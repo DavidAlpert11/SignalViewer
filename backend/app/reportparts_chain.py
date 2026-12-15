@@ -469,6 +469,21 @@ def doc_profile(p: Part) -> Optional[str]:
     return str((memo.get("profile") or {}).get("want") or "") or None
 
 
+def doc_chain(p: Part, rid: str, lang: str, series: bool = False) -> Dict:
+    """One document's chain of a file, found once: every [[chain STAGE]], the strip, the table and the method read the
+    same answer (a ready End-to-end report has a dozen such parts - each ran the whole chain again). Kept only for the
+    length of one expand_all (app/reportparts._SHARED); the result is read, never changed, by the parts."""
+    from app.reportparts import _SHARED
+    memo = _SHARED.get(id(p.extra))
+    prof = doc_profile(p)
+    if memo is None:
+        return run_chain(p.store, rid, None, lang, series=series, profile=prof)
+    key = ("chain", rid, lang, prof)
+    if key not in memo:                                  # with the series: they serve a reader without them too
+        memo[key] = run_chain(p.store, rid, None, lang, series=True, profile=prof)
+    return memo[key]
+
+
 def profile_words(pick: Dict, lang: str) -> str:
     """GN8b: the line that says which platform's profile set the chain's bounds"""
     from svcore import profiles as pf
@@ -724,7 +739,7 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         return
     results = []
     for rid in files:
-        r = run_chain(p.store, rid, None, L, series=True, profile=doc_profile(p))
+        r = doc_chain(p, rid, L, series=True)
         results.append(r)
         f = _name(p.store, rid)
         if want == "mission" and len(files) > 3:
@@ -1256,13 +1271,13 @@ def _fidelity(p: Part, files: List[str], L: str):
     if len(files) < 2:
         p.say(W["one"])
         return
-    a = run_chain(p.store, files[0], None, L, profile=doc_profile(p))
+    a = doc_chain(p, files[0], L)
     ma = _measures(p.store, a)
     # IN6: the tolerance is a threshold (Settings ▸ Events found by themselves, or the test's thresholds file)
     from app import thresholds
     tol = float(thresholds.for_run(p.store, files[1])["values"].get("fidelityTol", FIDELITY_TOL))
     for rid in files[1:3]:
-        b = run_chain(p.store, rid, None, L, profile=doc_profile(p))
+        b = doc_chain(p, rid, L)
         mb = _measures(p.store, b)
         rows = []
         total = 0
@@ -1343,7 +1358,7 @@ def _response(p: Part, files: List[str], L: str):
     the plan against what was swept, two sweeps alike"""
     R = RESP[L]
     for rid in files:
-        r = run_chain(p.store, rid, None, L, profile=doc_profile(p))
+        r = doc_chain(p, rid, L)
         sw_ = r["statusWords"]
         els = [e for s in ch.STAGES for e in r["stages"].get(s, {}).get("elements", []) if e.get("kind") == "sweep"]
         if not els:
@@ -1372,7 +1387,7 @@ def _strip(p: Part, files: List[str], L: str):
     W = H[L]
     at = getattr(p, "anchors", {}) or {}
     for rid in files:
-        r = run_chain(p.store, rid, None, L, profile=doc_profile(p))
+        r = doc_chain(p, rid, L)
         worst: Dict[str, str] = {}
         for row in r["table"]:
             if ch.RANK.get(row["status"], 0) > ch.RANK.get(worst.get(row["stage"], "none"), 0):

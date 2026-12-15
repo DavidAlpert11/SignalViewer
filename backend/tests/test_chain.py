@@ -214,6 +214,26 @@ def test_the_example_finds_each_planted_fault_in_its_stage(e2e):
     assert he["table"][0]["text"] and he["stageWords"]["guidance"] == "הנחיה"
 
 
+def test_one_document_runs_the_chain_once(e2e, monkeypatch):
+    """A ready End-to-end report has a dozen [[chain ...]] parts: the chain is found once for the document (it took
+    ~40 s in the app's preview when each part ran it again), and each part's words are the same as on their own."""
+    import app.reportparts_chain as rc
+    s, rid = e2e
+    stages = ["strip", "method", "sixdof", "navigation", "control", "response", "mixer", "table"]
+    alone = [expand_all(s, "⟦0⟧", [{"kind": "part", "part": "chain", "arg": a, "opts": [], "runs": [rid]}], "en")[0] for a in stages]
+    calls = []
+    real = rc.run_chain
+    monkeypatch.setattr(rc, "run_chain", lambda *a, **k: calls.append(1) or real(*a, **k))
+    items = [{"kind": "part", "part": "chain", "arg": a, "opts": [], "runs": [rid]} for a in stages]
+    out, _ = expand_all(s, "\n\n".join("⟦%d⟧" % k for k in range(len(stages))), items, "en")
+    assert len(calls) == 1
+    import re
+    lines = set(re.sub(r"⟦\d+⟧", "", out).splitlines())
+    for a, one in zip(stages, alone):
+        if a != "strip":                                 # the strip links to where each stage's section is in the document
+            assert set(re.sub(r"⟦\d+⟧", "", one).splitlines()) <= lines, a
+
+
 def test_the_report_part_and_the_library(e2e):
     s, rid = e2e
     assert scan(s, [rid])["chain"] == ["mission_run.csv"]

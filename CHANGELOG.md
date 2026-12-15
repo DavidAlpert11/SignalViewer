@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **A report with many chain parts opens fast.** The ready *End to end* report (a section per stage, the strip, the method,
+  the final table) found the whole chain again for every part - its first preview took about 40 s on the example; the
+  chain is now found once per report (about 4 s).
+
 ## 1.55.0 – 2026-12-15
 
 **Highlights:** every stage of the end-to-end chain checked in full - the path against every waypoint, every

@@ -3201,3 +3201,11 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] GN8b (2026-12-15) The end-to-end chain judged by the platform's profile (owner: the map's icons) - `profiles.chain_limits`, `profiles.mixer_fits`, `run_chain(profile=)` from the document's `[[profile X]]` / `/api/chain` `profile`; a chosen profile only (a guess suggests); words en/he; tests `test_chain_profile.py`, `test_profiles.py`.
 - [x] GN9 (2026-12-15) A real log stays honest - copter_flight.bin against GN0: only sound rows added; "→ surfaces" now "→ actuators"; the 6-DOF's record words say a flight log has no truth (record a simulation, e.g. ArduPilot SITL's SIM / SIM2).
 - [x] GN10 (2026-12-15) Release 1.55.0 prepared (sv-release; the owner tags): version, CHANGELOG, README / docs review, validation page, the whole e2e suite, quick_check.
+
+## AF - after 1.55: the leftovers of GN and the open specs (owner, 2026-12-15: "handle everything for another version")
+
+- [x] AF1 (2026-12-15) One document finds the chain once - `reportparts_chain.doc_chain` (memo for one expand_all): the ready End-to-end preview 15 s -> 3.7 s in-process (~40 s -> a few s in the app); test `test_one_document_runs_the_chain_once`.
+- [ ] AF2 The End-to-end panel judges by the map icon's profile (as the report does).
+- [ ] AF3 BR1 - Word's header with the report's title, its footer with the page number.
+- [ ] AF4 INS1 - the IMU integrated alone against the navigation solution.
+- [ ] AF5 Release 1.56.0 prepared (sv-release; the owner tags).
