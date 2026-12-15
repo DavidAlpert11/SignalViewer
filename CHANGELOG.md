@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+- **Units, frames and wrapping across the chain (end-to-end report).** Every quantity carried at two stages - a roll in the
+  truth, the navigation and a loop; a command and its measured value - is compared: a unit's factor between them (57.3,
+  100, 3.6, feet, knots, g, 1000), up against down (NED / ENU), heights from different origins, an angle wrapped ±180 in one
+  and 0-360 in the other, seconds against milliseconds, and the delay from one stage to the next. Each mismatch is one
+  finding naming both signals; names that both declare their units are only a conversion.
 - **The mixer's round trip (end-to-end report).** The mixer fitted from the recording is taken back through its own
   pseudo-inverse (can each axis be commanded alone?) and through the vehicle's mixer in the model file - written as a
   matrix (`mixer.<output>.roll / pitch / yaw / thrust`) or as the motors' places and spins (`mixer.<motor>.x / y / spin`):

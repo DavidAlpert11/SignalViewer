@@ -523,5 +523,75 @@
       "ff_term",
       "feed_forward"
     ]
+  },
+  "same_quantity": {
+    "_about": "GN6: one quantity at several stages (the truth, a sensor, the navigation, a loop) - the leaf words that say it; a command's own leaf (_cmd, _ref, _sp...) is never one of them",
+    "roll": [
+      "roll",
+      "phi",
+      "bank"
+    ],
+    "pitch": [
+      "pitch",
+      "theta"
+    ],
+    "yaw": [
+      "yaw",
+      "heading",
+      "hdg",
+      "psi"
+    ],
+    "course": [
+      "course",
+      "track",
+      "chi",
+      "cog"
+    ],
+    "alt": [
+      "alt",
+      "altitude",
+      "height",
+      "hgt"
+    ],
+    "airspeed": [
+      "airspeed",
+      "ias",
+      "tas",
+      "eas",
+      "arsp"
+    ],
+    "p": [
+      "p",
+      "rollrate",
+      "roll_rate"
+    ],
+    "q": [
+      "q",
+      "pitchrate",
+      "pitch_rate"
+    ],
+    "r": [
+      "r",
+      "yawrate",
+      "yaw_rate"
+    ],
+    "vn": [
+      "vn",
+      "vel_n",
+      "v_n",
+      "n"
+    ],
+    "ve": [
+      "ve",
+      "vel_e",
+      "v_e",
+      "e"
+    ],
+    "vd": [
+      "vd",
+      "vel_d",
+      "v_d",
+      "d"
+    ]
   }
 }

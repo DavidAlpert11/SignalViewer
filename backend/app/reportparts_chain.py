@@ -27,17 +27,17 @@ KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb"
                "attitude": "attitude", "rate": "rate", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
                "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed",
                "modes": "modes", "spread": "solutions", "innovations": "innovations", "ctrlmodes": "control modes", "pid": "PID", "coupling": "coupling",
-               "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation"},
+               "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation", "units": "units"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
                "attitude": "זווית", "rate": "קצב", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
                "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין",
                "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים", "ctrlmodes": "מודי בקרה", "pid": "PID", "coupling": "צימוד",
-               "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה"}}
+               "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה", "units": "יחידות"}}
 ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs throttle": "דחף מול מצערת", "thrust vs speed": "דחף מול מהירות",
               "thrust ≥ 0": "דחף ≥ 0", "inertia (Ixx + Iyy ≥ Izz …)": "אינרציה (Ixx + Iyy ≥ Izz …)", "cg.x ahead of the neutral point": "cg.x לפני הנקודה הנייטרלית",
               "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל",
               "coverage": "כיסוי", "clearance": "מרחק מהמבנה", "solutions": "הפתרונות", "modes": "מודים", "control modes": "מודי בקרה", "throttle ↔ pitch": "מצערת ↔ עלרוד",
-              "round trip": "הלוך-חזור", "against the model": "מול המודל", "signs": "סימנים", "under saturation": "ברוויה"}
+              "round trip": "הלוך-חזור", "against the model": "מול המודל", "signs": "סימנים", "under saturation": "ברוויה", "units": "יחידות"}
 AXIS_HE = {"roll": "גלגול", "pitch": "עלרוד", "yaw": "סבסוב", "thrust": "דחף", "heading": "כיוון"}
 
 # GN4: the control modes in words (svcore/chain_ctrl.control_mode builds them from these parts)
@@ -123,6 +123,13 @@ WHY: Dict[str, Dict[str, str]] = {
         "imu_ok": "{n} channels at {rate} Hz, no gaps - what they measure is checked by the navigation's consistency",
         "navNoLla": "no latitude / longitude - not compared",
         "ctrlModes": "{n} control mode(s): {modes}",
+        "unitsOk": "{n} pair(s) of the same quantity agree in unit, sense, origin, wrapping and clock",
+        "unitPair": "{b} is {k} × {a}: {w} - one of them is in another unit",
+        "frameSign": "{b} is the negative of {a} ({k} ×): up against down, or one frame against another (NED / ENU)",
+        "heightRef": "{b} and {a} are heights from different origins, {v} m apart (above home against above sea level?)",
+        "wrapMix": "{a} is written {ra}, {b} {rb} - an angle wrapped two ways",
+        "timeBase": "{b} runs on another clock than {a} ({r} × the time span): seconds against milliseconds",
+        "stageLag": "{b} is {v} s behind {a}",
         "mixRoundOk": "each of the {n} axes can be commanded alone (the fitted mixer through its pseudo-inverse; condition {cond})",
         "mixLost": "the outputs cannot tell {axes} apart: rank {rank} of {n} - two outputs move alike, or an axis reaches none",
         "mixLeak": "{axis} leaks {share} into {into} on the way back (condition {cond})",
@@ -252,6 +259,13 @@ WHY: Dict[str, Dict[str, str]] = {
         "imu_ok": "{n} ערוצים ב-{rate} Hz, ללא פערים - מה שהם מודדים נבדק בעקביות הניווט",
         "navNoLla": "אין קו רוחב / אורך - לא הושווה",
         "ctrlModes": "{n} מודי בקרה: {modes}",
+        "unitsOk": "{n} זוגות של אותו גודל מסכימים ביחידה, בכיוון, בראשית, בעטיפה ובשעון",
+        "unitPair": "{b} הוא {k} × {a}: {w} - אחד מהם ביחידה אחרת",
+        "frameSign": "{b} הוא הנגדי של {a} ({k} ×): מעלה מול מטה, או מערכת אחת מול אחרת (NED / ENU)",
+        "heightRef": "{b} ו-{a} הם גבהים מראשיות שונות, במרחק {v} מ' (מעל הבית מול מעל פני הים?)",
+        "wrapMix": "{a} כתוב {ra}, {b} {rb} - זווית שעטופה בשתי דרכים",
+        "timeBase": "{b} רץ על שעון אחר מ-{a} ({r} × משך הזמן): שניות מול אלפיות",
+        "stageLag": "{b} מאחר אחרי {a} ב-{v} ש'",
         "mixRoundOk": "כל אחד מ-{n} הצירים ניתן לפקודה לבדו (המיקסר המותאם דרך ההופכי המדומה שלו; מספר מצב {cond})",
         "mixLost": "היציאות לא מבחינות בין {axes}: דרגה {rank} מתוך {n} - שתי יציאות זזות יחד, או שציר לא מגיע לאף אחת",
         "mixLeak": "{axis} דולף {share} אל {into} בדרך חזרה (מספר מצב {cond})",
@@ -388,7 +402,7 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
                         else "גרר שהותאם מההקלטה הזו: {k} לשנייה, ליניארי במהירות").format(k=_v(v.get("lin"))) if x == "lin"
                        else ("no drag: none in a parameters file, none that fits the recording" if lang == "en"
                              else "בלי גרר: אין בקובץ פרמטרים, ואין כזה שמתאים להקלטה"))
-        elif k in ("t", "t0", "t1", "tPeak", "time", "longest", "delay", "fall", "dur") or (k == "v" and code in ("gap", "lag")):
+        elif k in ("t", "t0", "t1", "tPeak", "time", "longest", "delay", "fall", "dur") or (k == "v" and code in ("gap", "lag", "stageLag")):
             vals[k] = secs(x) if isinstance(x, (int, float)) else "—"
         else:
             vals[k] = _v(x)
@@ -684,6 +698,8 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
     if s == "sensors":
         rows = []
         for e in els:
+            if e.get("kind") == "units":                 # GN6: said below, not a sensor
+                continue
             n = e.get("numbers") or {}
             rows.append([e["label"], sw[e["status"]], _v(n.get("bias")), _v(n.get("scale")), _v(n.get("noise")), _v(n.get("lag")), _v(n.get("rate")), _v(n.get("longest"))])
         p.say(table(W["sens_head"], rows))

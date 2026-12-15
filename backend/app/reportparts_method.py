@@ -15,7 +15,10 @@ W: Dict[str, Dict[str, Any]] = {
                      "the stage before it**, on every sample of the recording: the 6-DOF's output against physics; each sensor and each navigation "
                      "solution against the truth; each loop's response against its own command; each actuator against its command; the mixer's "
                      "outputs against its inputs. So an error is found in the stage that made it, not in the one where it shows. A loop is not "
-                     "judged in a mode where it is not in control. Numbers are computed on all the data; a plot may draw fewer points, never fewer extremes.",
+                     "judged in a mode where it is not in control. Between the stages, every quantity carried at two of them (a roll in the truth, the "
+                     "navigation and a loop; a command and its measured value) is compared for its unit (57.3, 100, 3.6... apart), its sense (up "
+                     "against down - NED / ENU), the origin of a height, the wrapping of an angle (±180 / 0-360), its clock and the delay - one "
+                     "finding per mismatch, naming both signals. Numbers are computed on all the data; a plot may draw fewer points, never fewer extremes.",
         "status": "**The verdicts.** ✔ sound: inside every bound. ◐ limitation: works, with a limit reached (a rate limit, a stop, a delay) - a property "
                   "to know, not a fault. ? doubtful: unusual but possible - look. ✖ error: outside a bound, or physically wrong. – not active / not "
                   "checked: not in control in the recording, or not recorded.",
@@ -76,6 +79,8 @@ W: Dict[str, Dict[str, Any]] = {
         "principle": "**השיטה.** השרשרת מהמודל הפיזיקלי ועד המשימה נחתכת לשלבים, וכל שלב נשפט **לבדו, מול השלב שלפניו**, על כל דגימה בהקלטה: "
                      "הפלט של ה-6-DOF מול הפיזיקה; כל חיישן וכל פתרון ניווט מול האמת; התגובה של כל חוג מול הפקודה שלו; כל מפעיל מול הפקודה שלו; "
                      "יציאות המיקסר מול הכניסות שלו. כך שגיאה נמצאת בשלב שיצר אותה, ולא בשלב שבו היא נראית. חוג אינו נשפט במוד שבו הוא לא בשליטה. "
+                     "בין השלבים, כל גודל שעובר בשניים מהם (גלגול באמת, בניווט ובחוג; פקודה והערך הנמדד שלה) מושווה ביחידה (פי 57.3, 100, 3.6...), "
+                     "בכיוון (מעלה מול מטה - NED / ENU), בראשית של גובה, בעטיפה של זווית (±180 / 0-360), בשעון ובהשהיה - ממצא לכל אי-התאמה, עם שני הסיגנלים. "
                      "המספרים מחושבים על כל הנתונים; גרף יכול לצייר פחות נקודות, אף פעם לא פחות קיצונים.",
         "status": "**ההכרעות.** ✔ תקין: בתוך כל גבול. ◐ מגבלה: עובד, והגיע לגבול (גבול קצב, קצה מהלך, השהיה) - תכונה שצריך להכיר, לא תקלה. "
                   "? מפוקפק: חריג אך אפשרי - להסתכל. ✖ שגיאה: מחוץ לגבול, או שגוי פיזיקלית. – לא פעיל / לא נבדק: לא בשליטה בהקלטה, או לא הוקלט.",

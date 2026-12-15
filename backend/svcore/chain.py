@@ -1656,6 +1656,95 @@ def imu_track(read: Reader, imu: Dict, att: Sequence[str], rcv: Dict, nav: Dict)
     return {"rms": float(np.sqrt(np.mean(d[ok] ** 2))), "max": float(d[k]), "t": float(t[k])}
 
 
+# ------------------------------------------------------------------------------------------------ units across the chain
+
+STAGE_ORDER = ("sixdof", "navigation", "sensors", "guidance", "control")
+CMD_LEAVES = ("_cmd", "_ref", "_sp", "_des", "_target", "_tgt", "_demand", "_dem", "_err", "_error")
+_UNIT = re.compile(r"\[([^\]]+)\]\s*$")
+
+
+def same_quantity(leaf: str, parent: str) -> Optional[str]:
+    """GN6: the quantity a measured leaf carries (roll, alt, p...); n / e / d count only under a velocity group"""
+    leaf = leaf.lower()
+    if any(leaf.endswith(c) for c in CMD_LEAVES):
+        return None
+    for q, ws in WORDS["same_quantity"].items():
+        if q.startswith("_") or leaf not in ws:
+            continue
+        if q in ("vn", "ve", "vd") and len(leaf) == 1 and parent not in ("vel", "velocity", "v"):
+            return None
+        return q
+    return None
+
+
+def units_across(p: Dict, read: Reader, ids: Sequence[str], o: Dict) -> Dict[str, List[Dict]]:
+    """GN6: every quantity carried at two stages compared - each signal against the first stage that has it (the truth,
+    else the navigation...), and each loop's command against its measured value: the unit (57.3, 100, 3.6... unless both
+    names say their units), the sense (up against down), the origin of a height, the wrapping of an angle, the clock, the
+    delay. One element per mismatch, naming both signals, in the later signal's stage; one sound element per stage that
+    had pairs and no mismatch."""
+    from svcore import chain_units as cu
+    truth = (p.get("truth") or {}).get("prefix", "").lower()
+    navs = {(n.get("prefix") or "").lower() for n in p.get("navigation") or [] if n.get("prefix")}
+    sens = {x.get("id") for x in p.get("sensors") or []} | {v for x in p.get("sensors") or [] for v in (x.get("ids") or {}).values()
+                                                            if isinstance(x.get("ids"), dict)}
+    by_q: Dict[str, List[Tuple[int, str, str]]] = {}
+    for i in ids:
+        bare = rp.bare(i.split("/", 1)[1])
+        parts = bare.split(".")
+        if len(parts) < 2:
+            continue
+        q = same_quantity(parts[-1], parts[-2].lower())
+        if not q:
+            continue
+        grp = [re.sub(r"\[\d+\]$", "", x.lower()) for x in parts[:-1]]     # GPS[0] is a GPS
+        top = grp[0]
+        stage = "sixdof" if truth and top == truth else "navigation" if top in navs else "sensors" if i in sens or sensor_of(grp) else layer_of(grp, kind_of(parts[-1]))
+        if stage not in STAGE_ORDER:
+            continue
+        by_q.setdefault(q, []).append((STAGE_ORDER.index(stage), i, stage))
+    pairs: List[Tuple[str, str, str, str]] = []           # (quantity, reference, signal, stage)
+    for q, xs in by_q.items():
+        xs.sort()
+        for _, i, stg in xs[1:]:
+            if xs[0][1] != i:
+                pairs.append((q, xs[0][1], i, stg))
+    for lp in p.get("loops") or []:
+        if lp.get("layer") in ("guidance", "control") and lp.get("kind") not in ("actuator", "path"):
+            q = same_quantity(rp.bare(lp["measured"].split("/", 1)[1]).rsplit(".", 1)[-1], "") or lp.get("kind") or ""
+            pairs.append((q, lp["setpoint"], lp["measured"], lp["layer"]))
+    out: Dict[str, List[Dict]] = {}
+    seen: Dict[str, int] = {}
+    for q, a, b, stg in pairs:
+        try:
+            ta, ya = read(a)
+            tb, yb = read(b)
+            c = cu.compare(_f(ta), _f(ya), _f(tb), _f(yb), wraps=q in ("yaw", "course") or q == "course",
+                           height=q in ("alt", "altitude"), offset_lim=o["wpAltErr"])
+        except Exception:
+            continue
+        seen[stg] = seen.get(stg, 0) + 1
+        loop = any(lp.get("setpoint") == a and lp.get("measured") == b for lp in p.get("loops") or [])
+        why = [w for w in cu.findings(c, o["sensorLag"]) if not ((loop or stg == "sensors") and w[0] == "stageLag")]    # a loop's delay: its tracking
+        ua, ub = (_UNIT.search(x.split("/", 1)[1]) for x in (a, b))
+        if ua and ub and ua.group(1).strip() != ub.group(1).strip():    # both say their units: a factor is only a conversion
+            why = [w for w in why if w[0] != "unitPair"]
+        if not why:
+            continue
+        na, nb = rp.bare(a.split("/", 1)[1]), rp.bare(b.split("/", 1)[1])
+        # two heights from different origins are an observation - unless a command and its measured value differ so
+        bad = [w for w in why if w[0] != "heightRef" and w[0] != "stageLag"] or (loop and any(w[0] == "heightRef" for w in why))
+        st = "doubt" if bad else "ok"
+        out.setdefault(stg, []).append({"element": f"{na} ↔ {nb}", "kind": "units", "status": st, "ids": [a, b],
+                                        "why": [(k, {**v, "a": na, "b": nb}) for k, v in why],
+                                        "numbers": {k: c[k] for k in ("scale", "bias", "lag", "r2")}})
+    for stg, n in seen.items():
+        if not any(e["status"] != "ok" for e in out.get(stg, [])) and not out.get(stg):
+            out.setdefault(stg, []).append({"element": "units", "kind": "units", "status": "ok", "ids": [],
+                                            "why": [("unitsOk", {"n": n})], "numbers": {"pairs": n}})
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ the mixer
 
 MIX_AXES = ("roll", "pitch", "yaw", "thrust")
@@ -2490,6 +2579,11 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
             put("mixer", check_mixer(p["mixer"], read, o, model, body_rates(p, ids)))
         except Exception as e:
             put("mixer", [{"element": "mixer", "status": "none", "why": [("unreadable", {"e": str(e)})], "ids": []}])
+    try:                                                 # GN6: units, frames, wrapping, clocks across the stages
+        for stg, els_ in units_across(p, read, ids, o).items():
+            put(stg, stages.get(stg, {}).get("elements", []) + els_)
+    except Exception:
+        pass                                             # a help on top of the stages: they stand without it
     series: Dict[str, Any] = {}
     if site:
         try:
