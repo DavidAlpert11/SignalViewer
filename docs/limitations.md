@@ -26,6 +26,9 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * *The chain end to end*, frequency part (GN7): gain and phase margins are given only when the loop's low-frequency gain
   is within 2 dB of 1 (unity feedback assumed); otherwise the response alone is shown. The mixer's signs (GN5) are
   judged only when body rates that follow the mixer were recorded.
+  *The IMU alone* (INS1) is turned by the navigation solution's own attitude and starts from its position and velocity
+  at the IMU's first sample: an error in that attitude drifts with it (that is what it shows), and the drift is for
+  short recordings - the Earth's rotation and gravity's change with height are not modelled (as *IMU → track*).
 
 * *IMU → track* (1.42) is for short, low-grade recordings: it does not model the Earth's rotation, gravity changing
   with height, the lever arm between the IMU and the GPS antenna, or a misaligned IMU; the attitude is taken as given

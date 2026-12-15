@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+## 1.56.0 – 2026-12-15
+
+**Highlights:** each navigation solution against its IMU integrated alone - no GPS - from its own start (how fast dead
+reckoning drifts, and a drift too large for any accelerometer caught as a wrong attitude or axes; `[[chain imu]]`); *End
+to end* judges by the platform chosen on the map; Word reports with the title and page number on every page; a ready
+End-to-end report opens in seconds instead of about 40; numbers with their units and limits as written.
+
 - **Numbers with their units, limits as written.** A tracking line says its unit ("RMS error 39.1 rpm", "RMS 0.67 deg"; a
   signal named RPM is in rpm); "|pitch| at most 45 deg" shows the limit 45 and the size of the value, not "-45";
   results.json writes measured values, limits and margins to six significant digits (a reviewer's note: 17.087825775146484).
