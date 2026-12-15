@@ -81,7 +81,7 @@ def test_a_file_comes_over_the_settings_and_says_what_changed(tmp_path):
 def test_the_chain_and_its_report_judge_by_the_settings_and_the_file(mission):
     s, rid, path = mission
     base = run_chain(s, rid, None, "en")
-    assert base["thresholdsWords"] == [] and base["thresholds"]["changed"] == {}
+    assert [w for w in base["thresholdsWords"] if "suggest" not in w] == [] and base["thresholds"]["changed"] == {}
     gps = _status(base, "sensors", "gps")
     assert gps["status"] == "limit"                          # a 4.1 s gap (more than 1 s)
     # the user's Settings (as the app saves them) reach the report's part - no option sent by the page

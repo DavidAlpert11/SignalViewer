@@ -558,7 +558,8 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     r["thresholds"] = thresholds.public(lim)
     r["thresholdsWords"] = thresholds.words(lim, lang)
     if pick:                                             # GN8b: which platform judged, and what it does not ask
-        r["thresholdsWords"].insert(0, profile_words(pick, lang))
+        # a chosen profile judged: its line first; a guess only suggests - after the lines that say what judged
+        r["thresholdsWords"].insert(0 if pick["chosen"] else len(r["thresholdsWords"]), profile_words(pick, lang))
         if pick["chosen"]:
             _mixer_kind(r, pick["profile"]["kind"])
     p["stages"] = ch.found_stages(p) if not model else sorted(set(ch.found_stages(p)) | {"model"}, key=ch.STAGES.index)
