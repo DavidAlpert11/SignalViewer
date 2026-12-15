@@ -125,7 +125,7 @@ def oscillation(name: str, t: np.ndarray, y: np.ndarray, o: Dict[str, float] = D
     amp = float(np.std(v)) * size * 2 * np.sqrt(2) * np.sqrt(share)  # peak-to-peak of the sine that carries that share
     if share < o["anyOsc"] / 100 or amp < 0.05 * span(y):
         return None
-    return _result("oscillation", "warning", {"sig": name, "hz": _r(float(f[k])), "pp": _r(amp), "pct": round(100 * share)},
+    return _result("oscillation", "warning", {"sig": name, "hz": _r(float(f[k])), "pp": _r(amp), "pct": round(100 * share), "u": _unit_words(name)},
                    float(t[0]), [[float(t[0]), float(t[-1])]], [name])
 
 

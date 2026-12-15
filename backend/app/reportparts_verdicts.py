@@ -76,7 +76,9 @@ W: Dict[str, Dict[str, Any]] = {
                   "makes a Pass inconclusive: the criteria may not have seen the moments that are missing.",
         "m_vocab": "**Verdicts.** ✔ pass: inside its declared limit on every sample its rule names. ✖ fail: outside a declared limit. "
                    "? inconclusive: the data could not decide (missing, in doubt). – not evaluated: not in the recording, or "
-                   "only part of it checkable. w waived: declared, listed, not judged.",
+                   "only part of it checkable. w waived: declared, listed, not judged. A stretch outside a limit runs from its "
+                   "first sample outside to the first sample back inside (each sample stands until the next) - its time outside "
+                   "and its end are counted so.",
         "m_rule": "**What can fail.** Only a criterion someone declared - a checks file's requirement or a profile you chose. "
                   "What the app finds by itself (its own thresholds: oscillations, tracking, gaps) is an observation, ranked "
                   "and linked, never a Fail; findings within 2 s of each other are one event.",
@@ -167,7 +169,9 @@ W: Dict[str, Dict[str, Any]] = {
         "q_note": "אותה בדיקה כמו בחלונית איכות הנתונים. אבד בפערים: הזמן הרב ביותר שסיגנל אחד איבד בהפסקות; ערכים חסרים הם דגימות NaN. הקלטה בספק הופכת מעבר "
                   "ללא חד-משמעי: ייתכן שהקריטריונים לא ראו את הרגעים החסרים.",
         "m_vocab": "**פסקים.** ✔ עבר: בתוך הגבול המוצהר בכל דגימה שהכלל שלו מונה. ✖ נכשל: מחוץ לגבול מוצהר. ? לא חד-משמעי: "
-                   "הנתונים לא הכריעו (חסרים, בספק). – לא הוערך: לא בהקלטה, או ניתן לבדיקה רק בחלקו. w פטור: מוצהר, מופיע, לא נשפט.",
+                   "הנתונים לא הכריעו (חסרים, בספק). – לא הוערך: לא בהקלטה, או ניתן לבדיקה רק בחלקו. w פטור: מוצהר, מופיע, לא נשפט. "
+                   "קטע מחוץ לגבול נמשך מהדגימה הראשונה בחוץ עד הדגימה הראשונה שחזרה פנימה (כל דגימה עומדת עד הבאה) - כך נספרים "
+                   "הזמן בחוץ והסוף שלו.",
         "m_rule": "**מה יכול להיכשל.** רק קריטריון שמישהו הצהיר עליו - דרישה בקובץ בדיקות או פרופיל שבחרתם. מה שהאפליקציה "
                   "מוצאת בעצמה (בספים שלה: תנודות, עקיבה, פערים) הוא תצפית, מדורגת ומקושרת, אף פעם לא כישלון; ממצאים בטווח 2 ש' "
                   "זה מזה הם אירוע אחד.",

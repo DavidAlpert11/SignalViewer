@@ -145,7 +145,7 @@ export const en = {
   h_nonFinite_warning_one: "{sig}: 1 sample is not a number (NaN / Inf) inside the run ({pct} %)",
   h_oscillationMore_warning: "{n} more signals oscillate too: {list}",
   h_oscillationMore_warning_one: "1 more signal oscillates too: {list}",
-  h_oscillation_warning: "{sig} oscillates at {hz} Hz – {pp} peak to peak, {pct} % of its movement",
+  h_oscillation_warning: "{sig} oscillates at {hz} Hz – {pp}{u} peak to peak, {pct} % of its movement",
   h_tracking_ok: "{meas} follows {cmd} – RMS error {rms}{u} ({pct} % of its range)",
   h_tracking_warning: "{meas} stays away from {cmd} – RMS error {rms}{u} ({pct} % of its range), worst {max}{u}, lasting offset {bias}{u}",
   h_stepResponse_ok: "{meas}: {n} steps – overshoot up to {os} %, settled within {settle} s of the step (inside ±{band} % of it)",

@@ -94,7 +94,7 @@ def sentence(f: Dict[str, Any], lang: str) -> str:
         vals = {**vals, "msg": _req_msg(S.get(lang, S["en"]), f["req"])}
     if f.get("code") in ("stepResponse", "stepNoSettle") and "band" not in vals:   # a finding kept from before 3.1
         vals = {**vals, "band": 5}
-    if f.get("code") == "tracking" and "u" not in vals:                         # a finding kept from before its unit
+    if f.get("code") in ("tracking", "oscillation") and "u" not in vals:                         # a finding kept from before its unit
         vals = {**vals, "u": ""}
     if _val(vals.get("n", vals.get("count"))) == "1" and key + "_one" in WORDS["en"]:      # "1 step", "lost once"
         key += "_one"

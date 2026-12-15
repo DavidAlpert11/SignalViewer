@@ -26,3 +26,16 @@ def test_the_tracking_words_carry_the_unit():
     for name, u in (("Roll [deg]", " deg"), ("RPM", " rpm"), ("ENG.RPM_cmd", " rpm"), ("speed", "")):
         f = autocheck.pair(("cmd", t, cmd), (name, t, cmd + 0.5), autocheck.DEFAULTS)[0]
         assert f["code"] == "tracking" and f["vals"]["u"] == u, (name, f["vals"])
+
+
+def test_an_oscillation_with_its_unit():
+    t = np.arange(0, 20, 0.01)
+    y = 2.0 * np.sin(2 * np.pi * 5 * t)
+    y = y + 0.3 * t                                      # a slow movement under it: the ringing is a share of it
+    f = autocheck.oscillation("Pitch [deg]", t, y)
+    assert f is not None and f["vals"]["u"] == " deg"   # the words: "{pp}{u} peak to peak"
+
+
+def test_method_says_where_a_stretch_outside_ends():
+    from app.reportparts_verdicts import W
+    assert "first sample back inside" in W["en"]["m_vocab"] and "הדגימה הראשונה שחזרה פנימה" in W["he"]["m_vocab"]
