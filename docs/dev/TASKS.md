@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **GN - every stage of the chain checked in full (owner, 2026-12-15)** | STARTED 2026-12-15 - spec in Open specs, GN0-GN10 in ROADMAP | GN0 (the audit) next |
+| **GN - every stage of the chain checked in full (owner, 2026-12-15)** | GN0 DONE 2026-12-15 (the audit table in the spec) | GN1 next (path against waypoints) |
 | **SR - Run from the app: the owner's findings on the PID example (owner, 2026-12-14)** | DONE 2026-12-15 - SR1-SR11 (ROADMAP) | - |
 | **TM - one test method for every report (owner, 2026-12-14)** | DONE 2026-12-14 - TM0 - TM8; sign-off: **all five reviewers SIGNED** (rounds 1-8, `docs/dev/reviews/tm/signoff.md`) | non-blocking notes of the reviewers (signoff.md) are later tasks; INS1 waits for the owner |
 | **FD - findable by AI tools, convincing for people (owner, 2026-12-14: "in this version")** | DONE - `docs/llms.txt`, `docs/results.schema.json` (tested), a live report on the site (`live/flight_report.html`, `.he.html`, `.results.json`; `tools/make_live_reports.py`), `signalviewer-cli examples` (a tool in MCP too), one `uvx` try-it line (README, command-line, agents), `server.json` for the MCP Registry (a test keeps its version), README / home buttons. The README already opens with a GIF (47) | the owner: GitHub topics mcp-server, data-validation, ai-agents (the proxy refuses the write); after PyPI 1.54.0, `mcp-publisher publish` with `server.json`; Smithery / awesome-mcp-servers; community posts |
@@ -209,9 +209,71 @@ CHANGELOG), CHANGELOG highlights, the README / docs review (`docs/reports.md` pa
 Ask the owner only if a check in the table cannot be made general - in Hebrew, short, with the example - and continue
 with the other parts while you wait.
 
-#### GN0 - the audit (filled in by GN0)
+#### GN0 - the audit (2026-12-15)
 
-(pending)
+Run: `signalviewer-cli report --auto` on `examples/gnc_end_to_end/mission_run.csv` (GNC), `examples/copter_flight.bin`
+(AP; `examples/ardupilot` is this same flight - its template / live report read `copter_flight.bin`) and
+`examples/sim_vs_flight` (SVF: both files, and the .bin alone). The chain's final table ("Which part is off or limited")
+appears for GNC and AP; **SVF has no chain at all** (only ATT / RATE pairs: `ch.is_chain` asks for a guidance stage or a
+truth with a navigation - by design, FI 6; its loops are in *Commanded vs actual*). A synthetic SITL name list was run
+through `objects.detect` + `chain.plan`.
+
+**ArduPilot SITL's truth.** Verified in ArduPilot's source (`libraries/AP_Logger/LogStructure.h`): the message is
+`SIM` - `TimeUS,Roll,Pitch,Yaw,Alt,Lat,Lng,Q1..Q4` (deg, deg, deg 0-360, m, 1e-7 deg). `object_names.json` `known_groups`
+already makes `SIM` / `SIM2` the truth: a SITL log reaches sixdof (attitude and position only - SIM has no velocity
+or body rates), sensors (baro alt, GPS position, mag heading against SIM) and navigation **for LLA solutions only**
+(POS, AHR2). **But `XKF1[n]` / `NKF1[n]` (EKF3 / EKF2 lanes: NED from `ORGN`) are detected (`pos: ned`, origin found)
+and then not checked: `check_navigation` requires `pos == "lla"` (`navNoLla`).** System ID: `SIDD`
+(`Time,Targ,F,Gx,Gy,Gz,Ax,Ay,Az`: the injected waveform, its frequency in Hz, the gyro in deg/s, the accelerometer) and
+`SIDS` (`Ax,Mag,FSt,FSp,TFin,TC,TR,TFout`: the plan - axis, magnitude, start / stop frequency, fade-in, constant,
+record, fade-out) - verified in `ArduCopter/Log.cpp`; nothing in the app reads them.
+
+| Stage | Check | Where today | GNC | AP (copter_flight.bin) | State |
+|---|---|---|---|---|---|
+| Path | waypoints reached / skipped, nearest distance, time | `chain.path_check` (`held_points` of a `wp` aim object) | wp 3 passed 150 m away | - (no waypoints found: ArduPilot's `CMD` is detected as aim `command`, not `waypoint`) | partial: no order / skipped, no altitude at arrival, no time list; AP missions not read |
+| Path | non-navigation commands listed | - | - | - | missing |
+| Path | each leg's cross-track (truth, else navigation) | `path_check` (max, RMS per leg; track = truth > nav > receiver) | leg to wp 3 246 m off | - | done (no source said per leg) |
+| Path | a circle against its centre and radius | `path_check` marks `orbit` (course turns ≥ 300°) "not judged" | 1 orbit not judged | - | missing |
+| Path | the mission's own sanity (legs, height above ground, a turn sharper than the vehicle can fly) | - | - | - | missing |
+| Navigation | every solution found | `objects.detect` (class words nav / ins / ekf / ahrs / est / kf / filter / fusion; known groups POS, XKF1, NKF1, AHR2) -> `plan.navigation` | ins | none (the log has only XKF3 / XKF4 innovations) | partial: `xkf`, `nkf` words only through known groups; NED solutions not checked (above) |
+| Navigation | which is active, switches (lanes, resets, glitches) | - | - | - | missing |
+| Navigation | each against the truth: position, velocity, attitude incl. heading, height (RMS, max, drift) | `check_navigation` (`nav_error` position spans; `velRms` / `attRms` numbers); [[navigation]] (reportparts) has the full per-axis tables | ins: 25.9 m off from 190 s; vel / att RMS | - (no truth) | partial: velocity / attitude only RMS numbers, never judged; no drift rate; no height apart |
+| Navigation | against each other | `check_navigation` `vs` (RMS, max of position) | (one solution) | - | partial: numbers only, not judged, position only |
+| Navigation | gyro, accelerometer against the truth (bias, scale, lag, noise) | `check_sensors`: the IMU is "rate and gaps only - what they measure is checked by the navigation's consistency" | imu 10 Hz no gaps | IMU[0] partly checked | missing (truth body rates / specific force not compared) |
+| Navigation | GPS, baro, mag, airspeed against the truth (bias, scale, lag, noise) | `check_sensors` (`sensor_numbers`: bias, noise, lag by `find_lag`, rate, gaps; GPS: position RMS) | baro bias 1.99; mag bias 8.0 (off); airspeed; gps gap 4.1 s | BARO / GPS "not judged" (no truth) | partial: no scale factor; mag only as a heading leaf (MagX/Y/Z not used); no velocity of the GPS |
+| Navigation | without truth: innovations, sensor consistency, spread | `navcheck` (posvel, velimu, gyroatt) per solution; `imu_track` (IMU + GPS) | posvel / velimu disagree | - | partial: innovations (XKF3 IVN/IVE/IVD, XKF4 SV/SP/SH) not read; spread of solutions not computed |
+| Guidance | every command kind present | `plan` loops by kind (`chain_names.json` kinds: accel, altitude, climb, speed, course, path) | course, acc_y, alt, speed | CTUN.Alt (climb CRt not paired) | partial: position, velocity, attitude-as-guidance-output not kinds; a command with no response not listed |
+| Guidance | per mode segment: active kinds, the command chain | `check_loop` per mode (`inactive` when not in control) | ctrl.roll inactive in MANUAL | - | missing (no segment × kinds table, no chain) |
+| Guidance | per mode change: jump, settling, chattering, start inside its range | - | - | - | missing |
+| Guidance | the acceleration loop in every segment (achieved from the truth / IMU in world frame) | only as a pair `gdn.acc_y` vs `gdn.acc_y_cmd` | acc_y RMS 0.28 | - | missing (achieved acceleration never computed) |
+| Guidance | each command against its limit, share of time on it | `saturation` only for actuators / mixer | - | - | missing |
+| Guidance | a moving target: range, closing speed, LOS rate, miss | `path_check` targets (miss distance only) | miss 12 m | - | partial |
+| Guidance | the speed weight | `speed_weight` | per mode | - | done |
+| Control | the control modes present | - (loops by layer only) | - | - | missing |
+| Control | each loop in the mode it controls: tracking | `check_loop` (tracking, poor tracking per mode, steps) | roll / pitch / p / q | ATT / RATE | done |
+| Control | P / I / D / FF terms, integrator wind-up | - (ArduPilot PIDR / PIDP / PIDY not read) | - | - | missing |
+| Control | each switch: integrator reset, command jump; coupling (throttle against pitch) | - | - | - | missing |
+| Mixer | fitted matrix, its type, residuals, saturation | `mixer_fit`, `mixer_type`, `check_mixer` | V-tail; ailerons saturated 25 % | - (RCOU without mixer inputs) | done |
+| Mixer | round trip through the model's inverse | - (the model file has mass / inertia / aero / thrust, no control derivatives or geometry) | - | - | missing |
+| Mixer | pseudo-inverse round trip, sign per axis, channel order, which axis is given up | - | - | - | missing |
+| Across | units decided from values and name; a finding for a 57.3 / 100 / 3.6 factor between linked signals | `chain._deg`, `_att_rad` (sixdof only), `navcheck` angle unit guess, `bin_loader._unit` | - | - | partial (inside checks only; never a finding) |
+| Across | frames (NED / ENU, body / world, height above home / sea level) | `objects.guess_frame`, `resolve_frames` (positions) | - | - | partial (positions only) |
+| Across | angle wrapping | `chain.WRAPS` in loops (course / heading / yaw), period 360 in sensor / nav errors | - | - | done for loops / sensors; not a finding |
+| Across | time base, delay between stages | `check_loop` delay per loop | delays per loop | delays | partial (no stage-to-stage delay) |
+| Sweeps | a chirp / injection found; planned against done; FRF, coherence, margins | - | - | - | missing (no FRF / coherence anywhere in svcore) |
+
+**What the audit changes in the parts.**
+- GN1: also read a mission given as ArduPilot-like items (a `command` aim object holding points: `CMD.Lat/Lng/Alt`
+  with a command id) generally - held points with a sequence number are waypoints; a command id without a position
+  is a non-navigation item, listed. Words, not a list of ArduPilot ids.
+- GN2: first make NED solutions with an origin (XKF1 / NKF1 lanes and any `nav.pos_n` + origin) checkable - converted
+  to LLA from their origin; that alone gives every EKF lane of a real / SITL log the truth / each-other checks.
+- GN3: the acceleration "achieved" needs a function (truth velocity derivative, else IMU rotated by the attitude minus
+  gravity) - `svcore/ins.py` / `navcheck` already rotate the IMU; reuse.
+- GN7: `SIDD` / `SIDS` verified; GN8 adds a SITL-like recording (SIM truth + XKF1 lanes + SIDD) since none of the
+  examples has a truth in ArduPilot names or a sweep.
+- SVF has no chain by design (FI 6) - GN9 covers it only as "a real log stays honest" (no chain, its loops in
+  *Commanded vs actual*).
 
 ### TM - one test method for every report (owner, 2026-12-14) - AGREED, BEING BUILT
 
@@ -755,6 +817,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-15 GN0 audit: the auto report on gnc_end_to_end, copter_flight.bin (= examples/ardupilot), sim_vs_flight; the table in the GN spec. Found: SITL `SIM` is the truth already; XKF1 / NKF1 lanes (NED + ORGN) detected but never checked (navNoLla) - GN2 starts there; ArduPilot `CMD` not read as waypoints - GN1 reads it; SIDD / SIDS verified, read nowhere - GN7; sim_vs_flight has no chain by design (FI 6). No code changed.
 - 2026-12-14 SR (owner's findings on the PID example, in Hebrew): SR1 safe file name in the save dialog (fileName.ts); SR2 Reset -> Start over (loop.start_over, round folders to next/old_<date>) + the tour skips rounds run; SR3 a group click sets Show; SR4 *Run these N as the next round* (manual {sets}); SR5 limits-only goal, a goal per progress point, converged per goal; SR6 launcher.commands per way to run (schema); SR7 results-folder line + time limit tip; SR8 Space reads a typed envelope (start grid went over 0..1). Answered: the merged table is next/collected_<table>.csv. Checked by hand in the browser (start over, Fail group, suggestions sent as round 2). Backend loop / sweeps / study / launcher / run_pool / genetic suites (219), quick_check green (tsc, lint, Vitest, pytest, mypy); e2e test_sweeps_groups, test_study_envelope, test_study_loop, test_study_demo, test_sweep_cases, test_sweeps_flow (75 passed). Not run: the whole suite (end of the round).
 - 2026-12-14 SR10 (owner: a clear place for the best run that holds every condition): BestRun card at the top of Next and on Results with no table open, *See it in Results* pins the set in the merged table; *Open every round's runs* on the empty Results. e2e test_sweep_cases (17), test_study_envelope, test_study_loop (10) passed; quick_check green.
 - 2026-12-15 SR9 (Suggested runs on a study's table use its envelope: study_path -> Space; edge / best found 0 on a spread table, gaps off the envelope) + SR11 (a round that comes back shown in Results: round 1 with a goal, later rounds a notice with Show in Results, by itself only on the study's own empty pages); test_goal_before_any_run updated for SR5 (a limit alone is a goal - it broke with a50be8e). test_loop + sweep suites; e2e test_sweep_cases, test_study_loop, test_sweeps_workspace, test_sweeps_flow, test_study_common, test_study_envelope, test_study_demo; quick_check.

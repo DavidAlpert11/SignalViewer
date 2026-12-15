@@ -3189,7 +3189,7 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 
 ## GN - every stage of the chain checked in full (owner, 2026-12-15; spec in TASKS.md Open specs)
 
-- [ ] GN0 Audit first (no code change): the automatic report on the four examples; a table per checklist row (where, what it reported, missing / partial); is SITL's `SIM` taken as the truth.
+- [x] GN0 (2026-12-15) Audit first (no code change): the automatic report on the four examples; a table per checklist row (where, what it reported, missing / partial); is SITL's `SIM` taken as the truth.
 - [ ] GN1 Path against waypoints (every waypoint, legs' cross-track, a circle against its centre and radius, the mission's sanity).
 - [ ] GN2 Navigation in full (every solution, active / switches, against the truth and each other, each sensor's bias / scale / lag / noise; without truth: innovations, spread).
 - [ ] GN3 Guidance per mode and its command chain (mode segment × command kinds; one row per mode change; the acceleration loop in every segment).
