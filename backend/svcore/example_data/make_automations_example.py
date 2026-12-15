@@ -130,6 +130,8 @@ def columns(parts, position="lla"):
             cols += [f"act.{x}_cmd", f"act.{x}"]
     if "mixer" in parts:
         cols += ["mix.roll", "mix.pitch", "mix.yaw", "mix.thrust"] + [f"act.{x}_cmd" for x in SURFACES] + ["act.motor"]
+    if "lanes" in parts:                           # GN8: a second navigation solution (its roll logged in radians)
+        cols += ["ekf.lat", "ekf.lon", "ekf.alt", "ekf.att.roll", "ekf.att.pitch", "ekf.att.yaw", "ekf.vel.n", "ekf.vel.e", "ekf.vel.d"]
     return list(dict.fromkeys(cols))             # a column two parts share is written once
 
 
@@ -180,19 +182,23 @@ def waypoints(variant=0.0, faults=False):
     return out, target
 
 
-def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0, faults=False):
+def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0, faults=False, gn8=False):
     """Write one recording with these parts (columns()) to `path`. variant: a run of a set (the envelope) - the same
     flight a little faster / with other noise (0 = the example). faults (N13, the end-to-end example): three things for
     the events to find - flown by hand 112-132 s (mode MANUAL: the roll follows the pilot, not ctrl.roll_cmd), the
     INS's velocity jumping 6 m/s north for 6 s from 170 s (its checks against the position and the IMU fail), and its
-    position walking 25 m away from the truth between 185 and 200 s."""
+    position walking 25 m away from the truth between 185 and 200 s. gn8 (the GN round): every chain check something to
+    find - a second navigation solution with a reset and its roll in radians (the planted unit mix-up), a frequency sweep
+    in the roll-rate command (82-98 s), the command chain changing with the mode (MANUAL: straight to the surfaces;
+    ATT_HOLD: through the attitude, no acceleration command), the model file's mixer (svcore/chain_mix)."""
     cols = columns(parts, position)
     want = set(cols)
     rnd = random.Random(seed)
     rnd2 = random.Random(seed + 16)                 # N16's parts draw from their own stream: the older parts' bytes stay
+    rnd3 = random.Random(seed + 32)                 # GN8's: the same
     dt = 1.0 / RATE
     wps, target = waypoints(variant, faults) if "wp.lat" in want else ({}, None)
-    chain = {"roll_m": 0.0, "pitch_m": 0.0, "srv": {x: 0.0 for x in SURFACES}, "gps": None, "base": None}
+    chain = {"roll_m": 0.0, "pitch_m": 0.0, "srv": {x: 0.0 for x in SURFACES}, "gps": None, "base": None, "gn8": gn8}
     rows = [",".join(cols)]
     n = e = 0.0
     alt, roll, speed, yaw, pitch = ALT0, 0.0, 15.0, 30.0, 0.0       # a catapult launch: 15 m/s at once
@@ -288,6 +294,8 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0,
             msg.append(sum(msg) & 0xFF)
             for k, b in enumerate(msg):
                 v[f"byte_{k}"] = str(b)
+        if gn8:
+            _gn8(v, rnd3, t, (lat, lon, alt, roll, pitch, yaw, vn, ve, vd), want)
         if faults:
             if 112.0 <= t < 132.0:                      # flown by hand: another channel, the loop's command not followed
                 if "mode" in v:
@@ -303,8 +311,43 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0,
     with open(path, "w", newline="\n") as fh:
         fh.write("\n".join(rows) + "\n")
     if faults and "6dof.alpha" in want:
-        write_model(os.path.join(os.path.dirname(os.path.abspath(path)), os.path.splitext(os.path.basename(path))[0] + ".model.json"), faults=True)
+        write_model(os.path.join(os.path.dirname(os.path.abspath(path)), os.path.splitext(os.path.basename(path))[0] + ".model.json"), faults=True, mixer=gn8)
     return path
+
+
+SWEEP = (82.0, 98.0, 0.2, 2.0, 6.0)                 # GN8: from, to (s), from, to (Hz), amplitude (deg/s)
+
+
+def _sweep(t):
+    """the chirp added to the roll-rate command (exponential, SWEEP) - 0 outside it"""
+    t0, t1, f0, f1, a = SWEEP
+    if not t0 <= t < t1:
+        return 0.0
+    d = t1 - t0
+    return a * math.sin(2 * math.pi * f0 * d / math.log(f1 / f0) * (math.exp((t - t0) / d * math.log(f1 / f0)) - 1))
+
+
+def _gn8(v, rnd, t, truth, want):
+    """GN8's columns and changes of one row: the second solution (ekf.*: other noise, a 9 m reset at 120 s, its roll in
+    radians), the mode's command chain (MANUAL: no acceleration, attitude or rate command - the pilot on the surfaces;
+    ATT_HOLD 132-140 s: the attitude commanded with no acceleration command)"""
+    lat, lon, alt, roll, pitch, yaw, vn, ve, vd = truth
+    g = [rnd.gauss(0.0, 1.0) for _ in range(9)]
+    walk = 9.0 if t < 120.0 else 0.0                   # it walks 9 m north, then resets onto the truth
+    walk = min(walk, 9.0 * t / 120.0)
+    v["ekf.lat"] = f"{lat + math.degrees((walk + 0.8 * g[0]) / R_EARTH):.8f}"
+    v["ekf.lon"] = f"{lon + math.degrees(0.8 * g[1] / (R_EARTH * math.cos(math.radians(LAT0)))):.8f}"
+    v["ekf.alt"] = f"{alt + 0.8 * g[2]:.3f}"
+    v["ekf.att.roll"] = f"{math.radians(roll + 0.3 * g[3]):.5f}"       # the planted unit mix-up: radians among degrees
+    v["ekf.att.pitch"] = f"{pitch + 0.3 * g[4]:.3f}"
+    v["ekf.att.yaw"] = f"{(yaw + 0.3 * g[5]) % 360:.3f}"
+    v["ekf.vel.n"], v["ekf.vel.e"], v["ekf.vel.d"] = (f"{x + 0.2 * gg:.3f}" for x, gg in zip((vn, ve, vd), g[6:9]))
+    if 112.0 <= t < 132.0:
+        for k in ("gdn.acc_y_cmd", "gdn.acc_y", "ctrl.roll_cmd", "ctrl.p_cmd"):
+            v[k] = ""
+    elif 132.0 <= t < 140.0:
+        v["mode"] = "ATT_HOLD"
+        v["gdn.acc_y_cmd"] = v["gdn.acc_y"] = ""
 
 
 def _chain(v, c, rnd, t, dt, cmd, truth, gyro, faults):
@@ -358,6 +401,17 @@ def _chain(v, c, rnd, t, dt, cmd, truth, gyro, faults):
     v["ctrl.roll_cmd"] = f"{rc:.1f}"
     v.setdefault("ctrl.roll", f"{roll + 0.2 * g[10]:.3f}")
     p_meas, q_meas = c["p"], c["q"]
+    if c.get("gn8"):                                       # GN8: a frequency sweep in the roll-rate command, answered by
+        x = _sweep(t)                                      # the rate loop as a second-order response (1 Hz, ζ 0.3)
+        wn, z = 2 * math.pi * 1.0, 0.3
+        y, yd = c.get("sw", (0.0, 0.0))
+        for _ in range(20):
+            ydd = wn * wn * (x - y) - 2 * z * wn * yd
+            yd += ydd * dt / 20
+            y += yd * dt / 20
+        c["sw"] = (y, yd)
+        p_cmd += x
+        p_meas += y
     if faults and 160.0 <= t < 170.0:
         q_meas += 8.0 * math.sin(2 * math.pi * 1.5 * t)    # the pitch-rate loop rings: a gain too high
     v["ctrl.p_cmd"], v["ctrl.p"] = f"{p_cmd:.3f}", f"{p_meas + 0.05 * g[11]:.3f}"
@@ -398,24 +452,28 @@ def thrust_of(speed, throttle):
     return row(i) + a * (row(i + 1) - row(i))
 
 
-def write_model(path, faults=False):
-    """N16: the model's parameters file beside the recording; faults: Cnb with the wrong sign (directionally unstable)"""
+def write_model(path, faults=False, mixer=False):
+    """N16: the model's parameters file beside the recording; faults: Cnb with the wrong sign (directionally unstable);
+    mixer (GN8): the vehicle's mixer as a matrix - each output's share of roll / pitch / yaw / thrust"""
     m = json.loads(json.dumps(MODEL))
     if faults:
         m["aero"]["Cnb"] = -0.075
+    if mixer:
+        m["mixer"] = {"aileron_l": {"roll": 1.0}, "aileron_r": {"roll": -1.0}, "vtail_l": {"pitch": 1.0, "yaw": 1.0},
+                      "vtail_r": {"pitch": 1.0, "yaw": -1.0}, "motor": {"thrust": 1.0}}
     with open(path, "w", newline="\n", encoding="utf-8") as fh:
         fh.write(json.dumps(m, indent=2, ensure_ascii=False) + "\n")
     return path
 
 
-END_TO_END = ["states", "guidance", "aim", "objects", "truthnav", "sixdof", "sensors", "imu", "loops", "rates", "servos", "mixer"]
+END_TO_END = ["states", "guidance", "aim", "objects", "truthnav", "sixdof", "sensors", "imu", "loops", "rates", "servos", "mixer", "lanes"]
 
 
 def gnc_example(out=None):
     """N13 / N16: the end-to-end example - every stage (the 6-DOF and its model file, sensors, a navigation solution,
     guidance loops with their waypoints and target, attitude and rate loops, servos, a V-tail mixer, the modes) and a
     fault in each for the checks to find (build(faults=True))."""
-    path = build(os.path.join(out or REPO_EXAMPLES, "gnc_end_to_end", "mission_run.csv"), END_TO_END, faults=True)
+    path = build(os.path.join(out or REPO_EXAMPLES, "gnc_end_to_end", "mission_run.csv"), END_TO_END, faults=True, gn8=True)
     print("wrote", path)
     return path
 

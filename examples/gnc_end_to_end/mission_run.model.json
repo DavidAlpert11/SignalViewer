@@ -65,5 +65,24 @@
         22
       ]
     ]
+  },
+  "mixer": {
+    "aileron_l": {
+      "roll": 1.0
+    },
+    "aileron_r": {
+      "roll": -1.0
+    },
+    "vtail_l": {
+      "pitch": 1.0,
+      "yaw": 1.0
+    },
+    "vtail_r": {
+      "pitch": 1.0,
+      "yaw": -1.0
+    },
+    "motor": {
+      "thrust": 1.0
+    }
   }
 }

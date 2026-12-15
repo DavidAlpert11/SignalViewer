@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 EX = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_end_to_end"))
 RUN = os.path.join(EX, "mission_run.csv")
-PARTS = ["chain", "summary", "chain", "states", "moments", "chain", "chain", "chain", "chain", "navigation", "chain", "chain", "chain", "chain"]
+PARTS = ["chain", "summary", "chain", "states", "moments", "chain", "chain", "chain", "chain", "navigation", "chain", "chain", "chain", "chain", "chain"]          # GN8: + [[chain response]]
 
 
 def _open():
@@ -39,13 +39,17 @@ def test_the_planted_faults_are_in_the_data():
     assert np.mean(dv[(t >= 170) & (t < 176)]) == pytest.approx(6.0, abs=0.3) and abs(np.mean(dv[t < 160])) < 0.1
     dn = np.radians(sig("ins.lat")[1] - sig("6dof.lat")[1]) * 6378137.0
     assert 24 < dn.max() < 28 and 199 < t[np.argmax(dn)] < 200.1 and np.abs(dn[t < 180]).max() < 5
-    off = np.abs(between("ctrl.roll", 112, 132) - between("ctrl.roll_cmd", 112, 132))         # flown by hand
-    assert 14 < off.max() < 16
+    assert np.all(np.isnan(between("ctrl.roll_cmd", 112.05, 131.95)))                        # flown by hand: no attitude command
+    assert 14 < np.abs(between("ctrl.roll", 112, 132)).max() < 16
+    # GN8: the second solution's roll in radians, a frequency sweep in the roll-rate command, the model's mixer
+    assert np.abs(between("ekf.att.roll", 150, 190)).max() < 0.6 and np.abs(between("6dof.att.roll", 150, 190)).max() > 20
+    assert np.abs(between("ctrl.p_cmd", 82, 98) - between("ctrl.p_cmd", 62, 78)).max() > 4
     ring = np.abs(between("ctrl.q", 160, 170) - between("ctrl.q_cmd", 160, 170))
     assert 7.5 < ring.max() < 8.5 and np.abs(between("ctrl.q", 60, 100) - between("ctrl.q_cmd", 60, 100)).max() < 1
     assert sig("6dof.alt")[1][-1] > 40                                                         # the recording ends in the air
     with open(os.path.join(EX, "mission_run.model.json"), encoding="utf-8") as f:
-        assert json.load(f)["aero"]["Cnb"] < 0                                                 # the wrong sign
+        m = json.load(f)
+    assert m["aero"]["Cnb"] < 0 and m["mixer"]["vtail_r"] == {"pitch": 1.0, "yaw": -1.0}     # the wrong sign; the mixer
 
 
 def test_the_chain_finds_them():
@@ -61,10 +65,15 @@ def test_the_chain_finds_them():
     for key in (("6-DOF on its own", "6dof"), ("Model data", "aero.Cnb"), ("Sensors", "mag.heading"), ("Navigation", "ins"),
                 ("Guidance", "waypoints"), ("Control", "ctrl.q")):
         assert "⚠ off" in rows[key], key                 # TM: the chain's statuses are observations, never ✖
-    assert "◐" in rows[("Control", "ctrl.roll")] and "MANUAL" in rows[("Control", "ctrl.roll")]
+    assert "◐" in rows[("Control", "ctrl.roll")]
+    # GN8: every chain check something to find
+    assert "2 different command chain" in rows[("Guidance", "modes")]
+    assert "deg → rad" in rows[("Navigation", "6dof.att.roll ↔ ekf.att.roll")]
+    assert "closed loop, through its command" in rows[("Control", "sweep ctrl.p_cmd → ctrl.p")]
+    assert "○ sound" in rows[("Mixer", "against the model")] and "◐" in rows[("Navigation", "solutions")] or "?" in rows[("Navigation", "solutions")]
     assert "◐" in rows[("Actuators (servos)", "act.aileron_r")] and "○ sound" in rows[("Actuators (servos)", "act.aileron_l")]
     assert "◐" in rows[("Sensors", "gps")] and "ends in the air" in rows[("6-DOF on its own", "end of the recording")]
-    assert "Observed: 6 off" in md
+    assert "Observed: 7 off" in md                    # GN8: + the second solution (ekf)
 
 
 @pytest.mark.parametrize("lang,suffix", [("en", ""), ("he", ".he")])

@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **The end-to-end example has something for every check.** *Help ▸ Examples ▸ GNC end to end* now holds a second
+  navigation solution (it resets, and logs its roll in radians), a frequency sweep in the roll-rate command, modes that
+  change the command chain (manual: straight to the surfaces; attitude hold: no acceleration command) and the vehicle's
+  mixer in its model file - and its written report says what each check finds.
 - **Frequency sweeps (end-to-end report, `[[chain response]]`).** A chirp in a loop's command or a mixer input, or
   ArduPilot's System ID (SIDD / SIDS), is found by itself and measured as a frequency response: gain, phase and coherence
   point by point (a frequency the coherence does not support is not judged), the bandwidth, the delay, resonances, the

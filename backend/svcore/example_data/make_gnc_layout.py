@@ -134,7 +134,7 @@ REPORT_EN = r"""# An autopilot's recording, checked end to end
 
 **The question:** is the whole chain - the model, the sensors, the navigation, guidance, control, the actuators - valid on this run?
 
-**The answer:** not as it is: the navigation fault at 170 - 200 s, the missed waypoint, the ringing pitch-rate loop, the magnetometer's bias and the model's `Cnb` each need a fix. The strip below gives each stage's status; a click opens it.
+**The answer:** not as it is: the navigation fault at 170 - 200 s, the second solution's roll logged in radians, the missed waypoint, the ringing pitch-rate loop, the magnetometer's bias and the model's `Cnb` each need a fix. The strip below gives each stage's status; a click opens it.
 
 [[chain strip]]
 
@@ -142,7 +142,7 @@ REPORT_EN = r"""# An autopilot's recording, checked end to end
 
 ## What was recorded
 
-One synthetic flight of a generic autonomous vehicle, 240 s at 10 Hz: a take-off, a climb, a cruise with 20 s flown by hand, a turn and a descent. The recording holds the whole chain - the simulation's truth (`6dof.*`) with its model file, the sensors, the navigation solution (`ins.*`) and its IMU, guidance with its waypoints and target (`gdn.*`, `wp.*`, `target.*`), the attitude and rate loops (`ctrl.*`), the servos (`act.*`) and the mixer (`mix.*`). The names are the ones of *Help ▸ Name your signals*, so the app recognises every stage by itself and checks each against the next: a command against what followed it, a sensor and the navigation against the truth, the model's data against physics.
+One synthetic flight of a generic autonomous vehicle, 240 s at 10 Hz: a take-off, a climb, a cruise with 20 s flown by hand, a turn and a descent. The recording holds the whole chain - the simulation's truth (`6dof.*`) with its model file, the sensors, two navigation solutions (`ins.*`, `ekf.*`) and the IMU, guidance with its waypoints and target (`gdn.*`, `wp.*`, `target.*`), the attitude and rate loops (`ctrl.*`), the servos (`act.*`) and the mixer (`mix.*`). The names are the ones of *Help ▸ Name your signals*, so the app recognises every stage by itself and checks each against the next: a command against what followed it, a sensor and the navigation against the truth, the model's data against physics.
 
 A fault was planted in each stage for the checks to find. Nothing below was marked by hand.
 
@@ -152,7 +152,7 @@ A fault was planted in each stage for the checks to find. Nothing below was mark
 
 ## The scenario
 
-The modes are read from the text column `mode`. The 20 s of `MANUAL` matter to the verdict: the roll does not follow the autopilot's command there (it is off by up to {{ max(abs(ctrl.roll - ctrl.roll_cmd), 112, 132) :.0f }}°), and the loop is **not counted** while it is not in control - a manual phase is an event, not a failure of the controller.
+The modes are read from the text column `mode`, and each mode has its own command chain: in `MANUAL` (20 s) no acceleration, attitude or rate command is recorded - the pilot is on the surfaces (the roll swings to {{ max(abs(ctrl.roll), 112, 132) :.0f }}°), and those loops are **not counted** while they are not in control; in `ATT_HOLD` (8 s) the attitude is commanded with no acceleration command above it. A manual phase is an event, not a failure of the controller.
 
 [[states mode | table]]
 
@@ -182,7 +182,7 @@ Each sensor against the truth: the magnetometer reads {{ mean({mag.heading} - {6
 
 ### Navigation
 
-Two faults that the truth shows and that the navigation's own consistency shows too, without the truth: its north velocity jumps 6 m/s for 6 s from 170 s (it stops agreeing with its own position and with the IMU), and its position walks 25 m away between 185 and 200 s.
+Two faults that the truth shows and that the navigation's own consistency shows too, without the truth: its north velocity jumps 6 m/s for 6 s from 170 s (it stops agreeing with its own position and with the IMU), and its position walks 25 m away between 185 and 200 s. The second solution (`ekf.*`) resets 9 m at 120 s, and its roll is logged in radians among degrees - the units check across the chain names both signals.
 
 [[chain navigation]]
 
@@ -196,13 +196,15 @@ The loops follow; the path does not: the cruise's waypoint is passed 150 m away,
 
 ### Control
 
-The pitch-rate loop rings at 1.5 Hz between 160 and 170 s (a gain too high: up to {{ max(abs(ctrl.q - ctrl.q_cmd), 160, 170) :.0f }}°/s off its command). The roll loop is sound outside the manual phase.
+The pitch-rate loop rings at 1.5 Hz between 160 and 170 s (a gain too high: up to {{ max(abs(ctrl.q - ctrl.q_cmd), 160, 170) :.0f }}°/s off its command). The roll loop is sound outside the manual phase. A frequency sweep in the roll-rate command (82 - 98 s, 0.2 - 2 Hz) gives the loop's response - its bandwidth, delay and margins - in `[[chain response]]`; its tracking is judged outside the sweep.
 
 [[chain control]]
 
+[[chain response]]
+
 ### Actuators and mixer
 
-The right aileron's servo moves at most 30°/s where the left one keeps up with its command; the mixer is recognised as a V-tail mixer, and both ailerons sit at their ±{{STOP}}° stops through the turn.
+The right aileron's servo moves at most 30°/s where the left one keeps up with its command; the mixer is recognised as a V-tail mixer, the mixer written in the model file is the one the recording shows, and both ailerons sit at their ±{{STOP}}° stops through the turn (the roll gives way first).
 
 [[chain actuators]]
 
@@ -210,9 +212,9 @@ The right aileron's servo moves at most 30°/s where the left one keeps up with 
 
 ## Conclusion
 
-- **Not valid as it is:** the navigation fault at 170 - 200 s, the missed waypoint, the ringing pitch-rate loop, the magnetometer's bias and the model's `Cnb` each need a fix before the next run; the angle of attack at 150 s needs an explanation.
+- **Not valid as it is:** the navigation fault at 170 - 200 s, the second solution's roll in radians, the missed waypoint, the ringing pitch-rate loop, the magnetometer's bias and the model's `Cnb` each need a fix before the next run; the angle of attack at 150 s needs an explanation.
 - **Limitations to accept or fix:** the slow right aileron, the ailerons at their stops in the turn, the GPS gap.
-- **Not a failure:** the manual phase - found as an event and left out of the roll loop's verdict.
+- **Not a failure:** the manual phase - found as an event (its own command chain) and left out of the roll loop's verdict.
 - **Next:** fix, record the same names again and open this report on the new file - every part fills itself.
 """
 
@@ -220,7 +222,7 @@ REPORT_HE = r"""# הקלטה של טייס אוטומטי, נבדקת מקצה �
 
 **השאלה:** האם השרשרת כולה - המודל, החיישנים, הניווט, ההנחיה, הבקרה, המפעילים - תקפה בריצה הזאת?
 
-**התשובה:** לא כמו שהיא: תקלת הניווט ב-170 - 200 ש', נקודת הציון שהוחמצה, חוג קצב העלרוד המתנדנד, ההטיה של המגנטומטר וה-`Cnb` של המודל - כל אחד דורש תיקון. הרצועה למטה נותנת את המצב של כל שלב; לחיצה פותחת אותו.
+**התשובה:** לא כמו שהיא: תקלת הניווט ב-170 - 200 ש', הגלגול של פתרון הניווט השני שנרשם ברדיאנים, נקודת הציון שהוחמצה, חוג קצב העלרוד המתנדנד, ההטיה של המגנטומטר וה-`Cnb` של המודל - כל אחד דורש תיקון. הרצועה למטה נותנת את המצב של כל שלב; לחיצה פותחת אותו.
 
 [[chain strip]]
 
@@ -228,7 +230,7 @@ REPORT_HE = r"""# הקלטה של טייס אוטומטי, נבדקת מקצה �
 
 ## מה הוקלט
 
-טיסה סינתטית אחת של כלי אוטונומי גנרי, 240 שניות ב-10 הרץ: המראה, טיפוס, שיוט עם 20 שניות של הטסה ידנית, פנייה והנמכה. ההקלטה מחזיקה את כל השרשרת - האמת של הסימולציה (`6dof.*`) עם קובץ המודל שלה, החיישנים, פתרון הניווט (`ins.*`) וה-IMU שלו, ההנחיה עם נקודות הציון והמטרה (`gdn.*`, `wp.*`, `target.*`), חוגי המצב הזוויתי והקצב (`ctrl.*`), הסרווים (`act.*`) והמיקסר (`mix.*`). השמות הם אלה של *עזרה ▸ תנו שמות לסיגנלים*, ולכן האפליקציה מזהה כל שלב בעצמה ובודקת כל אחד מול הבא אחריו: פקודה מול מה שעקב אחריה, חיישן והניווט מול האמת, נתוני המודל מול הפיזיקה.
+טיסה סינתטית אחת של כלי אוטונומי גנרי, 240 שניות ב-10 הרץ: המראה, טיפוס, שיוט עם 20 שניות של הטסה ידנית, פנייה והנמכה. ההקלטה מחזיקה את כל השרשרת - האמת של הסימולציה (`6dof.*`) עם קובץ המודל שלה, החיישנים, שני פתרונות ניווט (`ins.*`, `ekf.*`) וה-IMU, ההנחיה עם נקודות הציון והמטרה (`gdn.*`, `wp.*`, `target.*`), חוגי המצב הזוויתי והקצב (`ctrl.*`), הסרווים (`act.*`) והמיקסר (`mix.*`). השמות הם אלה של *עזרה ▸ תנו שמות לסיגנלים*, ולכן האפליקציה מזהה כל שלב בעצמה ובודקת כל אחד מול הבא אחריו: פקודה מול מה שעקב אחריה, חיישן והניווט מול האמת, נתוני המודל מול הפיזיקה.
 
 בכל שלב הושתלה תקלה כדי שהבדיקות ימצאו אותה. שום דבר בהמשך לא סומן ביד.
 
@@ -238,7 +240,7 @@ REPORT_HE = r"""# הקלטה של טייס אוטומטי, נבדקת מקצה �
 
 ## התרחיש
 
-המודים נקראים מעמודת הטקסט `mode`. 20 השניות של `MANUAL` חשובות לפסק הדין: הגלגול לא עוקב שם אחרי פקודת הטייס האוטומטי (הוא רחוק ממנה עד {{ max(abs(ctrl.roll - ctrl.roll_cmd), 112, 132) :.0f }}°), והחוג **אינו נספר** כשהוא לא בשליטה - שלב ידני הוא אירוע, לא כישלון של הבקר.
+המודים נקראים מעמודת הטקסט `mode`, ולכל מוד שרשרת פקודות משלו: ב-`MANUAL` (20 ש') לא נרשמת פקודת תאוצה, זווית או קצב - הטייס על המשטחים (הגלגול מגיע ל-{{ max(abs(ctrl.roll), 112, 132) :.0f }}°), והחוגים האלה **אינם נספרים** כשהם לא בשליטה; ב-`ATT_HOLD` (8 ש') הזווית מפוקדת בלי פקודת תאוצה מעליה. שלב ידני הוא אירוע, לא כישלון של הבקר.
 
 [[states mode | table]]
 
@@ -268,7 +270,7 @@ REPORT_HE = r"""# הקלטה של טייס אוטומטי, נבדקת מקצה �
 
 ### ניווט
 
-שתי תקלות שהאמת מראה, ושגם העקביות של הניווט עם עצמו מראה - בלי האמת: המהירות צפונה קופצת ב-6 מ'/ש' למשך 6 שניות מ-170 ש' (היא מפסיקה להתאים למיקום של הניווט עצמו ול-IMU), והמיקום מתרחק 25 מ' בין 185 ל-200 ש'.
+שתי תקלות שהאמת מראה, ושגם העקביות של הניווט עם עצמו מראה - בלי האמת: המהירות צפונה קופצת ב-6 מ'/ש' למשך 6 שניות מ-170 ש' (היא מפסיקה להתאים למיקום של הניווט עצמו ול-IMU), והמיקום מתרחק 25 מ' בין 185 ל-200 ש'. פתרון הניווט השני (`ekf.*`) מתאפס ב-9 מ' ב-120 ש', והגלגול שלו נרשם ברדיאנים בין מעלות - בדיקת היחידות לאורך השרשרת נוקבת בשני הסיגנלים.
 
 [[chain navigation]]
 
@@ -282,13 +284,15 @@ REPORT_HE = r"""# הקלטה של טייס אוטומטי, נבדקת מקצה �
 
 ### בקרה
 
-חוג קצב העלרוד מתנדנד ב-1.5 הרץ בין 160 ל-170 ש' (הגבר גבוה מדי: עד {{ max(abs(ctrl.q - ctrl.q_cmd), 160, 170) :.0f }}°/ש' מהפקודה). חוג הגלגול תקין מחוץ לשלב הידני.
+חוג קצב העלרוד מתנדנד ב-1.5 הרץ בין 160 ל-170 ש' (הגבר גבוה מדי: עד {{ max(abs(ctrl.q - ctrl.q_cmd), 160, 170) :.0f }}°/ש' מהפקודה). חוג הגלגול תקין מחוץ לשלב הידני. סריקת תדר בפקודת קצב הגלגול (82 - 98 ש', 0.2 - 2 הרץ) נותנת את תגובת החוג - רוחב הסרט, ההשהיה והשוליים - ב-`[[chain response]]`; העקיבה שלו נשפטת מחוץ לסריקה.
 
 [[chain control]]
 
+[[chain response]]
+
 ### מפעילים ומיקסר
 
-הסרוו של מאזנת ימין נע לכל היותר 30°/ש', בעוד השמאלי עומד בקצב הפקודה; המיקסר מזוהה כמיקסר של זנב V, ושתי המאזנות יושבות על המעצורים שלהן ב-‎±{{STOP}}° לאורך הפנייה.
+הסרוו של מאזנת ימין נע לכל היותר 30°/ש', בעוד השמאלי עומד בקצב הפקודה; המיקסר מזוהה כמיקסר של זנב V, המיקסר שבקובץ המודל הוא זה שההקלטה מראה, ושתי המאזנות יושבות על המעצורים שלהן ב-‎±{{STOP}}° לאורך הפנייה (הגלגול מוותר ראשון).
 
 [[chain actuators]]
 
@@ -296,9 +300,9 @@ REPORT_HE = r"""# הקלטה של טייס אוטומטי, נבדקת מקצה �
 
 ## מסקנה
 
-- **לא תקף כמו שהוא:** תקלת הניווט ב-170 - 200 ש', נקודת הציון שהוחמצה, חוג קצב העלרוד המתנדנד, ההטיה של המגנטומטר וה-`Cnb` של המודל - כל אחד דורש תיקון לפני הריצה הבאה; זווית ההתקפה ב-150 ש' דורשת הסבר.
+- **לא תקף כמו שהוא:** תקלת הניווט ב-170 - 200 ש', הגלגול של פתרון הניווט השני ברדיאנים, נקודת הציון שהוחמצה, חוג קצב העלרוד המתנדנד, ההטיה של המגנטומטר וה-`Cnb` של המודל - כל אחד דורש תיקון לפני הריצה הבאה; זווית ההתקפה ב-150 ש' דורשת הסבר.
 - **מגבלות לקבל או לתקן:** מאזנת ימין האיטית, המאזנות על המעצורים בפנייה, הפער ב-GPS.
-- **לא כישלון:** השלב הידני - נמצא כאירוע והושאר מחוץ לפסק הדין של חוג הגלגול.
+- **לא כישלון:** השלב הידני - נמצא כאירוע (עם שרשרת פקודות משלו) והושאר מחוץ לפסק הדין של חוג הגלגול.
 - **הלאה:** לתקן, להקליט שוב באותם שמות ולפתוח את הדוח הזה על הקובץ החדש - כל חלק מתמלא מעצמו.
 """
 REPORT = {lang: text.replace("{{ALPHA}}", "%g" % ALPHA_LIMIT).replace("{{STOP}}", "%g" % SURFACE_STOP)

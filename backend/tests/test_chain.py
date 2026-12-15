@@ -198,7 +198,7 @@ def test_the_example_finds_each_planted_fault_in_its_stage(e2e):
     r = run_chain(s, rid, None, "en")
     assert r["plan"]["stages"] == list(ch.STAGES[:-1]) and r["plan"]["modelFile"].endswith("mission_run.model.json")
     errors = {(x["stage"], x["element"]) for x in r["table"] if x["status"] == "error"}
-    assert errors == {("sixdof", "6dof"), ("model", "aero.Cnb"), ("sensors", "mag.heading"), ("navigation", "ins"),
+    assert errors == {("sixdof", "6dof"), ("model", "aero.Cnb"), ("sensors", "mag.heading"), ("navigation", "ins"), ("navigation", "ekf"),
                       ("guidance", "waypoints"), ("control", "ctrl.q")}
     st = {(x["stage"], x["element"]): x for x in r["table"]}
     assert [e["what"] for e in r["stages"]["sixdof"]["elements"][0]["events"]] == ["alpha"]
@@ -206,7 +206,7 @@ def test_the_example_finds_each_planted_fault_in_its_stage(e2e):
     assert st[("actuators", "act.aileron_r")]["status"] == "limit" and "30" in st[("actuators", "act.aileron_r")]["text"]
     assert st[("mixer", "type")]["text"] == "a V-tail mixer of roll, pitch, yaw, thrust"
     assert st[("mixer", "act.aileron_l_cmd")]["status"] == "limit"                         # at its stop in the turn
-    assert st[("control", "ctrl.roll")]["status"] == "limit" and "MANUAL" in st[("control", "ctrl.roll")]["text"]
+    assert st[("control", "ctrl.roll")]["status"] == "limit"        # GN8: MANUAL records no attitude command (straight to the surfaces)
     # TM2 (spec ★ A6): the loops are judged only while airborne - the takeoff roll and climb on the ground are outside
     assert r["window"]["how"] == "airborne" and st[("guidance", "gdn.alt")]["status"] != "error"
     assert st[("guidance", "target")]["status"] == "ok"
@@ -220,7 +220,7 @@ def test_the_report_part_and_the_library(e2e):
     items = [{"kind": "part", "part": "chain", "arg": "", "opts": [], "runs": [rid]}, {"kind": "part", "part": "summary", "arg": "", "opts": [], "runs": [rid]}]
     out, extra = expand_all(s, "⟦0⟧\n\n⟦1⟧", items, "en")
     assert "### Guidance" in out and "### Every stage, every element" in out and "a V-tail mixer" in out
-    assert "**Observed: 6 off, " in out and "✖" not in out.split("### Every stage, every element")[1].split("**Observed")[0]
+    assert "**Observed: 7 off, " in out and "✖" not in out.split("### Every stage, every element")[1].split("**Observed")[0]
     assert "mag.heading" in out.split("What to look at")[-1] if "What to look at" in out else True
     items = [{"kind": "part", "part": "chain", "arg": "model", "opts": [], "runs": [rid]}]
     out, _ = expand_all(s, "⟦0⟧", items, "he")
