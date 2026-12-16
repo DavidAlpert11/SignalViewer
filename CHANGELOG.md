@@ -20,6 +20,12 @@
 - **The trajectory in 3D in the report** (`[[trajectory | 3d]]`, first in *Flight end to end*): the 6-DOF, each
   navigation solution and the GPS (as points) in one scene, each at its own position and attitude, with a dot where
   the mode changed; a scene to turn, zoom and replay in the HTML page, a picture in PDF and Word.
+- **The sensors and the navigation drawn as vectors** (`[[chain sensors]]`, `[[chain navigation]]`, so *Flight end to
+  end*): each vector sensor three plots in a row against what the navigation says it should read - the accelerometers
+  against its specific force, the gyros against its body rates (in the gyro's own unit), the GPS north / east /
+  height against its position; a barometer, a heading and an airspeed together in one row. Each navigation solution
+  against the 6-DOF: position, velocity and attitude, each a grid of 3 × 2 - the value with the 6-DOF's beside it |
+  the error with the bound that judges it.
 - **The command line joins them too:** `signalviewer-cli report --auto sim_6dof.csv sim_nav.csv ... --out report.html`
   joins files that are one recording by itself (says so on stderr); with a folder as `--out`, such files get one report
   together. `--group none` keeps each file alone.

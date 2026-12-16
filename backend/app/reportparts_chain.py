@@ -500,7 +500,7 @@ def _said_once(p: Part, key) -> bool:
         return False
     k = ("said",) + tuple(key)
     seen = k in memo
-    memo[k] = True
+    memo[k] = {}
     return seen
 
 
@@ -781,6 +781,9 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
                 p.say("*%s*" % line)
         for s in stages:
             _stage(p, r, s, o, L, many=not want)
+            if s in ("sensors", "navigation") and not o.get("table") and r["stages"].get(s):
+                from app import reportparts_vectors as vec   # RG7: the vectors drawn - three in a row, 3 x 2
+                (vec.sensors if s == "sensors" else vec.navigation)(p, rid, r, L, many=not want)
         if single and not said:
             for line in r["thresholdsWords"]:
                 p.say("*%s*" % line)

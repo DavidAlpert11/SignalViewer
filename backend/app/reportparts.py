@@ -445,13 +445,13 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
         tt = np.asarray(tr["t"], dtype=np.float64)
         alt = tr.get("alt")
         for k, x in enumerate(tl[:40]):                 # where each state began, on the reference's track
-            a = float(x["a"])
-            if not (tt[0] <= a <= tt[-1]):
+            t_on = float(x["a"])
+            if not (tt[0] <= t_on <= tt[-1]):
                 continue
-            q: Dict[str, Any] = {"id": "st%d" % k, "kind": "point", "name": "%s · %s s" % (x.get("label") or fmt(x.get("value")), secs(a)),
-                                 "lat": float(np.interp(a, tt, tr["lat"])), "lon": float(np.interp(a, tt, tr["lon"])), "color": "#cc79a7"}
+            q: Dict[str, Any] = {"id": "st%d" % k, "kind": "point", "name": "%s · %s s" % (x.get("label") or fmt(x.get("value")), secs(t_on)),
+                                 "lat": float(np.interp(t_on, tt, tr["lat"])), "lon": float(np.interp(t_on, tt, tr["lon"])), "color": "#cc79a7"}
             if alt is not None and np.isfinite(alt).any():
-                q["alt"] = float(np.interp(a, tt[np.isfinite(alt)], np.asarray(alt)[np.isfinite(alt)]))
+                q["alt"] = float(np.interp(t_on, tt[np.isfinite(alt)], np.asarray(alt)[np.isfinite(alt)]))
             places.append(q)
     names = [x["name"] for x in scene]
     who = ", ".join(names[:4]) + ((" " + S_["tr_3d_more"].format(n=len(names) - 4)) if len(names) > 4 else "")

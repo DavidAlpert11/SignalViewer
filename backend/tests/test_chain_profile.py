@@ -45,6 +45,7 @@ def test_a_document_says_the_profile_line_once():
     parts = ("sixdof", "sensors", "navigation", "table")
     items = [{"kind": "part", "part": "chain", "arg": a, "opts": [], "runs": [rid]} for a in parts]
     out = expand_all(st, "\n\n".join("## %s\n\n⟦%d⟧" % (a, k) for k, a in enumerate(parts)), items, "en")[0]
-    sections = out.split("## ")[1:]
+    import re
+    sections = re.split(r"(?m)^## ", out)[1:]
     assert ["names suggest" in s for s in sections] == [True, False, False, True]        # the table says it again: its own
     assert not sections[0].split("\n\n")[1].startswith("*The names suggest")
