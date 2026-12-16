@@ -77,7 +77,9 @@ def _start_detached(cmd: List[str], cwd: str) -> "subprocess.Popen[bytes]":
     kw: dict = {"cwd": cwd, "env": _clean_env(), "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
                 "stderr": subprocess.DEVNULL, "close_fds": True}
     if os.name == "nt":
-        flags = 0x00000008 | 0x00000200 | 0x08000000     # DETACHED_PROCESS, CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW
+        # a console program (PowerShell, python.exe) gets a console of its own without a window - not the app's,
+        # which goes away with it; a windowed one (pythonw, SignalViewer.exe) ignores the flag
+        flags = 0x00000200 | 0x08000000                  # CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW
         try:      # out of the app's job object, when it allows that (a job that kills its processes when it closes)
             return subprocess.Popen(cmd, creationflags=flags | 0x01000000, **kw)   # CREATE_BREAKAWAY_FROM_JOB
         except OSError:
