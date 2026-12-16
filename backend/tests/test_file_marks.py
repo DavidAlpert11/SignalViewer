@@ -56,6 +56,9 @@ def test_patch_and_restore(tmp_path):
         client.delete(f"/api/runs/{rid}")
         out = client.post("/api/session/restore", json={"runs": [{"id": rid, "path": p, "name": "x.csv", "tag": "W", "color": "#00AA00"}]}).json()
         assert out["restored"][0]["tag"] == "W" and out["restored"][0]["color"] == "#00AA00"
+        # MR1: a session opened while its file is still open gives it the saved colour and tag too
+        out = client.post("/api/session/restore", json={"runs": [{"id": rid, "path": p, "name": "x.csv", "tag": "Q", "color": "#3D8BFD"}]}).json()
+        assert out["restored"][0]["tag"] == "Q" and out["restored"][0]["color"] == "#3D8BFD"
     finally:
         _close_all()
 
