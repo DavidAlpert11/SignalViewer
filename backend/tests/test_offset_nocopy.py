@@ -183,3 +183,19 @@ def test_xy_relative_keeps_a_latitude_to_the_centimetre():
         assert "yRef" not in a and np.max(np.abs(old - lat)) * 111_000 > 0.05
     finally:
         store.remove(lr.id)
+
+
+def test_stats_give_the_time_of_the_min_and_the_max_on_the_shown_axis(pair):
+    """ANA F5: t_min / t_max - the first time the min / max is reached - shifted by the run's offset like t_abs_max."""
+    a, b = pair
+    t = np.arange(60000) / 1024.0
+    y = np.sin(t * 3) + 0.1 * t
+    inw = (t + OFF >= 20) & (t + OFF <= 30)
+    sa = _post("/api/stats", {"signals": [f"{a}/y"], "t0": 20, "t1": 30})["stats"][f"{a}/y"]
+    sb = _post("/api/stats", {"signals": [f"{b}/y"], "t0": 20, "t1": 30})["stats"][f"{b}/y"]
+    assert sa["t_min"] == pytest.approx(t[inw][np.argmin(y[inw])] + OFF)
+    assert sa["t_max"] == pytest.approx(t[inw][np.argmax(y[inw])] + OFF)
+    assert (sa["t_min"], sa["t_max"]) == pytest.approx((sb["t_min"], sb["t_max"]))
+    wa = _post("/api/stats", {"signals": [f"{a}/y"], "state": f"{a}/mode", "stateValues": [1]})["stats"][f"{a}/y"]
+    m = (np.floor(t / 7) % 3) == 1
+    assert wa["t_max"] == pytest.approx(t[m][np.argmax(y[m])] + OFF)

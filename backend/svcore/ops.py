@@ -443,6 +443,8 @@ def compute_signal_stats(
     a = np.abs(sel)
     im = int(np.argmax(a))
     result["abs_max"], result["t_abs_max"] = float(a[im]), float(tk[im])
+    # ANA F5: when the min and the max happened (the first time each is reached) - the Inspector links to them
+    result["t_min"], result["t_max"] = float(tk[int(np.argmin(sel))]), float(tk[int(np.argmax(sel))])
     result["p95_abs"] = float(np.percentile(a, 95))
     result["duration"] = float(tk[-1] - tk[0]) if len(tk) > 1 else 0.0
     if w is not None:
