@@ -3239,9 +3239,9 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [ ] UP3b The version number clearly shown in the app itself (owner, 2026-12-16).
 - [ ] UP2b (owner, 2026-12-16: "the scan must be rare, even once; it must never slow the app; decide what to do when there is no share / folder") The check at most once in 24 h per user, only in a background thread with a hard time limit; no request touches the folder; an unreachable folder backs off (24 h, then weekly after three failures) and is said only in Settings ▸ Updates.
 - [ ] UP4 The notice at start (Update now / Later / Skip / required).
-- [ ] UP5 The helper for the portable kinds, with rollback; `build.yml` runs a real update on Windows, Linux and macOS.
-- [ ] UP6 The Windows installer: the `{src}` record, a silent upgrade over the running app.
-- [ ] UP7 The release side: `build.yml` writes and attaches `latest.json`; skill `sv-release` gets the owner's routine.
+- [x] UP5 (2026-12-16, W2; `app/update_helper.py`, `run.py update-helper`, `tools/update_smoke.py`; new dependency py7zr - the Linux / macOS packages are `.7z` and the standard library cannot read them; the real updates in build.yml are proved only by the workflow, stage 4) The helper for the portable kinds, with rollback; `build.yml` runs a real update on Windows, Linux and macOS.
+- [x] UP6 (2026-12-16, W2; `install.ini [Install] Source`, `CloseApplications=yes`; proved only by build.yml, stage 4) The Windows installer: the `{src}` record, a silent upgrade over the running app.
+- [x] UP7 (2026-12-16, W2; `tools/make_latest_json.py`, `test_release_files.py`) The release side: `build.yml` writes and attaches `latest.json`; skill `sv-release` gets the owner's routine.
 - [ ] UP8 Docs: install (Updates), the lab section, limitations, README (en + he), the Hebrew guide.
 - [ ] UP9 (manager) The whole e2e suite, `[ci]`, the build workflow, the Hebrew summary.
 

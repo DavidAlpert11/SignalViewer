@@ -30,7 +30,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **UP - the app finds a newer version and updates itself (owner, 2026-12-16)** | IN PROGRESS - manager session, workstreams W1-W3 (+ W9 docs); spec: `docs/dev/RUN_UP_MR.md` part B, contracts: `docs/dev/contracts_up_mr.md` | UP1 - UP9 (ROADMAP); merged workstreams: W1 (W1b running: UP2b, the rare check) |
+| **UP - the app finds a newer version and updates itself (owner, 2026-12-16)** | IN PROGRESS - manager session, workstreams W1-W3 (+ W9 docs); spec: `docs/dev/RUN_UP_MR.md` part B, contracts: `docs/dev/contracts_up_mr.md` | UP1 - UP9 (ROADMAP); merged workstreams: W1, W2 (W1b running: UP2b, the rare check) |
 | **MR - several recordings open: colours, which recording, quick operations (owner, 2026-12-16)** | IN PROGRESS - manager session, workstreams W4-W8 (+ W9 docs); spec: `docs/dev/RUN_UP_MR.md` part C | MR1 - MR11 (ROADMAP); merged workstreams: W6, W7 |
 | **REL 1.57.0** | PREPARED 2026-12-16 (RG12): versions in every file, CHANGELOG `## 1.57.0` with highlights, README (en + he) / features / limitations / examples / install reviewed, validation page, the new example's card picture, mkdocs --strict; quick_check all green; the whole e2e suite (Log) and ci by `[ci]` (green on 885c0a5: frontend, backend 3.9 / 3.12, e2e) | the owner tags `v1.57.0` |
 | **RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16)** | DONE 2026-12-16 - RG1 - RG12 (ROADMAP); spec in Open specs | pictures of the README not refreshed (the report's scene 64 still true); the in-app preview does not fold (RP2: the page being written stays open) |
@@ -945,6 +945,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-16 W2 merged (UP5 - UP7: the helper with rollback, the installer's record, build.yml's update tests per system and `latest.json`, skill sv-release); 18 unit tests, tsc and mypy green after the merge. Only build.yml can prove: py7zr with symlinks / permissions on macOS, the folder rename on Windows, the hidden PowerShell and Setup's exit code. py7zr is now a dependency of the pip packages too (owner: final summary).
 - 2026-12-16 W6 merged (MR7) and W7 merged (MR8); tsc and mypy green after each. The owner added UP2b (the updates check rare and never slowing the app) - worker W1b, branch `W1b-rare-check`. For the full e2e: `test_what_changed.py::test_clusters_likeliest_first` and the join test (W6), `test_which_recordings.py` (W7) run for the first time.
 - 2026-12-16 W1 merged (UP1, UP2: `app/updates.py`, `app/routes/updates.py`; 67 unit tests green, mypy Success after the merge). Left for the end: with `--no-open` nothing watches `updates.QUIT`; `GET /state` lists the installer's source folder each time (a dead share could be slow).
 - 2026-12-16 UP / MR stage 0: the run file `docs/dev/RUN_UP_MR.md` (the manager, both specs), the rows in Current state, ROADMAP UP1 - UP9 and MR1 - MR11, the owner's addition UP3b (the version shown in the app).

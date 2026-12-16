@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+- **Updates install themselves on every kind of install** (the Windows installer, the Windows portable package,
+  Linux, macOS). If an update fails, the old version is put back and started, with a message that says what happened.
+- **The Windows installer remembers the folder it was run from**, and the app offers that folder for updates.
+- **Every release carries `latest.json`**, which the app's optional online check reads.
+
 - ***What changed?* looks at one recording at a time.** Choose which one (the one the event is in is marked); other
   open files no longer add rows or change the ranking. The header says what was looked at (*240 signals of A*).
 - ***What changed?* ▸ Compare with.** The same analysis on another recording against its own usual level, as a column
