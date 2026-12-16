@@ -136,6 +136,14 @@ export function colorByFile(plot: Plot, runs: RunInfo[], all = false, keep: (s: 
   return chosen.length;
 }
 
+/** MR1/MR2 (docs/dev/contracts_up_mr.md §2): THE colour rule for a plot's lines - call inside commit after adding or
+ *  removing lines. Stage-0 stub (today's rule); W4 replaces the body, never the signature. */
+export function colorLines(plot: Plot, runs: RunInfo[], _ws: Workspace): boolean {
+  const auto = new Set(TRACE_COLORS.map((c) => c.toUpperCase()));
+  colorByFile(plot, runs, false, (s) => !!s.colorSet || (!auto.has(s.color.toUpperCase()) && s.color.toUpperCase() !== fileMark(runs, s.sig)?.color.toUpperCase()));
+  return false;
+}
+
 /** the width a new line gets; a dense line at this width is drawn on the canvas fast path (TimeChart) */
 export const DEFAULT_LINE_WIDTH = 1.5;
 /** N3: a new line as the Settings say (default width and style) - the one place a PlotSignal is made. */

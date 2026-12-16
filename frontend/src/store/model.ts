@@ -13,7 +13,12 @@ export interface PlotSignal { sig: string; color: string; width: number; scale: 
    *  value is dashed and faded - desired.ts) */
   dash?: boolean;
   /** N3: the line's style by hand - wins over `dash`, which wins over automatic (desired.ts) */
-  lineStyle?: LineStyle }  // state: drawn as state markers only (no line)
+  lineStyle?: LineStyle;
+  /** MR1: the colour was chosen (by hand, or by a feature that gives it a meaning) - the colour rule keeps it.
+   *  Absent in old sessions: W4 treats a colour that no automatic palette gives as chosen. */
+  colorSet?: boolean;
+  /** MR2: the style the colour rule gave (several recordings in one plot); `lineStyle` / `dash` by hand win */
+  autoStyle?: LineStyle }  // state: drawn as state markers only (no line)
 export type LineStyle = "solid" | "dash" | "dot" | "dashdot";
 export const LINE_STYLES: LineStyle[] = ["solid", "dash", "dot", "dashdot"];
 export type PlotMode = "time" | "xy" | "fft" | "geo" | "spec" | "3d" | "env" | "xyz" | "video" | "occ" | "step" | "hist" | "contour" | "att";   // N11 att: the objects' attitudes in one place   // TB3 hist: a histogram of each signal; TB4 contour: filled contours of the first three (X, Y, Z)   // step: 1.21 step response (PID Review)   // occ: a condition's stretches together (investigation step 3)   // env: Monte-Carlo envelope (T14); xyz: plain 3D (T17c); video: T15
@@ -220,6 +225,8 @@ export interface Workspace { tabs: Tab[]; activeTab: string; report?: ReportMeta
   /** RG3: recordings joined from several files (one simulation written as one file per part) - the backend makes each
    *  a recording of its own whose signals are its files' (recGroups.ts). Optional: older sessions have none. */
   recordingGroups?: RecordingGroup[];
+  /** MR1: the colour of each signal NAME (key: sameSignalKey) for plots of one recording. Absent: built from the plots as they are. */
+  nameColors?: Record<string, string>;
   messageStreams?: MessageStream[];
   /** State lanes on every time plot of every tab (signal ids), beside each tab's own sharedStates. */
   globalStates?: string[];

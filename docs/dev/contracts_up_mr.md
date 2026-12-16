@@ -261,6 +261,7 @@ exception to the end-of-file rule).
 - `TopBar.tsx`: W3 (Help ▸ *Check for updates*). `shell/Dialogs.tsx`: W3 (first-start question), W7 (§4).
 - `templates.ts`: W7. `WhatChanged.tsx`, `svcore/firstchange.py`: W6. `OverviewStrip.tsx` and the tab's states strip: W5.
   `TimeChart.tsx`: W4.
+- UP3b (the version shown in the app, RUN_UP_MR.md addendum): W3 only - it extends the one place that shows the version today.
 
 ## Notes for the manager
 1. **Windows portable `.7z` is not offered** (the spec says "also `.7z`"). The helper cannot read `.7z` with the standard

@@ -103,3 +103,19 @@ export async function offerGroups() {
     useApp.getState().toast({ kind: "info", key: "rg-offer", text: translate(L, "rgJoined", { n: sets.length }) });
   } }, action2: { label: translate(L, "rgChoose"), run: () => useApp.setState({ joinFor: "" }) } });
 }
+
+export interface JoinSet { ids: string[]; name: string; labels: string[] }
+/** MR: open files that look like one recording but are not joined (only sets touching `among` - run ids - when given). */
+export async function joinCandidates(among?: string[]): Promise<JoinSet[]> {
+  let found: Awaited<ReturnType<typeof api.groupsSuggest>>;
+  try { found = await api.groupsSuggest(); } catch { return []; }
+  return found.groups.filter((g) => !g.ids.some((x) => groupOf(x)) && (!among || g.ids.some((x) => among.includes(x))))
+    .map((g) => ({ ids: g.ids, name: g.name, labels: g.labels }));
+}
+/** MR: the Join offer's one click - join these sets (one Undo) and say so. The joined recording is in `runs` once the
+ *  backend answers (pushGroups): re-read listRecordings when `runs` changes. */
+export function joinOffered(sets: JoinSet[]): string[] {
+  const ids = joinAll(sets);
+  if (ids.length) useApp.getState().toast({ kind: "info", key: "rg-offer", text: translate(useApp.getState().lang, "rgJoined", { n: ids.length }) });
+  return ids;
+}
