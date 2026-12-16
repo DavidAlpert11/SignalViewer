@@ -1,0 +1,250 @@
+/* UP3 / UP4 (docs/dev/RUN_UP_MR.md SPEC UP, contracts_up_mr.md §1): the page's side of updates - the first-start
+   question, the check after start, the notice (Update now / Later / Skip this version), the fetch with its progress (the
+   jobs API), the apply after the unsaved-work prompt, and the message the last update left. The server does the work
+   (backend app/updates.py); nothing here copies, downloads or runs anything without the user's *Update now*. */
+import { useEffect } from "react";
+import { api, type InstallKind, type UpdateMessage, type UpdateOffer, type UpdatesMode, type UpdatesState } from "./api";
+import { translate, type TKey } from "./i18n";
+import { useApp } from "./store";
+import { askBeforeEnding } from "./unsaved";
+
+/** What the notice shows: a newer version and what is being done with it, or the message the last update left. */
+export type UpgNotice =
+  | { step: "offer"; offer: UpdateOffer; note?: string }
+  | { step: "fetch"; offer: UpdateOffer; jobId: string | null; progress: number; phase: string }
+  | { step: "apply"; offer: UpdateOffer }
+  | { step: "done"; offer: UpdateOffer; closing: "window" | "server" | "none"; dryRun: boolean }
+  | { step: "error"; offer: UpdateOffer; error: string }
+  | { step: "message"; message: UpdateMessage };
+
+/** The notice's buttons for an offer: a required version has no Later and no Skip; pip has no download (its command). */
+export function offerButtons(o: UpdateOffer): { now: boolean; later: boolean; skip: boolean; pip: boolean } {
+  const pip = !!o.pipCommand;
+  return { now: !pip, later: !o.required, skip: !o.required, pip };
+}
+
+/** The words of a manual check that found nothing: the latest version, checking off, or no source answered. */
+export function nothingNewKey(why: { folder: string; online: string }, mode: UpdatesMode): TKey {
+  if (why.folder === "ok" || why.online === "ok") return "upgLatest";
+  return mode === "off" ? "upgCheckOff" : "upgNoSource";
+}
+
+/** Why this copy is never checked (state.noUpdatesReason), in words. */
+export function noUpdatesKey(reason: UpdatesState["noUpdatesReason"]): TKey {
+  return reason === "env" ? "upgNo_env" : reason === "source" ? "upgNo_source" : "upgNo_unknown";
+}
+
+/** The kind of installation, in words (Settings ▸ Updates). */
+export function kindKey(kind: InstallKind): TKey {
+  return ({ "windows-x64-installer": "upgKind_installer", "windows-x64-portable": "upgKind_winPortable", "linux-x64-portable": "upgKind_linux",
+    "macos-arm64-portable": "upgKind_mac", pip: "upgKind_pip", source: "upgKind_source", unknown: "upgKind_unknown" } as const)[kind] ?? "upgKind_unknown";
+}
+
+/** Why the updates folder gave nothing (state.folderProblem), in words - Settings only. */
+export function folderProblemKey(p: string): TKey {
+  return p === "missing" ? "upgFolder_missing" : p === "empty" ? "upgFolder_empty" : "upgFolder_unreachable";
+}
+
+const tr = (k: TKey, p?: Record<string, string | number>) => translate(useApp.getState().lang, k, p);
+const setNotice = (n: UpgNotice | null) => useApp.setState({ upgNotice: n });
+const keep = (s: UpdatesState) => useApp.setState({ upgState: s, upgVersion: s.version });
+/** an offer found while the last update's message is still up waits until that is dismissed */
+let waiting: UpdateOffer | null = null;
+
+/** Run when the browser is idle after the first render (the check never competes with opening the app). */
+function whenIdle(f: () => void) {
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+  if (w.requestIdleCallback) w.requestIdleCallback(f, { timeout: 3000 });
+  else window.setTimeout(f, 800);
+}
+
+let booted = false;
+/** App: once after the first render - the state (the version in the top row, the question, the last update's message),
+ *  then the check in the background. */
+export function useUpdatesAtStart(): void {
+  useEffect(() => {
+    if (booted) return;
+    booted = true;
+    void bootUpdates();
+  }, []);
+}
+
+export async function bootUpdates(): Promise<void> {
+  let s: UpdatesState;
+  try { s = await api.updatesState(); } catch {
+    // a server without the updates routes: the version from the diagnostics, nothing else
+    try { useApp.setState({ upgVersion: (await api.diagnostics()).version }); } catch { /* no version known */ }
+    return;
+  }
+  keep(s);
+  if (s.message) setNotice({ step: "message", message: s.message });
+  if (s.noUpdates) return;
+  if (!s.asked) { useApp.setState({ upgAsk: true }); return; }
+  if (s.settings.mode !== "off") whenIdle(() => { void startCheck(); });
+}
+
+/** The check at start (not manual). The backend answers it at once (a real scan at most once a day, in the background):
+ *  one more look at its state a little later shows what that scan found - one re-read, no polling. */
+async function startCheck(): Promise<void> {
+  const r = await checkUpdates(false);
+  if (!r?.offer) window.setTimeout(() => { void offerFromState(); }, LATER_MS);
+}
+
+/** how long after the start's check the state is read once more (the background scan's offer) */
+export const LATER_MS = 10_000;
+
+async function offerFromState(): Promise<void> {
+  let s: UpdatesState;
+  try { s = await api.updatesState(); } catch { return; }
+  keep(s);
+  if (s.offer && !s.offer.skipped && !useApp.getState().upgNotice) showOffer(s.offer);
+}
+
+/** Show a newer version in the notice (after the last update's message, when one is up). */
+export function showOffer(offer: UpdateOffer): void {
+  const n = useApp.getState().upgNotice;
+  if (n && n.step === "message") { waiting = offer; return; }
+  if (n && n.step !== "offer" && n.offer.version === offer.version) return;    // already being fetched / applied
+  setNotice({ step: "offer", offer });
+}
+
+export interface CheckResult { offer: UpdateOffer | null; text: string; error?: boolean }
+
+/** Look for a newer version. `manual` (Check now, Help, Ctrl+K): a skipped version is offered too, and the result is
+ *  said also when there is nothing new - as a message when `say`, always in the returned text. */
+export async function checkUpdates(manual: boolean, say = manual): Promise<CheckResult | null> {
+  const toast = (text: string, error = false, settings = false) => {
+    if (say) useApp.getState().toast({ kind: error ? "error" : "info", key: "upg-check", text, ms: 8000,
+      ...(settings ? { action: { label: tr("upgOpenSettings"), run: openUpdatesSettings } } : {}) });
+  };
+  let s = useApp.getState().upgState;
+  if (manual) {
+    try { s = await api.updatesState(); keep(s); } catch (e) {
+      const text = tr("upgCheckFailed", { err: (e as Error).message });
+      toast(text, true);
+      return { offer: null, text, error: true };
+    }
+  }
+  if (!s) return null;
+  if (s.noUpdates) {
+    const text = tr(noUpdatesKey(s.noUpdatesReason));
+    toast(text);
+    return { offer: null, text };
+  }
+  let r: Awaited<ReturnType<typeof api.updatesCheck>>;
+  try { r = await api.updatesCheck(manual); } catch (e) {
+    const text = tr("upgCheckFailed", { err: (e as Error).message });
+    if (manual) toast(text, true);
+    return { offer: null, text, error: true };
+  }
+  if (r.offer) {
+    showOffer(r.offer);
+    return { offer: r.offer, text: tr("upgAvailable", { v: r.offer.version, cur: s.version }) };
+  }
+  const key = nothingNewKey(r.why, s.settings.mode);
+  const text = tr(key, { v: s.version });
+  toast(text, false, key !== "upgLatest");
+  return { offer: null, text };
+}
+
+/** Settings ▸ Updates (the version in the top row opens it). */
+export function openUpdatesSettings(): void {
+  useApp.setState({ settingsOpen: true, settingsSection: "updates" });
+}
+
+/** Save the choice (the first-start question, Settings ▸ Updates); `asked` is set with it. */
+export async function saveUpdatesChoice(c: { mode?: UpdatesMode; folder?: string }): Promise<UpdatesState | null> {
+  try {
+    const s = await api.updatesSettings({ ...c, asked: true });
+    keep(s);
+    return s;
+  } catch (e) {
+    useApp.getState().toast({ kind: "error", text: tr("upgSaveFailed", { err: (e as Error).message }) });
+    return null;
+  }
+}
+
+/** The first-start question was answered or closed (closing = the default, *In a folder*): saved, not asked again,
+ *  and the first check runs when a way to look was chosen. */
+export async function answerQuestion(mode: UpdatesMode, folder: string): Promise<void> {
+  useApp.setState({ upgAsk: false });
+  const s = await saveUpdatesChoice({ mode, folder });
+  if (s && !s.noUpdates && s.settings.mode !== "off") void startCheck();
+}
+
+/** *Later*: the notice goes; the next start asks again. */
+export function updateLater(): void {
+  setNotice(null);
+}
+
+/** *Skip this version*: not offered again at start (a manual check still shows it). */
+export async function skipVersion(version: string): Promise<void> {
+  setNotice(null);
+  try { keep(await api.updatesSkip(version)); } catch (e) {
+    useApp.getState().toast({ kind: "error", text: tr("upgSaveFailed", { err: (e as Error).message }) });
+  }
+}
+
+/** The last update's message was read: the server forgets it; a newer version found meanwhile shows now. */
+export async function dismissMessage(): Promise<void> {
+  setNotice(null);
+  try { await api.updatesDismissMessage(); } catch { /* shown again at the next start */ }
+  const o = waiting;
+  waiting = null;
+  if (o) showOffer(o);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const current = (version: string) => {
+  const n = useApp.getState().upgNotice;
+  return n && n.step !== "message" && n.offer.version === version ? n : null;
+};
+
+/** *Update now*: copy (folder) or download (online) the file with its progress, then apply it - after the unsaved-work
+ *  prompt. Any failure stays in the notice with what to do; the version running now keeps working. */
+export async function updateNow(offer: UpdateOffer): Promise<void> {
+  if (offer.pipCommand) return;                       // pip: the notice shows the command to run
+  setNotice({ step: "fetch", offer, jobId: null, progress: 0, phase: "" });
+  let j: Awaited<ReturnType<typeof api.updatesFetch>>;
+  try { j = await api.updatesFetch(offer.version); } catch (e) {
+    setNotice({ step: "error", offer, error: (e as Error).message });
+    return;
+  }
+  let wait = 150;
+  for (;;) {
+    const n = current(offer.version);
+    if (!n || n.step !== "fetch") return;               // cancelled, or the notice was closed
+    setNotice({ ...n, jobId: j.id, progress: j.progress, phase: j.phase });
+    if (j.state !== "running") break;
+    await sleep(wait);
+    wait = Math.min(400, wait * 1.5);
+    try { j = await api.job(j.id); } catch { /* the server is busy: ask again */ }
+  }
+  if (j.state === "error") { setNotice({ step: "error", offer, error: j.error || tr("upgFetchFailedPlain") }); return; }
+  if (j.state === "cancelled") { setNotice({ step: "offer", offer }); return; }
+  await applyUpdate(offer);
+}
+
+/** Cancel the copy / download: the server stops and deletes the part fetched. */
+export function cancelFetch(): void {
+  const n = useApp.getState().upgNotice;
+  if (!n || n.step !== "fetch") return;
+  if (n.jobId) api.cancelJob(n.jobId).catch(() => {});
+  setNotice({ step: "offer", offer: n.offer });
+}
+
+/** Apply a fetched update: the unsaved-work prompt first (Cancel there cancels the update), then the server starts the
+ *  update and closes the app; it starts again by itself in the new version. */
+export async function applyUpdate(offer: UpdateOffer): Promise<void> {
+  setNotice({ step: "apply", offer });
+  if (!(await askBeforeEnding())) {
+    setNotice({ step: "offer", offer, note: tr("upgCancelled") });
+    return;
+  }
+  try {
+    const r = await api.updatesApply(offer.version);
+    setNotice({ step: "done", offer, closing: r.closing, dryRun: r.dryRun });
+  } catch (e) {
+    setNotice({ step: "error", offer, error: (e as Error).message });
+  }
+}

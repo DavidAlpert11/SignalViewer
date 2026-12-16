@@ -916,6 +916,14 @@ export const api = {
   instruments: (id: string, t: number, names: string[], object: InstrumentObject | null) =>
     call<{ t: number; items: InstrumentValue[]; object: InstrumentState | null }>(`/api/runs/${encodeURIComponent(id)}/instruments`,
       { t, items: names.map((name) => ({ name })), object }),
+  // W3 (UP): updates (docs/dev/contracts_up_mr.md §1; backend app/routes/updates.py)
+  updatesState: () => call<UpdatesState>("/api/updates/state"),
+  updatesSettings: (s: { mode?: UpdatesMode; folder?: string; asked?: boolean }) => call<UpdatesState>("/api/updates/settings", s),
+  updatesCheck: (manual = false) => call<{ offer: UpdateOffer | null; why: { folder: string; online: string } }>("/api/updates/check", { manual }),
+  updatesFetch: (version: string) => call<JobInfo>("/api/updates/fetch", { version }),   // then api.job / api.cancelJob
+  updatesApply: (version: string) => call<{ ok: boolean; closing: "window" | "server" | "none"; dryRun: boolean }>("/api/updates/apply", { version }),
+  updatesSkip: (version: string) => call<UpdatesState>("/api/updates/skip", { version }),
+  updatesDismissMessage: () => call<{ ok: boolean }>("/api/updates/message/dismiss", {}),
 };
 
 /** F1: one column of "The file" (a signal's samples, mean rate, unit, gaps). */
@@ -1039,3 +1047,16 @@ export type StepInfo = {
 /** RL-I: the lab folder this machine reads before the user's own (templates and default settings), for Settings */
 export interface LabInfo { folder: string | null; exists: boolean; fromEnv: boolean; templates: number; settings: string[]; folders?: string[] }
 export const labInfo = () => call<LabInfo>("/api/lab");
+
+// W3 (UP): updates (docs/dev/contracts_up_mr.md §1)
+export type InstallKind = "windows-x64-installer" | "windows-x64-portable" | "linux-x64-portable" | "macos-arm64-portable" | "pip" | "source" | "unknown";
+export type UpdatesMode = "folder" | "folder+online" | "off";
+export interface UpdateOffer { version: string; source: "folder" | "online"; file: string; size: number | null;
+  required: boolean; notes: string | null; pipCommand: string | null; skipped: boolean }
+export interface UpdateMessage { ok: boolean; version: string; from: string; kind: InstallKind; message: string; log: string | null; at: number }
+export interface UpdatesState { kind: InstallKind; version: string; settings: { mode: UpdatesMode; folder: string };
+  asked: boolean; suggestedFolder: string | null; onlineAllowed: boolean; onlineReason: "" | "offlineForced" | "offlineOnly";
+  noUpdates: boolean; noUpdatesReason: "" | "env" | "source" | "unknown"; offer: UpdateOffer | null; skipped: string | null;
+  message: UpdateMessage | null;
+  /** manager's addition (2026-12-16): the last real scan (epoch s), and why the folder gave nothing - shown in Settings only */
+  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | string | null }

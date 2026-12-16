@@ -36,7 +36,9 @@ export async function saveAll(saveWs: () => Promise<boolean>): Promise<boolean> 
 
 let allowClose = false;
 /** what the window's close asks for; set by the dialog */
-export const closeAsk = { open: false, listeners: new Set<() => void>() };
+export const closeAsk = { open: false, listeners: new Set<() => void>(),
+  /** UP4: set while askBeforeEnding waits - the prompt's answer goes there instead of closing the window */
+  then: null as ((ok: boolean) => void) | null };
 
 export function setCloseAsk(open: boolean): void {
   closeAsk.open = open;
@@ -47,6 +49,30 @@ export function setCloseAsk(open: boolean): void {
 export async function closeNow(): Promise<void> {
   allowClose = true;
   try { await fetch("/api/window/close", { method: "POST" }); } catch { /* the browser tab: nothing to close */ }
+}
+
+/** UP4: something else than the window's close is about to end the app (an update): the same Save / Don't save /
+ *  Cancel prompt first when work is unsaved. Resolves true once the work was saved or let go (nothing asks again on
+ *  the close that follows), false on Cancel. */
+export function askBeforeEnding(): Promise<boolean> {
+  if (!isDirty()) { allowClose = true; return Promise.resolve(true); }
+  return new Promise((done) => {
+    closeAsk.then = (ok) => { closeAsk.then = null; if (ok) allowClose = true; done(ok); };
+    setCloseAsk(true);
+  });
+}
+
+/** The prompt's answer: Save (saved) or Don't save - go on with what asked (the window's close, or `askBeforeEnding`). */
+export function closeAnswered(): void {
+  setCloseAsk(false);
+  if (closeAsk.then) closeAsk.then(true);
+  else void closeNow();
+}
+
+/** The prompt's Cancel: nothing ends. */
+export function closeCancelled(): void {
+  setCloseAsk(false);
+  closeAsk.then?.(false);
 }
 
 export function installClosePrompt(): void {
