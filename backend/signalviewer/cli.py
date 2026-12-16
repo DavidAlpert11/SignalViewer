@@ -42,7 +42,7 @@ import os
 import re
 import shutil
 import sys
-from typing import Optional
+from typing import Any, Dict, Optional
 
 import numpy as np
 
@@ -996,7 +996,7 @@ def _auto_results(path: str, strict: bool) -> list:
 
 def _print_results(results, a) -> dict:
     rs = [r for f in results for r in f["results"]]
-    count = {k: sum(r["status"] == k for r in rs) for k in ("pass", "fail", "error", "skipped", "info", "waived", "observation")}
+    count: Dict[str, Any] = {k: sum(r["status"] == k for r in rs) for k in ("pass", "fail", "error", "skipped", "info", "waived", "observation")}
     count["info"] -= sum(r["name"] == "(time alignment)" and r["status"] == "info" for r in rs)   # not a signal
     # TM8 (spec ★ A1): the report's vocabulary - a check that could not be made (error) or found nothing to judge
     # (skipped) is "not evaluated"; the verdict is the worst of the declared checks

@@ -5,7 +5,8 @@ playwright>=1.40      # end-to-end tests: python -m playwright install chromium
 pytest-xdist>=3      # the whole e2e suite in parallel: pytest tests/e2e -n 4 --dist loadfile (~30 min -> a fraction)
 pypdf>=4              # tests only: read report PDFs back (a plot missing from the PDF once passed unnoticed)
 pyinstaller>=6
-mypy>=1.10            # type check of the backend (T36): see [tool.mypy] in pyproject.toml
+mypy==2.5.0; python_version >= '3.10'   # type check of the backend (T36): see [tool.mypy] in pyproject.toml. Pinned (BF): a newer mypy found
+                      # new errors in CI that the local check did not - raise it on purpose, with the code fixed in one go
 mkdocs==1.6.1         # the documentation site (mkdocs serve); the same pins as .github/workflows/docs.yml
 mkdocs-material==9.7.7
 python-can>=4.3; python_version < '3.15'   # tests only: .blf / .mf4 CAN logs - the optional [can] extra (not in any package)

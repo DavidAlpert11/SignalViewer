@@ -675,9 +675,9 @@ def _grid(per: List[_Value], q: Dict, column: Any, params: List[str], maximize: 
                     and col not in V0.p.set_cols and col in V0.p.df.columns and lim is not None)
         cmeta.append({"column": col, "op": None if c.get("in") is not None else c.get("op"), "limit": lim,
                       "mode": c.get("mode") or "all", "editable": bool(editable)})
-    cols = list(dict.fromkeys([V0.goal_col, *[c["column"] for c in cmeta if c["editable"]],
+    wanted = list(dict.fromkeys([V0.goal_col, *[c["column"] for c in cmeta if c["editable"]],
                                *(V0.p.outputs if carry_runs else [])]))
-    cols = [c for c in cols if c and (c in V0.p.df.columns or c in V0.p.set_cols)]
+    cols: List[str] = [c for c in wanted if c and (c in V0.p.df.columns or c in V0.p.set_cols)]
     union: Dict[Tuple[str, ...], int] = {}
     sets: List[List[Any]] = []
     cases = []
