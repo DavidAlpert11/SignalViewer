@@ -155,10 +155,10 @@ def test_mr3_eight_recordings_and_highlight_one(pg):
 
 
 def test_mr4_a_new_line_is_two_wide_and_drawn_so(pg):
-    """MR4: the default width is 2. A smooth line is drawn at its width; a dense one keeps the canvas fast path (1 device
-    pixel - measured: a 2 px stroke over a dense zig-zag costs 25-90x without a GPU) until the owner decides."""
-    open_files(pg, "meta.csv")                                               # 100 samples: not dense
-    sig(pg, "P").click()
+    """MR4: the default width is 2 and every line is drawn at it - a smooth one stroked, a dense one by the fast path
+    (MRi: its pixel columns filled at the line's width; it was 1 device px, "the lines were thin")."""
+    open_files(pg, "geo.csv")                                                # 300 samples: not dense
+    sig(pg, "Lat").click()
     pg.wait_for_function(f"{LINES}.length === 1")
     assert S(pg, f"{LINES.replace('window.__sv.state()', 's')}[0].width") == 2
     settled(pg); frames(pg, 3)
@@ -169,3 +169,32 @@ def test_mr4_a_new_line_is_two_wide_and_drawn_so(pg):
         const ink = a > 0 && Math.max(r, gg, b) - Math.min(r, gg, b) > 60; n = ink ? n + 1 : 0; best = Math.max(best, n); }
       return best / (window.devicePixelRatio || 1); }""")
     assert thick >= 1.5, thick
+
+
+# the thinnest column of a line in the plot's canvas, in CSS px: per pixel column, the coverage (alpha) of the line's
+# coloured pixels summed; the least over the inner columns that hold ink (a dense line's columns are at least its width)
+THINNEST = """() => { const c = document.querySelector('.plot canvas'); const g = c.getContext('2d');
+  const d = g.getImageData(0, 0, c.width, c.height).data; let least = Infinity;
+  for (let x = Math.floor(c.width * 0.15); x < c.width * 0.85; x++) { let sum = 0;
+    for (let y = 0; y < c.height; y++) { const i = (y * c.width + x) * 4, a = d[i + 3];
+      if (a > 0 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 60) sum += a / 255; }
+    if (sum > 0.3) least = Math.min(least, sum); }
+  return least / (window.devicePixelRatio || 1); }"""
+
+
+def test_mri_a_dense_line_is_drawn_at_its_width(pg):
+    """MRi: a dense line (3000 samples) at the default width 2 is about 2 px thick in every column, not 1 device px;
+    a wider one thicker (the fast path fills each pixel column's min-max at the line's width)."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.wait_for_function(f"{LINES}.length === 1")
+    pg.wait_for_selector(".plot canvas")
+    settled(pg); frames(pg, 3)
+    pg.wait_for_function("!document.querySelector('.draw-in')")              # the first draw's animation is over
+    thin = pg.evaluate(THINNEST)
+    assert thin >= 1.6, thin
+    pg.evaluate("""() => { const s = window.__sv.state(); const ws = structuredClone(s.ws);
+      ws.tabs[0].plots[0].signals[0].width = 5; window.__sv.setState({ ws }); }""")
+    pg.wait_for_function(f"{LINES}[0].width === 5")
+    settled(pg); frames(pg, 3)
+    assert pg.evaluate(THINNEST) >= 4, "a dense line 5 wide must be drawn about 5 px thick"

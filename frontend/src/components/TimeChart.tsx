@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import uPlot from "uplot";
 import { api, isAborted, type Series, latest } from "../api";
 import { joinTables } from "../joinTables";
-import { actions, DEFAULT_LINE_WIDTH, recordingLook, rangeKey, shownSpan, yRangeKey, useApp, type Plot, type PlotSignal, type PreviewLine, type Range, type Tab, tabBandLanes } from "../store";
+import { actions, recordingLook, rangeKey, shownSpan, yRangeKey, useApp, type Plot, type PlotSignal, type PreviewLine, type Range, type Tab, tabBandLanes } from "../store";
 import { labelsOf, labelText, runsDataKey } from "../values";
 import { fmtNum, translate } from "../i18n";
 import { plotSignalUnit } from "../units";
@@ -13,11 +13,29 @@ import { spanFallback } from "../spanActions";
 import { drawCondsOn, drawLogMarksOn, drawStatesOn, laneCss, laneRows, type StateMarks } from "./timeChartDraw";
 import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom } from "./chartUtil";
 import { PRESENTER_LINE, shownScale } from "../presenter";
+import { denseShapes } from "./denseLine";
 
 interface Props {
   tab: Tab; plot: Plot; index: number; onLoading: (b: boolean) => void;
   /** A preview plot of its own (not in the workspace): only these dashed lines, index -1. */
   previewOnly?: PreviewLine[];
+}
+
+/** MRi: a dense line's path builder - its pixel columns filled at its width `w` (device px), its dash pattern along x
+ *  (components/denseLine.ts). Not stroked: a wide stroke over a dense zig-zag costs 25-90x without a GPU. */
+function densePaths(color: string, w: number, dash: number[] | null): uPlot.Series.PathBuilder {
+  return (u, si, i0, i1) => {
+    const xs = u.data[0] as ArrayLike<number>, ys = u.data[si] as ArrayLike<number | null>;
+    const sk = u.series[si].scale ?? "y";
+    const { rects, quads } = denseShapes(xs, ys, Math.max(0, i0 - 1), Math.min(xs.length - 1, i1 + 1),
+      (v) => u.valToPos(v, "x", true), (v) => u.valToPos(v, sk, true), { w, pattern: dash, origin: u.bbox.left });
+    const p = new Path2D();
+    for (let k = 0; k < rects.length; k += 4) p.rect(rects[k], rects[k + 1], rects[k + 2], rects[k + 3]);
+    for (let k = 0; k < quads.length; k += 8) {
+      p.moveTo(quads[k], quads[k + 1]); p.lineTo(quads[k + 2], quads[k + 3]); p.lineTo(quads[k + 4], quads[k + 5]); p.lineTo(quads[k + 6], quads[k + 7]); p.closePath();
+    }
+    return { stroke: null, fill: p, _fill: color, flags: 0 };
+  };
 }
 
 /** W13.2: the tabs whose first plot drew in already (this session), and the size above which it does not */
@@ -183,9 +201,8 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       return { ...v.ps, color: ink(lk?.color ?? v.ps.color, theme), width: lk ? Math.max(0.5, v.ps.width * lk.widthMul) : v.ps.width }; });    // 26.U2: readable in either theme
     for (const l of pv) tables.push([Array.from(l.x), Array.from(l.y, (v) => (Number.isFinite(v) ? v : null))] as uPlot.AlignedData);
     const data = joinTables(tables);                     // P3: uPlot.join's result, 2x faster for many signals
-    // dense: about a point per pixel or more (decimated min/max) - see lineWidth below
-    // the fast path (lineWidth below) is decided on the line's own width, not on a highlight's
-    const dense = ok.map(({ s, ps }) => (s.decimated || s.n >= widthBucket * 0.75) && ps.width <= DEFAULT_LINE_WIDTH);
+    // dense: about a point per pixel or more (decimated min/max) - drawn by the fast path (densePaths below)
+    const dense = ok.map(({ s }) => s.decimated || s.n >= widthBucket * 0.75);
     return { data, sigs, dense, previewLabels: pv.map((l) => l.label) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [series, styleKey, preview, widthBucket, theme, highlight, runsKey]);
@@ -216,12 +233,10 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     // alone set no new data, so its dashed line never appeared (only after another style change)
     ? aligned.sigs.map((s) => `${s.sig}:${s.color}:${s.width}:${s.state ? 1 : 0}:${s.axis === "right" ? "R" : ""}:${s.limits?.lo ?? ""}:${s.limits?.hi ?? ""}:${s.dash ?? ""}:${s.lineStyle ?? ""}:${s.autoStyle ?? ""}`).join("|") + `|${aligned.previewLabels.join("|")}`
     : "none";
-  /* a dense line at the default width (2) or less is drawn 1 device pixel wide (the canvas fast path). MR4 measured
-     it (2026-12-16, Chromium without a GPU, 4 lines x 3200 min/max points on a 1600 px canvas): 1 device px 5-10 ms
-     a redraw, 2 px 240-880 ms (dotted ~1 s) - so the fast path stays for dense lines; on a smooth signal the line
-     has its width. A width the user chose above the default is always kept. */
-  const lineWidth = (a: NonNullable<typeof aligned>, k: number) =>
-    (presenter ? a.sigs[k].width * PRESENTER_LINE : a.dense[k] ? 1 / dpr() : a.sigs[k].width);
+  /* every line is drawn at its width. A dense one is not stroked (MR4 measured, Chromium without a GPU, 4 lines x 3200
+     min/max points on 1600 px: a 2 px stroke 240-880 ms a redraw against 5-10 ms at 1 device px): its pixel columns are
+     filled as rects of its width (densePaths, components/denseLine.ts; tools/measure_dense_lines.py). */
+  const lineWidth = (a: NonNullable<typeof aligned>, k: number) => (presenter ? a.sigs[k].width * PRESENTER_LINE : a.sigs[k].width);
 
   /* report this plot's visible value range (for linked value axes) */
   useEffect(() => {
@@ -476,8 +491,11 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
         {},
         ...sigs.map((s, k) => ({
           // U4: a setpoint beside its measured value dashed and faded (unless styled by hand)
-          ...(() => { const lk = lineLook(s, setpoints); return { stroke: lk.faded ? fade(s.color, 0.72) : s.color,
-            ...(lk.dashed ? { dash: DASH[lk.style].map((d) => d * dpr()) } : {}) }; })(),
+          ...(() => { const lk = lineLook(s, setpoints), stroke = lk.faded ? fade(s.color, 0.72) : s.color;
+            const dash = lk.dashed ? DASH[lk.style].map((d) => d * dpr()) : null;
+            const stepped = s.state || labelsOf(runsRef.current, s.sig);
+            return { stroke, ...(dash ? { dash } : {}),
+              ...(aligned.dense[k] && !stepped ? { paths: densePaths(stroke, lineWidth(aligned, k) * dpr(), dash) } : {}) }; })(),
           scale: onRight(s) ? "y2" : "y",
           width: lineWidth(aligned, k),
           spanGaps: false,
