@@ -5,7 +5,8 @@ description: "Install Signal Viewer on Windows, Linux or macOS: the installer, t
 # Install
 
 Signal Viewer runs on Windows, Linux and macOS. **Nothing needs the internet at run time** – no account, no
-telemetry; the map and the 3D terrain work offline too.
+telemetry; the map and the 3D terrain work offline too. Once installed, it finds its new versions by itself in a
+folder you choose (looking online too is your choice, off by default) - see [Updates](#updates).
 
 === "Windows"
 
@@ -110,6 +111,125 @@ instead of staying blank. **Safe graphics** (`--safe-graphics`, the *Signal View
 shortcut) draws without the graphics card - for a white or black window on virtual machines, remote
 desktop or old drivers; the 3D view still works, drawn by the processor.
 
+## Updates
+
+The app looks for a newer version by itself, offers it, and installs it when you say so. It looks **in a folder**
+(e.g. your lab's network share, where the new release's file is simply copied) and, only if you choose it,
+**online** on GitHub. Nothing is copied, downloaded or installed until you choose *Update now*.
+
+### The first-start question
+
+The first start of a version that has updates asks once: **How should Signal Viewer look for new versions?**
+
+- **In a folder** (the default) - the folder is filled in when the app can find one (below); you can type another
+  or *Browse…*. Empty is allowed.
+- **In a folder and online (GitHub)** - also reads the latest published release on GitHub. Shown greyed out, with the
+  reason, when `SV_OFFLINE` is set or Settings ▸ Network ▸ *Never use the network* is on.
+- **Do not check.**
+
+Closing the question without answering keeps the default (*In a folder*), and it is not asked again. You can change
+the answer at any time in **Settings ▸ Updates**.
+
+The folder is filled in with the first of these that exists:
+
+1. the folder the Windows installer was run from (it writes it down when it installs), if that folder still holds a
+   Signal Viewer installer;
+2. the folder named by the environment variable `SV_UPDATES_DIR`;
+3. an `updates` folder inside the [lab folder](#for-a-lab).
+
+### What the folder holds
+
+Only the release's own files, copied as they are from the
+[release page](https://github.com/DavidAlpert11/SignalViewer/releases/latest). The app reads the version from the
+file's name and takes the highest. Old files may stay. Each kind of installation looks only for its own file:
+
+| This installation | Looks for |
+|---|---|
+| Windows, installed (Setup) | `SignalViewer-Setup-X.Y.Z.exe` |
+| Windows, portable folder | `SignalViewer-X.Y.Z-Windows-x64-portable.zip` (the `.zip` only, not the `.7z`) |
+| Linux, portable folder | `SignalViewer-X.Y.Z-Linux-x64-portable.7z` |
+| macOS, portable folder | `SignalViewer-X.Y.Z-macOS-arm64-portable.7z` |
+| Python package (pip) | any of them - only to learn the version |
+
+A file that is still being copied into the folder is not offered yet: a file counts only once its size has stayed
+the same for two seconds and it opens as a complete package.
+
+### What you see
+
+- **The version** is always shown beside the app's name in the top row (e.g. `v1.58.0`). A click opens
+  Settings ▸ Updates.
+- **A newer version found**: a small notice - *Version 1.58.0 is available (you have 1.57.0).* - with
+  **Update now**, **Later** (it is offered again at the next start) and **Skip this version** (not offered again at
+  start; *Check now* still shows it). Found online, it also has *What's new* (the release page). A version the release
+  marks as required has no *Later* and no *Skip*.
+- **Update now** copies the file (or downloads it) to `~/.signalviewer/updates/<version>/` with its progress
+  (*Cancel* stops it), and checks it: it must open as a complete package, and a download must match its size and
+  checksum (sha256) - otherwise it is deleted and nothing runs. If there is unsaved work, the app asks about it first,
+  as when you close it (*Cancel* there cancels the update). Then the app closes, the new version is installed, and it
+  starts again by itself. In the browser the new version opens in a new tab; you can close the old one.
+- **If the update fails**, the version you had is put back and started, and a message says what happened and what to
+  do; the details are in `~/.signalviewer/logs/update.log`. The next start after a good update says so too.
+- **Settings ▸ Updates** shows your version and the kind of installation, the same three choices and the folder,
+  when the app last checked, what was wrong with the folder (it does not exist, it was not reachable, it holds no
+  Signal Viewer package), and **Check now** - which looks at once and says the result even when there is nothing new.
+  *Help ▸ Check for updates…* and `Ctrl+K` ▸ *Check for updates* do the same.
+
+### The check is rare and never slows the app
+
+The automatic check runs in the background, a few seconds after the start, **at most once a day**; the window never
+waits for it. Between checks the app remembers what the last one found, so a version offered yesterday is offered
+again at today's start without looking. A folder (or network share) that does not answer is given at most 3 seconds
+(plus the two seconds that tell a complete file from one still being copied) and nothing is shown - no message, no
+popup; Settings ▸ Updates says *The folder was not reachable* with the time. After three such failures in a row the
+app looks only once a week, until it finds the folder again or you change the folder or the choice (that makes a
+check due at once). *Check now* always looks at once. Online the app reads one small file from GitHub
+(`latest.json` of the latest *published* release - a draft is never offered), also with a 3-second limit.
+
+### How each kind of installation updates
+
+| Installation | How it updates |
+|---|---|
+| Windows, installed (Setup) | The app runs the local copy of the new Setup silently over the installed folder, for the current user, then starts the new version. The desktop and Start-menu shortcuts stay. |
+| Windows portable, Linux, macOS | A small helper, started from outside the app's folder, waits for the app to close, extracts the new package beside the folder, swaps the two folders and starts the new version. A `lab` folder you put inside the app's folder is moved into the new one, and a desktop shortcut keeps working. The old folder stays as `<folder>.old` until the new version has started well, then it is removed. |
+| Python package (pip) | Nothing is downloaded: the notice shows the command to run - `pip install -U signalviewer` (or `pip install -U signalviewer-lite`) - with a *Copy* button. Then start the app again. |
+| From source (`run.py`) | Never checks: update it with git. |
+
+The portable kinds need to write in the folder that holds the app's folder, and the installed kind in its own
+folder. When they cannot (e.g. an install for all users in *Program Files*, without administrator rights), the app
+says so and nothing is changed: install the new version by hand.
+
+### Environment variables
+
+- `SV_UPDATES_DIR=<folder>` - fills in the updates folder (for a computer or a login script).
+- `SV_NO_UPDATES=1` - no question and no checking at all, for computers whose administrator installs new versions.
+- `SV_OFFLINE=1` - nothing is read from the network; the online choice is shown greyed out.
+
+### At a release - the routine for whoever looks after the folder
+
+1. **Publish the GitHub release.** The build already attached every file and `latest.json` (what the online check
+   reads - never written by hand). Until it is published, nobody is offered the version online.
+2. **Copy the new file(s) for your computers into the network folder**, as they are on the release page - e.g.
+   `SignalViewer-Setup-1.58.0.exe` for installed Windows computers, the `-Windows-x64-portable.zip` for portable ones,
+   the `-portable.7z` for Linux or macOS.
+
+Old files may stay; the app takes the highest version. Nothing else: no script, no list of files, nothing to install
+on the server. The app only reads the folder - it never writes to it.
+
+### A lab's setup
+
+1. **One folder on a share**, e.g. `\\server\tools\SignalViewer`, that every computer can read. Copy the release's
+   files into it (as above).
+2. **Installed**: each user double-clicks `SignalViewer-Setup-X.Y.Z.exe` straight from that folder. It installs on
+   the local computer, for that user only (`%LOCALAPPDATA%\Programs\Signal Viewer`), with no administrator rights.
+   Many users may run it at the same time - the folder is only read. The installer writes down the folder it was run
+   from, so the first-start question already offers it; *OK* is all a user does.
+3. **Portable**: extract the `.zip` to a local folder (not on the share - the app always runs from the local
+   computer), and run *Create desktop shortcut.bat* once. Point the app at the share with `SV_UPDATES_DIR`, or put an
+   `updates` folder in the [lab folder](#for-a-lab), or type the folder in the first-start question.
+
+From then on, copying the next release's file into the folder is all it takes: every computer offers the update at
+its next check.
+
 ## For a lab
 
 One install per computer, every student under their own login - and the lecturer's templates and settings on all of
@@ -124,11 +244,14 @@ them, without importing anything on each account.
       study_templates/  the lab's Sweeps studies (.svstudy.json, as File ▾ ▸ Save the study as a template writes them)
       structures/       message structures (.svmsg.json) and decoding templates (.svdecode.json)
       examples/         the lab's own data files - the course's examples, homework files
+      updates/          the release's files for new versions (offered as the updates folder, see Updates)
       settings.json     default settings, e.g. {"lang": "he", "uiScale": 1.25, "offlineOnly": true}
     ```
    Every part is optional: a lab folder may hold only what you need.
    `settings.json` takes the same keys as `~/.signalviewer/ui_settings.json` - the easiest way is to set the app up
-   on one account and copy the keys you want from that file.
+   on one account and copy the keys you want from that file. For [updates](#updates) the keys are `updatesMode`
+   (`"folder"`, `"folder+online"` or `"off"`) and `updatesFolder`; `"updatesAsked": true` also skips the
+   first-start question.
 3. **Put it where the app finds it** - either beside the app (beside *Signal Viewer.bat* in the portable package and
    the installed folder, or beside `run.py`), or anywhere at all, named by the environment variable
    **`SV_LAB_DIR`** (a network share works: `setx /M SV_LAB_DIR \\server\course\lab` by an administrator once per machine,
@@ -144,6 +267,9 @@ What the students see:
   its signals); the lab's `examples/` folder is **Lab files** in the Open dialog's places. All read-only.
 - The lab's settings are the defaults: whatever a student changes is theirs and wins. Settings ▸ *Lab folder* (at
   the end) shows the folder in use and what it gives.
+- New versions: with an `updates` folder in the lab folder, the first-start question offers it (unless the installer
+  was run from a folder that holds the Setup - that one comes first). The lecturer copies each release's file there;
+  every computer offers the update at its next check. See [A lab's setup](#a-labs-setup).
 - No lab folder: nothing changes.
 
 **For the projector:** Settings ▸ Look ▸ **Presenter view** (or `Ctrl+K` ▸ *Presenter view*) makes the text and
