@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **The check for a newer version never slows the app.** It runs in the background at most once a day, a few seconds
+  after the start, and backs off quietly (once a week) when the updates folder is missing or a network share does not
+  answer; *Check now* still looks at once.
+
 - **The version number is always on screen**, beside the app's name in the top row; a click opens Settings ▸ Updates.
 - **The first start asks how to look for new versions**: in a folder (the default), in a folder and online, or not at
   all. You can change it in Settings ▸ Updates, which also shows your version, the kind of installation and when the
