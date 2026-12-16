@@ -616,4 +616,8 @@ export const he: typeof en = {
   mrjPartsHint: "הקבצים שמהם אוחדה ההקלטה - הם נשארים פתוחים וללא שינוי",
   mrjCmd: "אלה הקלטה אחת (איחוד)…",
   mrjSelN: "{n} קבצים נבחרו",
+  // LY4
+  ly4Closed: "{name} נסגר: {n} קווים ב-{m} גרפים הוסרו",
+  ly4ClosedNone: "{name} נסגר",
+  ly4ReopenFailed: "לא ניתן לפתוח שוב את {name} מ-{path} - אפשר לפתוח אותו מהקבצים האחרונים כשהוא שם",
 };

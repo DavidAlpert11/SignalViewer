@@ -549,7 +549,9 @@ export const api = {
   },
   preview: (path: string, settings?: Record<string, unknown>) => call<any>("/api/files/preview", { path, settings }),
   remove: (id: string) => call<{ ok: boolean }>(`/api/runs/${id}`, undefined, "DELETE"),
-  patchRun: (id: string, patch: { name?: string; timeOffset?: number; description?: string; tag?: string; color?: string }) => call<RunInfo>(`/api/runs/${id}`, patch, "PATCH"),
+  patchRun: (id: string, patch: { name?: string; timeOffset?: number; description?: string; tag?: string; color?: string;
+    /** LY4: false - a tag / colour given back (Undo of a close), not chosen: a new order of the recordings still renews it */
+    byHand?: boolean }) => call<RunInfo>(`/api/runs/${id}`, patch, "PATCH"),
   replace: (id: string, path: string) => call<RunInfo>(`/api/runs/${id}/replace`, { path }),
   previewDerived: async (op: string, sources: string[], params: Record<string, unknown>, x0: number | null, x1: number | null) => {
     const r = await call<{ n: number; x: string; y: string }>("/api/derived/preview", { op, sources, params, x0, x1 });

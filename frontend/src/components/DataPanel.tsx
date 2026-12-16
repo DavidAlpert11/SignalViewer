@@ -14,7 +14,7 @@ import { fmtInt, fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { targetPlots } from "../pairing";
 import { clearFileItem } from "../clearing";
-import { openPaths, recentToOpen, refreshRecent, reloadRun, removeRun } from "../files";
+import { closeRun, openPaths, recentToOpen, refreshRecent, reloadRun } from "../files";
 import { fileTimeLines, shortClock } from "../fileTimes";
 import TemplateStrip from "./TemplateStrip";
 import { tx } from "../templates";
@@ -177,7 +177,7 @@ export default function DataPanel() {
       } },
       // (Reload: the ↻ next to the file, or F5 / the panel's ↻ for every file - T49 item 4)
       { label: "", run: () => {}, sep: true },
-      { label: t("remove"), run: () => removeRun(run.id), danger: true },
+      { label: t("remove"), run: () => { void closeRun(run.id); }, danger: true },     // LY4: says what went, Undo
     ]);
   };
   // several selected signals, one into each plot of the tab (X beside X, Y beside Y...)

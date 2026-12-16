@@ -159,6 +159,9 @@ class Store:
         # T46: every open data file has a colour and a short tag (A, B, C...) - kept by id, so a
         # reload / replace / live update keeps them; given when a file is first described
         self.marks: Dict[str, Dict[str, str]] = {}
+        # LY4: which of a mark's parts ("tag", "color") the user chose (the file menu) - a new order of the recordings
+        # gives the others the tag and colour of their new place, these stay
+        self.hand: Dict[str, Set[str]] = {}
         self.live = LiveWatcher(self)             # live mode: what was added to the open files (A1)
         self._pending: set = set()                # P4: files of a batch being opened at once (their names)
         # 26.A5: how a numeric signal is read between its samples, by signal NAME (every file), as the
@@ -387,16 +390,19 @@ class Store:
             m = self.marks[run_id] = {"tag": tag, "color": color}
             return m
 
-    def set_mark(self, run_id: str, tag: Optional[str] = None, color: Optional[str] = None) -> None:
+    def set_mark(self, run_id: str, tag: Optional[str] = None, color: Optional[str] = None, by_hand: bool = False) -> None:
         g = self.groups.get(run_id)
         if g and g["members"] and run_id not in self.marks:
             run_id = g["members"][0]        # a joined recording's tag and colour are its first file's (saved with it)
         m = dict(self.mark(run_id))
+        hand = self.hand.setdefault(run_id, set())
         if tag is not None:
             tag = " ".join(tag.split())[:MAX_TAG]
             if tag:
+                (hand.add if by_hand else hand.discard)("tag")
                 m["tag"] = tag
         if color is not None and re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            (hand.add if by_hand else hand.discard)("color")
             m["color"] = color.upper()
         self.marks[run_id] = m
 
@@ -409,6 +415,7 @@ class Store:
             for k in [k for k in self._discrete if k.startswith(run_id + "/")]:
                 self._discrete.pop(k, None)
             self.marks.pop(run_id, None)
+            self.hand.pop(run_id, None)
             self.runs.pop(run_id, None)
             if run_id in self.order:
                 self.order.remove(run_id)

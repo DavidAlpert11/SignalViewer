@@ -621,4 +621,8 @@ export const en = {
   mrjPartsHint: "The files this recording is joined from - they stay open and unchanged",
   mrjCmd: "These are one recording (join)…",
   mrjSelN: "{n} files selected",
+  // LY4 (audit, 2026-12-16): closing a file says what went; the recordings' order; show / hide a recording
+  ly4Closed: "{name} closed: {n} lines in {m} plots were removed",
+  ly4ClosedNone: "{name} closed",
+  ly4ReopenFailed: "{name} could not be opened again from {path} - open it from Recent files once it is there",
 };

@@ -82,3 +82,15 @@ test("LY4.4 Clear > lines in this tab only: the other tab keeps them; one Undo",
   useApp.getState().undo();
   expect(useApp.getState().ws.tabs[0].plots[0].signals.map((s) => s.sig)).toEqual(["a/x", "b/x"]);
 });
+
+/* ---- 5: closing a file says what went ---------------------------------------------------------- */
+
+test("LY4.5 the count of a file's lines and plots; the workspace retargeted to the file opened again", async () => {
+  const { linesOfRun, retargetRun } = await import("./files");
+  reset([run("a1b2c3d4", ["x", "y"]), run("b", ["x"])]);
+  grid(1, 2, [plotOf("P", ["a1b2c3d4/x", "b/x"]), { ...plotOf("Q", ["a1b2c3d4/y"]), xSignal: "a1b2c3d4/x" }]);
+  expect(linesOfRun(useApp.getState().ws, "a1b2c3d4")).toEqual({ lines: 3, plots: 2 });
+  const ws = retargetRun(useApp.getState().ws, "a1b2c3d4", "ffff0000");
+  expect(ws.tabs[0].plots[0].signals.map((s) => s.sig)).toEqual(["ffff0000/x", "b/x"]);
+  expect(ws.tabs[0].plots[1].xSignal).toBe("ffff0000/x");
+});

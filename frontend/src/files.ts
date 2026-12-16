@@ -284,6 +284,51 @@ export async function removeRun(id: string) {
   useApp.setState({ runs: await api.listRuns() });
 }
 
+/** LY4 (audit): how many lines (and X axes) of run `id` the plots show, and in how many plots. */
+export function linesOfRun(ws: Workspace, id: string): { lines: number; plots: number } {
+  const of = (x?: string | null) => !!x && x.startsWith(`${id}/`);
+  let lines = 0, plots = 0;
+  for (const t of ws.tabs) for (const p of t.plots) {
+    const k = p.signals.filter((s) => of(s.sig)).length + (of(p.xSignal) ? 1 : 0);
+    lines += k; if (k) plots++;
+  }
+  return { lines, plots };
+}
+
+/** LY4: the workspace as it was with run `from`, for run `to` (the same file opened again under a new id). */
+export function retargetRun(ws: Workspace, from: string, to: string): Workspace {
+  const esc = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return JSON.parse(JSON.stringify(ws).replace(new RegExp(`"${esc}(/|")`, "g"), `"${to}$1`)) as Workspace;
+}
+
+/** LY4 (audit, 2026-12-16): the file menu's Close - the file goes, and the toast says what went with it ("N lines in M
+ *  plots were removed"). Its data is gone from the server, so Undo opens the file again from its path (as a recent file
+ *  opens), gives it back its name, tag, colour and time offset, and puts the plots back as they were - on the new id.
+ *  A file that cannot be opened again (a joined recording, data sent from Python) gets the count alone. */
+export async function closeRun(id: string) {
+  const st = useApp.getState();
+  const run = st.runs.find((r) => r.id === id);
+  const before: Workspace = structuredClone(st.ws);
+  const { lines, plots } = linesOfRun(st.ws, id);
+  await removeRun(id);
+  if (!run) return;
+  const L = useApp.getState().lang;
+  const text = translate(L, lines ? "ly4Closed" : "ly4ClosedNone", { name: run.name, n: lines, m: plots });
+  const reopenable = run.format !== "group" && !!run.path && !run.path.startsWith("python:");
+  if (!reopenable) { useApp.getState().toast({ kind: "info", text }); return; }
+  useApp.getState().toast({ kind: "info", text, undoesWs: true, ms: 12000, action: { label: translate(L, "undo"), run: async () => {
+    const opened = await openPaths([run.path], run.importSettings as Record<string, unknown> | undefined, { noStart: true });
+    const key = (p: string) => p.replace(/\\/g, "/").toLowerCase();
+    const nid = opened[0] ?? useApp.getState().runs.find((r) => r.format !== "derived" && r.path && key(r.path) === key(run.path))?.id;
+    if (!nid) { useApp.getState().toast({ kind: "error", text: translate(L, "ly4ReopenFailed", { name: run.name, path: run.path }) }); return; }
+    try {
+      await api.patchRun(nid, { name: run.name, tag: run.tag, color: run.color, ...(run.timeOffset ? { timeOffset: run.timeOffset } : {}), byHand: false });
+    } catch { /* the plots come back all the same */ }
+    useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
+    useApp.getState().commit(() => retargetRun(before, id, nid));
+  } } });
+}
+
 export async function reloadRun(id: string) {
   const run = useApp.getState().runs.find((r) => r.id === id);
   if (run?.copy) { explainCopy(id); return; }

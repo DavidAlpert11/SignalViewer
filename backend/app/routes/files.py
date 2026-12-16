@@ -281,6 +281,7 @@ class RunPatch(BaseModel):
     description: Optional[str] = None
     tag: Optional[str] = None            # T46: the file's short tag (A, B... or the user's)
     color: Optional[str] = None          # T46: "#RRGGBB"
+    byHand: Optional[bool] = None        # LY4: False - given back (Undo of a close), not chosen: a new order renews it
 
 
 
@@ -295,7 +296,7 @@ def patch_run(run_id: str, patch: RunPatch):
             store.set_description(run_id, patch.description)
         if patch.tag is not None or patch.color is not None:
             store.get(run_id)
-            store.set_mark(run_id, patch.tag, patch.color)
+            store.set_mark(run_id, patch.tag, patch.color, by_hand=patch.byHand is not False)
         return store.describe(store.get(run_id))
     except KeyError:
         fail(404, "File is not open.")
