@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, menu_item, open_files, pg  # noqa: E402,F401
+from test_features import S, env, goto_folder, menu_item, open_files, pg, save_as  # noqa: E402,F401
 
 
 def _files(d):
@@ -275,3 +275,109 @@ def test_the_same_signals_of_two_recordings_from_the_file_list(pg):
     pg.wait_for_function("() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 2")
     _ctrl_z(pg)
     pg.wait_for_function("() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 0")
+
+
+# ---------------------------------------------------------------- ANC: vectors, attitudes, delay, frequency response
+def _anc_file(d):
+    """Two triples, an attitude as Euler angles (ATT, deg) and the same attitude as a quaternion (XKQ.Q1..Q4, scalar
+    first as ArduPilot logs it), and In / Out where Out is In 0.18 s later (an examples file has no quaternion)."""
+    t = np.arange(0, 20, 0.01)
+    rng = np.random.default_rng(3)
+    roll, pitch, yaw = 20 * np.sin(0.5 * t), 10 * np.sin(0.3 * t + 1), 60 * np.sin(0.1 * t)
+    r, p, y = (np.radians(v) / 2 for v in (roll, pitch, yaw))
+    cr, sr, cp, sp, cy, sy = np.cos(r), np.sin(r), np.cos(p), np.sin(p), np.cos(y), np.sin(y)
+    q = (cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy, cr * cp * sy - sr * sp * cy)
+    u = np.convolve(rng.normal(size=len(t) + 50), np.ones(8) / 8, mode="same")
+    cols = {"Time": t, "AccX": np.sin(t), "AccY": np.cos(t), "AccZ": 0.5 + 0 * t, "GyrX": 0.2 + 0 * t, "GyrY": np.sin(2 * t), "GyrZ": np.cos(t),
+            "ATT.Roll": roll, "ATT.Pitch": pitch, "ATT.Yaw": yaw, "XKQ.Q1": q[0], "XKQ.Q2": q[1], "XKQ.Q3": q[2], "XKQ.Q4": q[3],
+            "In": u[50:], "Out": u[32:-18]}
+    with open(os.path.join(d, "anc.csv"), "wb") as f:
+        f.write((",".join(cols) + "\n" + "".join(",".join(f"{c[i]:.6f}" for c in cols.values()) + "\n" for i in range(len(t)))).encode())
+
+
+def _anc(pg, names):
+    _anc_file(pg.env["data"])
+    open_files(pg, "anc.csv")
+    ids = [_id(pg, "anc.csv", n) for n in names]
+    _plot(pg, ids)
+    _select_chips(pg, list(range(len(ids))))
+    _chip_menu(pg, 0)
+    return ids
+
+
+def _active_plots(pg):
+    return S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots.map(p => ({ title: p.title, mode: p.mode, frf: p.frf || null, ids: p.signals.map(x => x.sig) }))")
+
+
+def _max_abs(pg, sid, t0=None, t1=None):
+    st = pg.evaluate("""async ([id, t0, t1]) => (await (await fetch('/api/stats', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ signals: [id], t0, t1 }) })).json()).stats[id]""", [sid, t0, t1])
+    return max(abs(st["min"]), abs(st["max"]))
+
+
+def test_anc_cross_of_two_triples_survives_the_session_and_one_undo(pg):
+    _anc(pg, ["AccX", "AccY", "AccZ", "GyrX", "GyrY", "GyrZ"])
+    menu_item(pg, "Cross product Acc × Gyr")
+    pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length === 3")
+    made = _made(pg)
+    assert all(m["op"] == "vector" for m in made) and len({m["name"].split(".")[0] for m in made}) == 1, made
+    pg.wait_for_function("() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 9")
+    # x of Acc × Gyr = AccY GyrZ - AccZ GyrY = cos^2 t - 0.5 sin 2t: |x| <= ~1.21
+    assert 1.0 < _max_abs(pg, made[0]["id"]) < 1.3
+    nine = "() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 9"
+    _ctrl_z(pg)                                                          # one Undo takes the group of three off the plot
+    pg.wait_for_function("() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 6")
+    pg.keyboard.press("Control+y")
+    pg.wait_for_function(nine)
+    # saved and opened again: the three are made again from the file and are on the plot
+    pg.keyboard.press("Control+s"); save_as(pg, "anc_cross")
+    pg.wait_for_selector(".toast:has-text('Saved')")
+    pg.evaluate("() => window.__sv.setState({ runs: [] })")
+    pg.keyboard.press("Control+Shift+O")
+    goto_folder(pg, pg.env["out"])
+    pg.locator(".dialog .dialog-body .fs-row", has_text="anc_cross.svsession").click(); pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).filter(s => s.op === 'vector').length === 3", timeout=20000)
+    pg.wait_for_function(nine)
+
+
+def test_anc_delay_and_correlation_finds_the_shift_and_moves_b(pg):
+    a, b = _anc(pg, ["In", "Out"])
+    menu_item(pg, "Delay and correlation")
+    toast = pg.locator(".toast", has_text="follows").first
+    toast.wait_for(timeout=15000)
+    text = toast.inner_text()
+    s = float(text.split(" by ")[1].split(" s")[0])
+    assert abs(s - 0.18) <= 0.011, text                                    # within one sample (0.01 s)
+    toast.locator("button", has_text="Shift Out by it").click()
+    pg.wait_for_function("id => Math.abs((window.__sv.state().runs.flatMap(r => r.signals).find(s => s.id === id).transform?.dt ?? 0) + 0.18) < 0.011", arg=b)
+
+
+def test_anc_frequency_response_tab(pg):
+    a, b = _anc(pg, ["In", "Out"])
+    menu_item(pg, "Frequency response In → Out")
+    pg.wait_for_function("() => window.__sv.state().ws.tabs.length === 2")
+    plots = _active_plots(pg)
+    assert [p["frf"]["part"] for p in plots] == ["gain", "phase", "coh"] and all(p["mode"] == "fft" and p["ids"] == [b] and p["frf"]["a"] == a for p in plots), plots
+    pg.wait_for_function("document.querySelectorAll('.frf-canvas[data-frf=ok]').length === 3", timeout=20000)
+    assert pg.locator(".frf-canvas canvas").count() >= 3
+
+
+def test_anc_quaternion_to_euler_and_compare_with_the_files_euler(pg):
+    q = ["XKQ.Q1", "XKQ.Q2", "XKQ.Q3", "XKQ.Q4"]
+    ids = _anc(pg, q)
+    pg.locator(".menu.ctx button", has_text="Euler angles (3-2-1)").first.click()
+    pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length === 3", timeout=15000)
+    made = _made(pg)
+    assert [m["name"].split(".")[-1] for m in made] == ["roll", "pitch", "yaw"], made
+    pg.wait_for_function("() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 7")
+    # the quaternion's roll is the file's roll (20 deg amplitude)
+    assert 19 < _max_abs(pg, made[0]["id"]) < 21
+    # the quaternion and the file's Euler angles: compared through the quaternion error - near zero
+    pg.evaluate("ids => window.__sv.setState({ listSel: ids, listSelUsed: false })", ids + [_id(pg, "anc.csv", n) for n in ("ATT.Roll", "ATT.Pitch", "ATT.Yaw")])
+    pg.locator(".sig-wrap:has(.sig-pick:checked) .sig").first.click(button="right")
+    pg.locator(".menu.ctx button", has_text="Compare attitudes").first.click()
+    pg.wait_for_function("() => window.__sv.state().ws.tabs.length === 2 && window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots.length === 5", timeout=20000)
+    plots = _active_plots(pg)
+    angle = plots[3]["ids"][0]
+    assert _max_abs(pg, angle) < 0.05, angle                              # degrees: the same attitude
+    assert all(_max_abs(pg, x) < 0.05 for x in plots[4]["ids"])           # the plain Euler differences too
