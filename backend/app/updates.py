@@ -73,6 +73,7 @@ _suggested_known = False
 _suggest_started = False
 _flock = threading.Lock()                       # only around starting the folder thread, never while it works
 _fdone: Optional[threading.Event] = None        # set when the folder thread (at most one alive) has finished
+_gen = 0                                        # counts changes of mode / folder: a scan for an older one is dropped
 
 
 class UpdatesError(Exception):
@@ -311,10 +312,11 @@ def save_settings(mode: Optional[str] = None, folder: Optional[str] = None, aske
 
 def _reset_checks(ch: Dict[str, Any]) -> None:
     """Another folder or mode: the back-off and the kept result are forgotten, and a check is due now."""
-    global _last, _why, _auto_ran, _restored
+    global _last, _why, _auto_ran, _restored, _gen
     ch.update(updatesLastCheck=None, updatesLastOffer=None, updatesFolderFails=None, updatesFolderProblem=None)
     with _lock:
         _last, _why, _auto_ran, _restored = None, None, False, True
+        _gen += 1
 
 
 def skip(version: str) -> None:
@@ -776,6 +778,8 @@ def _scan(manual: bool) -> Dict[str, Any]:
     kind = install_kind()
     if not _suggested_known:
         _refresh_suggested()
+    with _lock:
+        gen = _gen
     st = settings()
     why = {"folder": "", "online": ""}
     want_online = st["mode"] == "folder+online"
@@ -817,9 +821,16 @@ def _scan(manual: bool) -> Dict[str, Any]:
     if best is not None:
         best["pipCommand"] = pip_command() if kind == "pip" else None
         best["skipped"] = best["version"] == _skipped()
+    now_st = settings()                 # (takes _lock itself)
     with _lock:
-        _last, _why = best, dict(why)
-    _keep(best, why, kind)
+        # the folder or the mode changed while this scan ran: its result is the old folder's - not kept, not counted
+        stale = gen != _gen or now_st != st
+        if not stale:
+            _last, _why = best, dict(why)
+            _keep(best, why, kind)
+    if stale:
+        log.info("updates check: the folder or the mode changed meanwhile - this result is dropped")
+        return {"offer": None, "why": {"folder": "settings changed", "online": "settings changed"}}
     if best is None or (best["skipped"] and not manual):
         return {"offer": None, "why": why}
     return {"offer": _public(best), "why": why}

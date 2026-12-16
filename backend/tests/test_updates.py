@@ -614,3 +614,29 @@ def test_the_installer_without_rights_asks_for_an_administrator():
     import app.update_helper as uh
     m = uh.cannot_write_message("windows-x64-installer", r"C:\Program Files\Signal Viewer", r"\\lab\u\SignalViewer-Setup-1.60.0.exe")
     assert "administrator" in m and "Run the new Setup yourself" in m and "SignalViewer-Setup-1.60.0.exe" in m
+
+
+def test_a_folder_changed_during_a_scan_drops_its_result(tmp_path, monkeypatch):
+    """UPp: the user picks another folder while the background scan of the old one runs - the old folder's offer and
+    failure must not be kept for the new one."""
+    old = _folder(tmp_path, "1.60.0")
+    gate, entered = threading.Event(), threading.Event()
+    real = updates.scan_folder
+
+    def slow(*a, **k):
+        entered.set()
+        gate.wait(5)
+        return real(*a, **k)
+    monkeypatch.setattr(updates, "scan_folder", slow)
+    box = {}
+    t = threading.Thread(target=lambda: box.update(r=updates.check(manual=True)))
+    t.start()
+    assert entered.wait(5)
+    updates.save_settings(folder=str(tmp_path / "elsewhere"))       # changed while the old folder is scanned
+    gate.set()
+    t.join(10)
+    assert box["r"]["offer"] is None and box["r"]["why"]["folder"] == "settings changed"
+    ui = prefs.ui_settings()
+    assert ui.get("updatesLastOffer") is None and ui.get("updatesLastCheck") is None and not ui.get("updatesFolderFails")
+    assert updates._last is None
+    assert str(old) != updates.settings()["folder"]
