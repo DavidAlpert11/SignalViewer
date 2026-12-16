@@ -112,3 +112,16 @@ def test_tab_strip_two_phases_at_once_one_undo(pg):
     _blur(pg)
     pg.keyboard.press("Control+z")
     pg.wait_for_function(f"{LANES}.length === 0")
+
+
+def test_the_tab_strip_is_found_from_the_stage_bar(pg):
+    """MRp: with no lane on the tab's strip it is not on screen (no empty strip) - the stage bar's ⋯ menu opens its picker."""
+    open_files(pg, "phases.csv")
+    pg.locator(".ov-strip .ov-row .ov-phase").first.wait_for(timeout=20000)
+    assert pg.locator(".tab-band").count() == 0
+    pg.click(".stage-more")
+    pg.locator(".menu.ctx button", has_text="Add states to the tab").click()
+    _pick(pg, ["Sensor"])
+    pg.wait_for_function(f"{LANES}.map((id) => id.split('/').pop()).join() === 'Sensor'")
+    pg.locator(".tab-band .band-row").first.wait_for(timeout=20000)
+

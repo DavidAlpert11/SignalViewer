@@ -81,6 +81,7 @@ export default function StageBar() {
   // N6: only what the buttons show - the time itself changes every frame of playback
   const cursor = { on: useApp((s) => s.cursor.on), dual: useApp((s) => s.cursor.dual) };
   const streaming = useApp((s) => s.streaming);
+  const hasRuns = useApp((s) => s.runs.length > 0);
   const follow = useApp((s) => s.follow);
   const plot = tab.plots[tab.active];
   const canBack = useApp((s) => !!plot && (s.zoomHistory[rangeKey(tab, plot)]?.length ?? 0) > 0);
@@ -122,6 +123,8 @@ export default function StageBar() {
           { label: `${t("zoomBack")} (Backspace)`, run: actions.zoomBack, disabled: !canBack },
           { label: t("linkY"), run: actions.toggleLinkY, checked: !!tab.linkY },
           { label: t("setLinesApply"), run: () => { actions.applyLineDefaults(); } },     // UR14 (was in Settings)
+          // MRp: the tab's states strip is found here too (its own + shows only once it has a row) - the same picker
+          { label: t("mrsCmdTab"), run: () => useApp.setState({ stripPick: "tab" }), disabled: !hasRuns },
           { label: t("clearAll"), run: actions.clearAllPlots },
         ])}><Icon.More /></button>
       {streaming && <>
