@@ -79,26 +79,49 @@ export async function bootUpdates(): Promise<void> {
   keep(s);
   if (s.message) setNotice({ step: "message", message: s.message });
   if (s.noUpdates) return;
-  if (!s.asked) { useApp.setState({ upgAsk: true }); return; }
+  if (!s.asked) {
+    useApp.setState({ upgAsk: true });
+    if (!s.settings.folder) void prefillLater();
+    return;
+  }
   if (s.settings.mode !== "off") whenIdle(() => { void startCheck(); });
 }
 
-/** The check at start (not manual). The backend answers it at once (a real scan at most once a day, in the background):
- *  one more look at its state a little later shows what that scan found - one re-read, no polling. */
+/** The server works out the suggested folder in the background (install.ini's Source may be a slow share; known within
+ *  ~3 s): while the first-start question is up without a folder, the state is read again a few times until it has one.
+ *  The question fills it in only when the user has not typed there (UpdatesAskDialog). */
+async function prefillLater(): Promise<void> {
+  for (const ms of PREFILL_MS) {
+    await sleep(ms);
+    if (!useApp.getState().upgAsk) return;
+    let s: UpdatesState;
+    try { s = await api.updatesState(); } catch { return; }
+    keep(s);
+    if (s.settings.folder || s.suggestedFolder) return;
+  }
+}
+export const PREFILL_MS = [800, 1200, 2000, 3000];
+
+/** The check at start (not manual). The backend answers it at once (a real scan at most once a day, in the background,
+ *  no sooner than 5 s after the server started, then up to 3 s + the 2 s settle wait per source): while it answers
+ *  "pending" it is asked again a few times, further apart each time, and never again once it has answered (a fixed
+ *  number of cheap calls, no polling loop; the call never starts a second scan). */
 async function startCheck(): Promise<void> {
-  const r = await checkUpdates(false);
-  if (!r?.offer) window.setTimeout(() => { void offerFromState(); }, LATER_MS);
+  const gen = manualGen;
+  let r = await checkUpdates(false);
+  for (const ms of PENDING_MS) {
+    if (!r?.pending) return;
+    await sleep(ms);
+    if (gen !== manualGen || useApp.getState().upgNotice) return;   // a manual check or a notice took over meanwhile
+    r = await checkUpdates(false);
+  }
 }
 
-/** how long after the start's check the state is read once more (the background scan's offer) */
-export const LATER_MS = 10_000;
-
-async function offerFromState(): Promise<void> {
-  let s: UpdatesState;
-  try { s = await api.updatesState(); } catch { return; }
-  keep(s);
-  if (s.offer && !s.offer.skipped && !useApp.getState().upgNotice) showOffer(s.offer);
-}
+/** the waits between the start's re-asks while the background scan is pending (together ~30 s, well past the scan's
+ *  worst case of delay 5 s + suggested folder 3 s + folder 3 s + settle 2 s) */
+export const PENDING_MS = [3000, 4000, 5000, 8000, 10000];
+/** counts manual checks: one during the start's re-asks ends them (it has the newer answer) */
+let manualGen = 0;
 
 /** Show a newer version in the notice (after the last update's message, when one is up). */
 export function showOffer(offer: UpdateOffer): void {
@@ -108,7 +131,8 @@ export function showOffer(offer: UpdateOffer): void {
   setNotice({ step: "offer", offer });
 }
 
-export interface CheckResult { offer: UpdateOffer | null; text: string; error?: boolean }
+/** `pending`: the automatic check has just started (or is running) a background scan - nothing known yet */
+export interface CheckResult { offer: UpdateOffer | null; text: string; error?: boolean; pending?: boolean }
 
 /** Look for a newer version. `manual` (Check now, Help, Ctrl+K): a skipped version is offered too, and the result is
  *  said also when there is nothing new - as a message when `say`, always in the returned text. */
@@ -119,6 +143,7 @@ export async function checkUpdates(manual: boolean, say = manual): Promise<Check
   };
   let s = useApp.getState().upgState;
   if (manual) {
+    manualGen++;
     try { s = await api.updatesState(); keep(s); } catch (e) {
       const text = tr("upgCheckFailed", { err: (e as Error).message });
       toast(text, true);
@@ -141,6 +166,7 @@ export async function checkUpdates(manual: boolean, say = manual): Promise<Check
     showOffer(r.offer);
     return { offer: r.offer, text: tr("upgAvailable", { v: r.offer.version, cur: s.version }) };
   }
+  if (!manual && r.why.folder === "pending") return { offer: null, text: "", pending: true };
   const key = nothingNewKey(r.why, s.settings.mode);
   const text = tr(key, { v: s.version });
   toast(text, false, key !== "upgLatest");
@@ -165,10 +191,11 @@ export async function saveUpdatesChoice(c: { mode?: UpdatesMode; folder?: string
 }
 
 /** The first-start question was answered or closed (closing = the default, *In a folder*): saved, not asked again,
- *  and the first check runs when a way to look was chosen. */
-export async function answerQuestion(mode: UpdatesMode, folder: string): Promise<void> {
+ *  and the first check runs when a way to look was chosen. `folder` undefined (nothing typed, nothing suggested yet):
+ *  none is saved, so the server's suggestion, once known, stays the folder. */
+export async function answerQuestion(mode: UpdatesMode, folder?: string): Promise<void> {
   useApp.setState({ upgAsk: false });
-  const s = await saveUpdatesChoice({ mode, folder });
+  const s = await saveUpdatesChoice(folder === undefined ? { mode } : { mode, folder });
   if (s && !s.noUpdates && s.settings.mode !== "off") void startCheck();
 }
 

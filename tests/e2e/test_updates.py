@@ -83,7 +83,9 @@ def _folder(tmp_path, *names):
 
 
 def _env(folder, **more):
-    return {**{"SV_UPDATES_KIND": KIND, "SV_UPDATES_DIR": folder, "SV_UPDATES_SETTLE": "0", "SV_UPDATES_NO_APPLY": "1"}, **more}
+    # SV_UPDATES_DELAY=0: the background check at start runs at once (5 s after the server started in a real start)
+    return {**{"SV_UPDATES_KIND": KIND, "SV_UPDATES_DIR": folder, "SV_UPDATES_SETTLE": "0", "SV_UPDATES_NO_APPLY": "1",
+               "SV_UPDATES_DELAY": "0"}, **more}
 
 
 def _state(pg):
