@@ -25,8 +25,14 @@ export interface MenuItem { label: string; icon?: string; run: () => void; disab
   keys?: string;
   /** a submenu (T21b): the item opens these instead of running */
   items?: MenuItem[];
-  /** FI 14: a group's title - the items after it (to the next title or separator) are a group named by it */
-  heading?: boolean }
+  /** FI 14: a group's title - the items after it (to the next title or separator) are a group named by it (at the
+   *  top level too, DS1) */
+  heading?: boolean;
+  /** DS1: why it is greyed or what it needs ("Ctrl+click another chip") - its tooltip, and a muted second line while
+   *  it is disabled, so a greyed item teaches what to do */
+  why?: string;
+  /** DS1: the id of the same action in the command registry (commands.ts) - drawn as data-cmd; Ctrl+K finds it */
+  cmd?: string }
 export interface PickerRequest {
   mode: "open" | "save" | "folder";     // folder: choose a folder (only folders are listed)
   title: string;
