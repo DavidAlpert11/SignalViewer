@@ -314,7 +314,8 @@ def save_settings(mode: Optional[str] = None, folder: Optional[str] = None, aske
 def _reset_checks(ch: Dict[str, Any]) -> None:
     """Another folder or mode: the back-off and the kept result are forgotten, and a check is due now."""
     global _last, _why, _auto_ran, _restored, _gen
-    ch.update(updatesLastCheck=None, updatesLastOffer=None, updatesFolderFails=None, updatesFolderProblem=None)
+    ch.update(updatesLastCheck=None, updatesLastOffer=None, updatesFolderFails=None, updatesFolderProblem=None,
+              updatesLastFor=None)
     with _lock:
         _last, _why, _auto_ran, _restored = None, None, False, True
         _gen += 1
@@ -499,7 +500,7 @@ def state() -> Dict[str, Any]:
             "noUpdates": bool(reason), "noUpdatesReason": reason, "offer": offer, "skipped": _skipped(),
             "message": read_message(),
             "lastCheck": _num(last),
-            "folderProblem": problem if problem in PROBLEMS else None}
+            "folderProblem": problem if problem in PROBLEMS and _kept_is_current() else None}
 
 
 def _num(v: Any) -> Optional[float]:
@@ -522,6 +523,8 @@ def _restore() -> None:
     o = prefs.ui_settings().get("updatesLastOffer")
     if not isinstance(o, dict) or o.get("kind") != install_kind() or o.get("source") not in ("folder", "online"):
         return
+    if not _kept_is_current():
+        return
     v = o.get("version")
     if not isinstance(v, str) or not newer(v, __version__) or v == _skipped() or not isinstance(o.get("file"), str):
         return
@@ -536,10 +539,22 @@ def _restore() -> None:
             _last, _why = o, {"folder": "cached", "online": "cached"}
 
 
+def _checked_for() -> str:
+    """What the kept result was found for: the mode and the folder (a lab's settings.json can change them without
+    POST /settings - a moved share must not inherit the old one's offer or back-off)."""
+    st = settings()
+    return "%s|%s" % (st["mode"], st["folder"])
+
+
+def _kept_is_current() -> bool:
+    v = prefs.ui_settings().get("updatesLastFor")
+    return not isinstance(v, str) or v == _checked_for()        # absent (older files): taken as current
+
+
 def _auto_due(now: Optional[float] = None) -> bool:
     ui = prefs.ui_settings()
     last = _num(ui.get("updatesLastCheck"))
-    if last is None:
+    if last is None or not _kept_is_current():
         return True
     fails = _num(ui.get("updatesFolderFails")) or 0
     now = time.time() if now is None else now
@@ -558,10 +573,12 @@ def _problem(why: str) -> Optional[str]:
     return None
 
 
-def _keep(best: Optional[Dict[str, Any]], why: Dict[str, str], kind: str) -> None:
+def _keep(best: Optional[Dict[str, Any]], why: Dict[str, str], kind: str, st: Dict[str, Any]) -> None:
     """The scan's time and result, and the folder's failures in a row (missing / unreachable; a success resets)."""
     problem = _problem(why["folder"])
-    fails = int(_num(prefs.ui_settings().get("updatesFolderFails")) or 0)
+    ui = prefs.ui_settings()
+    same = ui.get("updatesLastFor") in (None, "%s|%s" % (st["mode"], st["folder"]))
+    fails = int(_num(ui.get("updatesFolderFails")) or 0) if same else 0
     fails = fails + 1 if problem in ("missing", "unreachable") else 0
     kept = None
     if best is not None:
@@ -569,7 +586,8 @@ def _keep(best: Optional[Dict[str, Any]], why: Dict[str, str], kind: str) -> Non
         kept["kind"] = kind
     try:
         prefs.update_ui_settings({"updatesLastCheck": time.time(), "updatesLastOffer": kept,
-                                  "updatesFolderFails": fails or None, "updatesFolderProblem": problem})
+                                  "updatesFolderFails": fails or None, "updatesFolderProblem": problem,
+                                  "updatesLastFor": "%s|%s" % (st["mode"], st["folder"])})
     except (OSError, ValueError):
         log.warning("the updates check's result could not be saved", exc_info=True)
 
@@ -836,7 +854,7 @@ def _scan(manual: bool) -> Dict[str, Any]:
         stale = gen != _gen or now_st != st
         if not stale:
             _last, _why = best, dict(why)
-            _keep(best, why, kind)
+            _keep(best, why, kind, st)
     if stale:
         log.info("updates check: the folder or the mode changed meanwhile - this result is dropped")
         return {"offer": None, "why": {"folder": "settings changed", "online": "settings changed"}}
@@ -973,8 +991,14 @@ def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
     ok = False
     try:
         if o["source"] == "folder":
-            total = os.path.getsize(o["path"])
-            with open(o["path"], "rb") as f:
+            try:
+                total = os.path.getsize(o["path"])
+                f = open(o["path"], "rb")
+            except OSError as e:        # the share is offline, or the file was removed since the check
+                raise UpdatesError("%s could not be read in the updates folder (%s): check that the folder is "
+                                   "reachable and still holds the file, then try again."
+                                   % (o["path"], e.strerror or e)) from None
+            with f:
                 n, _sha = _copy(f.read, part, total, report, "copy")
             if n != total or n != o["size"]:
                 raise UpdatesError("The copy of %s is incomplete (%d of %d bytes): the file in the folder changed "

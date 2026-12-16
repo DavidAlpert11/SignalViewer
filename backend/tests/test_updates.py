@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from fake_updates import FakeRelease  # noqa: E402
 
 KEYS = ("updatesMode", "updatesFolder", "updatesAsked", "updatesSkip", "offlineOnly", "updatesLastCheck",
-        "updatesLastOffer", "updatesFolderFails", "updatesFolderProblem")
+        "updatesLastOffer", "updatesFolderFails", "updatesFolderProblem", "updatesLastFor")
 
 
 def fresh_process():
@@ -640,3 +640,24 @@ def test_a_folder_changed_during_a_scan_drops_its_result(tmp_path, monkeypatch):
     assert ui.get("updatesLastOffer") is None and ui.get("updatesLastCheck") is None and not ui.get("updatesFolderFails")
     assert updates._last is None
     assert str(old) != updates.settings()["folder"]
+
+
+def test_a_folder_changed_outside_the_app_forgets_the_kept_result(tmp_path):
+    """UPp: a lab's settings.json (or a hand edit) moves the updates folder without POST /settings - the old folder's
+    offer, problem and back-off are not carried over to the new one."""
+    gone = str(tmp_path / "old-share")
+    prefs.update_ui_settings({"updatesFolder": gone, "updatesAsked": True})
+    for _ in range(3):                                   # three failures in a row: weekly back-off for this folder
+        updates.check(manual=True)
+    assert prefs.ui_settings()["updatesFolderFails"] == 3 and not updates._auto_due()
+    new = _folder(tmp_path, "1.60.0")                    # the lab moved the share (written past the app)
+    fresh_process()
+    assert updates._auto_due()                           # a check is due at once for the new folder
+    assert updates.state()["folderProblem"] is None
+    r = auto_check()
+    assert r["offer"]["version"] == "1.60.0" and not prefs.ui_settings().get("updatesFolderFails")
+    assert prefs.ui_settings()["updatesLastFor"] == "folder|%s" % new
+    prefs.update_ui_settings({"updatesFolder": gone})    # moved back: 1.60.0 from the other folder is not restored
+    fresh_process()
+    updates._restore()
+    assert updates._last is None

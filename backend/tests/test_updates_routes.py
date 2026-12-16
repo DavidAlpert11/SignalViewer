@@ -391,3 +391,13 @@ def test_a_writable_install_offers_update_now(tmp_path, monkeypatch):
     assert updates.needs_admin_now() is True
     monkeypatch.setenv("SV_UPDATES_KIND", "pip")
     assert updates.needs_admin_now() is False                    # pip / source never update themselves
+
+
+def test_a_folder_gone_since_the_check_says_what_to_do(tmp_path):
+    """UPp: the share went offline (or the file was removed) between the check and Update now."""
+    d = share(tmp_path)
+    client.post("/api/updates/settings", json={"folder": str(d)})
+    auto_check()
+    os.remove(d / (ZIP % "1.60.0"))
+    j = wait_job(client.post("/api/updates/fetch", json={"version": "1.60.0"}).json()["id"])
+    assert j["state"] == "error" and "could not be read in the updates folder" in j["error"] and "reachable" in j["error"]
