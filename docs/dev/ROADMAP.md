@@ -3233,8 +3233,8 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] RG12 (2026-12-16) Release 1.57.0 prepared (the owner tags): quick_check; e2e `tests/e2e/test_join_recordings.py` (the offer, Join as one Undo, Undo / Redo, the autosave restores them; Flight end to end with two of three flights ticked) - it found two bugs fixed forward (`recGroups.joinAll`; `readyReports` sent neither the flights nor the map's profile); the whole e2e suite (Log); the gncSplit demo line, card picture and page; a perfect clock's histogram (`plotgrid.histograms`).
 
 ## UP - the app finds a newer version and updates itself (owner, 2026-12-16; spec `docs/dev/RUN_UP_MR.md` part B)
-- [ ] UP1 Backend module: install kind, version from a file name, version compare, the folder scan with the "complete" test, `latest.json`, both sources with order, timeouts and gating.
-- [ ] UP2 Routes: state, check, fetch with progress (copy or download), apply.
+- [x] UP1 (2026-12-16, W1) `backend/app/updates.py` - install kind, version from a file name, version compare, the folder scan with the "complete" test, `latest.json`, both sources with order, timeouts and gating.
+- [x] UP2 (2026-12-16, W1) `app/routes/updates.py` (tests: `test_updates.py`, `test_updates_routes.py`, `fake_updates.py`; 67) - state, check, fetch with progress (copy or download), apply.
 - [ ] UP3 The first-start question and Settings ▸ Updates (+ Help / Ctrl+K *Check for updates*).
 - [ ] UP3b The version number clearly shown in the app itself (owner, 2026-12-16).
 - [ ] UP4 The notice at start (Update now / Later / Skip / required).

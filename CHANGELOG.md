@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **The app finds a newer version by itself.** In a folder you choose (e.g. the lab's network share, where you only
+  copy the release's file) and, if you allow it, online on GitHub. Nothing is downloaded or installed until you choose
+  *Update now*.
+- **An update is checked before it runs.** It is copied to your computer first; the file must be complete, and a
+  download from GitHub must match its checksum - otherwise it is deleted and nothing runs.
+
 ## 1.57.0 – 2026-12-16
 
 **Highlights:** a simulation written in several files is offered as one recording and read as one; the ready
