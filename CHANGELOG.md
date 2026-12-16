@@ -2,6 +2,18 @@
 
 ## Next – unreleased
 
+- **A signal has one colour everywhere.** With one recording in a plot, a signal has the same colour in every plot and
+  tab, whichever recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same.
+- **Two or more recordings in a plot: colour by recording, style by signal.** Each recording keeps its colour (A, B,
+  C… in a fixed order - the first recording is always the same colour) and each signal gets a line style (solid,
+  dotted, dash-dot, long dash; dashed stays the setpoint's). The legend's swatch shows the style, and a notice with
+  Undo says when a plot switches. This replaces the shades of one colour.
+- **A new palette**, checked for the light and dark themes and for colour blindness. Old sessions open with their
+  colours; a colour set by hand always stays, and the Inspector's colour has *Automatic* to hand it back to the rule.
+- **Highlight one recording** in the plot menu (the rest thin and grey), and *Envelope of the recordings* for three or
+  more.
+- **New lines are 2 wide by default**, and there is a new *Long dash* line style. HTML reports now draw line styles.
+
 - **The check for a newer version never slows the app.** It runs in the background at most once a day, a few seconds
   after the start, and backs off quietly (once a week) when the updates folder is missing or a network share does not
   answer; *Check now* still looks at once.
