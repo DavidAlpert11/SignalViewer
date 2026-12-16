@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **The span between the cursors does more.** Its menu offers the spectrum and histogram of the plot's lines, X-Y of
+  two picked lines, step-response numbers, *Zoom to the span* and *Compare the recordings here*; the signal list has
+  *Spectrum of this signal*.
+- **Compare runs ▸ Compare over: *Between the cursors*** - the same seconds of every recording, each in its own time
+  and alignment.
+- ***Link X ▾ → …and every tab***: a tab you switch to opens on the same time window.
+- **A chip's menu: *Add the same signal from ▸ <recording>*** puts that recording's line beside it, coloured by
+  recording, in one Undo.
 - **Measure and find by hand.** The Inspector's statistics fixed and extended (RMS with an offset, 1/dT, *Copy the
   cursor values*, cursor to the minimum / maximum); *Find ▸* on a line - above / below a value, its rises, falls,
   every change, missing values, the largest / smallest in view - with `]` / `[` to step; *Go to time…*; a typed
