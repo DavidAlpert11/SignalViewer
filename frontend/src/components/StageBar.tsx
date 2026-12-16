@@ -91,6 +91,7 @@ export default function StageBar() {
   const [picker, setPicker] = useState(false);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const solo = useApp((s) => s.soloPlot) && tab.plots.length > 1;
+  const linkTabs = useApp((s) => s.linkXTabs);
 
   return (
     <div className="stage-bar">
@@ -113,6 +114,12 @@ export default function StageBar() {
       <span className="sep" />
       {/* review 2026-11-16: a word, not "X" (it read like a close button) */}
       <button className="btn link-x" aria-pressed={tab.linkX} onClick={actions.toggleLinkX} title={t("linkX")}><Icon.Link /><span>{t("linkXShort")}</span></button>
+      {/* ANB F10: Link X ▾ - also every tab: a tab switched to opens on the same time window */}
+      <button className="iconbtn link-x-more" aria-haspopup="menu" aria-pressed={linkTabs || undefined} aria-label={t("anbLinkXMenu")} title={t("anbLinkXMenu")}
+        onClick={(e) => openMenu(e, [
+          { label: t("anbLinkXTab"), run: actions.toggleLinkX, checked: tab.linkX },
+          { label: t("anbLinkXTabs"), run: actions.toggleLinkXTabs, checked: linkTabs },
+        ])}><Icon.Chevron width={12} height={12} /></button>
       {/* W16: linking the value axes is rare - in the More menu (and the palette); shown here while it is on */}
       {tab.linkY && <button className="btn" aria-pressed onClick={actions.toggleLinkY} title={t("linkY")}><Icon.Link /><span className="hide-narrow">{t("linkYShort")}</span></button>}
       <span className="sep" />
