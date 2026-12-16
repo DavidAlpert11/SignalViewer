@@ -28,6 +28,28 @@ User docs: `docs/reports.md`. The full plans as first written are in git: `git s
 
 **Adding a part:** see the `sv-report-part` skill (`.claude/skills/sv-report-part/SKILL.md`).
 
+## Speed (RG11, owner 2026-12-16: "the reports must not slow the app")
+
+- A report works in a lane of its own (`app/common.py heavy(..., lane="report")`, one at a time): the preview, the
+  library's scan, the LaTeX preview, the Confluence page. It never holds a slot a plot's FFT, statistics, histogram or
+  new signal waits for (`heavy`'s *plots* lane, 2-4); a saved report is a job (`/api/jobs` kind `report`). Test
+  `tests/test_concurrency.py::test_a_report_never_holds_a_plots_slot`.
+- `python tools/report_speed.py` times every part of each example's ready report (the slowest first) and the whole
+  document; `--responsive` times `/api/data` (the plots' request) before and while the three flights' report is made.
+- Measured 2026-12-16 (warm; this container): a document 0.6 - 3.6 s; the slowest part is the first `[[chain …]]` of
+  a recording (it runs the chain once for the document, `doc_chain`). `/api/data` (8 signals) 5 ms before, 20 ms
+  (median) while the three-flight report was made; the longest wait 0.2 s - one garbage collection inside matplotlib
+  (the 3D scene's fallback picture); the first report of a process also reads the map's ground data once (0.3 s).
+
+| Example | Open | Scan | Document | Parts | Plots + page | Size | Slowest part |
+|---|---|---|---|---|---|---|---|
+| gnc_split (one flight, 5 files joined) | 0.0 s | 0.0 s | 3.1 s | 0.3 s | 2.8 s | 2.6 MB | `[[chain strip]]` 0.29 s |
+| gnc_split (three flights) | 0.1 s | 0.0 s | 3.6 s | 1.7 s | 1.9 s | 8.4 MB | `[[chain strip \| of faults]]` 0.97 s |
+| gnc_end_to_end | 0.0 s | 0.0 s | 1.2 s | 0.7 s | 0.5 s | 3.9 MB | `[[chain strip]]` 0.53 s |
+| ardupilot (automatic report) | 0.0 s | 0.0 s | 0.6 s | 0.3 s | 0.3 s | 1.4 MB | `[[chain table \| recorded]]` 0.15 s |
+| serial_link (automatic report) | 0.0 s | 0.6 s | 0.8 s | 0.1 s | 0.7 s | 0.5 MB | `[[messages]]` 0.09 s |
+| report_demo (automatic report) | 0.1 s | 0.0 s | 1.1 s | 0.5 s | 0.5 s | 2.3 MB | `[[chain table \| recorded]]` 0.28 s |
+
 ## RE1 decisions (2026-11-18)
 
 | # | Question | Decided | Why |

@@ -143,7 +143,7 @@ async def make_report(req: ReportRequest):
         from svcore.latex import LatexError
         try:
             with atomic_path(path) as tmp:
-                await heavy(build_doc, store, body, req.format, tmp)
+                await heavy(build_doc, store, body, req.format, tmp, lane="report")
         except LatexError as e:
             fail(400, str(e))
         return {"path": path, "size": os.path.getsize(path)}
@@ -194,7 +194,7 @@ async def report_parts(req: PartsRequest):
     """RE2: what the report's ready-made parts would find in the open files (the Report screen's library): the
     commanded / measured pairs, the map objects and the guessed reference, the state signals, the tracks."""
     from app.reportparts import scan
-    return await heavy(scan, store, req.runs, req.streams)
+    return await heavy(scan, store, req.runs, req.streams, lane="report")
 
 
 class ReadyRequest(BaseModel):
@@ -221,12 +221,12 @@ async def report_preview(req: ReportRequest):
     from app.reportlatex import is_latex_doc
     if req.text is not None and is_latex_doc(req.text):     # RE3: a LaTeX document - the PDF this computer's TeX makes
         from app.reportlatex import preview
-        return await heavy(preview, store, body)
+        return await heavy(preview, store, body, lane="report")
     if req.text is not None:                  # RE1: the written report, exactly as its .html file will be
         from app.reportdoc import build_doc_html
-        html_text = await heavy(build_doc_html, store, body)
+        html_text = await heavy(build_doc_html, store, body, lane="report")      # RG11: never in a plot's lane
     else:
-        html_text = await asyncio.to_thread(reports.build_html, store, body)
+        html_text = await heavy(reports.build_html, store, body, lane="report")
     return {"html": html_text}
 
 
@@ -390,7 +390,7 @@ async def export_confluence_report(req: ConfluenceReport):
     if not name.lower().endswith(".html"):
         name += ".html"
     try:
-        page = await heavy(build_doc_html, store, body)
+        page = await heavy(build_doc_html, store, body, lane="report")
     except KeyError:
         fail(404, "One of the signals in the report is no longer open.")
     plots = sum(len(it.get("plots") or []) for it in req.items if it.get("kind") == "plots")

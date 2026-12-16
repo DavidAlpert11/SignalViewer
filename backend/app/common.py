@@ -7,7 +7,7 @@ import logging
 import os
 import weakref
 from contextvars import ContextVar
-from typing import Any, Callable, List, NoReturn, Optional, TypeVar
+from typing import Any, Callable, Dict, List, NoReturn, Optional, TypeVar
 
 import numpy as np
 from fastapi import HTTPException
@@ -199,7 +199,10 @@ def _load_error(path: str, e: Exception) -> dict:
 # server past 9 GB until the system killed it. The others wait their turn without holding a thread, so drawing
 # and the cursor stay quick meanwhile. SV_HEAVY_JOBS overrides the number.
 HEAVY_JOBS = int(os.environ.get("SV_HEAVY_JOBS") or 0) or min(4, max(2, (os.cpu_count() or 2) // 2))
-_HEAVY: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]" = weakref.WeakKeyDictionary()
+_HEAVY: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Dict[str, asyncio.Semaphore]]" = weakref.WeakKeyDictionary()
+# RG11 (owner, 2026-12-16: "the reports must not slow the app"): a report (its preview, the library's scan) works in a
+# lane of its own - one at a time - so it never holds a slot a plot's FFT, statistics or histogram waits for
+LANES = {"plots": HEAVY_JOBS, "report": 1}
 _T = TypeVar("_T")
 
 
@@ -219,14 +222,17 @@ async def asker_gone() -> bool:
         return False
 
 
-async def heavy(fn: Callable[..., _T], *args: Any) -> _T:
-    """Run `fn(*args)` in a worker thread, at most HEAVY_JOBS of them at once (one semaphore per event loop: the
-    tests run several). A job whose asker left while it waited for its turn is dropped, so given-up requests never
-    pile up in front of the ones the screen waits on (1.40)."""
+async def heavy(fn: Callable[..., _T], *args: Any, lane: str = "plots") -> _T:
+    """Run `fn(*args)` in a worker thread, at most so many of them at once in its lane (LANES; one semaphore per event
+    loop: the tests run several). A job whose asker left while it waited for its turn is dropped, so given-up requests
+    never pile up in front of the ones the screen waits on (1.40)."""
     loop = asyncio.get_running_loop()
-    sem = _HEAVY.get(loop)
+    sems = _HEAVY.get(loop)
+    if sems is None:
+        sems = _HEAVY[loop] = {}
+    sem = sems.get(lane)
     if sem is None:
-        sem = _HEAVY[loop] = asyncio.Semaphore(HEAVY_JOBS)
+        sem = sems[lane] = asyncio.Semaphore(LANES.get(lane, 1) if lane != "plots" else HEAVY_JOBS)
     async with sem:
         if await asker_gone():
             raise HTTPException(status_code=499, detail="Given up: a newer request replaced it.")

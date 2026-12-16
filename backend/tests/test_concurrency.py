@@ -65,3 +65,32 @@ def test_the_list_holds_while_signals_are_made(tmp_path):
         x.join()
     assert errors == []
     assert len(st.list()[-1]["signals"]) == 180
+
+
+def test_a_report_never_holds_a_plots_slot():
+    """RG11 (owner, 2026-12-16: "the reports must not slow the app"): reports work in a lane of their own, one at a
+    time - while one is being made (here: held), every plot's heavy computation still runs at once; a second report
+    waits for the first"""
+    hold = threading.Event()
+    order = []
+
+    def report(name):
+        hold.wait(5)
+        order.append(name)
+        return name
+
+    def plot(i):
+        order.append("plot%d" % i)
+        return i
+
+    async def main():
+        r1 = asyncio.ensure_future(common.heavy(report, "r1", lane="report"))
+        r2 = asyncio.ensure_future(common.heavy(report, "r2", lane="report"))
+        await asyncio.sleep(0.05)
+        plots = await asyncio.wait_for(asyncio.gather(*(common.heavy(plot, i) for i in range(common.HEAVY_JOBS * 2))), 2.0)
+        assert order == ["plot%d" % i for i in range(common.HEAVY_JOBS * 2)]       # none waited for the report
+        hold.set()
+        return plots, await r1, await r2
+
+    plots, a, b = asyncio.run(main())
+    assert plots == list(range(common.HEAVY_JOBS * 2)) and (a, b) == ("r1", "r2") and order[-2:] == ["r1", "r2"]
