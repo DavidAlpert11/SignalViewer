@@ -1,7 +1,7 @@
 import { setpointPairs } from "./desired";
 import { preloadMap } from "./mapPreload";
 import { api, type RunInfo, type Template, type TplObject, type TplObjectRole, type TplPlot, type TplSlot, type TplTab } from "./api";
-import { activeTab, colorAllocator, colorLines, fileLabel, fileMark, newPlotSignal, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type Tab } from "./store";
+import { activeTab, colorAllocator, colorLines, fileLabel, fileMark, keepsColour, newPlotSignal, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type PlotSignal, type Tab } from "./store";
 import { translate } from "./i18n";
 import { detectObjects, type Candidate } from "./objectDetect";
 import { addedSummary } from "./objectAdd";
@@ -486,10 +486,11 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
             ...(rp.tail !== undefined ? { tail: rp.tail } : {}), ...(rp.tailGhost ? { tailGhost: true } : {}),
             ...(rp.attAz !== undefined ? { attAz: rp.attAz } : {}), ...(rp.attEl !== undefined ? { attEl: rp.attEl } : {}), ...(rp.attRelative ? { attRelative: true } : {}),
             ...ownSettings(rp), ...(rp.fftOrders ? { fftOrders: rp.fftOrders } : {}),
-            // MR1 / MR2: a colour the template gives is chosen (kept); the others come from the one colour rule below
+            // MR1 / MR2: a colour the template gives is kept when no automatic palette gives it (one chosen by hand when it
+            // was saved - a template saves every line's colour); the others come from the one colour rule below
             signals: sigs.map((s) => ({ sig: s.sig, color: s.color ?? newPlotSignal(s.sig, ws).color, width: s.width ?? 1.5, scale: s.scale ?? 1,
               offset: s.offset ?? 0, state: s.state ?? undefined, tOffset: s.tOffset ?? undefined, label: s.label ?? undefined,
-              ...(s.color ? { colorSet: true } : {}),
+              colorSet: !!s.color && keepsColour({ sig: s.sig, color: s.color } as PlotSignal, st.runs),
               ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
             ...(objs.length ? { objects: objs.map((o): MapObject => ({ ...o, id: uid("o"), kind: (o.kind as ObjectKind) ?? "aircraft",
               color: o.color ?? objColor(), angleUnit: o.angleUnit as MapObject["angleUnit"], altRef: o.altRef as MapObject["altRef"] })) } : {}),

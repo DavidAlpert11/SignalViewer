@@ -179,7 +179,10 @@ async def restore(req: RestoreRequest):
         path = r.get("path")
         existing = store.runs.get(r.get("id") or "")
         if existing is not None and os.path.abspath(existing.run.file_path) == os.path.abspath(path or ""):
-            # already open (browser reload while the server kept running): keep it as is
+            # already open (browser reload while the server kept running): keep it, with the saved colour and tag (MR1:
+            # a session opens with its recordings' colours even when its files were open)
+            if r.get("tag") or r.get("color"):
+                store.set_mark(existing.id, r.get("tag"), r.get("color"))
             restored.append(store.describe(existing))
             continue
         if not path or not os.path.isfile(path):

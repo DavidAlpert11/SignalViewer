@@ -1,6 +1,8 @@
 // MR8: *On which recordings? / How?* - one question for every automation that binds a file
 import { beforeEach, expect, test, vi } from "vitest";
 
+// the colour the resolved template gives every line (a template saves each line's colour); null: none
+const tplColour = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock("./api", async (orig) => {
   const real = await orig<typeof import("./api")>();
   // the backend's resolve, small: each name from the file its slot is bound to, or from every data file ("*all")
@@ -11,7 +13,7 @@ vi.mock("./api", async (orig) => {
     const ids = (name: string, slot: string) => (bind[slot] === "*all" ? runs : runs.filter((r) => r.id === bind[slot]))
       .filter((r) => r.signals.some((s) => s.name === name)).map((r) => `${r.id}/${name}`);
     return { dropped: [], missing: [], tabs: extraTabs.map((tb) => ({ ...tb, plots: tb.plots.map((p) => ({ title: p.title, mode: "time",
-      signals: p.signals.flatMap((s) => ids(s.name, s.slot).map((sig) => ({ sig, color: null, width: 1.5, scale: 1, offset: 0 })) ) })) })) };
+      signals: p.signals.flatMap((s) => ids(s.name, s.slot).map((sig) => ({ sig, color: tplColour.value, width: 1.5, scale: 1, offset: 0 })) ) })) })) };
   });
   return { ...real, api: { ...real.api, resolveTemplate } };
 });
@@ -19,6 +21,7 @@ vi.mock("./api", async (orig) => {
 import type { Template } from "./api";
 import { useApp } from "./store";
 import { applyTemplate, askableRecordings } from "./templates";
+import { lineLook, setpointsIn } from "./desired";
 import { reset, run } from "./test/fixtures";
 import { answerRecordings, askRecordings, chosenOf, initialChoice, plotPairsAsked } from "./whichRecordings";
 
@@ -81,6 +84,24 @@ test("a tab for each recording: Quick look · A and Quick look · B, one Undo", 
   expect(tabs[1].plots.flatMap((p) => p.signals.map((s) => s.sig))).toEqual(["b/Roll", "b/Pitch"]);
   expect(res.tabs).toBe(2);
   expect(useApp.getState().past.length).toBe(before + 1);
+  // MR1: one recording a tab - by the signal's name: Roll has one colour in both tabs, Pitch another
+  const col = (k: number) => tabs[k].plots.flatMap((p) => p.signals.map((s) => s.color));
+  expect(col(1)).toEqual(col(0));
+  expect(col(0)[0]).not.toBe(col(0)[1]);
+});
+
+test("together, with the real colour rule: each recording its colour, each signal its style; setpoints dashed", async () => {
+  await applyTemplate(QUICK, [QUICK], { main: "a" }, undefined, { on: { recordings: ["a", "b"], layout: "together" } });
+  const plots = useApp.getState().ws.tabs[0].plots;
+  expect(plots[0].signals.map((s) => s.color.toUpperCase())).toEqual(["#0072B2", "#D55E00"]);
+  // a template saved with automatic colours does not pin them (they would hide the recordings' colours)
+  tplColour.value = "#CC79A7";                                          // a palette's colour (before MR1)
+  reset([run("a", ["Roll", "Pitch"], { tag: "A", color: "#0072B2" }), run("b", ["Roll", "Pitch"], { tag: "B", color: "#D55E00" })]);
+  try { await applyTemplate(QUICK, [QUICK], { main: "a" }, undefined, { on: { recordings: ["a", "b"], layout: "together" } }); }
+  finally { tplColour.value = null; }
+  const p = useApp.getState().ws.tabs.at(-1)!;
+  expect(p.plots.flatMap((q) => q.signals).map((s) => [s.sig, s.color.toUpperCase(), s.autoStyle])).toEqual([
+    ["a/Roll", "#0072B2", "solid"], ["b/Roll", "#D55E00", "solid"], ["a/Pitch", "#0072B2", "solid"], ["b/Pitch", "#D55E00", "solid"]]);   // a plot a name (the quick look)
 });
 
 test("together in one tab: each plot has the chosen recordings' lines only, a joined recording once", async () => {
@@ -108,11 +129,15 @@ test("the pairs: one recording with pairs - no question; two - a tab for each or
   answerRecordings({ recordings: ["a", "b"], layout: "tabs" });
   await p;
   expect(useApp.getState().ws.tabs.map((t) => t.name)).toEqual(["Commanded / measured · A", "Commanded / measured · B"]);
-  reset([run("a", ["Pos_cmd", "Pos"], { tag: "A" }), run("b", ["Pos_cmd", "Pos"], { tag: "B" })]);
+  reset([run("a", ["Pos_cmd", "Pos"], { tag: "A", color: "#0072B2" }), run("b", ["Pos_cmd", "Pos"], { tag: "B", color: "#D55E00" })]);
   p = plotPairsAsked();
   answerRecordings({ recordings: ["a", "b"], layout: "together" });
   await p;
   const tabs = useApp.getState().ws.tabs;
   expect(tabs.length).toBe(1);
   expect(tabs[0].plots[0].signals.map((s) => s.sig)).toEqual(["a/Pos", "a/Pos_cmd", "b/Pos", "b/Pos_cmd"]);
+  // MR2: by recording; the setpoint dashed beside its measured value (desired.ts), never a style of the rule
+  const sigs = tabs[0].plots[0].signals, sp = setpointsIn(sigs);
+  expect(sigs.map((s) => s.color.toUpperCase())).toEqual(sigs.map((s) => useApp.getState().runs.find((r) => r.id === s.sig.split("/")[0])!.color!.toUpperCase()));
+  expect(sigs.map((s) => lineLook(s, sp).style)).toEqual(["solid", "dash", "solid", "dash"]);
 });

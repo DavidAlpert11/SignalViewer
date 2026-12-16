@@ -91,6 +91,18 @@ export default function PlotView({ tab, plot, index, active }: Props) {
   const otherPlots = () => useApp.getState().ws.tabs.flatMap((tb, n) => tb.plots.map((p, k) => ({ tb, n, p, k }))).filter(({ p }) => p.id !== plot.id)
     .map((x) => ({ ...x, label: `${x.tb.name || `${t("tab")} ${x.n + 1}`} · ${x.p.title || t("plotCell", { r: Math.floor(x.k / Math.max(1, x.tb.cols)) + 1, c: (x.k % Math.max(1, x.tb.cols)) + 1 })}`
       + (plotHasContent(x.p) ? "" : ` (${t("plotEmpty")})`) }));
+  // MR3: the recordings of this plot's lines, and *Highlight one recording* (UI only) - in the plot menu and the chip's
+  const plotRecordings = () => recordingsOf(runs, plot.signals.filter((s) => !s.state).map((s) => s.sig));
+  const highlightItem = (): MenuItem | null => {
+    const recs = plotRecordings();
+    if (recs.length < 2 || mode !== "time") return null;
+    const hl = useApp.getState().highlightRec[plot.id];
+    const setHl = (r: string | null) => { const { [plot.id]: _, ...rest } = useApp.getState().highlightRec; useApp.setState({ highlightRec: r ? { ...rest, [plot.id]: r } : rest }); };
+    return { label: t("mrcHighlight"), run: () => {}, items: [
+      { label: t("mrcHighlightNone"), checked: !hl, run: () => setHl(null) },
+      ...listRecordings(runs).filter((r) => recs.includes(r.id)).map((r): MenuItem => ({ label: `${r.tag} · ${r.label}`, checked: hl === r.id, run: () => setHl(r.id) })),
+    ] };
+  };
   const chipMenu = (e: React.MouseEvent, sig: string) => {
     const i = plot.signals.findIndex((x) => x.sig === sig);
     const ps = plot.signals[i];
@@ -118,6 +130,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
         return targets.length ? [{ label: t("sigMoveTo"), run: () => {}, items: items(false) }, { label: t("sigCopyTo"), run: () => {}, items: items(true) }] : [];
       })(),
       { label: t("useAsX"), run: () => actions.setAsX(plot.id, sig) },
+      ...(() => { const hl = highlightItem(); return hl ? [hl] : []; })(),
       { label: "", run: () => {}, sep: true },
       // Ctrl+clicked legend chips: the change / new signals are made on every selected signal
       ...(() => {
@@ -324,15 +337,10 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     // MR3: two or more recordings in the plot (coloured by recording) - one of them in its colour, the rest thin grey
     // (UI only); three or more: their envelope (the existing env view) instead of a line each
     ...(() => {
-      const recs = recordingsOf(runs, plot.signals.filter((s) => !s.state).map((s) => s.sig));
-      if (recs.length < 2 || mode !== "time") return [];
-      const hl = useApp.getState().highlightRec[plot.id];
-      const setHl = (r: string | null) => { const { [plot.id]: _, ...rest } = useApp.getState().highlightRec; useApp.setState({ highlightRec: r ? { ...rest, [plot.id]: r } : rest }); };
-      const items: MenuItem[] = [{ label: t("mrcHighlight"), run: () => {}, items: [
-        { label: t("mrcHighlightNone"), checked: !hl, run: () => setHl(null) },
-        ...listRecordings(runs).filter((r) => recs.includes(r.id)).map((r): MenuItem => ({ label: `${r.tag} · ${r.label}`, checked: hl === r.id, run: () => setHl(r.id) })),
-      ] }];
-      if (recs.length >= 3) items.push({ label: t("mrcEnvelope"), run: () => actions.setPlotMode(plot.id, "env") });
+      const hl = highlightItem();
+      if (!hl) return [];
+      const items: MenuItem[] = [hl];
+      if (plotRecordings().length >= 3) items.push({ label: t("mrcEnvelope"), run: () => actions.setPlotMode(plot.id, "env") });
       return items;
     })(),
     { label: t("clearPlot"), run: () => actions.clearPlot(plot.id), disabled: !plotHasContent(plot) && !plot.xSignal },
