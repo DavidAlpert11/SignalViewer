@@ -5,7 +5,9 @@ import { api, latest } from "../api";
 import { actions, activeTab, onTimeAxis, signalName, tabBandLanes, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { inkOn, labelsOf, labelText, stateColor } from "../values";
-import { bandAddItems, bandMenuItems } from "../lanes";
+import { bandMenuItems } from "../lanes";
+import { SIGNAL_MIME } from "./PlotView";
+import { addStateRows, droppedIds } from "../stripRows";
 import { openMenu } from "./Overlays";
 
 type Marks = Record<string, { points: [number, number | null][]; tooMany: boolean; end: number | null }>;
@@ -117,6 +119,15 @@ function Band() {
 
   const band = (
     <div className={`tab-band${slot ? " in-card" : ""}`} ref={ref} role="group" aria-label={t("bandTitle")}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes(SIGNAL_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; e.currentTarget.classList.add("drop"); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.classList.remove("drop"); }}
+      onDrop={(e) => {
+        e.currentTarget.classList.remove("drop");
+        const id = e.dataTransfer.getData(SIGNAL_MIME);
+        if (!id) return;
+        e.preventDefault();
+        void addStateRows("tab", droppedIds(id));
+      }}
       style={box ? ({ "--band-left": `${box.left}px`, "--band-width": `${box.width}px` } as React.CSSProperties) : undefined}>
       {lanes.map((id) => {
         const segs = segsOf(marks[id]);
@@ -149,7 +160,8 @@ function Band() {
           </div>
         );
       })}
-      <button className="band-add linklike" title={t("bandAddTip")} onClick={(e) => openMenu(e, bandAddItems())}>{t("bandAdd")}</button>
+      {/* MR5: the picker - several states ticked at once, texts and numeric phases */}
+      <button className="band-add linklike" title={`${t("bandAddTip")}\n${t("mrsDropHint")}`} onClick={() => useApp.setState({ stripPick: "tab" })}>{t("bandAdd")}</button>
     </div>
   );
   return slot ? createPortal(band, slot) : band;

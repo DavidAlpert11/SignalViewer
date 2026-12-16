@@ -2,7 +2,7 @@
    and whether its signal is "always a state" - the same menu from the lane itself (right-click on
    it), its legend chip and the signal list. */
 import { translate, type TKey } from "./i18n";
-import { actions, activeTab, alwaysState, laneScope, signalName, useApp, type LaneScope, type MenuItem } from "./store";
+import { actions, activeTab, alwaysState, laneScope, useApp, type LaneScope, type MenuItem } from "./store";
 
 const mark = (on: boolean, label: string) => (on ? `✓ ${label}` : label);
 
@@ -52,16 +52,4 @@ export function bandMenuItems(plotId: string, sig: string): MenuItem[] {
       { label: "", run: () => {}, sep: true },
       { label: t("bandCopyAll"), run: () => actions.copyTabLanes(null) }] }] : []),
   ];
-}
-
-/** RP10: the states one can add to the tab's strip - signals with texts for their values or marked "always a state",
- *  not on it already */
-export function bandAddItems(): MenuItem[] {
-  const st = useApp.getState();
-  const t = (k: TKey) => translate(st.lang, k);
-  const tab = activeTab(st.ws);
-  const have = new Set([...(st.ws.globalStates ?? []), ...(tab.sharedStates ?? [])]);
-  const ids = st.runs.flatMap((r) => r.signals.filter((x) => !have.has(x.id) && alwaysState(st.ws, x.id)).map((x) => x.id)).slice(0, 60);
-  if (!ids.length) return [{ label: t("bandNoStates"), run: () => {}, disabled: true }];
-  return ids.map((id) => ({ label: signalName(st.runs, id), run: () => actions.addTabLane(id) }));
 }

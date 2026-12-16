@@ -28,6 +28,7 @@ const ExportRecordingDialog = lazyPreload(() => import("../components/ExportReco
 const QualityDialog = lazyPreload(() => import("../components/QualityDialog"));
 const RunsMatrix = lazyPreload(() => import("../components/RunsMatrix"));
 const WhichRecordingsDialog = lazyPreload(() => import("../components/WhichRecordingsDialog"));   // MR8 (W7)
+const StripPicker = lazyPreload(() => import("../components/StripPicker"));     // W5 (MR5)
 
 export default function Dialogs() {
   const importPaths = useApp((s) => s.importPaths);
@@ -54,6 +55,7 @@ export default function Dialogs() {
   const qualityOpen = useApp((s) => !!s.qualityFor);
   const matrixOpen = useApp((s) => s.matrixOpen);
   const whichRec = useApp((s) => s.whichRec);
+  const stripPick = useApp((s) => s.stripPick);                                  // W5 (MR5)
   return (
     <Suspense fallback={null}>
       {importPaths && <ImportDialog />}
@@ -80,6 +82,7 @@ export default function Dialogs() {
       {qualityOpen && <QualityDialog />}
       {matrixOpen && <RunsMatrix />}
       {whichRec && <WhichRecordingsDialog />}
+      {stripPick && <StripPicker key={stripPick} />}
     </Suspense>
   );
 }

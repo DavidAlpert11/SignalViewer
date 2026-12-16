@@ -206,6 +206,13 @@ export interface UiSlice {
   whichRecLast: import("../../whichRecordings").RecordingChoice | null;
   /** MR9 (W8): a made signal handed to Create signals to be made again, filled in ("Edit how it is made…"). UI only. */
   analysisEdit: string | null;
+  // W5 (MR5 / MR6)
+  /** MR5: the picker of a strip is open - several states ticked at once, a row for each (one Undo). UI only. */
+  stripPick: "overview" | "tab" | null;
+  /** MR6: files selected in the file list (Ctrl / Shift + click on a file's row) - *These are one recording*. UI only. */
+  fileSel: string[];
+  /** MR6: the sets of files the Join offer named - after it went, a *Join?* chip stays on their rows. UI only. */
+  joinHints: { ids: string[]; name: string; labels: string[] }[];
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -337,6 +344,10 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   whichRec: null,
   whichRecLast: null,
   analysisEdit: null,
+  // W5 (MR5 / MR6)
+  stripPick: null,
+  fileSel: [],
+  joinHints: [],
 
   set: (p) => set(p),
   toast: (t) => {

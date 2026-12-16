@@ -31,3 +31,24 @@ export function recordingsOf(runs: RunInfo[], sigs: string[]): string[] {
   const got = new Set(sigs.map((s) => recordingOf(runs, s)));
   return listRecordings(runs).map((r) => r.id).filter((id) => got.has(id));
 }
+
+/** MR6: a name for files joined by hand - what their names share ("nominal_6dof.csv", "nominal_nav.csv" -> "nominal"),
+ *  else the first one's. */
+export function joinName(names: string[]): string {
+  const bare = names.map((n) => n.replace(/\.[A-Za-z0-9]{1,6}$/, ""));
+  let p = bare[0] ?? "";
+  for (const n of bare.slice(1)) {
+    let i = 0;
+    while (i < p.length && i < n.length && p[i] === n[i]) i++;
+    p = p.slice(0, i);
+  }
+  p = p.replace(/[\s_.\-]+$/, "");
+  return p.length >= 2 ? p : bare[0] || "recording";
+}
+
+/** MR6: the Join offer's set a file is in, while it still holds - every file open, none joined - else null. */
+export function joinHintOf<S extends { ids: string[] }>(hints: S[], runs: RunInfo[], runId: string): S | null {
+  const grouped = new Set(runs.flatMap((r) => (r.format === "group" ? r.group?.members ?? [] : [])));
+  const open = new Set(runs.map((r) => r.id));
+  return hints.find((h) => h.ids.includes(runId) && h.ids.every((x) => open.has(x) && !grouped.has(x))) ?? null;
+}

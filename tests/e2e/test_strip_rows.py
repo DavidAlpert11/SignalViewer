@@ -1,0 +1,114 @@
+"""MR5 (owner, 2026-12-16): several state rows at once in both strips. He added two phase signals (the flight's phase and
+the control's) and got one row. Now the + picker takes several ticks, a selection dragged from the signal list and
+Ctrl+K add all of it - a row for each, ONE Undo - a numeric phase (a few whole numbers) is a row like a text state and
+is offered with them (texts first), and a signal that cannot be a row says why.
+
+    python -m pytest tests/e2e/test_strip_rows.py -q
+"""
+import os
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
+
+ROWS = "(window.__sv.state().ws.overviewRows || [])"
+LANES = "(() => { const s = window.__sv.state(); return s.ws.tabs.find((t) => t.id === s.ws.activeTab).sharedStates || []; })()"
+
+
+@pytest.fixture(autouse=True)
+def _phases(pg):
+    """Mode (text, the file's phase signal - the strip's row by itself), Sensor (text), CtrlPhase (0 / 1 / 2) and Alt."""
+    path = os.path.join(pg.env["data"], "phases.csv")
+    if not os.path.exists(path):
+        lines = ["Time,Mode,Sensor,CtrlPhase,Alt"]
+        for i in range(601):
+            t = i / 10
+            mode = "TAKEOFF" if t < 15 else "CRUISE" if t < 45 else "LAND"
+            sensor = "OK" if t < 30 or t > 36 else "FAULT"
+            ctrl = 0 if t < 10 else 1 if t < 50 else 2
+            lines.append(f"{t:.1f},{mode},{sensor},{ctrl},{(t * 1.7) % 23 + 0.013 * i:.4f}")
+        with open(path, "wb") as f:
+            f.write(("\n".join(lines) + "\n").encode())
+    yield
+
+
+def _blur(pg):
+    """the shortcuts reach the app (not a field that kept the focus)"""
+    pg.evaluate("document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+
+
+def _pick(pg, names):
+    dlg = pg.locator(".strip-pick")
+    dlg.wait_for()
+    for n in names:
+        dlg.locator(".msp-item", has_text=n).locator("input").check()
+    dlg.locator(".strip-pick-go").click()
+    dlg.wait_for(state="detached")
+
+
+def test_overview_strip_two_phases_at_once_one_undo(pg):
+    open_files(pg, "phases.csv")
+    strip = pg.locator(".ov-strip")
+    strip.locator(".ov-row[data-row='s:Mode'] .ov-phase").first.wait_for(timeout=20000)
+    pg.click(".ov-add")
+    dlg = pg.locator(".strip-pick")
+    dlg.wait_for()
+    # the states only - texts first, then the numeric phase; the row shown already and Alt are not offered
+    assert [x.strip() for x in dlg.locator(".msp-item .nm").all_inner_texts()] == ["Sensor", "CtrlPhase"]
+    _pick(pg, ["Sensor", "CtrlPhase"])
+    pg.wait_for_function(f"{ROWS}.map((r) => r.name).join() === 'Mode,Sensor,CtrlPhase'")
+    strip.locator(".ov-row[data-row='s:Sensor'] .ov-phase", has_text="FAULT").wait_for(timeout=20000)
+    strip.locator(".ov-row[data-row='s:CtrlPhase'] .ov-phase").nth(2).wait_for(timeout=20000)     # 0, 1, 2
+    _blur(pg)
+    pg.keyboard.press("Control+z")                                     # one Undo takes both away
+    pg.wait_for_function(f"{ROWS}.length === 0")
+    pg.wait_for_selector(".ov-row[data-row='s:CtrlPhase']", state="detached")
+    # a selection dragged from the signal list: a row for each state, the reason for the one that cannot be a row
+    sig(pg, "Sensor").click(modifiers=["Control"])
+    sig(pg, "CtrlPhase").click(modifiers=["Control"])
+    sig(pg, "Alt").click(modifiers=["Control"])
+    pg.wait_for_function("window.__sv.state().listSel.length === 3")
+    sig(pg, "CtrlPhase").drag_to(strip)
+    pg.wait_for_function(f"{ROWS}.map((r) => r.name).join() === 'Mode,Sensor,CtrlPhase'")
+    toast = pg.locator(".toast", has_text="Not a row")
+    toast.wait_for(timeout=5000)
+    assert "Alt" in toast.inner_text() and "a few whole numbers" in toast.inner_text()
+    _blur(pg)
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"{ROWS}.length === 0")
+
+
+def test_tab_strip_two_phases_at_once_one_undo(pg):
+    open_files(pg, "phases.csv")
+    pg.locator(".ov-strip .ov-row .ov-phase").first.wait_for(timeout=20000)
+    # Ctrl+K with signals selected in the list: those go on the tab's strip, one lane each
+    sig(pg, "Sensor").click(modifiers=["Control"])
+    sig(pg, "CtrlPhase").click(modifiers=["Control"])
+    pg.wait_for_function("window.__sv.state().listSel.length === 2")
+    pg.keyboard.press("Control+k"); pg.fill(".palette-input", "Add states to the tab"); pg.keyboard.press("Enter")
+    pg.wait_for_function(f"{LANES}.map((id) => id.split('/').pop()).join() === 'Sensor,CtrlPhase'")
+    band = pg.locator(".tab-band")
+    band.locator(".band-row").nth(1).wait_for(timeout=20000)
+    assert band.locator(".band-row").count() == 2
+    _blur(pg)
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"{LANES}.length === 0")
+    # with nothing selected, Ctrl+K opens the picker: the text and the numeric phase ticked together
+    pg.keyboard.press("Escape")
+    pg.evaluate("window.__sv.setState({ listSel: [] })")
+    pg.keyboard.press("Control+k"); pg.fill(".palette-input", "Add states to the tab"); pg.keyboard.press("Enter")
+    dlg = pg.locator(".strip-pick")
+    dlg.wait_for()
+    names = [x.strip() for x in dlg.locator(".msp-item .nm").all_inner_texts()]
+    assert names[:2] == ["Mode", "Sensor"] and names[2] == "CtrlPhase" and "Alt" not in names
+    _pick(pg, ["Sensor", "CtrlPhase"])
+    pg.wait_for_function(f"{LANES}.length === 2")
+    # the band's own + offers what is left
+    band.locator(".band-add").click()
+    dlg.wait_for()
+    assert [x.strip() for x in dlg.locator(".msp-item .nm").all_inner_texts()] == ["Mode"]
+    dlg.locator("button", has_text="Cancel").click()
+    _blur(pg)
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"{LANES}.length === 0")

@@ -605,4 +605,15 @@ export const he: typeof en = {
   rgJoinedOf: "הקלטה אחת שאוחדה מ-{n} קבצים: {parts}",
   rgIn: "ב-{name}",
   rgInHint: "חלק מההקלטה המאוחדת {name} - הדוחות קוראים אותו שם",
+  // W5 (MR) - joining files of one flight, made visible
+  mrjJoinSel: "אלה הקלטה אחת (איחוד)",
+  mrjJoinSelHint: "מאחד את {n} הקבצים הנבחרים להקלטה אחת (ביטול מחזיר)",
+  mrjNeedTwo: "בחרו שני קבצים או יותר (Ctrl+לחיצה על השורות שלהם), ואז לחיצה ימנית: אלה הקלטה אחת",
+  mrjClearSel: "ניקוי בחירת הקבצים",
+  mrjChip: "לאחד?",
+  mrjChipHint: "{n} הקבצים האלה נראים כהקלטה אחת ({parts}) - לחיצה מאחדת אותם",
+  mrjParts: "הקבצים שלה ({n})",
+  mrjPartsHint: "הקבצים שמהם אוחדה ההקלטה - הם נשארים פתוחים וללא שינוי",
+  mrjCmd: "אלה הקלטה אחת (איחוד)…",
+  mrjSelN: "{n} קבצים נבחרו",
 };

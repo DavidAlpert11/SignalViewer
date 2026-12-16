@@ -33,11 +33,13 @@ import { fxMenuItems } from "../fxActions";
 import { gridNote, quickOpItems } from "../quickOps";
 import { addToGroup, groupNames, groupTree, removeFromGroup, renameGroup, ungroup, type GroupNode } from "../userGroups";
 import type { MenuItem } from "../store";
-import { renameGroup as renameRecGroup, splitGroup } from "../recGroups";
+import { joinFiles, joinOffered, renameGroup as renameRecGroup, splitGroup } from "../recGroups";
+import { joinHintOf } from "../recordings";
 
 /* Virtualized rows: only what is on screen is in the DOM (thousands of signals). */
 type Row =
-  | { kind: "run"; run: RunInfo; closed: boolean; h: number }
+  | { kind: "run"; run: RunInfo; closed: boolean; h: number; depth?: number }
+  | { kind: "parts"; run: RunInfo; members: string[]; closed: boolean; h: number }
   | { kind: "group"; runId: string; key: string; ids: string[]; closed: boolean; h: number; depth?: number; label?: string }
   | { kind: "sig"; sig: SignalInfo; depth: number; h: number; group?: string; ugroup?: string; label?: string }
   | { kind: "uroot"; closed: boolean; n: number; h: number }
@@ -368,11 +370,24 @@ export default function DataPanel() {
       };
       if (!rootClosed) tree.forEach(walk);
     }
-    for (const { run, sigs } of filtered) {
-      if (searching && !sigs.length) continue;
+    // MR6: a joined recording lists its files under it (folded) - they are not listed again at the top
+    const sigsOf = new Map(filtered.map((f) => [f.run.id, f.sigs]));
+    const partOf = new Map<string, string>();
+    for (const r of runs) if (r.format === "group") for (const m of r.group?.members ?? []) partOf.set(m, r.id);
+    const hasMatch = (r: RunInfo): boolean => !!sigsOf.get(r.id)?.length || (r.format === "group" && (r.group?.members ?? []).some((m) => !!sigsOf.get(m)?.length));
+    const addParts = (g: RunInfo) => {
+      const members = (g.group?.members ?? []).filter((m) => sigsOf.has(m) && (!searching || !!sigsOf.get(m)?.length));
+      if (!members.length) return;
+      const k = `p:${g.id}`;
+      const open = searching ? !sClosed[k] : !!groupOpen[k];
+      out.push({ kind: "parts", run: g, members, closed: !open, h: H_GROUP });
+      if (open) for (const m of members) { const r = runs.find((x) => x.id === m); if (r) addRun(r, sigsOf.get(m) ?? [], 1); }
+    };
+    const addRun = (run: RunInfo, sigs: SignalInfo[], d0: number) => {
       const closedRun = searching ? !!sClosed[`r:${run.id}`] : !!closed[run.id];
-      out.push({ kind: "run", run, closed: closedRun, h: H_RUN });
-      if (closedRun) continue;
+      out.push({ kind: "run", run, closed: closedRun, h: H_RUN, ...(d0 ? { depth: d0 } : {}) });
+      if (run.format === "group" && !closedRun) addParts(run);
+      if (closedRun) return;
       // derived signals made together (a frame conversion's axes) are always nested
       const derived = run.format === "derived";
       const log = LOG_FORMATS.has(run.format);
@@ -387,38 +402,43 @@ export default function DataPanel() {
       if (tree) {
         const walk = (es: TreeEntry<SignalInfo>[], depth: number) => {
           for (const e of es) {
-            if (e.kind === "item") { out.push({ kind: "sig", sig: e.t, depth, h: H_SIG, label: e.label }); continue; }
+            if (e.kind === "item") { out.push({ kind: "sig", sig: e.t, depth: depth + d0, h: H_SIG, label: e.label }); continue; }
             const gk = `${run.id}|${e.node.key}`;
             const plotted = e.node.all.some((x) => onTab.has(x.id));
             const open = searching ? !sClosed[`g:${gk}`] : groupOpen[gk] ?? (plotted || (!many && (depth > 0 || !some)));
-            out.push({ kind: "group", runId: run.id, key: e.node.key, label: e.node.label, ids: e.node.all.map((x) => x.id), closed: !open, h: H_GROUP, depth });
+            out.push({ kind: "group", runId: run.id, key: e.node.key, label: e.node.label, ids: e.node.all.map((x) => x.id), closed: !open, h: H_GROUP, depth: depth + d0 });
             if (open) walk(e.node.entries, depth + 1);
           }
         };
         walk(tree, 0);
-        continue;
+        return;
       }
       const seps = log ? undefined : HEURISTIC_SEPS;
       const groups = derived ? groupDerived(sigs) : groupByPrefix(sigs, (s) => s.name, GROUP_MIN, seps);
-      if (!groups) { sigs.forEach((sig) => out.push({ kind: "sig", sig, depth: 0, h: H_SIG })); continue; }
+      if (!groups) { sigs.forEach((sig) => out.push({ kind: "sig", sig, depth: d0, h: H_SIG })); return; }
       for (const g of groups) {
         const gk = `${run.id}|${g.key}`;
         // searching opens every matching group (the user may close it); otherwise big files start collapsed
         const open = searching ? !sClosed[`g:${gk}`] : groupOpen[gk] ?? (!many && !(some && !g.items.some((x) => onTab.has(x.id))));
-        if (!g.key) { g.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 0, h: H_SIG })); continue; }
-        out.push({ kind: "group", runId: run.id, key: g.key, ids: g.items.map((x) => x.id), closed: !open, h: H_GROUP });
+        if (!g.key) { g.items.forEach((sig) => out.push({ kind: "sig", sig, depth: d0, h: H_SIG })); continue; }
+        out.push({ kind: "group", runId: run.id, key: g.key, ids: g.items.map((x) => x.id), closed: !open, h: H_GROUP, ...(d0 ? { depth: d0 } : {}) });
         if (!open) continue;
         // a big group nests again by the rest of the name (IMU[0] > Acc > X...)
         const subs = derived ? null : subGroups(g.key, g.items, (x) => x.name, seps);
-        if (!subs) { g.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 1, h: H_SIG, group: derived ? g.key : undefined })); continue; }
+        if (!subs) { g.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 1 + d0, h: H_SIG, group: derived ? g.key : undefined })); continue; }
         for (const sg of subs) {
-          if (!sg.key) { sg.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 1, h: H_SIG })); continue; }
+          if (!sg.key) { sg.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 1 + d0, h: H_SIG })); continue; }
           const sk = `${gk}|${sg.key}`;
           const sOpen = searching ? !sClosed[`g:${sk}`] : groupOpen[sk] ?? !many;
-          out.push({ kind: "group", runId: run.id, key: `${g.key}|${sg.key}`, ids: sg.items.map((x) => x.id), closed: !sOpen, h: H_GROUP, depth: 1 });
-          if (sOpen) sg.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 2, h: H_SIG }));
+          out.push({ kind: "group", runId: run.id, key: `${g.key}|${sg.key}`, ids: sg.items.map((x) => x.id), closed: !sOpen, h: H_GROUP, depth: 1 + d0 });
+          if (sOpen) sg.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 2 + d0, h: H_SIG }));
         }
       }
+    };
+    for (const { run, sigs } of filtered) {
+      if (partOf.has(run.id) && sigsOf.has(partOf.get(run.id)!)) continue;      // listed under its recording
+      if (searching && !hasMatch(run)) continue;
+      addRun(run, sigs, 0);
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -461,16 +481,65 @@ export default function DataPanel() {
     useApp.setState({ listSel: Array.from(new Set([...base, id])), listAnchor: id, listSelUsed: false });
   };
   const skipChange = useRef(false);       // a Shift+press on a checkbox already did the work
+  // W5 (MR6): files selected in the list (Ctrl / Shift + click on a file's row), the Join offer's chip, a joined
+  // recording's files folded under it
+  const fileSel = useApp((s) => s.fileSel);
+  const fileSelSet = useMemo(() => new Set(fileSel), [fileSel]);
+  const offerUp = useApp((s) => s.toasts.some((x) => x.key === "rg-offer"));
+  const joinHintsAll = useApp((s) => s.joinHints);
+  const joinHints = offerUp ? [] : joinHintsAll;
+  const plainFiles = runs.filter((r) => r.format !== "derived" && r.format !== "group");
+  const fileAnchor = useRef<string | null>(null);
+  const pickFile = (id: string, range: boolean) => {
+    const order = rows.flatMap((r) => (r.kind === "run" && r.run.format !== "derived" ? [r.run.id] : []));
+    const a = fileAnchor.current ? order.indexOf(fileAnchor.current) : -1, b = order.indexOf(id);
+    if (range && a >= 0 && b >= 0) {
+      useApp.setState({ fileSel: Array.from(new Set([...fileSel, ...order.slice(Math.min(a, b), Math.max(a, b) + 1)])) });
+      return;
+    }
+    fileAnchor.current = id;
+    useApp.setState({ fileSel: fileSel.includes(id) ? fileSel.filter((x) => x !== id) : [...fileSel, id] });
+  };
+  const joinSelMenu = (e: React.MouseEvent) => {
+    const n = plainFiles.filter((r) => fileSel.includes(r.id)).length;
+    openMenu(e, [
+      { label: t("mrjJoinSel"), run: () => { void joinFiles(fileSel); }, disabled: n < 2 },
+      { label: t("mrjSelN", { n }), run: () => {}, disabled: true },
+      { label: "", run: () => {}, sep: true },
+      { label: t("mrjClearSel"), run: () => useApp.setState({ fileSel: [] }) },
+    ]);
+  };
+  const partsRow = (row: Extract<Row, { kind: "parts" }>) => {
+    const k = `p:${row.run.id}`;
+    return (
+      <div className={`grp-head rg-parts${row.closed ? " closed" : ""}`} title={t("mrjPartsHint")}
+        onClick={() => (searching ? setSClosed({ ...sClosed, [k]: !row.closed }) : setGroupOpen({ ...groupOpen, [k]: row.closed }))}>
+        <Icon.Chevron className="chev" />
+        <span className="nm">{t("mrjParts", { n: row.members.length })}</span>
+        <button className="linklike rg-split" onClick={(e) => { e.stopPropagation(); splitGroup(row.run.id); }}>{t("rgSplit")}</button>
+      </div>
+    );
+  };
   const renderRow = (row: Row) => {
+    if (row.kind === "parts") return partsRow(row);
     if (row.kind === "run") {
       const run = row.run;
+      const fileSelected = fileSelSet.has(run.id);
+      const hint = joinHintOf(joinHints, runs, run.id);
       return (
-        <div className={`run-head${row.closed ? " closed" : ""}`} onClick={() => (searching
-          ? setSClosed({ ...sClosed, [`r:${run.id}`]: !sClosed[`r:${run.id}`] })
-          : setClosed({ ...closed, [run.id]: !closed[run.id] }))}
-          onContextMenu={(e) => fileMenu(e, run)}
+        <div className={`run-head${row.closed ? " closed" : ""}${row.depth ? " rg-part" : ""}${fileSelected ? " file-picked" : ""}`}
+          style={row.depth ? { paddingInlineStart: 8 + row.depth * 14 } : undefined}
+          onClick={(e) => {
+            // MR6: Ctrl / Shift + click selects files (several: right-click - These are one recording)
+            if (run.format !== "derived" && (e.ctrlKey || e.metaKey || e.shiftKey)) { pickFile(run.id, e.shiftKey); return; }
+            if (fileSel.length) useApp.setState({ fileSel: [] });
+            if (searching) setSClosed({ ...sClosed, [`r:${run.id}`]: !sClosed[`r:${run.id}`] });
+            else setClosed({ ...closed, [run.id]: !closed[run.id] });
+          }}
+          onContextMenu={(e) => (fileSel.length > 1 && fileSelected ? joinSelMenu(e) : fileMenu(e, run))}
           title={run.format === "derived" ? "" : `${run.path}\n${fmtInt(run.samples, lang)} · ${fmtNum(run.start, lang)} – ${fmtNum(run.end, lang)}${
-            fileTimeLines(run, lang, newerOnDisk[run.id]).map((x) => "\n" + x).join("")}${run.description ? "\n\n" + run.description : ""}`}>
+            fileTimeLines(run, lang, newerOnDisk[run.id]).map((x) => "\n" + x).join("")}${run.description ? "\n\n" + run.description : ""}${
+            plainFiles.length > 1 && run.format !== "group" ? "\n\n" + t("mrjNeedTwo") : ""}`}>
           <Icon.Chevron className="chev" />
           {run.format !== "derived" && run.color && (
             // T46: the file's colour (with several files: its tag in that colour) - click to change the colour
@@ -494,7 +563,10 @@ export default function DataPanel() {
           {run.copy && <span className="badge-copy" title={t("copyBadgeHint")}>{t("copyBadge")}</span>}
           {/* RG3: a joined recording says of what; a file in one says where it went */}
           {run.format === "group" && run.group && <span className="badge-fmt" title={t("rgJoinedOf", { n: run.group.members.length, parts: run.group.labels.join(", ") })}>{t("rgBadge", { n: run.group.members.length })}</span>}
-          {run.format !== "group" && groupOfRun(run.id) && <span className="badge-copy" title={t("rgInHint", { name: groupOfRun(run.id)!.name })}>{t("rgIn", { name: groupOfRun(run.id)!.name })}</span>}
+          {/* MR6: the Join offer went, the files still look like one recording - a click joins them */}
+          {hint && <button className="chipbtn mrj-chip" title={t("mrjChipHint", { n: hint.ids.length, parts: hint.labels.join(", ") })}
+            onClick={(e) => { e.stopPropagation(); joinOffered([hint]); }}>{t("mrjChip")}</button>}
+          {run.format !== "group" && !row.depth && groupOfRun(run.id) && <span className="badge-copy" title={t("rgInHint", { name: groupOfRun(run.id)!.name })}>{t("rgIn", { name: groupOfRun(run.id)!.name })}</span>}
           {/* 26.U7: something in the file's data needs a look - its summary */}
           {!!quality[run.id]?.withIssues && (
             <button className="trust warn dq-badge" title={`${t("dqBadge", { n: quality[run.id].withIssues })}\n${kindsText(quality[run.id], lang)}`}
@@ -805,7 +877,7 @@ export default function DataPanel() {
         <div className="vlist" style={{ height: total }} data-tour="signals">
           {rows.slice(first, last).map((row, i) => {
             const idx = first + i;
-            const key = row.kind === "run" ? `r:${row.run.id}` : row.kind === "group" ? `g:${row.runId}|${row.key}`
+            const key = row.kind === "run" ? `r:${row.run.id}` : row.kind === "parts" ? `p:${row.run.id}` : row.kind === "group" ? `g:${row.runId}|${row.key}`
               : row.kind === "uroot" ? "u:" : row.kind === "ugroup" ? `u:${row.node.path}` : `s:${row.ugroup ? `u:${row.ugroup}|` : ""}${row.sig.id}`;
             return <div key={key} className="vrow" style={{ top: offsets[idx], height: row.h }}>{renderRow(row)}</div>;
           })}

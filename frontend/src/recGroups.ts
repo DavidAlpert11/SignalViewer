@@ -8,6 +8,7 @@ import { useApp } from "./store";
 import type { RecordingGroup } from "./store/model";
 import { translate } from "./i18n";
 import { forgetRuns } from "./runGone";
+import { joinName } from "./recordings";
 
 let started = false;
 let sent: string | null = null;
@@ -94,6 +95,8 @@ export async function offerGroups() {
   try { found = await api.groupsSuggest(); } catch { return; }
   const sets = found.groups.filter((g) => !g.ids.some((x) => groupOf(x)));
   if (!sets.length) return;
+  // MR6: once the offer goes (dismissed, or its time is up), a *Join?* chip stays on these files' rows
+  useApp.setState({ joinHints: sets.map((g) => ({ ids: g.ids, name: g.name, labels: g.labels })) });
   const L = useApp.getState().lang;
   const text = sets.length === 1
     ? translate(L, "rgOffer", { n: sets[0].ids.length, name: sets[0].name, parts: sets[0].labels.join(", ") })
@@ -118,4 +121,26 @@ export function joinOffered(sets: JoinSet[]): string[] {
   const ids = joinAll(sets);
   if (ids.length) useApp.getState().toast({ kind: "info", key: "rg-offer", text: translate(useApp.getState().lang, "rgJoined", { n: ids.length }) });
   return ids;
+}
+
+// W5 (MR6): joining made visible - files selected in the file list, the *Join?* chip, Ctrl+K
+/** Join the files selected by hand into one recording (one Undo) - the offer's name when it named exactly these files,
+ *  else what their names share. Groups and made signals in the list are left out; fewer than two files: says how. */
+export async function joinFiles(ids: string[]): Promise<string[]> {
+  const st = useApp.getState();
+  const files = st.runs.filter((r) => ids.includes(r.id) && r.format !== "derived" && r.format !== "group");
+  if (files.length < 2) {
+    st.toast({ kind: "info", key: "rg-offer", text: translate(st.lang, "mrjNeedTwo") });
+    return [];
+  }
+  const fids = files.map((r) => r.id);
+  const offer = (await joinCandidates(fids)).find((g) => g.ids.length === fids.length && g.ids.every((x) => fids.includes(x)));
+  useApp.setState({ fileSel: [] });
+  return joinOffered([{ ids: fids, name: offer?.name ?? joinName(files.map((r) => r.name)), labels: offer?.labels ?? files.map((r) => r.name) }]);
+}
+/** Ctrl+K: the files selected in the list joined; with fewer than two selected, the Join dialog (tick them there). */
+export function joinCommand() {
+  const sel = useApp.getState().fileSel;
+  if (sel.length >= 2) void joinFiles(sel);
+  else useApp.setState({ joinFor: "" });
 }

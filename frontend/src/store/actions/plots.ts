@@ -623,9 +623,16 @@ export const plotActions = {
   },
   /** RP10 (owner, 2026-12-10): the active tab's states strip - another state on it (flight mode, control mode...) */
   addTabLane(sig: string) {
+    plotActions.addTabLanes([sig]);
+  },
+  /** MR5: several states onto the active tab's strip at once - a lane for each, in order, one Undo step */
+  addTabLanes(sigs: string[]) {
     useApp.getState().commit((ws) => {
       const tab = activeTab(ws);
-      if (tab && !(tab.sharedStates ?? []).includes(sig) && !(ws.globalStates ?? []).includes(sig)) tab.sharedStates = [...(tab.sharedStates ?? []), sig];
+      if (!tab) return ws;
+      const have = new Set([...(tab.sharedStates ?? []), ...(ws.globalStates ?? [])]);
+      const add = [...new Set(sigs)].filter((s) => !have.has(s));
+      if (add.length) tab.sharedStates = [...(tab.sharedStates ?? []), ...add];
       return ws;
     });
   },
