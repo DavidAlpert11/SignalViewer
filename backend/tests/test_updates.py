@@ -14,7 +14,36 @@ from app import prefs, tiles, updates  # noqa: E402
 sys.path.insert(0, os.path.dirname(__file__))
 from fake_updates import FakeRelease  # noqa: E402
 
-KEYS = ("updatesMode", "updatesFolder", "updatesAsked", "updatesSkip", "offlineOnly")
+KEYS = ("updatesMode", "updatesFolder", "updatesAsked", "updatesSkip", "offlineOnly", "updatesLastCheck",
+        "updatesLastOffer", "updatesFolderFails", "updatesFolderProblem")
+
+
+def fresh_process():
+    """The module's state as a new process starts it (ui_settings.json stays)."""
+    updates._last = None
+    updates._why = None
+    updates._restored = False
+    updates._auto_ran = False
+    updates._suggested = None
+    updates._suggested_known = False
+    updates._suggest_started = False
+    updates._fetched.clear()
+
+
+def wait_bg(timeout=10.0):
+    bg = updates._bg
+    if bg is not None:
+        bg.join(timeout)
+        assert not bg.is_alive(), "the background check did not end"
+
+
+def auto_check():
+    """The page's automatic check: pending while the background scan runs, then its kept result."""
+    r = updates.check()
+    if r["why"] == updates.PENDING:
+        wait_bg()
+        r = updates.check()
+    return r
 
 
 def zip_bytes(n: int = 3) -> bytes:
@@ -31,15 +60,17 @@ def clean(monkeypatch):
     for v in ("SV_UPDATES_URL", "SV_UPDATES_DIR", "SV_NO_UPDATES", "SV_UPDATES_NO_APPLY", "SV_LAB_DIR"):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.setenv("SV_UPDATES_SETTLE", "0")
+    monkeypatch.setenv("SV_UPDATES_DELAY", "0")
     monkeypatch.setenv("SV_UPDATES_KIND", "windows-x64-portable")
     monkeypatch.setattr(updates, "__version__", "1.57.0")
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
     tiles._policy_cache.clear()
-    updates._last = None
-    updates._fetched.clear()
+    wait_bg()
+    fresh_process()
     updates.QUIT.clear()
     yield
+    wait_bg()
     prefs.update_ui_settings({k: None for k in KEYS})
     tiles._policy_cache.clear()
 
@@ -244,7 +275,7 @@ def test_check_folder_higher_than_online(tmp_path, online):
     _folder(tmp_path, "1.60.0")
     online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes())
     prefs.update_ui_settings({"updatesMode": "folder+online"})
-    r = updates.check()
+    r = updates.check(manual=True)
     assert r["offer"]["version"] == "1.60.0" and r["offer"]["source"] == "folder"
     assert r["why"] == {"folder": "ok", "online": "ok"}
 
@@ -253,7 +284,7 @@ def test_check_online_higher_than_folder(tmp_path, online):
     _folder(tmp_path, "1.58.0")
     online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes(), required=True)
     prefs.update_ui_settings({"updatesMode": "folder+online"})
-    o = updates.check()["offer"]
+    o = updates.check(manual=True)["offer"]
     assert o["version"] == "1.59.0" and o["source"] == "online" and o["required"] is True
     assert o["notes"].startswith("https://") and "url" not in o and "sha256" not in o
 
@@ -262,10 +293,10 @@ def test_check_broken_latest_json(tmp_path, online):
     _folder(tmp_path, "1.58.0")
     online.latest = b"{not json"
     prefs.update_ui_settings({"updatesMode": "folder+online"})
-    r = updates.check()
+    r = updates.check(manual=True)
     assert r["offer"]["version"] == "1.58.0" and r["why"]["online"].startswith("latest.json")
     online.latest = {"version": "oops"}
-    assert updates.check()["why"]["online"] == "latest.json: missing version"
+    assert updates.check(manual=True)["why"]["online"] == "latest.json: missing version"
 
 
 def test_check_online_timeout(tmp_path, online, monkeypatch):
@@ -275,7 +306,7 @@ def test_check_online_timeout(tmp_path, online, monkeypatch):
     online.delay = 3.0
     prefs.update_ui_settings({"updatesMode": "folder+online"})
     t0 = time.monotonic()
-    r = updates.check()
+    r = updates.check(manual=True)
     assert time.monotonic() - t0 < 2.5
     assert r["offer"]["version"] == "1.58.0" and r["why"]["online"] == "timeout"
 
@@ -283,7 +314,7 @@ def test_check_online_timeout(tmp_path, online, monkeypatch):
 def test_online_not_asked_unless_chosen(tmp_path, online):
     _folder(tmp_path)
     online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes())
-    r = updates.check()                 # default mode: the folder only
+    r = updates.check(manual=True)                 # default mode: the folder only
     assert r["offer"] is None and r["why"]["online"] == "not chosen" and not online.calls
 
 
@@ -291,7 +322,7 @@ def test_online_gated_by_sv_offline(tmp_path, online, monkeypatch):
     monkeypatch.setenv("SV_OFFLINE", "1")
     prefs.update_ui_settings({"updatesMode": "folder+online"})
     online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes())
-    r = updates.check()
+    r = updates.check(manual=True)
     assert r["offer"] is None and r["why"]["online"] == "offline" and not online.calls
     s = updates.state()
     assert not s["onlineAllowed"] and s["onlineReason"] == "offlineForced"
@@ -301,7 +332,7 @@ def test_online_gated_by_offline_only(tmp_path, online):
     prefs.update_ui_settings({"updatesMode": "folder+online", "offlineOnly": True})
     tiles._policy_cache.clear()
     online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes())
-    assert updates.check()["why"]["online"] == "offline" and not online.calls
+    assert updates.check(manual=True)["why"]["online"] == "offline" and not online.calls
     s = updates.state()
     assert not s["onlineAllowed"] and s["onlineReason"] == "offlineOnly"
 
@@ -309,35 +340,36 @@ def test_online_gated_by_offline_only(tmp_path, online):
 def test_no_updates_env_and_kinds(tmp_path, monkeypatch):
     _folder(tmp_path, "1.60.0")
     monkeypatch.setenv("SV_NO_UPDATES", "1")
-    assert updates.check()["offer"] is None
+    assert updates.check(manual=True)["offer"] is None
     s = updates.state()
     assert s["noUpdates"] and s["noUpdatesReason"] == "env"
     monkeypatch.delenv("SV_NO_UPDATES")
     for kind in ("source", "unknown"):
         monkeypatch.setenv("SV_UPDATES_KIND", kind)
-        assert updates.check()["offer"] is None and updates.state()["noUpdatesReason"] == kind
+        assert updates.check(manual=True)["offer"] is None and updates.state()["noUpdatesReason"] == kind
 
 
 def test_mode_off(tmp_path):
     _folder(tmp_path, "1.60.0")
     prefs.update_ui_settings({"updatesMode": "off"})
-    assert updates.check() == {"offer": None, "why": {"folder": "off", "online": "off"}}
+    assert updates.check(manual=True) == {"offer": None, "why": {"folder": "off", "online": "off"}}
 
 
 def test_skipped_version_only_when_manual(tmp_path):
     _folder(tmp_path, "1.60.0")
     updates.skip("1.60.0")
-    assert updates.check()["offer"] is None
+    assert auto_check()["offer"] is None
     o = updates.check(manual=True)["offer"]
     assert o["version"] == "1.60.0" and o["skipped"] is True
     _folder(tmp_path, "1.61.0")         # a newer one than the skipped is offered again
-    assert updates.check()["offer"]["version"] == "1.61.0"
+    assert updates.check(manual=True)["offer"]["version"] == "1.61.0"
+    assert updates.check()["offer"]["version"] == "1.61.0"        # the automatic check: the kept result, no scan
 
 
 def test_pip_offer_has_the_command(tmp_path, monkeypatch):
     monkeypatch.setenv("SV_UPDATES_KIND", "pip")
     _folder(tmp_path, "1.60.0")
-    o = updates.check()["offer"]
+    o = auto_check()["offer"]
     assert o["version"] == "1.60.0" and o["pipCommand"].startswith("pip install -U signalviewer")
 
 
@@ -360,6 +392,8 @@ def test_suggested_folder_order(tmp_path, monkeypatch):
     assert updates.suggested_folder() == str(tmp_path / "env")      # the Setup's folder holds no package any more
     (src / "SignalViewer-Setup-1.57.0.exe").write_bytes(b"MZ")
     assert updates.suggested_folder() == str(src)
+    assert updates.suggested_now() == str(tmp_path / "env")           # not looked at yet: the env's
+    updates._refresh_suggested()                                     # (in the background, from state or a check)
     assert updates.settings()["folder"] == str(src)                  # nothing saved yet: the suggestion
     updates.save_settings(folder="")
     assert updates.settings()["folder"] == ""                         # empty is a choice
@@ -383,3 +417,177 @@ def test_restart_flags_keep_options_not_paths():
     assert cmd[:2] == [os.path.join("D", "runtime", "pythonw.exe"), os.path.join("D", "app", "run.py")]
     assert updates.restart_cmd("linux-x64-portable", "D")[0] == os.path.join("D", "SignalViewer")
     assert updates.restart_cmd("windows-x64-installer", "D")[0] == os.path.join("D", "SignalViewer.exe")
+
+
+# ------------------------------------------------------------------ UP2b: rare, bounded, never in a request's way
+
+@pytest.fixture
+def scans(monkeypatch):
+    """Counts the real folder scans."""
+    calls = []
+    real = updates.scan_folder
+
+    def counted(*a, **k):
+        calls.append(a[0])
+        return real(*a, **k)
+    monkeypatch.setattr(updates, "scan_folder", counted)
+    return calls
+
+
+def test_state_never_touches_the_folder(tmp_path, monkeypatch):
+    d = _folder(tmp_path, "1.60.0")
+    lab = tmp_path / "lab"
+    (lab / "updates").mkdir(parents=True)
+    monkeypatch.setenv("SV_LAB_DIR", str(lab))
+    prefs.update_ui_settings({"updatesFolder": None})          # the suggestion is looked for, in the background
+    bad = []
+    real = {"listdir": os.listdir, "isdir": os.path.isdir, "isfile": os.path.isfile}
+
+    def guard(name):
+        def f(p, *a, **k):
+            if str(p).startswith(str(tmp_path)) and not threading.current_thread().name.startswith("updates-"):
+                bad.append((name, str(p), threading.current_thread().name))
+                raise OSError("a request looked at the folder")
+            return real[name](p, *a, **k)
+        return f
+    monkeypatch.setattr(os, "listdir", guard("listdir"))
+    monkeypatch.setattr(os.path, "isdir", guard("isdir"))
+    monkeypatch.setattr(os.path, "isfile", guard("isfile"))
+    s = updates.state()
+    assert s["suggestedFolder"] in (None, str(lab / "updates"))      # found in the background, maybe already
+    assert s["lastCheck"] is None and s["folderProblem"] is None
+    assert updates.check()["why"] == updates.PENDING           # automatic: answers at once
+    wait_bg()
+    s = updates.state()
+    assert s["suggestedFolder"] == str(lab / "updates") and s["lastCheck"] is not None
+    from fastapi.testclient import TestClient
+    from app.main import app
+    TestClient(app).get("/api/updates/state")
+    assert not bad, bad
+    assert d.is_dir()
+
+
+def test_hanging_folder_is_unreachable_within_the_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(updates, "TIMEOUT", 0.5)
+    d = _folder(tmp_path, "1.60.0")
+    release = threading.Event()
+    real = os.listdir
+
+    def hang(p="."):
+        if str(p) == str(d):
+            release.wait(20)            # a dead SMB share: no socket timeout covers this
+        return real(p)
+    monkeypatch.setattr(os, "listdir", hang)
+    try:
+        t0 = time.monotonic()
+        r = updates.check(manual=True)
+        assert time.monotonic() - t0 < 1.5
+        assert r["offer"] is None and r["why"]["folder"] == "folder unreachable"
+        s = updates.state()
+        assert s["folderProblem"] == "unreachable" and s["lastCheck"] is not None
+        assert prefs.ui_settings()["updatesFolderFails"] == 1
+        # still hanging: unreachable again, and no second folder thread
+        t0 = time.monotonic()
+        assert updates.check(manual=True)["why"]["folder"] == "folder unreachable"
+        assert time.monotonic() - t0 < 1.5
+        assert sum(t.name == "updates-folder" and t.is_alive() for t in threading.enumerate()) == 1
+        assert prefs.ui_settings()["updatesFolderFails"] == 2
+    finally:
+        release.set()
+    t0 = time.monotonic()
+    while updates._fdone is not None and not updates._fdone.is_set() and time.monotonic() - t0 < 5:
+        time.sleep(0.02)
+    r = updates.check(manual=True)      # the share is back: a success resets the failures
+    assert r["offer"]["version"] == "1.60.0" and "updatesFolderFails" not in prefs.ui_settings()
+    assert updates.state()["folderProblem"] is None
+
+
+def test_once_a_day_and_the_kept_offer_after_a_restart(tmp_path, monkeypatch, scans):
+    _folder(tmp_path, "1.60.0")
+    assert auto_check()["offer"]["version"] == "1.60.0" and len(scans) == 1
+    last = prefs.ui_settings()["updatesLastCheck"]
+    assert abs(last - time.time()) < 60 and prefs.ui_settings()["updatesLastOffer"]["kind"] == "windows-x64-portable"
+    # at most once per process, even when it is due again
+    prefs.update_ui_settings({"updatesLastCheck": time.time() - updates.EVERY - 10})
+    assert updates.check()["offer"]["version"] == "1.60.0" and len(scans) == 1
+    prefs.update_ui_settings({"updatesLastCheck": last})
+    # a restart within 24 h: the same offer at once, no scan
+    fresh_process()
+    assert updates.state()["offer"]["version"] == "1.60.0"
+    r = updates.check()
+    assert r["offer"]["version"] == "1.60.0" and r["why"] == {"folder": "cached", "online": "cached"}
+    assert len(scans) == 1
+    # Update now works from the kept offer (its path is kept too)
+    assert updates.fetchable("1.60.0")["path"].endswith(ZIP % "1.60.0")
+    # 24 h later: a new scan
+    prefs.update_ui_settings({"updatesLastCheck": time.time() - updates.EVERY - 10})
+    fresh_process()
+    assert updates.check()["why"] == updates.PENDING
+    wait_bg()
+    assert len(scans) == 2
+
+
+def test_kept_offer_not_shown_when_old_or_skipped(tmp_path, monkeypatch):
+    _folder(tmp_path, "1.60.0")
+    assert auto_check()["offer"]["version"] == "1.60.0"
+    fresh_process()
+    updates.skip("1.60.0")
+    assert updates.check()["offer"] is None and updates.state()["offer"] is None
+    prefs.update_ui_settings({"updatesSkip": None})
+    monkeypatch.setattr(updates, "__version__", "1.60.0")      # updated meanwhile
+    fresh_process()
+    assert updates.check()["offer"] is None and updates.state()["offer"] is None
+    monkeypatch.setenv("SV_UPDATES_KIND", "windows-x64-installer")      # another kind of install
+    monkeypatch.setattr(updates, "__version__", "1.57.0")
+    fresh_process()
+    assert updates.state()["offer"] is None
+
+
+def test_back_off_and_its_reset(tmp_path, scans):
+    prefs.update_ui_settings({"updatesFolder": str(tmp_path / "gone")})
+    assert auto_check()["offer"] is None
+    ui = prefs.ui_settings()
+    assert ui["updatesFolderFails"] == 1 and updates.state()["folderProblem"] == "missing"
+    now = ui["updatesLastCheck"]
+    assert not updates._auto_due(now + updates.EVERY - 10) and updates._auto_due(now + updates.EVERY + 10)
+    updates.check(manual=True)
+    updates.check(manual=True)
+    now = prefs.ui_settings()["updatesLastCheck"]
+    assert prefs.ui_settings()["updatesFolderFails"] == 3             # 3 in a row: once a week
+    assert not updates._auto_due(now + updates.EVERY + 10)
+    assert updates._auto_due(now + updates.EVERY_AFTER_FAILS + 10)
+    (tmp_path / "gone").mkdir()                                       # there, but no package in it: not a failure
+    updates.check(manual=True)
+    assert "updatesFolderFails" not in prefs.ui_settings() and updates.state()["folderProblem"] == "empty"
+    # another folder (or mode) in Settings: the back-off and the kept result are forgotten, a check is due
+    prefs.update_ui_settings({"updatesFolderFails": 3, "updatesLastCheck": time.time()})
+    assert not updates._auto_due()
+    updates.save_settings(folder=str(tmp_path / "other"))
+    ui = prefs.ui_settings()
+    assert not any(k in ui for k in ("updatesFolderFails", "updatesLastCheck", "updatesLastOffer"))
+    assert updates._auto_due() and updates.check()["why"] == updates.PENDING
+    wait_bg()
+    updates.save_settings(folder=str(tmp_path / "other"))               # the same folder again: nothing reset
+    assert "updatesLastCheck" in prefs.ui_settings()
+
+
+def test_manual_check_always_scans(tmp_path, scans):
+    _folder(tmp_path, "1.60.0")
+    auto_check()
+    assert len(scans) == 1 and not updates._auto_due()
+    updates.check(manual=True)
+    updates.check(manual=True)
+    assert len(scans) == 3
+
+
+def test_first_automatic_check_waits_after_the_start(tmp_path, monkeypatch, scans):
+    _folder(tmp_path, "1.60.0")
+    monkeypatch.setenv("SV_UPDATES_DELAY", "0.6")
+    monkeypatch.setattr(updates, "_STARTED", time.monotonic())
+    t0 = time.monotonic()
+    assert updates.check()["why"] == updates.PENDING
+    assert time.monotonic() - t0 < 0.3
+    time.sleep(0.2)
+    assert not scans
+    wait_bg()
+    assert len(scans) == 1 and updates.check()["offer"]["version"] == "1.60.0"

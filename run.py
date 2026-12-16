@@ -251,7 +251,12 @@ def main():
         except PortBusy as e:
             print(f"Signal Viewer did not start: {e}", file=sys.stderr, flush=True)
             sys.exit(2)
-        th.join()
+        from app import updates as app_updates
+        while th.is_alive():
+            th.join(1.0)
+            if app_updates.QUIT.is_set() and not _server.should_exit:     # UP2b: an update closes the app here too
+                print("Closing for the update.", flush=True)
+                _server.should_exit = True
         return
     import logging
     wlog = logging.getLogger("signalviewer").getChild("window")
