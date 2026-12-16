@@ -503,6 +503,7 @@ def test_a_pending_update_is_tried_at_the_start(tmp_path, monkeypatch):
     new = tmp_path / "SignalViewer.new"
     new.mkdir()
     monkeypatch.setattr(updates, "app_dir", lambda kind=None: str(appd))
+    monkeypatch.setattr(updates, "_pretended", lambda: False)
     calls = []
     monkeypatch.setattr(uh, "launch", lambda *a, **k: calls.append((a, k)))
     _pending(app_dir=str(appd), extracted=str(new))

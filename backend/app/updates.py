@@ -508,7 +508,7 @@ def apply_pending_at_start() -> bool:
     app already runs (its folder would be in use again)."""
     import app.update_helper as update_helper
     tried = os.environ.pop(update_helper.TRIED_ENV, None)
-    if tried or no_updates_reason():
+    if tried or no_updates_reason() or _pretended():       # a pretended kind (tests) has no real folder to swap
         return False
     p = update_helper_pending()
     if not p:

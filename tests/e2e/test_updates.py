@@ -352,17 +352,82 @@ def test_update_now_fetches_then_asks_about_unsaved_work(answered):
     pg.wait_for_selector(".upg-notice .upg-done[data-dry-run='1']", timeout=20000)
 
 
-def test_an_install_for_all_users_says_what_to_do_at_the_offer(tmp_path, browser):
-    """UPp: an install this user cannot update (Program Files) says so in the notice - run the new Setup as
-    administrator, where it is - instead of Update now (SV_UPDATES_NEEDS_ADMIN pretends the folder is not writable)."""
+def test_an_install_for_all_users_says_windows_will_ask_at_the_offer(tmp_path, browser):
+    """UPl: an install for all users (Program Files) updates itself - the notice says beforehand that Windows will ask
+    for an administrator's approval, and Update now stays (SV_UPDATES_NEEDS_ADMIN pretends the folder is not writable)."""
     folder = _folder(tmp_path, SETUP)
     files = {".signalviewer/ui_settings.json": json.dumps({"updatesMode": "folder", "updatesFolder": folder, "updatesAsked": True})}
     for pg in _start(tmp_path, browser, home_files=files, **_env(folder, SV_UPDATES_NEEDS_ADMIN="1")):
         notice = pg.locator(f".upg-notice[data-version='{NEW}']")
         notice.wait_for(timeout=25000)
-        assert "administrator" in notice.locator(".upg-admin").inner_text()
-        assert notice.locator(".upg-admin-path").inner_text().strip() == os.path.join(folder, SETUP)
-        assert notice.locator(".upg-now").count() == 0 and notice.locator(".upg-later").count() == 1
+        assert "administrator's approval" in notice.locator(".upg-admin").inner_text()
+        assert notice.locator(".upg-now").count() == 1 and notice.locator(".upg-later").count() == 1
+
+
+def test_a_one_file_copy_fetches_the_setup_and_names_it(tmp_path, browser):
+    """UPl: build.bat onefile (one exe, nothing to swap) checks too: Update now copies the Setup to this computer and
+    the notice names it with Copy and Open folder - no unsaved-work question, nothing closes."""
+    folder = _folder(tmp_path, SETUP)
+    files = {".signalviewer/ui_settings.json": json.dumps({"updatesMode": "folder", "updatesFolder": folder, "updatesAsked": True})}
+    for pg in _start(tmp_path, browser, home_files=files, **_env(folder, SV_UPDATES_KIND="windows-x64-onefile")):
+        opened = []
+        pg.route("**/api/updates/reveal", lambda route: (opened.append(route.request.post_data_json),
+                                                         route.fulfill(json={"folder": "x"})))
+        notice = pg.locator(f".upg-notice[data-version='{NEW}']")
+        notice.wait_for(timeout=25000)
+        pg.evaluate("window.__sv.setState({ wsRev: window.__sv.state().savedRev + 1, askBeforeClose: true })")
+        notice.locator(".upg-now").click()
+        notice.locator(".upg-manual-path").wait_for(timeout=20000)
+        assert pg.locator(".unsaved-dialog").count() == 0
+        path = notice.locator(".upg-manual-path .upg-path").inner_text().strip()
+        assert path == os.path.join(pg.home, ".signalviewer", "updates", NEW, SETUP) and os.path.isfile(path)
+        assert "run this Setup" in notice.locator(".upg-manual").inner_text()
+        notice.locator(".upg-manual-path .upg-path-open").click()
+        for _ in range(40):
+            if opened:
+                break
+            pg.wait_for_timeout(100)
+        assert opened == [{"path": path}]
+
+
+def test_a_failed_update_offers_try_again(tmp_path, browser):
+    """UPl: a failed update's file is kept for one Try again - the notice offers it, and it runs the update again
+    (SV_UPDATES_NO_APPLY: checked and ready, nothing started)."""
+    msg = {"ok": False, "version": NEW, "from": "1.57.0", "kind": KIND, "message": "Setup ended with code 5.",
+           "log": "/home/x/.signalviewer/logs/update.log", "at": 1}
+    files = {".signalviewer/updates/last-update.json": json.dumps(msg),
+             f".signalviewer/updates/{NEW}/{SETUP}": "MZ" + "\0" * 4096,
+             ".signalviewer/ui_settings.json": json.dumps({"updatesMode": "off", "updatesAsked": True})}
+    for pg in _start(tmp_path, browser, home_files=files, **_env(_folder(tmp_path))):
+        box = pg.locator(".upg-notice.upg-message.bad")
+        box.wait_for(timeout=25000)
+        assert box.locator(".upg-log-path .upg-path-open").count() == 1          # Open folder beside the log's path
+        box.locator(".upg-msg-retry").click()
+        pg.wait_for_selector(".upg-notice .upg-done[data-dry-run='1']", timeout=20000)
+        pg.wait_for_function("fetch('/api/updates/state').then(r => r.json()).then(s => s.message === null)")
+
+
+def test_a_pending_update_is_said_calmly_and_can_be_cancelled(tmp_path, browser):
+    """UPl: the folder was in use - the message is calm (the update waits for the next start), and Settings ▸ Updates
+    shows the waiting update with Cancel."""
+    msg = {"ok": False, "pending": True, "version": NEW, "from": "1.57.0", "kind": "windows-x64-portable",
+           "message": "The update will be installed the next time Signal Viewer starts and nobody else is using this folder.",
+           "log": "/home/x/.signalviewer/logs/update.log", "at": 1}
+    pend = {"version": NEW, "kind": "windows-x64-portable", "appDir": "/x/SignalViewer", "tries": 1, "error": "in use", "at": 1}
+    files = {".signalviewer/updates/last-update.json": json.dumps(msg), ".signalviewer/updates/pending.json": json.dumps(pend),
+             ".signalviewer/ui_settings.json": json.dumps({"updatesMode": "off", "updatesAsked": True})}
+    for pg in _start(tmp_path, browser, home_files=files, **_env(_folder(tmp_path), SV_UPDATES_KIND="windows-x64-portable")):
+        box = pg.locator(".upg-notice.upg-message.pending")
+        box.wait_for(timeout=25000)
+        assert "nobody else is using this folder" in box.inner_text() and box.locator(".upg-log-path").count() == 0
+        box.locator(".upg-dismiss").click()
+        pg.locator(".topbar .app-version").click()
+        row = pg.locator(".dialog.settings .upg-pending-row")
+        row.wait_for(timeout=10000)
+        assert NEW in row.inner_text() and "try 1 of 3" in row.inner_text()
+        row.locator(".upg-pending-cancel").click()
+        pg.wait_for_selector(".dialog.settings .upg-pending-row", state="detached", timeout=10000)
+        assert not os.path.exists(os.path.join(pg.home, ".signalviewer", "updates", "pending.json"))
 
 
 def test_a_required_online_version_has_no_later_and_no_skip(tmp_path, browser):

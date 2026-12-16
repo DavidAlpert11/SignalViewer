@@ -1196,9 +1196,12 @@ body.resizing { cursor: col-resize; user-select: none; }
 .upg-progress-line { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 8px; }
 .upg-phase { flex: 1; font-variant-numeric: tabular-nums; }
 .upg-pip, .upg-admin { margin-bottom: 8px; }
-.upg-admin-path { display: block; margin-bottom: 6px; padding: 4px 6px; font-family: var(--mono); font-size: var(--fs-sm); background: var(--panel-2);
-  border-radius: var(--r-s); user-select: all; overflow-wrap: anywhere; }
 .upg-pip-cmd { display: block; margin-bottom: 6px; padding: 4px 6px; font-family: var(--mono); background: var(--panel-2); border-radius: var(--r-s); user-select: all; }
-.upg-log-path { font-family: var(--mono); word-break: break-all; }
+/* UPl: a path the notice gives, with Copy and Open folder (a waiting update's message is calm, not red) */
+.upg-message.pending { border-inline-start-color: var(--select); }
+.upg-path-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: 8px; }
+.upg-path { flex: 1 1 100%; padding: 4px 6px; font-family: var(--mono); font-size: var(--fs-sm); background: var(--panel-2);
+  border-radius: var(--r-s); user-select: all; overflow-wrap: anywhere; }
+.upg-pending-row .upg-pending-buttons { display: flex; gap: var(--sp-2); }
 /* a section opened from a link (the version in the top row: Updates) is not hidden under the sticky filter */
 .settings-body [data-sec] { scroll-margin-top: 110px; }

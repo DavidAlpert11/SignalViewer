@@ -921,9 +921,13 @@ export const api = {
   updatesSettings: (s: { mode?: UpdatesMode; folder?: string; asked?: boolean }) => call<UpdatesState>("/api/updates/settings", s),
   updatesCheck: (manual = false) => call<{ offer: UpdateOffer | null; why: { folder: string; online: string } }>("/api/updates/check", { manual }),
   updatesFetch: (version: string) => call<JobInfo>("/api/updates/fetch", { version }),   // then api.job / api.cancelJob
-  updatesApply: (version: string) => call<{ ok: boolean; closing: "window" | "server" | "none"; dryRun: boolean }>("/api/updates/apply", { version }),
+  updatesApply: (version: string) => call<{ ok: boolean; closing: "window" | "server" | "none"; dryRun: boolean; manual?: UpdateManual | null }>("/api/updates/apply", { version }),
   updatesSkip: (version: string) => call<UpdatesState>("/api/updates/skip", { version }),
   updatesDismissMessage: () => call<{ ok: boolean }>("/api/updates/message/dismiss", {}),
+  // UPl: Try again (a failed or pending update's kept file), a pending update's Cancel, Open folder
+  updatesRetry: (version: string) => call<{ offer: UpdateOffer }>("/api/updates/retry", { version }),
+  updatesPendingCancel: () => call<UpdatesState>("/api/updates/pending/cancel", {}),
+  updatesReveal: (path: string) => call<{ folder: string }>("/api/updates/reveal", { path }),
 };
 
 /** F1: one column of "The file" (a signal's samples, mean rate, unit, gaps). */
@@ -1056,14 +1060,26 @@ export interface ComparedChange { id?: string; status: "changed" | "same" | "nod
 export interface ComparedRecording { runs: string[]; align: CompareAlign; shift: number | null; why?: "nostate" | "nostart";
   state?: { name: string; value: number | null; text: string | null }; items: Record<string, ComparedChange> }
 // W3 (UP): updates (docs/dev/contracts_up_mr.md §1)
-export type InstallKind = "windows-x64-installer" | "windows-x64-portable" | "linux-x64-portable" | "macos-arm64-portable" | "pip" | "source" | "unknown";
+export type InstallKind = "windows-x64-installer" | "windows-x64-portable" | "linux-x64-portable" | "macos-arm64-portable"
+  | "windows-x64-onefile" | "pip" | "source" | "unknown";
 export type UpdatesMode = "folder" | "folder+online" | "off";
 export interface UpdateOffer { version: string; source: "folder" | "online"; file: string; size: number | null;
   required: boolean; notes: string | null; pipCommand: string | null; skipped: boolean;
-  /** UPp: this install cannot update itself (its folder is not writable - an install for all users): the notice says
-   *  what to do instead of Update now; `adminPath` is the file to run by hand (the folder's copy) or the release page */
+  /** UPp / UPl: the app's folder is not writable for this user - the installer then asks Windows for an administrator's
+   *  approval at Update now, a portable copy fetches the file for a manual install (the notice says which beforehand);
+   *  `adminPath` (kept for older pages) is the folder's copy or the release page */
   needsAdmin?: boolean; adminPath?: string | null }
-export interface UpdateMessage { ok: boolean; version: string; from: string; kind: InstallKind; message: string; log: string | null; at: number }
+/** UPl: apply for a copy the app cannot replace itself - the fetched local file the notice names (Copy, Open folder) */
+export interface UpdateManual { path: string; folder: string }
+export interface UpdateMessage { ok: boolean; version: string; from: string; kind: InstallKind; message: string; log: string | null; at: number;
+  /** UPl: the folder was in use - the update waits for the next start (calm, not a failure) */
+  pending?: boolean;
+  /** UPl: a file to run by hand (the Setup, after Windows' approval was declined) */
+  path?: string | null;
+  /** UPl: a failed update whose package is still kept - the notice offers Try again */
+  canRetry?: boolean }
+/** UPl: an update that waits for its folder to be free (installed at the next start; `waiting` false after maxTries) */
+export interface UpdatePending { version: string; tries: number; maxTries: number; waiting: boolean; error: string; at: number | null }
 export interface UpdatesState { kind: InstallKind; version: string; settings: { mode: UpdatesMode; folder: string };
   asked: boolean; suggestedFolder: string | null; onlineAllowed: boolean; onlineReason: "" | "offlineForced" | "offlineOnly";
   noUpdates: boolean; noUpdatesReason: "" | "env" | "source" | "unknown"; offer: UpdateOffer | null; skipped: string | null;
@@ -1071,4 +1087,5 @@ export interface UpdatesState { kind: InstallKind; version: string; settings: { 
   /** manager's addition (2026-12-16): the last real scan (epoch s), and why the folder gave nothing - shown in Settings only */
   lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | string | null;
   /** UPp: an update's helper started this version moments ago and its message comes in a few seconds */
-  updating?: boolean }
+  updating?: boolean;
+  pending?: UpdatePending | null }
