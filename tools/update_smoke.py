@@ -174,8 +174,9 @@ def main(argv=None) -> int:
         offer = chk.get("offer") or {}
         assert offer.get("version") == a.to_version and offer.get("source") == "folder", "no offer of the new version"
         job = call(url, "/api/updates/fetch", {"version": a.to_version})
+        # the copy and, for a portable package, its extraction (tens of thousands of files; Windows scans each one)
         done = wait_until(lambda: (lambda j: j if j["state"] != "running" else None)(call(url, f"/api/jobs/{job['id']}")),
-                          180, 0.5)
+                          max(a.wait, 600.0), 0.5)
         print("fetch:", json.dumps(done), flush=True)
         assert done and done["state"] == "done", "the fetch did not finish"
         applied = call(url, "/api/updates/apply", {"version": a.to_version})
