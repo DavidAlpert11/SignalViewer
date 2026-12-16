@@ -125,3 +125,16 @@ def test_the_tab_strip_is_found_from_the_stage_bar(pg):
     pg.wait_for_function(f"{LANES}.map((id) => id.split('/').pop()).join() === 'Sensor'")
     pg.locator(".tab-band .band-row").first.wait_for(timeout=20000)
 
+
+def test_overview_strip_folded_away_keeps_its_phase_row_on_an_add(pg):
+    """MRp: the strip folded away (×), Ctrl+K adds a row - the file's phase row it showed by itself stays, and it unfolds."""
+    open_files(pg, "phases.csv")
+    pg.locator(".ov-strip .ov-row[data-row='s:Mode'] .ov-phase").first.wait_for(timeout=20000)
+    pg.click(".ov-hide")
+    pg.wait_for_selector(".ov-show")
+    sig(pg, "CtrlPhase").click(modifiers=["Control"])
+    pg.wait_for_function("window.__sv.state().listSel.length === 1")
+    pg.keyboard.press("Control+k"); pg.fill(".palette-input", "Add states to the run at a glance"); pg.keyboard.press("Enter")
+    pg.wait_for_function(f"{ROWS}.map((r) => r.name).join() === 'Mode,CtrlPhase'")
+    pg.locator(".ov-strip .ov-row[data-row='s:CtrlPhase'] .ov-phase").first.wait_for(timeout=20000)
+    pg.locator(".ov-strip .ov-row[data-row='s:Mode'] .ov-phase").first.wait_for(timeout=20000)

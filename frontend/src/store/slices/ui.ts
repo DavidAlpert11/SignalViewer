@@ -209,6 +209,9 @@ export interface UiSlice {
   // W5 (MR5 / MR6)
   /** MR5: the picker of a strip is open - several states ticked at once, a row for each (one Undo). UI only. */
   stripPick: "overview" | "tab" | null;
+  /** MRp: the overview strip folded away (×) - null: as the saved setting says (overviewOff). An add to the strip
+   *  from elsewhere (Ctrl+K, the picker) unfolds it. UI only. */
+  ovHidden: boolean | null;
   /** MR6: files selected in the file list (Ctrl / Shift + click on a file's row) - *These are one recording*. UI only. */
   fileSel: string[];
   /** MR6: the sets of files the Join offer named - after it went, a *Join?* chip stays on their rows. UI only. */
@@ -358,6 +361,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   analysisEdit: null,
   // W5 (MR5 / MR6)
   stripPick: null,
+  ovHidden: null,
   fileSel: [],
   joinHints: [],
   // W3 (UP)

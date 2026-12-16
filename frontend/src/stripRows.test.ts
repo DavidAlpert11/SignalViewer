@@ -2,7 +2,8 @@
 // (a few whole numbers) beside the text states and offered after them, the reason when a signal cannot be a row, and
 // the pages drawing every lane of the tab's strip
 import { beforeEach, expect, test, vi } from "vitest";
-vi.mock("./api", () => ({ api: { discrete: vi.fn(async (id: string) => ({ discrete: id.endsWith("Gear") })) } }));
+vi.mock("./api", () => ({ api: { discrete: vi.fn(async (id: string) => ({ discrete: id.endsWith("Gear") })),
+  overview: vi.fn(async () => ({ phaseSignal: "Mode" })) } }));
 import { activeTab, useApp } from "./store";
 import { reset, run, sig } from "./test/fixtures";
 import { tabLanes } from "./plotSpec";
@@ -65,4 +66,15 @@ test("a condition is a row of the overview strip only; a closed file's signal is
   useApp.getState().commit((ws) => { ws.conditions = [{ id: "c1", name: "High", text: "Alt > 5" }] as never; return ws; });
   const r = await sortPicks("tab", [COND + "c1", "z/Mode", "a/Mode"], async () => false);
   expect(r).toEqual({ ok: ["a/Mode"], not: [], gone: ["z/Mode"], have: [], condTab: [COND + "c1"] });
+});
+
+test("MRp: with the overview strip folded away, an add from Ctrl+K keeps its automatic phase row and unfolds it", async () => {
+  useApp.setState({ ovHidden: true });                                                // folded: it never asked the server
+  setOverviewNow("a", []);
+  const n = await addStateRows("overview", ["a/CtrlPhase", "a/Mode"]);
+  expect(n).toBe(2);
+  expect(useApp.getState().ws.overviewRows).toEqual([{ kind: "state", name: "Mode" }, { kind: "state", name: "CtrlPhase" }]);
+  expect(useApp.getState().ovHidden).toBe(false);
+  useApp.getState().undo();
+  expect(useApp.getState().ws.overviewRows).toBeUndefined();                          // one step
 });
