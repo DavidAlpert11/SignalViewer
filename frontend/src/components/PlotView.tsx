@@ -345,6 +345,9 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     })(),
     { label: t("clearPlot"), run: () => actions.clearPlot(plot.id), disabled: !plotHasContent(plot) && !plot.xSignal },
     ...(mode === "3d" ? [{ label: t("g3Remove"), run: () => actions.remove3d(plot.id) }] : []),
+    // LY1 (owner, 2026-12-16): the plot itself out of the tab - the others keep their places (layout.ts gridWithout)
+    { label: t("lyRemovePlot"), run: () => actions.removePlot(plot.id),
+      disabled: tab.plots.length <= 1 && !plotHasContent(plot) && !plot.xSignal && !plot.title },
   ];
   const openPlotMenu = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();

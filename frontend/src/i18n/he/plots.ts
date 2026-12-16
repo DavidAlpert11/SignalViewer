@@ -294,4 +294,8 @@ export const he: typeof en = {
   mrcHighlight: "הדגשת הקלטה אחת",
   mrcHighlightNone: "בלי - כל הקלטה בצבע שלה",
   mrcEnvelope: "מעטפת ההקלטות",
+  // LY
+  lyRemovePlot: "הסרת הגרף",
+  lyPlotRemoved: "הגרף הוסר",
+  lyLayoutDrops: "אין מקום בפריסה הזו לגרפים עם סיגנלים: {n} - הם יוסרו (ביטול מחזיר אותם)",
 };

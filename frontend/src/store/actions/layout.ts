@@ -45,6 +45,89 @@ function placeIn(tab: Tab, plot: Plot, cell?: number): number {
   tab.plots[k] = plot;
   return k;
 }
+/* LY (owner, 2026-12-16): plots keep their place on the screen when the grid changes. A cell's place is its centre
+   in the grid drawn as a unit square, so a 3 × 1 grid's middle plot and a 1 × 3 grid's middle plot are at the same
+   place; how far a plot moves is the distance between its old and its new centre. */
+const centre = (k: number, rows: number, cols: number): [number, number] => [((k % cols) + 0.5) / cols, (Math.floor(k / cols) + 0.5) / rows];
+const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** LY2: the plots of a `rows` × `cols` grid laid into `rows2` × `cols2` by their ROW and COLUMN, not by their order:
+ *  a plot whose row and column are in the new grid stays there (3 × 1 → 3 × 2 keeps the first column, 2 × 2 → 2 × 3
+ *  the 2 × 2 block). Plots with lines whose cell is gone go to free cells (new, or an empty plot's): the nearest
+ *  (plot, free cell) pairs first decide which plots find a cell and which cells are used, and the plots fill those
+ *  cells in their reading order; one that finds none is dropped and counted (`dropped`). Empty plots whose
+ *  cell is gone just go. New cells get new empty plots. Only a CHANGE of layout uses this; a saved tab is read as
+ *  it was written (its plots in reading order). */
+export function remapGrid(plots: Plot[], rows: number, cols: number, rows2: number, cols2: number): { plots: Plot[]; dropped: number } {
+  const cells: (Plot | null)[] = Array(rows2 * cols2).fill(null);
+  const out: { p: Plot; at: [number, number] }[] = [];
+  plots.forEach((p, k) => {
+    const r = Math.floor(k / cols), c = k % cols;
+    if (r < rows2 && c < cols2) cells[r * cols2 + c] = p;
+    else if (!isEmpty(p)) out.push({ p, at: centre(k, rows, cols) });
+  });
+  const free = cells.map((p, k) => (!p || isEmpty(p) ? k : -1)).filter((k) => k >= 0);
+  const pairs = out.flatMap((o, i) => free.map((k) => ({ i, k, d: dist(o.at, centre(k, rows2, cols2)) })))
+    .sort((a, b) => a.d - b.d || a.i - b.i || a.k - b.k);
+  const placed = new Set<number>(), taken = new Set<number>();
+  for (const { i, k } of pairs) {
+    if (placed.has(i) || taken.has(k)) continue;
+    placed.add(i); taken.add(k);
+  }
+  // the nearest pairs chose WHICH plots find a cell and WHICH cells they take; they fill them in their reading order
+  // (3 × 2 → 3 × 1: B above D stays above it)
+  const ks = [...taken].sort((a, b) => a - b);
+  [...placed].sort((a, b) => a - b).forEach((i, n) => { cells[ks[n]] = out[i].p; });
+  return { plots: cells.map((p) => p ?? newPlot()), dropped: out.length - placed.size };
+}
+
+/** LY2: how many plots with lines a change of the active tab's layout to `rows` × `cols` would remove (the layout
+ *  chooser says so before the click). */
+export function layoutDrops(tab: Tab, rows: number, cols: number): number {
+  if (rows * cols > MAX_PLOTS) return 0;
+  return remapGrid(tab.plots, Math.max(1, tab.rows), Math.max(1, tab.cols), rows, cols).dropped;
+}
+
+/** LY1: the grid without the plot in cell `i`, every other plot kept where it was as far as the grids allow:
+ *   - the tab's only plot: a new empty plot takes its place (a tab always has a plot);
+ *   - one row or one column (1 × N, N × 1): the cell goes, the line is one shorter (3 × 1 → 2 × 1);
+ *   - no other plot with lines in its row: the row goes (2 × 2 → 1 × 2), else the same for its column;
+ *   - else: the grid that holds exactly the plots left, filled in reading order, when that moves them less (the sum
+ *     of their moves) than one empty cell costs (1, the side of the grid): 2 × 2 → 3 × 1 (moves 0.88; 1 × 3 is as
+ *     far - rows win, the plots share their time axis); else (2 × 3, 3 × 3...) its cell is left as an empty plot and
+ *     nothing else moves.
+ *  The sizes of the rows / columns that stay are kept when a line goes. Returns the new grid and the active cell. */
+export function gridWithout(tab: Tab, i: number): Pick<Tab, "rows" | "cols" | "plots" | "rowSizes" | "colSizes" | "active"> {
+  const R = Math.max(1, tab.rows), C = Math.max(1, tab.cols), plots = tab.plots;
+  const r0 = Math.floor(i / C), c0 = i % C;
+  const cut = (s: number[] | undefined, n: number, k: number) => (s && s.length === n ? s.filter((_, j) => j !== k) : undefined);
+  if (plots.length <= 1) return { rows: 1, cols: 1, plots: [newPlot()], rowSizes: undefined, colSizes: undefined, active: 0 };
+  const rest = plots.filter((_, k) => k !== i);
+  const keep = (rows: number, cols: number, ps: Plot[], rowSizes?: number[], colSizes?: number[]) =>
+    ({ rows, cols, plots: ps, rowSizes, colSizes, active: Math.min(i, ps.length - 1) });
+  if (C === 1 || R === 1) return keep(C === 1 ? R - 1 : 1, C === 1 ? 1 : C - 1, rest, C === 1 ? cut(tab.rowSizes, R, r0) : tab.rowSizes, R === 1 ? cut(tab.colSizes, C, c0) : tab.colSizes);
+  const inRow = plots.filter((p, k) => k !== i && Math.floor(k / C) === r0 && !isEmpty(p));
+  if (!inRow.length) {
+    const ps = plots.filter((_, k) => Math.floor(k / C) !== r0);
+    return { ...keep(R - 1, C, ps, cut(tab.rowSizes, R, r0), tab.colSizes), active: Math.min(r0, R - 2) * C + c0 };
+  }
+  const inCol = plots.filter((p, k) => k !== i && k % C === c0 && !isEmpty(p));
+  if (!inCol.length) {
+    const ps = plots.filter((_, k) => k % C !== c0);
+    return { ...keep(R, C - 1, ps, tab.rowSizes, cut(tab.colSizes, C, c0)), active: r0 * (C - 1) + Math.min(c0, C - 2) };
+  }
+  let best: { rows: number; cols: number } | null = null, bestCost = 1;
+  for (let rows = rest.length; rows >= 1; rows--) {
+    if (rest.length % rows) continue;
+    const cols = rest.length / rows;
+    const cost = rest.reduce((s, p, k) => s + dist(centre(plots.indexOf(p), R, C), centre(k, rows, cols)), 0);
+    if (cost < bestCost - 1e-9) { best = { rows, cols }; bestCost = cost; }
+  }
+  if (best) return keep(best.rows, best.cols, rest);
+  const ps = plots.slice(); ps[i] = newPlot();
+  return { rows: R, cols: C, plots: ps, rowSizes: tab.rowSizes, colSizes: tab.colSizes, active: i };
+}
+
 const toast = (key: "plotMoveFull" | "plotMergeKinds" | "plotMoveSame", vars: Record<string, string | number> = {}) => {
   const st = useApp.getState();
   st.toast({ kind: "info", text: translate(st.lang, key, vars) });
@@ -146,22 +229,57 @@ export const layoutActions = {
     layoutActions.swapPlots(i, j);
     return true;
   },
-  /** Any rows x cols with at most MAX_PLOTS plots. Shrinking removes the extra
-   *  plots (their signals go with them); the toast offers Undo. */
+  /** LY1: the plot goes from its tab - lines, axes, objects and all - and the grid becomes the natural one for the
+   *  plots left (gridWithout). One Undo brings it back in its place (the toast offers it). The UI state that names
+   *  it (the selected line, an open dialog on it) is let go; what is kept by its id (its zoom, its highlighted
+   *  recording) stays for the Undo. */
+  removePlot(plotId: string) {
+    const st = useApp.getState();
+    const at = findPlotIn(st.ws, plotId);
+    if (!at) return;
+    st.commit((ws) => {
+      const tab = ws.tabs.find((t) => t.id === at.tab.id)!;
+      const g = gridWithout(tab, tab.plots.findIndex((p) => p.id === plotId));
+      const activeId = tab.plots[tab.active]?.id;
+      Object.assign(tab, g);
+      const a = activeId === plotId ? -1 : tab.plots.findIndex((p) => p.id === activeId);
+      tab.active = a >= 0 ? a : g.active;
+      return ws;
+    });
+    const s = useApp.getState();
+    const mine = (x: { plotId?: string | null } | null) => !!x && x.plotId === plotId;
+    useApp.setState({
+      ...(mine(s.selected) ? { selected: null } : {}),
+      ...(s.multi.some((x) => x.plotId === plotId) ? { multi: s.multi.filter((x) => x.plotId !== plotId) } : {}),
+      ...(mine(s.legendFocus) ? { legendFocus: null } : {}), ...(mine(s.hover) ? { hover: null } : {}),
+      ...(mine(s.pointer) ? { pointer: null } : {}), ...(mine(s.preview) ? { preview: null } : {}),
+      ...(mine(s.objectDialog) ? { objectDialog: null } : {}), ...(mine(s.compareDialog) ? { compareDialog: null } : {}),
+      ...(mine(s.placeEdit) ? { placeEdit: null } : {}),
+      ...(s.axisDialog === plotId ? { axisDialog: null } : {}), ...(s.placesPanel === plotId ? { placesPanel: null } : {}),
+      ...(s.compareOffer === plotId ? { compareOffer: null } : {}), ...(s.placeDialog === plotId ? { placeDialog: null } : {}),
+      ...(s.plotDrag === plotId ? { plotDrag: null } : {}),
+    });
+    s.toast({ kind: "info", text: translate(s.lang, "lyPlotRemoved"),
+      action: { label: translate(s.lang, "undo"), run: () => useApp.getState().undo() }, undoesWs: true });
+  },
+  /** Any rows x cols with at most MAX_PLOTS plots. Every plot keeps its row and column (LY2, remapGrid); a plot
+   *  with lines that has no cell left goes to a free one, else it is removed - the toast says how many, with Undo. */
   setLayout(rows: number, cols: number) {
     rows = Math.max(1, Math.min(MAX_PLOTS, Math.round(rows)));
     cols = Math.max(1, Math.min(MAX_PLOTS, Math.round(cols)));
     if (rows * cols > MAX_PLOTS) return;
     const st = useApp.getState();
     const before = activeTab(st.ws);
-    const n = rows * cols;
-    const dropped = before.plots.slice(n).filter((p) => p.signals.length || p.xSignal).length;
+    const dropped = layoutDrops(before, rows, cols);
     st.commit((ws) => {
       const tab = activeTab(ws);
+      const activeId = tab.plots[tab.active]?.id;
+      // LY2: by row and column (remapGrid), not by order
+      const m = remapGrid(tab.plots, Math.max(1, tab.rows), Math.max(1, tab.cols), rows, cols);
+      tab.plots = m.plots;
       tab.rows = rows; tab.cols = cols; tab.rowSizes = undefined; tab.colSizes = undefined;
-      while (tab.plots.length < n) tab.plots.push(newPlot());
-      tab.plots = tab.plots.slice(0, n);
-      tab.active = Math.min(tab.active, n - 1);
+      const a = tab.plots.findIndex((p) => p.id === activeId);
+      tab.active = a >= 0 ? a : Math.min(tab.active, tab.plots.length - 1);
       return ws;
     });
     if (dropped) {

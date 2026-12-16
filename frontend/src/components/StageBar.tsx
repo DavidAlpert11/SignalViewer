@@ -5,6 +5,7 @@ import { actions, activeTab, MAX_PLOTS, rangeKey, useApp } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { InspectorToggle, PlotTabs } from "./TopBar";
+import { layoutDrops } from "../store/actions/layout";
 
 const QUICK: [number, number][] = [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [3, 3]];
 
@@ -17,8 +18,8 @@ function LayoutIcon({ r, c }: { r: number; c: number }) {
 
 /** Any rows x columns with at most MAX_PLOTS plots (V-02): hover the grid or type. */
 /** The layout popover (T20): the common layouts, then any rows × columns. */
-function GridPicker({ rows, cols, anchor, onPick, onClose, solo, onSolo }: { rows: number; cols: number; anchor: DOMRect | null; onPick: (r: number, c: number) => void; onClose: () => void;
-  solo?: boolean; onSolo?: () => void }) {
+function GridPicker({ rows, cols, anchor, onPick, onClose, solo, onSolo, drops }: { rows: number; cols: number; anchor: DOMRect | null; onPick: (r: number, c: number) => void; onClose: () => void;
+  solo?: boolean; onSolo?: () => void; drops?: (r: number, c: number) => number }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -58,6 +59,8 @@ function GridPicker({ rows, cols, anchor, onPick, onClose, solo, onSolo }: { row
         })}
       </div>
       <div className="gridpick-label">{hover[0]} × {hover[1]}</div>
+      {/* LY2: said before the click - plots with signals that would find no cell in the hovered layout */}
+      {!!drops?.(hover[0], hover[1]) && <div className="gridpick-drops" role="status">{t("lyLayoutDrops", { n: drops(hover[0], hover[1]) })}</div>}
       <div className="gridpick-type">
         <input aria-label={t("rows")} inputMode="numeric" value={r} onChange={(e) => setR(e.target.value)} />
         <span>×</span>
@@ -103,7 +106,8 @@ export default function StageBar() {
         </button>
         {picker && <GridPicker rows={tab.rows} cols={tab.cols} anchor={anchor} onClose={() => setPicker(false)}
           onPick={(r, c) => { useApp.setState({ soloPlot: false }); actions.setLayout(r, c); setPicker(false); }}
-          solo={solo} onSolo={tab.plots.length > 1 ? () => { useApp.setState({ soloPlot: !solo }); setPicker(false); } : undefined} />}
+          solo={solo} onSolo={tab.plots.length > 1 ? () => { useApp.setState({ soloPlot: !solo }); setPicker(false); } : undefined}
+          drops={(r, c) => layoutDrops(tab, r, c)} />}
       </span>
       <span className="sep" />
       {/* review 2026-11-16: a word, not "X" (it read like a close button) */}
