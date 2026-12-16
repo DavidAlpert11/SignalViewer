@@ -355,7 +355,7 @@ function DecisionFrame({ html }: { html: string }) {
     let ro: ResizeObserver | null = null;
     const fit = () => { const d = f.contentDocument; if (d?.documentElement) setH(d.documentElement.scrollHeight); };
     const load = () => {
-      f.contentDocument?.documentElement.setAttribute("data-theme", useApp.getState().theme);
+      f.contentDocument?.documentElement?.setAttribute("data-theme", useApp.getState().theme);
       fit();
       ro = new ResizeObserver(fit);
       if (f.contentDocument?.body) ro.observe(f.contentDocument.body);
@@ -367,7 +367,8 @@ function DecisionFrame({ html }: { html: string }) {
     window.addEventListener("message", msg);
     return () => { f.removeEventListener("load", load); window.removeEventListener("message", msg); ro?.disconnect(); window.clearInterval(every); };
   }, [html]);
-  useEffect(() => { ref.current?.contentDocument?.documentElement.setAttribute("data-theme", theme); }, [theme]);
+  // a srcdoc just set has a document with no <html> yet (seen on a busy machine): skip it - its load sets the theme
+  useEffect(() => { ref.current?.contentDocument?.documentElement?.setAttribute("data-theme", theme); }, [theme]);
   return <iframe ref={ref} name="sv-decision-app" className={`sw-decision${full ? " present" : ""}`} title="decision" srcDoc={html}
     style={full ? undefined : { height: h }} allow="fullscreen" />;
 }
