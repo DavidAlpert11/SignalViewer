@@ -180,6 +180,8 @@ export interface ChangeCluster { t0: number; t1: number; ids: string[]; first: s
 export interface ChangeChain { nodes: { id: string; t: number; cluster: string | null }[]; edges: { a: string; b: string; lag: number; r: number }[] }
 export interface LagResult { status: "ok" | "nooverlap" | "short" | "flat"; lag?: number; r?: number; ambiguous?: boolean; weak?: boolean;
   resolution?: number; curve?: { lags: number[]; r: number[] } }
+/** ANC C5: the frequency response A -> B on a log frequency grid (svcore/chain_freq.frequency_response). */
+export interface FrfResult { status: "ok" | "short" | "nooverlap"; f?: number[]; gain?: number[]; phase?: number[]; coh?: number[]; fs?: number }
 /** Investigation step 7: a run's phases and automatic flags (svcore/overview.py). */
 export interface RunOverview { phaseSignal: string | null; phases: { a: number; b: number; label: string; v?: number }[];
   rows?: Record<string, { a: number; b: number; label: string; v?: number }[]>;
@@ -878,6 +880,7 @@ export const api = {
   suggestCondition: (a: number, b: number, sigs: string[]) =>
     call<{ id: string | null; name?: string; text?: string; up?: boolean }>("/api/condition/suggest", { a, b, sigs }),
   lag: (a: string, b: string, t0: number, t1: number) => call<LagResult>("/api/lag", { a, b, t0, t1 }),
+  frf: (a: string, b: string, t0: number | null, t1: number | null) => call<FrfResult>("/api/frf", { a, b, t0, t1 }),
   /** M1: per open run, the measures' values and the name pattern's parameters (svcore/summary.py). */
   /** FL1: a folder of recordings before it is summarized - how many, the first, the measures.json kept with it */
   summaryFolder: (path: string) => call<{ folder: string; files: number; first: string | null;

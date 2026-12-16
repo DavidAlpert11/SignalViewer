@@ -1038,6 +1038,26 @@ def lag_route(req: LagRequest):
         fail(404, "One of the signals is no longer open.")
 
 
+class FrfRequest(BaseModel):
+    a: str                           # the input
+    b: str                           # the output
+    t0: Optional[float] = None
+    t1: Optional[float] = None
+    n: int = 200
+
+
+@router.post("/api/frf")
+def frf_route(req: FrfRequest):
+    """ANC C5: the frequency response A -> B (gain dB, phase deg, coherence) over a span (svcore/chain_freq.py)."""
+    from svcore.chain_freq import frequency_response
+    try:
+        ta, xa = store.signal(req.a)
+        tb, yb = store.signal(req.b)
+    except KeyError:
+        fail(404, "One of the signals is no longer open.")
+    return frequency_response(ta, xa, tb, yb, req.t0, req.t1, req.n)
+
+
 class ParamsRequest(BaseModel):
     runs: Optional[List[str]] = None
 

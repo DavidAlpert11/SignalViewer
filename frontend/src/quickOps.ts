@@ -10,6 +10,7 @@ import { listRecordings, recordingOf } from "./recordings";
 import { createPairGroup, signalName } from "./pairs";
 import { announceMade } from "./derivedOps";
 import { vectorOpItems } from "./vectorOps";
+import { pairOpItems } from "./pairOps";
 
 export const TWO_OPS = [["sub", false], ["sub", true], ["add", false], ["mul", false], ["div", false], ["absdiff", false]] as const;
 const SYM: Record<string, string> = { sub: "−", add: "+", mul: "×", div: "÷" };
@@ -101,6 +102,7 @@ export function quickOpItems(sel: string[], plotId?: string): MenuItem[] {
       const text = twoLabel(op, la, lb, swap);
       out.push({ label: text, run: go(() => makeOne(op, swap ? [b, a] : [a, b], fix(text), plotId)) });
     }
+    out.push(...pairOpItems(a, b, plotId));   // ANC C4 / C5: delay and correlation, frequency response A -> B
   } else {
     const n = ids.length;
     const list = ids.map((id) => lab.get(id)!).join(", ");

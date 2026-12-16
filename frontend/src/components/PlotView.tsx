@@ -37,6 +37,7 @@ const GeoChart = lazyPreload(() => import("./GeoChart"));
 const XYZChart = lazyPreload(() => import("./XYZChart"));
 const AttitudeChart = lazyPreload(() => import("./AttitudeChart"));
 import FFTChart from "./FFTChart";
+import FrfChart from "./FrfChart";
 import HistChart from "./HistChart";
 import ContourChart from "./ContourChart";
 import EnvelopeChart from "./EnvelopeChart";
@@ -683,7 +684,17 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             </select>}
           </span>
         )}
-        {mode === "fft" && (
+        {mode === "fft" && plot.frf && (
+          <span className="xpick">
+            {/* ANC C5: which part of the frequency response; "spectrum" goes back to the plain spectrum of the signal */}
+            <select className="frf-part" value={plot.frf.part} aria-label={t("ancFrfPart")} title={t("ancFrfPartHint", { a: signalName(runs, plot.frf.a) })}
+              onChange={(e) => { const v = e.target.value; actions.updatePlot(plot.id, { frf: v === "spec" ? undefined : { ...plot.frf!, part: v as "gain" | "phase" | "coh" } }); }}>
+              <option value="gain">{t("ancFrfGain")}</option><option value="phase">{t("ancFrfPhase")}</option>
+              <option value="coh">{t("ancFrfCoh")}</option><option value="spec">{t("ancFrfSpectrum")}</option>
+            </select>
+          </span>
+        )}
+        {mode === "fft" && !plot.frf && (
           <span className="xpick">
             <select value={plot.fftMethod ?? "fft"} onChange={(e) => actions.updatePlot(plot.id, { fftMethod: e.target.value as Plot["fftMethod"] })} aria-label={t("fftMethod")} title={t("fftMethodHint")}>
               <option value="fft">FFT</option><option value="welch">{t("fftWelch")}</option>
@@ -823,7 +834,8 @@ export default function PlotView({ tab, plot, index, active }: Props) {
           {mode === "step" && <StepChart plot={plot} index={index} onLoading={setLoading} />}
           {mode === "occ" && <OccChart plot={plot} index={index} onLoading={setLoading} />}
           {mode === "xyz" && <Suspense fallback={null}><XYZChart plot={plot} index={index} onLoading={setLoading} emptyText={t("xyzNeedsThree")} /></Suspense>}
-          {mode === "fft" && <FFTChart plot={plot} index={index} onLoading={setLoading} onPeaks={setPeaks} />}
+          {mode === "fft" && !plot.frf && <FFTChart plot={plot} index={index} onLoading={setLoading} onPeaks={setPeaks} />}
+          {mode === "fft" && plot.frf && <FrfChart plot={plot} index={index} onLoading={setLoading} />}
           {mode === "hist" && <HistChart plot={plot} index={index} onLoading={setLoading} onStats={setHistStats} />}
           {mode === "contour" && <ContourChart plot={plot} onLoading={setLoading} emptyText={t("contourNeedsThree")} />}
           {mode === "spec" && <SpecChart tab={tab} plot={plot} index={index} onLoading={setLoading} />}

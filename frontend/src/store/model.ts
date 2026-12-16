@@ -33,6 +33,9 @@ export interface Plot {
   fftWindow?: "hanning" | "hamming" | "blackman" | "none";
   fftLog?: boolean;
   fftFilters?: boolean;            // 1.21: ArduPilot's gyro filters on the spectrum (notch lines, after-filter estimate)
+  /** ANC C5: this spectrum plot shows the frequency response from signal `a` to the plot's signal (one part of it),
+   *  over [t0, t1] (absent: the time they share), on a log frequency axis */
+  frf?: { a: string; part: "gain" | "phase" | "coh"; t0?: number | null; t1?: number | null };
   fftMethod?: "fft" | "welch";            // welch: averaged power spectral density (T16); absent = fft
   /** T16b: marks at 1x / 2x / 3x the mean rotation rate of this signal (and the blade-pass
    *  frequency with blades) over the spectrum's window; absent = no marks. */

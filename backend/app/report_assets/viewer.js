@@ -279,7 +279,7 @@
       data = tables.length === 1 ? tables[0] : uPlot.join(tables, tables.map(function () { return [1]; }));
       opts = { width: w, height: h, padding: [8, 12, 0, 4], legend: { show: false },
         cursor: { y: false, drag: box },
-        scales: { x: { time: false, auto: true, range: fit("x", 0) }, y: { auto: true, distr: spec.log ? 3 : 1, range: fit("y", 0.1, spec.log) } },
+        scales: { x: { time: false, auto: true, distr: spec.logx ? 3 : 1, range: fit("x", 0) }, y: { auto: true, distr: spec.log ? 3 : 1, range: fit("y", 0.1, spec.log) } },
         hooks: { setSelect: [boxSelect] },
         axes: [Object.assign({}, axis, { size: 46, label: spec.mode === "step" ? SEC : "Hz", labelSize: 14, labelGap: 2 }), Object.assign({}, axis, { size: 60, values: ticks })],
         series: series };
