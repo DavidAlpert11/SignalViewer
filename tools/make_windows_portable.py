@@ -132,7 +132,10 @@ def make_7z(folder, out_path, top, cache):
             die(f"Internal: the package folder must be named {top}.")
         # a plain working folder, not the long-path (\\?\) form that lp() makes: some launchers, such as
         # Chocolatey's 7z shim, cannot use that as the current folder (the folder itself is short)
-        r = subprocess.run([exe, "a", "-t7z", "-mx=7", "-m0=lzma2", "-mmt=on", "-bso0", "-bsp1", out_path, top], cwd=parent)
+        # -mf=off: no BCJ / BCJ2 filter for the .exe / .dll files - py7zr (the app's updates, the fallback below)
+        # cannot unpack BCJ2, which 7-Zip picks at higher levels (BF; tools/check_7z.py checks it in build.yml)
+        r = subprocess.run([exe, "a", "-t7z", "-mx=7", "-m0=lzma2", "-mf=off", "-mmt=on", "-bso0", "-bsp1", out_path, top],
+                           cwd=parent)
         if r.returncode != 0:
             die("7-Zip failed (the message above says why).")
         return n

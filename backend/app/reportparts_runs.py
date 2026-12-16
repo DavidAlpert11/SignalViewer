@@ -199,7 +199,7 @@ def _measure(store, rid: str, op: str, signal: str) -> Tuple[Optional[float], Op
 def clearest(columns: Dict[str, List[Any]], family: Dict[str, str], least: float = 3.0) -> Optional[str]:
     """The signal number (max, mean or final value) that falls most clearly into two groups of runs: the largest
     gap against the largest gap inside either group, `least` times at least."""
-    best: Optional[Tuple[float, int, str]] = None
+    best: Optional[Tuple[bool, float, str]] = None
     for c, col in columns.items():
         if c not in family or c.rsplit("\x1f", 1)[1] not in ("max", "mean", "final"):
             continue

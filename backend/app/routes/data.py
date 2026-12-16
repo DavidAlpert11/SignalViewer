@@ -1,7 +1,7 @@
 """Plot data: decimated views, cursor values, statistics, limits, envelopes, segments, spectrograms."""
 
 import base64
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from fastapi import APIRouter, Response
@@ -301,7 +301,7 @@ def segments_across(req: SegmentAcrossRequest):
 
 
 
-def _windowed(sid: str, windows: Optional[Dict[str, List[float]]]):
+def _windowed(sid: str, windows: Optional[Dict[str, List[float]]]) -> Tuple[np.ndarray, np.ndarray]:
     """A signal cut to its run's segment window, on "time since the segment started" (T10b),
     or the whole signal on its own time when there are no windows."""
     t, y = store.signal(sid)

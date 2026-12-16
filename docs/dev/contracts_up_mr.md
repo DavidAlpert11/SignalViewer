@@ -16,7 +16,8 @@ manager keeps W4's / W5's version at merge.
   Only the routes below write them. UP2b adds keys only the backend writes (after every real scan): `updatesLastCheck`
   (epoch seconds of the last automatic or manual scan), `updatesLastOffer` (that scan's offer with what fetch needs and the
   install `kind`, or absent), `updatesFolderFails` (missing / unreachable folder in a row; absent = 0),
-  `updatesFolderProblem` (`"missing"|"unreachable"|"empty"`, absent = none). A change of `mode` or `folder` through
+  `updatesFolderProblem` (`"missing"|"unreachable"|"empty"|"unusable"`, absent = none; `"unusable"` (BF): the newest
+  newer package is complete but packed with a method py7zr cannot unpack, e.g. 7-Zip's BCJ2 - never offered, not a failure). A change of `mode` or `folder` through
   `POST /settings` removes the four (a check is due at once).
 - Install kind (decided once per process). `InstallKind` = `"windows-x64-installer"` (frozen, `unins000.exe` beside
   `sys.executable`), `"windows-x64-portable"` (not frozen, `_RUN_DIR` is named `app`, `../runtime/python.exe`), `"linux-x64-portable"` /
@@ -68,7 +69,7 @@ The check runs both sources in parallel, each with a 3 s timeout plus the settle
   there but holds no package of this kind is `why.folder: "no package of this kind"` (problem `"empty"`, not a failure).
   No popup for any of these.
 - `UpdatesState` gains (additive; old pages ignore them): `lastCheck: number | null` (`updatesLastCheck`) and
-  `folderProblem: "missing" | "unreachable" | "empty" | null` (the last scan's; the UI words it, e.g. *the folder was not
+  `folderProblem: "missing" | "unreachable" | "empty" | "unusable" | null` (the last scan's; the UI words it, e.g. *the folder was not
   reachable (last tried …)*).
 - `--no-open` (no window, no browser loop): run.py watches `updates.QUIT` too, so apply's `closing: "server"` exits there.
 
@@ -90,7 +91,7 @@ export interface UpdateMessage { ok: boolean; version: string; from: string; kin
 export interface UpdatesState { kind: InstallKind; version: string; settings: { mode: UpdatesMode; folder: string };
   asked: boolean; suggestedFolder: string | null; onlineAllowed: boolean; onlineReason: "" | "offlineForced" | "offlineOnly";
   noUpdates: boolean; noUpdatesReason: "" | "env" | "source" | "unknown"; offer: UpdateOffer | null; skipped: string | null;
-  message: UpdateMessage | null; lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | null }
+  message: UpdateMessage | null; lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | "unusable" | null }
   updatesState: () => call<UpdatesState>("/api/updates/state"),
   updatesSettings: (s: { mode?: UpdatesMode; folder?: string; asked?: boolean }) => call<UpdatesState>("/api/updates/settings", s),
   updatesCheck: (manual = false) => call<{ offer: UpdateOffer | null; why: { folder: string; online: string } }>("/api/updates/check", { manual }),

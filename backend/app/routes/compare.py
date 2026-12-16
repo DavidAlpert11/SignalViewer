@@ -2,7 +2,7 @@
 
 import asyncio
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from fastapi import APIRouter
@@ -128,7 +128,7 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
         stol = tolmod.for_signal(tol, name, tkey)
         paired = {rid for rid in rids if rid != ca.baselineRun and stol.get("as") and sigs[rid] != name}
 
-        def win(sid: str):
+        def win(sid: str) -> Tuple[np.ndarray, np.ndarray]:
             t, y = _windowed(sid, ca.windows)
             rid = sid.split("/")[0]
             h = how[rid]

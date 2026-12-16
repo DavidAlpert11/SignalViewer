@@ -211,9 +211,9 @@ def follows(columns: Mapping[str, Sequence[Any]], result: Sequence[Optional[floa
     if family:
         seen, kept = set(), []
         for q in out:
-            f = family.get(q["name"], q["name"])
-            if f not in seen:
-                seen.add(f)
+            fam = family.get(q["name"], q["name"])
+            if fam not in seen:
+                seen.add(fam)
                 kept.append(q)
         out = kept
     return out

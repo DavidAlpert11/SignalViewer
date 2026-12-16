@@ -80,6 +80,7 @@ describe("the words of a check that found nothing", () => {
     expect(U.folderProblemKey("missing")).toBe("upgFolder_missing");
     expect(U.folderProblemKey("empty")).toBe("upgFolder_empty");
     expect(U.folderProblemKey("unreachable")).toBe("upgFolder_unreachable");
+    expect(U.folderProblemKey("unusable")).toBe("upgFolder_unusable");
   });
   test("every kind of installation has its words", () => {
     expect(U.kindKey("linux-x64-portable")).toBe("upgKind_linux");
