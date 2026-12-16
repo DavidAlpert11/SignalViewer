@@ -11,6 +11,8 @@ import { inkOn, stateColor } from "../values";
 import { glanceLabel } from "../templates";
 import { packSegs, segIndexAt, type Seg } from "../stripSegs";
 import { useSize } from "./chartUtil";
+import { SIGNAL_MIME } from "./PlotView";
+import { addStateRows, droppedIds, rowKey, setOverviewNow, stateChoices as rowChoices } from "../stripRows";
 
 const PHASE_COLORS = ["#7F77DD", "#1D9E75", "#D85A30", "#378ADD", "#BA7517", "#888780", "#D4537E", "#639922"];
 const hue = (label: string) => PHASE_COLORS[[...label].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % PHASE_COLORS.length];
@@ -67,7 +69,7 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
     checked: items.length > 0 || rules.length > 0 || cf.bad + cf.ok + cf.ne > 0 };
 }
 
-const keyOf = (r: StripRow) => (r.kind === "state" ? `s:${r.name}` : `c:${r.id}`);
+const keyOf = rowKey;
 type TrackProps = {
   segs: Seg[]; start: number; end: number; name: string; isState: boolean; color?: string; theme: "light" | "dark"; lang: Lang;
   at: string; picked: string; rowPicked: boolean; manyWord: string;
@@ -151,6 +153,7 @@ export default function OverviewStrip() {
   const [ov, setOv] = useState<RunOverview | null>(null);
   const conds = ws.conditions ?? [];
   const rows: StripRow[] = ws.overviewRows ?? (ov?.phaseSignal ? [{ kind: "state", name: ov.phaseSignal }] : []);
+  setOverviewNow(rid ?? null, rows);                 // MR5: an add from Ctrl+K or a drop keeps the rows shown
   // D14: the profile's run-at-a-glance numbers (≤ 4), asked again when the run, its data or the list changes
   const glance = ws.glance ?? [];
   const glanceKey = glance.map((g) => `${g.stat}|${g.name}`).join(",");
@@ -270,14 +273,26 @@ export default function OverviewStrip() {
   if (hidden) return <button className="ov-show linklike" onClick={() => { setPref("overviewOff", false); setHidden(false); }}>▸ {t("ovShow")}</button>;
 
   const setRows = (next: StripRow[]) => useApp.getState().commit((w) => { w.overviewRows = next; return w; });
-  // what can be a row: the run's state signals (texts or a few whole numbers) and the named conditions
-  const stateChoices = (run?.signals ?? []).filter((s) => s.labels || s.discrete).map((s) => s.name);
+  // what can be a row: the run's state signals (texts first, then a few whole numbers) and the named conditions
+  const stateChoices = rowChoices(ws, run?.signals ?? []).map((x) => x.sig.name);
   const choices: { row: StripRow; label: string }[] = [
     ...stateChoices.map((n) => ({ row: { kind: "state", name: n } as StripRow, label: n })),
     ...conds.map((c) => ({ row: { kind: "cond", id: c.id } as StripRow, label: `⧉ ${c.name}` })),
   ].filter((c) => !rows.some((r) => keyOf(r) === keyOf(c.row)));
-  const addMenu = (e: React.MouseEvent) => openMenu(e, choices.length ? choices.map((c) => ({ label: c.label, run: () => setRows([...rows, c.row]) }))
-    : [{ label: t("ovNoChoice"), run: () => {}, disabled: true }]);
+  // MR5: several at once - the picker (ticks), not a menu that closes after one pick
+  const addMenu = () => useApp.setState({ stripPick: "overview" });
+  const onDragOver = (e: React.DragEvent) => {
+    if (e.dataTransfer.types.includes(SIGNAL_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; e.currentTarget.classList.add("drop"); }
+  };
+  const onDragLeave = (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.classList.remove("drop"); };
+  const onDrop = (e: React.DragEvent) => {
+    e.currentTarget.classList.remove("drop");
+    const id = e.dataTransfer.getData(SIGNAL_MIME);
+    if (!id) return;
+    e.preventDefault();
+    used();
+    void addStateRows("overview", droppedIds(id));
+  };
   const rowMenu = (e: React.MouseEvent, i: number) => {
     e.preventDefault();
     const items: MenuItem[] = [
@@ -378,7 +393,7 @@ export default function OverviewStrip() {
   );
 
   return (
-    <div className={`ov-strip${demoUp ? " with-demo" : ""}`} role="region" aria-label={t("ovTitle")}>
+    <div className={`ov-strip${demoUp ? " with-demo" : ""}`} role="region" aria-label={t("ovTitle")} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       {/* FR2: while a demo's line is up it is the row above the track - the run at a glance comes back when it goes */}
       {!demoUp && <div className="ov-head" title={hintSeen ? t("ovPickHint") : undefined}>
         {files.length > 1 ? (

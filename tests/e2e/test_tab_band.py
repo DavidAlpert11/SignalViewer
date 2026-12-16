@@ -85,10 +85,11 @@ def test_the_strip_takes_more_states_and_goes_to_other_tabs(pg):
     band = pg.locator(".tab-band")
     band.locator(".band-seg").first.wait_for(timeout=20000)
     before = pg.evaluate("(() => { const s = window.__sv.state(); return s.ws.tabs.find((t) => t.id === s.ws.activeTab).sharedStates || []; })()")
-    band.locator(".band-add").click()
-    pick = pg.locator(".menu.ctx button:not([disabled])").first
+    band.locator(".band-add").click()                       # MR5: the picker (several at once) - one ticked here
+    pick = pg.locator(".strip-pick .msp-item input").first
     pick.wait_for()
-    pick.click()
+    pick.check()
+    pg.click(".strip-pick .strip-pick-go")
     pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return (s.ws.tabs.find((t) => t.id === s.ws.activeTab).sharedStates || []).length === {len(before) + 1}; }})()")
     band.locator(".band-row").nth(1).wait_for()
     band.locator(".band-label").nth(1).click()

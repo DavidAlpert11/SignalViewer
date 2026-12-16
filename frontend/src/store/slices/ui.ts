@@ -198,6 +198,9 @@ export interface UiSlice {
   xViews: Record<string, [number, number]>;
   /** U3: the state signals the overview strip shows as rows (ids): the tab band does not repeat them. UI only. */
   stripLanes: string[];
+  // W5 (MR5)
+  /** MR5: the picker of a strip is open - several states ticked at once, a row for each (one Undo). UI only. */
+  stripPick: "overview" | "tab" | null;
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -326,6 +329,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   gutters: {},
   xViews: {},
   stripLanes: [],
+  // W5 (MR5)
+  stripPick: null,
 
   set: (p) => set(p),
   toast: (t) => {
