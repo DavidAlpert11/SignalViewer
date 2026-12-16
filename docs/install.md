@@ -156,8 +156,8 @@ the same for two seconds and it opens as a complete package.
 
 ### What you see
 
-- **The version** is always shown beside the app's name in the top row (e.g. `v1.58.0`). A click opens
-  Settings ▸ Updates.
+- **The version** is always shown beside the app's name in the top row (e.g. `v1.58.0`) and in the window's title.
+  A click opens Settings ▸ Updates.
 - **A newer version found**: a small notice - *Version 1.58.0 is available (you have 1.57.0).* - with
   **Update now**, **Later** (it is offered again at the next start) and **Skip this version** (not offered again at
   start; *Check now* still shows it). Found online, it also has *What's new* (the release page). A version the release
@@ -166,7 +166,10 @@ the same for two seconds and it opens as a complete package.
   (*Cancel* stops it), and checks it: it must open as a complete package, and a download must match its size and
   checksum (sha256) - otherwise it is deleted and nothing runs. If there is unsaved work, the app asks about it first,
   as when you close it (*Cancel* there cancels the update). Then the app closes, the new version is installed, and it
-  starts again by itself. In the browser the new version opens in a new tab; you can close the old one.
+  starts again by itself. In the browser the new version opens in a new tab; you can close the old one. A file
+  fetched before (e.g. *Update now*, then *Cancel* at the unsaved-work question) is used again when it is still
+  complete. After the new version has started well, the files of older versions in `~/.signalviewer/updates/` are
+  removed.
 - **If the update fails**, the version you had is put back and started, and a message says what happened and what to
   do; the details are in `~/.signalviewer/logs/update.log`. The next start after a good update says so too.
 - **Settings ▸ Updates** shows your version and the kind of installation, the same three choices and the folder,
@@ -196,7 +199,8 @@ check due at once). *Check now* always looks at once. Online the app reads one s
 
 The portable kinds need to write in the folder that holds the app's folder, and the installed kind in its own
 folder. When they cannot (e.g. an install for all users in *Program Files*, without administrator rights), the app
-says so and nothing is changed: install the new version by hand.
+says so already in the notice, instead of *Update now*: run the new Setup yourself as administrator (right-click it,
+*Run as administrator*) - the notice shows where the file is, with a button that copies it.
 
 ### Environment variables
 
