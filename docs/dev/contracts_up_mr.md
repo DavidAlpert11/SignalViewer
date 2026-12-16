@@ -13,7 +13,11 @@ manager keeps W4's / W5's version at merge.
 - Settings go in `~/.signalviewer/ui_settings.json` through `prefs.update_ui_settings` (a lab's `settings.json` gives the
   defaults for free). Keys: `updatesMode` (`"folder"|"folder+online"|"off"`, default `"folder"`), `updatesFolder`
   (str, `""` allowed), `updatesAsked` (bool), `updatesSkip` (version str). These keys are NOT in `settings.ts` KEYS.
-  Only the routes below write them.
+  Only the routes below write them. UP2b adds keys only the backend writes (after every real scan): `updatesLastCheck`
+  (epoch seconds of the last automatic or manual scan), `updatesLastOffer` (that scan's offer with what fetch needs and the
+  install `kind`, or absent), `updatesFolderFails` (missing / unreachable folder in a row; absent = 0),
+  `updatesFolderProblem` (`"missing"|"unreachable"|"empty"`, absent = none). A change of `mode` or `folder` through
+  `POST /settings` removes the four (a check is due at once).
 - Install kind (decided once per process). `InstallKind` = `"windows-x64-installer"` (frozen, `unins000.exe` beside
   `sys.executable`), `"windows-x64-portable"` (not frozen, `_RUN_DIR` is named `app`, `../runtime/python.exe`), `"linux-x64-portable"` /
   `"macos-arm64-portable"` (frozen, on that OS), `"pip"` (not frozen, no `run.py` in `_RUN_DIR`), `"source"` (`run.py`, no
@@ -26,14 +30,15 @@ manager keeps W4's / W5's version at merge.
 - Env: `SV_UPDATES_DIR` (pre-fills the folder), `SV_NO_UPDATES=1` (no question, no check), `SV_OFFLINE=1`.
   Test-only: `SV_UPDATES_URL` (replaces the `latest.json` URL; plain http to 127.0.0.1 is allowed only through it),
   `SV_UPDATES_KIND` (pretend to be an install kind), `SV_UPDATES_SETTLE` (seconds a folder file must keep its size,
-  default 2), `SV_UPDATES_NO_APPLY=1` (apply checks everything but neither starts the helper nor closes the app).
+  default 2), `SV_UPDATES_NO_APPLY=1` (apply checks everything but neither starts the helper nor closes the app),
+  `SV_UPDATES_DELAY` (UP2b: seconds after the server started before the first automatic scan, default 5; e2e set 0).
 - Downloads: `file` is relative to the directory of the `latest.json` URL. They go to `~/.signalviewer/updates/<version>/<file>`.
 
 | Route | Request JSON | Response JSON |
 |---|---|---|
 | `GET /api/updates/state` | - | `UpdatesState` |
 | `POST /api/updates/settings` | `{mode?, folder?, asked?}` (any subset) | `UpdatesState` (400 for a bad mode) |
-| `POST /api/updates/check` | `{manual?: bool}` (manual: a skipped version is offered too) | `{offer: UpdateOffer\|null, why: {folder: string, online: string}}` |
+| `POST /api/updates/check` | `{manual?: bool}` (manual: a skipped version is offered too) | `{offer: UpdateOffer\|null, why: {folder: string, online: string}}` (not manual: answers at once, see UP2b) |
 | `POST /api/updates/fetch` | `{version}` (must be the last check's offer) | `JobInfo` (the existing `app/jobs.py`, kind `"update-fetch"`) |
 | `GET /api/jobs/{id}`, `POST /api/jobs/{id}/cancel` | existing | `phase`: `"copy"\|"download"\|"check"`; done: `result = {version, path, size}`; a failed size / sha256 / archive check gives `error`, and the file is deleted |
 | `POST /api/updates/apply` | `{version}` (fetched and ready) | `{ok: true, closing: "window"\|"server"\|"none", dryRun: bool}` (409 with a readable `detail` otherwise) |
@@ -43,6 +48,28 @@ manager keeps W4's / W5's version at merge.
 `why.*` is a short English log reason (`"no folder set"`, `"timeout"`, `"latest.json: missing version"`, `"ok"`…). The UI
 does not show it to users.
 The check runs both sources in parallel, each with a 3 s timeout plus the settle wait; the higher version wins. Equal or lower gives `offer: null`.
+
+**UP2b - rare, and never in the way (owner, 2026-12-16).** No request touches the updates folder or the network except
+`check` with `manual: true` (*Check now*), which always scans and waits (bounded as above).
+- `GET /state` returns only kept values. `suggestedFolder` is found in a background thread (started by the first state
+  call); until then it is `SV_UPDATES_DIR` or `null`, and so is `settings.folder` when none is saved. Read state again a
+  moment later if the page needs it (known within ~3 s).
+- `check` without `manual` answers at once: the kept result (the last scan's in this process, or `updatesLastOffer`
+  read back at start, with `why: {folder: "cached", online: "cached"}`; `"not due"` when there is none), or
+  `{offer: null, why: {folder: "pending", online: "pending"}}` when it has just started a background scan (or one runs).
+  The page then asks again a few seconds later (the call is cheap and never starts a second scan) or reads `state.offer`.
+  A background scan starts only when one is due: never before `updatesLastCheck` + 24 h (+ 7 days after 3 folder
+  failures in a row), at most once per process, and no sooner than `SV_UPDATES_DELAY` s after the server started.
+  A kept offer not newer than the running version, skipped, or for another install kind is not shown.
+- Every folder access (listdir, stat, open, the settle wait) runs in one daemon thread at a time with a hard limit
+  (3 s + settle); a folder that does not answer is `why.folder: "folder unreachable"`, and a thread still hanging from
+  before means unreachable again, with no new thread. Missing / unreachable counts in `updatesFolderFails`; a folder that is
+  there but holds no package of this kind is `why.folder: "no package of this kind"` (problem `"empty"`, not a failure).
+  No popup for any of these.
+- `UpdatesState` gains (additive; old pages ignore them): `lastCheck: number | null` (`updatesLastCheck`) and
+  `folderProblem: "missing" | "unreachable" | "empty" | null` (the last scan's; the UI words it, e.g. *the folder was not
+  reachable (last tried …)*).
+- `--no-open` (no window, no browser loop): run.py watches `updates.QUIT` too, so apply's `closing: "server"` exits there.
 
 **apply, by kind.** First `update_helper.launch(...)` (below), then the app closes the way it closes today. Window
 mode: set `system.WINDOW_STATE["close_ok"] = True` and call every `system.CLOSE_WINDOW` (as `/api/window/close` does), in a
@@ -62,7 +89,7 @@ export interface UpdateMessage { ok: boolean; version: string; from: string; kin
 export interface UpdatesState { kind: InstallKind; version: string; settings: { mode: UpdatesMode; folder: string };
   asked: boolean; suggestedFolder: string | null; onlineAllowed: boolean; onlineReason: "" | "offlineForced" | "offlineOnly";
   noUpdates: boolean; noUpdatesReason: "" | "env" | "source" | "unknown"; offer: UpdateOffer | null; skipped: string | null;
-  message: UpdateMessage | null }
+  message: UpdateMessage | null; lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | null }
   updatesState: () => call<UpdatesState>("/api/updates/state"),
   updatesSettings: (s: { mode?: UpdatesMode; folder?: string; asked?: boolean }) => call<UpdatesState>("/api/updates/settings", s),
   updatesCheck: (manual = false) => call<{ offer: UpdateOffer | null; why: { folder: string; online: string } }>("/api/updates/check", { manual }),
