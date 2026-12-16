@@ -11,7 +11,9 @@ export interface Toast { id: string; kind: "info" | "error"; text: string; actio
   /** a message that replaces the previous one of the same key (Q123: refresh after refresh) */
   key?: string;
   /** UR8: about the plots on screen - dropped when a page (the Report, Messages...) takes their place */
-  plots?: boolean }
+  plots?: boolean;
+  /** DS1: a class of its own (a tip shown once: "hint-toast") */
+  cls?: string }
 export type PanelId = "data" | "analysis" | "compare" | "report" | "log" | "investigate" | "messages";
 /** One condition in one file: its stretches [start, end] as shown, or why it could not be looked for. */
 export interface CondResult { intervals?: [number, number][]; count?: number; total?: number; missing?: string[];

@@ -195,7 +195,7 @@ export const en = {
   legendResize: "Drag to change the width (double-click: as it was)",
   legendFilter: "Filter signals",
   clearLimits: "Clear limits",
-  chipHint: "Click: properties · drag: reorder or move to another plot (Ctrl: copy) · right-click: more",
+  chipHint: "Click: properties · drag: reorder or move to another plot (Ctrl: copy) · right-click: more · Ctrl+click: select several for A − B, mean…",
   moveUp: "Move up",
   moveDown: "Move down",
   duplicateNewPlot: "Copy to a new plot",

@@ -33,6 +33,7 @@ import { installClosePrompt } from "./unsaved";
 import { installNarrowFold } from "./narrowFold";
 import { maybeStartTour } from "./components/Tour";
 import { loadLang } from "./i18n";
+import { watchHints } from "./hints";
 
 installErrorReporting();             // T38: UI errors into the local log
 // REV-S3: the page's pair finder reads each open run's names file, as the server's does
@@ -59,6 +60,7 @@ loadPrefs().finally(async () => {
   useApp.subscribe((st, prev) => { if (st.lang !== prev.lang) void loadLang(st.lang); });
   window.setTimeout(() => { void loadLang("he"); }, 4000);
   maybeStartTour();                  // W13.8: once, for a new user
+  watchHints();                // DS1: a short tip the first time (two chips selected, two cursors...) - never under automation
   watchNewerOnDisk();          // Q123: a file saved again on the disk - its time turns amber, click to read it
   watchGroups();               // RG3: the workspace's joined recordings -> the backend
   watchReadAs();               // 26.A5: the user's "read as a state / a value" -> the backend

@@ -78,11 +78,17 @@ describe("DS1 (palette): what a user types finds the command", () => {
   it("an unmet need stays listed, greyed with what it needs; met, it names the signals", () => {
     const e = entries("en").find((x) => x.id === "sel-sub")!;
     expect(e.unmet).toBe("select two signals (Ctrl+click chips or rows)");
-    expect(e.label).toBe("A − B");
+    expect(e.label).toBe("A − B (difference)");
     const met = entryOf(COMMANDS.find((c) => c.id === "sel-sub")!, "en", { ...CTX, sel: ["a/ATT.Roll", "a/ATT.Pitch"] })!;
     expect(met.unmet).toBeUndefined();
     expect(met.label).toBe("ATT.Roll − ATT.Pitch");
     expect(entryOf(COMMANDS.find((c) => c.id === "sel-sub")!, "he", CTX)!.unmet).toBe("בחרו שני סיגנלים (Ctrl+לחיצה על שבבים או שורות)");
+  });
+  it("with two signals selected, their operations come before what still needs more", () => {
+    const ctx = { ...CTX, sel: ["a/ATT.Roll", "a/ATT.Pitch"] };
+    const es = COMMANDS.map((c) => entryOf(c, "he", ctx)).filter((e): e is Entry => !!e);
+    expect(rankEntries(es, "הפרש")[0].id).toBe("sel-sub");
+    expect(rankEntries(COMMANDS.map((c) => entryOf(c, "en", ctx)).filter((e): e is Entry => !!e), "difference")[0].id).toBe("sel-sub");
   });
   it("the exact label first: what the e2e tests type and press Enter on", () => {
     for (const [q, id] of [["Report", "report"], ["Align time", "syncalign"], ["Check for updates", "upg-check"], ["Settings", "settings"],

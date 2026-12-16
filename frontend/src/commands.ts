@@ -50,6 +50,7 @@ import { plotPairsAsked } from "./whichRecordings";
 import { stripCommand } from "./stripRows";
 import { joinCommand } from "./recGroups";
 import { checkUpdates } from "./updates";
+import { resetHints } from "./hints";
 import { copyForConfluence, sendToConfluence } from "./clip";
 import { isMapPlot } from "./mapObjects";
 import type { Icon } from "./icons";
@@ -346,6 +347,7 @@ export const COMMANDS: Command[] = [
     label: (tr) => tr(st().presenter ? "palPresenterOff" : "palPresenterOn"), run: () => togglePresenter() },
   // W3 (UP): Help ▸ Check for updates (a skipped version is offered too; the result is said also when nothing is new)
   { id: "upg-check", labelKey: "upgPalette", group: "hHelp", icon: "Download", everywhere: true, run: () => { void checkUpdates(true); } },
+  { id: "tips-again", labelKey: "cmd_tips-again", group: "hHelp", everywhere: true, run: () => resetHints() },
   { id: "undo", labelKey: "undo", group: "undo", icon: "Undo", keys: "Ctrl+Z", run: () => st().undo() },
   { id: "redo", labelKey: "redo", group: "undo", icon: "Redo", keys: "Ctrl+Y", run: () => st().redo() },
   { id: "theme", labelKey: "theme", group: "theme", icon: "Sun", everywhere: true, label: (tr) => `${tr("theme")}: ${st().theme === "dark" ? tr("light") : tr("dark")}`,
@@ -508,8 +510,10 @@ export function rankEntries(items: Entry[], q: string): Entry[] {
     }
     if (label === query) s += 100;
     else if (label.startsWith(query)) s += 40;
-    if (toks.every((tok) => lw.some((w) => w.startsWith(tok) || bare(w).startsWith(bare(tok))))) s += 15;
-    if (e.unmet) s -= 1;
+    if (toks.every((tok) => lw.some((w) => w.startsWith(tok) || bare(w).startsWith(bare(tok))))) s += 8;
+    // what cannot run now stays listed, under what can and matches about as well ("הפרש" with two signals selected:
+    // their A − B before the pairs of two recordings)
+    if (e.unmet) s -= 4;
     scored.push({ e, tier: strong ? 0 : 2, late: e.late ? 1 : 0, s, n });
   });
   const anyFirm = scored.some((x) => x.tier < 3);

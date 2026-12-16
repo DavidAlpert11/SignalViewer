@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { InspectorToggle, PlotTabs } from "./TopBar";
 import { layoutDrops } from "../store/actions/layout";
+import { quickOpItems } from "../quickOps";
 
 const QUICK: [number, number][] = [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [3, 3]];
 
@@ -77,6 +78,37 @@ function GridPicker({ rows, cols, anchor, onPick, onClose, solo, onSolo, drops }
   );
 }
 
+/** DS1 (b): two or more legend chips Ctrl+clicked - said in the stage bar, with the first operation one click away and
+ *  Operations ▾: the same items as the selected chips' right-click (quickOps.ts), a visible way to that menu (as ⋯ is
+ *  for the plot's right-click, F25), not a second control. × clears the selection. */
+function SelectionSegment() {
+  const t = useT();
+  const multi = useApp((s) => s.multi);
+  useApp((s) => s.runs);                                  // (the names in the items)
+  const sel = Array.from(new Set(multi.map((m) => m.sig)));
+  if (sel.length < 2) return null;
+  const items = () => quickOpItems(sel, multi[0]?.plotId).filter((x, i, a) => !(x.sep && i === a.length - 1));
+  const first = items().find((x) => !x.heading && !x.sep && !x.items);
+  const open = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    useApp.setState({ menu: { x: document.documentElement.dir === "rtl" ? Math.max(8, r.right - 240) : r.left, y: r.bottom + 4, items: items() } });
+  };
+  return (
+    <>
+      <span className="sep" />
+      <span className="stage-sel" role="group" aria-label={t("selN", { n: sel.length })}>
+        <span className="stage-sel-n">{t("selN", { n: sel.length })}</span>
+        {first && <button className="btn stage-sel-first" title={t("selFirstHint")} onClick={first.run}><bdi>{first.label}</bdi></button>}
+        <button className="btn stage-sel-ops" aria-haspopup="menu" title={t("selOpsHint")} onClick={open}>
+          <span>{t("selOps")}</span><Icon.Chevron /></button>
+        <button className="iconbtn stage-sel-clear" aria-label={t("selClear")} title={t("selClear")}
+          onClick={() => useApp.setState({ multi: [] })}><Icon.X /></button>
+      </span>
+    </>
+  );
+}
+
 export default function StageBar() {
   countRender("StageBar");
   const t = useT();
@@ -131,6 +163,7 @@ export default function StageBar() {
           { label: t("mrsCmdTab"), run: () => useApp.setState({ stripPick: "tab" }), disabled: !hasRuns, cmd: "mrs-tab" },
           { label: t("clearAll"), run: actions.clearAllPlots, cmd: "clearplots" },
         ])}><Icon.More /></button>
+      <SelectionSegment />
       {streaming && <>
         <span className="sep" />
         <span className="bar-label">{t("follow")}</span>
