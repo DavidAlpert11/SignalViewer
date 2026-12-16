@@ -1,6 +1,6 @@
 ---
 name: sv-release
-description: Prepare a Signal Viewer release (the owner tags) - the version in five files, CHANGELOG with highlights, the README / docs review against the CHANGELOG, the validation page, pictures, the whole e2e suite, ci, and the commands the owner runs to tag and to delete old branches. Use when the owner asks for a release or a new version.
+description: Prepare a Signal Viewer release (the owner tags) - the version in five files, CHANGELOG with highlights, the README / docs review against the CHANGELOG, the validation page, pictures, the whole e2e suite, ci, the commands the owner runs to tag and to delete old branches, and his two steps after the build (publish the release, copy the file into the updates folder). Use when the owner asks for a release or a new version.
 ---
 
 # Preparing a release
@@ -37,3 +37,17 @@ git push origin --delete <each old branch>          # first check: git rev-list 
 ```
 
 If the tag's build fails (Windows / macOS only, typically), fix on main and tell the owner to move the tag.
+
+10. **The owner's routine once the tag's build is green (UP, owner 2026-12-16) - tell him these two steps, in this
+    order, nothing else:**
+    1. **Publish the GitHub release** (the draft the build made). The build already attached every file and
+       `latest.json` (tools/make_latest_json.py: the four packages' names, sizes and sha256) - never write or edit
+       `latest.json` by hand. The app's online check reads `releases/latest/download/latest.json`, so a draft is never
+       offered; publishing is what offers the version online.
+    2. **Copy the new file(s) for his machines into the lab's updates folder** (the network share), as they are on the
+       release page - e.g. `SignalViewer-Setup-X.Y.Z.exe` (Windows installs), or the `-portable.zip` / `.7z` for portable
+       ones. Old files may stay: the app takes the highest version from the file names. No script, no manifest.
+
+    The build itself proves the update: each OS updates the built package to a copy of itself one version higher, and
+    on Windows the installer upgrades the installed app (build.yml, *Update test* steps). A red *Update test* is a
+    release blocker like any other test.
