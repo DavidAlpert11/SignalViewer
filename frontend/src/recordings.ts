@@ -42,7 +42,7 @@ export function joinName(names: string[]): string {
     while (i < p.length && i < n.length && p[i] === n[i]) i++;
     p = p.slice(0, i);
   }
-  p = p.replace(/[\s_.\-]+$/, "");
+  p = p.replace(/[\s_.-]+$/, "");
   return p.length >= 2 ? p : bare[0] || "recording";
 }
 

@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import type { UpdatesMode } from "../api";
 import { useT } from "../i18n";
 import { useApp } from "../store";
-import { answerQuestion } from "../updates";
+import { answerQuestion, useOnlineOff } from "../updates";
 import { useEscape } from "./Overlays";
-import { UpdateChoices, useOnlineOff } from "./UpdatesSection";
+import { UpdateChoices } from "./UpdatesSection";
 
 export default function UpdatesAskDialog() {
   const t = useT();

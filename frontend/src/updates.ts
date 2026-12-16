@@ -8,6 +8,15 @@ import { translate, type TKey } from "./i18n";
 import { useApp } from "./store";
 import { askBeforeEnding } from "./unsaved";
 
+/** Why online cannot be chosen here ("" = it can): SV_OFFLINE, or Settings ▸ Network's "Never use the network". */
+export function useOnlineOff(s: UpdatesState | null): "" | TKey {
+  const offlineOnly = useApp((x) => x.offlineOnly);
+  const offlineForced = useApp((x) => x.offlineForced);
+  if (offlineForced || s?.onlineReason === "offlineForced") return "upgOnlineOffForced";
+  if (offlineOnly || s?.onlineReason === "offlineOnly" || (s && !s.onlineAllowed)) return "upgOnlineOffOnly";
+  return "";
+}
+
 /** What the notice shows: a newer version and what is being done with it, or the message the last update left. */
 export type UpgNotice =
   | { step: "offer"; offer: UpdateOffer; note?: string }
