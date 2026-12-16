@@ -43,6 +43,8 @@ export async function moveRecording(recId: string, to: number) {
   const next = movedOrder(order, recId, to);
   if (next.join() === order.join()) return;
   // the order as it is now goes into the workspace first (no step of its own), so Undo comes back to it
+  // (the backend has that order already: not sent again, or that request could arrive after the next one's)
+  sent = JSON.stringify(order);
   if ((st.ws.recordingOrder ?? []).join() !== order.join()) useApp.setState({ ws: { ...st.ws, recordingOrder: order } });
   sent = JSON.stringify(next);
   let runs;

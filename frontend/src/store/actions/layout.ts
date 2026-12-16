@@ -106,6 +106,28 @@ export function layoutDrops(tab: Tab, rows: number, cols: number): number {
  *     nothing else moves.
  *  The sizes of the rows / columns that stay are kept when a line goes. Returns the new grid and the active cell. */
 export function gridWithout(tab: Tab, i: number): Pick<Tab, "rows" | "cols" | "plots" | "rowSizes" | "colSizes" | "active"> {
+  return collapsed(gridWithoutRaw(tab, i));
+}
+
+/** LY4: columns (rows) that every plot spans whole are one column (row): 1 x 2 with one plot across it is 1 x 1. */
+function collapsed(g: ReturnType<typeof gridWithoutRaw>): ReturnType<typeof gridWithoutRaw> {
+  const activeId = g.plots[g.active]?.id;
+  let out = g;
+  for (const dir of ["col", "row"] as const) {
+    const t = { ...out } as Tab;
+    const { cells } = gridCells(t);
+    const n = dir === "col" ? t.cols : t.rows;
+    if (n <= 1 || !cells.every((x) => (dir === "col" ? x.cs : x.rs) === n)) continue;
+    // the first cell of each row (column): an anchor, or a cell under a span the other way
+    const keep = dir === "col" ? t.plots.filter((_, k) => k % t.cols === 0) : t.plots.slice(0, t.cols);
+    const plots = keep.map((q) => { const p = { ...q }; delete p[dir === "col" ? "colSpan" : "rowSpan"]; return p; });
+    out = dir === "col" ? { ...out, cols: 1, plots, colSizes: undefined } : { ...out, rows: 1, plots, rowSizes: undefined };
+  }
+  if (out === g) return g;
+  return { ...out, active: Math.max(0, out.plots.findIndex((p) => p.id === activeId)) };
+}
+
+function gridWithoutRaw(tab: Tab, i: number): Pick<Tab, "rows" | "cols" | "plots" | "rowSizes" | "colSizes" | "active"> {
   const R = Math.max(1, tab.rows), C = Math.max(1, tab.cols), plots = tab.plots;
   const r0 = Math.floor(i / C), c0 = i % C;
   const cut = (s: number[] | undefined, n: number, k: number) => (s && s.length === n ? s.filter((_, j) => j !== k) : undefined);

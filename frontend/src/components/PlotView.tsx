@@ -689,8 +689,10 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         onDrop(e, edgeOf(e) ?? "y");
       }}
       onMouseDown={(e) => {
-        // LY4: a plain click in a plot lets the plot selection go (a click with Ctrl / Shift on a header makes it)
-        if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && useApp.getState().plotSel.length) useApp.setState({ plotSel: [] });
+        // LY4: a plain click in a plot lets the plot selection go (a click with Ctrl / Shift on a header makes it) -
+        // not the ⋯ button, whose menu then acts on the selected plots
+        if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && useApp.getState().plotSel.length
+          && !(e.target as HTMLElement).closest(".plot-more")) useApp.setState({ plotSel: [] });
         actions.setActivePlot(index);
       }}
       onMouseEnter={() => setInPlot(true)} onMouseLeave={() => setInPlot(false)}

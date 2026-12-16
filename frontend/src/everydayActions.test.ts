@@ -202,18 +202,28 @@ test("LY4.9 Take the whole row / column (empty plots there go), Back to one cell
   expect(tab().plots[1].rowSpan).toBe(2);
 });
 
-test("LY4.9 remove in a grid with a span: the neighbour takes the cell, else empty lines go", async () => {
+test("LY4.9 remove in a grid with a span: the neighbour takes the cell, else the cells are left empty", async () => {
+  const p = named(["A", "", "B", "C", "D", "E"]); p[0].colSpan = 2;
+  grid(2, 3, p);
+  actions.removePlot(idOf("C"));                       // D, beside it in its row, takes its cell
+  expect(tab().plots.map((x) => x.title)).toEqual(["A", "", "B", "D", "", "E"]);
+  expect([tab().plots[0].colSpan, tab().plots[3].colSpan]).toEqual([2, 2]);
+  actions.removePlot(idOf("D"));                       // two cells wide: nobody takes them, they are left empty
+  expect([tab().rows, tab().cols]).toEqual([2, 3]);
+  expect(tab().plots.map((x) => x.title)).toEqual(["A", "", "B", "", "", "E"]);
+  useApp.getState().undo();
+  expect(tab().plots.map((x) => x.title)).toEqual(["A", "", "B", "D", "", "E"]);
+});
+
+test("LY4.9 columns every plot spans whole become one: 2 x 2 with a row across, minus one of the other row -> 2 x 1", async () => {
   const p = named(["A", "", "C", "D"]); p[0].colSpan = 2;
   grid(2, 2, p);
-  actions.removePlot(idOf("C"));                       // D, beside it in its row, takes the row
-  expect(tab().plots.map((x) => x.title)).toEqual(["A", "", "D", ""]);
-  expect([tab().plots[0].colSpan, tab().plots[2].colSpan]).toEqual([2, 2]);
-  actions.removePlot(idOf("D"));                       // nobody beside it: its row is empty and goes
-  expect([tab().rows, tab().cols]).toEqual([1, 2]);
-  expect(tab().plots[0].title).toBe("A");
-  expect(tab().plots[0].colSpan).toBe(2);
-  useApp.getState().undo();
-  expect(tab().plots.map((x) => x.title)).toEqual(["A", "", "D", ""]);
+  actions.removePlot(idOf("C"));
+  expect([tab().rows, tab().cols]).toEqual([2, 1]);
+  expect(tab().plots.map((x) => x.title)).toEqual(["A", "D"]);
+  expect(tab().plots.map((x) => x.colSpan)).toEqual([undefined, undefined]);
+  actions.removePlot(idOf("D"));
+  expect([tab().rows, tab().cols, tab().plots[0].title]).toEqual([1, 1, "A"]);
 });
 
 test("LY4.9 a change of layout keeps a span that fits, shrinks one that does not; a column added inside a span widens it", async () => {
