@@ -6,7 +6,7 @@
    one file is made on the others) and Add a run with the same work. */
 import { api, type RunInfo, type SignalInfo } from "./api";
 import { translate } from "./i18n";
-import { newPlotSignal, useApp, type PlotSignal, type Workspace } from "./store";
+import { colorLines, newPlotSignal, useApp, type PlotSignal, type Workspace } from "./store";
 
 export const DERIVED = "derived";
 const runOf = (id: string) => id.slice(0, id.indexOf("/"));
@@ -162,15 +162,18 @@ function addBeside(beside: string, ids: string[]) {
     for (const t of ws.tabs) for (const p of t.plots) {
       if (!p.signals.some((s) => s.sig === beside)) continue;
       for (const id of ids) if (!p.signals.some((s) => s.sig === id)) p.signals.push(newSignalLike(p.signals.find((s) => s.sig === beside)!, id, ws));
+      colorLines(p, useApp.getState().runs, ws);
     }
     return ws;
   });
 }
 
-// the copy keeps how the original is drawn (width, axis, state lane...) but gets its own colour
+// the copy keeps how the original is drawn (width, axis, state lane...) but gets its own colour (MR1: the colour rule's -
+// call colorLines on the plot after adding it)
 export function newSignalLike(src: PlotSignal, id: string, ws: Workspace): PlotSignal {
   const fresh = newPlotSignal(id, ws);
-  return { ...src, sig: id, color: fresh.color, label: undefined };
+  const { colorSet: _c, autoStyle: _a, ...look } = src;
+  return { ...look, sig: id, color: fresh.color, label: undefined };
 }
 
 /** Q91: signals made from `from` together with another file whose intent is not recorded (made

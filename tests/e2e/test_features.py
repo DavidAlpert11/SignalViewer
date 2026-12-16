@@ -566,7 +566,7 @@ def test_S04_signal_properties(pg):
     pg.locator(".inspector .field", has_text="Scale").locator("input").fill("2"); pg.keyboard.press("Enter")
     pg.locator(".inspector .field", has_text="Time offset").locator("input").fill("1.5"); pg.keyboard.press("Enter")
     ps = S(pg, "s.ws.tabs[0].plots[0].signals[0]")
-    assert ps["scale"] == 2 and ps["tOffset"] == 1.5 and ps["color"] == "#D55E00"   # 26.U2: the 4th Okabe-Ito colour
+    assert ps["scale"] == 2 and ps["tOffset"] == 1.5 and ps["color"] == "#8E5CD9"   # MR1: the palette's 4th colour (purple)
 
 
 def test_S05_state_display(pg):

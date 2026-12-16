@@ -62,7 +62,7 @@ def test_style_a_group_from_its_menu(pg):
     pg.wait_for_selector(".sl-dialog", state="detached")
     sigs = pg.evaluate(SIGS)
     assert all(s["width"] == 3 and s.get("lineStyle") == "dot" for s in sigs)
-    assert len({s["color"] for s in sigs}) == min(n, 20)               # the palette: a colour each (20, then again)
+    assert len({s["color"] for s in sigs}) == min(n, 10)               # the palette: a colour each (MR1: 10, then again)
     assert pg.evaluate("window.__sv.state().past.length") == past + 1  # one Undo step
     assert "Styled" in pg.locator(".toast").last.inner_text()
     pg.locator(".toast").last.get_by_role("button", name="Undo").click()
@@ -77,8 +77,8 @@ def test_style_the_legend_selection(pg):
     chips.nth(0).click(); chips.nth(1).click(modifiers=["Control"])      # the batch section
     pg.locator(".inspector .batch-style").select_option("dashdot")
     pg.wait_for_function(f"{SIGS}.every(s => s.lineStyle === 'dashdot')")
-    pg.locator(".inspector .batch-colors button[aria-label='#009E73']").click()
-    pg.wait_for_function(f"{SIGS}.every(s => s.color === '#009E73')")
+    pg.locator(".inspector .batch-colors button[aria-label='#00936B']").click()
+    pg.wait_for_function(f"{SIGS}.every(s => s.color === '#00936B')")
     pg.locator(".inspector .batch-style-dlg").click()                    # the same dialog, on just these lines
     dlg = pg.locator(".sl-dialog")
     assert dlg.locator(".sl-scope").count() == 0

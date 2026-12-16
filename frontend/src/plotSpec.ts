@@ -92,6 +92,8 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
     signals: [...plot.signals.map((s) => ({
       // N3: the line's style as drawn (by hand, or a setpoint dashed by itself) - time plots only
       ...((plot.mode ?? "time") === "time" && lineLook(s, setpoints).dashed ? { style: lineLook(s, setpoints).style } : {}),
+      // MR2: the style says which signal (several recordings in the plot), not a limit line - the axis still names it
+      ...((plot.mode ?? "time") === "time" && lineLook(s, setpoints).dashed && !s.lineStyle && s.dash === undefined && !setpoints.has(s.sig) ? { styleAuto: true } : {}),
       id: s.sig, label: s.label || signalName(runs, s.sig), color: s.color, width: s.width,
       scale: s.scale, offset: s.offset, state: !!s.state, tOffset: s.tOffset ?? 0, limits: s.limits ?? null,
       ...(s.axis === "right" ? { axis: "right" } : {}),

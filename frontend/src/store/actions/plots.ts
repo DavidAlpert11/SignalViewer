@@ -1,28 +1,25 @@
 /* Signals and objects in plots: add, remove, move, style, plot modes. Workspace changes, through commit. */
 import { newMapFields } from "../../mapDefaults";
 import { translate } from "../../i18n";
-import { clone, MAX_PLOTS, TRACE_COLORS, newPlot, uid, type MapObject, type Plot, type PlotMode, type PlotSignal, type Tab } from "../model";
-import { activeTab, colorByFile, sameSignalKey, fileMark, emptyPlot, findPlot, fitLayout, forgetObjects, newPlotSignal, placePlot, signalName, tabFullMessage } from "../selectors";
+import { clone, MAX_PLOTS, newPlot, uid, type MapObject, type Plot, type PlotMode, type PlotSignal, type Tab, type Workspace } from "../model";
+import { activeTab, colorLines, emptyPlot, findPlot, fitLayout, forgetObjects, newPlotSignal, placePlot, signalName, tabFullMessage } from "../selectors";
 import { useApp } from "../state";
 import { plotSignalUnit } from "../../units";
 import { peersOf } from "../../peers";
-import { contrastColor, pairWithPlots } from "../../pairing";
+import { pairWithPlots } from "../../pairing";
 import { applyLook, type LineLook, type LineRef } from "../../styleLines";
 import { api } from "../../api";
 import { flatOnSharedAxis, rangeOf } from "../../flatLine";
 import { setpointPairs } from "../../desired";
 import { mapObjectsFor } from "../../mapObjects";
 
-/** T46 (owner): a signal joining the same-named signal of ANOTHER file in a plot is a comparison -
- *  that group is coloured by file, so "which line is which file" is the colour. */
-function sameNameByFile(plot: Plot, sig: string) {
-  const name = sameSignalKey(sig), rid = sig.split("/")[0];
-  if (plot.signals.some((s) => s.sig !== sig && sameSignalKey(s.sig) === name && s.sig.split("/")[0] !== rid)) {
-    // FR4: a colour set by hand (one the automatic palette would not give) stays when a namesake joins
-    const auto = new Set(TRACE_COLORS.map((c) => c.toUpperCase()));
-    colorByFile(plot, useApp.getState().runs, false, (s) => s.sig !== sig && !auto.has(s.color.toUpperCase()) && s.color.toUpperCase() !== fileMark(useApp.getState().runs, s.sig)?.color.toUpperCase());
-  }
+/** MR1 / MR2: THE colour rule (selectors.ts colorLines) on plots whose lines changed - inside the commit. */
+function recolor(ws: Workspace, ...plots: (Plot | undefined | null)[]) {
+  const runs = useApp.getState().runs;
+  for (const p of new Set(plots)) if (p) colorLines(p, runs, ws);
 }
+/** A patch that gives lines a colour: the colour was chosen (MR1 - the rule keeps it). */
+const chosen = (patch: Partial<PlotSignal>): Partial<PlotSignal> => (patch.color !== undefined && patch.colorSet === undefined ? { ...patch, colorSet: true } : patch);
 
 /** UR8: an offer about a line goes after 12 s (time to read it and choose), not before, never stays */
 const OFFER_MS = 12000;
@@ -104,7 +101,7 @@ export const plotActions = {
       if ((plot.mode === "xy" || plot.mode === "geo") && !plot.xSignal) { plot.xSignal = sig; return ws; }
       plot.signals.push(newPlotSignal(sig, ws));
       if (isDifferenceOf(sig, plot)) plot.signals[plot.signals.length - 1].axis = "right";
-      sameNameByFile(plot, sig);
+      recolor(ws, plot);
       target = plot.id;
       if (plotId) tab.active = tab.plots.findIndex((p) => p.id === plotId);
       return ws;
@@ -123,8 +120,10 @@ export const plotActions = {
       if (tab.plots.length >= MAX_PLOTS) { full = true; return ws; }
       const src = moveFrom ? tab.plots.find((p) => p.id === moveFrom)?.signals.find((x) => x.sig === sig) : undefined;
       const np: Plot = { id: uid("p"), title: "", signals: [src ? { ...src } : newPlotSignal(sig, ws)] };
-      if (moveFrom) { const from = tab.plots.find((p) => p.id === moveFrom); if (from) from.signals = from.signals.filter((x) => x.sig !== sig); }
+      const from = moveFrom ? tab.plots.find((p) => p.id === moveFrom) : undefined;
+      if (from) from.signals = from.signals.filter((x) => x.sig !== sig);
       tab.plots.splice(i + 1, 0, np);
+      recolor(ws, np, from);
       const n = tab.plots.length;
       if (n > tab.rows * tab.cols) {
         if (side === "right") { tab.cols += 1; tab.rows = Math.max(1, Math.ceil(n / tab.cols)); }
@@ -182,7 +181,8 @@ export const plotActions = {
       const tab = activeTab(ws);
       const plot = plotId ? tab.plots.find((p) => p.id === plotId) : tab.plots[tab.active];
       if (!plot) return ws;
-      for (const id of ids) if (!plot.signals.some((s) => s.sig === id)) { plot.signals.push(newPlotSignal(id, ws)); sameNameByFile(plot, id); }
+      for (const id of ids) if (!plot.signals.some((s) => s.sig === id)) plot.signals.push(newPlotSignal(id, ws));
+      recolor(ws, plot);
       return ws;
     });
   },
@@ -197,18 +197,18 @@ export const plotActions = {
     const label = (p: Plot) => p.title || (p.signals.find((s) => !s.state)?.sig ?? "").replace(/^[^/]*\//, "");
     const lines = pr.pairs.map(({ sig, plot }) => `${sig.slice(sig.indexOf("/") + 1)} → ${label(tab0.plots[plot])}`);
     let full = false;
-    const color = contrastColor(TRACE_COLORS, pr.pairs.flatMap(({ plot }) => tab0.plots[plot].signals.map((s) => s.color)));
     st.commit((ws) => {
       const tab = activeTab(ws);
       for (const { sig, plot } of pr.pairs) {
         const p = tab.plots[plot];
         if (!p || p.signals.some((s) => s.sig === sig)) continue;
-        p.signals.push({ ...newPlotSignal(sig, ws), color });
-        sameNameByFile(p, sig);
+        p.signals.push(newPlotSignal(sig, ws));
+        recolor(ws, p);
       }
       for (const id of pr.extra) {
         const np = newPlot();
         np.signals.push(newPlotSignal(id, ws));
+        recolor(ws, np);
         if (placePlot(tab, np) < 0) { full = true; break; }
       }
       return ws;
@@ -229,6 +229,7 @@ export const plotActions = {
       for (const id of ids) {
         const p = newPlot();
         p.signals.push(newPlotSignal(id, ws));
+        recolor(ws, p);
         const at = placePlot(tab, p);
         if (at < 0) { full = true; break; }
         tab.active = at;
@@ -250,6 +251,7 @@ export const plotActions = {
       const tab = activeTab(ws);
       const p = newPlot();
       p.signals.push(newPlotSignal(sig, ws));
+      recolor(ws, p);
       const at = placePlot(tab, p);
       if (at < 0) { full = true; return ws; }
       tab.active = at;
@@ -267,20 +269,14 @@ export const plotActions = {
       const tab = activeTab(ws);
       const p = newPlot();
       if (mode) p.mode = mode;          // TB6: a histogram of these, contours of these three (the list's menu, Ctrl+K)
-      for (const id of ids) { p.signals.push(newPlotSignal(id, ws)); sameNameByFile(p, id); }
+      for (const id of ids) p.signals.push(newPlotSignal(id, ws));
+      recolor(ws, p);
       const at = placePlot(tab, p);
       if (at < 0) { full = true; return ws; }
       tab.active = at;
       return ws;
     });
     if (full) tabFullMessage();
-  },
-  /** T46: every file signal of the plot in its file's colour (shades for several from one file). */
-  colorPlotByFile(plotId: string) {
-    useApp.getState().commit((ws) => {
-      ws.tabs.forEach((t) => t.plots.forEach((p) => { if (p.id === plotId) colorByFile(p, useApp.getState().runs, true); }));
-      return ws;
-    });
   },
   removeSignal(plotId: string, sig: string) {
     // with "Link plots" on, the same signal of the other files (by name; derived: peers.ts) leaves together
@@ -289,14 +285,15 @@ export const plotActions = {
     const peers = new Set(st0.linkRuns ? peersOf(st0.runs, sig) : []);
     const goes = (x: string) => x === sig || peers.has(x);
     useApp.getState().commit((ws) => {
-      ws.tabs.forEach((t) => t.plots.forEach((p) => { if (p.id === plotId) p.signals = p.signals.filter((s) => !goes(s.sig)); }));
+      ws.tabs.forEach((t) => t.plots.forEach((p) => { if (p.id === plotId) { p.signals = p.signals.filter((s) => !goes(s.sig)); recolor(ws, p); } }));
       return ws;
     });
     const sel = useApp.getState().selected;
     if (sel && sel.plotId === plotId && sel.sig === sig) useApp.getState().set({ selected: null });
   },
   /** One undoable step for several signals (batch edit). */
-  updateSignals(items: { plotId: string; sig: string }[], patch: Partial<PlotSignal>) {
+  updateSignals(items: { plotId: string; sig: string }[], patch0: Partial<PlotSignal>) {
+    const patch = chosen(patch0);
     useApp.getState().commit((ws) => {
       ws.tabs.forEach((t) => t.plots.forEach((p) => {
         p.signals = p.signals.map((s) => (items.some((i) => i.plotId === p.id && i.sig === s.sig) ? { ...s, ...patch } : s));
@@ -306,7 +303,11 @@ export const plotActions = {
   },
   removeSignals(items: { plotId: string; sig: string }[]) {
     useApp.getState().commit((ws) => {
-      ws.tabs.forEach((t) => t.plots.forEach((p) => { p.signals = p.signals.filter((s) => !items.some((i) => i.plotId === p.id && i.sig === s.sig)); }));
+      ws.tabs.forEach((t) => t.plots.forEach((p) => {
+        const n = p.signals.length;
+        p.signals = p.signals.filter((s) => !items.some((i) => i.plotId === p.id && i.sig === s.sig));
+        if (p.signals.length !== n) recolor(ws, p);
+      }));
       return ws;
     });
     useApp.setState({ multi: [], selected: null });
@@ -455,7 +456,7 @@ export const plotActions = {
         } else if (mode !== "xy" && mode !== "geo" && p.xSignal) {
           // only X-Y and Map have a separate X; leaving them puts it back as the first line (XYZ: the plot's
           // signals in threes are X, Y, Z - the X-Y / map X goes first)
-          if (!p.signals.some((x) => x.sig === p.xSignal)) p.signals.unshift(newPlotSignal(p.xSignal, ws));
+          if (!p.signals.some((x) => x.sig === p.xSignal)) { p.signals.unshift(newPlotSignal(p.xSignal, ws)); recolor(ws, p); }
           p.xSignal = null;
         }
       }));
@@ -469,15 +470,18 @@ export const plotActions = {
         if (p.id !== plotId) return;
         if (p.signals.some((s) => s.sig === sig)) return;
         if (p.signals.length) p.signals[0] = { ...p.signals[0], sig };
-        else p.signals.push(newPlotSignal(sig, ws));
+        else { p.signals.push(newPlotSignal(sig, ws)); recolor(ws, p); }
       }));
       return ws;
     });
   },
-  updateSignal(plotId: string, sig: string, patch: Partial<PlotSignal>) {
+  updateSignal(plotId: string, sig: string, patch0: Partial<PlotSignal>) {
+    const patch = chosen(patch0);
     useApp.getState().commit((ws) => {
       ws.tabs.forEach((t) => t.plots.forEach((p) => {
-        if (p.id === plotId) p.signals = p.signals.map((s) => (s.sig === sig ? { ...s, ...patch } : s));
+        if (p.id !== plotId) return;
+        p.signals = p.signals.map((s) => (s.sig === sig ? { ...s, ...patch } : s));
+        if (patch.colorSet === false) recolor(ws, p);         // the colour handed back to the rule
       }));
       return ws;
     });
@@ -493,6 +497,7 @@ export const plotActions = {
       const plot = plotId ? tab.plots.find((p) => p.id === plotId) : tab.plots[tab.active];
       if (!plot) return ws;
       for (const id of ids) if (!plot.signals.some((x) => x.sig === id)) plot.signals.push(newPlotSignal(id, ws));
+      recolor(ws, plot);
       return ws;
     });
   },
@@ -504,6 +509,7 @@ export const plotActions = {
       if (!src) return ws;
       const p = newPlot();
       p.signals.push({ ...src });
+      recolor(ws, p);
       const at = placePlot(tab, p);
       if (at < 0) { full = true; return ws; }
       tab.active = at;
@@ -536,6 +542,7 @@ export const plotActions = {
       if (src !== dst && dst.signals.some((s) => s.sig === sig)) return ws;
       const at = beforeSig ? dst.signals.findIndex((s) => s.sig === beforeSig) : -1;
       if (at >= 0) dst.signals.splice(at, 0, { ...item }); else dst.signals.push({ ...item });
+      recolor(ws, src, dst);
       return ws;
     });
   },
@@ -551,6 +558,7 @@ export const plotActions = {
         if (p.id !== plotId) return;
         p.mode = "xy"; p.xSignal = sig;
         p.signals = p.signals.filter((s) => s.sig !== sig);
+        recolor(ws, p);
       }));
       return ws;
     });
@@ -580,7 +588,9 @@ export const plotActions = {
   removeSignalRefs(match: (sig: string) => boolean) {
     useApp.getState().commit((ws) => {
       ws.tabs.forEach((t) => t.plots.forEach((p) => {
+        const n = p.signals.length;
         p.signals = p.signals.filter((s) => !match(s.sig));
+        if (p.signals.length !== n) recolor(ws, p);
         if (p.xSignal && match(p.xSignal)) p.xSignal = null;
         if (t.sharedStates) t.sharedStates = t.sharedStates.filter((x) => !match(x));
         // an object without its position goes; a lost optional signal just goes from it
@@ -722,7 +732,11 @@ export const plotActions = {
           const ps: Plot[] = list.slice(k * per, (k + 1) * per).map((x) => {
             const p: Plot = { id: uid("p"), title: x.title, signals: [], ...(x.mode ? { mode: x.mode } : {}), ...x.extra };
             if (x.ids.length > PLOT_SIGNALS) left.push(`${x.title} (${x.ids.length - PLOT_SIGNALS})`);
-            x.ids.slice(0, PLOT_SIGNALS).forEach((id, i) => p.signals.push({ ...newPlotSignal(id, ws), color: TRACE_COLORS[i % TRACE_COLORS.length], ...tb.look?.[id] }));
+            x.ids.slice(0, PLOT_SIGNALS).forEach((id) => {
+              const look = tb.look?.[id];       // a look's colour has a meaning (the object's): kept by the rule
+              p.signals.push(look ? { ...newPlotSignal(id, ws), ...look, ...(look.color ? { colorSet: true } : {}) } : newPlotSignal(id, ws));
+            });
+            recolor(ws, p);
             return p;
           });
           const tab: Tab = { id: uid("t"), name: k ? `${tb.name} (${k + 1})` : tb.name, rows: Math.ceil(ps.length / cols), cols, plots: ps, active: 0, linkX: true,
@@ -782,7 +796,8 @@ export const plotActions = {
     const st = useApp.getState();
     st.commit((ws) => {
       const p: Plot = { id: uid("p"), title, signals: [] };
-      ids.slice(0, 10).forEach((id, i) => p.signals.push({ ...newPlotSignal(id, ws), color: TRACE_COLORS[i % TRACE_COLORS.length] }));
+      ids.slice(0, 10).forEach((id) => p.signals.push(newPlotSignal(id, ws)));
+      recolor(ws, p);
       const tab: Tab = { id: uid("t"), name: title, rows: 1, cols: 1, plots: [p], active: 0, linkX: true };
       ws.tabs.push(tab);
       ws.activeTab = tab.id;

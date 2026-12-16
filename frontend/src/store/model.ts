@@ -19,8 +19,8 @@ export interface PlotSignal { sig: string; color: string; width: number; scale: 
   colorSet?: boolean;
   /** MR2: the style the colour rule gave (several recordings in one plot); `lineStyle` / `dash` by hand win */
   autoStyle?: LineStyle }  // state: drawn as state markers only (no line)
-export type LineStyle = "solid" | "dash" | "dot" | "dashdot";
-export const LINE_STYLES: LineStyle[] = ["solid", "dash", "dot", "dashdot"];
+export type LineStyle = "solid" | "dash" | "dot" | "dashdot" | "longdash";
+export const LINE_STYLES: LineStyle[] = ["solid", "dash", "dot", "dashdot", "longdash"];
 export type PlotMode = "time" | "xy" | "fft" | "geo" | "spec" | "3d" | "env" | "xyz" | "video" | "occ" | "step" | "hist" | "contour" | "att";   // N11 att: the objects' attitudes in one place   // TB3 hist: a histogram of each signal; TB4 contour: filled contours of the first three (X, Y, Z)   // step: 1.21 step response (PID Review)   // occ: a condition's stretches together (investigation step 3)   // env: Monte-Carlo envelope (T14); xyz: plain 3D (T17c); video: T15
 export interface Plot {
   id: string; title: string; signals: PlotSignal[];
@@ -299,16 +299,22 @@ export interface Condition {
   combine?: { op: "and" | "or"; ids: string[] };   // instead of text: these conditions together
 }
 
-/* 26.U2: the first eight are Okabe & Ito's colours for colour-blind readers (blue, orange, bluish green,
-   vermilion, sky blue, reddish purple, yellow, grey - told apart with any of the common colour vision
-   deficiencies), the next twelve their darker / lighter companions. Drawn through chartUtil.ink(), which
-   keeps each at 3:1 or more against the plot in either theme (yellow on white, grey on dark).
-   A1 (2026-11-14): orange moved from 2nd to 6th - the 2nd trace must not look like the amber cursor. */
+/* MR1 (2026-12-16): THE palette - the colour of a signal name (one recording in a plot) and of a recording (A, B, C...
+   in this fixed order, backend/app/store.py FILE_COLORS is the same list). Blue, vermilion, green, purple, sky blue,
+   amber, then deeper magenta, green, red and violet: checked with the dataviz validator on the light (#ffffff) and the
+   dark (#0b1016) plot - lightness band, chroma, colour-blind separation of neighbours (worst 8.1), normal vision
+   (worst 17.7), 3:1 against both backgrounds (no light yellow on white). tools/palette_picture.py draws it. */
 export const TRACE_COLORS = [
+  "#1F6FC5", "#D55E00", "#00936B", "#8E5CD9", "#3C9BD4", "#C98600", "#A03582", "#1C7142", "#BA2604", "#791AF9",
+];
+/* The palettes before MR1 (26.U2's Okabe & Ito line colours, T46's file colours): an old session's line in one of
+   these was coloured automatically, so the colour rule may still recolour it; any other colour was chosen by hand. */
+export const LEGACY_TRACE_COLORS = [
   "#0072B2", "#009E73", "#CC79A7", "#D55E00", "#56B4E9", "#E69F00", "#F0E442", "#7F7F7F",
   "#004C7A", "#A86F00", "#00694C", "#9A4200", "#2A86C0", "#9A4F7E",
   "#B0A500", "#4D4D4D", "#3399CC", "#FFB733", "#33CC99", "#FF7A33",
 ];
+export const LEGACY_FILE_COLORS = ["#3D8BFD", "#E5677A", "#2FBF9F", "#9B7BFF", "#7CC35A", "#F07B3F", "#4FC3E8", "#D08CE8", "#B8A33A", "#FF8FB1"];
 
 /** A deep copy (the workspace is plain data). */
 export const clone = <T,>(v: T): T => structuredClone(v);

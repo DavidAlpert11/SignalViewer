@@ -5,7 +5,8 @@ import { translate } from "../i18n";
 import { dataRuns, runLabels } from "../names";
 import { labelsOf } from "../values";
 import { withoutUnit } from "../units";
-import { MAX_PLOTS, TRACE_COLORS, type Plot, type PlotSignal, type Tab, type Workspace } from "./model";
+import { LEGACY_FILE_COLORS, LEGACY_TRACE_COLORS, MAX_PLOTS, TRACE_COLORS, type LineStyle, type Plot, type PlotSignal, type Tab, type Workspace } from "./model";
+import { listRecordings, recordingOf } from "../recordings";
 import { useApp } from "./state";
 import type { CursorState, PickerRequest, PlayMode, Range } from "./types";
 
@@ -114,8 +115,8 @@ export const sameSignalKey = (sig: string) => withoutUnit(sig.slice(sig.indexOf(
 /** Tags are shown only when they tell files apart: two or more data files open. */
 export const showFileTags = (runs: RunInfo[]) => dataRuns(runs).length > 1;
 
-/** A shade of a colour: k = 0 the colour, then darker / lighter in turn - several signals of one
- *  file in a plot coloured by file stay apart. */
+/** A shade of a colour (before MR2, several signals of one file in a plot coloured by file were shades of its colour):
+ *  kept only to know such a line in an old session as coloured automatically. */
 function shade(hex: string, k: number): string {
   if (!k) return hex;
   const n = parseInt(hex.slice(1), 16), step = 0.24 * Math.ceil(k / 2), to = k % 2 ? 0 : 255;
@@ -123,38 +124,160 @@ function shade(hex: string, k: number): string {
   return `#${ch(n >> 16)}${ch((n >> 8) & 255)}${ch(n & 255)}`.toUpperCase();
 }
 
-/** T46: colour signals by their file - all of the plot's file signals (`all`), or only the groups
- *  where the same signal name comes from two or more files (a comparison). Several names from one
- *  file get shades of its colour. Mutates the plot (call inside commit). */
+/** T46 (before MR1): colour signals by their file. Kept for templates.ts until W7 moves it to colorLines -
+ *  a new caller uses colorLines. Mutates the plot (call inside commit). */
 export function colorByFile(plot: Plot, runs: RunInfo[], all = false, keep: (s: PlotSignal) => boolean = () => false) {
   const nameOf = sameSignalKey;
   const files = new Map<string, Set<string>>();
   plot.signals.forEach((s) => { if (fileMark(runs, s.sig)) files.set(nameOf(s.sig), (files.get(nameOf(s.sig)) ?? new Set()).add(s.sig.split("/")[0])); });
   const chosen = plot.signals.filter((s) => !keep(s) && fileMark(runs, s.sig) && (all || (files.get(nameOf(s.sig))?.size ?? 0) >= 2));
-  const names = [...new Set(chosen.map((s) => nameOf(s.sig)))];      // the same shade for a name in every file
+  const names = [...new Set(chosen.map((s) => nameOf(s.sig)))];
   chosen.forEach((s) => { s.color = shade(fileMark(runs, s.sig)!.color, names.indexOf(nameOf(s.sig))); });
   return chosen.length;
 }
 
-/** MR1/MR2 (docs/dev/contracts_up_mr.md §2): THE colour rule for a plot's lines - call inside commit after adding or
- *  removing lines. Stage-0 stub (today's rule); W4 replaces the body, never the signature. */
-export function colorLines(plot: Plot, runs: RunInfo[], _ws: Workspace): boolean {
-  const auto = new Set(TRACE_COLORS.map((c) => c.toUpperCase()));
-  colorByFile(plot, runs, false, (s) => !!s.colorSet || (!auto.has(s.color.toUpperCase()) && s.color.toUpperCase() !== fileMark(runs, s.sig)?.color.toUpperCase()));
-  return false;
+/* ------------------------------------------------------------ MR1 / MR2: the colour rule */
+/** MR2: the styles of the names in a plot of several recordings, in the order the names came. Never "dash": it is
+ *  the setpoint's (desired.ts). */
+export const AUTO_STYLES: LineStyle[] = ["solid", "dot", "dashdot", "longdash"];
+
+/** Every colour an automatic rule ever gave (today's palette, the palettes before MR1, the old shades of a file's
+ *  colour, the open recordings' colours) - an old line in any other colour was chosen by hand. */
+let _autoCache: { key: string; set: Set<string> } = { key: "", set: new Set() };
+function autoColours(runs: RunInfo[]): Set<string> {
+  const key = runs.map((r) => r.color ?? "").join(",");
+  if (_autoCache.key === key && _autoCache.set.size) return _autoCache.set;
+  const set = new Set([...TRACE_COLORS, ...LEGACY_TRACE_COLORS, ...LEGACY_FILE_COLORS].map((c) => c.toUpperCase()));
+  for (const c of LEGACY_FILE_COLORS) for (let k = 1; k <= 12; k++) set.add(shade(c, k));
+  for (const r of runs) if (r.color) set.add(r.color.toUpperCase());
+  _autoCache = { key, set };
+  return set;
+}
+/** MR1: the line keeps its colour - chosen by hand or by a feature that gives it a meaning (`colorSet`); a line of an
+ *  old session (no `colorSet`) in a colour no automatic palette gives. */
+export function keepsColour(s: PlotSignal, runs: RunInfo[]): boolean {
+  if (s.colorSet !== undefined) return s.colorSet;
+  return !autoColours(runs).has((s.color ?? "").toUpperCase());
 }
 
-/** the width a new line gets; a dense line at this width is drawn on the canvas fast path (TimeChart) */
-export const DEFAULT_LINE_WIDTH = 1.5;
+/** MR1: the name -> colour map as it is, or (an old session without one) built from its plots as they are: each name
+ *  the colour it has in the first plot of one recording that shows it - so nothing changes colour on opening. */
+export function nameColorMap(ws: Workspace, runs: RunInfo[]): Record<string, string> {
+  if (ws.nameColors) return ws.nameColors;
+  const map: Record<string, string> = {};
+  for (const t of ws.tabs) for (const p of t.plots) {
+    const lines = p.signals.filter((s) => !s.state);
+    if (new Set(lines.map((s) => recordingOf(runs, s.sig)).filter((r) => r)).size > 1) continue;
+    for (const s of lines) { const k = sameSignalKey(s.sig); if (!(k in map) && s.color) map[k] = s.color; }
+  }
+  return map;
+}
+/** The next colour of the palette for a new name: in the palette's order, skipping colours the plot already shows. */
+function nextNameColour(map: Record<string, string>, taken: Set<string>): string {
+  const n = Object.keys(map).length;
+  for (let k = 0; k < TRACE_COLORS.length; k++) {
+    const c = TRACE_COLORS[(n + k) % TRACE_COLORS.length];
+    if (!taken.has(c.toUpperCase())) return c;
+  }
+  return TRACE_COLORS[n % TRACE_COLORS.length];
+}
+/** MR1: the colour a signal's name has (or would take now) - what a new line starts with. */
+export function nameColour(ws: Workspace, sig: string): string {
+  const map = nameColorMap(ws, useApp.getState().runs);
+  return map[sameSignalKey(sig)] ?? nextNameColour(map, new Set());
+}
+
+/* Lines made by styledSignal and not yet through colorLines: a plot whose every line is new (a template's, a new
+   plot's) did not change rule - no notice. */
+const freshLines = new WeakSet<PlotSignal>();
+
+/** MR1/MR2 (docs/dev/contracts_up_mr.md §2): THE colour rule for a plot's lines - call inside commit after adding or
+ *  removing lines. Lines of ONE recording: the colour of their name (ws.nameColors, a new name takes the next palette
+ *  colour). TWO OR MORE recordings: the recording's colour, and a style by name (AUTO_STYLES). A chosen colour
+ *  (keepsColour) and a style by hand stay. Returns true when the plot changed rule (it then says so, with Undo). */
+export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean {
+  const lines = plot.signals.filter((s) => !s.state);
+  const old = lines.filter((s) => !freshLines.has(s));
+  lines.forEach((s) => freshLines.delete(s));
+  const recs = listRecordings(runs);
+  const recOf = new Map(lines.map((s) => [s.sig, recordingOf(runs, s.sig)]));
+  const inPlot = new Set([...recOf.values()].filter((r): r is string => !!r));
+  const byRec = inPlot.size >= 2;
+  const wasByRec = old.some((s) => s.autoStyle !== undefined);
+  // a name seen for the first time takes the next colour, in a plot of several recordings too (MR1: "from any recording")
+  const map = { ...nameColorMap(ws, runs) };
+  const given = new Set(lines.filter((s) => keepsColour(s, runs)).map((s) => s.color.toUpperCase()));
+  for (const s of lines) {
+    const k = sameSignalKey(s.sig);
+    if (!(k in map)) map[k] = nextNameColour(map, given);
+    given.add(map[k].toUpperCase());
+  }
+  ws.nameColors = map;
+  if (byRec) {
+    const names: string[] = [];
+    for (const s of lines) { const k = sameSignalKey(s.sig); if (!names.includes(k)) names.push(k); }
+    const order = recs.filter((r) => inPlot.has(r.id));
+    for (const s of lines) {
+      s.autoStyle = AUTO_STYLES[names.indexOf(sameSignalKey(s.sig)) % AUTO_STYLES.length];
+      const rid = recOf.get(s.sig);
+      if (!rid || keepsColour(s, runs)) continue;
+      const rec = order.find((r) => r.id === rid);
+      s.color = rec?.color || TRACE_COLORS[Math.max(0, order.findIndex((r) => r.id === rid)) % TRACE_COLORS.length];
+    }
+  } else {
+    for (const s of lines) {
+      delete s.autoStyle;
+      if (!keepsColour(s, runs)) s.color = map[sameSignalKey(s.sig)];
+    }
+  }
+  const changed = old.length > 0 && byRec !== wasByRec;
+  if (changed) setTimeout(() => {          // after the commit: the notice's Undo undoes it
+    const st = useApp.getState();
+    st.toast({ kind: "info", key: "mrc-rule", text: translate(st.lang, byRec ? "mrcByRecording" : "mrcByName"), undoesWs: true, plots: true, ms: 7000,
+      action: { label: translate(st.lang, "undo"), run: () => useApp.getState().undo() } });
+  }, 0);
+  return changed;
+}
+
+/** MR3: how the plot draws a line beyond its own style (UI only): a recording whose colour an earlier recording in
+ *  the plot already has (more recordings than colours) is drawn wider or thinner; with *Highlight one recording*, the
+ *  chosen one is drawn wider and the others thin and grey (`grey`). Null: as it is. */
+export function recordingLook(plot: Plot, runs: RunInfo[], highlight: string | null | undefined, grey: string): Map<string, { color?: string; widthMul: number }> | null {
+  const lines = plot.signals.filter((s) => !s.state);
+  const order = listRecordings(runs).filter((r) => lines.some((s) => recordingOf(runs, s.sig) === r.id));
+  if (order.length < 2) return null;
+  const out = new Map<string, { color?: string; widthMul: number }>();
+  const seen = new Map<string, number>();
+  const mul = new Map<string, number>();
+  for (const r of order) {
+    const c = r.color.toUpperCase(), n = seen.get(c) ?? 0;
+    seen.set(c, n + 1);
+    mul.set(r.id, [1, 1.8, 0.6][n % 3]);
+  }
+  const hl = highlight && order.some((r) => r.id === highlight) ? highlight : null;
+  for (const s of lines) {
+    const rid = recordingOf(runs, s.sig);
+    if (!rid) continue;
+    if (hl) out.set(s.sig, rid === hl ? { widthMul: 1.6 } : { color: grey, widthMul: 0.5 });
+    else if ((mul.get(rid) ?? 1) !== 1) out.set(s.sig, { widthMul: mul.get(rid)! });
+  }
+  return out.size ? out : null;
+}
+
+/** the width a new line gets (MR4: 2); a dense line at this width or less is drawn on the canvas fast path (TimeChart) */
+export const DEFAULT_LINE_WIDTH = 2;
 /** N3: a new line as the Settings say (default width and style) - the one place a PlotSignal is made. */
 export function styledSignal(sig: string, color: string, extra: Partial<PlotSignal> = {}): PlotSignal {
   const st = useApp.getState();
   const w = Number.isFinite(st.lineWidth) ? st.lineWidth : DEFAULT_LINE_WIDTH;
-  return { sig, color, width: w, scale: 1, offset: 0, ...(st.lineStyle && st.lineStyle !== "solid" ? { lineStyle: st.lineStyle } : {}), ...extra };
+  const ps: PlotSignal = { sig, color, width: w, scale: 1, offset: 0, ...(st.lineStyle && st.lineStyle !== "solid" ? { lineStyle: st.lineStyle } : {}), ...extra };
+  freshLines.add(ps);
+  return ps;
 }
 
+/** A new line of a plot: its name's colour (MR1). Call colorLines on the plot after adding it. */
 export function newPlotSignal(sig: string, ws: Workspace): PlotSignal {
-  const ps: PlotSignal = styledSignal(sig, nextColor(ws));
+  const ps: PlotSignal = styledSignal(sig, nameColour(ws, sig));
   if (alwaysState(ws, sig)) ps.state = true;
   return ps;
 }
@@ -184,11 +307,12 @@ export function tabBandLanes(globalStates: string[] | undefined, tab: Tab): stri
   return tab.plots.filter(onTimeAxis).length >= 2 ? lanes : [];
 }
 
+/** The least used palette colour - for map / 3D objects (not lines: their colour is colorLines'). */
 export function nextColor(ws: Workspace): string {
   return colorAllocator(ws)();
 }
 
-/** Colours for several signals made in one go, before they are in the workspace (F13: a template's
+/** (Before MR1, kept for templates.ts until W7 moves it to colorLines.) Colours for several signals made in one go, before they are in the workspace (F13: a template's
  *  plots are built first and added after - nextColor alone saw the same counts every time and gave
  *  every signal the same colour). Each call returns the least used colour, counting what it gave. */
 export function colorAllocator(ws: Workspace): () => string {

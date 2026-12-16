@@ -3,7 +3,7 @@ import type { en } from "../plots";
 
 export const he: typeof en = {
   // N3: line styles and the defaults for new lines
-  lineStyle_solid: "רציף", lineStyle_dash: "מקווקו", lineStyle_dot: "מנוקד", lineStyle_dashdot: "קו-נקודה",
+  lineStyle_solid: "רציף", lineStyle_dash: "מקווקו", lineStyle_dot: "מנוקד", lineStyle_dashdot: "קו-נקודה", lineStyle_longdash: "קו ארוך",
   setLines: "קווים חדשים", setLinesHint: "העובי והסגנון של כל קו שיתווסף מעכשיו (קווים שכבר מצוירים נשארים כמו שהם - ⋯ של הגרפים ← עיצוב מחדש של כל הקווים נותן להם אותם).",
   setLineWidth: "עובי", setLineStyle: "סגנון",
   setLinesApply: "עיצוב מחדש של כל הקווים", setLinesApplyHint: "לתת לכל קו בגרפים הפתוחים את העובי והסגנון של הגדרות ← קווים חדשים", setLinesApplied: "{n} קווים עוצבו מחדש.", setLinesNone: "אין קווים לעצב.",
@@ -286,4 +286,12 @@ export const he: typeof en = {
   plotCaption: "כיתוב לדוח…",
   plotCaptionLabel: "כיתוב (מתחת לאיור בדוח PDF, ‏Word ו-HTML)",
   plotCaptionNote: "הדוח ממספר את האיורים (איור 1, איור 2…) ומסמן את ציר הערכים ביחידה של הסיגנלים.",
+  // W4 (MR)
+  mrcByRecording: "צבע לפי הקלטה: לכל הקלטה צבע משלה, לכל סיגנל סגנון קו משלו",
+  mrcByName: "צבע לפי סיגנל: שוב הקלטה אחת בגרף",
+  mrcAutoColour: "אוטומטי",
+  mrcAutoColourHint: "חזרה לצבע האוטומטי: הצבע של שם הסיגנל, או של ההקלטה שלו כשהגרף מציג כמה הקלטות",
+  mrcHighlight: "הדגשת הקלטה אחת",
+  mrcHighlightNone: "בלי - כל הקלטה בצבע שלה",
+  mrcEnvelope: "מעטפת ההקלטות",
 };

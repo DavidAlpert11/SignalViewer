@@ -9,7 +9,8 @@
    computes every value on all the data (backend/svcore/docfields.py) and draws the page / PDF / Word
    (backend/app/reportdoc.py). What cannot be found is said in place, never left out without a word. */
 import { dropPrompts, stripMdComments } from "./editText";
-import { actions, activeTab, signalName, TRACE_COLORS, useApp, type ReportMeta, type Tab, type Workspace } from "./store";
+import { actions, activeTab, clone, colorLines, DEFAULT_LINE_WIDTH, nameColour, signalName, styledSignal, useApp, type PlotSignal, type ReportMeta, type Tab, type Workspace } from "./store";
+import { lineLook, setpointsIn } from "./desired";
 import { translate, type TKey } from "./i18n";
 import { pagePlot, pagePlots, plotSpec } from "./plotSpec";
 import { resolveFormula } from "./formulaRefs";
@@ -241,8 +242,17 @@ function plotRefItem(body: string, opts: string[], raw: string, lang: Lang): Doc
   }
   const st = useApp.getState();
   const isState = (id: string) => !!st.runs.flatMap((r) => r.signals).find((s) => s.id === id)?.labels;
-  const lines = (xy ? ids.slice(1) : ids).map((id, k) => ({ id, label: signalName(st.runs, id), color: TRACE_COLORS[k % TRACE_COLORS.length],
-    width: 1.5, scale: 1, offset: 0, state: isState(id), tOffset: 0 }));
+  // MR1: each line as the tab draws it (its colour, width and style there); a signal on no plot as the colour rule gives it
+  const ys = xy ? ids.slice(1) : ids;
+  const shownAs = (id: string): PlotSignal | undefined => [activeTab(st.ws), ...st.ws.tabs].flatMap((tb) => tb.plots).flatMap((p) => p.signals).find((s) => s.sig === id && !s.state);
+  const ruled = { id: "", title: "", signals: ys.map((id) => styledSignal(id, nameColour(st.ws, id))) };
+  colorLines(ruled, st.runs, clone(st.ws));
+  const sp = setpointsIn(ruled.signals);
+  const lines = ys.map((id, k) => {
+    const s = shownAs(id) ?? ruled.signals[k], lk = lineLook(s, sp);
+    return { id, label: signalName(st.runs, id), color: s.color, width: s.width ?? DEFAULT_LINE_WIDTH, scale: 1, offset: 0, state: isState(id), tOffset: 0,
+      ...(lk.dashed && !xy ? { style: lk.style } : {}) };
+  });
   const title = (xy ? ids.slice(1) : ids).map((id) => signalName(st.runs, id, false)).filter((v, i, a) => a.indexOf(v) === i).join(", ");
   const plot = { title, caption: "", mode: xy ? "xy" : "time", range, signals: lines,
     ...(xy ? { xSignal: ids[0], xLabel: signalName(st.runs, ids[0], false) } : {}) };

@@ -1,7 +1,7 @@
 /* Tabs and the plot grid: add / close / move tabs, layout, linked axes, sizes. Through commit. */
 import { translate } from "../../i18n";
 import { MAX_PLOTS, clone, newPlot, newTab, uid, type Plot, type Tab, type Workspace } from "../model";
-import { activeTab, plotHasContent, rangeKey } from "../selectors";
+import { activeTab, colorLines, plotHasContent, rangeKey } from "../selectors";
 import { useApp } from "../state";
 import { viewActions } from "./view";
 
@@ -96,6 +96,7 @@ export const layoutActions = {
       const src = findPlotIn(ws, plotId)!, dst = findPlotIn(ws, targetPlotId)!;
       const p = src.tab.plots[src.i], q = dst.tab.plots[dst.i];
       for (const s of p.signals) if (!q.signals.some((x) => x.sig === s.sig && !!x.state === !!s.state)) q.signals.push(clone(s));
+      colorLines(q, useApp.getState().runs, ws);      // MR2: lines of another recording - coloured by recording
       if (p.objects?.length) {
         q.objects ??= [];
         for (const o of p.objects) if (!q.objects.some((x) => x.lat === o.lat && x.lon === o.lon)) q.objects.push({ ...clone(o), id: q.objects.some((x) => x.id === o.id) ? uid("o") : o.id });

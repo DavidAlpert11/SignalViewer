@@ -76,7 +76,7 @@ def _f(v):
 # the app's state colours (frontend/src/values.ts) - a state's code picks its colour
 STATE_LIGHT = ["#4C78A8", "#F58518", "#54A24B", "#B279A2", "#E45756", "#72B7B2", "#9D755D", "#EECA3B", "#FF9DA6", "#79706E", "#3189AE", "#A0CBE8"]
 STATE_DARK = ["#5B8FD0", "#F59A3D", "#62B85A", "#C08CC0", "#EA6B6A", "#7FCAC4", "#B08A70", "#E6C547", "#FFA8B2", "#9A918E", "#3E9CC4", "#A9D1EE"]
-LINE_STYLES = {"solid": "-", "dash": "--", "dot": ":", "dashdot": "-."}   # N3: the app's line styles in matplotlib
+LINE_STYLES = {"solid": "-", "dash": "--", "dot": ":", "dashdot": "-.", "longdash": (0, (8, 2.5))}   # N3 / MR2: the app's line styles in matplotlib
 
 
 def y_label(signals: List[Dict]) -> str:
@@ -86,7 +86,8 @@ def y_label(signals: List[Dict]) -> str:
     from svcore.naming import without_unit
     lines = [x for x in signals if not x.get("state") and x.get("name")]
     # a limit / reference line drawn dashed or dotted (a report part's) names nothing on the axis - the legend says it
-    lines = [x for x in lines if x.get("style") not in ("dash", "dot")] or lines
+    # (MR2: not a signal's style by name in a plot of several recordings - "styleAuto")
+    lines = [x for x in lines if x.get("styleAuto") or x.get("style") not in ("dash", "dot")] or lines
     if not lines:
         return ""
     units = {unit_of(x["name"]) for x in lines}
@@ -143,7 +144,8 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
             t = np.asarray(t, dtype=np.float64) + t_off
         ys = np.asarray(y, dtype=np.float64) * scale + offset if (scale != 1 or offset != 0) else y
         sig = {"label": s.get("label") or sid.split("/", 1)[-1], "name": sid.split("/", 1)[-1], "color": s.get("color", "#3D8BFD"),
-               "width": s.get("width", 1.5), "state": bool(s.get("state")), "style": s.get("style")}
+               "width": s.get("width", 1.5), "state": bool(s.get("state")), "style": s.get("style"),
+               **({"styleAuto": True} if s.get("styleAuto") else {})}
         if s.get("axis") == "right" and mode == "time" and not s.get("state"):
             sig["axis"] = "right"                    # T47: the plot's second value axis
         labels = store.labels(sid) if hasattr(store, "labels") and not sid.startswith("derived/") else None

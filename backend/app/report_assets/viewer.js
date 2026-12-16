@@ -192,8 +192,10 @@
       });
       ctx.restore();
     };
+    var DASH = { dash: [6, 4], dot: [1.5, 3], dashdot: [6, 3, 1.5, 3], longdash: [12, 4] };   // the app's (desired.ts)
     var series = [{}].concat(spec.signals.map(function (s, k) {
       var o = { stroke: s.color, width: s.width || 1.5, points: { show: false }, show: !self.hidden[k] && !laneOf(s), label: s.label };
+      if (spec.mode === "time" && DASH[s.style]) o.dash = DASH[s.style].map(function (d) { return d * (devicePixelRatio || 1); });   // N3 / MR2: the style as drawn in the app
       if (spec.mode === "xy") o.paths = orderedLines;
       else if (s.state) o.paths = uPlot.paths.stepped({ align: 1 });
       if (spec.mode === "time" && s.axis === "right") o.scale = "y2";   // T47: the second value axis
