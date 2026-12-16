@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+- **Ctrl+K finds what you want to do, in English or Hebrew** ("difference", "remove line", "rename file"). Commands
+  come before signals, and a command that is not ready yet is shown greyed with what it needs.
+- **With two or more lines selected, the plot bar shows** "N lines selected · A − B · Operations ▾".
+- **Help ▸ *How do I…?*** has about thirty tasks, each with *Do it*. **Help ▸ *What's new*** opens once after an
+  update, also without the internet.
+- **Greyed menu rows say why.** A short tip appears once after a first step (Settings ▸ *Show the tips again*). The
+  keyboard shortcuts have a filter and the user guide has a search.
 - **Fixed: a Sweeps decision page could take the whole app down** on a busy machine (its theme was set before the
   page was ready).
 - **The top row fits at narrow windows** with the version shown: below 1366 px the logo stays and the name beside it
