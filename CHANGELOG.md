@@ -2,6 +2,18 @@
 
 ## Next – unreleased
 
+- **Vectors and attitudes.** Select 3 / 4 / 9 signals (a vector, a quaternion, a rotation matrix - recognised from
+  their names, or defined once) and right-click for dot and cross products, the angle between, the error vector,
+  along / across, a unit vector, and conversions between Euler angles (any order), quaternion, rotation matrix and
+  rotation vector. Everything is also in Create signals ▸ *Vectors and attitudes*.
+- **Compare attitudes** through the quaternion error: an error angle, a rotation vector, the Euler differences and
+  both Euler sets, in a new tab. Gimbal lock is marked as a condition; a quaternion or matrix that is not a proper
+  rotation is said and corrected.
+- **Two signals: *Delay and correlation*** ("B follows A by 0.18 s (r = 0.93)", *Shift B by it*, *Copy*) and
+  ***Frequency response A → B*** (gain, phase and coherence on log frequency, in a new tab and in reports).
+- **New formula functions**: `shift`, `unwrap`, `demean`, `detrend`, `bandpass`, `movmin` / `movmax` / `movstd`,
+  `deadband`, `ratelimit`, `hyst`, `zcr`, `envelope`, `hypot`, `norm3`, `dot`, `angle3`, `cross_x` / `_y` / `_z`,
+  `quat_norm`, `quat_angle`; the most used ones are also One-signal operations.
 - **The span between the cursors does more.** Its menu offers the spectrum and histogram of the plot's lines, X-Y of
   two picked lines, step-response numbers, *Zoom to the span* and *Compare the recordings here*; the signal list has
   *Spectrum of this signal*.
