@@ -50,9 +50,13 @@ DERIVED_ID = "derived"
 WIDE = 300          # files with more signals than this skip per-signal work at load
 
 
-# T46: file colours. RV10 (review §4.5): A and B far apart - blue and rose (B was teal-green, hard to tell from the
-# blue at line width where the runs overlap); the greens after them. A file's chosen colour is kept as it was.
-FILE_COLORS = ["#3D8BFD", "#E5677A", "#2FBF9F", "#9B7BFF", "#7CC35A", "#F07B3F", "#4FC3E8", "#D08CE8", "#B8A33A", "#FF8FB1"]
+# MR1 (2026-12-16): the recordings' colours, in this FIXED order (A the first, B the second... - not "the least used"):
+# the first recording is always the same colour. The same palette as the lines' (frontend store/model.ts TRACE_COLORS):
+# blue, vermilion, green, purple, sky blue, amber, then deeper magenta, green, red and violet - checked for the light
+# and the dark plot and for colour blindness (tools/palette_picture.py draws it). A recording's chosen colour is kept.
+FILE_COLORS = ["#1F6FC5", "#D55E00", "#00936B", "#8E5CD9", "#3C9BD4", "#C98600", "#A03582", "#1C7142", "#BA2604", "#791AF9"]
+# T46 / RV10's colours before MR1: an old session's recording in one of them keeps it (restore passes it back as chosen)
+LEGACY_FILE_COLORS = ["#3D8BFD", "#E5677A", "#2FBF9F", "#9B7BFF", "#7CC35A", "#F07B3F", "#4FC3E8", "#D08CE8", "#B8A33A", "#FF8FB1"]
 MAX_TAG = 4
 
 
@@ -65,6 +69,12 @@ def _tags():
         a, b = divmod(n, 26)
         yield letters[a % 26] + letters[b]
         n += 1
+
+
+def _tags_upto(n: int):
+    """The first n tags in order (A, B, ... Z, AA...)."""
+    it = _tags()
+    return [next(it) for _ in range(n)]
 
 
 AUTO_NAME_MAX = 48     # CC20: a derived signal named by its formula - at most this many characters
@@ -357,17 +367,23 @@ class Store:
             return lr, True
 
     def mark(self, run_id: str) -> Dict[str, str]:
-        """The file's colour and tag: the first free tag (A..Z, then AA...) and the least used
-        colour of the open files."""
+        """The recording's colour and tag (MR1): the first free tag (A..Z, then AA...) and the colour of that place in
+        the fixed order. A joined recording (RG) takes its first file's tag and colour; files inside a joined recording
+        do not use up a place (its first file's place is the recording's)."""
         with self._lock:
             m = self.marks.get(run_id)
-            if m is None:
-                live = [self.marks[i] for i in self.order if i in self.marks and i in self.runs]
-                tags = {x["tag"] for x in live}
-                tag = next(t for t in _tags() if t not in tags)
-                used = {c: sum(1 for x in live if x["color"].upper() == c) for c in FILE_COLORS}
-                color = min(FILE_COLORS, key=lambda c: (used[c], FILE_COLORS.index(c)))
-                m = self.marks[run_id] = {"tag": tag, "color": color}
+            if m is not None:
+                return m
+            g = self.groups.get(run_id)
+            if g and g["members"]:
+                return dict(self.mark(g["members"][0]))      # follows its first file (a colour chosen there too)
+            in_group = {x for gid, d in self.groups.items() if gid in self.runs for x in d["members"][1:]}
+            live = [self.marks[i] for i in self.order if i in self.marks and i in self.runs and i not in in_group]
+            tags = {x["tag"] for x in live}
+            places = list(_tags_upto(len(tags) + 1))
+            tag = next(t for t in places if t not in tags)
+            color = FILE_COLORS[places.index(tag) % len(FILE_COLORS)]
+            m = self.marks[run_id] = {"tag": tag, "color": color}
             return m
 
     def set_mark(self, run_id: str, tag: Optional[str] = None, color: Optional[str] = None) -> None:
