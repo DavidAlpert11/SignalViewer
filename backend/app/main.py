@@ -46,6 +46,7 @@ from app.routes import (
     sweeps_templates,
     system,
     templates,
+    updates,
     video,
 )
 
@@ -190,6 +191,7 @@ app.include_router(session.router)
 app.include_router(video.router)
 app.include_router(objects.router)
 app.include_router(render.router)     # AG10
+app.include_router(updates.router)    # UP2
 
 # =============================================================================
 # STATIC UI

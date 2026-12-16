@@ -324,6 +324,7 @@ def main():
     # Browser mode: the page pings the server; when no tab has been open for a while the
     # server exits, so no invisible process is left behind (the .exe has no console).
     from app import main as app_main
+    from app import updates as app_updates
     app_main.WATCHDOG["enabled"] = True
     if not opened:
         webbrowser.open(url)
@@ -334,6 +335,9 @@ def main():
             never_opened = app_main.WATCHDOG["last"] is None and time.time() - started > 120
             if (app_main.idle_too_long() or never_opened) and not server.should_exit:
                 print("No open browser tab - stopping.", flush=True)
+                server.should_exit = True
+            if app_updates.QUIT.is_set() and not server.should_exit:     # UP2: an update closes the app
+                print("Closing for the update.", flush=True)
                 server.should_exit = True
     except KeyboardInterrupt:
         server.should_exit = True

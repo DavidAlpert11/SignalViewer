@@ -1,0 +1,385 @@
+"""UP1: the updates module - install kind, versions from file names, the folder scan ("complete" files only),
+latest.json, both sources with their order, timeouts and gating (docs/dev/contracts_up_mr.md §1)."""
+import io
+import os
+import sys
+import threading
+import time
+import zipfile
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from app import prefs, tiles, updates  # noqa: E402
+sys.path.insert(0, os.path.dirname(__file__))
+from fake_updates import FakeRelease  # noqa: E402
+
+KEYS = ("updatesMode", "updatesFolder", "updatesAsked", "updatesSkip", "offlineOnly")
+
+
+def zip_bytes(n: int = 3) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for i in range(n):
+            z.writestr("SignalViewer/f%d.txt" % i, "x" * 100)
+    return buf.getvalue()
+
+
+@pytest.fixture(autouse=True)
+def clean(monkeypatch):
+    prefs.update_ui_settings({k: None for k in KEYS})
+    for v in ("SV_UPDATES_URL", "SV_UPDATES_DIR", "SV_NO_UPDATES", "SV_UPDATES_NO_APPLY", "SV_LAB_DIR"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setenv("SV_UPDATES_SETTLE", "0")
+    monkeypatch.setenv("SV_UPDATES_KIND", "windows-x64-portable")
+    monkeypatch.setattr(updates, "__version__", "1.57.0")
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+    tiles._policy_cache.clear()
+    updates._last = None
+    updates._fetched.clear()
+    updates.QUIT.clear()
+    yield
+    prefs.update_ui_settings({k: None for k in KEYS})
+    tiles._policy_cache.clear()
+
+
+@pytest.fixture
+def online(monkeypatch):
+    monkeypatch.delenv("SV_OFFLINE", raising=False)
+    tiles._policy_cache.clear()
+    fake = FakeRelease()
+    monkeypatch.setenv("SV_UPDATES_URL", fake.url)
+    yield fake
+    fake.close()
+
+
+# ------------------------------------------------------------------ versions and names
+
+def test_versions_compare_as_numbers():
+    assert updates.version_tuple("1.10.0") == (1, 10, 0)
+    assert updates.newer("1.10.0", "1.9.0") and not updates.newer("1.9.0", "1.10.0")
+    assert not updates.newer("1.57.0", "1.57.0")
+    assert updates.version_tuple("1.58") is None and updates.version_tuple("1.58.0-beta") is None
+    assert not updates.newer("dev", "1.0.0")
+
+
+@pytest.mark.parametrize("kind,name,version", [
+    ("windows-x64-installer", "SignalViewer-Setup-1.58.0.exe", "1.58.0"),
+    ("windows-x64-installer", "signalviewer-setup-1.58.0.EXE", "1.58.0"),
+    ("windows-x64-portable", "SignalViewer-1.58.0-Windows-x64-portable.zip", "1.58.0"),
+    ("windows-x64-portable", "SignalViewer-1.58.0-Windows-x64-portable.7z", None),       # .zip only (contract note 1)
+    ("windows-x64-portable", "SignalViewer-Setup-1.58.0.exe", None),
+    ("linux-x64-portable", "SignalViewer-1.58.0-Linux-x64-portable.7z", "1.58.0"),
+    ("linux-x64-portable", "SignalViewer-1.58.0-macOS-arm64-portable.7z", None),
+    ("macos-arm64-portable", "SignalViewer-1.58.0-macOS-arm64-portable.7z", "1.58.0"),
+    ("pip", "SignalViewer-Setup-1.60.1.exe", "1.60.1"),
+    ("pip", "SignalViewer-1.60.1-Linux-x64-portable.7z", "1.60.1"),
+    ("source", "SignalViewer-Setup-1.58.0.exe", None),
+    ("unknown", "SignalViewer-Setup-1.58.0.exe", None),
+    ("windows-x64-installer", "SignalViewer-Setup-1.58.exe", None),
+    ("windows-x64-installer", "SignalViewer-Setup-1.58.0.exe.part", None),
+])
+def test_version_from_file_name(kind, name, version):
+    assert updates.version_of(kind, name) == version
+
+
+def _tree(tmp_path, files):
+    for f in files:
+        p = tmp_path / f
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"")
+    return tmp_path
+
+
+@pytest.mark.parametrize("frozen,platform,files,run_dir,kind", [
+    (True, "win32", ["inst/SignalViewer.exe", "inst/unins000.exe"], "x", "windows-x64-installer"),
+    (True, "win32", ["inst/SignalViewer.exe"], "x", "unknown"),
+    (False, "win32", ["pkg/runtime/python.exe", "pkg/app/run.py"], "pkg/app", "windows-x64-portable"),
+    (True, "linux", ["inst/SignalViewer"], "x", "linux-x64-portable"),
+    (True, "darwin", ["inst/SignalViewer"], "x", "macos-arm64-portable"),
+    (False, "linux", ["site/app/__init__.py"], "site", "pip"),
+    (False, "linux", ["src/run.py"], "src", "source"),
+])
+def test_install_kind(tmp_path, monkeypatch, frozen, platform, files, run_dir, kind):
+    _tree(tmp_path, files)
+    monkeypatch.setattr(sys, "frozen", frozen, raising=False)
+    monkeypatch.setattr(sys, "platform", platform)
+    exe = "SignalViewer.exe" if platform == "win32" else "SignalViewer"
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "inst" / exe))
+    monkeypatch.setattr(prefs, "_RUN_DIR", str(tmp_path / run_dir))
+    assert updates._detect_kind() == kind
+    if kind == "windows-x64-portable":
+        assert updates.app_dir(kind) == str(tmp_path / "pkg")
+    elif kind.endswith("-installer") or kind.endswith("-portable"):
+        assert updates.app_dir(kind) == str(tmp_path / "inst")
+
+
+def test_kind_env_overrides():
+    assert updates.install_kind() == "windows-x64-portable"
+
+
+# ------------------------------------------------------------------ the folder
+
+def test_folder_highest_complete_newer(tmp_path):
+    (tmp_path / "SignalViewer-1.56.0-Windows-x64-portable.zip").write_bytes(zip_bytes())
+    (tmp_path / "SignalViewer-1.58.0-Windows-x64-portable.zip").write_bytes(zip_bytes())
+    (tmp_path / "SignalViewer-1.60.0-Windows-x64-portable.zip").write_bytes(zip_bytes(5))
+    (tmp_path / "SignalViewer-Setup-1.70.0.exe").write_bytes(b"MZ" + b"\0" * 100)      # another kind
+    (tmp_path / "notes.txt").write_bytes(b"hello")
+    o, why = updates.scan_folder(str(tmp_path), "windows-x64-portable", "1.57.0", settle=0)
+    assert why == "ok" and o["version"] == "1.60.0" and o["source"] == "folder"
+    assert o["size"] == len(zip_bytes(5)) and not o["required"]
+
+
+def test_folder_nothing_newer(tmp_path):
+    (tmp_path / "SignalViewer-1.57.0-Windows-x64-portable.zip").write_bytes(zip_bytes())
+    assert updates.scan_folder(str(tmp_path), "windows-x64-portable", "1.57.0", settle=0) == (None, "no newer file")
+    assert updates.scan_folder("", "windows-x64-portable", settle=0) == (None, "no folder set")
+    assert updates.scan_folder(str(tmp_path / "gone"), "windows-x64-portable", settle=0)[1] == "folder not found"
+
+
+def test_folder_broken_archive_falls_back(tmp_path):
+    good = zip_bytes()
+    (tmp_path / "SignalViewer-1.58.0-Windows-x64-portable.zip").write_bytes(good)
+    (tmp_path / "SignalViewer-1.59.0-Windows-x64-portable.zip").write_bytes(good[: len(good) // 2])   # cut short
+    o, _ = updates.scan_folder(str(tmp_path), "windows-x64-portable", "1.57.0", settle=0)
+    assert o["version"] == "1.58.0"
+
+
+def test_folder_half_copied_not_offered(tmp_path):
+    p = tmp_path / "SignalViewer-Setup-1.58.0.exe"
+    p.write_bytes(b"MZ" + b"\0" * 1000)
+    stop = threading.Event()
+
+    def grow():                          # still being copied: the size changes during the settle wait
+        while not stop.is_set():
+            with open(p, "ab") as f:
+                f.write(b"\0" * 100)
+            time.sleep(0.05)
+    t = threading.Thread(target=grow)
+    t.start()
+    try:
+        o, why = updates.scan_folder(str(tmp_path), "windows-x64-installer", "1.57.0", settle=0.4)
+    finally:
+        stop.set()
+        t.join()
+    assert o is None and why == "no complete newer file"
+    o, why = updates.scan_folder(str(tmp_path), "windows-x64-installer", "1.57.0", settle=0.2)
+    assert o and o["version"] == "1.58.0"
+
+
+def test_folder_exe_must_be_a_program(tmp_path):
+    (tmp_path / "SignalViewer-Setup-1.58.0.exe").write_bytes(b"not a program")
+    assert updates.scan_folder(str(tmp_path), "windows-x64-installer", "1.57.0", settle=0)[0] is None
+
+
+def test_folder_7z(tmp_path):
+    py7zr = pytest.importorskip("py7zr")
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.txt").write_bytes(b"a" * 100)
+    folder = tmp_path / "share"
+    folder.mkdir()
+    good = folder / "SignalViewer-1.58.0-Linux-x64-portable.7z"
+    with py7zr.SevenZipFile(good, "w") as a:
+        a.writeall(str(src), "SignalViewer")
+    (folder / "SignalViewer-1.59.0-Linux-x64-portable.7z").write_bytes(good.read_bytes()[:20])
+    o, _ = updates.scan_folder(str(folder), "linux-x64-portable", "1.57.0", settle=0)
+    assert o["version"] == "1.58.0"
+
+
+def test_folder_pip_takes_any_name(tmp_path):
+    (tmp_path / "SignalViewer-1.59.0-macOS-arm64-portable.7z").write_bytes(b"whatever")
+    o, _ = updates.scan_folder(str(tmp_path), "pip", "1.57.0", settle=0)
+    assert o["version"] == "1.59.0"
+
+
+# ------------------------------------------------------------------ latest.json
+
+SHA = "ab" * 32
+
+
+def test_latest_json_parsed():
+    data = {"version": "1.58.0", "required": True, "notes": "https://github.com/x", "extra": 1,
+            "packages": {"windows-x64-portable": {"file": "SignalViewer-1.58.0-Windows-x64-portable.zip",
+                                                  "sha256": SHA, "size": 123}}}
+    o = updates.parse_latest(data, "windows-x64-portable", "https://github.com/a/b/releases/latest/download/latest.json")
+    assert o["version"] == "1.58.0" and o["required"] is True and o["size"] == 123 and o["sha256"] == SHA
+    assert o["url"] == "https://github.com/a/b/releases/latest/download/SignalViewer-1.58.0-Windows-x64-portable.zip"
+    assert updates.parse_latest({"version": "1.58.0"}, "pip", "https://x/latest.json")["file"] == ""
+
+
+@pytest.mark.parametrize("data,why", [
+    ([], "not an object"),
+    ({"packages": {}}, "missing version"),
+    ({"version": "1.58"}, "missing version"),
+    ({"version": "1.58.0"}, "missing packages"),
+    ({"version": "1.58.0", "packages": {}}, "no package"),
+    ({"version": "1.58.0", "packages": {"windows-x64-portable": {"file": "../x.zip", "sha256": SHA, "size": 1}}}, "missing file"),
+    ({"version": "1.58.0", "packages": {"windows-x64-portable": {"file": "SignalViewer-1.58.0-Windows-x64-portable.zip", "size": 1}}}, "missing sha256"),
+    ({"version": "1.58.0", "packages": {"windows-x64-portable": {"file": "SignalViewer-1.58.0-Windows-x64-portable.zip", "sha256": SHA}}}, "missing size"),
+    ({"version": "1.58.0", "packages": {"windows-x64-portable": {"file": "evil.zip", "sha256": SHA, "size": 1}}}, "is not a"),
+])
+def test_latest_json_broken(data, why):
+    with pytest.raises(ValueError, match=why):
+        updates.parse_latest(data, "windows-x64-portable", "https://x/latest.json")
+
+
+# ------------------------------------------------------------------ the check: both sources, order, gating
+
+ZIP = "SignalViewer-%s-Windows-x64-portable.zip"
+
+
+def _folder(tmp_path, *versions):
+    d = tmp_path / "share"
+    d.mkdir(exist_ok=True)
+    for v in versions:
+        (d / (ZIP % v)).write_bytes(zip_bytes())
+    prefs.update_ui_settings({"updatesFolder": str(d)})
+    return d
+
+
+def test_check_folder_higher_than_online(tmp_path, online):
+    _folder(tmp_path, "1.60.0")
+    online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes())
+    prefs.update_ui_settings({"updatesMode": "folder+online"})
+    r = updates.check()
+    assert r["offer"]["version"] == "1.60.0" and r["offer"]["source"] == "folder"
+    assert r["why"] == {"folder": "ok", "online": "ok"}
+
+
+def test_check_online_higher_than_folder(tmp_path, online):
+    _folder(tmp_path, "1.58.0")
+    online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes(), required=True)
+    prefs.update_ui_settings({"updatesMode": "folder+online"})
+    o = updates.check()["offer"]
+    assert o["version"] == "1.59.0" and o["source"] == "online" and o["required"] is True
+    assert o["notes"].startswith("https://") and "url" not in o and "sha256" not in o
+
+
+def test_check_broken_latest_json(tmp_path, online):
+    _folder(tmp_path, "1.58.0")
+    online.latest = b"{not json"
+    prefs.update_ui_settings({"updatesMode": "folder+online"})
+    r = updates.check()
+    assert r["offer"]["version"] == "1.58.0" and r["why"]["online"].startswith("latest.json")
+    online.latest = {"version": "oops"}
+    assert updates.check()["why"]["online"] == "latest.json: missing version"
+
+
+def test_check_online_timeout(tmp_path, online, monkeypatch):
+    monkeypatch.setattr(updates, "TIMEOUT", 0.5)
+    _folder(tmp_path, "1.58.0")
+    online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes())
+    online.delay = 3.0
+    prefs.update_ui_settings({"updatesMode": "folder+online"})
+    t0 = time.monotonic()
+    r = updates.check()
+    assert time.monotonic() - t0 < 2.5
+    assert r["offer"]["version"] == "1.58.0" and r["why"]["online"] == "timeout"
+
+
+def test_online_not_asked_unless_chosen(tmp_path, online):
+    _folder(tmp_path)
+    online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes())
+    r = updates.check()                 # default mode: the folder only
+    assert r["offer"] is None and r["why"]["online"] == "not chosen" and not online.calls
+
+
+def test_online_gated_by_sv_offline(tmp_path, online, monkeypatch):
+    monkeypatch.setenv("SV_OFFLINE", "1")
+    prefs.update_ui_settings({"updatesMode": "folder+online"})
+    online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes())
+    r = updates.check()
+    assert r["offer"] is None and r["why"]["online"] == "offline" and not online.calls
+    s = updates.state()
+    assert not s["onlineAllowed"] and s["onlineReason"] == "offlineForced"
+
+
+def test_online_gated_by_offline_only(tmp_path, online):
+    prefs.update_ui_settings({"updatesMode": "folder+online", "offlineOnly": True})
+    tiles._policy_cache.clear()
+    online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes())
+    assert updates.check()["why"]["online"] == "offline" and not online.calls
+    s = updates.state()
+    assert not s["onlineAllowed"] and s["onlineReason"] == "offlineOnly"
+
+
+def test_no_updates_env_and_kinds(tmp_path, monkeypatch):
+    _folder(tmp_path, "1.60.0")
+    monkeypatch.setenv("SV_NO_UPDATES", "1")
+    assert updates.check()["offer"] is None
+    s = updates.state()
+    assert s["noUpdates"] and s["noUpdatesReason"] == "env"
+    monkeypatch.delenv("SV_NO_UPDATES")
+    for kind in ("source", "unknown"):
+        monkeypatch.setenv("SV_UPDATES_KIND", kind)
+        assert updates.check()["offer"] is None and updates.state()["noUpdatesReason"] == kind
+
+
+def test_mode_off(tmp_path):
+    _folder(tmp_path, "1.60.0")
+    prefs.update_ui_settings({"updatesMode": "off"})
+    assert updates.check() == {"offer": None, "why": {"folder": "off", "online": "off"}}
+
+
+def test_skipped_version_only_when_manual(tmp_path):
+    _folder(tmp_path, "1.60.0")
+    updates.skip("1.60.0")
+    assert updates.check()["offer"] is None
+    o = updates.check(manual=True)["offer"]
+    assert o["version"] == "1.60.0" and o["skipped"] is True
+    _folder(tmp_path, "1.61.0")         # a newer one than the skipped is offered again
+    assert updates.check()["offer"]["version"] == "1.61.0"
+
+
+def test_pip_offer_has_the_command(tmp_path, monkeypatch):
+    monkeypatch.setenv("SV_UPDATES_KIND", "pip")
+    _folder(tmp_path, "1.60.0")
+    o = updates.check()["offer"]
+    assert o["version"] == "1.60.0" and o["pipCommand"].startswith("pip install -U signalviewer")
+
+
+# ------------------------------------------------------------------ the suggested folder and settings
+
+def test_suggested_folder_order(tmp_path, monkeypatch):
+    monkeypatch.setenv("SV_UPDATES_KIND", "windows-x64-installer")
+    app = tmp_path / "app"
+    app.mkdir()
+    monkeypatch.setattr(sys, "executable", str(app / "SignalViewer.exe"))
+    lab = tmp_path / "lab"
+    (lab / "updates").mkdir(parents=True)
+    monkeypatch.setenv("SV_LAB_DIR", str(lab))
+    assert updates.suggested_folder() == str(lab / "updates")
+    monkeypatch.setenv("SV_UPDATES_DIR", str(tmp_path / "env"))
+    assert updates.suggested_folder() == str(tmp_path / "env")
+    src = tmp_path / "share"
+    src.mkdir()
+    (app / "install.ini").write_bytes(("[Install]\r\nSource=%s\r\n" % src).encode())
+    assert updates.suggested_folder() == str(tmp_path / "env")      # the Setup's folder holds no package any more
+    (src / "SignalViewer-Setup-1.57.0.exe").write_bytes(b"MZ")
+    assert updates.suggested_folder() == str(src)
+    assert updates.settings()["folder"] == str(src)                  # nothing saved yet: the suggestion
+    updates.save_settings(folder="")
+    assert updates.settings()["folder"] == ""                         # empty is a choice
+
+
+def test_settings_validation_and_defaults():
+    assert updates.settings()["mode"] == "folder"
+    with pytest.raises(ValueError):
+        updates.save_settings(mode="always")
+    updates.save_settings(mode="folder+online", asked=True)
+    s = updates.state()
+    assert s["settings"]["mode"] == "folder+online" and s["asked"] is True
+    prefs.update_ui_settings({"updatesMode": "nonsense"})             # a hand-edited file: the default
+    assert updates.settings()["mode"] == "folder"
+
+
+def test_restart_flags_keep_options_not_paths():
+    assert updates.option_flags(["--browser", "C:/x/run.csv", "--port", "8765", "--safe-graphics"]) == \
+        ["--browser", "--port", "8765", "--safe-graphics"]
+    cmd = updates.restart_cmd("windows-x64-portable", "D")
+    assert cmd[:2] == [os.path.join("D", "runtime", "pythonw.exe"), os.path.join("D", "app", "run.py")]
+    assert updates.restart_cmd("linux-x64-portable", "D")[0] == os.path.join("D", "SignalViewer")
+    assert updates.restart_cmd("windows-x64-installer", "D")[0] == os.path.join("D", "SignalViewer.exe")
