@@ -152,6 +152,11 @@ def test_mr3_eight_recordings_and_highlight_one(pg):
     pg.locator(".menu.ctx button", has_text="Highlight one recording").hover()
     pg.locator(".menu.ctx button", has_text="None").click()
     pg.wait_for_function("Object.keys(window.__sv.state().highlightRec).length === 0")
+    # also from the legend's right-click on a line (MRi)
+    pg.locator(".plot").first.locator(".chip").nth(4).click(button="right")
+    pg.locator(".menu.ctx button", has_text="Highlight one recording").hover()
+    pg.locator(".menu.ctx button", has_text=f"{tag_c} · ").first.click()
+    pg.wait_for_function(f"Object.values(window.__sv.state().highlightRec)[0] === '{rid}'")
 
 
 def test_mr4_a_new_line_is_two_wide_and_drawn_so(pg):
