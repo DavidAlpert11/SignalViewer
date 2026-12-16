@@ -312,4 +312,10 @@ export const he: typeof en = {
   ly4Instead: "{b} במקום {a}",
   ly4InsteadDone: "{b} במקום {a}: {n} קווים",
   ly4InsteadKept: "סיגנלים ש-{b} אין לו: {k} - נשארים של {a}.",
+  ly4Span: "גודל ברשת",
+  ly4SpanRow: "תפיסת כל השורה",
+  ly4SpanCol: "תפיסת כל העמודה",
+  ly4SpanOne: "חזרה לתא אחד",
+  ly4SpanWhyNot: "גרפים אחרים עם סיגנלים בדרך - צריך להזיז או להסיר אותם קודם",
+  ly4LayoutPlots: "{n} גרפים",
 };

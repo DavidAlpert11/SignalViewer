@@ -407,8 +407,9 @@ DOC_CSS = """
 .doc{max-width:960px}
 .stw{white-space:nowrap}
 .pgrid{display:grid;gap:14px 18px;align-items:start;margin-inline:calc(50% - min(740px, 50vw - 24px))}
-.pgrid>section.plot{min-width:0}.pgrid table{font-size:12px;display:block;overflow-x:auto}
-@media (max-width:900px){.pgrid{grid-template-columns:minmax(0,1fr)!important;margin-inline:0}}
+.pgrid>section.plot,.pgrid>.pcell{min-width:0}.pgrid table{font-size:12px;display:block;overflow-x:auto}
+.pgrid>.pcell{grid-row:var(--gr,auto);grid-column:var(--gc,auto)}
+@media (max-width:900px){.pgrid{grid-template-columns:minmax(0,1fr)!important;margin-inline:0}.pgrid>.pcell{grid-row:auto;grid-column:auto}}
 @media print{.pgrid{margin-inline:0}}
 .sec-ctl{display:flex;gap:8px;justify-content:flex-end;margin:4px 0 -4px}
 .sec-ctl button{font:inherit;font-size:12.5px;padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
@@ -636,7 +637,54 @@ def _grid_html(grid, parts: List[str]) -> str:
     sizes = grid.get("colSizes")
     sizes = [float(x) for x in sizes] if isinstance(sizes, list) and len(sizes) == cols and all(isinstance(x, (int, float)) and x > 0 for x in sizes) else [1.0] * cols
     tpl = " ".join("minmax(0,%.3gfr)" % x for x in sizes)
+    places = _grid_places(grid, cols, len(parts))
+    if places:                                   # LY4: a plot over several cells takes them on the page too
+        parts = ['<div class="pcell" style="--gr:%d / span %d;--gc:%d / span %d">%s</div>' % (r + 1, rs, c + 1, cs, x)
+                 for (r, c, rs, cs), x in zip(places, parts)]
     return '<div class="pgrid pgrid%d" style="grid-template-columns:%s">%s</div>' % (cols, tpl, "".join(parts))
+
+
+def _grid_places(grid, cols: int, n: int) -> Optional[List[Tuple[int, int, int, int]]]:
+    """LY4: (row, column, row span, column span) of each plot of a tab's grid when one of them spans cells, else None."""
+    spans, cells = grid.get("spans"), grid.get("cells")
+    if not isinstance(spans, list) or not isinstance(cells, list) or len(spans) != n or len(cells) != n:
+        return None
+    try:
+        out = [(int(k) // cols, int(k) % cols, max(1, int(sp[0])), max(1, min(cols - int(k) % cols, int(sp[1])))) for k, sp in zip(cells, spans)]
+    except (TypeError, ValueError, IndexError):
+        return None
+    return out if any(rs > 1 or cs > 1 for _, _, rs, cs in out) else None
+
+
+def _paper_wide(it: dict, shown: List[dict]) -> List[bool]:
+    """LY4: which plots of a tab go on paper alone in their row - those that span two columns or more."""
+    g = it.get("grid") if isinstance(it.get("grid"), dict) else {}
+    data = it.get("data") or []
+    places = _grid_places(g, max(1, int(g.get("cols") or 1)) if g else 1, len(data)) if g else None
+    if not places:
+        return [False] * len(shown)
+    wide = {id(p): cs > 1 for p, (_, _, _, cs) in zip(data, places)}
+    return [wide.get(id(p), False) for p in shown]
+
+
+def _paper_rows(it: dict, shown: List[dict]) -> List[List[dict]]:
+    """RP5 / LY4: the plots of a tab on paper - two a row, a plot that spans columns alone in its row."""
+    rows: List[List[dict]] = []
+    cur: List[dict] = []
+    for p, wide in zip(shown, _paper_wide(it, shown)):
+        if wide:
+            if cur:
+                rows.append(cur)
+                cur = []
+            rows.append([p])
+            continue
+        cur.append(p)
+        if len(cur) == 2:
+            rows.append(cur)
+            cur = []
+    if cur:
+        rows.append(cur)
+    return rows
 
 
 def _item_html(it: dict, S: Dict, theme: str, plots_out: List[dict]) -> str:
@@ -1061,8 +1109,8 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
                 elif it.get("kind") == "plots":
                     shown = [p for p in it.get("data") or [] if p["signals"] or p.get("env") is not None or p.get("geo_png")]
                     if _paper_pairs(it) and len(shown) > 1:
-                        for j in range(0, len(shown), 2):
-                            plot_row(shown[j:j + 2], it.get("table") or "")
+                        for row in _paper_rows(it, shown):      # LY4: a spanning plot alone in its row
+                            plot_row(row, it.get("table") or "")
                         continue
                     for p in shown:
                         plot(p, it.get("table") or "")
@@ -1209,17 +1257,24 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
                     for r in par.runs:
                         r.font.size = Pt(9)
 
-    def pair_rows(ps: List[dict], with_table: str):
-        """RP5: a tab's grid as a table of two pictures a row, then each plot's numbers"""
+    _wide_ids: Dict[int, bool] = {}       # LY4: the plots of the tab being written that span columns
+
+    def pair_rows(rows_of: List[List[dict]], with_table: str):
+        """RP5: a tab's grid as a table of two pictures a row, then each plot's numbers (LY4: a plot that spans columns
+        takes its row's two cells)"""
         grid = doc.add_table(rows=0, cols=2)
-        for j in range(0, len(ps), 2):
+        ps = [p for row in rows_of for p in row]
+        for row in rows_of:
             cells = grid.add_row().cells
-            for c, p in zip(cells, ps[j:j + 2]):
+            wide = len(row) == 1 and bool(_wide_ids.get(id(row[0])))
+            if wide:
+                cells = [cells[0].merge(cells[1])]
+            for c, p in zip(cells, row):
                 head = c.paragraphs[0]; head.add_run(p["title"] or S["plot"]).bold = True
                 rtlize(head, p["title"] or "")
                 png = base64.b64decode(p["geo_png"]) if p.get("geo_png") else \
-                    R.figure_bytes(R.render_figure(p, "light", size=(6, 3.8), dpi=170), "png")
-                c.add_paragraph().add_run().add_picture(io.BytesIO(png), width=Inches(3.05))
+                    R.figure_bytes(R.render_figure(p, "light", size=(9, 3.6) if wide else (6, 3.8), dpi=170), "png")
+                c.add_paragraph().add_run().add_picture(io.BytesIO(png), width=Inches(6.2 if wide else 3.05))
                 if p.get("caption"):
                     rtlize(c.add_paragraph(p["caption"]), p["caption"])
         for p in ps:
@@ -1240,7 +1295,9 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
                 elif it.get("kind") == "plots":
                     shown = [p for p in it.get("data") or [] if p["signals"] or p.get("env") is not None or p.get("geo_png")]
                     if _paper_pairs(it) and len(shown) > 1:
-                        pair_rows(shown, it.get("table") or "")
+                        _wide_ids.clear()
+                        _wide_ids.update({id(p): w for p, w in zip(shown, _paper_wide(it, shown))})
+                        pair_rows(_paper_rows(it, shown), it.get("table") or "")
                         continue
                     for p in shown:
                         rtlize(doc.add_heading(p["title"] or S["plot"], 3), p["title"] or "")

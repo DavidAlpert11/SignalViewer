@@ -312,4 +312,10 @@ export const en = {
   ly4Instead: "{b} instead of {a}",
   ly4InsteadDone: "{b} instead of {a}: {n} lines",
   ly4InsteadKept: "{k} signals {b} does not have stay {a}'s.",
+  ly4Span: "Size in the grid",
+  ly4SpanRow: "Take the whole row",
+  ly4SpanCol: "Take the whole column",
+  ly4SpanOne: "Back to one cell",
+  ly4SpanWhyNot: "Other plots with signals are in the way - move or remove them first",
+  ly4LayoutPlots: "{n} plots",
 };

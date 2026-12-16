@@ -164,3 +164,88 @@ test("LY4.8 a recording moved first: the backend's new marks, the plots recolour
   expect(tab().plots[0].signals.map((s) => s.color)).toEqual([A, B]);
   spy.mockRestore();
 });
+
+/* ---- 9: a plot over a whole row or column --------------------------------------------------------- */
+
+const named = (cells: string[]) => cells.map((c) => (c && c === c.toUpperCase() ? plotOf(c, ["a/x"]) : { ...newPlot(), title: c }));
+
+test("LY4.9 gridCells: a span shows over blank cells only - never hides a plot", async () => {
+  const { gridCells } = await import("./store");
+  const ps = named(["A", "", "C", "D"]);
+  ps[0].colSpan = 2;
+  expect(gridCells({ rows: 2, cols: 2, plots: ps }).cells.map((x) => [x.i, x.rs, x.cs])).toEqual([[0, 1, 2], [2, 1, 1], [3, 1, 1]]);
+  ps[1] = plotOf("B", ["a/x"]);                       // a plot in the covered cell: the span is not drawn
+  expect(gridCells({ rows: 2, cols: 2, plots: ps }).cells.length).toBe(4);
+  const old = named(["A", "B"]);                      // an old session: no spans - every plot its cell
+  expect(gridCells({ rows: 1, cols: 2, plots: old }).cells.map((x) => x.i)).toEqual([0, 1]);
+});
+
+test("LY4.9 Take the whole row / column (empty plots there go), Back to one cell; one Undo each", async () => {
+  const { canSpan } = await import("./store/actions/layout");
+  grid(2, 2, named(["A", "b", "C", "D"]));
+  expect(canSpan(tab(), 0, "row")).toBe(true);
+  expect(canSpan(tab(), 0, "col")).toBe(false);       // C has lines
+  expect(actions.spanPlot(idOf("A"), "row")).toBe(true);
+  expect(tab().plots[0].colSpan).toBe(2);
+  expect(tab().plots[1].title).toBe("");             // the empty plot "b" went
+  expect(canSpan(tab(), 0, "one")).toBe(true);
+  actions.spanPlot(idOf("A"), "one");
+  expect(tab().plots[0].colSpan).toBeUndefined();
+  useApp.getState().undo(); useApp.getState().undo();
+  expect(tab().plots.map((p) => p.title)).toEqual(["A", "b", "C", "D"]);
+  grid(2, 2, named(["A", "B", "c", "D"]));
+  actions.spanPlot(idOf("D"), "col");                 // D (bottom right) over the right column: its cell is the top one?
+  expect(canSpan(tab(), 1, "col")).toBe(false);
+  grid(2, 2, named(["A", "b", "C", "D"]));
+  actions.spanPlot(idOf("D"), "col");
+  expect(tab().plots[1].title).toBe("D");
+  expect(tab().plots[1].rowSpan).toBe(2);
+});
+
+test("LY4.9 remove in a grid with a span: the neighbour takes the cell, else empty lines go", async () => {
+  const p = named(["A", "", "C", "D"]); p[0].colSpan = 2;
+  grid(2, 2, p);
+  actions.removePlot(idOf("C"));                       // D, beside it in its row, takes the row
+  expect(tab().plots.map((x) => x.title)).toEqual(["A", "", "D", ""]);
+  expect([tab().plots[0].colSpan, tab().plots[2].colSpan]).toEqual([2, 2]);
+  actions.removePlot(idOf("D"));                       // nobody beside it: its row is empty and goes
+  expect([tab().rows, tab().cols]).toEqual([1, 2]);
+  expect(tab().plots[0].title).toBe("A");
+  expect(tab().plots[0].colSpan).toBe(2);
+  useApp.getState().undo();
+  expect(tab().plots.map((x) => x.title)).toEqual(["A", "", "D", ""]);
+});
+
+test("LY4.9 a change of layout keeps a span that fits, shrinks one that does not; a column added inside a span widens it", async () => {
+  const { remapGrid } = await import("./store/actions/layout");
+  const p = named(["A", "", "C", "D"]); p[0].colSpan = 2;
+  const kept = remapGrid(p, 2, 2, 3, 2).plots;
+  expect(kept[0].colSpan).toBe(2);
+  const shrunk = remapGrid(p, 2, 2, 2, 1).plots;
+  expect(shrunk[0].colSpan).toBeUndefined();
+  expect(shrunk.map((x) => x.title)).toEqual(["A", "C"]);   // D found no cell: dropped and counted
+  grid(2, 2, structuredClone(p));
+  actions.addPlotNextTo(idOf("C"), "beside");
+  expect([tab().rows, tab().cols]).toEqual([2, 3]);
+  expect(tab().plots[0].colSpan).toBe(3);
+});
+
+test("LY4.9 swapping plots keeps the big cell in its place; Ctrl+Shift+arrow steps past a span", () => {
+  const p = named(["A", "", "C", "D"]); p[0].colSpan = 2;
+  grid(2, 2, p);
+  actions.swapPlots(0, 2);
+  expect(tab().plots.map((x) => x.title)).toEqual(["C", "", "A", "D"]);
+  expect(tab().plots[0].colSpan).toBe(2);
+  expect(tab().plots[2].colSpan).toBeUndefined();
+  useApp.setState({ ws: { ...useApp.getState().ws, tabs: [{ ...tab(), active: 0 }] } });
+  expect(actions.moveActivePlot("down")).toBe(true);   // the plot under the span's first column
+  expect(tab().plots[2].title).toBe("C");
+});
+
+test("LY4.9 a template keeps the cells under a span (cover) and the span itself", async () => {
+  const { templateFromTabs } = await import("./templates");
+  const p = named(["A", "", "C", "D"]); p[0].colSpan = 2;
+  grid(2, 2, p);
+  const tt = templateFromTabs([tab()], "t").template.tabs![0];
+  expect(tt.plots.map((x) => [x.title, x.colSpan ?? 1, !!x.cover])).toEqual([["A", 2, false], ["", 1, true], ["C", 1, false], ["D", 1, false]]);
+});

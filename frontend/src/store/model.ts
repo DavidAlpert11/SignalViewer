@@ -24,6 +24,10 @@ export const LINE_STYLES: LineStyle[] = ["solid", "dash", "dot", "dashdot", "lon
 export type PlotMode = "time" | "xy" | "fft" | "geo" | "spec" | "3d" | "env" | "xyz" | "video" | "occ" | "step" | "hist" | "contour" | "att";   // N11 att: the objects' attitudes in one place   // TB3 hist: a histogram of each signal; TB4 contour: filled contours of the first three (X, Y, Z)   // step: 1.21 step response (PID Review)   // occ: a condition's stretches together (investigation step 3)   // env: Monte-Carlo envelope (T14); xyz: plain 3D (T17c); video: T15
 export interface Plot {
   id: string; title: string; signals: PlotSignal[];
+  /** LY4 (owner, 2026-12-16): the plot spans this many rows / columns from its own cell (its cell is the top-left one;
+   *  the cells it covers hold empty plots, not drawn). Optional, default 1 - older sessions and templates have none.
+   *  A span shows only while every cell it covers is empty (store/selectors.ts gridCells): never hides a plot. */
+  rowSpan?: number; colSpan?: number;
   mode?: PlotMode;                 // default "time"
   /** occ: whose stretches (a condition id), lined up at their start / end / peak, with this share of
    *  the longest one shown before and after */

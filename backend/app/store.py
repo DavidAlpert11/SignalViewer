@@ -423,18 +423,18 @@ class Store:
             members = {m for gid, d in self.groups.items() if gid in self.runs for m in d["members"]}
             recs = [i for i in self.order if i in self.runs and i not in members]
             keys = [self.groups[i]["members"][0] if self.groups.get(i, {}).get("members") else i for i in recs]
-            for k in keys:
-                self.mark(k)
+            for key in keys:
+                self.mark(key)
             palette = {c.upper() for c in FILE_COLORS + LEGACY_FILE_COLORS}
-            hand_tags = {self.marks[k]["tag"] for k in keys if "tag" in self.hand.get(k, set())}
+            hand_tags = {self.marks[key]["tag"] for key in keys if "tag" in self.hand.get(key, set())}
             auto = (t for t in _tags() if t not in hand_tags)
-            for n, k in enumerate(keys):
-                m, hand = dict(self.marks[k]), self.hand.get(k, set())
+            for n, key in enumerate(keys):
+                m, hand = dict(self.marks[key]), self.hand.get(key, set())
                 if "tag" not in hand:
                     m["tag"] = next(auto)
                 if "color" not in hand and m["color"].upper() in palette:
                     m["color"] = FILE_COLORS[n % len(FILE_COLORS)]
-                self.marks[k] = m
+                self.marks[key] = m
             return True
 
     def remove(self, run_id: str):

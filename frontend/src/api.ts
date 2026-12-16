@@ -323,7 +323,9 @@ export interface TplPlot { title: string; mode?: string; xSignal?: string | null
   tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
   /** FI 3: the plot's own settings; the order marks' speed signal by name and slot */
   histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
-  legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number } }
+  legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number };
+  /** LY4: the plot's span in the grid; `cover`: a cell under another plot's span (kept so the cells stay in place) */
+  rowSpan?: number; colSpan?: number; cover?: boolean }
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
 export interface TplObject { name: string; kind: string; color?: string; roles: Partial<Record<TplObjectRole, { name: string; slot?: string }>>;

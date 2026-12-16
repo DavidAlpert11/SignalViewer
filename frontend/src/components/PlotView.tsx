@@ -8,8 +8,8 @@ import { countRender } from "../perf";
 import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { canAddNextTo, mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
-import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, tabBandLanes, fileMark, pickPath, rangeKey, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
+import { canAddNextTo, canSpan, mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
+import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, coveredCells, tabBandLanes, fileMark, pickPath, rangeKey, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
 import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
 import { exportRange, placesSpec, plotSpec } from "../plotSpec";
@@ -61,9 +61,11 @@ import { addToReport } from "../reportDoc";
 import { insteadItem } from "../instead";
 import { spanMenuItems } from "../spanActions";
 
-interface Props { tab: Tab; plot: Plot; index: number; active: boolean }
+interface Props { tab: Tab; plot: Plot; index: number; active: boolean;
+  /** LY4: its place in the grid (row / column and span) - PlotGrid's */
+  cell?: React.CSSProperties }
 
-export default function PlotView({ tab, plot, index, active }: Props) {
+export default function PlotView({ tab, plot, index, active, cell }: Props) {
   countRender("PlotView");
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -89,7 +91,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
   const failed = (e: unknown) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   const baseName = (plot.title || t("plotTitle", { n: index + 1 })).replace(/[\\/:*?"<>|]+/g, "_");
   // every other plot, on any tab, named as the menus show it (tab · title, else its cell)
-  const otherPlots = () => useApp.getState().ws.tabs.flatMap((tb, n) => tb.plots.map((p, k) => ({ tb, n, p, k }))).filter(({ p }) => p.id !== plot.id)
+  const otherPlots = () => useApp.getState().ws.tabs.flatMap((tb, n) => { const cov = coveredCells(tb); return tb.plots.map((p, k) => ({ tb, n, p, k })).filter(({ k }) => !cov.has(k)); }).filter(({ p }) => p.id !== plot.id)
     .map((x) => ({ ...x, label: `${x.tb.name || `${t("tab")} ${x.n + 1}`} · ${x.p.title || t("plotCell", { r: Math.floor(x.k / Math.max(1, x.tb.cols)) + 1, c: (x.k % Math.max(1, x.tb.cols)) + 1 })}`
       + (plotHasContent(x.p) ? "" : ` (${t("plotEmpty")})`) }));
   // MR3: the recordings of this plot's lines, and *Highlight one recording* (UI only) - in the plot menu and the chip's
@@ -308,7 +310,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     // N2 / L10: move this plot - another cell of this tab (the two change places), another tab (its first free
     // cell; the grid grows when it has none), a new tab. One level of submenu (the menu's own limit).
     { label: t("plotMoveTo"), run: () => {}, items: [
-      ...(tab.plots.length > 1 ? tab.plots.map((p, k): MenuItem => ({
+      ...(tab.plots.length > 1 ? tab.plots.map((p, k) => ({ p, k })).filter(({ k }) => !coveredCells(tab).has(k)).map(({ p, k }): MenuItem => ({
         label: `${t("plotCell", { r: Math.floor(k / Math.max(1, tab.cols)) + 1, c: (k % Math.max(1, tab.cols)) + 1 })}${p.title ? ` · ${p.title}` : ""}`,
         checked: k === index, disabled: k === index, run: () => actions.swapPlots(index, k) })) : []),
       { label: "", run: () => {}, sep: true },
@@ -359,6 +361,10 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     // LY3: an empty plot next to this one (a column / a row more, the others keep their places)
     { label: t("lyAddPlot"), run: () => {}, items: (["beside", "below"] as const).map((w): MenuItem => ({
       label: t(w === "beside" ? "lyAddBeside" : "lyAddBelow"), run: () => { actions.addPlotNextTo(plot.id, w); }, disabled: !canAddNextTo(tab, w) })) },
+    // LY4: the plot over its whole row / column (the empty plots there go), or back to its one cell
+    ...(tab.plots.length > 1 ? [{ label: t("ly4Span"), run: () => {}, items: (["row", "col", "one"] as const).map((h): MenuItem => ({
+      label: t(h === "row" ? "ly4SpanRow" : h === "col" ? "ly4SpanCol" : "ly4SpanOne"), run: () => { actions.spanPlot(plot.id, h); },
+      disabled: !canSpan(tab, index, h), title: h !== "one" && !canSpan(tab, index, h) ? t("ly4SpanWhyNot") : undefined })) }] : []),
     // LY1 (owner, 2026-12-16): the plot itself out of the tab - the others keep their places (layout.ts gridWithout)
     { label: t("lyRemovePlot"), run: () => actions.removePlot(plot.id),
       disabled: tab.plots.length <= 1 && !plotHasContent(plot) && !plot.xSignal && !plot.title },
@@ -652,7 +658,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
       }}
       onMouseDown={() => actions.setActivePlot(index)}
       onMouseEnter={() => setInPlot(true)} onMouseLeave={() => setInPlot(false)}
-      aria-label={title}
+      aria-label={title} style={cell} data-span={(plot.rowSpan ?? 1) > 1 || (plot.colSpan ?? 1) > 1 ? `${plot.rowSpan ?? 1}x${plot.colSpan ?? 1}` : undefined}
     >
       {/* LY4: a double-click on the header's empty part maximises this plot and again brings the layout back - the M /
           *One plot at a time* switch, not a second one; never on a chip, a button, a picker or the grip */}

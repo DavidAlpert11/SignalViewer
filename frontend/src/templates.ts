@@ -1,7 +1,7 @@
 import { setpointPairs } from "./desired";
 import { preloadMap } from "./mapPreload";
 import { api, type RunInfo, type Template, type TplObject, type TplObjectRole, type TplPlot, type TplSlot, type TplTab } from "./api";
-import { activeTab, colorAllocator, colorLines, fileLabel, fileMark, keepsColour, newPlotSignal, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type PlotSignal, type Tab } from "./store";
+import { activeTab, colorAllocator, colorLines, coveredCells, fileLabel, fileMark, keepsColour, newPlotSignal, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type PlotSignal, type Tab } from "./store";
 import { translate } from "./i18n";
 import { detectObjects, type Candidate } from "./objectDetect";
 import { addedSummary } from "./objectAdd";
@@ -23,7 +23,7 @@ const OBJ_ROLES: TplObjectRole[] = ["lat", "lon", "alt", "yaw", "pitch", "roll",
 
 /** FI 3: a plot's settings a template keeps as they are (a histogram's bins, the contours' bands, a spectrogram's top,
  *  the axes' limits, the legend's place) - only those set, so an older template and its plots stay as they were. */
-const OWN = ["histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW"] as const;
+const OWN = ["histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW", "rowSpan", "colSpan"] as const;   // LY4: spans
 type Own = Pick<Plot, (typeof OWN)[number]>;
 function ownSettings(p: Partial<Record<(typeof OWN)[number], unknown>>): Own {
   return Object.fromEntries(OWN.filter((k) => p[k] !== undefined && p[k] !== null).map((k) => [k, p[k]])) as Own;
@@ -115,7 +115,7 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
     name: suggestTabName(tab, st.ws.tabs.indexOf(tab) >= 0 ? st.ws.tabs.indexOf(tab) : k, st.lang), rows: tab.rows, cols: tab.cols, rowSizes: tab.rowSizes, colSizes: tab.colSizes,
     linkX: tab.linkX, linkY: tab.linkY,
     ...(tab.sharedStates?.length ? { lanes: tab.sharedStates.filter(keep).map((id) => ({ name: nameOf(id), slot: slotOf.get(runOf(id)) })) } : {}),
-    plots: tab.plots.map((p): TplPlot => ({
+    plots: tab.plots.map((p, k): TplPlot => (coveredCells(tab).has(k) ? { title: "", signals: [], cover: true } : {   // LY4: a cell under a span
       title: p.title, mode: p.mode, xSignal: p.xSignal && keep(p.xSignal) ? nameOf(p.xSignal) : null,
       ...(p.xSignal ? { xSlot: slotOf.get(runOf(p.xSignal)) } : {}), xyAlign: p.xyAlign, fftWindow: p.fftWindow, fftMethod: p.fftMethod,
       fftLog: p.fftLog, fftFilters: p.fftFilters, specN: p.specN, caption: p.caption, ylim: p.ylim ?? null,

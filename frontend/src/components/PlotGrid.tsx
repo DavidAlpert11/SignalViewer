@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import { useT } from "../i18n";
 import { useSize } from "./chartUtil";
-import { actions, activeTab, useApp } from "../store";
+import { actions, activeTab, gridCells, useApp } from "../store";
 import PlotView from "./PlotView";
 
 /** Plot grid; drag the gaps between plots to resize rows and columns (V-02). */
@@ -45,19 +45,34 @@ export default function PlotGrid() {
   );
   const frac = (arr: number[]) => arr.map((v) => `minmax(0, ${v}fr)`).join(" ");
   const sum = (arr: number[], n: number) => arr.slice(0, n).reduce((a, b) => a + b, 0) / arr.reduce((a, b) => a + b, 0);
+  // LY4: each plot at its row and column, over the cells its span covers (those cells' empty plots are not drawn)
+  const { cells, by } = gridCells(tab);
+  const C = Math.max(1, tab.cols);
+  /* a gutter between two rows (columns) is cut where one plot spans across it - in pieces between the plots it parts */
+  const pieces = (n: number, apart: (k: number) => boolean) => {
+    const out: [number, number][] = [];
+    for (let k = 0; k < n; k++) if (apart(k)) { const last = out[out.length - 1]; if (last && last[1] === k) last[1] = k + 1; else out.push([k, k + 1]); }
+    return out;
+  };
+  const along = (arr: number[], [a, b]: [number, number], start: "insetInlineStart" | "top", size: "width" | "height") => ({
+    [start]: `calc(8px + ${sum(arr, a)} * (100% - 16px))`, [size]: `calc(${sum(arr, b) - sum(arr, a)} * (100% - 16px))`,
+    ...(start === "top" ? { bottom: "auto" } : { insetInlineEnd: "auto" }) });
   return (
     <div className="grid" ref={ref} style={{ gridTemplateRows: frac(rows), gridTemplateColumns: frac(cols) }}>
-      {tab.plots.map((p, i) => <PlotView key={p.id} tab={tab} plot={p} index={i} active={i === tab.active} />)}
+      {cells.map(({ i, r, c, rs, cs }) => (
+        <PlotView key={tab.plots[i].id} tab={tab} plot={tab.plots[i]} index={i} active={i === tab.active}
+          cell={{ gridRow: `${r + 1} / span ${rs}`, gridColumn: `${c + 1} / span ${cs}` }} />
+      ))}
       {tooMany && <p className="too-many-plots" role="status">{t("tooManyPlots")}
         <button className="linklike" onClick={() => useApp.setState({ soloPlot: true })}>{t("tooManyPlotsSolo")}</button></p>}
-      {rows.slice(0, -1).map((_, i) => (
-        <div key={`r${i}`} className="gutter-h" style={{ top: `calc(${sum(rows, i + 1) * 100}% - 4px)` }} onMouseDown={startDrag("row", i)}
+      {rows.slice(0, -1).flatMap((_, i) => pieces(cols.length, (c) => by[i * C + c] !== by[(i + 1) * C + c]).map((pc) => (
+        <div key={`r${i}.${pc[0]}`} className="gutter-h" style={{ top: `calc(${sum(rows, i + 1) * 100}% - 4px)`, ...along(cols, pc, "insetInlineStart", "width") }} onMouseDown={startDrag("row", i)}
           onDoubleClick={() => actions.setSizes(undefined, tab.colSizes)} role="separator" aria-orientation="horizontal" />
-      ))}
-      {cols.slice(0, -1).map((_, i) => (
-        <div key={`c${i}`} className="gutter-v" style={{ insetInlineStart: `calc(${sum(cols, i + 1) * 100}% - 4px)` }} onMouseDown={startDrag("col", i)}
+      )))}
+      {cols.slice(0, -1).flatMap((_, i) => pieces(rows.length, (r) => by[r * C + i] !== by[r * C + i + 1]).map((pc) => (
+        <div key={`c${i}.${pc[0]}`} className="gutter-v" style={{ insetInlineStart: `calc(${sum(cols, i + 1) * 100}% - 4px)`, ...along(rows, pc, "top", "height") }} onMouseDown={startDrag("col", i)}
           onDoubleClick={() => actions.setSizes(tab.rowSizes, undefined)} role="separator" aria-orientation="vertical" />
-      ))}
+      )))}
     </div>
   );
 }

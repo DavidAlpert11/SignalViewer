@@ -147,7 +147,7 @@ export function ContextMenu() {
   };
   const leaf = (it: MenuItem, i: number) => it.sep ? <div key={i} className="menu-sep" /> : (
     <button key={i} role={it.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={it.checked}
-      disabled={it.disabled} className={(it.danger ? "danger" : "") + (it.checked ? " checked" : "")}
+      disabled={it.disabled} title={it.title} className={(it.danger ? "danger" : "") + (it.checked ? " checked" : "")}
       onClick={() => { useApp.setState({ menu: null }); it.run(); }}>
       {it.checked !== undefined && <span className="menu-check" aria-hidden="true">{it.checked ? "✓" : ""}</span>}
       {it.label}
@@ -176,7 +176,7 @@ export function ContextMenu() {
         // a click opens the submenu, never toggles it: the hover that comes with the click has
         // opened it already, and a toggle closed it again (a flaky e2e)
         <div key={i} className="menu-subwrap" onMouseEnter={() => setSub(i)} onMouseLeave={() => setSub(null)}>
-          <button role="menuitem" aria-haspopup="menu" aria-expanded={sub === i} disabled={it.disabled}
+          <button role="menuitem" aria-haspopup="menu" aria-expanded={sub === i} disabled={it.disabled} title={it.title}
             className={sub === i ? "open" : ""} onClick={() => setSub(i)}
             onKeyDown={(e) => { if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) { e.preventDefault(); setSub(i); } }}>
             {it.label}<span className="menu-more" aria-hidden="true">›</span>
