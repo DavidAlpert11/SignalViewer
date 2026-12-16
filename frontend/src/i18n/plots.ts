@@ -302,4 +302,6 @@ export const en = {
   lyAddBeside: "Beside it (a new column)",
   lyAddBelow: "Below it (a new row)",
   lyRemoveRecLines: "Remove the lines of",
+  // LY4 (audit, 2026-12-16): the everyday actions on recordings, lines and plots
+  ly4NewPlot: "New plot (beside this one)",
 };

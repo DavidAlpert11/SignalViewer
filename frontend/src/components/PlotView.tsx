@@ -125,9 +125,11 @@ export default function PlotView({ tab, plot, index, active }: Props) {
       // owner, 2026-11-18: the line to another plot - moved, or copied (also: drag the chip, Ctrl to copy)
       ...(() => {
         const targets = otherPlots();
-        const items = (copy: boolean) => targets.map(({ p, label }): MenuItem => ({ label, run: () => actions.dropSignal(plot.id, sig, p.id, null, copy),
-          disabled: p.signals.some((x) => x.sig === sig) }));
-        return targets.length ? [{ label: t("sigMoveTo"), run: () => {}, items: items(false) }, { label: t("sigCopyTo"), run: () => {}, items: items(true) }] : [];
+        // LY4: + New plot (beside this one) - also when there is no other plot
+        const items = (copy: boolean) => [...targets.map(({ p, label }): MenuItem => ({ label, run: () => actions.dropSignal(plot.id, sig, p.id, null, copy),
+          disabled: p.signals.some((x) => x.sig === sig) })), ...(targets.length ? [{ label: "", run: () => {}, sep: true }] : []),
+          { label: `+ ${t("ly4NewPlot")}`, run: () => { actions.lineToNewPlot(plot.id, sig, copy); } }];
+        return [{ label: t("sigMoveTo"), run: () => {}, items: items(false) }, { label: t("sigCopyTo"), run: () => {}, items: items(true) }];
       })(),
       { label: t("useAsX"), run: () => actions.setAsX(plot.id, sig) },
       ...(() => { const hl = highlightItem(); return hl ? [hl] : []; })(),

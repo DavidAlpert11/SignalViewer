@@ -132,6 +132,30 @@ export function gridWithout(tab: Tab, i: number): Pick<Tab, "rows" | "cols" | "p
 export const canAddNextTo = (tab: Tab, where: "beside" | "below") =>
   (where === "beside" ? Math.max(1, tab.rows) * (Math.max(1, tab.cols) + 1) : (Math.max(1, tab.rows) + 1) * Math.max(1, tab.cols)) <= MAX_PLOTS;
 
+/** LY3: an empty plot inserted beside (a new column after its column) or below (a new row after its row) plot `plotId`
+ *  of tab `tabId`, inside a commit; every other plot keeps its row and column relative to it, the new cell takes the
+ *  size of the plot's line. The new plot becomes the active one; returned. Assumes canAddNextTo. */
+function insertNextTo(ws: Workspace, tabId: string, plotId: string, where: "beside" | "below"): Plot {
+  const tab = ws.tabs.find((t) => t.id === tabId)!;
+  const R = Math.max(1, tab.rows), C = Math.max(1, tab.cols), i = tab.plots.findIndex((p) => p.id === plotId);
+  const r0 = Math.floor(i / C), c0 = i % C;
+  const R2 = where === "below" ? R + 1 : R, C2 = where === "beside" ? C + 1 : C;
+  const fresh = newPlot();
+  tab.plots = Array.from({ length: R2 * C2 }, (_, k) => {
+    const r = Math.floor(k / C2), c = k % C2;
+    if (where === "beside" ? c === c0 + 1 : r === r0 + 1) return (where === "beside" ? r === r0 : c === c0) ? fresh : newPlot();
+    const ro = where === "below" && r > r0 ? r - 1 : r, co = where === "beside" && c > c0 ? c - 1 : c;
+    return tab.plots[ro * C + co] ?? newPlot();
+  });
+  const grow = (s: number[] | undefined, n: number, k: number) => (s && s.length === n ? [...s.slice(0, k + 1), s[k], ...s.slice(k + 1)] : undefined);
+  if (where === "beside") tab.colSizes = grow(tab.colSizes, C, c0); else tab.rowSizes = grow(tab.rowSizes, R, r0);
+  tab.rows = R2; tab.cols = C2;
+  tab.active = tab.plots.indexOf(fresh);
+  ws.activeTab = tab.id;
+  return fresh;
+}
+const isMapMode = (m: string) => m === "geo" || m === "3d";
+
 const toast = (key: "plotMoveFull" | "plotMergeKinds" | "plotMoveSame", vars: Record<string, string | number> = {}) => {
   const st = useApp.getState();
   st.toast({ kind: "info", text: translate(st.lang, key, vars) });
@@ -273,23 +297,26 @@ export const layoutActions = {
     const st = useApp.getState();
     const at = findPlotIn(st.ws, plotId);
     if (!at || !canAddNextTo(at.tab, where)) return false;
+    st.commit((ws) => { insertNextTo(ws, at.tab.id, plotId, where); return ws; });
+    return true;
+  },
+  /** LY4 (audit, 2026-12-16): a legend line to a NEW plot beside its plot (below when no column fits) - moved, or copied
+   *  with `copy`; one Undo. False (and the tab-is-full toast) when the grid has no room either way. */
+  lineToNewPlot(plotId: string, sig: string, copy = false): boolean {
+    const st = useApp.getState();
+    const at = findPlotIn(st.ws, plotId);
+    if (!at || !at.tab.plots[at.i].signals.some((s) => s.sig === sig)) return false;
+    const where = canAddNextTo(at.tab, "beside") ? "beside" : canAddNextTo(at.tab, "below") ? "below" : null;
+    if (!where) { toast("plotMoveFull", { tab: at.tab.name || translate(st.lang, "tab"), n: MAX_PLOTS }); return false; }
     st.commit((ws) => {
-      const tab = ws.tabs.find((t) => t.id === at.tab.id)!;
-      const R = Math.max(1, tab.rows), C = Math.max(1, tab.cols), i = tab.plots.findIndex((p) => p.id === plotId);
-      const r0 = Math.floor(i / C), c0 = i % C;
-      const R2 = where === "below" ? R + 1 : R, C2 = where === "beside" ? C + 1 : C;
-      const fresh = newPlot();
-      tab.plots = Array.from({ length: R2 * C2 }, (_, k) => {
-        const r = Math.floor(k / C2), c = k % C2;
-        if (where === "beside" ? c === c0 + 1 : r === r0 + 1) return (where === "beside" ? r === r0 : c === c0) ? fresh : newPlot();
-        const ro = where === "below" && r > r0 ? r - 1 : r, co = where === "beside" && c > c0 ? c - 1 : c;
-        return tab.plots[ro * C + co] ?? newPlot();
-      });
-      const grow = (s: number[] | undefined, n: number, k: number) => (s && s.length === n ? [...s.slice(0, k + 1), s[k], ...s.slice(k + 1)] : undefined);
-      if (where === "beside") tab.colSizes = grow(tab.colSizes, C, c0); else tab.rowSizes = grow(tab.rowSizes, R, r0);
-      tab.rows = R2; tab.cols = C2;
-      tab.active = tab.plots.indexOf(fresh);
-      ws.activeTab = tab.id;
+      const fresh = insertNextTo(ws, at.tab.id, plotId, where);
+      const src = ws.tabs.find((t) => t.id === at.tab.id)!.plots.find((p) => p.id === plotId)!;
+      const item = src.signals.find((s) => s.sig === sig)!;
+      if (!copy) src.signals = src.signals.filter((s) => s !== item);
+      fresh.signals.push(carried(clone(item)));
+      if (src.mode && src.mode !== "time" && !isMapMode(src.mode)) { fresh.mode = src.mode; fresh.xSignal = src.xSignal ?? null; }
+      const runs = useApp.getState().runs;
+      colorLines(src, runs, ws); colorLines(fresh, runs, ws);
       return ws;
     });
     return true;

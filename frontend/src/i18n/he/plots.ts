@@ -302,4 +302,6 @@ export const he: typeof en = {
   lyAddBeside: "לצידו (עמודה חדשה)",
   lyAddBelow: "מתחתיו (שורה חדשה)",
   lyRemoveRecLines: "הסרת הקווים של",
+  // LY4
+  ly4NewPlot: "גרף חדש (לצד הזה)",
 };

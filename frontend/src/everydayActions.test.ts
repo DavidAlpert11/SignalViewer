@@ -1,0 +1,44 @@
+// LY4 (audit, 2026-12-16): the everyday actions on recordings, lines and plots
+import { beforeEach, expect, test } from "vitest";
+import { actions, activeTab, newPlot, useApp, type Plot } from "./store";
+import { reset, run } from "./test/fixtures";
+
+const line = (sig: string, color = "#1F6FC5") => ({ sig, color, width: 1.5, scale: 1, offset: 0 });
+const plotOf = (title: string, sigs: string[]): Plot => ({ ...newPlot(), title, signals: sigs.map((s) => line(s)) });
+function grid(rows: number, cols: number, plots: Plot[], extra: Record<string, unknown> = {}) {
+  useApp.getState().commit((ws) => { Object.assign(ws.tabs[0], { rows, cols, active: 0, plots, ...extra }); return ws; });
+  useApp.setState({ past: [], future: [], toasts: [] });
+}
+const tab = () => activeTab(useApp.getState().ws);
+const idOf = (title: string) => tab().plots.find((p) => p.title === title)!.id;
+const sigsOf = (k: number) => tab().plots[k].signals.map((s) => s.sig);
+
+beforeEach(() => reset([run("a", ["x", "y"])]));
+
+/* ---- 1: a line to a new plot -------------------------------------------------------------------- */
+
+test("LY4.1 Move to + New plot: the only plot gets a neighbour with the line, one Undo", () => {
+  grid(1, 1, [plotOf("P", ["a/x", "a/y"])]);
+  expect(actions.lineToNewPlot(idOf("P"), "a/y")).toBe(true);
+  expect([tab().rows, tab().cols]).toEqual([1, 2]);
+  expect(sigsOf(0)).toEqual(["a/x"]);
+  expect(sigsOf(1)).toEqual(["a/y"]);
+  expect(tab().active).toBe(1);
+  useApp.getState().undo();
+  expect([tab().rows, tab().cols]).toEqual([1, 1]);
+  expect(sigsOf(0)).toEqual(["a/x", "a/y"]);
+});
+
+test("LY4.1 Copy to + New plot keeps the line; a full row of columns goes below; nine plots: refused", () => {
+  grid(1, 1, [plotOf("P", ["a/x"])]);
+  actions.lineToNewPlot(idOf("P"), "a/x", true);
+  expect(sigsOf(0)).toEqual(["a/x"]);
+  expect(sigsOf(1)).toEqual(["a/x"]);
+  grid(8, 1, Array.from({ length: 8 }, (_, k) => plotOf(`P${k}`, ["a/x"])));
+  actions.lineToNewPlot(idOf("P0"), "a/x", true);
+  expect([tab().rows, tab().cols]).toEqual([9, 1]);
+  expect(sigsOf(1)).toEqual(["a/x"]);
+  grid(1, 9, Array.from({ length: 9 }, (_, k) => plotOf(`P${k}`, ["a/x"])));
+  expect(actions.lineToNewPlot(idOf("P0"), "a/x")).toBe(false);
+  expect(tab().plots.length).toBe(9);
+});
