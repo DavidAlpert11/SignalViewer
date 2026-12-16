@@ -121,6 +121,8 @@ export interface UiSlice {
   sameWorkFor: string | null;              // Q87: "add a run with the same work" as this run
   /** N4: Style lines dialog - a group's signals (the scope picks the lines) or the legend selection (`lines`) */
   styleDialog: { name: string; sigs: string[]; lines?: { plotId: string; sig: string }[] } | null;
+  /** ANC C3a: define a group of signals as a quaternion / rotation matrix (AttDefineDialog); `then` runs after Save */
+  attDefine: { ids: string[]; kind: "quat" | "dcm"; then?: () => void } | null;
   exportRecOpen: boolean;                  // E1: the Export recording… dialog
   timeAxisFor: string | null;              // the Time axis dialog of this file (column, unit, offset)
   /** Named conditions: their stretches per file (computed, never saved), the one in focus (shaded
@@ -239,6 +241,19 @@ export interface UiSlice {
   /** W4 (MR3): *Highlight one recording* - per plot id, the recording drawn in its colour and wider, the others thin
    *  and grey. UI only. */
   highlightRec: Record<string, string>;
+  /** LY4 (audit, 2026-12-16): recordings hidden everywhere (their ids) - their lines are not drawn in any plot, strip,
+   *  report or saved picture; their chips are dimmed. UI only: not saved, not a workspace change. */
+  hiddenRecs: string[];
+  /** LY4: plots selected together (Ctrl / Shift + click on their headers; ids, of the active tab) - the plot menu and
+   *  Ctrl+K act on all of them. UI only. */
+  plotSel: string[];
+  // ANB (hand analysis): UI only
+  /** *Link X ▾ → …and every tab*: switching tab carries the X window (switchTab) */
+  linkXTabs: boolean;
+  /** the span's *Step-response numbers*: the Inspector's step numbers start unfolded for this signal id */
+  stepInfoFor: string | null;
+  /** the span's *Compare the recordings here*: Compare opens over the span between the cursors */
+  compareOverSpan: boolean;
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -318,6 +333,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   retarget: null,
   sameWorkFor: null,
   styleDialog: null,
+  attDefine: null,
   exportRecOpen: false,
   timeAxisFor: null,
   condResults: {},
@@ -383,6 +399,12 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   upgAsk: false,
   upgNotice: null,
   highlightRec: {},
+  hiddenRecs: [],
+  plotSel: [],
+  // ANB
+  linkXTabs: false,
+  stepInfoFor: null,
+  compareOverSpan: false,
 
   set: (p) => set(p),
   toast: (t) => {

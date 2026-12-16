@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type uPlot from "uplot";
-import { useApp, type Tab } from "../store";
+import { gridCells, useApp, type Tab } from "../store";
 
 /* Plot colors per theme. Read from this table (not from CSS) because React runs
    chart effects before App sets <html data-theme>. Keep in sync with index.css. */
@@ -182,9 +182,11 @@ export function timeTicks(splits: number[], unit: string): string[] {
 const ALIGNED_MODES = new Set(["time", "spec", "env"]);
 
 function columnPeers(tab: Tab, plotId: string): string[] {
-  const i = tab.plots.findIndex((p) => p.id === plotId);
-  const c = Math.max(1, tab.cols || 1);
-  return tab.plots.filter((p, k) => k % c === i % c && ALIGNED_MODES.has(p.mode ?? "time")).map((p) => p.id);
+  // LY4: the plots drawn over the same columns (a plot spanning two columns lines up with the others that do)
+  const { cells } = gridCells(tab);
+  const me = cells.find((x) => tab.plots[x.i].id === plotId);
+  if (!me) return [plotId];
+  return cells.filter((x) => x.c === me.c && x.cs === me.cs && ALIGNED_MODES.has(tab.plots[x.i].mode ?? "time")).map((x) => tab.plots[x.i].id);
 }
 
 export function reportGutter(plotId: string, l: number, r: number) {

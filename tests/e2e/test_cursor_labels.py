@@ -65,3 +65,56 @@ def test_a_double_click_plots_a_signal_once(pg):
     sig(pg, "Speed").dblclick()                                        # on a plotted signal: it stays plotted
     pg.wait_for_timeout(300)
     assert [c.strip() for c in pg.locator(".plot .chip .nm").all_inner_texts()] == ["Speed"]
+
+
+def test_ana_max_link_typed_t1_and_backspace_after_a_jump(pg):
+    """ANA F5 / B2 / B3 / F6: the statistics' max is a link that puts the cursor where the max is (and brings it into
+    view); a typed T1 outside the view is scrolled into view; Backspace after ] returns to the zoom before; 1/ΔT."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.wait_for_selector(".plot .u-over")
+    pg.evaluate("window.__sv.setState({ inspectorOpen: true })")
+    key = pg.evaluate("(() => { const s = window.__sv.state(); const tb = s.ws.tabs.find(t => t.id === s.ws.activeTab); return tb.linkX ? tb.id : tb.plots[0].id; })()")
+    # the whole run in view: the max (about 38, on the plateau 8 .. 18 s) is a link
+    pg.locator(".inspector table.stats .stats-max").wait_for()
+    pg.locator(".inspector table.stats .stats-max").click()
+    pg.wait_for_function("window.__sv.state().cursor.on && window.__sv.state().cursor.t1 > 6 && window.__sv.state().cursor.t1 < 20")
+    t_max = S(pg, "s.cursor.t1")
+    # zoom far from it, then the min link brings its time into view (keeping the zoom width)
+    pg.evaluate(f"window.__sv.setState({{ ranges: {{ ...window.__sv.state().ranges, ['{key}']: [24, 26] }} }})")
+    pg.wait_for_function(f"(window.__sv.state().ranges['{key}'] || [0])[0] === 24")
+    pg.locator(".inspector table.stats .stats-min").click()
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); const r = s.ranges['{key}']; return r && s.cursor.t1 >= r[0] && s.cursor.t1 <= r[1] && Math.abs(r[1] - r[0] - 2) < 1e-6; }})()")
+    assert S(pg, "s.cursor.t1") != t_max
+    # B2: a typed T1 outside the view is brought into view
+    pg.evaluate(f"window.__sv.setState({{ ranges: {{ ...window.__sv.state().ranges, ['{key}']: [24, 26] }} }})")
+    pg.locator(".inspector .ctime input").first.fill("10")
+    pg.keyboard.press("Enter")
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); const r = s.ranges['{key}']; return s.cursor.t1 === 10 && r[0] <= 10 && r[1] >= 10; }})()")
+    # B3: Backspace returns to the view before the jump
+    pg.locator(".plot .u-over").first.hover()
+    pg.keyboard.press("Backspace")
+    pg.wait_for_function(f"(window.__sv.state().ranges['{key}'] || [0])[0] === 24")
+    # F6: 1/ΔT beside ΔT
+    pg.evaluate("window.__sv.setState({ cursor: { on: true, dual: true, t1: 10, t2: 10.25, active: 1 } })")
+    pg.wait_for_selector(".inspector .ana-freq")
+    assert "4" in pg.locator(".inspector .ana-freq .num").inner_text() and "Hz" in pg.locator(".inspector .ana-freq").inner_text()
+    pg.click(".inspector .ana-copy-cursor")
+    clip = pg.evaluate("navigator.clipboard.readText()")
+    assert clip.splitlines()[0] == "\tT1\tT2\tΔ\tΔ/ΔT" and clip.splitlines()[1].startswith("t\t10\t10.25") and "Speed" in clip
+    pg.click(".inspector .ana-copy-stats")
+    clip = pg.evaluate("navigator.clipboard.readText()")
+    assert clip.startswith("signal\tmin") and "t_max" in clip.splitlines()[0]
+
+
+def test_ana_go_to_time_from_the_palette(pg):
+    """ANA F12: a time typed in Ctrl+K offers Go to t = … - the cursor there, in view."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.wait_for_selector(".plot .u-over")
+    pg.keyboard.press("Control+k")
+    pg.fill(".palette-input", "0:12.5")
+    pg.wait_for_selector(".pal-item[data-cmd='goto-t']")
+    assert "12.5" in pg.locator(".pal-item[data-cmd='goto-t']").inner_text()
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("window.__sv.state().cursor.on && window.__sv.state().cursor.t1 === 12.5")

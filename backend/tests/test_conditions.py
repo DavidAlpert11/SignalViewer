@@ -74,3 +74,33 @@ def test_a_state_text_in_a_file_without_that_signal_is_missing_not_a_wrong_state
     assert evaluate_condition('{Mode} == "AUTO"', have.get, lab, align)["intervals"][0][0] == pytest.approx(2.0)
     with pytest.raises(Exception, match='no state "HOVER"'):
         evaluate_condition('{Mode} == "HOVER"', have.get, lab, align)
+
+
+def test_find_on_a_line_rises_falls_changes_missing():
+    """ANA F7: the conditions *Find ▸* writes - its rises / falls (noise below the band is no swing), each change,
+    the missing values (NaN and a gap in the samples)."""
+    from svcore.conditions import evaluate_condition
+    t = np.arange(0, 40, 0.01)
+    rng = np.random.default_rng(3)
+    tri = np.interp(t, [0, 10, 20, 30, 40], [0, 10, 0, 10, 0]) + rng.normal(0, 0.05, len(t))      # two rises, two falls
+    mode = np.floor(t / 7.0)                                                                    # changes at 7, 14, 21...
+    y = np.sin(t)
+    y[1000:1100] = np.nan                                                                       # 10 .. 11 s: no value
+    tg = np.r_[t[:2000], t[2500:]]                                                              # 20 .. 25 s: no samples
+
+    def read(n):
+        return {"Tri": (t, tri), "Mode": (t, mode), "Y": (t, y), "G": (tg, np.sin(tg))}.get(n)
+
+    def ev(text):
+        return evaluate_condition(text, read, lambda n: None, lambda a, tb, yb: np.interp(a, tb, yb))
+    up, down = ev("rises(Tri)"), ev("falls(Tri)")
+    assert up["count"] == 2 and down["count"] == 2
+    assert up["intervals"][0][0] == pytest.approx(0, abs=0.3) and up["intervals"][0][1] == pytest.approx(10, abs=0.3)
+    assert down["intervals"][0][0] == pytest.approx(10, abs=0.3) and down["intervals"][0][1] == pytest.approx(20, abs=0.3)
+    assert ev("rises(Tri, 20)")["count"] == 0                                                  # a band larger than any swing
+    ch = ev("changes(Mode)")
+    assert ch["count"] == 5 and [a for a, _ in ch["intervals"]] == pytest.approx([7, 14, 21, 28, 35], abs=0.011)
+    miss = ev("missing(Y)")
+    assert miss["count"] == 1 and miss["intervals"][0] == pytest.approx([10, 11], abs=0.011)
+    gap = ev("missing(G)")
+    assert gap["count"] == 1 and gap["intervals"][0] == pytest.approx([19.99, 25], abs=0.011)

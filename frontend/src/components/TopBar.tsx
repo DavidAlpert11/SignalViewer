@@ -19,6 +19,7 @@ import type { MenuItem, MoreTabs } from "../store";
 import { openMenu } from "./Overlays";
 import { copyForConfluence, dragOutEnd, dragOutStart, sendToConfluence } from "../clip";
 import { addToReport } from "../reportDoc";
+import { insteadItem } from "../instead";
 import { EXAMPLE_LABEL, openExample } from "./Welcome";
 import { EXAMPLE_TASKS } from "../exampleTasks";
 import { startTour } from "./Tour";
@@ -102,7 +103,7 @@ export default function TopBar() {
       <div className="top-side top-start">
       {/* the brand opens the start page - the examples and recent files - also with files open */}
       <button className="brand" title={t("startPageHint")} aria-label={t("startPage")}
-        onClick={() => useApp.setState({ area: "recordings", startOpen: true })}><BrandMark /><span className="hide-compact">{t("appName")}</span></button>
+        onClick={() => useApp.setState({ area: "recordings", startOpen: true })}><BrandMark /><span className="hide-compact brand-name">{t("appName")}</span></button>
       <AppVersion />
       <AreaSwitcher />
       {/* C10: the Sweeps area's tables, as Recordings' tools below - one top row */}
@@ -371,6 +372,8 @@ export function PlotTabs() {
                 { label: t("cfSendTab"), run: () => { void sendToConfluence(tab); } },   // CP4
                 { label: t("clipTab"), run: () => { void copyForConfluence(tab); } },   // CP1
                 { label: t("rdAddToReport"), run: () => addToReport(tab) },   // RE1
+                // LY4: every line of one recording in this tab as the same signal of another
+                ...(() => { const it = insteadItem(tab.plots); return it ? [{ label: "", run: () => {}, sep: true }, it] : []; })(),
                 { label: "", run: () => {}, sep: true },
                 { label: t("closeTab"), run: () => actions.closeTab(tab.id) },
                 { label: t("closeOthers"), run: () => actions.closeOtherTabs(tab.id), disabled: ws.tabs.length < 2 },

@@ -102,3 +102,46 @@ def test_my_conditions_saved_and_added_back(pg):
     pg.click("[data-testid=cond-mine]")
     menu_item(pg, "Fast")
     pg.wait_for_function("(window.__sv.state().ws.conditions || []).map(c => c.text).join() === 'Speed > 30'")
+
+
+def test_ana_find_above_on_a_line_and_step(pg):
+    """ANA F7: Find ▸ Above <the value at the cursor> on a line's chip makes a condition (the server's, on all the
+    data), focuses it and shows its first stretch; ] steps to the next. Rises / largest in view too."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Gear").click()                                 # 0..4, a step every 6 s: Above 2.5 holds from 18 s on
+    pg.wait_for_function("document.querySelectorAll('.plot .chip').length === 1")
+    pg.evaluate("window.__sv.setState({ cursor: { on: true, dual: false, t1: 3, t2: null, active: 1 } })")
+    pg.wait_for_function("Object.values(window.__sv.state().cvals).some(v => v && v[0] === 0)")
+    pg.locator(".plot .chip").first.click(button="right")
+    pg.locator(".menu.ctx button", has_text="Find").first.hover()
+    pg.locator(".menu.ctx button", has_text="Each change").first.click()
+    pg.wait_for_function("(window.__sv.state().ws.conditions || []).some(c => c.text.startsWith('changes('))")
+    pg.wait_for_function("window.__sv.state().condFocus !== null && window.__sv.state().cursor.dual")
+    first = S(pg, "s.cursor.t1")
+    assert 5.9 < first < 6.1
+    pg.locator(".plot .u-over").first.hover()
+    pg.keyboard.press("]")
+    pg.wait_for_function(f"window.__sv.state().cursor.t1 > {first + 1}")
+    assert 11.9 < S(pg, "s.cursor.t1") < 12.1
+
+
+def test_ana_find_above_the_cursor_value(pg):
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.wait_for_function("document.querySelectorAll('.plot .chip').length === 1")
+    pg.evaluate("window.__sv.setState({ cursor: { on: true, dual: false, t1: 25, t2: null, active: 1 } })")
+    pg.wait_for_function("Object.values(window.__sv.state().cvals).some(v => v && v[0] !== null)")
+    pg.locator(".plot .chip").first.click(button="right")
+    pg.locator(".menu.ctx button", has_text="Find").first.hover()
+    pg.locator(".menu.ctx button", has_text="Above").first.click()
+    pg.wait_for_function("(window.__sv.state().ws.conditions || []).some(c => /^\\{Speed\\} > /.test(c.text))")
+    pg.wait_for_function("window.__sv.state().condFocus !== null && window.__sv.state().cursor.dual")
+    c = S(pg, "s.cursor")
+    assert 2 < c["t1"] < 6 and c["t2"] > 20                  # Speed is above its value at 25 s (about 22) from ~4 s to ~22 s
+    assert len(S(pg, "s.zoomHistory")) >= 1
+    # Largest in view: the cursor on the max
+    pg.locator(".plot .chip").first.click(button="right")
+    pg.locator(".menu.ctx button", has_text="Find").first.hover()
+    pg.locator(".menu.ctx button", has_text="Largest in view").first.click()
+    pg.wait_for_function("!window.__sv.state().cursor.dual || window.__sv.state().cursor.t1 > 6")
+    pg.wait_for_function("window.__sv.state().cursor.t1 > 6 && window.__sv.state().cursor.t1 < 20")

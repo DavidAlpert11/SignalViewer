@@ -260,15 +260,20 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
 
     res: Dict[str, list] = {"tabs": [], "dropped": [], "missing": []}
     for tt in tabs:
-        plots = []
+        plots: List[dict] = []
+        dropped_here = False
         for tp in tt.get("plots", []):
+            if tp.get("cover"):                  # LY4: a cell under another plot's span - kept empty, so the cells stay put
+                plots.append({"title": "", "mode": "time", "signals": [], "ylim": None, "cover": True})
+                continue
             p = {"title": tp.get("title", ""), "mode": tp.get("mode") or "time", "signals": [], "ylim": tp.get("ylim"),
                  **{k: tp[k] for k in ("xyAlign", "fftWindow", "fftMethod", "fftLog", "fftFilters", "specN", "caption",
                                        # MT1 / N5: the map's own trail; N11: the attitude view's camera
                                        "tail", "tailGhost", "attAz", "attEl", "attRelative",
                                        # FI 3: a histogram's bins, a contour's bands, a spectrogram's range, the axes'
                                        # limits, where the names go - a prepared layout shows them as saved
-                                       "histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW")
+                                       "histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW",
+                                       "rowSpan", "colSpan")                # LY4: a plot over several cells
                     if tp.get(k) is not None}}
             fo = tp.get("fftOrders")
             if isinstance(fo, dict) and fo.get("name"):     # FI 3: the order marks' speed signal, by name like any other
@@ -313,8 +318,11 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
             if keep:
                 plots.append(p)
             else:
+                dropped_here = True
                 res["dropped"].append(f"{tt.get('name', '')} › {tp.get('title', '')}")
-        if not plots:
+        if dropped_here:                         # LY4: the plots close up - the spans and their empty cells go
+            plots = [{k: v for k, v in p.items() if k not in ("rowSpan", "colSpan")} for p in plots if not p.get("cover")]
+        if not any(not p.get("cover") for p in plots):
             continue
         lanes = [i for ln in tt.get("lanes") or [] for i in ids(ln["name"], ln.get("slot"))[:2]]
         rows = max(1, -(-len(plots) // tt.get("cols", 1))) if len(plots) < len(tt.get("plots", [])) else tt.get("rows", 1)

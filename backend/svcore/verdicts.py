@@ -20,7 +20,7 @@ import hashlib
 import json
 import math
 import os
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 PASS, FAIL, INCONCLUSIVE, NOT_EVALUATED, WAIVED = "pass", "fail", "inconclusive", "not_evaluated", "waived"
 VERDICTS = (FAIL, INCONCLUSIVE, NOT_EVALUATED, PASS, WAIVED)          # worst first
@@ -390,12 +390,12 @@ def campaign(rows: Sequence[Dict[str, Any]], runs: Sequence[str]) -> Dict[str, A
                        "failed_in": sorted({r["run"] for r in rs if r["verdict"] == FAIL}),
                        "cpk": cpk, "n_cpk": len(with_m), "margins": [float(r["margin"]) for r in with_m]})
     checks.sort(key=lambda c: (-(c["fail"] > 0), c["rate"] if c["rate"] is not None else 2.0, c["name"]))
-    per_run = runs_summary(use, runs) if normative else [
+    per_run: List[Dict[str, Any]] = runs_summary(use, runs) if normative else [
         {"run": n, "state": "findings_only", "outside": sum(r["run"] == n and r["verdict"] == FAIL for r in use)} for n in runs]
-    bad = [x["run"] for x in per_run if (x["state"] == FAIL if normative else x["outside"])]
+    bad: List[str] = [x["run"] for x in per_run if (x["state"] == FAIL if normative else x["outside"])]
     worst_run = None
     if bad:                                 # the run that failed the most checks, then by its smallest margin
-        def score(n: str):
+        def score(n: str) -> Tuple[int, float]:
             mine = [r for r in use if r["run"] == n]
             return (-sum(r["verdict"] == FAIL for r in mine), min((r["margin"] for r in mine if r["margin"] is not None), default=0.0))
         worst_run = sorted(bad, key=score)[0]
@@ -471,9 +471,9 @@ EVENT_GAP = 5.0                  # s: failures of one run closer than this are o
 def events(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """A7: the failures (normative) and the observations outside, clustered per run by time - one event per moment, with
     a stable id (from its rows' ids), its span, the rows merged, and the worst normative row in it (or None)."""
-    def span(r: Dict[str, Any]):                     # when it was outside (first - last), else its moment
-        a = r.get("first") if r.get("first") is not None else r["at"]
-        return a, max(r.get("last") if r.get("last") is not None else a, r["at"])
+    def span(r: Dict[str, Any]) -> Tuple[float, float]:     # when it was outside (first - last), else its moment
+        a = r["first"] if r.get("first") is not None else r["at"]
+        return a, max(r["last"] if r.get("last") is not None else a, r["at"])
     bad = sorted((r for r in rows if r["verdict"] == FAIL and r["at"] is not None),
                  key=lambda r: (r["run"], span(r)[0]))
     out: List[Dict[str, Any]] = []

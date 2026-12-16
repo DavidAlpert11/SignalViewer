@@ -11,7 +11,7 @@ import { translate, type TKey } from "./i18n";
 import { findingText } from "./components/HealthRow";
 import { autoEventsOf } from "./autoEvents";
 
-export type EvKind = "mode" | "event" | "error" | "msg" | "finding" | "condition" | "limit" | "tracking" | "state" | "command" | "navigation";
+export type EvKind = "mode" | "event" | "error" | "msg" | "finding" | "condition" | "limit" | "tracking" | "state" | "command" | "navigation" | "note";
 export interface Ev { t: number; t2?: number; kind: EvKind; text: string; level: "info" | "warning" | "error"; run: string }
 
 const health = new Map<string, { key: string; findings: HealthFinding[] }>();
@@ -58,6 +58,8 @@ export async function collectEvents(only?: string): Promise<Ev[]> {
       for (const [a, b] of res?.intervals ?? []) out.push({ t: a, t2: b, kind: "condition", text: tag + c.name, level: "info", run: r.id });
     }
   }
+  // ANA F11: the session's notes (not a file's: only in the list of every file, so ] / [ step through them too)
+  if (!only) for (const n of st.ws.notes ?? []) out.push({ t: n.t, ...(n.t2 !== undefined ? { t2: n.t2 } : {}), kind: "note", text: n.text, level: "info", run: "" });
   // the limits of the signals plotted in this tab: where each is outside them
   const items = activeTab(st.ws).plots.flatMap((p) => p.signals.filter((s) => s.limits && (s.limits.lo != null || s.limits.hi != null)
     && runs.some((r) => s.sig.startsWith(`${r.id}/`)))
@@ -94,5 +96,5 @@ export async function stepEvent(dir: 1 | -1) {
   if (k < 0) { st.toast({ kind: "info", text: translate(lang, dir > 0 ? "evLast" : "evFirst") }); return; }
   const e = all[k];
   actions.goToTime(e.t);
-  useApp.setState({ eventAt: { text: `${translate(lang, `evKind_${e.kind}` as TKey)} · ${e.text}`, t: e.t, n: k + 1, of: all.length, level: e.level } });
+  useApp.setState({ eventAt: { text: `${translate(lang, e.kind === "note" ? "anaEvNote" : `evKind_${e.kind}` as TKey)} · ${e.text}`, t: e.t, n: k + 1, of: all.length, level: e.level } });
 }

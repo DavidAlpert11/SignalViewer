@@ -18,6 +18,18 @@ export const en = {
   need_span: "two cursors first (D), then this works on the span between them",
   need_twolines: "a plot with two lines (the value and its reference)",
   need_tworecplot: "a plot that shows two or more recordings",
+  // merged from main (ANA, ANB, LY4)
+  need_plots2: "two plots or more selected (Ctrl+click their headers)",
+  "cmd_plots-remove": "Remove the selected plots", "cmd_plots-clear": "Clear the signals of the selected plots",
+  "kw_goto-time": "go to time jump seek cursor at t seconds clock",
+  "hp_goto-time": "Type a time (12.5, 1:02.5, 10:42:07) - the cursor goes there; a time typed straight in Ctrl+K works too.",
+  "kw_link-tabs": "link time every tab all tabs sync same time cursors",
+  "hp_link-tabs": "Every tab opens on the same time and cursors.",
+  "kw_plots-remove": "delete remove close several selected plots charts graphs",
+  "hp_plots-remove": "The plots selected together (Ctrl+click their headers) go - one Undo.",
+  "kw_plots-clear": "clear empty several selected plots signals lines",
+  "hp_plots-clear": "The selected plots keep their place, without their signals - one Undo.",
+  "kw_rec-eye": "hide show recording eye everywhere visible",
   /* new labels */
   "cmd_file-rename": "Rename the file…", "cmd_file-tag": "The file's short tag…", "cmd_file-desc": "The file's description…",
   "cmd_file-timeaxis": "The file's time axis…", "cmd_file-quality": "Data quality of the file…", "cmd_file-samework": "Copy the work to another file…",

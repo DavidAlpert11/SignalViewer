@@ -155,6 +155,11 @@ file's name and takes the highest. Old files may stay. Each kind of installation
 A file that is still being copied into the folder is not offered yet: a file counts only once its size has stayed
 the same for two seconds and it opens as a complete package.
 
+Updates start with 1.58.0: it is the first version that updates itself, so every file it is offered is 1.58.0 or later
+- an older release is never a target. (The Linux and macOS `.7z` of 1.57.0 and earlier could not be unpacked by the
+app anyway.) A `.7z` you pack yourself must be made without 7-Zip's filter for programs (`7z a -t7z -mf=off ...`,
+as the release's are): a package the app cannot unpack is not offered, and Settings ▸ Updates says so.
+
 ### What you see
 
 - **The version** is always shown beside the app's name in the top row (e.g. `v1.58.0`) and in the window's title.
@@ -183,7 +188,7 @@ the same for two seconds and it opens as a complete package.
   *Try again*. Until then Settings ▸ Updates shows the waiting update with *Cancel the update*.
 - **Settings ▸ Updates** shows your version and the kind of installation, the same three choices and the folder,
   when the app last checked, what was wrong with the folder (it does not exist, it was not reachable, it holds no
-  Signal Viewer package), and **Check now** - which looks at once and says the result even when there is nothing new.
+  Signal Viewer package, its newer package cannot be installed by this version), and **Check now** - which looks at once and says the result even when there is nothing new.
   *Help ▸ Check for updates…* and `Ctrl+K` ▸ *Check for updates* do the same.
 
 ### The check is rare and never slows the app

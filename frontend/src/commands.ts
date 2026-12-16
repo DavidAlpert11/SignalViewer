@@ -58,7 +58,7 @@ import type { Icon } from "./icons";
 /** What a command acts on, when it needs something: a line (a legend chip), a plot, a file, signals selected (Ctrl+click
  *  chips or rows - one or more, exactly two, three or more, the same signals of two recordings), two cursors, two
  *  files, a plot with two lines / two recordings. Unmet: the command is listed greyed with what to do. */
-export type Need = "line" | "plot" | "plotc" | "file" | "sel1" | "sel2" | "sel3" | "tworec" | "twofiles" | "span" | "twolines" | "tworecplot";
+export type Need = "line" | "plot" | "plotc" | "file" | "sel1" | "sel2" | "sel3" | "tworec" | "twofiles" | "span" | "twolines" | "tworecplot" | "plots2";
 
 type Tr = (k: TKey, p?: Record<string, string | number>) => string;
 /** One row of a command's second list (Legend ▸ Above / Beside...), shown in place in Ctrl+K */
@@ -80,6 +80,8 @@ export interface Command {
   everywhere?: boolean;
   /** a second list shown in place (Legend ▸, Clear this file ▸) */
   sub?: (tr: Tr, c: Ctx) => SubCmd[];
+  /** its second list takes a typed time (ANA F12: Go to time…) */
+  time?: boolean;
   run: (c: Ctx) => void;
 }
 
@@ -130,6 +132,7 @@ export function needMet(n: Need | undefined, c: Ctx): boolean {
     case "span": return !!c.span;
     case "twolines": return !!c.plot && !!twoLines(c.plot);
     case "tworecplot": return !!c.plot && plotRecs(c.plot).length >= 2;
+    case "plots2": return useApp.getState().plotSel.length > 1;
   }
 }
 export const needKey = (n: Need) => `need_${n}` as TKey;
@@ -286,6 +289,14 @@ export const COMMANDS: Command[] = [
   { id: "reset", labelKey: "resetZoom", group: "plot", icon: "Reset", keys: "R", run: () => actions.resetZoom() },
   { id: "zoomback", labelKey: "zoomBack", group: "plot", icon: "Undo", keys: "Backspace", run: () => actions.zoomBack() },
   { id: "link", labelKey: "linkX", group: "plot", icon: "Link", run: () => actions.toggleLinkX() },
+  { id: "link-tabs", labelKey: "anbLinkXTabs", group: "plot", icon: "Link", run: () => actions.toggleLinkXTabs() },
+  // ANA F12: a time typed in its list (or straight away in Ctrl+K) offers "Go to t = …"
+  { id: "goto-time", labelKey: "anaGoToTime", group: "cursor", icon: "Cursor", time: true, sub: () => [], run: () => {} },
+  // LY4: the plots selected together (Ctrl+click on their headers)
+  { id: "plots-remove", labelKey: "cmd_plots-remove", group: "plot", icon: "X", needs: "plots2",
+    label: (tr) => tr("ly4CmdRemoveSel", { n: st().plotSel.length }), run: () => actions.removePlots(st().plotSel) },
+  { id: "plots-clear", labelKey: "cmd_plots-clear", group: "plot", icon: "X", needs: "plots2",
+    label: (tr) => tr("ly4CmdClearSel", { n: st().plotSel.length }), run: () => actions.clearPlots(st().plotSel) },
   { id: "linky", labelKey: "linkY", group: "plot", icon: "Link", run: () => actions.toggleLinkY() },
   { id: "restyle-lines", labelKey: "setLinesApply", group: "plot", icon: "Layout", run: () => { actions.applyLineDefaults(); } },
   { id: "sppairs", labelKey: "spPairs", group: "plot", icon: "Layout", run: () => { void plotPairsAsked(); } },
@@ -420,6 +431,7 @@ export interface Entry {
   /** an ability of the map / a how-to: after the commands that match as well */
   late?: boolean;
   sub?: () => SubCmd[];
+  time?: boolean;
   run: () => void;
 }
 
@@ -434,7 +446,7 @@ export function entryOf(c: Command, lang: Lang, ctx: Ctx = context()): Entry | n
     id: c.id, label, group: tr(c.group), keys: c.keys, help: word(`hp_${c.id}`, lang) || undefined,
     more: `${tr(c.group)} ${kwText(c.id)} ${other}`,
     unmet: met ? undefined : tr(needKey(c.needs!)),
-    sub: c.sub && met ? () => c.sub!(tr, ctx) : undefined,
+    sub: c.sub && met ? () => c.sub!(tr, ctx) : undefined, time: c.time,
     run: () => c.run(ctx),
   };
 }

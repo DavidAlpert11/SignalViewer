@@ -92,3 +92,38 @@ def test_mr1_a_joined_recording_has_its_first_files_mark(tmp_path):
     assert st.mark("gj")["color"] == "#123456"                       # follows its first file
     st.set_mark("gj", tag="J", color="#654321")                      # set on the recording: kept by its first file (saved)
     assert st.mark("gj") == st.mark(a) == {"tag": "J", "color": "#654321"}
+
+
+def test_ly4_a_new_order_of_the_recordings_gives_the_places_marks(tmp_path):
+    """LY4: reordering the recordings moves who is A - the marks follow the places, a tag / colour chosen by hand
+    stays; an unchanged order keeps every mark (a session opened again)."""
+    from app.store import Store
+    st = Store()
+    a, b, c = (st.open_file(_csv(tmp_path / f"{n}.csv")).id for n in "abc")
+    for i in (a, b, c):
+        st.mark(i)
+    assert st.set_order([a, b, c]) is False
+    assert st.set_order([c, a, b]) is True
+    assert st.order == [c, a, b]
+    assert [st.mark(i) for i in (c, a, b)] == [{"tag": t, "color": FILE_COLORS[k]} for k, t in enumerate("ABC")]
+    st.set_mark(a, color="#123456", by_hand=True)                   # a colour chosen by hand stays
+    st.set_mark(b, tag="X", by_hand=True)                            # so does a tag
+    st.set_order([a, b, c])
+    assert st.mark(a) == {"tag": "A", "color": "#123456"}
+    assert st.mark(b) == {"tag": "X", "color": FILE_COLORS[1]}
+    assert st.mark(c) == {"tag": "B", "color": FILE_COLORS[2]}
+    st.set_mark(b, tag="C", by_hand=False)                           # given back (Undo of a close): renewed by the next order
+    st.set_order([c, a, b])
+    assert st.mark(b)["tag"] == "C" and st.mark(c)["tag"] == "A"
+
+
+def test_ly4_order_route(tmp_path):
+    _close_all()
+    try:
+        ids = _open(_csv(tmp_path / "a.csv"), _csv(tmp_path / "b.csv"))
+        r = client.put("/api/runs/order", json={"ids": [ids[1], ids[0]]}).json()
+        assert r["changed"] is True
+        data = [x for x in r["runs"] if x["format"] != "derived"]
+        assert [x["id"] for x in data] == [ids[1], ids[0]] and [x["tag"] for x in data] == ["A", "B"]
+    finally:
+        _close_all()

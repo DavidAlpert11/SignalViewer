@@ -13,6 +13,8 @@ Functions:  abs sqrt exp log log10 sin cos tan asin acos atan atan2 sign floor
             ceil round min max clip where deriv integ smooth.
             deriv(x, 10) / integ(x, 10): of x's updates at 10 Hz (a slower signal logged fast);
             deriv(x, v1) / integ(x, v1): of the samples where v1 is 1 (a flag "x updated now").
+            ANC: shift unwrap demean detrend bandpass movmin movmax movstd deadband ratelimit hyst zcr envelope
+            hypot norm3 dot angle3 cross_x cross_y cross_z quat_norm quat_angle (svcore/sigfuncs.py, svcore/vectors.py).
 """
 
 import ast
@@ -118,7 +120,81 @@ def _funcs(t: np.ndarray, nan: str = "propagate"):
     def wrap360(a):
         return np.asarray(a, dtype=np.float64) % 360.0
 
+    # ANA F7 (Find on a line): moments a condition marks - where it rises / falls (swings larger than a noise band),
+    # where its value changes, where it has no value (NaN, or a gap in its samples)
+    def rises(x, h=None):
+        return _swings(np.broadcast_to(np.asarray(x, dtype=np.float64), t.shape), h, up=True)
+
+    def falls(x, h=None):
+        return _swings(np.broadcast_to(np.asarray(x, dtype=np.float64), t.shape), h, up=False)
+
+    def changes(x):
+        x = np.broadcast_to(np.asarray(x, dtype=np.float64), t.shape)
+        out = np.zeros(t.shape)
+        if len(x) > 1:
+            a, b = x[:-1], x[1:]
+            out[1:] = ((a != b) & ~(np.isnan(a) & np.isnan(b))).astype(np.float64)
+        return out
+
+    def missing(x):
+        x = np.broadcast_to(np.asarray(x, dtype=np.float64), t.shape)
+        out = (~np.isfinite(x)).astype(np.float64)
+        if len(t) > 2:                                   # a sample followed by a gap: more than 5 typical steps
+            dt = np.diff(t)
+            typical = float(np.median(dt[dt > 0])) if (dt > 0).any() else 0.0
+            if typical > 0:
+                out[:-1][dt > 5 * typical] = 1.0
+        return out
+    # ANC C2: windows in seconds, states, rates, trends (svcore/sigfuncs.py) and vectors given as their components
+    # (svcore/vectors.py) - a formula is one signal, so a cross product is three: cross_x / cross_y / cross_z
+    def _sf(name, fn):
+        def run(*a):
+            try:
+                return fn(*a)
+            except ValueError as e:
+                raise FormulaError(str(e) if str(e).startswith(name) else f"{name}(): {e}") from None
+        return run
+
+    def bandpass(x, f1, f2):
+        lo, hi = float(np.ravel(f1)[0]), float(np.ravel(f2)[0])
+        if not 0 < lo < hi:
+            raise FormulaError("bandpass(): the low cut-off must be above 0 and below the high one (Hz).")
+        return highpass(lowpass(x, hi), lo)
+
+    def _vec(*xs):
+        return np.vstack([np.broadcast_to(np.asarray(x, dtype=np.float64), t.shape) for x in xs])
+
+    def _cross(k):
+        return lambda ax, ay, az, bx, by, bz: vec.cross(_vec(ax, ay, az), _vec(bx, by, bz))[k]
+
+    from svcore import sigfuncs as sf, vectors as vec
+    more = {
+        "shift": (_sf("shift", lambda x, s: sf.shift(t, x, s)), 2),
+        "unwrap": (_sf("unwrap", sf.unwrap), (1, 2)),
+        "demean": (sf.demean, 1),
+        "detrend": (lambda x: sf.detrend(t, x), 1),
+        "bandpass": (bandpass, 3),
+        "movmin": (_sf("movmin", lambda x, s: sf.moving(t, x, s, "min")), 2),
+        "movmax": (_sf("movmax", lambda x, s: sf.moving(t, x, s, "max")), 2),
+        "movstd": (_sf("movstd", lambda x, s: sf.moving(t, x, s, "std")), 2),
+        "deadband": (_sf("deadband", sf.dead_band), 2),
+        "ratelimit": (_sf("ratelimit", lambda x, r: sf.rate_limit(t, x, r)), 2),
+        "hyst": (_sf("hyst", sf.hysteresis), 3),
+        "zcr": (_sf("zcr", lambda x, s: sf.zero_crossings(t, x, s)), 2),
+        "envelope": (lambda x: sf.envelope(t, x), 1),
+        "hypot": (np.hypot, 2),
+        "norm3": (lambda x, y, z: vec.norm(_vec(x, y, z)), 3),
+        "dot": (lambda ax, ay, az, bx, by, bz: vec.dot(_vec(ax, ay, az), _vec(bx, by, bz)), 6),
+        "angle3": (lambda ax, ay, az, bx, by, bz: vec.angle_between(_vec(ax, ay, az), _vec(bx, by, bz)), 6),
+        "cross_x": (_cross(0), 6), "cross_y": (_cross(1), 6), "cross_z": (_cross(2), 6),
+        # C3d: a quaternion's length (1 for a valid one) and the angle between two (through q_a (x) q_b^-1: right at
+        # any attitude, 0 for q and -q), scalar first
+        "quat_norm": (lambda w, x, y, z: vec.norm(_vec(w, x, y, z)), 4),
+        "quat_angle": (lambda aw, ax, ay, az, bw, bx, by, bz: vec.quat_angle(_vec(aw, ax, ay, az), _vec(bw, bx, by, bz)), 8),
+    }
+
     return {
+        "rises": (rises, (1, 2)), "falls": (falls, (1, 2)), "changes": (changes, 1), "missing": (missing, 1),
         "deg": (np.degrees, 1), "rad": (np.radians, 1), "wrap180": (wrap180, 1), "wrap360": (wrap360, 1),
         "q2roll": (q2roll, 4), "q2pitch": (q2pitch, 4), "q2yaw": (q2yaw, 4),
         "abs": (np.abs, 1), "sqrt": (np.sqrt, 1), "exp": (np.exp, 1), "log": (np.log, 1), "log10": (np.log10, 1),
@@ -128,7 +204,60 @@ def _funcs(t: np.ndarray, nan: str = "propagate"):
         "clip": (np.clip, 3), "where": (where, 3),
         "deriv": (deriv, (1, 2)), "integ": (integ, (1, 2)), "smooth": (smooth, (1, 2)), "smooth_s": (smooth_s, 2),
         "lowpass": (lowpass, 2), "highpass": (highpass, 2), "norm01": (norm01, 1),
+        **more,
     }
+
+
+def _swings(x: np.ndarray, h, up: bool) -> np.ndarray:
+    """1 on the samples of each rise (up) or fall: from a turning point to the next one, a turning point being where
+    the signal turned back by more than h (default: 5 % of its range), so noise smaller than h is not a swing."""
+    out = np.zeros(len(x))
+    fin = np.flatnonzero(np.isfinite(x))
+    if len(fin) < 2:
+        return out
+    xv = x[fin]
+    band = 0.05 * float(xv.max() - xv.min()) if h is None else abs(float(np.asarray(h, dtype=np.float64).ravel()[0]))
+    if not band > 0:
+        return out
+    # only the local extrema can be turning points: the walk below is over them, not over every sample
+    d = np.diff(xv)
+    nz = np.flatnonzero(d != 0)
+    if not len(nz):
+        return out
+    sg = np.sign(d[nz])
+    turns = nz[1:][sg[1:] != sg[:-1]]
+    cand = np.r_[0, turns, len(xv) - 1].tolist()
+    vals = xv[cand].tolist()
+    piv: List[int] = []
+    trend, lo, hi, ext = 0, 0, 0, 0                      # positions in cand
+    for k in range(1, len(cand)):
+        v = vals[k]
+        if trend == 0:
+            if v > vals[hi]:
+                hi = k
+            if v < vals[lo]:
+                lo = k
+            if vals[hi] - vals[lo] >= band:
+                piv.append(min(lo, hi))
+                trend, ext = (1, hi) if hi > lo else (-1, lo)
+        elif trend == 1:
+            if v > vals[ext]:
+                ext = k
+            elif vals[ext] - v >= band:
+                piv.append(ext)
+                trend, ext = -1, k
+        else:
+            if v < vals[ext]:
+                ext = k
+            elif v - vals[ext] >= band:
+                piv.append(ext)
+                trend, ext = 1, k
+    if trend:
+        piv.append(ext)
+    for a, b in zip(piv[:-1], piv[1:]):
+        if (vals[b] > vals[a]) == up:
+            out[fin[cand[a]]:fin[cand[b]]] = 1.0             # the turning point at its end is not in it: the stretch ends there
+    return out
 
 
 FUNCTION_NAMES = sorted(_funcs(np.zeros(1)).keys())

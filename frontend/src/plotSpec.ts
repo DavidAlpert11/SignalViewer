@@ -1,4 +1,4 @@
-import { onTimeAxis, rangeKey, signalName, tabBandLanes, useApp, type Plot, type Tab } from "./store";
+import { onTimeAxis, rangeKey, shownPlot, signalName, tabBandLanes, useApp, type Plot, type Tab } from "./store";
 import { lineLook, setpointsIn } from "./desired";
 import { effectiveBase } from "./mapBase";
 import { geoViewBounds } from "./globeBridge";
@@ -72,6 +72,7 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
   }
   const runs = st.runs;
   const range = st.ranges[rangeKey(tab, plot)] ?? null;
+  const shown = shownPlot(plot, runs, st.hiddenRecs).signals;       // LY4: a hidden recording is not drawn here either
   const setpoints = setpointsIn(plot.signals);
   return {
     title: plot.title || plotLabel.replace("{n}", String(index + 1)),
@@ -83,13 +84,14 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
     fftWindow: plot.fftWindow ?? "hanning",
     fftMethod: plot.fftMethod ?? "fft",
     fftLog: plot.fftLog ?? true,
+    ...(plot.frf ? { frf: plot.frf } : {}),
     xyzEqual: plot.xyzEqual ?? true,
     xyzFlipZ: !!plot.xyzFlipZ,
     ...(plot.histBins ? { histBins: plot.histBins } : {}),
     ...(plot.histNorm ? { histNorm: plot.histNorm } : {}),
     ...(plot.contourLevels ? { contourLevels: plot.contourLevels } : {}),
     range,
-    signals: [...plot.signals.map((s) => ({
+    signals: [...shown.map((s) => ({
       // N3: the line's style as drawn (by hand, or a setpoint dashed by itself) - time plots only
       ...((plot.mode ?? "time") === "time" && lineLook(s, setpoints).dashed ? { style: lineLook(s, setpoints).style } : {}),
       // MR2: the style says which signal (several recordings in the plot), not a limit line - the axis still names it

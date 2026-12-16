@@ -47,6 +47,9 @@ export interface DerivedQuality {
   filter?: { gaps?: number; resampled?: boolean; fs?: number | null; gapTime?: number };
   /** 26.U6: sources read between their samples (another signal's sample times), and how */
   interpolated?: { method: string; sources: number[] };
+  /** ANC C3d: an attitude's health - a quaternion off unit length, a matrix off a rotation (largest and where; both
+   *  corrected before use), the stretches near gimbal lock of Euler angles made */
+  attitude?: { quat?: { max: number; at: number }; dcm?: { max: number; at: number }; gimbal?: [number, number][] };
 }
 /** LINK1: a byte link (serial / UDP / TCP) recorded to `path` (.svraw, its structure beside it), followed live. */
 /** MSG3: a structure in the library - NMEA built in, a file of the structures folder, an ICD layout of the readers folder. */
@@ -177,6 +180,8 @@ export interface ChangeCluster { t0: number; t1: number; ids: string[]; first: s
 export interface ChangeChain { nodes: { id: string; t: number; cluster: string | null }[]; edges: { a: string; b: string; lag: number; r: number }[] }
 export interface LagResult { status: "ok" | "nooverlap" | "short" | "flat"; lag?: number; r?: number; ambiguous?: boolean; weak?: boolean;
   resolution?: number; curve?: { lags: number[]; r: number[] } }
+/** ANC C5: the frequency response A -> B on a log frequency grid (svcore/chain_freq.frequency_response). */
+export interface FrfResult { status: "ok" | "short" | "nooverlap"; f?: number[]; gain?: number[]; phase?: number[]; coh?: number[]; fs?: number }
 /** Investigation step 7: a run's phases and automatic flags (svcore/overview.py). */
 export interface RunOverview { phaseSignal: string | null; phases: { a: number; b: number; label: string; v?: number }[];
   rows?: Record<string, { a: number; b: number; label: string; v?: number }[]>;
@@ -218,7 +223,9 @@ export interface Stats { min: number; max: number; mean: number; std: number; rm
   /** A3: "time" when the samples are unevenly spaced and mean / RMS / std are weighted by time; gaps: dropouts not weighted */
   weighting?: "time"; gaps?: number;
   /** L8: the largest |value|, its time (s, on the shown axis) and the 95th percentile of |value| */
-  abs_max?: number; t_abs_max?: number; p95_abs?: number }
+  abs_max?: number; t_abs_max?: number; p95_abs?: number;
+  /** ANA F5: when the min / max happened (the first time each is reached; s, on the shown axis) */
+  t_min?: number; t_max?: number }
 /** U5: a run's difference from the baseline over time (t, d), the tolerance band as an allowed
  *  difference (lo, hi; absent without a tolerance) and the stretches outside it */
 /** 26.U7: a signal's data quality (svcore/quality.py) and a file's summary */
@@ -323,7 +330,9 @@ export interface TplPlot { title: string; mode?: string; xSignal?: string | null
   tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
   /** FI 3: the plot's own settings; the order marks' speed signal by name and slot */
   histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
-  legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number } }
+  legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number };
+  /** LY4: the plot's span in the grid; `cover`: a cell under another plot's span (kept so the cells stay in place) */
+  rowSpan?: number; colSpan?: number; cover?: boolean }
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
 export interface TplObject { name: string; kind: string; color?: string; roles: Partial<Record<TplObjectRole, { name: string; slot?: string }>>;
@@ -496,6 +505,8 @@ export interface PyOpsInfo { folder: string; default: boolean; exists: boolean; 
 
 export const api = {
   listRuns: () => call<RunInfo[]>("/api/runs"),
+  /** LY4: the recordings in this order (who is A) - their tags and colours follow it */
+  putRunOrder: (ids: string[]) => call<{ changed: boolean; runs: RunInfo[] }>("/api/runs/order", { ids }, "PUT"),
   putGroups: (groups: { id: string; name: string; members: string[] }[]) => call<{ changed: string[]; runs: RunInfo[] }>("/api/groups", { groups }, "PUT"),
   groupsSuggest: () => call<{ groups: { ids: string[]; name: string; labels: string[]; why: string[] }[]; flights: string[][] }>("/api/groups/suggest"),
   clientError: (b: { message: string; stack: string; where: string }) => call<{ logged: boolean }>("/api/client-error", b),
@@ -549,7 +560,9 @@ export const api = {
   },
   preview: (path: string, settings?: Record<string, unknown>) => call<any>("/api/files/preview", { path, settings }),
   remove: (id: string) => call<{ ok: boolean }>(`/api/runs/${id}`, undefined, "DELETE"),
-  patchRun: (id: string, patch: { name?: string; timeOffset?: number; description?: string; tag?: string; color?: string }) => call<RunInfo>(`/api/runs/${id}`, patch, "PATCH"),
+  patchRun: (id: string, patch: { name?: string; timeOffset?: number; description?: string; tag?: string; color?: string;
+    /** LY4: false - a tag / colour given back (Undo of a close), not chosen: a new order of the recordings still renews it */
+    byHand?: boolean }) => call<RunInfo>(`/api/runs/${id}`, patch, "PATCH"),
   replace: (id: string, path: string) => call<RunInfo>(`/api/runs/${id}/replace`, { path }),
   previewDerived: async (op: string, sources: string[], params: Record<string, unknown>, x0: number | null, x1: number | null) => {
     const r = await call<{ n: number; x: string; y: string }>("/api/derived/preview", { op, sources, params, x0, x1 });
@@ -875,6 +888,7 @@ export const api = {
   suggestCondition: (a: number, b: number, sigs: string[]) =>
     call<{ id: string | null; name?: string; text?: string; up?: boolean }>("/api/condition/suggest", { a, b, sigs }),
   lag: (a: string, b: string, t0: number, t1: number) => call<LagResult>("/api/lag", { a, b, t0, t1 }),
+  frf: (a: string, b: string, t0: number | null, t1: number | null) => call<FrfResult>("/api/frf", { a, b, t0, t1 }),
   /** M1: per open run, the measures' values and the name pattern's parameters (svcore/summary.py). */
   /** FL1: a folder of recordings before it is summarized - how many, the first, the measures.json kept with it */
   summaryFolder: (path: string) => call<{ folder: string; files: number; first: string | null;
@@ -1085,7 +1099,7 @@ export interface UpdatesState { kind: InstallKind; version: string; settings: { 
   noUpdates: boolean; noUpdatesReason: "" | "env" | "source" | "unknown"; offer: UpdateOffer | null; skipped: string | null;
   message: UpdateMessage | null;
   /** manager's addition (2026-12-16): the last real scan (epoch s), and why the folder gave nothing - shown in Settings only */
-  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | string | null;
+  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | "unusable" | string | null;
   /** UPp: an update's helper started this version moments ago and its message comes in a few seconds */
   updating?: boolean;
   pending?: UpdatePending | null }

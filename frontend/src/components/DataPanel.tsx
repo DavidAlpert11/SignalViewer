@@ -9,12 +9,12 @@ import { GROUP_MIN, HEURISTIC_SEPS, LOG_FORMATS, groupByPrefix, groupDerived, me
 import { unitOf, withoutUnit } from "../units";
 import { sparkPath, useSpark } from "../sparks";
 import type { RunInfo, SignalInfo, SignalQuality } from "../api";
-import { fileMark, showFileTags, actions, activeTab, fileLabel, useApp } from "../store";
+import { fileMark, showFileTags, actions, activeTab, fileLabel, isHiddenRec, useApp } from "../store";
 import { fmtInt, fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { targetPlots } from "../pairing";
 import { clearFileItem } from "../clearing";
-import { openPaths, recentToOpen, refreshRecent, reloadRun, removeRun } from "../files";
+import { closeRun, openPaths, recentToOpen, refreshRecent, reloadRun } from "../files";
 import { fileTimeLines, shortClock } from "../fileTimes";
 import TemplateStrip from "./TemplateStrip";
 import { tx } from "../templates";
@@ -34,7 +34,10 @@ import { gridNote, quickOpItems } from "../quickOps";
 import { addToGroup, groupNames, groupTree, removeFromGroup, renameGroup, ungroup, type GroupNode } from "../userGroups";
 import type { MenuItem } from "../store";
 import { joinFiles, joinOffered, renameGroup as renameRecGroup, splitGroup } from "../recGroups";
-import { joinHintOf, recordingOf } from "../recordings";
+import { joinHintOf, listRecordings, recordingOf } from "../recordings";
+import { moveRecording } from "../recOrder";
+
+const REC_MIME = "application/x-sv-recording";       // LY4: a recording's row dragged by its grip
 
 /* Virtualized rows: only what is on screen is in the DOM (thousands of signals). */
 type Row =
@@ -69,6 +72,8 @@ export default function DataPanel() {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
+  const hiddenRecs = useApp((s) => s.hiddenRecs);       // LY4
+  const recIds = useMemo(() => listRecordings(runs).map((r) => r.id), [runs]);   // LY4: the recordings, in order
   const recGroups = useApp((s) => s.ws.recordingGroups);
   const groupOfRun = (id: string) => recGroups?.find((g) => g.members.includes(id)) ?? null;
   // 26.U7: the data-quality summaries of the open files: a badge on a file, a mark on its signals
@@ -136,8 +141,13 @@ export default function DataPanel() {
     if (run.format === "derived") return;
     const inGroup = groupOfRun(run.id);
     const files = runs.filter((r) => r.format !== "derived" && r.format !== "group");
+    // LY4: the recordings' order - who is A (also: drag the row's grip)
+    const recs = listRecordings(runs).map((r) => r.id), at = recs.indexOf(run.id);
     openMenu(e, [
       { label: t("rename"), run: () => setRenaming(run.id) },
+      ...(at >= 0 && recs.length > 1 ? [
+        { label: t("ly4RecUp"), run: () => { void moveRecording(run.id, at - 1); }, disabled: at === 0 },
+        { label: t("ly4RecDown"), run: () => { void moveRecording(run.id, at + 1); }, disabled: at === recs.length - 1 }] : []),
       // RG3: one recording of several files (a simulation written one file per part)
       ...(run.format === "group" ? [{ label: t("rgSplit"), run: () => splitGroup(run.id) }]
         : files.length >= 2 ? [{ label: t(inGroup ? "rgJoinAgain" : "rgJoinMenu") + "…", run: () => useApp.setState({ joinFor: run.id }) }] : []),
@@ -177,7 +187,7 @@ export default function DataPanel() {
       } },
       // (Reload: the ↻ next to the file, or F5 / the panel's ↻ for every file - T49 item 4)
       { label: "", run: () => {}, sep: true },
-      { label: t("remove"), run: () => removeRun(run.id), danger: true },
+      { label: t("remove"), run: () => { void closeRun(run.id); }, danger: true },     // LY4: says what went, Undo
     ]);
   };
   // several selected signals, one into each plot of the tab (X beside X, Y beside Y...)
@@ -253,6 +263,7 @@ export default function DataPanel() {
     })(),
     { label: t("newPlot"), run: () => actions.addSignalToNewPlot(sig.id) },
     { label: t("selHistOne"), run: () => actions.addSignalsToOneNewPlot([sig.id], "hist") },      // TB6
+    { label: t("anbSpectrumOne"), run: () => actions.addSignalsToOneNewPlot([sig.id], "fft") },  // ANB F8
     { label: t("useAsX"), run: () => { const tb = activeTab(useApp.getState().ws); const p = tb.plots[tb.active]; if (p) actions.setAsX(p.id, sig.id); } },
     // L9: the same name but for one segment (nav1 / nav2, XKF1[0] / XKF1[1], truth / nav)
     { label: t("simMenu"), run: () => useApp.setState({ similarDialog: { runId: sig.id.slice(0, sig.id.indexOf("/")), ids: [sig.id] } }) },
@@ -527,8 +538,9 @@ export default function DataPanel() {
       const mark = fileMark(runs, run.id);
       const fileSelected = fileSelSet.has(run.id);
       const hint = joinHintOf(joinHints, runs, run.id);
+      const recHidden = run.format !== "derived" && isHiddenRec(runs, hiddenRecs, run.id);      // LY4
       return (
-        <div className={`run-head${row.closed ? " closed" : ""}${row.depth ? " rg-part" : ""}${fileSelected ? " file-picked" : ""}`}
+        <div className={`run-head${row.closed ? " closed" : ""}${row.depth ? " rg-part" : ""}${fileSelected ? " file-picked" : ""}${recHidden ? " rec-hidden" : ""}`}
           style={row.depth ? { paddingInlineStart: 8 + row.depth * 14 } : undefined}
           onClick={(e) => {
             // MR6: Ctrl / Shift + click selects files (several: right-click - These are one recording)
@@ -538,10 +550,23 @@ export default function DataPanel() {
             else setClosed({ ...closed, [run.id]: !closed[run.id] });
           }}
           onContextMenu={(e) => (fileSel.length > 1 && fileSelected ? joinSelMenu(e) : fileMenu(e, run))}
+          onDragOver={(e) => { if (recIds.includes(run.id) && e.dataTransfer.types.includes(REC_MIME)) { e.preventDefault(); e.currentTarget.classList.add("rec-drop"); } }}
+          onDragLeave={(e) => e.currentTarget.classList.remove("rec-drop")}
+          onDrop={(e) => {
+            e.currentTarget.classList.remove("rec-drop");
+            const from = e.dataTransfer.getData(REC_MIME);
+            if (!from || from === run.id || !recIds.includes(run.id)) return;
+            e.preventDefault();
+            void moveRecording(from, recIds.indexOf(run.id));         // takes the place of the row it was dropped on
+          }}
           title={run.format === "derived" ? "" : `${run.path}\n${fmtInt(run.samples, lang)} · ${fmtNum(run.start, lang)} – ${fmtNum(run.end, lang)}${
             fileTimeLines(run, lang, newerOnDisk[run.id]).map((x) => "\n" + x).join("")}${run.description ? "\n\n" + run.description : ""}${
             plainFiles.length > 1 && run.format !== "group" ? "\n\n" + t("mrjNeedTwo") : ""}`}>
           <Icon.Chevron className="chev" />
+          {/* LY4: drag a recording by its grip to another recording's row - the order, and with it A, B, C */}
+          {recIds.includes(run.id) && recIds.length > 1 && <span className="rec-grip" draggable role="button" tabIndex={-1} aria-label={t("ly4RecGrip")} title={t("ly4RecGrip")}
+            onClick={(e) => e.stopPropagation()}
+            onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData(REC_MIME, run.id); e.dataTransfer.effectAllowed = "move"; }}>⠿</span>}
           {run.format !== "derived" && mark && (
             // T46: the file's colour (with several files: its tag in that colour) - click to change the colour; a file
             // inside a joined recording shows (and changes) the joined recording's (MR: one colour, one tag)
@@ -563,6 +588,7 @@ export default function DataPanel() {
               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
           ) : <span className="run-name">{run.format === "derived" ? t("derived") : fileLabel(runs, run.id)}</span>}
           {run.copy && <span className="badge-copy" title={t("copyBadgeHint")}>{t("copyBadge")}</span>}
+          {recHidden && <span className="badge-copy rec-hidden-badge" title={t("ly4HiddenHint")}>{t("ly4Hidden")}</span>}
           {/* RG3: a joined recording says of what; a file in one says where it went */}
           {run.format === "group" && run.group && <span className="badge-fmt" title={t("rgJoinedOf", { n: run.group.members.length, parts: run.group.labels.join(", ") })}>{t("rgBadge", { n: run.group.members.length })}</span>}
           {/* MR6: the Join offer went, the files still look like one recording - a click joins them */}
@@ -598,6 +624,11 @@ export default function DataPanel() {
           })()}
           <span className="run-meta" title={t("nSignals", { n: fmtInt(run.signals.length, lang) })}>{fmtInt(run.signals.length, lang)}</span>
           {run.format !== "derived" && <span className="run-acts">
+            {/* LY4: shown / hidden in every plot and strip (UI only, not saved) - always visible while hidden */}
+            {(() => { const rec = recordingOf(runs, run.id) ?? run.id;
+              const label = `${t(recHidden ? "ly4ShowRec" : "ly4HideRec")}: ${fileLabel(runs, rec)}`;
+              return <button className={`iconbtn rec-eye${recHidden ? " off" : ""}`} aria-pressed={!recHidden} title={label} aria-label={label}
+                onClick={(e) => { e.stopPropagation(); actions.toggleRecHidden(rec); }}>{recHidden ? <Icon.EyeOff /> : <Icon.Eye />}</button>; })()}
             <button className="iconbtn" title={t("reload")} aria-label={t("reload")} onClick={(e) => { e.stopPropagation(); reloadRun(run.id); }}><Icon.Reload /></button>
             <button className="iconbtn" title={t("fileMenu")} aria-label={t("fileMenu")} onClick={(e) => { e.stopPropagation(); fileMenu(e, run); }}><Icon.More /></button>
           </span>}

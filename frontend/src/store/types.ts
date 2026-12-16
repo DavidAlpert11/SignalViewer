@@ -29,6 +29,9 @@ export interface MenuItem { label: string; icon?: string; run: () => void; disab
   items?: MenuItem[];
   /** FI 14: a group's title - the items after it (to the next title or separator) are a group named by it (at the
    *  top level too, DS1) */
+  /** LY4: its tooltip - why it is disabled, or what it does to several plots (ANC: how the result is made); `why`
+   *  (DS1) is the reason drawn on a greyed row, `title` a plain tooltip */
+  title?: string;
   heading?: boolean;
   /** DS1: why it is greyed or what it needs ("Ctrl+click another chip") - its tooltip, and a muted second line while
    *  it is disabled, so a greyed item teaches what to do */

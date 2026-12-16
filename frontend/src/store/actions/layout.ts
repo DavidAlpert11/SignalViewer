@@ -1,7 +1,7 @@
 /* Tabs and the plot grid: add / close / move tabs, layout, linked axes, sizes. Through commit. */
 import { translate } from "../../i18n";
 import { MAX_PLOTS, clone, newPlot, newTab, uid, type Plot, type Tab, type Workspace } from "../model";
-import { activeTab, carried, colorLines, plotHasContent, rangeKey } from "../selectors";
+import { activeTab, carried, colorLines, coveredCells, gridCells, plotHasContent, rangeKey } from "../selectors";
 import { useApp } from "../state";
 import { viewActions } from "./view";
 
@@ -26,12 +26,14 @@ function grown(tab: Tab): { rows: number; cols: number } | null {
 }
 /** L10: can `tab` take one more plot - an empty cell (`cell` first), or by growing? */
 function hasRoom(tab: Tab, cell?: number): boolean {
-  return (cell !== undefined && !!tab.plots[cell] && isEmpty(tab.plots[cell])) || tab.plots.some(isEmpty) || !!grown(tab);
+  const cov = coveredCells(tab);                    // LY4: a cell under another plot's span is not free
+  return (cell !== undefined && !!tab.plots[cell] && !cov.has(cell) && isEmpty(tab.plots[cell])) || tab.plots.some((p, k) => !cov.has(k) && isEmpty(p)) || !!grown(tab);
 }
 /** L10: put `plot` into `tab` (`cell` when empty, else the first empty cell, else after growing the grid,
  *  every old plot keeping its row and column); returns its index. Assumes hasRoom. */
 function placeIn(tab: Tab, plot: Plot, cell?: number): number {
-  let k = cell !== undefined && tab.plots[cell] && isEmpty(tab.plots[cell]) ? cell : tab.plots.findIndex(isEmpty);
+  const cov = coveredCells(tab);
+  let k = cell !== undefined && tab.plots[cell] && !cov.has(cell) && isEmpty(tab.plots[cell]) ? cell : tab.plots.findIndex((p, n) => !cov.has(n) && isEmpty(p));
   if (k < 0) {
     const g = grown(tab)!;
     const old = tab.plots, c0 = Math.max(1, tab.cols);
@@ -61,12 +63,18 @@ const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0
 export function remapGrid(plots: Plot[], rows: number, cols: number, rows2: number, cols2: number): { plots: Plot[]; dropped: number } {
   const cells: (Plot | null)[] = Array(rows2 * cols2).fill(null);
   const out: { p: Plot; at: [number, number] }[] = [];
+  const { by } = gridCells({ rows, cols, plots });
   plots.forEach((p, k) => {
     const r = Math.floor(k / cols), c = k % cols;
-    if (r < rows2 && c < cols2) cells[r * cols2 + c] = p;
-    else if (!isEmpty(p)) out.push({ p, at: centre(k, rows, cols) });
+    if (by[k] !== undefined && by[k] !== k) return;               // LY4: a cell under a span - it goes with the span
+    if (r < rows2 && c < cols2) {
+      // LY4: a span the new grid still holds stays; otherwise the plot shrinks to its first cell
+      if (((p.rowSpan ?? 1) > 1 || (p.colSpan ?? 1) > 1) && (r + (p.rowSpan ?? 1) > rows2 || c + (p.colSpan ?? 1) > cols2)) p = { ...p, rowSpan: undefined, colSpan: undefined };
+      cells[r * cols2 + c] = p;
+    } else if (!isEmpty(p)) out.push({ p, at: centre(k, rows, cols) });
   });
-  const free = cells.map((p, k) => (!p || isEmpty(p) ? k : -1)).filter((k) => k >= 0);
+  const cov = coveredCells({ rows: rows2, cols: cols2, plots: cells.map((p) => p ?? newPlot()) });
+  const free = cells.map((p, k) => ((!p || isEmpty(p)) && !cov.has(k) ? k : -1)).filter((k) => k >= 0);
   const pairs = out.flatMap((o, i) => free.map((k) => ({ i, k, d: dist(o.at, centre(k, rows2, cols2)) })))
     .sort((a, b) => a.d - b.d || a.i - b.i || a.k - b.k);
   const placed = new Set<number>(), taken = new Set<number>();
@@ -98,10 +106,36 @@ export function layoutDrops(tab: Tab, rows: number, cols: number): number {
  *     nothing else moves.
  *  The sizes of the rows / columns that stay are kept when a line goes. Returns the new grid and the active cell. */
 export function gridWithout(tab: Tab, i: number): Pick<Tab, "rows" | "cols" | "plots" | "rowSizes" | "colSizes" | "active"> {
+  return collapsed(gridWithoutRaw(tab, i));
+}
+
+/** LY4: columns (rows) that every plot spans whole are one column (row): 1 x 2 with one plot across it is 1 x 1. */
+function collapsed(g: ReturnType<typeof gridWithoutRaw>): ReturnType<typeof gridWithoutRaw> {
+  const activeId = g.plots[g.active]?.id;
+  let out = g;
+  for (const dir of ["col", "row"] as const) {
+    const t = { ...out } as Tab;
+    const { cells } = gridCells(t);
+    const n = dir === "col" ? t.cols : t.rows;
+    if (n <= 1 || !cells.every((x) => (dir === "col" ? x.cs : x.rs) === n)) continue;
+    // the first cell of each row (column): an anchor, or a cell under a span the other way
+    const keep = dir === "col" ? t.plots.filter((_, k) => k % t.cols === 0) : t.plots.slice(0, t.cols);
+    const plots = keep.map((q) => { const p = { ...q }; delete p[dir === "col" ? "colSpan" : "rowSpan"]; return p; });
+    out = dir === "col" ? { ...out, cols: 1, plots, colSizes: undefined } : { ...out, rows: 1, plots, rowSizes: undefined };
+  }
+  if (out === g) return g;
+  return { ...out, active: Math.max(0, out.plots.findIndex((p) => p.id === activeId)) };
+}
+
+function gridWithoutRaw(tab: Tab, i: number): Pick<Tab, "rows" | "cols" | "plots" | "rowSizes" | "colSizes" | "active"> {
   const R = Math.max(1, tab.rows), C = Math.max(1, tab.cols), plots = tab.plots;
   const r0 = Math.floor(i / C), c0 = i % C;
   const cut = (s: number[] | undefined, n: number, k: number) => (s && s.length === n ? s.filter((_, j) => j !== k) : undefined);
-  if (plots.length <= 1) return { rows: 1, cols: 1, plots: [newPlot()], rowSizes: undefined, colSizes: undefined, active: 0 };
+  const g = gridCells(tab);
+  const spanning = g.cells.some((x) => x.rs > 1 || x.cs > 1);
+  if (g.cells.length <= 1) return { rows: 1, cols: 1, plots: [newPlot()], rowSizes: undefined, colSizes: undefined, active: 0 };
+  // LY4: a grid with spans - the neighbour takes the freed cell, or the cells left empty (whole empty lines go)
+  if (spanning) return withoutSpanning(tab, i);
   const rest = plots.filter((_, k) => k !== i);
   const keep = (rows: number, cols: number, ps: Plot[], rowSizes?: number[], colSizes?: number[]) =>
     ({ rows, cols, plots: ps, rowSizes, colSizes, active: Math.min(i, ps.length - 1) });
@@ -116,6 +150,10 @@ export function gridWithout(tab: Tab, i: number): Pick<Tab, "rows" | "cols" | "p
     const ps = plots.filter((_, k) => k % C !== c0);
     return { ...keep(R, C - 1, ps, tab.rowSizes, cut(tab.colSizes, C, c0)), active: r0 * (C - 1) + Math.min(c0, C - 2) };
   }
+  // LY4 (owner, 2026-12-16: "4 plots 2 × 2, one removed - the one left in that row takes the whole row"): the plot beside
+  // it in its row (else in its column) takes its cell, before the grid is laid out again
+  const nb = neighbourTakes(tab, i);
+  if (nb) return nb;
   let best: { rows: number; cols: number } | null = null, bestCost = 1;
   for (let rows = rest.length; rows >= 1; rows--) {
     if (rest.length % rows) continue;
@@ -128,9 +166,119 @@ export function gridWithout(tab: Tab, i: number): Pick<Tab, "rows" | "cols" | "p
   return { rows: R, cols: C, plots: ps, rowSizes: tab.rowSizes, colSizes: tab.colSizes, active: i };
 }
 
+/** LY4: the plot beside cell `i` in its row (left first, then right), else in its column (above, then below), a plot
+ *  with lines whose rectangle is exactly as tall (wide) as the cell, takes the cell: its span grows by one and its cell
+ *  is the rectangle's top-left one. Null when no neighbour can. The cell's plot must take one cell. */
+function neighbourTakes(tab: Tab, i: number): ReturnType<typeof gridWithout> | null {
+  const C = Math.max(1, tab.cols), R = Math.max(1, tab.rows), r0 = Math.floor(i / C), c0 = i % C;
+  const { cells, by } = gridCells(tab);
+  const me = cells.find((x) => x.i === i);
+  if (!me || me.rs > 1 || me.cs > 1) return null;
+  const rect = (k: number) => cells.find((x) => x.i === by[k]);
+  const tries: [number, (x: GridCellT) => boolean, "cs" | "rs", boolean][] = [
+    [c0 > 0 ? i - 1 : -1, (x) => x.r === r0 && x.rs === 1 && x.c + x.cs === c0, "cs", false],
+    [c0 < C - 1 ? i + 1 : -1, (x) => x.r === r0 && x.rs === 1 && x.c === c0 + 1, "cs", true],
+    [r0 > 0 ? i - C : -1, (x) => x.c === c0 && x.cs === 1 && x.r + x.rs === r0, "rs", false],
+    [r0 < R - 1 ? i + C : -1, (x) => x.c === c0 && x.cs === 1 && x.r === r0 + 1, "rs", true],
+  ];
+  for (const [k, fits, axis, moves] of tries) {
+    const x = k >= 0 ? rect(k) : undefined;
+    if (!x || !fits(x) || isEmpty(tab.plots[x.i])) continue;
+    const ps = tab.plots.slice();
+    const grown = { ...ps[x.i], [axis === "cs" ? "colSpan" : "rowSpan"]: x[axis] + 1 };
+    if (moves) { ps[i] = grown; ps[x.i] = newPlot(); } else { ps[x.i] = grown; ps[i] = newPlot(); }
+    return { rows: R, cols: C, plots: ps, rowSizes: tab.rowSizes, colSizes: tab.colSizes, active: moves ? i : x.i };
+  }
+  return null;
+}
+type GridCellT = ReturnType<typeof gridCells>["cells"][number];
+
+/** LY4: row `r` out of the grid (`colsOut`: column `r` instead) - spans across it are one shorter, a plot whose span
+ *  starts on it moves to the next line. Returns the new plots (the caller sets rows / cols and sizes). */
+function dropLine(tab: Pick<Tab, "rows" | "cols" | "plots">, k: number, col: boolean): Plot[] {
+  const R = Math.max(1, tab.rows), C = Math.max(1, tab.cols);
+  const ps = tab.plots.slice();
+  for (const x of gridCells(tab).cells) {
+    const [a, n] = col ? [x.c, x.cs] : [x.r, x.rs];
+    if (n <= 1 || k < a || k >= a + n) continue;
+    const p = { ...ps[x.i], [col ? "colSpan" : "rowSpan"]: n - 1 > 1 ? n - 1 : undefined };
+    if (k === a) { ps[col ? x.i + 1 : x.i + C] = p; ps[x.i] = newPlot(); } else ps[x.i] = p;
+  }
+  return ps.filter((_, j) => (col ? j % C : Math.floor(j / C)) !== k).slice(0, (col ? R * (C - 1) : (R - 1) * C));
+}
+
+/** LY4: gridWithout in a grid with spans: a neighbour takes the cell (a one-cell plot); else the plot's cells are left
+ *  empty, and the rows / columns it took that are now wholly empty go (the grid never below one cell). */
+function withoutSpanning(tab: Tab, i: number): ReturnType<typeof gridWithout> {
+  const nb = neighbourTakes(tab, i);
+  if (nb) return nb;
+  const me = gridCells(tab).cells.find((x) => x.i === i)!;
+  let cur: Pick<Tab, "rows" | "cols" | "plots" | "rowSizes" | "colSizes"> = { rows: Math.max(1, tab.rows), cols: Math.max(1, tab.cols), plots: tab.plots.slice(), rowSizes: tab.rowSizes, colSizes: tab.colSizes };
+  cur.plots[i] = newPlot();
+  const blankLine = (k: number, col: boolean) => {
+    const { by } = gridCells(cur);
+    const C = cur.cols, n = col ? cur.rows : cur.cols;
+    return Array.from({ length: n }, (_, j) => (col ? j * C + k : k * C + j)).every((x) => by[x] === x && isEmpty(cur.plots[x]) && !cur.plots[x].title);
+  };
+  const cut = (s: number[] | undefined, n: number, k: number) => (s && s.length === n ? s.filter((_, j) => j !== k) : undefined);
+  for (let r = me.r + me.rs - 1; r >= me.r; r--) if (cur.rows > 1 && blankLine(r, false))
+    cur = { ...cur, plots: dropLine(cur, r, false), rows: cur.rows - 1, rowSizes: cut(cur.rowSizes, cur.rows, r) };
+  for (let c = me.c + me.cs - 1; c >= me.c; c--) if (cur.cols > 1 && blankLine(c, true))
+    cur = { ...cur, plots: dropLine(cur, c, true), cols: cur.cols - 1, colSizes: cut(cur.colSizes, cur.cols, c) };
+  const at = Math.min(me.r, cur.rows - 1) * cur.cols + Math.min(me.c, cur.cols - 1);
+  return { ...cur, active: Math.min(at, cur.plots.length - 1) };
+}
+
+/** LY4: can the plot at `i` take its whole row ("row": every column, its rows) / column ("col") - the cells it would
+ *  cover have no lines (empty plots there go) - or go back to one cell ("one": it spans now)? */
+export function canSpan(tab: Tab, i: number, how: "row" | "col" | "one"): boolean {
+  const me = gridCells(tab).cells.find((x) => x.i === i);
+  if (!me) return false;
+  if (how === "one") return me.rs > 1 || me.cs > 1;
+  const C = Math.max(1, tab.cols), R = Math.max(1, tab.rows);
+  if (how === "row" ? me.cs === C : me.rs === R) return false;
+  const [r1, r2, c1, c2] = how === "row" ? [me.r, me.r + me.rs, 0, C] : [0, R, me.c, me.c + me.cs];
+  const { cells } = gridCells(tab);
+  // every other plot in the rectangle lies wholly inside it and has nothing in it
+  return cells.every((x) => x.i === i || x.r + x.rs <= r1 || x.r >= r2 || x.c + x.cs <= c1 || x.c >= c2
+    || (x.r >= r1 && x.r + x.rs <= r2 && x.c >= c1 && x.c + x.cs <= c2 && isEmpty(tab.plots[x.i])));
+}
+
 /** LY3: room for a column (beside) / a row (below) more within MAX_PLOTS */
 export const canAddNextTo = (tab: Tab, where: "beside" | "below") =>
   (where === "beside" ? Math.max(1, tab.rows) * (Math.max(1, tab.cols) + 1) : (Math.max(1, tab.rows) + 1) * Math.max(1, tab.cols)) <= MAX_PLOTS;
+
+/** LY3: an empty plot inserted beside (a new column after its column) or below (a new row after its row) plot `plotId`
+ *  of tab `tabId`, inside a commit; every other plot keeps its row and column relative to it, the new cell takes the
+ *  size of the plot's line. The new plot becomes the active one; returned. Assumes canAddNextTo. */
+function insertNextTo(ws: Workspace, tabId: string, plotId: string, where: "beside" | "below"): Plot {
+  const tab = ws.tabs.find((t) => t.id === tabId)!;
+  const R = Math.max(1, tab.rows), C = Math.max(1, tab.cols), i = tab.plots.findIndex((p) => p.id === plotId);
+  // LY4: after the plot's last column / row (it may span); a span the new line crosses grows with it
+  const { cells } = gridCells(tab);
+  const me = cells.find((x) => x.i === i) ?? { r: Math.floor(i / C), c: i % C, rs: 1, cs: 1 };
+  const r0 = where === "below" ? me.r + me.rs - 1 : me.r, c0 = where === "beside" ? me.c + me.cs - 1 : me.c;
+  for (const x of cells) {
+    const p = tab.plots[x.i];
+    if (where === "beside" && x.cs > 1 && x.c <= c0 && x.c + x.cs - 1 > c0) p.colSpan = x.cs + 1;
+    if (where === "below" && x.rs > 1 && x.r <= r0 && x.r + x.rs - 1 > r0) p.rowSpan = x.rs + 1;
+  }
+  const R2 = where === "below" ? R + 1 : R, C2 = where === "beside" ? C + 1 : C;
+  const fresh = newPlot();
+  tab.plots = Array.from({ length: R2 * C2 }, (_, k) => {
+    const r = Math.floor(k / C2), c = k % C2;
+    if (where === "beside" ? c === c0 + 1 : r === r0 + 1) return (where === "beside" ? r === r0 : c === c0) ? fresh : newPlot();
+    const ro = where === "below" && r > r0 ? r - 1 : r, co = where === "beside" && c > c0 ? c - 1 : c;
+    return tab.plots[ro * C + co] ?? newPlot();
+  });
+  const grow = (s: number[] | undefined, n: number, k: number) => (s && s.length === n ? [...s.slice(0, k + 1), s[k], ...s.slice(k + 1)] : undefined);
+  if (where === "beside") tab.colSizes = grow(tab.colSizes, C, c0); else tab.rowSizes = grow(tab.rowSizes, R, r0);
+  tab.rows = R2; tab.cols = C2;
+  tab.active = tab.plots.indexOf(fresh);
+  ws.activeTab = tab.id;
+  return fresh;
+}
+const isMapMode = (m: string) => m === "geo" || m === "3d";
 
 const toast = (key: "plotMoveFull" | "plotMergeKinds" | "plotMoveSame", vars: Record<string, string | number> = {}) => {
   const st = useApp.getState();
@@ -217,7 +365,11 @@ export const layoutActions = {
     if (i === j || i < 0 || j < 0 || i >= tab0.plots.length || j >= tab0.plots.length) return;
     useApp.getState().commit((ws) => {
       const tab = activeTab(ws);
-      [tab.plots[i], tab.plots[j]] = [tab.plots[j], tab.plots[i]];
+      // LY4: a span belongs to the cell - the plots change places, the big cell stays where it is
+      const span = (p: Plot) => ({ rowSpan: p.rowSpan, colSpan: p.colSpan });
+      const [si, sj] = [span(tab.plots[i]), span(tab.plots[j])];
+      [tab.plots[i], tab.plots[j]] = [{ ...tab.plots[j], ...si }, { ...tab.plots[i], ...sj }];
+      for (const k of [i, j]) { if (tab.plots[k].rowSpan === undefined) delete tab.plots[k].rowSpan; if (tab.plots[k].colSpan === undefined) delete tab.plots[k].colSpan; }
       tab.active = tab.active === i ? j : tab.active === j ? i : tab.active;
       return ws;
     });
@@ -225,10 +377,15 @@ export const layoutActions = {
   /** N2: the active plot swapped with its neighbour in the grid (false: there is none that way). */
   moveActivePlot(dir: "left" | "right" | "up" | "down"): boolean {
     const tab = activeTab(useApp.getState().ws);
-    const i = tab.active, c = Math.max(1, tab.cols), r = Math.floor(i / c), col = i % c;
+    const { cells, by } = gridCells(tab);
+    const me = cells.find((x) => x.i === tab.active) ?? cells[0];
+    const i = me.i, c = Math.max(1, tab.cols), R = Math.max(1, tab.rows);
     const rtl = document.documentElement.dir === "rtl";   // left / right as seen on the screen
     const d = dir === "left" ? (rtl ? 1 : -1) : dir === "right" ? (rtl ? -1 : 1) : 0;
-    const j = d ? (col + d >= 0 && col + d < c ? i + d : -1) : dir === "up" ? (r > 0 ? i - c : -1) : i + c;
+    // LY4: the neighbour beyond its rectangle's edge (a spanning plot is one cell wide / tall no more)
+    const cell = d < 0 ? (me.c > 0 ? me.r * c + me.c - 1 : -1) : d > 0 ? (me.c + me.cs < c ? me.r * c + me.c + me.cs : -1)
+      : dir === "up" ? (me.r > 0 ? (me.r - 1) * c + me.c : -1) : (me.r + me.rs < R ? (me.r + me.rs) * c + me.c : -1);
+    const j = cell >= 0 ? by[cell] ?? -1 : -1;
     if (j < 0 || j >= tab.plots.length) return false;
     layoutActions.swapPlots(i, j);
     return true;
@@ -266,6 +423,64 @@ export const layoutActions = {
     s.toast({ kind: "info", text: translate(s.lang, "lyPlotRemoved"),
       action: { label: translate(s.lang, "undo"), run: () => useApp.getState().undo() }, undoesWs: true });
   },
+  /** LY4: several plots out of their tab at once (the selected ones) - each as *Remove this plot* does; one Undo. */
+  removePlots(plotIds: string[]) {
+    const st = useApp.getState();
+    const tabId = findPlotIn(st.ws, plotIds[0] ?? "")?.tab.id;
+    if (!tabId) return;
+    st.commit((ws) => {
+      const tab = ws.tabs.find((t) => t.id === tabId)!;
+      // the last in reading order first: the cells of the ones before do not move meanwhile
+      for (const id of [...plotIds].sort((a, b) => tab.plots.findIndex((p) => p.id === b) - tab.plots.findIndex((p) => p.id === a))) {
+        const i = tab.plots.findIndex((p) => p.id === id);
+        if (i >= 0) Object.assign(tab, gridWithout(tab, i));
+      }
+      return ws;
+    });
+    const s = useApp.getState();
+    useApp.setState({ plotSel: [], ...(s.selected && plotIds.includes(s.selected.plotId) ? { selected: null } : {}), multi: s.multi.filter((x) => !plotIds.includes(x.plotId)) });
+    s.toast({ kind: "info", text: translate(s.lang, "ly4PlotsRemoved", { n: plotIds.length }),
+      action: { label: translate(s.lang, "undo"), run: () => useApp.getState().undo() }, undoesWs: true });
+  },
+  /** LY4: several plots to another tab (`"new"`: a new tab laid out for them) at once - their cells left empty; one Undo.
+   *  Those that find no room there stay (the toast says how many). */
+  movePlotsToTab(plotIds: string[], tabId: string | "new") {
+    const st = useApp.getState();
+    let left = 0;
+    st.commit((ws) => {
+      let tab: Tab;
+      if (tabId === "new") {
+        const moved: Plot[] = [];
+        for (const id of plotIds) {
+          const at = findPlotIn(ws, id);
+          if (!at) continue;
+          moved.push(at.tab.plots[at.i]);
+          at.tab.plots[at.i] = newPlot();
+        }
+        if (!moved.length) return ws;
+        tab = { ...newTab(ws.tabs.length + 1), name: translate(useApp.getState().lang, "plotMovedTab") };
+        const n = moved.length, cols = n <= 3 ? 1 : Math.ceil(Math.sqrt(n));
+        tab.cols = cols; tab.rows = Math.ceil(n / cols);
+        tab.plots = Array.from({ length: tab.rows * tab.cols }, (_, k) => { const p = moved[k]; if (p) { delete p.rowSpan; delete p.colSpan; } return p ?? newPlot(); });
+        ws.tabs.push(tab);
+      } else {
+        tab = ws.tabs.find((t) => t.id === tabId)!;
+        for (const id of plotIds) {
+          const at = findPlotIn(ws, id);
+          if (!at || at.tab.id === tabId) continue;
+          if (!hasRoom(tab)) { left++; continue; }             // it stays where it is
+          const p = at.tab.plots[at.i];
+          at.tab.plots[at.i] = newPlot();
+          delete p.rowSpan; delete p.colSpan;
+          placeIn(tab, p);
+        }
+      }
+      tab.active = 0; ws.activeTab = tab.id;
+      return ws;
+    });
+    useApp.setState({ plotSel: [] });
+    if (left) toast("plotMoveFull", { tab: st.ws.tabs.find((t) => t.id === tabId)?.name || translate(st.lang, "tab"), n: MAX_PLOTS });
+  },
   /** LY3: an empty plot beside this one (a new column after its column) or below it (a new row after its row); every
    *  other plot keeps its row and column relative to it, the new cell takes the size of the plot's line. The new
    *  plot becomes the active one; one Undo. False when the grid would pass MAX_PLOTS. */
@@ -273,23 +488,49 @@ export const layoutActions = {
     const st = useApp.getState();
     const at = findPlotIn(st.ws, plotId);
     if (!at || !canAddNextTo(at.tab, where)) return false;
+    st.commit((ws) => { insertNextTo(ws, at.tab.id, plotId, where); return ws; });
+    return true;
+  },
+  /** LY4 (audit, 2026-12-16): a legend line to a NEW plot beside its plot (below when no column fits) - moved, or copied
+   *  with `copy`; one Undo. False (and the tab-is-full toast) when the grid has no room either way. */
+  lineToNewPlot(plotId: string, sig: string, copy = false): boolean {
+    const st = useApp.getState();
+    const at = findPlotIn(st.ws, plotId);
+    if (!at || !at.tab.plots[at.i].signals.some((s) => s.sig === sig)) return false;
+    const where = canAddNextTo(at.tab, "beside") ? "beside" : canAddNextTo(at.tab, "below") ? "below" : null;
+    if (!where) { toast("plotMoveFull", { tab: at.tab.name || translate(st.lang, "tab"), n: MAX_PLOTS }); return false; }
+    st.commit((ws) => {
+      const fresh = insertNextTo(ws, at.tab.id, plotId, where);
+      const src = ws.tabs.find((t) => t.id === at.tab.id)!.plots.find((p) => p.id === plotId)!;
+      const item = src.signals.find((s) => s.sig === sig)!;
+      if (!copy) src.signals = src.signals.filter((s) => s !== item);
+      fresh.signals.push(carried(clone(item)));
+      if (src.mode && src.mode !== "time" && !isMapMode(src.mode)) { fresh.mode = src.mode; fresh.xSignal = src.xSignal ?? null; }
+      const runs = useApp.getState().runs;
+      colorLines(src, runs, ws); colorLines(fresh, runs, ws);
+      return ws;
+    });
+    return true;
+  },
+  /** LY4: the plot takes its whole row ("row") / column ("col") - the empty plots in the cells it covers go - or goes
+   *  back to one cell ("one"); one Undo. False when it cannot (canSpan). */
+  spanPlot(plotId: string, how: "row" | "col" | "one"): boolean {
+    const st = useApp.getState();
+    const at = findPlotIn(st.ws, plotId);
+    if (!at || !canSpan(at.tab, at.i, how)) return false;
     st.commit((ws) => {
       const tab = ws.tabs.find((t) => t.id === at.tab.id)!;
-      const R = Math.max(1, tab.rows), C = Math.max(1, tab.cols), i = tab.plots.findIndex((p) => p.id === plotId);
-      const r0 = Math.floor(i / C), c0 = i % C;
-      const R2 = where === "below" ? R + 1 : R, C2 = where === "beside" ? C + 1 : C;
-      const fresh = newPlot();
-      tab.plots = Array.from({ length: R2 * C2 }, (_, k) => {
-        const r = Math.floor(k / C2), c = k % C2;
-        if (where === "beside" ? c === c0 + 1 : r === r0 + 1) return (where === "beside" ? r === r0 : c === c0) ? fresh : newPlot();
-        const ro = where === "below" && r > r0 ? r - 1 : r, co = where === "beside" && c > c0 ? c - 1 : c;
-        return tab.plots[ro * C + co] ?? newPlot();
-      });
-      const grow = (s: number[] | undefined, n: number, k: number) => (s && s.length === n ? [...s.slice(0, k + 1), s[k], ...s.slice(k + 1)] : undefined);
-      if (where === "beside") tab.colSizes = grow(tab.colSizes, C, c0); else tab.rowSizes = grow(tab.rowSizes, R, r0);
-      tab.rows = R2; tab.cols = C2;
-      tab.active = tab.plots.indexOf(fresh);
-      ws.activeTab = tab.id;
+      const C = Math.max(1, tab.cols), R = Math.max(1, tab.rows);
+      const me = gridCells(tab).cells.find((x) => x.i === at.i)!;
+      const p = tab.plots[at.i];
+      if (how === "one") { delete p.rowSpan; delete p.colSpan; return ws; }
+      const [r1, r2, c1, c2] = how === "row" ? [me.r, me.r + me.rs, 0, C] : [0, R, me.c, me.c + me.cs];
+      for (let r = r1; r < r2; r++) for (let c = c1; c < c2; c++) tab.plots[r * C + c] = newPlot();     // empty plots go
+      const k = r1 * C + c1;
+      tab.plots[k] = { ...p, rowSpan: r2 - r1 > 1 ? r2 - r1 : undefined, colSpan: c2 - c1 > 1 ? c2 - c1 : undefined };
+      if (tab.plots[k].rowSpan === undefined) delete tab.plots[k].rowSpan;
+      if (tab.plots[k].colSpan === undefined) delete tab.plots[k].colSpan;
+      tab.active = k; ws.activeTab = tab.id;
       return ws;
     });
     return true;
@@ -323,6 +564,7 @@ export const layoutActions = {
   setActivePlot(index: number) {
     const st = useApp.getState();
     const tab = activeTab(st.ws);
+    index = gridCells(tab).by[index] ?? index;          // LY4: a cell under a span - its plot
     if (index < 0 || index >= tab.plots.length || index === tab.active) return;
     // selection is not an undoable edit
     useApp.setState({ ws: { ...st.ws, tabs: st.ws.tabs.map((t) => (t.id === tab.id ? { ...t, active: index } : t)) } });
@@ -390,7 +632,14 @@ export const layoutActions = {
   },
   switchTab(id: string) {
     const st = useApp.getState();
-    useApp.setState({ ws: { ...st.ws, activeTab: id }, selected: null });
+    // ANB F10: *…and every tab* - the tab opens on the time window of the one left
+    const from = activeTab(st.ws), to = st.ws.tabs.find((t) => t.id === id);
+    if (st.linkXTabs && to) viewActions.carryView(from, to);
+    useApp.setState({ ws: { ...useApp.getState().ws, activeTab: id }, selected: null, plotSel: [] });
+  },
+  /** ANB F10: *Link X ▾ → …and every tab* (UI only, not saved). */
+  toggleLinkXTabs() {
+    useApp.setState({ linkXTabs: !useApp.getState().linkXTabs });
   },
   toggleLinkX() {
     useApp.getState().commit((ws) => { const t = activeTab(ws); t.linkX = !t.linkX; return ws; });

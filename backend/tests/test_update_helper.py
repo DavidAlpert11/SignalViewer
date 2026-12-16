@@ -230,8 +230,12 @@ def _in_use(tmp_path, monkeypatch, tries_before=0):
                                                           "appDir": str(app), "tries": tries_before}), encoding="utf-8")
     real = os.rename
 
+    def plain(p):                               # the helper renames in Windows' long-path form (\\?\C:\...): compare without it
+        p = os.path.abspath(p)
+        return os.path.normcase(p[4:] if p.startswith("\\\\?\\") else p)
+
     def held(a, b):
-        if os.path.abspath(a) == str(app):
+        if plain(a) == plain(str(app)):
             raise PermissionError(32, "The process cannot access the file because it is being used by another process")
         return real(a, b)
     monkeypatch.setattr(os, "rename", held)

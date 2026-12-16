@@ -78,6 +78,7 @@ export function useShortcuts() {
         // one step back per press: the selection, then the newest message, then the start card
         // (the start card used to stay over the plots until its × was clicked)
         if (st.selected) useApp.setState({ selected: null });
+        else if (st.plotSel.length) useApp.setState({ plotSel: [] });          // LY4: the selected plots
         else if (st.soloPlot) useApp.setState({ soloPlot: false });
         else if (st.toasts.length) st.dismiss(st.toasts[st.toasts.length - 1].id);
         else if (st.startCard) useApp.setState({ startCard: null });

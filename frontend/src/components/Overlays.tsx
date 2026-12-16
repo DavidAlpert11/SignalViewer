@@ -152,7 +152,7 @@ export function ContextMenu() {
   const leaf = (it: MenuItem, i: number) => it.sep ? <div key={i} className="menu-sep" /> : (
     <button key={i} role={it.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={it.checked}
       disabled={it.disabled} className={(it.danger ? "danger" : "") + (it.checked ? " checked" : "") + (it.why && it.disabled ? " has-why" : "")}
-      title={it.why} data-cmd={it.cmd}
+      title={it.title ?? it.why} data-cmd={it.cmd}
       onClick={() => { useApp.setState({ menu: null }); it.run(); }}>
       {it.checked !== undefined && <span className="menu-check" aria-hidden="true">{it.checked ? "✓" : ""}</span>}
       {body(it)}
@@ -165,7 +165,7 @@ export function ContextMenu() {
     // opened it already, and a toggle closed it again (a flaky e2e)
     <div key={i} className="menu-subwrap" onMouseEnter={() => setSub(i)} onMouseLeave={() => setSub(null)}>
       <button role="menuitem" aria-haspopup="menu" aria-expanded={sub === i} disabled={it.disabled}
-        className={sub === i ? "open" : ""} onClick={() => setSub(i)} title={it.why} data-cmd={it.cmd}
+        className={sub === i ? "open" : ""} onClick={() => setSub(i)} title={it.title ?? it.why} data-cmd={it.cmd}
         onKeyDown={(e) => { if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) { e.preventDefault(); setSub(i); } }}>
         {body(it)}<span className="menu-more" aria-hidden="true">›</span>
       </button>

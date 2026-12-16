@@ -1,11 +1,12 @@
 import { clearAllTabs, clearReport, clearWork, closeOtherTabs } from "../clearing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mavlinkDisconnect } from "../mavlink";
-import { actions, activeTab, useApp } from "../store";
+import { actions, activeTab, recordingExtent, useApp } from "../store";
+import { clockText, isClock, parseTimeFor } from "../shownStats";
 import { pairOf } from "../relation";
 import { FIND_LABEL, findIn, onSomeMap, runFind } from "../found";
 import { isMapPlot } from "../mapObjects";
-import { useT } from "../i18n";
+import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { openPaths, recentToOpen, refreshRecent } from "../files";
 import { api, type FsPlaces } from "../api";
@@ -15,6 +16,7 @@ import { getPrefValue, setPref } from "../prefs";
 import { CAPABILITIES, capKey } from "../capabilities";
 import { HOW_TOS, howKey } from "../howTo";
 import { COMMANDS, context, entryOf, kwText, rankEntries, type Entry, type SubCmd } from "../commands";
+import { listRecordings } from "../recordings";
 
 const AREA_ICON: Record<NonNullable<AreaCommand["icon"]>, React.ReactNode> = {
   undo: <Icon.Undo />, redo: <Icon.Redo />, open: <Icon.Open />, save: <Icon.Save />, report: <Icon.Report />,
@@ -60,7 +62,7 @@ export default function CommandPalette() {
   const [sel, setSel] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const [sub, setSub] = useState<{ head: string; cmds: Cmd[] } | null>(null);
+  const [sub, setSub] = useState<{ head: string; cmds: Cmd[]; time?: boolean } | null>(null);
   const close = () => { useApp.setState({ paletteOpen: false, paletteMode: "all", paletteSub: null }); setQ(""); setSel(0); setSub(null); };
 
   const cmds = useMemo<Cmd[]>(() => {
@@ -120,6 +122,10 @@ export default function CommandPalette() {
       // AU1: what the app can do by itself with each open file (the file panel's *Found in this file* line)
       ...st().runs.filter((r) => r.format !== "derived").flatMap((r, _i, all) => findIn(r, st().runs, onSomeMap).map((f) =>
         row(`found-${r.id}-${f.id}`, `${t(FIND_LABEL[f.id], { n: f.n })}${all.length > 1 ? ` · ${r.name}` : ""}`, t("fndPalette"), () => { void runFind(f.id, r); }))),
+      // LY4: a recording hidden / shown everywhere (the eye on its row in the file list) - found by kw_rec-eye too
+      ...listRecordings(st().runs).map((r) => { const off = st().hiddenRecs.includes(r.id);
+        return row(`rec-eye-${r.id}`, t(off ? "ly4CmdShow" : "ly4CmdHide", { name: r.tag ? `${r.tag} · ${r.label}` : r.label }), t("files"),
+          () => actions.toggleRecHidden(r.id), { icon: <Icon.Eye />, more: `${t("files")} ${kwText("rec-eye")}` }); }),
       // what it can do (capabilities.ts): each ability found by its words - opens the map at it, with Show me / Open
       // (N16: after the commands that match as well - "template" + Enter opens the template library)
       ...CAPABILITIES.map((c) => row(`cap-${c.id}`, `${t(capKey(c))} - ${t(capKey(c, "_w"))}`, t("capPalette"),
@@ -147,7 +153,7 @@ export default function CommandPalette() {
   useEffect(() => {
     if (!open || !openSub) return;
     const c = cmds.find((x) => x.id === openSub);
-    if (c?.sub) setSub({ head: c.label, cmds: c.sub().map(subRow) });
+    if (c?.sub) setSub({ head: c.label, cmds: c.sub().map(subRow), time: c.time });
     useApp.setState({ paletteSub: null });
   }, [open, openSub, cmds]);
 
@@ -163,7 +169,13 @@ export default function CommandPalette() {
   }
   // DS1: what is typed - the commands first (by their words in both languages), then the signals (rankEntries); quick
   // open (Ctrl+P) keeps its files' order of matching
-  const items0 = (mode === "open" ? tieredSort(quick, (c) => `${c.label} ${c.group}`, q) : rankEntries(sub ? sub.cmds : cmds, q) as Cmd[]).slice(0, 60);
+  const ranked = mode === "open" ? tieredSort(quick, (c) => `${c.label} ${c.group}`, q) : rankEntries(sub ? sub.cmds : cmds, q) as Cmd[];
+  // ANA F12: a typed time (12.5, 12.5s, 1:02.5; a clock recording's 10:42:07) - first in the list
+  const ext = recordingExtent(runs);
+  const typedT = mode !== "open" && (!sub || sub.time) && useApp.getState().area === "recordings" && ext ? parseTimeFor(q, ext) : null;
+  const goT: Cmd[] = typedT === null ? [] : [{ id: "goto-t", label: t("anaGoToT", { t: isClock(ext) ? clockText(typedT) : `${fmtNum(typedT, useApp.getState().lang, 10)} s` }),
+    group: t("cursor"), icon: <Icon.Cursor />, run: () => actions.goToTime(typedT) }];
+  const items0 = [...goT, ...ranked].slice(0, 60);
   // W8: nothing typed - the recent commands first, then every command under its group's header
   const grouped = mode !== "open" && !q.trim() && !sub;
   const rows: Row[] = [];
@@ -191,8 +203,8 @@ export default function CommandPalette() {
   const runCmd = (c: Cmd) => {
     // DS1: a command whose need is not met says what it needs (its row says it too)
     if (c.unmet !== undefined) { useApp.getState().toast({ kind: "info", text: c.unmet ? `${c.label} - ${c.unmet}` : c.label }); return true; }
-    if (mode !== "open" && !sub) rememberCommand(c.id);
-    if (c.sub) { setSub({ head: c.label, cmds: c.sub().map(subRow) }); setQ(""); setSel(0); return false; }
+    if (mode !== "open" && !sub && c.id !== "goto-t") rememberCommand(c.id);
+    if (c.sub) { setSub({ head: c.label, cmds: c.sub().map(subRow), time: c.time }); setQ(""); setSel(0); return false; }
     c.run();
     return true;
   };
@@ -217,7 +229,7 @@ export default function CommandPalette() {
             else if (e.key === "Enter" && (items[sel] ?? items[0])) { if (runCmd(items[sel] ?? items[0])) close(); }
           }} />
         <div className="dialog-body" ref={listRef} role="listbox">
-          {!items.length && <p className="empty-note">{mode === "open" ? t("quickOpenNone") : t("noCommands")}</p>}
+          {!items.length && <p className="empty-note">{mode === "open" ? t("quickOpenNone") : sub?.time ? t("anaGoToHint") : t("noCommands")}</p>}
           {rows.map((r) => "head" in r ? <div key={`h-${r.head}`} className="pal-head" role="presentation">{r.head}</div> : (() => {
             const c = r.cmd, i = r.n;
             return (

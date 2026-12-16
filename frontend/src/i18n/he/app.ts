@@ -363,6 +363,7 @@ export const he: typeof en = {
   upgFolder_missing: "התיקייה לא קיימת",
   upgFolder_unreachable: "לא ניתן היה להגיע לתיקייה (ניסיון אחרון {when})",
   upgFolder_empty: "אין חבילת Signal Viewer בתיקייה הזו",
+  upgFolder_unusable: "הגרסה הזו לא יכולה להתקין את החבילה החדשה שבתיקייה (היא נארזה בשיטה שהאפליקציה לא יודעת לפתוח) - התקינו את הגרסה הזו ידנית מדף השחרור שלה",
   // UPp / UPl
   upgAdmin_elevate: "Signal Viewer מותקן לכל המשתמשים: Windows יבקש אישור של מנהל מערכת כשהעדכון ירוץ.",
   upgAdmin_manual: "Signal Viewer אינו יכול לכתוב לתיקייה שלו: לעדכן עכשיו מעתיק את הגרסה החדשה למחשב הזה ומראה איפה היא, להתקנה ידנית.",

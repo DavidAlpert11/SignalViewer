@@ -2,6 +2,46 @@
 
 ## Next – unreleased
 
+- **Fixed: a Sweeps decision page could take the whole app down** on a busy machine (its theme was set before the
+  page was ready).
+- **The top row fits at narrow windows** with the version shown: below 1366 px the logo stays and the name beside it
+  hides.
+- **Vectors and attitudes.** Select 3 / 4 / 9 signals (a vector, a quaternion, a rotation matrix - recognised from
+  their names, or defined once) and right-click for dot and cross products, the angle between, the error vector,
+  along / across, a unit vector, and conversions between Euler angles (any order), quaternion, rotation matrix and
+  rotation vector. Everything is also in Create signals ▸ *Vectors and attitudes*.
+- **Compare attitudes** through the quaternion error: an error angle, a rotation vector, the Euler differences and
+  both Euler sets, in a new tab. Gimbal lock is marked as a condition; a quaternion or matrix that is not a proper
+  rotation is said and corrected.
+- **Two signals: *Delay and correlation*** ("B follows A by 0.18 s (r = 0.93)", *Shift B by it*, *Copy*) and
+  ***Frequency response A → B*** (gain, phase and coherence on log frequency, in a new tab and in reports).
+- **New formula functions**: `shift`, `unwrap`, `demean`, `detrend`, `bandpass`, `movmin` / `movmax` / `movstd`,
+  `deadband`, `ratelimit`, `hyst`, `zcr`, `envelope`, `hypot`, `norm3`, `dot`, `angle3`, `cross_x` / `_y` / `_z`,
+  `quat_norm`, `quat_angle`; the most used ones are also One-signal operations.
+- **The span between the cursors does more.** Its menu offers the spectrum and histogram of the plot's lines, X-Y of
+  two picked lines, step-response numbers, *Zoom to the span* and *Compare the recordings here*; the signal list has
+  *Spectrum of this signal*.
+- **Compare runs ▸ Compare over: *Between the cursors*** - the same seconds of every recording, each in its own time
+  and alignment.
+- ***Link X ▾ → …and every tab***: a tab you switch to opens on the same time window.
+- **A chip's menu: *Add the same signal from ▸ <recording>*** puts that recording's line beside it, coloured by
+  recording, in one Undo.
+- **Measure and find by hand.** The Inspector's statistics fixed and extended (RMS with an offset, 1/dT, *Copy the
+  cursor values*, cursor to the minimum / maximum); *Find ▸* on a line - above / below a value, its rises, falls,
+  every change, missing values, the largest / smallest in view - with `]` / `[` to step; *Go to time…*; a typed
+  T1 / T2 comes into view and jumps enter the zoom history (Backspace goes back). New formula functions `rises`,
+  `falls`, `changes`, `missing`.
+- **Everyday actions on plots and recordings.** A legend line to *+ New plot (beside this one)*; *Show all* for one
+  plot; a double-click on a plot's header maximises it and back; *Clear this file ▸ Its signals out of this tab's
+  plots only*; closing a file says "N lines in M plots were removed" and Undo opens it again; *Show ▸ B instead of
+  A* for a tab or a plot; an eye on a recording's row hides it everywhere; drag a recording's row (or *Move up /
+  Move down*) to choose who is A.
+- **A plot can take a whole row or column** (*Size in the grid*); removing one plot of a 2 × 2 lets its neighbour
+  take the row. Kept in sessions, templates and reports.
+- **Several plots at once.** Ctrl / Shift+click plot headers; the plot menu then removes, clears, moves, styles or
+  resets all of them in one Undo.
+- **Update packages every version can unpack.** The `.7z` packages are made without the filters the app cannot read,
+  the build checks each one, and a file the app cannot read is not offered - Settings says why.
 - **An install for all users updates itself** after Windows asks for an administrator's approval.
 - **If Setup fails half-way, the old version is put back** and starts.
 - **A portable folder in use by someone else** installs the update the next time Signal Viewer starts and the folder is

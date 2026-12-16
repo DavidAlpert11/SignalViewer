@@ -1,11 +1,25 @@
 /* Looking at the data: zoom and its history, cursors, time, playback. UI state (not undoable). */
 import { api, type RunInfo } from "../../api";
 import { revealInspector } from "../inspector";
-import { activeTab, rangeKey, recordingExtent } from "../selectors";
+import { activeTab, onTimeAxis, rangeKey, recordingExtent } from "../selectors";
+import type { Tab } from "../model";
 import { useApp } from "../state";
 import type { Range, ZoomStep } from "../types";
 
 let _pendingSteps = 0, _stepping = false;
+
+/** ANA B3: a jump (], a stretch, a note, a typed time) is a zoom step too - each window it moves gets a history step,
+ *  so Backspace brings the view before the jump back, as after a drag. */
+function withHistory(st: ReturnType<typeof useApp.getState>, ranges: Record<string, Range>): Record<string, ZoomStep[]> {
+  let hist = st.zoomHistory;
+  for (const [k, r] of Object.entries(ranges)) {
+    const cur = st.ranges[k] ?? null;
+    if (cur === r || (cur && r && cur[0] === r[0] && cur[1] === r[1])) continue;
+    if (hist === st.zoomHistory) hist = { ...hist };
+    hist[k] = [...(hist[k] ?? []).slice(-49), { x: cur }];
+  }
+  return hist;
+}
 
 export const viewActions = {
   /** TR7: the one way to show the report document (top row, Ctrl+K, toasts, Sweeps' Report…): it lives in
@@ -43,6 +57,27 @@ export const viewActions = {
       zoomHistory: opts.history === false ? st.zoomHistory : { ...st.zoomHistory, [xKey]: [...(st.zoomHistory[xKey] ?? []).slice(-49), step] },
     });
   },
+  /** ANB F10 (*Link X ▾ → …and every tab*): the tab switched to shows the time window of the tab left - its active
+   *  time plot's - in each of its time plots; one zoom step (Backspace goes back to the tab's own window). The cursors
+   *  are the app's, not a tab's: they stay where they are. */
+  carryView(from: Tab, to: Tab) {
+    if (from.id === to.id) return;
+    const st = useApp.getState();
+    const src = [from.plots[from.active], ...from.plots].find((p) => p && onTimeAxis(p));
+    if (!src) return;
+    const r = st.ranges[rangeKey(from, src)] ?? null;
+    const keys = new Set(to.plots.filter((p) => onTimeAxis(p)).map((p) => rangeKey(to, p)));
+    const ranges = { ...st.ranges }, zoomHistory = { ...st.zoomHistory };
+    let changed = false;
+    keys.forEach((k) => {
+      const cur = st.ranges[k] ?? null;
+      if (cur === r || (cur && r && cur[0] === r[0] && cur[1] === r[1])) return;
+      ranges[k] = r;
+      zoomHistory[k] = [...(st.zoomHistory[k] ?? []).slice(-49), { x: cur }];
+      changed = true;
+    });
+    if (changed) useApp.setState({ ranges, zoomHistory });
+  },
   pushZoomStep(xKey: string, step: ZoomStep) {
     const st = useApp.getState();
     useApp.setState({ zoomHistory: { ...st.zoomHistory, [xKey]: [...(st.zoomHistory[xKey] ?? []).slice(-49), step] } });
@@ -54,11 +89,12 @@ export const viewActions = {
     const pad = Math.max((b - a) * 0.5, 1);
     const ranges = { ...st.ranges };
     for (const p of tab.plots) ranges[rangeKey(tab, p)] = [a - pad, b + pad];
-    useApp.setState({ ranges, cursor: { on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
+    useApp.setState({ ranges, zoomHistory: withHistory(st, ranges), cursor: { on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
   },
   /** Put the cursor at time t (log event, parameter change...) and bring t into view in every
-   *  plot of the tab that does not show it, keeping each plot's zoom width. */
-  goToTime(t: number) {
+   *  plot of the tab that does not show it, keeping each plot's zoom width. `which`: the second cursor instead
+   *  (a T2 typed in the Inspector). */
+  goToTime(t: number, which: "t1" | "t2" = "t1") {
     const st = useApp.getState();
     const tab = activeTab(st.ws);
     const ranges = { ...st.ranges };
@@ -67,7 +103,7 @@ export const viewActions = {
       const r = ranges[key];
       if (r && (t < r[0] || t > r[1])) { const w = r[1] - r[0]; ranges[key] = [t - w / 2, t + w / 2]; }
     }
-    useApp.setState({ ranges, cursor: { ...st.cursor, on: true, t1: t, active: 1 } });
+    useApp.setState({ ranges, zoomHistory: withHistory(st, ranges), cursor: which === "t2" ? { ...st.cursor, on: true, t2: t } : { ...st.cursor, on: true, t1: t, active: 1 } });
   },
   /** Play / pause. Starts from the beginning of the shown range in draw mode, or
    *  when the cursor already reached the end. */
@@ -199,6 +235,27 @@ export const viewActions = {
     delete ys[`${tab.id}:y`];
     tab.plots.forEach((p) => { delete ys[p.id]; });
     useApp.setState({ ranges: next, yRanges: ys });
+  },
+  /** LY4 (audit): *Show all* for one plot (its right-click) - its X and Y back to everything (or its own limits); a plot
+   *  whose X is linked to the tab's (one window for all) resets them together, as R does. R / the Reset button: resetZoom. */
+  resetPlotZoom(plotId: string) {
+    const st = useApp.getState();
+    const tab = st.ws.tabs.find((t) => t.plots.some((p) => p.id === plotId));
+    const plot = tab?.plots.find((p) => p.id === plotId);
+    if (!tab || !plot) return;
+    if (tab.linkX && tab.plots.length > 1) { viewActions.resetZoom(); return; }
+    const next = { ...st.ranges };
+    delete next[plot.id];
+    if (plot.xlim) next[plot.id] = plot.xlim;
+    const ys = { ...st.yRanges };
+    delete ys[plot.id];
+    if (tab.linkY) delete ys[`${tab.id}:y`];
+    useApp.setState({ ranges: next, yRanges: ys });
+  },
+  /** LY4: hide / show a recording everywhere (its id) - UI only, not saved, no Undo step */
+  toggleRecHidden(recId: string) {
+    const h = useApp.getState().hiddenRecs;
+    useApp.setState({ hiddenRecs: h.includes(recId) ? h.filter((x) => x !== recId) : [...h, recId] });
   },
   toggleCursor() {
     const st = useApp.getState();

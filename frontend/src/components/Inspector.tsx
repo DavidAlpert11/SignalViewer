@@ -3,7 +3,7 @@ import { tagStyle } from "../tagInk";
 import type { RunInfo } from "../api";
 import { restoreView, setFindingStatus } from "../investigation";
 import type { FindingStatus } from "../store";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api, type LimitResult, type Stats, latest } from "../api";
 import { fileMark, showFileTags, actions, activeTab, rangeKey, signalName, TRACE_COLORS, useApp, type PlotSignal, type LineStyle, LINE_STYLES } from "../store";
 import { setpointsIn } from "../desired";
@@ -17,6 +17,7 @@ import { glanceLabel } from "../templates";
 import StepInfo from "./StepInfo";
 import FxSection from "./FxSection";
 import type { GlanceStat } from "../store/model";
+import { freqOf, shownStats } from "../shownStats";
 
 /** 10 significant digits: hides floating-point noise such as 4.596540300000117 */
 const clean = (v: number) => String(Number(v.toPrecision(10)));
@@ -171,6 +172,7 @@ export default function Inspector() {
   };
   const scope = useApp((s) => s.inspectorScope);
   const selected = useApp((s) => s.selected);
+  const stepInfoFor = useApp((s) => s.stepInfoFor);       // ANB F8: the span's Step-response numbers
   const multi = useApp((s) => s.multi);
   const valuesOnPlot = useApp((s) => s.valuesOnPlot);
   const ranges = useApp((s) => s.ranges);
@@ -186,13 +188,27 @@ export default function Inspector() {
 
   const activePlot = tab.plots[tab.active];
   const visible = activePlot ? ranges[rangeKey(tab, activePlot)] ?? null : null;
-  const region: [number, number] | null = cursor.on && cursor.dual && cursor.t1 !== null && cursor.t2 !== null
-    ? [Math.min(cursor.t1, cursor.t2), Math.max(cursor.t1, cursor.t2)] : visible;
-  const statSigs = activePlot?.signals.map((s) => s.sig) ?? [];
-  const statKey = statSigs.join("|");
-  /* statistics only while a state signal of this plot has a chosen value ("while MODE = LOITER") */
+  const between: [number, number] | null = cursor.on && cursor.dual && cursor.t1 !== null && cursor.t2 !== null
+    ? [Math.min(cursor.t1, cursor.t2), Math.max(cursor.t1, cursor.t2)] : null;
+  const region: [number, number] | null = between ?? visible;
+  /* ANA B5: the statistics follow the scope - the active plot, or every plot of the tab (grouped by plot), each
+     over its own shown window (or between the cursors). One request per window and time offset. */
+  const statPlots = plots.filter((p) => p.signals.length);
+  const regionOf = (p: typeof tab.plots[number]): [number, number] | null => between ?? ranges[rangeKey(tab, p)] ?? null;
+  const groupOf = (reg: [number, number] | null, off: number) => `${reg?.[0] ?? ""}:${reg?.[1] ?? ""}:${off}`;
+  const statId = (p: typeof tab.plots[number], ps: PlotSignal) => `${groupOf(regionOf(p), ps.tOffset ?? 0)}|${ps.sig}`;
+  const statGroups = new Map<string, { reg: [number, number] | null; off: number; sigs: string[] }>();
+  for (const p of statPlots) for (const ps of p.signals) {
+    const reg = regionOf(p), off = ps.tOffset ?? 0, g = groupOf(reg, off);
+    const cur = statGroups.get(g) ?? { reg, off, sigs: [] };
+    if (!cur.sigs.includes(ps.sig)) cur.sigs.push(ps.sig);
+    statGroups.set(g, cur);
+  }
+  const statSigs = statPlots.flatMap((p) => p.signals.map((s) => s.sig));
+  const statKey = JSON.stringify([...statGroups]);
+  /* statistics only while a state signal of these plots has a chosen value ("while MODE = LOITER") */
   const [where, setWhere] = useState<{ sig: string; value: number } | null>(null);
-  const stateSigs = (activePlot?.signals ?? []).filter((ps) => ps.state || labelsOf(runs, ps.sig));
+  const stateSigs = statPlots.flatMap((p) => p.signals).filter((ps, i, all) => (ps.state || labelsOf(runs, ps.sig)) && all.findIndex((x) => x.sig === ps.sig) === i);
   const [stateVals, setStateVals] = useState<Record<string, number[]>>({});
   const stateKey = stateSigs.map((x) => x.sig).join("|");
   useEffect(() => {
@@ -219,17 +235,21 @@ export default function Inspector() {
     let cancel = false;
     setStatsLoading(true);
     const h = window.setTimeout(() => {
-      const groups = new Map<number, string[]>();
-      (activePlot?.signals ?? []).forEach((ps) => { const o = ps.tOffset ?? 0; groups.set(o, [...(groups.get(o) ?? []), ps.sig]); });
-      const stOff = where ? (activePlot?.signals.find((p) => p.sig === where.sig)?.tOffset ?? 0) : 0;
-      Promise.all(Array.from(groups, ([off, sigs]) => latest(`insp:${off}`, () => api.stats(sigs, region ? region[0] - off : null, region ? region[1] - off : null,
+      const stOff = where ? (stateSigs.find((p) => p.sig === where.sig)?.tOffset ?? 0) : 0;
+      const groups = [...statGroups];
+      Promise.all(groups.map(([g, { reg, off, sigs }]) => latest(`insp:${g}`, () => api.stats(sigs, reg ? reg[0] - off : null, reg ? reg[1] - off : null,
         where ? { state: where.sig, values: [where.value], offset: stOff - off } : null))))
-        .then((rs) => { if (!cancel) setStats(Object.assign({}, ...rs.map((r) => r.stats))); })
+        .then((rs) => {
+          if (cancel) return;
+          const out: Record<string, Stats> = {};
+          rs.forEach((r, i) => { for (const [sig, v] of Object.entries(r.stats)) out[`${groups[i][0]}|${sig}`] = v; });
+          setStats(out);
+        })
         .catch(() => {}).finally(() => { if (!cancel) setStatsLoading(false); });
     }, 150);
     return () => { cancel = true; window.clearTimeout(h); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statKey, region?.[0], region?.[1], dataVersion, (activePlot?.signals ?? []).map((p) => p.tOffset ?? 0).join("|"), where?.sig, where?.value]);
+  }, [statKey, dataVersion, where?.sig, where?.value]);
 
   // wide files skip discrete detection at load; ask for the selected signal only
   useEffect(() => {
@@ -245,17 +265,42 @@ export default function Inspector() {
   const sel = selected ? tab.plots.find((p) => p.id === selected.plotId)?.signals.find((s) => s.sig === selected.sig) : undefined;
   const dual = cursor.on && cursor.dual && cursor.t2 !== null;
 
-  const copyStats = async () => {
-    if (!activePlot) return;
-    const head = ["signal", "min", "max", "mean", "rms", "std", "p2p", "samples"];
-    const lines = [head.join("\t")].concat(activePlot.signals.map((s) => {
-      const st = stats[s.sig];
-      const k = Math.abs(s.scale), tr = (v: number) => v * s.scale + s.offset;
-      return [s.label || signalName(runs, s.sig, false), st ? Math.min(tr(st.min), tr(st.max)) : "", st ? Math.max(tr(st.min), tr(st.max)) : "",
-        st ? tr(st.mean) : "", st ? st.rms * k : "", st ? st.std * k : "", st ? st.peak_to_peak * k : "", st?.samples ?? ""].join("\t");
-    }));
+  const plotName = (p: typeof tab.plots[number]) => p.title || t("plotTitle", { n: tab.plots.indexOf(p) + 1 });
+  const manyStatPlots = statPlots.length > 1;
+  const copyRows = async (lines: string[]) => {
     if (await copyText(lines.join("\n"))) useApp.getState().toast({ kind: "info", text: t("copiedTable") });
     else useApp.getState().toast({ kind: "error", text: t("copyTextFailed") });
+  };
+  const copyStats = async () => {
+    if (!statPlots.length) return;
+    // ANA F5: the times of the min and the max (on the plot's axis); the plot when several are listed
+    const head = ["signal", "min", "max", "mean", "rms", "std", "p2p", "samples", "t_min", "t_max", ...(manyStatPlots ? ["plot"] : [])];
+    const lines = [head.join("\t")].concat(statPlots.flatMap((p) => p.signals.map((s) => {
+      const st = stats[statId(p, s)];
+      const v = st ? shownStats(st, s.scale, s.offset) : null, off = s.tOffset ?? 0;
+      const at = (x?: number) => (x === undefined ? "" : x + off);
+      return [s.label || signalName(runs, s.sig, false), v?.min ?? "", v?.max ?? "", v?.mean ?? "", v?.rms ?? "", v?.std ?? "", v?.p2p ?? "",
+        v?.samples ?? "", at(v?.tMin), at(v?.tMax), ...(manyStatPlots ? [plotName(p)] : [])].join("\t");
+    })));
+    await copyRows(lines);
+  };
+  /** ANA F6: the cursor table as TSV - the times, then T1 / T2 / Δ / slope per line (as shown: scale and offset). */
+  const copyCursor = async () => {
+    if (!cursor.on) return;
+    const t1 = cursor.t1 ?? 0, t2 = cursor.t2 ?? 0;
+    const head = dual ? ["", "T1", "T2", "Δ", "Δ/ΔT"] : ["", "T1"];
+    const f = dual ? freqOf(t1, t2) : null;
+    const lines = [head.join("\t"), (dual ? ["t", t1, t2, t2 - t1, f === null ? "" : `${f} Hz`] : ["t", t1]).join("\t")];
+    for (const { s } of rows) {
+      const [a, b] = cvals[s.sig] ?? [null, null];
+      const labels = labelsOf(runs, s.sig);
+      const name = s.label || signalName(runs, s.sig, false);
+      if (labels) { lines.push([name, labelText(labels, a) ?? a ?? "", ...(dual ? [labelText(labels, b) ?? b ?? ""] : [])].join("\t")); continue; }
+      const v1 = a === null ? null : a * s.scale + s.offset, v2 = b === null ? null : b * s.scale + s.offset;
+      lines.push((dual ? [name, v1 ?? "", v2 ?? "", v1 !== null && v2 !== null ? v2 - v1 : "",
+        v1 !== null && v2 !== null && t2 !== t1 ? (v2 - v1) / (t2 - t1) : ""] : [name, v1 ?? ""]).join("\t"));
+    }
+    await copyRows(lines);
   };
   // D14 (3) / D8: a statistic of a line pinned to the run at a glance (by the signal's NAME, so it works on the
   // next file of the same kind; the profile's number is over the whole run - the mean a plain sample mean)
@@ -267,7 +312,8 @@ export default function Inspector() {
       else st.toast({ kind: "error", text: t("glFull") });
     },
   })));
-  const setT = (k: "t1" | "t2", v: number) => useApp.setState({ cursor: { ...useApp.getState().cursor, [k]: v } });
+  // ANA B2: a typed time is brought into view (and is a zoom step, B3)
+  const setT = (k: "t1" | "t2", v: number) => actions.goToTime(v, k);
 
   return (
     <aside className="inspector" aria-label={t("inspector")}>
@@ -278,6 +324,7 @@ export default function Inspector() {
             <button className={scope === "active" ? "on" : ""} onClick={() => useApp.setState({ inspectorScope: "active" })}>{t("activePlotOnly")}</button>
             <button className={scope === "all" ? "on" : ""} onClick={() => useApp.setState({ inspectorScope: "all" })}>{t("allPlots")}</button>
           </span>
+          <button className="iconbtn sm ana-copy-cursor" title={t("anaCopyCursor")} aria-label={t("anaCopyCursor")} disabled={!cursor.on} onClick={copyCursor}><Icon.Copy /></button>
         </h3>
         {!cursor.on ? <p className="hint">{t("cursorOff")}</p> : (
           <>
@@ -290,6 +337,9 @@ export default function Inspector() {
                 <NumInput label="T2" value={cursor.t2 ?? 0} onCommit={(v) => setT("t2", v)} /></div>
               <div className="ctime"><span className="lbl">ΔT</span>
                 <span className="num">{fmtNum((cursor.t2 ?? 0) - (cursor.t1 ?? 0), lang, 7)}</span></div>
+              {/* ANA F6: the frequency of one period between the cursors */}
+              <div className="ctime ana-freq" title={t("anaFreqHint")}><span className="lbl">1/ΔT</span>
+                <span className="num">{(() => { const f = freqOf(cursor.t1, cursor.t2); return f === null ? "—" : <bdi dir="ltr">{fmtNum(f, lang, 5)} Hz</bdi>; })()}</span></div>
             </>}
             {rows.length > 0 && (
               <table className={`vals${dual ? " dualtbl" : ""}`}>
@@ -331,7 +381,7 @@ export default function Inspector() {
       <div className="section">
         <h3><span className="eyebrow">{t("statistics")}</span><span style={{ marginInlineStart: "auto", color: "var(--faint)", fontWeight: 400 }}>
           {dual ? t("statsRegion") : t("statsVisible")}</span>
-          <button className="iconbtn sm" title={t("copyStats")} aria-label={t("copyStats")} disabled={!statSigs.length} onClick={copyStats}><Icon.Copy /></button></h3>
+          <button className="iconbtn sm ana-copy-stats" title={t("copyStats")} aria-label={t("copyStats")} disabled={!statSigs.length} onClick={copyStats}><Icon.Copy /></button></h3>
         {whereOptions.length > 0 && (
           <label className="afield stats-where"><span>{t("statsWhere")}</span>
             <select value={where ? `${where.sig}|${where.value}` : ""} onChange={(e) => {
@@ -348,25 +398,42 @@ export default function Inspector() {
           <p className="hint stats-where-note">{t("statsWhereNote", { n: Object.values(stats)[0]!.segments!, s: fmtNum(Object.values(stats)[0]!.duration, lang, 4) })}</p>
         )}
         {!statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
+          // ANA B6: std and peak-to-peak as columns (two rows of three keep it readable in the Inspector's width);
+          // F5: min and max are links to when they happened
           <table className="vals stats">
-            <thead><tr><th>{t("minimal")}</th><th>{t("maximal")}</th><th>{t("mean")}</th><th>{t("rms")}</th></tr></thead>
-            {activePlot.signals.map((s) => {
-              const st = stats[s.sig];
-              const tr = (v?: number) => (v === undefined ? null : v * s.scale + s.offset);
-              const vals = [st && Math.min(tr(st.min)!, tr(st.max)!), st && Math.max(tr(st.min)!, tr(st.max)!),
-                tr(st?.mean), st ? st.rms * Math.abs(s.scale) : null];
-              return (
-                <tbody key={s.sig} title={st ? `${t("std")}: ${fmtNum(st.std * Math.abs(s.scale), lang)} · ${t("p2p")}: ${fmtNum(st.peak_to_peak * Math.abs(s.scale), lang)} · ${t("count")}: ${fmtInt(st.samples, lang)}` : ""}>
-                  <tr className="name-row"><td colSpan={4}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} />{s.label || signalName(runs, s.sig, false)}
-                    {st?.weighting === "time" && <span className="stats-tw" data-gaps={st.gaps ?? 0} title={t("statsTimeWeighted", { n: st.gaps ?? 0 })}>⏱</span>}
-                    {!labelsOf(runs, s.sig) && !s.sig.startsWith("derived/") && <button className="iconbtn sm stats-pin" title={t("glPinTo")} aria-label={`${t("glPinTo")}: ${s.label || signalName(runs, s.sig, false)}`}
-                      onClick={(e) => pinMenu(e, s.sig.slice(s.sig.indexOf("/") + 1))}><Icon.Star width={12} height={12} /></button>}</td></tr>
-                  {labelsOf(runs, s.sig)
-                    ? <tr><td colSpan={4} className="hint">{t("textStatsNote", { n: Object.keys(labelsOf(runs, s.sig)!).length })}</td></tr>
-                    : <tr>{vals.map((v, i) => <td key={i} className="num" title={fmtNum(v ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(v ?? null, lang, 4)}</td>)}</tr>}
-                </tbody>
-              );
-            })}
+            <thead>
+              <tr><th>{t("minimal")}</th><th>{t("maximal")}</th><th>{t("mean")}</th></tr>
+              <tr><th>{t("rms")}</th><th>{t("std")}</th><th>{t("p2p")}</th></tr>
+            </thead>
+            {statPlots.map((p) => (
+              <Fragment key={p.id}>
+                {manyStatPlots && <tbody className="stats-plot"><tr><td colSpan={3} className="stats-plot-title">{plotName(p)}</td></tr></tbody>}
+                {p.signals.map((s) => {
+                  const st = stats[statId(p, s)];
+                  const v = st ? shownStats(st, s.scale, s.offset) : null;
+                  const off = s.tOffset ?? 0;
+                  const cell = (x: number | null | undefined, i: number) => <td key={i} className="num" title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
+                  const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey) => at === undefined || x === undefined ? cell(x, 0) : (
+                    <td className="num" title={`${fmtNum(x, lang, 10)} · t = ${fmtNum(at + off, lang, 8)}`}>
+                      <button className={`linklike stats-goto ${cls}`} aria-label={`${t(hint)}: ${fmtNum(at + off, lang, 8)}`}
+                        onClick={() => actions.goToTime(at + off)}>{fmtNum(x, lang, 4)}</button></td>);
+                  return (
+                    <tbody key={s.sig + s.color} title={st ? `${t("count")}: ${fmtInt(st.samples, lang)}` : ""}>
+                      <tr className="name-row"><td colSpan={3}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} />{s.label || signalName(runs, s.sig, false)}
+                        {st?.weighting === "time" && <span className="stats-tw" data-gaps={st.gaps ?? 0} title={t("statsTimeWeighted", { n: st.gaps ?? 0 })}>⏱</span>}
+                        {!labelsOf(runs, s.sig) && !s.sig.startsWith("derived/") && <button className="iconbtn sm stats-pin" title={t("glPinTo")} aria-label={`${t("glPinTo")}: ${s.label || signalName(runs, s.sig, false)}`}
+                          onClick={(e) => pinMenu(e, s.sig.slice(s.sig.indexOf("/") + 1))}><Icon.Star width={12} height={12} /></button>}</td></tr>
+                      {labelsOf(runs, s.sig)
+                        ? <tr><td colSpan={3} className="hint">{t("textStatsNote", { n: Object.keys(labelsOf(runs, s.sig)!).length })}</td></tr>
+                        : <>
+                            <tr>{link(v?.min, v?.tMin, "stats-min", "anaGoMin")}{link(v?.max, v?.tMax, "stats-max", "anaGoMax")}{cell(v?.mean, 2)}</tr>
+                            <tr className="stats-2">{cell(v?.rms, 0)}{cell(v?.std, 1)}{cell(v?.p2p, 2)}</tr>
+                          </>}
+                    </tbody>
+                  );
+                })}
+              </Fragment>
+            ))}
           </table>
         )}
       </div>
@@ -478,7 +545,7 @@ export default function Inspector() {
             <div className="field"><label>{t("offset")}</label>
               <NumInput label={t("offset")} value={sel.offset} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { offset: v })} /></div>
             {!sel.state && <Limits plotId={selected.plotId} ps={sel} region={region} />}
-            {!sel.state && !labelsOf(runs, sel.sig) && <StepInfo key={sel.sig} ps={sel} region={region} />}
+            {!sel.state && !labelsOf(runs, sel.sig) && <StepInfo key={sel.sig} ps={sel} region={region} startOpen={stepInfoFor === sel.sig} />}
             <div className="field"><label>{t("signalTimeOffset")}</label>
               <NumInput label={t("signalTimeOffset")} value={sel.tOffset ?? 0} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { tOffset: v })} /></div>
             <button className="btn outline" onClick={() => actions.removeSignal(selected.plotId, sel.sig)}>{t("remove")}</button>
@@ -493,7 +560,8 @@ export default function Inspector() {
           <ol className="notes-list">
             {[...(ws.notes ?? [])].sort((a, b) => a.t - b.t).map((n) => (
               <li key={n.id}>
-                <button className="pchange" onClick={() => actions.goToTime(n.t)} title={t("logGoTo")}>
+                {/* ANA B4: a span note brings both cursors and the span back */}
+                <button className="pchange" onClick={() => (n.t2 !== undefined ? actions.showSpan(Math.min(n.t, n.t2), Math.max(n.t, n.t2)) : actions.goToTime(n.t))} title={t("logGoTo")}>
                   {fmtNum(n.t, lang, 6)}{n.t2 !== undefined && <> – {fmtNum(n.t2, lang, 6)}</>}</button>
                 <span className={`note-text${n.status ? ` fs-${n.status}` : ""}`} onDoubleClick={() => actions.editNote(n.id)}>{n.text}</span>
                 <select className="note-status" value={n.status ?? ""} aria-label={t("fsLabel")} title={t("fsLabel")}

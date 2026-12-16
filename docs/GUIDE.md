@@ -54,6 +54,11 @@ Each recording gets a **colour and a short tag** (A, B, C…), always in the sam
 always the same colour. Signals of the same name from several recordings are told apart by them (how lines are
 coloured: *Colours* in section 4).
 
+**Who is A:** drag a recording's row in the file list by its grip onto another row, or *Move up* / *Move down* in
+its menu - the order changes and the tags and colours follow it (a tag or colour you set by hand stays; one Undo).
+**The eye** on a recording's row hides it everywhere: its lines are not drawn in any plot or strip, nor in reports
+and saved pictures, its chips are dimmed and the row says *hidden* (only on screen, not saved; also Ctrl+K).
+
 ### One flight in several files { #one-flight-in-several-files }
 
 A simulation often writes one file per part - the 6-DOF, the sensors, the navigation, the control. Joined, those
@@ -125,6 +130,12 @@ flight. Nothing is copied; each file keeps its own rate.
   the rest thin and grey (only on screen; *None* brings the colours back). With three or more there is also
   *Envelope of the recordings* - their band instead of a line each. Past ten recordings the colours repeat, drawn
   wider or thinner.
+- **Show B instead of A:** right-click a tab's name ▸ *Show ▸ B instead of A* (or the plot's ⋯ menu for one
+  plot) swaps every line of recording A for the same signal of B, coloured by the usual rule; signals B does
+  not have stay A's and the notice counts them. One Undo.
+- **The same signal from another recording:** right-click a line's chip ▸ **Add the same signal from ▸** a recording
+  adds that recording's line beside it in this plot (Ctrl+click several chips first: all of them); the plot then
+  colours by recording by itself. One Undo.
 - **Many signals in one plot?** The legend moves into a column beside the plot by itself (a row per
   signal, the values aligned, a filter); the plot's menu ▸ *Legend* puts it above, beside or hides it.
   Point at a name to bring its line to the front. Each line shows its value at the cursor (and the change
@@ -159,6 +170,11 @@ flight. Nothing is copied; each file keeps its own rate.
   On a long log, filter the list or take rows and groups out with ×.
   Asked again for another span, the one shown goes to *Asked before*: a click shows it again, ✕ removes it.
   Try it all on the example *a fault in one of three flights*: [the example](examples/investigate.md), [the tutorial](investigate-tutorial.md).
+- **More on the span between the cursors:** the same menu has *Spectrum* and *Histogram of the plot's lines* (a new
+  plot over the span), *X-Y of the two picked lines* (Ctrl+click two chips, or a plot of two lines), *Step-response
+  numbers* (the line's overshoot, rise and settling times over the span, unfolded in the Inspector), *Zoom to the span*
+  and, with two or more recordings open, *Compare the recordings here*. A signal's right-click menu in the list also has
+  *Spectrum of this signal*.
 - **Runs matrix** (button under the conditions): every open run against every condition, with
   what tells the runs apart (a payload, a gain, the number in the file name). The odd run is marked; a
   click opens it at the stretch. *Open a folder of runs…* brings in a whole folder of runs (a Monte-Carlo set, say).
@@ -207,9 +223,22 @@ flight. Nothing is copied; each file keeps its own rate.
   is (its lines, axes, cursors, a map's objects); dropping it on a tab's name does the same (Ctrl: a
   copy). *Add its lines to…* joins a plot's lines to another plot of the same kind (Shift+drop on that
   plot); the source plot is then removed.
+- **A line to a plot of its own:** a chip's right-click ▸ *Move to* / *Copy to* ▸ *New plot (beside this one)*
+  makes a plot next to this one (below it when the row is full) with that line - one Undo.
+- **A plot over a whole row or column:** the plot's ⋯ menu ▸ *Size in the grid* ▸ *Take the whole row* / *Take
+  the whole column* / *Back to one cell* (when the cells it would cover have no signals; one Undo). *Remove this
+  plot* lets a neighbour take the freed cell: a 2×2 minus one plot keeps three, one of them across the row. Spans
+  are kept in sessions and templates and drawn so in reports.
+- **Several plots at once:** Ctrl+click plot headers (Shift+click: a range) to select them; the plot's ⋯ menu
+  then acts on all of them and says so - *Remove these 3 plots*, *Clear the signals of 3 plots*, *Show all*,
+  *Move these plots to a new tab*, *Style the lines…* - each one Undo. Esc or a click on an empty place clears
+  the selection.
 - **One plot at a time:** **M** (or the layout button ▸ *One plot at a time*) fills the tab with the
   active plot - for a small screen, or to show one plot to a room. 1 - 9 show the others; M or Esc brings
   all of them back. The layout itself is not changed.
+  A double-click on an empty part of a plot's header does the same for that plot (and back).
+- **Show all for one plot:** right-click a plot ▸ *Show all - this plot*; with a linked time axis it says it
+  resets every linked plot. R and the Reset button still reset the whole tab.
 - **A line that looks flat:** adding a small signal to a plot of large ones (a current of 12 A beside
   3000 rpm) brings a message with *To the right axis* and *To its own plot*. Nothing moves until you
   choose; it is said once per plot and signal.
@@ -399,10 +428,13 @@ flight. Nothing is copied; each file keeps its own rate.
 | Wheel over an axis | zoom only that axis |
 | Alt + drag, or middle-drag | move along the time axis |
 | Double-click, or R | show everything |
-| Backspace | the previous zoom |
+| Backspace | the previous zoom (also the view before a jump: `]` / `[`, a stretch, a note, a typed time) |
 
 With **Link X** on (the default) every plot of the tab shows the same time; **Link Y** does the same
 for the values.
+
+**Link X ▾ → …and every tab** (off by default, not saved) carries the time window to the tab you switch to: *Attitude · A*
+and *Attitude · B* show the same seconds, the cursors where they were (the cursors are the app's, on every tab).
 
 The **timeline** under the plots maps the whole recording: the active plot's first line is drawn faintly
 along it, and what the plots show is a window on it - drag the window to move along the recording, pull
@@ -413,9 +445,18 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 - **Space** turns the cursor on; click to place it; ← → step sample by sample.
 - **D** adds a second cursor: each line's chip shows how much it changed between the two (**Δ**,
   cursor 2 − cursor 1), and the Inspector shows the difference and the statistics between them (min,
-  max, mean, RMS…).
+  max, mean, RMS, std, peak-to-peak - of the active plot or, with *All plots*, of every plot, each under its title),
+  and **1/ΔT** in Hz beside ΔT. A typed T1 / T2 is brought into view. Min and max are links: a click puts the
+  cursor where it happened. The ⧉ beside *All plots* copies the cursor table (T1 / T2 / Δ / slope per line), the one
+  beside the statistics copies them with the times of the min and the max.
+- **Find ▸** on a line (right-click its chip): *Above* / *Below* the value at the cursor, *Its rises* / *Its falls*
+  (a state: *Each change*), *Missing values (NaN / gaps)* - each a condition, looked for on all the data; the view goes
+  to its first stretch and `]` / `[` step through the rest. *Largest* / *Smallest in view* put the cursor on the extreme.
+- **Go to a time:** type it in Ctrl+K (`12.5`, `12.5s`, `1:02.5`; on a recording with a clock's time, its time of day
+  `10:42:07`) and choose *Go to t = …*.
 - Put the cursor on a moment and press **N** to write a note there; with two cursors the note covers
-  the time between them (shaded). Notes show on every time plot and in the report.
+  the time between them (shaded). Notes show on every time plot and in the report; `]` / `[` step through them with
+  the events, and a span note's time in the Inspector brings both cursors back.
 
 ## 7. Compare runs
 
@@ -428,8 +469,11 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
   and listed - a click takes you there. Under the picked signal, **This signal's tolerance** gives it a
   tolerance of its own or leaves it out; **Save tolerances…** writes them in the file
   `signalviewer-cli compare --tolerances` reads, so a CI job judges the next run the same way.
+- **Compare over:** *The whole runs*, *A segment* (the same flight mode or state in each), or **Between the cursors** -
+  the same seconds of every run (each in its own time, with its alignment); the span's menu ▸ *Compare the recordings
+  here* opens it so.
 - **] and [** jump to the next / previous event - a mode change, a log event or error, a health
-  finding, a condition, a signal outside its limits; the status bar says which. *Checks › Events*
+  finding, a condition, a signal outside its limits, a note; the status bar says which. *Checks › Events*
   (for a flight log) lists them all.
 - **! beside a file's name** (and on some of its signals): its data has something to know - values
   missing, time with no data, repeated or backwards time stamps, a rate that changes. Click it (or
@@ -452,6 +496,9 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 - **Undo one file's work only:** right-click it → **Clear this file**: its signals out of the plots,
   its changes undone, the signals made from it deleted - one of them or all. The other files keep
   theirs.
+  *Its signals out of this tab's plots only* does the same for the tab on screen (one Undo).
+- **Closing a file says what went:** removing a file shows *N lines in M plots were removed* with *Undo*,
+  which opens the file again and puts its lines back.
 - **Keep the files together** with the two link buttons at the top of the file list: **Link plots**
   (a signal added or removed in one file is added or removed in all of them) and **Link operations**
   (a change on a signal, or a new signal made from it, is made on the same signal of every file).
@@ -473,6 +520,38 @@ one's own file - as read from the file, so on a group that includes Speed itself
 same Speed. Copied or linked to another file, it reads that file's Speed. To take it from **one
 particular file** for all of them, name the file: `x + {run_b.csv:Speed}`. Names with spaces or
 brackets go in braces: `{Speed [km/h]}`.
+
+**More formula functions:** `shift`, `unwrap`, `demean`, `detrend`, `bandpass`, `movmin` / `movmax` /
+`movstd`, `deadband`, `ratelimit`, `hyst`, `zcr`, `envelope` on one signal; `hypot`, `norm3`, `dot`,
+`angle3`, `cross_x` / `cross_y` / `cross_z`, `quat_norm`, `quat_angle` on vectors and attitudes. The
+formula editor explains each one while you type. A missing value stays missing.
+
+**Vectors and attitudes:** select three signals that are a vector (AccX, AccY, AccZ…), four that are
+a quaternion (q0..q3, Q1..Q4, w/x/y/z) or nine that are a rotation matrix (R11..R33), right-click,
+and their operations come first: dot and cross products, the angle between two vectors, the error
+vector, a unit vector; a quaternion to Euler angles, a rotation vector, axis and angle or a matrix
+and back. Each result is a group of new signals, kept with the session, one Undo. *Create signals →
+Vectors and attitudes* has every operation with every choice (12 Euler orders, scalar first or last,
+the direction, rotate a vector, compose two attitudes).
+
+The conventions: Hamilton quaternions, scalar first (w, x, y, z) - as ArduPilot and PX4 log them;
+the rotation turns the body into the reference (NED), v_ref = R · v_body; Euler angles are turned from
+the reference to the body in the order written ("321": yaw, then pitch, then roll). When the names
+do not say whether the scalar is first or last, the data decides, or *Define…* asks once and the
+session remembers.
+
+**Compare two attitudes** (Euler angles from one source and a quaternion from another, selected
+together): the error goes through the quaternion, q_err = q_A ⊗ q_B⁻¹ - one error angle, a rotation
+vector of three small angles, the plain Euler differences (±180°) and both sets of Euler angles, in a
+new tab. Through the quaternion because Euler differences jump at ±180° and blow up near ±90° pitch
+even when the two agree. Euler angles made near ±90° pitch get a *near gimbal lock* condition (a
+lane on the plots) and a note in their tooltip; there roll and yaw cannot be told apart. A quaternion
+whose norm is not 1, or a matrix that is not a rotation, is said in the tooltip and corrected.
+
+**Two signals: delay and frequency response.** Select two, right-click: *Delay and correlation* says
+"B follows A by 0.18 s (r = 0.93)" between the cursors (else over the view), with *Shift B by it*
+and *Copy*. *Frequency response A → B* opens a tab with the gain (dB), the phase (deg) and the
+coherence against log frequency; trust the gain and phase where the coherence is high.
 
 A new signal made from two files belongs to the file of `x` (or, in a Formula, of the names written
 without a file); a source written with its file - and the baseline of a *Compare runs* difference -

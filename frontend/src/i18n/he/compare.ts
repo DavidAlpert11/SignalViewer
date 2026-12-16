@@ -245,4 +245,9 @@ export const he: typeof en = {
   cmpPairGain: "× הגבר",
   cmpPairOffset: "+ היסט",
   cmpPairAdd: "צמד אותם",
+  // ANB
+  anbOverSpan: "בין הסמנים",
+  anbOverSpanHint: "אותו זמן בין שני הסמנים בכל הקלטה (כל אחת בזמן שלה, עם היישור שלה)",
+  anbOverSpanNone: "שימו שני סמנים על הגרפים (D) כדי להשוות ביניהם",
+  anbOverSpanTitle: "בין הסמנים {a} - {b} שנ׳",
 };

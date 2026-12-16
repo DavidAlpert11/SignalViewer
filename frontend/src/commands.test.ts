@@ -125,6 +125,8 @@ const NOT_COMMANDS_FILES: Record<string, string> = {
 };
 // single labels that are not commands, each with why
 const NOT_COMMANDS: Record<string, string> = {
+  anaGoToT: "Ctrl+K's own row for a typed time (the command is goto-time)",
+  anbLinkXTab: "the command link (Link X), worded for the menu beside its button",
   menuTour: "the tour (Help) - a walk, not an action to find by name",
   menuExamples: "a list of examples (Help ▸ Examples; each example is also a welcome card)",
   copyErrorDetails: "Help's error details - for a report to the developers",

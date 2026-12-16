@@ -67,3 +67,15 @@ class FakeRelease:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
         return H
+
+
+# BF: 7-Zip 23 `7z a -t7z -mx=9 -m0=lzma2 -mf=BCJ2` of SignalViewer/{SignalViewer (an ELF header), a.txt} - packed as
+# 1.57's packages were (7-Zip picks BCJ2 for executables at -mx=9): it lists, but py7zr cannot unpack it
+BCJ2_7Z = (
+    "N3q8ryccAAS9PNwPtAEAAAAAAAAjAAAAAAAAAEIwGJDgBEUBBl0AP5FFhGg9iabaisyT4k7ALyXH46WHemNh+Ur8GRsvu5PU02pp"
+    "hDyGd+6zjz8fLUZi9R8QJGYmm9+PKT9TN1BT4OR35WMwj0GHv7APUtwZoHyy0uGrE5c8eH3oNjRKimn4z3ZJ+aLlAeB8k42QAP/h"
+    "R2H2B5maiF0U9kz8VPqX4CO1YXe34K0gR/hf/PFCccbrBYO0bzjJFtTA+LnfgFzwG1j4YMtMYU0Qq6W5AY6yraxzSfjbufczIT3f"
+    "dGbjt3DJlWx/6GraNPTkdvr+MTqM19SfcEXL8NtpikvA+jH/y+zOEBt3xCVTWOgxpd2Ic1emdBU3swPpyzao43ZtPoq2nAD9oTIA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAIEzB65txXsSpanZzthndXlsbQFUH7zLHpnyHhOsQCE/SUMEohL5LBU+3WK4jMf6m006MwoZsYsK"
+    "/isbWJETfCFZezfgsZArTdaxgh0eJMfJuBgTfxFVTMPJaJCbZgdSz56mt7bn7PLpVpSYb7XyFumfr02MWMpR+3oo4U1DWC9nURzt"
+    "O8lA8ACehRNPbP0cm/fZKAAAFwaBHQEJgJcABwsBAAEjAwEBBV0AEAAADIECCgE73ktRAAA=")

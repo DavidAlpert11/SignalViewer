@@ -35,7 +35,8 @@ export async function applyTransform(ids: string[], tf: SignalTransform | null) 
 interface Step { expr?: string; scale?: number; offset?: number; dt?: number; unit?: string }
 
 /** Analysis operation -> an in-place step (every one-signal operation has one). */
-export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gain?: number; bias?: number; expr?: string; hz?: number }): Step | null {
+export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gain?: number; bias?: number; expr?: string; hz?: number;
+  shift?: number; f1?: number; f2?: number; rad?: boolean }): Step | null {
   const sec = p.seconds && p.seconds > 0 ? p.seconds : 0.1, fc = p.cutoff ?? 10;     // 26.A3: windows in seconds
   switch (op) {
     // hz: of the updates at that rate (a slower signal logged fast)
@@ -50,8 +51,24 @@ export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gai
     case "highpass": return { expr: `highpass(x, ${fc})` };
     case "affine": return { scale: p.gain ?? 1, offset: p.bias ?? 0 };
     case "exprx": return p.expr?.trim() ? { expr: p.expr.trim() } : null;     // the user's own f(x), e.g. x*8, sin(x)
+    // ANC C2: the formula functions most used on one signal (svcore/sigfuncs.py); a time shift is the change's own dt
+    case "shift": return p.shift ? { dt: p.shift } : null;
+    case "unwrap": return { expr: p.rad ? "unwrap(x, 2*pi)" : "unwrap(x)" };
+    case "demean": return { expr: "demean(x)" };
+    case "detrend": return { expr: "detrend(x)" };
+    case "envelope": return { expr: "envelope(x)" };
+    case "bandpass": return { expr: `bandpass(x, ${p.f1 ?? 1}, ${p.f2 ?? 10})` };
+    case "movstd": return { expr: `movstd(x, ${sec})` };
     default: return null;
   }
+}
+
+/** ANC C2: the One-signal operations that are formula functions - a NEW signal of them is the formula in x
+ *  (shift: shift(x, s), the values moved later on the same samples). */
+export const FX_ONE_OPS = new Set(["shift", "unwrap", "demean", "detrend", "envelope", "bandpass", "movstd"]);
+export function opFormula(op: string, p: Parameters<typeof opToStep>[1]): string | null {
+  if (op === "shift") return p.shift ? `shift(x, ${p.shift})` : null;
+  return FX_ONE_OPS.has(op) ? opToStep(op, p)?.expr ?? null : null;
 }
 
 const SIMPLE = /^(?:[\w.[\]]+|\w+\((?:[^()]|\([^()]*\))*\))$/;      // a name, or one function call

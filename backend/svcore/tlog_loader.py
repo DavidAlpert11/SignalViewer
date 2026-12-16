@@ -219,13 +219,14 @@ def _decode(frames, st: TLogState) -> Dict[str, tuple]:
                 continue
             tag = "" if (sysid, comp) == st.main else (f"[c{comp}]" if sysid == st.main[0] else f"[s{sysid}]")
             arr = np.frombuffer(b"".join(pl), dtype=dt)
+            fields = arr.dtype.names or ()                 # a structured dtype: always named (the stubs say Optional)
             t = (np.asarray(ts, dtype=np.float64) - st.ts0) * 1e-6
             if tag == "" and st.boots:
                 t = _boot_time(st, t, arr)
             if len(t) > 1 and np.any(np.diff(t) < 0):
                 o = np.argsort(t, kind="stable"); t, arr = t[o], arr[o]
             name = cls.msgname
-            if tag == "" and "time_boot_ms" in arr.dtype.names and len(t):
+            if tag == "" and "time_boot_ms" in fields and len(t):
                 k = max(1, len(t) // 4000)                     # a few thousand pairs are plenty
                 st.boot_t.append(t[::k]); st.boot_b.append(arr["time_boot_ms"][::k].astype(np.float64) * 1e-3)
             if tag == "" and name in ("HEARTBEAT", "STATUSTEXT", "PARAM_VALUE"):
@@ -233,7 +234,7 @@ def _decode(frames, st: TLogState) -> Dict[str, tuple]:
                 if name != "HEARTBEAT":
                     continue
             groups: List[Tuple[Optional[int], Any]] = [(None, slice(None))]
-            if inst_field and inst_field in arr.dtype.names and not tag:
+            if inst_field and inst_field in fields and not tag:
                 iv = arr[inst_field]
                 groups = [(int(v), iv == v) for v in np.unique(iv)]
             for ival, sel in groups:

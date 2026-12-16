@@ -83,7 +83,7 @@ def test_build_yml_proves_what_only_windows_and_macos_can(tmp_path):
     yml = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
     assert "--expect-tree build/upd-dist/SignalViewer" in yml and '--no-quarantine' in yml and 'RUNNER_OS" = "macOS" ] && set -- "$@" --no-quarantine' in yml
     assert '--expect-gone "$RUNNER_TEMP/svinst.old"' in yml and '--expect-log "/CURRENTUSER"' in yml
-    assert "//ALLUSERS" in yml and "--env SV_UPDATES_NEEDS_ADMIN=1" in yml and '--expect-log "/ALLUSERS"' in yml
+    assert "/ALLUSERS /NORESTART" in yml and "--env SV_UPDATES_NEEDS_ADMIN=1" in yml and '--expect-log "/ALLUSERS"' in yml
     assert "timeout-minutes:" in yml
 
 
@@ -109,3 +109,39 @@ def test_update_smoke_compares_the_installed_folder(tmp_path):
         bad = update_smoke.compare_tree(str(src), str(dst))
         assert any("SignalViewer: lost its executable bit" in b for b in bad)
         assert any("link.so: not a symlink any more" in b for b in bad)
+
+
+def test_every_7z_is_made_for_py7zr_and_checked(tmp_path):
+    """BF: 1.57's .7z were packed with 7-Zip's default filters (BCJ2 for programs), which py7zr - the app's own reader
+    - cannot unpack: every .7z build.yml or the portable builder makes has -mf=off, and build.yml checks each one with
+    tools/check_7z.py right after making it."""
+    import re
+    yml = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
+    lines = yml.splitlines()
+    made = [i for i, ln in enumerate(lines) if re.search(r'"\$Z" a -t7z|7z a -t7z', ln)]
+    assert len(made) == 2
+    for i in made:
+        assert "-mf=off" in lines[i], lines[i]
+        assert "tools/check_7z.py" in lines[i + 1], lines[i + 1]
+    assert 'python tools/check_7z.py "dist/$PKG.7z"' in yml.split("make_windows_portable.py --out dist")[1].split("\n\n")[0]
+    portable = open(os.path.join(ROOT, "tools", "make_windows_portable.py"), encoding="utf-8").read()
+    assert '"-t7z", "-mx=7", "-m0=lzma2", "-mf=off"' in portable
+
+
+def test_check_7z_refuses_what_the_app_cannot_unpack(tmp_path):
+    py7zr = pytest.importorskip("py7zr")
+    import base64
+    import check_7z
+    sys.path.insert(0, os.path.dirname(__file__))
+    from fake_updates import BCJ2_7Z
+    bad = tmp_path / "bad.7z"
+    bad.write_bytes(base64.b64decode(BCJ2_7Z))
+    src = tmp_path / "SignalViewer"
+    src.mkdir()
+    (src / "a.txt").write_bytes(b"a" * 100)
+    good = tmp_path / "good.7z"
+    with py7zr.SevenZipFile(good, "w") as a:
+        a.writeall(str(src), "SignalViewer")
+    assert check_7z.check(str(good)) == ""
+    assert "BCJ2" in check_7z.check(str(bad))
+    assert check_7z.main([str(good), str(bad)]) == 1 and check_7z.main([str(good)]) == 0
