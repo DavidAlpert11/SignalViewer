@@ -99,6 +99,20 @@ def fail(status: int, message: str) -> NoReturn:
     raise HTTPException(status_code=status, detail=message)
 
 
+def reveal_folder(folder: str) -> None:
+    """Open a folder in the system's file manager (Explorer, Finder, the desktop's own); 400 when it cannot."""
+    import subprocess
+    import sys
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile(folder)                     # type: ignore[attr-defined]
+        else:
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", folder],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:
+        fail(400, f"Could not open the folder: {e}")
+
+
 
 def open_paths(paths: list, settings: Optional[dict], report=None, cancelled=None) -> tuple:
     """P4: several files read at once (app/openmany.py: within the memory budget); (opened, errors) in

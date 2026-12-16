@@ -2,15 +2,13 @@
 
 import json
 import os
-import subprocess
-import sys
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app import prefs
-from app.common import atomic_open, fail
+from app.common import atomic_open, fail, reveal_folder
 from app.routes.export import _check_target
 from app.store import store
 from svcore import templates as tplm
@@ -183,14 +181,7 @@ def template_export(req: TemplatePath):
 def template_reveal():
     """Open the templates folder in the file manager (to edit, copy or share the files)."""
     os.makedirs(prefs.TEMPLATE_DIR, exist_ok=True)
-    try:
-        if sys.platform.startswith("win"):
-            os.startfile(prefs.TEMPLATE_DIR)                     # type: ignore[attr-defined]
-        else:
-            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", prefs.TEMPLATE_DIR],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception as e:
-        fail(400, f"Could not open the folder: {e}")
+    reveal_folder(prefs.TEMPLATE_DIR)
     return {"folder": prefs.TEMPLATE_DIR}
 
 

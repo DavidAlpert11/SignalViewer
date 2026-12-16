@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app import prefs, userreaders
-from app.common import fail, heavy
+from app.common import fail, heavy, reveal_folder
 from app.store import store
 from svcore.atomic import atomic_write
 
@@ -484,18 +484,9 @@ def messages_decodings_match(req: DecodingMatch):
 @router.post("/api/messages/library/reveal")
 def messages_library_reveal():
     """Open the structures folder in the file manager (to copy, share or edit the files)."""
-    import subprocess
-    import sys
     folder = structures_dir()
     os.makedirs(folder, exist_ok=True)
-    try:
-        if sys.platform.startswith("win"):
-            os.startfile(folder)                     # type: ignore[attr-defined]
-        else:
-            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", folder],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception as e:
-        fail(400, f"Could not open the folder: {e}")
+    reveal_folder(folder)
     return {"folder": folder}
 
 
