@@ -12,7 +12,7 @@ import SignalPicker from "./SignalPicker";
 import FormulaInput from "./FormulaInput";
 import MultiSignalPicker from "./MultiSignalPicker";
 import { resolveFormula } from "../formulaRefs";
-import { clearAllEdits, deleteAllDerived, editInPlace, opToStep } from "../transforms";
+import { clearAllEdits, deleteAllDerived, editInPlace, FX_ONE_OPS, opFormula, opToStep } from "../transforms";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName, smoothGroupName, smoothLabels, suggestFrames, type Frame, type FrameSuggestion, type Qty } from "../frames";
 import { groupDerived, memberLabel } from "../signalGroups";
 import { rangeKey, type PreviewLine } from "../store";
@@ -37,6 +37,9 @@ const UNARY: [string, TKey][] = [
   ["derivative", "opDerivative"], ["integral", "opIntegral"], ["abs", "opAbs"], ["negate", "opNegate"],
   ["normalize", "opNormalize"], ["affine", "opAffine"], ["smooth", "opSmooth"], ["rms", "opRms"], ["lowpass", "opLowpass"], ["highpass", "opHighpass"],
   ["exprx", "opExprX"],
+  // ANC C2: formula functions as operations (a new signal: the formula; an edit: a step of the ƒ change)
+  ["shift", "ancOpShift"], ["unwrap", "ancOpUnwrap"], ["demean", "ancOpDemean"], ["detrend", "ancOpDetrend"],
+  ["bandpass", "ancOpBandpass"], ["movstd", "ancOpMovstd"], ["envelope", "ancOpEnvelope"],
 ];
 const BINARY: [string, string][] = [["sub", "A − B"], ["add", "A + B"], ["mul", "A × B"], ["div", "A ÷ B"], ["absdiff", "|A − B|"]];
 const MULTI: [string, TKey][] = [["mean", "opMean"], ["sum", "opSum"], ["min", "opMin"], ["max", "opMax"], ["norm", "opNorm"],
@@ -94,6 +97,8 @@ export default function AnalysisPanel() {
   const [upd, setUpd] = useState<"every" | "hz" | "flag">("every");
   const [updHz, setUpdHz] = useState(10);
   const [updFlag, setUpdFlag] = useState("");
+  const [shiftSec, setShiftSec] = useState(0.1);          // ANC: shift(x, s)
+  const [band, setBand] = useState<[number, number]>([1, 10]);   // ANC: bandpass(x, f1, f2)
   const [gain, setGain] = useState(1);
   const [bias, setBias] = useState(0);
   const multi = useApp((s) => s.multi);
@@ -269,7 +274,7 @@ export default function AnalysisPanel() {
   const nanFx = kind === "fx";
   const nanSent = nanFx && nanPolicy === "skip" ? "bridge" : nanPolicy;
   const params = { seconds: windowSec, cutoff, alignment, gain, bias, expr: xCanon?.text ?? xexpr, ...(update ? { update } : {}),
-    ...(nanOp ? { nan: nanSent } : {}) };
+    ...(nanOp ? { nan: nanSent } : {}), shift: shiftSec, f1: band[0], f2: band[1], rad: unit === "rad" };
   const xProblem = !isX ? null : !xexpr.trim() ? "" : (() => {
     const p = parenProblem(xexpr);
     if (p) return t(p);
@@ -278,6 +283,10 @@ export default function AnalysisPanel() {
   const sigName = (id: string) => runs.flatMap((r) => r.signals).find((s) => s.id === id)?.name ?? id;
   /** the operation, its parameters and its sources, for a new signal made from `sources` */
   const derivedCall = (sources: string[]): [string, Record<string, unknown>, string[]] => {
+    if (kind === "one" && FX_ONE_OPS.has(op)) {                  // ANC C2: the formula of that function
+      const f = opFormula(op, params) ?? "x";
+      return ["expr", { expr: f.replace(/\bx\b/g, "v0"), text: f.replace(/\bx\b/g, `{${sigName(sources[0])}}`) }, [sources[0]]];
+    }
     if (!isX || !xCanon) return [op, params, update?.flag ? [...sources, updFlag] : sources];
     // x -> v0, {Name} -> v1.. : the named signals of x's own file are sources too
     const home = homeRun(runs, sources[0]);
@@ -523,6 +532,18 @@ export default function AnalysisPanel() {
                 <label className="afield"><span>c</span><input type="number" step="any" aria-label="c" value={bias} onChange={(e) => setBias(+e.target.value)} /></label>
               </div>
             )}
+            {op === "shift" && <label className="afield" title={t("ancShiftHint")}><span>{t("ancShiftSec")}</span>
+              <input type="number" className="anc-shift" step="any" aria-label={t("ancShiftSec")} value={shiftSec} onChange={(e) => setShiftSec(+e.target.value)} /></label>}
+            {op === "bandpass" && <div className="arow">
+              <label className="afield"><span>f1 (Hz)</span><input type="number" min={0} step="any" aria-label="f1" value={band[0]} onChange={(e) => setBand([+e.target.value, band[1]])} /></label>
+              <label className="afield"><span>f2 (Hz)</span><input type="number" min={0} step="any" aria-label="f2" value={band[1]} onChange={(e) => setBand([band[0], +e.target.value])} /></label>
+            </div>}
+            {op === "movstd" && <label className="afield" title={t("windowSecHint")}><span>{t("smoothWindowSec")}</span>
+              <input type="number" min={0} step="any" aria-label={t("smoothWindowSec")} value={windowSec} onChange={(e) => setWindowSec(+e.target.value > 0 ? +e.target.value : null)} /></label>}
+            {op === "unwrap" && <label className="afield"><span>{t("angleUnit")}</span>
+              <select value={unit} onChange={(e) => setUnit(e.target.value as "deg" | "rad")}>
+                <option value="deg">{t("unitDeg")}</option><option value="rad">{t("unitRad")}</option></select></label>}
+            {FX_ONE_OPS.has(op) && <p className="hint anc-op-hint">{t(`ancHint_${op}` as TKey)}</p>}
             {(op === "lowpass" || op === "highpass") && (
               <label className="afield" title={t("cutoffHint")}><span>{t("cutoffHz")}</span>
                 <input type="number" min={0} step="any" aria-label={t("cutoffHz")} value={cutoff} onChange={(e) => setCutoff(+e.target.value)} /></label>

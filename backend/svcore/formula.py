@@ -13,6 +13,8 @@ Functions:  abs sqrt exp log log10 sin cos tan asin acos atan atan2 sign floor
             ceil round min max clip where deriv integ smooth.
             deriv(x, 10) / integ(x, 10): of x's updates at 10 Hz (a slower signal logged fast);
             deriv(x, v1) / integ(x, v1): of the samples where v1 is 1 (a flag "x updated now").
+            ANC: shift unwrap demean detrend bandpass movmin movmax movstd deadband ratelimit hyst zcr envelope
+            hypot norm3 dot angle3 cross_x cross_y cross_z (svcore/sigfuncs.py, svcore/vectors.py).
 """
 
 import ast
@@ -118,6 +120,50 @@ def _funcs(t: np.ndarray, nan: str = "propagate"):
     def wrap360(a):
         return np.asarray(a, dtype=np.float64) % 360.0
 
+    # ANC C2: windows in seconds, states, rates, trends (svcore/sigfuncs.py) and vectors given as their components
+    # (svcore/vectors.py) - a formula is one signal, so a cross product is three: cross_x / cross_y / cross_z
+    def _sf(name, fn):
+        def run(*a):
+            try:
+                return fn(*a)
+            except ValueError as e:
+                raise FormulaError(str(e) if str(e).startswith(name) else f"{name}(): {e}") from None
+        return run
+
+    def bandpass(x, f1, f2):
+        lo, hi = float(np.ravel(f1)[0]), float(np.ravel(f2)[0])
+        if not 0 < lo < hi:
+            raise FormulaError("bandpass(): the low cut-off must be above 0 and below the high one (Hz).")
+        return highpass(lowpass(x, hi), lo)
+
+    def _vec(*xs):
+        return np.vstack([np.broadcast_to(np.asarray(x, dtype=np.float64), t.shape) for x in xs])
+
+    def _cross(k):
+        return lambda ax, ay, az, bx, by, bz: vec.cross(_vec(ax, ay, az), _vec(bx, by, bz))[k]
+
+    from svcore import sigfuncs as sf, vectors as vec
+    more = {
+        "shift": (_sf("shift", lambda x, s: sf.shift(t, x, s)), 2),
+        "unwrap": (_sf("unwrap", sf.unwrap), (1, 2)),
+        "demean": (sf.demean, 1),
+        "detrend": (lambda x: sf.detrend(t, x), 1),
+        "bandpass": (bandpass, 3),
+        "movmin": (_sf("movmin", lambda x, s: sf.moving(t, x, s, "min")), 2),
+        "movmax": (_sf("movmax", lambda x, s: sf.moving(t, x, s, "max")), 2),
+        "movstd": (_sf("movstd", lambda x, s: sf.moving(t, x, s, "std")), 2),
+        "deadband": (_sf("deadband", sf.dead_band), 2),
+        "ratelimit": (_sf("ratelimit", lambda x, r: sf.rate_limit(t, x, r)), 2),
+        "hyst": (_sf("hyst", sf.hysteresis), 3),
+        "zcr": (_sf("zcr", lambda x, s: sf.zero_crossings(t, x, s)), 2),
+        "envelope": (lambda x: sf.envelope(t, x), 1),
+        "hypot": (np.hypot, 2),
+        "norm3": (lambda x, y, z: vec.norm(_vec(x, y, z)), 3),
+        "dot": (lambda ax, ay, az, bx, by, bz: vec.dot(_vec(ax, ay, az), _vec(bx, by, bz)), 6),
+        "angle3": (lambda ax, ay, az, bx, by, bz: vec.angle_between(_vec(ax, ay, az), _vec(bx, by, bz)), 6),
+        "cross_x": (_cross(0), 6), "cross_y": (_cross(1), 6), "cross_z": (_cross(2), 6),
+    }
+
     return {
         "deg": (np.degrees, 1), "rad": (np.radians, 1), "wrap180": (wrap180, 1), "wrap360": (wrap360, 1),
         "q2roll": (q2roll, 4), "q2pitch": (q2pitch, 4), "q2yaw": (q2yaw, 4),
@@ -128,6 +174,7 @@ def _funcs(t: np.ndarray, nan: str = "propagate"):
         "clip": (np.clip, 3), "where": (where, 3),
         "deriv": (deriv, (1, 2)), "integ": (integ, (1, 2)), "smooth": (smooth, (1, 2)), "smooth_s": (smooth_s, 2),
         "lowpass": (lowpass, 2), "highpass": (highpass, 2), "norm01": (norm01, 1),
+        **more,
     }
 
 
