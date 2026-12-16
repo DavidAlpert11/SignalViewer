@@ -158,12 +158,12 @@ def test_ly4_9_remove_one_of_2x2_the_neighbour_spans_the_row_kept_in_a_session_a
     assert pg.locator(".plot").count() == 3
     assert _lines(pg) == [a, "", c, d]
     assert "span 2" in pg.locator(".plot").first.get_attribute("style")
-    _shot(pg, "span")
     _undo(pg)
     _wait(pg, "!t.plots[0].colSpan && t.plots.length === 4")
     assert _lines(pg) == [a, b, c, d]
     pg.keyboard.press("Control+y")
     _wait(pg, "t.plots[0].colSpan === 2")
+    _shot(pg, "span")
 
     # a report of the tab draws the plot across the row
     pg.evaluate("() => window.__sv.state().commit(ws => { ws.tabs[0].name = 'Drive'; "
