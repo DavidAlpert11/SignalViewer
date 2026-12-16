@@ -775,7 +775,7 @@ both back. A single table opened with *I have results* is saved as its own `.svs
 
 ## Start from an example
 
-There are 18 examples, each a short finished story that gathers one area's abilities ([the list](examples/index.md)).
+There are 20 examples, each a short finished story that gathers one area's abilities ([the list](examples/index.md)).
 The welcome screen shows six as cards with a picture of what each opens - a flight log, a pump on a test bench, a model
 against its flight, *a fault in one of three flights*, a report and its template, and working assumptions in Sweeps;
 **Help → Examples** lists all of them by area - first look; a model against its requirements and its reality; find what

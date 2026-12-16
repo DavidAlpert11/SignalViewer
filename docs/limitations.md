@@ -19,6 +19,13 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   the values (an attitude against its velocity's course, a body rate against its angle's rate). The mixer is fitted as one
   fixed matrix: a gain-scheduled mix shows a lower fit (R²). A waypoint is a held position (`wp.lat` / `wp.lon`); a
   mission given only as a list, not over time, is not read.
+* *Several files that are one recording* (1.57) are offered when they share a folder, overlap in time (80 % or more),
+  share few signal names (30 % or less) and have a common name stem or chain stages that complete each other; files
+  with their own clocks are joined as they are - a member's time offset (Synchronize) moves it inside the joined
+  recording. The comparison of several flights reads each flight's parameters file beside it (`<name>.model.json`);
+  without one, what differs in their conditions is only in their names. *The sensors against the navigation*
+  (`[[chain sensors]]`) draws them against the first navigation solution with a position (else the truth) and puts the
+  reference in the sensor's unit by its name, else by its size.
 * *Where it would land if it fell now* and End to end's fall to the ground (1.50) fly a body with no lift and no thrust over a
   flat Earth to the height the track started from (no terrain, no wind, the drag from one ballistic coefficient): a
   vehicle still gliding, controlled or under thrust lands elsewhere. A recording that ends in the air is told by its last

@@ -44,16 +44,25 @@ const newId = () => "g" + Math.random().toString(16).slice(2, 10);
 
 /** Join these files into one recording (one Undo). Returns its id. */
 export function joinRuns(members: string[], name: string): string | null {
-  const st = useApp.getState();
-  if (members.length < 2) return null;
-  const id = newId();
-  st.commit((ws) => {
-    // a file is in one joined recording at most: it leaves the one it was in
-    const rest = (ws.recordingGroups ?? []).map((g) => ({ ...g, members: g.members.filter((m) => !members.includes(m)) })).filter((g) => g.members.length >= 2);
-    ws.recordingGroups = [...rest, { id, name: name.trim() || "recording", members }];
+  return joinAll([{ ids: members, name }])[0] ?? null;
+}
+
+/** RG12: several sets joined at once - each its own recording, all in one Undo (the offer's Join). Returns their ids. */
+export function joinAll(sets: { ids: string[]; name: string }[]): string[] {
+  const ok = sets.filter((g) => g.ids.length >= 2);
+  if (!ok.length) return [];
+  const ids = ok.map(() => newId());
+  useApp.getState().commit((ws) => {
+    let groups = ws.recordingGroups ?? [];
+    ok.forEach((g, k) => {
+      // a file is in one joined recording at most: it leaves the one it was in
+      groups = groups.map((x) => ({ ...x, members: x.members.filter((m) => !g.ids.includes(m)) })).filter((x) => x.members.length >= 2);
+      groups = [...groups, { id: ids[k], name: g.name.trim() || "recording", members: g.ids }];
+    });
+    ws.recordingGroups = groups;
     return ws;
   });
-  return id;
+  return ids;
 }
 
 /** The joined recording taken apart again (its files stay open). */
@@ -90,7 +99,7 @@ export async function offerGroups() {
     ? translate(L, "rgOffer", { n: sets[0].ids.length, name: sets[0].name, parts: sets[0].labels.join(", ") })
     : translate(L, "rgOfferMany", { k: sets.length, names: sets.map((g) => g.name).join(", ") });
   useApp.getState().toast({ kind: "info", text, key: "rg-offer", ms: 20000, action: { label: translate(L, "rgJoin"), run: () => {
-    for (const g of sets) joinRuns(g.ids, g.name);
+    joinAll(sets);                                       // one Undo takes the Join back
     useApp.getState().toast({ kind: "info", key: "rg-offer", text: translate(L, "rgJoined", { n: sets.length }) });
   } }, action2: { label: translate(L, "rgChoose"), run: () => useApp.setState({ joinFor: "" }) } });
 }

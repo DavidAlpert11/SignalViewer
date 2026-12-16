@@ -8,7 +8,7 @@ vi.mock("./api", () => ({ api: {
   groupsSuggest: vi.fn(async () => ({ groups: [{ ids: ["a", "b"], name: "mission", labels: ["6dof", "nav"], why: ["names", "time"] }], flights: [] })),
 } }));
 import { api } from "./api";
-import { groupOf, joinRuns, offerGroups, splitGroup, watchGroups } from "./recGroups";
+import { groupOf, joinAll, joinRuns, offerGroups, splitGroup, watchGroups } from "./recGroups";
 
 beforeEach(() => { reset([run("a", ["x"]), run("b", ["y"]), run("c", ["z"])]); vi.clearAllMocks(); });
 
@@ -37,4 +37,13 @@ test("files that look like one recording are offered, never joined by themselves
   expect(useApp.getState().ws.recordingGroups).toBeUndefined();
   t!.action!.run();
   expect(useApp.getState().ws.recordingGroups?.[0].members).toEqual(["a", "b"]);
+});
+
+test("several sets joined at once are one Undo (RG12)", () => {
+  useApp.setState({ ws: { ...useApp.getState().ws, recordingGroups: undefined } });
+  const ids = joinAll([{ ids: ["a", "b"], name: "one" }, { ids: ["c", "d"], name: "two" }, { ids: ["e"], name: "alone" }]);
+  expect(ids).toHaveLength(2);
+  expect(useApp.getState().ws.recordingGroups?.map((g) => g.name)).toEqual(["one", "two"]);
+  useApp.getState().undo();
+  expect(useApp.getState().ws.recordingGroups).toBeUndefined();
 });

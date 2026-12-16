@@ -87,7 +87,9 @@ account, no cloud, no telemetry, no internet.
   model's data (aerodynamics, inertia, CG, thrust) for physical sense, sensors, navigation (also against its IMU alone),
   guidance loops and the path against its waypoints, control, servos and the mixer (round trip, signs, against the
   model), units across the chain and frequency sweeps (bandwidth, resonances, margins) – a tab per stage and a report
-  with the final table, by the platform's profile.
+  with the final table, by the platform's profile. The report *Flight end to end* opens on the trajectory in 3D, draws
+  the sensors and the navigation as vectors, and compares several flights; a simulation written in several files is
+  joined into one recording.
 - **Sweeps** – the parameter sets that hold in every scenario, and a loop that runs your simulation until the best
   stops changing. *Across a column*: the set chosen for one payload (or mission, or scenario) run at the others -
   where it still holds, which limit stops it, what it costs scenario by scenario, the one set that fits them all - as
@@ -104,7 +106,7 @@ account, no cloud, no telemetry, no internet.
   example*: fourteen guided cases, one per choice, each running to its end with a checklist - then put your own program in.
 - **Bytes to signals** – a link recorded byte by byte, or heard live on a serial port, UDP or TCP: the messages found
   by themselves and decoded into a recording; a channel's anomalies counted, each said to be the link's or the
-  sniffer's.
+  sniffer's; how many messages and how long each took, as histograms.
 - **One file to send** – a report written for you from ready-made parts, or by you in Markdown or LaTeX: an offline
   HTML page that opens on its answer, PDF, Word, an Overleaf project, a presentation (slides or PowerPoint) made
   from the same text, or live on a Confluence page. One report holds the recordings and the
@@ -311,7 +313,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 ## Documentation
 
 [User guide](https://davidalpert11.github.io/SignalViewer/GUIDE/) ·
-[The 18 examples](docs/examples/index.md) ·
+[The 20 examples](docs/examples/index.md) ·
 [Everything it does](docs/features.md) ·
 [Install and build](docs/install.md) ·
 [Command line and Python](docs/command-line.md) ·
@@ -340,7 +342,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 - **מעטפות ריצה (Sweeps):** סטי הפרמטרים שעומדים בכל תרחיש, ולולאה שמריצה את הסימולציה שלכם עד שהטוב ביותר מפסיק להשתנות. *לאורך עמודה*: הסט שנבחר למטען אחד (או משימה, או תרחיש) כשהוא רץ באחרים – איפה הוא עדיין עומד, איזה אילוץ עוצר אותו, מה המחיר בכל תרחיש, והסט האחד שמתאים לכולם – כדוח ([דוגמה](examples/sweeps/payload_transfer_README.md)); עם כמה *הנחות עבודה* (מטען, רוח, טמפרטורה) – כל הצירופים שלהן, מהסביר ביותר, ואיזו הנחה עולה הכי הרבה כשהיא שגויה; והדוח נפתח ב**החלטה** למנהל – ההמלצה, ההחלטה הנדרשת ומחירה, כל מקרה בלחיצה, מצב הצגה כשקפים, כל הגרפים מתחת, ועריכה באזור הדוחות ([דוגמה](https://davidalpert11.github.io/SignalViewer/live/sweeps-working-assumptions.html)).
 - **מעטפת שרצה מהאפליקציה, סבב אחרי סבב:** מקלידים אותה כמו ב־MATLAB (<code dir="ltr">Kd: 1:1:15, 18</code>), אומרים מה טוב, ושולחים לתוכנה שלכם – ריצה אחת בכל פעם, כמה במקביל, או הסבב כולו ל־wrapper. קובצי התוצאות, בכל שם, מתמזגים לטבלה אחת ונבדקים; הסבב הבא – החלק הבא של המעטפת, ליד הטוב ביותר, אלגוריתם גנטי או אופטימייזר משלכם – עד תנאי עצירה. בחירות תכן (PID או LQR, ומתחת מסנן A או B) מושוות כל אחת בכיוונון הטוב ביותר שלה. לנסות: מעטפות ריצה ← להריץ מהאפליקציה ← נסו עם דוגמה – ארבעה־עשר מקרים מודרכים, אחד לכל בחירה, כל אחד רץ עד הסוף עם רשימת צעדים – ואז שמים את התוכנית שלכם.
 - **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
-- **הנחיה, בקרה וניווט מקצה לקצה:** נותנים לסיגנלים שמות לפי מדריך קצר (או משאירים את שלכם), ובלחיצה אחת השרשרת נבדקת שלב אחרי שלב: ה־6DOF לבדו, נתוני המודל (אווירודינמיקה, אינרציה, מרכז כובד, דחף) לפי היגיון פיזיקלי, חיישנים, ניווט (גם מול ה־IMU שלו לבדו, בלי GPS), חוגי הנחיה והמסלול מול נקודות הציון והמטרה, בקרה, סרווים ומיקסר (הלוך־חזור, סימנים, מול המודל), יחידות לאורך השרשרת וסריקות תדר (רוחב סרט, תהודות, שולי יציבות) - טאב לכל שלב ודוח עם טבלה מסכמת: באיזה חלק יש שגיאות או מגבלות. לולאה שלא שלטה במוד (למשל בשלב ידני) אינה נספרת כשגיאה. לוג שנקטע באוויר מושלם עד הקרקע, ולכל מסלול אפשר להוסיף צל - איפה היה נופל אילו נפל בכל רגע. וגם: זוויות מקווטרניונים, תצוגת יציבה של כל העצמים יחד, נקודות כוון (מטרה, פגיעה, נקודת ציון) וסליידר שובל מתחת לציר הזמן כמו ב־Tacview. לנסות: עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה לקצה.
+- **הנחיה, בקרה וניווט מקצה לקצה:** נותנים לסיגנלים שמות לפי מדריך קצר (או משאירים את שלכם), ובלחיצה אחת השרשרת נבדקת שלב אחרי שלב: ה־6DOF לבדו, נתוני המודל (אווירודינמיקה, אינרציה, מרכז כובד, דחף) לפי היגיון פיזיקלי, חיישנים, ניווט (גם מול ה־IMU שלו לבדו, בלי GPS), חוגי הנחיה והמסלול מול נקודות הציון והמטרה, בקרה, סרווים ומיקסר (הלוך־חזור, סימנים, מול המודל), יחידות לאורך השרשרת וסריקות תדר (רוחב סרט, תהודות, שולי יציבות) - טאב לכל שלב ודוח עם טבלה מסכמת: באיזה חלק יש שגיאות או מגבלות. הדוח *טיסה מקצה לקצה* נפתח במסלול בתלת־ממד, מצייר את החיישנים והניווט כווקטורים ומשווה כמה טיסות; סימולציה שנכתבה בכמה קבצים מחוברת להקלטה אחת. לולאה שלא שלטה במוד (למשל בשלב ידני) אינה נספרת כשגיאה. לוג שנקטע באוויר מושלם עד הקרקע, ולכל מסלול אפשר להוסיף צל - איפה היה נופל אילו נפל בכל רגע. וגם: זוויות מקווטרניונים, תצוגת יציבה של כל העצמים יחד, נקודות כוון (מטרה, פגיעה, נקודת ציון) וסליידר שובל מתחת לציר הזמן כמו ב־Tacview. לנסות: עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה לקצה.
 - **צורת הנתונים:** היסטוגרמה של כל סיגנל (כל הדגימות, או רק אלה שבין שני הסמנים), וקווי גובה (contourf) של סיגנל אחד על פני שניים אחרים – למשל מפת מנוע – גם ב־Sweeps, על פני שני פרמטרים. לנסות: עזרה ← דוגמאות ← מנוע על דינמומטר (גם ספקטרום, ספקטרוגרמה ומעטפת של רעידות).
 - **מה-IMU למסלול:** מדי תאוצה וג'ירו (טיסה, רכב או סימולציה) הופכים למיקום, מהירות ויציבה (6DOF) במערכת הצירים שתבחרו – לבד, או בתיקון GPS עם מסנן קלמן של 15 מצבים, עם תנאי התחלה ורעש לבחירתכם; משווים כמה פתרונות לפתרון שכבר בקובץ, על המפה ובמספרים.
 - **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון שנפתח בתשובה, PDF, ‏Word, פרויקט ל־Overleaf, מצגת (שקופיות או PowerPoint) מאותו טקסט, או חי בדף Confluence – גרף, טאב או הדוח כולו, במקום שתבחרו בדף. הדוח האוטומטי נפתח בתשובה ובמספרים העיקריים, וקורא גם טבלת Sweeps לפני ששואלים אותה דבר (הסט הטוב ביותר לפי המקרה הגרוע, מה מזיז כל תוצאה, כשלים, מה לנסות עכשיו). דוח אחד מחזיק את ההקלטות ואת טבלאות ה־Sweeps יחד; תבניות לטיסה / ניסוי מלא, ל־Sweeps ולשניהם נשמרות כשלכם.
@@ -351,7 +353,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 - **מספרים שאפשר לסמוך עליהם:** כל חישוב נבדק מול ייחוס בלתי תלוי ([32 מקרי אימות](docs/validation.md)); מספרים תמיד על כל הנתונים, לא על מה שמצויר; הנתונים הגולמיים לא משתנים לעולם; האפליקציה מאזינה רק ל־127.0.0.1. מה שעוד לא עובד כתוב: [מגבלות ידועות](docs/limitations.md).
 
-- **18 דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות ומול המציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
+- **20 דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות ומול המציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
 
 וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
 
@@ -382,7 +384,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 **תיעוד**
 
-- **בעברית:** [המדריך למשתמש](https://davidalpert11.github.io/SignalViewer/GUIDE.he/) · [17 הדוגמאות](docs/examples/index.he.md) · [כתיבת דוח](docs/reports.he.md) · [תנו שמות לסיגנלים](docs/naming.he.md) · [להריץ את המחקר על החווה (Launcher)](docs/launcher.he.md)
+- **בעברית:** [המדריך למשתמש](https://davidalpert11.github.io/SignalViewer/GUIDE.he/) · [20 הדוגמאות](docs/examples/index.he.md) · [כתיבת דוח](docs/reports.he.md) · [תנו שמות לסיגנלים](docs/naming.he.md) · [להריץ את המחקר על החווה (Launcher)](docs/launcher.he.md)
 - **באנגלית:** [כל מה שהיא עושה](docs/features.md) · [התקנה ובנייה](docs/install.md) · [שורת הפקודה ופייתון](docs/command-line.md) · [אימות החישובים](docs/validation.md) · [מגבלות ידועות](docs/limitations.md) · [מה חדש](CHANGELOG.md) · 🎓 [סרט הדרכה עם קריינות, עשרה פרקים קצרים](docs/media/training.mp4)
 
 </div>

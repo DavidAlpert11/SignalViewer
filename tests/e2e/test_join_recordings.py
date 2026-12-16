@@ -6,6 +6,8 @@ library's ticks choosing which.
 
     python -m pytest tests/e2e/test_join_recordings.py -q
 """
+import json
+
 import pytest
 
 pytest.importorskip("playwright.sync_api")
@@ -37,9 +39,18 @@ def test_the_example_joined_undo_redo_and_restored(pg):
     chain = pg.evaluate("""async () => (await (await fetch('/api/report/parts', {method: 'POST', headers: {'Content-Type': 'application/json'},
                                        body: JSON.stringify({})})).json()).chain""")
     assert sorted(chain) == ["faults", "gusty", "nominal"]
-    pg.keyboard.press("Control+z")                                                 # Undo: back to the 15 files
+    # Undo: back to the 15 files - the Join is one step (what the app laid out for the joined recordings after it, the
+    # steps before it)
+    pg.wait_for_timeout(1500)
+    undos = 0
+    while S(pg, "s.runs.filter(r => r.format === 'group').length") and undos < 6:
+        pg.keyboard.press("Control+z")
+        undos += 1
+        pg.wait_for_timeout(700)
     pg.wait_for_function(GROUPS + ".length === 0", timeout=20000)
-    pg.keyboard.press("Control+y")
+    assert S(pg, "(s.ws.recordingGroups || []).length") == 0
+    for _ in range(undos):
+        pg.keyboard.press("Control+y")
     pg.wait_for_function(GROUPS + ".length === 3", timeout=20000)
     # a restored session (the autosave) makes them again, though the server forgot them
     autosaved(pg)
@@ -55,12 +66,16 @@ def test_flight_end_to_end_each_flight_then_the_comparison(pg):
     ticks = pg.locator(".rd-flights input[type=checkbox]")
     ticks.first.wait_for(timeout=40000)
     assert ticks.count() == 3
-    pg.locator(".rd-flights input[data-flight='gusty']").uncheck()
-    item = pg.locator(".rd-ready .rd-lib-item", has_text="Flight end to end")
-    pg.wait_for_function("""() => [...document.querySelectorAll('.rd-ready .rd-lib-item')]
-                            .some(b => b.textContent.includes('Flight end to end'))""", timeout=20000)
-    pg.wait_for_timeout(1500)                                                      # the ready texts asked again with the ticks
-    item.first.click()
+    # the ready texts are asked again with the ticks: the one that answers with two flights is the one clicked
+    def two(r):
+        if not r.url.endswith("/api/report/ready"):
+            return False
+        f = (json.loads(r.request.post_data or "{}").get("choice") or {}).get("flights") or []
+        return sorted(f) == ["faults", "nominal"]
+    with pg.expect_response(two, timeout=30000):
+        pg.locator(".rd-flights input[data-flight='gusty']").uncheck()
+    pg.wait_for_timeout(300)                                                       # the list drawn with them
+    pg.locator(".rd-ready .rd-lib-item", has_text="Flight end to end").first.click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain scenarios')", timeout=30000)
     text = S(pg, "s.ws.report.doc.text")
     assert text.startswith("# Flight end to end - 2 flights: nominal, faults")

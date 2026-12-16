@@ -205,9 +205,9 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
 
 /** RG4: the files that look like one recording joined, each set its own (what the toast's Join does). */
 async function joinOffered() {
-  const { joinRuns, groupOf } = await import("./recGroups");
+  const { joinAll, groupOf } = await import("./recGroups");
   const found = await api.groupsSuggest();
-  for (const g of found.groups) if (!g.ids.some((x) => groupOf(x))) joinRuns(g.ids, g.name);
+  joinAll(found.groups.filter((g) => !g.ids.some((x) => groupOf(x))));
 }
 
 /** RL (homework): select a signal of the tab on screen in the Inspector and open its *Step response* (a section the

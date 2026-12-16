@@ -1,5 +1,5 @@
 ---
-description: "The 18 examples in Help → Examples, by area: what each one gathers, the data it opens on and its page - a flight log, a test bench, a model against its requirements and reality, a fault to find, bytes and buses, reports and many runs."
+description: "The 20 examples in Help → Examples, by area: what each one gathers, the data it opens on and its page - a flight log, a test bench, a model against its requirements and reality, a fault to find, bytes and buses, reports and many runs."
 ---
 
 # The examples
@@ -25,6 +25,7 @@ the same on your own data. Everything works offline; the recordings are written 
 | [Homework: a second-order step](homework.md) | a step simulated and measured with noise: the step numbers, the two compared, the assignment's requirements and a two-page report | MATLAB `.mat`, CSV |
 | [A model against its flight](sim-vs-flight.md) | two clocks, aligning them, every shared signal ranked by how much it differs, the tolerances ([the command-line walk-through](../sim-vs-flight.md)) | `.mat` and ArduPilot `.bin` |
 | [Guidance, control and navigation - end to end](gnc-end-to-end.md) | one recording of an autopilot's whole chain with a fault planted in each stage: each loop against its command, the navigation against the truth, a manual phase found as an event, the track continued to the ground, the final table ([the names](../naming.md#a-recording-from-end-to-end-guidance-navigation-control)) | CSV and a model file |
+| [One simulation in five files, three scenarios](gnc-split.md) | the files that are one recording found and joined, then *Flight end to end*: each flight in its own section (the trajectory in 3D, the sensors and the navigation as vectors), then the scenarios compared | CSV, five files a scenario |
 | [A bridge inspection - simulation and field test](bridge-inspection.md) | the bridge's 3D model on the maps, the points really inspected, the nearest to each body, what the vehicle believes against what it did, the model against reality ([the method](../inspection.md)) | CSV and a site file |
 | [Exterior ballistics - a model against a firing (lecture)](../ballistics.md) | a model checked in vacuum against the parabola, then against a radar's track; trajectories on the map, speed and drag | CSV |
 

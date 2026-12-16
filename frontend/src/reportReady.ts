@@ -149,8 +149,9 @@ export interface ReadyReport { id: string; label: string; hint: string; text: st
 /** The ready reports for what was found (the automatic one always), each with its text. */
 export async function readyReports(scan: ReportScan, lang: Lang, choice: Choice = {}, notes = false): Promise<ReadyReport[]> {
   // the choice the server reads: the differences' options and the navigation's reference, the open Sweeps tables
-  const { reference, base, top, small, sweeps, sweep } = choice;
-  return (await api.reportReady(scan, lang, { reference, base, top, small, sweeps, sweep }, notes)).reports;
+  // (RG12: the map's profile and the flights ticked too - they were left out on the way)
+  const { reference, base, top, small, sweeps, sweep, profile, flights } = choice;
+  return (await api.reportReady(scan, lang, { reference, base, top, small, sweeps, sweep, profile, flights }, notes)).reports;
 }
 
 // ------------------------------------------------------------------------------------------------ the user's own
