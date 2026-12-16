@@ -2,6 +2,19 @@
 
 ## Next – unreleased
 
+- **The version number is always on screen**, beside the app's name in the top row; a click opens Settings ▸ Updates.
+- **The first start asks how to look for new versions**: in a folder (the default), in a folder and online, or not at
+  all. You can change it in Settings ▸ Updates, which also shows your version, the kind of installation and when the
+  app last checked, and has *Check now*. *Check for updates* is also in Help and Ctrl+K.
+- **A newer version is offered in a small notice**: *Update now*, *Later* or *Skip this version*, with the copy's
+  progress. Unsaved work is asked about first. A failed update says so at the next start.
+- **Several state rows at once in the strips.** Tick several states in the + picker, drag a selection from the signal
+  list, or use Ctrl+K - a row for each, one Undo. Numeric phases (a few whole numbers) are accepted in both strips and
+  offered with the text states. A signal that cannot be a row says why.
+- **Joining files of one flight is where you look for it.** Select files with Ctrl+click, then right-click *These are
+  one recording (join)* (also in Ctrl+K). A *Join?* chip stays on files that look like one recording after the offer
+  went. A joined recording lists its files under it, folded, with *Split into its files*.
+
 - **A changed signal shows ƒ on its legend chip.** Hover shows the steps; right-click edits the change, removes the
   last step or goes back to the original - for every selected chip, one Undo each. The same actions are in the file
   list's right-click and in a new ƒ section of the Inspector.

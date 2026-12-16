@@ -3235,10 +3235,10 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 ## UP - the app finds a newer version and updates itself (owner, 2026-12-16; spec `docs/dev/RUN_UP_MR.md` part B)
 - [x] UP1 (2026-12-16, W1) `backend/app/updates.py` - install kind, version from a file name, version compare, the folder scan with the "complete" test, `latest.json`, both sources with order, timeouts and gating.
 - [x] UP2 (2026-12-16, W1) `app/routes/updates.py` (tests: `test_updates.py`, `test_updates_routes.py`, `fake_updates.py`; 67) - state, check, fetch with progress (copy or download), apply.
-- [ ] UP3 The first-start question and Settings ▸ Updates (+ Help / Ctrl+K *Check for updates*).
-- [ ] UP3b The version number clearly shown in the app itself (owner, 2026-12-16).
+- [x] UP3 (2026-12-16, W3; `updates.ts`, `UpdatesAskDialog`, `UpdatesSection`; the other e2e never see the question: a source checkout is kind `source` = noUpdates) The first-start question and Settings ▸ Updates (+ Help / Ctrl+K *Check for updates*).
+- [x] UP3b (2026-12-16, W3; a `v1.58.0` chip beside the app's name in the top row, from the updates state) The version number clearly shown in the app itself (owner, 2026-12-16).
 - [ ] UP2b (owner, 2026-12-16: "the scan must be rare, even once; it must never slow the app; decide what to do when there is no share / folder") The check at most once in 24 h per user, only in a background thread with a hard time limit; no request touches the folder; an unreachable folder backs off (24 h, then weekly after three failures) and is said only in Settings ▸ Updates.
-- [ ] UP4 The notice at start (Update now / Later / Skip / required).
+- [x] UP4 (2026-12-16, W3; `UpdateNotice` - a card that does not time out; start measured: 0.431 / 0.489 s on main, 0.436 / 0.504 s with it - noise; main bundle + 4.7 KB) The notice at start (Update now / Later / Skip / required).
 - [x] UP5 (2026-12-16, W2; `app/update_helper.py`, `run.py update-helper`, `tools/update_smoke.py`; new dependency py7zr - the Linux / macOS packages are `.7z` and the standard library cannot read them; the real updates in build.yml are proved only by the workflow, stage 4) The helper for the portable kinds, with rollback; `build.yml` runs a real update on Windows, Linux and macOS.
 - [x] UP6 (2026-12-16, W2; `install.ini [Install] Source`, `CloseApplications=yes`; proved only by build.yml, stage 4) The Windows installer: the `{src}` record, a silent upgrade over the running app.
 - [x] UP7 (2026-12-16, W2; `tools/make_latest_json.py`, `test_release_files.py`) The release side: `build.yml` writes and attaches `latest.json`; skill `sv-release` gets the owner's routine.
@@ -3250,8 +3250,8 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [ ] MR2 Two or more recordings: colour by recording + style by signal, setpoints dashed, the switch with its notice and Undo, every caller on the one function.
 - [ ] MR3 Many recordings: the repeat rule and *Highlight one recording*.
 - [ ] MR4 Line width 2 and the dense-line fast path (measured).
-- [ ] MR5 Several state rows at once in both strips, numeric phases, a reason when refused.
-- [ ] MR6 Joining made visible (multi-select right-click, the chip, parts under it, the guide section).
+- [x] MR5 (2026-12-16, W5; why one row: the + menu closed after one pick, the tab strip offered text signals only, a dragged selection carried one signal. `stripRows.ts`, `StripPicker.tsx`, `actions.addTabLanes`) Several state rows at once in both strips, numeric phases, a reason when refused.
+- [x] MR6 (2026-12-16, W5; `fileSel`, `joinHints`, the folded *Its files (n)*; the guide section is W9's) Joining made visible (multi-select right-click, the chip, parts under it, the guide section).
 - [x] MR7 (2026-12-16, W6; `FirstChangeRequest` recording / compare / align / state, `svcore/firstchange.py` compare_shift / state_starts / compared_column; `test_whatchanged_compare.py`; no CLI / MCP equivalent exists) *What changed?*: choose the recording, no other rows by default, *Compare with ▾*, the header, the *Join* hint.
 - [x] MR8 (2026-12-16, W7; `whichRecordings.ts` askRecordings, `WhichRecordingsDialog.tsx`, `applyTemplate(..., { on })`; the template library keeps its own per-slot choice) *Which recordings?* for every automation.
 - [x] MR9 (2026-12-16, W8; one module `fxActions.ts` feeds the chip menu, the file list and `FxSection.tsx` in the Inspector - allowed under "Before changing anything" 3 because it is ONE set of actions with entry points where the line is selected (the chip is the line, the row is the same signal, the Inspector is the selection's properties), not copies; the owner's spec section 7 asks for it. In-place changes now save an optional `steps` list - old sessions count as one step) ƒ in the legend: badge, the change's submenu, back to the original, derived edit / delete; the same items in the file list and the Inspector.
