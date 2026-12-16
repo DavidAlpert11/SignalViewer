@@ -439,13 +439,16 @@ One kind of recording among the others - with its own ready views, its health ch
 
 ### Inspector
 
-- Cursor values (active plot / all)
+- Cursor values (active plot / all); a typed T1 / T2 is brought into view; **1/ΔT** (Hz) beside ΔT; the cursor table copied as TSV (T1 / T2 / Δ / slope per line)
 - Statistics for the visible range or between cursors (on uneven sampling – a variable-step solver, a changing logging rate – mean, RMS and std are weighted by time, marked ⏱; dropouts are not given the samples around them), copy as a table
+- Statistics follow the scope (the active plot, or every plot under its title); min, max, mean, RMS, std and peak-to-peak as columns, the RMS of the line as drawn (its scale **and offset**); min and max are links to when they happened (the copied table has their times)
+- **Find ▸** on a line (its chip's right-click): above / below the value at the cursor, its rises / falls (a state: each change), missing values (NaN / gaps) - each a condition evaluated on all the data, focused, the view on its first stretch, `]` / `[` for the rest; largest / smallest in view put the cursor there
+- **Go to time** in Ctrl+K: `12.5`, `12.5s`, `1:02.5`, a clock recording's own time of day (`10:42:07`); a jump (`]` / `[`, a stretch, a note, a typed time) is a zoom step - Backspace returns
 - Signal properties incl. time offset per signal
 
 ### Notes
 
-- N (or + in the Inspector) notes the moment at the cursor - with two cursors, the time between them (a shaded span); notes show on every time plot, are listed in the Inspector (go to / edit / remove), saved with the session, undoable, and listed in reports (with markers on the PDF / Word plots)
+- N (or + in the Inspector) notes the moment at the cursor - with two cursors, the time between them (a shaded span); notes show on every time plot, are listed in the Inspector (go to - a span note brings both cursors back - / edit / remove), stepped with `]` / `[` among the events, saved with the session, undoable, and listed in reports (with markers on the PDF / Word plots)
 
 ## Math and analysis { #math }
 
@@ -456,7 +459,7 @@ One kind of recording among the others - with its own ready views, its health ch
 - Write a new signal as an equation, e.g. `2*Speed - RPM/95 + where(Gear > 2, 1, 0)`
 - Signal names as they are, `{file.csv:Speed}` when a name is in several files
 - Autocomplete while typing (Tab / Enter)
-- `+ - * / ^ %`, comparisons (1 / 0) joined with `and`, `or`, `not` (a choice is `where(condition, a, b)` - there is no `if` / `else`), `abs sqrt exp log log10 sin cos tan asin acos atan atan2 sign floor ceil round min max clip where deriv integ smooth smooth_s lowpass highpass` (`lowpass(Speed, 5)`: −3 dB cut-off in Hz, filtered in time - never across a gap, the same after a change of logging rate; `smooth_s(Speed, 0.5)`: a centred average over 0.5 s; `smooth(x, n)`: over n samples), `t`, `pi`, `e`
+- `+ - * / ^ %`, comparisons (1 / 0) joined with `and`, `or`, `not` (a choice is `where(condition, a, b)` - there is no `if` / `else`), `abs sqrt exp log log10 sin cos tan asin acos atan atan2 sign floor ceil round min max clip where deriv integ smooth smooth_s lowpass highpass rises falls changes missing` (`rises(x)` / `falls(x)`: 1 while it rises / falls by more than a band - 5 % of its range, or `rises(x, 0.5)`; `changes(x)`: 1 where its value changed; `missing(x)`: 1 where it has no value or a gap in its samples follows; `lowpass(Speed, 5)`: −3 dB cut-off in Hz, filtered in time - never across a gap, the same after a change of logging rate; `smooth_s(Speed, 0.5)`: a centred average over 0.5 s; `smooth(x, n)`: over n samples), `t`, `pi`, `e`
 - Signals from different files are aligned in time
 - One set of rules for every formula (a signal's, a Sweeps column's, a study's constraints): no `eval`, a closed list of what may be written; a name with `__`, an attribute or an index is refused with a clear message
 - A state signal (a flight mode, a gear, a text column, a few whole numbers) is read as the value in force at each moment - never interpolated between two modes (the same in conditions: `Mode == 5` starts when the mode was entered); which numeric signals are states is detected (a few whole-number levels - unless a physical unit or a measured quantity's word in the name says it is a measurement: `oil_temp [degC]`, `alt`) and can be corrected by name in the signal list: right-click ▸ *Read between samples as ▸ Automatic (what was detected) / A state (held) / A value (interpolated)* - saved with the session, undoable, followed by the cursor values, formulas, conditions and operations; a derived signal saved with `"hold": false` keeps the old alignment - derived signals in a session saved before 1.23 are restored so, their numbers unchanged

@@ -399,7 +399,7 @@ flight. Nothing is copied; each file keeps its own rate.
 | Wheel over an axis | zoom only that axis |
 | Alt + drag, or middle-drag | move along the time axis |
 | Double-click, or R | show everything |
-| Backspace | the previous zoom |
+| Backspace | the previous zoom (also the view before a jump: `]` / `[`, a stretch, a note, a typed time) |
 
 With **Link X** on (the default) every plot of the tab shows the same time; **Link Y** does the same
 for the values.
@@ -413,9 +413,18 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 - **Space** turns the cursor on; click to place it; ← → step sample by sample.
 - **D** adds a second cursor: each line's chip shows how much it changed between the two (**Δ**,
   cursor 2 − cursor 1), and the Inspector shows the difference and the statistics between them (min,
-  max, mean, RMS…).
+  max, mean, RMS, std, peak-to-peak - of the active plot or, with *All plots*, of every plot, each under its title),
+  and **1/ΔT** in Hz beside ΔT. A typed T1 / T2 is brought into view. Min and max are links: a click puts the
+  cursor where it happened. The ⧉ beside *All plots* copies the cursor table (T1 / T2 / Δ / slope per line), the one
+  beside the statistics copies them with the times of the min and the max.
+- **Find ▸** on a line (right-click its chip): *Above* / *Below* the value at the cursor, *Its rises* / *Its falls*
+  (a state: *Each change*), *Missing values (NaN / gaps)* - each a condition, looked for on all the data; the view goes
+  to its first stretch and `]` / `[` step through the rest. *Largest* / *Smallest in view* put the cursor on the extreme.
+- **Go to a time:** type it in Ctrl+K (`12.5`, `12.5s`, `1:02.5`; on a recording with a clock's time, its time of day
+  `10:42:07`) and choose *Go to t = …*.
 - Put the cursor on a moment and press **N** to write a note there; with two cursors the note covers
-  the time between them (shaded). Notes show on every time plot and in the report.
+  the time between them (shaded). Notes show on every time plot and in the report; `]` / `[` step through them with
+  the events, and a span note's time in the Inspector brings both cursors back.
 
 ## 7. Compare runs
 
@@ -429,7 +438,7 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
   tolerance of its own or leaves it out; **Save tolerances…** writes them in the file
   `signalviewer-cli compare --tolerances` reads, so a CI job judges the next run the same way.
 - **] and [** jump to the next / previous event - a mode change, a log event or error, a health
-  finding, a condition, a signal outside its limits; the status bar says which. *Checks › Events*
+  finding, a condition, a signal outside its limits, a note; the status bar says which. *Checks › Events*
   (for a flight log) lists them all.
 - **! beside a file's name** (and on some of its signals): its data has something to know - values
   missing, time with no data, repeated or backwards time stamps, a rate that changes. Click it (or
