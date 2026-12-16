@@ -4,7 +4,7 @@ import { api, type CompareAllRow, type CompareRow, type ParamDiff, type TolEntry
 import TolFields from "./TolFields";
 import ComparePairs from "./ComparePairs";
 import { appendToDoc } from "../reportDoc";
-import { actions, activeTab, fileLabel, fileMark, styledSignal, fitLayout, pickPath, placePlot, tabFullMessage, TRACE_COLORS, uid, useApp } from "../store";
+import { actions, activeTab, colorLines, fileLabel, fileMark, newPlotSignal, fitLayout, pickPath, placePlot, tabFullMessage, TRACE_COLORS, uid, useApp } from "../store";
 import { isGolden, openReference, proposeBaseline, rememberTolerances, reportVerdict, runDistances, setGolden, verdicts } from "../judge";
 import { DATA_EXTS } from "../values";
 import { fmtNum, translate, useT } from "../i18n";
@@ -271,7 +271,8 @@ export default function ComparePanel() {
     let full = false, made: string | null = null;
     const mine = useApp.getState().comparePlot;
     useApp.getState().commit((ws) => {
-      const signals = runsOf.map((rid) => (styledSignal(sidIn(rid, name), runColor(rid))));
+      const signals = runsOf.map((rid) => newPlotSignal(sidIn(rid, name), ws));
+      colorLines({ id: "", title: name, signals }, useApp.getState().runs, ws);     // MR2: each recording its colour
       // review C4: a click flips through Compare's own plot (26.U4: its title follows) - made by the first click in a tab
       // of its own, found again by its id; it never takes over whichever plot of the user's happens to be active
       // round 2: the id lives in UI state only - after a restart the Similarity tab is found by its mark (or, made before
@@ -363,7 +364,9 @@ export default function ComparePanel() {
       const tab = { id: uid("t"), name: tabName, rows: 1, cols: 1, active: 0, linkX: true,
         plots: names.map((nm) => {
           const rs = sim.find((x) => x.name === nm)?.runs ?? active;
-          return { id: uid("p"), title: nm, signals: rs.map((rid) => (styledSignal(sidIn(rid, nm), runColor(rid)))) };
+          const p = { id: uid("p"), title: nm, signals: rs.map((rid) => newPlotSignal(sidIn(rid, nm), ws)) };
+          colorLines(p, useApp.getState().runs, ws);
+          return p;
         }) };
       fitLayout(tab);
       ws.tabs.push(tab);
@@ -428,7 +431,9 @@ export default function ComparePanel() {
       let full = false;
       useApp.getState().commit((ws) => {
         const tab = activeTab(ws);
-        const at = placePlot(tab, { id: uid("p"), title: `Δ ${signal}`, signals: made.map((sig, i) => (styledSignal(sig, TRACE_COLORS[(i + 1) % TRACE_COLORS.length]))) });
+        const p = { id: uid("p"), title: `Δ ${signal}`, signals: made.map((sig) => newPlotSignal(sig, ws)) };
+        colorLines(p, useApp.getState().runs, ws);            // MR1: the one colour rule
+        const at = placePlot(tab, p);
         if (at < 0) { full = true; return ws; }
         tab.active = at;
         return ws;

@@ -1,5 +1,5 @@
 import type { Plot } from "./store";
-import { fileMark, placePlot, rangeKey, styledSignal, tabFullMessage, TRACE_COLORS, uid, useApp } from "./store";
+import { colorLines, nameColour, placePlot, rangeKey, styledSignal, tabFullMessage, uid, useApp } from "./store";
 
 /** T10b: one segment (a value + occurrence of a state signal) found in each run. */
 export interface SegWindow { run: string; t0?: number; t1?: number; missing?: "signal" | "segment"; count?: number }
@@ -26,8 +26,8 @@ export function showSegmentPlot(name: string, runs: string[], seg: SegmentChoice
       newPlot = false;
     }
     ws.activeTab = tab.id;
-    const signals = ids.map((rid, i) => styledSignal(`${rid}/${sigs?.[rid] ?? name}`, colorOf?.(rid) ?? fileMark(useApp.getState().runs, rid)?.color ?? TRACE_COLORS[i % TRACE_COLORS.length],   // FR4: the file's colour
-      { tOffset: -seg.windows[rid][0] }));
+    const signals = ids.map((rid) => { const id = `${rid}/${sigs?.[rid] ?? name}`; return styledSignal(id, colorOf?.(rid) ?? nameColour(ws, id), { tOffset: -seg.windows[rid][0] }); });
+    colorLines({ id: "", title: "", signals }, useApp.getState().runs, ws);   // FR4 / MR2: each recording its colour
     let plot: Plot | undefined;
     if (newPlot) {
       plot = { id: uid("p"), title: name, signals };

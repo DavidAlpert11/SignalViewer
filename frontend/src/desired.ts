@@ -111,15 +111,17 @@ export function setpointsIn(signals: PlotSignal[]): Set<string> {
 }
 
 /** How a line is drawn (N3: `lineStyle` by hand > the old `dash` by hand > automatic - a setpoint
- *  beside its measured value dashed and faded). dashed: any style but solid. */
+ *  beside its measured value dashed and faded > MR2's style by signal in a plot of several recordings).
+ *  dashed: any style but solid. */
 export function lineLook(s: PlotSignal, setpoints: Set<string>): { dashed: boolean; faded: boolean; style: LineStyle } {
   if (s.lineStyle) return { dashed: s.lineStyle !== "solid", faded: false, style: s.lineStyle };
   if (s.dash === true || s.dash === false) return { dashed: s.dash, faded: false, style: s.dash ? "dash" : "solid" };
   const auto = setpoints.has(s.sig);
+  if (!auto && s.autoStyle && s.autoStyle !== "solid") return { dashed: true, faded: false, style: s.autoStyle };
   return { dashed: auto, faded: auto, style: auto ? "dash" : "solid" };
 }
 /** The dash pattern of a style, in CSS px (scale by the device pixel ratio for a canvas). */
-export const DASH: Record<LineStyle, number[]> = { solid: [], dash: [6, 4], dot: [1.5, 3], dashdot: [6, 3, 1.5, 3] };
+export const DASH: Record<LineStyle, number[]> = { solid: [], dash: [6, 4], dot: [1.5, 3], dashdot: [6, 3, 1.5, 3], longdash: [12, 4] };
 
 /** A #rrggbb colour at this opacity (rgba); anything else as it is. */
 export function fade(color: string, alpha: number): string {

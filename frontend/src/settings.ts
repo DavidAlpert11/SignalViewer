@@ -26,7 +26,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   offlineOnly: (v) => typeof v === "boolean",
   smoothFollow: (v) => typeof v === "boolean",
   lineWidth: (v) => typeof v === "number" && v >= 0.5 && v <= 6,
-  lineStyle: (v) => v === "solid" || v === "dash" || v === "dot" || v === "dashdot",
+  lineStyle: (v) => v === "solid" || v === "dash" || v === "dot" || v === "dashdot" || v === "longdash",
   clickPlacesCursor: (v) => typeof v === "boolean",
   askBeforeClose: (v) => typeof v === "boolean",
   bandInCard: (v) => typeof v === "boolean",

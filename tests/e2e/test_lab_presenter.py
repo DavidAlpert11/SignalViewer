@@ -79,7 +79,7 @@ def test_lab_defaults_templates_and_the_presenter_view(pg):
     assert big == pytest.approx(base * 1.35, abs=0.6)
     assert S(pg, "s.presenter") is True
     # the line's own width is not changed (the work is not touched - nothing to undo)
-    assert S(pg, "s.ws.tabs[0].plots[0].signals[0].width") == 1.5
+    assert S(pg, "s.ws.tabs[0].plots[0].signals[0].width") == 2          # MR4: the default width
 
     # kept in the user's own settings, the lab's file untouched
     path = os.path.join(pg.env["home"], ".signalviewer", "ui_settings.json")

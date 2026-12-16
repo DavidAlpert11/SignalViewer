@@ -31,8 +31,9 @@ export function defaultScope(ws: Workspace, sigs: string[]): StyleScope {
 /** One line with the look applied (the i-th of the batch, for the palette). */
 export function restyle(s: PlotSignal, look: LineLook, i: number): PlotSignal {
   const n: PlotSignal = { ...s };
-  if (look.color === "palette") n.color = TRACE_COLORS[i % TRACE_COLORS.length];
-  else if (look.color) n.color = look.color;
+  // a colour given here was chosen (MR1): the colour rule keeps it
+  if (look.color === "palette") { n.color = TRACE_COLORS[i % TRACE_COLORS.length]; n.colorSet = true; }
+  else if (look.color) { n.color = look.color; n.colorSet = true; }
   if (look.width !== undefined && Number.isFinite(look.width)) n.width = Math.max(0.5, Math.min(6, look.width));
   if (look.lineStyle !== undefined) {
     // the same writing as the Inspector: Solid / Dashed keep the old `dash`, Dotted / Dash-dot `lineStyle`

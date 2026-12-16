@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import uPlot from "uplot";
 import { api, isAborted, type Series, latest } from "../api";
 import { joinTables } from "../joinTables";
-import { actions, DEFAULT_LINE_WIDTH, rangeKey, shownSpan, yRangeKey, useApp, type Plot, type PlotSignal, type PreviewLine, type Range, type Tab, tabBandLanes } from "../store";
+import { actions, DEFAULT_LINE_WIDTH, recordingLook, rangeKey, shownSpan, yRangeKey, useApp, type Plot, type PlotSignal, type PreviewLine, type Range, type Tab, tabBandLanes } from "../store";
 import { labelsOf, labelText, runsDataKey } from "../values";
 import { fmtNum, translate } from "../i18n";
 import { plotSignalUnit } from "../units";
@@ -30,6 +30,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   const scale = useApp(shownScale);
   const presenter = useApp((s) => s.presenter);       // RL-I: thicker lines (the plot is rebuilt: scale changes too)
   const runs = useApp((s) => s.runs);
+  const highlight = useApp((s) => s.highlightRec[plot.id] ?? null);     // MR3: *Highlight one recording* (UI only)
   const dataVersion = useApp((s) => s.dataVersion);
   const gutter = useGutter(tab, plot.id, !previewOnly);
   const key = rangeKey(tab, plot);
@@ -157,7 +158,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   }, [series, plot.id]);
 
   /* ------------------------- build aligned data ------------------------- */
-  const styleKey = plot.signals.map((s) => `${s.sig}:${s.color}:${s.width}:${s.scale}:${s.offset}:${s.state ? 1 : 0}:${s.tOffset ?? 0}:${s.limits?.lo ?? ""}:${s.limits?.hi ?? ""}:${s.axis ?? ""}:${s.dash ?? ""}:${s.lineStyle ?? ""}`).join("|");
+  const styleKey = plot.signals.map((s) => `${s.sig}:${s.color}:${s.width}:${s.scale}:${s.offset}:${s.state ? 1 : 0}:${s.tOffset ?? 0}:${s.limits?.lo ?? ""}:${s.limits?.hi ?? ""}:${s.axis ?? ""}:${s.dash ?? ""}:${s.lineStyle ?? ""}:${s.autoStyle ?? ""}`).join("|");
   const aligned = useMemo(() => {
     const ok = plot.signals
       .map((ps) => ({ ps, s: series.find((x) => x.id === ps.sig) }))
@@ -176,14 +177,18 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       const off = ps.tOffset ?? 0;
       return [off ? Array.from(s.x, (v) => v + off) : Array.from(s.x), y] as uPlot.AlignedData;
     });
-    const sigs = ok.map((v) => ({ ...v.ps, color: ink(v.ps.color, theme) }));    // 26.U2: readable in either theme
+    // MR3: a repeated recording colour drawn wider / thinner, a highlighted recording wider and the others thin grey
+    const look = recordingLook(plot, runsRef.current, highlight, PLOT_THEME[theme].axis);
+    const sigs = ok.map((v) => { const lk = look?.get(v.ps.sig);
+      return { ...v.ps, color: ink(lk?.color ?? v.ps.color, theme), width: lk ? Math.max(0.5, v.ps.width * lk.widthMul) : v.ps.width }; });    // 26.U2: readable in either theme
     for (const l of pv) tables.push([Array.from(l.x), Array.from(l.y, (v) => (Number.isFinite(v) ? v : null))] as uPlot.AlignedData);
     const data = joinTables(tables);                     // P3: uPlot.join's result, 2x faster for many signals
     // dense: about a point per pixel or more (decimated min/max) - see lineWidth below
-    const dense = ok.map(({ s }) => s.decimated || s.n >= widthBucket * 0.75);
+    // the fast path (lineWidth below) is decided on the line's own width, not on a highlight's
+    const dense = ok.map(({ s, ps }) => (s.decimated || s.n >= widthBucket * 0.75) && ps.width <= DEFAULT_LINE_WIDTH);
     return { data, sigs, dense, previewLabels: pv.map((l) => l.label) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [series, styleKey, preview, widthBucket, theme]);
+  }, [series, styleKey, preview, widthBucket, theme, highlight, runsKey]);
   const alignedRef = useRef(aligned);
   alignedRef.current = aligned;
   const builtWith = useRef<typeof aligned>(null);
@@ -209,13 +214,14 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   const structKey = aligned
     // limits too: they are drawn by a hook that reads the sigs the plot was built with - a new limit
     // alone set no new data, so its dashed line never appeared (only after another style change)
-    ? aligned.sigs.map((s) => `${s.sig}:${s.color}:${s.width}:${s.state ? 1 : 0}:${s.axis === "right" ? "R" : ""}:${s.limits?.lo ?? ""}:${s.limits?.hi ?? ""}:${s.dash ?? ""}:${s.lineStyle ?? ""}`).join("|") + `|${aligned.previewLabels.join("|")}`
+    ? aligned.sigs.map((s) => `${s.sig}:${s.color}:${s.width}:${s.state ? 1 : 0}:${s.axis === "right" ? "R" : ""}:${s.limits?.lo ?? ""}:${s.limits?.hi ?? ""}:${s.dash ?? ""}:${s.lineStyle ?? ""}:${s.autoStyle ?? ""}`).join("|") + `|${aligned.previewLabels.join("|")}`
     : "none";
-  /* a dense line at the default width is drawn 1 device pixel wide (the canvas fast path: a wider
-     stroke over a dense zig-zag cost ~7x per redraw without a GPU). A width the user chose is always
-     kept - on a smooth signal it is visible, and ignoring it looked like a broken setting */
+  /* a dense line at the default width (2) or less is drawn 1 device pixel wide (the canvas fast path). MR4 measured
+     it (2026-12-16, Chromium without a GPU, 4 lines x 3200 min/max points on a 1600 px canvas): 1 device px 5-10 ms
+     a redraw, 2 px 240-880 ms (dotted ~1 s) - so the fast path stays for dense lines; on a smooth signal the line
+     has its width. A width the user chose above the default is always kept. */
   const lineWidth = (a: NonNullable<typeof aligned>, k: number) =>
-    (presenter ? a.sigs[k].width * PRESENTER_LINE : a.dense[k] && a.sigs[k].width <= DEFAULT_LINE_WIDTH ? 1 / dpr() : a.sigs[k].width);
+    (presenter ? a.sigs[k].width * PRESENTER_LINE : a.dense[k] ? 1 / dpr() : a.sigs[k].width);
 
   /* report this plot's visible value range (for linked value axes) */
   useEffect(() => {

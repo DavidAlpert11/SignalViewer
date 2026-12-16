@@ -443,6 +443,8 @@ export default function Inspector() {
                   <button key={c} className={c === sel.color ? "on" : ""} style={{ background: c }} aria-label={c}
                     onClick={() => actions.updateSignal(selected.plotId, sel.sig, { color: c })} />
                 ))}
+                {/* MR1: a chosen colour back to the colour rule (its name's colour, or its recording's) */}
+                {sel.colorSet && <button className="mrc-auto-colour" title={t("mrcAutoColourHint")} onClick={() => actions.updateSignal(selected.plotId, sel.sig, { colorSet: false })}>{t("mrcAutoColour")}</button>}
               </div></div>
             <div className="field"><label>{t("display")}</label>
               <span className="seg">
@@ -464,7 +466,7 @@ export default function Inspector() {
                 : k === "solid" || k === "dash" ? { lineStyle: undefined, dash: k === "dash" } : { lineStyle: k, dash: undefined });
               return <div className="field"><label>{t("lineStyle")}</label>
                 <span className="seg wrap" title={t("lineAutoHint")}>
-                  <button className={v === "auto" ? "on" : ""} onClick={() => set("auto")}>{`${t("lineAuto")} (${autoDashed ? t("lineDashed") : t("lineSolid")})`}</button>
+                  <button className={v === "auto" ? "on" : ""} onClick={() => set("auto")}>{`${t("lineAuto")} (${autoDashed ? t("lineDashed") : sel.autoStyle && sel.autoStyle !== "solid" ? t(`lineStyle_${sel.autoStyle}` as TKey) : t("lineSolid")})`}</button>
                   {LINE_STYLES.map((k) => <button key={k} className={v === k ? "on" : ""} onClick={() => set(k)}>{t(`lineStyle_${k}` as TKey)}</button>)}
                 </span></div>;
             })()}

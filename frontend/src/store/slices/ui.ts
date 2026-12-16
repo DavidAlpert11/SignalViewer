@@ -159,12 +159,12 @@ export interface UiSlice {
    *  Inspector) or a clock from the start of the recording (m:ss) */
   timeFormat: "seconds" | "clock";
   smoothFollow: boolean;           // N6: a camera following an object eases after it (Settings; default on)
-  lineWidth: number;               // N3: a new line's width (Settings; 0.5-6, default 1.5)
+  lineWidth: number;               // N3: a new line's width (Settings; 0.5-6, default 2 - MR4)
   askBeforeClose: boolean;
   sweepLines: number;              // 1.29: Sweeps - the most lines a parallel plot draws one by one (Settings; 0 = no limit)
   sweepOver: "density" | "sample"; // 1.29: above it - every run as density, the rare ones as lines (default), or a sample
   clickPlacesCursor: boolean;      // W5: the first click on a plot places the cursor (Settings; default off)         // W10: Save / Don't save / Cancel when closing with unsaved work (Settings; default on)
-  lineStyle: "solid" | "dash" | "dot" | "dashdot";   // N3: a new line's style (Settings; default solid)
+  lineStyle: "solid" | "dash" | "dot" | "dashdot" | "longdash";   // N3: a new line's style (Settings; default solid)
   /** U1: a template with several tabs opened from its chip - ask which tabs, or open its default tabs */
   tplTabChoice: "ask" | "defaults";
   /** CP3: Copy for Confluence - the HTML macro's lines, or the Signal Viewer user macro's markup (Settings) */
@@ -222,6 +222,9 @@ export interface UiSlice {
   upgAsk: boolean;
   /** the notice at start: a newer version, its fetch / apply, or the message the last update left (updates.ts UpgNotice) */
   upgNotice: import("../../updates").UpgNotice | null;
+  /** W4 (MR3): *Highlight one recording* - per plot id, the recording drawn in its colour and wider, the others thin
+   *  and grey. UI only. */
+  highlightRec: Record<string, string>;
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -326,7 +329,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   settingsSection: "",
   timeFormat: "seconds",
   smoothFollow: true,
-  lineWidth: 1.5,
+  lineWidth: 2,                    // MR4: = DEFAULT_LINE_WIDTH (selectors.ts)
   askBeforeClose: true,
   sweepLines: 200_000,
   sweepOver: "density",
@@ -362,6 +365,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   upgVersion: "",
   upgAsk: false,
   upgNotice: null,
+  highlightRec: {},
 
   set: (p) => set(p),
   toast: (t) => {

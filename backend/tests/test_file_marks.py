@@ -58,3 +58,32 @@ def test_patch_and_restore(tmp_path):
         assert out["restored"][0]["tag"] == "W" and out["restored"][0]["color"] == "#00AA00"
     finally:
         _close_all()
+
+
+def test_mr1_colours_go_in_a_fixed_order(tmp_path):
+    """MR1: a recording's colour is its place's (A blue, B vermilion...), not the least used one; past the palette
+    the colours repeat."""
+    from app.store import Store
+    st = Store()
+    ids = [st.open_file(_csv(tmp_path / f"f{i}.csv")).id for i in range(12)]
+    marks = [st.mark(i) for i in ids]
+    assert [m["tag"] for m in marks[:3]] == ["A", "B", "C"]
+    assert [m["color"] for m in marks] == [FILE_COLORS[i % len(FILE_COLORS)] for i in range(12)]
+    st.set_mark(ids[0], color=FILE_COLORS[1])                      # A chose B's colour by hand
+    st.remove(ids[1])
+    new = st.open_file(_csv(tmp_path / "g.csv")).id
+    assert st.mark(new) == {"tag": "B", "color": FILE_COLORS[1]}   # B's place - whatever colours are in use
+    assert len(set(FILE_COLORS)) == len(FILE_COLORS) and all(c == c.upper() for c in FILE_COLORS)
+
+
+def test_mr1_a_joined_recording_has_its_first_files_mark(tmp_path):
+    """MR / RG: the joined recording takes its first file's tag and colour; its other files leave their place free."""
+    from app.store import Store
+    st = Store()
+    a, b, c = (st.open_file(_csv(tmp_path / f"{n}.csv")).id for n in "abc")
+    st.mark(a), st.mark(b)
+    st.set_groups([{"id": "gj", "name": "joined", "members": [a, b]}])
+    assert st.mark("gj") == st.mark(a) == {"tag": "A", "color": FILE_COLORS[0]}
+    assert st.mark(c) == {"tag": "B", "color": FILE_COLORS[1]}     # b is inside the joined recording: B is free
+    st.set_mark(a, color="#123456")
+    assert st.mark("gj")["color"] == "#123456"                       # follows its first file

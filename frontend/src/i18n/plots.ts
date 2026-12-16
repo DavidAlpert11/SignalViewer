@@ -2,7 +2,7 @@
    is in both: `he` is typed by `en`, so tsc enforces it. */
 export const en = {
   // N3: line styles and the defaults for new lines
-  lineStyle_solid: "Solid", lineStyle_dash: "Dashed", lineStyle_dot: "Dotted", lineStyle_dashdot: "Dash-dot",
+  lineStyle_solid: "Solid", lineStyle_dash: "Dashed", lineStyle_dot: "Dotted", lineStyle_dashdot: "Dash-dot", lineStyle_longdash: "Long dash",
   setLines: "New lines", setLinesHint: "The width and style of every line added from now on (lines already drawn keep theirs - the plots' ⋯ → Restyle all lines gives it to them).",
   setLineWidth: "Width", setLineStyle: "Style",
   setLinesApply: "Restyle all lines", setLinesApplyHint: "Give every line of the open plots the width and style of Settings → New lines", setLinesApplied: "{n} lines restyled.", setLinesNone: "No lines to restyle.",
@@ -286,4 +286,12 @@ export const en = {
   plotCaption: "Caption for the report…",
   plotCaptionLabel: "Caption (under the figure in the PDF, Word and HTML report)",
   plotCaptionNote: "The report numbers its figures (Figure 1, Figure 2…) and labels the value axis with the signals' unit.",
+  // W4 (MR)
+  mrcByRecording: "Coloured by recording: each recording its colour, each signal its line style",
+  mrcByName: "Coloured by signal: one recording in this plot again",
+  mrcAutoColour: "Automatic",
+  mrcAutoColourHint: "Back to the automatic colour: the signal name's colour, or its recording's when the plot shows several recordings",
+  mrcHighlight: "Highlight one recording",
+  mrcHighlightNone: "None - every recording in its colour",
+  mrcEnvelope: "Envelope of the recordings",
 };

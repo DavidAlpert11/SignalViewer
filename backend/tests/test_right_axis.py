@@ -49,3 +49,23 @@ def test_line_styles_in_images_and_reports():
         plt.close(fig)
     finally:
         client.post("/api/files/close", json={"id": run["id"]})
+
+
+def test_mr2_long_dash_and_a_style_by_signal_in_reports():
+    """MR2: a plot of several recordings draws each signal in a style (long dash too) - the report draws it, and the
+    value axis still names a dotted signal when the style came from the colour rule (styleAuto), not a limit line."""
+    from app.report import LINE_STYLES, y_label
+    assert LINE_STYLES["longdash"] != LINE_STYLES["dash"]
+    lines = [{"name": "Roll [deg]", "style": None}, {"name": "Pitch [deg]", "style": "dot", "styleAuto": True}]
+    assert "Pitch" in y_label(lines)
+    assert "Pitch" not in y_label([lines[0], {"name": "Pitch [deg]", "style": "dot"}])      # a dotted limit line: not named
+    run = client.post("/api/files/open", json={"paths": [EX]}).json()["opened"][0]
+    try:
+        plot = {"mode": "time", "title": "", "signals": [{"id": f"{run['id']}/GPS.Alt [m]", "label": "alt", "color": "#1F6FC5", "width": 2,
+                                                          "scale": 1, "offset": 0, "style": "longdash", "styleAuto": True}]}
+        fig = render_figure(plot_data(store, plot, for_html=False))
+        assert [ln.get_linestyle() for ln in fig.axes[0].get_lines() if ln.get_label() == "alt"] == ["--"]   # matplotlib names any dash tuple "--"
+        import matplotlib.pyplot as plt
+        plt.close(fig)
+    finally:
+        client.post("/api/files/close", json={"id": run["id"]})

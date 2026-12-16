@@ -1,6 +1,6 @@
 // N3: the defaults for new lines (Settings), the one place a PlotSignal is made, the style's precedence
 import { beforeEach, expect, test } from "vitest";
-import { actions, newPlotSignal, styledSignal, useApp } from "./store";
+import { actions, DEFAULT_LINE_WIDTH, newPlotSignal, styledSignal, useApp } from "./store";
 import { reset, run } from "./test/fixtures";
 import { lineLook } from "./desired";
 
@@ -40,4 +40,14 @@ test("Apply to all open plots: one Undo, state lanes left alone, nothing to do -
   expect(useApp.getState().past?.length).toBe(past);
   useApp.getState().undo();
   expect(sigs()[0]).toMatchObject({ width: 1, dash: true });
+});
+
+test("MR4: a new line is 2 wide by default; MR2's styles (long dash too) come after a style by hand and a setpoint", () => {
+  expect(DEFAULT_LINE_WIDTH).toBe(2);
+  const s = { sig: "a/Roll", color: "#000000", width: 2, scale: 1, offset: 0, autoStyle: "longdash" as const };
+  expect(lineLook(s, new Set())).toEqual({ dashed: true, faded: false, style: "longdash" });
+  expect(lineLook({ ...s, autoStyle: "solid" }, new Set()).dashed).toBe(false);
+  expect(lineLook({ ...s, lineStyle: "dot" }, new Set()).style).toBe("dot");
+  expect(lineLook({ ...s, dash: false }, new Set()).dashed).toBe(false);
+  expect(lineLook({ ...s, sig: "a/DesRoll" }, new Set(["a/DesRoll"])).style).toBe("dash");
 });

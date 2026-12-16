@@ -5,7 +5,7 @@
 import { api, type RunInfo } from "./api";
 import { openPaths } from "./files";
 import { copyDerived, DERIVED, findDerived, homeRun, mapTo, newSignalLike, peerName, pinnedOf } from "./peers";
-import { fitLayout, MAX_PLOTS, uid, useApp, type Plot, type Tab } from "./store";
+import { colorLines, fitLayout, MAX_PLOTS, uid, useApp, type Plot, type Tab } from "./store";
 
 export type SameWorkMode = "none" | "overlay" | "beside" | "tabs";
 /** what to copy: each part on its own (Q88) */
@@ -134,7 +134,7 @@ export async function copyWork(from: string, target: CopyTarget, parts: CopyPart
           if (c === null) { missing.add(nameOf(s.sig)); continue; }
           if (!p.signals.some((x) => x.sig === c)) { p.signals.push(newSignalLike(s, c, ws)); added = true; }
         }
-        if (added) plots++;
+        if (added) { plots++; colorLines(p, useApp.getState().runs, ws); }
       }
       return ws;
     }

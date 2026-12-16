@@ -54,17 +54,17 @@ export function openSyncCheck(ref: string, other: string, c: SyncCandidate) {
       const p: Plot = { id: uid("p"), title: translate(L, "syncCheckSignal"), signals: [] };
       // two clearly different colours, the reference thicker: a perfect overlap still shows both
       const r = newPlotSignal(`${ref}/${ck.pair[0]}`, ws);
-      r.color = TRACE_COLORS[0]; r.width = 3.5;
+      r.color = TRACE_COLORS[0]; r.width = 3.5; r.colorSet = true;     // colours with a meaning (MR1: kept)
       const o = newPlotSignal(`${other}/${ck.pair[1]}`, ws);
-      o.color = TRACE_COLORS[2]; o.width = 1.5;
+      o.color = TRACE_COLORS[2]; o.width = 1.5; o.colorSet = true;
       o.scale = ck.scale || 1;
       p.signals.push(r, o);
       plots.push(p);
     }
     if (ck.refMode || ck.otherMode) {
       const p: Plot = { id: uid("p"), title: translate(L, "syncCheckModes"), signals: [] };
-      if (ck.refMode) p.signals.push({ ...newPlotSignal(`${ref}/${ck.refMode}`, ws), color: TRACE_COLORS[0] });
-      if (ck.otherMode) p.signals.push({ ...newPlotSignal(`${other}/${ck.otherMode}`, ws), color: TRACE_COLORS[2] });
+      if (ck.refMode) p.signals.push({ ...newPlotSignal(`${ref}/${ck.refMode}`, ws), color: TRACE_COLORS[0], colorSet: true });
+      if (ck.otherMode) p.signals.push({ ...newPlotSignal(`${other}/${ck.otherMode}`, ws), color: TRACE_COLORS[2], colorSet: true });
       plots.push(p);
     }
     if (!plots.length) return ws;
