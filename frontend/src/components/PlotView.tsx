@@ -21,6 +21,7 @@ import { EmptyPlotSuggestions } from "./TemplateStrip";
 import SignalPicker from "./SignalPicker";
 import { createSignalItem } from "../createSignalMenu";
 import { fxMenuItems, fxTitle } from "../fxActions";
+import { gridNote, quickOpItems } from "../quickOps";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
 import { hasWebGL } from "../webgl";
@@ -92,7 +93,10 @@ export default function PlotView({ tab, plot, index, active }: Props) {
   const chipMenu = (e: React.MouseEvent, sig: string) => {
     const i = plot.signals.findIndex((x) => x.sig === sig);
     const ps = plot.signals[i];
+    // MR10: Ctrl+clicked chips - the quick operations on them first (A − B, the mean...), into this plot
+    const picked = Array.from(new Set(useApp.getState().multi.map((m) => m.sig)));
     openMenu(e, [
+      ...(picked.length > 1 && picked.includes(sig) ? quickOpItems(picked, plot.id) : []),
       { label: t("properties"), run: () => useApp.setState({ selected: { plotId: plot.id, sig }, inspectorOpen: true }) },
       { label: ps.state ? t("asLine") : t("asStates"), run: () => actions.updateSignal(plot.id, sig, { state: !ps.state }) },
       // T47: a second value axis for a signal in other units (or another range)
@@ -538,7 +542,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
               <span key={s.sig} className={`${side ? "lrow" : "chip"}${sel ? " sel" : ""}`} role={side ? "listitem" : "button"} tabIndex={0} draggable
                 onMouseEnter={() => useApp.setState({ legendFocus: { plotId: plot.id, sig: s.sig } })}
                 onMouseLeave={() => { if (useApp.getState().legendFocus?.plotId === plot.id) useApp.setState({ legendFocus: null }); }}
-                title={`${s.label || signalName(runs, s.sig)}${run && run.format !== "derived" && run.path ? `\n${run.path}` : ""}\n\n${t("chipHint")}`}
+                title={`${s.label || signalName(runs, s.sig)}${run && run.format !== "derived" && run.path ? `\n${run.path}` : ""}${run?.format === "derived" && gridNote(s.sig, runs, lang) ? `\n${gridNote(s.sig, runs, lang)}` : ""}\n\n${t("chipHint")}`}
                 onDragStart={(e) => { e.dataTransfer.setData(CHIP_MIME, JSON.stringify({ plotId: plot.id, sig: s.sig })); e.dataTransfer.effectAllowed = "copyMove"; }}
                 onDragOver={(e) => { if (e.dataTransfer.types.includes(CHIP_MIME)) { e.preventDefault(); e.stopPropagation(); } }}
                 onDrop={(e) => onDrop(e, "y", s.sig)}

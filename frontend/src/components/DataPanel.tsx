@@ -30,6 +30,7 @@ import { api } from "../api";
 import { createSignalItem } from "../createSignalMenu";
 import { deleteMadeSignals, renameMadeSignal } from "../derivedOps";
 import { fxMenuItems } from "../fxActions";
+import { gridNote, quickOpItems } from "../quickOps";
 import { addToGroup, groupNames, groupTree, removeFromGroup, renameGroup, ungroup, type GroupNode } from "../userGroups";
 import type { MenuItem } from "../store";
 import { renameGroup as renameRecGroup, splitGroup } from "../recGroups";
@@ -218,6 +219,7 @@ export default function DataPanel() {
       const originals = sel.filter((id) => !id.startsWith("derived/"));
       const used = () => useApp.setState({ listSelUsed: true });
       return openMenu(e, [
+        ...quickOpItems(sel),                     // MR10: A − B, the mean... of the selected, first
         { label: t("selPlotMany", { n: sel.length }), run: () => { actions.addSignals(sel); used(); } },
         { label: t("groupEachNewPlot"), run: () => { actions.addSignalsToNewPlots(sel); used(); } },
         onePerPlotItem(sel, used),
@@ -651,7 +653,7 @@ export default function DataPanel() {
           if (colorOf.has(s.id)) actions.toggleSignal(s.id); else actions.addSignalLinked(s.id);
         }}
         onContextMenu={(e) => sigMenu(e, s, row.ugroup)}
-        title={`${s.formula ?? s.name}${rateLine(s, lang)}\n${t("listSelHint")}`} aria-label={s.name}>
+        title={`${s.formula ?? s.name}${rateLine(s, lang)}${gridNote(s.id, runs, lang) ? `\n${gridNote(s.id, runs, lang)}` : ""}\n${t("listSelHint")}`} aria-label={s.name}>
         <span className="dot" style={color ? { background: color } : undefined} />
         <span className="nm">{(() => {
           const label = nameOnly(row.label ?? (row.group ? memberLabel(s.name, row.group) : s.name));
