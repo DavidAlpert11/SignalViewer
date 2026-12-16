@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+- ***Remove this plot*** in a plot's ⋯ menu (also in Ctrl+K). The other plots keep their places, the layout shrinks to
+  fit (2×2 minus one becomes 3×1, 3×1 minus one becomes 2×1), and Undo brings the plot back with its lines and axes.
+- **Changing the layout keeps every plot in its row and column** (3×1 → 3×2 keeps the first column). Plots with signals
+  that would lose their cell move to a free one, and the layout chooser says beforehand if any would be removed.
+- **A plot's ⋯ menu has *Add an empty plot ▸ Beside it / Below it***, and, when the plot shows two or more recordings,
+  *Remove the lines of ▸ <recording>*.
+
 - **A session opened without one of its files** colours each plot by what is left: one recording, coloured by signal.
 - **A file inside a joined recording shows the recording's tag and colour everywhere**; changing it there changes the
   recording's.
