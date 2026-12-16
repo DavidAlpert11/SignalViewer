@@ -15,6 +15,9 @@ cd frontend && npm ci --no-audit --no-fund && cd ..
 export SV_CHROMIUM=/opt/pw-browsers/chromium        # the pre-installed Chromium (never `playwright install`)
 ```
 
+A clean probe of the app: `HOME=<tmp> python run.py ...` (no autosave). A server started inside a tool call may die
+when the call ends: `setsid nohup ... &`. Never `pkill -f <pattern>` in a command line that contains the pattern.
+
 ## 2. Always
 
 ```bash

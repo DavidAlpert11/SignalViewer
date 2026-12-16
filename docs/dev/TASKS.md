@@ -1,8 +1,18 @@
 # Work queue and handoff
 
 The **active work queue**: what is open, the specs and a short log, so any developer or agent can pick up cold.
-Every rule and practice (how to work, test, release, and the prompt to start a session) is in `/CLAUDE.md`;
+Every rule and practice (how to work, test, release) is in `/CLAUDE.md`;
 `ROADMAP.md` is the catalogue (every task ID, ticked `[x]` when done); `CHANGELOG.md` says what each version brought.
+
+**Starting a new session** - paste this, with the task in the last line:
+
+> You are working on Signal Viewer (repo davidalpert11/signalviewer, branch main). Read CLAUDE.md and follow it,
+> then `docs/dev/TASKS.md` (Current state, Open specs). The owner writes in Hebrew - answer him in Hebrew. Do not
+> change the version unless he asks for a release. Work one task at a time; after each, run the checks and the
+> relevant e2e, update CHANGELOG (user-facing), ROADMAP and TASKS, and commit small. With push access, push each
+> finished task to main at once, then verify and fix forward (CLAUDE.md "Publishing"); without it, one patch
+> (skill `sv-patch`). End with a short summary in Hebrew of what changed and why, and how to see it.
+> Task: …
 
 **History is in git, not here.** This file keeps only what is open and the last days' log. The whole file as it was
 before the clean-up of 2026-12-11 (every round's status row, every built spec as the owner asked it - EX, MS, FI, AR,

@@ -5,7 +5,7 @@ description: Make Signal Viewer's pictures and films for the README, the docs an
 
 # Pictures and films
 
-All pictures come from the real app (CLAUDE.md "How to work here").
+All pictures come from the real app.
 
 ```bash
 python tools/make_readme_media.py --only 48 49        # scenes whose number / name starts with these
