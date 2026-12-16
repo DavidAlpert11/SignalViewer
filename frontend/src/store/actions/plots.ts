@@ -262,6 +262,23 @@ export const plotActions = {
   /** These signals together in one new plot (the same signal of several files: coloured by file).
    *  From the investigation's lists: a candidate is looked at on its own scale, not squeezed into
    *  whatever plot is active. One undo step. */
+  /** ANC: a new tab of plots, one under the other (a comparison, a frequency response) - one undo step. Each plot's
+   *  signals, title, mode and other fields (`patch`); the colour rule on each. */
+  addTabOfPlots(name: string, plots: { ids: string[]; title?: string; mode?: PlotMode; patch?: Partial<Plot> }[]) {
+    if (!plots.length) return;
+    useApp.getState().commit((ws) => {
+      const list = plots.slice(0, MAX_PLOTS).map((d) => {
+        const p: Plot = { ...newPlot(), title: d.title ?? "", ...(d.mode ? { mode: d.mode } : {}), ...(d.patch ?? {}) };
+        for (const id of d.ids) p.signals.push(newPlotSignal(id, ws));
+        recolor(ws, p);
+        return p;
+      });
+      const tab: Tab = { id: uid("t"), name, rows: list.length, cols: 1, plots: list, active: 0, linkX: true };
+      ws.tabs.push(tab);
+      ws.activeTab = tab.id;
+      return ws;
+    });
+  },
   addSignalsToOneNewPlot(ids: string[], mode?: PlotMode) {
     if (!ids.length) return;
     let full = false;

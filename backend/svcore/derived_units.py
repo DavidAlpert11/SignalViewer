@@ -144,7 +144,21 @@ def infer_unit(op: str, params: dict, source_units: Sequence[Optional[str]]) -> 
         return per_second(units[0]) if units[0] else None
     if op == "integral":
         return times_second(units[0]) if units[0] else None
-    if op == "affine":                                  # a gain / offset: the unit kept only for a plain offset
+    if op == "vector":                                  # ANC: svcore/vectors.py
+        fn = str(params.get("fn", ""))
+        if fn in ("angle", "attangle") or (fn in ("attconv", "attcompose", "atterror") and params.get("out", "euler") == "euler"):
+            return "rad" if params.get("unit") == "rad" else "deg"
+        if fn in ("diff", "diffmag", "proj", "perp", "across", "along"):
+            return _same(units[:6])
+        if fn == "rotate":
+            return _same(units[:3])
+        same = _same(units[:3])
+        if fn == "deriv":
+            return per_second(same) if same else None
+        if fn == "integ":
+            return times_second(same) if same else None
+        return None
+    if op == "affine":                                # a gain / offset: the unit kept only for a plain offset
         return units[0] if float(params.get("scale", params.get("gain", 1)) or 1) == 1 else None
     if op == "expr":
         try:

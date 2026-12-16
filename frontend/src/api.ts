@@ -47,6 +47,9 @@ export interface DerivedQuality {
   filter?: { gaps?: number; resampled?: boolean; fs?: number | null; gapTime?: number };
   /** 26.U6: sources read between their samples (another signal's sample times), and how */
   interpolated?: { method: string; sources: number[] };
+  /** ANC C3d: an attitude's health - a quaternion off unit length, a matrix off a rotation (largest and where; both
+   *  corrected before use), the stretches near gimbal lock of Euler angles made */
+  attitude?: { quat?: { max: number; at: number }; dcm?: { max: number; at: number }; gimbal?: [number, number][] };
 }
 /** LINK1: a byte link (serial / UDP / TCP) recorded to `path` (.svraw, its structure beside it), followed live. */
 /** MSG3: a structure in the library - NMEA built in, a file of the structures folder, an ICD layout of the readers folder. */

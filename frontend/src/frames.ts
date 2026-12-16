@@ -51,6 +51,11 @@ async function createAxesGroup(op: string, sources: string[], params: Record<str
   return made;
 }
 
+/** ANC: a vector / attitude result (svcore/vectors.py "vector" op) - one derived signal per component, as one group. */
+export async function createVectorGroup(sources: string[], params: Record<string, unknown>, group: string, labels: string[]): Promise<string[]> {
+  return createAxesGroup("vector", sources, params, group, labels);
+}
+
 /* ------------------------------------------------------------- Q102: vector smoothing */
 
 type SmoothKind = "vector" | "lla";

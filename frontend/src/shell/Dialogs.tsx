@@ -24,6 +24,7 @@ const RetargetDialog = lazyPreload(() => import("../components/RetargetDialog"))
 const SameWorkDialog = lazyPreload(() => import("../components/SameWorkDialog"));
 const TimeAxisDialog = lazyPreload(() => import("../components/TimeAxisDialog"));
 const StyleLinesDialog = lazyPreload(() => import("../components/StyleLinesDialog"));
+const AttDefineDialog = lazyPreload(() => import("../components/AttDefineDialog"));      // ANC C3a
 const ExportRecordingDialog = lazyPreload(() => import("../components/ExportRecordingDialog"));
 const QualityDialog = lazyPreload(() => import("../components/QualityDialog"));
 const RunsMatrix = lazyPreload(() => import("../components/RunsMatrix"));
@@ -55,6 +56,7 @@ export default function Dialogs() {
   const timeAxisOpen = useApp((s) => !!s.timeAxisFor);
   const styleOpen = useApp((s) => !!s.styleDialog);
   const exportRecOpen = useApp((s) => s.exportRecOpen);
+  const attDefine = useApp((s) => !!s.attDefine);
   const qualityOpen = useApp((s) => !!s.qualityFor);
   const matrixOpen = useApp((s) => s.matrixOpen);
   const whichRec = useApp((s) => s.whichRec);
@@ -84,6 +86,7 @@ export default function Dialogs() {
       {timeAxisOpen && <TimeAxisDialog />}
       {styleOpen && <StyleLinesDialog />}
       {exportRecOpen && <ExportRecordingDialog />}
+      {attDefine && <AttDefineDialog />}
       {qualityOpen && <QualityDialog />}
       {matrixOpen && <RunsMatrix />}
       {whichRec && <WhichRecordingsDialog />}

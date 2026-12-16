@@ -21,6 +21,10 @@ export function trustNotes(q: DerivedQuality | undefined, t: T): { short: string
   if (q.bridged?.length) warn.push([t("qBridgedShort"), t("qBridged", { n: q.bridged.length, at: span(q.bridged) })]);
   if (q.missing?.length) warn.push([t("qMissingShort"), t("qMissing", { at: span(q.missing) })]);
   if (q.infinite) warn.push([t("qInfiniteShort"), t("qInfinite", { n: q.infinite.toLocaleString() })]);
+  const at = q.attitude;                       // ANC C3d
+  if (at?.quat) warn.push([t("ancQNormShort"), t("ancQNorm", { max: at.quat.max.toPrecision(2), at: fmt(at.quat.at) })]);
+  if (at?.dcm) warn.push([t("ancQDcmShort"), t("ancQDcm", { max: at.dcm.max.toPrecision(2), at: fmt(at.dcm.at) })]);
+  if (at?.gimbal?.length) warn.push([t("ancQGimbalShort"), t("ancQGimbal", { at: span(at.gimbal) })]);
   const info: [string, string][] = [];
   const f = q.filter;
   if (f?.gaps) info.push([t("qFilterShort"), t("qFilterGaps", { n: f.gaps + 1 })]);

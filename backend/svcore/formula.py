@@ -14,7 +14,7 @@ Functions:  abs sqrt exp log log10 sin cos tan asin acos atan atan2 sign floor
             deriv(x, 10) / integ(x, 10): of x's updates at 10 Hz (a slower signal logged fast);
             deriv(x, v1) / integ(x, v1): of the samples where v1 is 1 (a flag "x updated now").
             ANC: shift unwrap demean detrend bandpass movmin movmax movstd deadband ratelimit hyst zcr envelope
-            hypot norm3 dot angle3 cross_x cross_y cross_z (svcore/sigfuncs.py, svcore/vectors.py).
+            hypot norm3 dot angle3 cross_x cross_y cross_z quat_norm quat_angle (svcore/sigfuncs.py, svcore/vectors.py).
 """
 
 import ast
@@ -162,6 +162,10 @@ def _funcs(t: np.ndarray, nan: str = "propagate"):
         "dot": (lambda ax, ay, az, bx, by, bz: vec.dot(_vec(ax, ay, az), _vec(bx, by, bz)), 6),
         "angle3": (lambda ax, ay, az, bx, by, bz: vec.angle_between(_vec(ax, ay, az), _vec(bx, by, bz)), 6),
         "cross_x": (_cross(0), 6), "cross_y": (_cross(1), 6), "cross_z": (_cross(2), 6),
+        # C3d: a quaternion's length (1 for a valid one) and the angle between two (through q_a (x) q_b^-1: right at
+        # any attitude, 0 for q and -q), scalar first
+        "quat_norm": (lambda w, x, y, z: vec.norm(_vec(w, x, y, z)), 4),
+        "quat_angle": (lambda aw, ax, ay, az, bw, bx, by, bz: vec.quat_angle(_vec(aw, ax, ay, az), _vec(bw, bx, by, bz)), 8),
     }
 
     return {

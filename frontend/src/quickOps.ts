@@ -9,6 +9,7 @@ import { actions, useApp, type MenuItem } from "./store";
 import { listRecordings, recordingOf } from "./recordings";
 import { createPairGroup, signalName } from "./pairs";
 import { announceMade } from "./derivedOps";
+import { vectorOpItems } from "./vectorOps";
 
 export const TWO_OPS = [["sub", false], ["sub", true], ["add", false], ["mul", false], ["div", false], ["absdiff", false]] as const;
 const SYM: Record<string, string> = { sub: "−", add: "+", mul: "×", div: "÷" };
@@ -92,6 +93,8 @@ export function quickOpItems(sel: string[], plotId?: string): MenuItem[] {
   const lab = quickLabels(ids, runs);
   const go = (f: () => Promise<unknown>) => () => { f().catch(fail); };
   const out: MenuItem[] = [{ label: tr("mroHead", { n: ids.length }), run: () => {}, heading: true }];
+  // ANC: triples, quaternions, rotation matrices by their names - their operations first (vectorOps.ts)
+  out.push(...vectorOpItems(ids, plotId));
   if (ids.length === 2) {
     const [a, b] = ids, la = lab.get(a)!, lb = lab.get(b)!;
     for (const [op, swap] of TWO_OPS) {
@@ -141,4 +144,4 @@ export function gridNote(sigId: string, runs: RunInfo[], lang: Parameters<typeof
   return translate(lang, "mroGrid", { name: signalName(runs)(s.sources[0]) })
     + (ip ? ` ${translate(lang, ip.method === "nearest" ? "mroGridNearest" : "mroGridLinear")}` : "");
 }
-const GRID_OPS = new Set(["sub", "add", "mul", "div", "absdiff", "sum", "mean", "min", "max", "norm", "rmsof"]);
+const GRID_OPS = new Set(["sub", "add", "mul", "div", "absdiff", "sum", "mean", "min", "max", "norm", "rmsof", "vector"]);

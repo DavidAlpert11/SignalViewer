@@ -63,6 +63,9 @@ export const FUNC_INFO: Record<string, FuncInfo> = {
   angle3: { args: ["ax", "ay", "az", "bx", "by", "bz"], en: "the angle between two vectors, 0 … 180 degrees", he: "הזווית בין שני וקטורים, 0 … 180 מעלות" },
   cross_x: { args: ["ax", "ay", "az", "bx", "by", "bz"], en: "x of the cross product A × B (cross_y, cross_z: the others)", he: "רכיב x של המכפלה הווקטורית A × B ‏(cross_y, cross_z: האחרים)" },
   cross_y: { args: ["ax", "ay", "az", "bx", "by", "bz"], en: "y of the cross product A × B", he: "רכיב y של המכפלה הווקטורית A × B" },
+  quat_norm: { args: ["qw", "qx", "qy", "qz"], en: "the length of a quaternion (1 when valid)", he: "האורך של קווטרניון (1 כשהוא תקין)" },
+  quat_angle: { args: ["aw", "ax", "ay", "az", "bw", "bx", "by", "bz"], en: "the angle between two attitudes, 0 … 180 degrees (q and −q: 0; right at any pitch)",
+    he: "הזווית בין שני יחסי מצב, 0 … 180 מעלות (q ו־−q: ‏0; נכון בכל עלרוד)" },
   cross_z: { args: ["ax", "ay", "az", "bx", "by", "bz"], en: "z of the cross product A × B", he: "רכיב z של המכפלה הווקטורית A × B" },
 };
 export const FUNC_NAMES = Object.keys(FUNC_INFO);

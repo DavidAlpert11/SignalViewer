@@ -147,7 +147,7 @@ export function ContextMenu() {
   };
   const leaf = (it: MenuItem, i: number) => it.sep ? <div key={i} className="menu-sep" /> : (
     <button key={i} role={it.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={it.checked}
-      disabled={it.disabled} className={(it.danger ? "danger" : "") + (it.checked ? " checked" : "")}
+      disabled={it.disabled} className={(it.danger ? "danger" : "") + (it.checked ? " checked" : "")} title={it.title}
       onClick={() => { useApp.setState({ menu: null }); it.run(); }}>
       {it.checked !== undefined && <span className="menu-check" aria-hidden="true">{it.checked ? "✓" : ""}</span>}
       {it.label}
