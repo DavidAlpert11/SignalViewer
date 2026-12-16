@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **An install for all users updates itself** after Windows asks for an administrator's approval.
+- **If Setup fails half-way, the old version is put back** and starts.
+- **A portable folder in use by someone else** installs the update the next time Signal Viewer starts and the folder is
+  free; Settings ▸ Updates shows it, with *Try again* and *Cancel*.
+- **The Windows portable package also updates from the `.7z`.** Copies made with `build.bat portable` / `onefile` now
+  check for updates too.
+- ***Try again* after a failed update**, and *Open folder* beside every path the notice gives.
+
 - ***Remove this plot*** in a plot's ⋯ menu (also in Ctrl+K). The other plots keep their places, the layout shrinks to
   fit (2×2 minus one becomes 3×1, 3×1 minus one becomes 2×1), and Undo brings the plot back with its lines and axes.
 - **Changing the layout keeps every plot in its row and column** (3×1 → 3×2 keeps the first column). Plots with signals
