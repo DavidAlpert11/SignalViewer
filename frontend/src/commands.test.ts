@@ -5,6 +5,9 @@ import { dictionaries, type Lang } from "./i18n";
 import { COMMANDS, entryOf, needKey, rankEntries, type Ctx, type Entry, type Need } from "./commands";
 import { useApp, type Plot } from "./store";
 import type { RunInfo } from "./api";
+import { HOW_TOS, howKey } from "./howTo";
+import { WHATS_NEW, whatsNewFor } from "./whatsNew";
+import VERSION_PY from "../../backend/app/version.py?raw";
 
 /* DS1: every ability can be found - the registry keeps its words, Ctrl+K finds a command by what a user would type in
    either language, and every menu item is a command (or says why it is not). */
@@ -165,5 +168,30 @@ describe("DS1 (2): every menu item is a registry command, or says why not", () =
     }
     expect(bad).toEqual([]);
     expect(pending).toBeGreaterThan(0);          // (the second worker: 0 here, then drop NOT_YET_FILES)
+  });
+});
+
+/* ------------------------------------------------------------------ (3) How do I…? and What's new point at commands */
+
+describe("DS1 (3, 4): How do I…? and What's new", () => {
+  it("every task has its question and steps in both languages, and its command exists", () => {
+    const ids = new Set(COMMANDS.map((c) => c.id));
+    expect(HOW_TOS.length).toBeGreaterThanOrEqual(30);
+    for (const h of HOW_TOS) {
+      for (const l of ["en", "he"] as const) for (const k of [howKey(h), howKey(h, true)]) expect(words(l)[k]?.trim(), `${l}:${k}`).toBeTruthy();
+      if (h.cmd) expect(ids.has(h.cmd), h.cmd).toBe(true);
+    }
+  });
+  it("every version's lines have their words in both languages, and their commands exist", () => {
+    const ids = new Set(COMMANDS.map((c) => c.id));
+    for (const w of WHATS_NEW) for (const it of w.items) {
+      for (const l of ["en", "he"] as const) expect(words(l)[it.key]?.trim(), `${l}:${it.key}`).toBeTruthy();
+      if (it.cmd) expect(ids.has(it.cmd), it.cmd).toBe(true);
+    }
+  });
+  it("the current version has its What's new (sv-release fills it)", () => {
+    const v = /__version__\s*=\s*"([^"]+)"/.exec(VERSION_PY)?.[1];
+    expect(v).toBeTruthy();
+    expect(whatsNewFor(v!), `whatsNew.ts has no entry for ${v}`).toBeTruthy();
   });
 });

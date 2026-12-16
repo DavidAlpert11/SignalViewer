@@ -215,6 +215,7 @@ export const COMMANDS: Command[] = [
       { id: "cliptab", label: tr("clipTab"), run: () => { if (tb) void copyForConfluence(tb); } },
     ];
   } },
+  { id: "investigate", labelKey: "cmd_investigate", group: "investigate", icon: "Search", run: set({ panel: "investigate" }) },
   { id: "analysis", labelKey: "analysis", group: "analysis", icon: "Analysis", run: set({ panel: "analysis" }) },
   // W5 (MR5): several state rows at once (the list's selection, else the strip's picker)
   { id: "mrs-overview", labelKey: "mrsCmdOverview", group: "ovTitle", icon: "Plus", run: () => stripCommand("overview") },

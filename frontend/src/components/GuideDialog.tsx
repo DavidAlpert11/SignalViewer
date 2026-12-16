@@ -3,6 +3,7 @@ import { useApp } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
+import { searchGuide } from "../guideSearch";
 
 /* T55: the user guide (docs/GUIDE.md, docs/GUIDE.he.md) inside the app - Help > User guide, F1.
    Loaded only when opened. A small Markdown reader for what the guide uses: headings, paragraphs,
@@ -71,6 +72,7 @@ export default function GuideDialog() {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const [md, setMd] = useState<string | null>(null);
+  const [q, setQ] = useState("");
   const close = () => useApp.setState({ guideOpen: false });
   useEscape(close, true);
   useEffect(() => {
@@ -84,8 +86,13 @@ export default function GuideDialog() {
     <div className="scrim" onMouseDown={close}>
       <div className="dialog guide" role="dialog" aria-label={t("menuGuide")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("menuGuide")}</h2>
-          <button className="iconbtn" autoFocus onClick={close} aria-label={t("close")}><Icon.X /></button></div>
-        <div className="dialog-body guide-body">{md === null ? null : renderGuide(md)}</div>
+          <input className="guide-search" type="search" autoFocus value={q} placeholder={t("guideSearch")} aria-label={t("guideSearch")}
+            onChange={(e) => setQ(e.target.value)} />
+          <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
+        <div className="dialog-body guide-body">{md === null ? null : (() => {
+          const found = searchGuide(md, q);
+          return found.trim() ? renderGuide(found) : <p className="hint guide-none">{t("guideNone")}</p>;
+        })()}</div>
       </div>
     </div>
   );

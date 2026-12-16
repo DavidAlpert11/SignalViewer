@@ -10,7 +10,9 @@ import { quickOpItems } from "./quickOps";
 const SEEN = "hintsSeen", OFF = "hintsOff";
 export type HintId = "chips2" | "span" | "made" | "twofiles";
 
-const automated = () => typeof navigator !== "undefined" && !!(navigator as { webdriver?: boolean }).webdriver;
+// (also a page made headless by `signalviewer-cli render`)
+const automated = () => (typeof navigator !== "undefined" && !!(navigator as { webdriver?: boolean }).webdriver)
+  || (typeof window.location?.search === "string" && new URLSearchParams(window.location.search).has("render"));
 const seen = (): string[] => { const v = getPrefValue<unknown>(SEEN); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; };
 
 /** The tip `id` once: false when it was shown before, tips are off, or under automation. */

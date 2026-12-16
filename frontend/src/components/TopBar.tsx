@@ -55,11 +55,14 @@ export default function TopBar() {
     let ex: Awaited<ReturnType<typeof api.examples>> = [];
     try { ex = await api.examples(); } catch { /* no examples folder */ }
     const items: MenuItem[] = [
-      { label: t("capMenu"), run: () => useApp.setState({ capsOpen: true }) },        // what it can do, by task (capabilities.ts)
-      { label: t("menuGuide"), keys: "F1", run: () => useApp.setState({ guideOpen: true }) },
-      { label: t("shortcuts"), keys: "?", run: () => useApp.setState({ helpOpen: true }) },
+      { label: t("capMenu"), run: () => useApp.setState({ capsOpen: true, capsTab: "abilities" }), cmd: "caps" },        // what it can do, by task (capabilities.ts)
+      // DS1: the tasks users ask about (howTo.ts) and what each version brought (whatsNew.ts) - the same dialog's tabs
+      { label: t("cmd_howto"), run: () => useApp.setState({ capsOpen: true, capsTab: "how" }), cmd: "howto" },
+      { label: t("cmd_whatsnew"), run: () => useApp.setState({ capsOpen: true, capsTab: "new" }), cmd: "whatsnew" },
+      { label: t("menuGuide"), keys: "F1", run: () => useApp.setState({ guideOpen: true }), cmd: "guide" },
+      { label: t("shortcuts"), keys: "?", run: () => useApp.setState({ helpOpen: true }), cmd: "help" },
       { label: t("menuTour"), run: startTour },
-      { label: t("nmTitle"), run: () => useApp.setState({ namingOpen: true }) },     // AU4
+      { label: t("nmTitle"), run: () => useApp.setState({ namingOpen: true }), cmd: "naming" },     // AU4
       // EX: by what they show - a first look, a model against reality, a fault to find, bytes, reports, many runs
       ...(ex.length ? [{ label: t("menuExamples"), run: () => {},
         items: EXAMPLE_TASKS.flatMap((g, k) => {
@@ -71,7 +74,7 @@ export default function TopBar() {
       { label: t("copyErrorDetails"), run: () => copyErrorDetails(t, useApp.getState().toast) },
       { label: t("menuReportProblem"), run: () => reportProblem(t, useApp.getState().toast) },
       // W3 (UP): look for a newer version now (the folder / online, as Settings ▸ Updates says)
-      { label: t("upgMenu"), run: () => { void checkUpdates(true); } },
+      { label: t("upgMenu"), run: () => { void checkUpdates(true); }, cmd: "upg-check" },
       // REV (owner, 2026-12-11): no update check (offline, 127.0.0.1) - the Releases page in the user's browser, when asked
       { label: t("menuReleases"), run: async () => {
         let v = "";

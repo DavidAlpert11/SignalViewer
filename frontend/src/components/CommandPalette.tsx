@@ -13,6 +13,7 @@ import { tieredSort } from "../fuzzy";
 import { areaCommands, type AreaCommand } from "../areaCommands";
 import { getPrefValue, setPref } from "../prefs";
 import { CAPABILITIES, capKey } from "../capabilities";
+import { HOW_TOS, howKey } from "../howTo";
 import { COMMANDS, context, entryOf, kwText, rankEntries, type Entry, type SubCmd } from "../commands";
 
 const AREA_ICON: Record<NonNullable<AreaCommand["icon"]>, React.ReactNode> = {
@@ -123,6 +124,9 @@ export default function CommandPalette() {
       // (N16: after the commands that match as well - "template" + Enter opens the template library)
       ...CAPABILITIES.map((c) => row(`cap-${c.id}`, `${t(capKey(c))} - ${t(capKey(c, "_w"))}`, t("capPalette"),
         () => useApp.setState({ capsOpen: t(capKey(c)), capsTab: "abilities" }), { late: true })),
+      // DS1: How do I…? - each task a row (after the commands that match as well): the dialog's tab at that task
+      ...HOW_TOS.map((h) => row(`how-${h.id}`, t(howKey(h)), t("cmdGHow"), () => useApp.setState({ capsOpen: t(howKey(h)), capsTab: "how" }),
+        { late: true, help: t(howKey(h, true)), more: `${t("cmdGHow")} ${t(howKey(h, true))}` })),
       // F22: every tab is reachable by name, however many there are
       ...st().ws.tabs.map((tb, i) => row(`goto-${tb.id}`, t("goToTab", { name: tb.name || `${t("tab")} ${i + 1}` }), t("tab"), () => actions.switchTab(tb.id), { icon: <Icon.Layout /> })),
       st().mavlink?.running

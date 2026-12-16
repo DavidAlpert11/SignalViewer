@@ -101,3 +101,24 @@ def test_tips_never_show_by_themselves_under_automation(pg):
     pg.click(".topbar [aria-label='Settings']")
     assert pg.locator(".dialog.settings .set-tips-again").count() == 1
     pg.keyboard.press("Escape")
+
+
+def test_whats_new_opens_once_after_an_update(pg):
+    """What's new opens by itself once when the version differs from the one last seen (prefs whatsNewSeen), never for a
+    new user (no tour taken); the "Updated to X" message links to it. The start never runs the rule under automation -
+    window.__sv.whatsNewCheck runs it here, with the prefs it is given."""
+    assert pg.evaluate("window.__sv.whatsNewCheck('1.0.0', true)") is True               # an older version seen
+    pg.locator(".dialog.caps .caps-tab-new[aria-selected=true]").wait_for()
+    assert pg.locator(".dialog.caps .new-version.current .new-item").count() >= 1
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".dialog.caps", state="detached")
+    assert pg.evaluate("window.__sv.whatsNewCheck()") is False                           # once
+    assert pg.evaluate("window.__sv.whatsNewCheck(null, false)") is False                # a new user: only remembered
+    assert pg.locator(".dialog.caps").count() == 0
+    # Updated to X: What's new in the app (offline), not the Releases page
+    v = pg.evaluate("window.__sv.state().upgVersion")
+    pg.evaluate("v => window.__sv.setState({ upgNotice: { step: 'message', message: { ok: true, version: v } } })", v)
+    pg.locator(".upg-notice .upg-msg-whats-new").click()
+    pg.locator(".dialog.caps .caps-tab-new[aria-selected=true]").wait_for()
+    pg.keyboard.press("Escape")
+    pg.evaluate("window.__sv.setState({ upgNotice: null })")

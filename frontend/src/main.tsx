@@ -22,7 +22,7 @@ import { openExample as openExampleHook } from "./components/Welcome";   // alre
 import { useApp } from "./store";
 import { installErrorReporting } from "./errorReport";
 import { setRunNames } from "./desired";
-import { loadPrefs } from "./prefs";
+import { loadPrefs, setPref } from "./prefs";
 import { loadMyPlaces } from "./places";
 import { loadMapPrefs } from "./mapDefaults";
 import { applySettings } from "./settings";
@@ -34,6 +34,7 @@ import { installNarrowFold } from "./narrowFold";
 import { maybeStartTour } from "./components/Tour";
 import { loadLang } from "./i18n";
 import { watchHints } from "./hints";
+import { maybeShowWhatsNew } from "./whatsNew";
 
 installErrorReporting();             // T38: UI errors into the local log
 // REV-S3: the page's pair finder reads each open run's names file, as the server's does
@@ -49,6 +50,13 @@ installNarrowFold();                 // REV-S4: a narrow window holds a side pan
     const ex = (await api.examples()).find((x) => x.id === id);
     if (!ex) throw new Error(`no example ${id}`);
     openExampleHook(ex);
+  },
+  // DS1: What's new's once-after-an-update rule, run as at the start but also under automation (test_discoverability),
+  // with the version last seen and whether the tour was taken, when given
+  whatsNewCheck: (seen?: string | null, tourDone?: boolean) => {
+    if (seen !== undefined) setPref("whatsNewSeen", seen);
+    if (tourDone !== undefined) setPref("tourDone", tourDone);
+    return maybeShowWhatsNew(true);
   } };
 
 // T18 / F30: the user's settings first (the UI reads them while it starts)
@@ -60,6 +68,7 @@ loadPrefs().finally(async () => {
   useApp.subscribe((st, prev) => { if (st.lang !== prev.lang) void loadLang(st.lang); });
   window.setTimeout(() => { void loadLang("he"); }, 4000);
   maybeStartTour();                  // W13.8: once, for a new user
+  void maybeShowWhatsNew();    // DS1: What's new, once after an update (never for a new user, never under automation)
   watchHints();                // DS1: a short tip the first time (two chips selected, two cursors...) - never under automation
   watchNewerOnDisk();          // Q123: a file saved again on the disk - its time turns amber, click to read it
   watchGroups();               // RG3: the workspace's joined recordings -> the backend
