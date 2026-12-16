@@ -6,6 +6,10 @@
 .pal-head:first-child { border-top: 0; }
 .pal-item .pal-keys { flex: none; min-width: 64px; text-align: end; }
 .pal-item .grp:empty { display: none; }
+/* DS1: a command whose need is not met - greyed, saying what it needs */
+.pal-item.pal-unmet .pal-label { color: var(--muted); }
+.pal-item.pal-unmet svg { opacity: .5; }
+.pal-item .pal-need { color: var(--faint); font-size: var(--fs-sm); }
 .pal-item .grp + .pal-keys { margin-inline-start: var(--sp-2); }
 .pal-item .grp:empty + .pal-keys { margin-inline-start: auto; }
 

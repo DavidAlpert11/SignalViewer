@@ -124,12 +124,12 @@ export default function StageBar() {
       {/* U7: the two icon-only buttons (zoom back, clear the plots) in one labelled menu; UX-4: the clear is named as in File ▾ → Clear ▸ and Ctrl+K */}
       <button className="iconbtn stage-more" aria-haspopup="menu" aria-label={t("stageMore")} title={t("stageMore")}
         onClick={(e) => openMenu(e, [
-          { label: `${t("zoomBack")} (Backspace)`, run: actions.zoomBack, disabled: !canBack },
-          { label: t("linkY"), run: actions.toggleLinkY, checked: !!tab.linkY },
-          { label: t("setLinesApply"), run: () => { actions.applyLineDefaults(); } },     // UR14 (was in Settings)
+          { label: `${t("zoomBack")} (Backspace)`, run: actions.zoomBack, disabled: !canBack, cmd: "zoomback" },
+          { label: t("linkY"), run: actions.toggleLinkY, checked: !!tab.linkY, cmd: "linky" },
+          { label: t("setLinesApply"), run: () => { actions.applyLineDefaults(); }, cmd: "restyle-lines" },     // UR14 (was in Settings)
           // MRp: the tab's states strip is found here too (its own + shows only once it has a row) - the same picker
-          { label: t("mrsCmdTab"), run: () => useApp.setState({ stripPick: "tab" }), disabled: !hasRuns },
-          { label: t("clearAll"), run: actions.clearAllPlots },
+          { label: t("mrsCmdTab"), run: () => useApp.setState({ stripPick: "tab" }), disabled: !hasRuns, cmd: "mrs-tab" },
+          { label: t("clearAll"), run: actions.clearAllPlots, cmd: "clearplots" },
         ])}><Icon.More /></button>
       {streaming && <>
         <span className="sep" />
