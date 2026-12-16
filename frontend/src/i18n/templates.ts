@@ -197,4 +197,14 @@ export const en = {
   exampleBallisticsDesc: "A point-mass model of a shell's flight, checked in vacuum against the analytic parabola, then against a radar's track of the firing and with the met message - opens with the lecture's tabs (the trajectories on the map, the side view, speed and drag, the model against the radar, the model's checks) and its written report. Beside it: the model's source and a firing table for Sweeps",
   exampleGncSplitDesc: "A simulation that writes one file per part - the 6-DOF, the sensors, the navigation, the guidance, the control - at their own rates, in three scenarios (nominal, gusty, with faults). Opened together, the app offers to join each scenario into one recording; the end-to-end report then reads each as one recording, and compares the three scenarios",
   exampleGncDesc: "Every stage of the chain named the way the app finds it - the 6-DOF and its model file, sensors, navigation, guidance loops with waypoints and a target, attitude and rate loops, servos, a V-tail mixer - and a fault planted in each. Opens on its layout - the path, the attitude, each loop against its command; the guide line shows the events found by themselves and the track continued to the ground, then the report with the final table",
+  // W7 (MR)
+  mrrTitle: "Several recordings are open",
+  mrrWhich: "On which recordings?",
+  mrrThis: "This one",
+  mrrChosen: "The ones ticked",
+  mrrAll: "All that fit ({n})",
+  mrrHow: "How?",
+  mrrTabs: "A tab for each (Attitude · A, Attitude · B) - a signal has the same colour in every tab",
+  mrrTogether: "Together in one tab - each recording in its colour, a line style for each signal",
+  mrrOpen: "Open",
 };

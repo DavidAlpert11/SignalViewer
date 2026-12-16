@@ -220,7 +220,9 @@ export interface SavedView { tab: string; ranges: Record<string, [number, number
 export type StepKind = "condition" | "changed" | "lag" | "differ" | "overlay" | "finding" | "error";
 export interface JournalStep { id: string; at: number; text: string; view?: SavedView; include: boolean; kind?: StepKind }
 /** U1: the rest of a template's tabs - its id, the files its slots were given, the tab names left. */
-export interface MoreTabs { tpl: string; name: string; builtin?: boolean; bind: Record<string, string>; tabs: string[] }
+export interface MoreTabs { tpl: string; name: string; builtin?: boolean; bind: Record<string, string>; tabs: string[];
+  /** MR8: the recordings the template was opened on (whichRecordings.ts) - the rest opens on them too. Absent: `bind` alone. */
+  on?: { recordings: string[]; layout: "tabs" | "together" } }
 export interface Workspace { tabs: Tab[]; activeTab: string; report?: ReportMeta; notes?: Note[];
   /** RG3: recordings joined from several files (one simulation written as one file per part) - the backend makes each
    *  a recording of its own whose signals are its files' (recGroups.ts). Optional: older sessions have none. */

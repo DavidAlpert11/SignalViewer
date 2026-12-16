@@ -1,6 +1,7 @@
 import { api, type HealthFinding, type Template } from "./api";
 import { tabHasContent, useApp } from "./store";
-import { announceOpened, applyTemplate, defaultTabIdx, expand, fits, rankTemplates } from "./templates";
+import { announceOpened, applyTemplate, askableRecordings, defaultTabIdx, expand, fits, rankTemplates } from "./templates";
+import { askRecordings, type RecordingChoice } from "./whichRecordings";
 import { goldenFor, type Golden } from "./judge";
 
 /**
@@ -87,7 +88,11 @@ export async function openSuggested(card: StartCard) {
     const t = all.find((x) => x.id === card.template!.id);
     if (!t) return;
     const b = await api.bindTemplate(t, all, card.runId);
-    const res = await applyTemplate(t, all, b.bind, defaultsOf(t, all));     // U1: no question here
+    // MR8: other recordings open too - on which ones (this file's preselected)
+    const cands = askableRecordings(t, all, useApp.getState().runs, b.slots[0]?.counts);
+    const on = cands && cands.length > 1 ? await askRecordings({ preselect: card.runId, candidates: cands }) : undefined;
+    if (on === null) return;
+    const res = await applyTemplate(t, all, b.bind, defaultsOf(t, all), on ? { on } : {});     // U1: no question here
     // the view is open: the card keeps only the log's findings (each a click from its moment), if any
     useApp.setState({ startCard: card.health?.length ? { ...card, template: null } : null, findingsOpen: false });
     announceOpened(t, res);
@@ -106,20 +111,28 @@ function defaultsOf(t: Template, all: Template[]): number[] | undefined {
 
 /** T48: a template chip opens its template at once when nothing has to be asked - every file slot
  *  finds its own file. Otherwise (or when it cannot tell) the library opens on it, as before.
- *  Returns whether it opened. */
-export async function openTemplateNow(id: string): Promise<boolean> {
+ *  MR8: two or more recordings fit a one-file template - *On which recordings?* (`preselect`: started from that
+ *  recording's menu). Returns whether it opened (or the question was answered with Cancel). */
+export async function openTemplateNow(id: string, preselect?: string): Promise<boolean> {
   const st = useApp.getState();
   try {
     const r = await api.templates();
     const all = [...r.builtin, ...r.templates];
     const t = all.find((x) => x.id === id);
     if (!t || t.broken) return false;
-    const b = await api.bindTemplate(t, all, null);
+    const b = await api.bindTemplate(t, all, preselect ?? null);
+    const cands = askableRecordings(t, all, st.runs, b.slots[0]?.counts);
+    let on: RecordingChoice | undefined;
+    if (cands && cands.length > 1) {
+      const ch = await askRecordings({ ...(preselect ? { preselect } : {}), candidates: cands });
+      if (!ch) return true;                              // cancelled: nothing opens (not the library either)
+      on = ch;
+    }
     const files = Object.values(b.bind).filter(Boolean);
-    if (!b.slots.length || files.length < b.slots.length || new Set(files).size < files.length) return false;
+    if (!on && (!b.slots.length || files.length < b.slots.length || new Set(files).size < files.length)) return false;
     // a slot is settled when its file is the clear best (more of the template's signals than any
     // other open file) or it takes all files ("*all": Compare); a tie is a question for the library
-    const settled = b.slots.every((sl) => {
+    const settled = !!on || b.slots.every((sl) => {
       const v = b.bind[sl.id];
       if (v === "*all") return true;
       const mine = sl.counts[v] ?? 0;
@@ -128,10 +141,10 @@ export async function openTemplateNow(id: string): Promise<boolean> {
     if (!settled) return false;
     // U1: several tabs - which ones? (unless Settings says: the template's default tabs at once)
     if (expand(t, all).tabs.length > 1 && st.tplTabChoice === "ask") {
-      useApp.setState({ tabChoice: { tpl: t, all, bind: b.bind } });
+      useApp.setState({ tabChoice: { tpl: t, all, bind: b.bind, ...(on ? { on } : {}) } });
       return true;
     }
-    const res = await applyTemplate(t, all, b.bind, defaultsOf(t, all));
+    const res = await applyTemplate(t, all, b.bind, defaultsOf(t, all), on ? { on } : {});
     if (res.tabs) useApp.setState({ startCard: null });
     announceOpened(t, res, true);
     return true;
