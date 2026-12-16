@@ -281,8 +281,8 @@ export const he: typeof en = {
   mrwNoData: "אין שם נתונים",
   mrwMissing: "לא בהקלטה הזו",
   mrwCmpHint: "ליד כל סיגנל: אותו ניתוח על {rec}, מול הרמה הרגילה שלה, בטווח המיושר כפי שנבחר. שינוי שיש גם ב-{rec} לא מסביר לבדו את האירוע.",
-  mrwJoinHint: "{files} נראים כמו טיסה אחת בכמה קבצים, אבל לא חוברו - התשובה כאן היא רק חלק ממנה.",
-  mrwJoin: "חיבור",
+  mrwJoinHint: "{files} נראים כמו טיסה אחת בכמה קבצים, אבל לא אוחדו - התשובה כאן היא רק חלק ממנה.",
+  mrwJoin: "איחוד",
   // W5 (MR) - several state rows at once in both strips
   mrsPickOverview: "שורות של הריצה במבט אחד",
   mrsPickTab: "מצבים בפס של הלשונית",
