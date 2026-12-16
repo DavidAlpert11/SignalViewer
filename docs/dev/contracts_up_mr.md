@@ -31,7 +31,8 @@ manager keeps W4's / W5's version at merge.
   Test-only: `SV_UPDATES_URL` (replaces the `latest.json` URL; plain http to 127.0.0.1 is allowed only through it),
   `SV_UPDATES_KIND` (pretend to be an install kind), `SV_UPDATES_SETTLE` (seconds a folder file must keep its size,
   default 2), `SV_UPDATES_NO_APPLY=1` (apply checks everything but neither starts the helper nor closes the app),
-  `SV_UPDATES_DELAY` (UP2b: seconds after the server started before the first automatic scan, default 5; e2e set 0).
+  `SV_UPDATES_DELAY` (UP2b: seconds after the server started before the first automatic scan, default 5; e2e set 0),
+  `SV_UPDATES_NEEDS_ADMIN=1` (UPp: pretend the app's folder is not writable).
 - Downloads: `file` is relative to the directory of the `latest.json` URL. They go to `~/.signalviewer/updates/<version>/<file>`.
 
 | Route | Request JSON | Response JSON |
@@ -102,6 +103,13 @@ export interface UpdatesState { kind: InstallKind; version: string; settings: { 
 `prefs.lab_dir()/updates`. `settings.folder` before anything is saved: `suggestedFolder or ""`. `asked` is `updatesAsked`.
 The page asks the first-start question when `!asked && !noUpdates`; closing it saves `{mode:"folder", folder, asked:true}`.
 The page calls `updatesCheck()` once after start (never blocking the first render) when `asked && mode != "off" && !noUpdates`.
+UPp (additive): `UpdateOffer` gains `needsAdmin?: boolean` and `adminPath?: string | null`. The app's folder (the
+installer's, a portable folder's parent) not writable for this user - worked out once in a background thread, never on a
+request - gives `needsAdmin: true` and `adminPath` = the folder's file (or the release page online); the notice then says
+what to do (run the new Setup as administrator) instead of *Update now*. fetch's own check stays the safety net.
+`UpdatesState` gains `updating?: boolean` (UPp): the helper's copies are fresh and its message is not written yet (it
+writes it ~8 s after it started the new version) - the page reads the state again a few times to show the message at
+this start. ui_settings gains `updatesLastFor` (backend only: `"<mode>|<folder>"` the kept result was found for).
 `pipCommand` is `pip install -U signalviewer` (or `signalviewer-lite` when that distribution is installed).
 
 **The helper (W2):** `backend/app/update_helper.py`, standard library at import time (`py7zr` imported only to read a `.7z`).

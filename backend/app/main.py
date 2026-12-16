@@ -210,5 +210,6 @@ if os.path.isdir(DIST):
             return FileResponse(candidate)
         # UR4: the page's splash in the user's language and theme - the window's splash hands over without a flash
         from app import splash
+        from app.version import __version__
         with open(os.path.join(DIST, "index.html"), encoding="utf-8") as f:
-            return HTMLResponse(splash.personalise(f.read(), *splash.look()))
+            return HTMLResponse(splash.stamp(splash.personalise(f.read(), *splash.look()), __version__))

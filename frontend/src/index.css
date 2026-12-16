@@ -1166,9 +1166,11 @@ body.resizing { cursor: col-resize; user-select: none; }
 .grp-head.rg-parts .nm { color: var(--muted); }
 .grp-head.rg-parts .rg-split { margin-inline-start: auto; font-size: var(--fs-s); }
 /* W3 (UP3b): the version beside the app's name - always in sight, quiet; a click opens Settings ▸ Updates */
-.app-version { display: flex; align-items: center; height: 22px; padding: 0 7px; margin-inline-start: -6px; font: inherit; font-size: var(--fs-s);
-  font-variant-numeric: tabular-nums; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-m);
+/* UPp (owner: "clearly visible"): the size of the area buttons beside it, in the body text's colour; it never shrinks */
+.app-version { display: flex; flex-shrink: 0; align-items: center; height: 22px; padding: 0 7px; margin-inline-start: -6px; font: inherit;
+  font-variant-numeric: tabular-nums; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-m);
   cursor: pointer; white-space: nowrap; }
+.app-version-pending { visibility: hidden; cursor: default; }
 .app-version:hover { color: var(--ink); border-color: var(--line-strong); }
 .app-version:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* UP3: the ways to look for new versions (the first-start question, Settings ▸ Updates) */
@@ -1193,7 +1195,9 @@ body.resizing { cursor: col-resize; user-select: none; }
 .upg-gap { flex: 1; }
 .upg-progress-line { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 8px; }
 .upg-phase { flex: 1; font-variant-numeric: tabular-nums; }
-.upg-pip { margin-bottom: 8px; }
+.upg-pip, .upg-admin { margin-bottom: 8px; }
+.upg-admin-path { display: block; margin-bottom: 6px; padding: 4px 6px; font-family: var(--mono); font-size: var(--fs-sm); background: var(--panel-2);
+  border-radius: var(--r-s); user-select: all; overflow-wrap: anywhere; }
 .upg-pip-cmd { display: block; margin-bottom: 6px; padding: 4px 6px; font-family: var(--mono); background: var(--panel-2); border-radius: var(--r-s); user-select: all; }
 .upg-log-path { font-family: var(--mono); word-break: break-all; }
 /* a section opened from a link (the version in the top row: Updates) is not hidden under the sticky filter */

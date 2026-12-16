@@ -1059,11 +1059,16 @@ export interface ComparedRecording { runs: string[]; align: CompareAlign; shift:
 export type InstallKind = "windows-x64-installer" | "windows-x64-portable" | "linux-x64-portable" | "macos-arm64-portable" | "pip" | "source" | "unknown";
 export type UpdatesMode = "folder" | "folder+online" | "off";
 export interface UpdateOffer { version: string; source: "folder" | "online"; file: string; size: number | null;
-  required: boolean; notes: string | null; pipCommand: string | null; skipped: boolean }
+  required: boolean; notes: string | null; pipCommand: string | null; skipped: boolean;
+  /** UPp: this install cannot update itself (its folder is not writable - an install for all users): the notice says
+   *  what to do instead of Update now; `adminPath` is the file to run by hand (the folder's copy) or the release page */
+  needsAdmin?: boolean; adminPath?: string | null }
 export interface UpdateMessage { ok: boolean; version: string; from: string; kind: InstallKind; message: string; log: string | null; at: number }
 export interface UpdatesState { kind: InstallKind; version: string; settings: { mode: UpdatesMode; folder: string };
   asked: boolean; suggestedFolder: string | null; onlineAllowed: boolean; onlineReason: "" | "offlineForced" | "offlineOnly";
   noUpdates: boolean; noUpdatesReason: "" | "env" | "source" | "unknown"; offer: UpdateOffer | null; skipped: string | null;
   message: UpdateMessage | null;
   /** manager's addition (2026-12-16): the last real scan (epoch s), and why the folder gave nothing - shown in Settings only */
-  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | string | null }
+  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | string | null;
+  /** UPp: an update's helper started this version moments ago and its message comes in a few seconds */
+  updating?: boolean }

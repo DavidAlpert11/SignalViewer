@@ -73,6 +73,8 @@ _suggested_known = False
 _suggest_started = False
 _flock = threading.Lock()                       # only around starting the folder thread, never while it works
 _fdone: Optional[threading.Event] = None        # set when the folder thread (at most one alive) has finished
+_needs_admin: Optional[bool] = None             # the app's folder is not writable (worked out in the background)
+_gen = 0                                        # counts changes of mode / folder: a scan for an older one is dropped
 
 
 class UpdatesError(Exception):
@@ -311,10 +313,12 @@ def save_settings(mode: Optional[str] = None, folder: Optional[str] = None, aske
 
 def _reset_checks(ch: Dict[str, Any]) -> None:
     """Another folder or mode: the back-off and the kept result are forgotten, and a check is due now."""
-    global _last, _why, _auto_ran, _restored
-    ch.update(updatesLastCheck=None, updatesLastOffer=None, updatesFolderFails=None, updatesFolderProblem=None)
+    global _last, _why, _auto_ran, _restored, _gen
+    ch.update(updatesLastCheck=None, updatesLastOffer=None, updatesFolderFails=None, updatesFolderProblem=None,
+              updatesLastFor=None)
     with _lock:
         _last, _why, _auto_ran, _restored = None, None, False, True
+        _gen += 1
 
 
 def skip(version: str) -> None:
@@ -370,14 +374,103 @@ def cleanup_old() -> None:
         shutil.rmtree(old, ignore_errors=True)
 
 
+PART_AGE = 24 * 3600.0              # a .part older than this was left by a copy that never finished
+HELPER_AGE = 3600.0                 # no helper runs this long: its copies are left over even without a message
+HELPER_WAIT = 20.0                  # the helper writes its message ~8 s (PROBE) after it started this process
+
+
+def _helper_dir() -> str:
+    return os.path.join(updates_dir(), "helper")
+
+
+def helper_finishing() -> bool:
+    """An update's helper started this version moments ago and has not written its message yet (it does ~8 s later):
+    the page reads the state again shortly to say *updated to …* at this start. Only local stats."""
+    try:
+        return not os.path.exists(message_path()) and time.time() - os.path.getmtime(_helper_dir()) < HELPER_WAIT * 3
+    except OSError:
+        return False
+
+
+def _wait_for_message() -> None:
+    """The helper starts this version first and writes last-update.json a few seconds later: while its fresh copies
+    are there without a message, wait for it (so .old and the helper go at this start, not the next)."""
+    h = _helper_dir()
+    t_end = time.monotonic() + HELPER_WAIT
+    while time.monotonic() < t_end:
+        try:
+            if os.path.exists(message_path()) or time.time() - os.path.getmtime(h) > HELPER_AGE:
+                return
+        except OSError:                 # no helper folder: no update just ran
+            return
+        time.sleep(0.5)
+
+
+def cleanup_downloads(now: Optional[float] = None) -> None:
+    """Only inside ~/.signalviewer/updates/: the fetched packages of versions not newer than this one (a package of a
+    newer version waits to be applied and stays), `.part` files older than a day, and the helper's copies once the
+    helper is done (its message is there, or the copies are old). last-update.json stays until it is dismissed."""
+    root = os.path.realpath(updates_dir())
+    now = time.time() if now is None else now
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return
+
+    def remove(p: str) -> None:
+        log.info("removing the old update files %s", p)
+        if os.path.isdir(p):
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+    for n in names:
+        p = os.path.join(root, n)
+        if os.path.islink(p) or os.path.dirname(os.path.realpath(p)) != root:
+            continue                    # never anything outside the updates folder
+        try:
+            if n == "helper" and os.path.isdir(p):
+                if os.path.exists(message_path()) or now - os.path.getmtime(p) > HELPER_AGE:
+                    remove(p)
+                continue
+            if not os.path.isdir(p) or version_tuple(n) is None or n != n.strip():
+                continue
+            with _lock:
+                waiting = n in _fetched
+            if not waiting and not newer(n, __version__):
+                remove(p)
+                continue
+            for f in os.listdir(p):     # a newer version's folder: only its abandoned partial copies
+                fp = os.path.join(p, f)
+                if f.endswith(".part") and os.path.isfile(fp) and not os.path.islink(fp) \
+                        and now - os.path.getmtime(fp) > PART_AGE:
+                    remove(fp)
+        except OSError:
+            log.info("old update files in %s could not be checked", p, exc_info=True)
+
+
+def _after_start() -> None:
+    """The background work of the first state call: wait for a just-finished update's message, remove the previous
+    version's folder and the old downloads."""
+    try:
+        _work_out_admin()
+        _wait_for_message()
+        if install_kind() in ("windows-x64-portable", "linux-x64-portable", "macos-arm64-portable"):
+            cleanup_old()
+        cleanup_downloads()
+    except Exception:                   # housekeeping: never in the way of the app
+        log.warning("the updates cleanup failed", exc_info=True)
+
+
 def _start_cleanup() -> None:
     global _cleanup_started
     with _lock:
         if _cleanup_started:
             return
         _cleanup_started = True
-    if install_kind() in ("windows-x64-portable", "linux-x64-portable", "macos-arm64-portable"):
-        threading.Thread(target=cleanup_old, daemon=True, name="updates-cleanup").start()
+    threading.Thread(target=_after_start, daemon=True, name="updates-cleanup").start()
 
 
 # ------------------------------------------------------------------ state
@@ -386,7 +479,13 @@ def _public(o: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     if not o:
         return None
     keys = ("version", "source", "file", "size", "required", "notes", "pipCommand", "skipped")
-    return {k: o.get(k) for k in keys}
+    out = {k: o.get(k) for k in keys}
+    admin = bool(_needs_admin) and not o.get("pipCommand")      # one read of a global (callers may hold _lock)
+    # UPp: an install this user cannot update (for all users, in Program Files) says so at the offer, with the file
+    # to run by hand: the folder's copy, or the release page online
+    out["needsAdmin"] = admin
+    out["adminPath"] = (o.get("path") or o.get("notes") or None) if admin else None
+    return out
 
 
 def state() -> Dict[str, Any]:
@@ -408,9 +507,9 @@ def state() -> Dict[str, Any]:
             "onlineAllowed": online,
             "onlineReason": "offlineForced" if offline_forced() else ("" if online else "offlineOnly"),
             "noUpdates": bool(reason), "noUpdatesReason": reason, "offer": offer, "skipped": _skipped(),
-            "message": read_message(),
+            "message": read_message(), "updating": helper_finishing(),
             "lastCheck": _num(last),
-            "folderProblem": problem if problem in PROBLEMS else None}
+            "folderProblem": problem if problem in PROBLEMS and _kept_is_current() else None}
 
 
 def _num(v: Any) -> Optional[float]:
@@ -433,6 +532,8 @@ def _restore() -> None:
     o = prefs.ui_settings().get("updatesLastOffer")
     if not isinstance(o, dict) or o.get("kind") != install_kind() or o.get("source") not in ("folder", "online"):
         return
+    if not _kept_is_current():
+        return
     v = o.get("version")
     if not isinstance(v, str) or not newer(v, __version__) or v == _skipped() or not isinstance(o.get("file"), str):
         return
@@ -447,10 +548,22 @@ def _restore() -> None:
             _last, _why = o, {"folder": "cached", "online": "cached"}
 
 
+def _checked_for() -> str:
+    """What the kept result was found for: the mode and the folder (a lab's settings.json can change them without
+    POST /settings - a moved share must not inherit the old one's offer or back-off)."""
+    st = settings()
+    return "%s|%s" % (st["mode"], st["folder"])
+
+
+def _kept_is_current() -> bool:
+    v = prefs.ui_settings().get("updatesLastFor")
+    return not isinstance(v, str) or v == _checked_for()        # absent (older files): taken as current
+
+
 def _auto_due(now: Optional[float] = None) -> bool:
     ui = prefs.ui_settings()
     last = _num(ui.get("updatesLastCheck"))
-    if last is None:
+    if last is None or not _kept_is_current():
         return True
     fails = _num(ui.get("updatesFolderFails")) or 0
     now = time.time() if now is None else now
@@ -469,10 +582,12 @@ def _problem(why: str) -> Optional[str]:
     return None
 
 
-def _keep(best: Optional[Dict[str, Any]], why: Dict[str, str], kind: str) -> None:
+def _keep(best: Optional[Dict[str, Any]], why: Dict[str, str], kind: str, st: Dict[str, Any]) -> None:
     """The scan's time and result, and the folder's failures in a row (missing / unreachable; a success resets)."""
     problem = _problem(why["folder"])
-    fails = int(_num(prefs.ui_settings().get("updatesFolderFails")) or 0)
+    ui = prefs.ui_settings()
+    same = ui.get("updatesLastFor") in (None, "%s|%s" % (st["mode"], st["folder"]))
+    fails = int(_num(ui.get("updatesFolderFails")) or 0) if same else 0
     fails = fails + 1 if problem in ("missing", "unreachable") else 0
     kept = None
     if best is not None:
@@ -480,7 +595,8 @@ def _keep(best: Optional[Dict[str, Any]], why: Dict[str, str], kind: str) -> Non
         kept["kind"] = kind
     try:
         prefs.update_ui_settings({"updatesLastCheck": time.time(), "updatesLastOffer": kept,
-                                  "updatesFolderFails": fails or None, "updatesFolderProblem": problem})
+                                  "updatesFolderFails": fails or None, "updatesFolderProblem": problem,
+                                  "updatesLastFor": "%s|%s" % (st["mode"], st["folder"])})
     except (OSError, ValueError):
         log.warning("the updates check's result could not be saved", exc_info=True)
 
@@ -686,6 +802,7 @@ def _auto_scan() -> None:
     wait = _STARTED + _delay() - time.monotonic()
     if wait > 0:
         time.sleep(wait)                # the start itself has no extra disk or network work
+    _work_out_admin()
     if _gate() is None:
         _scan(False)
 
@@ -697,6 +814,8 @@ def _scan(manual: bool) -> Dict[str, Any]:
     kind = install_kind()
     if not _suggested_known:
         _refresh_suggested()
+    with _lock:
+        gen = _gen
     st = settings()
     why = {"folder": "", "online": ""}
     want_online = st["mode"] == "folder+online"
@@ -738,9 +857,16 @@ def _scan(manual: bool) -> Dict[str, Any]:
     if best is not None:
         best["pipCommand"] = pip_command() if kind == "pip" else None
         best["skipped"] = best["version"] == _skipped()
+    now_st = settings()                 # (takes _lock itself)
     with _lock:
-        _last, _why = best, dict(why)
-    _keep(best, why, kind)
+        # the folder or the mode changed while this scan ran: its result is the old folder's - not kept, not counted
+        stale = gen != _gen or now_st != st
+        if not stale:
+            _last, _why = best, dict(why)
+            _keep(best, why, kind, st)
+    if stale:
+        log.info("updates check: the folder or the mode changed meanwhile - this result is dropped")
+        return {"offer": None, "why": {"folder": "settings changed", "online": "settings changed"}}
     if best is None or (best["skipped"] and not manual):
         return {"offer": None, "why": why}
     return {"offer": _public(best), "why": why}
@@ -786,17 +912,76 @@ def _pretended() -> bool:
     return bool(os.environ.get("SV_UPDATES_KIND", "").strip())
 
 
+def _update_target(kind: str) -> str:
+    """The folder the update writes to: the installer's own folder; a portable folder's parent (.new / .old beside it)."""
+    d = app_dir(kind)
+    return d if kind == "windows-x64-installer" else os.path.dirname(d.rstrip("\\/"))
+
+
+def _cannot_write(kind: str) -> bool:
+    import app.update_helper as update_helper
+    target = _update_target(kind)
+    return os.path.isdir(target) and not update_helper.writable(target)
+
+
+def needs_admin_now() -> bool:
+    """Can this install NOT update itself (its folder is not writable for this user)? Writes a probe file into the
+    app's folder: only from a background thread (the first state's cleanup, the automatic check), never on a request.
+    SV_UPDATES_NEEDS_ADMIN=1 pretends it (tests)."""
+    kind = install_kind()
+    if kind not in NAMES:
+        return False
+    if os.environ.get("SV_UPDATES_NEEDS_ADMIN", "").strip() == "1":
+        return True
+    return not _pretended() and _cannot_write(kind)
+
+
+def _work_out_admin() -> None:
+    global _needs_admin
+    if _needs_admin is not None:
+        return
+    try:
+        v = needs_admin_now()
+    except Exception:                   # unknown: the check at Update now still says it
+        log.warning("whether the app's folder is writable could not be found", exc_info=True)
+        v = False
+    with _lock:
+        _needs_admin = v
+    if v:
+        log.info("the app's folder is not writable for this user: an update is offered to be run by hand")
+
+
 def _check_writable(kind: str, o: Dict[str, Any]) -> None:
     """Before anything is copied: an app folder this user cannot write to (an install for all users in Program Files)
-    cannot be updated by the app - said now, with what to do, rather than after the copy."""
+    cannot be updated by the app - said now, with what to do, rather than after the copy (the offer says it already
+    when needsAdmin was worked out; this stays the safety net)."""
     if kind not in NAMES or _pretended():
         return
     import app.update_helper as update_helper
-    d = app_dir(kind)
-    target = d if kind == "windows-x64-installer" else os.path.dirname(d.rstrip("\\/"))
+    target = _update_target(kind)
     if os.path.isdir(target) and not update_helper.writable(target):
         where = o.get("path") or (o.get("notes") or "the release page")
         raise UpdatesError(update_helper.cannot_write_message(kind, target, where))
+
+
+def _complete_copy(o: Dict[str, Any], dest: str, report: Callable[[float, str], None]) -> bool:
+    """Is the file fetched before (Update now, then Cancel at the unsaved-work prompt; or the app closed) still the
+    offered one? Its size (a folder's file: also the file's size there now) and, online, its sha256; and it opens."""
+    try:
+        size = os.path.getsize(dest)
+        if size != o["size"] or (o["source"] == "folder" and size != os.path.getsize(o["path"])):
+            return False
+    except (OSError, TypeError):
+        return False
+    report(0.97, "check")
+    if o["source"] == "online":
+        h = hashlib.sha256()
+        with open(dest, "rb") as f:
+            for b in iter(lambda: f.read(CHUNK), b""):
+                h.update(b)
+        if h.hexdigest() != o.get("sha256"):
+            return False
+    return archive_ok(dest)
 
 
 def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
@@ -807,11 +992,22 @@ def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
     os.makedirs(folder, exist_ok=True)
     dest = os.path.join(folder, o["file"])
     part = dest + ".part"
+    if _complete_copy(o, dest, report):
+        log.info("update %s: the copy fetched before is complete, used again (%s)", version, dest)
+        with _lock:
+            _fetched[version] = dest
+        return {"version": version, "path": dest, "size": os.path.getsize(dest)}
     ok = False
     try:
         if o["source"] == "folder":
-            total = os.path.getsize(o["path"])
-            with open(o["path"], "rb") as f:
+            try:
+                total = os.path.getsize(o["path"])
+                f = open(o["path"], "rb")
+            except OSError as e:        # the share is offline, or the file was removed since the check
+                raise UpdatesError("%s could not be read in the updates folder (%s): check that the folder is "
+                                   "reachable and still holds the file, then try again."
+                                   % (o["path"], e.strerror or e)) from None
+            with f:
                 n, _sha = _copy(f.read, part, total, report, "copy")
             if n != total or n != o["size"]:
                 raise UpdatesError("The copy of %s is incomplete (%d of %d bytes): the file in the folder changed "

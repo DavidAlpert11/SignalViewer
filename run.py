@@ -277,7 +277,9 @@ def main():
             lang, theme = splash.look()
             # text_select (owner, 2026-12-08: "copy any text the app shows"): pywebview turns selection off by default -
             # values, names, findings, messages and the report are then selected and copied as in a browser
-            window = webview.create_window("Signal Viewer", html=splash.page(lang, theme), width=1440, height=900,
+            from app.version import __version__
+            # UPp (owner: "the version clearly visible in the app"): also in the window's title
+            window = webview.create_window(f"Signal Viewer {__version__}", html=splash.page(lang, theme), width=1440, height=900,
                                            min_size=(1024, 640), background_color=splash.BACKGROUND[theme or "dark"],
                                            text_select=True)
             # Windows (pywebview 6, WinForms) needs a real .ico; GTK / Qt take a png
