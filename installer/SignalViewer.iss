@@ -32,6 +32,11 @@ ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 ; T54: "Open with" entries for the data files (Explorer refreshes its icons and menus)
 ChangesAssociations=yes
+; UP6: the app's update runs this Setup silently once the app has closed (app/update_helper.py update.ps1): a process
+; still holding a file (a .pyd too) is closed by Setup, never restarted by it - the update script starts the app again
+CloseApplications=yes
+CloseApplicationsFilter=*.exe,*.dll,*.pyd
+RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -50,6 +55,14 @@ Name: "openwith"; Description: "{cm:OpenWith}"
 
 [Files]
 Source: "..\dist\SignalViewer\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; UP6: the folder Setup was run from (a lab's network folder): the app offers it as its updates folder
+; (docs/dev/contracts_up_mr.md §1). The app's own update runs a local copy - that keeps the record as it was.
+[INI]
+Filename: "{app}\install.ini"; Section: "Install"; Key: "Source"; String: "{src}"; Flags: uninsdeletesection; Check: NotTheAppsOwnUpdate
+
+[UninstallDelete]
+Type: files; Name: "{app}\install.ini"
 
 
 ; T54: files opened from Explorer go to the running app (run.py hands them over). "Open with"
@@ -95,3 +108,13 @@ Name: "{autodesktop}\Signal Viewer"; Filename: "{app}\SignalViewer.exe"; Tasks: 
 Filename: "{app}\SignalViewer.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 ; User data (recent files, templates, autosave, cache in %USERPROFILE%\.signalviewer) is kept on uninstall.
+
+[Code]
+// UP6: the app copies an update to %USERPROFILE%\.signalviewer\updates\<version>\ and runs it from there
+function NotTheAppsOwnUpdate(): Boolean;
+var
+  Local: String;
+begin
+  Local := Lowercase(AddBackslash(ExpandConstant('{%USERPROFILE}')) + '.signalviewer\updates\');
+  Result := Pos(Local, Lowercase(AddBackslash(ExpandConstant('{src}')))) <> 1;
+end;
