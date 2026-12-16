@@ -43,12 +43,13 @@ import numpy as np
 from app.store import Store
 from svcore.analysis import align_to
 from svcore.naming import resolve_signal_name
+from svcore.palette import TRACE_COLORS
 
 from .push_client import show
 
 __all__ = ["load", "Recording", "show", "Comparison", "compare_objects", "similar", "compare_signals", "map_image", "map_html", "scene_image", "scene_html", "report"]
 
-_COLORS = ["#e5677a", "#3d8bfd", "#2fbf9f", "#9b7bff", "#f07b3f", "#4fc3e8", "#d4a72c", "#8bc34a"]
+_COLORS = list(TRACE_COLORS)     # MR1: the app's palette (svcore/palette.py)
 
 
 class Recording:

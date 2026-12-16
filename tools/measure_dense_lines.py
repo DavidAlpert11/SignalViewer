@@ -22,7 +22,7 @@ const W = 1600, H = 500, N = 3200, LINES = 4;
 const xs = Array.from({length: N}, (_, i) => i / 2);
 const lines = Array.from({length: LINES}, (_, l) => xs.map((x, i) =>
   H / 2 + Math.sin(x / 90 + l) * 120 + (i %% 2 ? 1 : -1) * (25 + 20 * Math.sin(x / 13 + l * 3))));
-const COLORS = ['#0072B2', '#D55E00', '#009E73', '#CC79A7'];
+const COLORS = ['#1F6FC5', '#D55E00', '#00936B', '#8E5CD9'];   // the app's palette (store/model.ts)
 const ctx = document.getElementById('c').getContext('2d');
 function stroke(w, dash) {
   for (let l = 0; l < LINES; l++) { const ys = lines[l], p = new Path2D(); p.moveTo(xs[0], ys[0]);

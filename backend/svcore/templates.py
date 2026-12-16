@@ -18,8 +18,10 @@ import os
 import re
 from typing import Dict, List, Optional, Set
 
+from svcore.palette import TRACE_COLORS
+
 ALL = "*all"                     # slot binding: every open file that has the signal
-PALETTE = ["#3D8BFD", "#F2A93B", "#4CC38A", "#E5534B", "#B083F0", "#39C5CF", "#F778BA", "#8B949E"]
+PALETTE = list(TRACE_COLORS)     # MR1: the app's palette (svcore/palette.py)
 
 _BUILTIN = None
 
