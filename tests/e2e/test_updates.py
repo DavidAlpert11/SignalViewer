@@ -35,7 +35,7 @@ def _free_port():
         return s.getsockname()[1]
 
 
-def _start(tmp_path, browser, home_files=None, lang="en-US", **extra_env):
+def _start(tmp_path, browser, home_files=None, lang="en-US", setup=None, **extra_env):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     for rel, text in (home_files or {}).items():
@@ -57,6 +57,8 @@ def _start(tmp_path, browser, home_files=None, lang="en-US", **extra_env):
             except Exception:
                 time.sleep(0.25)
         ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale=lang)
+        if setup:
+            setup(ctx)                                 # init scripts / routes before the page loads
         pg = ctx.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
@@ -127,7 +129,7 @@ def test_the_question_default_prefilled_and_not_asked_twice(installed):
     # not asked again at the next start
     pg.reload()
     pg.wait_for_selector(".app")
-    pg.wait_for_function("window.__sv.state().upgVersion !== ''", timeout=15000)
+    pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
     pg.wait_for_timeout(1500)
     assert pg.locator(".dialog.upg-ask").count() == 0
 
@@ -161,7 +163,7 @@ def test_a_folder_problem_is_said_calmly_in_settings_only(tmp_path, browser):
     gone = str(tmp_path / "no-such-folder")
     files = {".signalviewer/ui_settings.json": json.dumps({"updatesMode": "folder", "updatesFolder": gone, "updatesAsked": True})}
     for pg in _start(tmp_path, browser, home_files=files, **_env(gone)):
-        pg.wait_for_function("window.__sv.state().upgVersion !== ''", timeout=15000)
+        pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
         pg.wait_for_timeout(12000)                                     # the start's check and its one re-read
         assert pg.locator(".upg-notice").count() == 0 and pg.locator(".toast").count() == 0   # nothing pops up at start
         pg.locator(".topbar .app-version").click()
@@ -175,7 +177,7 @@ def test_a_folder_problem_is_said_calmly_in_settings_only(tmp_path, browser):
 
 def test_no_updates_env_asks_nothing(tmp_path, browser):
     for pg in _start(tmp_path, browser, **_env(_folder(tmp_path, SETUP), SV_NO_UPDATES="1")):
-        pg.wait_for_function("window.__sv.state().upgVersion !== ''", timeout=15000)
+        pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
         pg.wait_for_timeout(2500)
         assert pg.locator(".dialog.upg-ask").count() == 0 and pg.locator(".upg-notice").count() == 0
         assert _state(pg)["noUpdates"] is True
@@ -196,7 +198,7 @@ def test_offline_shows_online_disabled_with_the_reason(tmp_path, browser):
 def test_a_source_checkout_never_asks(tmp_path, browser):
     """What every other e2e file relies on: run.py from the checkout has no question and no check."""
     for pg in _start(tmp_path, browser):
-        pg.wait_for_function("window.__sv.state().upgVersion !== ''", timeout=15000)
+        pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
         s = _state(pg)
         assert s["kind"] == "source" and s["noUpdates"] is True and s["noUpdatesReason"] == "source"
         pg.wait_for_timeout(2500)
@@ -205,16 +207,65 @@ def test_a_source_checkout_never_asks(tmp_path, browser):
 
 # ---------------------------------------------------------------- UP3b: the version in the window
 
+# UPp: what the top row holds the moment it is first put on the page (before the updates state can have come)
+FIRST_PAINT = """
+window.__firstTop = null;
+new MutationObserver((_, obs) => {
+  const top = document.querySelector('.topbar');
+  if (!top) return;
+  const chip = top.querySelector('button.app-version');
+  const area = top.querySelector('.areas .area-btn, .area-name');
+  window.__firstTop = { chip: chip ? chip.textContent : null };
+  obs.disconnect();
+}).observe(document, { childList: true, subtree: true });
+"""
+
+
 @pytest.mark.parametrize("lang", ["en-US", "he-IL"])
 def test_the_version_is_on_screen_and_is_the_servers(tmp_path, browser, lang):
-    for pg in _start(tmp_path, browser, lang=lang):
-        chip = pg.locator(".topbar .app-version")
+    held, let_go = [], []
+
+    def hold(route):
+        if let_go:
+            route.continue_()
+        else:
+            held.append(route)                         # the state held back until the row is measured
+
+    def setup(ctx):
+        ctx.add_init_script(FIRST_PAINT)
+        ctx.route("**/api/updates/state", hold)
+    area_x = "document.querySelector('.topbar .areas .area-btn, .topbar .area-name').getBoundingClientRect().left"
+    for pg in _start(tmp_path, browser, lang=lang, setup=setup):
+        chip = pg.locator(".topbar button.app-version")
         chip.wait_for(timeout=25000)
-        s = _state(pg)
         diag = pg.evaluate("fetch('/api/diagnostics').then(r => r.json())")
+        # UPp: there at the first render with the server's version (written into the page) ...
+        first = pg.evaluate("window.__firstTop")
+        assert first and first["chip"] == f"v{diag['version']}", first
+        # ... and the area buttons do not move when the updates state comes
+        x0 = pg.evaluate(f"document.fonts.ready.then(() => {area_x})")
+        assert pg.evaluate("window.__sv.state().upgState") is None and held
+        let_go.append(True)
+        for r in held:
+            r.continue_()
+        pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
+        pg.wait_for_timeout(300)
+        assert abs(pg.evaluate(area_x) - x0) < 0.5
+        s = _state(pg)
         assert chip.inner_text().strip() == f"v{s['version']}" == f"v{diag['version']}"
+        assert pg.title() == f"Signal Viewer {s['version']}"
         box = chip.bounding_box()
         assert box and box["width"] > 20 and box["height"] > 10                 # readable, not squeezed away
+        size = lambda sel: float(pg.evaluate(f"parseFloat(getComputedStyle(document.querySelector('{sel}')).fontSize)"))  # noqa: E731
+        assert size(".topbar .app-version") >= size(".topbar .area-btn, .topbar .area-name")   # not smaller than beside it
+        # a narrow window: still whole and on top (not the first thing clipped)
+        for w in (1024, 820):
+            pg.set_viewport_size({"width": w, "height": 700})
+            pg.wait_for_timeout(200)
+            whole = chip.evaluate("e => { const r = e.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); "
+                                  "return r.left >= 0 && r.right <= innerWidth && e.scrollWidth <= e.clientWidth + 1 && !!hit && e.contains(hit); }")
+            assert whole, (lang, w)
+        pg.set_viewport_size({"width": 1440, "height": 900})
         # readable in both themes: its text colour differs from its background
         for theme in ("light", "dark"):
             pg.evaluate(f"window.__sv.setState({{ theme: '{theme}' }})")
@@ -256,7 +307,7 @@ def test_the_notice_later_skip_and_check_now(answered):
     # ... and not at the next start
     pg.reload()
     pg.wait_for_selector(".app")
-    pg.wait_for_function("window.__sv.state().upgVersion !== ''", timeout=15000)
+    pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
     pg.wait_for_timeout(4000)
     assert pg.locator(".upg-notice").count() == 0
 

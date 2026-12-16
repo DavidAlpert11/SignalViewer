@@ -89,6 +89,15 @@ def personalise(index_html: str, lang: str, theme: Optional[str]) -> str:
     return index_html.replace(body(), body(lang, theme), 1)
 
 
+def stamp(index_html: str, version: str) -> str:
+    """UPp: the running version in the page itself - a <meta name="sv-version"> the top row's chip reads at its first
+    render (it then never moves the row), and the window's / tab's title."""
+    import html
+    v = html.escape(version, quote=True)
+    out = index_html.replace("<title>Signal Viewer</title>", f"<title>Signal Viewer {v}</title>", 1)
+    return out.replace("</head>", f'<meta name="sv-version" content="{v}" />\n  </head>', 1)
+
+
 def failed(why: str) -> str:
     """The window's page when the server could not start - said where the splash was, not a blank window."""
     import html

@@ -134,7 +134,9 @@ export default function TopBar() {
 function AppVersion() {
   const t = useT();
   const v = useApp((s) => s.upgVersion);
-  if (!v) return null;
+  // UPp: the server writes the version into the page (store pageVersion), so the chip is here at the first render;
+  // without it (the dev server) a hidden stand-in of the same width keeps the row from moving when it comes
+  if (!v) return <span className="app-version app-version-pending" aria-hidden="true"><bdi dir="ltr">v0.00.0</bdi></span>;
   return (
     <button className="app-version" onClick={openUpdatesSettings} title={t("upgVersionHint", { v })} aria-label={t("upgVersionHint", { v })}>
       <bdi dir="ltr">v{v}</bdi>

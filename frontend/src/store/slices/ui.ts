@@ -8,6 +8,13 @@ import type { AppState } from "../state";
 import { inspectorPref } from "../inspector";
 import { DEFAULT_AREA, type AreaId } from "../../areas";
 
+/** UPp: the version the server wrote into the page (<meta name="sv-version">, backend splash.stamp) - the top row's chip
+ *  is there at the first render at its final size; "" (the dev server) until the updates state comes. */
+export function pageVersion(): string {
+  if (typeof document === "undefined" || typeof document.querySelector !== "function") return "";   // (tests' stand-ins)
+  return document.querySelector('meta[name="sv-version"]')?.getAttribute("content")?.trim() ?? "";
+}
+
 export interface UiSlice {
   theme: "light" | "dark";
   lang: Lang;
@@ -362,7 +369,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   joinHints: [],
   // W3 (UP)
   upgState: null,
-  upgVersion: "",
+  upgVersion: pageVersion(),
   upgAsk: false,
   upgNotice: null,
   highlightRec: {},

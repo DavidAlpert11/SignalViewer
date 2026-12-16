@@ -129,6 +129,16 @@ def test_the_served_page_has_the_users_splash(monkeypatch):
     monkeypatch.setattr(prefs, "ui_settings", lambda: {"lang": "he", "theme": "light"})
     html = TestClient(main.app).get("/").text
     assert splash.body("he", "light") in html
+    from app.version import __version__
+    assert f'<meta name="sv-version" content="{__version__}"' in html and f"<title>Signal Viewer {__version__}</title>" in html
+
+
+def test_the_page_carries_the_version():
+    """UPp: the top row's version chip reads it at the first render (no wait for /api/updates/state)."""
+    page = open(os.path.join(ROOT, "frontend", "index.html"), encoding="utf-8").read()
+    out = splash.stamp(page, "1.58.0")
+    assert out.count('<meta name="sv-version" content="1.58.0" />') == 1 and "<title>Signal Viewer 1.58.0</title>" in out
+    assert out.index("sv-version") < out.index("</head>")
 
 
 def test_a_server_that_does_not_start_is_said_in_the_window(monkeypatch):
