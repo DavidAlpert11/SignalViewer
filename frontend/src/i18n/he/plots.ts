@@ -304,4 +304,6 @@ export const he: typeof en = {
   lyRemoveRecLines: "הסרת הקווים של",
   // LY4
   ly4NewPlot: "גרף חדש (לצד הזה)",
+  ly4ShowAllPlot: "הצגת הכל - הגרף הזה",
+  ly4ShowAllLinked: "הצגת הכל - כל הגרפים עם ציר הזמן המקושר",
 };

@@ -42,3 +42,20 @@ test("LY4.1 Copy to + New plot keeps the line; a full row of columns goes below;
   expect(actions.lineToNewPlot(idOf("P0"), "a/x")).toBe(false);
   expect(tab().plots.length).toBe(9);
 });
+
+/* ---- 2: Show all for one plot ------------------------------------------------------------------- */
+
+test("LY4.2 Show all on one plot: only its zoom goes when its X is not linked; linked - the tab's together", () => {
+  grid(1, 2, [plotOf("P", ["a/x"]), plotOf("Q", ["a/y"])], { linkX: false });
+  const [p, q] = [idOf("P"), idOf("Q")];
+  useApp.setState({ ranges: { [p]: [1, 2], [q]: [3, 4] }, yRanges: { [p]: [0, 1], [q]: [0, 2] } });
+  actions.resetPlotZoom(p);
+  expect(useApp.getState().ranges).toEqual({ [q]: [3, 4] });
+  expect(useApp.getState().yRanges).toEqual({ [q]: [0, 2] });
+  grid(1, 2, [plotOf("P", ["a/x"]), plotOf("Q", ["a/y"])], { linkX: true });
+  const t = tab();
+  useApp.setState({ ranges: { [t.id]: [1, 2] }, yRanges: { [idOf("Q")]: [0, 2] } });
+  actions.resetPlotZoom(idOf("P"));
+  expect(useApp.getState().ranges).toEqual({});
+  expect(useApp.getState().yRanges).toEqual({});
+});

@@ -382,7 +382,8 @@ export default function PlotView({ tab, plot, index, active }: Props) {
       } },
       { label: "", run: () => {}, sep: true },
       { label: t("ctxZoomBack"), run: () => actions.zoomBack(), disabled: !(st.zoomHistory[key] ?? []).length },
-      { label: t("ctxShowAll"), run: () => actions.resetZoom() },
+      // LY4: this plot only, unless its X is linked to the others (then they reset together - the item says so)
+      { label: tb.linkX && tb.plots.length > 1 ? t("ly4ShowAllLinked") : t("ly4ShowAllPlot"), run: () => actions.resetPlotZoom(plot.id) },
       { label: "", run: () => {}, sep: true },
     ] : [];
     // a right-click on a state lane: that lane's menu first (where it is shown, remove it)

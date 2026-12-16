@@ -304,4 +304,6 @@ export const en = {
   lyRemoveRecLines: "Remove the lines of",
   // LY4 (audit, 2026-12-16): the everyday actions on recordings, lines and plots
   ly4NewPlot: "New plot (beside this one)",
+  ly4ShowAllPlot: "Show all - this plot",
+  ly4ShowAllLinked: "Show all - every plot with the linked time axis",
 };

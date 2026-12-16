@@ -200,6 +200,22 @@ export const viewActions = {
     tab.plots.forEach((p) => { delete ys[p.id]; });
     useApp.setState({ ranges: next, yRanges: ys });
   },
+  /** LY4 (audit): *Show all* for one plot (its right-click) - its X and Y back to everything (or its own limits); a plot
+   *  whose X is linked to the tab's (one window for all) resets them together, as R does. R / the Reset button: resetZoom. */
+  resetPlotZoom(plotId: string) {
+    const st = useApp.getState();
+    const tab = st.ws.tabs.find((t) => t.plots.some((p) => p.id === plotId));
+    const plot = tab?.plots.find((p) => p.id === plotId);
+    if (!tab || !plot) return;
+    if (tab.linkX && tab.plots.length > 1) { viewActions.resetZoom(); return; }
+    const next = { ...st.ranges };
+    delete next[plot.id];
+    if (plot.xlim) next[plot.id] = plot.xlim;
+    const ys = { ...st.yRanges };
+    delete ys[plot.id];
+    if (tab.linkY) delete ys[`${tab.id}:y`];
+    useApp.setState({ ranges: next, yRanges: ys });
+  },
   toggleCursor() {
     const st = useApp.getState();
     const c = st.cursor;
