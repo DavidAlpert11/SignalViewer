@@ -2,6 +2,22 @@
 
 ## Next – unreleased
 
+- **Measure and find by hand.** The Inspector's statistics fixed and extended (RMS with an offset, 1/dT, *Copy the
+  cursor values*, cursor to the minimum / maximum); *Find ▸* on a line - above / below a value, its rises, falls,
+  every change, missing values, the largest / smallest in view - with `]` / `[` to step; *Go to time…*; a typed
+  T1 / T2 comes into view and jumps enter the zoom history (Backspace goes back). New formula functions `rises`,
+  `falls`, `changes`, `missing`.
+- **Everyday actions on plots and recordings.** A legend line to *+ New plot (beside this one)*; *Show all* for one
+  plot; a double-click on a plot's header maximises it and back; *Clear this file ▸ Its signals out of this tab's
+  plots only*; closing a file says "N lines in M plots were removed" and Undo opens it again; *Show ▸ B instead of
+  A* for a tab or a plot; an eye on a recording's row hides it everywhere; drag a recording's row (or *Move up /
+  Move down*) to choose who is A.
+- **A plot can take a whole row or column** (*Size in the grid*); removing one plot of a 2 × 2 lets its neighbour
+  take the row. Kept in sessions, templates and reports.
+- **Several plots at once.** Ctrl / Shift+click plot headers; the plot menu then removes, clears, moves, styles or
+  resets all of them in one Undo.
+- **Update packages every version can unpack.** The `.7z` packages are made without the filters the app cannot read,
+  the build checks each one, and a file the app cannot read is not offered - Settings says why.
 - **An install for all users updates itself** after Windows asks for an administrator's approval.
 - **If Setup fails half-way, the old version is put back** and starts.
 - **A portable folder in use by someone else** installs the update the next time Signal Viewer starts and the folder is
