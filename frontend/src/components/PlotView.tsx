@@ -8,7 +8,7 @@ import { countRender } from "../perf";
 import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
+import { canAddNextTo, mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
 import { plotHasContent, actions, onTimeAxis, tabBandLanes, fileMark, pickPath, rangeKey, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
 import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
@@ -343,8 +343,17 @@ export default function PlotView({ tab, plot, index, active }: Props) {
       if (plotRecordings().length >= 3) items.push({ label: t("mrcEnvelope"), run: () => actions.setPlotMode(plot.id, "env") });
       return items;
     })(),
+    // LY3: one recording's lines out of this plot (two or more recordings in it); the file's own menu clears them everywhere
+    ...(plotRecordings().length >= 2 ? [{ label: t("lyRemoveRecLines"), run: () => {}, items: listRecordings(runs).filter((r) => plotRecordings().includes(r.id))
+      .map((r): MenuItem => ({ label: `${r.tag} · ${r.label}`, run: () => actions.removeRecordingFromPlot(plot.id, r.runIds) })) }] : []),
     { label: t("clearPlot"), run: () => actions.clearPlot(plot.id), disabled: !plotHasContent(plot) && !plot.xSignal },
     ...(mode === "3d" ? [{ label: t("g3Remove"), run: () => actions.remove3d(plot.id) }] : []),
+    // LY3: an empty plot next to this one (a column / a row more, the others keep their places)
+    { label: t("lyAddPlot"), run: () => {}, items: (["beside", "below"] as const).map((w): MenuItem => ({
+      label: t(w === "beside" ? "lyAddBeside" : "lyAddBelow"), run: () => { actions.addPlotNextTo(plot.id, w); }, disabled: !canAddNextTo(tab, w) })) },
+    // LY1 (owner, 2026-12-16): the plot itself out of the tab - the others keep their places (layout.ts gridWithout)
+    { label: t("lyRemovePlot"), run: () => actions.removePlot(plot.id),
+      disabled: tab.plots.length <= 1 && !plotHasContent(plot) && !plot.xSignal && !plot.title },
   ];
   const openPlotMenu = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();

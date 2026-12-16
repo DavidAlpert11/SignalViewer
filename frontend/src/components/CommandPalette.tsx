@@ -241,6 +241,9 @@ export default function CommandPalette() {
       // TB6: the active plot as a histogram / as contours (its signals stay; the plot's type menu is the other way)
       ...(["hist", "contour"] as const).map((m) => ({ id: `mode-${m}`, label: t(m === "hist" ? "palPlotHist" : "palPlotContour"), group: t("plot"),
         icon: <Icon.Analysis />, run: () => { const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0]; if (p) actions.setPlotMode(p.id, m); } })),
+      // LY1: the active plot out of its tab (its menu's *Remove this plot*)
+      { id: "ly-remove-plot", label: t("lyRemovePlot"), group: t("plot"), icon: <Icon.Layout />,
+        run: () => { const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0]; if (p) actions.removePlot(p.id); } },
     ];
     // another area: its own commands, and what is the same everywhere (areaCommands.ts)
     const area = st().area;

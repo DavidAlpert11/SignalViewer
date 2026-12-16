@@ -569,6 +569,20 @@ export const plotActions = {
       return ws;
     });
   },
+  /** LY3: the lines of one recording (its run ids: a joined recording's members too) out of one plot - one Undo */
+  removeRecordingFromPlot(plotId: string, runIds: string[]) {
+    const goes = (sig: string) => runIds.some((r) => sig.startsWith(`${r}/`));
+    useApp.getState().commit((ws) => {
+      ws.tabs.forEach((t) => t.plots.forEach((p) => {
+        if (p.id !== plotId) return;
+        p.signals = p.signals.filter((s) => !goes(s.sig));
+        recolor(ws, p);
+      }));
+      return ws;
+    });
+    const sel = useApp.getState().selected;
+    if (sel && sel.plotId === plotId && goes(sel.sig)) useApp.setState({ selected: null });
+  },
   /** Empty the plots of this tab (files stay open). Undoable - the toast says so and offers it,
    *  which is what tells it apart from "Clear everything" in the TopBar. */
   clearAllPlots() {

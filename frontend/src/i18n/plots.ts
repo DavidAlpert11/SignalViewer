@@ -294,4 +294,12 @@ export const en = {
   mrcHighlight: "Highlight one recording",
   mrcHighlightNone: "None - every recording in its colour",
   mrcEnvelope: "Envelope of the recordings",
+  // LY (owner, 2026-12-16): remove a plot; the layout keeps every plot where it was
+  lyRemovePlot: "Remove this plot",
+  lyPlotRemoved: "Plot removed",
+  lyLayoutDrops: "{n} plots with signals have no place in this layout - they would be removed (Undo brings them back)",
+  lyAddPlot: "Add an empty plot",
+  lyAddBeside: "Beside it (a new column)",
+  lyAddBelow: "Below it (a new row)",
+  lyRemoveRecLines: "Remove the lines of",
 };
