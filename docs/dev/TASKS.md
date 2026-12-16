@@ -30,6 +30,8 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
+| **UP - the app finds a newer version and updates itself (owner, 2026-12-16)** | IN PROGRESS - manager session, workstreams W1-W3 (+ W9 docs); spec: `docs/dev/RUN_UP_MR.md` part B, contracts: `docs/dev/contracts_up_mr.md` | UP1 - UP9 (ROADMAP); merged workstreams: none yet |
+| **MR - several recordings open: colours, which recording, quick operations (owner, 2026-12-16)** | IN PROGRESS - manager session, workstreams W4-W8 (+ W9 docs); spec: `docs/dev/RUN_UP_MR.md` part C | MR1 - MR11 (ROADMAP); merged workstreams: none yet |
 | **REL 1.57.0** | PREPARED 2026-12-16 (RG12): versions in every file, CHANGELOG `## 1.57.0` with highlights, README (en + he) / features / limitations / examples / install reviewed, validation page, the new example's card picture, mkdocs --strict; quick_check all green; the whole e2e suite (Log) and ci by `[ci]` (green on 885c0a5: frontend, backend 3.9 / 3.12, e2e) | the owner tags `v1.57.0` |
 | **RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16)** | DONE 2026-12-16 - RG1 - RG12 (ROADMAP); spec in Open specs | pictures of the README not refreshed (the report's scene 64 still true); the in-app preview does not fold (RP2: the page being written stays open) |
 | **REL 1.56.1** | PREPARED 2026-12-15 (owner: "yes" to a patch release for SK): versions in every file, CHANGELOG `## 1.56.1` with highlights, features / limitations / install reviewed (README unchanged: nothing there about speed), validation page, mkdocs --strict; the whole e2e suite (Log) and ci by `[ci]` | the owner tags `v1.56.1` |
@@ -131,6 +133,25 @@ review: see the Log line of 2026-12-13 "Session D".
     `backend/app/routes/sweeps_common.py` `_fixture` / `FIXTURES` have no caller.
 
 ## Open specs
+
+### UP + MR - updates, and several recordings (owner, 2026-12-16) - SPECS, BEING BUILT (one manager session, parallel workers)
+
+Both specs, the manager's instructions and the working mode of this round are one file: **`docs/dev/RUN_UP_MR.md`**
+(part A the manager, part B SPEC UP, part C SPEC MR). The contracts the workstreams share: `docs/dev/contracts_up_mr.md`.
+Working mode (it overrides CLAUDE.md / `sv-flow` for this round): parallel workers in their own worktrees and branches,
+only fast checks in the middle, the manager merges to main and keeps CHANGELOG / ROADMAP / TASKS, the full checks once
+at the end, then release 1.58.0 prepared (the owner tags).
+
+**Added by the owner while the round started (2026-12-16): "the version number (the tag) must be clearly shown in the
+app itself"** - part **UP3b**, with W3: the version visible in the window without opening a dialog (where: W3 checks
+what shows it today and extends that - one place), and in Settings ▸ Updates / Help ▸ About.
+
+**Where the manager is** (kept current - a new manager session continues from here):
+- Stage 0 (contracts, bookkeeping): in progress.
+- Workstreams: W1 updates backend (UP1, UP2), W2 packaging (UP5 - UP7), W3 updates UI (UP3, UP3b, UP4), W4 colours and
+  width (MR1 - MR4), W5 strips and joining (MR5, MR6), W6 What changed (MR7), W7 Which recordings (MR8), W8 ƒ and quick
+  operations (MR9, MR10), W9 docs (UP8, MR11) - none started yet.
+- Open questions for the owner: none yet (collected for the final summary).
 
 ### RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16) - SPEC, DONE (1.57.0)
 
@@ -924,6 +945,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-16 UP / MR stage 0: the run file `docs/dev/RUN_UP_MR.md` (the manager, both specs), the rows in Current state, ROADMAP UP1 - UP9 and MR1 - MR11, the owner's addition UP3b (the version shown in the app).
 - 2026-12-16 RG12 release 1.57.0 prepared: versions (build.bat, version.py, CITATION.cff, the installer's two files, server.json, install.md), CHANGELOG highlights, validation page (32 of 32), mkdocs --strict. The whole e2e suite one file at a time: 818 passed, 7 failed, 1 skipped - test_chain 1 (the bridge example's two recordings now get RG8's per-flight layout: the test follows it), test_welcome_cards 6 (RG4's example not counted - 20 cards, its card picture made with `make_readme_media.py --only examples`; and a real bug: a perfect clock's intervals (20 ms ± 3e-12) broke `plotgrid.histograms` - one bin around it now, test_plotgrid / test_report_messages); both files re-run alone: 4 / 44 passed.
 - 2026-12-16 RG12 quick_check all green (tsc, oxlint, Vitest 534, pytest 2623 + 20 skipped, mypy). e2e test_join_recordings found two bugs, fixed forward: the offer's Join of three sets was three Undo steps (`recGroups.joinAll`: one), and `readyReports` sent only part of the choice - the flights ticked and (since TM4) the map's profile never reached the server. The example page `docs/examples/gnc-split(.he).md`, the example counts (20), README (en + he), limitations.
 - 2026-12-16 RG12 (part) quick_check found RG4's example missing from the demo guide and the examples' menu test (Vitest 3 failed): the gncSplit demo line (join the scenarios, then Flight end to end; en + he) and the menu's order fixed forward. New e2e `tests/e2e/test_join_recordings.py`.

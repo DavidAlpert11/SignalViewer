@@ -3231,3 +3231,28 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] RG10 (2026-12-16) `reportparts_sweep._table` by the question's shape: the verdict in words; `plain` - the best N (`| top N`, default 5; none holds: the nearest misses) with each condition's margin `+x (+y %)` of its limit; `pareto` (objectives >= 2: `#pareto` that hold, every objective's value, `#knee` ★); `options_best` (`options.answer_tree` per leaf: best set, goal, worst normalised margin, price; the best leaf ★); working assumptions -> the Across part under *If another assumption is chosen*; then *The details* (counts, the question / process sections, figures, the long best table, provenance) one level down - folded. `| table`: the counts and the long table, no figures. Test `test_report_sweep_part.py`.
 - [x] RG11 (2026-12-16) `heavy(..., lane="report")` (`app/common.py LANES`: plots 2-4, report 1) for the preview, the scan, the LaTeX build / preview, the Confluence page; the old panel's preview too. `tools/report_speed.py` (each part timed, the document; `--responsive`: /api/data while the three-flight report is made). Numbers in `docs/dev/REPORTS.md` *Speed*. Test `test_concurrency.py::test_a_report_never_holds_a_plots_slot`.
 - [x] RG12 (2026-12-16) Release 1.57.0 prepared (the owner tags): quick_check; e2e `tests/e2e/test_join_recordings.py` (the offer, Join as one Undo, Undo / Redo, the autosave restores them; Flight end to end with two of three flights ticked) - it found two bugs fixed forward (`recGroups.joinAll`; `readyReports` sent neither the flights nor the map's profile); the whole e2e suite (Log); the gncSplit demo line, card picture and page; a perfect clock's histogram (`plotgrid.histograms`).
+
+## UP - the app finds a newer version and updates itself (owner, 2026-12-16; spec `docs/dev/RUN_UP_MR.md` part B)
+- [ ] UP1 Backend module: install kind, version from a file name, version compare, the folder scan with the "complete" test, `latest.json`, both sources with order, timeouts and gating.
+- [ ] UP2 Routes: state, check, fetch with progress (copy or download), apply.
+- [ ] UP3 The first-start question and Settings ▸ Updates (+ Help / Ctrl+K *Check for updates*).
+- [ ] UP3b The version number clearly shown in the app itself (owner, 2026-12-16).
+- [ ] UP4 The notice at start (Update now / Later / Skip / required).
+- [ ] UP5 The helper for the portable kinds, with rollback; `build.yml` runs a real update on Windows, Linux and macOS.
+- [ ] UP6 The Windows installer: the `{src}` record, a silent upgrade over the running app.
+- [ ] UP7 The release side: `build.yml` writes and attaches `latest.json`; skill `sv-release` gets the owner's routine.
+- [ ] UP8 Docs: install (Updates), the lab section, limitations, README (en + he), the Hebrew guide.
+- [ ] UP9 (manager) The whole e2e suite, `[ci]`, the build workflow, the Hebrew summary.
+
+## MR - several recordings open: colours, which recording, quick operations (owner, 2026-12-16; spec `docs/dev/RUN_UP_MR.md` part C)
+- [ ] MR1 Colours by the signal's name (the map in the workspace, old sessions unchanged) and the fixed recording order.
+- [ ] MR2 Two or more recordings: colour by recording + style by signal, setpoints dashed, the switch with its notice and Undo, every caller on the one function.
+- [ ] MR3 Many recordings: the repeat rule and *Highlight one recording*.
+- [ ] MR4 Line width 2 and the dense-line fast path (measured).
+- [ ] MR5 Several state rows at once in both strips, numeric phases, a reason when refused.
+- [ ] MR6 Joining made visible (multi-select right-click, the chip, parts under it, the guide section).
+- [ ] MR7 *What changed?*: choose the recording, no other rows by default, *Compare with ▾*, the header, the *Join* hint.
+- [ ] MR8 *Which recordings?* for every automation.
+- [ ] MR9 ƒ in the legend: badge, the change's submenu, back to the original, derived edit / delete; the same items in the file list and the Inspector.
+- [ ] MR10 Quick operations for two / three+ signals and across recordings.
+- [ ] MR11 Docs (features, the guide en + he), the README's pictures; the whole e2e suite, `[ci]`, the Hebrew summary.
