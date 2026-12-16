@@ -264,6 +264,17 @@ export function recordingLook(plot: Plot, runs: RunInfo[], highlight: string | n
   return out.size ? out : null;
 }
 
+/** LY4: the plot as drawn while recordings are hidden (`hidden`: their ids) - their lines and lanes left out, and an X
+ *  axis of theirs too (an X-Y plot of a hidden recording draws nothing). The plot itself when nothing of it is hidden. */
+export function shownPlot(plot: Plot, runs: RunInfo[], hidden: string[]): Plot {
+  if (!hidden.length) return plot;
+  const off = (sig?: string | null) => !!sig && hidden.includes(recordingOf(runs, sig) ?? "");
+  if (!plot.signals.some((s) => off(s.sig)) && !off(plot.xSignal)) return plot;
+  return { ...plot, signals: off(plot.xSignal) ? [] : plot.signals.filter((s) => !off(s.sig)) };
+}
+/** LY4: is the recording of this signal (or run) hidden? */
+export const isHiddenRec = (runs: RunInfo[], hidden: string[], sigOrRun: string) => hidden.length > 0 && hidden.includes(recordingOf(runs, sigOrRun) ?? "");
+
 /** the width a new line gets (MR4: 2); a dense line at this width or less is drawn on the canvas fast path (TimeChart) */
 export const DEFAULT_LINE_WIDTH = 2;
 /** N3: a new line as the Settings say (default width and style) - the one place a PlotSignal is made. */

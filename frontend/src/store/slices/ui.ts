@@ -235,6 +235,9 @@ export interface UiSlice {
   /** W4 (MR3): *Highlight one recording* - per plot id, the recording drawn in its colour and wider, the others thin
    *  and grey. UI only. */
   highlightRec: Record<string, string>;
+  /** LY4 (audit, 2026-12-16): recordings hidden everywhere (their ids) - their lines are not drawn in any plot, strip,
+   *  report or saved picture; their chips are dimmed. UI only: not saved, not a workspace change. */
+  hiddenRecs: string[];
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -377,6 +380,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   upgAsk: false,
   upgNotice: null,
   highlightRec: {},
+  hiddenRecs: [],
 
   set: (p) => set(p),
   toast: (t) => {

@@ -625,4 +625,10 @@ export const en = {
   ly4Closed: "{name} closed: {n} lines in {m} plots were removed",
   ly4ClosedNone: "{name} closed",
   ly4ReopenFailed: "{name} could not be opened again from {path} - open it from Recent files once it is there",
+  ly4HideRec: "Hide everywhere",
+  ly4ShowRec: "Show again",
+  ly4Hidden: "hidden",
+  ly4HiddenHint: "Hidden: its lines are not drawn in any plot or strip, nor in reports and saved pictures (until shown again; not saved). The eye shows it again.",
+  ly4CmdHide: "Hide recording everywhere: {name}",
+  ly4CmdShow: "Show recording again: {name}",
 };

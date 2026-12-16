@@ -24,4 +24,4 @@ export { setInspectorByUser } from "./store/inspector";
 /** Every action, under the names they always had (`actions.addSignal`, `actions.goToTime`...). */
 export const actions = { ...plotActions, ...layoutActions, ...viewActions, ...noteActions, ...placeActions, ...profileActions };
 // W4 (MR): the colour rule's helpers
-export { nameColour, keepsColour, recordingLook, AUTO_STYLES } from "./store/selectors";
+export { nameColour, keepsColour, recordingLook, AUTO_STYLES, shownPlot, isHiddenRec } from "./store/selectors";

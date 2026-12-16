@@ -216,6 +216,11 @@ export const viewActions = {
     if (tab.linkY) delete ys[`${tab.id}:y`];
     useApp.setState({ ranges: next, yRanges: ys });
   },
+  /** LY4: hide / show a recording everywhere (its id) - UI only, not saved, no Undo step */
+  toggleRecHidden(recId: string) {
+    const h = useApp.getState().hiddenRecs;
+    useApp.setState({ hiddenRecs: h.includes(recId) ? h.filter((x) => x !== recId) : [...h, recId] });
+  },
   toggleCursor() {
     const st = useApp.getState();
     const c = st.cursor;

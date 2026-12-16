@@ -121,3 +121,23 @@ test("LY4.6 a line B already shows is not drawn twice; nothing to swap - no Undo
   expect(actions.showRecordingInstead([idOf("P")], "a", "b")).toEqual({ swapped: 0, kept: 0 });
   expect(useApp.getState().past.length).toBe(0);
 });
+
+/* ---- 7: show / hide a recording everywhere --------------------------------------------------- */
+
+test("LY4.7 a hidden recording's lines (and its X axis) are left out of what is drawn; UI only - no Undo step", async () => {
+  const { shownPlot } = await import("./store");
+  const { plotSpec } = await import("./plotSpec");
+  reset([run("a", ["x"]), run("b", ["x"])]);
+  grid(1, 2, [plotOf("P", ["a/x", "b/x"]), { ...plotOf("Q", ["a/x"]), mode: "xy", xSignal: "b/x" }]);
+  const runs = useApp.getState().runs;
+  const [p, q] = tab().plots;
+  expect(shownPlot(p, runs, [])).toBe(p);
+  actions.toggleRecHidden("b");
+  expect(useApp.getState().hiddenRecs).toEqual(["b"]);
+  expect(useApp.getState().past.length).toBe(0);
+  expect(shownPlot(p, runs, ["b"]).signals.map((s) => s.sig)).toEqual(["a/x"]);
+  expect(shownPlot(q, runs, ["b"]).signals).toEqual([]);
+  expect(plotSpec(tab(), p, 0, "Plot {n}").signals.map((s) => s.id)).toEqual(["a/x"]);   // reports / pictures: as on screen
+  actions.toggleRecHidden("b");
+  expect(useApp.getState().hiddenRecs).toEqual([]);
+});

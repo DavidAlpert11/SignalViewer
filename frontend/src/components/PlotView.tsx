@@ -9,7 +9,7 @@ import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { canAddNextTo, mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
-import { plotHasContent, actions, onTimeAxis, tabBandLanes, fileMark, pickPath, rangeKey, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
+import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, tabBandLanes, fileMark, pickPath, rangeKey, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
 import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
 import { exportRange, placesSpec, plotSpec } from "../plotSpec";
@@ -216,6 +216,9 @@ export default function PlotView({ tab, plot, index, active }: Props) {
   const placesOpen = useApp((s) => s.placesPanel === plot.id);
           // P2: objects with no position (chips say so)
   const mode: PlotMode = plot.mode ?? "time";
+  // LY4: the recordings hidden everywhere - their lines are not drawn (the chips stay, dimmed)
+  const hiddenRecs = useApp((s) => s.hiddenRecs);
+  const drawn = useMemo(() => shownPlot(plot, runs, hiddenRecs), [plot, runs, hiddenRecs]);
   const setpoints = setpointsIn(plot.signals);      // U4: drawn dashed (and the legend shows it)
   /* T49 item 12 / F25: the plot's options live in the app's one menu (drawn above everything, so a
      short plot no longer cuts them off); the ⋯ button and a right-click on the plot open them */
@@ -575,7 +578,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             const fileShort = mark && run && !s.label && plot.signals.some((o) => o.sig !== s.sig && bare(o.sig) === bare(s.sig))
               ? shortFileName(run.name) : null;
             return (
-              <span key={s.sig} className={`${side ? "lrow" : "chip"}${sel ? " sel" : ""}`} role={side ? "listitem" : "button"} tabIndex={0} draggable
+              <span key={s.sig} className={`${side ? "lrow" : "chip"}${sel ? " sel" : ""}${isHiddenRec(runs, hiddenRecs, s.sig) ? " rec-hidden" : ""}`} role={side ? "listitem" : "button"} tabIndex={0} draggable
                 onMouseEnter={() => useApp.setState({ legendFocus: { plotId: plot.id, sig: s.sig } })}
                 onMouseLeave={() => { if (useApp.getState().legendFocus?.plotId === plot.id) useApp.setState({ legendFocus: null }); }}
                 title={`${s.label || signalName(runs, s.sig)}${run && run.format !== "derived" && run.path ? `\n${run.path}` : ""}${run?.format === "derived" && gridNote(s.sig, runs, lang) ? `\n${gridNote(s.sig, runs, lang)}` : ""}\n\n${t("chipHint")}`}
@@ -820,25 +823,25 @@ export default function PlotView({ tab, plot, index, active }: Props) {
       <div className="band-slot" />
       <div className={`plot-body${legendAt === "side" ? " with-legend" : ""}`} onContextMenu={onPlotContext}>
         <PlotBoundary label={t("plotFailed")} retry={t("tryAgain")} resetKey={`${mode}|${plot.signals.map((x) => x.sig).join(",")}|${plot.xSignal ?? ""}`}>
-          {mode === "time" && <TimeChart tab={tab} plot={plot} index={index} onLoading={setLoading} />}
-          {mode === "xy" && <XYChart plot={plot} index={index} onLoading={setLoading} emptyText={!plot.xSignal ? t("xyNeedsX") : t("emptyPlot")} />}
+          {mode === "time" && <TimeChart tab={tab} plot={drawn} index={index} onLoading={setLoading} />}
+          {mode === "xy" && <XYChart plot={drawn} index={index} onLoading={setLoading} emptyText={!plot.xSignal ? t("xyNeedsX") : t("emptyPlot")} />}
           {/* P4: the Map is the 3D view (a 2D-era map with objects: From above); flat (GeoChart) only where 3D
               cannot draw, and for a plain lon / lat X-Y without objects */}
           {isMap && !flat && <Suspense fallback={<div className="plot-empty">{t("globeLoading")}</div>}>
-            <Globe3D plot={plot} index={index} onLoading={setLoading} emptyText={t("globeNeedsObject")} onFlat={setFlatWhy} /></Suspense>}
+            <Globe3D plot={drawn} index={index} onLoading={setLoading} emptyText={t("globeNeedsObject")} onFlat={setFlatWhy} /></Suspense>}
           {isMap && flatWhy && <div className="map-flat-note" role="status" title={flatWhy}>{t("mapFlat")}</div>}
           {isMap && placesOpen && <Suspense fallback={null}><PlacesPanel plotId={plot.id} /></Suspense>}
-          {((isMap && flat) || (mode === "geo" && !isMap)) && <Suspense fallback={null}><GeoChart plot={plot} index={index} onLoading={setLoading}
+          {((isMap && flat) || (mode === "geo" && !isMap)) && <Suspense fallback={null}><GeoChart plot={drawn} index={index} onLoading={setLoading}
             emptyText={!plot.xSignal ? t("geoNeedsLon") : t("emptyPlot")} notDegrees={t("geoNotDegrees")} /></Suspense>}
-          {mode === "att" && <Suspense fallback={null}><AttitudeChart plot={plot} onLoading={setLoading} /></Suspense>}
-          {mode === "env" && <EnvelopeChart tab={tab} plot={plot} index={index} onLoading={setLoading} />}
-          {mode === "step" && <StepChart plot={plot} index={index} onLoading={setLoading} />}
-          {mode === "occ" && <OccChart plot={plot} index={index} onLoading={setLoading} />}
-          {mode === "xyz" && <Suspense fallback={null}><XYZChart plot={plot} index={index} onLoading={setLoading} emptyText={t("xyzNeedsThree")} /></Suspense>}
-          {mode === "fft" && <FFTChart plot={plot} index={index} onLoading={setLoading} onPeaks={setPeaks} />}
-          {mode === "hist" && <HistChart plot={plot} index={index} onLoading={setLoading} onStats={setHistStats} />}
-          {mode === "contour" && <ContourChart plot={plot} onLoading={setLoading} emptyText={t("contourNeedsThree")} />}
-          {mode === "spec" && <SpecChart tab={tab} plot={plot} index={index} onLoading={setLoading} />}
+          {mode === "att" && <Suspense fallback={null}><AttitudeChart plot={drawn} onLoading={setLoading} /></Suspense>}
+          {mode === "env" && <EnvelopeChart tab={tab} plot={drawn} index={index} onLoading={setLoading} />}
+          {mode === "step" && <StepChart plot={drawn} index={index} onLoading={setLoading} />}
+          {mode === "occ" && <OccChart plot={drawn} index={index} onLoading={setLoading} />}
+          {mode === "xyz" && <Suspense fallback={null}><XYZChart plot={drawn} index={index} onLoading={setLoading} emptyText={t("xyzNeedsThree")} /></Suspense>}
+          {mode === "fft" && <FFTChart plot={drawn} index={index} onLoading={setLoading} onPeaks={setPeaks} />}
+          {mode === "hist" && <HistChart plot={drawn} index={index} onLoading={setLoading} onStats={setHistStats} />}
+          {mode === "contour" && <ContourChart plot={drawn} onLoading={setLoading} emptyText={t("contourNeedsThree")} />}
+          {mode === "spec" && <SpecChart tab={tab} plot={drawn} index={index} onLoading={setLoading} />}
           {mode === "video" && <Suspense fallback={null}><VideoView plot={plot} /></Suspense>}
         </PlotBoundary>
         {!plot.signals.length && mode !== "xy" && mode !== "geo" && mode !== "3d" && mode !== "att" && mode !== "xyz" && mode !== "contour" && mode !== "video" && (

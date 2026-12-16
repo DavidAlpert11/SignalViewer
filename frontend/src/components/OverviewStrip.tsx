@@ -2,7 +2,7 @@ import { checksFileCounts, flagText as flagWords, useChecksFile } from "./Checks
 import { demoLineUp } from "../demoGuide";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { api, type GlanceValue, type HealthReport, type LimitResult, type RunOverview } from "../api";
-import { actions, activeTab, fileLabel, rangeKey, useApp, type StripRow, type MenuItem } from "../store";
+import { actions, activeTab, fileLabel, isHiddenRec, rangeKey, useApp, type StripRow, type MenuItem } from "../store";
 import { fmtNum, useT, type Lang } from "../i18n";
 import { getPrefValue, setPref } from "../prefs";
 import { openMenu } from "./Overlays";
@@ -144,7 +144,8 @@ export default function OverviewStrip() {
   const setHidden = (v: boolean) => { setPref("overviewOff", v); useApp.setState({ ovHidden: v }); };
   const [hintSeen, setHintSeen] = useState(!!getPrefValue<boolean>("ovHintSeen"));
   const used = () => { if (!hintSeen) { setPref("ovHintSeen", true); setHintSeen(true); } };
-  const files = runs.filter((r) => r.format !== "derived");
+  const hiddenRecs = useApp((s) => s.hiddenRecs);          // LY4: a hidden recording is not the strip's either
+  const files = runs.filter((r) => r.format !== "derived" && !isHiddenRec(runs, hiddenRecs, r.id));
   const tab = activeTab(ws);
   const plot = tab.plots[tab.active];
   const fromPlot = plot?.signals.map((s) => s.sig.slice(0, s.sig.indexOf("/"))).find((rid) => files.some((f) => f.id === rid));

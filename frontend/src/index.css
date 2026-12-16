@@ -475,6 +475,10 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 /* RV3: the row's buttons take room only on hover - hidden they still took the name's room (it shrank to nothing) */
 .run-head .run-acts { display: flex; gap: 2px; flex: none; width: 0; overflow: hidden; }
 .run-head:hover .run-acts, .run-head .run-acts:focus-within { width: auto; overflow: visible; }
+/* LY4: a hidden recording's row keeps its eye in sight (and says "hidden") */
+.run-head.rec-hidden .run-acts { width: auto; overflow: visible; }
+.run-head.rec-hidden .run-name { color: var(--muted); font-style: italic; }
+.run-head .rec-eye.off { color: var(--accent); }
 .sig {
   display: flex; align-items: center; gap: var(--sp-2); width: 100%; height: 26px; padding-inline: 22px 8px;
   border: 0; border-radius: var(--r-s); background: none; text-align: start; cursor: pointer; color: var(--ink);
@@ -510,6 +514,9 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 }   /* CC10: a soft tint, no outline - the outline marks the selected chip only */
 .chip:hover { background: var(--raised); border-color: var(--line); }
 .chip.sel { border-color: var(--ink-strong); background: var(--panel-2); }
+/* LY4: a chip / legend row of a recording hidden everywhere - kept, dimmed (its line is not drawn) */
+.chip.rec-hidden, .lrow.rec-hidden { opacity: .45; }
+.chip.rec-hidden .nm, .lrow.rec-hidden .nm { text-decoration: line-through; text-decoration-color: var(--muted); }
 .chip .sw { width: 10px; height: 3px; border-radius: var(--r-xs); flex: none; }
 .chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-m); }
 .chip .val { font-variant-numeric: tabular-nums; font-size: var(--fs-m); color: var(--amber); white-space: nowrap; }

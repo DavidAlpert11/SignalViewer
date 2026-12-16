@@ -9,7 +9,7 @@ import { GROUP_MIN, HEURISTIC_SEPS, LOG_FORMATS, groupByPrefix, groupDerived, me
 import { unitOf, withoutUnit } from "../units";
 import { sparkPath, useSpark } from "../sparks";
 import type { RunInfo, SignalInfo, SignalQuality } from "../api";
-import { fileMark, showFileTags, actions, activeTab, fileLabel, useApp } from "../store";
+import { fileMark, showFileTags, actions, activeTab, fileLabel, isHiddenRec, useApp } from "../store";
 import { fmtInt, fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { targetPlots } from "../pairing";
@@ -69,6 +69,7 @@ export default function DataPanel() {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
+  const hiddenRecs = useApp((s) => s.hiddenRecs);       // LY4
   const recGroups = useApp((s) => s.ws.recordingGroups);
   const groupOfRun = (id: string) => recGroups?.find((g) => g.members.includes(id)) ?? null;
   // 26.U7: the data-quality summaries of the open files: a badge on a file, a mark on its signals
@@ -527,8 +528,9 @@ export default function DataPanel() {
       const mark = fileMark(runs, run.id);
       const fileSelected = fileSelSet.has(run.id);
       const hint = joinHintOf(joinHints, runs, run.id);
+      const recHidden = run.format !== "derived" && isHiddenRec(runs, hiddenRecs, run.id);      // LY4
       return (
-        <div className={`run-head${row.closed ? " closed" : ""}${row.depth ? " rg-part" : ""}${fileSelected ? " file-picked" : ""}`}
+        <div className={`run-head${row.closed ? " closed" : ""}${row.depth ? " rg-part" : ""}${fileSelected ? " file-picked" : ""}${recHidden ? " rec-hidden" : ""}`}
           style={row.depth ? { paddingInlineStart: 8 + row.depth * 14 } : undefined}
           onClick={(e) => {
             // MR6: Ctrl / Shift + click selects files (several: right-click - These are one recording)
@@ -563,6 +565,7 @@ export default function DataPanel() {
               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
           ) : <span className="run-name">{run.format === "derived" ? t("derived") : fileLabel(runs, run.id)}</span>}
           {run.copy && <span className="badge-copy" title={t("copyBadgeHint")}>{t("copyBadge")}</span>}
+          {recHidden && <span className="badge-copy rec-hidden-badge" title={t("ly4HiddenHint")}>{t("ly4Hidden")}</span>}
           {/* RG3: a joined recording says of what; a file in one says where it went */}
           {run.format === "group" && run.group && <span className="badge-fmt" title={t("rgJoinedOf", { n: run.group.members.length, parts: run.group.labels.join(", ") })}>{t("rgBadge", { n: run.group.members.length })}</span>}
           {/* MR6: the Join offer went, the files still look like one recording - a click joins them */}
@@ -598,6 +601,11 @@ export default function DataPanel() {
           })()}
           <span className="run-meta" title={t("nSignals", { n: fmtInt(run.signals.length, lang) })}>{fmtInt(run.signals.length, lang)}</span>
           {run.format !== "derived" && <span className="run-acts">
+            {/* LY4: shown / hidden in every plot and strip (UI only, not saved) - always visible while hidden */}
+            {(() => { const rec = recordingOf(runs, run.id) ?? run.id;
+              const label = `${t(recHidden ? "ly4ShowRec" : "ly4HideRec")}: ${fileLabel(runs, rec)}`;
+              return <button className={`iconbtn rec-eye${recHidden ? " off" : ""}`} aria-pressed={!recHidden} title={label} aria-label={label}
+                onClick={(e) => { e.stopPropagation(); actions.toggleRecHidden(rec); }}>{recHidden ? <Icon.EyeOff /> : <Icon.Eye />}</button>; })()}
             <button className="iconbtn" title={t("reload")} aria-label={t("reload")} onClick={(e) => { e.stopPropagation(); reloadRun(run.id); }}><Icon.Reload /></button>
             <button className="iconbtn" title={t("fileMenu")} aria-label={t("fileMenu")} onClick={(e) => { e.stopPropagation(); fileMenu(e, run); }}><Icon.More /></button>
           </span>}
