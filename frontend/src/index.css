@@ -479,6 +479,10 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 .run-head.rec-hidden .run-acts { width: auto; overflow: visible; }
 .run-head.rec-hidden .run-name { color: var(--muted); font-style: italic; }
 .run-head .rec-eye.off { color: var(--accent); }
+/* LY4: a recording's grip (drag: the order of the recordings) - in sight on hover; the row it would go to is marked */
+.run-head .rec-grip { flex: none; cursor: grab; color: var(--muted); opacity: 0; margin-inline-end: 2px; user-select: none; }
+.run-head:hover .rec-grip, .run-head .rec-grip:focus-visible { opacity: 1; }
+.run-head.rec-drop { box-shadow: inset 0 2px 0 var(--accent); }
 .sig {
   display: flex; align-items: center; gap: var(--sp-2); width: 100%; height: 26px; padding-inline: 22px 8px;
   border: 0; border-radius: var(--r-s); background: none; text-align: start; cursor: pointer; color: var(--ink);

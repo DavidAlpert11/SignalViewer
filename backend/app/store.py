@@ -406,6 +406,37 @@ class Store:
             m["color"] = color.upper()
         self.marks[run_id] = m
 
+    def set_order(self, ids: List[str]) -> bool:
+        """LY4: the recordings in this order (who is A): the ids named take the places they hold, in the order named
+        (others stay where they are). The marks follow the new order - each recording the tag and colour of its place
+        (MR1's fixed order), except a tag / colour the user chose (`hand`; a colour no palette gives counts as chosen).
+        True when the order changed (an unchanged order - a session opened again - keeps every mark as it was)."""
+        with self._lock:
+            want = [i for i in dict.fromkeys(ids) if i in self.order]
+            slots = sorted(self.order.index(i) for i in want)
+            new = list(self.order)
+            for k, i in zip(slots, want):
+                new[k] = i
+            if new == self.order:
+                return False
+            self.order = new
+            members = {m for gid, d in self.groups.items() if gid in self.runs for m in d["members"]}
+            recs = [i for i in self.order if i in self.runs and i not in members]
+            keys = [self.groups[i]["members"][0] if self.groups.get(i, {}).get("members") else i for i in recs]
+            for k in keys:
+                self.mark(k)
+            palette = {c.upper() for c in FILE_COLORS + LEGACY_FILE_COLORS}
+            hand_tags = {self.marks[k]["tag"] for k in keys if "tag" in self.hand.get(k, set())}
+            auto = (t for t in _tags() if t not in hand_tags)
+            for n, k in enumerate(keys):
+                m, hand = dict(self.marks[k]), self.hand.get(k, set())
+                if "tag" not in hand:
+                    m["tag"] = next(auto)
+                if "color" not in hand and m["color"].upper() in palette:
+                    m["color"] = FILE_COLORS[n % len(FILE_COLORS)]
+                self.marks[k] = m
+            return True
+
     def remove(self, run_id: str):
         for gid in self.groups_of([run_id]):          # RG1: a joined recording goes with any of its files
             self.groups.pop(gid, None)

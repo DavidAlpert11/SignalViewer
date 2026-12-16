@@ -227,6 +227,9 @@ export interface Workspace { tabs: Tab[]; activeTab: string; report?: ReportMeta
   /** RG3: recordings joined from several files (one simulation written as one file per part) - the backend makes each
    *  a recording of its own whose signals are its files' (recGroups.ts). Optional: older sessions have none. */
   recordingGroups?: RecordingGroup[];
+  /** LY4: the recordings in the order the user put them (ids; who is A, B...) - the backend's tags and colours follow it
+   *  (recOrder.ts). Optional: absent, the order the files were opened in. */
+  recordingOrder?: string[];
   /** MR1: the colour of each signal NAME (key: sameSignalKey) for plots of one recording. Absent: built from the plots as they are. */
   nameColors?: Record<string, string>;
   messageStreams?: MessageStream[];

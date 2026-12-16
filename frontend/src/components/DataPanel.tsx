@@ -34,7 +34,10 @@ import { gridNote, quickOpItems } from "../quickOps";
 import { addToGroup, groupNames, groupTree, removeFromGroup, renameGroup, ungroup, type GroupNode } from "../userGroups";
 import type { MenuItem } from "../store";
 import { joinFiles, joinOffered, renameGroup as renameRecGroup, splitGroup } from "../recGroups";
-import { joinHintOf, recordingOf } from "../recordings";
+import { joinHintOf, listRecordings, recordingOf } from "../recordings";
+import { moveRecording } from "../recOrder";
+
+const REC_MIME = "application/x-sv-recording";       // LY4: a recording's row dragged by its grip
 
 /* Virtualized rows: only what is on screen is in the DOM (thousands of signals). */
 type Row =
@@ -70,6 +73,7 @@ export default function DataPanel() {
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
   const hiddenRecs = useApp((s) => s.hiddenRecs);       // LY4
+  const recIds = useMemo(() => listRecordings(runs).map((r) => r.id), [runs]);   // LY4: the recordings, in order
   const recGroups = useApp((s) => s.ws.recordingGroups);
   const groupOfRun = (id: string) => recGroups?.find((g) => g.members.includes(id)) ?? null;
   // 26.U7: the data-quality summaries of the open files: a badge on a file, a mark on its signals
@@ -137,8 +141,13 @@ export default function DataPanel() {
     if (run.format === "derived") return;
     const inGroup = groupOfRun(run.id);
     const files = runs.filter((r) => r.format !== "derived" && r.format !== "group");
+    // LY4: the recordings' order - who is A (also: drag the row's grip)
+    const recs = listRecordings(runs).map((r) => r.id), at = recs.indexOf(run.id);
     openMenu(e, [
       { label: t("rename"), run: () => setRenaming(run.id) },
+      ...(at >= 0 && recs.length > 1 ? [
+        { label: t("ly4RecUp"), run: () => { void moveRecording(run.id, at - 1); }, disabled: at === 0 },
+        { label: t("ly4RecDown"), run: () => { void moveRecording(run.id, at + 1); }, disabled: at === recs.length - 1 }] : []),
       // RG3: one recording of several files (a simulation written one file per part)
       ...(run.format === "group" ? [{ label: t("rgSplit"), run: () => splitGroup(run.id) }]
         : files.length >= 2 ? [{ label: t(inGroup ? "rgJoinAgain" : "rgJoinMenu") + "…", run: () => useApp.setState({ joinFor: run.id }) }] : []),
@@ -540,10 +549,23 @@ export default function DataPanel() {
             else setClosed({ ...closed, [run.id]: !closed[run.id] });
           }}
           onContextMenu={(e) => (fileSel.length > 1 && fileSelected ? joinSelMenu(e) : fileMenu(e, run))}
+          onDragOver={(e) => { if (recIds.includes(run.id) && e.dataTransfer.types.includes(REC_MIME)) { e.preventDefault(); e.currentTarget.classList.add("rec-drop"); } }}
+          onDragLeave={(e) => e.currentTarget.classList.remove("rec-drop")}
+          onDrop={(e) => {
+            e.currentTarget.classList.remove("rec-drop");
+            const from = e.dataTransfer.getData(REC_MIME);
+            if (!from || from === run.id || !recIds.includes(run.id)) return;
+            e.preventDefault();
+            void moveRecording(from, recIds.indexOf(run.id));         // takes the place of the row it was dropped on
+          }}
           title={run.format === "derived" ? "" : `${run.path}\n${fmtInt(run.samples, lang)} · ${fmtNum(run.start, lang)} – ${fmtNum(run.end, lang)}${
             fileTimeLines(run, lang, newerOnDisk[run.id]).map((x) => "\n" + x).join("")}${run.description ? "\n\n" + run.description : ""}${
             plainFiles.length > 1 && run.format !== "group" ? "\n\n" + t("mrjNeedTwo") : ""}`}>
           <Icon.Chevron className="chev" />
+          {/* LY4: drag a recording by its grip to another recording's row - the order, and with it A, B, C */}
+          {recIds.includes(run.id) && recIds.length > 1 && <span className="rec-grip" draggable role="button" tabIndex={-1} aria-label={t("ly4RecGrip")} title={t("ly4RecGrip")}
+            onClick={(e) => e.stopPropagation()}
+            onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData(REC_MIME, run.id); e.dataTransfer.effectAllowed = "move"; }}>⠿</span>}
           {run.format !== "derived" && mark && (
             // T46: the file's colour (with several files: its tag in that colour) - click to change the colour; a file
             // inside a joined recording shows (and changes) the joined recording's (MR: one colour, one tag)

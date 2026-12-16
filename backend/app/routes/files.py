@@ -268,6 +268,17 @@ def groups_suggest():
     return store.group_suggestions()
 
 
+class OrderBody(BaseModel):
+    ids: List[str]
+
+
+@router.put("/api/runs/order")
+def put_run_order(body: OrderBody):
+    """LY4: the recordings in this order (ws.recordingOrder) - their tags and colours follow it; the runs after it."""
+    changed = store.set_order(body.ids)
+    return {"changed": changed, "runs": store.list()}
+
+
 @router.delete("/api/runs/{run_id}")
 def remove_run(run_id: str):
     store.remove(run_id)

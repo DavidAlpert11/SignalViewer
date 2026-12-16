@@ -141,3 +141,26 @@ test("LY4.7 a hidden recording's lines (and its X axis) are left out of what is 
   actions.toggleRecHidden("b");
   expect(useApp.getState().hiddenRecs).toEqual([]);
 });
+
+/* ---- 8: the recordings' order - who is A ------------------------------------------------------- */
+
+test("LY4.8 a recording moved first: the backend's new marks, the plots recoloured by the rule, one Undo", async () => {
+  const { vi } = await import("vitest");
+  const { api } = await import("./api");
+  const { movedOrder, moveRecording } = await import("./recOrder");
+  expect(movedOrder(["a", "b", "c"], "c", 0)).toEqual(["c", "a", "b"]);
+  expect(movedOrder(["a", "b", "c"], "a", 2)).toEqual(["b", "c", "a"]);
+  const A = "#0072B2", B = "#D55E00";
+  reset([run("a", ["x"], { tag: "A", color: A }), run("b", ["x"], { tag: "B", color: B })]);
+  grid(1, 1, [{ ...newPlot(), title: "P", signals: [line("a/x", A), line("b/x", B)] }]);
+  const spy = vi.spyOn(api, "putRunOrder").mockResolvedValue({ changed: true,
+    runs: [run("b", ["x"], { tag: "A", color: A }), run("a", ["x"], { tag: "B", color: B })] });
+  await moveRecording("b", 0);
+  expect(spy).toHaveBeenCalledWith(["b", "a"]);
+  expect(useApp.getState().ws.recordingOrder).toEqual(["b", "a"]);
+  expect(tab().plots[0].signals.map((s) => s.color)).toEqual([B, A]);      // a/x now B's colour, b/x A's
+  useApp.getState().undo();
+  expect(useApp.getState().ws.recordingOrder).toEqual(["a", "b"]);         // the watcher tells the backend this order
+  expect(tab().plots[0].signals.map((s) => s.color)).toEqual([A, B]);
+  spy.mockRestore();
+});

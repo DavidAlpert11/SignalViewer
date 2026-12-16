@@ -496,6 +496,8 @@ export interface PyOpsInfo { folder: string; default: boolean; exists: boolean; 
 
 export const api = {
   listRuns: () => call<RunInfo[]>("/api/runs"),
+  /** LY4: the recordings in this order (who is A) - their tags and colours follow it */
+  putRunOrder: (ids: string[]) => call<{ changed: boolean; runs: RunInfo[] }>("/api/runs/order", { ids }, "PUT"),
   putGroups: (groups: { id: string; name: string; members: string[] }[]) => call<{ changed: string[]; runs: RunInfo[] }>("/api/groups", { groups }, "PUT"),
   groupsSuggest: () => call<{ groups: { ids: string[]; name: string; labels: string[]; why: string[] }[]; flights: string[][] }>("/api/groups/suggest"),
   clientError: (b: { message: string; stack: string; where: string }) => call<{ logged: boolean }>("/api/client-error", b),
