@@ -138,7 +138,13 @@ export default function ComparePanel() {
   const [busy, setBusy] = useState(false);
   const jobRef = useRef<{ cancel: () => void } | null>(null);
   // T10b: compare over one segment (e.g. the 2nd AUTO) of every run instead of their common time
-  const [over, setOver] = useState<"whole" | "segment">("whole");
+  // ANB F9: or between the two cursors - the same screen time in every run (store.signal applies each run's offset)
+  const [over, setOver] = useState<"whole" | "segment" | "cursors">(() => (useApp.getState().compareOverSpan ? "cursors" : "whole"));
+  const overSpan = useApp((s) => s.compareOverSpan);
+  useEffect(() => { if (overSpan) { setOver("cursors"); useApp.setState({ compareOverSpan: false }); } }, [overSpan]);
+  // (read as one string: the panel draws again only when the span changes, not on every change of the cursor state)
+  const spanKey = useApp((s) => { const c = s.cursor; return c.on && c.dual && c.t1 !== null && c.t2 !== null && c.t1 !== c.t2 ? `${Math.min(c.t1, c.t2)}|${Math.max(c.t1, c.t2)}` : ""; });
+  const span = useMemo((): [number, number] | null => (spanKey ? spanKey.split("|").map(Number) as [number, number] : null), [spanKey]);
   const [segState, setSegState] = useState("");
   const [segValues, setSegValues] = useState<{ value: number; label: string | null }[]>([]);
   const [segValue, setSegValue] = useState<number | null>(null);
@@ -202,10 +208,13 @@ export default function ComparePanel() {
   const segment: SegmentChoice | null = over === "segment" && segWin
     ? { title: `${segState} = ${valueText(segValue)} · ${occText(segOcc)}`,
         windows: Object.fromEntries(segWin.filter((w) => w.t0 !== undefined).map((w) => [w.run, [w.t0!, w.t1!] as [number, number]])) }
-    : null;
+    : over === "cursors" && span
+      ? { title: t("anbOverSpanTitle", { a: fmtNum(span[0], lang, 4), b: fmtNum(span[1], lang, 4) }), span: true,
+          windows: Object.fromEntries(chosen.map((rid) => [rid, span])) }
+      : null;
   // in segment mode only the files where the segment was found take part
   const active = segment ? chosen.filter((rid) => segment.windows[rid]) : chosen;
-  const segWaiting = over === "segment" && !segment;
+  const segWaiting = (over === "segment" || over === "cursors") && !segment;
   const tolSet = hasLimit(tols.default) || Object.values(tols.signals).some(hasLimit);
   const tolKey = JSON.stringify(tols);
   // 26.U4: a golden run keeps the tolerances last used against it
@@ -267,7 +276,7 @@ export default function ComparePanel() {
     finally { setBusy(false); }
   };
   const showInPlot = (name: string, runsOf: string[], newPlot: boolean) => {
-    if (segment) { showSegmentPlot(name, runsOf, segment, newPlot, runColor, sim?.find((x) => x.name === name)?.sigs); return; }
+    if (segment && !segment.span) { showSegmentPlot(name, runsOf, segment, newPlot, runColor, sim?.find((x) => x.name === name)?.sigs); return; }
     let full = false, made: string | null = null;
     const mine = useApp.getState().comparePlot;
     useApp.getState().commit((ws) => {
@@ -508,7 +517,9 @@ export default function ComparePanel() {
             <button className={over === "whole" ? "on" : ""} onClick={() => setOver("whole")}>{t("overWhole")}</button>
             <button className={over === "segment" ? "on" : ""} onClick={() => setOver("segment")} disabled={!stateNames.length}
               title={stateNames.length ? t("overSegmentHint") : t("overSegmentNone")}>{t("overSegment")}</button>
+            <button className={`cmp-over-span${over === "cursors" ? " on" : ""}`} onClick={() => setOver("cursors")} title={t("anbOverSpanHint")}>{t("anbOverSpan")}</button>
           </div></div>
+        {over === "cursors" && !span && <p className="hint cmp-span-none">{t("anbOverSpanNone")}</p>}
         {over === "segment" && <div className="seg-pick">
           <label className="afield"><span>{t("segState")}</span>
             <select value={segState} onChange={(e) => setSegState(e.target.value)}>

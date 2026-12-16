@@ -3,7 +3,9 @@ import { colorLines, nameColour, placePlot, rangeKey, styledSignal, tabFullMessa
 
 /** T10b: one segment (a value + occurrence of a state signal) found in each run. */
 export interface SegWindow { run: string; t0?: number; t1?: number; missing?: "signal" | "segment"; count?: number }
-export interface SegmentChoice { title: string; windows: Record<string, [number, number]> }
+export interface SegmentChoice { title: string; windows: Record<string, [number, number]>;
+  /** ANB F9: the span between the cursors - the same screen time in every run, so its lines are shown on their own time */
+  span?: boolean }
 
 /**
  * Show a signal of several runs over the same segment, side by side: each run's line is moved by
