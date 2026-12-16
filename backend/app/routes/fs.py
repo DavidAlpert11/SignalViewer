@@ -84,6 +84,9 @@ EXAMPLE_SETS: List[Dict[str, Any]] = [
     # N13: end to end - guidance, control, actuators, navigation with its IMU, the modes; a manual phase, an INS fault
     {"id": "gncEndToEnd", "open": "layout", "files": ["gnc_end_to_end/mission_run.csv", "gnc_end_to_end/mission_run.template.json",
                                                      "gnc_end_to_end/mission_run.template.he.json"]},
+    # RG4: one simulation written one file per part, in three scenarios - offered to join into one recording each
+    {"id": "gncSplit", "open": "files", "files": ["gnc_split/%s_%s.csv" % (s, p) for s in ("nominal", "gusty", "faults")
+                                                  for p in ("6dof", "sensors", "nav", "guidance", "control")]},
     # IN3: a multirotor inspects a bridge - the simulation and the field test of one mission, judged by site.json
     {"id": "bridgeInspection", "open": "layout", "files": ["bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv",
                                                           "bridge_inspection/bridge_inspection.template.json",

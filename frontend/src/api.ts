@@ -9,10 +9,10 @@ export type StorageInfo = Record<StorageKind, { path: string; bytes: number; lim
 /** The welcome screen's examples (backend routes/fs.py EXAMPLE_SETS). */
 export type ExampleId = "ardupilot" | "bench" | "servoStep" | "simVsFlight" | "gncEndToEnd" | "bridgeInspection" | "ballistics" | "investigate" | "engineMap"
   | "serialLink" | "gpsNmea" | "canBus" | "reportDemo" | "sweepTable" | "sweepAssumptions" | "folderOfFlights" | "smartSweepDemo" | "runEnvelope"
-  | "homework";
+  | "homework" | "gncSplit";
 /** How an example opens: a study file or a table in Sweeps, a folder summed up, recordings with the example's own layout
  *  (its templates, one per language, come with it); none: recordings with their suggested view. */
-export type ExampleOpen = "study" | "sweep" | "summary" | "layout";
+export type ExampleOpen = "study" | "sweep" | "summary" | "layout" | "files";
 /** P1: what an export of a map's objects reports: the rate used (lowered for a long recording) and the
  *  objects left out because they have no position (P2). */
 interface FlightExport { path: string; objects: number; size?: number; rate: number; lowered: boolean; leftOut: string[] }
@@ -136,7 +136,9 @@ export interface RunInfo {
   version?: string;                      // F34: changes whenever the file's data does (reload, live)
   name: string;
   path: string;
-  format: "csv" | "mat" | "bin" | "tlog" | "ulg" | "mcap" | "hdf5" | "parquet" | "derived";
+  format: "csv" | "mat" | "bin" | "tlog" | "ulg" | "mcap" | "hdf5" | "parquet" | "derived" | "group";
+  /** RG1: a recording joined from several files - its files (run ids) and each one's part */
+  group?: { members: string[]; labels: string[] };
   tag?: string;                          // T46: the file's short tag (A, B... or the user's); not for derived
   color?: string;                        // T46: the file's colour
   /** Only for files that carry a flight log's parameters / events (ArduPilot .bin). */
@@ -494,6 +496,8 @@ export interface PyOpsInfo { folder: string; default: boolean; exists: boolean; 
 
 export const api = {
   listRuns: () => call<RunInfo[]>("/api/runs"),
+  putGroups: (groups: { id: string; name: string; members: string[] }[]) => call<{ changed: string[]; runs: RunInfo[] }>("/api/groups", { groups }, "PUT"),
+  groupsSuggest: () => call<{ groups: { ids: string[]; name: string; labels: string[]; why: string[] }[]; flights: string[][] }>("/api/groups/suggest"),
   clientError: (b: { message: string; stack: string; where: string }) => call<{ logged: boolean }>("/api/client-error", b),
   pyops: () => call<PyOpsInfo>("/api/pyops"),
   readers: () => call<{ folder: string; readers: { id: string; name: string; extensions: string[]; file: string }[];

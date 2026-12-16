@@ -154,3 +154,34 @@ def test_suggest_in_one_folder_splits_the_scenarios(tmp_path):
            {"id": "2", "name": "r_b.csv", "path": "/x/r_b.csv", "start": 50, "end": 60, "names": ["y"], "stages": []},
            {"id": "3", "name": "r_c.csv", "path": "/x/r_c.csv", "start": 0, "end": 10, "names": ["x"], "stages": []}]
     assert recgroup.suggest(fs2)["groups"] == []
+
+
+EXAMPLE = os.path.join(ROOT, "examples", "gnc_split")
+
+
+def test_the_example_is_three_recordings_of_one_kind():
+    from app import reportparts
+    st = Store()
+    paths = sorted(os.path.join(EXAMPLE, f) for f in os.listdir(EXAMPLE) if f.endswith(".csv"))
+    assert len(paths) == 15
+    for p in paths:
+        st.open_file(p)
+    s = st.group_suggestions()
+    assert sorted(g["name"] for g in s["groups"]) == ["faults", "gusty", "nominal"]
+    assert all(sorted(g["labels"]) == ["6dof", "control", "guidance", "nav", "sensors"] for g in s["groups"])
+    assert len(s["flights"]) == 1 and len(s["flights"][0]) == 3
+    st.set_groups([{"id": "g" + g["name"], "name": g["name"], "members": g["ids"]} for g in s["groups"]])
+    scan = reportparts.scan(st)
+    assert sorted(scan["chain"]) == ["faults", "gusty", "nominal"]
+    from svcore import chain as ch
+    assert ch.find_model_file(st.get("gnominal").run.beside).endswith("nominal.model.json")
+
+
+def test_the_command_line_joins_them(tmp_path, capsys):
+    from signalviewer import cli
+    paths = [os.path.join(EXAMPLE, "nominal_%s.csv" % p) for p in PARTS]
+    out = tmp_path / "r.html"
+    assert cli.main(["report", "--auto", *paths, "--out", str(out)]) == 0
+    assert 'joined into one recording "nominal"' in capsys.readouterr().err
+    assert cli._report_units(paths, "auto") == [paths] or sorted(cli._report_units(paths, "auto")[0]) == sorted(paths)
+    assert cli._report_units(paths, "none") == [[p] for p in paths]

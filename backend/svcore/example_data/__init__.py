@@ -143,6 +143,15 @@ def _gnc(root: str) -> None:
     make_automations_example.gnc_example(root)
 
 
+def _gnc_split(root: str) -> None:
+    from . import make_gnc_split
+    make_gnc_split.main(root)
+
+
+_GNC_SPLIT = ["%s_%s.csv" % (s, p) for s in ("nominal", "gusty", "faults") for p in ("6dof", "sensors", "nav", "guidance", "control")] + \
+    ["%s.model.json" % s for s in ("nominal", "gusty", "faults")]
+
+
 def _gnc_layout(root: str) -> None:
     from . import make_gnc_layout
     make_gnc_layout.main(os.path.join(root, "gnc_end_to_end"))
@@ -229,6 +238,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     (["automations/platform_run.csv"], [], _automations),
     # N13 / N16: the chain end to end - 6-DOF, its model file, sensors, navigation, guidance, control, servos, mixer - a fault in each
     (["gnc_end_to_end/mission_run.csv", "gnc_end_to_end/mission_run.model.json"], [], _gnc),
+    # RG4: one simulation in five files (6-DOF, sensors, navigation, guidance, control), three scenarios, each its model file
+    ([f"gnc_split/{n}" for n in _GNC_SPLIT], [], _gnc_split),
     # EX: the end-to-end example's layout (en + he) and written report; opens on mission_run.csv
     ([f"gnc_end_to_end/{n}" for n in ("mission_run.template.json", "mission_run.template.he.json", "mission_run_report.md",
                                       "mission_run_report.he.md")], [], _gnc_layout),

@@ -573,8 +573,9 @@ def test_fs_list_and_complete(tmp_path):
 def test_examples_listed_with_existing_files_only(monkeypatch, tmp_path):
     from app.routes import fs as m
     r = client.get("/api/examples").json()
-    # EX: 19 examples (EV7: an envelope run round after round; RL: the homework), in the order of Help -> Examples
-    assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "homework", "simVsFlight", "gncEndToEnd", "bridgeInspection",
+    # EX: 20 examples (EV7: an envelope run round after round; RL: the homework; RG4: one simulation in five files), in
+    # the order of Help -> Examples
+    assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "homework", "simVsFlight", "gncEndToEnd", "gncSplit", "bridgeInspection",
                                     "ballistics", "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo",
                                     "sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo", "runEnvelope"]
     assert [x.get("open") for x in r[-5:]] == ["sweep", "sweep", "summary", "study", "study"]
@@ -587,7 +588,7 @@ def test_examples_listed_with_existing_files_only(monkeypatch, tmp_path):
     r = client.get("/api/examples").json()
     # owner, 2026-11-18: a recording the app can write counts as there (svcore/example_data); a set with a file
     # that is neither shipped nor written by code (a hand-written study and its simulation) is left out
-    assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "homework", "simVsFlight", "gncEndToEnd", "bridgeInspection",
+    assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "homework", "simVsFlight", "gncEndToEnd", "gncSplit", "bridgeInspection",
                                     "ballistics", "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo",
                                     "sweepTable", "sweepAssumptions", "folderOfFlights"]
     assert r[0]["paths"][0] == str(tmp_path / "made" / "copter_flight.bin")         # one file missing: all where they will be written

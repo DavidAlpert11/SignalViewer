@@ -153,6 +153,9 @@ export interface ReportBrand { org?: string; author?: string; footer?: string; l
  *  TX, only RX, or both with a direction column that says whose each byte is (txValue: the column's code for TX).
  *  Saved with the session; *Decode as messages…* writes it, the report's [[messages]] uses it (else it guesses). */
 /*  carries "pair": two signals, the first TX and the second RX (tx_byte / rx_byte). */
+/** RG3: one recording made of several open files (`members`: their run ids, in order). */
+export interface RecordingGroup { id: string; name: string; members: string[] }
+
 export interface MessageStream { id: string; sources: string[]; carries: "tx" | "rx" | "both" | "pair";
   dir?: string | null; txValue?: number | null; header?: string; checksum?: string;
   /** MS2: the link's byte stuffing - "" / absent: found by itself, "none", "slip", "hdlc", "cobs" */
@@ -214,6 +217,9 @@ export interface JournalStep { id: string; at: number; text: string; view?: Save
 /** U1: the rest of a template's tabs - its id, the files its slots were given, the tab names left. */
 export interface MoreTabs { tpl: string; name: string; builtin?: boolean; bind: Record<string, string>; tabs: string[] }
 export interface Workspace { tabs: Tab[]; activeTab: string; report?: ReportMeta; notes?: Note[];
+  /** RG3: recordings joined from several files (one simulation written as one file per part) - the backend makes each
+   *  a recording of its own whose signals are its files' (recGroups.ts). Optional: older sessions have none. */
+  recordingGroups?: RecordingGroup[];
   messageStreams?: MessageStream[];
   /** State lanes on every time plot of every tab (signal ids), beside each tab's own sharedStates. */
   globalStates?: string[];

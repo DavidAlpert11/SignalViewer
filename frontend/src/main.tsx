@@ -28,6 +28,7 @@ import { loadMapPrefs } from "./mapDefaults";
 import { applySettings } from "./settings";
 import { watchNewerOnDisk } from "./fileTimes";
 import { watchReadAs } from "./readAs";
+import { watchGroups } from "./recGroups";
 import { installClosePrompt } from "./unsaved";
 import { installNarrowFold } from "./narrowFold";
 import { maybeStartTour } from "./components/Tour";
@@ -59,6 +60,7 @@ loadPrefs().finally(async () => {
   window.setTimeout(() => { void loadLang("he"); }, 4000);
   maybeStartTour();                  // W13.8: once, for a new user
   watchNewerOnDisk();          // Q123: a file saved again on the disk - its time turns amber, click to read it
+  watchGroups();               // RG3: the workspace's joined recordings -> the backend
   watchReadAs();               // 26.A5: the user's "read as a state / a value" -> the backend
   void loadMyPlaces();         // P7: My places (the app's places.json)
   loadMapPrefs();              // P8: Settings > Map and objects

@@ -648,6 +648,35 @@ def cmd_report(a) -> int:
     return 0 if made and not failed and not bad else 1
 
 
+def _report_units(files, group: str) -> list:
+    """RG4: the reports of a folder - one per file, except files that are one recording (found as the app finds them):
+    one report for them together."""
+    if group != "auto" or len(files) < 2:
+        return [[f] for f in files]
+    import contextlib
+    from app.store import Store
+    st = Store()
+    by_id = {}
+    with contextlib.redirect_stdout(sys.stderr):
+        for f in files:
+            try:
+                by_id[st.open_file(os.path.abspath(f)).id] = f
+            except Exception:
+                pass
+    taken, units = set(), []
+    for g in st.group_suggestions()["groups"]:
+        paths = [by_id[i] for i in g["ids"] if i in by_id]
+        units.append(paths)
+        taken |= set(paths)
+    return units + [[f] for f in files if f not in taken]
+
+
+def _group_target(paths) -> str:
+    """The name a joined recording's report takes: what its files' names share (mission_6dof, mission_nav -> mission)."""
+    from svcore.recgroup import stem_of
+    return os.path.join(os.path.dirname(paths[0]), (stem_of(paths) or "recording") + ".csv")
+
+
 def _report_doc(a) -> int:
     """1.50: `report --auto` / `--doc FILE.md`. --out with .html / .pdf / .docx: ONE report of all the files (several
     runs are compared in it); --out a folder: one report per file. Exit 1 when a file cannot be read or a report
@@ -707,6 +736,13 @@ def _report_doc(a) -> int:
                         print(f"skip {p}: {str(ex) or ex.__class__.__name__}", file=sys.stderr)
             if not rids and not sweeps:
                 raise ValueError("none of the files could be read as a recording")
+            if getattr(a, "group", "auto") == "auto" and len(rids) >= 2:    # RG4: files that are one recording, joined
+                found = store.group_suggestions()["groups"]
+                store.set_groups([{"id": "g%d" % k, "name": g["name"], "members": g["ids"]} for k, g in enumerate(found)])
+                for k, g in enumerate(found):
+                    if "g%d" % k in store.runs:
+                        print(f"joined into one recording \"{g['name']}\": " + ", ".join(store.get(i).name for i in g["ids"]), file=sys.stderr)
+                rids = store.collapse_groups(rids)
             res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto", a.deck, sweeps,
                                        getattr(a, "profile", None) or "", getattr(a, "against", None) or ""))
             print(f"{target}: {len(rids)} file{'s' if len(rids) != 1 else ''}, {res['parts']} parts", file=sys.stderr)
@@ -735,8 +771,8 @@ def _report_doc(a) -> int:
         make(files, _target(a.out, a.doc_name, autoreport.FORMATS.get(fmt, ".html"), taken))
     else:
         os.makedirs(a.out, exist_ok=True)
-        for path in files:
-            make([path], _target(a.out, path, autoreport.FORMATS.get(fmt, ".html"), taken))
+        for unit in _report_units(files, getattr(a, "group", "auto")):     # RG4: a joined recording is one report
+            make(unit, _target(a.out, unit[0] if len(unit) == 1 else _group_target(unit), autoreport.FORMATS.get(fmt, ".html"), taken))
     made = [r for r in results if r.get("report")]
     bad = _check_reports(made, a)
     if a.json:
@@ -1792,6 +1828,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--names", help="a names file for every recording here - the commanded / measured pairs the "
                    "names do not tell ({\"pairs\": [[\"cmd_roll_rate\", \"RATE.R\"]], \"notPairs\": [...]}); without it: "
                    "`<name>.names.json` beside a recording, else `names.json` in its folder")
+    p.add_argument("--group", choices=["auto", "none"], default="auto", help="files that are one recording - a simulation "
+                   "written one file per part (6-DOF, navigation, control...) - joined into one (auto, the default: as the app "
+                   "offers it), or each file alone (none)")
     p.add_argument("--doc", help="a report you wrote - a Markdown file with [[parts]], [[plot A, B]] and {{ max(A) }} values")
     p.add_argument("--out", required=True, help="folder for the reports; with --auto / --doc also one file (.html, .pdf, .docx): "
                    "ONE report of all the files together")

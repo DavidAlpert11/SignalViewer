@@ -15,6 +15,7 @@ Find the command as the `signalviewer` skill says. A report is for people; for y
 |---|---|
 | everything found, no setup | `signalviewer-cli report --auto FILES... --out report.html` (one report of all the files) |
 | one report per file | `signalviewer-cli report --auto FOLDER --out reports/` (a folder as `--out`) |
+| a simulation written one file per part | `signalviewer-cli report --auto sim_6dof.csv sim_nav.csv sim_ctrl.csv --out report.html` (files that are one recording - the same name stem, the same time span, different signals - are joined into one by themselves and the report reads them as one; `--group none` keeps each file alone) |
 | what changed since the last report | `signalviewer-cli report --auto NEW_FILES... --against old_report.results.json --out report.html` (newly failing, fixed, still failing, moved - page 1 and a section; `against` in the new results file) |
 | judged as a kind of vehicle | `signalviewer-cli report --auto FILES... --profile drone --out report.html` (aircraft, uav, drone, missile, ship, vehicle, generic, or a profile file's name with a `"base"`; without it the kind is only suggested and its limits are observations) |
 | several runs - pass rate, worst run, intermittent checks, what sets some apart | `signalviewer-cli report --runs FILES... --out runs.pdf` (opens with the verdict and each check's pass rate across the runs; Cpk only from 30 runs, in the appendix) |

@@ -1144,3 +1144,9 @@ body.resizing { cursor: col-resize; user-select: none; }
 .set-lab > span:last-child { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; max-width: 55%; }
 .set-lab-folder { word-break: break-all; font-family: var(--mono); font-size: 0.9em; }
 .set-lab-count { color: var(--muted); }
+/* RG3: the Join-into-one-recording dialog */
+.join-dialog { width: min(560px, 94vw); }
+.join-files { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow: auto; margin-top: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-m); padding: 4px; }
+.join-file { display: flex; align-items: center; gap: var(--sp-2); padding: 3px 6px; border-radius: var(--r-s); cursor: pointer; }
+.join-file:hover { background: var(--panel-2); }
+.join-file .hint { margin-inline-start: auto; }

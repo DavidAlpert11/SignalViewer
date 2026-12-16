@@ -18,7 +18,7 @@ export function forgetRuns(gone: string[]) {
     condResults: Object.fromEntries(Object.entries(s.condResults).map(([c, r]) => [c, without(r, ids)])),
     stripSel: s.stripSel && ids.has(s.stripSel.rid) ? null : s.stripSel,
     checksRun: of(s.checksRun) ? null : s.checksRun, qualityFor: of(s.qualityFor) ? null : s.qualityFor,
-    syncFor: of(s.syncFor) ? null : s.syncFor, timeAxisFor: of(s.timeAxisFor) ? null : s.timeAxisFor,
+    syncFor: of(s.syncFor) ? null : s.syncFor, joinFor: of(s.joinFor) ? null : s.joinFor, timeAxisFor: of(s.timeAxisFor) ? null : s.timeAxisFor,
     startCard: s.startCard && ids.has(s.startCard.runId) ? null : s.startCard,
     similarDialog: s.similarDialog && ids.has(s.similarDialog.runId) ? null : s.similarDialog,
     msgFocus: s.msgFocus?.ids.some(of) ? null : s.msgFocus,

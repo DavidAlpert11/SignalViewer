@@ -2,6 +2,19 @@
 
 ## Next – unreleased
 
+- **Several files that are one recording, joined.** A simulation that writes one file per part - the 6-DOF, the
+  sensors, the navigation, the control - is offered as one recording when its files are opened (*N files look like one
+  recording... Join*), or joined by hand (the file's menu ▸ *Join into one recording…*). The joined recording reads the
+  files' own values (nothing is copied; a file read again is followed), each file keeps its own rate, a name found in
+  two files gets its part in front (`nav.lat`, `gps.lat`), and the end-to-end report, the checks and the chain read it as
+  one recording. Undo takes it back, *Split into its files* takes it apart, a session keeps it.
+- **A new example: one simulation in five files, three scenarios** (Help ▸ Examples ▸ *one simulation in five files*):
+  the 6-DOF, the sensors, the navigation, the guidance and the control each in its own file at its own rate, for a
+  nominal, a gusty and a faulty flight - opened together, each scenario is offered as one recording.
+- **The command line joins them too:** `signalviewer-cli report --auto sim_6dof.csv sim_nav.csv ... --out report.html`
+  joins files that are one recording by itself (says so on stderr); with a folder as `--out`, such files get one report
+  together. `--group none` keeps each file alone.
+
 ## 1.56.1 – 2026-12-15
 
 **Highlights:** Sweeps on big tables answer a new limit at once - 0.07 s instead of about 3 s on 2 million runs with

@@ -58,6 +58,7 @@ export interface UiSlice {
   /** U2: a flight log's health findings as marks on the timeline, by file (UI only) */
   findingMarks: Record<string, import("../../api").HealthFinding[]>;
   syncFor: string | null;          // the file whose time the sync dialog aligns
+  joinFor: string | null;          // RG3: the Join-into-one-recording dialog (the file its menu was opened on; "" none)
   templatesTarget: string | null;  // templates dialog opened for this file (its templates first)
   templatesNew: "tab" | "all" | "collection" | null;   // open the library on a new template (current / all tabs) or collection
   templatesSelect: string | null;  // open the library with this template selected (suggestions in the file panel)
@@ -236,6 +237,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   soloPlot: false,
   findingMarks: {},
   syncFor: null,
+  joinFor: null,
   templatesTarget: null,
   templatesNew: null,
   templatesSelect: null,

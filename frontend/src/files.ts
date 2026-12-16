@@ -168,6 +168,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     opened = res.opened.filter((o) => o?.id).map((o) => o.id as string);
     // 1.40: a file a decoding template fits - said once, Decode in the toast (in the background)
     void offerDecodings(opened);
+    // RG3: files that look like one recording (a simulation written one file per part) - offered, in the background
+    if (opened.length) void offerGroups();
     if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView);   // in the background
     refreshRecent();
     for (const err of res.errors) {
@@ -372,7 +374,8 @@ export async function openDropped(dropped: File[]) {
 
 import { pickPath } from "./store";
 import type { Workspace } from "./store";
-import type { MessageStream } from "./store/model";
+import type { MessageStream, RecordingGroup } from "./store/model";
+import { offerGroups } from "./recGroups";
 
 /** Everything needed to rebuild the workspace: layout, files (paths + import
  *  settings, not data), derived signals as formulas, and UI preferences. */
@@ -383,7 +386,8 @@ export function currentState() {
     ws: st.ws,
     derived: (drv?.signals ?? []).map((s) => ({ name: s.name, op: s.op, sources: s.sources, params: s.params })),
     // MSG2: a recording made from messages has no file - it is made again from ws.messageStreams
-    runs: st.runs.filter((r) => r.format !== "derived" && !r.path.startsWith("python:messages/")).map((r) => ({
+    // RG3: a joined recording has no file either - it is made again from ws.recordingGroups
+    runs: st.runs.filter((r) => r.format !== "derived" && r.format !== "group" && !r.path.startsWith("python:messages/")).map((r) => ({
       id: r.id, path: r.path, name: r.name, importSettings: r.importSettings, timeOffset: r.timeOffset, tag: r.tag, color: r.color,
     })),
     ui: { theme: st.theme, lang: st.lang, uiScale: st.uiScale, linkRuns: st.linkRuns, linkEdits: st.linkEdits,
@@ -432,6 +436,11 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
     // MSG2: the recordings made from messages (their streams' files are open now), before the derived signals
     if (state.ws.messageStreams?.some((m: MessageStream) => m.made?.length)) {
       for (const id of await remakeRecordings(state.ws.messageStreams)) keep.add(id);
+    }
+    // RG3: the recordings joined from several files (their files are open now), before the derived signals
+    if (state.ws.recordingGroups?.length) {
+      const r = await api.putGroups(state.ws.recordingGroups.map((g: RecordingGroup) => ({ id: g.id, name: g.name, members: g.members }))).catch(() => null);
+      for (const g of r?.runs.filter((x) => x.format === "group") ?? []) keep.add(g.id);
     }
     let derivedFailed = 0;
     if (state.derived?.length) {

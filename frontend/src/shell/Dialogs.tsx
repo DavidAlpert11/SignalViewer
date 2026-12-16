@@ -18,6 +18,7 @@ const PlaceDialog = lazyPreload(() => import("../components/PlaceDialog"));
 const CompareSimilarDialog = lazyPreload(() => import("../components/CompareSimilarDialog"));
 const PlaceOnMapDialog = lazyPreload(() => import("../components/PlaceOnMapDialog"));
 const SyncDialog = lazyPreload(() => import("../components/SyncDialog"));
+const JoinDialog = lazyPreload(() => import("../components/JoinDialog"));
 const TransformDialog = lazyPreload(() => import("../components/TransformDialog"));
 const RetargetDialog = lazyPreload(() => import("../components/RetargetDialog"));
 const SameWorkDialog = lazyPreload(() => import("../components/SameWorkDialog"));
@@ -42,6 +43,7 @@ export default function Dialogs() {
   const similarDialog = useApp((s) => s.similarDialog);
   const placeDialog = useApp((s) => s.placeDialog);
   const syncFor = useApp((s) => s.syncFor);
+  const joinFor = useApp((s) => s.joinFor);
   const transformOpen = useApp((s) => !!s.transformTargets);
   const retargetOpen = useApp((s) => !!s.retarget);
   const sameWorkOpen = useApp((s) => !!s.sameWorkFor);
@@ -66,6 +68,7 @@ export default function Dialogs() {
       {similarDialog && <CompareSimilarDialog key={`${similarDialog.runId}/${similarDialog.ids.join(",")}`} />}
       {placeDialog && <PlaceOnMapDialog key={placeDialog} />}
       {syncFor && <SyncDialog />}
+      {joinFor !== null && <JoinDialog />}
       {transformOpen && <TransformDialog />}
       {retargetOpen && <RetargetDialog />}
       {sameWorkOpen && <SameWorkDialog />}

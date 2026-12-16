@@ -31,6 +31,7 @@ import { createSignalItem } from "../createSignalMenu";
 import { deleteMadeSignals, editMadeFormula, isMadeFormula, renameMadeSignal } from "../derivedOps";
 import { addToGroup, groupNames, groupTree, removeFromGroup, renameGroup, ungroup, type GroupNode } from "../userGroups";
 import type { MenuItem } from "../store";
+import { renameGroup as renameRecGroup, splitGroup } from "../recGroups";
 
 /* Virtualized rows: only what is on screen is in the DOM (thousands of signals). */
 type Row =
@@ -64,6 +65,8 @@ export default function DataPanel() {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
+  const recGroups = useApp((s) => s.ws.recordingGroups);
+  const groupOfRun = (id: string) => recGroups?.find((g) => g.members.includes(id)) ?? null;
   // 26.U7: the data-quality summaries of the open files: a badge on a file, a mark on its signals
   const quality = useApp((s) => s.quality);
   const sigQuality = useMemo(() => {
@@ -127,8 +130,13 @@ export default function DataPanel() {
   const fail = (e: unknown) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   const fileMenu = (e: React.MouseEvent, run: RunInfo) => {
     if (run.format === "derived") return;
+    const inGroup = groupOfRun(run.id);
+    const files = runs.filter((r) => r.format !== "derived" && r.format !== "group");
     openMenu(e, [
       { label: t("rename"), run: () => setRenaming(run.id) },
+      // RG3: one recording of several files (a simulation written one file per part)
+      ...(run.format === "group" ? [{ label: t("rgSplit"), run: () => splitGroup(run.id) }]
+        : files.length >= 2 ? [{ label: t(inGroup ? "rgJoinAgain" : "rgJoinMenu") + "…", run: () => useApp.setState({ joinFor: run.id }) }] : []),
       { label: t("fileTag") + "…", run: async () => {      // T46
         const v = await prompt(t("fileTag"), `${run.name} - ${t("fileTagLimit")}`, run.tag ?? "");
         if (v !== null && v.trim()) { await api.patchRun(run.id, { tag: v.trim() }); refresh(); }
@@ -479,11 +487,15 @@ export default function DataPanel() {
               onBlur={async (e) => {
                 setRenaming(null);
                 const name = e.target.value.trim();
-                if (name && name !== run.name) { await api.patchRun(run.id, { name }); useApp.setState({ runs: await api.listRuns() }); }
+                if (name && name !== run.name && run.format === "group") renameRecGroup(run.id, name);     // RG3: in the workspace (Undo)
+                else if (name && name !== run.name) { await api.patchRun(run.id, { name }); useApp.setState({ runs: await api.listRuns() }); }
               }}
               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
           ) : <span className="run-name">{run.format === "derived" ? t("derived") : fileLabel(runs, run.id)}</span>}
           {run.copy && <span className="badge-copy" title={t("copyBadgeHint")}>{t("copyBadge")}</span>}
+          {/* RG3: a joined recording says of what; a file in one says where it went */}
+          {run.format === "group" && run.group && <span className="badge-fmt" title={t("rgJoinedOf", { n: run.group.members.length, parts: run.group.labels.join(", ") })}>{t("rgBadge", { n: run.group.members.length })}</span>}
+          {run.format !== "group" && groupOfRun(run.id) && <span className="badge-copy" title={t("rgInHint", { name: groupOfRun(run.id)!.name })}>{t("rgIn", { name: groupOfRun(run.id)!.name })}</span>}
           {/* 26.U7: something in the file's data needs a look - its summary */}
           {!!quality[run.id]?.withIssues && (
             <button className="trust warn dq-badge" title={`${t("dqBadge", { n: quality[run.id].withIssues })}\n${kindsText(quality[run.id], lang)}`}
