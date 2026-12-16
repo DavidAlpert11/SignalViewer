@@ -648,7 +648,13 @@ export default function PlotView({ tab, plot, index, active }: Props) {
       onMouseEnter={() => setInPlot(true)} onMouseLeave={() => setInPlot(false)}
       aria-label={title}
     >
-      <header className="plot-head" ref={headRef}>
+      {/* LY4: a double-click on the header's empty part maximises this plot and again brings the layout back - the M /
+          *One plot at a time* switch, not a second one; never on a chip, a button, a picker or the grip */}
+      <header className="plot-head" ref={headRef} onDoubleClick={(e) => {
+        if ((e.target as HTMLElement).closest("button, input, select, textarea, label, a, [role=button], [role=listitem], .chip, .xpick, .plot-grip, .legend-side")) return;
+        actions.setActivePlot(index);
+        useApp.setState({ soloPlot: !useApp.getState().soloPlot });
+      }}>
         {/* L10: also with one plot in the tab - it can go to another tab */}
         <span className="plot-grip" draggable role="button" tabIndex={-1} aria-label={t("plotMoveGrip")} title={`${t("plotMoveGrip")} · ${t("plotMoveHint")}`}
           onDragStart={(e) => { e.dataTransfer.setData(PLOT_MIME, String(index)); e.dataTransfer.setData(PLOT_ID_MIME, plot.id); e.dataTransfer.effectAllowed = "copyMove"; useApp.setState({ plotDrag: plot.id });
