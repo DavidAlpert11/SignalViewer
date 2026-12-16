@@ -2,6 +2,15 @@
 
 ## Next – unreleased
 
+- **Dense lines are drawn at their width** - 2 px by default, thicker when highlighted - at the speed of the old
+  1-pixel drawing. Dotted and dash-dot styles stay recognisable on dense data, and a spike is never hidden by a gap of
+  the pattern.
+- ***Highlight one recording* is also in the right-click of a line in the legend.**
+- **A template applied "together" on several recordings** colours each recording in its own colour, also when the
+  template was saved with automatic colours.
+- ***On which recordings?* offers to join** files that look like one recording.
+- **Opening a session whose files are still open** restores their saved colours and tags.
+
 - **An install for all users says what to do.** When the app's folder cannot be written (Program Files), *Update now*
   says so before anything is copied: run the new Setup yourself as administrator - with the file's path.
 
