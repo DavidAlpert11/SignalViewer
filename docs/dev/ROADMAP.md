@@ -3242,7 +3242,7 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] UP5 (2026-12-16, W2; `app/update_helper.py`, `run.py update-helper`, `tools/update_smoke.py`; new dependency py7zr - the Linux / macOS packages are `.7z` and the standard library cannot read them; the real updates in build.yml are proved only by the workflow, stage 4) The helper for the portable kinds, with rollback; `build.yml` runs a real update on Windows, Linux and macOS.
 - [x] UP6 (2026-12-16, W2; `install.ini [Install] Source`, `CloseApplications=yes`; proved only by build.yml, stage 4) The Windows installer: the `{src}` record, a silent upgrade over the running app.
 - [x] UP7 (2026-12-16, W2; `tools/make_latest_json.py`, `test_release_files.py`) The release side: `build.yml` writes and attaches `latest.json`; skill `sv-release` gets the owner's routine.
-- [ ] UP8 Docs: install (Updates), the lab section, limitations, README (en + he), the Hebrew guide.
+- [x] UP8 (2026-12-16, W9a; `docs/install.md` *Updates* and *For a lab*, `docs/limitations.md`, README en + he, `docs/GUIDE.he.md`, the portable README-HE; mkdocs --strict green) Docs: install (Updates), the lab section, limitations, README (en + he), the Hebrew guide.
 - [ ] UP9 (manager) The whole e2e suite, `[ci]`, the build workflow, the Hebrew summary.
 
 ## MR - several recordings open: colours, which recording, quick operations (owner, 2026-12-16; spec `docs/dev/RUN_UP_MR.md` part C)
