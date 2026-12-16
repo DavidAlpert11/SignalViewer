@@ -646,7 +646,7 @@ def record_words(text: str, lang: str) -> str:
     return text
 
 
-PART_STAGES = ch.STAGES + ("table", "fidelity", "identify", "method", "strip", "response", "imu")
+PART_STAGES = ch.STAGES + ("table", "fidelity", "identify", "method", "strip", "response", "imu", "scenarios")
 H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "intro": "**{f}**: {n} of {of} stages recorded ({list}); each checked on its own, on every sample. "
                                                              "A loop not in control in a mode is not counted there.",
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
@@ -742,6 +742,10 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         return
     if want == "fidelity":
         _fidelity(p, files, L)
+        return
+    if want == "scenarios":                              # RG8: several flights of one kind compared
+        from app.reportparts_scenarios import scenarios
+        scenarios(p, files, L, o)
         return
     if want == "method":
         from app.reportparts_method import method

@@ -26,6 +26,12 @@
   height against its position; a barometer, a heading and an airspeed together in one row. Each navigation solution
   against the 6-DOF: position, velocity and attitude, each a grid of 3 × 2 - the value with the 6-DOF's beside it |
   the error with the bound that judges it.
+- **Several flights in one report, then their comparison.** With several recordings of one kind open (three scenarios
+  of a simulation, a series of test flights), *Flight end to end* checks each in its own folding section and ends with
+  *Comparison of the scenarios*: what differs in their conditions (the parameters files' values that differ), each
+  stage's verdict side by side, the measures that changed most, the tracks together on one map and the signals that
+  differ most. The Report screen's library chooses which flights (*Flights in Flight end to end*). Any part takes
+  `| of NAME` to read one recording of the open ones.
 - **The command line joins them too:** `signalviewer-cli report --auto sim_6dof.csv sim_nav.csv ... --out report.html`
   joins files that are one recording by itself (says so on stderr); with a folder as `--out`, such files get one report
   together. `--group none` keeps each file alone.

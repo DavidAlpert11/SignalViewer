@@ -90,7 +90,9 @@ def test_several_runs_and_the_sweeps_tables():
 def test_the_chain_and_the_lab_sheet():
     scan = dict(SCAN, chain=["mission_run.csv"])
     both = autoreport.ready_text("chain", dict(scan, chain=["sim.csv", "field.csv"], site=True), "en")
-    assert both.index("[[chain mission]]") < both.index("[[chain fidelity]]") < both.index("[[chain identify]]") < both.index("[[chain table]]")
+    # RG8: two flights - each its own section (the mission in it), then the comparison, the model against reality
+    assert both.index("[[chain mission | of sim.csv]]") < both.index("[[chain table | of field.csv]]") < both.index("[[chain scenarios")
+    assert both.index("[[chain scenarios") < both.index("[[chain fidelity | of sim.csv, of field.csv]]") < both.index("[[chain identify | of sim.csv, of field.csv]]")
     text = autoreport.ready_text("chain", scan, "he")
     assert text.startswith("# טיסה מקצה לקצה - mission_run.csv")
     # RG5: the owner's order - the trajectory, the 6-DOF, the sensors, the navigation, the guidance, the control...

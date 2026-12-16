@@ -111,6 +111,9 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 .rd-mine > .rd-lib-item { flex: 1; }
 .rd-mine-del { width: 22px; height: 22px; font-size: 14px; }
 .rd-save-mine, .rd-save-part { align-self: flex-start; margin-top: 4px; font-size: 12px; padding: 2px 8px; }
+.rd-flights { border: 0; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; }
+.rd-flights legend { padding: 0; margin-bottom: 2px; width: 100%; }
+.rd-flights label { display: inline-flex; align-items: center; gap: 4px; }
 .rd-cat { border-top: 1px solid var(--line); padding: 4px 0; }
 .rd-cat > summary { cursor: pointer; padding: 3px 2px; list-style-position: inside; }
 .rd-cat > summary .hint { font-weight: 400; }

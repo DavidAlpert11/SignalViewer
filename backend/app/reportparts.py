@@ -372,6 +372,10 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         if not f:
             continue
         name = c["name"] if len(rids) < 2 or ":" in c["name"] else "%s: %s" % (_name(st, rid), c["name"])
+        if o.get("map"):                                 # RG8: the tracks together - their facts are said in each flight's section
+            tracks.append({"name": name, "color": PALETTE[len(tracks) % len(PALETTE)], "lat": c["picks"]["lat"]["id"], "lon": c["picks"]["lon"]["id"],
+                           "alt": c["picks"]["alt"]["id"] if "alt" in c["picks"] else None, "track": None})
+            continue
         p.say(S_["tr_intro"].format(o=c["name"], f=_name(st, rid), t0=secs(f["t0"]), t1=secs(f["t1"])))
         rows = [[S_["tr_dur"], secs(f["t1"] - f["t0"]) + (" s" if p.lang == "en" else " ש'"), ""],
                 [S_["tr_trav"], dist(f["travelled"], p.lang), ""],
@@ -1398,8 +1402,8 @@ def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, ext
     out = text
     quiet_gap = False
     # RP4: where each stage's own [[chain STAGE]] sits - [[chain strip]] links there
-    stage_at = {str(it.get("arg") or "").strip().lower(): _section_of(text, "\u27e6%d\u27e7" % k) for k, it in enumerate(items)
-                if it.get("kind") == "part" and it.get("part") == "chain"}
+    stage_at = {(_of(it), str(it.get("arg") or "").strip().lower()): _section_of(text, "\u27e6%d\u27e7" % k) for k, it in enumerate(items)
+                if it.get("kind") == "part" and it.get("part") == "chain"}       # RG8: per flight (`| of NAME`)
     doc_parts = sorted({str(it.get("part")) for it in items if it.get("kind") == "part"})   # a list: items stay JSON
     memo = _SHARED.get(id(extra))
     if memo is not None:                                 # TM4: the document's profile judges every part, wherever it is written
@@ -1413,7 +1417,7 @@ def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, ext
         it["_parts"] = doc_parts
         it["_level"] = _level_of(out, "\u27e6%d\u27e7" % k)    # AR 4: a part's own headings go one level under it
         if it.get("part") == "chain":
-            it["_anchors"] = {a: h for a, h in stage_at.items() if a and h}
+            it["_anchors"] = {a: h for (f, a), h in stage_at.items() if a and h and f == _of(it)}
         if it.get("part") in ("summary", "toc", "answer", "bottomline"):
             later.append(k)
             continue
@@ -1440,6 +1444,11 @@ def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, ext
             out = out.replace("\u27e6%d\u27e7" % k, toc_markdown(out, S.get(lang, S["en"])))
             items[k] = {"kind": "done"}
     return out, extra
+
+
+def _of(it: dict) -> str:
+    """RG8: the recordings a part's `| of NAME` names (the key of its flight's sections)"""
+    return "|".join(sorted(m.group(1).strip().strip('"') for o in it.get("opts") or [] if (m := re.fullmatch(r"\s*of\s*[= ]\s*(.+?)\s*", str(o), re.I))))
 
 
 def _level_of(text: str, marker: str) -> int:
@@ -1545,6 +1554,12 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
     try:
         o = options(part, it.get("opts") or [])
         rids = _runs(store, it.get("runs"))
+        if o.get("of"):                                  # RG8: `| of NAME` - one flight (recording) of the open ones
+            rids = [r for r in rids if store.get(r).name in o["of"]] or \
+                   [r for r in _runs(store, None) if store.get(r).name in o["of"]]
+            if not rids:
+                raise PartError(p.S["no_of"].format(name=", ".join(o["of"])))
+            rids.sort(key=lambda r: o["of"].index(store.get(r).name))       # in the order written: the baseline first
         if part == "summary":
             summary(p, highlights, o)
         elif part == "answer":

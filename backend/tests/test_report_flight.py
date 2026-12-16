@@ -79,3 +79,51 @@ def test_the_sensors_three_in_a_row_and_the_navigation_three_by_two(tmp_path):
     bare = [{"kind": "part", "part": "chain", "arg": "navigation", "opts": ["table"], "runs": ["g"]}]
     expand_all(st, "⟦0⟧", bare, "en")
     assert not any(it.get("grid") for it in bare)
+
+
+def _flights(*stems):
+    import glob
+    import os
+    st = Store()
+    ex = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_split")
+    for stem in stems:
+        ids = [st.open_file(p).id for p in sorted(glob.glob(os.path.join(ex, stem + "_*.csv")))]
+        st.set_groups([{"id": g, "name": g, "members": st.groups[g]["members"]} for g in st.groups] + [{"id": stem, "name": stem, "members": ids}])
+    return st
+
+
+def test_several_flights_each_its_own_section_then_the_comparison():
+    """RG8: the flights chosen (the baseline first), each a ## with its stages as ### (`| of NAME`), then the comparison
+    of the scenarios; one flight chosen of several is the one-flight layout limited to it"""
+    from app import autoreport
+    scan = {"files": [{"id": n, "name": n} for n in ("faults", "gusty", "nominal")], "pairs": [], "objects": [], "reference": None,
+            "base": "nominal", "states": [{"name": "mode", "file": "nominal"}], "tracks": 3, "chain": ["faults", "gusty", "nominal"]}
+    text = autoreport.ready_text("chain", scan, "en", {"flights": ["gusty", "nominal"]}, for_file=True)
+    assert text.startswith("# Flight end to end - 2 flights: nominal, gusty\n")
+    order = ["## nominal", "[[chain strip | of nominal]]", "### The trajectory · nominal", "[[trajectory | 3d, of nominal]]",
+             "### Sensors · nominal", "[[chain sensors | of nominal]]", "## gusty", "## Comparison of the scenarios",
+             "[[chain scenarios | of nominal, of gusty]]", "[[trajectory | map, of nominal, of gusty]]",
+             "[[differences | base nominal, of nominal, of gusty]]", "[[chain fidelity | of nominal, of gusty]]"]
+    assert [text.index(x) for x in order] == sorted(text.index(x) for x in order) and "faults" not in text
+    one = autoreport.ready_text("chain", scan, "en", {"flights": ["gusty"]}, for_file=True)
+    assert one.startswith("# Flight end to end - gusty\n") and "[[chain sensors | of gusty]]" in one and "## gusty" not in one
+    assert "[[trajectory | 3d, of gusty]]" in one and "### The track\n" in one
+    every = autoreport.ready_text("chain", scan, "en", {}, for_file=True)
+    assert "# Flight end to end - 3 flights: nominal, faults, gusty" in every and "fidelity" not in every
+
+
+def test_of_a_flight_and_the_scenarios_compared():
+    """RG8: `| of NAME` limits any part to that recording (a name not open: said in place); [[chain scenarios]] -
+    what differs in the parameters files (aero.Cnb: the faulty flight's sign), each stage per flight, what changed most"""
+    st = _flights("nominal", "faults")
+    items = [{"kind": "part", "part": "chain", "arg": "scenarios", "opts": ["of nominal", "of faults"], "runs": list(st.runs)},
+             {"kind": "part", "part": "states", "arg": "", "opts": ["of faults"], "runs": list(st.runs)},
+             {"kind": "part", "part": "states", "arg": "", "opts": ["of nowhere"], "runs": list(st.runs)}]
+    md = expand_all(st, "## C\n\n⟦0⟧\n\n⟦1⟧\n\n⟦2⟧", items, "en")[0]
+    cond = md[md.index("### What differs in the conditions"):md.index("### The results side by side")]
+    assert "| Parameter | nominal | faults |" in cond and "| aero.Cnb | 0.075 | -0.075 |" in cond
+    res = md[md.index("### The results side by side"):md.index("### What changed most")]
+    assert "| Sensors |" in res and res.count("\n|---") == 1                 # one table
+    most = md[md.index("### What changed most"):]
+    assert "| Sensors | gps | longest gap (s) | 0 | 4.20 |" in most
+    assert "faults" in md.split("### What changed most")[1] and items[2]["kind"] == "error" and "nowhere" in items[2]["error"]

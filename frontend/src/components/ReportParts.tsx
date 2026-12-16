@@ -104,6 +104,22 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
           </span>
         ))}
         <button className="btn outline rd-save-mine" onClick={save}>{t("rpSaveMine")}</button>
+        {(scan.chain ?? []).length >= 2 && (
+          <fieldset className="rd-flights" title={t("rpFlightsPickHint")}>
+            <legend className="hint">{t("rpFlightsPick").replace(/\*/g, "")}</legend>
+            {(scan.chain ?? []).map((f) => {
+              const on = !choice.flights || choice.flights.includes(f);
+              return (
+                <label key={f}><input type="checkbox" checked={on} data-flight={f}
+                  onChange={() => {
+                    const cur = choice.flights ?? scan.chain ?? [];
+                    const next = on ? cur.filter((x) => x !== f) : [...cur, f];
+                    if (next.length) setChoice({ ...choice, flights: next.length === (scan.chain ?? []).length ? undefined : next });
+                  }} /> {f}</label>
+              );
+            })}
+          </fieldset>
+        )}
         <span className="rd-lib-file">
           <button className="btn ghost sm rd-lib-export" title={t("rpLibExportHint")} onClick={exportLib}>{t("rpLibExport")}</button>
           <button className="btn ghost sm rd-lib-import" title={t("rpLibImportHint")} onClick={importLib}>{t("rpLibImport")}</button>

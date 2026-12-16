@@ -21,7 +21,9 @@ export interface Choice { reference?: string; base?: string; sweep?: string | nu
   /** TR18: [[differences]] - how many signals on top, and from what % of a signal's range a change counts */
   top?: number; small?: number;
   /** TM4: the profile the map's objects choose (a kind set other than the default) - judged against its limits */
-  profile?: string }
+  profile?: string;
+  /** RG8: the flights *Flight end to end* checks (of the recordings with the chain; none ticked off: every one) */
+  flights?: string[] }
 
 export { mapProfile } from "./mapProfile";       // TM4: kept where the library's readers import it
 
