@@ -29,6 +29,10 @@ def test_histogram_needle_and_constant():
     assert h["series"][0]["counts"][-1] == 1
     one = histograms([np.full(10, 3.0)])               # one value only: a bin around it
     assert one["series"][0]["counts"].sum() == 10
+    # RG12: one value within rounding (a period of exactly 20 ms read from times: 20 ± 3e-12) is one value too - numpy
+    # cannot cut 3e-12 into bins; the messages report's histogram of a perfect clock said "its signals are not open"
+    near = histograms([20.0 + np.array([0.0, 3e-12, -2e-12, 1e-12])])
+    assert near["series"][0]["counts"].sum() == 4 and near["edges"][0] < 20 < near["edges"][-1]
     with pytest.raises(ValueError):
         histograms([np.array([np.nan])])
 

@@ -149,10 +149,16 @@ def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_r
     cov = next(x for p in mt["plots"] for x in p["signals"] if x["sig"].endswith("mission.coverage"))
     assert cov["limits"]["lo"] == 90
     toast.locator("button", has_text="The report with the final table").click()
-    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain mission]]')", timeout=20000)
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain mission | of ')", timeout=20000)
     text = S(pg, "s.ws.report.doc.text")
-    assert text.index("[[chain mixer]]") < text.index("[[chain mission]]") < text.index("[[chain fidelity]]") < text.index("[[chain identify]]") < text.index("[[chain table]]")
-    preview_has(pg, "points to inspect", "believes it inspected", "is taken as the model", "What to check in the model", "Factor on the model", "What is checked, and how", "The structure and the path in 3D")
+    # RG8: two recordings (the simulation, the test) - each its own section with its stages, then their comparison and
+    # the model against reality
+    import re
+    first = re.search(r"\[\[chain mission \| of ([^\]]+)\]\]", text).group(1)
+    order = ["[[chain mixer | of %s]]" % first, "[[chain mission | of %s]]" % first, "[[chain table | of %s]]" % first,
+             "[[chain scenarios", "[[chain fidelity", "[[chain identify"]
+    assert [text.index(x) for x in order] == sorted(text.index(x) for x in order), text[:600]
+    preview_has(pg, "points to inspect", "believes it inspected", "is taken as the model", "What to check in the model", "Factor on the model", "How the stages were checked", "The structure and the path in 3D")
     assert len(S(pg, "s.ws.places")) == 38
     # the structure extruded on the 3D map End to end made (its tab chosen once End to end has finished opening tabs)
     pg.evaluate("window.__sv.setState(s => ({ panel: 'data', ws: { ...s.ws, activeTab: s.ws.tabs.filter(t => t.name.includes('6-DOF')).pop().id } }))")

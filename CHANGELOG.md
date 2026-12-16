@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+## 1.57.0 – 2026-12-16
+
+**Highlights:** a simulation written in several files is offered as one recording and read as one; the ready
+report *Flight end to end* opens on the trajectory in 3D, draws the sensors and the navigation as vectors and compares
+several flights; the messages report counts every message and shows its times as histograms; the Sweeps report says
+its answer plainly first - and a report being made never holds up the plots.
+
 - **Several files that are one recording, joined.** A simulation that writes one file per part - the 6-DOF, the
   sensors, the navigation, the control - is offered as one recording when its files are opened (*N files look like one
   recording... Join*), or joined by hand (the file's menu ▸ *Join into one recording…*). The joined recording reads the
@@ -11,6 +18,9 @@
 - **A new example: one simulation in five files, three scenarios** (Help ▸ Examples ▸ *one simulation in five files*):
   the 6-DOF, the sensors, the navigation, the guidance and the control each in its own file at its own rate, for a
   nominal, a gusty and a faulty flight - opened together, each scenario is offered as one recording.
+- **The command line joins them too:** `signalviewer-cli report --auto sim_6dof.csv sim_nav.csv ... --out report.html`
+  joins files that are one recording by itself (says so on stderr); with a folder as `--out`, such files get one report
+  together. `--group none` keeps each file alone.
 - **The ready report *Flight end to end*** (was *End to end*): under its title, what the recording is - the files it
   was joined from and its span; then in the order an engineer reads a flight: the trajectory (the track, the states
   along it), the 6-DOF, the sensors, the navigation, the guidance, the control and what follows them, the final table,
@@ -45,10 +55,8 @@
   work run one at a time in a lane of their own, so a plot's spectrum, statistics or histogram never waits for them
   (measured: the plots answer in 20 ms while a three-flight report is made).
 - **Fixed:** the ready reports now follow the kind of vehicle chosen on the map (its profile) - the library computed it
-  but did not send it. Joining several sets of files from the offer is one Undo.
-- **The command line joins them too:** `signalviewer-cli report --auto sim_6dof.csv sim_nav.csv ... --out report.html`
-  joins files that are one recording by itself (says so on stderr); with a folder as `--out`, such files get one report
-  together. `--group none` keeps each file alone.
+  but did not send it. Joining several sets of files from the offer is one Undo. A histogram of values that are one
+  value within rounding (a perfect 20 ms clock) is drawn - it said its signals were not open.
 
 ## 1.56.1 – 2026-12-15
 

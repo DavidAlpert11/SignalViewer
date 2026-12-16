@@ -220,12 +220,12 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
             if len(tt) > 1:
                 int_lines.append(sig_line(p.series(lab + " Δt", tt[1:], np.diff(tt)), lab, k))
                 if len(hist_int) < 9 and len(tt) > 10:   # RG9: each type's intervals as a histogram - their shape at a glance
-                    hist_int.append(sig_line(p.series(lab + " Δt ms", tt[1:], np.diff(tt) * 1000.0), lab, k))
+                    hist_int.append(sig_line(p.series(lab + " Δt ms", tt[1:], np.diff(tt) * 1000.0), lab + file, k))   # its file: two days alike
             end = m.get("end")
             if end is not None and len(hist_dur) < 8:
                 dur = (np.asarray(end, dtype=np.float64)[sel] - tt) * 1000.0
                 if len(dur) > 1 and np.nanmax(dur) > 0:
-                    hist_dur.append(sig_line(p.series(lab + " ms", tt, dur), lab, k))
+                    hist_dur.append(sig_line(p.series(lab + " ms", tt, dur), lab + file, k))
             k += 1
         if r["typeOffset"] is not None:
             span = min(2.0, float(t[-1] - t[0]))

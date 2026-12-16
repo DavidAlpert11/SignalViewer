@@ -30,3 +30,16 @@ def test_the_totals_and_the_histograms():
     _md, extra = expand_all(st, "⟦0⟧", [{"kind": "part", "part": "messages", "arg": "", "opts": [], "runs": [rid]}], "en")
     d = plot_data(WithExtra(st, extra), per_type["plots"][0], True)
     assert d["hist"]["series"][0]["n"] == 1496                                 # 1497 messages of 0x20: 1496 intervals
+
+
+def test_a_perfect_clocks_histogram_is_drawn():
+    """RG12 (the e2e of the serial link example): the next day's TX has types at an exact period - each interval's
+    histogram is drawn, none says its signals are not open"""
+    from app.report import plot_data
+    from app.reportparts import WithExtra
+    st = Store()
+    rids = [st.open_file(p).id for p in (LINK, LINK.replace("link_tx_rx.csv", "link_tx_rx_day2.csv"))]
+    items = [{"kind": "part", "part": "messages", "arg": "", "opts": [], "runs": rids}]
+    _md, extra = expand_all(st, "\u27e60\u27e7", items, "en")
+    specs = [sp for it in items if it.get("kind") == "plots" for sp in it["plots"] if sp["mode"] == "hist"]
+    assert specs and all(plot_data(WithExtra(st, extra), sp, True).get("hist") for sp in specs)
