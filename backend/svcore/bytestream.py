@@ -746,7 +746,7 @@ def _decode_packets(t: np.ndarray, b: np.ndarray, kind: str, force: Dict) -> Dic
     out = {"bytes": n, "header": " ".join("%02X" % x for x in head), "framing": _rule_text(rule), "rule": rule,
            "stuffing": kind, "byTime": None, "typeOffset": toff,
            "checksum": None if not check else {"scheme": check[0], "over": "without the header" if check[1] else "with the header"},
-           "messages": {"t": tm, "type": ty, "len": ln, "ok": ok, "start": st},
+           "messages": {"t": tm, "type": ty, "len": ln, "ok": ok, "start": st, "end": t2[np.minimum(st + ln - 1, len(t2) - 1)]},
            "count": int(len(st)), "errors": int((~ok).sum()), "resyncs": int(broken.sum()), "outside": 0,
            "broken": tm[broken], "inFrames": int(ln.sum()), "raw": u, "ckLen": ck_len(check[0]) if check else 0}
     out.update(characterise(tm, ty, ln, ok, bool(check) or bool(broken.any()), t2[np.minimum(st + ln - 1, len(t2) - 1)]))
@@ -815,7 +815,7 @@ def _decode_headers(t: np.ndarray, b: np.ndarray, force: Dict) -> Dict:
     out = {"bytes": n, "header": "%02X %02X" % h, "framing": _rule_text(rule), "rule": rule,
            "byTime": None if not bt else {"after": round(bt[0], 3), "before": round(bt[1], 3)},
            "typeOffset": toff, "checksum": None if not check else {"scheme": check[0], "over": "without the header" if check[1] else "with the header"},
-           "messages": {"t": tm, "type": ty, "len": ln, "ok": ok, "start": st},
+           "messages": {"t": tm, "type": ty, "len": ln, "ok": ok, "start": st, "end": t[np.minimum(st + ln - 1, len(t) - 1)]},
            "count": int(len(st)), "errors": int((~ok).sum()) if check else 0, "resyncs": len(resyncs), "outside": int(outside),
            "broken": t[np.asarray(resyncs, dtype=np.int64)] if resyncs else np.zeros(0),       # CH2: when each frame broke
            "inFrames": int(ln.sum()), "raw": b,

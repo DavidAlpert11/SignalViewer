@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16)** | BEING BUILT - spec in Open specs, session prompt `docs/dev/RG_SESSION_PROMPT.md`; RG1 - RG8 done; next: RG9 | RG1 - RG12 (ROADMAP); a release at the end (the owner tags) |
+| **RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16)** | BEING BUILT - spec in Open specs, session prompt `docs/dev/RG_SESSION_PROMPT.md`; RG1 - RG9 done; next: RG10 | RG1 - RG12 (ROADMAP); a release at the end (the owner tags) |
 | **REL 1.56.1** | PREPARED 2026-12-15 (owner: "yes" to a patch release for SK): versions in every file, CHANGELOG `## 1.56.1` with highlights, features / limitations / install reviewed (README unchanged: nothing there about speed), validation page, mkdocs --strict; the whole e2e suite (Log) and ci by `[ci]` | the owner tags `v1.56.1` |
 | **SK - Sweeps: a new limit does not redo the whole table (owner, 2026-12-15)** | DONE 2026-12-15 - SK1, SK2 (ROADMAP) | - |
 | **AF - after 1.55: GN's leftovers and the open specs (owner, 2026-12-15: "handle everything for another version")** | DONE 2026-12-15 - AF1 - AF6 (the chain found once per report; the panel by the map icon's kind; Word's header; the IMU alone; TM notes part 1; **1.56.0 prepared**) | the owner tags `v1.56.0`; RX waits for his choice; the rest of the TM reviewers' notes (signoff.md: a check's precision to the data's resolution, the "(strict)" marks, the window's precision, the tolerance band once in a legend, a failed event linked to its Observation) |
@@ -913,6 +913,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-16 RG9 the messages report: the totals (per stream and all) and three histograms (the interval per type, request -> answer, a message's duration). serial_link link_tx_rx.csv: HTML 1.6 s. test_report_messages, test_bytestream (36), messages / channel / examples (138), mypy.
 - 2026-12-16 RG8 several flights: each its own section (`| of NAME`), then *Comparison of the scenarios* (`[[chain scenarios]]`: conditions, stages side by side, what changed most; the tracks together; the signals that differ); the library's flight ticks. gnc_split (3 flights, 15 files): HTML 7.1 s. test_report_flight (6), autoreport, chain / report tests (299), mypy, tsc.
 - 2026-12-16 RG7 the sensors three in a row against the navigation, each solution 3 x 2 against the 6-DOF (`reportparts_vectors.py`). gnc_split nominal: Flight end to end HTML 3.1 s warm, 2.6 MB (31 plots more). test_report_flight (4), test_chain* / test_report_* / autoreport (287), mypy.
 - 2026-12-16 RG6 `[[trajectory | 3d]]` - every object of the recording in one 3D scene with the state changes; in Flight end to end. gnc_split nominal: HTML 12 s cold (2.2 MB with the scene), PDF 7 s. test_report_flight (2), test_autoreport, tsc, Vitest reportReady.

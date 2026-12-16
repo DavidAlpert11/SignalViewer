@@ -32,6 +32,10 @@
   stage's verdict side by side, the measures that changed most, the tracks together on one map and the signals that
   differ most. The Report screen's library chooses which flights (*Flights in Flight end to end*). Any part takes
   `| of NAME` to read one recording of the open ones.
+- **The messages report opens with the totals and shows its times as histograms** (`[[messages]]`): how many
+  messages in all, of how many types, the bytes in no message, the checksum errors, the gaps - per stream and
+  together; then how long between two messages of each type, how long a request waited for its answer and how long a
+  message took on the line, each a histogram of every one of them.
 - **The command line joins them too:** `signalviewer-cli report --auto sim_6dof.csv sim_nav.csv ... --out report.html`
   joins files that are one recording by itself (says so on stderr); with a folder as `--out`, such files get one report
   together. `--group none` keeps each file alone.

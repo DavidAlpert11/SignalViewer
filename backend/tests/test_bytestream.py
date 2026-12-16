@@ -153,7 +153,7 @@ def test_report_part_on_the_demo():
     md = "\n".join(p.md)
     assert "1829 messages" in md and "1992 messages" in md and "AA 55" in md and "EB 90" in md and "crc16ccitt" in md
     assert "0x20" in md and "No messages for" in md
-    assert len(items) == 5                                 # latency, order, rate, interval, checksum errors - one plot each
+    assert len(items) == 8          # latency, order, rate, interval, checksum errors - one plot each; RG9: 3 histograms
     # the packet's structure (owner, 2026-11-19): the fixed header, the length / type byte, the payload, the checksum
     assert "| Header | 0–1 | fixed AA 55 |" in md and "| Length | 2 |" in md and "| Message type | 3 | 5 kinds: 0x01, 0x02, 0x05, 0x10, 0x20 |" in md
     assert "| Message type | 2 | 5 kinds: 0x81, 0x82, 0x90, 0xA0, 0xA1 |" in md and "crc16ccitt over the bytes from 2" in md

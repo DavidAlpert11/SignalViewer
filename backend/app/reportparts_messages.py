@@ -161,6 +161,9 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
     int_lines: List[dict] = []
     err_lines: List[dict] = []
     seq_lines: List[Tuple[dict, float, float]] = []
+    hist_int: List[dict] = []
+    hist_dur: List[dict] = []
+    totals(p, streams, rids)
     k = 0
     for s_ in streams:
         r, name = s_["r"], s_["name"]
@@ -216,6 +219,13 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
             rate_lines.append(sig_line(p.series(lab, edges[:-1] + 0.5, cnt.astype(np.float64)), lab, k))
             if len(tt) > 1:
                 int_lines.append(sig_line(p.series(lab + " Δt", tt[1:], np.diff(tt)), lab, k))
+                if len(hist_int) < 9 and len(tt) > 10:   # RG9: each type's intervals as a histogram - their shape at a glance
+                    hist_int.append(sig_line(p.series(lab + " Δt ms", tt[1:], np.diff(tt) * 1000.0), lab, k))
+            end = m.get("end")
+            if end is not None and len(hist_dur) < 8:
+                dur = (np.asarray(end, dtype=np.float64)[sel] - tt) * 1000.0
+                if len(dur) > 1 and np.nanmax(dur) > 0:
+                    hist_dur.append(sig_line(p.series(lab + " ms", tt, dur), lab, k))
             k += 1
         if r["typeOffset"] is not None:
             span = min(2.0, float(t[-1] - t[0]))
@@ -223,7 +233,8 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
         if cs and r["errors"]:
             err_lines.append(sig_line(p.series(name + " errors", t, np.cumsum(~m["ok"]).astype(np.float64)), name, len(err_lines)))
     binary = [x for x in streams if not x["r"].get("text")]       # the link's pairs and anomalies read frames
-    lat_lines = links(p, binary, rids)
+    hist_lat: List[dict] = []
+    lat_lines = links(p, binary, rids, hist_lat)
     anomaly_table(p, binary, rids)
     if o.get("table"):
         return
@@ -239,13 +250,55 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
         p.plot(S_["msg_int"], int_lines, caption=S_["msg_int_cap"])
     if err_lines:
         p.plot(S_["msg_err"], err_lines)
+    # RG9 (owner, 2026-12-16: "how long a message took - a histogram"): every interval, answer time and duration counted
+    # (a type every 20 ms and one every 20 s share no axis: the intervals one histogram per type, two a row)
+    for key, lines in (("int", hist_int), ("lat", hist_lat), ("dur", hist_dur)):
+        if not lines:
+            continue
+        hs = [{"title": x["label"], "caption": "", "mode": "hist", "range": None, "signals": [x], "histNorm": "pct"} for x in lines] \
+            if key == "int" and len(lines) > 1 else [{"title": S_["msg_h_" + key], "caption": S_["msg_h_%s_cap" % key], "mode": "hist",
+                                                      "range": None, "signals": lines, "histNorm": "pct"}]
+        if len(hs) > 1:
+            p.say("**%s** - %s" % (S_["msg_h_int"], S_["msg_h_int_cap"]))
+        p.items.append({"kind": "plots", "plots": hs, "table": "none", "tab": "", "auto": True, **({"grid": {"cols": 2}} if len(hs) > 1 else {})})
+        p.md.append("\u27e6%d\u27e7" % (len(p.items) - 1))
+
+
+def totals(p: Part, streams: List[Dict], rids: Sequence[str]):
+    """RG9: how many messages were found in all - per stream and together: types, bytes, the bytes in no message (lost to
+    a broken frame or outside any), checksum errors, gaps, the rate"""
+    S_ = p.S
+    rows: List[List[str]] = []
+    tot: Dict[str, Any] = {"n": 0, "types": set(), "bytes": 0, "un": 0, "e": 0, "g": 0, "lg": 0.0}
+    for s_ in streams:
+        r = s_["r"]
+        un = max(0, int(r["bytes"]) - int(r.get("inFrames") or r["bytes"])) if not r.get("text") else 0
+        lg = max((g["dt"] for g in r["gaps"]), default=0.0)
+        rate = r["count"] / r["duration"] if r.get("duration") else None
+        name = s_["name"] + (" (%s)" % _name(p.store, s_["rid"]) if len(rids) > 1 else "")
+        rows.append([name, str(r["count"]), str(len(r["types"])), str(r["bytes"]), "%d (%s)" % (un, pct(un / r["bytes"] if r["bytes"] else 0.0)),
+                     str(r["errors"]) if r["checksum"] else "—", str(len(r["gaps"])), secs(lg) if lg else "—", fmt(rate) if rate else "—"])
+        tot["n"] += r["count"]
+        tot["types"] |= {(s_["name"], x["type"]) for x in r["types"]}
+        tot["bytes"] += r["bytes"]
+        tot["un"] += un
+        tot["e"] += r["errors"]
+        tot["g"] += len(r["gaps"])
+        tot["lg"] = max(tot["lg"], lg)
+    p.say(S_["msg_tot"].format(n=tot["n"], k=len(tot["types"]), s=len(streams), bytes=tot["bytes"], un=tot["un"],
+                               unp=pct(tot["un"] / tot["bytes"] if tot["bytes"] else 0.0), e=tot["e"], g=tot["g"], lg=secs(tot["lg"])))
+    if len(rows) > 1:
+        rows.append(["**%s**" % S_["msg_tot_all"], str(tot["n"]), str(len(tot["types"])), str(tot["bytes"]),
+                     "%d (%s)" % (tot["un"], pct(tot["un"] / tot["bytes"] if tot["bytes"] else 0.0)), str(tot["e"]), str(tot["g"]),
+                     secs(tot["lg"]) if tot["lg"] else "—", ""])
+    p.say(table(S_["msg_tot_head"], rows))
 
 
 def _times(ts: Sequence[float], n: int = 12) -> str:
     return ", ".join(secs(x) for x in list(ts)[:n]) + (" …" if len(ts) > n else "")
 
 
-def links(p: Part, streams: List[Dict], rids: Sequence[str]) -> List[dict]:
+def links(p: Part, streams: List[Dict], rids: Sequence[str], hist: Optional[List[dict]] = None) -> List[dict]:
     """Both directions of a link (two streams of one file: TX and RX, or one signal split by its direction): which
     message answers which, the latency, what went unanswered or was sent again, the handshake and reconnects."""
     from svcore import bytestream as bs
@@ -296,6 +349,8 @@ def links(p: Part, streams: List[Dict], rids: Sequence[str]) -> List[dict]:
                 if len(rids) > 1:
                     lab = "%s: %s" % (_name(p.store, rid), lab)
                 lines.append(sig_line(p.series(lab + " latency", q["t"], q["lat"]), lab, len(lines)))
+                if hist is not None:                     # RG9: the answer times counted (ms)
+                    hist.append(sig_line(p.series(lab + " ms", q["t"], np.asarray(q["lat"], dtype=np.float64) * 1000.0), lab, len(hist)))
     return lines
 
 
