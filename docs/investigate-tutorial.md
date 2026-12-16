@@ -48,10 +48,12 @@ the first two; close the tabs (or open the two files yourself) to start from an 
 ## 4. What came first
 
 9. Click the first stretch's row (both cursors on it), then right-click the plot -> **What changed?**.
-10. It looks at *All signals of heavy_payload.csv* - the file of the event, not only what is on
+10. It looks at *Every signal of this recording* in heavy_payload.csv - *Which recording* has it marked *(the event
+    is here)* - every signal of it, not only what is on
     the plots. The order: **Wind** (about −0.44 s), **Vibe_Z** (−0.3 s), Battery_V (−0.22 s),
     **Motor3** (−0.2 s), Motor1 (−0.18 s), **Roll** (−0.02 s). The dashed lines on the plots are those moments.
-    (Battery_V moves with the motors' current.) Under each signal: the light run at the same time. Wind, Vibe_Z and Motor3 rise
+    (Battery_V moves with the motors' current.) Now **Compare with ▾** → light_payload.csv (lined up *from the start*): beside each
+    signal, the same analysis on the light run. Wind, Vibe_Z and Motor3 rise
     there too; **Roll: no change**. So the gust and the motor's answer are not enough on their own -
     step 12 shows what is different. On a log with many signals: type in the filter, or take a row
     or a whole group out with its × (the dashed lines go with it).
