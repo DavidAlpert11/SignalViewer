@@ -13,6 +13,7 @@ import { he as plots } from "./plots";
 import { he as common } from "./common";
 import { he as welcome } from "./welcome";
 import { he as study } from "./study";
+import { he as commands } from "./commands";
 import type { Dict } from "..";
 
-export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...app, ...signals, ...plots, ...common, ...welcome, ...study };
+export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...app, ...signals, ...plots, ...common, ...welcome, ...study, ...commands };

@@ -11,6 +11,7 @@ import { elevationFolder, MAP_CHOICES, resetMapPrefs, setElevationFolder, setIco
 import { pickPath } from "../store";
 import { labInfo, type LabInfo } from "../api";
 import { togglePresenter } from "../presenter";
+import { resetHints } from "../hints";
 import UpdatesSection from "./UpdatesSection";
 
 /** What the app keeps on disk for speed (the CSV cache, copies of dropped files, map tiles), each
@@ -231,6 +232,9 @@ export default function SettingsDialog() {
             {seg(tplTabChoice, [["ask", t("setTabChoiceAsk")], ["defaults", t("setTabChoiceDefaults")]], (v) => useApp.setState({ tplTabChoice: v }), t("setTabChoice"))}</div>
                     <div className="set-row"><span>{t("setAskClose")}<small>{t("setAskCloseHint")}</small></span>
             {seg(askBeforeClose ? "on" : "off", [["on", t("setAskCloseOn")], ["off", t("setAskCloseOff")]], (v) => useApp.setState({ askBeforeClose: v === "on" }), t("setAskClose"))}</div>
+          {/* DS1: the tips shown once (hints.ts) - back again */}
+          <div className="set-row set-tips"><span>{t("setTips")}<small>{t("setTipsHint")}</small></span>
+            <button className="btn outline set-tips-again" onClick={resetHints}>{t("setTipsAgain")}</button></div>
           {/* 1.29: one cap for the Sweeps plots (the Data step, All runs, a table's HTML page) - counts and actions are of
               the whole table whatever it is */}
           <div className="set-row set-sweep-lines"><span>{t("setSweepLines")}<small>{t(sweepLines === 0 || sweepLines > 1_000_000 ? "setSweepLinesWarn" : "setSweepLinesHint")}</small></span>

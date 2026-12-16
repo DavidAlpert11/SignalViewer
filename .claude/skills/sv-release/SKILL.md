@@ -18,6 +18,10 @@ The owner tags; an agent prepares. Never change the version unless the owner ask
    `grep -rn "<old version>" build.bat backend/app/version.py CITATION.cff installer docs/install.md` must find nothing.
 3. **CHANGELOG.md** - rename `## Next – unreleased` to `## X.Y.Z – <date>` (keep an empty `## Next – unreleased`
    above), a `**Highlights:**` line, user-facing wording.
+   **What's new (DS1)** - the same release in `frontend/src/whatsNew.ts`: an entry `{ version: "X.Y.Z", items }` at the
+   top, the 4-8 changes a user should try (keys `wn_XYZ_n` in `i18n/commands.ts` + `he/commands.ts`, each with the
+   command id that does it when there is one). Help ▸ What's new shows it, and it opens once after the update;
+   `commands.test.ts` fails when the version in `backend/app/version.py` has no entry.
 4. **README review (the owner's rule, every release)** - each CHANGELOG item against: README (why / tour / send the
    answer / formats / highlights / the Hebrew section - short and structured, in line with the English, no `~` outside
    code: GitHub strikes the text between two), `docs/features.md`,

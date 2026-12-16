@@ -33,7 +33,7 @@ function subsequence(text: string, tok: string): number | null {
   return gaps;
 }
 
-function fuzzyScore(text: string, query: string): number | null {
+export function fuzzyScore(text: string, query: string): number | null {
   const toks = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!toks.length) return 0;
   const t = text.toLowerCase();

@@ -15,13 +15,15 @@ import * as common from "./common";
 // the welcome / first minute, and Sweeps -> Common parameters (merged from the 2026-11-13 round's lane modules)
 import * as welcome from "./welcome";
 import * as study from "./study";
+// DS1: the command registry's words, the tips, How do I…? and What's new
+import * as commands from "./commands";
 
 export type Lang = "en" | "he";
 
 /* A2: the texts live by area in i18n/*.ts (each with en and he); here they are merged - the Sweeps
    area's own (sweeps/i18n.ts) first, as before. */
 const en = { ...swEn, ...templates.en, ...flightlog.en, ...investigate.en, ...compare.en, ...mapsAnd3d.en, ...files.en, ...live.en, ...app.en, ...signals.en, ...plots.en, ...common.en,
-  ...welcome.en, ...study.en };
+  ...welcome.en, ...study.en, ...commands.en };
 export type Dict = typeof en;
 
 /* UR23: start-up loads one language. English is in the main bundle (every key's fallback); the Hebrew words (i18n/he/)

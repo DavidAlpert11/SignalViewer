@@ -63,6 +63,31 @@ def test_file_and_help_menus(pg):
     body = pg.locator(".dialog.help").inner_text()
     assert "Shift / Ctrl / Alt + wheel" in body and "values only / both / time only" in body
     assert "Show everything (time and values)" in body
+    # DS1: the keys the sheet missed, and a filter over it
+    for want in ("Home / End", "Backspace · Alt+←", "Ctrl + click legend chips"):
+        assert want in body, want
+    assert pg.locator(".dialog.help .kbd", has_text="N").count() >= 1
+    pg.fill(".dialog.help .help-filter", "note")
+    pg.wait_for_function("document.querySelectorAll('.dialog.help table.keys tr').length <= 3")
+    assert pg.locator(".dialog.help .kbd").first.inner_text().strip() == "N"
+    close_dialog(pg)
+
+    # DS1: How do I…? and What's new - Help's menu, the same dialog's tabs
+    pg.locator(".topbar .menubar-btn", has_text="Help").click()
+    pg.locator(".menu.ctx button[data-cmd='howto']", has_text="How do I…?").click()
+    pg.locator(".dialog.caps .caps-tab-how[aria-selected=true]").wait_for()
+    assert pg.locator(".dialog.caps .how-item").count() >= 30
+    pg.fill(".dialog.caps .caps-search", "remove a plot")
+    pg.wait_for_function("document.querySelectorAll('.dialog.caps .how-item').length === 1")
+    item = pg.locator(".dialog.caps .how-item[data-how='remove-plot']")
+    assert "Remove this plot" in item.inner_text() and item.locator(".how-do").get_attribute("data-cmd") == "ly-remove-plot"
+    pg.locator(".dialog.caps .caps-tab-new").click()
+    pg.locator(".dialog.caps .new-version[data-version='1.58.0'] .new-item").first.wait_for()
+    assert pg.locator(".dialog.caps .new-version").count() >= 2
+    close_dialog(pg)
+    pg.locator(".topbar .menubar-btn", has_text="Help").click()
+    pg.locator(".menu.ctx button[data-cmd='whatsnew']").click()
+    pg.locator(".dialog.caps .caps-tab-new[aria-selected=true]").wait_for()
     close_dialog(pg)
 
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
@@ -107,6 +132,13 @@ def test_user_guide_in_the_app(pg):
     assert pg.locator(".dialog.guide .guide-table td", has_text="Backspace").count() == 1
     assert pg.locator(".dialog.guide code").count() > 5
     assert "description:" not in pg.locator(".dialog.guide .guide-body").inner_text()   # R2: the site's front matter
+    # DS1: the guide's search - the parts that hold the words, under their headings
+    all_h3 = pg.locator(".dialog.guide h3").count()
+    pg.fill(".dialog.guide .guide-search", "Ctrl+K")
+    pg.wait_for_function(f"document.querySelectorAll('.dialog.guide h3').length < {all_h3}")
+    assert "Ctrl+K" in pg.locator(".dialog.guide .guide-body").inner_text()
+    pg.fill(".dialog.guide .guide-search", "zzqqxx")
+    pg.locator(".dialog.guide .guide-none").wait_for()
     close_dialog(pg)
     set_language(pg, "he")
     pg.keyboard.press("F1")

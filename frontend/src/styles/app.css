@@ -6,6 +6,10 @@
 .pal-head:first-child { border-top: 0; }
 .pal-item .pal-keys { flex: none; min-width: 64px; text-align: end; }
 .pal-item .grp:empty { display: none; }
+/* DS1: a command whose need is not met - greyed, saying what it needs */
+.pal-item.pal-unmet .pal-label { color: var(--muted); }
+.pal-item.pal-unmet svg { opacity: .5; }
+.pal-item .pal-need { color: var(--faint); font-size: var(--fs-sm); }
 .pal-item .grp + .pal-keys { margin-inline-start: var(--sp-2); }
 .pal-item .grp:empty + .pal-keys { margin-inline-start: auto; }
 
@@ -41,3 +45,28 @@
   transform: translateY(-200%); }
 .skip-link:focus { transform: none; }
 main.stage:focus, .stage-panel:focus, .sw-center:focus, .rd:focus, .cp-main:focus { outline: none; }
+
+/* DS1 (b): the stage bar's selection - "2 lines selected · Speed − RPM · Operations ▾ · ×" */
+.stage-sel { display: inline-flex; align-items: center; gap: var(--sp-1_5); padding: 1px 2px 1px 8px; border: 1px solid var(--select);
+  border-radius: var(--r-round); background: var(--select-soft); white-space: nowrap; }
+[dir="rtl"] .stage-sel { padding: 1px 8px 1px 2px; }
+.stage-sel-n { font-size: var(--fs-sm); color: var(--ink-strong); }
+.stage-sel-first bdi { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
+.stage-sel-ops svg { width: 13px; height: 13px; }
+/* DS1 (e): the What can it do? dialog's tabs - its abilities, How do I…?, What's new */
+.caps-tabs { display: flex; gap: var(--sp-1); padding: 0 var(--sp-5); border-bottom: 1px solid var(--line); }
+.caps-tab { border: 0; background: none; padding: 8px 12px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; font: inherit; }
+.caps-tab:hover { color: var(--ink); }
+.caps-tab.on { color: var(--ink-strong); border-bottom-color: var(--select); font-weight: 600; }
+.how-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--sp-2_5); }
+.how-item { display: flex; flex-direction: column; gap: var(--sp-1); padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+.how-item h4 { margin: 0; font-size: var(--fs-m); color: var(--ink-strong); }
+.how-item .how-steps { margin: 0; color: var(--ink); font-size: var(--fs-sm); line-height: 1.45; }
+.how-item .how-do { align-self: flex-start; margin-top: auto; }
+.new-version { margin-bottom: var(--sp-4); }
+.new-version.current h3 { color: var(--select); }
+.new-items { margin: var(--sp-1) 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: var(--sp-1_5); }
+.new-item { line-height: 1.45; }
+.new-item .new-try { margin-inline-start: var(--sp-2); }
+/* the shortcuts' filter and the guide's search */
+.help-filter, .guide-search { flex: 1; max-width: 320px; margin-inline-start: auto; }

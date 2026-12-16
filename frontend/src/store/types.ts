@@ -11,7 +11,9 @@ export interface Toast { id: string; kind: "info" | "error"; text: string; actio
   /** a message that replaces the previous one of the same key (Q123: refresh after refresh) */
   key?: string;
   /** UR8: about the plots on screen - dropped when a page (the Report, Messages...) takes their place */
-  plots?: boolean }
+  plots?: boolean;
+  /** DS1: a class of its own (a tip shown once: "hint-toast") */
+  cls?: string }
 export type PanelId = "data" | "analysis" | "compare" | "report" | "log" | "investigate" | "messages";
 /** One condition in one file: its stretches [start, end] as shown, or why it could not be looked for. */
 export interface CondResult { intervals?: [number, number][]; count?: number; total?: number; missing?: string[];
@@ -25,10 +27,17 @@ export interface MenuItem { label: string; icon?: string; run: () => void; disab
   keys?: string;
   /** a submenu (T21b): the item opens these instead of running */
   items?: MenuItem[];
-  /** LY4: its tooltip - why it is disabled, or what it does to several plots (ANC: how the result is made) */
+  /** FI 14: a group's title - the items after it (to the next title or separator) are a group named by it (at the
+   *  top level too, DS1) */
+  /** LY4: its tooltip - why it is disabled, or what it does to several plots (ANC: how the result is made); `why`
+   *  (DS1) is the reason drawn on a greyed row, `title` a plain tooltip */
   title?: string;
-  /** FI 14: a group's title - the items after it (to the next title or separator) are a group named by it */
-  heading?: boolean }
+  heading?: boolean;
+  /** DS1: why it is greyed or what it needs ("Ctrl+click another chip") - its tooltip, and a muted second line while
+   *  it is disabled, so a greyed item teaches what to do */
+  why?: string;
+  /** DS1: the id of the same action in the command registry (commands.ts) - drawn as data-cmd; Ctrl+K finds it */
+  cmd?: string }
 export interface PickerRequest {
   mode: "open" | "save" | "folder";     // folder: choose a folder (only folders are listed)
   title: string;

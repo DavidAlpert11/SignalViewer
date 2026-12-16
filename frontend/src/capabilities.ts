@@ -24,17 +24,22 @@ const set = (s: Partial<AppState>) => () => useApp.setState(s);
 
 export const CAPABILITIES: Capability[] = [
   { id: "open", group: "in", example: "canBus", open: { run: set({ browserOpen: true, startOpen: false }) } },
+  // DS1: every command found by what you want to do (Ctrl+K, How do I…?)
+  { id: "findit", group: "in", open: { run: () => window.setTimeout(() => useApp.setState({ paletteOpen: true, paletteMode: "all" }), 0) } },
   { id: "naming", group: "in", example: "gncEndToEnd", open: { run: set({ namingOpen: true }) } },
   { id: "folder", group: "in", example: "folderOfFlights" },
   { id: "live", group: "in", open: { run: set({ liveMenuOpen: true }) } },
   { id: "found", group: "look", example: "gncEndToEnd" },
   { id: "create", group: "look", example: "bench", open: { panel: "analysis" } },
+  { id: "quickops", group: "look", example: "simVsFlight" },
+  { id: "layouts", group: "look" },
   { id: "map", group: "look", example: "ardupilot" },
   { id: "attitude", group: "look", example: "gncEndToEnd" },
   { id: "spectra", group: "look", example: "engineMap" },
   { id: "video", group: "look" },
   { id: "compare", group: "compare", example: "simVsFlight", open: { panel: "compare" } },
   { id: "align", group: "compare", example: "simVsFlight" },
+  { id: "byrec", group: "compare", example: "folderOfFlights" },
   { id: "envelope", group: "compare", example: "folderOfFlights" },
   { id: "checks", group: "check", example: "servoStep", open: { panel: "log" } },
   { id: "investigate", group: "check", example: "investigate", open: { panel: "investigate" } },

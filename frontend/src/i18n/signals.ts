@@ -111,7 +111,7 @@ export const en = {
   undoAllTitle: "Undo all",
   removeAllEdits: "Remove all edits ({n})",
   deleteAllDerived: "Delete all derived signals ({n})",
-  listSelHint: "Ctrl+click: add or remove · Shift+click or Shift+drag: a range (each new Shift adds one more) · Alt+click: to a new plot · Esc: clear the selection",
+  listSelHint: "Ctrl+click: add or remove (several: right-click for A − B, mean…) · Shift+click or Shift+drag: a range (each new Shift adds one more) · Alt+click: to a new plot · Esc: clear the selection",
   editSelected: "Change them…",
   selPlotMany: "Plot the {n} selected",
   createSignalMenuMany: "New signals from the {n} selected",

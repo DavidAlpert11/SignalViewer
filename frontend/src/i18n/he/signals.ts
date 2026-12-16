@@ -112,7 +112,7 @@ export const he: typeof en = {
   undoAllTitle: "ביטול הכל",
   removeAllEdits: "הסרת כל העריכות ({n})",
   deleteAllDerived: "מחיקת כל הנגזרים ({n})",
-  listSelHint: "Ctrl+לחיצה: הוספה או הסרה · Shift+לחיצה או Shift+גרירה: טווח (כל Shift חדש מוסיף טווח) · Alt+לחיצה: לגרף חדש · Esc: ביטול הבחירה",
+  listSelHint: "Ctrl+לחיצה: הוספה או הסרה (כמה: לחיצה ימנית ל-A − B, ממוצע…) · Shift+לחיצה או Shift+גרירה: טווח (כל Shift חדש מוסיף טווח) · Alt+לחיצה: לגרף חדש · Esc: ביטול הבחירה",
   editSelected: "שינוי שלהם…",
   selPlotMany: "הצגת {n} הנבחרים בגרף",
   createSignalMenuMany: "סיגנלים חדשים מ-{n} הנבחרים",

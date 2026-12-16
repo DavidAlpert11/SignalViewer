@@ -1,7 +1,5 @@
-import { stepEvent } from "../events";
 import { clearAllTabs, clearReport, clearWork, closeOtherTabs } from "../clearing";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { refreshAll, toggleLive } from "../live";
 import { mavlinkDisconnect } from "../mavlink";
 import { actions, activeTab, recordingExtent, useApp } from "../store";
 import { clockText, isClock, parseTimeFor } from "../shownStats";
@@ -9,33 +7,24 @@ import { pairOf } from "../relation";
 import { FIND_LABEL, findIn, onSomeMap, runFind } from "../found";
 import { isMapPlot } from "../mapObjects";
 import { fmtNum, useT } from "../i18n";
-import { newCollection, openTemplates, saveAsTemplate } from "../templateMenu";
 import { Icon } from "../icons";
-import { clearEverything, openLastWork, openPaths, openSession, pickSessionForRetarget, recentToOpen, refreshRecent, saveSession, startRetarget } from "../files";
+import { openPaths, recentToOpen, refreshRecent } from "../files";
 import { api, type FsPlaces } from "../api";
 import { tieredSort } from "../fuzzy";
 import { areaCommands, type AreaCommand } from "../areaCommands";
-import { makeReplay } from "../replay";
-import { selectionOps } from "../pairs";
-import { copyForConfluence, sendToConfluence } from "../clip";
-import { addToReport } from "../reportDoc";
 import { getPrefValue, setPref } from "../prefs";
 import { CAPABILITIES, capKey } from "../capabilities";
-import { togglePresenter } from "../presenter";
-import { plotPairsAsked } from "../whichRecordings";
-import { stripCommand } from "../stripRows";          // W5 (MR5)
-import { joinCommand } from "../recGroups";           // W5 (MR6)
+import { HOW_TOS, howKey } from "../howTo";
+import { COMMANDS, context, entryOf, kwText, rankEntries, type Entry, type SubCmd } from "../commands";
 import { listRecordings } from "../recordings";
-import { checkUpdates } from "../updates";
 
 const AREA_ICON: Record<NonNullable<AreaCommand["icon"]>, React.ReactNode> = {
   undo: <Icon.Undo />, redo: <Icon.Redo />, open: <Icon.Open />, save: <Icon.Save />, report: <Icon.Report />,
 };
-/** what the palette offers in every area: help, settings, text size, theme, language - and the report (TR7: it is
- *  beside the areas in the top row, one document for all of them; Ctrl+K is its second way in from any area) */
-const EVERYWHERE = new Set(["settings", "guide", "help", "text1", "text2", "text3", "presenter", "theme", "lang", "report", "caps", "upg-check"]);
 
-interface Cmd { id: string; label: string; group: string; icon?: React.ReactNode; run: () => void; keys?: string; sub?: () => Cmd[] }
+/** DS1: a row of the list - a registry command (commands.ts), one of the lists made here (tabs, map objects, the finds,
+ *  the abilities, signals), with its icon */
+interface Cmd extends Entry { icon?: React.ReactNode }
 
 /* W8: the last commands run, newest first (kept in the app folder), shown first when nothing is typed */
 const RECENT_KEY = "paletteRecent";
@@ -50,6 +39,9 @@ function rememberCommand(id: string, kept: string[] = recentCommands()): string[
   return next;
 }
 
+/** a command's second list as rows (one that cannot run now greyed, with why) */
+const subRow = (x: SubCmd): Cmd => ({ id: x.id, label: x.label, group: "", more: "", run: x.run, unmet: x.off });
+
 /** A row of the list: a command, or (nothing typed) a group's header. */
 type Row = { head: string } | { cmd: Cmd; n: number };
 
@@ -57,6 +49,7 @@ export default function CommandPalette() {
   const t = useT();
   const open = useApp((s) => s.paletteOpen);
   const mode = useApp((s) => s.paletteMode);
+  const lang = useApp((s) => s.lang);
   const [places, setPlaces] = useState<FsPlaces | null>(null);
   useApp((s) => s.recent);
   useEffect(() => {
@@ -70,207 +63,99 @@ export default function CommandPalette() {
   const listRef = useRef<HTMLDivElement>(null);
 
   const [sub, setSub] = useState<{ head: string; cmds: Cmd[]; time?: boolean } | null>(null);
-  const close = () => { useApp.setState({ paletteOpen: false, paletteMode: "all" }); setQ(""); setSel(0); setSub(null); };
+  const close = () => { useApp.setState({ paletteOpen: false, paletteMode: "all", paletteSub: null }); setQ(""); setSel(0); setSub(null); };
 
   const cmds = useMemo<Cmd[]>(() => {
     const st = () => useApp.getState();
+    const ctx = context();
+    // a row made here (not a registry command): found by its label, its group and its keywords
+    const row = (id: string, label: string, group: string, run: () => void, extra: Partial<Cmd> = {}): Cmd =>
+      ({ id, label, group, more: `${group} ${kwText(id)}`, run, ...extra });
+    // the registry (commands.ts): every command, a greyed one with what it needs
+    const reg = (c: (typeof COMMANDS)[number]): Cmd | null => {
+      const e = entryOf(c, lang, ctx);
+      return e && { ...e, icon: c.icon ? (() => { const I = Icon[c.icon!]; return <I />; })() : undefined };
+    };
     // "Clear: the report" - the item's own words go on after the colon, so not with a capital (English)
-    const cl = (x: string) => `${t("clearMenu")}: ${st().lang === "en" ? x.charAt(0).toLowerCase() + x.slice(1) : x}`;
+    const cl = (x: string) => `${t("clearMenu")}: ${lang === "en" ? x.charAt(0).toLowerCase() + x.slice(1) : x}`;
+    // another area: its own commands, and what is the same everywhere (areaCommands.ts)
+    const area = st().area;
+    if (area !== "recordings")
+      return [...areaCommands(area).map((c) => row(c.id, c.label, c.group, c.run, { keys: c.keys, icon: c.icon ? AREA_ICON[c.icon] : <Icon.Analysis /> })),
+        ...COMMANDS.filter((c) => c.everywhere).map(reg).filter((c): c is Cmd => !!c)];
+    const tab = activeTab(st().ws), act = tab?.plots[tab.active ?? 0];
     const base: Cmd[] = [
-      { id: "open", label: t("openFiles"), group: t("files"), icon: <Icon.Folder />, run: () => useApp.setState({ browserOpen: true }), keys: "Ctrl+O" },
-      { id: "quickopen", label: t("quickOpen"), group: t("files"), icon: <Icon.Folder />, run: () => window.setTimeout(() => useApp.setState({ paletteOpen: true, paletteMode: "open" }), 0), keys: "Ctrl+P" },
-      { id: "savesession", label: t("saveSession"), group: t("files"), icon: <Icon.Save />, run: saveSession, keys: "Ctrl+S" },
-      { id: "exportrec", label: t("xrMenu"), group: t("files"), icon: <Icon.Download />, run: () => useApp.setState({ exportRecOpen: true }) },
-      { id: "opensession", label: t("openSession"), group: t("files"), icon: <Icon.Open />, run: () => openSession(), keys: "Ctrl+Shift+O" },
-      ...(st().lastWork ? [{ id: "lastwork", label: t("lastWorkMenu"), group: t("files"), icon: <Icon.Open />, run: () => { void openLastWork(); } }] : []),
-      { id: "retarget-current", label: t("replaceInputFiles"), group: t("files"), icon: <Icon.Replace />, run: () => startRetarget() },
-      { id: "retarget-session", label: t("openSessionNewFiles"), group: t("files"), icon: <Icon.Replace />, run: pickSessionForRetarget },
-      { id: "templates", label: t("tplMenuOpen"), group: t("templates"), icon: <Icon.Layout />, run: () => openTemplates() },
-      { id: "tplSave", label: t("tplMenuSave"), group: t("templates"), icon: <Icon.Save />, run: saveAsTemplate },
-      { id: "evNext", label: t("evNext"), group: t("logEvents"), run: () => { void stepEvent(1); }, keys: "]" },
-      { id: "evPrev", label: t("evPrev"), group: t("logEvents"), run: () => { void stepEvent(-1); }, keys: "[" },
-      // ANA F12: a time typed here (also straight away, without choosing this) offers "Go to t = …"
-      { id: "goto-time", label: t("anaGoToTime"), group: t("cursor"), run: () => {}, sub: () => [] },
-      { id: "tplCollection", label: t("tplMenuCollection"), group: t("templates"), icon: <Icon.Layout />, run: newCollection },
-      { id: "clearall", label: t("clearEverything"), group: t("files"), icon: <Icon.Trash />, run: clearEverything },
-      { id: "compare", label: t("compare"), group: t("compare"), icon: <Icon.Compare />, run: () => useApp.setState({ panel: "compare" }) },
-      { id: "messages", label: t("msgPanel"), group: t("msgPanel"), icon: <Icon.Messages />, run: () => useApp.setState({ panel: "messages" }) },
-      { id: "report", label: t("report"), group: t("report"), icon: <Icon.Report />, run: () => actions.openReport() },
-      { id: "replay", label: t("replayCmd"), group: t("report"), icon: <Icon.Send />, run: () => { makeReplay(); } },
-      { id: "analysis", label: t("analysis"), group: t("analysis"), icon: <Icon.Analysis />, run: () => useApp.setState({ panel: "analysis" }) },
-      // TR19: the signals selected in the list, together (A − B, pairs, magnitude, RMS across)
-      ...selectionOps(st().listSel, (k, p) => t(k, p)).map((o) => ({ id: `sel-${o.id}`, label: o.label,
-        group: t("palSelOps", { n: new Set(st().listSel).size }), icon: <Icon.Analysis />, run: o.run })),
-      // W5 (MR5 / MR6): several state rows at once (the list's selection, else the strip's picker); files joined into one recording
-      { id: "mrs-overview", label: t("mrsCmdOverview"), group: t("ovTitle"), icon: <Icon.Plus />, run: () => stripCommand("overview") },
-      { id: "mrs-tab", label: t("mrsCmdTab"), group: t("bandTitle"), icon: <Icon.Plus />, run: () => stripCommand("tab") },
-      ...(st().runs.filter((r) => r.format !== "derived" && r.format !== "group").length >= 2
-        ? [{ id: "mrj-join", label: t("mrjCmd"), group: t("files"), icon: <Icon.Folder />, run: joinCommand }] : []),
-      { id: "settings", label: t("settings"), group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ settingsOpen: true }), keys: "Ctrl+," },
-      { id: "startpage", label: t("startPage"), group: t("hHelp"), run: () => useApp.setState({ area: "recordings", startOpen: true }) },
-      { id: "guide", label: t("menuGuide"), group: t("hHelp"), icon: <Icon.Keyboard />, run: () => useApp.setState({ guideOpen: true }), keys: "F1" },
-      { id: "help", label: t("shortcuts"), group: t("hHelp"), icon: <Icon.Keyboard />, run: () => useApp.setState({ helpOpen: true }), keys: "?" },
-      { id: "text1", label: `${t("hTextSize")}: 100%`, group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ uiScale: 1 }) },
-      { id: "text2", label: `${t("hTextSize")}: 112%`, group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ uiScale: 1.12 }) },
-      { id: "text3", label: `${t("hTextSize")}: 125%`, group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ uiScale: 1.25 }) },
-      { id: "presenter", label: t(st().presenter ? "palPresenterOff" : "palPresenterOn"), group: t("hHelp"), icon: <Icon.Globe />, run: () => togglePresenter() },
-      // W3 (UP): Help ▸ Check for updates (a skipped version is offered too; the result is said also when nothing is new)
-      { id: "upg-check", label: t("upgPalette"), group: t("hHelp"), icon: <Icon.Download />, run: () => { void checkUpdates(true); } },
-      { id: "tab", label: t("addTab"), group: t("tab"), icon: <Icon.Plus />, run: actions.addTab },
-      { id: "duptab", label: t("duplicateTab"), group: t("tab"), icon: <Icon.Copy />, run: () => actions.duplicateTab(st().ws.activeTab) },
-      { id: "clearplots", label: t("clearAll"), group: t("tab"), icon: <Icon.Eraser />, run: actions.clearAllPlots },
-      { id: "clearothertabs", label: cl(t("clearOtherTabs", { n: Math.max(0, useApp.getState().ws.tabs.length - 1) })), group: t("tab"), icon: <Icon.Eraser />, run: closeOtherTabs },
-      { id: "clearalltabs", label: cl(t("clearAllTabs", { n: useApp.getState().ws.tabs.length })), group: t("tab"), icon: <Icon.Eraser />, run: clearAllTabs },
-      { id: "clearwork", label: cl(t("clearWork", { d: useApp.getState().runs.find((r) => r.format === "derived")?.signals.length ?? 0, e: useApp.getState().runs.reduce((n, r) => n + r.signals.filter((s) => s.transform).length, 0) })), group: t("files"), icon: <Icon.Trash />, run: () => { clearWork(); } },
-      { id: "clearreport", label: cl(t("clearReportItem")), group: t("report"), icon: <Icon.Eraser />, run: () => { void clearReport(); } },
-      // CP1 / CP4, UR20: one "Confluence…" entry; its four ways (copy / send, the plot / the tab) as a short second list
-      { id: "confluence", label: "Confluence…", group: t("report"), icon: <Icon.Copy />, run: () => {}, sub: () => {
-        const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0];
-        return [
-          { id: "cfplot", label: t("cfSendPlot"), group: "Confluence", icon: <Icon.Send />, run: () => { if (tb && p) void sendToConfluence(tb, p); } },
-          { id: "cftab", label: t("cfSendTab"), group: "Confluence", icon: <Icon.Send />, run: () => { if (tb) void sendToConfluence(tb); } },
-          { id: "clipplot", label: t("clipPlot"), group: "Confluence", icon: <Icon.Copy />, run: () => { if (tb && p) void copyForConfluence(tb, p); } },
-          { id: "cliptab", label: t("clipTab"), group: "Confluence", icon: <Icon.Copy />, run: () => { if (tb) void copyForConfluence(tb); } },
-        ];
-      } },
-      { id: "rdplot", label: `${t("rdAddToReport")}: ${t("plotTitle", { n: "" }).trim()}`, group: t("report"), icon: <Icon.Report />, run: () => { const tb = activeTab(st().ws); if (tb?.plots.length) addToReport(tb, tb.active ?? 0); } },
-      { id: "rdtab", label: `${t("rdAddToReport")}: ${t("tab")}`, group: t("report"), icon: <Icon.Report />, run: () => { const tb = activeTab(st().ws); if (tb) addToReport(tb); } },
-      { id: "closetab", label: t("closeTab"), group: t("tab"), icon: <Icon.X />, run: () => actions.closeTab(st().ws.activeTab) },
-      // P7: places - the panel of the tab's (first) Map, or a new place
-      ...(() => {
-        const mapId = () => activeTab(st().ws)?.plots.find(isMapPlot)?.id ?? null;
-        const need = (f: (id: string) => void) => () => { const id = mapId(); if (id) f(id); else st().toast({ kind: "info", text: t("plNoMap") }); };
-        return [
-          { id: "placeGo", label: t("plCmdGo"), group: t("plPanel"), icon: <Icon.Globe />, run: need((id) => useApp.setState({ placesPanel: id })) },
-          { id: "placeAdd", label: t("plCmdAdd"), group: t("plPanel"), icon: <Icon.Plus />, run: () => useApp.setState({ placeEdit: { plotId: mapId(), place: { kind: "point" } } }) },
-        ];
-      })(),
+      ...COMMANDS.map(reg).filter((c): c is Cmd => !!c),
+      row("clearothertabs", cl(t("clearOtherTabs", { n: Math.max(0, st().ws.tabs.length - 1) })), t("tab"), closeOtherTabs, { icon: <Icon.Eraser /> }),
+      row("clearalltabs", cl(t("clearAllTabs", { n: st().ws.tabs.length })), t("tab"), clearAllTabs, { icon: <Icon.Eraser /> }),
+      row("clearwork", cl(t("clearWork", { d: st().runs.find((r) => r.format === "derived")?.signals.length ?? 0, e: st().runs.reduce((n, r) => n + r.signals.filter((s) => s.transform).length, 0) })),
+        t("files"), () => { clearWork(); }, { icon: <Icon.Trash /> }),
+      row("clearreport", cl(t("clearReportItem")), t("report"), () => { void clearReport(); }, { icon: <Icon.Eraser /> }),
       // the Map's camera (2026-11-16): Free, or on each object - the active plot when it is a Map, else the tab's first
       ...(() => {
-        const tab = activeTab(st().ws), act = tab?.plots[tab.active ?? 0];
         const isMap = (p?: typeof act): p is NonNullable<typeof act> => !!p && isMapPlot(p) && (p.objects?.length ?? 0) > 0;
         const pl = isMap(act) ? act : tab?.plots.find(isMap);
         if (!pl) return [];
         return [
-          ...(pl.followObject ? [{ id: "camfree", label: t("cmdCamFree"), group: t("objects"), icon: <Icon.Globe />, keys: "F", run: () => actions.setMapCamera(pl.id, null) }] : []),
-          ...pl.objects!.filter((o) => !o.hidden && o.id !== pl.followObject).map((o) => ({ id: `camon-${o.id}`, label: t("cmdCamOn", { name: o.name }), group: t("objects"),
-            icon: <Icon.Globe />, run: () => actions.setMapCamera(pl.id, o.id) })),
+          ...(pl.followObject ? [row("camfree", t("cmdCamFree"), t("objects"), () => actions.setMapCamera(pl.id, null), { icon: <Icon.Globe />, keys: "F" })] : []),
+          ...pl.objects!.filter((o) => !o.hidden && o.id !== pl.followObject).map((o) => row(`camon-${o.id}`, t("cmdCamOn", { name: o.name }), t("objects"),
+            () => actions.setMapCamera(pl.id, o.id), { icon: <Icon.Globe /> })),
         ];
       })(),
-      // F22: every tab is reachable by name, however many there are
       // L10: the active plot to a new tab / to another tab
-      ...(() => {
-        const tab = activeTab(st().ws);
-        const pl = tab?.plots[tab.active ?? 0];
-        if (!pl || (!pl.signals.length && !(pl.objects?.length))) return [];
-        return [
-          { id: "plotnewtab", label: t("cmdMovePlotNewTab"), group: t("layout"), run: () => { actions.movePlotToTab(pl.id, "new"); } },
-          ...st().ws.tabs.filter((x) => x.id !== tab.id).map((x, n) => ({ id: `plottab-${x.id}`, label: t("cmdMovePlotTab", { name: x.name || `${t("tab")} ${n + 1}` }),
-            group: t("layout"), run: () => { actions.movePlotToTab(pl.id, x.id); } })),
-        ];
-      })(),
-      // L9: Compare similar signals… - the file of the active plot's first line, else the newest file
-      {
-        id: "cmpsimilar", label: t("simCmd"), group: t("compare"), run: () => {
-          const tab = activeTab(st().ws);
-          const first = tab?.plots[tab.active ?? 0]?.signals.find((x) => !x.sig.startsWith("derived/"))?.sig;
-          const runId = first ? first.slice(0, first.indexOf("/")) : [...st().runs].reverse().find((r) => r.format !== "derived")?.id;
-          if (runId) useApp.setState({ similarDialog: { runId, ids: [] } });
-          else st().toast({ kind: "info", text: t("simCmdNone") });
-        },
-      },
-      // Align time… (the file's right-click menu is the first place) - the file of the active plot's first line, else the newest file
-      {
-        id: "syncalign", label: t("syncMenu") + "…", group: t("compare"), run: () => {
-          const files = st().runs.filter((r) => r.format !== "derived");
-          if (files.length < 2) { st().toast({ kind: "info", text: t("syncCmdNone") }); return; }
-          const tab = activeTab(st().ws);
-          const first = tab?.plots[tab.active ?? 0]?.signals.find((x) => !x.sig.startsWith("derived/"))?.sig;
-          const runId = first ? first.slice(0, first.indexOf("/")) : files[files.length - 1].id;
-          useApp.setState({ syncFor: runId });
-        },
-      },
-      // L8: Compare objects… - the active map / 3D plot of the tab (else its first with two objects); none: how to get there
-      {
-        id: "cmpobjects", label: t("cmpCmdOpen"), group: t("objects"), run: () => {
-          const tab = activeTab(st().ws);
-          const many = (p: { mode?: string; objects?: unknown[] }) => (p.mode === "geo" || p.mode === "3d") && (p.objects?.length ?? 0) > 1;
-          const act = tab?.plots[tab.active ?? 0];
-          const pl = act && many(act) ? act : tab?.plots.find(many);
-          if (pl) useApp.setState({ compareDialog: { plotId: pl.id } });
-          else st().toast({ kind: "info", text: t("cmpCmdNone") });
-        },
-      },
+      ...(!act || (!act.signals.length && !(act.objects?.length)) ? [] : [
+        row("plotnewtab", t("cmdMovePlotNewTab"), t("layout"), () => { actions.movePlotToTab(act.id, "new"); }),
+        ...st().ws.tabs.filter((x) => x.id !== tab.id).map((x, n) => row(`plottab-${x.id}`, t("cmdMovePlotTab", { name: x.name || `${t("tab")} ${n + 1}` }),
+          t("layout"), () => { actions.movePlotToTab(act.id, x.id); })),
+      ]),
       // L7: the reference object of the active tab's first map / 3D view with two or more objects (Ctrl+K)
       ...(() => {
-        const pl = activeTab(st().ws)?.plots.find((p) => (p.mode === "geo" || p.mode === "3d") && (p.objects?.length ?? 0) > 1);
+        const pl = tab?.plots.find((p) => (p.mode === "geo" || p.mode === "3d") && (p.objects?.length ?? 0) > 1);
         if (!pl) return [];
         const pr = pairOf(pl);
         return [
-          ...pl.objects!.filter((o) => o.id !== pr.primary).map((o) => ({ id: `relref-${o.id}`, label: t("relCmdSetRef", { name: o.name }), group: t("objects"),
-            run: () => actions.setObjectPair(pl.id, o.id, o.id === pr.secondary ? pr.primary : pr.secondary) })),
-          ...(pr.secondary ? [{ id: "relswap", label: t("relCmdSwap"), group: t("objects"), keys: "X", run: () => actions.setObjectPair(pl.id, pr.secondary, pr.primary) }] : []),
+          ...pl.objects!.filter((o) => o.id !== pr.primary).map((o) => row(`relref-${o.id}`, t("relCmdSetRef", { name: o.name }), t("objects"),
+            () => actions.setObjectPair(pl.id, o.id, o.id === pr.secondary ? pr.primary : pr.secondary))),
+          ...(pr.secondary ? [row("relswap", t("relCmdSwap"), t("objects"), () => actions.setObjectPair(pl.id, pr.secondary, pr.primary), { keys: "X" })] : []),
         ];
       })(),
       // AU1: what the app can do by itself with each open file (the file panel's *Found in this file* line)
-      ...st().runs.filter((r) => r.format !== "derived").flatMap((r, _i, all) => findIn(r, st().runs, onSomeMap).map((f) => ({
-        id: `found-${r.id}-${f.id}`, label: `${t(FIND_LABEL[f.id], { n: f.n })}${all.length > 1 ? ` · ${r.name}` : ""}`, group: t("fndPalette"),
-        run: () => { void runFind(f.id, r); } }))),
-      { id: "naming", label: t("nmTitle"), group: t("fndPalette"), run: () => useApp.setState({ namingOpen: true }) },
-      // what it can do (capabilities.ts): each ability found by its words - opens the map at it, with Show me / Open
-      { id: "caps", label: t("capMenu"), group: t("capPalette"), icon: <Icon.Search />, run: () => useApp.setState({ capsOpen: true }) },
-      ...CAPABILITIES.map((c) => ({ id: `cap-${c.id}`, label: `${t(capKey(c))} - ${t(capKey(c, "_w"))}`, group: t("capPalette"),
-        run: () => useApp.setState({ capsOpen: t(capKey(c)) }) })),
-      ...st().ws.tabs.map((tb, i) => ({ id: `goto-${tb.id}`, label: t("goToTab", { name: tb.name || `${t("tab")} ${i + 1}` }), group: t("tab"),
-        icon: <Icon.Layout />, run: () => actions.switchTab(tb.id) })),
-      { id: "cursor", label: t("cursor"), group: t("cursor"), icon: <Icon.Cursor />, run: actions.toggleCursor, keys: "Space" },
-      { id: "dual", label: t("dualCursor"), group: t("cursor"), icon: <Icon.Dual />, run: actions.toggleDual, keys: "D" },
-      { id: "reset", label: t("resetZoom"), group: t("plot"), icon: <Icon.Reset />, run: actions.resetZoom, keys: "R" },
-      { id: "link", label: t("linkX"), group: t("plot"), icon: <Icon.Link />, run: actions.toggleLinkX },
-      { id: "link-tabs", label: t("anbLinkXTabs"), group: t("plot"), icon: <Icon.Link />, run: actions.toggleLinkXTabs },
-      { id: "linky", label: t("linkY"), group: t("plot"), icon: <Icon.Link />, run: actions.toggleLinkY },
-      { id: "restyle-lines", label: t("setLinesApply"), group: t("plot"), icon: <Icon.Layout />, run: () => { actions.applyLineDefaults(); } },
-      { id: "sppairs", label: t("spPairs"), group: t("plot"), icon: <Icon.Layout />, run: () => { void plotPairsAsked(); } },
-      ...(["left", "right", "up", "down"] as const).map((d) => ({ id: `moveplot-${d}`, label: t(`plotMove_${d}`), group: t("plot"),
-        run: () => { actions.moveActivePlot(d); }, keys: `Ctrl+Shift+${{ left: "←", right: "→", up: "↑", down: "↓" }[d]}` })),
-      { id: "undo", label: t("undo"), group: t("undo"), icon: <Icon.Undo />, run: () => st().undo(), keys: "Ctrl+Z" },
-      { id: "redo", label: t("redo"), group: t("undo"), icon: <Icon.Redo />, run: () => st().redo(), keys: "Ctrl+Y" },
-      { id: "theme", label: `${t("theme")}: ${st().theme === "dark" ? t("light") : t("dark")}`, group: t("theme"), icon: <Icon.Sun />, run: () => useApp.setState({ theme: st().theme === "dark" ? "light" : "dark" }) },
-      { id: "lang", label: t("language"), group: t("theme"), icon: <Icon.Globe />, run: () => useApp.setState({ lang: st().lang === "he" ? "en" : "he" }) },
-      { id: "live", label: t("stream"), group: t("files"), icon: <Icon.Live />, run: toggleLive },
-      useApp.getState().mavlink?.running
-        ? { id: "mav-off", label: t("mavCmdDisconnect"), group: t("files"), icon: <Icon.Live />, run: () => { mavlinkDisconnect(); } }
-        : { id: "mav-on", label: t("mavCmdConnect"), group: t("files"), icon: <Icon.Live />, run: () => useApp.setState({ liveMenuOpen: true }) },
-      { id: "refreshall", label: t("refreshAll"), group: t("files"), icon: <Icon.Reload />, run: () => { refreshAll(); }, keys: "F5" },
-      // LY4: the plots selected together (Ctrl+click on their headers)
-      ...(st().plotSel.length > 1 ? [
-        { id: "sel-remove", label: t("ly4CmdRemoveSel", { n: st().plotSel.length }), group: t("plot"), icon: <Icon.X />, run: () => actions.removePlots(st().plotSel) },
-        { id: "sel-clear", label: t("ly4CmdClearSel", { n: st().plotSel.length }), group: t("plot"), icon: <Icon.X />, run: () => actions.clearPlots(st().plotSel) },
-      ] : []),
-      // LY4: a recording hidden / shown everywhere (the eye on its row in the file list)
+      ...st().runs.filter((r) => r.format !== "derived").flatMap((r, _i, all) => findIn(r, st().runs, onSomeMap).map((f) =>
+        row(`found-${r.id}-${f.id}`, `${t(FIND_LABEL[f.id], { n: f.n })}${all.length > 1 ? ` · ${r.name}` : ""}`, t("fndPalette"), () => { void runFind(f.id, r); }))),
+      // LY4: a recording hidden / shown everywhere (the eye on its row in the file list) - found by kw_rec-eye too
       ...listRecordings(st().runs).map((r) => { const off = st().hiddenRecs.includes(r.id);
-        return { id: `rec-eye-${r.id}`, label: t(off ? "ly4CmdShow" : "ly4CmdHide", { name: r.tag ? `${r.tag} · ${r.label}` : r.label }), group: t("files"),
-          icon: <Icon.Eye />, run: () => actions.toggleRecHidden(r.id) }; }),
-      { id: "soloplot", label: t("soloPlot"), group: t("plot"), icon: <Icon.Layout />, run: () => useApp.setState({ soloPlot: !st().soloPlot }), keys: "M" },
-      // TB6: the active plot as a histogram / as contours (its signals stay; the plot's type menu is the other way)
-      ...(["hist", "contour"] as const).map((m) => ({ id: `mode-${m}`, label: t(m === "hist" ? "palPlotHist" : "palPlotContour"), group: t("plot"),
-        icon: <Icon.Analysis />, run: () => { const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0]; if (p) actions.setPlotMode(p.id, m); } })),
-      // LY1: the active plot out of its tab (its menu's *Remove this plot*)
-      { id: "ly-remove-plot", label: t("lyRemovePlot"), group: t("plot"), icon: <Icon.Layout />,
-        run: () => { const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0]; if (p) actions.removePlot(p.id); } },
+        return row(`rec-eye-${r.id}`, t(off ? "ly4CmdShow" : "ly4CmdHide", { name: r.tag ? `${r.tag} · ${r.label}` : r.label }), t("files"),
+          () => actions.toggleRecHidden(r.id), { icon: <Icon.Eye />, more: `${t("files")} ${kwText("rec-eye")}` }); }),
+      // what it can do (capabilities.ts): each ability found by its words - opens the map at it, with Show me / Open
+      // (N16: after the commands that match as well - "template" + Enter opens the template library)
+      ...CAPABILITIES.map((c) => row(`cap-${c.id}`, `${t(capKey(c))} - ${t(capKey(c, "_w"))}`, t("capPalette"),
+        () => useApp.setState({ capsOpen: t(capKey(c)), capsTab: "abilities" }), { late: true })),
+      // DS1: How do I…? - each task a row (after the commands that match as well): the dialog's tab at that task
+      ...HOW_TOS.map((h) => row(`how-${h.id}`, t(howKey(h)), t("cmdGHow"), () => useApp.setState({ capsOpen: t(howKey(h)), capsTab: "how" }),
+        { late: true, help: t(howKey(h, true)), more: `${t("cmdGHow")} ${t(howKey(h, true))}` })),
+      // F22: every tab is reachable by name, however many there are
+      ...st().ws.tabs.map((tb, i) => row(`goto-${tb.id}`, t("goToTab", { name: tb.name || `${t("tab")} ${i + 1}` }), t("tab"), () => actions.switchTab(tb.id), { icon: <Icon.Layout /> })),
+      st().mavlink?.running
+        ? row("mav-off", t("mavCmdDisconnect"), t("files"), () => { mavlinkDisconnect(); }, { icon: <Icon.Live /> })
+        : row("mav-on", t("mavCmdConnect"), t("files"), () => useApp.setState({ liveMenuOpen: true }), { icon: <Icon.Live /> }),
     ];
-    // another area: its own commands, and what is the same everywhere (areaCommands.ts)
-    const area = st().area;
-    if (area !== "recordings")
-      return [...areaCommands(area).map((c) => ({ ...c, icon: c.icon ? AREA_ICON[c.icon] : <Icon.Analysis /> })), ...base.filter((c) => EVERYWHERE.has(c.id))];
     for (const [r, c] of [[1, 1], [2, 1], [3, 1], [4, 1], [2, 2]] as const)
-      base.push({ id: `layout${r}${c}`, label: `${t("layout")} ${r} × ${c}`, group: t("layout"), icon: <Icon.Layout />, run: () => actions.setLayout(r, c) });
+      base.push(row(`layout${r}${c}`, `${t("layout")} ${r} × ${c}`, t("layout"), () => actions.setLayout(r, c), { icon: <Icon.Layout /> }));
     for (const run of runs)
       for (const s of run.signals)
-        base.push({ id: s.id, label: s.name, group: run.name, icon: <Icon.Analysis />, run: () => actions.addSignal(s.id) });
+        base.push({ id: s.id, label: s.name, group: run.name, more: "", signal: true, icon: <Icon.Analysis />, run: () => actions.addSignal(s.id) });
     return base;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runs, open, t]);
+  }, [runs, open, t, lang]);
+
+  // How do I… > Do it on a command with a second list (Legend ▸): Ctrl+K opens on that list
+  const openSub = useApp((s) => s.paletteSub);
+  useEffect(() => {
+    if (!open || !openSub) return;
+    const c = cmds.find((x) => x.id === openSub);
+    if (c?.sub) setSub({ head: c.label, cmds: c.sub().map(subRow), time: c.time });
+    useApp.setState({ paletteSub: null });
+  }, [open, openSub, cmds]);
 
   // T24: quick open (Ctrl+P) - favourites, recent folders (open in the file dialog), recent files
   const quick: Cmd[] = [];
@@ -282,24 +167,25 @@ export default function CommandPalette() {
     for (const r of recentToOpen(12)) if (r.exists) quick.push({ id: `file:${r.path}`, label: r.name, group: r.folder, icon: <Icon.File />, run: () => { openPaths([r.path]); } });
     for (const f of places?.recent ?? []) if (f.exists && once(f.path)) quick.push({ id: `dir:${f.path}`, label: f.path, group: t("placesRecent"), icon: <Icon.Folder />, run: folder(f.path) });
   }
-  // N16 (fix forward of N15): an ability of the map ("Templates - …") after the commands that match as well - "template"
-  // + Enter opens the template library, as before the abilities were in the list
-  const sorted = tieredSort(sub ? sub.cmds : mode === "open" ? quick : cmds, (c) => `${c.label} ${c.group}`, q);
+  // DS1: what is typed - the commands first (by their words in both languages), then the signals (rankEntries); quick
+  // open (Ctrl+P) keeps its files' order of matching
+  const ranked = mode === "open" ? tieredSort(quick, (c) => `${c.label} ${c.group}`, q) : rankEntries(sub ? sub.cmds : cmds, q) as Cmd[];
   // ANA F12: a typed time (12.5, 12.5s, 1:02.5; a clock recording's 10:42:07) - first in the list
   const ext = recordingExtent(runs);
   const typedT = mode !== "open" && (!sub || sub.time) && useApp.getState().area === "recordings" && ext ? parseTimeFor(q, ext) : null;
   const goT: Cmd[] = typedT === null ? [] : [{ id: "goto-t", label: t("anaGoToT", { t: isClock(ext) ? clockText(typedT) : `${fmtNum(typedT, useApp.getState().lang, 10)} s` }),
     group: t("cursor"), icon: <Icon.Cursor />, run: () => actions.goToTime(typedT) }];
-  const items0 = [...goT, ...sorted.filter((c) => !c.id.startsWith("cap-")), ...sorted.filter((c) => c.id.startsWith("cap-"))].slice(0, 60);
+  const items0 = [...goT, ...ranked].slice(0, 60);
   // W8: nothing typed - the recent commands first, then every command under its group's header
   const grouped = mode !== "open" && !q.trim() && !sub;
   const rows: Row[] = [];
   let items: Cmd[] = items0;
   if (grouped) {
     const byId = new Map(cmds.map((c) => [c.id, c]));
-    const recent = recentCommands().map((id) => byId.get(id)).filter((c): c is Cmd => !!c);
+    const recent = recentCommands().map((id) => byId.get(id)).filter((c): c is Cmd => !!c && !c.unmet);
     const groups = new Map<string, Cmd[]>();
-    for (const c of cmds.filter((c) => !runs.some((r) => r.name === c.group))) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
+    // (a command that needs what is not there yet is listed only when typed - greyed, with what it needs)
+    for (const c of cmds.filter((c) => !c.signal && !c.unmet)) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
     items = [];
     const add = (head: string, cs: Cmd[]) => { if (!cs.length) return; rows.push({ head }); for (const c of cs) { rows.push({ cmd: c, n: items.length }); items.push(c); } };
     add(t("palRecent"), recent);
@@ -315,8 +201,10 @@ export default function CommandPalette() {
   const iconOf = (c: Cmd) => c.icon ?? groupIcon[c.group] ?? <Icon.Chevron />;
   // a command with a second list (UR20: Confluence…) shows it in place; Backspace on an empty field goes back
   const runCmd = (c: Cmd) => {
-    if (mode !== "open" && c.id !== "goto-t") rememberCommand(c.id);
-    if (c.sub) { setSub({ head: c.label, cmds: c.sub(), time: c.id === "goto-time" }); setQ(""); setSel(0); return false; }
+    // DS1: a command whose need is not met says what it needs (its row says it too)
+    if (c.unmet !== undefined) { useApp.getState().toast({ kind: "info", text: c.unmet ? `${c.label} - ${c.unmet}` : c.label }); return true; }
+    if (mode !== "open" && !sub && c.id !== "goto-t") rememberCommand(c.id);
+    if (c.sub) { setSub({ head: c.label, cmds: c.sub().map(subRow), time: c.time }); setQ(""); setSel(0); return false; }
     c.run();
     return true;
   };
@@ -345,9 +233,10 @@ export default function CommandPalette() {
           {rows.map((r) => "head" in r ? <div key={`h-${r.head}`} className="pal-head" role="presentation">{r.head}</div> : (() => {
             const c = r.cmd, i = r.n;
             return (
-              <button key={`${c.id}-${i}`} role="option" aria-selected={i === sel} className={`pal-item${i === sel ? " on" : ""}`} data-cmd={c.id}
-                onMouseEnter={() => setSel(i)} onClick={() => { if (runCmd(c)) close(); }}>
-                {iconOf(c)}<span>{c.label}</span>
+              <button key={`${c.id}-${i}`} role="option" aria-selected={i === sel} aria-disabled={c.unmet !== undefined || undefined}
+                className={`pal-item${i === sel ? " on" : ""}${c.unmet !== undefined ? " pal-unmet" : ""}`} data-cmd={c.id}
+                title={c.help} onMouseEnter={() => setSel(i)} onClick={() => { if (runCmd(c)) close(); }}>
+                {iconOf(c)}<span className="pal-label">{c.label}{c.unmet && <span className="pal-need"> - {c.unmet}</span>}</span>
                 {/* UR20: the right column is for the shortcut; a category is the list's header, not repeated per row -
                     only a signal says its file (and the plot it goes to) */}
                 {/* (quick open, Ctrl+P: the group is where the file is - a folder, Recent folders - kept) */}

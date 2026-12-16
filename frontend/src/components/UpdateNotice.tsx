@@ -44,6 +44,8 @@ export default function UpdateNotice() {
         {!m.ok && !m.pending && m.log && <><p className="hint upg-log">{t("upgMsgLog", { log: "" })}</p><PathRow path={m.log} cls="upg-log-path" /></>}
         <div className="upg-buttons">
           <span className="upg-gap" />
+          {/* DS1: what the new version brought - in the app (offline), not the online Releases page */}
+          {m.ok && <button className="btn outline upg-msg-whats-new" onClick={() => useApp.setState({ capsOpen: true, capsTab: "new" })}>{t("upgMsgWhatsNew")}</button>}
           {m.canRetry && <button className="btn outline upg-msg-retry" onClick={() => { void retryUpdate(m.version); }}>{t("upgRetry")}</button>}
           <button className="btn primary upg-dismiss" onClick={() => { void dismissMessage(); }}>{t("upgDismiss")}</button>
         </div>

@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { InspectorToggle, PlotTabs } from "./TopBar";
 import { layoutDrops } from "../store/actions/layout";
+import { quickOpItems } from "../quickOps";
 
 const QUICK: [number, number][] = [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [3, 3]];
 
@@ -77,6 +78,37 @@ function GridPicker({ rows, cols, anchor, onPick, onClose, solo, onSolo, drops }
   );
 }
 
+/** DS1 (b): two or more legend chips Ctrl+clicked - said in the stage bar, with the first operation one click away and
+ *  Operations ▾: the same items as the selected chips' right-click (quickOps.ts), a visible way to that menu (as ⋯ is
+ *  for the plot's right-click, F25), not a second control. × clears the selection. */
+function SelectionSegment() {
+  const t = useT();
+  const multi = useApp((s) => s.multi);
+  useApp((s) => s.runs);                                  // (the names in the items)
+  const sel = Array.from(new Set(multi.map((m) => m.sig)));
+  if (sel.length < 2) return null;
+  const items = () => quickOpItems(sel, multi[0]?.plotId).filter((x, i, a) => !(x.sep && i === a.length - 1));
+  const first = items().find((x) => !x.heading && !x.sep && !x.items);
+  const open = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    useApp.setState({ menu: { x: document.documentElement.dir === "rtl" ? Math.max(8, r.right - 240) : r.left, y: r.bottom + 4, items: items() } });
+  };
+  return (
+    <>
+      <span className="sep" />
+      <span className="stage-sel" role="group" aria-label={t("selN", { n: sel.length })}>
+        <span className="stage-sel-n">{t("selN", { n: sel.length })}</span>
+        {first && <button className="btn sm stage-sel-first" title={t("selFirstHint")} onClick={first.run}><bdi>{first.label}</bdi></button>}
+        <button className="btn sm stage-sel-ops" aria-haspopup="menu" title={t("selOpsHint")} onClick={open}>
+          <span>{t("selOps")}</span><Icon.Chevron /></button>
+        <button className="iconbtn stage-sel-clear" aria-label={t("selClear")} title={t("selClear")}
+          onClick={() => useApp.setState({ multi: [] })}><Icon.X /></button>
+      </span>
+    </>
+  );
+}
+
 export default function StageBar() {
   countRender("StageBar");
   const t = useT();
@@ -118,8 +150,8 @@ export default function StageBar() {
       {/* ANB F10: Link X ▾ - also every tab: a tab switched to opens on the same time window */}
       <button className="iconbtn link-x-more" aria-haspopup="menu" aria-pressed={linkTabs || undefined} aria-label={t("anbLinkXMenu")} title={t("anbLinkXMenu")}
         onClick={(e) => openMenu(e, [
-          { label: t("anbLinkXTab"), run: actions.toggleLinkX, checked: tab.linkX },
-          { label: t("anbLinkXTabs"), run: actions.toggleLinkXTabs, checked: linkTabs },
+          { label: t("anbLinkXTab"), run: actions.toggleLinkX, checked: tab.linkX, cmd: "link" },
+          { label: t("anbLinkXTabs"), run: actions.toggleLinkXTabs, checked: linkTabs, cmd: "link-tabs" },
         ])}><Icon.Chevron width={12} height={12} /></button>
       {/* W16: linking the value axes is rare - in the More menu (and the palette); shown here while it is on */}
       {tab.linkY && <button className="btn" aria-pressed onClick={actions.toggleLinkY} title={t("linkY")}><Icon.Link /><span className="hide-narrow">{t("linkYShort")}</span></button>}
@@ -132,13 +164,14 @@ export default function StageBar() {
       {/* U7: the two icon-only buttons (zoom back, clear the plots) in one labelled menu; UX-4: the clear is named as in File ▾ → Clear ▸ and Ctrl+K */}
       <button className="iconbtn stage-more" aria-haspopup="menu" aria-label={t("stageMore")} title={t("stageMore")}
         onClick={(e) => openMenu(e, [
-          { label: `${t("zoomBack")} (Backspace)`, run: actions.zoomBack, disabled: !canBack },
-          { label: t("linkY"), run: actions.toggleLinkY, checked: !!tab.linkY },
-          { label: t("setLinesApply"), run: () => { actions.applyLineDefaults(); } },     // UR14 (was in Settings)
+          { label: `${t("zoomBack")} (Backspace)`, run: actions.zoomBack, disabled: !canBack, cmd: "zoomback" },
+          { label: t("linkY"), run: actions.toggleLinkY, checked: !!tab.linkY, cmd: "linky" },
+          { label: t("setLinesApply"), run: () => { actions.applyLineDefaults(); }, cmd: "restyle-lines" },     // UR14 (was in Settings)
           // MRp: the tab's states strip is found here too (its own + shows only once it has a row) - the same picker
-          { label: t("mrsCmdTab"), run: () => useApp.setState({ stripPick: "tab" }), disabled: !hasRuns },
-          { label: t("clearAll"), run: actions.clearAllPlots },
+          { label: t("mrsCmdTab"), run: () => useApp.setState({ stripPick: "tab" }), disabled: !hasRuns, cmd: "mrs-tab" },
+          { label: t("clearAll"), run: actions.clearAllPlots, cmd: "clearplots" },
         ])}><Icon.More /></button>
+      <SelectionSegment />
       {streaming && <>
         <span className="sep" />
         <span className="bar-label">{t("follow")}</span>

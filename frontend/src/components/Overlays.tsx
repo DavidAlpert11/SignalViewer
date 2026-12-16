@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { actions, activeTab, useApp, type MenuItem } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
+import { menuRows } from "../menuRows";
 
 /** Escape closes a dialog wherever the keyboard focus is (not only inside the dialog). */
 // Esc closes only the LAST opened of the open dialogs: a dialog opened from another one (ƒ beside a
@@ -145,50 +146,50 @@ export function ContextMenu() {
       setSub(null); back?.focus();
     }
   };
+  // DS1: a greyed item says why (`why`: its tooltip and a muted second line); `cmd` names it in the registry
+  const body = (it: MenuItem) => it.why && it.disabled
+    ? <span className="menu-label">{it.label}<small className="menu-why">{it.why}</small></span> : it.label;
   const leaf = (it: MenuItem, i: number) => it.sep ? <div key={i} className="menu-sep" /> : (
     <button key={i} role={it.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={it.checked}
-      disabled={it.disabled} title={it.title} className={(it.danger ? "danger" : "") + (it.checked ? " checked" : "")}
+      disabled={it.disabled} className={(it.danger ? "danger" : "") + (it.checked ? " checked" : "") + (it.why && it.disabled ? " has-why" : "")}
+      title={it.title ?? it.why} data-cmd={it.cmd}
       onClick={() => { useApp.setState({ menu: null }); it.run(); }}>
       {it.checked !== undefined && <span className="menu-check" aria-hidden="true">{it.checked ? "✓" : ""}</span>}
-      {it.label}
+      {body(it)}
       {it.keys && <span className="menu-keys" aria-hidden="true">{it.keys}</span>}
     </button>
   );
-  // FI 14: a title and the items under it as one named group (a screen reader says the group's name)
-  const list = (items: MenuItem[], base: string) => {
-    const out: React.ReactNode[] = [];
-    for (let i = 0; i < items.length;) {
-      const it = items[i];
-      if (!it.heading) { out.push(leaf(it, i)); i++; continue; }
-      let j = i + 1;
-      while (j < items.length && !items[j].heading && !items[j].sep) j++;
-      const id = `${base}-${i}`, from = i + 1;
-      out.push(<div key={i} role="group" aria-labelledby={id} className="menu-group">
-        <div id={id} className="menu-head">{it.label}</div>{items.slice(from, j).map((x, k) => leaf(x, from + k))}</div>);
-      i = j;
-    }
-    return out;
+  // an item that opens a submenu (top level only: one level of submenu is the menu's limit)
+  const subItem = (it: MenuItem, i: number) => (
+    // a click opens the submenu, never toggles it: the hover that comes with the click has
+    // opened it already, and a toggle closed it again (a flaky e2e)
+    <div key={i} className="menu-subwrap" onMouseEnter={() => setSub(i)} onMouseLeave={() => setSub(null)}>
+      <button role="menuitem" aria-haspopup="menu" aria-expanded={sub === i} disabled={it.disabled}
+        className={sub === i ? "open" : ""} onClick={() => setSub(i)} title={it.title ?? it.why} data-cmd={it.cmd}
+        onKeyDown={(e) => { if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) { e.preventDefault(); setSub(i); } }}>
+        {body(it)}<span className="menu-more" aria-hidden="true">›</span>
+      </button>
+      {sub === i && it.items && (
+        <div ref={subRef} role="menu" className={"menu ctx sub" + (subFlip.side ? " flip" : "")}
+          style={subFlip.up ? { top: -5 - subFlip.up } : undefined}>
+          {list(it.items, `menu-sub-${i}`, false)}
+        </div>
+      )}
+    </div>
+  );
+  // FI 14: a title and the items under it as one named group (a screen reader says the group's name) - at the top
+  // level as in a submenu (DS1: a top-level title was drawn as an item that did nothing)
+  const list = (items: MenuItem[], base: string, top: boolean): React.ReactNode[] => {
+    const one = (it: MenuItem, i: number) => (top && it.items ? subItem(it, i) : leaf(it, i));
+    return menuRows(items).map((r) => r.kind === "item" ? one(r.item, r.i) : (
+      <div key={r.i} role="group" aria-labelledby={`${base}-${r.i}`} className="menu-group">
+        <div id={`${base}-${r.i}`} className="menu-head">{r.head.label}</div>{r.items.map((x) => one(x.item, x.i))}</div>
+    ));
   };
   return (
     <div className={`menu ctx${menu.items.length > 14 && !menu.items.some((it) => it.items) ? " long" : ""}`} ref={ref} role="menu" style={{ left: pos.x, top: pos.y }} onMouseDown={(e) => e.stopPropagation()}
       onKeyDown={onMenuKey}>
-      {menu.items.map((it, i) => !it.items ? leaf(it, i) : (
-        // a click opens the submenu, never toggles it: the hover that comes with the click has
-        // opened it already, and a toggle closed it again (a flaky e2e)
-        <div key={i} className="menu-subwrap" onMouseEnter={() => setSub(i)} onMouseLeave={() => setSub(null)}>
-          <button role="menuitem" aria-haspopup="menu" aria-expanded={sub === i} disabled={it.disabled} title={it.title}
-            className={sub === i ? "open" : ""} onClick={() => setSub(i)}
-            onKeyDown={(e) => { if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) { e.preventDefault(); setSub(i); } }}>
-            {it.label}<span className="menu-more" aria-hidden="true">›</span>
-          </button>
-          {sub === i && (
-            <div ref={subRef} role="menu" className={"menu ctx sub" + (subFlip.side ? " flip" : "")}
-              style={subFlip.up ? { top: -5 - subFlip.up } : undefined}>
-              {list(it.items, `menu-sub-${i}`)}
-            </div>
-          )}
-        </div>
-      ))}
+      {list(menu.items, "menu-top", true)}
     </div>
   );
 }

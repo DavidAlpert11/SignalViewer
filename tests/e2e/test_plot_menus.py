@@ -48,3 +48,25 @@ def test_plot_type_button_options_and_right_click(pg):
     pg.locator(".plot").first.locator(".mode-btn").click()
     pg.locator(".menu.ctx button", has_text="FFT").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].mode === 'fft'")
+
+
+def test_a_heading_is_a_title_not_an_item(pg):
+    """DS1: a menu's group title is drawn as a title at the top level too - "With the 2 selected" above the quick
+    operations of two Ctrl+clicked chips was an ordinary item that did nothing when clicked."""
+    open_files(pg, "run_a.csv")
+    pg.keyboard.press("1"); sig(pg, "Speed").click(); sig(pg, "RPM").click()
+    chips = pg.locator(".plot").first.locator(".chip")
+    chips.nth(1).wait_for()
+    chips.nth(0).click()
+    chips.nth(1).click(modifiers=["Control"])
+    pg.wait_for_function("new Set(window.__sv.state().multi.map(m => m.sig)).size === 2")
+    chips.nth(0).click(button="right")
+    head = pg.locator(".menu.ctx > .menu-group > .menu-head").first
+    head.wait_for()
+    assert head.inner_text().strip() == "With the 2 selected"
+    assert pg.locator(".menu.ctx [role^=menuitem]", has_text="With the 2 selected").count() == 0
+    # the group's items are under it, named by it (a screen reader says the group's name)
+    group = pg.locator(".menu.ctx > .menu-group").first
+    assert group.get_attribute("role") == "group"
+    assert group.locator("[role=menuitem]").first.inner_text().strip() == "Speed − RPM"
+    pg.keyboard.press("Escape")
