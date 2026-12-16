@@ -227,10 +227,14 @@
 .wc-more, .wc-unhide { align-self: flex-start; font-size: var(--fs-xs); }
 .wc-row.picked { background: var(--select-soft); }
 .wc-row .wc-rate { font-size: var(--fs-2xs); white-space: nowrap; }
-.wc-row .wc-other { grid-column: 2 / -1; justify-self: start; font-size: var(--fs-2xs); color: var(--ink); }
-.wc-row .wc-other.same { color: var(--muted, inherit); font-weight: 600; }
-.wc-other-hint { margin: 0; }
-.wc-other > span { white-space: nowrap; }
+/* MR7: the compared recording's answer - its own column under the row's numbers */
+.wc-row .wc-cmpcol { grid-column: 2 / -1; justify-self: start; font-size: var(--fs-2xs); color: var(--ink); }
+.wc-row .wc-cmpcol.same { color: var(--muted, inherit); font-weight: 600; }
+.wc-cmp-hint { margin: 0; }
+.wc-cmp-row { display: flex; gap: var(--sp-1_5); flex-wrap: wrap; }
+.wc-cmp-row select { min-width: 0; flex: 1 1 auto; }
+.wc-header { margin: 0; font-weight: 600; color: var(--ink); }
+.wc-join { margin: 0; padding: 4px 6px; border-radius: var(--r-s); background: var(--warn-soft); }
 .wc-name { text-align: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wc-row .up { color: var(--danger); } .wc-row .down { color: var(--focus); }
 .wc-rel { font-variant-numeric: tabular-nums; }

@@ -868,9 +868,9 @@ export const api = {
     call<{ items: { sig: string; grid: number[]; curves: (number | null)[][]; mean: (number | null)[]; cut: boolean }[] }>("/api/occurrences/windows", { items, align, pad }),
   occDiffer: (runs: Record<string, [number, number][]>, top = 25) =>
     call<{ items: { name: string; effect: number; meanIn: number; meanOut: number; up: boolean; files: string[] }[] }>("/api/occurrences/differ", { runs, top }),
-  firstChange: (a: number, b: number, sigs: string[], runs: string[], refs: string[] = [], event: string | null = null) =>
+  firstChange: (a: number, b: number, sigs: string[], runs: string[], refs: string[] = [], event: string | null = null, mr: FirstChangeCompare = {}) =>
     call<{ items: FirstChange[]; base: [number, number]; noRoom?: boolean; clusters?: ChangeCluster[]; event?: string | null; chain?: ChangeChain;
-      weights?: Record<string, number>; skipped?: Record<string, number> }>("/api/firstchange", { a, b, sigs, runs, refs, event }),
+      weights?: Record<string, number>; skipped?: Record<string, number>; compared?: ComparedRecording | null }>("/api/firstchange", { a, b, sigs, runs, refs, event, ...mr }),
   /** "Find similar": the signal most unusual inside [a, b] and a condition like it (id null: none). */
   suggestCondition: (a: number, b: number, sigs: string[]) =>
     call<{ id: string | null; name?: string; text?: string; up?: boolean }>("/api/condition/suggest", { a, b, sigs }),
@@ -1039,3 +1039,11 @@ export type StepInfo = {
 /** RL-I: the lab folder this machine reads before the user's own (templates and default settings), for Settings */
 export interface LabInfo { folder: string | null; exists: boolean; fromEnv: boolean; templates: number; settings: string[]; folders?: string[] }
 export const labInfo = () => call<LabInfo>("/api/lab");
+
+// W6 (MR7): What changed? - the recording looked at, and another one compared beside it (its own column)
+export type CompareAlign = "start" | "aligned" | "state";
+export interface FirstChangeCompare { recording?: string[]; compare?: string[]; align?: CompareAlign; state?: string | null }
+export interface ComparedChange { id?: string; status: "changed" | "same" | "nodata" | "missing"; t?: number; rel?: number; up?: boolean;
+  strength?: number; stay?: number; skip?: string }
+export interface ComparedRecording { runs: string[]; align: CompareAlign; shift: number | null; why?: "nostate" | "nostart";
+  state?: { name: string; value: number | null; text: string | null }; items: Record<string, ComparedChange> }

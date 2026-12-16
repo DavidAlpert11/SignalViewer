@@ -1,18 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type ChangeChain, type ChangeCluster, type FirstChange, type LagResult, type RunInfo } from "../api";
+import { api, type ChangeChain, type ChangeCluster, type ComparedChange, type ComparedRecording, type CompareAlign, type FirstChange,
+  type LagResult, type RunInfo } from "../api";
 import { pathThin } from "../thin";
-import { actions, activeTab, fileLabel, rangeKey, signalName, styledSignal, TRACE_COLORS, uid, useApp, type Plot, type Tab } from "../store";
+import { actions, activeTab, colorLines, fileLabel, newPlotSignal, rangeKey, signalName, TRACE_COLORS, uid, useApp, type Plot, type Tab } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { record } from "../investigation";
 import { translate, type Lang } from "../i18n";
+import { listRecordings, recordingOf, type Recording } from "../recordings";
+import { joinCandidates, joinOffered, type JoinSet } from "../recGroups";
+
+/** MR7: the comparison chosen is kept while the panel stays open - a new span (a new instance) starts with it; closing
+ *  the section forgets it. */
+let remembered: { cmp: string; align: CompareAlign | null; state: string } = { cmp: "", align: null, state: "" };
+
+/** The state signals of a recording (texts, or a few whole values) - what *from a state's start* can count from. */
+function stateSignals(run: RunInfo | undefined): string[] {
+  return (run?.signals ?? []).filter((s) => (s.labels && Object.keys(s.labels).length > 0) || s.discrete).map((s) => s.name);
+}
 
 /** Investigation step 4: around the selected span, which signals left their usual range first -
  *  ranked CANDIDATES with a small picture each, grouped when the sample rates cannot tell them apart,
  *  a warning that earlier is not cause, and the lag between two of them.
- *  By default: every signal of the file the event is in (the one whose signal is most unusual in the
- *  span) - what leads to it is often not on the plots - and, under each, the same signal in the other
- *  open files at the same time: a change that the run without the event also has is not its cause. */
+ *  MR7 (owner, 2026-12-16): one RECORDING at a time - "which came first" means something only inside one flight. By
+ *  default the one the event is in (the one whose signal is most unusual in the span), every signal of it - what leads
+ *  to it is often not on the plots. Another recording is never mixed into the ranking: *Compare with* runs the same
+ *  analysis on it against its own usual level, lined up in time as chosen, as its own column. */
 export default function WhatChanged() {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -20,8 +33,13 @@ export default function WhatChanged() {
   const span = useApp((s) => s.whatChanged)!;
   const ws = useApp((s) => s.ws);
   const [scope, setScope] = useState<"file" | "tab" | "all">("file");
-  const [fileRid, setFileRid] = useState<string | null>(null);
-  const [others, setOthers] = useState<Record<string, FirstChange[]>>({});
+  const [recId, setRecId] = useState<string | null>(null);
+  const [eventRec, setEventRec] = useState<string | null>(null);   // the recording the event is in (the default)
+  const [cmp, setCmp] = useState(remembered.cmp);
+  const [alignPick, setAlignPick] = useState<CompareAlign | null>(remembered.align);
+  const [statePick, setStatePick] = useState(remembered.state);
+  const [compared, setCompared] = useState<ComparedRecording | null>(null);
+  const [joinSets, setJoinSets] = useState<JoinSet[]>([]);
   // a long list (a flight log has hundreds of signals): a filter, rows and groups hidden, groups closed
   const [filter, setFilter] = useState("");
   const [hidden, setHidden] = useState<string[]>([]);
@@ -44,53 +62,69 @@ export default function WhatChanged() {
   const [openP, setOpenP] = useState<string[]>([]);            // opened name groups (cluster|prefix)
   const listRef = useRef<HTMLOListElement>(null);
 
+  const recs = useMemo(() => listRecordings(runs), [runs]);
   const tabSigs = useMemo(() => {
     const tb = activeTab(ws);
     return [...new Set(tb.plots.filter((p) => (p.mode ?? "time") === "time").flatMap((p) => p.signals.map((s) => s.sig)))]
       .filter((id) => !id.startsWith("derived/") || runs.some((r) => r.signals.some((s) => s.id === id)));
   }, [ws, runs]);
-  const files = useMemo(() => [...new Set(tabSigs.map((id) => id.slice(0, id.indexOf("/"))).filter((r) => r !== "derived"))], [tabSigs]);
-  const allFiles = files.length ? files : runs.filter((r) => r.format !== "derived").map((r) => r.id);
-  const total = runs.filter((r) => allFiles.includes(r.id)).reduce((s, r) => s + r.signals.length, 0);
+  // the recording looked at: the one chosen; a file joined meanwhile (the Join hint) is followed into its recording
+  const rec: Recording | undefined = recs.find((r) => r.id === recId) ?? (recId ? recs.find((r) => r.id === recordingOf(runs, recId)) : undefined);
+  const recRun = runs.find((r) => r.id === rec?.id);
+  const recSigs = useMemo(() => (rec ? tabSigs.filter((id) => recordingOf(runs, id) === rec.id) : []), [tabSigs, runs, rec]);
+  // "every signal": the recording's and the new signals made from it alone (Create signals)
+  const derivedOf = useMemo(() => (rec ? (runs.find((r) => r.format === "derived")?.signals ?? [])
+    .filter((s) => s.sources?.length && s.sources.every((x) => recordingOf(runs, x) === rec.id)).map((s) => s.id) : []), [runs, rec]);
+  const nRec = recRun?.signals.length ?? 0;
+  const evRec = eventRec ? recordingOf(runs, eventRec) : null;   // followed into a recording joined meanwhile
+  const cmpRec = recs.find((r) => r.id === cmp && r.id !== rec?.id);
+  const cmpRun = runs.find((r) => r.id === cmpRec?.id);
+  // *as aligned* only when the files were aligned (a time offset on either); by default then, else *from the start*
+  const alignedToo = !!cmpRec && [...(rec?.runIds ?? []), ...cmpRec.runIds].some((id) => (runs.find((r) => r.id === id)?.timeOffset ?? 0) !== 0);
+  const states = stateSignals(recRun).filter((n) => cmpRun?.signals.some((s) => s.name === n));
+  const align: CompareAlign = alignPick === "aligned" && !alignedToo ? "start" : alignPick === "state" && !states.length ? "start"
+    : alignPick ?? (alignedToo ? "aligned" : "start");
+  const stateName = states.includes(statePick) ? statePick : states.find((n) => /mode|state|phase/i.test(n)) ?? states[0] ?? "";
+  useEffect(() => { remembered = { cmp, align: alignPick, state: statePick }; }, [cmp, alignPick, statePick]);
+  useEffect(() => () => { if (!useApp.getState().whatChanged) remembered = { cmp: "", align: null, state: "" }; }, []);
 
-  // the file the event is in: the one whose signal is most unusual inside the span
+  // the recording the event is in: the one whose signal is most unusual inside the span
   useEffect(() => {
     let gone = false;
-    const first = allFiles[0] ?? null;
-    if (allFiles.length < 2) {
-      setFileRid(first);
-      // the event's signal: the plotted one most unusual inside the span (Q131's shape part)
-      if (tabSigs.length) api.suggestCondition(span.a, span.b, tabSigs).then((s) => { if (!gone) setEventId(s.id ?? null); }).catch(() => {});
-      return;
-    }
+    const own = recordingOf(runs, tabSigs.find((id) => recordingOf(runs, id)) ?? "");
+    const first = own ?? recs[0]?.id ?? null;
+    const done = (id: string | null, ev: string | null) => { if (gone) return; setRecId(id); setEventRec(id); setEventId(ev); };
+    if (!tabSigs.length) { done(first, null); return; }
     api.suggestCondition(span.a, span.b, tabSigs)
-      .then((s) => { if (!gone) { setFileRid(s.id && s.id.includes("/") ? s.id.slice(0, s.id.indexOf("/")) : first); setEventId(s.id ?? null); } })
-      .catch(() => { if (!gone) setFileRid(first); });
+      .then((s) => done((s.id && recordingOf(runs, s.id)) || first, s.id ?? null))
+      .catch(() => done(first, null));
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [span.a, span.b]);
-  const otherFiles = scope === "file" && fileRid ? allFiles.filter((r) => r !== fileRid) : [];
-  // the same signals in the other open files, at the same time
+  // two open files that look like one flight but are not joined: a split flight gives a partial answer - say so
+  const members = rec?.members.join("|") ?? "";
   useEffect(() => {
     let gone = false;
-    setOthers({});
-    if (!otherFiles.length) return;
-    api.firstChange(span.a, span.b, [], otherFiles).then((r) => {
-      if (gone) return;
-      const by: Record<string, FirstChange[]> = {};
-      for (const x of r.items) (by[x.name] ??= []).push(x);
-      setOthers(by);
-    }).catch(() => { /* the comparison is extra */ });
+    setJoinSets([]);
+    if (!rec) return;
+    joinCandidates(rec.members).then((sets) => { if (!gone) setJoinSets(sets); });
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [span.a, span.b, scope, fileRid, otherFiles.join("|")]);
+  }, [members, runs.length]);
 
+  const request = (): [string[], string[], string | null] | null => {
+    if (!rec) return null;
+    const sigs = scope === "tab" ? recSigs : scope === "all" ? derivedOf : [];
+    // the event's own signal only when it is in this recording (else the server picks the most unusual)
+    const ev = eventId && eventId.slice(0, eventId.indexOf("/")) === rec.id ? eventId : null;
+    return [sigs, scope === "tab" ? [] : [rec.id], ev];
+  };
   useEffect(() => {
-    if (scope === "file" && !fileRid) return;
+    const q = request();
+    if (!q || !rec) return;
     let gone = false;
     setItems(null); setErr(""); setPicked([]); setLag(null);
-    api.firstChange(span.a, span.b, scope === "tab" ? tabSigs : [], scope === "all" ? allFiles : scope === "file" ? [fileRid!] : [],
-      scope === "file" ? otherFiles : [], eventId)
+    api.firstChange(span.a, span.b, q[0], q[1], [], q[2], { recording: rec.runIds })
       .then((r) => {
         if (gone) return;
         setItems(r.items); setBase(r.base); setNoRoom(!!r.noRoom);
@@ -102,7 +136,19 @@ export default function WhatChanged() {
       .catch((e) => { if (!gone) setErr(String((e as Error).message)); });
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [span.a, span.b, scope, fileRid, eventId]);
+  }, [span.a, span.b, scope, rec?.id, rec?.runIds.join("|"), eventId]);
+  // the compared recording: its own call, so choosing it does not redraw the list
+  useEffect(() => {
+    const q = request();
+    setCompared(null);
+    if (!q || !rec || !cmpRec) return;
+    let gone = false;
+    api.firstChange(span.a, span.b, q[0], q[1], [], q[2], { recording: rec.runIds, compare: cmpRec.runIds, align, state: align === "state" ? stateName : null })
+      .then((r) => { if (!gone) setCompared(r.compared ?? null); })
+      .catch((e) => { if (!gone) setErr(String((e as Error).message)); });
+    return () => { gone = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [span.a, span.b, scope, rec?.id, rec?.runIds.join("|"), cmpRec?.id, cmpRec?.runIds.join("|"), align, stateName]);
   useEffect(() => () => useApp.setState({ changeMarks: null }), []);      // the dashed lines go with the section
 
   const close = () => useApp.setState({ whatChanged: null, changeMarks: null });
@@ -145,7 +191,8 @@ export default function WhatChanged() {
     const ids = only ?? (picked.length ? picked : shown.slice(0, 4).map((x) => x.id));
     if (!ids.length) return;
     useApp.getState().commit((w) => {
-      const plots: Plot[] = ids.map((id, i) => ({ id: uid("p"), title: signalName(runs, id), signals: [styledSignal(id, TRACE_COLORS[i % TRACE_COLORS.length])] }));
+      const plots: Plot[] = ids.map((id) => ({ id: uid("p"), title: signalName(runs, id), signals: [newPlotSignal(id, w)] }));
+      for (const p of plots) colorLines(p, runs, w);
       const tab: Tab = { id: uid("t"), name: t("wcTabName"), rows: plots.length, cols: 1, plots, active: 0, linkX: true };
       w.tabs.push(tab); w.activeTab = tab.id;
       return w;
@@ -194,8 +241,9 @@ export default function WhatChanged() {
       if (!plot) return w;
       const own = plot.signals.find((s) => s.sig === lag.b);
       if (own) own.tOffset = -lag.lag!;
-      else plot.signals.push(styledSignal(lag.b, "#888888", { tOffset: -lag.lag! }));
-      if (!plot.signals.some((s) => s.sig === lag.a)) plot.signals.push(styledSignal(lag.a, TRACE_COLORS[0]));
+      else plot.signals.push({ ...newPlotSignal(lag.b, w), tOffset: -lag.lag! });
+      if (!plot.signals.some((s) => s.sig === lag.a)) plot.signals.push(newPlotSignal(lag.a, w));
+      colorLines(plot, runs, w);
       return w;
     });
   };
@@ -208,22 +256,13 @@ export default function WhatChanged() {
                       onClick={(e) => (e.ctrlKey || e.metaKey ? actions.addSignals([x.id]) : actions.addSignalsToOneNewPlot([x.id]))}>{x.name}</button>
                     <span className={x.up ? "up" : "down"} dir="ltr">{x.up ? "↑" : "↓"} {t("occTimes", { x: fmtNum(Math.min(x.strength ?? 0, 999), lang, 2) })}</span>
                     <span className="wc-rel"><bdi dir="ltr">{(x.rel! >= 0 ? "+" : "") + fmtNum(x.rel!, lang, 3)}</bdi> {t("seconds")}</span>
-                    <span className="muted wc-rate"><bdi>{scope === "file" ? "" : `${fileLabel(runs, x.id.slice(0, x.id.indexOf("/")))} · `}</bdi>{x.rate ? <bdi dir="ltr">{fmtNum(x.rate, lang, 3)} Hz</bdi> : ""}</span>
+                    <span className="muted wc-rate"><bdi>{multiRun ? `${fileLabel(runs, x.id.slice(0, x.id.indexOf("/")))} · ` : ""}</bdi>{x.rate ? <bdi dir="ltr">{fmtNum(x.rate, lang, 3)} Hz</bdi> : ""}</span>
                     <Why t={t} x={x} lang={lang} />
-                    {(others[x.name] ?? []).map((o) => {
-                      const f = fileLabel(runs, o.id.slice(0, o.id.indexOf("/")));
-                      return (
-                        // (no dir="ltr" on the row: in Hebrew it put "no change" before the file name)
-                        <span key={o.id} className={`wc-other${o.status === "changed" ? "" : " same"}`}>
-                          <bdi>{f}</bdi>: {o.status === "changed"
-                            ? <><bdi dir="ltr">{o.up ? "↑" : "↓"} {t("occTimes", { x: fmtNum(Math.min(o.strength ?? 0, 999), lang, 2) })} · {(o.rel! >= 0 ? "+" : "") + fmtNum(o.rel!, lang, 3)}</bdi> {t("seconds")}</>
-                            : t("wcOtherSame")}
-                        </span>
-                      );
-                    })}
+                    {compared && compared.shift !== null && cmpRec && <CmpCell t={t} lang={lang} who={recName(cmpRec)} c={compared.items[x.name]} />}
                     <button className="iconbtn sm wc-hide" aria-label={t("wcHide")} title={t("wcHide")} onClick={() => hide([x.id])}><Icon.X /></button>
                   </div>
                 );
+  const multiRun = new Set((items ?? []).map((x) => x.id.slice(0, x.id.indexOf("/")))).size > 1;
   const summary = shown.length ? onsetSummary(t, lang, runs, shown, span, changed.length) : null;
   const tally = items ? ([[changed.length, "wcTallyChanged"], [same.length, "wcTallySame"], [leftOut.length, "wcTallyLeftOut"], [nodata.length, "wcTallyNoData"]] as const)
     .filter(([n]) => n > 0).map(([n, k]) => t(k, { n })).join(" · ") : "";
@@ -235,11 +274,52 @@ export default function WhatChanged() {
       </div>
       <p className="hint">{t("wcSpan", { a: fmtNum(span.a, lang, 6), b: fmtNum(span.b, lang, 6) })}
         {base && base[1] > base[0] ? ` ${t("wcBase", { a: fmtNum(base[0], lang, 6), b: fmtNum(base[1], lang, 6) })}` : ""}</p>
+      {recs.length > 1 && (
+        <select className="wc-rec" value={rec?.id ?? ""} aria-label={t("mrwRecording")}
+          onChange={(e) => { setRecId(e.target.value); if (e.target.value === cmp) setCmp(""); }}>
+          {recs.map((r) => <option key={r.id} value={r.id}>{r.id === evRec ? t("mrwEventHere", { rec: recName(r) }) : recName(r)}</option>)}
+        </select>
+      )}
       <select className="wc-scope" value={scope} onChange={(e) => setScope(e.target.value as "file" | "tab" | "all")} aria-label={t("wcScope")}>
-        {fileRid && <option value="file">{t("wcScopeFile", { file: `\u2068${fileLabel(runs, fileRid)}\u2069`, n: runs.find((r) => r.id === fileRid)?.signals.length ?? 0 })}</option>}
-        <option value="tab">{t("wcScopeTab", { n: tabSigs.length })}</option>
-        <option value="all">{t("wcScopeAll", { n: total })}</option>
+        {rec && <option value="file">{t("mrwScopeRec", { n: nRec })}</option>}
+        <option value="tab">{t("mrwScopeTab", { n: recSigs.length })}</option>
+        <option value="all">{t("mrwScopeAll", { n: nRec + derivedOf.length })}</option>
       </select>
+      {recs.length > 1 && (
+        <div className="wc-cmp-row">
+          <select className="wc-cmp" value={cmpRec?.id ?? ""} aria-label={t("mrwCompare")} onChange={(e) => setCmp(e.target.value)}>
+            <option value="">{t("mrwCompareNone")}</option>
+            {recs.filter((r) => r.id !== rec?.id).map((r) => <option key={r.id} value={r.id}>{t("mrwCompareWith", { rec: recName(r) })}</option>)}
+          </select>
+          {cmpRec && (
+            <select className="wc-lineup" value={align} aria-label={t("mrwLineUp")} onChange={(e) => setAlignPick(e.target.value as CompareAlign)}>
+              <option value="start">{t("mrwAlignStart")}</option>
+              {alignedToo && <option value="aligned">{t("mrwAlignAligned")}</option>}
+              {states.length > 0 && <option value="state">{t("mrwAlignState")}</option>}
+            </select>
+          )}
+          {cmpRec && align === "state" && (
+            <select className="wc-state" value={stateName} aria-label={t("mrwState")} onChange={(e) => setStatePick(e.target.value)} dir="ltr">
+              {states.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          )}
+        </div>
+      )}
+      {joinSets.length > 0 && (
+        <p className="hint wc-join">{t("mrwJoinHint", { files: joinSets.flatMap((j) => j.ids).map((id) => `\u2068${fileLabel(runs, id)}\u2069`).join(", ") })}{" "}
+          <button className="btn outline sm wc-join-btn" onClick={() => { joinOffered(joinSets); setJoinSets([]); }}>{t("mrwJoin")}</button></p>
+      )}
+      {items && rec && (
+        <p className="hint wc-header" data-rec={rec.id} data-cmp={cmpRec?.id ?? ""}>
+          {t(items.length === 1 ? "mrwHeaderOne" : "mrwHeader", { n: items.length, rec: `\u2068${recShort(rec)}\u2069` })}
+          {cmpRec && compared && ` · ${t("mrwHeaderCmp", { rec: `\u2068${recShort(cmpRec)}\u2069`, how: compared.align === "state"
+            ? t("mrwHowState", { state: compared.state?.text ?? compared.state?.name ?? stateName })
+            : t(compared.align === "aligned" ? "mrwAlignAligned" : "mrwAlignStart") })}`}
+        </p>
+      )}
+      {cmpRec && compared && compared.shift === null && (
+        <p className="hint wc-cmp-none">{t(compared.why === "nostate" ? "mrwNoState" : "mrwNoStart", { rec: `\u2068${recShort(cmpRec)}\u2069`, state: stateName })}</p>
+      )}
       {err && <p className="hint err">{err}</p>}
       {!items && !err && <p className="hint">{t("loading")}</p>}
       {items && (
@@ -253,7 +333,7 @@ export default function WhatChanged() {
             <details className="wc-how">
               <summary>{t("wcHowRead")}</summary>
               <p className="wc-warn">{t(order === "likely" ? "wcNotCauseLikely" : "wcNotCause")}{coarse > 0.02 ? ` ${t("wcResolution", { ms: fmtNum(coarse * 1000, lang, 3) })}` : ""}</p>
-              {otherFiles.length > 0 && <p className="hint wc-other-hint">{t("wcOtherHint")}</p>}
+              {cmpRec && <p className="hint wc-cmp-hint">{t("mrwCmpHint", { rec: `\u2068${recShort(cmpRec)}\u2069` })}</p>}
             </details>
           </div>
           {noRoom ? <p className="hint wc-noroom">{t("wcNoRoom")}</p> : !changed.length && <p className="hint">{t("wcNone")}</p>}
@@ -349,6 +429,23 @@ export default function WhatChanged() {
         </>
       )}
     </section>
+  );
+}
+
+/** A recording as the lists name it (its tag first, as on the legend), and in short (the tag alone when it has one). */
+const recName = (r: Recording) => (r.tag ? `${r.tag} · ${r.label}` : r.label);
+const recShort = (r: Recording) => r.tag || r.label;
+
+/** MR7: the compared recording's answer for one row - its own column (↑ 18× · +0.2 s / no change / not there). */
+function CmpCell({ t, lang, who, c }: { t: ReturnType<typeof useT>; lang: Lang; who: string; c: ComparedChange | undefined }) {
+  const st = c?.status ?? "missing";
+  return (
+    // (no dir="ltr" on the cell: in Hebrew it put "no change" before the name)
+    <span className={`wc-cmpcol ${st === "changed" ? "changed" : "same"}`} data-status={st}>
+      <bdi>{who}</bdi>: {st === "changed" && c
+        ? <><bdi dir="ltr">{c.up ? "↑" : "↓"} {t("occTimes", { x: fmtNum(Math.min(c.strength ?? 0, 999), lang, 2) })} · {(c.rel! >= 0 ? "+" : "") + fmtNum(c.rel!, lang, 3)}</bdi> {t("seconds")}</>
+        : st === "same" ? t("wcOtherSame") : st === "nodata" ? t("mrwNoData") : t("mrwMissing")}
+    </span>
   );
 }
 
