@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type StepInfo as SI } from "../api";
 import { signalName, useApp, type PlotSignal } from "../store";
 import { fmtNum, useT } from "../i18n";
@@ -8,12 +8,21 @@ import { Icon } from "../icons";
 
 /** M1 (student review): MATLAB's stepinfo for the selected signal, in the window the statistics use (the cursors'
  *  region, else what is shown). The numbers are svcore/requirements.py's - the same as the command line's `check`. */
-export default function StepInfo({ ps, region }: { ps: PlotSignal; region: [number, number] | null }) {
+export default function StepInfo({ ps, region, startOpen = false }: { ps: PlotSignal; region: [number, number] | null; startOpen?: boolean }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);     // ANB F8: the span's *Step-response numbers* opens it unfolded
+  // (a line already selected, its numbers folded: unfolded when asked again - adjusted while rendering, not in an effect)
+  const [asked, setAsked] = useState(startOpen);
+  if (asked !== startOpen) { setAsked(startOpen); if (startOpen) setOpen(true); }
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!startOpen) return;
+    box.current?.scrollIntoView?.({ block: "nearest" });
+    useApp.setState({ stepInfoFor: null });         // once: a later selection of the line opens it folded, as before
+  }, [startOpen]);
   const [band, setBand] = useState(2);
   const [target, setTarget] = useState("");
   const [stepAt, setStepAt] = useState("");
@@ -55,7 +64,7 @@ export default function StepInfo({ ps, region }: { ps: PlotSignal; region: [numb
   const copy = () => copyText([signalName(runs, ps.sig, false), ...rows.map((r) => `${r[1]}\t${r[2]}`)].join("\n"));
 
   return (
-    <div className="step-info">
+    <div className="step-info" ref={box}>
       <button className={`linklike si-toggle${open ? " on" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)} title={t("siHint")}>
         {open ? "▾" : "▸"} {t("siTitle")}</button>
       {open && <>

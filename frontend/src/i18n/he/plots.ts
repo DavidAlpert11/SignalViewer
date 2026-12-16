@@ -360,4 +360,17 @@ export const he: typeof en = {
   ly4OneOnly: "לגרף אחד בכל פעם - ניקוי הבחירה (Esc) כדי להשתמש בזה",
   ly4CmdRemoveSel: "הסרת הגרפים הנבחרים ({n})",
   ly4CmdClearSel: "ניקוי הסיגנלים של הגרפים הנבחרים ({n})",
+  // ANB
+  anbSpanFft: "ספקטרום של הקווים בגרף (בטווח)",
+  anbSpanHist: "היסטוגרמה של הקווים בגרף (בטווח)",
+  anbSpanXy: "X-Y של שני הקווים שנבחרו",
+  anbSpanStep: "מספרי תגובת המדרגה (בטווח)",
+  anbSpanZoom: "זום לטווח",
+  anbSpanCompare: "השוואת ההקלטות כאן",
+  anbSpectrumOne: "ספקטרום של הסיגנל",
+  anbLinkXMenu: "אפשרויות קישור הזמן",
+  anbLinkXTab: "קישור זמן בלשונית הזו",
+  anbLinkXTabs: "…ובכל הלשוניות (לשונית נפתחת באותו זמן ובאותם סמנים)",
+  anbSameFrom: "הוספת אותו סיגנל מ-",
+  anbSameFromMany: "הוספת אותם {n} סיגנלים מ-",
 };

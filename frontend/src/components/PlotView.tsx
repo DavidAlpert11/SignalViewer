@@ -61,6 +61,7 @@ import { copyForConfluence, dragOutEnd, dragOutStart, sendToConfluence } from ".
 import { addToReport } from "../reportDoc";
 import { insteadItem } from "../instead";
 import { spanMenuItems } from "../spanActions";
+import { sameFrom } from "../peers";
 
 interface Props { tab: Tab; plot: Plot; index: number; active: boolean;
   /** LY4: its place in the grid (row / column and span) - PlotGrid's */
@@ -136,6 +137,13 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         return [{ label: t("sigMoveTo"), run: () => {}, items: items(false) }, { label: t("sigCopyTo"), run: () => {}, items: items(true) }];
       })(),
       { label: t("useAsX"), run: () => actions.setAsX(plot.id, sig) },
+      // ANB F13: B's line beside A's in this plot (the Ctrl+clicked chips: all of them) - one Undo, coloured by recording
+      ...(() => {
+        const ids = picked.length > 1 && picked.includes(sig) ? plot.signals.filter((x) => picked.includes(x.sig)).map((x) => x.sig) : [sig];
+        const from = sameFrom(runs, ids, plot.signals.map((x) => x.sig));
+        return from.length ? [{ label: ids.length > 1 ? t("anbSameFromMany", { n: ids.length }) : t("anbSameFrom"), run: () => {},
+          items: from.map(({ rec, pairs }): MenuItem => ({ label: `${rec.tag ? `${rec.tag} · ` : ""}${rec.label}`, run: () => actions.addSameFrom(plot.id, pairs) })) }] : [];
+      })(),
       ...(() => { const hl = highlightItem(); return hl ? [hl] : []; })(),
       // ANA F7: Find ▸ on this line - a condition from it (above / below the cursor's value, rises, changes, missing), the extremes in view
       ...(mode === "time" ? [findMenu(plot.id, sig)] : []),

@@ -172,6 +172,7 @@ export default function Inspector() {
   };
   const scope = useApp((s) => s.inspectorScope);
   const selected = useApp((s) => s.selected);
+  const stepInfoFor = useApp((s) => s.stepInfoFor);       // ANB F8: the span's Step-response numbers
   const multi = useApp((s) => s.multi);
   const valuesOnPlot = useApp((s) => s.valuesOnPlot);
   const ranges = useApp((s) => s.ranges);
@@ -544,7 +545,7 @@ export default function Inspector() {
             <div className="field"><label>{t("offset")}</label>
               <NumInput label={t("offset")} value={sel.offset} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { offset: v })} /></div>
             {!sel.state && <Limits plotId={selected.plotId} ps={sel} region={region} />}
-            {!sel.state && !labelsOf(runs, sel.sig) && <StepInfo key={sel.sig} ps={sel} region={region} />}
+            {!sel.state && !labelsOf(runs, sel.sig) && <StepInfo key={sel.sig} ps={sel} region={region} startOpen={stepInfoFor === sel.sig} />}
             <div className="field"><label>{t("signalTimeOffset")}</label>
               <NumInput label={t("signalTimeOffset")} value={sel.tOffset ?? 0} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { tOffset: v })} /></div>
             <button className="btn outline" onClick={() => actions.removeSignal(selected.plotId, sel.sig)}>{t("remove")}</button>

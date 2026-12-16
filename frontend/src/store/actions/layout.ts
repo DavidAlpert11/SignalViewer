@@ -632,7 +632,14 @@ export const layoutActions = {
   },
   switchTab(id: string) {
     const st = useApp.getState();
-    useApp.setState({ ws: { ...st.ws, activeTab: id }, selected: null, plotSel: [] });
+    // ANB F10: *…and every tab* - the tab opens on the time window of the one left
+    const from = activeTab(st.ws), to = st.ws.tabs.find((t) => t.id === id);
+    if (st.linkXTabs && to) viewActions.carryView(from, to);
+    useApp.setState({ ws: { ...useApp.getState().ws, activeTab: id }, selected: null, plotSel: [] });
+  },
+  /** ANB F10: *Link X ▾ → …and every tab* (UI only, not saved). */
+  toggleLinkXTabs() {
+    useApp.setState({ linkXTabs: !useApp.getState().linkXTabs });
   },
   toggleLinkX() {
     useApp.getState().commit((ws) => { const t = activeTab(ws); t.linkX = !t.linkX; return ws; });

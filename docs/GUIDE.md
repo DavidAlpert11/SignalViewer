@@ -133,6 +133,9 @@ flight. Nothing is copied; each file keeps its own rate.
 - **Show B instead of A:** right-click a tab's name ▸ *Show ▸ B instead of A* (or the plot's ⋯ menu for one
   plot) swaps every line of recording A for the same signal of B, coloured by the usual rule; signals B does
   not have stay A's and the notice counts them. One Undo.
+- **The same signal from another recording:** right-click a line's chip ▸ **Add the same signal from ▸** a recording
+  adds that recording's line beside it in this plot (Ctrl+click several chips first: all of them); the plot then
+  colours by recording by itself. One Undo.
 - **Many signals in one plot?** The legend moves into a column beside the plot by itself (a row per
   signal, the values aligned, a filter); the plot's menu ▸ *Legend* puts it above, beside or hides it.
   Point at a name to bring its line to the front. Each line shows its value at the cursor (and the change
@@ -167,6 +170,11 @@ flight. Nothing is copied; each file keeps its own rate.
   On a long log, filter the list or take rows and groups out with ×.
   Asked again for another span, the one shown goes to *Asked before*: a click shows it again, ✕ removes it.
   Try it all on the example *a fault in one of three flights*: [the example](examples/investigate.md), [the tutorial](investigate-tutorial.md).
+- **More on the span between the cursors:** the same menu has *Spectrum* and *Histogram of the plot's lines* (a new
+  plot over the span), *X-Y of the two picked lines* (Ctrl+click two chips, or a plot of two lines), *Step-response
+  numbers* (the line's overshoot, rise and settling times over the span, unfolded in the Inspector), *Zoom to the span*
+  and, with two or more recordings open, *Compare the recordings here*. A signal's right-click menu in the list also has
+  *Spectrum of this signal*.
 - **Runs matrix** (button under the conditions): every open run against every condition, with
   what tells the runs apart (a payload, a gain, the number in the file name). The odd run is marked; a
   click opens it at the stretch. *Open a folder of runs…* brings in a whole folder of runs (a Monte-Carlo set, say).
@@ -425,6 +433,9 @@ flight. Nothing is copied; each file keeps its own rate.
 With **Link X** on (the default) every plot of the tab shows the same time; **Link Y** does the same
 for the values.
 
+**Link X ▾ → …and every tab** (off by default, not saved) carries the time window to the tab you switch to: *Attitude · A*
+and *Attitude · B* show the same seconds, the cursors where they were (the cursors are the app's, on every tab).
+
 The **timeline** under the plots maps the whole recording: the active plot's first line is drawn faintly
 along it, and what the plots show is a window on it - drag the window to move along the recording, pull
 one of its edges to zoom, double-click it to show everything (Backspace undoes a move).
@@ -458,6 +469,9 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
   and listed - a click takes you there. Under the picked signal, **This signal's tolerance** gives it a
   tolerance of its own or leaves it out; **Save tolerances…** writes them in the file
   `signalviewer-cli compare --tolerances` reads, so a CI job judges the next run the same way.
+- **Compare over:** *The whole runs*, *A segment* (the same flight mode or state in each), or **Between the cursors** -
+  the same seconds of every run (each in its own time, with its alignment); the span's menu ▸ *Compare the recordings
+  here* opens it so.
 - **] and [** jump to the next / previous event - a mode change, a log event or error, a health
   finding, a condition, a signal outside its limits, a note; the status bar says which. *Checks › Events*
   (for a flight log) lists them all.

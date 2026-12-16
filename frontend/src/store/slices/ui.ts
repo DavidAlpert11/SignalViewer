@@ -241,6 +241,13 @@ export interface UiSlice {
   /** LY4: plots selected together (Ctrl / Shift + click on their headers; ids, of the active tab) - the plot menu and
    *  Ctrl+K act on all of them. UI only. */
   plotSel: string[];
+  // ANB (hand analysis): UI only
+  /** *Link X ▾ → …and every tab*: switching tab carries the X window (switchTab) */
+  linkXTabs: boolean;
+  /** the span's *Step-response numbers*: the Inspector's step numbers start unfolded for this signal id */
+  stepInfoFor: string | null;
+  /** the span's *Compare the recordings here*: Compare opens over the span between the cursors */
+  compareOverSpan: boolean;
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -385,6 +392,10 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   highlightRec: {},
   hiddenRecs: [],
   plotSel: [],
+  // ANB
+  linkXTabs: false,
+  stepInfoFor: null,
+  compareOverSpan: false,
 
   set: (p) => set(p),
   toast: (t) => {

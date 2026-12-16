@@ -360,4 +360,17 @@ export const en = {
   ly4OneOnly: "For one plot at a time - clear the selection (Esc) to use it",
   ly4CmdRemoveSel: "Remove the selected plots ({n})",
   ly4CmdClearSel: "Clear the signals of the selected plots ({n})",
+  // ANB (hand analysis): the span between the cursors, the same view on every tab, the same signal from another recording
+  anbSpanFft: "Spectrum of the plot's lines (over the span)",
+  anbSpanHist: "Histogram of the plot's lines (over the span)",
+  anbSpanXy: "X-Y of the two picked lines",
+  anbSpanStep: "Step-response numbers (over the span)",
+  anbSpanZoom: "Zoom to the span",
+  anbSpanCompare: "Compare the recordings here",
+  anbSpectrumOne: "Spectrum of this signal",
+  anbLinkXMenu: "Link X options",
+  anbLinkXTab: "Link X on this tab",
+  anbLinkXTabs: "…and every tab (a tab opens on the same time and cursors)",
+  anbSameFrom: "Add the same signal from",
+  anbSameFromMany: "Add the same {n} signals from",
 };

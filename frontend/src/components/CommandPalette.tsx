@@ -227,6 +227,7 @@ export default function CommandPalette() {
       { id: "dual", label: t("dualCursor"), group: t("cursor"), icon: <Icon.Dual />, run: actions.toggleDual, keys: "D" },
       { id: "reset", label: t("resetZoom"), group: t("plot"), icon: <Icon.Reset />, run: actions.resetZoom, keys: "R" },
       { id: "link", label: t("linkX"), group: t("plot"), icon: <Icon.Link />, run: actions.toggleLinkX },
+      { id: "link-tabs", label: t("anbLinkXTabs"), group: t("plot"), icon: <Icon.Link />, run: actions.toggleLinkXTabs },
       { id: "linky", label: t("linkY"), group: t("plot"), icon: <Icon.Link />, run: actions.toggleLinkY },
       { id: "restyle-lines", label: t("setLinesApply"), group: t("plot"), icon: <Icon.Layout />, run: () => { actions.applyLineDefaults(); } },
       { id: "sppairs", label: t("spPairs"), group: t("plot"), icon: <Icon.Layout />, run: () => { void plotPairsAsked(); } },

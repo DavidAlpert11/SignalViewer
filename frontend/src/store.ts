@@ -25,3 +25,5 @@ export { setInspectorByUser } from "./store/inspector";
 export const actions = { ...plotActions, ...layoutActions, ...viewActions, ...noteActions, ...placeActions, ...profileActions };
 // W4 (MR): the colour rule's helpers
 export { nameColour, keepsColour, recordingLook, AUTO_STYLES, shownPlot, isHiddenRec, gridCells, coveredCells, nextPlotSel, type GridCell } from "./store/selectors";
+// ANB (F13): a signal's name apart from its unit - "the same signal" in another recording (peers.ts sameIn)
+export { sameSignalKey } from "./store/selectors";

@@ -1,7 +1,8 @@
 /* Looking at the data: zoom and its history, cursors, time, playback. UI state (not undoable). */
 import { api, type RunInfo } from "../../api";
 import { revealInspector } from "../inspector";
-import { activeTab, rangeKey, recordingExtent } from "../selectors";
+import { activeTab, onTimeAxis, rangeKey, recordingExtent } from "../selectors";
+import type { Tab } from "../model";
 import { useApp } from "../state";
 import type { Range, ZoomStep } from "../types";
 
@@ -55,6 +56,27 @@ export const viewActions = {
       yRanges: yChange ? { ...st.yRanges, [yKey]: y! } : st.yRanges,
       zoomHistory: opts.history === false ? st.zoomHistory : { ...st.zoomHistory, [xKey]: [...(st.zoomHistory[xKey] ?? []).slice(-49), step] },
     });
+  },
+  /** ANB F10 (*Link X ▾ → …and every tab*): the tab switched to shows the time window of the tab left - its active
+   *  time plot's - in each of its time plots; one zoom step (Backspace goes back to the tab's own window). The cursors
+   *  are the app's, not a tab's: they stay where they are. */
+  carryView(from: Tab, to: Tab) {
+    if (from.id === to.id) return;
+    const st = useApp.getState();
+    const src = [from.plots[from.active], ...from.plots].find((p) => p && onTimeAxis(p));
+    if (!src) return;
+    const r = st.ranges[rangeKey(from, src)] ?? null;
+    const keys = new Set(to.plots.filter((p) => onTimeAxis(p)).map((p) => rangeKey(to, p)));
+    const ranges = { ...st.ranges }, zoomHistory = { ...st.zoomHistory };
+    let changed = false;
+    keys.forEach((k) => {
+      const cur = st.ranges[k] ?? null;
+      if (cur === r || (cur && r && cur[0] === r[0] && cur[1] === r[1])) return;
+      ranges[k] = r;
+      zoomHistory[k] = [...(st.zoomHistory[k] ?? []).slice(-49), { x: cur }];
+      changed = true;
+    });
+    if (changed) useApp.setState({ ranges, zoomHistory });
   },
   pushZoomStep(xKey: string, step: ZoomStep) {
     const st = useApp.getState();

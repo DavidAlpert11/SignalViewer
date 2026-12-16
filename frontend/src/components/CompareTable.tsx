@@ -47,7 +47,7 @@ export default function CompareTable() {
     </th>
   );
   const plotRow = (x: CompareAllRow) => {
-    if (data.segment) { showSegmentPlot(x.name, x.runs ?? [], data.segment, true, undefined, x.sigs); close(); return; }
+    if (data.segment && !data.segment.span) { showSegmentPlot(x.name, x.runs ?? [], data.segment, true, undefined, x.sigs); close(); return; }
     let full = false;
     useApp.getState().commit((ws) => {
       const tab = activeTab(ws);

@@ -5,7 +5,7 @@ import { clone, MAX_PLOTS, newPlot, uid, type MapObject, type Plot, type PlotMod
 import { activeTab, carried, colorLines, emptyPlot, findPlot, fitLayout, forgetObjects, newPlotSignal, placePlot, sameSignalKey, signalName, tabFullMessage } from "../selectors";
 import { useApp } from "../state";
 import { plotSignalUnit } from "../../units";
-import { peersOf } from "../../peers";
+import { newSignalLike, peersOf } from "../../peers";
 import { pairWithPlots } from "../../pairing";
 import { applyLook, type LineLook, type LineRef } from "../../styleLines";
 import { api } from "../../api";
@@ -270,7 +270,10 @@ export const plotActions = {
       const tab = activeTab(ws);
       const p = newPlot();
       if (mode) p.mode = mode;          // TB6: a histogram of these, contours of these three (the list's menu, Ctrl+K)
-      for (const id of ids) p.signals.push(newPlotSignal(id, ws));
+      // ANB F8: X-Y of two lines - the first is X (as setPlotMode makes it)
+      const xy = mode === "xy" && ids.length >= 2;
+      if (xy) p.xSignal = ids[0];
+      for (const id of xy ? ids.slice(1) : ids) p.signals.push(newPlotSignal(id, ws));
       recolor(ws, p);
       const at = placePlot(tab, p);
       if (at < 0) { full = true; return ws; }
@@ -578,6 +581,25 @@ export const plotActions = {
     });
   },
   /** LY3: the lines of one recording (its run ids: a joined recording's members too) out of one plot - one Undo */
+  /** ANB F13: *Add the same signal from ▸ <recording>* - each pair's second signal beside its first in this plot, drawn
+   *  like it (peers.ts newSignalLike); the colour rule then colours by recording by itself. One Undo. */
+  addSameFrom(plotId: string, pairs: [string, string][]) {
+    if (!pairs.length) return;
+    useApp.getState().commit((ws) => {
+      const p = findPlot(ws, plotId);
+      if (!p) return ws;
+      for (const [src, id] of pairs) {
+        const at = p.signals.findIndex((s) => s.sig === src);
+        if (at < 0 || p.signals.some((s) => s.sig === id)) continue;
+        // after the source and the lines added beside it already (B, C after A, in the menu's order)
+        let k = at + 1;
+        while (k < p.signals.length && pairs.some(([s2, id2]) => s2 === src && id2 === p.signals[k].sig)) k++;
+        p.signals.splice(k, 0, newSignalLike(p.signals[at], id, ws));
+      }
+      recolor(ws, p);
+      return ws;
+    });
+  },
   removeRecordingFromPlot(plotId: string, runIds: string[]) {
     const goes = (sig: string) => runIds.some((r) => sig.startsWith(`${r}/`));
     useApp.getState().commit((ws) => {
