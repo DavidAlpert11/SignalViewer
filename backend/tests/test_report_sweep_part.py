@@ -148,3 +148,27 @@ def test_a_chart_that_cannot_be_drawn_says_so(monkeypatch):
         sweep["labels"] = {**sweep["labels"], "#pointsFailed": template}
         out, _ = _expand({"table": sweep}, lang=lang)
         assert line in out and "### The best parameter sets" in out
+
+
+def test_the_answer_by_the_questions_shape():
+    """RG10 (owner, 2026-12-16: "much simpler"): plainly the best N (`| top N`) with each one's distance from every
+    limit (its own numbers and a share of the limit); two objectives: the Pareto front, the balanced set ★; a design
+    choice: the best of each option; the long details after them under one heading"""
+    pl = _table_payload()
+    out, _ = _expand({"table": pl}, ["top 3"])
+    best = out[out.index("## The best 3"):out.index("## The details")]
+    assert "| # | payload_kg | kp_roll | cruise_mps | controller | range_m (highest) | max_roll_deg ≤ 25 |" in best
+    assert "| 1 | 0.5 | 0.10 | 14 | LQR | 1717 | +2.75 (+11 %) |" in best and "| 4 |" not in best
+    assert out.index("## The best 3") < out.index("## The details") < out.index("### The question") < out.index("### The best parameter sets")
+    q2 = dict(pl["question"], objectives=[{"column": "range_m", "direction": "max"}, {"column": "max_roll_deg", "direction": "min"}])
+    two, _ = _expand({"table": dict(pl, question=q2)})
+    front = two[two.index("## The Pareto front"):two.index("## The details")]
+    assert "sets where no objective can be bettered" in front and front.count("| ★ |") == 1
+    assert "range_m (highest)" in front and "max_roll_deg (lowest)" in front
+    q3 = dict(pl["question"], options={"column": "controller", "values": {"LQR": {"params": []}, "PID": {"params": []}}})
+    opt, _ = _expand({"table": dict(pl, question=q3)})
+    each = opt[opt.index("## The best of each option"):opt.index("## The details")]
+    rows = [x for x in each.splitlines() if x.startswith("| ") and "---" not in x][1:]
+    assert len(rows) == 2 and sum(r.startswith("| ★ ") for r in rows) == 1
+    he, _ = _expand({"table": pl}, ["top 2"], "he")
+    assert "## 2 הטובים ביותר" in he and "## הפרטים" in he

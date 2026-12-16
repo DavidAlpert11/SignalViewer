@@ -36,6 +36,11 @@
   messages in all, of how many types, the bytes in no message, the checksum errors, the gaps - per stream and
   together; then how long between two messages of each type, how long a request waited for its answer and how long a
   message took on the line, each a histogram of every one of them.
+- **The Sweeps report is simpler** (`[[sweep]]`): after the answer in words, plainly the best few sets (`| top N`,
+  5 by default), each with how far it is from every limit - in the column's own numbers and as a share of the limit;
+  then, as the question asks, the Pareto front (several objectives, the balanced set starred), the best of each design
+  option, or what another working assumption gives. The question, the process, the figures, the long table and where it
+  comes from follow, folded under *The details*.
 - **The command line joins them too:** `signalviewer-cli report --auto sim_6dof.csv sim_nav.csv ... --out report.html`
   joins files that are one recording by itself (says so on stderr); with a folder as `--out`, such files get one report
   together. `--group none` keeps each file alone.
