@@ -54,6 +54,11 @@ Each recording gets a **colour and a short tag** (A, B, C…), always in the sam
 always the same colour. Signals of the same name from several recordings are told apart by them (how lines are
 coloured: *Colours* in section 4).
 
+**Who is A:** drag a recording's row in the file list by its grip onto another row, or *Move up* / *Move down* in
+its menu - the order changes and the tags and colours follow it (a tag or colour you set by hand stays; one Undo).
+**The eye** on a recording's row hides it everywhere: its lines are not drawn in any plot or strip, nor in reports
+and saved pictures, its chips are dimmed and the row says *hidden* (only on screen, not saved; also Ctrl+K).
+
 ### One flight in several files { #one-flight-in-several-files }
 
 A simulation often writes one file per part - the 6-DOF, the sensors, the navigation, the control. Joined, those
@@ -125,6 +130,9 @@ flight. Nothing is copied; each file keeps its own rate.
   the rest thin and grey (only on screen; *None* brings the colours back). With three or more there is also
   *Envelope of the recordings* - their band instead of a line each. Past ten recordings the colours repeat, drawn
   wider or thinner.
+- **Show B instead of A:** right-click a tab's name ▸ *Show ▸ B instead of A* (or the plot's ⋯ menu for one
+  plot) swaps every line of recording A for the same signal of B, coloured by the usual rule; signals B does
+  not have stay A's and the notice counts them. One Undo.
 - **Many signals in one plot?** The legend moves into a column beside the plot by itself (a row per
   signal, the values aligned, a filter); the plot's menu ▸ *Legend* puts it above, beside or hides it.
   Point at a name to bring its line to the front. Each line shows its value at the cursor (and the change
@@ -207,9 +215,22 @@ flight. Nothing is copied; each file keeps its own rate.
   is (its lines, axes, cursors, a map's objects); dropping it on a tab's name does the same (Ctrl: a
   copy). *Add its lines to…* joins a plot's lines to another plot of the same kind (Shift+drop on that
   plot); the source plot is then removed.
+- **A line to a plot of its own:** a chip's right-click ▸ *Move to* / *Copy to* ▸ *New plot (beside this one)*
+  makes a plot next to this one (below it when the row is full) with that line - one Undo.
+- **A plot over a whole row or column:** the plot's ⋯ menu ▸ *Size in the grid* ▸ *Take the whole row* / *Take
+  the whole column* / *Back to one cell* (when the cells it would cover have no signals; one Undo). *Remove this
+  plot* lets a neighbour take the freed cell: a 2×2 minus one plot keeps three, one of them across the row. Spans
+  are kept in sessions and templates and drawn so in reports.
+- **Several plots at once:** Ctrl+click plot headers (Shift+click: a range) to select them; the plot's ⋯ menu
+  then acts on all of them and says so - *Remove these 3 plots*, *Clear the signals of 3 plots*, *Show all*,
+  *Move these plots to a new tab*, *Style the lines…* - each one Undo. Esc or a click on an empty place clears
+  the selection.
 - **One plot at a time:** **M** (or the layout button ▸ *One plot at a time*) fills the tab with the
   active plot - for a small screen, or to show one plot to a room. 1 - 9 show the others; M or Esc brings
   all of them back. The layout itself is not changed.
+  A double-click on an empty part of a plot's header does the same for that plot (and back).
+- **Show all for one plot:** right-click a plot ▸ *Show all - this plot*; with a linked time axis it says it
+  resets every linked plot. R and the Reset button still reset the whole tab.
 - **A line that looks flat:** adding a small signal to a plot of large ones (a current of 12 A beside
   3000 rpm) brings a message with *To the right axis* and *To its own plot*. Nothing moves until you
   choose; it is said once per plot and signal.
@@ -461,6 +482,9 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 - **Undo one file's work only:** right-click it → **Clear this file**: its signals out of the plots,
   its changes undone, the signals made from it deleted - one of them or all. The other files keep
   theirs.
+  *Its signals out of this tab's plots only* does the same for the tab on screen (one Undo).
+- **Closing a file says what went:** removing a file shows *N lines in M plots were removed* with *Undo*,
+  which opens the file again and puts its lines back.
 - **Keep the files together** with the two link buttons at the top of the file list: **Link plots**
   (a signal added or removed in one file is added or removed in all of them) and **Link operations**
   (a change on a signal, or a new signal made from it, is made on the same signal of every file).

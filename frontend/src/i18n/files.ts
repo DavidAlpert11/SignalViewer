@@ -621,4 +621,17 @@ export const en = {
   mrjPartsHint: "The files this recording is joined from - they stay open and unchanged",
   mrjCmd: "These are one recording (join)…",
   mrjSelN: "{n} files selected",
+  // LY4 (audit, 2026-12-16): closing a file says what went; the recordings' order; show / hide a recording
+  ly4Closed: "{name} closed: {n} lines in {m} plots were removed",
+  ly4ClosedNone: "{name} closed",
+  ly4ReopenFailed: "{name} could not be opened again from {path} - open it from Recent files once it is there",
+  ly4HideRec: "Hide everywhere",
+  ly4ShowRec: "Show again",
+  ly4Hidden: "hidden",
+  ly4HiddenHint: "Hidden: its lines are not drawn in any plot or strip, nor in reports and saved pictures (until shown again; not saved). The eye shows it again.",
+  ly4CmdHide: "Hide recording everywhere: {name}",
+  ly4CmdShow: "Show recording again: {name}",
+  ly4RecUp: "Move up (earlier tag and colour)",
+  ly4RecDown: "Move down (later tag and colour)",
+  ly4RecGrip: "Drag to another recording's row: the order of the recordings, and with it their tags (A, B, C) and colours",
 };

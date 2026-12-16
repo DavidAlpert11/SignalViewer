@@ -25,6 +25,7 @@ import { togglePresenter } from "../presenter";
 import { plotPairsAsked } from "../whichRecordings";
 import { stripCommand } from "../stripRows";          // W5 (MR5)
 import { joinCommand } from "../recGroups";           // W5 (MR6)
+import { listRecordings } from "../recordings";
 import { checkUpdates } from "../updates";
 
 const AREA_ICON: Record<NonNullable<AreaCommand["icon"]>, React.ReactNode> = {
@@ -240,6 +241,15 @@ export default function CommandPalette() {
         ? { id: "mav-off", label: t("mavCmdDisconnect"), group: t("files"), icon: <Icon.Live />, run: () => { mavlinkDisconnect(); } }
         : { id: "mav-on", label: t("mavCmdConnect"), group: t("files"), icon: <Icon.Live />, run: () => useApp.setState({ liveMenuOpen: true }) },
       { id: "refreshall", label: t("refreshAll"), group: t("files"), icon: <Icon.Reload />, run: () => { refreshAll(); }, keys: "F5" },
+      // LY4: the plots selected together (Ctrl+click on their headers)
+      ...(st().plotSel.length > 1 ? [
+        { id: "sel-remove", label: t("ly4CmdRemoveSel", { n: st().plotSel.length }), group: t("plot"), icon: <Icon.X />, run: () => actions.removePlots(st().plotSel) },
+        { id: "sel-clear", label: t("ly4CmdClearSel", { n: st().plotSel.length }), group: t("plot"), icon: <Icon.X />, run: () => actions.clearPlots(st().plotSel) },
+      ] : []),
+      // LY4: a recording hidden / shown everywhere (the eye on its row in the file list)
+      ...listRecordings(st().runs).map((r) => { const off = st().hiddenRecs.includes(r.id);
+        return { id: `rec-eye-${r.id}`, label: t(off ? "ly4CmdShow" : "ly4CmdHide", { name: r.tag ? `${r.tag} · ${r.label}` : r.label }), group: t("files"),
+          icon: <Icon.Eye />, run: () => actions.toggleRecHidden(r.id) }; }),
       { id: "soloplot", label: t("soloPlot"), group: t("plot"), icon: <Icon.Layout />, run: () => useApp.setState({ soloPlot: !st().soloPlot }), keys: "M" },
       // TB6: the active plot as a histogram / as contours (its signals stay; the plot's type menu is the other way)
       ...(["hist", "contour"] as const).map((m) => ({ id: `mode-${m}`, label: t(m === "hist" ? "palPlotHist" : "palPlotContour"), group: t("plot"),

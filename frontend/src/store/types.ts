@@ -25,6 +25,8 @@ export interface MenuItem { label: string; icon?: string; run: () => void; disab
   keys?: string;
   /** a submenu (T21b): the item opens these instead of running */
   items?: MenuItem[];
+  /** LY4: its tooltip - why it is disabled, or what it does to several plots */
+  title?: string;
   /** FI 14: a group's title - the items after it (to the next title or separator) are a group named by it */
   heading?: boolean }
 export interface PickerRequest {

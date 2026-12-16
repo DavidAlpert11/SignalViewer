@@ -268,6 +268,17 @@ def groups_suggest():
     return store.group_suggestions()
 
 
+class OrderBody(BaseModel):
+    ids: List[str]
+
+
+@router.put("/api/runs/order")
+def put_run_order(body: OrderBody):
+    """LY4: the recordings in this order (ws.recordingOrder) - their tags and colours follow it; the runs after it."""
+    changed = store.set_order(body.ids)
+    return {"changed": changed, "runs": store.list()}
+
+
 @router.delete("/api/runs/{run_id}")
 def remove_run(run_id: str):
     store.remove(run_id)
@@ -281,6 +292,7 @@ class RunPatch(BaseModel):
     description: Optional[str] = None
     tag: Optional[str] = None            # T46: the file's short tag (A, B... or the user's)
     color: Optional[str] = None          # T46: "#RRGGBB"
+    byHand: Optional[bool] = None        # LY4: False - given back (Undo of a close), not chosen: a new order renews it
 
 
 
@@ -295,7 +307,7 @@ def patch_run(run_id: str, patch: RunPatch):
             store.set_description(run_id, patch.description)
         if patch.tag is not None or patch.color is not None:
             store.get(run_id)
-            store.set_mark(run_id, patch.tag, patch.color)
+            store.set_mark(run_id, patch.tag, patch.color, by_hand=patch.byHand is not False)
         return store.describe(store.get(run_id))
     except KeyError:
         fail(404, "File is not open.")

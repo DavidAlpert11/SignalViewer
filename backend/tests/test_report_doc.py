@@ -261,3 +261,23 @@ def test_a_whole_tab_keeps_its_grid(st, tmp_path):
     assert first.count("<w:tr") == 2 and first.count("<pic:pic") == 3
     build_doc_pdf(st, paper, str(tmp_path / "g.pdf"))
     assert (tmp_path / "g.pdf").stat().st_size > 5000
+
+
+def test_ly4_a_plot_spanning_a_row_spans_it_on_the_page_and_on_paper(st, tmp_path):
+    """LY4: a tab of 2 by 2 whose first plot took the whole row (3 plots) - on the page it is placed over both columns,
+    on paper it has its row alone (a Word table row of one merged cell), the two others share a row."""
+    three = [plot_spec(st.rid) for _ in range(3)]
+    grid = {"rows": 2, "cols": 2, "cells": [0, 2, 3], "spans": [[1, 2], [1, 1], [1, 1]]}
+    page = build_doc_html(st, {"text": "⟦0⟧", "lang": "en", "preview": True, "items": [{"kind": "plots", "plots": three, "grid": grid}]})
+    body = page[page.index("<main>"):]
+    assert '<div class="pcell" style="--gr:1 / span 1;--gc:1 / span 2">' in body
+    assert '--gr:2 / span 1;--gc:1 / span 1' in body and '--gr:2 / span 1;--gc:2 / span 1' in body
+    plain = build_doc_html(st, {"text": "⟦0⟧", "lang": "en", "preview": True,
+                                "items": [{"kind": "plots", "plots": three, "grid": {**grid, "spans": [[1, 1]] * 3}}]})
+    assert 'class="pcell"' not in plain[plain.index("<main>"):]                 # no span: as before
+    paper = {"text": "⟦0⟧", "lang": "en", "items": [{"kind": "plots", "plots": three, "grid": grid}]}
+    build_doc_docx(st, paper, str(tmp_path / "s.docx"))
+    xml = zipfile.ZipFile(tmp_path / "s.docx").read("word/document.xml").decode()
+    first = xml[xml.index("<w:tbl>"):xml.index("</w:tbl>")]
+    assert first.count("<w:tr") == 2 and first.count('w:gridSpan w:val="2"') == 1 and first.count("<pic:pic") == 3
+    build_doc_pdf(st, paper, str(tmp_path / "s.pdf"))

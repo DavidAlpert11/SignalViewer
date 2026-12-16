@@ -30,6 +30,49 @@ export const findPlot = (ws: Workspace, id: string): Plot | undefined => {
 /** A plot that shows something: signals, or objects on a map / in 3D. */
 export const plotHasContent = (p: Plot) => p.signals.length > 0 || (p.objects?.length ?? 0) > 0;
 export const tabHasContent = (t: Tab) => t.plots.some(plotHasContent);
+
+/** LY4: the plots selected together after a click on plot `id`'s header - Ctrl: added / taken out (the active plot
+ *  joins a selection that starts), Shift: the range in reading order from the active plot, plain: none (one plot is
+ *  the active one, as before). `order`: the tab's drawn plots in reading order. */
+export function nextPlotSel(sel: string[], order: string[], active: string | undefined, id: string, how: "ctrl" | "shift" | "plain"): string[] {
+  if (how === "plain") return [];
+  if (how === "shift") {
+    const a = order.indexOf(active ?? id), b = order.indexOf(id);
+    if (a < 0 || b < 0) return sel;
+    return order.slice(Math.min(a, b), Math.max(a, b) + 1);
+  }
+  const base = sel.length ? sel : active && active !== id ? [active] : [];
+  const next = base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+  return order.filter((x) => next.includes(x));
+}
+
+/** LY4: one drawn cell of a tab's grid - the plot at `i` and the rectangle it takes (row, column, spans). */
+export interface GridCell { i: number; r: number; c: number; rs: number; cs: number }
+/** LY4: nothing of the plot is shown or saved but its place: no lines, objects, X axis, title or span of its own. */
+const blankPlot = (p: Plot | undefined) => !p || (!plotHasContent(p) && !p.xSignal && !p.title && (p.rowSpan ?? 1) <= 1 && (p.colSpan ?? 1) <= 1);
+/** LY4: the grid as drawn - every plot's rectangle, in reading order, and which cells are covered by another plot's span
+ *  (`by[k]`: the index of the plot drawn over cell k - itself when not covered). A span shows only while the cells it
+ *  covers are free (in the grid, not taken by an earlier span, their plots blank); otherwise the plot takes its one cell,
+ *  so a span never hides a plot. */
+export function gridCells(tab: Pick<Tab, "rows" | "cols" | "plots">): { cells: GridCell[]; by: number[] } {
+  const R = Math.max(1, tab.rows), C = Math.max(1, tab.cols), n = Math.min(tab.plots.length, R * C);
+  const by: number[] = Array.from({ length: n }, (_, k) => k);
+  const taken = new Array<boolean>(n).fill(false);
+  const cells: GridCell[] = [];
+  for (let i = 0; i < n; i++) {
+    if (taken[i]) continue;
+    const p = tab.plots[i], r = Math.floor(i / C), c = i % C;
+    let rs = Math.max(1, Math.min(Math.round(p.rowSpan ?? 1), R - r)), cs = Math.max(1, Math.min(Math.round(p.colSpan ?? 1), C - c));
+    const ok = (rs > 1 || cs > 1) && Array.from({ length: rs * cs }, (_, k) => (r + Math.floor(k / cs)) * C + c + (k % cs))
+      .every((k) => k === i || (k < n && !taken[k] && blankPlot(tab.plots[k])));
+    if (!ok) { rs = 1; cs = 1; }
+    for (let a = 0; a < rs; a++) for (let b = 0; b < cs; b++) { const k = (r + a) * C + c + b; taken[k] = true; by[k] = i; }
+    cells.push({ i, r, c, rs, cs });
+  }
+  return { cells, by };
+}
+/** LY4: the cells covered by another plot's span (their empty plots are not drawn, nor a place to put a plot). */
+export const coveredCells = (tab: Pick<Tab, "rows" | "cols" | "plots">): Set<number> => new Set(gridCells(tab).by.flatMap((b, k) => (b !== k ? [k] : [])));
 export const rangeKey = (tab: Tab, plot: Plot) => (tab.linkX ? tab.id : plot.id);
 
 /** The whole recording: earliest start to latest end of the open data files (time offsets included). */
@@ -264,6 +307,17 @@ export function recordingLook(plot: Plot, runs: RunInfo[], highlight: string | n
   return out.size ? out : null;
 }
 
+/** LY4: the plot as drawn while recordings are hidden (`hidden`: their ids) - their lines and lanes left out, and an X
+ *  axis of theirs too (an X-Y plot of a hidden recording draws nothing). The plot itself when nothing of it is hidden. */
+export function shownPlot(plot: Plot, runs: RunInfo[], hidden: string[]): Plot {
+  if (!hidden.length) return plot;
+  const off = (sig?: string | null) => !!sig && hidden.includes(recordingOf(runs, sig) ?? "");
+  if (!plot.signals.some((s) => off(s.sig)) && !off(plot.xSignal)) return plot;
+  return { ...plot, signals: off(plot.xSignal) ? [] : plot.signals.filter((s) => !off(s.sig)) };
+}
+/** LY4: is the recording of this signal (or run) hidden? */
+export const isHiddenRec = (runs: RunInfo[], hidden: string[], sigOrRun: string) => hidden.length > 0 && hidden.includes(recordingOf(runs, sigOrRun) ?? "");
+
 /** the width a new line gets (MR4: 2); a dense line at this width or less is drawn on the canvas fast path (TimeChart) */
 export const DEFAULT_LINE_WIDTH = 2;
 /** N3: a new line as the Settings say (default width and style) - the one place a PlotSignal is made. */
@@ -332,7 +386,8 @@ export function colorAllocator(ws: Workspace): () => string {
 /** Put a new plot in the tab: reuse an empty one, else add one (up to MAX_PLOTS).
  *  Returns the index, or -1 when the tab is full (the caller shows a message). */
 export function placePlot(tab: Tab, p: Plot): number {
-  const empty = tab.plots.findIndex((x) => x.signals.length === 0 && !x.xSignal && !x.objects?.length);   // a map with only objects is in use
+  const covered = coveredCells(tab);                       // LY4: a cell under another plot's span is not free
+  const empty = tab.plots.findIndex((x, k) => !covered.has(k) && x.signals.length === 0 && !x.xSignal && !x.objects?.length);   // a map with only objects is in use
   if (empty >= 0) { tab.plots[empty] = { ...p, id: tab.plots[empty].id }; return empty; }
   if (tab.plots.length >= MAX_PLOTS) return -1;
   tab.plots.push(p); fitLayout(tab);

@@ -65,8 +65,8 @@ def _report_tabs(resolved: dict) -> List[dict]:
         plots = []
         for p in tab["plots"]:
             mode = p.get("mode") or "time"
-            if mode == "3d":
-                continue                                     # the globe has no report drawing
+            if mode == "3d" or p.get("cover"):
+                continue                                     # the globe has no report drawing; LY4: a cell under a span
             xs = p.get("xSignal")
             plots.append({
                 "title": p.get("title") or "", "caption": p.get("caption") or "",

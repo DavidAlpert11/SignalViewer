@@ -2,7 +2,7 @@ import { countRender } from "../perf";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, latest } from "../api";
-import { actions, activeTab, onTimeAxis, signalName, tabBandLanes, useApp } from "../store";
+import { actions, activeTab, isHiddenRec, onTimeAxis, signalName, tabBandLanes, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { inkOn, labelsOf, labelText, stateColor } from "../values";
 import { bandMenuItems } from "../lanes";
@@ -48,7 +48,8 @@ function Band() {
   const tab = activeTab(ws);
   // the lanes the overview strip shows already are drawn there (with the cursors), not twice
   const inStrip = useApp((s) => s.stripLanes);
-  const lanes = tabBandLanes(ws.globalStates, tab).filter((id) => runs.some((r) => r.signals.some((x) => x.id === id)) && !inStrip.includes(id));
+  const hiddenRecs = useApp((s) => s.hiddenRecs);          // LY4: a hidden recording's lanes are not drawn
+  const lanes = tabBandLanes(ws.globalStates, tab).filter((id) => runs.some((r) => r.signals.some((x) => x.id === id)) && !inStrip.includes(id) && !isHiddenRec(runs, hiddenRecs, id));
   const first = tab.plots.find(onTimeAxis);
   const view = useApp((s) => (first ? s.xViews[first.id] : undefined));
   const hover = useApp((s) => (s.hover && tab.plots.some((p) => p.id === s.hover!.plotId) ? s.hover.t : null));

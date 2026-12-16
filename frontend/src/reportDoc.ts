@@ -9,7 +9,7 @@
    computes every value on all the data (backend/svcore/docfields.py) and draws the page / PDF / Word
    (backend/app/reportdoc.py). What cannot be found is said in place, never left out without a word. */
 import { dropPrompts, stripMdComments } from "./editText";
-import { actions, activeTab, clone, colorLines, DEFAULT_LINE_WIDTH, nameColour, signalName, styledSignal, useApp, type PlotSignal, type ReportMeta, type Tab, type Workspace } from "./store";
+import { actions, activeTab, clone, colorLines, gridCells, DEFAULT_LINE_WIDTH, nameColour, signalName, styledSignal, useApp, type PlotSignal, type ReportMeta, type Tab, type Workspace } from "./store";
 import { lineLook, setpointsIn } from "./desired";
 import { translate, type TKey } from "./i18n";
 import { pagePlot, pagePlots, plotSpec } from "./plotSpec";
@@ -204,8 +204,12 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
   if (!chosen.length) return { kind: "error", error: t("rdEmptyTab", { name }), src: raw };
   const plots = chosen.map(({ p, pi: i }) => ({ ...plotSpec(tab!, p, i, plotLabel), ...(range !== undefined ? { range } : {}) }));
   // RP5 (owner, 2026-12-10: "the plots as in the tab itself, 2 by 2 or 2 by 3"): a whole tab keeps its grid
+  // LY4: a plot that spans cells takes them on the page too (its row, column and spans, per cell)
+  const gc = gridCells(tab).cells;
+  const spans = chosen.map((c) => { const x = gc.find((y) => y.i === c.pi); return [x?.rs ?? 1, x?.cs ?? 1]; });
   const grid = pi === null && tab.cols > 1 && chosen.length > 1
-    ? { grid: { rows: tab.rows, cols: tab.cols, ...(tab.colSizes ? { colSizes: tab.colSizes } : {}), cells: chosen.map((c) => c.pi) } } : {};
+    ? { grid: { rows: tab.rows, cols: tab.cols, ...(tab.colSizes ? { colSizes: tab.colSizes } : {}), cells: chosen.map((c) => c.pi),
+      ...(spans.some(([r, c]) => r > 1 || c > 1) ? { spans } : {}) } } : {};
   return { kind: "plots", plots, ...(table ? { table } : {}), ...grid, tab: tab.name || `${translate(lang, "tab")} ${ws.tabs.indexOf(tab) + 1}`, src: raw };
 }
 

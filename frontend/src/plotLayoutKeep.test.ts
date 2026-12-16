@@ -38,11 +38,16 @@ test("LY1 one row: 1 x 3 minus the first -> 1 x 2", () => {
   expect(names()).toEqual(["B", "C"]);
 });
 
-test("LY1 2 x 2 all with lines, minus one -> 3 x 1 in reading order (moves less than an empty cell costs)", () => {
+test("LY1 / LY4 2 x 2 all with lines, minus one -> the plot left in its row takes the whole row (owner, 2026-12-16)", () => {
   grid(2, 2, ["A", "B", "C", "D"]);
   actions.removePlot(idOf("B"));
-  expect(shape()).toEqual([3, 1]);
-  expect(names()).toEqual(["A", "C", "D"]);
+  expect(shape()).toEqual([2, 2]);
+  expect(names()).toEqual(["A", "", "C", "D"]);
+  expect(tab().plots[0].colSpan).toBe(2);
+  grid(2, 2, ["A", "B", "C", "D"]);
+  actions.removePlot(idOf("A"));                      // the neighbour on the right moves into the row's first cell
+  expect(names()).toEqual(["B", "", "C", "D"]);
+  expect(tab().plots[0].colSpan).toBe(2);
 });
 
 test("LY1 2 x 2: the rest of its row empty -> the row goes, the other row keeps its columns", () => {
@@ -59,11 +64,12 @@ test("LY1 2 x 2: the rest of its column empty (its row not) -> the column goes",
   expect(names()).toEqual(["B", "D"]);
 });
 
-test("LY1 3 x 3 full, minus the centre -> its cell is left empty and nothing else moves", () => {
+test("LY1 / LY4 3 x 3 full, minus the centre -> its row's neighbour takes the cell, nothing else moves", () => {
   grid(3, 3, ["A", "B", "C", "D", "E", "F", "G", "H", "I"]);
   actions.removePlot(idOf("E"));
   expect(shape()).toEqual([3, 3]);
   expect(names()).toEqual(["A", "B", "C", "D", "", "F", "G", "H", "I"]);
+  expect(tab().plots[3].colSpan).toBe(2);
   expect(tab().plots[4].signals).toEqual([]);
 });
 

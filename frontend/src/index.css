@@ -475,6 +475,16 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 /* RV3: the row's buttons take room only on hover - hidden they still took the name's room (it shrank to nothing) */
 .run-head .run-acts { display: flex; gap: 2px; flex: none; width: 0; overflow: hidden; }
 .run-head:hover .run-acts, .run-head .run-acts:focus-within { width: auto; overflow: visible; }
+/* LY4: a hidden recording's row keeps its eye in sight (and says "hidden") */
+.run-head.rec-hidden .run-acts { width: auto; overflow: visible; }
+.run-head.rec-hidden:not(:hover):not(:focus-within) .run-acts > :not(.rec-eye) { display: none; }
+.run-head.rec-hidden .run-meta, .run-head.rec-hidden span.run-ftime { display: none; }            /* "hidden" takes its room - the row stays in the panel */
+.run-head.rec-hidden .run-name { color: var(--muted); font-style: italic; }
+.run-head .rec-eye.off { color: var(--accent); }
+/* LY4: a recording's grip (drag: the order of the recordings) - in sight on hover; the row it would go to is marked */
+.run-head .rec-grip { flex: none; cursor: grab; color: var(--muted); opacity: 0; margin-inline-end: 2px; user-select: none; }
+.run-head:hover .rec-grip, .run-head .rec-grip:focus-visible { opacity: 1; }
+.run-head.rec-drop { box-shadow: inset 0 2px 0 var(--accent); }
 .sig {
   display: flex; align-items: center; gap: var(--sp-2); width: 100%; height: 26px; padding-inline: 22px 8px;
   border: 0; border-radius: var(--r-s); background: none; text-align: start; cursor: pointer; color: var(--ink);
@@ -510,6 +520,12 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 }   /* CC10: a soft tint, no outline - the outline marks the selected chip only */
 .chip:hover { background: var(--raised); border-color: var(--line); }
 .chip.sel { border-color: var(--ink-strong); background: var(--panel-2); }
+/* LY4: a chip / legend row of a recording hidden everywhere - kept, dimmed (its line is not drawn) */
+.chip.rec-hidden, .lrow.rec-hidden { opacity: .45; }
+/* LY4: plots selected together (Ctrl / Shift + click on their headers) - the menu acts on all of them */
+.plot.multi-sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.plot.multi-sel .plot-head { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.chip.rec-hidden .nm, .lrow.rec-hidden .nm { text-decoration: line-through; text-decoration-color: var(--muted); }
 .chip .sw { width: 10px; height: 3px; border-radius: var(--r-xs); flex: none; }
 .chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-m); }
 .chip .val { font-variant-numeric: tabular-nums; font-size: var(--fs-m); color: var(--amber); white-space: nowrap; }

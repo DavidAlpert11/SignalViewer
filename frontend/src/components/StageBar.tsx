@@ -1,7 +1,7 @@
 import { countRender } from "../perf";
 import { openMenu } from "./Overlays";
 import { useEffect, useRef, useState } from "react";
-import { actions, activeTab, MAX_PLOTS, rangeKey, useApp } from "../store";
+import { actions, activeTab, gridCells, MAX_PLOTS, rangeKey, useApp } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { InspectorToggle, PlotTabs } from "./TopBar";
@@ -91,6 +91,7 @@ export default function StageBar() {
   const [picker, setPicker] = useState(false);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const solo = useApp((s) => s.soloPlot) && tab.plots.length > 1;
+  const spanCells = gridCells(tab).cells.length;        // LY4: plots that span cells - the grid holds fewer plots
 
   return (
     <div className="stage-bar">
@@ -103,7 +104,7 @@ export default function StageBar() {
         <button className="btn layout-btn" aria-pressed={solo || undefined} aria-expanded={picker} aria-haspopup="dialog" title={solo ? t("soloOnHint") : t("layoutHint")} aria-label={t("layout")}
           onClick={(e) => { setAnchor((e.currentTarget as HTMLElement).getBoundingClientRect()); setPicker(!picker); }}>
           <LayoutIcon r={solo ? 1 : Math.min(tab.rows, 3)} c={solo ? 1 : Math.min(tab.cols, 3)} />
-          <span>{solo ? t("soloOf", { i: tab.active + 1, n: tab.plots.length }) : `${tab.rows} × ${tab.cols}`}</span>
+          <span>{solo ? t("soloOf", { i: tab.active + 1, n: tab.plots.length }) : `${tab.rows} × ${tab.cols}${spanCells < tab.rows * tab.cols ? ` · ${t("ly4LayoutPlots", { n: spanCells })}` : ""}`}</span>
         </button>
         {picker && <GridPicker rows={tab.rows} cols={tab.cols} anchor={anchor} onClose={() => setPicker(false)}
           onPick={(r, c) => { useApp.setState({ soloPlot: false }); actions.setLayout(r, c); setPicker(false); }}

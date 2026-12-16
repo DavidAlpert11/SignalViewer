@@ -325,7 +325,9 @@ export interface TplPlot { title: string; mode?: string; xSignal?: string | null
   tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
   /** FI 3: the plot's own settings; the order marks' speed signal by name and slot */
   histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
-  legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number } }
+  legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number };
+  /** LY4: the plot's span in the grid; `cover`: a cell under another plot's span (kept so the cells stay in place) */
+  rowSpan?: number; colSpan?: number; cover?: boolean }
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
 export interface TplObject { name: string; kind: string; color?: string; roles: Partial<Record<TplObjectRole, { name: string; slot?: string }>>;
@@ -498,6 +500,8 @@ export interface PyOpsInfo { folder: string; default: boolean; exists: boolean; 
 
 export const api = {
   listRuns: () => call<RunInfo[]>("/api/runs"),
+  /** LY4: the recordings in this order (who is A) - their tags and colours follow it */
+  putRunOrder: (ids: string[]) => call<{ changed: boolean; runs: RunInfo[] }>("/api/runs/order", { ids }, "PUT"),
   putGroups: (groups: { id: string; name: string; members: string[] }[]) => call<{ changed: string[]; runs: RunInfo[] }>("/api/groups", { groups }, "PUT"),
   groupsSuggest: () => call<{ groups: { ids: string[]; name: string; labels: string[]; why: string[] }[]; flights: string[][] }>("/api/groups/suggest"),
   clientError: (b: { message: string; stack: string; where: string }) => call<{ logged: boolean }>("/api/client-error", b),
@@ -551,7 +555,9 @@ export const api = {
   },
   preview: (path: string, settings?: Record<string, unknown>) => call<any>("/api/files/preview", { path, settings }),
   remove: (id: string) => call<{ ok: boolean }>(`/api/runs/${id}`, undefined, "DELETE"),
-  patchRun: (id: string, patch: { name?: string; timeOffset?: number; description?: string; tag?: string; color?: string }) => call<RunInfo>(`/api/runs/${id}`, patch, "PATCH"),
+  patchRun: (id: string, patch: { name?: string; timeOffset?: number; description?: string; tag?: string; color?: string;
+    /** LY4: false - a tag / colour given back (Undo of a close), not chosen: a new order of the recordings still renews it */
+    byHand?: boolean }) => call<RunInfo>(`/api/runs/${id}`, patch, "PATCH"),
   replace: (id: string, path: string) => call<RunInfo>(`/api/runs/${id}/replace`, { path }),
   previewDerived: async (op: string, sources: string[], params: Record<string, unknown>, x0: number | null, x1: number | null) => {
     const r = await call<{ n: number; x: string; y: string }>("/api/derived/preview", { op, sources, params, x0, x1 });

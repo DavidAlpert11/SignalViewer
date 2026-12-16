@@ -112,3 +112,19 @@ def test_guidance_loops_plane_and_copter():
     old = [{"id": "o", "path": "/old.BIN", "format": "bin", "signals": [{"name": n} for n in ("NTUN.DPosX", "NTUN.PosX", "NTUN.DVelX", "NTUN.VelX")]}]
     o = T.resolve(g, ALL, {"main": "o"}, old)
     assert [s["sig"] for s in o["tabs"][0]["plots"][0]["signals"]] == ["o/NTUN.DPosX", "o/NTUN.PosX"]
+
+
+def test_ly4_a_span_and_the_cells_under_it_come_back_from_a_template():
+    """LY4: a template saved with a plot over its row keeps the span and the empty cell under it (the cells stay in
+    place); when a plot of the tab finds no signal, the plots close up as before and the span goes."""
+    from svcore.templates import resolve
+    runs = [{"id": "r1", "name": "a.csv", "format": "csv", "signals": [{"id": "r1/x", "name": "x"}, {"id": "r1/y", "name": "y"}]}]
+    sig = lambda n: {"name": n, "slot": "main", "color": None}     # noqa: E731
+    tpl = {"id": "t", "name": "t", "slots": [{"id": "main", "name": "File"}], "tabs": [{"name": "T", "rows": 2, "cols": 2, "plots": [
+        {"title": "A", "signals": [sig("x")], "colSpan": 2}, {"title": "", "signals": [], "cover": True},
+        {"title": "C", "signals": [sig("y")]}, {"title": "D", "signals": [sig("x")]}]}]}
+    tab = resolve(tpl, [tpl], {"main": "r1"}, runs)["tabs"][0]
+    assert [p["title"] for p in tab["plots"]] == ["A", "", "C", "D"] and tab["plots"][0]["colSpan"] == 2 and tab["plots"][1]["cover"]
+    tpl["tabs"][0]["plots"][2]["signals"] = [sig("nope")]
+    tab = resolve(tpl, [tpl], {"main": "r1"}, runs)["tabs"][0]
+    assert [p["title"] for p in tab["plots"]] == ["A", "D"] and "colSpan" not in tab["plots"][0]
