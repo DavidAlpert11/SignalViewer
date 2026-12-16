@@ -365,6 +365,7 @@ export const en = {
   upgFolder_missing: "The folder does not exist",
   upgFolder_unreachable: "The folder was not reachable (last tried {when})",
   upgFolder_empty: "No Signal Viewer package in this folder",
+  upgFolder_unusable: "The newer package in this folder cannot be installed by this version (it was packed in a way the app cannot unpack) - install that version by hand from its release page",
   // UPp / UPl: the app's folder is not writable for this user - said before Update now
   upgAdmin_elevate: "Signal Viewer is installed for all users: Windows will ask for an administrator's approval when the update runs.",
   upgAdmin_manual: "Signal Viewer cannot write to its own folder: Update now copies the new version to this computer and shows where it is, to install by hand.",

@@ -119,6 +119,7 @@ jobs:
         run: |
           python tools/make_windows_portable.py --out dist --keep-folder
           mv dist/SignalViewer-Windows-portable.7z "dist/$PKG.7z"
+          python tools/check_7z.py "dist/$PKG.7z"        # BF: py7zr reads it (no BCJ2 / ARM64 filter)
           echo "APP_CMD=build/winportable/SignalViewer/runtime/python.exe build/winportable/SignalViewer/app/run.py" >> "$GITHUB_ENV"
 
       - name: Windows portable as .zip (Windows 10 opens .7z only with 7-Zip)
@@ -170,8 +171,11 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then brew install sevenzip; else sudo apt-get update -q && sudo apt-get install -y -q p7zip-full; fi
           Z=$(command -v 7zz || command -v 7z)
-          # -snl keeps the links inside the folder as links; Unix permissions (the executable bit) are kept
-          (cd dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mmt=on -snl -bso0 -bsp0 "$PKG.7z" SignalViewer)
+          # -snl keeps the links inside the folder as links; Unix permissions (the executable bit) are kept.
+          # -mf=off (BF): no filter for executables - 7-Zip's default is BCJ2 (x86, at -mx=9) or ARM64, which py7zr (the
+          # app's own reader, its updates) cannot unpack: 1.57's packages listed fine and failed only at the update
+          (cd dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl -bso0 -bsp0 "$PKG.7z" SignalViewer)
+          python tools/check_7z.py "dist/$PKG.7z"        # every file unpacks with py7zr: else it is not released
 
       - name: Size
         run: ls -la dist/$PKG.* dist/SignalViewer-Setup-*.exe 2>/dev/null || ls -la "dist/$PKG.7z"
@@ -214,7 +218,8 @@ jobs:
             pyinstaller SignalViewer.spec --noconfirm --distpath build/upd-dist --workpath build/upd-work
             Z=$(command -v 7zz || command -v 7z)
             # the same archive options as the release's .7z (above)
-            (cd build/upd-dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mmt=on -snl -bso0 -bsp0 "$UPD/portable/SignalViewer-$VB-${{ matrix.name }}-portable.7z" SignalViewer)
+            (cd build/upd-dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl -bso0 -bsp0 "$UPD/portable/SignalViewer-$VB-${{ matrix.name }}-portable.7z" SignalViewer)
+            python tools/check_7z.py "$UPD/portable/SignalViewer-$VB-${{ matrix.name }}-portable.7z"
           fi
           cp "$UPD/version.py.orig" backend/app/version.py
           ls -la "$UPD/portable" "$UPD/installer"

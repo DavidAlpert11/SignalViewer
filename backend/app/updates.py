@@ -62,7 +62,7 @@ QUIT = threading.Event()            # browser / --no-open: run.py's loop stops t
 EVERY = 24 * 3600.0                 # seconds between automatic checks
 EVERY_AFTER_FAILS = 7 * 24 * 3600.0     # ... after FAILS_LONG folder failures in a row
 FAILS_LONG = 3
-PROBLEMS = ("missing", "unreachable", "empty")
+PROBLEMS = ("missing", "unreachable", "empty", "unusable")
 PENDING = {"folder": "pending", "online": "pending"}
 _STARTED = time.monotonic()         # the first automatic check waits SV_UPDATES_DELAY seconds after this
 
@@ -833,6 +833,8 @@ def _problem(why: str) -> Optional[str]:
         return "unreachable"
     if why == "no package of this kind":
         return "empty"
+    if why.startswith(UNUSABLE):
+        return "unusable"
     return None
 
 
@@ -857,29 +859,70 @@ def _keep(best: Optional[Dict[str, Any]], why: Dict[str, str], kind: str, st: Di
 
 # ------------------------------------------------------------------ is a file complete?
 
-def archive_ok(path: str, name: Optional[str] = None) -> bool:
-    """A .zip / .7z lists its contents; an .exe starts as one (Inno Setup checks itself when it runs). `name`: the
-    file's real name when `path` is a temporary one (the kind goes by the extension)."""
+UNUSABLE = "newer file cannot be read"     # why.folder's start: a complete package packed in a way py7zr cannot unpack
+
+
+class Unusable(Exception):
+    """A complete archive this app cannot unpack (a .7z made with 7-Zip's BCJ2 / ARM64 filter): waiting does not help."""
+
+
+def _7z_methods_ok(a: Any) -> None:
+    """Every folder (solid block) of an open py7zr archive has a decoder py7zr supports - read from the header only:
+    getnames() alone passes a .7z whose executables were packed with BCJ2 (BF: 1.57's packages), which then fails at
+    extraction, after the copy. Builds each block's decompressor (no data is read); raises Unusable."""
+    from py7zr.exceptions import UnsupportedCompressionMethodError
+    streams = getattr(getattr(a, "header", None), "main_streams", None)
+    folders = streams.unpackinfo.folders if streams is not None else []
+    for f in folders:
+        if not hasattr(f, "get_decompressor"):   # another py7zr layout: listing it is the check, as before
+            return
+        try:
+            f.get_decompressor(0, reset=True)
+        except UnsupportedCompressionMethodError as e:
+            why = str(e.args[-1] if e.args else e).split(". ")[0]      # "BCJ2 filter is not supported by py7zr"
+            raise Unusable("packed with a method this app cannot unpack (%s)" % why) from None
+        finally:
+            f.decompressor = None       # built only to be checked: extraction makes its own
+
+
+def archive_problem(path: str, name: Optional[str] = None) -> Optional[str]:
+    """None when the package is complete and usable; else why not. A .zip / .7z lists its contents (a .7z also has
+    only methods this app can unpack: Unusable); an .exe starts as one (Inno Setup checks itself when it runs). `name`:
+    the file's real name when `path` is a temporary one (the kind goes by the extension)."""
     low = (name or path).lower()
     try:
         if low.endswith(".zip"):
             with zipfile.ZipFile(path) as z:
-                return bool(z.namelist())
+                return None if z.namelist() else "empty archive"
         if low.endswith(".7z"):
             try:
                 import py7zr
             except ImportError:
                 log.warning("py7zr is not installed: %s cannot be checked", path)
-                return False
+                return "py7zr is not installed"
             with py7zr.SevenZipFile(path, "r") as a:
-                return bool(a.getnames())
+                if not a.getnames():
+                    return "empty archive"
+                _7z_methods_ok(a)
+                return None
         if low.endswith(".exe"):
             with open(path, "rb") as f:
-                return f.read(2) == b"MZ"
-    except Exception:                   # a damaged or half-copied archive: not offered (yet)
+                return None if f.read(2) == b"MZ" else "not a program"
+    except Unusable:
+        raise
+    except Exception as e:              # a damaged or half-copied archive: not offered (yet)
         log.info("%s does not open as a complete package", path, exc_info=True)
+        return "does not open (%s)" % type(e).__name__
+    return "not a package"
+
+
+def archive_ok(path: str, name: Optional[str] = None) -> bool:
+    """archive_problem() found nothing; an unusable archive is logged with its reason and is not ok."""
+    try:
+        return archive_problem(path, name) is None
+    except Unusable as e:
+        log.warning("%s is not offered: %s", name or path, e)
         return False
-    return False
 
 
 def scan_folder(folder: str, kind: str, above: str = __version__,
@@ -915,15 +958,22 @@ def scan_folder(folder: str, kind: str, above: str = __version__,
     wait = _settle() if settle is None else settle
     if wait > 0:
         time.sleep(wait)                # a file still being copied grows meanwhile: not offered yet
+    unusable = None
     for _t, _r, v, p in found:
         s = sig(p)
         if s is None or s != before[p]:
             continue
-        if kind != "pip" and not archive_ok(p):
-            continue
+        if kind != "pip":
+            try:
+                if archive_problem(p) is not None:
+                    continue
+            except Unusable as e:       # complete but unreadable: said (log, Settings), never offered; an older one may be
+                log.warning("updates folder: %s is not offered: %s", p, e)
+                unusable = unusable or "%s: %s: %s" % (UNUSABLE, os.path.basename(p), e)
+                continue
         return {"version": v, "source": "folder", "file": os.path.basename(p), "size": s[0], "required": False,
                 "notes": None, "path": p}, "ok"
-    return None, "no complete newer file"
+    return None, unusable or "no complete newer file"
 
 
 # ------------------------------------------------------------------ online
@@ -1284,7 +1334,12 @@ def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
                 raise UpdatesError("The download of %s does not match its checksum (sha256): it was not kept. Try "
                                    "again; if it keeps failing, take the file from the release page." % o["file"])
         report(span + 0.02, "check")
-        if not archive_ok(part, o["file"]):
+        try:
+            bad = archive_problem(part, o["file"])
+        except Unusable as e:
+            raise UpdatesError("%s is %s: this version cannot install it. Install that version by hand from its "
+                               "release page." % (o["file"], e)) from None
+        if bad is not None:
             raise UpdatesError("%s does not open as a complete package: it was not kept. Take a fresh copy of the "
                                "file and try again." % o["file"])
         os.replace(part, dest)

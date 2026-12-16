@@ -12,7 +12,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from app import prefs, tiles, updates  # noqa: E402
 sys.path.insert(0, os.path.dirname(__file__))
-from fake_updates import FakeRelease  # noqa: E402
+from fake_updates import BCJ2_7Z, FakeRelease  # noqa: E402
 
 KEYS = ("updatesMode", "updatesFolder", "updatesAsked", "updatesSkip", "offlineOnly", "updatesLastCheck",
         "updatesLastOffer", "updatesFolderFails", "updatesFolderProblem", "updatesLastFor")
@@ -246,6 +246,59 @@ def test_folder_7z(tmp_path):
     (folder / "SignalViewer-1.59.0-Linux-x64-portable.7z").write_bytes(good.read_bytes()[:20])
     o, _ = updates.scan_folder(str(folder), "linux-x64-portable", "1.57.0", settle=0)
     assert o["version"] == "1.58.0"
+
+
+def test_folder_7z_with_an_unsupported_method_is_not_offered(tmp_path, caplog):
+    py7zr = pytest.importorskip("py7zr")
+    import base64
+    folder = tmp_path / "share"
+    folder.mkdir()
+    bad = folder / "SignalViewer-1.59.0-Linux-x64-portable.7z"
+    bad.write_bytes(base64.b64decode(BCJ2_7Z))
+    with py7zr.SevenZipFile(bad) as a:
+        assert "SignalViewer/a.txt" in a.getnames()            # lists: the old check passed it
+    with pytest.raises(updates.Unusable, match="BCJ2"):
+        updates.archive_problem(str(bad))
+    with caplog.at_level("WARNING", logger=updates.log.name):
+        o, why = updates.scan_folder(str(folder), "linux-x64-portable", "1.57.0", settle=0)
+    assert o is None and why.startswith(updates.UNUSABLE) and bad.name in why and "BCJ2" in why
+    assert "BCJ2" in caplog.text and updates._problem(why) == "unusable"
+    src = tmp_path / "src"                                      # an older usable one beside it is still offered
+    src.mkdir()
+    (src / "a.txt").write_bytes(b"a" * 100)
+    with py7zr.SevenZipFile(folder / "SignalViewer-1.58.0-Linux-x64-portable.7z", "w") as a:
+        a.writeall(str(src), "SignalViewer")
+    o, why = updates.scan_folder(str(folder), "linux-x64-portable", "1.57.0", settle=0)
+    assert why == "ok" and o["version"] == "1.58.0"
+
+
+def test_folder_problem_unusable_is_said_in_settings(tmp_path, monkeypatch):
+    pytest.importorskip("py7zr")
+    import base64
+    monkeypatch.setenv("SV_UPDATES_KIND", "linux-x64-portable")
+    d = tmp_path / "share"
+    d.mkdir()
+    (d / "SignalViewer-1.59.0-Linux-x64-portable.7z").write_bytes(base64.b64decode(BCJ2_7Z))
+    prefs.update_ui_settings({"updatesFolder": str(d)})
+    updates.check(manual=True)
+    s = updates.state()
+    assert s["offer"] is None and s["folderProblem"] == "unusable"
+    assert "updatesFolderFails" not in prefs.ui_settings()           # not a folder failure: no back-off
+
+
+def test_fetch_of_an_unusable_7z_says_so_and_keeps_nothing(tmp_path, monkeypatch):
+    """The online route offers what latest.json names: a package the app cannot unpack is refused after the copy, with
+    the reason (not "damaged, take a fresh copy" - a fresh copy is the same)."""
+    pytest.importorskip("py7zr")
+    import base64
+    monkeypatch.setenv("SV_UPDATES_KIND", "linux-x64-portable")
+    bad = tmp_path / "SignalViewer-1.59.0-Linux-x64-portable.7z"
+    bad.write_bytes(base64.b64decode(BCJ2_7Z))
+    updates._last = {"version": "1.59.0", "source": "folder", "file": bad.name, "size": bad.stat().st_size,
+                     "required": False, "notes": None, "path": str(bad), "skipped": False}
+    with pytest.raises(updates.UpdatesError, match="cannot unpack .*BCJ2.*cannot install it"):
+        updates.fetch("1.59.0", lambda f, ph="": None)
+    assert not os.listdir(os.path.join(updates.updates_dir(), "1.59.0"))
 
 
 def test_folder_pip_takes_any_name(tmp_path):
