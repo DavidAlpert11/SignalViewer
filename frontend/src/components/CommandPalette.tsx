@@ -22,6 +22,7 @@ import { getPrefValue, setPref } from "../prefs";
 import { CAPABILITIES, capKey } from "../capabilities";
 import { togglePresenter } from "../presenter";
 import { stripCommand } from "../stripRows";          // W5 (MR5)
+import { joinCommand } from "../recGroups";           // W5 (MR6)
 
 const AREA_ICON: Record<NonNullable<AreaCommand["icon"]>, React.ReactNode> = {
   undo: <Icon.Undo />, redo: <Icon.Redo />, open: <Icon.Open />, save: <Icon.Save />, report: <Icon.Report />,
@@ -94,9 +95,11 @@ export default function CommandPalette() {
       // TR19: the signals selected in the list, together (A − B, pairs, magnitude, RMS across)
       ...selectionOps(st().listSel, (k, p) => t(k, p)).map((o) => ({ id: `sel-${o.id}`, label: o.label,
         group: t("palSelOps", { n: new Set(st().listSel).size }), icon: <Icon.Analysis />, run: o.run })),
-      // W5 (MR5): several state rows at once (the list's selection, else the strip's picker)
+      // W5 (MR5 / MR6): several state rows at once (the list's selection, else the strip's picker); files joined into one recording
       { id: "mrs-overview", label: t("mrsCmdOverview"), group: t("ovTitle"), icon: <Icon.Plus />, run: () => stripCommand("overview") },
       { id: "mrs-tab", label: t("mrsCmdTab"), group: t("bandTitle"), icon: <Icon.Plus />, run: () => stripCommand("tab") },
+      ...(st().runs.filter((r) => r.format !== "derived" && r.format !== "group").length >= 2
+        ? [{ id: "mrj-join", label: t("mrjCmd"), group: t("files"), icon: <Icon.Folder />, run: joinCommand }] : []),
       { id: "settings", label: t("settings"), group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ settingsOpen: true }), keys: "Ctrl+," },
       { id: "startpage", label: t("startPage"), group: t("hHelp"), run: () => useApp.setState({ area: "recordings", startOpen: true }) },
       { id: "guide", label: t("menuGuide"), group: t("hHelp"), icon: <Icon.Keyboard />, run: () => useApp.setState({ guideOpen: true }), keys: "F1" },

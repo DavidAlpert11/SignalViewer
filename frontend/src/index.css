@@ -1150,7 +1150,14 @@ body.resizing { cursor: col-resize; user-select: none; }
 .join-file { display: flex; align-items: center; gap: var(--sp-2); padding: 3px 6px; border-radius: var(--r-s); cursor: pointer; }
 .join-file:hover { background: var(--panel-2); }
 .join-file .hint { margin-inline-start: auto; }
-/* W5 (MR5): the strips' picker (several states at once) */
+/* W5 (MR5 / MR6): the strips' picker (several states at once); files selected in the list, the Join offer's chip, a
+   joined recording's files folded under it */
 .strip-pick { width: min(520px, 94vw); }
 .strip-pick .msp-list { max-height: 46vh; }
 .ov-strip.drop, .tab-band.drop { outline: 1px dashed var(--select); outline-offset: -1px; }
+.run-head.file-picked { background: var(--select-soft); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.run-head.rg-part .run-name { color: var(--muted); }
+.mrj-chip { height: 20px; padding: 0 6px; flex: none; border-color: var(--info); color: var(--info); background: var(--info-soft); }
+.grp-head.rg-parts { gap: var(--sp-1); }
+.grp-head.rg-parts .nm { color: var(--muted); }
+.grp-head.rg-parts .rg-split { margin-inline-start: auto; font-size: var(--fs-s); }

@@ -610,4 +610,15 @@ export const en = {
   rgJoinedOf: "One recording joined from {n} files: {parts}",
   rgIn: "in {name}",
   rgInHint: "Part of the joined recording {name} - the reports read it there",
+  // W5 (MR) - joining files of one flight, made visible
+  mrjJoinSel: "These are one recording (join)",
+  mrjJoinSelHint: "Joins the {n} selected files into one recording (Undo takes it back)",
+  mrjNeedTwo: "Select two files or more (Ctrl+click their rows), then right-click: These are one recording",
+  mrjClearSel: "Clear the file selection",
+  mrjChip: "Join?",
+  mrjChipHint: "These {n} files look like one recording ({parts}) - a click joins them",
+  mrjParts: "Its files ({n})",
+  mrjPartsHint: "The files this recording is joined from - they stay open and unchanged",
+  mrjCmd: "These are one recording (join)…",
+  mrjSelN: "{n} files selected",
 };

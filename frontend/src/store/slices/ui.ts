@@ -198,9 +198,13 @@ export interface UiSlice {
   xViews: Record<string, [number, number]>;
   /** U3: the state signals the overview strip shows as rows (ids): the tab band does not repeat them. UI only. */
   stripLanes: string[];
-  // W5 (MR5)
+  // W5 (MR5 / MR6)
   /** MR5: the picker of a strip is open - several states ticked at once, a row for each (one Undo). UI only. */
   stripPick: "overview" | "tab" | null;
+  /** MR6: files selected in the file list (Ctrl / Shift + click on a file's row) - *These are one recording*. UI only. */
+  fileSel: string[];
+  /** MR6: the sets of files the Join offer named - after it went, a *Join?* chip stays on their rows. UI only. */
+  joinHints: { ids: string[]; name: string; labels: string[] }[];
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -329,8 +333,10 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   gutters: {},
   xViews: {},
   stripLanes: [],
-  // W5 (MR5)
+  // W5 (MR5 / MR6)
   stripPick: null,
+  fileSel: [],
+  joinHints: [],
 
   set: (p) => set(p),
   toast: (t) => {
