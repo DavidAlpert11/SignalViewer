@@ -401,6 +401,64 @@ export const layoutActions = {
     s.toast({ kind: "info", text: translate(s.lang, "lyPlotRemoved"),
       action: { label: translate(s.lang, "undo"), run: () => useApp.getState().undo() }, undoesWs: true });
   },
+  /** LY4: several plots out of their tab at once (the selected ones) - each as *Remove this plot* does; one Undo. */
+  removePlots(plotIds: string[]) {
+    const st = useApp.getState();
+    const tabId = findPlotIn(st.ws, plotIds[0] ?? "")?.tab.id;
+    if (!tabId) return;
+    st.commit((ws) => {
+      const tab = ws.tabs.find((t) => t.id === tabId)!;
+      // the last in reading order first: the cells of the ones before do not move meanwhile
+      for (const id of [...plotIds].sort((a, b) => tab.plots.findIndex((p) => p.id === b) - tab.plots.findIndex((p) => p.id === a))) {
+        const i = tab.plots.findIndex((p) => p.id === id);
+        if (i >= 0) Object.assign(tab, gridWithout(tab, i));
+      }
+      return ws;
+    });
+    const s = useApp.getState();
+    useApp.setState({ plotSel: [], ...(s.selected && plotIds.includes(s.selected.plotId) ? { selected: null } : {}), multi: s.multi.filter((x) => !plotIds.includes(x.plotId)) });
+    s.toast({ kind: "info", text: translate(s.lang, "ly4PlotsRemoved", { n: plotIds.length }),
+      action: { label: translate(s.lang, "undo"), run: () => useApp.getState().undo() }, undoesWs: true });
+  },
+  /** LY4: several plots to another tab (`"new"`: a new tab laid out for them) at once - their cells left empty; one Undo.
+   *  Those that find no room there stay (the toast says how many). */
+  movePlotsToTab(plotIds: string[], tabId: string | "new") {
+    const st = useApp.getState();
+    let left = 0;
+    st.commit((ws) => {
+      let tab: Tab;
+      if (tabId === "new") {
+        const moved: Plot[] = [];
+        for (const id of plotIds) {
+          const at = findPlotIn(ws, id);
+          if (!at) continue;
+          moved.push(at.tab.plots[at.i]);
+          at.tab.plots[at.i] = newPlot();
+        }
+        if (!moved.length) return ws;
+        tab = { ...newTab(ws.tabs.length + 1), name: translate(useApp.getState().lang, "plotMovedTab") };
+        const n = moved.length, cols = n <= 3 ? 1 : Math.ceil(Math.sqrt(n));
+        tab.cols = cols; tab.rows = Math.ceil(n / cols);
+        tab.plots = Array.from({ length: tab.rows * tab.cols }, (_, k) => { const p = moved[k]; if (p) { delete p.rowSpan; delete p.colSpan; } return p ?? newPlot(); });
+        ws.tabs.push(tab);
+      } else {
+        tab = ws.tabs.find((t) => t.id === tabId)!;
+        for (const id of plotIds) {
+          const at = findPlotIn(ws, id);
+          if (!at || at.tab.id === tabId) continue;
+          if (!hasRoom(tab)) { left++; continue; }             // it stays where it is
+          const p = at.tab.plots[at.i];
+          at.tab.plots[at.i] = newPlot();
+          delete p.rowSpan; delete p.colSpan;
+          placeIn(tab, p);
+        }
+      }
+      tab.active = 0; ws.activeTab = tab.id;
+      return ws;
+    });
+    useApp.setState({ plotSel: [] });
+    if (left) toast("plotMoveFull", { tab: st.ws.tabs.find((t) => t.id === tabId)?.name || translate(st.lang, "tab"), n: MAX_PLOTS });
+  },
   /** LY3: an empty plot beside this one (a new column after its column) or below it (a new row after its row); every
    *  other plot keeps its row and column relative to it, the new cell takes the size of the plot's line. The new
    *  plot becomes the active one; one Undo. False when the grid would pass MAX_PLOTS. */
@@ -552,7 +610,7 @@ export const layoutActions = {
   },
   switchTab(id: string) {
     const st = useApp.getState();
-    useApp.setState({ ws: { ...st.ws, activeTab: id }, selected: null });
+    useApp.setState({ ws: { ...st.ws, activeTab: id }, selected: null, plotSel: [] });
   },
   toggleLinkX() {
     useApp.getState().commit((ws) => { const t = activeTab(ws); t.linkX = !t.linkX; return ws; });

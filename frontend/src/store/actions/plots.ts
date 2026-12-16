@@ -570,6 +570,13 @@ export const plotActions = {
       return ws;
     });
   },
+  /** LY4: several plots emptied at once (the selected ones) - one Undo */
+  clearPlots(plotIds: string[]) {
+    useApp.getState().commit((ws) => {
+      ws.tabs.forEach((t) => t.plots.forEach((p) => { if (plotIds.includes(p.id)) emptyPlot(p); }));
+      return ws;
+    });
+  },
   /** LY3: the lines of one recording (its run ids: a joined recording's members too) out of one plot - one Undo */
   removeRecordingFromPlot(plotId: string, runIds: string[]) {
     const goes = (sig: string) => runIds.some((r) => sig.startsWith(`${r}/`));

@@ -9,7 +9,7 @@ import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { canAddNextTo, canSpan, mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
-import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, coveredCells, tabBandLanes, fileMark, pickPath, rangeKey, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
+import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, coveredCells, gridCells, nextPlotSel, tabBandLanes, fileMark, pickPath, rangeKey, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
 import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
 import { exportRange, placesSpec, plotSpec } from "../plotSpec";
@@ -220,6 +220,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const mode: PlotMode = plot.mode ?? "time";
   // LY4: the recordings hidden everywhere - their lines are not drawn (the chips stay, dimmed)
   const hiddenRecs = useApp((s) => s.hiddenRecs);
+  const plotSel = useApp((s) => s.plotSel);               // LY4: plots selected together
   const drawn = useMemo(() => shownPlot(plot, runs, hiddenRecs), [plot, runs, hiddenRecs]);
   const setpoints = setpointsIn(plot.signals);      // U4: drawn dashed (and the legend shows it)
   /* T49 item 12 / F25: the plot's options live in the app's one menu (drawn above everything, so a
@@ -369,15 +370,46 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     { label: t("lyRemovePlot"), run: () => actions.removePlot(plot.id),
       disabled: tab.plots.length <= 1 && !plotHasContent(plot) && !plot.xSignal && !plot.title },
   ];
+  /* LY4: two or more plots selected (Ctrl / Shift + click on their headers) - the menu acts on all of them and says so;
+     what is for one plot at a time is disabled with the reason */
+  const selIds = () => { const sel = useApp.getState().plotSel; return sel.length > 1 && sel.includes(plot.id) ? tab.plots.filter((p) => sel.includes(p.id)).map((p) => p.id) : null; };
+  const multiItems = (ids: string[]): MenuItem[] => {
+    const n = ids.length, sel = tab.plots.filter((p) => ids.includes(p.id));
+    const one = (label: string): MenuItem => ({ label, run: () => {}, disabled: true, title: t("ly4OneOnly") });
+    const lines = sel.flatMap((p) => p.signals.map((s) => ({ plotId: p.id, sig: s.sig })));
+    return [
+      { label: t("ly4SelN", { n }), run: () => {}, disabled: true },
+      { label: "", run: () => {}, sep: true },
+      { label: t("ly4ShowAllN", { n }), run: () => ids.forEach((id) => actions.resetPlotZoom(id)) },
+      { label: t("ly4StyleN", { n }), run: () => useApp.setState({ styleDialog: { name: t("ly4SelN", { n }), sigs: Array.from(new Set(lines.map((l) => l.sig))), lines } }), disabled: !lines.length },
+      { label: t("ly4LegendN", { n }), run: () => {}, items: ([["auto", "legendAuto"], ["top", "legendTop"], ["side", "legendSide"], ["off", "legendOff"]] as const)
+        .map(([k, key]): MenuItem => ({ label: t(key), run: () => actions.updatePlots(ids, { legend: k === "auto" ? undefined : k }) })) },
+      { label: t("ly4MoveTabN", { n }), run: () => {}, items: [
+        ...useApp.getState().ws.tabs.map((tb, k) => ({ tb, k })).filter(({ tb }) => tb.id !== tab.id).map(({ tb, k }): MenuItem => ({
+          label: `→ ${tb.name || `${t("tab")} ${k + 1}`}`, run: () => actions.movePlotsToTab(ids, tb.id) })),
+        { label: `+ ${t("plotMoveNewTab")}`, run: () => actions.movePlotsToTab(ids, "new") }] },
+      { label: "", run: () => {}, sep: true },
+      { label: t("ly4ClearN", { n }), run: () => actions.clearPlots(ids), disabled: !sel.some((p) => plotHasContent(p) || p.xSignal) },
+      { label: t("ly4RemoveN", { n }), run: () => actions.removePlots(ids), danger: true },
+      { label: "", run: () => {}, sep: true },
+      one(t("plotRename")), one(t("plotCaption")), one(t("plotSaveExport")), one(t("copyImage")), one(t("rdAddToReport")), one(t("axisLimits")),
+      one(t("lyAddPlot")), one(t("ly4Span")),
+      { label: "", run: () => {}, sep: true },
+      { label: t("ly4SelClear"), run: () => useApp.setState({ plotSel: [] }) },
+    ];
+  };
   const openPlotMenu = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     e.stopPropagation();
     // under the button, its end edge lined up with the button's (the menu keeps itself in the window)
     const rtl = document.documentElement.dir === "rtl";
-    useApp.setState({ menu: { x: rtl ? r.left : r.right - 200, y: r.bottom + 4, items: plotItems() } });
+    const ids = selIds();
+    useApp.setState({ menu: { x: rtl ? r.left : r.right - 200, y: r.bottom + 4, items: ids ? multiItems(ids) : plotItems() } });
   };
   /* a right-click in the plot: the moment under the pointer (time-like plots put it on the event) first */
   const onPlotContext = (e: React.MouseEvent) => {
+    const ids = selIds();
+    if (ids) { openMenu(e, multiItems(ids)); return; }
     const at = (e.nativeEvent as MouseEvent & { svTime?: number }).svTime;
     const st = useApp.getState();
     const tb = tab, key = rangeKey(tb, plot);
@@ -640,7 +672,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     <section
       ref={sectionRef}
       data-plot={plot.id} data-merge-hint={moveOver === "merge" ? t("plotMergeDrop") : moveOver === "copy" ? t("plotCopyDrop") : undefined}
-      className={`plot${active ? " active" : ""}${dragOver ? " dragover" : ""}${moveOver ? " move-target" : ""}${moveOver === "merge" || moveOver === "copy" ? " merge-target" : ""}${dragOver === "right" || dragOver === "bottom" ? ` split-${dragOver}` : ""}`}
+      className={`plot${active ? " active" : ""}${plotSel.includes(plot.id) ? " multi-sel" : ""}${dragOver ? " dragover" : ""}${moveOver ? " move-target" : ""}${moveOver === "merge" || moveOver === "copy" ? " merge-target" : ""}${dragOver === "right" || dragOver === "bottom" ? ` split-${dragOver}` : ""}`}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes(PLOT_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = e.shiftKey || e.ctrlKey ? "copy" : "move"; setMoveOver(e.ctrlKey ? "copy" : e.shiftKey ? "merge" : true); return; }
         if (e.dataTransfer.types.includes(SIGNAL_MIME) || e.dataTransfer.types.includes(CHIP_MIME)) { e.preventDefault(); setDragOver(edgeOf(e) ?? "y"); } }}
@@ -656,13 +688,26 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         if (from !== "") { e.preventDefault(); setMoveOver(false); actions.swapPlots(Number(from), index); return; }
         onDrop(e, edgeOf(e) ?? "y");
       }}
-      onMouseDown={() => actions.setActivePlot(index)}
+      onMouseDown={(e) => {
+        // LY4: a plain click in a plot lets the plot selection go (a click with Ctrl / Shift on a header makes it)
+        if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && useApp.getState().plotSel.length) useApp.setState({ plotSel: [] });
+        actions.setActivePlot(index);
+      }}
       onMouseEnter={() => setInPlot(true)} onMouseLeave={() => setInPlot(false)}
       aria-label={title} style={cell} data-span={(plot.rowSpan ?? 1) > 1 || (plot.colSpan ?? 1) > 1 ? `${plot.rowSpan ?? 1}x${plot.colSpan ?? 1}` : undefined}
     >
       {/* LY4: a double-click on the header's empty part maximises this plot and again brings the layout back - the M /
           *One plot at a time* switch, not a second one; never on a chip, a button, a picker or the grip */}
-      <header className="plot-head" ref={headRef} onDoubleClick={(e) => {
+      <header className="plot-head" ref={headRef} title={t("ly4SelHint")} onMouseDown={(e) => {
+        // LY4: Ctrl+click (Shift+click: a range) on a header selects several plots - never on a chip (Ctrl+click there
+        // selects lines), a button or a picker
+        if (e.button !== 0 || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+        if ((e.target as HTMLElement).closest("button, input, select, textarea, label, a, [role=button], [role=listitem], .chip, .xpick, .plot-grip, .legend-side")) return;
+        e.preventDefault();
+        const st = useApp.getState();
+        const order = gridCells(tab).cells.map((x) => tab.plots[x.i].id);
+        useApp.setState({ plotSel: nextPlotSel(st.plotSel, order, tab.plots[tab.active]?.id, plot.id, e.shiftKey ? "shift" : "ctrl") });
+      }} onDoubleClick={(e) => {
         if ((e.target as HTMLElement).closest("button, input, select, textarea, label, a, [role=button], [role=listitem], .chip, .xpick, .plot-grip, .legend-side")) return;
         actions.setActivePlot(index);
         useApp.setState({ soloPlot: !useApp.getState().soloPlot });

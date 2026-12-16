@@ -520,6 +520,9 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 .chip.sel { border-color: var(--ink-strong); background: var(--panel-2); }
 /* LY4: a chip / legend row of a recording hidden everywhere - kept, dimmed (its line is not drawn) */
 .chip.rec-hidden, .lrow.rec-hidden { opacity: .45; }
+/* LY4: plots selected together (Ctrl / Shift + click on their headers) - the menu acts on all of them */
+.plot.multi-sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.plot.multi-sel .plot-head { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .chip.rec-hidden .nm, .lrow.rec-hidden .nm { text-decoration: line-through; text-decoration-color: var(--muted); }
 .chip .sw { width: 10px; height: 3px; border-radius: var(--r-xs); flex: none; }
 .chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-m); }

@@ -58,7 +58,8 @@ export default function PlotGrid() {
     [start]: `calc(8px + ${sum(arr, a)} * (100% - 16px))`, [size]: `calc(${sum(arr, b) - sum(arr, a)} * (100% - 16px))`,
     ...(start === "top" ? { bottom: "auto" } : { insetInlineEnd: "auto" }) });
   return (
-    <div className="grid" ref={ref} style={{ gridTemplateRows: frac(rows), gridTemplateColumns: frac(cols) }}>
+    <div className="grid" ref={ref} style={{ gridTemplateRows: frac(rows), gridTemplateColumns: frac(cols) }}
+      onMouseDown={(e) => { if (e.target === e.currentTarget && useApp.getState().plotSel.length) useApp.setState({ plotSel: [] }); }}>
       {cells.map(({ i, r, c, rs, cs }) => (
         <PlotView key={tab.plots[i].id} tab={tab} plot={tab.plots[i]} index={i} active={i === tab.active}
           cell={{ gridRow: `${r + 1} / span ${rs}`, gridColumn: `${c + 1} / span ${cs}` }} />

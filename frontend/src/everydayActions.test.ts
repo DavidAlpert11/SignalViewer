@@ -249,3 +249,35 @@ test("LY4.9 a template keeps the cells under a span (cover) and the span itself"
   const tt = templateFromTabs([tab()], "t").template.tabs![0];
   expect(tt.plots.map((x) => [x.title, x.colSpan ?? 1, !!x.cover])).toEqual([["A", 2, false], ["", 1, true], ["C", 1, false], ["D", 1, false]]);
 });
+
+/* ---- 10: several plots at once ------------------------------------------------------------------------- */
+
+test("LY4.10 the selection: Ctrl adds / takes out (the active plot joins), Shift a range in reading order, plain clears", async () => {
+  const { nextPlotSel } = await import("./store");
+  const order = ["p1", "p2", "p3", "p4"];
+  expect(nextPlotSel([], order, "p1", "p3", "ctrl")).toEqual(["p1", "p3"]);
+  expect(nextPlotSel(["p1", "p3"], order, "p1", "p2", "ctrl")).toEqual(["p1", "p2", "p3"]);
+  expect(nextPlotSel(["p1", "p3"], order, "p1", "p3", "ctrl")).toEqual(["p1"]);
+  expect(nextPlotSel([], order, "p4", "p2", "shift")).toEqual(["p2", "p3", "p4"]);
+  expect(nextPlotSel(["p1", "p2"], order, "p1", "p4", "plain")).toEqual([]);
+});
+
+test("LY4.10 remove three selected plots / clear two - one Undo each; move several to a new tab", () => {
+  grid(2, 2, named(["A", "B", "C", "D"]));
+  actions.removePlots([idOf("A"), idOf("B"), idOf("D")]);
+  expect(tab().plots.filter((p) => p.title).map((p) => p.title)).toEqual(["C"]);
+  expect(useApp.getState().past.length).toBe(1);
+  useApp.getState().undo();
+  expect(tab().plots.map((p) => p.title)).toEqual(["A", "B", "C", "D"]);
+  actions.clearPlots([idOf("A"), idOf("C")]);
+  expect(tab().plots.map((p) => p.signals.length)).toEqual([0, 1, 0, 1]);
+  useApp.getState().undo();
+  expect(tab().plots.map((p) => p.signals.length)).toEqual([1, 1, 1, 1]);
+  actions.movePlotsToTab([idOf("B"), idOf("D")], "new");
+  const ws = useApp.getState().ws;
+  expect(ws.tabs.length).toBe(2);
+  expect(ws.tabs[1].plots.map((p) => p.title)).toEqual(["B", "D"]);
+  expect(ws.tabs[0].plots.map((p) => p.title)).toEqual(["A", "", "C", ""]);
+  useApp.getState().undo();
+  expect(useApp.getState().ws.tabs.length).toBe(1);
+});

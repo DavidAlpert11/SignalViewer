@@ -31,6 +31,21 @@ export const findPlot = (ws: Workspace, id: string): Plot | undefined => {
 export const plotHasContent = (p: Plot) => p.signals.length > 0 || (p.objects?.length ?? 0) > 0;
 export const tabHasContent = (t: Tab) => t.plots.some(plotHasContent);
 
+/** LY4: the plots selected together after a click on plot `id`'s header - Ctrl: added / taken out (the active plot
+ *  joins a selection that starts), Shift: the range in reading order from the active plot, plain: none (one plot is
+ *  the active one, as before). `order`: the tab's drawn plots in reading order. */
+export function nextPlotSel(sel: string[], order: string[], active: string | undefined, id: string, how: "ctrl" | "shift" | "plain"): string[] {
+  if (how === "plain") return [];
+  if (how === "shift") {
+    const a = order.indexOf(active ?? id), b = order.indexOf(id);
+    if (a < 0 || b < 0) return sel;
+    return order.slice(Math.min(a, b), Math.max(a, b) + 1);
+  }
+  const base = sel.length ? sel : active && active !== id ? [active] : [];
+  const next = base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+  return order.filter((x) => next.includes(x));
+}
+
 /** LY4: one drawn cell of a tab's grid - the plot at `i` and the rectangle it takes (row, column, spans). */
 export interface GridCell { i: number; r: number; c: number; rs: number; cs: number }
 /** LY4: nothing of the plot is shown or saved but its place: no lines, objects, X axis, title or span of its own. */
