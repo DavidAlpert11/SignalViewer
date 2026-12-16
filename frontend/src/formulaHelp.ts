@@ -41,6 +41,10 @@ export const FUNC_INFO: Record<string, FuncInfo> = {
   q2pitch: { args: ["qw", "qx", "qy", "qz"], en: "pitch from a quaternion, in degrees", he: "עלרוד מקווטרניון, במעלות" },
   q2yaw: { args: ["qw", "qx", "qy", "qz"], en: "yaw (heading) from a quaternion, in degrees, −180 … 180", he: "סבסוב (כיוון) מקווטרניון, במעלות, ‎−180 … 180" },
   norm01: { args: ["x"], en: "scaled to 0 … 1 (min → 0, max → 1)", he: "מנורמל ל־0 … 1 (מינימום ← 0, מקסימום ← 1)" },
+  rises: { args: ["x", "band"], en: "1 while x rises (swings larger than band; default 5 % of its range), else 0", he: "1 כל עוד x עולה (תנודות גדולות מ־band; ברירת מחדל 5% מהטווח שלו), אחרת 0" },
+  falls: { args: ["x", "band"], en: "1 while x falls (swings larger than band; default 5 % of its range), else 0", he: "1 כל עוד x יורד (תנודות גדולות מ־band; ברירת מחדל 5% מהטווח שלו), אחרת 0" },
+  changes: { args: ["x"], en: "1 at each sample where x changed value, else 0", he: "1 בכל דגימה שבה הערך של x השתנה, אחרת 0" },
+  missing: { args: ["x"], en: "1 where x has no value (NaN) or a gap in its samples follows, else 0", he: "1 היכן שאין ל־x ערך (NaN) או שבא אחריו פער בדגימות, אחרת 0" },
 };
 export const FUNC_NAMES = Object.keys(FUNC_INFO);
 /** Not a server function: replaced by the value before the formula is sent (flight logs only). */

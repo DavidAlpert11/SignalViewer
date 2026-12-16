@@ -299,4 +299,6 @@ export const en = {
   mrsCmdOverview: "Add state rows to the run at a glance…",
   mrsCmdTab: "Add states to the tab's strip…",
   mrsDropHint: "Drop signals here: a row for each state",
+  // ANA: measure and find by hand
+  anaEvNote: "Note",
 };

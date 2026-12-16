@@ -389,8 +389,8 @@ def _stats(req: StatsRequest):
                 s = rp.with_circular(sid.split("/", 1)[-1], t[m], np.asarray(y)[m], s)
             if s:
                 s = {**s, "duration": seg_total, "segments": seg_count}     # time in the state, not first-to-last
-        if s and off and "t_abs_max" in s:
-            s = {**s, "t_abs_max": s["t_abs_max"] + off}                      # L8: on the shown time axis
+        if s and off:                                                         # L8 / ANA F5: on the shown time axis
+            s = {**s, **{k: s[k] + off for k in ("t_abs_max", "t_min", "t_max") if k in s}}
         if s:
             res[sid] = s
     return {"stats": res}

@@ -218,7 +218,9 @@ export interface Stats { min: number; max: number; mean: number; std: number; rm
   /** A3: "time" when the samples are unevenly spaced and mean / RMS / std are weighted by time; gaps: dropouts not weighted */
   weighting?: "time"; gaps?: number;
   /** L8: the largest |value|, its time (s, on the shown axis) and the 95th percentile of |value| */
-  abs_max?: number; t_abs_max?: number; p95_abs?: number }
+  abs_max?: number; t_abs_max?: number; p95_abs?: number;
+  /** ANA F5: when the min / max happened (the first time each is reached; s, on the shown axis) */
+  t_min?: number; t_max?: number }
 /** U5: a run's difference from the baseline over time (t, d), the tolerance band as an allowed
  *  difference (lo, hi; absent without a tolerance) and the stretches outside it */
 /** 26.U7: a signal's data quality (svcore/quality.py) and a file's summary */

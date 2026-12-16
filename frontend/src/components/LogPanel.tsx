@@ -131,7 +131,7 @@ function Events({ runId, info, lang, cursorT, markers }: { runId: string; info: 
   const [extra, setExtra] = useState<Row[]>([]);
   useEffect(() => {
     let gone = false;
-    collectEvents(runId).then((all) => { if (!gone) setExtra(all.filter((e) => !LOG_KINDS.has(e.kind))); })
+    collectEvents(runId).then((all) => { if (!gone) setExtra(all.filter((e): e is typeof e & { kind: Kind } => !LOG_KINDS.has(e.kind) && e.kind !== "note")); })
       .catch(() => {});
     return () => { gone = true; };
   }, [runId, condResults, ws.conditions, ws.tabs, ws.activeTab, off]);

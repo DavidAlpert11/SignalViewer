@@ -714,6 +714,13 @@ table.vals.stats th:first-child { width: auto; text-align: end; padding-left: 6p
 table.vals.stats td:first-child { text-align: end; padding-left: 6px; }
 table.vals.stats tr.name-row td { text-align: start; padding: 6px 0 0; color: var(--ink); }
 table.vals.stats tbody + tbody tr.name-row td { border-top: 1px solid var(--line); }
+/* ANA: min / max link to their time; a plot's heading when the scope is every plot; the second row of numbers */
+table.vals.stats .stats-goto { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+table.vals.stats .stats-goto:hover { color: var(--accent); }
+table.vals.stats tbody.stats-plot td { text-align: start; padding: 8px 0 0; color: var(--muted); font-size: var(--fs-s); font-weight: 600; }
+table.vals.stats thead tr + tr th { padding-top: 0; }
+table.vals.stats tr.stats-2 td { color: var(--muted); }
+.inspector h3 .ana-copy-cursor { margin-inline-start: 4px; }
 
 /* Bidirectional text: signal/file names and numbers decide their own direction,
    so Latin names inside the Hebrew UI keep their order ("50 Hz", "f(x) (2)"). */

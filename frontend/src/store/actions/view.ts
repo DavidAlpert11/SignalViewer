@@ -7,6 +7,19 @@ import type { Range, ZoomStep } from "../types";
 
 let _pendingSteps = 0, _stepping = false;
 
+/** ANA B3: a jump (], a stretch, a note, a typed time) is a zoom step too - each window it moves gets a history step,
+ *  so Backspace brings the view before the jump back, as after a drag. */
+function withHistory(st: ReturnType<typeof useApp.getState>, ranges: Record<string, Range>): Record<string, ZoomStep[]> {
+  let hist = st.zoomHistory;
+  for (const [k, r] of Object.entries(ranges)) {
+    const cur = st.ranges[k] ?? null;
+    if (cur === r || (cur && r && cur[0] === r[0] && cur[1] === r[1])) continue;
+    if (hist === st.zoomHistory) hist = { ...hist };
+    hist[k] = [...(hist[k] ?? []).slice(-49), { x: cur }];
+  }
+  return hist;
+}
+
 export const viewActions = {
   /** TR7: the one way to show the report document (top row, Ctrl+K, toasts, Sweeps' Report…): it lives in
    *  Recordings' report screen; the area it was opened from is remembered so closing it goes back there. */
@@ -54,11 +67,12 @@ export const viewActions = {
     const pad = Math.max((b - a) * 0.5, 1);
     const ranges = { ...st.ranges };
     for (const p of tab.plots) ranges[rangeKey(tab, p)] = [a - pad, b + pad];
-    useApp.setState({ ranges, cursor: { on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
+    useApp.setState({ ranges, zoomHistory: withHistory(st, ranges), cursor: { on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
   },
   /** Put the cursor at time t (log event, parameter change...) and bring t into view in every
-   *  plot of the tab that does not show it, keeping each plot's zoom width. */
-  goToTime(t: number) {
+   *  plot of the tab that does not show it, keeping each plot's zoom width. `which`: the second cursor instead
+   *  (a T2 typed in the Inspector). */
+  goToTime(t: number, which: "t1" | "t2" = "t1") {
     const st = useApp.getState();
     const tab = activeTab(st.ws);
     const ranges = { ...st.ranges };
@@ -67,7 +81,7 @@ export const viewActions = {
       const r = ranges[key];
       if (r && (t < r[0] || t > r[1])) { const w = r[1] - r[0]; ranges[key] = [t - w / 2, t + w / 2]; }
     }
-    useApp.setState({ ranges, cursor: { ...st.cursor, on: true, t1: t, active: 1 } });
+    useApp.setState({ ranges, zoomHistory: withHistory(st, ranges), cursor: which === "t2" ? { ...st.cursor, on: true, t2: t } : { ...st.cursor, on: true, t1: t, active: 1 } });
   },
   /** Play / pause. Starts from the beginning of the shown range in draw mode, or
    *  when the cursor already reached the end. */
