@@ -94,3 +94,30 @@ test("LY4.5 the count of a file's lines and plots; the workspace retargeted to t
   expect(ws.tabs[0].plots[0].signals.map((s) => s.sig)).toEqual(["ffff0000/x", "b/x"]);
   expect(ws.tabs[0].plots[1].xSignal).toBe("ffff0000/x");
 });
+
+/* ---- 6: show B instead of A -------------------------------------------------------------------- */
+
+test("LY4.6 B instead of A: the same signal of B (a unit after the name too), a signal B lacks stays A's, one Undo", () => {
+  reset([run("a", ["Roll", "Pitch", "Yaw"], { tag: "A", color: "#0072B2" }), run("b", ["Roll [deg]", "Pitch"], { tag: "B", color: "#D55E00" }),
+    run("c", ["Roll"], { tag: "C", color: "#009E73" })]);
+  grid(1, 2, [plotOf("P", ["a/Roll", "a/Pitch", "a/Yaw"]), plotOf("Q", ["a/Roll", "c/Roll"])]);
+  const r = actions.showRecordingInstead([idOf("P"), idOf("Q")], "a", "b");
+  expect(r).toEqual({ swapped: 3, kept: 1 });
+  expect(sigsOf(0)).toEqual(["b/Roll [deg]", "b/Pitch", "a/Yaw"]);
+  expect(sigsOf(1)).toEqual(["b/Roll [deg]", "c/Roll"]);
+  // Q shows two recordings: coloured by recording (B's colour); P: by name - Roll keeps its colour
+  expect(tab().plots[1].signals[0].color).toBe("#D55E00");
+  expect(useApp.getState().past.length).toBe(1);
+  useApp.getState().undo();
+  expect(sigsOf(0)).toEqual(["a/Roll", "a/Pitch", "a/Yaw"]);
+});
+
+test("LY4.6 a line B already shows is not drawn twice; nothing to swap - no Undo step", () => {
+  reset([run("a", ["x"]), run("b", ["x"])]);
+  grid(1, 1, [plotOf("P", ["a/x", "b/x"])]);
+  actions.showRecordingInstead([idOf("P")], "a", "b");
+  expect(sigsOf(0)).toEqual(["b/x"]);
+  useApp.setState({ past: [] });
+  expect(actions.showRecordingInstead([idOf("P")], "a", "b")).toEqual({ swapped: 0, kept: 0 });
+  expect(useApp.getState().past.length).toBe(0);
+});

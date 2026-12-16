@@ -308,4 +308,8 @@ export const he: typeof en = {
   ly4ShowAllLinked: "הצגת הכל - כל הגרפים עם ציר הזמן המקושר",
   ly4ClearTabOnly: "הסיגנלים שלו מחוץ לגרפים של הטאב הזה בלבד ({n})",
   ly4ClearTabDone: "{name}: {n} קווים הוצאו מהגרפים של הטאב הזה - בטאבים האחרים הם נשארים",
+  ly4Show: "הצגה",
+  ly4Instead: "{b} במקום {a}",
+  ly4InsteadDone: "{b} במקום {a}: {n} קווים",
+  ly4InsteadKept: "סיגנלים ש-{b} אין לו: {k} - נשארים של {a}.",
 };

@@ -2,7 +2,7 @@
 import { newMapFields } from "../../mapDefaults";
 import { translate } from "../../i18n";
 import { clone, MAX_PLOTS, newPlot, uid, type MapObject, type Plot, type PlotMode, type PlotSignal, type Tab, type Workspace } from "../model";
-import { activeTab, carried, colorLines, emptyPlot, findPlot, fitLayout, forgetObjects, newPlotSignal, placePlot, signalName, tabFullMessage } from "../selectors";
+import { activeTab, carried, colorLines, emptyPlot, findPlot, fitLayout, forgetObjects, newPlotSignal, placePlot, sameSignalKey, signalName, tabFullMessage } from "../selectors";
 import { useApp } from "../state";
 import { plotSignalUnit } from "../../units";
 import { peersOf } from "../../peers";
@@ -12,6 +12,7 @@ import { api } from "../../api";
 import { flatOnSharedAxis, rangeOf } from "../../flatLine";
 import { setpointPairs } from "../../desired";
 import { mapObjectsFor } from "../../mapObjects";
+import { listRecordings, recordingOf } from "../../recordings";
 
 /** MR1 / MR2: THE colour rule (selectors.ts colorLines) on plots whose lines changed - inside the commit. */
 function recolor(ws: Workspace, ...plots: (Plot | undefined | null)[]) {
@@ -582,6 +583,40 @@ export const plotActions = {
     });
     const sel = useApp.getState().selected;
     if (sel && sel.plotId === plotId && goes(sel.sig)) useApp.setState({ selected: null });
+  },
+  /** LY4 (audit, 2026-12-16): *Show B instead of A* - every line (and lane, and X axis) of recording `from` in these plots
+   *  (a tab's, or one plot) becomes the same signal of recording `to` (sameSignalKey: the name without the file and a
+   *  unit after it); a signal `to` does not have stays `from`'s. A line already there is not drawn twice. Colours by the
+   *  rule; one Undo. Returns how many were swapped and how many stayed. */
+  showRecordingInstead(plotIds: string[], from: string, to: string): { swapped: number; kept: number } {
+    const runs = useApp.getState().runs;
+    const recTo = listRecordings(runs).find((r) => r.id === to);
+    const out = { swapped: 0, kept: 0 };
+    if (!recTo || from === to) return out;
+    const inTo = new Map<string, string>();
+    for (const rid of recTo.runIds) for (const x of runs.find((r) => r.id === rid)?.signals ?? []) if (!inTo.has(sameSignalKey(x.id))) inTo.set(sameSignalKey(x.id), x.id);
+    const swap = (sig: string): string | null | undefined => (recordingOf(runs, sig) !== from ? undefined : inTo.get(sameSignalKey(sig)) ?? null);
+    for (const t of useApp.getState().ws.tabs) for (const p of t.plots) if (plotIds.includes(p.id))
+      for (const sig of [...p.signals.map((s) => s.sig), ...(p.xSignal ? [p.xSignal] : [])]) { const c = swap(sig); if (c) out.swapped++; else if (c === null) out.kept++; }
+    if (!out.swapped) return out;
+    useApp.getState().commit((ws) => {
+      ws.tabs.forEach((t) => t.plots.forEach((p) => {
+        if (!plotIds.includes(p.id)) return;
+        let changed = false;
+        const lines: PlotSignal[] = [];
+        for (const s of p.signals) {
+          const c = swap(s.sig);
+          if (!c) { lines.push(s); continue; }
+          changed = true;
+          if (!p.signals.some((x) => x.sig === c && !!x.state === !!s.state) && !lines.some((x) => x.sig === c)) lines.push({ ...s, sig: c });
+        }
+        const cx = p.xSignal ? swap(p.xSignal) : undefined;
+        if (cx) { p.xSignal = cx; changed = true; }
+        if (changed) { p.signals = lines; recolor(ws, p); }
+      }));
+      return ws;
+    });
+    return out;
   },
   /** Empty the plots of this tab (files stay open). Undoable - the toast says so and offers it,
    *  which is what tells it apart from "Clear everything" in the TopBar. */

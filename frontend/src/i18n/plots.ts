@@ -308,4 +308,8 @@ export const en = {
   ly4ShowAllLinked: "Show all - every plot with the linked time axis",
   ly4ClearTabOnly: "Its signals out of this tab's plots only ({n})",
   ly4ClearTabDone: "{name}: {n} lines out of this tab's plots - the other tabs keep theirs",
+  ly4Show: "Show",
+  ly4Instead: "{b} instead of {a}",
+  ly4InsteadDone: "{b} instead of {a}: {n} lines",
+  ly4InsteadKept: "{k} signals {b} does not have stay {a}'s.",
 };

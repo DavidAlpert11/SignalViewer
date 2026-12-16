@@ -58,6 +58,7 @@ import { listRecordings, recordingsOf } from "../recordings";
 import OccChart from "./OccChart";
 import { copyForConfluence, dragOutEnd, dragOutStart, sendToConfluence } from "../clip";
 import { addToReport } from "../reportDoc";
+import { insteadItem } from "../instead";
 import { spanMenuItems } from "../spanActions";
 
 interface Props { tab: Tab; plot: Plot; index: number; active: boolean }
@@ -348,6 +349,8 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     // LY3: one recording's lines out of this plot (two or more recordings in it); the file's own menu clears them everywhere
     ...(plotRecordings().length >= 2 ? [{ label: t("lyRemoveRecLines"), run: () => {}, items: listRecordings(runs).filter((r) => plotRecordings().includes(r.id))
       .map((r): MenuItem => ({ label: `${r.tag} · ${r.label}`, run: () => actions.removeRecordingFromPlot(plot.id, r.runIds) })) }] : []),
+    // LY4: this plot's lines of one recording as the same signals of another (the tab's right-click: the whole tab)
+    ...(() => { const it = insteadItem([plot]); return it ? [it] : []; })(),
     { label: t("clearPlot"), run: () => actions.clearPlot(plot.id), disabled: !plotHasContent(plot) && !plot.xSignal },
     ...(mode === "3d" ? [{ label: t("g3Remove"), run: () => actions.remove3d(plot.id) }] : []),
     // LY3: an empty plot next to this one (a column / a row more, the others keep their places)
