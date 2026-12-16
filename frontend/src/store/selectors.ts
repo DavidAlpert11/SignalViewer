@@ -100,9 +100,10 @@ export function signalName(runs: RunInfo[], sig: string, withFile = true): strin
 /** A signal as added to a plot. Text signals (states, flight modes) start as a state lane. */
 
 /* ------------------------------------------------------------ file identity (T46) */
-/** The colour and tag of the file a signal (or run id) belongs to; null for derived signals. */
+/** The colour and tag of the recording a signal (or run id) belongs to - a file inside a joined recording shows the
+ *  joined one's (MR: one recording, one colour and one tag); null for derived signals. THE helper for a run's mark. */
 export function fileMark(runs: RunInfo[], sigOrRun: string): { tag: string; color: string } | null {
-  const rid = sigOrRun.split("/")[0];
+  const rid = recordingOf(runs, sigOrRun) ?? sigOrRun.split("/")[0];
   const r = runs.find((x) => x.id === rid);
   if (!r || r.format === "derived" || !r.color) return null;
   return { tag: r.tag ?? "", color: r.color };
@@ -230,6 +231,13 @@ export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean 
 /** A line copied or moved into another plot: its style by recording was the old plot's - the rule there gives it
  *  again (else a line moved into an empty plot would say the plot changed rule). */
 export const carried = (s: PlotSignal): PlotSignal => { const { autoStyle: _a, ...rest } = s; return rest; };
+
+/** The colour rule without its notice - for plots the user did not change (a session opened without one of its files:
+ *  the plot of two recordings with lines of one is coloured by signal again, silently). */
+export function colorLinesQuietly(plot: Plot, runs: RunInfo[], ws: Workspace): void {
+  plot.signals.forEach((s) => freshLines.add(s));
+  colorLines(plot, runs, ws);
+}
 
 /** MR3: how the plot draws a line beyond its own style (UI only): a recording whose colour an earlier recording in
  *  the plot already has (more recordings than colours) is drawn wider or thinner; with *Highlight one recording*, the

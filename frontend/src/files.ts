@@ -4,7 +4,7 @@ import { DATA_EXTS } from "./values";
 import { hasSetting } from "./settings";
 import { isEmptyStart, offerStart } from "./smartStart";
 import { api, type FaultyMessage, type JobInfo, type LoadErrorInfo } from "./api";
-import { actions, useApp } from "./store";
+import { actions, colorLinesQuietly, useApp } from "./store";
 import { clock, forgetNewer } from "./fileTimes";
 import { unsavedParts } from "./unsaved";
 import { knownBase } from "./mapBase";
@@ -373,7 +373,7 @@ export async function openDropped(dropped: File[]) {
 /* ------------------------------------------------------------------ sessions */
 
 import { pickPath } from "./store";
-import type { Workspace } from "./store";
+import type { Plot, Workspace } from "./store";
 import type { MessageStream, RecordingGroup } from "./store/model";
 import { offerGroups } from "./recGroups";
 
@@ -449,12 +449,20 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
       keep.add("derived");
     }
     const ws: Workspace = structuredClone(state.ws);   // the original stays intact for "Locate…"
+    const lost: Plot[] = [];
     for (const tb of ws.tabs) for (const p of tb.plots) {
+      const n = p.signals.length;
       p.signals = p.signals.filter((s) => keep.has(s.sig.split("/")[0]));
+      if (p.signals.length !== n) lost.push(p);
       if (p.xSignal && !keep.has(p.xSignal.split("/")[0])) p.xSignal = null;
     }
+    // MRp: a plot that lost a missing file's lines follows the colour rule for what is left (two recordings -> one:
+    // coloured by signal again; a colour set by hand stays) - silently: nothing was changed by the user. Locate… opens
+    // the saved state again, with its colours.
+    const runsNow = await api.listRuns();
+    for (const p of lost) colorLinesQuietly(p, runsNow, ws);
     if (!ws.tabs.length) return;
-    useApp.setState({ ws, past: [], future: [], runs: await api.listRuns(), ranges: {}, yRanges: {}, selected: null,
+    useApp.setState({ ws, past: [], future: [], runs: runsNow, ranges: {}, yRanges: {}, selected: null,
       dataVersion: useApp.getState().dataVersion + 1 });
     const v = state.view;
     if (v?.ranges && typeof v.ranges === "object") useApp.setState({ ranges: v.ranges });
