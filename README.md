@@ -141,6 +141,9 @@ find what went wrong (a known fault, an engine on a dyno: map, spectrum, spectro
 buses (a serial link, a GPS receiver's NMEA, a CAN bus with its DBC) · reports · many runs in Sweeps.
 [All the examples](https://davidalpert11.github.io/SignalViewer/examples/)
 The packages are not code-signed yet – [what to do the first time](docs/install.md#first-start-windows-and-macos-warnings).
+**Updates:** the app finds a newer version in a folder you choose (e.g. your lab's network share, where the release's
+file is simply copied) and installs it when you say so; looking online too is your choice, off by default
+([updates](docs/install.md#updates)).
 
 ## A tour
 
@@ -380,7 +383,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 <code dir="ltr">pip install signalviewer</code> קורא את כולם; <code dir="ltr">signalviewer-lite</code> הוא הליבה, ותוספות לכל השאר ([התקנה](docs/install.md), באנגלית).
 
-**התקנה:** מ־[השחרור האחרון](https://github.com/DavidAlpert11/SignalViewer/releases/latest) (Windows, Linux, macOS), או <code dir="ltr">pip install signalviewer</code> (Python 3.9 עד 3.15, 64 ביט). **מדריך:** [המדריך למשתמש בעברית](https://davidalpert11.github.io/SignalViewer/GUIDE.he/).
+**התקנה:** מ־[השחרור האחרון](https://github.com/DavidAlpert11/SignalViewer/releases/latest) (Windows, Linux, macOS), או <code dir="ltr">pip install signalviewer</code> (Python 3.9 עד 3.15, 64 ביט). **עדכונים:** האפליקציה מוצאת גרסה חדשה בתיקייה שתבחרו (למשל תיקיית הרשת של המעבדה, שאליה רק מעתיקים את הקובץ של השחרור) ומתקינה אותה כשתאשרו; לחפש גם באינטרנט – רק אם תבחרו, וזה כבוי מראש ([עדכונים](https://davidalpert11.github.io/SignalViewer/GUIDE.he/#updates)). **מדריך:** [המדריך למשתמש בעברית](https://davidalpert11.github.io/SignalViewer/GUIDE.he/).
 
 **תיעוד**
 
