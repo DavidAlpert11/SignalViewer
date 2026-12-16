@@ -9,8 +9,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore.docfields import format_value
+from svcore.palette import TRACE_COLORS, color_by_recording
 
-PALETTE = ["#3D8BFD", "#E8590C", "#2F9E44", "#AE3EC9", "#F08C00", "#0CA678", "#E64980", "#1C7ED6"]
+PALETTE = list(TRACE_COLORS)                     # MR1: the app's palette (svcore/palette.py)
 PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression", "fidelity", "campaign", "comparison")
 UNITS = {"position": "m", "velocity": "m/s", "attitude": "deg"}
 
@@ -766,6 +767,8 @@ class Part:
 
     def plot(self, title: str, signals: List[dict], rng=None, caption: str = "", mode: str = "time", x: Optional[str] = None,
              table: str = "none", ylabel: str = ""):
+        # MR2: lines of two or more recordings in the recording's colour and a style by name, as the app draws them
+        color_by_recording(signals, lambda sid: recording_of(self.store, sid), styles=mode == "time")
         sp = {"title": title, "caption": caption, "mode": mode, "range": rng, "signals": signals}
         if ylabel:                                       # the value axis said outright (two sources of one quantity)
             sp["yLabel"] = ylabel
@@ -806,7 +809,27 @@ class Part:
         self.facts.append({"key": key, "label": self.S["facts"][key], "value": value, "order": order})
 
 
+def recording_of(store, sid: str) -> Optional[Tuple[str, str]]:
+    """MR: the recording a signal belongs to (a joined recording in place of its file) and that recording's colour
+    (store.mark, the app's tag and colour); None for an inline series, a derived signal or an unknown run."""
+    rid = sid.partition("/")[0]
+    runs = getattr(store, "runs", None) or {}
+    if rid == "derived" or rid not in runs or not hasattr(store, "mark"):
+        return None
+    if getattr(store, "groups", None):
+        rid = next((g for g in store.groups_of([rid]) if g in runs), rid)
+    return rid, str(store.mark(rid).get("color") or "")
+
+
+def run_color(store, rid: str, k: int) -> str:
+    """A flight's own colour where a part draws one thing per flight (its track): the recording's, as in the app."""
+    r = recording_of(store, rid + "/")
+    return r[1] if r and r[1] else PALETTE[k % len(PALETTE)]
+
+
 def sig_line(sid: str, label: str, k: int, **kw) -> dict:
+    if "color" in kw:                                    # a colour given with a meaning: the colour rule keeps it (MR1)
+        kw.setdefault("colorSet", True)
     return {"id": sid, "label": label, "color": PALETTE[k % len(PALETTE)], "width": 1.5, "scale": 1, "offset": 0,
             "state": False, "tOffset": 0, **kw}
 

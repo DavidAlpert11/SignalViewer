@@ -9,6 +9,7 @@ import { api, type RunInfo, type SignalInfo } from "./api";
 import { actions, activeTab, signalName, useApp, type StripRow, type Workspace } from "./store";
 import { translate, type TKey } from "./i18n";
 import { listRecordings } from "./recordings";
+import { getPrefValue, setPref } from "./prefs";
 
 export type StripKind = "overview" | "tab";
 /** How a signal can be a state row: text values, a few whole numbers, or not known yet (a wide file is described
@@ -44,6 +45,17 @@ export function overviewRun(runs: RunInfo[]): RunInfo | undefined {
     ?? runs.find((r) => r.id === listRecordings(runs)[0]?.id);
 }
 export function overviewRowsNow(ws: Workspace): StripRow[] { return ws.overviewRows ?? overviewNow.rows; }
+/** MRp: the rows the strip shows by itself before an add - with the strip folded away it has not asked the server
+ *  for the file's phase signal, so it is asked here (the automatic row stays when a row is added). */
+async function overviewBase(ws: Workspace): Promise<StripRow[]> {
+  if (ws.overviewRows || overviewNow.rows.length) return overviewRowsNow(ws);
+  const run = overviewRun(useApp.getState().runs);
+  if (!run) return [];
+  try {
+    const ph = (await api.overview(run.id, [])).phaseSignal;
+    return ph ? [{ kind: "state", name: ph }] : [];
+  } catch { return []; }
+}
 
 /** The runs whose states the tab strip offers: one per recording (a joined recording, not its files again). */
 export function tabStripRuns(runs: RunInfo[]): RunInfo[] {
@@ -99,10 +111,15 @@ export async function addStateRows(strip: StripKind, ids: string[]): Promise<num
   if (ok.length) {
     if (strip === "tab") actions.addTabLanes(ok);
     else {
-      const base = overviewRowsNow(st.ws);
+      const base = await overviewBase(st.ws);
       const add: StripRow[] = ok.map((id) => (id.startsWith(COND) ? { kind: "cond", id: id.slice(COND.length) }
         : { kind: "state", name: id.slice(id.indexOf("/") + 1) }));
-      st.commit((w) => { w.overviewRows = [...base, ...add]; return w; });
+      const keys = new Set(base.map(rowKey));
+      useApp.getState().commit((w) => { w.overviewRows = [...base, ...add.filter((r) => !keys.has(rowKey(r)))]; return w; });
+      if (useApp.getState().ovHidden ?? getPrefValue<boolean>("overviewOff")) {     // the row added is shown: the strip unfolds
+        setPref("overviewOff", false);
+        useApp.setState({ ovHidden: false });
+      }
     }
   }
   const why = whyText(st.lang, { not, gone, have, condTab });

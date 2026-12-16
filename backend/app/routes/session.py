@@ -12,6 +12,7 @@ from app import prefs
 from app.common import AUTOSAVE, atomic_open, fail, log, read_autosave, write_autosave
 from app.routes.export import _check_target
 from app.store import store
+from svcore.palette import TRACE_COLORS
 
 router = APIRouter()
 
@@ -106,7 +107,7 @@ def convert_v2_session(doc: dict) -> dict:
         runs.append({"id": f"r{i}", "path": p, "name": m.get("csv_display_name") or os.path.basename(p),
                      "importSettings": m.get("import_settings") or {}, "timeOffset": m.get("time_offset") or 0})
     settings = doc.get("signal_settings", {})
-    palette = ["#3D8BFD", "#2FBF9F", "#E5677A", "#9B7BFF", "#7CC35A", "#F07B3F", "#4FC3E8", "#D08CE8", "#B8A33A", "#FF8FB1"]
+    palette = TRACE_COLORS                          # MR1: the app's palette
     color_i = [0]
 
     def key(k):

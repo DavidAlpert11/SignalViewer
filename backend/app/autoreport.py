@@ -16,7 +16,8 @@ import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.report_words import WORDS
-from app.reportparts_base import PALETTE, PARTS
+from app.reportparts_base import PALETTE, PARTS, recording_of
+from svcore.palette import color_by_recording
 
 FORMATS = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "pptx": ".pptx", "md": ".md"}   # RP 8: + the HTML deck ("deck", .html) by --format only
 # the parts' own words in what `prepare` says of a reference only the app can fill
@@ -415,6 +416,7 @@ def _plot_item(store, rids: Sequence[str], body: str, opts: Sequence[str], lang:
     lines = [{"id": i, "label": ("%s: %s" % (store.get(i.split("/", 1)[0]).name, i.split("/", 1)[1])) if many else i.split("/", 1)[1],
               "color": PALETTE[k % len(PALETTE)], "width": 1.5, "scale": 1, "offset": 0, "state": bool(store.labels(i)), "tOffset": 0}
              for k, i in enumerate(ids)]
+    color_by_recording(lines, lambda sid: recording_of(store, sid), styles=not xs)     # MR2: as the app colours them
     title = ", ".join(dict.fromkeys(i.split("/", 1)[1] for i in ids))
     plot: Dict[str, Any] = {"title": title, "caption": "", "mode": "xy" if xs else "time", "range": rng, "signals": lines}
     if xs:

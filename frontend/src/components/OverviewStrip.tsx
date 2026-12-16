@@ -140,7 +140,8 @@ export default function OverviewStrip() {
     window.addEventListener("resize", measure);
     return () => { window.clearInterval(id); window.removeEventListener("resize", measure); };
   }, []);
-  const [hidden, setHidden] = useState(!!getPrefValue<boolean>("overviewOff"));
+  const hidden = useApp((s) => s.ovHidden ?? !!getPrefValue<boolean>("overviewOff"));
+  const setHidden = (v: boolean) => { setPref("overviewOff", v); useApp.setState({ ovHidden: v }); };
   const [hintSeen, setHintSeen] = useState(!!getPrefValue<boolean>("ovHintSeen"));
   const used = () => { if (!hintSeen) { setPref("ovHintSeen", true); setHintSeen(true); } };
   const files = runs.filter((r) => r.format !== "derived");
@@ -270,7 +271,7 @@ export default function OverviewStrip() {
   }, [shownLanes]);
 
   if (!files.length) return null;
-  if (hidden) return <button className="ov-show linklike" onClick={() => { setPref("overviewOff", false); setHidden(false); }}>▸ {t("ovShow")}</button>;
+  if (hidden) return <button className="ov-show linklike" onClick={() => setHidden(false)}>▸ {t("ovShow")}</button>;
 
   const setRows = (next: StripRow[]) => useApp.getState().commit((w) => { w.overviewRows = next; return w; });
   // what can be a row: the run's state signals (texts first, then a few whole numbers) and the named conditions
@@ -437,7 +438,7 @@ export default function OverviewStrip() {
         )}
         {hintShown && <span className="ov-hint muted">{t("ovPickHint")}</span>}
         <button className="iconbtn sm ov-add" aria-label={t("ovAdd")} title={t("ovAdd")} onClick={addMenu}>+</button>
-        <button className="iconbtn sm ov-hide" aria-label={t("ovHide")} title={t("ovHide")} onClick={() => { setPref("overviewOff", true); setHidden(true); }}>×</button>
+        <button className="iconbtn sm ov-hide" aria-label={t("ovHide")} title={t("ovHide")} onClick={() => setHidden(true)}>×</button>
       </div>}
       <div className="ov-rows" ref={rowsRef}
         style={align ? { gridTemplateColumns: `${align.lab}px 1fr`, paddingRight: align.end } : undefined}>

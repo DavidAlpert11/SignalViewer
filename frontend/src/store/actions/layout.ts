@@ -1,7 +1,7 @@
 /* Tabs and the plot grid: add / close / move tabs, layout, linked axes, sizes. Through commit. */
 import { translate } from "../../i18n";
 import { MAX_PLOTS, clone, newPlot, newTab, uid, type Plot, type Tab, type Workspace } from "../model";
-import { activeTab, colorLines, plotHasContent, rangeKey } from "../selectors";
+import { activeTab, carried, colorLines, plotHasContent, rangeKey } from "../selectors";
 import { useApp } from "../state";
 import { viewActions } from "./view";
 
@@ -95,7 +95,7 @@ export const layoutActions = {
     st.commit((ws) => {
       const src = findPlotIn(ws, plotId)!, dst = findPlotIn(ws, targetPlotId)!;
       const p = src.tab.plots[src.i], q = dst.tab.plots[dst.i];
-      for (const s of p.signals) if (!q.signals.some((x) => x.sig === s.sig && !!x.state === !!s.state)) q.signals.push(clone(s));
+      for (const s of p.signals) if (!q.signals.some((x) => x.sig === s.sig && !!x.state === !!s.state)) q.signals.push(carried(clone(s)));
       colorLines(q, useApp.getState().runs, ws);      // MR2: lines of another recording - coloured by recording
       if (p.objects?.length) {
         q.objects ??= [];
@@ -212,8 +212,11 @@ export const layoutActions = {
   closeTab(id: string) {
     useApp.getState().commit((ws) => {
       if (ws.tabs.length === 1) {
+        // a fresh tab in its place - the rest of the workspace stays (joined recordings, conditions, the signals'
+        // colours: MRp - closing the last tab split the joined recordings and restarted the colours)
         const t = newTab(1);
-        return { tabs: [t], activeTab: t.id };
+        ws.tabs = [t]; ws.activeTab = t.id;
+        return ws;
       }
       const i = ws.tabs.findIndex((t) => t.id === id);
       ws.tabs.splice(i, 1);

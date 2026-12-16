@@ -128,6 +128,9 @@ def test_compare_with_the_other_run_its_own_column_lined_up_and_remembered(pg):
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 62.5, t2: 63.5 } })")
     pg.click(".inv-wc-new")
     pg.wait_for_function("window.__sv.state().whatChanged.a === 62.5")
+    # here the event is in the light run (its own recording is looked at, nothing to compare it with): back to heavy
+    pg.wait_for_function(f"document.querySelector('.wc-rec') && document.querySelector('.wc-rec').value === '{light}'")
+    pg.select_option(".wc-rec", S(pg, "s.runs.find(r => r.name === 'heavy_payload.csv').id"))
     pg.wait_for_function(f"document.querySelector('.wc-cmp') && document.querySelector('.wc-cmp').value === '{light}'")
     assert pg.input_value(".wc-lineup") == "state"
     pg.locator(".wc-head .iconbtn").click()

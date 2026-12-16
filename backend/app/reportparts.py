@@ -16,7 +16,7 @@ import numpy as np
 
 from svcore import reportparts as rp
 from svcore.verdicts import fmt_row
-from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, pct, _runs, run_label, S,
+from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, S,
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, messages)
 from app import reportparts_verdicts as _rv
@@ -373,7 +373,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
             continue
         name = c["name"] if len(rids) < 2 or ":" in c["name"] else "%s: %s" % (_name(st, rid), c["name"])
         if o.get("map"):                                 # RG8: the tracks together - their facts are said in each flight's section
-            tracks.append({"name": name, "color": PALETTE[len(tracks) % len(PALETTE)], "lat": c["picks"]["lat"]["id"], "lon": c["picks"]["lon"]["id"],
+            tracks.append({"name": name, "color": run_color(st, rid, len(tracks)) if len(rids) > 1 else PALETTE[len(tracks) % len(PALETTE)], "lat": c["picks"]["lat"]["id"], "lon": c["picks"]["lon"]["id"],
                            "alt": c["picks"]["alt"]["id"] if "alt" in c["picks"] else None, "track": None})
             continue
         p.say(S_["tr_intro"].format(o=c["name"], f=_name(st, rid), t0=secs(f["t0"]), t1=secs(f["t1"])))
@@ -399,7 +399,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         if "speed" in f:
             p.fact("speed", fmt(f["speed"]) + ms, 40)
         pk = c["picks"]
-        tracks.append({"name": name, "color": PALETTE[len(tracks) % len(PALETTE)], "lat": pk["lat"]["id"], "lon": pk["lon"]["id"],
+        tracks.append({"name": name, "color": run_color(st, rid, len(tracks)) if len(rids) > 1 else PALETTE[len(tracks) % len(PALETTE)], "lat": pk["lat"]["id"], "lon": pk["lon"]["id"],
                        "alt": pk["alt"]["id"] if "alt" in pk else None, "track": None})
         if o.get("3d") and not o.get("table"):
             _scene3d(p, rid, objs, c, tr, len(rids) > 1)

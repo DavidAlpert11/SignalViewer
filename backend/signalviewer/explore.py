@@ -9,7 +9,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-_COLORS = ["#3d8bfd", "#e5677a", "#2fbf9f", "#9b7bff", "#f07b3f", "#4fc3e8", "#d4a72c", "#8bc34a"]
+from svcore.palette import TRACE_COLORS
+
+_COLORS = list(TRACE_COLORS)     # MR1: the app's palette (svcore/palette.py)
 MAX_LABELS = 20                      # the text values listed per state signal
 
 

@@ -2,7 +2,7 @@
 import { newMapFields } from "../../mapDefaults";
 import { translate } from "../../i18n";
 import { clone, MAX_PLOTS, newPlot, uid, type MapObject, type Plot, type PlotMode, type PlotSignal, type Tab, type Workspace } from "../model";
-import { activeTab, colorLines, emptyPlot, findPlot, fitLayout, forgetObjects, newPlotSignal, placePlot, signalName, tabFullMessage } from "../selectors";
+import { activeTab, carried, colorLines, emptyPlot, findPlot, fitLayout, forgetObjects, newPlotSignal, placePlot, signalName, tabFullMessage } from "../selectors";
 import { useApp } from "../state";
 import { plotSignalUnit } from "../../units";
 import { peersOf } from "../../peers";
@@ -119,7 +119,7 @@ export const plotActions = {
       if (i < 0) return ws;
       if (tab.plots.length >= MAX_PLOTS) { full = true; return ws; }
       const src = moveFrom ? tab.plots.find((p) => p.id === moveFrom)?.signals.find((x) => x.sig === sig) : undefined;
-      const np: Plot = { id: uid("p"), title: "", signals: [src ? { ...src } : newPlotSignal(sig, ws)] };
+      const np: Plot = { id: uid("p"), title: "", signals: [src ? carried(src) : newPlotSignal(sig, ws)] };
       const from = moveFrom ? tab.plots.find((p) => p.id === moveFrom) : undefined;
       if (from) from.signals = from.signals.filter((x) => x.sig !== sig);
       tab.plots.splice(i + 1, 0, np);
@@ -508,7 +508,7 @@ export const plotActions = {
       const src = tab.plots.find((p) => p.id === plotId)?.signals.find((s) => s.sig === sig);
       if (!src) return ws;
       const p = newPlot();
-      p.signals.push({ ...src });
+      p.signals.push(carried(src));
       recolor(ws, p);
       const at = placePlot(tab, p);
       if (at < 0) { full = true; return ws; }
@@ -541,7 +541,7 @@ export const plotActions = {
       if (!copy || src === dst) src.signals = src.signals.filter((s) => s.sig !== sig);
       if (src !== dst && dst.signals.some((s) => s.sig === sig)) return ws;
       const at = beforeSig ? dst.signals.findIndex((s) => s.sig === beforeSig) : -1;
-      if (at >= 0) dst.signals.splice(at, 0, { ...item }); else dst.signals.push({ ...item });
+      if (at >= 0) dst.signals.splice(at, 0, carried(item)); else dst.signals.push(carried(item));
       recolor(ws, src, dst);
       return ws;
     });

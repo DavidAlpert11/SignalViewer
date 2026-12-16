@@ -7,9 +7,7 @@ import { translate } from "./i18n";
 import { findDerived } from "./peers";
 import { wrapFor } from "./similar";
 import { record } from "./investigation";
-import { activeTab, signalName, styledSignal, uid, useApp, type Plot, type Tab } from "./store";
-
-const COLORS = ["#E5677A", "#3D8BFD", "#2FBF9F", "#9B7BFF", "#F07B3F", "#4FC3E8"];
+import { activeTab, colorLines, newPlotSignal, signalName, uid, useApp, type Plot, type Tab } from "./store";
 
 /** The plot's two lines over time (states left out), or null when it has not exactly two. */
 export function twoLines(p: Plot): [string, string] | null {
@@ -79,8 +77,9 @@ export async function errorsOf(plots: Plot[]) {
     return text;
   };
   useApp.getState().commit((ws) => {
-    const plotsOut: Plot[] = made.map((m, i) => ({ id: uid("p"), title: title(m),
-      signals: [styledSignal(m.id, COLORS[i % COLORS.length])] }));
+    // MR1: each error line the colour of its name, as every other line (the one colour rule)
+    const plotsOut: Plot[] = made.map((m) => ({ id: uid("p"), title: title(m), signals: [newPlotSignal(m.id, ws)] }));
+    for (const p of plotsOut) colorLines(p, useApp.getState().runs, ws);
     const tab: Tab = { id: uid("t"), name: translate(L, "pairErrTabName"), rows: plotsOut.length, cols: 1, plots: plotsOut, active: 0, linkX: true };
     ws.tabs.push(tab); ws.activeTab = tab.id;
     return ws;

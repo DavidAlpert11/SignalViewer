@@ -227,6 +227,10 @@ export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean 
   return changed;
 }
 
+/** A line copied or moved into another plot: its style by recording was the old plot's - the rule there gives it
+ *  again (else a line moved into an empty plot would say the plot changed rule). */
+export const carried = (s: PlotSignal): PlotSignal => { const { autoStyle: _a, ...rest } = s; return rest; };
+
 /** MR3: how the plot draws a line beyond its own style (UI only): a recording whose colour an earlier recording in
  *  the plot already has (more recordings than colours) is drawn wider or thinner; with *Highlight one recording*, the
  *  chosen one is drawn wider and the others thin and grey (`grey`). Null: as it is. */

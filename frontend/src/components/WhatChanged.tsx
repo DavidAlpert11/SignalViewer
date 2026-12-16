@@ -7,7 +7,7 @@ import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { record } from "../investigation";
 import { translate, type Lang } from "../i18n";
-import { listRecordings, recordingOf, type Recording } from "../recordings";
+import { listRecordings, recordingOf, signalInRecording, type Recording } from "../recordings";
 import { joinCandidates, joinOffered, type JoinSet } from "../recGroups";
 
 /** MR7: the comparison chosen is kept while the panel stays open - a new span (a new instance) starts with it; closing
@@ -115,8 +115,9 @@ export default function WhatChanged() {
   const request = (): [string[], string[], string | null] | null => {
     if (!rec) return null;
     const sigs = scope === "tab" ? recSigs : scope === "all" ? derivedOf : [];
-    // the event's own signal only when it is in this recording (else the server picks the most unusual)
-    const ev = eventId && eventId.slice(0, eventId.indexOf("/")) === rec.id ? eventId : null;
+    // the event's own signal when it is of this recording - a file's signal named as the joined recording names it
+    // (else the server picks the most unusual)
+    const ev = !eventId ? null : sigs.includes(eventId) ? eventId : signalInRecording(runs, rec.id, eventId);
     return [sigs, scope === "tab" ? [] : [rec.id], ev];
   };
   useEffect(() => {

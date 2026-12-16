@@ -16,6 +16,7 @@ from typing import Dict, List, Optional, Set, Tuple
 import numpy as np
 
 from svcore import memory
+from svcore.palette import TRACE_COLORS
 from svcore.csv_loader import CSVImportSettings, load_csv
 from svcore.mat_loader import MatNeedsExtra, load_mat
 from svcore.derived_units import infer_unit, unit_of
@@ -54,7 +55,7 @@ WIDE = 300          # files with more signals than this skip per-signal work at 
 # the first recording is always the same colour. The same palette as the lines' (frontend store/model.ts TRACE_COLORS):
 # blue, vermilion, green, purple, sky blue, amber, then deeper magenta, green, red and violet - checked for the light
 # and the dark plot and for colour blindness (tools/palette_picture.py draws it). A recording's chosen colour is kept.
-FILE_COLORS = ["#1F6FC5", "#D55E00", "#00936B", "#8E5CD9", "#3C9BD4", "#C98600", "#A03582", "#1C7142", "#BA2604", "#791AF9"]
+FILE_COLORS = list(TRACE_COLORS)                 # svcore/palette.py: the one Python definition
 # T46 / RV10's colours before MR1: an old session's recording in one of them keeps it (restore passes it back as chosen)
 LEGACY_FILE_COLORS = ["#3D8BFD", "#E5677A", "#2FBF9F", "#9B7BFF", "#7CC35A", "#F07B3F", "#4FC3E8", "#D08CE8", "#B8A33A", "#FF8FB1"]
 MAX_TAG = 4

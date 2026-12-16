@@ -9,6 +9,7 @@ import html
 import json
 from typing import Dict, Optional
 
+from svcore.palette import TRACE_COLORS
 from app.report import STRINGS, _limit_text, _note_when, build_html, build_image, plot_data
 
 
@@ -139,7 +140,7 @@ def build_clip_static(store, req: Dict) -> str:
                         col = "" if not r else (";color:#1f8a4c;font-weight:600" if r["pass"] else ";color:#c0392b;font-weight:600")
                         cells += '<td style="%s%s">%s</td>' % (td, col, html.escape(_limit_text(s, S)))
                     sw = '<span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:%s;margin-%s:6px"></span>' % (
-                        html.escape(s["color"] or "#3D8BFD"), end)
+                        html.escape(s["color"] or TRACE_COLORS[0]), end)
                     rows.append('<tr><td style="%s;text-align:%s;direction:%s">%s%s</td>%s</tr>' % (td, start, "rtl" if rtl else "ltr", sw, html.escape(s["label"]), cells))
                 parts.append('<table style="border-collapse:collapse;font-size:12.5px"><thead><tr><th style="%s;text-align:%s;color:#5a6979;'
                              'font-weight:500">%s</th>%s</tr></thead><tbody>%s</tbody></table>' % (td, start, S["signal"], head, "".join(rows)))

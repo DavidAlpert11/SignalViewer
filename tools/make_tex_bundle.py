@@ -61,13 +61,14 @@ def samples(folder, hebrew):
     from app import reportlatex as RL
     from app.store import Store
     from svcore import latex as TX
+    from svcore.palette import TRACE_COLORS
     t = np.arange(4000) * 0.01
     np.savetxt(os.path.join(folder, "f.csv"), np.c_[t, np.sin(t), np.cos(t)], delimiter=",", header="Time,Roll,Pitch", comments="", fmt="%.6f")
     st = Store()
     rid = st.open_file(os.path.join(folder, "f.csv")).id
     plot = {"title": "Roll & Pitch", "caption": "", "mode": "time", "range": None, "signals": [
         {"id": f"{rid}/{n}", "label": n, "color": c, "width": 1.5, "scale": 1, "offset": 0, "state": False, "tOffset": 0}
-        for n, c in (("Roll", "#3D8BFD"), ("Pitch", "#F2A93B"))]}
+        for n, c in (("Roll", TRACE_COLORS[0]), ("Pitch", TRACE_COLORS[1]))]}
     items = [{"kind": "value", "expr": "max(v0)", "sources": [f"{rid}/Roll"], "fmt": ".2f", "src": "max(Roll)"},
              {"kind": "plots", "plots": [plot], "tab": "T"}]
     md = ("# Flight 12 & co\n\nRoll peaked at **⟦0⟧ deg**, *50 % of it* `code` $x_1^2 + \\alpha$ - see [the site](https://x.org).\n\n"

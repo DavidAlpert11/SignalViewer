@@ -22,6 +22,7 @@ from svcore.analysis import fft_display, fft_for, transitions, xy_pair
 from svcore.decimate import decimate_for_view, minmax_decimate
 from svcore.ops import compute_signal_stats
 from svcore.extras import missing
+from svcore.palette import TRACE_COLORS
 
 log = logging.getLogger("signalviewer").getChild(__name__)
 
@@ -143,7 +144,7 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
         if t_off:
             t = np.asarray(t, dtype=np.float64) + t_off
         ys = np.asarray(y, dtype=np.float64) * scale + offset if (scale != 1 or offset != 0) else y
-        sig = {"label": s.get("label") or sid.split("/", 1)[-1], "name": sid.split("/", 1)[-1], "color": s.get("color", "#3D8BFD"),
+        sig = {"label": s.get("label") or sid.split("/", 1)[-1], "name": sid.split("/", 1)[-1], "color": s.get("color", TRACE_COLORS[0]),
                "width": s.get("width", 1.5), "state": bool(s.get("state")), "style": s.get("style"),
                **({"styleAuto": True} if s.get("styleAuto") else {})}
         if s.get("axis") == "right" and mode == "time" and not s.get("state"):
@@ -279,7 +280,7 @@ def _env_data(store, spec: Dict, out: Dict, for_html: bool) -> Dict:
     rng = spec.get("range")
     r = envelope(series, rng[0] if rng else None, rng[1] if rng else None, 2000)
     sigs = spec.get("signals") or []
-    out["envColor"] = (sigs[0].get("color") if sigs else None) or "#3D8BFD"
+    out["envColor"] = (sigs[0].get("color") if sigs else None) or TRACE_COLORS[0]
     if r is None:
         return out
     keys = ("min", "max", "lo", "hi", "median")
@@ -322,7 +323,7 @@ def _spec_data(store, spec: Dict, out: Dict) -> Dict:
     out["spec"] = {"img": r["img"], "extent": [float(r["t"][0]) - cw / 2 + t_off, float(r["t"][-1]) + cw / 2 + t_off,
                                              max(0.0, float(r["f"][0]) - step / 2), float(r["f"][-1]) + step / 2],
                    "db": [r["dbLo"], r["dbHi"]]}
-    out["signals"].append({"label": s.get("label") or s["id"].split("/", 1)[-1], "color": s.get("color", "#3D8BFD"),
+    out["signals"].append({"label": s.get("label") or s["id"].split("/", 1)[-1], "color": s.get("color", TRACE_COLORS[0]),
                            "width": 1.5, "state": False, "stats": {}})
     return out
 
@@ -345,8 +346,8 @@ def _xyz_data(store, spec: Dict, out: Dict) -> Dict:
         sc = [(float(s.get("scale", 1) or 1), float(s.get("offset", 0) or 0)) for s in trio]
         labels = [s.get("label") or s["id"].split("/", 1)[-1] for s in trio]
         out["xyz"].append({"x": r["x"] * sc[0][0] + sc[0][1], "y": r["y"] * sc[1][0] + sc[1][1], "z": r["z"] * sc[2][0] + sc[2][1],
-                           "color": trio[0].get("color", "#3D8BFD"), "labels": labels})
-        out["signals"].append({"label": " / ".join(labels), "color": trio[0].get("color", "#3D8BFD"), "width": 1.5,
+                           "color": trio[0].get("color", TRACE_COLORS[0]), "labels": labels})
+        out["signals"].append({"label": " / ".join(labels), "color": trio[0].get("color", TRACE_COLORS[0]), "width": 1.5,
                                "state": False, "stats": {}})
     return out
 
@@ -369,10 +370,10 @@ def _hist_data(store, spec: Dict, out: Dict) -> Dict:
     except ValueError:
         return out
     out["hist"] = {"edges": h["edges"], "pct": spec.get("histNorm") == "pct",
-                   "series": [{"counts": r["counts"], "n": r["n"], "color": s.get("color", "#3D8BFD"),
+                   "series": [{"counts": r["counts"], "n": r["n"], "color": s.get("color", TRACE_COLORS[0]),
                                "label": s.get("label") or s["id"].split("/", 1)[-1]} for s, r in zip(sigs, h["series"])]}
     for s, r in zip(sigs, h["series"]):
-        out["signals"].append({"label": s.get("label") or s["id"].split("/", 1)[-1], "color": s.get("color", "#3D8BFD"),
+        out["signals"].append({"label": s.get("label") or s["id"].split("/", 1)[-1], "color": s.get("color", TRACE_COLORS[0]),
                                "width": 1.5, "state": False, "stats": {"mean": _f(r["mean"]), "std": _f(r["std"]), "samples": r["n"]}})
     return out
 
@@ -398,7 +399,7 @@ def _contour_data(store, spec: Dict, out: Dict) -> Dict:
         return out
     labels = [s.get("label") or s["id"].split("/", 1)[-1] for s in trio]
     out["contour"] = {**g, "labels": labels, "levels": int(spec.get("contourLevels") or 10)}
-    out["signals"].append({"label": " / ".join(labels), "color": trio[2].get("color", "#3D8BFD"), "width": 1.5,
+    out["signals"].append({"label": " / ".join(labels), "color": trio[2].get("color", TRACE_COLORS[0]), "width": 1.5,
                            "state": False, "stats": {}})
     return out
 
@@ -1046,7 +1047,7 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
     if mode == "env":
         e = pdata.get("env")
         if e is not None:
-            c = pdata.get("envColor") or "#3D8BFD"
+            c = pdata.get("envColor") or TRACE_COLORS[0]
             ax.fill_between(e["t"], e["min"], e["max"], color=c, alpha=0.15, linewidth=0)
             ax.fill_between(e["t"], e["lo"], e["hi"], color=c, alpha=0.35, linewidth=0)
             ax.plot(e["t"], e["median"], color=c, linewidth=1.4)

@@ -467,8 +467,8 @@ def _many_signals(pg, app, n=30):
     open_api(pg, app, "copter_flight.bin")
     pg.evaluate("""(n) => { const st = window.__sv.state(); const r = st.runs[0];
       const ids = r.signals.map((x) => x.id).filter((id) => /[/](ATT|RATE|IMU|VIBE|CTUN|RCOU)/.test(id)).slice(0, n);
-      const pal = ['#3D8BFD','#F07B3F','#2FBF9F','#E5677A','#9B7BFF','#B8A33A','#4FC3E8','#D08CE8','#7CC35A','#FF8FB1'];
-      st.commit((ws) => { ws.tabs[0].plots[0].signals = ids.map((id, i) => ({ sig: id, color: pal[i % 10], width: 1.5, scale: 1, offset: 0 })); return ws; }); }""", n)
+      const pal = ['#1F6FC5','#D55E00','#00936B','#8E5CD9','#3C9BD4','#C98600','#A03582','#1C7142','#BA2604','#791AF9'];   // the app's TRACE_COLORS
+      st.commit((ws) => { ws.tabs[0].plots[0].signals = ids.map((id, i) => ({ sig: id, color: pal[i % 10], width: 2, scale: 1, offset: 0 })); return ws; }); }""", n)
     pg.wait_for_selector(".legend-side .lrow"); pg.wait_for_timeout(1200)
 
 
