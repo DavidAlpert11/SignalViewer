@@ -21,6 +21,7 @@ import { navInputs } from "./autoEvents";
 import { CHAIN_WORDS, GUIDANCE_WORDS } from "./naming";
 import { effortNames, ENVELOPE_MIN_RUNS, sharedNames } from "./templates";
 import { BYTE_COL } from "./messages";
+import { plotPairsAsked } from "./whichRecordings";
 
 export type FindId = "gnc" | "pairs" | "objects" | "truthnav" | "navcheck" | "angles" | "states" | "copies" | "effort" | "bytes" | "envelope";
 export interface Find {
@@ -450,7 +451,8 @@ function showStates(ids: string[], name: string) {
   } else actions.plotSignalsInNewTab(ids, name);
 }
 
-async function template(id: string) { if (!(await openTemplateNow(id))) openTemplates(id); }
+/** A template from a file's finds: MR8 - that file's recording is preselected when several are open. */
+async function template(id: string, runId?: string) { if (!(await openTemplateNow(id, runId))) openTemplates(id); }
 
 /** Do what the find offers, on this file. */
 export async function runFind(id: FindId, run: RunInfo) {
@@ -459,7 +461,7 @@ export async function runFind(id: FindId, run: RunInfo) {
   try {
     if (id === "gnc") await endToEnd(run);
     else if (id === "pairs") {
-      actions.plotSetpointPairs(run.id);
+      await plotPairsAsked(run.id);         // MR8: several recordings with pairs - on which ones, how
       // N4: where they do not go together - in the events (] / [ step to them, the Log panel lists them)
       void import("./autoEvents").then(({ autoEventsOf }) => autoEventsOf(run.id)).then((all) => {
         const evs = all.filter((e) => e.kind === "tracking" && e.level === "warning");
@@ -475,7 +477,7 @@ export async function runFind(id: FindId, run: RunInfo) {
       const sets = copySets(run.signals);
       actions.plotTabs([{ name: translate(L, "fndCopiesTab"), plots: sets.flatMap((c) => c.fields.map((f) => ({ title: `${c.base} · ${f.field}`, ids: f.ids }))).slice(0, 24) }]);
     }
-    else if (id === "effort") await template("bi-effort");
+    else if (id === "effort") await template("bi-effort", run.id);
     else if (id === "envelope") await template("bi-envelope");
     else if (id === "bytes") useApp.setState({ panel: "messages", msgFocus: { ids: byteColumns(run) } });
   } catch (e) { st.toast({ kind: "error", text: String((e as Error).message) }); }

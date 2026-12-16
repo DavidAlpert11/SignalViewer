@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { announceOpened, applyTemplate, defaultTabIdx, expand, tx } from "../templates";
 import { useEscape } from "./Overlays";
+import type { RecordingChoice } from "../whichRecordings";
 
 /** U1: a template's tabs with a checkbox each, All / None, and its default tabs marked - the
  *  library's details and the "which tabs?" dialog show the same list. */
@@ -45,10 +46,10 @@ export default function TabChoiceDialog() {
   const close = () => useApp.setState({ tabChoice: null });
   useEscape(close, !!d);
   if (!d) return null;
-  return <Body key={d.tpl.id} tpl={d.tpl} all={d.all} bind={d.bind} close={close} />;
+  return <Body key={d.tpl.id} tpl={d.tpl} all={d.all} bind={d.bind} on={d.on} close={close} />;
 }
 
-function Body({ tpl, all, bind, close }: { tpl: Template; all: Template[]; bind: Record<string, string>; close: () => void }) {
+function Body({ tpl, all, bind, on, close }: { tpl: Template; all: Template[]; bind: Record<string, string>; on?: RecordingChoice; close: () => void }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const tabs = useMemo(() => expand(tpl, all).tabs, [tpl, all]);
@@ -57,7 +58,7 @@ function Body({ tpl, all, bind, close }: { tpl: Template; all: Template[]; bind:
   const open = async () => {
     setBusy(true);
     try {
-      const res = await applyTemplate(tpl, all, bind, tabs.map((_x, i) => i).filter((i) => chosen.has(i)));
+      const res = await applyTemplate(tpl, all, bind, tabs.map((_x, i) => i).filter((i) => chosen.has(i)), on ? { on } : {});
       if (res.tabs) useApp.setState({ startCard: null });
       announceOpened(tpl, res, true);
       close();

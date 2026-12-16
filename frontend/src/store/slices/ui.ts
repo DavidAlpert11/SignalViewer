@@ -190,7 +190,9 @@ export interface UiSlice {
   /** U1: the "which tabs?" dialog (UI only) */
   /** Review C4: the plot Compare's row clicks flip through (made by the first click; never the user's other plots) */
   comparePlot: string | null;
-  tabChoice: { tpl: import("../../api").Template; all: import("../../api").Template[]; bind: Record<string, string> } | null;
+  tabChoice: { tpl: import("../../api").Template; all: import("../../api").Template[]; bind: Record<string, string>;
+    /** MR8: the recordings chosen before (whichRecordings.ts) - the tabs open on them */
+    on?: import("../../whichRecordings").RecordingChoice } | null;
   /** F24: each plot's room left / right of its plot area (px), so a column of plots shares one -
    *  the time axes line up. Reported by the charts; UI only. */
   gutters: Record<string, [number, number]>;
@@ -198,6 +200,10 @@ export interface UiSlice {
   xViews: Record<string, [number, number]>;
   /** U3: the state signals the overview strip shows as rows (ids): the tab band does not repeat them. UI only. */
   stripLanes: string[];
+  /** MR8 (W7): the *On which recordings?* dialog, open (whichRecordings.ts askRecordings). UI only. */
+  whichRec: { preselect?: string; candidates: string[] } | null;
+  /** MR8: the last answer to it, offered first for the rest of the app's session. UI only. */
+  whichRecLast: import("../../whichRecordings").RecordingChoice | null;
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -326,6 +332,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   gutters: {},
   xViews: {},
   stripLanes: [],
+  whichRec: null,
+  whichRecLast: null,
 
   set: (p) => set(p),
   toast: (t) => {

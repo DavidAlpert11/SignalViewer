@@ -1,7 +1,7 @@
 import { setpointPairs } from "./desired";
 import { preloadMap } from "./mapPreload";
 import { api, type RunInfo, type Template, type TplObject, type TplObjectRole, type TplPlot, type TplSlot, type TplTab } from "./api";
-import { activeTab, colorAllocator, colorByFile, fileLabel, fileMark, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type Tab } from "./store";
+import { activeTab, colorAllocator, colorLines, fileLabel, fileMark, newPlotSignal, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type Tab } from "./store";
 import { translate } from "./i18n";
 import { detectObjects, type Candidate } from "./objectDetect";
 import { addedSummary } from "./objectAdd";
@@ -9,6 +9,8 @@ import { trackOfClass } from "./mapObjects";
 import { mergeProfile, profileOf } from "./store/actions/profile";   // D14
 import { usedAssets } from "./reportPaste";
 import { applyTemplateDecodings, decodingOf } from "./messages";
+import { listRecordings } from "./recordings";
+import { recordingTag, type RecordingChoice } from "./whichRecordings";
 
 const OBJ_ROLES: TplObjectRole[] = ["lat", "lon", "alt", "yaw", "pitch", "roll", "qw", "qx", "qy", "qz"];
 
@@ -294,10 +296,12 @@ function pairsOf(run: RunInfo): { setpoint: string; measured: string }[] {
   return setpointPairs(run.signals.filter((s) => !s.labels).map((s) => s.id));
 }
 const pairsFit = (runs: RunInfo[]) => (dataRuns(runs).some((r) => pairsOf(r).length > 0) ? 1 : 0);
-function pairsTabs(run: RunInfo | undefined, slot: string, lang: "en" | "he"): TplTab[] {
-  if (!run) return [];
+/** The names of several runs, each once, in the order they come (MR8: one tab over several recordings). */
+const union = (lists: string[][]) => Array.from(new Set(lists.flat()));
+function pairsTabs(runs: RunInfo[], slot: string, lang: "en" | "he"): TplTab[] {
   const bare = (id: string) => id.slice(id.indexOf("/") + 1);
-  const pairs = pairsOf(run);
+  const seen = new Set<string>();
+  const pairs = runs.flatMap(pairsOf).filter((p) => { const k = `${bare(p.setpoint)}|${bare(p.measured)}`; if (seen.has(k)) return false; seen.add(k); return true; });
   const tabs: TplTab[] = [];
   for (let i = 0; i < Math.min(pairs.length, PER_TAB * 6); i += PER_TAB) {
     const part = pairs.slice(i, i + PER_TAB);
@@ -338,10 +342,9 @@ function onePerPlot(names: string[], slot: string, tabName: string, mode: TplPlo
   return tabs;
 }
 
-function quickLookTabs(run: RunInfo | undefined, slot: string, lang: "en" | "he"): TplTab[] {
-  if (!run) return [];
-  const lines = run.signals.filter((s) => !s.labels).map((s) => s.name);
-  const states = run.signals.filter((s) => s.labels).map((s) => s.name).slice(0, 2);
+function quickLookTabs(runs: RunInfo[], slot: string, lang: "en" | "he"): TplTab[] {
+  const lines = union(runs.map((run) => run.signals.filter((s) => !s.labels).map((s) => s.name)));
+  const states = union(runs.map((run) => run.signals.filter((s) => s.labels).map((s) => s.name))).slice(0, 2);
   const tabs: TplTab[] = [];
   for (let i = 0; i < Math.min(lines.length, PER_TAB * 12); i += PER_TAB) {
     const part = lines.slice(i, i + PER_TAB);
@@ -384,76 +387,127 @@ function tabIdxByName(tabs: { name: string }[], names: string[]): number[] {
   return tabs.flatMap((x, i) => { const k = left.indexOf(x.name); if (k < 0) return []; left.splice(k, 1); return [i]; });
 }
 
+/** MR8: one resolve of a template - legacy (the binding as given), one recording (a tab for each), or several
+ *  recordings in one tab (`files`: their ids; the slots bound to every file, the lines of the others left out). */
+interface Pass { bind: Record<string, string>; files: string[] | null; suffix: string }
+
+/** The template's slots (its own, its parts', its generators') - the slots a recording choice binds. */
+function slotIds(e: Expanded): string[] {
+  return Array.from(new Set([...e.slots.map((s) => s.id), ...e.generators.map((g) => g.slots[0]?.id).filter((x): x is string => !!x)]));
+}
+
+/** MR8: the recordings a template can be asked about (ids of listRecordings), or null when it is not asked at all:
+ *  several file slots (each its own file - the library's slot matching) and the generators that take every file by
+ *  themselves (Compare, the envelope). `counts`: how many of the slot's names each run has (api.bindTemplate). */
+export function askableRecordings(t: Template, all: Template[], runs: RunInfo[], counts?: Record<string, number>): string[] | null {
+  const e = expand(t, all);
+  if (slotIds(e).length !== 1 || e.generators.some((g) => g.generator === "compare" || g.generator === "envelope")) return null;
+  const fitsRun = (run: RunInfo) => (e.tabs.length > 0 && (counts?.[run.id] ?? 0) > 0) || e.generators.some((g) =>
+    g.generator === "pairs" ? pairsOf(run).length > 0 : g.generator === "effort" ? effortNames(run).length > 0
+      : g.generator === "objects" ? detectObjects(run).candidates.some((c) => c.pos === "lla") : run.signals.some((x) => !x.labels));
+  return listRecordings(runs).filter((rec) => { const run = runs.find((x) => x.id === rec.id); return !!run && fitsRun(run); }).map((rec) => rec.id);
+}
+
 /** Open a template's tabs (or only those chosen, by index into the expanded tabs) with these files:
  *  the backend resolves the names to signal ids, this turns the result into workspace tabs.
  *  U1: the tabs NOT chosen are remembered in `ws.moreTabs` ("+N more"), in the same Undo step;
  *  `opts.rest` (opening from "+N more") gives what is left instead, and skips the generators'
- *  tabs (opened the first time already). */
+ *  tabs (opened the first time already). MR8: `opts.on` - the recordings chosen (*On which recordings?*): a tab for
+ *  each (*Attitude · A*, *Attitude · B*) or every recording's lines together in one tab; one Undo step either way. */
 export async function applyTemplate(t: Template, all: Template[], bind: Record<string, string>, chosen?: number[],
-  opts: { rest?: string[] } = {}): Promise<ApplyResult> {
+  opts: { rest?: string[]; on?: RecordingChoice } = {}): Promise<ApplyResult> {
   const st = useApp.getState();
   const L = st.lang;
   const e = expand(t, all);
   const rest = opts.rest ?? (chosen ? e.tabs.filter((_x, i) => !chosen.includes(i)).map((x) => x.name) : []);
-  const extraTabs: TplTab[] = [];
+  const on = opts.on?.recordings.length ? opts.on : null;
+  const recs = listRecordings(st.runs);
+  const slotsTo = (v: string) => Object.fromEntries(slotIds(e).map((id) => [id, v]));
+  const passes: Pass[] = !on ? [{ bind, files: null, suffix: "" }]
+    : on.layout === "tabs" || on.recordings.length === 1
+      ? on.recordings.map((id) => ({ bind: { ...bind, ...slotsTo(id) }, files: [id],
+        suffix: on.recordings.length > 1 ? ` · ${recordingTag(recs.find((x) => x.id === id))}` : "" }))
+      : [{ bind: { ...bind, ...slotsTo(ALL) }, files: on.recordings, suffix: "" }];
   const found: Candidate[] = [];
-  const rbind = { ...bind };          // + a slot per file of an objects generator bound to every file
-  for (const g of opts.rest ? [] : e.generators) {
-    const slot = g.slots[0].id;
-    if (g.generator === "objects") {
-      // RV5: bound to every file - each file its own slot, so each object reads its own file's signals
-      const files = bind[slot] === "*all" ? dataRuns(st.runs).map((run) => ({ run, slot: `${slot}:${run.id}` }))
-        : st.runs.filter((r) => r.id === bind[slot]).map((run) => ({ run, slot }));
-      for (const f of files) rbind[f.slot] = f.run.id;
-      extraTabs.push(...objectTabs(files, L, found));
-      continue;
+  const done: { pass: Pass; rbind: Record<string, string>; r: Awaited<ReturnType<typeof api.resolveTemplate>> }[] = [];
+  for (const pass of passes) {
+    const pb = pass.bind;
+    const extraTabs: TplTab[] = [];
+    const rbind = { ...pb };          // + a slot per file of an objects generator bound to every file
+    // the runs a generator reads: the recordings of this pass, else the one file its slot was given
+    const runsFor = (slot: string): RunInfo[] => pass.files ? pass.files.map((id) => st.runs.find((r) => r.id === id)).filter((r): r is RunInfo => !!r)
+      : st.runs.filter((r) => r.id === pb[slot]);
+    for (const g of opts.rest ? [] : e.generators) {
+      const slot = g.slots[0].id;
+      if (g.generator === "objects") {
+        // RV5: bound to every file - each file its own slot, so each object reads its own file's signals
+        const files = !pass.files && pb[slot] === ALL ? dataRuns(st.runs).map((run) => ({ run, slot: `${slot}:${run.id}` }))
+          : runsFor(slot).map((run, _i, rs) => ({ run, slot: rs.length > 1 ? `${slot}:${run.id}` : slot }));
+        for (const f of files) rbind[f.slot] = f.run.id;
+        extraTabs.push(...objectTabs(files, L, found));
+        continue;
+      }
+      const rs = runsFor(slot);
+      extraTabs.push(...(g.generator === "quicklook" ? quickLookTabs(rs, slot, L)
+        : g.generator === "pairs" ? pairsTabs(rs, slot, L)
+        : g.generator === "effort" ? onePerPlot(union(rs.map(effortNames)), slot, translate(L, "tplEffortTab"), "time", 6)
+        : g.generator === "spectrum" ? onePerPlot(union(rs.map((run) => run.signals.filter((x) => !x.labels).map((x) => x.name))), slot, translate(L, "tplSpectrumTab"), "fft", 6)
+        : g.generator === "envelope" ? onePerPlot(sharedNames(st.runs, ENVELOPE_MIN_RUNS), slot, translate(L, "tplEnvelopeTab"), "env", 10)
+        : compareTabs(st.runs, slot, L)));
     }
-    extraTabs.push(...(g.generator === "quicklook" ? quickLookTabs(st.runs.find((r) => r.id === bind[slot]), slot, L)
-      : g.generator === "pairs" ? pairsTabs(st.runs.find((r) => r.id === bind[slot]), slot, L)
-      : g.generator === "effort" ? onePerPlot(effortNames(st.runs.find((r) => r.id === bind[slot])), slot, translate(L, "tplEffortTab"), "time", 6)
-      : g.generator === "spectrum" ? onePerPlot((st.runs.find((r) => r.id === bind[slot])?.signals ?? []).filter((x) => !x.labels).map((x) => x.name), slot, translate(L, "tplSpectrumTab"), "fft", 6)
-      : g.generator === "envelope" ? onePerPlot(sharedNames(st.runs, ENVELOPE_MIN_RUNS), slot, translate(L, "tplEnvelopeTab"), "env", 10)
-      : compareTabs(st.runs, slot, L)));
+    // UR18: a map among the tabs - its code is fetched now, while the server resolves the names, not once it is drawn
+    if (extraTabs.some((x) => x.plots.some((p) => p.mode === "geo")) || e.tabs.some((x) => x.plots.some((p) => p.mode === "geo"))) preloadMap();
+    done.push({ pass, rbind, r: await api.resolveTemplate(t, all, rbind, chosen ?? null, extraTabs) });
   }
-  // UR18: a map among the tabs - its code is fetched now, while the server resolves the names, not once it is drawn
-  if (extraTabs.some((x) => x.plots.some((p) => p.mode === "geo")) || expand(t, all).tabs.some((x) => x.plots.some((p) => p.mode === "geo"))) preloadMap();
-  const r = await api.resolveTemplate(t, all, rbind, chosen ?? null, extraTabs);
-  const res: ApplyResult = { tabs: 0, plots: 0, dropped: r.dropped, missing: r.missing, conditions: 0, ...(found.length ? { objects: found } : {}) };
+  const res: ApplyResult = { tabs: 0, plots: 0, dropped: Array.from(new Set(done.flatMap((d) => d.r.dropped))),
+    missing: Array.from(new Set(done.flatMap((d) => d.r.missing))), conditions: 0, ...(found.length ? { objects: found } : {}) };
   let firstNew: string | null = null;
   st.commit((ws) => {
-    const color = colorAllocator(ws);   // F13: one allocator for the whole apply
+    const objColor = colorAllocator(ws);   // map objects are outside the lines' colour rule (contracts §2)
     // the workspace is just the empty starting tab: the template's tabs replace it
     const emptyStart = ws.tabs.length === 1 && ws.tabs[0].plots.every((p) => !p.signals.length && !p.objects?.length);
     const before = ws.tabs.length;
-    for (const rt of r.tabs) {
-      const plots: Plot[] = rt.plots.map((rp) => {
-        const plot: Plot = {
-          // a built-in template's plot titles in the app's language ("Map" -> מפה); a user's own stay as typed
-          id: uid("p"), title: t.builtin ? tx(rp.title) : rp.title, mode: (rp.mode as Plot["mode"]) ?? "time", xyAlign: rp.xyAlign as Plot["xyAlign"],
-          fftWindow: rp.fftWindow as Plot["fftWindow"], fftMethod: rp.fftMethod as Plot["fftMethod"], fftLog: rp.fftLog, fftFilters: rp.fftFilters, specN: rp.specN,
-          caption: rp.caption, ylim: rp.ylim ?? null, ...(rp.xSignal ? { xSignal: rp.xSignal } : {}),
-          ...(rp.tail !== undefined ? { tail: rp.tail } : {}), ...(rp.tailGhost ? { tailGhost: true } : {}),
-          ...(rp.attAz !== undefined ? { attAz: rp.attAz } : {}), ...(rp.attEl !== undefined ? { attEl: rp.attEl } : {}), ...(rp.attRelative ? { attRelative: true } : {}),
-          ...ownSettings(rp), ...(rp.fftOrders ? { fftOrders: rp.fftOrders } : {}),
-          signals: rp.signals.map((s) => ({ sig: s.sig, color: s.color ?? color(), width: s.width ?? 1.5, scale: s.scale ?? 1,
-            offset: s.offset ?? 0, state: s.state ?? undefined, tOffset: s.tOffset ?? undefined, label: s.label ?? undefined,
-            ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
-          ...(rp.objects?.length ? { objects: rp.objects.map((o): MapObject => ({ ...o, id: uid("o"), kind: (o.kind as ObjectKind) ?? "aircraft",
-            color: o.color ?? color(), angleUnit: o.angleUnit as MapObject["angleUnit"], altRef: o.altRef as MapObject["altRef"] })) } : {}),
-        };
-        // FR4: the same signal from several files in one plot (Compare tabs, a template over several files, the
-        // sim-against-flight demo): each line its FILE's colour - the one rule (colorByFile, also used when a signal
-        // joins its namesake). A colour the template itself gives is kept.
-        const given = new Set(rp.signals.filter((s) => s.color).map((s) => s.sig));
-        colorByFile(plot, st.runs, false, (s) => given.has(s.sig));
-        return plot;
-      });
-      const tab: Tab = { id: uid("t"), name: t.builtin ? tx(rt.name, st.lang) : rt.name /* T51 */, rows: rt.rows, cols: rt.cols, rowSizes: rt.rowSizes ?? undefined,
-        colSizes: rt.colSizes ?? undefined, plots, active: 0, linkX: rt.linkX ?? true, linkY: rt.linkY ?? undefined,
-        ...(rt.sharedStates?.length ? { sharedStates: rt.sharedStates } : {}) };
-      ws.tabs.push(tab);
-      firstNew ??= tab.id;
-      res.tabs++; res.plots += plots.length;
+    for (const { pass, r } of done) {
+      // together: the slots were bound to every open file - keep the chosen recordings' own lines (a joined
+      // recording's: its group run's, not its files' again)
+      const keep = (sig: string | null | undefined) => !sig || !pass.files || pass.files.length < 2 || pass.files.includes(runOf(sig));
+      const nameIn = (sig: string) => (pass.files ?? []).map((rid) => `${rid}/${nameOf(sig)}`).find((id) => st.runs.find((x) => x.id === runOf(id))?.signals.some((x) => x.id === id));
+      for (const rt of r.tabs) {
+        const plots: Plot[] = rt.plots.map((rp) => {
+          const sigs = rp.signals.filter((s) => keep(s.sig));
+          const objs = (rp.objects ?? []).filter((o) => keep(o.lat));
+          if (!sigs.length && !objs.length && (rp.signals.length || rp.objects?.length)) return null;
+          const xSignal = rp.xSignal ? (keep(rp.xSignal) ? rp.xSignal : nameIn(rp.xSignal) ?? rp.xSignal) : null;
+          const plot: Plot = {
+            // a built-in template's plot titles in the app's language ("Map" -> מפה); a user's own stay as typed
+            id: uid("p"), title: t.builtin ? tx(rp.title) : rp.title, mode: (rp.mode as Plot["mode"]) ?? "time", xyAlign: rp.xyAlign as Plot["xyAlign"],
+            fftWindow: rp.fftWindow as Plot["fftWindow"], fftMethod: rp.fftMethod as Plot["fftMethod"], fftLog: rp.fftLog, fftFilters: rp.fftFilters, specN: rp.specN,
+            caption: rp.caption, ylim: rp.ylim ?? null, ...(xSignal ? { xSignal } : {}),
+            ...(rp.tail !== undefined ? { tail: rp.tail } : {}), ...(rp.tailGhost ? { tailGhost: true } : {}),
+            ...(rp.attAz !== undefined ? { attAz: rp.attAz } : {}), ...(rp.attEl !== undefined ? { attEl: rp.attEl } : {}), ...(rp.attRelative ? { attRelative: true } : {}),
+            ...ownSettings(rp), ...(rp.fftOrders ? { fftOrders: rp.fftOrders } : {}),
+            // MR1 / MR2: a colour the template gives is chosen (kept); the others come from the one colour rule below
+            signals: sigs.map((s) => ({ sig: s.sig, color: s.color ?? newPlotSignal(s.sig, ws).color, width: s.width ?? 1.5, scale: s.scale ?? 1,
+              offset: s.offset ?? 0, state: s.state ?? undefined, tOffset: s.tOffset ?? undefined, label: s.label ?? undefined,
+              ...(s.color ? { colorSet: true } : {}),
+              ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
+            ...(objs.length ? { objects: objs.map((o): MapObject => ({ ...o, id: uid("o"), kind: (o.kind as ObjectKind) ?? "aircraft",
+              color: o.color ?? objColor(), angleUnit: o.angleUnit as MapObject["angleUnit"], altRef: o.altRef as MapObject["altRef"] })) } : {}),
+          };
+          // the one colour rule (contracts §2): one recording - by name; two or more - by recording, a style per name
+          colorLines(plot, st.runs, ws);
+          return plot;
+        }).filter((p): p is Plot => !!p);
+        if (!plots.length) continue;
+        const lanes = (rt.sharedStates ?? []).filter(keep);
+        const tab: Tab = { id: uid("t"), name: (t.builtin ? tx(rt.name, st.lang) : rt.name /* T51 */) + pass.suffix, rows: rt.rows, cols: rt.cols, rowSizes: rt.rowSizes ?? undefined,
+          colSizes: rt.colSizes ?? undefined, plots, active: 0, linkX: rt.linkX ?? true, linkY: rt.linkY ?? undefined,
+          ...(lanes.length ? { sharedStates: lanes } : {}) };
+        if (plots.length < rt.plots.length && tab.rows * tab.cols > plots.length && tab.cols === 1) tab.rows = plots.length;
+        ws.tabs.push(tab);
+        firstNew ??= tab.id;
+        res.tabs++; res.plots += plots.length;
+      }
     }
     if (firstNew) {
       ws.activeTab = firstNew;
@@ -473,15 +527,14 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     if (!opts.rest) {
       const first = e.slots[0]?.id;
       for (const g of withIncluded.flatMap((x) => x.groups ?? [])) {
-        const ids = g.signals.map((s) => {
-          const rid = rbind[s.slot ?? first ?? ""];
-          const run = st.runs.find((r) => r.id === rid);
-          return run?.signals.some((x) => x.name === s.name) ? `${rid}/${s.name}` : null;
-        }).filter((x): x is string => !!x);
+        const ids = done.flatMap(({ pass, rbind }) => g.signals.flatMap((s) => {
+          const rids = pass.files && pass.files.length > 1 ? pass.files : [rbind[s.slot ?? first ?? ""]];
+          return rids.map((rid) => st.runs.find((r) => r.id === rid)?.signals.some((x) => x.name === s.name) ? `${rid}/${s.name}` : null);
+        })).filter((x): x is string => !!x);
         if (!ids.length) continue;
         const gs = ws.sigGroups ?? [];
         const same = gs.find((x) => x.name === g.name);
-        ws.sigGroups = same ? gs.map((x) => (x === same ? { ...x, sigs: Array.from(new Set([...x.sigs, ...ids])) } : x)) : [...gs, { name: g.name, sigs: ids }];
+        ws.sigGroups = same ? gs.map((x) => (x === same ? { ...x, sigs: Array.from(new Set([...x.sigs, ...ids])) } : x)) : [...gs, { name: g.name, sigs: Array.from(new Set(ids)) }];
       }
     }
     // P7: its places not in the session yet (the same name at the same position is the same place)
@@ -491,19 +544,22 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     if (addP.length) ws.places = [...(ws.places ?? []), ...addP];
     // U1: one "+N more" per template - opening it again replaces what was left the time before
     const more = (ws.moreTabs ?? []).filter((m) => m.tpl !== t.id);
-    if (rest.length) more.push({ tpl: t.id, name: t.name, ...(t.builtin ? { builtin: true } : {}), bind: { ...bind }, tabs: rest });
+    if (rest.length) more.push({ tpl: t.id, name: t.name, ...(t.builtin ? { builtin: true } : {}), bind: { ...bind }, tabs: rest, ...(on ? { on: { ...on } } : {}) });
     if (more.length || ws.moreTabs) ws.moreTabs = more;
     return ws;
   });
   // FI 15: its message streams decoded on the files bound (their recordings made, each stream one Undo step)
   const decs = opts.rest ? [] : [t, ...(t.includes ?? []).map((id) => all.find((x) => x.id === id))].flatMap((x) => x?.decodings ?? []);
-  if (decs.length) await applyTemplateDecodings(decs, bind);
+  if (decs.length) {
+    for (const b of on ? on.recordings.map((id) => ({ ...bind, ...slotsTo(id) })) : [bind]) await applyTemplateDecodings(decs, b);
+  }
   return res;
 }
 
 /** U1: is a "+N more" still usable - every file its slots were given is open? */
 export function moreUsable(m: MoreTabs, runs: RunInfo[]): boolean {
-  return Object.values(m.bind).every((r) => !r || r === ALL || runs.some((x) => x.id === r));
+  return Object.values(m.bind).every((r) => !r || r === ALL || runs.some((x) => x.id === r))
+    && (m.on?.recordings ?? []).every((r) => runs.some((x) => x.id === r));
 }
 
 /** U1: open some (or all) of the tabs a template left out ("+N more from <template>"). */
@@ -521,7 +577,7 @@ export async function openMoreTabs(m: MoreTabs, names: string[]): Promise<ApplyR
     // names no longer in the template (edited since) are dropped from the offer
     const rest = left.filter((n) => e.tabs.some((x) => x.name === n));
     if (!chosen.length) { forgetMore(m.tpl); return null; }
-    const res = await applyTemplate(t, all, m.bind, chosen, { rest });
+    const res = await applyTemplate(t, all, m.bind, chosen, { rest, ...(m.on ? { on: m.on } : {}) });
     announceOpened(t, res);
     return res;
   } catch (err) {

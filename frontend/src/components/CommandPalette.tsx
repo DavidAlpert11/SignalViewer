@@ -21,6 +21,7 @@ import { addToReport } from "../reportDoc";
 import { getPrefValue, setPref } from "../prefs";
 import { CAPABILITIES, capKey } from "../capabilities";
 import { togglePresenter } from "../presenter";
+import { plotPairsAsked } from "../whichRecordings";
 
 const AREA_ICON: Record<NonNullable<AreaCommand["icon"]>, React.ReactNode> = {
   undo: <Icon.Undo />, redo: <Icon.Redo />, open: <Icon.Open />, save: <Icon.Save />, report: <Icon.Report />,
@@ -214,7 +215,7 @@ export default function CommandPalette() {
       { id: "link", label: t("linkX"), group: t("plot"), icon: <Icon.Link />, run: actions.toggleLinkX },
       { id: "linky", label: t("linkY"), group: t("plot"), icon: <Icon.Link />, run: actions.toggleLinkY },
       { id: "restyle-lines", label: t("setLinesApply"), group: t("plot"), icon: <Icon.Layout />, run: () => { actions.applyLineDefaults(); } },
-      { id: "sppairs", label: t("spPairs"), group: t("plot"), icon: <Icon.Layout />, run: () => { actions.plotSetpointPairs(); } },
+      { id: "sppairs", label: t("spPairs"), group: t("plot"), icon: <Icon.Layout />, run: () => { void plotPairsAsked(); } },
       ...(["left", "right", "up", "down"] as const).map((d) => ({ id: `moveplot-${d}`, label: t(`plotMove_${d}`), group: t("plot"),
         run: () => { actions.moveActivePlot(d); }, keys: `Ctrl+Shift+${{ left: "←", right: "→", up: "↑", down: "↓" }[d]}` })),
       { id: "undo", label: t("undo"), group: t("undo"), icon: <Icon.Undo />, run: () => st().undo(), keys: "Ctrl+Z" },

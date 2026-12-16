@@ -1150,3 +1150,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .join-file { display: flex; align-items: center; gap: var(--sp-2); padding: 3px 6px; border-radius: var(--r-s); cursor: pointer; }
 .join-file:hover { background: var(--panel-2); }
 .join-file .hint { margin-inline-start: auto; }
+
+/* MR8 (W7): On which recordings? - the recordings' boxes under "The ones ticked" */
+.which-rec .which-rec-list { display: flex; flex-direction: column; gap: var(--sp-1); margin-inline-start: 22px; }
+.which-rec .which-rec-how:disabled { opacity: 0.55; }
