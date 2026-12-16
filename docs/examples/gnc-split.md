@@ -33,6 +33,7 @@ the chain, each at its own rate - for a nominal, a gusty and a faulty flight. Ev
 
 ## Try it on your own data
 
-Open the files of one run together (or a folder): if they look like one recording, the toast offers it; otherwise the
-file's menu ▸ *Join into one recording…*. On the command line, `signalviewer-cli report --auto sim_*.csv --out
+Open the files of one run together (or a folder): if they look like one recording, the toast offers it (closed, a *Join?*
+chip stays on their rows); otherwise select them (Ctrl+click), right-click ▸ *These are one recording (join)* - or the
+file's menu ▸ *Join into one recording…* ([One flight in several files](../GUIDE.md#one-flight-in-several-files)). On the command line, `signalviewer-cli report --auto sim_*.csv --out
 report.html` joins them by itself (`--group none` keeps them apart).

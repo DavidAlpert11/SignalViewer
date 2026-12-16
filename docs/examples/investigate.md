@@ -46,7 +46,8 @@ The layout brings the two conditions: the **Runs matrix** (Investigate panel) co
 ## The guide's steps
 
 1. **What changed?** - opens at once on the heavy run's tab: two cursors around the roll's first jump (38.4 - 39.3 s) and *What changed?*: the signals that
-   left their usual level, in time order - Wind, Vibe_Z, Motor3, Roll - with the other runs at the same time under each.
+   left their usual level, in time order - Wind, Vibe_Z, Motor3, Roll - in the heavy run alone; *Compare with ▾* puts
+   another run's answer beside each.
 2. **Runs matrix** - a row per run, a column per condition: the heavy run 3 and 3, the others 0. Click a 3: the run at its
    first stretch. (*Find similar*, in a plot's menu, writes such a condition from the cursors by itself.)
 3. **Open the report** - the written report: the three runs in numbers, commanded against actual (`[[tracking roll]]`),
