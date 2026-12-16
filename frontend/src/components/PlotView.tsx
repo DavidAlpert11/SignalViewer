@@ -20,6 +20,8 @@ import TimeChart from "./TimeChart";
 import { EmptyPlotSuggestions } from "./TemplateStrip";
 import SignalPicker from "./SignalPicker";
 import { createSignalItem } from "../createSignalMenu";
+import { fxMenuItems, fxTitle } from "../fxActions";
+import { gridNote, quickOpItems } from "../quickOps";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
 import { hasWebGL } from "../webgl";
@@ -91,7 +93,10 @@ export default function PlotView({ tab, plot, index, active }: Props) {
   const chipMenu = (e: React.MouseEvent, sig: string) => {
     const i = plot.signals.findIndex((x) => x.sig === sig);
     const ps = plot.signals[i];
+    // MR10: Ctrl+clicked chips - the quick operations on them first (A − B, the mean...), into this plot
+    const picked = Array.from(new Set(useApp.getState().multi.map((m) => m.sig)));
     openMenu(e, [
+      ...(picked.length > 1 && picked.includes(sig) ? quickOpItems(picked, plot.id) : []),
       { label: t("properties"), run: () => useApp.setState({ selected: { plotId: plot.id, sig }, inspectorOpen: true }) },
       { label: ps.state ? t("asLine") : t("asStates"), run: () => actions.updateSignal(plot.id, sig, { state: !ps.state }) },
       // T47: a second value axis for a signal in other units (or another range)
@@ -120,6 +125,8 @@ export default function PlotView({ tab, plot, index, active }: Props) {
         const originals = (many ?? [sig]).filter((id) => !id.startsWith("derived/"));
         return [
           ...(originals.length ? [{ label: many ? t("tfEditMany", { n: originals.length }) : t("tfEdit"), run: () => useApp.setState({ transformTargets: originals }) }] : []),
+          // MR9: the ƒ of the line(s) - the change's steps, or how a made signal is made (fxActions.ts)
+          ...fxMenuItems(many ?? [sig]),
           createSignalItem(many ?? sig, plot.id),
         ];
       })(),
@@ -535,7 +542,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
               <span key={s.sig} className={`${side ? "lrow" : "chip"}${sel ? " sel" : ""}`} role={side ? "listitem" : "button"} tabIndex={0} draggable
                 onMouseEnter={() => useApp.setState({ legendFocus: { plotId: plot.id, sig: s.sig } })}
                 onMouseLeave={() => { if (useApp.getState().legendFocus?.plotId === plot.id) useApp.setState({ legendFocus: null }); }}
-                title={`${s.label || signalName(runs, s.sig)}${run && run.format !== "derived" && run.path ? `\n${run.path}` : ""}\n\n${t("chipHint")}`}
+                title={`${s.label || signalName(runs, s.sig)}${run && run.format !== "derived" && run.path ? `\n${run.path}` : ""}${run?.format === "derived" && gridNote(s.sig, runs, lang) ? `\n${gridNote(s.sig, runs, lang)}` : ""}\n\n${t("chipHint")}`}
                 onDragStart={(e) => { e.dataTransfer.setData(CHIP_MIME, JSON.stringify({ plotId: plot.id, sig: s.sig })); e.dataTransfer.effectAllowed = "copyMove"; }}
                 onDragOver={(e) => { if (e.dataTransfer.types.includes(CHIP_MIME)) { e.preventDefault(); e.stopPropagation(); } }}
                 onDrop={(e) => onDrop(e, "y", s.sig)}
@@ -553,6 +560,8 @@ export default function PlotView({ tab, plot, index, active }: Props) {
                 onKeyDown={(e) => { if (e.key === "Delete") actions.removeSignal(plot.id, s.sig); }}>
                 {(() => { const lk = mode === "time" ? lineLook(s, setpoints) : { dashed: false, faded: false, style: "solid" as const };   // U4: the line as drawn
                   return <span className={`sw${lk.dashed ? ` dashed ls-${lk.style}` : ""}`} style={lk.dashed ? { color: ink(s.color, theme), opacity: lk.faded ? 0.75 : 1 } : { background: ink(s.color, theme) }} />; })()}
+                {(() => { const tf = run?.format !== "derived" ? run?.signals.find((x) => x.id === s.sig)?.transform : undefined;      // MR9
+                  return tf && <span className="tf-badge chip-fx" title={fxTitle(tf)}>ƒ</span>; })()}
                 {mark && <span className="file-tag" style={tagStyle(mark.color)} title={run?.name}>{mark.tag}</span>}
                 <span className="nm">{s.label || signalName(runs, s.sig, !mark)}</span>
                 {fileShort && <bdi className="chip-file" dir="ltr">{fileShort}</bdi>}

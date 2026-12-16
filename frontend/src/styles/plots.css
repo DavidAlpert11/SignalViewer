@@ -78,3 +78,9 @@
 .ov-gl .ov-gl-more { opacity: 0; transition: opacity var(--motion-fast); }
 .ov-gl:hover .ov-gl-more, .ov-gl:focus-within .ov-gl-more { opacity: 1; }
 .ov-checks { margin-inline-start: auto; }
+
+/* W8 (MR9): the ƒ mark on a changed line's chip, beside its swatch; the Inspector's ƒ section */
+.chip .chip-fx, .lrow .chip-fx { margin-inline-start: 0; padding: 0 3px; line-height: 1.2; }
+.fx-section .fx-title { margin: 0 0 4px; font-weight: 600; }
+.fx-section .fx-steps { font-family: var(--mono, monospace); font-size: var(--fs-s); color: var(--muted); margin: 0 0 8px; text-align: start; }
+.fx-section .fx-group + .fx-group { margin-top: 10px; }

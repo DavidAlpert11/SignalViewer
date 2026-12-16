@@ -204,6 +204,8 @@ export interface UiSlice {
   whichRec: { preselect?: string; candidates: string[] } | null;
   /** MR8: the last answer to it, offered first for the rest of the app's session. UI only. */
   whichRecLast: import("../../whichRecordings").RecordingChoice | null;
+  /** MR9 (W8): a made signal handed to Create signals to be made again, filled in ("Edit how it is made…"). UI only. */
+  analysisEdit: string | null;
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -334,6 +336,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   stripLanes: [],
   whichRec: null,
   whichRecLast: null,
+  analysisEdit: null,
 
   set: (p) => set(p),
   toast: (t) => {

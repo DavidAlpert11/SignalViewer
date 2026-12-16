@@ -6,6 +6,7 @@ import { showFileTags, actions, activeTab, useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { announceMade, deleteMadeSignals } from "../derivedOps";
+import { canEditHowMade } from "../fxActions";
 import { defaultCutoff } from "../filterDefaults";
 import SignalPicker from "./SignalPicker";
 import FormulaInput from "./FormulaInput";
@@ -170,6 +171,55 @@ export default function AnalysisPanel() {
     setKind("two"); setOp("sub"); setPaired(true); setSideA(pairSeed.A); setSideB(pairSeed.B); setPairBy(pairSeed.by);
     useApp.setState({ analysisPairSeed: null });
   }, [pairSeed]);
+  // MR9: "Edit how it is made…" (fxActions.ts) - this panel filled in with a made signal's operation; saving makes it
+  // again under its own name, so every plot and every signal made from it keep it
+  const editReq = useApp((s) => s.analysisEdit);
+  const [editing, setEditing] = useState<{ id: string; name: string; item: { name: string; op: string; sources: string[]; params?: Record<string, unknown> } } | null>(null);
+  useEffect(() => {
+    if (!editReq) return;
+    useApp.setState({ analysisEdit: null });
+    const s = useApp.getState().runs.find((r) => r.format === "derived")?.signals.find((x) => x.id === editReq);
+    if (!s || !canEditHowMade(s)) return;
+    const p = s.params ?? {}, src = s.sources!, o = s.op!;
+    const num = (k: string) => (typeof p[k] === "number" ? (p[k] as number) : null);
+    if (o === "expr") { setKind("fx"); setOp("expr"); setFx(typeof p.text === "string" ? p.text : String(p.expr ?? "")); }
+    else if (UNARY.some(([v]) => v === o)) {
+      setKind("one"); setOp(o); setBatch(false); setOutput("new"); setA(src[0]);
+      setWindowSec(num("seconds")); setCutoff(num("cutoff")); setGain(num("gain") ?? 1); setBias(num("bias") ?? 0);
+      const u = p.update as { hz?: number; flag?: boolean } | undefined;
+      if (u?.hz) { setUpd("hz"); setUpdHz(u.hz); } else if (u?.flag && src[1]) { setUpd("flag"); setUpdFlag(src[1]); } else setUpd("every");
+    } else if (BINARY.some(([v]) => v === o)) { setKind("two"); setPaired(false); setOp(o); setA(src[0]); setB(src[1]); }
+    else { setKind("many"); setOp(o); setMany(src); }
+    if (typeof p.alignment === "string") setAlignment(p.alignment);
+    setNanPolicy(typeof p.nan === "string" && p.nan !== "propagate" && p.nan !== "legacy" ? "skip" : "propagate");
+    setEditing({ id: s.id, name: s.name, item: { name: s.name, op: o, sources: src, params: s.params } });
+  }, [editReq]);
+  const editable = !!editing && (kind === "fx" || kind === "one" || kind === "two" || kind === "many") && op !== "vecsmooth";
+  /** the made signal made again with what the fields say (one Undo: the message's, which puts the old one back) */
+  const saveEdit = async () => {
+    if (!editing || !editable) return;
+    let call: [string, Record<string, unknown>, string[]];
+    if (kind === "fx") {
+      if (!fxRes || fxRes.error) return;
+      call = ["expr", { expr: fxRes.expr, text: fx.trim(), alignment, ...(fxRes.pinned ? { pinned: fxRes.pinned } : {}), ...(nanSent !== "propagate" ? { nan: nanSent } : {}) }, fxRes.sources];
+    } else call = derivedCall(kind === "one" ? [a] : kind === "two" ? [a, b] : many);
+    const [cOp, cParams, cSources] = call;
+    if (!cSources.length || cSources.some((x) => !x)) return;
+    const group = editing.item.params?.group;          // a member of a group stays in it
+    const old = editing.item;
+    setBusy(true);
+    try {
+      const r = await api.restoreDerived([{ name: editing.name, op: cOp, sources: cSources, params: { ...cParams, ...(group ? { group } : {}) } }]);
+      if (r.failed.length) { useApp.getState().toast({ kind: "error", text: r.failed[0].message }); return; }
+      const bump = (rr: RunInfo[]) => useApp.setState({ runs: rr, dataVersion: useApp.getState().dataVersion + 1 });
+      bump(r.runs);
+      warnEmpty(editing.id, r.runs);
+      setEditing(null);
+      useApp.getState().toast({ kind: "info", text: t("mrfRemade", { name: old.name }),
+        action: { label: t("undo"), run: async () => bump((await api.restoreDerived([old])).runs) } });
+    } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
+    finally { setBusy(false); }
+  };
   const listSel = useApp((s) => s.listSel);
   const quick = [
     { label: t("fromActivePlot"), ids: plotSigs },
@@ -258,6 +308,7 @@ export default function AnalysisPanel() {
     if (s && s.finite === 0) useApp.getState().toast({ kind: "error", text: t("derivedAllMissing") });
   };
   const create = async () => {
+    if (editing) { await saveEdit(); return; }
     if (pairing) {
       if (!pairing.pairs.length) return;
       setBusy(true);
@@ -425,6 +476,8 @@ export default function AnalysisPanel() {
                 <option key={k} value={k}>{k === "py" ? "Python" : t(KIND_LABEL[k])} – {t(KIND_DESC[k])}</option>))}
             </select></label>
 
+          {editing && <p className="hint mrf-editing">{t("mrfEditing", { name: editing.name })}{" "}
+            <button className="linklike" onClick={() => setEditing(null)}>{t("cancel")}</button></p>}
           {kind === "ins" && <InsSection />}
           {kind === "fx" && <FormulaInput value={fx} onChange={setFx} runs={runs} error={fxRes?.error} />}
           {kind === "py" && <>
@@ -442,7 +495,7 @@ export default function AnalysisPanel() {
           </label>}
 
           {kind === "one" && <>
-            <div className="afield"><span>{t("resultLabel")}</span>
+            {!editing && <><div className="afield"><span>{t("resultLabel")}</span>
               <div className="seg wide small" role="group">
                 <button className={output === "new" ? "on" : ""} onClick={() => setOutput("new")} title={t("resultNewHint")}>{t("resultNew")}</button>
                 <button className={output === "edit" ? "on" : ""} onClick={() => setOutput("edit")} title={t("resultEditHint")}>{t("resultEdit")}</button>
@@ -451,7 +504,7 @@ export default function AnalysisPanel() {
             <div className="seg wide small" role="group">
               <button className={!batch ? "on" : ""} onClick={() => setBatch(false)}>{t("applyToThis")}</button>
               <button className={batch ? "on" : ""} onClick={() => setBatch(true)}>{t("eachOfSeveral")}</button>
-            </div>
+            </div></>}
             {!batch && sigSelect(a, setA, t("signal"))}
             {batch && <MultiSignalPicker options={options} value={many} onChange={setMany} quick={quick} stale={manyUsed} />}
             {isX && <div className="afield"><span>{t("tfExpr")}</span>
@@ -487,10 +540,10 @@ export default function AnalysisPanel() {
           </>}
 
           {kind === "two" && <>
-            <div className="seg wide small pair-mode" role="group">
+            {!editing && <div className="seg wide small pair-mode" role="group">
               <button className={!paired ? "on" : ""} onClick={() => setPaired(false)}>{t("pairOne")}</button>
               <button className={paired ? "on" : ""} onClick={() => setPaired(true)} title={t("pairsHint")}>{t("pairMany")}</button>
-            </div>
+            </div>}
             {!paired && <>{sigSelect(a, setA, "A")}{sigSelect(b, setB, "B")}</>}
             {paired && <>
               <div className="afield pair-a"><span>{t("pairA")}</span><MultiSignalPicker options={options} value={sideA} onChange={setSideA} quick={quick} /></div>
@@ -591,12 +644,12 @@ export default function AnalysisPanel() {
               </select></label>
           )}
 
-          {!(kind === "one" && (batch || output === "edit")) && kind !== "ins" && (
+          {!(kind === "one" && (batch || output === "edit")) && kind !== "ins" && !editing && (
             <label className="afield"><span>{t("resultName")}</span>
               <input value={name} onChange={(e) => setName(e.target.value)}
                 placeholder={kind === "frame" ? frameGroupName(frSrc, frDst, qty) : t("auto")} /></label>
           )}
-          {(kind === "fx" || ((kind === "one" || kind === "two" || kind === "many") && !batch && output !== "edit" && !pairing && op !== "vecsmooth")) && (
+          {!editing && (kind === "fx" || ((kind === "one" || kind === "two" || kind === "many") && !batch && output !== "edit" && !pairing && op !== "vecsmooth")) && (
             <label className="afield res-unit"><span>{t("resultUnit")}</span>
               <input value={resUnit} dir="ltr" onChange={(e) => setResUnit(e.target.value)} placeholder={t("resultUnitAuto")} title={t("resultUnitHint")} /></label>
           )}
@@ -609,7 +662,7 @@ export default function AnalysisPanel() {
               </select></label>
           )}
           {kind === "two" && !paired && (op === "sub" || op === "absdiff") && a && b && <ErrorSegments a={a} b={b} alignment={alignment} />}
-          {!(kind === "one" && output === "edit") && kind !== "frame" && kind !== "ins" && <label className="acheck"><input type="checkbox" checked={addToPlot} onChange={(e) => setAddToPlot(e.target.checked)} />{t("addToActivePlot")}</label>}
+          {!(kind === "one" && output === "edit") && kind !== "frame" && kind !== "ins" && !editing && <label className="acheck"><input type="checkbox" checked={addToPlot} onChange={(e) => setAddToPlot(e.target.checked)} />{t("addToActivePlot")}</label>}
           {kind === "frame" && (
             <div className="afield"><span>{t("previewWhere")}</span>
               <div className="seg wide small" role="group" aria-label={t("previewWhere")}>
@@ -620,8 +673,8 @@ export default function AnalysisPanel() {
           {kind !== "ins" && <div className="arow" style={{ marginTop: 4 }}>
             <button className="btn outline" disabled={!canCreate || busy || (kind === "one" && batch) || !!pairing}
               onClick={showPreview}>{t("previewOp")}</button>
-            <button className="btn primary" disabled={!canCreate || busy} onClick={async () => { await create(); clearPreviews(); }}>
-              {busy ? t("loading") : kind === "one" && output === "edit" ? t("applyEdit") : kind === "frame" ? t("createThree") : t("createSignal")}</button>
+            <button className={`btn primary${editing ? " mrf-save" : ""}`} disabled={!canCreate || busy || (!!editing && !editable)} onClick={async () => { await create(); clearPreviews(); }}>
+              {busy ? t("loading") : editing ? t("mrfSave") : kind === "one" && output === "edit" ? t("applyEdit") : kind === "frame" ? t("createThree") : t("createSignal")}</button>
           </div>}
           {previewOn && <p className="hint" style={{ fontSize: "var(--fs-m)", margin: "6px 0 0" }}>{t(previewNow?.separate ? "previewShownSeparate" : "previewShown")} ·{" "}
             <button className="linklike" onClick={clearPreviews}>{t("clearPreview")}</button></p>}

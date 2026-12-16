@@ -28,7 +28,18 @@ def normalize_transform(spec: Optional[dict]) -> Optional[dict]:
     unit = " ".join(str(spec.get("unit") or "").split())[:24]
     if unit:
         out["unit"] = unit
+    # MR9: the steps the change was made of, in order (a label for the legend's ƒ and its "Remove the last step";
+    # the signal is read from the parts above only). Optional: a change saved without them is one step.
+    steps = spec.get("steps")
+    if out and isinstance(steps, list):
+        kept = [s for s in (normalize_transform({k: v for k, v in x.items() if k != "steps"}) if isinstance(x, dict) else None
+                            for x in steps[-MAX_STEPS:]) if s]
+        if len(kept) > 1:
+            out["steps"] = kept
     return out or None
+
+
+MAX_STEPS = 50
 
 
 REF = re.compile(r"\{([^{}]+)\}")

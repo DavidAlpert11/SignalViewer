@@ -1,12 +1,11 @@
 /* Signals made in Create signals, managed where they are listed (owner, 2026-11-03: a made signal
    could be removed only in the Create panel). One place for both the signal list and the panel:
    delete (with what was made from it, asked first; one Undo puts all of it back), rename (the
-   plots and the signals made from it follow), and a formula's text changed in place. */
+   plots and the signals made from it follow). Changing how one is made: Create signals, filled in (fxActions.ts). */
 import { api, type RunInfo } from "./api";
 import { useApp } from "./store";
 import { translate } from "./i18n";
 import { confirmAsk, prompt } from "./components/Overlays";
-import { resolveFormula } from "./formulaRefs";
 import type { Workspace } from "./store/model";
 
 type Sig = RunInfo["signals"][number];
@@ -101,22 +100,3 @@ export async function renameMadeSignal(id: string) {
   } catch (e) { useApp.getState().toast({ kind: "error", text: (e as Error).message }); }
 }
 
-/** A formula's text changed in place: the same name, so every plot keeps it. Only for formulas
- *  (Create signals' other operations have their own fields: made again there). */
-export async function editMadeFormula(id: string) {
-  const s = madeSignals().find((x) => x.id === id);
-  const text = typeof s?.params?.text === "string" ? s.params.text : null;
-  if (!s || s.op !== "expr" || text === null) return;
-  const v = await prompt(tr("dsEditFormula"), s.name, text);
-  if (v === null || !v.trim() || v.trim() === text) return;
-  const st = useApp.getState();
-  const res = resolveFormula(v.trim(), st.runs.map((r) => (r.format === "derived" ? { ...r, signals: r.signals.filter((x) => x.id !== id) } : r)),
-    (k, p) => translate(st.lang, k as never, p));
-  if (res.error) { st.toast({ kind: "error", text: res.error }); return; }
-  const r = await api.restoreDerived([{ name: s.name, op: "expr", sources: res.sources,
-    params: { ...s.params, expr: res.expr, text: v.trim(), ...(res.pinned ? { pinned: res.pinned } : {}) } }]);
-  if (r.failed.length) st.toast({ kind: "error", text: r.failed[0].message });
-  await refresh(r.runs);
-}
-
-export const isMadeFormula = (s: Sig) => s.op === "expr" && typeof s.params?.text === "string";
