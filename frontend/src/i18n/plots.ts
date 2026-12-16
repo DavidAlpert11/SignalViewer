@@ -306,4 +306,6 @@ export const en = {
   ly4NewPlot: "New plot (beside this one)",
   ly4ShowAllPlot: "Show all - this plot",
   ly4ShowAllLinked: "Show all - every plot with the linked time axis",
+  ly4ClearTabOnly: "Its signals out of this tab's plots only ({n})",
+  ly4ClearTabDone: "{name}: {n} lines out of this tab's plots - the other tabs keep theirs",
 };

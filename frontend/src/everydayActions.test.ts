@@ -2,6 +2,7 @@
 import { beforeEach, expect, test } from "vitest";
 import { actions, activeTab, newPlot, useApp, type Plot } from "./store";
 import { reset, run } from "./test/fixtures";
+import { clearFileItem } from "./clearing";
 
 const line = (sig: string, color = "#1F6FC5") => ({ sig, color, width: 1.5, scale: 1, offset: 0 });
 const plotOf = (title: string, sigs: string[]): Plot => ({ ...newPlot(), title, signals: sigs.map((s) => line(s)) });
@@ -58,4 +59,26 @@ test("LY4.2 Show all on one plot: only its zoom goes when its X is not linked; l
   actions.resetPlotZoom(idOf("P"));
   expect(useApp.getState().ranges).toEqual({});
   expect(useApp.getState().yRanges).toEqual({});
+});
+
+/* ---- 4: a recording's lines out of this tab only ---------------------------------------------- */
+
+test("LY4.4 Clear > lines in this tab only: the other tab keeps them; one Undo", async () => {
+  reset([run("a", ["x"]), run("b", ["x"])]);
+  useApp.getState().commit((ws) => {
+    ws.tabs[0].plots = [plotOf("P", ["a/x", "b/x"])];
+    ws.tabs.push({ ...structuredClone(ws.tabs[0]), id: "t2", plots: [plotOf("Q", ["a/x"])] });
+    return ws;
+  });
+  useApp.setState({ past: [] });
+  const item = clearFileItem("a").items!.find((x) => x.label.includes("this tab"))!;
+  expect(item.label).toContain("(1)");
+  item.run();
+  await new Promise((r) => setTimeout(r, 0));
+  const ws = useApp.getState().ws;
+  expect(ws.tabs[0].plots[0].signals.map((s) => s.sig)).toEqual(["b/x"]);
+  expect(ws.tabs[1].plots[0].signals.map((s) => s.sig)).toEqual(["a/x"]);
+  expect(useApp.getState().past.length).toBe(1);
+  useApp.getState().undo();
+  expect(useApp.getState().ws.tabs[0].plots[0].signals.map((s) => s.sig)).toEqual(["a/x", "b/x"]);
 });

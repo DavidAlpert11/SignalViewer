@@ -306,4 +306,6 @@ export const he: typeof en = {
   ly4NewPlot: "גרף חדש (לצד הזה)",
   ly4ShowAllPlot: "הצגת הכל - הגרף הזה",
   ly4ShowAllLinked: "הצגת הכל - כל הגרפים עם ציר הזמן המקושר",
+  ly4ClearTabOnly: "הסיגנלים שלו מחוץ לגרפים של הטאב הזה בלבד ({n})",
+  ly4ClearTabDone: "{name}: {n} קווים הוצאו מהגרפים של הטאב הזה - בטאבים האחרים הם נשארים",
 };
