@@ -82,8 +82,8 @@ def test_build_yml_proves_what_only_windows_and_macos_can(tmp_path):
     an install for all users is upgraded elevated with /ALLUSERS (silent on a hosted runner)."""
     yml = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
     assert "--expect-tree build/upd-dist/SignalViewer" in yml and '--no-quarantine' in yml and 'RUNNER_OS" = "macOS" ] && set -- "$@" --no-quarantine' in yml
-    assert '--expect-gone "$RUNNER_TEMP/svinst.old"' in yml and '--expect-log "//CURRENTUSER"' in yml
-    assert "//ALLUSERS" in yml and "--env SV_UPDATES_NEEDS_ADMIN=1" in yml and '--expect-log "//ALLUSERS"' in yml
+    assert '--expect-gone "$RUNNER_TEMP/svinst.old"' in yml and '--expect-log "/CURRENTUSER"' in yml
+    assert "/ALLUSERS /NORESTART" in yml and "--env SV_UPDATES_NEEDS_ADMIN=1" in yml and '--expect-log "/ALLUSERS"' in yml
     assert "timeout-minutes:" in yml
 
 
