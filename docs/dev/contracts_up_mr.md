@@ -24,7 +24,7 @@ manager keeps W4's / W5's version at merge.
   runtime), `"unknown"` (anything else, e.g. frozen Windows without the uninstaller). The kinds match `latest.json`'s package keys.
   `app_dir`: the installer and the POSIX kinds use `dirname(sys.executable)`; the Windows portable uses the parent of `_RUN_DIR`.
 - File names per kind (case-insensitive): `SignalViewer-Setup-<v>.exe`; `SignalViewer-<v>-Windows-x64-portable.zip`
-  (**.zip only**, see Notes); `SignalViewer-<v>-Linux-x64-portable.7z`; `SignalViewer-<v>-macOS-arm64-portable.7z`;
+  (**.zip**; UPl: **or .7z**, see the UPl notes below); `SignalViewer-<v>-Linux-x64-portable.7z`; `SignalViewer-<v>-macOS-arm64-portable.7z`;
   pip: any of them (only to learn the version). `"source"` / `"unknown"`: no check.
 - The installer's record: `{app}\install.ini`, `[Install]`, `Source=<the folder Setup ran from>` (W2 writes it, W1 reads it).
 - Env: `SV_UPDATES_DIR` (pre-fills the folder), `SV_NO_UPDATES=1` (no question, no check), `SV_OFFLINE=1`.
