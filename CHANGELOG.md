@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **A session opened without one of its files** colours each plot by what is left: one recording, coloured by signal.
+- **A file inside a joined recording shows the recording's tag and colour everywhere**; changing it there changes the
+  recording's.
+
 - **One palette everywhere.** Reports, pictures, the ready-made report parts, the command line and the Python API use
   the app's palette; a plot of several flights drawn by a report uses each recording's colour and a line style per
   signal, as the app does.
