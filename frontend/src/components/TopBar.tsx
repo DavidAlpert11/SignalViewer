@@ -100,7 +100,7 @@ export default function TopBar() {
       <div className="top-side top-start">
       {/* the brand opens the start page - the examples and recent files - also with files open */}
       <button className="brand" title={t("startPageHint")} aria-label={t("startPage")}
-        onClick={() => useApp.setState({ area: "recordings", startOpen: true })}><BrandMark /><span className="hide-compact">{t("appName")}</span></button>
+        onClick={() => useApp.setState({ area: "recordings", startOpen: true })}><BrandMark /><span className="hide-compact brand-name">{t("appName")}</span></button>
       <AppVersion />
       <AreaSwitcher />
       {/* C10: the Sweeps area's tables, as Recordings' tools below - one top row */}

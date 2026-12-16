@@ -227,6 +227,15 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
   .live-btn .live-label { display: none; }
   .area-tools > .btn { padding-inline: 6px; }
   .topbar { gap: 2px; padding-inline: 4px; }
+  /* EF: the version chip (UP3b) took ~60 px - the tools' spacing gives it back, so the work's name and the search
+     still fit at 800 px (they ran over File) */
+  .areas { padding: 0 2px; }
+  .areas .area-btn { padding: 0 6px; }
+  .area-tools { gap: var(--sp-0_5); }
+  .area-tools > .btn { padding-inline: 4px; gap: var(--sp-0_5); }
+  .topbar .top-end .iconbtn, .topbar .live-btn { padding-inline: 5px; }
+  .topbar .menubar-btn { padding: 0 6px; }
+  .top-center { gap: var(--sp-1); }
 }
 .tabs { display: flex; align-items: stretch; gap: var(--sp-0_5); height: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
@@ -883,6 +892,9 @@ table.keys td.mouse { color: var(--muted); white-space: normal; width: 42%; }   
 /* F36: on a small window (a laptop at 1100 px) the top bar's buttons left the tab strip too narrow
    for one tab; the app name and the language's name go first (their icons stay, with a tooltip) */
 @media (max-width: 1279px) { .hide-compact { display: none; } }
+/* EF: the app's name gives way first, below 1366 px - the version chip beside it (UP3b) left the search at 1280 px a
+   clipped "Comma…" without its key */
+@media (max-width: 1365px) { .brand-name { display: none; } }
 table.vals.dualtbl th:first-child { width: 26%; }
 .fx { margin-bottom: 10px; }
 .fx-box { position: relative; }
