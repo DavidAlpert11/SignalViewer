@@ -147,11 +147,11 @@ app itself"** - part **UP3b**, with W3: the version visible in the window withou
 what shows it today and extends that - one place), and in Settings ▸ Updates / Help ▸ About.
 
 **Where the manager is** (kept current - a new manager session continues from here):
-- Stage 0 (contracts, bookkeeping): in progress.
+- Stage 0 (contracts, bookkeeping): DONE (main 48e4e36: the contracts and their shared code - `colorLines` stub, `recordings.ts`, `joinCandidates` / `joinOffered`).
 - Workstreams: W1 updates backend (UP1, UP2), W2 packaging (UP5 - UP7), W3 updates UI (UP3, UP3b, UP4), W4 colours and
   width (MR1 - MR4), W5 strips and joining (MR5, MR6), W6 What changed (MR7), W7 Which recordings (MR8), W8 ƒ and quick
-  operations (MR9, MR10), W9 docs (UP8, MR11) - none started yet.
-- Open questions for the owner: none yet (collected for the final summary).
+  operations (MR9, MR10) - all eight RUNNING since 2026-12-16 (agents in worktrees of this session; branches `W1-updates-backend`, `W2-updates-packaging`, `W3-updates-ui`, `W4-colours`, `W5-strips-joining`, `W6-what-changed`, `W7-which-recordings`, `W8-fx-quick-ops`; none merged yet). W9 docs (UP8, MR11): after W1 - W8 are merged.
+- For the owner in the final summary (defaults taken): the new dependency `py7zr` (Linux / macOS packages are `.7z`); the Windows portable updates from the `.zip` only (not `.7z`); a joined recording takes its first file's tag and colour.
 
 ### RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16) - SPEC, DONE (1.57.0)
 
