@@ -168,6 +168,9 @@ class Run:
     # called "Time" that is not the time becomes "Time_2"). For the Time axis dialog.
     time_source: Optional[str] = None
     original_names: Dict[str, str] = field(default_factory=dict)
+    # RG1: where the files kept beside a recording (model, checks, site, thresholds) are looked for when its own
+    # file_path is not a file - a recording joined from several files: <its first file's folder>/<its name>
+    beside: Optional[str] = None
 
     # Loader bookkeeping (needed for correct reload / incremental append)
     import_settings: Dict[str, Any] = field(default_factory=dict)  # settings used to load

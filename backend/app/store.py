@@ -154,6 +154,9 @@ class Store:
         # user corrected it: "state" (held - the value in force) or "value" (interpolated); absent =
         # detected (is_discrete). Kept in the workspace (ws.readAs) and sent here (/api/read_as).
         self.read_as: Dict[str, str] = {}
+        # RG1: recordings joined from several files - {group id: {"name", "members": [run ids], "labels": [part]}};
+        # each is also a run (format "group") whose signals link to the members' (svcore/recgroup.py)
+        self.groups: Dict[str, dict] = {}
 
     # ------------------------------------------------------------------ files
     def open_file(self, path: str, settings: Optional[dict] = None) -> LoadedRun:
@@ -378,6 +381,10 @@ class Store:
         self.marks[run_id] = m
 
     def remove(self, run_id: str):
+        for gid in self.groups_of([run_id]):          # RG1: a joined recording goes with any of its files
+            self.groups.pop(gid, None)
+            self.remove(gid)
+        self.groups.pop(run_id, None)
         with self._lock:
             for k in [k for k in self._discrete if k.startswith(run_id + "/")]:
                 self._discrete.pop(k, None)
@@ -582,6 +589,11 @@ class Store:
 
     def reload(self, run_id: str) -> LoadedRun:
         lr = self.get(run_id)
+        if run_id in self.groups:                       # RG1: a joined recording is read again through its files
+            for m in self.groups[run_id]["members"]:
+                if m in self.runs:
+                    self.reload(m)
+            return self.get(run_id)
         if lr.run.file_path.startswith("python:"):      # T39: no file behind it
             raise LoadError("This data was sent from Python: send it again to update it.", "pushed")
         settings = dict(lr.run.import_settings or {})
@@ -607,7 +619,8 @@ class Store:
 
     # live mode (A1: app/livewatch.py)
     def poll_appends(self) -> List[str]:
-        return self.live.poll_appends()
+        changed = self.live.poll_appends()
+        return changed + [g for g in self.groups_of(changed) if g not in changed]
 
     def activity(self) -> Dict[str, float]:
         return self.live.activity()
@@ -758,6 +771,9 @@ class Store:
     def _raw_version(self, sig_id: str):
         run_id = sig_id.partition("/")[0]
         lr = self.runs.get(run_id)
+        g = self.groups.get(run_id)
+        if lr and g:                                  # RG1: a joined recording changes when one of its files does
+            return (run_id, lr.run.uid, tuple(self._raw_version(m + "/") for m in g["members"]), lr.run.time_offset)
         return (run_id, lr.run.uid, lr.run.data_version, lr.run.time_offset) if lr else None
 
     def version(self, sig_id: str):
@@ -974,16 +990,111 @@ class Store:
             hit = self._discrete[sig_id] = (ver, val)
         return hit[1]
 
+    # ------------------------------------------------------------ RG1: recordings joined from several files
+    def groups_of(self, rids) -> List[str]:
+        """The joined recordings that have one of these runs as a file."""
+        want = set(rids)
+        return [g for g, d in self.groups.items() if want & set(d["members"])]
+
+    def collapse_groups(self, rids) -> List[str]:
+        """A report's or a check's recordings: a joined recording in place of its files (never both - the same
+        signals would be counted twice). A file whose joined recording is open counts only through it."""
+        rids = list(rids)
+        hidden = {m for g, d in self.groups.items() if g in self.runs for m in d["members"]}
+        out = [r for r in rids if r not in hidden]
+        for g in self.groups:                         # a file asked for alone: its joined recording instead
+            if g not in out and any(r in self.groups[g]["members"] for r in rids):
+                out.append(g)
+        return out
+
+    def set_groups(self, groups: List[dict]) -> List[str]:
+        """The workspace's joined recordings (ws.recordingGroups), all of them: what is missing is made, what is
+        gone is removed, a group whose files changed is made again. Idempotent (Undo, Redo and a restored session
+        all come here). Returns the ids that changed."""
+        from svcore import recgroup
+        want: Dict[str, dict] = {}
+        for g in groups or []:
+            gid, members = str(g.get("id") or ""), [m for m in (g.get("members") or []) if m in self.runs and m not in self.groups]
+            if not gid or "/" in gid or gid == DERIVED_ID or len(members) < 2 or (gid in self.runs and gid not in self.groups):
+                continue
+            want[gid] = {"name": str(g.get("name") or "recording"), "members": members}
+        changed = []
+        for gid in [g for g in self.groups if g not in want]:
+            self.groups.pop(gid, None)
+            with self._lock:
+                self.runs.pop(gid, None)
+                if gid in self.order:
+                    self.order.remove(gid)
+            changed.append(gid)
+        for gid, d in want.items():
+            old = self.groups.get(gid)
+            if old and old["members"] == d["members"]:
+                if old["name"] != d["name"]:
+                    old["name"] = d["name"]
+                    self.runs[gid].name = d["name"]
+                    changed.append(gid)
+                continue
+            labels = recgroup.part_labels([self.runs[m].name for m in d["members"]])
+
+            def resolver(mid: str):
+                return lambda: (self.runs[mid].run if mid in self.runs else None)
+            run = recgroup.link_run(d["name"], [(lb, self.runs[m].name, resolver(m)) for lb, m in zip(labels, d["members"])],
+                                    "python:group/" + gid, beside=self._beside_of(d["members"][0], d["name"]))
+            lr = LoadedRun(id=gid, run=run, name=d["name"])
+            lr.last_change = lr.read_at = time.time()
+            if old:
+                run.time_offset = self.runs[gid].run.time_offset
+            with self._lock:
+                self.runs[gid] = lr
+                if gid not in self.order:
+                    self.order.append(gid)
+            self.groups[gid] = {**d, "labels": labels}
+            changed.append(gid)
+        return changed
+
+    def _beside_of(self, member: str, name: str) -> Optional[str]:
+        path = self.runs[member].run.file_path
+        if path.startswith("python:"):
+            return None
+        return os.path.join(os.path.dirname(os.path.abspath(path)), re.sub(r"[\\/:*?\"<>|]+", "_", name) + ".csv")
+
+    def group_suggestions(self) -> dict:
+        """RG2: the open files that look like one recording, and the recordings that look like different flights."""
+        from svcore import chain as ch
+        from svcore import recgroup
+        files = []
+        for rid in self.order:
+            lr = self.runs.get(rid)
+            if lr is None or rid in self.groups or lr.run.file_path.startswith("python:"):
+                continue
+            names = list(lr.run.signals)
+            try:
+                stages = list(ch.plan([f"{rid}/{n}" for n in names]).get("stages") or [])
+            except Exception:                            # the names alone: never a reason to fail the offer
+                stages = []
+            r = lr.run
+            files.append({"id": rid, "name": lr.name, "path": r.file_path, "start": float(r.start_time) + float(r.time_offset or 0),
+                          "end": float(r.end_time) + float(r.time_offset or 0), "names": names, "stages": stages})
+        out = recgroup.suggest(files)
+        in_group = {m for d in self.groups.values() for m in d["members"]}
+        out["groups"] = [g for g in out["groups"] if not (set(g["ids"]) & in_group)]
+        return out
+
     def describe(self, lr: LoadedRun) -> dict:
         r = lr.run
+        g = self.groups.get(lr.id)
+        if g:                                         # RG1: its span as its files are now
+            from svcore import recgroup
+            recgroup.refresh(r, [self.runs[m].run if m in self.runs else None for m in g["members"]])
         return {
             "id": lr.id,
             "name": lr.name,
             "path": r.file_path,
-            "format": run_format(r) if run_format(r) in ("mat", "bin", "tlog", "ulg", "mcap", "hdf5", "parquet") else "csv",
+            "format": "group" if g else (run_format(r) if run_format(r) in ("mat", "bin", "tlog", "ulg", "mcap", "hdf5", "parquet") else "csv"),
+            **({"group": {"members": list(g["members"]), "labels": list(g["labels"])}} if g else {}),
             **({"log": self._log_summary(r)} if self._log_summary(r) else {}),
             "samples": int(r.sample_count),
-            "version": f"{r.uid}.{r.data_version}",                # F34: changes whenever the data does
+            "version": f"{r.uid}.{r.data_version}" + ("." + ".".join("%d.%d" % (self.runs[m].run.uid, self.runs[m].run.data_version) for m in g["members"] if m in self.runs) if g else ""),  # F34
             "start": float(r.start_time) + float(r.time_offset or 0),
             "end": float(r.end_time) + float(r.time_offset or 0),
             "timeOffset": float(r.time_offset or 0),

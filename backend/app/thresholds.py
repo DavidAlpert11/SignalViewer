@@ -44,6 +44,8 @@ def for_path(path: Optional[str], opts: Optional[Mapping[str, Any]] = None) -> D
 def recording_of(store, rid: str) -> Optional[str]:
     """the file a run was read from (none for a derived run, a script's output, a live link)"""
     lr = store.runs.get(rid)
+    if lr is not None and lr.run.beside:             # RG1: a recording joined from several files - beside its first
+        return lr.run.beside
     path = getattr(lr.run, "file_path", None) if lr is not None else None
     return path if path and not path.startswith("python:") and os.path.isfile(path) else None
 

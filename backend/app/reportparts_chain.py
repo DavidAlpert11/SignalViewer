@@ -543,7 +543,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         lab = store.labels(sts[0]) or {}
         ok = np.isfinite(y)
         modes = (t[ok], [lab.get(int(v), str(int(v)) if float(v).is_integer() else str(v)) for v in y[ok]])
-    mf = model_path or ch.find_model_file(lr.run.file_path if not lr.run.file_path.startswith("python:") else None)
+    mf = model_path or ch.find_model_file(lr.run.beside or (lr.run.file_path if not lr.run.file_path.startswith("python:") else None))
     model = None
     model_err = None
     if mf:
@@ -553,7 +553,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         except (OSError, ValueError) as e:
             model_err = f"{os.path.basename(mf)}: {e}"
     # IN1: the site file beside the recording - the mission is judged against it, its bodies and points are places
-    sf = st_.find_site_file(lr.run.file_path)
+    sf = st_.find_site_file(lr.run.beside or lr.run.file_path)
     site = None
     site_err = None
     if sf:
@@ -711,7 +711,7 @@ def chain_files(store, rids: Sequence[str]) -> List[str]:
         ids = [f"{rid}/{n}" for n in lr.run.signals]
         objs = detect([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name)["candidates"]
         p = ch.plan(ids, objs, [i for i in ids if store.labels(i)])
-        n = len(p["stages"]) + (1 if "model" not in p["stages"] and ch.find_model_file(lr.run.file_path) else 0)
+        n = len(p["stages"]) + (1 if "model" not in p["stages"] and ch.find_model_file(lr.run.beside or lr.run.file_path) else 0)
         if n >= 2 and ch.is_chain(p):
             out.append(rid)
     return out

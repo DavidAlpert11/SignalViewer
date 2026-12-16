@@ -250,6 +250,24 @@ def list_runs():
 
 
 
+class GroupsBody(BaseModel):
+    groups: List[dict]
+
+
+@router.put("/api/groups")
+def put_groups(body: GroupsBody):
+    """RG1: the workspace's recordings joined from several files - all of them (idempotent); the runs after it."""
+    changed = store.set_groups(body.groups)
+    return {"changed": changed, "runs": store.list()}
+
+
+@router.get("/api/groups/suggest")
+def groups_suggest():
+    """RG2: the open files that look like one recording (offered, never joined by themselves) and the recordings
+    that look like different flights of the same kind."""
+    return store.group_suggestions()
+
+
 @router.delete("/api/runs/{run_id}")
 def remove_run(run_id: str):
     store.remove(run_id)

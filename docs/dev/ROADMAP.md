@@ -3219,8 +3219,8 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 
 ## RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16; spec in TASKS.md Open specs)
 
-- [ ] RG1 The recording group in the backend (linked signals, PUT /api/groups, format group, reports read the group).
-- [ ] RG2 Detection of files that are one recording / different flights (svcore/recgroup.suggest, GET /api/groups/suggest).
+- [x] RG1 (2026-12-16) The recording group in the backend - `svcore/recgroup.py` (LinkedSignal: values, clock, offsets, labels, unit read from the member's current Run - no copy, a reload followed; `link_run` with a name in two files given its part `nav.lat`; `part_labels`, `refresh`), `Store.set_groups` (idempotent: Undo / Redo / restore), `groups_of`, `collapse_groups` (reportparts_base._runs: a report reads the group, never its files too), group version = its files' versions, closing a file closes its group, `Run.beside` (model / checks / site / thresholds beside the first file); `PUT /api/groups`, RunInfo `format: group`, `group: {members, labels}`; test `test_recgroup.py`.
+- [x] RG2 (2026-12-16) Detection - `recgroup.suggest` (same folder, overlapping spans >= 80 %, at most 30 % names shared, a common name stem or chain stages that complete each other; a component with two files alike split by scenario words; different flights = whole recordings with >= 70 % of their names alike), `Store.group_suggestions` (a joined file not offered again), `GET /api/groups/suggest`; tests in `test_recgroup.py`.
 - [ ] RG3 The UI: the offer after opening, Join / Split in Recordings, Undo, session, en + he.
 - [ ] RG4 The example gnc_split (one simulation in 5 files, 3 scenarios); the command line joins groups.
 - [ ] RG5 The ready report Flight end to end: title, order, every section folding, Open all / Close all.

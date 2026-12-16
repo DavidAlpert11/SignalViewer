@@ -783,7 +783,8 @@ def sig_line(sid: str, label: str, k: int, **kw) -> dict:
 
 def _runs(store, ids: Optional[Sequence[str]]) -> List[str]:
     rids = [r for r in (ids or list(store.runs)) if r in store.runs and r != "derived"]
-    return rids
+    # RG1: a recording joined from several files is read in place of its files (never both: counted twice)
+    return store.collapse_groups(rids) if getattr(store, "groups", None) else rids
 
 
 def _name(store, rid: str) -> str:

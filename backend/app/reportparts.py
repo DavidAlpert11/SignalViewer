@@ -1063,7 +1063,7 @@ def _verdicts(store, rids: Sequence[str], lang: Optional[str] = None) -> Tuple[O
     errors: List[str] = []
     for rid in rids:
         lr = store.get(rid)
-        path = lr.run.file_path
+        path = lr.run.beside or lr.run.file_path
         cf = checks_file_for(path) if path else None
         if not cf:
             continue
@@ -1563,7 +1563,7 @@ def _checks_files(store, rids: Sequence[str]) -> int:
     `checks.json` kept in a folder for other recordings (none of its signals here) does not count: the report
     would have a Requirements heading over "No checks file"."""
     from app.checks import checks_file_for
-    if not any(store.get(rid).run.file_path and checks_file_for(store.get(rid).run.file_path) for rid in rids):
+    if not any((store.get(rid).run.beside or store.get(rid).run.file_path) and checks_file_for(store.get(rid).run.beside or store.get(rid).run.file_path) for rid in rids):
         return 0
     try:
         _first, judged, errors = _verdicts(store, rids)
@@ -1603,5 +1603,5 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
             "profile": _guess_profile(store, rids),
             "tolerances": bool(len(rids) == 2 and _tolerances_file(store, rids)),
             "chain": [store.get(r).name for r in _chain_files(store, rids)],
-            "site": any(_site_file(store.get(r).run.file_path) for r in rids),
+            "site": any(_site_file(store.get(r).run.beside or store.get(r).run.file_path) for r in rids),
             "streams": [{"name": s_["name"], "file": store.get(s_["rid"]).name, "count": s_["r"]["count"]} for s_ in find_streams(store, rids, defs) if not s_.get("error")]}
