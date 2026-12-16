@@ -12,7 +12,6 @@ export const he: typeof en = {
   toOwnPlot: "לגרף משלו",
   rightAxisOfferSmall: "{name} קטן לעומת שאר הקווים בגרף - הוא נראה שטוח.",
   rightAxisOfferLarge: "{name} גדול בהרבה משאר הקווים בגרף - הם נראים שטוחים.",
-  colorByFile: "צביעה לפי קובץ",
   searchSignals: "חיפוש סיגנלים",
   signalsOpenN: "{n} סיגנלים פתוחים",
   nSignals: "{n} סיגנלים",

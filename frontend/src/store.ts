@@ -16,7 +16,7 @@ export * from "./store/model";
 export * from "./store/types";
 export {
   activeTab, plotHasContent, tabHasContent, rangeKey, yRangeKey, recordingExtent, shownSpan, mapSpan, mapGhost, withTailPreview, tailToPos, posToTail, TAIL_STEPS, fileLabel, signalName,
-  newPlotSignal, styledSignal, DEFAULT_LINE_WIDTH, nextColor, colorAllocator, colorByFile, colorLines, fileMark, showFileTags, placePlot, tabFullMessage, fitLayout, pickPath, alwaysState, laneScope, type LaneScope, onTimeAxis, tabBandLanes
+  newPlotSignal, styledSignal, DEFAULT_LINE_WIDTH, nextColor, colorAllocator, colorLines, fileMark, showFileTags, placePlot, tabFullMessage, fitLayout, pickPath, alwaysState, laneScope, type LaneScope, onTimeAxis, tabBandLanes
 } from "./store/selectors";
 export { useApp, type AppState } from "./store/state";
 export { setInspectorByUser } from "./store/inspector";

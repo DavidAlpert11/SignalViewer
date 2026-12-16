@@ -11,7 +11,6 @@ export const en = {
   toOwnPlot: "To its own plot",
   rightAxisOfferSmall: "{name} is small beside the other lines of this plot - it looks flat.",
   rightAxisOfferLarge: "{name} is much larger than the other lines of this plot - they look flat.",
-  colorByFile: "Colour by file",
   searchSignals: "Search signals",
   signalsOpenN: "{n} signals open",
   nSignals: "{n} signals",

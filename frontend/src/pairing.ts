@@ -4,23 +4,6 @@
    when the names do not line up, by order. */
 import type { Plot } from "./store";
 
-const hue = (hex: string) => {
-  const n = parseInt(hex.replace("#", ""), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-  if (!d) return 0;
-  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return (h * 60 + 360) % 360;
-};
-/** One colour for a set added across plots: of the palette, the one whose hue is furthest from every
- *  line already in those plots - "which line is the flight computer's" is then the same answer in each. */
-export function contrastColor(palette: string[], used: string[]): string {
-  const free = palette.filter((c) => !used.some((u) => u.toLowerCase() === c.toLowerCase()));
-  const pool = free.length ? free : palette;
-  if (!used.length) return pool[0];
-  const dist = (c: string) => Math.min(...used.map((u) => { const d = Math.abs(hue(c) - hue(u)); return Math.min(d, 360 - d); }));
-  return pool.reduce((best, c) => (dist(c) > dist(best) ? c : best), pool[0]);
-}
-
 const nameOf = (id: string) => id.slice(id.indexOf("/") + 1);
 
 /** The part of each name that the others do not share: what is left after the longest common start

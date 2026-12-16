@@ -124,18 +124,6 @@ function shade(hex: string, k: number): string {
   return `#${ch(n >> 16)}${ch((n >> 8) & 255)}${ch(n & 255)}`.toUpperCase();
 }
 
-/** T46 (before MR1): colour signals by their file. Kept for templates.ts until W7 moves it to colorLines -
- *  a new caller uses colorLines. Mutates the plot (call inside commit). */
-export function colorByFile(plot: Plot, runs: RunInfo[], all = false, keep: (s: PlotSignal) => boolean = () => false) {
-  const nameOf = sameSignalKey;
-  const files = new Map<string, Set<string>>();
-  plot.signals.forEach((s) => { if (fileMark(runs, s.sig)) files.set(nameOf(s.sig), (files.get(nameOf(s.sig)) ?? new Set()).add(s.sig.split("/")[0])); });
-  const chosen = plot.signals.filter((s) => !keep(s) && fileMark(runs, s.sig) && (all || (files.get(nameOf(s.sig))?.size ?? 0) >= 2));
-  const names = [...new Set(chosen.map((s) => nameOf(s.sig)))];
-  chosen.forEach((s) => { s.color = shade(fileMark(runs, s.sig)!.color, names.indexOf(nameOf(s.sig))); });
-  return chosen.length;
-}
-
 /* ------------------------------------------------------------ MR1 / MR2: the colour rule */
 /** MR2: the styles of the names in a plot of several recordings, in the order the names came. Never "dash": it is
  *  the setpoint's (desired.ts). */
