@@ -27,6 +27,9 @@ const StyleLinesDialog = lazyPreload(() => import("../components/StyleLinesDialo
 const ExportRecordingDialog = lazyPreload(() => import("../components/ExportRecordingDialog"));
 const QualityDialog = lazyPreload(() => import("../components/QualityDialog"));
 const RunsMatrix = lazyPreload(() => import("../components/RunsMatrix"));
+// W3 (UP): the first-start question and the notice of a newer version (updates.ts)
+const UpdatesAskDialog = lazyPreload(() => import("../components/UpdatesAskDialog"));
+const UpdateNotice = lazyPreload(() => import("../components/UpdateNotice"));
 
 export default function Dialogs() {
   const importPaths = useApp((s) => s.importPaths);
@@ -52,6 +55,8 @@ export default function Dialogs() {
   const exportRecOpen = useApp((s) => s.exportRecOpen);
   const qualityOpen = useApp((s) => !!s.qualityFor);
   const matrixOpen = useApp((s) => s.matrixOpen);
+  const upgAsk = useApp((s) => s.upgAsk);
+  const upgNotice = useApp((s) => !!s.upgNotice);
   return (
     <Suspense fallback={null}>
       {importPaths && <ImportDialog />}
@@ -77,6 +82,8 @@ export default function Dialogs() {
       {exportRecOpen && <ExportRecordingDialog />}
       {qualityOpen && <QualityDialog />}
       {matrixOpen && <RunsMatrix />}
+      {upgAsk && <UpdatesAskDialog />}
+      {upgNotice && <UpdateNotice />}
     </Suspense>
   );
 }
