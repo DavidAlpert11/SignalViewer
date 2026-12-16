@@ -180,7 +180,17 @@ distance in its unit and in % of its limit.
   front; best per option; what if another assumption; the long details folded at the end.
 - RG11 speed: every report part measured on the examples; nothing heavy on the plots' request path; the page
   responsive while a report is made.
-- RG12 release prepared (the owner tags).
+- RG12 release prepared (the owner tags). Before it: quick_check, a new e2e `tests/e2e/test_join_recordings.py` (open
+  the gncSplit example -> the offer toast -> Join -> three runs of format group, each with the chain chip; Undo removes
+  them; a saved session restores them), the e2e files of every area touched, then the whole suite.
+
+**Handoff notes (session 1, 2026-12-16).** RG1 - RG4 on main. The group run: `store.groups`, `set_groups`,
+`collapse_groups` (reportparts_base._runs uses it, so every report part already reads a joined recording as one);
+`Run.beside` for files beside a recording. Frontend: `recGroups.ts`, `JoinDialog.tsx`. For RG5 / RG8: the scan's
+`chain` lists recordings with the chain; `store.group_suggestions()["flights"]` gives the recordings of one kind
+(RG8's "different flights"); the example `examples/gnc_split` has three (nominal, gusty, faults). The existing ready
+report *End to end* is `autoreport._chain_text`; the page's folding is `details.sec` in reportdoc.py (h2 / h3);
+plot grids `_grid_html` (cols); the 3D page `app/scene3d.py` (`build_html`, `render`).
 
 ### GN - every stage of the chain checked in full (owner, 2026-12-15) - SPEC, BEING BUILT
 
