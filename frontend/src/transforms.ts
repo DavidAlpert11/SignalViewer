@@ -95,9 +95,74 @@ export async function editInPlace(ids: string[], step: Step) {
   const st = useApp.getState();
   const all = st.runs.flatMap((r) => r.signals);
   const targets = withEditPeers(ids).filter((id) => !id.startsWith("derived/"));   // each composes on its own edit
-  const specs = Object.fromEntries(targets.map((id) => [id, composeTransform(all.find((s) => s.id === id)?.transform, step)]));
+  const specs = Object.fromEntries(targets.map((id) => {
+    const prev = all.find((s) => s.id === id)?.transform;
+    // MR9: the steps kept beside the result (the legend's ƒ lists them; Remove the last step goes back one)
+    return [id, { ...composeTransform(prev, step), steps: [...stepsOf(prev), step] } as SignalTransform];
+  }));
   if (!targets.length) throw new Error(translate(st.lang, "editNoOriginals"));
   await setSpecs(specs, translate(st.lang, "tfApplied", { n: targets.length }));
+}
+
+/* ---- MR9: the steps of a change (fxActions.ts: the legend's ƒ, the file list and the Inspector) ---------------- */
+type WithSteps = SignalTransform & { steps?: Step[] };
+
+/** The steps a change was made of, in order; a change saved without them (older sessions, the Change dialog) is one. */
+export function stepsOf(tf?: SignalTransform | null): Step[] {
+  if (!tf) return [];
+  const { steps, ...one } = tf as WithSteps;
+  return steps?.length ? steps : [one];
+}
+
+/** The change without its last step (null: back to the original). */
+export function withoutLastStep(tf?: SignalTransform | null): SignalTransform | null {
+  const steps = stepsOf(tf).slice(0, -1);
+  if (!steps.length) return null;
+  const out = steps.reduce<SignalTransform | null>((acc, s) => composeTransform(acc, s), null)!;
+  return steps.length > 1 ? { ...out, steps } as SignalTransform : out;
+}
+
+/** A step in a few characters: ×57.3, −3, abs(x), t + 0.5, [deg]. */
+export function shortStep(s: Step): string {
+  const parts: string[] = [];
+  if (s.expr && s.expr !== "x") parts.push(displayX(s.expr, useApp.getState().runs));
+  if (s.scale !== undefined && s.scale !== 1) parts.push(`×${s.scale}`);
+  if (s.offset) parts.push(s.offset > 0 ? `+${s.offset}` : `−${-s.offset}`);
+  if (s.dt) parts.push(`t ${s.dt > 0 ? "+" : "−"} ${Math.abs(s.dt)}`);
+  if (s.unit) parts.push(`[${s.unit}]`);
+  return parts.join(" ");
+}
+
+/** A change's steps in one short line ("×57.3, −3…"), for a menu's title. */
+export function shortTransform(tf?: SignalTransform | null, max = 32): string {
+  const text = stepsOf(tf).map(shortStep).filter(Boolean).join(", ");
+  return text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;
+}
+
+/** The steps one per line, numbered when there are several (the ƒ mark's tooltip). */
+export function describeSteps(tf?: SignalTransform | null): string[] {
+  const steps = stepsOf(tf);
+  if (steps.length < 2) return tf ? [describeTransform(steps[0] ?? tf)] : [];
+  return steps.map((s, i) => `${i + 1}. ${describeTransform(s)}`);
+}
+
+/** Remove the last step of each signal's change (one Undo for all of them). */
+export async function removeLastStep(ids: string[]) {
+  const st = useApp.getState();
+  const all = st.runs.flatMap((r) => r.signals);
+  const targets = withEditPeers(ids).filter((id) => all.find((s) => s.id === id)?.transform);
+  if (!targets.length) return;
+  await setSpecs(Object.fromEntries(targets.map((id) => [id, withoutLastStep(all.find((s) => s.id === id)?.transform)])),
+    translate(st.lang, "mrfStepRemoved", { n: targets.length }));
+}
+
+/** Back to the original: every step of each signal's change removed (one Undo for all of them). */
+export async function backToOriginal(ids: string[]) {
+  const st = useApp.getState();
+  const all = st.runs.flatMap((r) => r.signals);
+  const targets = withEditPeers(ids).filter((id) => all.find((s) => s.id === id)?.transform);
+  if (!targets.length) return;
+  await setSpecs(Object.fromEntries(targets.map((id) => [id, null])), translate(st.lang, "tfRemoved", { n: targets.length }));
 }
 
 /** One action: every in-place edit removed (Undo brings them all back). */

@@ -20,6 +20,7 @@ import TimeChart from "./TimeChart";
 import { EmptyPlotSuggestions } from "./TemplateStrip";
 import SignalPicker from "./SignalPicker";
 import { createSignalItem } from "../createSignalMenu";
+import { fxMenuItems, fxTitle } from "../fxActions";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
 import { hasWebGL } from "../webgl";
@@ -120,6 +121,8 @@ export default function PlotView({ tab, plot, index, active }: Props) {
         const originals = (many ?? [sig]).filter((id) => !id.startsWith("derived/"));
         return [
           ...(originals.length ? [{ label: many ? t("tfEditMany", { n: originals.length }) : t("tfEdit"), run: () => useApp.setState({ transformTargets: originals }) }] : []),
+          // MR9: the ƒ of the line(s) - the change's steps, or how a made signal is made (fxActions.ts)
+          ...fxMenuItems(many ?? [sig]),
           createSignalItem(many ?? sig, plot.id),
         ];
       })(),
@@ -553,6 +556,8 @@ export default function PlotView({ tab, plot, index, active }: Props) {
                 onKeyDown={(e) => { if (e.key === "Delete") actions.removeSignal(plot.id, s.sig); }}>
                 {(() => { const lk = mode === "time" ? lineLook(s, setpoints) : { dashed: false, faded: false, style: "solid" as const };   // U4: the line as drawn
                   return <span className={`sw${lk.dashed ? ` dashed ls-${lk.style}` : ""}`} style={lk.dashed ? { color: ink(s.color, theme), opacity: lk.faded ? 0.75 : 1 } : { background: ink(s.color, theme) }} />; })()}
+                {(() => { const tf = run?.format !== "derived" ? run?.signals.find((x) => x.id === s.sig)?.transform : undefined;      // MR9
+                  return tf && <span className="tf-badge chip-fx" title={fxTitle(tf)}>ƒ</span>; })()}
                 {mark && <span className="file-tag" style={tagStyle(mark.color)} title={run?.name}>{mark.tag}</span>}
                 <span className="nm">{s.label || signalName(runs, s.sig, !mark)}</span>
                 {fileShort && <bdi className="chip-file" dir="ltr">{fileShort}</bdi>}

@@ -15,6 +15,7 @@ import { copyText } from "../errorReport";
 import { openMenu } from "./Overlays";
 import { glanceLabel } from "../templates";
 import StepInfo from "./StepInfo";
+import FxSection from "./FxSection";
 import type { GlanceStat } from "../store/model";
 
 /** 10 significant digits: hides floating-point noise such as 4.596540300000117 */
@@ -425,6 +426,8 @@ export default function Inspector() {
           })()}
         </div>
       )}
+
+      <FxSection />{/* MR9 (W8): the ƒ of the selected line(s) */}
 
       <div className="section">
         <h3><span className="eyebrow">{t("properties")}</span></h3>

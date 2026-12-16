@@ -28,7 +28,8 @@ import { startRetarget } from "../files";
 import { SIGNAL_MIME } from "./PlotView";
 import { api } from "../api";
 import { createSignalItem } from "../createSignalMenu";
-import { deleteMadeSignals, editMadeFormula, isMadeFormula, renameMadeSignal } from "../derivedOps";
+import { deleteMadeSignals, renameMadeSignal } from "../derivedOps";
+import { fxMenuItems } from "../fxActions";
 import { addToGroup, groupNames, groupTree, removeFromGroup, renameGroup, ungroup, type GroupNode } from "../userGroups";
 import type { MenuItem } from "../store";
 import { renameGroup as renameRecGroup, splitGroup } from "../recGroups";
@@ -203,17 +204,11 @@ export default function DataPanel() {
       ...(inGroup ? [{ label: t("ugRemoveFrom", { g: inGroup }), run: () => removeFromGroup(inGroup, ids) }] : []),
     ];
   };
-  /* a made signal (Create signals): rename it, change its formula, delete it - here, not only there */
+  /* a made signal (Create signals): rename it here, not only there (how it is made and its delete: fxMenuItems, MR9) */
   const madeItems = (ids: string[]): MenuItem[] => {
     const made = ids.filter((id) => id.startsWith("derived/"));
-    if (!made.length) return [];
-    const one = made.length === 1 ? runs.find((r) => r.format === "derived")?.signals.find((x) => x.id === made[0]) : undefined;
-    return [
-      { label: "", run: () => {}, sep: true },
-      ...(one ? [{ label: t("dsRename") + "…", run: () => { renameMadeSignal(one.id); } }] : []),
-      ...(one && isMadeFormula(one) ? [{ label: t("dsEditFormula") + "…", run: () => { editMadeFormula(one.id); } }] : []),
-      { label: made.length > 1 ? t("dsDeleteN", { n: made.length }) : t("dsDelete"), keys: "Del", danger: true, run: () => { deleteMadeSignals(made); } },
-    ];
+    if (made.length !== 1) return [];
+    return [{ label: "", run: () => {}, sep: true }, { label: t("dsRename") + "…", run: () => { renameMadeSignal(made[0]); } }];
   };
   const shortName = (id: string) => id.slice(id.indexOf("/") + 1);
   const sigMenu = (e: React.MouseEvent, sig: SignalInfo, inGroup?: string) => {
@@ -232,6 +227,7 @@ export default function DataPanel() {
           run: () => { actions.addSignalsToOneNewPlot(sel, "contour"); used(); } }] : []),
         { label: "", run: () => {}, sep: true },
         { label: t("tfEditMany", { n: originals.length }), run: () => useApp.setState({ transformTargets: originals }), disabled: !originals.length },
+        ...fxMenuItems(sel),                      // MR9: the changes' steps, the made signals (fxActions.ts)
         createSignalItem(sel),
         // MSG1: byte columns, one message per row (byte_0..byte_N)
         { label: t("sigDecodeMessages"), run: () => { useApp.setState({ panel: "messages", msgFocus: { ids: originals } }); used(); }, disabled: originals.length < 2 },
@@ -259,6 +255,7 @@ export default function DataPanel() {
     { label: "", run: () => {}, sep: true },
     // T49 item 7: one way to change a signal itself (the same as Create signals > Change this signal)
     ...(sig.id.startsWith("derived/") ? [] : [{ label: t("tfEdit"), run: () => useApp.setState({ transformTargets: [sig.id] }) }]),
+    ...fxMenuItems([sig.id]),                     // MR9
     createSignalItem(sig.id),
     // MSG1: a byte stream (whole numbers 0..255): its messages found and plotted
     ...(sig.labels || sig.discrete || sig.id.startsWith("derived/") ? [] : [{ label: t("sigDecodeMessages"), run: () => useApp.setState({ panel: "messages", msgFocus: { ids: [sig.id] } }) }]),

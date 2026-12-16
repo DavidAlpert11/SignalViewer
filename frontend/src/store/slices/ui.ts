@@ -198,6 +198,8 @@ export interface UiSlice {
   xViews: Record<string, [number, number]>;
   /** U3: the state signals the overview strip shows as rows (ids): the tab band does not repeat them. UI only. */
   stripLanes: string[];
+  /** MR9 (W8): a made signal handed to Create signals to be made again, filled in ("Edit how it is made…"). UI only. */
+  analysisEdit: string | null;
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -326,6 +328,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   gutters: {},
   xViews: {},
   stripLanes: [],
+  analysisEdit: null,
 
   set: (p) => set(p),
   toast: (t) => {
