@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type UpdatesMode } from "../api";
 import { useT, type TKey } from "../i18n";
 import { pickPath, useApp } from "../store";
-import { checkUpdates, folderProblemKey, kindKey, noUpdatesKey, saveUpdatesChoice, useOnlineOff, type CheckResult } from "../updates";
+import { cancelPending, checkUpdates, folderProblemKey, kindKey, noUpdatesKey, retryUpdate, saveUpdatesChoice, useOnlineOff, type CheckResult } from "../updates";
 
 /** The three ways and the folder (with Browse). Controlled: the parent saves (Settings at once, the question on OK). */
 export function UpdateChoices({ mode, folder, onMode, onFolder, onFolderDone, onlineOff, name }: {
@@ -78,6 +78,14 @@ export default function UpdatesSection() {
       {s.folderProblem && mode !== "off" && <p className="hint upg-folder-problem">{t(folderProblemKey(s.folderProblem), { when: when(s.lastCheck) })}</p>}
       {s.lastCheck ? <p className="hint upg-last-check">{t("upgLastCheck", { when: when(s.lastCheck) })}</p> : null}
     </>}
+    {/* UPl: an update that waits for its folder to be free - already approved by its Update now; Cancel drops it,
+        Try again (after the automatic tries stopped) runs it now */}
+    {s?.pending && <div className="set-row upg-pending-row" role="status"><span className="upg-pending-text">
+        {t(s.pending.waiting ? "upgPending" : "upgPendingStopped", { v: s.pending.version, tries: s.pending.tries, max: s.pending.maxTries })}</span>
+      <span className="upg-pending-buttons">
+        {!s.pending.waiting && <button className="btn sm outline upg-pending-retry" onClick={() => { void retryUpdate(s.pending?.version ?? ""); }}>{t("upgRetry")}</button>}
+        <button className="btn sm outline upg-pending-cancel" onClick={() => { void cancelPending(); }}>{t("upgPendingCancel")}</button>
+      </span></div>}
     {s && !s.noUpdates && <div className="set-row upg-check"><span>
         {res && <small className={`upg-check-result${res.error ? " bad" : ""}`} role="status">{res.text}</small>}</span>
       <button className="btn sm outline upg-check-now" disabled={busy} onClick={() => { void check(); }}>{t(busy ? "upgChecking" : "upgCheckNow")}</button></div>}

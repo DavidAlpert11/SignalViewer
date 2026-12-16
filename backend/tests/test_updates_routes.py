@@ -51,7 +51,7 @@ def test_state_shape():
     s = client.get("/api/updates/state").json()
     assert set(s) == {"kind", "version", "settings", "asked", "suggestedFolder", "onlineAllowed", "onlineReason",
                       "noUpdates", "noUpdatesReason", "offer", "skipped", "message", "lastCheck", "folderProblem",
-                      "updating"}
+                      "updating", "pending"}
     assert s["lastCheck"] is None and s["folderProblem"] is None
     assert s["kind"] == "windows-x64-portable" and s["version"] == "1.57.0"
     assert s["settings"] == {"mode": "folder", "folder": ""} and s["asked"] is False and s["offer"] is None
@@ -104,7 +104,7 @@ def test_apply_starts_the_helper_and_closes(tmp_path, monkeypatch):
     class UpdateError(Exception):
         pass
     helper.UpdateError = UpdateError
-    helper.launch = lambda *a: calls.append(a)
+    helper.launch = lambda *a, **k: calls.append(a)
     monkeypatch.setitem(sys.modules, "app.update_helper", helper)
     import app as app_pkg
     monkeypatch.setattr(app_pkg, "update_helper", helper, raising=False)
@@ -126,7 +126,7 @@ def test_apply_starts_the_helper_and_closes(tmp_path, monkeypatch):
         time.sleep(0.05)
     assert closed and system.WINDOW_STATE["close_ok"] is True and not updates.QUIT.is_set()
 
-    def refuse(*a):
+    def refuse(*a, **k):
         raise UpdateError("The app folder is in use: close the other copy and try again.")
     helper.launch = refuse
     r = client.post("/api/updates/apply", json={"version": "1.60.0"})
@@ -321,7 +321,7 @@ def test_cleanup_waits_for_the_helpers_message(monkeypatch):
     assert os.path.isdir(os.path.join(root, "helper"))          # still waiting for the message
     _message(True, "1.57.0")
     t0 = time.time()
-    while os.path.exists(os.path.join(root, "helper")) and time.time() - t0 < 5:
+    while sorted(os.listdir(root)) != ["last-update.json"] and time.time() - t0 < 5:     # the end state, not "helper gone"
         time.sleep(0.05)
     assert sorted(os.listdir(root)) == ["last-update.json"]
 
@@ -376,8 +376,9 @@ def test_an_install_for_all_users_says_so_at_the_offer(tmp_path, monkeypatch):
     o = auto_check()["offer"]
     assert o["version"] == "1.60.0" and o["needsAdmin"] is True and o["adminPath"] == str(setup)
     assert client.get("/api/updates/state").json()["offer"]["needsAdmin"] is True
-    r = client.post("/api/updates/fetch", json={"version": "1.60.0"})          # the safety net stays
-    assert r.status_code == 409 and "administrator" in r.json()["detail"]
+    # UPl: Update now is offered all the same - Windows asks for an administrator's approval when the Setup runs
+    j = wait_job(client.post("/api/updates/fetch", json={"version": "1.60.0"}).json()["id"])
+    assert j["state"] == "done"
 
 
 def test_a_writable_install_offers_update_now(tmp_path, monkeypatch):
@@ -414,3 +415,187 @@ def test_state_says_an_update_is_finishing():
     _message(True, "1.57.0")
     s = client.get("/api/updates/state").json()
     assert s["updating"] is False and s["message"]["ok"] is True
+
+
+# ------------------------------------------------------------------ UPl: no limitations left
+
+def test_a_7z_works_for_the_windows_portable_and_the_zip_is_preferred(tmp_path):
+    """UPl item 4: the app extracts the package itself, so the Windows portable kind takes the .7z too; with both of
+    one version the .zip (Windows opens it without 7-Zip)."""
+    py7zr = pytest.importorskip("py7zr")
+    d = tmp_path / "share"
+    d.mkdir()
+    src = tmp_path / "src" / "SignalViewer"
+    src.mkdir(parents=True)
+    (src / "f.txt").write_bytes(b"x")
+    with py7zr.SevenZipFile(d / "SignalViewer-1.61.0-Windows-x64-portable.7z", "w") as z:
+        z.writeall(src, "SignalViewer")
+    o, why = updates.scan_folder(str(d), "windows-x64-portable", "1.57.0", 0)
+    assert why == "ok" and o["file"].endswith(".7z")
+    (d / "SignalViewer-1.61.0-Windows-x64-portable.zip").write_bytes(zip_bytes())
+    assert updates.scan_folder(str(d), "windows-x64-portable", "1.57.0", 0)[0]["file"].endswith(".zip")
+
+
+def test_fetch_extracts_a_portable_package_beside_the_app(tmp_path, monkeypatch):
+    """UPl item 4: fetch's last phase extracts the package to <app>.new (with its progress); apply gives the helper
+    the extracted folder."""
+    target = tmp_path / "SignalViewer.new"
+    monkeypatch.setattr(updates, "_extract_to", lambda kind: str(target))
+    d = share(tmp_path)
+    client.post("/api/updates/settings", json={"folder": str(d)})
+    auto_check()
+    phases = []
+    r = updates.fetch("1.60.0", lambda f, ph="": phases.append((round(f, 2), ph)))
+    assert os.path.isfile(target / "f0.txt") and r["version"] == "1.60.0"
+    ex = [f for f, ph in phases if ph == "extract"]
+    assert ex and min(ex) >= 0.45 and max(ex) <= 1.0 and [ph for _f, ph in phases].index("extract") > 0
+    calls = []
+    import app.update_helper as uh
+    monkeypatch.setattr(uh, "launch", lambda *a, **k: calls.append(k))
+    monkeypatch.setattr(system, "CLOSE_WINDOW", [])
+    assert updates.apply("1.60.0")["ok"]
+    assert calls == [{"extracted": str(target)}]
+    updates.QUIT.clear()
+
+
+def _pending(version="1.60.0", tries=1, app_dir="SignalViewer", extracted=None, package=None):
+    root = updates.updates_dir()
+    os.makedirs(root, exist_ok=True)
+    with open(os.path.join(root, "pending.json"), "w", encoding="utf-8") as f:
+        json.dump({"version": version, "kind": "windows-x64-portable", "appDir": app_dir, "tries": tries,
+                   "extracted": extracted, "package": package, "error": "the app's folder is in use", "at": 1.0}, f)
+
+
+def test_a_pending_update_in_state_cancel_and_try_again(tmp_path):
+    """UPl item 2: Settings ▸ Updates shows the waiting update (Cancel drops it with its files; Try again makes it the
+    offer - fetch finds the kept file complete)."""
+    root = _fresh_updates_dir()
+    pkg = os.path.join(root, "1.60.0", ZIP % "1.60.0")
+    _put(pkg, zip_bytes())
+    _pending(package=pkg)
+    p = client.get("/api/updates/state").json()["pending"]
+    assert p == {"version": "1.60.0", "tries": 1, "maxTries": 3, "waiting": True, "error": "the app's folder is in use",
+                 "at": 1.0}
+    r = client.post("/api/updates/retry", json={"version": "1.60.0"}).json()
+    assert r["offer"]["version"] == "1.60.0" and r["offer"]["source"] == "folder"
+    assert client.get("/api/updates/state").json()["pending"] is None           # this try replaces the record
+    j = wait_job(client.post("/api/updates/fetch", json={"version": "1.60.0"}).json()["id"])
+    assert j["state"] == "done" and j["result"]["path"] == pkg                 # the kept file, not copied again
+    _pending(package=pkg, tries=3)
+    assert client.get("/api/updates/state").json()["pending"]["waiting"] is False
+    s = client.post("/api/updates/pending/cancel", json={}).json()
+    assert s["pending"] is None
+    t0 = time.time()
+    while os.path.exists(os.path.join(root, "1.60.0")) and time.time() - t0 < 5:
+        time.sleep(0.05)
+    assert not os.path.exists(os.path.join(root, "1.60.0"))
+    r = client.post("/api/updates/retry", json={"version": "1.60.0"})
+    assert r.status_code == 409 and "no longer kept" in r.json()["detail"]
+
+
+def test_a_pending_update_is_tried_at_the_start(tmp_path, monkeypatch):
+    """UPl item 2: run.py's start launches the helper for a pending update and ends - once per start (TRIED_ENV),
+    never after MAX_TRIES, never while this user's app runs, and a record for another copy is dropped."""
+    import app.update_helper as uh
+    root = _fresh_updates_dir()
+    appd = tmp_path / "SignalViewer"
+    appd.mkdir()
+    new = tmp_path / "SignalViewer.new"
+    new.mkdir()
+    monkeypatch.setattr(updates, "app_dir", lambda kind=None: str(appd))
+    monkeypatch.setattr(updates, "_pretended", lambda: False)
+    calls = []
+    monkeypatch.setattr(uh, "launch", lambda *a, **k: calls.append((a, k)))
+    _pending(app_dir=str(appd), extracted=str(new))
+    monkeypatch.setenv(uh.TRIED_ENV, "1")
+    assert updates.apply_pending_at_start() is False and uh.TRIED_ENV not in os.environ and not calls
+    assert updates.apply_pending_at_start() is True
+    (a, k), = calls
+    assert a[0] == "windows-x64-portable" and a[2] == str(appd) and a[3] == os.getpid() and a[5] == "1.60.0"
+    assert k == {"extracted": str(new)}
+    from app import push
+    with open(push.PUSH_FILE, "w", encoding="utf-8") as f:              # this user's app runs (a live process)
+        json.dump({"pid": os.getppid(), "url": "http://127.0.0.1:1"}, f)
+    try:
+        assert updates.apply_pending_at_start() is False
+    finally:
+        os.remove(push.PUSH_FILE)
+    _pending(app_dir=str(appd), extracted=str(new), tries=3)
+    assert updates.apply_pending_at_start() is False and os.path.isfile(os.path.join(root, "pending.json"))
+    _pending(app_dir=str(tmp_path / "elsewhere"), extracted=str(new))
+    assert updates.apply_pending_at_start() is False and not os.path.exists(os.path.join(root, "pending.json"))
+    assert len(calls) == 1
+
+
+def test_a_failed_update_offers_try_again_and_its_package_goes(tmp_path):
+    """UPl item 6: a failed update's package is kept for one Try again; dismissing the failure deletes it, and so do
+    seven days; a pending update's package stays."""
+    root = _fresh_updates_dir()
+    _put(os.path.join(root, "1.60.0", ZIP % "1.60.0"), zip_bytes())
+    _message(False, "1.60.0")
+    m = client.get("/api/updates/state").json()["message"]
+    assert m["canRetry"] is True and m["pending"] is False and m["path"] is None
+    client.post("/api/updates/message/dismiss", json={})
+    t0 = time.time()
+    while os.path.exists(os.path.join(root, "1.60.0")) and time.time() - t0 < 5:
+        time.sleep(0.05)
+    assert not os.path.exists(os.path.join(root, "1.60.0"))
+    _message(False, "1.60.0")
+    assert client.get("/api/updates/state").json()["message"]["canRetry"] is False     # nothing kept: no Try again
+    week = 8 * 86400
+    _put(os.path.join(root, "1.61.0", ZIP % "1.61.0"), age=week)
+    _put(os.path.join(root, "1.62.0", ZIP % "1.62.0"), age=week)
+    _put(os.path.join(root, "1.63.0", ZIP % "1.63.0"))
+    os.utime(os.path.join(root, "1.61.0"), (time.time() - week,) * 2)
+    os.utime(os.path.join(root, "1.62.0"), (time.time() - week,) * 2)
+    _pending(version="1.62.0")
+    updates.cleanup_downloads()
+    left = sorted(os.listdir(root))
+    assert "1.61.0" not in left and "1.62.0" in left and "1.63.0" in left
+
+
+def test_open_folder_only_for_the_updates_own_files(tmp_path, monkeypatch):
+    """UPl item 7: Open folder beside Copy - only the folders of the update's own files (a fetched package, its log),
+    through the app's one way of opening a folder."""
+    from app.routes import updates as routes
+    opened = []
+    monkeypatch.setattr(routes, "reveal_folder", opened.append)
+    root = _fresh_updates_dir()
+    pkg = os.path.join(root, "1.60.0", ZIP % "1.60.0")
+    _put(pkg)
+    assert client.post("/api/updates/reveal", json={"path": pkg}).json() == {"folder": os.path.realpath(os.path.dirname(pkg))}
+    r = client.post("/api/updates/reveal", json={"path": str(tmp_path)})
+    assert r.status_code == 400 and "Only the folders" in r.json()["detail"]
+    r = client.post("/api/updates/reveal", json={"path": os.path.join(root, "..", "ui_settings.json")})
+    assert r.status_code == 400
+    assert opened == [os.path.realpath(os.path.dirname(pkg))]
+
+
+def test_an_unused_extracted_update_is_removed_at_the_next_start(tmp_path, monkeypatch):
+    """UPl item 4: <app>.new left by an update that did not run (Cancel at the unsaved-work question) goes at the next
+    start - not one a pending update waits with."""
+    _fresh_updates_dir()
+    appd = tmp_path / "SignalViewer"
+    (tmp_path / "SignalViewer.new" / "x").mkdir(parents=True)
+    monkeypatch.setattr(updates, "app_dir", lambda kind=None: str(appd))
+    monkeypatch.setattr(updates, "_pretended", lambda: False)
+    monkeypatch.setattr(updates, "_extracted", {})      # an earlier test's fetch may have left its record
+    _pending(app_dir=str(appd), extracted=str(tmp_path / "SignalViewer.new"))
+    updates.cleanup_new()
+    assert (tmp_path / "SignalViewer.new").is_dir()
+    os.remove(os.path.join(updates.updates_dir(), "pending.json"))
+    updates.cleanup_new()
+    assert sorted(os.listdir(tmp_path)) == []
+
+
+def test_a_setup_to_run_by_hand_is_kept_when_the_message_is_closed():
+    root = _fresh_updates_dir()
+    pkg = os.path.join(root, "1.60.0", "SignalViewer-Setup-1.60.0.exe")
+    _put(pkg, b"MZ")
+    with open(updates.message_path(), "w", encoding="utf-8") as f:
+        json.dump({"ok": False, "version": "1.60.0", "from": "1.57.0", "kind": "windows-x64-installer", "at": 1,
+                   "message": "Windows did not get an administrator's approval", "log": None, "path": pkg}, f)
+    assert client.get("/api/updates/state").json()["message"]["path"] == pkg
+    client.post("/api/updates/message/dismiss", json={})
+    time.sleep(0.3)
+    assert os.path.isfile(pkg) and not os.path.exists(updates.message_path())

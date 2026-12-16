@@ -21,6 +21,7 @@ const job = (over: Partial<JobInfo> = {}): JobInfo => ({
 const m = vi.hoisted(() => ({
   updatesState: vi.fn(), updatesSettings: vi.fn(), updatesCheck: vi.fn(), updatesFetch: vi.fn(), updatesApply: vi.fn(),
   updatesSkip: vi.fn(), updatesDismissMessage: vi.fn(), job: vi.fn(), cancelJob: vi.fn(), diagnostics: vi.fn(),
+  updatesRetry: vi.fn(), updatesPendingCancel: vi.fn(), updatesReveal: vi.fn(),
 }));
 vi.mock("./api", async (orig) => {
   const real = await orig<typeof import("./api")>();
@@ -51,9 +52,18 @@ describe("the notice's buttons", () => {
   test("pip: the command instead of Update now", () => {
     expect(U.offerButtons(offer({ pipCommand: "pip install -U signalviewer" }))).toEqual({ now: false, later: true, skip: true, pip: true, admin: false });
   });
-  test("an install this user cannot update: what to do instead of Update now (UPp)", () => {
+  test("a folder this user cannot write: Update now stays, and the notice says what it will do (UPl)", () => {
     expect(U.offerButtons(offer({ needsAdmin: true, adminPath: "\\\\lab\\updates\\SignalViewer-Setup-1.58.0.exe" })))
-      .toEqual({ now: false, later: true, skip: true, pip: false, admin: true });
+      .toEqual({ now: true, later: true, skip: true, pip: false, admin: true });
+  });
+  test("which copies install by hand: one exe, an unknown build, a portable folder it cannot write (UPl)", () => {
+    expect(U.isManual("windows-x64-onefile", offer())).toBe(true);
+    expect(U.isManual("unknown", offer())).toBe(true);
+    expect(U.isManual("windows-x64-portable", offer({ needsAdmin: true }))).toBe(true);
+    expect(U.isManual("windows-x64-portable", offer())).toBe(false);
+    expect(U.isManual("windows-x64-installer", offer({ needsAdmin: true }))).toBe(false);     // Windows' approval instead
+    expect(U.manualKey("C:\\x\\SignalViewer-Setup-1.58.0.exe")).toBe("upgManual_setup");
+    expect(U.manualKey("/x/SignalViewer-1.58.0-Windows-x64-portable.7z")).toBe("upgManual_extract");
   });
 });
 
@@ -74,6 +84,7 @@ describe("the words of a check that found nothing", () => {
   test("every kind of installation has its words", () => {
     expect(U.kindKey("linux-x64-portable")).toBe("upgKind_linux");
     expect(U.kindKey("pip")).toBe("upgKind_pip");
+    expect(U.kindKey("windows-x64-onefile")).toBe("upgKind_onefile");
   });
 });
 
@@ -290,6 +301,34 @@ describe("Update now", () => {
     expect(closeAsk.open).toBe(false);
     expect(m.updatesApply).toHaveBeenCalledWith("1.58.0");
     expect(useApp.getState().upgNotice).toMatchObject({ step: "done", closing: "server" });
+  });
+  test("a manual install: no unsaved-work prompt (nothing closes), the fetched file in the notice (UPl)", async () => {
+    useApp.setState({ wsRev: 2, savedRev: 1, upgState: state({ kind: "windows-x64-onefile" }) });
+    const manual = { path: "/h/.signalviewer/updates/1.58.0/SignalViewer-Setup-1.58.0.exe", folder: "/h/.signalviewer/updates/1.58.0" };
+    m.updatesApply.mockResolvedValue({ ok: true, closing: "none", dryRun: false, manual });
+    await U.applyUpdate(offer());
+    expect(closeAsk.open).toBe(false);
+    expect(useApp.getState().upgNotice).toMatchObject({ step: "manual", manual });
+  });
+  test("Try again: the kept file becomes the offer and Update now runs with it (UPl)", async () => {
+    useApp.setState({ upgNotice: { step: "message", message: { ok: false, version: "1.58.0", from: "1.57.0", kind: "windows-x64-portable",
+      message: "x", log: null, at: 1, canRetry: true } } });
+    m.updatesRetry.mockResolvedValue({ offer: offer() });
+    m.updatesFetch.mockResolvedValue(job({ state: "done", progress: 1 }));
+    m.updatesApply.mockResolvedValue({ ok: true, closing: "none", dryRun: true });
+    m.updatesState.mockResolvedValue(state());
+    await U.retryUpdate("1.58.0");
+    expect(m.updatesRetry).toHaveBeenCalledWith("1.58.0");
+    expect(m.updatesApply).toHaveBeenCalledWith("1.58.0");
+    expect(useApp.getState().upgNotice).toMatchObject({ step: "done", dryRun: true });
+  });
+  test("a pending update's Cancel and Open folder go to the server (UPl)", async () => {
+    m.updatesPendingCancel.mockResolvedValue(state({ pending: null }));
+    await U.cancelPending();
+    expect(useApp.getState().upgState?.pending).toBeNull();
+    m.updatesReveal.mockResolvedValue({ folder: "/h" });
+    await U.revealPath("/h/x.7z");
+    expect(m.updatesReveal).toHaveBeenCalledWith("/h/x.7z");
   });
   test("apply refused (409): the reason in the notice", async () => {
     m.updatesApply.mockRejectedValue(new Error("The update is not fetched yet"));

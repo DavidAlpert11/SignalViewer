@@ -146,9 +146,10 @@ file's name and takes the highest. Old files may stay. Each kind of installation
 | This installation | Looks for |
 |---|---|
 | Windows, installed (Setup) | `SignalViewer-Setup-X.Y.Z.exe` |
-| Windows, portable folder | `SignalViewer-X.Y.Z-Windows-x64-portable.zip` (the `.zip` only, not the `.7z`) |
+| Windows, portable folder (also a folder made by `build.bat portable`) | `SignalViewer-X.Y.Z-Windows-x64-portable.zip` or `.7z` (the `.zip` first when both are there) |
 | Linux, portable folder | `SignalViewer-X.Y.Z-Linux-x64-portable.7z` |
 | macOS, portable folder | `SignalViewer-X.Y.Z-macOS-arm64-portable.7z` |
+| Windows, one file (`build.bat onefile`) | `SignalViewer-Setup-X.Y.Z.exe` (or the Windows portable package) - installed by hand, see below |
 | Python package (pip) | any of them - only to learn the version |
 
 A file that is still being copied into the folder is not offered yet: a file counts only once its size has stayed
@@ -164,15 +165,22 @@ the same for two seconds and it opens as a complete package.
   marks as required has no *Later* and no *Skip*.
 - **Update now** copies the file (or downloads it) to `~/.signalviewer/updates/<version>/` with its progress
   (*Cancel* stops it), and checks it: it must open as a complete package, and a download must match its size and
-  checksum (sha256) - otherwise it is deleted and nothing runs. If there is unsaved work, the app asks about it first,
+  checksum (sha256) - otherwise it is deleted and nothing runs. A portable package is then unpacked beside the app's
+  folder (still with its progress), so the switch itself takes a moment. If there is unsaved work, the app asks about it first,
   as when you close it (*Cancel* there cancels the update). Then the app closes, the new version is installed, and it
   starts again by itself. In the browser the new version opens in a new tab; you can close the old one. A file
   fetched before (e.g. *Update now*, then *Cancel* at the unsaved-work question) is used again when it is still
   complete. After the new version has started well, the files of older versions in `~/.signalviewer/updates/` are
   removed.
 - **If the update fails**, the version you had is put back and started, and a message says what happened and what to
-  do; the details are in `~/.signalviewer/logs/update.log`. A good update is said too, a few seconds after the new
-  version opened.
+  do, with **Try again** (the file is kept for that - until you close the message, or for a week); the details are in
+  `~/.signalviewer/logs/update.log`. Every path the notice shows has **Copy** and **Open folder** beside it. A good
+  update is said too, a few seconds after the new version opened.
+- **If someone else uses the folder** (another Windows user runs the same portable folder, or a program holds one of
+  its files open), the app tries for a few seconds, then starts the version you had and says calmly: *the update will be
+  installed the next time Signal Viewer starts and nobody else is using this folder*. It is: at the next start, before
+  the window opens. It is tried at most once per start and three times in all; then Settings ▸ Updates says so with
+  *Try again*. Until then Settings ▸ Updates shows the waiting update with *Cancel the update*.
 - **Settings ▸ Updates** shows your version and the kind of installation, the same three choices and the folder,
   when the app last checked, what was wrong with the folder (it does not exist, it was not reachable, it holds no
   Signal Viewer package), and **Check now** - which looks at once and says the result even when there is nothing new.
@@ -193,15 +201,12 @@ check due at once). *Check now* always looks at once. Online the app reads one s
 
 | Installation | How it updates |
 |---|---|
-| Windows, installed (Setup) | The app runs the local copy of the new Setup silently over the installed folder, for the current user, then starts the new version. The desktop and Start-menu shortcuts stay. |
-| Windows portable, Linux, macOS | A small helper, started from outside the app's folder, waits for the app to close, extracts the new package beside the folder, swaps the two folders and starts the new version. A `lab` folder you put inside the app's folder is moved into the new one, and a desktop shortcut keeps working. The old folder stays as `<folder>.old` until the new version has started well, then it is removed. |
+| Windows, installed (Setup) | The app copies its folder to `<folder>.old`, runs the local copy of the new Setup silently over the installed folder - for the current user, or for all users when it was installed for all users - checks that the new version runs, and starts it. If Setup fails halfway or the new version does not run, the copy is put back and the version you had starts. The copy is removed once the new version has started well. The desktop and Start-menu shortcuts stay. |
+| Windows, installed for all users (*Program Files*) | The same; the notice says beforehand that **Windows will ask for an administrator's approval** - Windows' own prompt when the update runs. Declined, the version you had starts again and the message names the new Setup (to run as administrator yourself, with *Copy* and *Open folder*). |
+| Windows portable, Linux, macOS | The app unpacks the new package beside its folder; a small helper, started from outside the app's folder, waits for the app to close, swaps the two folders and starts the new version. A `lab` folder you put inside the app's folder is moved into the new one, and a desktop shortcut keeps working. The old folder stays as `<folder>.old` until the new version has started well, then it is removed. A folder made by `build.bat portable` updates the same way and becomes the portable package (it then starts with *Signal Viewer.bat*; run *Create desktop shortcut.bat* once for a new shortcut). |
+| Windows one file (`build.bat onefile`), a build the app does not recognise, or a portable folder you cannot write to | *Update now* copies the new file to this computer and the notice says where it is and what to do (run the Setup, or extract the package into a folder you can write to), with *Copy* and *Open folder*. |
 | Python package (pip) | Nothing is downloaded: the notice shows the command to run - `pip install -U signalviewer` (or `pip install -U signalviewer-lite`) - with a *Copy* button. Then start the app again. |
 | From source (`run.py`) | Never checks: update it with git. |
-
-The portable kinds need to write in the folder that holds the app's folder, and the installed kind in its own
-folder. When they cannot (e.g. an install for all users in *Program Files*, without administrator rights), the app
-says so already in the notice, instead of *Update now*: run the new Setup yourself as administrator (right-click it,
-*Run as administrator*) - the notice shows where the file is, with a button that copies it.
 
 ### Environment variables
 

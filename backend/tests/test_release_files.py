@@ -74,3 +74,38 @@ def test_installer_records_its_source_folder():
     assert "Check: NotTheAppsOwnUpdate" in text and "function NotTheAppsOwnUpdate" in text
     assert ".signalviewer\\updates\\" in text                        # the app's own update keeps the record
     assert "RestartApplications=no" in text and "skipifsilent" in text   # the update script starts the app, once
+
+
+def test_build_yml_proves_what_only_windows_and_macos_can(tmp_path):
+    """UPl: the macOS / Linux update test checks the swapped folder against the package as built (executable bits,
+    symlinks) and, on macOS, that nothing is quarantined; the installer's test checks the backup and /CURRENTUSER;
+    an install for all users is upgraded elevated with /ALLUSERS (silent on a hosted runner)."""
+    yml = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
+    assert "--expect-tree build/upd-dist/SignalViewer" in yml and '--no-quarantine' in yml and 'RUNNER_OS" = "macOS" ] && set -- "$@" --no-quarantine' in yml
+    assert '--expect-gone "$RUNNER_TEMP/svinst.old"' in yml and '--expect-log "/CURRENTUSER"' in yml
+    assert "//ALLUSERS" in yml and "--env SV_UPDATES_NEEDS_ADMIN=1" in yml and '--expect-log "/ALLUSERS"' in yml
+    assert "timeout-minutes:" in yml
+
+
+def test_update_smoke_compares_the_installed_folder(tmp_path):
+    import update_smoke
+    src, dst = tmp_path / "src", tmp_path / "dst"
+    for d in (src, dst):
+        (d / "lib").mkdir(parents=True)
+        (d / "SignalViewer").write_bytes(b"#!/bin/sh\n")
+        (d / "lib" / "a.so").write_bytes(b"x" * 10)
+    os.chmod(src / "SignalViewer", 0o755)
+    os.chmod(dst / "SignalViewer", 0o755)
+    (dst / "lab").mkdir()                                    # what the app adds is not checked
+    assert update_smoke.compare_tree(str(src), str(dst)) == []
+    (dst / "lib" / "a.so").write_bytes(b"x")
+    (src / "more.txt").write_bytes(b"m")
+    bad = update_smoke.compare_tree(str(src), str(dst))
+    assert any("a.so: 1 bytes, not 10" in b for b in bad) and any("more.txt: missing" in b for b in bad)
+    if os.name != "nt" and hasattr(os, "symlink"):
+        os.chmod(dst / "SignalViewer", 0o644)
+        os.symlink("lib/a.so", src / "link.so")
+        (dst / "link.so").write_bytes(b"x" * 10)            # a link that became a file (an archive without -snl)
+        bad = update_smoke.compare_tree(str(src), str(dst))
+        assert any("SignalViewer: lost its executable bit" in b for b in bad)
+        assert any("link.so: not a symlink any more" in b for b in bad)

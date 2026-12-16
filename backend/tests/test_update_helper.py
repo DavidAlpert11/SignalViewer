@@ -179,6 +179,128 @@ def test_run_py_update_helper_subcommand(tmp_path):
     assert res["ok"] is True and _version(app) == "1.2.0"
 
 
+def test_a_folder_the_app_extracted_is_swapped_in(tmp_path):
+    """UPl item 4: the app extracted the package (a .7z on Windows too) to <app>.new - the helper only swaps folders
+    (it is given no package it could read)."""
+    _make_app(tmp_path / "SignalViewer", "1.1.0")
+    pkg = _make_zip(tmp_path / "SignalViewer-1.2.0-Windows-x64-portable.zip", "1.2.0")
+    uh.extract(pkg, str(tmp_path / "SignalViewer.new"))
+    os.remove(pkg)                                          # nothing to extract: the folder is used
+    app = tmp_path / "SignalViewer"
+    cmd = [sys.executable, HELPER] + uh.helper_args(
+        "linux-x64-portable", pkg, str(app), _dead_pid(), [sys.executable, str(app / "start.py")], "1.2.0", "1.1.0",
+        str(tmp_path / "home" / "updates" / "last-update.json"), str(tmp_path / "home" / "logs" / "update.log"),
+        extracted=str(tmp_path / "SignalViewer.new"))
+    assert cmd[-2:] == ["--extracted", str(tmp_path / "SignalViewer.new")]
+    r = subprocess.run(cmd, env=dict(os.environ, SV_UPDATE_PROBE="2"), capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert _version(app) == "1.2.0" and (app / "lab" / "settings.json").exists()
+    assert "extracted by the app" in (tmp_path / "home" / "logs" / "update.log").read_text(encoding="utf-8")
+
+
+def test_extract_reports_progress_and_a_7z_too(tmp_path):
+    py7zr = pytest.importorskip("py7zr")
+    src = tmp_path / "pkg" / "SignalViewer"
+    for rel, text in _files("1.2.0").items():
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_bytes(text.encode())
+    pkg = tmp_path / "SignalViewer-1.2.0-Windows-x64-portable.7z"
+    with py7zr.SevenZipFile(pkg, "w") as z:
+        z.writeall(src, "SignalViewer")
+    seen = []
+    uh.extract(str(pkg), str(tmp_path / "out"), seen.append)
+    assert _version(tmp_path / "out") == "1.2.0" and seen and seen[-1] == pytest.approx(1.0)
+    assert not (tmp_path / "out.part").exists()
+
+    def stop(f):
+        raise KeyboardInterrupt("stopped")                 # a job's Stop raises from its report
+    with pytest.raises(KeyboardInterrupt):
+        uh.extract(str(pkg), str(tmp_path / "out2"), stop)
+    assert not (tmp_path / "out2").exists() and not (tmp_path / "out2.part").exists()
+
+
+def _in_use(tmp_path, monkeypatch, tries_before=0):
+    """The helper in this process with the app's folder held (os.rename of it fails as on Windows)."""
+    _make_app(tmp_path / "SignalViewer", "1.1.0")
+    app = tmp_path / "SignalViewer"
+    updates = tmp_path / "home" / "updates"
+    updates.mkdir(parents=True, exist_ok=True)
+    if tries_before:
+        (updates / "pending.json").write_text(json.dumps({"version": "1.2.0", "kind": "linux-x64-portable",
+                                                          "appDir": str(app), "tries": tries_before}), encoding="utf-8")
+    real = os.rename
+
+    def held(a, b):
+        if os.path.abspath(a) == str(app):
+            raise PermissionError(32, "The process cannot access the file because it is being used by another process")
+        return real(a, b)
+    monkeypatch.setattr(os, "rename", held)
+    started = []
+    monkeypatch.setattr(uh, "_start_detached", lambda cmd, cwd, extra_env=None: started.append(extra_env) or
+                        subprocess.Popen([sys.executable, "-c", "pass"]))
+    monkeypatch.setenv("SV_UPDATE_RENAME_WAIT", "0.3")
+    pkg = _make_zip(tmp_path / "SignalViewer-1.2.0-Linux-x64-portable.zip", "1.2.0")
+    code = uh.main(uh.helper_args("linux-x64-portable", pkg, str(app), _dead_pid(), [sys.executable, str(app / "start.py")],
+                                  "1.2.0", "1.1.0", str(updates / "last-update.json"), str(tmp_path / "home" / "logs" / "u.log")))
+    res = json.loads((updates / "last-update.json").read_text(encoding="utf-8"))
+    return code, res, uh.read_pending(str(updates)), started, app
+
+
+def test_a_folder_in_use_waits_for_the_next_start(tmp_path, monkeypatch):
+    """UPl item 2: another user runs the same portable folder - the rename is tried for a short time, then A is left
+    as it was and started, and the update waits in pending.json (with the extracted folder) - a calm message."""
+    code, res, pend, started, app = _in_use(tmp_path, monkeypatch)
+    assert code == 1 and res["ok"] is False and res["pending"] is True
+    assert "next time Signal Viewer starts and nobody else is using this folder" in res["message"]
+    assert _version(app) == "1.1.0" and (app / "lab" / "settings.json").exists()
+    assert pend["version"] == "1.2.0" and pend["tries"] == 1 and pend["appDir"] == str(app)
+    assert pend["extracted"] == str(tmp_path / "SignalViewer.new") and _version(tmp_path / "SignalViewer.new") == "1.2.0"
+    assert started == [{uh.TRIED_ENV: "1"}]               # the old version starts and makes no second try itself
+
+
+def test_a_folder_in_use_three_times_stops_trying(tmp_path, monkeypatch):
+    code, res, pend, started, app = _in_use(tmp_path, monkeypatch, tries_before=uh.MAX_TRIES - 1)
+    assert pend["tries"] == uh.MAX_TRIES and res["pending"] is True
+    assert "tried 3 times" in res["message"] and "Try again in Settings" in res["message"]
+
+
+def test_a_good_update_and_another_failure_clear_the_pending_record(tmp_path):
+    _make_app(tmp_path / "SignalViewer", "1.1.0")
+    pend = tmp_path / "home" / "updates" / "pending.json"
+    pend.parent.mkdir(parents=True)
+    pend.write_text('{"version": "1.2.0", "kind": "linux-x64-portable", "appDir": "x", "tries": 1}', encoding="utf-8")
+    r, res, app = _run(tmp_path, _make_zip(tmp_path / "p.zip", "1.2.0"))
+    assert res["ok"] is True and not pend.exists()
+    pend.write_text('{"version": "1.3.0", "kind": "linux-x64-portable", "appDir": "x", "tries": 1}', encoding="utf-8")
+    bad = tmp_path / "bad.zip"
+    bad.write_bytes(b"PK broken")
+    r, res, app = _run(tmp_path, bad, version="1.3.0")
+    assert res["ok"] is False and not res.get("pending") and not pend.exists()     # not the folder: no automatic try
+
+
+def test_the_windows_portable_helper_runs_from_the_new_packages_runtime(tmp_path, home, monkeypatch):
+    """UPl item 5: a folder built by build.bat portable (PyInstaller, no runtime of its own, its update_helper inside
+    the bundle) updates from the Windows portable package: the helper runs from the extracted package's runtime."""
+    started = {}
+    monkeypatch.setattr(uh, "_start_detached", lambda cmd, cwd: started.update(cmd=cmd, cwd=cwd))
+    app = tmp_path / "SignalViewer"
+    (app / "_internal").mkdir(parents=True)
+    (app / "SignalViewer.exe").write_bytes(b"MZ")
+    new = tmp_path / "SignalViewer.new"
+    for rel in ("runtime/python.exe", "runtime/pythonw.exe", "runtime/python312.dll", "app/run.py",
+                "app/backend/app/update_helper.py"):
+        (new / rel).parent.mkdir(parents=True, exist_ok=True)
+        (new / rel).write_bytes(b"new " + rel.encode())
+    monkeypatch.setattr(uh, "__file__", str(app / "_internal" / "app" / "update_helper.pyc"))     # not on disk (frozen)
+    restart = [str(app / "runtime" / "pythonw.exe"), str(app / "app" / "run.py")]
+    uh.launch("windows-x64-portable", str(tmp_path / "gone.zip"), str(app), 4242, restart, "1.2.0", "1.1.0",
+              extracted=str(new))
+    helper = home / "updates" / "helper"
+    assert sorted(os.listdir(helper)) == ["python.exe", "python312.dll", "pythonw.exe", "sv_update_helper.py"]
+    assert (helper / "sv_update_helper.py").read_bytes() == b"new app/backend/app/update_helper.py"
+    assert started["cmd"][-2:] == ["--extracted", str(new)]
+
+
 def test_bad_restart_cmd_is_refused():
     with pytest.raises(SystemExit):
         uh.main(["--pid", "1", "--kind", "linux-x64-portable", "--package", "p", "--app-dir", "d", "--restart-cmd", "x",
@@ -246,10 +368,14 @@ def test_launch_installer_writes_the_script(tmp_path, home, monkeypatch):
     script = home / "updates" / "helper" / "update.ps1"
     assert started["cmd"][-2:] == ["-File", str(script)]
     text = script.read_text(encoding="utf-8-sig")
-    assert "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART /DIR=" in text
+    assert "'/VERYSILENT /SUPPRESSMSGBOXES ' + $scope + ' /NORESTART /DIR=\"'" in text
+    assert "'/ALLUSERS'" in text and "'/CURRENTUSER'" in text
     cfg = json.loads(text.split("@'\n", 1)[1].split("\n'@", 1)[0])
     assert cfg["pid"] == 77 and cfg["appDir"] == str(app) and cfg["package"] == str(setup)
     assert cfg["restart"] == [str(app / "SignalViewer.exe")] and cfg["lock"] == str(home / "starting.lock")
+    # UPl items 1 / 3: the backup beside the folder, this user's install (not in Program Files), no elevation needed
+    assert cfg["backup"] == str(app) + ".old" and cfg["allUsers"] is False and cfg["elevate"] is False
+    assert cfg["script"] == str(script) and cfg["phaseFile"] == str(home / "updates" / "helper" / "phase.json")
     assert "__" not in text.replace("__CFG__", "")          # every placeholder filled
 
 

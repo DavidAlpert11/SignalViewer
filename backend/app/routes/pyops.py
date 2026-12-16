@@ -1,14 +1,12 @@
 """T31: the user's own Python operations - list, reload, folder, example (app/pyops.py)."""
 import os
-import subprocess
-import sys
 from typing import Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app import pyops
-from app.common import fail
+from app.common import fail, reveal_folder
 from app.store import store
 
 router = APIRouter()
@@ -54,12 +52,5 @@ def pyops_reveal():
     """Open the operations folder in the file manager (to write or edit the .py files)."""
     d = pyops.folder()
     os.makedirs(d, exist_ok=True)
-    try:
-        if sys.platform.startswith("win"):
-            os.startfile(d)                     # type: ignore[attr-defined]
-        else:
-            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", d],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception as e:
-        fail(400, f"Could not open the folder: {e}")
+    reveal_folder(d)
     return {"folder": d}

@@ -39,12 +39,19 @@ LATEST_URL = "https://github.com/DavidAlpert11/SignalViewer/releases/latest/down
 TIMEOUT = 3.0                       # seconds, each source
 MODES = ("folder", "folder+online", "off")
 KINDS = ("windows-x64-installer", "windows-x64-portable", "linux-x64-portable", "macos-arm64-portable",
-         "pip", "source", "unknown")
+         "windows-x64-onefile", "pip", "source", "unknown")
+PORTABLE = ("windows-x64-portable", "linux-x64-portable", "macos-arm64-portable")
+UPDATING = PORTABLE + ("windows-x64-installer",)        # the kinds the app replaces itself
+# UPl: a copy the app cannot replace itself (one exe, a build it does not recognise) still checks: Update now fetches
+# the release's file and says where it is and what to do with it (as pip shows its command)
+MANUAL = ("windows-x64-onefile", "unknown")
+KEEP_DAYS = 7                       # a fetched package nobody installed (a failed update's) is removed after this
 # the release's file names, as build.yml writes them (case-insensitive)
 _V = r"(\d+\.\d+\.\d+)"
 NAMES: Dict[str, "re.Pattern[str]"] = {
     "windows-x64-installer": re.compile(r"^SignalViewer-Setup-%s\.exe$" % _V, re.I),
-    "windows-x64-portable": re.compile(r"^SignalViewer-%s-Windows-x64-portable\.zip$" % _V, re.I),
+    # the app extracts the package itself (fetch), so the .7z works too; the .zip is preferred when both are there
+    "windows-x64-portable": re.compile(r"^SignalViewer-%s-Windows-x64-portable\.(?:zip|7z)$" % _V, re.I),
     "linux-x64-portable": re.compile(r"^SignalViewer-%s-Linux-x64-portable\.7z$" % _V, re.I),
     "macos-arm64-portable": re.compile(r"^SignalViewer-%s-macOS-arm64-portable\.7z$" % _V, re.I),
 }
@@ -63,6 +70,8 @@ _lock = threading.Lock()
 _kind: Optional[str] = None
 _last: Optional[Dict[str, Any]] = None          # the last check's offer, with what fetch needs (path / url, sha256)
 _fetched: Dict[str, str] = {}                   # version -> the checked file in ~/.signalviewer/updates/<version>/
+_extracted: Dict[str, str] = {}                 # version -> the package extracted beside the app (<app_dir>.new)
+_extracting = False                             # a fetch extracts right now (cleanup_new leaves <app_dir>.new alone)
 _cleanup_started = False
 _why: Optional[Dict[str, str]] = None           # the last scan's reasons ("cached" for an offer read from ui_settings)
 _restored = False                               # the saved offer was read (once per process)
@@ -94,14 +103,40 @@ def newer(a: str, b: str) -> bool:
     return ta is not None and tb is not None and ta > tb
 
 
+def manual_keys(kind: str) -> List[str]:
+    """The release packages a MANUAL kind is offered, the preferred first: on Windows the Setup (installed, it then
+    updates itself), else the portable package of this system."""
+    plat = "win32" if kind == "windows-x64-onefile" else sys.platform
+    if plat == "win32":
+        return ["windows-x64-installer", "windows-x64-portable"]
+    if plat.startswith("linux"):
+        return ["linux-x64-portable"]
+    if plat == "darwin":
+        return ["macos-arm64-portable"]
+    return []
+
+
+def _patterns(kind: str) -> List["re.Pattern[str]"]:
+    if kind == "pip":
+        return list(NAMES.values())
+    if kind in MANUAL:
+        return [NAMES[k] for k in manual_keys(kind)]
+    return [NAMES[kind]] if kind in NAMES else []
+
+
 def version_of(kind: str, name: str) -> Optional[str]:
     """The version in a release file's name when the name is one this install can use (pip: any of them)."""
-    pats = list(NAMES.values()) if kind == "pip" else [NAMES[kind]] if kind in NAMES else []
-    for p in pats:
+    for p in _patterns(kind):
         m = p.match(os.path.basename(name))
         if m:
             return m.group(1)
     return None
+
+
+def _rank(name: str) -> int:
+    """Of two files of one version: the Setup, then the .zip (Windows opens it without 7-Zip), then the .7z."""
+    low = name.lower()
+    return 3 if low.endswith(".exe") else 2 if low.endswith(".zip") else 1
 
 
 # ------------------------------------------------------------------ the install
@@ -122,19 +157,33 @@ def install_kind() -> str:
     return _kind
 
 
+def _one_file() -> bool:
+    """A PyInstaller one-file exe (build.bat onefile) unpacks itself to a temporary folder; a folder build has its
+    files (_internal) inside its own folder."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if not isinstance(meipass, str) or not meipass:
+        return False
+    here = os.path.normcase(os.path.abspath(os.path.dirname(sys.executable)))
+    return not os.path.normcase(os.path.abspath(meipass)).startswith(here)
+
+
 def _detect_kind() -> str:
     if getattr(sys, "frozen", False):
         here = os.path.dirname(sys.executable)
         if sys.platform == "win32":
-            return "windows-x64-installer" if os.path.isfile(os.path.join(here, "unins000.exe")) else "unknown"
+            if os.path.isfile(os.path.join(here, "unins000.exe")):
+                return "windows-x64-installer"
+            # build.bat onefile: one exe, nothing to swap; build.bat portable: a PyInstaller folder like the Linux /
+            # macOS packages - it updates from the Windows portable package (its own runtime, started the same way)
+            return "windows-x64-onefile" if _one_file() else "windows-x64-portable"
         if sys.platform.startswith("linux"):
             return "linux-x64-portable"
         if sys.platform == "darwin":
             return "macos-arm64-portable"
         return "unknown"
     rd = _run_dir()
-    if os.path.basename(rd).lower() == "app" and os.path.isfile(os.path.join(os.path.dirname(rd), "runtime", "python.exe")):
-        return "windows-x64-portable"
+    if os.path.isfile(os.path.join(os.path.dirname(rd), "runtime", "python.exe")):
+        return "windows-x64-portable"       # the Windows portable package (its app folder renamed too)
     if not os.path.isfile(os.path.join(rd, "run.py")):
         return "pip"
     if os.path.isdir(os.path.join(os.path.dirname(rd), "runtime")) or os.path.isdir(os.path.join(rd, "runtime")):
@@ -144,7 +193,7 @@ def _detect_kind() -> str:
 
 def app_dir(kind: Optional[str] = None) -> str:
     kind = kind or install_kind()
-    if kind == "windows-x64-portable":
+    if kind == "windows-x64-portable" and not getattr(sys, "frozen", False):
         return os.path.dirname(_run_dir())
     return os.path.dirname(sys.executable)
 
@@ -160,8 +209,7 @@ def message_path() -> str:
 def no_updates_reason() -> str:
     if os.environ.get("SV_NO_UPDATES", "").strip().lower() in ("1", "true", "yes", "on"):
         return "env"
-    kind = install_kind()
-    return kind if kind in ("source", "unknown") else ""
+    return "source" if install_kind() == "source" else ""     # the spec: a source checkout is updated with git
 
 
 def pip_command() -> str:
@@ -349,22 +397,189 @@ def read_message() -> Optional[Dict[str, Any]]:
     if not isinstance(m, dict):
         return None
     try:
+        # UPl (additive): `pending` - the folder was in use, the update waits for the next start; `path` - the file to
+        # run by hand (the installer's Setup after a declined administrator's approval)
         return {"ok": bool(m.get("ok")), "version": str(m.get("version") or ""), "from": str(m.get("from") or ""),
                 "kind": m.get("kind") if m.get("kind") in KINDS else "unknown", "message": str(m.get("message") or ""),
-                "log": str(m["log"]) if m.get("log") else None, "at": float(m.get("at") or 0)}
+                "log": str(m["log"]) if m.get("log") else None, "at": float(m.get("at") or 0),
+                "pending": bool(m.get("pending")), "path": str(m["path"]) if m.get("path") else None}
     except (TypeError, ValueError):
         return None
 
 
+def _message_for_page() -> Optional[Dict[str, Any]]:
+    """The message, with `canRetry`: a failed update whose package is still kept (Try again in the notice)."""
+    m = read_message()
+    if m is not None:
+        m["canRetry"] = (not m["ok"] and not m["pending"] and install_kind() in UPDATING and newer(m["version"], __version__)
+                         and kept_package(m["version"]) is not None)
+    return m
+
+
 def dismiss_message() -> None:
+    """The message was read. A failed update's package goes with it (kept only for one Try again, UPl item 6) -
+    not a pending update's (Settings ▸ Updates has its own Cancel), nor a Setup the message says to run by hand."""
+    m = read_message()
+    # not when the message names a file to run by hand (a declined approval): it is kept until the 7-day cleanup
+    if m and not m["ok"] and not m["pending"] and not m["path"] and version_tuple(m["version"]):
+        p = update_helper_pending()
+        if not (p and p["version"] == m["version"]):
+            _remove_version(m["version"])
     try:
         os.remove(message_path())
     except FileNotFoundError:
         pass
 
 
+def _remove_version(version: str) -> None:
+    """~/.signalviewer/updates/<version>/ (nothing else), in a thread: a package is large."""
+    if version_tuple(version) is None or version != version.strip():
+        return
+    with _lock:
+        _fetched.pop(version, None)
+    d = os.path.join(updates_dir(), version)
+    if os.path.isdir(d) and not os.path.islink(d):
+        threading.Thread(target=shutil.rmtree, args=(d, True), daemon=True, name="updates-remove").start()
+
+
+def kept_package(version: str, kind: Optional[str] = None) -> Optional[str]:
+    """The fetched package of `version` for this kind in ~/.signalviewer/updates/<version>/ (a local folder), or None."""
+    kind = kind or install_kind()
+    d = os.path.join(updates_dir(), version)
+    try:
+        names = sorted(os.listdir(d), key=_rank, reverse=True)
+    except OSError:
+        return None
+    for n in names:
+        if version_of(kind, n) == version and os.path.isfile(os.path.join(d, n)):
+            return os.path.join(d, n)
+    return None
+
+
+def reveal_target(path: str) -> str:
+    """The folder to open for a path the updates name (a fetched package, the update's log): only inside
+    ~/.signalviewer/updates/ or the logs folder (never a share - the notice names local copies only); UpdatesError
+    otherwise. Only local stats."""
+    logs = os.environ.get("SV_LOG_DIR") or os.path.join(prefs.APP_DIR, "logs")
+    real = os.path.realpath(os.path.abspath(path or ""))
+    roots = [os.path.realpath(updates_dir()), os.path.realpath(logs)]
+    if not path or not any(real == r or real.startswith(r + os.sep) for r in roots):
+        raise UpdatesError("Only the folders of the update's own files can be opened from here.")
+    folder = real if os.path.isdir(real) else os.path.dirname(real)
+    if not os.path.isdir(folder):
+        raise UpdatesError("%s is not there any more: check for updates again." % folder)
+    return folder
+
+
+# ------------------------------------------------------------------ a pending update (UPl item 2)
+
+def update_helper_pending() -> Optional[Dict[str, Any]]:
+    import app.update_helper as update_helper
+    return update_helper.read_pending(updates_dir())
+
+
+def pending_state() -> Optional[Dict[str, Any]]:
+    """The update that waits for its folder to be free (Settings ▸ Updates shows it with Cancel / Try again)."""
+    import app.update_helper as update_helper
+    p = update_helper_pending()
+    if not p or p["kind"] != install_kind() or not newer(p["version"], __version__):
+        return None
+    return {"version": p["version"], "tries": p["tries"], "maxTries": update_helper.MAX_TRIES,
+            "waiting": p["tries"] < update_helper.MAX_TRIES, "error": str(p.get("error") or ""), "at": _num(p.get("at"))}
+
+
+def cancel_pending() -> None:
+    """Settings ▸ Updates ▸ Cancel: the waiting update is dropped with its files (package, extracted folder)."""
+    import app.update_helper as update_helper
+    p = update_helper_pending()
+    update_helper.clear_pending(updates_dir())
+    if not p:
+        return
+    _remove_version(p["version"])
+    new = app_dir().rstrip("\\/") + ".new"
+    ex = p.get("extracted")
+    if isinstance(ex, str) and _same_path(ex, new) and os.path.isdir(new) and not _pretended():
+        threading.Thread(target=shutil.rmtree, args=(new, True), daemon=True, name="updates-remove").start()
+
+
+def apply_pending_at_start() -> bool:
+    """run.py, at the start, before the app serves anything: a pending update (the folder was in use when it was tried)
+    is tried again - the helper is started and this process ends at once (True). Never twice in one start (the helper
+    starts the old version with TRIED_ENV after a failed try), never after MAX_TRIES tries, never while this user's
+    app already runs (its folder would be in use again)."""
+    import app.update_helper as update_helper
+    tried = os.environ.pop(update_helper.TRIED_ENV, None)
+    if tried or no_updates_reason() or _pretended():       # a pretended kind (tests) has no real folder to swap
+        return False
+    p = update_helper_pending()
+    if not p:
+        return False
+    kind = install_kind()
+    d = app_dir(kind)
+    if kind not in PORTABLE or p["kind"] != kind or not _same_path(p["appDir"], d) or not newer(p["version"], __version__):
+        log.info("the pending update %s is not for this copy any more: dropped", p.get("version"))
+        update_helper.clear_pending(updates_dir())
+        return False
+    if p["tries"] >= update_helper.MAX_TRIES:
+        return False
+    ex_v, pkg_v = p.get("extracted"), p.get("package")
+    ex = ex_v if isinstance(ex_v, str) and os.path.isdir(ex_v) else None
+    pkg = pkg_v if isinstance(pkg_v, str) else ""
+    if not ex and not os.path.isfile(pkg):
+        update_helper.clear_pending(updates_dir())
+        return False
+    if _app_running():
+        log.info("the pending update waits: Signal Viewer already runs for this user")
+        return False
+    try:
+        update_helper.launch(kind, pkg or ex or "", d, os.getpid(), restart_cmd(kind, d), p["version"], __version__,
+                             extracted=ex)
+    except update_helper.UpdateError as e:
+        log.warning("the pending update could not start: %s", e)
+        return False
+    log.info("installing the pending update %s (try %d)", p["version"], p["tries"] + 1)
+    return True
+
+
+def _app_running() -> bool:
+    """This user's app runs already (push.json names a live process)."""
+    import app.update_helper as update_helper
+    from app import push
+    try:
+        with open(push.PUSH_FILE, encoding="utf-8") as f:
+            pid = int(json.load(f).get("pid") or 0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
+    return pid != os.getpid() and update_helper._pid_alive(pid)
+
+
+# ------------------------------------------------------------------ Try again (a failed or a pending update)
+
+def prepare_retry(version: str) -> Dict[str, Any]:
+    """The kept package of a failed (or pending) update becomes the offer again: the page then runs Update now with it
+    (fetch finds the file complete and uses it, apply starts the helper). The message and the pending record go - this
+    try replaces them."""
+    global _last
+    import app.update_helper as update_helper
+    kind = install_kind()
+    path = kept_package(version, kind) if kind in UPDATING and version_tuple(version) else None
+    if not path:
+        raise UpdatesError("The file of version %s is no longer kept on this computer: check for updates again." % version)
+    o = {"version": version, "source": "folder", "file": os.path.basename(path), "size": os.path.getsize(path),
+         "required": False, "notes": None, "path": path, "pipCommand": None, "skipped": False}
+    with _lock:
+        _last = o
+    update_helper.clear_pending(updates_dir())
+    try:
+        os.remove(message_path())
+    except OSError:
+        pass
+    return _public(o) or {}
+
+
 def cleanup_old() -> None:
-    """After a good update: the helper left the previous version as <app_dir>.old - removed now that this one runs."""
+    """After a good update: the helper (portable kinds) or update.ps1 (the installer's backup) left the previous
+    version as <app_dir>.old - removed now that this one runs."""
     m = read_message()
     if not m or not m["ok"] or m["version"] != __version__:
         return
@@ -372,6 +587,36 @@ def cleanup_old() -> None:
     if os.path.isdir(old):
         log.info("removing the previous version %s", old)
         shutil.rmtree(old, ignore_errors=True)
+
+
+def cleanup_new() -> None:
+    """A package the app extracted beside its folder (<app_dir>.new) for an update that did not run (Cancel at the
+    unsaved-work question, the app closed) - not one a pending update waits with."""
+    if _pretended():
+        return
+    new = app_dir().rstrip("\\/") + ".new"
+    p = update_helper_pending()
+    if p and _same_path(p.get("extracted") or "", new):
+        return
+    gone = []
+    with _lock:                         # a fetch that starts extracting now waits for the renames (quick), not the removal
+        if _extracted or _extracting:
+            return
+        for d in (new + ".part", new):
+            if os.path.isdir(d):
+                tmp = "%s.del-%d" % (d, os.getpid())
+                try:
+                    os.rename(d, tmp)
+                    gone.append(tmp)
+                except OSError:
+                    log.info("the unused extracted update %s could not be moved away", d, exc_info=True)
+    for d in gone:
+        log.info("removing the unused extracted update %s", d)
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _same_path(a: str, b: str) -> bool:
+    return bool(a) and os.path.normcase(os.path.abspath(a)).rstrip("\\/") == os.path.normcase(os.path.abspath(b)).rstrip("\\/")
 
 
 PART_AGE = 24 * 3600.0              # a .part older than this was left by a copy that never finished
@@ -407,9 +652,10 @@ def _wait_for_message() -> None:
 
 
 def cleanup_downloads(now: Optional[float] = None) -> None:
-    """Only inside ~/.signalviewer/updates/: the fetched packages of versions not newer than this one (a package of a
-    newer version waits to be applied and stays), `.part` files older than a day, and the helper's copies once the
-    helper is done (its message is there, or the copies are old). last-update.json stays until it is dismissed."""
+    """Only inside ~/.signalviewer/updates/: the fetched packages of versions not newer than this one, a newer version's
+    package after KEEP_DAYS (unless an update waits with it: pending.json, or fetched in this process), `.part` files
+    older than a day, and the helper's copies once the helper is done (its message is there, or the copies are old).
+    last-update.json stays until it is dismissed."""
     root = os.path.realpath(updates_dir())
     now = time.time() if now is None else now
     try:
@@ -426,6 +672,7 @@ def cleanup_downloads(now: Optional[float] = None) -> None:
                 os.remove(p)
             except OSError:
                 pass
+    pend = update_helper_pending()
     for n in names:
         p = os.path.join(root, n)
         if os.path.islink(p) or os.path.dirname(os.path.realpath(p)) != root:
@@ -442,6 +689,11 @@ def cleanup_downloads(now: Optional[float] = None) -> None:
             if not waiting and not newer(n, __version__):
                 remove(p)
                 continue
+            if not waiting and not (pend and pend["version"] == n) and \
+                    now - max([os.path.getmtime(p)] + [os.path.getmtime(os.path.join(p, f)) for f in os.listdir(p)]) \
+                    > KEEP_DAYS * 24 * 3600:
+                remove(p)               # fetched, never installed (a failed update nobody tried again): a week is enough
+                continue
             for f in os.listdir(p):     # a newer version's folder: only its abandoned partial copies
                 fp = os.path.join(p, f)
                 if f.endswith(".part") and os.path.isfile(fp) and not os.path.islink(fp) \
@@ -457,8 +709,10 @@ def _after_start() -> None:
     try:
         _work_out_admin()
         _wait_for_message()
-        if install_kind() in ("windows-x64-portable", "linux-x64-portable", "macos-arm64-portable"):
+        if install_kind() in UPDATING:
             cleanup_old()
+        if install_kind() in PORTABLE:
+            cleanup_new()
         cleanup_downloads()
     except Exception:                   # housekeeping: never in the way of the app
         log.warning("the updates cleanup failed", exc_info=True)
@@ -507,7 +761,7 @@ def state() -> Dict[str, Any]:
             "onlineAllowed": online,
             "onlineReason": "offlineForced" if offline_forced() else ("" if online else "offlineOnly"),
             "noUpdates": bool(reason), "noUpdatesReason": reason, "offer": offer, "skipped": _skipped(),
-            "message": read_message(), "updating": helper_finishing(),
+            "message": _message_for_page(), "updating": helper_finishing(), "pending": pending_state(),
             "lastCheck": _num(last),
             "folderProblem": problem if problem in PROBLEMS and _kept_is_current() else None}
 
@@ -646,7 +900,7 @@ def scan_folder(folder: str, kind: str, above: str = __version__,
         v = version_of(kind, n)
         p = os.path.join(folder, n)
         if v and newer(v, above) and os.path.isfile(p):
-            found.append((version_tuple(v), v, p))
+            found.append((version_tuple(v), _rank(n), v, p))
     if not found:
         return None, "no newer file"
     found.sort(reverse=True)
@@ -657,11 +911,11 @@ def scan_folder(folder: str, kind: str, above: str = __version__,
             return st.st_size, st.st_mtime
         except OSError:
             return None
-    before = {p: sig(p) for _t, _v, p in found}
+    before = {p: sig(p) for _t, _r, _v, p in found}
     wait = _settle() if settle is None else settle
     if wait > 0:
         time.sleep(wait)                # a file still being copied grows meanwhile: not offered yet
-    for _t, v, p in found:
+    for _t, _r, v, p in found:
         s = sig(p)
         if s is None or s != before[p]:
             continue
@@ -725,7 +979,8 @@ def parse_latest(data: Any, kind: str, url: str) -> Dict[str, Any]:
     pkgs = data.get("packages")
     if not isinstance(pkgs, dict):
         raise ValueError("latest.json: missing packages")
-    p = pkgs.get(kind)
+    keys = manual_keys(kind) if kind in MANUAL else [kind]
+    p = next((pkgs[k] for k in keys if isinstance(pkgs.get(k), dict)), None)
     if not isinstance(p, dict):
         raise ValueError("latest.json: no package for %s" % kind)
     f, sha, size = p.get("file"), p.get("sha256"), p.get("size")
@@ -878,13 +1133,13 @@ CHUNK = 1 << 20
 
 
 def _copy(src: Callable[[int], bytes], dest: str, total: Optional[int], report: Callable[[float, str], None],
-          phase: str) -> Tuple[int, str]:
+          phase: str, span: float = 0.95) -> Tuple[int, str]:
     """Stream into `dest`; (bytes, sha256). report() raises when the user cancels."""
     h = hashlib.sha256()
     n = 0
     with open(dest, "wb") as out:
         while True:
-            report(0.95 * n / total if total else 0.0, phase)
+            report(span * n / total if total else 0.0, phase)
             b = src(CHUNK)
             if not b:
                 break
@@ -903,7 +1158,6 @@ def fetchable(version: str) -> Dict[str, Any]:
     kind = install_kind()
     if kind == "pip" or not o.get("file"):
         raise UpdatesError("This install is updated with pip: run `%s`." % pip_command())
-    _check_writable(kind, o)
     return o
 
 
@@ -912,28 +1166,24 @@ def _pretended() -> bool:
     return bool(os.environ.get("SV_UPDATES_KIND", "").strip())
 
 
-def _update_target(kind: str) -> str:
-    """The folder the update writes to: the installer's own folder; a portable folder's parent (.new / .old beside it)."""
-    d = app_dir(kind)
-    return d if kind == "windows-x64-installer" else os.path.dirname(d.rstrip("\\/"))
-
-
-def _cannot_write(kind: str) -> bool:
-    import app.update_helper as update_helper
-    target = _update_target(kind)
-    return os.path.isdir(target) and not update_helper.writable(target)
-
-
 def needs_admin_now() -> bool:
-    """Can this install NOT update itself (its folder is not writable for this user)? Writes a probe file into the
-    app's folder: only from a background thread (the first state's cleanup, the automatic check), never on a request.
-    SV_UPDATES_NEEDS_ADMIN=1 pretends it (tests)."""
+    """Can this install NOT write where its update goes? The installer kind: its folder or the folder beside it (the
+    backup) - Windows then asks for an administrator's approval at Update now; a portable copy: the folder that holds
+    it - Update now then fetches the file and says where it is. Writes probe files: only from a background thread
+    (the first state's cleanup, the automatic check), never on a request. SV_UPDATES_NEEDS_ADMIN=1 pretends it."""
     kind = install_kind()
-    if kind not in NAMES:
+    if kind not in UPDATING:
         return False
     if os.environ.get("SV_UPDATES_NEEDS_ADMIN", "").strip() == "1":
         return True
-    return not _pretended() and _cannot_write(kind)
+    if _pretended():
+        return False
+    import app.update_helper as update_helper
+    d = app_dir(kind)
+    if kind == "windows-x64-installer":
+        return os.path.isdir(d) and update_helper.needs_elevation(d)
+    parent = os.path.dirname(d.rstrip("\\/"))
+    return os.path.isdir(parent) and not update_helper.writable(parent)
 
 
 def _work_out_admin() -> None:
@@ -942,26 +1192,33 @@ def _work_out_admin() -> None:
         return
     try:
         v = needs_admin_now()
-    except Exception:                   # unknown: the check at Update now still says it
+    except Exception:                   # unknown: apply works it out again
         log.warning("whether the app's folder is writable could not be found", exc_info=True)
         v = False
     with _lock:
         _needs_admin = v
     if v:
-        log.info("the app's folder is not writable for this user: an update is offered to be run by hand")
+        log.info("the app's folder is not writable for this user: %s", "Windows asks for an administrator's approval "
+                 "at Update now" if install_kind() == "windows-x64-installer" else "Update now fetches the file to install by hand")
 
 
-def _check_writable(kind: str, o: Dict[str, Any]) -> None:
-    """Before anything is copied: an app folder this user cannot write to (an install for all users in Program Files)
-    cannot be updated by the app - said now, with what to do, rather than after the copy (the offer says it already
-    when needsAdmin was worked out; this stays the safety net)."""
-    if kind not in NAMES or _pretended():
-        return
-    import app.update_helper as update_helper
-    target = _update_target(kind)
-    if os.path.isdir(target) and not update_helper.writable(target):
-        where = o.get("path") or (o.get("notes") or "the release page")
-        raise UpdatesError(update_helper.cannot_write_message(kind, target, where))
+def _manual(kind: str) -> bool:
+    """Update now fetches the file and says what to do with it: a kind the app cannot replace, or a portable copy in a
+    folder this user cannot write to."""
+    if kind in MANUAL:
+        return True
+    if kind not in PORTABLE:
+        return False
+    v = _needs_admin
+    return needs_admin_now() if v is None else v
+
+
+def _extract_to(kind: str) -> Optional[str]:
+    """Where fetch extracts a portable package (<app_dir>.new, beside the app: the helper only renames it), or None
+    (not a portable kind, a pretended one, or a folder this user cannot write to). Tests replace this."""
+    if kind not in PORTABLE or _pretended() or _manual(kind):
+        return None
+    return app_dir(kind).rstrip("\\/") + ".new"
 
 
 def _complete_copy(o: Dict[str, Any], dest: str, report: Callable[[float, str], None]) -> bool:
@@ -985,9 +1242,13 @@ def _complete_copy(o: Dict[str, Any], dest: str, report: Callable[[float, str], 
 
 
 def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
-    """Copy (folder) or download (online) the offered file to ~/.signalviewer/updates/<version>/ and check it.
-    Any failure (or Stop) deletes what was written."""
+    """Copy (folder) or download (online) the offered file to ~/.signalviewer/updates/<version>/ and check it; a
+    portable package is then extracted beside the app (phase "extract"), so the helper only swaps folders - it cannot
+    read a .7z without loading from the app's folder. Any failure (or Stop) deletes what was written."""
     o = fetchable(version)
+    kind = install_kind()
+    target = _extract_to(kind)
+    span = 0.45 if target else 0.95
     folder = os.path.join(updates_dir(), version)
     os.makedirs(folder, exist_ok=True)
     dest = os.path.join(folder, o["file"])
@@ -996,6 +1257,7 @@ def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
         log.info("update %s: the copy fetched before is complete, used again (%s)", version, dest)
         with _lock:
             _fetched[version] = dest
+        _extract_fetched(version, dest, target, span, report)
         return {"version": version, "path": dest, "size": os.path.getsize(dest)}
     ok = False
     try:
@@ -1008,20 +1270,20 @@ def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
                                    "reachable and still holds the file, then try again."
                                    % (o["path"], e.strerror or e)) from None
             with f:
-                n, _sha = _copy(f.read, part, total, report, "copy")
+                n, _sha = _copy(f.read, part, total, report, "copy", span)
             if n != total or n != o["size"]:
                 raise UpdatesError("The copy of %s is incomplete (%d of %d bytes): the file in the folder changed "
                                    "while it was copied. Try again in a minute." % (o["file"], n, o["size"]))
         else:
             with _open(o["url"], 30.0) as r:
-                n, sha = _copy(r.read, part, o["size"], report, "download")
+                n, sha = _copy(r.read, part, o["size"], report, "download", span)
             if n != o["size"]:
                 raise UpdatesError("The download of %s is incomplete (%d of %d bytes). Check the network and try "
                                    "again." % (o["file"], n, o["size"]))
             if sha != o["sha256"]:
                 raise UpdatesError("The download of %s does not match its checksum (sha256): it was not kept. Try "
                                    "again; if it keeps failing, take the file from the release page." % o["file"])
-        report(0.97, "check")
+        report(span + 0.02, "check")
         if not archive_ok(part, o["file"]):
             raise UpdatesError("%s does not open as a complete package: it was not kept. Take a fresh copy of the "
                                "file and try again." % o["file"])
@@ -1036,7 +1298,46 @@ def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
                     pass
     with _lock:
         _fetched[version] = dest
+    _extract_fetched(version, dest, target, span, report)
     return {"version": version, "path": dest, "size": os.path.getsize(dest)}
+
+
+def _extract_fetched(version: str, package: str, target: Optional[str], span: float,
+                     report: Callable[[float, str], None]) -> None:
+    """The checked package into `target` (<app_dir>.new) with its progress; one already extracted for this version in
+    this process is used again. A package that does not extract is deleted (it is damaged)."""
+    global _extracting
+    if not target:
+        return
+    with _lock:
+        done = _extracted.get(version)
+        if done and done == target and os.path.isdir(target):
+            return
+        _extracted.pop(version, None)
+        _extracting = True
+    import app.update_helper as update_helper
+    base = span + 0.05
+    try:
+        report(base, "extract")
+        update_helper.extract(package, target, lambda f: report(base + (0.99 - base) * f, "extract"))
+    except update_helper.PackageError as e:
+        with _lock:
+            _fetched.pop(version, None)
+        try:
+            os.remove(package)
+        except OSError:
+            pass
+        raise UpdatesError("%s could not be extracted (%s): it was not kept. Take a fresh copy of the file and try "
+                           "again." % (os.path.basename(package), e)) from None
+    except OSError as e:
+        raise UpdatesError("The new version could not be extracted beside the app (%s): check the free disk space "
+                           "and try again." % (e.strerror or e)) from None
+    finally:
+        with _lock:
+            _extracting = False
+    with _lock:
+        _extracted[version] = target
+    log.info("update %s extracted to %s", version, target)
 
 
 # ------------------------------------------------------------------ apply
@@ -1070,18 +1371,24 @@ def apply(version: str) -> Dict[str, Any]:
     kind = install_kind()
     if kind == "pip":
         raise UpdatesError("This install is updated with pip: run `%s`, then start Signal Viewer again." % pip_command())
-    if kind not in NAMES:
+    if kind not in UPDATING + MANUAL:
         raise UpdatesError("This copy of Signal Viewer (%s) is not updated by the app." % kind)
     with _lock:
         path = _fetched.get(version)
+        extracted = _extracted.get(version)
     if not path or not os.path.isfile(path):
         raise UpdatesError("Version %s is not ready: choose Update now again to copy it first." % version)
+    if _manual(kind):
+        # UPl: nothing to replace here - the fetched file is a real local file the notice names (Copy, Open folder)
+        log.info("update %s fetched for a manual install (%s): %s", version, kind, path)
+        return {"ok": True, "closing": "none", "dryRun": False, "manual": {"path": path, "folder": os.path.dirname(path)}}
     if os.environ.get("SV_UPDATES_NO_APPLY", "").strip() == "1":
         return {"ok": True, "closing": "none", "dryRun": True}
     import app.update_helper as update_helper       # W2's; imported here so the app starts without it
     d = app_dir(kind)
     try:
-        update_helper.launch(kind, path, d, os.getpid(), restart_cmd(kind, d), version, __version__)
+        update_helper.launch(kind, path, d, os.getpid(), restart_cmd(kind, d), version, __version__,
+                             extracted=extracted if extracted and os.path.isdir(extracted) else None)
     except update_helper.UpdateError as e:
         raise UpdatesError(str(e)) from None
     from app.routes import system

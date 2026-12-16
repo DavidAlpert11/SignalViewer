@@ -363,8 +363,17 @@ export const he: typeof en = {
   upgFolder_missing: "התיקייה לא קיימת",
   upgFolder_unreachable: "לא ניתן היה להגיע לתיקייה (ניסיון אחרון {when})",
   upgFolder_empty: "אין חבילת Signal Viewer בתיקייה הזו",
-  // UPp
-  upgAdmin_installer: "Signal Viewer מותקן לכל המשתמשים, ולכן אינו יכול לעדכן את עצמו. הפעילו בעצמכם את ה-Setup החדש כמנהל מערכת (קליק ימני, Run as administrator):",
-  upgAdmin_portable: "Signal Viewer אינו יכול לכתוב לתיקייה שלו, ולכן אינו יכול לעדכן את עצמו. חלצו את הגרסה החדשה ידנית לתיקייה שיש לכם הרשאת כתיבה אליה, או פנו למנהל המחשב:",
-  upgAdminCopy: "העתקת המיקום",
+  // UPp / UPl
+  upgAdmin_elevate: "Signal Viewer מותקן לכל המשתמשים: Windows יבקש אישור של מנהל מערכת כשהעדכון ירוץ.",
+  upgAdmin_manual: "Signal Viewer אינו יכול לכתוב לתיקייה שלו: לעדכן עכשיו מעתיק את הגרסה החדשה למחשב הזה ומראה איפה היא, להתקנה ידנית.",
+  upgManual_setup: "גרסה {v} נמצאת במחשב הזה. סגרו את Signal Viewer והפעילו את ה-Setup הזה - הוא מתקין את Signal Viewer, שמכאן והלאה מתעדכן בעצמו:",
+  upgManual_extract: "גרסה {v} נמצאת במחשב הזה. סגרו את Signal Viewer, חלצו אותה לתיקייה שיש לכם הרשאת כתיבה אליה והפעילו את Signal Viewer משם:",
+  upgOpenFolder: "פתיחת התיקייה",
+  upgPhase_extract: "פורס את גרסה {v}… {pct}%",
+  upgMsgPending: "גרסה {v} תותקן בפעם הבאה ש-Signal Viewer יעלה ואף אחד אחר לא ישתמש בתיקייה הזו.",
+  upgMsgRunByHand: "ה-Setup החדש, להפעלה ידנית:",
+  upgPending: "גרסה {v} מחכה להתקנה: בפעם הבאה ש-Signal Viewer יעלה ואף אחד אחר לא ישתמש בתיקייה הזו (ניסיון {tries} מתוך {max}).",
+  upgPendingStopped: "גרסה {v} לא הותקנה: התיקייה הייתה בשימוש ב-{tries} הפעלות. סגרו את Signal Viewer בכל מקום שבו הוא רץ מהתיקייה הזו, ואז בחרו לנסות שוב.",
+  upgPendingCancel: "ביטול העדכון",
+  upgKind_onefile: "Windows, קובץ אחד (SignalViewer.exe)",
 };

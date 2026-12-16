@@ -365,8 +365,18 @@ export const en = {
   upgFolder_missing: "The folder does not exist",
   upgFolder_unreachable: "The folder was not reachable (last tried {when})",
   upgFolder_empty: "No Signal Viewer package in this folder",
-  // UPp: an install this user cannot update (its folder is not writable)
-  upgAdmin_installer: "Signal Viewer is installed for all users, so it cannot update itself. Run the new Setup yourself as administrator (right-click it, Run as administrator):",
-  upgAdmin_portable: "Signal Viewer cannot write to its own folder, so it cannot update itself. Extract the new version by hand into a folder you can write to, or ask the computer's administrator:",
-  upgAdminCopy: "Copy where it is",
+  // UPp / UPl: the app's folder is not writable for this user - said before Update now
+  upgAdmin_elevate: "Signal Viewer is installed for all users: Windows will ask for an administrator's approval when the update runs.",
+  upgAdmin_manual: "Signal Viewer cannot write to its own folder: Update now copies the new version to this computer and shows where it is, to install by hand.",
+  // UPl: a copy the app cannot replace itself - the fetched file and what to do with it
+  upgManual_setup: "Version {v} is on this computer. Close Signal Viewer and run this Setup - it installs Signal Viewer, which from then on updates itself:",
+  upgManual_extract: "Version {v} is on this computer. Close Signal Viewer, extract it into a folder you can write to and start Signal Viewer from there:",
+  upgOpenFolder: "Open folder",
+  upgPhase_extract: "Unpacking version {v}… {pct}%",
+  upgMsgPending: "Version {v} will be installed the next time Signal Viewer starts and nobody else is using this folder.",
+  upgMsgRunByHand: "The new Setup, to run by hand:",
+  upgPending: "Version {v} waits to be installed: the next time Signal Viewer starts and nobody else is using this folder (try {tries} of {max}).",
+  upgPendingStopped: "Version {v} was not installed: the folder was in use at {tries} starts. Close Signal Viewer everywhere it runs from this folder, then choose Try again.",
+  upgPendingCancel: "Cancel the update",
+  upgKind_onefile: "Windows, one file (SignalViewer.exe)",
 };

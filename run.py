@@ -234,6 +234,14 @@ def main():
                     help="draw without the graphics card (a blank or black window on some computers, virtual machines, remote desktop)")
     ap.add_argument("paths", nargs="*", help="files (or a .svsession) to open - in the running app, if there is one")
     args = ap.parse_args()
+    # UPl: an update that found the folder in use (another user ran it) waits in ~/.signalviewer/updates/pending.json -
+    # tried again now, before anything is served: the helper starts and this process ends at once (it would hold
+    # the folder). Never with files to open (they would be lost), never twice in one start.
+    if not args.paths:
+        from app import updates as app_updates
+        if app_updates.apply_pending_at_start():
+            print("Installing the update that was waiting; Signal Viewer starts again by itself.", flush=True)
+            return
     # T54: files from outside (Open with, a double-click) go to the app that is already running
     paths = [os.path.abspath(p) for p in args.paths]
     leading = False

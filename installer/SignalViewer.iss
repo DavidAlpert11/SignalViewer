@@ -36,8 +36,11 @@ ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 ; T54: "Open with" entries for the data files (Explorer refreshes its icons and menus)
 ChangesAssociations=yes
-; UP6: the app's update runs this Setup silently once the app has closed (app/update_helper.py update.ps1): a process
-; still holding a file (a .pyd too) is closed by Setup, never restarted by it - the update script starts the app again
+; UP6: the app's update runs this Setup silently once the app has closed (app/update_helper.py update.ps1, with
+; /CURRENTUSER or, for an install for all users, /ALLUSERS - elevated through Windows' approval prompt when needed). The
+; script copies {app} to "{app}.old" first and puts it back when Setup fails or the new version does not run (Setup
+; itself does not put back files it replaced). A process still holding a file (a .pyd too) is closed by Setup, never
+; restarted by it - the update script starts the app again
 CloseApplications=yes
 CloseApplicationsFilter=*.exe,*.dll,*.pyd
 RestartApplications=no
@@ -114,11 +117,9 @@ Filename: "{app}\SignalViewer.exe"; Description: "{cm:LaunchProgram,{#AppName}}"
 ; User data (recent files, templates, autosave, cache in %USERPROFILE%\.signalviewer) is kept on uninstall.
 
 [Code]
-// UP6: the app copies an update to %USERPROFILE%\.signalviewer\updates\<version>\ and runs it from there
+// UP6: the app copies an update to %USERPROFILE%\.signalviewer\updates\<version>\ and runs it from there. Matched
+// anywhere in the path (UPl): an elevated Setup may run under another administrator's profile than the user's.
 function NotTheAppsOwnUpdate(): Boolean;
-var
-  Local: String;
 begin
-  Local := Lowercase(AddBackslash(ExpandConstant('{%USERPROFILE}')) + '.signalviewer\updates\');
-  Result := Pos(Local, Lowercase(AddBackslash(ExpandConstant('{src}')))) <> 1;
+  Result := Pos('\.signalviewer\updates\', Lowercase(AddBackslash(ExpandConstant('{src}')))) = 0;
 end;

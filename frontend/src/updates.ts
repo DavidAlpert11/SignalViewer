@@ -3,7 +3,7 @@
    jobs API), the apply after the unsaved-work prompt, and the message the last update left. The server does the work
    (backend app/updates.py); nothing here copies, downloads or runs anything without the user's *Update now*. */
 import { useEffect } from "react";
-import { api, type InstallKind, type UpdateMessage, type UpdateOffer, type UpdatesMode, type UpdatesState } from "./api";
+import { api, type InstallKind, type UpdateManual, type UpdateMessage, type UpdateOffer, type UpdatesMode, type UpdatesState } from "./api";
 import { translate, type TKey } from "./i18n";
 import { useApp } from "./store";
 import { askBeforeEnding } from "./unsaved";
@@ -23,15 +23,29 @@ export type UpgNotice =
   | { step: "fetch"; offer: UpdateOffer; jobId: string | null; progress: number; phase: string }
   | { step: "apply"; offer: UpdateOffer }
   | { step: "done"; offer: UpdateOffer; closing: "window" | "server" | "none"; dryRun: boolean }
+  /** UPl: a copy the app cannot replace itself - the fetched file, to install by hand */
+  | { step: "manual"; offer: UpdateOffer; manual: UpdateManual }
   | { step: "error"; offer: UpdateOffer; error: string }
   | { step: "message"; message: UpdateMessage };
 
-/** The notice's buttons for an offer: a required version has no Later and no Skip; pip has no download (its command);
- *  an install this user cannot update (needsAdmin) has no Update now - it says what to do, with the file's place. */
+/** The notice's buttons for an offer: a required version has no Later and no Skip; pip has no download (its command).
+ *  `admin` (needsAdmin, UPl): Update now stays - the notice says beforehand that Windows will ask for an administrator's
+ *  approval (installed for all users), or that the file is fetched to install by hand (a portable folder it cannot write). */
 export function offerButtons(o: UpdateOffer): { now: boolean; later: boolean; skip: boolean; pip: boolean; admin: boolean } {
   const pip = !!o.pipCommand;
-  const admin = !pip && !!o.needsAdmin;
-  return { now: !pip && !admin, later: !o.required, skip: !o.required, pip, admin };
+  return { now: !pip, later: !o.required, skip: !o.required, pip, admin: !pip && !!o.needsAdmin };
+}
+
+/** UPl: Update now only fetches the file and names it (nothing closes, so no unsaved-work question): a copy the app
+ *  cannot replace (one exe, a build it does not recognise), or a portable folder this user cannot write to. */
+export function isManual(kind: InstallKind | undefined, o: UpdateOffer): boolean {
+  if (kind === "windows-x64-onefile" || kind === "unknown") return true;
+  return !!o.needsAdmin && !!kind && kind !== "windows-x64-installer" && kind !== "pip" && kind !== "source";
+}
+
+/** UPl: what to do with a fetched file by hand - run a Setup, extract a package. */
+export function manualKey(path: string): TKey {
+  return /\.exe$/i.test(path) ? "upgManual_setup" : "upgManual_extract";
 }
 
 /** The words of a manual check that found nothing: the latest version, checking off, or no source answered. */
@@ -48,7 +62,8 @@ export function noUpdatesKey(reason: UpdatesState["noUpdatesReason"]): TKey {
 /** The kind of installation, in words (Settings ▸ Updates). */
 export function kindKey(kind: InstallKind): TKey {
   return ({ "windows-x64-installer": "upgKind_installer", "windows-x64-portable": "upgKind_winPortable", "linux-x64-portable": "upgKind_linux",
-    "macos-arm64-portable": "upgKind_mac", pip: "upgKind_pip", source: "upgKind_source", unknown: "upgKind_unknown" } as const)[kind] ?? "upgKind_unknown";
+    "macos-arm64-portable": "upgKind_mac", "windows-x64-onefile": "upgKind_onefile", pip: "upgKind_pip", source: "upgKind_source",
+    unknown: "upgKind_unknown" } as const)[kind] ?? "upgKind_unknown";
 }
 
 /** Why the updates folder gave nothing (state.folderProblem), in words - Settings only. */
@@ -295,14 +310,42 @@ export function cancelFetch(): void {
  *  update and closes the app; it starts again by itself in the new version. */
 export async function applyUpdate(offer: UpdateOffer): Promise<void> {
   setNotice({ step: "apply", offer });
-  if (!(await askBeforeEnding())) {
+  if (!isManual(useApp.getState().upgState?.kind, offer) && !(await askBeforeEnding())) {
     setNotice({ step: "offer", offer, note: tr("upgCancelled") });
     return;
   }
   try {
     const r = await api.updatesApply(offer.version);
-    setNotice({ step: "done", offer, closing: r.closing, dryRun: r.dryRun });
+    if (r.manual) setNotice({ step: "manual", offer, manual: r.manual });
+    else setNotice({ step: "done", offer, closing: r.closing, dryRun: r.dryRun });
   } catch (e) {
     setNotice({ step: "error", offer, error: (e as Error).message });
+  }
+}
+
+/** UPl: *Try again* - a failed update's (or a pending update's) kept file becomes the offer, and Update now runs with it
+ *  (the server finds the file complete and does not copy it again). */
+export async function retryUpdate(version: string): Promise<void> {
+  let o: UpdateOffer;
+  try { o = (await api.updatesRetry(version)).offer; } catch (e) {
+    useApp.getState().toast({ kind: "error", text: tr("upgCheckFailed", { err: (e as Error).message }) });
+    return;
+  }
+  waiting = null;
+  await updateNow(o);
+  try { keep(await api.updatesState()); } catch { /* the notice says how it went */ }
+}
+
+/** UPl: Settings ▸ Updates ▸ Cancel the update - the update that waits for its folder is dropped with its files. */
+export async function cancelPending(): Promise<void> {
+  try { keep(await api.updatesPendingCancel()); } catch (e) {
+    useApp.getState().toast({ kind: "error", text: tr("upgSaveFailed", { err: (e as Error).message }) });
+  }
+}
+
+/** UPl: *Open folder* beside a path the notice gives (the server opens only the update's own folders). */
+export async function revealPath(path: string): Promise<void> {
+  try { await api.updatesReveal(path); } catch (e) {
+    useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   }
 }
