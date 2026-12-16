@@ -60,6 +60,29 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * In a web browser (not the desktop window) Ctrl+PageUp / Ctrl+PageDown and Ctrl+Tab switch the browser's own tabs; use the *All tabs* list or *Go to tab* (Ctrl+K) there.
 * The right value axis follows its data: zooming the values (Shift+drag), panning, the axis limits dialog and linked value axes act on the left axis.
 * *Open with* (Explorer) is set up by the installer; with the portable packages, open files from the app or `SignalViewer file…`.
+* Updates ([how they work](install.md#updates)):
+    - The Windows portable package updates from the `.zip` only; a `-Windows-x64-portable.7z` in the updates folder
+      is not offered. Linux and macOS update from their `.7z`. Only the release packages update themselves: the
+      folders `build.bat portable` / `onefile` make, and other builds the app cannot recognise, are not checked
+      (Settings ▸ Updates says so).
+    - No code signing (as for the first start): an update is trusted because it is complete - it opens as a package,
+      and a download matches the size and sha256 in the release's `latest.json` - not because of a signature.
+    - macOS: the app copies (or downloads) the update itself, so macOS does not mark it as coming from the internet,
+      and the new version is expected to start without the Gatekeeper warning. The build checks a real update on
+      GitHub's macOS machine, not yet on a user's Mac. If macOS stops the new version, remove the mark as on the first
+      start (`xattr -dr com.apple.quarantine /path/to/SignalViewer`).
+    - The whole package is copied every time - no delta updates.
+    - The installed Windows app: if the new Setup fails halfway, the app starts again and says so, but Inno Setup does
+      not put back files it had already replaced - run the new Setup by hand (its log is
+      `~/.signalviewer/logs/update-setup.log`). The portable kinds swap whole folders and put the old one back on any
+      failure.
+    - An install for all users (in *Program Files*) cannot update itself without administrator rights: the app says
+      so; install the new version by hand.
+    - Installed with pip, the app only finds the version and shows the command (`pip install -U signalviewer`); it
+      does not run pip. A source checkout (`run.py`) never checks - use git.
+    - A folder is checked only for the release's file names, never their contents' version; a file renamed by hand
+      to a higher number is offered as that number. Whoever can write to the folder already decides what the lab's
+      computers run.
 * `pip install signalviewer` (1.40.1): Python 3.9 to 3.15, 64-bit. On Python 3.15 HDF5 / MATLAB v7.3 and `.mcap` are
   left out (h5py, lz4, zstandard have no ready-made builds for it yet), on Windows on ARM Parquet (pyarrow) - such a
   file says so. 32-bit Python on Windows is not supported (numpy, pandas, scipy have no 32-bit builds): use a release
