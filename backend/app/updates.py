@@ -534,15 +534,21 @@ def _copy(src: Callable[[int], bytes], dest: str, total: Optional[int], report: 
     return n, h.hexdigest()
 
 
-def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
-    """Copy (folder) or download (online) the offered file to ~/.signalviewer/updates/<version>/ and check it.
-    Any failure (or Stop) deletes what was written."""
+def fetchable(version: str) -> Dict[str, Any]:
+    """The last check's offer when `version` is it and this install can fetch it; UpdatesError otherwise."""
     with _lock:
         o = dict(_last) if _last else None
     if not o or o["version"] != version:
         raise UpdatesError("Version %s is not the one the last check offered: check for updates again." % version)
     if install_kind() == "pip" or not o.get("file"):
         raise UpdatesError("This install is updated with pip: run `%s`." % pip_command())
+    return o
+
+
+def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
+    """Copy (folder) or download (online) the offered file to ~/.signalviewer/updates/<version>/ and check it.
+    Any failure (or Stop) deletes what was written."""
+    o = fetchable(version)
     folder = os.path.join(updates_dir(), version)
     os.makedirs(folder, exist_ok=True)
     dest = os.path.join(folder, o["file"])
@@ -622,7 +628,7 @@ def apply(version: str) -> Dict[str, Any]:
         raise UpdatesError("Version %s is not ready: choose Update now again to copy it first." % version)
     if os.environ.get("SV_UPDATES_NO_APPLY", "").strip() == "1":
         return {"ok": True, "closing": "none", "dryRun": True}
-    from app import update_helper       # W2's; imported here so the app starts without it
+    import app.update_helper as update_helper       # W2's; imported here so the app starts without it
     d = app_dir(kind)
     try:
         update_helper.launch(kind, path, d, os.getpid(), restart_cmd(kind, d), version, __version__)
