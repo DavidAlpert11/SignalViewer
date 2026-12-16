@@ -128,6 +128,10 @@ export function gridWithout(tab: Tab, i: number): Pick<Tab, "rows" | "cols" | "p
   return { rows: R, cols: C, plots: ps, rowSizes: tab.rowSizes, colSizes: tab.colSizes, active: i };
 }
 
+/** LY3: room for a column (beside) / a row (below) more within MAX_PLOTS */
+export const canAddNextTo = (tab: Tab, where: "beside" | "below") =>
+  (where === "beside" ? Math.max(1, tab.rows) * (Math.max(1, tab.cols) + 1) : (Math.max(1, tab.rows) + 1) * Math.max(1, tab.cols)) <= MAX_PLOTS;
+
 const toast = (key: "plotMoveFull" | "plotMergeKinds" | "plotMoveSame", vars: Record<string, string | number> = {}) => {
   const st = useApp.getState();
   st.toast({ kind: "info", text: translate(st.lang, key, vars) });
@@ -261,6 +265,34 @@ export const layoutActions = {
     });
     s.toast({ kind: "info", text: translate(s.lang, "lyPlotRemoved"),
       action: { label: translate(s.lang, "undo"), run: () => useApp.getState().undo() }, undoesWs: true });
+  },
+  /** LY3: an empty plot beside this one (a new column after its column) or below it (a new row after its row); every
+   *  other plot keeps its row and column relative to it, the new cell takes the size of the plot's line. The new
+   *  plot becomes the active one; one Undo. False when the grid would pass MAX_PLOTS. */
+  addPlotNextTo(plotId: string, where: "beside" | "below"): boolean {
+    const st = useApp.getState();
+    const at = findPlotIn(st.ws, plotId);
+    if (!at || !canAddNextTo(at.tab, where)) return false;
+    st.commit((ws) => {
+      const tab = ws.tabs.find((t) => t.id === at.tab.id)!;
+      const R = Math.max(1, tab.rows), C = Math.max(1, tab.cols), i = tab.plots.findIndex((p) => p.id === plotId);
+      const r0 = Math.floor(i / C), c0 = i % C;
+      const R2 = where === "below" ? R + 1 : R, C2 = where === "beside" ? C + 1 : C;
+      const fresh = newPlot();
+      tab.plots = Array.from({ length: R2 * C2 }, (_, k) => {
+        const r = Math.floor(k / C2), c = k % C2;
+        if (where === "beside" ? c === c0 + 1 : r === r0 + 1) return (where === "beside" ? r === r0 : c === c0) ? fresh : newPlot();
+        const ro = where === "below" && r > r0 ? r - 1 : r, co = where === "beside" && c > c0 ? c - 1 : c;
+        return tab.plots[ro * C + co] ?? newPlot();
+      });
+      const grow = (s: number[] | undefined, n: number, k: number) => (s && s.length === n ? [...s.slice(0, k + 1), s[k], ...s.slice(k + 1)] : undefined);
+      if (where === "beside") tab.colSizes = grow(tab.colSizes, C, c0); else tab.rowSizes = grow(tab.rowSizes, R, r0);
+      tab.rows = R2; tab.cols = C2;
+      tab.active = tab.plots.indexOf(fresh);
+      ws.activeTab = tab.id;
+      return ws;
+    });
+    return true;
   },
   /** Any rows x cols with at most MAX_PLOTS plots. Every plot keeps its row and column (LY2, remapGrid); a plot
    *  with lines that has no cell left goes to a free one, else it is removed - the toast says how many, with Undo. */

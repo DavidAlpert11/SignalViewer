@@ -177,3 +177,39 @@ test("LY2 remapGrid from 1 x 1 grows as before (the first plot stays first)", ()
   expect(m.plots).toHaveLength(4);
   expect(m.dropped).toBe(0);
 });
+
+/* ---- LY3: an empty plot beside / below; one recording's lines out of a plot ------------------------------ */
+
+test("LY3 an empty plot beside: a new column after the plot's column, the others keep row and column, it is active", () => {
+  grid(2, 2, ["A", "B", "C", "D"], { colSizes: [2, 1] });
+  expect(actions.addPlotNextTo(idOf("A"), "beside")).toBe(true);
+  expect(shape()).toEqual([2, 3]);
+  expect(names()).toEqual(["A", "", "B", "C", "", "D"]);
+  expect(tab().colSizes).toEqual([2, 2, 1]);
+  expect(tab().active).toBe(1);
+  useApp.getState().undo();
+  expect(names()).toEqual(["A", "B", "C", "D"]);
+});
+
+test("LY3 an empty plot below: a new row after the plot's row; refused past nine plots", () => {
+  grid(1, 2, ["A", "B"]);
+  actions.addPlotNextTo(idOf("B"), "below");
+  expect(shape()).toEqual([2, 2]);
+  expect(names()).toEqual(["A", "B", "", ""]);
+  expect(tab().active).toBe(3);
+  grid(3, 3, ["A", "B", "C", "D", "E", "F", "G", "H", "I"]);
+  expect(actions.addPlotNextTo(idOf("E"), "beside")).toBe(false);
+  expect(shape()).toEqual([3, 3]);
+});
+
+test("LY3 one recording's lines out of one plot; the other recording's stay, other plots untouched", () => {
+  reset([run("a", ["x"]), run("b", ["x"])]);
+  const line = (sig: string) => ({ sig, color: "#1F6FC5", width: 1.5, scale: 1, offset: 0 });
+  useApp.getState().commit((ws) => {
+    Object.assign(ws.tabs[0], { rows: 1, cols: 2, plots: [{ ...newPlot(), title: "P", signals: [line("a/x"), line("b/x")] }, { ...newPlot(), title: "Q", signals: [line("b/x")] }] });
+    return ws;
+  });
+  actions.removeRecordingFromPlot(idOf("P"), ["b"]);
+  expect(tab().plots[0].signals.map((s) => s.sig)).toEqual(["a/x"]);
+  expect(tab().plots[1].signals.map((s) => s.sig)).toEqual(["b/x"]);
+});

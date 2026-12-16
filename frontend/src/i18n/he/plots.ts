@@ -298,4 +298,8 @@ export const he: typeof en = {
   lyRemovePlot: "הסרת הגרף",
   lyPlotRemoved: "הגרף הוסר",
   lyLayoutDrops: "אין מקום בפריסה הזו לגרפים עם סיגנלים: {n} - הם יוסרו (ביטול מחזיר אותם)",
+  lyAddPlot: "הוספת גרף ריק",
+  lyAddBeside: "לצידו (עמודה חדשה)",
+  lyAddBelow: "מתחתיו (שורה חדשה)",
+  lyRemoveRecLines: "הסרת הקווים של",
 };

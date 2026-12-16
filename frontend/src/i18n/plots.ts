@@ -298,4 +298,8 @@ export const en = {
   lyRemovePlot: "Remove this plot",
   lyPlotRemoved: "Plot removed",
   lyLayoutDrops: "{n} plots with signals have no place in this layout - they would be removed (Undo brings them back)",
+  lyAddPlot: "Add an empty plot",
+  lyAddBeside: "Beside it (a new column)",
+  lyAddBelow: "Below it (a new row)",
+  lyRemoveRecLines: "Remove the lines of",
 };
