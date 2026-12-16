@@ -8,16 +8,20 @@ description: Prepare a Signal Viewer release (the owner tags) - the version in f
 The owner tags; an agent prepares. Never change the version unless the owner asks for a release. Rules: `/CLAUDE.md`
 "Releasing". Steps:
 
+0. **ci by hand first** (Actions -> ci -> Run workflow, or `[ci]` in the last commit message).
 1. **Checks** - the whole e2e suite one file at a time (skill `sv-checks` §4) and `tools/quick_check.py`, green.
 2. **The version** (X.Y.Z) in: `build.bat` (`set VERSION=`), `backend/app/version.py`, `CITATION.cff` (`version`,
    `date-released`), `installer/SignalViewer.iss` (`AppVersion`), `server.json` (the MCP Registry entry: `version`, `packages[].version`), `installer/version_info.txt` (four places: the two
    tuples `(X, Y, Z, 0)` and two strings), `docs/install.md` (the installer's file name).
+   Tests keep `build.bat` = `version.py`, and check `CITATION.cff` and `server.json`; the build workflow takes the
+   version from the tag. The tag's build makes the UI and every package (nothing built is committed).
    `grep -rn "<old version>" build.bat backend/app/version.py CITATION.cff installer docs/install.md` must find nothing.
 3. **CHANGELOG.md** - rename `## Next – unreleased` to `## X.Y.Z – <date>` (keep an empty `## Next – unreleased`
    above), a `**Highlights:**` line, user-facing wording.
 4. **README review (the owner's rule, every release)** - each CHANGELOG item against: README (why / tour / send the
-   answer / formats / the Hebrew section - short, in line with the English, no `~` outside code), `docs/features.md`,
-   `docs/limitations.md` (remove what was fixed, add what is new), `docs/install.md`, `docs/command-line.md`, and
+   answer / formats / highlights / the Hebrew section - short and structured, in line with the English, no `~` outside
+   code: GitHub strikes the text between two), `docs/features.md`,
+   `docs/limitations.md` (remove what was fixed, add what is new), `docs/install.md` (file names with the version, test counts), `docs/command-line.md`, the pictures, and
    the user page of the feature.
 5. **The validation page** - `python tools/make_validation_doc.py` (a test checks the page names this version).
 6. **Pictures** when the interface changed - skill `sv-media`; the live reports on the site: `python tools/make_live_reports.py` (FD).

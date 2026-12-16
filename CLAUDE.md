@@ -8,8 +8,8 @@ simulation engineers (MATLAB/Simulink .mat, Python). ArduPilot logs are convenie
 product's identity: generic chrome and models; domain content only in profiles / templates.
 The owner writes in Hebrew - answer him in Hebrew; code, commits and docs stay in English.
 
-This file holds every rule and practice (it is loaded by itself in a Claude Code session; the last section is
-the prompt to start one). The work queue is `docs/dev/TASKS.md` (what is open, the specs waiting for the owner,
+This file holds every rule and practice (it is loaded by itself in a Claude Code session; the prompt to start
+one is at the top of `docs/dev/TASKS.md`). The work queue is `docs/dev/TASKS.md` (what is open, the specs waiting for the owner,
 a log - written so another developer or agent can take over). `docs/dev/ROADMAP.md` is the catalogue of every
 task; `docs/dev/study.schema.json` is the study file's contract (code and tests read it). Work one task at a time; when its "Done when" is met, tick it in
 ROADMAP.md and update TASKS.md (current state, the task's status, the log). Update TASKS.md also
@@ -58,25 +58,16 @@ when you stop in the middle of a task.
 
 ## After every change
 - `python tools/quick_check.py` — tsc, oxlint (no NEW warning: `tools/lint_baseline.py`, CC18), Vitest, backend pytest,
-  mypy in one go, stopping at the first failure (W11). Fixed some old warnings? `python tools/lint_baseline.py --update`.
-- `cd backend && python -m pytest -q` — all green.
-- `cd backend && mypy --config-file ../pyproject.toml app svcore signalviewer` — clean (T36; no per-module
-  overrides since T36b - narrow the Optional, do not silence the module).
-- `cd frontend && npx tsc -b` — no errors. `frontend/dist` and `site/` are not in git (FR10, owner 2026-11-16): `run.py`
-  builds the UI from the sources when they changed, the release job builds it for the packages (`build.yml`), the docs
-  workflow builds the site. Build the UI whenever you need it (`npm run build`); nothing of it is committed.
-- `cd frontend && npm test` — the frontend's unit tests (Vitest, `src/**/*.test.ts`: store / undo, session
-  migration, pairing, colours...) - all green; add one when you change frontend logic that has no screen.
-- Add or update a test for any backend behaviour you change; e2e (`tests/e2e`, Playwright)
-  for UI flows when possible.
-- e2e while developing (owner, 2026-11-07): after each task run **only the e2e files relevant to the
-  change** (the files / `-k` filters that touch what you changed - and when the change alters what is on
-  screen by default, also the files of the views that lose or gain space). Run the **whole** suite
-  (`python -m pytest -q tests/e2e`, ~30 min) **once, at the end of a round, before the version is updated** (owner,
-  2026-11-14: the full checks take time - per task only the relevant tests; `tools/quick_check.py` before handing work
-  over), and say in the Log which e2e ran. (Why the space rule: T08 - the
-  Inspector starting closed - made the 3D view wider; a 3D test that clicked two fixed places on the
-  globe broke and was only found three tasks later.) CI is unchanged: manual (`[ci]`), full run before a release.
+  mypy in one go, stopping at the first failure (W11); all green. Fixed some old warnings? `python tools/lint_baseline.py --update`.
+  mypy: no per-module overrides since T36b - narrow the Optional, do not silence the module.
+- `frontend/dist` and `site/` are not in git (FR10, owner 2026-11-16): `run.py` builds the UI when its sources changed,
+  `build.yml` builds it for the packages, the docs workflow builds the site. Never commit a build.
+- Add or update a test for any behaviour you change: backend pytest; Vitest (`src/**/*.test.ts`) for frontend logic
+  that has no screen; e2e (`tests/e2e`, Playwright) for UI flows when possible.
+- e2e (owner, 2026-11-07 / 11-14): per task **only the e2e files relevant to the change** - and when the change alters
+  what is on screen by default, also the views that gain or lose space (T08: a wider 3D view broke a test that clicked
+  fixed globe points, found three tasks later). The **whole** suite once at the end of a round, before the version is
+  updated; say in the Log which e2e ran. Which files: skill `sv-checks`. CI: manual (`[ci]`), full run before a release.
 - Update `CHANGELOG.md` (user-facing wording) and the task notes in `ROADMAP.md`.
 - Keep `docs/dev/TASKS.md` current after EVERY task (owner's standing request): the progress
   board, the task's **Status**, the "Current state" lines and a Log line - so anyone can see what
@@ -99,57 +90,27 @@ when you stop in the middle of a task.
   from a cloud session - ask him. Without push access, patches (owner, 2026-10-19): ONE file with ALL commits since
   GitHub's main (`git fetch origin`, `git rebase origin/main`, `git format-patch --stdout origin/main..HEAD`),
   checked with `git am` on a fresh clone - never depending on an earlier patch.
-- e2e: Playwright, one file per process (`for f in tests/e2e/test_*.py; do python -m pytest -q "$f"; done`); a
-  Chromium of your own via `SV_CHROMIUM=/path/to/chrome`. Build the UI first and do not touch `frontend/src` while
-  the suite runs (`run.py` would rebuild, longer than the fixture's 20 s wait: *Connection refused*). Tests reach
-  the app through `window.__sv.state()` / `window.__sv.setState(...)` (`frontend/src/main.tsx`) and Sweeps through
-  `window.__svSweeps` (`idle()`, `filter()`...). Wait for the END state, never "something changed"; allow seconds.
+- e2e: tests reach the app through `window.__sv.state()` / `window.__sv.setState(...)` (`frontend/src/main.tsx`) and
+  Sweeps through `window.__svSweeps`. Wait for the END state, never "something changed"; allow seconds. Never edit
+  `frontend/src` while e2e runs (`run.py` rebuilds; the fixture times out with *Connection refused*). Running them:
+  skill `sv-checks`.
 - CI (`.github/workflows/ci.yml`): every pull request, and a push to main only when asked (`[ci]` in the last
   commit message, or Run workflow). `build.yml` (tag / by hand) runs the backend tests on Linux, macOS and Windows:
   compare floats with a tolerance (`pytest.approx`, `np.allclose`), never `==`. Tests that compare byte lengths of a
   file they wrote: `write_bytes`, not `write_text` (Windows writes `\r\n`). `docs.yml` builds the site on every push
   that touches `docs/`, `mkdocs.yml`, `overrides/` (`mkdocs build --strict` must pass).
-- Cloud sandbox: `grep -vi pywebview requirements.txt > r.txt && pip install -r r.txt`; Chromium at
-  `/opt/pw-browsers/chromium` (`SV_CHROMIUM`); a background server started inside a tool call may die when the call
-  ends (`setsid nohup ... &`); never `pkill -f <pattern>` in a command line that contains the pattern; a clean probe:
-  `HOME=<tmp> python run.py ...` (no autosave); clean `/tmp/pytest-of-*` between big e2e runs (small disk).
-- Pictures and films for the README and the docs come from the app itself: `python tools/make_readme_media.py
-  [--only 44 45 ...]` (Playwright; the films need ffmpeg; the map scenes 05 28 31 44 46 54 need the internet; it does
-  not make `06_3d_terrain.png`). The welcome cards' pictures: `--only examples`. Long films:
-  `tools/make_demo_video.py`, `tools/make_training_video.py`; `tools/make_social_preview.py` after scene 00 (it crops `00_hero.png`).
+- Cloud sandbox: never `pkill -f <pattern>` in a command line that contains the pattern; a background server
+  started inside a tool call may die when the call ends (`setsid nohup ... &`). Setup and the rest: skill `sv-checks`.
+- Pictures and films for the README and the docs come from the app itself (skill `sv-media`).
 
 ## Skills (`.claude/skills/`, loaded in a Claude Code session in this repository)
-`sv-flow` (one task from the owner's words to main: plan, fast checks, push, verify, fix forward), `sv-patch` (one
-patch for the owner when the session cannot push), `sv-checks` (the checks and which e2e files to run), `sv-ui` (a
-control or a string: where it goes, Undo, en + he, RTL, themes, test hooks), `sv-messages` (byte streams, structures,
-the guided Messages panel, links), `sv-release` (preparing a version, the owner's commands), `sv-report-part` (the
-report's ready-made parts; LaTeX in `docs/dev/REPORTS.md`), `sv-media` (pictures and films), `sv-example` (a new example).
-They are the practical steps; this file stays the rules. Keep them current when a procedure changes.
+The practical steps (`sv-*`; each one's description says when to use it); this file stays the rules. Keep them current
+when a procedure changes.
 **The users' skills are elsewhere** (AG, 2026-12-12): `backend/signalviewer/skills/` - for the agents of the people who
 use Signal Viewer (`signalviewer-cli skills install`, the plugin in `.claude-plugin/`), with the MCP server
 (`signalviewer/mcp.py`, made from the CLI's parser) and `docs/agents.md`. A new CLI command or flag is a tool at once;
 when it changes what a user's agent should do, update the skill that covers it (`tests/test_agent_skills.py` checks
 every command and flag a skill names, and runs its *Try it* lines).
 
-## Releasing (the owner tags; an agent prepares)
-0. Run **ci** by hand first (Actions -> ci -> Run workflow, or `[ci]` in the last commit message).
-1. Refresh the pictures (above) when the interface changed.
-2. The version in `build.bat` (`VERSION`), `backend/app/version.py` (a test keeps the two equal), `CITATION.cff`
-   (`version`, `date-released`; a test checks it), `installer/SignalViewer.iss` (`AppVersion`),
-   `installer/version_info.txt` (four places), `server.json` (`version` twice: the MCP Registry entry; a test checks it). The workflow takes it from the tag.
-3. CHANGELOG: rename the open section to `## X.Y.Z – date` with a highlights line. **README review before EVERY
-   release (owner's rule):** check each CHANGELOG item against the README and the docs site - `docs/features.md`,
-   `docs/limitations.md` (remove what was fixed, add what is new), `docs/install.md` (file names with the version,
-   test counts), `docs/command-line.md`, the README's formats and highlights, its Hebrew section (short and
-   structured, in line with the English; no `~` outside code - GitHub strikes text between two), the pictures.
-4. Tag `vX.Y.Z` and push the tag - the build workflow builds the UI and every package (nothing built is committed).
-
-## Starting a new session (the prompt)
-Paste this, with the task in the last line:
-
-> You are working on Signal Viewer (repo davidalpert11/signalviewer, branch main). Read CLAUDE.md and follow it,
-> then `docs/dev/TASKS.md` (Current state, Open specs). The owner writes in Hebrew - answer him in Hebrew. Do not
-> change the version unless he asks for a release. Work one task at a time; after each, run the checks and the
-> relevant e2e, update CHANGELOG (user-facing), ROADMAP and TASKS, and commit small. Show him the result (a short
-> summary in Hebrew of what changed and why, and how to see it) before anything is merged into main.
-> Task: …
+## Releasing
+The owner tags; an agent prepares - never change the version unless he asks for a release. The steps: skill `sv-release`.
