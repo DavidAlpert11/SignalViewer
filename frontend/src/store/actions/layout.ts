@@ -212,8 +212,11 @@ export const layoutActions = {
   closeTab(id: string) {
     useApp.getState().commit((ws) => {
       if (ws.tabs.length === 1) {
+        // a fresh tab in its place - the rest of the workspace stays (joined recordings, conditions, the signals'
+        // colours: MRp - closing the last tab split the joined recordings and restarted the colours)
         const t = newTab(1);
-        return { tabs: [t], activeTab: t.id };
+        ws.tabs = [t]; ws.activeTab = t.id;
+        return ws;
       }
       const i = ws.tabs.findIndex((t) => t.id === id);
       ws.tabs.splice(i, 1);

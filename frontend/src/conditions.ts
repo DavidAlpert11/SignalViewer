@@ -4,7 +4,7 @@
    their parts' stretches. */
 import { api } from "./api";
 import { translate } from "./i18n";
-import { actions, styledSignal, TRACE_COLORS, uid, useApp, type Condition, type CondResult } from "./store";
+import { actions, colorLines, nameColour, styledSignal, uid, useApp, type Condition, type CondResult } from "./store";
 import { record } from "./investigation";
 
 /** A small fixed palette: conditions never take the signals' colours. */
@@ -162,11 +162,11 @@ export function overlayInNewTab(id: string, name: string) {
   st.commit((ws) => {
     const p = { id: uid("p"), title: `${cond.name} · ${name}`, mode: "occ" as const,
       occ: { cond: id, align: "start" as const, pad: 0.5 },
-      signals: runsWith.map((rid, i) => (styledSignal(`${rid}/${name}`, COND_PALETTE_FILES[i % COND_PALETTE_FILES.length]))) };
+      signals: runsWith.map((rid) => styledSignal(`${rid}/${name}`, nameColour(ws, `${rid}/${name}`))) };
+    colorLines(p, useApp.getState().runs, ws);       // MR2: one colour per recording - each its own, as everywhere
     const tab = { id: uid("t"), name: cond.name, rows: 1, cols: 1, plots: [p], active: 0, linkX: false };
     ws.tabs.push(tab);
     ws.activeTab = tab.id;
     return ws;
   });
 }
-const COND_PALETTE_FILES = TRACE_COLORS;            // 26.U2: the one palette
