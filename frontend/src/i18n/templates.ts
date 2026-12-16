@@ -207,4 +207,5 @@ export const en = {
   mrrTabs: "A tab for each (Attitude · A, Attitude · B) - a signal has the same colour in every tab",
   mrrTogether: "Together in one tab - each recording in its colour, a line style for each signal",
   mrrOpen: "Open",
+  mrrJoinHint: "{files} look like one recording in several files, but are not joined.",
 };

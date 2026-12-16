@@ -133,3 +133,37 @@ def test_one_recording_no_question(pg):
     _found(pg, "loop_a.csv", "Actuators and control outputs")
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name === 'Actuator effort')", timeout=20000)
     assert pg.locator(".which-rec").count() == 0
+
+
+def test_two_files_of_one_recording_are_offered_to_join_in_the_dialog(pg):
+    """Spec section 4: like *What changed?*, the dialog offers Join in one click when two open files look like one
+    recording but are not joined; joined, the list shows the joined recording in place of its files."""
+    _loop(os.path.join(pg.env["data"], "loop_b.csv"), 1.6)
+    _loop(os.path.join(pg.env["data"], "rig9_full.csv"), 1.0)
+    rows = open(os.path.join(pg.env["data"], "rig9_full.csv")).read().splitlines()
+    for name, cols in (("rig9_ctl.csv", [0, 1, 2]), ("rig9_act.csv", [0, 3, 4])):
+        with open(os.path.join(pg.env["data"], name), "w", newline="\n") as fh:
+            fh.write("\n".join(",".join(r.split(",")[i] for i in cols) for r in rows) + "\n")
+    open_files(pg, "loop_b.csv", "rig9_ctl.csv", "rig9_act.csv")
+    settled(pg)
+    ctl = S(pg, "s.runs.find(r => r.name === 'rig9_ctl.csv').id")
+    pg.keyboard.press("Control+k")
+    pg.fill(".palette-input", "commanded / measured")
+    pg.keyboard.press("Enter")
+    dlg = pg.locator(".which-rec")
+    dlg.wait_for()
+    assert dlg.locator(f".which-rec-list label[data-rec='{ctl}']").count() == 1
+    dlg.locator(".which-rec-join").wait_for(timeout=20000)
+    assert "rig9_act" in dlg.locator(".which-rec-join").inner_text()
+    dlg.locator(".which-rec-join-btn").click()
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'group')", timeout=30000)
+    gid = S(pg, "s.runs.find(r => r.format === 'group').id")
+    dlg.locator(f".which-rec-list label[data-rec='{gid}']").wait_for(timeout=10000)
+    assert dlg.locator(f".which-rec-list label[data-rec='{ctl}']").count() == 0
+    assert dlg.locator(".which-rec-join").count() == 0
+    dlg.locator(".which-rec-all input").check()
+    dlg.locator(".which-rec-together input").check()
+    dlg.locator(".which-rec-ok").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name === 'Commanded / measured')", timeout=20000)
+    runs = S(pg, "[...new Set(s.ws.tabs.find(t => t.name === 'Commanded / measured').plots[0].signals.map(x => x.sig.split('/')[0]))]")
+    assert gid in runs and ctl not in runs
