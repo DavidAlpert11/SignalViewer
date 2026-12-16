@@ -9,7 +9,7 @@ import { GROUP_MIN, HEURISTIC_SEPS, LOG_FORMATS, groupByPrefix, groupDerived, me
 import { unitOf, withoutUnit } from "../units";
 import { sparkPath, useSpark } from "../sparks";
 import type { RunInfo, SignalInfo, SignalQuality } from "../api";
-import { showFileTags, actions, activeTab, fileLabel, useApp } from "../store";
+import { fileMark, showFileTags, actions, activeTab, fileLabel, useApp } from "../store";
 import { fmtInt, fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { targetPlots } from "../pairing";
@@ -34,7 +34,7 @@ import { gridNote, quickOpItems } from "../quickOps";
 import { addToGroup, groupNames, groupTree, removeFromGroup, renameGroup, ungroup, type GroupNode } from "../userGroups";
 import type { MenuItem } from "../store";
 import { joinFiles, joinOffered, renameGroup as renameRecGroup, splitGroup } from "../recGroups";
-import { joinHintOf } from "../recordings";
+import { joinHintOf, recordingOf } from "../recordings";
 
 /* Virtualized rows: only what is on screen is in the DOM (thousands of signals). */
 type Row =
@@ -142,8 +142,8 @@ export default function DataPanel() {
       ...(run.format === "group" ? [{ label: t("rgSplit"), run: () => splitGroup(run.id) }]
         : files.length >= 2 ? [{ label: t(inGroup ? "rgJoinAgain" : "rgJoinMenu") + "…", run: () => useApp.setState({ joinFor: run.id }) }] : []),
       { label: t("fileTag") + "…", run: async () => {      // T46
-        const v = await prompt(t("fileTag"), `${run.name} - ${t("fileTagLimit")}`, run.tag ?? "");
-        if (v !== null && v.trim()) { await api.patchRun(run.id, { tag: v.trim() }); refresh(); }
+        const v = await prompt(t("fileTag"), `${run.name} - ${t("fileTagLimit")}`, fileMark(runs, run.id)?.tag ?? run.tag ?? "");
+        if (v !== null && v.trim()) { await api.patchRun(recordingOf(runs, run.id) ?? run.id, { tag: v.trim() }); refresh(); }
       } },
       { label: t("fileDescription") + "…", run: async () => {
         const v = await prompt(t("fileDescription"), run.name, run.description ?? "", true);
@@ -524,6 +524,7 @@ export default function DataPanel() {
     if (row.kind === "parts") return partsRow(row);
     if (row.kind === "run") {
       const run = row.run;
+      const mark = fileMark(runs, run.id);
       const fileSelected = fileSelSet.has(run.id);
       const hint = joinHintOf(joinHints, runs, run.id);
       return (
@@ -541,13 +542,14 @@ export default function DataPanel() {
             fileTimeLines(run, lang, newerOnDisk[run.id]).map((x) => "\n" + x).join("")}${run.description ? "\n\n" + run.description : ""}${
             plainFiles.length > 1 && run.format !== "group" ? "\n\n" + t("mrjNeedTwo") : ""}`}>
           <Icon.Chevron className="chev" />
-          {run.format !== "derived" && run.color && (
-            // T46: the file's colour (with several files: its tag in that colour) - click to change the colour
-            <label className={showFileTags(runs) && run.tag ? "file-tag run-tagpick" : "run-swatch"} style={tagStyle(run.color)}
+          {run.format !== "derived" && mark && (
+            // T46: the file's colour (with several files: its tag in that colour) - click to change the colour; a file
+            // inside a joined recording shows (and changes) the joined recording's (MR: one colour, one tag)
+            <label className={showFileTags(runs) && mark.tag ? "file-tag run-tagpick" : "run-swatch"} style={tagStyle(mark.color)}
               title={`${showFileTags(runs) ? t("fileTagHint") + "\n" : ""}${t("fileColor")}`} onClick={(e) => e.stopPropagation()}>
-              {showFileTags(runs) && run.tag}
-              <input type="color" value={run.color} aria-label={`${t("fileColor")}: ${run.name}`}
-                onChange={async (e) => { await api.patchRun(run.id, { color: e.target.value }); refresh(); }} />
+              {showFileTags(runs) && mark.tag}
+              <input type="color" value={mark.color} aria-label={`${t("fileColor")}: ${run.name}`}
+                onChange={async (e) => { await api.patchRun(recordingOf(runs, run.id) ?? run.id, { color: e.target.value }); refresh(); }} />
             </label>
           )}
           {renameRun === run.id ? (

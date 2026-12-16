@@ -2,7 +2,7 @@
 // switch (the notice once), closing the last tab, and a session saved and opened again with identical colours / styles
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunInfo } from "./api";
-import { actions, activeTab, TRACE_COLORS, useApp } from "./store";
+import { actions, activeTab, fileMark, TRACE_COLORS, useApp } from "./store";
 import { reset, run } from "./test/fixtures";
 
 const A = TRACE_COLORS[0], B = TRACE_COLORS[1];
@@ -20,6 +20,7 @@ vi.mock("./api", async (orig) => {
   } };
 });
 const { applyState, currentState } = await import("./files");
+const { api } = await import("./api");
 
 const plots = () => activeTab(useApp.getState().ws).plots;
 const look = (i: number) => plots()[i].signals.map((s) => [s.sig, s.color, s.autoStyle ?? null, s.colorSet ?? null, s.lineStyle ?? null]);
@@ -98,5 +99,29 @@ describe("MRp: the colour rule on the flows a user meets", () => {
     expect(useApp.getState().ws.nameColors).toEqual(names);
     actions.addSignalToNewPlot("b/Yaw");                                     // a name seen before keeps its colour
     expect(look(2)[0][1]).toBe(names?.Yaw);
+  });
+
+  it("a session opened without one of its files: a plot of two recordings left with one is coloured by signal, quietly", async () => {
+    actions.addSignals(["a/Roll", "a/Pitch", "b/Roll"]);
+    actions.updateSignal(plots()[0].id, "a/Pitch", { color: "#654321" });
+    const saved = JSON.parse(JSON.stringify(currentState()));
+    await flush();                                                            // the switch's own notice, before
+    reset(runs);
+    vi.mocked(api.restore).mockResolvedValueOnce({ restored: [runs[0]], missing: [{ id: "b", path: "/data/b.csv", name: "b.csv" }] } as never);
+    vi.mocked(api.listRuns).mockResolvedValueOnce([runs[0]]);
+    await applyState(saved, { announce: false });
+    await flush();
+    expect(look(0)).toEqual([["a/Roll", TRACE_COLORS[0], null, null, null], ["a/Pitch", "#654321", null, true, null]]);
+    expect(notices()).toBe(0);
+    await applyState(saved, { announce: false });                            // Locate…: the saved state again, as it was
+    expect(look(0).map((x) => x[1])).toEqual([A, "#654321", B]);
+  });
+
+  it("a file inside a joined recording shows the joined recording's tag and colour", () => {
+    const g = run("g", ["Roll"], { format: "group", tag: "A", color: A, group: { members: ["a", "b"], labels: ["x", "y"] } });
+    const withGroup = [...runs, g] as RunInfo[];
+    expect(fileMark(withGroup, "b/Roll")).toEqual({ tag: "A", color: A });
+    expect(fileMark(withGroup, "b")).toEqual({ tag: "A", color: A });
+    expect(fileMark(runs, "b/Roll")).toEqual({ tag: "B", color: B });       // not joined: its own
   });
 });

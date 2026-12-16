@@ -388,6 +388,9 @@ class Store:
             return m
 
     def set_mark(self, run_id: str, tag: Optional[str] = None, color: Optional[str] = None) -> None:
+        g = self.groups.get(run_id)
+        if g and g["members"] and run_id not in self.marks:
+            run_id = g["members"][0]        # a joined recording's tag and colour are its first file's (saved with it)
         m = dict(self.mark(run_id))
         if tag is not None:
             tag = " ".join(tag.split())[:MAX_TAG]
