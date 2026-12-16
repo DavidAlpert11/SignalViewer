@@ -542,7 +542,7 @@ def test_second_value_axis(page, server):
 
 def test_template_chip_opens_at_once_or_asks(page, server):
     """T48: a template chip opens its template in one click when nothing has to be chosen; with a
-    choice to make (Quick look with two files: of which?) it opens the library as before."""
+    choice to make (Quick look with two files: of which?) it asks *On which recordings?* (MR8)."""
     _open(page, server["data"], ["run_a.csv"])
     page.evaluate("window.__sv.state().clearAllPlots ? 0 : 0")
     page.locator(".stage-more").click(); page.locator(".menu.ctx button", has_text="Clear this tab's plots").click()     # U7: in the stage bar's ⋯
@@ -553,7 +553,7 @@ def test_template_chip_opens_at_once_or_asks(page, server):
     _open(page, server["data"], ["run_b.csv"])
     page.locator(".tpl-strip-fold").click()                                 # U7: folded while plots show
     page.locator(".tpl-chips .chipbtn", has_text="Quick look").click()
-    page.locator(".dialog", has_text="Templates").wait_for()               # which file? - the library asks
+    page.locator(".which-rec").wait_for()                                   # which file? - MR8: *On which recordings?* asks
 
 
 def test_columns_with_their_own_time(page, server):
