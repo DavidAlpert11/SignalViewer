@@ -52,6 +52,7 @@ import { compareObjects, errorSignals, pairOf } from "../relation";
 import { laneMenuItems } from "../lanes";
 import { addFoundObjects, allFilesFresh, manyFiles } from "../found";
 import { lineLook, setpointsIn } from "../desired";
+import { listRecordings, recordingsOf } from "../recordings";
 import OccChart from "./OccChart";
 import { copyForConfluence, dragOutEnd, dragOutStart, sendToConfluence } from "../clip";
 import { addToReport } from "../reportDoc";
@@ -313,8 +314,20 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     })(),
     { label: t("axisLimits") + ((plot.xlim || plot.ylim) ? " •" : ""), run: () => useApp.setState({ axisDialog: plot.id }) },
     { label: t("legend"), run: () => {}, items: legendItems() },
-    ...(showFileTags(runs) ? [{ label: t("colorByFile"), run: () => actions.colorPlotByFile(plot.id),
-      disabled: !plot.signals.some((s) => fileMark(runs, s.sig)) }] : []),
+    // MR3: two or more recordings in the plot (coloured by recording) - one of them in its colour, the rest thin grey
+    // (UI only); three or more: their envelope (the existing env view) instead of a line each
+    ...(() => {
+      const recs = recordingsOf(runs, plot.signals.filter((s) => !s.state).map((s) => s.sig));
+      if (recs.length < 2 || mode !== "time") return [];
+      const hl = useApp.getState().highlightRec[plot.id];
+      const setHl = (r: string | null) => { const { [plot.id]: _, ...rest } = useApp.getState().highlightRec; useApp.setState({ highlightRec: r ? { ...rest, [plot.id]: r } : rest }); };
+      const items: MenuItem[] = [{ label: t("mrcHighlight"), run: () => {}, items: [
+        { label: t("mrcHighlightNone"), checked: !hl, run: () => setHl(null) },
+        ...listRecordings(runs).filter((r) => recs.includes(r.id)).map((r): MenuItem => ({ label: `${r.tag} · ${r.label}`, checked: hl === r.id, run: () => setHl(r.id) })),
+      ] }];
+      if (recs.length >= 3) items.push({ label: t("mrcEnvelope"), run: () => actions.setPlotMode(plot.id, "env") });
+      return items;
+    })(),
     { label: t("clearPlot"), run: () => actions.clearPlot(plot.id), disabled: !plotHasContent(plot) && !plot.xSignal },
     ...(mode === "3d" ? [{ label: t("g3Remove"), run: () => actions.remove3d(plot.id) }] : []),
   ];

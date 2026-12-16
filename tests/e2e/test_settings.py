@@ -80,7 +80,7 @@ def test_line_defaults_and_apply_to_all(pg):
     pg.locator(".set-line-width").fill("3")
     pg.locator(".set-line-style").select_option("dot")
     pg.keyboard.press("Escape")
-    assert S(pg, "s.ws.tabs[0].plots[0].signals[0].width") == 1.5          # not restyled silently
+    assert S(pg, "s.ws.tabs[0].plots[0].signals[0].width") == 2            # not restyled silently (MR4: the default is 2)
     sig(pg, "RPM").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some((p) => p.signals.some((s) => s.sig.endsWith('/RPM')))")
     rpm = S(pg, "s.ws.tabs[0].plots.flatMap((p) => p.signals).find((s) => s.sig.endsWith('/RPM'))")
@@ -97,7 +97,7 @@ def test_line_defaults_and_apply_to_all(pg):
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.flatMap((p) => p.signals).every((s) => s.width === 3 && s.lineStyle === 'dot')")
     pg.wait_for_selector(".toast:has-text('restyled')")
     pg.keyboard.press("Control+z")
-    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.flatMap((p) => p.signals).find((s) => s.sig.endsWith('/Speed')).width === 1.5")
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.flatMap((p) => p.signals).find((s) => s.sig.endsWith('/Speed')).width === 2")
 
 
 def test_settings_filter_and_sections(pg):
