@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Fixed: a Sweeps decision page could take the whole app down** on a busy machine (its theme was set before the
+  page was ready).
+- **The top row fits at narrow windows** with the version shown: below 1366 px the logo stays and the name beside it
+  hides.
 - **Vectors and attitudes.** Select 3 / 4 / 9 signals (a vector, a quaternion, a rotation matrix - recognised from
   their names, or defined once) and right-click for dot and cross products, the angle between, the error vector,
   along / across, a unit vector, and conversions between Euler angles (any order), quaternion, rotation matrix and
