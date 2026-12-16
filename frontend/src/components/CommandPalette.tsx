@@ -3,11 +3,12 @@ import { clearAllTabs, clearReport, clearWork, closeOtherTabs } from "../clearin
 import { useEffect, useMemo, useRef, useState } from "react";
 import { refreshAll, toggleLive } from "../live";
 import { mavlinkDisconnect } from "../mavlink";
-import { actions, activeTab, useApp } from "../store";
+import { actions, activeTab, recordingExtent, useApp } from "../store";
+import { clockText, isClock, parseTimeFor } from "../shownStats";
 import { pairOf } from "../relation";
 import { FIND_LABEL, findIn, onSomeMap, runFind } from "../found";
 import { isMapPlot } from "../mapObjects";
-import { useT } from "../i18n";
+import { fmtNum, useT } from "../i18n";
 import { newCollection, openTemplates, saveAsTemplate } from "../templateMenu";
 import { Icon } from "../icons";
 import { clearEverything, openLastWork, openPaths, openSession, pickSessionForRetarget, recentToOpen, refreshRecent, saveSession, startRetarget } from "../files";
@@ -67,7 +68,7 @@ export default function CommandPalette() {
   const [sel, setSel] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const [sub, setSub] = useState<{ head: string; cmds: Cmd[] } | null>(null);
+  const [sub, setSub] = useState<{ head: string; cmds: Cmd[]; time?: boolean } | null>(null);
   const close = () => { useApp.setState({ paletteOpen: false, paletteMode: "all" }); setQ(""); setSel(0); setSub(null); };
 
   const cmds = useMemo<Cmd[]>(() => {
@@ -87,6 +88,8 @@ export default function CommandPalette() {
       { id: "tplSave", label: t("tplMenuSave"), group: t("templates"), icon: <Icon.Save />, run: saveAsTemplate },
       { id: "evNext", label: t("evNext"), group: t("logEvents"), run: () => { void stepEvent(1); }, keys: "]" },
       { id: "evPrev", label: t("evPrev"), group: t("logEvents"), run: () => { void stepEvent(-1); }, keys: "[" },
+      // ANA F12: a time typed here (also straight away, without choosing this) offers "Go to t = …"
+      { id: "goto-time", label: t("anaGoToTime"), group: t("cursor"), run: () => {}, sub: () => [] },
       { id: "tplCollection", label: t("tplMenuCollection"), group: t("templates"), icon: <Icon.Layout />, run: newCollection },
       { id: "clearall", label: t("clearEverything"), group: t("files"), icon: <Icon.Trash />, run: clearEverything },
       { id: "compare", label: t("compare"), group: t("compare"), icon: <Icon.Compare />, run: () => useApp.setState({ panel: "compare" }) },
@@ -271,7 +274,12 @@ export default function CommandPalette() {
   // N16 (fix forward of N15): an ability of the map ("Templates - …") after the commands that match as well - "template"
   // + Enter opens the template library, as before the abilities were in the list
   const sorted = tieredSort(sub ? sub.cmds : mode === "open" ? quick : cmds, (c) => `${c.label} ${c.group}`, q);
-  const items0 = [...sorted.filter((c) => !c.id.startsWith("cap-")), ...sorted.filter((c) => c.id.startsWith("cap-"))].slice(0, 60);
+  // ANA F12: a typed time (12.5, 12.5s, 1:02.5; a clock recording's 10:42:07) - first in the list
+  const ext = recordingExtent(runs);
+  const typedT = mode !== "open" && (!sub || sub.time) && useApp.getState().area === "recordings" && ext ? parseTimeFor(q, ext) : null;
+  const goT: Cmd[] = typedT === null ? [] : [{ id: "goto-t", label: t("anaGoToT", { t: isClock(ext) ? clockText(typedT) : `${fmtNum(typedT, useApp.getState().lang, 10)} s` }),
+    group: t("cursor"), icon: <Icon.Cursor />, run: () => actions.goToTime(typedT) }];
+  const items0 = [...goT, ...sorted.filter((c) => !c.id.startsWith("cap-")), ...sorted.filter((c) => c.id.startsWith("cap-"))].slice(0, 60);
   // W8: nothing typed - the recent commands first, then every command under its group's header
   const grouped = mode !== "open" && !q.trim() && !sub;
   const rows: Row[] = [];
@@ -296,8 +304,8 @@ export default function CommandPalette() {
   const iconOf = (c: Cmd) => c.icon ?? groupIcon[c.group] ?? <Icon.Chevron />;
   // a command with a second list (UR20: Confluence…) shows it in place; Backspace on an empty field goes back
   const runCmd = (c: Cmd) => {
-    if (mode !== "open") rememberCommand(c.id);
-    if (c.sub) { setSub({ head: c.label, cmds: c.sub() }); setQ(""); setSel(0); return false; }
+    if (mode !== "open" && c.id !== "goto-t") rememberCommand(c.id);
+    if (c.sub) { setSub({ head: c.label, cmds: c.sub(), time: c.id === "goto-time" }); setQ(""); setSel(0); return false; }
     c.run();
     return true;
   };
@@ -322,7 +330,7 @@ export default function CommandPalette() {
             else if (e.key === "Enter" && (items[sel] ?? items[0])) { if (runCmd(items[sel] ?? items[0])) close(); }
           }} />
         <div className="dialog-body" ref={listRef} role="listbox">
-          {!items.length && <p className="empty-note">{mode === "open" ? t("quickOpenNone") : t("noCommands")}</p>}
+          {!items.length && <p className="empty-note">{mode === "open" ? t("quickOpenNone") : sub?.time ? t("anaGoToHint") : t("noCommands")}</p>}
           {rows.map((r) => "head" in r ? <div key={`h-${r.head}`} className="pal-head" role="presentation">{r.head}</div> : (() => {
             const c = r.cmd, i = r.n;
             return (

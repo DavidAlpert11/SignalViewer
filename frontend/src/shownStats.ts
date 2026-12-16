@@ -39,3 +39,33 @@ export function parseTimeText(text: string): number | null {
     : Number(m[2]) * 60 + Number(`${m[3]}${m[5] !== undefined ? `.${m[5]}` : ""}`);
   return Number.isFinite(v) ? sign * v : null;
 }
+
+const CLOCK_LO = 946684800, CLOCK_HI = 4102444800;           // 2000 .. 2100, as the time axis' clock ticks (chartUtil)
+/** A recording whose time is a clock's (seconds since 1970): its axis shows the time of day in UTC. */
+export const isClock = (extent: [number, number] | null): extent is [number, number] =>
+  !!extent && extent[0] >= CLOCK_LO && extent[1] < CLOCK_HI;
+
+/** F12: a typed time on the recordings' axis. A clock recording also takes its own format: "10:42:07(.5)" (the time of
+ *  day in UTC, on the day it falls inside the recording), "2026-03-01 10:42:07", and a small number as seconds from its
+ *  start. Otherwise as parseTimeText. */
+export function parseTimeFor(text: string, extent: [number, number] | null): number | null {
+  if (!isClock(extent)) return parseTimeText(text);
+  const s = text.trim();
+  const full = /^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2}(?:\.\d*)?)?)\s*(?:Z|UTC)?$/i.exec(s);
+  if (full) {
+    const v = Date.parse(`${full[1]}T${full[2].length < 6 ? `${full[2]}:00` : full[2]}Z`);
+    return Number.isFinite(v) ? v / 1000 : null;
+  }
+  const tod = /^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d*)?))?\s*(?:Z|UTC)?$/i.exec(s);
+  if (tod) {
+    const secs = Number(tod[1]) * 3600 + Number(tod[2]) * 60 + Number(tod[3] ?? 0);
+    let v = Math.floor(extent[0] / 86400) * 86400 + secs;
+    if (v < extent[0] - 1 && v + 86400 <= extent[1] + 1) v += 86400;      // after midnight in a recording that crosses it
+    return v;
+  }
+  const n = parseTimeText(s);
+  return n === null ? null : n >= CLOCK_LO ? n : extent[0] + n;
+}
+
+/** How a time is said on a clock recording ("2026-03-01 10:42:07.5 UTC"). */
+export const clockText = (v: number) => `${new Date(Math.round(v * 1000)).toISOString().slice(0, 23).replace("T", " ").replace(/\.?0+$/, "")} UTC`;
