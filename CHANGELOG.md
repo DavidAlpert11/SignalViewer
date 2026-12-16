@@ -2,6 +2,16 @@
 
 ## Next – unreleased
 
+- **A changed signal shows ƒ on its legend chip.** Hover shows the steps; right-click edits the change, removes the
+  last step or goes back to the original - for every selected chip, one Undo each. The same actions are in the file
+  list's right-click and in a new ƒ section of the Inspector.
+- **A made signal is edited where it is.** *Edit how it is made…* (its chip, its row, the Inspector) opens *Create
+  signals* filled in and keeps the signal in every plot; *Delete this signal* asks about signals made from it.
+- **Quick operations on selected signals.** Two selected (Ctrl+click chips or rows): right-click offers A − B, B − A,
+  A + B, A × B, A ÷ B and |A − B| in one click, the result in the same plot. Three or more: Sum, Mean, Magnitude, RMS
+  across, and the difference of each from a chosen baseline. The same signals from several recordings: *Differences
+  in pairs* and *Difference from A*. The result's tooltip says which time samples it is on.
+
 - **Updates install themselves on every kind of install** (the Windows installer, the Windows portable package,
   Linux, macOS). If an update fails, the old version is put back and started, with a message that says what happened.
 - **The Windows installer remembers the folder it was run from**, and the app offers that folder for updates.
