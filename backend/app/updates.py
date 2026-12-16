@@ -774,9 +774,29 @@ def fetchable(version: str) -> Dict[str, Any]:
         o = dict(_last) if _last else None
     if not o or o["version"] != version:
         raise UpdatesError("Version %s is not the one the last check offered: check for updates again." % version)
-    if install_kind() == "pip" or not o.get("file"):
+    kind = install_kind()
+    if kind == "pip" or not o.get("file"):
         raise UpdatesError("This install is updated with pip: run `%s`." % pip_command())
+    _check_writable(kind, o)
     return o
+
+
+def _pretended() -> bool:
+    """SV_UPDATES_KIND (tests): the app folder is not a real install's, so its rights say nothing."""
+    return bool(os.environ.get("SV_UPDATES_KIND", "").strip())
+
+
+def _check_writable(kind: str, o: Dict[str, Any]) -> None:
+    """Before anything is copied: an app folder this user cannot write to (an install for all users in Program Files)
+    cannot be updated by the app - said now, with what to do, rather than after the copy."""
+    if kind not in NAMES or _pretended():
+        return
+    import app.update_helper as update_helper
+    d = app_dir(kind)
+    target = d if kind == "windows-x64-installer" else os.path.dirname(d.rstrip("\\/"))
+    if os.path.isdir(target) and not update_helper.writable(target):
+        where = o.get("path") or (o.get("notes") or "the release page")
+        raise UpdatesError(update_helper.cannot_write_message(kind, target, where))
 
 
 def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
