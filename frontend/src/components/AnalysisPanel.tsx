@@ -2,7 +2,7 @@ import TrustBadge from "./TrustBadge";
 import { createPairGroup, pairSides, pairSignals, signalName, type PairBy } from "../pairs";
 import { useEffect, useMemo, useState } from "react";
 import { api, type RunInfo } from "../api";
-import { showFileTags, actions, activeTab, useApp } from "../store";
+import { fileMark, showFileTags, actions, activeTab, useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { announceMade, deleteMadeSignals } from "../derivedOps";
@@ -65,7 +65,7 @@ export default function AnalysisPanel() {
   const tagged = showFileTags(runs);         // T46: which file a signal is from, at a glance
   const options = useMemo(() => runs.flatMap((r) => r.signals.map((s) => ({
     id: s.id, label: r.format === "derived" ? `ƒ ${s.name}` : s.name, group: r.format === "derived" ? undefined : r.name,
-    ...(tagged && r.format !== "derived" ? { tag: r.tag, color: r.color } : {}),
+    ...(tagged && r.format !== "derived" ? { tag: fileMark(runs, r.id)?.tag, color: fileMark(runs, r.id)?.color } : {}),
   }))), [runs, tagged]);
 
   const [kind, setKind] = useState<Kind>("one");

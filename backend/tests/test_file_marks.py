@@ -90,3 +90,5 @@ def test_mr1_a_joined_recording_has_its_first_files_mark(tmp_path):
     assert st.mark(c) == {"tag": "B", "color": FILE_COLORS[1]}     # b is inside the joined recording: B is free
     st.set_mark(a, color="#123456")
     assert st.mark("gj")["color"] == "#123456"                       # follows its first file
+    st.set_mark("gj", tag="J", color="#654321")                      # set on the recording: kept by its first file (saved)
+    assert st.mark("gj") == st.mark(a) == {"tag": "J", "color": "#654321"}
