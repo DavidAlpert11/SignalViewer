@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **An install for all users says what to do.** When the app's folder cannot be written (Program Files), *Update now*
+  says so before anything is copied: run the new Setup yourself as administrator - with the file's path.
+
 - **A signal has one colour everywhere.** With one recording in a plot, a signal has the same colour in every plot and
   tab, whichever recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same.
 - **Two or more recordings in a plot: colour by recording, style by signal.** Each recording keeps its colour (A, B,
