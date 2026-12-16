@@ -25,6 +25,7 @@ import { startTour } from "./Tour";
 import { openTemplates, templateMenuItems } from "../templateMenu";
 import { forgetMore, moreUsable, openMoreTabs, tx } from "../templates";
 import { getPref, setPref } from "../prefs";
+import { checkUpdates, openUpdatesSettings } from "../updates";
 // the Sweeps area's open tables and its File ▾ / undo (its own code stays out of the main bundle, loaded with the area)
 const SweepsTables = lazy(() => import("./sweeps/SweepsTables"));
 const SweepsTools = lazy(() => import("./sweeps/SweepsTools"));
@@ -69,6 +70,8 @@ export default function TopBar() {
       { label: "", run: () => {}, sep: true },
       { label: t("copyErrorDetails"), run: () => copyErrorDetails(t, useApp.getState().toast) },
       { label: t("menuReportProblem"), run: () => reportProblem(t, useApp.getState().toast) },
+      // W3 (UP): look for a newer version now (the folder / online, as Settings ▸ Updates says)
+      { label: t("upgMenu"), run: () => { void checkUpdates(true); } },
       // REV (owner, 2026-12-11): no update check (offline, 127.0.0.1) - the Releases page in the user's browser, when asked
       { label: t("menuReleases"), run: async () => {
         let v = "";
@@ -97,6 +100,7 @@ export default function TopBar() {
       {/* the brand opens the start page - the examples and recent files - also with files open */}
       <button className="brand" title={t("startPageHint")} aria-label={t("startPage")}
         onClick={() => useApp.setState({ area: "recordings", startOpen: true })}><BrandMark /><span className="hide-compact">{t("appName")}</span></button>
+      <AppVersion />
       <AreaSwitcher />
       {/* C10: the Sweeps area's tables, as Recordings' tools below - one top row */}
       {area === "sweeps" && <Suspense fallback={null}><SweepsTables /></Suspense>}
@@ -122,6 +126,19 @@ export default function TopBar() {
       <button className="btn menubar-btn" aria-haspopup="menu" onClick={helpMenu}>{t("menuHelp")}</button>
       </div>
     </header>
+  );
+}
+
+/** UP3b (owner, 2026-12-16): the version, always in sight beside the app's name - the one the server reports (the
+ *  updates state's); a click opens Settings ▸ Updates. Help ▸ About still says it in a sentence. */
+function AppVersion() {
+  const t = useT();
+  const v = useApp((s) => s.upgVersion);
+  if (!v) return null;
+  return (
+    <button className="app-version" onClick={openUpdatesSettings} title={t("upgVersionHint", { v })} aria-label={t("upgVersionHint", { v })}>
+      <bdi dir="ltr">v{v}</bdi>
+    </button>
   );
 }
 

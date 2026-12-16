@@ -175,7 +175,7 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .topbar { background: var(--bg); }
 .area-name, .area-btn { display: flex; align-items: center; height: 100%; padding: 0 14px; font: inherit; font-weight: 600; color: var(--ink-strong);
   border: 0; border-bottom: 2px solid var(--select); background: none; white-space: nowrap; }
-.brand + .area-name, .brand + .areas { border-inline-start: 1px solid var(--line); margin-inline-start: 4px; }
+.brand + .area-name, .brand + .areas, .app-version + .area-name, .app-version + .areas { border-inline-start: 1px solid var(--line); margin-inline-start: 4px; }
 .areas { display: flex; align-items: stretch; height: 100%; gap: var(--sp-0_5); }
 .area-btn { font-weight: 500; color: var(--muted); border-bottom-color: transparent; cursor: pointer; }
 .area-btn:hover { color: var(--ink); }
@@ -1165,3 +1165,36 @@ body.resizing { cursor: col-resize; user-select: none; }
 .grp-head.rg-parts { gap: var(--sp-1); }
 .grp-head.rg-parts .nm { color: var(--muted); }
 .grp-head.rg-parts .rg-split { margin-inline-start: auto; font-size: var(--fs-s); }
+/* W3 (UP3b): the version beside the app's name - always in sight, quiet; a click opens Settings ▸ Updates */
+.app-version { display: flex; align-items: center; height: 22px; padding: 0 7px; margin-inline-start: -6px; font: inherit; font-size: var(--fs-s);
+  font-variant-numeric: tabular-nums; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-m);
+  cursor: pointer; white-space: nowrap; }
+.app-version:hover { color: var(--ink); border-color: var(--line-strong); }
+.app-version:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* UP3: the ways to look for new versions (the first-start question, Settings ▸ Updates) */
+.upg-choices { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.upg-choices .acheck { margin-bottom: 2px; }
+.upg-folder { display: flex; gap: var(--sp-2); margin: 0 0 8px; padding-inline-start: 22px; min-width: 0; }
+.upg-folder-input { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--fs-sm); }
+.upg-online-off { padding-inline-start: 22px; margin: -2px 0 6px; }
+.set-row.upg-how > .upg-choices { max-width: 60%; flex: 1; }
+.upg-version-value { font-family: var(--mono); color: var(--ink-strong); }
+.upg-check-result { color: var(--ink); }
+.upg-check-result.bad { color: var(--danger); }
+.upg-ask .dialog-foot { justify-content: flex-end; }
+/* UP4: the notice of a newer version, its progress, the last update's message - a card that does not time out */
+.upg-notice { position: fixed; bottom: 36px; inset-inline-end: 16px; z-index: 61; width: min(400px, 92vw); padding: 12px 14px;
+  background: var(--raised); border: 1px solid var(--line-strong); border-inline-start: 3px solid var(--select); border-radius: var(--r-l); box-shadow: var(--shadow); }
+.upg-notice.required, .upg-notice.upg-step-error, .upg-message.bad { border-inline-start-color: var(--danger); }
+.upg-message.ok { border-inline-start-color: var(--ok); }
+.upg-notice p { margin: 0 0 8px; }
+.upg-required, .upg-error { color: var(--danger); }
+.upg-buttons { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.upg-gap { flex: 1; }
+.upg-progress-line { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 8px; }
+.upg-phase { flex: 1; font-variant-numeric: tabular-nums; }
+.upg-pip { margin-bottom: 8px; }
+.upg-pip-cmd { display: block; margin-bottom: 6px; padding: 4px 6px; font-family: var(--mono); background: var(--panel-2); border-radius: var(--r-s); user-select: all; }
+.upg-log-path { font-family: var(--mono); word-break: break-all; }
+/* a section opened from a link (the version in the top row: Updates) is not hidden under the sticky filter */
+.settings-body [data-sec] { scroll-margin-top: 110px; }

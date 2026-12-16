@@ -11,6 +11,7 @@ import { elevationFolder, MAP_CHOICES, resetMapPrefs, setElevationFolder, setIco
 import { pickPath } from "../store";
 import { labInfo, type LabInfo } from "../api";
 import { togglePresenter } from "../presenter";
+import UpdatesSection from "./UpdatesSection";
 
 /** What the app keeps on disk for speed (the CSV cache, copies of dropped files, map tiles), each
  *  with its size and a Clear button. A choice made once in a while: it lives in Settings. */
@@ -263,6 +264,9 @@ export default function SettingsDialog() {
               ? <span className="seg" aria-label={t("setOffline")}><button className="on" disabled aria-checked>{t("setOfflineOn")}</button></span>
               : seg(offlineOnly ? "on" : "off", [["off", t("setOfflineOff")], ["on", t("setOfflineOn")]],
                 (v) => useApp.setState({ offlineOnly: v === "on" }), t("setOffline"))}</div>
+
+          {/* W3 (UP): how new versions are looked for, the version you have, Check now */}
+          <UpdatesSection />
 
           <MapSection seg={seg} />
           <LabRow />

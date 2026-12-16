@@ -29,6 +29,9 @@ const QualityDialog = lazyPreload(() => import("../components/QualityDialog"));
 const RunsMatrix = lazyPreload(() => import("../components/RunsMatrix"));
 const WhichRecordingsDialog = lazyPreload(() => import("../components/WhichRecordingsDialog"));   // MR8 (W7)
 const StripPicker = lazyPreload(() => import("../components/StripPicker"));     // W5 (MR5)
+// W3 (UP): the first-start question and the notice of a newer version (updates.ts)
+const UpdatesAskDialog = lazyPreload(() => import("../components/UpdatesAskDialog"));
+const UpdateNotice = lazyPreload(() => import("../components/UpdateNotice"));
 
 export default function Dialogs() {
   const importPaths = useApp((s) => s.importPaths);
@@ -56,6 +59,8 @@ export default function Dialogs() {
   const matrixOpen = useApp((s) => s.matrixOpen);
   const whichRec = useApp((s) => s.whichRec);
   const stripPick = useApp((s) => s.stripPick);                                  // W5 (MR5)
+  const upgAsk = useApp((s) => s.upgAsk);
+  const upgNotice = useApp((s) => !!s.upgNotice);
   return (
     <Suspense fallback={null}>
       {importPaths && <ImportDialog />}
@@ -83,6 +88,8 @@ export default function Dialogs() {
       {matrixOpen && <RunsMatrix />}
       {whichRec && <WhichRecordingsDialog />}
       {stripPick && <StripPicker key={stripPick} />}
+      {upgAsk && <UpdatesAskDialog />}
+      {upgNotice && <UpdateNotice />}
     </Suspense>
   );
 }

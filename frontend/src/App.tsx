@@ -32,6 +32,7 @@ import { RAIL_W, pageOnScreen, panelDef } from "./components/rail";
 import { useShortcuts } from "./shortcuts";
 import { PANEL_VIEW, Rail, usePanelPlace, usePlotsComeBack } from "./shell/panels";
 import Dialogs from "./shell/Dialogs";
+import { useUpdatesAtStart } from "./updates";
 import { PlaceContext } from "./shell/PanelFrame";
 import CursorValues from "./shell/CursorValues";
 import {
@@ -89,6 +90,7 @@ export default function App() {
 
   usePanelChosen();
   usePlotNoticesGo();
+  useUpdatesAtStart();                  // UP3 / UP4: after the first render - the version shown, the question, the check
   const { panel, place } = usePanelPlace(hasFiles);
   // every panel keeps its own remembered width (rail.ts); the hooks are called for all, in a fixed order
   const [sideW0, setSideW0] = usePanelWidth("side", 280);

@@ -153,8 +153,8 @@ export interface UiSlice {
   helpOpen: boolean;
   guideOpen: boolean;          // T55: the user guide dialog
   settingsOpen: boolean;       // T18
-  /** the Settings section to scroll to when the dialog opens ("auto": Events found by themselves); the dialog clears it */
-  settingsSection: "" | "auto";
+  /** the Settings section to scroll to when the dialog opens ("auto": Events found by themselves, "updates": W3 UP); the dialog clears it */
+  settingsSection: "" | "auto" | "updates";
   /** F28: how the timeline writes time - seconds as recorded (like the axes, the cursor, the
    *  Inspector) or a clock from the start of the recording (m:ss) */
   timeFormat: "seconds" | "clock";
@@ -213,6 +213,15 @@ export interface UiSlice {
   fileSel: string[];
   /** MR6: the sets of files the Join offer named - after it went, a *Join?* chip stays on their rows. UI only. */
   joinHints: { ids: string[]; name: string; labels: string[] }[];
+  // W3 (UP): updates (updates.ts) - UI only
+  /** the last answer of GET /api/updates/state (null until it came, or when there is no updates route) */
+  upgState: import("../../api").UpdatesState | null;
+  /** the version the app's server reports, shown in the top row (UP3b) - from upgState, else /api/diagnostics */
+  upgVersion: string;
+  /** the first-start question is open */
+  upgAsk: boolean;
+  /** the notice at start: a newer version, its fetch / apply, or the message the last update left (updates.ts UpgNotice) */
+  upgNotice: import("../../updates").UpgNotice | null;
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -348,6 +357,11 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   stripPick: null,
   fileSel: [],
   joinHints: [],
+  // W3 (UP)
+  upgState: null,
+  upgVersion: "",
+  upgAsk: false,
+  upgNotice: null,
 
   set: (p) => set(p),
   toast: (t) => {
