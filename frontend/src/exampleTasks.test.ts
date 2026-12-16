@@ -6,12 +6,12 @@ import { en as templates } from "./i18n/templates";
 
 /* EX: the examples are one list in one order - the server's (backend/app/routes/fs.py EXAMPLE_SETS; a backend test
    keeps that side). Help -> Examples shows every one of them once; the welcome cards are six of them. */
-const ORDER: ExampleId[] = ["ardupilot", "bench", "servoStep", "homework", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics", "investigate",
+const ORDER: ExampleId[] = ["ardupilot", "bench", "servoStep", "homework", "simVsFlight", "gncEndToEnd", "gncSplit", "bridgeInspection", "ballistics", "investigate",
   "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo", "sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo",
   "runEnvelope"];
 
 describe("the examples' menu", () => {
-  it("lists the nineteen examples once, in the server's order", () => {
+  it("lists the twenty examples once, in the server's order", () => {
     expect(EXAMPLE_TASKS.flatMap((g) => g.ids)).toEqual(ORDER);
   });
   it("has a label for every group", () => {

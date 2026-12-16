@@ -923,6 +923,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-16 RG12 (part) quick_check found RG4's example missing from the demo guide and the examples' menu test (Vitest 3 failed): the gncSplit demo line (join the scenarios, then Flight end to end; en + he) and the menu's order fixed forward. New e2e `tests/e2e/test_join_recordings.py`.
 - 2026-12-16 RG11 the reports in a lane of their own (`heavy(lane="report")`); `tools/report_speed.py`. Measured (warm): every example's ready report 0.6 - 3.6 s, the slowest part the first chain part (0.97 s, three flights); /api/data 5 ms before, 20 ms median while the three-flight report was made (longest 0.2 s: a GC pause in matplotlib's 3D fallback picture). test_concurrency (3), mypy.
 - 2026-12-16 RG10 the Sweeps report by the question's shape (the best N with each limit's distance, the Pareto front, the best of each option, another assumption; the details folded at the end). test_report_sweep_part (9), study report / options / transfer / agent sweeps / examples (70), mypy.
 - 2026-12-16 RG9 the messages report: the totals (per stream and all) and three histograms (the interval per type, request -> answer, a message's duration). serial_link link_tx_rx.csv: HTML 1.6 s. test_report_messages, test_bytestream (36), messages / channel / examples (138), mypy.

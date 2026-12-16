@@ -104,6 +104,13 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     { text: "demoGnc2", act: "demoGncFallAct", go: continueToTheGround, done: (s) => mapObjects(s).some((o) => o.id.includes("-fall-")) },
     toReport("demoGnc3"),
   ], done: "demoGncDone" },
+  // RG4: one simulation in five files for three scenarios - each scenario joined into one recording (the toast's Join),
+  // then the ready report Flight end to end: each flight in its own section, then the scenarios compared
+  gncSplit: { steps: [
+    { text: "demoSplit1", act: "demoSplit1Act", go: joinOffered, done: (s) => s.runs.filter((r) => r.format === "group").length >= 3 },
+    { text: "demoSplit2", act: "demoSplit2Act", go: async () => { panel("report")(); await (await import("./reportReady")).openAutoReport("chain"); },
+      done: (s) => (s.ws.report?.doc?.text ?? "").includes("[[chain scenarios") },
+  ], done: "demoSplitDone" },
   // an inspection: the site file's bodies, points and 3D model on the maps (a template cannot carry a file beside the
   // recordings), the mission played around the bridge, the written report
   bridgeInspection: { steps: [
@@ -195,6 +202,13 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     toReport("demoHomework3"),
   ], done: "demoHomeworkDone" },
 };
+
+/** RG4: the files that look like one recording joined, each set its own (what the toast's Join does). */
+async function joinOffered() {
+  const { joinRuns, groupOf } = await import("./recGroups");
+  const found = await api.groupsSuggest();
+  for (const g of found.groups) if (!g.ids.some((x) => groupOf(x))) joinRuns(g.ids, g.name);
+}
 
 /** RL (homework): select a signal of the tab on screen in the Inspector and open its *Step response* (a section the
  *  Inspector keeps folded until asked - pressed for the user once it is drawn). */
