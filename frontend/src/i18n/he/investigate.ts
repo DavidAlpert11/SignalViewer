@@ -299,4 +299,6 @@ export const he: typeof en = {
   mrsCmdOverview: "הוספת שורות מצב לריצה במבט אחד…",
   mrsCmdTab: "הוספת מצבים לפס של הלשונית…",
   mrsDropHint: "שחררו כאן סיגנלים: שורה לכל מצב",
+  // ANA: measure and find by hand
+  anaEvNote: "הערה",
 };
