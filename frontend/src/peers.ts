@@ -6,7 +6,8 @@
    one file is made on the others) and Add a run with the same work. */
 import { api, type RunInfo, type SignalInfo } from "./api";
 import { translate } from "./i18n";
-import { colorLines, newPlotSignal, useApp, type PlotSignal, type Workspace } from "./store";
+import { colorLines, newPlotSignal, sameSignalKey, useApp, type PlotSignal, type Workspace } from "./store";
+import { listRecordings, recordingOf, type Recording } from "./recordings";
 
 export const DERIVED = "derived";
 const runOf = (id: string) => id.slice(0, id.indexOf("/"));
@@ -185,4 +186,28 @@ export function crossFileOf(runs: RunInfo[], from: string): SignalInfo[] {
     const pin = pinnedOf(d);
     return d.sources.some((x, i) => !pin.has(i) && homeRun(runs, x) === from);
   });
+}
+
+/** ANB F13: `id` in the recording `rec` - its peer (the same name; a derived signal's peer: peersOf's rule), else the
+ *  signal there with the same name apart from its unit (sameSignalKey: "Roll" for "Roll [deg]"); null when it has none. */
+export function sameIn(runs: RunInfo[], id: string, rec: Recording): string | null {
+  for (const rid of rec.runIds) { const m = mapTo(runs, id, rid); if (m) return m; }
+  if (runOf(id) === DERIVED) return null;
+  const key = sameSignalKey(id);
+  for (const rid of rec.runIds) {
+    const hit = runs.find((r) => r.id === rid)?.signals.find((x) => sameSignalKey(x.id) === key);
+    if (hit) return hit.id;
+  }
+  return null;
+}
+
+/** ANB F13: *Add the same signal from ▸* - each other open recording that has at least one of `ids`, with the pairs
+ *  [line, the same signal there] it would add (lines already of that recording, or already in `have`, are left out). */
+export function sameFrom(runs: RunInfo[], ids: string[], have: string[] = []): { rec: Recording; pairs: [string, string][] }[] {
+  return listRecordings(runs).map((rec) => ({ rec, pairs: ids.flatMap((id): [string, string][] => {
+    const home = homeRun(runs, id);
+    if (home && recordingOf(runs, home) === rec.id) return [];
+    const m = sameIn(runs, id, rec);
+    return m && m !== id && !have.includes(m) ? [[id, m]] : [];
+  }) })).filter((x) => x.pairs.length);
 }
