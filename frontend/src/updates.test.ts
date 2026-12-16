@@ -171,6 +171,21 @@ describe("at start", () => {
     expect(m.updatesDismissMessage).toHaveBeenCalled();
     expect(useApp.getState().upgNotice).toMatchObject({ step: "offer", offer: { version: "1.59.0" } });
   });
+  test("just updated: the helper's message comes a few seconds after the start and is said at this start (UPp)", async () => {
+    vi.useFakeTimers();
+    try {
+      const msg = { ok: true, version: "1.57.0", from: "1.56.0", kind: "linux-x64-portable" as const, message: "Updated.", log: null, at: 1 };
+      m.updatesState.mockResolvedValueOnce(state({ updating: true, settings: { mode: "off", folder: "" } }))
+        .mockResolvedValueOnce(state({ updating: true, settings: { mode: "off", folder: "" } }))
+        .mockResolvedValue(state({ message: msg, settings: { mode: "off", folder: "" } }));
+      await U.bootUpdates();
+      expect(useApp.getState().upgNotice).toBeNull();
+      await vi.advanceTimersByTimeAsync(U.MESSAGE_MS[0] + U.MESSAGE_MS[1] + 100);
+      expect(useApp.getState().upgNotice).toMatchObject({ step: "message", message: { ok: true, version: "1.57.0" } });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(m.updatesState).toHaveBeenCalledTimes(3);              // stops once the message came
+    } finally { vi.useRealTimers(); }
+  });
   test("a server without the updates routes: the version from the diagnostics, nothing else", async () => {
     m.updatesState.mockRejectedValue(new Error("Not Found"));
     m.diagnostics.mockResolvedValue({ text: "", logFile: "", version: "1.57.0" });

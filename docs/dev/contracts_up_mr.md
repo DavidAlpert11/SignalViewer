@@ -107,6 +107,9 @@ UPp (additive): `UpdateOffer` gains `needsAdmin?: boolean` and `adminPath?: stri
 installer's, a portable folder's parent) not writable for this user - worked out once in a background thread, never on a
 request - gives `needsAdmin: true` and `adminPath` = the folder's file (or the release page online); the notice then says
 what to do (run the new Setup as administrator) instead of *Update now*. fetch's own check stays the safety net.
+`UpdatesState` gains `updating?: boolean` (UPp): the helper's copies are fresh and its message is not written yet (it
+writes it ~8 s after it started the new version) - the page reads the state again a few times to show the message at
+this start. ui_settings gains `updatesLastFor` (backend only: `"<mode>|<folder>"` the kept result was found for).
 `pipCommand` is `pip install -U signalviewer` (or `signalviewer-lite` when that distribution is installed).
 
 **The helper (W2):** `backend/app/update_helper.py`, standard library at import time (`py7zr` imported only to read a `.7z`).

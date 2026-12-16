@@ -383,6 +383,15 @@ def _helper_dir() -> str:
     return os.path.join(updates_dir(), "helper")
 
 
+def helper_finishing() -> bool:
+    """An update's helper started this version moments ago and has not written its message yet (it does ~8 s later):
+    the page reads the state again shortly to say *updated to …* at this start. Only local stats."""
+    try:
+        return not os.path.exists(message_path()) and time.time() - os.path.getmtime(_helper_dir()) < HELPER_WAIT * 3
+    except OSError:
+        return False
+
+
 def _wait_for_message() -> None:
     """The helper starts this version first and writes last-update.json a few seconds later: while its fresh copies
     are there without a message, wait for it (so .old and the helper go at this start, not the next)."""
@@ -498,7 +507,7 @@ def state() -> Dict[str, Any]:
             "onlineAllowed": online,
             "onlineReason": "offlineForced" if offline_forced() else ("" if online else "offlineOnly"),
             "noUpdates": bool(reason), "noUpdatesReason": reason, "offer": offer, "skipped": _skipped(),
-            "message": read_message(),
+            "message": read_message(), "updating": helper_finishing(),
             "lastCheck": _num(last),
             "folderProblem": problem if problem in PROBLEMS and _kept_is_current() else None}
 

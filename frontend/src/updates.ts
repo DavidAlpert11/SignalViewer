@@ -89,6 +89,7 @@ export async function bootUpdates(): Promise<void> {
   }
   keep(s);
   if (s.message) setNotice({ step: "message", message: s.message });
+  else if (s.updating) void messageLater();
   if (s.noUpdates) return;
   if (!s.asked) {
     useApp.setState({ upgAsk: true });
@@ -97,6 +98,25 @@ export async function bootUpdates(): Promise<void> {
   }
   if (s.settings.mode !== "off") whenIdle(() => { void startCheck(); });
 }
+
+/** UPp: the helper that started this version writes its message a few seconds later - read the state again a few
+ *  times so *updated to …* (or what failed) is said at this start, not only at the next. */
+async function messageLater(): Promise<void> {
+  for (const ms of MESSAGE_MS) {
+    await sleep(ms);
+    let s: UpdatesState;
+    try { s = await api.updatesState(); } catch { return; }
+    keep(s);
+    if (s.message) {
+      const n = useApp.getState().upgNotice;
+      if (n && n.step === "offer") waiting = n.offer;            // the message first, the offer after it
+      if (!n || n.step === "offer") setNotice({ step: "message", message: s.message });
+      return;
+    }
+    if (!s.updating) return;
+  }
+}
+export const MESSAGE_MS = [3000, 4000, 6000, 8000];
 
 /** The server works out the suggested folder in the background (install.ini's Source may be a slow share; known within
  *  ~3 s): while the first-start question is up without a folder, the state is read again a few times until it has one.

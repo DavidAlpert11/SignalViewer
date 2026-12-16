@@ -1069,4 +1069,6 @@ export interface UpdatesState { kind: InstallKind; version: string; settings: { 
   noUpdates: boolean; noUpdatesReason: "" | "env" | "source" | "unknown"; offer: UpdateOffer | null; skipped: string | null;
   message: UpdateMessage | null;
   /** manager's addition (2026-12-16): the last real scan (epoch s), and why the folder gave nothing - shown in Settings only */
-  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | string | null }
+  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | string | null;
+  /** UPp: an update's helper started this version moments ago and its message comes in a few seconds */
+  updating?: boolean }

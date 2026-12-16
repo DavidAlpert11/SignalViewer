@@ -50,7 +50,8 @@ def share(tmp_path, version="1.60.0", data=None):
 def test_state_shape():
     s = client.get("/api/updates/state").json()
     assert set(s) == {"kind", "version", "settings", "asked", "suggestedFolder", "onlineAllowed", "onlineReason",
-                      "noUpdates", "noUpdatesReason", "offer", "skipped", "message", "lastCheck", "folderProblem"}
+                      "noUpdates", "noUpdatesReason", "offer", "skipped", "message", "lastCheck", "folderProblem",
+                      "updating"}
     assert s["lastCheck"] is None and s["folderProblem"] is None
     assert s["kind"] == "windows-x64-portable" and s["version"] == "1.57.0"
     assert s["settings"] == {"mode": "folder", "folder": ""} and s["asked"] is False and s["offer"] is None
@@ -401,3 +402,15 @@ def test_a_folder_gone_since_the_check_says_what_to_do(tmp_path):
     os.remove(d / (ZIP % "1.60.0"))
     j = wait_job(client.post("/api/updates/fetch", json={"version": "1.60.0"}).json()["id"])
     assert j["state"] == "error" and "could not be read in the updates folder" in j["error"] and "reachable" in j["error"]
+
+
+def test_state_says_an_update_is_finishing():
+    """UPp: the helper writes its message seconds after it started the new version - state says so, and the page
+    reads it again to show *updated to …* at this start (not only at the next)."""
+    root = _fresh_updates_dir()
+    assert client.get("/api/updates/state").json()["updating"] is False
+    _put(os.path.join(root, "helper", "sv_update_helper.py"))
+    assert client.get("/api/updates/state").json()["updating"] is True
+    _message(True, "1.57.0")
+    s = client.get("/api/updates/state").json()
+    assert s["updating"] is False and s["message"]["ok"] is True

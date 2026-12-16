@@ -171,7 +171,8 @@ the same for two seconds and it opens as a complete package.
   complete. After the new version has started well, the files of older versions in `~/.signalviewer/updates/` are
   removed.
 - **If the update fails**, the version you had is put back and started, and a message says what happened and what to
-  do; the details are in `~/.signalviewer/logs/update.log`. The next start after a good update says so too.
+  do; the details are in `~/.signalviewer/logs/update.log`. A good update is said too, a few seconds after the new
+  version opened.
 - **Settings ▸ Updates** shows your version and the kind of installation, the same three choices and the folder,
   when the app last checked, what was wrong with the folder (it does not exist, it was not reachable, it holds no
   Signal Viewer package), and **Check now** - which looks at once and says the result even when there is nothing new.
