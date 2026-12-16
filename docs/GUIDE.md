@@ -13,6 +13,10 @@ compare. Everything runs on your computer; nothing is sent anywhere.
 - **Windows:** install `SignalViewer-Setup-X.Y.Z.exe` (for you only, no administrator rights), or
   extract the portable `.zip` and double-click *Signal Viewer.bat*.
 - **Linux / macOS:** extract the `-portable.7z` and run `SignalViewer/SignalViewer`.
+- **Updates:** the first start asks how to look for new versions - in a folder (the default, e.g. your lab's
+  network share), in a folder and online, or not at all; a newer version is then offered in a small notice
+  (*Update now*, *Later*, *Skip this version*). The version is beside the app's name in the top row; a click opens
+  Settings ▸ Updates ([Updates](install.md#updates)).
 - The first screen offers **examples** (a flight log, a pump on a test bench, a model against its flight, a fault to
   find, a report, a tuning and its working assumptions in Sweeps…); *Help → Examples* has all 18, by area ([the examples](examples/index.md)).
   One click opens one ready to look at – the quickest way to learn the app.
