@@ -46,8 +46,29 @@ chip is one click and goes once used; *Why?* names the matched signals; × hides
 The file's right-click menu (*Found in this file ▸*) and Ctrl+K list the same. Which names unlock what: **Help → Name
 your signals** ([naming.md](naming.md)).
 
-Each file gets a **colour and a short tag** (A, B, C…). Signals of the same name from several files
-are told apart by them.
+Each recording gets a **colour and a short tag** (A, B, C…), always in the same order: the first one opened is
+always the same colour. Signals of the same name from several recordings are told apart by them (how lines are
+coloured: *Colours* in section 4).
+
+### One flight in several files { #one-flight-in-several-files }
+
+A simulation often writes one file per part - the 6-DOF, the sensors, the navigation, the control. Joined, those
+files are **one recording**: one colour and one tag, and the reports, the checks and *What changed?* read them as one
+flight. Nothing is copied; each file keeps its own rate.
+
+<!-- picture: join_files.png (sv-media) -->
+
+- **Offered by itself:** files that look like one recording (one folder, overlapping in time, few names in common, a
+  common name stem) are offered when they open: *N files look like one recording… Join them?* - **Join** or
+  *Choose…*.
+- **By hand:** select two files or more in the file list (Ctrl+click their rows), right-click → **These are one
+  recording (join)**. The same is in Ctrl+K, and in a file's menu (*Join into one recording…*).
+- **Join?** - when the offer was closed, a small *Join?* chip stays on those files' rows. A click joins them.
+- A joined recording lists its files under it, folded (*Its files (n)*); they stay open and unchanged. Its menu has
+  **Split into its files**. Undo takes a join back, and a session keeps it.
+- Where it matters the app says so: *What changed?* tells you when two open files look like one flight but are not
+  joined, and offers **Join** in one click - a flight in pieces gives only part of the answer.
+- Try it: *Help → Examples → one simulation in five files* ([the example](examples/gnc-split.md)).
 
 ## 3. The screen
 
@@ -87,6 +108,19 @@ are told apart by them.
   height there and the distance / bearing from the reference. Where the computer cannot draw 3D (remote desktops, some virtual machines) the Map is drawn flat
   and says so in one quiet line.
 - **Right-click a legend chip** for its options: second value axis, show as states, move, remove…
+  A chip with **ƒ** is a changed signal - hover it for the steps; its right-click edits the change (section 8).
+- **Colours:** with lines of **one recording** in a plot, a line is coloured **by the signal's name** - the first time
+  a name is plotted it takes the next colour, and from then on it has that colour in every plot and tab, whichever
+  recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same. With lines of **two or more
+  recordings** in one plot, each line has **its recording's colour** and each signal **a line style** (solid, dotted,
+  dash-dot, long dash…, in the order the names came; dashed stays the setpoint's). The legend's swatch shows the
+  style. When a plot changes rule (a second recording's line joins it, or the last one leaves) its lines recolour at
+  once and a notice says *Coloured by recording*, with Undo. A colour you set by hand always stays; *Automatic*
+  beside the colour in the Inspector gives it back to the rule. Old sessions open with their colours.
+- **Many recordings in one plot:** the plot's ⋯ menu ▸ **Highlight one recording** draws one in its colour and wider,
+  the rest thin and grey (only on screen; *None* brings the colours back). With three or more there is also
+  *Envelope of the recordings* - their band instead of a line each. Past ten recordings the colours repeat, drawn
+  wider or thinner.
 - **Many signals in one plot?** The legend moves into a column beside the plot by itself (a row per
   signal, the values aligned, a filter); the plot's menu ▸ *Legend* puts it above, beside or hides it.
   Point at a name to bring its line to the front. Each line shows its value at the cursor (and the change
@@ -107,19 +141,32 @@ are told apart by them.
 - **The stretches of a condition** (click its name): a table of them under the list (sort, click to go
   there), **Together in a new tab** - all of them on top of each other from their start, end or peak -
   and **What differs inside**: the signals that are most different inside the stretches than outside.
-- **What changed first?** Right-click the plot with two cursors (or its ⋯) -> *What changed?*: every signal of the event's file in the order it left
-  its usual range around the span - candidates, not causes - and the lag between any two of them.
-  Under each, the same signal in the other runs: a change that a run without the problem has too
-  does not explain it alone. On a long log, filter the list or take rows and groups out with ×.
+- **What changed first?** Right-click the plot with two cursors (or its ⋯) -> *What changed?*: every signal of the
+  event's recording in the order it left its usual range around the span - candidates, not causes - and the lag
+  between any two of them. It looks at **one recording at a time**: *Which recording* lists the open ones, the one the
+  event is in marked *(the event is here)*; the scope (every signal of this recording, the tab's signals of it, or
+  those and the signals made from it) stays inside it. Other open files add no rows and do not change the order. The
+  header says what was looked at (*240 signals of A*).
+  **Compare with ▾** (none by default) runs the same analysis on another recording against its own usual level, as a
+  column beside each signal (↑ 18× · +0.2 s, or *no change*): a change that a run without the problem has too does
+  not explain it alone. Choose how the two are lined up in time: *from the start*, *as aligned* (when the files were
+  aligned) or *from a state's start* (the start of AUTO, say). When two open files look like one flight but are not
+  joined, the panel says so and offers *Join* ([One flight in several files](#one-flight-in-several-files)).
+  On a long log, filter the list or take rows and groups out with ×.
   Asked again for another span, the one shown goes to *Asked before*: a click shows it again, ✕ removes it.
   Try it all on the example *a fault in one of three flights*: [the example](examples/investigate.md), [the tutorial](investigate-tutorial.md).
 - **Runs matrix** (button under the conditions): every open run against every condition, with
   what tells the runs apart (a payload, a gain, the number in the file name). The odd run is marked; a
   click opens it at the stretch. *Open a folder of runs…* brings in a whole folder of runs (a Monte-Carlo set, say).
 - **The run at a glance**: the strip above the plots - flags (a frozen or saturated signal, a gap, a
-  glitch) and rows of state signals or conditions (**+** adds one; click a row's name to replace,
+  glitch) and rows of state signals or conditions (**+** adds them; click a row's name to replace,
   move or remove it). Click a stretch to pick it, Ctrl or Shift+click to add one (same row: *or*, another
   row: *and*); **Save as a condition** keeps the selection. Double-click zooms; × hides the strip.
+- **Several state rows at once** - in this strip and in the tab's states strip (*+ state*): tick several in the
+  picker and *Add as rows*, drag a selection from the signal list onto the strip, or Ctrl+K (*Add state rows to the
+  run at a glance…*, *Add states to the tab's strip…*). A row for each, one Undo. A state is a signal with text values
+  or a few whole numbers (a phase, a mode); those are offered first. A signal that cannot be a row is named in a
+  message with the reason - plot it instead, or make it a state (its menu, *Read between samples as ▸ A state*).
 - **Findings and the report**: give a note a status in the Inspector (open, explained, fault,
   rejected hypothesis) - it keeps the view it was found in. The Investigate panel keeps the steps you
   took; tick the ones for the report. `[[investigation]]` in the report (there by default) puts the
@@ -143,8 +190,8 @@ are told apart by them.
   The *Position on the map* template adds every object of the file the same way, and when a file
   with objects opens, a line in the file panel offers them (*Add all*, *Choose…*, *Why?*, × to hide it).
   Truth is drawn as a line, a navigation solution dashed, a receiver as points (*Track* changes it).
-- **Lines:** *Settings → New lines* sets the width and style (solid, dashed, dotted, dash-dot) of every
-  line added from now on - the lines already drawn keep theirs until *Restyle all lines* (the plots' ⋯, or Ctrl+K). A line's
+- **Lines:** a new line is 2 wide. *Settings → New lines* sets the width and style (solid, dashed, dotted, dash-dot,
+  long dash) of every line added from now on - the widths saved in sessions and templates stay, and the lines already drawn keep theirs until *Restyle all lines* (the plots' ⋯, or Ctrl+K). A line's
   own style is in the Inspector; *Auto* dashes a setpoint beside its measured value by itself.
   To style many lines at once, right-click a group in the signal list → *Style the lines…*: one colour
   (or the palette, a colour each), a width and a style for its lines in this plot, this tab or every
@@ -325,10 +372,19 @@ are told apart by them.
   over that many seconds (centred, never across a gap). Both make new signals when you save (they are
   in *Create signals* and the session); the recorded ones do not change. Any vector (a velocity, say)
   can be smoothed the same way: *Create signals → Several → Smooth a vector*.
-- **Several signals at once**: select signals in the file list, right-click → *Create signal ▸*, or Ctrl+K.
-  Two signals: *A − B* in one step. The same names in two files (or `IMU.x/y/z` and `IMU2.x/y/z`):
-  *Differences in pairs* - one group of A₁ − B₁, A₂ − B₂…, one Undo. Two or more: their magnitude ‖·‖ or
-  their RMS. For other operations on pairs: *Create signals → Two signals → Pairs* (pair by names or order).
+- **Quick operations on several signals**: select signals (Ctrl+click legend chips, or rows in the file list) and
+  right-click one of them - the top of the menu offers, one click each:
+  - **two selected:** A − B, B − A, A + B, A × B, A ÷ B and |A − B|, the two named in the items (`Roll·A − Roll·B`
+    when they come from two recordings);
+  - **three or more:** *Sum*, *Mean*, *Magnitude ‖·‖*, *RMS across*, and *Difference of each from* a baseline you
+    pick (the first, or another) - one group;
+  - **the same signals from two or more recordings** (A's and B's Roll, Pitch, Yaw): *Difference from A* (each
+    recording's minus A's) and, with two recordings, *Differences in pairs* (A − B).
+
+  The result goes into the same plot (from the file list: the active plot), one Undo. Signals with different sample
+  times are put on the first one's samples, the others read between theirs; the result's tooltip says which. The
+  same names in two prefixes (`IMU.x/y/z` and `IMU2.x/y/z`), other operations and other pairings are in *Create
+  signal ▸*, Ctrl+K and *Create signals → Two signals → Pairs* (pair by names or order).
 
 ## 5. Zoom and move
 
@@ -359,7 +415,8 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 
 ## 7. Compare runs
 
-- Open the runs together; plots show each signal once per file, in the file's colour.
+- Open the runs together; a plot with several runs shows each signal once per run, in the run's colour, each signal
+  in its own line style (section 4, *Colours*).
 - **Compare runs** (left) compares each signal with a baseline run (or the mean of the runs): RMS and
   largest difference, correlation, a tolerance; its table lists every signal found in two or more
   files, the worst first. With a tolerance every signal shows ✓ or ✗, and the one you pick shows its
@@ -429,6 +486,14 @@ on those samples alone and put back on every sample. In a formula: `deriv(Altitu
 m/s → km/h, m → ft, °C → °F…; the ones from the signal's unit first). The values and the unit
 shown change together – on the axis, in the list, in the legend – and it can be undone like any change.
 
+**A changed signal (ƒ):** its legend chip shows **ƒ** (as its row in the file list does); hover it for the steps
+(×57.3, −offset…). Right-click the chip → **ƒ Changed: … ▸** - *Edit the change…*, *Remove the last step*, or **Back
+to the original** (every step removed). Each is one Undo; with several chips selected (Ctrl+click) it is done for all
+of them. **A made signal** (from *Create signals* or a quick operation): *Edit how it is made…* opens *Create
+signals* filled in - Save makes it again under the same name, and every plot keeps it; *Delete this signal* takes it
+out of every plot and asks about the signals made from it. The same actions are in the file list's right-click and
+in the Inspector's **ƒ Changes and made signals** section.
+
 ## 9. Keep and share your work
 
 - **Save session** (*File ▾ → Save session*, Ctrl+S; opening one: *File ▾ → Open session…*, Ctrl+Shift+O) keeps everything – files, tabs, plots, zoom, notes. The app keeps your
@@ -436,6 +501,14 @@ shown change together – on the axis, in the list, in the legend – and it can
   it again (also *File ▾* and Ctrl+K: *Open the last work*; Sweeps offers its last studies the same way).
 - **Templates** (the top bar): save a tab or a whole set of tabs as a template, and open it later on
   other files with the same signals.
+- **On which recordings? How?** With two or more recordings open, the automations ask one question, the same
+  everywhere - templates, *Quick look*, *Position on the map*, the effort and spectrum views (*Actuator effort and
+  saturation*, *Frequency content*) and the commanded / measured pairs: **On which recordings?** *This one*, *The
+  ones ticked* (A, B, C…) or *All that fit*; **How?** *A tab for each* (*Attitude · A*, *Attitude · B* - a signal
+  has the same colour in every tab) or *Together in one tab* (each recording in its colour, a line style for each
+  signal, setpoints dashed). Started from a recording's own menu, that recording is ticked first; the last answer is
+  offered again. With one recording open nothing is asked. In the template library a template that takes one file
+  per source file still matches them slot by slot.
 - **Send it as one page** (Report, at the top: *HTML*; Ctrl+K: *Send this view as a replay
   page* for the tab alone): one HTML page for a colleague, with the report's title, notes and conclusion below
   when written. It
