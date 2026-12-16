@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **The version shows from the first moment** in the top row (it no longer moves the buttons) and in the window's title.
+- **Old update files are removed** from `~/.signalviewer/updates` after the new version starts well; *Update now*
+  again reuses a file already copied. *Updated to X* is shown at the start that opened the new version.
+- **An install for all users (Program Files) says at the notice how to update**: run the new Setup as administrator,
+  and where it is.
+- **A changed or moved updates folder** no longer inherits the old folder's result; *Update now* with the share offline
+  says what to do.
+
 - **Dense lines are drawn at their width** - 2 px by default, thicker when highlighted - at the speed of the old
   1-pixel drawing. Dotted and dash-dot styles stay recognisable on dense data, and a spike is never hidden by a gap of
   the pattern.
