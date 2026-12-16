@@ -29,10 +29,10 @@ def test_LY1_remove_this_plot_from_its_menu_and_undo(pg):
     a, b, c, d = _fill(pg, 4)
     pg.locator(".plot").nth(1).locator(".plot-more").click()
     menu_item(pg, "Remove this plot")
-    # 2 x 2 with lines in every plot, minus the top right -> 3 x 1, the others in reading order
-    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); const t = {TAB}; return t.rows === 3 && t.cols === 1; }})()")
+    # 2 x 2 with lines in every plot, minus the top right -> the top left takes the whole row (LY4)
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); const t = {TAB}; return t.plots[0].colSpan === 2; }})()")
     assert pg.locator(".plot").count() == 3
-    assert _lines(pg) == [a, c, d]
+    assert _lines(pg) == [a, "", c, d]
     pg.locator(".toast button:has-text('Undo')").click()
     pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); const t = {TAB}; return t.rows === 2 && t.cols === 2; }})()")
     assert _lines(pg) == [a, b, c, d]
