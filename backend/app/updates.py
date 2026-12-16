@@ -5,6 +5,12 @@ read from the file's name) and, only when the user chose it and the network is a
 online. Nothing is copied, downloaded or run without the user's *Update now*: check() only looks, fetch() copies the
 file to ~/.signalviewer/updates/<version>/ and checks it, apply() starts the helper (app/update_helper.py, W2's) and
 closes the app. The folder is only read, never written.
+
+UP2b (owner, 2026-12-16: "the scan must be rare and never slow the app"): no request touches the folder or the network
+except a manual check. Every folder access runs in one daemon thread at a time with a hard time limit (a dead SMB share
+blocks listdir / stat for 30 s and more, which a socket timeout does not cover). The automatic check runs in the
+background at most once a day (once a week after 3 failures in a row) and its result is kept in ui_settings.json, so the
+next start shows the same offer without scanning.
 """
 import configparser
 import hashlib
@@ -45,13 +51,28 @@ NAMES: Dict[str, "re.Pattern[str]"] = {
 # online: only GitHub and its download redirect (plain http to 127.0.0.1 only through SV_UPDATES_URL, for tests)
 TRUSTED_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
 
-QUIT = threading.Event()            # browser mode: run.py's loop stops the server when this is set (apply)
+QUIT = threading.Event()            # browser / --no-open: run.py's loop stops the server when this is set (apply)
+EVERY = 24 * 3600.0                 # seconds between automatic checks
+EVERY_AFTER_FAILS = 7 * 24 * 3600.0     # ... after FAILS_LONG folder failures in a row
+FAILS_LONG = 3
+PROBLEMS = ("missing", "unreachable", "empty")
+PENDING = {"folder": "pending", "online": "pending"}
+_STARTED = time.monotonic()         # the first automatic check waits SV_UPDATES_DELAY seconds after this
 
 _lock = threading.Lock()
 _kind: Optional[str] = None
 _last: Optional[Dict[str, Any]] = None          # the last check's offer, with what fetch needs (path / url, sha256)
 _fetched: Dict[str, str] = {}                   # version -> the checked file in ~/.signalviewer/updates/<version>/
 _cleanup_started = False
+_why: Optional[Dict[str, str]] = None           # the last scan's reasons ("cached" for an offer read from ui_settings)
+_restored = False                               # the saved offer was read (once per process)
+_auto_ran = False                               # an automatic scan started in this process
+_bg: Optional[threading.Thread] = None          # the background automatic check
+_suggested: Optional[str] = None                # suggested_folder(), found in the background
+_suggested_known = False
+_suggest_started = False
+_flock = threading.Lock()                       # only around starting the folder thread, never while it works
+_fdone: Optional[threading.Event] = None        # set when the folder thread (at most one alive) has finished
 
 
 class UpdatesError(Exception):
@@ -155,6 +176,45 @@ def _settle() -> float:
         return 2.0
 
 
+def _delay() -> float:
+    try:
+        return max(0.0, float(os.environ.get("SV_UPDATES_DELAY", "5")))
+    except ValueError:
+        return 5.0
+
+
+def _bounded(fn: Callable[[], Any], limit: float) -> Tuple[bool, Any]:
+    """Run folder work in the folder thread and wait at most `limit` seconds: (True, result) or (False, None) when the
+    folder did not answer in time. One folder thread at a time: a previous one that is still hanging after `limit`
+    means the folder is unreachable, and no new thread is started. The abandoned thread holds no lock."""
+    global _fdone
+    t_end = time.monotonic() + limit
+    box: Dict[str, Any] = {}
+    done = threading.Event()
+
+    def run() -> None:
+        try:
+            box["r"] = fn()
+        except Exception as e:          # never expected (the folder functions catch OSError): log it, say "unreachable"
+            log.warning("updates folder work failed", exc_info=True)
+            box["e"] = e
+        finally:
+            done.set()
+    while True:
+        with _flock:
+            prev = _fdone
+            if prev is None or prev.is_set():
+                _fdone = done
+                threading.Thread(target=run, daemon=True, name="updates-folder").start()
+                break
+        if not prev.wait(max(0.0, t_end - time.monotonic())):
+            log.info("the updates folder is still busy from an earlier look: taken as unreachable")
+            return False, None
+    if not done.wait(limit) or "e" in box:
+        return False, None
+    return True, box.get("r")
+
+
 def _holds_package(folder: str, kind: str) -> bool:
     try:
         return any(version_of(kind, f) for f in os.listdir(folder))
@@ -177,18 +237,50 @@ def install_source() -> Optional[str]:
     return src or None
 
 
+def _env_folder() -> Optional[str]:
+    env = os.environ.get("SV_UPDATES_DIR", "").strip()
+    return os.path.abspath(os.path.expanduser(env)) if env else None
+
+
 def suggested_folder() -> Optional[str]:
+    """Looks at folders (install.ini's Source may be a share): only from the folder thread (_refresh_suggested)."""
     kind = install_kind()
     src = install_source()
     if src and os.path.isdir(src) and _holds_package(src, kind):
         return src
-    env = os.environ.get("SV_UPDATES_DIR", "").strip()
+    env = _env_folder()
     if env:
-        return os.path.abspath(os.path.expanduser(env))
+        return env
     lab = prefs.lab_dir()
     if lab and os.path.isdir(os.path.join(lab, "updates")):
         return os.path.join(lab, "updates")
     return None
+
+
+def _refresh_suggested() -> None:
+    """suggested_folder() in the folder thread, bounded; a folder that does not answer leaves the env's suggestion."""
+    global _suggested, _suggested_known
+    ok, r = _bounded(suggested_folder, TIMEOUT)
+    with _lock:
+        _suggested = r if ok else _env_folder()
+        _suggested_known = True
+
+
+def _kick_suggested() -> None:
+    global _suggest_started
+    with _lock:
+        if _suggested_known or _suggest_started:
+            return
+        _suggest_started = True
+    threading.Thread(target=_refresh_suggested, daemon=True, name="updates-suggest").start()
+
+
+def suggested_now() -> Optional[str]:
+    """The suggested folder as far as it is known now - never looks at a folder (SV_UPDATES_DIR until it is known)."""
+    with _lock:
+        if _suggested_known:
+            return _suggested
+    return _env_folder()
 
 
 def settings() -> Dict[str, Any]:
@@ -196,7 +288,7 @@ def settings() -> Dict[str, Any]:
     mode = ui.get("updatesMode")
     folder = ui.get("updatesFolder")
     return {"mode": mode if mode in MODES else "folder",
-            "folder": folder if isinstance(folder, str) else (suggested_folder() or "")}
+            "folder": folder if isinstance(folder, str) else (suggested_now() or "")}
 
 
 def save_settings(mode: Optional[str] = None, folder: Optional[str] = None, asked: Optional[bool] = None) -> None:
@@ -209,8 +301,20 @@ def save_settings(mode: Optional[str] = None, folder: Optional[str] = None, aske
         ch["updatesFolder"] = folder.strip()
     if asked is not None:
         ch["updatesAsked"] = bool(asked)
+    ui = prefs.ui_settings()
+    if (mode is not None and mode != ui.get("updatesMode")) or \
+            (folder is not None and folder.strip() != ui.get("updatesFolder")):
+        _reset_checks(ch)
     if ch:
         prefs.update_ui_settings(ch)
+
+
+def _reset_checks(ch: Dict[str, Any]) -> None:
+    """Another folder or mode: the back-off and the kept result are forgotten, and a check is due now."""
+    global _last, _why, _auto_ran, _restored
+    ch.update(updatesLastCheck=None, updatesLastOffer=None, updatesFolderFails=None, updatesFolderProblem=None)
+    with _lock:
+        _last, _why, _auto_ran, _restored = None, None, False, True
 
 
 def skip(version: str) -> None:
@@ -286,18 +390,100 @@ def _public(o: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 
 
 def state() -> Dict[str, Any]:
+    """Only kept values: never lists or stats the updates folder (the suggested folder is found in the background)."""
     _start_cleanup()
+    _kick_suggested()
     ui = prefs.ui_settings()
     reason = no_updates_reason()
     online = network_allowed()
+    st = settings()
+    if not reason and st["mode"] != "off":
+        _restore()
     with _lock:
         offer = _public(_last)
-    return {"kind": install_kind(), "version": __version__, "settings": settings(),
-            "asked": ui.get("updatesAsked") is True, "suggestedFolder": suggested_folder(),
+    last = ui.get("updatesLastCheck")
+    problem = ui.get("updatesFolderProblem")
+    return {"kind": install_kind(), "version": __version__, "settings": st,
+            "asked": ui.get("updatesAsked") is True, "suggestedFolder": suggested_now(),
             "onlineAllowed": online,
             "onlineReason": "offlineForced" if offline_forced() else ("" if online else "offlineOnly"),
             "noUpdates": bool(reason), "noUpdatesReason": reason, "offer": offer, "skipped": _skipped(),
-            "message": read_message()}
+            "message": read_message(),
+            "lastCheck": float(last) if _number(last) else None,
+            "folderProblem": problem if problem in PROBLEMS else None}
+
+
+def _number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+# ------------------------------------------------------------------ the kept result (ui_settings.json)
+
+def _restore() -> None:
+    """Once per process: the offer the last scan found, read back from ui_settings (no scan). Not when it is not newer
+    than this version, was skipped, or was found for another kind of install."""
+    global _restored, _last, _why
+    with _lock:
+        if _restored:
+            return
+        _restored = True
+        if _last is not None:
+            return
+    o = prefs.ui_settings().get("updatesLastOffer")
+    if not isinstance(o, dict) or o.get("kind") != install_kind() or o.get("source") not in ("folder", "online"):
+        return
+    v = o.get("version")
+    if not isinstance(v, str) or not newer(v, __version__) or v == _skipped() or not isinstance(o.get("file"), str):
+        return
+    need = ("path",) if o["source"] == "folder" else ("url", "sha256") if o["file"] else ()
+    if not all(isinstance(o.get(k), str) and o.get(k) for k in need):
+        return
+    o = dict(o)
+    o.pop("kind", None)
+    o["skipped"] = False
+    with _lock:
+        if _last is None:
+            _last, _why = o, {"folder": "cached", "online": "cached"}
+
+
+def _auto_due(now: Optional[float] = None) -> bool:
+    ui = prefs.ui_settings()
+    last = ui.get("updatesLastCheck")
+    if not _number(last):
+        return True
+    fails = ui.get("updatesFolderFails")
+    fails = fails if _number(fails) else 0
+    now = time.time() if now is None else now
+    if last > now + 60:                 # a clock put back: check rather than wait for weeks
+        return True
+    return now - last >= (EVERY_AFTER_FAILS if fails >= FAILS_LONG else EVERY)
+
+
+def _problem(why: str) -> Optional[str]:
+    if why == "folder not found":
+        return "missing"
+    if why.startswith("folder unreadable") or why == "folder unreachable":
+        return "unreachable"
+    if why == "no package of this kind":
+        return "empty"
+    return None
+
+
+def _keep(best: Optional[Dict[str, Any]], why: Dict[str, str], kind: str) -> None:
+    """The scan's time and result, and the folder's failures in a row (missing / unreachable; a success resets)."""
+    problem = _problem(why["folder"])
+    fails = prefs.ui_settings().get("updatesFolderFails")
+    fails = int(fails) if _number(fails) else 0
+    fails = fails + 1 if problem in ("missing", "unreachable") else 0
+    kept = None
+    if best is not None:
+        kept = {k: v for k, v in best.items() if k != "skipped"}
+        kept["kind"] = kind
+    try:
+        prefs.update_ui_settings({"updatesLastCheck": time.time(), "updatesLastOffer": kept,
+                                  "updatesFolderFails": fails or None, "updatesFolderProblem": problem})
+    except (OSError, ValueError):
+        log.warning("the updates check's result could not be saved", exc_info=True)
 
 
 # ------------------------------------------------------------------ is a file complete?
@@ -338,6 +524,8 @@ def scan_folder(folder: str, kind: str, above: str = __version__,
         names = os.listdir(folder)
     except OSError as e:
         return None, "folder unreadable: %s" % e
+    if not any(version_of(kind, n) for n in names):
+        return None, "no package of this kind"
     found = []
     for n in names:
         v = version_of(kind, n)
@@ -459,19 +647,59 @@ def check_online(kind: str, above: str = __version__) -> Tuple[Optional[Dict[str
 
 # ------------------------------------------------------------------ the check
 
-def check(manual: bool = False) -> Dict[str, Any]:
-    """Both sources in parallel (each its timeout); the higher version wins. A skipped version is offered only when
-    the user asked (manual)."""
-    global _last
-    kind = install_kind()
-    why = {"folder": "", "online": ""}
+def _gate() -> Optional[Dict[str, Any]]:
     reason = no_updates_reason()
     if reason:
-        why = {"folder": "no updates (%s)" % reason, "online": "no updates (%s)" % reason}
-        return {"offer": None, "why": why}
-    st = settings()
-    if st["mode"] == "off":
+        return {"offer": None, "why": {"folder": "no updates (%s)" % reason, "online": "no updates (%s)" % reason}}
+    if settings()["mode"] == "off":
         return {"offer": None, "why": {"folder": "off", "online": "off"}}
+    return None
+
+
+def check(manual: bool = False) -> Dict[str, Any]:
+    """manual (Check now): scans now and waits (bounded by the timeouts); a skipped version is offered too.
+    Automatic: answers at once - the kept result, or `why: "pending"` while a background scan runs. That scan starts
+    only when one is due (_auto_due: once a day, once a week after 3 folder failures in a row) and at most once per
+    process; the page reads its result from a later check or from state's offer."""
+    global _auto_ran, _bg
+    g = _gate()
+    if g:
+        return g
+    if manual:
+        return _scan(True)
+    _restore()
+    due = _auto_due()
+    with _lock:
+        running = _bg is not None and _bg.is_alive()
+        start = not running and not _auto_ran and due
+        if start:
+            _auto_ran = True
+            _bg = threading.Thread(target=_auto_scan, daemon=True, name="updates-check-auto")
+            _bg.start()
+        if running or start:
+            return {"offer": None, "why": dict(PENDING)}
+        offer = _last if _last and not _last.get("skipped") else None
+        why = dict(_why) if _why else {"folder": "not due", "online": "not due"}
+    return {"offer": _public(offer), "why": why}
+
+
+def _auto_scan() -> None:
+    wait = _STARTED + _delay() - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)                # the start itself has no extra disk or network work
+    if _gate() is None:
+        _scan(False)
+
+
+def _scan(manual: bool) -> Dict[str, Any]:
+    """Both sources in parallel (online: its socket timeout; the folder: the folder thread's limit); the higher
+    version wins."""
+    global _last, _why
+    kind = install_kind()
+    if not _suggested_known:
+        _refresh_suggested()
+    st = settings()
+    why = {"folder": "", "online": ""}
     want_online = st["mode"] == "folder+online"
     if want_online and not network_allowed():
         why["online"] = "offline"
@@ -479,25 +707,31 @@ def check(manual: bool = False) -> Dict[str, Any]:
     elif not want_online:
         why["online"] = "not chosen"
     settle = _settle()
-    pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="updates-check")
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="updates-online")
     try:
-        ff = pool.submit(scan_folder, st["folder"], kind, __version__, settle)
-        fo = pool.submit(check_online, kind) if want_online else None
+        t0 = time.monotonic()
+        fo = pool.submit(check_online, kind, __version__) if want_online else None
         offers: List[Dict[str, Any]] = []
-        deadline = time.monotonic() + TIMEOUT + settle
-        for name, fut, extra in (("folder", ff, 0.0), ("online", fo, 0.5)):
-            if fut is None:
-                continue
+        o: Optional[Dict[str, Any]]
+        if st["folder"]:
+            folder, version = st["folder"], __version__
+            ok, r = _bounded(lambda: scan_folder(folder, kind, version, settle), TIMEOUT + settle)
+            o, why["folder"] = r if ok else (None, "folder unreachable")
+            if o:
+                offers.append(o)
+        else:
+            why["folder"] = "no folder set"
+        if fo is not None:
             try:
-                o, w = fut.result(timeout=max(0.1, deadline - time.monotonic() + extra))
-            except Exception as e:     # a folder on a dead share, a hung connection: this source says nothing
-                o, w = None, "timeout" if e.__class__.__name__ == "TimeoutError" else str(e)[:200]
-            why[name] = w
+                o, why["online"] = fo.result(timeout=max(0.1, t0 + TIMEOUT + 0.5 - time.monotonic()))
+            except Exception as e:     # a hung connection: this source says nothing
+                o, why["online"] = None, "timeout" if e.__class__.__name__ == "TimeoutError" else str(e)[:200]
             if o:
                 offers.append(o)
     finally:
         pool.shutdown(wait=False)
-    log.info("updates check: folder %s; online %s", why["folder"], why["online"])
+    log.info("updates check (%s): folder %s; online %s", "manual" if manual else "automatic", why["folder"],
+             why["online"])
     best = None
     for o in offers:
         if best is None or newer(o["version"], best["version"]):
@@ -506,7 +740,8 @@ def check(manual: bool = False) -> Dict[str, Any]:
         best["pipCommand"] = pip_command() if kind == "pip" else None
         best["skipped"] = best["version"] == _skipped()
     with _lock:
-        _last = best
+        _last, _why = best, dict(why)
+    _keep(best, why, kind)
     if best is None or (best["skipped"] and not manual):
         return {"offer": None, "why": why}
     return {"offer": _public(best), "why": why}

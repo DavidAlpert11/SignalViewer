@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from app import prefs, updates  # noqa: E402
 from app.main import app  # noqa: E402
 from app.routes import system  # noqa: E402
-from test_updates import ZIP, clean, online, zip_bytes  # noqa: E402,F401  (the fixtures)
+from test_updates import ZIP, clean, online, wait_bg, zip_bytes  # noqa: E402,F401  (the fixtures)
 
 client = TestClient(app)
 
@@ -31,6 +31,15 @@ def wait_job(jid, timeout=15.0):
     raise AssertionError("the job did not end")
 
 
+def auto_check():
+    """POST /check as the page sends it after start: pending while the background scan runs, then its result."""
+    r = client.post("/api/updates/check", json={}).json()
+    if r["why"] == updates.PENDING:
+        wait_bg()
+        r = client.post("/api/updates/check", json={}).json()
+    return r
+
+
 def share(tmp_path, version="1.60.0", data=None):
     d = tmp_path / "share"
     d.mkdir(exist_ok=True)
@@ -41,7 +50,8 @@ def share(tmp_path, version="1.60.0", data=None):
 def test_state_shape():
     s = client.get("/api/updates/state").json()
     assert set(s) == {"kind", "version", "settings", "asked", "suggestedFolder", "onlineAllowed", "onlineReason",
-                      "noUpdates", "noUpdatesReason", "offer", "skipped", "message"}
+                      "noUpdates", "noUpdatesReason", "offer", "skipped", "message", "lastCheck", "folderProblem"}
+    assert s["lastCheck"] is None and s["folderProblem"] is None
     assert s["kind"] == "windows-x64-portable" and s["version"] == "1.57.0"
     assert s["settings"] == {"mode": "folder", "folder": ""} and s["asked"] is False and s["offer"] is None
 
@@ -61,7 +71,7 @@ def test_folder_fetch_and_apply_dry_run(tmp_path, monkeypatch):
     data = zip_bytes(20)
     d = share(tmp_path, data=data)
     client.post("/api/updates/settings", json={"folder": str(d)})
-    r = client.post("/api/updates/check", json={}).json()
+    r = auto_check()
     assert r["offer"]["version"] == "1.60.0" and r["why"]["folder"] == "ok"
     assert client.get("/api/updates/state").json()["offer"]["version"] == "1.60.0"
     assert client.post("/api/updates/fetch", json={"version": "1.59.0"}).status_code == 409
@@ -85,7 +95,7 @@ def test_folder_fetch_and_apply_dry_run(tmp_path, monkeypatch):
 def test_apply_starts_the_helper_and_closes(tmp_path, monkeypatch):
     d = share(tmp_path)
     client.post("/api/updates/settings", json={"folder": str(d)})
-    client.post("/api/updates/check", json={})
+    auto_check()
     assert wait_job(client.post("/api/updates/fetch", json={"version": "1.60.0"}).json()["id"])["state"] == "done"
     calls = []
     helper = types.ModuleType("app.update_helper")
@@ -126,7 +136,7 @@ def test_pip_cannot_fetch_or_apply(tmp_path, monkeypatch):
     monkeypatch.setenv("SV_UPDATES_KIND", "pip")
     d = share(tmp_path)
     client.post("/api/updates/settings", json={"folder": str(d)})
-    assert client.post("/api/updates/check", json={}).json()["offer"]["pipCommand"]
+    assert auto_check()["offer"]["pipCommand"]
     assert client.post("/api/updates/fetch", json={"version": "1.60.0"}).status_code == 409
     r = client.post("/api/updates/apply", json={"version": "1.60.0"})
     assert r.status_code == 409 and "pip install" in r.json()["detail"]
@@ -136,7 +146,7 @@ def test_online_download(online):
     data = zip_bytes(10)
     online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", data)
     client.post("/api/updates/settings", json={"mode": "folder+online", "folder": ""})
-    assert client.post("/api/updates/check", json={}).json()["offer"]["source"] == "online"
+    assert auto_check()["offer"]["source"] == "online"
     j = wait_job(client.post("/api/updates/fetch", json={"version": "1.59.0"}).json()["id"])
     assert j["state"] == "done" and j["result"]["size"] == len(data)
     with open(j["result"]["path"], "rb") as f:
@@ -146,7 +156,7 @@ def test_online_download(online):
 def test_online_sha256_mismatch_deletes(online):
     online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes(), sha256="0" * 64)
     client.post("/api/updates/settings", json={"mode": "folder+online", "folder": ""})
-    client.post("/api/updates/check", json={})
+    auto_check()
     j = wait_job(client.post("/api/updates/fetch", json={"version": "1.59.0"}).json()["id"])
     assert j["state"] == "error" and "checksum" in j["error"]
     folder = os.path.join(updates.updates_dir(), "1.59.0")
@@ -159,7 +169,7 @@ def test_online_size_mismatch_deletes(online):
     online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", data)
     online.latest["packages"]["windows-x64-portable"]["size"] = len(data) + 5
     client.post("/api/updates/settings", json={"mode": "folder+online", "folder": ""})
-    client.post("/api/updates/check", json={})
+    auto_check()
     j = wait_job(client.post("/api/updates/fetch", json={"version": "1.59.0"}).json()["id"])
     assert j["state"] == "error" and "incomplete" in j["error"]
     assert not os.listdir(os.path.join(updates.updates_dir(), "1.59.0"))
@@ -170,7 +180,7 @@ def test_cancelled_fetch_leaves_nothing(online, monkeypatch):
     online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", os.urandom(400_000))
     online.slow = 0.02                   # ~2 s for the whole file
     client.post("/api/updates/settings", json={"mode": "folder+online", "folder": ""})
-    client.post("/api/updates/check", json={})
+    auto_check()
     jid = client.post("/api/updates/fetch", json={"version": "1.59.0"}).json()["id"]
     t0 = time.time()
     while client.get("/api/jobs/%s" % jid).json()["progress"] <= 0 and time.time() - t0 < 5:
@@ -185,7 +195,7 @@ def test_cancelled_fetch_leaves_nothing(online, monkeypatch):
 def test_broken_copy_in_folder_is_not_kept(tmp_path):
     d = share(tmp_path)
     client.post("/api/updates/settings", json={"folder": str(d)})
-    client.post("/api/updates/check", json={})
+    auto_check()
     (d / (ZIP % "1.60.0")).write_bytes(b"PK broken now")        # replaced between the check and Update now
     j = wait_job(client.post("/api/updates/fetch", json={"version": "1.60.0"}).json()["id"])
     assert j["state"] == "error"
@@ -195,10 +205,10 @@ def test_broken_copy_in_folder_is_not_kept(tmp_path):
 def test_skip_route(tmp_path):
     d = share(tmp_path)
     client.post("/api/updates/settings", json={"folder": str(d)})
-    client.post("/api/updates/check", json={})
+    auto_check()
     s = client.post("/api/updates/skip", json={"version": "1.60.0"}).json()
     assert s["skipped"] == "1.60.0" and s["offer"]["skipped"] is True
-    assert client.post("/api/updates/check", json={}).json()["offer"] is None
+    assert auto_check()["offer"] is None
     assert client.post("/api/updates/check", json={"manual": True}).json()["offer"]["skipped"] is True
     assert client.post("/api/updates/skip", json={"version": "soon"}).status_code == 400
 
