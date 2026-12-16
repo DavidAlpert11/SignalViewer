@@ -409,12 +409,13 @@ def state() -> Dict[str, Any]:
             "onlineReason": "offlineForced" if offline_forced() else ("" if online else "offlineOnly"),
             "noUpdates": bool(reason), "noUpdatesReason": reason, "offer": offer, "skipped": _skipped(),
             "message": read_message(),
-            "lastCheck": float(last) if _number(last) else None,
+            "lastCheck": _num(last),
             "folderProblem": problem if problem in PROBLEMS else None}
 
 
-def _number(v: Any) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+def _num(v: Any) -> Optional[float]:
+    """A number from ui_settings.json (hand-edited: anything else is None)."""
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
 # ------------------------------------------------------------------ the kept result (ui_settings.json)
@@ -448,11 +449,10 @@ def _restore() -> None:
 
 def _auto_due(now: Optional[float] = None) -> bool:
     ui = prefs.ui_settings()
-    last = ui.get("updatesLastCheck")
-    if not _number(last):
+    last = _num(ui.get("updatesLastCheck"))
+    if last is None:
         return True
-    fails = ui.get("updatesFolderFails")
-    fails = fails if _number(fails) else 0
+    fails = _num(ui.get("updatesFolderFails")) or 0
     now = time.time() if now is None else now
     if last > now + 60:                 # a clock put back: check rather than wait for weeks
         return True
@@ -472,8 +472,7 @@ def _problem(why: str) -> Optional[str]:
 def _keep(best: Optional[Dict[str, Any]], why: Dict[str, str], kind: str) -> None:
     """The scan's time and result, and the folder's failures in a row (missing / unreachable; a success resets)."""
     problem = _problem(why["folder"])
-    fails = prefs.ui_settings().get("updatesFolderFails")
-    fails = int(fails) if _number(fails) else 0
+    fails = int(_num(prefs.ui_settings().get("updatesFolderFails")) or 0)
     fails = fails + 1 if problem in ("missing", "unreachable") else 0
     kept = None
     if best is not None:
