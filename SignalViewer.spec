@@ -21,6 +21,8 @@ hidden = (
     + collect_submodules("app", filter=lambda m: True)
     + collect_submodules("svcore")
     + collect_submodules("signalviewer")       # W17 / W18: `SignalViewer.exe study ...` (run.py imports it inside main)
+    # UP: the update reads the .7z packages (app/update_helper.py, app/updates.py import it inside a function)
+    + collect_submodules("py7zr")
     + ["scipy.io.matlab", "h5py", "docx", "pptx", "bidi", "bidi.algorithm", "multipart", "python_multipart",
        "openpyxl",   # pandas imports it by name for .xlsx
        "latex2mathml", "latex2mathml.converter",   # RE4: imported inside a function

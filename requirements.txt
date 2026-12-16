@@ -21,6 +21,7 @@ lz4>=4.0; python_version < '3.15'              # compressed MCAP chunks (used by
 zstandard>=0.21; python_version < '3.15'       # compressed MCAP chunks (used by mcap)
 latex2mathml>=3.77    # RE4: a formula with no TeX on the computer drawn by the browser (MathML); MIT, pure Python
 openpyxl>=3.1         # Sweeps: export the table as Excel (.xlsx, S2) and read .xlsx tables; MIT, pure Python
+py7zr>=0.20           # UP: the Linux / macOS packages are .7z - the app checks and installs its own update without 7-Zip on the computer; LGPL-2.1, pure Python (its compressors have builds everywhere)
 # The markers (`; python_version < '3.15'`, `; platform_machine != 'ARM64'` = not Windows on ARM): no ready-made
 # build (wheel) there yet - pip would compile it and fail on a computer with no C compiler. The app runs without
 # it; the reader says why (svcore/extras.py NO_WHEEL).
