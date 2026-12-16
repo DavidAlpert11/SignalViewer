@@ -3216,3 +3216,18 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] SK1 (2026-12-15) What does not depend on the goal or its limits is kept with the prepared table (`Prepared.aggs`, `by_set`, `grid`): each output's value per set, the condition's worst case, the "flat" spread - grouped once, numpy instead of a pandas groupby per column (`evaluate._set_values`, the same numbers as `set_aggregate`); `grid.stability` on arrays (`Grid.steps`, neighbours found once, by bisection on the grid's numbered places) instead of a loop over the sets; the last 8 answers kept per table (`routes/sweep._answer`) and shared by evaluate, the map, the charts, clusters, exports, the goals side by side. 2 M runs × 34 outputs, 10 000 sets: a new limit 2.9 s -> 0.07 s (the first answer 2.9 -> 1.8 s); 100 000 sets: 10 s -> 0.15 s. Numbers still on every run (CLAUDE.md). Test `test_sweep_kept.py` (the old aggregates and stability as references; no aggregate again on a new limit; views share the answer).
 - [x] SK2 (2026-12-15) A newer question stops the one before (owner: "stop the old computations when a limit changes"): `load_common.check_cancelled` between the parts of `prepare` / `answer` (after each output, each condition, before the grid) and before the runs to draw; on the page `heavy(..., lane)` - the answer and the runs to draw each a lane per table, a newer call cancels the lane's job (tickets keep the calls' order: a job that starts after a newer call is itself stopped). The summary has no lane (its answer has no order check). Tests `test_sweep_kept.py` (stopped between the parts, what was done kept; a job cancelled), Vitest `lanes.test.ts`.
 - [x] SK3 (2026-12-15) Release 1.56.1 prepared (sv-release; the owner tags).
+
+## RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16; spec in TASKS.md Open specs)
+
+- [ ] RG1 The recording group in the backend (linked signals, PUT /api/groups, format group, reports read the group).
+- [ ] RG2 Detection of files that are one recording / different flights (svcore/recgroup.suggest, GET /api/groups/suggest).
+- [ ] RG3 The UI: the offer after opening, Join / Split in Recordings, Undo, session, en + he.
+- [ ] RG4 The example gnc_split (one simulation in 5 files, 3 scenarios); the command line joins groups.
+- [ ] RG5 The ready report Flight end to end: title, order, every section folding, Open all / Close all.
+- [ ] RG6 The trajectory in 3D in the report with the 6-DOF / navigation / GPS objects and the state changes.
+- [ ] RG7 Sensors three in a row; navigation 3 x 2 (value | error against the 6-DOF).
+- [ ] RG8 Several flights: each its own section, then the comparison of the scenarios.
+- [ ] RG9 The messages report: totals, histograms, rate, gaps, errors.
+- [ ] RG10 The Sweeps report by the question's shape (top N with distances, Pareto, per option, what if).
+- [ ] RG11 Speed: the reports do not slow the app.
+- [ ] RG12 Release prepared (the owner tags).

@@ -20,6 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
+| **RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16)** | BEING BUILT - spec in Open specs, session prompt `docs/dev/RG_SESSION_PROMPT.md`; next: RG1 | RG1 - RG12 (ROADMAP); a release at the end (the owner tags) |
 | **REL 1.56.1** | PREPARED 2026-12-15 (owner: "yes" to a patch release for SK): versions in every file, CHANGELOG `## 1.56.1` with highlights, features / limitations / install reviewed (README unchanged: nothing there about speed), validation page, mkdocs --strict; the whole e2e suite (Log) and ci by `[ci]` | the owner tags `v1.56.1` |
 | **SK - Sweeps: a new limit does not redo the whole table (owner, 2026-12-15)** | DONE 2026-12-15 - SK1, SK2 (ROADMAP) | - |
 | **AF - after 1.55: GN's leftovers and the open specs (owner, 2026-12-15: "handle everything for another version")** | DONE 2026-12-15 - AF1 - AF6 (the chain found once per report; the panel by the map icon's kind; Word's header; the IMU alone; TM notes part 1; **1.56.0 prepared**) | the owner tags `v1.56.0`; RX waits for his choice; the rest of the TM reviewers' notes (signoff.md: a check's precision to the data's resolution, the "(strict)" marks, the window's precision, the tolerance band once in a legend, a failed event linked to its Observation) |
@@ -119,6 +120,67 @@ review: see the Log line of 2026-12-13 "Session D".
     `backend/app/routes/sweeps_common.py` `_fixture` / `FIXTURES` have no caller.
 
 ## Open specs
+
+### RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16) - SPEC, BEING BUILT
+
+**The owner's words (2026-12-16, Hebrew; approved the plan below: "yes, you understood correctly - go on to the end,
+up to a release; make sure the reports do not slow the app").**
+(G) When several files are really one simulation (one holds the 6-DOF, one the navigation, one the control...),
+offer to join them into one recording; or let the user join files into one recording. An example.
+(1) The end-to-end report of one recording (or of such a group): a clear title of what the recording is; first the
+trajectory, in 3D, with the objects (navigation, 6-DOF, GPS) and the state changes along it; then the 6-DOF's
+soundness and its properties; then the sensors and a graphic comparison against the navigation (a vector: three
+plots in a row); then the navigation solutions - position, velocity, attitude - against the 6-DOF (a vector: 3 × 2, one
+column the value, the other the error against the 6-DOF); then the guidance commands, then the control commands, etc.
+Every section folds and opens.
+(2) Several files of different flights: an end-to-end analysis of one or several of them (each its own folding
+section), and a comparison between the scenarios with their differences.
+(3) The messages report: how many messages were found in all, how long a message took (a histogram)... (the owner:
+"to be strengthened").
+(4) The Sweeps report much simpler: constraints and one objective -> first the best solutions plainly (the user sets
+how many), each with its distance from every constraint; several objectives -> their Pareto front; option parameters
+-> the best sets of each option apart; working assumptions (scenarios) -> what happens if another one is chosen.
+
+**Decisions (the plan the owner approved; his open questions answered by the recommended choice):** a found group is
+*offered* (a toast with Join), never joined by itself; a name in two members gets the member's part as a prefix
+(`nav.lat`, `gps.lat`); the messages report shows the interval between messages per type, the request -> answer time
+when there are two directions, and a message's own duration on the wire when the bytes carry their time; a constraint's
+distance in its unit and in % of its limit.
+
+**Design.**
+- A *recording group* is a workspace object `ws.recordingGroups?: {id, name, members: runId[]}[]` (optional, old
+  sessions open; changed through `commit`, so Undo works). The backend keeps the same list (`PUT /api/groups`,
+  idempotent: makes what is missing, removes what is gone - so Undo, Redo and a session's restore are one path) and
+  shows each group as a run of format `group` whose signals *link* to the members' (no copy; a reload of a member is
+  followed; its version is the members'). Ids stay `"<groupId>/<name>"`. Reports, checks and the chain read the
+  group in place of its members (`store.collapse_groups`).
+- Detection (`svcore/recgroup.py`, pure): same folder, a common name stem with different suffixes, overlapping time
+  spans, few shared signal names, and chain stages that complete each other -> "one recording"; the same signal set
+  with other times / values -> "different flights" (used by RG8).
+
+**Parts.**
+- RG1 the group in the backend: `svcore/recgroup.py` (LinkedSignal, link_run, prefixes), store groups,
+  `PUT /api/groups`, RunInfo `format: "group"`, `group.members`; reports and the chain read the group (collapse).
+- RG2 detection: `recgroup.suggest`, `GET /api/groups/suggest`.
+- RG3 the UI: after files open, a toast "N files look like one recording - Join"; in Recordings a multi-select *Join
+  into one recording* / *Split*; ws.recordingGroups through commit; the session saves and restores it; en + he, RTL.
+- RG4 the example `examples/gnc_split/` (one simulation in 5 files at different rates, 3 scenarios), Help ▸ Examples;
+  the command line joins found groups (`report --group auto|none`), so MCP too.
+- RG5 the ready report *Flight end to end*: the title (what the recording is, its files, duration), the order of the
+  owner's words, every section and sub-section folding, *Open all / Close all*.
+- RG6 the trajectory in 3D in the report (the scene3d live page; a picture in PDF / Word): 6-DOF, navigation and GPS
+  objects, the state changes marked along the track.
+- RG7 the plots: a sensor's axes three in a row against the navigation; each navigation solution's position,
+  velocity and attitude 3 × 2 (value with the 6-DOF | error with the tolerance band).
+- RG8 several flights: choose which; each flight its own folding section; then *Comparison of the scenarios*
+  (what differs in the conditions, the results side by side, the tracks together, what changed most).
+- RG9 the messages report: totals, per type, histograms of the interval / request -> answer / duration, rate over time,
+  gaps, checksum errors, unassigned bytes.
+- RG10 the Sweeps report by the question's shape: top N (chosen) with the distance from each constraint; Pareto
+  front; best per option; what if another assumption; the long details folded at the end.
+- RG11 speed: every report part measured on the examples; nothing heavy on the plots' request path; the page
+  responsive while a report is made.
+- RG12 release prepared (the owner tags).
 
 ### GN - every stage of the chain checked in full (owner, 2026-12-15) - SPEC, BEING BUILT
 
