@@ -51,7 +51,6 @@ main.stage:focus, .stage-panel:focus, .sw-center:focus, .rd:focus, .cp-main:focu
   border-radius: var(--r-round); background: var(--select-soft); white-space: nowrap; }
 [dir="rtl"] .stage-sel { padding: 1px 8px 1px 2px; }
 .stage-sel-n { font-size: var(--fs-sm); color: var(--ink-strong); }
-.stage-sel .btn { height: 24px; padding: 0 8px; }
 .stage-sel-first bdi { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
 .stage-sel-ops svg { width: 13px; height: 13px; }
 /* DS1 (e): the What can it do? dialog's tabs - its abilities, How do I…?, What's new */

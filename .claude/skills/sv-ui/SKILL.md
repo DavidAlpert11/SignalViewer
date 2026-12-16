@@ -11,6 +11,11 @@ Rules: `/CLAUDE.md` ("Before changing anything" §3, "Invariants"). The practica
    that needs room. Inspector: properties of the selection. Settings: choices made once. One place per control;
    Ctrl+K (`components/CommandPalette.tsx`) and a shortcut are the only second entry points. A panel's guided flow
    (steps) is fine inside the panel - not a dialog beside it.
+   **Findable (DS1)**: an action is a command in the registry `frontend/src/commands.ts` (id, label key, group,
+   `needs`, `run`) with its words `cmd_<id>` / `kw_<id>` (what a user would type, en + he) / `hp_<id>` in the
+   `commands` i18n area; a menu item that does the same thing carries `cmd: "<id>"` (and `why` when it is disabled), and
+   Ctrl+K lists it by itself. `commands.test.ts` scans every menu for items without a `cmd`. A task worth teaching gets a
+   row in `howTo.ts`; a release's changes a `whatsNew.ts` entry; a one-time tip `hintOnce` in `hints.ts`.
 2. **State** - a workspace change goes through `useApp.getState().commit((w) => { ...; return w; })` (Undo);
    UI-only state (`store/slices/ui.ts`) is `useApp.setState`. New saved fields are optional with defaults; never
    rename or repurpose one (old sessions must open). Server calls: one function in `api.ts`, one route in
@@ -21,7 +26,7 @@ Rules: `/CLAUDE.md` ("Before changing anything" §3, "Invariants"). The practica
 4. **RTL** - `margin-inline-start`, `inset-inline-*`, `text-align: start`; a hex / code / table of bytes is
    `dir="ltr"`. Check the screen with the language set to Hebrew.
 5. **Themes** - colours only from the CSS variables in `frontend/src/index.css` (`--ink`, `--muted`, `--line`,
-   `--panel`, `--accent`...); a role colour used by several components goes there as a variable, both themes.
+   `--panel`, `--select`...); a role colour used by several components goes there as a variable, both themes.
 6. **Heavy parts** stay lazy (`lazyPreload` in `App.tsx`); never import Cesium / map data in the main bundle.
 7. **Tests** - a logic helper with no screen: a Vitest `src/<name>.test.ts`. A flow: e2e in `tests/e2e/test_<area>.py`
    (Playwright; reach the app by `window.__sv.state()` / `window.__sv.setState(...)`, wait for the END state). Give

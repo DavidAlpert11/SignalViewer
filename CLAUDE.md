@@ -51,7 +51,7 @@ when you stop in the middle of a task.
 - Formulas are evaluated with the AST whitelist in `svcore/formula.py` — never `eval`.
 - English and Hebrew (RTL): every user-visible string goes through `frontend/src/i18n/` - one file per
   area (templates, flightlog, investigate, compare, mapsAnd3d, files, live, app, signals, plots,
-  common, welcome, study; the Sweeps area's own in `sweeps/i18n.ts`), each with `en` there and `he: typeof en` in `i18n/he/<area>.ts` (UR23: Hebrew is its own chunk; tsc enforces both); `i18n/index.ts` merges them and
+  common, welcome, study, commands; the Sweeps area's own in `sweeps/i18n.ts`), each with `en` there and `he: typeof en` in `i18n/he/<area>.ts` (UR23: Hebrew is its own chunk; tsc enforces both); `i18n/index.ts` merges them and
   holds `translate` / `useT`. A new key goes into its area's file. Check RTL layout of anything new.
 - Light and dark themes: use the CSS variables in `index.css`, no hard-coded colours.
 - Lazy-loaded heavy parts (Cesium 3D, map data) must stay out of the main bundle.

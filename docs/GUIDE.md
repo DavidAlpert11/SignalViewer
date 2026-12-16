@@ -908,4 +908,15 @@ once (language, theme, text size, defaults). The plot bar keeps what you use wit
 axes, zoom, the cursors, and the Inspector's switch at its end; rarer things (zoom back, link the value axes, clear
 the plots) are in its ⋯ menu. The Report's head: Write / Both / Preview, one export button, every format in
 *Export ▾*, the report's options in its ⚙. *Create signals* starts with *What to make* - one list. The keyboard shortcuts are in Help and on
-the ? key. Every command is in the command search (Ctrl+K). Help → *Tour* shows the 30-second tour again.
+the ? key, with a filter (type *note* to find N). Help → *Tour* shows the 30-second tour again.
+
+**Finding a thing you have not met yet.** Ctrl+K finds commands by what you want to do, not only by their names, in
+English and Hebrew: *difference*, *average*, *remove line*, *rename file*, *spectrum* - the commands come first,
+then the signals. A command that needs something you have not done yet (two lines selected, a cursor span, two
+recordings) is listed greyed with what it needs; choosing it says so. *Help → How do I…?* lists about thirty tasks
+step by step, each with *Do it* (the same tasks are rows in Ctrl+K), *Help → What's new* the changes of each
+version (it opens by itself once after an update; *Updated to X* links to it), and the user guide (F1) has a search
+box. With two lines or more selected (Ctrl+click the legend chips or the signal list) the plot bar shows
+*N lines selected · A − B · Operations ▾ · ×* - the same operations as the right-click. A menu row that cannot be
+used says why next to it. Short tips appear once the first time you do something that has a next step (select two
+lines, measure a span, open a second file); *Settings → Show the tips again* brings them back.
