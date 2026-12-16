@@ -1,4 +1,5 @@
 import { pandasCode } from "../pandasCode";
+import { findMenu } from "../findOnLine";
 import { matlabCode } from "../matlabCode";
 import { tagStyle } from "../tagInk";
 import { copyText } from "../errorReport";
@@ -131,6 +132,8 @@ export default function PlotView({ tab, plot, index, active }: Props) {
       })(),
       { label: t("useAsX"), run: () => actions.setAsX(plot.id, sig) },
       ...(() => { const hl = highlightItem(); return hl ? [hl] : []; })(),
+      // ANA F7: Find ▸ on this line - a condition from it (above / below the cursor's value, rises, changes, missing), the extremes in view
+      ...(mode === "time" ? [findMenu(plot.id, sig)] : []),
       { label: "", run: () => {}, sep: true },
       // Ctrl+clicked legend chips: the change / new signals are made on every selected signal
       ...(() => {
