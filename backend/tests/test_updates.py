@@ -591,3 +591,26 @@ def test_first_automatic_check_waits_after_the_start(tmp_path, monkeypatch, scan
     assert not scans
     wait_bg()
     assert len(scans) == 1 and updates.check()["offer"]["version"] == "1.60.0"
+
+
+def test_an_app_folder_without_write_rights_is_said_before_the_copy(tmp_path, monkeypatch):
+    """An install for all users (Program Files): Update now says at once that it needs administrator rights and which
+    Setup to run - nothing is copied first."""
+    import app.update_helper as uh
+    _folder(tmp_path, "1.60.0")
+    assert auto_check()["offer"]["version"] == "1.60.0"
+    monkeypatch.setattr(updates, "_pretended", lambda: False)
+    monkeypatch.setattr(uh, "writable", lambda d: False)
+    monkeypatch.setattr(updates, "app_dir", lambda kind=None: str(tmp_path / "app"))
+    (tmp_path / "app").mkdir()
+    with pytest.raises(updates.UpdatesError, match="cannot write to") as e:
+        updates.fetchable("1.60.0")
+    assert ZIP % "1.60.0" in str(e.value)
+    monkeypatch.setattr(uh, "writable", lambda d: True)
+    assert updates.fetchable("1.60.0")["version"] == "1.60.0"
+
+
+def test_the_installer_without_rights_asks_for_an_administrator():
+    import app.update_helper as uh
+    m = uh.cannot_write_message("windows-x64-installer", r"C:\Program Files\Signal Viewer", r"\\lab\u\SignalViewer-Setup-1.60.0.exe")
+    assert "administrator" in m and "Run the new Setup yourself" in m and "SignalViewer-Setup-1.60.0.exe" in m

@@ -83,7 +83,9 @@ def _folder(tmp_path, *names):
 
 
 def _env(folder, **more):
-    return {**{"SV_UPDATES_KIND": KIND, "SV_UPDATES_DIR": folder, "SV_UPDATES_SETTLE": "0", "SV_UPDATES_NO_APPLY": "1"}, **more}
+    # SV_UPDATES_DELAY=0: the background check at start runs at once (5 s after the server started in a real start)
+    return {**{"SV_UPDATES_KIND": KIND, "SV_UPDATES_DIR": folder, "SV_UPDATES_SETTLE": "0", "SV_UPDATES_NO_APPLY": "1",
+               "SV_UPDATES_DELAY": "0"}, **more}
 
 
 def _state(pg):
@@ -257,6 +259,16 @@ def test_the_notice_later_skip_and_check_now(answered):
     pg.wait_for_function("window.__sv.state().upgVersion !== ''", timeout=15000)
     pg.wait_for_timeout(4000)
     assert pg.locator(".upg-notice").count() == 0
+
+
+def test_the_offer_shows_after_a_real_start_delay(tmp_path, browser):
+    """A real start: the background check waits 5 s after the server started and the file 2 s to settle - the page's
+    check answers "pending" at once and is asked again until the offer comes (UPi)."""
+    folder = _folder(tmp_path, SETUP)
+    files = {".signalviewer/ui_settings.json": json.dumps({"updatesMode": "folder", "updatesFolder": folder, "updatesAsked": True})}
+    for pg in _start(tmp_path, browser, home_files=files, **_env(folder, SV_UPDATES_DELAY="5", SV_UPDATES_SETTLE="2")):
+        pg.locator(f".upg-notice[data-version='{NEW}']").wait_for(timeout=30000)
+        assert pg.locator(".toast").count() == 0
 
 
 def test_check_for_updates_in_ctrl_k(answered):

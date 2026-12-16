@@ -2,19 +2,10 @@
    new versions (in a folder - the default -, in a folder and online, not at all), the folder, the version you have and
    the kind of installation, and Check now. Saved by the server (contracts_up_mr.md §1: POST /api/updates/settings). */
 import { useEffect, useState } from "react";
-import { api, type UpdatesMode, type UpdatesState } from "../api";
+import { api, type UpdatesMode } from "../api";
 import { useT, type TKey } from "../i18n";
 import { pickPath, useApp } from "../store";
-import { checkUpdates, folderProblemKey, kindKey, noUpdatesKey, saveUpdatesChoice, type CheckResult } from "../updates";
-
-/** Why online cannot be chosen here ("" = it can): SV_OFFLINE, or Settings ▸ Network's "Never use the network". */
-export function useOnlineOff(s: UpdatesState | null): "" | TKey {
-  const offlineOnly = useApp((x) => x.offlineOnly);
-  const offlineForced = useApp((x) => x.offlineForced);
-  if (offlineForced || s?.onlineReason === "offlineForced") return "upgOnlineOffForced";
-  if (offlineOnly || s?.onlineReason === "offlineOnly" || (s && !s.onlineAllowed)) return "upgOnlineOffOnly";
-  return "";
-}
+import { checkUpdates, folderProblemKey, kindKey, noUpdatesKey, saveUpdatesChoice, useOnlineOff, type CheckResult } from "../updates";
 
 /** The three ways and the folder (with Browse). Controlled: the parent saves (Settings at once, the question on OK). */
 export function UpdateChoices({ mode, folder, onMode, onFolder, onFolderDone, onlineOff, name }: {

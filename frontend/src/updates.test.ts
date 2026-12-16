@@ -96,21 +96,57 @@ describe("at start", () => {
     expect(m.updatesCheck).toHaveBeenCalledWith(false);
     expect(useApp.getState().upgNotice).toMatchObject({ step: "offer", offer: { version: "1.58.0" } });
   });
-  test("the start's check answers at once (no offer yet): the state is read once more later and its offer shows", async () => {
+  test("the start's check answers at once while the background scan runs: asked again a few times, then its offer shows", async () => {
     vi.useFakeTimers();
     try {
-      m.updatesState.mockResolvedValueOnce(state()).mockResolvedValue(state({ offer: offer() }));
-      m.updatesCheck.mockResolvedValue({ offer: null, why: { folder: "due later", online: "off" } });
+      const pending = { offer: null, why: { folder: "pending", online: "pending" } };
+      m.updatesState.mockResolvedValue(state());
+      m.updatesCheck.mockResolvedValueOnce(pending).mockResolvedValueOnce(pending)
+        .mockResolvedValue({ offer: offer(), why: { folder: "ok", online: "not chosen" } });
       await U.bootUpdates();
       await vi.advanceTimersByTimeAsync(1000);
-      expect(m.updatesCheck).toHaveBeenCalledWith(false);
+      expect(m.updatesCheck).toHaveBeenCalledTimes(1);
       expect(useApp.getState().upgNotice).toBeNull();
       expect(useApp.getState().toasts).toEqual([]);                  // never a message at start for nothing found
-      await vi.advanceTimersByTimeAsync(U.LATER_MS + 100);
-      expect(m.updatesState).toHaveBeenCalledTimes(2);                // one re-read, no polling
+      await vi.advanceTimersByTimeAsync(U.PENDING_MS[0] + U.PENDING_MS[1] + 100);
+      expect(m.updatesCheck).toHaveBeenCalledTimes(3);
       expect(useApp.getState().upgNotice).toMatchObject({ step: "offer", offer: { version: "1.58.0" } });
-      await vi.advanceTimersByTimeAsync(U.LATER_MS * 3);
-      expect(m.updatesState).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(m.updatesCheck).toHaveBeenCalledTimes(3);                // answered: never asked again
+    } finally { vi.useRealTimers(); }
+  });
+  test("a scan that stays pending: a bounded number of re-asks, then nothing more", async () => {
+    vi.useFakeTimers();
+    try {
+      m.updatesState.mockResolvedValue(state());
+      m.updatesCheck.mockResolvedValue({ offer: null, why: { folder: "pending", online: "pending" } });
+      await U.bootUpdates();
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(m.updatesCheck).toHaveBeenCalledTimes(1 + U.PENDING_MS.length);
+      expect(useApp.getState().toasts).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
+  test("a kept answer (not pending): no re-ask", async () => {
+    vi.useFakeTimers();
+    try {
+      m.updatesState.mockResolvedValue(state());
+      m.updatesCheck.mockResolvedValue({ offer: null, why: { folder: "cached", online: "cached" } });
+      await U.bootUpdates();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(m.updatesCheck).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+  test("the question without a folder yet: the state is read again until the server's suggestion arrives", async () => {
+    vi.useFakeTimers();
+    try {
+      m.updatesState.mockResolvedValueOnce(state({ asked: false, settings: { mode: "folder", folder: "" }, suggestedFolder: null }))
+        .mockResolvedValueOnce(state({ asked: false, settings: { mode: "folder", folder: "" }, suggestedFolder: null }))
+        .mockResolvedValue(state({ asked: false }));
+      await U.bootUpdates();
+      expect(useApp.getState().upgAsk).toBe(true);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(m.updatesState).toHaveBeenCalledTimes(3);                // stops once it has the folder
+      expect(useApp.getState().upgState?.settings.folder).toBe("\\\\lab\\updates");
     } finally { vi.useRealTimers(); }
   });
   test("checking off: no check", async () => {
@@ -149,6 +185,12 @@ describe("the question", () => {
     expect(m.updatesSettings).toHaveBeenCalledWith({ mode: "folder+online", folder: "/u", asked: true });
     expect(useApp.getState().upgAsk).toBe(false);
     await until(() => m.updatesCheck.mock.calls.length > 0);
+  });
+  test("closed with nothing typed and nothing suggested yet: no folder saved (the suggestion counts later)", async () => {
+    m.updatesSettings.mockResolvedValue(state({ settings: { mode: "folder", folder: "" } }));
+    m.updatesCheck.mockResolvedValue({ offer: null, why: { folder: "no folder set", online: "not chosen" } });
+    await U.answerQuestion("folder", undefined);
+    expect(m.updatesSettings).toHaveBeenCalledWith({ mode: "folder", asked: true });
   });
   test("Do not check: saved, no check", async () => {
     m.updatesSettings.mockResolvedValue(state({ settings: { mode: "off", folder: "" } }));
