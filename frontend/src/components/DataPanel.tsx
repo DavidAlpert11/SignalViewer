@@ -253,6 +253,7 @@ export default function DataPanel() {
     })(),
     { label: t("newPlot"), run: () => actions.addSignalToNewPlot(sig.id) },
     { label: t("selHistOne"), run: () => actions.addSignalsToOneNewPlot([sig.id], "hist") },      // TB6
+    { label: t("anbSpectrumOne"), run: () => actions.addSignalsToOneNewPlot([sig.id], "fft") },  // ANB F8
     { label: t("useAsX"), run: () => { const tb = activeTab(useApp.getState().ws); const p = tb.plots[tb.active]; if (p) actions.setAsX(p.id, sig.id); } },
     // L9: the same name but for one segment (nav1 / nav2, XKF1[0] / XKF1[1], truth / nav)
     { label: t("simMenu"), run: () => useApp.setState({ similarDialog: { runId: sig.id.slice(0, sig.id.indexOf("/")), ids: [sig.id] } }) },

@@ -302,4 +302,17 @@ export const he: typeof en = {
   lyAddBeside: "לצידו (עמודה חדשה)",
   lyAddBelow: "מתחתיו (שורה חדשה)",
   lyRemoveRecLines: "הסרת הקווים של",
+  // ANB
+  anbSpanFft: "ספקטרום של הקווים בגרף (בטווח)",
+  anbSpanHist: "היסטוגרמה של הקווים בגרף (בטווח)",
+  anbSpanXy: "X-Y של שני הקווים שנבחרו",
+  anbSpanStep: "מספרי תגובת המדרגה (בטווח)",
+  anbSpanZoom: "זום לטווח",
+  anbSpanCompare: "השוואת ההקלטות כאן",
+  anbSpectrumOne: "ספקטרום של הסיגנל",
+  anbLinkXMenu: "אפשרויות קישור הזמן",
+  anbLinkXTab: "קישור זמן בלשונית הזו",
+  anbLinkXTabs: "…ובכל הלשוניות (לשונית נפתחת באותו זמן ובאותם סמנים)",
+  anbSameFrom: "הוספת אותו סיגנל מ-",
+  anbSameFromMany: "הוספת אותם {n} סיגנלים מ-",
 };

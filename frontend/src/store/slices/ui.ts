@@ -235,6 +235,13 @@ export interface UiSlice {
   /** W4 (MR3): *Highlight one recording* - per plot id, the recording drawn in its colour and wider, the others thin
    *  and grey. UI only. */
   highlightRec: Record<string, string>;
+  // ANB (hand analysis): UI only
+  /** *Link X ▾ → …and every tab*: switching tab carries the X window (switchTab) */
+  linkXTabs: boolean;
+  /** the span's *Step-response numbers*: the Inspector's step numbers start unfolded for this signal id */
+  stepInfoFor: string | null;
+  /** the span's *Compare the recordings here*: Compare opens over the span between the cursors */
+  compareOverSpan: boolean;
 
   set: (p: Partial<AppState>) => void;
   toast: (t: Omit<Toast, "id">) => void;
@@ -377,6 +384,10 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   upgAsk: false,
   upgNotice: null,
   highlightRec: {},
+  // ANB
+  linkXTabs: false,
+  stepInfoFor: null,
+  compareOverSpan: false,
 
   set: (p) => set(p),
   toast: (t) => {
