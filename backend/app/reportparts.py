@@ -397,11 +397,66 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         pk = c["picks"]
         tracks.append({"name": name, "color": PALETTE[len(tracks) % len(PALETTE)], "lat": pk["lat"]["id"], "lon": pk["lon"]["id"],
                        "alt": pk["alt"]["id"] if "alt" in pk else None, "track": None})
+        if o.get("3d") and not o.get("table"):
+            _scene3d(p, rid, objs, c, tr, len(rids) > 1)
     if not tracks:
         p.say("*%s*" % S_["none_tr"])
         return
-    if not o.get("table"):
+    if not o.get("table") and not o.get("3d"):
         p.map(S_["tr_map"] if len(tracks) > 1 else S_["tr_plot"].format(o=tracks[0]["name"]), tracks)
+
+
+# RG6: the objects' colours by what they are - the truth dark, a navigation solution orange, a receiver green
+_CLS_COLOR = {"truth": "#1f2937", "navigation": "#e69f00", "receiver": "#009e73", "other": "#0072b2"}
+_CLS_MORE = ("#d55e00", "#cc79a7", "#56b4e9", "#f0e442")
+
+
+def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict], prefix: bool):
+    """RG6 (owner, 2026-12-16): the recording's trajectory in 3D - every object with a position (the 6-DOF truth, each
+    navigation solution, the GPS) at its own position and attitude, and the dots where the state changed, on the
+    reference's track. The page gets the live scene (three.js, offline: app/scene3d.py), PDF and Word its picture."""
+    from app import scene3d
+    S_ = p.S
+    st = p.store
+    ordered = sorted(objs, key=lambda c: GUESS.get(c.get("cls", "other"), 3))[:5]
+    prof = _guess_profile(st, [rid])
+    kind = prof if prof in scene3d.KINDS else "aircraft"
+    scene, used = [], set()
+    for c in ordered:
+        pk = c["picks"]
+        col = _CLS_COLOR.get(c.get("cls", "other"), _CLS_COLOR["other"])
+        if col in used:                                  # two navigation solutions: two colours
+            col = next((x for x in _CLS_MORE if x not in used), col)
+        used.add(col)
+        ob: Dict[str, Any] = {"name": ("%s: %s" % (_name(st, rid), c["name"])) if prefix else c["name"], "color": col, "kind": kind,
+                              "lat": pk["lat"]["id"], "lon": pk["lon"]["id"], "alt": pk["alt"]["id"] if "alt" in pk else None,
+                              "cls": c.get("cls") or "", "track": "points" if c.get("cls") == "receiver" else None}
+        for a in ("roll", "pitch", "yaw"):
+            if a in pk:
+                ob[a] = pk[a]["id"]
+        scene.append(ob)
+    places, sname = [], ""
+    cands = state_signals(st, [rid])
+    if cands and tr is not None and len(tr["t"]) > 1:
+        sid = cands[0]
+        sname = rp.bare(sid.split("/", 1)[1])
+        t, y = _sig(st, sid)
+        tl = rp.timeline(t, y, st.labels(sid))
+        tt = np.asarray(tr["t"], dtype=np.float64)
+        alt = tr.get("alt")
+        for k, x in enumerate(tl[:40]):                 # where each state began, on the reference's track
+            a = float(x["a"])
+            if not (tt[0] <= a <= tt[-1]):
+                continue
+            q: Dict[str, Any] = {"id": "st%d" % k, "kind": "point", "name": "%s · %s s" % (x.get("label") or fmt(x.get("value")), secs(a)),
+                                 "lat": float(np.interp(a, tt, tr["lat"])), "lon": float(np.interp(a, tt, tr["lon"])), "color": "#cc79a7"}
+            if alt is not None and np.isfinite(alt).any():
+                q["alt"] = float(np.interp(a, tt[np.isfinite(alt)], np.asarray(alt)[np.isfinite(alt)]))
+            places.append(q)
+    names = [x["name"] for x in scene]
+    who = ", ".join(names[:4]) + ((" " + S_["tr_3d_more"].format(n=len(names) - 4)) if len(names) > 4 else "")
+    cap = S_["tr_3d_cap"].format(o=ref["name"], s=sname, n=len(places)) if places else S_["tr_3d_cap0"]
+    p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, places=places, three_d=True)
 
 
 def _track_of_obj(store, c: dict) -> Optional[dict]:

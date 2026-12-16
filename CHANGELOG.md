@@ -17,6 +17,9 @@
   and how each stage was checked last. Every section and sub-section folds (*Open all* / *Close all*); a folded
   section shows its own first sentence - no longer the same line about the platform's limits in every one (said once
   now), nor a plot's title.
+- **The trajectory in 3D in the report** (`[[trajectory | 3d]]`, first in *Flight end to end*): the 6-DOF, each
+  navigation solution and the GPS (as points) in one scene, each at its own position and attitude, with a dot where
+  the mode changed; a scene to turn, zoom and replay in the HTML page, a picture in PDF and Word.
 - **The command line joins them too:** `signalviewer-cli report --auto sim_6dof.csv sim_nav.csv ... --out report.html`
   joins files that are one recording by itself (says so on stderr); with a folder as `--out`, such files get one report
   together. `--group none` keeps each file alone.

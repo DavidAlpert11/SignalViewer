@@ -94,7 +94,7 @@ def test_the_chain_and_the_lab_sheet():
     text = autoreport.ready_text("chain", scan, "he")
     assert text.startswith("# טיסה מקצה לקצה - mission_run.csv")
     # RG5: the owner's order - the trajectory, the 6-DOF, the sensors, the navigation, the guidance, the control...
-    order = ["[[chain strip]]", "[[trajectory]]", "[[chain sixdof]]", "[[chain sensors]]", "[[chain navigation]]",
+    order = ["[[chain strip]]", "[[trajectory | 3d]]", "[[chain sixdof]]", "[[chain sensors]]", "[[chain navigation]]",
              "[[chain guidance]]", "[[chain control]]", "[[chain mixer]]", "[[chain table]]", "[[chain method]]"]
     assert [text.index(x) for x in order] == sorted(text.index(x) for x in order)
     assert "[[chain mission]]" not in text                           # the mission only with a site file
@@ -110,7 +110,7 @@ def test_flight_end_to_end_says_what_the_recording_is():
     text = autoreport.ready_text("chain", scan, "en", for_file=True)
     assert text.startswith("# Flight end to end - nominal\n\n*nominal: one recording joined from 2 files "
                            "(nominal_6dof.csv, nominal_nav.csv) · 0 – 240 s (4:00 min)*")
-    assert "## The trajectory\n\n### The track\n\n[[trajectory]]" in text and "[[findings]]" not in text   # nothing to mark outside the app
+    assert "## The trajectory\n\n### The track\n\n[[trajectory | 3d]]" in text and "[[findings]]" not in text   # nothing to mark outside the app
     one = autoreport.ready_text("chain", dict(scan, files=[{"id": "a", "name": "nominal", "span": [5.0, 47.5]}]), "he")
     assert "*nominal: קובץ אחד · 5 – 47.5 ש' (42.5 ש')*" in one and "[[findings]]" in one
 

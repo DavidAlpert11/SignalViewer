@@ -256,7 +256,7 @@ def _chain_text(scan: Dict[str, Any], W: Dict[str, str], notes: bool, for_file: 
     if scan["states"] or scan["tracks"]:
         out.append("## " + W["rpHTrajectory"])
         if scan["tracks"]:
-            out += ["### " + W["rpHTrack"], "[[trajectory]]"]
+            out += ["### " + W["rpHTrack"], "[[trajectory | 3d]]"]
         if scan["states"]:
             out += ["### " + W["rpHStates"], "[[states]]"]
     out += ["## " + W["gncStage_sixdof"], "[[chain sixdof]]", "### " + W["gncStage_model"], "[[chain model]]"]

@@ -75,7 +75,7 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         ...[...new Set(scan.states.map((s) => s.name))].map((n) => ({ label: t("rpStatesOne", { name: n }), insert: `[[states ${n}]]` })),
         ...(choice.conditions ?? []).filter((c) => c.text.trim()).map((c) => ({ label: t("rpStretchesOne", { name: c.name }), insert: `[[stretches ${c.text}]]`, title: t("rpStretchesHint") })),
         { label: t("rpStretches"), insert: "[[stretches {Signal} > 0; Signal]]", title: t("rpStretchesHint") },
-        ...(scan.tracks ? [{ label: t("rpTrajectory"), insert: "[[trajectory]]" }] : []),
+        ...(scan.tracks ? [{ label: t("rpTrajectory"), insert: "[[trajectory]]" }, { label: t("rpTrajectory3d"), insert: "[[trajectory | 3d]]", title: t("rpTrajectory3dHint") }] : []),
         { label: t("rpMoments"), insert: "[[moments]]", title: t("rpMomentsHint") },
       ] },
     { id: "compare", title: t("rpCatCompare"), found: t("rpFoundFiles", { n: scan.files.length }), empty: scan.files.length >= 2 ? undefined : t("rpNoFiles"),

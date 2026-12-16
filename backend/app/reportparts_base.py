@@ -59,7 +59,7 @@ S: Dict[str, Dict[str, Any]] = {
         "st_most": "Most time in **{s}** ({p} %). Changes: {list}.", "st_more": "and {n} more", "st_hl": "{name}: {n} changes, most time in {s} ({p} %)",
         "none_tr": "No map object with a latitude and a longitude in the open files.",
         "tr_head": ["", "Value", "at (s)"], "tr_dur": "Duration", "tr_trav": "Distance travelled", "tr_far": "Farthest from the start",
-        "tr_high": "Highest", "tr_low": "Lowest", "tr_above": "{v} from the start", "tr_speed": "Fastest (from the positions)", "tr_plot": "Track of {o}", "tr_map": "The tracks on the map",
+        "tr_high": "Highest", "tr_low": "Lowest", "tr_above": "{v} from the start", "tr_speed": "Fastest (from the positions)", "tr_plot": "Track of {o}", "tr_map": "The tracks on the map", "tr_3d": "The trajectory in 3D - {objs}", "tr_3d_cap": "Each object at its own position and attitude; the dots on {o}'s track: where {s} changed ({n}). Turn it, zoom, move the time.", "tr_3d_cap0": "Each object at its own position and attitude. Turn it, zoom, move the time.", "tr_3d_more": "and {n} more",
         "tr_intro": "**{o}** in {f}, from {t0} s to {t1} s.",
         "tr_hl": "{o}: {d} travelled, {far} from the start at most",
         "none_diff": "One file is open - open two or more to compare them.",
@@ -331,7 +331,7 @@ S: Dict[str, Dict[str, Any]] = {
         "st_most": "רוב הזמן ב-**{s}** ({p} %). מעברים: {list}.", "st_more": "ועוד {n}", "st_hl": "{name}: {n} מעברים, רוב הזמן ב-{s} ({p} %)",
         "none_tr": "אין בקבצים הפתוחים אובייקט עם קו רוחב וקו אורך.",
         "tr_head": ["", "ערך", "בזמן (ש')"], "tr_dur": "משך", "tr_trav": "מרחק שעבר", "tr_far": "הכי רחוק מההתחלה",
-        "tr_high": "הגובה הרב ביותר", "tr_low": "הגובה הנמוך ביותר", "tr_above": "{v} ביחס להתחלה", "tr_speed": "המהירות הגבוהה ביותר (מחושבת מהמיקומים)", "tr_plot": "המסלול של {o}", "tr_map": "המסלולים על המפה",
+        "tr_high": "הגובה הרב ביותר", "tr_low": "הגובה הנמוך ביותר", "tr_above": "{v} ביחס להתחלה", "tr_speed": "המהירות הגבוהה ביותר (מחושבת מהמיקומים)", "tr_plot": "המסלול של {o}", "tr_map": "המסלולים על המפה", "tr_3d": "המסלול בתלת-ממד - {objs}", "tr_3d_cap": "כל אובייקט במיקום ובוויסות שלו; הנקודות על המסלול של {o}: היכן {s} השתנה ({n}). אפשר לסובב, להתקרב ולהזיז את הזמן.", "tr_3d_cap0": "כל אובייקט במיקום ובוויסות שלו. אפשר לסובב, להתקרב ולהזיז את הזמן.", "tr_3d_more": "ועוד {n}",
         "tr_intro": "**{o}** ב-{f}, מ-{t0} ש' עד {t1} ש'.",
         "tr_hl": "{o}: עבר {d}, התרחק עד {far} מההתחלה",
         "none_diff": "פתוח קובץ אחד - פתח שניים או יותר כדי להשוות.",
@@ -533,7 +533,7 @@ S: Dict[str, Dict[str, Any]] = {
     },
 }
 KNOWN = {"requirements": "top N, table, failures, plots", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
-         "states": "min Xs, table", "trajectory": "table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all", "coverage": "", "quality": "", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
+         "states": "min Xs, table", "trajectory": "3d, table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all", "coverage": "", "quality": "", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
          "chain": "top N, table, recorded; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table | response | imu]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]"}
 
@@ -691,6 +691,8 @@ def options(part: str, opts: Sequence[str]) -> Dict:
             out["quiet"] = True                          # the part writes nothing when it has nothing (its heading goes too)
         elif lo in ("table", "table only"):
             out["table"] = True
+        elif lo == "3d" and part == "trajectory":
+            out["3d"] = True                             # RG6: every object of the recording in one 3D scene, the states on it
         elif lo == "recorded" and part == "chain":
             out["recorded"] = True                       # TM: only the stages this recording lets the app judge
         elif lo == "all" and part == "verdicts":
