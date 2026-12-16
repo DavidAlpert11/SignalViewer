@@ -1583,6 +1583,19 @@ def _guess_profile(store, rids: Sequence[str]) -> Optional[str]:
     return guess([n for r in rids for n in store.get(r).run.signals]) if rids else None
 
 
+def _file_facts(store, rid: str) -> Dict:
+    """RG5: a recording as the ready report's title says it - its name, its span and, joined, its files"""
+    lr = store.get(rid)
+    out: Dict[str, Any] = {"id": rid, "name": lr.name}
+    t0, t1 = float(lr.run.start_time or 0.0), float(lr.run.end_time or 0.0)
+    if t1 > t0:
+        out["span"] = [t0, t1]
+    g = store.groups.get(rid)
+    if g:
+        out["members"] = [store.get(m).name for m in g["members"] if m in store.runs]
+    return out
+
+
 def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Dict]] = None) -> Dict:
     """What the parts would find - for the Report screen's library: the files, the pairs, the objects with the
     guessed reference, the state signals, the tracks."""
@@ -1591,7 +1604,7 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
     pairs = rp.setpoint_pairs(ids)
     objs = detect_objects(store, rids) if rids else []
     ref = guess_reference(objs)
-    return {"files": [{"id": r, "name": store.get(r).name} for r in rids],
+    return {"files": [_file_facts(store, r) for r in rids],
             "pairs": [{"setpoint": q["setpoint"].split("/", 1)[1], "measured": q["measured"].split("/", 1)[1],
                        "file": store.get(q["measured"].split("/")[0]).name} for q in pairs],
             "objects": [{"name": c["name"], "cls": c["cls"], "pos": c["pos"]} for c in objs],

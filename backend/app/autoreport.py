@@ -215,25 +215,59 @@ def _lab_text(scan: Dict[str, Any], W: Dict[str, str], for_file: bool) -> str:
     return "\n\n".join(out) + "\n"
 
 
+def _secs(x: float) -> str:
+    return ("%.1f" % x).rstrip("0").rstrip(".") if abs(x) < 100 else "%.0f" % x
+
+
+def _span_words(span: Sequence[float], W: Dict[str, str]) -> str:
+    t0, t1 = float(span[0]), float(span[1])
+    d = t1 - t0
+    dur = W["rpFlightMins"].format(m=int(d // 60), s="%02d" % round(d % 60)) if d >= 120 else W["rpFlightSecs"].format(n=_secs(d))
+    return W["rpFlightSpan"].format(t0=_secs(t0), t1=_secs(t1), d=dur)
+
+
+def _flight_line(scan: Dict[str, Any], W: Dict[str, str]) -> str:
+    """RG5: what the recording is - its name, its files when it was joined from several, its span - and where the
+    chain was found, under the title (the reader knows what they read before the first answer)"""
+    chain = scan.get("chain") or []
+    lines = []
+    for f in scan["files"]:
+        if chain and f["name"] not in chain:
+            continue
+        m = f.get("members") or []
+        what = W["rpFlightJoined"].format(name=f["name"], n=len(m), files=", ".join(m)) if len(m) > 1 else W["rpFlightOne"].format(name=f["name"])
+        lines.append(what + (" · " + _span_words(f["span"], W) if f.get("span") else ""))
+    return "\n".join("*%s*" % x for x in lines[:6])
+
+
 def _chain_text(scan: Dict[str, Any], W: Dict[str, str], notes: bool, for_file: bool) -> str:
-    """N16: a section per stage of the chain, the method and the scenario before them, the final table after."""
+    """RG5 (owner, 2026-12-16): *Flight end to end* - the title says what the recording is (its files, its span); the
+    answer; then in the owner's order: the trajectory (the track, the states along it), the 6-DOF (its soundness and its
+    properties), the sensors, the navigation, the guidance, the control and what follows them; the final table, how
+    each stage was checked. Every `##` and `###` folds on the page (reportdoc._folded, Open all / Close all)."""
     chain = scan.get("chain") or []
     out = ["# %s%s" % (W["rpTitleChain"], " - " + ", ".join(chain) if chain else "")]
+    who = _flight_line(scan, W)
+    if who:
+        out.append(who)
     if not for_file:
         out.append(W["rpIntroChain"])
-    out += ["[[answer]]", "[[chain strip]]", "[[summary]]", "## " + W["rpChainMethod"], "[[chain method]]"]
+    out += ["[[answer]]", "[[chain strip]]", "[[summary]]"]
     if scan["states"] or scan["tracks"]:
-        out.append("## " + W["rpHScenario"])
-        if scan["states"]:
-            out.append("[[states]]")
+        out.append("## " + W["rpHTrajectory"])
         if scan["tracks"]:
-            out.append("[[trajectory]]")
-    for s in CHAIN_STAGES:            # IN1: the mission only where a site file says what it was
+            out += ["### " + W["rpHTrack"], "[[trajectory]]"]
+        if scan["states"]:
+            out += ["### " + W["rpHStates"], "[[states]]"]
+    out += ["## " + W["gncStage_sixdof"], "[[chain sixdof]]", "### " + W["gncStage_model"], "[[chain model]]"]
+    for s in CHAIN_STAGES[2:]:        # IN1: the mission only where a site file says what it was
         if s != "mission" or scan.get("site"):
             out += ["## " + W["gncStage_" + s], "[[chain %s]]" % s]
     if len(chain) > 1:                # IN4: the model against reality with two recordings
         out += ["## " + W["rpChainFidelity"], "[[chain fidelity]]", "## " + W["rpChainIdentify"], "[[chain identify]]"]
-    out += ["## " + W["rpHChainTable"], "[[chain table]]", "## " + W["rpHMarked"], W["rpMarkedHint"], "[[findings]]"]
+    out += ["## " + W["rpHChainTable"], "[[chain table]]", "## " + W["rpChainChecked"], "[[chain method]]"]
+    if not for_file:                  # marked in the app; the command line has no session to mark them in
+        out += ["## " + W["rpHMarked"], W["rpMarkedHint"], "[[findings]]"]
     if notes:
         out += ["## " + W["rpHNotes"], "[[notes]]"]
     if not for_file:

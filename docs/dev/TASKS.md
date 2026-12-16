@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16)** | BEING BUILT - spec in Open specs, session prompt `docs/dev/RG_SESSION_PROMPT.md`; RG1 - RG4 done; next: RG5 | RG1 - RG12 (ROADMAP); a release at the end (the owner tags) |
+| **RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16)** | BEING BUILT - spec in Open specs, session prompt `docs/dev/RG_SESSION_PROMPT.md`; RG1 - RG5 done; next: RG6 | RG1 - RG12 (ROADMAP); a release at the end (the owner tags) |
 | **REL 1.56.1** | PREPARED 2026-12-15 (owner: "yes" to a patch release for SK): versions in every file, CHANGELOG `## 1.56.1` with highlights, features / limitations / install reviewed (README unchanged: nothing there about speed), validation page, mkdocs --strict; the whole e2e suite (Log) and ci by `[ci]` | the owner tags `v1.56.1` |
 | **SK - Sweeps: a new limit does not redo the whole table (owner, 2026-12-15)** | DONE 2026-12-15 - SK1, SK2 (ROADMAP) | - |
 | **AF - after 1.55: GN's leftovers and the open specs (owner, 2026-12-15: "handle everything for another version")** | DONE 2026-12-15 - AF1 - AF6 (the chain found once per report; the panel by the map icon's kind; Word's header; the IMU alone; TM notes part 1; **1.56.0 prepared**) | the owner tags `v1.56.0`; RX waits for his choice; the rest of the TM reviewers' notes (signoff.md: a check's precision to the data's resolution, the "(strict)" marks, the window's precision, the tolerance band once in a legend, a failed event linked to its Observation) |
@@ -913,6 +913,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-16 RG5 the ready report *Flight end to end* (the title with the recording's files and span; the trajectory, 6-DOF, sensors, navigation, guidance, control in that order; a folded section's gist its own: the profile line once, a plot's title skipped). Made on gnc_split nominal (joined) in 16 s cold. Backend test_autoreport, test_chain_profile, test_report_doc, test_report_*, test_chain* (268), tsc.
 - 2026-12-16 RG4 the example gnc_split (3 scenarios x 5 files) and `report --group`. The CLI's report of nominal_*.csv: joined, 14 parts. quick_check (RG3) all green; backend test_recgroup (10), test_backend examples, test_agent_skills (29), tsc. The owner (2026-12-16): build every task, the whole checks once at the end - per task only the task's own tests.
 - 2026-12-16 RG3 the UI of joined recordings (recGroups.ts, JoinDialog, file menu, badges, session restore, en + he). tsc, Vitest recGroups (2). Its e2e comes with RG4's example (test_join_recordings).
 - 2026-12-16 RG1 + RG2 the joined recording in the backend and its detection (svcore/recgroup.py, Store.set_groups / collapse_groups / group_suggestions, PUT /api/groups, GET /api/groups/suggest, Run.beside). The GNC example split in 5 files at two rates: joined, `scan` finds the chain on the one recording (no file alone has it). Backend test_recgroup (8) + every store / report / chain / session / files test (972), mypy.

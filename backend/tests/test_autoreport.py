@@ -92,12 +92,27 @@ def test_the_chain_and_the_lab_sheet():
     both = autoreport.ready_text("chain", dict(scan, chain=["sim.csv", "field.csv"], site=True), "en")
     assert both.index("[[chain mission]]") < both.index("[[chain fidelity]]") < both.index("[[chain identify]]") < both.index("[[chain table]]")
     text = autoreport.ready_text("chain", scan, "he")
-    assert text.startswith("# השרשרת מקצה לקצה - mission_run.csv")
-    assert text.index("[[chain strip]]") < text.index("[[chain method]]") < text.index("[[chain sixdof]]") < text.index("[[chain mixer]]") < text.index("[[chain table]]")
+    assert text.startswith("# טיסה מקצה לקצה - mission_run.csv")
+    # RG5: the owner's order - the trajectory, the 6-DOF, the sensors, the navigation, the guidance, the control...
+    order = ["[[chain strip]]", "[[trajectory]]", "[[chain sixdof]]", "[[chain sensors]]", "[[chain navigation]]",
+             "[[chain guidance]]", "[[chain control]]", "[[chain mixer]]", "[[chain table]]", "[[chain method]]"]
+    assert [text.index(x) for x in order] == sorted(text.index(x) for x in order)
     assert "[[chain mission]]" not in text                           # the mission only with a site file
     md = autoreport.ready_text("lab", ONE, "en")
     assert md.startswith("# Lab sheet\n\n**The question:**") and md.index("## Your answer") < md.index("[[requirements]]")
     assert "## התשובה שלך" in autoreport.ready_text("lab", ONE, "he")
+
+
+def test_flight_end_to_end_says_what_the_recording_is():
+    """RG5: under the title - the recording, the files it was joined from, its span; the trajectory first, folding"""
+    scan = dict(SCAN, chain=["nominal"], files=[{"id": "g0", "name": "nominal", "span": [0.0, 240.0],
+                                                 "members": ["nominal_6dof.csv", "nominal_nav.csv"]}])
+    text = autoreport.ready_text("chain", scan, "en", for_file=True)
+    assert text.startswith("# Flight end to end - nominal\n\n*nominal: one recording joined from 2 files "
+                           "(nominal_6dof.csv, nominal_nav.csv) · 0 – 240 s (4:00 min)*")
+    assert "## The trajectory\n\n### The track\n\n[[trajectory]]" in text and "[[findings]]" not in text   # nothing to mark outside the app
+    one = autoreport.ready_text("chain", dict(scan, files=[{"id": "a", "name": "nominal", "span": [5.0, 47.5]}]), "he")
+    assert "*nominal: קובץ אחד · 5 – 47.5 ש' (42.5 ש')*" in one and "[[findings]]" in one
 
 
 def test_how_to_reproduce_names_the_files_in_order():

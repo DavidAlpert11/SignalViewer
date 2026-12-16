@@ -725,7 +725,10 @@ def _fold(blocks: List[dict], level: int, render) -> str:
         lead = part[:next((j for j, b in enumerate(part) if b["t"] == "heading"), len(part))]   # its own text, not a subsection's
         gist = ""
         for para in (b for b in lead if b["t"] == "para"):      # the first paragraph with words (not only a picture)
-            plain = html.unescape(_TAG.sub("", _CODE.sub("", render([para])))).strip()
+            one_html = render([para])
+            if 'class="plot"' in one_html:                      # RG5: a plot's title and caption are not its gist
+                continue
+            plain = html.unescape(_TAG.sub("", _CODE.sub("", one_html))).strip()
             if not plain:
                 continue
             m = _SENTENCE.match(plain)

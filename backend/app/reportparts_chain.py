@@ -492,6 +492,18 @@ def doc_chain(p: Part, rid: str, lang: str, series: bool = False) -> Dict:
     return memo[key]
 
 
+def _said_once(p: Part, key) -> bool:
+    """True when this document already said it (the memo of one expand_all); marks it said"""
+    from app.reportparts import _SHARED
+    memo = _SHARED.get(id(p.extra))
+    if memo is None:
+        return False
+    k = ("said",) + tuple(key)
+    seen = k in memo
+    memo[k] = True
+    return seen
+
+
 def profile_words(pick: Dict, lang: str) -> str:
     """GN8b: the line that says which platform's profile set the chain's bounds"""
     from svcore import profiles as pf
@@ -760,10 +772,18 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
             found = [s for s in ch.STAGES if s in r["stages"]]
             of = len(ch.STAGES) - (0 if r.get("site") else 1)        # the mission counts where a site file says what it was
             p.say(W["intro"].format(f=f, n=len(found), of=of, list=", ".join(STAGE[L][s] for s in found)))
-        for line in r["thresholdsWords"]:                    # which thresholds judged, when they are not the defaults
-            p.say("*%s*" % line)
+        # which thresholds judged, when they are not the defaults. RG5: a stage alone says them once per document,
+        # after its own text - before it they were the first sentence (the folded gist) of every stage's section
+        single = bool(want) and want != "table"
+        said = _said_once(p, ("thresholdsWords", rid)) if single else False
+        if not single:
+            for line in r["thresholdsWords"]:
+                p.say("*%s*" % line)
         for s in stages:
             _stage(p, r, s, o, L, many=not want)
+        if single and not said:
+            for line in r["thresholdsWords"]:
+                p.say("*%s*" % line)
         if not want or want == "table":
             _table(p, r, L, f, heading=not want, recorded=bool(o.get("recorded")))
         for row in r["table"]:                           # what to look at: the stages this part writes

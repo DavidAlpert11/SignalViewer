@@ -34,3 +34,17 @@ def test_the_panel_sends_the_map_icons_kind():
     j = c.post("/api/chain", json={"runId": rid, "lang": "en", "profile": "drone"}).json()
     assert j["profile"] == {"kind": "drone", "chosen": True} and j["options"]["rollMax"] == 45
     assert c.post("/api/chain", json={"runId": rid, "lang": "en"}).json()["profile"]["chosen"] is False
+
+
+def test_a_document_says_the_profile_line_once():
+    """RG5: every [[chain STAGE]] of one document read the same thresholds - the line is said once, after the first
+    stage's own text (it was the first sentence, the folded gist, of every stage's section)"""
+    from app.reportparts import expand_all
+    st = Store()
+    rid = st.open_file(EX).id
+    parts = ("sixdof", "sensors", "navigation", "table")
+    items = [{"kind": "part", "part": "chain", "arg": a, "opts": [], "runs": [rid]} for a in parts]
+    out = expand_all(st, "\n\n".join("## %s\n\n⟦%d⟧" % (a, k) for k, a in enumerate(parts)), items, "en")[0]
+    sections = out.split("## ")[1:]
+    assert ["names suggest" in s for s in sections] == [True, False, False, True]        # the table says it again: its own
+    assert not sections[0].split("\n\n")[1].startswith("*The names suggest")

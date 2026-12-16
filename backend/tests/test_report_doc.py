@@ -230,6 +230,17 @@ def test_a_section_with_a_live_page_stays_open_and_its_script_is_no_gist():
     assert '<span class="sec-gist" dir="auto">Tune for 2 / 6 / 20 and keep it.</span>' in first and "function" not in first.split("</summary>")[0]
 
 
+def test_a_plots_title_is_not_its_sections_gist():
+    """RG5: the gist of a folded section is its own first sentence - a plot's title and caption are skipped (the
+    navigation's gist was "ins: the IMU alone against the solutionthe IMU integrated alone ...")"""
+    from app.reportdoc import _fold
+    html_of = {"h": "<h2>Navigation</h2>", "plot": '<p><section class="plot"><p class="ptitle">ins vs IMU</p><p class="caption">off by 14 m</p></section></p>',
+               "p": "<p>Two solutions, both within their bound. More.</p>"}
+    out = _fold([{"t": "heading", "level": 2, "k": "h"}, {"t": "para", "k": "plot"}, {"t": "para", "k": "p"}], 2,
+                lambda bs: "".join(html_of[b["k"]] for b in bs))
+    assert '<span class="sec-gist" dir="auto">Two solutions, both within their bound.</span>' in out
+
+
 def test_a_whole_tab_keeps_its_grid(st, tmp_path):
     """RP5: a tab of 2 by 2 in the report is 2 by 2 on the page, with its column sizes; one plot (or a one-column tab)
     is a plot per row as before."""

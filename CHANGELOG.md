@@ -11,6 +11,12 @@
 - **A new example: one simulation in five files, three scenarios** (Help ▸ Examples ▸ *one simulation in five files*):
   the 6-DOF, the sensors, the navigation, the guidance and the control each in its own file at its own rate, for a
   nominal, a gusty and a faulty flight - opened together, each scenario is offered as one recording.
+- **The ready report *Flight end to end*** (was *End to end*): under its title, what the recording is - the files it
+  was joined from and its span; then in the order an engineer reads a flight: the trajectory (the track, the states
+  along it), the 6-DOF, the sensors, the navigation, the guidance, the control and what follows them, the final table,
+  and how each stage was checked last. Every section and sub-section folds (*Open all* / *Close all*); a folded
+  section shows its own first sentence - no longer the same line about the platform's limits in every one (said once
+  now), nor a plot's title.
 - **The command line joins them too:** `signalviewer-cli report --auto sim_6dof.csv sim_nav.csv ... --out report.html`
   joins files that are one recording by itself (says so on stderr); with a folder as `--out`, such files get one report
   together. `--group none` keeps each file alone.

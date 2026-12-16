@@ -22,6 +22,7 @@ REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "r
           "rpReadyRuns", "rpReadyRunsHint", "rpReadyLab", "rpReadyLabHint", "rpReadySweeps", "rpReadySweepsHint",
           "rpReadyCombined", "rpReadyCombinedHint", "rpTitleCompare", "rpHNotes", "rpHReproduce", "rpReproduce",
           "rpTitleLab", "rpLabQ", "rpLabQText", "rpHLabAnswer", "rpLabAnswerText", "rpTitleChain", "rpIntroChain",
+          "rpFlightOne", "rpFlightJoined", "rpFlightSpan", "rpFlightSecs", "rpFlightMins", "rpHTrajectory", "rpHTrack", "rpHStates", "rpChainChecked",
           "rpChainMethod", "rpChainFidelity", "rpChainIdentify", "rpHMarked", "rpMarkedHint", "rpIntroSweeps",
           "rpIntroCombined", "rpHSweeps")
 STAGE = re.compile(r'\b(gncStage_[a-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
