@@ -365,4 +365,8 @@ export const en = {
   upgFolder_missing: "The folder does not exist",
   upgFolder_unreachable: "The folder was not reachable (last tried {when})",
   upgFolder_empty: "No Signal Viewer package in this folder",
+  // UPp: an install this user cannot update (its folder is not writable)
+  upgAdmin_installer: "Signal Viewer is installed for all users, so it cannot update itself. Run the new Setup yourself as administrator (right-click it, Run as administrator):",
+  upgAdmin_portable: "Signal Viewer cannot write to its own folder, so it cannot update itself. Extract the new version by hand into a folder you can write to, or ask the computer's administrator:",
+  upgAdminCopy: "Copy where it is",
 };

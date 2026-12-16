@@ -1059,7 +1059,10 @@ export interface ComparedRecording { runs: string[]; align: CompareAlign; shift:
 export type InstallKind = "windows-x64-installer" | "windows-x64-portable" | "linux-x64-portable" | "macos-arm64-portable" | "pip" | "source" | "unknown";
 export type UpdatesMode = "folder" | "folder+online" | "off";
 export interface UpdateOffer { version: string; source: "folder" | "online"; file: string; size: number | null;
-  required: boolean; notes: string | null; pipCommand: string | null; skipped: boolean }
+  required: boolean; notes: string | null; pipCommand: string | null; skipped: boolean;
+  /** UPp: this install cannot update itself (its folder is not writable - an install for all users): the notice says
+   *  what to do instead of Update now; `adminPath` is the file to run by hand (the folder's copy) or the release page */
+  needsAdmin?: boolean; adminPath?: string | null }
 export interface UpdateMessage { ok: boolean; version: string; from: string; kind: InstallKind; message: string; log: string | null; at: number }
 export interface UpdatesState { kind: InstallKind; version: string; settings: { mode: UpdatesMode; folder: string };
   asked: boolean; suggestedFolder: string | null; onlineAllowed: boolean; onlineReason: "" | "offlineForced" | "offlineOnly";

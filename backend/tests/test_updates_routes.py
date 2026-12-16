@@ -353,3 +353,41 @@ def test_an_earlier_download_is_used_again_when_its_sha256_matches(online, monke
     n = len([c for c in online.calls if c.endswith(".zip")])
     assert wait_job(client.post("/api/updates/fetch", json={"version": "1.59.0"}).json()["id"])["state"] == "done"
     assert len([c for c in online.calls if c.endswith(".zip")]) == n           # not downloaded again
+
+
+# ------------------------------------------------------------------ UPp: an install that cannot update itself
+
+def test_an_install_for_all_users_says_so_at_the_offer(tmp_path, monkeypatch):
+    import app.update_helper as uh
+    monkeypatch.setenv("SV_UPDATES_KIND", "windows-x64-installer")
+    monkeypatch.setattr(updates, "_pretended", lambda: False)
+    appd = tmp_path / "Program Files" / "Signal Viewer"
+    appd.mkdir(parents=True)
+    monkeypatch.setattr(updates, "app_dir", lambda kind=None: str(appd))
+    monkeypatch.setattr(uh, "writable", lambda folder: False)
+    monkeypatch.setattr(updates, "_needs_admin", None)
+    d = tmp_path / "share"
+    d.mkdir()
+    setup = d / "SignalViewer-Setup-1.60.0.exe"
+    setup.write_bytes(b"MZ" + b"\0" * 100)
+    client.post("/api/updates/settings", json={"folder": str(d)})
+    updates._work_out_admin()                  # the background thread's work (the first state's, the automatic check's)
+    o = auto_check()["offer"]
+    assert o["version"] == "1.60.0" and o["needsAdmin"] is True and o["adminPath"] == str(setup)
+    assert client.get("/api/updates/state").json()["offer"]["needsAdmin"] is True
+    r = client.post("/api/updates/fetch", json={"version": "1.60.0"})          # the safety net stays
+    assert r.status_code == 409 and "administrator" in r.json()["detail"]
+
+
+def test_a_writable_install_offers_update_now(tmp_path, monkeypatch):
+    monkeypatch.setattr(updates, "_needs_admin", None)
+    updates._work_out_admin()
+    assert updates._needs_admin is False                         # SV_UPDATES_KIND pretends: its folder says nothing
+    d = share(tmp_path)
+    client.post("/api/updates/settings", json={"folder": str(d)})
+    o = auto_check()["offer"]
+    assert o["needsAdmin"] is False and o["adminPath"] is None
+    monkeypatch.setenv("SV_UPDATES_NEEDS_ADMIN", "1")
+    assert updates.needs_admin_now() is True
+    monkeypatch.setenv("SV_UPDATES_KIND", "pip")
+    assert updates.needs_admin_now() is False                    # pip / source never update themselves

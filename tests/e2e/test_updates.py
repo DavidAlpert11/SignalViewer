@@ -301,6 +301,19 @@ def test_update_now_fetches_then_asks_about_unsaved_work(answered):
     pg.wait_for_selector(".upg-notice .upg-done[data-dry-run='1']", timeout=20000)
 
 
+def test_an_install_for_all_users_says_what_to_do_at_the_offer(tmp_path, browser):
+    """UPp: an install this user cannot update (Program Files) says so in the notice - run the new Setup as
+    administrator, where it is - instead of Update now (SV_UPDATES_NEEDS_ADMIN pretends the folder is not writable)."""
+    folder = _folder(tmp_path, SETUP)
+    files = {".signalviewer/ui_settings.json": json.dumps({"updatesMode": "folder", "updatesFolder": folder, "updatesAsked": True})}
+    for pg in _start(tmp_path, browser, home_files=files, **_env(folder, SV_UPDATES_NEEDS_ADMIN="1")):
+        notice = pg.locator(f".upg-notice[data-version='{NEW}']")
+        notice.wait_for(timeout=25000)
+        assert "administrator" in notice.locator(".upg-admin").inner_text()
+        assert notice.locator(".upg-admin-path").inner_text().strip() == os.path.join(folder, SETUP)
+        assert notice.locator(".upg-now").count() == 0 and notice.locator(".upg-later").count() == 1
+
+
 def test_a_required_online_version_has_no_later_and_no_skip(tmp_path, browser):
     pkg = tmp_path / "rel"
     pkg.mkdir()

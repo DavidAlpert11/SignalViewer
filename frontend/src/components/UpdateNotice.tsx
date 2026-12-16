@@ -13,6 +13,7 @@ export default function UpdateNotice() {
   const t = useT();
   const n = useApp((s) => s.upgNotice);
   const cur = useApp((s) => s.upgVersion);
+  const kind = useApp((s) => s.upgState?.kind);
   const [copied, setCopied] = useState(false);
   if (!n) return null;
   if (n.step === "message") {
@@ -46,6 +47,10 @@ export default function UpdateNotice() {
         {b.pip && <div className="upg-pip"><p className="hint">{t("upgPip")}</p>
           <code dir="ltr" className="upg-pip-cmd">{o.pipCommand}</code>
           <button className="btn sm outline upg-pip-copy" onClick={async () => { setCopied(await copyText(o.pipCommand ?? "")); }}>{t(copied ? "upgCopied" : "upgCopy")}</button></div>}
+        {/* UPp: an install this user cannot update - what to do, and where the new file is (no Update now) */}
+        {b.admin && <div className="upg-admin"><p className="hint">{t(kind === "windows-x64-installer" ? "upgAdmin_installer" : "upgAdmin_portable")}</p>
+          {o.adminPath && <code dir="ltr" className="upg-admin-path">{o.adminPath}</code>}
+          {o.adminPath && <button className="btn sm outline upg-admin-copy" onClick={async () => { setCopied(await copyText(o.adminPath ?? "")); }}>{t(copied ? "upgCopied" : "upgAdminCopy")}</button>}</div>}
         <div className="upg-buttons">
           {o.notes && <button className="linklike upg-whats-new" onClick={() => { void whatsNew(); }}>{t("upgWhatsNew")}</button>}
           <span className="upg-gap" />

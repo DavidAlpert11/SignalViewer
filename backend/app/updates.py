@@ -73,6 +73,7 @@ _suggested_known = False
 _suggest_started = False
 _flock = threading.Lock()                       # only around starting the folder thread, never while it works
 _fdone: Optional[threading.Event] = None        # set when the folder thread (at most one alive) has finished
+_needs_admin: Optional[bool] = None             # the app's folder is not writable (worked out in the background)
 _gen = 0                                        # counts changes of mode / folder: a scan for an older one is dropped
 
 
@@ -444,6 +445,7 @@ def _after_start() -> None:
     """The background work of the first state call: wait for a just-finished update's message, remove the previous
     version's folder and the old downloads."""
     try:
+        _work_out_admin()
         _wait_for_message()
         if install_kind() in ("windows-x64-portable", "linux-x64-portable", "macos-arm64-portable"):
             cleanup_old()
@@ -467,7 +469,13 @@ def _public(o: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     if not o:
         return None
     keys = ("version", "source", "file", "size", "required", "notes", "pipCommand", "skipped")
-    return {k: o.get(k) for k in keys}
+    out = {k: o.get(k) for k in keys}
+    admin = bool(_needs_admin) and not o.get("pipCommand")      # one read of a global (callers may hold _lock)
+    # UPp: an install this user cannot update (for all users, in Program Files) says so at the offer, with the file
+    # to run by hand: the folder's copy, or the release page online
+    out["needsAdmin"] = admin
+    out["adminPath"] = (o.get("path") or o.get("notes") or None) if admin else None
+    return out
 
 
 def state() -> Dict[str, Any]:
@@ -767,6 +775,7 @@ def _auto_scan() -> None:
     wait = _STARTED + _delay() - time.monotonic()
     if wait > 0:
         time.sleep(wait)                # the start itself has no extra disk or network work
+    _work_out_admin()
     if _gate() is None:
         _scan(False)
 
@@ -876,14 +885,53 @@ def _pretended() -> bool:
     return bool(os.environ.get("SV_UPDATES_KIND", "").strip())
 
 
+def _update_target(kind: str) -> str:
+    """The folder the update writes to: the installer's own folder; a portable folder's parent (.new / .old beside it)."""
+    d = app_dir(kind)
+    return d if kind == "windows-x64-installer" else os.path.dirname(d.rstrip("\\/"))
+
+
+def _cannot_write(kind: str) -> bool:
+    import app.update_helper as update_helper
+    target = _update_target(kind)
+    return os.path.isdir(target) and not update_helper.writable(target)
+
+
+def needs_admin_now() -> bool:
+    """Can this install NOT update itself (its folder is not writable for this user)? Writes a probe file into the
+    app's folder: only from a background thread (the first state's cleanup, the automatic check), never on a request.
+    SV_UPDATES_NEEDS_ADMIN=1 pretends it (tests)."""
+    kind = install_kind()
+    if kind not in NAMES:
+        return False
+    if os.environ.get("SV_UPDATES_NEEDS_ADMIN", "").strip() == "1":
+        return True
+    return not _pretended() and _cannot_write(kind)
+
+
+def _work_out_admin() -> None:
+    global _needs_admin
+    if _needs_admin is not None:
+        return
+    try:
+        v = needs_admin_now()
+    except Exception:                   # unknown: the check at Update now still says it
+        log.warning("whether the app's folder is writable could not be found", exc_info=True)
+        v = False
+    with _lock:
+        _needs_admin = v
+    if v:
+        log.info("the app's folder is not writable for this user: an update is offered to be run by hand")
+
+
 def _check_writable(kind: str, o: Dict[str, Any]) -> None:
     """Before anything is copied: an app folder this user cannot write to (an install for all users in Program Files)
-    cannot be updated by the app - said now, with what to do, rather than after the copy."""
+    cannot be updated by the app - said now, with what to do, rather than after the copy (the offer says it already
+    when needsAdmin was worked out; this stays the safety net)."""
     if kind not in NAMES or _pretended():
         return
     import app.update_helper as update_helper
-    d = app_dir(kind)
-    target = d if kind == "windows-x64-installer" else os.path.dirname(d.rstrip("\\/"))
+    target = _update_target(kind)
     if os.path.isdir(target) and not update_helper.writable(target):
         where = o.get("path") or (o.get("notes") or "the release page")
         raise UpdatesError(update_helper.cannot_write_message(kind, target, where))

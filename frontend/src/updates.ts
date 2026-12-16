@@ -26,10 +26,12 @@ export type UpgNotice =
   | { step: "error"; offer: UpdateOffer; error: string }
   | { step: "message"; message: UpdateMessage };
 
-/** The notice's buttons for an offer: a required version has no Later and no Skip; pip has no download (its command). */
-export function offerButtons(o: UpdateOffer): { now: boolean; later: boolean; skip: boolean; pip: boolean } {
+/** The notice's buttons for an offer: a required version has no Later and no Skip; pip has no download (its command);
+ *  an install this user cannot update (needsAdmin) has no Update now - it says what to do, with the file's place. */
+export function offerButtons(o: UpdateOffer): { now: boolean; later: boolean; skip: boolean; pip: boolean; admin: boolean } {
   const pip = !!o.pipCommand;
-  return { now: !pip, later: !o.required, skip: !o.required, pip };
+  const admin = !pip && !!o.needsAdmin;
+  return { now: !pip && !admin, later: !o.required, skip: !o.required, pip, admin };
 }
 
 /** The words of a manual check that found nothing: the latest version, checking off, or no source answered. */

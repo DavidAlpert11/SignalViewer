@@ -43,13 +43,17 @@ beforeEach(() => {
 
 describe("the notice's buttons", () => {
   test("a version: Update now, Later, Skip", () => {
-    expect(U.offerButtons(offer())).toEqual({ now: true, later: true, skip: true, pip: false });
+    expect(U.offerButtons(offer())).toEqual({ now: true, later: true, skip: true, pip: false, admin: false });
   });
   test("a required version: no Later, no Skip", () => {
-    expect(U.offerButtons(offer({ required: true }))).toEqual({ now: true, later: false, skip: false, pip: false });
+    expect(U.offerButtons(offer({ required: true }))).toEqual({ now: true, later: false, skip: false, pip: false, admin: false });
   });
   test("pip: the command instead of Update now", () => {
-    expect(U.offerButtons(offer({ pipCommand: "pip install -U signalviewer" }))).toEqual({ now: false, later: true, skip: true, pip: true });
+    expect(U.offerButtons(offer({ pipCommand: "pip install -U signalviewer" }))).toEqual({ now: false, later: true, skip: true, pip: true, admin: false });
+  });
+  test("an install this user cannot update: what to do instead of Update now (UPp)", () => {
+    expect(U.offerButtons(offer({ needsAdmin: true, adminPath: "\\\\lab\\updates\\SignalViewer-Setup-1.58.0.exe" })))
+      .toEqual({ now: false, later: true, skip: true, pip: false, admin: true });
   });
 });
 
