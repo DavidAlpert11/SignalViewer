@@ -75,9 +75,7 @@ def test_lag_motor3_to_roll_and_show_aligned(pg):
     assert S(pg, "s.ws.tabs[0].plots[0].signals.some(x => x.sig.endsWith('/Motor3'))")
 
 
-def test_by_default_every_signal_of_the_events_file_and_the_other_run_beside_it(pg):
-    """Without choosing a scope: all of heavy_payload's signals (Wind is not on any plot), only
-    that file in the list, and under each the same signal in the light run - Roll did not change there."""
+def _both_runs_around_the_error(pg):
     open_files(pg, "heavy_payload.csv", "light_payload.csv")
     pg.locator(".sig").filter(has=pg.get_by_text("Roll", exact=True)).first.click()
     pg.locator(".sig").filter(has=pg.get_by_text("Roll", exact=True)).nth(1).click()
@@ -86,14 +84,58 @@ def test_by_default_every_signal_of_the_events_file_and_the_other_run_beside_it(
     span_action(pg, "What changed?")
     pg.wait_for_selector(".wc-chead")
     _all_open(pg)
-    assert pg.input_value(".wc-scope") == "file" and "heavy_payload" in pg.locator(".wc-scope option").first.inner_text()
-    names = [n.strip() for n in pg.locator(".wc-row .wc-name").all_inner_texts()]
+
+
+def test_by_default_every_signal_of_the_events_recording_and_no_other_rows(pg):
+    """MR7: without choosing anything - all of heavy_payload's signals (Wind is not on any plot), only that recording,
+    named in the header; no row of the light run (it is its own recording: never mixed into the ranking)."""
+    _both_runs_around_the_error(pg)
+    assert pg.input_value(".wc-scope") == "file"
+    rec = pg.locator(".wc-rec option:checked").inner_text()
+    assert "heavy_payload" in rec and "(the event is here)" in rec
+    heavy = S(pg, "s.runs.find(r => r.name === 'heavy_payload.csv').id")
+    assert pg.get_attribute(".wc-header", "data-rec") == heavy
+    n = S(pg, "s.runs.find(r => r.name === 'heavy_payload.csv').signals.length")
+    assert pg.inner_text(".wc-header").startswith(f"{n} signals of ")
+    names = [x.strip() for x in pg.locator(".wc-row .wc-name").all_inner_texts()]
     assert names[0] == "Wind" and names.index("Motor3") < names.index("Roll") and len(names) == len(set(names))
-    pg.wait_for_selector(".wc-other")
+    assert all(k.startswith(heavy + "/") for k in S(pg, "Object.keys(s.changeMarks || {})"))
+    assert pg.locator(".wc-cmpcol").count() == 0 and pg.locator(".wc-other").count() == 0
+
+
+def test_compare_with_the_other_run_its_own_column_lined_up_and_remembered(pg):
+    """MR7: Compare with B - the same analysis on the light run against its own usual level, as its own column: Roll did
+    not change there, the gusts are in both. The ranking stays heavy's alone; the header says what was compared; the
+    choice is kept for the next span while the section stays open, and forgotten when it closes."""
+    _both_runs_around_the_error(pg)
+    before = [x.strip() for x in pg.locator(".wc-row .wc-name").all_inner_texts()]
+    light = S(pg, "s.runs.find(r => r.name === 'light_payload.csv').id")
+    pg.select_option(".wc-cmp", light)
+    pg.wait_for_selector(".wc-cmpcol")
+    assert "compared with" in pg.inner_text(".wc-header") and "from the start" in pg.inner_text(".wc-header")
+    assert pg.get_attribute(".wc-header", "data-cmp") == light
+    assert [x.strip() for x in pg.locator(".wc-row .wc-name").all_inner_texts()] == before        # not mixed in
     roll = pg.locator(".wc-row").filter(has=pg.locator(".wc-name", has_text="Roll")).first
-    assert "light_payload" in roll.locator(".wc-other").inner_text() and roll.locator(".wc-other.same").count() == 1
+    assert roll.locator(".wc-cmpcol").get_attribute("data-status") == "same"
     wind = pg.locator(".wc-row").filter(has=pg.locator(".wc-name", has_text="Wind")).first
-    assert wind.locator(".wc-other.same").count() == 0                     # the gusts are in both runs
+    assert wind.locator(".wc-cmpcol").get_attribute("data-status") == "changed"   # the gusts are in both runs
+    # from a state's start: the Mode both have
+    pg.select_option(".wc-lineup", "state")
+    pg.wait_for_selector(".wc-state")
+    assert pg.input_value(".wc-state") == "Mode"
+    pg.wait_for_function("/from the start of/.test(document.querySelector('.wc-header').textContent)")
+    # a second span keeps the comparison; closing forgets it
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 62.5, t2: 63.5 } })")
+    pg.click(".inv-wc-new")
+    pg.wait_for_function("window.__sv.state().whatChanged.a === 62.5")
+    pg.wait_for_function(f"document.querySelector('.wc-cmp') && document.querySelector('.wc-cmp').value === '{light}'")
+    assert pg.input_value(".wc-lineup") == "state"
+    pg.locator(".wc-head .iconbtn").click()
+    pg.wait_for_function("window.__sv.state().whatChanged === null")
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 38.46, t2: 39.24 } })")
+    span_action(pg, "What changed?")
+    pg.wait_for_selector(".wc-chead")
+    assert pg.input_value(".wc-cmp") == "" and pg.locator(".wc-cmpcol").count() == 0
 
 
 def test_find_similar_takes_the_signal_that_changed_not_the_active_plots(pg):
@@ -313,3 +355,48 @@ def test_the_counts_add_up_and_the_first_change_has_its_time(pg):
     bars = int(pg.locator(".wc-onsets").get_attribute("data-rows"))
     if bars < n["changed"]:
         assert "the event's own signal" in pg.inner_text(".wc-onsets-event")
+
+
+def _split_flight(pg):
+    """heavy_payload as one flight in two files of one folder: the attitude and the motors (the same clock)."""
+    import csv
+    with open(os.path.join(DEMO, "heavy_payload.csv"), newline="") as f:
+        rows = list(csv.reader(f))
+    head = rows[0]
+    parts = {"flight7_att.csv": ["Time", "Mode", "Alt", "DesRoll", "Roll", "Pitch"],
+             "flight7_motors.csv": ["Time", "Motor1", "Motor2", "Motor3", "Motor4", "Vibe_Z", "Wind", "Battery_V", "Payload_kg"]}
+    for name, cols in parts.items():
+        idx = [head.index(c) for c in cols]
+        with open(os.path.join(pg.env["data"], name), "w", newline="") as f:
+            csv.writer(f).writerows([[r[i] for i in idx] for r in rows])
+
+
+def test_two_files_of_one_flight_are_offered_to_join_then_one_ranking(pg):
+    """MR7 + section 4: the attitude file alone gives a partial answer (Wind is in the other file) - the section says
+    the two look like one flight and offers Join; joined, one ranking of the whole flight, Wind first and Roll in it."""
+    _split_flight(pg)
+    open_files(pg, "flight7_att.csv", "flight7_motors.csv")
+    pg.locator(".sig").filter(has=pg.get_by_text("Roll", exact=True)).first.click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 38.46, t2: 39.24, active: 1 } })")
+    span_action(pg, "What changed?")
+    pg.wait_for_selector(".wc-header")
+    att = S(pg, "s.runs.find(r => r.name === 'flight7_att.csv').id")
+    assert pg.get_attribute(".wc-header", "data-rec") == att
+    pg.wait_for_selector(".wc-join", timeout=20000)
+    assert "flight7_motors" in pg.inner_text(".wc-join")
+    _all_open(pg)
+    assert "Wind" not in [x.strip() for x in pg.locator(".wc-row .wc-name").all_inner_texts()]
+    pg.click(".wc-join-btn")
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'group')", timeout=30000)
+    gid = S(pg, "s.runs.find(r => r.format === 'group').id")
+    pg.wait_for_function(f"document.querySelector('.wc-header') && document.querySelector('.wc-header').dataset.rec === '{gid}'", timeout=30000)
+    assert pg.locator(".wc-join").count() == 0
+    n = S(pg, f"s.runs.find(r => r.id === '{gid}').signals.length")
+    assert n == 13 and pg.inner_text(".wc-header").startswith("13 signals of ")
+    pg.wait_for_selector(".wc-chead")
+    _all_open(pg)
+    names = [x.strip() for x in pg.locator(".wc-row .wc-name").all_inner_texts()]
+    assert names[0] == "Wind" and "Roll" in names and names.index("Motor3") < names.index("Roll")
+    assert len(names) == len(set(names))                                               # one ranking, each signal once
+    assert all(k.startswith(gid + "/") for k in S(pg, "Object.keys(s.changeMarks || {})"))
