@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app import updates
-from app.common import fail
+from app.common import fail, reveal_folder
 from app.jobs import jobs
 
 router = APIRouter()
@@ -24,6 +24,10 @@ class CheckReq(BaseModel):
 
 class VersionReq(BaseModel):
     version: str
+
+
+class PathReq(BaseModel):
+    path: str
 
 
 @router.get("/api/updates/state")
@@ -76,3 +80,31 @@ def updates_skip(req: VersionReq):
 def updates_dismiss_message():
     updates.dismiss_message()
     return {"ok": True}
+
+
+# UPl (additive): Try again, a pending update's Cancel, and Open folder for the files the notice names
+
+
+@router.post("/api/updates/retry")
+def updates_retry(req: VersionReq):
+    """A failed or pending update's kept package becomes the offer again (the page then runs Update now with it)."""
+    try:
+        return {"offer": updates.prepare_retry(req.version)}
+    except updates.UpdatesError as e:
+        fail(409, str(e))
+
+
+@router.post("/api/updates/pending/cancel")
+def updates_pending_cancel():
+    updates.cancel_pending()
+    return updates.state()
+
+
+@router.post("/api/updates/reveal")
+def updates_reveal(req: PathReq):
+    try:
+        folder = updates.reveal_target(req.path)
+    except updates.UpdatesError as e:
+        fail(400, str(e))
+    reveal_folder(folder)
+    return {"folder": folder}

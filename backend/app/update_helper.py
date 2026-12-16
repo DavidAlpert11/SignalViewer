@@ -4,17 +4,24 @@ start (`--result`, an UpdateMessage).
 
 `launch(...)` runs inside the app (updates' apply): it starts the helper detached, from outside the app's folder where
 that folder would be locked, and returns; the app then closes the way it closes today.
+- The portable kinds: the app has already extracted the package to `<app>.new` (updates' fetch, `--extracted`; the
+  helper still extracts `--package` itself when it is given no folder). A folder in use (another user runs the same
+  portable folder, a file is held open) is tried again for a short time; then everything is put back, the old version
+  starts, and the update waits in `pending.json` to be installed at the next start (`apply_pending_at_start` in
+  app/updates.py; at most MAX_TRIES tries, one per start).
 - Windows portable: this file, copied as `sv_update_helper.py`, runs with copies of `runtime\\`'s top-level files
-  (a DLL or .pyd loaded from the app's folder would lock it, and the folder must be renamed).
+  (a DLL or .pyd loaded from the app's folder would lock it, and the folder must be renamed) - the new package's
+  runtime when it is extracted (a folder built by `build.bat portable` has none of its own).
 - Linux / macOS portable: `<app>/SignalViewer update-helper ...` (run.py). POSIX renames a folder with a running program
-  in it; everything is imported (and the package extracted) before the first rename.
-- Windows installer: a generated PowerShell script (update.ps1) runs the new Setup silently over the folder; Setup
-  itself replaces SignalViewer.exe. Setup does not put back files it replaced when it fails: the script then starts
-  whatever is in the folder again and reports the failure (the user runs the new Setup by hand).
+  in it; everything is imported before the first rename.
+- Windows installer: a generated PowerShell script (update.ps1) copies the app's folder to `<app>.old`, runs the new
+  Setup silently over the folder (elevated through Windows' own approval prompt when the folder is not writable for
+  this user, `/ALLUSERS` for an install for all users), checks that the new version runs, and puts the copy back when
+  Setup fails or the new version does not run. The app removes `<app>.old` at its next good start.
 
 The helper itself (`main`, the command line of the contract):
   python update_helper.py --pid N --kind K --package P --app-dir D --restart-cmd '<JSON list>' --version V
-                          --from-version V0 --result <...>/last-update.json --log <...>/update.log
+                          --from-version V0 --result <...>/last-update.json --log <...>/update.log [--extracted DIR]
 Standard library only at import time (py7zr is imported only to read a .7z): the Windows copy runs with no site-packages.
 """
 import argparse
@@ -34,8 +41,14 @@ INSTALLER_KIND = "windows-x64-installer"
 WAIT_PID = 120.0            # how long the app may take to close
 LOCK_NAME = "starting.lock"  # app/instance.py: a start that is still starting
 LOCK_STALE = 30.0           # instance.WAIT: a lock older than this was left by a start that crashed
-RENAME_WAIT = 30.0          # Windows: a file still open in the folder (antivirus, an Explorer window) - try again
+RENAME_WAIT = 15.0          # Windows: a file still open in the folder (antivirus, an Explorer window) - try again
+                            # for this long, then the update waits for the next start (SV_UPDATE_RENAME_WAIT)
 PROBE = 8.0                 # the restarted app must not stop with an error within this time (SV_UPDATE_PROBE)
+PENDING_NAME = "pending.json"   # beside last-update.json: an update that waits for its folder to be free
+MAX_TRIES = 3               # automatic tries of a pending update (one per start); then Settings ▸ Updates says so
+TRIED_ENV = "SV_UPDATE_PENDING_TRIED"   # the start after a pending try: no second automatic try in it
+# Inno Setup's uninstall key (installer/SignalViewer.iss AppId): under HKLM for an install for all users, HKCU for one user
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{7B6E4C3A-5F2D-4C8B-9A61-3E0D2F5B8C71}_is1"
 
 
 class UpdateError(Exception):
@@ -69,13 +82,16 @@ def _clean_env() -> Dict[str, str]:
             env.pop(var, None)
     for k in [k for k in env if k.startswith("_PYI_") or k == "_MEIPASS2"]:
         env.pop(k)
+    env.pop(TRIED_ENV, None)            # set only for the one start right after a pending try (below)
     return env
 
 
-def _start_detached(cmd: List[str], cwd: str) -> "subprocess.Popen[bytes]":
+def _start_detached(cmd: List[str], cwd: str, extra_env: Optional[Dict[str, str]] = None) -> "subprocess.Popen[bytes]":
     """Start a program that outlives this process (and has no console). Never with the working folder inside the
     app's folder: on Windows that would lock it."""
-    kw: dict = {"cwd": cwd, "env": _clean_env(), "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
+    env = _clean_env()
+    env.update(extra_env or {})
+    kw: dict = {"cwd": cwd, "env": env, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
                 "stderr": subprocess.DEVNULL, "close_fds": True}
     if os.name == "nt":
         # a console program (PowerShell, python.exe) gets a console of its own without a window - not the app's,
@@ -89,13 +105,49 @@ def _start_detached(cmd: List[str], cwd: str) -> "subprocess.Popen[bytes]":
 
 
 def cannot_write_message(kind: str, target: str, package: str) -> str:
-    """Why the app cannot update itself in `target`, with what to do. The installer kind there is an install for all
-    users (Program Files): only an administrator can replace it, and the app never asks for those rights itself."""
-    if kind == INSTALLER_KIND:
-        return (f"Signal Viewer is installed for all users ({target}), so updating it needs administrator rights. "
-                f"Run the new Setup yourself as administrator (right-click it, Run as administrator): {package}")
+    """Why a portable copy cannot update itself in `target`, with what to do (the installer kind asks Windows for an
+    administrator's approval instead, see update.ps1)."""
     return (f"Signal Viewer cannot write to {target}, so it cannot update itself there. Extract the new version by "
             f"hand into a folder you can write to ({package}), or ask the computer's administrator.")
+
+
+def _uninstall_locations() -> Dict[str, str]:
+    """Where Inno Setup's uninstall key says the app is installed: {"all": path, "user": path} (Windows only)."""
+    out: Dict[str, str] = {}
+    if sys.platform != "win32":
+        return out
+    import winreg
+    for scope, hive, views in (("user", winreg.HKEY_CURRENT_USER, (0,)),
+                               ("all", winreg.HKEY_LOCAL_MACHINE, (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY))):
+        for view in views:
+            try:
+                with winreg.OpenKey(hive, UNINSTALL_KEY, 0, winreg.KEY_READ | view) as k:
+                    out[scope] = str(winreg.QueryValueEx(k, "Inno Setup: App Path")[0])
+                    break
+            except OSError:
+                continue
+    return out
+
+
+def installer_scope(app_dir: str) -> str:
+    """"all" for an install for all users (Setup then runs with /ALLUSERS), "user" for one user (/CURRENTUSER): from
+    the uninstall key that names this folder (HKLM or HKCU); without one, a folder in Program Files is for all users."""
+    norm = lambda p: os.path.normcase(os.path.abspath(p)).rstrip("\\/")      # noqa: E731
+    here = norm(app_dir)
+    locs = _uninstall_locations()
+    for scope in ("user", "all"):
+        if scope in locs and norm(locs[scope]) == here:
+            return scope
+    pf = [os.environ.get(v) for v in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)")]
+    return "all" if any(p and here.startswith(norm(p) + os.sep) for p in pf) else "user"
+
+
+def needs_elevation(app_dir: str) -> bool:
+    """The installer kind: Setup writes the folder and the backup beside it (<app>.old) - not writable for this user
+    means Windows must approve an administrator's rights (SV_UPDATES_NEEDS_ADMIN=1 pretends it, for tests)."""
+    if os.environ.get("SV_UPDATES_NEEDS_ADMIN", "").strip() == "1":
+        return True
+    return not (writable(app_dir) and writable(os.path.dirname(os.path.abspath(app_dir).rstrip("\\/"))))
 
 
 def writable(folder: str) -> bool:
@@ -115,27 +167,56 @@ def _writable(folder: str) -> bool:
 
 
 def helper_args(kind: str, package: str, app_dir: str, pid: int, restart_cmd: List[str], version: str,
-                from_version: str, result: str, log: str) -> List[str]:
-    """The helper's command line (the contract's, in its order)."""
+                from_version: str, result: str, log: str, extracted: Optional[str] = None) -> List[str]:
+    """The helper's command line (the contract's, in its order; `--extracted` only when the app extracted it)."""
     return ["--pid", str(pid), "--kind", kind, "--package", package, "--app-dir", app_dir,
             "--restart-cmd", json.dumps(restart_cmd), "--version", version, "--from-version", from_version,
-            "--result", result, "--log", log]
+            "--result", result, "--log", log] + (["--extracted", extracted] if extracted else [])
+
+
+# ---------------------------------------------------------------------------------------------- a pending update
+def pending_path(updates: str) -> str:
+    return os.path.join(updates, PENDING_NAME)
+
+
+def read_pending(updates: str) -> Optional[dict]:
+    """The update that waits for its folder to be free (written by the helper), or None."""
+    try:
+        with open(pending_path(updates), encoding="utf-8") as f:
+            p = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(p, dict) or not all(isinstance(p.get(k), str) and p.get(k) for k in ("version", "kind", "appDir")):
+        return None
+    try:
+        p["tries"] = max(0, int(p.get("tries") or 0))
+    except (TypeError, ValueError):
+        p["tries"] = 0
+    return p
+
+
+def clear_pending(updates: str) -> None:
+    try:
+        os.remove(pending_path(updates))
+    except OSError:
+        pass
 
 
 def launch(kind: str, package: str, app_dir: str, pid: int, restart_cmd: List[str], version: str,
-           from_version: str) -> None:
-    """Start the helper that updates `app_dir` from `package` once process `pid` has ended, and return at once.
-    Raises UpdateError (its text for the user) when the update cannot start; nothing was changed then."""
+           from_version: str, *, extracted: Optional[str] = None) -> None:
+    """Start the helper that updates `app_dir` from `package` (or the folder the app already extracted it to) once
+    process `pid` has ended, and return at once. Raises UpdateError (its text for the user) when the update cannot
+    start; nothing was changed then."""
     if kind not in PORTABLE_KINDS + (INSTALLER_KIND,):
         raise UpdateError(f"This kind of install ({kind}) cannot update itself. Install the new version by hand.")
     package, app_dir = os.path.abspath(package), os.path.abspath(app_dir).rstrip("\\/")
-    if not os.path.isfile(package):
+    extracted = os.path.abspath(extracted) if extracted and os.path.isdir(extracted) else None
+    if not os.path.isfile(package) and not extracted:
         raise UpdateError(f"The update file is missing ({package}). Check for updates again.")
     if not os.path.isdir(app_dir):
         raise UpdateError(f"The app's folder was not found ({app_dir}). Install the new version by hand.")
-    target = app_dir if kind == INSTALLER_KIND else os.path.dirname(app_dir)
-    if not _writable(target):
-        raise UpdateError(cannot_write_message(kind, target, package))
+    if kind != INSTALLER_KIND and not _writable(os.path.dirname(app_dir)):
+        raise UpdateError(cannot_write_message(kind, os.path.dirname(app_dir), package))
     if not restart_cmd:
         raise UpdateError("Internal error: no command to start the app again. Install the new version by hand.")
     home = _home()
@@ -149,9 +230,9 @@ def launch(kind: str, package: str, app_dir: str, pid: int, restart_cmd: List[st
         os.makedirs(os.path.dirname(log), exist_ok=True)
         if os.path.exists(result):
             os.remove(result)         # an old message must not stand for this update
-        args = helper_args(kind, package, app_dir, pid, restart_cmd, version, from_version, result, log)
+        args = helper_args(kind, package, app_dir, pid, restart_cmd, version, from_version, result, log, extracted)
         if kind == "windows-x64-portable":
-            cmd = _windows_portable_helper(app_dir, helper) + args
+            cmd = _windows_portable_helper(app_dir, helper, extracted) + args
         elif kind == INSTALLER_KIND:
             cmd = _installer_script(helper, kind, package, app_dir, pid, restart_cmd, version, from_version, result, log)
         elif getattr(sys, "frozen", False):
@@ -164,48 +245,127 @@ def launch(kind: str, package: str, app_dir: str, pid: int, restart_cmd: List[st
                           "the new version by hand.") from e
 
 
-def _windows_portable_helper(app_dir: str, helper: str) -> List[str]:
-    """Copies of runtime\\'s top-level files (python, its DLLs, .pyd, the standard library zip, ._pth) and of this file."""
-    runtime = os.path.join(app_dir, "runtime")
-    names = [n for n in os.listdir(runtime) if os.path.isfile(os.path.join(runtime, n))]
-    if "pythonw.exe" not in names:
-        raise UpdateError(f"The app's Python was not found in {runtime}. Install the new version by hand.")
-    for n in names:
-        shutil.copy2(os.path.join(runtime, n), os.path.join(helper, n))
+def _windows_portable_helper(app_dir: str, helper: str, extracted: Optional[str] = None) -> List[str]:
+    """Copies of runtime\\'s top-level files (python, its DLLs, .pyd, the standard library zip, ._pth) and of this file:
+    the new package's when it is extracted (a folder built by `build.bat portable` is a PyInstaller folder without a
+    runtime of its own, and its update_helper is inside the bundle, not a file)."""
+    runtime = next((r for r in ([os.path.join(extracted, "runtime")] if extracted else []) + [os.path.join(app_dir, "runtime")]
+                    if os.path.isfile(os.path.join(r, "pythonw.exe"))), None)
+    if runtime is None:
+        raise UpdateError(f"The app's Python was not found in {os.path.join(app_dir, 'runtime')}. Install the new version by hand.")
+    for n in os.listdir(runtime):
+        if os.path.isfile(os.path.join(runtime, n)):
+            shutil.copy2(os.path.join(runtime, n), os.path.join(helper, n))
     script = os.path.join(helper, "sv_update_helper.py")
-    shutil.copy2(os.path.abspath(__file__), script)
+    src = os.path.abspath(__file__)
+    if not os.path.isfile(src) and extracted:
+        src = os.path.join(extracted, "app", "backend", "app", "update_helper.py")
+    shutil.copy2(src, script)
     return [os.path.join(helper, "pythonw.exe"), script]
 
 
 # The installer kind: Setup replaces SignalViewer.exe and the folder it runs from, so nothing of the app can run here.
-# Values come as one JSON (no quoting of paths in PowerShell). A failed Setup does not put back the files it replaced:
-# the script starts the app again and reports the failure with the Setup log.
+# Values come as one JSON (no quoting of paths in PowerShell). The script runs as the user; only the install itself
+# (backup, Setup, the check, a restore) runs elevated when the folder needs it (-Phase install / restore, started with
+# -Verb RunAs: Windows' own approval prompt) - the app is always started again as the user, never elevated.
 _PS1 = r"""# Signal Viewer update (UP6) - generated by app/update_helper.py; safe to delete
+param([string]$Phase = 'main')
 $ErrorActionPreference = 'Stop'
 $cfg = @'
 __CFG__
 '@ | ConvertFrom-Json
+$utf8 = New-Object Text.UTF8Encoding $false
 function Log($m) {
   try { Add-Content -LiteralPath $cfg.log -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $m) -Encoding UTF8 } catch {}
 }
-function Result($ok, $msg) {
+function Result($ok, $msg, $path) {
   $o = [ordered]@{ ok = $ok; version = $cfg.version; from = $cfg.from; kind = $cfg.kind; message = $msg; log = $cfg.log;
-                   at = [double]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000 }
-  [IO.File]::WriteAllText($cfg.result, ($o | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false))
+                   at = [double]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000; path = $path }
+  [IO.File]::WriteAllText($cfg.result, ($o | ConvertTo-Json -Compress), $utf8)
 }
+function PhaseOut($o) { [IO.File]::WriteAllText($cfg.phaseFile, ($o | ConvertTo-Json -Compress), $utf8) }
 function Restart() {
   $exe = $cfg.restart[0]
   $rest = @($cfg.restart | Select-Object -Skip 1 | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
   Log ('starting ' + ($cfg.restart -join ' '))
-  if ($rest.Count) { Start-Process -FilePath $exe -ArgumentList $rest -WorkingDirectory $cfg.appDir }
-  else { Start-Process -FilePath $exe -WorkingDirectory $cfg.appDir }
+  if ($rest.Count) { $p = Start-Process -FilePath $exe -ArgumentList $rest -WorkingDirectory $cfg.appDir -PassThru }
+  else { $p = Start-Process -FilePath $exe -WorkingDirectory $cfg.appDir -PassThru }
+  $null = $p.Handle          # keeps the exit code readable
+  return $p
+}
+# item 3: a copy of the folder before Setup touches it - Inno Setup does not put back files it replaced when it fails
+function Backup() {
+  if (Test-Path -LiteralPath $cfg.backup) { Remove-Item -LiteralPath $cfg.backup -Recurse -Force }
+  Log ('copying ' + $cfg.appDir + ' to ' + $cfg.backup)
+  Copy-Item -LiteralPath $cfg.appDir -Destination $cfg.backup -Recurse -Force
+}
+function RestoreBackup() {
+  if (-not (Test-Path -LiteralPath $cfg.backup)) { Log 'no copy to put back'; return $false }
+  Log ('putting ' + $cfg.backup + ' back as ' + $cfg.appDir)
+  try {
+    if (Test-Path -LiteralPath $cfg.appDir) { Remove-Item -LiteralPath $cfg.appDir -Recurse -Force }
+    Rename-Item -LiteralPath $cfg.backup -NewName (Split-Path -Leaf $cfg.appDir)
+  } catch {
+    Log ('the folder could not be replaced whole (' + $_ + '): copying the old files over it')
+    Copy-Item -Path (Join-Path $cfg.backup '*') -Destination $cfg.appDir -Recurse -Force
+  }
+  return $true
+}
+# the new version runs: its command line reports its version and stops (no window, nothing started)
+function Probe() {
+  $p = Start-Process -FilePath $cfg.restart[0] -ArgumentList @('cli', '--version') -WorkingDirectory $cfg.appDir -WindowStyle Hidden -PassThru
+  $null = $p.Handle
+  if (-not $p.WaitForExit(__CHECK_MS__)) { try { $p.Kill() } catch {}; return -1 }
+  return $p.ExitCode
+}
+function Install() {
+  $out = [ordered]@{ code = $null; probe = $null; restored = $false; error = '' }
+  $ran = $false
+  try {
+    Backup
+    $scope = if ($cfg.allUsers) { '/ALLUSERS' } else { '/CURRENTUSER' }
+    $argsLine = '/VERYSILENT /SUPPRESSMSGBOXES ' + $scope + ' /NORESTART /DIR="' + $cfg.appDir + '" /LOG="' + $cfg.setupLog + '"'
+    Log ('running ' + $cfg.package + ' ' + $argsLine)
+    $ran = $true
+    $s = Start-Process -FilePath $cfg.package -ArgumentList $argsLine -Wait -PassThru
+    $out.code = $s.ExitCode
+    Log ('Setup ended with code ' + $out.code)
+    if ($out.code -eq 0) { $out.probe = Probe; Log ('the new version answered its check with code ' + $out.probe) }
+    if ($out.code -ne 0 -or $out.probe -ne 0) { $out.restored = RestoreBackup }
+    elseif ($cfg.elevate) {
+      # only an administrator can remove the copy in a folder like Program Files: the app at its next start cannot
+      Remove-Item -LiteralPath $cfg.backup -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  } catch {
+    $out.error = '' + $_
+    Log ('the install failed: ' + $_)
+    if ($ran) { try { $out.restored = RestoreBackup } catch { Log ('putting the old version back failed: ' + $_) } }
+    else { Remove-Item -LiteralPath $cfg.backup -Recurse -Force -ErrorAction SilentlyContinue; $out.restored = $true }
+  }
+  return $out
+}
+$script:declined = $false
+function Elevated($what) {
+  if (Test-Path -LiteralPath $cfg.phaseFile) { Remove-Item -LiteralPath $cfg.phaseFile -Force }
+  $a = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $cfg.script + '" -Phase ' + $what
+  Log ('asking Windows for an administrator''s approval (' + $what + ')')
+  try { $p = Start-Process -FilePath $cfg.ps -ArgumentList $a -Verb RunAs -WindowStyle Hidden -Wait -PassThru }
+  catch { $script:declined = $true; throw }
+  if (-not (Test-Path -LiteralPath $cfg.phaseFile)) { throw ('the administrator step ended without a result (code ' + $p.ExitCode + ')') }
+  return (Get-Content -LiteralPath $cfg.phaseFile -Raw -Encoding UTF8 | ConvertFrom-Json)
+}
+if ($Phase -eq 'install') { PhaseOut (Install); exit 0 }
+if ($Phase -eq 'restore') {
+  $ok = $false
+  try { $ok = RestoreBackup } catch { Log ('putting the old version back failed: ' + $_) }
+  PhaseOut ([ordered]@{ restored = $ok }); exit 0
 }
 try {
-  Log ('update ' + $cfg.from + ' -> ' + $cfg.version + ' (' + $cfg.kind + ') of ' + $cfg.appDir + ' from ' + $cfg.package)
+  Log ('update ' + $cfg.from + ' -> ' + $cfg.version + ' (' + $cfg.kind + ', ' + $(if ($cfg.allUsers) { 'all users' } else { 'this user' }) + ') of ' + $cfg.appDir + ' from ' + $cfg.package)
   $p = Get-Process -Id $cfg.pid -ErrorAction SilentlyContinue
   if ($p -and -not $p.WaitForExit(__WAIT_MS__)) {
     Log 'the app did not close'
-    Result $false ('Signal Viewer did not close, so version ' + $cfg.version + ' was not installed. Close every Signal Viewer window and choose Update now again.')
+    Result $false ('Signal Viewer did not close, so version ' + $cfg.version + ' was not installed. Close every Signal Viewer window and choose Update now again.') $null
     exit 1
   }
   # the app's worker processes (the same exe) end a moment after it; and a start that is still starting
@@ -217,47 +377,87 @@ try {
     if (-not $left.Count -and -not $busy) { break }
     Start-Sleep -Milliseconds 500
   }
-  $argsLine = '/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART /DIR="' + $cfg.appDir + '" /LOG="' + $cfg.setupLog + '"'
-  Log ('running ' + $cfg.package + ' ' + $argsLine)
-  $s = Start-Process -FilePath $cfg.package -ArgumentList $argsLine -Wait -PassThru
-  $code = $s.ExitCode
-  Log ('Setup ended with code ' + $code)
-  Restart
-  if ($code -eq 0) {
-    Result $true ('Signal Viewer was updated to version ' + $cfg.version + '.')
-  } else {
-    Result $false ('The update to version ' + $cfg.version + ' could not be installed (Setup code ' + $code + '). Version ' + $cfg.from + ' was started again. Run ' + $cfg.package + ' by hand, or see the log: ' + $cfg.setupLog)
+  if ($cfg.elevate) {
+    try { $r = Elevated 'install' }
+    catch {
+      Log ('no administrator approval: ' + $_)
+      if (-not $script:declined) { throw }
+      Restart | Out-Null
+      Result $false ('Windows did not get an administrator''s approval, so version ' + $cfg.version + ' was not installed. Version ' + $cfg.from + ' was started again. Choose Update now and approve it, or run the new Setup yourself as administrator (right-click it, Run as administrator).') $cfg.package
+      exit 1
+    }
+  } else { $r = Install }
+  $why = ''
+  if ($r.error) { $why = $r.error }
+  elseif ($r.code -ne 0) { $why = 'Setup ended with code ' + $r.code }
+  elseif ($r.probe -ne 0) { $why = 'the new version did not run (code ' + $r.probe + ')' }
+  else {
+    $n = Restart
+    if ($n.WaitForExit(__PROBE_MS__) -and $n.ExitCode -ne 0) {
+      $why = 'the new version stopped at once with code ' + $n.ExitCode
+      Log $why
+      if ($cfg.elevate) { $r = Elevated 'restore' } else { $r = [ordered]@{ restored = (RestoreBackup) } }
+    }
   }
+  if (-not $why) {
+    Result $true ('Signal Viewer was updated to version ' + $cfg.version + '.') $null
+    exit 0
+  }
+  Restart | Out-Null
+  if ($r.restored) {
+    Result $false ('The update to version ' + $cfg.version + ' could not be installed (' + $why + '). Version ' + $cfg.from + ' was put back and started again. Try again later, or run the new Setup by hand; the Setup log: ' + $cfg.setupLog) $cfg.package
+  } else {
+    Result $false ('The update to version ' + $cfg.version + ' could not be installed (' + $why + '), and version ' + $cfg.from + ' could not be put back. Run the new Setup by hand to repair it; the Setup log: ' + $cfg.setupLog) $cfg.package
+  }
+  exit 1
 } catch {
   Log ('failed: ' + $_)
-  try { Restart } catch { Log ('could not start the app: ' + $_) }
-  Result $false ('The update to version ' + $cfg.version + ' failed (' + $_ + '). Version ' + $cfg.from + ' was started again. See the log: ' + $cfg.log)
+  try { Restart | Out-Null } catch { Log ('could not start the app: ' + $_) }
+  Result $false ('The update to version ' + $cfg.version + ' failed (' + $_ + '). Version ' + $cfg.from + ' was started again. See the log: ' + $cfg.log) $cfg.package
 }
 """
+
+CHECK_WAIT = 120.0          # the installer kind: the new version's `cli --version` must end within this time
 
 
 def installer_script(cfg: dict) -> str:
     return (_PS1.replace("__CFG__", json.dumps(cfg)).replace("__WAIT_MS__", str(int(WAIT_PID * 1000)))
-            .replace("__LOCK_STALE__", str(int(LOCK_STALE))))
+            .replace("__LOCK_STALE__", str(int(LOCK_STALE))).replace("__CHECK_MS__", str(int(CHECK_WAIT * 1000)))
+            .replace("__PROBE_MS__", str(int(PROBE * 1000))))
+
+
+def _powershell() -> str:
+    ps = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    return ps if os.path.isfile(ps) else "powershell.exe"
 
 
 def _installer_script(helper: str, kind: str, package: str, app_dir: str, pid: int, restart_cmd: List[str],
                       version: str, from_version: str, result: str, log: str) -> List[str]:
+    script = os.path.join(helper, "update.ps1")
+    ps = _powershell()
     cfg = {"pid": pid, "kind": kind, "package": package, "appDir": app_dir, "restart": restart_cmd,
            "version": version, "from": from_version, "result": result, "log": log,
            "lock": os.path.join(os.path.dirname(os.path.dirname(result)), LOCK_NAME),
-           "setupLog": os.path.join(os.path.dirname(log), "update-setup.log")}
-    script = os.path.join(helper, "update.ps1")
+           "setupLog": os.path.join(os.path.dirname(log), "update-setup.log"),
+           "backup": app_dir + ".old", "allUsers": installer_scope(app_dir) == "all",
+           "elevate": needs_elevation(app_dir), "script": script, "ps": ps,
+           "phaseFile": os.path.join(helper, "phase.json")}
     with open(script, "w", encoding="utf-8-sig") as f:     # a BOM: Windows PowerShell 5 reads a file without one as ANSI
         f.write(installer_script(cfg))
-    ps = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-    return [ps if os.path.isfile(ps) else "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-            "-WindowStyle", "Hidden", "-File", script]
+    return [ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script]
 
 
 # ---------------------------------------------------------------------------------------------- the helper
 class _Fail(Exception):
     """A failure whose text is already for the user."""
+
+
+class _InUse(_Fail):
+    """The app's folder could not be renamed for RENAME_WAIT seconds: someone uses it (another Windows user runs the
+    same portable folder, a program holds a file open). Not a failure for the user: the update waits (pending.json)."""
+
+
+PackageError = _Fail        # the app's fetch: a package that does not extract
 
 
 def _pid_alive(pid: int) -> bool:
@@ -291,7 +491,9 @@ def _pid_alive(pid: int) -> bool:
         return True
 
 
-def _retry(what: Callable[[], None], wait: float = RENAME_WAIT) -> None:
+def _retry(what: Callable[[], None], wait: Optional[float] = None) -> None:
+    if wait is None:
+        wait = float(os.environ.get("SV_UPDATE_RENAME_WAIT", RENAME_WAIT))
     deadline = time.time() + wait
     while True:
         try:
@@ -308,21 +510,38 @@ def _rmtree(path: str) -> None:
         shutil.rmtree(_lp(path), ignore_errors=True)
 
 
-def _extract(package: str, dest: str) -> None:
-    """The package into `dest`: its single top folder (SignalViewer/) becomes `dest`."""
+def extract(package: str, dest: str, progress: Optional[Callable[[float], None]] = None) -> None:
+    """The package into `dest`: its single top folder (SignalViewer/) becomes `dest` (extracted to `dest.part` first,
+    so a `dest` that exists is complete). `progress(fraction)` after each file; the app's fetch passes its job's report
+    (it raises when the user stops: a .7z is then stopped after its stream ends - py7zr reports from its own thread)."""
     stage = dest + ".part"
     _rmtree(stage)
     _rmtree(dest)
     os.makedirs(_lp(stage))
     low = package.lower()
+    try:
+        _extract_into(package, low, stage, progress)
+    except BaseException:
+        _rmtree(stage)
+        raise
+    top = os.listdir(_lp(stage))
+    root = os.path.join(stage, top[0]) if len(top) == 1 and os.path.isdir(_lp(os.path.join(stage, top[0]))) else stage
+    os.rename(_lp(root), _lp(dest))
+    _rmtree(stage)
+
+
+def _extract_into(package: str, low: str, stage: str, progress: Optional[Callable[[float], None]]) -> None:
     if low.endswith(".zip"):
         try:
             with zipfile.ZipFile(package) as z:
-                for info in z.infolist():
+                infos = z.infolist()
+                for i, info in enumerate(infos):
                     out = z.extract(info, _lp(stage))
                     mode = (info.external_attr >> 16) & 0o777
                     if os.name != "nt" and mode and not info.is_dir():
                         os.chmod(out, mode)
+                    if progress:
+                        progress((i + 1) / len(infos))
         except (zipfile.BadZipFile, EOFError, ValueError) as e:
             raise _Fail(f"the update file is damaged ({e})") from e
     elif low.endswith(".7z"):
@@ -330,19 +549,60 @@ def _extract(package: str, dest: str) -> None:
             import py7zr
         except ImportError as e:
             raise _Fail("this app cannot read a .7z update (use the .zip package)") from e
+        cb = None
         try:
             with py7zr.SevenZipFile(package, mode="r") as z:
-                z.extractall(path=_lp(stage))
+                if progress is None:
+                    z.extractall(path=_lp(stage))
+                else:
+                    cb = _progress_7z(len(z.getnames()), progress)
+                    z.extractall(path=_lp(stage), callback=cb)
         except OSError:
             raise
         except Exception as e:      # Bad7zFile, CrcError, a broken stream (lzma / zstd errors) ...
             raise _Fail(f"the update file is damaged ({e.__class__.__name__}: {e})") from e
+        if cb is not None and cb.stopped is not None:
+            raise cb.stopped
     else:
         raise _Fail(f"not a package this app can install ({os.path.basename(package)})")
-    top = os.listdir(_lp(stage))
-    root = os.path.join(stage, top[0]) if len(top) == 1 and os.path.isdir(_lp(os.path.join(stage, top[0]))) else stage
-    os.rename(_lp(root), _lp(dest))
-    _rmtree(stage)
+
+
+def _progress_7z(total: int, progress: Callable[[float], None]):
+    """py7zr's callback (its class is imported only with py7zr). It never raises in py7zr's reporter thread (its queue
+    would then wait for ever): a stop is kept in `stopped` and raised once the extraction has ended."""
+    from py7zr.callbacks import ExtractCallback
+
+    class Progress(ExtractCallback):
+        def __init__(self) -> None:
+            self.done = 0
+            self.stopped: Optional[BaseException] = None
+
+        def report_start_preparation(self) -> None:
+            pass
+
+        def report_start(self, processing_file_path, processing_bytes) -> None:
+            pass
+
+        def report_update(self, decompressed_bytes) -> None:
+            pass
+
+        def report_warning(self, message) -> None:
+            pass
+
+        def report_postprocess(self) -> None:
+            pass
+
+        def report_end(self, processing_file_path, wrote_bytes) -> None:
+            self.done += 1
+            if self.stopped is None:
+                try:
+                    progress(min(1.0, self.done / max(1, total)))
+                except BaseException as e:
+                    self.stopped = e
+    return Progress()
+
+
+_extract = extract          # the helper's own name for it
 
 
 class _Update:
@@ -350,7 +610,11 @@ class _Update:
         self.a = a
         self.app = os.path.abspath(a.app_dir).rstrip("\\/")
         self.new, self.old = self.app + ".new", self.app + ".old"
+        self.extracted = bool(a.extracted) and os.path.isdir(_lp(a.extracted))
+        if self.extracted:                  # the app extracted the package already (normally to <app>.new)
+            self.new = os.path.abspath(a.extracted).rstrip("\\/")
         self.restart: List[str] = json.loads(a.restart_cmd)
+        self.updates = os.path.dirname(os.path.abspath(a.result))
 
     def say(self, msg: str) -> None:
         try:
@@ -360,9 +624,11 @@ class _Update:
         except OSError:
             pass
 
-    def result(self, ok: bool, message: str) -> None:
+    def result(self, ok: bool, message: str, pending: bool = False) -> None:
         msg = {"ok": ok, "version": self.a.version, "from": self.a.from_version, "kind": self.a.kind,
                "message": message, "log": os.path.abspath(self.a.log), "at": time.time()}
+        if pending:
+            msg["pending"] = True
         os.makedirs(os.path.dirname(os.path.abspath(self.a.result)), exist_ok=True)
         tmp = self.a.result + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -370,10 +636,37 @@ class _Update:
         os.replace(tmp, self.a.result)
         self.say(f"result: ok={ok} - {message}")
 
-    def start(self) -> "subprocess.Popen[bytes]":
+    def start(self, extra_env: Optional[Dict[str, str]] = None) -> "subprocess.Popen[bytes]":
         self.say("starting " + " ".join(self.restart))
         cwd = self.app if os.path.isdir(self.app) else os.path.dirname(self.app)
-        return _start_detached(self.restart, cwd)
+        return _start_detached(self.restart, cwd, extra_env)
+
+    def keep_pending(self, why: str) -> int:
+        """The folder is in use: the update waits for the next start (counted; MAX_TRIES automatic tries in all)."""
+        a = self.a
+        prev = read_pending(self.updates)
+        tries = (prev["tries"] if prev and prev["version"] == a.version else 0) + 1
+        rec = {"version": a.version, "from": a.from_version, "kind": a.kind, "package": os.path.abspath(a.package),
+               "appDir": self.app, "extracted": self.new if os.path.isdir(_lp(self.new)) else None,
+               "tries": tries, "error": why, "at": time.time()}
+        tmp = pending_path(self.updates) + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(rec, f)
+            os.replace(tmp, pending_path(self.updates))
+        except OSError as e:
+            self.say(f"the pending update could not be written: {e}")
+        self.say(f"waiting: try {tries} of {MAX_TRIES} - {why}")
+        try:
+            self.start({TRIED_ENV: "1"})        # this start makes no second try of its own
+        except OSError as e:
+            self.say(f"could not start the old version: {e}")
+        msg = ("The update will be installed the next time Signal Viewer starts and nobody else is using this folder."
+               if tries < MAX_TRIES else
+               f"The update to version {a.version} was tried {tries} times while the folder was in use ({why}). Close "
+               "Signal Viewer everywhere it runs from this folder, then choose Try again in Settings ▸ Updates.")
+        self.result(False, msg, pending=True)
+        return 1
 
     def wait_closed(self) -> bool:
         deadline = time.time() + WAIT_PID
@@ -411,8 +704,11 @@ class _Update:
             return 1
         swapped = lab_moved = False
         try:
-            self.say(f"extracting to {self.new}")
-            _extract(a.package, self.new)
+            if self.extracted:
+                self.say(f"using {self.new}, extracted by the app")
+            else:
+                self.say(f"extracting to {self.new}")
+                _extract(a.package, self.new)
             missing = [t for t in self.targets(self.new) if not os.path.isfile(_lp(t))]
             if missing:
                 raise _Fail("the update file does not hold a complete Signal Viewer (" +
@@ -428,8 +724,7 @@ class _Update:
             try:
                 _retry(lambda: os.rename(_lp(self.app), _lp(self.old)))
             except OSError as e:
-                raise _Fail(f"the app's folder is in use ({e.strerror or e}) - close any window or program that "
-                            "uses it and try again") from e
+                raise _InUse(f"the app's folder is in use ({e.strerror or e})") from e
             swapped = True
             lab = os.path.join(self.old, "lab")
             if os.path.isdir(_lp(lab)):             # the lab folder the user put beside the app (prefs._beside_app)
@@ -445,9 +740,13 @@ class _Update:
                 time.sleep(0.2)
             if proc.poll() not in (None, 0):
                 raise _Fail(f"version {a.version} stopped at once with code {proc.returncode}")
+        except _InUse as e:
+            self.rollback(swapped, lab_moved, keep_new=True)
+            return self.keep_pending(str(e))
         except Exception as e:
             why = str(e) if isinstance(e, _Fail) else f"{e.__class__.__name__}: {e}"
             self.say("failed: " + why + ("" if isinstance(e, _Fail) else "\n" + traceback.format_exc()))
+            clear_pending(self.updates)         # not the folder in use: no automatic try at the next start
             restored = self.rollback(swapped, lab_moved)
             if restored:
                 try:
@@ -459,10 +758,11 @@ class _Update:
                          f"Signal Viewer could not be put back in {self.app}: reinstall it. ") +
                         f"Details: {os.path.abspath(a.log)}")
             return 1
+        clear_pending(self.updates)
         self.result(True, f"Signal Viewer was updated to version {a.version}.")
         return 0
 
-    def rollback(self, swapped: bool, lab_moved: bool) -> bool:
+    def rollback(self, swapped: bool, lab_moved: bool, keep_new: bool = False) -> bool:
         """Put the old folder back. True when the app's folder is the old version again."""
         try:
             if swapped:
@@ -474,7 +774,8 @@ class _Update:
                         if os.path.isdir(_lp(lab)):
                             os.rename(_lp(lab), _lp(os.path.join(self.old, "lab")))
                     _retry(lambda: os.rename(_lp(self.old), _lp(self.app)))
-            _rmtree(self.new)
+            if not keep_new:                    # a pending update keeps its extracted folder for the next try
+                _rmtree(self.new)
             _rmtree(self.new + ".part")
             self.say("the old folder is back")
             return os.path.isdir(_lp(self.app))
@@ -494,6 +795,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--from-version", required=True)
     ap.add_argument("--result", required=True)
     ap.add_argument("--log", required=True)
+    ap.add_argument("--extracted", default=None, help="the package as the app extracted it (used instead of --package)")
     a = ap.parse_args(argv)
     try:
         if not isinstance(json.loads(a.restart_cmd), list):

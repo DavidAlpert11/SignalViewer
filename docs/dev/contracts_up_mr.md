@@ -137,6 +137,37 @@ it. It keeps `D/lab` (move it into the new folder). **`.old` cleanup is W1's job
 in a thread, remove `<app_dir>.old` when it exists and `last-update.json` says `ok` for this version. `state.message` shows
 that file until it is dismissed.
 
+**UPl - no limitations left (owner, 2026-12-16; all additive, old pages and old helpers keep working):**
+- Kinds: `InstallKind` gains `"windows-x64-onefile"` (`build.bat onefile`: frozen Windows, `sys._MEIPASS` outside the exe's
+  folder). A frozen Windows folder without `unins000.exe` (`build.bat portable`) is `"windows-x64-portable"` (`app_dir` =
+  the exe's folder; it updates from the Windows portable package - the helper runs from the extracted package's runtime).
+  `"windows-x64-onefile"` and `"unknown"` are *manual* kinds: they check (onefile / unknown on Windows: the Setup, then the
+  portable package; unknown elsewhere: this system's `.7z`; `latest.json`: that key), fetch, and apply answers
+  `{ok: true, closing: "none", dryRun: false, manual: {path, folder}}` (the fetched local file) - also a portable copy
+  whose parent folder is not writable. `noUpdatesReason` is now only `""|"env"|"source"`.
+- Windows portable file name: `.zip` **or** `.7z` (the `.zip` first at one version). fetch extracts a portable package
+  to `<app_dir>.new` as its last phase (`phase: "extract"`); apply passes it to `launch(..., extracted=DIR)` (keyword
+  only) and the helper gets `--extracted DIR` (it still extracts `--package` without one). `<app_dir>.new` not used by a
+  pending update is removed at the next start.
+- A folder in use (the rename of `D` fails for `RENAME_WAIT` s, `SV_UPDATE_RENAME_WAIT`): `D` stays, the old version
+  starts with `SV_UPDATE_PENDING_TRIED=1`, the helper writes `~/.signalviewer/updates/pending.json` = `{version, from,
+  kind, package, appDir, extracted, tries, error, at}` and `--result` with `pending: true`. run.py's start (no files
+  given, no `SV_UPDATE_PENDING_TRIED`, this user's app not running, tries < 3) calls `updates.apply_pending_at_start()`,
+  which launches the helper and ends the process. Success or another failure removes `pending.json`.
+- The installer kind's `update.ps1`: `/ALLUSERS` when the uninstall key is under HKLM (or the folder is in Program Files),
+  else `/CURRENTUSER`; when `D` or its parent is not writable (`SV_UPDATES_NEEDS_ADMIN=1` pretends) the install step runs
+  elevated (`Start-Process -Verb RunAs`, `-Phase install|restore`); it copies `D` to `D.old`, runs Setup, runs the new
+  `SignalViewer.exe cli --version`, and puts `D.old` back on a non-zero code (or when the restarted app stops at once).
+  A declined approval: the old version starts, `--result` says so with `path` = the Setup. `needsAdmin` stays the flag
+  for the wording (installer: *Windows will ask for an administrator's approval*; portable: the manual install).
+- `UpdateMessage` gains `pending?: boolean`, `path?: string | null` (a file to run by hand), `canRetry?: boolean` (a
+  failed update whose package is kept). `UpdatesState` gains `pending?: {version, tries, maxTries, waiting, error, at} |
+  null`. Routes: `POST /api/updates/retry {version}` -> `{offer}` (the kept package as the offer; the page runs Update
+  now with it; the message and `pending.json` go), `POST /api/updates/pending/cancel` -> `UpdatesState`,
+  `POST /api/updates/reveal {path}` -> `{folder}` (only inside `~/.signalviewer/updates/` or the logs folder; the app's
+  one `common.reveal_folder`). Dismissing a failed message deletes its package; a newer version's package nobody
+  installed goes after 7 days (not a pending one's).
+
 **i18n:** area `app` (`i18n/app.ts`, `i18n/he/app.ts`), key prefix `upg` (`upd*` is taken).
 
 ## 2. The colour function (W4 builds; W5, W6, W7, W8 call)

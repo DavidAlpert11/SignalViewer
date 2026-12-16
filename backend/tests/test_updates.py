@@ -99,7 +99,7 @@ def test_versions_compare_as_numbers():
     ("windows-x64-installer", "SignalViewer-Setup-1.58.0.exe", "1.58.0"),
     ("windows-x64-installer", "signalviewer-setup-1.58.0.EXE", "1.58.0"),
     ("windows-x64-portable", "SignalViewer-1.58.0-Windows-x64-portable.zip", "1.58.0"),
-    ("windows-x64-portable", "SignalViewer-1.58.0-Windows-x64-portable.7z", None),       # .zip only (contract note 1)
+    ("windows-x64-portable", "SignalViewer-1.58.0-Windows-x64-portable.7z", "1.58.0"),   # UPl: the app extracts it
     ("windows-x64-portable", "SignalViewer-Setup-1.58.0.exe", None),
     ("linux-x64-portable", "SignalViewer-1.58.0-Linux-x64-portable.7z", "1.58.0"),
     ("linux-x64-portable", "SignalViewer-1.58.0-macOS-arm64-portable.7z", None),
@@ -107,7 +107,9 @@ def test_versions_compare_as_numbers():
     ("pip", "SignalViewer-Setup-1.60.1.exe", "1.60.1"),
     ("pip", "SignalViewer-1.60.1-Linux-x64-portable.7z", "1.60.1"),
     ("source", "SignalViewer-Setup-1.58.0.exe", None),
-    ("unknown", "SignalViewer-Setup-1.58.0.exe", None),
+    ("windows-x64-onefile", "SignalViewer-Setup-1.58.0.exe", "1.58.0"),         # UPl: offered, installed by hand
+    ("windows-x64-onefile", "SignalViewer-1.58.0-Windows-x64-portable.7z", "1.58.0"),
+    ("windows-x64-onefile", "SignalViewer-1.58.0-Linux-x64-portable.7z", None),
     ("windows-x64-installer", "SignalViewer-Setup-1.58.exe", None),
     ("windows-x64-installer", "SignalViewer-Setup-1.58.0.exe.part", None),
 ])
@@ -125,7 +127,8 @@ def _tree(tmp_path, files):
 
 @pytest.mark.parametrize("frozen,platform,files,run_dir,kind", [
     (True, "win32", ["inst/SignalViewer.exe", "inst/unins000.exe"], "x", "windows-x64-installer"),
-    (True, "win32", ["inst/SignalViewer.exe"], "x", "unknown"),
+    # build.bat portable: a PyInstaller folder - updated from the Windows portable package (UPl)
+    (True, "win32", ["inst/SignalViewer.exe", "inst/_internal/base_library.zip"], "x", "windows-x64-portable"),
     (False, "win32", ["pkg/runtime/python.exe", "pkg/app/run.py"], "pkg/app", "windows-x64-portable"),
     (True, "linux", ["inst/SignalViewer"], "x", "linux-x64-portable"),
     (True, "darwin", ["inst/SignalViewer"], "x", "macos-arm64-portable"),
@@ -139,8 +142,9 @@ def test_install_kind(tmp_path, monkeypatch, frozen, platform, files, run_dir, k
     exe = "SignalViewer.exe" if platform == "win32" else "SignalViewer"
     monkeypatch.setattr(sys, "executable", str(tmp_path / "inst" / exe))
     monkeypatch.setattr(prefs, "_RUN_DIR", str(tmp_path / run_dir))
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "inst" / "_internal") if frozen else None, raising=False)
     assert updates._detect_kind() == kind
-    if kind == "windows-x64-portable":
+    if kind == "windows-x64-portable" and not frozen:
         assert updates.app_dir(kind) == str(tmp_path / "pkg")
     elif kind.endswith("-installer") or kind.endswith("-portable"):
         assert updates.app_dir(kind) == str(tmp_path / "inst")
@@ -148,6 +152,30 @@ def test_install_kind(tmp_path, monkeypatch, frozen, platform, files, run_dir, k
 
 def test_kind_env_overrides():
     assert updates.install_kind() == "windows-x64-portable"
+
+
+def test_a_one_file_exe_and_an_unknown_copy_still_check(tmp_path, monkeypatch):
+    """UPl item 5: build.bat onefile unpacks itself to a temporary folder - its own kind, checked like the rest; an
+    unknown copy looks for this system's package. Only a source checkout and SV_NO_UPDATES never check."""
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "dist" / "SignalViewer.exe"))
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "Temp" / "_MEI1234"), raising=False)
+    assert updates._detect_kind() == "windows-x64-onefile"
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert updates.manual_keys("unknown") == ["linux-x64-portable"]
+    assert updates.manual_keys("windows-x64-onefile") == ["windows-x64-installer", "windows-x64-portable"]
+    monkeypatch.setenv("SV_UPDATES_KIND", "windows-x64-onefile")
+    assert updates.no_updates_reason() == ""
+    d = tmp_path / "share"
+    d.mkdir()
+    (d / "SignalViewer-1.60.0-Windows-x64-portable.zip").write_bytes(zip_bytes())
+    (d / "SignalViewer-Setup-1.60.0.exe").write_bytes(b"MZ" + b"\0" * 64)
+    o, why = updates.scan_folder(str(d), "windows-x64-onefile", "1.57.0", 0)
+    assert why == "ok" and o["file"] == "SignalViewer-Setup-1.60.0.exe"           # the Setup first: it then updates itself
+    data = {"version": "1.60.0", "packages": {"windows-x64-installer": {"file": "SignalViewer-Setup-1.60.0.exe",
+                                                                          "sha256": "a" * 64, "size": 5}}}
+    assert updates.parse_latest(data, "windows-x64-onefile", "https://github.com/x/latest.json")["file"] == "SignalViewer-Setup-1.60.0.exe"
 
 
 # ------------------------------------------------------------------ the folder
@@ -344,9 +372,11 @@ def test_no_updates_env_and_kinds(tmp_path, monkeypatch):
     s = updates.state()
     assert s["noUpdates"] and s["noUpdatesReason"] == "env"
     monkeypatch.delenv("SV_NO_UPDATES")
-    for kind in ("source", "unknown"):
+    monkeypatch.setenv("SV_UPDATES_KIND", "source")
+    assert updates.check(manual=True)["offer"] is None and updates.state()["noUpdatesReason"] == "source"
+    for kind in ("unknown", "windows-x64-onefile"):                     # UPl: they check too (a manual install)
         monkeypatch.setenv("SV_UPDATES_KIND", kind)
-        assert updates.check(manual=True)["offer"] is None and updates.state()["noUpdatesReason"] == kind
+        assert updates.state()["noUpdates"] is False
 
 
 def test_mode_off(tmp_path):
@@ -593,27 +623,50 @@ def test_first_automatic_check_waits_after_the_start(tmp_path, monkeypatch, scan
     assert len(scans) == 1 and updates.check()["offer"]["version"] == "1.60.0"
 
 
-def test_an_app_folder_without_write_rights_is_said_before_the_copy(tmp_path, monkeypatch):
-    """An install for all users (Program Files): Update now says at once that it needs administrator rights and which
-    Setup to run - nothing is copied first."""
+def test_a_portable_folder_without_write_rights_fetches_for_a_manual_install(tmp_path, monkeypatch):
+    """UPl item 7: a portable copy in a folder this user cannot write to - Update now fetches the file (a real local
+    file, also from online) and apply names it, instead of starting anything; nothing is extracted beside the app."""
     import app.update_helper as uh
     _folder(tmp_path, "1.60.0")
     assert auto_check()["offer"]["version"] == "1.60.0"
     monkeypatch.setattr(updates, "_pretended", lambda: False)
     monkeypatch.setattr(uh, "writable", lambda d: False)
-    monkeypatch.setattr(updates, "app_dir", lambda kind=None: str(tmp_path / "app"))
-    (tmp_path / "app").mkdir()
-    with pytest.raises(updates.UpdatesError, match="cannot write to") as e:
-        updates.fetchable("1.60.0")
-    assert ZIP % "1.60.0" in str(e.value)
-    monkeypatch.setattr(uh, "writable", lambda d: True)
+    monkeypatch.setattr(updates, "app_dir", lambda kind=None: str(tmp_path / "pf" / "app"))
+    (tmp_path / "pf" / "app").mkdir(parents=True)
+    monkeypatch.setattr(updates, "_needs_admin", None)
     assert updates.fetchable("1.60.0")["version"] == "1.60.0"
+    assert updates._extract_to("windows-x64-portable") is None
+    r = updates.fetch("1.60.0", lambda f, ph="": None)
+    a = updates.apply("1.60.0")
+    assert a["manual"] == {"path": r["path"], "folder": os.path.dirname(r["path"])} and a["closing"] == "none"
+    assert r["path"].startswith(updates.updates_dir()) and not (tmp_path / "pf" / "app.new").exists()
 
 
-def test_the_installer_without_rights_asks_for_an_administrator():
+def test_the_installer_scope_and_elevation(tmp_path, monkeypatch):
+    """UPl item 1: an install for all users runs the new Setup with /ALLUSERS (its uninstall key is under HKLM, or it
+    is in Program Files), elevated through Windows' approval when its folder (or the backup beside it) is not
+    writable."""
     import app.update_helper as uh
-    m = uh.cannot_write_message("windows-x64-installer", r"C:\Program Files\Signal Viewer", r"\\lab\u\SignalViewer-Setup-1.60.0.exe")
-    assert "administrator" in m and "Run the new Setup yourself" in m and "SignalViewer-Setup-1.60.0.exe" in m
+    pf = tmp_path / "Program Files"
+    appd = pf / "Signal Viewer"
+    appd.mkdir(parents=True)
+    monkeypatch.setenv("ProgramFiles", str(pf))
+    monkeypatch.setattr(uh, "_uninstall_locations", lambda: {})
+    assert uh.installer_scope(str(appd)) == "all"
+    user = tmp_path / "Local" / "Programs" / "Signal Viewer"
+    user.mkdir(parents=True)
+    assert uh.installer_scope(str(user)) == "user"
+    monkeypatch.setattr(uh, "_uninstall_locations", lambda: {"all": str(user)})
+    assert uh.installer_scope(str(user)) == "all"                     # the HKLM key names it
+    monkeypatch.setattr(uh, "_uninstall_locations", lambda: {"user": str(appd), "all": str(tmp_path / "x")})
+    assert uh.installer_scope(str(appd) + os.sep) == "user"
+    monkeypatch.delenv("SV_UPDATES_NEEDS_ADMIN", raising=False)
+    assert uh.needs_elevation(str(user)) is False
+    monkeypatch.setattr(uh, "writable", lambda d: d != str(user.parent))   # the backup's folder is not writable
+    assert uh.needs_elevation(str(user)) is True
+    monkeypatch.setattr(uh, "writable", lambda d: True)
+    monkeypatch.setenv("SV_UPDATES_NEEDS_ADMIN", "1")
+    assert uh.needs_elevation(str(user)) is True
 
 
 def test_a_folder_changed_during_a_scan_drops_its_result(tmp_path, monkeypatch):
