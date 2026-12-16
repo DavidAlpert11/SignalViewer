@@ -828,6 +828,8 @@ def run_color(store, rid: str, k: int) -> str:
 
 
 def sig_line(sid: str, label: str, k: int, **kw) -> dict:
+    if "color" in kw:                                    # a colour given with a meaning: the colour rule keeps it (MR1)
+        kw.setdefault("colorSet", True)
     return {"id": sid, "label": label, "color": PALETTE[k % len(PALETTE)], "width": 1.5, "scale": 1, "offset": 0,
             "state": False, "tOffset": 0, **kw}
 

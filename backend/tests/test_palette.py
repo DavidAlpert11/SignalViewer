@@ -65,3 +65,11 @@ def test_a_ready_part_over_two_flights_draws_each_in_its_recordings_colour(tmp_p
     assert [x.get("style") for x in lines] == [None, None, "dot", "dot"]
     part.plot("one", [sig_line(f"{ids[0]}/Roll", "Roll", 0), sig_line(f"{ids[0]}/Pitch", "Pitch", 1)])
     assert [x["color"] for x in part.items[-1]["plots"][0]["signals"]] == list(palette.TRACE_COLORS[:2])
+
+
+def test_a_colour_with_a_meaning_stays():
+    recs = {"a": ("a", "#111111"), "b": ("b", "#222222")}
+    from app.reportparts_base import sig_line
+    lines = [sig_line("a/Roll", "A", 0, color="#ABCDEF"), sig_line("b/Roll", "B", 1)]
+    palette.color_by_recording(lines, lambda sid: recs.get(sid.split("/")[0]))
+    assert [x["color"] for x in lines] == ["#ABCDEF", "#222222"]

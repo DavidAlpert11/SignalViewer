@@ -30,7 +30,8 @@ def _key(sid: str) -> str:
 
 def color_by_recording(lines: List[dict], recording: Callable[[str], Optional[Tuple[str, str]]], styles: bool = True) -> bool:
     """MR2 on a plot the backend makes: when its lines (not states) come from two or more recordings, each takes its
-    recording's colour and a style by name; a style already given stays (a setpoint dashed, a limit dotted).
+    recording's colour and a style by name; a colour given with `colorSet` and a style already given stay (the runs
+    that differ in one colour, a setpoint dashed, a limit dotted).
     `recording(sid)` -> (recording id, its colour) or None (an inline series, a derived signal). `styles`: False for
     a plot that is not over time (the app draws the styles only there). True: recoloured."""
     recs: Dict[int, Tuple[str, str]] = {}
@@ -49,7 +50,7 @@ def color_by_recording(lines: List[dict], recording: Callable[[str], Optional[Tu
             names.append(n)
     for k, (_rid, col) in recs.items():
         s = lines[k]
-        if col:
+        if col and not s.get("colorSet"):            # a colour with a meaning (the different runs, a limit) stays
             s["color"] = col
         if styles and not s.get("style"):
             st = AUTO_STYLES[names.index(_key(str(s["id"]))) % len(AUTO_STYLES)]
