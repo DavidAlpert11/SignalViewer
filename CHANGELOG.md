@@ -2,6 +2,16 @@
 
 ## Next – unreleased
 
+- ***What changed?* looks at one recording at a time.** Choose which one (the one the event is in is marked); other
+  open files no longer add rows or change the ranking. The header says what was looked at (*240 signals of A*).
+- ***What changed?* ▸ Compare with.** The same analysis on another recording against its own usual level, as a column
+  beside each signal, lined up from the start, as aligned, or from a state's start (e.g. AUTO). When two open files
+  look like one flight, the panel offers *Join*.
+- ***On which recordings?* - one question for every automation.** With two or more recordings open, templates, Quick
+  look, Position on the map, the effort and spectrum tabs and the commanded / measured pairs ask on which recordings
+  and how: a tab for each (*Attitude · A*, *Attitude · B*) or together in one tab. Started from a file's menu, that
+  recording is preselected; the last answer is offered again. One recording open: nothing is asked, as before.
+
 - **The app finds a newer version by itself.** In a folder you choose (e.g. the lab's network share, where you only
   copy the release's file) and, if you allow it, online on GitHub. Nothing is downloaded or installed until you choose
   *Update now*.

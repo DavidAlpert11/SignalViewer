@@ -3237,6 +3237,7 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] UP2 (2026-12-16, W1) `app/routes/updates.py` (tests: `test_updates.py`, `test_updates_routes.py`, `fake_updates.py`; 67) - state, check, fetch with progress (copy or download), apply.
 - [ ] UP3 The first-start question and Settings ▸ Updates (+ Help / Ctrl+K *Check for updates*).
 - [ ] UP3b The version number clearly shown in the app itself (owner, 2026-12-16).
+- [ ] UP2b (owner, 2026-12-16: "the scan must be rare, even once; it must never slow the app; decide what to do when there is no share / folder") The check at most once in 24 h per user, only in a background thread with a hard time limit; no request touches the folder; an unreachable folder backs off (24 h, then weekly after three failures) and is said only in Settings ▸ Updates.
 - [ ] UP4 The notice at start (Update now / Later / Skip / required).
 - [ ] UP5 The helper for the portable kinds, with rollback; `build.yml` runs a real update on Windows, Linux and macOS.
 - [ ] UP6 The Windows installer: the `{src}` record, a silent upgrade over the running app.
@@ -3251,8 +3252,8 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [ ] MR4 Line width 2 and the dense-line fast path (measured).
 - [ ] MR5 Several state rows at once in both strips, numeric phases, a reason when refused.
 - [ ] MR6 Joining made visible (multi-select right-click, the chip, parts under it, the guide section).
-- [ ] MR7 *What changed?*: choose the recording, no other rows by default, *Compare with ▾*, the header, the *Join* hint.
-- [ ] MR8 *Which recordings?* for every automation.
+- [x] MR7 (2026-12-16, W6; `FirstChangeRequest` recording / compare / align / state, `svcore/firstchange.py` compare_shift / state_starts / compared_column; `test_whatchanged_compare.py`; no CLI / MCP equivalent exists) *What changed?*: choose the recording, no other rows by default, *Compare with ▾*, the header, the *Join* hint.
+- [x] MR8 (2026-12-16, W7; `whichRecordings.ts` askRecordings, `WhichRecordingsDialog.tsx`, `applyTemplate(..., { on })`; the template library keeps its own per-slot choice) *Which recordings?* for every automation.
 - [ ] MR9 ƒ in the legend: badge, the change's submenu, back to the original, derived edit / delete; the same items in the file list and the Inspector.
 - [ ] MR10 Quick operations for two / three+ signals and across recordings.
 - [ ] MR11 Docs (features, the guide en + he), the README's pictures; the whole e2e suite, `[ci]`, the Hebrew summary.
