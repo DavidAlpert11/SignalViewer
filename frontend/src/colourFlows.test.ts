@@ -55,6 +55,18 @@ describe("MRp: the colour rule on the flows a user meets", () => {
     expect(notices()).toBe(0);
   });
 
+  it("a line of a plot by recording moved into an empty plot: no notice for that plot (it never had a rule)", async () => {
+    actions.addSignals(["a/Roll", "b/Roll", "b/Pitch"]);
+    actions.addSignalToNewPlot("a/Yaw");
+    actions.removeSignal(plots()[1].id, "a/Yaw");
+    await flush();
+    useApp.setState({ toasts: [] });
+    actions.dropSignal(plots()[0].id, "b/Pitch", plots()[1].id, null, false);
+    await flush();
+    expect(notices()).toBe(0);
+    expect(look(1)).toEqual([["b/Pitch", TRACE_COLORS[1], null, null, null]]);
+  });
+
   it("closing the second recording of a plot: back to colour by signal", () => {
     actions.addSignals(["a/Roll", "a/Pitch", "b/Roll", "b/Pitch"]);
     expect(look(0).map((x) => x[1])).toEqual([A, A, B, B]);
