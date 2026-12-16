@@ -249,3 +249,107 @@ def test_old_folder_removed_after_a_good_update(tmp_path, monkeypatch):
     while old.exists() and time.time() - t0 < 5:
         time.sleep(0.05)
     assert not old.exists() and pkg.is_dir()
+
+
+# ------------------------------------------------------------------ UPp: old downloads are cleaned up
+
+def _fresh_updates_dir():
+    import shutil
+    shutil.rmtree(updates.updates_dir(), ignore_errors=True)
+    os.makedirs(updates.updates_dir())
+    return updates.updates_dir()
+
+
+def _put(path, data=b"x", age=0.0):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+    if age:
+        t = time.time() - age
+        os.utime(path, (t, t))
+
+
+def test_cleanup_removes_old_packages_and_keeps_the_waiting_one(tmp_path):
+    root = _fresh_updates_dir()
+    for v in ("1.50.0", "1.57.0"):                              # not newer than this version (1.57.0): removed
+        _put(os.path.join(root, v, ZIP % v))
+    _put(os.path.join(root, "1.60.0", ZIP % "1.60.0"))          # fetched and waiting to be applied: kept
+    _put(os.path.join(root, "1.60.0", "a.zip.part"), age=2 * 86400)   # left by a copy that never finished
+    _put(os.path.join(root, "1.61.0", "b.zip.part"))            # a copy going on now (or minutes ago): kept
+    _put(os.path.join(root, "notes", "keep.txt"))               # not a version: not ours to remove
+    _put(os.path.join(root, "helper", "update.ps1"))
+    outside = tmp_path / "outside"
+    _put(str(outside / "precious.txt"))
+    if hasattr(os, "symlink"):
+        try:
+            os.symlink(str(outside), os.path.join(root, "1.10.0"))       # a link named like an old version
+        except OSError:
+            pass
+    _message(True, "1.57.0")
+    updates.cleanup_downloads()
+    left = sorted(os.listdir(root))
+    assert "1.50.0" not in left and "1.57.0" not in left and "helper" not in left     # the helper is done (its message)
+    assert os.listdir(os.path.join(root, "1.60.0")) == [ZIP % "1.60.0"]
+    assert os.listdir(os.path.join(root, "1.61.0")) == ["b.zip.part"]
+    assert os.path.isfile(os.path.join(root, "notes", "keep.txt"))
+    assert (outside / "precious.txt").is_file()                 # never anything outside the updates folder
+    assert os.path.isfile(updates.message_path())               # kept until dismissed
+
+
+def test_cleanup_keeps_a_running_helper(tmp_path):
+    root = _fresh_updates_dir()
+    _put(os.path.join(root, "helper", "sv_update_helper.py"))    # no message yet: the helper may still be working
+    updates.cleanup_downloads()
+    assert os.path.isdir(os.path.join(root, "helper"))
+    os.utime(os.path.join(root, "helper"), (time.time() - 2 * 3600,) * 2)    # ... or it was left long ago
+    updates.cleanup_downloads()
+    assert not os.path.exists(os.path.join(root, "helper"))
+
+
+def test_cleanup_waits_for_the_helpers_message(monkeypatch):
+    """The helper starts the new version and writes its message seconds later: the first state's cleanup waits for it
+    and then removes the previous version's packages and the helper - at this start, not the next."""
+    root = _fresh_updates_dir()
+    monkeypatch.setattr(updates, "HELPER_WAIT", 5.0)
+    _put(os.path.join(root, "helper", "sv_update_helper.py"))
+    _put(os.path.join(root, "1.56.0", ZIP % "1.56.0"))
+    _put(os.path.join(root, "1.57.0", ZIP % "1.57.0"))
+    monkeypatch.setattr(updates, "_cleanup_started", False)
+    client.get("/api/updates/state")
+    time.sleep(0.6)
+    assert os.path.isdir(os.path.join(root, "helper"))          # still waiting for the message
+    _message(True, "1.57.0")
+    t0 = time.time()
+    while os.path.exists(os.path.join(root, "helper")) and time.time() - t0 < 5:
+        time.sleep(0.05)
+    assert sorted(os.listdir(root)) == ["last-update.json"]
+
+
+def test_a_complete_earlier_copy_is_used_again(tmp_path, monkeypatch):
+    _fresh_updates_dir()
+    d = share(tmp_path, data=zip_bytes(20))
+    client.post("/api/updates/settings", json={"folder": str(d)})
+    auto_check()
+    j = wait_job(client.post("/api/updates/fetch", json={"version": "1.60.0"}).json()["id"])
+    assert j["state"] == "done"
+    copies = []
+    real = updates._copy
+    monkeypatch.setattr(updates, "_copy", lambda *a: copies.append(1) or real(*a))
+    j = wait_job(client.post("/api/updates/fetch", json={"version": "1.60.0"}).json()["id"])
+    assert j["state"] == "done" and not copies                  # Update now again: not copied a second time
+    with open(j["result"]["path"], "wb") as f:                  # damaged meanwhile (same size): copied again
+        f.write(b"\0" * j["result"]["size"])
+    j = wait_job(client.post("/api/updates/fetch", json={"version": "1.60.0"}).json()["id"])
+    assert j["state"] == "done" and copies == [1]
+
+
+def test_an_earlier_download_is_used_again_when_its_sha256_matches(online, monkeypatch):
+    _fresh_updates_dir()
+    data = zip_bytes(12)
+    online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", data)
+    client.post("/api/updates/settings", json={"mode": "folder+online", "folder": ""})
+    auto_check()
+    assert wait_job(client.post("/api/updates/fetch", json={"version": "1.59.0"}).json()["id"])["state"] == "done"
+    n = len([c for c in online.calls if c.endswith(".zip")])
+    assert wait_job(client.post("/api/updates/fetch", json={"version": "1.59.0"}).json()["id"])["state"] == "done"
+    assert len([c for c in online.calls if c.endswith(".zip")]) == n           # not downloaded again

@@ -370,14 +370,93 @@ def cleanup_old() -> None:
         shutil.rmtree(old, ignore_errors=True)
 
 
+PART_AGE = 24 * 3600.0              # a .part older than this was left by a copy that never finished
+HELPER_AGE = 3600.0                 # no helper runs this long: its copies are left over even without a message
+HELPER_WAIT = 20.0                  # the helper writes its message ~8 s (PROBE) after it started this process
+
+
+def _helper_dir() -> str:
+    return os.path.join(updates_dir(), "helper")
+
+
+def _wait_for_message() -> None:
+    """The helper starts this version first and writes last-update.json a few seconds later: while its fresh copies
+    are there without a message, wait for it (so .old and the helper go at this start, not the next)."""
+    h = _helper_dir()
+    t_end = time.monotonic() + HELPER_WAIT
+    while time.monotonic() < t_end:
+        try:
+            if os.path.exists(message_path()) or time.time() - os.path.getmtime(h) > HELPER_AGE:
+                return
+        except OSError:                 # no helper folder: no update just ran
+            return
+        time.sleep(0.5)
+
+
+def cleanup_downloads(now: Optional[float] = None) -> None:
+    """Only inside ~/.signalviewer/updates/: the fetched packages of versions not newer than this one (a package of a
+    newer version waits to be applied and stays), `.part` files older than a day, and the helper's copies once the
+    helper is done (its message is there, or the copies are old). last-update.json stays until it is dismissed."""
+    root = os.path.realpath(updates_dir())
+    now = time.time() if now is None else now
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return
+
+    def remove(p: str) -> None:
+        log.info("removing the old update files %s", p)
+        if os.path.isdir(p):
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+    for n in names:
+        p = os.path.join(root, n)
+        if os.path.islink(p) or os.path.dirname(os.path.realpath(p)) != root:
+            continue                    # never anything outside the updates folder
+        try:
+            if n == "helper" and os.path.isdir(p):
+                if os.path.exists(message_path()) or now - os.path.getmtime(p) > HELPER_AGE:
+                    remove(p)
+                continue
+            if not os.path.isdir(p) or version_tuple(n) is None or n != n.strip():
+                continue
+            with _lock:
+                waiting = n in _fetched
+            if not waiting and not newer(n, __version__):
+                remove(p)
+                continue
+            for f in os.listdir(p):     # a newer version's folder: only its abandoned partial copies
+                fp = os.path.join(p, f)
+                if f.endswith(".part") and os.path.isfile(fp) and not os.path.islink(fp) \
+                        and now - os.path.getmtime(fp) > PART_AGE:
+                    remove(fp)
+        except OSError:
+            log.info("old update files in %s could not be checked", p, exc_info=True)
+
+
+def _after_start() -> None:
+    """The background work of the first state call: wait for a just-finished update's message, remove the previous
+    version's folder and the old downloads."""
+    try:
+        _wait_for_message()
+        if install_kind() in ("windows-x64-portable", "linux-x64-portable", "macos-arm64-portable"):
+            cleanup_old()
+        cleanup_downloads()
+    except Exception:                   # housekeeping: never in the way of the app
+        log.warning("the updates cleanup failed", exc_info=True)
+
+
 def _start_cleanup() -> None:
     global _cleanup_started
     with _lock:
         if _cleanup_started:
             return
         _cleanup_started = True
-    if install_kind() in ("windows-x64-portable", "linux-x64-portable", "macos-arm64-portable"):
-        threading.Thread(target=cleanup_old, daemon=True, name="updates-cleanup").start()
+    threading.Thread(target=_after_start, daemon=True, name="updates-cleanup").start()
 
 
 # ------------------------------------------------------------------ state
@@ -799,6 +878,26 @@ def _check_writable(kind: str, o: Dict[str, Any]) -> None:
         raise UpdatesError(update_helper.cannot_write_message(kind, target, where))
 
 
+def _complete_copy(o: Dict[str, Any], dest: str, report: Callable[[float, str], None]) -> bool:
+    """Is the file fetched before (Update now, then Cancel at the unsaved-work prompt; or the app closed) still the
+    offered one? Its size (a folder's file: also the file's size there now) and, online, its sha256; and it opens."""
+    try:
+        size = os.path.getsize(dest)
+        if size != o["size"] or (o["source"] == "folder" and size != os.path.getsize(o["path"])):
+            return False
+    except (OSError, TypeError):
+        return False
+    report(0.97, "check")
+    if o["source"] == "online":
+        h = hashlib.sha256()
+        with open(dest, "rb") as f:
+            for b in iter(lambda: f.read(CHUNK), b""):
+                h.update(b)
+        if h.hexdigest() != o.get("sha256"):
+            return False
+    return archive_ok(dest)
+
+
 def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
     """Copy (folder) or download (online) the offered file to ~/.signalviewer/updates/<version>/ and check it.
     Any failure (or Stop) deletes what was written."""
@@ -807,6 +906,11 @@ def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
     os.makedirs(folder, exist_ok=True)
     dest = os.path.join(folder, o["file"])
     part = dest + ".part"
+    if _complete_copy(o, dest, report):
+        log.info("update %s: the copy fetched before is complete, used again (%s)", version, dest)
+        with _lock:
+            _fetched[version] = dest
+        return {"version": version, "path": dest, "size": os.path.getsize(dest)}
     ok = False
     try:
         if o["source"] == "folder":
