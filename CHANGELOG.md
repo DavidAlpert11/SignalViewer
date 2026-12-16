@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **One palette everywhere.** Reports, pictures, the ready-made report parts, the command line and the Python API use
+  the app's palette; a plot of several flights drawn by a report uses each recording's colour and a line style per
+  signal, as the app does.
+- **Stage bar ⋯ ▸ *Add states to the tab's strip…*** reaches the tab's states strip also when it is not on screen.
+- **Adding a state row from Ctrl+K while the overview strip is hidden** keeps its flight-phase row and shows the strip.
+- ***What changed?* on a joined recording** marks the event's own signal.
+- **Closing the last tab** no longer splits joined recordings or resets the signals' colours.
+
 - **The version shows from the first moment** in the top row (it no longer moves the buttons) and in the window's title.
 - **Old update files are removed** from `~/.signalviewer/updates` after the new version starts well; *Update now*
   again reuses a file already copied. *Updated to X* is shown at the start that opened the new version.
