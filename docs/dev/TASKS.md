@@ -30,7 +30,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **REL 1.57.0** | PREPARED 2026-12-16 (RG12): versions in every file, CHANGELOG `## 1.57.0` with highlights, README (en + he) / features / limitations / examples / install reviewed, validation page, the new example's card picture, mkdocs --strict; quick_check all green; the whole e2e suite (Log) and ci by `[ci]` | the owner tags `v1.57.0` |
+| **REL 1.57.0** | PREPARED 2026-12-16 (RG12): versions in every file, CHANGELOG `## 1.57.0` with highlights, README (en + he) / features / limitations / examples / install reviewed, validation page, the new example's card picture, mkdocs --strict; quick_check all green; the whole e2e suite (Log) and ci by `[ci]` (green on 885c0a5: frontend, backend 3.9 / 3.12, e2e) | the owner tags `v1.57.0` |
 | **RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16)** | DONE 2026-12-16 - RG1 - RG12 (ROADMAP); spec in Open specs | pictures of the README not refreshed (the report's scene 64 still true); the in-app preview does not fold (RP2: the page being written stays open) |
 | **REL 1.56.1** | PREPARED 2026-12-15 (owner: "yes" to a patch release for SK): versions in every file, CHANGELOG `## 1.56.1` with highlights, features / limitations / install reviewed (README unchanged: nothing there about speed), validation page, mkdocs --strict; the whole e2e suite (Log) and ci by `[ci]` | the owner tags `v1.56.1` |
 | **SK - Sweeps: a new limit does not redo the whole table (owner, 2026-12-15)** | DONE 2026-12-15 - SK1, SK2 (ROADMAP) | - |
