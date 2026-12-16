@@ -418,9 +418,10 @@ def _message_for_page() -> Optional[Dict[str, Any]]:
 
 def dismiss_message() -> None:
     """The message was read. A failed update's package goes with it (kept only for one Try again, UPl item 6) -
-    not a pending update's (Settings ▸ Updates has its own Cancel)."""
+    not a pending update's (Settings ▸ Updates has its own Cancel), nor a Setup the message says to run by hand."""
     m = read_message()
-    if m and not m["ok"] and not m["pending"] and version_tuple(m["version"]):
+    # not when the message names a file to run by hand (a declined approval): it is kept until the 7-day cleanup
+    if m and not m["ok"] and not m["pending"] and not m["path"] and version_tuple(m["version"]):
         p = update_helper_pending()
         if not (p and p["version"] == m["version"]):
             _remove_version(m["version"])
@@ -595,14 +596,23 @@ def cleanup_new() -> None:
         return
     new = app_dir().rstrip("\\/") + ".new"
     p = update_helper_pending()
-    with _lock:
-        busy = bool(_extracted) or _extracting
-    if busy or (p and _same_path(p.get("extracted") or "", new)):
+    if p and _same_path(p.get("extracted") or "", new):
         return
-    for d in (new + ".part", new):
-        if os.path.isdir(d):
-            log.info("removing the unused extracted update %s", d)
-            shutil.rmtree(d, ignore_errors=True)
+    gone = []
+    with _lock:                         # a fetch that starts extracting now waits for the renames (quick), not the removal
+        if _extracted or _extracting:
+            return
+        for d in (new + ".part", new):
+            if os.path.isdir(d):
+                tmp = "%s.del-%d" % (d, os.getpid())
+                try:
+                    os.rename(d, tmp)
+                    gone.append(tmp)
+                except OSError:
+                    log.info("the unused extracted update %s could not be moved away", d, exc_info=True)
+    for d in gone:
+        log.info("removing the unused extracted update %s", d)
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def _same_path(a: str, b: str) -> bool:

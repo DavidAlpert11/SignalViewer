@@ -569,3 +569,33 @@ def test_open_folder_only_for_the_updates_own_files(tmp_path, monkeypatch):
     r = client.post("/api/updates/reveal", json={"path": os.path.join(root, "..", "ui_settings.json")})
     assert r.status_code == 400
     assert opened == [os.path.realpath(os.path.dirname(pkg))]
+
+
+def test_an_unused_extracted_update_is_removed_at_the_next_start(tmp_path, monkeypatch):
+    """UPl item 4: <app>.new left by an update that did not run (Cancel at the unsaved-work question) goes at the next
+    start - not one a pending update waits with."""
+    _fresh_updates_dir()
+    appd = tmp_path / "SignalViewer"
+    (tmp_path / "SignalViewer.new" / "x").mkdir(parents=True)
+    monkeypatch.setattr(updates, "app_dir", lambda kind=None: str(appd))
+    monkeypatch.setattr(updates, "_pretended", lambda: False)
+    monkeypatch.setattr(updates, "_extracted", {})      # an earlier test's fetch may have left its record
+    _pending(app_dir=str(appd), extracted=str(tmp_path / "SignalViewer.new"))
+    updates.cleanup_new()
+    assert (tmp_path / "SignalViewer.new").is_dir()
+    os.remove(os.path.join(updates.updates_dir(), "pending.json"))
+    updates.cleanup_new()
+    assert sorted(os.listdir(tmp_path)) == []
+
+
+def test_a_setup_to_run_by_hand_is_kept_when_the_message_is_closed():
+    root = _fresh_updates_dir()
+    pkg = os.path.join(root, "1.60.0", "SignalViewer-Setup-1.60.0.exe")
+    _put(pkg, b"MZ")
+    with open(updates.message_path(), "w", encoding="utf-8") as f:
+        json.dump({"ok": False, "version": "1.60.0", "from": "1.57.0", "kind": "windows-x64-installer", "at": 1,
+                   "message": "Windows did not get an administrator's approval", "log": None, "path": pkg}, f)
+    assert client.get("/api/updates/state").json()["message"]["path"] == pkg
+    client.post("/api/updates/message/dismiss", json={})
+    time.sleep(0.3)
+    assert os.path.isfile(pkg) and not os.path.exists(updates.message_path())
