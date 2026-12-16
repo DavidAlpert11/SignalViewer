@@ -35,11 +35,12 @@ INS = {"ins"}               # IMU navigation: position / velocity from accelerom
 NAVCHECK = {"navcheck"}     # N7: a navigation solution against itself and its IMU (svcore/navcheck.py)
 MISSION = {"mission"}       # IN6: a path against the site file - its coverage (%) or clearance (m) over time (svcore/chain.py)
 BALLISTIC = {"ballistic"}   # N16b: a recording that ends in the air continued to the ground (svcore/ballistic.py)
+VECTOR = {"vector"}         # ANC: two vectors (dot, cross, angle...), one vector (unit, d/dt), attitudes (svcore/vectors.py)
 MESSAGES = {"messages"}     # MSG1: the messages of a byte stream, one quantity at their times (svcore/bytestream.py)
 # C2 / C2b: the operations that align several sources (a state source held unless `params.hold: false`).
 # A recipe saved before 1.23 has no `hold` and is restored with false (its numbers unchanged); new: true.    # Q102: a vector (2-3 components) smoothed over a window in seconds
 PY = {"py"}                 # T31: the user's own Python operations (params: {"op": "file.py:fn", "args": {...}})
-OPS = UNARY | BINARY | MULTI | FORMULA | FRAME | VECSMOOTH | PY | RELATE | MESSAGES | INS | NAVCHECK | BALLISTIC | MISSION
+OPS = UNARY | BINARY | MULTI | FORMULA | FRAME | VECSMOOTH | PY | RELATE | MESSAGES | INS | NAVCHECK | BALLISTIC | MISSION | VECTOR
 HOLD_OPS = BINARY | MULTI | FORMULA
 # 26.A3: the operations whose result depends on how samples are spaced in time - `params.sampling`
 # "time" (filters across gaps / rate changes as in time; smooth / RMS windows in `seconds`) or "samples"
@@ -109,6 +110,7 @@ class DerivedDef:
             "rmsof": lambda: f"rms({', '.join(n)})",
             "frame": lambda: frame_name(n[:3], p),
             "vecsmooth": lambda: vecsmooth_name(n, p),
+            "vector": lambda: _vector_name(n, p),
             "relate": lambda: _relate_name(n, p),
             "messages": lambda: _messages_name(n, p),
             "ins": lambda: _ins_name(n, p),
@@ -142,6 +144,11 @@ def _mission(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict) -> Tupl
 def _relate_name(n: List[str], p: Dict) -> str:
     from svcore.relate import relate_name
     return relate_name(n, p)
+
+
+def _vector_name(n: List[str], p: Dict) -> str:
+    from svcore.vectors import vector_name
+    return vector_name(n, p)
 
 
 def _ballistic_name(n: List[str], p: Dict) -> str:
@@ -436,6 +443,9 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
 
     if op == "vecsmooth":
         return _vecsmooth(signals, params)
+
+    if op == "vector":
+        return _vector(signals, params, rep)
 
     if op == "relate":
         from svcore.relate import relate
@@ -779,6 +789,64 @@ def _frame(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict) -> Tuple[
     how = params.get("alignment", "linear")
     v = (_frame_position if qty == "position" else _frame_vector)(signals, params, t, how)
     return t, v[axis]
+
+
+# ------------------------------------------------------------------- vectors and attitudes (ANC)
+def _vector(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict, rep: Dict) -> Tuple[np.ndarray, np.ndarray]:
+    """svcore/vectors.py on the samples of the first source inside the time all share (as Create signals' other
+    operations on several signals: the others read between their samples, said on the result). One component per
+    derived signal (params.axis). An attitude's angles are unwrapped and a quaternion made continuous before they are
+    read between samples (as the "frame" op)."""
+    from svcore import vectors as vec
+    try:
+        need = vec.sources_needed(params)
+    except vec.VectorError as e:
+        raise OpError(str(e)) from None
+    if len(signals) != need:
+        raise OpError(f"This vector operation needs {need} signals, in order (the first vector's X, Y, Z, then the "
+                      f"second's or the attitude's); {len(signals)} were given.")
+    axis = params.get("axis", 0)
+    m = vec.out_count(params)
+    if not isinstance(axis, int) or not 0 <= axis < m:
+        raise OpError(f"The output component must be 0 to {m - 1}.")
+    rows = [(_f64(ts), _f64(ys)) for ts, ys in signals]
+    if any(len(ts) < 2 for ts, _ in rows):
+        raise OpError("A signal of the vector has fewer than two samples.")
+    fn = str(params.get("fn"))
+    # which sources are an attitude, and in what form: unwrap / continuity before reading between samples
+    spans: List[Tuple[int, str]] = []
+    if fn == "rotate":
+        spans = [(3, str(params.get("att") or "euler"))]
+    elif fn in ("attconv", "attcompose", "atterror", "attangle", "eulerdiff"):
+        spans = [(0, str(params.get("att") or "euler"))]
+        if fn != "attconv":
+            spans.append((vec.att_count(spans[0][1]), str(params.get("att_b") or params.get("att") or "euler")))
+    full = 2 * np.pi if params.get("unit") == "rad" else 360.0
+    for start, form in spans:
+        k = vec.att_count(form)
+        if form == "euler":
+            for i in range(start, start + k):
+                rows[i] = (rows[i][0], _unwrap(rows[i][1], full))
+        elif form == "quat" and len({len(rows[i][0]) for i in range(start, start + 4)}) == 1:
+            q = _continuous_quat(np.vstack([rows[i][1] for i in range(start, start + 4)]))
+            for i in range(4):
+                rows[start + i] = (rows[start + i][0], q[i])
+    t = _overlap(rows)
+    how = str(params.get("alignment", "linear"))
+    stack = []
+    for k, (ts, ys) in enumerate(rows):
+        if k:
+            _note_interpolated(rep, t, ts, k, how)
+        stack.append(ys[np.searchsorted(ts, t[0]):][:len(t)] if k == 0 else align_to(t, ts, ys, how))
+
+    def scalar(op: str, tt: np.ndarray, y: np.ndarray) -> np.ndarray:
+        return compute(op, [(tt, y)], {"nan": params.get("nan", "propagate")} if op == "integral" else {})[1]
+    try:
+        with np.errstate(invalid="ignore", divide="ignore"):
+            out = vec.compute_vector(t, np.vstack(stack), params, scalar, rep)
+    except vec.VectorError as e:
+        raise OpError(str(e)) from None
+    return t, np.asarray(out[axis], dtype=np.float64)
 
 
 # ------------------------------------------------------------------- vector smoothing

@@ -37,6 +37,9 @@ export interface Plot {
   fftWindow?: "hanning" | "hamming" | "blackman" | "none";
   fftLog?: boolean;
   fftFilters?: boolean;            // 1.21: ArduPilot's gyro filters on the spectrum (notch lines, after-filter estimate)
+  /** ANC C5: this spectrum plot shows the frequency response from signal `a` to the plot's signal (one part of it),
+   *  over [t0, t1] (absent: the time they share), on a log frequency axis */
+  frf?: { a: string; part: "gain" | "phase" | "coh"; t0?: number | null; t1?: number | null };
   fftMethod?: "fft" | "welch";            // welch: averaged power spectral density (T16); absent = fft
   /** T16b: marks at 1x / 2x / 3x the mean rotation rate of this signal (and the blade-pass
    *  frequency with blades) over the spectrum's window; absent = no marks. */
@@ -244,6 +247,9 @@ export interface Workspace { tabs: Tab[]; activeTab: string; report?: ReportMeta
   stateNames?: Record<string, boolean>;
   /** Investigation step 2: named conditions (where an expression holds), in the session. */
   conditions?: Condition[];
+  /** ANC C3a: how a group of signals is an attitude when the names do not say (a quaternion's order and scalar, a
+   *  matrix's row / column order, the direction), by the group's names (vectorSets.ts defKey) - asked once. Optional. */
+  attDefs?: Record<string, AttDef>;
   /** M1: the Runs matrix's measures (one number per run: a signal and what to take of it) and the pattern that
    *  reads parameters from the file names (kp_{kp}_wind_{wind}); saved with the session, the summary is not. */
   measures?: Measure[];
@@ -294,6 +300,10 @@ export interface Place {
   hidden?: boolean;                  // not drawn (its eye in the Places panel)
   model?: PlaceModel;                // a point only: a 3D model standing at the point (see PlaceModel)
 }
+/** ANC C3a: a group of signals defined as a quaternion or a rotation matrix. `order`: the names (no recording) in the
+ *  order written; qlast: the quaternion's scalar is the last; rev: given reference -> body (a passive quaternion, a
+ *  matrix column by column or of the transpose). */
+export interface AttDef { kind: "quat" | "dcm"; order: string[]; qlast?: boolean; rev?: boolean }
 export interface SigGroupDef { name: string; sigs: string[] }
 /** A row of the overview strip: a state signal by NAME (every file), or a named condition. */
 export type StripRow = { kind: "state"; name: string } | { kind: "cond"; id: string };

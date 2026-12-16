@@ -12,13 +12,14 @@ import SignalPicker from "./SignalPicker";
 import FormulaInput from "./FormulaInput";
 import MultiSignalPicker from "./MultiSignalPicker";
 import { resolveFormula } from "../formulaRefs";
-import { clearAllEdits, deleteAllDerived, editInPlace, opToStep } from "../transforms";
+import { clearAllEdits, deleteAllDerived, editInPlace, FX_ONE_OPS, opFormula, opToStep } from "../transforms";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName, smoothGroupName, smoothLabels, suggestFrames, type Frame, type FrameSuggestion, type Qty } from "../frames";
 import { groupDerived, memberLabel } from "../signalGroups";
 import { rangeKey, type PreviewLine } from "../store";
 import { PREVIEW_DASH } from "./chartUtil";
 import PyOpsSection, { type PyChoice } from "./PyOpsSection";
 import InsSection from "./InsSection";
+import VectorSection from "./VectorSection";
 import ErrorSegments from "./ErrorSegments";
 import { announceLinked, findDerived, homeRun, linkNewDerived } from "../peers";
 import { canonX, displayX, sharedSignalOptions } from "../xRefs";
@@ -28,15 +29,18 @@ import { parenProblem, VAR_E, VAR_PI, VAR_T, VAR_X } from "../formulaHelp";
 // "Expression in x": the user's own f(x) on one signal or on each of several (x = that signal)
 const X_VARS = [VAR_X, VAR_T, VAR_PI, VAR_E];
 
-type Kind = "one" | "two" | "many" | "fx" | "frame" | "ins" | "py";   // ins: IMU navigation (svcore/ins.py)   // py: the user's own Python operations (T31)
+type Kind = "one" | "two" | "many" | "fx" | "frame" | "vector" | "ins" | "py";   // vector: ANC (VectorSection)   // ins: IMU navigation (svcore/ins.py)   // py: the user's own Python operations (T31)
 // TR19: several pairs at once (pairs.ts)
 const PAIR_OPS = new Set(["sub", "add", "mul", "div", "absdiff"]);
-const KIND_LABEL = { one: "kindOne", two: "kindTwo", many: "kindMany", fx: "formula", frame: "kindFrame", ins: "kindIns", py: "kindOne" } as const;
-const KIND_DESC = { one: "kindOneDesc", two: "kindTwoDesc", many: "kindManyDesc", fx: "kindFxDesc", frame: "kindFrameDesc", ins: "kindInsDesc", py: "kindPyDesc" } as const;
+const KIND_LABEL = { one: "kindOne", two: "kindTwo", many: "kindMany", fx: "formula", frame: "kindFrame", vector: "ancKindVector", ins: "kindIns", py: "kindOne" } as const;
+const KIND_DESC = { one: "kindOneDesc", two: "kindTwoDesc", many: "kindManyDesc", fx: "kindFxDesc", frame: "kindFrameDesc", vector: "ancKindVectorDesc", ins: "kindInsDesc", py: "kindPyDesc" } as const;
 const UNARY: [string, TKey][] = [
   ["derivative", "opDerivative"], ["integral", "opIntegral"], ["abs", "opAbs"], ["negate", "opNegate"],
   ["normalize", "opNormalize"], ["affine", "opAffine"], ["smooth", "opSmooth"], ["rms", "opRms"], ["lowpass", "opLowpass"], ["highpass", "opHighpass"],
   ["exprx", "opExprX"],
+  // ANC C2: formula functions as operations (a new signal: the formula; an edit: a step of the ƒ change)
+  ["shift", "ancOpShift"], ["unwrap", "ancOpUnwrap"], ["demean", "ancOpDemean"], ["detrend", "ancOpDetrend"],
+  ["bandpass", "ancOpBandpass"], ["movstd", "ancOpMovstd"], ["envelope", "ancOpEnvelope"],
 ];
 const BINARY: [string, string][] = [["sub", "A − B"], ["add", "A + B"], ["mul", "A × B"], ["div", "A ÷ B"], ["absdiff", "|A − B|"]];
 const MULTI: [string, TKey][] = [["mean", "opMean"], ["sum", "opSum"], ["min", "opMin"], ["max", "opMax"], ["norm", "opNorm"],
@@ -94,6 +98,8 @@ export default function AnalysisPanel() {
   const [upd, setUpd] = useState<"every" | "hz" | "flag">("every");
   const [updHz, setUpdHz] = useState(10);
   const [updFlag, setUpdFlag] = useState("");
+  const [shiftSec, setShiftSec] = useState(0.1);          // ANC: shift(x, s)
+  const [band, setBand] = useState<[number, number]>([1, 10]);   // ANC: bandpass(x, f1, f2)
   const [gain, setGain] = useState(1);
   const [bias, setBias] = useState(0);
   const multi = useApp((s) => s.multi);
@@ -228,7 +234,7 @@ export default function AnalysisPanel() {
   ];
 
   const switchKind = (k: Kind) => {
-    setKind(k); setOp(k === "one" ? "derivative" : k === "two" ? "sub" : k === "many" ? "mean" : k === "frame" ? "frame" : k === "ins" ? "ins" : k === "py" ? "py" : "expr");
+    setKind(k); setOp(k === "one" ? "derivative" : k === "two" ? "sub" : k === "many" ? "mean" : k === "frame" ? "frame" : k === "ins" ? "ins" : k === "vector" ? "vector" : k === "py" ? "py" : "expr");
     if (k === "frame" && vec.every((x) => !x)) {
       if (frameSugs.length) applySug(frameSugs[0]);       // what the names suggest (T30); the user confirms
       else {                                               // else the active plot's signals, in order, as a start
@@ -269,7 +275,7 @@ export default function AnalysisPanel() {
   const nanFx = kind === "fx";
   const nanSent = nanFx && nanPolicy === "skip" ? "bridge" : nanPolicy;
   const params = { seconds: windowSec, cutoff, alignment, gain, bias, expr: xCanon?.text ?? xexpr, ...(update ? { update } : {}),
-    ...(nanOp ? { nan: nanSent } : {}) };
+    ...(nanOp ? { nan: nanSent } : {}), shift: shiftSec, f1: band[0], f2: band[1], rad: unit === "rad" };
   const xProblem = !isX ? null : !xexpr.trim() ? "" : (() => {
     const p = parenProblem(xexpr);
     if (p) return t(p);
@@ -278,6 +284,10 @@ export default function AnalysisPanel() {
   const sigName = (id: string) => runs.flatMap((r) => r.signals).find((s) => s.id === id)?.name ?? id;
   /** the operation, its parameters and its sources, for a new signal made from `sources` */
   const derivedCall = (sources: string[]): [string, Record<string, unknown>, string[]] => {
+    if (kind === "one" && FX_ONE_OPS.has(op)) {                  // ANC C2: the formula of that function
+      const f = opFormula(op, params) ?? "x";
+      return ["expr", { expr: f.replace(/\bx\b/g, "v0"), text: f.replace(/\bx\b/g, `{${sigName(sources[0])}}`) }, [sources[0]]];
+    }
     if (!isX || !xCanon) return [op, params, update?.flag ? [...sources, updFlag] : sources];
     // x -> v0, {Name} -> v1.. : the named signals of x's own file are sources too
     const home = homeRun(runs, sources[0]);
@@ -472,13 +482,14 @@ export default function AnalysisPanel() {
           {/* CC6 (owner, 2026-11-26: not overloaded): what to make - one list with a line each (was six tabs) - then its fields */}
           <label className="afield kind-field"><span>{t("createWhat")}</span>
             <select className="kind-select" value={kind} onChange={(e) => switchKind(e.target.value as Kind)} title={t(KIND_DESC[kind])}>
-              {(["one", "two", "many", "fx", "frame", "ins", "py"] as Kind[]).map((k) => (
+              {(["one", "two", "many", "fx", "frame", "vector", "ins", "py"] as Kind[]).map((k) => (
                 <option key={k} value={k}>{k === "py" ? "Python" : t(KIND_LABEL[k])} – {t(KIND_DESC[k])}</option>))}
             </select></label>
 
           {editing && <p className="hint mrf-editing">{t("mrfEditing", { name: editing.name })}{" "}
             <button className="linklike" onClick={() => setEditing(null)}>{t("cancel")}</button></p>}
           {kind === "ins" && <InsSection />}
+          {kind === "vector" && <VectorSection />}
           {kind === "fx" && <FormulaInput value={fx} onChange={setFx} runs={runs} error={fxRes?.error} />}
           {kind === "py" && <>
             <PyOpsSection choice={py} onChange={setPy} />
@@ -486,7 +497,7 @@ export default function AnalysisPanel() {
             {py && py.op.inputs === 2 && <>{sigSelect(a, setA, "A")}{sigSelect(b, setB, "B")}</>}
             {py && py.op.inputs > 2 && <MultiSignalPicker options={options} value={many} onChange={setMany} quick={quick} stale={manyUsed} />}
           </>}
-          {kind !== "fx" && kind !== "frame" && kind !== "ins" && kind !== "py" && <label className="afield"><span>{t("operation")}</span>
+          {kind !== "fx" && kind !== "frame" && kind !== "ins" && kind !== "vector" && kind !== "py" && <label className="afield"><span>{t("operation")}</span>
             <select value={op} onChange={(e) => setOp(e.target.value)}>
               {kind === "one" && UNARY.map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}
               {kind === "two" && BINARY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -523,6 +534,18 @@ export default function AnalysisPanel() {
                 <label className="afield"><span>c</span><input type="number" step="any" aria-label="c" value={bias} onChange={(e) => setBias(+e.target.value)} /></label>
               </div>
             )}
+            {op === "shift" && <label className="afield" title={t("ancShiftHint")}><span>{t("ancShiftSec")}</span>
+              <input type="number" className="anc-shift" step="any" aria-label={t("ancShiftSec")} value={shiftSec} onChange={(e) => setShiftSec(+e.target.value)} /></label>}
+            {op === "bandpass" && <div className="arow">
+              <label className="afield"><span>f1 (Hz)</span><input type="number" min={0} step="any" aria-label="f1" value={band[0]} onChange={(e) => setBand([+e.target.value, band[1]])} /></label>
+              <label className="afield"><span>f2 (Hz)</span><input type="number" min={0} step="any" aria-label="f2" value={band[1]} onChange={(e) => setBand([band[0], +e.target.value])} /></label>
+            </div>}
+            {op === "movstd" && <label className="afield" title={t("windowSecHint")}><span>{t("smoothWindowSec")}</span>
+              <input type="number" min={0} step="any" aria-label={t("smoothWindowSec")} value={windowSec} onChange={(e) => setWindowSec(+e.target.value > 0 ? +e.target.value : null)} /></label>}
+            {op === "unwrap" && <label className="afield"><span>{t("angleUnit")}</span>
+              <select value={unit} onChange={(e) => setUnit(e.target.value as "deg" | "rad")}>
+                <option value="deg">{t("unitDeg")}</option><option value="rad">{t("unitRad")}</option></select></label>}
+            {FX_ONE_OPS.has(op) && <p className="hint anc-op-hint">{t(`ancHint_${op}` as TKey)}</p>}
             {(op === "lowpass" || op === "highpass") && (
               <label className="afield" title={t("cutoffHint")}><span>{t("cutoffHz")}</span>
                 <input type="number" min={0} step="any" aria-label={t("cutoffHz")} value={cutoff} onChange={(e) => setCutoff(+e.target.value)} /></label>
@@ -644,7 +667,7 @@ export default function AnalysisPanel() {
               </select></label>
           )}
 
-          {!(kind === "one" && (batch || output === "edit")) && kind !== "ins" && !editing && (
+          {!(kind === "one" && (batch || output === "edit")) && kind !== "ins" && kind !== "vector" && !editing && (
             <label className="afield"><span>{t("resultName")}</span>
               <input value={name} onChange={(e) => setName(e.target.value)}
                 placeholder={kind === "frame" ? frameGroupName(frSrc, frDst, qty) : t("auto")} /></label>
@@ -662,7 +685,7 @@ export default function AnalysisPanel() {
               </select></label>
           )}
           {kind === "two" && !paired && (op === "sub" || op === "absdiff") && a && b && <ErrorSegments a={a} b={b} alignment={alignment} />}
-          {!(kind === "one" && output === "edit") && kind !== "frame" && kind !== "ins" && !editing && <label className="acheck"><input type="checkbox" checked={addToPlot} onChange={(e) => setAddToPlot(e.target.checked)} />{t("addToActivePlot")}</label>}
+          {!(kind === "one" && output === "edit") && kind !== "frame" && kind !== "ins" && kind !== "vector" && !editing && <label className="acheck"><input type="checkbox" checked={addToPlot} onChange={(e) => setAddToPlot(e.target.checked)} />{t("addToActivePlot")}</label>}
           {kind === "frame" && (
             <div className="afield"><span>{t("previewWhere")}</span>
               <div className="seg wide small" role="group" aria-label={t("previewWhere")}>
@@ -670,7 +693,7 @@ export default function AnalysisPanel() {
                 <button className={pvWhere === "separate" ? "on" : ""} onClick={() => setPvWhere("separate")}>{t("previewSeparate")}</button>
               </div></div>
           )}
-          {kind !== "ins" && <div className="arow" style={{ marginTop: 4 }}>
+          {kind !== "ins" && kind !== "vector" && <div className="arow" style={{ marginTop: 4 }}>
             <button className="btn outline" disabled={!canCreate || busy || (kind === "one" && batch) || !!pairing}
               onClick={showPreview}>{t("previewOp")}</button>
             <button className={`btn primary${editing ? " mrf-save" : ""}`} disabled={!canCreate || busy || (!!editing && !editable)} onClick={async () => { await create(); clearPreviews(); }}>

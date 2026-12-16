@@ -216,3 +216,27 @@ def grid_rows(r: Dict[str, Any], coh_min: float, picks: Sequence[float] = ()) ->
     idx = sorted(set(list(range(0, len(r["f"]), 3)) + [int(np.argmin(np.abs(np.asarray(r["f"]) - p))) for p in picks if p]))
     return [{"f": r["f"][i], "gain": r["gain"][i], "phase": r["phase"][i], "coh": r["coh"][i], "judged": r["coh"][i] >= coh_min}
             for i in idx]
+
+
+def frequency_response(ta, xa, tb, yb, t0: Optional[float] = None, t1: Optional[float] = None,
+                       n: int = 200) -> Dict[str, Any]:
+    """ANC C5: the frequency response of B against A (input A, output B) over [t0, t1] (None: the time they share) -
+    `frf` above (H1 = Pxy / Pxx, Welch) from twice the lowest resolved frequency to 0.45 of the sample rate, on a log
+    grid of n points: gain (dB), phase (deg), coherence (0..1; trust the gain and phase where it is high). B is read
+    on A's samples. {"status": "ok", f, gain, phase, coh, fs} or {"status": "short" | "nooverlap"}."""
+    ta, xa, tb, yb = (np.asarray(v, dtype=np.float64) for v in (ta, xa, tb, yb))
+    if not len(ta) or not len(tb):
+        return {"status": "nooverlap"}
+    lo = max(float(ta[0]), float(tb[0]), -np.inf if t0 is None else float(t0))
+    hi = min(float(ta[-1]), float(tb[-1]), np.inf if t1 is None else float(t1))
+    if not hi > lo:
+        return {"status": "nooverlap"}
+    k = (ta >= lo) & (ta <= hi)
+    t, x = ta[k], xa[k]
+    if len(t) < 64:
+        return {"status": "short"}
+    y = np.interp(t, tb, yb, left=np.nan, right=np.nan)
+    r = frf(t, x, y, 0.0, np.inf, max(8, min(int(n), 1000)))
+    if r is None:
+        return {"status": "short"}
+    return {"status": "ok", **r, "fs": float(1.0 / np.median(np.diff(t)))}

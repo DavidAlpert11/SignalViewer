@@ -521,6 +521,38 @@ same Speed. Copied or linked to another file, it reads that file's Speed. To tak
 particular file** for all of them, name the file: `x + {run_b.csv:Speed}`. Names with spaces or
 brackets go in braces: `{Speed [km/h]}`.
 
+**More formula functions:** `shift`, `unwrap`, `demean`, `detrend`, `bandpass`, `movmin` / `movmax` /
+`movstd`, `deadband`, `ratelimit`, `hyst`, `zcr`, `envelope` on one signal; `hypot`, `norm3`, `dot`,
+`angle3`, `cross_x` / `cross_y` / `cross_z`, `quat_norm`, `quat_angle` on vectors and attitudes. The
+formula editor explains each one while you type. A missing value stays missing.
+
+**Vectors and attitudes:** select three signals that are a vector (AccX, AccY, AccZ…), four that are
+a quaternion (q0..q3, Q1..Q4, w/x/y/z) or nine that are a rotation matrix (R11..R33), right-click,
+and their operations come first: dot and cross products, the angle between two vectors, the error
+vector, a unit vector; a quaternion to Euler angles, a rotation vector, axis and angle or a matrix
+and back. Each result is a group of new signals, kept with the session, one Undo. *Create signals →
+Vectors and attitudes* has every operation with every choice (12 Euler orders, scalar first or last,
+the direction, rotate a vector, compose two attitudes).
+
+The conventions: Hamilton quaternions, scalar first (w, x, y, z) - as ArduPilot and PX4 log them;
+the rotation turns the body into the reference (NED), v_ref = R · v_body; Euler angles are turned from
+the reference to the body in the order written ("321": yaw, then pitch, then roll). When the names
+do not say whether the scalar is first or last, the data decides, or *Define…* asks once and the
+session remembers.
+
+**Compare two attitudes** (Euler angles from one source and a quaternion from another, selected
+together): the error goes through the quaternion, q_err = q_A ⊗ q_B⁻¹ - one error angle, a rotation
+vector of three small angles, the plain Euler differences (±180°) and both sets of Euler angles, in a
+new tab. Through the quaternion because Euler differences jump at ±180° and blow up near ±90° pitch
+even when the two agree. Euler angles made near ±90° pitch get a *near gimbal lock* condition (a
+lane on the plots) and a note in their tooltip; there roll and yaw cannot be told apart. A quaternion
+whose norm is not 1, or a matrix that is not a rotation, is said in the tooltip and corrected.
+
+**Two signals: delay and frequency response.** Select two, right-click: *Delay and correlation* says
+"B follows A by 0.18 s (r = 0.93)" between the cursors (else over the view), with *Shift B by it*
+and *Copy*. *Frequency response A → B* opens a tab with the gain (dB), the phase (deg) and the
+coherence against log frequency; trust the gain and phase where the coherence is high.
+
 A new signal made from two files belongs to the file of `x` (or, in a Formula, of the names written
 without a file); a source written with its file - and the baseline of a *Compare runs* difference -
 is kept. So when the work is copied to a new run, the new run gets its own signal against the same

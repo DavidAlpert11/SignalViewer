@@ -178,6 +178,21 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
                     return int(v) if float(v).is_integer() else v
                 sig["states"] = [] if many else [[p[0], txt(p[1]), float(p[1])] for p in pts if p[1] is not None]
                 sig["statesEnd"] = float(t[-1]) if len(t) else None
+        elif mode == "fft" and isinstance(spec.get("frf"), dict):
+            # ANC C5: the frequency response from the plot's input signal to this one (gain dB / phase deg / coherence)
+            from svcore.chain_freq import frequency_response
+            fr = spec["frf"]
+            try:
+                ta, xa = store.signal(str(fr.get("a")))
+            except KeyError:
+                continue
+            r = frequency_response(ta, xa, t, y, fr.get("t0"), fr.get("t1"))
+            part = fr.get("part") if fr.get("part") in ("gain", "phase", "coh") else "gain"
+            if r.get("status") != "ok":
+                continue
+            sig["x"], sig["y"] = np.asarray(r["f"], dtype=np.float64), np.asarray(r[part], dtype=np.float64)
+            out["log"], out["logx"] = False, True
+            out["yLabel"] = {"gain": "dB", "phase": "deg", "coh": "γ²"}[part]
         elif mode == "fft":
             welch = spec.get("fftMethod") == "welch"
             f, m = fft_for(sid, store.version(sid), t, y, spec.get("fftWindow") or "hanning", None, None,
@@ -1119,6 +1134,10 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
         ax.set_xlabel("Hz", color=th["axis"], fontsize=8)
         if pdata.get("log"):
             ax.set_yscale("log")
+        if pdata.get("logx"):                        # ANC C5: a frequency response, on log frequency
+            ax.set_xscale("log")
+            if pdata.get("yLabel"):
+                ax.set_ylabel(pdata["yLabel"], color=th["axis"], fontsize=8)
     elif mode == "xy":
         ax.set_xlabel(_bidi(pdata.get("xLabel", "")), color=th["axis"], fontsize=8)
     elif mode == "time":                                     # seconds, once per figure, small (a picture has no hover to say it)

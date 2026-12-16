@@ -47,6 +47,9 @@ export interface DerivedQuality {
   filter?: { gaps?: number; resampled?: boolean; fs?: number | null; gapTime?: number };
   /** 26.U6: sources read between their samples (another signal's sample times), and how */
   interpolated?: { method: string; sources: number[] };
+  /** ANC C3d: an attitude's health - a quaternion off unit length, a matrix off a rotation (largest and where; both
+   *  corrected before use), the stretches near gimbal lock of Euler angles made */
+  attitude?: { quat?: { max: number; at: number }; dcm?: { max: number; at: number }; gimbal?: [number, number][] };
 }
 /** LINK1: a byte link (serial / UDP / TCP) recorded to `path` (.svraw, its structure beside it), followed live. */
 /** MSG3: a structure in the library - NMEA built in, a file of the structures folder, an ICD layout of the readers folder. */
@@ -177,6 +180,8 @@ export interface ChangeCluster { t0: number; t1: number; ids: string[]; first: s
 export interface ChangeChain { nodes: { id: string; t: number; cluster: string | null }[]; edges: { a: string; b: string; lag: number; r: number }[] }
 export interface LagResult { status: "ok" | "nooverlap" | "short" | "flat"; lag?: number; r?: number; ambiguous?: boolean; weak?: boolean;
   resolution?: number; curve?: { lags: number[]; r: number[] } }
+/** ANC C5: the frequency response A -> B on a log frequency grid (svcore/chain_freq.frequency_response). */
+export interface FrfResult { status: "ok" | "short" | "nooverlap"; f?: number[]; gain?: number[]; phase?: number[]; coh?: number[]; fs?: number }
 /** Investigation step 7: a run's phases and automatic flags (svcore/overview.py). */
 export interface RunOverview { phaseSignal: string | null; phases: { a: number; b: number; label: string; v?: number }[];
   rows?: Record<string, { a: number; b: number; label: string; v?: number }[]>;
@@ -883,6 +888,7 @@ export const api = {
   suggestCondition: (a: number, b: number, sigs: string[]) =>
     call<{ id: string | null; name?: string; text?: string; up?: boolean }>("/api/condition/suggest", { a, b, sigs }),
   lag: (a: string, b: string, t0: number, t1: number) => call<LagResult>("/api/lag", { a, b, t0, t1 }),
+  frf: (a: string, b: string, t0: number | null, t1: number | null) => call<FrfResult>("/api/frf", { a, b, t0, t1 }),
   /** M1: per open run, the measures' values and the name pattern's parameters (svcore/summary.py). */
   /** FL1: a folder of recordings before it is summarized - how many, the first, the measures.json kept with it */
   summaryFolder: (path: string) => call<{ folder: string; files: number; first: string | null;
