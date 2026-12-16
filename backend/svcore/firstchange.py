@@ -293,3 +293,63 @@ def lag(ta, ya, tb, yb, t0: float, t1: float, max_lag: Optional[float] = None) -
     thin = max(1, len(seg) // 200)
     return {"status": "ok", "lag": float(lags[k]), "r": r, "ambiguous": bool(ambiguous), "weak": best < 0.5,
             "resolution": float(max(sa, sb)), "curve": {"lags": [float(x) for x in lags[::thin]], "r": [float(x) for x in seg[::thin]]}}
+
+
+# ------------------------------------------------------------------ MR7: compared with another recording
+# "Which came first" means something only inside one flight, so another recording is never mixed into the ranking:
+# the same analysis runs on it against ITS OWN usual level, in a window lined up with the event's, and each signal's
+# answer is shown beside the row (a column), by name.
+ALIGNS = ("start", "aligned", "state")
+
+
+def state_starts(t, y, value: float) -> List[float]:
+    """The times a state signal enters `value` (the first sample too, when the recording starts in it)."""
+    t, y = _f(t), _f(y)
+    if not len(t):
+        return []
+    on = np.isclose(y, value)
+    enter = np.flatnonzero(on & ~np.r_[False, on[:-1]])
+    return [float(t[i]) for i in enter]
+
+
+def value_at(t, y, at: float) -> Optional[float]:
+    """The value a signal holds at `at` (its last sample at or before it; None before its first)."""
+    t, y = _f(t), _f(y)
+    i = int(np.searchsorted(t, at, side="right")) - 1
+    return float(y[i]) if 0 <= i < len(y) and np.isfinite(y[i]) else None
+
+
+def compare_shift(align: str, a: float, start_a: Optional[float], start_b: Optional[float],
+                  enters_a: Optional[List[float]] = None, enters_b: Optional[List[float]] = None) -> Optional[float]:
+    """How far the compared recording's window is moved from the event's [a, b] (B's time = A's time + shift).
+    "aligned": as the files are shown (their time offsets already applied) - 0. "start": the same time from each one's
+    start. "state": the same time from the start of the same state - the occurrence the event is in (the last start at
+    or before a), the same occurrence in B (its last one when B has fewer). None: cannot be lined up (no start, the
+    event is not in that state, B never enters it)."""
+    if align == "aligned":
+        return 0.0
+    if align == "state":
+        if not enters_a or not enters_b:
+            return None
+        before = [x for x in enters_a if x <= a]
+        if not before:
+            return None
+        k = len(before) - 1
+        return float(enters_b[min(k, len(enters_b) - 1)] - before[-1])
+    if start_a is None or start_b is None:
+        return None
+    return float(start_b - start_a)
+
+
+def compared_column(items: List[Dict], names: List[str]) -> Dict[str, Dict[str, object]]:
+    """By name, what the compared recording says (status, t on its own clock, rel from its lined-up span start, up,
+    strength, stay); "missing" for a name it does not have."""
+    by = {str(x["name"]): x for x in items}
+    out: Dict[str, Dict[str, object]] = {}
+    for n in names:
+        x = by.get(n)
+        if x is None:
+            out[n] = {"status": "missing"}
+            continue
+        out[n] = {k: x[k] for k in ("id", "status", "t", "rel", "up", "strength", "stay", "skip") if k in x}
+    return out
