@@ -81,7 +81,7 @@ def test_the_join_chip_stays_after_the_offer_went(pg):
     toast.locator("button[aria-label='Dismiss']").click()             # dismissed without Join
     chips = pg.locator(".mrj-chip")
     chips.nth(1).wait_for(timeout=5000)
-    assert chips.count() == 2 and "flt3" in chips.first.get_attribute("title")
+    assert chips.count() == 2 and "6dof, nav" in chips.first.get_attribute("title")      # the parts it would join
     chips.first.click()
     pg.wait_for_function(GROUPS + ".length === 1", timeout=20000)
     assert S(pg, "s.ws.recordingGroups[0].name") == "flt3"

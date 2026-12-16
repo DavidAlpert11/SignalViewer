@@ -38,6 +38,13 @@ def _blur(pg):
     pg.evaluate("document.activeElement && document.activeElement.blur && document.activeElement.blur()")
 
 
+def _two_plots(pg):
+    """two time plots in one column: the tab's lanes are drawn once, in the band above them (one plot draws them itself)"""
+    pg.evaluate("""() => window.__sv.state().commit((ws) => { const t = ws.tabs.find((x) => x.id === ws.activeTab);
+      t.plots = [{ id: 'sp1', title: '', signals: [] }, { id: 'sp2', title: '', signals: [] }]; t.rows = 2; t.cols = 1; t.linkX = true; return ws; })""")
+    pg.wait_for_function("document.querySelectorAll('[data-plot]').length === 2")
+
+
 def _pick(pg, names):
     dlg = pg.locator(".strip-pick")
     dlg.wait_for()
@@ -82,6 +89,7 @@ def test_overview_strip_two_phases_at_once_one_undo(pg):
 def test_tab_strip_two_phases_at_once_one_undo(pg):
     open_files(pg, "phases.csv")
     pg.locator(".ov-strip .ov-row .ov-phase").first.wait_for(timeout=20000)
+    _two_plots(pg)
     # Ctrl+K with signals selected in the list: those go on the tab's strip, one lane each
     sig(pg, "Sensor").click(modifiers=["Control"])
     sig(pg, "CtrlPhase").click(modifiers=["Control"])
@@ -118,6 +126,7 @@ def test_the_tab_strip_is_found_from_the_stage_bar(pg):
     """MRp: with no lane on the tab's strip it is not on screen (no empty strip) - the stage bar's ⋯ menu opens its picker."""
     open_files(pg, "phases.csv")
     pg.locator(".ov-strip .ov-row .ov-phase").first.wait_for(timeout=20000)
+    _two_plots(pg)
     assert pg.locator(".tab-band").count() == 0
     pg.click(".stage-more")
     pg.locator(".menu.ctx button", has_text="Add states to the tab").click()
