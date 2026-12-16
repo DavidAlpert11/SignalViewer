@@ -52,3 +52,17 @@ export function joinHintOf<S extends { ids: string[] }>(hints: S[], runs: RunInf
   const open = new Set(runs.map((r) => r.id));
   return hints.find((h) => h.ids.includes(runId) && h.ids.every((x) => open.has(x) && !grouped.has(x))) ?? null;
 }
+
+/** MRp: a signal as the recording `recId` names it - a member file's signal in a joined recording is the joined
+ *  one's link to it (`<label>.<name>` when two files share the name, else the name; backend svcore/recgroup.py
+ *  link_run); null when the signal is not of that recording. */
+export function signalInRecording(runs: RunInfo[], recId: string, sig: string): string | null {
+  const rid = sig.slice(0, sig.indexOf("/")), name = sig.slice(sig.indexOf("/") + 1);
+  if (rid === recId) return sig;
+  const g = runs.find((r) => r.id === recId);
+  const k = g?.format === "group" ? g.group?.members.indexOf(rid) ?? -1 : -1;
+  if (!g || k < 0) return null;
+  const label = g.group?.labels[k];
+  const has = (n: string) => g.signals.some((s) => s.name === n);
+  return label && has(`${label}.${name}`) ? `${recId}/${label}.${name}` : has(name) ? `${recId}/${name}` : null;
+}
