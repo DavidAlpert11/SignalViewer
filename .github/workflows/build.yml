@@ -8,6 +8,10 @@
 #            most users want, T53), and the portable package (official embeddable Python + the
 #            libraries + the app, tools/make_windows_portable.py) as .zip (opens anywhere) and .7z
 #   Linux / macOS: a PyInstaller folder (SignalViewer.spec) - nothing to install, no Python needed
+#   Updates (UP5 / UP6): every package updates itself for real - the built app finds a copy of itself with a higher
+#           version in a local folder and installs it through its own routes (tools/update_smoke.py); on Windows also
+#           the installer over the installed app. The release gets latest.json (tools/make_latest_json.py): what the
+#           app's online check reads - never written by hand.
 #   Python: `pip install signalviewer` (T56) - the wheel is built and checked on every run; on a
 #           tag it is published to PyPI when the repository variable PYPI_PUBLISH is "true" and
 #           PyPI trusts this workflow (pypi.org -> project -> Publishing -> GitHub, workflow build.yml,
@@ -182,6 +186,67 @@ jobs:
           compression-level: 0          # already compressed
           if-no-files-found: error
 
+      # ------------------------------------------- UP5 / UP6: the built app updates itself (after the upload: the
+      # packages stay downloadable when this fails). A = the package built above; B = the same app with its version
+      # raised by one, in a local folder, named as a release names it.
+      - name: "Update test: B, the same package one version higher"
+        run: |
+          VA=$(cd backend && python -c "from app.version import __version__ as v; print(v)")
+          VB=$(python -c "import sys; a, b, c = sys.argv[1].split('.'); print(f'{a}.{b}.{int(c) + 1}')" "$VA")
+          UPD="$RUNNER_TEMP/upd"
+          echo "VER_A=$VA" >> "$GITHUB_ENV"
+          echo "VER_B=$VB" >> "$GITHUB_ENV"
+          echo "UPD=$UPD" >> "$GITHUB_ENV"
+          mkdir -p "$UPD/portable" "$UPD/installer"
+          cp backend/app/version.py "$UPD/version.py.orig"
+          sed -i.bak "s/^__version__ = .*/__version__ = \"$VB\"/" backend/app/version.py && rm -f backend/app/version.py.bak
+          grep -q "\"$VB\"" backend/app/version.py
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # the portable package is plain Python: its version.py raised is version B
+            7z x -bso0 -bsp0 "dist/$PKG.zip" "-o$UPD/b"
+            cp backend/app/version.py "$UPD/b/SignalViewer/app/backend/app/version.py"
+            (cd "$UPD/b" && 7z a -tzip -mx=7 -bso0 -bsp0 "$UPD/portable/SignalViewer-$VB-Windows-x64-portable.zip" SignalViewer)
+            # the installer: the app built again with version B, and its Setup
+            pyinstaller SignalViewer.spec --noconfirm --distpath build/upd-dist --workpath build/upd-work
+            ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+            "$ISCC" //Q "//DAppVersion=$VB" "//DSourceDir=..\\build\\upd-dist\\SignalViewer" "//O$UPD/installer" installer/SignalViewer.iss
+          else
+            pyinstaller SignalViewer.spec --noconfirm --distpath build/upd-dist --workpath build/upd-work
+            Z=$(command -v 7zz || command -v 7z)
+            # the same archive options as the release's .7z (above)
+            (cd build/upd-dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mmt=on -snl -bso0 -bsp0 "$UPD/portable/SignalViewer-$VB-${{ matrix.name }}-portable.7z" SignalViewer)
+          fi
+          cp "$UPD/version.py.orig" backend/app/version.py
+          ls -la "$UPD/portable" "$UPD/installer"
+
+      - name: "Update test: the portable package updates itself from a local folder (UP5)"
+        run: |
+          rm -rf "$UPD/a" && mkdir -p "$UPD/a"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z x -bso0 -bsp0 "dist/$PKG.zip" "-o$UPD/a"
+            set -- --start "$UPD/a/SignalViewer/runtime/python.exe" --start "$UPD/a/SignalViewer/app/run.py" --kind windows-x64-portable
+          else
+            Z=$(command -v 7zz || command -v 7z)
+            "$Z" x -bso0 -bsp0 "dist/$PKG.7z" "-o$UPD/a"
+            KIND=linux-x64-portable
+            [ "$RUNNER_OS" = "macOS" ] && KIND=macos-arm64-portable
+            set -- --start "$UPD/a/SignalViewer/SignalViewer" --kind "$KIND"
+          fi
+          python tools/update_smoke.py "$@" --folder "$UPD/portable" --from "$VER_A" --to "$VER_B" --port 8897
+          ls "$UPD/a"
+
+      - name: "Update test: the installer upgrades over the installed app (UP6)"
+        if: runner.os == 'Windows'
+        run: |
+          # the installer smoke test (above) installed version A from dist/: its record names that folder
+          cat "$RUNNER_TEMP/svinst/install.ini"
+          grep -qi "^Source=.*dist" "$RUNNER_TEMP/svinst/install.ini"
+          python tools/update_smoke.py --start "$RUNNER_TEMP/svinst/SignalViewer.exe" --kind windows-x64-installer \
+            --folder "$UPD/installer" --from "$VER_A" --to "$VER_B" --port 8896
+          # the update ran a local copy (~/.signalviewer/updates): the record still names the folder of the first install
+          cat "$RUNNER_TEMP/svinst/install.ini"
+          grep -qi "^Source=.*dist" "$RUNNER_TEMP/svinst/install.ini"
+
   pypi-build:
     runs-on: ubuntu-22.04
     steps:
@@ -223,6 +288,7 @@ jobs:
     needs: [build, pypi-build]       # the Python wheel goes on the release page too
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5               # tools/make_latest_json.py
       - uses: actions/download-artifact@v7      # v7: the first on Node 24
         with:
           path: out
@@ -233,6 +299,9 @@ jobs:
         run: |
           ls -la out
           V="${GITHUB_REF_NAME#v}"
+          # UP7: what the app's online check reads - the four packages' names, sizes and sha256, from these files
+          python3 tools/make_latest_json.py out --version "$V" --notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+          cat out/latest.json
           # which file to take - first thing on the release page (T53)
           cat > notes.md <<EOF
           **Which file?**
