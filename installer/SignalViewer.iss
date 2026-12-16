@@ -7,6 +7,10 @@
 #ifndef AppVersion
   #define AppVersion "1.57.0"
 #endif
+; UP6: build.yml builds a second, newer Setup from another folder for its upgrade test
+#ifndef SourceDir
+  #define SourceDir "..\dist\SignalViewer"
+#endif
 
 [Setup]
 AppId={{7B6E4C3A-5F2D-4C8B-9A61-3E0D2F5B8C71}
@@ -54,7 +58,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "openwith"; Description: "{cm:OpenWith}"
 
 [Files]
-Source: "..\dist\SignalViewer\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; UP6: the folder Setup was run from (a lab's network folder): the app offers it as its updates folder
 ; (docs/dev/contracts_up_mr.md §1). The app's own update runs a local copy - that keeps the record as it was.
