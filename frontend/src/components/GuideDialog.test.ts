@@ -1,6 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { forTheApp, renderGuide } from "./GuideDialog";
+import { renderGuide } from "./GuideDialog";
+import { forTheApp } from "../guideText";
 import { GUIDE_PAGES } from "../guidePages";
 import { translate } from "../i18n";
 
