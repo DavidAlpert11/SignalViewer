@@ -220,6 +220,12 @@ export async function checkUpdates(manual: boolean, say = manual): Promise<Check
   return { offer: null, text };
 }
 
+/** UG: the page on managing versions and updates (docs/updates.md, in the app's language) in the docs dialog - from
+ *  Help, Help ▸ About, Settings ▸ Updates and Ctrl+K. It takes the place of the dialog it was opened from. */
+export function openUpdatesGuide(): void {
+  useApp.setState({ guideOpen: true, guidePage: "updates", aboutOpen: false, settingsOpen: false });
+}
+
 /** Settings ▸ Updates (the version in the top row opens it). */
 export function openUpdatesSettings(): void {
   useApp.setState({ settingsOpen: true, settingsSection: "updates" });

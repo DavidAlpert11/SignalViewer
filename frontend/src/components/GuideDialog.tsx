@@ -4,11 +4,17 @@ import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
 import { searchGuide } from "../guideSearch";
+import { GUIDE_PAGES } from "../guidePages";
 
-/* T55: the user guide (docs/GUIDE.md, docs/GUIDE.he.md) inside the app - Help > User guide, F1.
-   Loaded only when opened. A small Markdown reader for what the guide uses: headings, paragraphs,
-   lists, tables, `code`, **bold**, *italic*, [links] (their words only: the pages they point to are on the docs
-   site, not in the app). Built as React elements (no HTML from text). */
+/* T55: the user guide (docs/GUIDE.md, docs/GUIDE.he.md) inside the app - Help > User guide, F1. UG: the same dialog
+   shows the page on managing versions and updates (docs/updates.md, docs/updates.he.md) - Help > Updates and
+   versions, About, Settings > Updates. The pages are bundled into the UI by Vite (?raw, a lazy chunk), so every
+   package has them offline, in both languages.
+   Loaded only when opened. A small Markdown reader for what the pages use: headings, paragraphs, lists (- and 1.),
+   tables, fenced code, `code`, **bold**, *italic*, [links] (their words only: the pages they point to are on the docs
+   site, not in the app); pictures and the site's HTML lines (anchors, comments) are left out. Built as React elements
+   (no HTML from text). */
+
 
 function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -34,6 +40,14 @@ export function renderGuide(md: string): ReactNode[] {
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
+    if (/^(!\[|<)/.test(l)) { i++; continue; }               // a picture (not in the app), the site's anchors / comments
+    if (l.startsWith("```")) {
+      const code: string[] = [];
+      for (i++; i < lines.length && !lines[i].startsWith("```"); i++) code.push(lines[i]);
+      i++;
+      out.push(<pre key={k++} className="guide-pre" dir="ltr">{code.join("\n")}</pre>);
+      continue;
+    }
     const h = /^(#{1,3})\s+(.*)$/.exec(l);
     if (h) {
       const n = h[1].length;
@@ -52,17 +66,25 @@ export function renderGuide(md: string): ReactNode[] {
         <tbody>{body.map((r, a) => <tr key={a}>{r.map((c, j) => <td key={j}>{inline(c)}</td>)}</tr>)}</tbody></table>);
       continue;
     }
-    if (/^- /.test(l)) {
-      const items: string[] = [];
-      while (i < lines.length && (/^- /.test(lines[i]) || (/^ {2}\S/.test(lines[i]) && items.length))) {
-        if (/^- /.test(lines[i])) items.push(lines[i].slice(2)); else items[items.length - 1] += " " + lines[i].trim();
+    const item = /^(- |\d+\. )/;
+    if (item.test(l)) {
+      // a list, - or 1. (UG); an indented line continues the item above, an indented "- " is a sub-item of it
+      const ordered = !l.startsWith("- ");
+      const items: { text: string; sub: string[] }[] = [];
+      while (i < lines.length && (item.test(lines[i]) || (/^ {2,}\S/.test(lines[i]) && items.length))) {
+        const x = lines[i], last = items[items.length - 1];
+        if (item.test(x)) items.push({ text: x.replace(item, ""), sub: [] });
+        else if (/^ {2,}- /.test(x)) last.sub.push(x.trim().slice(2));
+        else if (last.sub.length) last.sub[last.sub.length - 1] += " " + x.trim();
+        else last.text += " " + x.trim();
         i++;
       }
-      out.push(<ul key={k++}>{items.map((x, j) => <li key={j}>{inline(x)}</li>)}</ul>);
+      const lis = items.map((x, j) => <li key={j}>{inline(x.text)}{x.sub.length > 0 && <ul>{x.sub.map((y, a) => <li key={a}>{inline(y)}</li>)}</ul>}</li>);
+      out.push(ordered ? <ol key={k++}>{lis}</ol> : <ul key={k++}>{lis}</ul>);
       continue;
     }
     const para: string[] = [];
-    while (i < lines.length && lines[i].trim() && !/^(#|\||- )/.test(lines[i])) { para.push(lines[i].trim()); i++; }
+    while (i < lines.length && lines[i].trim() && !/^(#|\||- |\d+\. |```|!\[|<)/.test(lines[i])) { para.push(lines[i].trim()); i++; }
     out.push(<p key={k++}>{inline(para.join(" "))}</p>);
   }
   return out;
@@ -71,21 +93,26 @@ export function renderGuide(md: string): ReactNode[] {
 export default function GuideDialog() {
   const t = useT();
   const lang = useApp((s) => s.lang);
-  const [md, setMd] = useState<string | null>(null);
+  const pageId = useApp((s) => s.guidePage) === "updates" ? "updates" : "guide";
+  const page = GUIDE_PAGES[pageId];
+  // the text of the page and language it was loaded for (another page or language shows nothing until its text comes)
+  const [got, setGot] = useState<{ key: string; md: string } | null>(null);
+  const key = `${pageId}/${lang}`;
+  const md = got?.key === key ? got.md : null;
   const [q, setQ] = useState("");
-  const close = () => useApp.setState({ guideOpen: false });
+  const close = () => useApp.setState({ guideOpen: false, guidePage: "guide" });
   useEscape(close, true);
   useEffect(() => {
     let off = false;
-    (lang === "he" ? import("../../../docs/GUIDE.he.md?raw") : import("../../../docs/GUIDE.md?raw"))
+    (lang === "he" ? page.he() : page.en())
       // the docs site's front matter (its description) is not for the app
-      .then((m) => { if (!off) setMd(m.default.replace(/^---\n[\s\S]*?\n---\n/, "")); }).catch(() => { if (!off) setMd(""); });
+      .then((m) => { if (!off) setGot({ key, md: m.default.replace(/^---\n[\s\S]*?\n---\n/, "") }); }).catch(() => { if (!off) setGot({ key, md: "" }); });
     return () => { off = true; };
-  }, [lang]);
+  }, [lang, page, key]);
   return (
     <div className="scrim" onMouseDown={close}>
-      <div className="dialog guide" role="dialog" aria-label={t("menuGuide")} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="dialog-head"><h2>{t("menuGuide")}</h2>
+      <div className={`dialog guide guide-${pageId}`} role="dialog" aria-label={t(page.title)} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-head"><h2>{t(page.title)}</h2>
           <input className="guide-search" type="search" autoFocus value={q} placeholder={t("guideSearch")} aria-label={t("guideSearch")}
             onChange={(e) => setQ(e.target.value)} />
           <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>

@@ -39,6 +39,7 @@ export const HOW_TOS: HowTo[] = [
   { id: "export-data", cmd: "exportrec" },
   { id: "save-work", cmd: "savesession" },
   { id: "update", cmd: "upg-check" },
+  { id: "manage-updates", cmd: "upg-guide" },
   { id: "shortcuts", cmd: "help" },
   { id: "go-to-time", cmd: "goto-time" },
   { id: "several-ops", cmd: "sel-ops" },

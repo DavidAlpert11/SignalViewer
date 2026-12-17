@@ -7,6 +7,7 @@ import { useApp } from "../store";
 const ImportDialog = lazyPreload(() => import("../components/ImportDialog"));
 const Help = lazyPreload(() => import("../components/Help"));
 const GuideDialog = lazyPreload(() => import("../components/GuideDialog"));
+const AboutDialog = lazyPreload(() => import("../components/AboutDialog"));       // UG: Help ▸ About
 const NamingDialog = lazyPreload(() => import("../components/NamingDialog"));
 const CapabilitiesDialog = lazyPreload(() => import("../components/CapabilitiesDialog"));
 const SettingsDialog = lazyPreload(() => import("../components/SettingsDialog"));
@@ -38,6 +39,7 @@ export default function Dialogs() {
   const importPaths = useApp((s) => s.importPaths);
   const helpOpen = useApp((s) => s.helpOpen);
   const guideOpen = useApp((s) => s.guideOpen);
+  const aboutOpen = useApp((s) => s.aboutOpen);
   const namingOpen = useApp((s) => s.namingOpen);
   const capsOpen = useApp((s) => s.capsOpen);
   const settingsOpen = useApp((s) => s.settingsOpen);
@@ -68,6 +70,7 @@ export default function Dialogs() {
       {importPaths && <ImportDialog />}
       {helpOpen && <Help />}
       {guideOpen && <GuideDialog />}
+      {aboutOpen && <AboutDialog />}
       {namingOpen && <NamingDialog />}
       {capsOpen && <CapabilitiesDialog />}
       {settingsOpen && <SettingsDialog />}

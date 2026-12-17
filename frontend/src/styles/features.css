@@ -130,10 +130,25 @@
 .guide-body { overflow-y: auto; line-height: 1.55; padding: 4px 22px 22px; }
 .guide-body h2 { font-size: var(--fs-2xl); margin: 10px 0 6px; }
 .guide-body h3 { font-size: var(--fs-l); margin: 18px 0 6px; }
-.guide-body ul { padding-inline-start: 20px; margin: 6px 0; }
+.guide-body ul, .guide-body ol { padding-inline-start: 20px; margin: 6px 0; }
+.guide-pre { background: var(--panel-2); border-radius: var(--r-s); padding: 8px 10px; overflow-x: auto; font-size: var(--fs-s); line-height: 1.4; }
 .guide-body li { margin: 3px 0; }
 .guide-body code { background: var(--panel-2); border-radius: var(--r-s); padding: 0 4px; font-size: .92em; direction: ltr; unicode-bidi: isolate; }
 .guide-table { border-collapse: collapse; margin: 8px 0; }
+/* UG: Help ▸ About Signal Viewer (AboutDialog.tsx) */
+.dialog.about { width: min(640px, 94vw); }
+.about-title { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-l); }
+.about-title svg { width: 22px; height: 22px; }
+.about-version { color: var(--muted); font-variant-numeric: tabular-nums; }
+.about-row { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: var(--sp-2); padding: 5px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.about-label { color: var(--muted); }
+.about-value { min-width: 0; overflow-wrap: anywhere; }
+.about-value code, .about-path code { background: var(--panel-2); border-radius: var(--r-s); padding: 0 4px; unicode-bidi: isolate; }
+.about-path { display: flex; align-items: baseline; gap: var(--sp-2); }
+.about-path code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.about-path .btn { flex: none; }
+.about-foot { flex-wrap: wrap; gap: var(--sp-2); }
+.about-check-result.bad { color: var(--danger); }
 .guide-table th, .guide-table td { border: 1px solid var(--line); padding: 4px 10px; text-align: start; }
 
 /* T18: Settings */

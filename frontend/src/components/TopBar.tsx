@@ -26,7 +26,7 @@ import { startTour } from "./Tour";
 import { openTemplates, templateMenuItems } from "../templateMenu";
 import { forgetMore, moreUsable, openMoreTabs, tx } from "../templates";
 import { getPref, setPref } from "../prefs";
-import { checkUpdates, openUpdatesSettings } from "../updates";
+import { checkUpdates, openUpdatesGuide, openUpdatesSettings } from "../updates";
 // the Sweeps area's open tables and its File ▾ / undo (its own code stays out of the main bundle, loaded with the area)
 const SweepsTables = lazy(() => import("./sweeps/SweepsTables"));
 const SweepsTools = lazy(() => import("./sweeps/SweepsTools"));
@@ -76,6 +76,8 @@ export default function TopBar() {
       { label: t("menuReportProblem"), run: () => reportProblem(t, useApp.getState().toast) },
       // W3 (UP): look for a newer version now (the folder / online, as Settings ▸ Updates says)
       { label: t("upgMenu"), run: () => { void checkUpdates(true); }, cmd: "upg-check" },
+      // UG: how updates work and how to look after a lab's computers - docs/updates.md, offline, in the app's language
+      { label: t("upgGuideMenu"), run: openUpdatesGuide, cmd: "upg-guide" },
       // REV (owner, 2026-12-11): no update check (offline, 127.0.0.1) - the Releases page in the user's browser, when asked
       { label: t("menuReleases"), run: async () => {
         let v = "";
@@ -85,15 +87,8 @@ export default function TopBar() {
           useApp.getState().toast({ kind: "info", text: t(r.opened ? "releasesOpened" : "releasesOpenHere", { url: r.url, v }), ms: r.opened ? 10000 : 20000 });
         } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
       } },
-      { label: t("menuAbout"), run: async () => {
-        let v = "", mode = "";
-        try { v = (await api.diagnostics()).version; } catch { /* offline server: no version */ }
-        try { mode = (await api.windowNote()).mode || ""; } catch { /* (same) */ }
-        // which engine draws the app, and in what (its own window, an Edge / Chrome app window,
-        // a browser tab): the first question when a computer shows something odd
-        const where = mode === "window" ? t("engineWindow") : mode === "app-window" ? t("engineAppWindow") : t("engineBrowser");
-        useApp.getState().toast({ kind: "info", text: t("aboutText", { v }) + " · " + t("aboutEngine", { engine: engineName(), where }), ms: 12000 });
-      } },
+      // UG: About is a dialog - the version, the installation, how it looks for updates (AboutDialog.tsx)
+      { label: t("menuAbout"), run: () => useApp.setState({ aboutOpen: true }), cmd: "about" },
     ];
     openMenu(pos, items);
   };
@@ -585,10 +580,3 @@ function LinkSection() {
   );
 }
 
-/** The web engine from the user agent: WebView2 and Edge say Edg/, Chrome Chrome/. */
-function engineName(): string {
-  const ua = navigator.userAgent;
-  const m = /Edg\/(\d+)/.exec(ua) || /Chrome\/(\d+)/.exec(ua) || /Firefox\/(\d+)/.exec(ua);
-  if (!m) return ua;
-  return (ua.includes("Edg/") ? "Edge / WebView2 " : ua.includes("Firefox/") ? "Firefox " : "Chrome ") + m[1];
-}

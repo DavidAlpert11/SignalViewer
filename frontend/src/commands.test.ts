@@ -161,7 +161,6 @@ const NOT_COMMANDS: Record<string, string> = {
   upgMenu: "the same as upg-check (Help's wording)",
   recentNone: "a greyed note in the Recent list",
   openFiles: "File ▾ > Open files (the open command)",
-  menuAbout: "Help ▸ About (the version, the licence)",
   recentFiles: "a list of files (Ctrl+P: quick open)",
   saveTemplate: "the tab's Save as a template - Ctrl+K: tplSave",
   cfSendTab: "in Ctrl+K under Confluence… (its second list)",
