@@ -306,9 +306,7 @@ export default function ReportScreen() {
     } finally { setBusy(null); }
   };
   // RP (1.58): Ctrl+K's "Save the report as PDF / Word / HTML" runs this screen's own save (reportDoc.reportSaver)
-  const makeRef = useRef(make);
-  makeRef.current = make;
-  useEffect(() => { reportSaver.make = (f) => { void makeRef.current(latex && f === "pdf" ? "texpdf" : f); }; return () => { reportSaver.make = undefined; }; }, [latex]);
+  useEffect(() => { reportSaver.make = (f) => { void make(latex && f === "pdf" ? "texpdf" : f); }; return () => { reportSaver.make = undefined; }; });
   // TB2: the whole report to a Confluence page (the page its .html file is, every plot live)
   const toConfluence = async () => {
     commitText(text);

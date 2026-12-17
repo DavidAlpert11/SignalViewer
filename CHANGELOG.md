@@ -184,6 +184,10 @@ rebuilding the layout.
   value at a time, as the cursor reads it.
 - ***Delay and correlation* → *Add to report*** writes its sentence ("B follows A by 0.18 s (r = 0.93) - between 5 and
   20 s") in the report's language.
+- ***What changed?* → *Add to report*** writes its answer: the span and recording, the verdict's sentence and the
+  signals shown with their first change.
+- **`[[states]]` names the signals it could show** (a few whole-number levels, e.g. *Gear*: write `[[states Gear]]`)
+  instead of saying there are none beside an overview that lists them.
 - **A frequency response in a report** carries the app's note (trust gain and phase where the coherence is high) and
   no longer a table of the signal's time statistics under its gain, phase and coherence.
 - **Ctrl+K saves the report** as PDF, Word or HTML from anywhere; Help ▸ *How do I…?* answers "Send what I see as a

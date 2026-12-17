@@ -394,4 +394,6 @@ export const en = {
   rdDelaySpan: "between {a} and {b} s",
   rdShadedConds: "Shaded: {names}.",
   rdAddResult: "Add to report",
+  rdWcFirst: "First change (s from the span's start)", rdWcDir: "Direction", rdWcScore: "Likely to matter (0-100)",
+  rdWcMore: "{n} more changed signals in the app's list.",
 };

@@ -118,3 +118,12 @@ def test_api_report_makes_the_written_report(two, tmp_path, monkeypatch):
     page = open(path, encoding="utf-8").read()
     assert "<h1>T</h1>" in page or "Written" in page, page[page.find("<body"):][:1500]
     assert 'class="val"' in page, page[page.find("<body"):][:1500]            # was an empty page: the text was ignored
+
+
+def test_states_says_which_levels_it_could_show(two):
+    """[[states]] said "no state signals" beside an overview that listed Gear (5 levels) - now it names them."""
+    st, rids, *_ = two
+    out = expand_all(st, "⟦0⟧", [{"kind": "part", "part": "states", "arg": "", "opts": [], "runs": rids}], "en", True)[0]
+    assert "Gear" in out and "[[states Gear]]" in out
+    out = expand_all(st, "⟦0⟧", [{"kind": "part", "part": "states", "arg": "Gear", "opts": [], "runs": rids}], "en", True)[0]
+    assert "No state signals" not in out and "Gear" in out

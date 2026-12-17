@@ -391,4 +391,6 @@ export const he: typeof en = {
   rdDelaySpan: "בין {a} ל-{b} ש'",
   rdShadedConds: "מוצלל: {names}.",
   rdAddResult: "הוספה לדוח",
+  rdWcFirst: "השינוי הראשון (ש' מתחילת הקטע)", rdWcDir: "כיוון", rdWcScore: "סיכוי שזה חשוב (0-100)",
+  rdWcMore: "עוד {n} סיגנלים שהשתנו ברשימה באפליקציה.",
 };

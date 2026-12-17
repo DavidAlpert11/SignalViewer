@@ -227,7 +227,9 @@ def states(p: Part, rids: List[str], arg: str, o: Dict):
         cands = [c for c in cands if flt in c.split("/", 1)[1].lower()] or \
             [f"{rid}/{n}" for rid in rids for n in st.get(rid).run.signals if flt in n.lower()]
     if not cands:
-        p.say("*%s*" % S_["none_st"])
+        # RP: a few whole-number levels not named like a mode (Gear) are states too - said, with how to show one
+        levels = list(dict.fromkeys(n for rid in rids for n in st.get(rid).run.signals if not flt and st.is_state(f"{rid}/{n}")))
+        p.say("*%s*" % (S_["none_st_levels"].format(names=", ".join(levels[:6]), first=levels[0]) if levels else S_["none_st"]))
         return
     mn = o.get("min", 0.0)
     steady: List[str] = []
