@@ -33,7 +33,7 @@ parameter written as a column) with both values.
 
 Earlier is a candidate, not a cause: where the runs parted shows how a change spread, not what caused it.
 """
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -409,7 +409,18 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
                 SPIKE x it.
     In both, the user's `floor` x the range (0 by default) is a floor. {thr (per sample), regime, noise, range,
     by (what set the largest: noise / resolution / sensitivity), level and window (measured)}."""
-    na, nb = _noise(ya), _noise(yb)
+    return threshold_at(threshold_base(ya, yb, va, vb, d, period), k, floor)
+
+
+def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d: np.ndarray,
+                   period: Optional[float]) -> Dict:
+    """`threshold` without the user's k and floor (IV perf: the costly part, the same whatever the sensitivity - kept
+    for a question asked again): {range, regime, noise, level / window / local / spread (measured), res (1.5 x the
+    resolution at each sample's size)}. A run whose samples are those of the other (a bystander of a simulation pair)
+    is read once."""
+    twin = len(ya) == len(yb) and np.array_equal(ya, yb)
+    na = _noise(ya)
+    nb = na if twin else _noise(yb)
     white = float(np.hypot(na, nb))
     spans = [float(np.ptp(v[np.isfinite(v)])) for v in (va, vb) if np.isfinite(v).any()]
     rng = max(spans) if spans else 0.0
@@ -419,8 +430,10 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
     if period:
         m = np.fmin(m, period)                                 # unwrapped: written within one turn
     m = np.where(np.isfinite(m), m, 0.0)
-    resa, resb = resolution(ya), resolution(yb)
-    res = RESOLUTION_SAFETY * np.maximum(_res_at(resa, m), _res_at(resb, m))
+    resa = resolution(ya)
+    resb = resa if twin else resolution(yb)
+    res_a = _res_at(resa, m)
+    res = RESOLUTION_SAFETY * (res_a if twin else np.maximum(res_a, _res_at(resb, m)))
 
     def clean(y: np.ndarray, n: float, r: Resolution) -> bool:
         f = np.abs(y[np.isfinite(y)])
@@ -429,7 +442,7 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
         return (n <= max(NOISE_FREE_RES * float(_res_at(r, np.array([typ]))[0]), max(NOISE_FREE_REL, NOISE_FREE_EPS * r[2]) * scale)
                 and reversals(y) <= NOISE_FREE_REVERSALS)
     out: Dict = {"range": rng}
-    if clean(ya, na, resa) and clean(yb, nb, resb):
+    if clean(ya, na, resa) and (twin or clean(yb, nb, resb)):
         out.update(regime="noiseFree", noise=white)
     else:
         n = len(d)
@@ -440,7 +453,15 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
         usual = max(measured_noise(d, level, w), white)
         out.update(regime="measured", noise=usual, level=level, window=w, local=local_noise(d, level, w, usual),
                    spread=spread(d, va, vb, w, tau))
-    noise_u = k * out["local"] if "local" in out else np.full(len(d), k * out["noise"])
+    out["res"] = res
+    return out
+
+
+def threshold_at(base: Dict, k: float, floor: float) -> Dict:
+    """`threshold` from its `threshold_base` and the user's k and floor."""
+    out = {key: v for key, v in base.items() if key != "res"}
+    res, rng = base["res"], base["range"]
+    noise_u = k * out["local"] if "local" in out else np.full(len(res), k * out["noise"])
     parts = {"noise": float(noise_u.max()) if len(noise_u) else 0.0, "resolution": float(res.max()) if len(res) else 0.0,
              "sensitivity": floor * rng}
     out["by"] = max(parts, key=lambda p: parts[p])
@@ -604,31 +625,60 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
     signal parted before it and still apart there is "already", else it is looked for from `span0` on; `event`: a
     moment (the difference there is given). `cols`: the heat map's columns (c0, c1, n); `spark_n`: the A-over-B
     picture's points. status: parted / already / same / skip / nodata."""
+    return judge(prepare(a, b, name), a, b, name, r0, r1, span0=span0, event=event, k=k, floor=floor, persist=persist,
+                 cols=cols, spark_n=spark_n)
+
+
+def prepare(a: Series, b: Series, name: str) -> Dict:
+    """IV perf: what `part_one` reads from the pair whatever is asked of it (the range, k, the floor, persist, the
+    heat map's columns): the lined-up difference and the threshold's costly part - kept by the caller for a question
+    asked again (a resize, the sensitivity, the range). {"done": the item itself} for a pair with nothing to compare
+    (no data, a constant, a counter); else {lo, hi, period, u, d, dt (None: d itself), base (`threshold_base`), rate,
+    step (the grid's), twin (both runs' samples the same; u and d None when A - B is exactly 0)}; `kinds`: what `uninformative` says of each run (not for
+    no data)."""
     ta, ya = _f(a[0]), _f(a[1])
     tb, yb = _f(b[0]), _f(b[1])
     out: Dict = {"name": name, "status": "nodata"}
     if len(ta) < 2 or len(tb) < 2:
-        return out
+        return {"done": out}
     lo, hi = max(float(ta[0]), float(tb[0])), min(float(ta[-1]), float(tb[-1]))
     if hi <= lo:
-        return out
-    ka, kb = uninformative(ta, ya, lo, hi), uninformative(tb, yb, lo, hi)
+        return {"done": out}
+    # a bystander of a simulation pair: the same samples in both runs - each run's own properties read once
+    twin = len(ta) == len(tb) and np.array_equal(ta, tb) and np.array_equal(ya, yb)
+    ka = uninformative(ta, ya, lo, hi)
+    kb = ka if twin else uninformative(tb, yb, lo, hi)
     if ka == kb == "constant":
         va0, vb0 = constants(ta, ya, tb, yb, lo)
         same = abs(va0 - vb0) <= 1e-9 * max(1.0, abs(va0), abs(vb0))
-        return {**out, "status": "skip", "skip": "constant" if same else "constantDiffers", "a": va0, "b": vb0}
+        return {"done": {**out, "status": "skip", "skip": "constant" if same else "constantDiffers", "a": va0, "b": vb0},
+                "kinds": (ka, kb)}
     for kind in ("counter", "heartbeat"):
         if kind in (ka, kb):
-            return {**out, "status": "skip", "skip": kind}
+            return {"done": {**out, "status": "skip", "skip": kind}, "kinds": (ka, kb)}
     period, u, va, vb, d = difference(ta, ya, tb, yb, lo, hi, name)
     inA, inB = (ta >= lo) & (ta <= hi), (tb >= lo) & (tb <= hi)
-    th = threshold(ya[inA], yb[inB], va, vb, d, period, k, floor)
-    thr_u = th["thr"]
+    base = threshold_base(ya[inA], yb[inB], va, vb, d, period)
     # sample by sample (noise-free) and the spike rule: only what the timing of the two grids does not explain; the
     # level, the noise and the scatter read A - B itself (a median and scatters are not fooled by one interval)
     dt_ = timed_difference(u, np.asarray(ta, dtype=np.float64), ya, np.asarray(tb, dtype=np.float64), yb, va, vb, d, period)
     dts = [float(np.median(np.diff(x))) for x in (ta, tb)]
     rate = 1.0 / max(dts) if max(dts) > 0 else 0.0                 # the coarser of the two
+    step = float(np.median(np.diff(u))) if len(u) > 1 else 0.0
+    # the same samples in both: the grid is A's own and A - B exactly 0 - made again in `judge`, not kept
+    zero = twin and not d.any() and not np.signbit(d).any()
+    return {"lo": lo, "hi": hi, "period": period, "u": None if zero else u, "d": None if zero else d,
+            "dt": None if dt_ is d else dt_, "base": base, "rate": rate, "step": step, "twin": twin, "kinds": (ka, kb)}
+
+
+def _ratio(p: Dict, ta: np.ndarray, k: float, floor: float) -> Tuple[np.ndarray, ...]:
+    """A prepared pair (not done) judged with k and floor: u, d, the timed difference, the threshold (`threshold_at`),
+    the ratio (|A - B| / threshold: 1 where a rule fires) and where each rule fires (level, spike, spread)."""
+    u = _grid(ta, p["lo"], p["hi"]) if p["u"] is None else p["u"]
+    d = np.zeros(len(u)) if p["d"] is None else p["d"]
+    dt_ = d if p["dt"] is None else p["dt"]
+    th = threshold_at(p["base"], k, floor)
+    thr_u = th["thr"]
     with np.errstate(all="ignore"):
         sp = th.get("spread")
         over_spread = sp["over"] if sp else np.zeros(len(d), dtype=bool)
@@ -644,9 +694,29 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
             over_level = ratio > 1.0
             over_spike = np.zeros(len(d), dtype=bool)
     ratio = np.minimum(ratio, RATIO_CAP)                          # noise-free runs: huge ratios; capped, still finite
+    return u, d, dt_, th, ratio, over_level, over_spike, over_spread
+
+
+def heat_again(p: Dict, a: Series, k: float, floor: float, cols: Tuple[float, float, int]) -> List[Optional[float]]:
+    """IV perf: a prepared pair's heat-map row alone (`judge`'s, for another number of columns - a resize)."""
+    u, _, _, _, ratio, _, _, _ = _ratio(p, _f(a[0]), k, floor)
+    return heat_row(u, ratio, *cols)
+
+
+def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Optional[float] = None,
+          event: Optional[float] = None, k: float = 4.0, floor: float = 0.0, persist: int = 3,
+          cols: Tuple[float, float, int] = (0.0, 1.0, 0), spark_n: int = 120) -> Dict:
+    """`part_one` from what `prepare` read of the pair (not changed: it may be kept for the next question)."""
+    if "done" in p:
+        return dict(p["done"])
+    ta, ya = _f(a[0]), _f(a[1])
+    tb, yb = _f(b[0]), _f(b[1])
+    out: Dict = {"name": name, "status": "nodata"}
+    lo, hi, period, rate = p["lo"], p["hi"], p["period"], p["rate"]
+    u, d, dt_, th, ratio, over_level, over_spike, over_spread = _ratio(p, ta, k, floor)
+    thr_u, sp = th["thr"], th.get("spread")
     over = over_level | over_spike | over_spread
-    step = float(np.median(np.diff(u))) if len(u) > 1 else 0.0
-    half_window = 0.5 * th.get("window", 0) * step
+    half_window = 0.5 * th.get("window", 0) * p["step"]
     out.update(status="same", threshold=float(thr_u.max()), thresholdFrom=th["by"], regime=th["regime"],
                noise=th["noise"], range=th["range"], rate=rate, overlap=[lo, hi], **({"period": period} if period else {}))
     i_end = int(np.searchsorted(u, r1, "right"))                  # samples up to the range's end
@@ -706,7 +776,8 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
     c0, c1, n = cols
     if n > 0:
         out["heat"] = heat_row(u, ratio, c0, c1, n)
-        out["sparkA"], out["sparkB"] = spark(ta, ya, c0, c1, spark_n), spark(tb, yb, c0, c1, spark_n)
+        out["sparkA"] = spark(ta, ya, c0, c1, spark_n)
+        out["sparkB"] = {kk: list(v) for kk, v in out["sparkA"].items()} if p["twin"] else spark(tb, yb, c0, c1, spark_n)
     if out["status"] == "parted":            # kept for the chain (removed before the answer): the difference, resampled
         g = np.linspace(u[0], u[i_end - 1], min(LAG_POINTS, i_end))
         out["_diff"] = (g, np.interp(g, u[:i_end], np.where(np.isfinite(d[:i_end]), d[:i_end], 0.0)))
@@ -802,12 +873,13 @@ def ties(ranked: List[Dict]) -> List[Dict]:
 
 def divergence(pairs: Sequence[Tuple[str, Series, Series]], r0: float, r1: float, *, span0: Optional[float] = None,
                event: Optional[float] = None, k: float = 4.0, floor: float = 0.0, persist: int = 3, cols: int = 400,
-               spark_n: int = 120) -> Dict:
+               spark_n: int = 120, prepared: Callable[[str, Series, Series], Dict] = lambda n, a, b: prepare(a, b, n)) -> Dict:
     """Every pair (name, A on B's clock, B) looked at in [r0, r1] (`part_one`); the parted ones ranked by when they
     parted, ties grouped (`ties`), the chain. The heat map's
-    columns cover [r0, r1]."""
-    items = [part_one(a, b, name, r0, r1, span0=span0, event=event, k=k, floor=floor, persist=persist,
-                      cols=(r0, r1, cols), spark_n=spark_n) for name, a, b in pairs]
+    columns cover [r0, r1]. `prepared(name, a, b)`: `prepare`'s answer for the pair (IV perf: the caller may keep it
+    for the next question)."""
+    items = [judge(prepared(name, a, b), a, b, name, r0, r1, span0=span0, event=event, k=k, floor=floor,
+                   persist=persist, cols=(r0, r1, cols), spark_n=spark_n) for name, a, b in pairs]
     ranked = sorted((x for x in items if x["status"] == "parted"), key=lambda x: (x["t"], x["name"]))
     groups = ties(ranked)
     ch = chain(ranked, r1)

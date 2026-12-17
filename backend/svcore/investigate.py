@@ -7,7 +7,7 @@ getter and the names / state texts of each open file - so they can be tested wit
 (tests/test_investigate.py) and the Store keeps one-line methods that build the Source.
 """
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Callable, Dict, Hashable, Iterable, List, Optional, Tuple
 
 import numpy as np
 
@@ -22,7 +22,8 @@ class Source:
     takes a few whole values; `derived` the new signals made in Create signals (by name, read as
     "derived/<name>"); `runs` the open data files in order; `end(run_id)` where a file ends as shown (None:
     unknown) - a condition on states only that still holds at their last change lasts to it; `span(run_id)` its first
-    and last time as shown (None: not open, or no samples) - two recordings lined up (svcore/investigate_runs.py)."""
+    and last time as shown (None: not open, or no samples) - two recordings lined up (svcore/investigate_runs.py);
+    `version(id)` changes whenever the signal's values do (None: unknown - what is read from it is not kept)."""
     signal: Callable[[str], Tuple[np.ndarray, np.ndarray]]
     signals: Callable[[str], Optional[Dict[str, Labels]]]
     discrete: Callable[[str], bool] = lambda _sid: False
@@ -31,6 +32,7 @@ class Source:
     derived_run: str = "derived"
     end: Callable[[str], Optional[float]] = lambda _rid: None
     span: Callable[[str], Optional[Tuple[float, float]]] = lambda _rid: None
+    version: Callable[[str], Hashable] = lambda _sid: None
 
 
 class InvestigateError(ValueError):

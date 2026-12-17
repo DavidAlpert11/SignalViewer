@@ -6,13 +6,15 @@ app/routes/divergence.py with their behaviour unchanged; the fields of each requ
 
 Earlier is a candidate, not a cause: where two runs parted shows how a change spread, not what caused it."""
 import os
+import pickle
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
 from svcore.investigate import Source, change_clusters, first_changes
+from svcore.memcache import CACHE
 
 ALIGNS = ("start", "aligned", "state", "auto")
 RANGES = ("whole", "span", "event")
@@ -213,7 +215,7 @@ def _shift(src: Source, req: PartedRequest, a_names: Dict[str, str], b_names: Di
 def where_parted(src: Source, req: PartedRequest) -> dict:
     """Where two runs parted - the signals ranked by when A - B left its threshold (candidates, not causes): the answer
     of /api/divergence."""
-    from svcore.divergence import divergence
+    from svcore.divergence import divergence, heat_again
     from svcore.divergence_story import attitude_angles, story
     if req.align not in ALIGNS:
         raise RequestError(f"Line up: one of {', '.join(ALIGNS)}.")
@@ -269,8 +271,24 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
     k, floor, persist = max(0.5, req.k), min(max(0.0, req.floor), 1.0), max(1, req.persist)
     cols = min(max(req.cols, 1), 4000)
     got = list(pairs())
+    kinds: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+    prepared = _kept(src, a_names, b_names, shift, labels, kinds)
+    # IV perf: the same question but the heat map's width (a resize): the answer kept, its heat rows made again
+    ask = _asked(src, req, a_names, b_names, both)
+    kept = CACHE.get(ask) if ask else None
+    if kept is not None:
+        out = pickle.loads(kept[0])
+        if kept[1] != cols:
+            by = {n: (a, b) for n, a, b in got}
+            for key in ("ranked", "already", "same"):
+                for x in out[key]:
+                    if "heat" in x and x["name"] in by:
+                        x["heat"] = heat_again(prepared(x["name"], *by[x["name"]]), by[x["name"]][0], k, floor, (r0, r1, cols))
+            out["cols"] = cols
+            CACHE.put(ask, (pickle.dumps(out), cols), "parted")
+        return out
     res = divergence(got, r0, r1, span0=span0, event=req.event, k=k, floor=floor, persist=persist, cols=cols,
-                     spark_n=min(max(req.spark, 8), 2000))
+                     spark_n=min(max(req.spark, 8), 2000), prepared=prepared)
     res["range"] = {"t0": r0, "t1": r1}
     attitude_angles(got, res)                     # IV9: the angle between the two runs' attitudes, ranked as a signal
     del res["range"]
@@ -286,18 +304,67 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
               or src.discrete(f"{b_names[n]}/{n}")}
     told = story(got, res, r0, r1, reference=req.reference, persist=persist, labels=labels, states=states,
                  ends={"A": ea - shift, "B": eb}, k=k, floor=floor)
-    return {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined, "reference": req.reference,
-            **told, "inputs": inputs(src, both, a_names, b_names, shift),
-            "range": {"kind": req.range, "t0": r0, "t1": r1, "event": req.event,
-                      "eventA": req.event + shift if req.event is not None else None},
-            "cols": cols, "settings": {"k": k, "floor": floor, "persist": persist}, **res,
-            "onlyA": [n for n in a_names if n not in b_names], "onlyB": [n for n in b_names if n not in a_names]}
+    out = {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined, "reference": req.reference,
+           **told, "inputs": inputs(src, both, a_names, b_names, shift, kinds),
+           "range": {"kind": req.range, "t0": r0, "t1": r1, "event": req.event,
+                     "eventA": req.event + shift if req.event is not None else None},
+           "cols": cols, "settings": {"k": k, "floor": floor, "persist": persist}, **res,
+           "onlyA": [n for n in a_names if n not in b_names], "onlyB": [n for n in b_names if n not in a_names]}
+    if ask:
+        CACHE.put(ask, (pickle.dumps(out), cols), "parted")
+    return out
 
 
-def inputs(src: Source, names: List[str], a_names: Dict[str, str], b_names: Dict[str, str], shift: float) -> List[dict]:
+def _asked(src: Source, req: PartedRequest, a_names: Dict[str, str], b_names: Dict[str, str],
+           both: List[str]) -> Optional[tuple]:
+    """IV perf: the key of a Where they parted answer whatever its heat map's width - the request but `cols`, and the
+    version of every signal the answer reads (each name both runs have: `inputs` reads them all). None when a
+    version is unknown (not kept)."""
+    vs = []
+    for n in both:
+        va, vb = src.version(f"{a_names[n]}/{n}"), src.version(f"{b_names[n]}/{n}")
+        if va is None or vb is None:
+            return None
+        vs.append((n, va, vb))
+    asked = {key: tuple(v) if isinstance(v, list) else v for key, v in asdict(req).items() if key != "cols"}
+    return ("parted-answer", tuple(sorted(asked.items())), tuple(vs))
+
+
+def _kept(src: Source, a_names: Dict[str, str], b_names: Dict[str, str], shift: float,
+          labels: Dict[str, Tuple[dict, dict]], kinds: Dict[str, Tuple[Optional[str], Optional[str]]]):
+    """IV perf: `divergence`'s `prepared` - what is read of each pair whatever is asked of it (svcore/divergence.py
+    `prepare`), kept in the memory cache by both signals' versions and the lining up, so a question asked again (the
+    heat map's width, the sensitivity, the range, the reference, Show all) judges it again without reading it again.
+    Within the cache's budget: one question keeps at most half of it (300 signals of a million samples do not push
+    everything else out, nor themselves). A stopped request stops here, between two signals. `kinds`: filled with
+    what `uninformative` said of each pair compared by its values (for `inputs`)."""
+    from svcore.divergence import prepare
+    from svcore.load_common import check_cancelled
+    from svcore.memcache import nbytes_of
+    room = [CACHE.limit // 2]
+
+    def prepared(name: str, a, b) -> dict:
+        check_cancelled()
+        va, vb = src.version(f"{a_names[name]}/{name}"), src.version(f"{b_names[name]}/{name}")
+        key = ("parted", name, va, vb, shift) if va is not None and vb is not None else None
+        p = CACHE.get(key) if key else None
+        if p is None:
+            p = prepare(a, b, name)
+            nb = nbytes_of(p)
+            if key and nb <= room[0]:
+                room[0] -= nb
+                CACHE.put(key, p, "parted", nbytes=nb)
+        if "kinds" in p and not (labels[name][0] or labels[name][1]):      # a state by its texts: read as values there
+            kinds[name] = p["kinds"]
+        return p
+    return prepared
+
+
+def inputs(src: Source, names: List[str], a_names: Dict[str, str], b_names: Dict[str, str], shift: float,
+           kinds: Optional[Dict[str, Tuple[Optional[str], Optional[str]]]] = None) -> List[dict]:
     """What differs in the inputs: of EVERY name both runs have (whatever signals were asked), the ones constant in
     both with different values - often the parameter that was changed. [{name, a, b}] (the same rule as the analysis'
-    `constantDiffers`: svcore/divergence.py `constants`)."""
+    `constantDiffers`: svcore/divergence.py `constants`). `kinds`: what `uninformative` said of some pairs already."""
     from svcore.divergence import constants
     from svcore.firstchange import uninformative
     out = []
@@ -312,7 +379,10 @@ def inputs(src: Source, names: List[str], a_names: Dict[str, str], b_names: Dict
         if len(ta) < 2 or len(tb) < 2:
             continue
         lo, hi = max(float(ta[0]), float(tb[0])), min(float(ta[-1]), float(tb[-1]))
-        if hi <= lo or not uninformative(ta, ya, lo, hi) == uninformative(tb, yb, lo, hi) == "constant":
+        if hi <= lo:
+            continue
+        ka, kb = (kinds or {}).get(n) or (uninformative(ta, ya, lo, hi), uninformative(tb, yb, lo, hi))
+        if not ka == kb == "constant":
             continue
         va, vb = constants(ta, ya, tb, yb, lo)
         if abs(va - vb) > 1e-9 * max(1.0, abs(va), abs(vb)):

@@ -518,7 +518,8 @@ class Store:
             off = float(lr.run.time_offset or 0)
             return float(lr.run.time[0]) + off, float(lr.run.time[-1]) + off
         return inv.Source(signal=self.signal, signals=signals, discrete=self.is_discrete, derived=list(self.derived),
-                          runs=list(self.order), derived_run=DERIVED_ID, end=end, span=span)
+                          runs=list(self.order), derived_run=DERIVED_ID, end=end, span=span,
+                          version=self.version)
 
     def evaluate_condition(self, text: str, exit_text: str = "", min_dur: float = 0.0, merge_gap: float = 0.0,
                            run_ids: Optional[List[str]] = None) -> Dict[str, dict]:
