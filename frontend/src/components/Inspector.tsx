@@ -17,7 +17,7 @@ import { glanceLabel } from "../templates";
 import StepInfo from "./StepInfo";
 import FxSection from "./FxSection";
 import type { GlanceStat } from "../store/model";
-import { freqOf, shownStats } from "../shownStats";
+import { freqOf, sharedStem, shownStats } from "../shownStats";
 
 /** 10 significant digits: hides floating-point noise such as 4.596540300000117 */
 const clean = (v: number) => String(Number(v.toPrecision(10)));
@@ -185,6 +185,9 @@ export default function Inspector() {
   const plots = scope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1);
   const rows: { plotTitle: string; s: PlotSignal }[] = plots.flatMap((p) =>
     p.signals.map((s) => ({ plotTitle: p.title || t("plotTitle", { n: tab.plots.indexOf(p) + 1 }), s })));
+  // UAT: the cursor table's narrow name column showed "q_euler321…" three times - the part the names share is left out
+  const rowName = (s: PlotSignal) => s.label || signalName(runs, s.sig, false);
+  const shared = sharedStem(rows.map(({ s }) => rowName(s)));
 
   const activePlot = tab.plots[tab.active];
   const visible = activePlot ? ranges[rangeKey(tab, activePlot)] ?? null : null;
@@ -351,7 +354,7 @@ export default function Inspector() {
                     const v1 = a === null ? null : a * s.scale + s.offset;
                     const v2 = b === null ? null : b * s.scale + s.offset;
                     const labels = labelsOf(runs, s.sig);
-                    const name = <td title={signalName(runs, s.sig) + (unitOf(signalName(runs, s.sig, false)) ? ` [${unitOf(signalName(runs, s.sig, false))}]` : "")}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} />{s.label || signalName(runs, s.sig, false)}</td>;
+                    const name = <td title={signalName(runs, s.sig) + (unitOf(signalName(runs, s.sig, false)) ? ` [${unitOf(signalName(runs, s.sig, false))}]` : "")}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} />{shared ? `…${rowName(s).slice(shared)}` : rowName(s)}</td>;
                     if (labels) {        // text values: the text at each cursor; a difference means nothing here
                       const l1 = labelText(labels, a) ?? fmtNum(a, lang), l2 = labelText(labels, b) ?? fmtNum(b, lang);
                       return (
@@ -588,3 +591,4 @@ function FileTag({ runs, sig }: { runs: RunInfo[]; sig: string }) {
   const m = showFileTags(runs) ? fileMark(runs, sig) : null;
   return m ? <span className="file-tag" style={tagStyle(m.color, { marginInlineEnd: 4 })}>{m.tag}</span> : null;
 }
+

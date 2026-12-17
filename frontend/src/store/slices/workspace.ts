@@ -26,7 +26,8 @@ export interface WorkspaceSlice {
   /** W10: the revision of `ws` and the one last saved / opened */
   wsRev: number;
   savedRev: number;
-  commit: (fn: (ws: Workspace) => Workspace) => void;
+  /** join: part of the step just made (one Undo takes both back) - e.g. the condition a made signal brings along */
+  commit: (fn: (ws: Workspace) => Workspace, opts?: { join?: boolean }) => void;
   undo: () => void;
   redo: () => void;
   /** W10: the workspace as it is now is in a session file (saved, or just opened) */
@@ -40,13 +41,14 @@ export const workspaceSlice = (set: StoreApi<AppState>["setState"], get: StoreAp
   wsRev: 0,
   savedRev: 0,
 
-  commit: (fn) => {
+  commit: (fn, opts) => {
     const prev = get().ws;
     const next = fn(clone(prev));
     if (JSON.stringify(next) === JSON.stringify(prev)) return;
     revOf.set(prev, get().wsRev);
     revOf.set(next, ++lastRev);
-    set({ ws: next, wsRev: lastRev, past: [...get().past.slice(-99), prev], future: [], toasts: dropWsUndo(get().toasts) });
+    const past = opts?.join && get().past.length ? get().past : [...get().past.slice(-99), prev];
+    set({ ws: next, wsRev: lastRev, past, future: [], toasts: dropWsUndo(get().toasts) });
   },
   undo: () => {
     const { past, ws, future } = get();

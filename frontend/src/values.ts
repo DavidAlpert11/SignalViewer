@@ -71,3 +71,19 @@ export function fmtSize(n?: number | null) {
   if (n < 1073741824) return `${(n / 1048576).toFixed(1)} MB`;
   return `${(n / 1073741824).toFixed(2)} GB`;
 }
+
+/** UAT: the files a plot's lines come from - a made signal counts as the files it was made from (a condition on Euler
+ *  angles made from a quaternion is a stretch of the quaternion's file: its lane belongs in their plot) */
+export function runsBehind(runs: RunInfo[], sigIds: string[]): Set<string> {
+  const out = new Set<string>(), seen = new Set<string>();
+  const made = new Map((runs.find((r) => r.format === "derived")?.signals ?? []).map((s) => [s.id, s.sources ?? []]));
+  const walk = (id: string) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const rid = id.slice(0, id.indexOf("/"));
+    out.add(rid);
+    for (const src of made.get(id) ?? []) walk(src);
+  };
+  sigIds.forEach(walk);
+  return out;
+}

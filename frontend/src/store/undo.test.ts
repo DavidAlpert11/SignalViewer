@@ -36,6 +36,15 @@ describe("commit / undo / redo", () => {
     expect(signals()).toEqual([]);
   });
 
+  test("UAT: a joined change is part of the step before it - one Undo takes both back", () => {
+    actions.addSignal("a/Speed");
+    useApp.getState().commit((ws) => { ws.tabs[0].name = "With its condition"; return ws; }, { join: true });
+    expect(useApp.getState().past.length).toBe(1);
+    useApp.getState().undo();
+    expect(signals()).toEqual([]);
+    expect(useApp.getState().ws.tabs[0].name).not.toBe("With its condition");
+  });
+
   test("a commit that changes nothing records nothing; a new change drops the redo steps", () => {
     actions.addSignal("a/Speed");
     useApp.getState().commit((ws) => ws);

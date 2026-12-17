@@ -660,6 +660,10 @@ table.vals.dq-table td.num { white-space: nowrap; }
 table.vals { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--fs-m); }
 table.vals td, table.vals th { overflow: hidden; text-overflow: ellipsis; }
 table.vals th:first-child { width: 34%; }
+/* UAT: one cursor - the name takes the room the missing columns leave; two - the numbers a size smaller so they fit */
+.inspector table.vals:not(.dualtbl):not(.stats) th:first-child { width: 62%; }
+.inspector table.vals.dualtbl th:first-child { width: 28%; }
+.inspector table.vals.dualtbl td.num { font-size: var(--fs-s); }
 table.vals td, table.vals th { padding: 3px 0 3px 6px; text-align: end; font-weight: 400; white-space: nowrap; }
 table.vals th { color: var(--faint); font-size: var(--fs-s); }
 table.vals td:first-child, table.vals th:first-child { padding-left: 0; text-align: start; overflow: hidden; text-overflow: ellipsis; padding-inline-end: 6px; }

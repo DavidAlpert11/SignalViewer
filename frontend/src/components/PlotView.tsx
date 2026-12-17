@@ -477,7 +477,10 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     const need = plot.signals.reduce((a, ps) => a + (ps.label || signalName(runs, ps.sig)).length * 6.5 + 40 + 80, 0);
     // a narrow pane too, when it is short: the chips of many signals would leave no room for the curve - but never
     // beside a curve that would be left narrower than 200 px (UAT: a 2×3 grid with the Inspector open drew 40 px)
-    return need > room && (secSize.w > 380 || secSize.h < 260) && secSize.w - sideW >= 200 ? "side" : "top";
+    // UAT: a short plot (five in a column) whose chips take a second row kept 49 px - no curve at all: beside it then
+    const rows = need > secSize.w - 200 ? 2 : 1;
+    const tooShort = secSize.h - 34 - rows * 26 < 90;
+    return (need > room && (secSize.w > 380 || secSize.h < 260) || tooShort && rows > 1) && secSize.w - sideW >= 200 ? "side" : "top";
   })();
   const startResize = (e: React.MouseEvent) => {
     e.preventDefault(); e.stopPropagation();
@@ -496,9 +499,14 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const headRef = useRef<HTMLElement>(null);
   const [inPlot, setInPlot] = useState(false);
   const headMin = useRef(0);
+  // UAT: ... but a legend that moved beside the plot, or lines added / removed, start it afresh (the cursor kept an 80 px
+  // header with nothing in its first row after the legend went to the side)
+  const headKey = `${legendAt}|${plot.signals.length}`;
+  const lastHeadKey = useRef(headKey);
   useLayoutEffect(() => {
     const h = headRef.current;
     if (!h) return;
+    if (lastHeadKey.current !== headKey) { lastHeadKey.current = headKey; headMin.current = 0; h.style.minHeight = ""; }
     if (!inPlot && !cursor.on) { headMin.current = 0; h.style.minHeight = ""; return; }
     headMin.current = Math.max(headMin.current, h.offsetHeight);
     h.style.minHeight = `${headMin.current}px`;
