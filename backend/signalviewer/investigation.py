@@ -90,7 +90,8 @@ def parted(a) -> Tuple[int, Dict[str, Any], List[str]]:
                         range="span" if span else "event" if a.event is not None else "whole",
                         t0=float("-inf") if span and a.t0 is None else a.t0,
                         t1=float("inf") if span and a.t1 is None else a.t1,
-                        event=a.event, signals=_names([ra, rb], a.signals), floor=a.ignore_below or 0.0)
+                        event=a.event, signals=_names([ra, rb], a.signals), floor=a.ignore_below or 0.0,
+                        reference=a.reference)
     if a.plot and os.path.splitext(a.plot)[1].lower() not in (".png", ".svg"):
         raise RequestError(f"--plot {a.plot}: the picture is a .png or an .svg.")
     res = where_parted(st._source(), req)
@@ -111,12 +112,13 @@ def parted(a) -> Tuple[int, Dict[str, Any], List[str]]:
     inv = {"a": {"file": a.a, "name": ra.name}, "b": {"file": a.b, "name": rb.name},
            **{k: v for k, v in res.items() if k not in ("runsA", "runsB", "cols", "heatScale")},
            **({"plot": picture} if picture else {})}
-    settings = {"align": a.align, "state": a.state, "alignSignal": a.align_signal, "from": a.t0, "to": a.t1,
+    settings = {"reference": a.reference, "align": a.align, "state": a.state, "alignSignal": a.align_signal, "from": a.t0, "to": a.t1,
                 "event": a.event, "signals": a.signals, "ignoreBelow": a.ignore_below}
     command = _command("parted", [a.a, a.b], {"--align": a.align if a.align != "start" else None, "--state": a.state,
                                                "--align-signal": a.align_signal, "--from": a.t0, "--to": a.t1,
                                                "--event": a.event, "--signals": a.signals, "--ignore-below": a.ignore_below,
-                                               "--plot": a.plot, "--plot-top": a.plot_top if a.plot else None})
+                                               "--plot": a.plot, "--plot-top": a.plot_top if a.plot else None,
+                                               "--reference": a.reference if a.reference != "A" else None})
     doc = _doc("parted", [a.a, a.b], rows, settings, command, inv)
     return (0 if res["ranked"] else 3), doc, parted_lines(doc["investigation"])
 
@@ -129,7 +131,7 @@ def parted_plot(st: Store, res: Dict[str, Any], path: str, top: int) -> Optional
     from app.report import FIG_THEME, _pyplot, draw_axes, figure_bytes, plot_data
     from svcore.divergence import difference
     from . import _COLORS, _PUSHED, _pushed_run
-    ranked = res["ranked"][:top]
+    ranked = [x for x in res["ranked"] if x.get("idA")][:top]      # the attitudes' angle has no series of its own
     if not ranked:
         return None
     shift, r0, r1 = float(res["shift"]), float(res["range"]["t0"]), float(res["range"]["t1"])
@@ -160,6 +162,11 @@ def parted_plot(st: Store, res: Dict[str, Any], path: str, top: int) -> Optional
             if u > 0:
                 ax.axvspan(t - u, t + u, color=th["grid"], alpha=0.6, linewidth=0)
             ax.axvline(t, color="#E5534B", linewidth=1.2, linestyle="--")
+            for e in res.get("story") or []:              # IV9: the account's other events on this signal, marked
+                if e["kind"] != "parted" and x["name"] in e["signals"] and rng[0] <= e["t"] <= rng[1]:
+                    ax.axvline(e["t"], color=th["axis"], linewidth=1.0, linestyle=":")
+                    ax.annotate(_words(e["kind"]), (e["t"], 1.0), xycoords=("data", "axes fraction"), fontsize=7,
+                                color=th["axis"], rotation=90, va="top", ha="right")
             ax.set_title(f"{i + 1}. {what} - parted {_when(x)}", fontsize=9, color=th["fg"], loc="left")
     fig.suptitle("Where they parted (B's time) - earlier is a candidate, not a cause", fontsize=11, weight="bold", color=th["fg"])
     fig.tight_layout()
@@ -167,6 +174,17 @@ def parted_plot(st: Store, res: Dict[str, Any], path: str, top: int) -> Optional
     with open(path, "wb") as f:
         f.write(data)
     return path
+
+
+def _note(x: Dict[str, Any]) -> str:
+    notes = []
+    if x.get("pseudo"):
+        notes.append("the two runs' attitudes compared")
+    if x.get("artefact"):
+        notes.append("an artefact of the angles")
+    if x.get("afterCascade"):
+        notes.append("after the cascade")
+    return "; ".join(notes)
 
 
 def _when(x: Dict[str, Any]) -> str:
@@ -179,6 +197,87 @@ def _follows(x: Dict[str, Any]) -> str:
     if not f:
         return "-"
     return f"{f['name']}, {f['lag']:.3g} s later" if f.get("lag") is not None else f"{f['name']} (the order only)"
+
+
+def _bare(name: str) -> str:
+    return re.sub(r"\s*\[[^\]]*\]\s*$", "", name)
+
+
+def _names_said(names: Sequence[str], most: int = 6) -> str:
+    said = ", ".join(_bare(n) for n in names[:most])
+    return said + (f" and {len(names) - most} more" if len(names) > most else "")
+
+
+def _at(e: Dict[str, Any]) -> str:
+    u = e.get("tUncertainty") or 0
+    return f"about {e['t']:.4g} s" if u > 0 else f"{e['t']:.4g} s"
+
+
+def story_line(e: Dict[str, Any], ref: str) -> str:
+    """One event as a plain sentence (English; the screen and the report make their own from the same numbers)."""
+    k, sig = e["kind"], e["signals"]
+    if k == "parted":
+        word = " first" if e.get("first") else ""
+        if len(sig) == 1:
+            side = "A above B" if e["up"][0] else "B above A"
+            text = f"{_bare(sig[0])} parted{word} ({side})"
+        else:
+            text = f"{_names_said(sig)} parted{word}, together (their order cannot be told)"
+        if e.get("artefact"):
+            text += f" - {_names_said(e['artefact'])}: an artefact of the angles"
+        return text
+    if k == "outside":
+        lo, hi = e["refRange"]
+        more = f" ({len(sig) - 1} more with it: {_names_said(sig[1:], 4)})" if len(sig) > 1 else ""
+        return (f"{_bare(sig[0])} left everything {ref} did: {e['value']:.4g} ({ref} stayed within {lo:.4g} .. {hi:.4g})"
+                f"{more}")
+    if k == "limit":
+        return (f"{_names_said(sig)} rests on its {'upper' if e['side'] == 'upper' else 'lower'} limit {e['value']:.4g} "
+                f"in {e['run']} only (for {e['duration']:.3g} s)")
+    if k == "singular":
+        tr = e["triple"]
+        return (f"{_bare(tr['roll'])}, {_bare(tr['pitch'])}, {_bare(tr['yaw'])}: the angles are singular here "
+                f"({_bare(tr['pitch'])} {e['value']:.4g} deg, within {e['margin']:g} of 90) - {_bare(tr['roll'])} and "
+                f"{_bare(tr['yaw'])} are not defined; their differences from here on are an artefact")
+    if k == "nodata":
+        what = "not a number" if e.get("cause") == "nan" else "no more samples"
+        return f"{_names_said(sig)}: {what} in {e['run']} from here, while {'B' if e['run'] == 'A' else 'A'} has them"
+    if k == "ends":
+        return f"{e['run']} ends here, {e['by']:.3g} s before {'B' if e['run'] == 'A' else 'A'}"
+    if k == "state":
+        val = {"A": e.get("textA") or _num(e.get("a")), "B": e.get("textB") or _num(e.get("b"))}
+        run = e.get("run", "B")
+        oth = "A" if run == "B" else "B"
+        text = (f"{_bare(sig[0])} is {val[run]} in {run} from here, where {oth} has {val[oth]}"
+                + (" - the first parting" if e.get("first") else ""))
+        if e.get("otherSwitch") is not None:
+            lag = e["lag"]
+            text += (f" ({oth} switches to it at {e['otherSwitch']:.4g} s, {abs(lag):.3g} s "
+                     f"{'later' if lag > 0 else 'earlier'})")
+        else:
+            text += f" ({oth} does not take this value then)"
+        return text
+    if k == "runaway":
+        more = f" ({_names_said(sig[1:], 4)} with it)" if len(sig) > 1 else ""
+        return (f"{_bare(sig[0])}: A - B runs away, doubling every {e['doubling']:.2g} s ({e['run']} moves away)"
+                f"{more}")
+    if k == "cascade":
+        return (f"{e['count']} of {e['of']} signals not yet apart part within {e['window']:.2g} s: the cascade - what "
+                f"parts after it is a consequence")
+    return f"{_names_said(sig)}: {_words(k)}"                          # a kind added later: said by its name
+
+
+def story_lines(inv: Dict[str, Any]) -> List[str]:
+    """*What happened, in order*: the account, one line per event."""
+    st = inv.get("story") or []
+    if not st:
+        return []
+    ref = inv.get("reference", "A")
+    out = [f"What happened, in order ({ref} is the reference; an order of events, never a cause):"]
+    out += [f"  {_at(e):>16}  {story_line(e, ref)}" for e in st]
+    if inv.get("storyLeft"):
+        out.append(f"  ... {inv['storyLeft']} more partings (the ranking below has them all)")
+    return out + [""]
 
 
 def parted_lines(inv: Dict[str, Any]) -> List[str]:
@@ -202,6 +301,7 @@ def parted_lines(inv: Dict[str, Any]) -> List[str]:
             names = ", ".join(inv[key][:8]) + (f", ... ({len(inv[key])} in all)" if len(inv[key]) > 8 else "")
             out.append(f"  only in {side}: {names}")
     out.append("")
+    out += story_lines(inv)
     ranked = inv["ranked"]
     groups = inv.get("groups") or []
     if ranked:
@@ -215,9 +315,10 @@ def parted_lines(inv: Dict[str, Any]) -> List[str]:
                     tie[n] = ch
         rows = [[str(i + 1), tie.get(x["name"], ""), x["name"], _when(x),
                  f"{_num((x.get('peak') or {}).get('d'))} at {_t((x.get('peak') or {}).get('t'))}",
-                 f"{_words(x.get('regime', '-'))}, {_words(x.get('by', '-'))}", _words(x.get("thresholdFrom", "-")), _follows(x)]
+                 f"{_words(x.get('regime', '-'))}, {_words(x.get('by', '-'))}", _words(x.get("thresholdFrom", "-")), _follows(x),
+                 _note(x)]
                 for i, x in enumerate(ranked)]
-        out += _table(["#", "tie", "signal", "parted at", "largest A - B", "how found", "threshold from", "follows"], rows)
+        out += _table(["#", "tie", "signal", "parted at", "largest A - B", "how found", "threshold from", "follows", "note"], rows)
     else:
         out.append("Nothing parted in the range: every signal compared stayed within its threshold.")
     if inv["already"]:

@@ -363,6 +363,7 @@ signalviewer-cli parted run_a.csv run_b.csv --from 5 --to 20      # a span: the 
 signalviewer-cli parted run_a.csv run_b.csv --event 42            # only what parted before a moment of B
 signalviewer-cli parted run_a.csv run_b.csv --plot parted.png      # also a picture: the first 4 ranked, A, B and A - B
 signalviewer-cli parted sim_v1.mat sim_v2.mat --align state --state phase --ignore-below 0.01 --json
+signalviewer-cli parted ref.csv fault.csv --reference A                # A is the run that is fine (the default)
 signalviewer-cli changed run_b.csv --from 41 --to 43 --compare run_a.csv
 ```
 
@@ -370,7 +371,8 @@ signalviewer-cli changed run_b.csv --from 41 --to 43 --compare run_a.csv
 precision its values are written with for a noise-free simulation, its noise read from A - B for a measured one -
 and ranks the signals by when they parted (B's time). It prints, in this order: **what differs in the inputs** (the
 constants whose values differ, with A's and B's value - of every signal both runs have, whatever `--signals` asks -
-and the names only one run has); the ranking - when each
+and the names only one run has); **what happened, in order** - one line per event, read from the data alone; then
+the ranking - when each
 parted ("about", with the uncertainty, for a measured signal), its largest A - B, the rule that found it and what set
 its threshold, and the earlier signal its difference follows (with the lag, or "the order only"); a tie (the same
 letter) is a group whose order cannot be told; then the signals that stayed the same and the ones left out, with why.
@@ -383,6 +385,26 @@ together and A - B around the parting time, marked (its uncertainty shaded) - dr
 counted. Signals are paired by their exact names; when the runs share none, the message says what each has and
 whether the names differ only by case or a prefix / suffix (a name map is not supported yet).
 
+*What happened, in order* is one list of the partings (a tie is one line) and the events on the way - each
+something the other run does that the reference (`--reference`, A by default: the run that is fine) does not:
+
+| Event | When |
+|---|---|
+| left everything A did | its value goes beyond the reference's whole range over the compared time by more than its threshold, for 3 samples |
+| rests on its limit | it holds its extreme value (8 equal samples or more) while the reference moves there |
+| the angles are singular | the pitch of a roll / pitch / yaw triple (found by name, degrees or radians by unit) comes within 3 deg of 90 in one run only: roll and yaw are not defined there, their partings are marked as an artefact |
+| no data / ends | a signal's samples stop or turn not-a-number in one run, or one run ends more than 5 samples early |
+| is X in B where A has Y | a level signal - texts, flags, a gain scheduled in steps (at most 32 values) - switches; *switches to it later / earlier* when the other run makes the same switch at another time |
+| runs away | its difference keeps doubling at a steady pace (6 doublings in a row, the last at most 1.5 x the first: an exponential, not a ramp) |
+| the cascade | more than half of the signals not yet apart (and at least 3) part within 2 % of the range: what parts after it is a consequence |
+
+Every threshold is the signal's own (the ranking's); a signal that never parted has no event, so two recordings with
+nothing different tell no story. The account gives the first 10 parting lines; from the cascade on, the partings are
+its count (the ranking has them all). When both runs have the attitude as a quaternion, the angle between their
+attitudes is ranked as a signal of its own. The example `examples/nav_fault` (a navigation model's fault in the second
+run: the estimate drifts, a gain scheduled on the wrong estimate switches early, the pitch passes 90 deg, the control
+saturates and diverges) shows every kind. An order of events, never a cause.
+
 `changed FILE --from T0 --to T1` ranks the signals by when they left their own usual level (learnt before `--from`)
 up to `--to`; `--compare OTHER` runs the same on another recording, lined up from its start (or from the same state's
 start, `--state`), and shows its answer beside each signal.
@@ -391,7 +413,7 @@ Earlier is a candidate, not a cause: where two runs parted shows how a change sp
 
 `--json` gives the results layout ([results.schema.json](results.schema.json)): one row per signal compared (an
 observation - *outside*: parted / changed, `at` = when; *inside*: the same) and the analysis under `investigation`
-(`parted`: `inputs` [{name, a, b}], `ranked`, `already`, `same`, `skipped`, `groups`, `chain`...).
+(`parted`: `inputs` [{name, a, b}], `story`, `ranked`, `already`, `same`, `skipped`, `groups`, `chain`...).
 Exit code: 0 something parted / changed, 3 nothing did, 1 an input could not be used (the message says what to do).
 
 ## A sweep across a column's values: `sweep-across`

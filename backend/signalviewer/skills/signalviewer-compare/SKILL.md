@@ -64,6 +64,16 @@ you tell the user (over MCP the picture comes with the answer). A solver's numer
 `--ignore-below 0.01` ignores differences under 1 % of each signal's range (off by default). Exit 0 something
 parted, 3 nothing did.
 
+**The account** (`story`, printed first as *What happened, in order*) tells the sequence in one list: the partings
+(a tie is one line) and the events read from the data - a signal that `outside` left everything the reference run
+did, rests on a `limit` in one run only, an Euler triple reaching its `singular` attitude (pitch near 90: roll and
+yaw are then not defined, their partings are marked `artefact` - say so, do not report them as real), `nodata` /
+`ends`, a `state` (texts, flags, a gain scheduled in steps) switching earlier, later or to a value the other run
+never takes, a difference that `runaway`s (doubling steadily), and the `cascade` from which most of the rest part
+at once - what parts after it is a consequence. `--reference B` when B is the run that is fine (default A). Tell
+the user the account in order, the first parting and the first event as where to look - an order of events,
+never a cause. The angle between the two runs' attitudes (a quaternion both have) is ranked as a signal of its own.
+
 ## What changed first
 
 ```bash
@@ -95,6 +105,8 @@ signalviewer-cli compare examples/run_012.csv examples/run_013.csv --tol-pct 5
 signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv
 signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv --from 5 --to 20
 signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv --plot parted.png --plot-top 3
+signalviewer-cli parted examples/nav_fault/ref.csv examples/nav_fault/fault.csv
+signalviewer-cli parted examples/nav_fault/ref.csv examples/nav_fault/fault.csv --reference A --json
 signalviewer-cli changed examples/param_change/pump_kt055.csv --from 2.5 --to 4 --compare examples/param_change/pump_kt050.csv
 signalviewer-cli compare examples/sim_vs_flight/flight_attitude_doublets.bin examples/sim_vs_flight/sim_attitude_doublets.mat --tolerances examples/sim_vs_flight/tolerances.json --align auto
 signalviewer-cli compare-objects examples/ardupilot_lanes.csv --ref POS --objects "XKF1[0],XKF1[1]" --what position
@@ -105,6 +117,6 @@ signalviewer-cli compare-objects examples/ardupilot_lanes.csv --ref POS --object
 Which signals agree and which do not, by how much and where (the time of the largest difference), the alignment
 used, and the tolerances. A picture of the worst signal helps: `plot` both files' signal over its window.
 
-For `parted`: the inputs that differ first, then the order the signals parted in, with "about" and the uncertainty
+For `parted`: the inputs that differ first, then *what happened, in order* (the account), then the order the signals parted in, with "about" and the uncertainty
 where there is one, and ties as ties. For `changed`: what moved first and when, against its usual level. Both are
 candidates, not causes - the order shows how a change spread; the user's knowledge of the system says why.
