@@ -3,6 +3,7 @@ import { useMemo, useRef } from "react";
 import type { RunInfo } from "../api";
 import { fileLabel } from "../store";
 import { refFor } from "../formulaRefs";
+import { derivedLabel } from "../derivedLabel";
 import { parenProblem, VAR_E, VAR_PI, VAR_T } from "../formulaHelp";
 import { useT } from "../i18n";
 import ExprInput, { type SigOption } from "./ExprInput";
@@ -23,9 +24,12 @@ export default function FormulaInput({ value, onChange, runs, error }: {
 }) {
   const t = useT();
   const ref = useRef<(HTMLInputElement & HTMLTextAreaElement) | null>(null);
-  const options: SigOption[] = useMemo(() => runs.flatMap((r) => r.signals.map((s) => ({
-    label: s.name, sub: r.format === "derived" ? "ƒ" : fileLabel(runs, r.id), insert: refFor(runs, s.id),
-  }))), [runs]);
+  const lang = useApp((st) => st.lang);
+  // WA: formulas use the raw name; a vector / attitude result shows its label beside it
+  const options: SigOption[] = useMemo(() => runs.flatMap((r) => r.signals.map((s) => {
+    const lb = r.format === "derived" ? derivedLabel(runs, s, lang) : null;
+    return { label: lb ? `${s.name} · ${lb}` : s.name, sub: r.format === "derived" ? "ƒ" : fileLabel(runs, r.id), insert: refFor(runs, s.id) };
+  })), [runs, lang]);
   const groups = useMemo(() => {
     const m = new Map<string, SigOption[]>();
     options.forEach((o) => { const k = o.sub ?? ""; m.set(k, [...(m.get(k) ?? []), o]); });

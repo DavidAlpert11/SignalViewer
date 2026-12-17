@@ -29,6 +29,7 @@ import { SIGNAL_MIME } from "./PlotView";
 import { api } from "../api";
 import { createSignalItem } from "../createSignalMenu";
 import { deleteMadeSignals, renameMadeSignal } from "../derivedOps";
+import { derivedLabel, derivedParts } from "../derivedLabel";
 import { fxMenuItems } from "../fxActions";
 import { gridNote, quickOpItems } from "../quickOps";
 import { clickable, flatSub } from "../menuRows";
@@ -371,10 +372,13 @@ export default function DataPanel() {
   }, []);
 
   // exact matches (in any file) win; approximate ones are shown only when nothing matches exactly
-  const anyExact = !!q.trim() && runs.some((r) => r.signals.some((x) => exactMatch(x.name, q)));
+  // WA: a vector / attitude result is found by its label too
+  const labelOf = (x: SignalInfo) => (x.id.startsWith("derived/") ? derivedLabel(runs, x, lang) : null);
+  const anyExact = !!q.trim() && runs.some((r) => r.signals.some((x) => exactMatch(x.name, q) || exactMatch(labelOf(x) ?? "", q)));
   const filtered = runs.map((r) => ({
     run: r,
-    sigs: !q.trim() ? r.signals : r.signals.filter((x) => (anyExact ? exactMatch(x.name, q) : match(x.name, q))),
+    sigs: !q.trim() ? r.signals : r.signals.filter((x) => (anyExact ? exactMatch(x.name, q) || exactMatch(labelOf(x) ?? "", q)
+      : match(x.name, q) || (!!labelOf(x) && match(labelOf(x)!, q)))),
   }));
   const anyMatch = filtered.some((f) => f.sigs.length);
 
@@ -448,11 +452,13 @@ export default function DataPanel() {
         // searching opens every matching group (the user may close it); otherwise big files start collapsed
         const open = searching ? !sClosed[`g:${gk}`] : groupOpen[gk] ?? (!many && !(some && !g.items.some((x) => onTab.has(x.id))));
         if (!g.key) { g.items.forEach((sig) => out.push({ kind: "sig", sig, depth: d0, h: H_SIG })); continue; }
-        out.push({ kind: "group", runId: run.id, key: g.key, ids: g.items.map((x) => x.id), closed: !open, h: H_GROUP, ...(d0 ? { depth: d0 } : {}) });
+        // WA: a vector / attitude result's group and members read by their labels (the names stay in the tooltip)
+        const parts = derived ? derivedParts(runs, g.items[0], lang) : null;
+        out.push({ kind: "group", runId: run.id, key: g.key, ids: g.items.map((x) => x.id), closed: !open, h: H_GROUP, ...(d0 ? { depth: d0 } : {}), ...(parts ? { label: parts.group } : {}) });
         if (!open) continue;
         // a big group nests again by the rest of the name (IMU[0] > Acc > X...)
         const subs = derived ? null : subGroups(g.key, g.items, (x) => x.name, seps);
-        if (!subs) { g.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 1 + d0, h: H_SIG, group: derived ? g.key : undefined })); continue; }
+        if (!subs) { g.items.forEach((sig) => { const lb = parts && derivedParts(runs, sig, lang); out.push({ kind: "sig", sig, depth: 1 + d0, h: H_SIG, group: derived ? g.key : undefined, ...(lb ? { label: lb.comp } : {}) }); }); continue; }
         for (const sg of subs) {
           if (!sg.key) { sg.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 1 + d0, h: H_SIG })); continue; }
           const sk = `${gk}|${sg.key}`;

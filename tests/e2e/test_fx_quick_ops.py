@@ -384,6 +384,12 @@ def test_anc_quaternion_to_euler_and_compare_with_the_files_euler(pg):
     pg.wait_for_function("() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 7")
     # the quaternion's roll is the file's roll (20 deg amplitude)
     assert 19 < _max_abs(pg, made[0]["id"]) < 21
+    # WA: read by a label - the chip, Ctrl+K by the label and by the name (the name stays, for formulas)
+    pg.locator(".plot .chip .nm", has_text="→ Euler 3-2-1 · roll").first.wait_for()
+    for typed in ("Euler 3-2-1 roll", made[0]["name"]):
+        pg.keyboard.press("Control+k"); pg.fill(".palette-input", typed)
+        pg.locator(f".pal-item[data-cmd='{made[0]['id']}'] .pal-label", has_text="→ Euler 3-2-1 · roll").wait_for()
+        pg.keyboard.press("Escape")
     # the quaternion and the file's Euler angles: compared through the quaternion error - near zero
     pg.evaluate("ids => window.__sv.setState({ listSel: ids, listSelUsed: false })", ids + [_id(pg, "anc.csv", n) for n in ("ATT.Roll", "ATT.Pitch", "ATT.Yaw")])
     pg.locator(".sig-wrap:has(.sig-pick:checked) .sig").first.click(button="right")
