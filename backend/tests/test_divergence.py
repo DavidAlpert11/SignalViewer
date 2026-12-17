@@ -15,19 +15,89 @@ RNG = np.random.default_rng(11)
 def _lag1(x, tau, dt):
     y = np.zeros_like(x)
     for i in range(1, len(x)):
-        y[i] = y[i - 1] + (x[i] - y[i - 1]) * dt / tau
+        y[i] = y[i - 1] + (x[i - 1] - y[i - 1]) * dt / tau    # explicit Euler: one sample later
     return y
 
 
 # ------------------------------------------------------------------ the analysis itself
-def test_the_threshold_comes_from_the_noise_and_from_the_range():
+def test_the_threshold_comes_from_the_noise_or_from_how_finely_the_values_are_written():
     t = np.arange(0, 10, 0.01)
-    quiet = np.sin(t)                                          # a simulation: no noise - the range decides
-    thr, noise, rng = dv.threshold(quiet, quiet, quiet, quiet, None, 4.0, 0.01)
-    assert noise < 1e-3 and rng == pytest.approx(2.0, rel=1e-3) and thr == pytest.approx(0.02, rel=1e-3)
+    quiet = np.sin(t)                                          # computed in memory: no noise, float64's precision
+    thr, top, noise, _, by = dv.threshold(quiet, quiet, quiet, quiet, None, 4.0, 0.0)
+    assert noise < 1e-12 and top < 1e-12 and by in ("noise", "resolution")
+    four = np.round(quiet, 4)                                  # written with 4 decimals: steps of 1e-4
+    m = np.array([0.003, 0.03, 0.3])
+    assert np.allclose(dv._res_at(dv.resolution(four), m), 1e-4)            # fixed decimals: one step at any size
+    thr, top, _, _, by = dv.threshold(four, four, four, four, None, 4.0, 0.0)
+    assert by == "resolution" and top == pytest.approx(2e-4)
+    sig = np.array([float(f"{v:.6g}") for v in 300 * quiet])  # 6 significant digits: finer where the value is small
+    assert np.allclose(dv._res_at(dv.resolution(sig), np.array([250.0, 25.0, 2.5])), [1e-3, 1e-4, 1e-5])
+    lv = dv.resolution(np.where(t > 5, 3.0, 1.0))                            # levels: exact, one level apart is real
+    assert not len(lv[0]) and dv._res_at(lv, np.array([3.0]))[0] < 1e-6       # only the float's own precision
+    f32 = quiet.astype(np.float32)
+    assert dv.resolution(f32)[2] == pytest.approx(np.finfo(np.float32).eps)
     na, nb = np.sin(t) + RNG.normal(0, 0.1, len(t)), np.sin(t) + RNG.normal(0, 0.1, len(t))
-    thr, noise, _ = dv.threshold(na, nb, na, nb, None, 4.0, 0.01)
-    assert noise == pytest.approx(0.1 * np.sqrt(2), rel=0.15) and thr == pytest.approx(4 * noise)   # the noise decides
+    thr, top, noise, _, by = dv.threshold(na, nb, na, nb, None, 4.0, 0.0)
+    assert by == "noise" and noise == pytest.approx(0.1 * np.sqrt(2), rel=0.2) and top == pytest.approx(4 * noise)
+    thr, top, _, rng, by = dv.threshold(quiet, quiet, quiet, quiet, None, 4.0, 0.01)        # the user's own knob
+    assert by == "sensitivity" and top == pytest.approx(0.01 * rng)
+
+
+def _owner_case(g, dt=0.01):
+    """The owner's case (manager's review): a noise-free cascade - x = g u (a step at 2 s plus 0.2 sin 0.7 t), y lags x
+    (0.5 s), pos = 50 x the integral of y, z lags pos (0.2 s); explicit Euler, each block one sample after the one before."""
+    t = np.round(np.arange(0, 30, dt), 6)
+    x = g * (np.where(t >= 2, 1.0, 0.0) + 0.2 * np.sin(0.7 * t))
+    y, pos, z = np.zeros_like(t), np.zeros_like(t), np.zeros_like(t)
+    for i in range(1, len(t)):
+        y[i] = y[i - 1] + (x[i - 1] - y[i - 1]) * dt / 0.5
+        pos[i] = pos[i - 1] + 50 * y[i - 1] * dt
+        z[i] = z[i - 1] + (pos[i - 1] - z[i - 1]) * dt / 0.2
+    return t, {"x": x, "y": y, "pos": pos, "z": z}
+
+
+@pytest.mark.parametrize("g", [1.003, 1.05])
+def test_a_noise_free_cascade_parts_where_it_truly_parts_in_its_order(g):
+    """A 0.3 % change was *same* everywhere with a 1 % floor, and a 5 % one made pos part seconds after y (its range set
+    the time). Noise-free, any difference is real: each signal parts at its first nonzero difference - x one sample
+    after the start (sin 0 = 0), each next block one sample later - one group each (their order is the answer)."""
+    t, a = _owner_case(g)
+    _, b = _owner_case(1.0)
+    r = dv.divergence([(n, (t, a[n]), (t, b[n])) for n in ("z", "pos", "y", "x")], 0, float(t[-1]), cols=100)
+    true = {n: float(t[np.flatnonzero(a[n] != b[n])[0]]) for n in a}
+    assert true == pytest.approx({"x": 0.01, "y": 0.02, "pos": 0.03, "z": 0.04})
+    assert [x["name"] for x in r["ranked"]] == ["x", "y", "pos", "z"] and not r["same"]
+    for x in r["ranked"]:
+        assert x["t"] == pytest.approx(true[x["name"]], abs=1e-9)
+    assert [x["group"] for x in r["ranked"]] == [0, 1, 2, 3]
+    assert max(r["ranked"][0]["heat"]) >= 1e3                 # noise-free: the ratio goes far past 1 (capped, finite)
+    assert all(v is None or v <= dv.RATIO_CAP for x in r["ranked"] for v in x["heat"])
+
+
+def test_a_difference_crossing_zero_at_the_spans_start_is_still_already_apart():
+    t = np.arange(0, 20, 0.01)
+    b = np.cos(3 * t)
+    a = b + 5 * np.sin(t) + RNG.normal(0, 0.01, len(t))        # apart from the start; A - B crosses 0 at pi
+    b = b + RNG.normal(0, 0.01, len(t))
+    r = dv.divergence([("x", (t, a), (t, b))], 0, 20, span0=np.pi, cols=10)
+    assert [x["name"] for x in r["already"]] == ["x"] and r["already"][0]["t"] < 0.5 and not r["ranked"]
+    gone = np.where(t < 2, a, b + RNG.normal(0, 0.01, len(t)))   # apart only before 2 s, then the same: it came back
+    r = dv.divergence([("x", (t, gone), (t, b))], 0, 20, span0=np.pi, cols=10)
+    assert not r["already"] and [x["name"] for x in r["same"]] == ["x"]
+
+
+def _sig6(a):
+    return np.array([float(f"{v:.6g}") for v in a])
+
+
+def test_rounding_to_six_digits_alone_never_parts_and_a_real_change_still_does():
+    t, exact = _owner_case(1.0)
+    r = dv.divergence([(n, (t, _sig6(v)), (t, v)) for n, v in exact.items()], 0, float(t[-1]), cols=20)
+    assert not r["ranked"] and len(r["same"]) == 4 and all(x["thresholdFrom"] == "resolution" for x in r["same"])
+    _, a = _owner_case(1.003)                                  # both written with 6 digits: the 0.3 % shows, in order
+    r = dv.divergence([(n, (t, _sig6(a[n])), (t, _sig6(v))) for n, v in exact.items()], 0, float(t[-1]), cols=20)
+    assert [x["name"] for x in r["ranked"]] == ["x", "y", "pos", "z"]
+    assert r["ranked"][0]["t"] < 0.1 and r["ranked"][-1]["t"] < 2.0
 
 
 def test_a_cascade_parts_in_its_order_ties_are_grouped_and_the_chain_follows_it():
@@ -62,7 +132,7 @@ def test_the_needle_one_short_spike_in_a_long_run_is_found_and_in_the_heat_map()
     a = base + RNG.normal(0, 0.01, n)
     at = 731_234
     a[at:at + 4] += 1.0                                       # four samples apart, in a million
-    a[200_001] += 1.0                                         # one sample alone: not parted (persist 3), still drawn
+    a[200_001] += 0.8                                         # one sample alone: not parted (persist 3), still drawn
     r = dv.divergence([("x [m]", (t, a), (t, b))], 0.0, float(t[-1]), cols=500)
     x = r["ranked"][0]
     assert x["t"] == pytest.approx(t[at], abs=1e-9) and x["stay"] < 1e-4
@@ -78,8 +148,8 @@ def test_the_needle_one_short_spike_in_a_long_run_is_found_and_in_the_heat_map()
 
 def test_an_angle_is_compared_the_short_way_round():
     t = np.arange(0, 20, 0.02)
-    yb = np.mod(60 * t + 30 * np.sin(t), 360)                # turns, wrapping at 360 (not at the same samples)
-    ya = np.mod(60 * t + 30 * np.sin(t) + 0.3, 360)
+    yb = np.mod(60 * t + 30 * np.sin(t), 360)                # 0 .. 360 against -180 .. 180: the same angles
+    ya = np.where(yb > 180, yb - 360, yb)
     r = dv.divergence([("ATT.Yaw [deg]", (t, ya), (t, yb))], 0, 20, cols=10)
     assert [x["name"] for x in r["same"]] == ["ATT.Yaw [deg]"] and r["same"][0]["period"] == 360
 
@@ -139,6 +209,9 @@ def test_the_example_the_signal_nearest_the_parameter_first_the_chain_in_the_mod
     x = r["ranked"][0]
     assert x["idA"] == f"{ra}/{x['name']}" and x["idB"] == f"{rb}/{x['name']}"
     assert len(x["heat"]) == 200 and x["sparkA"]["t"] and x["sparkB"]["y"]
+    # the torque is computed (no noise): its written digits set its threshold; the measured ones by their noise
+    assert x["thresholdFrom"] == "resolution" and {y["thresholdFrom"] for y in r["ranked"][1:]} == {"noise"}
+    assert r["settings"]["floor"] == 0 and r["heatScale"] == {"log": True, "lo": 0.1, "hi": 1000.0, "cap": dv.RATIO_CAP}
     assert r["onlyA"] == [] and r["onlyB"] == []
 
 

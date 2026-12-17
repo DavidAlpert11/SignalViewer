@@ -17,7 +17,10 @@ Request (DivergenceRequest):
     t0, t1          range "span"
     event           a moment marked in B: range "event" ends there; with any range the difference there is given
     signals         names to look at (default: every name both sides have)
-    k, floor        the threshold: max(k x the noise of A - B, floor x the signal's range); defaults 4, 0.01
+    k               the threshold's noise part: k x the noise of A - B (default 4)
+    floor           OPTIONAL "ignore differences smaller than this share of the signal's range" (default 0 = off): for a
+                    simulation whose solver adds numeric chatter. The threshold of each signal, at each sample, is
+                    max(k x noise, 2 x the step its values are written with at that size (the resolution), floor x range)
     persist         samples in a row above the threshold that count as parted (default 3)
     cols, spark     the heat map's columns over the range (default 400, at most 4000); the A-over-B picture's points
 
@@ -27,17 +30,23 @@ Answer:
     cols, settings {k, floor, persist},
     ranked   the signals that parted inside the range, earliest first; each:
              name, idA, idB (signal ids, to plot), t (when it parted, B's time), tA (A's time), up (A above B there),
-             stay (the share of the range after it that it stays apart), threshold, noise, range, rate (the coarser
+             stay (the share of the range after it that it stays apart), threshold (its largest: at the signal's
+             largest size), thresholdFrom ("noise" | "resolution" | "sensitivity": what set it - the screen says it;
+             "resolution": noise-free data, any difference beyond the written digits counts), noise, range, rate (the coarser
              sample rate), period (an angle), overlap [lo, hi], group (index into `groups`: a tie),
              follows {name, lag, r} (the chain: the earlier signal whose difference this one's follows, by `lag` s),
              peak {t, d, ratio}, atEnd {t, d, ratio}, atEvent {d, ratio} (d = A - B; ratio = |d| / threshold),
-             heat [cols numbers or null: the largest |A - B| / threshold in each column, every sample counted],
+             heat [cols numbers or null: the largest |A - B| / threshold in each column, every sample counted; up to
+                   heatScale.cap - noise-free runs reach 1e6 and more: draw it on heatScale's log scale],
              sparkA, sparkB {t, y} (each run's own samples min/max-decimated, A on B's clock)
     already  range "span": parted before the span's start and still apart there (the same fields, t = when)
     same     never parted in the range (the same fields without t)
     skipped  [{name, skip: constant / constantDiffers / counter / heartbeat, a, b (the constants)}]
     nodata   names with no samples together in the range
-    groups   [{t0, t1, names}] ties: parted within three of the coarser sample period
+    groups   [{t0, t1, names}] ties: parted within half the coarser sample period of the group's first (the same
+             sample of the coarser one); a cascade one sample apart is NOT a tie (its order is the answer)
+    heatScale {log: true, lo, hi, cap}: colour by log10(ratio) clipped to [log10 lo, log10 hi] (below lo: background;
+             1 = the threshold, where the colour turns; hi and above: full); ratios are never above cap
     chain    {nodes: [names], edges: [{a, b, lag, r}]}
     onlyA, onlyB   names only one side has
 """
@@ -70,7 +79,7 @@ class DivergenceRequest(BaseModel):
     event: Optional[float] = None
     signals: List[str] = []
     k: float = 4.0
-    floor: float = 0.01
+    floor: float = 0.0
     persist: int = 3
     cols: int = 400
     spark: int = 120

@@ -9,8 +9,8 @@ A pump driven by an electric motor, 50 Hz, 40 s, the same current command in bot
   pump_kt055.csv   kt = 0.055 N*m/A (+10 %)
 The model, in its order (each block feeds the next, nothing feeds back): the motor's torque (kt x current, at once) ->
 the shaft's speed (its inertia against friction and the pump's load) -> the pump's flow (lags the speed) -> the line's
-pressure (lags the flow squared) -> the tank's level (fills with the flow, drains through an orifice). So the runs part
-in that order, each later than the one before. The rest does not depend on kt: the command, the supply voltage (constant,
+pressure (lags the flow squared) -> the tank's level (filled through the line at its pressure, drains through an
+orifice). So the runs part in that order, each later than the one before. The rest does not depend on kt: the command, the supply voltage (constant,
 the same), the ambient temperature (each run its own sensor noise), and the parameter itself as a constant column
 (param.kt). Speed, flow, pressure, level and temperature carry sensor noise, each run its own (a fixed seed per run).
 """
@@ -41,7 +41,7 @@ def run(kt: float, seed: int) -> Dict[str, np.ndarray]:
         w += (torque[i] - b * w - cp * w * w) / J * dt
         flow += (0.1 * w - flow) / 0.4 * dt          # l/min, lags the speed by 0.4 s
         press += (0.005 * flow * flow - press) / 1.0 * dt
-        level += (flow / 60.0 - 0.35 * np.sqrt(max(level, 0.0))) / 1.5 * dt
+        level += (0.25 * np.sqrt(max(press, 0.0)) - 0.35 * np.sqrt(max(level, 0.0))) / 1.5 * dt   # the line fills it
         cols["w"][i], cols["q"][i], cols["p"][i], cols["l"][i] = w, flow, press, level
     n = len(t)
     return {
