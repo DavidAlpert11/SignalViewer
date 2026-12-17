@@ -360,7 +360,9 @@ export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => b
   if (effortWorthSaying(effort)) out.push({ id: "effort", n: effort.length, why: cut(effort.map(bare)) });
   const bytes = byteColumns(run);
   if (bytes.length >= 2) out.push({ id: "bytes", n: 1, why: [`${leaf(bytes[0])} … ${leaf(bytes[bytes.length - 1])}`] });
-  const files = runs.filter((r) => r.format !== "derived");
+  // UAT: a joined recording counts once ("Envelope of 18 runs" for 3 recordings of 5 files each, joined)
+  const inGroup = new Set(runs.flatMap((r) => (r.format === "group" ? r.group?.members ?? [] : [])));
+  const files = runs.filter((r) => r.format !== "derived" && !inGroup.has(r.id));
   if (files.length >= ENVELOPE_MIN_RUNS) {
     const shared = sharedNames(files, ENVELOPE_MIN_RUNS);
     if (shared.length) out.push({ id: "envelope", n: files.length, why: cut(shared) });

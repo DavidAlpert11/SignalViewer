@@ -94,7 +94,7 @@ function nextColor(conds: Condition[]): string {
   return COND_COLORS.find((c) => !used.has(c)) ?? COND_COLORS[conds.length % COND_COLORS.length];
 }
 /** Add or change a condition (one undo step), then look for it. */
-export function saveCondition(c: Omit<Condition, "id" | "color" | "visible"> & Partial<Condition>) {
+export function saveCondition(c: Omit<Condition, "id" | "color" | "visible"> & Partial<Condition>, opts?: { join?: boolean }) {
   useApp.getState().commit((ws) => {
     const list = ws.conditions ?? [];
     const i = c.id ? list.findIndex((x) => x.id === c.id) : -1;
@@ -102,7 +102,7 @@ export function saveCondition(c: Omit<Condition, "id" | "color" | "visible"> & P
     const full: Condition = { visible: true, color: nextColor(list), id: uid("c"), ...(i >= 0 ? list[i] : {}), ...given } as Condition;
     ws.conditions = i >= 0 ? list.map((x, k) => (k === i ? full : x)) : [...list, full];
     return ws;
-  });
+  }, opts);
   const saved = useApp.getState().ws.conditions?.find((x) => x.name === c.name && (c.id ? x.id === c.id : true));
   void evaluateAll();
   // the journal: what was asked and how many stretches it found (its own look - evaluateAll rounds

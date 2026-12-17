@@ -8,6 +8,9 @@ import { HOW_TOS, howKey } from "../howTo";
 import { WHATS_NEW } from "../whatsNew";
 import { runCommand } from "../commands";
 
+/** UAT: a button's name in a sentence ("*Do it* goes straight there") - in italics, not between raw stars */
+const starred = (s: string) => s.split(/\*([^*]+)\*/).map((part, i) => (i % 2 ? <em key={i}>{part}</em> : part));
+
 /* What can it do? (owner, 2026-12-08: "many abilities, not clear how a user gets to know them all"): every ability by
    the job it does - one line of what it is, where it lives in the app (the words of the place itself), *Show me* (its
    ready example, with its guided line) and *Open* (the place itself). A search over its words. From
@@ -72,7 +75,7 @@ export default function CapabilitiesDialog() {
           })}
         </div>}
         {tab === "how" && <div className="dialog-body caps-body how-body" role="tabpanel">
-          <p className="caps-intro">{t("howIntro")}</p>
+          <p className="caps-intro">{starred(t("howIntro"))}</p>
           {!hows.length && <p className="hint caps-none">{t("howNone")}</p>}
           <div className="how-list">
             {hows.map((h) => (
@@ -85,7 +88,7 @@ export default function CapabilitiesDialog() {
           </div>
         </div>}
         {tab === "new" && <div className="dialog-body caps-body new-body" role="tabpanel">
-          <p className="caps-intro">{t("newIntro")}</p>
+          <p className="caps-intro">{starred(t("newIntro"))}</p>
           {WHATS_NEW.map((w) => (
             <section key={w.version} className={`new-version${w.version === version ? " current" : ""}`} data-version={w.version}>
               <h3 className="eyebrow"><bdi dir="ltr">{t("newVersion", { v: w.version })}</bdi></h3>

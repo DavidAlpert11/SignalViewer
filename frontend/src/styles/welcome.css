@@ -168,13 +168,15 @@
   .welcome-head { padding-bottom: var(--sp-3); margin-bottom: var(--sp-3); }
 }
 @media (max-height: 960px) { .welcome-head svg.trace { display: block; } }
-/* the side column goes under the main one; then two cards across, then one */
-@media (max-width: 1100px) {
+/* the side column goes under the main one; then two cards across, then one - by the room the page has (UAT: with the
+   file list and the Inspector open the window is wide but the page is not: three cards one word wide) */
+.welcome { container-type: inline-size; }
+@container (max-width: 1040px) {
   .welcome-cols { grid-template-columns: minmax(0, 1fr); }
   .welcome-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
 }
-@media (max-width: 900px) { .welcome-card.welcome-home .examples-line { grid-template-columns: repeat(2, minmax(0, 1fr)); } .welcome-head svg.trace { display: none; } }
-@media (max-width: 720px) {
+@container (max-width: 840px) { .welcome-card.welcome-home .examples-line { grid-template-columns: repeat(2, minmax(0, 1fr)); } .welcome-head svg.trace { display: none; } }
+@container (max-width: 660px) {
   .welcome-card.welcome-home .examples-line, .sweeps-paths { grid-template-columns: minmax(0, 1fr); }
   .welcome-head { flex-wrap: wrap; }
 }

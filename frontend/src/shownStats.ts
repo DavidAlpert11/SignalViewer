@@ -69,3 +69,13 @@ export function parseTimeFor(text: string, extent: [number, number] | null): num
 
 /** How a time is said on a clock recording ("2026-03-01 10:42:07.5 UTC"). */
 export const clockText = (v: number) => `${new Date(Math.round(v * 1000)).toISOString().slice(0, 23).replace("T", " ").replace(/\.?0+$/, "")} UTC`;
+
+/** UAT: how many leading characters every name shares, up to a separator ("q_euler321.roll", "q_euler321.pitch" -> 11);
+ *  0 when fewer than two names, or nothing worth leaving out */
+export function sharedStem(names: string[]): number {
+  if (names.length < 2) return 0;
+  let n = 0;
+  while (names.every((x) => x.length > n && x[n] === names[0][n])) n++;
+  const cut = Math.max(...[".", "_", "/", " "].map((c) => names[0].lastIndexOf(c, n - 1))) + 1;
+  return cut >= 4 && names.every((x) => x.length > cut) ? cut : 0;
+}

@@ -86,15 +86,16 @@ async function makeScalar(sources: string[], params: Record<string, unknown>, na
   return r.id;
 }
 function done(ids: string[], plotId?: string) {
+  const rev = useApp.getState().wsRev;
   if (ids.length) actions.addSignals(ids, plotId);
   useApp.setState({ listSelUsed: true });
   announceMade(ids);
-  markGimbal(ids);
+  markGimbal(ids, rev);
 }
 
 /** C3d: Euler angles made near gimbal lock (the result's quality says where) - a condition "near gimbal lock" on
  *  the middle angle, shown as a lane (the existing conditions), once per group. */
-function markGimbal(ids: string[]) {
+function markGimbal(ids: string[], rev: number) {
   const st = useApp.getState();
   const made = st.runs.find((r) => r.format === "derived")?.signals.filter((s) => ids.includes(s.id)) ?? [];
   const locked = made.find((s) => (s.quality as { attitude?: { gimbal?: unknown[] } } | undefined)?.attitude?.gimbal?.length);
@@ -105,7 +106,8 @@ function markGimbal(ids: string[]) {
   const name = translate(st.lang, "ancGimbalCond", { g: group });
   if (st.ws.conditions?.some((c) => c.name === name)) return;
   const text = mid.name.endsWith(".pitch") ? `abs({${mid.name}}) > 87` : `abs({${mid.name}}) < 3 or abs({${mid.name}}) > 177`;
-  saveCondition({ name, text });
+  // UAT: one Undo takes back the angles and their condition (when the angles were a step of their own just now)
+  saveCondition({ name, text }, { join: st.wsRev !== rev });
 }
 
 /** A quaternion / matrix whose definition the names do not give: guessed from the data, asked when still unsure. */
@@ -207,6 +209,7 @@ async function compareAttitudes(A: VecSet, B: VecSet, a: string, b: string, unit
   const ea = await euler(A, a), eb = await euler(B, b);
   const L = useApp.getState().lang;
   const tr = (k: TKey) => translate(L, k);
+  const rev = useApp.getState().wsRev;
   actions.addTabOfPlots(`${a} ↔ ${b}`, [
     { ids: [ea[0], eb[0]], title: tr("ancCmpRoll") }, { ids: [ea[1], eb[1]], title: tr("ancCmpPitch") }, { ids: [ea[2], eb[2]], title: tr("ancCmpYaw") },
     { ids: [angle, ...rv], title: tr("ancCmpErr") }, { ids: diff, title: tr("ancCmpDiff") },
@@ -214,5 +217,5 @@ async function compareAttitudes(A: VecSet, B: VecSet, a: string, b: string, unit
   useApp.setState({ listSelUsed: true });
   const made = [angle, ...rv, ...diff, ...(A.kind === "euler" ? [] : ea), ...(B.kind === "euler" ? [] : eb)];
   announceMade(made);
-  markGimbal(made);
+  markGimbal(made, rev);
 }

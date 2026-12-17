@@ -18,7 +18,7 @@ import { glanceLabel } from "../templates";
 import StepInfo from "./StepInfo";
 import FxSection from "./FxSection";
 import type { GlanceStat } from "../store/model";
-import { freqOf, shownStats } from "../shownStats";
+import { freqOf, sharedStem, shownStats } from "../shownStats";
 
 /** 10 significant digits: hides floating-point noise such as 4.596540300000117 */
 const clean = (v: number) => String(Number(v.toPrecision(10)));
@@ -186,6 +186,9 @@ export default function Inspector() {
   const plots = scope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1);
   const rows: { plotTitle: string; s: PlotSignal }[] = plots.flatMap((p) =>
     p.signals.map((s) => ({ plotTitle: p.title || t("plotTitle", { n: tab.plots.indexOf(p) + 1 }), s })));
+  // UAT: the cursor table's narrow name column showed "q_euler321…" three times - the part the names share is left out
+  const rowName = (s: PlotSignal) => s.label || signalName(runs, s.sig, false);
+  const shared = sharedStem(rows.map(({ s }) => rowName(s)));
 
   const activePlot = tab.plots[tab.active];
   const visible = activePlot ? ranges[rangeKey(tab, activePlot)] ?? null : null;
@@ -354,7 +357,7 @@ export default function Inspector() {
                     const v1 = a === null ? null : a * s.scale + s.offset;
                     const v2 = b === null ? null : b * s.scale + s.offset;
                     const labels = labelsOf(runs, s.sig);
-                    const name = <td title={signalName(runs, s.sig) + (unitOf(signalName(runs, s.sig, false)) ? ` [${unitOf(signalName(runs, s.sig, false))}]` : "")}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} />{s.label || signalName(runs, s.sig, false)}</td>;
+                    const name = <td title={signalName(runs, s.sig) + (unitOf(signalName(runs, s.sig, false)) ? ` [${unitOf(signalName(runs, s.sig, false))}]` : "")}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} />{shared ? `…${rowName(s).slice(shared)}` : rowName(s)}</td>;
                     if (labels) {        // text values: the text at each cursor; a difference means nothing here
                       const l1 = labelText(labels, a) ?? fmtNum(a, lang), l2 = labelText(labels, b) ?? fmtNum(b, lang);
                       return (
@@ -416,8 +419,8 @@ export default function Inspector() {
                   const st = stats[statId(p, s)];
                   const v = st ? shownStats(st, s.scale, s.offset) : null;
                   const off = s.tOffset ?? 0;
-                  const cell = (x: number | null | undefined, i: number) => <td key={i} className="num" title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
-                  const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey) => at === undefined || x === undefined ? cell(x, 0) : (
+                  const cell = (x: number | null | undefined) => <td className="num" title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
+                  const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey) => at === undefined || x === undefined ? cell(x) : (
                     <td className="num" title={`${fmtNum(x, lang, 10)} · t = ${fmtNum(at + off, lang, 8)}`}>
                       <button className={`linklike stats-goto ${cls}`} aria-label={`${t(hint)}: ${fmtNum(at + off, lang, 8)}`}
                         onClick={() => actions.goToTime(at + off)}>{fmtNum(x, lang, 4)}</button></td>);
@@ -430,8 +433,8 @@ export default function Inspector() {
                       {labelsOf(runs, s.sig)
                         ? <tr><td colSpan={3} className="hint">{t("textStatsNote", { n: Object.keys(labelsOf(runs, s.sig)!).length })}</td></tr>
                         : <>
-                            <tr>{link(v?.min, v?.tMin, "stats-min", "anaGoMin")}{link(v?.max, v?.tMax, "stats-max", "anaGoMax")}{cell(v?.mean, 2)}</tr>
-                            <tr className="stats-2">{cell(v?.rms, 0)}{cell(v?.std, 1)}{cell(v?.p2p, 2)}</tr>
+                            <tr>{link(v?.min, v?.tMin, "stats-min", "anaGoMin")}{link(v?.max, v?.tMax, "stats-max", "anaGoMax")}{cell(v?.mean)}</tr>
+                            <tr className="stats-2">{cell(v?.rms)}{cell(v?.std)}{cell(v?.p2p)}</tr>
                           </>}
                     </tbody>
                   );
@@ -591,3 +594,4 @@ function FileTag({ runs, sig }: { runs: RunInfo[]; sig: string }) {
   const m = showFileTags(runs) ? fileMark(runs, sig) : null;
   return m ? <span className="file-tag" style={tagStyle(m.color, { marginInlineEnd: 4 })}>{m.tag}</span> : null;
 }
+

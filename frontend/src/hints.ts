@@ -20,6 +20,8 @@ export function hintOnce(id: HintId, textKey: TKey, action?: { labelKey: TKey; r
   if (automated() || getPrefValue(OFF) || seen().includes(id)) return false;
   setPref(SEEN, [...seen(), id]);
   const L = useApp.getState().lang;
+  // UAT: one tip at a time - two actions in a row stacked two tips over the plot (with the action's own notice)
+  for (const m of useApp.getState().toasts) if (m.cls === "hint-toast") useApp.getState().dismiss(m.id);
   useApp.getState().toast({
     kind: "info", key: `hint-${id}`, text: translate(L, textKey), ms: 15000, cls: "hint-toast",
     action: action && { label: translate(L, action.labelKey), run: action.run },

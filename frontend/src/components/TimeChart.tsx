@@ -4,7 +4,7 @@ import uPlot from "uplot";
 import { api, isAborted, type Series, latest } from "../api";
 import { joinTables } from "../joinTables";
 import { actions, recordingLook, rangeKey, shownSpan, yRangeKey, useApp, type Plot, type PlotSignal, type PreviewLine, type Range, type Tab, tabBandLanes } from "../store";
-import { labelsOf, labelText, runsDataKey } from "../values";
+import { labelsOf, labelText, runsBehind, runsDataKey } from "../values";
 import { fmtNum, translate } from "../i18n";
 import { plotSignalUnit } from "../units";
 import { timeUnitOf } from "../timeAxis";
@@ -811,7 +811,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   }, [cursor, cvals, valuesOnPlot]);
   useEffect(() => { uRef.current?.redraw(false); }, [states, playMode, windowSec]);
   useEffect(() => {
-    const rids = new Set(sigIds.map((id) => id.slice(0, id.indexOf("/"))));
+    const rids = runsBehind(runs, sigIds);
     const shown = (conditions ?? []).filter((c) => c.visible);
     condRef.current = shown.map((c) => ({ color: c.color, focus: c.id === condFocus,
       iv: Object.entries(condResults[c.id] ?? {}).filter(([rid]) => rids.has(rid)).flatMap(([, r]) => r.intervals ?? []) }))
@@ -831,7 +831,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     }
     uRef.current?.redraw(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conditions, condResults, condFocus, stripSel, sigIds.join("|"), autoMarks, autoShade, theme]);
+  }, [conditions, condResults, condFocus, stripSel, sigIds.join("|"), autoMarks, autoShade, theme, runs]);
   useEffect(() => {
     changeRef.current = changeMarks ? plot.signals.filter((s) => changeMarks[s.sig] !== undefined).map((s) => ({ t: changeMarks[s.sig], color: s.color })) : [];
     uRef.current?.redraw(false);
