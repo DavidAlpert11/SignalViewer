@@ -121,9 +121,31 @@ export const docText = (ws: Workspace, lang: Lang) => ws.report?.doc?.text ?? de
 
 /** Add a piece at the end of the report (a plot's "Add to report", Compare's verdict) - inside a commit. */
 export function appendToDoc(ws: Workspace, lang: Lang, piece: string): Workspace {
-  const text = docText(ws, lang).replace(/\s*$/, "");
-  ws.report = { ...metaOf(ws, lang), doc: { v: 1, text: `${text}\n\n${piece}\n` } };
+  ws.report = { ...metaOf(ws, lang), doc: { v: 1, text: placePiece(docText(ws, lang), piece) } };
   return ws;
+}
+
+/** FINB: where every *Add to report* puts its piece - before the document's closing Summary / Conclusions heading
+ *  when its last heading is one (where a reader expects the results: above the conclusions), else at the end
+ *  (LaTeX: before \end{document}). */
+const CLOSING = ["summary", "conclusion", "conclusions", "summary and conclusions", "conclusions and recommendations",
+  "סיכום", "מסקנות", "סיכום ומסקנות", "מסקנות והמלצות"];
+export function placePiece(doc: string, piece: string): string {
+  const text = doc.replace(/\s*$/, "");
+  const code = codeRanges(text);
+  const latex = isLatexDoc(text);
+  const re = latex ? /^[ \t]*\\(?:section|chapter)\*?\{([^}\n]*)\}/gm : /^#{1,6}[ \t]+(.+?)[ \t#]*$/gm;
+  let last: { at: number; title: string } | null = null;
+  for (let m = re.exec(text); m; m = re.exec(text)) if (!code.some(([a, b]) => m!.index >= a && m!.index < b)) last = { at: m.index, title: m[1] };
+  const closing = (title: string) => {
+    const k = title.trim().toLowerCase().replace(/^[\d.)\s]+/, "").replace(/[.:]+$/, "");
+    const words = [...CLOSING, translate("en", "summary").toLowerCase(), translate("he", "summary")];
+    return words.some((w) => k === w || k.startsWith(`${w} `));
+  };
+  const end = latex ? text.search(/^[ \t]*\\end\{document\}/m) : -1;
+  const at = last && closing(last.title) ? last.at : end >= 0 ? end : -1;
+  if (at < 0) return `${text}\n\n${piece}\n`;
+  return `${text.slice(0, at).replace(/\s*$/, "")}\n\n${piece}\n\n${text.slice(at)}\n`;
 }
 
 // ------------------------------------------------------------------------------------------------ resolve
