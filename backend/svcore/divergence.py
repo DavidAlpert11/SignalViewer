@@ -269,6 +269,35 @@ def measured_noise(d: np.ndarray, level: np.ndarray, w: int) -> float:
     return float(np.percentile(sc, NOISE_QUANTILE)) if len(sc) else 0.0
 
 
+LOCAL_WINDOWS = 5      # measured: the local noise is the median of this many neighbouring windows' scatters
+
+
+def local_noise(d: np.ndarray, level: np.ndarray, w: int, usual: float) -> np.ndarray:
+    """The noise of A - B at each sample (a measured pair): the robust scatter (1.4826 x MAD) of d about its level in
+    each window of `w` samples, the median of LOCAL_WINDOWS neighbouring windows, never below the usual (global)
+    noise. Noise that follows the signal - multiplicative noise, a sensor noisier in one phase in both runs, a
+    nonlinear function of a noisy value (a quaternion's component: its noise grows with the angle) - is judged where
+    it is, not by its calmest stretch. About its level, so a step does not inflate it; a MAD and a median of windows,
+    so a short spike, or one window's event, does not hide behind it. A scatter that rises in ONE run (a vibration)
+    raises it too: that is the spread rule's to find."""
+    x = _filled(d) - level
+    n = len(x)
+    nb = max(1, n // w)
+    m = (nb - 1) * w                                           # equal windows; the last one takes the rest
+
+    def mad(v: np.ndarray, axis: Optional[int] = None) -> np.ndarray:
+        med = np.median(v, axis=axis)
+        return 1.4826 * np.median(np.abs(v - (med if axis is None else med[:, None])), axis=axis)
+    sc = np.r_[mad(x[:m].reshape(nb - 1, w), 1) if nb > 1 else np.zeros(0), mad(x[m:])]
+    edges = np.r_[np.arange(nb) * w, n]
+    if nb >= LOCAL_WINDOWS:
+        h = LOCAL_WINDOWS // 2
+        ext = np.r_[np.full(h, sc[0]), sc, np.full(h, sc[-1])]
+        sc = np.median(np.lib.stride_tricks.sliding_window_view(ext, LOCAL_WINDOWS), axis=1)
+    sc = np.maximum(sc, usual)
+    return np.repeat(sc, np.diff(edges))
+
+
 def reversals(y: np.ndarray) -> float:
     """The share of a signal's changes that turn back (up then down, or down then up), counting only samples where it
     changes. A simulation, written to any number of digits, turns back only at its own peaks and troughs (a few per
@@ -298,10 +327,12 @@ def spread(d: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int, tau: int) -> O
     ADC's d takes a few values and its MAD jumps between them). The usual scatter: the 5th percentile of the windows'
     (a long parted stretch, even most of the run, does not raise it) corrected for that quantile's bias; a window's RMS
     has a relative standard error r = 1 / sqrt(2 N), N = w / (1 + 1.44 tau) independent samples (tau: the noise's
-    half-correlation lag). What both runs gain alike is taken off first: each run's own scatter about its own level
-    (noise faster than the window) above its usual: both gains when they are comparable (within a factor of 2), else
-    twice the smaller - a noisier phase in both runs raises d's scatter by that much and is no parting; one run alone
-    noisier, or a vibration in one run, stays. A
+    half-correlation lag). What noise growing alike explains is taken off first: d's scatter is split into its fast
+    band (about its level) and all of it, whose usual ratio R (the noise's own spectrum) holds when noise grows - in a
+    phase or with the signal (multiplicative noise, a quaternion's component); the fast band is explained but for what
+    one run gained beyond the other in its own fast scatter, beyond chance (3 standard errors of the difference of two
+    windows' variances): a noisier phase in both runs is no parting; one run alone noisier, a vibration in one run
+    (fast: one run's scatter; slow: the whole band beyond R x the fast), stays. A
     window fires when what is left is above usual x (1 + SPREAD_Z r) - SPREAD_Z standard errors - and the extra
     scatter is a vibration, not a wander: at least SPREAD_PERIODIC of its extra variance remains about a reference a
     third as long (a random walk keeps about a third; a vibration faster than that, all). The pair parts at
@@ -319,38 +350,47 @@ def spread(d: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int, tau: int) -> O
     def per_window(x: np.ndarray) -> np.ndarray:
         return np.mean((x[:m] ** 2).reshape(nb, w), axis=1)
     s2 = per_window(rd)
-    # each run's own scatter about its own level (noise faster than the window, white or coloured): what both runs
-    # gain alike explains as much extra scatter of d - a noisier phase in both is no parting
+    # Both bands of d's scatter: the fast one (about its own level, w) and all of it (about the long reference). Noise
+    # that grows - in a phase, or with the signal (multiplicative, a function of a noisy value) - grows in both bands
+    # alike, by the noise's own ratio R of all to fast; a vibration slower than w raises only the whole. And in the
+    # fast band, each run's own scatter (about its own level; the signal's shape is smooth there) says whether both
+    # gained alike (a noisier phase, the same noise growing with the same signal) or one run alone (a vibration, one
+    # sensor noisier): what both gain alike is explained, at the ratio R.
+    hd = per_window(_filled(d) - running_median(d, w))
     ha = per_window(_filled(va) - running_median(va, w))
     hb = per_window(_filled(vb) - running_median(vb, w))
-    ga, gb = np.maximum(ha - _low(ha), 0.0), np.maximum(hb - _low(hb), 0.0)
-    lo_g, hi_g = np.minimum(ga, gb), np.maximum(ga, gb)
-    # both gained comparably (within a factor of 2): all of it is alike; else only what the smaller one gained
-    alike = np.where(lo_g >= 0.5 * hi_g, ga + gb, 2.0 * lo_g)
     r = min(1.0 / np.sqrt(2.0 * w / (1.0 + 1.44 * tau)), 0.3)
     usual = _low(np.sqrt(s2)) / (1.0 - 1.645 * r)
-    limit = usual * (1.0 + SPREAD_Z * r)
-    if limit <= 0:
+    if usual <= 0:
         return None
-    # a run's scatter about its own level misses a little of its noise (the level follows some of it): scaled so the
-    # usual scatters add up to d's usual one
+    # what ONE run gained beyond the other in its fast scatter, when that is beyond chance (a window's variance has a
+    # relative standard error of 2 r; the difference of two: 2 r x their root sum of squares; more than 3 of those): a
+    # vibration in one run, one sensor noisier. Noise growing alike (a phase, or with the signal) leaves none.
+    gap = np.abs(ha - hb)
+    one = np.where(gap > 3.0 * 2.0 * r * np.hypot(ha, hb), gap, 0.0)
     base_h = _low(ha) + _low(hb)
-    scale = float(np.clip(usual * usual / base_h, 1.0, 2.0)) if base_h > 0 else 1.0
-    own = np.sqrt(np.maximum(s2 - scale * alike, 0.0))                     # d's scatter less what both runs gained alike
+    one = one * (float(np.clip(_low(hd) / base_h, 0.5, 2.0)) if base_h > 0 else 1.0)   # in d's fast units
+    ok = hd > 0
+    ratio = float(np.percentile(s2[ok] / hd[ok], 5)) if ok.any() else 1.0     # the calm windows' (as `usual`)
+    explained = ratio * np.maximum(hd - one, 0.0)
+    # the limit where the window is: above the scatter noise growing alike explains there (never below the usual), by
+    # SPREAD_Z of a window's standard errors - the noisier, the larger its chance swings
+    lim = np.maximum(usual, np.sqrt(np.maximum(explained, 0.0))) * (1.0 + SPREAD_Z * r)
+    sc = np.sqrt(s2)
     # a vibration's scatter is the same about a reference a third as long; a drift's (a wander, no period) shrinks
     # with it (about a third of its variance): only the former is spread
     s2_short = per_window(_filled(d) - running_median(d, max(w, big // 3)))
     q_short = _low(s2_short)
     periodic = (s2_short - q_short) >= SPREAD_PERIODIC * (s2 - usual * usual)
-    fire = (own > limit) & periodic
+    fire = (sc > lim) & periodic
     run = np.convolve(fire.astype(np.int32), np.ones(SPREAD_BLOCKS, dtype=np.int32), "valid") >= SPREAD_BLOCKS
     keep = np.zeros(nb, dtype=bool)
     for j in np.flatnonzero(run):
         keep[j:j + SPREAD_BLOCKS] = True
     idx = np.minimum(np.arange(n) // w, nb - 1)
     # past 1 only inside a run of firing windows: a lone window (a spike's, which the spike rule judges) stays under
-    term = np.where(keep, own / limit, np.minimum(own / limit, 0.99))
-    return {"term": term[idx], "over": keep[idx], "rd": rd, "limit": limit}
+    term = np.where(keep, sc / lim, np.minimum(sc / lim, 0.99))
+    return {"term": term[idx], "over": keep[idx], "rd": rd, "limit": lim[idx]}
 
 
 def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d: np.ndarray, period: Optional[float],
@@ -363,9 +403,10 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
                 digits is real: threshold = max(k x white noise, 1.5 x the resolution at each sample's size), compared
                 sample by sample.
     measured  - otherwise. The noise is read from d itself (`measured_noise` about its running median, the window from
-                the overlap and the noise's correlation time), never below the white noise; the running median of d
-                (`level`) is compared with threshold = max(k x that noise, 1.5 x the resolution), and a raw excursion
-                with SPIKE x it.
+                the overlap and the noise's correlation time), never below the white noise - the usual noise; at each
+                sample the LOCAL noise (`local_noise`, never below the usual). The running median of d (`level`) is
+                compared with threshold = max(k x the local noise, 1.5 x the resolution), and a raw excursion with
+                SPIKE x it.
     In both, the user's `floor` x the range (0 by default) is a floor. {thr (per sample), regime, noise, range,
     by (what set the largest: noise / resolution / sensitivity), level and window (measured)}."""
     na, nb = _noise(ya), _noise(yb)
@@ -396,11 +437,14 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
         tau = _corr_time(d - running_median(d, w0))
         w = int(min(max(w0, CORR_TIMES * tau), max(9, n // 4)))
         level = running_median(d, w)
-        out.update(regime="measured", noise=max(measured_noise(d, level, w), white), level=level, window=w,
+        usual = max(measured_noise(d, level, w), white)
+        out.update(regime="measured", noise=usual, level=level, window=w, local=local_noise(d, level, w, usual),
                    spread=spread(d, va, vb, w, tau))
-    parts = {"noise": k * out["noise"], "resolution": float(res.max()) if len(res) else 0.0, "sensitivity": floor * rng}
+    noise_u = k * out["local"] if "local" in out else np.full(len(d), k * out["noise"])
+    parts = {"noise": float(noise_u.max()) if len(noise_u) else 0.0, "resolution": float(res.max()) if len(res) else 0.0,
+             "sensitivity": floor * rng}
     out["by"] = max(parts, key=lambda p: parts[p])
-    thr = np.maximum(res, max(parts["noise"], parts["sensitivity"]))
+    thr = np.maximum(np.maximum(res, noise_u), parts["sensitivity"])
     out["thr"] = np.where(thr > 0, thr, 1e-300)                # exact zeros in both: any difference counts
     return out
 
@@ -455,7 +499,7 @@ def _spread_start(sp: Optional[Dict], over: np.ndarray, i0: int, i1: int, w: int
     seg = sp["rd"][lo:j + w] ** 2
     c = np.r_[0.0, np.cumsum(seg)]
     short = np.sqrt((c[ws:] - c[:-ws]) / ws)                       # the RMS over [i, i + ws)
-    up = np.flatnonzero(short > sp["limit"])
+    up = np.flatnonzero(short > sp["limit"][lo:lo + len(short)])
     return int(lo + up[0]) if len(up) and lo + up[0] < j + w else j
 
 
@@ -471,6 +515,33 @@ def _uncertainty(u: np.ndarray, i: int, rule: str, th: Dict, thr: np.ndarray, ha
     low = np.flatnonzero(np.abs(th["level"][:i + 1]) <= 0.1 * thr[:i + 1])
     since = float(u[i] - u[low[-1]]) if len(low) else float(u[i] - u[0])
     return float(half_window + since)
+
+
+def by_text(ya: np.ndarray, la: Dict, yb: np.ndarray, lb: Dict) -> Tuple[np.ndarray, np.ndarray, Dict[int, str]]:
+    """A state signal of two files compared by its TEXTS: the same text is the same value whatever code each file
+    gives it (0 = OK in one, 0 = DEGRADED in the other; texts in another order). B keeps its codes; A's codes are
+    turned into B's code of the same text, a text B has not into a new code after B's. A code with no text is its own
+    text ("#code") in both, so plain numbers still compare as numbers. (A, B, the codes' texts now - one map for both.)"""
+    def text(code: float, lab: Dict) -> str:
+        c = int(code)
+        return str(lab.get(c, lab.get(str(c), f"#{c}")))
+    out: Dict[int, str] = {}
+    code_of: Dict[str, int] = {}
+    vb = np.unique(yb[np.isfinite(yb)])
+    for c in vb:
+        tx = text(c, lb)
+        code_of.setdefault(tx, int(c))
+        out[int(c)] = tx
+    nxt = int(max([*out, -1])) + 1
+    a2 = np.array(ya, dtype=np.float64, copy=True)
+    for c in np.unique(ya[np.isfinite(ya)]):
+        tx = text(c, la)
+        if tx not in code_of:
+            while nxt in out:
+                nxt += 1
+            code_of[tx], out[nxt] = nxt, tx
+        a2[ya == c] = code_of[tx]
+    return a2, np.asarray(yb, dtype=np.float64), out
 
 
 def constants(ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, lo: float) -> Tuple[float, float]:
@@ -570,22 +641,24 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
         # still apart at the span's start unless back under the threshold for the `persist` samples up to it (a
         # difference crossing zero right at the start, or a noisy sample there, is not "came back")
         if over[max(0, j0 - persist + 1):j0 + 1].any():
-            out.update(status="already", t=float(u[i]), up=bool(d[i] > 0), by=rule, tUncertainty=unc)
+            out.update(status="already", t=float(u[i]), up=bool(d[i] > 0), by=rule, tUncertainty=unc,
+                       thresholdAt=float(thr_u[i]))
             i = None
         else:                                                     # parted and came back: looked for again in the span
             i, rule, unc = first(j0)
     if i is not None:
         sign = th["level"][i] if rule == "level" and th["regime"] == "measured" else d[i]
         out.update(status="parted", t=float(u[i]), up=bool(sign > 0), stay=float(over[i:i_end].mean()), by=rule,
+                   thresholdAt=float(thr_u[i]),
                    tUncertainty=unc)
     # the size of the difference: at the range's end, at its largest in the range, at the event
     rr = ratio[i_beg:i_end]
     fin = np.isfinite(rr)
     if fin.any():
         j = i_beg + int(np.nanargmax(np.where(fin, rr, -np.inf)))
-        out["peak"] = {"t": float(u[j]), "d": _r(float(d[j])), "ratio": _r(float(ratio[j]))}
+        out["peak"] = {"t": float(u[j]), "d": _r(float(d[j])), "ratio": _r(float(ratio[j])), "threshold": _r(float(thr_u[j]))}
         e = i_beg + int(np.flatnonzero(fin)[-1])
-        out["atEnd"] = {"t": float(u[e]), "d": _r(float(d[e])), "ratio": _r(float(ratio[e]))}
+        out["atEnd"] = {"t": float(u[e]), "d": _r(float(d[e])), "ratio": _r(float(ratio[e])), "threshold": _r(float(thr_u[e]))}
     if event is not None and lo <= event <= hi:
         dv = float(np.interp(event, u, d))
         out["atEvent"] = {"d": _r(dv), "ratio": _r(float(np.interp(event, u, ratio)))}

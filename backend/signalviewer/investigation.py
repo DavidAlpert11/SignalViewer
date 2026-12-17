@@ -104,9 +104,9 @@ def parted(a) -> Tuple[int, Dict[str, Any], List[str]]:
         for x in res[key]:
             pk = x.get("peak") or {}
             d = abs(pk["d"]) if pk.get("d") is not None else None
+            lim = pk.get("threshold", x.get("threshold"))         # the threshold where the largest difference is
             rows.append(vd.row(f"where they parted · {x['name']}", verdict, run=pair, signal=x["name"], kind="parted",
-                               measured=d, limit=x.get("threshold"),
-                               margin=None if d is None or x.get("threshold") is None else x["threshold"] - d,
+                               measured=d, limit=lim, margin=None if d is None or lim is None else lim - d,
                                at=x.get("t", pk.get("t")), rule="|A - B| within its threshold",
                                reason="already apart at the span's start" if key == "already" else ""))
     inv = {"a": {"file": a.a, "name": ra.name}, "b": {"file": a.b, "name": rb.name},

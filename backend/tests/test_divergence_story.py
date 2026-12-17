@@ -235,9 +235,6 @@ def test_nothing_different_tells_no_story_over_eight_seeds(kind):
         assert r["story"] == [] and r["storyLeft"] == 0, (kind, seed, r["story"][:2])
 
 
-@pytest.mark.xfail(strict=True, reason="IV5 (svcore/divergence.py, not the story): a quaternion's w of a noisy attitude "
-                   "parts falsely in coloured noise - its noise scales with the angle (sin of half the pitch), and the "
-                   "noise read where it is smallest makes the threshold too small elsewhere")
 def test_a_quaternion_of_a_noisy_attitude_in_coloured_noise_tells_no_story():
     r = _parted(_recorded("coloured", 0), _recorded("coloured", 1))
     assert r["story"] == []

@@ -45,7 +45,7 @@ def test_the_threshold_comes_from_the_noise_or_from_how_finely_the_values_are_wr
     na, nb = np.sin(t) + RNG.normal(0, 0.1, len(t)), np.sin(t) + RNG.normal(0, 0.1, len(t))
     thr, top, noise, _, by, regime = _th(na, nb)
     assert regime == "measured" and by == "noise" and noise == pytest.approx(0.1 * np.sqrt(2), rel=0.2)
-    assert top == pytest.approx(4 * noise)
+    assert 4 * noise <= top <= 1.6 * 4 * noise        # the local noise: never below the usual, here about it
     thr, top, _, rng, by, _ = _th(quiet, quiet, 0.01)                                     # the user's own knob
     assert by == "sensitivity" and top == pytest.approx(0.01 * rng)
 
@@ -241,13 +241,35 @@ def test_the_same_vibration_noise_free_parts_at_its_first_sample():
 
 
 def test_a_real_step_in_coloured_noise_parts_at_it():
-    x = _measured("step")["ranked"][0]
-    assert abs(x["t"] - 30.0) <= max(x["tUncertainty"], 0.01) and x["up"]
+    for seed in range(8):
+        x = _measured("step", seed)["ranked"][0]
+        assert abs(x["t"] - 30.0) <= max(x["tUncertainty"], 0.01) and x["tUncertainty"] < 2.0 and x["up"], seed
+
+
+def _noisy_with_the_signal(seed, step=0.0):
+    """Noise that grows with the signal (multiplicative: 0.5 % of a value that swings 0.2 .. 10, plus a little white),
+    the same system in both runs; optionally a real step of `step` in A at 40 s, where the noise is large."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(0, 60, 0.001)
+    y = 5.1 + 4.9 * np.sin(2 * np.pi * t / 30)
+    a = y * (1 + 0.005 * rng.normal(size=len(t))) + rng.normal(0, 0.001, len(t)) + step * (t >= 40)
+    b = y * (1 + 0.005 * rng.normal(size=len(t))) + rng.normal(0, 0.001, len(t))
+    return dv.divergence([("x", (t, a), (t, b))], 0, 60, cols=20)
+
+
+def test_noise_that_grows_with_the_signal_is_judged_where_it_is():
+    """The usual noise is the calm stretch's (the signal near 0.2); the local noise follows it up to 25 x - nothing
+    parts over 8 seeds, and a step of 6 x the large local noise, where it is large, is found there."""
+    for seed in range(8):
+        r = _noisy_with_the_signal(seed)
+        assert not r["ranked"], (seed, r["ranked"][0]["by"], r["ranked"][0]["t"])
+        x = _noisy_with_the_signal(seed, step=0.3)["ranked"][0]
+        assert abs(x["t"] - 40.0) <= max(x["tUncertainty"], 0.01), seed
 
 
 def test_a_slow_ramp_in_coloured_noise_is_found_after_it_starts_with_its_slowness_as_the_uncertainty():
     x = _measured("ramp")["ranked"][0]
-    assert x["by"] == "level" and 20 < x["t"] < 35 and x["t"] - x["tUncertainty"] <= 25 and x["stay"] > 0.5
+    assert x["by"] == "level" and 20 < x["t"] < 40 and x["t"] - x["tUncertainty"] <= 25 and x["stay"] > 0.5
 
 
 def test_two_drifting_sensors_part_but_not_at_a_confident_moment():
@@ -487,3 +509,31 @@ def test_what_the_route_refuses(pair):
     assert _post({"runsA": [ra], "runsB": [rb], "align": "sideways"}).status_code == 400
     assert _post({"runsA": [ra], "runsB": ["nope"]}).status_code == 404
     assert _post({"runsA": [ra], "runsB": [rb], "signals": ["nothing"]}).status_code == 400
+
+
+# ------------------------------------------------------------------ states compared by their texts
+def test_a_state_is_compared_by_its_texts_not_its_codes():
+    """Two files code the same texts differently (A: 0 = OK, 1 = DEGRADED; B: 0 = DEGRADED, 1 = OK, 2 = LOST): the same
+    texts are *same*; a different text at 30 s parts there. And two files sharing codes for different texts part."""
+    from svcore.investigate import Source
+    from svcore.investigate_runs import PartedRequest, where_parted
+    t = np.round(np.arange(0, 40, 0.01), 6)
+    ok_a = (t >= 20).astype(float)                                  # A's codes: OK until 20, then DEGRADED
+    ok_b = 1.0 - ok_a                                               # B's codes for the same texts
+    la, lb = {0: "OK", 1: "DEGRADED"}, {0: "DEGRADED", 1: "OK", 2: "LOST"}
+
+    def parted(ya, yb, la, lb):
+        runs = {"a": {"mode": (t, ya), "x": (t, np.sin(t))}, "b": {"mode": (t, yb), "x": (t, np.sin(t))}}
+        labels = {("a", "mode"): la, ("b", "mode"): lb}
+        src = Source(signal=lambda sid: runs[sid.split("/")[0]][sid.split("/", 1)[1]],
+                     signals=lambda rid: {n: labels.get((rid, n)) for n in runs[rid]} if rid in runs else None,
+                     span=lambda rid: (0.0, float(t[-1])))
+        return where_parted(src, PartedRequest(runsA=["a"], runsB=["b"]))
+    r = parted(ok_a, ok_b, la, lb)
+    assert not r["ranked"] and "mode" in [x["name"] for x in r["same"]]
+    lost_b = np.where(t >= 30, 2.0, ok_b)                           # B is LOST from 30 s, A still DEGRADED
+    r = parted(ok_a, lost_b, la, lb)
+    assert [x["name"] for x in r["ranked"]] == ["mode"] and r["ranked"][0]["t"] == pytest.approx(30.0, abs=0.011)
+    # the same codes for different texts: apart from the start
+    r = parted(ok_a, ok_a, la, {0: "STANDBY", 1: "DEGRADED"})
+    assert r["ranked"] and r["ranked"][0]["t"] == pytest.approx(0.0, abs=0.011)

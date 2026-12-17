@@ -26,7 +26,9 @@ Request (DivergenceRequest):
                     the smoothed difference)
     Each signal is judged in one of two regimes, chosen from its data (`regime`): "noiseFree" (a simulation: both runs'
     noise at the level of their rounding) - |A - B| sample by sample against the threshold, partings exact; "measured" -
-    the noise read from A - B itself (correlated noise counts), its running median (the level) against the threshold,
+    the noise read from A - B itself (correlated noise counts) - the threshold follows the LOCAL noise (the robust
+    scatter of A - B about its level in neighbouring windows, never below the usual noise: noise that grows with the
+    signal or in a phase is judged where it is) -, its running median (the level) against the threshold,
     a raw excursion above 2 x the threshold (a short event, the spike rule), and the scatter of A - B rising clearly
     above its usual for 3 windows in a row, not explained by both runs getting noisier alike and not a slow wander
     (a vibration or a limit cycle in one run, the spread rule).
@@ -46,14 +48,16 @@ Answer:
              part within one reference window (10 smoothing windows) it covers all of them - the screen says "about";
              by ("level" | "spike" | "spread": which rule found it first),
              regime ("noiseFree" | "measured"),
-             stay (the share of the range after it that it stays apart), threshold (its largest: at the signal's
-             largest size), thresholdFrom ("noise" | "resolution" | "sensitivity": what set it - the screen says it;
+             stay (the share of the range after it that it stays apart), threshold (its largest over the range: the
+             noisiest stretch or the largest size), thresholdAt (at t: what the difference crossed - print it beside t;
+             a measured pair's threshold follows the local noise, so the two differ), thresholdFrom ("noise" | "resolution" | "sensitivity": what set it - the screen says it;
              "resolution": noise-free data, any difference beyond the written digits counts), noise (noise-free: the
              runs' white noise; measured: the noise of A - B), range, rate (the coarser
              sample rate), period (an angle), overlap [lo, hi], group (index into `groups`: a tie),
              follows {name, lag, r} (the chain: the earlier signal whose difference this one's follows, by `lag` s;
              lag null = the order only - the match fits about as well at any shift, a ramp on a ramp - show no lag),
-             peak {t, d, ratio}, atEnd {t, d, ratio}, atEvent {d, ratio} (d = A - B raw; ratio as heat),
+             peak {t, d, ratio, threshold}, atEnd {t, d, ratio, threshold} (the threshold at that time),
+             atEvent {d, ratio} (d = A - B raw; ratio as heat),
              heat [cols numbers or null: the largest ratio in each column, every sample counted; ratio = |A - B| /
                    threshold (noise-free), max(|level| / threshold, |A - B| / (2 x threshold), the window's scatter /
                    its limit - under 1 outside a run of firing windows) (measured) - so 1 is where a rule fires; up to heatScale.cap - noise-free runs reach 1e6 and more: draw it on

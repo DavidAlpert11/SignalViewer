@@ -147,12 +147,14 @@
         "up": {"type": "boolean", "description": "A above B there"}, "stay": {"type": "number"},
         "by": {"type": "string", "description": "the rule that found it: level, spike, spread, ..."},
         "regime": {"type": "string", "description": "noiseFree (compared sample by sample) or measured"},
-        "threshold": {"type": "number"}, "thresholdFrom": {"type": "string", "description": "noise, resolution or sensitivity (--ignore-below)"},
+        "threshold": {"type": "number", "description": "the largest over the range (a measured pair's follows the local noise)"},
+        "thresholdAt": {"type": "number", "description": "the threshold at t: what the difference crossed"},
+        "thresholdFrom": {"type": "string", "description": "noise, resolution or sensitivity (--ignore-below)"},
         "noise": {"type": "number"}, "group": {"type": "integer", "description": "index into groups: a tie"},
         "follows": {"type": "object", "properties": {"name": {"type": "string"}, "lag": {"type": ["number", "null"]}, "r": {"type": "number"}}},
         "artefact": {"const": "singular"}, "afterCascade": {"type": "boolean"},
         "pseudo": {"const": "attitudeAngle", "description": "the angle between the two runs' attitudes (a quaternion both have), `of` its four names"},
-        "peak": {"type": "object", "description": "the largest |A - B|: t, d = A - B, ratio = |d| / threshold"},
+        "peak": {"type": "object", "description": "the largest |A - B|: t, d = A - B, ratio = |d| / threshold, threshold (there)"},
         "atEnd": {"type": "object"}, "atEvent": {"type": "object"}
       }
     },

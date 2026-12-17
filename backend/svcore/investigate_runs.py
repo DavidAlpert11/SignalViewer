@@ -249,13 +249,20 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
     if r1 <= r0:
         raise RequestError("The range is outside the time both runs cover.")
 
+    labels = {n: ((src.signals(a_names[n]) or {}).get(n) or {}, (src.signals(b_names[n]) or {}).get(n) or {}) for n in common}
+
     def pairs():
+        from svcore.divergence import by_text
         for n in common:
             try:
                 ta, ya = src.signal(f"{a_names[n]}/{n}")
                 tb, yb = src.signal(f"{b_names[n]}/{n}")
             except (KeyError, ValueError):
                 continue
+            if labels[n][0] or labels[n][1]:            # a state with texts: compared by its texts, not its codes
+                ya, yb, both_texts = by_text(np.asarray(ya, dtype=np.float64), labels[n][0], np.asarray(yb, dtype=np.float64),
+                                             labels[n][1])
+                labels[n] = (both_texts, both_texts)
             yield n, (np.asarray(ta, dtype=np.float64) - shift, ya), (tb, yb)
     if req.reference not in ("A", "B"):
         raise RequestError("Reference: A or B - the run that is fine.")
@@ -275,7 +282,6 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
                 x["idA"], x["idB"] = f"{a_names[x['name']]}/{x['name']}", f"{b_names[x['name']]}/{x['name']}"
             if "t" in x:
                 x["tA"] = x["t"] + shift
-    labels = {n: ((src.signals(a_names[n]) or {}).get(n) or {}, (src.signals(b_names[n]) or {}).get(n) or {}) for n in common}
     states = {n for n in common if labels[n][0] or labels[n][1] or src.discrete(f"{a_names[n]}/{n}")
               or src.discrete(f"{b_names[n]}/{n}")}
     told = story(got, res, r0, r1, reference=req.reference, persist=persist, labels=labels, states=states,
