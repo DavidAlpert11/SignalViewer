@@ -16,7 +16,7 @@ import { dictionaries, translate, type Lang, type TKey } from "./i18n";
 import { actions, activeTab, plotHasContent, useApp, type AppState, type Plot } from "./store";
 import { pickPath } from "./store/selectors";
 import { canAddNextTo } from "./store/actions/layout";
-import { fuzzyScore, exactMatch } from "./fuzzy";
+import { fuzzyQuery, fuzzyScore, fuzzyText, type FuzzyText } from "./fuzzy";
 import { menuSub, type SubCmd } from "./menuRows";
 import { MENU_COMMANDS } from "./commandsMenus";
 export { menuSub, type SubCmd };
@@ -509,22 +509,36 @@ function tokenScore(tok: string, label: string[], more: string[], text: string):
  *  signals that contain the words, then the commands matched only inside a word or with a typo; the signals matched
  *  by letters in order only when nothing else matches (review R9: "roll" lists the Roll signals). A command whose need
  *  is not met keeps its place a little lower. */
+/* BC2: each entry's words, lower-cased and split once - not again on every key typed (an entry is made again when its
+   words can change: Ctrl+K builds its list when it opens) */
+type Ready = { sig: FuzzyText } | { label: string; lw: string[]; mw: string[]; text: string };
+const ready = new WeakMap<Entry, Ready>();
+function readyOf(e: Entry): Ready {
+  let r = ready.get(e);
+  if (!r) {
+    if (e.signal) r = { sig: fuzzyText(`${e.label} ${e.group}`) };
+    else { const label = e.label.toLowerCase(), more = (e.more ?? "").toLowerCase(); r = { label, lw: wordsOf(label), mw: wordsOf(more), text: `${label} ${more}` }; }
+    ready.set(e, r);
+  }
+  return r;
+}
+
 export function rankEntries(items: Entry[], q: string): Entry[] {
   const query = q.trim().toLowerCase();
   if (!query) return items;
   const toks = wordsOf(query);
   if (!toks.length) return items;
+  const fq = fuzzyQuery(q);
   const scored: { e: Entry; tier: number; late: number; s: number; n: number }[] = [];
   items.forEach((e, n) => {
-    if (e.signal) {
-      const text = `${e.label} ${e.group}`;
-      const f = fuzzyScore(text, q);
+    const r = readyOf(e);
+    if ("sig" in r) {
+      const f = fuzzyScore(r.sig, fq);
       if (f === null) return;
-      scored.push({ e, tier: exactMatch(text, q) ? 1 : 3, late: 0, s: f, n });
+      scored.push({ e, tier: fq.every((tok) => r.sig.t.includes(tok)) ? 1 : 3, late: 0, s: f, n });     // (exactMatch)
       return;
     }
-    const label = e.label.toLowerCase(), more = (e.more ?? "").toLowerCase(), lw = wordsOf(label), mw = wordsOf(more);
-    const text = `${label} ${more}`;
+    const { label, lw, mw, text } = r;
     let s = 0, strong = true;
     for (const tok of toks) {
       const r = tokenScore(tok, lw, mw, text);

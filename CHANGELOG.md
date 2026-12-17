@@ -177,6 +177,8 @@ rebuilding the layout.
 - In a session saved by an earlier version, a colour set by hand on one line no longer spreads to the same signal in
   other plots when a line is added there, and adding a line to a plot of two recordings that was already coloured by
   recording no longer says *Coloured by recording*.
+- The command palette (Ctrl+K) with thousands of signals open answers each key at once (it rebuilt every entry on each
+  key: about 150 ms a key with 5000 signals, now about 15 ms).
 - The frequency response's note is readable in the dark theme; the Inspector's *Palette* button no longer covers the
   colours when several signals are selected.
 

@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext } from "react";
 import { useApp } from "../store";
 import { swEn } from "../sweeps/i18n";
 import * as templates from "./templates";
@@ -94,11 +94,15 @@ export type TFn = (key: TKey, vars?: Record<string, string | number>) => string;
  *  sweep says "parameter sets"): a map of key -> the key to use instead, given to the part with <Words.Provider>. */
 export const Words = createContext<Partial<Record<TKey, TKey>> | null>(null);
 
+/** The same function while the language and the words stay (BC2: a new one on every render made every memo that
+ *  lists `t` run again on each render - Ctrl+K rebuilt its whole list, 5000 signals and every command's need, on each
+ *  key typed). */
 export function useT(): TFn {
   const lang = useApp((s) => s.lang);
-  useApp((s) => s.heLoaded);                    // UR23: drawn again once the Hebrew words have arrived
+  const he = useApp((s) => s.heLoaded);         // UR23: drawn again once the Hebrew words have arrived
   const words = useContext(Words);
-  return (key: TKey, vars?: Record<string, string | number>) => translate(lang, words?.[key] ?? key, vars);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useCallback((key: TKey, vars?: Record<string, string | number>) => translate(lang, words?.[key] ?? key, vars), [lang, words, he]);
 }
 
 export function fmtNum(v: number | null | undefined, lang: Lang, digits = 5): string {
