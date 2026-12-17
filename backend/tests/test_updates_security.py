@@ -134,7 +134,7 @@ def test_a_kept_online_offer_is_not_used_once_the_network_is_off(tmp_path, onlin
     assert updates.state()["offer"] is None
 
 
-def test_nothing_is_fetched_retried_or_run_when_updates_are_off(tmp_path, monkeypatch):
+def test_nothing_is_fetched_retried_or_run_with_sv_no_updates(tmp_path, monkeypatch):
     share(tmp_path)
     assert updates.check(manual=True)["offer"]
     root = updates.updates_dir()
@@ -143,9 +143,6 @@ def test_nothing_is_fetched_retried_or_run_when_updates_are_off(tmp_path, monkey
     for route in ("fetch", "apply", "retry"):
         r = client.post("/api/updates/" + route, json={"version": "1.60.0"})
         assert r.status_code == 409 and "SV_NO_UPDATES" in r.json()["detail"], route
-    monkeypatch.delenv("SV_NO_UPDATES")
-    prefs.update_ui_settings({"updatesMode": "off"})
-    assert client.post("/api/updates/fetch", json={"version": "1.60.0"}).status_code == 409
 
 
 def test_try_again_never_goes_back_to_an_older_version():

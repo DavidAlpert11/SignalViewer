@@ -182,7 +182,7 @@ rebuilding the layout.
 - The frequency response's note is readable in the dark theme; the Inspector's *Palette* button no longer covers the
   colours when several signals are selected.
 - Updates: a version found online earlier was still offered (and downloaded at *Update now*) after *Never use the
-  network* or `SV_OFFLINE` was turned on; `SV_NO_UPDATES` and *Do not check* now also stop *Update now* and *Try again*;
+  network* or `SV_OFFLINE` was turned on; `SV_NO_UPDATES` now also stops *Update now* and *Try again*;
   *Try again* never installs an older version; a `latest.json` cannot offer an older file under a newer number; a
   download cannot grow past its size; `SV_UPDATES_URL` accepts only https (or this computer); the update keys are no
   longer written through the general settings, a lab's `settings.json` cannot plant an offer, and a waiting update

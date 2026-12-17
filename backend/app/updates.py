@@ -1322,12 +1322,12 @@ def fetchable(version: str) -> Dict[str, Any]:
 
 
 def _refuse_when_off() -> None:
-    """SEC: SV_NO_UPDATES / a source checkout / *Do not check*: nothing is fetched, retried or run."""
+    """SEC: SV_NO_UPDATES (an administrator installs new versions) or a source checkout: nothing is fetched, retried or
+    run. (*Do not check* only stops looking: Try again of an update the user already chose still works.)"""
     reason = no_updates_reason()
-    if reason or settings()["mode"] == "off":
+    if reason:
         raise UpdatesError("Updates are turned off for this copy of Signal Viewer (%s)." %
-                           ("SV_NO_UPDATES" if reason == "env" else "a source folder: update it with git"
-                            if reason == "source" else "Settings ▸ Updates"))
+                           ("SV_NO_UPDATES" if reason == "env" else "a source folder: update it with git"))
 
 
 def _pretended() -> bool:
