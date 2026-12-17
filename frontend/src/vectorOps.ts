@@ -86,15 +86,16 @@ async function makeScalar(sources: string[], params: Record<string, unknown>, na
   return r.id;
 }
 function done(ids: string[], plotId?: string) {
+  const rev = useApp.getState().wsRev;
   if (ids.length) actions.addSignals(ids, plotId);
   useApp.setState({ listSelUsed: true });
   announceMade(ids);
-  markGimbal(ids);
+  markGimbal(ids, rev);
 }
 
 /** C3d: Euler angles made near gimbal lock (the result's quality says where) - a condition "near gimbal lock" on
  *  the middle angle, shown as a lane (the existing conditions), once per group. */
-function markGimbal(ids: string[]) {
+function markGimbal(ids: string[], rev: number) {
   const st = useApp.getState();
   const made = st.runs.find((r) => r.format === "derived")?.signals.filter((s) => ids.includes(s.id)) ?? [];
   const locked = made.find((s) => (s.quality as { attitude?: { gimbal?: unknown[] } } | undefined)?.attitude?.gimbal?.length);
@@ -105,7 +106,8 @@ function markGimbal(ids: string[]) {
   const name = translate(st.lang, "ancGimbalCond", { g: group });
   if (st.ws.conditions?.some((c) => c.name === name)) return;
   const text = mid.name.endsWith(".pitch") ? `abs({${mid.name}}) > 87` : `abs({${mid.name}}) < 3 or abs({${mid.name}}) > 177`;
-  saveCondition({ name, text });
+  // UAT: one Undo takes back the angles and their condition (when the angles were a step of their own just now)
+  saveCondition({ name, text }, { join: st.wsRev !== rev });
 }
 
 /** A quaternion / matrix whose definition the names do not give: guessed from the data, asked when still unsure. */
@@ -196,7 +198,17 @@ export function vectorOpItems(sel: string[], plotId?: string): MenuItem[] {
 
 /** C3c: two attitude sources compared THROUGH the quaternion - the error angle, the error as a rotation vector, the
  *  plain differences of the Euler angles - and both as Euler angles, in a new tab. */
+/** UAT2: a comparison of attitudes takes a second or more - the status bar's "Loading…" and a busy pointer meanwhile
+ *  (here, after any question about the data was answered) */
 async function compareAttitudes(A: VecSet, B: VecSet, a: string, b: string, unit: "deg" | "rad") {
+  useApp.setState((st) => ({ busy: st.busy + 1 }));
+  document.body.classList.add("sv-working");
+  try { await compareAttitudesNow(A, B, a, b, unit); } finally {
+    useApp.setState((st) => ({ busy: Math.max(0, st.busy - 1) }));
+    document.body.classList.remove("sv-working");
+  }
+}
+async function compareAttitudesNow(A: VecSet, B: VecSet, a: string, b: string, unit: "deg" | "rad") {
   const src = [...A.ids, ...B.ids];
   const both = { ...attSpec(A), ...attSpec(B, "_b"), unit };
   const angle = await makeScalar(src, { fn: "attangle", ...both }, `∠err(${a}, ${b})`);
@@ -207,6 +219,7 @@ async function compareAttitudes(A: VecSet, B: VecSet, a: string, b: string, unit
   const ea = await euler(A, a), eb = await euler(B, b);
   const L = useApp.getState().lang;
   const tr = (k: TKey) => translate(L, k);
+  const rev = useApp.getState().wsRev;
   actions.addTabOfPlots(`${a} ↔ ${b}`, [
     { ids: [ea[0], eb[0]], title: tr("ancCmpRoll") }, { ids: [ea[1], eb[1]], title: tr("ancCmpPitch") }, { ids: [ea[2], eb[2]], title: tr("ancCmpYaw") },
     { ids: [angle, ...rv], title: tr("ancCmpErr") }, { ids: diff, title: tr("ancCmpDiff") },
@@ -214,5 +227,5 @@ async function compareAttitudes(A: VecSet, B: VecSet, a: string, b: string, unit
   useApp.setState({ listSelUsed: true });
   const made = [angle, ...rv, ...diff, ...(A.kind === "euler" ? [] : ea), ...(B.kind === "euler" ? [] : eb)];
   announceMade(made);
-  markGimbal(made);
+  markGimbal(made, rev);
 }

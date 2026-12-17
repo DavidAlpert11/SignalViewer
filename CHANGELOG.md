@@ -259,6 +259,32 @@ rebuilding the layout.
   download cannot grow past its size; `SV_UPDATES_URL` accepts only https (or this computer); the update keys are no
   longer written through the general settings, a lab's `settings.json` cannot plant an offer, and a waiting update
   only runs the files the app itself prepared.
+- **Ctrl+Z after closing a file** opens it again with its lines, as the toast's *Undo* does (it left the plots with
+  lines of a file no longer open).
+- **Ctrl+K understands sentences**: "how do I see the spectrum of a signal", "angle between two vectors", "join
+  logs", "מדידת זמן בין סמנים" - small words are let go and the job's own words were added; *Inspector* is a command.
+- The **near gimbal lock** lane is drawn on the plots of the Euler angles made from a quaternion, and one Undo takes
+  back the angles together with their condition.
+- The **frequency response** shows the value under the mouse ("1.59 Hz: −3.48 dB").
+- **Legends**: a short or narrow plot puts its legend beside the curve instead of leaving no room for it; with two
+  cursors the difference goes under the name, so "Motor3" and "Motor1" stay readable; the count is said once.
+- The **Inspector's** cursor table leaves out the part the names share ("…roll", "…pitch"); an empty statistics
+  cell after loading is gone.
+- **Layout**: the tab bar no longer wraps to two rows at 1440 px with the Inspector open, the active tab stays in
+  view when a new one narrows the strip, the plot bar fits at 1024 px, and the start page lays out by the room it
+  has (with the file list and the Inspector open its cards were one word wide).
+- **Messages**: one tip at a time; folded toasts keep their buttons apart; files opened together with data to check
+  get one note instead of one per file; a joined recording's chips say its name ("gusty", not "gusty_6dof") and the
+  envelope counts it once.
+- After joining files the status bar says "3 recordings · 15 files" (it counted 18 files and their samples twice); a
+  spectrum shows its values under the mouse in hertz, and the Inspector says a spectrum is read there instead of
+  showing time values and statistics for it; cursor times read to the files' sample step (230.11, not 230.1081111).
+- *Clear everything* also closes the Inspector and no longer asks the server about conditions with no file open (a
+  "400" in the console); a message's close button stays in its corner; *Compare attitudes* shows it is working; an
+  example opened beside open files says so and how to see it alone; a matrix's made signals are named after it
+  (q_dcm_quat, not q_dcm_R_quat).
+- *Clear everything* forgets the session file (Ctrl+S no longer saves the empty start over it); the example guide
+  names the tags the example's recordings really got; "1 file of another type is not shown".
 - The Inspector left a recording hidden with the eye in its cursor values and statistics, while the plots and the
   report left it out; now it does too, with one line saying how many recordings are hidden.
 - Faster: zooming a very dense line is as fast as in 1.57.0 again (each pixel column filled directly - a redraw 5-70x

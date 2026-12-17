@@ -1,6 +1,6 @@
 // T1: every workspace change goes through commit - one Undo step each; UI state is not recorded
 import { beforeEach, describe, expect, test } from "vitest";
-import { actions, activeTab, useApp } from "../store";
+import { actions, activeTab, undoHooks, useApp } from "../store";
 import { reset, run } from "../test/fixtures";
 
 const signals = () => activeTab(useApp.getState().ws).plots[0].signals.map((s) => s.sig);
@@ -18,6 +18,31 @@ describe("commit / undo / redo", () => {
     expect(signals()).toEqual([]);
     useApp.getState().redo();
     expect(signals()).toEqual(["a/Speed"]);
+  });
+
+  test("UAT: a change with its own undo (a closed file) - Undo runs it, also when it gets back there later", () => {
+    actions.addSignal("a/Speed");
+    let reopened = 0;
+    undoHooks.set(useApp.getState().ws, () => { reopened++; });
+    actions.addSignal("a/RPM");
+    useApp.getState().undo();                       // the later change: a plain Undo
+    expect(signals()).toEqual(["a/Speed"]);
+    expect(reopened).toBe(0);
+    useApp.getState().undo();                       // back at the change with its own undo
+    expect(reopened).toBe(1);
+    expect(signals()).toEqual(["a/Speed"]);        // the hook decides what comes back
+    useApp.getState().undo();                       // once only - then the plain Undo again
+    expect(reopened).toBe(1);
+    expect(signals()).toEqual([]);
+  });
+
+  test("UAT: a joined change is part of the step before it - one Undo takes both back", () => {
+    actions.addSignal("a/Speed");
+    useApp.getState().commit((ws) => { ws.tabs[0].name = "With its condition"; return ws; }, { join: true });
+    expect(useApp.getState().past.length).toBe(1);
+    useApp.getState().undo();
+    expect(signals()).toEqual([]);
+    expect(useApp.getState().ws.tabs[0].name).not.toBe("With its condition");
   });
 
   test("a commit that changes nothing records nothing; a new change drops the redo steps", () => {

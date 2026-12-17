@@ -4,7 +4,7 @@ import { DATA_EXTS } from "./values";
 import { hasSetting } from "./settings";
 import { isEmptyStart, offerStart } from "./smartStart";
 import { api, type FaultyMessage, type JobInfo, type LoadErrorInfo } from "./api";
-import { actions, colorLinesQuietly, useApp } from "./store";
+import { actions, colorLinesQuietly, undoHooks, useApp } from "./store";
 import { clock, forgetNewer } from "./fileTimes";
 import { unsavedParts } from "./unsaved";
 import { knownBase } from "./mapBase";
@@ -316,7 +316,8 @@ export async function closeRun(id: string) {
   const text = translate(L, lines ? "ly4Closed" : "ly4ClosedNone", { name: run.name, n: lines, m: plots });
   const reopenable = run.format !== "group" && !!run.path && !run.path.startsWith("python:");
   if (!reopenable) { useApp.getState().toast({ kind: "info", text }); return; }
-  useApp.getState().toast({ kind: "info", text, undoesWs: true, ms: 12000, action: { label: translate(L, "undo"), run: async () => {
+  const reopen = async () => {
+    undoHooks.delete(after);
     const opened = await openPaths([run.path], run.importSettings as Record<string, unknown> | undefined, { noStart: true });
     const key = (p: string) => p.replace(/\\/g, "/").toLowerCase();
     const nid = opened[0] ?? useApp.getState().runs.find((r) => r.format !== "derived" && r.path && key(r.path) === key(run.path))?.id;
@@ -326,7 +327,11 @@ export async function closeRun(id: string) {
     } catch { /* the plots come back all the same */ }
     useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
     useApp.getState().commit(() => retargetRun(before, id, nid));
-  } } });
+  };
+  // Ctrl+Z does what the message's Undo does (a plain Undo brought the lines back without their file)
+  const after = useApp.getState().ws;
+  undoHooks.set(after, () => { void reopen(); });
+  useApp.getState().toast({ kind: "info", text, undoesWs: true, ms: 12000, action: { label: translate(L, "undo"), run: () => { void reopen(); } } });
 }
 
 export async function reloadRun(id: string) {
@@ -613,6 +618,8 @@ export async function clearEverything() {
     ws: { tabs: [{ id: tabId, name: "", rows: 1, cols: 1, plots: [{ id: `p${Date.now().toString(36)}`, title: "", signals: [] }], active: 0, linkX: true }], activeTab: tabId },
     past: [], future: [], runs: await api.listRuns(), ranges: {}, yRanges: {}, zoomHistory: {}, selected: null, multi: [], preview: null,
     cursor: { on: false, dual: false, t1: null, t2: null }, playing: false, cvals: {}, yExtents: {},
+    inspectorOpen: false,                               // UAT2: the empty start has nothing to inspect (as at launch)
+    sessionPath: null,                                  // UAT: a new start - Ctrl+S no longer writes the empty work over the session
   });
   useApp.getState().toast({ kind: "info", text: translate(st.lang, "cleared") });
 }

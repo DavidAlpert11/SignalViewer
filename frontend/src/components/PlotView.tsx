@@ -470,14 +470,18 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const valuesOn = cursor.on || (!!hover && mode === "time");
   const valW = useRef<Record<string, number>>({});
   const [legendQ, setLegendQ] = useState("");
+  const sideW = Math.max(120, Math.min(plot.legendW ?? 240, Math.max(140, secSize.w * 0.5)));
   const legendAt: "top" | "side" | "off" = legendPref !== "auto" ? legendPref : (() => {
     if (!plot.signals.length || !secSize.w) return "top";
     const room = 2 * secSize.w - 200;            // the first row beside the title and the type, the second whole
     const need = plot.signals.reduce((a, ps) => a + (ps.label || signalName(runs, ps.sig)).length * 6.5 + 40 + 80, 0);
-    // a narrow pane too, when it is short: the chips of many signals would leave no room for the curve
-    return need > room && (secSize.w > 380 || secSize.h < 260) ? "side" : "top";
+    // a narrow pane too, when it is short: the chips of many signals would leave no room for the curve - but never
+    // beside a curve that would be left narrower than 200 px (UAT: a 2×3 grid with the Inspector open drew 40 px)
+    // UAT: a short plot (five in a column) whose chips take a second row kept 49 px - no curve at all: beside it then
+    const rows = need > secSize.w - 200 ? 2 : 1;
+    const tooShort = secSize.h - 34 - rows * 26 < 90;
+    return (need > room && (secSize.w > 380 || secSize.h < 260) || tooShort && rows > 1) && secSize.w - sideW >= 200 ? "side" : "top";
   })();
-  const sideW = Math.max(120, Math.min(plot.legendW ?? 240, Math.max(140, secSize.w * 0.5)));
   const startResize = (e: React.MouseEvent) => {
     e.preventDefault(); e.stopPropagation();
     const x0 = e.clientX, w0 = sideW, rtl = document.documentElement.dir === "rtl";
@@ -495,9 +499,14 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const headRef = useRef<HTMLElement>(null);
   const [inPlot, setInPlot] = useState(false);
   const headMin = useRef(0);
+  // UAT: ... but a legend that moved beside the plot, or lines added / removed, start it afresh (the cursor kept an 80 px
+  // header with nothing in its first row after the legend went to the side)
+  const headKey = `${legendAt}|${plot.signals.length}`;
+  const lastHeadKey = useRef(headKey);
   useLayoutEffect(() => {
     const h = headRef.current;
     if (!h) return;
+    if (lastHeadKey.current !== headKey) { lastHeadKey.current = headKey; headMin.current = 0; h.style.minHeight = ""; }
     if (!inPlot && !cursor.on) { headMin.current = 0; h.style.minHeight = ""; return; }
     headMin.current = Math.max(headMin.current, h.offsetHeight);
     h.style.minHeight = `${headMin.current}px`;
@@ -572,7 +581,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             // makes the reader look the file up; the chip says the file's short name beside it
             const bare = (x: string) => x.slice(x.indexOf("/") + 1);
             const fileShort = mark && run && !s.label && plot.signals.some((o) => o.sig !== s.sig && bare(o.sig) === bare(s.sig))
-              ? shortFileName(run.name) : null;
+              // UAT: a file joined into a recording says the recording's name ("gusty", not "gusty_6dof")
+              ? shortFileName((runs.find((g) => g.format === "group" && g.group?.members.includes(run.id)) ?? run).name) : null;
             return (
               <span key={s.sig} className={`${side ? "lrow" : "chip"}${sel ? " sel" : ""}${isHiddenRec(runs, hiddenRecs, s.sig) ? " rec-hidden" : ""}`} role={side ? "listitem" : "button"} tabIndex={0} draggable
                 onMouseEnter={() => useApp.setState({ legendFocus: { plotId: plot.id, sig: s.sig } })}
@@ -633,7 +643,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const titleShown = !lone || (!!plot.title && plot.title !== (lone.label || signalName(runs, lone.sig)) && plot.title !== signalName(runs, lone.sig, false));
   const nLines = plot.signals.length;
   const metaText = nLines >= 2 && mode !== "geo" && mode !== "3d"
-    ? [t("plotMetaLines", { n: nLines }), mode === "time" && plot.signals.some((s) => s.axis === "right" && !s.state) ? t("plotMetaTwoY") : ""].filter(Boolean).join(" · ")
+    // UAT: a legend beside the plot (or hidden) says the count on its own button - not twice in one head
+    ? [legendAt === "top" ? t("plotMetaLines", { n: nLines }) : "", mode === "time" && plot.signals.some((s) => s.axis === "right" && !s.state) ? t("plotMetaTwoY") : ""].filter(Boolean).join(" · ")
     : "";
 
   return (

@@ -79,7 +79,7 @@ export function spanAnalyseItems(plotId: string): MenuItem[] {
     { cmd: "span-zoom", label: tr("anbSpanZoom"), run: () => zoomToSpan(span.a, span.b) },
     // ANB F9: Compare over the same span of every recording
     { cmd: "span-compare", label: tr("anbSpanCompare"), run: () => useApp.setState({ panel: "compare", compareOverSpan: true }), disabled: recs < 2,
-      why: recs < 2 ? tr("need_tworec") : undefined },
+      why: recs < 2 ? tr("need_twofiles") : undefined },
   ];
 }
 

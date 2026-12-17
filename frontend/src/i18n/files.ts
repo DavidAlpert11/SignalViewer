@@ -16,6 +16,7 @@ export const en = {
   fsEmptySave: "Nothing in this folder yet. Type a file name below to save here.",
   fsNoFilesHere: "Only folders here - no files to open.",
   fsHidden: "({n} files of other types are not shown.)",
+  fsHiddenOne: "(1 file of another type is not shown.)",
   openAnotherCopy: "Open another copy",
   files: "Files",
   reload: "Reload from disk",
@@ -70,6 +71,7 @@ export const en = {
   err_csvNoTime: "The column taken as the time holds no numbers or times. Open the file with another column as the time (Import settings ▸ Time column).",
   filesOpen: "{n} files",
   filesOpenOne: "1 file",
+  recsAndFiles: "{r} recordings · {n} files",
   importOptions: "Import options",
   importNothing: "Nothing to show: the file is empty or has no readable rows. Cancel and choose another file, or change the options above (rows to skip, header row).",
   openWithOptions: "Show import options before opening",
@@ -130,6 +132,7 @@ export const en = {
   // 26.U7: data quality
   dqNote: "{name}: {n} of {of} signals need a look - {what}.",
   dqNoteOne: "{name}: {n} of {of} signals needs a look - {what}.",
+  dqNoteFiles: "{n} files have signals that need a look ({names}) - their names in the file list are marked.",
   dqShow: "Show",
   dqMenu: "Data quality…",
   dqTitle: "Data quality",

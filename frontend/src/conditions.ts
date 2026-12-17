@@ -59,6 +59,9 @@ export async function evaluateAll() {
   const conds = useApp.getState().ws.conditions ?? [];
   const res: Record<string, Record<string, CondResult>> = {};
   for (const c of conds.filter((x) => !x.combine)) {
+    // UAT2: no file open (Clear everything between closing the files and the new start) - nothing to ask the server
+    // (it answered 400: "no signal named Roll")
+    if (!useApp.getState().runs.some((r) => r.format !== "derived")) { useApp.setState({ condResults: {} }); return; }
     try { res[c.id] = await evaluateOne(c); } catch (e) { res[c.id] = { "": { error: String((e as Error).message) } }; }
     if (my !== pending) return;                      // a newer round started
   }
@@ -94,7 +97,7 @@ function nextColor(conds: Condition[]): string {
   return COND_COLORS.find((c) => !used.has(c)) ?? COND_COLORS[conds.length % COND_COLORS.length];
 }
 /** Add or change a condition (one undo step), then look for it. */
-export function saveCondition(c: Omit<Condition, "id" | "color" | "visible"> & Partial<Condition>) {
+export function saveCondition(c: Omit<Condition, "id" | "color" | "visible"> & Partial<Condition>, opts?: { join?: boolean }) {
   useApp.getState().commit((ws) => {
     const list = ws.conditions ?? [];
     const i = c.id ? list.findIndex((x) => x.id === c.id) : -1;
@@ -102,7 +105,7 @@ export function saveCondition(c: Omit<Condition, "id" | "color" | "visible"> & P
     const full: Condition = { visible: true, color: nextColor(list), id: uid("c"), ...(i >= 0 ? list[i] : {}), ...given } as Condition;
     ws.conditions = i >= 0 ? list.map((x, k) => (k === i ? full : x)) : [...list, full];
     return ws;
-  });
+  }, opts);
   const saved = useApp.getState().ws.conditions?.find((x) => x.name === c.name && (c.id ? x.id === c.id : true));
   void evaluateAll();
   // the journal: what was asked and how many stretches it found (its own look - evaluateAll rounds

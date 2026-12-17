@@ -1,7 +1,7 @@
 // ANA: the Inspector's numbers as drawn (B1 RMS with an offset, F5 times of min / max), 1/ΔT (F6), a typed time
 // (F12) and jumps in the zoom history (B3)
 import { beforeEach, expect, test } from "vitest";
-import { freqOf, parseTimeText, shownStats } from "./shownStats";
+import { freqOf, parseTimeText, sharedStem, shownStats } from "./shownStats";
 import type { Stats } from "./api";
 import { actions, activeTab, rangeKey, useApp } from "./store";
 import { reset, run } from "./test/fixtures";
@@ -81,4 +81,12 @@ test("F12: a clock recording's own time format", async () => {
   expect(parseTimeFor("1:02.5", [0, 100])).toBe(62.5);                    // not a clock: m:ss
   expect(clockText(day + 11 * 3600 + 0.5)).toBe("2026-03-01 11:00:00.5 UTC");
   expect(clockText(day + 11 * 3600)).toBe("2026-03-01 11:00:00 UTC");
+});
+
+test("UAT: the cursor table leaves out what the names share - up to a separator, never the whole name", () => {
+    expect(sharedStem(["q_euler321.roll", "q_euler321.pitch", "q_euler321.yaw"])).toBe(11);
+    expect(sharedStem(["ATT.Roll", "ATT.Pitch"])).toBe(4);
+    expect(sharedStem(["Roll", "Pitch"])).toBe(0);
+    expect(sharedStem(["CTUN.Alt"])).toBe(0);
+    expect(sharedStem(["GPS[0].Spd", "GPS[0].Spd"])).toBe(7);         // one signal of two recordings: their tags tell them apart
 });

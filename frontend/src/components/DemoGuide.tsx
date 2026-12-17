@@ -40,12 +40,15 @@ export default function DemoGuide({ area }: { area?: "sweeps" }) {
   };
   const n = demo.steps.length, i = g.step ?? 0;
   const key = done ? demo.done! : step!.text;
+  // UAT: the example's recordings by the tags they have now - an example opened beside other files is not A, B, C
+  const runs = useApp.getState().runs;
+  const tags = Object.fromEntries(["a", "b", "c"].map((k, j) => [k, runs.find((r) => r.id === g.runs[j])?.tag || k.toUpperCase()]));
   return (
     <div className="demo-guide" role="status" ref={box} data-demo={g.id} data-step={done ? "done" : i + 1}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
       {n > 1 && !done && <span className="demo-count" role="img" data-count={`${i + 1}/${n}`} aria-label={t("demoStepOf", { i: i + 1, n })}
         title={t("demoStepOf", { i: i + 1, n })}>{Array.from({ length: n }, (_, k) => <i key={k} className={k < i ? "past" : k === i ? "now" : undefined} />)}</span>}
-      <span className="demo-text" dir="auto" title={t(key)} aria-description={t(key)}>{t(short(key))}{failed && <> · <b>{t("demoFailed")}</b></>}</span>
+      <span className="demo-text" dir="auto" title={t(key, tags)} aria-description={t(key, tags)}>{t(short(key), tags)}{failed && <> · <b>{t("demoFailed")}</b></>}</span>
       {!done && step?.act && <button className="btn primary sm demo-next" disabled={busy} onClick={run(demoNext)}>{t(step.act)}</button>}
       {!done && n > 1 && i < n - 1 && <button className="linklike demo-finish" disabled={busy} onClick={run(demoFinish)}>{t("demoFinish")}</button>}
       <button className="iconbtn sm demo-close" onClick={close} aria-label={t("close")} title={t("close")}><Icon.X width={12} height={12} /></button>

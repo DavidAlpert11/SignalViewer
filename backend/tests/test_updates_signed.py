@@ -398,3 +398,15 @@ def test_the_folder_says_required_beside_an_older_online_release(tmp_path, clean
     prefs.update_ui_settings({"updatesFolder": str(d), "updatesMode": "folder+online"})
     o = updates.check(manual=True)["offer"]
     assert o["version"] == "1.60.0" and o["source"] == "folder" and o["required"] is True
+
+
+def test_the_tools_name_a_key_file_on_another_drive(monkeypatch):
+    """Windows: a path on another drive than the repository has no relative form (relpath raises) - shown whole."""
+    def other_drive(p, start=None):
+        raise ValueError("path is on mount 'C:', start on mount 'D:'")
+    monkeypatch.setattr(sign_latest.os.path, "relpath", other_drive)
+    assert sign_latest.shown("/elsewhere/keys.json") == os.path.abspath("/elsewhere/keys.json")
+    monkeypatch.undo()
+    assert sign_latest.shown(update_key.KEYS_FILE) == os.path.join("backend", "svcore", "update_keys.json")
+    assert sign_latest.shown(os.path.dirname(ROOT)) == os.path.dirname(ROOT)
+

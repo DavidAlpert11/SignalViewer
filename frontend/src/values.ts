@@ -71,3 +71,31 @@ export function fmtSize(n?: number | null) {
   if (n < 1073741824) return `${(n / 1048576).toFixed(1)} MB`;
   return `${(n / 1073741824).toFixed(2)} GB`;
 }
+
+/** UAT: the files a plot's lines come from - a made signal counts as the files it was made from (a condition on Euler
+ *  angles made from a quaternion is a stretch of the quaternion's file: its lane belongs in their plot) */
+export function runsBehind(runs: RunInfo[], sigIds: string[]): Set<string> {
+  const out = new Set<string>(), seen = new Set<string>();
+  const made = new Map((runs.find((r) => r.format === "derived")?.signals ?? []).map((s) => [s.id, s.sources ?? []]));
+  const walk = (id: string) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const rid = id.slice(0, id.indexOf("/"));
+    out.add(rid);
+    for (const src of made.get(id) ?? []) walk(src);
+  };
+  sigIds.forEach(walk);
+  return out;
+}
+
+/** UAT2: how many decimals a time needs in these files - their finest sample step (0.02 s: 2; 0.001 s: 3), so a
+ *  cursor time reads 230.11, not 230.1081111 (float noise of a drag) */
+export function timeDecimals(runs: RunInfo[]): number {
+  let dt = Infinity;
+  for (const r of runs) {
+    if (r.format === "derived" || r.format === "group" || !(r.samples > 1) || !(r.end > r.start)) continue;
+    dt = Math.min(dt, (r.end - r.start) / (r.samples - 1));
+  }
+  if (!Number.isFinite(dt)) return 3;
+  return Math.min(6, Math.max(0, Math.ceil(-Math.log10(dt) - 1e-9)));
+}

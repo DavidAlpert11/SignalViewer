@@ -393,6 +393,9 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .toast { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2_5); padding: 10px 12px; border-radius: var(--r-l); background: var(--raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow-md); }
 .toast.error { border-inline-start: 3px solid var(--danger); }
 .toast .btn { height: 26px; }
+/* UAT2: the close button keeps the first line's corner - when the buttons wrap it no longer stands alone below them */
+.toast:not(.older) { position: relative; padding-inline-end: 40px; }
+.toast:not(.older) > .iconbtn:last-child { position: absolute; top: 8px; inset-inline-end: 8px; }
 .toast-text { flex: 1; flex-basis: 15em; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }   /* a line per file */
 .toast-more { flex: none; height: 22px; min-width: 26px; padding: 0 6px; border-radius: var(--r-xl); border: 1px solid var(--line-strong);
   background: var(--bg); color: var(--muted); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
@@ -566,6 +569,10 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 .fft-filters-note { position: absolute; top: 6px; inset-inline-start: 70px; z-index: 2; max-width: calc(100% - 260px); padding: 1px 7px;
   border-radius: var(--r-s); font-size: 0.78em; color: var(--muted); background: var(--panel); border: 1px solid var(--line); cursor: help;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frf-readout { color: var(--ink); cursor: default; font-variant-numeric: tabular-nums; pointer-events: none; }
+.frf-readout[hidden] { display: none; }
+.fft-readout-low { top: 30px; }
+body.sv-working, body.sv-working * { cursor: progress !important; }
 .fft-grid-note { position: absolute; top: 6px; inset-inline-end: 14px; z-index: 2; padding: 1px 7px; border-radius: var(--r-s);
   font-size: 0.78em; color: var(--amber); background: var(--panel); border: 1px solid var(--amber); cursor: help; }
 .step-note { white-space: normal; max-width: calc(100% - 90px); }
@@ -660,6 +667,10 @@ table.vals.dq-table td.num { white-space: nowrap; }
 table.vals { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--fs-m); }
 table.vals td, table.vals th { overflow: hidden; text-overflow: ellipsis; }
 table.vals th:first-child { width: 34%; }
+/* UAT: one cursor - the name takes the room the missing columns leave; two - the numbers a size smaller so they fit */
+.inspector table.vals:not(.dualtbl):not(.stats) th:first-child { width: 62%; }
+.inspector table.vals.dualtbl th:first-child { width: 28%; }
+.inspector table.vals.dualtbl td.num { font-size: var(--fs-s); }
 table.vals td, table.vals th { padding: 3px 0 3px 6px; text-align: end; font-weight: 400; white-space: nowrap; }
 table.vals th { color: var(--faint); font-size: var(--fs-s); }
 table.vals td:first-child, table.vals th:first-child { padding-left: 0; text-align: start; overflow: hidden; text-overflow: ellipsis; padding-inline-end: 6px; }
@@ -987,6 +998,11 @@ table.cmp-sub tr.base td { color: var(--muted); }
 .lrow .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
 .lrow .val { flex: none; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); color: var(--amber); white-space: nowrap; text-align: end; direction: ltr; }
 .lrow .val.hov { color: var(--muted); }
+/* UAT: with two cursors the difference took the name's room ("Mot…" beside "M…"): it goes under the row, the name
+   keeps a readable part */
+.lrow:has(.dlt) { flex-wrap: wrap; row-gap: 0; }
+.lrow:has(.dlt) .nm { min-width: 7ch; }
+.lrow .dlt { order: 1; flex: 1 0 100%; text-align: end; white-space: nowrap; font-size: var(--fs-xs); color: var(--muted); }
 .lrow .tag { font-size: var(--fs-2xs); color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-s); padding: 0 3px; flex: none; }
 .lrow .rm { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; color: var(--faint); flex: none; visibility: hidden; }
 .lrow:hover .rm, .lrow:focus-within .rm { visibility: visible; }
@@ -1192,6 +1208,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .toast.older { padding: 4px 10px; flex-wrap: nowrap; opacity: .88; }
 .toast.older .toast-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .toast.older .btn { height: 22px; }
+/* UAT: a folded message with two buttons - the buttons keep their width (they shrank onto each other), the text gives way */
+.toast.older > .btn, .toast.older > .iconbtn, .toast.older > .toast-more { flex-shrink: 0; }
 .toast.older:hover, .toast.older:focus-within { flex-wrap: wrap; opacity: 1; }
 .toast.older:hover .toast-text, .toast.older:focus-within .toast-text { white-space: normal; }
 

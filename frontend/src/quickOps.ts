@@ -19,8 +19,8 @@ const MANY_OPS = [["sum", "mroSum"], ["mean", "mroMean"], ["norm", "selNorm"], [
 
 /** "A − B" for an operation on two labels (`swap`: B − A). */
 /* FINB: the vector / quaternion / rotation operations (vectorOps.ts, vectorSets.ts) are not in the start-up bundle - loaded
-   on idle after the start (and by any caller that awaits loadVectorOps); a menu opened in the first idle second lists
-   the plain operations only. */
+   on idle after the start (and by any caller that awaits loadVectorOps); a menu opened before that gets its vector rows
+   the moment the chunk arrives (quickOpItems). */
 let vectorOps: typeof VectorOps | null = null;
 export const loadVectorOps = (): Promise<void> => import("./vectorOps").then((m) => { vectorOps = m; });
 {
@@ -108,8 +108,17 @@ export function quickOpItems(sel: string[], plotId?: string, room?: number): Men
   const go = (f: () => Promise<unknown>) => () => { f().catch(fail); };
   const out: MenuItem[] = [{ label: tr("mroHead", { n: ids.length }), run: () => {}, heading: true }];
   // ANC: triples, quaternions, rotation matrices by their names - their operations first (vectorOps.ts)
-  if (!vectorOps) void loadVectorOps().catch(() => {});
-  out.push(...(vectorOps?.vectorOpItems(ids, plotId) ?? []));
+  if (vectorOps) out.push(...vectorOps.vectorOpItems(ids, plotId));
+  else {
+    // FINB: opened before the chunk arrived - the rows join the open menu (under this heading) as soon as it is there
+    const head = out[0];
+    void loadVectorOps().then(() => {
+      const add = vectorOps?.vectorOpItems(ids, plotId) ?? [];
+      const m = useApp.getState().menu;
+      const at = m ? m.items.indexOf(head) : -1;
+      if (add.length && m && at >= 0) useApp.setState({ menu: { ...m, items: [...m.items.slice(0, at + 1), ...add, ...m.items.slice(at + 1)] } });
+    }).catch(() => { /* again at the next menu */ });
+  }
   if (ids.length === 2) {
     const [a, b] = ids, la = lab.get(a)!, lb = lab.get(b)!;
     for (const [op, swap] of TWO_OPS) {

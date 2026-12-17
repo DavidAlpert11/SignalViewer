@@ -6,11 +6,11 @@ import { restoreView, setFindingStatus } from "../investigation";
 import type { FindingStatus } from "../store";
 import { Fragment, useEffect, useState } from "react";
 import { api, type LimitResult, type Stats, latest } from "../api";
-import { fileMark, shownPlot, showFileTags, actions, activeTab, rangeKey, signalName, TRACE_COLORS, useApp, type PlotSignal, type LineStyle, LINE_STYLES } from "../store";
+import { fileMark, plotNumber, shownPlot, showFileTags, actions, activeTab, rangeKey, signalName, TRACE_COLORS, useApp, type PlotSignal, type LineStyle, LINE_STYLES } from "../store";
 import { recordingOf } from "../recordings";
 import { setpointsIn } from "../desired";
 import { fmtInt, fmtNum, useT, type TKey } from "../i18n";
-import { inkOn, labelsOf, labelText, stateColor } from "../values";
+import { inkOn, labelsOf, labelText, stateColor, timeDecimals } from "../values";
 import { Icon } from "../icons";
 import { unitOf } from "../units";
 import { copyText } from "../errorReport";
@@ -19,7 +19,7 @@ import { glanceLabel } from "../templates";
 import StepInfo from "./StepInfo";
 import FxSection from "./FxSection";
 import type { GlanceStat } from "../store/model";
-import { freqOf, shownStats } from "../shownStats";
+import { freqOf, sharedStem, shownStats } from "../shownStats";
 
 /** 10 significant digits: hides floating-point noise such as 4.596540300000117 */
 const clean = (v: number) => String(Number(v.toPrecision(10)));
@@ -130,8 +130,9 @@ function Limits({ plotId, ps, region }: { plotId: string; ps: PlotSignal; region
 }
 
 /** map: what the model keeps of the typed number (the box shows that); ok: false = not allowed, the old value comes back. */
-function NumInput({ value, onCommit, label, map, ok }: { value: number; onCommit: (v: number) => void; label: string;
-  map?: (v: number) => number; ok?: (v: number) => boolean }) {
+function NumInput({ value: raw, onCommit, label, map, ok, digits }: { value: number; onCommit: (v: number) => void; label: string;
+  map?: (v: number) => number; ok?: (v: number) => boolean; digits?: number }) {
+  const value = digits === undefined ? raw : Number(raw.toFixed(digits));
   const [txt, setTxt] = useState(clean(value));
   useEffect(() => setTxt(clean(value)), [value]);
   return (
@@ -184,15 +185,23 @@ export default function Inspector() {
   const [lazyDiscrete, setLazyDiscrete] = useState<Record<string, boolean>>({});
 
   const tab = activeTab(ws);
+  const tDec = timeDecimals(runs);
+  // UAT2: a spectrum / frequency response is not read at a time - its values are on the plot under the mouse; the
+  // time cursors' values and the time statistics are not shown for it
+  const onFreqAxis = (p: typeof tab.plots[number]) => p.mode === "fft" || p.mode === "spec";
+  const freqActive = scope !== "all" && !!tab.plots[tab.active] && onFreqAxis(tab.plots[tab.active]);
   const hiddenRecs = useApp((s) => s.hiddenRecs);
-  const scoped = scope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1);
+  const scoped = (scope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1)).filter((p) => !onFreqAxis(p));
   /* FINB: a recording hidden with the eye is left out here as in the plots and the report - one muted line says so */
   const plots = scoped.map((p) => shownPlot(p, runs, hiddenRecs));
   const hiddenHere = hiddenRecs.length ? new Set(scoped.flatMap((p) => p.signals.map((s) => recordingOf(runs, s.sig) ?? ""))
     .filter((r) => hiddenRecs.includes(r))).size : 0;
   const hiddenNote = hiddenHere > 0 && <p className="hint insp-rec-hidden">{hiddenHere === 1 ? t("ly4InspHidden1") : t("ly4InspHiddenN", { n: hiddenHere })}</p>;
   const rows: { plotTitle: string; s: PlotSignal }[] = plots.flatMap((p) =>
-    p.signals.map((s) => ({ plotTitle: p.title || t("plotTitle", { n: tab.plots.indexOf(p) + 1 }), s })));
+    p.signals.map((s) => ({ plotTitle: p.title || t("plotTitle", { n: plotNumber(tab, p) }), s })));
+  // UAT: the cursor table's narrow name column showed "q_euler321…" three times - the part the names share is left out
+  const rowName = (s: PlotSignal) => s.label || signalName(runs, s.sig, false);
+  const shared = sharedStem(rows.map(({ s }) => rowName(s)));
 
   const activePlot = tab.plots[tab.active];
   const visible = activePlot ? ranges[rangeKey(tab, activePlot)] ?? null : null;
@@ -273,7 +282,7 @@ export default function Inspector() {
   const sel = selected ? tab.plots.find((p) => p.id === selected.plotId)?.signals.find((s) => s.sig === selected.sig) : undefined;
   const dual = cursor.on && cursor.dual && cursor.t2 !== null;
 
-  const plotName = (p: typeof tab.plots[number]) => p.title || t("plotTitle", { n: tab.plots.indexOf(p) + 1 });
+  const plotName = (p: typeof tab.plots[number]) => p.title || t("plotTitle", { n: plotNumber(tab, p) });
   const manyStatPlots = statPlots.length > 1;
   const copyRows = async (lines: string[]) => {
     if (await copyText(lines.join("\n"))) useApp.getState().toast({ kind: "info", text: t("copiedTable") });
@@ -338,17 +347,17 @@ export default function Inspector() {
           <button className="iconbtn sm ana-report-cursor" title={`${t("rdAddCursor")} - ${t("rdAddCursorHint")}`} aria-label={t("rdAddCursor")} disabled={!rows.length} onClick={addCursorNumbersToReport}><Icon.Report /></button>
         </h3>
         {hiddenNote}
-        {!cursor.on ? <p className="hint">{t("cursorOff")}</p> : (
+        {freqActive ? <p className="hint insp-freq">{t("inspFreqPlot")}</p> : !cursor.on ? <p className="hint">{t("cursorOff")}</p> : (
           <>
             <label className="acheck" style={{ marginBottom: 6 }}>
               <input type="checkbox" checked={valuesOnPlot} onChange={(e) => useApp.setState({ valuesOnPlot: e.target.checked })} />{t("valuesOnPlot")}</label>
             <div className="ctime"><span className="lbl">T1</span>
-              <NumInput label="T1" value={cursor.t1 ?? 0} onCommit={(v) => setT("t1", v)} /></div>
+              <NumInput label="T1" value={cursor.t1 ?? 0} digits={tDec} onCommit={(v) => setT("t1", v)} /></div>
             {dual && <>
               <div className="ctime"><span className="lbl">T2</span>
-                <NumInput label="T2" value={cursor.t2 ?? 0} onCommit={(v) => setT("t2", v)} /></div>
+                <NumInput label="T2" value={cursor.t2 ?? 0} digits={tDec} onCommit={(v) => setT("t2", v)} /></div>
               <div className="ctime"><span className="lbl">ΔT</span>
-                <span className="num">{fmtNum((cursor.t2 ?? 0) - (cursor.t1 ?? 0), lang, 7)}</span></div>
+                <span className="num">{fmtNum(Number(((cursor.t2 ?? 0) - (cursor.t1 ?? 0)).toFixed(tDec)), lang, 7)}</span></div>
               {/* ANA F6: the frequency of one period between the cursors */}
               <div className="ctime ana-freq" title={t("anaFreqHint")}><span className="lbl">1/ΔT</span>
                 <span className="num">{(() => { const f = freqOf(cursor.t1, cursor.t2); return f === null ? "—" : <bdi dir="ltr">{fmtNum(f, lang, 5)} Hz</bdi>; })()}</span></div>
@@ -362,7 +371,7 @@ export default function Inspector() {
                     const v1 = a === null ? null : a * s.scale + s.offset;
                     const v2 = b === null ? null : b * s.scale + s.offset;
                     const labels = labelsOf(runs, s.sig);
-                    const name = <td title={signalName(runs, s.sig) + (unitOf(signalName(runs, s.sig, false)) ? ` [${unitOf(signalName(runs, s.sig, false))}]` : "")}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} />{s.label || signalName(runs, s.sig, false)}</td>;
+                    const name = <td title={signalName(runs, s.sig) + (unitOf(signalName(runs, s.sig, false)) ? ` [${unitOf(signalName(runs, s.sig, false))}]` : "")}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} />{shared ? `…${rowName(s).slice(shared)}` : rowName(s)}</td>;
                     if (labels) {        // text values: the text at each cursor; a difference means nothing here
                       const l1 = labelText(labels, a) ?? fmtNum(a, lang), l2 = labelText(labels, b) ?? fmtNum(b, lang);
                       return (
@@ -410,7 +419,7 @@ export default function Inspector() {
         {where && Object.values(stats)[0]?.segments !== undefined && (
           <p className="hint stats-where-note">{t("statsWhereNote", { n: Object.values(stats)[0]!.segments!, s: fmtNum(Object.values(stats)[0]!.duration, lang, 4) })}</p>
         )}
-        {!statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
+        {freqActive ? <p className="hint insp-freq">{t("inspFreqStats")}</p> : !statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
           // ANA B6: std and peak-to-peak as columns (two rows of three keep it readable in the Inspector's width);
           // F5: min and max are links to when they happened
           <table className="vals stats">
@@ -425,8 +434,8 @@ export default function Inspector() {
                   const st = stats[statId(p, s)];
                   const v = st ? shownStats(st, s.scale, s.offset) : null;
                   const off = s.tOffset ?? 0;
-                  const cell = (x: number | null | undefined, i: number) => <td key={i} className="num" title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
-                  const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey) => at === undefined || x === undefined ? cell(x, 0) : (
+                  const cell = (x: number | null | undefined) => <td className="num" title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
+                  const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey) => at === undefined || x === undefined ? cell(x) : (
                     <td className="num" title={`${fmtNum(x, lang, 10)} · t = ${fmtNum(at + off, lang, 8)}`}>
                       <button className={`linklike stats-goto ${cls}`} aria-label={`${t(hint)}: ${fmtNum(at + off, lang, 8)}`}
                         onClick={() => actions.goToTime(at + off)}>{fmtNum(x, lang, 4)}</button></td>);
@@ -439,8 +448,8 @@ export default function Inspector() {
                       {labelsOf(runs, s.sig)
                         ? <tr><td colSpan={3} className="hint">{t("textStatsNote", { n: Object.keys(labelsOf(runs, s.sig)!).length })}</td></tr>
                         : <>
-                            <tr>{link(v?.min, v?.tMin, "stats-min", "anaGoMin")}{link(v?.max, v?.tMax, "stats-max", "anaGoMax")}{cell(v?.mean, 2)}</tr>
-                            <tr className="stats-2">{cell(v?.rms, 0)}{cell(v?.std, 1)}{cell(v?.p2p, 2)}</tr>
+                            <tr>{link(v?.min, v?.tMin, "stats-min", "anaGoMin")}{link(v?.max, v?.tMax, "stats-max", "anaGoMax")}{cell(v?.mean)}</tr>
+                            <tr className="stats-2">{cell(v?.rms)}{cell(v?.std)}{cell(v?.p2p)}</tr>
                           </>}
                     </tbody>
                   );
@@ -600,3 +609,4 @@ function FileTag({ runs, sig }: { runs: RunInfo[]; sig: string }) {
   const m = showFileTags(runs) ? fileMark(runs, sig) : null;
   return m ? <span className="file-tag" style={tagStyle(m.color, { marginInlineEnd: 4 })}>{m.tag}</span> : null;
 }
+

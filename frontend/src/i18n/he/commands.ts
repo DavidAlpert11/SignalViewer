@@ -20,7 +20,7 @@ export const he: typeof en = {
   hintChips2: "שני קווים נבחרו: לחיצה ימנית על שבב נבחר, או פעולות ▾ מעל הגרפים - A − B, ממוצע, RMS…",
   hintSpan: "שני סמנים: לחיצה ימנית ביניהם (או ⋯ של הגרף) - הערה על הקטע, חיפוש דומים, מה השתנה.",
   hintMade: "סיגנל חדש: לחיצה ימנית על השבב שלו ▸ ƒ מראה איך הוא נוצר ומאפשרת לערוך.",
-  hintTwoFiles: "שתי הקלטות פתוחות: הגרפים נצבעים לפי הקלטה. ההשוואה מציגה אותן זו לצד זו.",
+  hintTwoFiles: "כמה הקלטות פתוחות: הגרפים נצבעים לפי הקלטה. ההשוואה מציגה אותן זו לצד זו.",
   hintShowMe: "הראו לי", hintNever: "בלי טיפים", hintCompare: "השוואה", tipsAgainDone: "הטיפים יופיעו שוב.",
   setTips: "טיפים", setTipsHint: "טיפ קצר בפעם הראשונה שעושים משהו שפותח עוד", setTipsAgain: "הצגת הטיפים שוב",
   selN: "{n} קווים נבחרו", selOps: "פעולות", selOpsHint: "A − B, ממוצע, RMS… של הקווים שנבחרו - כמו בלחיצה הימנית עליהם",
@@ -76,4 +76,6 @@ export const he: typeof en = {
   need_threerecplot: "גרף שמציג שלוש הקלטות או יותר",
   need_map: "מפה או תצוגת תלת-ממד עם עצמים בלשונית הזו",
   need_cursor: "הסמן פעיל (רווח)",
+  // FINB: the Help menu's rows (TopBar, at start) - the other cmd_ labels are in commandWords.ts
+  cmd_howto: "איך עושים…?", cmd_whatsnew: "מה חדש",
 };
