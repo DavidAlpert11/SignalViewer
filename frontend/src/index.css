@@ -393,6 +393,9 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .toast { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2_5); padding: 10px 12px; border-radius: var(--r-l); background: var(--raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow-md); }
 .toast.error { border-inline-start: 3px solid var(--danger); }
 .toast .btn { height: 26px; }
+/* UAT2: the close button keeps the first line's corner - when the buttons wrap it no longer stands alone below them */
+.toast:not(.older) { position: relative; padding-inline-end: 40px; }
+.toast:not(.older) > .iconbtn:last-child { position: absolute; top: 8px; inset-inline-end: 8px; }
 .toast-text { flex: 1; flex-basis: 15em; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }   /* a line per file */
 .toast-more { flex: none; height: 22px; min-width: 26px; padding: 0 6px; border-radius: var(--r-xl); border: 1px solid var(--line-strong);
   background: var(--bg); color: var(--muted); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
@@ -569,6 +572,7 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 .frf-readout { color: var(--ink); cursor: default; font-variant-numeric: tabular-nums; pointer-events: none; }
 .frf-readout[hidden] { display: none; }
 .fft-readout-low { top: 30px; }
+body.sv-working, body.sv-working * { cursor: progress !important; }
 .fft-grid-note { position: absolute; top: 6px; inset-inline-end: 14px; z-index: 2; padding: 1px 7px; border-radius: var(--r-s);
   font-size: 0.78em; color: var(--amber); background: var(--panel); border: 1px solid var(--amber); cursor: help; }
 .step-note { white-space: normal; max-width: calc(100% - 90px); }
