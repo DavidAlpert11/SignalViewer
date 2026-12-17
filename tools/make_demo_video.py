@@ -126,7 +126,9 @@ def record(b, app, tmp) -> tuple:
     film.glide(pg.locator(".ex-card[data-example='simVsFlight']").first)      # EX: one of the welcome's six cards again
     pg.wait_for_function("window.__sv.state().runs.filter((r) => r.format !== 'derived').length === 2", timeout=30000)
     pg.wait_for_selector(".grid canvas", timeout=30000)
-    pg.wait_for_timeout(2400)
+    pg.wait_for_timeout(600)
+    no_toasts(pg)                                        # (1.58: three notices come with the example - not the story)
+    pg.wait_for_timeout(1800)
     no_toasts(pg)
     film.cap("But they were recorded on two different clocks", "The model starts at 0 s; the flight's doublets come 100 s later", hold=3.6)
 
@@ -200,10 +202,9 @@ def record(b, app, tmp) -> tuple:
     fresh(film, app)
     film.title("One set for every system", "Three different drones – which gains hold for all of them?", "Sweeps · common parameters", hold=2.6)
     film.title()
-    # FR11: the three drones are in Help -> Examples (six cards on the welcome screen)
-    film.glide(pg.locator(".topbar .menubar-btn", has_text="Help"))
-    film.glide(pg.locator(".menu.ctx button", has_text="Examples"))
-    film.glide(pg.locator(".menu.ctx.sub button", has_text="one gain set, three drones"))
+    # EX: the three drones' study is the last step of *a smart sweep on your PC* (no menu entry of its own since) -
+    # its file opened, as make_readme_media.py's scene 40 does
+    pg.evaluate("p => window.__svRequestStudy(p)", app.path(os.path.join("drones", "drones.svstudy.json")))
     pg.wait_for_selector("[data-shot][data-settled='1']", timeout=120000)
     pg.wait_for_timeout(1500)
     film.cap("The sets that hold for all three, ranked together", "And why the others fail – per drone, per scenario", hold=4.2)
