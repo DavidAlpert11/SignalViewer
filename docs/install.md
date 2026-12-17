@@ -263,18 +263,9 @@ https only; the request names the app and its version (`SignalViewer/1.58.0`), a
 
 ### At a release - the routine for whoever looks after the folder
 
-1. **Publish the GitHub release.** The build already attached every file and `latest.json` (what the online check
-   reads - never written by hand). Until it is published, nobody is offered the version online.
-2. **Copy the new file(s) for your computers into the network folder**, as they are on the release page - e.g.
-   `SignalViewer-Setup-1.58.0.exe` for installed Windows computers, the `-Windows-x64-portable.zip` for portable ones,
-   the `-portable.7z` for Linux or macOS.
-
-3. **Copy `latest.json` and `latest.json.sig` from the release page into the folder as well** (they replace the
-   previous ones) - the computers then check each file against them, and a copy with the release key installs nothing
-   without them (see [Whom the folder trusts](#whom-the-folder-trusts)).
-
-Old files may stay; the app takes the highest version. Nothing else: no script, nothing to install on the server. The
-app only reads the folder - it never writes to it. Only the people doing this routine should be able to write to it.
+Publish the GitHub release, copy the new file(s) and the release's `latest.json` and `latest.json.sig` into the folder
+- the three steps, exactly: [At every release](updates.md#at-every-release). The app only reads the folder - it never
+writes to it. Only the people doing this routine should be able to write to it.
 
 ### A lab's setup
 

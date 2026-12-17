@@ -65,6 +65,9 @@ rebuilding the layout.
   again reuses a file already copied.
 - **The Windows installer remembers the folder it was run from**, and the app offers that folder for updates. Every
   release carries `latest.json`, which the app's optional online check reads.
+- **A required update works from the lab's folder too**: when the release's `latest.json` in the folder says so (and
+  is trusted - signed, or listing the file), the notice offers *Update now* without *Later* or *Skip*. The owner marks
+  a release required with a "Required update" line in its CHANGELOG section.
 
 ### Several recordings
 
@@ -231,6 +234,10 @@ rebuilding the layout.
 - **Ctrl+K saves the report** as PDF, Word or HTML from anywhere; Help ▸ *How do I…?* answers "Send what I see as a
   PDF", "Add the numbers between the cursors to the report", "Make a report for three recordings" and "Put a delay in
   the report".
+- **The report shows both cursors as the screen does** - a dual pair's second cursor and the span between them shaded -
+  in HTML, PDF and Word; a frequency response that cannot be computed says why under its plot, in the report's language.
+- **Add to report** (a plot, a tab, the Inspector's numbers, a delay, *What changed*) puts its part above the report's
+  closing *Summary* / *Conclusions* heading when it ends with one, else at the end.
 - Fixed: the plot *Where the files differ* of `[[differences]]` titled its value axis with internal names
   (*0/Speed, 1/RPM*) - now *difference [% of its span]*; `/api/report` (the API) made an empty page from a written
   report.
@@ -252,6 +259,11 @@ rebuilding the layout.
   download cannot grow past its size; `SV_UPDATES_URL` accepts only https (or this computer); the update keys are no
   longer written through the general settings, a lab's `settings.json` cannot plant an offer, and a waiting update
   only runs the files the app itself prepared.
+- The Inspector left a recording hidden with the eye in its cursor values and statistics, while the plots and the
+  report left it out; now it does too, with one line saying how many recordings are hidden.
+- Faster: zooming a very dense line is as fast as in 1.57.0 again (each pixel column filled directly - a redraw 5-70x
+  faster than this version's first way of drawing lines at their width), and the app loads less at start (Ctrl+K,
+  Help's How do I… / What's new words, the updates code and a few tools load right after the first paint).
 
 ## 1.57.0 – 2026-12-16
 

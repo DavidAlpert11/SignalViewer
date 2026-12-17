@@ -108,11 +108,23 @@ Wait until the release's build on GitHub is green. Then:
     - `SignalViewer-Setup-X.Y.Z.exe` for installed Windows computers;
     - `SignalViewer-X.Y.Z-Windows-x64-portable.zip` for portable Windows computers;
     - `SignalViewer-X.Y.Z-Linux-x64-portable.7z` / `SignalViewer-X.Y.Z-macOS-arm64-portable.7z` for Linux / macOS.
-3. **Copy `latest.json`** from the release page into the folder too (replace the old one). If the release has
-   `latest.json.sig`, copy it as well (see [Signed releases](#signed-releases)).
+3. **Copy `latest.json` and `latest.json.sig`** from the release page into the folder too (they replace the old
+   ones). The computers check each file against `latest.json`; a copy that carries the release key installs nothing
+   from the folder without a valid `latest.json.sig` (see [Signed releases](#signed-releases)). A release made before
+   the key existed has no `.sig` - then `latest.json` alone.
 
 That is all. **Old files may stay** - the app takes the highest version from the file names. Never rename a file and
-never edit `latest.json`.
+never edit `latest.json` (a signed one would no longer match its signature, and the folder would offer nothing).
+
+### A required update
+
+A release can be **required**: the notice then offers *Update now* without *Later* or *Skip this version*. To make one,
+the owner writes a line that starts with **Required update** in the version's section of `CHANGELOG.md` before he
+tags (e.g. `**Required update** - fixes a fault every lab must have`); the release build then writes
+`"required": true` into `latest.json` (`tools/make_latest_json.py --changelog`). Nothing else marks a release required.
+The app honours it online and from the folder's copy of `latest.json` - from the folder only when that `latest.json`
+is of the same version, lists the file, and is trusted the way the folder is: signed, on a copy with the release key;
+otherwise when the file matches its size (and, before installing, its checksum).
 
 ### What each user sees and does
 
@@ -189,17 +201,44 @@ installed without the user.
 
 ### Signed releases
 
-<!-- SEC2: verify against the merged code -->
+A release can be **signed**: beside `latest.json` it has `latest.json.sig` - one line, the Ed25519 signature (base64)
+of `latest.json`'s exact bytes, made with the project's private key. The public keys a copy trusts are built into
+every package (`backend/svcore/update_keys.json`; a list, so a key can be replaced). Settings ▸ Updates says which
+way this copy works:
 
-A release can also be **signed**: beside `latest.json` it has `latest.json.sig`, an Ed25519 signature made with the
-project's private key.
+- ***Updates are verified by signature*** - the copy carries a key. It offers, copies and installs a version only
+  when the release's `latest.json` carries a valid signature by one of its keys and the file matches the size and
+  checksum (sha256) that `latest.json` lists - online (it reads `latest.json.sig` beside `latest.json`) and in the
+  folder (both files must be in the folder, and of that version). A folder without them offers nothing and Settings
+  ▸ Updates says so; a changed file or `latest.json` is refused. *Try again* and an update waiting for the next start
+  check the kept file against the signed `latest.json` kept with it.
+- ***Updates are not signed in this copy*** - no key (built from source, or before the key was made). Then a file is
+  trusted by the release's checksum (when `latest.json` is in the folder) and by the folder it is in.
 
-- When the app has the project's **public key built in**, it accepts an update **only with a valid signature** - online
-  and in a folder. A file in the folder without a matching `latest.json` and `latest.json.sig` is then not offered,
-  even if someone could write to the folder.
-- So at every release copy **both** `latest.json` and `latest.json.sig` into the folder.
-- The key is created once by the project's owner (`tools/make_signing_key.py`); the private key is kept as a GitHub
-  secret and the release build signs with it. You never handle the key.
+**1.58.0 carries no key yet**: its copies work the second way, and its release has no `latest.json.sig`. Signing starts
+with the first release after the owner makes the key.
+
+**The owner, once** (on his own computer, never in CI - the tool refuses there):
+
+1. `python tools/make_signing_key.py` - adds the public key to `backend/svcore/update_keys.json` and prints the
+   private key (64 hexadecimal characters) once.
+2. Paste the private key into the repository secret **`SV_UPDATE_SIGNING_KEY`** (GitHub ▸ Settings ▸ Secrets and
+   variables ▸ Actions ▸ New repository secret) and keep a copy offline (a password manager). It is never written to a
+   file of the repository.
+3. Commit `update_keys.json`. Every package built from then on carries the key and accepts only signed releases.
+
+**At every release** nothing changes for him: the tag's build writes `latest.json`, signs it
+(`tools/sign_latest.py --release`, checked with the app's own verifier and an independent one) and attaches
+`latest.json.sig` to the draft release. The build **fails** - nothing is published - when the packages carry a key and
+the secret is missing, or the secret's key is not in `update_keys.json`. Whoever looks after the folder copies
+`latest.json.sig` with `latest.json` (step 3 above).
+
+**Replacing the key** (or a leaked one): run the tool again (it adds a new key; the old one stays, so copies already
+installed still accept the next release), set the secret to the new private key, release. Remove the old public key
+from `update_keys.json` a few releases later - at once for a leaked key.
+
+The signature is not Windows or macOS code signing: it proves to Signal Viewer that a release is the project's, not to
+the operating system.
 
 ## When something goes wrong
 
@@ -215,6 +254,7 @@ wrong with the folder.
 | *The newer package in this folder cannot be installed by this version* | A `.7z` you packed yourself with 7-Zip's filters | Use the release's own file |
 | The administrator prompt was declined | On an all-users installation Windows asks for approval | The old version starts again; the message names the new Setup: run it as administrator, or approve next time |
 | *The update will be installed the next time Signal Viewer starts and nobody else is using this folder* | Another user runs the same portable folder, or a program holds one of its files open | Close Signal Viewer everywhere it runs from that folder; it installs at the next start (up to three tries, then *Try again* in Settings ▸ Updates; *Cancel the update* is there too) |
+| The computer was switched off (or the power failed) during an update | The update was interrupted halfway | Nothing to do: at the next start the app finishes or undoes it and says which version runs (`update.log` has the steps) |
 | The update failed and the old version came back | Something went wrong while installing; the old version was put back | Read the message; *Try again* (the file is kept for a week); send `update.log` with Help ▸ *Copy error details* if it fails again |
 | A computer stays on an old version | It runs 1.57.0 or older (they cannot update themselves); updates are off; the user always clicks *Later*; the app is never restarted (the check runs after a start, at most once a day) | 1.57.0 and older: install 1.58.0 once by hand. Otherwise check Settings ▸ Updates there |
 | You need an older version back | The app never offers an older version | Installed: run the older Setup from the release page. Portable: extract the older package into a new folder. Remove the newer file from the updates folder (or *Skip this version*) so it is not offered again |
