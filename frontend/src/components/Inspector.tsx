@@ -6,7 +6,8 @@ import { restoreView, setFindingStatus } from "../investigation";
 import type { FindingStatus } from "../store";
 import { Fragment, useEffect, useState } from "react";
 import { api, type LimitResult, type Stats, latest } from "../api";
-import { fileMark, showFileTags, actions, activeTab, rangeKey, signalName, TRACE_COLORS, useApp, type PlotSignal, type LineStyle, LINE_STYLES } from "../store";
+import { fileMark, shownPlot, showFileTags, actions, activeTab, rangeKey, signalName, TRACE_COLORS, useApp, type PlotSignal, type LineStyle, LINE_STYLES } from "../store";
+import { recordingOf } from "../recordings";
 import { setpointsIn } from "../desired";
 import { fmtInt, fmtNum, useT, type TKey } from "../i18n";
 import { inkOn, labelsOf, labelText, stateColor } from "../values";
@@ -183,7 +184,13 @@ export default function Inspector() {
   const [lazyDiscrete, setLazyDiscrete] = useState<Record<string, boolean>>({});
 
   const tab = activeTab(ws);
-  const plots = scope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1);
+  const hiddenRecs = useApp((s) => s.hiddenRecs);
+  const scoped = scope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1);
+  /* FINB: a recording hidden with the eye is left out here as in the plots and the report - one muted line says so */
+  const plots = scoped.map((p) => shownPlot(p, runs, hiddenRecs));
+  const hiddenHere = hiddenRecs.length ? new Set(scoped.flatMap((p) => p.signals.map((s) => recordingOf(runs, s.sig) ?? ""))
+    .filter((r) => hiddenRecs.includes(r))).size : 0;
+  const hiddenNote = hiddenHere > 0 && <p className="hint insp-rec-hidden">{hiddenHere === 1 ? t("ly4InspHidden1") : t("ly4InspHiddenN", { n: hiddenHere })}</p>;
   const rows: { plotTitle: string; s: PlotSignal }[] = plots.flatMap((p) =>
     p.signals.map((s) => ({ plotTitle: p.title || t("plotTitle", { n: tab.plots.indexOf(p) + 1 }), s })));
 
@@ -330,6 +337,7 @@ export default function Inspector() {
           {/* RP (1.58): the numbers shown here as a table of the report (values computed again on every sample) */}
           <button className="iconbtn sm ana-report-cursor" title={`${t("rdAddCursor")} - ${t("rdAddCursorHint")}`} aria-label={t("rdAddCursor")} disabled={!rows.length} onClick={addCursorNumbersToReport}><Icon.Report /></button>
         </h3>
+        {hiddenNote}
         {!cursor.on ? <p className="hint">{t("cursorOff")}</p> : (
           <>
             <label className="acheck" style={{ marginBottom: 6 }}>
@@ -386,6 +394,7 @@ export default function Inspector() {
         <h3><span className="eyebrow">{t("statistics")}</span><span style={{ marginInlineStart: "auto", color: "var(--faint)", fontWeight: 400 }}>
           {dual ? t("statsRegion") : t("statsVisible")}</span>
           <button className="iconbtn sm ana-copy-stats" title={t("copyStats")} aria-label={t("copyStats")} disabled={!statSigs.length} onClick={copyStats}><Icon.Copy /></button></h3>
+        {hiddenNote}
         {whereOptions.length > 0 && (
           <label className="afield stats-where"><span>{t("statsWhere")}</span>
             <select value={where ? `${where.sig}|${where.value}` : ""} onChange={(e) => {
