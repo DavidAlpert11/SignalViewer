@@ -999,3 +999,17 @@ box. With two lines or more selected (Ctrl+click the legend chips or the signal 
 *N lines selected · A − B · Operations ▾ · ×* - the same operations as the right-click. A menu row that cannot be
 used says why next to it. Short tips appear once the first time you do something that has a next step (select two
 lines, measure a span, open a second file); *Settings → Show the tips again* brings them back.
+
+**The menus.** Every right-click menu is a few groups with headings and at most a dozen rows; the rest is one hover
+away (a row with › opens its own list). A **line's chip**: *Find ▸* (above / below a value, rises, changes, missing
+values), *This line* (*Properties…*, *Display ▸* - state lane, right axis, X axis, highlight), *Place* (*Move to ▸*,
+*Copy to ▸*, *Add the same signal from ▸*) and *Change* (*Change or create ▸*, *Remove*; with several lines selected,
+*Remove the N selected* and their operations first). A **plot's ⋯** (and its right-click): what to do with the span
+between the cursors, then *View ▸* (previous zoom, Show all, axis limits, legend, highlight), *Its lines ▸* (error, a
+recording's lines, *B instead of A*, *Remove all lines (keep the plot)*), *This plot ▸* (rename, caption, move, copy,
+add an empty plot, *Size in the grid*), *Save / export / share ▸* (*Copy image*, the report, Confluence, every export)
+and *Remove this plot*. The **span** (two cursors, right-click between them): *Note*, *Find similar*, *What changed?*,
+*Analyse the span ▸* (spectrum, histogram, X-Y, step-response numbers, zoom, *Compare the recordings between the
+cursors*). A **file**: *Recording* (rename, tag, description), *Time and order ▸* (time axis, align, who is A), what was
+found in it, *Quality and work*, *Remove*. A **signal row**: *Plot*, *Compare*, *Change*, *Add to a group ▸*, *Read between samples as ▸*; rows
+ticked together have *Operations ▾* under them. Every row is also a command in Ctrl+K.
