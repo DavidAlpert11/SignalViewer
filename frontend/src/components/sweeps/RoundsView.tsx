@@ -40,7 +40,7 @@ export default function NextTabs() {
 function chosenBy(h: StudyRound | undefined, k: number): TKey {
   const s = typeof h?.strategy === "string" ? h.strategy : "";
   if (s === "manual" && typeof h?.sets === "number") return "nrBy_sets";          // the suggested sets, run as they were
-  if (s === "pool" || s === "manual" || s === "genetic" || s === "external" || s === "near") return `nrBy_${s}` as TKey;
+  if (s === "pool" || s === "manual" || s === "genetic" || s === "external" || s === "near" || s === "missing") return `nrBy_${s}` as TKey;
   return k === 1 ? "nrBy_start" : "nrBy_near";
 }
 

@@ -56,6 +56,7 @@ export const HOW_TOS: HowTo[] = [
   { id: "copy-image", cmd: "plot-copyimg" },
   { id: "group-signals", cmd: "sel-group" },
   { id: "link-tabs", cmd: "link-tabs" },
+  { id: "every-scenario", cmd: "sw-scenarios" },
 ];
 
 export const howKey = (h: HowTo, steps = false) => `how_${h.id}${steps ? "_s" : ""}` as TKey;

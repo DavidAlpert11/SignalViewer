@@ -1023,4 +1023,8 @@ export const swHe: typeof swEn = {
   swAcOptLimiting: "מגביל (מרווח)", swAcOptNone: "אף סט לא עומד", swAcOptClosest: "הקרוב ביותר: {p}",
   swAcOptLevelHint: "מה {goal} מקבל בכל אפשרות של {c}: הפס האפור - מהסט הגרוע ועד הטוב ביותר שעומדים שם; הקו הקצר - הטוב ביותר של אותה אפשרות.",
   swAcSensLoss: "ההפסד הגדול",
+  /* SC: a set that misses scenarios */
+  scRunMissing: "להריץ את התרחישים החסרים", scMissingSent: "התרחישים החסרים של {n} סטים נשלחו כסבב הבא.",
+  scMissingList: "לא רצו: {list}", scOfCombos: "{k} מתוך {n} תרחישים",
+  scRunMissingHint: "מחקר שרץ מהאפליקציה שולח אותם כסבב הבא; אחרת הם נכתבים כרשימת הרצות (כל סט × רק הצירופים שחסרים לו).",
 };

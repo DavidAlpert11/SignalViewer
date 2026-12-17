@@ -175,6 +175,23 @@ rebuilding the layout.
   hides.
 - **Hebrew: a tab is "לשונית" everywhere**; a plot's notices follow the language when it changes.
 
+### Sweeps
+
+- **Scenarios for each proposed point.** Beside the number of runs in *Next runs*, one choice for every way of
+  proposing runs (round 1, the envelope's next part, near the best, genetic, your optimizer, by hand, sets sent from
+  a table): *every scenario* for each point (the default, as before), *one per point* (the scenarios taken in turn,
+  so each is run about as often) or *chosen ▸* values. The cost is said before the round goes: *8 points × 6
+  scenarios = 48 runs*, and a budget of runs is also said as points. Ctrl+K → *every scenario*.
+- **A continuous scenario** (`range 0:15` in Columns, or a scenario column with many values) gets a few common
+  draws per point - the same values for every point and every round, so the points can be compared.
+- **A set that misses some scenarios is flagged** in the ranking, the Results and its details (*3 of 6 scenarios*,
+  the missing combinations listed), and *Run the missing scenarios* sends one round of just those runs. Its goal
+  value in a table's Results says *(3/6)* - it was computed on the runs it has.
+- On the command line: `study-set --scenarios all|sample|chosen`, `--scenario-values`, `--draws`, `--scenario-range`,
+  and `study-next --missing`; the agents' Sweeps skill knows them. Old study files run every scenario, as before.
+- Fixed: a study made from a results table (no start plan) proposed its next rounds with no scenario values at all;
+  they now run in the table's scenarios.
+
 ### Fixed
 
 - A Sweeps decision page could take the whole app down on a busy machine (its theme was set before the page was ready).

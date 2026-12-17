@@ -1,7 +1,7 @@
 """The study command line (W14, W15, W17, W18): the same study file the Sweeps panel saves, without the app.
 
     python -m signalviewer.study rank   drones.svstudy.json [--json] [--csv ranking.csv]
-    python -m signalviewer.study next   drones.svstudy.json [--json]          # writes the round, updates history
+    python -m signalviewer.study next   drones.svstudy.json [--json] [--missing]   # writes the round, updates history
     python -m signalviewer.study status drones.svstudy.json [--json]
     python -m signalviewer.study pool   drones.svstudy.json [--pick first|spread|all|where --n 100 --where EXPR]
     python -m signalviewer.study submit drones.svstudy.json [--round K] [--yes] [--clean | --no-clean]
@@ -93,6 +93,20 @@ def cmd_next(a: argparse.Namespace) -> int:
     from svcore.sweeps_common import StudyError
     from svcore.next_sets import next_runs
     s = _load(a.study)
+    if getattr(a, "missing", False):                  # SC: the scenarios the sets that ran some of them miss
+        from svcore import launcher, loop
+        try:
+            m = loop.propose(s, manual={"missing": True})
+        except (StudyError, launcher.LauncherError) as e:
+            return _err(str(e))
+        if a.json:
+            print(json.dumps(m, ensure_ascii=False, default=float))
+        elif m["exhausted"]:
+            print("No set misses a scenario: every set ran every scenario combination of its table.")
+        else:
+            print(f"Round {m['round']}: the missing scenarios of {m['candidates']} sets -> {m['runs']} runs "
+                  "(pending; study submit runs them).")
+        return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
     try:
         r = next_runs(s, write=True)
     except StudyError as e:
@@ -440,6 +454,9 @@ def add_commands(sub, prefix: str = "") -> None:
         p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
         if name == "rank":
             p.add_argument("--csv", help="also write the ranking table to this CSV")
+        if name == "next":
+            p.add_argument("--missing", action="store_true", help="instead: a round of the scenarios the sets that ran "
+                           "some scenarios miss (each set completed in every scenario combination of its table)")
         if name in ("submit", "wait", "merge"):
             p.add_argument("--round", type=int, help="the round (default: the last)")
         if name == "submit":

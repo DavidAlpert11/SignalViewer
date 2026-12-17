@@ -7,7 +7,7 @@ import type { RoundPick, PoolSummary, Study } from "./studyTypes";
 
 /** What changes the pool's answer (the rest of the study does not). */
 const poolKey = (s: Study, pick: RoundPick | null | undefined): string => JSON.stringify([
-  s.shared, s.search, s.start?.scenarios, s.demo?.scenarios, s.tables.map((t) => [t.id, t.rename]),
+  s.shared, s.search, s.start?.scenarios, s.start?.ranges, s.demo?.scenarios, s.next?.scenarios, s.tables.map((t) => [t.id, t.rename, t.roles]),
   (s.history ?? []).map((h) => h.proposals?.length ?? 0), pick ?? null]);
 
 export function usePool(study: Study | null, path: string | null, pick?: RoundPick | null, preview = 0): { pool: PoolSummary | null; error: string | null } {

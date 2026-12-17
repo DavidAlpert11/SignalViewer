@@ -118,6 +118,8 @@ export interface SetDetail {
   why: { condition: number; column: string; broken: number; of: number; worst: number | null; noResult?: boolean;
     where: Record<string, string | number | null> | null }[];
   missingCombos: number;
+  /** SC: the combinations it did not run (the first 50) */
+  missingList?: Record<string, string | number | null>[];
   rows: number[];
   recordings: string[];
   /** each run's recording, in the order of `runs` (null: none) */

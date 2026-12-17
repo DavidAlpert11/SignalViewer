@@ -4,7 +4,7 @@
    saved back, so fields this version does not know survive. */
 
 export type Role = "shared" | "scenario" | "local" | "output" | "ignore";
-export type Reason = "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic";
+export type Reason = "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic" | "missing";
 export type RunState = "pending" | "submitted" | "done" | "failed" | "partly done";
 import type { OptionNode } from "./options";
 
@@ -63,14 +63,28 @@ export interface Study extends Extra {
     /** SX3: a branch stopped when its best is worse than the best branch's by more than pct % for `rounds` rounds */
     branch_rule?: { pct?: number; rounds?: number };
     /** SX2: a new envelope by hand, edited in Next runs (a parameter not named: as in the space); pick absent: all of it */
-    manual?: { envelope?: Record<string, string>; pick?: RoundPick } };
+    manual?: { envelope?: Record<string, string>; pick?: RoundPick };
+    /** SC: how each proposed set meets the scenarios (absent: every scenario for each set) - svcore/scenarios.py */
+    scenarios?: ScenarioSettings };
   launcher?: LauncherBlock; demo?: DemoBlock | null; history?: StudyRound[];
   /** C1: round 1 of a study with no runs yet - values per parameter (one count or per parameter) x each table's scenarios */
   start?: StartBlock | null;
   /** C5: what only the Sweeps area needs (each table as shown, the place last shown); the engine never reads it */
   workspace?: WorkspaceBlock | null;
 }
-export interface StartBlock extends Extra { grid?: number | Record<string, number>; scenarios?: Record<string, Record<string, (number | string)[]>>; pick?: RoundPick }
+export interface StartBlock extends Extra { grid?: number | Record<string, number>; scenarios?: Record<string, Record<string, (number | string)[]>>; pick?: RoundPick;
+  /** SC: table -> continuous scenario column (no list of values) -> [lo, hi]; each set runs next.scenarios.draws common draws */
+  ranges?: Record<string, Record<string, [number, number]>> }
+/** SC: every scenario for each proposed set (all, the default), one per set (sample), or the chosen values (chosen) */
+export type ScenarioMode = "all" | "sample" | "chosen";
+export interface ScenarioSettings extends Extra { mode?: ScenarioMode; chosen?: Record<string, Record<string, (number | string)[]>>; draws?: number; seed?: number }
+/** SC: the study's scenarios as the server sees them (run_pool summary's `scenarios`, svcore/scenarios.describe) */
+export interface ScenarioInfo {
+  mode: ScenarioMode; draws: number; seed: number; chosen: Record<string, Record<string, (number | string)[]>>;
+  tables: { table: string; columns: { name: string; values: (number | string)[] | null; chosen: (number | string)[] | null; continuous: [number, number] | null }[];
+    cross: number; chosen: number; local: number; per_point: number; draws: Record<string, number>[] }[];
+  has: boolean; continuous: boolean; per_point: number; cross: number; affordable: boolean;
+}
 export interface WorkspaceBlock extends Extra {
   version: 1;
   /** each table of the area as its single-table file holds it (.svsweep's document) */
@@ -89,6 +103,8 @@ export interface PoolSummary {
   combos: number; continuous: string[]; taken: number;
   params: { name: string; count: number | null; link: string | null; min?: number; max?: number }[];
   pick?: { sets: number; runs: number; checked: number; capped: boolean; preview: Values[] };
+  /** SC: how each set meets the scenarios and what it costs (null: the study's tables could not be read) */
+  scenarios?: ScenarioInfo | null;
 }
 
 // ------------------------------------------------------------------ W14 /api/sweeps/common
@@ -97,8 +113,12 @@ export interface TableResult {
   local: Values | null; worst: Values | null;
   failed: { scenario: Values | null; constraint: string; by: number | null } | null;
   runs: number[];                         // row indices in that table (to open the runs)
+  /** SC: the scenario combinations it ran of the table's, and the ones it misses (the first 50) */
+  covered?: number; combos?: number; missing?: Values[];
 }
-export interface CommonRow { values: Values; feasible: boolean; rank: number | null; pareto: boolean; score: number | null; tables: TableResult[] }
+export interface CommonRow { values: Values; feasible: boolean; rank: number | null; pareto: boolean; score: number | null; tables: TableResult[];
+  /** SC: it misses scenarios in a table it ran (its numbers are over what it ran) */
+  incomplete?: boolean }
 export interface CommonResult {
   study: string; mode: "minworst" | "pareto"; shared: string[];
   tables: { id: string; name: string; files: string[]; rows: number; objective: string; sense: "min" | "max" }[];
@@ -125,7 +145,9 @@ export interface LauncherSubmitResult {
 export type CleanWhen = "ask" | "always" | "never";
 /** EV5: this round only - chosen another way, or a new envelope by hand */
 /** manual: a new envelope by hand ({envelope, pick}), or exactly these sets ({sets}: Next runs' suggestions run as they are) */
-export interface LoopMore { strategy?: Strategy; manual?: { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] } }
+export interface LoopMore { strategy?: Strategy; manual?: { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] }
+  /** SC: run the missing scenarios - of every set that misses some (true), or of these sets */
+  | { missing: true | Record<string, number | string | null>[] } }
 /** EV5: how the next round is chosen */
 export interface GeneticSettings { population?: number; mutation?: number; elite?: number; seed?: number }
 export type Strategy = "pool" | "near" | "genetic" | "external" | "manual";

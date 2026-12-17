@@ -491,4 +491,15 @@ export const en = {
   srAnswer: "The shared answer", srHolds: "{n} of {of} values hold in every table.", srNoAnswer: "No results yet.",
   srFails: "fails", srNotRun: "not run", srMore: "… and {n} more values (Export CSV in Together has them all).",
   srRounds: "Rounds", srNoRounds: "No round run yet.", srRound: "Round", srDate: "Date", srRuns: "Runs", srDoneRuns: "Done",
+  /* SC: how each proposed point meets the scenarios (ScenarioChoice) */
+  scTitle: "Scenarios", scAll: "Every scenario for each point", scSample: "One per point (sampled)", scChosen: "Chosen scenarios",
+  scHint_all: "Each proposed point runs in every scenario: its worst case, mean and share passing are over all of them.",
+  scHint_sample: "Each proposed point runs in one scenario, spread evenly over the round. A point is then judged on what it ran (\"1 of 6\") - run the missing scenarios of the best before trusting them.",
+  scHint_chosen: "Each proposed point runs in every combination of the values ticked below; a point is judged on those (\"4 of 6\").",
+  scContinuous: "{names}: continuous - no list of values to cross. Each point runs {n} draws of it, the same draws for every point, so the points stay comparable.",
+  scDraws: "Draws per point", scCost: "{points} points × {per} scenarios = {runs} runs", scPerPoint: "Each proposed point: {per} runs (its scenarios)",
+  scMany: "Every scenario is {n} runs per point - for a first look choose some scenarios, or one per point (sampled).",
+  scBudget: "Stop after {runs} runs = about {points} points at {per} runs each.",
+  scNeedStudy: "Open a study first (Sweeps ▸ New study or Open study): the scenarios are chosen in its Next runs.",
+  nrBy_missing: "the missing scenarios",
 };

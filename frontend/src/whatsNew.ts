@@ -18,7 +18,7 @@ export const WHATS_NEW: WhatsNew[] = [
     { key: "wn_158_3", cmd: "ly-remove-plot" }, { key: "wn_158_4" }, { key: "wn_158_19", cmd: "plot-size" },
     { key: "wn_158_5", cmd: "plot-add-beside" }, { key: "wn_158_20", cmd: "plots-remove" },
     { key: "wn_158_28", cmd: "templates" }, { key: "wn_158_29", cmd: "span-changed" }, { key: "wn_158_30", cmd: "fx-edit" },
-    { key: "wn_158_31", cmd: "mrs-tab" },
+    { key: "wn_158_31", cmd: "mrs-tab" }, { key: "wn_158_32", cmd: "sw-scenarios" },
     { key: "wn_158_14", cmd: "line-find" }, { key: "wn_158_13", cmd: "span-fft" },
     { key: "wn_158_9", cmd: "vec-dot" }, { key: "wn_158_10", cmd: "vec-compare" }, { key: "wn_158_11", cmd: "sel-delay" },
     { key: "wn_158_12", cmd: "fn-unwrap" },

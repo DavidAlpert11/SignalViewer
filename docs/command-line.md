@@ -477,11 +477,12 @@ signalviewer-cli study-wrap  pid_run.py params.json                      # any P
 `--space wind=0,5,10`), round 1 (`--start-pick all|first|spread|where --start-n N`), the next round's engine
 (`--strategy pool|near|genetic|external|manual`, with `--pick` / `--n`, `--hand NAME=VALUES --hand-pick`,
 `--optimizer CMD`), how the runs start (`--run-on pc|wrapper|farm`, `--workers N`, `--command`, `--results-dir`,
-`--clean`, `--merge-by app|file|command`), the stop (`--stop-rounds`, `--stop-runs`, `--stop-converge [--stop-converge-pct]`,
+`--clean`, `--merge-by app|file|command`), the scenarios for each proposed point (`--scenarios all|sample|chosen`, `--scenario-values
+wind=5,10` - it implies chosen -, `--draws N` for a continuous scenario, `--scenario-range wind=0:15` declares one), the stop (`--stop-rounds`, `--stop-runs`, `--stop-converge [--stop-converge-pct]`,
 `--stop-target`, `--stop-hours`, `--no-stop`), the judge (`--judge`), the design choices (`--options auto|tree.json|none`,
 `--drop-branch` / `--keep-branch LABEL`, `--branch-rule PCT,ROUNDS`) and any field by its path (`--set
 next.genetic.population=40`; `null` takes it away). `study-show --json` reads all of it back, with each branch's
-best. `study-loop` stops by the study's stop rules (exit 3: nothing left to propose, 4: some runs failed, 5: timed out).
+best. `study-next --missing` makes a round of the runs the ranked sets miss (the scenarios they have not run). `study-loop` stops by the study's stop rules (exit 3: nothing left to propose, 4: some runs failed, 5: timed out).
 
 From the Portable: `SignalViewer.exe cli study-…` or `SignalViewer.exe study …`.
 

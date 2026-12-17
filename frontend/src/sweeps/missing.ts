@@ -1,0 +1,52 @@
+/* SC (owner, 2026-12-17): run the missing scenarios - one action for the sets that ran some scenarios and not others
+   (all of them, from Results' count; or one, from its detail). A study run from the app sends them as one round (the
+   server finds exactly the missing runs, svcore/scenarios.missing_runs); a table alone (or a study that does not run
+   from the app) writes them as a run list - the sets x only the combinations they miss. */
+import { pickPath } from "../store";
+import type { TFn } from "../i18n";
+import { sweepApi } from "./api";
+import { useSweeps, wireQuestion, type Study } from "./state";
+import { askClean } from "./askClean";
+import { isUnsaved, loopAction, useStudyPanel } from "./studyStore";
+import { notify, notifyError } from "./notify";
+
+/** The sets (indices) that miss a scenario combination of the table. */
+export function incompleteSets(study: Study): number[] {
+  const c = study.answer?.sets.find((x) => x.name === "#complete");
+  if (!c) return [];
+  const out: number[] = [];
+  c.values.forEach((v, i) => { if (v === 0) out.push(i); });
+  return out;
+}
+
+/** Whether the missing runs go to the study's loop (it runs from the app) or into a run list. */
+export const runsFromApp = (): boolean => {
+  const p = useStudyPanel.getState();
+  return p.open && !p.demo && !!p.study?.launcher?.submit?.length;
+};
+
+/** one: a single set - its index and its exact parameter values (the set's detail has them from the server); none:
+ *  every set that misses a combination. */
+export async function runMissing(study: Study, t: TFn, saveFirst: () => Promise<boolean>,
+  one: { index: number; params: Record<string, number | string | null> } | null = null): Promise<void> {
+  const which = one ? [one.index] : incompleteSets(study);
+  if (!which.length) return;
+  if (runsFromApp()) {
+    if (isUnsaved() || !useStudyPanel.getState().path) { if (!(await saveFirst())) return; }
+    let clean: boolean | null | undefined;
+    try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
+    if (clean === null) return;
+    try {
+      await loopAction("next", clean ?? undefined, { manual: { missing: one ? [one.params] : true } });
+      if (!useStudyPanel.getState().error) notify(t("scMissingSent", { n: which.length }));
+    } catch (e) { notifyError(e); }
+    return;
+  }
+  const p = await pickPath({ mode: "save", title: t("scRunMissing"), exts: [".csv"], defaultName: "missing_scenarios.csv" });
+  if (!p) return;
+  try {
+    const r = await sweepApi.exportRerun(study.tableId, wireQuestion(study), which, true, p, []);
+    useSweeps.getState().journal("export", { path: r.path, n: r.rows });
+    notify(t("swExported", { n: r.rows, path: r.path }));
+  } catch (e) { notifyError(e); }
+}
