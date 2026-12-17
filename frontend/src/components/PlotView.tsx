@@ -36,7 +36,7 @@ const GeoChart = lazyPreload(() => import("./GeoChart"));
 const XYZChart = lazyPreload(() => import("./XYZChart"));
 const AttitudeChart = lazyPreload(() => import("./AttitudeChart"));
 import FFTChart from "./FFTChart";
-import FrfChart from "./FrfChart";
+const FrfChart = lazyPreload(() => import("./FrfChart"));       // FINB: not in the start-up bundle
 import HistChart from "./HistChart";
 import ContourChart from "./ContourChart";
 import EnvelopeChart from "./EnvelopeChart";
@@ -870,7 +870,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
           {mode === "occ" && <OccChart plot={drawn} index={index} onLoading={setLoading} />}
           {mode === "xyz" && <Suspense fallback={null}><XYZChart plot={drawn} index={index} onLoading={setLoading} emptyText={t("xyzNeedsThree")} /></Suspense>}
           {mode === "fft" && !plot.frf && <FFTChart plot={drawn} index={index} onLoading={setLoading} onPeaks={setPeaks} />}
-          {mode === "fft" && plot.frf && <FrfChart plot={drawn} index={index} onLoading={setLoading} />}
+          {mode === "fft" && plot.frf && <Suspense fallback={null}><FrfChart plot={drawn} index={index} onLoading={setLoading} /></Suspense>}
           {mode === "hist" && <HistChart plot={drawn} index={index} onLoading={setLoading} onStats={setHistStats} />}
           {mode === "contour" && <ContourChart plot={drawn} onLoading={setLoading} emptyText={t("contourNeedsThree")} />}
           {mode === "spec" && <SpecChart tab={tab} plot={drawn} index={index} onLoading={setLoading} />}
