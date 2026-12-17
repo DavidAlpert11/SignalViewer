@@ -78,7 +78,8 @@ rebuilding the layout.
 - **A new palette**, checked for the light and dark themes and for colour blindness - and one palette everywhere:
   reports, pictures, the ready-made report parts, the command line and the Python API use it; a plot of several flights
   drawn by a report uses each recording's colour and a line style per signal, as the app does. Old sessions open with
-  their colours; a colour set by hand always stays, and the Inspector's colour has *Automatic* to hand it back to the
+  their colours; a plot of several recordings takes the new rule the first time you add or remove one of its lines
+  (with Undo). A colour set by hand always stays, and the Inspector's colour has *Automatic* to hand it back to the
   rule.
 - **New lines are 2 wide by default**, and there is a new *Long dash* line style; HTML reports draw line styles. Dense
   lines are drawn at their width - thicker when highlighted - at the speed of the old 1-pixel drawing; dotted and
@@ -238,6 +239,11 @@ rebuilding the layout.
 
 - A Sweeps decision page could take the whole app down on a busy machine (its theme was set before the page was ready).
 - Pressing *?* sometimes opened the keyboard shortcuts with "?" already typed in their filter, so only one row showed.
+- In a session saved by an earlier version, a colour set by hand on one line no longer spreads to the same signal in
+  other plots when a line is added there, and adding a line to a plot of two recordings that was already coloured by
+  recording no longer says *Coloured by recording*.
+- The command palette (Ctrl+K) with thousands of signals open answers each key at once (it rebuilt every entry on each
+  key: about 150 ms a key with 5000 signals, now about 15 ms).
 - The frequency response's note is readable in the dark theme; the Inspector's *Palette* button no longer covers the
   colours when several signals are selected.
 - Updates: a version found online earlier was still offered (and downloaded at *Update now*) after *Never use the

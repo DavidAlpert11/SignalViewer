@@ -1,0 +1,246 @@
+{
+ "derived": {
+  "Mix": {
+   "mean": 86.5235,
+   "min": 52.8147,
+   "max": 112.3853
+  },
+  "Climb": {
+   "mean": 0.24970833333333,
+   "min": -4.445500000000038,
+   "max": 4.446499999999958
+  },
+  "RPM_lp": {
+   "mean": 2786.286564509308,
+   "min": 1709.9878214412045,
+   "max": 3610.0015953098723
+  },
+  "SpeedDiff": {
+   "mean": -0.536566666666667,
+   "min": -1.1400000000000006,
+   "max": 8.541
+  },
+  "Alt_smooth": {
+   "mean": 102.12119006511202,
+   "min": 60.09050952380953,
+   "max": 139.90914285714285
+  },
+  "OfMix": {
+   "mean": 10.201045689740896,
+   "min": 8.267372289899562,
+   "max": 11.60119332905499
+  },
+  "rec_b.csv/RPM": {
+   "mean": 4.8373238333333335,
+   "min": 3.73277,
+   "max": 5.74683
+  }
+ },
+ "restore": {
+  "builtin_templates": [
+   [
+    "rec_a.csv",
+    "A",
+    "#3D8BFD"
+   ],
+   [
+    "rec_b.csv",
+    "B",
+    "#E5677A"
+   ]
+  ],
+  "derived": [
+   [
+    "rec_a.csv",
+    "A",
+    "#3D8BFD"
+   ],
+   [
+    "rec_b.csv",
+    "B",
+    "#E5677A"
+   ]
+  ],
+  "layouts": [
+   [
+    "rec_a.csv",
+    "A",
+    "#3D8BFD"
+   ]
+  ],
+  "notes_report": [
+   [
+    "rec_a.csv",
+    "A",
+    "#3D8BFD"
+   ]
+  ],
+  "one_recording": [
+   [
+    "rec_a.csv",
+    "A",
+    "#3D8BFD"
+   ]
+  ],
+  "plot_kinds": [
+   [
+    "rec_a.csv",
+    "A",
+    "#3D8BFD"
+   ]
+  ],
+  "three_recordings": [
+   [
+    "rec_a.csv",
+    "A",
+    "#3D8BFD"
+   ],
+   [
+    "rec_b.csv",
+    "B",
+    "#E5677A"
+   ],
+   [
+    "rec_c.csv",
+    "C",
+    "#2FBF9F"
+   ]
+  ],
+  "two_recordings": [
+   [
+    "rec_a.csv",
+    "A",
+    "#3D8BFD"
+   ],
+   [
+    "rec_b.csv",
+    "B",
+    "#E5677A"
+   ]
+  ]
+ },
+ "resolve": {
+  "one_recording": {
+   "tabs": [
+    [
+     "Engine",
+     2,
+     2,
+     [
+      [
+       [
+        "ra/Speed",
+        "#123456",
+        null,
+        null,
+        null
+       ],
+       [
+        "ra/RPM",
+        "#009E73",
+        "right",
+        null,
+        null
+       ]
+      ],
+      [
+       [
+        "ra/Alt",
+        "#0072B2",
+        null,
+        null,
+        null
+       ],
+       [
+        "ra/Roll",
+        "#CC79A7",
+        null,
+        null,
+        null
+       ]
+      ],
+      [
+       [
+        "ra/Speed",
+        "#D55E00",
+        null,
+        null,
+        null
+       ],
+       [
+        "ra/Gear",
+        "#56B4E9",
+        null,
+        true,
+        null
+       ],
+       [
+        "ra/Pitch",
+        "#E69F00",
+        null,
+        null,
+        null
+       ]
+      ]
+     ]
+    ]
+   ],
+   "dropped": [
+    "Engine \u203a "
+   ],
+   "missing": []
+  },
+  "two_recordings": {
+   "tabs": [
+    [
+     "Speed, RPM\u2026",
+     2,
+     1,
+     [
+      [
+       [
+        "ra/Speed",
+        "#3D8BFD",
+        null,
+        null,
+        null
+       ],
+       [
+        "rb/Speed",
+        "#E5677A",
+        null,
+        null,
+        null
+       ]
+      ],
+      [
+       [
+        "ra/RPM",
+        "#3D8BFD",
+        null,
+        null,
+        null
+       ],
+       [
+        "rb/RPM",
+        "#AA2200",
+        null,
+        null,
+        null
+       ],
+       [
+        "ra/Alt",
+        "#0072B2",
+        null,
+        null,
+        null
+       ]
+      ]
+     ]
+    ]
+   ],
+   "dropped": [],
+   "missing": []
+  }
+ }
+}

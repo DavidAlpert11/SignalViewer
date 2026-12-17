@@ -1,0 +1,129 @@
+{
+ "version": 2,
+ "id": "Compat-one_recording",
+ "name": "Compat one_recording",
+ "slots": [
+  {
+   "id": "main",
+   "name": "rec_a.csv",
+   "formats": [
+    "csv"
+   ],
+   "file": "rec_a.csv",
+   "path": "/old-pc/compat157/data/rec_a.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "Engine",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Gear",
+     "slot": "main"
+    }
+   ],
+   "plots": [
+    {
+     "title": "Engine",
+     "xSignal": null,
+     "ylim": [
+      0,
+      4000
+     ],
+     "signals": [
+      {
+       "name": "Speed",
+       "slot": "main",
+       "color": "#123456",
+       "width": 2.5,
+       "scale": 1,
+       "offset": 0
+      },
+      {
+       "name": "RPM",
+       "slot": "main",
+       "color": "#009E73",
+       "width": 1.5,
+       "scale": 1,
+       "offset": 0,
+       "axis": "right"
+      }
+     ]
+    },
+    {
+     "title": "",
+     "xSignal": null,
+     "ylim": null,
+     "signals": [
+      {
+       "name": "Alt",
+       "slot": "main",
+       "color": "#0072B2",
+       "width": 3,
+       "scale": 1,
+       "offset": 0,
+       "label": "Height"
+      },
+      {
+       "name": "Roll",
+       "slot": "main",
+       "color": "#CC79A7",
+       "width": 1.5,
+       "scale": 2,
+       "offset": 1
+      }
+     ]
+    },
+    {
+     "title": "",
+     "xSignal": null,
+     "caption": "States",
+     "ylim": null,
+     "legend": "side",
+     "signals": [
+      {
+       "name": "Speed",
+       "slot": "main",
+       "color": "#D55E00",
+       "width": 1.5,
+       "scale": 1,
+       "offset": 0
+      },
+      {
+       "name": "Gear",
+       "slot": "main",
+       "color": "#56B4E9",
+       "width": 1.5,
+       "scale": 1,
+       "offset": 0,
+       "state": true
+      },
+      {
+       "name": "Pitch",
+       "slot": "main",
+       "color": "#E69F00",
+       "width": 1.5,
+       "scale": 1,
+       "offset": 0,
+       "limits": {
+        "lo": -3,
+        "hi": 3
+       }
+      }
+     ]
+    },
+    {
+     "title": "",
+     "xSignal": null,
+     "ylim": null,
+     "signals": []
+    }
+   ]
+  }
+ ],
+ "saved": 1797486764.2665894,
+ "file": "/tmp/sv157homexcyuy167/.signalviewer/templates/Compat-one_recording.json"
+}

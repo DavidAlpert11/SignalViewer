@@ -1,0 +1,430 @@
+{
+ "format": "signalviewer-session",
+ "version": 3,
+ "saved": "2026-12-17T05:52:54.166989",
+ "ws": {
+  "tabs": [
+   {
+    "id": "tmxr57p990",
+    "name": "1x1",
+    "rows": 1,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr57p991",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Speed",
+        "color": "#0072B2",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ],
+      "xSignal": null,
+      "objects": [],
+      "followObject": null,
+      "primaryObject": null,
+      "relatedObjects": [],
+      "ownTime": null
+     }
+    ],
+    "active": 0,
+    "linkX": true
+   },
+   {
+    "id": "tmxr57q6r3",
+    "name": "2x1",
+    "rows": 2,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr57q6r4",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Speed",
+        "color": "#009E73",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q6r5",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Yaw",
+        "color": "#CC79A7",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 1,
+    "linkX": true
+   },
+   {
+    "id": "tmxr57q6t6",
+    "name": "3x1",
+    "rows": 3,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr57q6t7",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Speed",
+        "color": "#D55E00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q718",
+      "title": "",
+      "signals": []
+     },
+     {
+      "id": "pmxr57q719",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Alt",
+        "color": "#56B4E9",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 2,
+    "linkX": true
+   },
+   {
+    "id": "tmxr57q73a",
+    "name": "1x2",
+    "rows": 1,
+    "cols": 2,
+    "plots": [
+     {
+      "id": "pmxr57q73b",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Speed",
+        "color": "#E69F00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q75c",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Yaw",
+        "color": "#F0E442",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 1,
+    "linkX": true
+   },
+   {
+    "id": "tmxr57q77d",
+    "name": "2x2",
+    "rows": 2,
+    "cols": 2,
+    "plots": [
+     {
+      "id": "pmxr57q77e",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Speed",
+        "color": "#7F7F7F",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q77f",
+      "title": "",
+      "signals": []
+     },
+     {
+      "id": "pmxr57q77g",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Alt",
+        "color": "#004C7A",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q77h",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Yaw",
+        "color": "#A86F00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 3,
+    "linkX": true,
+    "rowSizes": [
+     2,
+     1
+    ],
+    "colSizes": [
+     1,
+     3
+    ]
+   },
+   {
+    "id": "tmxr57q79i",
+    "name": "3x2",
+    "rows": 3,
+    "cols": 2,
+    "plots": [
+     {
+      "id": "pmxr57q79j",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Speed",
+        "color": "#00694C",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q7ak",
+      "title": "",
+      "signals": []
+     },
+     {
+      "id": "pmxr57q7al",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Alt",
+        "color": "#9A4200",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q7am",
+      "title": "",
+      "signals": []
+     },
+     {
+      "id": "pmxr57q7an",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Pitch",
+        "color": "#2A86C0",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q7ao",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Yaw",
+        "color": "#9A4F7E",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 5,
+    "linkX": true
+   },
+   {
+    "id": "tmxr57q7cp",
+    "name": "3x3",
+    "rows": 3,
+    "cols": 3,
+    "plots": [
+     {
+      "id": "pmxr57q7cq",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Speed",
+        "color": "#B0A500",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q7dr",
+      "title": "",
+      "signals": []
+     },
+     {
+      "id": "pmxr57q7ds",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Alt",
+        "color": "#4D4D4D",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q7dt",
+      "title": "",
+      "signals": []
+     },
+     {
+      "id": "pmxr57q7du",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Pitch",
+        "color": "#3399CC",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q7dv",
+      "title": "",
+      "signals": []
+     },
+     {
+      "id": "pmxr57q7dw",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/RPM",
+        "color": "#FFB733",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57q7dx",
+      "title": "",
+      "signals": []
+     },
+     {
+      "id": "pmxr57q7dy",
+      "title": "",
+      "signals": [
+       {
+        "sig": "4003dd76/Roll",
+        "color": "#33CC99",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 8,
+    "linkX": true
+   }
+  ],
+  "activeTab": "tmxr57q7cp"
+ },
+ "derived": [],
+ "runs": [
+  {
+   "id": "4003dd76",
+   "path": "/old-pc/compat157/data/rec_a.csv",
+   "name": "rec_a.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "A",
+   "color": "#3D8BFD",
+   "relPath": "data/rec_a.csv"
+  }
+ ],
+ "ui": {
+  "theme": "light",
+  "lang": "en",
+  "uiScale": 1,
+  "linkRuns": false,
+  "linkEdits": false,
+  "liveAutoStop": 60,
+  "liveNewFiles": "ask",
+  "geoBase": "auto",
+  "geoBorders": true,
+  "playMode": "cursor",
+  "playSpeed": 1,
+  "windowSec": 10,
+  "timelineOpen": true
+ },
+ "transforms": {},
+ "journal": [],
+ "view": {
+  "ranges": {},
+  "cursor": {
+   "on": false,
+   "dual": false,
+   "t1": null,
+   "t2": null
+  }
+ }
+}

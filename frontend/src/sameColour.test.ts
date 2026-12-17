@@ -3,7 +3,7 @@
 // chosen by hand stays; FR4: the unit after a name does not count.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunInfo } from "./api";
-import { colorLines, keepsColour, nameColorMap, recordingLook, sameSignalKey } from "./store/selectors";
+import { colorLines, keepsColour, nameColorMap, recordingLook, sameSignalKey, styledSignal } from "./store/selectors";
 import { actions, initialWorkspace, LEGACY_TRACE_COLORS, newPlot, TRACE_COLORS, useApp, type Plot, type PlotSignal, type Workspace } from "./store";
 import { reset, run } from "./test/fixtures";
 import { lineLook } from "./desired";
@@ -51,6 +51,16 @@ describe("MR1: one recording - by the signal's name", () => {
     const p = ws.tabs[0].plots[0];
     colorLines(p, runs, ws);
     expect(p.signals.map((s) => s.color)).toEqual([LEGACY_TRACE_COLORS[2], LEGACY_TRACE_COLORS[3]]);
+  });
+  it("an old session's colour by hand is not its name's colour: the name's other lines keep theirs (BC1)", () => {
+    const ws = ws0();
+    ws.tabs[0].plots = [plot(line("sim/ATT.Roll", "#123456")), plot(line("sim/ATT.Roll", LEGACY_TRACE_COLORS[3]))];
+    expect(nameColorMap(ws, runs)).toEqual({ "ATT.Roll": LEGACY_TRACE_COLORS[3] });
+    const p = ws.tabs[0].plots[1];
+    p.signals.push(line("sim/ATT.Pitch", LEGACY_TRACE_COLORS[0]));
+    colorLines(p, runs, ws);
+    expect(p.signals[0].color).toBe(LEGACY_TRACE_COLORS[3]);
+    expect(ws.tabs[0].plots[0].signals[0].color).toBe("#123456");
   });
   it("a colour no automatic palette gives (an old session's, by hand) or colorSet stays", () => {
     expect(keepsColour(line("sim/ATT.Roll", "#123456"), runs)).toBe(true);
@@ -102,6 +112,23 @@ describe("MR2: two or more recordings - by the recording, a style by name", () =
     vi.advanceTimersByTime(10);
     expect(sigs()[0].color).toBe(useApp.getState().ws.nameColors?.["ATT.Roll"]);
     expect(sigs()[0].autoStyle).toBeUndefined();
+    vi.useRealTimers();
+  });
+  it("an old session's plot coloured by file (1.57) takes the rule without the notice; one in palette colours says so (BC1)", () => {
+    vi.useFakeTimers();
+    const old = [run("sim", ["ATT.Roll", "ATT.Pitch"], { format: "mat", tag: "A", color: "#3D8BFD" }),
+      run("flt", ["ATT.Roll [deg]"], { format: "bin", tag: "B", color: "#E5677A" })] as RunInfo[];
+    for (const [colours, notice] of [[["#3D8BFD", "#E5677A"], false], [[LEGACY_TRACE_COLORS[0], LEGACY_TRACE_COLORS[1]], true]] as const) {
+      useApp.setState({ toasts: [] });
+      const ws = ws0();
+      const p = plot(line("sim/ATT.Roll", colours[0]), line("flt/ATT.Roll [deg]", colours[1]));
+      ws.tabs[0].plots = [p];
+      p.signals.push(styledSignal("sim/ATT.Pitch", TRACE_COLORS[5]));            // a line added now
+      expect(colorLines(p, old, ws)).toBe(notice);
+      expect(p.signals.map((x) => x.color)).toEqual(["#3D8BFD", "#E5677A", "#3D8BFD"]);
+      vi.advanceTimersByTime(10);
+      expect(useApp.getState().toasts.some((t) => t.key === "mrc-rule")).toBe(notice);
+    }
     vi.useRealTimers();
   });
   it("a new plot made with two recordings (a template's) says nothing", () => {
