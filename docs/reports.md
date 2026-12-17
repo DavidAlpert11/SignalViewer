@@ -41,6 +41,13 @@ A plot goes on a line of its own. You do not have to type them: the **Insert** l
 plot where the cursor is (click, or drag it into the text), and a plot's ⋯ menu / a tab's right-click menu have
 **Add to report**. Typing `[[` offers the names (Tab takes the first).
 
+A plot comes out as the screen shows it (1.58): with two or more recordings open each line is named with its
+recording's tag and name (*Speed · B run_b.csv*, a joined recording's own name) in its colour and line style; a
+recording hidden with the eye is not drawn and the plot says so under it (*Not drawn: C run_c.csv - hidden with the
+eye*); *Highlight one recording* is drawn as in the app (the others thin and grey) and said; the conditions shown on
+the plot (*Find ▸* results, Investigate's, a gimbal lock) are shaded in their colour and named; a frequency response's
+gain and phase carry the app's note (trust them where the coherence is high) and no table of time statistics.
+
 ## Values: `{{ }}`
 
 Signals are written by name, as in formulas (`Roll`, `{Motor 3}`, `{flight_b.bin:Roll}` when two files have one).
@@ -52,6 +59,7 @@ Every value is computed on **every sample** - never on what a plot draws.
 | `{{ mean(Speed, 10, 60) }}` | over 10 - 60 s |
 | `{{ rms(Roll - DesRoll) }}` | of a formula (the same formulas as *Create signals*) |
 | `{{ mean(Speed, when="Cruise") }}` | only while a condition (Investigate) holds |
+| `{{ at(Roll, 12.5) }}` | the value at a time, as the cursor reads it (interpolated; a state: the value in force) (1.58) |
 | `{{ stretches("Gust") }}` / `{{ holds("Gust") }}` | how many times a condition held / for how many seconds |
 | `{{ peak = max(Roll) }}` then `{{ peak * 2 }}` | a variable (defined silently, used further on) |
 | `{{ max(Roll) :.2f }}` | a format after a colon: `.2f` two decimals, `.3g` three digits, `,d` thousands |
@@ -59,6 +67,23 @@ Every value is computed on **every sample** - never on what a plot draws.
 Without a format a value has about four significant digits. *Value…* in the Insert list writes one for you - a
 signal, a statistic, the whole recording / between the cursors / what the plot shows (written as numbers, so the
 report does not move with the cursors) and an optional condition.
+
+**The Inspector's numbers in the report (1.58).** The report button at the top of the Inspector's *Cursor values*
+(beside *Copy*, also Ctrl+K ▸ *Add these numbers to the report*) adds a table: with two cursors, each line's value at
+T1 and at T2, Δ, min, max, mean and RMS between them, with ΔT and 1/ΔT in its heading; with one cursor, the values
+there; with none, the statistics over the window shown. They are written as values (`at()`, `mean(Speed, 5, 20)`, a
+line's scale, offset and time offset as drawn) - the Inspector's numbers, computed again on every sample when the
+report is made, and still right when the report is made on another recording.
+
+**A delay in the report.** *Delay and correlation*'s message has **Add to report**: its sentence (*Speed · B
+run_b.csv follows Speed · A run_a.csv by 0.18 s (r = 0.93) - between 5 and 20 s*) in the report's language.
+
+***What changed?* in the report.** Its **Add to report** (beside *Delay*) writes the answer as it stands: the span and
+recording, the verdict's sentence and the signals shown with their first change, direction and how likely they matter.
+
+**Saving from anywhere.** Ctrl+K ▸ *Save the report as PDF* (*Word*, *HTML*) opens the report and saves it as its own
+buttons do; Help ▸ *How do I…?* answers "Send what I see as a PDF", "Add the numbers between the cursors to the
+report", "Make a report for three recordings" and "Put a delay in the report".
 
 
 ## Ready reports and ready-made parts (1.32)

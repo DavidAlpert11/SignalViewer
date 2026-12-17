@@ -51,6 +51,7 @@ S: Dict[str, Dict[str, Any]] = {
         "nav_plot": "{q} error of {o} against {ref}", "nav_axis": "{c} - {q} error [{u}] against {ref}", "nav_hl": "{o}: {q} error up to {max} {u} (at {t} s), 95 % within {p95} {u}",
         "nav_left": "Left out: {list}.",
         "none_st": "No state signals in the open files (a mode, phase or state - text values or a few whole-number levels).",
+        "none_st_levels": "No signal named like a mode, phase or state. Signals with a few whole-number levels: {names} - write [[states {first}]] for one of them.",
         "st_intro": "**{name}** - {n} stretches, {c} changes{dropped}.", "st_dropped": " ({n} shorter than {min} s not listed)",
         "st_head": ["#", "State", "From (s)", "To (s)", "Duration (s)", "Where"], "st_where": "alt {alt} m, {d} from start",
         "st_steady": "The same all the time: {list}.",
@@ -74,6 +75,7 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_head": ["Signal", "File", "Overall", "In its region", "Region (s)", "First diverged (s)", "Shape"],
         "diff_plot": "{name} - {a} – {b} s", "diff_cap": "{others} against {base}: {o} overall, {p} in this region.",
         "diff_where": "Where the files differ", "diff_where_cap": "Each signal's difference over time, as % of how much it moves.",
+        "diff_where_y": "difference [% of its span]",
         "diff_states": "**States that differ:**", "diff_params": "**Parameters that differ** ({n})",
         "diff_rest": "**All differences** ({n})", "diff_hl": "{name} differs from {base} mostly in {a} – {b} s ({p} in its region)",
         "diff_hl_region": "The files differ most in {a} – {b} s; first to diverge: {name} at {t} s",
@@ -334,6 +336,7 @@ S: Dict[str, Dict[str, Any]] = {
         "nav_plot": "שגיאת {q} של {o} מול {ref}", "nav_axis": "{c} - שגיאת {q} [{u}] מול {ref}", "nav_hl": "{o}: שגיאת {q} עד {max} {u} (בזמן {t} ש'), 95 % בתוך {p95} {u}",
         "nav_left": "לא הושוו: {list}.",
         "none_st": "אין בקבצים הפתוחים סיגנלי מצב (מוד, שלב או מצב - ערכי טקסט או כמה רמות שלמות).",
+        "none_st_levels": "אין סיגנל ששמו כמו מוד, שלב או מצב. סיגנלים עם כמה רמות שלמות: {names} - כתבו [[states {first}]] לאחד מהם.",
         "st_intro": "**{name}** - {n} קטעים, {c} מעברים{dropped}.", "st_dropped": " ({n} קצרים מ-{min} ש' לא ברשימה)",
         "st_head": ["#", "מצב", "מ- (ש')", "עד (ש')", "משך (ש')", "איפה"], "st_where": "גובה {alt} מ', {d} מנקודת ההתחלה",
         "st_steady": "ללא שינוי כל הזמן: {list}.",
@@ -356,6 +359,7 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_head": ["סיגנל", "קובץ", "כולל", "באזור שלו", "אזור (ש')", "סטה לראשונה (ש')", "צורה"],
         "diff_plot": "{name} - {a} – {b} ש'", "diff_cap": "{others} מול {base}: {o} כולל, {p} באזור הזה.",
         "diff_where": "איפה הקבצים שונים", "diff_where_cap": "ההפרש של כל סיגנל לאורך הזמן, באחוזים מכמה שהוא זז.",
+        "diff_where_y": "הפרש [% מהטווח שלו]",
         "diff_states": "**מצבים שונים:**", "diff_params": "**פרמטרים שונים** ({n})",
         "diff_rest": "**כל ההבדלים** ({n})", "diff_hl": "{name} שונה מ-{base} בעיקר ב-{a} – {b} ש' ({p} באזור שלו)",
         "diff_hl_region": "הקבצים שונים בעיקר ב-{a} – {b} ש'; הראשון שסטה: {name} בזמן {t} ש'",
@@ -865,12 +869,35 @@ def short_names(names: Sequence[str]) -> List[str]:
     return out if len(set(out)) == len(out) and all(out) else base
 
 
+def run_tag(store, rid: str) -> str:
+    """The recording's tag as the app shows it (A, B... or the user's; a joined recording's own), "" when it has none."""
+    r = recording_of(store, rid + "/")
+    try:
+        return str(store.mark(r[0]).get("tag") or "") if r else ""
+    except Exception:           # a store without marks (a test's stand-in)
+        return ""
+
+
+def tagged_names(store, rids: Sequence[str]) -> List[str]:
+    """Several recordings' labels as the app's legend says them: the tag and the compact name ("A X8-A_2026-09-02");
+    a compact name that is only the tag again ("run_a" -> "a" beside A) gives way to the whole name ("A run_a")."""
+    names = [_name(store, r) for r in rids]
+    out = []
+    for rid, nm, sh in zip(rids, names, short_names(names)):
+        tag = run_tag(store, rid)
+        if tag and sh.lower() == tag.lower():
+            sh = re.sub(r"\.[A-Za-z0-9]{1,8}$", "", nm)
+        out.append("%s %s" % (tag, sh) if tag and sh != tag else sh)
+    return out
+
+
 def run_label(store, sid: str, rids: Sequence[str]) -> str:
-    """A line of the signal a plot is titled with: only the run (compact) - the signal is the plot's title."""
+    """A line of the signal a plot is titled with: only the run (its tag and compact name) - the signal is the plot's
+    title."""
     rid = sid.partition("/")[0]
     if len(rids) < 2 or rid not in rids:
         return sid.partition("/")[2]
-    return short_names([_name(store, r) for r in rids])[list(rids).index(rid)]
+    return tagged_names(store, rids)[list(rids).index(rid)]
 
 
 def _label(store, sid: str, rids: Sequence[str]) -> str:

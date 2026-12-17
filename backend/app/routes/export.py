@@ -152,7 +152,12 @@ async def make_report(req: ReportRequest):
         # O3: built into a temporary file that replaces the old report only when complete (the HTML was
         # opened - emptied - before it was built, so a failed build left an empty report)
         with atomic_path(path) as tmp:
-            if req.format == "html":
+            if req.text is not None:        # RE1: the report the user wrote (as the job makes it) - was an empty page here
+                from app.reportdoc import build_doc
+                page = build_doc(store, body, req.format, tmp)
+                if page is not None:
+                    _write_text(tmp, page)
+            elif req.format == "html":
                 _write_text(tmp, reports.build_html(store, body))
             elif req.format == "pdf":
                 report_office.build_pdf(store, body, tmp)

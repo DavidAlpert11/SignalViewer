@@ -302,3 +302,44 @@ def test_rp8_no_slide_goes_past_its_edge(pg, tmp_path):
     pg.goto("file://" + made[0])                       # the flight's table of states / numbers: cut, and said
     pg.wait_for_function("window.__deck && window.__deck.count > 5")
     assert pg.evaluate("[...document.querySelectorAll('tr.cut td')].some(td => /\\d+ more/.test(td.textContent))")
+
+
+def test_rp158_three_recordings_reach_the_report_as_on_the_screen(pg):
+    """RP (1.58): with three recordings, a line is named with its recording's tag; a recording hidden with the eye is
+    said under the plot (not silently missing) and a highlighted one drawn as on the screen; the Inspector's button
+    puts the numbers between the cursors into the report as values computed on every sample (the Inspector's own
+    numbers); Delay and correlation's *Add to report* writes its sentence; Ctrl+K finds "Save the report as PDF"."""
+    open_files(pg, "run_a.csv", "run_b.csv", "run_c.csv")
+    for k in range(3):
+        sig(pg, "Speed", k).click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 3")
+    pg.evaluate("() => window.__sv.state().commit(ws => { ws.tabs[0].name = 'Drive'; return ws; })")
+    runs = S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => r.id)")
+    pid = S(pg, "s.ws.tabs[0].plots[0].id")
+    pg.evaluate("([c, b, p]) => window.__sv.setState({ hiddenRecs: [c], highlightRec: { [p]: b }, inspectorOpen: true,"
+                " cursor: { on: true, dual: true, t1: 5, t2: 20 } })", [runs[2], runs[1], pid])
+    pg.wait_for_function("Object.keys(window.__sv.state().cvals).length >= 2 && Object.values(window.__sv.state().cvals).every(v => v[1] !== null)")
+    cv = S(pg, f"s.cvals['{runs[1]}/Speed']")
+    pg.locator(".ana-report-cursor").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('**Between the cursors** - Drive')")
+    # Delay and correlation of A and B, then its message's Add to report
+    pg.locator(".plot .chip").nth(0).click()
+    pg.locator(".plot .chip").nth(1).click(modifiers=["Control"])
+    pg.locator(".plot .chip").nth(1).click(button="right")
+    menu_item(pg, "Delay and correlation")
+    pg.locator(".toast button", has_text="Add to report").click()
+    pg.wait_for_function("/move together|follows|leads/.test(window.__sv.state().ws.report?.doc?.text || '')")
+    text = S(pg, "s.ws.report.doc.text")
+    assert "between 5 and 20 s" in text and "Speed · B run_b.csv" in text
+    pg.locator(".areas button[data-area=report]").click()
+    pg.wait_for_selector(".rd .rd-text")
+    write(pg, "# Three\n\n[[Drive]]\n\n" + text[text.index("**Between the cursors**"):])
+    # B's value at T1 / T2 and Δ as the Inspector reads them; the hidden C said; the tags in the legend
+    preview_has(pg, f">{format_value(cv[0])}<", f">{format_value(cv[1])}<", "Not drawn: C run_c.csv - hidden with the eye",
+                "B run_b.csv highlighted", "Speed · A run_a.csv", "1/ΔT = 0.06667 Hz")
+    assert "class=\"field-err" not in S(pg, "s.reportPreviewHtml")
+    # Ctrl+K: the report's saves are found by what a user types
+    pg.keyboard.press("Control+k")
+    pg.keyboard.type("send pdf")
+    pg.wait_for_selector(".cmdk [data-cmd=rdpdf], .palette [data-cmd=rdpdf], [data-cmd=rdpdf]")
+    pg.keyboard.press("Escape")

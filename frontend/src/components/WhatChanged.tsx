@@ -6,7 +6,8 @@ import { actions, activeTab, colorLines, fileLabel, newPlotSignal, rangeKey, sig
 import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { record } from "../investigation";
-import { translate, type Lang } from "../i18n";
+import { translate, type Lang, type TKey } from "../i18n";
+import { addTextToReport, metaOf } from "../reportDoc";
 import { listRecordings, recordingOf, signalInRecording, type Recording } from "../recordings";
 import { joinCandidates, joinOffered, type JoinSet } from "../recGroups";
 
@@ -425,12 +426,30 @@ export default function WhatChanged() {
             <button className="btn primary sm wc-stack" disabled={!shown.length} onClick={() => stacked()}>
               {picked.length ? t("wcStackPicked", { n: picked.length }) : t("wcStackTop")}</button>
             <button className="btn outline sm wc-lag" disabled={picked.length !== 2} onClick={runLag}>{t("wcLag")}</button>
+            {/* RP (1.58): the answer as it stands (the rows shown, in their order) into the report */}
+            <button className="btn outline sm wc-report" disabled={!shown.length} onClick={() => addTextToReport(changedText(runs, shown, changed.length, span, rec))}>{t("rdAddResult")}</button>
           </div>
           {lag && <LagBox r={lag} names={[signalName(runs, lag.a), signalName(runs, lag.b)]} onAlign={showAligned} />}
         </>
       )}
     </section>
   );
+}
+
+/** RP (1.58): What changed?'s answer as a piece of the report, in the report's language - the span and recording, the
+ *  sentence of its verdict card, and the signals shown (at most 20, in the list's order) with their first change. */
+function changedText(runs: RunInfo[], shown: FirstChange[], n: number, span: { a: number; b: number }, rec?: Recording): string {
+  const st = useApp.getState();
+  const L = metaOf(st.ws, st.lang).lang;
+  const tr = ((k: TKey, p?: Record<string, string | number>) => translate(L, k, p)) as ReturnType<typeof useT>;
+  const { timed, label } = onsetLabels(runs, shown);
+  const rel = (v: number) => (v - span.a >= 0 ? "+" : "") + fmtNum(v - span.a, L, 3);
+  const head = `**${tr("wcTitle")}** - ${tr("wcSpanShort", { a: fmtNum(span.a, L, 6), b: fmtNum(span.b, L, 6) })}${rec ? ` · ${recName(rec)}` : ""}`;
+  const rows = timed.slice(0, 20).map((x) => `| ${label(x).replace(/\|/g, "/")} | ${rel(x.t!)} | ${tr(x.up ? "wcUp" : "wcDown")} | ${x.score === undefined ? "—" : Math.round(x.score * 100)} |`);
+  const cols = [tr("rdColSignal"), tr("rdWcFirst"), tr("rdWcDir"), tr("rdWcScore")];
+  const more = timed.length > rows.length ? `\n\n*${tr("rdWcMore", { n: timed.length - rows.length })}*` : "";
+  return [head, onsetSummary(tr, L, runs, shown, span, n) ?? "", rows.length ? `| ${cols.join(" | ")} |\n|${cols.map(() => "---").join("|")}|\n${rows.join("\n")}${more}` : ""]
+    .filter(Boolean).join("\n\n");
 }
 
 /** A recording as the lists name it (its tag first, as on the legend), and in short (the tag alone when it has one). */

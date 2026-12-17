@@ -403,3 +403,15 @@ def test_two_files_of_one_flight_are_offered_to_join_then_one_ranking(pg):
     assert names[0] == "Wind" and "Roll" in names and names.index("Motor3") < names.index("Roll")
     assert len(names) == len(set(names))                                               # one ranking, each signal once
     assert all(k.startswith(gid + "/") for k in S(pg, "Object.keys(s.changeMarks || {})"))
+
+
+def test_rp158_the_answer_goes_into_the_report(pg):
+    """RP (1.58): What changed?'s answer - its span, its verdict sentence and the rows shown with their first change -
+    into the report as a piece of text (it had no way there)."""
+    _around_first_error(pg)
+    first = pg.locator(".wc-row .wc-name").first.inner_text().strip()
+    pg.locator(".wc-report").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('**What changed?** - 38.46 – 39.24 s')")
+    text = S(pg, "s.ws.report.doc.text")
+    assert "signals changed. The first:" in text and "| Signal | First change (s from the span's start) |" in text
+    assert f"| {first} | " in text

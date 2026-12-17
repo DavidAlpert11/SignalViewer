@@ -1,3 +1,4 @@
+import { addCursorNumbersToReport } from "../reportDoc";
 import { countRender } from "../perf";
 import { tagStyle } from "../tagInk";
 import type { RunInfo } from "../api";
@@ -326,6 +327,8 @@ export default function Inspector() {
             <button className={scope === "all" ? "on" : ""} onClick={() => useApp.setState({ inspectorScope: "all" })}>{t("allPlots")}</button>
           </span>
           <button className="iconbtn sm ana-copy-cursor" title={t("anaCopyCursor")} aria-label={t("anaCopyCursor")} disabled={!cursor.on} onClick={copyCursor}><Icon.Copy /></button>
+          {/* RP (1.58): the numbers shown here as a table of the report (values computed again on every sample) */}
+          <button className="iconbtn sm ana-report-cursor" title={`${t("rdAddCursor")} - ${t("rdAddCursorHint")}`} aria-label={t("rdAddCursor")} disabled={!rows.length} onClick={addCursorNumbersToReport}><Icon.Report /></button>
         </h3>
         {!cursor.on ? <p className="hint">{t("cursorOff")}</p> : (
           <>

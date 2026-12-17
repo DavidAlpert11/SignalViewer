@@ -26,6 +26,7 @@ export const WHATS_NEW: WhatsNew[] = [
     { key: "wn_158_16", cmd: "line-samefrom" }, { key: "wn_158_15", cmd: "link-tabs" },
     { key: "wn_158_7" }, { key: "wn_158_8" }, { key: "wn_158_21", cmd: "plot-copyimg" },
     { key: "wn_158_22", cmd: "sel-group" }, { key: "wn_158_23", cmd: "sel-ops" }, { key: "wn_158_6" },
+    { key: "wn_158_40", cmd: "rdcursor" }, { key: "wn_158_41", cmd: "rdpdf" },
   ] },
   { version: "1.57.0", items: [
     { key: "wn_157_1", cmd: "mrj-join" }, { key: "wn_157_2", cmd: "report" }, { key: "wn_157_3" }, { key: "wn_157_4" },

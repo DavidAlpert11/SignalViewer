@@ -60,7 +60,8 @@ coloured: *Colours* in section 4).
 **Who is A:** drag a recording's row in the file list by its grip onto another row, or *Move up* / *Move down* in
 its menu - the order changes and the tags and colours follow it (a tag or colour you set by hand stays; one Undo).
 **The eye** on a recording's row hides it everywhere: its lines are not drawn in any plot or strip, nor in reports
-and saved pictures, its chips are dimmed and the row says *hidden* (only on screen, not saved; also Ctrl+K).
+and saved pictures (a report's plot says under it which recording was hidden), its chips are dimmed and the row says
+*hidden* (only on screen, not saved; also Ctrl+K).
 
 ### One flight in several files { #one-flight-in-several-files }
 
@@ -621,7 +622,9 @@ in the Inspector's **ƒ Changes and made signals** section.
   this report* makes a team's template sign its reports ([details](reports.md#the-reports-signature-logo-organisation-author)).
 - **Report** (left): since 1.31 a report you write, like Markdown, in place of the plots – `[[tab.plot]]` puts a
   plot or a whole tab in, `{{ max(Roll) }}` a value computed on every sample, with a live preview beside it
-  (see [Writing a report](reports.md); the editor has its own Ctrl+Z, Ctrl+/ comments and line keys) – saved as interactive HTML, PDF or Word. Every report opens with **The process in brief**: the data, what was
+  (see [Writing a report](reports.md); the editor has its own Ctrl+Z, Ctrl+/ comments and line keys) – saved as interactive HTML, PDF or Word
+  (also Ctrl+K ▸ *Save the report as PDF*). The Inspector's report button adds its numbers - between the cursors, at
+  the cursor or over the window shown - as a table, and *Delay and correlation*'s message has *Add to report* (1.58). Every report opens with **The process in brief**: the data, what was
   checked (the log's own check, Compare's verdict, the investigation), what it shows and the conclusion –
   write the conclusion under *Summary*. **The HTML report is one live page**: a time bar at the bottom moves every
   plot's cursor, the map and the 3D view together, with Play and the log's marks, while each plot keeps its
