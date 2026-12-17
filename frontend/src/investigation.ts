@@ -4,6 +4,9 @@ import { api } from "./api";
 import { translate, type TKey } from "./i18n";
 import { activeTab, onTimeAxis, fileLabel, rangeKey, uid, useApp, type FindingStatus, type JournalStep, type SavedView, type StepKind, type CursorState, type Workspace } from "./store";
 import { forgetPlotsBeside } from "./components/rail";
+import type { AppState } from "./store";
+import type { RunInfo } from "./api";
+import { canPart, type PartedCase } from "./parted";
 
 /** What is on screen now (to bring it back later). */
 function captureView(): SavedView {
@@ -20,14 +23,40 @@ export function restoreView(v: SavedView) {
     cursor: { ...st.cursor, on: v.t1 !== null, dual: v.t2 !== null, t1: v.t1, t2: v.t2, active: 1 } });
 }
 
+type Earlier = AppState["wcEarlier"][number];
+const sameSettings = (p: PartedCase, q: PartedCase) => JSON.stringify(p.settings) === JSON.stringify(q.settings);
+/** The answer shown now goes to the earlier ones (first, once) when another one takes its place. */
+function earlierWith(shown: Earlier | null, next: Earlier): Earlier[] {
+  const st = useApp.getState();
+  const is = (x: Earlier, y: Earlier) => (x.parted ? !!y.parted && sameSettings(x.parted, y.parted) : !y.parted && x.a === y.a && x.b === y.b);
+  return [...(shown && !is(shown, next) ? [shown] : []), ...st.wcEarlier.filter((x) => !is(x, next) && !(shown && is(x, shown)))].slice(0, 12);
+}
+const shownNow = (): Earlier | null => { const st = useApp.getState(); return st.parted ? { parted: st.parted } : st.whatChanged; };
+
 /** "What changed?" around a span: the one shown before it goes to the earlier ones (kept, opened again with a click). */
 export function openWhatChanged(span: { a: number; b: number }) {
-  const st = useApp.getState();
-  const same = (x: { a: number; b: number }) => x.a === span.a && x.b === span.b;
-  const cur = st.whatChanged;
-  const earlier = [...(cur && !same(cur) ? [cur] : []), ...st.wcEarlier.filter((x) => !same(x) && !(cur && x.a === cur.a && x.b === cur.b))].slice(0, 12);
+  const earlier = earlierWith(shownNow(), span);
   forgetPlotsBeside("investigate");          // a new answer to read: on the whole stage again (rail.ts)
-  useApp.setState({ panel: "investigate", whatChanged: span, wcEarlier: earlier });
+  useApp.setState({ panel: "investigate", whatChanged: span, parted: null, wcEarlier: earlier });
+}
+
+/** IV5: What changed's mode *where two runs parted*, with these settings (parted.ts; compareRuns.ts opens it with its
+ *  defaults or with A and B named); the answer shown before goes to the earlier ones. */
+export function openParted(c: PartedCase) {
+  const earlier = earlierWith(shownNow(), { parted: c });
+  forgetPlotsBeside("investigate");
+  useApp.setState({ panel: "investigate", parted: c, whatChanged: null, changeMarks: null, wcEarlier: earlier });
+}
+
+/** IV5: the head's one *What changed?* (CLAUDE.md: a control in one place) opens What changed, whose two modes are
+ *  chosen inside it: the span between the cursors when there is a new one, else where two runs parted when two runs are
+ *  open and it is not shown; greyed only when neither can run - with what to do first. */
+export function askReady(s: Parameters<typeof whatChangedReady>[0] & { parted: PartedCase | null; runs: RunInfo[] }):
+  { span: { a: number; b: number } } | { parted: true } | { why: TKey } {
+  const r = whatChangedReady(s);
+  if ("span" in r || r.why === "wcWhyShown" || r.why === "wcWhyNoFiles") return r;
+  if (s.parted) return { why: "pvWhyShown" };
+  return canPart(s.runs) ? { parted: true } : r;
 }
 
 /** IV2: the Investigate panel's one *What changed?* - the span between the two cursors, or why it cannot run (what to

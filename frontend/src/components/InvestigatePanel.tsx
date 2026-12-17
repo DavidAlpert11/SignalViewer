@@ -5,7 +5,11 @@ import { Icon } from "../icons";
 import { openMenu } from "./Overlays";
 import ExprInput, { type SigOption } from "./ExprInput";
 import WhatChanged from "./WhatChanged";
-import { openWhatChanged, record, restoreView, whatChangedReady } from "../investigation";
+import WhereParted from "./WhereParted";
+import { askReady, openParted, openWhatChanged, record, restoreView } from "../investigation";
+import { openWhereTheyParted } from "../compareRuns";
+import { analysisTargets, targetShort } from "../recordings";
+import { targetOf, type PartedCase } from "../parted";
 import { combineConditions, condSignals, deleteCondition, evaluateOne, intervalsByRun, overlayInNewTab, saveCondition, stepOccurrence, updateCondition, usedBy } from "../conditions";
 import { api } from "../api";
 import { myConditionsMenu, saveToMine } from "../myConditions";
@@ -24,12 +28,15 @@ export default function InvestigatePanel() {
   const lang = useApp((s) => s.lang);
   const files = runs.filter((r) => r.format !== "derived");
   const whatChanged = useApp((s) => s.whatChanged);
+  const parted = useApp((s) => s.parted);
   const earlier = useApp((s) => s.wcEarlier);
   // IV2: one What changed?, always in the head - the span between the cursors (the one shown goes to the earlier ones),
-  // or greyed with what to do first
+  // or greyed with what to do first. IV5: it opens What changed, whose two modes are chosen inside (WcModes): the span
+  // when there is a new one, else where two runs parted (two runs open, no cursors needed); greyed only when neither
   const cursor = useApp((s) => s.cursor);
   const ws = useApp((s) => s.ws);
-  const ready = whatChangedReady({ cursor, whatChanged, ws, runs });
+  const ready = askReady({ cursor, whatChanged, ws, runs, parted });
+  const shown = !!whatChanged || !!parted;
 
   const count = (id: string) => {
     const r = results[id] ?? {};
@@ -57,25 +64,30 @@ export default function InvestigatePanel() {
   // one frame places them beside the plots or as a page (shell/PanelFrame.tsx)
   const why = "why" in ready ? t(ready.why) : "";
   const ask = (
-    <button className={`btn ${"span" in ready && !whatChanged ? "primary" : "outline"} sm inv-wc`} aria-disabled={!!why || undefined}
-      data-why={"why" in ready ? ready.why : ""} aria-describedby={why && !whatChanged ? "inv-wc-why" : undefined}
-      title={"span" in ready ? t("wcAskHint", { a: fmtNum(ready.span.a, lang, 6), b: fmtNum(ready.span.b, lang, 6) }) : why}
-      onClick={() => ("span" in ready ? openWhatChanged(ready.span) : useApp.getState().toast({ kind: "info", key: "inv-wc-why", text: why }))}>
+    <button className={`btn ${!("why" in ready) && !shown ? "primary" : "outline"} sm inv-wc`} aria-disabled={!!why || undefined}
+      data-why={"why" in ready ? ready.why : ""} data-mode={"span" in ready ? "span" : "parted" in ready ? "parted" : ""}
+      aria-describedby={why && !shown ? "inv-wc-why" : undefined}
+      title={"span" in ready ? t("wcAskHint", { a: fmtNum(ready.span.a, lang, 6), b: fmtNum(ready.span.b, lang, 6) }) : "parted" in ready ? t("pvModeParted") : why}
+      onClick={() => ("span" in ready ? openWhatChanged(ready.span) : "parted" in ready ? openWhereTheyParted()
+        : useApp.getState().toast({ kind: "info", key: "inv-wc-why", text: why }))}>
       {t("wcAsk")}</button>
   );
   const main = <>
     {whatChanged && <WhatChanged key={`${whatChanged.a}|${whatChanged.b}`} />}
+    {parted && <WhereParted />}
     {/* how to start: what to do first, in words, while no answer is shown */}
-    {!whatChanged && why && <p className="hint inv-wc-why" id="inv-wc-why">{why}</p>}
+    {!shown && why && <p className="hint inv-wc-why" id="inv-wc-why">{why}</p>}
   </>;
   const index = <>
     {earlier.length > 0 && (
       <div className="wc-earlier" role="group" aria-label={t("wcEarlier")}>
         <span className="wc-earlier-label">{t("wcEarlier")}</span>
         {earlier.map((x) => (
-          <span key={`${x.a}|${x.b}`} className="wc-earlier-row">
-            <button className="wc-earlier-open" title={t("wcEarlierOpen")} onClick={() => openWhatChanged(x)}>
-              <bdi>{t("wcSpanShort", { a: fmtNum(x.a, lang, 6), b: fmtNum(x.b, lang, 6) })}</bdi></button>
+          <span key={x.parted ? JSON.stringify(x.parted.settings) : `${x.a}|${x.b}`} className={`wc-earlier-row${x.parted ? " parted" : ""}`}>
+            {x.parted
+              ? <button className="wc-earlier-open" title={t("pvEarlierOpen")} onClick={() => openParted(x.parted)}><bdi>{partedLabel(t, runs, x.parted)}</bdi></button>
+              : <button className="wc-earlier-open" title={t("wcEarlierOpen")} onClick={() => openWhatChanged(x)}>
+              <bdi>{t("wcSpanShort", { a: fmtNum(x.a, lang, 6), b: fmtNum(x.b, lang, 6) })}</bdi></button>}
             <button className="wc-earlier-del" aria-label={t("wcEarlierRemove")} title={t("wcEarlierRemove")}
               onClick={() => useApp.setState({ wcEarlier: useApp.getState().wcEarlier.filter((y) => y !== x) })}><Icon.X /></button>
           </span>
@@ -122,6 +134,13 @@ export default function InvestigatePanel() {
     <Journal />
   </>;
   return <PanelFrame id="investigate" title={t("investigate")} className="investigate" bodyClass="inv-body" actions={ask} main={main} index={index} />;
+}
+
+/** IV5: an earlier *where they parted* as the list names it - its two runs (their tags), as they are open now. */
+function partedLabel(t: ReturnType<typeof useT>, runs: Parameters<typeof analysisTargets>[0], c: PartedCase): string {
+  const targets = analysisTargets(runs);
+  const nm = (ids: string[]) => { const x = targetOf(targets, ids); return x ? targetShort(x) : ids[0]; };
+  return t("pvEarlier", { a: nm(c.settings.a), b: nm(c.settings.b) });
 }
 
 /** The editor of one condition (or a new one): what it says, its options, and - while it is being

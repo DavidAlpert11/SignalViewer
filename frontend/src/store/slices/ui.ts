@@ -7,6 +7,7 @@ import type { CondResult, MenuItem, PanelId, PickerRequest, Toast } from "../typ
 import type { AppState } from "../state";
 import { inspectorPref } from "../inspector";
 import { DEFAULT_AREA, type AreaId } from "../../areas";
+import type { PartedCase } from "../../parted";
 
 /** UPp: the version the server wrote into the page (<meta name="sv-version">, backend splash.stamp) - the top row's chip
  *  is there at the first render at its final size; "" (the dev server) until the updates state comes. */
@@ -136,8 +137,12 @@ export interface UiSlice {
   /** Investigation step 4: "What changed?" around this span (the panel shows it), and the first-change
    *  moments drawn as dashed lines on the plots (signal id -> time). */
   whatChanged: { a: number; b: number } | null;
-  /** owner, 2026-11-23: the spans asked about before the one shown - opened again or removed one by one */
-  wcEarlier: { a: number; b: number }[];
+  /** IV5: What changed's mode *where two runs parted* is shown (its settings and last answer's summary - one plain
+   *  object, parted.ts); null: not. Shown in place of the span's answer: the two never at once. */
+  parted: PartedCase | null;
+  /** owner, 2026-11-23: the spans asked about before the one shown - opened again or removed one by one; IV5: and the
+   *  runs compared in *where they parted* */
+  wcEarlier: ({ a: number; b: number; parted?: undefined } | { a?: undefined; b?: undefined; parted: PartedCase })[];
   /** IV2: the *Compare with* the user chose on purpose while What changed is open (kept for the next span); null = none
    *  chosen, so a new span starts without one. Forgotten when What changed closes. */
   wcKeep: { cmp: string; align: "start" | "aligned" | "state" | null; state: string } | null;
@@ -355,6 +360,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   condFocus: null,
   condEdit: null,
   whatChanged: null,
+  parted: null,
   wcEarlier: [],
   wcKeep: null,
   changeMarks: null,

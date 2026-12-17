@@ -27,7 +27,7 @@ interface PanelDef {
 }
 
 /** what decides whether a panel is on the whole stage */
-type FullState = Pick<AppState, "panelFull" | "whatChanged">;
+type FullState = Pick<AppState, "panelFull" | "whatChanged" | "parted">;
 
 export const RAIL: PanelDef[] = [
   { id: "data", icon: "Data", key: "data", short: "railData", width: ["side", 280], place: "side" },
@@ -36,7 +36,7 @@ export const RAIL: PanelDef[] = [
   // investigation step 2: named conditions. Wider (review 2026-11-13: What changed at 280 px read as a column of
   // wrapped words); owner, 2026-11-23: room like the Report's - What changed is read on the whole stage, the cursors
   // are placed with the panel beside the plots
-  { id: "investigate", icon: "Search", key: "investigate", short: "railInvestigate", width: ["investigate", 380], place: "side", full: (s) => !!s.whatChanged },
+  { id: "investigate", icon: "Search", key: "investigate", short: "railInvestigate", width: ["investigate", 380], place: "side", full: (s) => !!s.whatChanged || !!s.parted },
   // MSG3: byte streams, links, structures. MSG9: the bytes, the values and the structure form side by side
   { id: "messages", icon: "Messages", key: "msgPanel", short: "railMessages", width: ["messages", 520], place: "side", full: true },
   // RE1: the report in place of the plots - opened from the top row's Report (TR5: for every area, not a Recordings tool)

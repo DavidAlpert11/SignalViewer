@@ -1,0 +1,212 @@
+"""IV5: Where did the runs part - What changed's second mode, on the example pair (examples/param_change: one pump model
+run twice, only the motor's torque constant kt changed) and on a needle (one short spike of difference in a long run).
+
+    python -m pytest tests/e2e/test_where_parted.py -q
+"""
+import os
+import shutil
+
+import numpy as np
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from test_features import S, env, open_files, pg, settled  # noqa: E402,F401
+
+PAIR = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "param_change")
+FILES = ("pump_kt050.csv", "pump_kt055.csv")
+ORDER = ["motor.torque [N*m]", "shaft.speed [rad/s]", "pump.flow [l/min]", "line.pressure [bar]", "tank.level [m]"]
+SHOTS = "/tmp/iv5s"
+
+
+@pytest.fixture(autouse=True)
+def _pair(pg):
+    for f in FILES:
+        dst = os.path.join(pg.env["data"], f)
+        if not os.path.exists(dst):
+            shutil.copy(os.path.join(PAIR, f), dst)
+    yield
+
+
+def _answered(pg, timeout=60000):
+    """The answer is in for the settings on screen: nothing asked, nothing loading, a count shown."""
+    pg.wait_for_function("""(() => { const s = document.querySelector('.pv-section');
+      return s && s.dataset.busy === '0' && s.dataset.n !== '' && window.__sv.state().busy === 0; })()""", timeout=timeout)
+
+
+def _names(pg):
+    return [x.strip() for x in pg.locator(".pv-row .pv-name").all_inner_texts()]
+
+
+def _open_pair(pg):
+    open_files(pg, *FILES)
+    pg.evaluate("window.__sv.setState({ panel: 'investigate', panelChosen: true, cursor: { ...window.__sv.state().cursor, on: false, dual: false, t1: null, t2: null } })")
+    pg.wait_for_selector(".investigate .inv-wc[data-mode='parted']")
+    assert pg.get_attribute(".investigate .inv-wc", "aria-disabled") is None     # no cursors, still one click
+    pg.click(".investigate .inv-wc")
+    pg.wait_for_selector(".pv-section")
+    _answered(pg)
+
+
+def test_the_example_pair_parts_in_the_models_order_with_no_cursors(pg):
+    _open_pair(pg)
+    a, b = S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => r.id)")
+    assert S(pg, "s.parted.settings.a") == [a] and S(pg, "s.parted.settings.b") == [b]      # A the first, B the second
+    assert S(pg, "s.parted.settings.range") == "whole" and S(pg, "s.cursor.on") is False
+    assert _names(pg) == ORDER                                                     # torque first, the model's order
+    assert pg.locator(".pv-row").first.get_attribute("data-t") == "3"
+    # what differs in the inputs, above the ranking
+    row = pg.locator(".pv-const tr[data-name='param.kt [N*m/A]']")
+    assert row.count() == 1 and "0.05" in row.inner_text() and "0.055" in row.inner_text()
+    assert pg.locator(".pv-inputs").evaluate("(el) => !!(el.compareDocumentPosition(document.querySelector('.pv-rank')) & Node.DOCUMENT_POSITION_FOLLOWING)")
+    # the caveat; the words of a row; ties shown as blocks
+    assert "candidate, not a cause" in pg.inner_text(".pv-caveat")
+    speed = pg.locator(".pv-row[data-name='shaft.speed [rad/s]']")
+    assert "about" in speed.locator(".pv-when").inner_text() and "its noise" in speed.locator(".pv-from").inner_text()
+    follows = speed.locator(".pv-follows").inner_text().replace("\u2068", "").replace("\u2069", "")
+    assert "follows motor.torque [N*m] (same shape" in follows and "behind" in follows               # a shape's lag, not a gap
+    assert "precision" in pg.locator(".pv-row").first.locator(".pv-from").inner_text()
+    assert pg.locator(".pv-tie").count() >= 1
+    # the heat map: a row per ranked signal in the ranking's order, one column per device pixel drawn
+    cv = pg.locator(".pv-canvas")
+    pg.wait_for_function("document.querySelector('.pv-canvas')?.dataset.drawn === '1'")
+    assert cv.get_attribute("data-names").split("|") == ORDER
+    assert int(cv.get_attribute("data-cols")) == pg.evaluate("Math.round(document.querySelector('.pv-canvas').getBoundingClientRect().width * devicePixelRatio)")
+    assert pg.locator(".pv-same summary").inner_text().startswith("The same (2)")
+    # the journal and the Ctrl+K entry
+    assert any("Where" in j and "parted" in j for j in S(pg, "s.journal.map(j => j.text)"))
+    os.makedirs(SHOTS, exist_ok=True)
+    pg.screenshot(path=f"{SHOTS}/parted_en_light.png", full_page=True)
+
+
+def test_span_and_event_ranges(pg):
+    _open_pair(pg)
+    # between the cursors: everything had parted before 10 s - listed as already different, none ranked
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 10, t2: 30, active: 1 } })")
+    pg.select_option(".pv-range", "span")
+    pg.wait_for_function("window.__sv.state().parted.settings.t0 === 10")
+    _answered(pg)
+    assert pg.locator(".pv-row").count() == 0
+    assert [x.get_attribute("data-name") for x in pg.locator(".pv-already li").all()] == ORDER
+    # up to a marked moment: cursor 1 at 5 s - three had parted by then
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: false, t1: 5, t2: null, active: 1 } })")
+    pg.select_option(".pv-range", "event")
+    pg.click(".pv-event-cursor")
+    pg.wait_for_function("window.__sv.state().parted.settings.event === 5")
+    _answered(pg)
+    assert _names(pg) == ORDER[:3]
+    assert "at the moment" in pg.locator(".pv-row").first.locator(".pv-size").inner_text()
+    # a click on the heat map marks another moment
+    box = pg.locator(".pv-canvas").bounding_box()
+    pg.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + 3)            # the middle of 0..5 s
+    pg.wait_for_function("Math.abs(window.__sv.state().parted.settings.event - 2.5) < 0.1")
+    _answered(pg)
+    assert _names(pg) == []                                                # nothing had parted by 2.5 s
+
+
+def test_sensitivity_changes_the_count(pg):
+    _open_pair(pg)
+    assert pg.get_attribute(".pv-count", "data-n") == "5"
+    pg.fill(".pv-floor", "10")                                             # ignore differences under 10 % of the range
+    pg.wait_for_function("window.__sv.state().parted.settings.floor === 0.1")
+    _answered(pg)
+    assert pg.get_attribute(".pv-count", "data-n") == "2"
+    assert "your setting" in pg.locator(".pv-row").first.locator(".pv-from").inner_text()
+    pg.fill(".pv-floor", "")                                               # off again
+    pg.wait_for_function("window.__sv.state().parted.settings.floor === 0")
+    _answered(pg)
+    assert pg.get_attribute(".pv-count", "data-n") == "5"
+
+
+def test_a_row_plots_a_b_and_the_difference_with_one_undo(pg):
+    _open_pair(pg)
+    tabs = S(pg, "s.ws.tabs.length")
+    pg.locator(".pv-row .pv-name").first.click()
+    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 1}")
+    a, b = S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => r.id)")
+    plots = S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots.map(p => p.signals.map(x => x.sig))")
+    assert plots[0] == [f"{a}/motor.torque [N*m]", f"{b}/motor.torque [N*m]"]
+    assert len(plots[1]) == 1 and plots[1][0].startswith("derived/")
+    assert S(pg, "s.cursor.on") and S(pg, "s.cursor.t1") == 3                 # a cursor on the parting
+    lo, hi = S(pg, "Object.values(s.ranges).slice(-1)[0]")
+    assert lo < 3 < hi and hi - lo < 10                                    # zoomed around it
+    assert pg.locator(".side.investigate .pv-section").count() == 1          # the answer beside the plots
+    pg.locator(".plot").first.click()
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs}")  # one Undo takes the tab away
+    # Plot the first N
+    pg.click(".pv-plot-top")
+    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 1}")
+    assert S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots.length") == 5
+
+
+def test_the_earlier_list_keeps_the_runs_compared(pg):
+    _open_pair(pg)
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 10, t2: 12, active: 1 } })")
+    pg.click(".wc-mode-span")                                              # the other mode, chosen inside
+    pg.wait_for_function("window.__sv.state().whatChanged && window.__sv.state().parted === null")
+    pg.wait_for_selector(".wc-earlier-row.parted")
+    pg.click(".wc-earlier-row.parted .wc-earlier-open")
+    pg.wait_for_function("window.__sv.state().parted !== null && window.__sv.state().whatChanged === null")
+    _answered(pg)
+    assert _names(pg) == ORDER
+
+
+def test_hebrew_and_dark_theme(pg):
+    _open_pair(pg)
+    pg.evaluate("window.__sv.setState({ lang: 'he' })")
+    pg.wait_for_function("document.documentElement.dir === 'rtl'")
+    pg.wait_for_function("/[\\u0590-\\u05FF]/.test(document.querySelector('.pv-caveat')?.innerText || '')")      # (Hebrew: its own chunk)
+    _answered(pg)
+    pg.wait_for_function("document.querySelector('.pv-canvas')?.dataset.drawn === '1'")
+    assert pg.evaluate("getComputedStyle(document.querySelector('.pv-heat')).direction") == "ltr"     # time left to right
+    assert pg.evaluate("getComputedStyle(document.querySelector('.pv-table')).direction") == "rtl"    # the table mirrors
+    assert "מועמד" in pg.inner_text(".pv-caveat")
+    os.makedirs(SHOTS, exist_ok=True)
+    pg.screenshot(path=f"{SHOTS}/parted_he.png", full_page=True)
+    pg.evaluate("window.__sv.setState({ lang: 'en', theme: 'dark' })")
+    pg.wait_for_function("document.documentElement.dir !== 'rtl'")
+    pg.wait_for_timeout(500)
+    # the canvas is drawn again in the dark theme's background
+    bg = pg.evaluate("""(() => { const cv = document.querySelector('.pv-canvas'); const d = cv.getContext('2d').getImageData(0, cv.height - 2, 1, 1).data;
+      return [d[0], d[1], d[2]]; })()""")
+    assert sum(bg) < 3 * 128, bg
+    pg.screenshot(path=f"{SHOTS}/parted_dark.png", full_page=True)
+
+
+def _needle_pair(folder, n=200_000, at=123_457, width=5):
+    """Two long runs of one smooth signal, written alike - B has one short spike (a few samples) far into it."""
+    t = np.arange(n) * 0.01
+    y = np.round(np.sin(t / 37.0) * 9.5, 4)        # (not up to a round 10: the backend read 10.0000 as written in tens)
+    yb = y.copy()
+    yb[at:at + width] += 1.0
+    for name, v in (("needle_a.csv", y), ("needle_b.csv", yb)):
+        with open(os.path.join(folder, name), "w", newline="") as f:
+            f.write("time,level,flat\n")
+            f.write("\n".join(f"{t[i]:.2f},{v[i]:.4f},{y[i]:.4f}" for i in range(n)))
+            f.write("\n")
+    return t[at]
+
+
+def test_the_needle_is_ranked_and_drawn(pg):
+    at = _needle_pair(pg.env["data"])
+    open_files(pg, "needle_a.csv", "needle_b.csv")
+    settled(pg, timeout=60000)
+    pg.evaluate("window.__sv.setState({ panel: 'investigate', panelChosen: true, cursor: { ...window.__sv.state().cursor, on: false, dual: false, t1: null, t2: null } })")
+    pg.click(".investigate .inv-wc[data-mode='parted']")
+    pg.wait_for_selector(".pv-section")
+    _answered(pg, timeout=120000)
+    assert _names(pg) == ["level"]
+    assert abs(float(pg.locator(".pv-row").first.get_attribute("data-t")) - at) < 0.02
+    pg.wait_for_function("document.querySelector('.pv-canvas')?.dataset.drawn === '1'")
+    # the spike's column (0.05 s of 2000 s - far under a pixel) is drawn in the row's lower part (the tick is on top);
+    # the rest of the row stays the background
+    got = pg.evaluate("""(at) => {
+      const cv = document.querySelector('.pv-canvas'), t0 = +cv.dataset.t0, t1 = +cv.dataset.t1, C = cv.width, H = cv.height;
+      const x = Math.min(C - 1, Math.floor((at - t0) / (t1 - t0) * C)), y = H - 2;
+      const px = (cx) => [...cv.getContext('2d').getImageData(cx, y, 1, 1).data.slice(0, 3)];
+      const near = [x - 1, x, x + 1].filter((c) => c >= 0 && c < C).map(px);
+      return { near, far: px(Math.floor(C * 0.1)), far2: px(Math.floor(C * 0.9)) };
+    }""", at)
+    same = lambda p, q: sum(abs(i - j) for i, j in zip(p, q)) < 6       # noqa: E731
+    assert same(got["far"], got["far2"]), got
+    assert any(not same(p, got["far"]) for p in got["near"]), got

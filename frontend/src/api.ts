@@ -9,7 +9,7 @@ export type StorageInfo = Record<StorageKind, { path: string; bytes: number; lim
 /** The welcome screen's examples (backend routes/fs.py EXAMPLE_SETS). */
 export type ExampleId = "ardupilot" | "bench" | "servoStep" | "simVsFlight" | "gncEndToEnd" | "bridgeInspection" | "ballistics" | "investigate" | "engineMap"
   | "serialLink" | "gpsNmea" | "canBus" | "reportDemo" | "sweepTable" | "sweepAssumptions" | "folderOfFlights" | "smartSweepDemo" | "runEnvelope"
-  | "homework" | "gncSplit";
+  | "homework" | "gncSplit" | "paramChange";
 /** How an example opens: a study file or a table in Sweeps, a folder summed up, recordings with the example's own layout
  *  (its templates, one per language, come with it); none: recordings with their suggested view. */
 export type ExampleOpen = "study" | "sweep" | "summary" | "layout" | "files";
@@ -889,6 +889,8 @@ export const api = {
   suggestCondition: (a: number, b: number, sigs: string[]) =>
     call<{ id: string | null; name?: string; text?: string; up?: boolean }>("/api/condition/suggest", { a, b, sigs }),
   lag: (a: string, b: string, t0: number, t1: number) => call<LagResult>("/api/lag", { a, b, t0, t1 }),
+  /** IV5: where two runs parted (backend routes/divergence.py - its docstring is the contract). */
+  divergence: (req: DivergenceRequest) => call<DivergenceResult>("/api/divergence", req),
   frf: (a: string, b: string, t0: number | null, t1: number | null) => call<FrfResult>("/api/frf", { a, b, t0, t1 }),
   /** M1: per open run, the measures' values and the name pattern's parameters (svcore/summary.py). */
   /** FL1: a folder of recordings before it is summarized - how many, the first, the measures.json kept with it */
@@ -1071,6 +1073,39 @@ export const labInfo = () => call<LabInfo>("/api/lab");
 
 // W6 (MR7): What changed? - the recording looked at, and another one compared beside it (its own column)
 export type CompareAlign = "start" | "aligned" | "state";
+
+/** IV5: Where did the runs part - the request and the answer of /api/divergence (routes/divergence.py's docstring).
+ *  Times are run B's as shown unless named otherwise; `by`, `regime` and `thresholdFrom` are open words (a new rule
+ *  may add one): the screen names them through i18n with a fallback. */
+export type PartedAlign = "start" | "aligned" | "state" | "auto";
+export type PartedRange = "whole" | "span" | "event";
+export interface DivergenceRequest {
+  runsA: string[]; runsB: string[]; align?: PartedAlign; state?: string | null; stateAt?: number | null; alignSignal?: string | null;
+  range?: PartedRange; t0?: number | null; t1?: number | null; event?: number | null; signals?: string[];
+  k?: number; floor?: number; persist?: number; cols?: number; spark?: number;
+}
+export interface PartedAt { t?: number; d: number; ratio: number }
+export interface PartedSignal {
+  name: string; idA: string; idB: string; t?: number; tA?: number; up?: boolean; tUncertainty?: number;
+  by?: string; regime?: string; thresholdFrom?: string; stay?: number; threshold?: number; noise?: number; range?: number;
+  rate?: number; group?: number; follows?: { name: string; lag: number | null; r: number } | null;
+  peak?: PartedAt; atEnd?: PartedAt; atEvent?: PartedAt | null; heat?: (number | null)[];
+  sparkA?: { t: number[]; y: (number | null)[] }; sparkB?: { t: number[]; y: (number | null)[] };
+}
+export interface DivergenceResult {
+  runsA: string[]; runsB: string[]; align: PartedAlign; shift: number; alignSignal?: string; state?: { name: string; value: number; text?: string };
+  range: { kind: PartedRange; t0: number; t1: number; event: number | null; eventA: number | null };
+  cols: number; settings: { k: number; floor: number; persist: number };
+  ranked: PartedSignal[]; already: PartedSignal[]; same: PartedSignal[];
+  skipped: { name: string; skip: string; a?: number | string | null; b?: number | string | null }[];
+  nodata: string[]; groups: { t0: number; t1: number; names: string[] }[];
+  heatScale: { log: boolean; lo: number; hi: number; cap: number };
+  chain: { nodes: string[]; edges: { a: string; b: string; lag: number | null; r: number }[] } | null;
+  onlyA: string[]; onlyB: string[];
+  /** the constants that differ between the runs, every common name's (whatever `signals` asked) - absent on an older
+   *  server: read `skipped` (constantDiffers) instead (parted.ts inputsOf) */
+  inputs?: { name: string; a: unknown; b: unknown }[];
+}
 export interface FirstChangeCompare { recording?: string[]; compare?: string[]; align?: CompareAlign; state?: string | null }
 export interface ComparedChange { id?: string; status: "changed" | "same" | "nodata" | "missing"; t?: number; rel?: number; up?: boolean;
   strength?: number; stay?: number; skip?: string }

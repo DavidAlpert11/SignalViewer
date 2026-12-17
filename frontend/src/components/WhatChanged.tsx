@@ -11,6 +11,7 @@ import { addTextToReport, metaOf } from "../reportDoc";
 import { analysisTargets, apart, homeFile, inTarget, recordingOf, signalInRecording, signalInTarget, targetName, targetShort, type Target } from "../recordings";
 import { askJoin, joinCandidates, type JoinSet } from "../recGroups";
 import TargetSelect from "./TargetSelect";
+import WcModes from "./WcModes";
 import { usePlace } from "../shell/PanelFrame";
 import { showPlotsBeside } from "./rail";
 
@@ -292,6 +293,8 @@ export default function WhatChanged() {
         {place === "stage" && <button className="btn outline sm wc-back" title={t("wcBackHint")} onClick={showPlotsBeside}>{t("wcBackToPlots")}</button>}
         <button className="iconbtn wc-close" aria-label={t("close")} onClick={close}><Icon.X /></button>
       </div>
+      {/* IV5: the two modes of What changed - this one, and where two runs parted */}
+      <WcModes mode="span" />
       <p className="hint">{t("wcSpan", { a: fmtNum(span.a, lang, 6), b: fmtNum(span.b, lang, 6) })}
         {base && base[1] > base[0] ? ` ${t("wcBase", { a: fmtNum(base[0], lang, 6), b: fmtNum(base[1], lang, 6) })}` : ""}</p>
       {targets.length > 1 && (

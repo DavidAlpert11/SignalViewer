@@ -29,13 +29,15 @@ export function forgetRuns(gone: string[]) {
     compareTable: null,
     compareJudge: s.compareJudge && (ids.has(s.compareJudge.baseline) || s.compareJudge.runs.some((r) => ids.has(r))) ? null : s.compareJudge,
     decimation: {},
+    // IV5: the runs compared in *where they parted* - one of them closed: the mode closes with it
+    parted: s.parted && [...s.parted.settings.a, ...s.parted.settings.b].some((x) => ids.has(x)) ? null : s.parted,
   });
 }
 
 /** Clear everything: the investigation's and the panels' results go with the files (the workspace is reset there). */
 export function forgetAllRunState() {
   forgetRuns(useApp.getState().runs.map((r) => r.id));
-  useApp.setState({ journal: [], stripSel: null, condResults: {}, condFocus: null, condEdit: null, whatChanged: null, wcEarlier: [],
+  useApp.setState({ journal: [], stripSel: null, condResults: {}, condFocus: null, condEdit: null, whatChanged: null, parted: null, wcEarlier: [],
     changeMarks: null, compareTable: null, compareJudge: null, eventAt: null, listSel: [], analysisSeed: null, analysisPairSeed: null, startCard: null,
     msgFocus: null, compareOffer: null, quality: {}, logs: {}, findingMarks: {}, decimation: {}, hiddenRecs: [] });
 }
