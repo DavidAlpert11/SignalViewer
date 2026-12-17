@@ -12,7 +12,7 @@ uses most (`grep -rho "<word>" frontend/src/i18n/he | wc -l`) and add it here.
 | recording | הקלטה | רישום | A log file is "לוג" (a flight log: לוג טיסה); a recording is any opened file of data. |
 | test bench | עמדת ניסוי | ספסל ניסוי | |
 | byte, bytes | בית, בתים | בייט, בייטים | Gigabytes: ג'יגה־בתים. |
-| roll / pitch / yaw (a vehicle's attitude) | גלגול / עלרוד / סבסוב | הגבהה, נטייה, סיבוב | "הגבהה" only for a gun's elevation angle (ballistics: firing table, the best elevation); "נטייה מגנטית" is magnetic declination. |
+| roll / pitch / yaw (a vehicle's attitude) | גלגול / עלרוד / סבסוב | הגבהה, נטייה, סיבוב, העלאה | "הגבהה" only for a gun's elevation angle (ballistics: firing table, the best elevation); "נטייה מגנטית" is magnetic declination. |
 | report | דוח, דוחות | דו"ח | |
 | requirement | דרישה, דרישות | | A checks file's requirement name in Hebrew: `"names": {"he": "..."}` (docs/command-line.md). |
 | limit (a line on a plot) | גבול, גבולות | | "סף" for a threshold that starts something (an event, a condition). |
