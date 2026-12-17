@@ -285,7 +285,7 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
     states = {n for n in common if labels[n][0] or labels[n][1] or src.discrete(f"{a_names[n]}/{n}")
               or src.discrete(f"{b_names[n]}/{n}")}
     told = story(got, res, r0, r1, reference=req.reference, persist=persist, labels=labels, states=states,
-                 ends={"A": ea - shift, "B": eb})
+                 ends={"A": ea - shift, "B": eb}, k=k, floor=floor)
     return {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined, "reference": req.reference,
             **told, "inputs": inputs(src, both, a_names, b_names, shift),
             "range": {"kind": req.range, "t0": r0, "t1": r1, "event": req.event,

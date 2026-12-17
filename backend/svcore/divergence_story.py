@@ -1,38 +1,63 @@
-"""IV9: the story of a divergence - the EVENTS on the way from two runs' series and the divergence result
-(svcore/divergence.py), read from the data alone, and one time-ordered account of them with the partings.
+"""IV9: the story of a divergence - the EVENTS on the way, read from the two runs' series and the divergence result
+(svcore/divergence.py) alone, and one time-ordered account of them with the partings: the full story, each line
+marked `brief` or not.
 
 One run is the reference (the one that is fine; "A" by default): an event is something the OTHER run does that the
-reference does not, unless its kind says which run. Every threshold comes from the divergence items (each signal's own
-threshold, regime, rate) - never a fixed percent - and the per-signal kinds are looked for only on signals that PARTED:
-a signal the divergence calls the same has no story, so two recordings with nothing different have none.
+reference does not, unless its kind says which run (`run`). Every threshold is a divergence item's own (each signal's
+threshold, regime, rate) or a ratio of the data's own scales - never a fixed percent of a value - and the per-signal
+kinds are looked for only on signals that PARTED, so two recordings with nothing different tell no story. No rule
+knows any domain: names are read only to word a line, to fold the components of a vector into one line, and for the
+EXPLANATIONS a known mathematical structure gives (an Euler triple's singular attitude, a quaternion's angle).
 
-Kinds (each event: {t, kind, signals: [names], ...}; times on B's clock, as the ranking):
+Every line: {t (s, B's time), kind, signals: [names], brief: bool, ...}; `run` "A" | "B" where the kind has one.
     parted    a group of the ranking (a tie is one line): tUncertainty, up [A above B there, per signal], group,
-              first (the first parting), artefact [names marked], afterCascade
+              artefact [names], afterCascade; first (the first parting); a brief one: then [{t, signals}] - the
+              partings after it up to the next told event; vgroups [{label, names}] - a vector's components as one
     outside   the other run's value leaves everything the reference did in the range (beyond its min .. max by more
-              than the signal's threshold, held `persist` samples): run, value, refRange [lo, hi], side above / below
-    limit     the other run comes to rest on its extreme value (FLAT_RUN equal values or more, its min or max in the
-              range) while the reference moves there: run, value, side upper / lower, duration (s)
-    singular  the middle angle of an Euler triple (roll, pitch, yaw by name) within vectors.LOCK_DEG of +-90 in ONE
-              run only (either: the angles' artefact concerns the data, whichever run is the reference): run, value (deg), margin (deg), triple {roll, pitch, yaw}; the two other angles' partings
-              from there on are marked artefact "singular" on the ranked items. A quaternion both runs have: the angle
-              between their attitudes is ranked as a signal of its own (`attitude_angles`)
-    nodata    a signal's samples stop (cause "nosamples") or turn not-a-number (cause "nan") in one run while the
-              other still has them: run
-    ends      one run ends early: run, by (s), end, otherEnd
+              than the signal's threshold, for `persist` samples): run, value, refRange [lo, hi], side above / below,
+              extreme, beyond (its largest excursion as a share of the reference's range), back (when back inside;
+              null: not in the range), vgroups
+    relation  two signals of one run (same unit, or both none) that track each other in the reference (the scatter of
+              x - y at most TRACK of each one's) - x - y in the other run leaves everything it did in the reference
+              and stays out: run, value (x - y then), refRange, extreme, beyond, back, pairs [[x, y]] (relations breaking
+              together or sharing a signal are one line)
+    jump      a sample-to-sample change in one run only, beyond JUMP_REF x the reference's largest and JUMP_OWN x this
+              run's 99th percentile and the signal's threshold: run, size, from, to, refMaxStep, more [{signals, t,
+              size}] (jumps of one run within one window are one line); explained "singular" when the singular line
+              explains it (then told under it)
+    limit     the other run comes to rest on its extreme value (FLAT_RUN equal values or more, its min or max), having
+              travelled there since the runs parted and arrived at once (a noise-free signal: a last change larger
+              than its threshold - a settle arrives by single digits), while the reference moves: run, value, side
+              upper / lower, duration, until (null: to the end)
     state     a level signal (texts, a few whole values, or at most 32 distinct numbers - a scheduled gain, a flag)
-              parts: run (the one that switched then), was (its value before), a, b (both values then), textA, textB,
-              otherSwitch (when the other run makes the same switch - later, or earlier - else null: a value it does
-              not have then), lag (otherSwitch - t), rank (its place in the ranking: the parting and this line are one
-              fact - the account has no parted line for it)
-    runaway   |A - B| keeps doubling at a steady pace (an exponential, not a ramp): doubling (s), factor (how much it
-              grew while doubling steadily), run (the one whose own value moved away more)
-    cascade   the moment from which most of the signals not yet parted part within a short time: t1 (its window's
-              end), count (partings in it), of (signals not parted before it), window (s); ranked items after its
-              start get afterCascade: true - what parts after it is a consequence
+              whose HELD values differ: run (the one that switched), was, a, b, textA, textB, otherSwitch (when the
+              other run makes the same switch - later or earlier; null: a value it does not have then), lag, back (the
+              same again from; null: not in the range), rank (its place in the ranking - no parted line for it),
+              scheduledBy {name, levels: [{from, to, at}]} (the one parted signal on whose crossing of one level each
+              switch comes in both runs); level signals switching alike together are one line
+    runaway   |A - B| keeps doubling at a steady pace (an exponential, not a ramp): doubling (s), factor, run
+    nodata    a signal's samples stop ("nosamples") or turn not-a-number ("nan") in one run only: run, cause
+    ends      one run ends early: run, by (s), end, otherEnd
+    singular  an EXPLANATION: the middle angle of an Euler triple (roll, pitch, yaw by name) within vectors.LOCK_DEG of
+              +-90 in one run only: run, value (deg), margin, triple {roll, pitch, yaw}, artefacts [{t, kind,
+              signals}] - the other two angles' partings and jumps from there, folded under it (their ranked items
+              `artefact: "singular"`). The account notices the break without it (the jumps)
+    cascade   from more than one window after the first parting, the moment from which more than half of the signals
+              not yet parted (and at least 3) part within one window - unless a signal both runs share moves there far
+              more than it usually does (the two systems answering a common input): t1, count, of, window; ranked items
+              after it afterCascade; no parted / outside / runaway line of their own from its start (`storyLeft`)
+    Every state / limit / outside / runaway / relation / jump line may carry `after` {kind, signals, t, dt}: the
+    nearest earlier event or parting among the signals related to it by the data (itself, what its difference
+    follows in the ranking, its chain predecessors, its scheduler) - an order, never a cause.
+
+The brief account (`brief: true`, `account`): every state, relation, jump, singular, limit, runaway, cascade, ends,
+nodata; one outside (the first at least OUTSIDE_BRIEF beyond the reference's range); the partings between two told
+events as one line. At most 2 E + 1 lines (E its other events), a subset of the full story in its order.
+`lookFirst` {parted, event}: the first parting, and the first thing the other run did that the reference never did.
 
 An order of events, never a cause: the first parting and the first event are where to look."""
-from typing import Dict, List, Optional, Sequence, Set, Tuple
+import re
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -41,7 +66,9 @@ from svcore.vectors import LOCK_DEG, near_lock, quat_angle
 
 Series = Tuple[np.ndarray, np.ndarray]
 
-STORY_PARTINGS = 10     # parting lines before the cascade given in full; the rest are counted (`storyLeft`)
+OUTSIDE_BRIEF = 0.5     # an `outside` in the brief account: its largest excursion beyond the reference's range is at
+                        # least this share of that range (half of all the reference spans again: another operating
+                        # region, not a margin) - what is TOLD; every outside is detected and in the full story
 CASCADE_SHARE = 0.5     # the cascade: more than this share of the signals not yet parted ...
 CASCADE_MIN = 3         # ... and at least this many ...
 CASCADE_WINDOW = 0.02   # ... part within this share of the range (at least CASCADE_PERIODS coarser sample periods)
@@ -96,7 +123,6 @@ def attitude_angles(pairs: Sequence[Tuple[str, Series, Series]], res: Dict) -> L
     regime); its size is the angle (deg, `peak` / `atEnd`), on both runs' samples (A already on B's clock). Not a
     divergence of its own: an angle is never below 0, so a running level of it would read noise as a parting. The
     ranking's ties are made again. Returns the names added."""
-    from svcore.divergence import ties
     by = {n: (a, b) for n, a, b in pairs}
     parted = {x["name"]: x for x in res["ranked"]}
     added = []
@@ -125,6 +151,7 @@ def attitude_angles(pairs: Sequence[Tuple[str, Series, Series]], res: Dict) -> L
                               "peak": {"t": float(u[j]), "d": float(ang[j])}, "atEnd": {"t": float(u[e]), "d": float(ang[e])}})
         added.append(name)
     if added:
+        from svcore.divergence import ties
         res["ranked"].sort(key=lambda x: (x["t"], x["name"]))
         res["groups"] = ties(res["ranked"])
     return added
@@ -151,8 +178,18 @@ def _outside(name: str, ref: Series, oth: Series, x: Dict, r0: float, r1: float,
     i = first_run(over, 0, len(yy), persist)
     if i is None:
         return None
+    with np.errstate(invalid="ignore"):
+        excess = np.fmax(yy - hi, lo - yy)
+    j = i + int(np.nanargmax(excess[i:]))
+    back = first_run(~over & np.isfinite(yy), i, len(yy), persist)
     return {"t": float(tt[i]), "kind": "outside", "signals": [name], "run": run, "value": float(yy[i]),
-            "refRange": [lo, hi], "side": "above" if yy[i] > hi else "below"}
+            "refRange": [lo, hi], "side": "above" if yy[i] > hi else "below", "extreme": float(yy[j]),
+            "beyond": float(excess[j]) / _scale(lo, hi, thr), "back": None if back is None else float(tt[back])}
+
+
+def _scale(lo: float, hi: float, thr: float) -> float:
+    """The reference's own scale for "how far beyond": the width of its range, else (a constant) its size."""
+    return (hi - lo) if hi > lo else max(abs(lo), abs(hi), thr, 1e-300)
 
 
 def _flat(y: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -166,7 +203,7 @@ def _flat(y: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     return starts[keep], ends[keep], y[starts[keep]]
 
 
-def _limit(name: str, ref: Series, oth: Series, r0: float, r1: float, run: str) -> Optional[Dict]:
+def _limit(name: str, ref: Series, oth: Series, r0: float, r1: float, run: str, x: Dict) -> Optional[Dict]:
     tr, yr = ref
     to, yo = oth
     m = _in(to, r0, r1) & np.isfinite(yo)
@@ -179,11 +216,22 @@ def _limit(name: str, ref: Series, oth: Series, r0: float, r1: float, run: str) 
         if val not in (lo, hi):
             continue
         t0, t1 = float(tt[a]), float(tt[b - 1])
+        # it TRAVELLED there after the runs parted (a run that only stays where both were - its extreme by chance - is
+        # not resting on a limit: the other one left)
+        was = _at(to, yo, x["t"])
+        thr = float(x.get("threshold") or 0.0)
+        if t0 < x["t"] or was is None or abs(was - float(val)) <= thr:
+            continue
+        # and it arrived at once (cut off), not by settling: a noise-free signal settling onto a value arrives in
+        # steps of one written digit, below its threshold (1.5 of them); a limit cuts a change larger than that
+        if x.get("regime") == "noiseFree" and a > 0 and abs(float(yy[a]) - float(yy[a - 1])) <= thr:
+            continue
         # the reference there: moving (not resting) for most of the stretch - a level both hold is no limit
         w = _in(tr, t0, t1) & np.isfinite(yr)
         if w.sum() >= 2 and float(np.mean(np.diff(yr[w]) != 0)) > 0.5:
             return {"t": t0, "kind": "limit", "signals": [name], "run": run, "value": float(val),
-                    "side": "upper" if val == hi else "lower", "duration": t1 - t0}
+                    "side": "upper" if val == hi else "lower", "duration": t1 - t0,
+                    "until": t1 if b < len(yy) else None}
     return None
 
 
@@ -234,12 +282,26 @@ def _entries(t: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return t[i], y[i]
 
 
-def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dict, Dict]], rank: int) -> Dict:
+def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dict, Dict]], rank: int,
+           persist: int) -> Optional[Dict]:
     """A level signal's parting told as values: the run that switched at the parting (`run`), from what (`was`) to
     what, the other run's value then; when the other run makes the same switch later (or made it earlier, before the
     switching run entered the value it left), `otherSwitch` (its time) and `lag` (otherSwitch - t): a switch EARLIER
     or LATER - else `otherSwitch` null: a value the other run does not have then. The ranked item it is: `rank`."""
-    t = x["t"]
+    # a level signal holds its value between samples: the parting is where the HELD values first differ (the ranking
+    # compares on both runs' samples by linear interpolation - a step sampled at two times differs between them);
+    # looked for from a little before the ranking's time; none: no state line (the parting stays a parted line)
+    per = max(float(np.median(np.diff(a[0]))) if len(a[0]) > 1 else 0.0, float(np.median(np.diff(b[0]))) if len(b[0]) > 1 else 0.0)
+    t0 = x["t"] - (x.get("tUncertainty") or 0.0) - 2 * per
+    u = np.union1d(a[0][a[0] >= t0], b[0][b[0] >= t0])
+    if not len(u):
+        return None
+    ha = a[1][np.clip(np.searchsorted(a[0], u, side="right") - 1, 0, len(a[1]) - 1)]
+    hb = b[1][np.clip(np.searchsorted(b[0], u, side="right") - 1, 0, len(b[1]) - 1)]
+    diff = np.flatnonzero((ha != hb) & np.isfinite(ha) & np.isfinite(hb))
+    if not len(diff):
+        return None
+    t = float(u[diff[0]])
     la, lb = labels.get(name) or ({}, {})
     va, vb = _at(a[0], a[1], t), _at(b[0], b[1], t)
 
@@ -256,9 +318,17 @@ def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dic
 
     def text(v: Optional[float], lab: Dict) -> Optional[str]:
         return lab.get(int(v)) if v is not None and float(v).is_integer() else None
+    # when the two agree again (the same value, both runs, for `persist` of their samples): an event that ENDS
+    u = np.union1d(a[0][a[0] >= t], b[0][b[0] >= t])
+    back = None
+    if len(u):
+        ia = np.clip(np.searchsorted(a[0], u, side="right") - 1, 0, len(a[1]) - 1)
+        ib = np.clip(np.searchsorted(b[0], u, side="right") - 1, 0, len(b[1]) - 1)
+        k = first_run(a[1][ia] == b[1][ib], 0, len(u), persist)
+        back = None if k is None else float(u[k])
     return {"t": t, "kind": "state", "signals": [name], "run": run, "a": va, "b": vb, "textA": text(va, la),
             "textB": text(vb, lb), "was": was, "otherSwitch": other, "lag": None if other is None else other - t,
-            "tUncertainty": x.get("tUncertainty", 0.0), "rank": rank}
+            "back": back, "tUncertainty": x.get("tUncertainty", 0.0), "rank": rank}
 
 
 def few_levels(a: Series, b: Series) -> bool:
@@ -304,22 +374,55 @@ def _runaway(name: str, a: Series, b: Series, x: Dict, r1: float) -> Optional[Di
     return None
 
 
-def _cascade(ranked: List[Dict], compared: int, before: int, r0: float, r1: float) -> Optional[Dict]:
-    """The earliest parting (after the first group) from which more than half of the signals not parted before it,
-    and at least CASCADE_MIN, part within the window. A chain parting one by one never makes one; the first parting's
-    own tie is the first parting, not a cascade."""
+SHARED_JUMP = 3.0       # a shared signal "moves" at a moment when its change across one window there is more than this
+                        # many times its median change across windows of that length (a step of a common input)
+
+
+def _shared_moves(same: Sequence[Series], r0: float, r1: float, win: float) -> Callable[[float], bool]:
+    """Whether a signal both runs have alike (a common input, a command) moves at a moment much more than it usually
+    does over one window: a burst of partings there is the two systems answering that common change, not a cascade.
+    The usual change: the median |change| over windows of that length along the range."""
+    tests = []
+    for t, y in same:
+        m = _in(t, r0, r1) & np.isfinite(y)
+        if m.sum() < 4:
+            continue
+        tt, yy = t[m], y[m]
+        grid = np.arange(tt[0], tt[-1] - win, win)
+        if len(grid) < 3:
+            continue
+        steps = np.abs(np.interp(grid + win, tt, yy) - np.interp(grid, tt, yy))
+        tests.append((tt, yy, float(np.median(steps))))
+
+    def moves(at: float) -> bool:
+        for tt, yy, usual in tests:
+            d = abs(float(np.interp(at + 0.5 * win, tt, yy)) - float(np.interp(at - win, tt, yy)))
+            if d > SHARED_JUMP * usual and d > 0:
+                return True
+        return False
+    return moves
+
+
+def _cascade(ranked: List[Dict], compared: int, before: int, r0: float, r1: float,
+             shared: Optional[Sequence[Series]] = None) -> Optional[Dict]:
+    """The earliest parting more than one window after the first parting from which more than half of the signals not
+    parted before it, and at least CASCADE_MIN, part within the window. A chain parting one by one never makes one;
+    what parts within one window of the first parting is that parting's own spread (a step that reaches every signal
+    of a loop at once), not a cascade; nor is a burst at a moment a signal both runs share moves far more than it
+    usually does (`_shared_moves`: the two systems answering a common input, a command's step)."""
     if len(ranked) < CASCADE_MIN:
         return None
     per = max(1.0 / (x.get("rate") or 1e9) for x in ranked)
     win = max(CASCADE_WINDOW * (r1 - r0), CASCADE_PERIODS * per)
     ts = np.array([x["t"] for x in ranked])
+    moves = _shared_moves(shared or [], r0, r1, win)
     g0 = ranked[0].get("group", 0)
     for i, x in enumerate(ranked):
-        if x.get("group", 0) == g0:
-            continue
+        if x.get("group", 0) == g0 or x["t"] - ranked[0]["t"] <= win:
+            continue                                          # the first parting's own spread, not a cascade
         left = compared - before - i                          # not parted before this one
         n = int(np.searchsorted(ts, x["t"] + win, side="right")) - i
-        if n >= CASCADE_MIN and n > CASCADE_SHARE * left:
+        if n >= CASCADE_MIN and n > CASCADE_SHARE * left and not moves(x["t"]):
             return {"t": float(x["t"]), "kind": "cascade", "signals": [y["name"] for y in ranked[i:i + n]],
                     "t1": float(x["t"] + win), "count": n, "of": left, "window": win}
     return None
@@ -328,7 +431,7 @@ def _cascade(ranked: List[Dict], compared: int, before: int, r0: float, r1: floa
 # ------------------------------------------------------------------ the account
 def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1: float, *, reference: str = "A",
           persist: int = 3, labels: Optional[Dict[str, Tuple[Dict, Dict]]] = None, states: Optional[Set[str]] = None,
-          ends: Optional[Dict[str, float]] = None) -> Dict:
+          ends: Optional[Dict[str, float]] = None, k: float = 4.0, floor: float = 0.0) -> Dict:
     """The events and the account: {"story": [events in time order], "storyLeft": partings not given a line of their
     own}. Marks the ranked items (`artefact`, `afterCascade`). `pairs` as divergence() got them (A on B's clock);
     `labels` the state signals' texts by name (A's, B's: their codes may differ), `states` the names of state signals, `ends` where each run ends."""
@@ -355,53 +458,279 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
         sa, sb = by[name]
         s_ref, s_oth = (sa, sb) if ref == 0 else (sb, sa)
         if not x.get("artefact") and (name in states or few_levels(sa, sb)):   # levels: values, never a range or a growth
-            states.add(name)
-            events.append(_state(name, sa, sb, x, labels, ranked.index(x) + 1))
+            ev = _state(name, sa, sb, x, labels, ranked.index(x) + 1, persist)
+            if ev is not None:
+                states.add(name)
+                events.append(ev)
+            else:
+                states.discard(name)
             continue
-        for ev in (_outside(name, s_ref, s_oth, x, r0, r1, persist, other), _limit(name, s_ref, s_oth, r0, r1, other),
-                   _runaway(name, sa, sb, x, r1)):
+        for ev in (_outside(name, s_ref, s_oth, x, r0, r1, persist, other), _limit(name, s_ref, s_oth, r0, r1, other, x),
+                   _runaway(name, sa, sb, x, r1), _jump(name, s_ref, s_oth, r0, r1, other, x)):
             if ev:
                 events.append(ev)
     nd: Dict[Tuple[str, str, float], Dict] = {}
     for name, (sa, sb) in by.items():
         for ev in _nodata(name, sa, sb, r0, r1, persist, period):
-            k = (ev["run"], ev["cause"], round(ev["t"] / max(period, 1e-9)))
-            if k in nd:
-                nd[k]["signals"].append(name)
+            key = (ev["run"], ev["cause"], float(round(ev["t"] / max(period, 1e-9))))
+            if key in nd:
+                nd[key]["signals"].append(name)
             else:
-                nd[k] = ev
+                nd[key] = ev
     events += list(nd.values())
     if ends and period > 0 and abs(ends["A"] - ends["B"]) > ENDS_PERIODS * period:
         early = "A" if ends["A"] < ends["B"] else "B"
         late = "B" if early == "A" else "A"
         events.append({"t": ends[early], "kind": "ends", "signals": [], "run": early, "by": ends[late] - ends[early],
                        "end": ends[early], "otherEnd": ends[late]})
+    events += _relations(by, res, ref, r0, r1, k=k, floor=floor, persist=persist, levels=states)
     compared = sum(len(res[k]) for k in ("ranked", "same", "already"))
-    cas = _cascade(ranked, compared, len(res["already"]), r0, r1)
+    shared = [by[x["name"]][1] for x in res["same"] if x["name"] in by]
+    cas = _cascade(ranked, compared, len(res["already"]), r0, r1, shared)
     for x in ranked:
         if cas and x["t"] > cas["t"]:
             x["afterCascade"] = True
-    per = period or 0.0
-    return account(events, ranked, res.get("groups") or [], cas, states, max(CASCADE_WINDOW * (r1 - r0), CASCADE_PERIODS * per))
+    # a level signal's scheduler: a parted signal that crosses one level at its switches in BOTH runs
+    cands = {n: by[n] for n, x in parted.items() if n in by and n not in states and not x.get("pseudo") and not x.get("artefact")}
+    for e in events:
+        if e["kind"] == "state" and e["signals"][0] in by:
+            sch = _scheduler(by[e["signals"][0]], cands)
+            if sch:
+                e["scheduledBy"] = sch
+    near = max(CASCADE_WINDOW * (r1 - r0), CASCADE_PERIODS * (period or 0.0))
+    out = account(events, ranked, res.get("groups") or [], cas, states, vector_groups(list(by)), near)
+    _link(out["story"], ranked, res.get("chain") or {})
+    out["lookFirst"] = look_first(out["story"], reference)
+    return out
 
 
-MERGED = ("outside", "limit", "runaway", "nodata")
+# ------------------------------------------------------------------ one fact, one line: vectors
+AXES = ("xyz", "ned", "wxyz", "0123", "123", "012")
+
+
+def vector_groups(names: Sequence[str]) -> List[Dict]:
+    """The components of one vector or quaternion by their names alone: names alike but for a last letter or digit
+    of one axis set (x / y / z, n / e / d, w / x / y / z, 0..3), at least three of them, the same unit:
+    [{label, names}]."""
+    by: Dict[Tuple[str, str], List[Tuple[str, str]]] = {}
+    for n in names:
+        m = re.match(r"^(.*?)\s*(\[[^\]]*\])?\s*$", n)
+        bare, unit = (m.group(1), m.group(2) or "") if m else (n, "")
+        # an axis letter, or a digit after a letter (q0..q3 - never the digits of a numbered name, s10 .. s13)
+        if len(bare) >= 2 and (bare[-1].lower() in "xyzwned" or (bare[-1] in "0123" and bare[-2].isalpha())):
+            by.setdefault((bare[:-1], unit), []).append((bare[-1].lower(), n))
+    out = []
+    for (stem, _unit), got in by.items():
+        axes = "".join(sorted(a for a, _ in got))
+        if len(got) >= 3 and any(set(axes) <= set(ax) for ax in AXES):
+            order = next(ax for ax in AXES if set(axes) <= set(ax))
+            got.sort(key=lambda g: order.index(g[0]))
+            out.append({"label": f"{stem.rstrip('._- ') or stem} ({', '.join(a for a, _ in got)})",
+                        "names": [nm for _, nm in got]})
+    return out
+
+
+# ------------------------------------------------------------------ a relation that holds in the reference and breaks
+TRACK = 0.1             # x and y track each other in the reference when the scatter of x - y is at most this share of the
+                        # scatter of each (the two share at least 99 % of their variance: one is the other up to an
+                        # error a tenth of its movement)
+REL_SIGNALS = 40        # candidates: per unit, at most this many signals (the earliest parted first) ...
+REL_PAIRS = 200         # ... and at most this many pairs in all, one of the two parted (the cost stays linear-ish)
+SCREEN_POINTS = 20000   # the tracking screen reads the reference on this many moments
+STAY = 0.5              # a broken relation stays broken: x - y outside the reference's range for at least this share of
+                        # the time from the break to the range's end (a transient that comes back is not a break)
+
+
+def _unit(name: str) -> str:
+    m = re.search(r"\[([^\]]*)\]\s*$", name)
+    return m.group(1).strip() if m else ""
+
+
+def _diff_series(x: Series, y: Series, name: str, r0: float, r1: float) -> Optional[Series]:
+    """x - y on both signals' samples in [r0, r1] (an angle the short way round)."""
+    tx, yx, ty, yy = _f(x[0]), _f(x[1]), _f(y[0]), _f(y[1])
+    if len(tx) < 2 or len(ty) < 2:
+        return None
+    lo, hi = max(float(tx[0]), float(ty[0]), r0), min(float(tx[-1]), float(ty[-1]), r1)
+    if hi <= lo:
+        return None
+    _, u, _, _, d = difference(tx, yx, ty, yy, lo, hi, name)
+    return u, d
+
+
+def _relations(by: Dict[str, Tuple[Series, Series]], res: Dict, ref: int, r0: float, r1: float, *, k: float,
+               floor: float, persist: int, levels: Set[str]) -> List[Dict]:
+    """A relation between two signals of one run that holds in the reference and breaks in the other - found from
+    the data alone (an estimate and its truth, a command and its response, two redundant sensors, a filtered signal
+    and its raw): same unit (or both none); in the reference the scatter of x - y is at most TRACK of the scatter of x
+    and of y; in the other run x - y parts from the reference's x - y (the divergence's own rules, `part_one`, with the
+    pair's own threshold), then leaves everything it did in the reference (the `outside` rule on the difference) and
+    stays out for at least STAY of the rest. Names only word the line."""
+    from svcore.divergence import part_one
+    other = "B" if ref == 0 else "A"
+    order = {x["name"]: x["t"] for x in res["ranked"] if not x.get("pseudo")}
+    compared = [x["name"] for key in ("ranked", "same") for x in res[key] if x["name"] in by and not x.get("pseudo")]
+    units: Dict[str, List[str]] = {}
+    for n in compared:
+        if n not in levels and not few_levels(*by[n]):
+            units.setdefault(_unit(n), []).append(n)
+    cands = []
+    for names in units.values():
+        names = sorted(names, key=lambda n: order.get(n, np.inf))[:REL_SIGNALS]
+        for i, x in enumerate(names):
+            for y in names[i + 1:]:
+                if x in order or y in order:
+                    cands.append((min(order.get(x, np.inf), order.get(y, np.inf)), x, y))
+    out = []
+    for _, x, y in sorted(cands)[:REL_PAIRS]:
+        name = f"{x} - {y}"
+        # the screen: scatters read on SCREEN_POINTS evenly spaced moments (a test of whether to look, not a number
+        # shown - every sample counts in what follows)
+        g = np.linspace(r0, r1, SCREEN_POINTS)
+        vx, vy = np.interp(g, *by[x][ref]), np.interp(g, *by[y][ref])
+        sx, sy = float(np.nanstd(vx)), float(np.nanstd(vy))
+        if not (min(sx, sy) > 0 and float(np.nanstd(vx - vy)) <= TRACK * min(sx, sy)):
+            continue
+        dr = _diff_series(by[x][ref], by[y][ref], x, r0, r1)
+        if dr is None or len(dr[0]) < 3:
+            continue
+        do = _diff_series(by[x][1 - ref], by[y][1 - ref], x, r0, r1)
+        if do is None or len(do[0]) < 3:
+            continue
+        item = part_one(dr, do, name, r0, r1, k=k, floor=floor, persist=persist)
+        if item["status"] != "parted":
+            continue
+        ev = _outside(name, dr, do, item, r0, r1, persist, other)
+        if ev is None:
+            continue
+        stay_to = ev["back"] if ev["back"] is not None else r1
+        if r1 > ev["t"] and (stay_to - ev["t"]) < STAY * (r1 - ev["t"]):
+            continue
+        out.append({**ev, "kind": "relation", "signals": [x, y], "tUncertainty": 0.0})
+    return out
+
+
+# ------------------------------------------------------------------ a discontinuity in one run only
+JUMP_REF = 2.0          # a jump: one sample-to-sample change more than this times the largest the reference makes ...
+JUMP_OWN = 5.0          # ... and more than this times what this run does in 99 % of its own steps
+
+
+def _steps(t: np.ndarray, y: np.ndarray, r0: float, r1: float, period: Optional[float]) -> Tuple[np.ndarray, np.ndarray]:
+    m = _in(t, r0, r1) & np.isfinite(y)
+    tt, yy = t[m], y[m]
+    d = np.diff(yy)
+    if period:
+        d = (d + period / 2) % period - period / 2
+    return tt[1:], d
+
+
+def _jump(name: str, ref: Series, oth: Series, r0: float, r1: float, run: str, x: Dict) -> Optional[Dict]:
+    """A discontinuity in one run only: a sample-to-sample change in the other run more than JUMP_REF times the
+    largest the reference makes anywhere in the range and JUMP_OWN times the 99th percentile of the other run's own
+    changes, and more than the signal's own threshold. A step both runs share is in the reference's largest change,
+    so it is never a jump; a level signal's switch is a `state`. An angle's change is taken the short way round."""
+    from svcore.compare import angle_period
+    period = angle_period(name, [ref[1], oth[1]])
+    _, dr = _steps(ref[0], ref[1], r0, r1, period)
+    to, do = _steps(oth[0], oth[1], r0, r1, period)
+    if len(dr) < 3 or len(do) < 3:
+        return None
+    big = np.abs(do)
+    # and beyond the signal's own threshold (a signal at rest in both runs has no usual change to compare with)
+    lim = max(JUMP_REF * float(np.max(np.abs(dr))), JUMP_OWN * float(np.percentile(big, 99)), float(x.get("threshold") or 0.0))
+    hit = np.flatnonzero(big > lim)
+    if not len(hit):
+        return None
+    i = int(hit[0])
+    m = _in(oth[0], r0, r1) & np.isfinite(oth[1])
+    yy = oth[1][m]
+    return {"t": float(to[i]), "kind": "jump", "signals": [name], "run": run, "size": float(do[i]),
+            "from": float(yy[i]), "to": float(yy[i + 1]), "refMaxStep": float(np.max(np.abs(dr)))}
+
+
+# ------------------------------------------------------------------ what a level signal switches by
+def _scheduler(level: Tuple[Series, Series], cands: Dict[str, Tuple[Series, Series]]) -> Optional[Dict]:
+    """The one parted signal on whose crossing of ONE level each switch of a level signal comes, in BOTH runs - read
+    only where at least one switch comes at another time in the two runs (else any signal alike in both would fit).
+    For each switch (from -> to, its first occurrence in each run): the candidate's values a sample period of the
+    level signal before and at the switch bracket an interval in each run; the two intervals must overlap (a common
+    level `at`), and in each run the candidate must stay on one side of that level from the previous switch up to this
+    one and on the other side from it to the next switch (a clean crossing - a noisy or constant signal never fits).
+    Two candidates that fit, or none: None - said only when sure. {name, levels: [{from, to, at}]}."""
+    def trans(s: Series) -> Dict[Tuple[float, float], Tuple[float, float, float]]:
+        te, ve = _entries(*s)
+        out: Dict[Tuple[float, float], Tuple[float, float, float]] = {}
+        for k in range(1, len(te)):
+            nxt = float(te[k + 1]) if k + 1 < len(te) else float(s[0][-1])
+            out.setdefault((float(ve[k - 1]), float(ve[k])), (float(te[k - 1]), float(te[k]), nxt))
+        return out
+    (la, lb) = level
+    dt = np.diff(la[0])
+    per = float(np.median(dt)) if len(dt) else 0.0
+    ta, tb = trans(la), trans(lb)
+    common = [k for k in ta if k in tb]
+    if not common or not any(abs(ta[k][1] - tb[k][1]) > 2 * per for k in common):
+        return None
+
+    def clean(c: Series, w: Tuple[float, float, float], at: float) -> bool:
+        t, y = c
+        before = y[(t >= w[0]) & (t <= w[1] - 0.5 * per)] - at
+        after = y[(t >= w[1]) & (t <= w[2] - 0.5 * per)] - at
+        if not len(before) or not len(after):
+            return False
+        return bool(((before < 0).all() and (after > 0).all()) or ((before > 0).all() and (after < 0).all()))
+    fits = []
+    for name, (ca, cb) in cands.items():
+        levels = []
+        for k in common:
+            wa, wb = ta[k], tb[k]
+            ia = (float(np.interp(wa[1] - per, ca[0], ca[1])), float(np.interp(wa[1], ca[0], ca[1])))
+            ib = (float(np.interp(wb[1] - per, cb[0], cb[1])), float(np.interp(wb[1], cb[0], cb[1])))
+            lo, hi = max(min(ia), min(ib)), min(max(ia), max(ib))
+            at = 0.5 * (lo + hi)
+            if not (np.isfinite(lo) and np.isfinite(hi)) or lo > hi or not (clean(ca, wa, at) and clean(cb, wb, at)):
+                break
+            levels.append({"from": k[0], "to": k[1], "at": at})
+        else:
+            fits.append({"name": name, "levels": levels})
+    return fits[0] if len(fits) == 1 else None
+
+
+# ------------------------------------------------------------------ the account
+BRIEF_ALWAYS = ("state", "relation", "jump", "singular", "limit", "runaway", "cascade", "ends", "nodata")
 
 
 def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Optional[Dict], states: Set[str],
-            near: float) -> Dict:
-    """One list in time order: each group of the ranking a `parted` line (a state's parting is its `state` line), the
-    other events, the cascade. The rules that keep it short: events of one kind (MERGED) of the same run within `near`
-    (the cascade's window) of the line's first are one line - `signals` lists them, `items` gives each one's numbers
-    in the same order (the line's own fields are its first's); the first STORY_PARTINGS parting lines in full; from
-    the cascade's start no parting, outside or runaway line of its own (the cascade's count holds them); an outside /
-    runaway / limit of an angle marked as the angles' artefact, from the singular moment on, has no line (the
-    singular line says it)."""
+            vgroups: List[Dict], near: float) -> Dict:
+    """One list in time order - every event (the full story); each marked `brief` or not (the brief account).
+
+    The full story: each group of the ranking a `parted` line, the other events, the cascade. One fact, one line: a
+    state's or an estimate-against-truth's parting is its own line (no parted line); the components of one vector or
+    quaternion are one line under its `vgroup` label (the attitude angle with them when there is one) - their later
+    partings and outsides fold into its first; signals that part together (a tie) are one line; an outside / runaway /
+    limit of an angle marked as the angles' artefact has no line (the singular line says it); from the cascade's
+    start no parting, outside or runaway line (the cascade's count and `storyLeft` hold them); `nodata` of one cause
+    and run at one moment is one line.
+
+    The brief account (`brief: true`), rules without any domain: every state, relation, jump, singular, limit, runaway,
+    cascade, ends and nodata; ONE outside - the first whose largest excursion is at least OUTSIDE_BRIEF of the
+    reference's range (`beyond`): the moment the other run left the reference's operating region; the later ones are
+    that same departure seen in other signals (all in the full story); the partings between two told events as ONE line - the first of the run, `then` listing the rest
+    [{t, signals}] - except a parting or a jump of angles marked as the singular attitude's artefact: told under its
+    singular line (`artefacts` [{t, kind, signals}]; the line itself `explained: "singular"`, not brief) - the jump is
+    found without knowing about angles, the singular line explains it. So it holds at most 2 E + 1 lines, E its events other than partings; and it is a subset of the
+    full story, in the same order."""
     by = {x["name"]: x for x in ranked}
+    member = {n: g for g in vgroups for n in g["names"]}
+    for g in vgroups:                                  # the attitude angle of a quaternion joins its group
+        for x in ranked:
+            if x.get("pseudo") == "attitudeAngle" and set(x.get("of") or []) == set(g["names"]):
+                member[x["name"]] = g
     sing = {n: e["t"] for e in events if e["kind"] == "singular" for n in e["signals"]}
+    skip = set(states)
     lines: List[Dict] = []
     for gi, g in enumerate(groups_):
-        names = [n for n in g["names"] if n not in states]
+        names = [n for n in g["names"] if n not in skip]
         if not names:
             continue
         xs = [by[n] for n in names if n in by]
@@ -410,11 +739,14 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
                       "up": [bool(x.get("up")) for x in xs],
                       "artefact": [x["name"] for x in xs if x.get("artefact")],
                       **({"afterCascade": True} if xs and all(x.get("afterCascade") for x in xs) else {})})
-    order = {"ends": 0, "nodata": 1, "parted": 2, "state": 3, "outside": 4, "singular": 5, "limit": 6, "runaway": 7, "cascade": 8}
-    every = sorted(lines + events + ([cas] if cas else []), key=lambda e: (e["t"], order.get(e["kind"], 9)))
+    order = {"ends": 0, "nodata": 1, "parted": 2, "state": 3, "relation": 4, "outside": 5, "singular": 6, "jump": 7, "limit": 7,
+             "runaway": 8, "cascade": 9}
+    every = sorted(lines + events + ([cas] if cas else []), key=lambda e: (e["t"], order.get(e["kind"], 10)))
     out: List[Dict] = []
     seen = set()
-    left = shown = 0
+    told: Dict[Tuple[str, str], Dict] = {}            # (kind, vector group label) -> its line
+    nd: Dict[Tuple[str, str, int], Dict] = {}
+    left = 0
     first = True
     for e in every:
         key = (e["kind"], tuple(e["signals"]))
@@ -425,25 +757,133 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
         if e["kind"] in ("outside", "runaway", "limit") and all(by.get(n, {}).get("artefact") and e["t"] >= sing.get(n, np.inf)
                                                                 for n in e["signals"]):
             continue                                    # the angles' artefact: the singular line says it
-        if e["kind"] in ("parted", "state") and first:    # the first parting, whichever line tells it
+        if e["kind"] in ("parted", "outside"):          # the components of one vector: one line
+            kept = []
+            for n in e["signals"]:
+                grp = member.get(n)
+                if grp is None:
+                    kept.append(n)
+                    continue
+                got = told.get((e["kind"], grp["label"]))
+                if got is None:
+                    told[(e["kind"], grp["label"])] = e
+                    e.setdefault("vgroups", []).append({"label": grp["label"], "names": [n]})
+                    kept.append(n)
+                elif got is not e:
+                    next(v for v in got["vgroups"] if v["label"] == grp["label"])["names"].append(n)
+                    got["signals"] = got["signals"] + [n]
+                else:
+                    next(v for v in e["vgroups"] if v["label"] == grp["label"])["names"].append(n)
+                    kept.append(n)
+            if not kept:
+                continue
+            if len(kept) < len(e["signals"]) and e["kind"] == "parted":
+                keep = [i for i, n in enumerate(e["signals"]) if n in kept]
+                e = {**e, "signals": kept, "up": [e["up"][i] for i in keep]}
+        if e["kind"] in ("parted", "state") and first:   # the first parting, whichever line tells it
             e["first"] = True
             first = False
-        if e["kind"] == "parted":
-            if late or shown >= STORY_PARTINGS:
+        if late:
+            if e["kind"] == "parted":
                 left += 1
-                continue
-            shown += 1
-        elif late:
             continue
-        if e["kind"] in MERGED:
-            mine = {k: v for k, v in e.items() if k not in ("t", "kind", "signals", "run")}
-            into = next((o for o in reversed(out) if o["kind"] == e["kind"] and o.get("run") == e.get("run")
-                         and e["t"] - o["t"] <= near), None)
-            if into is not None:
-                into["signals"] = into["signals"] + e["signals"]
-                into["items"].append({"t": e["t"], "signals": e["signals"], **mine})
+        if e["kind"] == "state":                         # level signals switching alike, together: one line
+            twin = next((o for o in out if o["kind"] == "state" and o["t"] == e["t"] and o.get("run") == e.get("run")
+                         and (o.get("a"), o.get("b"), o.get("back")) == (e.get("a"), e.get("b"), e.get("back"))), None)
+            if twin is not None:
+                twin["signals"] = twin["signals"] + e["signals"]
                 continue
-            e = {**e, "items": [{"t": e["t"], "signals": e["signals"], **mine}]}
+        if e["kind"] == "relation":                      # relations breaking together or sharing a signal: one line
+            line = next((o for o in out if o["kind"] == "relation" and o["run"] == e["run"]
+                         and (set(o["signals"]) & set(e["signals"]) or e["t"] - o["t"] <= near)), None)
+            if line is not None:
+                line["pairs"].append(list(e["signals"]))
+                line["signals"] = line["signals"] + [n for n in e["signals"] if n not in line["signals"]]
+                continue
+            e["pairs"] = [list(e["signals"])]
+        if e["kind"] == "jump":                          # jumps of one run at one sample: one line
+            line = next((o for o in out if o["kind"] == "jump" and o["run"] == e["run"] and abs(o["t"] - e["t"]) <= near), None)
+            if line is not None:
+                line["signals"] = line["signals"] + e["signals"]
+                line.setdefault("more", []).append({"signals": e["signals"], "t": e["t"], "size": e["size"]})
+                continue
+        if e["kind"] == "nodata":
+            k = (e["run"], e["cause"], int(round(e["t"] / max(near, 1e-12))))
+            if k in nd:
+                nd[k]["signals"] = nd[k]["signals"] + e["signals"]
+                continue
+            nd[k] = e
         out.append(e)
+    head: Optional[Dict] = None                        # the brief account
+    outside_told = False
+    for e in out:
+        arte = set(e.get("artefact") or []) if e["kind"] == "parted" else \
+            {n for n in e["signals"] if by.get(n, {}).get("artefact") and e["t"] >= sing.get(n, np.inf)} if e["kind"] == "jump" else set()
+        if e["signals"] and set(e["signals"]) <= arte:
+            sg = next((o for o in reversed(out[:out.index(e)]) if o["kind"] == "singular"
+                       and set(e["signals"]) & set(o["signals"])), None)
+            if sg is not None:                          # the angles' artefact: told under the singular line
+                sg.setdefault("artefacts", []).append({"t": e["t"], "kind": e["kind"], "signals": e["signals"]})
+                e["brief"], e["explained"] = False, "singular"
+                continue
+        if e["kind"] == "parted":
+            if head is None:
+                head = e
+                e["brief"], e["then"] = True, []
+            else:
+                head["then"].append({"t": e["t"], "signals": e["signals"]})
+                e["brief"] = False
+            continue
+        e["brief"] = e["kind"] in BRIEF_ALWAYS or (e["kind"] == "outside" and not outside_told
+                                                   and e.get("beyond", 0.0) >= OUTSIDE_BRIEF)
+        outside_told = outside_told or (e["kind"] == "outside" and e["brief"])
+        if e["brief"]:
+            head = None
     return {"story": out, "storyLeft": left}
 
+
+def _link(story: List[Dict], ranked: List[Dict], chain: Dict) -> None:
+    """Each state / limit / outside / runaway / relation / jump line gets `after`: the nearest EARLIER event or parting
+    among the signals it is related to by the data - itself, the signal its difference `follows` in the ranking, its
+    predecessors in the chain, a level signal's scheduler - {kind, signals, t, dt}. An order, never a cause."""
+    by = {x["name"]: x for x in ranked}
+    pred: Dict[str, Set[str]] = {}
+    for ed in chain.get("edges") or []:
+        pred.setdefault(ed["b"], set()).add(ed["a"])
+    for e in story:
+        if e["kind"] not in ("state", "limit", "outside", "runaway", "relation", "jump"):
+            continue
+        rel = set(e["signals"])
+        for n in e["signals"]:
+            f = (by.get(n) or {}).get("follows")
+            if f:
+                rel.add(f["name"])
+            rel |= pred.get(n, set())
+        if e.get("scheduledBy"):
+            rel.add(e["scheduledBy"]["name"])
+        best: Optional[Dict] = None
+        for n in rel:
+            x = by.get(n)
+            if x is not None and x["t"] < e["t"] and (best is None or x["t"] > best["t"]):
+                best = {"kind": "parted", "signals": [n], "t": x["t"]}
+        for o in story:
+            if o is e or o["kind"] in ("parted", "cascade") or o["t"] >= e["t"] or not rel & set(o["signals"]):
+                continue
+            if best is None or o["t"] > best["t"] or (o["t"] == best["t"] and best["kind"] == "parted"):
+                best = {"kind": o["kind"], "signals": o["signals"], "t": o["t"]}
+        if best is not None:
+            e["after"] = {**best, "dt": e["t"] - best["t"]}
+
+
+def look_first(story: List[Dict], reference: str = "A") -> Dict:
+    """Where to look first: the first parting, and the first thing the other run did that the reference never did
+    (the first event of the other run that is not a parting, nor a switch the reference also makes, nor the
+    cascade)."""
+    other = "B" if reference == "A" else "A"
+    first = next((e for e in story if e.get("first")), None)
+    ev = next((e for e in story if e is not first and e["kind"] not in ("parted", "cascade") and e.get("run") == other
+               and not (e["kind"] == "state" and e.get("otherSwitch") is not None)), None)
+
+    def short(e: Optional[Dict]) -> Optional[Dict]:
+        return None if e is None else {k: v for k, v in e.items() if k in ("t", "kind", "signals", "run", "tUncertainty")}
+    return {"parted": short(first), "event": short(ev)}

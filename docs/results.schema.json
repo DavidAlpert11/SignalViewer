@@ -85,7 +85,7 @@
     },
     "parted": {
       "type": "object", "description": "where two runs parted: A - B of every signal both have, against a threshold from its own noise or written precision (or --ignore-below); times are B's",
-      "required": ["a", "b", "align", "shift", "range", "reference", "story", "storyLeft", "inputs", "ranked", "already", "same", "skipped", "nodata", "groups", "chain", "onlyA", "onlyB"],
+      "required": ["a", "b", "align", "shift", "range", "reference", "story", "storyLeft", "lookFirst", "inputs", "ranked", "already", "same", "skipped", "nodata", "groups", "chain", "onlyA", "onlyB"],
       "properties": {
         "a": {"$ref": "#/$defs/file"}, "b": {"$ref": "#/$defs/file"},
         "align": {"enum": ["start", "aligned", "state", "auto"]},
@@ -96,7 +96,9 @@
         "reference": {"enum": ["A", "B"], "description": "the run that is fine: the story's events are what the other one does"},
         "story": {"type": "array", "description": "what happened, in order: the partings and the events read from the data (svcore/divergence_story.py); an order of events, never a cause",
           "items": {"$ref": "#/$defs/storyEvent"}},
-        "storyLeft": {"type": "integer", "description": "partings without a line of their own in the story (after the cascade, or beyond the first 10)"},
+        "storyLeft": {"type": "integer", "description": "partings without a line of their own: from the cascade's start on"},
+        "lookFirst": {"type": "object", "description": "where to look first: `parted` the first parting's line, `event` the first thing one run did that the reference never did (each {t, kind, signals, run, tUncertainty} or null)",
+          "properties": {"parted": {"type": ["object", "null"]}, "event": {"type": ["object", "null"]}}},
         "inputs": {"type": "array", "description": "what differs in the inputs: of every name both runs have (whatever --signals asks), the ones constant in both with different values",
           "items": {"type": "object", "required": ["name", "a", "b"], "properties": {"name": {"type": "string"}, "a": {"type": "number"}, "b": {"type": "number"}}}},
         "plot": {"type": "string", "description": "--plot: the picture written"},
@@ -120,7 +122,7 @@
       "description": "one line of the story; more kinds may come - read `kind` and the fields it has",
       "properties": {
         "t": {"type": "number", "description": "s, B's time"},
-        "kind": {"type": "string", "description": "parted, outside, limit, singular, nodata, ends, state, runaway, cascade"},
+        "kind": {"type": "string", "description": "parted, outside, relation, jump, limit, singular, nodata, ends, state, runaway, cascade - more may come"},
         "signals": {"type": "array", "items": {"type": "string"}},
         "run": {"enum": ["A", "B"], "description": "whose event it is"},
         "tUncertainty": {"type": "number"}, "first": {"type": "boolean", "description": "the first parting"},
@@ -135,7 +137,21 @@
         "otherSwitch": {"type": ["number", "null"]}, "lag": {"type": ["number", "null"]}, "rank": {"type": "integer"},
         "doubling": {"type": "number"}, "factor": {"type": "number"},
         "t1": {"type": "number"}, "count": {"type": "integer"}, "of": {"type": "integer"}, "window": {"type": "number"},
-        "items": {"type": "array", "description": "a merged line: each signal's own numbers, in the order of `signals`"}
+        "brief": {"type": "boolean", "description": "in the brief account (the rules: svcore/divergence_story.py `account`)"},
+        "then": {"type": "array", "description": "a brief parting line: the partings after it up to the next told event [{t, signals}]"},
+        "vgroups": {"type": "array", "description": "the components of one vector / quaternion told as one: [{label, names}]"},
+        "pairs": {"type": "array", "description": "relation: every pair [[x, y]] of the line (relations breaking together or sharing a signal)"},
+        "artefacts": {"type": "array", "description": "singular: the angles' partings and jumps it explains [{t, kind, signals}]"},
+        "explained": {"const": "singular", "description": "a line a known structure explains (told under that line, not brief)"},
+        "size": {"type": "number"}, "from": {"type": "number"}, "to": {"type": "number"},
+        "refMaxStep": {"type": "number", "description": "jump: the reference's largest change in one sample"},
+        "more": {"type": "array", "description": "jump: the other signals jumping with it [{signals, t, size}]"},
+        "after": {"type": "object", "description": "the nearest earlier event or parting of a related signal (itself, what it follows, its chain predecessors, its scheduler): {kind, signals, t, dt} - an order, never a cause"},
+        "scheduledBy": {"type": "object", "description": "state: the signal on whose crossing of one level each switch comes in both runs: {name, levels: [{from, to, at}]}"},
+        "extreme": {"type": "number"}, "beyond": {"type": "number", "description": "outside: the largest excursion beyond the reference's range, as a share of that range"},
+        "back": {"type": ["number", "null"], "description": "outside / state: when it is back (inside the range / the same in both runs); null: not in the range"},
+        "until": {"type": ["number", "null"], "description": "limit: when it leaves the limit; null: to the end"},
+        "at": {"type": "number"}
       }
     },
     "parting": {
@@ -153,7 +169,8 @@
         "noise": {"type": "number"}, "group": {"type": "integer", "description": "index into groups: a tie"},
         "follows": {"type": "object", "properties": {"name": {"type": "string"}, "lag": {"type": ["number", "null"]}, "r": {"type": "number"}}},
         "artefact": {"const": "singular"}, "afterCascade": {"type": "boolean"},
-        "pseudo": {"const": "attitudeAngle", "description": "the angle between the two runs' attitudes (a quaternion both have), `of` its four names"},
+        "pseudo": {"const": "attitudeAngle", "description": "not a signal of the files: the angle between the two runs' attitudes (a quaternion both have); `of` the names it is made of"},
+        "of": {"type": "array", "items": {"type": "string"}},
         "peak": {"type": "object", "description": "the largest |A - B|: t, d = A - B, ratio = |d| / threshold, threshold (there)"},
         "atEnd": {"type": "object"}, "atEvent": {"type": "object"}
       }

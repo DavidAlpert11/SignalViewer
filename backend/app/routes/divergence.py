@@ -77,11 +77,13 @@ Answer:
     inputs   [{name, a, b}] what differs in the inputs: of EVERY name both have (whatever `signals` asks), the ones
              constant in both with different values (a, b: A's and B's value) - often the parameter that changed
     reference  the reference run asked
-    story    IV9: what happened, in order - [{t, kind, signals, ...}], the partings (`parted`, a tie one line) and the
-             events read from the data (outside, limit, singular, nodata, ends, state, runaway, cascade); every kind's
-             fields and rules: svcore/divergence_story.py. The partings before the cascade in full (at most 10), none
-             of their own from the cascade on; the events of one kind and run close together are one line (`items`)
-    storyLeft  the partings without a line of their own
+    story    IV9: what happened, in order - the full story [{t, kind, signals, brief, ...}]: the partings (`parted`, a
+             tie one line) and the events read from the data (outside, relation, jump, limit, state, runaway, nodata,
+             ends, cascade; singular as an explanation); each kind's fields and rules: svcore/divergence_story.py. Each
+             line `brief` or not (the brief account: at most 2 E + 1 lines); from the cascade on no parted / outside /
+             runaway line
+    storyLeft  the partings without a line of their own (from the cascade on)
+    lookFirst  {parted, event}: the first parting, and the first thing the other run did that the reference never did
     ranked items may also carry: artefact ("singular": an Euler angle's parting where its triple is singular),
              afterCascade (true), pseudo ("attitudeAngle": the angle between the two runs' attitudes from a quaternion
              both have, `of` its four names; idA / idB null - no series of its own)
