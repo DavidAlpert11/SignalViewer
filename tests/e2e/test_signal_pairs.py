@@ -66,4 +66,4 @@ def test_pairs_in_the_panel_and_a_selection_in_ctrl_k(pg):
     pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).some(s => s.name.startsWith('rms('))")
     pg.keyboard.press("Control+k")
     pg.keyboard.type("Differences in pairs")
-    assert "pr_a − pr_b (3 pairs)" in pg.locator(".pal-item").first.inner_text()
+    assert "A − B (3 pairs)" in pg.locator(".pal-item").first.inner_text()   # the recordings by their tags (as the selection's right-click)
