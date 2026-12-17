@@ -17,6 +17,9 @@ compare. Everything runs on your computer; nothing is sent anywhere.
   network share), in a folder and online, or not at all; a newer version is then offered in a small notice
   (*Update now*, *Later*, *Skip this version*). The version is beside the app's name in the top row; a click opens
   Settings ▸ Updates ([Updates](install.md#updates)).
+
+  ![A newer version offered in the notice (Update now, Later, Skip this version) beside Settings ▸ Updates: the version, the kind of installation, the folder, Check now](images/73_updates.png)
+
 - The first screen offers **examples** (a flight log, a pump on a test bench, a model against its flight, a fault to
   find, a report, a tuning and its working assumptions in Sweeps…); *Help → Examples* has all 18, by area ([the examples](examples/index.md)).
   One click opens one ready to look at – the quickest way to learn the app.
@@ -65,7 +68,7 @@ A simulation often writes one file per part - the 6-DOF, the sensors, the naviga
 files are **one recording**: one colour and one tag, and the reports, the checks and *What changed?* read them as one
 flight. Nothing is copied; each file keeps its own rate.
 
-<!-- picture: join_files.png (sv-media) -->
+![Two simulations of five files each, joined: two recordings, each one tag and one colour, its files listed under it; one plot draws the truth, the baro, the navigation and the guidance's command - four files of one recording](images/71_join_files.png)
 
 - **Offered by itself:** files that look like one recording (one folder, overlapping in time, few names in common, a
   common name stem) are offered when they open: *N files look like one recording… Join them?* - **Join** or
@@ -130,6 +133,9 @@ flight. Nothing is copied; each file keeps its own rate.
   the rest thin and grey (only on screen; *None* brings the colours back). With three or more there is also
   *Envelope of the recordings* - their band instead of a line each. Past ten recordings the colours repeat, drawn
   wider or thinner.
+
+  ![Two recordings in one plot: each in its colour, a line style per signal (top); below, Highlight one recording on B - B in its colour, A thin and grey](images/72_highlight_recording.png)
+
 - **Show B instead of A:** right-click a tab's name ▸ *Show ▸ B instead of A* (or the plot's ⋯ menu for one
   plot) swaps every line of recording A for the same signal of B, coloured by the usual rule; signals B does
   not have stay A's and the notice counts them. One Undo.
@@ -548,10 +554,14 @@ even when the two agree. Euler angles made near ±90° pitch get a *near gimbal 
 lane on the plots) and a note in their tooltip; there roll and yaw cannot be told apart. A quaternion
 whose norm is not 1, or a matrix that is not a rotation, is said in the tooltip and corrected.
 
+![Compare attitudes: a quaternion (XKQ) against Euler angles (ATT) - both Euler sets, the error angle and rotation vector through the quaternion, and the plain Euler differences](images/75_compare_attitudes.png)
+
 **Two signals: delay and frequency response.** Select two, right-click: *Delay and correlation* says
 "B follows A by 0.18 s (r = 0.93)" between the cursors (else over the view), with *Shift B by it*
 and *Copy*. *Frequency response A → B* opens a tab with the gain (dB), the phase (deg) and the
 coherence against log frequency; trust the gain and phase where the coherence is high.
+
+![Frequency response RateCmd → Rate: the gain, the phase and the coherence on log frequency, in a new tab](images/76_frequency_response.png)
 
 A new signal made from two files belongs to the file of `x` (or, in a Formula, of the names written
 without a file); a source written with its file - and the baseline of a *Compare runs* difference -
@@ -999,3 +1009,9 @@ box. With two lines or more selected (Ctrl+click the legend chips or the signal 
 *N lines selected · A − B · Operations ▾ · ×* - the same operations as the right-click. A menu row that cannot be
 used says why next to it. Short tips appear once the first time you do something that has a next step (select two
 lines, measure a span, open a second file); *Settings → Show the tips again* brings them back.
+
+![Ctrl+K, "difference" typed with nothing selected yet: the commands first, greyed with what they need, then the others](images/77_ctrl_k_commands.png)
+
+![Two lines selected: the plot bar shows 2 lines selected · Speed − Throttle · Operations ▾, its menu open](images/74_selection_bar.png)
+
+![Help → How do I…?: about thirty tasks, each with Do it](images/78_how_do_i.png)

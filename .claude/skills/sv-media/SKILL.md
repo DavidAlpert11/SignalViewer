@@ -26,7 +26,12 @@ python tools/make_readme_media.py --only examples     # the welcome cards' pictu
 - The training film is **narrated** (`tools/narration.py`): `pip install piper-tts`; the voice (en_US-lessac-medium) is
   fetched once into `~/.cache/signalviewer/voices` (or `SV_VOICE=<.onnx>`); `--silent` for none. A chapter's words are
   `f.say(...)` / `f.cap(..., say=...)` - the next step waits until the line is said. In a cloud sandbox Playwright's
-  video needs `ln -sf /usr/bin/ffmpeg /opt/pw-browsers/ffmpeg-1013/ffmpeg-linux` (its own ffmpeg is not installed).
+  video needs `mkdir -p /opt/pw-browsers/ffmpeg-1013 && ln -sf /usr/bin/ffmpeg /opt/pw-browsers/ffmpeg-1013/ffmpeg-linux` (its own ffmpeg is not installed).
   Examples without a welcome card open through Help -> Examples (`help_example`: sideways into the submenu, then down).
+- Everything at once: `SV_CHROMIUM=/opt/pw-browsers/chromium python tools/make_readme_media.py` (every scene and the
+  welcome cards, ~26 min in a cloud sandbox), then `python tools/make_social_preview.py`. An open menu in the picture:
+  74 (Operations ▾) and the film 47 (the plot's right-click, when it fits the window); reached through a right-click or
+  ⋯ menu (redo them when the menus change): 20, 53, 65, 71, 72, 75, 76.
+  73 starts its own server as an installed copy with a newer Setup in a folder (nothing leaves the machine).
 - Look at every picture you made (Read it) before committing; show the owner with the file-sending tool.
 - A picture used in the README or docs is referenced as `docs/images/…` / `images/…`; `mkdocs build --strict` checks.
