@@ -100,3 +100,78 @@ def test_a_given_up_analysis_stops(monkeypatch):
         asyncio.run(ask(True))
     assert e.value.status_code == 499 and steps[0] < 100
     check_cancelled()                          # the worker thread's flag does not stay behind
+
+
+def _pair(st: Store, nsig: int, n: int = 2000):
+    """Two runs of one simulation: most signals the same in both, every fifth parted from the middle on."""
+    t = np.arange(n) / 100.0
+    ids = []
+    for which in ("A", "B"):
+        r = Run(file_path=which, csv_display_name=which, time=t)
+        for i in range(nsig):
+            y = np.sin(t * (1 + i / 7.0)) * (1 + i % 3)
+            if which == "B" and i % 5 == 0:
+                y = y + np.where(t > t[-1] / 2, 0.01 * (t - t[-1] / 2), 0.0)
+            r.signals[f"s{i}"] = Signal(name=f"s{i}", data=y, time=t)
+        r.compute_metadata()
+        ids.append(st.add_pushed(which, r)[0].id)
+    return ids
+
+
+def test_where_parted_asked_again_reads_nothing_again(monkeypatch):
+    """IV perf: a question asked again with another heat-map width, sensitivity or range judges the kept pairs: no
+    pair is read again (`prepare`), and the same question is the same answer; a bystander whose samples are the same
+    in both runs has its noise read once, not twice."""
+    from svcore import divergence as dv
+    from svcore.investigate_runs import PartedRequest, where_parted
+    st = Store()
+    a, b = _pair(st, 20)
+    calls = {"prepare": 0, "noise": 0}
+    real_prepare, real_noise = dv.prepare, dv._noise
+
+    def prepare(*x, **kw):
+        calls["prepare"] += 1
+        return real_prepare(*x, **kw)
+
+    def noise(y):
+        calls["noise"] += 1
+        return real_noise(y)
+    monkeypatch.setattr(dv, "prepare", prepare)
+    monkeypatch.setattr(dv, "_noise", noise)
+    first = where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b], cols=100))
+    assert calls == {"prepare": 20, "noise": 20 + 4}          # 16 bystanders once, 4 parted pairs twice
+    assert len(first["ranked"]) == 4
+    for again in ({"cols": 101}, {"floor": 0.001}, {"range": "span", "t0": 3.0, "t1": 15.0}, {"reference": "B"}):
+        where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b], **{"cols": 100, **again}))
+    assert calls["prepare"] == 20
+    resize = where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b], cols=101))
+    plain = dv.divergence([(f"s{i}", st.signal(f"{a}/s{i}"), st.signal(f"{b}/s{i}")) for i in range(20)], 0.0,
+                          float(st.signal(f"{a}/s0")[0][-1]), cols=101)
+    heat = {x["name"]: x["heat"] for x in plain["ranked"] + plain["same"]}
+    assert all(x["heat"] == heat[x["name"]] for x in resize["ranked"] + resize["same"] if "heat" in x)
+    # a change of one signal reads that pair again, and only it
+    before = calls["prepare"]
+    st.set_transforms({f"{a}/s3": {"offset": 0.5}})
+    where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b], cols=100))
+    assert calls["prepare"] == before + 1
+
+
+def test_where_parted_scales_with_the_signals(monkeypatch):
+    """IV perf: twice the signals, twice the pairs read - linear (the story's pairs are capped)."""
+    from svcore import divergence as dv
+    from svcore.investigate_runs import PartedRequest, where_parted
+    counts = []
+    for nsig in (10, 20):
+        st = Store()
+        a, b = _pair(st, nsig)
+        calls = [0]
+        real = dv.threshold_base
+
+        def counted(*x, **kw):
+            calls[0] += 1
+            return real(*x, **kw)
+        monkeypatch.setattr(dv, "threshold_base", counted)
+        where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b]))
+        monkeypatch.setattr(dv, "threshold_base", real)
+        counts.append(calls[0])
+    assert counts[1] <= 2.2 * counts[0], counts
