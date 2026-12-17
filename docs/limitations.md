@@ -70,10 +70,6 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
       computer and version).
     - Installed with pip, the app finds the version and shows the command (`pip install -U signalviewer`) to run - it
       does not run pip in your Python environment. A source checkout (`run.py`) never checks: it is updated with git.
-    - macOS: the app copies (or downloads) the update itself, so macOS does not mark it as coming from the internet and
-      the new version starts without the Gatekeeper warning. Every build checks this on GitHub's macOS machine: the
-      built app updates itself, the restarted app must keep running and answering, the swapped folder must be the
-      package as built (executable bits, symlinks), and no file may carry the quarantine attribute.
 * `pip install signalviewer` (1.40.1): Python 3.9 to 3.15, 64-bit. On Python 3.15 HDF5 / MATLAB v7.3 and `.mcap` are
   left out (h5py, lz4, zstandard have no ready-made builds for it yet), on Windows on ARM Parquet (pyarrow) - such a
   file says so. 32-bit Python on Windows is not supported (numpy, pandas, scipy have no 32-bit builds): use a release

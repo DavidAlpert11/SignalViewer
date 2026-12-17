@@ -30,8 +30,9 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **UP - the app finds a newer version and updates itself (owner, 2026-12-16)** | IN PROGRESS - manager session, workstreams W1-W3 (+ W9 docs); spec: `docs/dev/RUN_UP_MR.md` part B, contracts: `docs/dev/contracts_up_mr.md` | UP1 - UP9 (ROADMAP); merged workstreams: W1, W1b, W2, W3, UPi |
-| **MR - several recordings open: colours, which recording, quick operations (owner, 2026-12-16)** | IN PROGRESS - manager session, workstreams W4-W8 (+ W9 docs); spec: `docs/dev/RUN_UP_MR.md` part C | MR1 - MR11 (ROADMAP); merged workstreams: W4, W5, W6, W7, W8 - all; MRi and W9b merged too; stage 3 / 4 running |
+| **REL 1.58.0** | PREPARED 2026-12-17 (REL158, branch `REL-1.58.0`): versions in every file, CHANGELOG `## 1.58.0` as one section with highlights, What's new 1.58.0 complete, README (en + he) / features / limitations / install / command-line reviewed, validation page (32 of 32), the live reports, mkdocs --strict; quick_check all green (Log) | the manager: the whole e2e suite, `[ci]`, build.yml; then the owner tags `v1.58.0` |
+| **UP - the app finds a newer version and updates itself (owner, 2026-12-16)** | DONE 2026-12-17 - UP1 - UP9, UP2b, UP3b, UPl (ROADMAP); spec: `docs/dev/RUN_UP_MR.md` part B | proved only by build.yml: the installer kind's PowerShell (an all-users install elevated, the `.old` backup) |
+| **MR - several recordings open: colours, which recording, quick operations (owner, 2026-12-16)** | DONE 2026-12-17 - MR1 - MR11 (ROADMAP), with LY1 - LY5, ANA / ANB / ANC, DS1 / DS2 of the same round; spec: `docs/dev/RUN_UP_MR.md` part C | - |
 | **REL 1.57.0** | PREPARED 2026-12-16 (RG12): versions in every file, CHANGELOG `## 1.57.0` with highlights, README (en + he) / features / limitations / examples / install reviewed, validation page, the new example's card picture, mkdocs --strict; quick_check all green; the whole e2e suite (Log) and ci by `[ci]` (green on 885c0a5: frontend, backend 3.9 / 3.12, e2e) | the owner tags `v1.57.0` |
 | **RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16)** | DONE 2026-12-16 - RG1 - RG12 (ROADMAP); spec in Open specs | pictures of the README not refreshed (the report's scene 64 still true); the in-app preview does not fold (RP2: the page being written stays open) |
 | **REL 1.56.1** | PREPARED 2026-12-15 (owner: "yes" to a patch release for SK): versions in every file, CHANGELOG `## 1.56.1` with highlights, features / limitations / install reviewed (README unchanged: nothing there about speed), validation page, mkdocs --strict; the whole e2e suite (Log) and ci by `[ci]` | the owner tags `v1.56.1` |
@@ -134,7 +135,7 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
-### UP + MR - updates, and several recordings (owner, 2026-12-16) - SPECS, BEING BUILT (one manager session, parallel workers)
+### UP + MR - updates, and several recordings (owner, 2026-12-16) - SPECS, DONE (1.58.0 prepared)
 
 Both specs, the manager's instructions and the working mode of this round are one file: **`docs/dev/RUN_UP_MR.md`**
 (part A the manager, part B SPEC UP, part C SPEC MR). The contracts the workstreams share: `docs/dev/contracts_up_mr.md`.
@@ -146,13 +147,23 @@ at the end, then release 1.58.0 prepared (the owner tags).
 app itself"** - part **UP3b**, with W3: the version visible in the window without opening a dialog (where: W3 checks
 what shows it today and extends that - one place), and in Settings ▸ Updates / Help ▸ About.
 
-**Where the manager is** (kept current - a new manager session continues from here):
-- Stage 0 (contracts, bookkeeping): DONE (main 48e4e36: the contracts and their shared code - `colorLines` stub, `recordings.ts`, `joinCandidates` / `joinOffered`).
-- Workstreams: W1 updates backend (UP1, UP2), W2 packaging (UP5 - UP7), W3 updates UI (UP3, UP3b, UP4), W4 colours and
-  width (MR1 - MR4), W5 strips and joining (MR5, MR6), W6 What changed (MR7), W7 Which recordings (MR8), W8 ƒ and quick
-  operations (MR9, MR10) - all eight RUNNING since 2026-12-16 (agents in worktrees of this session; branches `W1-updates-backend`, `W2-updates-packaging`, `W3-updates-ui`, `W4-colours`, `W5-strips-joining`, `W6-what-changed`, `W7-which-recordings`, `W8-fx-quick-ops`; none merged yet). W9 docs (UP8, MR11): after W1 - W8 are merged.
-- 2026-12-16, later: MERGED on main - W1 - W9, UPi, MRi, UPp, MRp, MRp2, LY, UPl, ANA (measure and find), BF (build fixes: no BCJ2 in the `.7z`, `tools/check_7z.py`, the Windows helper test, mypy pinned 2.5.0), LY4 + LY5 (everyday actions, spans, several plots). RUNNING: ANB (`ANB-span-compare`), ANC (`ANC-vectors-ops`, with quaternion / DCM), DS1 (`DS1-findable`; the audit: scratchpad `ds/report.md`). NEXT: merge them; DS2 (menus restructured, every ability registered in `commands.ts`); a pictures worker (skill `sv-media`); quick_check; the whole e2e suite again (first pass 145 / 145 files on 6ca4616); `[ci]`; build.yml (run again after BF); release 1.58.0 (skill `sv-release`, no tag).
-- For the owner in the final summary (defaults taken): the Windows portable `.7z` IS supported now (UPl), so that earlier note is void; the palette (pictures `docs/dev/palette_*.png`; blue and purple are the hardest pair for colour-blind readers - from the requested order); 10 colours before they repeat (the spec said about 7); dense lines now drawn at their width by the fast path (numbers in ROADMAP MR4) - no threshold to decide; the right-click join joins at once; `py7zr` also for the pip packages; the new dependency `py7zr` (Linux / macOS packages are `.7z`); the Windows portable updates from the `.zip` only (not `.7z`); a joined recording takes its first file's tag and colour.
+**State at the end of the round (2026-12-17):**
+- **Everything merged on main** - W1 - W9, UPi, UPp, UPl, MRi, MRp, MRp2, LY (LY1 - LY5), BF / BF2, ANA, ANB, ANC / ANC2,
+  DS1 / DS2, EF / EF2, FX / FX2, PIC / PIC2 - and release 1.58.0 prepared on top (REL158, branch `REL-1.58.0`).
+- **Checks** - REL158 on its branch: `tools/quick_check.py` all green (tsc, oxlint none new, Vitest 712 in 117 files,
+  pytest 2830 passed + 20 skipped, mypy), `mkdocs build --strict`, `test_release_files.py` and the version tests, `commands.test.ts`.
+  The manager adds: the whole e2e suite (914 tests in 148 files), `[ci]`, build.yml.
+- **Then the owner tags `v1.58.0`** (skill `sv-release` step 9) and, once the tag's build is green, his two steps
+  (step 10): 1. publish the GitHub release (the draft the build made - `latest.json` is attached by the build, never
+  written by hand); 2. copy the new file(s) for his machines into the lab's updates folder as they are on the release
+  page (`SignalViewer-Setup-1.58.0.exe`, the Windows portable's `-Windows-x64-portable.zip`, or the Linux / macOS
+  `-portable.7z`). 1.58.0 is the first version that updates itself: every computer installs it by hand once.
+- For the owner (defaults taken): the palette (pictures `docs/dev/palette_*.png`; blue and purple are the hardest pair
+  for colour-blind readers - from the requested order); 10 colours before they repeat (the spec said about 7); dense
+  lines drawn at their width by the fast path (numbers in ROADMAP MR4); the right-click join joins at once; the new
+  dependency `py7zr` (the Linux / macOS packages are `.7z`; also in the pip packages). Two earlier notes are void: the
+  Windows portable updates from its `.zip` or its `.7z` (UPl), and joined recordings are tagged A, B, C in their order
+  (FX), no longer by their first file's tag.
 
 ### RG - several files that are one recording; reports a reader can follow (owner, 2026-12-16) - SPEC, DONE (1.57.0)
 
@@ -946,6 +957,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-17 REL158 release 1.58.0 prepared on branch `REL-1.58.0` (not pushed, not tagged): the version in build.bat, version.py, CITATION.cff (date 2026-12-17), the installer's two files, server.json, install.md; CHANGELOG `## 1.58.0` rewritten from the merge-by-merge lines into one section (Highlights; The app updates itself, Several recordings, Plots and recordings every day, Measure / find by hand, Vectors / attitudes / delay / frequency response, Finding what the app can do, Fixed - each behaviour said once, as it is now); What's new 1.58.0: 31 lines, updates / Ctrl+K / colours by recording / joining / quick operations first, eight new; README (en + he: several recordings, work by hand, updates install themselves, 20 examples, picture 72), features (an Updates section, Help → Newer versions no longer says the app never checks, Ctrl+K, pictures 71 / 72 / 73 / 75 / 76), limitations (only the updates' choices left: no code signing, no delta updates, pip shows the command, a source checkout never checks - the macOS note moved to install.md), install (test counts), command-line (the palette); validation page (32 of 32, 1.58.0), the live reports made again. Checks: quick_check all green (tsc, oxlint none new, Vitest 712, pytest 2830 + 20 skipped, mypy) - its first run failed `test_concurrency::test_a_report_never_holds_a_plots_slot` under the load of the e2e run on main (the plots' order is the thread pool's; now compared as a set); mkdocs --strict. e2e: none run here (the manager runs the whole suite: 914 tests in 148 files).
 - 2026-12-17 UP + MR manager: merged FX2 (join / split recolours the plots in the same Undo - `changeGroups`; "לשונית" with `test_a_tab_is_lashonit`; notices by key `ToastWords`; the chip's ▾). The whole e2e suite, second pass on 979ba48 (before FX2): 141 of 145 files green; failing `test_capabilities` (1), `test_maps_names_pairs` (1), `test_signal_pairs` (1), `test_workflows` (2) - worker EF2 (`EF2-e2e-fixes`); the menu pictures regenerated by PIC2. NEXT: those files green, then `[ci]`, build.yml, release 1.58.0.
 - 2026-12-17 UP + MR manager: merged ANC2 (angles by atan2 - macOS arm64 failed `quat_angle(q, -q)`), PIC (every README / docs picture again, scenes 71 - 78 new; kept old: 06, 57, the narrated training film), DS2 (menus in groups, every ability registered; `PENDING` / `NOT_YET_FILES` empty), FX (joined recordings renumbered A, B, C with `markHand`; the frf note; the Inspector's Palette button). quick_check on 9714754: all green (Vitest 708, pytest 2825). build.yml on a81b566: Linux and Windows GREEN (every update step), macOS failed only the angle test (fixed by ANC2). RUNNING: FX2 (plots recoloured after a join, Hebrew לשונית, an untranslated notice). NEXT: the menu pictures again (`SV_CHROMIUM=/opt/pw-browsers/chromium python tools/make_readme_media.py --only 20 47 53 65 71 72 74 75 76`), the whole e2e, `[ci]`, build.yml, release 1.58.0.
 - 2026-12-16 UP + MR manager: merged DS1 (the command registry and Ctrl+K in both languages, the selection bar, tips, How do I, What's new; Vitest 708, `test_discoverability` 4). DS2 (menus restructured, every ability registered) RUNNING on `DS2-menus`; after it: pictures (skill `sv-media`), quick_check, the whole e2e, `[ci]`, build.yml (running on a81b566), release 1.58.0.

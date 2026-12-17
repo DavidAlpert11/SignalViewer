@@ -2,29 +2,141 @@
 
 ## Next – unreleased
 
-- **Lines already in the plots take their recording's new colour right after files are joined or split**; one Undo
-  brings back files, tags and colours.
-- **A line's chip shows a faint ▾ on the active plot**, so every chip shows it has a menu; Tab and Enter open it.
-- **Hebrew: a tab is "לשונית" everywhere**; a plot's notices follow the language when it changes.
-- **Menus you can read.** Every right-click menu is a few groups with headings and at most a dozen rows, the rest
-  one hover away; a greyed row says what it needs; with several lines selected *Remove the N selected* is one Undo;
-  rows ticked together in the signal list have *Operations ▾*. Every menu row is also a command in Ctrl+K - the
-  round's abilities, the new formula functions included ("unwrap", "band-pass" open the formula editor with it).
-- **Joined recordings are tagged A, B, C in their order, each its own colour** (three joined recordings were A, F,
-  K, two of them blue); a tag or colour you chose stays, also in a saved session.
-- **Fixed:** the frequency response's note is readable in the dark theme; the Inspector's *Palette* button no longer
-  covers the colours when several signals are selected.
-- **Ctrl+K finds what you want to do, in English or Hebrew** ("difference", "remove line", "rename file"). Commands
-  come before signals, and a command that is not ready yet is shown greyed with what it needs.
-- **With two or more lines selected, the plot bar shows** "N lines selected · A − B · Operations ▾".
-- **Help ▸ *How do I…?*** has about thirty tasks, each with *Do it*. **Help ▸ *What's new*** opens once after an
-  update, also without the internet.
-- **Greyed menu rows say why.** A short tip appears once after a first step (Settings ▸ *Show the tips again*). The
-  keyboard shortcuts have a filter and the user guide has a search.
-- **Fixed: a Sweeps decision page could take the whole app down** on a busy machine (its theme was set before the
-  page was ready).
-- **The top row fits at narrow windows** with the version shown: below 1366 px the logo stays and the name beside it
-  hides.
+## 1.58.0 – 2026-12-17
+
+**Highlights:** Signal Viewer finds a newer version by itself - in the lab's folder or online - and updates itself on
+every kind of install, putting the old version back if anything fails; with several recordings open each recording
+keeps its colour and each signal its line style, files of one flight are joined where you look, and every automation
+asks on which recordings; menus have headings, Ctrl+K finds what you want to do in English or Hebrew, and Help ▸ *How
+do I…?* answers about thirty tasks; new tools for working by hand - *Find ▸*, the span's spectrum and X-Y, vectors and
+attitudes, delay and frequency response; and a plot can be removed, resized or added beside another without
+rebuilding the layout.
+
+### The app updates itself
+
+- **The app finds a newer version by itself.** In a folder you choose (e.g. the lab's network share, where you only
+  copy the release's file) and, if you allow it, online on GitHub. Nothing is downloaded or installed until you choose
+  *Update now*.
+- **The first start asks how to look for new versions**: in a folder (the default), in a folder and online, or not at
+  all. You can change it in Settings ▸ Updates, which also shows your version, the kind of installation and when the
+  app last checked, and has *Check now*. *Check for updates* is also in Help and Ctrl+K.
+- **The version number is always on screen** from the first moment, beside the app's name in the top row (a click
+  opens Settings ▸ Updates), and in the window's title.
+- **The check never slows the app.** It runs in the background at most once a day, a few seconds after the start, and
+  backs off quietly (once a week) when the updates folder is missing or a network share does not answer; *Check now*
+  still looks at once. A changed or moved updates folder does not inherit the old folder's result.
+- **A newer version is offered in a small notice**: *Update now*, *Later* or *Skip this version*, with the copy's
+  progress. Unsaved work is asked about first. *Update now* with the share offline says what to do.
+- **An update is checked before it runs.** It is copied to your computer first; the file must be complete, and a
+  download from GitHub must match its checksum - otherwise it is deleted and nothing runs. A package the app cannot
+  unpack is not offered - Settings says why; the release's `.7z` packages are made without the filters the app cannot
+  read, and the build checks each one.
+- **Updates install themselves on every kind of install**: the Windows installer, the Windows portable package (from
+  its `.zip` or its `.7z`; copies made with `build.bat portable` / `onefile` too), Linux and macOS. *Updated to X* is
+  shown at the start that opened the new version.
+- **An install for all users (Program Files) updates itself** after Windows asks for an administrator's approval - the
+  notice says so beforehand. A folder the app cannot write at all: *Update now* copies the new version and shows where
+  it is, to install by hand.
+- **If an update fails, the old version is put back and started** - also when Setup fails half-way - with a message
+  that says what happened, *Try again*, and *Open folder* beside every path it gives.
+- **A portable folder in use by someone else** installs the update the next time Signal Viewer starts and the folder is
+  free; Settings ▸ Updates shows it, with *Try again* and *Cancel*.
+- **Old update files are removed** from `~/.signalviewer/updates` after the new version starts well; *Update now*
+  again reuses a file already copied.
+- **The Windows installer remembers the folder it was run from**, and the app offers that folder for updates. Every
+  release carries `latest.json`, which the app's optional online check reads.
+
+### Several recordings
+
+- **Two or more recordings in a plot: colour by recording, style by signal.** Each recording keeps its colour (A, B,
+  C… in a fixed order - the first recording is always the same colour) and each signal gets a line style (solid,
+  dotted, dash-dot, long dash; dashed stays the setpoint's). The legend's swatch shows the style, and a notice with
+  Undo says when a plot switches. This replaces the shades of one colour.
+- **A signal has one colour everywhere.** With one recording in a plot, a signal has the same colour in every plot and
+  tab, whichever recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same. A session
+  opened without one of its files colours each plot by what is left.
+- **A new palette**, checked for the light and dark themes and for colour blindness - and one palette everywhere:
+  reports, pictures, the ready-made report parts, the command line and the Python API use it; a plot of several flights
+  drawn by a report uses each recording's colour and a line style per signal, as the app does. Old sessions open with
+  their colours; a colour set by hand always stays, and the Inspector's colour has *Automatic* to hand it back to the
+  rule.
+- **New lines are 2 wide by default**, and there is a new *Long dash* line style; HTML reports draw line styles. Dense
+  lines are drawn at their width - thicker when highlighted - at the speed of the old 1-pixel drawing; dotted and
+  dash-dot styles stay recognisable on dense data, and a spike is never hidden by a gap of the pattern.
+- **Highlight one recording** in the plot menu and in the right-click of a line in the legend (the rest thin and
+  grey), and *Envelope of the recordings* for three or more.
+- **A template applied "together" on several recordings** colours each recording in its own colour, also when the
+  template was saved with automatic colours. Opening a session whose files are still open restores their saved colours
+  and tags.
+- **Joining files of one flight is where you look for it.** Select files with Ctrl+click, then right-click *These are
+  one recording (join)* (also in Ctrl+K). A *Join?* chip stays on files that look like one recording after the offer
+  went; *On which recordings?* and *What changed?* offer to join them too. A joined recording lists its files under it,
+  folded, with *Split into its files*.
+- **Joined recordings are tagged A, B, C in their order, each its own colour** (three joined recordings were A, F, K,
+  two of them blue); a file inside a joined recording shows the recording's tag and colour everywhere, and changing it
+  there changes the recording's. A tag or colour you chose stays, also in a saved session. Lines already in the plots
+  take their recording's new colour right after files are joined or split; one Undo brings back files, tags and
+  colours. Closing the last tab no longer splits joined recordings or resets the signals' colours.
+- **Several state rows at once in the strips.** Tick several states in the + picker, drag a selection from the signal
+  list, or use Ctrl+K - a row for each, one Undo. Numeric phases (a few whole numbers) are accepted in both strips and
+  offered with the text states. A signal that cannot be a row says why. Stage bar ⋯ ▸ *Add states to the tab's
+  strip…* reaches the tab's states strip also when it is not on screen; adding a state row from Ctrl+K while the
+  overview strip is hidden keeps its flight-phase row and shows the strip.
+- ***What changed?* looks at one recording at a time.** Choose which one (the one the event is in is marked); other
+  open files no longer add rows or change the ranking. The header says what was looked at (*240 signals of A*). On a
+  joined recording it marks the event's own signal.
+- ***What changed?* ▸ Compare with.** The same analysis on another recording against its own usual level, as a column
+  beside each signal, lined up from the start, as aligned, or from a state's start (e.g. AUTO).
+- ***On which recordings?* - one question for every automation.** With two or more recordings open, templates, Quick
+  look, Position on the map, the effort and spectrum tabs and the commanded / measured pairs ask on which recordings
+  and how: a tab for each (*Attitude · A*, *Attitude · B*) or together in one tab. Started from a file's menu, that
+  recording is preselected; the last answer is offered again. One recording open: nothing is asked, as before.
+- **Quick operations on selected signals.** Two selected (Ctrl+click chips or rows): right-click offers A − B, B − A,
+  A + B, A × B, A ÷ B and |A − B| in one click, the result in the same plot. Three or more: Sum, Mean, Magnitude, RMS
+  across, and the difference of each from a chosen baseline. The same signals from several recordings: *Differences
+  in pairs* and *Difference from A*. The result's tooltip says which time samples it is on.
+- **A changed signal shows ƒ on its legend chip.** Hover shows the steps; right-click edits the change, removes the
+  last step or goes back to the original - for every selected chip, one Undo each. The same actions are in the file
+  list's right-click and in a new ƒ section of the Inspector.
+- **A made signal is edited where it is.** *Edit how it is made…* (its chip, its row, the Inspector) opens *Create
+  signals* filled in and keeps the signal in every plot; *Delete this signal* asks about signals made from it.
+
+### Plots and recordings every day
+
+- ***Remove this plot*** in a plot's ⋯ menu (also in Ctrl+K). The other plots keep their places, the layout shrinks to
+  fit (2×2 minus one becomes 3×1, 3×1 minus one becomes 2×1, or the neighbour takes the row), and Undo brings the plot
+  back with its lines and axes.
+- **Changing the layout keeps every plot in its row and column** (3×1 → 3×2 keeps the first column). Plots with signals
+  that would lose their cell move to a free one, and the layout chooser says beforehand if any would be removed.
+- **A plot can take a whole row or column** (*Size in the grid*). Kept in sessions, templates and reports.
+- **A plot's ⋯ menu has *Add an empty plot ▸ Beside it / Below it***, and, when the plot shows two or more recordings,
+  *Remove the lines of ▸ <recording>*.
+- **Several plots at once.** Ctrl / Shift+click plot headers; the plot menu then removes, clears, moves, styles or
+  resets all of them in one Undo.
+- **Everyday actions on plots and recordings.** A legend line to *+ New plot (beside this one)*; *Show all* for one
+  plot; a double-click on a plot's header maximises it and back; *Clear this file ▸ Its signals out of this tab's
+  plots only*; closing a file says "N lines in M plots were removed" and Undo opens it again; *Show ▸ B instead of
+  A* for a tab or a plot; an eye on a recording's row hides it everywhere; drag a recording's row (or *Move up /
+  Move down*) to choose who is A.
+- **A chip's menu: *Add the same signal from ▸ <recording>*** puts that recording's line beside it, coloured by
+  recording, in one Undo.
+- ***Link X ▾ → …and every tab***: a tab you switch to opens on the same time window.
+
+### Measure, find and analyse by hand
+
+- **Measure and find by hand.** The Inspector's statistics fixed and extended (RMS with an offset, 1/dT, *Copy the
+  cursor values*, cursor to the minimum / maximum); *Find ▸* on a line - above / below a value, its rises, falls,
+  every change, missing values, the largest / smallest in view - with `]` / `[` to step; *Go to time…*; a typed
+  T1 / T2 comes into view and jumps enter the zoom history (Backspace goes back). New formula functions `rises`,
+  `falls`, `changes`, `missing`.
+- **The span between the cursors does more.** Its menu offers the spectrum and histogram of the plot's lines, X-Y of
+  two picked lines, step-response numbers, *Zoom to the span* and *Compare the recordings here*; the signal list has
+  *Spectrum of this signal*.
+- **Compare runs ▸ Compare over: *Between the cursors*** - the same seconds of every recording, each in its own time
+  and alignment.
+
+### Vectors, attitudes, delay and frequency response
+
 - **Vectors and attitudes.** Select 3 / 4 / 9 signals (a vector, a quaternion, a rotation matrix - recognised from
   their names, or defined once) and right-click for dot and cross products, the angle between, the error vector,
   along / across, a unit vector, and conversions between Euler angles (any order), quaternion, rotation matrix and
@@ -37,136 +149,31 @@
 - **New formula functions**: `shift`, `unwrap`, `demean`, `detrend`, `bandpass`, `movmin` / `movmax` / `movstd`,
   `deadband`, `ratelimit`, `hyst`, `zcr`, `envelope`, `hypot`, `norm3`, `dot`, `angle3`, `cross_x` / `_y` / `_z`,
   `quat_norm`, `quat_angle`; the most used ones are also One-signal operations.
-- **The span between the cursors does more.** Its menu offers the spectrum and histogram of the plot's lines, X-Y of
-  two picked lines, step-response numbers, *Zoom to the span* and *Compare the recordings here*; the signal list has
-  *Spectrum of this signal*.
-- **Compare runs ▸ Compare over: *Between the cursors*** - the same seconds of every recording, each in its own time
-  and alignment.
-- ***Link X ▾ → …and every tab***: a tab you switch to opens on the same time window.
-- **A chip's menu: *Add the same signal from ▸ <recording>*** puts that recording's line beside it, coloured by
-  recording, in one Undo.
-- **Measure and find by hand.** The Inspector's statistics fixed and extended (RMS with an offset, 1/dT, *Copy the
-  cursor values*, cursor to the minimum / maximum); *Find ▸* on a line - above / below a value, its rises, falls,
-  every change, missing values, the largest / smallest in view - with `]` / `[` to step; *Go to time…*; a typed
-  T1 / T2 comes into view and jumps enter the zoom history (Backspace goes back). New formula functions `rises`,
-  `falls`, `changes`, `missing`.
-- **Everyday actions on plots and recordings.** A legend line to *+ New plot (beside this one)*; *Show all* for one
-  plot; a double-click on a plot's header maximises it and back; *Clear this file ▸ Its signals out of this tab's
-  plots only*; closing a file says "N lines in M plots were removed" and Undo opens it again; *Show ▸ B instead of
-  A* for a tab or a plot; an eye on a recording's row hides it everywhere; drag a recording's row (or *Move up /
-  Move down*) to choose who is A.
-- **A plot can take a whole row or column** (*Size in the grid*); removing one plot of a 2 × 2 lets its neighbour
-  take the row. Kept in sessions, templates and reports.
-- **Several plots at once.** Ctrl / Shift+click plot headers; the plot menu then removes, clears, moves, styles or
-  resets all of them in one Undo.
-- **Update packages every version can unpack.** The `.7z` packages are made without the filters the app cannot read,
-  the build checks each one, and a file the app cannot read is not offered - Settings says why.
-- **An install for all users updates itself** after Windows asks for an administrator's approval.
-- **If Setup fails half-way, the old version is put back** and starts.
-- **A portable folder in use by someone else** installs the update the next time Signal Viewer starts and the folder is
-  free; Settings ▸ Updates shows it, with *Try again* and *Cancel*.
-- **The Windows portable package also updates from the `.7z`.** Copies made with `build.bat portable` / `onefile` now
-  check for updates too.
-- ***Try again* after a failed update**, and *Open folder* beside every path the notice gives.
 
-- ***Remove this plot*** in a plot's ⋯ menu (also in Ctrl+K). The other plots keep their places, the layout shrinks to
-  fit (2×2 minus one becomes 3×1, 3×1 minus one becomes 2×1), and Undo brings the plot back with its lines and axes.
-- **Changing the layout keeps every plot in its row and column** (3×1 → 3×2 keeps the first column). Plots with signals
-  that would lose their cell move to a free one, and the layout chooser says beforehand if any would be removed.
-- **A plot's ⋯ menu has *Add an empty plot ▸ Beside it / Below it***, and, when the plot shows two or more recordings,
-  *Remove the lines of ▸ <recording>*.
+### Finding what the app can do
 
-- **A session opened without one of its files** colours each plot by what is left: one recording, coloured by signal.
-- **A file inside a joined recording shows the recording's tag and colour everywhere**; changing it there changes the
-  recording's.
+- **Ctrl+K finds what you want to do, in English or Hebrew** ("difference", "remove line", "rename file"). Commands
+  come before signals, and a command that is not ready yet is shown greyed with what it needs. Every menu row is also
+  a command in Ctrl+K - the round's abilities, the new formula functions included ("unwrap", "band-pass" open the
+  formula editor with it).
+- **Menus you can read.** Every right-click menu is a few groups with headings and at most a dozen rows, the rest
+  one hover away; a greyed row says what it needs; with several lines selected *Remove the N selected* is one Undo;
+  rows ticked together in the signal list have *Operations ▾*.
+- **With two or more lines selected, the plot bar shows** "N lines selected · A − B · Operations ▾".
+- **A line's chip shows a faint ▾ on the active plot**, so every chip shows it has a menu; Tab and Enter open it.
+- **Help ▸ *How do I…?*** has about thirty tasks, each with *Do it*. **Help ▸ *What's new*** opens once after an
+  update, also without the internet.
+- **A short tip appears once after a first step** (Settings ▸ *Show the tips again*). The keyboard shortcuts have a
+  filter and the user guide has a search.
+- **The top row fits at narrow windows** with the version shown: below 1366 px the logo stays and the name beside it
+  hides.
+- **Hebrew: a tab is "לשונית" everywhere**; a plot's notices follow the language when it changes.
 
-- **One palette everywhere.** Reports, pictures, the ready-made report parts, the command line and the Python API use
-  the app's palette; a plot of several flights drawn by a report uses each recording's colour and a line style per
-  signal, as the app does.
-- **Stage bar ⋯ ▸ *Add states to the tab's strip…*** reaches the tab's states strip also when it is not on screen.
-- **Adding a state row from Ctrl+K while the overview strip is hidden** keeps its flight-phase row and shows the strip.
-- ***What changed?* on a joined recording** marks the event's own signal.
-- **Closing the last tab** no longer splits joined recordings or resets the signals' colours.
+### Fixed
 
-- **The version shows from the first moment** in the top row (it no longer moves the buttons) and in the window's title.
-- **Old update files are removed** from `~/.signalviewer/updates` after the new version starts well; *Update now*
-  again reuses a file already copied. *Updated to X* is shown at the start that opened the new version.
-- **An install for all users (Program Files) says at the notice how to update**: run the new Setup as administrator,
-  and where it is.
-- **A changed or moved updates folder** no longer inherits the old folder's result; *Update now* with the share offline
-  says what to do.
-
-- **Dense lines are drawn at their width** - 2 px by default, thicker when highlighted - at the speed of the old
-  1-pixel drawing. Dotted and dash-dot styles stay recognisable on dense data, and a spike is never hidden by a gap of
-  the pattern.
-- ***Highlight one recording* is also in the right-click of a line in the legend.**
-- **A template applied "together" on several recordings** colours each recording in its own colour, also when the
-  template was saved with automatic colours.
-- ***On which recordings?* offers to join** files that look like one recording.
-- **Opening a session whose files are still open** restores their saved colours and tags.
-
-- **An install for all users says what to do.** When the app's folder cannot be written (Program Files), *Update now*
-  says so before anything is copied: run the new Setup yourself as administrator - with the file's path.
-
-- **A signal has one colour everywhere.** With one recording in a plot, a signal has the same colour in every plot and
-  tab, whichever recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same.
-- **Two or more recordings in a plot: colour by recording, style by signal.** Each recording keeps its colour (A, B,
-  C… in a fixed order - the first recording is always the same colour) and each signal gets a line style (solid,
-  dotted, dash-dot, long dash; dashed stays the setpoint's). The legend's swatch shows the style, and a notice with
-  Undo says when a plot switches. This replaces the shades of one colour.
-- **A new palette**, checked for the light and dark themes and for colour blindness. Old sessions open with their
-  colours; a colour set by hand always stays, and the Inspector's colour has *Automatic* to hand it back to the rule.
-- **Highlight one recording** in the plot menu (the rest thin and grey), and *Envelope of the recordings* for three or
-  more.
-- **New lines are 2 wide by default**, and there is a new *Long dash* line style. HTML reports now draw line styles.
-
-- **The check for a newer version never slows the app.** It runs in the background at most once a day, a few seconds
-  after the start, and backs off quietly (once a week) when the updates folder is missing or a network share does not
-  answer; *Check now* still looks at once.
-
-- **The version number is always on screen**, beside the app's name in the top row; a click opens Settings ▸ Updates.
-- **The first start asks how to look for new versions**: in a folder (the default), in a folder and online, or not at
-  all. You can change it in Settings ▸ Updates, which also shows your version, the kind of installation and when the
-  app last checked, and has *Check now*. *Check for updates* is also in Help and Ctrl+K.
-- **A newer version is offered in a small notice**: *Update now*, *Later* or *Skip this version*, with the copy's
-  progress. Unsaved work is asked about first. A failed update says so at the next start.
-- **Several state rows at once in the strips.** Tick several states in the + picker, drag a selection from the signal
-  list, or use Ctrl+K - a row for each, one Undo. Numeric phases (a few whole numbers) are accepted in both strips and
-  offered with the text states. A signal that cannot be a row says why.
-- **Joining files of one flight is where you look for it.** Select files with Ctrl+click, then right-click *These are
-  one recording (join)* (also in Ctrl+K). A *Join?* chip stays on files that look like one recording after the offer
-  went. A joined recording lists its files under it, folded, with *Split into its files*.
-
-- **A changed signal shows ƒ on its legend chip.** Hover shows the steps; right-click edits the change, removes the
-  last step or goes back to the original - for every selected chip, one Undo each. The same actions are in the file
-  list's right-click and in a new ƒ section of the Inspector.
-- **A made signal is edited where it is.** *Edit how it is made…* (its chip, its row, the Inspector) opens *Create
-  signals* filled in and keeps the signal in every plot; *Delete this signal* asks about signals made from it.
-- **Quick operations on selected signals.** Two selected (Ctrl+click chips or rows): right-click offers A − B, B − A,
-  A + B, A × B, A ÷ B and |A − B| in one click, the result in the same plot. Three or more: Sum, Mean, Magnitude, RMS
-  across, and the difference of each from a chosen baseline. The same signals from several recordings: *Differences
-  in pairs* and *Difference from A*. The result's tooltip says which time samples it is on.
-
-- **Updates install themselves on every kind of install** (the Windows installer, the Windows portable package,
-  Linux, macOS). If an update fails, the old version is put back and started, with a message that says what happened.
-- **The Windows installer remembers the folder it was run from**, and the app offers that folder for updates.
-- **Every release carries `latest.json`**, which the app's optional online check reads.
-
-- ***What changed?* looks at one recording at a time.** Choose which one (the one the event is in is marked); other
-  open files no longer add rows or change the ranking. The header says what was looked at (*240 signals of A*).
-- ***What changed?* ▸ Compare with.** The same analysis on another recording against its own usual level, as a column
-  beside each signal, lined up from the start, as aligned, or from a state's start (e.g. AUTO). When two open files
-  look like one flight, the panel offers *Join*.
-- ***On which recordings?* - one question for every automation.** With two or more recordings open, templates, Quick
-  look, Position on the map, the effort and spectrum tabs and the commanded / measured pairs ask on which recordings
-  and how: a tab for each (*Attitude · A*, *Attitude · B*) or together in one tab. Started from a file's menu, that
-  recording is preselected; the last answer is offered again. One recording open: nothing is asked, as before.
-
-- **The app finds a newer version by itself.** In a folder you choose (e.g. the lab's network share, where you only
-  copy the release's file) and, if you allow it, online on GitHub. Nothing is downloaded or installed until you choose
-  *Update now*.
-- **An update is checked before it runs.** It is copied to your computer first; the file must be complete, and a
-  download from GitHub must match its checksum - otherwise it is deleted and nothing runs.
+- A Sweeps decision page could take the whole app down on a busy machine (its theme was set before the page was ready).
+- The frequency response's note is readable in the dark theme; the Inspector's *Palette* button no longer covers the
+  colours when several signals are selected.
 
 ## 1.57.0 – 2026-12-16
 

@@ -210,7 +210,7 @@ check due at once). *Check now* always looks at once. Online the app reads one s
 |---|---|
 | Windows, installed (Setup) | The app copies its folder to `<folder>.old`, runs the local copy of the new Setup silently over the installed folder - for the current user, or for all users when it was installed for all users - checks that the new version runs, and starts it. If Setup fails halfway or the new version does not run, the copy is put back and the version you had starts. The copy is removed once the new version has started well. The desktop and Start-menu shortcuts stay. |
 | Windows, installed for all users (*Program Files*) | The same; the notice says beforehand that **Windows will ask for an administrator's approval** - Windows' own prompt when the update runs. Declined, the version you had starts again and the message names the new Setup (to run as administrator yourself, with *Copy* and *Open folder*). |
-| Windows portable, Linux, macOS | The app unpacks the new package beside its folder; a small helper, started from outside the app's folder, waits for the app to close, swaps the two folders and starts the new version. A `lab` folder you put inside the app's folder is moved into the new one, and a desktop shortcut keeps working. The old folder stays as `<folder>.old` until the new version has started well, then it is removed. A folder made by `build.bat portable` updates the same way and becomes the portable package (it then starts with *Signal Viewer.bat*; run *Create desktop shortcut.bat* once for a new shortcut). |
+| Windows portable, Linux, macOS | The app unpacks the new package beside its folder; a small helper, started from outside the app's folder, waits for the app to close, swaps the two folders and starts the new version. A `lab` folder you put inside the app's folder is moved into the new one, and a desktop shortcut keeps working. The old folder stays as `<folder>.old` until the new version has started well, then it is removed. A folder made by `build.bat portable` updates the same way and becomes the portable package (it then starts with *Signal Viewer.bat*; run *Create desktop shortcut.bat* once for a new shortcut). On macOS the app copies (or downloads) the update itself, so macOS does not mark it as coming from the internet and the new version starts without the Gatekeeper warning - every build checks this on a macOS machine. |
 | Windows one file (`build.bat onefile`), a build the app does not recognise, or a portable folder you cannot write to | *Update now* copies the new file to this computer and the notice says where it is and what to do (run the Setup, or extract the package into a folder you can write to), with *Copy* and *Open folder*. |
 | Python package (pip) | Nothing is downloaded: the notice shows the command to run - `pip install -U signalviewer` (or `pip install -U signalviewer-lite`) - with a *Copy* button. Then start the app again. |
 | From source (`run.py`) | Never checks: update it with git. |
@@ -303,7 +303,7 @@ Verified by running the built app with no network interface at all.
 
 Build commands (Windows unless said):
 
-- `build.bat installer` → `dist\SignalViewer-Setup-1.57.0.exe`  
+- `build.bat installer` → `dist\SignalViewer-Setup-1.58.0.exe`  
   **Recommended.** One file; installs for the current user (no admin), Start-menu and desktop icons, *Open with* for data files, uninstaller
 - `build.bat portable` → `dist\SignalViewer-portable.zip`  
   Unzip anywhere and run `SignalViewer.exe` (fast start)
@@ -355,9 +355,9 @@ npm run build    # builds frontend/dist (not in git)
 Tests:
 
 ```bash
-python -m pytest backend/tests          # ~2,600 server tests (incl. damaged copies of every format)
+python -m pytest backend/tests          # ~2,850 server tests (incl. damaged copies of every format)
 pip install -r requirements-dev.txt && python -m playwright install chromium
-python -m pytest tests/e2e              # ~820 browser tests, the whole suite in one run (~30 min)
+python -m pytest tests/e2e              # ~910 browser tests, the whole suite in one run (~30 min)
 python -m pytest tests/e2e/test_features.py    # or one file: one test per catalog feature
 cd backend && mypy --config-file ../pyproject.toml app svcore signalviewer   # type check
 python tools/benchmark.py big.csv       # performance against the targets (results in docs/)
