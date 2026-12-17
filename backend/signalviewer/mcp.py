@@ -30,7 +30,8 @@ INSTRUCTIONS = (
     "resources (signalviewer://guide/<topic>). In short: `info` or `overview` first (the signals: unit, rate, kind, "
     "min / max), then `stats`, `when` (when a condition holds) and `plot` (a picture to look at); `check`, `compare`, "
     "`map` and `report` make verdicts, maps and reports for people - with `check: true` on map / plot / report you get "
-    "the page as its reader sees it. Paths: absolute, or relative to %s. Signal names may leave out their unit. "
+    "the page as its reader sees it. Two runs that differ: `parted` (which signals parted first, in what order) and "
+    "`changed` (what moved first before a moment) - candidates, not causes. Paths: absolute, or relative to %s. Signal names may leave out their unit. "
     "Conditions: Speed > 20 and {Mode} == \"CRUISE\".")
 
 

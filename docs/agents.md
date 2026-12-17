@@ -45,7 +45,7 @@ In Claude Code the repository is also a plugin marketplace - the skills install 
 | `signalviewer` | anything about a recording - it finds the command and picks the next skill |
 | `signalviewer-explore` | what is in a file, a max / mean, when something happened, a plot, a part exported |
 | `signalviewer-check` | whether a run passed, to turn requirements into checks, a gate in CI |
-| `signalviewer-compare` | whether two runs agree, a model against a test, two navigation solutions |
+| `signalviewer-compare` | whether two runs agree, where two runs parted and in what order, what changed first before a moment, a model against a test, two navigation solutions |
 | `signalviewer-map` | a map of the tracks and places - an offline HTML page, a picture, 3D, KML |
 | `signalviewer-report` | a report or slides for people |
 | `signalviewer-sweeps` | many runs: which settings hold in every scenario, why some runs differ |
@@ -100,6 +100,17 @@ signalviewer-cli plot run.csv --signals "RPM, Gear" --panels --out rpm.png  # a 
 signalviewer-cli open run.csv                              # show it to the user in the app
 ```
 
+**Why two runs differ.** Two runs of one system - a parameter changed, a new version of the model - and the
+question *which signals parted first, and in what order?*: `parted A B` is the app's *Where they parted* (the inputs
+that differ first, then the ranking with ties and which signal each follows); `changed FILE --from T0 --to T1` is
+*What changed* (what left its usual level first before a moment; `--compare` another run beside it). Earlier is a
+candidate, not a cause: the order shows how a change spread. The skill `signalviewer-compare` says which to use.
+
+```bash
+signalviewer-cli parted pump_kt050.csv pump_kt055.csv --json            # exit 3: nothing parted
+signalviewer-cli changed pump_kt055.csv --from 2.5 --to 4 --compare pump_kt050.csv
+```
+
 What the user can see in the app can be sent as a file: `plot --out plot.html` (an interactive page), `map --out
 map.html` (the offline map; `--object` names a track by its signals, `--places` adds sites; `--3d`; `.kml`), and
 `report --auto` or `report --doc` (a whole report with plots, as HTML, PDF, Word or PowerPoint).
@@ -144,13 +155,15 @@ export. The skill `signalviewer-sweeps` has the steps; [Command line](command-li
 - `--json` on every command: one JSON document on stdout; the readers' progress goes to stderr.
 - With `--json` an error is `{"error": "what happened and what to do", "exit": 1}` on stdout too.
 - Exit codes: 0 done / passed; 1 an error, or a check failed; 2 a check could not be made (missing data - never a
-  silent pass); 3 `when`: the condition never holds.
+  silent pass); 3 `when`: the condition never holds, `parted` / `changed`: nothing parted / changed.
 - `signalviewer-cli describe --json` - every command, its arguments (flag, kind, required, choices, default), the
   exit codes, the condition language and the version. `--version` alone.
 
 - Every report writes `<report>.results.json` beside it - the verdicts, the events, the command that makes it
   again; its layout is published as a JSON Schema: [results.schema.json](results.schema.json) (a live one:
   [the example flight's](live/flight_report.results.json), from [its report](live/flight_report.html)).
+- `parted` and `changed` answer `--json` in the same layout: one row per signal compared (an observation: *outside*
+  = parted / changed, `at` = when), and the analysis itself under `investigation` (described in the same schema).
 
 ## Find it, try it
 

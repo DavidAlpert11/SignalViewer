@@ -1,12 +1,24 @@
 ---
 name: signalviewer-compare
-description: Compare runs with Signal Viewer - a new run against a golden run with tolerances (absolute, percent, time shift, share of samples allowed outside), a simulation against a flight or test with automatic time alignment, navigation objects (positions, velocities, attitudes) against a reference with errors and statistics, and families of similar signals. Use when the user asks whether two runs agree, how far a model is from reality, or how far two navigation solutions differ.
+description: Compare runs with Signal Viewer - a new run against a golden run with tolerances (absolute, percent, time shift, share of samples allowed outside), where two runs of one system parted (which signals came apart first, in what order), what changed first before a moment, a simulation against a flight or test with automatic time alignment, navigation objects (positions, velocities, attitudes) against a reference with errors and statistics, and families of similar signals. Use when the user asks whether two runs agree, why two runs differ (a parameter or a model version changed), what moved first before an event, how far a model is from reality, or how far two navigation solutions differ.
 license: MIT
 ---
 
 # Compare runs
 
 Find the command as the `signalviewer` skill says.
+
+## Which command
+
+| The user asks | Command |
+|---|---|
+| Do two runs agree within tolerances? (a verdict, CI) | `compare` |
+| Two runs differ - which signals parted first, and in what order? (one parameter or a model version changed) | `parted` |
+| Something happened at a moment - what moved first before it? (one recording; `--compare` another beside it) | `changed` |
+
+`parted` and `changed` are the app's *Where they parted* and *What changed*, on the same numbers. **Earlier is a
+candidate, not a cause**: where two runs parted shows how a change spread through the system, not what caused it;
+say it that way to the user.
 
 ## A run against a golden run
 
@@ -29,6 +41,38 @@ or late. Every sample of both runs counts (a 5 ms excursion fails). Per-signal t
 Two clocks and two naming habits: `--align auto` lines the run up by cross-correlation (`--align-on NAME`, or
 `--align SECONDS`), names match with or without their unit. The shift found is the first line of the answer.
 
+## Where two runs parted
+
+```bash
+signalviewer-cli parted A B [--from T0 --to T1 | --event T] [--align start|aligned|state|auto] [--signals "A, B"] [--ignore-below 0.01] --json
+```
+
+Every signal both runs have (matched by name), A - B against a threshold of its own: the precision its values are
+written with for a noise-free simulation, its noise read from A - B for a measured one. First, **what differs in the
+inputs**: the constants whose values differ (`skipped` with `skip: "constantDiffers"`, A's and B's value) - often the
+parameter that changed - and the names only one run has (`onlyA`, `onlyB`). Then `ranked`: the signals that parted,
+earliest first - `t` (B's time), `tUncertainty` (more than 0: say "about"), the size (`peak.d` = A - B), `by` and
+`thresholdFrom` (what found it, what set its threshold), `follows` (the earlier signal whose difference this one
+follows, with its `lag`; a null lag: the order only). Signals in one of `groups` are a tie - their order cannot be
+told. `same`: never parted; `skipped`: left out, with why. With `--from` / `--to`, the ones already apart at the
+span's start are listed under `already`, with when they parted; `--event T` ranks only what parted before a moment
+of B. Runs that start at different moments: `--align state --state NAME` (from the start of the same state) or
+`--align auto` (the best match of one signal, `--align-signal`). A solver's numeric chatter parting everything:
+`--ignore-below 0.01` ignores differences under 1 % of each signal's range (off by default). Exit 0 something
+parted, 3 nothing did.
+
+## What changed first
+
+```bash
+signalviewer-cli changed FILE --from T0 --to T1 [--compare OTHER [--state NAME]] [--signals "A, B"] --json
+```
+
+Each signal against its own usual level before `--from`: which left it first up to `--to` (`items`, earliest first:
+`t`, `rel` from `--from`, `up`, `stay`, `strength` in its usual noise), `clusters` of changes close together.
+`--compare OTHER` runs the same on another recording, lined up from its start (or the same state's start), as a
+column beside each signal (`compared.items`): changed there too - not what sets this run apart. Exit 0 something
+changed, 3 nothing did; nothing before `--from` to learn the usual level from is an error (put `--from` later).
+
 ## Navigation objects
 
 ```bash
@@ -45,6 +89,9 @@ write the results. Similar signals (nav1 / nav2): `signalviewer-cli compare-simi
 
 ```bash
 signalviewer-cli compare examples/run_012.csv examples/run_013.csv --tol-pct 5
+signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv
+signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv --from 5 --to 20
+signalviewer-cli changed examples/param_change/pump_kt055.csv --from 2.5 --to 4 --compare examples/param_change/pump_kt050.csv
 signalviewer-cli compare examples/sim_vs_flight/flight_attitude_doublets.bin examples/sim_vs_flight/sim_attitude_doublets.mat --tolerances examples/sim_vs_flight/tolerances.json --align auto
 signalviewer-cli compare-objects examples/ardupilot_lanes.csv --ref POS --objects "XKF1[0],XKF1[1]" --what position
 ```
@@ -53,3 +100,7 @@ signalviewer-cli compare-objects examples/ardupilot_lanes.csv --ref POS --object
 
 Which signals agree and which do not, by how much and where (the time of the largest difference), the alignment
 used, and the tolerances. A picture of the worst signal helps: `plot` both files' signal over its window.
+
+For `parted`: the inputs that differ first, then the order the signals parted in, with "about" and the uncertainty
+where there is one, and ties as ties. For `changed`: what moved first and when, against its usual level. Both are
+candidates, not causes - the order shows how a change spread; the user's knowledge of the system says why.

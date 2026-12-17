@@ -48,7 +48,7 @@ Then the skill that fits the task, below. An agent that does not load skills rea
 |---|---|
 | to know what is in a file, a number, when something happened, a picture, a part exported | `signalviewer-explore` |
 | pass / fail against limits or requirements, CI | `signalviewer-check` |
-| a run against a golden run, a simulation against a test, two navigation solutions | `signalviewer-compare` |
+| a run against a golden run, where two runs parted, what changed first, a simulation against a test, two navigation solutions | `signalviewer-compare` |
 | a map: tracks, objects, places - an offline HTML page, a picture, 3D, KML | `signalviewer-map` |
 | a report for people (HTML, PDF, Word, PowerPoint) | `signalviewer-report` |
 | many runs: a table of results, which settings hold, why some runs differ | `signalviewer-sweeps` |
@@ -64,7 +64,7 @@ Then the skill that fits the task, below. An agent that does not load skills rea
 - **Conditions** (`--where`, `when`, checks `during`): `Speed > 20 and Gear == 4`, `{Name with spaces [unit]} < 3`,
   a state's text in quotes: `{Mode} == "CRUISE"`.
 - **Exit codes mean something:** 0 done / passed, 1 an error or a failed check, 2 a check could not be made (missing
-  data - never a silent pass), 3 `when`: never. A failed check is an answer to report, not a tool failure.
+  data - never a silent pass), 3 `when`: never / `parted`, `changed`: nothing parted / changed. A failed check is an answer to report, not a tool failure.
 - **Time** is in seconds of the file's own clock; `info` gives each signal's start and end.
 - **Look before you hand it over.** A page or a picture you made for the user (a map, a plot page, a report): add
   `--check` (or run `signalviewer-cli snapshot PAGE.html`) - a headless Chrome / Edge draws it as its reader will;

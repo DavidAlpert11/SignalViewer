@@ -16,9 +16,9 @@ is linked below.
 ## Docs
 
 - [AI agents: skills and MCP](https://davidalpert11.github.io/SignalViewer/agents/): the MCP server, the skills, the JSON contract
-- [Command line, Python and formats](https://davidalpert11.github.io/SignalViewer/command-line/): every command - info, stats, when, plot, export, check (JUnit for CI), compare, report, summarize, sweep, messages
+- [Command line, Python and formats](https://davidalpert11.github.io/SignalViewer/command-line/): every command - info, stats, when, plot, export, check (JUnit for CI), compare, parted (where two runs parted), changed (what changed first), report, summarize, sweep, messages
 - [Writing a report](https://davidalpert11.github.io/SignalViewer/reports/): the automatic report, ready-made parts, verdicts against requirements and profiles
-- [results.json schema](https://davidalpert11.github.io/SignalViewer/results.schema.json): what a report's results file holds
+- [results.json schema](https://davidalpert11.github.io/SignalViewer/results.schema.json): what a report's results file holds, and `parted` / `changed --json`
 - [What works](https://davidalpert11.github.io/SignalViewer/features/): every feature, by area
 - [Limitations](https://davidalpert11.github.io/SignalViewer/limitations/): what it does not do (yet)
 - [Install](https://davidalpert11.github.io/SignalViewer/install/): pip, Windows installer / Portable, Linux, macOS
