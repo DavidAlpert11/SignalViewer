@@ -253,3 +253,14 @@ describe("DS1 (3, 4): How do I…? and What's new", () => {
     expect(whatsNewFor(v!), `whatsNew.ts has no entry for ${v}`).toBeTruthy();
   });
 });
+
+describe("WC (Hebrew walk): the error between two lines is named as the plot menu names it", () => {
+  it("the same signal from two recordings: each with its recording's tag, B − A", () => {
+    const runs = [RUNS[0], { ...RUNS[1], signals: [sig("b", "ATT.Roll")] }] as unknown as RunInfo[];
+    useApp.setState({ runs, multi: [], listSel: [] });
+    const plot = { id: "p2", signals: [{ sig: "a/ATT.Roll" }, { sig: "b/ATT.Roll" }] } as unknown as Plot;
+    const e = entryOf(COMMANDS.find((c) => c.id === "plot-error")!, "en", { ...CTX, plot, files: runs });
+    useApp.setState({ runs: RUNS });
+    expect(e?.label).toContain("ATT.Roll·B − ATT.Roll·A");
+  });
+});

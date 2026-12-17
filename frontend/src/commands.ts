@@ -288,7 +288,8 @@ export const COMMANDS: Command[] = [
       ...listRecordings(st().runs).filter((r) => recs.includes(r.id)).map((r) => ({ id: `plot-highlight-${r.id}`, label: `${r.tag} · ${r.label}`, run: () => setHl(r.id) }))];
   } },
   { id: "plot-error", labelKey: "cmd_plot-error", group: "plot", needs: "twolines",
-    label: (tr, c) => { const two = twoLines(c.plot!)!; return tr("pairErrOne", { b: sigName(two[1]), a: sigName(two[0]) }); },
+    // as the plot menu names them (WC: the same signal from two recordings read "Roll − Roll" here)
+    label: (tr, c) => { const two = twoLines(c.plot!)!, lab = quickLabels(two, st().runs); return tr("pairErrOne", { b: lab.get(two[1])!, a: lab.get(two[0])! }); },
     run: (c) => { void errorsOf([c.plot!]); } },
   { id: "plot-copy", labelKey: "cmd_plot-copy", group: "plot", needs: "plotc", run: (c) => { actions.movePlotToTab(c.plot!.id, activeTab(st().ws).id, undefined, true); } },
   { id: "plot-clear", labelKey: "cmd_plot-clear", group: "plot", needs: "plotc", run: (c) => actions.clearPlot(c.plot!.id) },
