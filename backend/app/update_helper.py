@@ -26,6 +26,7 @@ Standard library only at import time (py7zr is imported only to read a .7z): the
 """
 import argparse
 import ctypes  # noqa: F401 - Windows: waiting for the app's process (imported here: nothing is imported after a rename)
+import errno
 import json
 import os
 import shutil
@@ -530,11 +531,63 @@ def extract(package: str, dest: str, progress: Optional[Callable[[float], None]]
     _rmtree(stage)
 
 
+MAX_UNPACKED = 8 << 30      # bytes: a package unpacks to 1-2 GB; more is not a Signal Viewer package (a zip bomb)
+MAX_ENTRIES = 200_000
+
+
+def _bad_name(name: str) -> bool:
+    """An archive member that would land outside the folder it is extracted to: absolute, a drive, or `..`."""
+    n = name.replace("\\", "/")
+    return n.startswith("/") or n[1:2] == ":" or any(part == ".." for part in n.split("/"))
+
+
+def check_members(names: List[str], sizes: List[int], links: List[str], stage: str) -> None:
+    """SEC, before anything is written: every member stays inside the folder (no absolute path, drive or `..`, nothing
+    written through a symbolic link of the archive), the whole is of a sane size, and the disk has room for it."""
+    if len(names) > MAX_ENTRIES:
+        raise _Fail(f"the update file holds {len(names)} files - not a Signal Viewer package")
+    bad = next((n for n in names if _bad_name(n)), None)
+    if bad is not None:
+        raise _Fail(f"the update file holds a path outside its folder ({bad}) - not a Signal Viewer package")
+    dirs = tuple(lk.replace("\\", "/").rstrip("/") + "/" for lk in links)
+    under = next((n for n in names if dirs and n.replace("\\", "/").startswith(dirs)), None)
+    if under is not None:
+        raise _Fail(f"the update file writes through a link ({under}) - not a Signal Viewer package")
+    total = sum(max(0, int(x or 0)) for x in sizes)
+    if total > MAX_UNPACKED:
+        raise _Fail(f"the update file unpacks to {total >> 20} MB - not a Signal Viewer package")
+    try:
+        free = shutil.disk_usage(_lp(stage)).free
+    except OSError:
+        return
+    if free < total + (64 << 20):
+        raise OSError(errno.ENOSPC, f"not enough free disk space: {total >> 20} MB needed, {free >> 20} MB free")
+
+
+def check_links(stage: str) -> None:
+    """SEC, after: every symbolic link in the extracted folder points inside it (the macOS / Linux packages hold
+    relative links; one to elsewhere would make the new version read or run files outside it)."""
+    root = os.path.realpath(_lp(stage))
+    for dp, dns, fns in os.walk(_lp(stage)):
+        for n in dns + fns:
+            p = os.path.join(dp, n)
+            if os.path.islink(p):
+                real = os.path.realpath(p)
+                if real != root and not real.startswith(root + os.sep):
+                    raise _Fail(f"the update file holds a link out of its folder ({n} -> {os.readlink(p)})")
+
+
 def _extract_into(package: str, low: str, stage: str, progress: Optional[Callable[[float], None]]) -> None:
+    _extract_members(package, low, stage, progress)
+    check_links(stage)
+
+
+def _extract_members(package: str, low: str, stage: str, progress: Optional[Callable[[float], None]]) -> None:
     if low.endswith(".zip"):
         try:
             with zipfile.ZipFile(package) as z:
                 infos = z.infolist()
+                check_members([i.filename for i in infos], [i.file_size for i in infos], [], stage)
                 for i, info in enumerate(infos):
                     out = z.extract(info, _lp(stage))
                     mode = (info.external_attr >> 16) & 0o777
@@ -552,12 +605,15 @@ def _extract_into(package: str, low: str, stage: str, progress: Optional[Callabl
         cb = None
         try:
             with py7zr.SevenZipFile(package, mode="r") as z:
+                files = list(getattr(z, "files", None) or [])
+                check_members([f.filename for f in files], [getattr(f, "uncompressed", 0) or 0 for f in files],
+                              [f.filename for f in files if getattr(f, "is_symlink", False)], stage)
                 if progress is None:
                     z.extractall(path=_lp(stage))
                 else:
                     cb = _progress_7z(len(z.getnames()), progress)
                     z.extractall(path=_lp(stage), callback=cb)
-        except OSError:
+        except (OSError, _Fail):
             raise
         except Exception as e:      # Bad7zFile, CrcError, a broken stream (lzma / zstd errors) ...
             raise _Fail(f"the update file is damaged ({e.__class__.__name__}: {e})") from e
