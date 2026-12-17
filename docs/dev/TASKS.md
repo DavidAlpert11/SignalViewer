@@ -30,6 +30,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
+| **IV - investigation across files (owner, 2026-12-17)** | BEING BUILT - manager mode (Opus workers, branches `iv-<n>`); spec in Open specs; IV1 - IV7 in ROADMAP | IV1 - IV7; the comprehensive checks once at the end of IV7 |
 | **REL 1.58.1** | PREPARED 2026-12-17 (branch `REL-1.58.1`, not pushed): the version in build.bat, version.py, CITATION.cff, the installer's two files, server.json, install.md; CHANGELOG `## 1.58.1 – 2026-12-17` with highlights; What's new 1.58.1 (one line); validation page (32 of 32); quick_check, root pytest, mkdocs --strict (Log) | the manager: `[ci]`, build.yml (its new package smoke steps); then the owner tags `v1.58.1` |
 | **EX 1.58.1 - the installed app opens no example (owner, 2026-12-17)** | DONE 2026-12-17 on branch `EX-examples-installed` (not pushed): SignalViewer.spec takes every data file of backend/app, svcore, signalviewer from `tools/package_data.py` (chain_names.json and chain_model_template.json were never bundled - no recording opened in the Setup / Linux / macOS packages); the examples folder found beside the code (`example_data.shipped_dir`); clear messages; `tools/package_smoke.py` in build.yml (portable, PyInstaller, installed Setup fresh and upgraded, the wheel); `backend/tests/test_package_data.py`; CHANGELOG `## 1.58.1` | the manager: merge, `[ci]`, build.yml (its new smoke steps run there first: Windows Setup and macOS not proved here); release 1.58.1 when the owner asks |
 | **REL 1.58.0** | PREPARED 2026-12-17 (REL158, branch `REL-1.58.0`): versions in every file, CHANGELOG `## 1.58.0` as one section with highlights, What's new 1.58.0 complete, README (en + he) / features / limitations / install / command-line reviewed, validation page (32 of 32), the live reports, mkdocs --strict; quick_check all green (Log) | the manager: the whole e2e suite, `[ci]`, build.yml; then the owner tags `v1.58.0` |
@@ -136,6 +137,198 @@ review: see the Log line of 2026-12-13 "Session D".
     `backend/app/routes/sweeps_common.py` `_fixture` / `FIXTURES` have no caller.
 
 ## Open specs
+
+### IV - investigation across files (owner, 2026-12-17) - SPEC, BEING BUILT
+
+The owner's round of 2026-12-17: What changed per file, linked work on chosen files, operations on derived signals,
+"where did the runs part", and investigation cases kept in the session and the report. Seven tasks, IV1 - IV7, in
+order (ROADMAP). **Run in manager mode** (the owner's choice, 2026-12-17): a manager session hands every task to
+Opus workers in their own worktrees (branches `iv-<n>`), reviews and merges to main; the working mode below overrides
+CLAUDE.md / `sv-flow` for this round (only the checks that cover a change per task; the comprehensive checks once at
+the end of IV7). The line references in Background are from commit 8649b7b and may have moved.
+
+**Decisions taken** (by the manager and the workers on the owner's behalf; he may reverse any):
+- (none yet)
+
+#### Manager mode: a Fable session runs Opus agents
+
+Use this instead of the prompt above when the round is run by a manager session on Claude Fable 5.2 (any account with access to the repository). The manager writes no feature code: it hands each task to a worker agent on Opus, reviews what comes back, sends it back until it meets the task's *Done when*, and merges. The heavy reading and writing is done on the cheaper model; the manager's context stays small.
+
+```markdown
+You are the MANAGER of round IV of Signal Viewer (repo davidalpert11/signalviewer, branch main). Read CLAUDE.md
+and docs/dev/TASKS.md, then the spec below. The owner writes in Hebrew - answer him in Hebrew. Do not change the
+version. Never stop to ask the owner anything during the round: decide, record the decision, go on; inform him
+only at the end (Decisions and rules).
+
+Your job is to coordinate, review and merge - not to write the features yourself:
+- Put the spec into TASKS.md / ROADMAP.md (one small commit), then run the waves of "Order and end of round".
+  Every row of that table is done by a worker agent, the "main session" rows too.
+- Start each worker with the Agent tool, model "opus", isolation "worktree" (or an agent definition in
+  .claude/agents with model: opus). Run the workers of one wave in parallel; never two workers on the same files.
+- Give each worker a self-contained brief (template below): it starts cold and sees nothing of this session.
+- Review every result (checklist below). Not good enough: send it back to the SAME worker with SendMessage and
+  a numbered list of what to fix. After two rounds back, fix a small remainder yourself or start a fresh worker
+  with a sharper brief.
+- Merge an approved task into main yourself (git pull --rebase, then push; without push access, one patch with
+  skill sv-patch), update TASKS.md (status, Log, the "Decisions taken" list), then start what it unblocks.
+- Keep your own context lean: read diffs and the workers' reports, not whole files; run only the checks named
+  in the review.
+- At the end of IV7: one worker runs the comprehensive checks (quick_check whole, the whole e2e suite, [ci]) and
+  fixes what breaks; you review, then report to the owner as "Order and end of round" step 4 says, adding which
+  tasks needed rework.
+
+The spec is in this same file: the sections Background, Tasks IV1 - IV7, Decisions and rules, Order and end of round.
+```
+
+**Worker brief (the manager fills it for each task):**
+
+```markdown
+You are a worker on Signal Viewer (repo davidalpert11/signalviewer). Read CLAUDE.md and follow it. Your task is
+<IV-n>, and only it: <paste the task's section from the spec, with its Done when>. Background you need:
+<the lines of Background that name your files>. Rules: <paste "How to work in this round" and "Decided with the
+owner">. Work in your worktree on branch iv-<n>; small commits authored as David Alpert <davidalpert11@gmail.com>;
+do not push to main. Never stop to ask: decide and write the decision down. Checks: only those that cover your
+change (tsc, the Vitest / pytest files, the e2e files of your flow) - not the whole suite.
+When done, reply with ONLY: branch and commits; files changed; each Done-when item met or not, with how it was
+shown; checks run and their results; decisions taken (one line each, with why); anything left undone.
+```
+
+**The manager's review of each task:**
+
+1. The report covers every *Done when* item, each with how it was shown; anything missing goes back.
+2. The diff (`git diff main...iv-<n>`) does what the task says and nothing else; no dead code, no new dependency without a written reason.
+3. CLAUDE.md invariants: signals by stable id; workspace changes through `commit`; new saved fields optional with defaults (an old session opens); every string in `i18n/` in en and he; colours through CSS variables; heavy work in the backend; no point left out of a picture.
+4. Run the task's own tests once more yourself, and for a screen change one e2e file or a screenshot of the flow.
+5. The worker's decisions are reasonable; copy them into TASKS.md's "Decisions taken", with any you reversed and why.
+
+#### Background: what the owner hit and where it comes from
+
+The owner works with two or more recordings of the same system (for example two simulation runs where one input parameter changed) and wants to find, from the recordings, why the results differ. Five problems were reported; each is traced to the code below (commit 8649b7b).
+
+1. **The What changed? button disappears.** `frontend/src/components/InvestigatePanel.tsx`: the button shows only when no span is open and two cursors are on (else *Place two cursors*); with a span open, only *What changed between the cursors* shows, and only when the cursors moved. Cursors on the same span = no button at all. Opening What changed also fills the whole stage (`components/rail.ts`, `full: (s) => !!s.whatChanged`), hiding the plots and the cursors. Cursors are reset by opening a session (`files.ts` ~520) and by Find on line (`findOnLine.ts` ~37).
+2. **What changed cannot look at one file of a joined recording.** The owner joined two files (Join) and wanted What changed on one of them only. `components/WhatChanged.tsx` lists recordings (`recordings.ts` `listRecordings`: a joined group is one item) and sends `runs: [rec.id]`, `recording: rec.runIds` to `/api/firstchange`. A member file is still open as its own run, so no backend change is needed to analyse it alone. Also: the chosen *Compare with* is kept across spans in the module variable `remembered`.
+3. **Work done on one file is not repeated on others; names and colours of made signals.**
+   - `peers.ts` already has the mechanism (`linkNewDerived`, `copyDerived`, `homeRun`; the toggles `linkRuns` and `linkEdits` in `DataPanel.tsx` ~829; *Copy the work to another file* in `sameWork.ts` / `SameWorkDialog.tsx`). But `quickOps.ts` (`makeOne`, `makePairs`) and `vectorOps.ts` (quaternion to Euler and every vector op, `api.createDerived("vector", …)` ~84) never call `linkNewDerived`, so Link operations does nothing for them.
+   - The links are all-or-nothing: every open data file.
+   - Names: vector results are named `q_euler321.roll`, a second one `q_euler321_2.yaw` (`derivedLabel.ts` adds no recording); copies get `  (file name) ` from `peerName`, originals nothing.
+   - Colours: `store/selectors.ts` `colorLines` uses `recordingOf`, which returns null for derived signals, so made signals never follow the by-recording colour rule.
+4. **A file added after the plots exist** does not get its same signals into those plots, even with Link plots on (`linkRuns` acts only on later add / remove). The Join offer (`recGroups.ts` `joinOffered`, the *Join?* chip in `DataPanel.tsx` ~618, the hint in `WhatChanged.tsx` ~312) joins the whole suggested set in one click; joining chosen files exists only as select + right-click *These are one recording* (`joinFiles`). There is no way to add or remove one file of a joined recording (only Split).
+5. **No operation on a derived signal.** `transforms.ts` `editInPlace` (~114) drops `derived/` ids and throws `editNoOriginals` ("Derived signals are formulas: edit the formula instead"); `AnalysisPanel.tsx` ~340 calls it for *Edit in place*. *Change…* is hidden for derived in `DataPanel.tsx` (~254, ~289, ~960), `lineMenu.ts` ~107, `Inspector.tsx` ~505. `quickOps.ts` `acrossRecordings` returns null for derived.
+
+What exists for the investigation: What changed (`WhatChanged.tsx`, backend `routes/analysis.py` `first_change_route`, `svcore/investigate.py`, `svcore/firstchange.py`) ranks signals by when they left their own usual level before the span. Compare (`routes/compare.py`, `svcore/compare.py`) gives per-signal metrics, a profile and `auto_shift`, but no time at which two runs part. `api.lag` / `lag_between` gives the lag between two signals. The journal (`investigation.ts` `record`) is saved in the session as text lines; `wcEarlier` (earlier spans) is UI state and is not saved. What changed adds a frozen table to the report (`changedText`, `reportDoc.ts` `addTextToReport`).
+
+#### Tasks IV1 - IV7
+
+##### IV1 - Operations on derived signals, and their recording
+
+- *Edit in place* on a derived signal adds a **step on top of its recipe**; it never duplicates. The steps are kept and shown like an original's (MR9: the legend's ƒ, *Remove the last step*); the recipe still recalculates when its sources change; a linked copy in another file gets the same step (Link operations). Name, colour and place in the plots stay. Prefer applying the transform spec to derived ids in the backend after the recipe is evaluated (one mechanism with originals); write the choice in the task notes.
+- *New signal* from a derived signal works as from an original.
+- Show *Change…* for derived signals everywhere it is hidden now (DataPanel, lineMenu, Inspector); remove the `editNoOriginals` refusal.
+- A derived signal belongs to a recording when all its free (not pinned) sources are of one recording: a helper `homeRecording(runs, id)` beside `recordingOf` in `recordings.ts` (keep `recordingOf` as it is for its other callers). Use it in `colorLines` (made signals follow the by-recording colour rule and the line style), `quickLabels`, `acrossRecordings` and the What changed lists.
+- Quick operations and vector operations accept derived signals as sources.
+
+**Done when:** a quaternion turned into Euler angles can be scaled, filtered and offset in place (one Undo per step, ƒ lists the steps) and used as a source of a further operation; with two recordings open, its lines take the recording's colour. Vitest for `homeRecording` and the colour rule; backend pytest for a transform on a derived signal; e2e of the flow.
+
+##### IV2 - What changed: always reachable, one file of a joined recording
+
+- One permanent **What changed?** button in the Investigate panel's head. Greyed with the reason when it cannot run: no two cursors, the span already shown, cursors on a plot that is not on the time axis. The start card and *What changed between the cursors* go into this one button (CLAUDE.md: a control in one place).
+- While What changed fills the stage, the cursors can still be moved: a compact strip of the tab's time plots with the cursors, or a clear *Back to the plots* that keeps the span; choose one and write why.
+- The recording selector lists a joined recording and, indented under it, its files: *Whole recording*, *file A*, *file B*. Choosing a file sends that file's run id only (signals, dashed marks, the event's signal through `signalInRecording`). Default: the file the event is in.
+- *Compare with* may name another file of the same joined recording.
+- *Compare with* resets for a new span unless the user chose it in this panel session on purpose; replace the module variable `remembered` with state that says so.
+- A line above the list says exactly which files are analysed.
+- The choice here is local: it never changes the links or the groups (Decisions).
+
+**Done when:** with two files joined, What changed runs on one file only and its list holds that file's signals only; the button is visible in every state with its reason when greyed. e2e for both, and `panelPlace.test.ts` still green.
+
+##### IV3 - Repeat work on other files: chosen files, readable names
+
+- `quickOps.ts` and `vectorOps.ts` call `linkNewDerived` (one message per batch, `announceLinked`), like `createSignalMenu.ts` and `AnalysisPanel.tsx`.
+- On every derived signal (signal list, line menu, Inspector, Ctrl+K): **Make also for ▸** *file B*, *file C*, *chosen files…*, *every file*. Uses `copyDerived` (derived of derived included); the copies join the plots that show the original when Link plots is on.
+- Names: when two or more recordings are open, a made signal's label carries its recording's tag, the original and its copies alike (`Euler 3-2-1 · roll · A`), in `derivedLabel.ts` and `peerName`. The stored name and id stay (sessions, formulas); only the shown label changes.
+
+**Done when:** quaternion to Euler made on file A appears for B and C with Link operations on, or on demand with *Make also for*; the labels tell A, B and C apart; colours follow IV1. Vitest for the labels; e2e of the flow.
+
+##### IV4 - Join and link chosen files; a new file joins the plots
+
+- **Link set:** the two link toggles (Link plots, Link operations) open a list of the data files to tick; default every file. Saved in the workspace as an optional field (for example `ws.linkSet?: string[]`; absent = every file) and in sessions; `peersOf`, `linkNewDerived`, `withEditPeers` and the time-axis link use only the files in the set.
+- **Join chosen files:** the Join offer (chip, toast, the hints in What changed and *Which recordings*) opens the set's files ticked, to untick before joining. A joined recording's menu gets *Remove this file from the recording* and *Add a file to the recording*.
+- **A new file:** when a file opens (or enters the link set or a joined recording) and the plots show signals it also has, a message offers *Add its N signals to the plots* with *Add* and *Always*. *Add* uses the existing *Copy the work* path in overlay mode (`sameWork.ts`), so edits and made signals come too. *Always* is a setting (Settings dialog), off by default.
+
+**Done when:** with three files open, linking A and B only leaves C untouched by add / remove / new signals; a file opened after the plots were built gets its signals into them in one click (one Undo); joining two of three offered files works; old sessions open unchanged. Vitest for the link set; e2e for each part.
+
+##### IV5 - Where did the runs part (a new analysis)
+
+The owner's question: an input parameter changed between two runs and the results changed - which signals parted first, and in what order, read from the recordings, not from the model's code.
+
+- **Backend** (`svcore/divergence.py`, route `/api/divergence`): two runs (or files), lined up in time: *from the start* (default), *as aligned* (time offsets), *from a state's start* (as What changed's compare), or `auto_shift`. For every signal both have: the difference A − B on a common grid (`svcore/compare.py` helpers: `_grid`, angle wrap, `sample_noise`); a threshold per signal from its range and its noise (never a fixed percent); **the first time** the difference stays above the threshold for `persist` samples; the size of the difference at the end of the range and at the event; signals that never part are listed as *same*, constant ones left out with the reason (as What changed's `skip`).
+- **Range:** the whole run (default), the span between the two cursors, or from the start to a marked event. With a span, a signal already parted at the span's start is not ranked: it is listed under *Already different at the span's start*, with when it parted.
+- **Ranking:** by the time of parting, earliest first; ties within the coarser sample period are grouped (as What changed's clusters). Signals parting at a steady lag with a similar shape are chained, with the lag (`lag_between`).
+- **Event:** the user marks a moment in B; the same moment is found in A by the lining up; only signals that parted before it are ranked.
+- **Picture:** a heat map, one row per signal sorted by parting time, colour = |A − B| / threshold over time, the parting time marked. Every point counts (CLAUDE.md: min/max per pixel); the numbers come from all the data. Each row has a small A-over-B picture; a click plots A and B together.
+- **Three or more runs** of one parameter (optional, last): per signal, how strongly a feature of it follows the parameter, ranked; in the Sweeps area if it fits there better - write the choice.
+- **Place in the app:** a mode of What changed (*Compare with another run: where they parted*), using IV2's local selector. Wording on screen keeps What changed's caveat: earlier is a candidate, not a cause.
+
+**Done when:** on the example data (add a pair of simulation runs that differ in one parameter if none fits - skill sv-example), the signal nearest the parameter is ranked first and the chain runs in the model's order; whole run, span and event ranges all work; a needle test: one short spike of difference in a long run is found and drawn. Backend pytest, Vitest, e2e.
+
+##### IV6 - Investigation cases: kept, reopened, in the report
+
+- A **case** in the workspace (optional field `ws.cases?: Case[]`, through `commit`, saved in sessions): name, kind (`whatChanged` | `divergence`, later more), what was looked at (span or event, recordings or files), the settings (scope, compare, lining up, range, threshold), a snapshot of the result (the top signals and their times), notes, a conclusion, a status (open / explained / unknown) as a dropdown.
+- The Investigate panel's *Earlier* list becomes the list of cases. Running What changed or Where they parted makes a case (the journal line links to it).
+- Reopening a case runs it again on the data as it is now with its settings; when the result differs from the snapshot, it says so.
+- **One registry of kinds** (`investigationKinds.ts`): each kind gives its settings, its call, its view and its report part; a new kind added there gets the case, saving, the list and the report by itself. What changed and Where they parted are the first two.
+- **Save as a template** (the settings without the data), to run on new runs - like *My conditions* (`myConditions.ts`).
+
+**Done when:** a case made in one session opens in the next with its notes and runs again; a kind added in a test appears in the list without other changes. Vitest for the registry and the model; e2e for save, reopen and the changed-result notice; an old session (no `cases`) opens.
+
+##### IV7 - Cases in the report
+
+- Any case can go into the report: **frozen** (the snapshot, for a closed investigation) or **live** (computed again each time the report is built, for a report run on every new version of the model).
+- The part holds: the range and the recordings, the ranked table (signal, time of parting or first change, size, direction), the heat map as a picture (divergence), the conclusion and status. In the report's language (en / he), RTL checked. Follow skill sv-report-part and `reportparts*.py` / `reportDoc.ts`; the existing `changedText` becomes this kind's frozen part.
+- The CLI and the agents' skills: if the report part or the divergence analysis gets a CLI command or flag, update the user skill that covers it (CLAUDE.md, `tests/test_agent_skills.py`).
+
+**Done when:** a report with one frozen and one live case builds in HTML and Word in both languages; the live one changes when a file changes. Backend pytest and the report e2e.
+
+#### Decisions and rules
+
+##### Decided with the owner (2026-12-17)
+
+- **Links act on work, analyses choose locally.** Link plots / Link operations decide only "do the same on the ticked files": adding and removing signals, edits, new signals, a new file getting the plots' signals. What changed, Where they parted, conditions, Find similar and Compare each have their own file selector; its default comes from the link set, and changing it never changes the links or the groups. A joined recording never stops a tool from choosing one of its files.
+- **Edit in place on a derived signal = a step on top of its recipe**, never a copy. *New signal* is the way to keep both.
+- **Join is for files that are one recording**; two runs of one system need no join to be compared. Still, the owner joins files at times, so every tool must work on one member file (IV2).
+- **Where they parted** shows how a change spread, not what caused it; the screen says so, as What changed does.
+- Everything new that is saved (link set, cases, settings) is an optional field with a default: old sessions, templates and autosave open unchanged (CLAUDE.md).
+
+##### How to work in this round (owner, 2026-12-17)
+
+- **Work fast.** Never stop to ask the owner, at any point of the round: no plan waiting for approval, no question between or inside tasks. At every open choice, decide yourself (the most reasonable reading, the option easiest to change later), write the decision and why in the task notes and in a "Decisions taken" list in TASKS.md, and go on. A choice that would be hard to undo (deleting user data, rewriting main's history, changing a saved field) is decided the safe way: keep both, make it optional, or put it behind a setting.
+- **Checks: only what is necessary.** After each task: `tsc`, the Vitest and pytest files that cover the changed code, and only the e2e files of the changed flow. Not `quick_check.py`'s whole run, not the whole e2e suite.
+- **The comprehensive checks** (`python tools/quick_check.py` whole, the whole e2e suite, `[ci]`) run only when the owner asks for a release, or when a change touched many areas and needs proof that everything still works. IV is such a round: run them **once, at the end of IV7**, not per task. Say in the Log which checks ran.
+- **Parallel agents when it saves tokens and time.** Split work between sub-agents only where the parts are large and touch different files (the plan below names them); a small or tightly coupled task stays with one agent, because each agent starts cold and costs tokens to learn the code. Each agent: its own git worktree, the spec of its task only, the same rules; `git pull --rebase` before each commit; no agent edits `frontend/src` while another runs e2e on the same checkout. The main session hands out the tasks, merges, and keeps TASKS.md.
+- **Small commits**, one task or one coherent part each; CHANGELOG (user-facing), ROADMAP and TASKS updated with each task (CLAUDE.md), the Log line written even when stopping in the middle.
+- Every user-visible string in `i18n/` (en and he), RTL checked; themes through CSS variables; heavy work in the backend; no point left out of a picture (CLAUDE.md invariants).
+
+#### Order and end of round
+
+IV1 goes first and alone: the other tasks build on `homeRecording` and derived signals as sources. After it, three agents can run in parallel because they touch different files; the rest follows them.
+
+| Wave | Agent | Tasks | Main files | Starts after |
+| --- | --- | --- | --- | --- |
+| 0 | main session | spec into TASKS / ROADMAP, then IV1 | `recordings.ts`, `store/selectors.ts`, `transforms.ts`, `AnalysisPanel.tsx`, `DataPanel.tsx`, backend transforms | - |
+| 0 | agent B (parallel from the start) | IV5 backend only: `svcore/divergence.py`, `/api/divergence`, pytest, example pair | `backend/svcore`, `backend/app/routes` | - |
+| 1 | agent A | IV2 | `WhatChanged.tsx`, `InvestigatePanel.tsx`, `rail.ts` | IV1 |
+| 1 | agent C | IV3, then IV4 (both touch `peers.ts`: one agent) | `peers.ts`, `quickOps.ts`, `vectorOps.ts`, `derivedLabel.ts`, `recGroups.ts`, `files.ts` | IV1 |
+| 2 | main session | IV5 screen (a mode of What changed) | `WhatChanged.tsx`, new view | IV2, IV5 backend |
+| 3 | main session | IV6, then IV7 | `investigationKinds.ts`, store model, report parts | IV5 screen |
+
+If sub-agents are not available, do the same order in one session.
+
+**End of round (after IV7):**
+
+1. The comprehensive checks once: `python tools/quick_check.py` whole, the whole e2e suite (skill sv-checks), `[ci]` if pushing; fix forward.
+2. CHANGELOG under the next version's heading (do not change the version), ROADMAP IV1 - IV7 ticked, TASKS: Current state row DONE, the Log with what ran.
+3. Docs: the investigation page of the user docs updated for What changed per file, Where they parted and cases; `mkdocs build --strict`.
+4. Only now inform the owner, in Hebrew and short: what changed and how to see each part in the app, then the list of decisions taken on his behalf (each one line: what was decided and why), so he can reverse any of them.
 
 ### UP + MR - updates, and several recordings (owner, 2026-12-16) - SPECS, DONE (1.58.0 prepared)
 
@@ -959,6 +1152,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-17 IV manager: round IV started in manager mode (owner). The spec (Background, Tasks IV1 - IV7, Decisions and rules, Order) put into Open specs, IV1 - IV7 into ROADMAP; no code yet. Wave 0: IV1 (`iv-1`) and the IV5 backend (`iv-5b`) handed to workers.
 - 2026-12-17 EX2 (ci / build.yml red on 30ca7534, the v1.58.1 tag): (1) test_package_data's installed copy failed on every runner - /prepare copied the examples' small files with shutil.copy2, which keeps the read-only mode of a read-only install, so the generator could not write over servo_step.checks.json / tolerances.json (also study_cases' scripts and the runEnvelope work copy: unwritable, on Windows undeletable). A real product bug in a read-only install; passed here only because the sandbox runs as root. Fixed with copyfile (content only); reproduced and verified as user nobody: the test from the repository root, and the real PyInstaller build read-only with package_smoke --cli (failed before, green after). The test's read-only tree is made writable in a finally. The MDF4 '_file' line is asammdf's destructor warning in test_can_vector (a PytestUnraisableExceptionWarning), not a failure. (2) make_pypi --check: package_smoke.expected() imported app.routes.fs with the runner's Python (only `build` installed); now reads the ids with ast (standard library), a test keeps it equal to the modules; make_pypi --check green in a venv with only `build`. (3) build.yml's steps read again: relative --start made absolute, the windowed exe gets no --cli, HOME and USERPROFILE set - nothing else found.
 - 2026-12-17 REL 1.58.1 prepared on branch `REL-1.58.1` (not pushed, not tagged): 1.58.1 in build.bat, version.py, CITATION.cff, SignalViewer.iss, version_info.txt (four places), server.json (two), install.md; CHANGELOG `## 1.58.1 – 2026-12-17` with highlights; What's new 1.58.1 (wn_1581_1, en + he, Try it: the start page); validation page 32 of 32 (1.58.1). Checks: quick_check all green (tsc, oxlint 140 none new, Vitest 756, pytest 2980 + 17 skipped, mypy); `python -m pytest backend/tests` from the repository root 2980 passed + 17 skipped; mkdocs --strict. e2e: none run in this step (EX ran test_welcome_cards + test_fresh_user).
 - 2026-12-17 EX (1.58.1): the owner's report - 1.58.0 installed over 1.57.0, the welcome screen's examples "looked in a folder that does not exist". Root cause: `svcore/chain.py` reads `chain_names.json` at import, and opening ANY file imports it (store.is_discrete -> app.names -> app.thresholds -> svcore.thresholds -> chain); SignalViewer.spec listed data files one by one and never had it (nor `chain_model_template.json`, the GNC examples and Help > Name your signals). Proved on Linux with PyInstaller: the main build and the v1.57.0 tag built the same way fail identically (`No such file ... _internal/svcore/chain_names.json`) - not a 1.58.0 regression; the portable and pip copy whole folders and were fine. The old smoke step only asked `/api/runs`. Fixed: `tools/package_data.py` (spec), `example_data.shipped_dir` (SV_EXAMPLES, else beside the code; a stale SV_EXAMPLES passed over; pip's `signalviewer-cli examples` listed 18 of 20), the update helper's child no longer inherits SV_DIST / SV_EXAMPLES of its bundle, messages that name the missing file. Guard: `tools/package_smoke.py` (every example, Sweeps case, naming, templates, report, LaTeX lookup, `cli guide/examples`) in build.yml for every package, the installed Setup (fresh, and all-users after the upgrade) and the wheel (make_pypi --check); `test_package_data.py` builds a spec-like read-only bundle and runs it from another folder. Ran here: the fixed PyInstaller build read-only from another folder - package_smoke all green, and the 20 cards clicked in the browser all open; backend pytest from the root, mypy; e2e test_welcome_cards + test_fresh_user.
