@@ -316,7 +316,7 @@ export const he: typeof en = {
   upgModeFolderOnline: "בתיקייה ובאינטרנט (GitHub)",
   upgModeOff: "לא לבדוק",
   upgModeOnlinePip: "באינטרנט (GitHub) - מודיע כשיוצאת גרסה חדשה",
-  upgPipHint: "הותקן עם pip: תיקיית עדכונים לא רלוונטית. גרסה חדשה מוצגת עם פקודת ה-pip להרצה (העתקה); האפליקציה אף פעם לא מריצה pip בעצמה",
+  upgPipHint: "הותקן עם pip: תיקיית עדכונים לא רלוונטית. גרסה חדשה מוצגת עם הפקודה להרצה וכפתור העתקה; האפליקציה אף פעם לא מריצה pip בעצמה",
   upgOnlineOffForced: "האינטרנט כבוי: SV_OFFLINE מוגדר במחשב הזה",
   upgOnlineOffOnly: "האינטרנט כבוי: \"לא להשתמש ברשת\" פועל (הגדרות ▸ רשת)",
   upgFolder: "תיקיית עדכונים",
