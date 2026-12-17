@@ -52,4 +52,22 @@ describe("UG: the pages inside the app", () => {
     const steps = out.find((n) => isValidElement(n) && n.type === "ol" && text(n).includes("Publish the GitHub release"));
     expect(text(steps)).toContain("SignalViewer-Setup-X.Y.Z.exe");
   });
+  // the walk (WB): a link to a part of the same page scrolls there - so every such link has its heading
+  for (const id of Object.keys(GUIDE_PAGES) as (keyof typeof GUIDE_PAGES)[])
+    for (const lang of ["en", "he"] as const)
+      it(`${id} (${lang}): every link to a part of the page finds its heading`, async () => {
+        const md = await page(id, lang);
+        const ids = new Set<string>();
+        const walk = (n: ReactNode) => {
+          if (Array.isArray(n)) { n.forEach(walk); return; }
+          if (!isValidElement(n)) return;
+          const pr = n.props as { id?: string; children?: ReactNode };
+          if (pr.id) ids.add(pr.id);
+          walk(pr.children);
+        };
+        renderGuide(md).forEach(walk);
+        const links = [...md.matchAll(/\]\(#([^)\s]+)\)/g)].map((m) => m[1]);
+        for (const l of links) expect(ids.has(`guide-part-${l}`), `${id}/${lang}: #${l}`).toBe(true);
+        expect(md.includes("{ #") ? renderGuide(md).map(text).join("\n") : "").not.toMatch(/\{ #/);   // the site's anchors are not words
+      });
 });
