@@ -34,7 +34,7 @@ export function openExample(example: Example): void {
   const before = useApp.getState().runs.filter((r) => r.format !== "derived" && r.format !== "group").length;
   if (before && (!example.open || example.open === "layout")) {
     const st = useApp.getState();
-    st.toast({ kind: "info", key: "example-beside", ms: 9000, text: translate(st.lang, "exampleBeside", { n: before }) });
+    st.toast({ kind: "info", key: "example-beside", ms: 9000, text: translate(st.lang, "openedBesideNote", { n: before }) });
   }
   useApp.setState({ startOpen: false, demoGuide: null });
   if (MAP_EXAMPLES.has(example.id)) preloadMap();          // UR18: the map's code on its way while the files open
