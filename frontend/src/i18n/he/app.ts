@@ -315,7 +315,7 @@ export const he: typeof en = {
   upgOnlineOffForced: "האינטרנט כבוי: SV_OFFLINE מוגדר במחשב הזה",
   upgOnlineOffOnly: "האינטרנט כבוי: \"לא להשתמש ברשת\" פועל (הגדרות ▸ רשת)",
   upgFolder: "תיקיית עדכונים",
-  upgFolderHint: "לאן מעתיקים גרסאות חדשות, למשל תיקיית הרשת של המעבדה. ריק: בלי תיקייה",
+  upgFolderHint: "לאן מעתיקים גרסאות חדשות, למשל תיקיית הרשת של המעבדה. ריק: בלי תיקייה. האפליקציה מתקינה את מה שהיא מוצאת שם, ולכן רק מי שמפרסם גרסאות חדשות צריך הרשאת כתיבה אליה",
   upgFolderPick: "עיון…",
   upgCheckNow: "לבדוק עכשיו",
   upgChecking: "מחפש…",
@@ -377,4 +377,6 @@ export const he: typeof en = {
   upgPendingStopped: "גרסה {v} לא הותקנה: התיקייה הייתה בשימוש ב-{tries} הפעלות. סגרו את Signal Viewer בכל מקום שבו הוא רץ מהתיקייה הזו, ואז בחרו לנסות שוב.",
   upgPendingCancel: "ביטול העדכון",
   upgKind_onefile: "Windows, קובץ אחד (SignalViewer.exe)",
+  // SEC (updates review)
+  upgFolder_mismatch: "הקובץ החדש בתיקייה הזו אינו הגרסה שפורסמה (הוא לא תואם ל-checksum של השחרור) - הוא לא מוצע. העתיקו אותו שוב מדף השחרור",
 };

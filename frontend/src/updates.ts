@@ -69,7 +69,7 @@ export function kindKey(kind: InstallKind): TKey {
 /** Why the updates folder gave nothing (state.folderProblem), in words - Settings only. */
 export function folderProblemKey(p: string): TKey {
   return p === "missing" ? "upgFolder_missing" : p === "empty" ? "upgFolder_empty" : p === "unusable" ? "upgFolder_unusable"
-    : "upgFolder_unreachable";
+    : p === "mismatch" ? "upgFolder_mismatch" : "upgFolder_unreachable";
 }
 
 const tr = (k: TKey, p?: Record<string, string | number>) => translate(useApp.getState().lang, k, p);

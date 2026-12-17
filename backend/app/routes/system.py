@@ -175,7 +175,10 @@ def put_settings(req: SettingsChange):
     from app import prefs
     from app.common import fail
     try:
-        out = prefs.update_ui_settings(req.changes)
+        # SEC: the updates' keys (the folder, the kept offer with the file it names) are written only through
+        # /api/updates/* - never as a plain setting
+        changes = {k: v for k, v in req.changes.items() if not str(k).startswith("updates")}
+        out = prefs.update_ui_settings(changes)
         if "offlineOnly" in req.changes:            # O1: tiles.py reads it at once, not a second later
             from app import tiles
             tiles._policy_cache.clear()
