@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Lines already in the plots take their recording's new colour right after files are joined or split**; one Undo
+  brings back files, tags and colours.
+- **A line's chip shows a faint ▾ on the active plot**, so every chip shows it has a menu; Tab and Enter open it.
+- **Hebrew: a tab is "לשונית" everywhere**; a plot's notices follow the language when it changes.
 - **Menus you can read.** Every right-click menu is a few groups with headings and at most a dozen rows, the rest
   one hover away; a greyed row says what it needs; with several lines selected *Remove the N selected* is one Undo;
   rows ticked together in the signal list have *Operations ▾*. Every menu row is also a command in Ctrl+K - the
