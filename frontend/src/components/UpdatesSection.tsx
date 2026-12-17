@@ -9,12 +9,28 @@ import { cancelPending, checkUpdates, folderProblemKey, kindKey, noUpdatesKey, r
 import { openUpdatesGuide } from "../updates";
 
 /** The three ways and the folder (with Browse). Controlled: the parent saves (Settings at once, the question on OK). */
-export function UpdateChoices({ mode, folder, onMode, onFolder, onFolderDone, onlineOff, name }: {
+export function UpdateChoices({ mode, folder, onMode, onFolder, onFolderDone, onlineOff, name, pip = false }: {
   mode: UpdatesMode; folder: string; onMode: (m: UpdatesMode) => void; onFolder: (f: string) => void;
   /** the folder was typed and left, or picked: save it */
   onFolderDone: (f: string) => void; onlineOff: "" | TKey; name: string;
+  /** a pip install: no folder applies (pip installs from PyPI) - online (GitHub says there is a newer version) or not at all */
+  pip?: boolean;
 }) {
   const t = useT();
+  if (pip) {
+    const on = mode === "folder+online";
+    return (
+      <div className="upg-choices" role="radiogroup" aria-label={t("upgHow")}>
+        <label className={`acheck upg-mode upg-mode-folder-online${onlineOff ? " off" : ""}`}>
+          <input type="radio" name={name} checked={on} disabled={!!onlineOff} onChange={() => onMode("folder+online")} /> {t("upgModeOnlinePip")}
+        </label>
+        {onlineOff && <small className="hint upg-online-off">{t(onlineOff)}</small>}
+        <label className="acheck upg-mode upg-mode-off">
+          <input type="radio" name={name} checked={!on} onChange={() => onMode("off")} /> {t("upgModeOff")}
+        </label>
+      </div>
+    );
+  }
   const opt = (m: UpdatesMode, label: TKey, disabled = false) => (
     <label className={`acheck upg-mode upg-mode-${m.replace("+", "-")}${disabled ? " off" : ""}`}>
       <input type="radio" name={name} value={m} checked={mode === m} disabled={disabled} onChange={() => onMode(m)} /> {t(label)}
@@ -53,6 +69,7 @@ export default function UpdatesSection() {
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<CheckResult | null>(null);
   const onlineOff = useOnlineOff(s);
+  const pip = s?.kind === "pip";
   // fresh from the server each time Settings opens (Network's offline choice may have changed what is allowed)
   useEffect(() => {
     api.updatesState().then((x) => {
@@ -72,15 +89,20 @@ export default function UpdatesSection() {
       <bdi className="upg-version-value" dir="ltr">{version || "…"}</bdi></div>
     {s?.noUpdates ? <p className="hint upg-no-updates">{t(noUpdatesKey(s.noUpdatesReason))}</p> : s && <>
       <div className="set-row upg-how"><span>{t("upgHow")}<small>{t("upgHowHint")}</small></span>
-        <UpdateChoices name="upg-set-mode" mode={mode} folder={folder} onlineOff={onlineOff}
+        <UpdateChoices name="upg-set-mode" mode={mode} folder={folder} onlineOff={onlineOff} pip={pip}
           onMode={(m) => { setMode(m); save({ mode: m, folder }); }} onFolder={setFolder}
           onFolderDone={(f) => { if (f !== s.settings.folder) save({ folder: f }); }} /></div>
-      <p className="hint upg-folder-hint">{t("upgFolderHint")}</p>
-      {/* SEC2: whom an update is trusted by - the release signature, or the checksum and the folder */}
-      <p className={`hint upg-signature ${s.signature === "required" ? "signed" : "unsigned"}`}>{t(s.signature === "required" ? "upgSigned" : "upgUnsigned")}</p>
-      {/* calm, here only - never a message at start for a folder problem */}
-      {s.folderProblem && mode !== "off" && <p className="hint upg-folder-problem">{t(folderProblemKey(s.folderProblem), { when: when(s.lastCheck) })}</p>}
+      {/* pip installs from PyPI with its own checks: no folder, no package signature here */}
+      {pip ? <p className="hint upg-pip-hint">{t("upgPipHint")}</p> : <>
+        <p className="hint upg-folder-hint">{t("upgFolderHint")}</p>
+        {/* SEC2: whom an update is trusted by - the release signature, or the checksum and the folder */}
+        <p className={`hint upg-signature ${s.signature === "required" ? "signed" : "unsigned"}`}>{t(s.signature === "required" ? "upgSigned" : "upgUnsigned")}</p>
+        {/* calm, here only - never a message at start for a folder problem */}
+        {s.folderProblem && mode !== "off" && <p className="hint upg-folder-problem">{t(folderProblemKey(s.folderProblem), { when: when(s.lastCheck) })}</p>}
+      </>}
       {s.lastCheck ? <p className="hint upg-last-check">{t("upgLastCheck", { when: when(s.lastCheck) })}</p> : null}
+      {s.nextCheck && mode !== "off" ? <p className="hint upg-next-check">{t((s.failures ?? 0) >= (s.failuresWeekly ?? 3) ? "upgNextCheckWeekly" : "upgNextCheck",
+        { when: when(s.nextCheck), n: s.failures ?? 0 })}</p> : null}
     </>}
     {/* UPl: an update that waits for its folder to be free - already approved by its Update now; Cancel drops it,
         Try again (after the automatic tries stopped) runs it now */}
