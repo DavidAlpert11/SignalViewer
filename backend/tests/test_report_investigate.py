@@ -375,3 +375,13 @@ def test_the_accounts_numbers_on_the_heat_map_never_overprint():
     got = _mark_labels([(k + 1, t) for k, t in enumerate([8.02, 8.02, 8.04, 12.3, 12.4, 12.45, 20, 36.9, 37.0])], 0.0, 37.04)
     assert [lab for _, lab in got][:2] == ["1-3", "4-6"] and got[-1][1] in ("8,9", "8-9")
     assert all(b[0] - a[0] > 0.5 for a, b in zip(got, got[1:]))
+
+
+def test_what_to_look_at_says_what_parted_first_and_what_was_changed(pair):
+    """The example reports' answer: [[summary]]'s first line, live - the first parting and the inputs that differ."""
+    s, a, b = pair
+    items = [{"kind": "part", "part": "summary", "arg": "", "opts": [], "runs": [a, b]},
+             {"kind": "part", "part": "parted", "arg": "", "opts": [], "runs": [a, b]}]
+    md, _ = expand_all(s, "⟦0⟧\n\n## Parted\n\n⟦1⟧", items, "en", final=True)
+    first = next(ln for ln in md.splitlines() if ln.startswith("- "))
+    assert "parted first in motor.torque [N*m] at 3 s" in first and "what differs in the inputs: param.kt 0.05 → 0.055" in first

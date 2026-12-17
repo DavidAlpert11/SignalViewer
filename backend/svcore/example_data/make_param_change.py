@@ -31,6 +31,12 @@ FILES = {"pump_kt050.csv": (0.050, 1), "pump_kt055.csv": (0.055, 2)}
 REPORTS = {
     "param_change_report.md": """# The new run against the reference
 
+**The question:** one input was changed between the reference run (A) and the new one (B) - which signals parted first, and in what order?
+
+**The answer:** the first line of *What to look at* below - which signal parted first, when, and what differs in the inputs - and the account under *Where the runs parted*; both are computed again on whichever two runs this report is built on. An order of events, never a cause.
+
+[[summary]]
+
 The first file is the reference (A), the second the new run (B). Every number below is computed again each time the
 report is built, on the two files it is given.
 
@@ -43,6 +49,12 @@ report is built, on the two files it is given.
 [[changed B | from 2, to 8, compare A]]
 """,
     "param_change_report.he.md": """# הריצה החדשה מול ריצת הייחוס
+
+**השאלה:** קלט אחד שונה בין ריצת הייחוס (A) לחדשה (B) - אילו סיגנלים נפרדו ראשונים, ובאיזה סדר?
+
+**התשובה:** השורה הראשונה של *על מה להסתכל* למטה - איזה סיגנל נפרד ראשון, מתי, ומה שונה בקלטים - והתיאור תחת *היכן הריצות נפרדו*; שניהם מחושבים מחדש על כל שתי ריצות שהדוח נבנה עליהן. סדר של אירועים, אף פעם לא סיבה.
+
+[[summary]]
 
 הקובץ הראשון הוא הייחוס (A), השני הריצה החדשה (B). כל מספר כאן מחושב מחדש בכל פעם שהדוח נבנה, על שני הקבצים שניתנו לו.
 

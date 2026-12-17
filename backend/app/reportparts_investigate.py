@@ -167,7 +167,10 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
             p.say("![%s](data:image/png;base64,%s)" % (S_["pa_heat_alt"], base64.b64encode(png).decode("ascii")))
             p.say("*%s*" % S_["pa_heat_cap"])
         x = ranked[0]
-        p.hl("warn", 2.0, S_["pa_hl"].format(a=na, b=nb, name=x["name"], t=_when(x, S_), n=len(ranked)),
+        given = res["inputs"][:3]                                     # the answer's line: what was changed, where it shows first
+        inputs = S_["pa_hl_inputs"].format(list=", ".join("%s %s → %s" % (_bare(c["name"]), fmt(c["a"]), fmt(c["b"])) for c in given)
+                                           + (" …" if len(res["inputs"]) > 3 else "")) if given else ""
+        p.hl("warn", 2.0, S_["pa_hl"].format(a=na, b=nb, name=x["name"], t=_when(x, S_), n=len(ranked), inputs=inputs),
              key="parted", t=(float(x["t"]), float(x["t"])), run=b)
     else:
         p.say("*%s*" % S_["pa_none"])
