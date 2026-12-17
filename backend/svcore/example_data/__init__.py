@@ -128,6 +128,11 @@ def _param_change(root: str) -> None:
     make_param_change.main(os.path.join(root, "param_change"))
 
 
+def _nav_fault(root: str) -> None:
+    from . import make_nav_fault
+    make_nav_fault.main(os.path.join(root, "nav_fault"))
+
+
 def _engine_dyno(root: str) -> None:
     from . import make_engine_dyno
     make_engine_dyno.main(os.path.join(root, "engine_dyno"))
@@ -296,6 +301,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     # IV5: one simulation run twice, one parameter changed - where the runs part
     (["param_change/pump_kt050.csv", "param_change/pump_kt055.csv", "param_change/param_change_report.md",
       "param_change/param_change_report.he.md"], [], _param_change),
+    # IV9: one vehicle flown twice, a fault in the navigation model of the second - the story of a divergence
+    (["nav_fault/ref.csv", "nav_fault/fault.csv"], [], _nav_fault),
     (["multirate/recorder.h5", "multirate/recorder_own_time.csv", "multirate/recorder_empty_cells.csv"], ["h5py"], _multirate),
 ]
 GENERATED: Dict[str, int] = {f: i for i, (files, _, _) in enumerate(GENERATORS) for f in files}
