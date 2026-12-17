@@ -123,6 +123,11 @@ def _servo_layout(root: str) -> None:
     make_servo_layout.main(os.path.join(root, "simulation"))
 
 
+def _param_change(root: str) -> None:
+    from . import make_param_change
+    make_param_change.main(os.path.join(root, "param_change"))
+
+
 def _engine_dyno(root: str) -> None:
     from . import make_engine_dyno
     make_engine_dyno.main(os.path.join(root, "engine_dyno"))
@@ -288,6 +293,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     # requirements, the layout (en + he) and the two-page report
     ([f"homework/{n}" for n in ("step_sim.mat", "step_measured.csv", "checks.json", "homework.template.json",
                                 "homework.template.he.json", "homework_report.md", "homework_report.he.md")], ["scipy"], _homework),
+    # IV5: one simulation run twice, one parameter changed - where the runs part
+    (["param_change/pump_kt050.csv", "param_change/pump_kt055.csv"], [], _param_change),
     (["multirate/recorder.h5", "multirate/recorder_own_time.csv", "multirate/recorder_empty_cells.csv"], ["h5py"], _multirate),
 ]
 GENERATED: Dict[str, int] = {f: i for i, (files, _, _) in enumerate(GENERATORS) for f in files}

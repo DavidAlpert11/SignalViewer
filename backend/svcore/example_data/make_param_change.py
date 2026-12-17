@@ -1,0 +1,79 @@
+"""Writes examples/param_change/: one simulation run twice with one input parameter changed - the example of
+*Where did the runs part* (IV5).
+
+    python tools/make_param_change.py
+
+A pump driven by an electric motor, 50 Hz, 40 s, the same current command in both runs (0 A, 20 A at 3 s, 30 A at
+20 s, 10 A at 30 s); only the motor's torque constant differs:
+  pump_kt050.csv   kt = 0.050 N*m/A
+  pump_kt055.csv   kt = 0.055 N*m/A (+10 %)
+The model, in its order (each block feeds the next, nothing feeds back): the motor's torque (kt x current, at once) ->
+the shaft's speed (its inertia against friction and the pump's load) -> the pump's flow (lags the speed) -> the line's
+pressure (lags the flow squared) -> the tank's level (fills with the flow, drains through an orifice). So the runs part
+in that order, each later than the one before. The rest does not depend on kt: the command, the supply voltage (constant,
+the same), the ambient temperature (each run its own sensor noise), and the parameter itself as a constant column
+(param.kt). Speed, flow, pressure, level and temperature carry sensor noise, each run its own (a fixed seed per run).
+"""
+import os
+from typing import Dict
+
+import numpy as np
+
+from . import REPO_EXAMPLES
+
+RATE, DUR = 50.0, 40.0
+ORDER = ["motor.torque", "shaft.speed", "pump.flow", "line.pressure", "tank.level"]   # the model's order
+FILES = {"pump_kt050.csv": (0.050, 1), "pump_kt055.csv": (0.055, 2)}
+
+
+def run(kt: float, seed: int) -> Dict[str, np.ndarray]:
+    """One run's columns (Euler at the sample step: deterministic)."""
+    rng = np.random.default_rng(seed)
+    dt = 1.0 / RATE
+    t = np.round(np.arange(0.0, DUR, dt), 6)
+    cmd = np.select([t >= 30, t >= 20, t >= 3], [10.0, 30.0, 20.0], 0.0)
+    torque = kt * cmd
+    J, b, cp = 0.02, 0.002, 4.4e-6                  # inertia, friction, the pump's load (x speed^2)
+    w = flow = press = 0.0
+    level = 0.5
+    cols = {k: np.empty(len(t)) for k in ("w", "q", "p", "l")}
+    for i in range(len(t)):
+        w += (torque[i] - b * w - cp * w * w) / J * dt
+        flow += (0.1 * w - flow) / 0.4 * dt          # l/min, lags the speed by 0.4 s
+        press += (0.005 * flow * flow - press) / 1.0 * dt
+        level += (flow / 60.0 - 0.35 * np.sqrt(max(level, 0.0))) / 1.5 * dt
+        cols["w"][i], cols["q"][i], cols["p"][i], cols["l"][i] = w, flow, press, level
+    n = len(t)
+    return {
+        "time": t,
+        "cmd.current [A]": cmd,
+        "motor.torque [N*m]": torque,
+        "shaft.speed [rad/s]": cols["w"] + rng.normal(0, 0.5, n),
+        "pump.flow [l/min]": cols["q"] + rng.normal(0, 0.05, n),
+        "line.pressure [bar]": cols["p"] + rng.normal(0, 0.01, n),
+        "tank.level [m]": cols["l"] + rng.normal(0, 0.002, n),
+        "supply.voltage [V]": np.full(n, 48.0),
+        "ambient.temp [degC]": 21.0 + 0.5 * np.sin(2 * np.pi * t / 40.0) + rng.normal(0, 0.05, n),
+        "param.kt [N*m/A]": np.full(n, kt),
+    }
+
+
+def write(path: str, cols: Dict[str, np.ndarray]) -> None:
+    names = list(cols)
+    lines = [",".join(names)]
+    for i in range(len(cols["time"])):
+        lines.append(",".join(f"{cols[n][i]:.2f}" if n == "time" else f"{cols[n][i]:.5g}" for n in names))
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def main(out=None) -> None:
+    out = out or os.path.join(REPO_EXAMPLES, "param_change")
+    os.makedirs(out, exist_ok=True)
+    for name, (kt, seed) in FILES.items():
+        write(os.path.join(out, name), run(kt, seed))
+    print("written to", os.path.abspath(out))
+
+
+if __name__ == "__main__":
+    main()
