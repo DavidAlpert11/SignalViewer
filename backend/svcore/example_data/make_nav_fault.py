@@ -19,7 +19,8 @@ pitch passes 90 deg (about 27 s) - the Euler angles are singular there and roll 
 grows until the elevator rests on its limit (about 33 s); unheld, the rate runs away (doubling every 0.35 s), the
 high rates couple into the lateral sensors and commands - most of the remaining signals part at once - and the
 simulation stops when the rate passes 400 deg/s, before the reference's end.
-The attitude is written as Euler angles (true.roll / pitch / yaw, 3-2-1) and as a quaternion (true.qw .. qz). The
+The attitude is written as Euler angles (true.roll / pitch / yaw, 3-2-1) and as a quaternion (true.qw .. qz); the
+truth of what the navigation estimates as true.pitch / q / speed beside nav.pitch / q / speed. The
 sensors (imu.*) carry their own noise in each run (a fixed seed per run); the lateral commands are computed from them;
 the rest is noise-free, written with 6 significant digits. Bystanders: the bus voltage, the wind, the temperature."""
 import os
@@ -99,6 +100,8 @@ def run(fault: bool, seed: int) -> Dict[str, np.ndarray]:
         "ctrl.limited": np.array(cols["lim"]),
         "nav.speed [m/s]": np.array(cols["vn"]),
         "air.speed [m/s]": np.array(cols["v"]) + rng.normal(0, 0.1, n),
+        "true.q [deg/s]": qq,
+        "true.speed [m/s]": np.array(cols["v"]),
         "imu.q [deg/s]": qq + rng.normal(0, 0.2, n),
         "imu.p [deg/s]": p_m,
         "imu.r [deg/s]": r_m,
