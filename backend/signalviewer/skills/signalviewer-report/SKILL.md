@@ -22,6 +22,7 @@ Find the command as the `signalviewer` skill says. A report is for people; for y
 | two runs - what changed between them | `signalviewer-cli report --auto A B --out cmp.html` (opens with what fails only in B, only in A, in both, what moved most) |
 | their template (made in the app) | `signalviewer-cli report --template NAME --out reports/ FILES...` (`signalviewer-cli templates` lists them) |
 | a report you write for them | `signalviewer-cli report --doc report.md FILES... --out report.docx` |
+| a new run against the reference, on every new version of a model | `signalviewer-cli report --doc report.md REF NEW --out report.html` with `[[parted]]` / `[[changed ...]]` in it (below) |
 | the report they wrote in the app (a saved session) | `signalviewer-cli render work.svsession --out report.pdf` |
 | one tab of their saved work as a page | `signalviewer-cli render work.svsession --tab Altitude --out altitude.html` (a name or 1, 2...) |
 | slides | `--out deck.pptx` (`--deck short` or `lecture`), or `--format deck` for one HTML page of slides |
@@ -42,6 +43,11 @@ Markdown with:
   `[[messages]]`, `[[summary]]`, `[[toc]]`; the verdict parts `[[bottomline]]`, `[[verdicts]]`, `[[coverage]]`,
   `[[quality]]`, `[[method]]`, `[[profile KIND]]`, `[[regression FILE]]`, `[[fidelity]]`, and for several runs
   `[[campaign]]`, `[[campaign cpk]]`, `[[comparison]]`;
+- for two runs, computed again at every build: `[[parted]]` (where the first two files parted - what differs in the
+  inputs, the signals ranked by when they came apart, a heat map; `[[parted A B | from 2, to 8, signals Torque; Speed,
+  align auto, ignore 2%, top 10]]`) and `[[changed B | from 2, to 8, compare A]]` (what changed first between two
+  moments). A and B are the files' tags in the order given (or their names), so one text works on any new pair.
+  Earlier is a candidate, not a cause - say so when you report it;
 - plots: `[[plot RPM, Speed | 10..60]]`;
 - values computed on every sample: `{{ max(RPM) :.0f }} rpm`, `{{ mean(Speed) :.1f }}`.
 
@@ -53,6 +59,7 @@ is said in its place and listed on stderr - read it and fix the text. The parts 
 
 ```bash
 signalviewer-cli report --auto examples/bench/pump_run_08.parquet --out pump_report.html
+signalviewer-cli report --doc examples/param_change/param_change_report.md examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv --out parted.html
 ```
 
 ## Tell the user
