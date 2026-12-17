@@ -49,9 +49,10 @@ def test_a_closed_file_takes_its_streams_and_results(pg):
 
 def test_clear_everything_leaves_no_result_of_the_files(pg):
     _two_channels(pg)
-    pg.evaluate("window.__sv.setState({ journal: [{ id: 'j1', at: 0, text: 'a step', include: true }], condResults: { c1: { x: { intervals: [[0, 1]] } } } })")
+    pg.evaluate("window.__sv.setState({ journal: [{ id: 'j1', at: 0, text: 'a step', include: true }], condResults: { c1: { x: { intervals: [[0, 1]] } } }, sessionPath: '/x/work.svsession' })")
     clear_everything(pg)
     pg.wait_for_function("window.__sv.state().runs.length === 0")
+    assert S(pg, "s.sessionPath") is None              # UAT: a new start - Ctrl+S does not write it over the session
     assert S(pg, "s.journal.length") == 0 and S(pg, "Object.keys(s.condResults).length") == 0
     assert S(pg, "Object.keys(s.quality).length") == 0 and S(pg, "(s.ws.messageStreams || []).length") == 0
     assert pg.locator(".msgp-stream").count() == 0

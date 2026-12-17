@@ -16,6 +16,7 @@ export const en = {
   fsEmptySave: "Nothing in this folder yet. Type a file name below to save here.",
   fsNoFilesHere: "Only folders here - no files to open.",
   fsHidden: "({n} files of other types are not shown.)",
+  fsHiddenOne: "(1 file of another type is not shown.)",
   openAnotherCopy: "Open another copy",
   files: "Files",
   reload: "Reload from disk",

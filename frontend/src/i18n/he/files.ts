@@ -17,6 +17,7 @@ export const he: typeof en = {
   fsEmptySave: "אין עדיין כלום בתיקייה הזו. הקלידו למטה שם קובץ כדי לשמור כאן.",
   fsNoFilesHere: "יש כאן רק תיקיות - אין קבצים לפתיחה.",
   fsHidden: "({n} קבצים מסוגים אחרים לא מוצגים.)",
+  fsHiddenOne: "(קובץ אחד מסוג אחר לא מוצג.)",
   openAnotherCopy: "פתיחת עותק נוסף",
   files: "קבצים",
   reload: "טעינה מחדש מהדיסק",
