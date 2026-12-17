@@ -19,6 +19,7 @@ os.environ.setdefault("SV_LOG_DIR", tempfile.mkdtemp(prefix="sv-test-logs-"))
 os.environ.setdefault("SV_TEST_REAL_HOME", os.path.expanduser("~"))   # for test_app_folder
 _home = tempfile.mkdtemp(prefix="sv-test-home-")
 os.environ["HOME"] = _home
+os.environ["XDG_CONFIG_HOME"] = os.path.join(_home, ".config")    # SEC2: the update guard's autostart entry
 os.environ["USERPROFILE"] = _home       # Windows: expanduser reads USERPROFILE
 # Windows resolves the known folders (AppData) from %USERPROFILE%: a home without them fails a program that asks
 # (the built-in Tectonic: "Unable to find standard directories for platform") - made as a real profile has them

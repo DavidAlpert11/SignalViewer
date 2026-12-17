@@ -544,6 +544,38 @@ def apply_pending_at_start() -> bool:
     return True
 
 
+def recover_at_start(may_exit: bool = True) -> bool:
+    """SEC2, run.py at the start before anything is served: an update interrupted mid-swap (the computer switched
+    off, the helper killed) is settled now - a portable copy in this process (its folder is there, or the app would
+    not run: only the folders beside it move); the installer's update.ps1 -Phase recover (it may put the previous
+    version's copy back over this folder, so this process ends first: True). The message says what happened."""
+    import app.update_helper as update_helper
+    j = update_helper.read_journal(updates_dir())
+    if not j or update_helper.journal_alive(j):
+        return False
+    if j["kind"] in update_helper.PORTABLE_KINDS:
+        try:
+            m = update_helper.recover(updates_dir())
+            if m:
+                log.info("an interrupted update was settled: %s", m["message"])
+        except Exception:               # never in the way of the start: the next start tries again
+            log.warning("the interrupted update could not be settled", exc_info=True)
+        return False
+    script = j.get("script")
+    helper = os.path.realpath(_helper_dir())
+    if j["kind"] != "windows-x64-installer" or not may_exit or not isinstance(script, str) or not os.path.isfile(script) \
+            or os.path.dirname(os.path.realpath(script)) != helper:
+        return False
+    try:
+        update_helper._start_detached([update_helper._powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                                       "Bypass", "-WindowStyle", "Hidden", "-File", script, "-Phase", "recover"], helper)
+    except OSError:
+        log.warning("the interrupted update's recovery could not start", exc_info=True)
+        return False
+    log.info("an interrupted update is settled by %s; this start ends", script)
+    return True
+
+
 def _app_running() -> bool:
     """This user's app runs already (push.json names a live process)."""
     import app.update_helper as update_helper
@@ -599,6 +631,9 @@ def cleanup_new() -> None:
     """A package the app extracted beside its folder (<app_dir>.new) for an update that did not run (Cancel at the
     unsaved-work question, the app closed) - not one a pending update waits with."""
     if _pretended():
+        return
+    import app.update_helper as update_helper
+    if update_helper.read_journal(updates_dir()):       # SEC2: an interrupted swap may still need it
         return
     new = app_dir().rstrip("\\/") + ".new"
     p = update_helper_pending()
@@ -679,13 +714,15 @@ def cleanup_downloads(now: Optional[float] = None) -> None:
             except OSError:
                 pass
     pend = update_helper_pending()
+    import app.update_helper as update_helper
+    swapping = update_helper.read_journal(root) is not None      # SEC2: its scripts and copies settle it
     for n in names:
         p = os.path.join(root, n)
         if os.path.islink(p) or os.path.dirname(os.path.realpath(p)) != root:
             continue                    # never anything outside the updates folder
         try:
             if n == "helper" and os.path.isdir(p):
-                if os.path.exists(message_path()) or now - os.path.getmtime(p) > HELPER_AGE:
+                if not swapping and (os.path.exists(message_path()) or now - os.path.getmtime(p) > HELPER_AGE):
                     remove(p)
                 continue
             if not os.path.isdir(p) or version_tuple(n) is None or n != n.strip():

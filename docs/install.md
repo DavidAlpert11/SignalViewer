@@ -201,6 +201,7 @@ as the release's are): a package the app cannot unpack is not offered, and Setti
   do, with **Try again** (the file is kept for that - until you close the message, or for a week); the details are in
   `~/.signalviewer/logs/update.log`. Every path the notice shows has **Copy** and **Open folder** beside it. A good
   update is said too, a few seconds after the new version opened.
+- **If the update is interrupted** (the computer switched off half-way), nothing is left half-done: the next login or start finishes it, or puts the version you had back, by itself, and says which.
 - **If someone else uses the folder** (another Windows user runs the same portable folder, or a program holds one of
   its files open), the app tries for a few seconds, then starts the version you had and says calmly: *the update will be
   installed the next time Signal Viewer starts and nobody else is using this folder*. It is: at the next start, before
