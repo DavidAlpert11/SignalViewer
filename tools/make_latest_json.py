@@ -32,7 +32,7 @@ def sha256(path: str) -> str:
     return h.hexdigest()
 
 
-def latest(folder: str, version: str, notes: Optional[str] = None, required: bool = False) -> dict:
+def latest(folder: str, version: str, notes: Optional[str] = None, required: bool = False, partial: bool = False) -> dict:
     packages: Dict[str, dict] = {}
     missing = []
     for kind, pattern in PACKAGES.items():
@@ -42,7 +42,7 @@ def latest(folder: str, version: str, notes: Optional[str] = None, required: boo
             packages[kind] = {"file": name, "sha256": sha256(path), "size": os.path.getsize(path)}
         else:
             missing.append(name)
-    if missing:
+    if missing and not (partial and packages):
         raise SystemExit(f"latest.json: missing in {folder}: {', '.join(missing)}")
     return {"version": version, "required": required, "notes": notes, "packages": packages}
 
@@ -53,8 +53,9 @@ def main(argv=None) -> int:
     ap.add_argument("--version", required=True, help="X.Y.Z (the tag without its v)")
     ap.add_argument("--notes", default=None, help="the release page (What's new)")
     ap.add_argument("--required", action="store_true", help="an update the app offers without Later / Skip")
+    ap.add_argument("--partial", action="store_true", help="only the packages that are there (build.yml's update test)")
     a = ap.parse_args(argv)
-    doc = latest(a.folder, a.version, a.notes, a.required)
+    doc = latest(a.folder, a.version, a.notes, a.required, a.partial)
     out = os.path.join(a.folder, "latest.json")
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=2)

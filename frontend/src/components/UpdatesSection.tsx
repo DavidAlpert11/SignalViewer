@@ -74,6 +74,8 @@ export default function UpdatesSection() {
           onMode={(m) => { setMode(m); save({ mode: m, folder }); }} onFolder={setFolder}
           onFolderDone={(f) => { if (f !== s.settings.folder) save({ folder: f }); }} /></div>
       <p className="hint upg-folder-hint">{t("upgFolderHint")}</p>
+      {/* SEC2: whom an update is trusted by - the release signature, or the checksum and the folder */}
+      <p className={`hint upg-signature ${s.signature === "required" ? "signed" : "unsigned"}`}>{t(s.signature === "required" ? "upgSigned" : "upgUnsigned")}</p>
       {/* calm, here only - never a message at start for a folder problem */}
       {s.folderProblem && mode !== "off" && <p className="hint upg-folder-problem">{t(folderProblemKey(s.folderProblem), { when: when(s.lastCheck) })}</p>}
       {s.lastCheck ? <p className="hint upg-last-check">{t("upgLastCheck", { when: when(s.lastCheck) })}</p> : null}

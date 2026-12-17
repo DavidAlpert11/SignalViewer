@@ -159,9 +159,22 @@ the same for two seconds and it opens as a complete package.
 
 ### Whom the folder trusts
 
-Signal Viewer releases are not code-signed. **A file in the updates folder is trusted because of where it is: whoever
-can write to the folder decides what every computer that uses it installs** - and on a computer where Signal Viewer is
-installed for all users, Windows' administrator prompt will then run that file. So:
+Settings ▸ Updates says which of two ways this copy trusts an update:
+
+- **Verified by signature** - a copy that carries Signal Viewer's release key (built into the packages once the key
+  is made). Every release's `latest.json` is signed (`latest.json.sig`, on the release page beside it), and this copy
+  offers, copies and installs a version - online or from the folder - only when that signature is valid and the file
+  matches the size and checksum (sha256) the signed `latest.json` lists. **A folder without both files offers nothing**
+  (Settings ▸ Updates says *installs only signed releases* - copy them from the release page); a changed file or
+  `latest.json` is refused. Whoever can write to the folder can then only withhold an update or offer an older signed
+  one, not make the computers run something else.
+- **Not signed** - a copy without the key (built from source, or before the key existed). Then **a file in the updates
+  folder is trusted because of where it is: whoever can write to the folder decides what every computer that uses it
+  installs** - and on a computer where Signal Viewer is installed for all users, Windows' administrator prompt will
+  then run that file.
+
+The release signature is not Windows or macOS code signing: it proves to Signal Viewer that a release is ours, not
+to the operating system (the first start still shows the system's warning). Either way:
 
 - Give **write** access to the folder only to the people who publish new versions; everyone else needs only to read
   it. Do not point the app at a folder anyone can write to (a common "drop" or "temp" share).
@@ -201,6 +214,7 @@ as the release's are): a package the app cannot unpack is not offered, and Setti
   do, with **Try again** (the file is kept for that - until you close the message, or for a week); the details are in
   `~/.signalviewer/logs/update.log`. Every path the notice shows has **Copy** and **Open folder** beside it. A good
   update is said too, a few seconds after the new version opened.
+- **If the update is interrupted** (the computer switched off half-way), nothing is left half-done: the next login or start finishes it, or puts the version you had back, by itself, and says which.
 - **If someone else uses the folder** (another Windows user runs the same portable folder, or a program holds one of
   its files open), the app tries for a few seconds, then starts the version you had and says calmly: *the update will be
   installed the next time Signal Viewer starts and nobody else is using this folder*. It is: at the next start, before
@@ -251,8 +265,9 @@ https only; the request names the app and its version (`SignalViewer/1.58.0`), a
    `SignalViewer-Setup-1.58.0.exe` for installed Windows computers, the `-Windows-x64-portable.zip` for portable ones,
    the `-portable.7z` for Linux or macOS.
 
-3. **Copy `latest.json` from the release page into the folder as well** (it replaces the previous one) - the computers
-   then check each file against it (see [Whom the folder trusts](#whom-the-folder-trusts)).
+3. **Copy `latest.json` and `latest.json.sig` from the release page into the folder as well** (they replace the
+   previous ones) - the computers then check each file against them, and a copy with the release key installs nothing
+   without them (see [Whom the folder trusts](#whom-the-folder-trusts)).
 
 Old files may stay; the app takes the highest version. Nothing else: no script, nothing to install on the server. The
 app only reads the folder - it never writes to it. Only the people doing this routine should be able to write to it.

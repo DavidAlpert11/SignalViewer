@@ -34,6 +34,7 @@ import subprocess
 import sys
 import time
 import traceback
+import uuid
 import zipfile
 from typing import Callable, Dict, List, Optional
 
@@ -285,6 +286,37 @@ function Result($ok, $msg, $path) {
   [IO.File]::WriteAllText($cfg.result, ($o | ConvertTo-Json -Compress), $utf8)
 }
 function PhaseOut($o) { [IO.File]::WriteAllText($cfg.phaseFile, ($o | ConvertTo-Json -Compress), $utf8) }
+# SEC2: written through to the disk before the step it announces (a journal, the backup's markers)
+function Durable($path, $text) {
+  $fs = [IO.File]::Open($path + '.tmp', [IO.FileMode]::Create)
+  try { $b = $utf8.GetBytes($text); $fs.Write($b, 0, $b.Length); $fs.Flush($true) } finally { $fs.Close() }
+  Move-Item -LiteralPath ($path + '.tmp') -Destination $path -Force
+}
+# the journal (~/.signalviewer/updates/swap.json) and a one-shot logon entry: an update interrupted while Setup runs
+# (the computer switched off) is settled at the next logon - or at the app's next start - by -Phase recover
+function Guard($on) {
+  $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
+  try {
+    if ($on) {
+      $cmd = '"' + $cfg.ps + '" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $cfg.script + '" -Phase recover'
+      if ($cmd.Length -gt 259) { Log ('the logon guard is too long for RunOnce: the next start settles it'); return }
+      if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
+      New-ItemProperty -Path $k -Name 'SignalViewerUpdateRecover' -Value $cmd -PropertyType String -Force | Out-Null
+    } else { Remove-ItemProperty -Path $k -Name 'SignalViewerUpdateRecover' -ErrorAction SilentlyContinue }
+  } catch { Log ('the logon guard could not be changed: ' + $_) }
+}
+function JournalStart() {
+  $j = [ordered]@{ id = [guid]::NewGuid().ToString('N'); kind = $cfg.kind; appDir = $cfg.appDir; new = $cfg.package;
+                   old = $cfg.backup; version = $cfg.version; from = $cfg.from; pid = $PID; phase = 'install';
+                   at = [double]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000; script = $cfg.script;
+                   result = $cfg.result; log = $cfg.log }
+  Durable $cfg.journal ($j | ConvertTo-Json -Compress)
+  Guard $true
+}
+function JournalEnd() {
+  Guard $false
+  Remove-Item -LiteralPath $cfg.journal -Force -ErrorAction SilentlyContinue
+}
 function Restart() {
   $exe = $cfg.restart[0]
   $rest = @($cfg.restart | Select-Object -Skip 1 | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
@@ -299,9 +331,13 @@ function Backup() {
   if (Test-Path -LiteralPath $cfg.backup) { Remove-Item -LiteralPath $cfg.backup -Recurse -Force }
   Log ('copying ' + $cfg.appDir + ' to ' + $cfg.backup)
   Copy-Item -LiteralPath $cfg.appDir -Destination $cfg.backup -Recurse -Force
+  Durable (Join-Path $cfg.backup '.sv-backup-complete') 'complete'      # SEC2: only a complete copy is ever put back
 }
 function RestoreBackup() {
   if (-not (Test-Path -LiteralPath $cfg.backup)) { Log 'no copy to put back'; return $false }
+  if (-not (Test-Path -LiteralPath (Join-Path $cfg.backup '.sv-backup-complete'))) { Log 'the copy is incomplete: not put back'; return $false }
+  # the decision is "the old version" from here on: an interruption below must not keep the new one
+  Remove-Item -LiteralPath (Join-Path $cfg.backup '.sv-installed') -Force -ErrorAction SilentlyContinue
   Log ('putting ' + $cfg.backup + ' back as ' + $cfg.appDir)
   try {
     if (Test-Path -LiteralPath $cfg.appDir) { Remove-Item -LiteralPath $cfg.appDir -Recurse -Force }
@@ -310,6 +346,7 @@ function RestoreBackup() {
     Log ('the folder could not be replaced whole (' + $_ + '): copying the old files over it')
     Copy-Item -Path (Join-Path $cfg.backup '*') -Destination $cfg.appDir -Recurse -Force
   }
+  Remove-Item -LiteralPath (Join-Path $cfg.appDir '.sv-backup-complete') -Force -ErrorAction SilentlyContinue
   return $true
 }
 # the new version runs: its command line reports its version and stops (no window, nothing started)
@@ -332,6 +369,7 @@ function Install() {
     $out.code = $s.ExitCode
     Log ('Setup ended with code ' + $out.code)
     if ($out.code -eq 0) { $out.probe = Probe; Log ('the new version answered its check with code ' + $out.probe) }
+    if ($out.code -eq 0 -and $out.probe -eq 0) { Durable (Join-Path $cfg.backup '.sv-installed') 'installed' }
     if ($out.code -ne 0 -or $out.probe -ne 0) { $out.restored = RestoreBackup }
     elseif ($cfg.elevate) {
       # only an administrator can remove the copy in a folder like Program Files: the app at its next start cannot
@@ -355,7 +393,51 @@ function Elevated($what) {
   if (-not (Test-Path -LiteralPath $cfg.phaseFile)) { throw ('the administrator step ended without a result (code ' + $p.ExitCode + ')') }
   return (Get-Content -LiteralPath $cfg.phaseFile -Raw -Encoding UTF8 | ConvertFrom-Json)
 }
+# SEC2: after an interruption - the new version was installed and checked (keep it), Setup never ran (the app is
+# untouched), or Setup was cut off half-way (the complete copy goes back)
+function Settle() {
+  if (Test-Path -LiteralPath (Join-Path $cfg.backup '.sv-installed')) {
+    Remove-Item -LiteralPath $cfg.backup -Recurse -Force -ErrorAction SilentlyContinue
+    return [ordered]@{ result = 'new' }
+  }
+  if (-not (Test-Path -LiteralPath (Join-Path $cfg.backup '.sv-backup-complete'))) {
+    if (Test-Path -LiteralPath $cfg.backup) { Remove-Item -LiteralPath $cfg.backup -Recurse -Force -ErrorAction SilentlyContinue }
+    return [ordered]@{ result = 'old' }
+  }
+  if (RestoreBackup) { return [ordered]@{ result = 'old' } }
+  return [ordered]@{ result = 'broken' }
+}
+function WaitClosed() {
+  # the app's worker processes (the same exe) end a moment after it; and a start that is still starting
+  $deadline = (Get-Date).AddSeconds(60)
+  while ((Get-Date) -lt $deadline) {
+    $left = @(Get-Process -Name 'SignalViewer' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($cfg.appDir, [StringComparison]::OrdinalIgnoreCase) })
+    $lock = Get-Item -LiteralPath $cfg.lock -ErrorAction SilentlyContinue
+    $busy = $lock -and ((Get-Date) - $lock.LastWriteTime).TotalSeconds -lt __LOCK_STALE__
+    if (-not $left.Count -and -not $busy) { break }
+    Start-Sleep -Milliseconds 500
+  }
+}
 if ($Phase -eq 'install') { PhaseOut (Install); exit 0 }
+if ($Phase -eq 'settle') { PhaseOut (Settle); exit 0 }
+if ($Phase -eq 'recover') {
+  try {
+    if (-not (Test-Path -LiteralPath $cfg.journal)) { Guard $false; exit 0 }
+    Log ('settling the update to ' + $cfg.version + ' that was interrupted')
+    WaitClosed
+    if ($cfg.elevate) { $r = Elevated 'settle' } else { $r = Settle }
+    JournalEnd
+    Log ('settled: ' + $r.result)
+    if ($r.result -eq 'new') { Result $true ('Signal Viewer was updated to version ' + $cfg.version + '. The update was interrupted (was the computer switched off?) and was finished at this start.') $null }
+    elseif ($r.result -eq 'old') { Result $false ('The update to version ' + $cfg.version + ' was interrupted (was the computer switched off?) and did not finish, so version ' + $cfg.from + ' was put back. Choose Update now again, or run the new Setup yourself.') $cfg.package }
+    else { Result $false ('The update to version ' + $cfg.version + ' was interrupted and version ' + $cfg.from + ' could not be put back. Run the new Setup by hand to repair it.') $cfg.package }
+  } catch {
+    Log ('the interrupted update could not be settled: ' + $_)
+    Result $false ('The update to version ' + $cfg.version + ' was interrupted and could not be settled (' + $_ + '). Run the new Setup by hand (as administrator for an install for all users).') $cfg.package
+  }
+  try { Restart | Out-Null } catch { Log ('could not start the app: ' + $_) }
+  exit 0
+}
 if ($Phase -eq 'restore') {
   $ok = $false
   try { $ok = RestoreBackup } catch { Log ('putting the old version back failed: ' + $_) }
@@ -369,20 +451,14 @@ try {
     Result $false ('Signal Viewer did not close, so version ' + $cfg.version + ' was not installed. Close every Signal Viewer window and choose Update now again.') $null
     exit 1
   }
-  # the app's worker processes (the same exe) end a moment after it; and a start that is still starting
-  $deadline = (Get-Date).AddSeconds(60)
-  while ((Get-Date) -lt $deadline) {
-    $left = @(Get-Process -Name 'SignalViewer' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($cfg.appDir, [StringComparison]::OrdinalIgnoreCase) })
-    $lock = Get-Item -LiteralPath $cfg.lock -ErrorAction SilentlyContinue
-    $busy = $lock -and ((Get-Date) - $lock.LastWriteTime).TotalSeconds -lt __LOCK_STALE__
-    if (-not $left.Count -and -not $busy) { break }
-    Start-Sleep -Milliseconds 500
-  }
+  WaitClosed
+  JournalStart
   if ($cfg.elevate) {
     try { $r = Elevated 'install' }
     catch {
       Log ('no administrator approval: ' + $_)
       if (-not $script:declined) { throw }
+      JournalEnd
       Restart | Out-Null
       Result $false ('Windows did not get an administrator''s approval, so version ' + $cfg.version + ' was not installed. Version ' + $cfg.from + ' was started again. Choose Update now and approve it, or run the new Setup yourself as administrator (right-click it, Run as administrator).') $cfg.package
       exit 1
@@ -400,6 +476,7 @@ try {
       if ($cfg.elevate) { $r = Elevated 'restore' } else { $r = [ordered]@{ restored = (RestoreBackup) } }
     }
   }
+  JournalEnd
   if (-not $why) {
     Result $true ('Signal Viewer was updated to version ' + $cfg.version + '.') $null
     exit 0
@@ -413,6 +490,8 @@ try {
   exit 1
 } catch {
   Log ('failed: ' + $_)
+  # SEC2: the journal stays only when Setup may have been cut off with no copy put back - recover settles it
+  try { if (-not (Test-Path -LiteralPath $cfg.backup)) { JournalEnd } } catch {}
   try { Restart | Out-Null } catch { Log ('could not start the app: ' + $_) }
   Result $false ('The update to version ' + $cfg.version + ' failed (' + $_ + '). Version ' + $cfg.from + ' was started again. See the log: ' + $cfg.log) $cfg.package
 }
@@ -442,7 +521,7 @@ def _installer_script(helper: str, kind: str, package: str, app_dir: str, pid: i
            "setupLog": os.path.join(os.path.dirname(log), "update-setup.log"),
            "backup": app_dir + ".old", "allUsers": installer_scope(app_dir) == "all",
            "elevate": needs_elevation(app_dir), "script": script, "ps": ps,
-           "phaseFile": os.path.join(helper, "phase.json")}
+           "phaseFile": os.path.join(helper, "phase.json"), "journal": os.path.join(os.path.dirname(result), SWAP_NAME)}
     with open(script, "w", encoding="utf-8-sig") as f:     # a BOM: Windows PowerShell 5 reads a file without one as ANSI
         f.write(installer_script(cfg))
     return [ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script]
@@ -661,6 +740,376 @@ def _progress_7z(total: int, progress: Callable[[float], None]):
 _extract = extract          # the helper's own name for it
 
 
+# ---------------------------------------------------------------------------------------------- the swap, crash-safe
+# SEC2: the two folders are swapped so that an interruption at ANY point (the computer switched off, the helper
+# killed) is put right by itself. Before the first move each tree gets a marker (`.sv-swap`: "old <id>" / "new <id>")
+# and a journal (~/.signalviewer/updates/swap.json) is written and fsync'ed; every step is fsync'ed too. Whatever is
+# found afterwards, the markers say which version is where - never a guess from names - and `settle` finishes the
+# update (the new version is in place) or puts the old one back:
+#   - Linux / macOS: the two folders are exchanged in ONE atomic call (renameat2 RENAME_EXCHANGE / renamex_np
+#     RENAME_SWAP): the app's folder name always holds a complete version, and the app itself settles at its start.
+#   - Windows (no atomic exchange of folders), and a file system that refuses the exchange: two renames, and for the
+#     moment between them (the app's folder absent - nothing of the app can start) a one-shot entry that runs at the
+#     next logon (Windows: HKCU RunOnce -> recover.ps1; Linux: XDG autostart; macOS: a LaunchAgent -> recover.sh)
+#     and makes the folder whole with one rename. It is removed as soon as the folder is back.
+SWAP_NAME = "swap.json"
+MARK = ".sv-swap"
+GUARD = "SignalViewerUpdateRecover"     # the RunOnce value / autostart entry's name
+JOURNAL_STALE = 600.0                   # a journal this old belongs to no running helper (pids are reused)
+
+
+class _Crash(BaseException):
+    """Tests only: the process stops here (nothing of the helper's own clean-up runs)."""
+
+
+def _step(name: str) -> None:
+    """A point where the computer may be switched off (tests replace this to stop there)."""
+
+
+def swap_path(updates: str) -> str:
+    return os.path.join(updates, SWAP_NAME)
+
+
+def _fsync_dir(d: str) -> None:
+    if os.name == "nt":                 # NTFS orders a rename with its metadata journal; no directory handle needed
+        return
+    try:
+        fd = os.open(d, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
+
+
+def _write_durable(path: str, text: str) -> None:
+    """The file is on the disk (data and name) before this returns."""
+    tmp = path + ".tmp"
+    with open(_lp(tmp), "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(_lp(tmp), _lp(path))
+    _fsync_dir(os.path.dirname(os.path.abspath(path)))
+
+
+def read_journal(updates: str) -> Optional[dict]:
+    try:
+        with open(swap_path(updates), encoding="utf-8") as f:
+            j = json.load(f)
+    except (OSError, ValueError):
+        return None
+    need = ("id", "appDir", "new", "old", "version", "from", "kind")
+    return j if isinstance(j, dict) and all(isinstance(j.get(k), str) and j.get(k) for k in need) else None
+
+
+def write_journal(updates: str, j: dict) -> None:
+    os.makedirs(updates, exist_ok=True)
+    _write_durable(swap_path(updates), json.dumps(j))
+
+
+def clear_journal(updates: str) -> None:
+    try:
+        os.remove(swap_path(updates))
+        _fsync_dir(updates)
+    except OSError:
+        pass
+
+
+def _mark(tree: str, role: str, sid: str) -> None:
+    _write_durable(os.path.join(tree, MARK), f"{role} {sid}")
+
+
+def _role(tree: str, sid: str) -> str:
+    """"new" / "old" (this swap's marker), "none" (a folder without it), "absent"."""
+    if not os.path.isdir(_lp(tree)):
+        return "absent"
+    try:
+        with open(_lp(os.path.join(tree, MARK)), encoding="utf-8") as f:
+            role, _, mid = f.read().strip().partition(" ")
+    except OSError:
+        return "none"
+    return role if mid == sid and role in ("new", "old") else "none"
+
+
+def _unmark(tree: str) -> None:
+    try:
+        os.remove(_lp(os.path.join(tree, MARK)))
+    except OSError:
+        pass
+
+
+def _exchange(a: str, b: str) -> bool:
+    """Swap two folders in one atomic call; False when this system or file system cannot (the caller falls back to
+    two renames). POSIX only."""
+    if os.name == "nt":
+        return False
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+    except OSError:
+        return False
+    fa, fb = os.fsencode(a), os.fsencode(b)
+    if sys.platform == "darwin":
+        fn = getattr(libc, "renamex_np", None)
+        args: tuple = (fa, fb, ctypes.c_uint(0x2))                       # RENAME_SWAP
+    else:
+        fn = getattr(libc, "renameat2", None)                            # glibc 2.28+
+        args = (ctypes.c_int(-100), fa, ctypes.c_int(-100), fb, ctypes.c_uint(0x2))   # AT_FDCWD, RENAME_EXCHANGE
+    if fn is None:
+        return False
+    if fn(*args) == 0:
+        _fsync_dir(os.path.dirname(os.path.abspath(a)))
+        return True
+    e = ctypes.get_errno()
+    if e in (errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EXDEV):
+        return False
+    raise OSError(e, os.strerror(e), a)
+
+
+def _move(a: str, b: str, retry: bool = False) -> None:
+    if retry:
+        _retry(lambda: os.rename(_lp(a), _lp(b)))
+    else:
+        os.rename(_lp(a), _lp(b))
+    _fsync_dir(os.path.dirname(os.path.abspath(b)))
+
+
+# --- the guard for the moment the app's folder is absent (the fallback's two renames)
+_PS_RECOVER = r"""# Signal Viewer: makes the app's folder whole after an update was interrupted between two renames
+# (generated by app/update_helper.py; it runs once, at the next logon, and only if the folder is missing)
+$cfg = @'
+__CFG__
+'@ | ConvertFrom-Json
+if (-not (Test-Path -LiteralPath $cfg.app)) {
+  $first = if ($cfg.prefer -eq 'old') { @($cfg.old, $cfg.new) } else { @($cfg.new, $cfg.old) }
+  foreach ($d in $first) {
+    $m = Join-Path $d '.sv-swap'
+    if ((Test-Path -LiteralPath $m) -and ((Get-Content -LiteralPath $m -Raw) -match (' ' + $cfg.id + '$'))) {
+      Rename-Item -LiteralPath $d -NewName (Split-Path -Leaf $cfg.app); break
+    }
+  }
+}
+"""
+
+_SH_RECOVER = """#!/bin/sh
+# Signal Viewer: makes the app's folder whole after an update was interrupted between two renames
+# (generated by app/update_helper.py; it runs once, at the next login, and only if the folder is missing)
+APP=__APP__
+FIRST=__FIRST__
+SECOND=__SECOND__
+ID=__ID__
+if [ ! -e "$APP" ]; then
+  for d in "$FIRST" "$SECOND"; do
+    if [ -f "$d/.sv-swap" ] && grep -q " $ID\\$" "$d/.sv-swap"; then mv "$d" "$APP"; break; fi
+  done
+fi
+rm -f __ENTRIES__
+"""
+
+
+def _autostart_entries() -> List[str]:
+    home = os.path.expanduser("~")
+    if sys.platform == "darwin":
+        return [os.path.join(home, "Library", "LaunchAgents", "com.signalviewer.update-recover.plist")]
+    cfg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
+    return [os.path.join(cfg, "autostart", "signalviewer-update-recover.desktop")]
+
+
+def _desktop_quote(s: str) -> str:
+    """A desktop entry's Exec argument (freedesktop spec: quoted, \\ " ` $ escaped, % doubled)."""
+    return '"' + "".join("\\" + c if c in '\\"`$' else c for c in s).replace("%", "%%") + '"'
+
+
+def guard(updates: str, j: dict, on: bool, prefer: str = "new") -> None:
+    """Register (on) or remove the one-shot logon entry that fixes an absent app folder. Never fatal: without it the
+    state is still settled by the app's next start whenever its folder is there."""
+    try:
+        if os.name == "nt":
+            _guard_windows(updates, j, on, prefer)
+        else:
+            _guard_posix(updates, j, on, prefer)
+    except Exception as e:               # a policy that forbids it, a read-only profile ...
+        _say_to(j, f"the logon guard could not be {'set' if on else 'removed'}: {e}")
+
+
+def _say_to(j: dict, msg: str) -> None:
+    log = j.get("log")
+    if isinstance(log, str) and log:
+        try:
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+        except OSError:
+            pass
+
+
+def _guard_windows(updates: str, j: dict, on: bool, prefer: str) -> None:
+    if sys.platform != "win32":         # Windows only (and mypy then checks the rest as Windows code)
+        return
+    import winreg
+    key = r"Software\Microsoft\Windows\CurrentVersion\RunOnce"
+    script = os.path.join(updates, "recover.ps1")
+    if not on:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key, 0, winreg.KEY_SET_VALUE) as k:
+            try:
+                winreg.DeleteValue(k, GUARD)
+            except OSError:
+                pass
+        return
+    with open(script, "w", encoding="utf-8-sig") as f:      # a BOM: Windows PowerShell 5 reads it as UTF-8
+        f.write(recover_ps1(j, prefer))
+    cmd = f'"{_powershell()}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "{script}"'
+    if len(cmd) > 259:                  # RunOnce's limit: then only the app's next start settles it
+        raise OSError(f"the command is too long for RunOnce ({len(cmd)} characters)")
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
+        winreg.SetValueEx(k, GUARD, 0, winreg.REG_SZ, cmd)
+
+
+def recover_ps1(j: dict, prefer: str) -> str:
+    """Values as one JSON line in a single-quoted here-string: no quoting of paths in PowerShell."""
+    cfg = {"app": j["appDir"], "new": j["new"], "old": j["old"], "id": j["id"], "prefer": prefer}
+    return _PS_RECOVER.replace("__CFG__", json.dumps(cfg))
+
+
+def recover_sh(j: dict, prefer: str, entries: List[str]) -> str:
+    import shlex
+    first, second = (j["old"], j["new"]) if prefer == "old" else (j["new"], j["old"])
+    return (_SH_RECOVER.replace("__APP__", shlex.quote(j["appDir"])).replace("__FIRST__", shlex.quote(first))
+            .replace("__SECOND__", shlex.quote(second)).replace("__ID__", shlex.quote(j["id"]))
+            .replace("__ENTRIES__", " ".join(shlex.quote(e) for e in entries)))
+
+
+def _guard_posix(updates: str, j: dict, on: bool, prefer: str) -> None:
+    entries = _autostart_entries()
+    script = os.path.join(updates, "recover.sh")
+    if not on:
+        for e in entries:
+            try:
+                os.remove(e)
+            except OSError:
+                pass
+        return
+    _write_durable(script, recover_sh(j, prefer, entries))
+    for e in entries:
+        os.makedirs(os.path.dirname(e), exist_ok=True)
+        if e.endswith(".plist"):
+            import plistlib
+            text = plistlib.dumps({"Label": "com.signalviewer.update-recover", "ProgramArguments": ["/bin/sh", script],
+                                   "RunAtLoad": True}).decode("utf-8")
+        else:
+            text = ("[Desktop Entry]\nType=Application\nName=Signal Viewer update recovery\n"
+                    f"Exec=/bin/sh {_desktop_quote(script)}\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n")
+        _write_durable(e, text)
+
+
+def _two_renames(updates: str, j: dict, a: str, b: str, c: str, prefer: str) -> None:
+    """a -> b, then c -> a: the app's folder `a` is absent in between - guarded by the logon entry."""
+    guard(updates, j, True, prefer)
+    try:
+        _move(a, b, retry=True)
+        _step("gap")
+        _move(c, a, retry=True)
+    finally:
+        if os.path.isdir(_lp(a)):
+            guard(updates, j, False)
+
+
+def settle(updates: str, j: dict, forward: bool = False) -> str:
+    """Make the swap of journal `j` whole, whatever point it stopped at: "new" (the new version is the app's folder,
+    the old one at <app>.old, the lab in the new one) or "old" (the old version back, the new folder removed, the
+    lab back). `forward`: the helper's own swap (the new version goes in). Else the journal's phase decides where
+    both are possible: "rollback" puts the old version back, anything else keeps the version that is in place."""
+    sid, app, new, old = j["id"], j["appDir"], j["new"], j["old"]
+    role = lambda p: _role(p, sid)          # noqa: E731
+    rollback = j.get("phase") == "rollback"
+    trees = (new, old)
+    if role(app) == "absent":               # stopped between two renames: one rename makes it whole
+        order = ("old", "new") if rollback else ("new", "old")
+        src = next((p for r in order for p in trees if role(p) == r), None)
+        if src is None:
+            raise _Fail(f"no copy of Signal Viewer was found beside {app}")
+        _move(src, app)
+        guard(updates, j, False)
+    here = "new" if role(app) == "new" else "old"
+    want = "new" if forward else "old" if rollback else here
+    if here != want:
+        other = next((p for p in trees if role(p) == want), None)
+        if other is None:
+            raise _Fail(f"the {want} version was not found beside {app}")
+        spare = next((p for p in trees if role(p) == "absent"), None)
+        if _exchange(app, other):
+            _step("exchanged")
+        else:
+            if spare is None:
+                raise _Fail(f"no free name beside {app} to swap the folders")
+            _two_renames(updates, j, app, spare, other, "old" if rollback else "new")
+    _step("swapped")
+    if want == "new":
+        aside = next((p for p in trees if role(p) == "old"), None)
+        if aside == new and role(old) == "absent":
+            _move(new, old)
+            aside = old
+        lab = os.path.join(aside, "lab") if aside else ""
+        if lab and os.path.isdir(_lp(lab)):         # the user's lab folder moves into the new version
+            _rmtree(os.path.join(app, "lab"))
+            _move(lab, os.path.join(app, "lab"))
+    else:
+        for p in trees:
+            if role(p) == "new":
+                lab = os.path.join(p, "lab")
+                if os.path.isdir(_lp(lab)) and not os.path.lexists(_lp(os.path.join(app, "lab"))):
+                    _move(lab, os.path.join(app, "lab"))
+                _rmtree(p)
+    if not forward:                         # the helper's swap keeps the marker until it commits (or rolls back)
+        _unmark(app)
+    return want
+
+
+def journal_alive(j: dict) -> bool:
+    """The helper that wrote the journal still works on it."""
+    try:
+        age = time.time() - float(j.get("at") or 0)
+    except (TypeError, ValueError):
+        age = JOURNAL_STALE + 1
+    return age < JOURNAL_STALE and _pid_alive(int(j.get("pid") or 0))
+
+
+def _write_result(path: str, msg: dict) -> None:
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(msg, f)
+    os.replace(tmp, path)
+
+
+def recover(updates: str) -> Optional[dict]:
+    """The app's start: an update of a portable copy that was interrupted (no helper works on its journal any more)
+    is finished or put back now, and the message says which. None when there is nothing to do."""
+    j = read_journal(updates)
+    if not j or j["kind"] not in PORTABLE_KINDS or journal_alive(j):
+        return None
+    result = j.get("result") or os.path.join(updates, "last-update.json")
+    try:
+        got = settle(updates, j)
+    except (OSError, _Fail) as e:
+        _say_to(j, f"the interrupted update could not be settled yet: {e}")
+        return None
+    guard(updates, j, False)
+    clear_journal(updates)
+    clear_pending(updates)
+    if got == "new":
+        msg = (f"Signal Viewer was updated to version {j['version']}. The update was interrupted (was the computer "
+               "switched off?) and was finished at this start.")
+    else:
+        msg = (f"The update to version {j['version']} was interrupted (was the computer switched off?) and did not "
+               f"finish, so version {j['from']} was kept as it was. Choose Try again to install it.")
+    out = {"ok": got == "new", "version": j["version"], "from": j["from"], "kind": j["kind"], "message": msg,
+           "log": j.get("log") or None, "at": time.time()}
+    _say_to(j, "settled after an interruption: " + got)
+    _write_result(result, out)
+    return out
+
+
 class _Update:
     def __init__(self, a: argparse.Namespace):
         self.a = a
@@ -671,6 +1120,7 @@ class _Update:
             self.new = os.path.abspath(a.extracted).rstrip("\\/")
         self.restart: List[str] = json.loads(a.restart_cmd)
         self.updates = os.path.dirname(os.path.abspath(a.result))
+        self.j: Optional[dict] = None           # the swap's journal once the markers are written
 
     def say(self, msg: str) -> None:
         try:
@@ -758,7 +1208,6 @@ class _Update:
             self.result(False, f"Signal Viewer did not close, so version {a.version} was not installed. Close every "
                                "Signal Viewer window and choose Update now again.")
             return 1
-        swapped = lab_moved = False
         try:
             if self.extracted:
                 self.say(f"using {self.new}, extracted by the app")
@@ -776,19 +1225,23 @@ class _Update:
                 _rmtree(self.old)
                 if os.path.lexists(_lp(self.old)):
                     raise _Fail(f"{self.old} is left from an earlier update and could not be removed")
-            self.say(f"renaming {self.app} -> {self.old}")
+            # SEC2: markers and the journal first (on the disk), then the swap - an interruption from here on is
+            # settled by the app's next start (or the logon guard while its folder is absent)
+            self.j = {"id": uuid.uuid4().hex, "appDir": self.app, "new": self.new, "old": self.old, "version": a.version,
+                      "from": a.from_version, "kind": a.kind, "pid": os.getpid(), "at": time.time(), "phase": "swap",
+                      "result": os.path.abspath(a.result), "log": os.path.abspath(a.log)}
+            _mark(self.new, "new", self.j["id"])
+            _mark(self.app, "old", self.j["id"])
+            write_journal(self.updates, self.j)
+            _step("marked")
+            self.say(f"swapping {self.app} and {self.new} (the old version goes to {self.old})")
             try:
-                _retry(lambda: os.rename(_lp(self.app), _lp(self.old)))
+                settle(self.updates, self.j, forward=True)
             except OSError as e:
-                raise _InUse(f"the app's folder is in use ({e.strerror or e})") from e
-            swapped = True
-            lab = os.path.join(self.old, "lab")
-            if os.path.isdir(_lp(lab)):             # the lab folder the user put beside the app (prefs._beside_app)
-                _rmtree(os.path.join(self.new, "lab"))
-                os.rename(_lp(lab), _lp(os.path.join(self.new, "lab")))
-                lab_moved = True
-            self.say(f"renaming {self.new} -> {self.app}")
-            _retry(lambda: os.rename(_lp(self.new), _lp(self.app)))
+                if _role(self.app, self.j["id"]) == "old":      # nothing moved: someone uses the folder
+                    raise _InUse(f"the app's folder is in use ({e.strerror or e})") from e
+                raise
+            _step("lab")
             proc = self.start()
             probe = float(os.environ.get("SV_UPDATE_PROBE", PROBE))
             deadline = time.time() + probe
@@ -796,14 +1249,20 @@ class _Update:
                 time.sleep(0.2)
             if proc.poll() not in (None, 0):
                 raise _Fail(f"version {a.version} stopped at once with code {proc.returncode}")
+            self.j.update(phase="committed", at=time.time())
+            write_journal(self.updates, self.j)
+            _step("committed")
+            settle(self.updates, self.j)
+            clear_journal(self.updates)
         except _InUse as e:
-            self.rollback(swapped, lab_moved, keep_new=True)
+            self.forget_swap()
+            self.rollback(keep_new=True)
             return self.keep_pending(str(e))
         except Exception as e:
             why = str(e) if isinstance(e, _Fail) else f"{e.__class__.__name__}: {e}"
             self.say("failed: " + why + ("" if isinstance(e, _Fail) else "\n" + traceback.format_exc()))
             clear_pending(self.updates)         # not the folder in use: no automatic try at the next start
-            restored = self.rollback(swapped, lab_moved)
+            restored = self.rollback()
             if restored:
                 try:
                     self.start()
@@ -818,24 +1277,31 @@ class _Update:
         self.result(True, f"Signal Viewer was updated to version {a.version}.")
         return 0
 
-    def rollback(self, swapped: bool, lab_moved: bool, keep_new: bool = False) -> bool:
-        """Put the old folder back. True when the app's folder is the old version again."""
+    def forget_swap(self) -> None:
+        """Nothing was moved (the folder is in use): the markers and the journal go; the extracted folder stays."""
+        if self.j:
+            _unmark(self.app)
+            _unmark(self.new)
+            clear_journal(self.updates)
+            self.j = None
+
+    def rollback(self, keep_new: bool = False) -> bool:
+        """Put the old version back (settle with the journal's phase "rollback" once anything may have moved). True
+        when the app's folder is the old version again."""
         try:
-            if swapped:
-                if os.path.lexists(_lp(self.old)):
-                    if os.path.lexists(_lp(self.app)):
-                        _retry(lambda: os.rename(_lp(self.app), _lp(self.new)))
-                    if lab_moved:
-                        lab = os.path.join(self.new, "lab")
-                        if os.path.isdir(_lp(lab)):
-                            os.rename(_lp(lab), _lp(os.path.join(self.old, "lab")))
-                    _retry(lambda: os.rename(_lp(self.old), _lp(self.app)))
+            if self.j:
+                self.j.update(phase="rollback", at=time.time())
+                write_journal(self.updates, self.j)
+                _step("rollback")
+                settle(self.updates, self.j)
+                clear_journal(self.updates)
+                self.j = None
             if not keep_new:                    # a pending update keeps its extracted folder for the next try
                 _rmtree(self.new)
             _rmtree(self.new + ".part")
             self.say("the old folder is back")
             return os.path.isdir(_lp(self.app))
-        except OSError as e:
+        except (OSError, _Fail) as e:
             self.say(f"rollback failed: {e}\n{traceback.format_exc()}")
             return False
 

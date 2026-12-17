@@ -382,4 +382,9 @@ export const en = {
   upgKind_onefile: "Windows, one file (SignalViewer.exe)",
   // SEC (updates review)
   upgFolder_mismatch: "The newer file in this folder is not the published release (it does not match the release's checksum) - it is not offered. Copy it again from the release page",
+  // SEC2: the release signature
+  upgSigned: "Updates are verified by signature: only a release signed with Signal Viewer's key is offered and installed.",
+  upgUnsigned: "Updates are not signed in this copy: a file is trusted by the release's checksum and by the folder it is in.",
+  upgFolder_unsigned: "This copy installs only signed releases, and the folder has no valid latest.json and latest.json.sig for the newer file - copy both from the release page into the folder, beside the file",
+  upgFolder_badsig: "latest.json.sig in this folder is not a valid signature of its latest.json (or of this release) - nothing is installed from it. Copy latest.json, latest.json.sig and the file again from the release page",
 };

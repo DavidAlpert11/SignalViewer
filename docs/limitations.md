@@ -61,12 +61,12 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * The right value axis follows its data: zooming the values (Shift+drag), panning, the axis limits dialog and linked value axes act on the left axis.
 * *Open with* (Explorer) is set up by the installer; with the portable packages, open files from the app or `SignalViewer file…`.
 * Updates ([how they work](install.md#updates)) - what is left are choices, not defects:
-    - No code signing (as for the first start), by choice for now: an update is trusted because it is complete - it
-      opens as a package, and a download matches the size and sha256 in the release's `latest.json` - and because it
-      comes from the lab's own folder, not because of a signature. A folder file is checked against the release's
-      `latest.json` when that file is copied beside it (and against GitHub's when the app also looks online);
-      otherwise **whoever can write to the folder decides what the lab's computers run** - keep its write access to
-      the people who publish versions ([Whom the folder trusts](install.md#whom-the-folder-trusts)).
+    - No code signing (as for the first start), by choice for now. The release signature is a different thing: it
+      proves a release to Signal Viewer (a copy with the release key installs only a `latest.json` signed with it, and
+      only the files it lists), not to Windows or macOS. A copy without the key trusts an update because it is
+      complete and matches the release's `latest.json` (when that file is copied beside it, or GitHub's when the app
+      also looks online); otherwise **whoever can write to the folder decides what the lab's computers run** - keep its
+      write access to the people who publish versions ([Whom the folder trusts](install.md#whom-the-folder-trusts)).
     - The whole package is copied every time - no delta updates (a package is a few hundred MB, copied once per
       computer and version).
     - Installed with pip, the app finds the version and shows the command (`pip install -U signalviewer`) to run - it
