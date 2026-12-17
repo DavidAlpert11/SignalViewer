@@ -47,6 +47,24 @@ def test_hash_follows_the_sources(front):
     assert len({h, run.ui_source_hash(str(front))}) == 2
 
 
+def test_the_docs_pages_the_ui_bundles_are_its_sources():
+    """UG: every docs page the UI imports to show offline (Help ▸ User guide, Help ▸ Updates and versions) is in
+    UI_SOURCES - the packages carry frontend/dist whole, and a changed page makes run.py build the UI again."""
+    import re
+    root = os.path.join(os.path.dirname(run.__file__), "frontend", "src")
+    used = set()
+    for d, _, fs in os.walk(root):
+        for f in fs:
+            if f.endswith((".ts", ".tsx")):
+                with open(os.path.join(d, f), encoding="utf-8") as fh:
+                    used |= set(re.findall(r"docs/([\w.\-]+\.md)\?raw", fh.read()))
+    assert {"GUIDE.md", "GUIDE.he.md", "updates.md", "updates.he.md"} <= used
+    listed = {os.path.basename(x) for x in run.UI_SOURCES if x.startswith("../docs/")}
+    assert used <= listed, used - listed
+    for name in used:
+        assert os.path.isfile(os.path.join(os.path.dirname(run.__file__), "docs", name))
+
+
 def test_an_up_to_date_ui_is_served_without_building(front, monkeypatch):
     stamp(front, run.ui_source_hash(str(front)))
     monkeypatch.setattr(run, "_build_ui", lambda h: pytest.fail("must not build"))

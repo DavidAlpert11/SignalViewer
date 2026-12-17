@@ -44,7 +44,10 @@ FRONT = os.path.join(HERE, "frontend")
 DIST = os.path.join(FRONT, "dist")
 STAMP = ".sv-source-hash"                       # in DIST: the sources run.py built it from
 UI_SOURCES = ("src", "public", "index.html", "package.json", "package-lock.json", "vite.config.ts",
-              "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json")
+              "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json",
+              # UG: the docs pages the UI bundles to show offline (GuideDialog.tsx, GUIDE_PAGES) - a changed page rebuilds
+              "../docs/GUIDE.md", "../docs/GUIDE.he.md", "../docs/updates.md", "../docs/updates.he.md",
+              "../docs/naming.md", "../docs/naming.he.md")
 
 
 def ui_source_hash(front: str = "") -> str:
