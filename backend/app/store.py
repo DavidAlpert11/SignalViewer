@@ -8,10 +8,11 @@ import contextlib
 import logging
 import os
 import threading
+from contextlib import contextmanager
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 import numpy as np
 
@@ -173,6 +174,8 @@ class Store:
         # user corrected it: "state" (held - the value in force) or "value" (interpolated); absent =
         # detected (is_discrete). Kept in the workspace (ws.readAs) and sent here (/api/read_as).
         self.read_as: Dict[str, str] = {}
+        # IV perf: the versions of made signals worked out once per moment (`_one_moment`), per thread
+        self._vmemo = threading.local()
         # RG1: recordings joined from several files - {group id: {"name", "members": [run ids], "labels": [part]}};
         # each is also a run (format "group") whose signals link to the members' (svcore/recgroup.py)
         self.groups: Dict[str, dict] = {}
@@ -766,6 +769,20 @@ class Store:
             raise KeyError(run_id)
         return lr
 
+    @contextmanager
+    def _one_moment(self) -> Iterator[None]:
+        """IV perf: inside it (one thread) a made signal's version is worked out once - a made signal of made signals
+        (each read by several, a step naming another) was walked once per PATH to it: exponential in the depth, on
+        every plot request. Opened by version(), signal() and describe_derived(); nested ones share the outer's."""
+        if getattr(self._vmemo, "memo", None) is not None:
+            yield
+            return
+        self._vmemo.memo = {}
+        try:
+            yield
+        finally:
+            self._vmemo.memo = None
+
     def signal(self, sig_id: str) -> Tuple[np.ndarray, np.ndarray]:
         """Time (with run offset) and data for "<run_id>/<name>" or "derived/<name>"."""
         run_id, _, name = sig_id.partition("/")
@@ -773,10 +790,11 @@ class Store:
             d = self.derived.get(name)
             if d is None:
                 raise KeyError(sig_id)
-            made = self._refresh_derived(d)
-            # IV1: an edit in place on a made signal is a step on top of its recipe - applied after it, as on a file's
-            spec = self.transforms.get(sig_id)
-            return self._transformed(sig_id, made, spec) if spec and set(spec) - {"unit"} else made
+            with self._one_moment():
+                made = self._refresh_derived(d)
+                # IV1: an edit in place on a made signal is a step on top of its recipe - applied after it, as on a file's
+                spec = self.transforms.get(sig_id)
+                return self._transformed(sig_id, made, spec) if spec and set(spec) - {"unit"} else made
         lr = self.get(run_id)
         if name not in lr.run.signals:
             raise KeyError(sig_id)
@@ -948,9 +966,15 @@ class Store:
         """Changes whenever the signal's data changes (cache key)."""
         run_id, _, name = sig_id.partition("/")
         if run_id == DERIVED_ID:
-            made = self._base_version(sig_id)
-            spec = self.transforms.get(sig_id)
-            return (made, self._ref_versions(sig_id, spec), json.dumps(spec, sort_keys=True)) if (made and spec) else made
+            memo = getattr(self._vmemo, "memo", None)
+            if memo is None:
+                with self._one_moment():
+                    return self.version(sig_id)
+            if sig_id not in memo:
+                made = self._base_version(sig_id)
+                spec = self.transforms.get(sig_id)
+                memo[sig_id] = (made, self._ref_versions(sig_id, spec), json.dumps(spec, sort_keys=True)) if (made and spec) else made
+            return memo[sig_id]
         base = self._raw_version(sig_id)
         fix = self.read_as.get(name)
         if base and fix is not None:                  # 26.A5: read another way -> what is made from it changes
@@ -1348,9 +1372,13 @@ class Store:
     def describe_derived(self) -> Optional[dict]:
         if not self.derived:
             return None
-        sigs = []
         with self._lock:                           # a copy under the lock: another request may add one meanwhile
             items = list(self.derived.items())
+        with self._one_moment():                   # IV perf: each made signal's version once for the whole list
+            return self._describe_derived(items)
+
+    def _describe_derived(self, items: List[Tuple[str, DerivedDef]]) -> dict:
+        sigs = []
         for name, d in items:
             try:
                 t, y = self.signal(f"{DERIVED_ID}/{name}")
