@@ -1,0 +1,438 @@
+{
+ "format": "signalviewer-session",
+ "version": 3,
+ "saved": "2026-12-17T05:53:13.156003",
+ "ws": {
+  "tabs": [
+   {
+    "id": "tmxr583pw0",
+    "name": "",
+    "rows": 1,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr583pw1",
+      "title": "",
+      "signals": [
+       {
+        "sig": "55cdfc07/Speed",
+        "color": "#0072B2",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ],
+      "xSignal": null,
+      "objects": [],
+      "followObject": null,
+      "primaryObject": null,
+      "relatedObjects": [],
+      "ownTime": null
+     }
+    ],
+    "active": 0,
+    "linkX": true
+   },
+   {
+    "id": "tmxr584ez7",
+    "name": "Quick look 1",
+    "rows": 4,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr584ez3",
+      "title": "Speed",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Speed",
+        "color": "#009E73",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584ez4",
+      "title": "RPM",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/RPM",
+        "color": "#CC79A7",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584ez5",
+      "title": "Gear",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Gear",
+        "color": "#D55E00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584ez6",
+      "title": "Alt",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Alt",
+        "color": "#56B4E9",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 0,
+    "linkX": true
+   },
+   {
+    "id": "tmxr584ezc",
+    "name": "Quick look 2",
+    "rows": 4,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr584ez8",
+      "title": "Lat",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Lat",
+        "color": "#E69F00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584ez9",
+      "title": "Lon",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Lon",
+        "color": "#F0E442",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584eza",
+      "title": "Roll",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Roll",
+        "color": "#7F7F7F",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584ezb",
+      "title": "Pitch",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Pitch",
+        "color": "#004C7A",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 0,
+    "linkX": true
+   },
+   {
+    "id": "tmxr584eze",
+    "name": "Quick look 3",
+    "rows": 1,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr584ezd",
+      "title": "Yaw",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Yaw",
+        "color": "#A86F00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 0,
+    "linkX": true
+   },
+   {
+    "id": "tmxr584o2j",
+    "name": "Compare 1",
+    "rows": 4,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr584o2f",
+      "title": "Speed",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Speed",
+        "color": "#00694C",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584o2g",
+      "title": "RPM",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/RPM",
+        "color": "#9A4200",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584o2h",
+      "title": "Gear",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Gear",
+        "color": "#2A86C0",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584o2i",
+      "title": "Alt",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Alt",
+        "color": "#9A4F7E",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 0,
+    "linkX": true
+   },
+   {
+    "id": "tmxr584o2o",
+    "name": "Compare 2",
+    "rows": 4,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr584o2k",
+      "title": "Lat",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Lat",
+        "color": "#B0A500",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584o2l",
+      "title": "Lon",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Lon",
+        "color": "#4D4D4D",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584o2m",
+      "title": "Roll",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Roll",
+        "color": "#3399CC",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr584o2n",
+      "title": "Pitch",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Pitch",
+        "color": "#FFB733",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 0,
+    "linkX": true
+   },
+   {
+    "id": "tmxr584o2q",
+    "name": "Compare 3",
+    "rows": 1,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr584o2p",
+      "title": "Yaw",
+      "mode": "time",
+      "ylim": null,
+      "signals": [
+       {
+        "sig": "55cdfc07/Yaw",
+        "color": "#33CC99",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 0,
+    "linkX": true
+   }
+  ],
+  "activeTab": "tmxr584o2j"
+ },
+ "derived": [],
+ "runs": [
+  {
+   "id": "55cdfc07",
+   "path": "/old-pc/compat157/data/rec_a.csv",
+   "name": "rec_a.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "A",
+   "color": "#3D8BFD",
+   "relPath": "data/rec_a.csv"
+  },
+  {
+   "id": "741b3612",
+   "path": "/old-pc/compat157/data/rec_b.csv",
+   "name": "rec_b.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "B",
+   "color": "#E5677A",
+   "relPath": "data/rec_b.csv"
+  }
+ ],
+ "ui": {
+  "theme": "light",
+  "lang": "en",
+  "uiScale": 1,
+  "linkRuns": false,
+  "linkEdits": false,
+  "liveAutoStop": 60,
+  "liveNewFiles": "ask",
+  "geoBase": "auto",
+  "geoBorders": true,
+  "playMode": "cursor",
+  "playSpeed": 1,
+  "windowSec": 10,
+  "timelineOpen": true
+ },
+ "transforms": {},
+ "journal": [],
+ "view": {
+  "ranges": {},
+  "cursor": {
+   "on": false,
+   "dual": false,
+   "t1": null,
+   "t2": null
+  }
+ }
+}

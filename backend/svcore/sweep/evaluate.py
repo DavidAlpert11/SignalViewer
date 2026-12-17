@@ -608,11 +608,21 @@ def set_rows(p: Prepared, q: Dict, set_index: int) -> Dict:
                         "worst": _py(vals[j]), "noResult": not np.isfinite(vals[j]),
                         "where": {h: _py(s[h].iloc[j]) for h in p.holds}})
     missing = p.n_combos - int(p.covered[set_index])
+    # SC: which combinations it misses (the first 50; the count is whole) - the set's "run the missing scenarios"
+    missing_list: List[Dict[str, Any]] = []
+    if missing and p.holds:
+        ran = set(p.combo_id[m].tolist())
+        firsts = np.unique(p.combo_id, return_index=True)[1]
+        for cid, r in enumerate(firsts):
+            if cid not in ran:
+                missing_list.append({h: _py(p.df[h].iloc[r]) for h in p.holds})
+                if len(missing_list) >= 50:
+                    break
     rec_cols = [c for c, r in (q.get("roles") or {}).items() if r == "recording" and c in sub.columns]
     per_run = [None if (x is None or x != x) else str(x) for x in sub[rec_cols[0]].tolist()] if rec_cols else []
     recordings = [x for x in per_run if x]
     return {"params": params, "columns": keep, "holds": p.holds, "runs": runs, "why": why, "missingCombos": missing,
-            "rows": [int(x) for x in p.row_id[m]], "recordings": recordings, "recordingPerRun": per_run}
+            "missingList": missing_list, "rows": [int(x) for x in p.row_id[m]], "recordings": recordings, "recordingPerRun": per_run}
 
 
 def run_rows(p: Prepared, holds_per_set: np.ndarray, max_rows: int = 200_000, seed: int = 0,

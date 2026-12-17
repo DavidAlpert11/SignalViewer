@@ -69,6 +69,7 @@ export function kindKey(kind: InstallKind): TKey {
 /** Why the updates folder gave nothing (state.folderProblem), in words - Settings only. */
 export function folderProblemKey(p: string): TKey {
   return p === "missing" ? "upgFolder_missing" : p === "empty" ? "upgFolder_empty" : p === "unusable" ? "upgFolder_unusable"
+    : p === "mismatch" ? "upgFolder_mismatch" : p === "unsigned" ? "upgFolder_unsigned" : p === "badsig" ? "upgFolder_badsig"
     : "upgFolder_unreachable";
 }
 
@@ -218,6 +219,12 @@ export async function checkUpdates(manual: boolean, say = manual): Promise<Check
   const text = tr(key, { v: s.version });
   toast(text, false, key !== "upgLatest");
   return { offer: null, text };
+}
+
+/** UG: the page on managing versions and updates (docs/updates.md, in the app's language) in the docs dialog - from
+ *  Help, Help ▸ About, Settings ▸ Updates and Ctrl+K. It takes the place of the dialog it was opened from. */
+export function openUpdatesGuide(): void {
+  useApp.setState({ guideOpen: true, guidePage: "updates", aboutOpen: false, settingsOpen: false });
 }
 
 /** Settings ▸ Updates (the version in the top row opens it). */

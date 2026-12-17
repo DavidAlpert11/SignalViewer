@@ -239,6 +239,8 @@ def _in_use(tmp_path, monkeypatch, tries_before=0):
             raise PermissionError(32, "The process cannot access the file because it is being used by another process")
         return real(a, b)
     monkeypatch.setattr(os, "rename", held)
+    monkeypatch.setattr(uh, "_exchange", lambda a, b: False)   # Windows: no atomic exchange, a held folder refuses its rename
+    monkeypatch.setattr(uh, "guard", lambda *a, **k: None)
     started = []
     monkeypatch.setattr(uh, "_start_detached", lambda cmd, cwd, extra_env=None: started.append(extra_env) or
                         subprocess.Popen([sys.executable, "-c", "pass"]))

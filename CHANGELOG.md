@@ -20,6 +20,13 @@ rebuilding the layout.
 - **The first start asks how to look for new versions**: in a folder (the default), in a folder and online, or not at
   all. You can change it in Settings ▸ Updates, which also shows your version, the kind of installation and when the
   app last checked, and has *Check now*. *Check for updates* is also in Help and Ctrl+K.
+- **One page on managing versions and updates, for whoever looks after a lab's computers** - which file goes on
+  which computer and where it is installed, the updates folder and who may write to it, the steps at every release,
+  online or offline, turning updates off and on, what to do when something goes wrong, the questions a training brings
+  up - in English and Hebrew, on the site ([Managing versions and updates](docs/updates.md)) and inside the app,
+  offline: Help ▸ *Updates and versions - how it works…*, also linked from Settings ▸ Updates. **Help ▸ About Signal
+  Viewer** is now a small window: the version, the kind of installation and where it is, where each user's settings
+  are, how it looks for new versions and when it last looked, with *Check now*.
 - **The version number is always on screen** from the first moment, beside the app's name in the top row (a click
   opens Settings ▸ Updates), and in the window's title.
 - **The check never slows the app.** It runs in the background at most once a day, a few seconds after the start, and
@@ -31,6 +38,19 @@ rebuilding the layout.
   download from GitHub must match its checksum - otherwise it is deleted and nothing runs. A package the app cannot
   unpack is not offered - Settings says why; the release's `.7z` packages are made without the filters the app cannot
   read, and the build checks each one.
+- **A file in the updates folder can be checked against the release.** Copy the release's `latest.json` into the
+  folder beside the files: a file it describes must match its size and checksum, or it is not offered (Settings says
+  so) and never run. Looking online too, a folder file of the same version must be GitHub's own. Settings ▸ Updates
+  and the docs say plainly whom the folder trusts: whoever can write to it.
+- **Releases can be signed.** A copy that carries Signal Viewer's release key installs an update - online or from the
+  folder - only when the release's `latest.json` is signed with it (`latest.json.sig`, beside it on the release page)
+  and the file is the one it lists; a folder without both files offers nothing, and Settings ▸ Updates says what to
+  copy. Settings ▸ Updates shows *verified by signature* or *not signed*. This is not Windows or macOS code signing.
+- **An interrupted update puts itself right.** If the computer goes off half-way through an update, the next login or
+  start finishes it, or puts the version you had back, and says which. On Linux and macOS the two folders swap in one
+  step; on Windows a one-time entry at the next login covers the moment between the two folder renames.
+- **An update package cannot write outside its own folder**: a path with `..`, an absolute path, a link out of the
+  package or an absurd unpacked size is refused before anything is written, and a full disk is said before unpacking.
 - **Updates install themselves on every kind of install**: the Windows installer, the Windows portable package (from
   its `.zip` or its `.7z`; copies made with `build.bat portable` / `onefile` too), Linux and macOS. *Updated to X* is
   shown at the start that opened the new version.
@@ -58,7 +78,8 @@ rebuilding the layout.
 - **A new palette**, checked for the light and dark themes and for colour blindness - and one palette everywhere:
   reports, pictures, the ready-made report parts, the command line and the Python API use it; a plot of several flights
   drawn by a report uses each recording's colour and a line style per signal, as the app does. Old sessions open with
-  their colours; a colour set by hand always stays, and the Inspector's colour has *Automatic* to hand it back to the
+  their colours; a plot of several recordings takes the new rule the first time you add or remove one of its lines
+  (with Undo). A colour set by hand always stays, and the Inspector's colour has *Automatic* to hand it back to the
   rule.
 - **New lines are 2 wide by default**, and there is a new *Long dash* line style; HTML reports draw line styles. Dense
   lines are drawn at their width - thicker when highlighted - at the speed of the old 1-pixel drawing; dotted and
@@ -169,12 +190,68 @@ rebuilding the layout.
   hides.
 - **Hebrew: a tab is "לשונית" everywhere**; a plot's notices follow the language when it changes.
 
+### Sweeps
+
+- **Scenarios for each proposed point.** Beside the number of runs in *Next runs*, one choice for every way of
+  proposing runs (round 1, the envelope's next part, near the best, genetic, your optimizer, by hand, sets sent from
+  a table): *every scenario* for each point (the default, as before), *one per point* (the scenarios taken in turn,
+  so each is run about as often) or *chosen ▸* values. The cost is said before the round goes: *8 points × 6
+  scenarios = 48 runs*, and a budget of runs is also said as points. Ctrl+K → *every scenario*.
+- **A continuous scenario** (`range 0:15` in Columns, or a scenario column with many values) gets a few common
+  draws per point - the same values for every point and every round, so the points can be compared.
+- **A set that misses some scenarios is flagged** in the ranking, the Results and its details (*3 of 6 scenarios*,
+  the missing combinations listed), and *Run the missing scenarios* sends one round of just those runs. Its goal
+  value in a table's Results says *(3/6)* - it was computed on the runs it has.
+- On the command line: `study-set --scenarios all|sample|chosen`, `--scenario-values`, `--draws`, `--scenario-range`,
+  and `study-next --missing`; the agents' Sweeps skill knows them. Old study files run every scenario, as before.
+- Fixed: a study made from a results table (no start plan) proposed its next rounds with no scenario values at all;
+  they now run in the table's scenarios.
+
+### Reports
+
+- **A report's plot shows what the screen shows.** With two or more recordings open each line is named with its
+  recording's tag and name (*Speed · B run_b.csv*; a joined recording's own name), in the ready-made parts' plots and
+  tables too (*Max · A*, with a key under the table) - it said *a*, *b*, *c* for run_a, run_b, run_c. A recording hidden
+  with the eye is said under the plot (*Not drawn: C …*) instead of silently missing; *Highlight one recording* is
+  drawn as on the screen (the others thin and grey) and said; the conditions shown on the plot (*Find ▸* results,
+  Investigate's, a gimbal lock) are shaded in their colour on the page, in PDF and in Word, and named.
+- **The Inspector's numbers go into the report.** Its report button (and Ctrl+K ▸ *Add these numbers to the report*)
+  adds a table: each line's values at T1 and T2, Δ, min, max, mean and RMS between the cursors, ΔT and 1/ΔT in its
+  heading - with one cursor the values there, with none the window shown. Written as values computed on every sample
+  (the Inspector's own numbers), so they stay right on another recording. New report value `at(Roll, 12.5)`: the
+  value at a time, as the cursor reads it.
+- ***Delay and correlation* → *Add to report*** writes its sentence ("B follows A by 0.18 s (r = 0.93) - between 5 and
+  20 s") in the report's language.
+- ***What changed?* → *Add to report*** writes its answer: the span and recording, the verdict's sentence and the
+  signals shown with their first change.
+- **`[[states]]` names the signals it could show** (a few whole-number levels, e.g. *Gear*: write `[[states Gear]]`)
+  instead of saying there are none beside an overview that lists them.
+- **A frequency response in a report** carries the app's note (trust gain and phase where the coherence is high) and
+  no longer a table of the signal's time statistics under its gain, phase and coherence.
+- **Ctrl+K saves the report** as PDF, Word or HTML from anywhere; Help ▸ *How do I…?* answers "Send what I see as a
+  PDF", "Add the numbers between the cursors to the report", "Make a report for three recordings" and "Put a delay in
+  the report".
+- Fixed: the plot *Where the files differ* of `[[differences]]` titled its value axis with internal names
+  (*0/Speed, 1/RPM*) - now *difference [% of its span]*; `/api/report` (the API) made an empty page from a written
+  report.
+
 ### Fixed
 
 - A Sweeps decision page could take the whole app down on a busy machine (its theme was set before the page was ready).
 - Pressing *?* sometimes opened the keyboard shortcuts with "?" already typed in their filter, so only one row showed.
+- In a session saved by an earlier version, a colour set by hand on one line no longer spreads to the same signal in
+  other plots when a line is added there, and adding a line to a plot of two recordings that was already coloured by
+  recording no longer says *Coloured by recording*.
+- The command palette (Ctrl+K) with thousands of signals open answers each key at once (it rebuilt every entry on each
+  key: about 150 ms a key with 5000 signals, now about 15 ms).
 - The frequency response's note is readable in the dark theme; the Inspector's *Palette* button no longer covers the
   colours when several signals are selected.
+- Updates: a version found online earlier was still offered (and downloaded at *Update now*) after *Never use the
+  network* or `SV_OFFLINE` was turned on; `SV_NO_UPDATES` now also stops *Update now* and *Try again*;
+  *Try again* never installs an older version; a `latest.json` cannot offer an older file under a newer number; a
+  download cannot grow past its size; `SV_UPDATES_URL` accepts only https (or this computer); the update keys are no
+  longer written through the general settings, a lab's `settings.json` cannot plant an offer, and a waiting update
+  only runs the files the app itself prepared.
 - **Ctrl+Z after closing a file** opens it again with its lines, as the toast's *Undo* does (it left the plots with
   lines of a file no longer open).
 - **Ctrl+K understands sentences**: "how do I see the spectrum of a signal", "angle between two vectors", "join

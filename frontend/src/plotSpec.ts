@@ -1,4 +1,7 @@
-import { onTimeAxis, rangeKey, shownPlot, signalName, tabBandLanes, useApp, type Plot, type Tab } from "./store";
+import { fileLabel, fileMark, onTimeAxis, rangeKey, recordingLook, shownPlot, showFileTags, signalName, tabBandLanes, useApp, type Plot, type Tab } from "./store";
+import type { RunInfo } from "./api";
+import { recordingOf } from "./recordings";
+import { translate, type Lang } from "./i18n";
 import { lineLook, setpointsIn } from "./desired";
 import { effectiveBase } from "./mapBase";
 import { geoViewBounds } from "./globeBridge";
@@ -52,8 +55,36 @@ function pairNames(plot: Plot) {
   return { primary: nameOf(primary), secondary: nameOf(secondary) };
 }
 
-/** What the server needs to draw / export one plot (reports, images, CSV). `view`: a map as shown now. */
-export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string, view = false) {
+/** A line's name on a page, as the legend says it (RP, 1.58): with two or more recordings open, the recording's tag and
+ *  name after the signal's ("Speed · A run_a.csv"; a file of a joined recording: the joined recording's). */
+export function pageLabel(runs: RunInfo[], sig: string): string {
+  const mark = showFileTags(runs) ? fileMark(runs, sig) : null;
+  if (!mark?.tag) return signalName(runs, sig);
+  return `${signalName(runs, sig, false)} · ${mark.tag} ${fileLabel(runs, recordingOf(runs, sig) ?? sig.split("/")[0])}`;
+}
+
+/** What a page says under a plot besides its caption (RP, 1.58): the recordings hidden with the eye (not drawn - said,
+ *  never silently missing), the recording highlighted (the others thin grey, as on the screen), a frequency
+ *  response's "trust it where the coherence is high". */
+function pageNotes(plot: Plot, lang: Lang): string {
+  const st = useApp.getState(), runs = st.runs;
+  const name = (rid: string) => { const m = fileMark(runs, rid); return `${m?.tag ? `${m.tag} ` : ""}${fileLabel(runs, rid)}`; };
+  const recs = (sigs: string[]) => [...new Set(sigs.map((s) => recordingOf(runs, s)).filter((r): r is string => !!r))];
+  const hidden = recs([...plot.signals.map((s) => s.sig), ...(plot.xSignal ? [plot.xSignal] : [])]).filter((r) => st.hiddenRecs.includes(r));
+  const hl = st.highlightRec[plot.id];
+  const out: string[] = [];
+  if (hidden.length) out.push(translate(lang, "rdHiddenRecs", { names: hidden.map(name).join(", ") }));
+  if (hl && recs(plot.signals.map((s) => s.sig)).includes(hl) && !hidden.includes(hl)) out.push(translate(lang, "rdHighlightRec", { name: name(hl) }));
+  // the app's note under a gain / phase (FrfChart): the page says it too
+  if ((plot.mode ?? "time") === "fft" && plot.frf && plot.frf.part !== "coh") out.push(`${translate(lang, "ancFrfTrust")}.`);
+  return out.join(" ");
+}
+
+const withNote = (cap: string, note: string) => (!note ? cap : !cap.trim() ? note : `${cap.trim()}${/[.!?:]$/.test(cap.trim()) ? "" : "."} ${note}`);
+
+/** What the server needs to draw / export one plot (reports, images, CSV). `view`: a map as shown now. `lang`: the
+ *  page's language (a report's own; else the app's). */
+export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string, view = false, lang?: Lang) {
   const st = useApp.getState();
   // 1.26: the map seen in 3D - the server draws it (app/scene3d.py): a picture in PDF / Word / PNG, a live
   // three.js page in HTML. The objects as the 3D view fetches them (a borrowed attitude resolved).
@@ -72,11 +103,20 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
   }
   const runs = st.runs;
   const range = st.ranges[rangeKey(tab, plot)] ?? null;
-  const shown = shownPlot(plot, runs, st.hiddenRecs).signals;       // LY4: a hidden recording is not drawn here either
+  const shownP = shownPlot(plot, runs, st.hiddenRecs);
+  const shown = shownP.signals;       // LY4: a hidden recording is not drawn here either
   const setpoints = setpointsIn(plot.signals);
+  // MR3 as on the screen: a highlighted recording wider and the others thin grey; a repeated colour wider / thinner
+  const look = (plot.mode ?? "time") === "time" ? recordingLook(shownP, runs, st.highlightRec[plot.id], "#9AA3AD") : null;
+  // RP (1.58): the conditions the app shades on this plot (Find ▸, Investigate, a gimbal lock), in the files it draws
+  const rids = new Set(shown.map((s) => s.sig.slice(0, s.sig.indexOf("/"))));
+  const conds = (plot.mode ?? "time") !== "time" ? [] : (st.ws.conditions ?? []).filter((c) => c.visible).map((c) => ({ name: c.name, color: c.color,
+    iv: Object.entries(st.condResults[c.id] ?? {}).filter(([rid]) => rids.has(rid)).flatMap(([, r]) => r.intervals ?? []) })).filter((c) => c.iv.length);
+  const shaded = conds.length ? translate(lang ?? st.lang, "rdShadedConds", { names: conds.map((c) => c.name).join(", ") }) : "";
+  const notes = [pageNotes(plot, lang ?? st.lang), shaded].filter(Boolean).join(" ");
   return {
     title: plot.title || plotLabel.replace("{n}", String(index + 1)),
-    caption: plot.caption || "",
+    caption: withNote(plot.caption || "", notes),
     mode: plot.mode === "geo" ? "xy" : (plot.mode ?? "time"),   // reports / images draw a map as lon-lat X-Y
     xSignal: plot.xSignal ?? null,
     xLabel: plot.xSignal ? signalName(runs, plot.xSignal, false) : "",
@@ -91,12 +131,14 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
     ...(plot.histNorm ? { histNorm: plot.histNorm } : {}),
     ...(plot.contourLevels ? { contourLevels: plot.contourLevels } : {}),
     range,
+    ...(conds.length ? { conds } : {}),
     signals: [...shown.map((s) => ({
       // N3: the line's style as drawn (by hand, or a setpoint dashed by itself) - time plots only
       ...((plot.mode ?? "time") === "time" && lineLook(s, setpoints).dashed ? { style: lineLook(s, setpoints).style } : {}),
       // MR2: the style says which signal (several recordings in the plot), not a limit line - the axis still names it
       ...((plot.mode ?? "time") === "time" && lineLook(s, setpoints).dashed && !s.lineStyle && s.dash === undefined && !setpoints.has(s.sig) ? { styleAuto: true } : {}),
-      id: s.sig, label: s.label || signalName(runs, s.sig), color: s.color, width: s.width,
+      id: s.sig, label: s.label || pageLabel(runs, s.sig), color: look?.get(s.sig)?.color ?? s.color,
+      width: look?.get(s.sig) ? Math.max(0.5, s.width * look.get(s.sig)!.widthMul) : s.width,
       scale: s.scale, offset: s.offset, state: !!s.state, tOffset: s.tOffset ?? 0, limits: s.limits ?? null,
       ...(s.axis === "right" ? { axis: "right" } : {}),
     })), ...tabLanes(tab, plot).map((id) => ({ id, label: signalName(runs, id), color: "#888888", width: 1, scale: 1, offset: 0, state: true, tOffset: 0, limits: null }))],

@@ -151,7 +151,7 @@ The packages are not code-signed yet – [what to do the first time](docs/instal
 **Updates:** the app finds a newer version in a folder you choose (e.g. your lab's network share, where the release's
 file is simply copied) and installs itself when you say so - installed or portable, on Windows, Linux and macOS - putting
 the old version back if anything fails; looking online too is your choice, off by default
-([updates](docs/install.md#updates)).
+([updates](docs/install.md#updates); looking after a lab's computers: [managing versions and updates](docs/updates.md)).
 
 ## A tour
 
@@ -400,7 +400,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 <code dir="ltr">pip install signalviewer</code> קורא את כולם; <code dir="ltr">signalviewer-lite</code> הוא הליבה, ותוספות לכל השאר ([התקנה](docs/install.md), באנגלית).
 
-**התקנה:** מ־[השחרור האחרון](https://github.com/DavidAlpert11/SignalViewer/releases/latest) (Windows, Linux, macOS), או <code dir="ltr">pip install signalviewer</code> (Python 3.9 עד 3.15, 64 ביט). **עדכונים:** האפליקציה מוצאת גרסה חדשה בתיקייה שתבחרו (למשל תיקיית הרשת של המעבדה, שאליה רק מעתיקים את הקובץ של השחרור) ומתעדכנת בעצמה כשתאשרו – מותקנת או ניידת, ב־Windows, ‏Linux ו־macOS – ואם משהו נכשל הגרסה הקודמת חוזרת; לחפש גם באינטרנט – רק אם תבחרו, וזה כבוי מראש ([עדכונים](https://davidalpert11.github.io/SignalViewer/GUIDE.he/#updates)). **מדריך:** [המדריך למשתמש בעברית](https://davidalpert11.github.io/SignalViewer/GUIDE.he/).
+**התקנה:** מ־[השחרור האחרון](https://github.com/DavidAlpert11/SignalViewer/releases/latest) (Windows, Linux, macOS), או <code dir="ltr">pip install signalviewer</code> (Python 3.9 עד 3.15, 64 ביט). **עדכונים:** האפליקציה מוצאת גרסה חדשה בתיקייה שתבחרו (למשל תיקיית הרשת של המעבדה, שאליה רק מעתיקים את הקובץ של השחרור) ומתעדכנת בעצמה כשתאשרו – מותקנת או ניידת, ב־Windows, ‏Linux ו־macOS – ואם משהו נכשל הגרסה הקודמת חוזרת; לחפש גם באינטרנט – רק אם תבחרו, וזה כבוי מראש ([עדכונים](https://davidalpert11.github.io/SignalViewer/GUIDE.he/#updates); למי שמטפל במחשבי המעבדה: [ניהול גרסאות ועדכונים](https://davidalpert11.github.io/SignalViewer/updates.he/)). **מדריך:** [המדריך למשתמש בעברית](https://davidalpert11.github.io/SignalViewer/GUIDE.he/).
 
 **תיעוד**
 

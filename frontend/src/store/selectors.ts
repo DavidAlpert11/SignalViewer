@@ -193,12 +193,14 @@ export function keepsColour(s: PlotSignal, runs: RunInfo[]): boolean {
 }
 
 /** MR1: the name -> colour map as it is, or (an old session without one) built from its plots as they are: each name
- *  the colour it has in the first plot of one recording that shows it - so nothing changes colour on opening. */
+ *  the colour it has in the first plot of one recording that shows it - so nothing changes colour on opening. A line
+ *  coloured by hand is not its name's colour (as `colorSet` in a new session): it stays, and the name's other lines keep
+ *  theirs when their plot is coloured again (BC1). */
 export function nameColorMap(ws: Workspace, runs: RunInfo[]): Record<string, string> {
   if (ws.nameColors) return ws.nameColors;
   const map: Record<string, string> = {};
   for (const t of ws.tabs) for (const p of t.plots) {
-    const lines = p.signals.filter((s) => !s.state);
+    const lines = p.signals.filter((s) => !s.state && !keepsColour(s, runs));
     if (new Set(lines.map((s) => recordingOf(runs, s.sig)).filter((r) => r)).size > 1) continue;
     for (const s of lines) { const k = sameSignalKey(s.sig); if (!(k in map) && s.color) map[k] = s.color; }
   }
@@ -219,6 +221,21 @@ export function nameColour(ws: Workspace, sig: string): string {
   return map[sameSignalKey(sig)] ?? nextNameColour(map, new Set());
 }
 
+/** BC1: an old session's plot (no autoStyle) of two or more recordings whose every automatic line is its recording's
+ *  colour or a shade of it - coloured by file before MR2, so already by recording: taking the rule is no change of rule
+ *  (no notice). */
+function wasByFile(old: PlotSignal[], recOf: Map<string, string | null>, recs: { id: string; color: string }[], runs: RunInfo[]): boolean {
+  const auto = old.filter((s) => !keepsColour(s, runs));
+  if (!auto.length || new Set(old.map((s) => recOf.get(s.sig)).filter((r) => r)).size < 2) return false;
+  return auto.every((s) => {
+    const c = recs.find((r) => r.id === recOf.get(s.sig))?.color.toUpperCase();
+    if (!c) return false;
+    const mine = s.color.toUpperCase();
+    for (let k = 0; k <= 12; k++) if (shade(c, k).toUpperCase() === mine) return true;
+    return false;
+  });
+}
+
 /* Lines made by styledSignal and not yet through colorLines: a plot whose every line is new (a template's, a new
    plot's) did not change rule - no notice. */
 const freshLines = new WeakSet<PlotSignal>();
@@ -235,7 +252,7 @@ export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean 
   const recOf = new Map(lines.map((s) => [s.sig, recordingOf(runs, s.sig)]));
   const inPlot = new Set([...recOf.values()].filter((r): r is string => !!r));
   const byRec = inPlot.size >= 2;
-  const wasByRec = old.some((s) => s.autoStyle !== undefined);
+  const wasByRec = old.some((s) => s.autoStyle !== undefined) || wasByFile(old, recOf, recs, runs);
   // a name seen for the first time takes the next colour, in a plot of several recordings too (MR1: "from any recording")
   const map = { ...nameColorMap(ws, runs) };
   const given = new Set(lines.filter((s) => keepsColour(s, runs)).map((s) => s.color.toUpperCase()));

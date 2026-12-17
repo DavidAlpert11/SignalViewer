@@ -148,6 +148,42 @@ def _run(d: Dict[str, Any], where: Optional[str], workers: Optional[int], comman
         lch["submit_mode"] = "round" if any("{{params_files}}" in a for a in lch.get("submit") or []) else "run"
 
 
+def _scenarios(d: Dict[str, Any], nx: Dict[str, Any], a: argparse.Namespace) -> List[str]:
+    """SC: how each proposed set meets the scenarios (next.scenarios) and a continuous scenario's range (start.ranges)."""
+    from svcore import scenarios
+    said: List[str] = []
+    tid = ((d.get("tables") or [{}])[0] or {}).get("id") or "T1"
+    for item in a.scenario_range or []:
+        k, v = _pair(item, "--scenario-range")
+        rng = d.setdefault("start", {}).setdefault("ranges", {}).setdefault(tid, {})
+        if not v.strip():
+            rng.pop(k, None)
+            said.append(f"{k}: no longer a continuous scenario")
+            continue
+        lo, sep, hi = v.partition(":")
+        try:
+            rng[k] = [float(lo), float(hi)]
+        except ValueError:
+            raise ValueError(f"--scenario-range {item}: write COLUMN=LO:HI, e.g. gust=0:12") from None
+        d.setdefault("tables", [{}])[0].setdefault("roles", {})[k] = "scenario"
+        said.append(f"{k}: a continuous scenario {lo} .. {hi} (common draws per set)")
+    sc = dict(nx.get("scenarios") or {})
+    mode = a.scenarios or ("chosen" if a.scenario_values else None)
+    if mode:
+        sc["mode"] = mode
+        said.append({"all": "every scenario for each proposed set", "sample": "one scenario per proposed set (sampled)",
+                     "chosen": "the chosen scenarios for each proposed set"}[mode])
+    if a.scenario_values:
+        sc["chosen"] = scenarios.parse_chosen(a.scenario_values, tid)
+        said.append(f"scenarios chosen: {sc['chosen'][tid] if sc['chosen'] else 'all'}")
+    if a.draws is not None:
+        sc["draws"] = max(1, int(a.draws))
+        said.append(f"{sc['draws']} common draws of each continuous scenario per set")
+    if sc:
+        nx["scenarios"] = sc
+    return said
+
+
 def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
     """The study (as in the file) changed as the flags say; returns what was changed, in words."""
     said: List[str] = []
@@ -174,6 +210,7 @@ def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
         said.append(f"the envelope's next part takes {np_}")
     if a.batch:
         nx["batch"] = int(a.batch)
+    said += _scenarios(d, nx, a)
     for item in a.hand or []:
         k, v = _pair(item, "--hand")
         env = nx.setdefault("manual", {}).setdefault("envelope", {})
@@ -360,7 +397,8 @@ def show(path: str) -> Dict[str, Any]:
         "round1": {"pick": (plan.extra.get("pick") if plan else None), "grid": plan.grid if plan else None},
         "next": {"strategy": ns["strategy"], "pick": ns["pick"], "manual": ns["manual"] or None,
                  "optimizer": ns["external"].get("command") or "the example optimizer (my_optimizer.py, run by the app)",
-                 "genetic": s.next.extra.get("genetic"), "batch": s.next.batch},
+                 "genetic": s.next.extra.get("genetic"), "batch": s.next.batch,
+                 "scenarios": _scenario_show(s)},
         "stop": ns["stop"] or {"converged": "the best unchanged for two rounds (no next.stop)"},
         "run": {"on": "pc" if lch.local_workers else "wrapper" if lch.run_as == "wrapper" else "farm",
                 "workers": lch.local_workers, "command": list(lch.submit), "mode": lch.submit_mode,
@@ -399,6 +437,9 @@ def cmd_show(a: argparse.Namespace) -> int:
         print(f"  {pc['sets']:,} sets x {pc['combos']} scenario combinations = {pc['runs']:,} runs; {pc['remaining']:,} not proposed yet")
     print(f"  round 1: {d['round1']['pick'] or {'grid': d['round1']['grid']}}; next: {d['next']['strategy']}"
           + (f" {d['next']['pick']}" if d['next']['pick'] else "") + f"; stop: {d['stop']}")
+    sc = d["next"]["scenarios"]
+    print(f"  scenarios: {sc['mode']}" + (f" {sc['chosen']}" if sc["chosen"] else "")
+          + (f" - {sc['runs_per_set']} runs per set" if sc["runs_per_set"] else ""))
     r = d["run"]
     print(f"  runs on {r['on']}" + (f", {r['workers']} at once" if r["workers"] else "") + f": {' '.join(r['command'])}")
     print(f"  judged by: {', '.join(f'{k} {v}' for k, v in d['judge'].items())}; {len(d['rounds'])} round(s) done")
@@ -410,6 +451,18 @@ def cmd_show(a: argparse.Namespace) -> int:
         print(f"  branch {x['branch']}{' (stopped)' if x['stopped'] else ''}: "
               + (f"best {bb['values']} score {bb['score']:.4g}" if bb.get("values") else "no set holds yet"))
     return EXIT_OK
+
+
+def _scenario_show(s: Any) -> Dict[str, Any]:
+    """SC: how each proposed set meets the scenarios, and what one set costs in runs."""
+    from svcore import scenarios
+    from svcore.sweeps_common import StudyError
+    st = scenarios.settings(s)
+    try:
+        per = scenarios.per_point(s)
+    except (StudyError, ValueError):
+        per = None
+    return {"mode": st.mode, "chosen": st.chosen or None, "draws": st.draws, "runs_per_set": per}
 
 
 def add_agent_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.Namespace], int]]) -> None:
@@ -430,6 +483,14 @@ def add_agent_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--n", type=int, help="pool: how many sets a round takes")
     p.add_argument("--where", help="pool: take where this expression holds")
     p.add_argument("--batch", type=int, help="near / genetic: how many sets a round proposes")
+    p.add_argument("--scenarios", choices=("all", "sample", "chosen"), help="how each proposed set meets the scenarios: "
+                   "all (every scenario for each set - the default), sample (one per set, balanced), chosen "
+                   "(--scenario-values)")
+    p.add_argument("--scenario-values", action="append", metavar="COLUMN=VALUES", help="chosen: the values of a scenario "
+                   "each proposed set runs (wind=0,10); the columns not named run every value")
+    p.add_argument("--draws", type=int, help="a continuous scenario: how many draws per set (the same for every set)")
+    p.add_argument("--scenario-range", action="append", metavar="COLUMN=LO:HI", help="a continuous scenario (no list "
+                   "of values): its range, drawn --draws times per set; empty: no longer continuous")
     p.add_argument("--hand", action="append", metavar="NAME=VALUES", help="manual: a parameter's envelope for the next "
                    "round by hand (narrower, or values between the space's); empty: as in the space")
     p.add_argument("--hand-pick", choices=PICKS, help="manual: what the round takes from the hand envelope (--n, --where)")

@@ -58,6 +58,9 @@ datas = [
     (os.path.join(ROOT, "backend", "svcore", "ap_names.json"), "svcore"),
     # L12: the names map objects are found by - one table for the app's UI and Python (svcore/objects.py)
     (os.path.join(ROOT, "backend", "svcore", "object_names.json"), "svcore"),
+    # SEC2: the release signature's public keys (svcore/update_key.py) - a data file, so the build's update test can
+    # give its copy of the built package a throw-away key without rebuilding it
+    (os.path.join(ROOT, "backend", "svcore", "update_keys.json"), "svcore"),
 ] + collect_data_files("docx") + collect_data_files("pptx") + collect_data_files("webview")
 # "Open an example" on the welcome screen - without its recordings: the app writes them on first use
 # (svcore/example_data, owner 2026-11-18)

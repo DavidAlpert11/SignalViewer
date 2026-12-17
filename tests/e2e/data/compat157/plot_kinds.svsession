@@ -1,0 +1,189 @@
+{
+ "format": "signalviewer-session",
+ "version": 3,
+ "saved": "2026-12-17T05:52:58.676404",
+ "ws": {
+  "tabs": [
+   {
+    "id": "tmxr57rre0",
+    "name": "",
+    "rows": 3,
+    "cols": 2,
+    "plots": [
+     {
+      "id": "pmxr57rre1",
+      "title": "",
+      "signals": [
+       {
+        "sig": "a8ab433e/Pitch",
+        "color": "#009E73",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ],
+      "xSignal": "a8ab433e/Roll",
+      "objects": [],
+      "followObject": null,
+      "primaryObject": null,
+      "relatedObjects": [],
+      "ownTime": null,
+      "mode": "xy"
+     },
+     {
+      "id": "pmxr57sjp3",
+      "title": "",
+      "signals": [
+       {
+        "sig": "a8ab433e/RPM",
+        "color": "#0072B2",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ],
+      "mode": "fft",
+      "fftWindow": "hamming",
+      "fftLog": true
+     },
+     {
+      "id": "pmxr57sjp4",
+      "title": "",
+      "signals": [
+       {
+        "sig": "a8ab433e/Lat",
+        "color": "#D55E00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ],
+      "mode": "geo",
+      "xSignal": "a8ab433e/Lon",
+      "objects": [
+       {
+        "id": "o1",
+        "name": "Car",
+        "kind": "vehicle",
+        "color": "#D55E00",
+        "lat": "a8ab433e/Lat",
+        "lon": "a8ab433e/Lon",
+        "alt": "a8ab433e/Alt",
+        "yaw": "a8ab433e/Yaw"
+       }
+      ]
+     },
+     {
+      "id": "pmxr57sjp5",
+      "title": "",
+      "signals": [],
+      "mode": "3d",
+      "objects": [
+       {
+        "id": "o2",
+        "name": "Plane",
+        "kind": "aircraft",
+        "color": "#0072B2",
+        "lat": "a8ab433e/Lat",
+        "lon": "a8ab433e/Lon",
+        "alt": "a8ab433e/Alt",
+        "yaw": "a8ab433e/Yaw",
+        "pitch": "a8ab433e/Pitch",
+        "roll": "a8ab433e/Roll"
+       }
+      ]
+     },
+     {
+      "id": "pmxr57sjp6",
+      "title": "",
+      "signals": [
+       {
+        "sig": "a8ab433e/Speed",
+        "color": "#CC79A7",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "a8ab433e/Alt",
+        "color": "#56B4E9",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ],
+      "mode": "hist",
+      "histBins": 25,
+      "histNorm": "pct"
+     },
+     {
+      "id": "pmxr57sjp7",
+      "title": "",
+      "signals": [
+       {
+        "sig": "a8ab433e/RPM",
+        "color": "#E69F00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ],
+      "mode": "spec"
+     }
+    ],
+    "active": 5,
+    "linkX": true
+   }
+  ],
+  "activeTab": "tmxr57rre0"
+ },
+ "derived": [],
+ "runs": [
+  {
+   "id": "a8ab433e",
+   "path": "/old-pc/compat157/data/rec_a.csv",
+   "name": "rec_a.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "A",
+   "color": "#3D8BFD",
+   "relPath": "data/rec_a.csv"
+  }
+ ],
+ "ui": {
+  "theme": "light",
+  "lang": "en",
+  "uiScale": 1,
+  "linkRuns": false,
+  "linkEdits": false,
+  "liveAutoStop": 60,
+  "liveNewFiles": "ask",
+  "geoBase": "auto",
+  "geoBorders": true,
+  "playMode": "cursor",
+  "playSpeed": 1,
+  "windowSec": 10,
+  "timelineOpen": true
+ },
+ "transforms": {},
+ "journal": [],
+ "view": {
+  "ranges": {},
+  "cursor": {
+   "on": false,
+   "dual": false,
+   "t1": null,
+   "t2": null
+  }
+ }
+}

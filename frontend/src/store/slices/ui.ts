@@ -165,6 +165,11 @@ export interface UiSlice {
   presenter: boolean;
   helpOpen: boolean;
   guideOpen: boolean;          // T55: the user guide dialog
+  /** UG: which page of the docs that dialog shows - the user guide, or the page on managing versions and updates
+   *  (docs/updates.md); closing it returns to the guide, so F1 always opens the guide */
+  guidePage: "guide" | "updates";
+  /** UG: Help ▸ About Signal Viewer - the version, the installation and how it looks for updates */
+  aboutOpen: boolean;
   settingsOpen: boolean;       // T18
   /** the Settings section to scroll to when the dialog opens ("auto": Events found by themselves, "updates": W3 UP); the dialog clears it */
   settingsSection: "" | "auto" | "updates";
@@ -359,6 +364,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   presenter: false,
   helpOpen: false,
   guideOpen: false,
+  guidePage: "guide",
+  aboutOpen: false,
   settingsOpen: false,
   settingsSection: "",
   timeFormat: "seconds",

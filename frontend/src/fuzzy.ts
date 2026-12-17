@@ -33,11 +33,16 @@ function subsequence(text: string, tok: string): number | null {
   return gaps;
 }
 
-export function fuzzyScore(text: string, query: string): number | null {
-  const toks = query.toLowerCase().split(/\s+/).filter(Boolean);
+/** A text made ready once for many queries (BC2: Ctrl+K ranks thousands of signals on every key typed). */
+export interface FuzzyText { text: string; t: string; words: string[] }
+export const fuzzyText = (text: string): FuzzyText => { const t = text.toLowerCase(); return { text, t, words: t.split(SEP).filter(Boolean) }; };
+/** The query's words, once for many texts. */
+export const fuzzyQuery = (query: string): string[] => query.toLowerCase().split(/\s+/).filter(Boolean);
+
+export function fuzzyScore(raw: string | FuzzyText, query: string | string[]): number | null {
+  const toks = typeof query === "string" ? fuzzyQuery(query) : query;
   if (!toks.length) return 0;
-  const t = text.toLowerCase();
-  const words = t.split(SEP).filter(Boolean);
+  const { text, t, words } = typeof raw === "string" ? fuzzyText(raw) : raw;
   let score = 0;
   for (const tok of toks) {
     const i = t.indexOf(tok);

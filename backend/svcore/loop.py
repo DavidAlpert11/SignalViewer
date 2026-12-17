@@ -14,7 +14,6 @@ panel draws the convergence from it, and a loop can be stopped and started again
 from __future__ import annotations
 
 import datetime
-import itertools
 import json
 import os
 import threading
@@ -85,26 +84,58 @@ def start_sets(s: studies.Study) -> Any:
 
 
 def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reason: str, extra: Dict[str, Any]) -> Dict[str, Any]:
-    """A round of the given sets of the parameters: each set in each table, times the table's scenarios (as the study
-    declares them), written into the study's history (the record says how the round was chosen)."""
-    plan = s.start_plan() or studies.Start()
+    """A round of the given sets of the parameters: each set in each table, in the table's scenarios as the study's
+    `next.scenarios` says (svcore/scenarios.py - every scenario unless chosen or sampled), written into the study's
+    history (the record says how the round was chosen and how the scenarios were met)."""
+    from svcore import scenarios
     rows = [list(x) for x in (sets.to_numpy() if hasattr(sets, "to_numpy") else sets)]
+    st = scenarios.settings(s)
+    plans = scenarios.plan(s)
     runs = []
     for t in s.tables:
-        sc = plan.scenarios.get(t.id, {})
-        combos = list(itertools.product(*sc.values())) or [()]
-        keys = list(sc)
         own = {c: o for o, c in t.rename.items()}
-        for g in rows:
+        per = scenarios.runs_of(plans[t.id], st, len(rows), k) if t.id in plans else [[{}] for _ in rows]
+        for g, combos in zip(rows, per):
             for c in combos:
                 vals = {own.get(n, n): (float(v) if isinstance(v, (int, float, np.number)) else v) for n, v in zip(names, g)}
-                vals.update({kk: (float(v) if isinstance(v, (int, float)) else v) for kk, v in zip(keys, c)})
+                vals.update({own.get(kk, kk): (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for kk, v in c.items()})
                 runs.append(studies.Proposal(run_id=next_sets.run_id(s.name, k, t.id, vals), table=t.id, values=vals,
                                              reason=reason, state="pending"))
+    extra = dict(extra)
+    if st.mode != "all" or any(p.continuous for p in plans.values()):
+        extra["scenarios"] = {"mode": st.mode, "per_point": scenarios.per_point(s, plans)}
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
-                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=dict(extra)))
+                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
     studies.save(s)
     return {"round": k, "candidates": len(rows), "runs": len(runs), "exhausted": False}
+
+
+def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """SC: run the missing scenarios - every set that ran some scenarios and not others gets the rest (only: just these
+    sets), one round, reason "missing"."""
+    from svcore import scenarios
+    try:
+        todo = scenarios.missing_runs(s, only=only)
+    except sweeps_common.StudyError as e:
+        raise L.LauncherError(str(e)) from None
+    def same(tid: str, vals: Dict[str, Any]) -> Any:
+        return tid, tuple(sorted((n, repr(round(float(v), 9)) if isinstance(v, (int, float)) and not isinstance(v, bool)
+                                          else repr(v)) for n, v in vals.items()))
+    pend = {same(p.table, p.values) for p in s.pending()}           # a run already waiting is not asked for twice
+    runs = []
+    for tid, vals in todo:
+        if same(tid, vals) not in pend:
+            runs.append(studies.Proposal(run_id=next_sets.run_id(s.name, k, tid, vals), table=tid, values=vals,
+                                         reason="missing", state="pending"))
+    if not runs:
+        return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
+    raw = {shared: col for t in s.tables for col, shared in t.rename.items()}
+    sets = {tuple(str(p.values.get(raw.get(n, n))) for n in start_names(s)) for p in runs}
+    s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
+                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs,
+                                   extra={"strategy": "missing", "runs": len(runs)}))
+    studies.save(s)
+    return {"round": k, "candidates": len(sets), "runs": len(runs), "exhausted": False}
 
 
 def _tables_empty(s: studies.Study) -> bool:
@@ -138,6 +169,10 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
         if branches.tree(s) is not None:          # SX3: round 1 of each branch, as one round
             return _propose_branches(s, "pool", None, 1)
         return start_round(s)
+    if manual and manual.get("missing"):           # SC: run the missing scenarios (every set, or the ones given)
+        k = max((r.round for r in s.history), default=0) + 1
+        only = manual.get("missing") if isinstance(manual.get("missing"), list) else None
+        return missing_round(s, k, only)
     how = "manual" if manual else (strategy or next_settings(s)["strategy"])
     if how == "manual" and not manual:
         # SX2: the envelope edited in Next runs (next.manual); a parameter it does not name runs as in the space

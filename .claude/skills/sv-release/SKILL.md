@@ -50,7 +50,18 @@ If the tag's build fails (Windows / macOS only, typically), fix on main and tell
        offered; publishing is what offers the version online.
     2. **Copy the new file(s) for his machines into the lab's updates folder** (the network share), as they are on the
        release page - e.g. `SignalViewer-Setup-X.Y.Z.exe` (Windows installs), the Windows portable's `-Windows-x64-portable.zip`
-       (the zip, not its .7z twin), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. No script, no manifest.
+       (the zip, not its .7z twin), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. Copy the release's `latest.json` **and `latest.json.sig`** beside them too (they replace the old ones): a folder file `latest.json` describes must match its checksum, and a copy with the release key installs nothing without a valid `.sig` (SEC / SEC2, docs/install.md *Whom the folder trusts*). No script.
+
+    **The release signing key (SEC2) - once, by the owner, never by an agent:** on his own computer,
+    `python tools/make_signing_key.py` adds the public key to `backend/svcore/update_keys.json` and prints the private
+    key once; he pastes it into the repository secret `SV_UPDATE_SIGNING_KEY` (GitHub ▸ Settings ▸ Secrets and variables
+    ▸ Actions), keeps a copy offline (a password manager), and commits `update_keys.json`. The private key is never
+    written into the repo or printed in CI. From then on every tag build signs `latest.json` (release job,
+    `tools/sign_latest.py`) and **fails** if the secret is missing; manual runs stay green without it. Before that, every
+    copy is *not signed* and behaves as before. Rotation: run the tool again (it adds a key, the old one stays), set the
+    secret to the new key, release; remove the old public key from the file a few releases later. A leaked key: same,
+    and remove the old key at once. The *Update test* steps prove the signed path on every OS with a throw-away key
+    made in the job - they never touch `update_keys.json`.
 
     The build itself proves the update: each OS updates the built package to a copy of itself one version higher, and
     on Windows the installer upgrades the installed app (build.yml, *Update test* steps). A red *Update test* is a

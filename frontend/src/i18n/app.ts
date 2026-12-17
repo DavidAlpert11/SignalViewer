@@ -125,7 +125,11 @@ export const en = {
   menuReleases: "Newer versions (Releases page)…", releasesOpened: "The Releases page is open in your browser - you have version {v}. (This only opened the page: nothing was downloaded or installed.)",
   releasesOpenHere: "Open {url} in a browser (on a computer with internet if this one has none) - you have version {v}.",
   menuAbout: "About Signal Viewer",
-  aboutText: "Signal Viewer {v} - offline viewer for logged signals. Source and updates: github.com/DavidAlpert11/SignalViewer",
+  aboutTagline: "An offline workbench for time signals and measurement data - nothing is sent anywhere.",
+  aboutInstalled: "Installed in", aboutData: "Settings and work (each user's own)", aboutLastCheck: "Last check", aboutNotYet: "not yet",
+  aboutLog: "Update log", aboutDisplay: "Display", aboutSource: "Source code, releases and updates:", aboutSettings: "Settings ▸ Updates",
+  // UG: the page on managing versions and updates (docs/updates.md) - Help's row, the dialog's title, the links to it
+  upgGuideMenu: "Updates and versions - how it works…", upgGuideTitle: "Managing versions and updates", upgGuideLink: "How updates work",
   aboutEngine: "Engine: {engine}, {where}",
   engineWindow: "in its own window",
   engineAppWindow: "in an Edge / Chrome window (WebView2 not usable)",
@@ -317,7 +321,7 @@ export const en = {
   upgOnlineOffForced: "Online is off: SV_OFFLINE is set on this computer",
   upgOnlineOffOnly: "Online is off: \"Never use the network\" is on (Settings ▸ Network)",
   upgFolder: "Updates folder",
-  upgFolderHint: "Where new versions are copied, e.g. your lab's network share. Empty: no folder",
+  upgFolderHint: "Where new versions are copied, e.g. your lab's network share. Empty: no folder. The app installs what it finds there, so only the people who publish new versions should be able to write to it",
   upgFolderPick: "Browse…",
   upgCheckNow: "Check now",
   upgChecking: "Looking…",
@@ -380,4 +384,11 @@ export const en = {
   upgPendingStopped: "Version {v} was not installed: the folder was in use at {tries} starts. Close Signal Viewer everywhere it runs from this folder, then choose Try again.",
   upgPendingCancel: "Cancel the update",
   upgKind_onefile: "Windows, one file (SignalViewer.exe)",
+  // SEC (updates review)
+  upgFolder_mismatch: "The newer file in this folder is not the published release (it does not match the release's checksum) - it is not offered. Copy it again from the release page",
+  // SEC2: the release signature
+  upgSigned: "Updates are verified by signature: only a release signed with Signal Viewer's key is offered and installed.",
+  upgUnsigned: "Updates are not signed in this copy: a file is trusted by the release's checksum and by the folder it is in.",
+  upgFolder_unsigned: "This copy installs only signed releases, and the folder has no valid latest.json and latest.json.sig for the newer file - copy both from the release page into the folder, beside the file",
+  upgFolder_badsig: "latest.json.sig in this folder is not a valid signature of its latest.json (or of this release) - nothing is installed from it. Copy latest.json, latest.json.sig and the file again from the release page",
 };

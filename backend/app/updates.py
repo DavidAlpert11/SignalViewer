@@ -32,6 +32,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from app import prefs
 from app.tiles import network_allowed, offline_forced
 from app.version import __version__
+from svcore import update_key
 
 log = logging.getLogger("signalviewer").getChild(__name__)
 
@@ -62,7 +63,7 @@ QUIT = threading.Event()            # browser / --no-open: run.py's loop stops t
 EVERY = 24 * 3600.0                 # seconds between automatic checks
 EVERY_AFTER_FAILS = 7 * 24 * 3600.0     # ... after FAILS_LONG folder failures in a row
 FAILS_LONG = 3
-PROBLEMS = ("missing", "unreachable", "empty", "unusable")
+PROBLEMS = ("missing", "unreachable", "empty", "unusable", "mismatch", "unsigned", "badsig")
 PENDING = {"folder": "pending", "online": "pending"}
 _STARTED = time.monotonic()         # the first automatic check waits SV_UPDATES_DELAY seconds after this
 
@@ -523,11 +524,20 @@ def apply_pending_at_start() -> bool:
     if p["tries"] >= update_helper.MAX_TRIES:
         return False
     ex_v, pkg_v = p.get("extracted"), p.get("package")
-    ex = ex_v if isinstance(ex_v, str) and os.path.isdir(ex_v) else None
-    pkg = pkg_v if isinstance(pkg_v, str) else ""
+    # SEC: only what the app itself prepared - the package kept in ~/.signalviewer/updates/<version>/ and the folder it
+    # extracted beside the app; a pending.json naming any other file or folder is not run
+    kept = kept_package(p["version"], kind)
+    ex = ex_v if isinstance(ex_v, str) and _same_path(ex_v, d.rstrip("\\/") + ".new") and os.path.isdir(ex_v) else None
+    pkg = pkg_v if isinstance(pkg_v, str) and kept and _same_path(pkg_v, kept) else ""
     if not ex and not os.path.isfile(pkg):
         update_helper.clear_pending(updates_dir())
         return False
+    if signed_mode():                   # SEC2: only a kept package that still matches its signed latest.json
+        e = kept_signed(p["version"], pkg) if pkg else None
+        if e is None or _sha256_file(pkg) != e["sha256"]:
+            log.warning("the pending update %s has no valid release signature record: dropped", p["version"])
+            update_helper.clear_pending(updates_dir())
+            return False
     if _app_running():
         log.info("the pending update waits: Signal Viewer already runs for this user")
         return False
@@ -538,6 +548,38 @@ def apply_pending_at_start() -> bool:
         log.warning("the pending update could not start: %s", e)
         return False
     log.info("installing the pending update %s (try %d)", p["version"], p["tries"] + 1)
+    return True
+
+
+def recover_at_start(may_exit: bool = True) -> bool:
+    """SEC2, run.py at the start before anything is served: an update interrupted mid-swap (the computer switched
+    off, the helper killed) is settled now - a portable copy in this process (its folder is there, or the app would
+    not run: only the folders beside it move); the installer's update.ps1 -Phase recover (it may put the previous
+    version's copy back over this folder, so this process ends first: True). The message says what happened."""
+    import app.update_helper as update_helper
+    j = update_helper.read_journal(updates_dir())
+    if not j or update_helper.journal_alive(j):
+        return False
+    if j["kind"] in update_helper.PORTABLE_KINDS:
+        try:
+            m = update_helper.recover(updates_dir())
+            if m:
+                log.info("an interrupted update was settled: %s", m["message"])
+        except Exception:               # never in the way of the start: the next start tries again
+            log.warning("the interrupted update could not be settled", exc_info=True)
+        return False
+    script = j.get("script")
+    helper = os.path.realpath(_helper_dir())
+    if j["kind"] != "windows-x64-installer" or not may_exit or not isinstance(script, str) or not os.path.isfile(script) \
+            or os.path.dirname(os.path.realpath(script)) != helper:
+        return False
+    try:
+        update_helper._start_detached([update_helper._powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                                       "Bypass", "-WindowStyle", "Hidden", "-File", script, "-Phase", "recover"], helper)
+    except OSError:
+        log.warning("the interrupted update's recovery could not start", exc_info=True)
+        return False
+    log.info("an interrupted update is settled by %s; this start ends", script)
     return True
 
 
@@ -561,12 +603,21 @@ def prepare_retry(version: str) -> Dict[str, Any]:
     try replaces them."""
     global _last
     import app.update_helper as update_helper
+    _refuse_when_off()
     kind = install_kind()
-    path = kept_package(version, kind) if kind in UPDATING and version_tuple(version) else None
+    # SEC: never an older (or the same) version's kept file - Try again is not a way to go back
+    path = kept_package(version, kind) if kind in UPDATING and version_tuple(version) and newer(version, __version__) \
+        else None
     if not path:
         raise UpdatesError("The file of version %s is no longer kept on this computer: check for updates again." % version)
     o = {"version": version, "source": "folder", "file": os.path.basename(path), "size": os.path.getsize(path),
          "required": False, "notes": None, "path": path, "pipCommand": None, "skipped": False}
+    if signed_mode():                   # SEC2: the kept file is checked against the signed latest.json kept with it
+        e = kept_signed(version, path)
+        if e is None or e["size"] != o["size"]:
+            raise UpdatesError("The kept file of version %s has no valid release signature record: check for updates "
+                               "again." % version)
+        o.update(sha256=e["sha256"], signed=True, manifest=e["manifest"], sig=e["sig"])
     with _lock:
         _last = o
     update_helper.clear_pending(updates_dir())
@@ -593,6 +644,9 @@ def cleanup_new() -> None:
     """A package the app extracted beside its folder (<app_dir>.new) for an update that did not run (Cancel at the
     unsaved-work question, the app closed) - not one a pending update waits with."""
     if _pretended():
+        return
+    import app.update_helper as update_helper
+    if update_helper.read_journal(updates_dir()):       # SEC2: an interrupted swap may still need it
         return
     new = app_dir().rstrip("\\/") + ".new"
     p = update_helper_pending()
@@ -673,13 +727,15 @@ def cleanup_downloads(now: Optional[float] = None) -> None:
             except OSError:
                 pass
     pend = update_helper_pending()
+    import app.update_helper as update_helper
+    swapping = update_helper.read_journal(root) is not None      # SEC2: its scripts and copies settle it
     for n in names:
         p = os.path.join(root, n)
         if os.path.islink(p) or os.path.dirname(os.path.realpath(p)) != root:
             continue                    # never anything outside the updates folder
         try:
             if n == "helper" and os.path.isdir(p):
-                if os.path.exists(message_path()) or now - os.path.getmtime(p) > HELPER_AGE:
+                if not swapping and (os.path.exists(message_path()) or now - os.path.getmtime(p) > HELPER_AGE):
                     remove(p)
                 continue
             if not os.path.isdir(p) or version_tuple(n) is None or n != n.strip():
@@ -729,11 +785,21 @@ def _start_cleanup() -> None:
 
 # ------------------------------------------------------------------ state
 
+def _allowed(o: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """SEC: an online offer only while looking online is chosen and the network is allowed - one kept from before
+    *Never use the network* / SV_OFFLINE (or a change of the choice) is neither shown nor downloaded."""
+    if o and o.get("source") == "online" and o.get("file") and \
+            (settings()["mode"] != "folder+online" or not network_allowed()):
+        return None
+    return o
+
+
 def _public(o: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     if not o:
         return None
     keys = ("version", "source", "file", "size", "required", "notes", "pipCommand", "skipped")
     out = {k: o.get(k) for k in keys}
+    out["signed"] = bool(o.get("signed"))       # SEC2: its latest.json carried a valid release signature
     admin = bool(_needs_admin) and not o.get("pipCommand")      # one read of a global (callers may hold _lock)
     # UPp: an install this user cannot update (for all users, in Program Files) says so at the offer, with the file
     # to run by hand: the folder's copy, or the release page online
@@ -753,7 +819,8 @@ def state() -> Dict[str, Any]:
     if not reason and st["mode"] != "off":
         _restore()
     with _lock:
-        offer = _public(_last)
+        kept = _last
+    offer = _public(_allowed(kept)) if not reason and st["mode"] != "off" else None
     last = ui.get("updatesLastCheck")
     problem = ui.get("updatesFolderProblem")
     return {"kind": install_kind(), "version": __version__, "settings": st,
@@ -762,7 +829,7 @@ def state() -> Dict[str, Any]:
             "onlineReason": "offlineForced" if offline_forced() else ("" if online else "offlineOnly"),
             "noUpdates": bool(reason), "noUpdatesReason": reason, "offer": offer, "skipped": _skipped(),
             "message": _message_for_page(), "updating": helper_finishing(), "pending": pending_state(),
-            "lastCheck": _num(last),
+            "lastCheck": _num(last), "signature": "required" if signed_mode() else "none",
             "folderProblem": problem if problem in PROBLEMS and _kept_is_current() else None}
 
 
@@ -783,7 +850,8 @@ def _restore() -> None:
         _restored = True
         if _last is not None:
             return
-    o = prefs.ui_settings().get("updatesLastOffer")
+    # SEC: only the user's own file (the app wrote it) - never a lab's settings.json, which gives defaults for choices
+    o = prefs._read(prefs.UI_SETTINGS, {}).get("updatesLastOffer")
     if not isinstance(o, dict) or o.get("kind") != install_kind() or o.get("source") not in ("folder", "online"):
         return
     if not _kept_is_current():
@@ -794,12 +862,69 @@ def _restore() -> None:
     need = ("path",) if o["source"] == "folder" else ("url", "sha256") if o["file"] else ()
     if not all(isinstance(o.get(k), str) and o.get(k) for k in need):
         return
+    if o["source"] == "folder" and not _kept_path_ok(o["path"], v):
+        log.warning("the kept offer names a file outside the updates folder or of another version: dropped")
+        return
+    if o["source"] == "online" and o["file"] and (not _url_allowed(o["url"]) or version_of(install_kind(), o["file"]) != v):
+        return
+    if signed_mode() and not _signed_ok(o):
+        return
     o = dict(o)
     o.pop("kind", None)
     o["skipped"] = False
     with _lock:
         if _last is None:
             _last, _why = o, {"folder": "cached", "online": "cached"}
+
+
+def _signed_ok(o: Dict[str, Any]) -> bool:
+    """SEC2: an offer's own signed latest.json lists exactly its file, size and sha256 (pip: its version)."""
+    e = signed_entry(o.get("manifest"), o.get("sig"), install_kind(), str(o.get("file") or ""))
+    if e is None or e["version"] != o.get("version"):
+        return False
+    return install_kind() == "pip" or (e["sha256"] == o.get("sha256") and e["size"] == o.get("size"))
+
+
+def _save_signed(version: str, o: Dict[str, Any]) -> None:
+    """The signed latest.json beside the fetched package: Try again and a pending update check the kept file
+    against it later (in another process)."""
+    if not o.get("signed"):
+        return
+    d = os.path.join(updates_dir(), version)
+    for name, text in (("latest.json", o["manifest"]), (update_key.SIG_NAME, o["sig"] + "\n")):
+        with open(os.path.join(d, name), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+
+
+def kept_signed(version: str, path: str) -> Optional[Dict[str, Any]]:
+    """The signed entry of a kept package (its saved latest.json + .sig), or None."""
+    d = os.path.join(updates_dir(), version)
+    try:
+        with open(os.path.join(d, "latest.json"), encoding="utf-8", newline="") as f:
+            manifest = f.read()
+        with open(os.path.join(d, update_key.SIG_NAME), encoding="utf-8") as f:
+            sig_text = f.read().strip()
+    except OSError:
+        return None
+    e = signed_entry(manifest, sig_text, install_kind(), os.path.basename(path))
+    if e is None or e["version"] != version:
+        return None
+    return dict(e, manifest=manifest, sig=sig_text)
+
+
+def _sha256_file(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(CHUNK), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def _kept_path_ok(path: str, version: str) -> bool:
+    """A kept folder offer: a release file of that version directly in the folder chosen now (no stat: the folder
+    may be a share that does not answer)."""
+    folder = settings()["folder"]
+    return bool(folder) and _same_path(os.path.dirname(path), folder) and version_of(install_kind(), path) == version
 
 
 def _checked_for() -> str:
@@ -835,6 +960,12 @@ def _problem(why: str) -> Optional[str]:
         return "empty"
     if why.startswith(UNUSABLE):
         return "unusable"
+    if why.startswith(MISMATCH):
+        return "mismatch"
+    if why.startswith(UNSIGNED):
+        return "unsigned"
+    if why.startswith(BADSIG):
+        return "badsig"
     return None
 
 
@@ -860,6 +991,36 @@ def _keep(best: Optional[Dict[str, Any]], why: Dict[str, str], kind: str, st: Di
 # ------------------------------------------------------------------ is a file complete?
 
 UNUSABLE = "newer file cannot be read"     # why.folder's start: a complete package packed in a way py7zr cannot unpack
+MISMATCH = "newer file does not match latest.json"    # SEC: why.folder's start: a file that is not the release's
+UNSIGNED = "no signed latest.json for the newer file"   # SEC2: signed mode - latest.json + .sig of that release missing
+BADSIG = "latest.json signature is not valid"           # SEC2: signed mode - not signed by a key this copy carries
+
+
+def signed_mode() -> bool:
+    """SEC2: this copy carries a release public key - it installs only releases whose latest.json is signed."""
+    return bool(update_key.public_keys())
+
+
+def signed_entry(manifest: Any, sig: Any, kind: str, file: str) -> Optional[Dict[str, Any]]:
+    """{version, sha256, size} of `file` when `manifest` (latest.json's exact text) carries a valid signature `sig` by
+    one of this copy's keys and lists that file for this kind of install (pip: only the version); else None."""
+    if not isinstance(manifest, str) or not isinstance(sig, str) or not update_key.verify(manifest.encode("utf-8"), sig):
+        return None
+    try:
+        data = json.loads(manifest)
+        v = data.get("version")
+        if not isinstance(v, str) or version_tuple(v) is None:
+            return None
+        if kind == "pip":
+            return {"version": v.strip().lstrip("v"), "sha256": None, "size": None}
+        for p in (data.get("packages") or {}).values():
+            if isinstance(p, dict) and isinstance(p.get("file"), str) and p["file"].lower() == file.lower() \
+                    and version_of(kind, p["file"]) == v.strip().lstrip("v") and isinstance(p.get("sha256"), str) \
+                    and isinstance(p.get("size"), int):
+                return {"version": v.strip().lstrip("v"), "sha256": p["sha256"].lower(), "size": p["size"]}
+    except (ValueError, AttributeError):
+        return None
+    return None
 
 
 class Unusable(Exception):
@@ -925,6 +1086,45 @@ def archive_ok(path: str, name: Optional[str] = None) -> bool:
         return False
 
 
+def folder_sums(folder: str, names: List[str]) -> Dict[str, Tuple[str, int]]:
+    """SEC: the release's own latest.json copied into the folder beside its files (optional): file name (lower case)
+    -> (sha256, size) of every package it lists. A folder copy that it names must match it (size here, sha256 at
+    fetch). Missing, unreadable or broken: {} (the folder is then trusted as it is - said in Settings and the docs)."""
+    n = next((x for x in names if x.lower() == "latest.json"), None)
+    if n is None:
+        return {}
+    try:
+        with open(os.path.join(folder, n), "rb") as f:
+            data = json.loads(f.read(256 * 1024).decode("utf-8"))
+        pkgs = data.get("packages") if isinstance(data, dict) else None
+        out: Dict[str, Tuple[str, int]] = {}
+        for p in (pkgs.values() if isinstance(pkgs, dict) else []):
+            if not isinstance(p, dict):
+                continue
+            f_, sha, size = p.get("file"), p.get("sha256"), p.get("size")
+            if isinstance(f_, str) and isinstance(sha, str) and re.fullmatch(r"[0-9a-fA-F]{64}", sha) \
+                    and isinstance(size, int) and not isinstance(size, bool):
+                out[f_.lower()] = (sha.lower(), size)
+        return out
+    except (OSError, ValueError, AttributeError):
+        log.warning("updates folder: %s could not be read - the files are not checked against it", n, exc_info=True)
+        return {}
+
+
+def _folder_signed(folder: str, names: List[str]) -> Tuple[Optional[str], Optional[str]]:
+    """latest.json's exact text and latest.json.sig in the folder (either may be None)."""
+    def read(want: str, limit: int) -> Optional[str]:
+        n = next((x for x in names if x.lower() == want), None)
+        if n is None:
+            return None
+        try:
+            with open(os.path.join(folder, n), "rb") as f:
+                return f.read(limit).decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
+    return read("latest.json", 256 * 1024), read(update_key.SIG_NAME, 4096)
+
+
 def scan_folder(folder: str, kind: str, above: str = __version__,
                 settle: Optional[float] = None) -> Tuple[Optional[Dict[str, Any]], str]:
     """The highest complete package newer than `above` in the folder: (offer, why)."""
@@ -959,9 +1159,37 @@ def scan_folder(folder: str, kind: str, above: str = __version__,
     if wait > 0:
         time.sleep(wait)                # a file still being copied grows meanwhile: not offered yet
     unusable = None
+    signed = signed_mode()
+    sums = folder_sums(folder, names) if kind != "pip" and not signed else {}
+    mismatch = None
+    if signed:                          # SEC2: only what the signed latest.json beside the files lists
+        manifest, sig_text = _folder_signed(folder, names)
+        if manifest is None or sig_text is None:
+            return None, "%s (latest.json and %s are not both in the folder)" % (UNSIGNED, update_key.SIG_NAME)
+        if not update_key.verify(manifest.encode("utf-8"), sig_text):
+            log.warning("updates folder: %s does not carry a valid signature - nothing is offered from it", folder)
+            return None, BADSIG
+        try:
+            mv = json.loads(manifest).get("version")
+        except (ValueError, AttributeError):
+            mv = None
+        if not any(v == str(mv).strip().lstrip("v") for _t, _r, v, _p in found):
+            return None, "%s (the folder's latest.json is version %s)" % (UNSIGNED, mv)
     for _t, _r, v, p in found:
         s = sig(p)
         if s is None or s != before[p]:
+            continue
+        ent = None
+        if signed:
+            ent = signed_entry(manifest, sig_text, kind, os.path.basename(p))
+            if ent is None or ent["version"] != v or (ent["size"] is not None and ent["size"] != s[0]):
+                log.warning("updates folder: %s is not offered: not the file the signed latest.json lists", p)
+                mismatch = mismatch or "%s: %s" % (MISMATCH, os.path.basename(p))
+                continue
+        want = (ent["sha256"], ent["size"]) if ent is not None and ent["sha256"] else sums.get(os.path.basename(p).lower())
+        if want is not None and want[1] != s[0]:      # SEC: not the file the release's latest.json describes
+            log.warning("updates folder: %s is not offered: %d bytes, latest.json says %d", p, s[0], want[1])
+            mismatch = mismatch or "%s: %s" % (MISMATCH, os.path.basename(p))
             continue
         if kind != "pip":
             try:
@@ -971,17 +1199,32 @@ def scan_folder(folder: str, kind: str, above: str = __version__,
                 log.warning("updates folder: %s is not offered: %s", p, e)
                 unusable = unusable or "%s: %s: %s" % (UNUSABLE, os.path.basename(p), e)
                 continue
-        return {"version": v, "source": "folder", "file": os.path.basename(p), "size": s[0], "required": False,
-                "notes": None, "path": p}, "ok"
-    return None, unusable or "no complete newer file"
+        o = {"version": v, "source": "folder", "file": os.path.basename(p), "size": s[0], "required": False,
+             "notes": None, "path": p}
+        if want is not None:
+            o["sha256"] = want[0]       # fetch checks the copy against it
+        if signed:
+            o.update(signed=True, manifest=manifest, sig=(sig_text or "").strip())
+        return o, "ok"
+    return None, unusable or mismatch or "no complete newer file"
 
 
 # ------------------------------------------------------------------ online
 
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
+
+
 def latest_url() -> Tuple[str, bool]:
-    """(the latest.json URL, whether it is the test override)."""
+    """(the latest.json URL, whether it is the test override). SEC: the override is https, or plain http to this
+    computer only (the tests' stand-in) - a stray SV_UPDATES_URL never makes the app download a program over plain
+    http from another machine; anything else is ignored and GitHub is used."""
     env = os.environ.get("SV_UPDATES_URL", "").strip()
-    return (env, True) if env else (LATEST_URL, False)
+    if env:
+        u = urllib.parse.urlparse(env)
+        if u.scheme == "https" or (u.scheme == "http" and (u.hostname or "").lower() in LOOPBACK):
+            return env, True
+        log.warning("SV_UPDATES_URL is ignored: only https, or http to 127.0.0.1, is allowed (%s)", env[:200])
+    return LATEST_URL, False
 
 
 def _url_allowed(url: str) -> bool:
@@ -1038,6 +1281,8 @@ def parse_latest(data: Any, kind: str, url: str) -> Dict[str, Any]:
         raise ValueError("latest.json: missing file")
     if version_of(kind, f) is None:
         raise ValueError("latest.json: file name %s is not a %s package" % (f, kind))
+    if version_of(kind, f) != offer["version"]:          # SEC: an older file offered under a newer number
+        raise ValueError("latest.json: file %s is not version %s" % (f, offer["version"]))
     if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", sha):
         raise ValueError("latest.json: missing sha256")
     if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
@@ -1048,10 +1293,19 @@ def parse_latest(data: Any, kind: str, url: str) -> Dict[str, Any]:
 
 def check_online(kind: str, above: str = __version__) -> Tuple[Optional[Dict[str, Any]], str]:
     url, _test = latest_url()
+    sig_text = None
     try:
         with _open(url, TIMEOUT) as r:
             raw = r.read(256 * 1024)
         data = json.loads(raw.decode("utf-8"))
+        if signed_mode():               # SEC2: latest.json.sig beside it, by a key this copy carries
+            try:
+                with _open(urllib.parse.urljoin(url, update_key.SIG_NAME), TIMEOUT) as r:
+                    sig_text = r.read(4096).decode("ascii", "replace").strip()
+            except (OSError, ValueError) as e:
+                return None, "latest.json: no signature (%s)" % (str(e) or e.__class__.__name__)[:150]
+            if not update_key.verify(raw, sig_text):
+                return None, "latest.json: " + BADSIG
     except (OSError, ValueError) as e:
         if "timed out" in str(e).lower():
             return None, "timeout"
@@ -1060,6 +1314,8 @@ def check_online(kind: str, above: str = __version__) -> Tuple[Optional[Dict[str
         offer = parse_latest(data, kind, url)
     except ValueError as e:
         return None, str(e)
+    if sig_text is not None:
+        offer.update(signed=True, manifest=raw.decode("utf-8"), sig=sig_text)
     if not newer(offer["version"], above):
         return None, "no newer version"
     return offer, "ok"
@@ -1100,7 +1356,7 @@ def check(manual: bool = False) -> Dict[str, Any]:
             return {"offer": None, "why": dict(PENDING)}
         offer = _last if _last and not _last.get("skipped") else None
         why = dict(_why) if _why else {"folder": "not due", "online": "not due"}
-    return {"offer": _public(offer), "why": why}
+    return {"offer": _public(_allowed(offer)), "why": why}
 
 
 def _auto_scan() -> None:
@@ -1155,6 +1411,9 @@ def _scan(manual: bool) -> Dict[str, Any]:
         pool.shutdown(wait=False)
     log.info("updates check (%s): folder %s; online %s", "manual" if manual else "automatic", why["folder"],
              why["online"])
+    offers, dropped = _cross_check(offers)
+    if dropped:
+        why["folder"] = "%s: %s (GitHub's)" % (MISMATCH, dropped)
     best = None
     for o in offers:
         if best is None or newer(o["version"], best["version"]):
@@ -1177,6 +1436,26 @@ def _scan(manual: bool) -> Dict[str, Any]:
     return {"offer": _public(best), "why": why}
 
 
+def _cross_check(offers: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """SEC: the folder's file and the online release of the same version and name: the folder's copy must be the
+    release's (its size now, its sha256 at fetch). A different file in the folder is not offered - the release's own
+    is, online."""
+    on = next((o for o in offers if o["source"] == "online" and o.get("sha256")), None)
+    if on is None:
+        return offers, None
+    out, dropped = [], None
+    for o in offers:
+        if o["source"] == "folder" and o["version"] == on["version"] and o["file"].lower() == on["file"].lower():
+            if o["size"] != on["size"] or o.get("sha256", on["sha256"]) != on["sha256"]:
+                log.warning("updates folder: %s is not the release's file (size or sha256 differ from GitHub's "
+                            "latest.json): offered online instead", o.get("path"))
+                dropped = o["file"]
+                continue
+            o = dict(o, sha256=on["sha256"])
+        out.append(o)
+    return out, dropped
+
+
 # ------------------------------------------------------------------ fetch
 
 CHUNK = 1 << 20
@@ -1184,15 +1463,19 @@ CHUNK = 1 << 20
 
 def _copy(src: Callable[[int], bytes], dest: str, total: Optional[int], report: Callable[[float, str], None],
           phase: str, span: float = 0.95) -> Tuple[int, str]:
-    """Stream into `dest`; (bytes, sha256). report() raises when the user cancels."""
+    """Stream into `dest`; (bytes, sha256). report() raises when the user cancels. SEC: never more than `total` bytes
+    (a server or a file that keeps sending would fill the disk): one byte more is an error."""
     h = hashlib.sha256()
     n = 0
     with open(dest, "wb") as out:
         while True:
             report(span * n / total if total else 0.0, phase)
-            b = src(CHUNK)
+            b = src(CHUNK if not total else max(1, min(CHUNK, total + 1 - n)))
             if not b:
                 break
+            if total and n + len(b) > total:
+                raise UpdatesError("The file is larger than the %d bytes it was offered with: it was not kept. Check "
+                                   "for updates again." % total)
             out.write(b)
             h.update(b)
             n += len(b)
@@ -1201,14 +1484,30 @@ def _copy(src: Callable[[int], bytes], dest: str, total: Optional[int], report: 
 
 def fetchable(version: str) -> Dict[str, Any]:
     """The last check's offer when `version` is it and this install can fetch it; UpdatesError otherwise."""
+    _refuse_when_off()
     with _lock:
         o = dict(_last) if _last else None
-    if not o or o["version"] != version:
+    if not o or o["version"] != version or not newer(version, __version__):
         raise UpdatesError("Version %s is not the one the last check offered: check for updates again." % version)
+    if _allowed(o) is None:
+        raise UpdatesError("Version %s was found online, and the network is not used now (Settings ▸ Network, or "
+                           "Settings ▸ Updates): check for updates again." % version)
+    if signed_mode() and install_kind() != "pip" and not _signed_ok(o):
+        raise UpdatesError("Version %s does not carry a valid release signature, and this copy installs only signed "
+                           "releases: check for updates again." % version)
     kind = install_kind()
     if kind == "pip" or not o.get("file"):
         raise UpdatesError("This install is updated with pip: run `%s`." % pip_command())
     return o
+
+
+def _refuse_when_off() -> None:
+    """SEC: SV_NO_UPDATES (an administrator installs new versions) or a source checkout: nothing is fetched, retried or
+    run. (*Do not check* only stops looking: Try again of an update the user already chose still works.)"""
+    reason = no_updates_reason()
+    if reason:
+        raise UpdatesError("Updates are turned off for this copy of Signal Viewer (%s)." %
+                           ("SV_NO_UPDATES" if reason == "env" else "a source folder: update it with git"))
 
 
 def _pretended() -> bool:
@@ -1281,7 +1580,7 @@ def _complete_copy(o: Dict[str, Any], dest: str, report: Callable[[float, str], 
     except (OSError, TypeError):
         return False
     report(0.97, "check")
-    if o["source"] == "online":
+    if o.get("sha256"):                 # online, or a folder file with the release's checksum
         h = hashlib.sha256()
         with open(dest, "rb") as f:
             for b in iter(lambda: f.read(CHUNK), b""):
@@ -1307,6 +1606,7 @@ def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
         log.info("update %s: the copy fetched before is complete, used again (%s)", version, dest)
         with _lock:
             _fetched[version] = dest
+        _save_signed(version, o)
         _extract_fetched(version, dest, target, span, report)
         return {"version": version, "path": dest, "size": os.path.getsize(dest)}
     ok = False
@@ -1320,10 +1620,14 @@ def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
                                    "reachable and still holds the file, then try again."
                                    % (o["path"], e.strerror or e)) from None
             with f:
-                n, _sha = _copy(f.read, part, total, report, "copy", span)
+                n, sha = _copy(f.read, part, total, report, "copy", span)
             if n != total or n != o["size"]:
                 raise UpdatesError("The copy of %s is incomplete (%d of %d bytes): the file in the folder changed "
                                    "while it was copied. Try again in a minute." % (o["file"], n, o["size"]))
+            if o.get("sha256") and sha != o["sha256"]:
+                raise UpdatesError("%s in the updates folder does not match the release's checksum (sha256): it is "
+                                   "not the published file, so it was not kept and nothing was run. Ask whoever looks "
+                                   "after the folder to copy the file again from the release page." % o["file"])
         else:
             with _open(o["url"], 30.0) as r:
                 n, sha = _copy(r.read, part, o["size"], report, "download", span)
@@ -1353,6 +1657,7 @@ def fetch(version: str, report: Callable[[float, str], None]) -> Dict[str, Any]:
                     pass
     with _lock:
         _fetched[version] = dest
+    _save_signed(version, o)
     _extract_fetched(version, dest, target, span, report)
     return {"version": version, "path": dest, "size": os.path.getsize(dest)}
 
@@ -1423,6 +1728,7 @@ def option_flags(argv: List[str]) -> List[str]:
 
 
 def apply(version: str) -> Dict[str, Any]:
+    _refuse_when_off()
     kind = install_kind()
     if kind == "pip":
         raise UpdatesError("This install is updated with pip: run `%s`, then start Signal Viewer again." % pip_command())

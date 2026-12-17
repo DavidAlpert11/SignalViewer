@@ -252,7 +252,10 @@ class TableAnswer:
     by_s: Dict[tuple, Dict[str, Any]]
 
 
-def answer_table(td: TableData, tol: Dict[str, float]) -> TableAnswer:
+def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False) -> TableAnswer:
+    """partial_ok (SC: the study chose or sampled its scenarios - `next.scenarios`): a set that did not run every
+    scenario is judged over the ones it ran (said: covered of combos, the missing listed); otherwise it cannot hold
+    ("not run"), as always."""
     spec = td.spec
     df = td.df
     # the active rows: dropped scenario values left out
@@ -304,7 +307,7 @@ def answer_table(td: TableData, tol: Dict[str, float]) -> TableAnswer:
     g_s = frame.groupby("__g")["__s"].first().to_numpy()
     n = np.bincount(frame["__g"], minlength=n_g)                                  # scenarios run
     n_ok = np.bincount(frame["__g"], weights=frame["__ok"].astype(float), minlength=n_g)
-    feasible = (n == n_combo) & (n_ok == n_combo)
+    feasible = ((n_ok == n) & (n > 0)) if partial_ok else ((n == n_combo) & (n_ok == n_combo))
     if spec.aggregate == "mean":
         score = np.bincount(frame["__g"], weights=np.nan_to_num(frame["__j"].to_numpy()), minlength=n_g) / np.maximum(n, 1)
     elif spec.aggregate in ("median", "p90", "best"):                            # SX5: as Results judges the goal
@@ -340,12 +343,14 @@ def answer_table(td: TableData, tol: Dict[str, float]) -> TableAnswer:
         skey = tuple(f0[c] for c in S)
         bg = int(bg)
         runs = runs_of.loc[sid]
+        cover = {"covered": int(n[bg]), "combos": int(n_combo),
+                 "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg])[:MISSING_LISTED]] if E and n[bg] < n_combo else []}
         if feasible[bg]:
             lrow = gfirst.loc[bg] if L else None
             by_s[skey] = {"status": "pass", "score": float(sign * score[bg]),
                           "local": {c: _py(lrow["__L_" + c]) for c in L} if L and lrow is not None else None,
                           "worst": combo_rows[worst_cid[bg]] if E and agg_is_worst(spec) and worst_cid[bg] >= 0 else None,
-                          "failed": None, "runs": runs, "_rank": float(score[bg])}
+                          "failed": None, "runs": runs, "_rank": float(score[bg]), **cover}
         else:
             if bg in first_bad.index:
                 r = first_bad.loc[bg]
@@ -355,8 +360,12 @@ def answer_table(td: TableData, tol: Dict[str, float]) -> TableAnswer:
             else:
                 miss = int(np.flatnonzero(~present[bg])[0])
                 failed = {"scenario": combo_rows[miss], "constraint": "not run", "by": None}
-            by_s[skey] = {"status": "fail", "score": None, "local": None, "worst": None, "failed": failed, "runs": runs, "_rank": np.inf}
+            by_s[skey] = {"status": "fail", "score": None, "local": None, "worst": None, "failed": failed, "runs": runs, "_rank": np.inf,
+                          **cover}
     return TableAnswer(by_s)
+
+
+MISSING_LISTED = 50               # the missing scenario combinations listed per set (the count is always whole)
 
 
 def agg_is_worst(spec: studies.TableSpec) -> bool:
@@ -405,7 +414,9 @@ def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> 
     tds = load_tables(s, frames)
     S = tds[0].shared
     tol = {p.name: float(p.tolerance or 0) for p in s.shared}
-    answers = [answer_table(td, tol) for td in tds]
+    from svcore import scenarios
+    partial_ok = scenarios.settings(s).mode != "all"
+    answers = [answer_table(td, tol, partial_ok) for td in tds]
     values = list(dict.fromkeys(k for a in answers for k in a.by_s))
     try:
         values.sort()
@@ -419,11 +430,14 @@ def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> 
             r = a.by_s.get(v)
             if r is None:
                 per.append({"table": td.spec.id, "status": "not_run", "score": None, "local": None, "worst": None,
-                            "failed": {"scenario": None, "constraint": "not run", "by": None}, "runs": [], "_rank": np.inf})
+                            "failed": {"scenario": None, "constraint": "not run", "by": None}, "runs": [], "_rank": np.inf,
+                            "covered": 0, "combos": 0, "missing": []})
             else:
                 per.append({"table": td.spec.id, **r})
+        # SC: a set that misses scenarios in a table it ran - flagged (its numbers are over what it ran)
         rows.append({"values": {c: _py(x) for c, x in zip(S, v)}, "feasible": all(p["status"] == "pass" for p in per),
-                     "rank": None, "pareto": False, "score": None, "tables": per})
+                     "rank": None, "pareto": False, "score": None, "tables": per,
+                     "incomplete": any(p["status"] != "not_run" and p["covered"] < p["combos"] for p in per)})
     feas = [r for r in rows if r["feasible"]]
     if feas:
         sc = np.array([[p["_rank"] for p in r["tables"]] for r in feas], dtype=float)      # minimised
@@ -457,6 +471,7 @@ def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> 
         "mapping": mapping,
         "rows": rows,
         "counts": {"values": len(rows), "feasible": len(feas)},
+        "incomplete": sum(1 for r in rows if r["incomplete"]), "scenarioMode": scenarios.settings(s).mode,
         "seconds": round(time.perf_counter() - t0, 4),
     }
 
@@ -469,6 +484,8 @@ def to_csv_rows(result: Dict[str, Any]) -> pd.DataFrame:
         for p in r["tables"]:
             t = p["table"]
             row[f"{t}:status"] = p["status"]
+            if p.get("combos"):
+                row[f"{t}:scenarios"] = f"{p['covered']} of {p['combos']}"
             row[f"{t}:score"] = p["score"]
             for k, v in (p["local"] or {}).items():
                 row[f"{t}:{k}"] = v

@@ -215,7 +215,7 @@ conclusion – then the plots, map and 3D on one time bar. Any browser, no insta
     ```
 
 Nothing needs the internet at run time; nothing is sent unless you choose an online map background
-([what that sends](maps-and-3d.md#the-network)). [More about installing](install.md).
+([what that sends](maps-and-3d.md#the-network)). [More about installing](install.md) · [Managing versions and updates for a lab](updates.md).
 
 </div>
 

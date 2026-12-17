@@ -44,7 +44,10 @@ FRONT = os.path.join(HERE, "frontend")
 DIST = os.path.join(FRONT, "dist")
 STAMP = ".sv-source-hash"                       # in DIST: the sources run.py built it from
 UI_SOURCES = ("src", "public", "index.html", "package.json", "package-lock.json", "vite.config.ts",
-              "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json")
+              "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json",
+              # UG: the docs pages the UI bundles to show offline (GuideDialog.tsx, GUIDE_PAGES) - a changed page rebuilds
+              "../docs/GUIDE.md", "../docs/GUIDE.he.md", "../docs/updates.md", "../docs/updates.he.md",
+              "../docs/naming.md", "../docs/naming.he.md")
 
 
 def ui_source_hash(front: str = "") -> str:
@@ -237,8 +240,12 @@ def main():
     # UPl: an update that found the folder in use (another user ran it) waits in ~/.signalviewer/updates/pending.json -
     # tried again now, before anything is served: the helper starts and this process ends at once (it would hold
     # the folder). Never with files to open (they would be lost), never twice in one start.
+    from app import updates as app_updates
+    # SEC2: an update interrupted mid-swap (the computer switched off) is finished or put back first
+    if app_updates.recover_at_start(may_exit=not args.paths):
+        print("Settling an update that was interrupted; Signal Viewer starts again by itself.", flush=True)
+        return
     if not args.paths:
-        from app import updates as app_updates
         if app_updates.apply_pending_at_start():
             print("Installing the update that was waiting; Signal Viewer starts again by itself.", flush=True)
             return

@@ -12,6 +12,8 @@ export interface Toast { id: string; kind: "info" | "error"; text: string; actio
   words?: ToastWords;
   /** N5: a second button (the objects template's *Why?* beside *Undo*) */
   action2?: { label: string; run: () => void; words?: ToastWords };
+  /** RP (1.58): a third (a result's *Add to report* beside *Shift* and *Copy*) */
+  action3?: { label: string; run: () => void; words?: ToastWords };
   /** its action undoes the LAST workspace change: valid only until the next change / undo / redo */
   undoesWs?: boolean;
   /** a message that replaces the previous one of the same key (Q123: refresh after refresh) */

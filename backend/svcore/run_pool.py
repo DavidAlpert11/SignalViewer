@@ -3,8 +3,8 @@
 The pool is every parameter set the study's envelope allows: each shared parameter's values (as typed in Columns -
 `search.params[p].text`, MATLAB-style `1:1:15, 18` - else its list, else `min:step:max`), linked parameters moving
 together (value k of each - `search.params[p].link`, equal counts required), kept only where the conditions on the
-inputs hold (`search.constraints`). Each set runs in every table's scenarios (`start.scenarios`), so runs = sets x the
-scenario combinations. (Not `svcore/envelope.py`: that is one signal's Monte-Carlo envelope.)
+inputs hold (`search.constraints`). Each set runs in every table's scenarios (`start.scenarios`; `next.scenarios` may
+choose or sample them - svcore/scenarios.py), so runs = sets x the scenario combinations a set runs. (Not `svcore/envelope.py`: that is one signal's Monte-Carlo envelope.)
 
 It is never listed out: a set is a number in a mixed radix (one digit per parameter or linked group, the last
 fastest - `itertools.product`'s order), so a pool of 10^9 costs nothing until a round takes from it. A range with
@@ -321,8 +321,9 @@ def _k(v: Any) -> Any:
 
 
 def scenario_combos(s: studies.Study) -> int:
-    plan = s.start_plan() or studies.Start()
-    return sum(int(math.prod(max(1, len(v)) for v in plan.scenarios.get(t.id, {}).values())) for t in s.tables) or 1
+    """Runs one set costs over the tables, as the study's `next.scenarios` meets the scenarios (svcore/scenarios.py)."""
+    from svcore import scenarios
+    return scenarios.per_point(s)
 
 
 def of_study(s: studies.Study, texts: Optional[Dict[str, str]] = None) -> Pool:
@@ -385,7 +386,8 @@ def _summary_branches(s: studies.Study, preview: int, pick: Optional[Dict[str, A
     add = lambda k: (None if any(p.get(k) is None for _, p in parts) else sum(p[k] for _, p in parts))   # noqa: E731
     out: Dict[str, Any] = {k: add(k) for k in ("sets", "runs", "remaining", "remaining_runs", "raw") if k in parts[0][1]}
     out.update({"estimated": any(p.get("estimated") for _, p in parts), "combos": parts[0][1]["combos"],
-                "continuous": any(p["continuous"] for _, p in parts), "taken": sum(p["taken"] for _, p in parts)})
+                "continuous": any(p["continuous"] for _, p in parts), "taken": sum(p["taken"] for _, p in parts),
+                "scenarios": parts[0][1].get("scenarios")})
     seen: Dict[str, Dict[str, Any]] = {}
     opts, _ = branches.tree_columns(branches.tree(s))
     for c in sorted(opts):
@@ -410,6 +412,7 @@ def _summary(s: studies.Study, preview: int = 0, pick: Optional[Dict[str, Any]] 
         "params": [{"name": a.name, "count": a.count, "link": a.link or None,
                     **({"min": a.lo, "max": a.hi} if a.values is None else {})} for a in pool.axes],
         "taken": len(pool.taken),
+        "scenarios": _scenarios(s),
     }
     if pick:
         r = pool.pick(pick.get("how", "first"), pick.get("n"), pick.get("where", ""))
@@ -417,6 +420,16 @@ def _summary(s: studies.Study, preview: int = 0, pick: Optional[Dict[str, Any]] 
         out["pick"] = {"sets": int(len(df)), "runs": int(len(df)) * pool.combos, "checked": r["checked"], "capped": r["capped"],
                        "preview": _records(df.head(preview)) if preview else []}
     return out
+
+
+def _scenarios(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """SC: the study's scenario setting and what one set costs (the panel's Scenarios control); None when unreadable."""
+    from svcore import scenarios
+    from svcore.sweeps_common import StudyError
+    try:
+        return scenarios.describe(s)
+    except (StudyError, ValueError):
+        return None
 
 
 def _records(df: pd.DataFrame) -> List[Dict[str, Any]]:

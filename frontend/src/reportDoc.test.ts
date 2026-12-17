@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useApp, type Workspace } from "./store";
 import { reset, run } from "./test/fixtures";
-import { addToReport, appendToDoc, defaultDocText, docText, plotRef, prepareDoc, resolveRef, resolveValue, tabRef } from "./reportDoc";
+import { addToReport, appendToDoc, cursorNumbersText, defaultDocText, docText, plotRef, prepareDoc, resolveRef, resolveValue, tabRef } from "./reportDoc";
 
 const line = (sig: string) => ({ sig, color: "#3D8BFD", width: 1.5, scale: 1, offset: 0 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -149,5 +149,54 @@ describe("1.50: [[health]] and [[runs]] are the server's parts", () => {
     expect(sweepRef("gains.csv across summary")).toEqual({ name: "gains.csv", arg: "across summary" });
     expect(sweepRef("auto")).toEqual({ name: "", arg: "auto" });                       // AR 4
     expect(sweepRef("gains.csv auto")).toEqual({ name: "gains.csv", arg: "auto" });
+  });
+});
+
+describe("RP (1.58): what the screen shows reaches the report", () => {
+  beforeEach(() => {
+    reset([run("a", ["Speed", "Gear"], { tag: "A", color: "#1F6FC5" }), run("b", ["Speed"], { tag: "B", color: "#D55E00" }),
+      run("c", ["Speed"], { tag: "C", color: "#00936B" })]);
+    useApp.getState().commit((w) => {
+      w.tabs[0].name = "Drive";
+      w.tabs[0].plots = [{ id: "p1", title: "", signals: [line("a/Speed"), { ...line("b/Speed"), scale: 2, offset: 1, tOffset: 0.5 }, line("c/Speed"), { ...line("a/Gear"), state: true }] }];
+      return w;
+    });
+    useApp.setState({ hiddenRecs: [], highlightRec: {}, cursor: { on: false, dual: false, t1: null, t2: null }, ranges: {}, inspectorScope: "active" });
+  });
+
+  it("a line is named with its recording's tag; a hidden recording and a highlighted one are said under the plot", () => {
+    useApp.setState({ hiddenRecs: ["c"], highlightRec: { p1: "b" } });
+    const p = R(resolveRef(useApp.getState().ws, "Drive", "en")).plots[0];
+    expect(p.signals.map((s: { label: string }) => s.label)).toEqual(["Speed · A a.csv", "Speed · B b.csv", "Gear · A a.csv"]);
+    expect(p.caption).toBe("Not drawn: C c.csv - hidden with the eye in the app. B b.csv highlighted; the other recordings thin and grey.");
+    expect(p.signals[0].color).toBe("#9AA3AD");                      // as on the screen: the others thin grey
+    expect(p.signals[1].width).toBeGreaterThan(1.5);
+    expect(R(resolveRef(useApp.getState().ws, "Drive", "he")).plots[0].caption).toContain("הוסתר בעין");
+  });
+
+  it("the conditions shaded on the plot go to the page, named under it (only the files it draws)", () => {
+    useApp.getState().commit((w) => { w.conditions = [{ id: "c1", name: "Fast", color: "#8E5CD9", visible: true, text: "{Speed} > 30" },
+      { id: "c2", name: "Off", color: "#000", visible: false, text: "{Speed} > 1" }]; return w; });
+    useApp.setState({ condResults: { c1: { a: { intervals: [[6, 19]] }, z: { intervals: [[1, 2]] } }, c2: { a: { intervals: [[0, 30]] } } } as never });
+    const p = R(resolveRef(useApp.getState().ws, "Drive", "en")).plots[0];
+    expect(p.conds).toEqual([{ name: "Fast", color: "#8E5CD9", iv: [[6, 19]] }]);
+    expect(p.caption).toBe("Shaded: Fast.");
+  });
+
+  it("the Inspector's numbers: between the cursors as values the server computes (scale, offset, time offset as drawn)", () => {
+    useApp.setState({ cursor: { on: true, dual: true, t1: 20, t2: 5 } });
+    const md = cursorNumbersText("en")!;
+    expect(md).toContain("**Between the cursors** - Drive · Plot 1: T1 = 5 s, T2 = 20 s, ΔT = 15 s, 1/ΔT = 0.06667 Hz");
+    expect(md).toContain("| Signal | T1 | T2 | Δ | Min | Max | Mean | RMS |");
+    expect(md).toContain("| Speed · A a.csv | {{ at({a.csv:Speed}, 5) }} | {{ at({a.csv:Speed}, 20) }} |");
+    expect(md).toContain("{{ mean(({b.csv:Speed} * 2 + 1), 4.5, 19.5) }}");    // its line as drawn: scaled, shifted 0.5 s
+    expect(md).not.toContain("Gear");                                         // a state lane has no statistics
+    useApp.setState({ cursor: { on: true, dual: false, t1: 7, t2: null } });
+    expect(cursorNumbersText("he")).toContain("**בסמן** - Drive · גרף 1: T = 7 ש'");
+    useApp.setState({ cursor: { on: false, dual: false, t1: null, t2: null } });
+    expect(cursorNumbersText("en")).toMatch(/^\*\*Over the window shown\*\*/);
+    // the values resolve as report values (at() is one of them)
+    const v = R(resolveValue(useApp.getState().ws, " at({a.csv:Speed}, 5) ", [], "en"));
+    expect(v.error).toBeUndefined(); expect(v.expr).toBe("at(v0, 5)");
   });
 });

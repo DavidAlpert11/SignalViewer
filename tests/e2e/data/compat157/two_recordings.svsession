@@ -1,0 +1,185 @@
+{
+ "format": "signalviewer-session",
+ "version": 3,
+ "saved": "2026-12-17T05:52:47.693986",
+ "ws": {
+  "tabs": [
+   {
+    "id": "tmxr57k3l0",
+    "name": "",
+    "rows": 2,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmxr57k3l1",
+      "title": "",
+      "signals": [
+       {
+        "sig": "2307976b/Speed",
+        "color": "#3D8BFD",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "bf13dcb3/Speed",
+        "color": "#E5677A",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ],
+      "xSignal": null,
+      "objects": [],
+      "followObject": null,
+      "primaryObject": null,
+      "relatedObjects": [],
+      "ownTime": null
+     },
+     {
+      "id": "pmxr57l893",
+      "title": "",
+      "signals": [
+       {
+        "sig": "2307976b/RPM",
+        "color": "#3D8BFD",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "bf13dcb3/RPM",
+        "color": "#AA2200",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "2307976b/Alt",
+        "color": "#0072B2",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 1,
+    "linkX": true
+   },
+   {
+    "id": "tmxr57l8h4",
+    "name": "One each",
+    "rows": 1,
+    "cols": 2,
+    "plots": [
+     {
+      "id": "pmxr57l8h5",
+      "title": "",
+      "signals": [
+       {
+        "sig": "2307976b/Alt",
+        "color": "#009E73",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57l8h6",
+      "title": "",
+      "signals": [
+       {
+        "sig": "bf13dcb3/Alt",
+        "color": "#CC79A7",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "bf13dcb3/Roll",
+        "color": "#D55E00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 1,
+    "linkX": true
+   }
+  ],
+  "activeTab": "tmxr57l8h4"
+ },
+ "derived": [],
+ "runs": [
+  {
+   "id": "2307976b",
+   "path": "/old-pc/compat157/data/rec_a.csv",
+   "name": "rec_a.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "A",
+   "color": "#3D8BFD",
+   "relPath": "data/rec_a.csv"
+  },
+  {
+   "id": "bf13dcb3",
+   "path": "/old-pc/compat157/data/rec_b.csv",
+   "name": "rec_b.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "B",
+   "color": "#E5677A",
+   "relPath": "data/rec_b.csv"
+  }
+ ],
+ "ui": {
+  "theme": "light",
+  "lang": "en",
+  "uiScale": 1,
+  "linkRuns": false,
+  "linkEdits": false,
+  "liveAutoStop": 60,
+  "liveNewFiles": "ask",
+  "geoBase": "auto",
+  "geoBorders": true,
+  "playMode": "cursor",
+  "playSpeed": 1,
+  "windowSec": 10,
+  "timelineOpen": true
+ },
+ "transforms": {},
+ "journal": [],
+ "view": {
+  "ranges": {},
+  "cursor": {
+   "on": false,
+   "dual": false,
+   "t1": null,
+   "t2": null
+  }
+ }
+}

@@ -4,6 +4,7 @@
    they come from the results' table (Columns, Goal); the loop asks for a goal in Next runs. It is the study file's own blocks - `shared`,
    `search`, `start`, a table's roles / objective, `launcher` - edited in place, so the engine (the loop, the
    next runs) reads exactly what is shown. Pure functions on a Study: Vitest checks them. */
+import { perPointLocal } from "./scenarioChoice";
 import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
 
 type Scale = "linear" | "log" | "values";
@@ -192,8 +193,38 @@ function removeScenario(s: Study, name: string, table = firstTable(s)?.id ?? "")
   const all = { ...(s.start?.scenarios ?? {}) };
   all[table] = Object.fromEntries(Object.entries(all[table] ?? {}).filter(([k]) => k !== name));
   s.start = { ...(s.start ?? {}), scenarios: all };
+  s = dropRange(s, name, table);
   s.tables = s.tables.map((t) => (t.id === table ? { ...t, roles: Object.fromEntries(Object.entries(t.roles ?? {}).filter(([k]) => k !== name)) } : t));
   return withTemplate(s);
+}
+
+/** SC: a continuous scenario (no list of values) - typed `range lo:hi` in Columns; each proposed set runs the study's
+ *  common draws of it (`start.ranges`, svcore/scenarios.py). */
+const RANGE = /^range\s+(-?[\d.eE+-]+)\s*:\s*(-?[\d.eE+-]+)$/i;
+export const rangeOf = (text: string): [number, number] | null => {
+  const m = RANGE.exec(text.trim());
+  if (!m || !isNum(m[1]) || !isNum(m[2])) return null;
+  return [Math.min(+m[1], +m[2]), Math.max(+m[1], +m[2])];
+};
+export const ranges = (s: Study, table = firstTable(s)?.id ?? ""): Record<string, [number, number]> => s.start?.ranges?.[table] ?? {};
+
+function setRange(s: Study, name: string, r: [number, number], table = firstTable(s)?.id ?? ""): Study {
+  if (!table) return s;
+  const sc = { ...(s.start?.scenarios ?? {}) };
+  if (sc[table] && name in sc[table]) sc[table] = Object.fromEntries(Object.entries(sc[table]).filter(([k]) => k !== name));
+  s.start = { ...(s.start ?? {}), scenarios: sc, ranges: { ...(s.start?.ranges ?? {}), [table]: { ...ranges(s, table), [name]: r } } };
+  s.tables = s.tables.map((t) => (t.id === table ? { ...t, roles: { ...(t.roles ?? {}), [name]: "scenario" } } : t));
+  return withTemplate(s);
+}
+
+function dropRange(s: Study, name: string, table: string): Study {
+  if (!(name in ranges(s, table))) return s;
+  const r = Object.fromEntries(Object.entries(ranges(s, table)).filter(([k]) => k !== name));
+  const all = { ...(s.start?.ranges ?? {}) };
+  if (Object.keys(r).length) all[table] = r; else delete all[table];
+  const start: StartBlock = { ...(s.start ?? {}), ranges: all };
+  if (!Object.keys(all).length) delete start.ranges;
+  return { ...s, start };
 }
 
 export function setOutputs(s: Study, names: string[]): Study {
@@ -408,6 +439,7 @@ export function autoTemplate(s: Study): string {
   const fields = [`"run_id": "{{run_id}}"`, `"table": "{{table}}"`,
     ...paramNames(s).map((n) => `"${n}": {{${n}}}`),
     ...Object.entries(scen).map(([n, vs]) => (vs.every((v) => typeof v === "number") ? `"${n}": {{${n}}}` : `"${n}": "{{${n}}}"`)),
+    ...Object.keys(s.start?.ranges?.[t] ?? {}).filter((n) => !(n in scen)).map((n) => `"${n}": {{${n}}}`),
     // EV2: the exact file the run writes, and its folder (the launcher renders both from the study's results glob)
     `"out": "{{results_file}}"`, `"out_dir": "{{results_dir}}"`];
   return `{${fields.join(", ")}}\n`;
@@ -444,7 +476,7 @@ export function readiness(s: Study): Readiness {
   const ps = params(s);
   const counts = ps.map((p) => p.count);
   const sets = ps.length ? counts.reduce((a, b) => a * b, 1) : 0;
-  const combos = s.tables.reduce((acc, t) => acc + Object.values(s.start?.scenarios?.[t.id] ?? {}).reduce((a, v) => a * Math.max(1, v.length), 1), 0) || 1;
+  const combos = perPointLocal(s);          // SC: as the study meets the scenarios (every one, chosen, sampled, drawn)
   const fine = ps.map(fineCount);
   const full = fine.every((x): x is number => x !== null) && ps.length ? fine : null;
   const missing: Missing[] = [];
@@ -472,7 +504,7 @@ export const hasGoal = (s: Study): boolean => s.tables.some((t) => !!t.objective
  *  navigator's and the stepper's count (C7). `fromTable`: the scenarios are an open table's columns (I have results). */
 export function setupDone(s: Study, fromTable: boolean): boolean[] {
   const r = readiness(s);
-  return [params(s).length > 0 && !r.missing.includes("range"), scenarios(s).length > 0 || fromTable, !r.missing.includes("command")];
+  return [params(s).length > 0 && !r.missing.includes("range"), scenarios(s).length > 0 || Object.keys(ranges(s)).length > 0 || fromTable, !r.missing.includes("command")];
 }
 
 // ------------------------------------------------------------------ EV0c: Columns holds the definition
@@ -488,7 +520,8 @@ const envelopeText = (s: Study, p: ParamRow): string => s.search?.params?.[p.nam
 
 export function planColumns(s: Study): PlanColumn[] {
   const ps: PlanColumn[] = params(s).map((p) => ({ name: p.name, role: "param", text: envelopeText(s, p), count: fineCount(p) }));
-  const sc: PlanColumn[] = scenarios(s).map((x) => ({ name: x.name, role: "hold", text: x.values.join(", "), count: x.values.length }));
+  const sc: PlanColumn[] = [...scenarios(s).map((x) => ({ name: x.name, role: "hold" as const, text: x.values.join(", "), count: x.values.length })),
+    ...Object.entries(ranges(s)).map(([name, r]) => ({ name, role: "hold" as const, text: `range ${r[0]}:${r[1]}`, count: null }))];
   const seen = new Set([...ps, ...sc].map((c) => c.name));
   // a scenario named by the roles with no values to run yet (I have results: its values are the table's)
   const rest: PlanColumn[] = Object.entries(firstTable(s)?.roles ?? {}).filter(([n, r]) => !seen.has(n) && (r === "output" || r === "ignore" || r === "scenario"))
@@ -501,7 +534,10 @@ export const planRole = (s: Study, name: string): PlanRole | null => planColumns
 /** A column's envelope typed: a parameter's values (kept as typed, `search.params[p].text`), a scenario's values. */
 export function setEnvelope(s: Study, name: string, text: string): Study {
   const role = planRole(s, name);
-  if (role === "hold") return setScenario(s, name, { name, values: parseValues(text) });
+  if (role === "hold") {
+    const r = rangeOf(text);
+    return r ? setRange(s, name, r) : setScenario(dropRange(s, name, firstTable(s)?.id ?? ""), name, { name, values: parseValues(text) });
+  }
   if (role !== "param") return s;
   const old = params(s).find((p) => p.name === name);
   s = setParam(s, name, paramFromText(name, text.trim(), old?.count ?? DEFAULT_COUNT));
@@ -526,7 +562,7 @@ export function setPlanRole(s: Study, name: string, role: PlanRole): Study {
     s = setParam(s, "", { name, min: null, max: null, step: null, scale: "linear", values: [], count: DEFAULT_COUNT });
     return text ? setEnvelope(s, name, text) : s;
   }
-  if (role === "hold") return setScenario(s, "", { name, values: parseValues(text) });
+  if (role === "hold") return rangeOf(text) ? setRange(s, name, rangeOf(text)!) : setScenario(s, "", { name, values: parseValues(text) });
   const t = firstTable(s);
   if (t) s.tables = [{ ...t, roles: { ...(t.roles ?? {}), [name]: role } }, ...s.tables.slice(1)];
   return withTemplate(s);

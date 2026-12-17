@@ -250,6 +250,18 @@ def _evaluate_one(f: dict, ctx: Context, env: Dict[str, float]):
                     r = condition(ev(kws["when"]), run_of(node.args[0]))
                     mask = _mask_of(np.asarray(t, dtype=np.float64), r.get("intervals") or [])
                 return _aggregate(fn, t, y, t0, t1, mask)
+            if fn == "at" and node.args and _vars_in(node.args[0]):
+                # the value at a time, as the app's cursor reads it (app/routes/data.py cursor_values): interpolated,
+                # a state's / text value the one in force
+                if len(node.args) != 2 or kws:
+                    raise FieldError("at() takes a signal and a time in s: at(Roll, 12.5).")
+                (t, y), sid = series(node.args[0])
+                from svcore.decimate import hold_at, interp_at
+                tt, yy, when = np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64), _number(ev(node.args[1]))
+                v = hold_at(tt, yy, when) if (isinstance(node.args[0], ast.Name) and ctx.is_state(sid)) else interp_at(tt, yy, when)
+                if v is None or not np.isfinite(v):
+                    raise FieldError("No value at %s s (outside the signal's samples)." % format_value(when))
+                return float(v)
             if fn in CONDS:
                 if not node.args:
                     raise FieldError('Name the condition: %s("Auto").' % fn)
@@ -263,7 +275,7 @@ def _evaluate_one(f: dict, ctx: Context, env: Dict[str, float]):
                 return MATH[fn](*[ev(a) for a in node.args])
             if fn in AGGREGATES:
                 raise FieldError("%s(...) needs a signal, e.g. %s(Roll)." % (fn, fn))
-            raise FieldError("Unknown function %s(). Statistics: %s." % (fn, ", ".join(AGGREGATES)))
+            raise FieldError("Unknown function %s(). Statistics: %s, at." % (fn, ", ".join(AGGREGATES)))
         raise FieldError("This kind of expression is not allowed in a report value.")
 
     with np.errstate(all="ignore"):

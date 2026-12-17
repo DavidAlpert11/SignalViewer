@@ -375,6 +375,40 @@
      },
      "additionalProperties": true
     },
+    "scenarios": {
+     "type": "object",
+     "description": "SC (optional): how each proposed set meets the scenarios, for every way a round is proposed (svcore/scenarios.py). Absent: every scenario combination for each set, as before.",
+     "properties": {
+      "mode": {
+       "enum": [
+        "all",
+        "sample",
+        "chosen"
+       ],
+       "description": "all: every scenario combination for each set (default); sample: one combination per set, balanced over the round, deterministic; chosen: every combination of the chosen values"
+      },
+      "chosen": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "array"
+        }
+       },
+       "description": "chosen: table -> scenario column -> the values each set runs (a column not named: all its values)"
+      },
+      "draws": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "a continuous scenario (start.ranges, or a table's numeric scenario column with more than 20 values): joint draws per set, the same for every set and round (common random numbers); default 4"
+      },
+      "seed": {
+       "type": "integer",
+       "description": "the draws' and the sampling's seed (default 0)"
+      }
+     },
+     "additionalProperties": true
+    },
     "stop": {
      "type": "object",
      "description": "EV5: stop when the first holds (absent: the best unchanged for two rounds, 12 rounds at most)",
@@ -625,6 +659,21 @@
       }
      },
      "description": "table -> scenario / local column -> its values"
+    },
+    "ranges": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      }
+     },
+     "description": "SC (optional): table -> continuous scenario column (no list of values) -> [lo, hi]; each set runs next.scenarios.draws common draws of it"
     },
     "pick": {
      "type": "object",

@@ -1,5 +1,7 @@
 /* Step 5's side: which goal is answered (switch between them here too), the answer, what is
    filtered now, the runs left out, and the journal (folded). */
+import { runMissing } from "../../sweeps/missing";
+import { saveStudyDialog } from "./StudyPanel";
 import { useT } from "../../i18n";
 import { hasFilter } from "../../sweeps/filters";
 import { useSweeps, type Study } from "../../sweeps/state";
@@ -32,7 +34,9 @@ export default function ResultsSide({ study }: { study: Study }) {
             {q.conditions.length ? <div className="sw-answer-n">{a.counts.holding.toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span></div>
               : <p className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</p>}
             <div className="hint">{t("swCombosEach", { n: a.counts.combos })}</div>
-            {a.counts.complete < a.counts.sets && <div className="hint">{t("swIncomplete", { n: (a.counts.sets - a.counts.complete).toLocaleString() })}</div>}
+            {a.counts.complete < a.counts.sets && <div className="hint sw-incomplete">{t("swIncomplete", { n: (a.counts.sets - a.counts.complete).toLocaleString() })}
+              {" "}<button className="linklike sw-run-missing" title={t("scRunMissingHint")}
+                onClick={() => { void runMissing(study, t, () => saveStudyDialog(t)); }}>{t("scRunMissing")}</button></div>}
             {a.conditions.map((c, i) => <div key={i} className="hint"><bdi dir="ltr">{c.label}</bdi>: {t("swMetBy", { n: c.met })}</div>)}
           </>
         ) : <p className="hint">{t("swReading")}</p>}

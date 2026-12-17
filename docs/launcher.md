@@ -108,6 +108,25 @@ conditions on the inputs, is bred again. The same `seed` gives the same rounds. 
 parameter (a continuous range is refused, with what to change). Several systems: the shared parameters are bred, each
 child runs in every system's scenarios.
 
+*Scenarios for each proposed point* (beside the number of runs in *Next runs*; `next.scenarios` in the study file) -
+the same for every way a round is chosen (the envelope's next part, near the best, genetic, my optimizer, by hand, the
+sets sent from a table):
+
+| Choice | What runs | in the study file |
+|---|---|---|
+| **every scenario** (default) | each proposed point in every combination of the scenario values | nothing, or `{"mode": "all"}` |
+| **one per point** | each point in one combination; the combinations taken in turn so each is run about as often (the same `seed` gives the same rounds) | `{"mode": "sample", "seed": 0}` |
+| **chosen ▸** | each point in the combinations of the values ticked | `{"mode": "chosen", "chosen": {"drones": {"wind": ["5", "10"]}}}` |
+
+The card says the cost before the round is sent ("8 points × 6 scenarios = 48 runs"), and a budget of runs is also
+said as points. The scenario values come from *Columns* (the plan), or else from the table's own scenario columns.
+A **continuous scenario** (typed `range 0:15` in *Columns*, or a numeric scenario column with more than 20 values)
+gets `draws` common values (default 4, `{"draws": 6}`): the same values for every point and every round, so the points
+stay comparable. With *one per point* or *chosen*, a set is judged on the scenarios it ran. With *every scenario*, a
+set that misses some is flagged in the ranking and the Results ("3 of 6 scenarios") and *Run the missing scenarios*
+sends one round of just those runs (`study next --missing`). Old study files have no `next.scenarios` and run every
+scenario, as before. The envelope gets `scenario_mode`.
+
 *Stop when* (`next.stop`, the first that holds; the envelope used up stops it too): `max_rounds`, `max_runs` (runs
 done in all), `converge_pct` in `converge_rounds` (the best better by less than that share over that many rounds),
 `target` (the goal's value reached with every condition held), `hours`. The loop says which stopped it. No `next.stop`:

@@ -100,3 +100,10 @@
 .md-typeset .admonition, .md-typeset details { border-radius: 0.4rem; }
 /* a wider page on big screens: the long tables (validation, features) get room */
 .md-grid { max-width: 72rem; }
+
+/* UG: pages printed for a training (Managing versions and updates): a table's row stays on one page, tables use the
+   page's whole width */
+@media print {
+  .md-typeset table:not([class]) { display: table; width: 100%; }
+  .md-typeset tr { break-inside: avoid; }
+}

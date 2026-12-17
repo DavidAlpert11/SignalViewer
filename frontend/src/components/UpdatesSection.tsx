@@ -6,6 +6,7 @@ import { api, type UpdatesMode } from "../api";
 import { useT, type TKey } from "../i18n";
 import { pickPath, useApp } from "../store";
 import { cancelPending, checkUpdates, folderProblemKey, kindKey, noUpdatesKey, retryUpdate, saveUpdatesChoice, useOnlineOff, type CheckResult } from "../updates";
+import { openUpdatesGuide } from "../updates";
 
 /** The three ways and the folder (with Browse). Controlled: the parent saves (Settings at once, the question on OK). */
 export function UpdateChoices({ mode, folder, onMode, onFolder, onFolderDone, onlineOff, name }: {
@@ -66,6 +67,7 @@ export default function UpdatesSection() {
   };
   return (<>
     <h3 className="set-group-title" data-sec="updates">{t("upgGroup")}</h3>
+    <p className="hint upg-guide-link"><button className="linklike" onClick={openUpdatesGuide}>{t("upgGuideLink")}</button></p>{/* UG: docs/updates.md */}
     <div className="set-row upg-version-row"><span>{t("upgVersion")}{s && <small className="upg-kind">{t("upgKind")}: {t(kindKey(s.kind))}</small>}</span>
       <bdi className="upg-version-value" dir="ltr">{version || "…"}</bdi></div>
     {s?.noUpdates ? <p className="hint upg-no-updates">{t(noUpdatesKey(s.noUpdatesReason))}</p> : s && <>
@@ -74,6 +76,8 @@ export default function UpdatesSection() {
           onMode={(m) => { setMode(m); save({ mode: m, folder }); }} onFolder={setFolder}
           onFolderDone={(f) => { if (f !== s.settings.folder) save({ folder: f }); }} /></div>
       <p className="hint upg-folder-hint">{t("upgFolderHint")}</p>
+      {/* SEC2: whom an update is trusted by - the release signature, or the checksum and the folder */}
+      <p className={`hint upg-signature ${s.signature === "required" ? "signed" : "unsigned"}`}>{t(s.signature === "required" ? "upgSigned" : "upgUnsigned")}</p>
       {/* calm, here only - never a message at start for a folder problem */}
       {s.folderProblem && mode !== "off" && <p className="hint upg-folder-problem">{t(folderProblemKey(s.folderProblem), { when: when(s.lastCheck) })}</p>}
       {s.lastCheck ? <p className="hint upg-last-check">{t("upgLastCheck", { when: when(s.lastCheck) })}</p> : null}

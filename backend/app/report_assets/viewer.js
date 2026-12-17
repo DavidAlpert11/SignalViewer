@@ -192,6 +192,21 @@
       });
       ctx.restore();
     };
+    // RP (1.58): the conditions shown on the plot in the app (Find ▸ results, Investigate's, a gimbal lock) - shaded in
+    // their colour over the plot's height, as the app and the PDF / Word pictures shade them
+    var drawConds = function (u) {
+      var cs = spec.conds || [];
+      if (!cs.length) return;
+      var b = u.bbox, ctx = u.ctx, right = b.left + b.width; ctx.save();
+      cs.forEach(function (c) {
+        ctx.fillStyle = c.color || "#E5534B"; ctx.globalAlpha = 0.14;
+        (c.iv || []).forEach(function (iv) {
+          var xa = Math.max(u.valToPos(+iv[0], "x", true), b.left), xz = Math.min(u.valToPos(+iv[1], "x", true), right);
+          if (xz >= xa) ctx.fillRect(xa, b.top, Math.max(xz - xa, devicePixelRatio || 1), b.height);   // a moment: one pixel wide, never lost
+        });
+      });
+      ctx.restore();
+    };
     var DASH = { dash: [6, 4], dot: [1.5, 3], dashdot: [6, 3, 1.5, 3], longdash: [12, 4] };   // the app's (desired.ts)
     var series = [{}].concat(spec.signals.map(function (s, k) {
       var o = { stroke: s.color, width: s.width || 1.5, points: { show: false }, show: !self.hidden[k] && !laneOf(s), label: s.label };
@@ -238,7 +253,7 @@
           .concat(hasRight ? [Object.assign({}, axis, { scale: "y2", side: 1, size: 56, values: ticks, grid: { show: false },
             label: sideNames(true), labelSize: 16, labelFont: "bold 11px sans-serif", stroke: rightColor })] : []),
         series: series,
-        hooks: { draw: [drawLanes, drawNotes, drawStates, drawCursor], setSelect: [function (u) {
+        hooks: { draw: [drawConds, drawLanes, drawNotes, drawStates, drawCursor], setSelect: [function (u) {
           // sideways: the time (every linked plot); up / down: this plot's values; diagonal: both
           var sl = { left: u.select.left, top: u.select.top, width: u.select.width, height: u.select.height };
           u.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);

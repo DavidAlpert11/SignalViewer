@@ -116,8 +116,46 @@ def test_file_and_help_menus(pg):
     pg.wait_for_selector(".menu.ctx button:has-text('Report a problem')")     # the menu opens after a request
     # REV (owner, 2026-12-11): no update check - a link to the Releases page (not clicked: it opens the PC's browser)
     pg.wait_for_selector(".menu.ctx button:has-text('Newer versions (Releases page)')")
+    # UG: About is a dialog - the version, the kind of installation, where it is, how it looks for updates
     pg.locator(".menu.ctx button", has_text="About Signal Viewer").click()
-    pg.wait_for_selector(".toast:has-text('github.com/DavidAlpert11/SignalViewer')")
+    pg.wait_for_selector(".dialog.about:has-text('github.com/DavidAlpert11/SignalViewer')")
+    pg.locator(".dialog.about .about-app-dir code").wait_for()
+    assert pg.locator(".dialog.about .about-version").inner_text().startswith("v")
+    assert pg.locator(".dialog.about .about-kind").count() == 1 and pg.locator(".dialog.about .about-how").count() == 1
+    # its link opens the page on how updates work, in place of About
+    pg.locator(".dialog.about .about-guide").click()
+    pg.wait_for_selector(".dialog.guide-updates h2:has-text('Managing versions and updates')")
+    assert pg.locator(".dialog.about").count() == 0
+    close_dialog(pg)
+
+
+def test_updates_page_in_the_app(pg):
+    """UG: Help ▸ Updates and versions - how it works… shows docs/updates.md, in Hebrew docs/updates.he.md (bundled,
+    offline); Settings ▸ Updates links to it; closing it leaves F1 on the user guide."""
+    pg.locator(".topbar .menubar-btn", has_text="Help").click()
+    pg.locator(".menu.ctx button", has_text="Updates and versions - how it works").click()
+    pg.wait_for_selector(".dialog.guide-updates h2:has-text('Managing versions and updates')")
+    pg.locator(".dialog.guide-updates h3", has_text="When something goes wrong").wait_for()
+    body = pg.locator(".dialog.guide .guide-body")
+    assert body.locator("ol").count() >= 3 and body.locator(".guide-table").count() >= 5
+    assert "SignalViewer-Setup-X.Y.Z.exe" in body.inner_text()
+    assert "<!--" not in body.inner_text() and "description:" not in body.inner_text()
+    close_dialog(pg)
+    pg.keyboard.press("F1")                                  # the guide again, not the updates page
+    pg.wait_for_selector(".dialog.guide-guide h2:has-text('user guide')")
+    close_dialog(pg)
+    set_language(pg, "he")
+    pg.locator(".topbar .menubar-btn", has_text="עזרה").click()
+    pg.locator(".menu.ctx button", has_text="עדכונים וגרסאות").click()
+    pg.wait_for_selector(".dialog.guide-updates h2:has-text('ניהול גרסאות ועדכונים')")
+    pg.locator(".dialog.guide-updates h3", has_text="כשמשהו לא עובד").wait_for()
+    close_dialog(pg)
+    # Settings ▸ Updates: a small link to the same page
+    pg.evaluate("window.__sv.setState({ settingsOpen: true, settingsSection: 'updates' })")
+    pg.locator(".upg-guide-link button").click()
+    pg.wait_for_selector(".dialog.guide-updates h2:has-text('ניהול גרסאות ועדכונים')")
+    close_dialog(pg)
+    set_language(pg, "en")
 
 
 def test_user_guide_in_the_app(pg):

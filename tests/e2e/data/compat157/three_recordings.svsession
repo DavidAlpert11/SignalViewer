@@ -1,0 +1,224 @@
+{
+ "format": "signalviewer-session",
+ "version": 3,
+ "saved": "2026-12-17T05:52:50.908744",
+ "ws": {
+  "tabs": [
+   {
+    "id": "tmxr57muj0",
+    "name": "",
+    "rows": 2,
+    "cols": 2,
+    "plots": [
+     {
+      "id": "pmxr57muj1",
+      "title": "",
+      "signals": [
+       {
+        "sig": "93872e61/Speed",
+        "color": "#0072B2",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "4c542ede/Speed",
+        "color": "#009E73",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "fe71bbfd/Speed",
+        "color": "#CC79A7",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ],
+      "xSignal": null,
+      "objects": [],
+      "followObject": null,
+      "primaryObject": null,
+      "relatedObjects": [],
+      "ownTime": null
+     },
+     {
+      "id": "pmxr57npn3",
+      "title": "",
+      "signals": [
+       {
+        "sig": "93872e61/Alt",
+        "color": "#D55E00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "4c542ede/Alt",
+        "color": "#56B4E9",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "fe71bbfd/Alt",
+        "color": "#E69F00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "93872e61/Pitch",
+        "color": "#F0E442",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "4c542ede/Pitch",
+        "color": "#7F7F7F",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "fe71bbfd/Pitch",
+        "color": "#004C7A",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57npn4",
+      "title": "",
+      "signals": [
+       {
+        "sig": "fe71bbfd/RPM",
+        "color": "#A86F00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57npn5",
+      "title": "",
+      "signals": [
+       {
+        "sig": "93872e61/Roll",
+        "color": "#3D8BFD",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "4c542ede/Roll",
+        "color": "#E5677A",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0,
+        "lineStyle": "dashdot"
+       }
+      ]
+     }
+    ],
+    "active": 3,
+    "linkX": true
+   }
+  ],
+  "activeTab": "tmxr57muj0"
+ },
+ "derived": [],
+ "runs": [
+  {
+   "id": "93872e61",
+   "path": "/old-pc/compat157/data/rec_a.csv",
+   "name": "rec_a.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "A",
+   "color": "#3D8BFD",
+   "relPath": "data/rec_a.csv"
+  },
+  {
+   "id": "4c542ede",
+   "path": "/old-pc/compat157/data/rec_b.csv",
+   "name": "rec_b.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "B",
+   "color": "#E5677A",
+   "relPath": "data/rec_b.csv"
+  },
+  {
+   "id": "fe71bbfd",
+   "path": "/old-pc/compat157/data/rec_c.csv",
+   "name": "rec_c.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "C",
+   "color": "#2FBF9F",
+   "relPath": "data/rec_c.csv"
+  }
+ ],
+ "ui": {
+  "theme": "light",
+  "lang": "en",
+  "uiScale": 1,
+  "linkRuns": false,
+  "linkEdits": false,
+  "liveAutoStop": 60,
+  "liveNewFiles": "ask",
+  "geoBase": "auto",
+  "geoBorders": true,
+  "playMode": "cursor",
+  "playSpeed": 1,
+  "windowSec": 10,
+  "timelineOpen": true
+ },
+ "transforms": {},
+ "journal": [],
+ "view": {
+  "ranges": {},
+  "cursor": {
+   "on": false,
+   "dual": false,
+   "t1": null,
+   "t2": null
+  }
+ }
+}

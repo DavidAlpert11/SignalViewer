@@ -132,6 +132,8 @@ def build_clip_static(store, req: Dict) -> str:
                     head += '<th style="%s;color:#5a6979;font-weight:500">%s</th>' % (td, S["limits"])
                 rows = []
                 for s in pd["signals"]:
+                    if s.get("noStats"):          # a frequency response's line (report.plot_data)
+                        continue
                     st = s.get("stats") or {}
                     cells = "".join('<td style="%s">%s</td>' % (td, "" if st.get(k) is None else f"{st[k]:.6g}") for k in keys)
                     cells += '<td style="%s">%s</td>' % (td, "" if st.get("samples") is None else f"{int(st['samples']):,}")

@@ -39,6 +39,7 @@ export const HOW_TOS: HowTo[] = [
   { id: "export-data", cmd: "exportrec" },
   { id: "save-work", cmd: "savesession" },
   { id: "update", cmd: "upg-check" },
+  { id: "manage-updates", cmd: "upg-guide" },
   { id: "shortcuts", cmd: "help" },
   { id: "go-to-time", cmd: "goto-time" },
   { id: "several-ops", cmd: "sel-ops" },
@@ -56,6 +57,11 @@ export const HOW_TOS: HowTo[] = [
   { id: "copy-image", cmd: "plot-copyimg" },
   { id: "group-signals", cmd: "sel-group" },
   { id: "link-tabs", cmd: "link-tabs" },
+  { id: "every-scenario", cmd: "sw-scenarios" },
+  { id: "send-pdf", cmd: "rdpdf" },
+  { id: "report-numbers", cmd: "rdcursor" },
+  { id: "report-three", cmd: "report" },
+  { id: "report-delay", cmd: "sel-delay" },
 ];
 
 export const howKey = (h: HowTo, steps = false) => `how_${h.id}${steps ? "_s" : ""}` as TKey;

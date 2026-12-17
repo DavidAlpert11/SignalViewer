@@ -1,0 +1,55 @@
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { describe, expect, it } from "vitest";
+import { renderGuide } from "./GuideDialog";
+import { GUIDE_PAGES } from "../guidePages";
+import { translate } from "../i18n";
+
+/* UG: the docs pages the app shows offline (Help ▸ User guide, Help ▸ Updates and versions) are bundled into the UI by
+   Vite (GUIDE_PAGES: docs/*.md?raw, a lazy chunk) - so every package that carries frontend/dist carries them, in both
+   languages. Each page is there, and reads well in the app's small renderer: its lists, tables and code come out as
+   such, and nothing of the site's own (pictures, anchors, comments, front matter) shows as text. */
+
+const kids = (n: ReactNode): ReactNode[] => (isValidElement(n) ? [(n as ReactElement<{ children?: ReactNode }>).props.children] : [n]).flat(9);
+const text = (n: ReactNode): string => (typeof n === "string" || typeof n === "number" ? String(n)
+  : Array.isArray(n) ? n.map(text).join("") : isValidElement(n) ? kids(n).map(text).join("") : "");
+const types = (ns: ReactNode[]) => ns.map((n) => (isValidElement(n) ? String(n.type) : "text"));
+
+async function page(id: keyof typeof GUIDE_PAGES, lang: "en" | "he") {
+  const m = await GUIDE_PAGES[id][lang]();
+  return m.default.replace(/^---\n[\s\S]*?\n---\n/, "");
+}
+
+describe("UG: the pages inside the app", () => {
+  it("fenced code is one block, kept as typed", () => {
+    const out = renderGuide("Before.\n\n```\npip install signalviewer\n  signalviewer\n```\n\nAfter.");
+    expect(types(out)).toEqual(["p", "pre", "p"]);
+    expect(text(out[1])).toBe("pip install signalviewer\n  signalviewer");
+  });
+  for (const id of Object.keys(GUIDE_PAGES) as (keyof typeof GUIDE_PAGES)[])
+    for (const lang of ["en", "he"] as const)
+      it(`${id} (${lang}) is bundled, titled in both languages, and reads as headings, lists and tables`, async () => {
+        const md = await page(id, lang);
+        expect(md.length).toBeGreaterThan(2000);
+        expect(translate(lang, GUIDE_PAGES[id].title)).toBeTruthy();
+        const out = renderGuide(md);
+        const ts = types(out);
+        expect(ts.filter((t) => t === "h3").length).toBeGreaterThan(5);
+        expect(ts).toContain("table");
+        const all = out.map(text).join("\n");
+        expect(all).not.toMatch(/<!--|<a id=|!\[|description:/);
+      });
+
+  it("the updates page: numbered steps are lists, the sections in order", async () => {
+    const out = renderGuide(await page("updates", "en"));
+    const ts = types(out);
+    expect(ts).toContain("ol");
+    const h = out.filter((n) => isValidElement(n) && n.type === "h3").map(text);
+    const want = ["In one minute", "Which file for which computer", "Setting up once", "At every release",
+      "Online, folder only, offline", "Turning it off - and on again", "Security in plain words", "When something goes wrong",
+      "Questions trainees ask"];
+    expect(h).toEqual(want);
+    // a step's sub-list stays inside its step
+    const steps = out.find((n) => isValidElement(n) && n.type === "ol" && text(n).includes("Publish the GitHub release"));
+    expect(text(steps)).toContain("SignalViewer-Setup-X.Y.Z.exe");
+  });
+});

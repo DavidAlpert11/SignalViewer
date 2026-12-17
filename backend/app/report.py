@@ -113,6 +113,9 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
     out: dict = {"title": spec.get("title") or "", "caption": spec.get("caption") or "", "mode": mode,
            "range": rng, "log": bool(spec.get("fftLog", True)), "signals": [], "notes": spec.get("notes") or [],
            "lang": "he" if spec.get("lang") == "he" else "en"}
+    if mode == "time" and spec.get("conds"):         # RP: the conditions the app shades on the plot ({name, color, iv})
+        out["conds"] = [{"name": str(c.get("name") or ""), "color": str(c.get("color") or "#E5534B"),
+                         "iv": [[float(a), float(b)] for a, b in (c.get("iv") or [])]} for c in spec["conds"] if isinstance(c, dict)]
     if mode == "spec":
         return _spec_data(store, spec, out)
     if mode == "env":
@@ -144,7 +147,9 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
         if t_off:
             t = np.asarray(t, dtype=np.float64) + t_off
         ys = np.asarray(y, dtype=np.float64) * scale + offset if (scale != 1 or offset != 0) else y
-        sig = {"label": s.get("label") or sid.split("/", 1)[-1], "name": sid.split("/", 1)[-1], "color": s.get("color", TRACE_COLORS[0]),
+        # a part's computed series is "auto/<n>/<label>": its name is the label, never the counter (an axis said "0/Speed")
+        name = sid.split("/", 2)[-1] if sid.startswith("auto/") else sid.split("/", 1)[-1]
+        sig = {"label": s.get("label") or name, "name": name, "color": s.get("color", TRACE_COLORS[0]),
                "width": s.get("width", 1.5), "state": bool(s.get("state")), "style": s.get("style"),
                **({"styleAuto": True} if s.get("styleAuto") else {})}
         if s.get("axis") == "right" and mode == "time" and not s.get("state"):
@@ -191,6 +196,9 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
             if r.get("status") != "ok":
                 continue
             sig["x"], sig["y"] = np.asarray(r["f"], dtype=np.float64), np.asarray(r[part], dtype=np.float64)
+            # RP: no table of B's time statistics under a gain / phase / coherence (every page leaves out a line
+            # without statistics; the HTML table by noStats)
+            sig["stats"], sig["noStats"] = {}, True
             out["log"], out["logx"] = False, True
             out["yLabel"] = {"gain": "dB", "phase": "deg", "coh": "γ²"}[part]
         elif mode == "fft":
@@ -608,6 +616,8 @@ def _limit_text(s: Dict, S: Dict) -> str:
 def _stats_table(sigs: List[Dict], S: Dict) -> str:
     rows = []
     for s in sigs:
+        if s.get("noStats"):                 # a frequency response's line: its time statistics say nothing about the gain
+            continue
         st = s.get("stats") or {}
         cells = "".join(f"<td>{'' if st.get(k) is None else f'{st[k]:.6g}'}</td>" for k in ("min", "max", "mean", "rms", "std"))
         samples = "" if st.get("samples") is None else f"{int(st['samples']):,}"
@@ -1144,6 +1154,12 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
         he = pdata.get("lang") == "he"
         ax.set_xlabel(_bidi("זמן [ש']" if he else "Time [s]", he), color=th["axis"], fontsize=7)
     if mode == "time":
+        for c in pdata.get("conds") or []:                   # RP: the conditions shaded as in the app (a moment stays a line)
+            for a, b in c.get("iv") or []:
+                if b > a:
+                    ax.axvspan(a, b, color=c.get("color") or "#E5534B", alpha=0.14, linewidth=0)
+                else:
+                    ax.axvline(a, color=c.get("color") or "#E5534B", alpha=0.4, linewidth=0.8)
         for n in pdata.get("notes") or []:                   # the user's notes on time plots
             try:
                 tv = float(n.get("t"))

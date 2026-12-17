@@ -16,7 +16,7 @@ import { dictionaries, translate, type Lang, type TKey } from "./i18n";
 import { actions, activeTab, plotHasContent, setInspectorByUser, useApp, type AppState, type Plot } from "./store";
 import { pickPath } from "./store/selectors";
 import { canAddNextTo } from "./store/actions/layout";
-import { fuzzyScore, exactMatch } from "./fuzzy";
+import { fuzzyQuery, fuzzyScore, fuzzyText, type FuzzyText } from "./fuzzy";
 import { menuSub, type SubCmd } from "./menuRows";
 import { MENU_COMMANDS } from "./commandsMenus";
 export { menuSub, type SubCmd };
@@ -35,12 +35,13 @@ import { refreshAll, toggleLive } from "./live";
 import { newCollection, openTemplates, saveAsTemplate } from "./templateMenu";
 import { clearEverything, openLastWork, openSession, pickSessionForRetarget, removeRun, saveSession, startRetarget } from "./files";
 import { makeReplay } from "./replay";
-import { addToReport } from "./reportDoc";
+import { addCursorNumbersToReport, addToReport, saveReportAs } from "./reportDoc";
 import { togglePresenter } from "./presenter";
 import { plotPairsAsked } from "./whichRecordings";
 import { stripCommand } from "./stripRows";
 import { joinCommand } from "./recGroups";
-import { checkUpdates } from "./updates";
+import { checkUpdates, openUpdatesGuide } from "./updates";
+import { requestPlace } from "./sweeps/studyOpen";
 import { resetHints } from "./hints";
 import { copyForConfluence, sendToConfluence } from "./clip";
 import { isMapPlot } from "./mapObjects";
@@ -215,6 +216,12 @@ export const COMMANDS: Command[] = [
     run: () => { const tb = activeTab(st().ws); if (tb?.plots.length) addToReport(tb, tb.active ?? 0); } },
   { id: "rdtab", labelKey: "rdAddToReport", group: "report", icon: "Report", label: (tr) => `${tr("rdAddToReport")}: ${tr("tab")}`,
     run: () => { const tb = activeTab(st().ws); if (tb) addToReport(tb); } },
+  // RP (1.58): the Inspector's numbers (between the cursors / at the cursor / over the window shown) as a table of the report
+  { id: "rdcursor", labelKey: "rdAddCursor", group: "report", icon: "Report", run: () => addCursorNumbersToReport() },
+  // RP (1.58): "send what I see as a PDF" - the report saved as its own buttons save it
+  { id: "rdpdf", labelKey: "cmd_rdpdf", group: "report", icon: "Report", run: () => saveReportAs("pdf") },
+  { id: "rddocx", labelKey: "cmd_rddocx", group: "report", icon: "Report", run: () => saveReportAs("docx") },
+  { id: "rdhtml", labelKey: "cmd_rdhtml", group: "report", icon: "Report", run: () => saveReportAs("html") },
   // CP1 / CP4, UR20: one "Confluence…" entry; its four ways (copy / send, the plot / the tab) as a short second list
   { id: "confluence", labelKey: "cmd_confluence", group: "report", icon: "Copy", run: () => {}, sub: (tr) => {
     const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0];
@@ -359,6 +366,8 @@ export const COMMANDS: Command[] = [
   { id: "whatsnew", labelKey: "cmd_whatsnew", group: "hHelp", icon: "Star", everywhere: true, run: set({ capsOpen: true, capsTab: "new" }) },
   { id: "settings", labelKey: "settings", group: "hHelp", icon: "Globe", keys: "Ctrl+,", everywhere: true, run: set({ settingsOpen: true }) },
   { id: "startpage", labelKey: "startPage", group: "hHelp", run: set({ area: "recordings", startOpen: true }) },
+  // SC: the Sweeps area's Scenarios control (Next runs ▸ The next round) - from any area
+  { id: "sw-scenarios", labelKey: "cmd_sw-scenarios", group: "areaSweeps", everywhere: true, run: () => requestPlace("scenarios") },
   { id: "guide", labelKey: "menuGuide", group: "hHelp", icon: "Keyboard", keys: "F1", everywhere: true, run: set({ guideOpen: true }) },
   { id: "help", labelKey: "shortcuts", group: "hHelp", icon: "Keyboard", keys: "?", everywhere: true, run: set({ helpOpen: true }) },
   ...([1, 1.12, 1.25] as const).map((v, i): Command => ({ id: `text${i + 1}`, labelKey: "hTextSize", group: "hHelp", icon: "Globe", everywhere: true,
@@ -367,6 +376,9 @@ export const COMMANDS: Command[] = [
     label: (tr) => tr(st().presenter ? "palPresenterOff" : "palPresenterOn"), run: () => togglePresenter() },
   // W3 (UP): Help ▸ Check for updates (a skipped version is offered too; the result is said also when nothing is new)
   { id: "upg-check", labelKey: "upgPalette", group: "hHelp", icon: "Download", everywhere: true, run: () => { void checkUpdates(true); } },
+  // UG: how updates work, for a user and for whoever looks after a lab's computers (docs/updates.md in the app); About
+  { id: "upg-guide", labelKey: "upgGuideMenu", group: "hHelp", icon: "Download", everywhere: true, run: () => openUpdatesGuide() },
+  { id: "about", labelKey: "menuAbout", group: "hHelp", everywhere: true, run: set({ aboutOpen: true }) },
   { id: "tips-again", labelKey: "cmd_tips-again", group: "hHelp", everywhere: true, run: () => resetHints() },
   { id: "undo", labelKey: "undo", group: "undo", icon: "Undo", keys: "Ctrl+Z", run: () => st().undo() },
   { id: "redo", labelKey: "redo", group: "undo", icon: "Redo", keys: "Ctrl+Y", run: () => st().redo() },
@@ -517,6 +529,19 @@ const FILLER = new Set(["a", "an", "the", "of", "to", "for", "in", "on", "at", "
   "של", "את", "בין", "עם", "על", "איך", "אני", "שני", "שתי", "זה", "הזה", "הזאת", "שלי", "רוצה", "לי"]);
 /** words that say what is acted on - they rank a command that has them first, but one that lacks them still matches */
 const SOFT = new Set(["signal", "signals", "סיגנל", "סיגנלים", "אות", "אותות"]);
+/* BC2: each entry's words, lower-cased and split once - not again on every key typed (an entry is made again when its
+   words can change: Ctrl+K builds its list when it opens) */
+type Ready = { sig: FuzzyText } | { label: string; lw: string[]; mw: string[]; text: string };
+const ready = new WeakMap<Entry, Ready>();
+function readyOf(e: Entry): Ready {
+  let r = ready.get(e);
+  if (!r) {
+    if (e.signal) r = { sig: fuzzyText(`${e.label} ${e.group}`) };
+    else { const label = e.label.toLowerCase(), more = (e.more ?? "").toLowerCase(); r = { label, lw: wordsOf(label), mw: wordsOf(more), text: `${label} ${more}` }; }
+    ready.set(e, r);
+  }
+  return r;
+}
 
 export function rankEntries(items: Entry[], q: string): Entry[] {
   const query = q.trim().toLowerCase();
@@ -526,17 +551,17 @@ export function rankEntries(items: Entry[], q: string): Entry[] {
   // a small word counts when it matches and is let go when it does not - while another word is typed
   const firm = (w: string) => !FILLER.has(w) && !SOFT.has(w);
   const optional = (tok: string) => !firm(tok) && toks.some(firm);
+  const fq = fuzzyQuery(q);
   const scored: { e: Entry; tier: number; late: number; s: number; n: number }[] = [];
   items.forEach((e, n) => {
-    if (e.signal) {
-      const text = `${e.label} ${e.group}`;
-      const f = fuzzyScore(text, q);
+    const r = readyOf(e);
+    if ("sig" in r) {
+      const f = fuzzyScore(r.sig, fq);
       if (f === null) return;
-      scored.push({ e, tier: exactMatch(text, q) ? 1 : 3, late: 0, s: f, n });
+      scored.push({ e, tier: fq.every((tok) => r.sig.t.includes(tok)) ? 1 : 3, late: 0, s: f, n });     // (exactMatch)
       return;
     }
-    const label = e.label.toLowerCase(), more = (e.more ?? "").toLowerCase(), lw = wordsOf(label), mw = wordsOf(more);
-    const text = `${label} ${more}`;
+    const { label, lw, mw, text } = r;
     let s = 0, strong = true;
     for (const tok of toks) {
       const r = tokenScore(tok, lw, mw, text);

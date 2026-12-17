@@ -23,6 +23,7 @@ import { saveStudyDialog } from "./StudyPanel";
 import ConvergenceChart from "./ConvergenceChart";
 import LoopSection from "./LoopSection";
 import { ProposeSide } from "./NextRunsView";
+import ScenarioChoice from "./ScenarioChoice";
 
 let confirmedThisSession = false;                // W17: the launcher command is shown once per session
 const MISSING: Record<Missing, string> = { params: "rcMissParams", range: "rcMissRange", command: "rcMissCommand" };
@@ -165,6 +166,7 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
       <span className="card-title">{r.missing.length ? t("rcMissingTitle", { k }) : t(again ? "rcAgain" : "rcReady", { k })}</span>
       {k === 1 && r.runs > 0 && !pickOf(study) && <span className="card-meta rc-round1">{t("rcRound1", { sets: fmtInt(r.sets, lang), combos: fmtInt(r.combos, lang), runs: fmtInt(r.runs, lang) })}</span>}
       {first && !r.missing.includes("params") && !r.missing.includes("range") && <TakeFromEnvelope />}
+      <ScenarioChoice first={k === 1} />
       {r.missing.length > 0 && <span className="card-meta">{t("rcMissing", { list: missingText(t, r.missing) })}</span>}
       {first && running && p && (
         <div className="dm-strip busy" role="status">
