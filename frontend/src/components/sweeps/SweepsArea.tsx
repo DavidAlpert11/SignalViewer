@@ -72,7 +72,7 @@ import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
 import { chooseNewStudy, closePanel, startFromNothing, startFromTemplate, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
-import { onStudyRequest, requestStudy, takeStudy } from "../../sweeps/studyOpen";
+import { onPlaceRequest, onStudyRequest, placeAsked, requestStudy, takePlace, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
 import { api } from "../../api";
@@ -146,6 +146,16 @@ export default function SweepsScreen() {
     const take = () => { const r = takeStudy(); if (r) { if (r.demo) useSweeps.setState({ part: "run" }); void openStudyFile(r.path, r.demo); } };
     take();
     return onStudyRequest(take);
+  }, []);
+  // SC: Ctrl+K "Scenarios for each proposed point" - Next runs, where the control is (it takes the request there)
+  useEffect(() => {
+    const go = () => {
+      if (placeAsked() !== "scenarios") return;
+      if (useStudyPanel.getState().open) goFlow("next");
+      else { takePlace("scenarios"); notify(tNow("scNeedStudy")); }
+    };
+    go();
+    return onPlaceRequest(go);
   }, []);
   // the welcome screen's sweep card: its table
   useEffect(() => {

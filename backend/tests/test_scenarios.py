@@ -172,7 +172,7 @@ def test_a_set_that_misses_scenarios_is_flagged_and_cannot_hold(tmp_path):
     assert part["incomplete"] and not part["feasible"] and t["covered"] == 2 and t["combos"] == 6
     assert len(t["missing"]) == 4 and {"wind": 10, "case": "nominal"} in t["missing"]
     assert t["failed"]["constraint"] == "not run"
-    assert r["counts"]["incomplete"] == 1 and r["scenarioMode"] == "all"
+    assert r["incomplete"] == 1 and r["scenarioMode"] == "all"
     full = next(x for x in r["rows"] if x["values"] == {"a": 2, "b": 1})
     assert full["tables"][0]["covered"] == 6 and not full["incomplete"]
     csv = sweeps_common.to_csv_rows(r)

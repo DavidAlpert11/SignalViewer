@@ -1,5 +1,7 @@
 /* One parameter set, on the right: its parameters, why it fails (which condition, in which
    combination, by how much), and every run of it - the cells that break a condition marked. */
+import { runMissing } from "../../sweeps/missing";
+import { saveStudyDialog } from "./StudyPanel";
 import { useEffect, useState } from "react";
 import { addedToNext } from "../../sweeps/notify";
 import { inRerun as inRerunNow } from "../../sweeps/split";
@@ -53,7 +55,13 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
       {d && (
         <div className="sw-detail-body">
           <dl className="sw-params">{Object.entries(d.params).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v === null ? "–" : String(v)}</dd></div>)}</dl>
-          {d.missingCombos > 0 && <p className="sw-warn">{t("swMissingCombos", { n: d.missingCombos })}</p>}
+          {d.missingCombos > 0 && <div className="sw-warn sw-set-missing" data-missing={d.missingCombos}>
+            <p>{t("swMissingCombos", { n: d.missingCombos })}</p>
+            {!!d.missingList?.length && <p className="hint">{t("scMissingList", { list: d.missingList.map((m) => Object.entries(m).map(([k, v]) => `${k}=${v ?? "–"}`).join(", ")).join(" · ")
+              + (d.missingList.length < d.missingCombos ? " …" : "") })}</p>}
+            <button className="btn outline sm sw-run-missing-one" title={t("scRunMissingHint")}
+              onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }); }}>{t("scRunMissing")}</button>
+          </div>}
           <div className="sw-row hint">
             {share !== undefined && Number.isFinite(share) && <span title={t("swNeighboursHint")}>{t("swNeighboursHold", { p: Math.round(share * 100) })}</span>}
             {holds && tol !== undefined && Number.isFinite(tol) && <span title={t("swToleranceHint")}>· {t("swToleranceSteps", { n: tol })}</span>}

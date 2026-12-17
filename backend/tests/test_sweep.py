@@ -144,8 +144,16 @@ def test_a_missing_run_or_empty_output_cannot_hold():
     df = _grid()
     df = df.drop(index=0)                                   # set (p=1, k=0.1) misses scenario a
     df.loc[5, "risk"] = np.nan                              # and another run gave no result
-    _, a = _ans(df, conditions=[{"column": "risk", "op": "<=", "value": 100}])
+    p, a = _ans(df, conditions=[{"column": "risk", "op": "<=", "value": 100}])
     assert a["counts"]["holding"] == 4 and a["counts"]["complete"] == 5
+    # SC: the set's detail says which combinations it misses; the re-run of only what is missing writes just those
+    q = {"roles": ROLES, "conditions": [{"column": "risk", "op": "<=", "value": 100}]}
+    s0 = int(np.where(a["data"]["#complete"] == 0)[0][0])
+    d = sweep.set_rows(p, q, s0)
+    assert d["missingCombos"] == 1 and d["missingList"] == [{"scenario": "a"}]
+    full = int(np.where(a["data"]["#complete"] == 1)[0][-1])
+    assert sweep.set_rows(p, q, full)["missingList"] == []
+    assert [r["scenario"] for r in sweep.rerun_rows(p, [s0], only_missing=True)] == ["a"]
 
 
 def test_why_a_set_fails_and_rerun_list(tmp_path):

@@ -278,7 +278,9 @@ def missing_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = N
     from svcore.sweeps_common import load_tables
     out: List[Tuple[str, Dict[str, Any]]] = []
     tds = load_tables(s, frames)
-    want = None if only is None else {tuple(_key(o.get(c)) for c in tds[0].shared) for o in only}
+    raw = {shared: col for t in s.tables for col, shared in t.rename.items()}      # a table's own name for a parameter
+    want = None if only is None else {tuple(_key(o.get(c) if o.get(c) is not None else o.get(raw.get(c, c))) for c in tds[0].shared)
+                                      for o in only}
     for td in tds:
         E, S, Lc = td.scenarios, td.shared, td.local
         if not E:

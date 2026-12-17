@@ -21,6 +21,7 @@ import { copyText } from "../../errorReport";
 import { isUnsaved, loopAction, useStudyPanel } from "../../sweeps/studyStore";
 import { askClean } from "../../sweeps/askClean";
 import { saveStudyDialog } from "./StudyPanel";
+import { usePool } from "../../sweeps/pool";
 
 const DEFAULT_KINDS: SuggestKind[] = ["edge", "best", "disagree", "missing"];
 /** the run list's formats: a file name's ending, its name in the menu */
@@ -48,7 +49,13 @@ function useNext(study: Study) {
   const budget = split === "manual" ? Math.max(1, sharesSum) : budget0;
   const res = next.result;
   const [busy, setBusy] = useState(false);
-  const combos = study.answer?.counts.combos ?? 1;
+  // the runs a set costs: a study's sets run as its Scenarios choice says (SC: every scenario, chosen, sampled); a table
+  // alone's run list crosses every combination of the table
+  const tableCombos = study.answer?.counts.combos ?? 1;
+  const panel = useStudyPanel((x) => (x.open && !x.demo ? x.study : null));
+  const panelPath = useStudyPanel((x) => x.path);
+  const { pool } = usePool(panel, panelPath);
+  const combos = pool?.scenarios?.per_point ?? tableCombos;
   const onMaps = [...new Set(mapList(study).flatMap((m) => [m.x, m.y]))];
   const run = async () => {
     setBusy(true);
@@ -79,7 +86,7 @@ function useNext(study: Study) {
     const formats = (combos: boolean) => FORMATS.map(([ext, key]) => ({ label: t(key), run: () => { exportList(ext, combos); } }));
     const n = res?.suggestions.length ?? 0;
     openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent, [
-      { label: t("swNextRunList", { n: (n * combos).toLocaleString() }), run: () => {}, items: formats(true) },
+      { label: t("swNextRunList", { n: (n * tableCombos).toLocaleString() }), run: () => {}, items: formats(true) },
       { label: t("swNextSetsAlone", { n }), run: () => {}, items: formats(false) },
       { label: t("swNextCopy"), run: () => copySets() },
     ]);

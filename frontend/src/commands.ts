@@ -41,6 +41,7 @@ import { plotPairsAsked } from "./whichRecordings";
 import { stripCommand } from "./stripRows";
 import { joinCommand } from "./recGroups";
 import { checkUpdates } from "./updates";
+import { requestPlace } from "./sweeps/studyOpen";
 import { resetHints } from "./hints";
 import { copyForConfluence, sendToConfluence } from "./clip";
 import { isMapPlot } from "./mapObjects";
@@ -359,6 +360,8 @@ export const COMMANDS: Command[] = [
   { id: "whatsnew", labelKey: "cmd_whatsnew", group: "hHelp", icon: "Star", everywhere: true, run: set({ capsOpen: true, capsTab: "new" }) },
   { id: "settings", labelKey: "settings", group: "hHelp", icon: "Globe", keys: "Ctrl+,", everywhere: true, run: set({ settingsOpen: true }) },
   { id: "startpage", labelKey: "startPage", group: "hHelp", run: set({ area: "recordings", startOpen: true }) },
+  // SC: the Sweeps area's Scenarios control (Next runs ▸ The next round) - from any area
+  { id: "sw-scenarios", labelKey: "cmd_sw-scenarios", group: "areaSweeps", everywhere: true, run: () => requestPlace("scenarios") },
   { id: "guide", labelKey: "menuGuide", group: "hHelp", icon: "Keyboard", keys: "F1", everywhere: true, run: set({ guideOpen: true }) },
   { id: "help", labelKey: "shortcuts", group: "hHelp", icon: "Keyboard", keys: "?", everywhere: true, run: set({ helpOpen: true }) },
   ...([1, 1.12, 1.25] as const).map((v, i): Command => ({ id: `text${i + 1}`, labelKey: "hTextSize", group: "hHelp", icon: "Globe", everywhere: true,

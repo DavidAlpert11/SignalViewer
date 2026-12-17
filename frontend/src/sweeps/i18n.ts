@@ -1028,6 +1028,10 @@ export const swEn = {
   swAcOptOption: "Option", swAcOptPrice: "Price", swAcOptBestCell: "the best", swAcOptBestSet: "Its best set",
   swAcOptLimiting: "Limiting (margin)", swAcOptNone: "none holds", swAcOptClosest: "closest: {p}",
   swAcOptLevelHint: "What {goal} gets with each option of {c}: the grey band - from the worst to the best set that holds there; the dash - that option's best.",
+  /* SC: a set that misses scenarios */
+  scRunMissing: "Run the missing scenarios", scMissingSent: "The missing scenarios of {n} sets were sent as the next round.",
+  scMissingList: "Not run: {list}", scOfCombos: "{k} of {n} scenarios",
+  scRunMissingHint: "A study run from the app sends them as the next round; otherwise they are written as a run list (each set x only the combinations it misses).",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

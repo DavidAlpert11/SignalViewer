@@ -142,11 +142,16 @@ export default function SetsTable({ study, draft = false }: { study: Study; draf
                 {groups.length > 0 && <td className="sw-chips">{groups.map((g, k) => masks[k][i]
                   ? <span key={g.id} className="sw-chip" style={{ background: category(g.color) }} title={g.name}>{g.name}</span> : null)}</td>}
                 {show.map((c) => {
+                  const cov = cols.get("#covered");
                   const col = cols.get(c)!, val = col.values[i];
                   // the condition this set fails: its cells marked (worst, margin, passed)
                   const neg = (col.part === "margin" && val < 0) || (col.condition != null && status[i] === "fails" && failing(i).has(col.condition));
                   const text = c === "#covered" ? `${val} / ${a.counts.combos}` : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 ? "◆ ★" : "◆") : "") : c === "#neighbours" ? (!unjudged && Number.isFinite(val) ? `${Math.round(val * 100)}%` : "–")   /* CC19: no limit - nothing holds, as #holds */ : labelOf(col, val);
-                  return <td key={c} className={`${col.kind === "num" ? "num" : ""}${neg ? " bad" : ""}`}>{text}</td>;
+                  // SC: a set that missed scenarios - its goal is over the ones it ran, said ("3 of 6 scenarios")
+                  const part = col.group === "goal" && cov && cov.values[i] < a.counts.combos && Number.isFinite(val)
+                    ? t("scOfCombos", { k: cov.values[i], n: a.counts.combos }) : "";
+                  return <td key={c} className={`${col.kind === "num" ? "num" : ""}${neg ? " bad" : ""}${part ? " sw-partial" : ""}`} title={part || undefined}>
+                    {text}{part && <span className="hint sw-partial-of"> ({cov!.values[i]}/{a.counts.combos})</span>}</td>;
                 })}
               </tr>
             ))}

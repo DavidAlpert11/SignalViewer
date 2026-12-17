@@ -470,8 +470,8 @@ def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> 
                     "objective": td.spec.objective.expr, "sense": td.spec.objective.sense} for td in tds],
         "mapping": mapping,
         "rows": rows,
-        "counts": {"values": len(rows), "feasible": len(feas), "incomplete": sum(1 for r in rows if r["incomplete"])},
-        "scenarioMode": scenarios.settings(s).mode,
+        "counts": {"values": len(rows), "feasible": len(feas)},
+        "incomplete": sum(1 for r in rows if r["incomplete"]), "scenarioMode": scenarios.settings(s).mode,
         "seconds": round(time.perf_counter() - t0, 4),
     }
 
