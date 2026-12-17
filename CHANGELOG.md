@@ -65,6 +65,12 @@ rebuilding the layout.
   again reuses a file already copied.
 - **The Windows installer remembers the folder it was run from**, and the app offers that folder for updates. Every
   release carries `latest.json`, which the app's optional online check reads.
+- **Check now says what it found**: *You have the latest version* when the folder or GitHub had nothing newer, and,
+  when the folder holds something it cannot offer, that Settings ▸ Updates says why. A newer file that is still being
+  copied or is damaged is named there too (*not complete - copy it again*); *Browse…* opens in the folder already filled
+  in.
+- **The guide pages inside the app** (Help ▸ *Updates and versions*, the user guide): a link to another part of the
+  page scrolls there, and the site's heading anchors no longer show as text.
 
 ### Several recordings
 
