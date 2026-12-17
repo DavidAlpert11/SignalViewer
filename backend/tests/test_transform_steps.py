@@ -4,6 +4,7 @@ import os
 import sys
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from app.store import normalize_transform, store  # noqa: E402
@@ -82,3 +83,101 @@ def test_a_step_on_a_made_signal(tmp_path):
         for n in list(store.derived):
             store.remove_derived(n, edit=True)
         store.remove(lr.id)
+
+
+def _made_setup(tmp_path):
+    p = tmp_path / "c.csv"
+    p.write_bytes(("Time,V\n" + "".join(f"{i * 0.1:.1f},{i:.1f}\n" for i in range(20))).encode())
+    lr = store.open_file(str(p))
+    src = f"{lr.id}/V"
+    store.add_derived("affine", [src], {"gain": 2.0, "bias": 0.0}, name="twice")
+    store.add_derived("negate", ["derived/twice"], {}, name="neg")
+    store.add_derived("affine", [src], {"gain": 1.0, "bias": 5.0}, name="other")
+    return lr, src
+
+
+def _made_cleanup(lr):
+    for n in list(store.derived):
+        store.remove_derived(n, edit=True)
+    store.remove(lr.id)
+
+
+def test_a_step_that_would_read_itself_is_refused(tmp_path):
+    """IV1 review: a step on a made signal naming one made FROM it (or itself) - one clear message, a 400, never a
+    recursion."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from svcore.analysis import OpError
+    lr, _src = _made_setup(tmp_path)
+    try:
+        with pytest.raises(OpError, match="twice would depend on itself: its step uses neg, which is made from twice"):
+            store.set_transforms({"derived/twice": {"expr": "x + {neg}"}})
+        with pytest.raises(OpError, match="twice would depend on itself: its step uses twice"):
+            store.set_transforms({"derived/twice": {"expr": "x + {twice}"}})
+        assert "derived/twice" not in store.transforms
+        r = TestClient(app).post("/api/transforms", json={"specs": {"derived/twice": {"expr": "x + {neg}"}}})
+        assert r.status_code == 400 and "Use a signal that is not made from twice" in r.json()["detail"]
+        # two steps set at once that read each other
+        with pytest.raises(OpError, match="would depend on itself"):
+            store.set_transforms({"derived/twice": {"expr": "x + {other}"}, "derived/other": {"expr": "x + {twice}"}})
+        # a step on an independent one is fine
+        store.set_transforms({"derived/twice": {"expr": "x + {other}"}})
+        assert np.allclose(store.signal("derived/twice")[1], np.arange(20) * 2 + np.arange(20) + 5)
+    finally:
+        _made_cleanup(lr)
+
+
+def test_a_recipe_made_again_that_would_close_a_cycle_through_a_step_is_refused(tmp_path):
+    """The other direction: twice's step names other; other made again (Edit how it is made, a session) from twice -
+    refused, and the recipe there was stays."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from svcore.analysis import OpError
+    lr, src = _made_setup(tmp_path)
+    try:
+        store.set_transforms({"derived/twice": {"expr": "x + {other}"}})
+        with pytest.raises(OpError, match="other would depend on itself: it is made from twice, whose step uses other"):
+            store.check_recipe("other", ["derived/twice"])
+        r = TestClient(app).post("/api/derived/restore", json={"items": [{"name": "other", "op": "negate", "sources": ["derived/twice"]}]})
+        assert r.status_code == 200 and r.json()["restored"] == []
+        assert "would depend on itself" in r.json()["failed"][0]["message"]
+        assert store.derived["other"].sources == [src]                    # the old recipe kept
+        assert np.all(np.isfinite(store.signal("derived/twice")[1]))
+        # a deleted signal's name left in a step: twice cannot be read, so nothing is made from it under that name
+        store.remove_derived("other", edit=True)
+        with pytest.raises(OpError):
+            store.add_derived("negate", ["derived/twice"], {}, name="other")
+        assert "other" not in store.derived
+        # ... and so is a rename onto it (rolled back)
+        with pytest.raises(OpError, match="would depend on itself"):
+            store.rename_derived("neg", "other")
+        assert "neg" in store.derived and "other" not in store.derived
+    finally:
+        _made_cleanup(lr)
+
+
+def test_a_step_naming_a_made_signal_follows_it(tmp_path):
+    """IV1 review: the version (and the values) of a signal whose step names a made signal change with that signal's
+    data, recipe and own steps; a rename of it is followed in the step."""
+    lr, src = _made_setup(tmp_path)
+    try:
+        store.set_transforms({"derived/twice": {"expr": "x + {other}"}})
+        base = np.arange(20) * 2.0
+        v0 = store.version("derived/twice")
+        store.set_transforms({"derived/other": {"scale": 10.0}})                   # its own step
+        assert store.version("derived/twice") != v0
+        assert np.allclose(store.signal("derived/twice")[1], base + 10 * (np.arange(20) + 5))
+        v1 = store.version("derived/twice")
+        store.remove_derived("other")                                               # its recipe made again
+        store.add_derived("affine", [src], {"gain": 1.0, "bias": 7.0}, name="other")
+        assert store.version("derived/twice") != v1
+        assert np.allclose(store.signal("derived/twice")[1], base + 10 * (np.arange(20) + 7))
+        v2 = store.version("derived/twice")
+        store.set_transforms({src: {"offset": 1.0}})                               # the data under both
+        assert store.version("derived/twice") != v2
+        store.set_transforms({src: None})
+        new = store.rename_derived("other", "base")
+        assert store.transforms["derived/twice"]["expr"] == "x + {base}" and new == "base"
+        assert np.allclose(store.signal("derived/twice")[1], base + 10 * (np.arange(20) + 7))
+    finally:
+        _made_cleanup(lr)

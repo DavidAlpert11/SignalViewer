@@ -107,6 +107,12 @@ async def restore_derived(req: DerivedBatch):
     references in the layout stay valid) - e.g. when the same work is re-opened with new files."""
     ok, failed = [], []
     for it in req.items:
+        try:      # IV1: a recipe that would read itself is refused BEFORE the one there is goes
+            if it.name:
+                store.check_recipe(it.name, it.sources)
+        except OpError as e:
+            failed.append({"name": it.name, "message": str(e)})
+            continue
         if it.name and it.name in store.derived:
             store.remove_derived(it.name)
         try:

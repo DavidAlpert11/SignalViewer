@@ -38,7 +38,7 @@ from app.filecheck import (LoadError, SUPPORTED_EXTS, TEXT_EXTS, _can_csv, _csv_
 from svcore.transforms import REF, apply_transform, normalize_transform, ref_run, transform_refs  # noqa: F401
 from app.livewatch import SETTLE_MAX, SETTLE_QUIET, TIME_SLACK, UPLOAD_DIR, LiveWatcher, _stat, run_format  # noqa: F401
 from app import userreaders
-from svcore.analysis import HOLD_OPS, NAN_OPS, SAMPLING_OPS, DerivedDef, compute, is_discrete
+from svcore.analysis import HOLD_OPS, NAN_OPS, SAMPLING_OPS, DerivedDef, OpError, compute, is_discrete
 from svcore.memcache import CACHE as MEMCACHE, own_bytes
 import json
 import re
@@ -808,6 +808,9 @@ class Store:
     def set_transforms(self, specs: Dict[str, Optional[dict]]) -> Dict[str, Optional[dict]]:
         """Set (or clear, with None) transforms; validates every one first. Returns the previous ones."""
         clean = {}
+        new = {sid: normalize_transform(spec) for sid, spec in specs.items()}
+        for sid in new:                               # IV1: a step that would make a signal read itself
+            self._refuse_cycle(sid, specs=new)
         for sid, spec in specs.items():
             run_id, _, name = sid.partition("/")
             if run_id == DERIVED_ID:                  # IV1: a made signal's edit, on top of its recipe
@@ -854,8 +857,63 @@ class Store:
         """Q90: the data versions of the OTHER files an edit reads - part of its cache key, so a
         reload of such a file (live mode) recomputes it."""
         own = sig_id.partition("/")[0]
-        rids = sorted({r for r in (ref_run(tk) for tk in transform_refs(spec)) if r and r != own})
-        return tuple(self._raw_version(f"{r}/") for r in rids)
+        refs = [self._ref_id(sig_id, tk) for tk in transform_refs(spec)]
+        rids = sorted({r.partition("/")[0] for r in refs} - {own, DERIVED_ID})
+        # IV1: a made signal named in a step - its own version (its recipe, its sources, its steps); the edited
+        # signal's own file is in the base version already
+        made = tuple(self.version(r) for r in sorted(r for r in refs if r.startswith(DERIVED_ID + "/")))
+        return tuple(self._raw_version(f"{r}/") for r in rids) + made
+
+    @staticmethod
+    def _ref_id(sig_id: str, token: str) -> str:
+        """The signal id a step's {Name} / {@<run id>:Name} names - {Name}: of the edited signal's own file."""
+        rid = ref_run(token)
+        return f"{rid}/{token[token.index(':') + 1:]}" if rid else f"{sig_id.partition('/')[0]}/{token}"
+
+    def _reads(self, sig_id: str, specs: Optional[Dict[str, Optional[dict]]] = None,
+               recipes: Optional[Dict[str, List[str]]] = None) -> List[Tuple[str, str]]:
+        """IV1: what a signal is read from, as (id, "made" | "step") - a made signal's recipe sources and the signals
+        a step on top of any signal names. `specs` / `recipes`: steps and recipes about to be set, in place of the
+        ones there are."""
+        run_id, _, name = sig_id.partition("/")
+        out: List[Tuple[str, str]] = []
+        if run_id == DERIVED_ID:
+            d = self.derived.get(name)
+            src = (recipes or {}).get(name, d.sources if d else [])
+            out += [(x, "made") for x in src]
+        spec = specs[sig_id] if specs is not None and sig_id in specs else self.transforms.get(sig_id)
+        out += [(self._ref_id(sig_id, tk), "step") for tk in transform_refs(spec)]
+        return out
+
+    def _refuse_cycle(self, sig_id: str, specs: Optional[Dict[str, Optional[dict]]] = None,
+                      recipes: Optional[Dict[str, List[str]]] = None) -> None:
+        """IV1: the one check that a signal would not be read from itself - through recipes (a made signal of a made
+        signal) and through steps that name other signals, both. OpError (a 400) saying the way round."""
+        path: List[Tuple[str, str]] = []
+        seen: Set[str] = set()
+
+        def walk(at: str) -> bool:
+            for nxt, kind in self._reads(at, specs, recipes):
+                path.append((nxt, kind))
+                if nxt == sig_id:
+                    return True
+                if nxt not in seen:
+                    seen.add(nxt)
+                    if walk(nxt):
+                        return True
+                path.pop()
+            return False
+        if not walk(sig_id):
+            return
+        label = lambda x: x.partition("/")[2] if x.startswith(DERIVED_ID + "/") else self.short_name(x)  # noqa: E731
+        me = label(sig_id)
+        words = []
+        for i, (nxt, kind) in enumerate(path):
+            if i == 0:
+                words.append(f"its step uses {label(nxt)}" if kind == "step" else f"it is made from {label(nxt)}")
+            else:
+                words.append(f"whose step uses {label(nxt)}" if kind == "step" else f"which is made from {label(nxt)}")
+        raise OpError(f"{me} would depend on itself: {', '.join(words)}. Use a signal that is not made from {me}.")
 
     def _base_version(self, sig_id: str):
         """What an edit of `sig_id` is applied to: the file's data, or (IV1) a made signal's recipe and its sources."""
@@ -954,6 +1012,7 @@ class Store:
             self._naming.add(final)
         try:
             d.name = final
+            self.check_recipe(final, d.sources)   # IV1: a step or recipe left naming this name must not lead back
             self._refresh_derived(d)       # compute now so errors surface immediately
             with self._lock:
                 self.derived[final] = d
@@ -998,6 +1057,7 @@ class Store:
             if new in self.derived:
                 raise ValueError(f"A signal named \"{new}\" already exists - choose another name.")
             items = list(self.derived.items())
+            before = ([(d, d.name, list(d.sources), d.params) for _n, d in items], dict(self.transforms))   # IV1: to roll back
             self.derived.clear()
             for name, d in items:
                 if name == old:
@@ -1010,7 +1070,30 @@ class Store:
                 if isinstance(text, str) and "{" + old + "}" in text:
                     d.params = {**d.params, "text": text.replace("{" + old + "}", "{" + new + "}")}
                 self.derived[name] = d
+            # IV1: a step that names it ({old} on a made signal, {@derived:old} anywhere) follows it too
+            for sid, spec in list(self.transforms.items()):
+                expr = str(spec.get("expr") or "")
+                hits = {tk for tk in transform_refs(spec) if self._ref_id(sid, tk) == f"{DERIVED_ID}/{old}"}
+                for tk in hits:
+                    expr = expr.replace("{" + tk + "}", "{" + tk[:len(tk) - len(old)] + new + "}")
+                if hits:
+                    self.transforms[sid] = {**spec, "expr": expr}
+        try:                    # a reference left by a deleted signal of that name would now reach it again
+            self._refuse_cycle(f"{DERIVED_ID}/{new}")
+        except OpError:
+            with self._lock:
+                self.derived.clear()
+                for d, nm, src, prm in before[0]:
+                    d.name, d.sources, d.params = nm, src, prm
+                    self.derived[nm] = d
+                self.transforms.clear()
+                self.transforms.update(before[1])
+            raise
         return new
+
+    def check_recipe(self, name: str, sources: List[str]) -> None:
+        """IV1: a recipe about to be made (or made again) under `name` would not read itself (OpError)."""
+        self._refuse_cycle(f"{DERIVED_ID}/{name}", recipes={name: list(sources)})
 
     def invalidate_derived(self, op: Optional[str] = None) -> List[str]:
         """F34: recompute these derived signals on their next read (op None = all) - for the
