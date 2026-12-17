@@ -35,7 +35,7 @@ import { refreshAll, toggleLive } from "./live";
 import { newCollection, openTemplates, saveAsTemplate } from "./templateMenu";
 import { clearEverything, openLastWork, openSession, pickSessionForRetarget, removeRun, saveSession, startRetarget } from "./files";
 import { makeReplay } from "./replay";
-import { addToReport } from "./reportDoc";
+import { addCursorNumbersToReport, addToReport, saveReportAs } from "./reportDoc";
 import { togglePresenter } from "./presenter";
 import { plotPairsAsked } from "./whichRecordings";
 import { stripCommand } from "./stripRows";
@@ -215,6 +215,12 @@ export const COMMANDS: Command[] = [
     run: () => { const tb = activeTab(st().ws); if (tb?.plots.length) addToReport(tb, tb.active ?? 0); } },
   { id: "rdtab", labelKey: "rdAddToReport", group: "report", icon: "Report", label: (tr) => `${tr("rdAddToReport")}: ${tr("tab")}`,
     run: () => { const tb = activeTab(st().ws); if (tb) addToReport(tb); } },
+  // RP (1.58): the Inspector's numbers (between the cursors / at the cursor / over the window shown) as a table of the report
+  { id: "rdcursor", labelKey: "rdAddCursor", group: "report", icon: "Report", run: () => addCursorNumbersToReport() },
+  // RP (1.58): "send what I see as a PDF" - the report saved as its own buttons save it
+  { id: "rdpdf", labelKey: "cmd_rdpdf", group: "report", icon: "Report", run: () => saveReportAs("pdf") },
+  { id: "rddocx", labelKey: "cmd_rddocx", group: "report", icon: "Report", run: () => saveReportAs("docx") },
+  { id: "rdhtml", labelKey: "cmd_rdhtml", group: "report", icon: "Report", run: () => saveReportAs("html") },
   // CP1 / CP4, UR20: one "Confluence…" entry; its four ways (copy / send, the plot / the tab) as a short second list
   { id: "confluence", labelKey: "cmd_confluence", group: "report", icon: "Copy", run: () => {}, sub: (tr) => {
     const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0];

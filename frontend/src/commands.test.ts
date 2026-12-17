@@ -173,6 +173,7 @@ const NOT_COMMANDS: Record<string, string> = {
   mrfEditMade: "an action of fxActions.ts - fxMenuItems gives it its command (fx-made)",
   ancLagShift: "a button on the Delay result's message (sel-delay)",
   ancLagCopy: "a button on the Delay result's message (sel-delay)",
+  rdAddResult: "a button on the Delay result's message (sel-delay): its sentence into the report",
 };
 
 // the sources, read as text (Vite's glob: no Node types in the app's TypeScript)

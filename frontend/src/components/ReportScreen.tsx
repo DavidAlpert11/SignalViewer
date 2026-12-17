@@ -16,7 +16,7 @@ import { refFor, wordAt } from "../formulaRefs";
 import { fuzzySort } from "../fuzzy";
 import { duplicateLines, indentLines, moveLines, newHistory, pastedFromPowerPoint, record, redo, toggleComment, undo, type History, type Snap } from "../editText";
 import { sendReportToConfluence } from "../clip";
-import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, sweepForReport, tabRef } from "../reportDoc";
+import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, reportSaver, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
 import { fileBase, readyInsert, readyReports } from "../reportReady";
@@ -39,7 +39,7 @@ export async function markdownToLatex(md: string, lang: "en" | "he", title: stri
   if (body) out = out.slice(out.indexOf("\\begin{document}") + "\\begin{document}".length, out.lastIndexOf("\\end{document}")).trim();
   return out;
 }
-const FUNCS = [...DOC_STATS, "stretches", "holds"];
+const FUNCS = [...DOC_STATS, "at", "stretches", "holds"];
 
 /** Commit the text (one undo step per pause in typing, or when the editor is left). */
 function commitText(text: string) {
@@ -305,6 +305,10 @@ export default function ReportScreen() {
       st.toast({ kind: "error", text: String((e as Error).message) });
     } finally { setBusy(null); }
   };
+  // RP (1.58): Ctrl+K's "Save the report as PDF / Word / HTML" runs this screen's own save (reportDoc.reportSaver)
+  const makeRef = useRef(make);
+  makeRef.current = make;
+  useEffect(() => { reportSaver.make = (f) => { void makeRef.current(latex && f === "pdf" ? "texpdf" : f); }; return () => { reportSaver.make = undefined; }; }, [latex]);
   // TB2: the whole report to a Confluence page (the page its .html file is, every plot live)
   const toConfluence = async () => {
     commitText(text);

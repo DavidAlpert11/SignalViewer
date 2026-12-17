@@ -9,11 +9,12 @@
    computes every value on all the data (backend/svcore/docfields.py) and draws the page / PDF / Word
    (backend/app/reportdoc.py). What cannot be found is said in place, never left out without a word. */
 import { dropPrompts, stripMdComments } from "./editText";
-import { actions, activeTab, clone, colorLines, gridCells, DEFAULT_LINE_WIDTH, nameColour, signalName, styledSignal, useApp, type PlotSignal, type ReportMeta, type Tab, type Workspace } from "./store";
+import { actions, activeTab, clone, colorLines, gridCells, DEFAULT_LINE_WIDTH, nameColour, onTimeAxis, rangeKey, shownPlot, signalName, styledSignal, useApp, type Plot, type PlotSignal, type ReportMeta, type Tab, type Workspace } from "./store";
+import { labelsOf } from "./values";
 import { lineLook, setpointsIn } from "./desired";
 import { translate, type TKey } from "./i18n";
-import { pagePlot, pagePlots, plotSpec } from "./plotSpec";
-import { resolveFormula } from "./formulaRefs";
+import { pageLabel, pagePlot, pagePlots, plotSpec } from "./plotSpec";
+import { refFor, resolveFormula } from "./formulaRefs";
 import { processSection } from "./reportProcess";
 import { investigationSections } from "./investigation";
 import { replayInfo } from "./replay";
@@ -24,7 +25,7 @@ type Lang = "en" | "he";
 const REPORT_DEFAULT: ReportMeta = { title: "", intro: "", summary: "", lang: "he", theme: "light", scope: "tab" };
 /** the statistics a value can take, and the other functions of a value (svcore/docfields.py) */
 export const DOC_STATS = ["max", "min", "mean", "rms", "std", "range", "first", "final", "samples", "duration", "tmax", "tmin", "absmax", "integral"] as const;
-const DOC_FUNCS = [...DOC_STATS, "stretches", "holds", "abs", "sqrt", "round", "floor", "ceil", "log10", "log", "exp"];
+const DOC_FUNCS = [...DOC_STATS, "at", "stretches", "holds", "abs", "sqrt", "round", "floor", "ceil", "log10", "log", "exp"];
 export const SPECIALS = ["notes", "findings", "investigation", "process", "verdict"] as const;
 /** RE2: the ready-made parts - each finds what it needs in the open files by the signals' names and writes its
  *  sentence, tables and plots on the server (backend/app/reportparts.py). `[[tracking]]`, `[[tracking roll | tol 2]]`. */
@@ -202,7 +203,7 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
   const chosen = pi === null ? pagePlots(tab).filter((x) => x.include && !x.p.excludeFromReport) : [{ p: tab.plots[pi], pi, ...pagePlot(tab.plots[pi]) }];
   if (pi !== null && !chosen[0].include) return { kind: "error", error: `${chosen[0].p.title || plotLabel.replace("{n}", String(pi + 1))}: ${t(chosen[0].why!)}`, src: raw };
   if (!chosen.length) return { kind: "error", error: t("rdEmptyTab", { name }), src: raw };
-  const plots = chosen.map(({ p, pi: i }) => ({ ...plotSpec(tab!, p, i, plotLabel), ...(range !== undefined ? { range } : {}) }));
+  const plots = chosen.map(({ p, pi: i }) => ({ ...plotSpec(tab!, p, i, plotLabel, false, lang), ...(range !== undefined ? { range } : {}) }));
   // RP5 (owner, 2026-12-10: "the plots as in the tab itself, 2 by 2 or 2 by 3"): a whole tab keeps its grid
   // LY4: a plot that spans cells takes them on the page too (its row, column and spans, per cell)
   const gc = gridCells(tab).cells;
@@ -387,4 +388,70 @@ export function addToReport(tab: Tab, pi?: number) {
   const ref = `[[${pi === undefined ? tabRef(st.ws, tab) : plotRef(st.ws, tab, pi)}]]`;
   st.commit((w) => appendToDoc(w, st.lang, ref));
   st.toast({ kind: "info", text: translate(st.lang, "rdAdded", { ref }), action: { label: translate(st.lang, "report"), run: () => actions.openReport() } });
+}
+
+/** A piece of text at the end of the report (a result said in words: a delay, …), said with a way to the report. */
+export function addTextToReport(piece: string) {
+  const st = useApp.getState();
+  st.commit((w) => appendToDoc(w, st.lang, piece));
+  st.toast({ kind: "info", text: translate(st.lang, "rdAddedText"), action: { label: translate(st.lang, "report"), run: () => actions.openReport() } });
+}
+
+/** RP (1.58): the Inspector's numbers as a table of the report - between the two cursors (each line's value at T1 and
+ *  T2, Δ, min, max, mean, RMS; ΔT and 1/ΔT in its heading), at the one cursor (the values), or over the window shown
+ *  (no cursor). Written as {{ }} values - computed on every sample when the report is made, the same numbers as the
+ *  Inspector's (the cursor's reading: at(); a line's scale / offset and time offset as drawn) and still right when
+ *  the report is made again on another recording. Null when the plots in the Inspector's scope have no line. */
+export function cursorNumbersText(lang: Lang): string | null {
+  const st = useApp.getState();
+  const tab = activeTab(st.ws);
+  if (!tab) return null;
+  const tr = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
+  const plots = (st.inspectorScope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1)).filter((p) => p.signals.length && onTimeAxis(p));
+  const runs = st.runs, c = st.cursor;
+  const lines = plots.flatMap((p) => shownPlot(p, runs, st.hiddenRecs).signals.filter((s) => !s.state && !labelsOf(runs, s.sig)).map((s) => ({ p, s })));
+  if (!lines.length) return null;
+  const n = (v: number) => String(+v.toPrecision(7));
+  const dual = c.on && c.dual && c.t1 !== null && c.t2 !== null;
+  const one = c.on && !dual && c.t1 !== null;
+  const a = dual ? Math.min(c.t1!, c.t2!) : one ? c.t1! : null, b = dual ? Math.max(c.t1!, c.t2!) : null;
+  const plotName = (p: Plot) => p.title || tr("plotTitle", { n: tab.plots.indexOf(p) + 1 });
+  const where = `${tab.name || `${tr("tab")} ${st.ws.tabs.indexOf(tab) + 1}`} · ${plots.map(plotName).join(", ")}`;
+  const cell = (x: string) => x.replace(/\|/g, "/");
+  const rows = lines.map(({ p, s }) => {
+    let ref = refFor(runs, s.sig);
+    if (s.scale !== 1 || s.offset) ref = `(${ref} * ${n(s.scale)} + ${n(s.offset)})`;
+    const off = s.tOffset ?? 0;
+    const win = (x: number, y: number) => `${ref}, ${n(x - off)}, ${n(y - off)}`;
+    const range = dual ? win(a!, b!) : (() => { const r = st.ranges[rangeKey(tab, p)]; return r ? win(r[0], r[1]) : ref; })();
+    const name = cell(s.label || pageLabel(runs, s.sig)) + (plots.length > 1 ? ` (${cell(plotName(p))})` : "");
+    if (one) return `| ${name} | {{ at(${ref}, ${n(a! - off)}) }} |`;
+    const stats = ["min", "max", "mean", "rms"].map((f) => `{{ ${f}(${range}) }}`).join(" | ");
+    if (!dual) return `| ${name} | ${stats} |`;
+    const v1 = `at(${ref}, ${n(a! - off)})`, v2 = `at(${ref}, ${n(b! - off)})`;
+    return `| ${name} | {{ ${v1} }} | {{ ${v2} }} | {{ ${v2} - ${v1} }} | ${stats} |`;
+  });
+  const head = one ? [tr("rdColSignal"), "T"] : [tr("rdColSignal"), ...(dual ? ["T1", "T2", "Δ"] : []), tr("rdColMin"), tr("rdColMax"), tr("rdColMean"), "RMS"];
+  const title = dual ? tr("rdCursorBetween", { where, t1: n(a!), t2: n(b!), dt: n(b! - a!), f: String(+(1 / (b! - a!)).toPrecision(4)) })
+    : one ? tr("rdCursorAt", { where, t: n(a!) }) : tr("rdCursorShown", { where });
+  return `${title}\n\n| ${head.join(" | ")} |\n|${head.map(() => "---").join("|")}|\n${rows.join("\n")}`;
+}
+
+/** The Inspector's numbers to the report (its button and Ctrl+K). */
+export function addCursorNumbersToReport() {
+  const st = useApp.getState();
+  const text = cursorNumbersText(metaOf(st.ws, st.lang).lang);
+  if (!text) { st.toast({ kind: "error", text: translate(st.lang, "rdCursorNoLines") }); return; }
+  st.commit((w) => appendToDoc(w, st.lang, text));
+  st.toast({ kind: "info", text: translate(st.lang, "rdAddedNumbers"), action: { label: translate(st.lang, "report"), run: () => actions.openReport() } });
+}
+
+/** RP (1.58): the open Report screen's save (it registers itself), for Ctrl+K's "Save the report as PDF / Word / HTML":
+ *  the report is opened, then saved as its own button saves it (the problems asked about, the file picker, the job). */
+export const reportSaver: { make?: (format: "html" | "pdf" | "docx") => void } = {};
+export function saveReportAs(format: "html" | "pdf" | "docx") {
+  actions.openReport();
+  let n = 0;
+  const go = () => { if (reportSaver.make) reportSaver.make(format); else if (n++ < 50) window.setTimeout(go, 100); };
+  go();
 }

@@ -5,7 +5,8 @@ import { api } from "./api";
 import { copyText } from "./errorReport";
 import { fmtNum, translate } from "./i18n";
 import { actions, activeTab, signalName, useApp, type MenuItem } from "./store";
-import { exportRange } from "./plotSpec";
+import { exportRange, pageLabel } from "./plotSpec";
+import { addTextToReport, metaOf } from "./reportDoc";
 import { editInPlace } from "./transforms";
 
 type Key = Parameters<typeof translate>[1];
@@ -42,8 +43,25 @@ export async function delayAndCorrelation(a: string, b: string, plotId?: string)
   const canShift = lag !== 0 && !b.startsWith("derived/");
   st.toast({ kind: "info", text, ms: 12000,
     ...(canShift ? { action: { label: tr("ancLagShift", { b: nb }), run: () => { editInPlace([b], { dt: -lag }).catch(fail); } } } : {}),
-    action2: { label: tr("ancLagCopy"), run: () => { void copyText(text); } } });
+    action2: { label: tr("ancLagCopy"), run: () => { void copyText(text); } },
+    action3: { label: tr("rdAddResult"), run: () => addTextToReport(delaySentence(a, b, r, span)) } });
   return r;
+}
+
+/** RP (1.58): the delay said in the report's language, the lines named as its legends name them (the recording's tag
+ *  and name with two or more open) and the span it was judged over - a sentence of the report's text. */
+export function delaySentence(a: string, b: string, r: { lag?: number; r?: number; resolution?: number; weak?: boolean; ambiguous?: boolean },
+  span: [number, number] | null): string {
+  const st = useApp.getState();
+  const L = metaOf(st.ws, st.lang).lang;
+  const tr = (k: Key, p?: Record<string, string | number>) => translate(L, k, p);
+  const na = pageLabel(st.runs, a), nb = pageLabel(st.runs, b), lag = r.lag ?? 0, rr = fmtNum(r.r ?? 0, L, 2);
+  let text = Math.abs(lag) < (r.resolution ?? 0) / 2 || lag === 0 ? tr("ancLagSame", { a: na, b: nb, r: rr })
+    : tr(lag > 0 ? "ancLagFollows" : "ancLagLeads", { a: na, b: nb, s: fmtNum(Math.abs(lag), L, 3), r: rr });
+  if (span) text += ` - ${tr("rdDelaySpan", { a: fmtNum(span[0], L, 4), b: fmtNum(span[1], L, 4) })}`;
+  if (r.weak) text += ` · ${tr("ancLagWeak")}`;
+  if (r.ambiguous) text += ` · ${tr("ancLagAmbiguous")}`;
+  return `${text}.`;
 }
 
 /** C5: a new tab with the frequency response A -> B: gain (dB), phase (deg) and coherence against log frequency -

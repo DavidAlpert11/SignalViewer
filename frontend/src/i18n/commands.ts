@@ -492,4 +492,15 @@ export const en = {
   "kw_vec-across": "across perpendicular component", "hp_vec-across": "The part of A perpendicular to B.",
   "kw_vec-proj": "project projection vector", "hp_vec-proj": "A projected on B as a vector.",
   "kw_vec-compare": "compare attitudes quaternion error angle", "hp_vec-compare": "Error angle, rotation vector and Euler differences in a new tab.",
+  // RP (1.58): the report's own commands and How do I… answers
+  cmd_rdpdf: "Save the report as PDF", cmd_rddocx: "Save the report as Word", cmd_rdhtml: "Save the report as HTML",
+  kw_rdcursor: "report add numbers values cursors span between statistics rms mean min max table inspector",
+  hp_rdcursor: "The Inspector's numbers - between the cursors, at the cursor or over the window shown - as a table of the report.",
+  kw_rdpdf: "report pdf save export send print document what i see", hp_rdpdf: "Save the report as a PDF file.",
+  kw_rddocx: "report word docx save export send document", hp_rddocx: "Save the report as a Word file.",
+  kw_rdhtml: "report html page save export send offline interactive", hp_rdhtml: "Save the report as an HTML page that works offline.",
+  "how_send-pdf": "Send what I see as a PDF", "how_send-pdf_s": "The plot's ⋯ ▸ Save / export / share ▸ Add to report (or the tab's), then Report (top row) ▸ PDF, Word… ▸ PDF - or Ctrl+K ▸ Save the report as PDF. A picture of one plot alone: the plot's ⋯ ▸ Copy image.",
+  "how_report-numbers": "Add the numbers between the cursors to the report", "how_report-numbers_s": "Turn on two cursors (the stage bar), then the Inspector's report button beside Copy: a table of each line's values at T1 and T2, Δ, min, max, mean and RMS, with ΔT and 1/ΔT - computed again on every sample when the report is made.",
+  "how_report-three": "Make a report for three recordings", "how_report-three_s": "Open the three files, then Report ▸ Ready reports ▸ Comparison of the files (or the parts [[differences]], [[overview]], [[summary]]): each recording keeps its colour and tag (A, B, C) in every plot and table. A template applied to each one: Templates ▸ On which recordings? ▸ a tab for each.",
+  "how_report-delay": "Put a delay (B follows A by…) in the report", "how_report-delay_s": "Select the two lines (Ctrl+click), right-click ▸ Delay and correlation, then Add to report on its message: the sentence, with the span it was judged over.",
 };
