@@ -154,7 +154,7 @@ export const en = {
   wn_158_22: "The signal list: Group these, Read as states or values, and Operations ▾ under the ticked rows.",
   wn_158_23: "Menus have headings and a dozen rows at most; a greyed row says how to make it work.",
   wn_158_24: "Signal Viewer finds a newer version by itself - in the lab's folder or online - and updates itself on every kind of install; if anything fails, the old version is put back.",
-  wn_158_32: "Help ▸ Updates and versions - how it works: one page on looking after a lab's computers (which file goes where, the updates folder, every release, turning updates off), offline and in Hebrew too; Help ▸ About shows the version, where it is installed and how it looks for updates.",
+  wn_158_33: "Help ▸ Updates and versions - how it works: one page on looking after a lab's computers (which file goes where, the updates folder, every release, turning updates off), offline and in Hebrew too; Help ▸ About shows the version, where it is installed and how it looks for updates.",
   wn_158_25: "Two or more recordings in a plot: each recording keeps its colour and each signal its line style. Highlight one recording thins the rest.",
   wn_158_26: "Files of one flight are joined where you look: Ctrl+click them, then right-click These are one recording. Joined recordings are tagged A, B, C, each in its own colour.",
   wn_158_27: "Quick operations: two selected signals give A − B, A + B, A × B or A ÷ B in one click; three or more give Sum, Mean, Magnitude; the same signal from several recordings gives their differences.",
