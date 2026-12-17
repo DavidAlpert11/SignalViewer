@@ -123,7 +123,9 @@ export const defKey = (ids: string[], nameOf: (id: string) => string = (id) => i
   ids.map((id) => bare(nameOf(id).slice(nameOf(id).indexOf("/") + 1))).sort().join("|");
 
 /** "Acc", else "A" / "B": a set's name for the results. */
-export const setName = (s: VecSet, fallback: string) => s.stem.replace(/^\*/, "").replace(/[\s/.]+/g, "_").replace(/^_+|_+$/g, "") || fallback;
+// UAT2: a matrix's stem keeps the letter of its entries ("q_dcm.R" of R11…R33) - "q_dcm", not "q_dcm_R", names what is made of it
+export const setName = (s: VecSet, fallback: string) => (s.kind === "dcm" ? s.stem.replace(/(?<=.)[._\s]?[RrCcMm]$/, "") : s.stem)
+  .replace(/^\*/, "").replace(/[\s/.]+/g, "_").replace(/^_+|_+$/g, "") || fallback;
 
 /** The attitude spec of a set for the "vector" op (params att / qlast / rev, with `suffix` "" or "_b"). */
 export function attSpec(s: VecSet, suffix = ""): Record<string, unknown> {

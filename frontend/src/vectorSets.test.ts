@@ -53,3 +53,14 @@ describe("ANC: vectors and attitudes from the names", () => {
     expect(defKey(["a/q[1]", "a/q[0]"])).toBe(defKey(["b/q[0]", "b/q[1]"]));
   });
 });
+
+import { setName, type VecSet } from "./vectorSets";
+describe("UAT2: set names", () => {
+  it("a matrix's name leaves out the letter of its entries", () => {
+    const set = (kind: string, stem: string) => ({ kind, stem }) as unknown as VecSet;
+    expect(setName(set("dcm", "q_dcm.R"), "v")).toBe("q_dcm");
+    expect(setName(set("dcm", "C_bn"), "v")).toBe("C_bn");
+    expect(setName(set("dcm", "R"), "v")).toBe("R");
+    expect(setName(set("quat", "ATT.Q"), "v")).toBe("ATT_Q");
+  });
+});
