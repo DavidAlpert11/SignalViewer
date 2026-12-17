@@ -117,6 +117,8 @@ The app looks for a newer version by itself, offers it, and installs it when you
 (e.g. your lab's network share, where the new release's file is simply copied) and, only if you choose it,
 **online** on GitHub. Nothing is copied, downloaded or installed until you choose *Update now*.
 
+![A newer version offered in the notice (Update now, Later, Skip this version) beside Settings ▸ Updates](images/73_updates.png)
+
 ### The first-start question
 
 The first start of a version that has updates asks once: **How should Signal Viewer look for new versions?**

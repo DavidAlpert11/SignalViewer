@@ -26,6 +26,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import urllib.request
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -87,6 +88,10 @@ def reset(app):
     for r in runs:
         if r.get("format") != "derived":
             urllib.request.urlopen(urllib.request.Request(f"{app.url}/api/runs/{r['id']}", method="DELETE"))
+        else:                                      # signals an earlier scene made (the hero's Δ Roll) are not this one's
+            for s in r.get("signals", []):
+                urllib.request.urlopen(urllib.request.Request(
+                    f"{app.url}/api/derived/{urllib.parse.quote(s['id'].split('/', 1)[1])}", method="DELETE"))
     for name in ("autosave.json", "ui_settings.json", "sweep_autosave.json", "recent.json"):   # settings too (1.8: kept in the app folder) -
         try:                                             # the Hebrew scene must not leave the next ones in Hebrew
             os.remove(os.path.join(app.home, ".signalviewer", name))
@@ -954,9 +959,12 @@ def img_47_what_changed_film(b, app):
     pg.locator(".plot.active .plot-body").first.click(button="right", position={"x": 300, "y": 80})   # CC4: right-click
     item = pg.locator(".menu.ctx button", has_text="What changed?").first
     btn = item.bounding_box()
-    pg.mouse.move(btn["x"] + btn["width"] / 2, btn["y"] + btn["height"] / 2); pg.wait_for_timeout(300)
-    frame(pg, d, frames); frame(pg, d, frames)                    # the question, under the pointer
-    item.click()
+    if btn and 0 <= btn["y"] and btn["y"] + btn["height"] <= H:
+        pg.mouse.move(btn["x"] + btn["width"] / 2, btn["y"] + btn["height"] / 2); pg.wait_for_timeout(300)
+        frame(pg, d, frames); frame(pg, d, frames)                # the question, under the pointer
+        item.click()
+    else:                                                         # (1.58: the plot's menu is taller than the window and
+        item.evaluate("e => e.click()")                           # opens above it - DS2 reorders the menus)
     pg.wait_for_selector(".wc-section", timeout=60000); pg.wait_for_timeout(2000)
     pg.mouse.move(W - 5, H - 5); pg.wait_for_timeout(300)
     frame(pg, d, frames)
@@ -1462,10 +1470,10 @@ def img_64_chain_report(b, app):
     pg.wait_for_selector(".rd-parts .rd-cat-chain", timeout=60000)
     pg.locator(".rd-ready .rd-lib-item", has_text="End to end").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain table]]')", timeout=30000)
-    pg.wait_for_function("(window.__sv.state().reportPreviewHtml || '').includes('Which part has errors or limitations')", timeout=180000)
+    pg.wait_for_function("(window.__sv.state().reportPreviewHtml || '').includes('Which part is off or limited')", timeout=180000)
     pg.click(".rd-head .seg button:nth-child(3)")          # Preview: the page at the screen's width
     pg.wait_for_timeout(2500)
-    _preview_to(pg, "Which part has errors or limitations")
+    _preview_to(pg, "Which part is off or limited")
     shot(pg, "64_chain_report"); ctx.close()
 
 
@@ -1563,6 +1571,254 @@ def img_63_imu_track(b, app):
     pg.wait_for_function("!window.__svGlobe || window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=180000)
     pg.wait_for_timeout(int(os.environ.get("SV_SAT_WAIT", "15000")))
     shot(pg, "63_imu_track"); ctx.close()
+
+
+# ----------------------------------------------------------------------------- 1.58.0 (PIC): what the round changed on screen
+def img_71_join_files(b, app):
+    """RG (GUIDE "One flight in several files"): two simulations of five files each (examples/gnc_split - the 6-DOF,
+    the sensors, the navigation, the guidance, the control) opened as a user does; the offer taken (Join): two
+    recordings, each one tag and one colour, its files folded under it - and one recording's plots draw from four of
+    its files at once (truth, baro, navigation and the guidance's command in one plot)."""
+    ctx, pg = page(b, app)
+    files = [f"{s}_{p}.csv" for s in ("nominal", "faults") for p in ("6dof", "sensors", "nav", "guidance", "control")]
+    pg.keyboard.press("Control+o")
+    pg.wait_for_function("document.querySelector('.crumbs input') && document.querySelector('.crumbs input').value !== ''")
+    pg.fill(".crumbs input", app.path("gnc_split")); pg.press(".crumbs input", "Enter"); pg.wait_for_timeout(500)
+    for i, n in enumerate(files):
+        pg.locator(".dialog .dialog-body .fs-row", has_text=n).first.click(modifiers=["Control"] if i else [])
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length >= 10", timeout=60000)
+    toast = pg.locator(".toast", has_text="look like one recording")
+    toast.wait_for(timeout=40000)
+    toast.locator("button", has_text="Join").first.click()
+    pg.wait_for_function("window.__sv.state().runs.filter(r => r.format === 'group').length === 2", timeout=30000)
+    pg.wait_for_timeout(1000)
+    layout(pg, 3, 1)
+    gid = S(pg, "s.runs.find(r => r.format === 'group' && r.name === 'nominal').id")
+    search = pg.locator("input[aria-label='Search signals']").first
+    for k, names in ((1, ["6dof.alt", "baro.alt", "ins.alt", "gdn.alt_cmd"]), (2, ["ctrl.roll_cmd", "6dof.att.roll"]),
+                     (3, ["gdn.speed_cmd", "airspeed.ias"])):
+        select_plot(pg, k)                                         # the signals ticked in the list, Plot the N selected
+        ids = [f"{gid}/{n}" for n in names]
+        pg.evaluate("ids => window.__sv.setState({ listSel: ids, listSelUsed: false })", ids)
+        search.fill(names[0]); pg.wait_for_timeout(400)            # (a closed group's rows are not on screen)
+        pg.locator(".sig-wrap:has(.sig-pick:checked) .sig").first.click(button="right")
+        pg.locator(".menu.ctx button", has_text=f"Plot the {len(ids)} selected").first.click()
+        pg.wait_for_function(f"window.__sv.state().ws.tabs[0].plots[{k - 1}].signals.length === {len(ids)}")
+        pg.evaluate("window.__sv.setState({ listSel: [] })")
+    search.fill(""); pg.wait_for_timeout(500)
+    pg.locator(".rg-parts.closed").first.click()                  # the joined recording's files listed under it
+    pg.wait_for_selector(".run-head.rg-part")
+    for _ in range(60):                                            # ... each folded, and the signals' groups folded
+        open_row = pg.locator(".run-head.rg-part:not(.closed), .grp-head:not(.closed):not(.rg-parts)")
+        if not open_row.count():
+            break
+        open_row.first.click(); pg.wait_for_timeout(150)
+    pg.evaluate("""() => { let e = document.querySelector('.run-head'); while (e && e.scrollHeight <= e.clientHeight + 2) e = e.parentElement;
+                           if (e) e.scrollTop = 0; }""")              # the list from its top
+    pg.wait_for_function("window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=60000)
+    pg.wait_for_timeout(1500)
+    shot(pg, "71_join_files"); ctx.close()
+
+
+def img_72_highlight_recording(b, app):
+    """MR3: two recordings in one plot - coloured by recording, a line style per signal (top); below, the same lines
+    with *Highlight one recording* on B: B in its colour and wider, A thin and grey."""
+    ctx, pg = page(b, app); open_api(pg, app, "run_012.csv", "run_013.csv")
+    pg.evaluate("window.__sv.setState({ linkRuns: false })")
+    layout(pg, 2, 1)
+    for k in (1, 2):
+        select_plot(pg, k)
+        for n in ("Speed", "Throttle"):
+            for r in (0, 1):
+                sig(pg, n, r).click(); pg.wait_for_timeout(120)
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.every(p => p.signals.length === 4)")
+    pg.locator(".plot").nth(1).locator(".plot-more").click()
+    pg.locator(".menu.ctx button", has_text="Highlight one recording").hover()
+    pg.locator(".menu.ctx button", has_text="B · ").first.click()
+    pg.wait_for_function("Object.keys(window.__sv.state().highlightRec).length === 1")
+    cursors(pg, 18, 34)
+    pg.wait_for_timeout(800)
+    shot(pg, "72_highlight_recording"); ctx.close()
+
+
+def img_73_updates(b, app):
+    """UP3 / UP4: an installed copy (the test-only env of tests/e2e/test_updates.py: nothing leaves the machine) with a
+    newer Setup in its updates folder - the notice (Update now / Later / Skip this version) and Settings ▸ Updates,
+    opened from the version in the top row."""
+    home = tempfile.mkdtemp(prefix="sv-media-upd-")
+    folder = os.path.join(home, "lab-share", "SignalViewer", "updates")       # (a network share's folder, here)
+    os.makedirs(folder)
+    ver = json.loads(urllib.request.urlopen(app.url + "/api/diagnostics").read())["version"]
+    major, minor, _ = (int(x) for x in ver.split(".")[:3])
+    new = f"{major}.{minor + 1}.0"                                     # the next version, as the share would hold it
+    with open(os.path.join(folder, f"SignalViewer-Setup-{new}.exe"), "wb") as f:
+        f.write(b"MZ" + b"\0" * 4096)
+    os.makedirs(os.path.join(home, ".signalviewer"))
+    with open(os.path.join(home, ".signalviewer", "ui_settings.json"), "w") as f:
+        json.dump({"updatesMode": "folder", "updatesFolder": folder, "updatesAsked": True}, f)
+    port = free_port()
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SV_UPDATES", "SV_NO_UPDATES", "SV_OFFLINE"))}
+    env.update(HOME=home, USERPROFILE=home, SV_UPDATES_KIND="windows-x64-installer", SV_UPDATES_DIR=folder,
+               SV_UPDATES_SETTLE="0", SV_UPDATES_NO_APPLY="1", SV_UPDATES_DELAY="0")
+    proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "run.py"), "--port", str(port), "--no-open"],
+                            cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(240):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}", timeout=1)
+                break
+            except Exception:
+                time.sleep(0.5)
+        ctx = b.new_context(viewport={"width": W, "height": H}, color_scheme="dark")
+        pg = ctx.new_page()
+        pg.goto(f"http://127.0.0.1:{port}")
+        pg.wait_for_selector(".app")
+        pg.locator(f".upg-notice[data-version='{new}']").wait_for(timeout=30000)
+        pg.locator(".topbar .app-version").click()
+        pg.locator(".dialog.settings .upg-check-now").click()
+        pg.wait_for_selector(f".dialog.settings .upg-check-result:has-text('{new}')", timeout=15000)
+        # the section at the top, the folder's end in sight
+        pg.evaluate("""() => {
+            document.querySelector(".dialog.settings [data-sec='updates']").scrollIntoView({ block: 'start' });
+            document.querySelectorAll('.dialog.settings input[type=text], .dialog.settings input:not([type])').forEach(
+                (e) => { if (e.value.includes('updates')) e.scrollLeft = e.scrollWidth; });
+        }""")
+        pg.wait_for_timeout(800)
+        pg.add_style_tag(content=SHOT_HIDE)
+        pg.mouse.move(W - 5, H - 5)
+        pg.wait_for_timeout(300)
+        path = os.path.join(IMAGES, "73_updates.png")             # (not shot(): the notice is a toast-like part of the picture)
+        pg.screenshot(path=path)
+        print("image", os.path.relpath(path, ROOT))
+        ctx.close()
+    finally:
+        proc.terminate()
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def _two_chips(pg, app):
+    open_api(pg, app, "run_012.csv")
+    select_plot(pg, 1); sig(pg, "Speed").click(); pg.wait_for_timeout(150); sig(pg, "Throttle").click()
+    chips = pg.locator(".plot").first.locator(".chip")
+    chips.nth(1).wait_for()
+    return chips
+
+
+def img_74_selection_bar(b, app):
+    """DS1: two lines selected (Ctrl+click their chips) - the plot bar shows "2 lines selected · Speed − RPM ·
+    Operations ▾ · ×", its Operations menu open (the same items as the right-click). Shows a menu (DS2 may change it)."""
+    ctx, pg = page(b, app); chips = _two_chips(pg, app)
+    cursors(pg, 18, 34)
+    chips.nth(0).click(); chips.nth(1).click(modifiers=["Control"])
+    pg.locator(".stage-sel").wait_for()
+    no_toasts(pg)
+    pg.evaluate("window.__sv.setState({ inspectorOpen: false })")    # the plot wide; the bar is the picture
+    pg.wait_for_timeout(300)
+    pg.locator(".stage-sel .stage-sel-ops").click()
+    pg.locator(".menu.ctx").first.wait_for()
+    pg.wait_for_timeout(400)
+    pg.add_style_tag(content=SHOT_HIDE)
+    path = os.path.join(IMAGES, "74_selection_bar.png")           # the mouse stays: moving it may close a submenu
+    pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
+    ctx.close()
+
+
+def _anc_file(path):
+    """tests/e2e/test_fx_quick_ops.py's attitude data - the attitude as Euler angles (ATT, deg) and as a quaternion
+    (XKQ.Q1..Q4, scalar first as ArduPilot logs it) - with an error in the Euler angles (a slow drift and a bias, as a
+    second estimator would have), so the comparison has something to show."""
+    import numpy as np
+    t = np.arange(0, 60, 0.02)
+    roll, pitch, yaw = 20 * np.sin(0.5 * t), 10 * np.sin(0.3 * t + 1), 60 * np.sin(0.05 * t)
+    r, p, y = (np.radians(v) / 2 for v in (roll, pitch, yaw))
+    cr, sr, cp, sp, cy, sy = np.cos(r), np.sin(r), np.cos(p), np.sin(p), np.cos(y), np.sin(y)
+    q = (cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy, cr * cp * sy - sr * sp * cy)
+    rng = np.random.default_rng(3)
+    err = lambda a, f, ph: a * np.sin(f * t + ph) + 0.04 * rng.normal(size=len(t))   # noqa: E731
+    cols = {"Time": t, "ATT.Roll": roll + 0.8 + err(1.2, 0.11, 0), "ATT.Pitch": pitch + err(0.9, 0.07, 1),
+            "ATT.Yaw": yaw + 0.03 * t + err(0.6, 0.05, 2), "XKQ.Q1": q[0], "XKQ.Q2": q[1], "XKQ.Q3": q[2], "XKQ.Q4": q[3]}
+    with open(path, "wb") as f:
+        f.write((",".join(cols) + "\n" + "".join(",".join(f"{c[i]:.6f}" for c in cols.values()) + "\n" for i in range(len(t)))).encode())
+
+
+def _frf_file(path):
+    """A rate loop: the command (broadband noise) and the rate that follows it - second order, 6 Hz, damping 0.35,
+    10 ms late, a little sensor noise."""
+    import numpy as np
+    from scipy import signal as sps
+    fs = 200.0
+    t = np.arange(0, 120, 1 / fs)
+    rng = np.random.default_rng(5)
+    u = sps.lfilter(*sps.butter(4, 60 / (fs / 2)), rng.normal(size=len(t)))
+    wn, z = 2 * np.pi * 6.0, 0.35
+    num, den = sps.bilinear([wn ** 2], [1, 2 * z * wn, wn ** 2], fs)
+    yv = np.roll(sps.lfilter(num, den, u), int(0.01 * fs)) + 0.001 * rng.normal(size=len(t))
+    with open(path, "wb") as f:
+        f.write(("Time,RateCmd,Rate\n" + "".join(f"{t[i]:.4f},{u[i]:.5f},{yv[i]:.5f}\n" for i in range(len(t)))).encode())
+
+
+def _pick_and_menu(pg, app, run, names):
+    """Signals selected in the file list (their ticks), right-click on the first: its menu."""
+    rid = S(pg, f"s.runs.find(r => r.name === {json.dumps(run)}).id")
+    pg.evaluate("ids => window.__sv.setState({ listSel: ids, listSelUsed: false })", [f"{rid}/{n}" for n in names])
+    pg.locator(".sig-wrap:has(.sig-pick:checked) .sig").first.click(button="right")
+    pg.locator(".menu.ctx").first.wait_for()
+
+
+def img_75_compare_attitudes(b, app):
+    """ANC: a quaternion (XKQ) and Euler angles (ATT) selected together -> Compare attitudes: the error angle, the
+    rotation vector, the Euler differences and both Euler sets, in a new tab."""
+    _anc_file(app.path("attitudes.csv"))
+    ctx, pg = page(b, app); open_api(pg, app, "attitudes.csv")
+    _pick_and_menu(pg, app, "attitudes.csv", ["XKQ.Q1", "XKQ.Q2", "XKQ.Q3", "XKQ.Q4", "ATT.Roll", "ATT.Pitch", "ATT.Yaw"])
+    pg.locator(".menu.ctx button", has_text="Compare attitudes").first.click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.length === 2 && window.__sv.state().ws.tabs.find(t => t.id === "
+                         "window.__sv.state().ws.activeTab).plots.length === 5", timeout=30000)
+    pg.evaluate("window.__sv.setState({ listSel: [] })")
+    pg.wait_for_timeout(2500)
+    shot(pg, "75_compare_attitudes"); ctx.close()
+
+
+def img_76_frequency_response(b, app):
+    """ANC: two signals -> Frequency response RateCmd → Rate: gain (dB), phase (deg) and coherence on log frequency."""
+    _frf_file(app.path("rate_loop.csv"))
+    ctx, pg = page(b, app); open_api(pg, app, "rate_loop.csv")
+    _pick_and_menu(pg, app, "rate_loop.csv", ["RateCmd", "Rate"])
+    pg.locator(".menu.ctx button", has_text="Frequency response").first.click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.length === 2", timeout=20000)
+    pg.wait_for_function("document.querySelectorAll('.frf-canvas[data-frf=ok]').length === 3", timeout=30000)
+    pg.evaluate("window.__sv.setState({ listSel: [] })")
+    pg.wait_for_timeout(1200)
+    shot(pg, "76_frequency_response"); ctx.close()
+
+
+def img_77_ctrl_k_commands(b, app):
+    """DS1: Ctrl+K finds what you want to do - "difference" with nothing selected yet: the commands first, greyed
+    with what they need (select two signals), then the signals."""
+    ctx, pg = page(b, app); _two_chips(pg, app)
+    pg.evaluate("window.__sv.setState({ inspectorOpen: false })")
+    no_toasts(pg)
+    pg.wait_for_function("window.__sv.state().heLoaded === true", timeout=20000)
+    pg.keyboard.press("Control+k")
+    pg.fill(".palette-input", "difference")
+    pg.wait_for_function("document.querySelectorAll('.pal-item').length > 0")
+    pg.wait_for_timeout(500)
+    pg.add_style_tag(content=SHOT_HIDE)
+    path = os.path.join(IMAGES, "77_ctrl_k_commands.png")
+    pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
+    ctx.close()
+
+
+def img_78_how_do_i(b, app):
+    """DS1: Help ▸ How do I…? - about thirty tasks step by step, each with *Do it*."""
+    ctx, pg = page(b, app); open_api(pg, app, "run_012.csv")
+    pg.locator(".topbar .menubar-btn", has_text="Help").click()
+    pg.locator(".menu.ctx button[data-cmd='howto']").click()
+    pg.locator(".dialog.caps .caps-tab-how[aria-selected=true]").wait_for()
+    pg.wait_for_function("document.querySelectorAll('.dialog.caps .how-item').length >= 30")
+    pg.wait_for_timeout(500)
+    shot(pg, "78_how_do_i"); ctx.close()
 
 
 SCENES = [(n, f) for n, f in sorted(globals().items()) if n.startswith("img_")]
