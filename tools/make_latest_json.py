@@ -7,11 +7,16 @@ written by hand.
 
 Writes <folder>/latest.json. Fails (exit 1) when a package of the four kinds is missing: a release without one would
 offer nothing to that kind of install.
+
+A required update (offered without Later / Skip, online and from the folder's copy of latest.json): --required, or -
+what build.yml's release job does - --changelog CHANGELOG.md: the version's section (## X.Y.Z) has a line that starts
+with "Required update" (bold or not). The owner writes that line before he tags; nothing else marks a release required.
 """
 import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from typing import Dict, Optional
 
@@ -47,20 +52,34 @@ def latest(folder: str, version: str, notes: Optional[str] = None, required: boo
     return {"version": version, "required": required, "notes": notes, "packages": packages}
 
 
+def required_in_changelog(path: str, version: str) -> bool:
+    """FINB: the version's CHANGELOG section says "Required update" at the start of a line."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return False
+    m = re.search(r"^## +v?%s\b.*?$(.*?)(?=^## |\Z)" % re.escape(version), text, re.M | re.S)
+    return bool(m and re.search(r"^[ \t>*_-]*required update\b", m.group(1), re.M | re.I))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("folder", help="the folder with the release's files (latest.json is written there)")
     ap.add_argument("--version", required=True, help="X.Y.Z (the tag without its v)")
     ap.add_argument("--notes", default=None, help="the release page (What's new)")
     ap.add_argument("--required", action="store_true", help="an update the app offers without Later / Skip")
+    ap.add_argument("--changelog", default=None, help="CHANGELOG.md: required when the version's section has a line "
+                    "starting with 'Required update' (build.yml's release job)")
     ap.add_argument("--partial", action="store_true", help="only the packages that are there (build.yml's update test)")
     a = ap.parse_args(argv)
-    doc = latest(a.folder, a.version, a.notes, a.required, a.partial)
+    required = a.required or bool(a.changelog and required_in_changelog(a.changelog, a.version))
+    doc = latest(a.folder, a.version, a.notes, required, a.partial)
     out = os.path.join(a.folder, "latest.json")
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=2)
         f.write("\n")
-    print(f"{out}: version {a.version}, " + ", ".join(f"{k} {p['size']} bytes" for k, p in doc["packages"].items()))
+    print(f"{out}: version {a.version}{' (REQUIRED)' if required else ''}, " + ", ".join(f"{k} {p['size']} bytes" for k, p in doc["packages"].items()))
     return 0
 
 

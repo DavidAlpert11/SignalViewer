@@ -1125,6 +1125,19 @@ def _folder_signed(folder: str, names: List[str]) -> Tuple[Optional[str], Option
     return read("latest.json", 256 * 1024), read(update_key.SIG_NAME, 4096)
 
 
+def _folder_text(folder: str, names: List[str]) -> Optional[str]:
+    return _folder_signed(folder, names)[0]
+
+
+def _manifest_required(manifest: Optional[str], version: str) -> bool:
+    """latest.json (its text) is of `version` and says `"required": true`."""
+    try:
+        d = json.loads(manifest or "")
+    except ValueError:
+        return False
+    return isinstance(d, dict) and str(d.get("version") or "").strip().lstrip("v") == version and d.get("required") is True
+
+
 def scan_folder(folder: str, kind: str, above: str = __version__,
                 settle: Optional[float] = None) -> Tuple[Optional[Dict[str, Any]], str]:
     """The highest complete package newer than `above` in the folder: (offer, why)."""
@@ -1199,7 +1212,10 @@ def scan_folder(folder: str, kind: str, above: str = __version__,
                 log.warning("updates folder: %s is not offered: %s", p, e)
                 unusable = unusable or "%s: %s: %s" % (UNUSABLE, os.path.basename(p), e)
                 continue
-        o = {"version": v, "source": "folder", "file": os.path.basename(p), "size": s[0], "required": False,
+        # FINB: a required version from the folder too - only from a latest.json this copy trusts for this very file
+        # (signed, or - no key built in - one that lists the file with its size; its sha256 is checked at fetch)
+        req = want is not None and _manifest_required(manifest if signed else _folder_text(folder, names), v)
+        o = {"version": v, "source": "folder", "file": os.path.basename(p), "size": s[0], "required": req,
              "notes": None, "path": p}
         if want is not None:
             o["sha256"] = want[0]       # fetch checks the copy against it
