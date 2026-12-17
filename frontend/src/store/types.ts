@@ -57,6 +57,8 @@ export interface PickerRequest {
   type?: number;
   /** open: the folder listed can be chosen too (*Choose this folder* beside Open) */
   folderToo?: boolean;
+  /** the folder to start in (e.g. the one already typed beside Browse…) - before the last one used */
+  startIn?: string;
   resolve: (path: string | null) => void;
 }
 /** A dashed line computed but not kept (Create signals > Preview). */

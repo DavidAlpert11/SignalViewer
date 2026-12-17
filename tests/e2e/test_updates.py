@@ -498,3 +498,23 @@ def test_the_start_is_not_slower(tmp_path, browser):
     checking = best("on", _env(folder, SV_UPDATES_SETTLE="2"), asked)
     print(f"UP4: goto -> the welcome's examples: {base:.3f} s without updates, {checking:.3f} s with the check ({os.cpu_count()} CPUs)")
     assert checking < base + 0.3, (base, checking)
+
+
+def test_check_now_says_latest_and_a_damaged_file_is_said(tmp_path, browser):
+    """The walk (WB): a folder holding only this version - Check now says *You have the latest version* (it said "not
+    reachable"); a newer file that never opens as a whole package is said in Settings, not silently ignored."""
+    folder = _folder(tmp_path, "SignalViewer-1.0.0-Windows-x64-portable.zip")
+    files = {".signalviewer/ui_settings.json": json.dumps({"updatesMode": "folder", "updatesFolder": folder, "updatesAsked": True})}
+    for pg in _start(tmp_path, browser, home_files=files, **_env(folder, SV_UPDATES_KIND="windows-x64-portable")):
+        pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
+        pg.locator(".topbar .app-version").click()
+        pg.locator(".dialog.settings .upg-check-now").click()
+        pg.wait_for_selector(".dialog.settings .upg-check-result:has-text('You have the latest version')", timeout=15000)
+        with open(os.path.join(folder, f"SignalViewer-{NEW}-Windows-x64-portable.zip"), "wb") as f:
+            f.write(b"PK\3\4damaged" * 100)
+        pg.locator(".dialog.settings .upg-check-now").click()
+        pg.wait_for_selector(".dialog.settings .upg-check-result:has-text('Settings ▸ Updates says why')", timeout=15000)
+        pg.keyboard.press("Escape")
+        pg.locator(".topbar .app-version").click()                     # opened again: the state read afresh
+        assert "not complete" in pg.locator(".dialog.settings .upg-folder-problem").inner_text(timeout=10000)
+        assert pg.locator(".upg-notice").count() == 0

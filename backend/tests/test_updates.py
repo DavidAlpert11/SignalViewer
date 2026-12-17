@@ -224,6 +224,7 @@ def test_folder_half_copied_not_offered(tmp_path):
         stop.set()
         t.join()
     assert o is None and why == "no complete newer file"
+    assert updates._problem(why) == "incomplete"          # said in Settings (a damaged copy is not ignored silently)
     o, why = updates.scan_folder(str(tmp_path), "windows-x64-installer", "1.57.0", settle=0.2)
     assert o and o["version"] == "1.58.0"
 

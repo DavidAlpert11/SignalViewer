@@ -21,7 +21,7 @@ export function UpdateChoices({ mode, folder, onMode, onFolder, onFolderDone, on
     </label>
   );
   const pick = async () => {
-    const f = await pickPath({ mode: "folder", title: t("upgFolder") });
+    const f = await pickPath({ mode: "folder", title: t("upgFolder"), startIn: folder.trim() || undefined });
     if (f) { onFolder(f); onFolderDone(f); }
   };
   return (

@@ -68,6 +68,12 @@ rebuilding the layout.
 - **A required update works from the lab's folder too**: when the release's `latest.json` in the folder says so (and
   is trusted - signed, or listing the file), the notice offers *Update now* without *Later* or *Skip*. The owner marks
   a release required with a "Required update" line in its CHANGELOG section.
+- **Check now says what it found**: *You have the latest version* when the folder or GitHub had nothing newer, and,
+  when the folder holds something it cannot offer, that Settings ▸ Updates says why. A newer file that is still being
+  copied or is damaged is named there too (*not complete - copy it again*); *Browse…* opens in the folder already filled
+  in.
+- **The guide pages inside the app** (Help ▸ *Updates and versions*, the user guide): a link to another part of the
+  page scrolls there, and the site's heading anchors no longer show as text.
 
 ### Several recordings
 

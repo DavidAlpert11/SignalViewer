@@ -63,7 +63,9 @@ QUIT = threading.Event()            # browser / --no-open: run.py's loop stops t
 EVERY = 24 * 3600.0                 # seconds between automatic checks
 EVERY_AFTER_FAILS = 7 * 24 * 3600.0     # ... after FAILS_LONG folder failures in a row
 FAILS_LONG = 3
-PROBLEMS = ("missing", "unreachable", "empty", "unusable", "mismatch", "unsigned", "badsig")
+# incomplete: a newer file that is still being copied - or one that never opens as a whole package (damaged): said in
+# Settings so a broken copy is not silently ignored for ever
+PROBLEMS = ("missing", "unreachable", "empty", "unusable", "mismatch", "unsigned", "badsig", "incomplete")
 PENDING = {"folder": "pending", "online": "pending"}
 _STARTED = time.monotonic()         # the first automatic check waits SV_UPDATES_DELAY seconds after this
 
@@ -966,6 +968,8 @@ def _problem(why: str) -> Optional[str]:
         return "unsigned"
     if why.startswith(BADSIG):
         return "badsig"
+    if why == "no complete newer file":
+        return "incomplete"
     return None
 
 
