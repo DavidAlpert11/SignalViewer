@@ -21,11 +21,12 @@ Two regimes, chosen per signal from the data (`threshold`): noise-free (a simula
 their rounding) - |A - B| is compared sample by sample, partings are exact; measured (anything else) - the noise is
 read from A - B itself about its running median (so low-passed sensor noise and an ADC's steps count as noise, which
 each run's own white noise misses), the running median of A - B (its level) is compared with the threshold, and a
-short raw excursion above SPIKE x it parts too (the spike rule: no event is smoothed away); the time then carries an
-uncertainty (`tUncertainty`).
+short raw excursion above SPIKE x it parts too (the spike rule: no event is smoothed away), and so does a scatter of
+A - B clearly above its usual in one run - a vibration the running median follows and smooths away (`spread`); the
+time then carries an uncertainty (`tUncertainty`).
 
-A signal PARTS at the first sample from which its difference (noise-free: |A - B|; measured: the level, or the raw
-difference for a spike) stays above its threshold for `persist` samples in a row (as What changed's first change,
+A signal PARTS at the first sample from which its difference (noise-free: |A - B|; measured: the level, the raw
+difference for a spike, the scatter for a spread) stays above its threshold for `persist` samples in a row (as What changed's first change,
 `firstchange.first_change`). Signals that never part are *same*; constant ones, clocks and
 counters are left out with the reason (`firstchange.uninformative`), a constant that differs between the runs (a
 parameter written as a column) with both values.
@@ -235,6 +236,74 @@ def reversals(y: np.ndarray) -> float:
     return float(np.mean(sg[1:] != sg[:-1])) if len(sg) > REVERSAL_CHANGES else 0.0   # a few steps: nothing to tell
 
 
+SPREAD_REF = 10       # spread: the scatter is read about the running median over this many level windows
+SPREAD_Z = 5.0        # ... a window's scatter above the usual one by this many of its own standard errors
+SPREAD_BLOCKS = 3     # ... in this many windows in a row
+SPREAD_PERIODIC = 0.6  # ... and at least this share of its extra variance left about a reference a third as long
+
+
+def spread(d: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int, tau: int) -> Optional[Dict]:
+    """The spread rule (a measured pair): A - B scatters more than usual - a vibration or a limit cycle in one run, which
+    the level (a running median) smooths away when it is faster than its window or under k x the noise.
+    In windows of `w` samples, the RMS of d about its running median over SPREAD_REF windows (an RMS, not a MAD: an
+    ADC's d takes a few values and its MAD jumps between them). The usual scatter: the 5th percentile of the windows'
+    (a long parted stretch, even most of the run, does not raise it) corrected for that quantile's bias; a window's RMS
+    has a relative standard error r = 1 / sqrt(2 N), N = w / (1 + 1.44 tau) independent samples (tau: the noise's
+    half-correlation lag). What both runs gain alike is taken off first: each run's own scatter about its own level
+    (noise faster than the window) above its usual: both gains when they are comparable (within a factor of 2), else
+    twice the smaller - a noisier phase in both runs raises d's scatter by that much and is no parting; one run alone
+    noisier, or a vibration in one run, stays. A
+    window fires when what is left is above usual x (1 + SPREAD_Z r) - SPREAD_Z standard errors - and the extra
+    scatter is a vibration, not a wander: at least SPREAD_PERIODIC of its extra variance remains about a reference a
+    third as long (a random walk keeps about a third; a vibration faster than that, all). The pair parts at
+    SPREAD_BLOCKS firing windows in a row.
+    {term: per sample, what is left / its limit (under 1 outside a run of firing windows) - the heat; over: per
+    sample, inside such a run of windows; rms: d about its reference, per sample (to refine the time); limit}"""
+    n = len(d)
+    big = int(min(SPREAD_REF * w, max(9, n // 4)))
+    nb = n // w
+    if nb < 2 * SPREAD_BLOCKS or big <= w:
+        return None
+    rd = _filled(d) - running_median(d, big)
+    m = nb * w
+
+    def per_window(x: np.ndarray) -> np.ndarray:
+        return np.mean((x[:m] ** 2).reshape(nb, w), axis=1)
+    s2 = per_window(rd)
+    # each run's own scatter about its own level (noise faster than the window, white or coloured): what both runs
+    # gain alike explains as much extra scatter of d - a noisier phase in both is no parting
+    ha = per_window(_filled(va) - running_median(va, w))
+    hb = per_window(_filled(vb) - running_median(vb, w))
+    ga, gb = np.maximum(ha - np.percentile(ha, 5), 0.0), np.maximum(hb - np.percentile(hb, 5), 0.0)
+    lo_g, hi_g = np.minimum(ga, gb), np.maximum(ga, gb)
+    # both gained comparably (within a factor of 2): all of it is alike; else only what the smaller one gained
+    alike = np.where(lo_g >= 0.5 * hi_g, ga + gb, 2.0 * lo_g)
+    r = min(1.0 / np.sqrt(2.0 * w / (1.0 + 1.44 * tau)), 0.3)
+    usual = float(np.percentile(np.sqrt(s2), 5)) / (1.0 - 1.645 * r)
+    limit = usual * (1.0 + SPREAD_Z * r)
+    if limit <= 0:
+        return None
+    # a run's scatter about its own level misses a little of its noise (the level follows some of it): scaled so the
+    # usual scatters add up to d's usual one
+    base_h = float(np.percentile(ha, 5) + np.percentile(hb, 5))
+    scale = float(np.clip(usual * usual / base_h, 1.0, 2.0)) if base_h > 0 else 1.0
+    own = np.sqrt(np.maximum(s2 - scale * alike, 0.0))                     # d's scatter less what both runs gained alike
+    # a vibration's scatter is the same about a reference a third as long; a drift's (a wander, no period) shrinks
+    # with it (about a third of its variance): only the former is spread
+    s2_short = per_window(_filled(d) - running_median(d, max(w, big // 3)))
+    q_short = float(np.percentile(s2_short, 5))
+    periodic = (s2_short - q_short) >= SPREAD_PERIODIC * (s2 - usual * usual)
+    fire = (own > limit) & periodic
+    run = np.convolve(fire.astype(np.int32), np.ones(SPREAD_BLOCKS, dtype=np.int32), "valid") >= SPREAD_BLOCKS
+    keep = np.zeros(nb, dtype=bool)
+    for j in np.flatnonzero(run):
+        keep[j:j + SPREAD_BLOCKS] = True
+    idx = np.minimum(np.arange(n) // w, nb - 1)
+    # past 1 only inside a run of firing windows: a lone window (a spike's, which the spike rule judges) stays under
+    term = np.where(keep, own / limit, np.minimum(own / limit, 0.99))
+    return {"term": term[idx], "over": keep[idx], "rd": rd, "limit": limit}
+
+
 def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d: np.ndarray, period: Optional[float],
               k: float, floor: float) -> Dict:
     """One signal's threshold, from `ya` / `yb` (each run's own samples in the overlap), `va` / `vb` (both on the common
@@ -278,7 +347,8 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
         tau = _corr_time(d - running_median(d, w0))
         w = int(min(max(w0, CORR_TIMES * tau), max(9, n // 4)))
         level = running_median(d, w)
-        out.update(regime="measured", noise=max(measured_noise(d, level, w), white), level=level, window=w)
+        out.update(regime="measured", noise=max(measured_noise(d, level, w), white), level=level, window=w,
+                   spread=spread(d, va, vb, w, tau))
     parts = {"noise": k * out["noise"], "resolution": float(res.max()) if len(res) else 0.0, "sensitivity": floor * rng}
     out["by"] = max(parts, key=lambda p: parts[p])
     thr = np.maximum(res, max(parts["noise"], parts["sensitivity"]))
@@ -323,12 +393,32 @@ def spark(t: np.ndarray, y: np.ndarray, c0: float, c1: float, n: int) -> Dict[st
     return {"t": [float(f"{a:.9g}") for a in x], "y": [_r(float(b)) for b in v]}
 
 
+def _spread_start(sp: Optional[Dict], over: np.ndarray, i0: int, i1: int, w: int) -> Optional[int]:
+    """Where the spread rule parts from i0 on: its first firing window (in a run of SPREAD_BLOCKS), refined to the first
+    sample from a window before it where the RMS of d over w // 5 samples (its start) is above the limit."""
+    if sp is None:
+        return None
+    j = first_run(over, i0, i1, 1)
+    if j is None:
+        return None
+    ws = max(5, w // 5)
+    lo = max(i0, j - w)
+    seg = sp["rd"][lo:j + w] ** 2
+    c = np.r_[0.0, np.cumsum(seg)]
+    short = np.sqrt((c[ws:] - c[:-ws]) / ws)                       # the RMS over [i, i + ws)
+    up = np.flatnonzero(short > sp["limit"])
+    return int(lo + up[0]) if len(up) and lo + up[0] < j + w else j
+
+
 def _uncertainty(u: np.ndarray, i: int, rule: str, th: Dict, thr: np.ndarray, half_window: float) -> float:
-    """How sure the parting time is, in seconds. Noise-free, or a spike (raw samples): 0. The level of a measured pair:
+    """How sure the parting time is, in seconds. Noise-free, or a spike (raw samples): 0. The spread rule: one window.
+    The level of a measured pair:
     half the running median's window, plus how slowly the level rose to the threshold - the time since it was last
     within a tenth of it (a step: about the window; a slow ramp or a drift: the whole climb, maybe from the start)."""
     if th["regime"] != "measured" or rule == "spike":
         return 0.0
+    if rule == "spread":
+        return float(2 * half_window)
     low = np.flatnonzero(np.abs(th["level"][:i + 1]) <= 0.1 * thr[:i + 1])
     since = float(u[i] - u[low[-1]]) if len(low) else float(u[i] - u[0])
     return float(half_window + since)
@@ -367,9 +457,13 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
     dts = [float(np.median(np.diff(x))) for x in (ta, tb)]
     rate = 1.0 / max(dts) if max(dts) > 0 else 0.0                 # the coarser of the two
     with np.errstate(all="ignore"):
+        sp = th.get("spread")
+        over_spread = sp["over"] if sp else np.zeros(len(d), dtype=bool)
         if th["regime"] == "measured":
-            # 1 = a rule fires: the level at the threshold, or a raw excursion at SPIKE x it
+            # 1 = a rule fires: the level at the threshold, a raw excursion at SPIKE x it, the scatter at its limit
             ratio = np.fmax(np.abs(th["level"]) / thr_u, np.abs(d) / (SPIKE * thr_u))
+            if sp:
+                ratio = np.fmax(ratio, sp["term"])
             over_level = np.abs(th["level"]) > thr_u
             over_spike = np.abs(d) > SPIKE * thr_u
         else:
@@ -377,7 +471,7 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
             over_level = ratio > 1.0
             over_spike = np.zeros(len(d), dtype=bool)
     ratio = np.minimum(ratio, RATIO_CAP)                          # noise-free runs: huge ratios; capped, still finite
-    over = over_level | over_spike
+    over = over_level | over_spike | over_spread
     step = float(np.median(np.diff(u))) if len(u) > 1 else 0.0
     half_window = 0.5 * th.get("window", 0) * step
     out.update(status="same", threshold=float(thr_u.max()), thresholdFrom=th["by"], regime=th["regime"],
@@ -388,27 +482,41 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
         out["status"] = "nodata"
         return out
 
-    def first(i0: int) -> Tuple[Optional[int], str]:
-        """The first parting from i0 on, and which rule found it (the earlier of the two)."""
-        il, isp = first_run(over_level, i0, i_end, persist), first_run(over_spike, i0, i_end, persist)
-        if isp is not None and (il is None or isp < il):
-            return isp, "spike"
-        return il, "level"
-    i, rule = first(0 if span0 is not None else i_beg)
+    def first(i0: int) -> Tuple[Optional[int], str, float]:
+        """The first parting from i0 on: (sample, the rule that found it first, its uncertainty). The rules that part
+        within the spread's reference window of each other describe one parting: its uncertainty covers them all (two
+        drifting sensors: the scatter may rise by chance before the level climbs - the time is then no more certain
+        than the climb)."""
+        hits = [(i, rule) for i, rule in ((first_run(over_level, i0, i_end, persist), "level"),
+                                          (first_run(over_spike, i0, i_end, persist), "spike"),
+                                          (_spread_start(sp, over_spread, i0, i_end, th.get("window", 0)), "spread"))
+                if i is not None]
+        if not hits:
+            return None, "level", 0.0
+        spans = sorted((float(u[i]) - un, float(u[i]) + un, i, rule)
+                       for i, rule in hits for un in [_uncertainty(u, i, rule, th, thr_u, half_window)])
+        i, rule = min(hits)
+        t0 = float(u[i])
+        lo_t, hi_t = spans[0][0], spans[0][1]
+        near = SPREAD_REF * 2 * half_window                      # the spread's reference window, in seconds
+        for a0, a1, _, _ in spans[1:]:
+            if a0 <= hi_t + near:                                # within one reference window: one parting
+                hi_t = max(hi_t, a1)
+        return i, rule, float(max(t0 - lo_t, hi_t - t0)) if th["regime"] == "measured" else 0.0
+    i, rule, unc = first(0 if span0 is not None else i_beg)
     if span0 is not None and i is not None and u[i] < span0:
         j0 = int(np.searchsorted(u, span0, "left"))
         # still apart at the span's start unless back under the threshold for the `persist` samples up to it (a
         # difference crossing zero right at the start, or a noisy sample there, is not "came back")
         if over[max(0, j0 - persist + 1):j0 + 1].any():
-            out.update(status="already", t=float(u[i]), up=bool(d[i] > 0), by=rule,
-                       tUncertainty=_uncertainty(u, i, rule, th, thr_u, half_window))
+            out.update(status="already", t=float(u[i]), up=bool(d[i] > 0), by=rule, tUncertainty=unc)
             i = None
         else:                                                     # parted and came back: looked for again in the span
-            i, rule = first(j0)
+            i, rule, unc = first(j0)
     if i is not None:
         sign = th["level"][i] if rule == "level" and th["regime"] == "measured" else d[i]
         out.update(status="parted", t=float(u[i]), up=bool(sign > 0), stay=float(over[i:i_end].mean()), by=rule,
-                   tUncertainty=_uncertainty(u, i, rule, th, thr_u, half_window))
+                   tUncertainty=unc)
     # the size of the difference: at the range's end, at its largest in the range, at the event
     rr = ratio[i_beg:i_end]
     fin = np.isfinite(rr)

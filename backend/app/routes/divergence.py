@@ -26,7 +26,9 @@ Request (DivergenceRequest):
     Each signal is judged in one of two regimes, chosen from its data (`regime`): "noiseFree" (a simulation: both runs'
     noise at the level of their rounding) - |A - B| sample by sample against the threshold, partings exact; "measured" -
     the noise read from A - B itself (correlated noise counts), its running median (the level) against the threshold,
-    and a raw excursion above 2 x the threshold (a short event, the spike rule).
+    a raw excursion above 2 x the threshold (a short event, the spike rule), and the scatter of A - B rising clearly
+    above its usual for 3 windows in a row, not explained by both runs getting noisier alike and not a slow wander
+    (a vibration or a limit cycle in one run, the spread rule).
     cols, spark     the heat map's columns over the range (default 400, at most 4000); the A-over-B picture's points
 
 Answer:
@@ -35,10 +37,12 @@ Answer:
     cols, settings {k, floor, persist},
     ranked   the signals that parted inside the range, earliest first; each:
              name, idA, idB (signal ids, to plot), t (when it parted, B's time), tA (A's time), up (A above B there),
-             t is the first sample of the run above the threshold (measured: of the smoothed level, or of the raw run
-             for a spike); tUncertainty (s): 0 noise-free or by a spike; measured by the level: half the smoothing
-             window + the time since the level was last within a tenth of the threshold (a step: ~the window; a slow
-             ramp or a drift: its whole climb) - the screen says "about"; by ("level" | "spike": which rule found it),
+             t is the first sample of the run above the threshold (measured: of the smoothed level, of the raw run for
+             a spike, of the short-window scatter for a spread); tUncertainty (s): 0 noise-free; measured - a spike: 0,
+             a spread: one window, the level: half the smoothing window + the time since the level was last within a
+             tenth of the threshold (a step: ~the window; a slow ramp or a drift: its whole climb); when several rules
+             part within one reference window (10 smoothing windows) it covers all of them - the screen says "about";
+             by ("level" | "spike" | "spread": which rule found it first),
              regime ("noiseFree" | "measured"),
              stay (the share of the range after it that it stays apart), threshold (its largest: at the signal's
              largest size), thresholdFrom ("noise" | "resolution" | "sensitivity": what set it - the screen says it;
@@ -49,8 +53,8 @@ Answer:
              lag null = the order only - the match fits about as well at any shift, a ramp on a ramp - show no lag),
              peak {t, d, ratio}, atEnd {t, d, ratio}, atEvent {d, ratio} (d = A - B raw; ratio as heat),
              heat [cols numbers or null: the largest ratio in each column, every sample counted; ratio = |A - B| /
-                   threshold (noise-free), max(|level| / threshold, |A - B| / (2 x threshold)) (measured) - so 1 is
-                   where a rule fires; up to heatScale.cap - noise-free runs reach 1e6 and more: draw it on
+                   threshold (noise-free), max(|level| / threshold, |A - B| / (2 x threshold), the window's scatter /
+                   its limit - under 1 outside a run of firing windows) (measured) - so 1 is where a rule fires; up to heatScale.cap - noise-free runs reach 1e6 and more: draw it on
                    heatScale's log scale],
              sparkA, sparkB {t, y} (each run's own samples min/max-decimated, A on B's clock)
     already  range "span": parted before the span's start and still apart there (the same fields, t = when)

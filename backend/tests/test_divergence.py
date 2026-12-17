@@ -100,10 +100,10 @@ def test_a_difference_crossing_zero_at_the_spans_start_is_still_already_apart():
 
 
 # ------------------------------------------------------------------ measured recordings (manager's review, round 3)
-def _measured(kind):
+def _measured(kind, seed=3, amp=0.05):
     """The same system recorded twice (dt 1 ms, 60 s), each run its own noise; nothing really different unless asked."""
     from scipy.signal import butter, lfilter
-    rng = np.random.default_rng(3)
+    rng = np.random.default_rng(seed)
     t = np.arange(0, 60, 0.001)
     base = np.sin(t / 3) + 0.3 * np.sin(2.1 * t)
     n = len(t)
@@ -117,6 +117,11 @@ def _measured(kind):
         a, b = [base + np.cumsum(rng.normal(0, 2e-4, n)) + rng.normal(0, 0.002, n) for _ in range(2)]
     elif kind == "adc":
         a, b = [np.round((base + rng.normal(0, 0.004, n)) / 0.01) * 0.01 for _ in range(2)]
+    elif kind == "phase":                                       # a noisier phase (20 - 35 s) in both runs alike
+        sd = np.where((t > 20) & (t < 35), 0.03, 0.01)
+        a, b = base + rng.normal(0, 1, n) * sd, base + rng.normal(0, 1, n) * sd
+    elif kind == "oscillation":                                 # a vibration in A from 10 s (`amp`; the noise 0.01)
+        a, b = base + rng.normal(0, 0.01, n) + amp * np.sin(8 * t) * (t > 10), base + rng.normal(0, 0.01, n)
     else:
         a, b = base + col(), base + col()
         if kind == "step":
@@ -132,6 +137,36 @@ def test_a_measured_pair_with_nothing_different_stays_the_same(kind):
     read from A - B itself, so none of them parts."""
     r = _measured(kind)
     assert not r["ranked"] and r["same"][0]["regime"] == "measured"
+
+
+def test_no_false_spread_and_no_false_parting_over_eight_seeds():
+    """Nothing different - white, low-passed and ADC noise, a noisier phase in both runs alike - never parts; two drifting
+    sensors part by their level (a wander is not a vibration), never by the spread rule."""
+    for seed in range(8):
+        for kind in ("white", "coloured", "adc", "phase", "drift"):
+            r = _measured(kind, seed)
+            assert all(x.get("by") != "spread" for x in r["ranked"]), (kind, seed)
+            if kind != "drift":
+                assert not r["ranked"], (kind, seed, r["ranked"][0]["by"])
+
+
+def test_a_vibration_in_one_run_parts_by_its_spread_where_it_starts():
+    """5 x a run's noise, slower than the level's window (the running median follows it) and under 2 x the threshold
+    (no spike): the spread rule finds it, at 10 s within its stated uncertainty."""
+    x = _measured("oscillation", 5)["ranked"][0]
+    assert x["by"] == "spread" and abs(x["t"] - 10.0) <= x["tUncertainty"] and 0.2 <= x["tUncertainty"] <= 0.5
+    heat = x["heat"]                                            # 20 columns of 3 s: quiet before 10 s, past 1 after
+    assert max(heat[:3]) < 1.0 and min(heat[4:]) > 1.0
+    assert _measured("oscillation", 5, amp=0.03)["ranked"][0]["by"] == "spread"      # 3 x the noise: found
+    assert not _measured("oscillation", 5, amp=0.01)["ranked"]                      # 1 x: not (not required)
+
+
+def test_the_same_vibration_noise_free_parts_at_its_first_sample():
+    t = np.arange(0, 60, 0.001)
+    b = np.sin(t / 3) + 0.3 * np.sin(2.1 * t)
+    a = b + 0.05 * np.sin(8 * t) * (t > 10)
+    x = dv.divergence([("x", (t, a), (t, b))], 0, 60, cols=20)["ranked"][0]
+    assert x["regime"] == "noiseFree" and x["t"] == pytest.approx(t[t > 10][0], abs=1e-9) and x["tUncertainty"] == 0
 
 
 def test_a_real_step_in_coloured_noise_parts_at_it():
