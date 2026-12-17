@@ -65,3 +65,38 @@ def test_the_version_still_follows_a_change_below():
     src = next(s for s in st.derived.values() if s.name == "m1_0").sources[0]
     st.set_transforms({src: {"offset": 1.0}})
     assert st.version(deep) != v and not np.allclose(st.signal(deep)[1], y)
+
+
+def test_a_given_up_analysis_stops(monkeypatch):
+    """IV perf: heavy(..., abandon=True) - when the asker leaves while the job runs (the screen asked again with a
+    newer setting), the job stops at its next check_cancelled instead of keeping a core busy."""
+    import asyncio
+    import time
+
+    import pytest
+    from fastapi import HTTPException
+
+    from app import common
+    from svcore.load_common import check_cancelled
+    left = [0.0]
+
+    async def gone():
+        return left[0] > 0 and time.monotonic() > left[0]
+    monkeypatch.setattr(common, "asker_gone", gone)
+    monkeypatch.setattr(common, "ABANDON_POLL", 0.02)
+    steps = [0]
+
+    def work():
+        for _ in range(500):                   # 5 s if never stopped
+            check_cancelled()
+            steps[0] += 1
+            time.sleep(0.01)
+        return "done"
+
+    async def ask(abandon):
+        left[0] = time.monotonic() + 0.2       # the asker leaves after 0.2 s
+        return await common.heavy(work, abandon=abandon)
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(ask(True))
+    assert e.value.status_code == 499 and steps[0] < 100
+    check_cancelled()                          # the worker thread's flag does not stay behind

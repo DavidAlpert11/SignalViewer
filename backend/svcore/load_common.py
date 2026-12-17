@@ -20,12 +20,19 @@ def set_progress_context(report=None, cancelled=None):
     _ctx.report, _ctx.cancelled = report, cancelled
 
 
+def set_asker_gone(gone=None):
+    """IV perf: gone() -> bool, whether the request this thread answers was given up (app.common.heavy's
+    abandon=True). Read only by check_cancelled - between parts of a computation, never inside a file's reading."""
+    _ctx.gone = gone
+
+
 def check_cancelled() -> None:
-    """Stop here when this thread's background job was stopped (a newer question replaced it, or Stop); nothing
-    outside a job. Between the parts of a long computation, so a stopped one does not keep the CPU."""
-    can = getattr(_ctx, "cancelled", None)
-    if can and can():
-        raise LoadCancelled()
+    """Stop here when this thread's background job was stopped (a newer question replaced it, or Stop), or the request
+    it answers was given up; nothing outside a job. Between the parts of a long computation, so a stopped one does not
+    keep the CPU."""
+    for can in (getattr(_ctx, "cancelled", None), getattr(_ctx, "gone", None)):
+        if can and can():
+            raise LoadCancelled()
 
 
 def _progress(frac: float, phase: str = "read"):

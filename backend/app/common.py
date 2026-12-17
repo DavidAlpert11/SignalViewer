@@ -5,6 +5,7 @@ import base64
 import json
 import logging
 import os
+import threading
 import weakref
 from contextvars import ContextVar
 from typing import Any, Callable, Dict, List, NoReturn, Optional, TypeVar
@@ -17,6 +18,7 @@ from svcore.atomic import atomic_open, atomic_path, atomic_write  # noqa: F401  
 from app.filecheck import SUPPORTED_EXTS
 from app.store import LoadedRun, LoadError, _stat, store
 from svcore.bin_loader import bin_signal_names
+from svcore.load_common import LoadCancelled, set_asker_gone
 
 
 def _log_signal_names(path: str):
@@ -217,6 +219,7 @@ _HEAVY: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Dict[str, asyncio.
 # RG11 (owner, 2026-12-16: "the reports must not slow the app"): a report (its preview, the library's scan) works in a
 # lane of its own - one at a time - so it never holds a slot a plot's FFT, statistics or histogram waits for
 LANES = {"plots": HEAVY_JOBS, "report": 1}
+ABANDON_POLL = 0.25     # s: how often a running abandon=True job looks whether its asker is still there
 _T = TypeVar("_T")
 
 
@@ -236,10 +239,12 @@ async def asker_gone() -> bool:
         return False
 
 
-async def heavy(fn: Callable[..., _T], *args: Any, lane: str = "plots") -> _T:
+async def heavy(fn: Callable[..., _T], *args: Any, lane: str = "plots", abandon: bool = False) -> _T:
     """Run `fn(*args)` in a worker thread, at most so many of them at once in its lane (LANES; one semaphore per event
     loop: the tests run several). A job whose asker left while it waited for its turn is dropped, so given-up requests
-    never pile up in front of the ones the screen waits on (1.40)."""
+    never pile up in front of the ones the screen waits on (1.40). abandon (IV perf): one whose asker leaves while it
+    runs stops at its next check_cancelled (svcore/load_common.py) - a long analysis the screen asked again (a newer
+    setting) does not keep a core busy for an answer nobody reads."""
     loop = asyncio.get_running_loop()
     sems = _HEAVY.get(loop)
     if sems is None:
@@ -250,4 +255,22 @@ async def heavy(fn: Callable[..., _T], *args: Any, lane: str = "plots") -> _T:
     async with sem:
         if await asker_gone():
             raise HTTPException(status_code=499, detail="Given up: a newer request replaced it.")
-        return await asyncio.to_thread(fn, *args)
+        if not abandon:
+            return await asyncio.to_thread(fn, *args)
+        gone = threading.Event()
+
+        def run() -> _T:
+            set_asker_gone(gone.is_set)
+            try:
+                return fn(*args)
+            finally:
+                set_asker_gone(None)
+        job = asyncio.ensure_future(asyncio.to_thread(run))
+        while not job.done():
+            await asyncio.wait({job}, timeout=ABANDON_POLL)
+            if not job.done() and not gone.is_set() and await asker_gone():
+                gone.set()
+        try:
+            return job.result()
+        except LoadCancelled:
+            raise HTTPException(status_code=499, detail="Given up: a newer request replaced it.") from None

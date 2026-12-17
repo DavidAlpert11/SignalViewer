@@ -132,4 +132,4 @@ def divergence_of(req: DivergenceRequest) -> dict:
 @router.post("/api/divergence")
 async def divergence_route(req: DivergenceRequest):
     """IV5: where two runs parted - the signals ranked by when A - B left its threshold (candidates, not causes)."""
-    return await heavy(divergence_of, req)
+    return await heavy(divergence_of, req, abandon=True)   # IV perf: a newer question stops this one
