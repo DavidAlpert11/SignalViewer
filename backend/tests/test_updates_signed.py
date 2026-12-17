@@ -326,3 +326,15 @@ def test_make_latest_json_partial(tmp_path):
         make_latest_json.latest(str(tmp_path), "1.60.0")
     doc = make_latest_json.latest(str(tmp_path), "1.60.0", partial=True)
     assert list(doc["packages"]) == ["windows-x64-portable"]
+
+
+def test_the_tools_name_a_key_file_on_another_drive(monkeypatch):
+    """Windows: a path on another drive than the repository has no relative form (relpath raises) - shown whole."""
+    def other_drive(p, start=None):
+        raise ValueError("path is on mount 'C:', start on mount 'D:'")
+    monkeypatch.setattr(sign_latest.os.path, "relpath", other_drive)
+    assert sign_latest.shown("/elsewhere/keys.json") == os.path.abspath("/elsewhere/keys.json")
+    monkeypatch.undo()
+    assert sign_latest.shown(update_key.KEYS_FILE) == os.path.join("backend", "svcore", "update_keys.json")
+    assert sign_latest.shown(os.path.dirname(ROOT)) == os.path.dirname(ROOT)
+
