@@ -1,6 +1,6 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { renderGuide } from "./GuideDialog";
+import { forTheApp, renderGuide } from "./GuideDialog";
 import { GUIDE_PAGES } from "../guidePages";
 import { translate } from "../i18n";
 
@@ -70,4 +70,12 @@ describe("UG: the pages inside the app", () => {
         for (const l of links) expect(ids.has(`guide-part-${l}`), `${id}/${lang}: #${l}`).toBe(true);
         expect(md.includes("{ #") ? renderGuide(md).map(text).join("\n") : "").not.toMatch(/\{ #/);   // the site's anchors are not words
       });
+  // WB2: inside the app the page is in the app's language and the reader is in the app - no line pointing elsewhere
+  for (const lang of ["en", "he"] as const)
+    it(`updates (${lang}): the other-language line is not shown in the app`, async () => {
+      const m = await GUIDE_PAGES.updates[lang]();
+      const out = forTheApp(m.default);
+      expect(out).not.toMatch(/Hebrew:|באנגלית:|Inside the app|בתוך האפליקציה/);
+      expect(out).toContain(lang === "en" ? "everything you need is here." : "כל מה שצריך נמצא כאן.");
+    });
 });

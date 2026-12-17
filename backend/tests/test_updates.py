@@ -640,9 +640,43 @@ def test_back_off_and_its_reset(tmp_path, scans):
     assert prefs.ui_settings()["updatesFolderFails"] == 3             # 3 in a row: once a week
     assert not updates._auto_due(now + updates.EVERY + 10)
     assert updates._auto_due(now + updates.EVERY_AFTER_FAILS + 10)
+    st = updates.state()                                              # WB2: said in Settings ▸ Updates
+    assert st["failures"] == 3 and st["nextCheck"] == pytest.approx(now + updates.EVERY_AFTER_FAILS)
     (tmp_path / "gone").mkdir()                                       # there, but no package in it: not a failure
     updates.check(manual=True)
     assert "updatesFolderFails" not in prefs.ui_settings() and updates.state()["folderProblem"] == "empty"
+    st = updates.state()
+    assert st["failures"] == 0 and st["nextCheck"] == pytest.approx(prefs.ui_settings()["updatesLastCheck"] + updates.EVERY)
+    prefs.update_ui_settings({"updatesMode": "off"})
+    assert updates.state()["nextCheck"] is None                       # not checking: no next check
+
+
+def test_a_file_still_being_copied_with_the_settle_wait_on(tmp_path, monkeypatch, scans):
+    """WB2: the real wait (SV_UPDATES_SETTLE, not settle=0): a Setup still growing is not offered and is said as
+    "not complete"; once it keeps its size it is offered."""
+    monkeypatch.setenv("SV_UPDATES_SETTLE", "0.4")
+    monkeypatch.setenv("SV_UPDATES_KIND", "windows-x64-installer")
+    p = tmp_path / "SignalViewer-Setup-1.60.0.exe"
+    p.write_bytes(b"MZ" + b"\0" * 1000)
+    prefs.update_ui_settings({"updatesMode": "folder", "updatesFolder": str(tmp_path), "updatesAsked": True})
+    stop = threading.Event()
+
+    def grow():
+        while not stop.is_set():
+            with open(p, "ab") as f:
+                f.write(b"\0" * 100)
+            time.sleep(0.05)
+    t = threading.Thread(target=grow)
+    t.start()
+    try:
+        r = updates.check(manual=True)
+    finally:
+        stop.set()
+        t.join()
+    assert r["offer"] is None and r["why"]["folder"] == "no complete newer file"
+    assert updates.state()["folderProblem"] == "incomplete"
+    r = updates.check(manual=True)
+    assert r["offer"]["version"] == "1.60.0" and updates.state()["folderProblem"] is None
     # another folder (or mode) in Settings: the back-off and the kept result are forgotten, a check is due
     prefs.update_ui_settings({"updatesFolderFails": 3, "updatesLastCheck": time.time()})
     assert not updates._auto_due()

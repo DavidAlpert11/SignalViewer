@@ -73,7 +73,10 @@ rebuilding the layout.
   copied or is damaged is named there too (*not complete - copy it again*); *Browse…* opens in the folder already filled
   in.
 - **The guide pages inside the app** (Help ▸ *Updates and versions*, the user guide): a link to another part of the
-  page scrolls there, and the site's heading anchors no longer show as text.
+  page scrolls there, and the site's heading anchors no longer show as text; the line pointing to the
+  other language is left out in the app.
+- **Settings ▸ Updates says when the next check is** - and, after three failed checks in a row, that it is weekly
+  until the folder answers. **A pip install** shows only what applies to it: online or not at all, and the command.
 
 ### Several recordings
 
