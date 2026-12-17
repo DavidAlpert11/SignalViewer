@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isChosen, nextPoints, perPointLocal, pointsFor, scenarioSettings, setScenarios, toggleChosen } from "./scenarioChoice";
 import { planColumns, rangeOf, readiness, setEnvelope, setPlanRole } from "./setup";
-import type { ScenarioInfo, Study } from "./studyTypes";
+import type { Study } from "./studyTypes";
 
 /* SC: how each proposed point meets the scenarios - the setting (absent: every scenario), its edits written only when
    they differ from the default, the counts said before running, a continuous scenario typed `range lo:hi`. */
@@ -28,8 +28,9 @@ describe("SC: the Scenarios setting", () => {
     expect(toggleChosen(s, "T1", "wind", 10, [0, 5, 10])).toBe(s);           // the last value stays
     s = toggleChosen(toggleChosen(s, "T1", "wind", 0, [0, 5, 10]), "T1", "wind", 5, [0, 5, 10]);
     expect(s.next?.scenarios).toEqual({ mode: "chosen" });
-    const info = { tables: [{ table: "T1", columns: [{ name: "wind", values: [0, 5, 10], chosen: [0, 10], continuous: null }] }] } as unknown as ScenarioInfo;
-    expect([0, 5, 10].map((v) => isChosen(info, "T1", "wind", v))).toEqual([true, false, true]);
+    const one = toggleChosen(base(), "T1", "wind", 5, [0, 5, 10]);
+    expect([0, 5, 10].map((v) => isChosen(one, "T1", "wind", v))).toEqual([true, false, true]);
+    expect(isChosen(one, "T1", "case", "failure")).toBe(true);
   });
   it("the runs one point costs, as the server counts them, and round 1's runs follow", () => {
     expect(perPointLocal(base())).toBe(6);

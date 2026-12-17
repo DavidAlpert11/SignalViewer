@@ -3,7 +3,7 @@
    study file's `next.scenarios` (and `start.ranges`), edited through editStudy (one Undo); the server proposes by it
    (svcore/scenarios.py) and counts what a point costs (the pool summary's `scenarios`). The logic the control needs,
    apart from the screen. */
-import type { ScenarioInfo, ScenarioMode, ScenarioSettings, Study } from "./studyTypes";
+import type { ScenarioMode, ScenarioSettings, Study } from "./studyTypes";
 
 export const DEFAULT_DRAWS = 4;
 export const SCENARIO_MODES: ScenarioMode[] = ["all", "sample", "chosen"];
@@ -41,10 +41,11 @@ export function toggleChosen(s: Study, table: string, col: string, value: number
   return setScenarios(s, { mode: "chosen", chosen: { ...(st.chosen ?? {}), [table]: tbl } });
 }
 
-/** A scenario column's values as the round will run them: chosen (when the mode is chosen) or all. */
-export const isChosen = (info: ScenarioInfo, table: string, col: string, value: number | string): boolean => {
-  const c = info.tables.find((t) => t.table === table)?.columns.find((x) => x.name === col);
-  return !c?.chosen || c.chosen.some((v) => same(v, value));
+/** Whether a value of a scenario column is among the chosen ones (no choice for the column: every value is) - read
+ *  from the study itself, so a tick shows at once. */
+export const isChosen = (s: Study, table: string, col: string, value: number | string): boolean => {
+  const keep = scenarioSettings(s).chosen?.[table]?.[col];
+  return !keep || keep.some((v) => same(v, value));
 };
 
 /** How many points the next round proposes, as the study says (null: not known before it runs - all of an envelope by

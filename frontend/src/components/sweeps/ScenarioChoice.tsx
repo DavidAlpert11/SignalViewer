@@ -53,7 +53,7 @@ export default function ScenarioChoice({ first }: { first: boolean }) {
           <bdi dir="ltr"><b>{c.name}</b></bdi>
           {(c.values ?? []).map((v) => (
             <label key={String(v)} className="sc-val">
-              <input type="checkbox" checked={isChosen(info, c.table, c.name, v)}
+              <input type="checkbox" checked={isChosen(study, c.table, c.name, v)}
                 onChange={() => editStudy((x) => toggleChosen(x, c.table, c.name, v, c.values ?? []))} />
               <bdi dir="ltr">{String(v)}</bdi></label>))}
         </div>))}
