@@ -26,6 +26,7 @@ import { errorsOf, twoLines } from "./errors";
 import { findSimilar } from "./spanActions";
 import { openWhatChanged } from "./investigation";
 import { createSignalItem } from "./createSignalMenu";
+import { selectionOps } from "./pairs";
 import { clearFileItem } from "./clearing";
 import { prompt } from "./components/Overlays";
 import { DATA_EXTS } from "./values";
@@ -48,7 +49,7 @@ import type { Icon } from "./icons";
 /** What a command acts on, when it needs something: a line (a legend chip), a plot, a file, signals selected (Ctrl+click
  *  chips or rows - one or more, exactly two, three or more, the same signals of two recordings), two cursors, two
  *  files, a plot with two lines / two recordings. Unmet: the command is listed greyed with what to do. */
-export type Need = "line" | "plot" | "plotc" | "file" | "sel1" | "sel2" | "sel3" | "tworec" | "twofiles" | "span" | "twolines" | "tworecplot" | "plots2"
+export type Need = "line" | "plot" | "plotc" | "file" | "sel1" | "sel2" | "sel3" | "tworec" | "pairs" | "twofiles" | "span" | "twolines" | "tworecplot" | "plots2"
   | "selmany" | "selvec" | "linechanged" | "linemade" | "threerecplot" | "map";
 
 type Tr = (k: TKey, p?: Record<string, string | number>) => string;
@@ -125,6 +126,7 @@ export function needMet(n: Need | undefined, c: Ctx): boolean {
     case "sel2": return c.sel.length === 2;
     case "sel3": return c.sel.length >= 3;
     case "tworec": { const ac = acrossRecordings(c.sel, useApp.getState().runs); return !!ac && ac.recs.length === 2 && ac.names.length > 1; }
+    case "pairs": return needMet("tworec", c) || !!namePairs(c);
     case "twofiles": return c.files.length >= 2;
     case "span": return !!c.span;
     case "twolines": return !!c.plot && !!twoLines(c.plot);
@@ -167,6 +169,9 @@ const pairsText = (c: Ctx, tr: Tr) => {
   const ac = acrossRecordings(c.sel, st().runs)!;
   return tr("selPairs", { a: ac.recs[0].label, b: ac.recs[1].label, n: ac.names.length });
 };
+/* MT6: pairs inside one selection that are not two recordings' - two prefixes, one name difference (vx / vx1), or two
+   runs chosen in order (pairs.ts selectionOps, as the row's Create signal ▸) */
+const namePairs = (c: Ctx, tr: Tr = (k, p) => translate(st().lang, k, p)) => selectionOps(c.sel, tr).find((o) => o.id === "selPairs");
 
 export const COMMANDS: Command[] = [
   /* ---------------------------------------------------------------- files */
@@ -230,8 +235,9 @@ export const COMMANDS: Command[] = [
     label: (_tr, c) => twoText(c, i), run: (c) => runQuick(c, twoText(c, i)) })),
   ...MANY.map(([op, key]): Command => ({ id: `sel-${op}`, labelKey: `cmd_sel-${op}` as TKey, group: "cmdGSel", icon: "Analysis", needs: "sel3",
     label: (tr, c) => tr(key, { n: c.sel.length }), run: (c) => runQuick(c, translate(st().lang, key, { n: c.sel.length })) })),
-  { id: "sel-pairs", labelKey: "cmd_sel-pairs", group: "cmdGSel", icon: "Analysis", needs: "tworec",
-    label: (tr, c) => pairsText(c, tr), run: (c) => runQuick(c, pairsText(c, (k, p) => translate(st().lang, k, p))) },
+  { id: "sel-pairs", labelKey: "cmd_sel-pairs", group: "cmdGSel", icon: "Analysis", needs: "pairs",
+    label: (tr, c) => (needMet("tworec", c) ? pairsText(c, tr) : namePairs(c, tr)!.label),
+    run: (c) => (needMet("tworec", c) ? runQuick(c, pairsText(c, (k, p) => translate(st().lang, k, p))) : namePairs(c)?.run()) },
   { id: "sel-newplots", labelKey: "cmd_sel-newplots", group: "cmdGSel", needs: "sel1",
     run: (c) => { actions.addSignalsToNewPlots(c.sel); useApp.setState({ listSelUsed: true }); } },
   { id: "sel-hist", labelKey: "cmd_sel-hist", group: "cmdGSel", needs: "sel1",
