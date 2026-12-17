@@ -150,7 +150,6 @@ const st = () => useApp.getState();
 const set = (s: Partial<AppState>) => () => useApp.setState(s);
 const fail = (e: unknown) => st().toast({ kind: "error", text: String((e as Error).message) });
 const refreshRuns = async () => { useApp.setState({ runs: await api.listRuns(), dataVersion: st().dataVersion + 1 }); actions.dropStaleRanges(); };
-const sigName = (id: string) => { const s = st().runs.flatMap((r) => r.signals).find((x) => x.id === id); return s?.name ?? id.slice(id.indexOf("/") + 1); };
 const plotType = (c: Ctx, m: "hist" | "contour") => { if (c.plot) actions.setPlotMode(c.plot.id, m); };
 
 /* the quick operations of the selection (quickOps.ts): the same items as the right-click of selected chips / rows,
