@@ -84,6 +84,47 @@ def test_fx_three_joined_recordings_read_a_b_c_in_three_colours(pg):
     assert tags == [chr(ord("A") + i) for i in range(15)]
 
 
+def test_fx2_lines_on_screen_take_the_new_recordings_colours_in_the_joins_undo_step(pg):
+    """FX2: lines drawn before the join (one per future recording, in a tab of their own) take the colour of their new
+    recording (A, B, C) as soon as the join is done - a line coloured by hand keeps its colour - and one Undo brings back
+    the files, their tags and the lines' old colours together."""
+    pg.evaluate("window.__sv.openExample('gncSplit')")
+    pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length >= 15", timeout=60000)
+    pg.locator(".toast", has_text="look like one recording").wait_for(timeout=40000)
+    # the first file of each set and a signal of it, each line its file's colour (two or more recordings: by recording)
+    pg.evaluate("""(() => {
+      const st = window.__sv.state(), files = st.runs.filter(r => r.format !== 'derived');
+      const firsts = ['faults', 'gusty', 'nominal'].map(k => files.find(r => r.name.startsWith(k)));
+      st.commit((ws) => {
+        const lines = firsts.map(r => ({ sig: r.id + '/' + r.signals[0].name, color: r.color, width: 2, scale: 1, offset: 0, autoStyle: 'solid' }));
+        lines.push({ ...lines[1], sig: firsts[1].id + '/' + firsts[1].signals[1].name, color: '#123456', colorSet: true });
+        ws.tabs.push({ id: 'fx2', name: 'fx2', rows: 1, cols: 1, active: 0, linkX: true, plots: [{ id: 'fx2p', title: '', signals: lines }] });
+        return ws;
+      });
+    })()""")
+    plot = "s.ws.tabs.find(t => t.id === 'fx2').plots[0].signals"
+    before = S(pg, f"{plot}.map(x => x.color.toUpperCase())")
+    assert len(set(before[:3])) == 3
+    pg.locator(".toast", has_text="look like one recording").locator("button", has_text="Join").first.click()
+    pg.wait_for_function(GROUPS + ".length === 3", timeout=30000)
+    want = (f"{plot}.slice(0, 3).map(x => s.runs.find(g => g.format === 'group' && g.group.members.includes(x.sig.split('/')[0])).color.toUpperCase())")
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return {plot}.slice(0, 3).map(x => x.color.toUpperCase()).join() === {want}.join(); }})()",
+                         timeout=20000)
+    after = S(pg, f"{plot}.map(x => x.color.toUpperCase())")
+    assert sorted(after[:3]) == sorted(c.upper() for c in TRACE_COLORS[:3])       # the three recordings' colours
+    assert after != before and after[3] == "#123456"                              # chosen by hand: kept
+    # Undo (the steps the app laid out after the join first): files, tags and colours together
+    undos = 0
+    while S(pg, "s.runs.filter(r => r.format === 'group').length") and undos < 6:
+        pg.keyboard.press("Control+z")
+        undos += 1
+        pg.wait_for_timeout(700)
+    pg.wait_for_function(GROUPS + ".length === 0", timeout=20000)
+    assert S(pg, f"{plot}.map(x => x.color.toUpperCase())") == before
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return {plot}.slice(0, 3).every(x => s.runs.find(r => r.id === x.sig.split('/')[0]).color.toUpperCase() === x.color.toUpperCase()); }})()",
+                         timeout=20000)
+
+
 def test_flight_end_to_end_each_flight_then_the_comparison(pg):
     _join(pg)
     pg.locator(".areas button[data-area=report]").click()

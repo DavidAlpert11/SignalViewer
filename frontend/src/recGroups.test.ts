@@ -2,20 +2,27 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { useApp } from "./store";
 import { reset, run } from "./test/fixtures";
+import { TRACE_COLORS } from "./store/model";
 
+// what the mocked backend answers to PUT /api/groups (null: the runs as they are)
+const answer = vi.hoisted(() => ({ runs: null as unknown[] | null }));
 vi.mock("./api", () => ({ api: {
-  putGroups: vi.fn(async (groups: { id: string; name: string; members: string[] }[]) => ({ changed: [], runs: [] as unknown[] , groups })),
+  putGroups: vi.fn(async (groups: { id: string; name: string; members: string[] }[]) => {
+    const { useApp: app } = await import("./store");
+    return { changed: [], runs: answer.runs ?? app.getState().runs, groups };
+  }),
   groupsSuggest: vi.fn(async () => ({ groups: [{ ids: ["a", "b"], name: "mission", labels: ["6dof", "nav"], why: ["names", "time"] }], flights: [] })),
 } }));
 import { api } from "./api";
-import { groupOf, joinAll, joinCommand, joinFiles, joinRuns, offerGroups, splitGroup, watchGroups } from "./recGroups";
+import { groupOf, joinAll, joinCommand, joinFiles, joinRuns, joined, offerGroups, splitGroup, watchGroups } from "./recGroups";
 import { joinHintOf, joinName } from "./recordings";
 
-beforeEach(() => { reset([run("a", ["x"]), run("b", ["y"]), run("c", ["z"])]); vi.clearAllMocks(); });
+beforeEach(() => { reset([run("a", ["x"]), run("b", ["y"]), run("c", ["z"])]); vi.clearAllMocks(); answer.runs = null; });
 
 test("join, Undo, Redo and split are workspace changes the backend follows", async () => {
   watchGroups();
   const id = joinRuns(["a", "b"], "mission")!;
+  expect(await joined).toBe(true);
   expect(groupOf("a")?.id).toBe(id);
   await vi.waitFor(() => expect(api.putGroups).toHaveBeenLastCalledWith([{ id, name: "mission", members: ["a", "b"] }]));
   useApp.getState().undo();
@@ -25,10 +32,41 @@ test("join, Undo, Redo and split are workspace changes the backend follows", asy
   await vi.waitFor(() => expect(api.putGroups).toHaveBeenLastCalledWith([{ id, name: "mission", members: ["a", "b"] }]));
   // a file is in one joined recording at most
   const id2 = joinRuns(["b", "c"], "other")!;
+  await joined;
   expect(useApp.getState().ws.recordingGroups?.map((g) => g.id)).toEqual([id2]);
-  splitGroup(id2);
+  await splitGroup(id2);
   expect(useApp.getState().ws.recordingGroups).toBeUndefined();
   expect(joinRuns(["a"], "one")).toBeNull();
+});
+
+// FX2: the backend renumbers the recordings after a join / split (A, B, C in colours 1, 2, 3); the lines already drawn
+// follow in the same Undo step, a colour chosen by hand stays, every tab
+test("a join recolours the lines on screen in the join's own Undo step", async () => {
+  const [c1, c2, c3] = TRACE_COLORS;
+  const files = [run("a", ["x"], { tag: "A", color: c1 }), run("b", ["y"], { tag: "B", color: c2 }), run("c", ["z"], { tag: "C", color: c3 })];
+  reset(files);
+  const line = (sig: string, color: string, extra = {}) => ({ sig, color, width: 2, scale: 1, offset: 0, ...extra });
+  useApp.getState().commit((ws) => {
+    ws.tabs[0].plots = [{ id: "p1", title: "", signals: [line("a/x", c1, { autoStyle: "solid" }), line("c/z", c3, { autoStyle: "solid" })] }];
+    ws.tabs.push({ ...ws.tabs[0], id: "t2", plots: [{ id: "p2", title: "", signals: [line("b/y", c2, { autoStyle: "solid" }),
+      line("c/z", "#123456", { autoStyle: "solid", colorSet: true })] }] });
+    return ws;
+  });
+  const before = useApp.getState().past.length;
+  // the backend's answer: a + b one recording (A, colour 1, in a's place), c now B in colour 2
+  answer.runs = [run("a", ["x"], { tag: "A", color: c1 }), run("b", ["y"], { tag: "B", color: c2 }),
+    run("g1", [], { format: "group", tag: "A", color: c1, group: { members: ["a", "b"], labels: [] } } as never),
+    run("c", ["z"], { tag: "B", color: c2 })];
+  joinRuns(["a", "b"], "mission");
+  expect(await joined).toBe(true);
+  const st = useApp.getState();
+  expect(st.past.length).toBe(before + 1);                         // one step: the groups and the colours
+  const [p1] = st.ws.tabs[0].plots, [p2] = st.ws.tabs[1].plots;
+  expect(p1.signals.map((s) => s.color)).toEqual([c1, c2]);        // c/z took the new B's colour
+  expect(p2.signals.map((s) => s.color)).toEqual([c1, "#123456"]); // another tab too; the colour chosen by hand stays
+  useApp.getState().undo();
+  expect(useApp.getState().ws.recordingGroups).toBeUndefined();
+  expect(useApp.getState().ws.tabs[0].plots[0].signals.map((s) => s.color)).toEqual([c1, c3]);
 });
 
 test("files that look like one recording are offered, never joined by themselves", async () => {
@@ -37,13 +75,15 @@ test("files that look like one recording are offered, never joined by themselves
   expect(t?.text).toContain("mission");
   expect(useApp.getState().ws.recordingGroups).toBeUndefined();
   t!.action!.run();
+  await joined;
   expect(useApp.getState().ws.recordingGroups?.[0].members).toEqual(["a", "b"]);
 });
 
-test("several sets joined at once are one Undo (RG12)", () => {
+test("several sets joined at once are one Undo (RG12)", async () => {
   useApp.setState({ ws: { ...useApp.getState().ws, recordingGroups: undefined } });
   const ids = joinAll([{ ids: ["a", "b"], name: "one" }, { ids: ["c", "d"], name: "two" }, { ids: ["e"], name: "alone" }]);
   expect(ids).toHaveLength(2);
+  await joined;
   expect(useApp.getState().ws.recordingGroups?.map((g) => g.name)).toEqual(["one", "two"]);
   useApp.getState().undo();
   expect(useApp.getState().ws.recordingGroups).toBeUndefined();
@@ -54,12 +94,14 @@ test("files selected by hand are joined in one Undo, named by the offer or by wh
   useApp.setState({ fileSel: ["a", "b"] });
   const ids = await joinFiles(["a", "b"]);
   expect(ids).toHaveLength(1);
+  await joined;
   expect(useApp.getState().ws.recordingGroups?.[0]).toMatchObject({ name: "mission", members: ["a", "b"] });   // the offer named them
   expect(useApp.getState().fileSel).toEqual([]);
   useApp.getState().undo();
   expect(useApp.getState().ws.recordingGroups).toBeUndefined();
   reset([run("a", ["x"]), run("b", ["y"]), run("c", ["z"])]);         // (the mocked backend answered with no runs)
   await joinFiles(["b", "c"]);                                         // not the offer's set: what the names share
+  await joined;
   expect(useApp.getState().ws.recordingGroups?.[0].name).toBe("b");    // (b.csv, c.csv share nothing: the first's)
   expect(await joinFiles(["a"])).toEqual([]);                          // one file: says how, joins nothing
   expect(useApp.getState().toasts.some((x) => x.text.includes("two files or more"))).toBe(true);

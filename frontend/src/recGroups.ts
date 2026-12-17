@@ -4,7 +4,7 @@
    whole list whenever it changes (PUT /api/groups is idempotent - Undo, Redo and a restored session are one path).
    After files open, the ones that look like one recording are offered (never joined by themselves). */
 import { api, type RunInfo } from "./api";
-import { useApp } from "./store";
+import { colorLinesQuietly, useApp } from "./store";
 import type { RecordingGroup } from "./store/model";
 import { translate } from "./i18n";
 import { forgetRuns } from "./runGone";
@@ -33,6 +33,44 @@ export async function pushGroups(force = false): Promise<RunInfo[] | null> {
   } catch { sent = null; return null; /* the server is busy: sent again on the next change */ }
 }
 
+let queue: Promise<unknown> = Promise.resolve();
+/** The last join / split asked for (true: the groups changed) - what a caller awaits before it reads the workspace. */
+export let joined: Promise<boolean> = Promise.resolve(false);
+
+/** FX2: the groups changed by the user (join, split), as LY4 moves a recording: the backend first - it renumbers the
+ *  recordings (store._renumber: A, B, C in the palette's colours 1, 2, 3) - then ONE commit with the groups and every
+ *  tab's plots recoloured by the rule (a colour chosen by hand stays, keepsColour). One Undo brings back the files,
+ *  their tags and the lines' colours together (Undo / Redo restore the workspace and watchGroups tells the backend).
+ *  Changes run one after another, each on the groups the one before left. True when the groups changed. */
+function changeGroups(edit: (groups: RecordingGroup[]) => RecordingGroup[]): Promise<boolean> {
+  const step = queue.then(async () => {
+    const groups = edit(useApp.getState().ws.recordingGroups ?? []);
+    const list = groups.map((g) => ({ id: g.id, name: g.name, members: g.members }));
+    const key = JSON.stringify(list);
+    if (key === JSON.stringify(listOf())) return false;
+    sent = key;                                        // the commit below is not sent again by watchGroups
+    let runs: RunInfo[];
+    try { runs = (await api.putGroups(list)).runs; } catch (e) {
+      sent = null;
+      useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
+      return false;
+    }
+    const now = new Set(runs.map((x) => x.id));
+    forgetRuns(useApp.getState().runs.map((x) => x.id).filter((x) => !now.has(x)));
+    useApp.setState({ runs, dataVersion: useApp.getState().dataVersion + 1 });
+    useApp.getState().commit((ws) => {
+      ws.recordingGroups = groups.length ? groups : undefined;
+      // silently: the join / split is the user's own act (a plot whose two files became one recording is coloured by
+      // signal again - no "the plot now colours by..." notice beside the join's)
+      for (const t of ws.tabs) for (const p of t.plots) colorLinesQuietly(p, runs, ws);
+      return ws;
+    });
+    return true;
+  });
+  queue = step.catch(() => false);
+  return step;
+}
+
 /** Keep the backend's groups equal to the workspace's (the first call starts it). */
 export function watchGroups() {
   if (started) return;
@@ -43,36 +81,33 @@ export function watchGroups() {
 
 const newId = () => "g" + Math.random().toString(16).slice(2, 10);
 
-/** Join these files into one recording (one Undo). Returns its id. */
+/** Join these files into one recording (one Undo, once the backend answered). Returns its id. */
 export function joinRuns(members: string[], name: string): string | null {
   return joinAll([{ ids: members, name }])[0] ?? null;
 }
 
-/** RG12: several sets joined at once - each its own recording, all in one Undo (the offer's Join). Returns their ids. */
+/** RG12: several sets joined at once - each its own recording, all in one Undo (the offer's Join). Returns their ids
+ *  at once; the workspace has them when the backend answered (`joined`, FX2). */
 export function joinAll(sets: { ids: string[]; name: string }[]): string[] {
   const ok = sets.filter((g) => g.ids.length >= 2);
   if (!ok.length) return [];
   const ids = ok.map(() => newId());
-  useApp.getState().commit((ws) => {
-    let groups = ws.recordingGroups ?? [];
+  joined = changeGroups((before) => {
+    let groups = before;
     ok.forEach((g, k) => {
       // a file is in one joined recording at most: it leaves the one it was in
       groups = groups.map((x) => ({ ...x, members: x.members.filter((m) => !g.ids.includes(m)) })).filter((x) => x.members.length >= 2);
       groups = [...groups, { id: ids[k], name: g.name.trim() || "recording", members: g.ids }];
     });
-    ws.recordingGroups = groups;
-    return ws;
+    return groups;
   });
   return ids;
 }
 
-/** The joined recording taken apart again (its files stay open). */
-export function splitGroup(id: string) {
-  useApp.getState().commit((ws) => {
-    const rest = (ws.recordingGroups ?? []).filter((g) => g.id !== id);
-    ws.recordingGroups = rest.length ? rest : undefined;
-    return ws;
-  });
+/** The joined recording taken apart again (its files stay open; one Undo, once the backend answered). */
+export function splitGroup(id: string): Promise<boolean> {
+  joined = changeGroups((before) => before.filter((g) => g.id !== id));
+  return joined;
 }
 
 export function renameGroup(id: string, name: string) {
