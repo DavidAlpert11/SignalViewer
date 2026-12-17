@@ -849,7 +849,11 @@ class Store:
             rid = ref_run(token) or own
             name = token[token.index(":") + 1:] if ref_run(token) else token
             if rid == DERIVED_ID:                     # IV1: {Name} in a made signal's edit - another made signal
-                return self.signal(f"{DERIVED_ID}/{name}") if name in self.derived and f"{DERIVED_ID}/{name}" != sig_id else None
+                if name not in self.derived:          # deleted since: say what and what to do
+                    on = sig_id.partition("/")[2] if sig_id.startswith(DERIVED_ID + "/") else self.short_name(sig_id)
+                    raise OpError(f"The step on {on} uses {name}, which no longer exists: remove the step "
+                                  f"or make {name} again.")
+                return self.signal(f"{DERIVED_ID}/{name}") if f"{DERIVED_ID}/{name}" != sig_id else None
             lr = self.runs.get(rid)
             if lr is None and ref_run(token):
                 # like a derived signal whose source file was closed: not shown, never made up

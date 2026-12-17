@@ -181,3 +181,39 @@ def test_a_step_naming_a_made_signal_follows_it(tmp_path):
         assert np.allclose(store.signal("derived/twice")[1], base + 10 * (np.arange(20) + 7))
     finally:
         _made_cleanup(lr)
+
+
+def test_a_step_naming_a_made_signal_that_is_gone_says_what_to_do(tmp_path):
+    """IV1 review: the made signal a step names was deleted - the step's signal is not read (it is listed as not
+    valid), and the message says which step, which signal and what to do."""
+    from svcore.analysis import OpError
+    lr, _src = _made_setup(tmp_path)
+    try:
+        store.set_transforms({"derived/twice": {"expr": "x + {other}"}})
+        store.remove_derived("other", edit=True)
+        with pytest.raises(OpError, match="The step on twice uses other, which no longer exists: remove the step or make other again."):
+            store.signal("derived/twice")
+        info = next(s for s in store.describe_derived()["signals"] if s["id"] == "derived/twice")
+        assert info["valid"] is False
+    finally:
+        _made_cleanup(lr)
+
+
+def test_closing_a_file_a_step_names_is_like_closing_a_recipes_source(tmp_path):
+    """A step on a made signal naming another file's signal, and a recipe made from that file: closing the file leaves
+    both not read alike (KeyError: not shown, never made up)."""
+    lr, src = _made_setup(tmp_path)
+    q = tmp_path / "d.csv"
+    q.write_bytes(("Time,W\n" + "".join(f"{i * 0.1:.1f},{i:.1f}\n" for i in range(20))).encode())
+    lr2 = store.open_file(str(q))
+    try:
+        store.set_transforms({"derived/twice": {"expr": f"x + {{@{lr2.id}:W}}"}})
+        store.add_derived("negate", [f"{lr2.id}/W"], {}, name="fromW")
+        assert np.allclose(store.signal("derived/twice")[1], np.arange(20) * 3.0)
+        store.remove(lr2.id)
+        for sid in ("derived/twice", "derived/fromW"):
+            with pytest.raises(KeyError):
+                store.signal(sid)
+        assert {s["name"]: s["valid"] for s in store.describe_derived()["signals"]}["twice"] is False
+    finally:
+        _made_cleanup(lr)
