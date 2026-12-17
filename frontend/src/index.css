@@ -1192,6 +1192,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .toast.older { padding: 4px 10px; flex-wrap: nowrap; opacity: .88; }
 .toast.older .toast-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .toast.older .btn { height: 22px; }
+/* UAT: a folded message with two buttons - the buttons keep their width (they shrank onto each other), the text gives way */
+.toast.older > .btn, .toast.older > .iconbtn, .toast.older > .toast-more { flex-shrink: 0; }
 .toast.older:hover, .toast.older:focus-within { flex-wrap: wrap; opacity: 1; }
 .toast.older:hover .toast-text, .toast.older:focus-within .toast-text { white-space: normal; }
 

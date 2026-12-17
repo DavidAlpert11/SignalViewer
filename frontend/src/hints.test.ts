@@ -16,6 +16,9 @@ describe("DS1: tips shown once", () => {
     expect(hintOnce("span", "hintSpan")).toBe(false);
     expect(getPrefValue("hintsSeen")).toEqual(["span"]);
     expect(hintOnce("made", "hintMade")).toBe(true);
+    // UAT: one tip at a time - the newer one takes the older one's place
+    expect(hints()).toHaveLength(1);
+    expect(hints()[0].key).toBe("hint-made");
   });
   it("No more tips stops every tip; Show the tips again brings them back", () => {
     hintOnce("span", "hintSpan");

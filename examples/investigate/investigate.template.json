@@ -39,7 +39,7 @@
    ],
    "plots": [
     {
-     "title": "Roll in the three runs (grey: the command)",
+     "title": "Roll in the three runs (dashed: the command)",
      "signals": [
       {
        "name": "Roll",

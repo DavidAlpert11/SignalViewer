@@ -413,8 +413,8 @@ export default function Inspector() {
                   const st = stats[statId(p, s)];
                   const v = st ? shownStats(st, s.scale, s.offset) : null;
                   const off = s.tOffset ?? 0;
-                  const cell = (x: number | null | undefined, i: number) => <td key={i} className="num" title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
-                  const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey) => at === undefined || x === undefined ? cell(x, 0) : (
+                  const cell = (x: number | null | undefined) => <td className="num" title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
+                  const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey) => at === undefined || x === undefined ? cell(x) : (
                     <td className="num" title={`${fmtNum(x, lang, 10)} · t = ${fmtNum(at + off, lang, 8)}`}>
                       <button className={`linklike stats-goto ${cls}`} aria-label={`${t(hint)}: ${fmtNum(at + off, lang, 8)}`}
                         onClick={() => actions.goToTime(at + off)}>{fmtNum(x, lang, 4)}</button></td>);
@@ -427,8 +427,8 @@ export default function Inspector() {
                       {labelsOf(runs, s.sig)
                         ? <tr><td colSpan={3} className="hint">{t("textStatsNote", { n: Object.keys(labelsOf(runs, s.sig)!).length })}</td></tr>
                         : <>
-                            <tr>{link(v?.min, v?.tMin, "stats-min", "anaGoMin")}{link(v?.max, v?.tMax, "stats-max", "anaGoMax")}{cell(v?.mean, 2)}</tr>
-                            <tr className="stats-2">{cell(v?.rms, 0)}{cell(v?.std, 1)}{cell(v?.p2p, 2)}</tr>
+                            <tr>{link(v?.min, v?.tMin, "stats-min", "anaGoMin")}{link(v?.max, v?.tMax, "stats-max", "anaGoMax")}{cell(v?.mean)}</tr>
+                            <tr className="stats-2">{cell(v?.rms)}{cell(v?.std)}{cell(v?.p2p)}</tr>
                           </>}
                     </tbody>
                   );

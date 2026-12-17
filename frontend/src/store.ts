@@ -20,6 +20,7 @@ export {
 } from "./store/selectors";
 export { useApp, type AppState } from "./store/state";
 export { setInspectorByUser } from "./store/inspector";
+export { undoHooks } from "./store/slices/workspace";
 
 /** Every action, under the names they always had (`actions.addSignal`, `actions.goToTime`...). */
 export const actions = { ...plotActions, ...layoutActions, ...viewActions, ...noteActions, ...placeActions, ...profileActions };

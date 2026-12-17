@@ -8,6 +8,10 @@ import type { AppState } from "../state";
 /** Toasts whose action undoes the LAST workspace change go away with the next change / undo / redo. */
 const dropWsUndo = (ts: Toast[]) => (ts.some((t) => t.undoesWs) ? ts.filter((t) => !t.undoesWs) : ts);
 
+/** UAT: the workspace a change left, and how to undo that change when bringing back the workspace before it is not
+ *  enough (closing a file: Undo opens it again - files.ts closeRun). Undo runs it instead, whenever it gets back there. */
+export const undoHooks = new WeakMap<Workspace, () => void>();
+
 /* W10: every workspace a commit makes gets the next revision number; undo / redo bring back the revision
    of the workspace they restore. `savedRev` is the revision last saved to (or opened from) a session file:
    the work is unsaved while they differ - and saved again when Undo returns to that very workspace. */
@@ -46,6 +50,9 @@ export const workspaceSlice = (set: StoreApi<AppState>["setState"], get: StoreAp
   },
   undo: () => {
     const { past, ws, future } = get();
+    // UAT: a change that a plain Undo cannot take back (a closed file - its data left the server): its own undo
+    const own = undoHooks.get(ws);
+    if (own) { undoHooks.delete(ws); set({ toasts: dropWsUndo(get().toasts) }); own(); return; }
     if (!past.length) return;
     revOf.set(ws, get().wsRev);
     const back = past[past.length - 1];
