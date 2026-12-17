@@ -40,6 +40,25 @@ def test_flat_line_is_offered_a_way_out(pg):
     assert pg.locator(".toast", has_text="much larger").count() == 0
 
 
+def test_fx2_the_flat_line_notice_speaks_the_language_of_the_moment(pg):
+    """FX2: the "much larger than the other lines" notice was English in the Hebrew app when the language changed while
+    it was up (its words were fixed when it was made). Its words, and its buttons', follow the language now."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
+    sig(pg, "RPM").click()
+    toast = pg.locator(".toast", has_text="much larger")
+    toast.wait_for()
+    pg.evaluate("window.__sv.setState({ lang: 'he' })")
+    pg.wait_for_function("window.__sv.state().heLoaded")
+    he = pg.locator(".toast", has_text="גדול בהרבה")
+    he.wait_for(timeout=5000)
+    assert "RPM" in he.inner_text() and "much larger" not in he.inner_text()
+    assert he.locator("button", has_text="לציר הימני").count() == 1
+    pg.evaluate("window.__sv.setState({ lang: 'en' })")
+    pg.locator(".toast", has_text="much larger").wait_for(timeout=5000)
+
+
 def test_own_plot_when_the_right_axis_is_taken(pg):
     open_files(pg, "run_a.csv")
     pg.evaluate("""window.__sv.state().commit((ws) => { const p = ws.tabs[0].plots[0]; const id = window.__sv.state().runs[0].id;

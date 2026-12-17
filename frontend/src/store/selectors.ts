@@ -265,8 +265,9 @@ export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean 
   const changed = old.length > 0 && byRec !== wasByRec;
   if (changed) setTimeout(() => {          // after the commit: the notice's Undo undoes it
     const st = useApp.getState();
-    st.toast({ kind: "info", key: "mrc-rule", text: translate(st.lang, byRec ? "mrcByRecording" : "mrcByName"), undoesWs: true, plots: true, ms: 7000,
-      action: { label: translate(st.lang, "undo"), run: () => useApp.getState().undo() } });
+    const key = byRec ? "mrcByRecording" : "mrcByName";
+    st.toast({ kind: "info", key: "mrc-rule", text: translate(st.lang, key), words: { key }, undoesWs: true, plots: true, ms: 7000,
+      action: { label: translate(st.lang, "undo"), words: { key: "undo" }, run: () => useApp.getState().undo() } });
   }, 0);
   return changed;
 }
