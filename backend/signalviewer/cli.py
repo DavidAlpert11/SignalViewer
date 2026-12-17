@@ -13,6 +13,8 @@
     python cli.py templates                                # the templates --template can name
     python cli.py check runs/*.csv --checks checks.json [--junit results.xml]   # pass / fail (CI)
     python cli.py compare golden.csv new.csv --tol-abs 0.5     # against a golden run (CI)
+    python cli.py parted run_a.csv run_b.csv [--from 10 --to 60 | --event 42] [--json]   # IV8: where two runs parted
+    python cli.py changed run.csv --from 41 --to 43 [--compare other.csv] [--json]     # IV8: what changed first
     python cli.py history run_014.csv [--good] [--json]   # the recordings of its kind checked before: when each finding began
     python cli.py summarize logs/ --measures m.json --pattern "kp_{kp}_wind_{wind}" --out table.csv   # a Sweeps table
     python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --out across.html   # TR1
@@ -33,6 +35,7 @@ Exit code 0 = done, 1 = the file or a signal could not be read (the message says
 file could not be read or its report failed (a file with none of the template's signals is only skipped).
 compare-objects with --tolerance:  0 = every error within its tolerance, 1 = one is not, 2 = it could not be
 compared (no such object, no reference velocity...); without --tolerance 0 = done.
+parted / changed:  0 = something parted / changed, 3 = nothing did (like `when`), 1 = an input could not be used.
 check / compare:  0 = every check passed, 1 = a check failed, 2 = a check could not be made (a file or a
 signal missing, a wrong checks file) - so a CI step fails on a broken limit and on broken data.
 """
@@ -139,7 +142,7 @@ EXIT_CODES = {
     "0": "done / every check passed / the condition holds somewhere",
     "1": "an error (a file, a signal or an option could not be used - the message says what to do), or a check failed",
     "2": "check / compare / sweep: a check could not be made (a missing file, signal or state value - never a silent pass)",
-    "3": "when: the condition never holds",
+    "3": "when: the condition never holds; parted: nothing parted in the range; changed: nothing changed",
 }
 # commands an AI agent is not offered over MCP: they change the user's machine beyond the output asked for (AG4)
 # (study: the study-<name> commands are the tools; study-wrap / study-demo-sim run any script - not offered)
@@ -1050,6 +1053,24 @@ def cmd_compare(a) -> int:
     return 2 if count["error"] else 1 if count["fail"] else 0
 
 
+def _investigation(fn, a) -> int:
+    rc, doc, lines = fn(a)
+    print(json.dumps(doc, ensure_ascii=False) if a.json else "\n".join(lines))
+    return rc
+
+
+def cmd_parted(a) -> int:
+    """IV8: where two runs parted - the app's Where they parted on two files (exit 3: nothing parted)."""
+    from . import investigation
+    return _investigation(investigation.parted, a)
+
+
+def cmd_changed(a) -> int:
+    """IV8: what changed between two moments - the app's What changed on one file (exit 3: nothing changed)."""
+    from . import investigation
+    return _investigation(investigation.changed, a)
+
+
 def cmd_readers(a) -> int:
     """T60: the user's own file readers (the readers folder), or write the example reader."""
     from app import userreaders
@@ -1888,6 +1909,41 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--top", type=int, default=10, help="lines per file when everything passes (0 = all); failures are always shown")
     p.add_argument("--junit", help="also write the results as JUnit XML"); p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
     p.set_defaults(fn=cmd_compare)
+    p = sub.add_parser("parted", help="where two runs parted: which signals came apart first, in what order (exit 3: none did)",
+                       description="Two runs of one system (one parameter changed, a new version of a model): every "
+                                   "signal both have, A - B against a threshold from its own noise or the precision it "
+                                   "is written with; ranked by when it parted, ties grouped, which one each follows. "
+                                   "Earlier is a candidate, not a cause: it shows how a change spread. Exit 0 something "
+                                   "parted, 3 nothing did, 1 an input could not be used.")
+    p.add_argument("a", help="run A (the difference is A - B)"); p.add_argument("b", help="run B (times are B's)")
+    p.add_argument("--align", default="start", choices=["start", "aligned", "state", "auto"],
+                   help="line A up with B: from each one's start, as the files' times say, from the start of the same "
+                        "state (--state), or by the best match of one signal (--align-signal)")
+    p.add_argument("--state", help="with --align state: the state signal both runs are counted from")
+    p.add_argument("--align-signal", help="with --align auto: the signal to match (default: the first common one that moves)")
+    p.add_argument("--t0", "--from", dest="t0", type=float, help="only the span from this time (s, B's time); a signal already "
+                   "apart there is listed apart, with when it parted")
+    p.add_argument("--t1", "--to", dest="t1", type=float, help="only the span up to this time (s, B's time)")
+    p.add_argument("--event", type=float, help="a moment in B (s): only what parted before it (with --from / --to: the "
+                   "difference there is given)")
+    p.add_argument("--signals", help="comma-separated names or globs (default: every name both runs have)")
+    p.add_argument("--ignore-below", type=float, metavar="SHARE", help="ignore differences smaller than this share of "
+                   "each signal's range (0.01 = 1 %%; default off - a solver's numeric chatter)")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout (docs/results.schema.json)")
+    p.set_defaults(fn=cmd_parted)
+    p = sub.add_parser("changed", help="what changed first between two moments of a recording (exit 3: nothing did)",
+                       description="Each signal against its own usual level before --from: which left it first, up to "
+                                   "--to, earliest first. Earlier is a candidate, not a cause. Exit 0 something "
+                                   "changed, 3 nothing did, 1 an input could not be used.")
+    p.add_argument("file", help="the recording")
+    p.add_argument("--t0", "--from", dest="t0", type=float, required=True, help="the moment's start (s)")
+    p.add_argument("--t1", "--to", dest="t1", type=float, required=True, help="the moment's end (s)")
+    p.add_argument("--compare", help="another recording: the same analysis on it against its own usual level, a column "
+                                     "beside each signal (lined up from its start, or by --state)")
+    p.add_argument("--state", help="with --compare: line it up from the start of the same occurrence of this state signal")
+    p.add_argument("--signals", help="comma-separated names or globs (default: every signal of the file)")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout (docs/results.schema.json)")
+    p.set_defaults(fn=cmd_changed)
     p = sub.add_parser("readers", help="your own file readers (a format as a Python file in the readers folder)")
     p.add_argument("--example", action="store_true", help="write an example reader (.kv files) into the folder")
     p.add_argument("--example-icd", nargs="?", const="", metavar="RECORDING.tlm",

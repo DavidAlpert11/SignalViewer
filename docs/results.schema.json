@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://davidalpert11.github.io/SignalViewer/results.schema.json",
-  "title": "Signal Viewer report results (<report>.results.json)",
+  "title": "Signal Viewer report results (<report>.results.json; also signalviewer-cli parted / changed --json)",
   "description": "Written beside every report Signal Viewer makes (signalviewer-cli report, the app's Report). Deterministic: the same inputs and checks give the same bytes - no time stamps. A row is one check judged once; only a row against a declared criterion (a checks file, a chosen profile) can fail - the app's own findings are observations, 'outside' / 'inside'. Events group what failed together; 'opening' lists the items the report's first page shows, by the same ids.",
   "type": "object",
   "required": ["schema", "report", "configuration", "reproduce", "summary", "rows", "events", "opening"],
@@ -49,7 +49,16 @@
     "deficiencies": {"type": "array", "items": {"type": "string"}, "description": "the ids of the failed declared criteria"},
     "quality": {"type": "object", "description": "the data-quality gate per run: gaps, time going back, missing values, doubt",
                 "additionalProperties": {"type": "object"}},
-    "against": {"type": "object", "description": "with --against: newly failing, fixed, still failing, moved against an earlier results.json"}
+    "against": {"type": "object", "description": "with --against: newly failing, fixed, still failing, moved against an earlier results.json"},
+    "investigation": {
+      "description": "signalviewer-cli parted / changed --json (the app's Where they parted / What changed): the analysis itself. Its rows are observations, one per signal compared ('outside': parted / changed, at = when; 'inside': stayed the same); a signal left out or with no data has no row. Earlier is a candidate, not a cause.",
+      "type": "object", "required": ["kind", "caveat"],
+      "properties": {"kind": {"enum": ["parted", "changed"]}, "caveat": {"type": "string"}},
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "parted"}}}, "then": {"$ref": "#/$defs/parted"}},
+        {"if": {"properties": {"kind": {"const": "changed"}}}, "then": {"$ref": "#/$defs/changed"}}
+      ]
+    }
   },
   "$defs": {
     "row": {
@@ -74,6 +83,65 @@
         "severity": {"type": ["integer", "null"]}
       }
     },
+    "parted": {
+      "type": "object", "description": "where two runs parted: A - B of every signal both have, against a threshold from its own noise or written precision (or --ignore-below); times are B's",
+      "required": ["a", "b", "align", "shift", "range", "ranked", "already", "same", "skipped", "nodata", "groups", "chain", "onlyA", "onlyB"],
+      "properties": {
+        "a": {"$ref": "#/$defs/file"}, "b": {"$ref": "#/$defs/file"},
+        "align": {"enum": ["start", "aligned", "state", "auto"]},
+        "shift": {"type": "number", "description": "s: A's time = B's time + shift"},
+        "range": {"type": "object", "required": ["kind", "t0", "t1"], "properties": {
+          "kind": {"enum": ["whole", "span", "event"]}, "t0": {"type": "number"}, "t1": {"type": "number"},
+          "event": {"type": ["number", "null"]}, "eventA": {"type": ["number", "null"]}}},
+        "ranked": {"type": "array", "items": {"$ref": "#/$defs/parting"}, "description": "parted inside the range, earliest first"},
+        "already": {"type": "array", "items": {"$ref": "#/$defs/parting"}, "description": "a span: apart before its start and still apart there"},
+        "same": {"type": "array", "items": {"$ref": "#/$defs/parting"}, "description": "never parted in the range"},
+        "skipped": {"type": "array", "items": {"type": "object", "required": ["name", "skip"], "properties": {
+          "name": {"type": "string"}, "skip": {"type": "string", "description": "why: constant, constantDiffers (a constant whose value differs - an input that changed), counter, heartbeat, ..."},
+          "a": {"type": ["number", "null"]}, "b": {"type": ["number", "null"]}}}},
+        "nodata": {"type": "array", "items": {"type": "string"}},
+        "groups": {"type": "array", "description": "ties: their order cannot be told", "items": {"type": "object", "properties": {
+          "t0": {"type": "number"}, "t1": {"type": "number"}, "names": {"type": "array", "items": {"type": "string"}}}}},
+        "chain": {"type": "object", "properties": {"nodes": {"type": "array", "items": {"type": "string"}},
+          "edges": {"type": "array", "items": {"type": "object", "properties": {"a": {"type": "string"}, "b": {"type": "string"},
+            "lag": {"type": ["number", "null"], "description": "s; null: the order only"}, "r": {"type": "number"}}}}}},
+        "onlyA": {"type": "array", "items": {"type": "string"}}, "onlyB": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "parting": {
+      "type": "object", "required": ["name"],
+      "description": "one signal (the fields of the app's /api/divergence answer, without the pictures); 'by', 'regime' and 'thresholdFrom' may gain values",
+      "properties": {
+        "name": {"type": "string"}, "t": {"type": "number", "description": "s, B's time: when it parted"},
+        "tA": {"type": "number"}, "tUncertainty": {"type": "number", "description": "s; 0: exact - more: say 'about'"},
+        "up": {"type": "boolean", "description": "A above B there"}, "stay": {"type": "number"},
+        "by": {"type": "string", "description": "the rule that found it: level, spike, spread, ..."},
+        "regime": {"type": "string", "description": "noiseFree (compared sample by sample) or measured"},
+        "threshold": {"type": "number"}, "thresholdFrom": {"type": "string", "description": "noise, resolution or sensitivity (--ignore-below)"},
+        "noise": {"type": "number"}, "group": {"type": "integer", "description": "index into groups: a tie"},
+        "follows": {"type": "object", "properties": {"name": {"type": "string"}, "lag": {"type": ["number", "null"]}, "r": {"type": "number"}}},
+        "peak": {"type": "object", "description": "the largest |A - B|: t, d = A - B, ratio = |d| / threshold"},
+        "atEnd": {"type": "object"}, "atEvent": {"type": "object"}
+      }
+    },
+    "changed": {
+      "type": "object", "description": "what changed between two moments: each signal against its own usual level before --from (base)",
+      "required": ["file", "name", "from", "to", "base", "items", "clusters", "chain", "skipped"],
+      "properties": {
+        "file": {"type": "string"}, "name": {"type": "string"}, "from": {"type": "number"}, "to": {"type": "number"},
+        "base": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+        "items": {"type": "array", "description": "changed first (earliest first), then the rest", "items": {"type": "object", "required": ["name", "status"], "properties": {
+          "name": {"type": "string"}, "status": {"enum": ["changed", "same", "nodata"]}, "t": {"type": "number"},
+          "rel": {"type": "number", "description": "s from --from"}, "up": {"type": "boolean"}, "stay": {"type": "number"},
+          "strength": {"type": "number", "description": "the largest change in its usual noise"}, "skip": {"type": "string"}}}},
+        "clusters": {"type": "array", "items": {"type": "object", "properties": {"names": {"type": "array", "items": {"type": "string"}},
+          "first": {"type": "string"}, "t0": {"type": "number"}, "t1": {"type": "number"}, "best": {"type": "number"}}}},
+        "event": {"type": ["string", "null"]},
+        "chain": {"type": "object"}, "skipped": {"type": "object", "additionalProperties": {"type": "integer"}},
+        "compared": {"type": ["object", "null"], "description": "--compare: the other file, the same analysis against its own usual level, by name"}
+      }
+    },
+    "file": {"type": "object", "required": ["file", "name"], "properties": {"file": {"type": "string"}, "name": {"type": "string"}}},
     "event": {
       "type": "object", "required": ["id", "run", "t0", "t1", "normative", "merged", "rows"],
       "properties": {
