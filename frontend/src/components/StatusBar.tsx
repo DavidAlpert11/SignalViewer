@@ -1,5 +1,6 @@
 import { countRender } from "../perf";
 import { activeTab, useApp } from "../store";
+import { listRecordings } from "../recordings";
 import { fmtInt, fmtNum, useT } from "../i18n";
 import { effectiveBase, isOnlineBase } from "../mapBase";
 import { useLayerDown } from "../mapLayers";
@@ -8,7 +9,11 @@ export default function StatusBar() {
   countRender("StatusBar");
   const t = useT();
   const lang = useApp((s) => s.lang);
-  const runs = useApp((s) => s.runs).filter((r) => r.format !== "derived");
+  const all = useApp((s) => s.runs);
+  // UAT: a joined recording is not one more file - "3 recordings · 15 files", its samples counted once
+  const runs = all.filter((r) => r.format !== "derived" && r.format !== "group");
+  const joined = all.some((r) => r.format === "group");
+  const nRec = joined ? listRecordings(all).length : runs.length;
   const tab = useApp((s) => activeTab(s.ws));
   const dec = useApp((s) => s.decimation);
   const cursor = useApp((s) => s.cursor);
@@ -34,7 +39,7 @@ export default function StatusBar() {
   const noLink = useLayerDown(shownBase, shownBase !== "offline" && onMap);
   return (
     <footer className="status" role="status">
-      <span>{runs.length === 1 ? t("filesOpenOne") : t("filesOpen", { n: runs.length })}</span>
+      <span>{joined ? t("recsAndFiles", { r: nRec, n: runs.length }) : runs.length === 1 ? t("filesOpenOne") : t("filesOpen", { n: runs.length })}</span>
       <span>{t("samples", { n: fmtInt(samples, lang) })}</span>
       {/* W6: a sentence; the numbers one hover away */}
       {d && d.total > 0 && <span className="status-points" data-reduced={d.shown < d.total ? "1" : "0"}

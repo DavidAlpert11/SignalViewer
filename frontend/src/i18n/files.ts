@@ -71,6 +71,7 @@ export const en = {
   err_csvNoTime: "The column taken as the time holds no numbers or times. Open the file with another column as the time (Import settings ▸ Time column).",
   filesOpen: "{n} files",
   filesOpenOne: "1 file",
+  recsAndFiles: "{r} recordings · {n} files",
   importOptions: "Import options",
   importNothing: "Nothing to show: the file is empty or has no readable rows. Cancel and choose another file, or change the options above (rows to skip, header row).",
   openWithOptions: "Show import options before opening",
