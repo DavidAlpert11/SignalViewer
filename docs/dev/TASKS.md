@@ -408,6 +408,34 @@ they parted exists only as the app's route, so a user's agent can run neither.
 and gets the same ranking as the app; pytest for both commands (table, JSON against the schema, exit codes), the skills'
 test, the MCP tool list.
 
+**IV9 - the story of a divergence, by itself (owner, 2026-12-17 night).** The owner's own case: two runs that differ in
+the navigation model; in one, a navigation error grew, the pitch reached 90 degrees, yaw and roll were then undefined
+and the control diverged completely. He had to work the sequence out by hand: "this should have been automatic". The
+ranking of IV5 gives the order of partings; what is missing is the EVENTS on the way, read from the data alone, and one
+time-ordered account of both. One run is the reference (the one that is fine; A by default, a *Swap* / `reference`).
+- **Events** (`svcore/story.py`, from the two runs' series and the divergence result; each with its time, its signals
+  and the numbers a sentence needs): a signal **leaves everything the reference ever did** (its value outside the
+  reference run's whole range by more than its threshold, held `persist`); a signal **comes to rest on a limit** in one
+  run only (saturation); an **angle triple reaches its singular attitude** (the middle angle of a detected Euler triple
+  within a small margin of ±90 degrees - `svcore/vectors.py` detection, units respected): from there the other two
+  angles are not defined, their partings are marked as an artefact of the angles, and when both runs have the attitude
+  as a quaternion the angle between the two runs' attitudes is ranked as a signal of its own; **no data / not a
+  number** starts in one run only, or **one run ends early**; a **state** signal takes a value in one run that the
+  other does not have then; a difference **runs away** (keeps doubling; the doubling time); the **cascade** (the moment
+  from which most signals part within a short time) - partings after it are marked, they are consequences.
+- **The account:** `story: [{t, kind, signals, ...}]` in time order in the route's answer, the CLI (`parted` prints
+  *What happened, in order* above the ranking; `--json`), the screen (the same block first, a click on a line puts the
+  cursor there and plots its signals) and the report part. Sentences are made where the words live (i18n on the
+  screen, the report's words, the CLI's English) from the kinds - the backend returns numbers, not prose.
+- Wording: an order of events, never a cause; the first parting and the first event are where to look.
+- A second example pair made by a generator (skill sv-example): a small simulated vehicle whose navigation error makes
+  the pitch reach 90 degrees in one run - the test of the whole account, and a card for the user.
+**Done when:** on that pair the account reads, in order: the navigation signal parts first, the pitch leaves the
+reference's range, the triple reaches its singular attitude, roll and yaw jump (marked as the angles' artefact), the
+control saturates / runs away, the cascade; on the pump pair the account is short and has no false event; measured
+pairs with nothing different have NO event (8 seeds); pytest, the CLI's table and JSON (schema), the screen's e2e, the
+report part.
+
 **Later (not in this round):** signals of two runs matched by different names (a name map); three or more runs of one
 parameter (how strongly a feature follows the parameter) - built only if the round's end leaves room, else listed for
 the owner.
@@ -1256,6 +1284,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-17 IV manager: the owner described his own case (a navigation model changed, the pitch reached 90 degrees, yaw / roll undefined, the control diverged) - "this should have been automatic". **IV9** added (Open specs, *Added during the round*): the events on the way and one time-ordered account, in the route, the CLI, the screen and the report. IV7 split: IV7a (the report parts `[[parted]]` / `[[changed]]`, RUNNING on `iv-7a`) and IV7b (cases into the report, after IV6). RUNNING: `iv-5s`, `iv-7a`, `iv-9` (IV9 backend + CLI).
 - 2026-12-17 IV manager: merged the resolution fix (`iv-5b`, 65b632e). Checks: `test_divergence` + `test_agent_investigate` + `test_example_data` 51 passed, mypy; all the manager's earlier probes again (8 seeds, variable-step grids, the oscillation, the two repros, a float32 pair) - right. 1M samples: 0.34 - 0.49 s a signal.
 - 2026-12-17 IV manager: merged IV3 + IV4 (`iv-34`, 3 commits, rebased twice by the manager). The failing IV2 e2e was the test's steps (the hint now asks the Join question), not the behaviour. Checks after the last rebase (manager): tsc, lint baseline none new, Vitest 129 files / 791, e2e `test_link_set` 5, `test_derived_edits` 3, `test_what_changed` 19, `test_made_across` 2; the worker's: also `test_join_recordings` 4, `test_join_visible` 2, `test_which_recordings` 4, `test_compat_157` 13, `test_settings` 3, `test_discoverability` 9, `test_everyday_actions` 9, `test_workflows` 29, parts of `test_features`. A backend bug found by the IV5 screen's needle e2e (a signal resting on a round value gets a huge resolution step) reproduced and sent to `iv-5b`. RUNNING: `iv-5b` (that fix), `iv-5s` (the screen).
 - 2026-12-17 IV manager: merged the IV8 follow-ups (`iv-8`: `inputs`, the no-common-name message, `parted --plot`; pytest 68 by the manager incl. `test_agent_skills`; the picture on the example pair looked at - four rows, the uncertainty band covers where each difference really starts) and the IV1 follow-up (`iv-1`: delete with step dependents; tsc, lint baseline, Vitest 24 + 18, e2e `test_derived_edits` 3). `iv-34` (IV3, IV4) rebased by the manager (one conflict in WhatChanged.tsx): tsc, Vitest 787, e2e `test_link_set` 4, `test_made_across` 2, `test_join_recordings` 4 green; `test_what_changed::test_iv2_one_file_of_a_joined_recording` FAILS with IV4 - sent back with two product follow-ups (the "runs" answer saved with the session; a file outside an explicit link set says so). RUNNING: `iv-34`, the IV5 screen (`iv-5s`).
