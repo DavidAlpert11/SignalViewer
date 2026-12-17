@@ -174,6 +174,15 @@ describe("RP (1.58): what the screen shows reaches the report", () => {
     expect(R(resolveRef(useApp.getState().ws, "Drive", "he")).plots[0].caption).toContain("הוסתר בעין");
   });
 
+  it("the conditions shaded on the plot go to the page, named under it (only the files it draws)", () => {
+    useApp.getState().commit((w) => { w.conditions = [{ id: "c1", name: "Fast", color: "#8E5CD9", visible: true, text: "{Speed} > 30" },
+      { id: "c2", name: "Off", color: "#000", visible: false, text: "{Speed} > 1" }]; return w; });
+    useApp.setState({ condResults: { c1: { a: { intervals: [[6, 19]] }, z: { intervals: [[1, 2]] } }, c2: { a: { intervals: [[0, 30]] } } } as never });
+    const p = R(resolveRef(useApp.getState().ws, "Drive", "en")).plots[0];
+    expect(p.conds).toEqual([{ name: "Fast", color: "#8E5CD9", iv: [[6, 19]] }]);
+    expect(p.caption).toBe("Shaded: Fast.");
+  });
+
   it("the Inspector's numbers: between the cursors as values the server computes (scale, offset, time offset as drawn)", () => {
     useApp.setState({ cursor: { on: true, dual: true, t1: 20, t2: 5 } });
     const md = cursorNumbersText("en")!;
