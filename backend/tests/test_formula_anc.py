@@ -136,8 +136,9 @@ def test_vectors_by_components():
     c = np.cross(a.T, b.T).T
     for k, ax in enumerate("xyz"):
         assert np.allclose(ev(f"cross_{ax}(v0, v1, v2, v3, v4, v5)", *sigs)[1], c[k])
-    ang = np.degrees(np.arccos(np.sum(a * b, axis=0) / np.linalg.norm(a, axis=0) / np.linalg.norm(b, axis=0)))
-    assert np.allclose(ev("angle3(v0, v1, v2, v3, v4, v5)", *sigs)[1], ang, atol=1e-9)
+    cosang = np.sum(a * b, axis=0) / np.linalg.norm(a, axis=0) / np.linalg.norm(b, axis=0)
+    # through the cosine (well conditioned), not against acos (which is not, near 0 and 180)
+    assert np.allclose(np.cos(np.radians(ev("angle3(v0, v1, v2, v3, v4, v5)", *sigs)[1])), cosang, atol=1e-12)
     assert np.allclose(ev("norm3(v0, v1, v2)", *sigs)[1], np.linalg.norm(a, axis=0))
     assert np.allclose(ev("hypot(v0, v1)", *sigs)[1], np.hypot(a[0], a[1]))
-    assert np.allclose(ev("angle3(1, 0, 0, v0, v1, v2)", *sigs)[1], np.degrees(np.arccos(a[0] / np.linalg.norm(a, axis=0))))
+    assert np.allclose(np.cos(np.radians(ev("angle3(1, 0, 0, v0, v1, v2)", *sigs)[1])), a[0] / np.linalg.norm(a, axis=0), atol=1e-12)
