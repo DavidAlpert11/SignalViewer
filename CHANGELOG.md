@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **Menus you can read.** Every right-click menu is a few groups with headings and at most a dozen rows, the rest
+  one hover away; a greyed row says what it needs; with several lines selected *Remove the N selected* is one Undo;
+  rows ticked together in the signal list have *Operations ▾*. Every menu row is also a command in Ctrl+K - the
+  round's abilities, the new formula functions included ("unwrap", "band-pass" open the formula editor with it).
+- **Joined recordings are tagged A, B, C in their order, each its own colour** (three joined recordings were A, F,
+  K, two of them blue); a tag or colour you chose stays, also in a saved session.
+- **Fixed:** the frequency response's note is readable in the dark theme; the Inspector's *Palette* button no longer
+  covers the colours when several signals are selected.
 - **Ctrl+K finds what you want to do, in English or Hebrew** ("difference", "remove line", "rename file"). Commands
   come before signals, and a command that is not ready yet is shown greyed with what it needs.
 - **With two or more lines selected, the plot bar shows** "N lines selected · A − B · Operations ▾".
