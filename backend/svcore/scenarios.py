@@ -50,10 +50,11 @@ def settings(s: studies.Study) -> Settings:
     raw = s.next.extra.get("scenarios")
     if not isinstance(raw, dict):
         return Settings()
-    mode = raw.get("mode") if raw.get("mode") in MODES else "all"
-    chosen = raw.get("chosen") if isinstance(raw.get("chosen"), dict) else {}
+    mode = str(raw.get("mode")) if raw.get("mode") in MODES else "all"
+    got = raw.get("chosen")
+    src: Dict[str, Any] = got if isinstance(got, dict) else {}
     chosen = {str(t): {str(c): list(v) for c, v in cols.items() if isinstance(v, list)}
-              for t, cols in chosen.items() if isinstance(cols, dict)}
+              for t, cols in src.items() if isinstance(cols, dict)}
     try:
         draws = max(1, int(raw.get("draws") or DEFAULT_DRAWS))
     except (TypeError, ValueError):
@@ -241,7 +242,8 @@ def set_mode(s: studies.Study, mode: str, chosen: Optional[Dict[str, Dict[str, L
     """The study's `next.scenarios` (the CLI's --scenarios; the panel edits the same keys)."""
     if mode not in MODES:
         raise ValueError(f"Scenarios '{mode}'? One of: {', '.join(MODES)}.")
-    cur = s.next.extra.get("scenarios") if isinstance(s.next.extra.get("scenarios"), dict) else {}
+    raw = s.next.extra.get("scenarios")
+    cur: Dict[str, Any] = raw if isinstance(raw, dict) else {}
     new = {**cur, "mode": mode}
     if chosen is not None:
         new["chosen"] = chosen
@@ -299,7 +301,7 @@ def missing_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = N
             for c in combos:
                 if tuple(_key(v) for v in c) in have:
                     continue
-                vals = {own.get(n, n): _py(v) for n, v in zip(S + Lc, key)}
-                vals.update({own.get(n, n): _py(v) for n, v in zip(E, c)})
-                out.append((td.spec.id, vals))
+                run = {own.get(n, n): _py(v) for n, v in zip(S + Lc, key)}
+                run.update({own.get(n, n): _py(v) for n, v in zip(E, c)})
+                out.append((td.spec.id, run))
     return out

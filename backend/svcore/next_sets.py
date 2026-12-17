@@ -514,14 +514,14 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
     from svcore import scenarios
     st = scenarios.settings(s)
     plans = scenarios.plan(s, frames, tds=tds)
-    per = {td.spec.id: scenarios.runs_of(plans[td.spec.id], st, len(chosen), k) for td in tds}
+    per_table = {td.spec.id: scenarios.runs_of(plans[td.spec.id], st, len(chosen), k) for td in tds}
     runs: List[Dict[str, Any]] = []
     for i, (key, reason, note, tables) in enumerate(chosen):
         for td in tds:
             if reason == "gap" and td.spec.id not in tables:
                 continue
             base = {_own_name(td, c): _py(v) for c, v in zip(S, key)}
-            for combo in per[td.spec.id][i]:
+            for combo in per_table[td.spec.id][i]:
                 vals = dict(base)
                 for c, v in combo.items():
                     vals[_own_name(td, str(c))] = _py(v)
