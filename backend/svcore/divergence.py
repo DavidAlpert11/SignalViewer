@@ -671,7 +671,8 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
             "dt": None if dt_ is d else dt_, "base": base, "rate": rate, "step": step, "twin": twin, "kinds": (ka, kb)}
 
 
-def _ratio(p: Dict, ta: np.ndarray, k: float, floor: float) -> Tuple[np.ndarray, ...]:
+def _ratio(p: Dict, ta: np.ndarray, k: float, floor: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray, Dict, np.ndarray,
+                                                                  np.ndarray, np.ndarray, np.ndarray]:
     """A prepared pair (not done) judged with k and floor: u, d, the timed difference, the threshold (`threshold_at`),
     the ratio (|A - B| / threshold: 1 where a rule fires) and where each rule fires (level, spike, spread)."""
     u = _grid(ta, p["lo"], p["hi"]) if p["u"] is None else p["u"]
