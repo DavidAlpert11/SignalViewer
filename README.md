@@ -74,7 +74,14 @@ account, no cloud, no telemetry, no internet.
 - **What changed?** – two cursors around the moment: the signals that left their usual range, in time order, and
   which one led which.
 - **Runs side by side** – different clocks and rates aligned, every shared signal ranked by how much it differs; a
-  folder of runs measured file by file into one table, with the built-in measures or your own Python.
+  folder of runs measured file by file into one table, with the built-in measures or your own Python. With several
+  recordings in a plot each keeps its colour and each signal its line style; files of one flight are joined into one
+  recording; A − B, the differences in pairs and every automation (*On which recordings?*) work across them.
+- **Work by hand** – *Find ▸* on a line (above a value, rises, changes, missing values), the span between the cursors
+  as a spectrum, a histogram, X-Y or step-response numbers, vectors and attitudes (dot, cross, angle between, Euler ↔
+  quaternion ↔ matrix, the attitude error through the quaternion), the delay between two signals and the frequency
+  response A → B. Ctrl+K finds what you want to do in English or Hebrew, and *Help ▸ How do I…?* answers about thirty
+  tasks.
 - **Pass / fail you can defend** – requirements (settling, overshoot, rise time, tracking, rate, order of events),
   limits per phase or mode, a golden run with tolerances, data quality: one verdict per file and per run, the same
   checks headless in CI.
@@ -132,7 +139,7 @@ English and Hebrew (right to left) in light and dark themes.
 | **Python 3.9+** (64-bit) | `pip install signalviewer`, then `signalviewer` (the app) or `signalviewer-cli` (the command line) – [which Python](docs/install.md) |
 | **From source** | `git clone`, `pip install -r requirements.txt`, `python run.py` – the first start builds the UI (Node.js LTS, about half a minute) |
 
-Then pick an example: **18 of them, by area** (*Help → Examples*; six on the welcome screen). Each is a short finished
+Then pick an example: **20 of them, by area** (*Help → Examples*; six on the welcome screen). Each is a short finished
 story with a known answer - it opens on a prepared layout in your language, a guide line of two or three steps
 (each says what is on screen and its button does the next one), and a written report; then you try it on your own data.
 First look (a flight log, a pump on a test bench) · a model against its requirements and its reality (a Simulink
@@ -142,7 +149,8 @@ buses (a serial link, a GPS receiver's NMEA, a CAN bus with its DBC) · reports 
 [All the examples](https://davidalpert11.github.io/SignalViewer/examples/)
 The packages are not code-signed yet – [what to do the first time](docs/install.md#first-start-windows-and-macos-warnings).
 **Updates:** the app finds a newer version in a folder you choose (e.g. your lab's network share, where the release's
-file is simply copied) and installs it when you say so; looking online too is your choice, off by default
+file is simply copied) and installs itself when you say so - installed or portable, on Windows, Linux and macOS - putting
+the old version back if anything fails; looking online too is your choice, off by default
 ([updates](docs/install.md#updates)).
 
 ## A tour
@@ -177,6 +185,14 @@ Filter on any axis – the count and the table follow; which sets hold in every 
 </td>
 </tr>
 </table>
+
+**Several recordings, one picture.** Each recording keeps its colour (A, B, C… always in the same order) and each
+signal its line style, so run A's `Roll` and run B's `Roll` read at a glance; *Highlight one recording* thins the rest.
+Files of one flight - a simulation written one file per part - are joined into one recording from the file list.
+Two lines selected give A − B, A ÷ B and the rest in one click; the same signal from several recordings, their
+differences in pairs. [User guide](https://davidalpert11.github.io/SignalViewer/GUIDE/)
+
+<p align="center"><a href="docs/images/72_highlight_recording.png"><img src="docs/images/72_highlight_recording.png" alt="Two recordings in one plot: each in its colour, a line style per signal (top); below, Highlight one recording - one in its colour, the other thin and grey" width="80%"></a></p>
 
 **See it in space.** Any recording with positions, on satellite photos or an offline map, in 3D over the real
 terrain – the cursor's moment on the track and in every plot at once. Online maps are opt-in; offline is the
@@ -338,7 +354,8 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 - **כל נתון של סדרת זמן:** CSV, Parquet, HDF5, ‏`.mat` של MATLAB / Simulink, ‏CAN עם `.dbc`, ‏ROS 2 ‏`.mcap`, לוגי טיסה – או פורמט משלכם דרך קורא קצר בפייתון.
 - **מה השתנה?** שני סמנים סביב הרגע: הסיגנלים שיצאו מהטווח הרגיל שלהם, לפי סדר הזמן, ומי הוביל את מי.
-- **ריצות זו לצד זו:** שעונים וקצבים שונים מיושרים, וכל סיגנל משותף מדורג לפי כמה הוא שונה; תיקייה של ריצות נמדדת קובץ אחר קובץ לטבלה אחת – במדדים המובנים או בפייתון משלכם.
+- **ריצות זו לצד זו:** שעונים וקצבים שונים מיושרים, וכל סיגנל משותף מדורג לפי כמה הוא שונה; תיקייה של ריצות נמדדת קובץ אחר קובץ לטבלה אחת – במדדים המובנים או בפייתון משלכם. כמה הקלטות בגרף: לכל הקלטה צבע משלה ולכל סיגנל סגנון קו; קבצים של טיסה אחת מאוחדים להקלטה אחת; A − B, הפרשים בזוגות וכל אוטומציה (*על אילו הקלטות?*) עובדים על כולן.
+- **עבודה ביד:** *חיפוש ▸* בקו (מעל ערך, עליות, שינויים, ערכים חסרים), הקטע שבין הסמנים כספקטרום, היסטוגרמה, X-Y או מספרי תגובת מדרגה, וקטורים וזוויות מצב (מכפלה סקלרית ווקטורית, זווית ביניהם, אוילר ↔ קווטרניון ↔ מטריצה, שגיאת היציבה דרך הקווטרניון), ההשהיה בין שני סיגנלים ותגובת התדר A → B. ‏Ctrl+K מוצא את מה שרוצים לעשות בעברית או באנגלית, ו*עזרה ▸ איך עושים…?* עונה על כשלושים משימות.
 - **עובר / נכשל שאפשר להגן עליו:** דרישות (התייצבות, חריגה, זמן עלייה, מעקב, קצב, סדר אירועים), מגבלות לפי שלב או מצב, ריצת ייחוס עם טולרנסים ואיכות נתונים – פסק דין לכל קובץ ולכל ריצה, ואותן בדיקות גם ב־CI.
 - **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
 - **ההקלטה העשירית:** קובץ נפתח ואומר מה השתנה מאז הקודם מסוגו; היסטוריה של המתקן ובסיס מהריצות הטובות שלכם; ממצא שסומן "לא בעיה" נשאר כך; יחידות בשמות מומרות; כל מה שנוחש מהשמות מתוקן בקובץ אחד ליד ההקלטה.
@@ -383,7 +400,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 <code dir="ltr">pip install signalviewer</code> קורא את כולם; <code dir="ltr">signalviewer-lite</code> הוא הליבה, ותוספות לכל השאר ([התקנה](docs/install.md), באנגלית).
 
-**התקנה:** מ־[השחרור האחרון](https://github.com/DavidAlpert11/SignalViewer/releases/latest) (Windows, Linux, macOS), או <code dir="ltr">pip install signalviewer</code> (Python 3.9 עד 3.15, 64 ביט). **עדכונים:** האפליקציה מוצאת גרסה חדשה בתיקייה שתבחרו (למשל תיקיית הרשת של המעבדה, שאליה רק מעתיקים את הקובץ של השחרור) ומתקינה אותה כשתאשרו; לחפש גם באינטרנט – רק אם תבחרו, וזה כבוי מראש ([עדכונים](https://davidalpert11.github.io/SignalViewer/GUIDE.he/#updates)). **מדריך:** [המדריך למשתמש בעברית](https://davidalpert11.github.io/SignalViewer/GUIDE.he/).
+**התקנה:** מ־[השחרור האחרון](https://github.com/DavidAlpert11/SignalViewer/releases/latest) (Windows, Linux, macOS), או <code dir="ltr">pip install signalviewer</code> (Python 3.9 עד 3.15, 64 ביט). **עדכונים:** האפליקציה מוצאת גרסה חדשה בתיקייה שתבחרו (למשל תיקיית הרשת של המעבדה, שאליה רק מעתיקים את הקובץ של השחרור) ומתעדכנת בעצמה כשתאשרו – מותקנת או ניידת, ב־Windows, ‏Linux ו־macOS – ואם משהו נכשל הגרסה הקודמת חוזרת; לחפש גם באינטרנט – רק אם תבחרו, וזה כבוי מראש ([עדכונים](https://davidalpert11.github.io/SignalViewer/GUIDE.he/#updates)). **מדריך:** [המדריך למשתמש בעברית](https://davidalpert11.github.io/SignalViewer/GUIDE.he/).
 
 **תיעוד**
 

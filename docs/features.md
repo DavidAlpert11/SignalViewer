@@ -89,6 +89,8 @@ Every feature, area by area. Each one is covered by an automated test that drive
 - **Files of one flight joined from the list** (MR6, [the guide](GUIDE.md#one-flight-in-several-files)): select two files or more (Ctrl+click their rows; *N files selected*), right-click → *These are one recording (join)* - one Undo; also in Ctrl+K and a file's menu (*Join into one recording…*). Files the offer found (*N files look like one recording… Join them?*) keep a small *Join?* chip on their rows after the offer went - a click joins them. A joined recording lists its files under it, folded (*Its files (n)* - open and unchanged), and its menu has *Split into its files*
 - A flight log with more than 40 signals lists its groups closed, except those with signals on the tab's plots (more than 200 signals: all closed); the template suggestions fold away once something is plotted (*▸ Templates (3)* opens them)
 
+![Two simulations of five files each, joined: two recordings, each one tag and one colour, its files listed under it](images/71_join_files.png){ .sv-shot loading=lazy }
+
 ### Found in this file { #found }
 
 - **What the app does by itself, said at once (AU1).** Below the file list one quiet line names what was found in the
@@ -335,6 +337,8 @@ One kind of recording among the others - with its own ready views, its health ch
 - **The same signal from another recording** (ANB): a chip's right-click menu ▸ *Add the same signal from ▸ <recording>* - the recordings that have it (the same name, a unit apart, or a made signal's peer), beside it in the plot; with several chips selected, all of them; coloured by recording by itself; one Undo
 - Exports and reports name the file (“signal · file”), with as many parent folders as needed (“A/test.csv”, “x/A/test.csv”)
 
+![Two recordings in one plot: each in its colour, a line style per signal (top); below, Highlight one recording - one in its colour, the other thin and grey](images/72_highlight_recording.png){ .sv-shot loading=lazy }
+
 ### Legend place
 
 - **Statistics of the shown window** (1.27; a plot's menu ▸ *Legend*): the lowest, mean and highest value of each line over the time on screen, beside it in the legend, recomputed with every pan and zoom - fast on signals of tens of millions of samples. The mean is weighted by time (since R48-I1), as the Inspector's and the Runs matrix's: on uneven sampling each sample counts for the time it stands for.
@@ -502,10 +506,14 @@ One kind of recording among the others - with its own ready views, its health ch
 - **Gimbal lock**: Euler angles made near ±90° pitch (3° by default; a proper order near 0° / 180°) get a condition *near gimbal lock (…)* - its stretches shown as a lane - and the result's tooltip says where; there the roll and yaw split is arbitrary, the quaternion and the rotation vector are not
 - **Health**: a quaternion whose norm is off 1 by more than 0.1% or a matrix that is not orthonormal is said in the result's tooltip (the worst value and where) and corrected (normalised; the nearest rotation) before use; missing samples stay missing
 
+![Compare attitudes: a quaternion against Euler angles - both Euler sets, the error angle and rotation vector through the quaternion](images/75_compare_attitudes.png){ .sv-shot loading=lazy }
+
 ### Delay, correlation and frequency response (ANC)
 
 - **Delay and correlation** (two signals selected, right-click): how much the second follows the first, by cross-correlation between the cursors, else over what the plot shows - "B follows A by 0.18 s (r = 0.93)", a weak or ambiguous match said; *Shift B by it* moves B back by that time (a change ƒ with its Undo), *Copy* copies the sentence
 - **Frequency response A → B** (two signals selected): a new tab with the gain (dB), the phase (deg) and the coherence of B against A (H1 = Pxy / Pxx, Welch averaging; B read on A's samples) on a log frequency axis, over the cursors / the view when it was made. The part of each plot can be changed (gain, phase, coherence, or back to the plain spectrum); the gain and phase are worth trusting where the coherence is high. Reports and pictures draw it the same way
+
+![Frequency response RateCmd → Rate: the gain, the phase and the coherence on log frequency, in a new tab](images/76_frequency_response.png){ .sv-shot loading=lazy }
 
 ### `param()` in formulas
 
@@ -933,7 +941,7 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 
 - Progress + cancel for long operations
 - Undo/Redo
-- Command palette (Ctrl+K): every command under its group, the shortcut on the right; *Confluence…* opens its four ways as a second list (1.40)
+- Command palette (Ctrl+K): every command under its group, the shortcut on the right; it finds what you want to do in English or Hebrew ("difference", "remove line"), commands before signals, one not ready yet greyed with what it needs (DS1); every menu row is a command there (DS2); *Confluence…* opens its four ways as a second list (1.40)
 - Settings: a field finds a setting by any word of its name or hint, the sections a row to jump to (1.40)
 - Only the app's own language is loaded at the start; the other arrives when the language is switched (1.40)
 - Hebrew/English with RTL
@@ -944,11 +952,28 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 - Heavy computations (FFT, statistics, spectrogram, a new signal) a few at a time, so many at once on a big file never exhaust memory; plots and the cursor answer meanwhile (1.30.0; `SV_HEAVY_JOBS`)
 - The examples' recordings are written the first time an example is opened (the packages do not carry them; 1.30.0)
 
+### Updates (1.58)
+
+- **The app finds a newer version by itself** ([how it works](install.md#updates)): in a folder you choose (a lab's
+  network share, where the release's file is only copied) and, if you allow it, online on GitHub - asked once at the
+  first start, changed in *Settings ▸ Updates* (your version, the kind of installation, when it last checked, *Check
+  now*; also *Help → Check for updates…* and Ctrl+K). The check runs in the background at most once a day and never
+  slows the app; a folder that does not answer is said only in Settings.
+- **A small notice** offers it: *Update now*, *Later*, *Skip this version*; unsaved work is asked about first. The file
+  is copied to this computer and checked (complete; a download matches its sha256) before anything runs.
+- **It installs itself** on every kind of install - the Windows installer (for all users after Windows asks for an
+  administrator's approval), the Windows portable package (`.zip` or `.7z`), Linux and macOS - and restarts. If it
+  fails, the old version is put back and started, with what happened, *Try again* and *Open folder*; a portable folder
+  in use by someone else is updated at its next free start. pip shows the command; a source checkout never checks.
+- **The version is always on screen** beside the app's name in the top row and in the window's title.
+
+![A newer version offered in the notice (Update now, Later, Skip this version) beside Settings ▸ Updates](images/73_updates.png)
+
 ### Error details
 
 - Help → Copy error details: the version, the system and the end of the app's own log, to paste into a bug report
 - Help → Report a problem…: the same details copied, and the bug report form opened in your browser
-- Help → Newer versions (Releases page)…: the Releases page in your browser and the version you have - no update check of its own (offline)
+- Help → Newer versions (Releases page)…: the Releases page in your browser and the version you have (the app's own check is *Help → Check for updates…*, below)
 - Errors in the server, background jobs, threads and the interface are written to `~/.signalviewer/logs/signalviewer.log` (1 MB × 4; `SV_LOG_DIR` moves it)
 - An unexpected server error shows a readable message
 - Nothing is sent anywhere
