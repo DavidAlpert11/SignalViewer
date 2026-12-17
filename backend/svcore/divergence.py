@@ -37,7 +37,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from svcore.compare import _grid, _on, _union, _wrap, angle_period
+from svcore.compare import _grid, _on, _union, _unwrap, _wrap, angle_period
 from svcore.decimate import minmax_decimate
 from svcore.firstchange import lag, uninformative
 
@@ -559,6 +559,44 @@ def difference(ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, l
     return period, u, va, vb, (_wrap(va - vb, period) if period else va - vb)
 
 
+def _between(u: np.ndarray, t: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """What one run's own samples say about its value at the grid times `u`: its value where `u` is one of its samples;
+    between two of them, anything from the lower to the higher (a change can happen anywhere between two samples - a
+    step a recording took at its next sample), widened by how far its curve bends there. (low, high) at each u;
+    linear in cost."""
+    j = np.clip(np.searchsorted(t, u, "left"), 0, len(t) - 1)
+    own = t[j] == u
+    prev = y[np.maximum(j - 1, 0)]
+    # a curve bends away from the straight line between two samples by up to an eighth of its second difference
+    # there (at a peak it passes both): a quarter of the run's curvature at the two samples, the smaller of the two (a
+    # step's second difference is no curvature: on its other side the curve is straight)
+    dd = np.abs(np.diff(y, 2)) if len(y) > 2 else np.zeros(len(y))
+    bend = np.r_[dd[:1], dd, dd[-1:]] if len(y) > 2 else np.zeros(len(y))
+    pad = 0.25 * np.fmin(bend[np.maximum(j - 1, 0)], bend[j])
+    lo = np.where(own, y[j], np.fmin(prev, y[j]) - pad)
+    hi = np.where(own, y[j], np.fmax(prev, y[j]) + pad)
+    return lo, hi
+
+
+def timed_difference(u: np.ndarray, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, va: np.ndarray,
+                     vb: np.ndarray, d: np.ndarray, period: Optional[float]) -> np.ndarray:
+    """A - B beyond the timing resolution of the two recordings: the gap between what each run's samples allow at each
+    grid time (`_between`; 0 where they overlap). On one common grid it is A - B itself; on two grids, a fast change -
+    a step of a command, a state, a switch - that falls between samples of one run while the other has already taken
+    it is no difference (the same idea as "one written step is rounding", in time). A real later step, a different
+    height, a spike of several samples: still apart at the samples of both."""
+    if len(ta) == len(tb) and np.array_equal(ta, tb):
+        return d
+    ya2 = _unwrap(np.asarray(ya, dtype=np.float64), period) if period else np.asarray(ya, dtype=np.float64)
+    yb2 = _unwrap(np.asarray(yb, dtype=np.float64), period) if period else np.asarray(yb, dtype=np.float64)
+    alo, ahi = _between(u, ta, ya2)
+    blo, bhi = _between(u, tb, yb2)
+    shift = (va - vb) - d                                      # an angle: the turns d was wrapped by
+    blo, bhi = blo + shift, bhi + shift
+    gap = np.where(alo > bhi, alo - bhi, np.where(ahi < blo, ahi - blo, 0.0))
+    return np.where(np.isfinite(d), gap, np.nan)
+
+
 def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Optional[float] = None,
              event: Optional[float] = None, k: float = 4.0, floor: float = 0.0, persist: int = 3,
              cols: Tuple[float, float, int] = (0.0, 1.0, 0), spark_n: int = 120) -> Dict:
@@ -586,6 +624,9 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
     inA, inB = (ta >= lo) & (ta <= hi), (tb >= lo) & (tb <= hi)
     th = threshold(ya[inA], yb[inB], va, vb, d, period, k, floor)
     thr_u = th["thr"]
+    # sample by sample (noise-free) and the spike rule: only what the timing of the two grids does not explain; the
+    # level, the noise and the scatter read A - B itself (a median and scatters are not fooled by one interval)
+    dt_ = timed_difference(u, np.asarray(ta, dtype=np.float64), ya, np.asarray(tb, dtype=np.float64), yb, va, vb, d, period)
     dts = [float(np.median(np.diff(x))) for x in (ta, tb)]
     rate = 1.0 / max(dts) if max(dts) > 0 else 0.0                 # the coarser of the two
     with np.errstate(all="ignore"):
@@ -593,13 +634,13 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
         over_spread = sp["over"] if sp else np.zeros(len(d), dtype=bool)
         if th["regime"] == "measured":
             # 1 = a rule fires: the level at the threshold, a raw excursion at SPIKE x it, the scatter at its limit
-            ratio = np.fmax(np.abs(th["level"]) / thr_u, np.abs(d) / (SPIKE * thr_u))
+            ratio = np.fmax(np.abs(th["level"]) / thr_u, np.abs(dt_) / (SPIKE * thr_u))
             if sp:
                 ratio = np.fmax(ratio, sp["term"])
             over_level = np.abs(th["level"]) > thr_u
-            over_spike = np.abs(d) > SPIKE * thr_u
+            over_spike = np.abs(dt_) > SPIKE * thr_u
         else:
-            ratio = np.abs(d) / thr_u
+            ratio = np.abs(dt_) / thr_u
             over_level = ratio > 1.0
             over_spike = np.zeros(len(d), dtype=bool)
     ratio = np.minimum(ratio, RATIO_CAP)                          # noise-free runs: huge ratios; capped, still finite
@@ -641,13 +682,13 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
         # still apart at the span's start unless back under the threshold for the `persist` samples up to it (a
         # difference crossing zero right at the start, or a noisy sample there, is not "came back")
         if over[max(0, j0 - persist + 1):j0 + 1].any():
-            out.update(status="already", t=float(u[i]), up=bool(d[i] > 0), by=rule, tUncertainty=unc,
+            out.update(status="already", t=float(u[i]), up=bool((dt_[i] or d[i]) > 0), by=rule, tUncertainty=unc,
                        thresholdAt=float(thr_u[i]))
             i = None
         else:                                                     # parted and came back: looked for again in the span
             i, rule, unc = first(j0)
     if i is not None:
-        sign = th["level"][i] if rule == "level" and th["regime"] == "measured" else d[i]
+        sign = th["level"][i] if rule == "level" and th["regime"] == "measured" else (dt_[i] or d[i])
         out.update(status="parted", t=float(u[i]), up=bool(sign > 0), stay=float(over[i:i_end].mean()), by=rule,
                    thresholdAt=float(thr_u[i]),
                    tUncertainty=unc)

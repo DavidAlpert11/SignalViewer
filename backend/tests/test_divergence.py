@@ -537,3 +537,38 @@ def test_a_state_is_compared_by_its_texts_not_its_codes():
     # the same codes for different texts: apart from the start
     r = parted(ok_a, ok_a, la, {0: "STANDBY", 1: "DEGRADED"})
     assert r["ranked"] and r["ranked"][0]["t"] == pytest.approx(0.0, abs=0.011)
+
+
+# ------------------------------------------------------------------ the timing resolution of two grids
+def _two_grids(delay=0.0, height=1.0, noise=0.0, seed=0):
+    """One step command recorded on two grids (A every 2 ms, B every 10 ms; B's samples straddle the step): the same
+    step, or B's `delay` s later, or of another `height`; optionally each run its own noise."""
+    rng = np.random.default_rng(seed)
+    ta, tb = np.round(np.arange(0, 5, 0.002), 6), np.round(np.arange(0.005, 5, 0.01), 6)
+    a = np.where(ta >= 1.001, 1.0, 0.0) + 0.3 * np.sin(ta)
+    b = np.where(tb >= 1.001 + delay, height, 0.0) + 0.3 * np.sin(tb)
+    if noise:
+        a, b = a + rng.normal(0, noise, len(ta)), b + rng.normal(0, noise, len(tb))
+    return dv.divergence([("u", (ta, a), (tb, b))], 0.005, 4.995, cols=20)
+
+
+def test_a_step_on_two_grids_is_no_parting_unless_its_time_or_height_differs():
+    """Linear interpolation of the coarser grid ramps over the interval where the finer one has already stepped: the
+    full step height for a few samples - the timing resolution of the recordings, not a difference."""
+    for noise in (0.0, 0.01):
+        r = _two_grids(noise=noise)
+        assert not r["ranked"], (noise, r["ranked"][0]["t"], r["ranked"][0]["by"])
+        x = _two_grids(delay=0.05, noise=noise)["ranked"][0]          # B steps 5 of its samples later
+        assert abs(x["t"] - 1.002) <= max(x["tUncertainty"], 0.011), noise
+        x = _two_grids(height=1.2, noise=noise)["ranked"][0]          # the same time, another height
+        assert abs(x["t"] - 1.002) <= max(x["tUncertainty"], 0.011) and not x["up"], noise
+
+
+def test_the_homework_pair_the_same_command_on_two_grids_and_its_answer_parts():
+    from app.store import Store
+    ex = os.path.join(os.path.dirname(EX), "homework")
+    st = Store()
+    ra, rb = st.open_file(os.path.join(ex, "step_sim.mat")).id, st.open_file(os.path.join(ex, "step_measured.csv")).id
+    pairs = [(n, st.signal(f"{ra}/{n}"), st.signal(f"{rb}/{n}")) for n in ("u", "y")]
+    r = dv.divergence(pairs, 0, 5, cols=20)
+    assert [x["name"] for x in r["ranked"]] == ["y"] and [x["name"] for x in r["same"]] == ["u"]
