@@ -172,6 +172,7 @@ rebuilding the layout.
 ### Fixed
 
 - A Sweeps decision page could take the whole app down on a busy machine (its theme was set before the page was ready).
+- Pressing *?* sometimes opened the keyboard shortcuts with "?" already typed in their filter, so only one row showed.
 - The frequency response's note is readable in the dark theme; the Inspector's *Palette* button no longer covers the
   colours when several signals are selected.
 

@@ -59,5 +59,6 @@ def test_one_shortcut_spelling(pg):
     pg.keyboard.press("Escape")
     pg.keyboard.press("?")
     pg.wait_for_selector("table.keys tr")
+    assert pg.locator(".help-filter").input_value() == ""                # "?" opens Help, it is not typed into its filter
     keys = pg.locator("table.keys").first.inner_text()
     assert "Ctrl+Shift+O" in keys and "⇧" not in keys and "Ctrl O" not in keys

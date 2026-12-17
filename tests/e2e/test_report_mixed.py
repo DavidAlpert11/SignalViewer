@@ -35,10 +35,12 @@ def test_one_report_of_a_recording_and_two_sweeps_tables(pg):
     write(pg, DOC)
     # both tables by name, whichever is active in Sweeps; a name not open said in its place
     preview_has(pg, 'class="plot"', "kp_roll", "tracking_error_deg", "nosuch is not open in Sweeps")
-    pg.on("dialog", lambda d: d.accept())
     pg.locator(".replay-make").click()
-    if pg.locator(".dialog .btn", has_text="anyway").count():          # the broken reference: make it anyway
-        pg.locator(".dialog .btn", has_text="anyway").first.click()
+    # the broken reference ([[sweep nosuch]]) is always asked about - once the document is prepared (async): waited for,
+    # not looked for at once (it came late under load, and the save dialog then waited behind it). Answered with Enter
+    # on its button: a mouse click a few ms after the question appears can go to the preview's frame under it (a
+    # sandboxed iframe, its own process, whose hit-test data Chromium updates late) - no click reached the page
+    pg.locator(".dialog .btn", has_text="Make it anyway").press("Enter")
     save_as(pg, "mixed.html")
     pg.wait_for_selector(".toast:has-text('mixed.html')", timeout=90000)
     page = open(os.path.join(pg.env["out"], "mixed.html"), encoding="utf-8").read()
