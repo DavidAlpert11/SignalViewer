@@ -187,6 +187,7 @@ const NOT_COMMANDS: Record<string, string> = {
   mrfRemoveLast: "an action of fxActions.ts - fxMenuItems gives it its command (fx-last)",
   mrfOriginal: "an action of fxActions.ts - fxMenuItems gives it its command (fx-original)",
   mrfEditMade: "an action of fxActions.ts - fxMenuItems gives it its command (fx-made)",
+  alsoFor: "an action of fxActions.ts - fxMenuItems gives it its command (fx-also)",
   ancLagShift: "a button on the Delay result's message (sel-delay)",
   ancLagCopy: "a button on the Delay result's message (sel-delay)",
   rdAddResult: "a button on the Delay result's message (sel-delay): its sentence into the report",

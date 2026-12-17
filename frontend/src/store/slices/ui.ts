@@ -119,6 +119,9 @@ export interface UiSlice {
   analysisPairSeed: { A: string[]; B: string[]; by: "names" | "order" } | null;
   retarget: { state: any; title: string; fromCurrent: boolean } | null;   // "open with new files"
   sameWorkFor: string | null;              // Q87: "add a run with the same work" as this run
+  /** IV3: a list of files to tick (PickFilesDialog) - Make also for ▸ Chosen files…; `run` gets the ticked ids */
+  pickFiles: { title: string; lead?: string; ok: string; items: { id: string; label: string; disabled?: boolean; note?: string }[];
+    checked: string[]; run: (ids: string[]) => void; min?: number } | null;
   /** N4: Style lines dialog - a group's signals (the scope picks the lines) or the legend selection (`lines`) */
   styleDialog: { name: string; sigs: string[]; lines?: { plotId: string; sig: string }[] } | null;
   /** ANC C3a: define a group of signals as a quaternion / rotation matrix (AttDefineDialog); `then` runs after Save */
@@ -342,6 +345,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   checksRun: null,
   retarget: null,
   sameWorkFor: null,
+  pickFiles: null,
   styleDialog: null,
   attDefine: null,
   exportRecOpen: false,

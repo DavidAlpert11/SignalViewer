@@ -7,7 +7,7 @@
 import { api, type RunInfo, type SignalInfo } from "./api";
 import { translate } from "./i18n";
 import { colorLines, newPlotSignal, sameSignalKey, useApp, type PlotSignal, type Workspace } from "./store";
-import { listRecordings, pinnedOf, recordingOf, type Recording } from "./recordings";
+import { copyBase, listRecordings, pinnedOf, recordingOf, type Recording } from "./recordings";
 
 export const DERIVED = "derived";
 const runOf = (id: string) => id.slice(0, id.indexOf("/"));
@@ -87,12 +87,11 @@ export function withEditPeers(ids: string[]): string[] {
 /** How many more signals a linked edit of `ids` reaches (for the dialogs' note). */
 export const linkedExtra = (ids: string[]) => withEditPeers(ids).length - new Set(ids).size;
 
-/** The name of a derived signal's copy for another file: "name (run_b)" - the file's tag replaces
- *  the original's when the name already ends with it. */
-export function peerName(runs: RunInfo[], name: string, from: string | null, to: string): string {
-  const fromName = runs.find((r) => r.id === from)?.name;
-  const base = fromName && name.endsWith(` (${fromName})`) ? name.slice(0, -fromName.length - 3) : name;
-  return `${base} (${runs.find((r) => r.id === to)?.name ?? to})`;
+/** The stored name of a derived signal's copy for another file: "name (run_b)" - the file's name replaces another
+ *  file's when the name already ends with one (a copy of a copy). IV3: what a person reads is the label
+ *  (derivedLabel.ts: the name without the file, then the recording's tag); this name stays for formulas and sessions. */
+export function peerName(runs: RunInfo[], name: string, to: string): string {
+  return `${copyBase(runs, name)} (${runs.find((r) => r.id === to)?.name ?? to})`;
 }
 
 /** Make the derived signal `id` again in file `to` (its derived sources first), unless it exists.
@@ -115,7 +114,7 @@ export async function copyDerived(id: string, to: string, made: Map<string, stri
   const now = useApp.getState().runs;
   const have = findDerived(now, s.op, s.params, src);
   if (have) { made.set(id, have); return have; }
-  const r = await api.createDerived(s.op, src, s.params ?? {}, peerName(now, s.name, homeRun(now, id), to));
+  const r = await api.createDerived(s.op, src, s.params ?? {}, peerName(now, s.name, to));
   useApp.setState({ runs: r.runs });
   // IV1: its edit in place (steps on top of the recipe) too - the copy is the same signal for that file
   if (s.transform) useApp.setState({ runs: (await api.setTransformSpecs({ [r.id]: s.transform })).runs });
@@ -125,41 +124,91 @@ export async function copyDerived(id: string, to: string, made: Map<string, stri
 
 /** Link operations: a new derived signal `id` is made for every other file too. With Link plots
  *  the copies join every plot the original is in. Returns how many were made; `announce: false`
- *  leaves the message to the caller (one for a whole batch - see announceLinked). */
+ *  leaves the message to the caller (one for a whole batch - see linkMade). */
 export async function linkNewDerived(id: string, announce = true): Promise<number> {
+  return linkMade([id], announce);
+}
+
+/** IV3: Link operations for signals made together (a quick operation's result, a vector's components): each made for
+ *  every other file, the copies into the plots beside their originals as ONE Undo step, one message. */
+export async function linkMade(ids: string[], announce = true): Promise<number> {
   const st = useApp.getState();
   if (!st.linkEdits) return 0;
-  const home = homeRun(st.runs, id);
-  if (!home) return 0;
-  const made: string[] = [];
+  return makeFor(ids, listRecordings(st.runs).map((r) => r.id), announce);
+}
+
+/** IV3: make the derived signals `ids` again for the recordings `to` (Make also for ▸, Link operations; a joined
+ *  recording is one target - its own run, never its files one by one): those a recording lacks,
+ *  made there (copyDerived: their derived sources too); with Link plots the copies join the plots of their originals
+ *  (one Undo). Returns how many were made. */
+export async function makeFor(ids: string[], to: string[], announce = true): Promise<number> {
+  const beside = new Map<string, string[]>();
+  let n = 0;
   try {
-    for (const r of dataRuns(st.runs)) {
-      if (r.id === home || mapTo(useApp.getState().runs, id, r.id)) continue;      // it exists already
-      const c = await copyDerived(id, r.id);
-      if (c) made.push(c);
+    for (const id of ids) {
+      const home = homeRun(useApp.getState().runs, id);
+      if (!home) continue;
+      const homeRec = recordingOf(useApp.getState().runs, home);
+      for (const rid of to) {
+        if (recordingOf(useApp.getState().runs, rid) === homeRec || mapTo(useApp.getState().runs, id, rid)) continue;   // its own, or there already
+        const c = await copyDerived(id, rid);
+        if (c) { beside.set(id, [...(beside.get(id) ?? []), c]); n++; }
+      }
     }
   } catch (e) {
     useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   }
-  if (made.length && useApp.getState().linkRuns) addBeside(id, made);
-  if (announce) announceLinked(made.length);
-  return made.length;
+  if (beside.size && useApp.getState().linkRuns) addBeside(beside);
+  if (announce) announceLinked(n);
+  return n;
+}
+
+/** IV3: the recordings a made signal can be made for (Make also for ▸): every other one, with whether it is there
+ *  already and whether that recording has its sources. */
+export function alsoTargets(runs: RunInfo[], id: string): { rec: Recording; has: boolean; can: boolean }[] {
+  const home = homeRun(runs, id);
+  if (!home) return [];
+  const homeRec = recordingOf(runs, home);
+  return listRecordings(runs).filter((r) => r.id !== homeRec)
+    .map((rec) => { const has = !!mapTo(runs, id, rec.id); return { rec, has, can: has || canMake(runs, id, rec.id) }; });
+}
+/** Could `id` be made in file `to`: every free source there, a derived one made there or makeable. */
+function canMake(runs: RunInfo[], id: string, to: string, depth = 0): boolean {
+  if (runOf(id) !== DERIVED) return !!mapTo(runs, id, to);
+  const s = sigOf(runs, id);
+  if (!s?.sources || !s.op || depth > 20) return false;
+  const pin = pinnedOf(s);
+  return s.sources.every((x, i) => pin.has(i) || !!mapTo(runs, x, to) || canMake(runs, x, to, depth + 1));
+}
+
+/** IV3: a made signal with the signals made together with it (a vector's components: one group of one file) - what
+ *  Make also for makes, so a file gets the whole result. */
+export function madeTogether(runs: RunInfo[], id: string): string[] {
+  const s = sigOf(runs, id);
+  const g = typeof s?.params?.group === "string" ? s.params.group : "";
+  if (!g) return [id];
+  const home = homeRun(runs, id);
+  return (derivedRun(runs)?.signals ?? []).filter((x) => x.params?.group === g && homeRun(runs, x.id) === home).map((x) => x.id);
 }
 
 export function announceLinked(n: number) {
   if (n) useApp.getState().toast({ kind: "info", text: translate(useApp.getState().lang, "linkedMade", { n }) });
 }
 
-/** Put `ids` into every plot that shows `beside` (one undo step). */
-function addBeside(beside: string, ids: string[]) {
+/** Put each map entry's copies into every plot that shows its original (one undo step). */
+function addBeside(copies: Map<string, string[]>) {
   const st = useApp.getState();
-  const inSome = st.ws.tabs.some((t) => t.plots.some((p) => p.signals.some((s) => s.sig === beside)));
-  if (!inSome) return;
+  const shown = (sig: string) => st.ws.tabs.some((t) => t.plots.some((p) => p.signals.some((s) => s.sig === sig)));
+  if (![...copies.keys()].some(shown)) return;
   st.commit((ws) => {
     for (const t of ws.tabs) for (const p of t.plots) {
-      if (!p.signals.some((s) => s.sig === beside)) continue;
-      for (const id of ids) if (!p.signals.some((s) => s.sig === id)) p.signals.push(newSignalLike(p.signals.find((s) => s.sig === beside)!, id, ws));
-      colorLines(p, useApp.getState().runs, ws);
+      let changed = false;
+      for (const [beside, ids] of copies) {
+        const src = p.signals.find((s) => s.sig === beside);
+        if (!src) continue;
+        for (const id of ids) if (!p.signals.some((s) => s.sig === id)) { p.signals.push(newSignalLike(src, id, ws)); changed = true; }
+      }
+      if (changed) colorLines(p, useApp.getState().runs, ws);
     }
     return ws;
   });

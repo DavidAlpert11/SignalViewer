@@ -9,9 +9,11 @@ import { translate, type TKey } from "./i18n";
 import { useApp, type MenuItem } from "./store";
 import { backToOriginal, describeSteps, removeLastStep, shortTransform } from "./transforms";
 import { deleteMadeSignals } from "./derivedOps";
+import { alsoTargets, madeTogether, makeFor } from "./peers";
 
 type Sig = RunInfo["signals"][number];
-export interface FxAction { id: "edit" | "last" | "original" | "made" | "delete"; label: string; run: () => void; danger?: boolean; disabled?: boolean }
+export interface FxAction { id: "edit" | "last" | "original" | "made" | "also" | "delete"; label: string; run: () => void; danger?: boolean; disabled?: boolean;
+  items?: MenuItem[] }   // IV3: Make also for ▸ (its files)
 export interface FxGroup { kind: "changed" | "made"; title: string; ids: string[]; lines: string[]; actions: FxAction[] }
 
 /** The operations Create signals can show again, filled in (a formula, and the one / two / several-signal ones).
@@ -54,6 +56,7 @@ export function fxGroups(ids: string[]): FxGroup[] {
       lines: one?.formula && one.formula !== one.name ? [one.formula] : [],
       actions: [
         ...(one ? [{ id: "made" as const, label: tr("mrfEditMade"), run: () => editHowMade(one.id), disabled: !canEditHowMade(one) }] : []),
+        ...alsoAction(made),
         { id: "delete", label: made.length > 1 ? tr("mrfDeleteN", { n: made.length }) : tr("mrfDelete"), danger: true, run: () => { void deleteMadeSignals(made); } },
       ] });
   }
@@ -64,7 +67,38 @@ export function fxGroups(ids: string[]): FxGroup[] {
 export function fxMenuItems(ids: string[]): MenuItem[] {
   return fxGroups(ids).flatMap((g): MenuItem[] => g.kind === "changed"
     ? [{ cmd: "fx-edit", label: g.title, run: () => {}, items: g.actions.map((a) => ({ cmd: `fx-${a.id}`, label: a.label, run: a.run })) }]
-    : g.actions.map((a) => ({ cmd: `fx-${a.id}`, label: a.label, run: a.run, danger: a.danger, disabled: a.disabled, ...(a.id === "delete" ? { keys: "Del" } : {}) })));
+    : g.actions.map((a) => ({ cmd: `fx-${a.id}`, label: a.label, run: a.run, danger: a.danger, disabled: a.disabled, ...(a.items ? { items: a.items } : {}),
+      ...(a.id === "delete" ? { keys: "Del" } : {}) })));
+}
+
+/** IV3: *Make also for ▸* - each other recording, *Chosen files…*, *Every file* - for made signals (with the signals
+ *  made together with them: a vector's components). The copies: peers.ts makeFor (with Link plots, beside the originals). */
+function alsoAction(made: string[]): FxAction[] {
+  const runs = useApp.getState().runs;
+  const ids = Array.from(new Set(made.flatMap((id) => madeTogether(runs, id))));
+  const recs = new Map<string, { label: string; need: boolean; can: boolean }>();
+  for (const id of ids) for (const x of alsoTargets(runs, id)) {
+    const e = recs.get(x.rec.id) ?? { label: `${x.rec.tag ? `${x.rec.tag} · ` : ""}${x.rec.label}`, need: false, can: false };
+    if (!x.has) { e.need = true; e.can ||= x.can; }
+    recs.set(x.rec.id, e);
+  }
+  if (!recs.size) return [];
+  const go = (to: string[]) => { void makeAlso(ids, to); };
+  const open = [...recs].filter(([, e]) => e.need && e.can).map(([id]) => id);
+  const items: MenuItem[] = [...recs].map(([id, e]) => ({ cmd: "fx-also", label: e.label, run: () => go([id]), disabled: !e.need || !e.can,
+    why: !e.need ? tr("alsoHas") : tr("alsoCannot") }));
+  items.push({ label: "", run: () => {}, sep: true },
+    { cmd: "fx-also", label: tr("alsoChosen"), run: () => useApp.setState({ pickFiles: { title: tr("alsoTitle"), ok: tr("alsoMake"),
+      items: [...recs].map(([id, e]) => ({ id, label: e.label, disabled: !e.need || !e.can, note: !e.need ? tr("alsoHas") : !e.can ? tr("alsoCannot") : undefined })),
+      checked: open, run: go } }), disabled: !open.length, why: tr("alsoNone") },
+    { cmd: "fx-also", label: tr("alsoEvery"), run: () => go(open), disabled: !open.length, why: tr("alsoNone") });
+  return [{ id: "also", label: tr("alsoFor"), run: () => {}, items, disabled: !open.length }];
+}
+
+/** Make `ids` for the recordings `to` and say how many were made. */
+export async function makeAlso(ids: string[], to: string[]) {
+  const n = await makeFor(ids, to, false);
+  useApp.getState().toast({ kind: n ? "info" : "error", text: n ? tr("alsoMade", { n }) : tr("alsoCannot") });
 }
 
 /** Create signals, filled in with how this made signal is made; saving makes it again under its name (the plots keep it). */

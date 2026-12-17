@@ -6,6 +6,7 @@
 import type { RunInfo, SignalInfo } from "./api";
 import { translate, type TKey } from "./i18n";
 import { findSets, setName, type VecSet } from "./vectorSets";
+import { copyBase, madeTag } from "./recordings";
 
 type Lang = "en" | "he";
 const SIZE: Record<string, number> = { euler: 3, quat: 4, dcm: 9 };
@@ -28,9 +29,14 @@ function setsIn(runs: RunInfo[], sources: string[], sizes: number[]): VecSet[] |
   return out;
 }
 
-/** The label of a derived signal of the "vector" op, or null (not one, or renamed by the user, or its sources gone). */
+/** The label of a derived signal: a "vector" op's readable label (null: not one, renamed by the user, or its sources
+ *  gone - its name is read). IV3: with two or more recordings open, every made signal's label ends with its recording's
+ *  tag, the original's and its copies' alike ("q → Euler 3-2-1 · roll · A", "derivative(Speed) · B"; a copy's stored
+ *  name "… (run_b.csv)" is read without the file). */
 export function derivedLabel(runs: RunInfo[], s: SignalInfo | undefined, lang: Lang): string | null {
-  return build(runs, s, lang);
+  const own = build(runs, s, lang);
+  const tag = s ? madeTag(runs, s.id) : "";
+  return tag ? `${own ?? copyBase(runs, s!.name)} · ${tag}` : own;
 }
 const CUT = "\u0000";
 /** The label in two parts - the group's ("q → Euler 3-2-1") and the component's ("roll") - for the signal list. */
@@ -38,14 +44,15 @@ export function derivedParts(runs: RunInfo[], s: SignalInfo | undefined, lang: L
   const whole = build(runs, s, lang, CUT);
   if (!whole) return null;
   const [group, comp] = whole.split(` · ${CUT}`);
-  return { group, comp: build(runs, s, lang)!.slice(group.length + 3) || comp };
+  return { group, comp: derivedLabel(runs, s, lang)!.slice(group.length + 3) || comp };
 }
 
 function build(runs: RunInfo[], s: SignalInfo | undefined, lang: Lang, cut?: string): string | null {
   const p = s?.params;
   if (!s || s.op !== "vector" || !p || typeof p.group !== "string" || !s.sources?.length) return null;
-  if (!s.name.startsWith(`${p.group}.`)) return null;                   // renamed: the user's name wins
-  const comp = s.name.slice(p.group.length + 1);
+  const name = copyBase(runs, s.name);                                  // IV3: a copy for another file reads as its original
+  if (!name.startsWith(`${p.group}.`)) return null;                     // renamed: the user's name wins
+  const comp = name.slice(p.group.length + 1);
   if (!comp) return null;
   const c = cut ?? (ANGLE[comp] ? translate(lang, ANGLE[comp]) : comp);
   const fn = String(p.fn), out = String(p.out ?? "euler");

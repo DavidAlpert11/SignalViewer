@@ -43,6 +43,28 @@ export function homeRecording(runs: RunInfo[], id: string, depth = 0): string | 
   return homes.size === 1 ? [...homes][0] : null;
 }
 
+/** IV3: a made signal's name without the file a copy of it was made for - "q_euler321.roll (run_b.csv)" ->
+ *  "q_euler321.roll" (peers.ts peerName adds " (<file name>)" to a copy's stored name); the name itself otherwise. */
+export function copyBase(runs: RunInfo[], name: string): string {
+  if (!name.endsWith(")")) return name;
+  for (const r of runs) if (r.format !== "derived" && name.endsWith(` (${r.name})`)) return name.slice(0, -r.name.length - 3);
+  return name;
+}
+
+/** How many recordings are open (listRecordings' count, without their labels). */
+export function recordingCount(runs: RunInfo[]): number {
+  const inGroup = new Set(runs.flatMap((r) => (r.format === "group" ? r.group?.members ?? [] : [])));
+  return runs.filter((r) => r.format !== "derived" && !inGroup.has(r.id)).length;
+}
+
+/** IV3: the tag of the recording a made signal belongs to (homeRecording), shown in its label when two or more
+ *  recordings are open; "" otherwise. */
+export function madeTag(runs: RunInfo[], id: string): string {
+  if (!id.startsWith("derived/") || recordingCount(runs) < 2) return "";
+  const rec = homeRecording(runs, id);
+  return (rec && runs.find((r) => r.id === rec)?.tag) || "";
+}
+
 /** The distinct recordings of these signal ids, in listRecordings' order. */
 export function recordingsOf(runs: RunInfo[], sigs: string[]): string[] {
   const got = new Set(sigs.map((s) => recordingOf(runs, s)));

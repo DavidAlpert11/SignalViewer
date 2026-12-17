@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { useT } from "../i18n";
 import { fxGroups } from "../fxActions";
 import { gridNote } from "../quickOps";
+import { openMenu } from "./Overlays";
 
 export default function FxSection() {
   const t = useT();
@@ -23,7 +24,8 @@ export default function FxSection() {
           {g.kind === "made" && g.ids.length === 1 && gridNote(g.ids[0], runs, lang) && <p className="hint">{gridNote(g.ids[0], runs, lang)}</p>}
           <div className="arow wrap">
             {g.actions.map((a) => (
-              <button key={a.id} className={`btn outline fx-act-${a.id}${a.danger ? " danger" : ""}`} disabled={a.disabled} onClick={a.run}>{a.label}</button>
+              <button key={a.id} className={`btn outline fx-act-${a.id}${a.danger ? " danger" : ""}`} disabled={a.disabled}
+                onClick={a.items ? (e) => openMenu(e, a.items!) : a.run}>{a.label}{a.items ? " ▸" : ""}</button>
             ))}
           </div>
         </div>

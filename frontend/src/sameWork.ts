@@ -107,7 +107,7 @@ export async function copyWork(from: string, target: CopyTarget, parts: CopyPart
     const have = findDerived(useApp.getState().runs, d.op, params, src);
     if (have) { made.set(id, have); continue; }
     try {
-      const r = await api.createDerived(d.op, src, params, peerName(useApp.getState().runs, d.name, from, to));
+      const r = await api.createDerived(d.op, src, params, peerName(useApp.getState().runs, d.name, to));
       useApp.setState({ runs: r.runs });
       made.set(id, r.id); derived++;
     } catch { missing.add(d.name); }

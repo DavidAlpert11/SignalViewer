@@ -6,9 +6,10 @@
 import { api, type RunInfo } from "./api";
 import { translate } from "./i18n";
 import { actions, useApp, type MenuItem } from "./store";
-import { homeRecording, listRecordings } from "./recordings";
+import { copyBase, homeRecording, listRecordings } from "./recordings";
 import { createPairGroup, signalName } from "./pairs";
 import { announceMade } from "./derivedOps";
+import { linkMade } from "./peers";
 import type * as VectorOps from "./vectorOps";
 import { pairOpItems } from "./pairOps";
 import { fitRows } from "./menuRows";
@@ -34,10 +35,14 @@ export function twoLabel(op: string, a: string, b: string, swap = false): string
   return op === "absdiff" ? `|${x} − ${y}|` : `${x} ${SYM[op]} ${y}`;
 }
 
+/** A signal's name; a made signal's copy for another file without that file (IV3: "x (run_b.csv)" is the same signal
+ *  as "x" of file A - they pair across recordings by name). */
+const madeName = (runs: RunInfo[]) => { const nm = signalName(runs); return (id: string) => (id.startsWith("derived/") ? copyBase(runs, nm(id)) : nm(id)); };
+
 /** What each signal is called in the items and the results: its name without the unit, with its recording's tag when
  *  the selection spans two or more recordings ("Roll·A"). A dot would read as a group: shown as "·". */
 export function quickLabels(ids: string[], runs: RunInfo[]): Map<string, string> {
-  const nameOf = signalName(runs);
+  const nameOf = madeName(runs);
   const recs = new Map(listRecordings(runs).map((r) => [r.id, r]));
   const recOf = new Map(ids.map((id) => [id, homeRecording(runs, id)]));     // IV1: a made signal's too
   const tagged = new Set(recOf.values()).size > 1;
@@ -51,7 +56,7 @@ export function quickLabels(ids: string[], runs: RunInfo[]): Map<string, string>
 /** The same signals from two or more recordings: each recording's signals in the order of the first one's names, when
  *  every recording has each name once and nothing else. Null otherwise. */
 export function acrossRecordings(ids: string[], runs: RunInfo[]): { recs: { id: string; label: string; sigs: string[] }[]; names: string[] } | null {
-  const nameOf = signalName(runs);
+  const nameOf = madeName(runs);
   const bare = (id: string) => nameOf(id).replace(/\s*\[[^\]]*\]$/, "").trim().toLowerCase();
   const order = listRecordings(runs);
   const by = new Map<string, string[]>();
@@ -83,6 +88,7 @@ async function makeOne(op: string, sources: string[], name: string | undefined, 
   useApp.setState({ runs: r.runs, listSelUsed: true });
   actions.addSignal(r.id, plotId);
   announceMade([r.id]);
+  await linkMade([r.id]);                         // IV3: Link operations - the other files too
 }
 
 /** Pair groups (A_i op B_i, one group per entry) made together and put into the plot as ONE Undo step. */
@@ -92,6 +98,7 @@ async function makePairs(groups: { pairs: [string, string][]; sides: [string, st
   if (made.length) actions.addSignals(made, plotId);
   useApp.setState({ listSelUsed: true });
   announceMade(made);
+  await linkMade(made);                           // IV3: one message for the batch
 }
 
 /** The quick operations a selection offers (none for fewer than two): the first items of the signal menus, then a

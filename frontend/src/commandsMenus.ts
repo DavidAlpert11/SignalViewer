@@ -90,6 +90,9 @@ export const MENU_COMMANDS: Command[] = [
   { id: "fx-original", labelKey: "mrfOriginal", group: "cmdGLine", needs: "linechanged", run: (c) => fx(c, "original") },
   { id: "fx-made", labelKey: "mrfEditMade", group: "cmdGLine", needs: "linemade", run: (c) => fx(c, "made") },
   { id: "fx-delete", labelKey: "mrfDelete", group: "cmdGLine", needs: "linemade", run: (c) => fx(c, "delete") },
+  // IV3: Make also for ▸ - its files, in place
+  { id: "fx-also", labelKey: "alsoFor", group: "cmdGLine", needs: "linemade", run: () => {},
+    sub: (_tr, c) => menuSub("fx-also", fxGroups([c.line!.sig]).flatMap((g) => g.actions.find((a) => a.id === "also")?.items ?? [])) },
   { id: "glance-pin", labelKey: "cmd_glance-pin", group: "cmdGLine", needs: "line", run: () => {}, sub: (t, c) => {
     const name = c.line!.sig.slice(c.line!.sig.indexOf("/") + 1);
     return (["min", "max", "mean", "range"] as GlanceStat[]).map((stat) => ({ id: `glance-pin-${stat}`, label: t(`glStat_${stat}` as "glStat_max"), run: () => {

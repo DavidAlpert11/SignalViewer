@@ -10,6 +10,7 @@ import { translate, type TKey } from "./i18n";
 import { actions, useApp, type AttDef, type MenuItem } from "./store";
 import { angleUnit, createVectorGroup } from "./frames";
 import { announceMade } from "./derivedOps";
+import { linkMade } from "./peers";
 import { signalName } from "./pairs";
 import { saveCondition } from "./conditions";
 import { attSpec, defKey, findSets, guessScalarLast, setName, type VecSet } from "./vectorSets";
@@ -85,12 +86,13 @@ async function makeScalar(sources: string[], params: Record<string, unknown>, na
   useApp.setState({ runs: r.runs });
   return r.id;
 }
-function done(ids: string[], plotId?: string) {
+async function done(ids: string[], plotId?: string) {
   const rev = useApp.getState().wsRev;
   if (ids.length) actions.addSignals(ids, plotId);
   useApp.setState({ listSelUsed: true });
   announceMade(ids);
   markGimbal(ids, rev);
+  await linkMade(ids);                            // IV3: Link operations - the other files too, one message
 }
 
 /** C3d: Euler angles made near gimbal lock (the result's quality says where) - a condition "near gimbal lock" on
@@ -149,7 +151,7 @@ export function vectorOpItems(sel: string[], plotId?: string): MenuItem[] {
     const nm = setName(s, "v");
     const conv = (o: Record<string, unknown>, suffix: string) => go(() => sure(s, async (d) => {
       const p = { fn: "attconv", ...attSpec(d), unit, ...o };
-      done(await makeGroup(d.ids, p, `${nm}_${suffix}`), plotId);
+      await done(await makeGroup(d.ids, p, `${nm}_${suffix}`), plotId);
     }));
     const eulerIn = (order: string) => conv({ out: "euler", out_order: order }, `euler${order}`);
     for (const k of keys) {
@@ -228,4 +230,5 @@ async function compareAttitudesNow(A: VecSet, B: VecSet, a: string, b: string, u
   const made = [angle, ...rv, ...diff, ...(A.kind === "euler" ? [] : ea), ...(B.kind === "euler" ? [] : eb)];
   announceMade(made);
   markGimbal(made, rev);
+  await linkMade(made);
 }

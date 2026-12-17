@@ -1,0 +1,105 @@
+"""IV3 (owner, 2026-12-17): work done on one file repeated on others. Quaternion to Euler made on file A is made for B
+and C too with Link operations on (one message), or on demand with *Make also for ▸* (a file, Chosen files…); the
+labels tell A, B and C apart; the lines take their recording's colour (IV1)."""
+import os
+import shutil
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from test_features import S, env, menu_item, open_files, pg  # noqa: E402,F401
+from test_fx_quick_ops import _anc_file, _chip_menu, _id, _made, _plot, _select_chips  # noqa: E402
+
+
+def _row(pg, i):
+    """A legend line: a chip, or a row of the legend beside the plot (many lines)."""
+    return pg.locator(".plot").first.locator(".chip, .lrow").nth(i)
+
+Q = ("XKQ.Q1", "XKQ.Q2", "XKQ.Q3", "XKQ.Q4")
+
+
+def _three(pg):
+    _anc_file(pg.env["data"])
+    for x in ("b", "c"):
+        shutil.copy(os.path.join(pg.env["data"], "anc.csv"), os.path.join(pg.env["data"], f"anc_{x}.csv"))
+    open_files(pg, "anc.csv", "anc_b.csv", "anc_c.csv")
+    return [_id(pg, "anc.csv", n) for n in Q]
+
+
+def _euler(pg, n):
+    _select_chips(pg, [0, 1, 2, 3])
+    _chip_menu(pg, 0)
+    pg.locator(".menu.ctx button", has_text="Euler angles (3-2-1)").first.click()
+    pg.wait_for_function(f"() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length === {n}", timeout=30000)
+
+
+def _chips(pg):
+    return pg.locator(".plot").first.locator(".nm").all_inner_texts()
+
+
+def _tags(pg):
+    return {r["name"]: (r["id"], r["tag"], r["color"]) for r in S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => ({ id: r.id, name: r.name, tag: r.tag, color: r.color }))")}
+
+
+def test_link_operations_make_euler_angles_for_every_file(pg):
+    q = _three(pg)
+    pg.evaluate("() => window.__sv.setState({ linkEdits: true, linkRuns: true })")
+    _plot(pg, q)
+    _euler(pg, 9)
+    made = _made(pg)
+    tags = _tags(pg)
+    names = sorted(m["name"] for m in made)
+    assert any(n.endswith("euler321.roll (anc_b.csv)") for n in names) and any(n.endswith("euler321.roll (anc_c.csv)") for n in names), names
+    # one message for the batch
+    pg.locator(".toast", has_text="Also made for 6 more files").wait_for(timeout=10000)
+    # the copies joined the plot beside the originals; the labels tell A, B and C apart
+    pg.wait_for_function("() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 13")
+    chips = _chips(pg)
+    for t in (tags["anc.csv"][1], tags["anc_b.csv"][1], tags["anc_c.csv"][1]):
+        assert any(c.endswith(f"roll · {t}") for c in chips), (t, chips)
+    # colours follow the recording (IV1's rule, a plot of three recordings)
+    lines = {x["sig"]: x["color"].upper() for x in S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots[0].signals.map(x => ({ sig: x.sig, color: x.color }))")}
+    for m in made:
+        f = "anc.csv" if "(" not in m["name"] else m["name"].split("(")[-1].rstrip(")")
+        assert lines[m["id"]] == tags[f][2].upper(), (m, lines[m["id"]], tags[f])
+    # the original and its copy share a line style (one name)
+    styles = {x["sig"]: x.get("autoStyle") for x in S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots[0].signals")}
+    roll = next(m["id"] for m in made if m["name"].endswith("euler321.roll"))
+    assert styles[roll] == styles[roll + " (anc_b.csv)"] == styles[roll + " (anc_c.csv)"], styles
+
+
+def test_make_also_for_a_file_and_chosen_files(pg):
+    q = _three(pg)
+    pg.evaluate("() => window.__sv.setState({ linkRuns: true })")
+    _plot(pg, q)
+    _euler(pg, 3)                                              # Link operations off: A's only
+    tags = _tags(pg)
+    roll = next(m["id"] for m in _made(pg) if m["name"].endswith("euler321.roll"))
+    i = S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots[0].signals.map(x => x.sig)").index(roll)
+    # the Inspector (the selected line): Make also for ▸ B - the whole group, beside the originals
+    pg.keyboard.press("Escape")
+    _row(pg, i).locator(".nm").click()
+    pg.wait_for_function("() => !!window.__sv.state().selected")
+    pg.locator(".fx-section .fx-act-also").click()
+    b = tags["anc_b.csv"][1]
+    pg.locator(".menu.ctx button", has_text=f"{b} · ").first.click()
+    pg.wait_for_function("() => window.__sv.state().runs.find(r => r.format === 'derived').signals.length === 6", timeout=30000)
+    pg.locator(".toast", has_text="Made for 3 more files").wait_for(timeout=10000)
+    pg.wait_for_function("() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 10")
+    # Chosen files…: B is there already (greyed), C ticked
+    _row(pg, i).click(button="right")
+    pg.locator(".menu.ctx:not(.sub) button[aria-haspopup=menu]", has_text="Change or create").first.hover()
+    pg.locator(".menu.ctx button", has_text="Chosen files").first.click()
+    dlg = pg.locator(".pick-files")
+    dlg.wait_for()
+    assert dlg.locator(f".pick-file[data-id='{tags['anc_b.csv'][0]}'] input").is_disabled()
+    assert dlg.locator(f".pick-file[data-id='{tags['anc_c.csv'][0]}'] input").is_checked()
+    dlg.locator(".pick-files-go").click()
+    pg.wait_for_function("() => window.__sv.state().runs.find(r => r.format === 'derived').signals.length === 9", timeout=30000)
+    c = tags["anc_c.csv"][1]
+    pg.wait_for_function(f"() => [...document.querySelectorAll('.plot .nm')].some(e => e.textContent.endsWith('roll · {c}'))")
+    # Ctrl+K finds it
+    pg.keyboard.press("Escape")
+    pg.keyboard.press("Control+k")
+    pg.locator(".palette-input").fill("make also for")
+    pg.locator(".dialog-body[role=listbox]", has_text="Make also for").wait_for(timeout=5000)

@@ -565,6 +565,8 @@ export const en = {
   "hp_fx-made": "Create signals filled in with how it is made.",
   "kw_fx-delete": "delete made signal remove",
   "hp_fx-delete": "The made signal goes (and asks about what was made from it).",
+  "kw_fx-also": "make also for other files copy made signal repeat same work file b every file",
+  "hp_fx-also": "The made signal (and those made with it) made again for another file, chosen files or every file.",
   "kw_glance-pin": "pin statistic glance min max mean range",
   "hp_glance-pin": "A number of this line on the run's at-a-glance row.",
   "kw_sel-ops": "operations quick several selected all",

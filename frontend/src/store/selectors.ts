@@ -6,7 +6,7 @@ import { dataRuns, runLabels } from "../names";
 import { labelsOf } from "../values";
 import { withoutUnit } from "../units";
 import { LEGACY_FILE_COLORS, LEGACY_TRACE_COLORS, MAX_PLOTS, TRACE_COLORS, type LineStyle, type Plot, type PlotSignal, type Tab, type Workspace } from "./model";
-import { homeRecording, listRecordings, recordingOf } from "../recordings";
+import { copyBase, homeRecording, listRecordings, recordingOf } from "../recordings";
 import { useApp } from "./state";
 import { derivedLabel } from "../derivedLabel";
 import type { CursorState, PickerRequest, PlayMode, Range } from "./types";
@@ -157,7 +157,8 @@ export function fileMark(runs: RunInfo[], sigOrRun: string): { tag: string; colo
 
 /** FR4: what makes two files' signals "the same signal" for the colour rule - the name without the file
  *  and without a unit one file writes after it (a model's "ATT.Roll" and its log's "ATT.Roll [deg]"). */
-export const sameSignalKey = (sig: string) => withoutUnit(sig.slice(sig.indexOf("/") + 1));
+/** IV3: a made signal and its copies for other files (stored as "name (run_b.csv)") are one name: one colour, one style. */
+export const sameSignalKey = (sig: string) => withoutUnit(sig.startsWith("derived/") ? copyBase(useApp.getState().runs, sig.slice(8)) : sig.slice(sig.indexOf("/") + 1));
 
 /** Tags are shown only when they tell files apart: two or more data files open. */
 export const showFileTags = (runs: RunInfo[]) => dataRuns(runs).length > 1;
@@ -204,7 +205,7 @@ export function nameColorMap(ws: Workspace, runs: RunInfo[]): Record<string, str
   const map: Record<string, string> = {};
   for (const t of ws.tabs) for (const p of t.plots) {
     const lines = p.signals.filter((s) => !s.state && !keepsColour(s, runs));
-    if (new Set(lines.map((s) => recordingOf(runs, s.sig)).filter((r) => r)).size > 1) continue;
+    if (new Set(lines.map((s) => homeRecording(runs, s.sig)).filter((r) => r)).size > 1) continue;
     for (const s of lines) { const k = sameSignalKey(s.sig); if (!(k in map) && s.color) map[k] = s.color; }
   }
   return map;
@@ -334,14 +335,14 @@ export function recordingLook(plot: Plot, runs: RunInfo[], highlight: string | n
  *  axis of theirs too (an X-Y plot of a hidden recording draws nothing). The plot itself when nothing of it is hidden. */
 export function shownPlot(plot: Plot, runs: RunInfo[], hidden: string[]): Plot {
   if (!hidden.length) return plot;
-  const off = (sig?: string | null) => !!sig && hidden.includes(recordingOf(runs, sig) ?? "");
+  const off = (sig?: string | null) => !!sig && hidden.includes(homeRecording(runs, sig) ?? "");     // IV3: made lines too
   if (!plot.signals.some((s) => off(s.sig)) && !off(plot.xSignal)) return plot;
   return { ...plot, signals: off(plot.xSignal) ? [] : plot.signals.filter((s) => !off(s.sig)) };
 }
 /** FINB: a plot's number in its tab (1-based) by its id - shownPlot may hand out a copy, which indexOf would not find. */
 export const plotNumber = (tab: { plots: { id: string }[] }, plot: { id: string }) => tab.plots.findIndex((p) => p.id === plot.id) + 1;
 /** LY4: is the recording of this signal (or run) hidden? */
-export const isHiddenRec = (runs: RunInfo[], hidden: string[], sigOrRun: string) => hidden.length > 0 && hidden.includes(recordingOf(runs, sigOrRun) ?? "");
+export const isHiddenRec = (runs: RunInfo[], hidden: string[], sigOrRun: string) => hidden.length > 0 && hidden.includes(homeRecording(runs, sigOrRun) ?? "");
 
 /** the width a new line gets (MR4: 2); a dense line at this width or less is drawn on the canvas fast path (TimeChart) */
 export const DEFAULT_LINE_WIDTH = 2;

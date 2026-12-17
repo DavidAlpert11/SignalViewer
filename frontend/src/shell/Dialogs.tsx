@@ -24,6 +24,7 @@ const JoinDialog = lazyPreload(() => import("../components/JoinDialog"));
 const TransformDialog = lazyPreload(() => import("../components/TransformDialog"));
 const RetargetDialog = lazyPreload(() => import("../components/RetargetDialog"));
 const SameWorkDialog = lazyPreload(() => import("../components/SameWorkDialog"));
+const PickFilesDialog = lazyPreload(() => import("../components/PickFilesDialog"));      // IV3
 const TimeAxisDialog = lazyPreload(() => import("../components/TimeAxisDialog"));
 const StyleLinesDialog = lazyPreload(() => import("../components/StyleLinesDialog"));
 const AttDefineDialog = lazyPreload(() => import("../components/AttDefineDialog"));      // ANC C3a
@@ -57,6 +58,7 @@ export default function Dialogs() {
   const retargetOpen = useApp((s) => !!s.retarget);
   const sameWorkOpen = useApp((s) => !!s.sameWorkFor);
   const timeAxisOpen = useApp((s) => !!s.timeAxisFor);
+  const pickFilesOpen = useApp((s) => !!s.pickFiles);
   const styleOpen = useApp((s) => !!s.styleDialog);
   const exportRecOpen = useApp((s) => s.exportRecOpen);
   const attDefine = useApp((s) => !!s.attDefine);
@@ -88,6 +90,7 @@ export default function Dialogs() {
       {retargetOpen && <RetargetDialog />}
       {sameWorkOpen && <SameWorkDialog />}
       {timeAxisOpen && <TimeAxisDialog />}
+      {pickFilesOpen && <PickFilesDialog />}
       {styleOpen && <StyleLinesDialog />}
       {exportRecOpen && <ExportRecordingDialog />}
       {attDefine && <AttDefineDialog />}
