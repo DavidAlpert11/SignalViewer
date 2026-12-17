@@ -13,6 +13,10 @@ pressure (lags the flow squared) -> the tank's level (filled through the line at
 orifice). So the runs part in that order, each later than the one before. The rest does not depend on kt: the command, the supply voltage (constant,
 the same), the ambient temperature (each run its own sensor noise), and the parameter itself as a constant column
 (param.kt). Speed, flow, pressure, level and temperature carry sensor noise, each run its own (a fixed seed per run).
+
+IV7: param_change_report.md / .he.md - the report an engineer builds on every new version of the model (live parts,
+computed again on whichever two runs it is given):
+    signalviewer-cli report --doc param_change_report.md pump_kt050.csv pump_kt055.csv --out report.html
 """
 import os
 from typing import Dict
@@ -24,6 +28,32 @@ from . import REPO_EXAMPLES
 RATE, DUR = 50.0, 40.0
 ORDER = ["motor.torque", "shaft.speed", "pump.flow", "line.pressure", "tank.level"]   # the model's order
 FILES = {"pump_kt050.csv": (0.050, 1), "pump_kt055.csv": (0.055, 2)}
+REPORTS = {
+    "param_change_report.md": """# The new run against the reference
+
+The first file is the reference (A), the second the new run (B). Every number below is computed again each time the
+report is built, on the two files it is given.
+
+## Where the runs parted
+
+[[parted]]
+
+## What changed when the current was switched on
+
+[[changed B | from 2, to 8, compare A]]
+""",
+    "param_change_report.he.md": """# הריצה החדשה מול ריצת הייחוס
+
+הקובץ הראשון הוא הייחוס (A), השני הריצה החדשה (B). כל מספר כאן מחושב מחדש בכל פעם שהדוח נבנה, על שני הקבצים שניתנו לו.
+
+## היכן הריצות נפרדו
+
+[[parted]]
+
+## מה השתנה כשהזרם הופעל
+
+[[changed B | from 2, to 8, compare A]]
+"""}
 
 
 def run(kt: float, seed: int) -> Dict[str, np.ndarray]:
@@ -72,6 +102,9 @@ def main(out=None) -> None:
     os.makedirs(out, exist_ok=True)
     for name, (kt, seed) in FILES.items():
         write(os.path.join(out, name), run(kt, seed))
+    for name, text in REPORTS.items():
+        with open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
     print("written to", os.path.abspath(out))
 
 

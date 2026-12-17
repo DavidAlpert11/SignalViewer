@@ -12,7 +12,7 @@ from svcore.docfields import format_value
 from svcore.palette import TRACE_COLORS, color_by_recording
 
 PALETTE = list(TRACE_COLORS)                     # MR1: the app's palette (svcore/palette.py)
-PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression", "fidelity", "campaign", "comparison")
+PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression", "fidelity", "campaign", "comparison", "parted", "changed")
 UNITS = {"position": "m", "velocity": "m/s", "attitude": "deg"}
 
 S: Dict[str, Dict[str, Any]] = {
@@ -274,6 +274,61 @@ S: Dict[str, Dict[str, Any]] = {
         "str_cap": "Each of the {n} stretches from its start (0 s), on all its samples; the longest is {l} s.",
         "hp_aside": "{n} findings set aside as not a problem (the names file): {list}.",
         "hp_aside1": "1 finding set aside as not a problem (the names file): {list}.",
+        # IV7: [[parted]] - where two runs parted; [[changed]] - what changed between two moments (app/reportparts_investigate.py)
+        "pa_need": "This part compares two runs: open two recordings (or name them: [[parted A B]]).",
+        "pa_no_rec": "No open recording is named like \"{name}\" (open: {list}). Name it by its name or its tag (A, B ...).",
+        "pa_same_rec": "Name two different recordings: A and B are both {name}.",
+        "pa_args": "Name at most two recordings, [[parted A B]] (a name with spaces in quotes), and one for [[changed FILE]].",
+        "pa_span_event": "A span (from, to) or an event, not both.",
+        "pa_bad_align": "align: one of start, aligned, auto [SIGNAL], state SIGNAL.",
+        "pa_bad_ignore": "ignore: a share of each signal's range, e.g. ignore 2% (at most 100%).",
+        "pa_intro": "**Where {a} (A) and {b} (B) parted** - {how}{shift}; {rng}: {t0} – {t1} s (B's time).",
+        "pa_how": {"start": "lined up from each one's start", "aligned": "lined up as the files' times say",
+                   "state": "lined up from the start of {state} ({value})", "auto": "lined up by matching {signal}"},
+        "pa_shift": ", A moved by {s} s",
+        "pa_rng": {"whole": "the whole time both cover", "span": "the span", "event": "up to the event at {e} s"},
+        "pa_caveat": "Earlier is a candidate, not a cause: where they parted shows how a change spread, not what caused it.",
+        "pa_inputs": "**What differs in the inputs** (the constants of every signal both runs have):",
+        "pa_inputs_head": ["Constant", "A", "B"], "pa_inputs_none": "No constant differs between the runs.",
+        "pa_only": "Only in {side}: {n} signals ({list}).",
+        "pa_ranked": "**Parted, earliest first** - {n} of {m} signals compared{tie}:",
+        "pa_tie": "; the same letter is a tie: their order cannot be told",
+        "pa_head": ["#", "Signal", "Parted at (s)", "Largest A − B", "Where it parted", "Threshold (set by)", "Follows"],
+        "pa_about": "about {t} ± {u}", "pa_at": "{d} at {t} s", "pa_up": "A above B", "pa_down": "A below B",
+        "pa_thr": "{v} ({by})", "pa_by": {"noise": "noise", "resolution": "written precision", "sensitivity": "your setting"},
+        "pa_follows_lag": "same shape as {name}, about {lag} s behind", "pa_follows_order": "after {name} (the order only)",
+        "pa_more": "{n} more parted, later: {list}.",
+        "pa_none": "Nothing parted in the range: every signal compared stayed within its threshold.",
+        "pa_heat_alt": "Where they parted - heat map",
+        "pa_heat_cap": "The heat map: one row per signal of the table, in its order; the colour is |A − B| against the signal's threshold (log scale: grey under it, warm from 1 = the threshold up), the largest in each column of every sample; the black tick is where it parted, the line through it its uncertainty.",
+        "pa_heat_axis": "time (s, B's time)", "pa_heat_bar": "|A − B| / threshold", "pa_heat_mark": "parted (± uncertainty)",
+        "pa_heat_thr": "= threshold", "pa_heat_nodata": "no samples together", "pa_heat_event": "the event",
+        "pa_already": "**Already different at the span's start** ({n}): {list}.", "pa_already_one": "{name} (parted at {t} s)",
+        "pa_same": "**The same in the range** ({n}): {list}.", "pa_left": "**Left out** ({n}): {list}.",
+        "pa_skip": {"constant": "constant", "constantDiffers": "a constant that differs - see the inputs", "counter": "a counter",
+                    "heartbeat": "a clock / heartbeat"},
+        "pa_nodata": "**No samples together in the range** ({n}): {list}.",
+        "pa_hl": "{a} and {b} parted first in {name} at {t} s ({n} signals parted)",
+        "wc_args": "Name one recording: [[changed FILE | from T0, to T1]].",
+        "wc_need_span": "What changed needs the moment: [[changed FILE | from T0, to T1]] (seconds, the second after the first).",
+        "wc_head": "**What changed?** - {a} – {b} s · {rec}",
+        "wc_summary": "{n} signals changed. The first: {first} at {abs} s ({at} s from the span's start); the likeliest to matter: {likely}.",
+        "wc_summary1": "1 signal changed. The first: {first} at {abs} s ({at} s from the span's start); the likeliest to matter: {likely}.",
+        "wc_base": "Each signal against its own usual level before the moment ({b0} – {b1} s).",
+        "wc_caveat": "Earlier is a candidate, not a cause: what moved first is where to look, not proof of what caused it.",
+        "wc_event": "The moment's own signal: {list}.", "wc_at": "{t} s",
+        "wc_cols": ["Signal", "First change (s from the span's start)", "Direction", "Size (× its usual noise)", "Likely to matter (0-100)"],
+        "wc_col_in": "In {name}", "wc_up": "rose", "wc_down": "fell",
+        "wc_in": {"changed": "changed at {rel} s", "same": "no change", "nodata": "no data there", "missing": "not in this recording"},
+        "wc_cmp": "{name}: the same analysis against its own usual level, lined up {how} (its time = this one's + {s} s).",
+        "wc_cmp_how": {"start": "from the start", "state": "from the start of {state}"},
+        "wc_cmp_failed": "{name} could not be lined up ({why}): its column is left out.",
+        "wc_why": {"nostate": "it never enters the same state", "nostart": "it has no start time"},
+        "wc_more": "{n} more changed, later: {list}.", "wc_none": "Nothing changed: every signal stayed within its usual level.",
+        "wc_noroom": "Nothing in {rec} before {a} s to learn each signal's usual level from: put from later, after the recording has run a while.",
+        "wc_same": "**The same** ({n}): {list}.", "wc_left": "**Left out**: {list}.",
+        "wc_nodata": "**No samples around the moment** ({n}): {list}.",
+        "wc_hl": "{rec}: {n} signals changed between {a} and {b} s, the first {name} at {t} s",
         "bad_num": "{part}: \"{o}\" needs a number, e.g. {key} 2.",
         "bad_opt": "{part}: the option \"{o}\" is not known (known: {known}).",
         "no_ref": "No object named \"{r}\" (objects: {list}).", "no_base": "No open file named like \"{b}\" (files: {list}).",
@@ -554,6 +609,59 @@ S: Dict[str, Dict[str, Any]] = {
         "str_cap": "כל אחד מ-{n} הקטעים מתחילתו (0 ש'), על כל הדגימות שלו; הארוך ביותר {l} ש'.",
         "hp_aside": "{n} ממצאים הוצאו כלא-בעיה (קובץ השמות): {list}.",
         "hp_aside1": "ממצא אחד הוצא כלא-בעיה (קובץ השמות): {list}.",
+        "pa_need": "החלק הזה משווה שתי ריצות: פתחו שתי הקלטות (או ציינו אותן: [[parted A B]]).",
+        "pa_no_rec": "אין הקלטה פתוחה בשם כמו \"{name}\" (פתוחות: {list}). ציינו אותה בשמה או בתג שלה (A, B ...).",
+        "pa_same_rec": "ציינו שתי הקלטות שונות: A ו-B שתיהן {name}.",
+        "pa_args": "ציינו לכל היותר שתי הקלטות, [[parted A B]] (שם עם רווחים במירכאות), ואחת ל-[[changed FILE]].",
+        "pa_span_event": "טווח (from, to) או אירוע, לא שניהם.",
+        "pa_bad_align": "align: אחד מ-start, aligned, auto [SIGNAL], state SIGNAL.",
+        "pa_bad_ignore": "ignore: חלק מהטווח של כל סיגנל, למשל ignore 2% (עד 100%).",
+        "pa_intro": "**היכן {a} (A) ו-{b} (B) נפרדו** - {how}{shift}; {rng}: {t0} – {t1} ש' (הזמן של B).",
+        "pa_how": {"start": "מיושרות מתחילת כל אחת", "aligned": "מיושרות לפי הזמנים בקבצים",
+                   "state": "מיושרות מתחילת {state} ({value})", "auto": "מיושרות לפי התאמת {signal}"},
+        "pa_shift": ", A הוזזה ב-{s} ש'",
+        "pa_rng": {"whole": "כל הזמן ששתיהן מכסות", "span": "הטווח", "event": "עד האירוע ב-{e} ש'"},
+        "pa_caveat": "מוקדם יותר הוא חשוד, לא סיבה: היכן שהן נפרדו מראה איך שינוי התפשט, לא מה גרם לו.",
+        "pa_inputs": "**מה שונה בקלטים** (הקבועים מכל סיגנל שיש בשתי הריצות):",
+        "pa_inputs_head": ["קבוע", "A", "B"], "pa_inputs_none": "אף קבוע אינו שונה בין הריצות.",
+        "pa_only": "רק ב-{side}: {n} סיגנלים ({list}).",
+        "pa_ranked": "**נפרדו, המוקדם ראשון** - {n} מתוך {m} סיגנלים שהושוו{tie}:",
+        "pa_tie": "; אותה אות היא תיקו: אי אפשר לקבוע את הסדר ביניהם",
+        "pa_head": ["#", "סיגנל", "נפרד ב- (ש')", "הפרש A − B הגדול ביותר", "היכן שנפרד", "סף (נקבע לפי)", "בא אחרי"],
+        "pa_about": "בערך {t} ± {u}", "pa_at": "{d} ב-{t} ש'", "pa_up": "A מעל B", "pa_down": "A מתחת ל-B",
+        "pa_thr": "{v} ({by})", "pa_by": {"noise": "רעש", "resolution": "דיוק הכתיבה", "sensitivity": "ההגדרה שלכם"},
+        "pa_follows_lag": "אותה צורה כמו {name}, בערך {lag} ש' אחריו", "pa_follows_order": "אחרי {name} (הסדר בלבד)",
+        "pa_more": "עוד {n} נפרדו, מאוחר יותר: {list}.",
+        "pa_none": "שום דבר לא נפרד בטווח: כל סיגנל שהושווה נשאר בתוך הסף שלו.",
+        "pa_heat_alt": "היכן נפרדו - מפת חום",
+        "pa_heat_cap": "מפת החום: שורה לכל סיגנל בטבלה, באותו סדר; הצבע הוא |A − B| ביחס לסף של הסיגנל (סקאלה לוגריתמית: אפור מתחתיו, חם מ-1 = הסף ומעלה), הגדול ביותר בכל עמודה מכל הדגימות; הקו השחור הוא היכן שנפרד, והקו שחוצה אותו - אי הוודאות.",
+        "pa_heat_axis": "זמן (ש', הזמן של B)", "pa_heat_bar": "|A − B| / סף", "pa_heat_mark": "נפרד (± אי ודאות)",
+        "pa_heat_thr": "= הסף", "pa_heat_nodata": "אין דגימות משותפות", "pa_heat_event": "האירוע",
+        "pa_already": "**כבר שונים בתחילת הטווח** ({n}): {list}.", "pa_already_one": "{name} (נפרד ב-{t} ש')",
+        "pa_same": "**זהים בטווח** ({n}): {list}.", "pa_left": "**הושמטו** ({n}): {list}.",
+        "pa_skip": {"constant": "קבוע", "constantDiffers": "קבוע ששונה - ראו בקלטים", "counter": "מונה", "heartbeat": "שעון / דופק"},
+        "pa_nodata": "**אין דגימות משותפות בטווח** ({n}): {list}.",
+        "pa_hl": "{a} ו-{b} נפרדו לראשונה ב-{name} ב-{t} ש' ({n} סיגנלים נפרדו)",
+        "wc_args": "ציינו הקלטה אחת: [[changed FILE | from T0, to T1]].",
+        "wc_need_span": "מה השתנה צריך את הרגע: [[changed FILE | from T0, to T1]] (בשניות, השני אחרי הראשון).",
+        "wc_head": "**מה השתנה?** - {a} – {b} ש' · {rec}",
+        "wc_summary": "{n} סיגנלים השתנו. הראשון: {first} ב-{abs} ש׳ ({at} ש׳ מתחילת הטווח); הסביר ביותר: {likely}.",
+        "wc_summary1": "סיגנל אחד השתנה. הראשון: {first} ב-{abs} ש׳ ({at} ש׳ מתחילת הטווח); הסביר ביותר: {likely}.",
+        "wc_base": "כל סיגנל מול הרמה הרגילה שלו לפני הרגע ({b0} – {b1} ש').",
+        "wc_caveat": "מוקדם יותר הוא חשוד, לא סיבה: מה שזז ראשון הוא היכן לחפש, לא הוכחה למה שגרם לזה.",
+        "wc_event": "הסיגנל של הרגע עצמו: {list}.", "wc_at": "{t} ש'",
+        "wc_cols": ["סיגנל", "השינוי הראשון (ש' מתחילת הקטע)", "כיוון", "גודל (× הרעש הרגיל שלו)", "סיכוי שזה חשוב (0-100)"],
+        "wc_col_in": "ב-{name}", "wc_up": "עלה", "wc_down": "ירד",
+        "wc_in": {"changed": "השתנה ב-{rel} ש'", "same": "בלי שינוי", "nodata": "אין שם נתונים", "missing": "לא בהקלטה הזו"},
+        "wc_cmp": "{name}: אותו ניתוח מול הרמה הרגילה שלו, מיושר {how} (הזמן שלו = של זה + {s} ש').",
+        "wc_cmp_how": {"start": "מההתחלה", "state": "מתחילת {state}"},
+        "wc_cmp_failed": "לא ניתן ליישר את {name} ({why}): העמודה שלו הושמטה.",
+        "wc_why": {"nostate": "הוא אף פעם לא נכנס לאותו מצב", "nostart": "אין לו זמן התחלה"},
+        "wc_more": "עוד {n} השתנו, מאוחר יותר: {list}.", "wc_none": "שום דבר לא השתנה: כל סיגנל נשאר ברמה הרגילה שלו.",
+        "wc_noroom": "אין ב-{rec} שום דבר לפני {a} ש' ממנו ללמוד את הרמה הרגילה של כל סיגנל: הזיזו את from מאוחר יותר, אחרי שההקלטה רצה זמן מה.",
+        "wc_same": "**זהים** ({n}): {list}.", "wc_left": "**הושמטו**: {list}.",
+        "wc_nodata": "**אין דגימות סביב הרגע** ({n}): {list}.",
+        "wc_hl": "{rec}: {n} סיגנלים השתנו בין {a} ל-{b} ש', הראשון {name} ב-{t} ש'",
         "bad_num": "{part}: \"{o}\" דורש מספר, למשל {key} 2.",
         "bad_opt": "{part}: האפשרות \"{o}\" אינה מוכרת (מוכרות: {known}).",
         "no_ref": "אין אובייקט בשם \"{r}\" (אובייקטים: {list}).", "no_base": "אין קובץ פתוח בשם כמו \"{b}\" (קבצים: {list}).",
@@ -562,7 +670,9 @@ S: Dict[str, Dict[str, Any]] = {
 KNOWN = {"requirements": "top N, table, failures, plots", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
          "states": "min Xs, table", "trajectory": "3d, map, table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all", "coverage": "", "quality": "", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
-         "chain": "top N, table, recorded, of NAME; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table | response | imu | scenarios]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]"}
+         "chain": "top N, table, recorded, of NAME; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table | response | imu | scenarios]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]",
+         "parted": "[[parted A B]]; align start | aligned | auto [SIGNAL] | state SIGNAL, from T0, to T1, event T, signals NAME; NAME, ignore X%, top N, table",
+         "changed": "[[changed FILE]]; from T0, to T1 (both needed), compare OTHER, state SIGNAL, signals NAME; NAME, top N"}
 
 
 class PartError(Exception):
@@ -693,6 +803,8 @@ def options(part: str, opts: Sequence[str]) -> Dict:
             v = float(m.group(2))
             out[m.group(1).lower()] = int(v) if m.group(1).lower() in ("top", "plots") else (v / 100 if m.group(3) == "%" or m.group(1).lower() in ("small", "large") else v)
             continue
+        if part in ("parted", "changed") and _investigation_option(part, o, out):
+            continue
         m = re.fullmatch(r"(header|length|type|checksum|stuffing)\s*[= ]\s*(\S+)", o, re.I)
         if m and part == "messages":
             out[m.group(1).lower()] = m.group(2)
@@ -742,6 +854,46 @@ def options(part: str, opts: Sequence[str]) -> Dict:
                 raise NumberError(o, k.group(1).lower())
             raise PartError(o)
     return out
+
+
+_SECONDS = r"(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*s?"
+
+
+def _investigation_option(part: str, o: str, out: Dict) -> bool:
+    """IV7: [[parted]] / [[changed]]'s own options (app/reportparts_investigate.py) into `out`; False: not one of them."""
+    m = re.fullmatch(r"(from|to|event)(?:\s*[= ]\s*(.*))?", o, re.I)
+    if m and (part == "parted" or m.group(1).lower() != "event"):
+        n = re.fullmatch(_SECONDS, (m.group(2) or "").strip(), re.I)
+        if not n:
+            raise NumberError(o, m.group(1).lower())
+        out[{"from": "t0", "to": "t1", "event": "event"}[m.group(1).lower()]] = float(n.group(1))
+        return True
+    m = re.fullmatch(r"signals?\s*[= ]\s*(.+)", o, re.I)
+    if m:
+        out.setdefault("signals", []).extend(x.strip().strip('"') for x in m.group(1).split(";") if x.strip())
+        return True
+    m = re.fullmatch(r"(compare|state)\s*[= ]\s*(.+)", o, re.I)
+    if m and part == "changed":
+        out["compare" if m.group(1).lower() == "compare" else "alignName"] = m.group(2).strip().strip('"')
+        return True
+    m = re.fullmatch(r"align(?:\s*[= ]\s*(\S+)(?:\s+(.+))?)?", o, re.I)
+    if m and part == "parted":
+        how = (m.group(1) or "").lower()
+        if how not in ("start", "aligned", "auto", "state") or (how == "state" and not m.group(2)) or (how in ("start", "aligned") and m.group(2)):
+            raise PartError(S["en"]["pa_bad_align"])
+        out["align"] = how
+        if m.group(2):
+            out["alignName"] = m.group(2).strip().strip('"')
+        return True
+    m = re.fullmatch(r"ignore(?:\s*[= ]\s*(.*))?", o, re.I)
+    if m and part == "parted":
+        n = re.fullmatch(r"((?:\d+\.?\d*|\.\d+))\s*(%)?", (m.group(1) or "").strip())
+        v = (float(n.group(1)) / (100.0 if n.group(2) else 1.0)) if n else -1.0
+        if not 0.0 <= v <= 1.0:
+            raise PartError(S["en"]["pa_bad_ignore"])
+        out["ignore"] = v
+        return True
+    return False
 
 
 class Part:

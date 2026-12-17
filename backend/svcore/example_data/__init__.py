@@ -294,7 +294,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     ([f"homework/{n}" for n in ("step_sim.mat", "step_measured.csv", "checks.json", "homework.template.json",
                                 "homework.template.he.json", "homework_report.md", "homework_report.he.md")], ["scipy"], _homework),
     # IV5: one simulation run twice, one parameter changed - where the runs part
-    (["param_change/pump_kt050.csv", "param_change/pump_kt055.csv"], [], _param_change),
+    (["param_change/pump_kt050.csv", "param_change/pump_kt055.csv", "param_change/param_change_report.md",
+      "param_change/param_change_report.he.md"], [], _param_change),
     (["multirate/recorder.h5", "multirate/recorder_own_time.csv", "multirate/recorder_empty_cells.csv"], ["h5py"], _multirate),
 ]
 GENERATED: Dict[str, int] = {f: i for i, (files, _, _) in enumerate(GENERATORS) for f in files}

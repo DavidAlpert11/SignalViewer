@@ -22,6 +22,7 @@ from app.reportparts_messages import (byte_streams, find_streams, messages)
 from app import reportparts_verdicts as _rv
 from app.reportparts_fidelity import fidelity as _fidelity
 from app import reportparts_campaign as _campaign
+from app import reportparts_investigate as _investigate
 
 # ------------------------------------------------------------------------------------------------ tracking
 
@@ -1357,7 +1358,7 @@ RUN = {"requirements": requirements, "overview": overview, "moments": moments, "
        "chain": chain, "health": health, "runs": runs, "stretches": stretches,
        "verdicts": _rv.verdicts, "coverage": _rv.coverage, "quality": _rv.quality, "method": _rv.method,
        "profile": _rv.profile, "regression": _rv.regression, "fidelity": _fidelity,
-       "campaign": _campaign.campaign, "comparison": _campaign.comparison}
+       "campaign": _campaign.campaign, "comparison": _campaign.comparison, "parted": _investigate.parted, "changed": _investigate.changed}
 
 
 # What two parts of ONE document both need is found once: a pair's tracking is read by Special moments and by Commanded
