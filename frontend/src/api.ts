@@ -799,6 +799,10 @@ export const api = {
   /** REV-S2: My conditions - a library in the app's folder, by signal name; a file to give a colleague */
   myConditions: () => call<{ conditions: SavedCondition[]; path: string }>("/api/conditions/mine"),
   putMyConditions: (conditions: SavedCondition[]) => call<{ conditions: SavedCondition[] }>("/api/conditions/mine", { conditions }, "PUT"),
+  /** IV6: My investigations - cases' settings without their data (investigationKinds.ts), in the app's folder */
+  myInvestigations: () => call<{ templates: import("./investigationKinds").CaseTemplate[]; path: string }>("/api/investigations/mine"),
+  putMyInvestigations: (templates: import("./investigationKinds").CaseTemplate[]) =>
+    call<{ templates: import("./investigationKinds").CaseTemplate[] }>("/api/investigations/mine", { templates }, "PUT"),
   exportConditions: (path: string, conditions: SavedCondition[]) => call<{ path: string; conditions: number }>("/api/conditions/export", { path, conditions }),
   importConditions: (path: string) => call<{ conditions: SavedCondition[] }>("/api/conditions/import", { path }),
   importPlaces: (path: string) => call<{ places: import("./store").Place[]; skipped: number }>("/api/places/import", { path }),

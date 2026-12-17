@@ -34,6 +34,7 @@ export const HOW_TOS: HowTo[] = [
   { id: "find-similar", cmd: "span-similar" },
   { id: "what-changed", cmd: "span-changed" },
   { id: "runs-parted", cmd: "runs-parted" },
+  { id: "cases", cmd: "cases" },
   { id: "data-quality", cmd: "file-quality" },
   { id: "another-flight", cmd: "retarget-current" },
   { id: "report-plot", cmd: "rdplot" },

@@ -37,7 +37,7 @@ export function forgetRuns(gone: string[]) {
 /** Clear everything: the investigation's and the panels' results go with the files (the workspace is reset there). */
 export function forgetAllRunState() {
   forgetRuns(useApp.getState().runs.map((r) => r.id));
-  useApp.setState({ journal: [], stripSel: null, condResults: {}, condFocus: null, condEdit: null, whatChanged: null, parted: null, wcEarlier: [],
+  useApp.setState({ journal: [], stripSel: null, condResults: {}, condFocus: null, condEdit: null, whatChanged: null, parted: null, caseOpen: null, caseFresh: null, caseDiff: {},
     changeMarks: null, compareTable: null, compareJudge: null, eventAt: null, listSel: [], analysisSeed: null, analysisPairSeed: null, startCard: null,
     msgFocus: null, compareOffer: null, quality: {}, logs: {}, findingMarks: {}, decimation: {}, hiddenRecs: [] });
 }

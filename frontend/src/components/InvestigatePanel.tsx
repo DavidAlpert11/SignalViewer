@@ -6,10 +6,10 @@ import { openMenu } from "./Overlays";
 import ExprInput, { type SigOption } from "./ExprInput";
 import WhatChanged from "./WhatChanged";
 import WhereParted from "./WhereParted";
-import { askReady, openParted, openWhatChanged, record, restoreView } from "../investigation";
+import { askReady, openWhatChanged, record, restoreView } from "../investigation";
 import { openWhereTheyParted } from "../compareRuns";
-import { analysisTargets, targetShort } from "../recordings";
-import { targetOf, type PartedCase } from "../parted";
+import CaseList from "./CaseList";
+import { openCase } from "../cases";
 import { combineConditions, condSignals, deleteCondition, evaluateOne, intervalsByRun, overlayInNewTab, saveCondition, stepOccurrence, updateCondition, usedBy } from "../conditions";
 import { api } from "../api";
 import { myConditionsMenu, saveToMine } from "../myConditions";
@@ -29,7 +29,7 @@ export default function InvestigatePanel() {
   const files = runs.filter((r) => r.format !== "derived");
   const whatChanged = useApp((s) => s.whatChanged);
   const parted = useApp((s) => s.parted);
-  const earlier = useApp((s) => s.wcEarlier);
+  const ask = useApp((s) => s.wcAsk);
   // IV2: one What changed?, always in the head - the span between the cursors (the one shown goes to the earlier ones),
   // or greyed with what to do first. IV5: it opens What changed, whose two modes are chosen inside (WcModes): the span
   // when there is a new one, else where two runs parted (two runs open, no cursors needed); greyed only when neither
@@ -63,7 +63,7 @@ export default function InvestigatePanel() {
   // the answer worked on (What changed, or how to start) and what there is (earlier spans, conditions, the journal):
   // one frame places them beside the plots or as a page (shell/PanelFrame.tsx)
   const why = "why" in ready ? t(ready.why) : "";
-  const ask = (
+  const head = (
     <button className={`btn ${!("why" in ready) && !shown ? "primary" : "outline"} sm inv-wc`} aria-disabled={!!why || undefined}
       data-why={"why" in ready ? ready.why : ""} data-mode={"span" in ready ? "span" : "parted" in ready ? "parted" : ""}
       aria-describedby={why && !shown ? "inv-wc-why" : undefined}
@@ -73,28 +73,14 @@ export default function InvestigatePanel() {
       {t("wcAsk")}</button>
   );
   const main = <>
-    {whatChanged && <WhatChanged key={`${whatChanged.a}|${whatChanged.b}`} />}
-    {parted && <WhereParted />}
+    {/* IV6: each opening starts the answer again (a case opened again runs again) */}
+    {whatChanged && <WhatChanged key={`wc${ask}`} />}
+    {parted && <WhereParted key={`pv${ask}`} />}
     {/* how to start: what to do first, in words, while no answer is shown */}
     {!shown && why && <p className="hint inv-wc-why" id="inv-wc-why">{why}</p>}
   </>;
   const index = <>
-    {earlier.length > 0 && (
-      <div className="wc-earlier" role="group" aria-label={t("wcEarlier")}>
-        <span className="wc-earlier-label">{t("wcEarlier")}</span>
-        {earlier.map((x) => (
-          <span key={x.parted ? JSON.stringify(x.parted.settings) : `${x.a}|${x.b}`} className={`wc-earlier-row${x.parted ? " parted" : ""}`}>
-            {x.parted
-              ? <button className="wc-earlier-open" title={t("pvEarlierOpen")} onClick={() => openParted(x.parted)}><bdi>{partedLabel(t, runs, x.parted)}</bdi></button>
-              : <button className="wc-earlier-open" title={t("wcEarlierOpen")} onClick={() => openWhatChanged(x)}>
-              <bdi>{t("wcSpanShort", { a: fmtNum(x.a, lang, 6), b: fmtNum(x.b, lang, 6) })}</bdi></button>}
-            <button className="wc-earlier-del" aria-label={t("wcEarlierRemove")} title={t("wcEarlierRemove")}
-              onClick={() => useApp.setState({ wcEarlier: useApp.getState().wcEarlier.filter((y) => y !== x) })}><Icon.X /></button>
-          </span>
-        ))}
-        {earlier.length > 1 && <button className="linklike wc-earlier-clear" onClick={() => useApp.setState({ wcEarlier: [] })}>{t("wcEarlierClear")}</button>}
-      </div>
-    )}
+    <CaseList />
     <div className="cond-head">
       <h3 className="eyebrow">{t("conditions")}</h3>
       <button className="btn outline sm cond-new" onClick={() => useApp.setState({ condEdit: { id: "new" } })} disabled={!files.length}>
@@ -133,14 +119,7 @@ export default function InvestigatePanel() {
     {focus && conds.some((c) => c.id === focus) && <OccSection key={focus} cond={conds.find((c) => c.id === focus)!} />}
     <Journal />
   </>;
-  return <PanelFrame id="investigate" title={t("investigate")} className="investigate" bodyClass="inv-body" actions={ask} main={main} index={index} />;
-}
-
-/** IV5: an earlier *where they parted* as the list names it - its two runs (their tags), as they are open now. */
-function partedLabel(t: ReturnType<typeof useT>, runs: Parameters<typeof analysisTargets>[0], c: PartedCase): string {
-  const targets = analysisTargets(runs);
-  const nm = (ids: string[]) => { const x = targetOf(targets, ids); return x ? targetShort(x) : ids[0]; };
-  return t("pvEarlier", { a: nm(c.settings.a), b: nm(c.settings.b) });
+  return <PanelFrame id="investigate" title={t("investigate")} className="investigate" bodyClass="inv-body" actions={head} main={main} index={index} />;
 }
 
 /** The editor of one condition (or a new one): what it says, its options, and - while it is being
@@ -352,6 +331,7 @@ const KINDS = ["finding", "condition", "changed", "lag", "differ", "overlay", "e
 function Journal() {
   const t = useT();
   const steps = useApp((s) => s.journal);
+  const cases = useApp((s) => s.ws.cases) ?? [];
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [closed, setClosed] = useState<string[]>([]);
@@ -396,6 +376,9 @@ function Journal() {
                     <li key={j.id} className={j.include ? "" : "off"}>
                       <input type="checkbox" checked={j.include} onChange={(e) => put([j.id], e.target.checked)} aria-label={t("jInclude")} title={t("jInclude")} />
                       {j.view ? <button className="linklike jr-text" title={t("jGoTo")} onClick={() => restoreView(j.view!)}>{j.text}</button> : <span className="jr-text">{j.text}</span>}
+                      {/* IV6: the answer's case - opened again from here */}
+                      {j.caseId && cases.some((c) => c.id === j.caseId) && (
+                        <button className="linklike jr-case" title={t("csOpenHint")} onClick={() => openCase(j.caseId!)}>{t("csJournalOpen")}</button>)}
                       <button className="iconbtn sm" aria-label={t("remove")} onClick={() => drop([j.id])}><Icon.X /></button>
                     </li>
                   ))}

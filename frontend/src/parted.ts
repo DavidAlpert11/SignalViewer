@@ -8,6 +8,7 @@
    built from them, the ranking's rows grouped as ties, the heat map's colour scale, the route's refusals in words. */
 import type { DivergenceRequest, DivergenceResult, PartedAlign, PartedRange, PartedSignal, RunInfo } from "./api";
 import type { TKey } from "./i18n";
+import type { CaseSnapshot } from "./store/model";
 import { analysisTargets, apart, inTarget, type Target } from "./recordings";
 import { inLinkSet } from "./linkSet";
 
@@ -117,6 +118,13 @@ export function partedSummary(r: DivergenceResult): DivergenceSummary {
     nRanked: r.ranked.length, nSame: r.same.length, nAlready: r.already.length,
     inputs: inputsOf(r),
   };
+}
+
+/** IV6: a case's snapshot of an answer - the first signals and their times with their uncertainty, the summary kept
+ *  whole (`detail`), the names a scope looked at. */
+export function partedSnapshot(sum: DivergenceSummary, s: DivergenceSettings, names: string[]): CaseSnapshot {
+  return { at: sum.at, n: sum.nRanked, top: sum.ranked.map((x) => ({ name: x.name, t: x.t, ...(x.tUncertainty ? { u: x.tUncertainty } : {}) })),
+    ...(s.scope !== "all" ? { signals: names } : {}), detail: sum };
 }
 
 /** What differs in the inputs: the constants that differ between the runs - the answer's `inputs` (every common

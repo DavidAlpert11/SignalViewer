@@ -27,3 +27,20 @@ def test_my_conditions_are_kept_exported_and_imported(tmp_path, monkeypatch):
     (tmp_path / "other.json").write_text('{"kind": "something"}', encoding="utf-8")
     r = c.post("/api/conditions/import", json={"path": str(tmp_path / "other.json")})
     assert r.status_code == 400 and "not a conditions file" in r.json()["detail"]
+
+
+def test_my_investigations_keep_one_per_name_and_kind_with_settings_as_they_are(tmp_path, monkeypatch):
+    """IV6: cases saved as templates (their settings without the data) - kept in the app's folder as My conditions."""
+    import app.prefs as prefs
+    monkeypatch.setattr(prefs, "APP_DIR", str(tmp_path / "app"))
+    c = TestClient(app)
+    assert c.get("/api/investigations/mine").json()["templates"] == []
+    mine = [{"name": "Kt change", "kind": "divergence", "settings": {"align": "start", "range": "whole", "future": [1, 2]}},
+            {"name": "Kt change", "kind": "whatChanged", "settings": {"a": 2, "b": 8, "scope": "file"}},
+            {"name": "", "kind": "divergence", "settings": {}},                     # no name: not kept
+            {"name": "No settings", "kind": "divergence"},                           # no settings: not kept
+            {"name": "Kt change", "kind": "divergence", "settings": {"align": "auto", "range": "whole"}}]   # the later wins
+    kept = c.put("/api/investigations/mine", json={"templates": mine}).json()["templates"]
+    assert kept == [{"name": "Kt change", "kind": "whatChanged", "settings": {"a": 2, "b": 8, "scope": "file"}},
+                    {"name": "Kt change", "kind": "divergence", "settings": {"align": "auto", "range": "whole"}}]
+    assert c.get("/api/investigations/mine").json()["templates"] == kept

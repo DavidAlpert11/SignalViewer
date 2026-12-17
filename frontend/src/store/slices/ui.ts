@@ -8,6 +8,7 @@ import type { AppState } from "../state";
 import { inspectorPref } from "../inspector";
 import { DEFAULT_AREA, type AreaId } from "../../areas";
 import type { PartedCase } from "../../parted";
+import type { WcSettings } from "../../investigationKinds";
 
 /** UPp: the version the server wrote into the page (<meta name="sv-version">, backend splash.stamp) - the top row's chip
  *  is there at the first render at its final size; "" (the dev server) until the updates state comes. */
@@ -136,13 +137,20 @@ export interface UiSlice {
   condEdit: { id: string; draft?: { name?: string; text?: string } } | null;
   /** Investigation step 4: "What changed?" around this span (the panel shows it), and the first-change
    *  moments drawn as dashed lines on the plots (signal id -> time). */
-  whatChanged: { a: number; b: number } | null;
+  whatChanged: { a: number; b: number; /** IV6: a case opened again - its settings (WhatChanged.tsx starts from them) */ init?: WcSettings } | null;
   /** IV5: What changed's mode *where two runs parted* is shown (its settings and last answer's summary - one plain
    *  object, parted.ts); null: not. Shown in place of the span's answer: the two never at once. */
   parted: PartedCase | null;
-  /** owner, 2026-11-23: the spans asked about before the one shown - opened again or removed one by one; IV5: and the
-   *  runs compared in *where they parted* */
-  wcEarlier: ({ a: number; b: number; parted?: undefined } | { a?: undefined; b?: undefined; parted: PartedCase })[];
+  /** IV6: how many times an answer was opened (the answer's view starts again, so a case opened again runs again) */
+  wcAsk: number;
+  /** IV6: the case the answer shown belongs to (cases.ts) - its row open in the list; null: none yet */
+  caseOpen: string | null;
+  /** IV6: the case made by the answer shown and not touched since (no note, name, status...) with the workspace revision
+   *  its last change left: asking again with other settings changes it in place (the same Undo step while nothing else
+   *  changed) instead of making a case per try */
+  caseFresh: { id: string; rev: number } | null;
+  /** IV6: the answer of a case asked again in this showing, and how it differs from its snapshot (cases.ts snapshotDiff) */
+  caseDiff: Record<string, import("../../cases").CaseCheck>;
   /** IV2: the *Compare with* the user chose on purpose while What changed is open (kept for the next span); null = none
    *  chosen, so a new span starts without one. Forgotten when What changed closes. */
   wcKeep: { cmp: string; align: "start" | "aligned" | "state" | null; state: string } | null;
@@ -361,7 +369,10 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   condEdit: null,
   whatChanged: null,
   parted: null,
-  wcEarlier: [],
+  wcAsk: 0,
+  caseOpen: null,
+  caseFresh: null,
+  caseDiff: {},
   wcKeep: null,
   changeMarks: null,
   matrixOpen: false,

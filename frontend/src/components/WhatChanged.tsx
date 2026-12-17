@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type ChangeChain, type ChangeCluster, type ComparedChange, type ComparedRecording, type CompareAlign, type FirstChange,
   type LagResult, type RunInfo } from "../api";
 import { pathThin } from "../thin";
-import { actions, activeTab, colorLines, fileLabel, newPlotSignal, rangeKey, signalName, TRACE_COLORS, uid, useApp, type Plot, type Tab } from "../store";
+import { actions, activeTab, colorLines, fileLabel, newPlotSignal, rangeKey, signalName, TRACE_COLORS, uid, useApp, type CaseSnapshot, type Plot, type Tab } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { record } from "../investigation";
@@ -11,6 +11,10 @@ import { addTextToReport, metaOf } from "../reportDoc";
 import { analysisTargets, apart, homeFile, inTarget, recordingOf, signalInRecording, signalInTarget, targetName, targetShort, type Target } from "../recordings";
 import { askJoin, joinCandidates, type JoinSet } from "../recGroups";
 import TargetSelect from "./TargetSelect";
+import { targetOf } from "../parted";
+import { caseAnswered, topOf } from "../cases";
+import { stableKey, type WcSettings } from "../investigationKinds";
+import { CaseNotice } from "./CaseList";
 import WcModes from "./WcModes";
 import { usePlace } from "../shell/PanelFrame";
 import { showPlotsBeside } from "./rail";
@@ -33,12 +37,15 @@ export default function WhatChanged() {
   const runs = useApp((s) => s.runs);
   const span = useApp((s) => s.whatChanged)!;
   const ws = useApp((s) => s.ws);
-  const [scope, setScope] = useState<"file" | "tab" | "all">("file");
+  // IV6: a case opened again starts from its settings (else the defaults, and a *Compare with* kept on purpose)
+  const [init] = useState(() => span.init);
+  const [scope, setScope] = useState<"file" | "tab" | "all">(init?.scope ?? "file");
   const [recId, setRecId] = useState<string | null>(null);
   const [eventRec, setEventRec] = useState<string | null>(null);   // the file the event is in (the default)
   const [follow, setFollow] = useState(false);                     // Join clicked here: follow the file into its recording
   // IV2: *Compare with* is kept for a new span only when the user chose it while What changed is open (wcKeep)
-  const [keep] = useState(() => useApp.getState().wcKeep);
+  const [keep] = useState(() => (init ? { cmp: init.cmp?.length ? targetOf(analysisTargets(runs), init.cmp)?.id ?? "" : "",
+    align: init.align ?? null, state: init.state ?? "" } : useApp.getState().wcKeep));
   const [cmp, setCmp] = useState(keep?.cmp ?? "");
   const [alignPick, setAlignPick] = useState<CompareAlign | null>(keep?.align ?? null);
   const [statePick, setStatePick] = useState(keep?.state ?? "");
@@ -49,6 +56,9 @@ export default function WhatChanged() {
   const [hidden, setHidden] = useState<string[]>([]);
   const [opened, setOpened] = useState<string[]>([]);
   const [items, setItems] = useState<FirstChange[] | null>(null);
+  // the answer's snapshot, stamped with what it was asked for (a stale one never meets newer settings)
+  const [snap, setSnap] = useState<{ s: CaseSnapshot; stamp: string } | null>(null);
+  const journalText = useRef("");
   const [base, setBase] = useState<[number, number] | null>(null);
   const [noRoom, setNoRoom] = useState(false);       // nothing before the span to learn the usual level
   const [err, setErr] = useState("");
@@ -108,7 +118,9 @@ export default function WhatChanged() {
     let gone = false;
     const own = homeFile(runs, tabSigs.find((id) => homeFile(runs, id)) ?? "");
     const first = own ?? targets[0]?.id ?? null;
-    const done = (id: string | null, ev: string | null) => { if (gone) return; setRecId(id); setEventRec(id); setEventId(ev); };
+    // IV6: a case's own recording / file when it is opened again (the event's file still marked in the list)
+    const asked = init ? targetOf(targets, init.rec)?.id : undefined;
+    const done = (id: string | null, ev: string | null) => { if (gone) return; setRecId(asked ?? id); setEventRec(id); setEventId(ev); };
     if (!tabSigs.length) { done(first, null); return; }
     api.suggestCondition(span.a, span.b, tabSigs)
       .then((s) => done((s.id && homeFile(runs, s.id)) || first, s.id ?? null))
@@ -127,6 +139,7 @@ export default function WhatChanged() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [members, runs.length]);
 
+  const stampOf = () => `${span.a}|${span.b}|${scope}|${rec?.runIds.join("|") ?? ""}|${eventId ?? ""}`;
   const request = (): [string[], string[], string | null] | null => {
     if (!rec) return null;
     const sigs = scope === "tab" ? recSigs : scope === "all" ? derivedOf : [];
@@ -139,7 +152,8 @@ export default function WhatChanged() {
     const q = request();
     if (!q || !rec) return;
     let gone = false;
-    setItems(null); setErr(""); setPicked([]); setLag(null);
+    setItems(null); setSnap(null); setErr(""); setPicked([]); setLag(null);
+    const stamp = stampOf();
     api.firstChange(span.a, span.b, q[0], q[1], [], q[2], { recording: rec.runIds })
       .then((r) => {
         if (gone) return;
@@ -147,7 +161,12 @@ export default function WhatChanged() {
         setClusters(r.clusters ?? []); setSkipped(r.skipped ?? {}); setChain(r.chain ?? null);
         setOpenC((r.clusters ?? []).slice(0, 1).map((c) => c.first));     // the likeliest cluster open
         const top = r.items.filter((x) => x.status === "changed").slice(0, 4).map((x) => `${x.name} (${(x.rel! >= 0 ? "+" : "") + x.rel!.toFixed(2)} s)`);
-        record(translate(useApp.getState().lang, "jChanged", { a: span.a.toPrecision(6), b: span.b.toPrecision(6), list: top.join(", ") || "–" }), true, "changed");
+        // IV6: the answer's snapshot - its case is found / made below (with the settings as they are then)
+        const moved = r.items.filter((x) => x.status === "changed" && !x.skip);
+        journalText.current = translate(useApp.getState().lang, "jChanged", { a: span.a.toPrecision(6), b: span.b.toPrecision(6), list: top.join(", ") || "–" });
+        setSnap({ stamp, s: { at: Date.now(), n: moved.length,
+          top: topOf(moved.filter((x) => x.t !== undefined && !x.isEvent).map((x) => ({ name: x.name, t: x.t!, ...(x.rate ? { u: 1 / x.rate } : {}) }))),
+          ...(scope === "tab" ? { signals: [...new Set(q[0].map((id) => id.slice(id.indexOf("/") + 1)))] } : {}) } });
       })
       .catch((e) => { if (!gone) setErr(String((e as Error).message)); });
     return () => { gone = true; };
@@ -166,6 +185,17 @@ export default function WhatChanged() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [span.a, span.b, scope, rec?.id, rec?.runIds.join("|"), cmpRec?.id, cmpRec?.runIds.join("|"), align, stateName]);
   useEffect(() => () => useApp.setState({ changeMarks: null }), []);      // the dashed lines go with the section
+  // IV6: the answer is a case (cases.ts: a new question makes one, the same question compares with its snapshot); the
+  // settings as they are now - choosing *Compare with* afterwards is the same answer's question, refined
+  const settings: WcSettings | null = rec ? { a: span.a, b: span.b, rec: rec.runIds, scope,
+    ...(cmpRec ? { cmp: cmpRec.runIds, align, ...(align === "state" ? { state: stateName } : {}) } : {}) } : null;
+  const settingsKey = settings ? stableKey(settings) : "";
+  useEffect(() => {
+    if (!snap || !settings || snap.stamp !== stampOf()) return;
+    const id = caseAnswered("whatChanged", settings, snap.s);
+    if (journalText.current) { record(journalText.current, true, "changed", id ?? undefined); journalText.current = ""; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap, settingsKey]);
 
   const close = () => useApp.setState({ whatChanged: null, changeMarks: null });
   const place = usePlace();
@@ -295,6 +325,7 @@ export default function WhatChanged() {
       </div>
       {/* IV5: the two modes of What changed - this one, and where two runs parted */}
       <WcModes mode="span" />
+      <CaseNotice />
       <p className="hint">{t("wcSpan", { a: fmtNum(span.a, lang, 6), b: fmtNum(span.b, lang, 6) })}
         {base && base[1] > base[0] ? ` ${t("wcBase", { a: fmtNum(base[0], lang, 6), b: fmtNum(base[1], lang, 6) })}` : ""}</p>
       {targets.length > 1 && (

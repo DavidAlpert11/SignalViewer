@@ -100,7 +100,7 @@ export async function clearWork() {
     return ws;
   });
   forgetViews();
-  useApp.setState({ journal: [], condResults: {}, stripSel: null, whatChanged: null, parted: null, wcEarlier: [], changeMarks: null, condFocus: null });
+  useApp.setState({ journal: [], condResults: {}, stripSel: null, whatChanged: null, parted: null, caseOpen: null, caseFresh: null, caseDiff: {}, changeMarks: null, condFocus: null });
   useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
   tabsClearedToast(translate(st.lang, "clearWorkDone", { d: items.length, e: edited.length }), refs, async () => {
     if (items.length) await api.restoreDerived(items);

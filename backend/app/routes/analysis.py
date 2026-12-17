@@ -822,6 +822,44 @@ def put_my_conditions(req: ConditionsBody):
     return {"conditions": out}
 
 
+# IV6: My investigations - cases' settings without their data (the app's investigationKinds.ts makes them), kept in the
+# app's folder as My conditions are, to run the same question on new runs. One per name and kind; the settings are the
+# kind's own (kept as they are: a newer version's fields too).
+MY_INVESTIGATIONS = "my_investigations.json"
+
+
+def _clean_templates(items) -> List[dict]:
+    out: List[dict] = []
+    for t in items or []:
+        if not isinstance(t, dict) or not isinstance(t.get("settings"), dict):
+            continue
+        name, kind = str(t.get("name") or "").strip(), str(t.get("kind") or "").strip()
+        if not name or not kind:
+            continue
+        out = [o for o in out if (o["name"], o["kind"]) != (name, kind)] + [{"name": name, "kind": kind, "settings": t["settings"]}]
+    return out
+
+
+class TemplatesBody(BaseModel):
+    templates: List[dict] = []
+
+
+@router.get("/api/investigations/mine")
+def my_investigations():
+    from app import prefs
+    doc = prefs._read(MY_INVESTIGATIONS, {})
+    return {"templates": _clean_templates(doc.get("templates")), "path": prefs._path(MY_INVESTIGATIONS)}
+
+
+@router.put("/api/investigations/mine")
+def put_my_investigations(req: TemplatesBody):
+    from app import prefs
+    out = _clean_templates(req.templates)
+    with prefs._lock:
+        prefs._write(MY_INVESTIGATIONS, {"kind": "signalviewer.investigations", "version": 1, "templates": out})
+    return {"templates": out}
+
+
 @router.post("/api/conditions/export")
 def export_conditions(req: ConditionsFile):
     """conditions as one file a colleague can be given (Add from a file… reads it)"""

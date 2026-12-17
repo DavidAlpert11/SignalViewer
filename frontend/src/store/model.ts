@@ -225,7 +225,35 @@ export interface SavedView { tab: string; ranges: Record<string, [number, number
 /** One step of the investigation, recorded as it happens (Investigate panel; the report's "analysis steps"). */
 /** kind: what the step was (the list groups by it); older sessions have none */
 export type StepKind = "condition" | "changed" | "lag" | "differ" | "overlay" | "finding" | "error";
-export interface JournalStep { id: string; at: number; text: string; view?: SavedView; include: boolean; kind?: StepKind }
+export interface JournalStep { id: string; at: number; text: string; view?: SavedView; include: boolean; kind?: StepKind;
+  /** IV6: the case the step's answer belongs to (a click on the line opens it); older sessions have none */
+  caseId?: string }
+/** IV6: an investigation case - one question asked of the data (What changed around a span, where two runs parted...),
+ *  kept with its settings, a snapshot of its answer and the user's own words; opened again, it runs again on the data as
+ *  it is now. Its kind (investigationKinds.ts) knows its settings, its call, its view and its report part. */
+export type CaseStatus = "open" | "explained" | "unknown";
+/** a file the case read: its run id (as the session keeps it) and its name (to say which one is not open) */
+export interface CaseFile { id: string; name: string }
+/** the first signals of an answer and their times (s, on the analysis's clock), with how uncertain each time is */
+export interface CaseTop { name: string; t: number; u?: number }
+export interface CaseSnapshot { at: number; top: CaseTop[];
+  /** how many signals changed / parted in all */
+  n: number;
+  /** the signals the answer looked at when its scope named them (the plots' signals; absent: every signal) */
+  signals?: string[];
+  /** the kind's own summary of the answer, kept as it was (DivergenceSummary...) */
+  detail?: unknown }
+export interface Case { id: string;
+  /** a kind of investigationKinds.ts ("whatChanged", "divergence"); a kind this version does not know is kept as it is */
+  kind: string;
+  name: string; at: number;
+  /** the kind's settings, stored as they are (fields a newer version adds are kept) */
+  settings: Record<string, unknown>;
+  files: CaseFile[];
+  snapshot?: CaseSnapshot;
+  notes?: string; conclusion?: string;
+  /** absent: open */
+  status?: CaseStatus }
 /** U1: the rest of a template's tabs - its id, the files its slots were given, the tab names left. */
 export interface MoreTabs { tpl: string; name: string; builtin?: boolean; bind: Record<string, string>; tabs: string[];
   /** MR8: the recordings the template was opened on (whichRecordings.ts) - the rest opens on them too. Absent: `bind` alone. */
@@ -280,6 +308,8 @@ export interface Workspace { tabs: Tab[]; activeTab: string; report?: ReportMeta
   /** F4: the live instruments' tiles - signal NAMES ("a|b" alternatives), shown as the value in force at the
    *  time; travel with a template. Absent = the profile's at-a-glance names. */
   instruments?: string[];
+  /** IV6: the investigation's cases (investigationKinds.ts, cases.ts). Absent: none (sessions before it). */
+  cases?: Case[];
 }
 /** D14: a number of the whole run - a signal by name ("a|b" alternatives) and a statistic; `label` is the
  *  profile's ("@key" translated) - absent: "<stat> <name>". `mean` is the plain mean of the samples. */

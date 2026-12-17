@@ -154,6 +154,7 @@ const NOT_COMMANDS_FILES: Record<string, string> = {
   "components/TemplateLibrary.tsx": "the template library's own lists",
   "components/OverviewStrip.tsx": "a row of the strip's own menu (on that row)",
   "components/InvestigatePanel.tsx": "a condition's own menu (on that condition)",
+  "components/CaseList.tsx": "a case's own menu (on that case)",
   "components/MessagesPanel.tsx": "the Messages panel's own steps",
   "components/AnalysisPanel.tsx": "the Create signals panel's own lists",
   "components/StructureEditor.tsx": "the structure editor's own lists",

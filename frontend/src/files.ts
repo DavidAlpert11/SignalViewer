@@ -466,7 +466,7 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
     if (typeof state.ui?.linkRuns === "boolean") useApp.setState({ linkRuns: state.ui.linkRuns });
     // Q87, optional: sessions saved before it have none, and operations stay unlinked
     useApp.setState({ linkEdits: state.ui?.linkEdits === true });
-    useApp.setState({ journal: Array.isArray(state.journal) ? state.journal : [] });
+    useApp.setState({ journal: Array.isArray(state.journal) ? state.journal : [], caseOpen: null, caseFresh: null, caseDiff: {} });
     // ui.zoomMode (sessions before 2026-11-16) is read as nothing: a drag now zooms by its direction
     // the timeline (sessions saved before it have none of these: the defaults stay)
     if (["cursor", "draw", "window"].includes(state.ui?.playMode)) useApp.setState({ playMode: state.ui.playMode });

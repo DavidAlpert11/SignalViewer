@@ -11,7 +11,9 @@ import { dictionaries, fmtNum, translate, useT, type Lang, type TKey } from "../
 import { Icon } from "../icons";
 import { record } from "../investigation";
 import { analysisTargets, apart, targetName, targetShort, type Target } from "../recordings";
-import { heatPos, heatRGB, inputsOf, parseRGB, partedRequest, partedSummary, rankBlocks, refusalKey, scopeNames, targetOf, wordOf,
+import { caseAnswered } from "../cases";
+import { CaseNotice } from "./CaseList";
+import { heatPos, heatRGB, inputsOf, parseRGB, partedRequest, partedSnapshot, partedSummary, rankBlocks, refusalKey, scopeNames, targetOf, wordOf,
   type DivergenceSettings, type PartedScope, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedRow, plotPartedTop } from "../compareRuns";
@@ -108,12 +110,14 @@ export default function WhereParted() {
       const sum = partedSummary(r);
       const cur = useApp.getState().parted;
       if (cur) useApp.setState({ parted: { ...cur, summary: sum } });
+      // IV6: the answer is a case (a new question makes one; the same one compares with its snapshot)
+      const caseId = caseAnswered("divergence", s, partedSnapshot(sum, s, names)) ?? undefined;
       // the journal, as What changed writes it (once per answer that says something new)
       const L = useApp.getState().lang;
       const text = translate(L, "jParted", { a: A ? targetShort(A) : "A", b: B ? targetShort(B) : "B", from: fmtNum(r.range.t0, L, 6), to: fmtNum(r.range.t1, L, 6),
         list: sum.ranked.slice(0, 4).map((x) => `${x.name} (${fmtNum(x.t, L, 4)} s)`).join(", ") || "–" });
       const j = useApp.getState().journal;
-      if (j[j.length - 1]?.text !== text) record(text, true, "changed");
+      if (j[j.length - 1]?.text !== text) record(text, true, "changed", caseId);
     }).catch((e) => { if (!gone && !isAborted(e)) { setRes(null); setErr(String((e as Error).message)); } })
       .finally(() => { done(); if (!gone) setBusy(false); });
     return () => { gone = true; done(); };
@@ -147,6 +151,7 @@ export default function WhereParted() {
         <button className="iconbtn wc-close" aria-label={t("close")} onClick={close}><Icon.X /></button>
       </div>
       <WcModes mode="parted" />
+      <CaseNotice />
       <p className="hint pv-caveat">{t("pvCaveat")}</p>
 
       <div className="pv-settings">

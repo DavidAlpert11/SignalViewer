@@ -674,4 +674,24 @@
 .pv-tieblock .pv-row td:first-child { border-inline-start: 2px solid var(--amber); }
 .pv-already ul, .pv-skipped ul { margin: var(--sp-1) 0; padding-inline-start: 16px; font-size: var(--fs-xs); }
 .pv-already summary, .pv-same summary, .pv-skipped summary { font-size: var(--fs-s); cursor: pointer; }
-.wc-earlier-row.parted { border-style: dashed; }
+
+/* IV6: the investigation's cases (CaseList.tsx) */
+.cs-list { margin: 0 0 var(--sp-3); }
+.cs-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.cs-row { border: 1px solid var(--line); border-radius: var(--r-m); padding: 4px 6px; }
+.cs-row.open { border-color: var(--select); }
+.cs-row.unknown { opacity: 0.6; }
+.cs-row[data-status="explained"] .cs-name { color: var(--muted); }
+.cs-line { display: grid; grid-template-columns: 22px 1fr auto 24px; gap: var(--sp-1_5); align-items: center; }
+.cs-name { text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-status { font-size: var(--fs-xs); max-width: 9em; }
+.cs-sub, .cs-concl-line { font-size: var(--fs-xs); padding-inline-start: 28px; overflow-wrap: anywhere; }
+.cs-concl-line { color: var(--ink); font-style: italic; }
+.cs-body { padding: var(--sp-1) 0 var(--sp-1) 28px; display: flex; flex-direction: column; gap: var(--sp-1); }
+[dir="rtl"] .cs-body { padding: var(--sp-1) 28px var(--sp-1) 0; }
+.cs-body textarea { resize: vertical; width: 100%; font: inherit; font-size: var(--fs-s); }
+.cs-body input { width: 100%; }
+.cs-notice { margin: var(--sp-1) 0; }
+.cs-notice .cs-diff { margin: var(--sp-1) 0; padding-inline-start: 1.2em; font-size: var(--fs-s); }
+.cs-notice.differs { padding: var(--sp-2); }
+.jr-case { font-size: var(--fs-xs); margin-inline-start: var(--sp-1); }

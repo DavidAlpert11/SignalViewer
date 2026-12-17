@@ -4,9 +4,9 @@ import { api } from "./api";
 import { translate, type TKey } from "./i18n";
 import { activeTab, onTimeAxis, fileLabel, rangeKey, uid, useApp, type FindingStatus, type JournalStep, type SavedView, type StepKind, type CursorState, type Workspace } from "./store";
 import { forgetPlotsBeside } from "./components/rail";
-import type { AppState } from "./store";
 import type { RunInfo } from "./api";
 import { canPart, type PartedCase } from "./parted";
+import type { WcSettings } from "./investigationKinds";
 
 /** What is on screen now (to bring it back later). */
 function captureView(): SavedView {
@@ -23,29 +23,20 @@ export function restoreView(v: SavedView) {
     cursor: { ...st.cursor, on: v.t1 !== null, dual: v.t2 !== null, t1: v.t1, t2: v.t2, active: 1 } });
 }
 
-type Earlier = AppState["wcEarlier"][number];
-const sameSettings = (p: PartedCase, q: PartedCase) => JSON.stringify(p.settings) === JSON.stringify(q.settings);
-/** The answer shown now goes to the earlier ones (first, once) when another one takes its place. */
-function earlierWith(shown: Earlier | null, next: Earlier): Earlier[] {
-  const st = useApp.getState();
-  const is = (x: Earlier, y: Earlier) => (x.parted ? !!y.parted && sameSettings(x.parted, y.parted) : !y.parted && x.a === y.a && x.b === y.b);
-  return [...(shown && !is(shown, next) ? [shown] : []), ...st.wcEarlier.filter((x) => !is(x, next) && !(shown && is(x, shown)))].slice(0, 12);
-}
-const shownNow = (): Earlier | null => { const st = useApp.getState(); return st.parted ? { parted: st.parted } : st.whatChanged; };
-
-/** "What changed?" around a span: the one shown before it goes to the earlier ones (kept, opened again with a click). */
-export function openWhatChanged(span: { a: number; b: number }) {
-  const earlier = earlierWith(shownNow(), span);
+/** "What changed?" around a span (IV6: with a case's settings when it is opened again - WhatChanged.tsx starts from
+ *  them; else its defaults). The answer becomes a case (cases.ts caseAnswered); `caseId`: that case is reopened. */
+export function openWhatChanged(span: { a: number; b: number }, o: { init?: WcSettings; caseId?: string } = {}) {
   forgetPlotsBeside("investigate");          // a new answer to read: on the whole stage again (rail.ts)
-  useApp.setState({ panel: "investigate", whatChanged: span, parted: null, wcEarlier: earlier });
+  useApp.setState({ panel: "investigate", whatChanged: { ...span, ...(o.init ? { init: o.init } : {}) }, parted: null,
+    caseOpen: o.caseId ?? null, caseFresh: null, wcAsk: useApp.getState().wcAsk + 1 });
 }
 
 /** IV5: What changed's mode *where two runs parted*, with these settings (parted.ts; compareRuns.ts opens it with its
- *  defaults or with A and B named); the answer shown before goes to the earlier ones. */
-export function openParted(c: PartedCase) {
-  const earlier = earlierWith(shownNow(), { parted: c });
+ *  defaults or with A and B named); IV6: `caseId` - that case is reopened. */
+export function openParted(c: PartedCase, caseId?: string) {
   forgetPlotsBeside("investigate");
-  useApp.setState({ panel: "investigate", parted: c, whatChanged: null, changeMarks: null, wcEarlier: earlier });
+  useApp.setState({ panel: "investigate", parted: c, whatChanged: null, changeMarks: null, caseOpen: caseId ?? null, caseFresh: null,
+    wcAsk: useApp.getState().wcAsk + 1 });
 }
 
 /** IV5: the head's one *What changed?* (CLAUDE.md: a control in one place) opens What changed, whose two modes are
@@ -73,9 +64,10 @@ export function whatChangedReady(s: { cursor: CursorState; whatChanged: { a: num
 }
 
 /** Add a step to the journal (no undo step: it is a record, not an edit). */
-export function record(text: string, withView = true, kind?: StepKind) {
+export function record(text: string, withView = true, kind?: StepKind, caseId?: string) {
   const st = useApp.getState();
-  const step: JournalStep = { id: uid("j"), at: Date.now(), text, include: true, ...(kind ? { kind } : {}), ...(withView ? { view: captureView() } : {}) };
+  const step: JournalStep = { id: uid("j"), at: Date.now(), text, include: true, ...(kind ? { kind } : {}), ...(withView ? { view: captureView() } : {}),
+    ...(caseId ? { caseId } : {}) };
   useApp.setState({ journal: [...st.journal, step].slice(-200) });
 }
 
