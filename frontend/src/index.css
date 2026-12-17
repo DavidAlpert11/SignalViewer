@@ -568,6 +568,7 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frf-readout { color: var(--ink); cursor: default; font-variant-numeric: tabular-nums; pointer-events: none; }
 .frf-readout[hidden] { display: none; }
+.fft-readout-low { top: 30px; }
 .fft-grid-note { position: absolute; top: 6px; inset-inline-end: 14px; z-index: 2; padding: 1px 7px; border-radius: var(--r-s);
   font-size: 0.78em; color: var(--amber); background: var(--panel); border: 1px solid var(--amber); cursor: help; }
 .step-note { white-space: normal; max-width: calc(100% - 90px); }

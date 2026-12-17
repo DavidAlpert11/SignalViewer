@@ -183,7 +183,11 @@ export default function Inspector() {
   const [lazyDiscrete, setLazyDiscrete] = useState<Record<string, boolean>>({});
 
   const tab = activeTab(ws);
-  const plots = scope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1);
+  // UAT2: a spectrum / frequency response is not read at a time - its values are on the plot under the mouse; the
+  // time cursors' values and the time statistics are not shown for it
+  const onFreqAxis = (p: typeof tab.plots[number]) => p.mode === "fft" || p.mode === "spec";
+  const freqActive = scope !== "all" && !!tab.plots[tab.active] && onFreqAxis(tab.plots[tab.active]);
+  const plots = (scope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1)).filter((p) => !onFreqAxis(p));
   const rows: { plotTitle: string; s: PlotSignal }[] = plots.flatMap((p) =>
     p.signals.map((s) => ({ plotTitle: p.title || t("plotTitle", { n: tab.plots.indexOf(p) + 1 }), s })));
   // UAT: the cursor table's narrow name column showed "q_euler321…" three times - the part the names share is left out
@@ -333,7 +337,7 @@ export default function Inspector() {
           {/* RP (1.58): the numbers shown here as a table of the report (values computed again on every sample) */}
           <button className="iconbtn sm ana-report-cursor" title={`${t("rdAddCursor")} - ${t("rdAddCursorHint")}`} aria-label={t("rdAddCursor")} disabled={!rows.length} onClick={addCursorNumbersToReport}><Icon.Report /></button>
         </h3>
-        {!cursor.on ? <p className="hint">{t("cursorOff")}</p> : (
+        {freqActive ? <p className="hint insp-freq">{t("inspFreqPlot")}</p> : !cursor.on ? <p className="hint">{t("cursorOff")}</p> : (
           <>
             <label className="acheck" style={{ marginBottom: 6 }}>
               <input type="checkbox" checked={valuesOnPlot} onChange={(e) => useApp.setState({ valuesOnPlot: e.target.checked })} />{t("valuesOnPlot")}</label>
@@ -404,7 +408,7 @@ export default function Inspector() {
         {where && Object.values(stats)[0]?.segments !== undefined && (
           <p className="hint stats-where-note">{t("statsWhereNote", { n: Object.values(stats)[0]!.segments!, s: fmtNum(Object.values(stats)[0]!.duration, lang, 4) })}</p>
         )}
-        {!statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
+        {freqActive ? <p className="hint insp-freq">{t("inspFreqStats")}</p> : !statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
           // ANA B6: std and peak-to-peak as columns (two rows of three keep it readable in the Inspector's width);
           // F5: min and max are links to when they happened
           <table className="vals stats">
