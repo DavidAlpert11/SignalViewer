@@ -75,7 +75,7 @@ def test_select_files_right_click_join_parts_folded_split_and_ctrl_k(pg):
 
 def test_the_join_chip_stays_after_the_offer_went(pg):
     open_files(pg, "flt3_6dof.csv", "flt3_nav.csv")
-    toast = pg.locator(".toast", has_text="look like one recording")
+    toast = pg.locator(".toast", has_text="look like they go together")
     toast.wait_for(timeout=30000)
     assert pg.locator(".mrj-chip").count() == 0                       # the offer speaks for itself while it is up
     toast.locator("button[aria-label='Dismiss']").click()             # dismissed without Join
@@ -83,6 +83,9 @@ def test_the_join_chip_stays_after_the_offer_went(pg):
     chips.nth(1).wait_for(timeout=5000)
     assert chips.count() == 2 and "6dof, nav" in chips.first.get_attribute("title")      # the parts it would join
     chips.first.click()
+    # IV4: the chip asks - one recording in parts opens the Join dialog with the set's files ticked
+    pg.locator(".toast", has_text="look like they go together").locator("button", has_text="One recording, in parts").click()
+    pg.locator("[data-testid=join-go]").click()
     pg.wait_for_function(GROUPS + ".length === 1", timeout=20000)
     assert S(pg, "s.ws.recordingGroups[0].name") == "flt3"
     pg.wait_for_selector(".mrj-chip", state="detached")

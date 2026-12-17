@@ -187,6 +187,9 @@ export interface UiSlice {
   askBeforeClose: boolean;
   sweepLines: number;              // 1.29: Sweeps - the most lines a parallel plot draws one by one (Settings; 0 = no limit)
   sweepOver: "density" | "sample"; // 1.29: above it - every run as density, the rare ones as lines (default), or a sample
+  addNewFiles: boolean;            // IV4: a file opened later gets the plots' signals without asking (Settings; default off)
+  /** IV4: Join offers answered "runs of one system" (the files' ids, sorted, joined by "|") - not offered again */
+  notJoin: string[];
   clickPlacesCursor: boolean;      // W5: the first click on a plot places the cursor (Settings; default off)         // W10: Save / Don't save / Cancel when closing with unsaved work (Settings; default on)
   lineStyle: "solid" | "dash" | "dot" | "dashdot" | "longdash";   // N3: a new line's style (Settings; default solid)
   /** U1: a template with several tabs opened from its chip - ask which tabs, or open its default tabs */
@@ -382,6 +385,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   askBeforeClose: true,
   sweepLines: 200_000,
   sweepOver: "density",
+  addNewFiles: false,
+  notJoin: [],
   clickPlacesCursor: false,
   lineStyle: "solid",
   tplTabChoice: "ask",

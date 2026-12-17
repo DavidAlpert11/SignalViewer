@@ -85,7 +85,6 @@ export default function Dialogs() {
       {similarDialog && <CompareSimilarDialog key={`${similarDialog.runId}/${similarDialog.ids.join(",")}`} />}
       {placeDialog && <PlaceOnMapDialog key={placeDialog} />}
       {syncFor && <SyncDialog />}
-      {joinFor !== null && <JoinDialog />}
       {transformOpen && <TransformDialog />}
       {retargetOpen && <RetargetDialog />}
       {sameWorkOpen && <SameWorkDialog />}
@@ -97,6 +96,8 @@ export default function Dialogs() {
       {qualityOpen && <QualityDialog />}
       {matrixOpen && <RunsMatrix />}
       {whichRec && <WhichRecordingsDialog />}
+      {/* IV4: after Which recordings - the Join offer there opens it on top */}
+      {joinFor !== null && <JoinDialog />}
       {stripPick && <StripPicker key={stripPick} />}
       {upgAsk && <UpdatesAskDialog />}
       {upgNotice && <UpdateNotice />}

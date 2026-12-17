@@ -9,6 +9,8 @@ import type { RecordingGroup } from "./store/model";
 import { translate } from "./i18n";
 import { forgetRuns } from "./runGone";
 import { joinName } from "./recordings";
+import { offerNewFile } from "./linkSet";
+import { openWhereTheyParted } from "./compareRuns";
 
 let started = false;
 let sent: string | null = null;
@@ -122,24 +124,101 @@ export function groupOf(runId: string): RecordingGroup | null {
   return (useApp.getState().ws.recordingGroups ?? []).find((g) => g.members.includes(runId)) ?? null;
 }
 
-/** After files open: the files that look like one recording, offered in a toast with Join (each set its own group). */
+/** After files open: the files that look like one recording, offered - IV4: as a question (askJoin). */
 export async function offerGroups() {
   const st = useApp.getState();
   if (st.runs.filter((r) => r.format !== "derived" && r.format !== "group").length < 2) return;
   let found: Awaited<ReturnType<typeof api.groupsSuggest>>;
   try { found = await api.groupsSuggest(); } catch { return; }
-  const sets = found.groups.filter((g) => !g.ids.some((x) => groupOf(x)));
+  const sets = found.groups.filter((g) => !g.ids.some((x) => groupOf(x)) && !refused(g.ids));
   if (!sets.length) return;
   // MR6: once the offer goes (dismissed, or its time is up), a *Join?* chip stays on these files' rows
   useApp.setState({ joinHints: sets.map((g) => ({ ids: g.ids, name: g.name, labels: g.labels })) });
-  const L = useApp.getState().lang;
-  const text = sets.length === 1
-    ? translate(L, "rgOffer", { n: sets[0].ids.length, name: sets[0].name, parts: sets[0].labels.join(", ") })
-    : translate(L, "rgOfferMany", { k: sets.length, names: sets.map((g) => g.name).join(", ") });
-  useApp.getState().toast({ kind: "info", text, key: "rg-offer", ms: 20000, action: { label: translate(L, "rgJoin"), run: () => {
-    joinAll(sets);                                       // one Undo takes the Join back
+  askJoin(sets);
+}
+
+/* IV4 (owner, 2026-12-17): "Join is for files that are one recording; two runs of one system need no join to be
+   compared." Every Join offer (the message, the *Join?* chip, the hints in What changed and Which recordings) asks:
+   *One recording, in parts* opens the Join dialog with the set's files ticked (to untick before joining); *Runs of one
+   system* joins nothing, stops offering these files and says how to compare them. The likelier answer comes first;
+   the user always decides. */
+const keyOf = (ids: string[]) => [...ids].sort().join("|");
+const refused = (ids: string[]) => useApp.getState().notJoin.includes(keyOf(ids));
+
+/** Do these files look like runs of one system rather than parts of one recording? Parts carry different signals
+ *  (the backend offers only files that share few names) or follow one another in time; runs share their names and
+ *  start together. Only the order of the two answers follows it. */
+export function looksLikeRuns(runs: RunInfo[], ids: string[]): boolean {
+  const fs = ids.map((id) => runs.find((r) => r.id === id)).filter((r): r is RunInfo => !!r);
+  if (fs.length < 2) return false;
+  const [a, b] = fs;
+  const na = new Set(a.signals.map((s) => s.name)), nb = b.signals.map((s) => s.name);
+  const shared = nb.filter((n) => na.has(n)).length / Math.max(1, Math.min(na.size, nb.length));
+  const span = Math.max(a.end - a.start, b.end - b.start, 1e-9);
+  const together = Math.abs(a.start - b.start) < 0.05 * span && Math.abs(a.end - b.end) < 0.2 * span;
+  return shared >= 0.5 && together;
+}
+
+/** The Join question for these sets. One set: *In parts* opens the Join dialog with its files ticked. Several sets
+ *  (RG12): *In parts* joins each (one Undo; a file is taken out again by *Remove this file from the recording*),
+ *  *Runs* answers for every set. */
+export function askJoin(sets: { ids: string[]; name: string; labels?: string[] }[]) {
+  const st = useApp.getState();
+  const L = st.lang;
+  const set = sets[0];
+  if (!set) return;
+  const parts = { label: translate(L, sets.length > 1 ? "rgAskPartsEach" : "rgAskParts"), run: () => {
+    if (sets.length === 1) { useApp.setState({ joinFor: set.ids[0] }); return; }
+    joinAll(sets);
     useApp.getState().toast({ kind: "info", key: "rg-offer", text: translate(L, "rgJoined", { n: sets.length }) });
-  } }, action2: { label: translate(L, "rgChoose"), run: () => useApp.setState({ joinFor: "" }) } });
+  } };
+  const runs = { label: translate(L, "rgAskRuns"), run: () => notOneRecording(sets.map((g) => g.ids)) };
+  const labels = set.labels?.length ? set.labels : set.ids.map((id) => st.runs.find((r) => r.id === id)?.name ?? id);
+  const text = sets.length === 1 ? translate(L, "rgAsk", { n: set.ids.length, name: set.name, parts: labels.join(", ") })
+    : translate(L, "rgAskMany", { k: sets.length, names: sets.map((g) => g.name).join(", ") });
+  const [first, second] = looksLikeRuns(st.runs, set.ids) ? [runs, parts] : [parts, runs];
+  // the toast draws action2 before action: the likelier answer first
+  st.toast({ kind: "info", text, key: "rg-offer", cls: "rg-ask", ms: 30000, action2: first, action: second });
+}
+
+/** *Runs of one system*: nothing joined, these sets of files not offered again (this session), and the way to compare
+ *  them (the first set's). */
+export function notOneRecording(sets: string[][]) {
+  const st = useApp.getState();
+  const keys = sets.map(keyOf);
+  useApp.setState({ notJoin: [...st.notJoin, ...keys.filter((k) => !st.notJoin.includes(k))],
+    joinHints: st.joinHints.filter((h) => !keys.includes(keyOf(h.ids))) });
+  const ids = sets[0];
+  st.toast({ kind: "info", key: "rg-offer", text: translate(st.lang, "rgRunsSaid"), ms: 15000,
+    action: { label: translate(st.lang, "rgCompareParted"), run: () => openWhereTheyParted([ids[0]], ids.slice(1)) } });
+}
+
+/** A joined recording without one of its files (the file stays open; one Undo). Fewer than two left: taken apart. */
+export function leaveRecording(fileId: string): Promise<boolean> {
+  joined = changeGroups((before) => before.map((g) => ({ ...g, members: g.members.filter((m) => m !== fileId) })).filter((g) => g.members.length >= 2));
+  return joined;
+}
+
+/** More files into a joined recording (one Undo; a file leaves the recording it was in). The files that came in are
+ *  offered the plots' signals (IV4). */
+export async function addToRecording(groupId: string, files: string[]): Promise<boolean> {
+  joined = changeGroups((before) => before.map((g) => (g.id === groupId ? g : { ...g, members: g.members.filter((m) => !files.includes(m)) }))
+    .map((g) => (g.id === groupId ? { ...g, members: [...g.members, ...files.filter((f) => !g.members.includes(f))] } : g))
+    .filter((g) => g.members.length >= 2));
+  const ok = await joined;
+  if (ok) for (const f of files) void offerNewFile(f);
+  return ok;
+}
+
+/** *Add a file to the recording…*: the open files not in it, to tick. */
+export function chooseFilesFor(groupId: string) {
+  const st = useApp.getState();
+  const g = (st.ws.recordingGroups ?? []).find((x) => x.id === groupId);
+  if (!g) return;
+  const files = st.runs.filter((r) => r.format !== "derived" && r.format !== "group" && !g.members.includes(r.id));
+  st.set({ pickFiles: { title: translate(st.lang, "rgAddTitle", { name: g.name }), ok: translate(st.lang, "rgAddGo"), checked: [],
+    items: files.map((r) => ({ id: r.id, label: r.name, note: groupOf(r.id) ? translate(st.lang, "rgIn", { name: groupOf(r.id)!.name }) : undefined })),
+    run: (ids) => { void addToRecording(groupId, ids); } } });
 }
 
 export interface JoinSet { ids: string[]; name: string; labels: string[] }
@@ -147,7 +226,7 @@ export interface JoinSet { ids: string[]; name: string; labels: string[] }
 export async function joinCandidates(among?: string[]): Promise<JoinSet[]> {
   let found: Awaited<ReturnType<typeof api.groupsSuggest>>;
   try { found = await api.groupsSuggest(); } catch { return []; }
-  return found.groups.filter((g) => !g.ids.some((x) => groupOf(x)) && (!among || g.ids.some((x) => among.includes(x))))
+  return found.groups.filter((g) => !g.ids.some((x) => groupOf(x)) && !refused(g.ids) && (!among || g.ids.some((x) => among.includes(x))))
     .map((g) => ({ ids: g.ids, name: g.name, labels: g.labels }));
 }
 /** MR: the Join offer's one click - join these sets (one Undo) and say so. The joined recording is in `runs` once the

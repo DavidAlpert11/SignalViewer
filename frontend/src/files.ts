@@ -170,6 +170,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     void offerDecodings(opened);
     // RG3: files that look like one recording (a simulation written one file per part) - offered, in the background
     if (opened.length) void offerGroups();
+    // IV4: with Link plots on, a file opened after the plots were built is offered their signals (Add / Always)
+    if (!emptyStart && !opts.noStart) for (const id of opened) void offerNewFile(id);
     if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView);   // in the background
     refreshRecent();
     for (const err of res.errors) {
@@ -426,6 +428,7 @@ import { pickPath } from "./store";
 import type { Plot, Workspace } from "./store";
 import type { MessageStream, RecordingGroup } from "./store/model";
 import { offerGroups } from "./recGroups";
+import { offerNewFile } from "./linkSet";
 
 /** Everything needed to rebuild the workspace: layout, files (paths + import
  *  settings, not data), derived signals as formulas, and UI preferences. */

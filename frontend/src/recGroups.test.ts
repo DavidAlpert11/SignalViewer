@@ -17,7 +17,7 @@ import { api } from "./api";
 import { groupOf, joinAll, joinCommand, joinFiles, joinRuns, joined, offerGroups, splitGroup, watchGroups } from "./recGroups";
 import { joinHintOf, joinName } from "./recordings";
 
-beforeEach(() => { reset([run("a", ["x"]), run("b", ["y"]), run("c", ["z"])]); vi.clearAllMocks(); answer.runs = null; });
+beforeEach(() => { reset([run("a", ["x"]), run("b", ["y"]), run("c", ["z"])]); useApp.setState({ notJoin: [], joinFor: null }); vi.clearAllMocks(); answer.runs = null; });
 
 test("join, Undo, Redo and split are workspace changes the backend follows", async () => {
   watchGroups();
@@ -74,9 +74,11 @@ test("files that look like one recording are offered, never joined by themselves
   const t = useApp.getState().toasts.find((x) => x.key === "rg-offer");
   expect(t?.text).toContain("mission");
   expect(useApp.getState().ws.recordingGroups).toBeUndefined();
-  t!.action!.run();
-  await joined;
-  expect(useApp.getState().ws.recordingGroups?.[0].members).toEqual(["a", "b"]);
+  // IV4: a question - other names: *One recording, in parts* first (it opens the Join dialog on the set), then *Runs*
+  expect(t!.action2!.label).toBe("One recording, in parts…");
+  t!.action2!.run();
+  expect(useApp.getState().joinFor).toBe("a");
+  expect(t!.action!.label).toBe("Runs of one system");
 });
 
 test("several sets joined at once are one Undo (RG12)", async () => {

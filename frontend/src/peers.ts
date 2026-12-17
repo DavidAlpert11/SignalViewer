@@ -8,6 +8,7 @@ import { api, type RunInfo, type SignalInfo } from "./api";
 import { translate } from "./i18n";
 import { colorLines, newPlotSignal, sameSignalKey, useApp, type PlotSignal, type Workspace } from "./store";
 import { copyBase, listRecordings, pinnedOf, recordingOf, type Recording } from "./recordings";
+import { inLinkSet } from "./linkSet";
 
 export const DERIVED = "derived";
 const runOf = (id: string) => id.slice(0, id.indexOf("/"));
@@ -70,11 +71,13 @@ export function mapTo(runs: RunInfo[], id: string, to: string, depth = 0): strin
   return src.every(Boolean) ? findDerived(runs, s.op, s.params, src as string[]) : null;
 }
 
-/** The same signal in every OTHER open data file that has it. */
+/** The same signal in every OTHER open data file that has it - IV4: of the link set only (linkSet.ts), and none when
+ *  its own file is outside the set. Used by the links alone (Add the same signal from ▸ is sameIn's, any recording). */
 export function peersOf(runs: RunInfo[], id: string): string[] {
   const home = homeRun(runs, id);
-  if (!home) return [];
-  return dataRuns(runs).filter((r) => r.id !== home).map((r) => mapTo(runs, id, r.id)).filter((x): x is string => !!x && x !== id);
+  const set = useApp.getState().ws.linkSet;
+  if (!home || !inLinkSet(runs, set, home)) return [];
+  return dataRuns(runs).filter((r) => r.id !== home && inLinkSet(runs, set, r.id)).map((r) => mapTo(runs, id, r.id)).filter((x): x is string => !!x && x !== id);
 }
 
 /** Link operations: the signals to edit = these plus their peers (IV1: a derived signal's too - its copies). */
@@ -134,7 +137,9 @@ export async function linkNewDerived(id: string, announce = true): Promise<numbe
 export async function linkMade(ids: string[], announce = true): Promise<number> {
   const st = useApp.getState();
   if (!st.linkEdits) return 0;
-  return makeFor(ids, listRecordings(st.runs).map((r) => r.id), announce);
+  const set = st.ws.linkSet;                                         // IV4: the ticked files only, from a ticked one
+  return makeFor(ids.filter((id) => { const h = homeRun(st.runs, id); return !!h && inLinkSet(st.runs, set, h); }),
+    listRecordings(st.runs).filter((r) => inLinkSet(st.runs, set, r.id)).map((r) => r.id), announce);
 }
 
 /** IV3: make the derived signals `ids` again for the recordings `to` (Make also for ▸, Link operations; a joined

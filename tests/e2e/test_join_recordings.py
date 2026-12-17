@@ -24,11 +24,11 @@ GROUPS = "window.__sv.state().runs.filter(r => r.format === 'group')"
 def _join(pg):
     pg.evaluate("window.__sv.openExample('gncSplit')")
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length >= 15", timeout=60000)
-    toast = pg.locator(".toast", has_text="look like one recording")
+    toast = pg.locator(".toast", has_text="look like they go together")
     toast.wait_for(timeout=40000)
     assert "faults" in toast.inner_text() and "nominal" in toast.inner_text()
     assert S(pg, "s.runs.filter(r => r.format === 'group').length") == 0          # offered, never joined by itself
-    toast.locator("button", has_text="Join").first.click()
+    toast.locator("button", has_text="Each one recording").first.click()      # IV4: a question; several sets: each joined
     pg.wait_for_function(GROUPS + ".length === 3", timeout=30000)
 
 
@@ -90,7 +90,7 @@ def test_fx2_lines_on_screen_take_the_new_recordings_colours_in_the_joins_undo_s
     the files, their tags and the lines' old colours together."""
     pg.evaluate("window.__sv.openExample('gncSplit')")
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length >= 15", timeout=60000)
-    pg.locator(".toast", has_text="look like one recording").wait_for(timeout=40000)
+    pg.locator(".toast", has_text="look like they go together").wait_for(timeout=40000)
     # the first file of each set and a signal of it, each line its file's colour (two or more recordings: by recording)
     pg.evaluate("""(() => {
       const st = window.__sv.state(), files = st.runs.filter(r => r.format !== 'derived');
@@ -105,7 +105,7 @@ def test_fx2_lines_on_screen_take_the_new_recordings_colours_in_the_joins_undo_s
     plot = "s.ws.tabs.find(t => t.id === 'fx2').plots[0].signals"
     before = S(pg, f"{plot}.map(x => x.color.toUpperCase())")
     assert len(set(before[:3])) < 3                    # A, F and K of fifteen files: K is A's blue again
-    pg.locator(".toast", has_text="look like one recording").locator("button", has_text="Join").first.click()
+    pg.locator(".toast", has_text="look like they go together").locator("button", has_text="Each one recording").first.click()
     pg.wait_for_function(GROUPS + ".length === 3", timeout=30000)
     want = (f"{plot}.slice(0, 3).map(x => s.runs.find(g => g.format === 'group' && g.group.members.includes(x.sig.split('/')[0])).color.toUpperCase())")
     pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return {plot}.slice(0, 3).map(x => x.color.toUpperCase()).join() === {want}.join(); }})()",

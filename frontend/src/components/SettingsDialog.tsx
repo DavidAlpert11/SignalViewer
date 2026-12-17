@@ -126,6 +126,7 @@ export default function SettingsDialog() {
   const timeFormat = useApp((s) => s.timeFormat);
   const askBeforeClose = useApp((s) => s.askBeforeClose);
   const clickPlacesCursor = useApp((s) => s.clickPlacesCursor);
+  const addNewFiles = useApp((s) => s.addNewFiles);
   const lineWidth = useApp((s) => s.lineWidth);
   const lineStyle = useApp((s) => s.lineStyle);
   const bandInCard = useApp((s) => s.bandInCard);
@@ -228,6 +229,8 @@ export default function SettingsDialog() {
                     <div className="set-row"><span>{t("setClickCursor")}<small>{t("setClickCursorHint")}</small></span>
             {seg(clickPlacesCursor ? "on" : "off", [["on", t("setClickCursorOn")], ["off", t("setClickCursorOff")]], (v) => useApp.setState({ clickPlacesCursor: v === "on" }), t("setClickCursor"))}</div>
           <h3 className="set-group-title">{t("setGrpWork")}</h3>
+          <div className="set-row set-add-new"><span>{t("setAddNew")}<small>{t("setAddNewHint")}</small></span>
+            {seg(addNewFiles ? "always" : "ask", [["ask", t("setAddNewAsk")], ["always", t("setAddNewAlways")]], (v) => useApp.setState({ addNewFiles: v === "always" }), t("setAddNew"))}</div>
           <div className="set-row"><span>{t("setTabChoice")}<small>{t("setTabChoiceHint")}</small></span>
             {seg(tplTabChoice, [["ask", t("setTabChoiceAsk")], ["defaults", t("setTabChoiceDefaults")]], (v) => useApp.setState({ tplTabChoice: v }), t("setTabChoice"))}</div>
                     <div className="set-row"><span>{t("setAskClose")}<small>{t("setAskCloseHint")}</small></span>

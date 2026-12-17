@@ -230,6 +230,10 @@ export const en = {
   statusReduced: "Shown reduced (min–max) – zoom in for every sample",
   statusEveryHint: "All {total} samples of the active plot are drawn.",
   // W5: Settings
+  setAddNew: "A file opened later: its signals into the plots",
+  setAddNewHint: "With Link plots on, a file opened after the plots were built gets the signals they show (as its Add button)",
+  setAddNewAsk: "Ask",
+  setAddNewAlways: "Always",
   setClickCursor: "Click places the cursor",
   setClickCursorHint: "On: the first click on a plot puts the cursor there (Space still turns it on and off)",
   setClickCursorOn: "On",

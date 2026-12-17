@@ -9,7 +9,7 @@ import { record } from "../investigation";
 import { translate, type Lang, type TKey } from "../i18n";
 import { addTextToReport, metaOf } from "../reportDoc";
 import { analysisTargets, apart, homeFile, inTarget, recordingOf, signalInRecording, signalInTarget, targetName, targetShort, type Target } from "../recordings";
-import { joinCandidates, joinOffered, type JoinSet } from "../recGroups";
+import { askJoin, joinCandidates, type JoinSet } from "../recGroups";
 import TargetSelect from "./TargetSelect";
 import { usePlace } from "../shell/PanelFrame";
 import { showPlotsBeside } from "./rail";
@@ -323,7 +323,7 @@ export default function WhatChanged() {
       )}
       {joinSets.length > 0 && (
         <p className="hint wc-join">{t("mrwJoinHint", { files: joinSets.flatMap((j) => j.ids).map((id) => `\u2068${fileLabel(runs, id)}\u2069`).join(", ") })}{" "}
-          <button className="btn outline sm wc-join-btn" onClick={() => { joinOffered(joinSets); setJoinSets([]); setFollow(true); }}>{t("mrwJoin")}</button></p>
+          <button className="btn outline sm wc-join-btn" onClick={() => { askJoin(joinSets); setJoinSets([]); setFollow(true); }}>{t("mrwJoin")}</button></p>
       )}
       {items && rec && (
         <p className="hint wc-header" data-rec={rec.id} data-cmp={cmpRec?.id ?? ""}>

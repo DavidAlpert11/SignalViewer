@@ -156,6 +156,8 @@ def test_two_files_of_one_recording_are_offered_to_join_in_the_dialog(pg):
     dlg.locator(".which-rec-join").wait_for(timeout=20000)
     assert "rig9_act" in dlg.locator(".which-rec-join").inner_text()
     dlg.locator(".which-rec-join-btn").click()
+    pg.locator(".toast", has_text="look like they go together").locator("button", has_text="One recording, in parts").click()   # IV4
+    pg.locator("[data-testid=join-go]").click()
     pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'group')", timeout=30000)
     gid = S(pg, "s.runs.find(r => r.format === 'group').id")
     dlg.locator(f".which-rec-list label[data-rec='{gid}']").wait_for(timeout=10000)

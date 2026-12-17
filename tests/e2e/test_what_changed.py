@@ -391,6 +391,8 @@ def test_two_files_of_one_flight_are_offered_to_join_then_one_ranking(pg):
     _all_open(pg)
     assert "Wind" not in [x.strip() for x in pg.locator(".wc-row .wc-name").all_inner_texts()]
     pg.click(".wc-join-btn")
+    pg.locator(".toast", has_text="look like they go together").locator("button", has_text="One recording, in parts").click()   # IV4
+    pg.locator("[data-testid=join-go]").click()
     pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'group')", timeout=30000)
     gid = S(pg, "s.runs.find(r => r.format === 'group').id")
     pg.wait_for_function(f"document.querySelector('.wc-header') && document.querySelector('.wc-header').dataset.rec === '{gid}'", timeout=30000)

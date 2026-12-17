@@ -40,6 +40,7 @@ import { togglePresenter } from "./presenter";
 import { plotPairsAsked } from "./whichRecordings";
 import { stripCommand } from "./stripRows";
 import { joinCommand } from "./recGroups";
+import { chooseLinkSet } from "./linkSet";
 import { checkUpdates, openUpdatesGuide } from "./updates";
 import { requestPlace } from "./sweeps/studyOpen";
 import { resetHints } from "./hints";
@@ -187,6 +188,8 @@ export const COMMANDS: Command[] = [
   { id: "clearall", labelKey: "clearEverything", group: "files", icon: "Trash", run: () => clearEverything() },
   // W5 (MR6): files joined into one recording - two files open (greyed with fewer: it says what it needs)
   { id: "mrj-join", labelKey: "mrjCmd", group: "files", icon: "Folder", needs: "twofiles", run: () => joinCommand() },
+  // IV4: the files Link plots / Link operations act on
+  { id: "link-set", labelKey: "lsTitle", group: "files", icon: "Link", needs: "twofiles", run: () => chooseLinkSet() },
   { id: "live", labelKey: "stream", group: "files", icon: "Live", run: () => toggleLive() },
   { id: "refreshall", labelKey: "refreshAll", group: "files", icon: "Reload", keys: "F5", run: () => { refreshAll(); } },
   /* ---------------------------------------------------------------- the file of the active plot (its right-click) */

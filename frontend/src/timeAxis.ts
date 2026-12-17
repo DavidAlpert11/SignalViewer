@@ -10,6 +10,7 @@ import { actions, useApp } from "./store";
 import { uid, type Plot, type Tab } from "./store/model";
 import type { Range } from "./store/types";
 import { DERIVED } from "./peers";
+import { inLinkSet } from "./linkSet";
 
 export interface AxisChange { column: string | null; scale: number; ownScale: number; offset: number }
 
@@ -62,9 +63,9 @@ export function plotUses(sig: string): number {
  *  that have a column of the same name (column change), or the same time column (unit change). */
 export function linkedPeers(runId: string, change: AxisChange): RunInfo[] {
   const st = useApp.getState();
-  if (!st.linkRuns && !st.linkEdits) return [];
+  if ((!st.linkRuns && !st.linkEdits) || !inLinkSet(st.runs, st.ws.linkSet, runId)) return [];
   const me = st.runs.find((r) => r.id === runId);
-  return dataRuns(st.runs).filter((r) => r.id !== runId && r.timeAxis && (change.column
+  return dataRuns(st.runs).filter((r) => r.id !== runId && inLinkSet(st.runs, st.ws.linkSet, r.id) && r.timeAxis && (change.column
     ? r.timeAxis.canColumn && r.signals.some((s) => s.name === change.column)
     : r.timeAxis.canScale && r.timeAxis.column === me?.timeAxis?.column));
 }

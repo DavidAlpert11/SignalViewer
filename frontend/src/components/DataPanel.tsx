@@ -36,7 +36,8 @@ import { clickable, flatSub } from "../menuRows";
 import { MENU_ROWS } from "../lineMenu";
 import { addToGroup, groupNames, groupTree, removeFromGroup, renameGroup, ungroup, type GroupNode } from "../userGroups";
 import type { MenuItem } from "../store";
-import { joinFiles, joinOffered, renameGroup as renameRecGroup, splitGroup } from "../recGroups";
+import { askJoin, chooseFilesFor, joinFiles, leaveRecording, renameGroup as renameRecGroup, splitGroup } from "../recGroups";
+import { chooseLinkSet, linkedRecordings } from "../linkSet";
 import { joinHintOf, listRecordings, recordingOf } from "../recordings";
 import { moveRecording } from "../recOrder";
 
@@ -173,8 +174,11 @@ export default function DataPanel() {
       } },
       ...(timeOrder.length ? [{ cmd: "file-timeorder", label: t("mnTimeOrder"), run: () => {}, items: timeOrder }] : []),
       // RG3: one recording of several files (a simulation written one file per part)
-      ...(run.format === "group" ? [{ cmd: "file-split", label: t("rgSplit"), run: () => splitGroup(run.id) }]
-        : files.length >= 2 ? [{ cmd: "mrj-join", label: t(inGroup ? "rgJoinAgain" : "rgJoinMenu") + "…", run: () => useApp.setState({ joinFor: run.id }) }] : []),
+      // IV4: a file in or out of it on its own
+      ...(run.format === "group" ? [{ cmd: "file-split", label: t("rgSplit"), run: () => splitGroup(run.id) },
+        { cmd: "mrj-add", label: t("rgAddFile"), run: () => chooseFilesFor(run.id), disabled: files.length <= (run.group?.members.length ?? 0) }]
+        : files.length >= 2 ? [{ cmd: "mrj-join", label: t(inGroup ? "rgJoinAgain" : "rgJoinMenu") + "…", run: () => useApp.setState({ joinFor: run.id }) },
+          ...(inGroup ? [{ cmd: "mrj-leave", label: t("rgLeave"), run: () => { void leaveRecording(run.id); } }] : [])] : []),
       // AU1: what the app can do by itself with this file (the same finds as the panel's *Found in this file* line)
       { cmd: "file-found", label: t("fndMenu"), run: () => {}, items: (() => {
         const fs = findIn(run, runs, onSomeMap);
@@ -615,7 +619,7 @@ export default function DataPanel() {
           {run.format === "group" && run.group && <span className="badge-fmt" title={t("rgJoinedOf", { n: run.group.members.length, parts: run.group.labels.join(", ") })}>{t("rgBadge", { n: run.group.members.length })}</span>}
           {/* MR6: the Join offer went, the files still look like one recording - a click joins them */}
           {hint && <button className="chipbtn mrj-chip" title={t("mrjChipHint", { n: hint.ids.length, parts: hint.labels.join(", ") })}
-            onClick={(e) => { e.stopPropagation(); joinOffered([hint]); }}>{t("mrjChip")}</button>}
+            onClick={(e) => { e.stopPropagation(); askJoin([hint]); }}>{t("mrjChip")}</button>}
           {run.format !== "group" && !row.depth && groupOfRun(run.id) && <span className="badge-copy" title={t("rgInHint", { name: groupOfRun(run.id)!.name })}>{t("rgIn", { name: groupOfRun(run.id)!.name })}</span>}
           {/* 26.U7: something in the file's data needs a look - its summary */}
           {!!quality[run.id]?.withIssues && (
@@ -845,7 +849,10 @@ export default function DataPanel() {
         </span>
       </div>
       {(linkRuns || linkEdits) && runs.filter((r) => r.format !== "derived").length > 1 && (
-        <p className="link-note">{[linkRuns && t("linkOnNote"), linkEdits && t("linkEditsOnNote")].filter(Boolean).join(" ")}</p>
+        <p className="link-note">{[linkRuns && t("linkOnNote"), linkEdits && t("linkEditsOnNote")].filter(Boolean).join(" ")}{" "}
+          {/* IV4: which files the links act on - the list to tick */}
+          <button className="linkbtn link-set-btn" onClick={chooseLinkSet}>{t("lsFiles", { which: ws.linkSet
+            ? t("lsSome", { n: linkedRecordings(runs, ws).length, m: listRecordings(runs).length }) : t("lsEvery") })}</button></p>
       )}
       {q.trim() !== "" && (() => {
         const matchRuns = filtered.filter((f) => f.sigs.length);

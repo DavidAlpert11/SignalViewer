@@ -23,7 +23,7 @@ import { addToGroup, groupNames, removeFromGroup, renameGroup, ungroup } from ".
 import { renameMadeSignal } from "./derivedOps";
 import { moveRecording } from "./recOrder";
 import { applySyncOffset } from "./sync";
-import { splitGroup } from "./recGroups";
+import { chooseFilesFor, groupOf, leaveRecording, splitGroup } from "./recGroups";
 import { FIND_LABEL, findIn, onSomeMap, runFind } from "./found";
 import { errorSignals } from "./relation";
 import { mapObjectAt } from "./globeBridge";
@@ -242,6 +242,10 @@ export const MENU_COMMANDS: Command[] = [
     run: (c) => { applySyncOffset(c.file!.id, (c.file!.timeOffset ?? 0) + (st().cursor.t1! - st().cursor.t2!)); } },
   { id: "file-split", labelKey: "rgSplit", group: "cmdGFile", needs: "file", ok: () => st().runs.some((r) => r.format === "group"), run: () => {},
     sub: () => st().runs.filter((r) => r.format === "group").map((r) => ({ id: `file-split-${r.id}`, label: r.name, run: () => splitGroup(r.id) })) },
+  // IV4: one file in or out of a joined recording
+  { id: "mrj-add", labelKey: "rgAddFile", group: "cmdGFile", needs: "file", ok: () => st().runs.some((r) => r.format === "group"), run: () => {},
+    sub: () => st().runs.filter((r) => r.format === "group").map((r) => ({ id: `mrj-add-${r.id}`, label: r.name, run: () => chooseFilesFor(r.id) })) },
+  { id: "mrj-leave", labelKey: "rgLeave", group: "cmdGFile", needs: "file", ok: (c) => !!groupOf(c.file!.id), run: (c) => { void leaveRecording(c.file!.id); } },
   { id: "file-found", labelKey: "cmd_file-found", group: "cmdGFile", needs: "file", run: () => {}, sub: (t, c) =>
     findIn(c.file!, st().runs, onSomeMap).map((f) => ({ id: `file-found-${f.id}`, label: t(FIND_LABEL[f.id], { n: f.n }), run: () => { void runFind(f.id, c.file!); } })) },
   { id: "files-selclear", labelKey: "mrjClearSel", group: "cmdGFile", needs: "twofiles", ok: () => st().fileSel.length > 0, run: () => useApp.setState({ fileSel: [] }) },

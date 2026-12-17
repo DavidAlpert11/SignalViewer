@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fileLabel, useApp } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
-import { joinCandidates, joinOffered, type JoinSet } from "../recGroups";
+import { askJoin, joinCandidates, type JoinSet } from "../recGroups";
 import { listRecordings } from "../recordings";
 import { tagStyle } from "../tagInk";
 import { answerRecordings, chosenOf, initialChoice, recordingTag, thisRecording, type RecordingChoice } from "../whichRecordings";
@@ -80,7 +80,7 @@ export default function WhichRecordingsDialog() {
           </fieldset>
           {joinSets.length > 0 && (
             <p className="hint which-rec-join">{t("mrrJoinHint", { files: joinSets.flatMap((j) => j.ids).map((id) => `\u2068${fileLabel(runs, id)}\u2069`).join(", ") })}{" "}
-              <button className="btn outline sm which-rec-join-btn" onClick={() => { joinOffered(joinSets); setJoinSets([]); }}>{t("mrwJoin")}</button></p>
+              <button className="btn outline sm which-rec-join-btn" onClick={() => { askJoin(joinSets); setJoinSets([]); }}>{t("mrwJoin")}</button></p>
           )}
           <fieldset className="sw-mode which-rec-how" disabled={chosen.length < 2}>
             <legend>{t("mrrHow")}</legend>

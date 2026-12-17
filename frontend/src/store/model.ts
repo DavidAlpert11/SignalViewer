@@ -234,6 +234,9 @@ export interface Workspace { tabs: Tab[]; activeTab: string; report?: ReportMeta
   /** RG3: recordings joined from several files (one simulation written as one file per part) - the backend makes each
    *  a recording of its own whose signals are its files' (recGroups.ts). Optional: older sessions have none. */
   recordingGroups?: RecordingGroup[];
+  /** IV4: the recordings Link plots / Link operations act on (ids: a file's, or a joined recording's). Absent: every
+   *  open file (sessions before it). A file opened later is outside an explicit set until it is ticked (linkSet.ts). */
+  linkSet?: string[];
   /** LY4: the recordings in the order the user put them (ids; who is A, B...) - the backend's tags and colours follow it
    *  (recOrder.ts). Optional: absent, the order the files were opened in. */
   recordingOrder?: string[];
