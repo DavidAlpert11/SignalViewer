@@ -99,8 +99,11 @@ export function ContextMenu() {
   useEffect(() => {
     const el = subRef.current;
     if (sub === null || !el) { setSubFlip({ side: false, up: 0 }); return; }
-    const r = el.getBoundingClientRect();
-    setSubFlip({ side: r.right > window.innerWidth - 4 || r.left < 4, up: Math.max(0, r.bottom - window.innerHeight + 8) });
+    // where it would be on its usual side, from its item (WC: measured where it was drawn, a submenu opened after a
+    // flipped one stayed flipped... and then flipped back off the screen - a long one at the window's edge was lost)
+    const w = el.parentElement!.getBoundingClientRect(), width = el.offsetWidth;
+    const left = document.documentElement.dir === "rtl" ? w.left + 4 - width : w.right - 4;
+    setSubFlip({ side: left + width > window.innerWidth - 4 || left < 4, up: Math.max(0, w.top - 5 + el.offsetHeight - window.innerHeight + 8) });
   }, [sub]);
   useEffect(() => {
     if (!menu) return;

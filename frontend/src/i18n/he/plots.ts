@@ -376,4 +376,5 @@ export const he: typeof en = {
   anbLinkXTabs: "…ובכל הלשוניות (לשונית נפתחת באותו זמן ובאותם סמנים)",
   anbSameFrom: "הוספת אותו סיגנל מ-",
   anbSameFromMany: "הוספת אותם {n} סיגנלים מ-",
+  toTabArrow: "← {name}",
 };

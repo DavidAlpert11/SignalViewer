@@ -289,7 +289,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
       ...(tab.plots.length > 1 ? tab.plots.map((p, k) => ({ p, k })).filter(({ k }) => !coveredCells(tab).has(k)).map(({ p, k }): MenuItem => ({
         cmd: "plot-moveto", label: `${cellName(tab, k)}${p.title ? ` · ${p.title}` : ""}`, checked: k === index, disabled: k === index, run: () => actions.swapPlots(index, k) })) : []),
       ...useApp.getState().ws.tabs.map((tb, n) => ({ tb, n })).filter(({ tb }) => tb.id !== tab.id).map(({ tb, n }): MenuItem => ({
-        cmd: "plot-moveto", label: `→ ${tabName(tb, n)}`, run: () => { actions.movePlotToTab(plot.id, tb.id); } })),
+        cmd: "plot-moveto", label: t("toTabArrow", { name: tabName(tb, n) }), run: () => { actions.movePlotToTab(plot.id, tb.id); } })),
       { cmd: "plot-moveto", label: `+ ${t("plotMoveNewTab")}`, run: () => { actions.movePlotToTab(plot.id, "new"); } },
       // owner, 2026-11-18: a full copy of this plot - into another plot, a new plot on this tab or a new tab
       SEP, heading(t("plotCopyTo")),
@@ -357,7 +357,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         .map(([k, key]): MenuItem => ({ cmd: "plots-legend", label: t(key), run: () => actions.updatePlots(ids, { legend: k === "auto" ? undefined : k }) })) },
       { cmd: "plots-move", label: t("ly4MoveTabN", { n }), run: () => {}, items: [
         ...useApp.getState().ws.tabs.map((tb, k) => ({ tb, k })).filter(({ tb }) => tb.id !== tab.id).map(({ tb, k }): MenuItem => ({
-          cmd: "plots-move", label: `→ ${tb.name || `${t("tab")} ${k + 1}`}`, run: () => actions.movePlotsToTab(ids, tb.id) })),
+          cmd: "plots-move", label: t("toTabArrow", { name: tb.name || `${t("tab")} ${k + 1}` }), run: () => actions.movePlotsToTab(ids, tb.id) })),
         { cmd: "plots-move", label: `+ ${t("plotMoveNewTab")}`, run: () => actions.movePlotsToTab(ids, "new") }] },
       SEP,
       { cmd: "plots-clear", label: t("ly4ClearN", { n }), run: () => actions.clearPlots(ids), disabled: !sel.some((p) => plotHasContent(p) || p.xSignal) },
