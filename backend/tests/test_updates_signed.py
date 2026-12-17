@@ -328,6 +328,78 @@ def test_make_latest_json_partial(tmp_path):
     assert list(doc["packages"]) == ["windows-x64-portable"]
 
 
+# ------------------------------------------------------------------ FINB: a required version from the folder
+
+def _required_folder(tmp_path, required=True, version="1.60.0", sign=False, seed=SEED):
+    d = tmp_path / "share"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / (ZIP % version)).write_bytes(zip_bytes(5))
+    raw = json.dumps(make_latest_json.latest(str(d), version, required=required, partial=True), indent=2).encode()
+    (d / "latest.json").write_bytes(raw)
+    if sign:
+        (d / "latest.json.sig").write_text(sig_of(raw, seed) + "\n")
+    return d
+
+
+def test_a_required_version_from_the_folder_without_a_key(tmp_path, clean):
+    d = _required_folder(tmp_path)
+    o, why = updates.scan_folder(str(d), "windows-x64-portable", "1.57.0", settle=0)
+    assert why == "ok" and o["required"] is True and o["sha256"]
+    # latest.json of another version, or one that does not list the file: not required (nothing trusts it for this file)
+    raw = json.loads((d / "latest.json").read_text())
+    (d / "latest.json").write_text(json.dumps({**raw, "version": "1.59.0"}))
+    assert updates.scan_folder(str(d), "windows-x64-portable", "1.57.0", settle=0)[0]["required"] is False
+    (d / "latest.json").write_text(json.dumps({**raw, "packages": {}}))
+    assert updates.scan_folder(str(d), "windows-x64-portable", "1.57.0", settle=0)[0]["required"] is False
+    (d / "latest.json").unlink()
+    assert updates.scan_folder(str(d), "windows-x64-portable", "1.57.0", settle=0)[0]["required"] is False
+
+
+def test_a_required_version_from_the_folder_with_a_key(tmp_path, clean, signed):
+    d = _required_folder(tmp_path, sign=True)
+    o, why = updates.scan_folder(str(d), "windows-x64-portable", "1.57.0", settle=0)
+    assert why == "ok" and o["required"] is True and o["signed"] is True
+    d2 = _required_folder(tmp_path / "b", required=False, sign=True)
+    assert updates.scan_folder(str(d2), "windows-x64-portable", "1.57.0", settle=0)[0]["required"] is False
+    # "required" written into a signed latest.json afterwards breaks its signature: nothing is offered at all
+    (d2 / "latest.json").write_bytes((d2 / "latest.json").read_bytes().replace(b'"required": false', b'"required": true'))
+    assert updates.scan_folder(str(d2), "windows-x64-portable", "1.57.0", settle=0)[0] is None
+
+
+def test_a_required_folder_offer_reaches_the_page(tmp_path, clean):
+    _fresh_updates_dir()
+    d = _required_folder(tmp_path)
+    prefs.update_ui_settings({"updatesFolder": str(d)})
+    r = updates.check(manual=True)
+    assert r["offer"]["version"] == "1.60.0" and r["offer"]["required"] is True, r
+
+
+def test_the_owner_marks_a_release_required_in_the_changelog(tmp_path):
+    ch = tmp_path / "CHANGELOG.md"
+    ch.write_text("# Changelog\n\n## 1.60.0 – 2027-01-01\n\n**Required update** - a fix every lab needs.\n\n- x\n\n"
+                  "## 1.59.0\n\nRequired update\n", encoding="utf-8")
+    assert make_latest_json.required_in_changelog(str(ch), "1.60.0") is True
+    assert make_latest_json.required_in_changelog(str(ch), "1.59.0") is True
+    ch.write_text("# Changelog\n\n## 1.60.0\n\n- not a required update, but mentions it\n\n## 1.59.0\n\nRequired update\n",
+                  encoding="utf-8")
+    assert make_latest_json.required_in_changelog(str(ch), "1.60.0") is False
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / (ZIP % "1.59.0")).write_bytes(b"x")
+    assert make_latest_json.main([str(tmp_path / "out"), "--version", "1.59.0", "--partial", "--changelog", str(ch)]) == 0
+    assert json.loads((tmp_path / "out" / "latest.json").read_text())["required"] is True
+    yml = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
+    assert "--changelog CHANGELOG.md" in yml
+
+
+def test_the_folder_says_required_beside_an_older_online_release(tmp_path, clean, online):
+    _fresh_updates_dir()
+    d = _required_folder(tmp_path)
+    online.publish("1.59.0", "windows-x64-portable", ZIP % "1.59.0", zip_bytes())      # online: older, not required
+    prefs.update_ui_settings({"updatesFolder": str(d), "updatesMode": "folder+online"})
+    o = updates.check(manual=True)["offer"]
+    assert o["version"] == "1.60.0" and o["source"] == "folder" and o["required"] is True
+
+
 def test_the_tools_name_a_key_file_on_another_drive(monkeypatch):
     """Windows: a path on another drive than the repository has no relative form (relpath raises) - shown whole."""
     def other_drive(p, start=None):

@@ -35,7 +35,8 @@ import { installNarrowFold } from "./narrowFold";
 import { maybeStartTour } from "./components/Tour";
 import { loadLang } from "./i18n";
 import { watchHints } from "./hints";
-import { maybeShowWhatsNew } from "./whatsNew";
+// FINB: What's new's check is loaded after the start; its words (i18n/commandWords.ts) only when the dialog shows
+const maybeShowWhatsNew = (force = false) => import("./whatsNew").then((m) => m.maybeShowWhatsNew(force));
 
 installErrorReporting();             // T38: UI errors into the local log
 // REV-S3: the page's pair finder reads each open run's names file, as the server's does

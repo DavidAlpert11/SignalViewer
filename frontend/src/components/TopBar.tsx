@@ -26,7 +26,8 @@ import { startTour } from "./Tour";
 import { openTemplates, templateMenuItems } from "../templateMenu";
 import { forgetMore, moreUsable, openMoreTabs, tx } from "../templates";
 import { getPref, setPref } from "../prefs";
-import { checkUpdates, openUpdatesGuide, openUpdatesSettings } from "../updates";
+// FINB: the updates code is loaded when one of these is used (and after the first render by App), not at start
+const upd = () => import("../updates");
 // the Sweeps area's open tables and its File ▾ / undo (its own code stays out of the main bundle, loaded with the area)
 const SweepsTables = lazy(() => import("./sweeps/SweepsTables"));
 const SweepsTools = lazy(() => import("./sweeps/SweepsTools"));
@@ -75,9 +76,9 @@ export default function TopBar() {
       { label: t("copyErrorDetails"), run: () => copyErrorDetails(t, useApp.getState().toast) },
       { label: t("menuReportProblem"), run: () => reportProblem(t, useApp.getState().toast) },
       // W3 (UP): look for a newer version now (the folder / online, as Settings ▸ Updates says)
-      { label: t("upgMenu"), run: () => { void checkUpdates(true); }, cmd: "upg-check" },
+      { label: t("upgMenu"), run: () => { void upd().then((m) => m.checkUpdates(true)); }, cmd: "upg-check" },
       // UG: how updates work and how to look after a lab's computers - docs/updates.md, offline, in the app's language
-      { label: t("upgGuideMenu"), run: openUpdatesGuide, cmd: "upg-guide" },
+      { label: t("upgGuideMenu"), run: () => { void upd().then((m) => m.openUpdatesGuide()); }, cmd: "upg-guide" },
       // REV (owner, 2026-12-11): no update check (offline, 127.0.0.1) - the Releases page in the user's browser, when asked
       { label: t("menuReleases"), run: async () => {
         let v = "";
@@ -137,7 +138,7 @@ function AppVersion() {
   // without it (the dev server) a hidden stand-in of the same width keeps the row from moving when it comes
   if (!v) return <span className="app-version app-version-pending" aria-hidden="true"><bdi dir="ltr">v0.00.0</bdi></span>;
   return (
-    <button className="app-version" onClick={openUpdatesSettings} title={t("upgVersionHint", { v })} aria-label={t("upgVersionHint", { v })}>
+    <button className="app-version" onClick={() => { void upd().then((m) => m.openUpdatesSettings()); }} title={t("upgVersionHint", { v })} aria-label={t("upgVersionHint", { v })}>
       <bdi dir="ltr">v{v}</bdi>
     </button>
   );

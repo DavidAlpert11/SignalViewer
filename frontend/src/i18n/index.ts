@@ -17,13 +17,16 @@ import * as welcome from "./welcome";
 import * as study from "./study";
 // DS1: the command registry's words, the tips, How do I…? and What's new
 import * as commands from "./commands";
+// FINB: Ctrl+K's keywords and help lines, How do I…? and What's new - a chunk of their own (loadWords)
+import type * as commandWords from "./commandWords";
 
 export type Lang = "en" | "he";
 
 /* A2: the texts live by area in i18n/*.ts (each with en and he); here they are merged - the Sweeps
    area's own (sweeps/i18n.ts) first, as before. */
-const en = { ...swEn, ...templates.en, ...flightlog.en, ...investigate.en, ...compare.en, ...mapsAnd3d.en, ...files.en, ...live.en, ...app.en, ...signals.en, ...plots.en, ...common.en,
+const base = { ...swEn, ...templates.en, ...flightlog.en, ...investigate.en, ...compare.en, ...mapsAnd3d.en, ...files.en, ...live.en, ...app.en, ...signals.en, ...plots.en, ...common.en,
   ...welcome.en, ...study.en, ...commands.en };
+const en = base as typeof base & typeof commandWords.en;     // the words' keys are known to the type before they load
 export type Dict = typeof en;
 
 /* UR23: start-up loads one language. English is in the main bundle (every key's fallback); the Hebrew words (i18n/he/)
@@ -32,10 +35,23 @@ export type Dict = typeof en;
    while the app is in English - translate("he", ...) must have them). */
 export const dictionaries: { en: Dict; he?: Dict } = { en };
 let heLoading: Promise<void> | null = null;
+let heWords: Record<string, string> | null = null;
 export function loadLang(lang: Lang): Promise<void> {
   if (lang === "en" || dictionaries.he) return Promise.resolve();
-  heLoading ??= import("./he").then((m) => { dictionaries.he = m.he; useApp.setState({ heLoaded: true }); });
+  heLoading ??= import("./he").then((m) => { dictionaries.he = heWords ? { ...m.he, ...heWords } as Dict : m.he; useApp.setState({ heLoaded: true }); });
   return heLoading;
+}
+
+/* FINB: the words only Ctrl+K and Help's How do I… / What's new read (commandWords.ts, both languages) - loaded before
+   either first opens (their lazyPreload loaders wait for it) and on idle after the start, not before the first paint. */
+let wordsLoading: Promise<void> | null = null;
+export function loadWords(): Promise<void> {
+  wordsLoading ??= Promise.all([import("./commandWords"), import("./he/commandWords")]).then(([e, h]) => {
+    Object.assign(dictionaries.en, e.en);
+    heWords = h.he;
+    if (dictionaries.he) Object.assign(dictionaries.he, h.he);
+  });
+  return wordsLoading;
 }
 
 export type TKey = keyof typeof en;

@@ -333,6 +333,8 @@ export function shownPlot(plot: Plot, runs: RunInfo[], hidden: string[]): Plot {
   if (!plot.signals.some((s) => off(s.sig)) && !off(plot.xSignal)) return plot;
   return { ...plot, signals: off(plot.xSignal) ? [] : plot.signals.filter((s) => !off(s.sig)) };
 }
+/** FINB: a plot's number in its tab (1-based) by its id - shownPlot may hand out a copy, which indexOf would not find. */
+export const plotNumber = (tab: { plots: { id: string }[] }, plot: { id: string }) => tab.plots.findIndex((p) => p.id === plot.id) + 1;
 /** LY4: is the recording of this signal (or run) hidden? */
 export const isHiddenRec = (runs: RunInfo[], hidden: string[], sigOrRun: string) => hidden.length > 0 && hidden.includes(recordingOf(runs, sigOrRun) ?? "");
 

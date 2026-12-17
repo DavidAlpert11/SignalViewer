@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 const state: { runs: unknown[]; lang: string; ws: object } = { runs: [], lang: "en", ws: {} };
 vi.mock("./store", () => ({ actions: {}, useApp: { getState: () => state } }));
 vi.mock("./api", () => ({ api: {} }));
-import { acrossRecordings, gridNote, quickLabels, quickOpItems, twoLabel } from "./quickOps";
+import { acrossRecordings, gridNote, loadVectorOps, quickLabels, quickOpItems, twoLabel } from "./quickOps";
 import { vectorItemKeys, setsOf } from "./vectorOps";
 import type { RunInfo } from "./api";
+
+await loadVectorOps();          // FINB: loaded on idle in the app
 
 const run = (id: string, name: string, tag: string, sigs: string[], extra: Partial<RunInfo> = {}) => ({ id, name, path: "", format: "csv", samples: 1,
   start: 0, end: 1, tag, color: "#000", signals: sigs.map((s) => ({ id: `${id}/${s}`, name: s })), ...extra }) as unknown as RunInfo;

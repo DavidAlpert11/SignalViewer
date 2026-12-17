@@ -15,3 +15,4 @@ g.getComputedStyle ??= () => ({ getPropertyValue: () => "", fontFamily: "sans-se
 // UR23: the Hebrew words are a chunk loaded on demand in the app; the tests read both languages at once
 // (imported here, after the globals above - a static import would be hoisted before them)
 await (await import("../i18n")).loadLang("he");
+await (await import("../i18n")).loadWords();          // FINB: Ctrl+K's / Help's words, a chunk of their own in the app

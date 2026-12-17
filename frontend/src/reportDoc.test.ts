@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useApp, type Workspace } from "./store";
 import { reset, run } from "./test/fixtures";
-import { addToReport, appendToDoc, cursorNumbersText, defaultDocText, docText, plotRef, prepareDoc, resolveRef, resolveValue, tabRef } from "./reportDoc";
+import { addToReport, appendToDoc, cursorNumbersText, defaultDocText, docText, placePiece, plotRef, prepareDoc, resolveRef, resolveValue, tabRef } from "./reportDoc";
 
 const line = (sig: string) => ({ sig, color: "#3D8BFD", width: 1.5, scale: 1, offset: 0 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -101,10 +101,24 @@ describe("RE1: references in the written report", () => {
     expect(ws.report?.doc).toBeUndefined();                             // not written until the user changes it
     addToReport(ws.tabs[0], 0);
     const after = useApp.getState().ws;
-    expect(docText(after, "en").trimEnd().endsWith("[[Attitude.Roll]]")).toBe(true);
+    expect(docText(after, "en")).toMatch(/\[\[Attitude\.Roll\]\]\n\n## Summary/);   // FINB: above the closing Summary
     useApp.getState().undo();
     expect(useApp.getState().ws.report?.doc).toBeUndefined();          // one undo step
-    expect(appendToDoc(structuredClone(after), "en", "x").report?.doc?.text.endsWith("x\n")).toBe(true);
+    expect(appendToDoc(structuredClone(after), "en", "x").report?.doc?.text).toMatch(/\nx\n\n## Summary/);
+  });
+});
+
+describe("FINB: where Add to report puts its piece", () => {
+  it("goes above a closing Summary / Conclusions heading, else at the end", () => {
+    expect(placePiece("# R\n\nIntro\n\n## Summary\n\nAll good.\n", "X")).toBe("# R\n\nIntro\n\nX\n\n## Summary\n\nAll good.\n");
+    expect(placePiece("# R\n\n## 4. Conclusions:\n\nok", "X")).toContain("X\n\n## 4. Conclusions:");
+    expect(placePiece("# ד\n\n## סיכום\n\nטוב", "X")).toContain("X\n\n## סיכום");
+    // a Summary that is not the last heading: the end (the reader's order is the writer's)
+    expect(placePiece("# R\n\n## Summary\n\ns\n\n## Appendix\n\na\n", "X")).toBe("# R\n\n## Summary\n\ns\n\n## Appendix\n\na\n\nX\n");
+    expect(placePiece("# R\n\n```\n## Summary\n```\n", "X").endsWith("X\n")).toBe(true);     // a heading in code is not one
+    expect(placePiece("\\documentclass{article}\n\\begin{document}\nA\n\\section{Conclusions}\nc\n\\end{document}\n", "X"))
+      .toContain("A\n\nX\n\n\\section{Conclusions}");
+    expect(placePiece("\\documentclass{article}\n\\begin{document}\nA\n\\end{document}\n", "X")).toContain("A\n\nX\n\n\\end{document}");
   });
 });
 

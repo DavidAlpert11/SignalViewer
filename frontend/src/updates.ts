@@ -90,11 +90,13 @@ let booted = false;
 /** App: once after the first render - the state (the version in the top row, the question, the last update's message),
  *  then the check in the background. */
 export function useUpdatesAtStart(): void {
-  useEffect(() => {
-    if (booted) return;
-    booted = true;
-    void bootUpdates();
-  }, []);
+  useEffect(() => { bootUpdatesOnce(); }, []);
+}
+/** FINB: the same from App, which loads this module after the first render (not in the start-up bundle). */
+export function bootUpdatesOnce(): void {
+  if (booted) return;
+  booted = true;
+  void bootUpdates();
 }
 
 export async function bootUpdates(): Promise<void> {

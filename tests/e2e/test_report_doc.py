@@ -96,10 +96,11 @@ def test_add_to_report_from_a_plot_and_back(pg):
     pg.evaluate("() => window.__sv.state().commit(ws => { ws.tabs[0].plots[0].title = 'Engine'; return ws; })")
     pg.locator(".plot-more").first.click()
     menu_item(pg, "Add to report")
-    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').trimEnd().endsWith('.Engine]]')")
+    # FINB: above the report's closing Summary (the default report ends with one), not after it
+    pg.wait_for_function("/\\.Engine\\]\\]\\n\\n## Summary/.test(window.__sv.state().ws.report?.doc?.text || '')")
     pg.locator(".toast button", has_text="Report").click()                 # the toast's way to the report
     pg.wait_for_selector(".rd .rd-text")
-    assert pg.locator(".rd-text").input_value().rstrip().endswith(".Engine]]")
+    assert ".Engine]]\n\n## Summary" in pg.locator(".rd-text").input_value()
     # the value form writes a value by name - it starts from the signal on the plot (N5) and says a name it does not know
     assert pg.locator(".rd-value-sig").input_value() == "RPM"
     pg.locator(".rd-value-sig").fill("RPMX")
