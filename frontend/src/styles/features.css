@@ -695,3 +695,4 @@
 .cs-notice .cs-diff { margin: var(--sp-1) 0; padding-inline-start: 1.2em; font-size: var(--fs-s); }
 .cs-notice.differs { padding: var(--sp-2); }
 .jr-case { font-size: var(--fs-xs); margin-inline-start: var(--sp-1); }
+.cs-notice-name { margin: 0; font-size: var(--fs-s); color: var(--muted); }

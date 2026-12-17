@@ -316,21 +316,23 @@ def test_who_leads_whom_above_the_clusters(pg):
 
 
 def test_another_span_keeps_the_first_one_to_open_again_or_remove(pg):
-    """Owner, 2026-11-23: another What changed without losing the first, and a way to take one away. Cursors around a
-    second span: *What changed between the cursors?* - the first goes to *Asked before*, a click shows it again, ✕
-    takes it off; ✕ on the one shown closes it."""
+    """Owner, 2026-11-23: another What changed without losing the first, and a way to take one away. IV6: each span
+    asked is a case in the list - a click shows it again (no new case), its ⋯ ▸ Delete takes it off (one Undo); ✕ on
+    the one shown closes it."""
     _around_first_error(pg)
+    pg.wait_for_function("(window.__sv.state().ws.cases || []).length === 1", timeout=30000)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 62.5, t2: 63.5 } })")
     pg.click(".inv-wc")
-    pg.wait_for_function("window.__sv.state().whatChanged.a === 62.5")
-    pg.wait_for_selector(".wc-earlier-row")
-    assert S(pg, "s.wcEarlier.length") == 1 and S(pg, "s.wcEarlier[0].a") == 38.46
-    pg.click(".wc-earlier-open")                                            # the first again; the second kept
-    pg.wait_for_function("window.__sv.state().whatChanged.a === 38.46")
-    assert S(pg, "s.wcEarlier.map(x => x.a)") == [62.5]
-    pg.click(".wc-earlier-del")
-    pg.wait_for_function("window.__sv.state().wcEarlier.length === 0")
-    assert pg.locator(".wc-earlier").count() == 0
+    pg.wait_for_function("window.__sv.state().whatChanged.a === 62.5 && (window.__sv.state().ws.cases || []).length === 2", timeout=30000)
+    first = S(pg, "s.ws.cases[0].id")
+    assert S(pg, "s.ws.cases[0].settings.a") == 38.46
+    pg.click(f".cs-row[data-id='{first}'] .cs-name")                       # the first again; the second kept
+    pg.wait_for_function(f"window.__sv.state().whatChanged.a === 38.46 && window.__sv.state().caseOpen === '{first}'", timeout=30000)
+    pg.wait_for_selector(".cs-notice[data-differs='0']", timeout=30000)     # asked again: the same answer as kept
+    assert S(pg, "s.ws.cases.length") == 2
+    pg.click(f".cs-row[data-id='{first}'] .cs-more")
+    pg.locator(".menu.ctx button", has_text="Delete this case").click()
+    pg.wait_for_function("window.__sv.state().ws.cases.length === 1")
     pg.locator(".wc-head .iconbtn").click()
     pg.wait_for_function("window.__sv.state().whatChanged === null")
 
@@ -477,7 +479,7 @@ def test_iv2_one_what_changed_button_in_every_state_greyed_with_why(pg):
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 62.5, t2: 63.5 } })")
     pg.wait_for_function("document.querySelector('.investigate .inv-wc').dataset.why === ''")
     pg.click(".investigate .inv-wc")
-    pg.wait_for_function("window.__sv.state().whatChanged.a === 62.5 && window.__sv.state().wcEarlier.length === 1")
+    pg.wait_for_function("window.__sv.state().whatChanged.a === 62.5")
     pg.wait_for_selector(".page.investigate .wc-section")                   # a new answer: on the whole stage again
     pg.locator(".wc-head .wc-close").click()
     pg.wait_for_function("window.__sv.state().whatChanged === null")

@@ -144,8 +144,8 @@ def test_the_earlier_list_keeps_the_runs_compared(pg):
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 10, t2: 12, active: 1 } })")
     pg.click(".wc-mode-span")                                              # the other mode, chosen inside
     pg.wait_for_function("window.__sv.state().whatChanged && window.__sv.state().parted === null")
-    pg.wait_for_selector(".wc-earlier-row.parted")
-    pg.click(".wc-earlier-row.parted .wc-earlier-open")
+    pg.wait_for_selector(".cs-row[data-kind='divergence']")                 # IV6: kept as a case
+    pg.click(".cs-row[data-kind='divergence'] .cs-name")
     pg.wait_for_function("window.__sv.state().parted !== null && window.__sv.state().whatChanged === null")
     _answered(pg)
     assert _names(pg) == ORDER

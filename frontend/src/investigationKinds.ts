@@ -11,7 +11,7 @@ import { fmtNum, translate, type Lang, type TKey } from "./i18n";
 import type { Case } from "./store";
 import { openParted, openWhatChanged } from "./investigation";
 import { targetOf, type DivergenceSettings, type PartedScope } from "./parted";
-import { analysisTargets, targetShort } from "./recordings";
+import { analysisTargets } from "./recordings";
 
 /** What changed's settings (WhatChanged.tsx): the span, what is looked at (a target's run ids: a recording, or one file of
  *  a joined one), which signals, and *Compare with* (another target's run ids) lined up from the start / as aligned / a
@@ -77,7 +77,7 @@ function refName(ids: string[] | undefined, c: Case, runs: RunInfo[]): string {
 }
 const named = (runs: RunInfo[], ids: string[] | undefined, fallback: string) => {
   const x = ids?.length ? targetOf(analysisTargets(runs), ids) : null;
-  return x ? targetShort(x) : fallback;
+  return x ? x.label : fallback;
 };
 const strip = <T extends object>(s: T, drop: string[]) => Object.fromEntries(Object.entries(s).filter(([k]) => !drop.includes(k)));
 const signalsOpt = (c: Case) => (c.snapshot?.signals?.length ? `signals ${c.snapshot.signals.join("; ")}` : "");
@@ -113,7 +113,7 @@ export const divergenceKind: CaseKind<DivergenceSettings> = {
   settings: (x) => ({ a: [], b: [], align: "start", range: "whole", scope: "all" as PartedScope, floor: 0, ...(x as Partial<DivergenceSettings>) }),
   key: (s) => stableKey(["divergence", s]),
   runIds: (s) => [...s.a, ...s.b],
-  title: (s, runs, lang) => translate(lang, "pvEarlier", { a: named(runs, s.a, "A"), b: named(runs, s.b, "B") }),
+  title: (s, runs, lang) => translate(lang, "csTitleParted", { a: named(runs, s.a, "A"), b: named(runs, s.b, "B") }),
   where: (s, lang) => (s.range === "span" && s.t0 !== undefined && s.t1 !== undefined ? translate(lang, "wcSpanShort", { a: fmtNum(s.t0, lang, 6), b: fmtNum(s.t1, lang, 6) })
     : s.range === "event" && s.event !== undefined ? translate(lang, "csWhereEvent", { t: fmtNum(s.event, lang, 6) }) : translate(lang, RANGE_WORD[s.range] ?? "pvRangeWhole")),
   open: (s, caseId) => openParted({ settings: s }, caseId),

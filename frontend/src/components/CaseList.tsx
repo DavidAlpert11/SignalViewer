@@ -42,7 +42,7 @@ export function CaseNotice() {
   const when = dateOf(c.snapshot?.at ?? c.at, lang);
   return (
     <div className={`cs-notice${check?.diff ? " card warn differs" : ""}`} data-case={c.id} data-differs={check ? (check.diff ? "1" : "0") : ""}>
-      <p className="hint cs-notice-name"><bdi>{t("csNotice", { name: c.name })}</bdi>
+      <p className="cs-notice-name"><bdi>{t("csNotice", { name: c.name })}</bdi>
         {check && !check.diff && <span className="cs-same"> · {t("csSame", { date: when })}</span>}</p>
       {check?.diff && <>
         <p className="card-title cs-diff-head">{t("csDiffHead", { date: when })}</p>
@@ -64,9 +64,9 @@ export default function CaseList() {
     if (open) document.querySelector(`.cs-row[data-id="${CSS.escape(open)}"]`)?.scrollIntoView({ block: "nearest" });
   }, [open]);
   return (
-    <section className="cs-list" aria-label={t("csTitle")}>
+    <section className="cs-list" aria-label={t("csList")}>
       <div className="cond-head">
-        <h3 className="eyebrow">{t("csTitle")}</h3>
+        <h3 className="eyebrow">{t("csList")}</h3>
         <button className="btn outline sm cs-mine" title={t("csMineHint")}
           onClick={(e) => { const x = e.clientX, y = e.clientY; e.stopPropagation();
             void templatesMenu().then((items) => useApp.setState({ menu: { x, y, items } })); }}>{t("csMine")} ▾</button>
