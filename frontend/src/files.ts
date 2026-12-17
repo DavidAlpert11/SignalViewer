@@ -272,7 +272,14 @@ async function sinceLast(id: string, name: string) {
   ].join(", ");
   st.toast({
     kind: "info", key: `since|${id}`, ms: 20000, text: translate(lang, "sinceLast", { name, prev: prev.name, what }),
-    action: prev.exists ? { label: translate(lang, "sinceCompare"), run: async () => {
+    // IV9: what did this change do - where the two runs parted (the earlier file the reference); Compare beside it
+    action: prev.exists ? { label: translate(lang, "sinceParted"), run: async () => {
+      const before = useApp.getState().runs.find((r) => r.path === prev.path)?.id;
+      const ids = before ? [before] : await openPaths([prev.path], undefined, { noStart: true });
+      const was = ids?.[0] ?? useApp.getState().runs.find((r) => r.path === prev.path)?.id;
+      if (was) (await import("./compareRuns")).openWhereTheyParted([was], [id]);
+    } } : undefined,
+    action2: prev.exists ? { label: translate(lang, "sinceCompare"), run: async () => {
       await openPaths([prev.path], undefined, { noStart: true });
       useApp.setState({ panel: "compare" });
     } } : undefined,

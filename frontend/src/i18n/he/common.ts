@@ -116,6 +116,7 @@ export const he: typeof en = {
   sinceDown: "{sig} נמוך ב-{d}",
   sinceNew: "{n} ממצאים חדשים",
   sinceNewOne: "ממצא חדש אחד",
+  sinceParted: "איפה נפרדו",
   sinceCompare: "השווה",
   clockBesideZero: "{n} קבצים סופרים זמן לפי שעון (1.7e9 ש׳) לצד קבצים שמתחילים ב-0 - ציר הזמן המשותף ארוך עשרות שנים",
   clockBesideZeroOne: "קובץ אחד סופר זמן לפי שעון (1.7e9 ש׳) לצד קבצים שמתחילים ב-0 - ציר הזמן המשותף ארוך עשרות שנים",

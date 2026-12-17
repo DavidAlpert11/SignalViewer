@@ -115,6 +115,7 @@ export const en = {
   sinceDown: "{sig} {d} lower",
   sinceNew: "{n} new findings",
   sinceNewOne: "1 new finding",
+  sinceParted: "Where they parted",
   sinceCompare: "Compare",
   clockBesideZero: "{n} files count time on a clock (1.7e9 s) beside files that start at 0 - the shared timeline is decades long",
   clockBesideZeroOne: "A file counts time on a clock (1.7e9 s) beside files that start at 0 - the shared timeline is decades long",
