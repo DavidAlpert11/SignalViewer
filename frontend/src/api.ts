@@ -269,7 +269,7 @@ export interface ChainResult {
 }
 
 export interface ReportScan {
-  files: { id: string; name: string }[];
+  files: { id: string; name: string; span?: [number, number] }[];
   pairs: { setpoint: string; measured: string; file: string }[];
   objects: { name: string; cls: string; pos: string }[];
   reference: string | null;

@@ -43,6 +43,17 @@ function diffOptions(scan: ReportScan, choice: Choice, ...more: string[]): strin
   return o.length ? ` | ${o.join(", ")}` : "";
 }
 
+/** IV7: a recording's name as a part's argument: quoted when it has a space. */
+const partName = (n: string) => (/\s/.test(n) ? `"${n}"` : n);
+/** IV7: [[parted]] alone takes the first two files; with more open, the two are named. */
+const partedNames = (scan: ReportScan) => (scan.files.length > 2 ? ` ${partName(scan.files[0].name)} ${partName(scan.files[1].name)}` : "");
+/** IV7: [[changed]]'s moment to start from - the second quarter of the recording (the user moves it to the moment). */
+function changedSpan(span?: [number, number]): string {
+  const [a, b] = span && span[1] > span[0] ? span : [0, 10];
+  const at = (k: number) => +(a + (b - a) * k).toPrecision(3);
+  return `from ${at(0.25)}, to ${at(0.5)}`;
+}
+
 /** The library's categories for what was found. A category with nothing found says so and has no parts. */
 export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}): PartCategory[] {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
@@ -79,6 +90,8 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         { label: t("rpStretches"), insert: "[[stretches {Signal} > 0; Signal]]", title: t("rpStretchesHint") },
         ...(scan.tracks ? [{ label: t("rpTrajectory"), insert: "[[trajectory]]" }, { label: t("rpTrajectory3d"), insert: "[[trajectory | 3d]]", title: t("rpTrajectory3dHint") }] : []),
         { label: t("rpMoments"), insert: "[[moments]]", title: t("rpMomentsHint") },
+        // IV7: What changed between two moments, computed again at every build (the moment: edit from / to)
+        ...(scan.files.length ? [{ label: t("rpChanged"), insert: `[[changed ${partName(scan.files[0].name)} | ${changedSpan(scan.files[0].span)}]]`, title: t("rpChangedHint") }] : []),
       ] },
     { id: "compare", title: t("rpCatCompare"), found: t("rpFoundFiles", { n: scan.files.length }), empty: scan.files.length >= 2 ? undefined : t("rpNoFiles"),
       parts: scan.files.length >= 2 ? [
@@ -87,6 +100,9 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         // 1.50: several runs - side by side, and what sets the different ones apart (backend/app/reportparts_runs.py)
         { label: t("rpRunsAll"), insert: "[[runs]]", title: t("rpRunsAllHint") },
         ...(scan.files.length >= 5 ? [{ label: t("rpRunsWhy"), insert: "[[runs why]]", title: t("rpRunsWhyHint") }] : []),
+        // IV7: where two runs parted (A = the first, B = the second unless named), computed again at every build
+        { label: t("rpParted"), insert: `[[parted${partedNames(scan)}]]`, title: t("rpPartedHint") },
+        { label: t("rpPartedTable"), insert: `[[parted${partedNames(scan)} | table]]` },
         ...(scan.files.length >= 3 ? [{ label: t("rpRunsAsk"), insert: `[[runs max ${(scan.pairs[0]?.measured ?? "Signal").replace(/ \[[^\]]*\]$/, "")}]]`, title: t("rpRunsAskHint") }] : []),
       ] : [] },
     { id: "messages", title: t("rpCatMessages"), found: t("rpFoundStreams", { n: (scan.streams ?? []).length }),
