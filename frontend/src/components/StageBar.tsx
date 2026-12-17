@@ -102,7 +102,7 @@ function SelectionSegment() {
         {first && <button className="btn sm stage-sel-first" title={t("selFirstHint")} onClick={first.run}><bdi>{first.label}</bdi></button>}
         <button className="btn sm stage-sel-ops" aria-haspopup="menu" title={t("selOpsHint")} onClick={open}>
           <span>{t("selOps")}</span><Icon.Chevron /></button>
-        <button className="iconbtn stage-sel-clear" aria-label={t("selClear")} title={t("selClear")}
+        <button className="iconbtn sm round stage-sel-clear" aria-label={t("selClear")} title={t("selClear")}
           onClick={() => useApp.setState({ multi: [] })}><Icon.X /></button>
       </span>
     </>

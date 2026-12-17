@@ -296,6 +296,7 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .btn.lg { height: 36px; padding-inline: 16px; }   /* the one call to action of a screen (the welcome's Open files) */
 .iconbtn.sm { height: 22px; min-width: 22px; padding: 0; }
 .iconbtn.sm svg { width: 13px; height: 13px; }
+.iconbtn.round { border-radius: 50%; }          /* WC: a small round × inside a pill (the selection bar's) */
 .btn-split { display: inline-flex; }
 .btn-split > .btn:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
 .btn-split > .pick-more { border-start-start-radius: 0; border-end-start-radius: 0; padding-inline: 6px;

@@ -53,7 +53,7 @@ main.stage:focus, .stage-panel:focus, .sw-center:focus, .rd:focus, .cp-main:focu
   border-radius: var(--r-round); background: var(--select-soft); white-space: nowrap; max-width: 100%; min-width: 0; }
 /* WC: at 1024 px the × reached past the rounded end (and the stage's edge): a smaller round button inside the pill,
    and the A − B button gives way first */
-.stage-sel-clear.iconbtn { width: 22px; height: 22px; min-width: 22px; padding: 0; border-radius: 50%; flex: none; }
+.stage-sel-clear { flex: none; }                       /* (its size: .iconbtn.sm.round in index.css) */
 .stage-sel-first { min-width: 0; flex: 0 1 auto; }
 .stage-sel-n { font-size: var(--fs-sm); color: var(--ink-strong); }
 .stage-sel-first bdi { max-width: min(22ch, 100%); overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
