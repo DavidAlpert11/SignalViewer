@@ -921,97 +921,15 @@ class FirstChangeRequest(BaseModel):
     state: Optional[str] = None   # align "state": the state signal (by name) whose start both are counted from
 
 
-def _rec_start(rids: List[str]) -> Optional[float]:
-    """Where a recording starts as shown (its time offset applied), as /api/runs says."""
-    got = []
-    for rid in rids:
-        lr = store.runs.get(rid)
-        if lr is not None and len(lr.run.time):
-            got.append(float(lr.run.time[0]) + float(lr.run.time_offset or 0))
-    return min(got) if got else None
-
-
-def _find(rids: List[str], name: str) -> Optional[str]:
-    """The first of these runs that has a signal of this name."""
-    for rid in rids:
-        lr = store.runs.get(rid)
-        if lr is not None and name in lr.run.signals:
-            return rid
-    return None
-
-
-def _state_enters(rids: List[str], name: str, at: Optional[float] = None,
-                  value: Optional[float] = None, label: Optional[str] = None) -> Tuple[List[float], Optional[float], Optional[str]]:
-    """When the state `name` enters a value in this recording: the value it holds at `at` (A), or the value with the
-    same text / number (B - the codes of two files may differ, their texts not). Returns (enters, value, its text)."""
-    from svcore.firstchange import state_starts, value_at
-    rid = _find(rids, name)
-    if rid is None:
-        return [], None, None
-    try:
-        t, y = store.signal(f"{rid}/{name}")
-    except (KeyError, ValueError):
-        return [], None, None
-    labels = store.runs[rid].run.signals[name].labels or {}
-    if at is not None:
-        value = value_at(t, y, at)
-    elif label is not None:
-        value = next((float(c) for c, x in labels.items() if x == label), value)
-    if value is None:
-        return [], None, None
-    return state_starts(t, y, value), value, labels.get(int(value)) if float(value).is_integer() else None
-
-
-def _compared(req: "FirstChangeRequest", items: List[dict], given: Optional[Tuple[float, float]]) -> dict:
-    """MR7: the same analysis on the compared recording, in a window lined up with the event's."""
-    from svcore.firstchange import ALIGNS, compare_shift, compared_column
-    align = req.align if req.align in ALIGNS else "start"
-    out: dict = {"runs": req.compare, "align": align, "shift": None, "items": {}}
-    mine = req.recording or list(dict.fromkeys(req.runs + [s.partition("/")[0] for s in req.sigs]))
-    ea = eb = None
-    if align == "state":
-        if not req.state:
-            out["why"] = "nostate"
-            return out
-        ea, va, la = _state_enters(mine, req.state, at=req.a)
-        eb, _, _ = _state_enters(req.compare, req.state, value=va, label=la)
-        out["state"] = {"name": req.state, "value": va, "text": la}
-    shift = compare_shift(align, req.a, _rec_start(mine), _rec_start(req.compare), ea, eb)
-    if shift is None:
-        out["why"] = "nostate" if align == "state" else "nostart"
-        return out
-    names = [str(x["name"]) for x in items if not x.get("skip")]
-    sigs = [f"{rid}/{n}" for n in names for rid in [_find(req.compare, n)] if rid]
-    base = (given[0] + shift, given[1] + shift) if given else None
-    theirs = store.first_changes(sigs, [], req.a + shift, req.b + shift, base, max(1.0, req.k), max(1, req.persist))
-    out.update(shift=shift, items=compared_column(theirs, names))
-    return out
-
-
 @router.post("/api/firstchange")
 def first_change_route(req: FirstChangeRequest):
-    """Investigation step 4: which signals changed first around [a, b] (candidates, not causes)."""
-    if req.b <= req.a:
-        fail(400, "Put both cursors around the moment (the second after the first).")
-    from collections import Counter
-    given: Optional[Tuple[float, float]] = None
-    if req.baseA is not None and req.baseB is not None and req.baseB > req.baseA:
-        given = (req.baseA, req.baseB)
-    items = store.first_changes(req.sigs, req.runs, req.a, req.b, given, max(1.0, req.k), max(1, req.persist))
-    # the baseline shown: the one most signals used (the default is fitted to where each one's data starts)
-    used = Counter(tuple(x["base"]) for x in items if x.get("base"))
-    base = list(used.most_common(1)[0][0]) if used else [req.a, req.a]
-    # nothing before the span to learn the usual level from: say so (it is not "nothing changed")
-    no_room = bool(items) and all(x["status"] == "nodata" for x in items) and base[1] - base[0] <= 0
-    from svcore.firstchange import WEIGHTS
-    more = store.change_clusters(items, req.a, req.b, [r for r in req.refs if r not in req.runs], max(1.0, req.k),
-                                 max(1, req.persist), req.event)
-    skipped: Dict[str, int] = {}
-    for x in items:
-        if x.get("skip"):
-            skipped[x["skip"]] = skipped.get(x["skip"], 0) + 1
-    compared = _compared(req, items, given) if req.compare else None
-    return {"items": items, "base": base, "noRoom": no_room, **more, "weights": WEIGHTS, "skipped": skipped, "compared": compared}
+    """Investigation step 4: which signals changed first around [a, b] (candidates, not causes) - svcore/investigate_runs.py,
+    as the command line's `changed`."""
+    from svcore.investigate_runs import ChangedRequest, RequestError, what_changed
+    try:
+        return what_changed(store._source(), ChangedRequest(**req.model_dump()))
+    except RequestError as e:
+        fail(e.status, str(e))
 
 
 class SuggestConditionRequest(BaseModel):

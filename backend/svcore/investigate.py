@@ -21,7 +21,8 @@ class Source:
     names with their state texts (None when the file is not open); `discrete(id)` whether a signal
     takes a few whole values; `derived` the new signals made in Create signals (by name, read as
     "derived/<name>"); `runs` the open data files in order; `end(run_id)` where a file ends as shown (None:
-    unknown) - a condition on states only that still holds at their last change lasts to it."""
+    unknown) - a condition on states only that still holds at their last change lasts to it; `span(run_id)` its first
+    and last time as shown (None: not open, or no samples) - two recordings lined up (svcore/investigate_runs.py)."""
     signal: Callable[[str], Tuple[np.ndarray, np.ndarray]]
     signals: Callable[[str], Optional[Dict[str, Labels]]]
     discrete: Callable[[str], bool] = lambda _sid: False
@@ -29,6 +30,7 @@ class Source:
     runs: List[str] = field(default_factory=list)
     derived_run: str = "derived"
     end: Callable[[str], Optional[float]] = lambda _rid: None
+    span: Callable[[str], Optional[Tuple[float, float]]] = lambda _rid: None
 
 
 class InvestigateError(ValueError):

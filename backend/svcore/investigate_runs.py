@@ -1,0 +1,266 @@
+"""IV8: What changed and Where they parted as requests - the lining up of two recordings, the pairing of their signals
+by name, the range - over a `Source` (svcore/investigate.py). The app's routes (/api/firstchange, /api/divergence) and
+the command line (`signalviewer-cli changed` / `parted`) call these: one implementation, read through whatever holds the
+files (the app's store, or the files the command line opened). Moved from app/routes/analysis.py and
+app/routes/divergence.py with their behaviour unchanged; the fields of each request and answer are described there.
+
+Earlier is a candidate, not a cause: where two runs parted shows how a change spread, not what caused it."""
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+
+from svcore.investigate import Source, change_clusters, first_changes
+
+ALIGNS = ("start", "aligned", "state", "auto")
+RANGES = ("whole", "span", "event")
+
+
+class RequestError(ValueError):
+    """Something the asker has to change; `status` is the HTTP status the app answers with (404: a file not open)."""
+
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+# ------------------------------------------------------------------ the recordings, by run ids
+def find(src: Source, rids: List[str], name: str) -> Optional[str]:
+    """The first of these runs that has a signal of this name."""
+    for rid in rids:
+        have = src.signals(rid)
+        if have is not None and name in have:
+            return rid
+    return None
+
+
+def rec_start(src: Source, rids: List[str]) -> Optional[float]:
+    """Where a recording starts as shown (its time offset applied), as /api/runs says."""
+    got = [s[0] for s in (src.span(r) for r in rids) if s is not None]
+    return min(got) if got else None
+
+
+def state_enters(src: Source, rids: List[str], name: str, at: Optional[float] = None,
+                 value: Optional[float] = None, label: Optional[str] = None) -> Tuple[List[float], Optional[float], Optional[str]]:
+    """When the state `name` enters a value in this recording: the value it holds at `at` (A), or the value with the
+    same text / number (B - the codes of two files may differ, their texts not). Returns (enters, value, its text)."""
+    from svcore.firstchange import state_starts, value_at
+    rid = find(src, rids, name)
+    if rid is None:
+        return [], None, None
+    try:
+        t, y = src.signal(f"{rid}/{name}")
+    except (KeyError, ValueError):
+        return [], None, None
+    labels = (src.signals(rid) or {}).get(name) or {}
+    if at is not None:
+        value = value_at(t, y, at)
+    elif label is not None:
+        value = next((float(c) for c, x in labels.items() if x == label), value)
+    if value is None:
+        return [], None, None
+    return state_starts(t, y, value), value, labels.get(int(value)) if float(value).is_integer() else None
+
+
+# ------------------------------------------------------------------ What changed (/api/firstchange)
+@dataclass
+class ChangedRequest:
+    a: float
+    b: float
+    sigs: List[str] = field(default_factory=list)
+    runs: List[str] = field(default_factory=list)
+    baseA: Optional[float] = None
+    baseB: Optional[float] = None
+    k: float = 4.0
+    persist: int = 3
+    refs: List[str] = field(default_factory=list)
+    event: Optional[str] = None
+    recording: List[str] = field(default_factory=list)
+    compare: List[str] = field(default_factory=list)
+    align: str = "start"
+    state: Optional[str] = None
+
+
+def _compared(src: Source, req: ChangedRequest, items: List[dict], given: Optional[Tuple[float, float]]) -> dict:
+    """MR7: the same analysis on the compared recording, in a window lined up with the event's."""
+    from svcore.firstchange import ALIGNS as CMP_ALIGNS, compare_shift, compared_column
+    align = req.align if req.align in CMP_ALIGNS else "start"
+    out: dict = {"runs": req.compare, "align": align, "shift": None, "items": {}}
+    mine = req.recording or list(dict.fromkeys(req.runs + [s.partition("/")[0] for s in req.sigs]))
+    ea = eb = None
+    if align == "state":
+        if not req.state:
+            out["why"] = "nostate"
+            return out
+        ea, va, la = state_enters(src, mine, req.state, at=req.a)
+        eb, _, _ = state_enters(src, req.compare, req.state, value=va, label=la)
+        out["state"] = {"name": req.state, "value": va, "text": la}
+    shift = compare_shift(align, req.a, rec_start(src, mine), rec_start(src, req.compare), ea, eb)
+    if shift is None:
+        out["why"] = "nostate" if align == "state" else "nostart"
+        return out
+    names = [str(x["name"]) for x in items if not x.get("skip")]
+    sigs = [f"{rid}/{n}" for n in names for rid in [find(src, req.compare, n)] if rid]
+    base = (given[0] + shift, given[1] + shift) if given else None
+    theirs = first_changes(src, sigs, [], req.a + shift, req.b + shift, base, max(1.0, req.k), max(1, req.persist))
+    out.update(shift=shift, items=compared_column(theirs, names))
+    return out
+
+
+def what_changed(src: Source, req: ChangedRequest) -> dict:
+    """Which signals changed first around [a, b] (candidates, not causes) - the answer of /api/firstchange."""
+    from svcore.firstchange import WEIGHTS
+    if req.b <= req.a:
+        raise RequestError("Put both cursors around the moment (the second after the first).")
+    given: Optional[Tuple[float, float]] = None
+    if req.baseA is not None and req.baseB is not None and req.baseB > req.baseA:
+        given = (req.baseA, req.baseB)
+    items = first_changes(src, req.sigs, req.runs, req.a, req.b, given, max(1.0, req.k), max(1, req.persist))
+    # the baseline shown: the one most signals used (the default is fitted to where each one's data starts)
+    used = Counter(tuple(x["base"]) for x in items if x.get("base"))
+    base = list(used.most_common(1)[0][0]) if used else [req.a, req.a]
+    # nothing before the span to learn the usual level from: say so (it is not "nothing changed")
+    no_room = bool(items) and all(x["status"] == "nodata" for x in items) and base[1] - base[0] <= 0
+    more = change_clusters(src, items, req.a, req.b, [r for r in req.refs if r not in req.runs], max(1.0, req.k),
+                           max(1, req.persist), req.event)
+    skipped: Dict[str, int] = {}
+    for x in items:
+        if x.get("skip"):
+            skipped[x["skip"]] = skipped.get(x["skip"], 0) + 1
+    compared = _compared(src, req, items, given) if req.compare else None
+    return {"items": items, "base": base, "noRoom": no_room, **more, "weights": WEIGHTS, "skipped": skipped, "compared": compared}
+
+
+# ------------------------------------------------------------------ Where they parted (/api/divergence)
+@dataclass
+class PartedRequest:
+    runsA: List[str]
+    runsB: List[str]
+    align: str = "start"
+    state: Optional[str] = None
+    stateAt: Optional[float] = None
+    alignSignal: Optional[str] = None
+    range: str = "whole"
+    t0: Optional[float] = None
+    t1: Optional[float] = None
+    event: Optional[float] = None
+    signals: List[str] = field(default_factory=list)
+    k: float = 4.0
+    floor: float = 0.0
+    persist: int = 3
+    cols: int = 400
+    spark: int = 120
+
+
+def _names(src: Source, rids: List[str]) -> Dict[str, str]:
+    """name -> the first of these runs that has it, in the runs' order (a joined recording's files)."""
+    out: Dict[str, str] = {}
+    for rid in rids:
+        have = src.signals(rid)
+        if have is None:
+            raise RequestError("One of the chosen files is no longer open. Choose the runs again.", 404)
+        for n in have:
+            out.setdefault(n, rid)
+    return out
+
+
+def _span(src: Source, rids: List[str]) -> Tuple[float, float]:
+    """Where a recording starts and ends as shown (its time offset applied)."""
+    got = [s for s in (src.span(r) for r in rids) if s is not None]
+    if not got:
+        raise RequestError("A chosen file has no samples.")
+    return min(s[0] for s in got), max(s[1] for s in got)
+
+
+def _shift(src: Source, req: PartedRequest, a_names: Dict[str, str], b_names: Dict[str, str], common: List[str]) -> dict:
+    """How A is lined up with B: {shift (A's time = B's time + shift), and what it came from}."""
+    from svcore.compare import auto_shift
+    from svcore.firstchange import compare_shift, uninformative
+    (sa, _), (sb, _) = _span(src, req.runsA), _span(src, req.runsB)
+    if req.align == "state":
+        if not req.state:
+            raise RequestError("Choose the state signal both runs are counted from.")
+        at = req.stateAt if req.stateAt is not None else (req.t0 if req.range == "span" else req.event if req.range == "event" else None)
+        eb, vb, lb = state_enters(src, req.runsB, req.state, at=at if at is not None else sb)
+        ea, _, _ = state_enters(src, req.runsA, req.state, value=vb, label=lb)
+        # B holds the moment; A is the one moved: compare_shift's "event" recording is B
+        s = compare_shift("state", at if at is not None else sb, sb, sa, eb, ea)
+        if s is None:
+            raise RequestError(f"The runs cannot be lined up on {req.state}: one of them never enters the state B is in there.")
+        return {"shift": s, "state": {"name": req.state, "value": vb, "text": lb}}
+    s0 = float(compare_shift("aligned" if req.align == "aligned" else "start", sb, sb, sa) or 0.0)
+    if req.align != "auto":
+        return {"shift": s0}
+    pick = req.alignSignal
+    if pick is None:
+        for n in common:
+            tb, yb = src.signal(f"{b_names[n]}/{n}")
+            if len(tb) > 2 and uninformative(np.asarray(tb, float), np.asarray(yb, float), float(tb[0]), float(tb[-1])) is None:
+                pick = n
+                break
+    if pick is None or pick not in a_names or pick not in b_names:
+        raise RequestError("Choose a signal both runs have, to line them up by.")
+    ta, ya = src.signal(f"{a_names[pick]}/{pick}")
+    tb, yb = src.signal(f"{b_names[pick]}/{pick}")
+    # auto_shift: what to ADD to A (on the start-lined clock) to match B
+    s = auto_shift((np.asarray(tb), np.asarray(yb)), (np.asarray(ta) - s0, np.asarray(ya)))
+    return {"shift": s0 - s, "alignSignal": pick}
+
+
+def where_parted(src: Source, req: PartedRequest) -> dict:
+    """Where two runs parted - the signals ranked by when A - B left its threshold (candidates, not causes): the answer
+    of /api/divergence."""
+    from svcore.divergence import divergence
+    if req.align not in ALIGNS:
+        raise RequestError(f"Line up: one of {', '.join(ALIGNS)}.")
+    if req.range not in RANGES:
+        raise RequestError(f"Range: one of {', '.join(RANGES)}.")
+    if not req.runsA or not req.runsB:
+        raise RequestError("Choose two runs to compare.")
+    a_names, b_names = _names(src, req.runsA), _names(src, req.runsB)
+    common = [n for n in a_names if n in b_names and (not req.signals or n in req.signals)]
+    if not common:
+        raise RequestError("The two runs have no signal of the same name.")
+    lined = _shift(src, req, a_names, b_names, common)
+    shift = float(lined["shift"])
+    (sa, ea), (sb, eb) = _span(src, req.runsA), _span(src, req.runsB)
+    lo, hi = max(sb, sa - shift), min(eb, ea - shift)
+    if hi <= lo:
+        raise RequestError("Lined up this way the runs do not overlap in time. Try another way of lining them up.")
+    span0 = None
+    if req.range == "span":
+        if req.t0 is None or req.t1 is None or req.t1 <= req.t0:
+            raise RequestError("Put both cursors around the span (the second after the first).")
+        r0, r1, span0 = max(lo, req.t0), min(hi, req.t1), max(lo, req.t0)
+    elif req.range == "event":
+        if req.event is None:
+            raise RequestError("Mark the moment in run B first.")
+        r0, r1 = lo, min(hi, req.event)
+    else:
+        r0, r1 = lo, hi
+    if r1 <= r0:
+        raise RequestError("The range is outside the time both runs cover.")
+
+    def pairs():
+        for n in common:
+            try:
+                ta, ya = src.signal(f"{a_names[n]}/{n}")
+                tb, yb = src.signal(f"{b_names[n]}/{n}")
+            except (KeyError, ValueError):
+                continue
+            yield n, (np.asarray(ta, dtype=np.float64) - shift, ya), (tb, yb)
+    k, floor, persist = max(0.5, req.k), min(max(0.0, req.floor), 1.0), max(1, req.persist)
+    cols = min(max(req.cols, 1), 4000)
+    res = divergence(list(pairs()), r0, r1, span0=span0, event=req.event, k=k, floor=floor, persist=persist, cols=cols,
+                     spark_n=min(max(req.spark, 8), 2000))
+    for key in ("ranked", "already", "same"):
+        for x in res[key]:
+            x["idA"], x["idB"] = f"{a_names[x['name']]}/{x['name']}", f"{b_names[x['name']]}/{x['name']}"
+            if "t" in x:
+                x["tA"] = x["t"] + shift
+    return {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined,
+            "range": {"kind": req.range, "t0": r0, "t1": r1, "event": req.event,
+                      "eventA": req.event + shift if req.event is not None else None},
+            "cols": cols, "settings": {"k": k, "floor": floor, "persist": persist}, **res,
+            "onlyA": [n for n in a_names if n not in b_names], "onlyB": [n for n in b_names if n not in a_names]}

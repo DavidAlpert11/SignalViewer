@@ -69,20 +69,15 @@ Answer:
     chain    {nodes: [names], edges: [{a, b, lag (or null: order only), r}]}
     onlyA, onlyB   names only one side has
 """
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional
 
-import numpy as np
 from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.common import fail, heavy
-from app.routes.analysis import _state_enters
 from app.store import store
 
 router = APIRouter()
-
-ALIGNS = ("start", "aligned", "state", "auto")
-RANGES = ("whole", "span", "event")
 
 
 class DivergenceRequest(BaseModel):
@@ -104,121 +99,14 @@ class DivergenceRequest(BaseModel):
     spark: int = 120
 
 
-def _names(rids: List[str]) -> Dict[str, str]:
-    """name -> the first of these runs that has it, in the runs' order (a joined recording's files)."""
-    out: Dict[str, str] = {}
-    for rid in rids:
-        lr = store.runs.get(rid)
-        if lr is None:
-            fail(404, "One of the chosen files is no longer open. Choose the runs again.")
-        for n in lr.run.signals:
-            out.setdefault(n, rid)
-    return out
-
-
-def _span(rids: List[str]) -> Tuple[float, float]:
-    """Where a recording starts and ends as shown (its time offset applied)."""
-    lo, hi = [], []
-    for rid in rids:
-        r = store.runs[rid].run
-        if len(r.time):
-            off = float(r.time_offset or 0)
-            lo.append(float(r.time[0]) + off)
-            hi.append(float(r.time[-1]) + off)
-    if not lo:
-        fail(400, "A chosen file has no samples.")
-    return min(lo), max(hi)
-
-
-def _shift(req: DivergenceRequest, a_names: Dict[str, str], b_names: Dict[str, str], common: List[str]) -> dict:
-    """How A is lined up with B: {shift (A's time = B's time + shift), and what it came from}."""
-    from svcore.compare import auto_shift
-    from svcore.firstchange import compare_shift, uninformative
-    (sa, _), (sb, _) = _span(req.runsA), _span(req.runsB)
-    if req.align == "state":
-        if not req.state:
-            fail(400, "Choose the state signal both runs are counted from.")
-        at = req.stateAt if req.stateAt is not None else (req.t0 if req.range == "span" else req.event if req.range == "event" else None)
-        eb, vb, lb = _state_enters(req.runsB, req.state, at=at if at is not None else sb)
-        ea, _, _ = _state_enters(req.runsA, req.state, value=vb, label=lb)
-        # B holds the moment; A is the one moved: compare_shift's "event" recording is B
-        s = compare_shift("state", at if at is not None else sb, sb, sa, eb, ea)
-        if s is None:
-            fail(400, f"The runs cannot be lined up on {req.state}: one of them never enters the state B is in there.")
-        return {"shift": s, "state": {"name": req.state, "value": vb, "text": lb}}
-    s0 = float(compare_shift("aligned" if req.align == "aligned" else "start", sb, sb, sa) or 0.0)
-    if req.align != "auto":
-        return {"shift": s0}
-    pick = req.alignSignal
-    if pick is None:
-        for n in common:
-            tb, yb = store.signal(f"{b_names[n]}/{n}")
-            if len(tb) > 2 and uninformative(np.asarray(tb, float), np.asarray(yb, float), float(tb[0]), float(tb[-1])) is None:
-                pick = n
-                break
-    if pick is None or pick not in a_names or pick not in b_names:
-        fail(400, "Choose a signal both runs have, to line them up by.")
-    ta, ya = store.signal(f"{a_names[pick]}/{pick}")
-    tb, yb = store.signal(f"{b_names[pick]}/{pick}")
-    # auto_shift: what to ADD to A (on the start-lined clock) to match B
-    s = auto_shift((np.asarray(tb), np.asarray(yb)), (np.asarray(ta) - s0, np.asarray(ya)))
-    return {"shift": s0 - s, "alignSignal": pick}
-
-
 def divergence_of(req: DivergenceRequest) -> dict:
-    from svcore.divergence import divergence
-    if req.align not in ALIGNS:
-        fail(400, f"Line up: one of {', '.join(ALIGNS)}.")
-    if req.range not in RANGES:
-        fail(400, f"Range: one of {', '.join(RANGES)}.")
-    if not req.runsA or not req.runsB:
-        fail(400, "Choose two runs to compare.")
-    a_names, b_names = _names(req.runsA), _names(req.runsB)
-    common = [n for n in a_names if n in b_names and (not req.signals or n in req.signals)]
-    if not common:
-        fail(400, "The two runs have no signal of the same name.")
-    lined = _shift(req, a_names, b_names, common)
-    shift = float(lined["shift"])
-    (sa, ea), (sb, eb) = _span(req.runsA), _span(req.runsB)
-    lo, hi = max(sb, sa - shift), min(eb, ea - shift)
-    if hi <= lo:
-        fail(400, "Lined up this way the runs do not overlap in time. Try another way of lining them up.")
-    span0 = None
-    if req.range == "span":
-        if req.t0 is None or req.t1 is None or req.t1 <= req.t0:
-            fail(400, "Put both cursors around the span (the second after the first).")
-        r0, r1, span0 = max(lo, req.t0), min(hi, req.t1), max(lo, req.t0)
-    elif req.range == "event":
-        if req.event is None:
-            fail(400, "Mark the moment in run B first.")
-        r0, r1 = lo, min(hi, req.event)
-    else:
-        r0, r1 = lo, hi
-    if r1 <= r0:
-        fail(400, "The range is outside the time both runs cover.")
-
-    def pairs():
-        for n in common:
-            try:
-                ta, ya = store.signal(f"{a_names[n]}/{n}")
-                tb, yb = store.signal(f"{b_names[n]}/{n}")
-            except (KeyError, ValueError):
-                continue
-            yield n, (np.asarray(ta, dtype=np.float64) - shift, ya), (tb, yb)
-    k, floor, persist = max(0.5, req.k), min(max(0.0, req.floor), 1.0), max(1, req.persist)
-    cols = min(max(req.cols, 1), 4000)
-    res = divergence(list(pairs()), r0, r1, span0=span0, event=req.event, k=k, floor=floor, persist=persist, cols=cols,
-                     spark_n=min(max(req.spark, 8), 2000))
-    for key in ("ranked", "already", "same"):
-        for x in res[key]:
-            x["idA"], x["idB"] = f"{a_names[x['name']]}/{x['name']}", f"{b_names[x['name']]}/{x['name']}"
-            if "t" in x:
-                x["tA"] = x["t"] + shift
-    return {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined,
-            "range": {"kind": req.range, "t0": r0, "t1": r1, "event": req.event,
-                      "eventA": req.event + shift if req.event is not None else None},
-            "cols": cols, "settings": {"k": k, "floor": floor, "persist": persist}, **res,
-            "onlyA": [n for n in a_names if n not in b_names], "onlyB": [n for n in b_names if n not in a_names]}
+    """IV8: the lining up, the pairing by name and the range are in svcore/investigate_runs.py, which the command
+    line's `parted` calls too."""
+    from svcore.investigate_runs import PartedRequest, RequestError, where_parted
+    try:
+        return where_parted(store._source(), PartedRequest(**req.model_dump()))
+    except RequestError as e:
+        fail(e.status, str(e))
 
 
 @router.post("/api/divergence")
