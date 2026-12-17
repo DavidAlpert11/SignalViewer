@@ -605,7 +605,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                 onKeyDown={(e) => { if (e.key === "Delete") actions.removeSignal(plot.id, s.sig); }}>
                 {(() => { const lk = mode === "time" ? lineLook(s, setpoints) : { dashed: false, faded: false, style: "solid" as const };   // U4: the line as drawn
                   return <span className={`sw${lk.dashed ? ` dashed ls-${lk.style}` : ""}`} style={lk.dashed ? { color: ink(s.color, theme), opacity: lk.faded ? 0.75 : 1 } : { background: ink(s.color, theme) }} />; })()}
-                {(() => { const tf = run?.format !== "derived" ? run?.signals.find((x) => x.id === s.sig)?.transform : undefined;      // MR9
+                {(() => { const tf = run?.signals.find((x) => x.id === s.sig)?.transform;      // MR9; IV1: a made signal's steps too
                   return tf && <span className="tf-badge chip-fx" title={fxTitle(tf)}>ƒ</span>; })()}
                 {mark && <span className="file-tag" style={tagStyle(mark.color)} title={run?.name}>{mark.tag}</span>}
                 <span className="nm">{s.label || signalName(runs, s.sig, !mark)}</span>
