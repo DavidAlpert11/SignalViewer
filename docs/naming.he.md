@@ -9,7 +9,7 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 *נמצא*). *למה?* בשורה מציג את הסיגנלים שכל ממצא זיהה.
 
 הקליטו (או ייצאו) את הסיגנלים עם שמות כאלה, והאפליקציה עושה את השאר. אותה טבלה נמצאת באפליקציה:
-**עזרה ← תנו שמות לסיגנלים**.
+**עזרה ← הכינו את ההקלטה שלכם**.
 
 | מה האפליקציה עושה | שמות שהיא מזהה | לדוגמה |
 |---|---|---|
@@ -49,7 +49,7 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 - `6dof.*` (או `truth.*`, `sim.*`) - בסימולציה, האמת עם אותם שדות: שגיאת הניווט נמדדת מולה
 - `imu.*` - ה־IMU בגוף: `acc_x` / `acc_y` / `acc_z` (מ׳/שנ׳²) ו־`gyro_x` / `gyro_y` / `gyro_z` (ראד׳/שנ׳): הניווט נבדק מולו
 
-הכותרת שלה (עזרה ▸ תנו שמות לסיגנלים ▸ *הקלטה מקצה לקצה* ▸ *בנה הקלטה כזו* בונה אחת לניסיון):
+הכותרת שלה (עזרה ▸ הכינו את ההקלטה שלכם ▸ *הקלטה מקצה לקצה* ▸ *בנה הקלטה כזו* בונה אחת לניסיון):
 
 ```
 time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,target.lon,target.alt,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,6dof.alpha,6dof.beta,6dof.nz,6dof.p,6dof.q,6dof.r,6dof.mass,6dof.thrust,6dof.Ixx,6dof.Iyy,6dof.Izz,6dof.cg_x,gps.lat,gps.lon,gps.alt,baro.alt,mag.heading,airspeed.ias,gdn.acc_y_cmd,gdn.acc_y,gdn.alt_cmd,gdn.alt,gdn.speed_cmd,gdn.speed,gdn.spd_weight,ctrl.roll_cmd,ctrl.roll,ctrl.pitch_cmd,ctrl.pitch,ctrl.p_cmd,ctrl.p,ctrl.q_cmd,ctrl.q,act.aileron_l_cmd,act.aileron_l,act.aileron_r_cmd,act.aileron_r,act.vtail_l_cmd,act.vtail_l,act.vtail_r_cmd,act.vtail_r,mix.roll,mix.pitch,mix.yaw,mix.thrust,act.motor

@@ -214,3 +214,14 @@ def test_ticked_rows_have_their_operations_button(pg):
     ops.click()
     pg.locator(".menu.ctx [data-cmd='sel-sub']").first.click()
     pg.wait_for_function("(window.__sv.state().runs.find((r) => r.format === 'derived')?.signals || []).length === 1", timeout=20000)
+
+
+def test_a_selected_chip_has_its_menu_button(pg):
+    """DS2: the chip's menu without knowing the right-click - ▾ on the selected chip (hidden otherwise: a calm screen)."""
+    _two_lines(pg)
+    chip = pg.locator(".plot").first.locator(".chip").first
+    assert not chip.locator(".chip-more").is_visible()
+    chip.click()
+    chip.locator(".chip-more").click()
+    pg.locator(".menu.ctx [data-cmd='line-props']").wait_for()
+    pg.keyboard.press("Escape")

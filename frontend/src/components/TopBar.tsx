@@ -63,7 +63,7 @@ export default function TopBar() {
       { label: t("menuGuide"), keys: "F1", run: () => useApp.setState({ guideOpen: true }), cmd: "guide" },
       { label: t("shortcuts"), keys: "?", run: () => useApp.setState({ helpOpen: true }), cmd: "help" },
       { label: t("menuTour"), run: startTour },
-      { label: t("nmTitle"), run: () => useApp.setState({ namingOpen: true }), cmd: "naming" },     // AU4
+      { label: `${t("capNamingTitle")}…`, run: () => useApp.setState({ namingOpen: true }), cmd: "naming" },   // DS2 (g): as in What can it do?     // AU4
       // EX: by what they show - a first look, a model against reality, a fault to find, bytes, reports, many runs
       ...(ex.length ? [{ label: t("menuExamples"), run: () => {},
         items: EXAMPLE_TASKS.flatMap((g, k) => {

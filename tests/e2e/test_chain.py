@@ -54,7 +54,7 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
 
 def test_settings_have_the_chains_bounds_and_the_guide_its_rows(pg):
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button", has_text="Name your signals").first.click()
+    pg.locator(".menu.ctx button[data-cmd='naming']", has_text="Prepare your recording").first.click()
     pg.locator(".dialog.naming").wait_for()
     for r in ("sixdof", "sensors", "loops", "rates", "servos", "mixer"):
         assert pg.locator(f".naming-row.naming-{r}").count() == 1, r

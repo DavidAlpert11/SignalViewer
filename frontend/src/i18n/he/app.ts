@@ -52,7 +52,7 @@ export const he: typeof en = {
   rpShows: "הדוח מציג {plots} גרפים: {tabs}",
   rpConclusion: "מסקנה: {text}",
   rpNoConclusion: "מסקנה: עוד לא נכתבה",
-  selNote: "הערה",
+  selNote: "הערה על הקטע…",
   selFindSimilar: "מצא דומים",
   selWhatChanged: "מה השתנה?",
   theme: "ערכת נושא",

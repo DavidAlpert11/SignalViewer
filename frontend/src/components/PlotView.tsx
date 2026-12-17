@@ -611,6 +611,9 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                   return <span className="wstat" title={t("winStatsHint")}>{t("winMin")} <b>{f(lo)}</b> · {t("winMean")} <b>{f(w.mean)}</b> · {t("winMax")} <b>{f(hi)}</b></span>;
                 })()}
                 {dlt && <span className="dlt" style={{ minWidth: `${valW.current[`${wkey}|d`]}ch` }} title={t("deltaHint")}>Δ {dlt}</span>}
+                {/* DS2: the chip's menu without knowing the right-click - shown on the selected chip */}
+                <span className="chip-more" role="button" aria-haspopup="menu" aria-label={t("chipMore", { name: shownName })} title={t("chipMore", { name: shownName })}
+                  onClick={(e) => chipMenu(e, s.sig)} onMouseDown={(e) => e.stopPropagation()}>▾</span>
                 <span className="rm" role="button" aria-label={t("removeSigNamed", { name: shownName })} title={t("removeSigNamed", { name: shownName })}
                   onClick={(e) => { e.stopPropagation(); actions.removeSignal(plot.id, s.sig); }}><Icon.X width={11} height={11} /></span>
               </span>

@@ -13,7 +13,7 @@ export const he: typeof en = {
   spPairsAll: "קבצים הפתוחים",
   // N2: moving plots
   plotMoveGrip: "גרירה לגרף אחר מחליפה ביניהם מקום (Ctrl+Shift+חיצים)",
-  plotMoveTo: "העבר אל…",
+  plotMoveTo: "העברה אל…",
   hMovePlot: "הזזת הגרף הפעיל למקום של שכנו",
   plotCell: "שורה {r}, עמודה {c}",
   plotMove_left: "הזז את הגרף שמאלה", plotMove_right: "הזז את הגרף ימינה", plotMove_up: "הזז את הגרף למעלה", plotMove_down: "הזז את הגרף למטה",
@@ -195,6 +195,7 @@ export const he: typeof en = {
   legendResize: "גרירה משנה את הרוחב (לחיצה כפולה: כמו שהיה)",
   legendFilter: "סינון סיגנלים",
   clearLimits: "ניקוי גבולות",
+  chipMore: "מה לעשות עם {name}",
   chipHint: "לחיצה: מאפיינים · גרירה: שינוי סדר או העברה לגרף אחר (Ctrl: העתקה) · לחיצה ימנית: עוד · Ctrl+לחיצה: בחירת כמה ל-A − B, ממוצע…",
   moveUp: "הזזה למעלה",
   moveDown: "הזזה למטה",
