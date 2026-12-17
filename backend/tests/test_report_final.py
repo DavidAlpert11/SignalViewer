@@ -158,7 +158,9 @@ def test_two_files_with_the_same_signals_share_one_overview_table(tmp_path):
     items = [{"kind": "part", "part": "overview", "arg": "", "opts": ["table"], "runs": rids}]
     out = expand_all(st, "⟦0⟧", items, "en", True)[0]
     heads = [ln for ln in out.split("\n") if ln.startswith("| Signal")]
-    assert len(heads) == 1 and "Max · ref" in heads[0] and "Max · gust" in heads[0], out
+    # RP (1.58): the columns by the recordings' tags, as the app's legend says them, with a key under the table
+    assert len(heads) == 1 and "Max · A" in heads[0] and "Max · B" in heads[0], out
+    assert "**A** ref.csv · **B** gust.csv" in out
     assert out.count("| A |") == 1
     # a file with other signals: each keeps its own table
     pd.DataFrame({"time": t, "C": t}).to_csv(tmp_path / "other.csv", index=False)

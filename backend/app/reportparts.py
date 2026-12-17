@@ -16,7 +16,7 @@ import numpy as np
 
 from svcore import reportparts as rp
 from svcore.verdicts import fmt_row
-from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, S,
+from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, messages)
 from app import reportparts_verdicts as _rv
@@ -517,7 +517,8 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
         t0, t1 = float(run.start_time + (run.time_offset or 0)), float(run.end_time + (run.time_offset or 0))
         rate = (len(run.time) - 1) / (run.end_time - run.start_time) if run.end_time > run.start_time and len(run.time) > 1 else None
         p.fact("dur", secs(t1 - t0) + (" s" if p.lang == "en" else " ש'"), 10)
-        p.say(S_["ov_intro"].format(f=lr.name, n=_count(S_, "n_sigs", len(names)), d=secs(t1 - t0), t0=secs(t0), t1=secs(t1),
+        tag = run_tag(st, rid) if len(rids) > 1 else ""          # several recordings: each said with its tag (A run_a.csv)
+        p.say(S_["ov_intro"].format(f=("%s %s" % (tag, lr.name)) if tag else lr.name, n=_count(S_, "n_sigs", len(names)), d=secs(t1 - t0), t0=secs(t0), t1=secs(t1),
                                     r=(", " + S_["ov_rate"].format(r=fmt(rate))) if rate else ""))
         if (lr.load_report or {}).get("clockStart") and not (run.time_offset or 0):
             p.say(S_["ov_clock"].format(t=lr.load_report["clockStart"]))
@@ -564,7 +565,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
             rows.append([n + (" " + S_["ov_const"] if _constant(ss) else "")]
                         + fmt_row([ss.get("min"), ss.get("max"), mean, ss.get("std")]) + [secs(tmax)])
         if rows:
-            slots.append((len(p.md), lr.name, rows, len(nums)))
+            slots.append((len(p.md), rid, rows, len(nums)))
             p.say("")                                      # filled after the loop: one table for files with the same signals
         if circular:
             p.say("*%s*" % S_["ov_circular"].format(list=", ".join(rp.bare(n) for n in circular[:6]) + (" …" if len(circular) > 6 else "")))
@@ -608,7 +609,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
         p.say("*%s*" % S_["ov_plots_more1" if rest == 1 else "ov_plots_more"].format(n=rest, h=p.hint("plots")))
 
 
-def _overview_tables(p: Part, slots: List[Tuple[int, str, List[List[str]], int]]) -> None:
+def _overview_tables(p: Part, slots: List[Tuple[int, str, List[List[str]], int]]) -> None:   # (place, run id, rows, signals)
     """The statistics tables of the overview: files that have the same signals share one table with a column group per
     file; files with different signals each have their own, in place."""
     S_ = p.S
@@ -616,11 +617,15 @@ def _overview_tables(p: Part, slots: List[Tuple[int, str, List[List[str]], int]]
     first = slots[0][2] if slots else []
     if len(slots) > 1 and all(sorted(r[0] for r in s[2]) == sorted(r[0] for r in first) and s[3] == slots[0][3] for s in slots):
         from app.reportparts_base import short_names
-        tags = short_names([s[1] for s in slots])
+        rids_ = [s[1] for s in slots]
+        marks = [run_tag(p.store, r) for r in rids_]
+        # the columns by the recordings' tags (A, B, C - as the app's legend) with a key under the table; no tags: names
+        tags = marks if all(marks) and len(set(marks)) == len(marks) else short_names([_name(p.store, r) for r in rids_])
         by = [{r[0]: r[1:] for r in s[2]} for s in slots]
         head = [S_["ov_head"][0]] + ["%s · %s" % (h, tag) for tag in tags for h in S_["ov_head"][1:]]
         rows = [[r[0]] + [c for b in by for c in b[r[0]]] for r in first]
-        text = table(head, rows) + ("\n\n*%s*" % more(first, slots[0][3]) if more(first, slots[0][3]) else "")
+        key = " · ".join("**%s** %s" % (m, _name(p.store, r)) for m, r in zip(marks, rids_)) if tags is marks else ""
+        text = table(head, rows) + ("\n\n" + key if key else "") + ("\n\n*%s*" % more(first, slots[0][3]) if more(first, slots[0][3]) else "")
         p.md[slots[0][0]] = text
         for s in slots[1:]:
             p.md[s[0]] = None  # type: ignore[call-overload]
@@ -897,7 +902,7 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
             if per:
                 dd = (dd + per / 2) % per - per / 2
             lines.append(sig_line(p.series(d["name"], t, np.abs(dd) / d["span"] * 100.0), d["name"], j))
-        p.plot(S_["diff_where"], lines, rng=None, caption=S_["diff_where_cap"])
+        p.plot(S_["diff_where"], lines, rng=None, caption=S_["diff_where_cap"], ylabel=S_["diff_where_y"])
         # each top signal zoomed on its own region (with a margin), every file's line
         for d in top:
             a, b = d["region"]
