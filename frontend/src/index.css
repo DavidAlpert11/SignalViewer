@@ -557,7 +557,7 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
   border-radius: var(--r-s); font-size: 0.78em; color: var(--muted); background: var(--panel); border: 1px solid var(--line); cursor: help;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fft-grid-note { position: absolute; top: 6px; inset-inline-end: 14px; z-index: 2; padding: 1px 7px; border-radius: var(--r-s);
-  font-size: 0.78em; color: var(--amber-ink); background: var(--amber-soft); border: 1px solid var(--amber); cursor: help; }
+  font-size: 0.78em; color: var(--amber); background: var(--panel); border: 1px solid var(--amber); cursor: help; }
 .step-note { white-space: normal; max-width: calc(100% - 90px); }
 .fft-grid-note.fft-bursts { color: var(--muted); background: var(--panel); border-color: var(--line); }
 .mode-btn { display: inline-flex; align-items: center; gap: var(--sp-1); height: 22px; padding: 0 6px 0 8px; border: 1px solid transparent;
