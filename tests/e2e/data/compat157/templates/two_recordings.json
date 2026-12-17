@@ -1,0 +1,91 @@
+{
+ "version": 2,
+ "id": "Compat-two_recordings",
+ "name": "Compat two_recordings",
+ "slots": [
+  {
+   "id": "f1",
+   "name": "rec_a.csv",
+   "formats": [
+    "csv"
+   ],
+   "file": "rec_a.csv",
+   "path": "/old-pc/compat157/data/rec_a.csv"
+  },
+  {
+   "id": "f2",
+   "name": "rec_b.csv",
+   "formats": [
+    "csv"
+   ],
+   "file": "rec_b.csv",
+   "path": "/old-pc/compat157/data/rec_b.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "Speed, RPM…",
+   "rows": 2,
+   "cols": 1,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "",
+     "xSignal": null,
+     "ylim": null,
+     "signals": [
+      {
+       "name": "Speed",
+       "slot": "f1",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "scale": 1,
+       "offset": 0
+      },
+      {
+       "name": "Speed",
+       "slot": "f2",
+       "color": "#E5677A",
+       "width": 1.5,
+       "scale": 1,
+       "offset": 0
+      }
+     ]
+    },
+    {
+     "title": "",
+     "xSignal": null,
+     "ylim": null,
+     "signals": [
+      {
+       "name": "RPM",
+       "slot": "f1",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "scale": 1,
+       "offset": 0
+      },
+      {
+       "name": "RPM",
+       "slot": "f2",
+       "color": "#AA2200",
+       "width": 1.5,
+       "scale": 1,
+       "offset": 0
+      },
+      {
+       "name": "Alt",
+       "slot": "f1",
+       "color": "#0072B2",
+       "width": 1.5,
+       "scale": 1,
+       "offset": 0
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "saved": 1797486767.7100508,
+ "file": "/tmp/sv157homexcyuy167/.signalviewer/templates/Compat-two_recordings.json"
+}

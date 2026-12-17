@@ -1,0 +1,201 @@
+{
+ "format": "signalviewer-session",
+ "version": 3,
+ "saved": "2026-12-17T05:52:44.254287",
+ "ws": {
+  "tabs": [
+   {
+    "id": "tmxr57hsa0",
+    "name": "",
+    "rows": 2,
+    "cols": 2,
+    "plots": [
+     {
+      "id": "pmxr57hsa1",
+      "title": "Engine",
+      "signals": [
+       {
+        "sig": "b082426f/Speed",
+        "color": "#123456",
+        "width": 2.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "b082426f/RPM",
+        "color": "#009E73",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0,
+        "axis": "right"
+       }
+      ],
+      "xSignal": null,
+      "objects": [],
+      "followObject": null,
+      "primaryObject": null,
+      "relatedObjects": [],
+      "ownTime": null,
+      "ylim": [
+       0,
+       4000
+      ]
+     },
+     {
+      "id": "pmxr57ij93",
+      "title": "",
+      "signals": [
+       {
+        "sig": "b082426f/Alt",
+        "color": "#0072B2",
+        "width": 3,
+        "scale": 1,
+        "offset": 0,
+        "lineStyle": "dot",
+        "label": "Height"
+       },
+       {
+        "sig": "b082426f/Roll",
+        "color": "#CC79A7",
+        "width": 1.5,
+        "scale": 2,
+        "offset": 1,
+        "dash": true
+       }
+      ]
+     },
+     {
+      "id": "pmxr57ij94",
+      "title": "",
+      "signals": [
+       {
+        "sig": "b082426f/Speed",
+        "color": "#D55E00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "b082426f/Gear",
+        "color": "#56B4E9",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0,
+        "state": true
+       },
+       {
+        "sig": "b082426f/Pitch",
+        "color": "#E69F00",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0,
+        "limits": {
+         "lo": -3,
+         "hi": 3
+        }
+       }
+      ],
+      "caption": "States",
+      "legend": "side"
+     },
+     {
+      "id": "pmxr57ij95",
+      "title": "",
+      "signals": []
+     }
+    ],
+    "active": 2,
+    "linkX": true,
+    "sharedStates": [
+     "b082426f/Gear"
+    ]
+   },
+   {
+    "id": "tmxr57ijv6",
+    "name": "Second",
+    "rows": 1,
+    "cols": 2,
+    "plots": [
+     {
+      "id": "pmxr57ijv7",
+      "title": "",
+      "signals": [
+       {
+        "sig": "b082426f/Yaw",
+        "color": "#F0E442",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     },
+     {
+      "id": "pmxr57ijw8",
+      "title": "",
+      "signals": [
+       {
+        "sig": "b082426f/Speed",
+        "color": "#7F7F7F",
+        "width": 1.5,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 1,
+    "linkX": true
+   }
+  ],
+  "activeTab": "tmxr57ijv6"
+ },
+ "derived": [],
+ "runs": [
+  {
+   "id": "b082426f",
+   "path": "/old-pc/compat157/data/rec_a.csv",
+   "name": "rec_a.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "A",
+   "color": "#3D8BFD",
+   "relPath": "data/rec_a.csv"
+  }
+ ],
+ "ui": {
+  "theme": "light",
+  "lang": "en",
+  "uiScale": 1,
+  "linkRuns": false,
+  "linkEdits": false,
+  "liveAutoStop": 60,
+  "liveNewFiles": "ask",
+  "geoBase": "auto",
+  "geoBorders": true,
+  "playMode": "cursor",
+  "playSpeed": 1,
+  "windowSec": 10,
+  "timelineOpen": true
+ },
+ "transforms": {},
+ "journal": [],
+ "view": {
+  "ranges": {},
+  "cursor": {
+   "on": false,
+   "dual": false,
+   "t1": null,
+   "t2": null
+  }
+ }
+}
