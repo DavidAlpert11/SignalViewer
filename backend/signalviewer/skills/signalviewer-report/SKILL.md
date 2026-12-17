@@ -44,8 +44,9 @@ Markdown with:
   `[[quality]]`, `[[method]]`, `[[profile KIND]]`, `[[regression FILE]]`, `[[fidelity]]`, and for several runs
   `[[campaign]]`, `[[campaign cpk]]`, `[[comparison]]`;
 - for two runs, computed again at every build: `[[parted]]` (where the first two files parted - what differs in the
-  inputs, the signals ranked by when they came apart, a heat map; `[[parted A B | from 2, to 8, signals Torque; Speed,
-  align auto, ignore 2%, top 10]]`) and `[[changed B | from 2, to 8, compare A]]` (what changed first between two
+  inputs, where to look first, what happened in order - the brief account, `story full` for every line, `reference B`
+  when B is the run that is fine -, the signals ranked by when they came apart, a heat map; `[[parted A B | from 2, to 8,
+  signals Torque; Speed, align auto, ignore 2%, top 10]]`) and `[[changed B | from 2, to 8, compare A]]` (what changed first between two
   moments). A and B are the files' tags in the order given (or their names), so one text works on any new pair.
   Earlier is a candidate, not a cause - say so when you report it;
 - plots: `[[plot RPM, Speed | 10..60]]`;
@@ -60,6 +61,7 @@ is said in its place and listed on stderr - read it and fix the text. The parts 
 ```bash
 signalviewer-cli report --auto examples/bench/pump_run_08.parquet --out pump_report.html
 signalviewer-cli report --doc examples/param_change/param_change_report.md examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv --out parted.html
+signalviewer-cli report --doc examples/nav_fault/nav_fault_report.md examples/nav_fault/ref.csv examples/nav_fault/fault.csv --out failed_run.html
 ```
 
 ## Tell the user

@@ -32,6 +32,31 @@ from . import REPO_EXAMPLES
 
 RATE, DUR, FAULT = 50.0, 40.0, 8.0
 FILES = {"ref.csv": (False, 1), "fault.csv": (True, 2)}
+# IV7: the report a reader builds on a run that went wrong against one that did not - its live parts tell what happened,
+# in order, on whichever two runs it is given: signalviewer-cli report --doc nav_fault_report.md ref.csv fault.csv --out r.html
+REPORTS = {
+    "nav_fault_report.md": """# What happened in the failed run
+
+The first file is the run that went well (A, the reference), the second the one that did not (B). The account below is
+computed again each time the report is built, on the two files it is given.
+
+## Where the runs parted, and what happened after
+
+The brief account; `[[parted | story full]]` tells every line of it.
+
+[[parted]]
+""",
+    "nav_fault_report.he.md": """# מה קרה בריצה שנכשלה
+
+הקובץ הראשון הוא הריצה שהצליחה (A, הייחוס), השני זו שלא (B). התיאור למטה מחושב מחדש בכל פעם שהדוח נבנה, על שני
+הקבצים שניתנו לו.
+
+## היכן הריצות נפרדו, ומה קרה אחר כך
+
+התיאור המקוצר; `[[parted | story full]]` מספר את כל השורות שלו.
+
+[[parted]]
+"""}
 ORDER = ["nav.q", "true.pitch", "ctrl.kq", "nav.status", "true.roll", "ctrl.elevator"]      # the account, in the model's order
 
 
@@ -137,6 +162,9 @@ def main(out=None) -> None:
     os.makedirs(out, exist_ok=True)
     for name, (fault, seed) in FILES.items():
         write(os.path.join(out, name), run(fault, seed))
+    for name, text in REPORTS.items():
+        with open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
     print("written to", os.path.abspath(out))
 
 
