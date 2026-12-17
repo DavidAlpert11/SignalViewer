@@ -1179,13 +1179,14 @@ def scan_folder(folder: str, kind: str, above: str = __version__,
         s = sig(p)
         if s is None or s != before[p]:
             continue
+        ent = None
         if signed:
-            e = signed_entry(manifest, sig_text, kind, os.path.basename(p))
-            if e is None or e["version"] != v or (e["size"] is not None and e["size"] != s[0]):
+            ent = signed_entry(manifest, sig_text, kind, os.path.basename(p))
+            if ent is None or ent["version"] != v or (ent["size"] is not None and ent["size"] != s[0]):
                 log.warning("updates folder: %s is not offered: not the file the signed latest.json lists", p)
                 mismatch = mismatch or "%s: %s" % (MISMATCH, os.path.basename(p))
                 continue
-        want = (e["sha256"], e["size"]) if signed and e["sha256"] else sums.get(os.path.basename(p).lower())
+        want = (ent["sha256"], ent["size"]) if ent is not None and ent["sha256"] else sums.get(os.path.basename(p).lower())
         if want is not None and want[1] != s[0]:      # SEC: not the file the release's latest.json describes
             log.warning("updates folder: %s is not offered: %d bytes, latest.json says %d", p, s[0], want[1])
             mismatch = mismatch or "%s: %s" % (MISMATCH, os.path.basename(p))
@@ -1203,7 +1204,7 @@ def scan_folder(folder: str, kind: str, above: str = __version__,
         if want is not None:
             o["sha256"] = want[0]       # fetch checks the copy against it
         if signed:
-            o.update(signed=True, manifest=manifest, sig=sig_text.strip())
+            o.update(signed=True, manifest=manifest, sig=(sig_text or "").strip())
         return o, "ok"
     return None, unusable or mismatch or "no complete newer file"
 

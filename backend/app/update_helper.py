@@ -944,7 +944,9 @@ def _say_to(j: dict, msg: str) -> None:
 
 
 def _guard_windows(updates: str, j: dict, on: bool, prefer: str) -> None:
-    import winreg  # type: ignore[import-not-found]  # Windows only
+    if sys.platform != "win32":         # Windows only (and mypy then checks the rest as Windows code)
+        return
+    import winreg
     key = r"Software\Microsoft\Windows\CurrentVersion\RunOnce"
     script = os.path.join(updates, "recover.ps1")
     if not on:
