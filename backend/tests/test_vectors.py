@@ -28,7 +28,8 @@ def test_two_vectors_against_numpy():
     assert np.allclose(op(s, fn="dot")[1][0], np.sum(A * B, axis=0))
     assert np.allclose(op(s, fn="cross")[1], np.cross(A.T, B.T).T)
     cosang = np.sum(A * B, axis=0) / np.linalg.norm(A, axis=0) / np.linalg.norm(B, axis=0)
-    assert np.allclose(op(s, fn="angle")[1][0], np.degrees(np.arccos(cosang)), atol=1e-9)
+    # checked through its cosine (well conditioned everywhere), not against acos (not near 0 / 180)
+    assert np.allclose(np.cos(np.radians(op(s, fn="angle")[1][0])), cosang, atol=1e-12)
     assert np.allclose(op(s, fn="diff")[1], A - B)
     assert np.allclose(op(s, fn="diffmag")[1][0], np.linalg.norm(A - B, axis=0))
     nb = np.linalg.norm(B, axis=0)
@@ -151,9 +152,9 @@ def test_attitude_error_identical_and_known():
     a = _angles("321", len(T))
     q = V.dcm_to_quat(V.euler_to_dcm(a, "321"))
     _, ang = op(sigs(*a, *q), fn="attangle", att="euler", att_b="quat")
-    assert np.allclose(ang, 0.0, atol=1e-6)
+    assert np.allclose(ang, 0.0, atol=1e-9)
     _, ang2 = op(sigs(*q, *(-q)), fn="attangle", att="quat", att_b="quat")     # q and -q: the same attitude
-    assert np.allclose(ang2, 0.0, atol=1e-6)
+    assert np.allclose(ang2, 0.0, atol=1e-9)
     b = a.copy()
     b[2] = b[2] + 10.0                                         # 10 degrees more yaw
     _, ang3 = op(sigs(*a, *b), fn="attangle", att="euler", att_b="euler")
@@ -170,7 +171,7 @@ def test_gimbal_lock_the_quaternion_error_stays_right():
     a = np.vstack([np.full(n, 30.0), np.full(n, 90.0), np.full(n, 20.0)])      # pitch exactly 90
     b = np.vstack([np.full(n, 50.0), np.full(n, 90.0), np.full(n, 40.0)])      # the same attitude (roll - yaw kept)
     _, ang = op(sigs(*a, *b), fn="attangle", att="euler", att_b="euler")
-    assert np.allclose(ang, 0.0, atol=1e-6)                    # one attitude: zero error
+    assert np.allclose(ang, 0.0, atol=1e-9)                    # one attitude: zero error
     rep: dict = {}
     _, d = compute("vector", sigs(*a, *b), {"fn": "eulerdiff", "att": "euler", "att_b": "euler", "axis": 0}, report=rep)
     assert np.allclose(d, -20.0, atol=1e-6)                    # while the Euler differences say 20 degrees
@@ -241,11 +242,11 @@ def test_formula_quaternion_functions():
     q = V.dcm_to_quat(V.euler_to_dcm(a, "321"))
     al = lambda tt, ts, ys: np.interp(tt, ts, ys)               # noqa: E731
     assert np.allclose(evaluate("quat_norm(v0, v1, v2, v3)", sigs(*(2 * q)), al)[1], 2.0)
-    assert np.allclose(evaluate("quat_angle(v0, v1, v2, v3, -v0, -v1, -v2, -v3)", sigs(*q), al)[1], 0.0, atol=1e-6)
+    assert np.allclose(evaluate("quat_angle(v0, v1, v2, v3, -v0, -v1, -v2, -v3)", sigs(*q), al)[1], 0.0, atol=1e-9)
     b = a.copy()
     b[0] += 5
     qb = V.dcm_to_quat(V.euler_to_dcm(b, "321"))
-    assert np.allclose(evaluate("quat_angle(v0, v1, v2, v3, v4, v5, v6, v7)", sigs(*q, *qb), al)[1], 5.0, atol=1e-6)
+    assert np.allclose(evaluate("quat_angle(v0, v1, v2, v3, v4, v5, v6, v7)", sigs(*q, *qb), al)[1], 5.0, atol=1e-9)
 
 
 def test_names_and_units():
@@ -255,3 +256,53 @@ def test_names_and_units():
     assert infer_unit("vector", {"fn": "diff"}, ["m"] * 6) == "m"
     assert infer_unit("vector", {"fn": "angle"}, ["m"] * 6) == "deg"
     assert infer_unit("vector", {"fn": "deriv"}, ["m/s"] * 3) == "m/s²"
+
+
+# ------------------------------------------------------------------ angles: exact at 0, tiny, and near 180 (every platform)
+def _axis_quat(axis, theta):
+    axis = np.asarray(axis, dtype=np.float64) / np.linalg.norm(axis)
+    return np.r_[np.cos(theta / 2), np.sin(theta / 2) * axis][:, None]
+
+
+def test_quaternion_angle_tiny_opposite_sign_and_near_180():
+    rng = np.random.default_rng(11)
+    q = rng.normal(size=(4, 50))
+    q /= np.linalg.norm(q, axis=0)
+    assert np.allclose(V.quat_angle(q, -q), 0.0, rtol=0, atol=1e-12)   # the vector part cancels term by term
+    assert np.allclose(V.quat_angle(q, 3 * q), 0.0, rtol=0, atol=1e-12)   # lengths do not matter
+    for theta in (1e-9, 1e-6, np.pi - 1e-9, np.pi - 1e-6, np.pi):
+        b = V.quat_mul(q, np.repeat(_axis_quat([0.3, -0.5, 0.8], theta), 50, axis=1))
+        assert np.allclose(V.quat_angle(q, b), np.degrees(theta), rtol=0, atol=1e-9), theta
+        assert np.allclose(V.quat_angle(q, -b), np.degrees(theta), rtol=0, atol=1e-9), theta
+    assert np.isnan(V.quat_angle(np.zeros((4, 1)), q[:, :1])).all()
+
+
+def test_vector_angle_tiny_and_near_180():
+    a = np.array([[1.0], [0.0], [0.0]])
+    for theta in (0.0, 1e-9, 1e-6, np.pi - 1e-9, np.pi):
+        b = np.array([[np.cos(theta)], [np.sin(theta)], [0.0]]) * 7.0
+        assert np.allclose(V.angle_between(a, b), np.degrees(theta), rtol=0, atol=1e-9), theta
+        assert np.allclose(V.angle_between(b, a), np.degrees(theta), rtol=0, atol=1e-9), theta
+
+
+def test_attitude_error_tiny_and_near_180():
+    a = _angles("321", len(T))
+    for d in (1e-9, np.pi - 1e-9):
+        b = a.copy()
+        b[2] = b[2] + np.degrees(d)                            # yaw turned by d
+        _, ang = op(sigs(*a, *b), fn="attangle", att="euler", att_b="euler")
+        assert np.allclose(ang, np.degrees(d), rtol=0, atol=1e-9), d
+        qa, qb = V.dcm_to_quat(V.euler_to_dcm(a, "321")), V.dcm_to_quat(V.euler_to_dcm(b, "321"))
+        _, ang2 = op(sigs(*qa, *qb), fn="attangle", att="quat", att_b="quat")
+        assert np.allclose(ang2, np.degrees(d), rtol=0, atol=1e-9), d
+
+
+def test_euler_pitch_near_90_is_exact():
+    n = 5
+    for p in (90 - 1e-7, -(90 - 1e-7), 89.9999):
+        a = np.vstack([np.full(n, 10.0), np.full(n, p), np.full(n, 30.0)])
+        e = V.dcm_to_euler(V.euler_to_dcm(a, "321"), "321")
+        assert np.allclose(e[1], p, rtol=0, atol=1e-9), p     # asin lost ~1e-6 deg here; atan2 does not
+    b = np.vstack([np.full(n, 10.0), np.full(n, 1e-7), np.full(n, 30.0)])
+    e = V.dcm_to_euler(V.euler_to_dcm(b, "313"), "313")         # proper order: the middle angle near 0
+    assert np.allclose(e[1], 1e-7, rtol=0, atol=1e-9)

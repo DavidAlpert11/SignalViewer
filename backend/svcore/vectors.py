@@ -131,7 +131,8 @@ def dcm_to_euler(R: np.ndarray, order: str = "321", rad: bool = False) -> np.nda
     i, j, k = _order(order)
     if i != k:                                               # Tait-Bryan: R = Ri(a) Rj(b) Rk(c)
         e = _parity(i, j, k)
-        b = np.arcsin(np.clip(e * R[i, k], -1.0, 1.0))
+        # atan2 of the sine and the cosine (from the same row), not asin: well conditioned near +-90
+        b = np.arctan2(e * R[i, k], np.hypot(R[i, i], R[i, j]))
         a = np.arctan2(-e * R[j, k], R[k, k])
         c = np.arctan2(-e * R[i, j], R[i, i])
         lock = np.abs(np.cos(b)) < 1e-9
@@ -143,7 +144,7 @@ def dcm_to_euler(R: np.ndarray, order: str = "321", rad: bool = False) -> np.nda
     else:                                                    # proper Euler: R = Ri(a) Rj(b) Ri(c)
         m = 3 - i - j
         e = _parity(i, j, m)
-        b = np.arccos(np.clip(R[i, i], -1.0, 1.0))
+        b = np.arctan2(np.hypot(R[i, j], R[i, m]), R[i, i])     # not acos: well conditioned near 0 and 180
         a = np.arctan2(R[j, i], -e * R[m, i])
         c = np.arctan2(R[i, j], e * R[i, m])
         lock = np.abs(np.sin(b)) < 1e-9
@@ -205,13 +206,15 @@ def quat_mul(p: np.ndarray, q: np.ndarray) -> np.ndarray:
 
 
 def quat_angle(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """The angle (deg) of the rotation between two quaternions (w first; normalised here): 2 acos |a . b| written
-    with atan2 - 0 for q and -q, accurate near 0."""
-    with np.errstate(invalid="ignore", divide="ignore"):
-        a = a / np.linalg.norm(a, axis=0)
-        b = b / np.linalg.norm(b, axis=0)
-    d = np.abs(np.einsum("in,in->n", a, b))
-    return np.degrees(2 * np.arctan2(np.sqrt(np.maximum(1 - d * d, 0)), d))
+    """The angle (deg, 0 .. 180) of the rotation between two quaternions (w first): the error quaternion
+    e = a (x) conj(b) and 2 atan2(|e_xyz|, |e_w|) - exactly 0 for q against q or -q (the vector part cancels term by
+    term), accurate for tiny angles and near 180 (no acos / sqrt(1 - d^2) of a value rounded near 1). Independent of
+    the two lengths, so nothing is normalised; missing where either is the zero quaternion."""
+    aw, av, bw, bv = a[0], np.asarray(a[1:]), b[0], np.asarray(b[1:])
+    ew = aw * bw + dot(av, bv)
+    ev = bw * av - aw * bv - cross(av, bv)                   # grouped so q against -q cancels exactly
+    ang = np.degrees(2 * np.arctan2(norm(ev), np.abs(ew)))
+    return np.where((np.linalg.norm(a, axis=0) > 0) & (np.linalg.norm(b, axis=0) > 0), ang, np.nan)
 
 
 def rotation_angle(R: np.ndarray) -> np.ndarray:
