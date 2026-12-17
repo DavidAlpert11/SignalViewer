@@ -12,7 +12,8 @@ import { showPlotsBeside } from "./components/rail";
 /** Open *where they parted* with A and B preset (run ids: one file, or a joined recording's runIds) - absent or not
  *  open: the first two runs that share no file. Returns false when fewer than two runs are open (nothing opened). */
 export function openWhereTheyParted(runIdsA?: string[], runIdsB?: string[]): boolean {
-  const settings = partedDefaults(useApp.getState().runs, runIdsA, runIdsB);
+  const st = useApp.getState();
+  const settings = partedDefaults(st.runs, runIdsA, runIdsB, st.ws.linkSet);
   if (!settings) return false;
   openParted({ settings });
   return true;

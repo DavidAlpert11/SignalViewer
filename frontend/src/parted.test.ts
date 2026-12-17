@@ -24,6 +24,11 @@ describe("A and B", () => {
     expect(p?.map((t) => t.id)).toEqual(["f1", "f2"]);
     expect(partedDefaults(JOINED)?.a).toEqual(["f1"]);
   });
+  it("an explicit link set: its files' first pair is the default", () => {
+    const three = [...TWO, run("c", ["x"])];
+    expect(partedDefaults(three, undefined, undefined, ["a", "c"])).toMatchObject({ a: ["a"], b: ["c"] });
+    expect(partedDefaults(three, undefined, undefined, ["c"])).toMatchObject({ a: ["a"], b: ["b"] });     // one ticked: the first pair
+  });
   it("one file: nothing to compare", () => {
     expect(canPart([TWO[0]])).toBe(false);
     expect(partedDefaults([TWO[0]])).toBeNull();

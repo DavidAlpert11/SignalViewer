@@ -176,7 +176,7 @@ def test_hebrew_and_dark_theme(pg):
 def _needle_pair(folder, n=200_000, at=123_457, width=5):
     """Two long runs of one smooth signal, written alike - B has one short spike (a few samples) far into it."""
     t = np.arange(n) * 0.01
-    y = np.round(np.sin(t / 37.0) * 9.5, 4)        # (not up to a round 10: the backend read 10.0000 as written in tens)
+    y = np.round(np.sin(t / 37.0) * 10, 4)          # resting on a round 10.0000 at its peaks (the resolution read from it)
     yb = y.copy()
     yb[at:at + width] += 1.0
     for name, v in (("needle_a.csv", y), ("needle_b.csv", yb)):

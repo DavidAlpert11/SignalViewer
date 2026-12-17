@@ -9,6 +9,7 @@
 import type { DivergenceRequest, DivergenceResult, PartedAlign, PartedRange, PartedSignal, RunInfo } from "./api";
 import type { TKey } from "./i18n";
 import { analysisTargets, apart, inTarget, type Target } from "./recordings";
+import { inLinkSet } from "./linkSet";
 
 /** Which signals are looked at: every signal both runs have (default), the signals of the plots on this tab, or of
  *  the plots on every tab (by name - the two runs' signals are matched by name). */
@@ -59,12 +60,14 @@ export function firstPair(targets: Target[]): [Target, Target] | null {
 export const canPart = (runs: RunInfo[]): boolean => !!firstPair(analysisTargets(runs));
 
 /** The settings to open the mode with: A and B as given (run ids; IV4's *Two runs of one system* names them), else the
- *  first pair; from the start, the whole run, every signal, no sensitivity floor. Null when nothing can be compared. */
-export function partedDefaults(runs: RunInfo[], a?: string[], b?: string[]): DivergenceSettings | null {
+ *  first pair (of the linked files when an explicit link set ticks two); from the start, the whole run, every signal, no sensitivity floor. Null when nothing can be compared. */
+export function partedDefaults(runs: RunInfo[], a?: string[], b?: string[], linkSet?: string[]): DivergenceSettings | null {
   const targets = analysisTargets(runs);
   const pick = (ids?: string[]) => (ids?.length ? targetOf(targets, ids) ?? targets.find((t) => t.id === ids[0]) ?? null : null);
   const ta = pick(a), tb = pick(b);
-  const pair: [Target, Target] | null = ta && tb && apart(ta, tb) ? [ta, tb] : firstPair(targets);
+  // owner, 2026-12-17: a selector's default comes from the link set (an explicit one: the ticked files' first pair)
+  const linked = linkSet ? targets.filter((t) => t.members.every((m) => inLinkSet(runs, linkSet, m))) : targets;
+  const pair: [Target, Target] | null = ta && tb && apart(ta, tb) ? [ta, tb] : firstPair(linked) ?? firstPair(targets);
   if (!pair) return null;
   return { a: pair[0].runIds, b: pair[1].runIds, align: "start", range: "whole", scope: "all", floor: 0 };
 }
