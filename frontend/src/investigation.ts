@@ -2,7 +2,7 @@
    of steps recorded as they happen, and the report's investigation sections built from them. */
 import { api } from "./api";
 import { translate, type TKey } from "./i18n";
-import { activeTab, fileLabel, rangeKey, uid, useApp, type FindingStatus, type JournalStep, type SavedView, type StepKind } from "./store";
+import { activeTab, onTimeAxis, fileLabel, rangeKey, uid, useApp, type FindingStatus, type JournalStep, type SavedView, type StepKind, type CursorState, type Workspace } from "./store";
 import { forgetPlotsBeside } from "./components/rail";
 
 /** What is on screen now (to bring it back later). */
@@ -28,6 +28,19 @@ export function openWhatChanged(span: { a: number; b: number }) {
   const earlier = [...(cur && !same(cur) ? [cur] : []), ...st.wcEarlier.filter((x) => !same(x) && !(cur && x.a === cur.a && x.b === cur.b))].slice(0, 12);
   forgetPlotsBeside("investigate");          // a new answer to read: on the whole stage again (rail.ts)
   useApp.setState({ panel: "investigate", whatChanged: span, wcEarlier: earlier });
+}
+
+/** IV2: the Investigate panel's one *What changed?* - the span between the two cursors, or why it cannot run (what to
+ *  do first): no file, no time plot on the tab (the cursors are times), no two cursors, or that span already shown. */
+export function whatChangedReady(s: { cursor: CursorState; whatChanged: { a: number; b: number } | null; ws: Workspace; runs: { format: string }[] }):
+  { span: { a: number; b: number } } | { why: TKey } {
+  if (!s.runs.some((r) => r.format !== "derived")) return { why: "wcWhyNoFiles" };
+  if (!activeTab(s.ws).plots.some(onTimeAxis)) return { why: "wcWhyNotTime" };
+  const c = s.cursor;
+  if (!c.on || !c.dual || c.t1 === null || c.t2 === null || c.t1 === c.t2) return { why: "wcWhyCursors" };
+  const span = { a: Math.min(c.t1, c.t2), b: Math.max(c.t1, c.t2) };
+  if (s.whatChanged && s.whatChanged.a === span.a && s.whatChanged.b === span.b) return { why: "wcWhyShown" };
+  return { span };
 }
 
 /** Add a step to the journal (no undo step: it is a record, not an edit). */

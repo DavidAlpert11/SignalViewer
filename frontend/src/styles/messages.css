@@ -164,8 +164,6 @@
 .rd-tex-open { align-self: flex-start; }
 
 /* What changed: the spans asked about before the one shown - a click shows one again, ✕ takes it off */
-.investigate .inv-wc-new { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 var(--sp-2); }
-.investigate .inv-wc-new svg { width: 14px; height: 14px; }
 .wc-earlier { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-1_5); margin: 0 0 var(--sp-2); font-size: var(--fs-s); }
 .wc-earlier-label { color: var(--muted); font-size: var(--fs-xs); }
 .wc-earlier-row { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--r-round); background: var(--panel); overflow: hidden; }

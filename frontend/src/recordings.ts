@@ -83,3 +83,66 @@ export function signalInRecording(runs: RunInfo[], recId: string, sig: string): 
   const has = (n: string) => g.signals.some((s) => s.name === n);
   return label && has(`${label}.${name}`) ? `${recId}/${label}.${name}` : has(name) ? `${recId}/${name}` : null;
 }
+
+/** IV2: what an analysis looks at - a recording, or ONE file of a joined recording (`of`: the joined recording's id).
+ *  Owner, 2026-12-17: links act on work, analyses choose locally - a joined recording never stops a tool from choosing
+ *  one of its files. A file looked at alone is a Recording of its own run ids only. */
+export interface Target extends Recording { of?: string }
+
+/** A recording or file as the lists name it (its tag first, as on the legend), and in short (the tag alone). */
+export const targetName = (r: Target) => (r.tag ? `${r.tag} · ${r.label}` : r.label);
+export const targetShort = (r: Target) => r.tag || r.label;
+
+/** Two targets that share no file: what *Compare with* may name beside the one looked at. */
+export const apart = (a: Target, b: Target) => !a.members.some((m) => b.members.includes(m));
+
+/** The choices of a local recording / file selector, in order: each recording, and under a joined one its files. */
+export function analysisTargets(runs: RunInfo[]): Target[] {
+  const labels = runLabels(runs);
+  return listRecordings(runs).flatMap((r): Target[] => [r, ...(r.joined ? r.members.map((id) => {
+    const f = runs.find((x) => x.id === id);
+    return { id, tag: f?.tag ?? "", color: f?.color ?? r.color, label: labels.get(id) ?? f?.name ?? id,
+      runIds: [id], members: [id], joined: false, of: r.id };
+  }) : [])]);
+}
+
+/** The file a signal of a joined recording links to: `g/nav.lat` -> `b/lat` (the inverse of signalInRecording); the
+ *  signal itself for any other run. */
+export function memberSignal(runs: RunInfo[], sig: string): string {
+  const rid = sig.slice(0, sig.indexOf("/")), name = sig.slice(sig.indexOf("/") + 1);
+  const g = runs.find((r) => r.id === rid);
+  if (g?.format !== "group" || !g.group) return sig;
+  const has = (id: string, n: string) => !!runs.find((r) => r.id === id)?.signals.some((s) => s.name === n);
+  const owners = g.group.members.filter((m) => has(m, name));
+  if (owners.length === 1) return `${owners[0]}/${name}`;
+  for (const [k, m] of g.group.members.entries()) {
+    const p = `${g.group.labels[k]}.`;
+    if (name.startsWith(p) && has(m, name.slice(p.length))) return `${m}/${name.slice(p.length)}`;
+  }
+  return sig;
+}
+
+/** IV2: the file a signal is of - a joined recording's link followed to its file; a made signal's, when all its free
+ *  sources are of one file (as homeRecording, a file at a time); null otherwise. */
+export function homeFile(runs: RunInfo[], id: string, depth = 0): string | null {
+  if (!id.startsWith("derived/")) {
+    const m = memberSignal(runs, id);
+    return runs.some((r) => r.id === m.slice(0, m.indexOf("/"))) ? m.slice(0, m.indexOf("/")) : null;
+  }
+  const s = runs.find((r) => r.format === "derived")?.signals.find((x) => x.id === id);
+  if (!s?.sources?.length || depth > 20) return null;
+  const pin = pinnedOf(s);
+  const homes = new Set(s.sources.filter((_x, i) => !pin.has(i)).map((x) => homeFile(runs, x, depth + 1)));
+  return homes.size === 1 ? [...homes][0] : null;
+}
+
+/** IV2: does this signal (original or made) belong to what is looked at? */
+export const inTarget = (runs: RunInfo[], t: Target, id: string): boolean =>
+  t.of ? homeFile(runs, id) === t.id : homeRecording(runs, id) === t.id;
+
+/** IV2: a signal as the target names it (a joined recording's link, or the file's own signal); null when not of it. */
+export function signalInTarget(runs: RunInfo[], t: Target, sig: string): string | null {
+  if (!t.of) return signalInRecording(runs, t.id, sig);
+  const m = memberSignal(runs, sig);
+  return m.startsWith(`${t.id}/`) ? m : null;
+}

@@ -54,9 +54,6 @@
 .wc-oaxis { justify-content: flex-end; }
 .wc-oaxis span:first-child { position: absolute; transform: translateX(-50%); }   /* the span's start (0); the end on the right */
 
-.inv-start { margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-m); background: var(--panel-2); }
-.inv-start h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-m); color: var(--ink-strong); }
-.inv-start .hint { margin: 0 0 var(--sp-2); }
 .compare-empty .btn { align-self: flex-start; }
 
 /* Review R3: a map / 3D plot that is neither the active one nor under the pointer keeps only its zoom (+ − fit);

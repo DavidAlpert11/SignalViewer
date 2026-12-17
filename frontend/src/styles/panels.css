@@ -38,9 +38,8 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 .wc-onsets .wc-ohead { margin: 0 0 var(--sp-1); }
 .wc-onsets .wc-orow { grid-template-columns: minmax(0, 40%) minmax(0, 1fr) 52px; }
 .wc-ot { color: var(--ink); text-align: end; font-size: var(--fs-s); direction: ltr; }
-/* D5 Investigate: how to start as an info card, the conditions' head an eyebrow */
-.inv-start { margin: 0 0 var(--sp-3); }
-.inv-start .btn { align-self: flex-start; margin-top: var(--sp-1); }
+/* D5 Investigate: the conditions' head an eyebrow. IV2: what to do before What changed? can run, in words */
+.inv-wc-why { margin: 0 0 var(--sp-3); }
 .cond-head h3.eyebrow { font: var(--eyebrow); }
 .investigate .empty-state { padding-inline: 0; }
 

@@ -5,7 +5,7 @@ import { Icon } from "../icons";
 import { openMenu } from "./Overlays";
 import ExprInput, { type SigOption } from "./ExprInput";
 import WhatChanged from "./WhatChanged";
-import { openWhatChanged, record, restoreView } from "../investigation";
+import { openWhatChanged, record, restoreView, whatChangedReady } from "../investigation";
 import { combineConditions, condSignals, deleteCondition, evaluateOne, intervalsByRun, overlayInNewTab, saveCondition, stepOccurrence, updateCondition, usedBy } from "../conditions";
 import { api } from "../api";
 import { myConditionsMenu, saveToMine } from "../myConditions";
@@ -25,11 +25,11 @@ export default function InvestigatePanel() {
   const files = runs.filter((r) => r.format !== "derived");
   const whatChanged = useApp((s) => s.whatChanged);
   const earlier = useApp((s) => s.wcEarlier);
+  // IV2: one What changed?, always in the head - the span between the cursors (the one shown goes to the earlier ones),
+  // or greyed with what to do first
   const cursor = useApp((s) => s.cursor);
-  // the two cursors around a span not shown yet: What changed there (a new one; the one shown goes to the earlier ones)
-  const between = cursor.on && cursor.dual && cursor.t1 !== null && cursor.t2 !== null && cursor.t1 !== cursor.t2
-    ? { a: Math.min(cursor.t1, cursor.t2), b: Math.max(cursor.t1, cursor.t2) } : null;
-  const newOne = between && !(whatChanged && whatChanged.a === between.a && whatChanged.b === between.b) ? between : null;
+  const ws = useApp((s) => s.ws);
+  const ready = whatChangedReady({ cursor, whatChanged, ws, runs });
 
   const count = (id: string) => {
     const r = results[id] ?? {};
@@ -55,23 +55,18 @@ export default function InvestigatePanel() {
 
   // the answer worked on (What changed, or how to start) and what there is (earlier spans, conditions, the journal):
   // one frame places them beside the plots or as a page (shell/PanelFrame.tsx)
+  const why = "why" in ready ? t(ready.why) : "";
+  const ask = (
+    <button className={`btn ${"span" in ready && !whatChanged ? "primary" : "outline"} sm inv-wc`} aria-disabled={!!why || undefined}
+      data-why={"why" in ready ? ready.why : ""} aria-describedby={why && !whatChanged ? "inv-wc-why" : undefined}
+      title={"span" in ready ? t("wcAskHint", { a: fmtNum(ready.span.a, lang, 6), b: fmtNum(ready.span.b, lang, 6) }) : why}
+      onClick={() => ("span" in ready ? openWhatChanged(ready.span) : useApp.getState().toast({ kind: "info", key: "inv-wc-why", text: why }))}>
+      {t("wcAsk")}</button>
+  );
   const main = <>
-    {whatChanged && newOne && (
-      <button className="btn outline sm inv-wc-new" onClick={() => openWhatChanged(newOne)}>
-        <Icon.Plus /> {t("wcNewBetween", { a: fmtNum(newOne.a, lang, 6), b: fmtNum(newOne.b, lang, 6) })}</button>
-    )}
     {whatChanged && <WhatChanged key={`${whatChanged.a}|${whatChanged.b}`} />}
-    {/* how to start: what went wrong at a moment is the first question - two cursors around it */}
-    {!whatChanged && files.length > 0 && (
-      <div className="card info inv-start">
-        <h3 className="card-title">{t("invStartTitle")}</h3>
-        <p className="card-meta">{t("invStartText")}</p>
-        {cursor.on && cursor.dual && cursor.t1 !== null && cursor.t2 !== null && cursor.t1 !== cursor.t2
-          ? <button className="btn primary sm inv-wc" onClick={() => openWhatChanged({ a: Math.min(cursor.t1!, cursor.t2!), b: Math.max(cursor.t1!, cursor.t2!) })}>
-              {t("invStartGo")}</button>
-          : <button className="btn outline sm inv-dual" onClick={() => actions.toggleDual()}>{t("invStartDual")}</button>}
-      </div>
-    )}
+    {/* how to start: what to do first, in words, while no answer is shown */}
+    {!whatChanged && why && <p className="hint inv-wc-why" id="inv-wc-why">{why}</p>}
   </>;
   const index = <>
     {earlier.length > 0 && (
@@ -126,7 +121,7 @@ export default function InvestigatePanel() {
     {focus && conds.some((c) => c.id === focus) && <OccSection key={focus} cond={conds.find((c) => c.id === focus)!} />}
     <Journal />
   </>;
-  return <PanelFrame id="investigate" title={t("investigate")} className="investigate" bodyClass="inv-body" main={main} index={index} />;
+  return <PanelFrame id="investigate" title={t("investigate")} className="investigate" bodyClass="inv-body" actions={ask} main={main} index={index} />;
 }
 
 /** The editor of one condition (or a new one): what it says, its options, and - while it is being

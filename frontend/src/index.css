@@ -277,8 +277,9 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
     border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
 .iconbtn:hover, .btn:hover { background: var(--panel-2); }
 /* review R10: a disabled button must look it (a disabled primary looked the same as an active one) */
-.iconbtn:disabled, .btn:disabled { opacity: .45; cursor: not-allowed; }
-.iconbtn:disabled:hover, .btn:disabled:hover { background: none; }
+.iconbtn:disabled, .btn:disabled, .btn[aria-disabled=true] { opacity: .45; cursor: not-allowed; }
+.iconbtn:disabled:hover, .btn:disabled:hover, .btn[aria-disabled=true]:not(.primary):hover { background: none; }
+.btn.primary[aria-disabled=true]:hover { background: var(--select); opacity: .45; }
 .btn.outline { background: var(--panel-2); }   /* CC10: a secondary button is tinted, not framed */
 .btn.outline:hover { background: var(--raised); border-color: var(--line); }
 .btn.primary { background: var(--select); border-color: var(--select); color: var(--select-ink); font-weight: 500; }

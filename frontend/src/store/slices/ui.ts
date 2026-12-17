@@ -135,6 +135,9 @@ export interface UiSlice {
   whatChanged: { a: number; b: number } | null;
   /** owner, 2026-11-23: the spans asked about before the one shown - opened again or removed one by one */
   wcEarlier: { a: number; b: number }[];
+  /** IV2: the *Compare with* the user chose on purpose while What changed is open (kept for the next span); null = none
+   *  chosen, so a new span starts without one. Forgotten when What changed closes. */
+  wcKeep: { cmp: string; align: "start" | "aligned" | "state" | null; state: string } | null;
   changeMarks: Record<string, number> | null;
   matrixOpen: boolean;                     // investigation step 5: runs x conditions
   /** FL1: the folder whose first recording is open to define measures on - the Runs matrix's Summarize uses it */
@@ -348,6 +351,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   condEdit: null,
   whatChanged: null,
   wcEarlier: [],
+  wcKeep: null,
   changeMarks: null,
   matrixOpen: false,
   matrixFolder: null,

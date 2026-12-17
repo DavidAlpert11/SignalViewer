@@ -126,7 +126,7 @@ def test_compare_with_the_other_run_its_own_column_lined_up_and_remembered(pg):
     pg.wait_for_function("/from the start of/.test(document.querySelector('.wc-header').textContent)")
     # a second span keeps the comparison; closing forgets it
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 62.5, t2: 63.5 } })")
-    pg.click(".inv-wc-new")
+    pg.click(".inv-wc")
     pg.wait_for_function("window.__sv.state().whatChanged.a === 62.5")
     # here the event is in the light run (its own recording is looked at, nothing to compare it with): back to heavy
     pg.wait_for_function(f"document.querySelector('.wc-rec') && document.querySelector('.wc-rec').value === '{light}'")
@@ -321,7 +321,7 @@ def test_another_span_keeps_the_first_one_to_open_again_or_remove(pg):
     takes it off; ✕ on the one shown closes it."""
     _around_first_error(pg)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 62.5, t2: 63.5 } })")
-    pg.click(".inv-wc-new")
+    pg.click(".inv-wc")
     pg.wait_for_function("window.__sv.state().whatChanged.a === 62.5")
     pg.wait_for_selector(".wc-earlier-row")
     assert S(pg, "s.wcEarlier.length") == 1 and S(pg, "s.wcEarlier[0].a") == 38.46
@@ -415,3 +415,94 @@ def test_rp158_the_answer_goes_into_the_report(pg):
     text = S(pg, "s.ws.report.doc.text")
     assert "signals changed. The first:" in text and "| Signal | First change (s from the span's start) |" in text
     assert f"| {first} | " in text
+
+
+def _why(pg):
+    return pg.get_attribute(".investigate .inv-wc", "data-why")
+
+
+def test_iv2_one_what_changed_button_in_every_state_greyed_with_why(pg):
+    """IV2: one *What changed?* in the Investigate panel's head, in every state - greyed with what to do first (two
+    cursors, a time plot, a span not shown yet); on the whole stage *Back to the plots* keeps the answer beside them, the
+    cursors are moved there, and the same button asks about the new span."""
+    open_files(pg, "heavy_payload.csv")
+    pg.locator(".sig").filter(has=pg.get_by_text("Roll", exact=True)).first.click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.some(x => x.sig.endsWith('/Roll'))")
+    pg.evaluate("window.__sv.setState({ panel: 'investigate', panelChosen: true, cursor: { on: false, dual: false, t1: null, t2: null } })")
+    pg.wait_for_selector(".investigate .inv-wc")
+    assert _why(pg) == "wcWhyCursors" and pg.get_attribute(".investigate .inv-wc", "aria-disabled") == "true"
+    assert "two cursors" in pg.inner_text(".inv-wc-why")                   # the reason in words, not only on hover
+    pg.click(".investigate .inv-wc")                                        # greyed: says why, opens nothing
+    assert S(pg, "s.whatChanged") is None
+    # the cursors are times: a tab with no time plot cannot take them
+    pg.evaluate("""(() => { const s = window.__sv.state(); const ws = structuredClone(s.ws);
+      ws.tabs.find(t => t.id === ws.activeTab).plots.forEach(p => p.mode = 'xy'); window.__sv.setState({ ws }); })()""")
+    pg.wait_for_function("document.querySelector('.investigate .inv-wc').dataset.why === 'wcWhyNotTime'")
+    pg.evaluate("""(() => { const s = window.__sv.state(); const ws = structuredClone(s.ws);
+      ws.tabs.find(t => t.id === ws.activeTab).plots.forEach(p => delete p.mode); window.__sv.setState({ ws }); })()""")
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 38.46, t2: 39.24, active: 1 } })")
+    pg.wait_for_function("document.querySelector('.investigate .inv-wc').dataset.why === ''")
+    pg.click(".investigate .inv-wc")
+    pg.wait_for_function("window.__sv.state().whatChanged && window.__sv.state().whatChanged.a === 38.46")
+    pg.wait_for_selector(".page.investigate .wc-section")                   # the answer on the whole stage
+    assert _why(pg) == "wcWhyShown" and pg.locator(".inv-wc-why").count() == 0
+    pg.click(".wc-back")                                                    # back to the plots, the answer kept beside
+    pg.wait_for_selector(".side.investigate .wc-section")
+    assert pg.locator(".plot").count() >= 1 and S(pg, "s.whatChanged.a") == 38.46 and pg.locator(".wc-back").count() == 0
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 62.5, t2: 63.5 } })")
+    pg.wait_for_function("document.querySelector('.investigate .inv-wc').dataset.why === ''")
+    pg.click(".investigate .inv-wc")
+    pg.wait_for_function("window.__sv.state().whatChanged.a === 62.5 && window.__sv.state().wcEarlier.length === 1")
+    pg.wait_for_selector(".page.investigate .wc-section")                   # a new answer: on the whole stage again
+    pg.locator(".wc-head .wc-close").click()
+    pg.wait_for_function("window.__sv.state().whatChanged === null")
+    assert _why(pg) == "" and pg.locator(".investigate .inv-wc").is_visible()
+
+
+def test_iv2_one_file_of_a_joined_recording(pg):
+    """IV2: two files joined into one recording; What changed? looks at the file the event is in by default - that file's
+    signals only, the line above the list naming it - may look at the whole recording, and may compare with the other
+    file of the same joined recording. The joined recording stays as it is (the choice is local)."""
+    _split_flight(pg)
+    open_files(pg, "flight7_att.csv", "flight7_motors.csv")
+    pg.locator(".sig").filter(has=pg.get_by_text("Roll", exact=True)).first.click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 38.46, t2: 39.24, active: 1 } })")
+    span_action(pg, "What changed?")
+    pg.wait_for_selector(".wc-join", timeout=20000)
+    pg.click(".wc-join-btn")
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'group')", timeout=30000)
+    gid = S(pg, "s.runs.find(r => r.format === 'group').id")
+    att = S(pg, "s.runs.find(r => r.name === 'flight7_att.csv').id")
+    mot = S(pg, "s.runs.find(r => r.name === 'flight7_motors.csv').id")
+    pg.wait_for_function(f"document.querySelector('.wc-header') && document.querySelector('.wc-header').dataset.rec === '{gid}'", timeout=30000)
+    groups = S(pg, f"s.runs.find(r => r.id === '{gid}').group.members")
+    # a new What changed: by default the FILE the event is in
+    pg.locator(".wc-head .wc-close").click()
+    pg.wait_for_function("window.__sv.state().whatChanged === null")
+    pg.click(".investigate .inv-wc")
+    pg.wait_for_function(f"document.querySelector('.wc-header') && document.querySelector('.wc-header').dataset.rec === '{att}'", timeout=30000)
+    opts = pg.locator(".wc-rec option").evaluate_all("os => os.map(o => [o.value, o.dataset.of, o.textContent])")
+    assert [o[0] for o in opts] == [gid, att, mot] and [o[1] for o in opts] == ["", gid, gid]
+    assert "whole recording" in opts[0][2] and "(the event is here)" in opts[1][2]
+    assert pg.get_attribute(".wc-files", "data-files") == att and "flight7_att.csv" in pg.inner_text(".wc-files")
+    pg.wait_for_selector(".wc-chead")
+    _all_open(pg)
+    cols = {"Mode", "Alt", "DesRoll", "Roll", "Pitch"}
+    names = [x.strip() for x in pg.locator(".wc-row .wc-name").all_inner_texts()]
+    assert names and set(names) <= cols and "Wind" not in names                    # that file's signals only
+    n = int(pg.get_attribute(".wc-tally", "data-total"))
+    assert n == S(pg, f"s.runs.find(r => r.id === '{att}').signals.length")
+    assert all(k.startswith(att + "/") or k.startswith(gid + "/") for k in S(pg, "Object.keys(s.changeMarks || {})"))
+    # compare with the other file of the same joined recording
+    assert S(pg, "[...document.querySelectorAll('.wc-cmp option')].map(o => o.value)") == ["", mot]
+    pg.select_option(".wc-cmp", mot)
+    pg.wait_for_selector(".wc-cmpcol")
+    assert pg.get_attribute(".wc-files", "data-files") == f"{att}|{mot}"
+    # the whole recording: every file again
+    pg.select_option(".wc-rec", gid)
+    pg.wait_for_function(f"document.querySelector('.wc-header').dataset.rec === '{gid}'", timeout=30000)
+    assert pg.get_attribute(".wc-files", "data-files") == f"{att}|{mot}" and pg.input_value(".wc-cmp") == ""
+    pg.wait_for_function("document.querySelector('.wc-tally') && document.querySelector('.wc-tally').dataset.total === '13'", timeout=30000)
+    # the links and the groups were not touched
+    assert S(pg, f"s.runs.find(r => r.id === '{gid}').group.members") == groups
