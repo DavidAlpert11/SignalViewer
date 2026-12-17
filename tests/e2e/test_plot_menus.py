@@ -71,3 +71,18 @@ def test_a_heading_is_a_title_not_an_item(pg):
     assert group.get_attribute("role") == "group"
     assert group.locator("[role=menuitem]").first.inner_text().strip() == "Speed − RPM"
     pg.keyboard.press("Escape")
+
+
+def test_a_submenu_after_a_flipped_one_stays_on_screen(pg):
+    """WC (Hebrew walk): a submenu opened after one that had flipped to the other side was measured where it was drawn
+    (flipped), so it flipped back - off the window. Each one now opens where its item leaves room."""
+    pg.set_viewport_size({"width": 1024, "height": 700})
+    open_files(pg, "run_a.csv")
+    set_layout(pg, 3, 1)
+    pg.keyboard.press("1"); sig(pg, "Speed").click()
+    pg.wait_for_selector(".plot .u-over")
+    pg.locator(".plot").first.locator(".plot-more").click()
+    for cmd in ("plot-lines", "plot-this", "plot-lines", "plot-this"):
+        pg.locator(f".menu.ctx button[data-cmd='{cmd}']").hover()
+        pg.wait_for_function("""() => { const s = document.querySelector('.menu.ctx.sub'); if (!s) return false;
+            const r = s.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }""", timeout=3000)
