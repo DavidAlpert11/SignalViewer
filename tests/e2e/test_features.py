@@ -316,7 +316,8 @@ EXAMPLE_MENU = {"servoStep": "a simulation against its requirements", "gncEndToE
                 "canBus": "a CAN bus with its DBC", "sweepTable": "the settings that hold in every scenario",
                 "folderOfFlights": "a folder of recordings, a row each", "smartSweepDemo": "a smart sweep on your PC",
                 "runEnvelope": "an envelope run round after round",
-                "homework": "homework - a second-order step, simulated and measured"}
+                "homework": "homework - a second-order step, simulated and measured",
+                "paramChange": "two runs, one parameter changed - where did they part?"}
 
 
 def open_example(pg, ex):

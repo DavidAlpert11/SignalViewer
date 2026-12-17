@@ -210,3 +210,28 @@ def test_the_needle_is_ranked_and_drawn(pg):
     same = lambda p, q: sum(abs(i - j) for i, j in zip(p, q)) < 6       # noqa: E731
     assert same(got["far"], got["far2"]), got
     assert any(not same(p, got["far"]) for p in got["near"]), got
+
+
+def test_ctrl_k_finds_it(pg):
+    """DS1: no hidden ability - Ctrl+K finds *Where did the two runs part?* by what a user types."""
+    open_files(pg, *FILES)
+    pg.keyboard.press("Control+k"); pg.fill(".palette-input", "where did the runs part"); pg.keyboard.press("Enter")
+    pg.wait_for_selector(".pv-section")
+    _answered(pg)
+    assert _names(pg) == ORDER
+
+
+def test_the_example_and_its_guided_line(pg):
+    """Help ▸ Examples ▸ two runs, one parameter changed: its line asks which signal parted first (What changed's second
+    mode on the two runs), then puts the first on the plots (A, B, A − B)."""
+    from test_features import open_example
+    open_example(pg, "paramChange")
+    pg.wait_for_selector(".demo-guide[data-demo='paramChange'] .demo-next", timeout=30000)
+    pg.click(".demo-guide .demo-next")
+    pg.wait_for_selector(".pv-section")
+    _answered(pg)
+    assert _names(pg) == ORDER
+    tabs = S(pg, "s.ws.tabs.length")
+    pg.click(".demo-guide .demo-next")
+    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 1}", timeout=30000)
+    assert S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots[1].signals[0].sig").startswith("derived/")
