@@ -1,0 +1,154 @@
+/* IV9: the story of a divergence in words - *Where to look first* and *What happened, in order*, one sentence per line
+   of the backend's account (svcore/divergence_story.py: the numbers; the words are made where they live - here from
+   i18n, en + he; the CLI's English in signalviewer/investigation.py says the same facts). An order of events, never a
+   cause. A kind this screen does not know yet is said by its name with its signals - never dropped.
+   Names and numbers are isolated (U+2068 / U+2066 ... U+2069) so a Hebrew sentence keeps them whole. */
+import type { PartedEvent } from "./api";
+import { fmtNum, type Lang, type TKey } from "./i18n";
+
+export type Tr = (k: TKey, p?: Record<string, string | number>) => string;
+type E = PartedEvent & Record<string, unknown>;
+
+/** a signal's name without its unit, isolated */
+export const bare = (n: string) => `\u2068${n.replace(/\s*\[[^\]]*\]\s*$/, "")}\u2069`;
+const iso = (v: string) => `\u2066${v}\u2069`;
+
+/** The words of one line, and how its time is said. */
+export class Story {
+  private tr: Tr; private lang: Lang; private ref: "A" | "B";
+  constructor(tr: Tr, lang: Lang, ref: "A" | "B") { this.tr = tr; this.lang = lang; this.ref = ref; }
+  private n = (v: unknown, d = 4) => iso(typeof v === "number" ? fmtNum(v, this.lang, d) : String(v ?? "–"));
+  private other = (run: unknown) => (run === "A" ? "B" : "A");
+
+  /** names for a sentence: at most `most`, "and N more" */
+  names(list: string[], most = 6): string {
+    const said = list.slice(0, most).map(bare).join(", ");
+    return list.length > most ? this.tr("stMore", { names: said, n: list.length - most }) : said;
+  }
+  /** a line's signals: a vector's components by their group's label */
+  said(e: { vgroups?: unknown; signals: string[] }, list = e.signals, most = 6): string {
+    const groups = (Array.isArray(e.vgroups) ? e.vgroups : []) as { label: string; names: string[] }[];
+    const inside = new Set(groups.flatMap((g) => g.names));
+    const told = [...groups.map((g) => `\u2068${g.label}\u2069`), ...list.filter((x) => !inside.has(x)).map(bare)];
+    const said = told.slice(0, most).join(", ");
+    return told.length > most ? this.tr("stMore", { names: said, n: told.length - most }) : said;
+  }
+
+  /** when: the time, or - uncertain - the range it lies in (within the range looked at: `from` .. `to`) */
+  when(t: number, u?: unknown, from = -Infinity, to = Infinity): string {
+    const un = typeof u === "number" ? u : 0;
+    return un > 0 ? this.tr("stBetween", { a: this.n(Math.max(from, t - un)), b: this.n(Math.min(to, t + un)) }) : this.tr("stAt", { t: this.n(t) });
+  }
+
+  /** what an event comes after (an order, never a cause) */
+  private after(e: E): string {
+    const a = e.after as { kind: string; signals: string[]; dt: number } | undefined;
+    if (!a) return "";
+    const known = ["parted", "outside", "state", "limit", "runaway", "relation", "jump", "singular", "nodata"];
+    const what = known.includes(a.kind) ? this.tr(`stW_${a.kind}` as TKey, { ref: this.ref }) : a.kind;
+    return this.tr("stAfter", { dt: this.n(a.dt, 3), names: this.names(a.signals, 2), what });
+  }
+
+  /** One line of the account as a sentence. */
+  line(ev: PartedEvent): string {
+    const e = ev as E, k = e.kind, sig = e.signals ?? [];
+    const run = (e.run as string) ?? "B", oth = this.other(run);
+    switch (k) {
+      case "parted": {
+        const up = (e.up as boolean[] | undefined) ?? [];
+        let text = sig.length === 1
+          ? this.tr(e.first ? "stPartedFirst" : "stParted", { names: this.said(e), dir: this.tr(up[0] ? "stAAbove" : "stBAbove") })
+          : this.tr(e.first ? "stTogetherFirst" : "stTogether", { names: this.said(e) });
+        const art = (e.artefact as string[] | undefined) ?? [];
+        if (art.length) text += this.tr("stArtefact", { names: this.names(art) });
+        const then = (e.then as { t: number; signals: string[] }[] | undefined) ?? [];
+        if (then.length) {
+          const items = then.slice(0, 4).map((x) => this.tr("stThenItem", { names: this.said(e, x.signals, 3), t: this.n(x.t) })).join(", ");
+          text += this.tr("stThen", { list: items }) + (then.length > 4 ? this.tr("stAndMore", { n: then.length - 4 }) : "");
+        }
+        return text;
+      }
+      case "outside": {
+        const [lo, hi] = (e.refRange as number[]) ?? [NaN, NaN];
+        return this.tr("stOutside", { names: this.said(e), ref: this.ref, value: this.n(e.value), lo: this.n(lo), hi: this.n(hi),
+          extreme: this.n(e.extreme), pct: this.n(Math.round(100 * Number(e.beyond)), 6) })
+          + (typeof e.back === "number" ? this.tr("stBack", { t: this.n(e.back) }) : "") + this.after(e);
+      }
+      case "limit":
+        return this.tr("stLimit", { names: this.names(sig), side: this.tr(e.side === "upper" ? "stUpper" : "stLower"), value: this.n(e.value), run,
+          until: typeof e.until === "number" ? this.tr("stUntil", { t: this.n(e.until) }) : this.tr("stToEnd") }) + this.after(e);
+      case "singular": {
+        const tri = (e.triple as { roll: string; pitch: string; yaw: string } | undefined) ?? { roll: sig[0], pitch: sig[1], yaw: sig[2] };
+        return this.tr("stSingular", { roll: bare(tri.roll), pitch: bare(tri.pitch), yaw: bare(tri.yaw), run, value: this.n(e.value),
+          margin: this.n(e.margin, 3) });
+      }
+      case "nodata":
+        return this.tr("stNodata", { names: this.names(sig), what: this.tr(e.cause === "nan" ? "stNan" : "stNoSamples"), run, oth });
+      case "ends":
+        return this.tr("stEnds", { run, by: this.n(e.by, 3), oth });
+      case "state": {
+        const val = (r: string) => (r === "A" ? (e.textA as string) || this.n(e.a) : (e.textB as string) || this.n(e.b));
+        const say = (v: string) => (/^\u2066/.test(v) ? v : `\u2068${v}\u2069`);
+        let text = this.tr(sig.length === 1 ? "stStateOne" : "stStateMany", { names: this.names(sig, 3), v: say(val(run)), run, oth, w: say(val(oth)) });
+        if (e.first) text += this.tr("stFirstParting");
+        if (typeof e.otherSwitch === "number") {
+          const lag = Number(e.lag);
+          text += this.tr(lag > 0 ? "stOtherLater" : "stOtherEarlier", { oth, t: this.n(e.otherSwitch), lag: this.n(Math.abs(lag), 3) });
+        } else text += this.tr("stOtherNot", { oth });
+        if (typeof e.back === "number") text += this.tr("stSameAgain", { t: this.n(e.back) });
+        const sch = e.scheduledBy as { name: string; levels: { at: number }[] } | undefined;
+        if (sch?.levels?.length) {
+          const at = [...new Set(sch.levels.map((l) => Number(l.at.toPrecision(4))))].sort((p, q) => p - q);
+          text += this.tr("stScheduled", { name: bare(sch.name), levels: at.map((x) => this.n(x)).join(", ") });
+        }
+        return text + this.after(e);
+      }
+      case "relation": {
+        const [lo, hi] = (e.refRange as number[]) ?? [NaN, NaN];
+        const pairs = (e.pairs as string[][] | undefined) ?? [];
+        const also = pairs.slice(1).map((p) => `${bare(p[0])} / ${bare(p[1])}`);
+        return this.tr("stRelation", { a: bare(sig[0]), b: bare(sig[1] ?? ""), run, value: this.n(e.value), ref: this.ref, lo: this.n(lo, 3), hi: this.n(hi, 3) })
+          + (also.length ? this.tr("stAlso", { list: also.slice(0, 3).join(", ") + (also.length > 3 ? this.tr("stAndMore", { n: also.length - 3 }) : "") }) : "")
+          + this.after(e);
+      }
+      case "jump":
+        return this.tr("stJump", { name: bare(sig[0]), run, from: this.n(e.from), to: this.n(e.to), ref: this.ref, step: this.n(e.refMaxStep, 3) })
+          + (sig.length > 1 ? this.tr("stWithIt", { names: this.names(sig.slice(1), 4) }) : "") + this.after(e);
+      case "runaway":
+        return this.tr("stRunaway", { name: bare(sig[0]), d: this.n(e.doubling, 2), run }) + this.after(e);
+      case "cascade":
+        return this.tr("stCascade", { count: this.n(e.count, 6), of: this.n(e.of, 6), w: this.n(e.window, 2) });
+      default:
+        return this.tr("stUnknown", { names: this.names(sig) || "–", kind: k });
+    }
+  }
+
+  /** the folded lines under a singular line: the other two angles' partings and jumps from there */
+  artefacts(ev: PartedEvent): string[] {
+    const xs = ((ev as E).artefacts as { t: number; kind: string; signals: string[] }[] | undefined) ?? [];
+    return xs.map((x) => this.tr(x.kind === "jump" ? "stArtJumped" : "stArtParted", { names: this.names(x.signals), t: this.n(x.t) }));
+  }
+
+  /** *Where to look first*: the first parting; the first thing the other run did that the reference never did. */
+  lookFirst(lf: { parted?: PartedEvent | null; event?: PartedEvent | null } | undefined, from = -Infinity, to = Infinity): string[] {
+    const out: string[] = [];
+    const p = lf?.parted;
+    if (p) out.push(this.tr(p.kind === "state" ? "stLookSwitched" : "stLookParted", { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
+    const e = lf?.event;
+    if (e) {
+      const known = ["outside", "relation", "jump", "limit", "state", "runaway", "nodata", "ends", "singular", "cascade", "parted"];
+      out.push(this.tr("stLookEvent", { run: e.run ?? this.other(this.ref), ref: this.ref,
+        what: known.includes(e.kind) ? this.tr(`stK_${e.kind}` as TKey) : e.kind,
+        names: e.signals?.length ? this.names(e.signals, 3) : "–", at: this.when(e.t, e.tUncertainty, from, to) }));
+    }
+    return out;
+  }
+}
+
+/** The signals a line puts on the plots: a relation's pairs (both signals of each), else its signals; the folded
+ *  partings of a singular line add nothing (its triple is its signals). */
+export function lineSignals(ev: PartedEvent): string[] {
+  const pairs = (ev as E).pairs as string[][] | undefined;
+  const names = pairs?.length ? pairs.flat() : ev.signals ?? [];
+  return [...new Set(names)];
+}

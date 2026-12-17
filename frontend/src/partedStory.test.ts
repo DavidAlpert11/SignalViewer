@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import type { PartedEvent } from "./api";
+import { en } from "./i18n/investigate";
+import { he } from "./i18n/he/investigate";
+import type { TKey } from "./i18n";
+import { lineSignals, Story } from "./partedStory";
+
+/* IV9: the sentences of the account - every kind the backend tells (svcore/divergence_story.py), in both languages, with
+   the same facts as the CLI's English (signalviewer/investigation.py); a kind added later said by its name. */
+
+const fill = (dict: Record<string, string>) => (k: TKey, p?: Record<string, string | number>) => {
+  const s = dict[k];
+  if (s === undefined) throw new Error(`missing ${k}`);
+  return s.replace(/\{(\w+)\}/g, (_, x) => (p && x in p ? String(p[x]) : `{${x}}`));
+};
+const plain = (s: string) => s.replace(/[\u2066\u2068\u2069]/g, "");
+
+const EV: PartedEvent[] = [
+  { t: 8.02, kind: "parted", signals: ["ctrl.elevator [deg]", "nav.q [deg/s]"], up: [false, true], first: true, then: [] },
+  { t: 8.04, kind: "parted", signals: ["nav.pitch [deg]"], up: [true], then: [{ t: 8.06, signals: ["true.pitch [deg]"] }, { t: 8.4, signals: ["nav.speed [m/s]"] }] },
+  { t: 8.02, kind: "relation", signals: ["nav.q [deg/s]", "true.q [deg/s]", "nav.speed [m/s]", "true.speed [m/s]"], run: "B", value: -0.01,
+    refRange: [0, 0], pairs: [["nav.q [deg/s]", "true.q [deg/s]"], ["nav.speed [m/s]", "true.speed [m/s]"]] },
+  { t: 12.32, kind: "outside", signals: ["true.qx", "true.qw"], run: "B", value: -0.0138, refRange: [-0.0137, 0.0025], extreme: -0.2588, beyond: 15.01,
+    back: null, vgroups: [{ label: "true.q (w, x, y, z)", names: ["true.qx", "true.qw"] }], after: { kind: "parted", signals: ["true.qw"], t: 9.04, dt: 3.28 } },
+  { t: 14.34, kind: "state", signals: ["nav.status"], run: "B", a: 0, b: 1, textA: "OK", textB: "DEGRADED", otherSwitch: null, lag: null, back: null },
+  { t: 19.18, kind: "state", signals: ["ctrl.kq"], run: "B", a: 6, b: 4.5, textA: null, textB: null, otherSwitch: 21.72, lag: 2.54, back: 26.3,
+    scheduledBy: { name: "nav.speed [m/s]", levels: [{ from: 6, to: 4.5, at: 26.998 }, { from: 4.5, to: 3, at: 30.002 }] } },
+  { t: 26.46, kind: "singular", signals: ["true.roll [deg]", "true.pitch [deg]", "true.yaw [deg]"], run: "B", value: 87.09, margin: 3,
+    triple: { roll: "true.roll [deg]", pitch: "true.pitch [deg]", yaw: "true.yaw [deg]" },
+    artefacts: [{ t: 26.78, kind: "parted", signals: ["true.roll [deg]", "true.yaw [deg]"] }, { t: 26.78, kind: "jump", signals: ["true.roll [deg]"] }] },
+  { t: 26.78, kind: "jump", signals: ["true.roll [deg]", "true.yaw [deg]"], run: "B", from: -0.27, to: 179.7, refMaxStep: 0.0054 },
+  { t: 33.28, kind: "limit", signals: ["ctrl.elevator [deg]"], run: "B", value: -25, side: "lower", until: null },
+  { t: 33.66, kind: "runaway", signals: ["nav.q [deg/s]"], run: "B", doubling: 0.32 },
+  { t: 34, kind: "nodata", signals: ["gps.alt"], run: "B", cause: "nan" },
+  { t: 35.44, kind: "cascade", signals: ["a", "b", "c"], count: 7, of: 11, window: 0.74 },
+  { t: 37.04, kind: "ends", signals: [], run: "B", by: 2.94 },
+];
+
+describe("every kind as a sentence", () => {
+  for (const [lang, dict] of [["en", en], ["he", he]] as const) {
+    it(`${lang}: no placeholder left, the names and numbers in it`, () => {
+      const st = new Story(fill(dict as Record<string, string>), lang, "A");
+      for (const e of EV) {
+        const s = st.line(e);
+        expect(s, e.kind).not.toMatch(/\{\w+\}/);
+        expect(s.length, e.kind).toBeGreaterThan(10);
+      }
+      expect(st.artefacts(EV[6]).length).toBe(2);
+    });
+  }
+  const st = new Story(fill(en as Record<string, string>), "en", "A");
+  const say = (i: number) => plain(st.line(EV[i]));
+  it("the same facts as the CLI", () => {
+    expect(say(0)).toBe("ctrl.elevator, nav.q parted first, together (their order cannot be told)");
+    expect(say(1)).toBe("nav.pitch parted (A above B); then true.pitch (8.06 s), nav.speed (8.4 s)");
+    expect(say(2)).toContain("nav.q no longer tracks true.q in B: nav.q − true.q = -0.01, where A kept it within 0 … 0 (also nav.speed / true.speed)");
+    expect(say(3)).toBe("true.q (w, x, y, z) left everything A did: -0.0138 (A stayed within -0.0137 … 0.0025); at most -0.2588, 1,501 % of A's range beyond it; 3.28 s after true.qw parted");
+    expect(say(4)).toBe("nav.status is DEGRADED in B from here, where A has OK (A does not take this value then)");
+    expect(say(5)).toBe("ctrl.kq is 4.5 in B from here, where A has 6 (A switches to it at 21.72 s, 2.54 s later); the same again from 26.3 s; it switches when nav.speed crosses 27, 30 in both runs");
+    expect(say(6)).toContain("the angles are singular here in B (true.pitch 87.09°, within 3° of 90)");
+    expect(say(7)).toBe("true.roll jumps in B only: -0.27 → 179.7 in one sample (A's largest step 0.0054) (true.yaw with it)");
+    expect(say(8)).toBe("ctrl.elevator rests on its lower limit -25 in B only (to the end)");
+    expect(say(9)).toBe("nav.q: A − B runs away, doubling every 0.32 s (B moves away)");
+    expect(say(10)).toBe("gps.alt: not a number in B from here, while A has them");
+    expect(say(11)).toBe("7 of 11 signals not yet apart part within 0.74 s: the cascade - what parts after it is a consequence");
+    expect(say(12)).toBe("B ends here, 2.94 s before A");
+  });
+  it("the reference turns the wording", () => {
+    const b = new Story(fill(en as Record<string, string>), "en", "B");
+    expect(plain(b.line({ ...EV[3], run: "A" }))).toMatch(/^true\.q \(w, x, y, z\) left everything B did/);
+  });
+  it("a kind added later is said by its name with its signals - never dropped", () => {
+    expect(plain(st.line({ t: 1, kind: "wobble", signals: ["x [m]", "y"] }))).toBe("x, y: wobble");
+  });
+  it("an uncertain time is the range it lies in, never before the range's start", () => {
+    expect(plain(st.when(3.66, 0.74))).toBe("between 2.92 and 4.4 s");
+    expect(plain(st.when(1, 2, 0))).toBe("between 0 and 3 s");
+    expect(plain(st.when(8.02, 0))).toBe("8.02 s");
+  });
+  it("where to look first: the first parting, and the first thing the other run did that the reference never did", () => {
+    const lf = st.lookFirst({ parted: EV[0], event: EV[2] }).map(plain);
+    expect(lf[0]).toBe("ctrl.elevator, nav.q parted first (8.02 s)");
+    expect(lf[1]).toBe("The first thing B did that A never did: two signals stopped tracking - nav.q, true.q, nav.speed and 1 more (8.02 s)");
+    expect(st.lookFirst(undefined)).toEqual([]);
+  });
+  it("a line's signals for the plots: a relation's pairs, else its signals", () => {
+    expect(lineSignals(EV[2])).toEqual(["nav.q [deg/s]", "true.q [deg/s]", "nav.speed [m/s]", "true.speed [m/s]"]);
+    expect(lineSignals(EV[12])).toEqual([]);
+  });
+});

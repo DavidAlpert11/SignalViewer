@@ -5,7 +5,7 @@
    summary) - local: choosing A and B never changes the links or the groups (owner, 2026-12-17). The heat map asks the
    backend for one column per device pixel it is drawn with (every sample counted there, the max per column). */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, isAborted, latest, type DivergenceResult, type PartedAlign, type PartedRange, type PartedSignal, type RunInfo } from "../api";
+import { api, isAborted, latest, type DivergenceResult, type PartedAlign, type PartedEvent, type PartedRange, type PartedSignal, type RunInfo } from "../api";
 import { activeTab, onTimeAxis, useApp } from "../store";
 import { dictionaries, fmtNum, translate, useT, type Lang, type TKey } from "../i18n";
 import { Icon } from "../icons";
@@ -16,7 +16,8 @@ import { CaseNotice } from "./CaseList";
 import { heatPos, heatRGB, inputsOf, parseRGB, partedRequest, partedSnapshot, partedSummary, rankBlocks, refusalKey, scopeNames, targetOf, wordOf,
   type DivergenceSettings, type PartedScope, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
-import { plotPartedRow, plotPartedTop } from "../compareRuns";
+import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
+import { lineSignals, Story } from "../partedStory";
 import TargetSelect from "./TargetSelect";
 import WcModes from "./WcModes";
 import { usePlace } from "../shell/PanelFrame";
@@ -131,6 +132,10 @@ export default function WhereParted() {
   useEffect(() => () => useApp.setState({ changeMarks: null }), []);
 
   const close = () => useApp.setState({ parted: null, changeMarks: null });
+  const ref = s.reference ?? "A";
+  // IV9: an account line and its tick on the heat map light up together; a table row's heat-map row is outlined
+  const [hot, setHot] = useState<number | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
   const why = "why" in req ? t(req.why) : "";
   const errKey = err ? refusalKey(err) : null;
   const ranked = res?.ranked ?? [];
@@ -159,10 +164,17 @@ export default function WhereParted() {
           <label className="pv-field"><span>{t("pvA")}</span>
             <TargetSelect className="pv-a" targets={targets} value={A?.id ?? ""} label={t("pvA")}
               onChange={(id) => { const x = targets.find((y) => y.id === id); if (x) set({ a: x.runIds, ...(B && !apart(x, B) ? { b: targets.find((y) => apart(y, x))?.runIds ?? s.b } : {}) }); }} /></label>
-          <button className="btn outline sm pv-swap" title={t("pvSwap")} aria-label={t("pvSwap")} onClick={() => set({ a: s.b, b: s.a })}>⇄</button>
+          {/* IV9: Swap keeps the same RUN the reference - its letter turns with it */}
+          <button className="btn outline sm pv-swap" title={t("pvSwap")} aria-label={t("pvSwap")}
+            onClick={() => set({ a: s.b, b: s.a, reference: ref === "A" ? "B" : "A" })}>⇄</button>
           <label className="pv-field"><span>{t("pvB")}</span>
             <TargetSelect className="pv-b" targets={A ? targets.filter((x) => apart(x, A)) : targets} value={B?.id ?? ""} label={t("pvB")}
               onChange={(id) => { const x = targets.find((y) => y.id === id); if (x) set({ b: x.runIds }); }} /></label>
+          <label className="pv-field" title={t("pvRefHint")}><span>{t("pvReference")}</span>
+            <select className="pv-ref" value={ref} onChange={(e) => set({ reference: e.target.value as "A" | "B" })}>
+              <option value="A">{`A · ${A?.label ?? ""}`}</option>
+              <option value="B">{`B · ${B?.label ?? ""}`}</option>
+            </select></label>
         </div>
         <div className="pv-line">
           <label className="pv-field"><span>{t("pvLineUp")}</span>
@@ -227,8 +239,12 @@ export default function WhereParted() {
             {t("pvHeader", { a: `\u2068${A ? targetName(A) : "A"}\u2069`, b: `\u2068${B ? targetName(B) : "B"}\u2069`,
               from: fmtNum(res.range.t0, lang, 6), to: fmtNum(res.range.t1, lang, 6) })}
             {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: fmtNum(res.shift, lang, 4) }) : ""}</p>
-          <div className={`card wc-verdict${n ? " warn" : ""}`}><p className="card-title wc-sum pv-sum">{summaryOf(t, lang, order, res)}</p></div>
+          {/* IV9, the order for a reader who wants the answer in ten seconds: where to look first (the headline), what
+              was changed (the inputs - usually a line), then what happened, in order */}
+          <LookFirst t={t} lang={lang} res={res} order={order} ref_={ref} />
           <Inputs t={t} lang={lang} res={res} />
+          {(res.story?.length ?? 0) > 0 && <StoryBlock t={t} lang={lang} res={res} ref_={ref} hot={hot} setHot={setHot}
+            onLine={(e) => plotPartedLine(lineSignals(e), e.t, res)} />}
         </div>
       )}
       {/* always there: its width is the heat map's columns */}
@@ -238,9 +254,9 @@ export default function WhereParted() {
       </div>
       {res && !why && !err && (
         <div className={`pv-answer${busy ? " stale" : ""}`}>
-          {n > 0 && <Heat t={t} lang={lang} res={res} rows={order} onRow={onRow} cols={cols}
+          {n > 0 && <Heat t={t} lang={lang} res={res} rows={order} onRow={onRow} cols={cols} sel={sel} hot={hot} setHot={setHot}
             onEvent={s.range === "event" ? (at) => set({ event: at }) : null} />}
-          {n > 0 && <Ranking t={t} lang={lang} blocks={blocks} res={res} runs={runs} A={A} B={B} onRow={onRow} />}
+          {n > 0 && <Ranking t={t} lang={lang} blocks={blocks} res={res} runs={runs} A={A} B={B} onRow={onRow} sel={sel} setSel={setSel} />}
           {n > 0 && (
             <div className="occ-actions">
               <button className="btn primary sm pv-plot-top" onClick={() => plotPartedTop(order.slice(0, TOP_N), res)}>
@@ -254,13 +270,68 @@ export default function WhereParted() {
   );
 }
 
-/** The verdict in one sentence: the first that parted, then the order. */
-function summaryOf(t: T, lang: Lang, order: PartedSignal[], res: DivergenceResult): string {
-  if (!order.length) return t("pvSummaryNone", { from: fmtNum(res.range.t0, lang, 6), to: fmtNum(res.range.t1, lang, 6) });
+/** IV9: *Where to look first* - the headline: the first parting and the first thing the other run did that the
+ *  reference never did (the backend's lookFirst); an older answer with no account: the order of the partings in one
+ *  sentence; nothing parted: the runs are the same. */
+function LookFirst({ t, lang, res, order, ref_ }: { t: T; lang: Lang; res: DivergenceResult; order: PartedSignal[]; ref_: "A" | "B" }) {
+  const lines = new Story(t, lang, ref_).lookFirst(res.lookFirst, res.range.t0, res.range.t1);
+  const same = !order.length && !(res.story?.length);
+  return (
+    <div className={`card wc-verdict pv-look${order.length ? " warn" : ""}`} data-same={same ? "1" : "0"}>
+      {same ? <p className="card-title wc-sum pv-sum">{t("stSame", { from: fmtNum(res.range.t0, lang, 6), to: fmtNum(res.range.t1, lang, 6) })}</p>
+        : lines.length ? <>
+          <p className="eyebrow pv-look-title">{t("stLookTitle")}</p>
+          {lines.map((x, i) => <p key={i} className="card-title wc-sum pv-sum pv-look-line">{x}</p>)}
+        </> : order.length > 0 && <p className="card-title wc-sum pv-sum">{summaryOf(t, lang, order)}</p>}
+    </div>
+  );
+}
+
+/** The order of the partings in one sentence (an answer without an account). */
+function summaryOf(t: T, lang: Lang, order: PartedSignal[]): string {
   const [first, ...rest] = order;
   const at = fmtNum(first.t ?? 0, lang, 4);
   if (!rest.length) return t("pvSummaryOne", { first: first.name, t: at });
   return t("pvSummary", { first: first.name, t: at, rest: rest.slice(0, 5).map((x) => x.name).join(" → ") + (rest.length > 5 ? " …" : "") });
+}
+
+/** IV9: *What happened, in order* - the brief account (each line: its time, its sentence), every line on demand; a
+ *  click on a line puts cursor 1 there and plots its signals of A and B (one Undo). A singular line keeps the partings
+ *  it explains folded under it. */
+function StoryBlock({ t, lang, res, ref_, hot, setHot, onLine }: { t: T; lang: Lang; res: DivergenceResult; ref_: "A" | "B";
+  hot: number | null; setHot: (i: number | null) => void; onLine: (e: PartedEvent) => void }) {
+  const [all, setAll] = useState(false);
+  const story = res.story ?? [];
+  const brief = story.filter((e) => e.brief);
+  const shown = all || !brief.length ? story : brief;
+  const st = new Story(t, lang, ref_);
+  return (
+    <div className="pv-story" data-lines={shown.length} data-all={all ? "1" : "0"}>
+      <h4 className="eyebrow">{t("stHappened")}</h4>
+      <p className="hint pv-story-hint">{t("stHappenedHint", { ref: ref_ })}</p>
+      <ol className="pv-story-list">
+        {shown.map((e) => {
+          const i = story.indexOf(e);
+          const arts = e.kind === "singular" ? st.artefacts(e) : [];
+          return (
+            <li key={i} className={`pv-line-ev${hot === i ? " hot" : ""}${e.brief ? "" : " full"}`} data-kind={e.kind} data-t={e.t}
+              onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)}>
+              <button className="linklike pv-ev" title={t("stLineHint")} onClick={() => onLine(e)}>
+                <span className="pv-ev-t num">{st.when(e.t, e.tUncertainty, res.range.t0, res.range.t1)}</span>
+                <span className="pv-ev-text">{st.line(e)}</span>
+              </button>
+              {arts.length > 0 && <details className="pv-arts"><summary>{t("stArtsSummary", { n: arts.length })}</summary><ul>{arts.map((x, k) => <li key={k}>{x}</li>)}</ul></details>}
+            </li>
+          );
+        })}
+      </ol>
+      {(res.storyLeft ?? 0) > 0 && <p className="hint pv-left">{t("stLeft", { n: res.storyLeft! })}</p>}
+      {brief.length > 0 && brief.length < story.length && (
+        <button className="linklike pv-all" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? t("stShowBrief", { n: brief.length }) : t("stShowAll", { n: story.length })}</button>
+      )}
+    </div>
+  );
 }
 
 /** What differs in the inputs, above the ranking: the constants that differ, then the signals only one run has. */
@@ -295,9 +366,10 @@ const DICT = dictionaries.en as Record<string, string>;
 const ltr = (v: string) => `\u2066${v}\u2069`;
 
 /** The ranking: earliest first, ties as one block; a row in one click (A, B and A − B on the plots). */
-function Ranking({ t, lang, blocks, res, runs, A, B, onRow }: { t: T; lang: Lang; blocks: ReturnType<typeof rankBlocks>; res: DivergenceResult;
-  runs: RunInfo[]; A: Target | null; B: Target | null; onRow: (x: PartedSignal) => void }) {
+function Ranking({ t, lang, blocks, res, runs, A, B, onRow, sel, setSel }: { t: T; lang: Lang; blocks: ReturnType<typeof rankBlocks>; res: DivergenceResult;
+  runs: RunInfo[]; A: Target | null; B: Target | null; onRow: (x: PartedSignal) => void; sel: string | null; setSel: (n: string | null) => void }) {
   let k = 0;
+  const st = new Story(t, lang, "A");
   const num = (v: number, d = 4) => fmtNum(v, lang, d);
   const colA = runs.find((r) => r.id === A?.id)?.color || A?.color || "var(--focus)";
   const colB = runs.find((r) => r.id === B?.id)?.color || B?.color || "var(--amber)";
@@ -314,19 +386,26 @@ function Ranking({ t, lang, blocks, res, runs, A, B, onRow }: { t: T; lang: Lang
               const u = x.tUncertainty ?? 0;
               const end = x.atEnd, ev = x.atEvent;
               return (
-                <tr key={x.name} className="pv-row" data-name={x.name} data-t={x.t}>
+                // a click on the row outlines its heat-map row; on the name: A, B and A − B on the plots
+                <tr key={x.name} className={`pv-row${sel === x.name ? " sel" : ""}`} data-name={x.name} data-t={x.t}
+                  onClick={() => setSel(sel === x.name ? null : x.name)}>
                   <td className="num">{k}</td>
                   <td className="pv-sig">
-                    <button className="linklike pv-name" dir="ltr" title={t("pvRowHint")} onClick={() => onRow(x)}>{x.name}</button>
+                    {x.pseudo ? <span className="pv-name pv-pseudo" dir="ltr">{x.name}</span>
+                      : <button className="linklike pv-name" dir="ltr" title={t("pvRowHint")} onClick={(e) => { e.stopPropagation(); onRow(x); }}>{x.name}</button>}
                     <PairSpark x={x} res={res} a={colA} b={colB} />
+                    {(x.pseudo || x.artefact || x.afterCascade) && <span className="hint pv-note">{[x.pseudo ? t("pvNotePseudo") : "",
+                      x.artefact ? t("pvNoteArtefact") : "", x.afterCascade ? t("pvNoteCascade") : ""].filter(Boolean).join("; ")}</span>}
                   </td>
-                  <td className="num pv-when">{u > 0 ? t("pvAbout", { t: ltr(num(x.t ?? 0)), u: ltr(num(u, 2)) }) : <bdi dir="ltr">{num(x.t ?? 0)}</bdi>}</td>
+                  {/* IV9: an uncertain time as the range it lies in */}
+                  <td className="num pv-when">{u > 0 ? st.when(x.t ?? 0, u, res.range.t0, res.range.t1) : <bdi dir="ltr">{num(x.t ?? 0)}</bdi>}</td>
                   <td className="pv-size">
                     <span className={x.up ? "up" : "down"}>{x.up ? "↑" : "↓"} {t(x.up ? "pvUp" : "pvDown")}</span>
                     {end && <span className="muted"> · {t("pvAtEnd", { d: ltr(num(end.d, 3)) })} ({t("pvTimes", { x: ltr(num(Math.min(end.ratio, 1e6), 2)) })})</span>}
                     {ev && <span className="muted"> · {t("pvAtEvent", { d: ltr(num(ev.d, 3)) })}</span>}
                   </td>
-                  <td className="pv-from">{wordOf(t, "pvFrom_", x.thresholdFrom, DICT)}{x.by ? <span className="muted"> · {wordOf(t, "pvBy_", x.by, DICT)}</span> : null}</td>
+                  <td className="pv-from">{wordOf(t, "pvFrom_", x.thresholdFrom, DICT)}{x.by ? <span className="muted"> · {wordOf(t, "pvBy_", x.by, DICT)}</span> : null}
+                    {typeof x.thresholdAt === "number" && <span className="muted pv-thr"> · {t("pvThresholdAt", { v: ltr(num(x.thresholdAt, 3)) })}</span>}</td>
                   <td className="pv-follows">{x.follows ? (x.follows.lag === null
                     ? t("pvFollowsOrder", { name: `\u2068${x.follows.name}\u2069` })
                     : t("pvFollows", { name: `\u2068${x.follows.name}\u2069`, lag: num(x.follows.lag, 2) })) : ""}</td>
@@ -359,9 +438,11 @@ function PairSpark({ x, res, a, b }: { x: PartedSignal; res: DivergenceResult; a
 /** The heat map: a row per ranked signal in the ranking's order, one column per device pixel (the server's max ratio
  *  in each, every sample counted), the colour on the server's log scale - grey under the threshold, the app's
  *  sequential palette from 1 (where a rule fires) up; ▏ where each parted. Time runs left to right in either language. */
-function Heat({ t, lang, res, rows, onRow, onEvent, cols }: { t: T; lang: Lang; res: DivergenceResult; rows: PartedSignal[];
-  onRow: (x: PartedSignal) => void; onEvent: ((at: number) => void) | null; cols: number }) {
+function Heat({ t, lang, res, rows, onRow, onEvent, cols, sel, hot, setHot }: { t: T; lang: Lang; res: DivergenceResult; rows: PartedSignal[];
+  onRow: (x: PartedSignal) => void; onEvent: ((at: number) => void) | null; cols: number; sel: string | null;
+  hot: number | null; setHot: (i: number | null) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [cell, setCell] = useState<{ x: number; y: number; text: string } | null>(null);
   const theme = useApp((s) => s.theme);
   const [legend, setLegend] = useState("");
   const { t0, t1 } = res.range;
@@ -370,7 +451,7 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols }: { t: T; lang: Lang; 
     const id = requestAnimationFrame(() => draw());
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [res, rows, theme, t0, t1]);
+  }, [res, rows, theme, t0, t1, sel]);
   const draw = () => {
     const cv = ref.current;
     if (!cv) return;
@@ -398,6 +479,18 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols }: { t: T; lang: Lang; 
     ctx.fillStyle = ink;
     // the parting: a tick on the row's top third - the heat under it stays readable (a needle's own column)
     rows.forEach((x, r) => { if (x.t !== undefined) ctx.fillRect(Math.round(X(x.t)) - Math.round(dpr), r * rh, Math.max(2, Math.round(2 * dpr)), Math.max(2, Math.round(rh / 3))); });
+    // its uncertainty: a whisker through the tick, over the range the parting lies in
+    rows.forEach((x, r) => {
+      const u = x.tUncertainty ?? 0;
+      if (x.t === undefined || !(u > 0)) return;
+      const y = r * rh + Math.max(1, Math.round(rh / 6)), a = Math.round(X(Math.max(t0, x.t - u))), b = Math.round(X(Math.min(t1, x.t + u)));
+      ctx.fillRect(a, y, Math.max(1, b - a), Math.max(1, Math.round(dpr)));
+      ctx.fillRect(a, r * rh, Math.max(1, Math.round(dpr)), Math.max(2, Math.round(rh / 3)));
+      ctx.fillRect(b - Math.max(1, Math.round(dpr)), r * rh, Math.max(1, Math.round(dpr)), Math.max(2, Math.round(rh / 3)));
+    });
+    // the table row clicked: its heat-map row outlined
+    const si = rows.findIndex((x) => x.name === sel);
+    if (si >= 0) { ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, Math.round(dpr)); ctx.setLineDash([]); ctx.strokeRect(0.5, si * rh + 0.5, C - 1, rh - 1); }
     if (res.range.event !== null && res.range.event !== undefined) {
       ctx.setLineDash([3 * dpr, 3 * dpr]); ctx.strokeStyle = ink; ctx.lineWidth = dpr;
       ctx.beginPath(); ctx.moveTo(X(res.range.event), 0); ctx.lineTo(X(res.range.event), H); ctx.stroke();
@@ -427,7 +520,25 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols }: { t: T; lang: Lang; 
         <canvas ref={ref} className="pv-canvas" data-cols={res.cols} data-rows={rows.length} data-names={rows.map((x) => x.name).join("|")}
           data-t0={t0} data-t1={t1} data-want={cols}
           style={{ height: ROW_H * rows.length, cursor: onEvent ? "crosshair" : "pointer" }}
+          onMouseMove={(e) => {
+            // the cell under the pointer: its time and ratio (the column's largest, every sample counted)
+            const b = e.currentTarget.getBoundingClientRect(), x = rows[Math.floor((e.clientY - b.top) / ROW_H)];
+            const c = Math.min(res.cols - 1, Math.max(0, Math.floor(((e.clientX - b.left) / b.width) * res.cols)));
+            if (!x) { setCell(null); return; }
+            const v = x.heat?.[c], tt = fmtNum(t0 + ((c + 0.5) / res.cols) * (t1 - t0), lang, 5);
+            setCell({ x: e.clientX - b.left, y: e.clientY - b.top, text: v === null || v === undefined ? t("pvCellNone", { name: x.name, t: tt })
+              : t("pvCell", { name: x.name, t: tt, x: fmtNum(v, lang, 3) }) });
+          }}
+          onMouseLeave={() => setCell(null)}
           onClick={(e) => { const p = at(e); if (onEvent) onEvent(+p.tt.toPrecision(8)); else if (rows[p.r]) onRow(rows[p.r]); }} />
+        {cell && <span className="pv-cell" style={{ left: `calc(130px + 6px + ${cell.x}px)`, top: cell.y + 14 }}>{cell.text}</span>}
+        <div />
+        {/* IV9: each brief line of the account as a tick on the time axis - hovering either lights the other */}
+        <div className="pv-evaxis">
+          {(res.story ?? []).map((e, i) => (e.brief && e.t >= t0 && e.t <= t1 ? (
+            <i key={i} className={`pv-evtick${hot === i ? " hot" : ""}`} data-i={i} style={{ left: `${((e.t - t0) / (t1 - t0 || 1)) * 100}%` }}
+              onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)} />) : null))}
+        </div>
         <div />
         <div className="pv-axis num"><span>{fmtNum(t0, lang, 5)}</span><span>{fmtNum(mid, lang, 5)}</span><span>{fmtNum(t1, lang, 5)} s</span></div>
       </div>

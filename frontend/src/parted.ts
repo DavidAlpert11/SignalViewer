@@ -29,6 +29,9 @@ export interface DivergenceSettings {
   scope: PartedScope;
   /** "ignore differences smaller than this share of a signal's range": 0 = off (the default) */
   floor: number;
+  /** IV9: the run that is fine (its account says what the other did that it never did); absent = A. *Swap* keeps the
+   *  same RUN the reference (so the letter turns with it) */
+  reference?: "A" | "B";
 }
 
 /** A run's answer in short (the journal line, the earlier list, IV6's snapshot): the first signals and their times. */
@@ -95,6 +98,7 @@ export function partedRequest(s: DivergenceSettings, names: string[], cols: numb
     ...(s.event !== undefined && s.range === "event" ? { event: s.event } : {}),
     ...(s.scope !== "all" ? { signals: names } : {}),
     floor: Math.max(0, s.floor), cols: Math.max(1, Math.min(4000, Math.round(cols))),
+    ...(s.reference === "B" ? { reference: "B" as const } : {}),
   };
 }
 

@@ -9,7 +9,7 @@ export type StorageInfo = Record<StorageKind, { path: string; bytes: number; lim
 /** The welcome screen's examples (backend routes/fs.py EXAMPLE_SETS). */
 export type ExampleId = "ardupilot" | "bench" | "servoStep" | "simVsFlight" | "gncEndToEnd" | "bridgeInspection" | "ballistics" | "investigate" | "engineMap"
   | "serialLink" | "gpsNmea" | "canBus" | "reportDemo" | "sweepTable" | "sweepAssumptions" | "folderOfFlights" | "smartSweepDemo" | "runEnvelope"
-  | "homework" | "gncSplit" | "paramChange";
+  | "homework" | "gncSplit" | "paramChange" | "navFault";
 /** How an example opens: a study file or a table in Sweeps, a folder summed up, recordings with the example's own layout
  *  (its templates, one per language, come with it); none: recordings with their suggested view. */
 export type ExampleOpen = "study" | "sweep" | "summary" | "layout" | "files";
@@ -1093,6 +1093,8 @@ export interface DivergenceRequest {
   runsA: string[]; runsB: string[]; align?: PartedAlign; state?: string | null; stateAt?: number | null; alignSignal?: string | null;
   range?: PartedRange; t0?: number | null; t1?: number | null; event?: number | null; signals?: string[];
   k?: number; floor?: number; persist?: number; cols?: number; spark?: number;
+  /** IV9: the run that is fine - the account says what the other one did that it never did */
+  reference?: "A" | "B";
 }
 export interface PartedAt { t?: number; d: number; ratio: number }
 export interface PartedSignal {
@@ -1101,7 +1103,14 @@ export interface PartedSignal {
   rate?: number; group?: number; follows?: { name: string; lag: number | null; r: number } | null;
   peak?: PartedAt; atEnd?: PartedAt; atEvent?: PartedAt | null; heat?: (number | null)[];
   sparkA?: { t: number[]; y: (number | null)[] }; sparkB?: { t: number[]; y: (number | null)[] };
+  /** IV9: the threshold crossed at the parting; a consequence of the singular angles; after the cascade; a signal the
+   *  server made (the angle between the runs' attitudes: no ids, `of` its components) */
+  thresholdAt?: number; artefact?: string; afterCascade?: boolean; pseudo?: string; of?: string[];
 }
+/** IV9: one line of the story of a divergence (backend svcore/divergence_story.py; `kind` is an open word - a kind
+ *  added later is said by its name). The fields each kind carries are in that module's docstring. */
+export interface PartedEvent { t: number; kind: string; signals: string[]; brief?: boolean; run?: "A" | "B"; tUncertainty?: number;
+  [field: string]: unknown }
 export interface DivergenceResult {
   runsA: string[]; runsB: string[]; align: PartedAlign; shift: number; alignSignal?: string; state?: { name: string; value: number; text?: string };
   range: { kind: PartedRange; t0: number; t1: number; event: number | null; eventA: number | null };
@@ -1115,6 +1124,12 @@ export interface DivergenceResult {
   /** the constants that differ between the runs, every common name's (whatever `signals` asked) - absent on an older
    *  server: read `skipped` (constantDiffers) instead (parted.ts inputsOf) */
   inputs?: { name: string; a: unknown; b: unknown }[];
+  /** IV9: the reference run, where to look first, the story (every line in time order, each brief or not), and how
+   *  many partings after the cascade have no line of their own */
+  reference?: "A" | "B";
+  lookFirst?: { parted?: PartedEvent | null; event?: PartedEvent | null };
+  story?: PartedEvent[];
+  storyLeft?: number;
 }
 export interface FirstChangeCompare { recording?: string[]; compare?: string[]; align?: CompareAlign; state?: string | null }
 export interface ComparedChange { id?: string; status: "changed" | "same" | "nodata" | "missing"; t?: number; rel?: number; up?: boolean;

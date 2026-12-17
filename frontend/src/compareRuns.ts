@@ -81,3 +81,23 @@ export function plotPartedTop(xs: PartedSignal[], r: DivergenceResult) {
     { id: uid("p"), title: bare(x.name), signals: [lineOf(x.idA, w, shift), newPlotSignal(x.idB, w)] })),
   Math.max(r.range.t0, Math.min(...ts) - h), Math.min(r.range.t1, Math.max(...ts) + h), Math.min(...ts));
 }
+
+/** IV9: a line of the account in one click - its signals of A and B on the plots (a plot each, at most six; a relation's
+ *  pairs both; the angle between the attitudes by its components), around the line's time with cursor 1 on it - one
+ *  Undo. A line with no signal to plot (a run ends) only moves the cursor there. */
+export function plotPartedLine(names: string[], t: number, r: DivergenceResult) {
+  const items = new Map([...r.ranked, ...r.already, ...r.same].map((x) => [x.name, x]));
+  const plain = [...new Set(names.flatMap((n) => { const x = items.get(n); return x?.pseudo ? x.of ?? [] : [n]; }))]
+    .map((n) => items.get(n)).filter((x): x is PartedSignal => !!x && !!x.idA && !!x.idB).slice(0, 6);
+  const L = useApp.getState().lang, shift = r.shift || 0;
+  const h = Math.max((r.range.t1 - r.range.t0) * 0.08, 1e-6);
+  if (!plain.length) {
+    const s = useApp.getState();
+    useApp.setState({ cursor: { ...s.cursor, on: true, dual: false, t1: t, t2: null, active: 1 } });
+    showPlotsBeside();
+    return;
+  }
+  showTab(`${translate(L, "pvTabName")} · ${plain.map((x) => bare(x.name)).slice(0, 2).join(", ")}${plain.length > 2 ? " …" : ""}`, (w) => plain.map((x) => (
+    { id: uid("p"), title: bare(x.name), signals: [lineOf(x.idA, w, shift), newPlotSignal(x.idB, w)] })),
+  Math.max(r.range.t0, t - h), Math.min(r.range.t1, t + h), t);
+}
