@@ -14,6 +14,7 @@ import { drawCondsOn, drawLogMarksOn, drawStatesOn, laneCss, laneRows, type Stat
 import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom } from "./chartUtil";
 import { PRESENTER_LINE, shownScale } from "../presenter";
 import { denseShapes } from "./denseLine";
+import { laneInPlot, laneName } from "../stripRows";
 
 interface Props {
   tab: Tab; plot: Plot; index: number; onLoading: (b: boolean) => void;
@@ -120,8 +121,15 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   const globalStates = useApp((s) => s.ws.globalStates);
   // U3: lanes the tab shows once above its plots are not repeated here (unless this plot asks for them)
   const inBand = plot.ownBand ? [] : tabBandLanes(globalStates, tab);
-  const shared = [...new Set([...(globalStates ?? []), ...(tab.sharedStates ?? [])])]
-    .filter((id) => !plot.signals.some((s) => s.sig === id) && !inBand.includes(id));
+  // WA: a lane inside a plot is the recording of the plot's lines (laneInPlot) - one swapped to B by *Show B instead
+  // of A* draws B's lane itself, the band above keeps the tab's. Drawn id -> the tab's lane (its menu, its tooltip)
+  const laneFrom = new Map<string, string>();
+  for (const id of new Set([...(globalStates ?? []), ...(tab.sharedStates ?? [])])) {
+    const d = laneInPlot(runs, id, sigIds);
+    if (plot.signals.some((s) => s.sig === d) || (d === id && inBand.includes(id)) || laneFrom.has(d)) continue;
+    laneFrom.set(d, id);
+  }
+  const shared = [...laneFrom.keys()];
   const stateIds = [...plot.signals.filter((s) => s.state).map((s) => s.sig), ...shared];
   const stateKey = stateIds.join("|");
   const runsKey = runsDataKey(runs);
@@ -279,7 +287,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     const ownStates = sigs.filter((s) => s.state);
     const onlyStates = ownStates.length > 0 && ownStates.length === sigs.length;
     const stateSigs = [...ownStates, ...shared.filter((id) => runsRef.current.some((r) => r.signals.some((x) => x.id === id)))
-      .map((id) => ({ sig: id, color: "#8B949E", width: 1, scale: 1, offset: 0, state: true, shared: true } as typeof sigs[number] & { shared: boolean }))];
+      .map((id) => ({ sig: id, label: laneName(runsRef.current, id, sigIds), color: "#8B949E", width: 1, scale: 1, offset: 0, state: true, shared: true } as typeof sigs[number] & { shared: boolean }))];
     const laneLayout = (u: uPlot) => laneRows(u, stateSigs.length, onlyStates);
     const drawConds = (u: uPlot) => drawCondsOn(u, condRef.current, changeRef.current);
     const hatch: { p: CanvasPattern | null } = { p: null };       // made once per plot, on the first draw
@@ -616,7 +624,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       const rect = u.over.getBoundingClientRect();
       (e as MouseEvent & { svTime?: number }).svTime = u.posToVal(e.clientX - rect.left, "x");
       const lane = laneAt(e);                          // a lane's own menu: where it is shown (PlotView)
-      if (lane) (e as MouseEvent & { svLane?: string }).svLane = lane.sig;
+      if (lane) (e as MouseEvent & { svLane?: string }).svLane = laneFrom.get(lane.sig) ?? lane.sig;
     };
     u.over.addEventListener("contextmenu", onCtx);
     host.addEventListener("wheel", onWheel, { passive: false });
@@ -634,8 +642,9 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       const s = stateSigs[lane.k];
       const st = useApp.getState();
       const nm = s.label || s.sig.slice(s.sig.indexOf("/") + 1);
-      const scope = (st.ws.globalStates ?? []).includes(s.sig) ? translate(st.lang, "laneTipAll")
-        : (tab.sharedStates ?? []).includes(s.sig) ? translate(st.lang, "laneTipTab") : "";
+      const from = laneFrom.get(s.sig) ?? s.sig;
+      const scope = (st.ws.globalStates ?? []).includes(from) ? translate(st.lang, "laneTipAll")
+        : (tab.sharedStates ?? []).includes(from) ? translate(st.lang, "laneTipTab") : "";
       const m = statesRef.current[s.sig];
       const tv = u.posToVal(e.clientX - u.over.getBoundingClientRect().left, "x");
       let what = "";

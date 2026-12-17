@@ -6,9 +6,9 @@
    signal. Now the picker takes several ticks, a dragged selection and Ctrl+K add all of it, each in one commit (one
    Undo), and a signal that cannot be a row says why in a toast instead of vanishing. */
 import { api, type RunInfo, type SignalInfo } from "./api";
-import { actions, activeTab, signalName, useApp, type StripRow, type Workspace } from "./store";
+import { actions, activeTab, fileMark, sameSignalKey, signalName, useApp, type StripRow, type Workspace } from "./store";
 import { translate, type TKey } from "./i18n";
-import { listRecordings } from "./recordings";
+import { listRecordings, recordingOf, recordingsOf } from "./recordings";
 import { getPrefValue, setPref } from "./prefs";
 
 export type StripKind = "overview" | "tab";
@@ -55,6 +55,28 @@ async function overviewBase(ws: Workspace): Promise<StripRow[]> {
     const ph = (await api.overview(run.id, [])).phaseSignal;
     return ph ? [{ kind: "state", name: ph }] : [];
   } catch { return []; }
+}
+
+/* WA (1.58.0): *Show B instead of A* on ONE plot left the tab's lane in it on A's mode while its lines (and the overview
+   strip, which follows the active plot) were B's - two different "Mode" rows, nothing saying whose. The rule now: a lane
+   drawn inside a plot shows the recording of that plot's lines; the tab's band shows the tab's own lanes; and wherever
+   the lines beside a lane come from more than one recording, the lane's name carries its recording's tag. */
+/** The tab's lane as drawn inside a plot: the same signal (by name, sameSignalKey) of the one recording the plot's
+ *  lines come from; the lane as it is when they come from none or several, or that recording has no such signal. */
+export function laneInPlot(runs: RunInfo[], lane: string, plotSigs: string[]): string {
+  const own = recordingsOf(runs, plotSigs);
+  const from = recordingOf(runs, lane);
+  if (own.length !== 1 || !from || from === own[0]) return lane;
+  const rec = listRecordings(runs).find((r) => r.id === own[0]);
+  const key = sameSignalKey(lane);
+  for (const rid of rec?.runIds ?? []) for (const s of runs.find((r) => r.id === rid)?.signals ?? []) if (sameSignalKey(s.id) === key) return s.id;
+  return lane;
+}
+/** A lane's name: with its recording's tag when the lines beside it (and the lane) come from more than one recording. */
+export function laneName(runs: RunInfo[], lane: string, beside: string[]): string {
+  const name = signalName(runs, lane, false);
+  const tag = fileMark(runs, lane)?.tag;
+  return tag && recordingsOf(runs, [...beside, lane]).length > 1 ? `${name} · ${tag}` : name;
 }
 
 /** The runs whose states the tab strip offers: one per recording (a joined recording, not its files again). */

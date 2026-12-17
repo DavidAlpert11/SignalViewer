@@ -4,10 +4,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
 vi.mock("./api", () => ({ api: { discrete: vi.fn(async (id: string) => ({ discrete: id.endsWith("Gear") })),
   overview: vi.fn(async () => ({ phaseSignal: "Mode" })) } }));
-import { activeTab, useApp } from "./store";
+import { actions, activeTab, useApp } from "./store";
 import { reset, run, sig } from "./test/fixtures";
 import { tabLanes } from "./plotSpec";
-import { COND, addStateRows, rowKind, setOverviewNow, sortPicks, stateChoices } from "./stripRows";
+import { COND, addStateRows, laneInPlot, laneName, rowKind, setOverviewNow, sortPicks, stateChoices } from "./stripRows";
 
 const tab = () => activeTab(useApp.getState().ws);
 
@@ -77,4 +77,30 @@ test("MRp: with the overview strip folded away, an add from Ctrl+K keeps its aut
   expect(useApp.getState().ovHidden).toBe(false);
   useApp.getState().undo();
   expect(useApp.getState().ws.overviewRows).toBeUndefined();                          // one step
+});
+
+test("WA: a lane inside a plot is the recording of its lines; its name carries the tag when recordings mix", () => {
+  const a = run("a", ["Roll"], { tag: "A", color: "#f00" }), b = run("b", ["Roll"], { tag: "B", color: "#00f" });
+  a.signals.push(sig("a", "Mode", { labels: { 0: "MANUAL" } }));
+  b.signals.push(sig("b", "Mode", { labels: { 0: "MANUAL" } }));
+  reset([a, b]);
+  useApp.getState().commit((ws) => {
+    ws.tabs[0].plots = [{ id: "p1", title: "", signals: [{ sig: "a/Roll", color: "#111111", width: 1, scale: 1, offset: 0 }] }, { id: "p2", title: "", signals: [{ sig: "a/Roll", color: "#111111", width: 1, scale: 1, offset: 0 }] }] as never;
+    ws.tabs[0].rows = 2; ws.tabs[0].sharedStates = ["a/Mode"]; return ws;
+  });
+  const runs = useApp.getState().runs;
+  expect(laneInPlot(runs, "a/Mode", ["a/Roll"])).toBe("a/Mode");
+  expect(laneInPlot(runs, "a/Mode", ["b/Roll"])).toBe("b/Mode");
+  expect(laneInPlot(runs, "a/Mode", ["a/Roll", "b/Roll"])).toBe("a/Mode");      // mixed: the tab's, with its tag
+  expect(laneName(runs, "a/Mode", ["a/Roll"])).toBe("Mode");
+  expect(laneName(runs, "a/Mode", ["a/Roll", "b/Roll"])).toBe("Mode · A");
+  // one plot swapped to B (one Undo): the band keeps A's lane (tagged), the swapped plot draws B's itself
+  const before = useApp.getState().past.length;
+  actions.showRecordingInstead(["p2"], "a", "b");
+  expect(useApp.getState().past.length).toBe(before + 1);
+  const [p1, p2] = tab().plots;
+  expect(tabLanes(tab(), p1)).toEqual(["a/Mode"]);
+  expect(tabLanes(tab(), p2)).toEqual(["b/Mode"]);
+  useApp.getState().undo();
+  expect(tabLanes(tab(), tab().plots[1])).toEqual([]);
 });
