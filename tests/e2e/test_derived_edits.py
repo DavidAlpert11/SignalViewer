@@ -154,3 +154,26 @@ def test_the_steps_of_a_made_signal_survive_a_session(pg):
     assert S(pg, "(s.runs.find(r => r.format === 'derived')?.signals || []).filter(x => x.valid).length") == 3
     assert abs(_at(pg, did) - v) < 1e-9 and abs(_at(pg, neg) - vn) < 1e-9
     assert pg.locator(".toast", has_text="could not be recreated").count() == 0
+
+
+def test_deleting_a_made_signal_a_step_names_takes_that_signal_too_and_one_undo_brings_all_back(pg):
+    """IV1 review: absRoll's step names absPitch; deleting absPitch asks, deletes absRoll with it (it could not be read
+    any more), and one Undo brings both back with absRoll's step."""
+    _anc_file(pg.env["data"])
+    open_files(pg, "anc.csv")
+    did = _make(pg, "abs", _id(pg, "anc.csv", "ATT.Roll"), "absRoll")
+    _make(pg, "abs", _id(pg, "anc.csv", "ATT.Pitch"), "absPitch")
+    pg.evaluate("""async (id) => { await fetch('/api/transforms', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ specs: { [id]: { expr: 'x + {absPitch}' } } }) });
+        window.__sv.setState({ panel: 'data', runs: await (await fetch('/api/runs')).json() }); }""", did)
+    v = _at(pg, did)
+    pg.locator(".sig", has_text="absPitch").first.click(button="right")
+    menu_item(pg, "Delete this signal")
+    pg.locator(".dialog .confirm-text", has_text="absRoll").wait_for()
+    pg.locator(".dialog .dialog-foot .btn.primary").click()
+    pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length === 0")
+    _undo_toast(pg)
+    pg.wait_for_function("id => window.__sv.state().runs.find(r => r.format === 'derived')?.signals.find(s => s.id === id)?.transform?.expr === 'x + {absPitch}'",
+                         arg=did)
+    assert S(pg, "window.__sv.state().runs.find(r => r.format === 'derived').signals.filter(x => x.valid).length") == 2
+    assert abs(_at(pg, did) - v) < 1e-9

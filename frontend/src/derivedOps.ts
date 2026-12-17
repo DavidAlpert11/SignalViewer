@@ -14,16 +14,31 @@ const madeSignals = (): Sig[] => useApp.getState().runs.find((r) => r.format ===
 const refresh = async (runs?: RunInfo[]) =>
   useApp.setState({ runs: runs ?? await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
 
-/** The chosen made signals and every one made from them (in the order they were made). */
-function withDependents(ids: string[]): Sig[] {
-  const all = madeSignals();
+/** IV1: the signals a step on `s` names - {Name}: of its own file (on a made signal: another made signal),
+ *  {@<run id>:Name}: of that file (as the backend reads them, app/store.py _ref_id). */
+export function stepReads(s: Sig): string[] {
+  const own = s.id.slice(0, s.id.indexOf("/"));
+  return [...String(s.transform?.expr ?? "").matchAll(/\{([^{}]+)\}/g)].map(([, raw]) => {
+    const tk = raw.trim(), at = tk.indexOf(":");
+    return tk.startsWith("@") && at > 0 ? `${tk.slice(1, at)}/${tk.slice(at + 1)}` : `${own}/${tk}`;
+  });
+}
+
+/** The chosen made signals and every one made from them - by its recipe or (IV1) by a step on it that names one - in
+ *  the order they were made; `stepsOn`: a file's signals whose step names one of them (the signal stays, its step goes). */
+export function dependentsOf(runs: RunInfo[], ids: string[]): { made: Sig[]; stepsOn: Sig[] } {
+  const all = runs.find((r) => r.format === "derived")?.signals ?? [];
   const doomed = new Set(ids.filter((id) => id.startsWith("derived/")));
+  const reads = (d: Sig) => [...(d.sources ?? []), ...stepReads(d)];
   for (let grew = true; grew;) {
     grew = false;
-    for (const d of all) if (!doomed.has(d.id) && d.sources?.some((x) => doomed.has(x))) { doomed.add(d.id); grew = true; }
+    for (const d of all) if (!doomed.has(d.id) && reads(d).some((x) => doomed.has(x))) { doomed.add(d.id); grew = true; }
   }
-  return all.filter((d) => doomed.has(d.id));
+  const stepsOn = runs.filter((r) => r.format !== "derived").flatMap((r) => r.signals)
+    .filter((x) => x.transform && stepReads(x).some((y) => doomed.has(y)));
+  return { made: all.filter((d) => doomed.has(d.id)), stepsOn };
 }
+const withDependents = (ids: string[]): Sig[] => dependentsOf(useApp.getState().runs, ids).made;
 
 /** Every reference to a signal in the workspace, wherever it is kept (plots, X, objects, lanes,
  *  groups...): a walk over the plain data, so a new place that keeps signal ids needs nothing here. */
@@ -51,16 +66,18 @@ export function announceMade(ids: string[]) {
 
 export async function deleteMadeSignals(ids: string[]) {
   const st = useApp.getState();
-  const doomed = withDependents(ids);
+  const { made: doomed, stepsOn } = dependentsOf(st.runs, ids);
   if (!doomed.length) return;
   const extra = doomed.filter((d) => !ids.includes(d.id));
-  if (extra.length && !(await confirmAsk(tr("dsDeleteTitle"),
-    tr("dsDeleteAlso", { n: extra.length, names: extra.slice(0, 6).map((d) => d.name).join(", ") + (extra.length > 6 ? "…" : "") }),
-    tr("dsDeleteN", { n: doomed.length }), true))) return;
+  const names = (xs: Sig[]) => xs.slice(0, 6).map((d) => d.name).join(", ") + (xs.length > 6 ? "…" : "");
+  const ask = [...(extra.length ? [tr("dsDeleteAlso", { n: extra.length, names: names(extra) })] : []),
+    ...(stepsOn.length ? [tr("dsStepsAlso", { n: stepsOn.length, names: names(stepsOn) })] : [])];
+  if (ask.length && !(await confirmAsk(tr("dsDeleteTitle"), ask.join("\n"), tr("dsDeleteN", { n: doomed.length }), true))) return;
   const gone = new Set(doomed.map((d) => d.id));
   useApp.setState((x) => ({ toasts: x.toasts.filter((t) => t.key !== MADE_KEY) }));
   const items = doomed.map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
-  const edits = Object.fromEntries(doomed.filter((s) => s.transform).map((s) => [s.id, s.transform!]));   // IV1: back with them
+  // IV1: back with them - their own steps, and the steps on a file's signals that name them (removed below)
+  const edits = Object.fromEntries([...doomed, ...stepsOn].filter((s) => s.transform).map((s) => [s.id, s.transform!]));
   const wsBefore: Workspace = structuredClone(st.ws);
   st.commit((ws) => {
     for (const t of ws.tabs) {
@@ -75,6 +92,7 @@ export async function deleteMadeSignals(ids: string[]) {
     ws.sigGroups = (ws.sigGroups ?? []).map((g) => ({ ...g, sigs: g.sigs.filter((id) => !gone.has(id)) }));
     return ws;
   });
+  if (stepsOn.length) await api.setTransformSpecs(Object.fromEntries(stepsOn.map((s) => [s.id, null]))).catch(() => {});
   for (const s of [...doomed].reverse()) await api.deleteDerived(s.name).catch(() => {});   // the last made first
   useApp.setState({ listSel: useApp.getState().listSel.filter((id) => !gone.has(id)) });
   await refresh();

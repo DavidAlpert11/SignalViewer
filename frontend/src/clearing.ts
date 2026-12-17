@@ -5,6 +5,7 @@ import { translate } from "./i18n";
 import { clearEverything } from "./files";
 import type { Workspace } from "./store/model";
 import { homeRun } from "./peers";
+import { stepReads } from "./derivedOps";
 import { metaOf, tabRef } from "./reportDoc";
 import { confirmAsk } from "./components/Overlays";
 
@@ -143,7 +144,8 @@ function fileWork(runId: string, parts: FileParts) {
   const doomed = new Set(parts.derived ? all.filter((d) => homeRun(st.runs, d.id) === runId).map((d) => d.id) : []);
   for (let grew = true; grew;) {
     grew = false;
-    for (const d of all) if (!doomed.has(d.id) && d.sources?.some((x) => doomed.has(x))) { doomed.add(d.id); grew = true; }
+    // IV1: made from one of them, or a step on it names one
+    for (const d of all) if (!doomed.has(d.id) && [...(d.sources ?? []), ...stepReads(d)].some((x) => doomed.has(x))) { doomed.add(d.id); grew = true; }
   }
   const edited = parts.edits ? (st.runs.find((r) => r.id === runId)?.signals.filter((s) => s.transform).map((s) => s.id) ?? []) : [];
   const leaves = (id?: string | null) => !!id && (doomed.has(id) || (!!parts.plots && homeRun(st.runs, id) === runId));
