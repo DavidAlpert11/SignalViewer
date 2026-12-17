@@ -35,7 +35,7 @@ version, e.g. `1.58.0`.
 | Linux | `SignalViewer-X.Y.Z-Linux-x64-portable.7z` | any local folder the user can write to; started with `SignalViewer/SignalViewer` | `~/.signalviewer` |
 | macOS (Apple silicon, M1 and later) | `SignalViewer-X.Y.Z-macOS-arm64-portable.7z` | any local folder the user can write to | `~/.signalviewer` |
 | Windows, one file (`build.bat onefile`, built by you) | updated by hand: the app copies the new Setup and says where it is | where you put the `.exe` | `%USERPROFILE%\.signalviewer` |
-| Python package | `pip install signalviewer` | the Python environment | `~/.signalviewer` - the app shows the command `pip install -U signalviewer`; it never runs pip itself |
+| Python package | `pip install signalviewer` | the Python environment | `~/.signalviewer` - no updates folder applies: it looks online (if chosen) and shows the command `pip install -U signalviewer`; it never runs pip itself |
 | From source (`run.py`) | `git clone` | the clone | `~/.signalviewer` - never checks for updates; update it with `git pull` |
 
 - A computer looks only for **its own kind** of file: an installed Windows computer takes only the Setup, a portable
@@ -149,7 +149,7 @@ approval**.
 - **The version** beside the app's name in the top row (e.g. `v1.58.0`) and in the window's title.
 - **Help ▸ About Signal Viewer**: the version, the kind of installation, where it is installed, how it looks for
   updates and when it last checked.
-- **Settings ▸ Updates**: the same, the folder's problem if there is one, and *Check now*.
+- **Settings ▸ Updates**: the same, the folder's problem if there is one, when the next check is, and *Check now*.
 - The log: `~/.signalviewer/logs/update.log` (Windows: `%USERPROFILE%\.signalviewer\logs\update.log`).
 
 ## Online, folder only, offline
@@ -165,7 +165,7 @@ approval**.
   *Never use the network*): the online choice is then greyed out.
 - The check runs in the background and never slows the app: a share that does not answer is given 3 seconds and
   nothing is shown; Settings ▸ Updates says *The folder was not reachable*. After three such failures in a row the app
-  looks only once a week, until the folder answers again.
+  looks only once a week, until the folder answers again (Settings ▸ Updates shows *Next check* and says so).
 
 ## Turning it off - and on again
 

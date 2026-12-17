@@ -12,7 +12,9 @@ import { UpdateChoices } from "./UpdatesSection";
 export default function UpdatesAskDialog() {
   const t = useT();
   const s = useApp((x) => x.upgState);
-  const [mode, setMode] = useState<UpdatesMode>(s?.settings.mode ?? "folder");
+  // a pip install has no folder: online or not at all, and not online unless chosen
+  const pip = s?.kind === "pip";
+  const [mode, setMode] = useState<UpdatesMode>(pip && s?.settings.mode !== "folder+online" ? "off" : s?.settings.mode ?? "folder");
   const known = s?.settings.folder || s?.suggestedFolder || "";
   const [folder, setFolder] = useState(known);
   // the server finds its suggestion in the background: filled in when it arrives, unless the user typed there already
@@ -23,14 +25,14 @@ export default function UpdatesAskDialog() {
   const chosen = () => (typed.current || folder.trim() ? folder.trim() : undefined);
   const onlineOff = useOnlineOff(s);
   const ok = () => { void answerQuestion(mode, chosen()); };
-  const close = () => { void answerQuestion("folder", chosen()); };     // closing = the default
+  const close = () => { void answerQuestion(pip ? "off" : "folder", chosen()); };     // closing = the default
   useEscape(close, true);
   return (
     <div className="scrim" onMouseDown={close}>
       <div className="dialog small upg-ask" role="dialog" aria-label={t("upgAskTitle")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("upgAskTitle")}</h2></div>
         <div className="dialog-pad">
-          <UpdateChoices name="upg-ask-mode" mode={mode} folder={folder} onMode={setMode} onFolder={type} onFolderDone={() => {}} onlineOff={onlineOff} />
+          <UpdateChoices name="upg-ask-mode" mode={mode} folder={folder} onMode={setMode} onFolder={type} onFolderDone={() => {}} onlineOff={onlineOff} pip={pip} />
           <p className="hint">{t("upgAskText")}</p>
         </div>
         <div className="dialog-foot">

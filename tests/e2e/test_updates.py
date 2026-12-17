@@ -518,3 +518,25 @@ def test_check_now_says_latest_and_a_damaged_file_is_said(tmp_path, browser):
         pg.locator(".topbar .app-version").click()                     # opened again: the state read afresh
         assert "not complete" in pg.locator(".dialog.settings .upg-folder-problem").inner_text(timeout=10000)
         assert pg.locator(".upg-notice").count() == 0
+
+
+def test_a_pip_install_shows_only_what_applies_and_the_next_check(tmp_path, browser):
+    """WB2: a pip install has no updates folder - Settings ▸ Updates offers online or not at all, with no folder box,
+    folder problem or package signature; and the section says when the next check is."""
+    folder = _folder(tmp_path)
+    files = {".signalviewer/ui_settings.json": json.dumps({"updatesMode": "folder", "updatesFolder": folder, "updatesAsked": True})}
+    for pg in _start(tmp_path, browser, home_files=files, **_env(folder, SV_UPDATES_KIND="pip",
+                                                                     SV_UPDATES_URL="http://127.0.0.1:9/latest.json")):
+        pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
+        pg.locator(".topbar .app-version").click()
+        sec = pg.locator(".dialog.settings")
+        sec.locator(".upg-pip-hint").wait_for(timeout=10000)
+        assert sec.locator(".upg-folder-input, .upg-folder-pick, .upg-folder-hint, .upg-folder-problem, .upg-signature").count() == 0
+        assert sec.locator(".upg-mode-off input").is_checked()                 # the folder choice is no check for pip
+        sec.locator(".upg-mode-folder-online").click()
+        pg.wait_for_function("fetch('/api/updates/state').then(r => r.json()).then(s => s.settings.mode === 'folder+online')")
+        sec.locator(".upg-check-now").click()
+        sec.locator(".upg-check-result").wait_for(timeout=15000)
+        pg.keyboard.press("Escape")
+        pg.locator(".topbar .app-version").click()
+        assert pg.locator(".dialog.settings .upg-next-check").inner_text(timeout=10000).startswith("Next check:")

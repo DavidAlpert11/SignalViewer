@@ -831,7 +831,8 @@ def state() -> Dict[str, Any]:
             "onlineReason": "offlineForced" if offline_forced() else ("" if online else "offlineOnly"),
             "noUpdates": bool(reason), "noUpdatesReason": reason, "offer": offer, "skipped": _skipped(),
             "message": _message_for_page(), "updating": helper_finishing(), "pending": pending_state(),
-            "lastCheck": _num(last), "signature": "required" if signed_mode() else "none",
+            "lastCheck": _num(last), "failures": _fails(), "failuresWeekly": FAILS_LONG,
+            "nextCheck": next_check() if not reason and st["mode"] != "off" else None, "signature": "required" if signed_mode() else "none",
             "folderProblem": problem if problem in PROBLEMS and _kept_is_current() else None}
 
 
@@ -939,6 +940,20 @@ def _checked_for() -> str:
 def _kept_is_current() -> bool:
     v = prefs.ui_settings().get("updatesLastFor")
     return not isinstance(v, str) or v == _checked_for()        # absent (older files): taken as current
+
+
+def _fails() -> int:
+    """The folder's failed checks in a row (missing / unreachable) for the current choice."""
+    return int(_num(prefs.ui_settings().get("updatesFolderFails")) or 0) if _kept_is_current() else 0
+
+
+def next_check() -> Optional[float]:
+    """When the next automatic check is due (a day after the last, a week after FAILS_LONG failures in a row);
+    None before the first check (it runs at the next start)."""
+    last = _num(prefs.ui_settings().get("updatesLastCheck"))
+    if last is None or not _kept_is_current():
+        return None
+    return last + (EVERY_AFTER_FAILS if _fails() >= FAILS_LONG else EVERY)
 
 
 def _auto_due(now: Optional[float] = None) -> bool:
