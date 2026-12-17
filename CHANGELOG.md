@@ -35,6 +35,10 @@ rebuilding the layout.
   folder beside the files: a file it describes must match its size and checksum, or it is not offered (Settings says
   so) and never run. Looking online too, a folder file of the same version must be GitHub's own. Settings ▸ Updates
   and the docs say plainly whom the folder trusts: whoever can write to it.
+- **Releases can be signed.** A copy that carries Signal Viewer's release key installs an update - online or from the
+  folder - only when the release's `latest.json` is signed with it (`latest.json.sig`, beside it on the release page)
+  and the file is the one it lists; a folder without both files offers nothing, and Settings ▸ Updates says what to
+  copy. Settings ▸ Updates shows *verified by signature* or *not signed*. This is not Windows or macOS code signing.
 - **An interrupted update puts itself right.** If the computer goes off half-way through an update, the next login or
   start finishes it, or puts the version you had back, and says which. On Linux and macOS the two folders swap in one
   step; on Windows a one-time entry at the next login covers the moment between the two folder renames.

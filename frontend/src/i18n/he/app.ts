@@ -379,4 +379,9 @@ export const he: typeof en = {
   upgKind_onefile: "Windows, קובץ אחד (SignalViewer.exe)",
   // SEC (updates review)
   upgFolder_mismatch: "הקובץ החדש בתיקייה הזו אינו הגרסה שפורסמה (הוא לא תואם ל-checksum של השחרור) - הוא לא מוצע. העתיקו אותו שוב מדף השחרור",
+  // SEC2: the release signature
+  upgSigned: "העדכונים מאומתים בחתימה: רק שחרור שנחתם במפתח של Signal Viewer מוצע ומותקן.",
+  upgUnsigned: "העדכונים בעותק הזה אינם חתומים: קובץ נאמן לפי ה-checksum של השחרור ולפי התיקייה שהוא נמצא בה.",
+  upgFolder_unsigned: "העותק הזה מתקין רק שחרורים חתומים, ובתיקייה אין latest.json ו-latest.json.sig תקינים לקובץ החדש - העתיקו את שניהם מדף השחרור לתיקייה, ליד הקובץ",
+  upgFolder_badsig: "latest.json.sig בתיקייה הזו אינו חתימה תקינה של ה-latest.json שלה (או של השחרור הזה) - שום דבר לא מותקן ממנה. העתיקו שוב מדף השחרור את latest.json, את latest.json.sig ואת הקובץ",
 };

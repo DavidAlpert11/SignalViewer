@@ -1083,7 +1083,9 @@ export interface UpdateOffer { version: string; source: "folder" | "online"; fil
   /** UPp / UPl: the app's folder is not writable for this user - the installer then asks Windows for an administrator's
    *  approval at Update now, a portable copy fetches the file for a manual install (the notice says which beforehand);
    *  `adminPath` (kept for older pages) is the folder's copy or the release page */
-  needsAdmin?: boolean; adminPath?: string | null }
+  needsAdmin?: boolean; adminPath?: string | null;
+  /** SEC2: the offer's latest.json carries a valid release signature (only such offers exist in a copy with a key) */
+  signed?: boolean }
 /** UPl: apply for a copy the app cannot replace itself - the fetched local file the notice names (Copy, Open folder) */
 export interface UpdateManual { path: string; folder: string }
 export interface UpdateMessage { ok: boolean; version: string; from: string; kind: InstallKind; message: string; log: string | null; at: number;
@@ -1100,7 +1102,9 @@ export interface UpdatesState { kind: InstallKind; version: string; settings: { 
   noUpdates: boolean; noUpdatesReason: "" | "env" | "source" | "unknown"; offer: UpdateOffer | null; skipped: string | null;
   message: UpdateMessage | null;
   /** manager's addition (2026-12-16): the last real scan (epoch s), and why the folder gave nothing - shown in Settings only */
-  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | "unusable" | "mismatch" | string | null;
+  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | "unusable" | "mismatch" | "unsigned" | "badsig" | string | null;
+  /** SEC2: "required" - this copy carries a release key and installs only signed releases; "none" - checksum only */
+  signature?: "required" | "none";
   /** UPp: an update's helper started this version moments ago and its message comes in a few seconds */
   updating?: boolean;
   pending?: UpdatePending | null }

@@ -82,6 +82,8 @@ describe("the words of a check that found nothing", () => {
     expect(U.folderProblemKey("unreachable")).toBe("upgFolder_unreachable");
     expect(U.folderProblemKey("unusable")).toBe("upgFolder_unusable");
     expect(U.folderProblemKey("mismatch")).toBe("upgFolder_mismatch");
+    expect(U.folderProblemKey("unsigned")).toBe("upgFolder_unsigned");
+    expect(U.folderProblemKey("badsig")).toBe("upgFolder_badsig");
   });
   test("every kind of installation has its words", () => {
     expect(U.kindKey("linux-x64-portable")).toBe("upgKind_linux");
