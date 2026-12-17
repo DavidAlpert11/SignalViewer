@@ -87,3 +87,15 @@ export function runsBehind(runs: RunInfo[], sigIds: string[]): Set<string> {
   sigIds.forEach(walk);
   return out;
 }
+
+/** UAT2: how many decimals a time needs in these files - their finest sample step (0.02 s: 2; 0.001 s: 3), so a
+ *  cursor time reads 230.11, not 230.1081111 (float noise of a drag) */
+export function timeDecimals(runs: RunInfo[]): number {
+  let dt = Infinity;
+  for (const r of runs) {
+    if (r.format === "derived" || r.format === "group" || !(r.samples > 1) || !(r.end > r.start)) continue;
+    dt = Math.min(dt, (r.end - r.start) / (r.samples - 1));
+  }
+  if (!Number.isFinite(dt)) return 3;
+  return Math.min(6, Math.max(0, Math.ceil(-Math.log10(dt) - 1e-9)));
+}
