@@ -75,6 +75,9 @@ function singularTail(k: string, tail: string): string | null {
 
 export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>): string {
   let s = (dictionaries[lang] ?? dictionaries.en)[key] ?? dictionaries.en[key] ?? key;
+  // a menu path in Hebrew reads right to left: its step points left (◂), as the submenus open (WC; "▸" is not
+  // mirrored by the bidi algorithm). Before the {vars}: a signal's or file's own name keeps its characters.
+  if (lang === "he") s = s.replaceAll("▸", "◂");
   if (vars) for (const [k, v] of Object.entries(vars)) {
     if (lang === "en" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\}((?: (?:[a-z]+|/)){1,5})(?![\\w-])`, "g"), (m, tail: string) => singularTail(k, tail) ?? m);
     if (lang === "he" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\} ([\\u05d0-\\u05ea]+)(?![\\u05d0-\\u05ea\\u05f3\\u05f4'"])`, "g"), (m, w: string) => HE_ONE[w] ?? m);

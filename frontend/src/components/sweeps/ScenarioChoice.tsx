@@ -45,7 +45,7 @@ export default function ScenarioChoice({ first }: { first: boolean }) {
       <div className="su-row">{t("scTitle")}
         <div className="seg sc-mode" role="group" aria-label={t("scTitle")}>
           {SCENARIO_MODES.map((m) => <button key={m} data-mode={m} className={mode === m ? "on" : ""} aria-pressed={mode === m}
-            title={t(HINT_KEY[m])} onClick={() => editStudy((x) => setScenarios(x, { mode: m }))}>{t(MODE_KEY[m])}{m === "chosen" ? " ▸" : ""}</button>)}
+            title={t(HINT_KEY[m])} onClick={() => editStudy((x) => setScenarios(x, { mode: m }))}>{t(MODE_KEY[m])}{m === "chosen" ? (lang === "he" ? " ◂" : " ▸") : ""}</button>)}
         </div></div>
       <p className="card-meta sc-hint">{t(HINT_KEY[mode])}</p>
       {mode === "chosen" && finite.map((c) => (

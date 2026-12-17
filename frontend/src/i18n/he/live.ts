@@ -181,7 +181,7 @@ export const he: typeof en = {
   linkTitle: "האזנה לקו (טורי / UDP / TCP)", linkConnHint: "udp:0.0.0.0:5600 (האזנה), tcp:192.168.1.10:4001 (התחברות), tcpin:0.0.0.0:4001 (המתנה לחיבור), או פורט טורי (COM5, /dev/ttyUSB0). שום דבר לא נשלח. הבתים נשמרים לקובץ שנפתח ומתעדכן חי.",
   linkStructure: "ההודעות", linkNone: "בתים - לפענח אחר כך", linkFile: "קובץ מבנה…", linkListen: "האזן",
   linkStats: "התקבלו {kb} kB, {rate} B/s", linkStopBtn: "עצור", linkSaved: "הקו נשמר: {path} - נפתח שוב כמו כל קובץ.",
-  msgMade: "{name}: {n} הודעות → {k} סיגנלים, הקלטה משלה (לא נכללו: {bad} עם checksum שגוי, {unknown} שאינן במבנה).", msgRecTab: "{name}",
+  msgMade: "{name}: {n} הודעות ← {k} סיגנלים, הקלטה משלה (לא נכללו: {bad} עם checksum שגוי, {unknown} שאינן במבנה).", msgRecTab: "{name}",
   msgStructHint: "תארו כל הודעה - או תנו לאפליקציה להציע - והערכים שלה הופכים להקלטה: גרפים, מפה, דוח.",
   msgLoad: "טען…", msgSave: "שמור…", msgNmea: "NMEA 0183", msgMake: "צור את ההקלטה",
   msgForm: "טופס", msgJson: "טקסט (JSON)", msgJsonBad: "JSON לא תקין: {msg}",

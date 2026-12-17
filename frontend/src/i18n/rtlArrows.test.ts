@@ -1,0 +1,18 @@
+// WC (Hebrew walk): a menu path or a conversion in Hebrew reads right to left - its arrow points left
+import { expect, test } from "vitest";
+import { dictionaries, translate } from "./index";
+
+test("a menu path's step points left in Hebrew, right in English; a name given in {vars} keeps its own", () => {
+  expect(translate("en", "upgVersionHint", { v: "1.58.0" })).toContain("Settings ▸ Updates");
+  const he = translate("he", "upgVersionHint", { v: "1.58.0" });
+  expect(he).toContain("הגדרות ◂ עדכונים");
+  expect(he).not.toContain("▸");
+  expect(translate("he", "savedTo", { path: "/a▸b" })).toContain("/a▸b");
+});
+
+test("a conversion between Hebrew words points from the first to the second (no → between Hebrew words)", () => {
+  const he = dictionaries.he as Record<string, string>;
+  const bad = Object.entries(he).filter(([, s]) => /[\u05d0-\u05ea][^A-Za-z0-9{}←]*→\s*[^A-Za-z0-9{]*[\u05d0-\u05ea]/.test(s)).map(([k]) => k);
+  expect(bad).toEqual([]);
+  expect(translate("he", "cmd_vec-toQuat" as never)).toBe("זוויות אוילר ← קווטרניון");
+});

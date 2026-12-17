@@ -140,9 +140,10 @@ export function CasePanel({ before, close, more = [] }: { before?: () => void; c
  *  opened fresh; an unsaved study of yours is asked about first. */
 export function TryIt({ id }: { id: CaseId }) {
   const t = useT();
+  const he = useApp((s) => s.lang === "he");
   const go = async () => {
     if (isUnsaved() && !(await confirmAsk(t("csTryLeaveTitle"), t("csTryLeave", { name: t(`csT_${id}` as TKey) }), t("csTryLeaveOk")))) return;
     try { await openCase(id); } catch (e) { notifyError(e); }
   };
-  return <button className="linklike sw-try" data-try={id} title={t(`csD_${id}` as TKey)} onClick={() => { void go(); }}>{t("csTryIt")} ▸</button>;
+  return <button className="linklike sw-try" data-try={id} title={t(`csD_${id}` as TKey)} onClick={() => { void go(); }}>{t("csTryIt")} {he ? "◂" : "▸"}</button>;
 }
