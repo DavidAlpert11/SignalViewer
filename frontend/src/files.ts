@@ -495,6 +495,11 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
     }
     let derivedFailed = 0;
     if (state.derived?.length) {
+      // IV1: steps the server still holds on made signals of these names (the same work opened again) go first - a
+      // step naming a made signal not made again yet would stop the recipes made from it; the saved ones follow below
+      const held = new Set((await api.listRuns()).find((r) => r.format === "derived")?.signals.filter((x) => x.transform).map((x) => x.name) ?? []);
+      const stale = (state.derived as { name?: string }[]).filter((x) => x.name && held.has(x.name)).map((x) => [`derived/${x.name}`, null]);
+      if (stale.length) await api.setTransformSpecs(Object.fromEntries(stale)).catch(() => {});
       const d = await api.restoreDerived(state.derived);
       derivedFailed = d.failed.length;
       keep.add("derived");

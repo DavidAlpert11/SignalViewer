@@ -118,24 +118,39 @@ def test_steps_on_euler_angles_made_from_a_quaternion(pg):
     assert lines[b[0]].upper() == colour[rb].upper(), (lines, colour)
 
 
+def _make(pg, op, src, name):
+    return pg.evaluate("""async ([op, src, name]) => { const r = await (await fetch('/api/derived', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, sources: [src], params: {}, name }) })).json();
+        const runs = await (await fetch('/api/runs')).json(); window.__sv.setState({ runs }); return r.id; }""", [op, src, name])
+
+
 def test_the_steps_of_a_made_signal_survive_a_session(pg):
-    """Saved in the session's transforms under the derived id (an optional entry); opened again, the steps are there."""
+    """Saved in the session's transforms under the derived id (an optional entry); opened again, the steps are there -
+    also a step naming another made signal, and also when the server still holds an old step of that name that names a
+    signal not made again yet (the same work opened again)."""
     _anc_file(pg.env["data"])
     open_files(pg, "anc.csv")
     roll = _id(pg, "anc.csv", "ATT.Roll")
-    did = pg.evaluate("""async (src) => { const r = await (await fetch('/api/derived', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ op: 'abs', sources: [src], params: {}, name: 'absRoll' }) })).json();
-        const runs = await (await fetch('/api/runs')).json(); window.__sv.setState({ runs }); return r.id; }""", roll)
+    did = _make(pg, "abs", roll, "absRoll")
+    neg = _make(pg, "negate", did, "negAbs")                       # made from it, BEFORE the one its step will name
+    other = _make(pg, "abs", _id(pg, "anc.csv", "ATT.Pitch"), "absPitch")
     _in_place(pg, did, "affine", {"k": 2}, 1)
     _in_place(pg, did, "affine", {"k": 1, "c": 1}, 2)
-    v = _at(pg, did)
+    pg.evaluate("""async (id) => { await fetch('/api/transforms', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ specs: { [id]: { expr: 'x + {absPitch}', scale: 2, offset: 1,
+          steps: [{ scale: 2 }, { offset: 1 }, { expr: 'x + {absPitch}' }] } } }) });
+        window.__sv.setState({ runs: await (await fetch('/api/runs')).json() }); }""", did)
+    v, vn = _at(pg, did), _at(pg, neg)
+    assert abs(v - (2 * (abs(_at(pg, roll)) + _at(pg, other)) + 1)) < 1e-6 and abs(vn + v) < 1e-9
     pg.keyboard.press("Control+s"); save_as(pg, "derived_steps")
     pg.wait_for_selector(".toast:has-text('Saved')")
-    # the made signal deleted on the server (its edit goes with it): the session alone brings both back
-    pg.evaluate("async () => { await fetch('/api/derived/absRoll', { method: 'DELETE' }); window.__sv.setState({ runs: [] }); }")
+    # absPitch deleted on the server: absRoll's step there names a signal that is gone until the session makes it again
+    pg.evaluate("async () => { await fetch('/api/derived/absPitch', { method: 'DELETE' }); window.__sv.setState({ runs: [] }); }")
     pg.keyboard.press("Control+Shift+O")
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .dialog-body .fs-row", has_text="derived_steps.svsession").click(); pg.click(".dialog-foot .btn.primary")
-    pg.wait_for_function("id => (window.__sv.state().runs.flatMap(r => r.signals).find(s => s.id === id)?.transform?.steps || []).length === 2",
+    pg.wait_for_function("id => (window.__sv.state().runs.flatMap(r => r.signals).find(s => s.id === id)?.transform?.steps || []).length === 3",
                          arg=did, timeout=20000)
-    assert abs(_at(pg, did) - v) < 1e-9
+    assert S(pg, "(s.runs.find(r => r.format === 'derived')?.signals || []).filter(x => x.valid).length") == 3
+    assert abs(_at(pg, did) - v) < 1e-9 and abs(_at(pg, neg) - vn) < 1e-9
+    assert pg.locator(".toast", has_text="could not be recreated").count() == 0
