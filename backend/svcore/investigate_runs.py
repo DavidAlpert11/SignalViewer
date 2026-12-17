@@ -152,6 +152,7 @@ class PartedRequest:
     persist: int = 3
     cols: int = 400
     spark: int = 120
+    reference: str = "A"
 
 
 def _names(src: Source, rids: List[str]) -> Dict[str, str]:
@@ -213,6 +214,7 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
     """Where two runs parted - the signals ranked by when A - B left its threshold (candidates, not causes): the answer
     of /api/divergence."""
     from svcore.divergence import divergence
+    from svcore.divergence_story import attitude_angles, story
     if req.align not in ALIGNS:
         raise RequestError(f"Line up: one of {', '.join(ALIGNS)}.")
     if req.range not in RANGES:
@@ -255,17 +257,31 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
             except (KeyError, ValueError):
                 continue
             yield n, (np.asarray(ta, dtype=np.float64) - shift, ya), (tb, yb)
+    if req.reference not in ("A", "B"):
+        raise RequestError("Reference: A or B - the run that is fine.")
     k, floor, persist = max(0.5, req.k), min(max(0.0, req.floor), 1.0), max(1, req.persist)
     cols = min(max(req.cols, 1), 4000)
-    res = divergence(list(pairs()), r0, r1, span0=span0, event=req.event, k=k, floor=floor, persist=persist, cols=cols,
+    got = list(pairs())
+    res = divergence(got, r0, r1, span0=span0, event=req.event, k=k, floor=floor, persist=persist, cols=cols,
                      spark_n=min(max(req.spark, 8), 2000))
+    res["range"] = {"t0": r0, "t1": r1}
+    attitude_angles(got, res)                     # IV9: the angle between the two runs' attitudes, ranked as a signal
+    del res["range"]
     for key in ("ranked", "already", "same"):
         for x in res[key]:
-            x["idA"], x["idB"] = f"{a_names[x['name']]}/{x['name']}", f"{b_names[x['name']]}/{x['name']}"
+            if x.get("pseudo"):
+                x["idA"] = x["idB"] = None
+            else:
+                x["idA"], x["idB"] = f"{a_names[x['name']]}/{x['name']}", f"{b_names[x['name']]}/{x['name']}"
             if "t" in x:
                 x["tA"] = x["t"] + shift
-    return {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined,
-            "inputs": inputs(src, both, a_names, b_names, shift),
+    labels = {n: ((src.signals(a_names[n]) or {}).get(n) or {}, (src.signals(b_names[n]) or {}).get(n) or {}) for n in common}
+    states = {n for n in common if labels[n][0] or labels[n][1] or src.discrete(f"{a_names[n]}/{n}")
+              or src.discrete(f"{b_names[n]}/{n}")}
+    told = story(got, res, r0, r1, reference=req.reference, persist=persist, labels=labels, states=states,
+                 ends={"A": ea - shift, "B": eb})
+    return {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined, "reference": req.reference,
+            **told, "inputs": inputs(src, both, a_names, b_names, shift),
             "range": {"kind": req.range, "t0": r0, "t1": r1, "event": req.event,
                       "eventA": req.event + shift if req.event is not None else None},
             "cols": cols, "settings": {"k": k, "floor": floor, "persist": persist}, **res,

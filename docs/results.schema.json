@@ -85,7 +85,7 @@
     },
     "parted": {
       "type": "object", "description": "where two runs parted: A - B of every signal both have, against a threshold from its own noise or written precision (or --ignore-below); times are B's",
-      "required": ["a", "b", "align", "shift", "range", "inputs", "ranked", "already", "same", "skipped", "nodata", "groups", "chain", "onlyA", "onlyB"],
+      "required": ["a", "b", "align", "shift", "range", "reference", "story", "storyLeft", "inputs", "ranked", "already", "same", "skipped", "nodata", "groups", "chain", "onlyA", "onlyB"],
       "properties": {
         "a": {"$ref": "#/$defs/file"}, "b": {"$ref": "#/$defs/file"},
         "align": {"enum": ["start", "aligned", "state", "auto"]},
@@ -93,6 +93,10 @@
         "range": {"type": "object", "required": ["kind", "t0", "t1"], "properties": {
           "kind": {"enum": ["whole", "span", "event"]}, "t0": {"type": "number"}, "t1": {"type": "number"},
           "event": {"type": ["number", "null"]}, "eventA": {"type": ["number", "null"]}}},
+        "reference": {"enum": ["A", "B"], "description": "the run that is fine: the story's events are what the other one does"},
+        "story": {"type": "array", "description": "what happened, in order: the partings and the events read from the data (svcore/divergence_story.py); an order of events, never a cause",
+          "items": {"$ref": "#/$defs/storyEvent"}},
+        "storyLeft": {"type": "integer", "description": "partings without a line of their own in the story (after the cascade, or beyond the first 10)"},
         "inputs": {"type": "array", "description": "what differs in the inputs: of every name both runs have (whatever --signals asks), the ones constant in both with different values",
           "items": {"type": "object", "required": ["name", "a", "b"], "properties": {"name": {"type": "string"}, "a": {"type": "number"}, "b": {"type": "number"}}}},
         "plot": {"type": "string", "description": "--plot: the picture written"},
@@ -111,6 +115,29 @@
         "onlyA": {"type": "array", "items": {"type": "string"}}, "onlyB": {"type": "array", "items": {"type": "string"}}
       }
     },
+    "storyEvent": {
+      "type": "object", "required": ["t", "kind", "signals"],
+      "description": "one line of the story; more kinds may come - read `kind` and the fields it has",
+      "properties": {
+        "t": {"type": "number", "description": "s, B's time"},
+        "kind": {"type": "string", "description": "parted, outside, limit, singular, nodata, ends, state, runaway, cascade"},
+        "signals": {"type": "array", "items": {"type": "string"}},
+        "run": {"enum": ["A", "B"], "description": "whose event it is"},
+        "tUncertainty": {"type": "number"}, "first": {"type": "boolean", "description": "the first parting"},
+        "up": {"type": "array", "items": {"type": "boolean"}}, "group": {"type": "integer"},
+        "artefact": {"type": "array", "items": {"type": "string"}}, "afterCascade": {"type": "boolean"},
+        "value": {"type": ["number", "null"]}, "refRange": {"type": "array", "items": {"type": "number"}},
+        "side": {"type": "string"}, "duration": {"type": "number"}, "margin": {"type": "number"},
+        "triple": {"type": "object"}, "cause": {"enum": ["nan", "nosamples"]},
+        "by": {"type": "number"}, "end": {"type": "number"}, "otherEnd": {"type": "number"},
+        "a": {"type": ["number", "null"]}, "b": {"type": ["number", "null"]},
+        "textA": {"type": ["string", "null"]}, "textB": {"type": ["string", "null"]}, "was": {"type": ["number", "null"]},
+        "otherSwitch": {"type": ["number", "null"]}, "lag": {"type": ["number", "null"]}, "rank": {"type": "integer"},
+        "doubling": {"type": "number"}, "factor": {"type": "number"},
+        "t1": {"type": "number"}, "count": {"type": "integer"}, "of": {"type": "integer"}, "window": {"type": "number"},
+        "items": {"type": "array", "description": "a merged line: each signal's own numbers, in the order of `signals`"}
+      }
+    },
     "parting": {
       "type": "object", "required": ["name"],
       "description": "one signal (the fields of the app's /api/divergence answer, without the pictures); 'by', 'regime' and 'thresholdFrom' may gain values",
@@ -123,6 +150,8 @@
         "threshold": {"type": "number"}, "thresholdFrom": {"type": "string", "description": "noise, resolution or sensitivity (--ignore-below)"},
         "noise": {"type": "number"}, "group": {"type": "integer", "description": "index into groups: a tie"},
         "follows": {"type": "object", "properties": {"name": {"type": "string"}, "lag": {"type": ["number", "null"]}, "r": {"type": "number"}}},
+        "artefact": {"const": "singular"}, "afterCascade": {"type": "boolean"},
+        "pseudo": {"const": "attitudeAngle", "description": "the angle between the two runs' attitudes (a quaternion both have), `of` its four names"},
         "peak": {"type": "object", "description": "the largest |A - B|: t, d = A - B, ratio = |d| / threshold"},
         "atEnd": {"type": "object"}, "atEvent": {"type": "object"}
       }

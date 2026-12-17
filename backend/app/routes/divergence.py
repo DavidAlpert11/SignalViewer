@@ -31,6 +31,7 @@ Request (DivergenceRequest):
     above its usual for 3 windows in a row, not explained by both runs getting noisier alike and not a slow wander
     (a vibration or a limit cycle in one run, the spread rule).
     cols, spark     the heat map's columns over the range (default 400, at most 4000); the A-over-B picture's points
+    reference       IV9: "A" (default) or "B" - the run that is fine; the story's events are what the other one does
 
 Answer:
     runsA, runsB, align, shift (A's time = B's time + shift), alignSignal (auto), state {name, value, text} (state),
@@ -71,6 +72,15 @@ Answer:
     onlyA, onlyB   names only one side has
     inputs   [{name, a, b}] what differs in the inputs: of EVERY name both have (whatever `signals` asks), the ones
              constant in both with different values (a, b: A's and B's value) - often the parameter that changed
+    reference  the reference run asked
+    story    IV9: what happened, in order - [{t, kind, signals, ...}], the partings (`parted`, a tie one line) and the
+             events read from the data (outside, limit, singular, nodata, ends, state, runaway, cascade); every kind's
+             fields and rules: svcore/divergence_story.py. The partings before the cascade in full (at most 10), none
+             of their own from the cascade on; the events of one kind and run close together are one line (`items`)
+    storyLeft  the partings without a line of their own
+    ranked items may also carry: artefact ("singular": an Euler angle's parting where its triple is singular),
+             afterCascade (true), pseudo ("attitudeAngle": the angle between the two runs' attitudes from a quaternion
+             both have, `of` its four names; idA / idB null - no series of its own)
 """
 from typing import List, Optional
 
@@ -100,6 +110,7 @@ class DivergenceRequest(BaseModel):
     persist: int = 3
     cols: int = 400
     spark: int = 120
+    reference: str = "A"
 
 
 def divergence_of(req: DivergenceRequest) -> dict:
