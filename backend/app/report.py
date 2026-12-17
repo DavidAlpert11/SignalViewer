@@ -1019,10 +1019,16 @@ def _native_bidi() -> bool:
     return _NATIVE_BIDI
 
 
+_ISOLATES = {0x2066: None, 0x2067: None, 0x2068: None, 0x2069: None}
+
+
 def _bidi(text: str, rtl: bool = False) -> str:
-    """`rtl`: the line belongs to a right-to-left paragraph even when it opens with a name in Latin letters."""
+    """`rtl`: the line belongs to a right-to-left paragraph even when it opens with a name in Latin letters. Unicode
+    isolates (the report's names and numbers in a Hebrew sentence, IV9) are for the page and Word: a picture's text
+    lays out without them (python-bidi refuses them; libraqm overprints)."""
     if not text:
         return ""
+    text = text.translate(_ISOLATES)
     if _native_bidi():
         return "\u200f" + text if rtl else text      # a right-to-left mark first: the line's base direction
     try:

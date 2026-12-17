@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from app.reportparts_investigate import look_first, story_at, story_sentence
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -199,114 +200,14 @@ def _follows(x: Dict[str, Any]) -> str:
     return f"{f['name']}, {f['lag']:.3g} s later" if f.get("lag") is not None else f"{f['name']} (the order only)"
 
 
-def _bare(name: str) -> str:
-    return re.sub(r"\s*\[[^\]]*\]\s*$", "", name)
-
-
-def _names_said(names: Sequence[str], most: int = 6) -> str:
-    said = ", ".join(_bare(n) for n in names[:most])
-    return said + (f" and {len(names) - most} more" if len(names) > most else "")
-
-
 def _at(e: Dict[str, Any]) -> str:
-    u = e.get("tUncertainty") or 0
-    return f"about {e['t']:.4g} s" if u > 0 else f"{e['t']:.4g} s"
-
-
-def _said(e: Dict[str, Any], names: Sequence[str], most: int = 6) -> str:
-    """Signals for a sentence: a vector's components by their group's label."""
-    groups = e.get("vgroups") or []
-    inside = {n for g in groups for n in g["names"]}
-    rest = [_bare(n) for n in names if n not in inside]
-    told = [g["label"] for g in groups] + rest
-    said = ", ".join(told[:most])
-    return said + (f" and {len(told) - most} more" if len(told) > most else "")
-
-
-def _after(e: Dict[str, Any], ref: str) -> str:
-    """What an event comes after (an order, never a cause)."""
-    a = e.get("after")
-    if not a:
-        return ""
-    what = {"parted": "parted", "outside": f"left {ref}'s range", "state": "switched", "limit": "came to rest on its limit",
-            "runaway": "ran away", "relation": "stopped tracking", "jump": "jumped", "singular": "became singular",
-            "nodata": "lost its data"}.get(a["kind"], _words(a["kind"]))
-    return f"; {a['dt']:.3g} s after {_names_said(a['signals'], 2)} {what}"
+    return story_at(e, "en")
 
 
 def story_line(e: Dict[str, Any], ref: str) -> str:
-    """One event as a plain sentence (English; the screen and the report make their own from the same numbers)."""
-    k, sig = e["kind"], e["signals"]
-    oth = "B" if e.get("run") == "A" else "A"
-    if k == "parted":
-        word = " first" if e.get("first") else ""
-        if len(sig) == 1:
-            text = f"{_said(e, sig)} parted{word} ({'A above B' if e['up'][0] else 'B above A'})"
-        else:
-            text = f"{_said(e, sig)} parted{word}, together (their order cannot be told)"
-        if e.get("artefact"):
-            text += f" - {_names_said(e['artefact'])}: an artefact of the angles"
-        if e.get("then"):
-            text += "; then " + ", ".join(f"{_said(x, x['signals'], 3)} ({x['t']:.4g} s)" for x in e["then"][:4])
-            text += f" and {len(e['then']) - 4} more" if len(e["then"]) > 4 else ""
-        return text
-    if k == "outside":
-        lo, hi = e["refRange"]
-        back = f", back inside at {e['back']:.4g} s" if e.get("back") is not None else ""
-        return (f"{_said(e, sig)} left everything {ref} did: {e['value']:.4g} ({ref} stayed within {lo:.4g} .. {hi:.4g}); "
-                f"at most {e['extreme']:.4g}, {100 * e['beyond']:.0f} % of {ref}'s range beyond it{back}{_after(e, ref)}")
-    if k == "limit":
-        until = f"until {e['until']:.4g} s" if e.get("until") is not None else "to the end"
-        return (f"{_names_said(sig)} rests on its {e['side']} limit {e['value']:.4g} in {e['run']} only ({until})"
-                f"{_after(e, ref)}")
-    if k == "singular":
-        tr = e["triple"]
-        return (f"{_bare(tr['roll'])}, {_bare(tr['pitch'])}, {_bare(tr['yaw'])}: the angles are singular here in {e['run']} "
-                f"({_bare(tr['pitch'])} {e['value']:.4g} deg, within {e['margin']:g} of 90) - {_bare(tr['roll'])} and "
-                f"{_bare(tr['yaw'])} are not defined; their differences from here on are an artefact"
-                + "".join(f" ({_names_said(x['signals'])} {'jumped' if x['kind'] == 'jump' else 'parted'} at {x['t']:.4g} s: "
-                          "that artefact)" for x in e.get("artefacts") or []))
-    if k == "nodata":
-        what = "not a number" if e.get("cause") == "nan" else "no more samples"
-        return f"{_names_said(sig)}: {what} in {e['run']} from here, while {oth} has them"
-    if k == "ends":
-        return f"{e['run']} ends here, {e['by']:.3g} s before {oth}"
-    if k == "state":
-        val = {"A": e.get("textA") or _num(e.get("a")), "B": e.get("textB") or _num(e.get("b"))}
-        run = e.get("run", "B")
-        o = "A" if run == "B" else "B"
-        text = (f"{_names_said(sig, 3)} {'is' if len(sig) == 1 else 'are'} {val[run]} in {run} from here, where {o} has {val[o]}"
-                + (" - the first parting" if e.get("first") else ""))
-        if e.get("otherSwitch") is not None:
-            lag = e["lag"]
-            text += f" ({o} switches to it at {e['otherSwitch']:.4g} s, {abs(lag):.3g} s {'later' if lag > 0 else 'earlier'})"
-        else:
-            text += f" ({o} does not take this value then)"
-        if e.get("back") is not None:
-            text += f"; the same again from {e['back']:.4g} s"
-        sch = e.get("scheduledBy")
-        if sch:
-            at = sorted({round(lv["at"], 3) for lv in sch["levels"]})
-            text += f"; it switches when {_bare(sch['name'])} crosses {', '.join(f'{x:.4g}' for x in at)} in both runs"
-        return text + _after(e, ref)
-    if k == "relation":
-        a, b = (_bare(n) for n in sig[:2])
-        lo, hi = e["refRange"]
-        also = [f"{_bare(p[0])} / {_bare(p[1])}" for p in (e.get("pairs") or [])[1:]]
-        return (f"{a} no longer tracks {b} in {e['run']}: {a} - {b} = {e['value']:.4g}, where {ref} kept it within "
-                f"{lo:.3g} .. {hi:.3g}" + (f" (also {', '.join(also[:3])}{' and more' if len(also) > 3 else ''})" if also else "")
-                + _after(e, ref))
-    if k == "jump":
-        more = f" ({_names_said(sig[1:], 4)} with it)" if len(sig) > 1 else ""
-        return (f"{_bare(sig[0])} jumps in {e['run']} only: {e['from']:.4g} -> {e['to']:.4g} in one sample ({ref}'s "
-                f"largest step {e['refMaxStep']:.3g}){more}{_after(e, ref)}")
-    if k == "runaway":
-        return (f"{_bare(sig[0])}: A - B runs away, doubling every {e['doubling']:.2g} s ({e['run']} moves away)"
-                f"{_after(e, ref)}")
-    if k == "cascade":
-        return (f"{e['count']} of {e['of']} signals not yet apart part within {e['window']:.2g} s: the cascade - what "
-                f"parts after it is a consequence")
-    return f"{_names_said(sig)}: {_words(k)}"                          # a kind added later: said by its name
+    """One event as a plain sentence: the report part's English (app/reportparts_investigate.py story_sentence - one
+    wording per language for the report and the command line)."""
+    return story_sentence(e, ref, "en")
 
 
 def story_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
@@ -317,13 +218,8 @@ def story_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     ref = inv.get("reference", "A")
     lf = inv.get("lookFirst") or {}
     out = []
-    if lf.get("parted"):
-        p, e2 = lf["parted"], lf.get("event")
-        verb = "switched" if p["kind"] == "state" else "parted"
-        line = f"Where to look first: {_names_said(p['signals'], 3)} {verb} first ({_at(p)})"
-        if e2:
-            what = _words(e2["kind"]) + (f" of {_names_said(e2['signals'], 3)}" if e2.get("signals") else "")
-            line += f"; the first thing {e2.get('run', '')} did that {ref} never did: {what} ({_at(e2)})"
+    line = look_first(lf, ref, "en")
+    if line:
         out.append(line)
     shown = st if full else [e for e in st if e.get("brief")]
     out.append(f"What happened, in order ({ref} is the reference; an order of events, never a cause"

@@ -18,7 +18,7 @@ UNITS = {"position": "m", "velocity": "m/s", "attitude": "deg"}
 S: Dict[str, Dict[str, Any]] = {
     "en": {
         # editing hints: said in the app's preview, never in a delivered file (Part.hint)
-        "hint": {"ref": " - choose another with | ref NAME", "top": " (| top N for more)", "plots": " (| plots N for more plots)",
+        "hint": {"story": " - | story full for all", "ref": " - choose another with | ref NAME", "top": " (| top N for more)", "plots": " (| plots N for more plots)",
                  "why_none": " To ask about a result of your own: [[runs max Speed]] or [[runs max Speed > 30]].",
                  "why_few": " A result of your own can still be asked: [[runs max Speed > 30]].",
                  "runs": "To ask why a result is different in some of the runs: [[runs max {s}]] (or with a rule: [[runs max {s} > 30]])."},
@@ -275,6 +275,41 @@ S: Dict[str, Dict[str, Any]] = {
         "hp_aside": "{n} findings set aside as not a problem (the names file): {list}.",
         "hp_aside1": "1 finding set aside as not a problem (the names file): {list}.",
         # IV7: [[parted]] - where two runs parted; [[changed]] - what changed between two moments (app/reportparts_investigate.py)
+        # IV9: the account of a divergence, one sentence per event - the one wording of both the report and the command
+        # line (app/reportparts_investigate.py story_sentence; signalviewer-cli parted prints the English)
+        "st": {"more": " and {n} more", "about": "about {t} s", "at": "{t} s", "above": "A above B", "below": "B above A",
+               "parted": "{sig} parted{first} ({dir})", "parted_tie": "{sig} parted{first}, together (their order cannot be told)",
+               "first": " first", "first_tie": " first", "artefact": " - {names}: an artefact of the angles", "then": "; then {list}", "then_one": "{sig} ({t} s)",
+               "outside": "{sig} left everything {ref} did: {value} ({ref} stayed within {lo} .. {hi}); at most {extreme}, {pct} % of {ref}'s range beyond it{back}{after}",
+               "back": ", back inside at {t} s",
+               "limit": "{sig} rests on its {side} limit {value} in {run} only ({until}){after}", "side": {"upper": "upper", "lower": "lower"},
+               "until": "until {t} s", "to_end": "to the end",
+               "singular": "{r}, {p}, {y}: the angles are singular here in {run} ({p} {value} deg, within {margin} of 90) - {r} and {y} are not defined; their differences from here on are an artefact{arts}",
+               "art": " ({names} {verb} at {t} s: that artefact)", "art_jumped": "jumped", "art_parted": "parted",
+               "nodata": "{sig}: {what} in {run} from here, while {oth} has them", "nan": "not a number", "nosamples": "no more samples",
+               "ends": "{run} ends here, {by} s before {oth}",
+               "state": "{sig} {is_} {val} in {run} from here, where {o} has {oval}{first}", "is1": "is", "isn": "are",
+               "state_first": " - the first parting", "switch": " ({o} switches to it at {t} s, {lag} s {when})", "later": "later", "earlier": "earlier",
+               "never": " ({o} does not take this value then)", "again": "; the same again from {t} s",
+               "sched": "; it switches when {name} crosses {levels} in both runs",
+               "relation": "{a} no longer tracks {b} in {run}: {a} - {b} = {value}, where {ref} kept it within {lo} .. {hi}{also}{after}",
+               "also": " (also {list}{more})", "also_more": " and more",
+               "jump": "{sig} jumps in {run} only: {frm} -> {to} in one sample ({ref}'s largest step {step}){more}{after}", "with_it": " ({names} with it)",
+               "runaway": "{sig}: A - B runs away, doubling every {d} s ({run} moves away){after}",
+               "cascade": "{n} of {of} signals not yet apart part within {w} s: the cascade - what parts after it is a consequence",
+               "unknown": "{sig}: {kind}",
+               "after": "; {dt} s after {names} {what}",
+               "after_what": {"parted": "parted", "outside": "left {ref}'s range", "state": "switched", "limit": "came to rest on its limit",
+                              "runaway": "ran away", "relation": "stopped tracking", "jump": "jumped", "singular": "became singular", "nodata": "lost its data"},
+               "look_label": "Where to look first", "look": "{names} {verb} first ({at})", "look_parted": "parted", "look_switched": "switched",
+               "look_event": "; the first thing {run} did that {ref} never did: {what} ({at})", "look_of": "{kind} of {names}",
+               "kinds": {}},
+        "pa_story": "**What happened, in order** ({ref} is the reference; the brief account: {n} of {m} lines{hint}):",
+        "pa_story_full": "**What happened, in order** ({ref} is the reference; every line of the account, {m}):",
+        "pa_story_head": ["#", "When", "What happened"], "pa_story_left": "{n} more partings after the cascade - the ranking below has them all.",
+        "pa_note": "Note", "pa_notes": {"attitudeAngle": "the two runs' attitudes compared", "artefact": "an artefact of the angles",
+                                        "afterCascade": "after the cascade - a consequence"},
+        "pa_heat_story": "the account's lines",
         "pa_need": "This part compares two runs: open two recordings (or name them: [[parted A B]]).",
         "pa_no_rec": "No open recording is named like \"{name}\" (open: {list}). Name it by its name or its tag (A, B ...).",
         "pa_same_rec": "Name two different recordings: A and B are both {name}.",
@@ -282,12 +317,14 @@ S: Dict[str, Dict[str, Any]] = {
         "pa_span_event": "A span (from, to) or an event, not both.",
         "pa_bad_align": "align: one of start, aligned, auto [SIGNAL], state SIGNAL.",
         "pa_bad_ignore": "ignore: a share of each signal's range, e.g. ignore 2% (at most 100%).",
+        "pa_bad_reference": "reference: A or B - the run that is fine (the account tells what the other one did).",
+        "pa_bad_story": "story: brief (the default), full (every line of the account) or off.",
         "pa_intro": "**Where {a} (A) and {b} (B) parted** - {how}{shift}; {rng}: {t0} – {t1} s (B's time).",
         "pa_how": {"start": "lined up from each one's start", "aligned": "lined up as the files' times say",
                    "state": "lined up from the start of {state} ({value})", "auto": "lined up by matching {signal}"},
         "pa_shift": ", A moved by {s} s",
         "pa_rng": {"whole": "the whole time both cover", "span": "the span", "event": "up to the event at {e} s"},
-        "pa_caveat": "Earlier is a candidate, not a cause: where they parted shows how a change spread, not what caused it.",
+        "pa_caveat": "An order of events, never a cause: where they parted and what happened show how a change spread, not what caused it - the first parting and the first event are where to look.",
         "pa_inputs": "**What differs in the inputs** (the constants of every signal both runs have):",
         "pa_inputs_head": ["Constant", "A", "B"], "pa_inputs_none": "No constant differs between the runs.",
         "pa_only": "Only in {side}: {n} signals ({list}).",
@@ -300,7 +337,7 @@ S: Dict[str, Dict[str, Any]] = {
         "pa_more": "{n} more parted, later: {list}.",
         "pa_none": "Nothing parted in the range: every signal compared stayed within its threshold.",
         "pa_heat_alt": "Where they parted - heat map",
-        "pa_heat_cap": "The heat map: one row per signal of the table, in its order; the colour is |A − B| against the signal's threshold (log scale: grey under it, warm from 1 = the threshold up), the largest in each column of every sample; the black tick is where it parted, the line through it its uncertainty.",
+        "pa_heat_cap": "The heat map: one row per signal of the table, in its order; the colour is |A − B| against the signal's threshold (log scale: grey under it, warm from 1 = the threshold up), the largest in each column of every sample; the black tick is where it parted, the line through it its uncertainty; the numbers on top are the lines of *What happened* (a signal made here, as the attitudes' angle, has no row).",
         "pa_heat_axis": "time (s, B's time)", "pa_heat_bar": "|A − B| / threshold", "pa_heat_mark": "parted (± uncertainty)",
         "pa_heat_thr": "= threshold", "pa_heat_nodata": "no samples together", "pa_heat_event": "the event",
         "pa_already": "**Already different at the span's start** ({n}): {list}.", "pa_already_one": "{name} (parted at {t} s)",
@@ -334,7 +371,7 @@ S: Dict[str, Dict[str, Any]] = {
         "no_ref": "No object named \"{r}\" (objects: {list}).", "no_base": "No open file named like \"{b}\" (files: {list}).",
     },
     "he": {
-        "hint": {"ref": " - לבחירת אחר | ref שם", "top": " (| top N ליותר)", "plots": " (| plots N ליותר גרפים)",
+        "hint": {"story": " - | story full לכולן", "ref": " - לבחירת אחר | ref שם", "top": " (| top N ליותר)", "plots": " (| plots N ליותר גרפים)",
                  "why_none": " כדי לשאול על תוצאה משלכם: [[runs max Speed]] או [[runs max Speed > 30]].",
                  "why_few": " עדיין אפשר לשאול על תוצאה משלכם: [[runs max Speed > 30]].",
                  "runs": "כדי לשאול למה תוצאה שונה בחלק מהריצות: [[runs max {s}]] (או עם כלל: [[runs max {s} > 30]])."},
@@ -609,6 +646,43 @@ S: Dict[str, Dict[str, Any]] = {
         "str_cap": "כל אחד מ-{n} הקטעים מתחילתו (0 ש'), על כל הדגימות שלו; הארוך ביותר {l} ש'.",
         "hp_aside": "{n} ממצאים הוצאו כלא-בעיה (קובץ השמות): {list}.",
         "hp_aside1": "ממצא אחד הוצא כלא-בעיה (קובץ השמות): {list}.",
+        "st": {"more": " ועוד {n}", "about": "בערך {t} ש'", "at": "{t} ש'", "above": "A מעל B", "below": "B מעל A",
+               "parted": "{sig} נפרד{first} ({dir})", "parted_tie": "{sig} נפרדו{first}, יחד (אי אפשר לקבוע את הסדר ביניהם)",
+               "first": " ראשון", "first_tie": " ראשונים", "artefact": " - {names}: תוצר של הזוויות", "then": "; אחר כך {list}", "then_one": "{sig} ({t} ש')",
+               "outside": "{sig} יצא מכל מה ש-{ref} עשה: {value} ({ref} נשאר בתוך {lo} .. {hi}); לכל היותר {extreme}, {pct} % מהטווח של {ref} מעבר לו{back}{after}",
+               "back": ", חזר פנימה ב-{t} ש'",
+               "limit": "{sig} נח על הגבול ה{side} שלו {value} רק ב-{run} ({until}){after}", "side": {"upper": "עליון", "lower": "תחתון"},
+               "until": "עד {t} ש'", "to_end": "עד הסוף",
+               "singular": "{r}, {p}, {y}: הזוויות סינגולריות כאן ב-{run} ({p} {value} מעלות, בטווח {margin} מ-90) - {r} ו-{y} אינן מוגדרות; ההפרשים שלהן מכאן והלאה הם תוצר{arts}",
+               "art": " ({names} {verb} ב-{t} ש': התוצר הזה)", "art_jumped": "קפצו", "art_parted": "נפרדו",
+               "nodata": "{sig}: {what} ב-{run} מכאן, בעוד של-{oth} יש", "nan": "לא מספר", "nosamples": "אין עוד דגימות",
+               "ends": "{run} מסתיימת כאן, {by} ש' לפני {oth}",
+               "state": "{sig} {is_} {val} ב-{run} מכאן, כשב-{o} {oval}{first}", "is1": "הוא", "isn": "הם",
+               "state_first": " - ההיפרדות הראשונה", "switch": " ({o} עובר לזה ב-{t} ש', {lag} ש' {when})", "later": "אחר כך", "earlier": "לפני כן",
+               "never": " ({o} לא מקבל את הערך הזה אז)", "again": "; שוב אותו דבר מ-{t} ש'",
+               "sched": "; הוא מתחלף כש-{name} חוצה את {levels} בשתי הריצות",
+               "relation": "{a} כבר לא עוקב אחרי {b} ב-{run}: {a} - {b} = {value}, כש-{ref} שמר אותו בתוך {lo} .. {hi}{also}{after}",
+               "also": " (גם {list}{more})", "also_more": " ועוד",
+               "jump": "{sig} קופץ רק ב-{run}: {frm} -> {to} בדגימה אחת (הצעד הגדול ביותר של {ref}: {step}){more}{after}", "with_it": " ({names} איתו)",
+               "runaway": "{sig}: A - B בורח, מוכפל כל {d} ש' ({run} מתרחק){after}",
+               "cascade": "{n} מתוך {of} סיגנלים שעוד לא נפרדו נפרדים בתוך {w} ש': המפל - מה שנפרד אחריו הוא תוצאה",
+               "unknown": "{sig}: {kind}",
+               "after": "; {dt} ש' אחרי ש-{names} {what}",
+               "after_what": {"parted": "נפרד", "outside": "יצא מהטווח של {ref}", "state": "התחלף", "limit": "נח על הגבול שלו",
+                              "runaway": "ברח", "relation": "הפסיק לעקוב", "jump": "קפץ", "singular": "נעשה סינגולרי", "nodata": "איבד את הנתונים שלו"},
+               "after_what_n": {"parted": "נפרדו", "outside": "יצאו מהטווח של {ref}", "state": "התחלפו", "limit": "נחו על הגבול שלהם",
+                                "runaway": "ברחו", "relation": "הפסיקו לעקוב", "jump": "קפצו", "singular": "נעשו סינגולריים", "nodata": "איבדו את הנתונים שלהם"},
+               "look_label": "היכן להסתכל ראשון", "look": "{names} {verb} ראשונים ({at})", "look_parted": "נפרדו", "look_switched": "התחלפו",
+               "look_event": "; הדבר הראשון ש-{run} עשה ש-{ref} אף פעם לא עשה: {what} ({at})", "look_of": "{kind} של {names}",
+               "kinds": {"parted": "היפרדות", "outside": "יציאה מהטווח", "relation": "הפסקת מעקב", "jump": "קפיצה", "limit": "גבול",
+                         "state": "החלפת מצב", "runaway": "בריחה", "nodata": "אובדן נתונים", "ends": "סוף", "singular": "סינגולריות",
+                         "cascade": "מפל"}},
+        "pa_story": "**מה קרה, לפי הסדר** ({ref} היא הייחוס; התיאור המקוצר: {n} מתוך {m} שורות{hint}):",
+        "pa_story_full": "**מה קרה, לפי הסדר** ({ref} היא הייחוס; כל שורות התיאור, {m}):",
+        "pa_story_head": ["#", "מתי", "מה קרה"], "pa_story_left": "עוד {n} היפרדויות אחרי המפל - כולן בדירוג למטה.",
+        "pa_note": "הערה", "pa_notes": {"attitudeAngle": "השוואת הכיוונים במרחב של שתי הריצות", "artefact": "תוצר של הזוויות",
+                                        "afterCascade": "אחרי המפל - תוצאה"},
+        "pa_heat_story": "שורות התיאור",
         "pa_need": "החלק הזה משווה שתי ריצות: פתחו שתי הקלטות (או ציינו אותן: [[parted A B]]).",
         "pa_no_rec": "אין הקלטה פתוחה בשם כמו \"{name}\" (פתוחות: {list}). ציינו אותה בשמה או בתג שלה (A, B ...).",
         "pa_same_rec": "ציינו שתי הקלטות שונות: A ו-B שתיהן {name}.",
@@ -616,12 +690,14 @@ S: Dict[str, Dict[str, Any]] = {
         "pa_span_event": "טווח (from, to) או אירוע, לא שניהם.",
         "pa_bad_align": "align: אחד מ-start, aligned, auto [SIGNAL], state SIGNAL.",
         "pa_bad_ignore": "ignore: חלק מהטווח של כל סיגנל, למשל ignore 2% (עד 100%).",
+        "pa_bad_reference": "reference: A או B - הריצה התקינה (התיאור מספר מה השנייה עשתה).",
+        "pa_bad_story": "story: brief (ברירת המחדל), full (כל שורות התיאור) או off.",
         "pa_intro": "**היכן {a} (A) ו-{b} (B) נפרדו** - {how}{shift}; {rng}: {t0} – {t1} ש' (הזמן של B).",
         "pa_how": {"start": "מיושרות מתחילת כל אחת", "aligned": "מיושרות לפי הזמנים בקבצים",
                    "state": "מיושרות מתחילת {state} ({value})", "auto": "מיושרות לפי התאמת {signal}"},
         "pa_shift": ", A הוזזה ב-{s} ש'",
         "pa_rng": {"whole": "כל הזמן ששתיהן מכסות", "span": "הטווח", "event": "עד האירוע ב-{e} ש'"},
-        "pa_caveat": "מוקדם יותר הוא חשוד, לא סיבה: היכן שהן נפרדו מראה איך שינוי התפשט, לא מה גרם לו.",
+        "pa_caveat": "סדר של אירועים, אף פעם לא סיבה: היכן שהן נפרדו ומה שקרה מראים איך שינוי התפשט, לא מה גרם לו - ההיפרדות הראשונה והאירוע הראשון הם היכן להסתכל.",
         "pa_inputs": "**מה שונה בקלטים** (הקבועים מכל סיגנל שיש בשתי הריצות):",
         "pa_inputs_head": ["קבוע", "A", "B"], "pa_inputs_none": "אף קבוע אינו שונה בין הריצות.",
         "pa_only": "רק ב-{side}: {n} סיגנלים ({list}).",
@@ -634,7 +710,7 @@ S: Dict[str, Dict[str, Any]] = {
         "pa_more": "עוד {n} נפרדו, מאוחר יותר: {list}.",
         "pa_none": "שום דבר לא נפרד בטווח: כל סיגנל שהושווה נשאר בתוך הסף שלו.",
         "pa_heat_alt": "היכן נפרדו - מפת חום",
-        "pa_heat_cap": "מפת החום: שורה לכל סיגנל בטבלה, באותו סדר; הצבע הוא |A − B| ביחס לסף של הסיגנל (סקאלה לוגריתמית: אפור מתחתיו, חם מ-1 = הסף ומעלה), הגדול ביותר בכל עמודה מכל הדגימות; הקו השחור הוא היכן שנפרד, והקו שחוצה אותו - אי הוודאות.",
+        "pa_heat_cap": "מפת החום: שורה לכל סיגנל בטבלה, באותו סדר; הצבע הוא |A − B| ביחס לסף של הסיגנל (סקאלה לוגריתמית: אפור מתחתיו, חם מ-1 = הסף ומעלה), הגדול ביותר בכל עמודה מכל הדגימות; הקו השחור הוא היכן שנפרד, והקו שחוצה אותו - אי הוודאות; המספרים למעלה הם השורות של *מה קרה* (לסיגנל שנעשה כאן, כמו הזווית בין הכיוונים, אין שורה).",
         "pa_heat_axis": "זמן (ש', הזמן של B)", "pa_heat_bar": "|A − B| / סף", "pa_heat_mark": "נפרד (± אי ודאות)",
         "pa_heat_thr": "= הסף", "pa_heat_nodata": "אין דגימות משותפות", "pa_heat_event": "האירוע",
         "pa_already": "**כבר שונים בתחילת הטווח** ({n}): {list}.", "pa_already_one": "{name} (נפרד ב-{t} ש')",
@@ -671,7 +747,7 @@ KNOWN = {"requirements": "top N, table, failures, plots", "stretches": "top N, t
          "states": "min Xs, table", "trajectory": "3d, map, table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all", "coverage": "", "quality": "", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
          "chain": "top N, table, recorded, of NAME; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table | response | imu | scenarios]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]",
-         "parted": "[[parted A B]]; align start | aligned | auto [SIGNAL] | state SIGNAL, from T0, to T1, event T, signals NAME; NAME, ignore X%, top N, table",
+         "parted": "[[parted A B]]; align start | aligned | auto [SIGNAL] | state SIGNAL, from T0, to T1, event T, signals NAME; NAME, ignore X%, reference A | B, story brief | full | off, top N, table",
          "changed": "[[changed FILE]]; from T0, to T1 (both needed), compare OTHER, state SIGNAL, signals NAME; NAME, top N"}
 
 
@@ -884,6 +960,15 @@ def _investigation_option(part: str, o: str, out: Dict) -> bool:
         out["align"] = how
         if m.group(2):
             out["alignName"] = m.group(2).strip().strip('"')
+        return True
+    m = re.fullmatch(r"(reference|story)(?:\s*[= ]\s*(\S+))?", o, re.I)
+    if m and part == "parted":
+        k, v = m.group(1).lower(), (m.group(2) or "").strip().strip('"')
+        ok = ("A", "B") if k == "reference" else ("brief", "full", "off")
+        v = v.upper() if k == "reference" else v.lower()
+        if v not in ok:
+            raise PartError(S["en"]["pa_bad_" + k])
+        out[k] = v
         return True
     m = re.fullmatch(r"ignore(?:\s*[= ]\s*(.*))?", o, re.I)
     if m and part == "parted":

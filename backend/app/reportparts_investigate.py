@@ -111,7 +111,7 @@ def parted_request(store, rids: Sequence[str], arg: str, o: Dict, S_: Dict[str, 
                         range="span" if span else "event" if o.get("event") is not None else "whole",
                         t0=o.get("t0", float("-inf")) if span else None, t1=o.get("t1", float("inf")) if span else None,
                         event=o.get("event"), signals=_signals(store, a, o.get("signals") or []),
-                        floor=float(o.get("ignore") or 0.0), cols=HEAT_COLS)
+                        floor=float(o.get("ignore") or 0.0), cols=HEAT_COLS, reference=o.get("reference", "A"))
     return req, a, b
 
 
@@ -147,6 +147,7 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
     only = [S_["pa_only"].format(side=side, n=len(res[k]), list=_list(res[k], 8)) for side, k in (("A", "onlyA"), ("B", "onlyB")) if res[k]]
     if only:
         p.say(" ".join(only))
+    told = story(p, res, o.get("story", "brief"))
     ranked = res["ranked"]
     top = max(1, int(o.get("top") or PARTED_TOP))
     shown = ranked[:top]
@@ -154,11 +155,15 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
         ties = _ties(res.get("groups") or [])
         m = len(ranked) + len(res["already"]) + len(res["same"])
         p.say(S_["pa_ranked"].format(n=len(ranked), m=m, tie=S_["pa_tie"] if any(x["name"] in ties for x in shown) else ""))
-        p.say(table(S_["pa_head"], [parted_row(x, i, ties, S_) for i, x in enumerate(shown)]))
+        notes = any(_note(x, S_) for x in shown)
+        p.say(table(S_["pa_head"] + ([S_["pa_note"]] if notes else []),
+                    [parted_row(x, i, ties, S_) + ([_note(x, S_)] if notes else []) for i, x in enumerate(shown)]))
         if len(ranked) > len(shown):
             p.say("*%s*" % S_["pa_more"].format(n=len(ranked) - len(shown), list=_list([x["name"] for x in ranked[len(shown):]], 20)))
         if not o.get("table"):
-            png = heat_png(shown, rng["t0"], rng["t1"], p.lang, event=rng.get("event"))
+            drawn = [(i + 1, x) for i, x in enumerate(shown) if x.get("heat")]    # a signal made here (the attitudes' angle) has no row
+            png = heat_png([x for _, x in drawn], rng["t0"], rng["t1"], p.lang, event=rng.get("event"), marks=told,
+                           numbers=[n for n, _ in drawn])
             p.say("![%s](data:image/png;base64,%s)" % (S_["pa_heat_alt"], base64.b64encode(png).decode("ascii")))
             p.say("*%s*" % S_["pa_heat_cap"])
         x = ranked[0]
@@ -176,6 +181,35 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
             "%s (%s)" % (x["name"], S_["pa_skip"].get(x["skip"], x["skip"])) for x in res["skipped"])))
     if res.get("nodata"):
         p.say(S_["pa_nodata"].format(n=len(res["nodata"]), list=_list(res["nodata"], 12)))
+
+
+def story(p: Part, res: Dict, how: str) -> List[Tuple[int, float]]:
+    """IV9: *Where to look first* and *What happened, in order* - the brief account (`story full`: every line; `story
+    off`: none), one sentence per event in the report's language. Returns the lines told, (number, time), for the heat
+    map's marks."""
+    S_, lang = p.S, p.lang
+    st = res.get("story") or []
+    if how == "off" or not st:
+        return []
+    ref = res.get("reference", "A")
+    line = look_first(res.get("lookFirst"), ref, lang, label=False)
+    if line:
+        p.say("**%s:** %s" % (S_["st"]["look_label"], line))
+    shown = st if how == "full" else [e for e in st if e.get("brief")]
+    p.say(S_["pa_story_full"].format(ref=ref, m=len(st)) if how == "full" else
+          S_["pa_story"].format(ref=ref, n=len(shown), m=len(st), hint=p.hint("story") if len(shown) < len(st) else ""))
+    p.say(table(S_["pa_story_head"], [["%d" % (k + 1), story_at(e, lang), story_sentence(e, ref, lang)] for k, e in enumerate(shown)]))
+    if res.get("storyLeft"):
+        p.say("*%s*" % S_["pa_story_left"].format(n=res["storyLeft"]))
+    return [(k + 1, float(e["t"])) for k, e in enumerate(shown)]
+
+
+def _note(x: Dict, S_: Dict[str, Any]) -> str:
+    """What a ranked signal is beside a parting: the attitudes' angle (a signal made here), an artefact of the angles,
+    a consequence after the cascade."""
+    N = S_["pa_notes"]
+    return "; ".join(N[k] for k, on in (("attitudeAngle", x.get("pseudo") == "attitudeAngle"), ("artefact", bool(x.get("artefact"))),
+                                         ("afterCascade", bool(x.get("afterCascade")))) if on)
 
 
 def _state_value(state: Optional[Dict]) -> str:
@@ -225,7 +259,16 @@ def parted_row(x: Dict, i: int, ties: Dict[str, str], S_: Dict[str, Any]) -> Lis
     rank = "%d" % (i + 1) + (" (%s)" % ties[x["name"]] if x["name"] in ties else "")
     return [rank, x["name"], _when(x, S_), S_["pa_at"].format(d=fmt(pk.get("d")), t=tsec(pk.get("t"))),
             S_["pa_up"] if x.get("up") else S_["pa_down"],
-            S_["pa_thr"].format(v=fmt(x.get("threshold")), by=S_["pa_by"].get(x.get("thresholdFrom"), x.get("thresholdFrom") or "")), fol]
+            _threshold(x, S_), fol]
+
+
+def _threshold(x: Dict, S_: Dict[str, Any]) -> str:
+    """The threshold crossed at the parting (`thresholdAt`; a noise that grows has a threshold that grows) and what set
+    it; "—" for a signal made here (the attitudes' angle has none)."""
+    v = x.get("thresholdAt", x.get("threshold"))
+    if v is None:
+        return "—"
+    return S_["pa_thr"].format(v=fmt(v), by=S_["pa_by"].get(x.get("thresholdFrom"), x.get("thresholdFrom") or ""))
 
 
 # ------------------------------------------------------------------ the heat map, as a picture
@@ -238,13 +281,39 @@ def heat_matrix(rows: Sequence[Dict]) -> np.ndarray:
     return np.array([[np.nan if v is None else float(v) for v in x["heat"]] for x in rows], dtype=np.float64).reshape(len(rows), -1)
 
 
-def heat_png(rows: Sequence[Dict], t0: float, t1: float, lang: str = "en", event: Optional[float] = None) -> bytes:
+MARK_PX_PER_CHAR = 8.5     # a digit at font size 7 at the picture's 150 dpi, in pixels (with a little room)
+
+
+def _mark_labels(marks: Sequence[Tuple[int, float]], t0: float, t1: float) -> List[Tuple[float, str]]:
+    """The account's lines on the time axis: one tick per moment; lines whose numbers would touch share one tick
+    ("3-5", or "3,5"), so the numbers never overprint, however many lines the full account has."""
+    px = HEAT_WIDTH * HEAT_DPI * 0.7 / max(t1 - t0, 1e-12)            # the plot area's pixels a second
+
+    def said(ns: List[int]) -> str:
+        ns = sorted(ns)
+        return "%d-%d" % (ns[0], ns[-1]) if len(ns) > 2 and ns[-1] - ns[0] == len(ns) - 1 else ",".join(str(n) for n in ns)
+    out: List[Tuple[float, List[int]]] = []
+    for n, t in sorted(marks, key=lambda m: m[1]):
+        if not t0 <= t <= t1:
+            continue
+        if out:
+            room = (len(said(out[-1][1])) + len(str(n))) / 2 * MARK_PX_PER_CHAR + 6
+            if (t - out[-1][0]) * px < room:
+                out[-1][1].append(n)
+                continue
+        out.append((t, [n]))
+    return [(t, said(ns)) for t, ns in out]
+
+
+def heat_png(rows: Sequence[Dict], t0: float, t1: float, lang: str = "en", event: Optional[float] = None,
+             marks: Sequence[Tuple[int, float]] = (), numbers: Optional[Sequence[int]] = None) -> bytes:
     """The heat map: one row per ranked signal in the ranking's order, colour = |A - B| / threshold on the
     analysis' log scale (white below a tenth of it, a cool grey up to it, warm above it: 1 = the threshold, where
     the colour turns), the parting time marked with its uncertainty, a legend. Every column is a pixel or more wide:
     no column - so no sample - is lost. Time runs left to right in either language."""
     from matplotlib.colors import LinearSegmentedColormap, Normalize
     from matplotlib.lines import Line2D
+    from matplotlib.transforms import ScaledTranslation
 
     from app.report import FIG_THEME, _bidi, _pyplot, figure_bytes
     from app.reportparts_base import S
@@ -274,8 +343,15 @@ def heat_png(rows: Sequence[Dict], t0: float, t1: float, lang: str = "en", event
         ax.plot([t, t], [i + 0.08, i + 0.92], color="#1f2a36", linewidth=2.0)
     if event is not None and t0 <= event <= t1:
         ax.axvline(event, color="#1f2a36", linestyle="--", linewidth=1.0)
+    told = _mark_labels(marks, t0, t1)
+    if told:                                                          # IV9: the account's lines, by their numbers, on top
+        top = ax.secondary_xaxis("top")
+        top.set_xticks([t for t, _ in told])
+        top.set_xticklabels([lab for _, lab in told], fontsize=7, color=th["fg"])
+        top.tick_params(axis="x", length=4, colors=th["fg"], pad=1)
+        top.set_xlabel(words("pa_heat_story"), fontsize=7, color=th["axis"], labelpad=2)
     ax.set_yticks([i + 0.5 for i in range(n)])
-    ax.set_yticklabels(["%d. %s" % (i + 1, x["name"]) for i, x in enumerate(rows)], fontsize=8, color=th["fg"])
+    ax.set_yticklabels(["%d. %s" % (numbers[i] if numbers else i + 1, x["name"]) for i, x in enumerate(rows)], fontsize=8, color=th["fg"])
     ax.set_ylim(n, 0)
     ax.set_xlim(t0, t1)
     ax.set_xlabel(words("pa_heat_axis"), fontsize=8, color=th["axis"])
@@ -288,12 +364,13 @@ def heat_png(rows: Sequence[Dict], t0: float, t1: float, lang: str = "en", event
     bar.set_ticklabels(["0.1", _bidi("1 " + W["pa_heat_thr"]), "10", "100", "≥1000"])
     bar.ax.tick_params(labelsize=7, colors=th["axis"])
     bar.set_label(words("pa_heat_bar"), fontsize=8, color=th["axis"])
-    marks = [Line2D([0], [0], color="#1f2a36", linewidth=2.0, marker="|", markersize=8, linestyle="none", label=words("pa_heat_mark")),
-             Line2D([0], [0], color="#e9ecef", linewidth=6, label=words("pa_heat_nodata"))]
+    keys = [Line2D([0], [0], color="#1f2a36", linewidth=2.0, marker="|", markersize=8, linestyle="none", label=words("pa_heat_mark")),
+            Line2D([0], [0], color="#e9ecef", linewidth=6, label=words("pa_heat_nodata"))]
     if event is not None:
-        marks.append(Line2D([0], [0], color="#1f2a36", linestyle="--", linewidth=1.0, label=words("pa_heat_event")))
-    ax.legend(handles=marks, loc="lower left", bbox_to_anchor=(0.0, 1.01), ncol=len(marks), fontsize=7, frameon=False,
-              borderaxespad=0.0, handlelength=1.6)
+        keys.append(Line2D([0], [0], color="#1f2a36", linestyle="--", linewidth=1.0, label=words("pa_heat_event")))
+    under = ax.transAxes + ScaledTranslation(0, -34 / 72, fig.dpi_scale_trans)     # under the time axis' title: the top is the account's
+    ax.legend(handles=keys, loc="upper left", bbox_to_anchor=(0.0, 0.0), bbox_transform=under, ncol=len(keys), fontsize=7,
+              frameon=False, borderaxespad=0.0, handlelength=1.6)
     fig.tight_layout()
     width = ax.get_window_extent().width                             # every column at least a pixel: none dropped
     assert m.shape[1] <= width, "the heat map has more columns than pixels"
@@ -428,3 +505,150 @@ def freeze(store, ref: str, runs: Optional[Sequence[str]] = None, lang: str = "e
         return "![%s](asset:%s)" % (m.group(1), aid)
     md = re.sub(r"!\[([^\]]*)\]\(data:image/png;base64,([A-Za-z0-9+/=]+)\)", keep, md)
     return {"markdown": md.strip() + "\n", "assets": assets}
+
+
+# ------------------------------------------------------------------ the account of a divergence (IV9), in words
+def _iso(lang: str):
+    """A name or a number inside a sentence: kept whole and left to right in a right-to-left one (Unicode isolates)."""
+    return (lambda x: "\u2068%s\u2069" % x) if lang == "he" else (lambda x: str(x))
+
+
+def _bare(name: str) -> str:
+    return re.sub(r"\s*\[[^\]]*\]\s*$", "", name)
+
+
+def _g(v: float, spec: str) -> str:
+    return format(float(v), spec)
+
+
+class _Words:
+    """One language's sentences of the account (S[lang]["st"]); the numbers formatted as the command line prints them."""
+
+    def __init__(self, lang: str):
+        from app.reportparts_base import S
+        self.W = S.get(lang, S["en"])["st"]
+        self.i = _iso(lang)
+
+    def names(self, names: Sequence[str], most: int = 6) -> str:
+        said = ", ".join(self.i(_bare(n)) for n in names[:most])
+        return said + (self.W["more"].format(n=len(names) - most) if len(names) > most else "")
+
+    def said(self, e: Dict, names: Sequence[str], most: int = 6) -> str:
+        """Signals for a sentence: a vector's components by their group's label."""
+        groups = e.get("vgroups") or []
+        inside = {n for g in groups for n in g["names"]}
+        told = [self.i(g["label"]) for g in groups] + [self.i(_bare(n)) for n in names if n not in inside]
+        return ", ".join(told[:most]) + (self.W["more"].format(n=len(told) - most) if len(told) > most else "")
+
+    def at(self, e: Dict) -> str:
+        return self.W["about" if (e.get("tUncertainty") or 0) > 0 else "at"].format(t=self.i(_g(e["t"], ".4g")))
+
+    def after(self, e: Dict, ref: str) -> str:
+        a = e.get("after")
+        if not a:
+            return ""
+        plural = self.W.get("after_what_n", {}) if len(a["signals"]) > 1 else {}      # a language whose verbs have a number
+        what = plural.get(a["kind"]) or self.W["after_what"].get(a["kind"])
+        what = what.format(ref=ref) if what else self.kind(a["kind"])
+        return self.W["after"].format(dt=self.i(_g(a["dt"], ".3g")), names=self.names(a["signals"], 2), what=what)
+
+    def kind(self, k: str) -> str:
+        return self.W["kinds"].get(k) or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(k)).lower()
+
+
+def story_sentence(e: Dict, ref: str, lang: str = "en") -> str:
+    """One event of the account (svcore/divergence_story.py) as a plain sentence in the report's language - the one
+    wording of the report part and of `signalviewer-cli parted` (English). A kind added later is said by its name."""
+    w = _Words(lang)
+    W, i = w.W, w.i
+    k, sig = e["kind"], e["signals"]
+    oth = "B" if e.get("run") == "A" else "A"
+    n4 = lambda v: i(_g(v, ".4g"))                                     # noqa: E731
+    if k == "parted":
+        if len(sig) == 1:
+            text = W["parted"].format(sig=w.said(e, sig), first=W["first"] if e.get("first") else "",
+                                      dir=W["above"] if e["up"][0] else W["below"])
+        else:
+            text = W["parted_tie"].format(sig=w.said(e, sig), first=W["first_tie"] if e.get("first") else "")
+        if e.get("artefact"):
+            text += W["artefact"].format(names=w.names(e["artefact"]))
+        if e.get("then"):
+            items = ", ".join(W["then_one"].format(sig=w.said(x, x["signals"], 3), t=n4(x["t"])) for x in e["then"][:4])
+            text += W["then"].format(list=items + (W["more"].format(n=len(e["then"]) - 4) if len(e["then"]) > 4 else ""))
+        return text
+    if k == "outside":
+        lo, hi = e["refRange"]
+        back = W["back"].format(t=n4(e["back"])) if e.get("back") is not None else ""
+        return W["outside"].format(sig=w.said(e, sig), ref=ref, value=n4(e["value"]), lo=n4(lo), hi=n4(hi), extreme=n4(e["extreme"]),
+                                   pct=i(_g(100 * e["beyond"], ".0f")), back=back, after=w.after(e, ref))
+    if k == "limit":
+        until = W["until"].format(t=n4(e["until"])) if e.get("until") is not None else W["to_end"]
+        return W["limit"].format(sig=w.names(sig), side=W["side"].get(e["side"], e["side"]), value=n4(e["value"]), run=e["run"],
+                                 until=until, after=w.after(e, ref))
+    if k == "singular":
+        tr = e["triple"]
+        arts = "".join(W["art"].format(names=w.names(x["signals"]), verb=W["art_jumped" if x["kind"] == "jump" else "art_parted"],
+                                       t=n4(x["t"])) for x in e.get("artefacts") or [])
+        return W["singular"].format(r=i(_bare(tr["roll"])), p=i(_bare(tr["pitch"])), y=i(_bare(tr["yaw"])), run=e["run"],
+                                    value=n4(e["value"]), margin=i(_g(e["margin"], "g")), arts=arts)
+    if k == "nodata":
+        return W["nodata"].format(sig=w.names(sig), what=W["nan" if e.get("cause") == "nan" else "nosamples"], run=e["run"], oth=oth)
+    if k == "ends":
+        return W["ends"].format(run=e["run"], by=i(_g(e["by"], ".3g")), oth=oth)
+    if k == "state":
+        def val(side: str) -> str:
+            text = e.get("text" + side)
+            return i(text if text else _g(e[side.lower()], ".4g") if e.get(side.lower()) is not None else "-")
+        run = e.get("run", "B")
+        o = "A" if run == "B" else "B"
+        text = W["state"].format(sig=w.names(sig, 3), is_=W["is1" if len(sig) == 1 else "isn"], val=val(run), run=run, o=o,
+                                 oval=val(o), first=W["state_first"] if e.get("first") else "")
+        if e.get("otherSwitch") is not None:
+            lag = e["lag"]
+            text += W["switch"].format(o=o, t=n4(e["otherSwitch"]), lag=i(_g(abs(lag), ".3g")), when=W["later" if lag > 0 else "earlier"])
+        else:
+            text += W["never"].format(o=o)
+        if e.get("back") is not None:
+            text += W["again"].format(t=n4(e["back"]))
+        sch = e.get("scheduledBy")
+        if sch:
+            at = sorted({round(lv["at"], 3) for lv in sch["levels"]})
+            text += W["sched"].format(name=i(_bare(sch["name"])), levels=", ".join(n4(x) for x in at))
+        return text + w.after(e, ref)
+    if k == "relation":
+        a, b = (i(_bare(n)) for n in sig[:2])
+        lo, hi = e["refRange"]
+        also = ["%s / %s" % (i(_bare(p[0])), i(_bare(p[1]))) for p in (e.get("pairs") or [])[1:]]
+        more = W["also"].format(list=", ".join(also[:3]), more=W["also_more"] if len(also) > 3 else "") if also else ""
+        return W["relation"].format(a=a, b=b, run=e["run"], value=n4(e["value"]), ref=ref, lo=i(_g(lo, ".3g")), hi=i(_g(hi, ".3g")),
+                                    also=more, after=w.after(e, ref))
+    if k == "jump":
+        more = W["with_it"].format(names=w.names(sig[1:], 4)) if len(sig) > 1 else ""
+        return W["jump"].format(sig=i(_bare(sig[0])), run=e["run"], frm=n4(e["from"]), to=n4(e["to"]), ref=ref,
+                                step=i(_g(e["refMaxStep"], ".3g")), more=more, after=w.after(e, ref))
+    if k == "runaway":
+        return W["runaway"].format(sig=i(_bare(sig[0])), d=i(_g(e["doubling"], ".2g")), run=e["run"], after=w.after(e, ref))
+    if k == "cascade":
+        return W["cascade"].format(n=i(e["count"]), of=i(e["of"]), w=i(_g(e["window"], ".2g")))
+    return W["unknown"].format(sig=w.names(sig), kind=w.kind(k))
+
+
+def story_at(e: Dict, lang: str = "en") -> str:
+    """An event's time as the account says it: "about" where it is uncertain."""
+    return _Words(lang).at(e)
+
+
+def look_first(lf: Optional[Dict], ref: str, lang: str = "en", label: bool = True) -> str:
+    """*Where to look first*: the first parting (or switch) and the first thing the other run did that the reference
+    never did - "" when nothing parted. `label`: the sentence starts with its label ("Where to look first: ...");
+    False - the report writes the label itself, in bold."""
+    if not lf or not lf.get("parted"):
+        return ""
+    w = _Words(lang)
+    p, e2 = lf["parted"], lf.get("event")
+    line = w.W["look"].format(names=w.names(p["signals"], 3), verb=w.W["look_switched" if p["kind"] == "state" else "look_parted"],
+                              at=w.at(p))
+    if e2:
+        what = w.W["look_of"].format(kind=w.kind(e2["kind"]), names=w.names(e2["signals"], 3)) if e2.get("signals") else w.kind(e2["kind"])
+        line += w.W["look_event"].format(run=e2.get("run", ""), ref=ref, what=what, at=w.at(e2))
+    return "%s: %s" % (w.W["look_label"], line) if label else line

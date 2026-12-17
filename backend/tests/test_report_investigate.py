@@ -14,7 +14,7 @@ import pytest
 
 from app.reportdoc import build_doc_docx, build_doc_html
 from app.reportparts import expand_all
-from app.reportparts_base import S
+from app.reportparts_base import S, fmt
 from app.reportparts_investigate import freeze, heat_matrix, parted_result
 from app.store import Store
 from signalviewer.cli import main
@@ -46,6 +46,7 @@ def _md(s, a, b, lang="en", **kw):
 
 def _ranked(md):
     """The parted table's rows: (signal, parted at) in the table's order."""
+    md = md.split("Parted, earliest first")[-1]                     # after the account's table
     return [(m.group(1), m.group(2)) for m in re.finditer(r"^\| \d+(?: \(\w\))? \| ([^|]+) \| ([^|]+) \|", md, re.M)]
 
 
@@ -58,7 +59,7 @@ def test_the_example_pair_in_html_and_word(pair, lang, tmp_path):
     assert re.search(r"<td>1 \(a\)</td><td>motor\.torque \[N\*m\]</td>", page)          # the motor's torque first
     assert re.search(r"<td>param\.kt \[N\*m/A\]</td><td>0\.05</td><td>0\.055</td>", page)   # what was changed
     assert page.count("data:image/png;base64,") >= 1                                   # the heat map
-    assert ("Earlier is a candidate, not a cause" if lang == "en" else "מוקדם יותר הוא חשוד, לא סיבה") in page
+    assert ("An order of events, never a cause" if lang == "en" else "סדר של אירועים, אף פעם לא סיבה") in page
     assert (S[lang]["wc_up"] in page) and "pump_kt050.csv" in page                    # What changed, with the compared file
     if lang == "he":
         assert 'dir="rtl"' in page
@@ -213,7 +214,164 @@ def test_the_frozen_form_is_the_same_text_its_picture_an_asset(pair):
     assert "data:image" not in md and len(got["assets"]) == 1
     aid, asset = next(iter(got["assets"].items()))
     assert "](asset:%s)" % aid in md and asset["mime"] == "image/png" and asset["w"] > 600 and asset["h"] > 100
-    assert "param.kt [N*m/A]" in md and "מוקדם יותר הוא חשוד" in md
+    assert "param.kt [N*m/A]" in md and "סדר של אירועים, אף פעם לא סיבה" in md
     assert freeze(s, "changed B | from 2, to 8", [a, b])["assets"] == {}
     with pytest.raises(Exception, match="needs the moment"):
         freeze(s, "changed B", [a, b])
+
+
+# ------------------------------------------------------------------ IV9: the account of a divergence in the part
+NAV = os.path.join(ROOT, "examples", "nav_fault")
+NA, NB = os.path.join(NAV, "ref.csv"), os.path.join(NAV, "fault.csv")
+
+
+@pytest.fixture(scope="module")
+def nav():
+    s = Store()
+    return s, s.open_file(NA).id, s.open_file(NB).id
+
+
+def _parted(s, a, b, opts=(), lang="en"):
+    items = [{"kind": "part", "part": "parted", "arg": "", "opts": list(opts), "runs": [a, b]}]
+    md, _ = expand_all(s, "⟦0⟧", items, lang, final=True)
+    assert items[0]["kind"] == "done", items
+    return md
+
+
+def _story_rows(md):
+    """The account's table: (number, when, what happened)."""
+    part = md.split("| # | When | What happened |")[1].split("\n\n")[0] if "| # | When |" in md else \
+        md.split("| # | מתי | מה קרה |")[1].split("\n\n")[0]
+    return [tuple(c.strip() for c in ln.strip("|").split(" | ")) for ln in part.strip().splitlines()[1:]]
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_the_account_says_what_the_command_line_says(nav, capsys, full):
+    """One wording: the report's English lines are the CLI's, line for line - the kinds and the numbers."""
+    s, a, b = nav
+    md = _parted(s, a, b, ["story full"] if full else [])
+    rows = _story_rows(md)
+    capsys.readouterr()
+    main(["parted", NA, NB] + (["--full-story"] if full else []))
+    out = capsys.readouterr().out.splitlines()
+    i = next(k for k, ln in enumerate(out) if ln.startswith("What happened, in order"))
+    cli = [ln.strip() for ln in out[i + 1:i + 1 + len(rows)]]
+    assert len(rows) >= 10 and [r[0] for r in rows] == [str(k + 1) for k in range(len(rows))]
+    assert ["%s  %s" % (when, what) for _, when, what in rows] == cli
+    look = next(ln for ln in out if ln.startswith("Where to look first: "))
+    assert "**Where to look first:** " + look.split(": ", 1)[1] in md
+
+
+def test_the_story_off_brief_full_and_the_reference(nav):
+    s, a, b = nav
+    res, _, _ = parted_result(s, [a, b], "", {}, S["en"])
+    brief, full = _story_rows(_parted(s, a, b)), _story_rows(_parted(s, a, b, ["story full"]))
+    assert len(brief) == sum(1 for e in res["story"] if e["brief"]) < len(full) == len(res["story"])
+    off = _parted(s, a, b, ["story off"])
+    assert "What happened, in order" not in off and "Where to look first" not in off and "Parted, earliest first" in off
+    assert "the brief account: %d of %d lines" % (len(brief), len(full)) in _parted(s, a, b)
+    assert "(B is the reference;" in _parted(s, a, b, ["reference B"])
+    for o, said in ((["story some"], "story: brief"), (["reference C"], "reference: A or B")):
+        items = [{"kind": "part", "part": "parted", "arg": "", "opts": o, "runs": [a, b]}]
+        expand_all(s, "⟦0⟧", items, "en")
+        assert items[0]["kind"] == "error" and said in items[0]["error"]
+
+
+def test_the_ranking_marks_artefacts_consequences_and_the_attitudes_angle(nav):
+    s, a, b = nav
+    md = _parted(s, a, b, ["top 40", "story off"])
+    rows = {r[1]: r for r in (tuple(c.strip() for c in ln.strip("|").split(" | ")) for ln in md.splitlines()
+                              if re.match(r"^\| \d+", ln))}
+    assert rows["true.roll [deg]"][-1] == "an artefact of the angles"
+    assert rows["imu.ax [m/s/s]"][-1] == "after the cascade - a consequence"
+    assert rows["attitude angle A to B (true) [deg]"][-1] == "the two runs' attitudes compared"
+    assert rows["attitude angle A to B (true) [deg]"][5] == "—"                 # no threshold of its own
+    res, _, _ = parted_result(s, [a, b], "", {}, S["en"])
+    x = next(x for x in res["ranked"] if x.get("thresholdAt") is not None and abs(x["thresholdAt"] - x["threshold"]) > 1e-12 * max(1, x["threshold"]))
+    assert rows[x["name"]][5].startswith(fmt(x["thresholdAt"]))                 # the threshold crossed at the parting
+
+
+@pytest.mark.parametrize("pair_of", ["nav", "pump"])
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_the_account_in_html_and_word_on_both_examples(pair_of, lang, tmp_path, capsys):
+    files = [NA, NB] if pair_of == "nav" else [A, B]
+    doc = os.path.join(NAV, "nav_fault_report%s.md") if pair_of == "nav" else os.path.join(EX, "param_change_report%s.md")
+    doc = doc % ("" if lang == "en" else ".he")
+    for fmt_ in ("html", "docx"):
+        out = tmp_path / ("r." + fmt_)
+        assert main(["report", "--doc", doc, *files, "--out", str(out)] + (["--lang", "he"] if lang == "he" else [])) == 0
+    page = (tmp_path / "r.html").read_text(encoding="utf-8")
+    with zipfile.ZipFile(tmp_path / "r.docx") as z:
+        word = z.read("word/document.xml").decode("utf-8")
+    W = S[lang]
+    for body in (page, word):
+        assert W["st"]["look_label"] in body and ("What happened, in order" if lang == "en" else "מה קרה, לפי הסדר") in body
+        assert ("never a cause" if lang == "en" else "אף פעם לא סיבה") in body
+    if lang == "he":                                                         # names and numbers kept whole in RTL
+        assert 'dir="rtl"' in page
+        for body in (page, word):
+            assert ("\u2068nav.q\u2069" if pair_of == "nav" else "\u2068motor.torque\u2069") in body
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_every_kind_has_its_sentence(lang):
+    """Each kind of the contract (svcore/divergence_story.py) in both languages, and a kind added later by its name."""
+    from app.reportparts_investigate import look_first, story_sentence
+    after = {"kind": "relation", "signals": ["x", "y"], "t": 1.0, "dt": 0.5}
+    events = [
+        {"t": 1, "kind": "parted", "signals": ["x [m]"], "up": [True], "first": True, "artefact": [], "then": [{"t": 2, "signals": ["y"]}] * 5},
+        {"t": 1, "kind": "parted", "signals": ["x", "y"], "up": [True, False], "artefact": ["y"]},
+        {"t": 2, "kind": "outside", "signals": ["x"], "run": "B", "value": 3, "refRange": [0, 1], "extreme": 5, "beyond": 4, "back": 6, "after": after},
+        {"t": 2, "kind": "relation", "signals": ["x", "y"], "run": "B", "value": 1, "refRange": [0, 0.1], "pairs": [["x", "y"], ["u", "v"]]},
+        {"t": 3, "kind": "jump", "signals": ["x", "y"], "run": "B", "from": 0, "to": 9, "refMaxStep": 0.1},
+        {"t": 4, "kind": "limit", "signals": ["x"], "run": "B", "value": -25, "side": "lower", "until": 9},
+        {"t": 5, "kind": "state", "signals": ["mode"], "run": "B", "a": 0, "b": 1, "textA": "OK", "textB": "BAD", "otherSwitch": 7, "lag": 2,
+         "back": 8, "scheduledBy": {"name": "speed [m/s]", "levels": [{"from": 0, "to": 1, "at": 27}]}, "after": after},
+        {"t": 5, "kind": "state", "signals": ["k1", "k2"], "run": "A", "a": 6, "b": None, "otherSwitch": None, "lag": None},
+        {"t": 6, "kind": "runaway", "signals": ["x"], "run": "B", "doubling": 0.3, "factor": 64},
+        {"t": 6, "kind": "nodata", "signals": ["x"], "run": "B", "cause": "nan"},
+        {"t": 6, "kind": "nodata", "signals": ["x"], "run": "A", "cause": "nosamples"},
+        {"t": 7, "kind": "ends", "signals": [], "run": "B", "by": 2.9},
+        {"t": 7, "kind": "singular", "signals": ["r", "p", "y"], "run": "B", "value": 88, "margin": 3,
+         "triple": {"roll": "r [deg]", "pitch": "p [deg]", "yaw": "y [deg]"}, "artefacts": [{"t": 8, "kind": "jump", "signals": ["r"]}]},
+        {"t": 8, "kind": "cascade", "signals": ["a", "b", "c"], "count": 3, "of": 4, "window": 0.7},
+        {"t": 9, "kind": "somethingNew", "signals": ["x"]},
+    ]
+    said = [story_sentence(e, "A", lang) for e in events]
+    assert all(said) and len(set(said)) == len(said)
+    assert "something new" in said[-1]
+    assert look_first({"parted": events[0], "event": events[2]}, "A", lang)
+    if lang == "he":
+        assert "\u20689\u2069" in said[4] and "\u2068x\u2069" in said[0]
+
+
+def test_the_frozen_case_holds_the_account(nav):
+    s, a, b = nav
+    got = freeze(s, "parted | story full", [a, b], "he")
+    assert "מה קרה, לפי הסדר" in got["markdown"] and "היכן להסתכל ראשון" in got["markdown"] and len(got["assets"]) == 1
+    assert "| story full" not in got["markdown"]                                # a delivered text: no editing hint
+
+
+def test_the_heat_maps_rows_keep_the_tables_numbers(nav, monkeypatch):
+    """The attitudes' angle (no series of its own) has no row; the rows after it keep their numbers in the table."""
+    import app.reportparts_investigate as ri
+    got = {}
+    real = ri.heat_png
+
+    def spy(rows, *a, **k):
+        got.update(names=[x["name"] for x in rows], numbers=list(k.get("numbers") or []), marks=list(k.get("marks") or []))
+        return real(rows, *a, **k)
+    monkeypatch.setattr(ri, "heat_png", spy)
+    s, a, b = nav
+    md = _parted(s, a, b)
+    table = dict((n, name) for n, name in ((int(r.split(" ")[0]), name) for r, name in
+                                           ((m.group(1), m.group(2)) for m in re.finditer(r"^\| (\d+(?: \(\w\))?) \| ([^|]+) \|", md.split("Parted, earliest first")[-1], re.M))))
+    assert [table[n].strip() for n in got["numbers"]] == got["names"] and "attitude angle A to B (true) [deg]" not in got["names"]
+    assert [n for n, _ in got["marks"]] == list(range(1, len(_story_rows(md)) + 1))
+
+
+def test_the_accounts_numbers_on_the_heat_map_never_overprint():
+    from app.reportparts_investigate import _mark_labels
+    got = _mark_labels([(k + 1, t) for k, t in enumerate([8.02, 8.02, 8.04, 12.3, 12.4, 12.45, 20, 36.9, 37.0])], 0.0, 37.04)
+    assert [lab for _, lab in got][:2] == ["1-3", "4-6"] and got[-1][1] in ("8,9", "8-9")
+    assert all(b[0] - a[0] > 0.5 for a, b in zip(got, got[1:]))
