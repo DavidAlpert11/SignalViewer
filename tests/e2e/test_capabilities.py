@@ -49,7 +49,8 @@ def test_help_and_the_command_palette_lead_to_it(pg):
     # Ctrl+K finds an ability by its words and opens the map at it
     pg.keyboard.press("Control+k")
     pg.fill(".palette-input", "Attitudes in one place")
-    pg.keyboard.press("Enter")
+    # DS2: the command of the same name (greyed: it needs a map) comes first; the ability's row opens the map at it
+    pg.locator(".pal-item[data-cmd='cap-attitude']").click()
     pg.locator(".dialog.caps").wait_for()
     assert pg.locator(".dialog.caps .caps-search").input_value() == "Attitudes in one place"
     assert pg.locator(".dialog.caps .cap-card[data-cap='attitude']").count() == 1

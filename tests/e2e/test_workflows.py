@@ -534,7 +534,8 @@ def test_second_value_axis(page, server):
     page.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.some((s) => s.axis === 'right')")
     page.wait_for_function("document.querySelector('.plot').querySelectorAll('.u-axis').length === 3")
     plot.locator(".chip", has_text="Batt").click(button="right")
-    page.locator(".menu.ctx button", has_text="Back to the left axis").click()
+    page.locator(".menu.ctx button[data-cmd='line-display']").hover()      # DS2: in the line's Display ▸
+    page.locator(".menu.ctx.sub button", has_text="Move back to the left axis").click()
     page.wait_for_function("!window.__sv.state().ws.tabs[0].plots[0].signals.some((s) => s.axis === 'right')")
     page.wait_for_function("document.querySelector('.plot').querySelectorAll('.u-axis').length === 2")
     os.remove(path)                                                    # the other tests list this folder

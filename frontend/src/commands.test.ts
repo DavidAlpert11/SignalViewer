@@ -111,6 +111,17 @@ describe("DS1 (palette): what a user types finds the command", () => {
     expect(rankEntries(es, "הפרש")[0].id).toBe("sel-sub");
     expect(rankEntries(COMMANDS.map((c) => entryOf(c, "en", ctx)).filter((e): e is Entry => !!e), "difference")[0].id).toBe("sel-sub");
   });
+  it("pairs inside one file (vx, vy with vx1, vy1: one name difference) are A − B in pairs too (MT6)", () => {
+    const v = { id: "v", name: "v.csv", path: "/d/v.csv", format: "csv", tag: "C", color: "#333", signals: ["vx", "vy", "vx1", "vy1"].map((n) => sig("v", n)) };
+    useApp.setState({ runs: [...RUNS, v] as unknown as RunInfo[] });
+    try {
+      const c = COMMANDS.find((x) => x.id === "sel-pairs")!;
+      const e = entryOf(c, "en", { ...CTX, sel: ["v/vx", "v/vx1", "v/vy", "v/vy1"] })!;
+      expect(e.unmet).toBeUndefined();
+      expect(e.label).toBe("Differences in pairs: v* − v*1 (2 pairs)");
+      expect(entryOf(c, "en", { ...CTX, sel: ["v/vx", "v/vy"] })!.unmet).toBeTruthy();
+    } finally { useApp.setState({ runs: RUNS }); }
+  });
   it("the exact label first: what the e2e tests type and press Enter on", () => {
     for (const [q, id] of [["Report", "report"], ["Align time", "syncalign"], ["Check for updates", "upg-check"], ["Settings", "settings"],
       ["Clear everything", "clearall"], ["Undo", "undo"], ["commanded / measured", "sppairs"], ["Link value axes", "linky"]] as const)

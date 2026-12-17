@@ -68,9 +68,10 @@ def _change(pg, specs):
 
 def _select_chips(pg, idx):
     chips = pg.locator(".plot").first.locator(".chip")
-    chips.nth(idx[0]).click()
+    # on the name: a short chip's middle is its ▾ (FX2: its room always kept), which opens the menu
+    chips.nth(idx[0]).locator(".nm").click()
     for i in idx[1:]:
-        chips.nth(i).click(modifiers=["Control"])
+        chips.nth(i).locator(".nm").click(modifiers=["Control"])
     pg.wait_for_function(f"new Set(window.__sv.state().multi.map(m => m.sig)).size === {len(idx)}" if len(idx) > 1 else "!!window.__sv.state().selected")
 
 
