@@ -405,5 +405,16 @@ export const en = {
   demoHomework3Line: "The measurement and the model differ in y. Next: the two-page report.",
   demoHomeworkDone: "The homework report: the task, the requirements' verdict for both files, the numbers and why they differ. Export it (PDF, Word) or edit it; open your own pair of files named u and y with the same layout (Templates).",
   demoHomeworkDoneLine: "The two-page report. Export it (PDF, Word) or edit it.",
+  // IV5: two runs of one pump model, one parameter changed - where did they part?
+  exampleParamChange: "two runs, one parameter changed - where did they part?",
+  exampleParamChangeDesc: "One pump model run twice, only the motor's torque constant changed: which signal parted first, and in what order the change spread",
+  demoParted1: "Two runs of one pump model ({a}, {b}); only the motor's torque constant kt changed. Next: which signal parted first, and in what order?",
+  demoParted1Line: "Two runs, only kt changed. Next: which signal parted first?",
+  demoParted1Act: "Where did they part?",
+  demoParted2: "kt is the one constant that differs; the motor torque parted first, then the speed, the flow, the pressure and the level - the order the change spread in. Next: the first one on the plots.",
+  demoParted2Line: "The torque first, then speed, flow, pressure, level. Next: the first one plotted.",
+  demoParted2Act: "Plot the first",
+  demoPartedDone: "A, B and A − B around the moment they part, cursor 1 on it. Earlier is a candidate, not a cause: here the cause is listed above the ranking - the constant that differs.",
+  demoPartedDoneLine: "A, B and A − B where they part. Earlier is a candidate, not a cause.",
 };
 

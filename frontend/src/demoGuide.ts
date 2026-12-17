@@ -13,6 +13,8 @@ import { resolveFormula } from "./formulaRefs";
 import { keepChannel, makeRecording, plotTiming, recordingName, streamFor, streamsOf } from "./messages";
 import type { MessageStream } from "./store/model";
 import { openWhatChanged } from "./investigation";
+import { openWhereTheyParted, plotPartedRow } from "./compareRuns";
+import { partedRequest } from "./parted";
 import { summarizeFolder } from "./folderSummary";
 import { addSweepSection, keepCurrentReport, studyOpened } from "./templateExample";
 import type { SweepsState } from "./sweeps/studyState";
@@ -131,6 +133,11 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     // the matrix is a dialog over the line: the report comes with it closed
     { text: "demoInvestigate3", act: "demoReportAct", go: () => useApp.setState({ matrixOpen: false, panel: "report" }), done: isOpen("report") },
   ], done: "demoInvestigateDone" },
+  // IV5: two runs, one parameter changed - where did they part (What changed's second mode), then the first on the plots
+  paramChange: { steps: [
+    { text: "demoParted1", act: "demoParted1Act", go: ([a, b]) => { openWhereTheyParted([a], [b]); }, done: (s) => !!s.parted },
+    { text: "demoParted2", act: "demoParted2Act", go: plotFirstParted },
+  ], done: "demoPartedDone" },
   // an engine's map, then why it shakes at one speed: the run-up's spectrogram, the spectra of the steady hold
   engineMap: { steps: [
     { text: "demoEngine1", act: "demoEngine1Act", go: () => showTab(1), done: onTab(1) },
@@ -202,6 +209,15 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     toReport("demoHomework3"),
   ], done: "demoHomeworkDone" },
 };
+
+/** IV5: the first signal that parted, on the plots (A, B and A − B) - what a click on its row does. */
+async function plotFirstParted() {
+  const c = useApp.getState().parted;
+  const q = c && partedRequest(c.settings, [], 400);
+  if (!q || "why" in q) return;
+  const r = await api.divergence(q);
+  if (r.ranked[0]) await plotPartedRow([...r.ranked].sort((x, y) => (x.t ?? 0) - (y.t ?? 0))[0], r);
+}
 
 /** RG4: the files that look like one recording joined, each set its own (what the toast's Join does). */
 async function joinOffered() {

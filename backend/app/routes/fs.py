@@ -100,6 +100,9 @@ EXAMPLE_SETS: List[Dict[str, Any]] = [
                                                       "investigate/investigate.template.he.json"]},
     {"id": "engineMap", "open": "layout", "files": ["engine_dyno/dyno_sweep.csv", "engine_dyno/runup_vibration.csv",
                                                     "engine_dyno/engine_dyno.template.json", "engine_dyno/engine_dyno.template.he.json"]},
+    # IV5: two runs of one pump model, one parameter changed (kt) - where did the runs part? (opened with their view;
+    # the guided line opens What changed's *where two runs parted*)
+    {"id": "paramChange", "files": ["param_change/pump_kt050.csv", "param_change/pump_kt055.csv"]},
     # --- bytes, messages and buses
     {"id": "serialLink", "open": "layout", "files": ["serial_link/link_tx_rx.csv", "serial_link/link_mixed.csv", "serial_link/sensor_uart.csv",
                                                      "serial_link/power_uart.csv", "serial_link/link_tx_rx_day2.csv",
