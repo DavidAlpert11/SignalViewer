@@ -22,20 +22,45 @@ interface Props {
 }
 
 /** MRi: a dense line's path builder - its pixel columns filled at its width `w` (device px), its dash pattern along x
- *  (components/denseLine.ts). Not stroked: a wide stroke over a dense zig-zag costs 25-90x without a GPU. */
+ *  (components/denseLine.ts). Not stroked: a wide stroke over a dense zig-zag costs 25-90x without a GPU.
+ *  FINB (1.58, the 1.57 comparison): an opaque line's column rects are not one Path2D (Skia rasterises thousands of
+ *  overlapping rects in a path 5-90x slower) but fillRect calls in the drawSeries hook (drawDenseRects) - as fast as
+ *  1.57's 1 px stroke at every width. A translucent line (a faded setpoint) keeps the path: overlapping fillRects would
+ *  darken where columns overlap. The joins across empty columns stay a path either way. */
+const DENSE_RECTS = new WeakMap<uPlot, Map<number, { rects: number[]; color: string }>>();
+const OPAQUE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 function densePaths(color: string, w: number, dash: number[] | null): uPlot.Series.PathBuilder {
+  const direct = OPAQUE.test(color);
   return (u, si, i0, i1) => {
     const xs = u.data[0] as ArrayLike<number>, ys = u.data[si] as ArrayLike<number | null>;
     const sk = u.series[si].scale ?? "y";
     const { rects, quads } = denseShapes(xs, ys, Math.max(0, i0 - 1), Math.min(xs.length - 1, i1 + 1),
       (v) => u.valToPos(v, "x", true), (v) => u.valToPos(v, sk, true), { w, pattern: dash, origin: u.bbox.left });
     const p = new Path2D();
-    for (let k = 0; k < rects.length; k += 4) p.rect(rects[k], rects[k + 1], rects[k + 2], rects[k + 3]);
+    let byU = DENSE_RECTS.get(u);
+    if (!byU) DENSE_RECTS.set(u, byU = new Map());
+    if (direct) byU.set(si, { rects, color });
+    else {
+      byU.delete(si);
+      for (let k = 0; k < rects.length; k += 4) p.rect(rects[k], rects[k + 1], rects[k + 2], rects[k + 3]);
+    }
     for (let k = 0; k < quads.length; k += 8) {
       p.moveTo(quads[k], quads[k + 1]); p.lineTo(quads[k + 2], quads[k + 3]); p.lineTo(quads[k + 4], quads[k + 5]); p.lineTo(quads[k + 6], quads[k + 7]); p.closePath();
     }
     return { stroke: null, fill: p, _fill: color, flags: 0 };
   };
+}
+/** FINB: the drawSeries hook - an opaque dense line's columns, right after uPlot drew its series (the order of the lines kept). */
+function drawDenseRects(u: uPlot, si: number) {
+  const d = DENSE_RECTS.get(u)?.get(si);
+  if (!d || !d.rects.length) return;
+  const ctx = u.ctx, b = u.bbox, r = d.rects;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(b.left, b.top, b.width, b.height); ctx.clip();
+  ctx.fillStyle = d.color;
+  // x on whole device pixels: neighbouring columns meet without a lighter seam (each rect is smoothed on its own)
+  for (let k = 0; k < r.length; k += 4) { const x0 = Math.round(r[k]); ctx.fillRect(x0, r[k + 1], Math.max(1, Math.round(r[k] + r[k + 2]) - x0), r[k + 3]); }
+  ctx.restore();
 }
 
 /** W13.2: the tabs whose first plot drew in already (this session), and the size above which it does not */
@@ -509,6 +534,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
           spanGaps: false, points: { show: false }, label })),
       ],
       hooks: {
+        drawSeries: [drawDenseRects],       // FINB: a dense opaque line's columns (densePaths)
         setCursor: [
           (u) => {
             const idx = u.cursor.idx;

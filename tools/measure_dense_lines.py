@@ -32,9 +32,8 @@ function stroke(w, dash) {
 function fast(w, dash) {
   for (let l = 0; l < LINES; l++) {
     const s = denseShapes(xs, lines[l], 0, N - 1, (v) => v, (v) => v, { w, pattern: dash.length ? dash : null, origin: 0 });
-    const p = new Path2D();
-    for (let k = 0; k < s.rects.length; k += 4) p.rect(s.rects[k], s.rects[k + 1], s.rects[k + 2], s.rects[k + 3]);
-    ctx.fillStyle = COLORS[l]; ctx.fill(p); }
+    ctx.fillStyle = COLORS[l];       // FINB: fillRect per column, as TimeChart's drawDenseRects (a Path2D of rects: 5-90x slower)
+    for (let k = 0; k < s.rects.length; k += 4) ctx.fillRect(s.rects[k], s.rects[k + 1], s.rects[k + 2], s.rects[k + 3]); }
 }
 window.measure = (kind, w, dash, runs) => {
   const t = [];
@@ -56,6 +55,7 @@ CASES = [("stroke", 1, [], "stroke, 1 device px (the old fast path)"),
          ("fast", 2, [], "fast path, 2 px"),
          ("fast", 2, [1.5, 3], "fast path, 2 px dotted"),
          ("fast", 2, [6, 3, 1.5, 3], "fast path, 2 px dash-dot"),
+         ("fast", 1, [], "fast path, 1 px"),
          ("fast", 4, [], "fast path, 4 px (highlighted)")]
 
 
