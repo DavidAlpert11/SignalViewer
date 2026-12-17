@@ -88,7 +88,7 @@ def set_transforms(req: TransformRequest):
     try:
         previous = store.set_transforms(specs)
     except KeyError as e:
-        fail(404, f"Not an open file signal: {e}")
+        fail(404, f"Not an open signal: {e}")
     except OpError as e:
         fail(400, str(e))
     return {"previous": previous, "runs": store.list()}
@@ -137,7 +137,7 @@ def rename_derived(req: DerivedRename):
 
 @router.delete("/api/derived/{name:path}")
 def delete_derived(name: str):
-    store.remove_derived(name)
+    store.remove_derived(name, edit=True)
     return {"runs": store.list()}
 
 

@@ -767,7 +767,10 @@ class Store:
             d = self.derived.get(name)
             if d is None:
                 raise KeyError(sig_id)
-            return self._refresh_derived(d)
+            made = self._refresh_derived(d)
+            # IV1: an edit in place on a made signal is a step on top of its recipe - applied after it, as on a file's
+            spec = self.transforms.get(sig_id)
+            return self._transformed(sig_id, made, spec) if spec and set(spec) - {"unit"} else made
         lr = self.get(run_id)
         if name not in lr.run.signals:
             raise KeyError(sig_id)
@@ -794,7 +797,7 @@ class Store:
     def _transformed(self, sig_id: str, raw, spec: dict):
         # P2: the shared memory cache (bytes, locked; the private OrderedDict raced: a KeyError from
         # it read as "signal missing" when two requests came at once)
-        key = ("transform", sig_id, self._raw_version(sig_id), self._ref_versions(sig_id, spec), json.dumps(spec, sort_keys=True))
+        key = ("transform", sig_id, self._base_version(sig_id), self._ref_versions(sig_id, spec), json.dumps(spec, sort_keys=True))
         hit = MEMCACHE.get(key)
         if hit is not None:
             return hit
@@ -807,11 +810,15 @@ class Store:
         clean = {}
         for sid, spec in specs.items():
             run_id, _, name = sid.partition("/")
-            if run_id == DERIVED_ID or run_id not in self.runs or name not in self.runs[run_id].run.signals:
+            if run_id == DERIVED_ID:                  # IV1: a made signal's edit, on top of its recipe
+                if name not in self.derived:
+                    raise KeyError(sid)
+            elif run_id not in self.runs or name not in self.runs[run_id].run.signals:
                 raise KeyError(sid)
             spec = normalize_transform(spec)
             if spec:
-                raw = self.runs[run_id].run.get_signal_data(name)
+                raw = (self._refresh_derived(self.derived[name]) if run_id == DERIVED_ID
+                       else self.runs[run_id].run.get_signal_data(name))
                 n = None if transform_refs(spec) else 64     # with other signals: all of x (they may start later)
                 apply_transform(raw[0][:n], raw[1][:n], spec, self._ref_reader(sid))   # fails fast on a bad expression
             clean[sid] = spec
@@ -832,6 +839,8 @@ class Store:
         def read(token: str):
             rid = ref_run(token) or own
             name = token[token.index(":") + 1:] if ref_run(token) else token
+            if rid == DERIVED_ID:                     # IV1: {Name} in a made signal's edit - another made signal
+                return self.signal(f"{DERIVED_ID}/{name}") if name in self.derived and f"{DERIVED_ID}/{name}" != sig_id else None
             lr = self.runs.get(rid)
             if lr is None and ref_run(token):
                 # like a derived signal whose source file was closed: not shown, never made up
@@ -848,6 +857,14 @@ class Store:
         rids = sorted({r for r in (ref_run(tk) for tk in transform_refs(spec)) if r and r != own})
         return tuple(self._raw_version(f"{r}/") for r in rids)
 
+    def _base_version(self, sig_id: str):
+        """What an edit of `sig_id` is applied to: the file's data, or (IV1) a made signal's recipe and its sources."""
+        run_id, _, name = sig_id.partition("/")
+        if run_id == DERIVED_ID:
+            d = self.derived.get(name)
+            return ("d", name, d.serial, tuple(self.version(s) for s in d.sources)) if d else None
+        return self._raw_version(sig_id)
+
     def _raw_version(self, sig_id: str):
         run_id = sig_id.partition("/")[0]
         lr = self.runs.get(run_id)
@@ -860,8 +877,9 @@ class Store:
         """Changes whenever the signal's data changes (cache key)."""
         run_id, _, name = sig_id.partition("/")
         if run_id == DERIVED_ID:
-            d = self.derived.get(name)
-            return ("d", name, d.serial, tuple(self.version(s) for s in d.sources)) if d else None
+            made = self._base_version(sig_id)
+            spec = self.transforms.get(sig_id)
+            return (made, self._ref_versions(sig_id, spec), json.dumps(spec, sort_keys=True)) if (made and spec) else made
         base = self._raw_version(sig_id)
         fix = self.read_as.get(name)
         if base and fix is not None:                  # 26.A5: read another way -> what is made from it changes
@@ -957,9 +975,13 @@ class Store:
         sg = lr.run.signals.get(name) if lr else None
         return getattr(sg, "unit", None) if sg is not None else None
 
-    def remove_derived(self, name: str):
+    def remove_derived(self, name: str, edit: bool = False):
+        """edit: its edit in place goes too (a delete); a recipe replaced under its name (restore, Edit how it is
+        made) keeps it (IV1)."""
         with self._lock:
             self.derived.pop(name, None)
+            if edit:
+                self.transforms.pop(f"{DERIVED_ID}/{name}", None)
 
     def rename_derived(self, old: str, new: str) -> str:
         """A derived signal's new name, in place (its place in the list kept): the signals made from
@@ -981,6 +1003,8 @@ class Store:
                 if name == old:
                     d.name = new
                     name = new
+                    if f"{DERIVED_ID}/{old}" in self.transforms:     # IV1: its edit in place follows it
+                        self.transforms[f"{DERIVED_ID}/{new}"] = self.transforms.pop(f"{DERIVED_ID}/{old}")
                 d.sources = [f"{DERIVED_ID}/{new}" if x == f"{DERIVED_ID}/{old}" else x for x in d.sources]
                 text = d.params.get("text") if isinstance(d.params, dict) else None
                 if isinstance(text, str) and "{" + old + "}" in text:
@@ -1241,6 +1265,7 @@ class Store:
             sigs.append({"id": f"{DERIVED_ID}/{name}", "name": name, "discrete": False, "op": d.op,
                          "sources": d.sources, "params": d.params, "formula": d.formula(self.short_name),
                          "valid": ok, "samples": n, "finite": finite, "version": _vkey(self.version(f"{DERIVED_ID}/{name}")),
+                         **({"transform": self.transforms[f"{DERIVED_ID}/{name}"]} if f"{DERIVED_ID}/{name}" in self.transforms else {}),
                          **({"quality": d.report} if ok and d.report else {})})
         return {"id": DERIVED_ID, "name": "Derived", "path": "", "format": "derived", "samples": 0,
                 "start": 0, "end": 0, "timeOffset": 0, "importSettings": {}, "signals": sigs, "report": {}}
