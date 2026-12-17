@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import uPlot from "uplot";
 import { api, type FilterSetup, type SpectrumGrid, latest } from "../api";
 import { fmtNum, useT } from "../i18n";
-import { actions, useApp, type Plot } from "../store";
+import { actions, signalName, useApp, type Plot } from "../store";
 import { attachBoxZoom, axisStyle, boxZoomSelect, ink, tickValues, useSize, zoomRange, type BoxZoom } from "./chartUtil";
 import { lineFactor, shownScale } from "../presenter";
 
@@ -21,6 +21,7 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
   const t = useT();
   const wrapRef = useRef<HTMLDivElement>(null);
   const uRef = useRef<uPlot | null>(null);
+  const readRef = useRef<HTMLDivElement>(null);
   const zoom = useRef<BoxZoom>({ x: null, y: null }).current;      // Z1: frequency and level
   const size = useSize(wrapRef);
   const [data, setData] = useState<{ id: string; x: Float64Array; y: Float32Array; peak: number; grid?: SpectrumGrid }[]>([]);
@@ -116,7 +117,18 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
         y: { auto: true, distr: log ? 3 : 1, range: zoomRange(zoom, "y", (mn, mx) => plot.ylim
           ?? ((log ? uPlot.rangeLog(Math.max(mn, 1e-15), mx, 10, true) : uPlot.rangeNum(mn, mx, 0.1, true)) as [number, number])) },
       },
-      hooks: { setSelect: [boxZoomSelect(zoom)] },
+      // UAT2: the values under the mouse, in frequency terms ("12.5 Hz: Gyr.x 0.031 · Gyr.y 0.012")
+      hooks: { setSelect: [boxZoomSelect(zoom)], setCursor: [(u) => {
+        const el = readRef.current, i = u.cursor.idx;
+        if (!el) return;
+        const f = i === null || i === undefined ? null : (u.data[0][i] as number);
+        const vals = f === null ? [] : rows.slice(0, 3).map(({ ps }, k) => {
+          const v = u.data[k + 1]?.[i!];
+          return v === null || v === undefined ? null : `${ps.label || signalName(runs, ps.sig, false)} ${fmtNum(v as number, lang, 3)}`;
+        }).filter(Boolean);
+        el.hidden = f === null || !vals.length;
+        if (!el.hidden) el.textContent = `${fmtNum(f!, lang, 3)} Hz: ${vals.join(" · ")}`;
+      }] },
       axes: [{ ...axis, size: 46, label: "Hz", labelSize: 14, labelGap: 2 }, { ...axis, size: 60, values: tickValues }],
       series: [{}, ...rows.map(({ ps }) => ({ stroke: ink(ps.color, theme), width: ps.width * lf, points: { show: false } })),
         ...est.map(({ ps }) => ({ stroke: ink(ps.color, theme), width: Math.max(1, ps.width - 0.5) * lf, dash: [6, 4], points: { show: false } }))],
@@ -129,7 +141,7 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
     host.addEventListener("mousedown", () => actions.setActivePlot(index), true);
     return () => { off(); u.destroy(); uRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, filt, plot.fftMethod, styleKey, theme, scale, lf, plot.fftLog, size.w > 0 && size.h > 0, plot.xlim?.[0], plot.xlim?.[1], plot.ylim?.[0], plot.ylim?.[1], orderHz, ord?.blades]);
+  }, [data, filt, plot.fftMethod, styleKey, theme, scale, lf, plot.fftLog, size.w > 0 && size.h > 0, plot.xlim?.[0], plot.xlim?.[1], plot.ylim?.[0], plot.ylim?.[1], orderHz, ord?.blades, lang]);
 
   useEffect(() => { uRef.current?.setSize({ width: size.w, height: size.h }); }, [size]);
   // data-orders: the marked base frequency (Hz) - what the marks are drawn at, readable by tests / tools
@@ -141,6 +153,7 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
   return <>
     <div className="plot-canvas" ref={wrapRef} data-orders={orderHz ? orderHz.toFixed(3) : undefined}
       data-notches={filt ? lines.join(",") : undefined} />
+    <div className={`fft-filters-note frf-readout${filt ? " fft-readout-low" : ""}`} ref={readRef} hidden />
     {bursts > 1 && !gapped && <div className="fft-grid-note fft-bursts" title={t("fftBurstsHint")}>{t("fftBursts", { n: bursts })}</div>}
     {filt && <div className="fft-filters-note" title={t("fftFiltersHint")}>
       {filt.setup.notches.map((n) => t("fftNotchSay", { name: n.name.replace("INS_", ""), mode: n.mode,

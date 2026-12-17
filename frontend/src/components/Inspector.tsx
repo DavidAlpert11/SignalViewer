@@ -9,7 +9,7 @@ import { api, type LimitResult, type Stats, latest } from "../api";
 import { fileMark, showFileTags, actions, activeTab, rangeKey, signalName, TRACE_COLORS, useApp, type PlotSignal, type LineStyle, LINE_STYLES } from "../store";
 import { setpointsIn } from "../desired";
 import { fmtInt, fmtNum, useT, type TKey } from "../i18n";
-import { inkOn, labelsOf, labelText, stateColor } from "../values";
+import { inkOn, labelsOf, labelText, stateColor, timeDecimals } from "../values";
 import { Icon } from "../icons";
 import { unitOf } from "../units";
 import { copyText } from "../errorReport";
@@ -129,8 +129,9 @@ function Limits({ plotId, ps, region }: { plotId: string; ps: PlotSignal; region
 }
 
 /** map: what the model keeps of the typed number (the box shows that); ok: false = not allowed, the old value comes back. */
-function NumInput({ value, onCommit, label, map, ok }: { value: number; onCommit: (v: number) => void; label: string;
-  map?: (v: number) => number; ok?: (v: number) => boolean }) {
+function NumInput({ value: raw, onCommit, label, map, ok, digits }: { value: number; onCommit: (v: number) => void; label: string;
+  map?: (v: number) => number; ok?: (v: number) => boolean; digits?: number }) {
+  const value = digits === undefined ? raw : Number(raw.toFixed(digits));
   const [txt, setTxt] = useState(clean(value));
   useEffect(() => setTxt(clean(value)), [value]);
   return (
@@ -183,7 +184,12 @@ export default function Inspector() {
   const [lazyDiscrete, setLazyDiscrete] = useState<Record<string, boolean>>({});
 
   const tab = activeTab(ws);
-  const plots = scope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1);
+  const tDec = timeDecimals(runs);
+  // UAT2: a spectrum / frequency response is not read at a time - its values are on the plot under the mouse; the
+  // time cursors' values and the time statistics are not shown for it
+  const onFreqAxis = (p: typeof tab.plots[number]) => p.mode === "fft" || p.mode === "spec";
+  const freqActive = scope !== "all" && !!tab.plots[tab.active] && onFreqAxis(tab.plots[tab.active]);
+  const plots = (scope === "all" ? tab.plots : tab.plots.slice(tab.active, tab.active + 1)).filter((p) => !onFreqAxis(p));
   const rows: { plotTitle: string; s: PlotSignal }[] = plots.flatMap((p) =>
     p.signals.map((s) => ({ plotTitle: p.title || t("plotTitle", { n: tab.plots.indexOf(p) + 1 }), s })));
   // UAT: the cursor table's narrow name column showed "q_euler321…" three times - the part the names share is left out
@@ -333,17 +339,17 @@ export default function Inspector() {
           {/* RP (1.58): the numbers shown here as a table of the report (values computed again on every sample) */}
           <button className="iconbtn sm ana-report-cursor" title={`${t("rdAddCursor")} - ${t("rdAddCursorHint")}`} aria-label={t("rdAddCursor")} disabled={!rows.length} onClick={addCursorNumbersToReport}><Icon.Report /></button>
         </h3>
-        {!cursor.on ? <p className="hint">{t("cursorOff")}</p> : (
+        {freqActive ? <p className="hint insp-freq">{t("inspFreqPlot")}</p> : !cursor.on ? <p className="hint">{t("cursorOff")}</p> : (
           <>
             <label className="acheck" style={{ marginBottom: 6 }}>
               <input type="checkbox" checked={valuesOnPlot} onChange={(e) => useApp.setState({ valuesOnPlot: e.target.checked })} />{t("valuesOnPlot")}</label>
             <div className="ctime"><span className="lbl">T1</span>
-              <NumInput label="T1" value={cursor.t1 ?? 0} onCommit={(v) => setT("t1", v)} /></div>
+              <NumInput label="T1" value={cursor.t1 ?? 0} digits={tDec} onCommit={(v) => setT("t1", v)} /></div>
             {dual && <>
               <div className="ctime"><span className="lbl">T2</span>
-                <NumInput label="T2" value={cursor.t2 ?? 0} onCommit={(v) => setT("t2", v)} /></div>
+                <NumInput label="T2" value={cursor.t2 ?? 0} digits={tDec} onCommit={(v) => setT("t2", v)} /></div>
               <div className="ctime"><span className="lbl">ΔT</span>
-                <span className="num">{fmtNum((cursor.t2 ?? 0) - (cursor.t1 ?? 0), lang, 7)}</span></div>
+                <span className="num">{fmtNum(Number(((cursor.t2 ?? 0) - (cursor.t1 ?? 0)).toFixed(tDec)), lang, 7)}</span></div>
               {/* ANA F6: the frequency of one period between the cursors */}
               <div className="ctime ana-freq" title={t("anaFreqHint")}><span className="lbl">1/ΔT</span>
                 <span className="num">{(() => { const f = freqOf(cursor.t1, cursor.t2); return f === null ? "—" : <bdi dir="ltr">{fmtNum(f, lang, 5)} Hz</bdi>; })()}</span></div>
@@ -404,7 +410,7 @@ export default function Inspector() {
         {where && Object.values(stats)[0]?.segments !== undefined && (
           <p className="hint stats-where-note">{t("statsWhereNote", { n: Object.values(stats)[0]!.segments!, s: fmtNum(Object.values(stats)[0]!.duration, lang, 4) })}</p>
         )}
-        {!statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
+        {freqActive ? <p className="hint insp-freq">{t("inspFreqStats")}</p> : !statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
           // ANA B6: std and peak-to-peak as columns (two rows of three keep it readable in the Inspector's width);
           // F5: min and max are links to when they happened
           <table className="vals stats">

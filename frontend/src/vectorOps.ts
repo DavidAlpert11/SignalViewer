@@ -198,7 +198,17 @@ export function vectorOpItems(sel: string[], plotId?: string): MenuItem[] {
 
 /** C3c: two attitude sources compared THROUGH the quaternion - the error angle, the error as a rotation vector, the
  *  plain differences of the Euler angles - and both as Euler angles, in a new tab. */
+/** UAT2: a comparison of attitudes takes a second or more - the status bar's "Loading…" and a busy pointer meanwhile
+ *  (here, after any question about the data was answered) */
 async function compareAttitudes(A: VecSet, B: VecSet, a: string, b: string, unit: "deg" | "rad") {
+  useApp.setState((st) => ({ busy: st.busy + 1 }));
+  document.body.classList.add("sv-working");
+  try { await compareAttitudesNow(A, B, a, b, unit); } finally {
+    useApp.setState((st) => ({ busy: Math.max(0, st.busy - 1) }));
+    document.body.classList.remove("sv-working");
+  }
+}
+async function compareAttitudesNow(A: VecSet, B: VecSet, a: string, b: string, unit: "deg" | "rad") {
   const src = [...A.ids, ...B.ids];
   const both = { ...attSpec(A), ...attSpec(B, "_b"), unit };
   const angle = await makeScalar(src, { fn: "attangle", ...both }, `∠err(${a}, ${b})`);

@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { api, type ExampleId, type ExampleOpen, type Template } from "../api";
 import { useApp } from "../store";
-import { useT, type TKey } from "../i18n";
+import { translate, useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { addDataExts } from "../values";
 import { applyState, confirmReplaceWork, openLastWork, openPaths, startRetarget } from "../files";
@@ -29,6 +29,13 @@ type Example = { id: ExampleId; paths: string[]; open?: ExampleOpen; templates?:
 
 /** An example opened as a new user would: recordings with their layout (or their suggested view), a study in Sweeps. */
 export function openExample(example: Example): void {
+  // UAT2: an example opens beside the files already open, as File ▸ Open does - said once it is there, with the way
+  // to see it alone
+  const before = useApp.getState().runs.filter((r) => r.format !== "derived" && r.format !== "group").length;
+  if (before && (!example.open || example.open === "layout")) {
+    const st = useApp.getState();
+    st.toast({ kind: "info", key: "example-beside", ms: 9000, text: translate(st.lang, "openedBesideNote", { n: before }) });
+  }
   useApp.setState({ startOpen: false, demoGuide: null });
   if (MAP_EXAMPLES.has(example.id)) preloadMap();          // UR18: the map's code on its way while the files open
   // the packages write the example's recordings on first use (a second or two): its paths once they are there

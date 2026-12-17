@@ -269,6 +269,13 @@ rebuilding the layout.
 - **Messages**: one tip at a time; folded toasts keep their buttons apart; files opened together with data to check
   get one note instead of one per file; a joined recording's chips say its name ("gusty", not "gusty_6dof") and the
   envelope counts it once.
+- After joining files the status bar says "3 recordings · 15 files" (it counted 18 files and their samples twice); a
+  spectrum shows its values under the mouse in hertz, and the Inspector says a spectrum is read there instead of
+  showing time values and statistics for it; cursor times read to the files' sample step (230.11, not 230.1081111).
+- *Clear everything* also closes the Inspector and no longer asks the server about conditions with no file open (a
+  "400" in the console); a message's close button stays in its corner; *Compare attitudes* shows it is working; an
+  example opened beside open files says so and how to see it alone; a matrix's made signals are named after it
+  (q_dcm_quat, not q_dcm_R_quat).
 - *Clear everything* forgets the session file (Ctrl+S no longer saves the empty start over it); the example guide
   names the tags the example's recordings really got; "1 file of another type is not shown".
 

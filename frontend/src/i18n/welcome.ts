@@ -104,6 +104,7 @@ export const en = {
   demoSimVsFlight3Line: "The rates and the roll differ most. Next: the report - where the files part.",
   demoSimVsFlightDone: "The report compares the two files on the aligned clock. Change the tolerances in tolerances.json and run signalviewer-cli compare for the same pass / fail in CI.",
   demoSimVsFlightDoneLine: "The comparison report on the aligned clock; signalviewer-cli compare gives it in CI.",
+  openedBesideNote: "The example opened beside your {n} files, as File ▸ Open does - to see it alone, Clear ▸ Clear everything first.",
   demoInvestigate1: "Three runs of one mission: in the heavy one ({a}) the roll leaves its command at each gust; the light one ({b}) and the fix with larger propellers ({c}) hold. Next: the heavy run alone, two cursors around the first jump - what changed first?",
   demoInvestigate1Line: "Three runs: in the heavy one ({a}) the roll leaves its command. Next: what changed first?",
   demoInvestigate1Act: "What changed?",

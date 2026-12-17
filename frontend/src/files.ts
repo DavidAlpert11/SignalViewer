@@ -618,6 +618,7 @@ export async function clearEverything() {
     ws: { tabs: [{ id: tabId, name: "", rows: 1, cols: 1, plots: [{ id: `p${Date.now().toString(36)}`, title: "", signals: [] }], active: 0, linkX: true }], activeTab: tabId },
     past: [], future: [], runs: await api.listRuns(), ranges: {}, yRanges: {}, zoomHistory: {}, selected: null, multi: [], preview: null,
     cursor: { on: false, dual: false, t1: null, t2: null }, playing: false, cvals: {}, yExtents: {},
+    inspectorOpen: false,                               // UAT2: the empty start has nothing to inspect (as at launch)
     sessionPath: null,                                  // UAT: a new start - Ctrl+S no longer writes the empty work over the session
   });
   useApp.getState().toast({ kind: "info", text: translate(st.lang, "cleared") });
