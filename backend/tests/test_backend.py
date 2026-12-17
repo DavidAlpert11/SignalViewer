@@ -681,10 +681,13 @@ def test_every_example_ships_in_every_package():
         portable = f.read()
     assert 'os.path.join(app, "backend")' in portable and 'os.path.join(app, "examples")' in portable
     with open(os.path.join(root, "SignalViewer.spec"), encoding="utf-8") as f:
-        spec = f.read()                                         # PyInstaller; run.py sets SV_EXAMPLES
-    assert 'os.path.join("examples", os.path.dirname(_rel))' in spec
+        spec = f.read()                                         # PyInstaller (tools/package_data.py); run.py sets SV_EXAMPLES
+    assert "example_data(ROOT, GENERATED)" in spec
+    with open(os.path.join(root, "tools", "package_data.py"), encoding="utf-8") as f:
+        pdata = f.read()
+    assert 'os.path.join("examples", os.path.dirname(rel))' in pdata
     # owner, 2026-11-18: every package leaves the recordings out - the app writes them (svcore/example_data)
-    assert "_rel not in GENERATED" in spec and "ignore_generated(lp(ex)" in portable
+    assert "rel not in gen" in pdata and "ignore_generated(lp(ex)" in portable
     with open(os.path.join(root, "tools", "make_pypi.py"), encoding="utf-8") as f:
         assert "ignore=ignore_generated(ex" in f.read()
 

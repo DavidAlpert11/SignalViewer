@@ -16,6 +16,21 @@ from typing import Callable, Dict, List, Sequence, Tuple
 
 # the repository's examples folder: the default of the command-line tools (meaningless inside a package)
 REPO_EXAMPLES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "examples"))
+SHIPPED_ENV = "SV_EXAMPLES"
+
+
+def shipped_dir() -> str:
+    """The folder this installation keeps the examples' own files in (the recordings written here are not there).
+    SV_EXAMPLES when it names a folder (run.py sets it in the PyInstaller packages, the pip launcher in a pip install);
+    else found beside the code, never from the working folder: PyInstaller <bundle>/svcore -> <bundle>/examples, pip
+    signalviewer/_core/svcore -> _core/examples, the source and the Windows portable <root>/backend/svcore ->
+    <root>/examples. A SV_EXAMPLES that names no folder (one inherited from another copy of the app) is passed over."""
+    env = os.environ.get(SHIPPED_ENV, "").strip()
+    beside = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples"))
+    for d in (env, beside, REPO_EXAMPLES):
+        if d and os.path.isdir(d):
+            return os.path.abspath(d)
+    return REPO_EXAMPLES            # none: the place a message names (fs.py says what is missing and what to do)
 
 
 def _csv_examples(root: str) -> None:

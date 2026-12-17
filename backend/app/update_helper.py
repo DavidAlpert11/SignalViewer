@@ -84,6 +84,14 @@ def _clean_env() -> Dict[str, str]:
             env.pop(var, None)
     for k in [k for k in env if k.startswith("_PYI_") or k == "_MEIPASS2"]:
         env.pop(k)
+    # run.py points SV_DIST / SV_EXAMPLES at THIS bundle: another copy (the new version, a one-file exe's own
+    # temporary folder - gone once this one ends) must find its own (EX 1.58.1)
+    bundle = getattr(sys, "_MEIPASS", None)
+    if isinstance(bundle, str) and bundle:
+        root = os.path.normcase(os.path.abspath(bundle)).rstrip(os.sep) + os.sep
+        for var in ("SV_DIST", "SV_EXAMPLES"):
+            if os.path.normcase(os.path.abspath(env.get(var) or os.sep)).startswith(root):
+                env.pop(var)
     env.pop(TRIED_ENV, None)            # set only for the one start right after a pending try (below)
     return env
 

@@ -2,6 +2,21 @@
 
 ## Next – unreleased
 
+## 1.58.1
+
+### Fixed
+
+- **The examples of the welcome screen open again in an installed copy** - and so does any recording. The Windows
+  Setup and the Linux and macOS packages left out two small tables of the app, so opening a file or an example stopped
+  with *No such file or directory: ...\_internal\svcore\chain_names.json* (the GNC examples and Help ▸ *Name your
+  signals* with *chain_model_template.json*). The Windows portable package and `pip install` were not affected. Every
+  package is now checked before release by starting it and opening every example of the welcome screen and Help ▸
+  *Examples*, the guided cases of Sweeps and a report.
+- **An example that cannot be prepared says why and what to do**: a file missing from the installation names the file
+  and says to reinstall, instead of asking you to check that your own folder can be written.
+- `signalviewer-cli examples` and `guide` from `pip install` find the examples that come with the package (they
+  listed only part of them).
+
 ## 1.58.0 – 2026-12-17
 
 **Highlights:** Signal Viewer finds a newer version by itself - in the lab's folder or online - and updates itself on

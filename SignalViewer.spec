@@ -15,6 +15,8 @@ ROOT = os.path.abspath(".")
 ONEFILE = os.environ.get("SV_ONEFILE") == "1"
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 from svcore.example_data import GENERATED  # noqa: E402 - the examples' recordings written by code
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from package_data import backend_data, example_data  # noqa: E402 - what the packages carry besides code
 
 hidden = (
     collect_submodules("uvicorn")
@@ -36,41 +38,20 @@ try:                       # native window (pywebview); without it the app opens
 except ImportError:
     pass
 
+# the backend's own data files - every file of app/, svcore/ and signalviewer/ that is not Python (JSON tables, the
+# report's assets and fonts, the offline map from tools/make_basemap.py, the built-in LaTeX of RE4 when
+# tools/get_tectonic.py / make_tex_bundle.py made it, the agents' skills of AG5), beside its module: tools/package_data.py.
+# EX (1.58.1): listed one by one they drifted - two svcore tables were missing and no recording opened in the packages.
 datas = [
     (os.path.join(ROOT, "frontend", "dist"), os.path.join("frontend", "dist")),
-    (os.path.join(ROOT, "backend", "app", "report_assets"), os.path.join("app", "report_assets")),
-    # the offline map (elevation grids, Natural Earth and OpenStreetMap layers): tools/make_basemap.py
-    (os.path.join(ROOT, "backend", "app", "basemap_data"), os.path.join("app", "basemap_data")),
-] + ([
-    # RE4: the built-in LaTeX - Tectonic + the small TeX bundle (tools/get_tectonic.py, tools/make_tex_bundle.py;
-    # build.yml makes both). Absent: the app uses the computer's TeX, or writes the project for Overleaf.
-    (os.path.join(ROOT, "backend", "app", "tex"), os.path.join("app", "tex")),
-] if os.path.isdir(os.path.join(ROOT, "backend", "app", "tex")) else []) + [
     (os.path.join(ROOT, "assets", "png"), os.path.join("assets", "png")),
     (os.path.join(ROOT, "assets", "icon.ico"), "assets"),          # the window icon on Windows
     (os.path.join(ROOT, "LICENSE"), "."),                          # the app's licence (T32)
     (os.path.join(ROOT, "backend", "signalviewer", "push_client.py"), "clients"),  # T39: saved for the user as a file
-    # AG5: the skills for AI agents (`SignalViewer.exe cli skills install`)
-    (os.path.join(ROOT, "backend", "signalviewer", "skills"), os.path.join("signalviewer", "skills")),
-    # the built-in templates (T11b: data, read by svcore/templates.py for the app and the CLI)
-    (os.path.join(ROOT, "backend", "svcore", "builtin_templates.json"), "svcore"),
-    # 1.21: ArduPilot's device / parameter names for the hardware summary (svcore/hardware.py)
-    (os.path.join(ROOT, "backend", "svcore", "ap_names.json"), "svcore"),
-    # L12: the names map objects are found by - one table for the app's UI and Python (svcore/objects.py)
-    (os.path.join(ROOT, "backend", "svcore", "object_names.json"), "svcore"),
-    # SEC2: the release signature's public keys (svcore/update_key.py) - a data file, so the build's update test can
-    # give its copy of the built package a throw-away key without rebuilding it
-    (os.path.join(ROOT, "backend", "svcore", "update_keys.json"), "svcore"),
-] + collect_data_files("docx") + collect_data_files("pptx") + collect_data_files("webview")
+] + backend_data(ROOT) + collect_data_files("docx") + collect_data_files("pptx") + collect_data_files("webview")
 # "Open an example" on the welcome screen - without its recordings: the app writes them on first use
 # (svcore/example_data, owner 2026-11-18)
-_ex = os.path.join(ROOT, "examples")
-for _d, _dirs, _names in os.walk(_ex):
-    _dirs[:] = [x for x in _dirs if x != "__pycache__"]
-    for _n in _names:
-        _rel = os.path.relpath(os.path.join(_d, _n), _ex).replace(os.sep, "/")
-        if _rel not in GENERATED and not _n.endswith(".pyc"):
-            datas.append((os.path.join(_d, _n), os.path.join("examples", os.path.dirname(_rel))))
+datas += example_data(ROOT, GENERATED)
 
 a = Analysis(
     ["run.py"],

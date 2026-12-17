@@ -280,6 +280,18 @@ def check(wheel, lite=False):
                                          headers={"Content-Type": "application/json"})
             made = json.loads(urllib.request.urlopen(req, timeout=60).read())["paths"][0]
             assert made.startswith(home) and os.path.getsize(made) > 100_000, made
+            if not lite:
+                # EX (1.58.1): every example of the welcome screen and Help opens from the installed package, and
+                # signalviewer-cli (started without the launcher's SV_EXAMPLES) lists them all
+                sys.path.insert(0, os.path.join(ROOT, "tools"))
+                import package_smoke
+                want = package_smoke.expected()
+                bad = package_smoke.check_all(base, want["examples"], want["cases"], tmp)
+                assert not bad, "\n".join(bad)
+                out = subprocess.run([os.path.join(bin_, "signalviewer-cli"), "examples", "--json"], env=env,
+                                     capture_output=True, text=True, timeout=120, cwd=tmp)
+                listed = [e["id"] for e in json.loads(out.stdout or "{}").get("examples", [])]
+                assert out.returncode == 0 and listed == want["examples"], out.stdout + out.stderr
             out = subprocess.run([os.path.join(bin_, "signalviewer-cli"), "info",
                                   os.path.join(ROOT, "examples", "run_012.csv")], env=env,
                                  capture_output=True, text=True, timeout=120)
