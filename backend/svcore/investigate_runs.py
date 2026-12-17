@@ -253,6 +253,8 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
 
     labels = {n: ((src.signals(a_names[n]) or {}).get(n) or {}, (src.signals(b_names[n]) or {}).get(n) or {}) for n in common}
 
+    on_b: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}       # A's time on B's clock, once per time vector (IV perf)
+
     def pairs():
         from svcore.divergence import by_text
         for n in common:
@@ -265,7 +267,11 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
                 ya, yb, both_texts = by_text(np.asarray(ya, dtype=np.float64), labels[n][0], np.asarray(yb, dtype=np.float64),
                                              labels[n][1])
                 labels[n] = (both_texts, both_texts)
-            yield n, (np.asarray(ta, dtype=np.float64) - shift, ya), (tb, yb)
+            # the signals of one file share their time vector: one copy of it moved, not one per signal (300
+            # signals of a million samples: 2.4 GB)
+            if id(ta) not in on_b:
+                on_b[id(ta)] = (ta, np.asarray(ta, dtype=np.float64) - shift)
+            yield n, (on_b[id(ta)][1], ya), (tb, yb)
     if req.reference not in ("A", "B"):
         raise RequestError("Reference: A or B - the run that is fine.")
     k, floor, persist = max(0.5, req.k), min(max(0.0, req.floor), 1.0), max(1, req.persist)
