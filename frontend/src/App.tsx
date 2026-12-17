@@ -13,12 +13,11 @@ import StartCard from "./components/StartCard";
 import DemoGuide from "./components/DemoGuide";
 import Timeline from "./components/Timeline";
 import { useApp } from "./store";
-import { useT } from "./i18n";
+import { loadWords, useT } from "./i18n";
 import TopBar, { RecordingsBar } from "./components/TopBar";
 import StageBar from "./components/StageBar";
 import Inspector from "./components/Inspector";
 import StatusBar from "./components/StatusBar";
-import CommandPalette from "./components/CommandPalette";
 import FileBrowser from "./components/FileBrowser";
 import Toasts from "./components/Toasts";
 import Jobs from "./components/Jobs";
@@ -32,13 +31,14 @@ import { RAIL_W, pageOnScreen, panelDef } from "./components/rail";
 import { useShortcuts } from "./shortcuts";
 import { PANEL_VIEW, Rail, usePanelPlace, usePlotsComeBack } from "./shell/panels";
 import Dialogs from "./shell/Dialogs";
-import { useUpdatesAtStart } from "./updates";
 import { PlaceContext } from "./shell/PanelFrame";
 import CursorValues from "./shell/CursorValues";
 import {
   useConditions, useDocumentLook, useFileDrop, useLinksResume, useLiveFollow, useLivePoll, useLogData, useLogErrors,
   usePanelChosen, usePlayback, usePlotNoticesGo, usePushEvents, useRestoreAndAutosave, useServerPing, useStartGivesWay,
 } from "./shell/effects";
+// FINB: Ctrl+K (its registry, menus and words) is not needed for the first paint - loaded on idle after the start
+const CommandPalette = lazyPreload(async () => { await loadWords(); return import("./components/CommandPalette"); });
 const SweepsScreen = lazyPreload(() => import("./components/sweeps/SweepsArea"));
 const SweepsStatus = lazyPreload(() => import("./components/sweeps/SweepsStatus"));
 
@@ -64,6 +64,7 @@ export default function App() {
   useEffect(() => { preloadAll(); }, []);          // panels / dialogs: ready before their first open
   const t = useT();
   const area = useApp((s) => s.area);
+  const paletteOpen = useApp((s) => s.paletteOpen);
   const runs = useApp((s) => s.runs);
   const startOpen = useApp((s) => s.startOpen);
   // UX5.1: the Inspector is the plots' properties - not beside a page that is in their place
@@ -90,7 +91,8 @@ export default function App() {
 
   usePanelChosen();
   usePlotNoticesGo();
-  useUpdatesAtStart();                  // UP3 / UP4: after the first render - the version shown, the question, the check
+  // UP3 / UP4: after the first render - the version shown, the question, the check (FINB: its code loaded then, not at start)
+  useEffect(() => { void import("./updates").then((m) => m.bootUpdatesOnce()); }, []);
   const { panel, place } = usePanelPlace(hasFiles);
   // every panel keeps its own remembered width (rail.ts); the hooks are called for all, in a fixed order
   const [sideW0, setSideW0] = usePanelWidth("side", 280);
@@ -156,7 +158,7 @@ export default function App() {
       {area === "sweeps" ? <Suspense fallback={<footer className="status" />}><SweepsStatus /></Suspense>
         : <StatusBar />}
       <CursorValues />
-      <CommandPalette />
+      {paletteOpen && <Suspense fallback={null}><CommandPalette /></Suspense>}
       <FileBrowser />
       <Dialogs />
       <Jobs />

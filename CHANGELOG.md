@@ -65,6 +65,15 @@ rebuilding the layout.
   again reuses a file already copied.
 - **The Windows installer remembers the folder it was run from**, and the app offers that folder for updates. Every
   release carries `latest.json`, which the app's optional online check reads.
+- **A required update works from the lab's folder too**: when the release's `latest.json` in the folder says so (and
+  is trusted - signed, or listing the file), the notice offers *Update now* without *Later* or *Skip*. The owner marks
+  a release required with a "Required update" line in its CHANGELOG section.
+- **Check now says what it found**: *You have the latest version* when the folder or GitHub had nothing newer, and,
+  when the folder holds something it cannot offer, that Settings ▸ Updates says why. A newer file that is still being
+  copied or is damaged is named there too (*not complete - copy it again*); *Browse…* opens in the folder already filled
+  in.
+- **The guide pages inside the app** (Help ▸ *Updates and versions*, the user guide): a link to another part of the
+  page scrolls there, and the site's heading anchors no longer show as text.
 
 ### Several recordings
 
@@ -124,6 +133,10 @@ rebuilding the layout.
 
 ### Plots and recordings every day
 
+- **Show B instead of A on one plot, and the state lanes:** a lane drawn inside a plot shows the recording of that
+  plot's lines (a plot swapped to B draws B's flight mode itself), the tab's band keeps the tab's own lanes, and a
+  lane's name carries its recording's tag whenever the lines beside it come from more than one recording - no more two
+  "Mode" rows without saying whose. Still one Undo.
 - ***Remove this plot*** in a plot's ⋯ menu (also in Ctrl+K). The other plots keep their places, the layout shrinks to
   fit (2×2 minus one becomes 3×1, 3×1 minus one becomes 2×1, or the neighbour takes the row), and Undo brings the plot
   back with its lines and axes.
@@ -158,6 +171,9 @@ rebuilding the layout.
 
 ### Vectors, attitudes, delay and frequency response
 
+- **Readable names for vector and attitude results:** "q → Euler 3-2-1 · roll", "A × B · x", "q → matrix · R12"
+  (in Hebrew too) instead of `q_euler321.roll` - in the signal list, chips, legend, Inspector, reports and Ctrl+K
+  (found by both). Formulas keep the name, shown beside the label in the formula editor; a name you gave stays.
 - **Vectors and attitudes.** Select 3 / 4 / 9 signals (a vector, a quaternion, a rotation matrix - recognised from
   their names, or defined once) and right-click for dot and cross products, the angle between, the error vector,
   along / across, a unit vector, and conversions between Euler angles (any order), quaternion, rotation matrix and
@@ -231,6 +247,10 @@ rebuilding the layout.
 - **Ctrl+K saves the report** as PDF, Word or HTML from anywhere; Help ▸ *How do I…?* answers "Send what I see as a
   PDF", "Add the numbers between the cursors to the report", "Make a report for three recordings" and "Put a delay in
   the report".
+- **The report shows both cursors as the screen does** - a dual pair's second cursor and the span between them shaded -
+  in HTML, PDF and Word; a frequency response that cannot be computed says why under its plot, in the report's language.
+- **Add to report** (a plot, a tab, the Inspector's numbers, a delay, *What changed*) puts its part above the report's
+  closing *Summary* / *Conclusions* heading when it ends with one, else at the end.
 - Fixed: the plot *Where the files differ* of `[[differences]]` titled its value axis with internal names
   (*0/Speed, 1/RPM*) - now *difference [% of its span]*; `/api/report` (the API) made an empty page from a written
   report.
@@ -284,6 +304,15 @@ rebuilding the layout.
 - With two cursors the difference on a legend chip no longer runs over the unit beside it; in Hebrew a recording's tag
   keeps its gap from the name in the Inspector; Ctrl+K names the error between two lines with their recordings' tags
   (*Roll·B − Roll·A*, as the plot's menu), not *Roll − Roll*; the sim-vs-flight example's pitch tab says עלרוד.
+- In a narrow plot with two cursors a legend chip keeps its name readable (the difference gives way first); the
+  selection bar's × stays inside the plot area at 1024 px; in Hebrew a frequency response (and a state's change, a
+  unit's conversion) between two Latin names reads in the right direction, and names each recording's line
+  (*ATT.Roll·A ← ATT.Roll·B*); the Inspector no longer shows "undefined" for lines selected in another tab.
+- The Inspector left a recording hidden with the eye in its cursor values and statistics, while the plots and the
+  report left it out; now it does too, with one line saying how many recordings are hidden.
+- Faster: zooming a very dense line is as fast as in 1.57.0 again (each pixel column filled directly - a redraw 5-70x
+  faster than this version's first way of drawing lines at their width), and the app loads less at start (Ctrl+K,
+  Help's How do I… / What's new words, the updates code and a few tools load right after the first paint).
 
 ## 1.57.0 – 2026-12-16
 

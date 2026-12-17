@@ -16,4 +16,4 @@ import { he as study } from "./study";
 import { he as commands } from "./commands";
 import type { Dict } from "..";
 
-export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...app, ...signals, ...plots, ...common, ...welcome, ...study, ...commands };
+export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...app, ...signals, ...plots, ...common, ...welcome, ...study, ...commands } as Dict;   // + commandWords' (FINB: loaded with i18n loadWords)

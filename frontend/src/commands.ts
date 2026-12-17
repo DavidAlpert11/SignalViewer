@@ -536,7 +536,7 @@ const ready = new WeakMap<Entry, Ready>();
 function readyOf(e: Entry): Ready {
   let r = ready.get(e);
   if (!r) {
-    if (e.signal) r = { sig: fuzzyText(`${e.label} ${e.group}`) };
+    if (e.signal) r = { sig: fuzzyText(`${e.label} ${e.more ?? ""} ${e.group}`) };
     else { const label = e.label.toLowerCase(), more = (e.more ?? "").toLowerCase(); r = { label, lw: wordsOf(label), mw: wordsOf(more), text: `${label} ${more}` }; }
     ready.set(e, r);
   }

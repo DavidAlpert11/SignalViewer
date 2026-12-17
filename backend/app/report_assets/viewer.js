@@ -86,6 +86,11 @@
   /* ------------------------------------------------------------- one plot */
   function Plot(spec, host) {
     this.spec = spec; this.host = host; this.cursor = RP && spec.mode === "time" ? RP.t : null; this.u = null;
+    // FINB: the report's cursors as on the screen - the first is the page's own (a click moves it), a dual pair's second
+    // stays where the app had it and the span between them is shaded
+    var cs = !RP && spec.mode === "time" && spec.cursors ? spec.cursors : [];
+    if (cs.length) this.cursor = +cs[0];
+    this.cursor2 = cs.length > 1 ? +cs[1] : null;
     this.legend = host.querySelector(".legend"); this.canvas = host.querySelector(".canvas");
     this.hidden = {};
     this.build();
@@ -117,11 +122,20 @@
     var opts, data;
     var drawCursor = function (u) {
       if (self.cursor === null || spec.mode !== "time") return;
-      var b = u.bbox, x = Math.round(u.valToPos(self.cursor, "x", true)) + 0.5;
-      if (x < b.left || x > b.left + b.width) return;
-      var ctx = u.ctx; ctx.save(); ctx.strokeStyle = amber; ctx.lineWidth = 1.5 * (devicePixelRatio || 1);
-      ctx.beginPath(); ctx.moveTo(x, b.top); ctx.lineTo(x, b.top + b.height); ctx.stroke();
-      flag(ctx, x, b.top, fmt(self.cursor, 7), amber, amberInk, b); ctx.restore();
+      var b = u.bbox, ctx = u.ctx, right = b.left + b.width;
+      if (self.cursor2 !== null) {                           // FINB: a dual pair - the span between the cursors shaded
+        var xa = Math.max(Math.min(u.valToPos(self.cursor, "x", true), u.valToPos(self.cursor2, "x", true)), b.left),
+          xz = Math.min(Math.max(u.valToPos(self.cursor, "x", true), u.valToPos(self.cursor2, "x", true)), right);
+        if (xz > xa) { ctx.save(); ctx.fillStyle = amber; ctx.globalAlpha = 0.12; ctx.fillRect(xa, b.top, xz - xa, b.height); ctx.restore(); }
+      }
+      [self.cursor, self.cursor2].forEach(function (t, k) {
+        if (t === null) return;
+        var x = Math.round(u.valToPos(t, "x", true)) + 0.5;
+        if (x < b.left || x > right) return;
+        ctx.save(); ctx.strokeStyle = amber; ctx.lineWidth = 1.5 * (devicePixelRatio || 1);
+        ctx.beginPath(); ctx.moveTo(x, b.top); ctx.lineTo(x, b.top + b.height); ctx.stroke();
+        flag(ctx, x, b.top, (k ? "T2 " : self.cursor2 !== null ? "T1 " : "") + fmt(t, 7), amber, amberInk, b); ctx.restore();
+      });
     };
     // RP1: a state next to values is a band of its states above the plot (the app's lane, its colours), not a line of
     // codes on the values' axis; a plot of states alone keeps its steps and their names

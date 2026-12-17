@@ -49,11 +49,14 @@
 main.stage:focus, .stage-panel:focus, .sw-center:focus, .rd:focus, .cp-main:focus { outline: none; }
 
 /* DS1 (b): the stage bar's selection - "2 lines selected · Speed − RPM · Operations ▾ · ×" */
-.stage-sel { display: inline-flex; align-items: center; gap: var(--sp-1_5); padding: 1px 2px 1px 8px; border: 1px solid var(--select);
-  border-radius: var(--r-round); background: var(--select-soft); white-space: nowrap; }
-[dir="rtl"] .stage-sel { padding: 1px 8px 1px 2px; }
+.stage-sel { display: inline-flex; align-items: center; gap: var(--sp-1_5); padding-block: 1px; padding-inline: 8px 4px; border: 1px solid var(--select);
+  border-radius: var(--r-round); background: var(--select-soft); white-space: nowrap; max-width: 100%; min-width: 0; }
+/* WC: at 1024 px the × reached past the rounded end (and the stage's edge): a smaller round button inside the pill,
+   and the A − B button gives way first */
+.stage-sel-clear.iconbtn { width: 22px; height: 22px; min-width: 22px; padding: 0; border-radius: 50%; flex: none; }
+.stage-sel-first { min-width: 0; flex: 0 1 auto; }
 .stage-sel-n { font-size: var(--fs-sm); color: var(--ink-strong); }
-.stage-sel-first bdi { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
+.stage-sel-first bdi { max-width: min(22ch, 100%); overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
 .stage-sel-ops svg { width: 13px; height: 13px; }
 /* DS1 (e): the What can it do? dialog's tabs - its abilities, How do I…?, What's new */
 .caps-tabs { display: flex; gap: var(--sp-1); padding: 0 var(--sp-5); border-bottom: 1px solid var(--line); }

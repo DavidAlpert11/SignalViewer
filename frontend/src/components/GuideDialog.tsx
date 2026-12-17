@@ -12,9 +12,16 @@ import { GUIDE_PAGES } from "../guidePages";
    package has them offline, in both languages.
    Loaded only when opened. A small Markdown reader for what the pages use: headings, paragraphs, lists (- and 1.),
    tables, fenced code, `code`, **bold**, *italic*, [links] (their words only: the pages they point to are on the docs
-   site, not in the app); pictures and the site's HTML lines (anchors, comments) are left out. Built as React elements
+   site, not in the app - except a link to a part of the same page, [x](#part), which scrolls there); pictures and the site's HTML lines (anchors, comments) are left out. Built as React elements
    (no HTML from text). */
 
+
+/** a heading's anchor as the docs site makes it (MkDocs' toc: lower case, no punctuation, spaces to "-") */
+export const guideSlug = (s: string) => s.replace(/[`*]/g, "").toLowerCase().replace(/[^\p{L}\p{N}_\s-]/gu, "").trim().replace(/\s+/g, "-");
+const anchorId = (slug: string) => `guide-part-${slug}`;
+function goTo(slug: string) {
+  document.getElementById(anchorId(slug))?.scrollIntoView({ block: "start", behavior: "smooth" });
+}
 
 function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -24,7 +31,13 @@ function inline(text: string): ReactNode[] {
     if (m.index > last) out.push(text.slice(last, m.index));
     const s = m[0];
     if (s.startsWith("`")) out.push(<code key={k++}>{s.slice(1, -1)}</code>);
-    else if (s.startsWith("[")) out.push(<span key={k++}>{inline(s.slice(1, s.indexOf("](")))}</span>);
+    else if (s.startsWith("[")) {
+      const words = inline(s.slice(1, s.indexOf("](")));
+      const to = s.slice(s.indexOf("](") + 2, -1);
+      out.push(to.startsWith("#")
+        ? <a key={k++} href={to} className="guide-anchor" onClick={(e) => { e.preventDefault(); goTo(to.slice(1)); }}>{words}</a>
+        : <span key={k++}>{words}</span>);
+    }
     else if (s.startsWith("**")) out.push(<b key={k++}>{s.slice(2, -2)}</b>);
     else out.push(<i key={k++}>{s.slice(1, -1)}</i>);
     last = m.index + s.length;
@@ -37,9 +50,12 @@ export function renderGuide(md: string): ReactNode[] {
   const lines = md.replace(/\r/g, "").split("\n");
   const out: ReactNode[] = [];
   let i = 0, k = 0;
+  let named: string | null = null;      // <a id="x"></a> before a heading (the Hebrew page's anchors)
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
+    const a = /^<a id="([^"]+)"><\/a>/.exec(l);
+    if (a) { named = a[1]; i++; continue; }
     if (/^(!\[|<)/.test(l)) { i++; continue; }               // a picture (not in the app), the site's anchors / comments
     if (l.startsWith("```")) {
       const code: string[] = [];
@@ -50,8 +66,12 @@ export function renderGuide(md: string): ReactNode[] {
     }
     const h = /^(#{1,3})\s+(.*)$/.exec(l);
     if (h) {
-      const n = h[1].length;
-      out.push(n === 1 ? <h2 key={k++}>{inline(h[2])}</h2> : n === 2 ? <h3 key={k++}>{inline(h[2])}</h3> : <h4 key={k++}>{inline(h[2])}</h4>);
+      // the site's own anchor after a heading ("### Words { #id }") is its id, not words to show
+      const own = /\s*\{\s*#([\w-]+)\s*\}\s*$/.exec(h[2]);
+      const words = own ? h[2].slice(0, own.index) : h[2];
+      const n = h[1].length, id = anchorId(own?.[1] ?? named ?? guideSlug(words));
+      named = null;
+      out.push(n === 1 ? <h2 key={k++} id={id}>{inline(words)}</h2> : n === 2 ? <h3 key={k++} id={id}>{inline(words)}</h3> : <h4 key={k++} id={id}>{inline(words)}</h4>);
       i++; continue;
     }
     if (l.startsWith("|")) {

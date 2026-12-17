@@ -85,3 +85,7 @@
 .fx-section .fx-title { margin: 0 0 4px; font-weight: 600; }
 .fx-section .fx-steps { font-family: var(--mono, monospace); font-size: var(--fs-s); color: var(--muted); margin: 0 0 8px; text-align: start; }
 .fx-section .fx-group + .fx-group { margin-top: 10px; }
+/* WC: two cursors in a narrow plot - the delta shrinks (to an ellipsis, then nothing) before the name does: the name
+   is what says which line it is (it was squeezed to "…" while the delta kept its whole room) */
+.chip .dlt { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chip .nm { flex: 0 1 auto; min-width: 0; }

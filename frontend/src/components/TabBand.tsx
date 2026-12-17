@@ -2,12 +2,12 @@ import { countRender } from "../perf";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, latest } from "../api";
-import { actions, activeTab, isHiddenRec, onTimeAxis, signalName, tabBandLanes, useApp } from "../store";
+import { actions, activeTab, isHiddenRec, onTimeAxis, tabBandLanes, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { inkOn, labelsOf, labelText, stateColor } from "../values";
 import { bandMenuItems } from "../lanes";
 import { SIGNAL_MIME } from "./PlotView";
-import { addStateRows, droppedIds } from "../stripRows";
+import { addStateRows, droppedIds, laneName } from "../stripRows";
 import { openMenu } from "./Overlays";
 
 type Marks = Record<string, { points: [number, number | null][]; tooMany: boolean; end: number | null }>;
@@ -51,6 +51,7 @@ function Band() {
   const hiddenRecs = useApp((s) => s.hiddenRecs);          // LY4: a hidden recording's lanes are not drawn
   const lanes = tabBandLanes(ws.globalStates, tab).filter((id) => runs.some((r) => r.signals.some((x) => x.id === id)) && !inStrip.includes(id) && !isHiddenRec(runs, hiddenRecs, id));
   const first = tab.plots.find(onTimeAxis);
+  const tabSigs = tab.plots.flatMap((p) => p.signals.map((s) => s.sig));
   const view = useApp((s) => (first ? s.xViews[first.id] : undefined));
   const hover = useApp((s) => (s.hover && tab.plots.some((p) => p.id === s.hover!.plotId) ? s.hover.t : null));
   const [marks, setMarks] = useState<Marks>({});
@@ -132,7 +133,7 @@ function Band() {
       style={box ? ({ "--band-left": `${box.left}px`, "--band-width": `${box.width}px` } as React.CSSProperties) : undefined}>
       {lanes.map((id) => {
         const segs = segsOf(marks[id]);
-        const name = signalName(runs, id, false);
+        const name = laneName(runs, id, tabSigs);      // WA: whose lane, when the tab shows several recordings
         const under = lines.map((l) => ({ ...l, seg: at(segs, l.t) }));
         return (
           <div key={id} className="band-row" data-lane={id}>

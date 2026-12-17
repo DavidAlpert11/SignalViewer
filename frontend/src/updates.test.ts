@@ -70,6 +70,17 @@ describe("the notice's buttons", () => {
 describe("the words of a check that found nothing", () => {
   test("a source answered: the latest version", () => expect(U.nothingNewKey({ folder: "ok", online: "off" }, "folder")).toBe("upgLatest"));
   test("checking is off", () => expect(U.nothingNewKey({ folder: "off", online: "off" }, "off")).toBe("upgCheckOff"));
+  // the walk (WB): the server never says "ok" for nothing new - these are its words for "read, nothing newer"
+  test("the folder or GitHub had nothing newer: the latest version", () => {
+    expect(U.nothingNewKey({ folder: "no newer file", online: "not chosen" }, "folder")).toBe("upgLatest");
+    expect(U.nothingNewKey({ folder: "no folder set", online: "no newer version" }, "folder+online")).toBe("upgLatest");
+  });
+  test("the folder was read but cannot offer what it holds: Settings says why", () => {
+    for (const w of ["no package of this kind", "no complete newer file", "newer file does not match latest.json: x.exe",
+      "newer file cannot be read: x.7z: BCJ2", "no signed latest.json for the newer file (x)", "latest.json signature is not valid"])
+      expect(U.nothingNewKey({ folder: w, online: "not chosen" }, "folder")).toBe("upgFolderSays");
+    expect(U.nothingNewKey({ folder: "folder not found", online: "not chosen" }, "folder")).toBe("upgNoSource");
+  });
   test("no source answered", () => expect(U.nothingNewKey({ folder: "no folder set", online: "off" }, "folder")).toBe("upgNoSource"));
   test("why no check, by reason", () => {
     expect(U.noUpdatesKey("env")).toBe("upgNo_env");
@@ -78,6 +89,7 @@ describe("the words of a check that found nothing", () => {
   });
   test("a folder problem, in words", () => {
     expect(U.folderProblemKey("missing")).toBe("upgFolder_missing");
+    expect(U.folderProblemKey("incomplete")).toBe("upgFolder_incomplete");
     expect(U.folderProblemKey("empty")).toBe("upgFolder_empty");
     expect(U.folderProblemKey("unreachable")).toBe("upgFolder_unreachable");
     expect(U.folderProblemKey("unusable")).toBe("upgFolder_unusable");

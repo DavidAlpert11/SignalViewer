@@ -17,6 +17,7 @@ import { CAPABILITIES, capKey } from "../capabilities";
 import { HOW_TOS, howKey } from "../howTo";
 import { COMMANDS, context, entryOf, kwText, rankEntries, type Entry, type SubCmd } from "../commands";
 import { listRecordings } from "../recordings";
+import { derivedLabel } from "../derivedLabel";
 
 const AREA_ICON: Record<NonNullable<AreaCommand["icon"]>, React.ReactNode> = {
   undo: <Icon.Undo />, redo: <Icon.Redo />, open: <Icon.Open />, save: <Icon.Save />, report: <Icon.Report />,
@@ -142,8 +143,10 @@ export default function CommandPalette() {
     for (const [r, c] of [[1, 1], [2, 1], [3, 1], [4, 1], [2, 2]] as const)
       base.push(row(`layout${r}${c}`, `${t("layout")} ${r} × ${c}`, t("layout"), () => actions.setLayout(r, c), { icon: <Icon.Layout /> }));
     for (const run of runs)
-      for (const s of run.signals)
-        base.push({ id: s.id, label: s.name, group: run.name, more: "", signal: true, icon: <Icon.Analysis />, run: () => actions.addSignal(s.id) });
+      for (const s of run.signals) {
+        const lb = run.format === "derived" ? derivedLabel(runs, s, lang) : null;     // WA: found by its label and its name
+        base.push({ id: s.id, label: lb ?? s.name, group: run.name, more: lb ? s.name : "", signal: true, icon: <Icon.Analysis />, run: () => actions.addSignal(s.id) });
+      }
     return base;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runs, open, t, lang]);

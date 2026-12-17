@@ -86,3 +86,28 @@ def test_a_submenu_after_a_flipped_one_stays_on_screen(pg):
         pg.locator(f".menu.ctx button[data-cmd='{cmd}']").hover()
         pg.wait_for_function("""() => { const s = document.querySelector('.menu.ctx.sub'); if (!s) return false;
             const r = s.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }""", timeout=3000)
+
+
+def test_two_cursors_in_a_narrow_plot_keep_the_names_and_the_selection_bar_fits(pg):
+    """WC: with two cursors a chip's delta gives way before its name (the name was squeezed to "…"), and at 1024 px the
+    selection bar's × stays inside the stage (it reached past its edge)."""
+    pg.set_viewport_size({"width": 1024, "height": 700})
+    open_files(pg, "run_a.csv", "run_b.csv")
+    set_layout(pg, 3, 1)
+    pg.keyboard.press("1"); sig(pg, "Speed", 0).click(); sig(pg, "Speed", 1).click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 2")
+    chips = pg.locator(".plot").first.locator(".chip")
+    chips.nth(0).click(modifiers=["Control"]); chips.nth(1).click(modifiers=["Control"])
+    pg.wait_for_selector(".stage-sel-clear")
+    box = pg.locator(".plot").first.locator(".u-over").bounding_box()
+    pg.mouse.click(box["x"] + box["width"] * 0.3, box["y"] + box["height"] / 2)
+    if not pg.evaluate("window.__sv.state().cursor.dual"):
+        pg.keyboard.press("d")                                                     # D: two cursors
+    pg.wait_for_function("window.__sv.state().cursor.dual")
+    pg.wait_for_selector(".plot .chip .dlt")
+    names = chips.locator(".nm").evaluate_all("els => els.map((e) => e.getBoundingClientRect().width)")
+    assert min(names) >= 24, names
+    edge = pg.evaluate("""() => { const x = document.querySelector('.stage-sel-clear').getBoundingClientRect(),
+        s = document.querySelector('.stage-sel').getBoundingClientRect(), st = document.querySelector('.stage').getBoundingClientRect();
+        return [x.right <= s.right, s.right <= st.right]; }""")
+    assert edge == [True, True], edge

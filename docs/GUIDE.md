@@ -146,6 +146,8 @@ flight. Nothing is copied; each file keeps its own rate.
 - **Show B instead of A:** right-click a tab's name ▸ *Show ▸ B instead of A* (or the plot's ⋯ menu for one
   plot) swaps every line of recording A for the same signal of B, coloured by the usual rule; signals B does
   not have stay A's and the notice counts them. One Undo.
+  A lane inside a plot always shows the recording of that plot's lines; the tab's band shows the tab's own lanes,
+  and a lane's name carries its recording's tag when the lines beside it come from more than one recording.
 - **The same signal from another recording:** right-click a line's chip ▸ **Add the same signal from ▸** a recording
   adds that recording's line beside it in this plot (Ctrl+click several chips first: all of them); the plot then
   colours by recording by itself. One Undo.
@@ -546,6 +548,8 @@ vector, a unit vector; a quaternion to Euler angles, a rotation vector, axis and
 and back. Each result is a group of new signals, kept with the session, one Undo. *Create signals →
 Vectors and attitudes* has every operation with every choice (12 Euler orders, scalar first or last,
 the direction, rotate a vector, compose two attitudes).
+A result reads by what it is ("q → Euler 3-2-1 · roll", "A × B · x"); its name (`q_euler321.roll`) is the one
+formulas use, shown beside it in the formula editor and found by Ctrl+K as well.
 
 The conventions: Hamilton quaternions, scalar first (w, x, y, z) - as ArduPilot and PX4 log them;
 the rotation turns the body into the reference (NED), v_ref = R · v_body; Euler angles are turned from

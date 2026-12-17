@@ -50,7 +50,11 @@ If the tag's build fails (Windows / macOS only, typically), fix on main and tell
        offered; publishing is what offers the version online.
     2. **Copy the new file(s) for his machines into the lab's updates folder** (the network share), as they are on the
        release page - e.g. `SignalViewer-Setup-X.Y.Z.exe` (Windows installs), the Windows portable's `-Windows-x64-portable.zip`
-       (the zip, not its .7z twin), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. Copy the release's `latest.json` **and `latest.json.sig`** beside them too (they replace the old ones): a folder file `latest.json` describes must match its checksum, and a copy with the release key installs nothing without a valid `.sig` (SEC / SEC2, docs/install.md *Whom the folder trusts*). No script.
+       (the zip, not its .7z twin), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. Copy the release's `latest.json` **and `latest.json.sig`** beside them too (they replace the old ones; a release made before the key existed has no `.sig`): a folder file `latest.json` describes must match its checksum, and a copy with the release key installs nothing without a valid `.sig`. No script. These are the three steps of docs/updates.md *At every release* (the one place they are written; docs/install.md links there) - keep the three in step.
+
+    **A required update (FINB):** only if the owner asks for one - a line starting with `**Required update**` in the
+    version's CHANGELOG section before the tag; the release job (`make_latest_json.py --changelog CHANGELOG.md`) then
+    writes `"required": true`, honoured online and from the folder's `latest.json` (docs/updates.md *A required update*).
 
     **The release signing key (SEC2) - once, by the owner, never by an agent:** on his own computer,
     `python tools/make_signing_key.py` adds the public key to `backend/svcore/update_keys.json` and prints the private

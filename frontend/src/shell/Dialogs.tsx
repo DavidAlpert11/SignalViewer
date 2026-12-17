@@ -2,6 +2,7 @@
    Each one's code loads on demand (lazyPreload) and is mounted only while its state says it is open. */
 import { Suspense } from "react";
 import { lazyPreload } from "../lazyPreload";
+import { loadWords } from "../i18n";
 import { useApp } from "../store";
 
 const ImportDialog = lazyPreload(() => import("../components/ImportDialog"));
@@ -9,7 +10,7 @@ const Help = lazyPreload(() => import("../components/Help"));
 const GuideDialog = lazyPreload(() => import("../components/GuideDialog"));
 const AboutDialog = lazyPreload(() => import("../components/AboutDialog"));       // UG: Help ▸ About
 const NamingDialog = lazyPreload(() => import("../components/NamingDialog"));
-const CapabilitiesDialog = lazyPreload(() => import("../components/CapabilitiesDialog"));
+const CapabilitiesDialog = lazyPreload(async () => { await loadWords(); return import("../components/CapabilitiesDialog"); });   // FINB: How do I… / What's new words
 const SettingsDialog = lazyPreload(() => import("../components/SettingsDialog"));
 const CompareTable = lazyPreload(() => import("../components/CompareTable"));
 const TemplateLibrary = lazyPreload(() => import("../components/TemplateLibrary"));

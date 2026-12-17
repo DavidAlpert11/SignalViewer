@@ -637,4 +637,6 @@ export const en = {
   ly4RecUp: "Move up (earlier tag and colour)",
   ly4RecDown: "Move down (later tag and colour)",
   ly4RecGrip: "Drag to another recording's row: the order of the recordings, and with it their tags (A, B, C) and colours",
+  ly4InspHidden1: "1 recording hidden - not in these numbers (the eye in Files shows it)",
+  ly4InspHiddenN: "{n} recordings hidden - not in these numbers (the eye in Files shows them)",
 };

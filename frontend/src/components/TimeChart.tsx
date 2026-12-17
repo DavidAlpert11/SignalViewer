@@ -14,6 +14,7 @@ import { drawCondsOn, drawLogMarksOn, drawStatesOn, laneCss, laneRows, type Stat
 import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom } from "./chartUtil";
 import { PRESENTER_LINE, shownScale } from "../presenter";
 import { denseShapes } from "./denseLine";
+import { laneInPlot, laneName } from "../stripRows";
 
 interface Props {
   tab: Tab; plot: Plot; index: number; onLoading: (b: boolean) => void;
@@ -22,20 +23,45 @@ interface Props {
 }
 
 /** MRi: a dense line's path builder - its pixel columns filled at its width `w` (device px), its dash pattern along x
- *  (components/denseLine.ts). Not stroked: a wide stroke over a dense zig-zag costs 25-90x without a GPU. */
+ *  (components/denseLine.ts). Not stroked: a wide stroke over a dense zig-zag costs 25-90x without a GPU.
+ *  FINB (1.58, the 1.57 comparison): an opaque line's column rects are not one Path2D (Skia rasterises thousands of
+ *  overlapping rects in a path 5-90x slower) but fillRect calls in the drawSeries hook (drawDenseRects) - as fast as
+ *  1.57's 1 px stroke at every width. A translucent line (a faded setpoint) keeps the path: overlapping fillRects would
+ *  darken where columns overlap. The joins across empty columns stay a path either way. */
+const DENSE_RECTS = new WeakMap<uPlot, Map<number, { rects: number[]; color: string }>>();
+const OPAQUE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 function densePaths(color: string, w: number, dash: number[] | null): uPlot.Series.PathBuilder {
+  const direct = OPAQUE.test(color);
   return (u, si, i0, i1) => {
     const xs = u.data[0] as ArrayLike<number>, ys = u.data[si] as ArrayLike<number | null>;
     const sk = u.series[si].scale ?? "y";
     const { rects, quads } = denseShapes(xs, ys, Math.max(0, i0 - 1), Math.min(xs.length - 1, i1 + 1),
       (v) => u.valToPos(v, "x", true), (v) => u.valToPos(v, sk, true), { w, pattern: dash, origin: u.bbox.left });
     const p = new Path2D();
-    for (let k = 0; k < rects.length; k += 4) p.rect(rects[k], rects[k + 1], rects[k + 2], rects[k + 3]);
+    let byU = DENSE_RECTS.get(u);
+    if (!byU) DENSE_RECTS.set(u, byU = new Map());
+    if (direct) byU.set(si, { rects, color });
+    else {
+      byU.delete(si);
+      for (let k = 0; k < rects.length; k += 4) p.rect(rects[k], rects[k + 1], rects[k + 2], rects[k + 3]);
+    }
     for (let k = 0; k < quads.length; k += 8) {
       p.moveTo(quads[k], quads[k + 1]); p.lineTo(quads[k + 2], quads[k + 3]); p.lineTo(quads[k + 4], quads[k + 5]); p.lineTo(quads[k + 6], quads[k + 7]); p.closePath();
     }
     return { stroke: null, fill: p, _fill: color, flags: 0 };
   };
+}
+/** FINB: the drawSeries hook - an opaque dense line's columns, right after uPlot drew its series (the order of the lines kept). */
+function drawDenseRects(u: uPlot, si: number) {
+  const d = DENSE_RECTS.get(u)?.get(si);
+  if (!d || !d.rects.length) return;
+  const ctx = u.ctx, b = u.bbox, r = d.rects;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(b.left, b.top, b.width, b.height); ctx.clip();
+  ctx.fillStyle = d.color;
+  // x on whole device pixels: neighbouring columns meet without a lighter seam (each rect is smoothed on its own)
+  for (let k = 0; k < r.length; k += 4) { const x0 = Math.round(r[k]); ctx.fillRect(x0, r[k + 1], Math.max(1, Math.round(r[k] + r[k + 2]) - x0), r[k + 3]); }
+  ctx.restore();
 }
 
 /** W13.2: the tabs whose first plot drew in already (this session), and the size above which it does not */
@@ -120,8 +146,15 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   const globalStates = useApp((s) => s.ws.globalStates);
   // U3: lanes the tab shows once above its plots are not repeated here (unless this plot asks for them)
   const inBand = plot.ownBand ? [] : tabBandLanes(globalStates, tab);
-  const shared = [...new Set([...(globalStates ?? []), ...(tab.sharedStates ?? [])])]
-    .filter((id) => !plot.signals.some((s) => s.sig === id) && !inBand.includes(id));
+  // WA: a lane inside a plot is the recording of the plot's lines (laneInPlot) - one swapped to B by *Show B instead
+  // of A* draws B's lane itself, the band above keeps the tab's. Drawn id -> the tab's lane (its menu, its tooltip)
+  const laneFrom = new Map<string, string>();
+  for (const id of new Set([...(globalStates ?? []), ...(tab.sharedStates ?? [])])) {
+    const d = laneInPlot(runs, id, sigIds);
+    if (plot.signals.some((s) => s.sig === d) || (d === id && inBand.includes(id)) || laneFrom.has(d)) continue;
+    laneFrom.set(d, id);
+  }
+  const shared = [...laneFrom.keys()];
   const stateIds = [...plot.signals.filter((s) => s.state).map((s) => s.sig), ...shared];
   const stateKey = stateIds.join("|");
   const runsKey = runsDataKey(runs);
@@ -279,7 +312,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     const ownStates = sigs.filter((s) => s.state);
     const onlyStates = ownStates.length > 0 && ownStates.length === sigs.length;
     const stateSigs = [...ownStates, ...shared.filter((id) => runsRef.current.some((r) => r.signals.some((x) => x.id === id)))
-      .map((id) => ({ sig: id, color: "#8B949E", width: 1, scale: 1, offset: 0, state: true, shared: true } as typeof sigs[number] & { shared: boolean }))];
+      .map((id) => ({ sig: id, label: laneName(runsRef.current, id, sigIds), color: "#8B949E", width: 1, scale: 1, offset: 0, state: true, shared: true } as typeof sigs[number] & { shared: boolean }))];
     const laneLayout = (u: uPlot) => laneRows(u, stateSigs.length, onlyStates);
     const drawConds = (u: uPlot) => drawCondsOn(u, condRef.current, changeRef.current);
     const hatch: { p: CanvasPattern | null } = { p: null };       // made once per plot, on the first draw
@@ -509,6 +542,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
           spanGaps: false, points: { show: false }, label })),
       ],
       hooks: {
+        drawSeries: [drawDenseRects],       // FINB: a dense opaque line's columns (densePaths)
         setCursor: [
           (u) => {
             const idx = u.cursor.idx;
@@ -616,7 +650,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       const rect = u.over.getBoundingClientRect();
       (e as MouseEvent & { svTime?: number }).svTime = u.posToVal(e.clientX - rect.left, "x");
       const lane = laneAt(e);                          // a lane's own menu: where it is shown (PlotView)
-      if (lane) (e as MouseEvent & { svLane?: string }).svLane = lane.sig;
+      if (lane) (e as MouseEvent & { svLane?: string }).svLane = laneFrom.get(lane.sig) ?? lane.sig;
     };
     u.over.addEventListener("contextmenu", onCtx);
     host.addEventListener("wheel", onWheel, { passive: false });
@@ -634,8 +668,9 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       const s = stateSigs[lane.k];
       const st = useApp.getState();
       const nm = s.label || s.sig.slice(s.sig.indexOf("/") + 1);
-      const scope = (st.ws.globalStates ?? []).includes(s.sig) ? translate(st.lang, "laneTipAll")
-        : (tab.sharedStates ?? []).includes(s.sig) ? translate(st.lang, "laneTipTab") : "";
+      const from = laneFrom.get(s.sig) ?? s.sig;
+      const scope = (st.ws.globalStates ?? []).includes(from) ? translate(st.lang, "laneTipAll")
+        : (tab.sharedStates ?? []).includes(from) ? translate(st.lang, "laneTipTab") : "";
       const m = statesRef.current[s.sig];
       const tv = u.posToVal(e.clientX - u.over.getBoundingClientRect().left, "x");
       let what = "";

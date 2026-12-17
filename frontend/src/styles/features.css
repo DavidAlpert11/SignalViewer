@@ -132,6 +132,7 @@
 .guide-body h3 { font-size: var(--fs-l); margin: 18px 0 6px; }
 .guide-body ul, .guide-body ol { padding-inline-start: 20px; margin: 6px 0; }
 .guide-pre { background: var(--panel-2); border-radius: var(--r-s); padding: 8px 10px; overflow-x: auto; font-size: var(--fs-s); line-height: 1.4; }
+.guide-anchor { color: var(--accent, var(--ink-strong)); text-decoration: underline; cursor: pointer; }   /* a link to a part of the same page */
 .guide-body li { margin: 3px 0; }
 .guide-body code { background: var(--panel-2); border-radius: var(--r-s); padding: 0 4px; font-size: .92em; direction: ltr; unicode-bidi: isolate; }
 .guide-table { border-collapse: collapse; margin: 8px 0; }

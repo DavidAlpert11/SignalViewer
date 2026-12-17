@@ -101,6 +101,13 @@ def y_label(signals: List[Dict]) -> str:
     return ""
 
 
+# FINB: why a frequency response is missing from its plot (the app's ancFrfShort / ancFrfNoOverlap)
+FRF_WORDS = {"en": {"short": "Too few samples together for a frequency response - widen the span.",
+                    "nooverlap": "The two signals do not overlap in time in this span."},
+             "he": {"short": "מעט מדי דגימות משותפות לתגובת תדר - יש להרחיב את הטווח.",
+                    "nooverlap": "שני הסיגנלים לא חופפים בזמן בטווח הזה."}}
+
+
 def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool = False) -> Dict:
     """Resolve a plot spec from the UI into display data + full-resolution statistics. `full` (CP1, the page for
     Confluence): a long line keeps every sample as its finest level (the zoom levels draw it until zoomed in)."""
@@ -116,6 +123,11 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
     if mode == "time" and spec.get("conds"):         # RP: the conditions the app shades on the plot ({name, color, iv})
         out["conds"] = [{"name": str(c.get("name") or ""), "color": str(c.get("color") or "#E5534B"),
                          "iv": [[float(a), float(b)] for a, b in (c.get("iv") or [])]} for c in spec["conds"] if isinstance(c, dict)]
+    if mode == "time" and isinstance(spec.get("cursors"), list):   # FINB: the screen's cursors (a dual pair: two, the span shaded)
+        try:
+            out["cursors"] = [float(c) for c in spec["cursors"][:2]]
+        except (TypeError, ValueError):
+            pass
     if mode == "spec":
         return _spec_data(store, spec, out)
     if mode == "env":
@@ -194,6 +206,10 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
             r = frequency_response(ta, xa, t, y, fr.get("t0"), fr.get("t1"))
             part = fr.get("part") if fr.get("part") in ("gain", "phase", "coh") else "gain"
             if r.get("status") != "ok":
+                # FINB: not drawn - said under the plot in the report's language, as the app says it (FrfChart)
+                why = FRF_WORDS[out["lang"]]["short" if r.get("status") == "short" else "nooverlap"]
+                if why not in out["caption"]:
+                    out["caption"] = (out["caption"].rstrip() + " " + why).strip()
                 continue
             sig["x"], sig["y"] = np.asarray(r["f"], dtype=np.float64), np.asarray(r[part], dtype=np.float64)
             # RP: no table of B's time statistics under a gain / phase / coherence (every page leaves out a line
@@ -1174,6 +1190,11 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
                 ax.axvspan(tv, t2, color="#3D8BFD", alpha=0.1, linewidth=0)
             ax.annotate(_bidi(str(n.get("text", ""))[:40]), (tv, 1), xycoords=("data", "axes fraction"), xytext=(3, -10),
                         textcoords="offset points", fontsize=6.5, color="#3D8BFD")
+        cs = pdata.get("cursors") or []                      # FINB: the cursors as on the screen, the span of a pair shaded
+        if len(cs) == 2:
+            ax.axvspan(min(cs), max(cs), color="#F0A020", alpha=0.12, linewidth=0)
+        for c in cs:
+            ax.axvline(c, color="#F0A020", linewidth=1.1)
     if mode == "time" and pdata.get("range"):
         ax.set_xlim(*pdata["range"])
         _fit_y_to_window(ax, ax2, pdata)

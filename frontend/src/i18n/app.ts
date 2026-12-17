@@ -355,6 +355,7 @@ export const en = {
   upgMsgLog: "Details are in {log}",
   upgDismiss: "OK",
   upgLatest: "You have the latest version ({v}).",
+  upgFolderSays: "No newer version can be offered from the updates folder - Settings ▸ Updates says why and what to do.",
   upgCheckOff: "Checking for updates is off - choose a way in Settings ▸ Updates.",
   upgNoSource: "No new version could be looked for: the updates folder is not set or not reachable, and online is off or did not answer. See Settings ▸ Updates.",
   upgCheckFailed: "Could not look for updates: {err}",
@@ -369,6 +370,7 @@ export const en = {
   upgFolder_missing: "The folder does not exist",
   upgFolder_unreachable: "The folder was not reachable (last tried {when})",
   upgFolder_empty: "No Signal Viewer package in this folder",
+  upgFolder_incomplete: "The newer file in this folder is not complete - it is still being copied, or the copy is damaged. If this stays after a few minutes, copy it again from the release page",
   upgFolder_unusable: "The newer package in this folder cannot be installed by this version (it was packed in a way the app cannot unpack) - install that version by hand from its release page",
   // UPp / UPl: the app's folder is not writable for this user - said before Update now
   upgAdmin_elevate: "Signal Viewer is installed for all users: Windows will ask for an administrator's approval when the update runs.",

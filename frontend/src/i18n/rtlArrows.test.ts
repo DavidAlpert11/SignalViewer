@@ -16,3 +16,9 @@ test("a conversion between Hebrew words points from the first to the second (no 
   expect(bad).toEqual([]);
   expect(translate("he", "cmd_vec-toQuat" as never)).toBe("זוויות אוילר ← קווטרניון");
 });
+
+test("names on either side of an arrow in Hebrew are isolated, so two Latin names keep their order; English as it is", () => {
+  expect(translate("he", "ancFrfItem", { a: "Roll", b: "Pitch" })).toBe("תגובת תדר \u2068Roll\u2069 ← \u2068Pitch\u2069");
+  expect(translate("en", "ancFrfItem", { a: "Roll", b: "Pitch" })).not.toContain("\u2068");
+  expect(translate("he", "selDiff", { a: "Roll", b: "Pitch" })).toBe("Roll − Pitch");          // no arrow: untouched
+});

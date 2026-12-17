@@ -361,7 +361,9 @@ jobs:
           ls -la out
           V="${GITHUB_REF_NAME#v}"
           # UP7: what the app's online check reads - the four packages' names, sizes and sha256, from these files
-          python3 tools/make_latest_json.py out --version "$V" --notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+          # FINB: required when the version's CHANGELOG section has a line "Required update" (docs/updates.md)
+          python3 tools/make_latest_json.py out --version "$V" --notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" \
+            --changelog CHANGELOG.md
           cat out/latest.json
           # SEC2: latest.json.sig beside it - checked with the app's own verifier and an independent one (openssl)
           python3 tools/sign_latest.py out/latest.json --release

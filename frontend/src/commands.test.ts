@@ -264,3 +264,9 @@ describe("WC (Hebrew walk): the error between two lines is named as the plot men
     expect(e?.label).toContain("ATT.Roll·B − ATT.Roll·A");
   });
 });
+
+it("WA: a vector / attitude result is found by its label and by its name (formulas)", () => {
+  const items = [{ id: "derived/XKQ_Q_euler321.roll", label: "XKQ_Q → Euler 3-2-1 · roll", group: "derived", more: "XKQ_Q_euler321.roll", signal: true, run: () => {} },
+    { id: "a/GPS.Spd", label: "GPS.Spd", group: "anc.csv", more: "", signal: true, run: () => {} }] as unknown as Entry[];
+  for (const q of ["Euler 3-2-1 roll", "XKQ_Q_euler321.roll"]) expect(rankEntries(items, q).map((e) => e.id)[0]).toBe("derived/XKQ_Q_euler321.roll");
+});

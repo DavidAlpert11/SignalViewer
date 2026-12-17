@@ -31,6 +31,25 @@ class Stop:
                 raise uh._Crash(step)
 
 
+def _fake_exchange(a, b):
+    t = a + ".x"
+    os.rename(a, t)
+    os.rename(b, a)
+    os.rename(t, b)
+    return True
+
+
+RUNONCE = {}
+
+
+def _fake_runonce(updates, j, on, prefer):
+    if on:
+        uh.recover_ps1(j, prefer)       # the script is still made (its text is checked below)
+        RUNONCE[uh.GUARD] = prefer
+    else:
+        RUNONCE.pop(uh.GUARD, None)
+
+
 def _setup(tmp_path, monkeypatch, exchange=True, exit_code=None):
     app = tmp_path / "SignalViewer"
     _make_app(app, "1.1.0")
@@ -42,6 +61,10 @@ def _setup(tmp_path, monkeypatch, exchange=True, exit_code=None):
     guards = []
     if not exchange:
         monkeypatch.setattr(uh, "_exchange", lambda a, b: False)
+    elif os.name == "nt":               # the POSIX path's states on Windows' CI too: an exchange faked by three renames
+        monkeypatch.setattr(uh, "_exchange", _fake_exchange)
+    if os.name == "nt":                 # RunOnce in a dict, never the runner's (or a developer's) registry
+        monkeypatch.setattr(uh, "_guard_windows", _fake_runonce)
     real_guard = uh.guard
     monkeypatch.setattr(uh, "guard", lambda u, j, on, prefer="new": guards.append((on, prefer)) or real_guard(u, j, on, prefer))
     pkg = _make_zip(tmp_path / "SignalViewer-1.2.0-Linux-x64-portable.zip", "1.2.0")
@@ -138,7 +161,7 @@ def test_a_good_update_leaves_no_journal_marker_or_guard(tmp_path, monkeypatch):
         assert uh.main(args) == 0
         assert _version(app) == "1.2.0" and not (app / uh.MARK).exists() and not (updates / "swap.json").exists()
         assert guards == ([] if exchange else [(True, "new"), (False, "new")])
-        assert not any(os.path.exists(e) for e in uh._autostart_entries())
+        assert not any(os.path.exists(e) for e in uh._autostart_entries()) and not RUNONCE   # nothing left at logon
 
 
 def test_a_journal_a_helper_still_works_on_is_left_alone(tmp_path, monkeypatch):
@@ -184,6 +207,59 @@ def test_the_windows_logon_script_carries_its_paths_as_json():
     cfg = json.loads(text.split("@'\n", 1)[1].split("\n'@", 1)[0])
     assert cfg == {"app": j["appDir"], "new": j["new"], "old": j["old"], "id": "ab12", "prefer": "old"}
     assert "\n'@" not in json.dumps(cfg)
+
+
+class _Key:
+    def __init__(self, reg):
+        self.reg = reg
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def _fake_winreg(reg):
+    """The few winreg calls the RunOnce guard makes, on a dict - so every OS's CI runs the Windows code."""
+    import types
+    w = types.ModuleType("winreg")
+    w.HKEY_CURRENT_USER, w.KEY_SET_VALUE, w.REG_SZ = "HKCU", 2, 1
+    w.CreateKey = lambda hive, key: (reg.setdefault((hive, key), {}), _Key(reg))[1]
+    w.OpenKey = lambda hive, key, res, access: _Key(reg)
+
+    def set_value(k, name, res, typ, value):
+        reg[("HKCU", RUN)][name] = value
+
+    def delete_value(k, name):
+        if name not in reg.get(("HKCU", RUN), {}):
+            raise FileNotFoundError(name)
+        del reg[("HKCU", RUN)][name]
+    w.SetValueEx, w.DeleteValue = set_value, delete_value
+    return w
+
+
+RUN = r"Software\Microsoft\Windows\CurrentVersion\RunOnce"
+
+
+def test_the_windows_runonce_guard_is_set_and_removed(tmp_path, monkeypatch):
+    """Windows' guard on any OS: the value names recover.ps1 (written beside the journal) and goes away after."""
+    reg = {}
+    monkeypatch.setitem(sys.modules, "winreg", _fake_winreg(reg))
+    monkeypatch.setattr(sys, "platform", "win32")
+    j = {"appDir": str(tmp_path / "SignalViewer"), "new": str(tmp_path / "SignalViewer.new"),
+         "old": str(tmp_path / "SignalViewer.old"), "id": "ab12"}
+    uh._guard_windows(str(tmp_path), j, True, "new")
+    cmd = reg[("HKCU", RUN)][uh.GUARD]
+    assert "-File" in cmd and str(tmp_path / "recover.ps1") in cmd and len(cmd) <= 259
+    assert '"prefer": "new"' in (tmp_path / "recover.ps1").read_text(encoding="utf-8-sig")
+    uh._guard_windows(str(tmp_path), j, False, "new")
+    assert reg[("HKCU", RUN)] == {}
+    uh._guard_windows(str(tmp_path), j, False, "new")        # already gone: fine
+    deep = tmp_path / ("d" * 240)
+    deep.mkdir()
+    with pytest.raises(OSError, match="too long for RunOnce"):
+        uh._guard_windows(str(deep), j, True, "new")         # then guard() logs it; the next start settles
 
 
 def test_the_installer_script_journals_and_recovers():

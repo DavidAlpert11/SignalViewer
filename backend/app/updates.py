@@ -63,7 +63,9 @@ QUIT = threading.Event()            # browser / --no-open: run.py's loop stops t
 EVERY = 24 * 3600.0                 # seconds between automatic checks
 EVERY_AFTER_FAILS = 7 * 24 * 3600.0     # ... after FAILS_LONG folder failures in a row
 FAILS_LONG = 3
-PROBLEMS = ("missing", "unreachable", "empty", "unusable", "mismatch", "unsigned", "badsig")
+# incomplete: a newer file that is still being copied - or one that never opens as a whole package (damaged): said in
+# Settings so a broken copy is not silently ignored for ever
+PROBLEMS = ("missing", "unreachable", "empty", "unusable", "mismatch", "unsigned", "badsig", "incomplete")
 PENDING = {"folder": "pending", "online": "pending"}
 _STARTED = time.monotonic()         # the first automatic check waits SV_UPDATES_DELAY seconds after this
 
@@ -966,6 +968,8 @@ def _problem(why: str) -> Optional[str]:
         return "unsigned"
     if why.startswith(BADSIG):
         return "badsig"
+    if why == "no complete newer file":
+        return "incomplete"
     return None
 
 
@@ -1125,6 +1129,19 @@ def _folder_signed(folder: str, names: List[str]) -> Tuple[Optional[str], Option
     return read("latest.json", 256 * 1024), read(update_key.SIG_NAME, 4096)
 
 
+def _folder_text(folder: str, names: List[str]) -> Optional[str]:
+    return _folder_signed(folder, names)[0]
+
+
+def _manifest_required(manifest: Optional[str], version: str) -> bool:
+    """latest.json (its text) is of `version` and says `"required": true`."""
+    try:
+        d = json.loads(manifest or "")
+    except ValueError:
+        return False
+    return isinstance(d, dict) and str(d.get("version") or "").strip().lstrip("v") == version and d.get("required") is True
+
+
 def scan_folder(folder: str, kind: str, above: str = __version__,
                 settle: Optional[float] = None) -> Tuple[Optional[Dict[str, Any]], str]:
     """The highest complete package newer than `above` in the folder: (offer, why)."""
@@ -1199,7 +1216,10 @@ def scan_folder(folder: str, kind: str, above: str = __version__,
                 log.warning("updates folder: %s is not offered: %s", p, e)
                 unusable = unusable or "%s: %s: %s" % (UNUSABLE, os.path.basename(p), e)
                 continue
-        o = {"version": v, "source": "folder", "file": os.path.basename(p), "size": s[0], "required": False,
+        # FINB: a required version from the folder too - only from a latest.json this copy trusts for this very file
+        # (signed, or - no key built in - one that lists the file with its size; its sha256 is checked at fetch)
+        req = want is not None and _manifest_required(manifest if signed else _folder_text(folder, names), v)
+        o = {"version": v, "source": "folder", "file": os.path.basename(p), "size": s[0], "required": req,
              "notes": None, "path": p}
         if want is not None:
             o["sha256"] = want[0]       # fetch checks the copy against it

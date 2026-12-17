@@ -41,6 +41,7 @@ export default defineConfig({
       if (/node_modules[\\/]uplot[\\/]/.test(id)) return "uplot";
       if (/node_modules[\\/]zustand[\\/]/.test(id)) return "react";
       const lang = /[\\/]src[\\/]i18n[\\/](\w+)\.ts$/.exec(id);
+      if (lang?.[1] === "commandWords") return undefined;     // FINB: loaded on demand (i18n loadWords), not with the areas
       if (lang) return /^(app|common|files|plots|signals|welcome|templates|index)$/.test(lang[1]) ? "i18n-core" : "i18n-areas";
       return undefined;
     } } } },

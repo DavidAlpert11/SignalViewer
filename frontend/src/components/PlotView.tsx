@@ -36,7 +36,7 @@ const GeoChart = lazyPreload(() => import("./GeoChart"));
 const XYZChart = lazyPreload(() => import("./XYZChart"));
 const AttitudeChart = lazyPreload(() => import("./AttitudeChart"));
 import FFTChart from "./FFTChart";
-import FrfChart from "./FrfChart";
+const FrfChart = lazyPreload(() => import("./FrfChart"));       // FINB: not in the start-up bundle
 import HistChart from "./HistChart";
 import ContourChart from "./ContourChart";
 import EnvelopeChart from "./EnvelopeChart";
@@ -620,8 +620,9 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                   const [lo, hi] = s.scale < 0 ? [w.max, w.min] : [w.min, w.max];
                   return <span className="wstat" title={t("winStatsHint")}>{t("winMin")} <b>{f(lo)}</b> · {t("winMean")} <b>{f(w.mean)}</b> · {t("winMax")} <b>{f(hi)}</b></span>;
                 })()}
-                {/* WC: its room counts "Δ " and the padding (the delta ran over the unit beside it) */}
-                {dlt && <span className="dlt" style={{ minWidth: `calc(${valW.current[`${wkey}|d`] + 2}ch + 8px)` }} title={t("deltaHint")}>Δ {dlt}</span>}
+                {/* WC: its room counts "Δ " and the padding (the delta ran over the unit beside it); a width, not a minimum,
+                    so in a narrow plot it gives way before the name does (index.css .chip .dlt) */}
+                {dlt && <span className="dlt" style={{ width: `calc(${valW.current[`${wkey}|d`] + 2}ch + 8px)` }} title={t("deltaHint")}>Δ {dlt}</span>}
                 {/* DS2 / FX2: the chip's menu without knowing the right-click - its room always kept, faint on the active
                     plot, whole on hover / focus / selection (index.css); Tab reaches it, Enter or Space opens the menu */}
                 <span className="chip-more" role="button" tabIndex={0} aria-haspopup="menu" aria-label={t("chipMore", { name: shownName })} title={t("chipMore", { name: shownName })}
@@ -882,7 +883,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
           {mode === "occ" && <OccChart plot={drawn} index={index} onLoading={setLoading} />}
           {mode === "xyz" && <Suspense fallback={null}><XYZChart plot={drawn} index={index} onLoading={setLoading} emptyText={t("xyzNeedsThree")} /></Suspense>}
           {mode === "fft" && !plot.frf && <FFTChart plot={drawn} index={index} onLoading={setLoading} onPeaks={setPeaks} />}
-          {mode === "fft" && plot.frf && <FrfChart plot={drawn} index={index} onLoading={setLoading} />}
+          {mode === "fft" && plot.frf && <Suspense fallback={null}><FrfChart plot={drawn} index={index} onLoading={setLoading} /></Suspense>}
           {mode === "hist" && <HistChart plot={drawn} index={index} onLoading={setLoading} onStats={setHistStats} />}
           {mode === "contour" && <ContourChart plot={drawn} onLoading={setLoading} emptyText={t("contourNeedsThree")} />}
           {mode === "spec" && <SpecChart tab={tab} plot={drawn} index={index} onLoading={setLoading} />}

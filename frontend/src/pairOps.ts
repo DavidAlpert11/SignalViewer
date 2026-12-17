@@ -8,6 +8,7 @@ import { actions, activeTab, signalName, useApp, type MenuItem } from "./store";
 import { exportRange, pageLabel } from "./plotSpec";
 import { addTextToReport, metaOf } from "./reportDoc";
 import { editInPlace } from "./transforms";
+import { quickLabels } from "./quickOps";
 
 type Key = Parameters<typeof translate>[1];
 
@@ -70,7 +71,7 @@ export function frequencyResponse(a: string, b: string, plotId?: string) {
   const st = useApp.getState();
   const tr = (k: Key, p?: Record<string, string | number>) => translate(st.lang, k, p);
   const span = pairSpan(plotId);
-  const na = signalName(st.runs, a, false), nb = signalName(st.runs, b, false);
+  const lab = quickLabels([a, b], st.runs), na = lab.get(a)!, nb = lab.get(b)!;   // WC: "Roll·A", as the quick operations name them
   const frf = (part: "gain" | "phase" | "coh") => ({ frf: { a, part, ...(span ? { t0: span[0], t1: span[1] } : {}) } });
   actions.addTabOfPlots(tr("ancFrfTab", { a: na, b: nb }), [
     { ids: [b], mode: "fft", title: tr("ancFrfGainTitle", { a: na, b: nb }), patch: frf("gain") },
@@ -85,7 +86,7 @@ const fail = (e: unknown) => useApp.getState().toast({ kind: "error", text: Stri
 export function pairOpItems(a: string, b: string, plotId?: string): MenuItem[] {
   const st = useApp.getState();
   const tr = (k: Key, p?: Record<string, string | number>) => translate(st.lang, k, p);
-  const na = signalName(st.runs, a, false), nb = signalName(st.runs, b, false);
+  const lab = quickLabels([a, b], st.runs), na = lab.get(a)!, nb = lab.get(b)!;   // WC: "Roll·A", as the quick operations name them
   return [
     { cmd: "sel-delay", label: tr("ancLagItem"), title: tr("ancLagItemHint", { a: na, b: nb }), run: () => { delayAndCorrelation(a, b, plotId).catch(fail); } },
     { cmd: "sel-frf", label: tr("ancFrfItem", { a: na, b: nb }), title: tr("ancFrfItemHint"), run: () => frequencyResponse(a, b, plotId) },
