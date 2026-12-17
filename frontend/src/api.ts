@@ -943,6 +943,8 @@ export const api = {
   updatesRetry: (version: string) => call<{ offer: UpdateOffer }>("/api/updates/retry", { version }),
   updatesPendingCancel: () => call<UpdatesState>("/api/updates/pending/cancel", {}),
   updatesReveal: (path: string) => call<{ folder: string }>("/api/updates/reveal", { path }),
+  // UG: Help ▸ About - where the app is installed, where each user's settings are, the update's log
+  updatesAbout: () => call<{ appDir: string; dataDir: string; updateLog: string }>("/api/updates/about"),
 };
 
 /** F1: one column of "The file" (a signal's samples, mean rate, unit, gaps). */

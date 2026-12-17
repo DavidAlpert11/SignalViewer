@@ -20,6 +20,13 @@ rebuilding the layout.
 - **The first start asks how to look for new versions**: in a folder (the default), in a folder and online, or not at
   all. You can change it in Settings ▸ Updates, which also shows your version, the kind of installation and when the
   app last checked, and has *Check now*. *Check for updates* is also in Help and Ctrl+K.
+- **One page on managing versions and updates, for whoever looks after a lab's computers** - which file goes on
+  which computer and where it is installed, the updates folder and who may write to it, the steps at every release,
+  online or offline, turning updates off and on, what to do when something goes wrong, the questions a training brings
+  up - in English and Hebrew, on the site ([Managing versions and updates](docs/updates.md)) and inside the app,
+  offline: Help ▸ *Updates and versions - how it works…*, also linked from Settings ▸ Updates. **Help ▸ About Signal
+  Viewer** is now a small window: the version, the kind of installation and where it is, where each user's settings
+  are, how it looks for new versions and when it last looked, with *Check now*.
 - **The version number is always on screen** from the first moment, beside the app's name in the top row (a click
   opens Settings ▸ Updates), and in the window's title.
 - **The check never slows the app.** It runs in the background at most once a day, a few seconds after the start, and

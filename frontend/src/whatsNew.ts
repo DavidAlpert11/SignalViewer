@@ -13,7 +13,7 @@ export interface WhatsNew { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: WhatsNew[] = [
   { version: "1.58.0", items: [
-    { key: "wn_158_24", cmd: "upg-check" }, { key: "wn_158_1", cmd: "howto" }, { key: "wn_158_25", cmd: "plot-highlight" },
+    { key: "wn_158_24", cmd: "upg-check" }, { key: "wn_158_32", cmd: "upg-guide" }, { key: "wn_158_1", cmd: "howto" }, { key: "wn_158_25", cmd: "plot-highlight" },
     { key: "wn_158_26", cmd: "mrj-join" }, { key: "wn_158_27", cmd: "sel-ops" }, { key: "wn_158_2", cmd: "sel-sub" },
     { key: "wn_158_3", cmd: "ly-remove-plot" }, { key: "wn_158_4" }, { key: "wn_158_19", cmd: "plot-size" },
     { key: "wn_158_5", cmd: "plot-add-beside" }, { key: "wn_158_20", cmd: "plots-remove" },

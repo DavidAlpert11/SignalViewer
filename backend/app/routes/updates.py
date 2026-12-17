@@ -108,3 +108,25 @@ def updates_reveal(req: PathReq):
         fail(400, str(e))
     reveal_folder(folder)
     return {"folder": folder}
+
+
+# UG: Help ▸ About Signal Viewer - where this installation is and where it keeps each user's settings and logs (the
+# updates' own state stays /api/updates/state; this only adds the places, for the person who looks after the computer)
+
+
+@router.get("/api/updates/about")
+def updates_about():
+    import os
+
+    from app import prefs
+    logs = os.environ.get("SV_LOG_DIR") or os.path.join(prefs.APP_DIR, "logs")
+    kind = updates.install_kind()
+    # a package: its own folder; from source the folder of run.py; pip: where Python keeps the app's code (the program
+    # itself is Python's, so app_dir would name Python's folder)
+    if kind in updates.UPDATING or kind == "windows-x64-onefile":
+        where = updates.app_dir(kind)
+    elif kind == "pip":
+        where = os.path.dirname(os.path.dirname(os.path.abspath(updates.__file__)))
+    else:
+        where = prefs._RUN_DIR
+    return {"appDir": where, "dataDir": prefs.APP_DIR, "updateLog": os.path.join(logs, "update.log")}

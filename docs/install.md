@@ -113,6 +113,10 @@ desktop or old drivers; the 3D view still works, drawn by the processor.
 
 ## Updates
 
+**Looking after a lab's computers?** → [Managing versions and updates](updates.md) - one page for training and for
+sharing: which file goes where, the updates folder, the steps at every release, turning updates off, what to do when
+something goes wrong ([בעברית](updates.he.md)).
+
 The app looks for a newer version by itself, offers it, and installs it when you say so. It looks **in a folder**
 (e.g. your lab's network share, where the new release's file is simply copied) and, only if you choose it,
 **online** on GitHub. Nothing is copied, downloaded or installed until you choose *Update now*.
@@ -274,18 +278,9 @@ app only reads the folder - it never writes to it. Only the people doing this ro
 
 ### A lab's setup
 
-1. **One folder on a share**, e.g. `\\server\tools\SignalViewer`, that every computer can read. Copy the release's
-   files into it (as above).
-2. **Installed**: each user double-clicks `SignalViewer-Setup-X.Y.Z.exe` straight from that folder. It installs on
-   the local computer, for that user only (`%LOCALAPPDATA%\Programs\Signal Viewer`), with no administrator rights.
-   Many users may run it at the same time - the folder is only read. The installer writes down the folder it was run
-   from, so the first-start question already offers it; *OK* is all a user does.
-3. **Portable**: extract the `.zip` to a local folder (not on the share - the app always runs from the local
-   computer), and run *Create desktop shortcut.bat* once. Point the app at the share with `SV_UPDATES_DIR`, or put an
-   `updates` folder in the [lab folder](#for-a-lab), or type the folder in the first-start question.
-
-From then on, copying the next release's file into the folder is all it takes: every computer offers the update at
-its next check.
+One folder on a share that every computer reads, the installer run from it (or `SV_UPDATES_DIR`, or the lab folder's
+`updates`), and from then on copying each release's file into the folder is all it takes - step by step, with a
+checklist: [Managing versions and updates](updates.md#setting-up-once).
 
 ## For a lab
 

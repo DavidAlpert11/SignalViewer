@@ -40,7 +40,7 @@ import { togglePresenter } from "./presenter";
 import { plotPairsAsked } from "./whichRecordings";
 import { stripCommand } from "./stripRows";
 import { joinCommand } from "./recGroups";
-import { checkUpdates } from "./updates";
+import { checkUpdates, openUpdatesGuide } from "./updates";
 import { requestPlace } from "./sweeps/studyOpen";
 import { resetHints } from "./hints";
 import { copyForConfluence, sendToConfluence } from "./clip";
@@ -370,6 +370,9 @@ export const COMMANDS: Command[] = [
     label: (tr) => tr(st().presenter ? "palPresenterOff" : "palPresenterOn"), run: () => togglePresenter() },
   // W3 (UP): Help ▸ Check for updates (a skipped version is offered too; the result is said also when nothing is new)
   { id: "upg-check", labelKey: "upgPalette", group: "hHelp", icon: "Download", everywhere: true, run: () => { void checkUpdates(true); } },
+  // UG: how updates work, for a user and for whoever looks after a lab's computers (docs/updates.md in the app); About
+  { id: "upg-guide", labelKey: "upgGuideMenu", group: "hHelp", icon: "Download", everywhere: true, run: () => openUpdatesGuide() },
+  { id: "about", labelKey: "menuAbout", group: "hHelp", everywhere: true, run: set({ aboutOpen: true }) },
   { id: "tips-again", labelKey: "cmd_tips-again", group: "hHelp", everywhere: true, run: () => resetHints() },
   { id: "undo", labelKey: "undo", group: "undo", icon: "Undo", keys: "Ctrl+Z", run: () => st().undo() },
   { id: "redo", labelKey: "redo", group: "undo", icon: "Redo", keys: "Ctrl+Y", run: () => st().redo() },

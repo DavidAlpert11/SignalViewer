@@ -125,7 +125,11 @@ export const en = {
   menuReleases: "Newer versions (Releases page)…", releasesOpened: "The Releases page is open in your browser - you have version {v}. (This only opened the page: nothing was downloaded or installed.)",
   releasesOpenHere: "Open {url} in a browser (on a computer with internet if this one has none) - you have version {v}.",
   menuAbout: "About Signal Viewer",
-  aboutText: "Signal Viewer {v} - offline viewer for logged signals. Source and updates: github.com/DavidAlpert11/SignalViewer",
+  aboutTagline: "An offline workbench for time signals and measurement data - nothing is sent anywhere.",
+  aboutInstalled: "Installed in", aboutData: "Settings and work (each user's own)", aboutLastCheck: "Last check", aboutNotYet: "not yet",
+  aboutLog: "Update log", aboutDisplay: "Display", aboutSource: "Source code, releases and updates:", aboutSettings: "Settings ▸ Updates",
+  // UG: the page on managing versions and updates (docs/updates.md) - Help's row, the dialog's title, the links to it
+  upgGuideMenu: "Updates and versions - how it works…", upgGuideTitle: "Managing versions and updates", upgGuideLink: "How updates work",
   aboutEngine: "Engine: {engine}, {where}",
   engineWindow: "in its own window",
   engineAppWindow: "in an Edge / Chrome window (WebView2 not usable)",

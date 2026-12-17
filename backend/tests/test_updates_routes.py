@@ -57,6 +57,20 @@ def test_state_shape():
     assert s["settings"] == {"mode": "folder", "folder": ""} and s["asked"] is False and s["offer"] is None
 
 
+def test_about_names_the_places():
+    """UG: Help ▸ About - where the app is installed and where it keeps settings and the update's log."""
+    a = client.get("/api/updates/about").json()
+    assert set(a) == {"appDir", "dataDir", "updateLog"}
+    assert a["appDir"] == updates.app_dir() and a["dataDir"] == prefs.APP_DIR       # (the tests pretend a portable package)
+    assert os.path.basename(a["updateLog"]) == "update.log"     # in SV_LOG_DIR, else ~/.signalviewer/logs
+
+
+
+def test_about_from_source_names_the_checkout(monkeypatch):
+    monkeypatch.setenv("SV_UPDATES_KIND", "source")
+    assert client.get("/api/updates/about").json()["appDir"] == prefs._RUN_DIR
+
+
 def test_settings_route(tmp_path):
     r = client.post("/api/updates/settings", json={"mode": "bogus"})
     assert r.status_code == 400

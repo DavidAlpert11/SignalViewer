@@ -50,6 +50,8 @@ nav:
   - Home: index.md
   - Get started:
       - Install: install.md
+      - "Managing versions and updates (labs)": updates.md
+      - "ניהול גרסאות ועדכונים": updates.he.md
       - User guide: GUIDE.md
       - מדריך למשתמש: GUIDE.he.md
   - Open your files:
