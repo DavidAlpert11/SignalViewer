@@ -132,6 +132,9 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
     ...(plot.contourLevels ? { contourLevels: plot.contourLevels } : {}),
     range,
     ...(conds.length ? { conds } : {}),
+    // FINB: the cursors as on the screen - a dual pair's second one and the span between them shaded (HTML, PDF, Word)
+    ...((plot.mode ?? "time") === "time" && st.cursor.on && st.cursor.t1 !== null
+      ? { cursors: [st.cursor.t1, ...(st.cursor.dual && st.cursor.t2 !== null ? [st.cursor.t2] : [])] } : {}),
     signals: [...shown.map((s) => ({
       // N3: the line's style as drawn (by hand, or a setpoint dashed by itself) - time plots only
       ...((plot.mode ?? "time") === "time" && lineLook(s, setpoints).dashed ? { style: lineLook(s, setpoints).style } : {}),
