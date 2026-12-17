@@ -301,7 +301,11 @@ export function PlotTabs() {
   useEffect(() => {
     const el = strip.current;
     if (!el) return;
-    const check = () => setOverflow(el.scrollWidth > el.clientWidth + 1);
+    // UAT: when the strip narrows (its "all tabs" button appears with a new tab) the active tab stays in view
+    const check = () => {
+      setOverflow(el.scrollWidth > el.clientWidth + 1);
+      el.querySelector<HTMLElement>(".tab.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
     check();
     const ro = new ResizeObserver(check);
     ro.observe(el);
