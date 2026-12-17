@@ -104,7 +104,7 @@ def test_fx2_lines_on_screen_take_the_new_recordings_colours_in_the_joins_undo_s
     })()""")
     plot = "s.ws.tabs.find(t => t.id === 'fx2').plots[0].signals"
     before = S(pg, f"{plot}.map(x => x.color.toUpperCase())")
-    assert len(set(before[:3])) == 3
+    assert len(set(before[:3])) < 3                    # A, F and K of fifteen files: K is A's blue again
     pg.locator(".toast", has_text="look like one recording").locator("button", has_text="Join").first.click()
     pg.wait_for_function(GROUPS + ".length === 3", timeout=30000)
     want = (f"{plot}.slice(0, 3).map(x => s.runs.find(g => g.format === 'group' && g.group.members.includes(x.sig.split('/')[0])).color.toUpperCase())")

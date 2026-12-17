@@ -551,8 +551,8 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 .chip .chip-more, .lrow .chip-more { display: grid; flex: none; width: 16px; height: 16px; margin-inline: -2px; border-radius: 50%;
   place-items: center; font-size: var(--fs-3xs); line-height: 1; cursor: pointer; color: var(--faint); visibility: hidden; }
 .plot.active .chip .chip-more, .plot.active .lrow .chip-more { visibility: visible; opacity: .55; }
-.chip:hover .chip-more, .chip:focus-within .chip-more, .chip.sel .chip-more,
-.lrow:hover .chip-more, .lrow:focus-within .chip-more, .lrow.sel .chip-more { visibility: visible; opacity: 1; color: var(--muted); }
+.plot .chip:hover .chip-more, .plot .chip:focus-within .chip-more, .plot .chip.sel .chip-more,
+.plot .lrow:hover .chip-more, .plot .lrow:focus-within .chip-more, .plot .lrow.sel .chip-more { visibility: visible; opacity: 1; color: var(--muted); }
 .chip .chip-more:hover, .chip .chip-more:focus-visible, .lrow .chip-more:hover, .lrow .chip-more:focus-visible { background: var(--raised); color: var(--ink); }
 .plot-body { position: relative; flex: 1; min-height: 0; display: flex; }
 .plot-canvas { position: relative; flex: 1; min-height: 0; min-width: 0; direction: ltr; }
