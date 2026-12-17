@@ -31,6 +31,12 @@ rebuilding the layout.
   download from GitHub must match its checksum - otherwise it is deleted and nothing runs. A package the app cannot
   unpack is not offered - Settings says why; the release's `.7z` packages are made without the filters the app cannot
   read, and the build checks each one.
+- **A file in the updates folder can be checked against the release.** Copy the release's `latest.json` into the
+  folder beside the files: a file it describes must match its size and checksum, or it is not offered (Settings says
+  so) and never run. Looking online too, a folder file of the same version must be GitHub's own. Settings ▸ Updates
+  and the docs say plainly whom the folder trusts: whoever can write to it.
+- **An update package cannot write outside its own folder**: a path with `..`, an absolute path, a link out of the
+  package or an absurd unpacked size is refused before anything is written, and a full disk is said before unpacking.
 - **Updates install themselves on every kind of install**: the Windows installer, the Windows portable package (from
   its `.zip` or its `.7z`; copies made with `build.bat portable` / `onefile` too), Linux and macOS. *Updated to X* is
   shown at the start that opened the new version.
@@ -175,6 +181,12 @@ rebuilding the layout.
 - Pressing *?* sometimes opened the keyboard shortcuts with "?" already typed in their filter, so only one row showed.
 - The frequency response's note is readable in the dark theme; the Inspector's *Palette* button no longer covers the
   colours when several signals are selected.
+- Updates: a version found online earlier was still offered (and downloaded at *Update now*) after *Never use the
+  network* or `SV_OFFLINE` was turned on; `SV_NO_UPDATES` and *Do not check* now also stop *Update now* and *Try again*;
+  *Try again* never installs an older version; a `latest.json` cannot offer an older file under a newer number; a
+  download cannot grow past its size; `SV_UPDATES_URL` accepts only https (or this computer); the update keys are no
+  longer written through the general settings, a lab's `settings.json` cannot plant an offer, and a waiting update
+  only runs the files the app itself prepared.
 
 ## 1.57.0 – 2026-12-16
 

@@ -157,6 +157,24 @@ file's name and takes the highest. Old files may stay. Each kind of installation
 A file that is still being copied into the folder is not offered yet: a file counts only once its size has stayed
 the same for two seconds and it opens as a complete package.
 
+### Whom the folder trusts
+
+Signal Viewer releases are not code-signed. **A file in the updates folder is trusted because of where it is: whoever
+can write to the folder decides what every computer that uses it installs** - and on a computer where Signal Viewer is
+installed for all users, Windows' administrator prompt will then run that file. So:
+
+- Give **write** access to the folder only to the people who publish new versions; everyone else needs only to read
+  it. Do not point the app at a folder anyone can write to (a common "drop" or "temp" share).
+- **Copy the release's `latest.json` into the folder too** (it is on the release page beside the files). When it is
+  there, a file it describes must match its size and checksum (sha256): a file that does not is not offered
+  (Settings ▸ Updates says *not the published release*) and nothing runs. It protects against a damaged or swapped
+  file as long as `latest.json` itself is protected the same way, so keep the folder's write access narrow anyway.
+- **Looking online too** (*In a folder and online*): when GitHub has the same version, the folder's file must be
+  GitHub's own (same size and checksum), else the update is taken from GitHub instead.
+- Whatever the source, the file is first copied to `~/.signalviewer/updates/<version>/` on your computer (a folder only
+  you can write to), checked there, and only that copy is unpacked or run. Unpacking refuses a package that would
+  write outside its folder (`..`, absolute paths, links out of it) or is absurdly large.
+
 Updates start with 1.58.0: it is the first version that updates itself, so every file it is offered is 1.58.0 or later
 - an older release is never a target. (The Linux and macOS `.7z` of 1.57.0 and earlier could not be unpacked by the
 app anyway.) A `.7z` you pack yourself must be made without 7-Zip's filter for programs (`7z a -t7z -mf=off ...`,
@@ -219,7 +237,11 @@ check due at once). *Check now* always looks at once. Online the app reads one s
 
 - `SV_UPDATES_DIR=<folder>` - fills in the updates folder (for a computer or a login script).
 - `SV_NO_UPDATES=1` - no question and no checking at all, for computers whose administrator installs new versions.
-- `SV_OFFLINE=1` - nothing is read from the network; the online choice is shown greyed out.
+- `SV_OFFLINE=1` - nothing is read from the network; the online choice is shown greyed out. An offer found online
+  before is then neither shown nor downloaded.
+
+Online, the app sends nothing but the request for `latest.json` (and, at *Update now*, for the file), to GitHub over
+https only; the request names the app and its version (`SignalViewer/1.58.0`), as any download does.
 
 ### At a release - the routine for whoever looks after the folder
 
@@ -229,8 +251,11 @@ check due at once). *Check now* always looks at once. Online the app reads one s
    `SignalViewer-Setup-1.58.0.exe` for installed Windows computers, the `-Windows-x64-portable.zip` for portable ones,
    the `-portable.7z` for Linux or macOS.
 
-Old files may stay; the app takes the highest version. Nothing else: no script, no list of files, nothing to install
-on the server. The app only reads the folder - it never writes to it.
+3. **Copy `latest.json` from the release page into the folder as well** (it replaces the previous one) - the computers
+   then check each file against it (see [Whom the folder trusts](#whom-the-folder-trusts)).
+
+Old files may stay; the app takes the highest version. Nothing else: no script, nothing to install on the server. The
+app only reads the folder - it never writes to it. Only the people doing this routine should be able to write to it.
 
 ### A lab's setup
 

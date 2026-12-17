@@ -63,9 +63,10 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * Updates ([how they work](install.md#updates)) - what is left are choices, not defects:
     - No code signing (as for the first start), by choice for now: an update is trusted because it is complete - it
       opens as a package, and a download matches the size and sha256 in the release's `latest.json` - and because it
-      comes from the lab's own folder, not because of a signature. The version is read from the file's name (the
-      folder holds only the release's files, no list to write): whoever can write to the folder already decides what
-      the lab's computers run.
+      comes from the lab's own folder, not because of a signature. A folder file is checked against the release's
+      `latest.json` when that file is copied beside it (and against GitHub's when the app also looks online);
+      otherwise **whoever can write to the folder decides what the lab's computers run** - keep its write access to
+      the people who publish versions ([Whom the folder trusts](install.md#whom-the-folder-trusts)).
     - The whole package is copied every time - no delta updates (a package is a few hundred MB, copied once per
       computer and version).
     - Installed with pip, the app finds the version and shows the command (`pip install -U signalviewer`) to run - it

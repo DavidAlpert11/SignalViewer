@@ -50,7 +50,7 @@ If the tag's build fails (Windows / macOS only, typically), fix on main and tell
        offered; publishing is what offers the version online.
     2. **Copy the new file(s) for his machines into the lab's updates folder** (the network share), as they are on the
        release page - e.g. `SignalViewer-Setup-X.Y.Z.exe` (Windows installs), the Windows portable's `-Windows-x64-portable.zip`
-       (the zip, not its .7z twin), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. No script, no manifest.
+       (the zip, not its .7z twin), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. Copy the release's `latest.json` beside them too (it replaces the old one): a folder file it describes must match its checksum (SEC, docs/install.md *Whom the folder trusts*). No script.
 
     The build itself proves the update: each OS updates the built package to a copy of itself one version higher, and
     on Windows the installer upgrades the installed app (build.yml, *Update test* steps). A red *Update test* is a
