@@ -6,7 +6,7 @@ import type { TKey } from "./i18n";
 export const EXAMPLE_TASKS: { label: TKey; ids: ExampleId[] }[] = [
   { label: "exTaskFirst", ids: ["ardupilot", "bench"] },
   { label: "exTaskModel", ids: ["servoStep", "homework", "simVsFlight", "gncEndToEnd", "gncSplit", "bridgeInspection", "ballistics"] },
-  { label: "exTaskFind", ids: ["investigate", "engineMap", "paramChange"] },
+  { label: "exTaskFind", ids: ["investigate", "engineMap", "paramChange", "navFault"] },
   { label: "exTaskBytes", ids: ["serialLink", "gpsNmea", "canBus"] },
   { label: "exTaskReports", ids: ["reportDemo"] },
   { label: "exTaskManyRuns", ids: ["sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo", "runEnvelope"] },
@@ -26,7 +26,7 @@ export const EXAMPLE_AREAS = {
   investigate: ["flight"], engineMap: ["signals"], serialLink: ["messages", "reports"], gpsNmea: ["messages"],
   canBus: ["messages"], reportDemo: ["reports"], sweepTable: ["sweeps"], sweepAssumptions: ["sweeps"],
   folderOfFlights: ["sweeps", "flight"], smartSweepDemo: ["sweeps"], runEnvelope: ["sweeps"],
-  homework: ["signals", "reports"], gncSplit: ["signals", "reports"], paramChange: ["signals"],
+  homework: ["signals", "reports"], gncSplit: ["signals", "reports"], paramChange: ["signals"], navFault: ["signals", "flight"],
 } as const satisfies Record<ExampleId, readonly ExampleArea[]>;
 
 /** The gallery's cards for a filter: "featured" the six, "all" every example (the six first, then Help's order). */

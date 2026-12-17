@@ -416,5 +416,16 @@ export const en = {
   demoParted2Act: "Plot the first",
   demoPartedDone: "A, B and A − B around the moment they part, cursor 1 on it. Earlier is a candidate, not a cause: here the cause is listed above the ranking - the constant that differs.",
   demoPartedDoneLine: "A, B and A − B where they part. Earlier is a candidate, not a cause.",
+  // IV9: two runs, one goes wrong step by step - reading the account of how they parted
+  exampleNavFault: "two runs, one went wrong - the account of how they parted",
+  exampleNavFaultDesc: "Two runs of one simulated vehicle; in one, things go wrong step by step. Read, in time order, what that run did that the good one never did - and where to look first",
+  demoNav1: "Two runs of one simulated vehicle: {a} is fine, in {b} something goes wrong. Next: what happened, in order?",
+  demoNav1Line: "{a} is fine, {b} goes wrong. Next: what happened, in order?",
+  demoNav1Act: "What happened?",
+  demoNav2: "The account: where to look first, then each thing {b} did that {a} never did, in time order. Next: the first of them on the plots.",
+  demoNav2Line: "Where to look first, then what {b} did that {a} never did. Next: the first one plotted.",
+  demoNav2Act: "Show the first",
+  demoNavDone: "Cursor 1 is on it, with both runs plotted. A click on any line of the account does the same; Show all lines tells the full story. An order of events, never a cause.",
+  demoNavDoneLine: "A click on any line plots it. An order of events, never a cause.",
 };
 

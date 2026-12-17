@@ -573,10 +573,10 @@ def test_fs_list_and_complete(tmp_path):
 def test_examples_listed_with_existing_files_only(monkeypatch, tmp_path):
     from app.routes import fs as m
     r = client.get("/api/examples").json()
-    # EX: 21 examples (IV5: two runs that parted; EV7: an envelope run round after round; RL: the homework; RG4: one simulation in five files), in
+    # EX: 22 examples (IV9: the account of a divergence; IV5: two runs that parted; EV7: an envelope run round after round; RL: the homework; RG4: one simulation in five files), in
     # the order of Help -> Examples
     assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "homework", "simVsFlight", "gncEndToEnd", "gncSplit", "bridgeInspection",
-                                    "ballistics", "investigate", "engineMap", "paramChange", "serialLink", "gpsNmea", "canBus", "reportDemo",
+                                    "ballistics", "investigate", "engineMap", "paramChange", "navFault", "serialLink", "gpsNmea", "canBus", "reportDemo",
                                     "sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo", "runEnvelope"]
     assert [x.get("open") for x in r[-5:]] == ["sweep", "sweep", "summary", "study", "study"]
     assert r[-2]["paths"][-1].endswith("demo.svstudy.json") and r[-1]["paths"][-1].endswith("pid.svstudy.json")
@@ -589,7 +589,7 @@ def test_examples_listed_with_existing_files_only(monkeypatch, tmp_path):
     # owner, 2026-11-18: a recording the app can write counts as there (svcore/example_data); a set with a file
     # that is neither shipped nor written by code (a hand-written study and its simulation) is left out
     assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "homework", "simVsFlight", "gncEndToEnd", "gncSplit", "bridgeInspection",
-                                    "ballistics", "investigate", "engineMap", "paramChange", "serialLink", "gpsNmea", "canBus", "reportDemo",
+                                    "ballistics", "investigate", "engineMap", "paramChange", "navFault", "serialLink", "gpsNmea", "canBus", "reportDemo",
                                     "sweepTable", "sweepAssumptions", "folderOfFlights"]
     assert r[0]["paths"][0] == str(tmp_path / "made" / "copter_flight.bin")         # one file missing: all where they will be written
 

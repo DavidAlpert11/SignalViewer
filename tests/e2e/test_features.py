@@ -317,7 +317,8 @@ EXAMPLE_MENU = {"servoStep": "a simulation against its requirements", "gncEndToE
                 "folderOfFlights": "a folder of recordings, a row each", "smartSweepDemo": "a smart sweep on your PC",
                 "runEnvelope": "an envelope run round after round",
                 "homework": "homework - a second-order step, simulated and measured",
-                "paramChange": "two runs, one parameter changed - where did they part?"}
+                "paramChange": "two runs, one parameter changed - where did they part?",
+                "navFault": "two runs, one went wrong - the account of how they parted"}
 
 
 def open_example(pg, ex):

@@ -13,7 +13,8 @@ import { resolveFormula } from "./formulaRefs";
 import { keepChannel, makeRecording, plotTiming, recordingName, streamFor, streamsOf } from "./messages";
 import type { MessageStream } from "./store/model";
 import { openWhatChanged } from "./investigation";
-import { openWhereTheyParted, plotPartedRow } from "./compareRuns";
+import { openWhereTheyParted, plotPartedLine, plotPartedRow } from "./compareRuns";
+import { lineSignals } from "./partedStory";
 import { partedRequest } from "./parted";
 import { summarizeFolder } from "./folderSummary";
 import { addSweepSection, keepCurrentReport, studyOpened } from "./templateExample";
@@ -138,6 +139,11 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     { text: "demoParted1", act: "demoParted1Act", go: ([a, b]) => { openWhereTheyParted([a], [b]); }, done: (s) => !!s.parted },
     { text: "demoParted2", act: "demoParted2Act", go: plotFirstParted },
   ], done: "demoPartedDone" },
+  // IV9: two runs, one goes wrong - the account of how they parted, then its first event on the plots
+  navFault: { steps: [
+    { text: "demoNav1", act: "demoNav1Act", go: ([a, b]) => { openWhereTheyParted([a], [b]); }, done: (s) => !!s.parted },
+    { text: "demoNav2", act: "demoNav2Act", go: plotFirstEvent },
+  ], done: "demoNavDone" },
   // an engine's map, then why it shakes at one speed: the run-up's spectrogram, the spectra of the steady hold
   engineMap: { steps: [
     { text: "demoEngine1", act: "demoEngine1Act", go: () => showTab(1), done: onTab(1) },
@@ -217,6 +223,16 @@ async function plotFirstParted() {
   if (!q || "why" in q) return;
   const r = await api.divergence(q);
   if (r.ranked[0]) await plotPartedRow([...r.ranked].sort((x, y) => (x.t ?? 0) - (y.t ?? 0))[0], r);
+}
+
+/** IV9: the first thing the other run did that the reference never did, on the plots - what a click on its line does. */
+async function plotFirstEvent() {
+  const c = useApp.getState().parted;
+  const q = c && partedRequest(c.settings, [], 400);
+  if (!q || "why" in q) return;
+  const r = await api.divergence(q);
+  const e = r.lookFirst?.event ?? r.lookFirst?.parted;
+  if (e) plotPartedLine(lineSignals(e), e.t, r);
 }
 
 /** RG4: the files that look like one recording joined, each set its own (what the toast's Join does). */

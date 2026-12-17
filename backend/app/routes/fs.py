@@ -103,6 +103,8 @@ EXAMPLE_SETS: List[Dict[str, Any]] = [
     # IV5: two runs of one pump model, one parameter changed (kt) - where did the runs part? (opened with their view;
     # the guided line opens What changed's *where two runs parted*)
     {"id": "paramChange", "files": ["param_change/pump_kt050.csv", "param_change/pump_kt055.csv"]},
+    # IV9: two runs of one simulated vehicle, one goes wrong step by step - the account of how they parted
+    {"id": "navFault", "files": ["nav_fault/ref.csv", "nav_fault/fault.csv"]},
     # --- bytes, messages and buses
     {"id": "serialLink", "open": "layout", "files": ["serial_link/link_tx_rx.csv", "serial_link/link_mixed.csv", "serial_link/sensor_uart.csv",
                                                      "serial_link/power_uart.csv", "serial_link/link_tx_rx_day2.csv",

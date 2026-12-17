@@ -24,7 +24,8 @@ MENU = [("First look", ["a flight log, start to finish", "a pump on a test bench
                                                           "one simulation in five files, three scenarios",
                                                           "a bridge inspection - simulation and field test",
                                                           "exterior ballistics - a model against a firing (lecture)"]),
-        ("Find what went wrong", ["a fault in one of three flights", "an engine on a dyno", "two runs, one parameter changed - where did they part?"]),
+        ("Find what went wrong", ["a fault in one of three flights", "an engine on a dyno", "two runs, one parameter changed - where did they part?",
+                                  "two runs, one went wrong - the account of how they parted"]),
         ("Bytes, messages and buses", ["a serial link, from bytes to signals", "a GPS receiver under a bridge", "a CAN bus with its DBC"]),
         ("Reports", ["a report and its template"]),
         ("Many runs (Sweeps)", ["the settings that hold in every scenario", "a tuning and its working assumptions",
@@ -52,10 +53,10 @@ def test_cards_show_their_picture_in_each_theme(pg, theme):
     assert all(pg.eval_on_selector_all(".ex-card.pic img", "els => els.map((e) => e.loading === 'lazy' && !!e.alt)"))
     # owner, 2026-12-14: every card of the gallery has its picture, not only the six of Start here
     pg.click(".ex-filter[data-area='all']")
-    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 21")
+    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 22")
     for img in pg.locator(".ex-card.pic img").all():
         img.scroll_into_view_if_needed()
-    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card.pic img').length === 21")
+    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card.pic img').length === 22")
     _pictures_loaded(pg)
     # the title stays real text in the button (the other e2e files click the cards by it)
     assert pg.locator(".examples-line button", has_text="a fault in one of three flights").count() == 1
@@ -86,9 +87,9 @@ def test_the_gallery_by_area(pg):
     areas = pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)")
     assert areas == ["featured", "all", "flight", "signals", "messages", "sweeps", "reports"], areas
     pg.click(".ex-filter[data-area='all']")
-    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 21")
+    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 22")
     cards = pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)")
-    assert cards[:6] == CARDS and len(set(cards)) == 21
+    assert cards[:6] == CARDS and len(set(cards)) == 22
     pg.click(".ex-filter[data-area='messages']")
     pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 3")
     assert pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)") == ["serialLink", "gpsNmea", "canBus"]
@@ -169,7 +170,7 @@ def _examples_menu(pg, help_="Help", examples="Examples"):
 
 def test_every_area_has_its_demo(pg):
     """EX (owner, 2026-12-09: orderly examples by the app's abilities): six cards in one grid, one per area; every
-    example in Help -> Examples - twenty-one entries under six headings (disabled), the cards' own among them, in the
+    example in Help -> Examples - twenty-two entries under six headings (disabled), the cards' own among them, in the
     order of the work: a first look, a model, a fault, bytes, reports, many runs. The sweep example opens the table
     with its question answered."""
     pg.wait_for_selector(".examples-line .ex-card")
@@ -182,7 +183,7 @@ def test_every_area_has_its_demo(pg):
     assert "Help → Examples" in pg.locator(".examples-more").inner_text()
     groups = [(h, xs) for h, xs in _examples_menu(pg)]
     assert groups == MENU, groups
-    assert sum(len(g[1]) for g in groups) == 21 and len(groups) == 6
+    assert sum(len(g[1]) for g in groups) == 22 and len(groups) == 6
     pg.keyboard.press("Escape")
     open_example(pg, "sweepTable")
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
@@ -224,20 +225,20 @@ def test_the_examples_menu_by_keyboard(pg):
 
 
 def test_the_examples_menu_in_hebrew(pg):
-    """The same menu in Hebrew: twenty-one entries under six headings, every one in Hebrew words; an entry opens its
+    """The same menu in Hebrew: twenty-two entries under six headings, every one in Hebrew words; an entry opens its
     example with its line (in Hebrew)."""
     pg.evaluate("window.__sv.setState({ lang: 'he' })")
     pg.wait_for_function("document.documentElement.dir === 'rtl'")
     pg.wait_for_function("/[\\u0590-\\u05FF]/.test(document.querySelector('.examples-line .ex-card .ex-title')?.innerText || '')")
     groups = _examples_menu(pg, "עזרה", "דוגמאות")
     texts = [h for h, _ in groups] + [x for _, xs in groups for x in xs]
-    assert len(groups) == 6 and len(texts) == 27, groups
+    assert len(groups) == 6 and len(texts) == 28, groups
     import re
     assert all(re.search("[֐-׿]", text) for text in texts), texts
-    assert len(set(texts)) == 27                                           # no two alike
+    assert len(set(texts)) == 28                                           # no two alike
     box = pg.locator(".menu.ctx.sub").bounding_box()
     assert box["y"] >= 0 and box["y"] + box["height"] <= 900 and box["x"] >= 0, box      # the whole list on screen
-    pg.locator(".menu.ctx.sub button").nth(14).click()                     # the CAN bus (the fifteenth entry)
+    pg.locator(".menu.ctx.sub button").nth(15).click()                     # the CAN bus (the sixteenth entry)
     pg.wait_for_selector(".demo-guide[data-demo='canBus'] .demo-next", timeout=30000)
     assert re.search("[֐-׿]", pg.locator(".demo-guide .demo-text").inner_text())
     assert S(pg, "s.ws.tabs.length") == 4 and re.search("[֐-׿]", S(pg, "s.ws.tabs[0].name"))   # its Hebrew layout
