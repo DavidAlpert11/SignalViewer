@@ -144,6 +144,7 @@ export interface RunInfo {
   group?: { members: string[]; labels: string[] };
   tag?: string;                          // T46: the file's short tag (A, B... or the user's); not for derived
   color?: string;                        // T46: the file's colour
+  markHand?: ("tag" | "color")[];        // FX: which of the two the user chose (kept when the recordings are renumbered)
   /** Only for files that carry a flight log's parameters / events (ArduPilot .bin). */
   log?: { params: number; events: number; errors: number; warnings: number };
   samples: number;

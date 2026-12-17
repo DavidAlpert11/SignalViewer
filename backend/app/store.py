@@ -72,6 +72,9 @@ def _tags():
         n += 1
 
 
+AUTO_TAG = re.compile(r"[A-Z]{1,2}")      # what _tags() gives: any other tag was chosen by hand (an old session's)
+
+
 def _tags_upto(n: int):
     """The first n tags in order (A, B, ... Z, AA...)."""
     it = _tags()
@@ -162,6 +165,8 @@ class Store:
         # LY4: which of a mark's parts ("tag", "color") the user chose (the file menu) - a new order of the recordings
         # gives the others the tag and colour of their new place, these stay
         self.hand: Dict[str, Set[str]] = {}
+        # LY4: the order last asked for (ws.recordingOrder) - a joined recording made after it still takes its place
+        self.order_wanted: List[str] = []
         self.live = LiveWatcher(self)             # live mode: what was added to the open files (A1)
         self._pending: set = set()                # P4: files of a batch being opened at once (their names)
         # 26.A5: how a numeric signal is read between its samples, by signal NAME (every file), as the
@@ -373,7 +378,8 @@ class Store:
     def mark(self, run_id: str) -> Dict[str, str]:
         """The recording's colour and tag (MR1): the first free tag (A..Z, then AA...) and the colour of that place in
         the fixed order. A joined recording (RG) takes its first file's tag and colour; files inside a joined recording
-        do not use up a place (its first file's place is the recording's)."""
+        do not use up a place (its first file's place is the recording's). Joining or splitting renumbers them all
+        (`_renumber`, FX)."""
         with self._lock:
             m = self.marks.get(run_id)
             if m is not None:
@@ -408,34 +414,50 @@ class Store:
 
     def set_order(self, ids: List[str]) -> bool:
         """LY4: the recordings in this order (who is A): the ids named take the places they hold, in the order named
-        (others stay where they are). The marks follow the new order - each recording the tag and colour of its place
-        (MR1's fixed order), except a tag / colour the user chose (`hand`; a colour no palette gives counts as chosen).
-        True when the order changed (an unchanged order - a session opened again - keeps every mark as it was)."""
+        (others stay where they are). The marks follow the new order (`_renumber`). True when the order changed (an
+        unchanged order - a session opened again - keeps every mark as it was)."""
         with self._lock:
-            want = [i for i in dict.fromkeys(ids) if i in self.order]
-            slots = sorted(self.order.index(i) for i in want)
-            new = list(self.order)
-            for k, i in zip(slots, want):
-                new[k] = i
-            if new == self.order:
+            self.order_wanted = list(ids)
+            if not self._apply_order():
                 return False
-            self.order = new
-            members = {m for gid, d in self.groups.items() if gid in self.runs for m in d["members"]}
-            recs = [i for i in self.order if i in self.runs and i not in members]
-            keys = [self.groups[i]["members"][0] if self.groups.get(i, {}).get("members") else i for i in recs]
-            for key in keys:
-                self.mark(key)
-            palette = {c.upper() for c in FILE_COLORS + LEGACY_FILE_COLORS}
-            hand_tags = {self.marks[key]["tag"] for key in keys if "tag" in self.hand.get(key, set())}
-            auto = (t for t in _tags() if t not in hand_tags)
-            for n, key in enumerate(keys):
-                m, hand = dict(self.marks[key]), self.hand.get(key, set())
-                if "tag" not in hand:
-                    m["tag"] = next(auto)
-                if "color" not in hand and m["color"].upper() in palette:
-                    m["color"] = FILE_COLORS[n % len(FILE_COLORS)]
-                self.marks[key] = m
+            self._renumber()
             return True
+
+    def _apply_order(self) -> bool:
+        """The ids of the order last asked for in the places they hold, in that order. True when self.order changed."""
+        want = [i for i in dict.fromkeys(self.order_wanted) if i in self.order]
+        slots = sorted(self.order.index(i) for i in want)
+        new = list(self.order)
+        for k, i in zip(slots, want):
+            new[k] = i
+        if new == self.order:
+            return False
+        self.order = new
+        return True
+
+    def _renumber(self) -> None:
+        """MR1 / FX: each recording the tag and the colour of its place among the recordings (the 1st A and the
+        palette's 1st colour, the 2nd B and the 2nd colour...), except a tag / colour the user chose (`hand`; a colour
+        no palette gives, a tag _tags() does not give, count as chosen - an old session's). A joined recording's mark
+        is kept on its first file."""
+        members = {m for gid, d in self.groups.items() if gid in self.runs for m in d["members"]}
+        recs = [i for i in self.order if i in self.runs and i not in members]
+        keys = [self.groups[i]["members"][0] if self.groups.get(i, {}).get("members") else i for i in recs]
+        for key in keys:
+            self.mark(key)
+        palette = {c.upper() for c in FILE_COLORS + LEGACY_FILE_COLORS}
+
+        def chose_tag(key: str) -> bool:
+            return "tag" in self.hand.get(key, set()) or not AUTO_TAG.fullmatch(self.marks[key]["tag"])
+        hand_tags = {self.marks[key]["tag"] for key in keys if chose_tag(key)}
+        auto = (t for t in _tags() if t not in hand_tags)
+        for n, key in enumerate(keys):
+            m, hand = dict(self.marks[key]), self.hand.get(key, set())
+            if not chose_tag(key):
+                m["tag"] = next(auto)
+            if "color" not in hand and m["color"].upper() in palette:
+                m["color"] = FILE_COLORS[n % len(FILE_COLORS)]
+            self.marks[key] = m
 
     def remove(self, run_id: str):
         for gid in self.groups_of([run_id]):          # RG1: a joined recording goes with any of its files
@@ -1076,8 +1098,9 @@ class Store:
             if not gid or "/" in gid or gid == DERIVED_ID or len(members) < 2 or (gid in self.runs and gid not in self.groups):
                 continue
             want[gid] = {"name": str(g.get("name") or "recording"), "members": members}
-        changed = []
+        changed, joined = [], False
         for gid in [g for g in self.groups if g not in want]:
+            joined = True
             self.groups.pop(gid, None)
             with self._lock:
                 self.runs.pop(gid, None)
@@ -1104,10 +1127,19 @@ class Store:
                 run.time_offset = self.runs[gid].run.time_offset
             with self._lock:
                 self.runs[gid] = lr
-                if gid not in self.order:
-                    self.order.append(gid)
+                if gid not in self.order:           # FX: in its first file's place (A's files joined stay first)
+                    first = d["members"][0]
+                    self.order.insert(self.order.index(first) if first in self.order else len(self.order), gid)
             self.groups[gid] = {**d, "labels": labels}
             changed.append(gid)
+            joined = True
+        if joined:
+            # FX (owner, 2026-12-17): the recordings read A, B, C... in their order after a join or a split, each the
+            # palette colour of its place - not the first file's letter (three recordings of eleven files were A, F, K
+            # and K was A's blue again)
+            with self._lock:
+                self._apply_order()
+                self._renumber()
         return changed
 
     def _beside_of(self, member: str, name: str) -> Optional[str]:
@@ -1157,6 +1189,8 @@ class Store:
             "end": float(r.end_time) + float(r.time_offset or 0),
             "timeOffset": float(r.time_offset or 0),
             **self.mark(lr.id),                                  # T46: "tag", "color"
+            # FX: which of them the user chose (saved with the session, so a join after it opens keeps them)
+            **({"markHand": sorted(self.hand[lr.id])} if self.hand.get(lr.id) else {}),
             "importSettings": {k: v for k, v in (r.import_settings or {}).items()},
             "timeAxis": self.time_axis_info(lr),
             # discrete detection reads every column: for wide files it is done on demand instead

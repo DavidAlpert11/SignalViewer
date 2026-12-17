@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import uPlot from "uplot";
 import { api, latest, type FrfResult } from "../api";
 import { useT } from "../i18n";
-import { actions, useApp, type Plot } from "../store";
+import { actions, TRACE_COLORS, useApp, type Plot } from "../store";
 import { attachBoxZoom, axisStyle, boxZoomSelect, ink, tickValues, useSize, zoomRange, type BoxZoom } from "./chartUtil";
 import { lineFactor } from "../presenter";
 
@@ -39,7 +39,7 @@ export default function FrfChart({ plot, index, onLoading }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frf.a, b, frf.t0, frf.t1, dataVersion, runsKey]);
 
-  const color = plot.signals[0]?.color ?? "#3D8BFD";
+  const color = plot.signals[0]?.color ?? TRACE_COLORS[0];
   const width = plot.signals[0]?.width ?? 1.5;
   useEffect(() => {
     const host = wrapRef.current;

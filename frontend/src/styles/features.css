@@ -158,7 +158,7 @@
 .sigfield .picker { flex: 1; min-width: 0; }
 .sigfield-unit { font-size: .82em; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-s); padding: 0 4px; white-space: nowrap; }
 .sigfield-edit { font-style: italic; font-weight: 600; min-width: 22px; }
-.sigfield-edit.on { color: var(--amber-ink); background: var(--amber-soft); }
+.sigfield-edit.on { color: var(--amber); background: var(--amber-soft); }
 .sigfield-missing { color: var(--danger); font-weight: 700; }
 .tf-units .afield small { font-weight: 400; }
 

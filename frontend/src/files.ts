@@ -434,6 +434,7 @@ export function currentState() {
     // RG3: a joined recording has no file either - it is made again from ws.recordingGroups
     runs: st.runs.filter((r) => r.format !== "derived" && r.format !== "group" && !r.path.startsWith("python:messages/")).map((r) => ({
       id: r.id, path: r.path, name: r.name, importSettings: r.importSettings, timeOffset: r.timeOffset, tag: r.tag, color: r.color,
+      ...(r.markHand?.length ? { markHand: r.markHand } : {}),
     })),
     ui: { theme: st.theme, lang: st.lang, uiScale: st.uiScale, linkRuns: st.linkRuns, linkEdits: st.linkEdits,
       liveAutoStop: st.liveAutoStop, liveNewFiles: st.liveNewFiles, geoBase: st.geoBase, geoBorders: st.geoBorders,

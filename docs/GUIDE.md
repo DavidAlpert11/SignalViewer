@@ -78,6 +78,8 @@ flight. Nothing is copied; each file keeps its own rate.
 - **Join?** - when the offer was closed, a small *Join?* chip stays on those files' rows. A click joins them.
 - A joined recording lists its files under it, folded (*Its files (n)*); they stay open and unchanged. Its menu has
   **Split into its files**. Undo takes a join back, and a session keeps it.
+- After a join or a split the recordings are tagged again in their order - three recordings read A, B, C in the
+  first three colours, wherever their files were in the list (a tag or colour you set by hand stays).
 - Where it matters the app says so: *What changed?* tells you when two open files look like one flight but are not
   joined, and offers **Join** in one click - a flight in pieces gives only part of the answer.
 - Try it: *Help → Examples → one simulation in five files* ([the example](examples/gnc-split.md)).
