@@ -68,6 +68,12 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - The stop: `--stop-rounds N`, `--stop-converge N [--stop-converge-pct P]`, `--stop-target X`, `--stop-runs N`,
      `--stop-hours H`, or `--no-stop`. The judge: `--judge mean`. Design choices: `--options auto|tree.json|none`,
      `--drop-branch "controller=LQR"`, `--branch-rule 20,3`. Any other field: `--set next.genetic.population=40`.
+   - Scenarios for each proposed point (every engine): `--scenarios all` (the default: each point in every
+     scenario), `--scenarios sample` (one per point, taken in turn - cheaper, each set judged on what it ran),
+     `--scenario-values wind=5,10` (only those; implies `chosen`), `--draws 6` (common draws of a continuous
+     scenario), `--scenario-range wind=0:15` (declares one). `study-show --json` says `next.scenarios` with
+     `runs_per_set` - say the cost (points x runs per set) before a loop. Sets that miss scenarios:
+     `signalviewer-cli study-next STUDY --missing` makes a round of just those runs.
    - Run until done: `signalviewer-cli study-loop STUDY --local --timeout 600` - round after round to the study's
      stop (exit 3: nothing left to propose, 4: some runs failed). Then `study-show STUDY --json` for the best.
 
