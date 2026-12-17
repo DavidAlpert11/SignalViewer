@@ -1030,6 +1030,8 @@ cursors*). A **file**: *Recording* (rename, tag, description), *Time and order �
 found in it, *Quality and work*, *Remove*. A **signal row**: *Plot*, *Compare*, *Change*, *Add to a group ▸*, *Read between samples as ▸*; rows
 ticked together have *Operations ▾* under them. Every row is also a command in Ctrl+K.
 
+![A line's chip right-clicked: the groups Find, This line, Place and Change with their headings, Find ▸ open beside it](images/79_chip_menu.png)
+
 ![Ctrl+K, "difference" typed with nothing selected yet: the commands first, greyed with what they need, then the others](images/77_ctrl_k_commands.png)
 
 ![Two lines selected: the plot bar shows 2 lines selected · Speed − Throttle · Operations ▾, its menu open](images/74_selection_bar.png)

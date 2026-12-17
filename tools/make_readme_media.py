@@ -170,6 +170,25 @@ def cursors(pg, t1, t2):
     pg.wait_for_timeout(500)
 
 
+def menu_item(pg, label, click=True):
+    """A row of the open menu, also one inside one of its submenus (DS2: a menu is groups with a dozen top rows, the
+    rest a hover away) - the submenus are opened one by one until the row shows (as tests/e2e menu_item)."""
+    pg.locator(".menu.ctx").first.wait_for()
+    rows = pg.locator(".menu.ctx button", has_text=label)
+    if not rows.count():
+        openers = pg.locator(".menu.ctx:not(.sub) .menu-subwrap > button[aria-haspopup=menu]")
+        for i in range(openers.count()):
+            openers.nth(i).hover()
+            try:
+                pg.locator(".menu.ctx.sub button", has_text=label).first.wait_for(timeout=600)
+                break
+            except Exception:
+                continue
+    if click:
+        rows.first.click()
+    return rows.first
+
+
 def no_toasts(pg):
     pg.evaluate("document.querySelectorAll('.toast button[aria-label]').forEach(b => b.click())")
     pg.wait_for_timeout(200)
@@ -824,7 +843,7 @@ def img_20_sim_vs_flight(b, app):
     # the tutorial does the steps by hand: the example's line (it would keep offering *Align time*) is closed
     pg.evaluate("() => document.querySelector('.demo-guide button[aria-label]')?.click()")
     pg.locator(".run-head").filter(has_text="flight_attitude").first.click(button="right")
-    pg.get_by_text("Align time with another file").first.click()
+    menu_item(pg, "Align time with another file")
     pg.wait_for_selector("text=Signal correlation", timeout=60000); pg.wait_for_timeout(2500)
     shot(pg, "21_sim_vs_flight_align")
     pg.get_by_role("button", name="Apply", exact=True).first.click()
@@ -957,7 +976,7 @@ def img_47_what_changed_film(b, app):
         pg.evaluate("t2 => window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 38.46, t2, active: 2 } })", t2)
         pg.wait_for_timeout(250); frame(pg, d, frames)
     pg.locator(".plot.active .plot-body").first.click(button="right", position={"x": 300, "y": 80})   # CC4: right-click
-    item = pg.locator(".menu.ctx button", has_text="What changed?").first
+    item = menu_item(pg, "What changed?", click=False)
     btn = item.bounding_box()
     if btn and 0 <= btn["y"] and btn["y"] + btn["height"] <= H:
         pg.mouse.move(btn["x"] + btn["width"] / 2, btn["y"] + btn["height"] / 2); pg.wait_for_timeout(300)
@@ -1330,7 +1349,7 @@ def img_53_messages_structure(b, app):
     ctx, pg = page(b, app)
     open_api(pg, app, "serial_link/sensor_uart.csv")
     pg.locator(".sig", has_text="sensor_byte").first.click(button="right")
-    pg.locator(".menu.ctx button", has_text="Decode as messages").click()
+    menu_item(pg, "Decode as messages")
     pg.wait_for_selector(".msgp-stream.open .msgp-edit")
     _wide_panel(pg)
     pg.locator(".msgp-stream.open .msg-propose").click()
@@ -1490,7 +1509,7 @@ def img_65_fall_shadow(b, app):
     pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.plots.some(p => p.mode === 'geo' || p.mode === '3d'));
       window.__sv.setState({ ws: { ...s.ws, activeTab: t.id }, cursor: { ...s.cursor, on: true, t1: 150 }, panel: null }); }""")
     pg.locator(".plot").filter(has=pg.locator(".plot-more")).first.locator(".plot-more").click()
-    pg.get_by_text("Where it would land if it fell now").first.click()
+    menu_item(pg, "Where it would land if it fell now")
     d = pg.locator(".dialog.small"); d.locator(".prompt-many").wait_for(); d.locator(".btn.primary").click()     # which tracks: all
     d.locator("input:not([type=checkbox])").wait_for(); d.locator(".btn.primary").click()                        # no drag
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact')))", timeout=60000)
@@ -1603,7 +1622,7 @@ def img_71_join_files(b, app):
         pg.evaluate("ids => window.__sv.setState({ listSel: ids, listSelUsed: false })", ids)
         search.fill(names[0]); pg.wait_for_timeout(400)            # (a closed group's rows are not on screen)
         pg.locator(".sig-wrap:has(.sig-pick:checked) .sig").first.click(button="right")
-        pg.locator(".menu.ctx button", has_text=f"Plot the {len(ids)} selected").first.click()
+        menu_item(pg, f"Plot the {len(ids)} selected")
         pg.wait_for_function(f"window.__sv.state().ws.tabs[0].plots[{k - 1}].signals.length === {len(ids)}")
         pg.evaluate("window.__sv.setState({ listSel: [] })")
     search.fill(""); pg.wait_for_timeout(500)
@@ -1634,8 +1653,9 @@ def img_72_highlight_recording(b, app):
                 sig(pg, n, r).click(); pg.wait_for_timeout(120)
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.every(p => p.signals.length === 4)")
     pg.locator(".plot").nth(1).locator(".plot-more").click()
-    pg.locator(".menu.ctx button", has_text="Highlight one recording").hover()
-    pg.locator(".menu.ctx button", has_text="B · ").first.click()
+    pg.locator(".menu.ctx button[data-cmd='plot-view']").hover()           # DS2: View ▸ - Highlight one recording
+    pg.locator(".menu.ctx.sub .menu-head", has_text="Highlight one recording").wait_for()
+    pg.locator(".menu.ctx.sub button", has_text="B · ").first.click()
     pg.wait_for_function("Object.keys(window.__sv.state().highlightRec).length === 1")
     cursors(pg, 18, 34)
     pg.wait_for_timeout(800)
@@ -1772,7 +1792,7 @@ def img_75_compare_attitudes(b, app):
     _anc_file(app.path("attitudes.csv"))
     ctx, pg = page(b, app); open_api(pg, app, "attitudes.csv")
     _pick_and_menu(pg, app, "attitudes.csv", ["XKQ.Q1", "XKQ.Q2", "XKQ.Q3", "XKQ.Q4", "ATT.Roll", "ATT.Pitch", "ATT.Yaw"])
-    pg.locator(".menu.ctx button", has_text="Compare attitudes").first.click()
+    menu_item(pg, "Compare attitudes")
     pg.wait_for_function("window.__sv.state().ws.tabs.length === 2 && window.__sv.state().ws.tabs.find(t => t.id === "
                          "window.__sv.state().ws.activeTab).plots.length === 5", timeout=30000)
     pg.evaluate("window.__sv.setState({ listSel: [] })")
@@ -1785,7 +1805,7 @@ def img_76_frequency_response(b, app):
     _frf_file(app.path("rate_loop.csv"))
     ctx, pg = page(b, app); open_api(pg, app, "rate_loop.csv")
     _pick_and_menu(pg, app, "rate_loop.csv", ["RateCmd", "Rate"])
-    pg.locator(".menu.ctx button", has_text="Frequency response").first.click()
+    menu_item(pg, "Frequency response")
     pg.wait_for_function("window.__sv.state().ws.tabs.length === 2", timeout=20000)
     pg.wait_for_function("document.querySelectorAll('.frf-canvas[data-frf=ok]').length === 3", timeout=30000)
     pg.evaluate("window.__sv.setState({ listSel: [] })")
@@ -1819,6 +1839,29 @@ def img_78_how_do_i(b, app):
     pg.wait_for_function("document.querySelectorAll('.dialog.caps .how-item').length >= 30")
     pg.wait_for_timeout(500)
     shot(pg, "78_how_do_i"); ctx.close()
+
+
+def img_79_chip_menu(b, app):
+    """DS2 (GUIDE "The menus."): a line's chip right-clicked - groups with headings (Find, This line, Place, Change),
+    at most a dozen rows, the rest a hover away: *Find ▸* open beside it. Shows a menu (redo when the menus change)."""
+    ctx, pg = page(b, app); open_api(pg, app, "run_012.csv", "run_013.csv")
+    layout(pg, 2, 1)
+    select_plot(pg, 1); sig(pg, "Speed", 0).click(); pg.wait_for_timeout(150); sig(pg, "Throttle", 0).click()
+    select_plot(pg, 2); sig(pg, "RPM", 0).click()
+    cursors(pg, 18, 34)
+    pg.evaluate("window.__sv.setState({ inspectorOpen: false })")
+    no_toasts(pg)
+    chip = pg.locator(".plot").first.locator(".chip").first
+    chip.wait_for(); pg.wait_for_timeout(600)
+    chip.click(button="right")
+    pg.locator(".menu.ctx").first.wait_for()
+    pg.locator(".menu.ctx:not(.sub) .menu-subwrap > button[aria-haspopup=menu]").first.hover()     # Find ▸
+    pg.locator(".menu.ctx.sub").first.wait_for()
+    pg.wait_for_timeout(500)
+    pg.add_style_tag(content=SHOT_HIDE)
+    path = os.path.join(IMAGES, "79_chip_menu.png")              # the mouse stays on the submenu's row
+    pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
+    ctx.close()
 
 
 SCENES = [(n, f) for n, f in sorted(globals().items()) if n.startswith("img_")]
