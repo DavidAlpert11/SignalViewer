@@ -1104,7 +1104,7 @@ export interface UpdatesState { kind: InstallKind; version: string; settings: { 
   noUpdates: boolean; noUpdatesReason: "" | "env" | "source" | "unknown"; offer: UpdateOffer | null; skipped: string | null;
   message: UpdateMessage | null;
   /** manager's addition (2026-12-16): the last real scan (epoch s), and why the folder gave nothing - shown in Settings only */
-  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | "unusable" | "mismatch" | "unsigned" | "badsig" | string | null;
+  lastCheck?: number | null; folderProblem?: "missing" | "unreachable" | "empty" | "unusable" | "mismatch" | "unsigned" | "badsig" | "incomplete" | string | null;
   /** SEC2: "required" - this copy carries a release key and installs only signed releases; "none" - checksum only */
   signature?: "required" | "none";
   /** UPp: an update's helper started this version moments ago and its message comes in a few seconds */

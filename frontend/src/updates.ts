@@ -49,9 +49,17 @@ export function manualKey(path: string): TKey {
 }
 
 /** The words of a manual check that found nothing: the latest version, checking off, or no source answered. */
+/** why.folder's starts that Settings ▸ Updates shows as the folder's problem (updates.py _problem, besides
+ *  missing / unreachable, which upgNoSource says) */
+const FOLDER_SAYS = ["no package of this kind", "no complete newer file", "newer file cannot be read",
+  "newer file does not match latest.json", "no signed latest.json", "latest.json signature is not valid"];
 export function nothingNewKey(why: { folder: string; online: string }, mode: UpdatesMode): TKey {
-  if (why.folder === "ok" || why.online === "ok") return "upgLatest";
-  return mode === "off" ? "upgCheckOff" : "upgNoSource";
+  if (mode === "off" || why.folder === "off") return "upgCheckOff";
+  // a source was read and had nothing newer (the server's words: scan_folder / check_online)
+  if (["ok", "no newer file"].includes(why.folder) || ["ok", "no newer version"].includes(why.online)) return "upgLatest";
+  // the folder was read but what is in it cannot be offered (empty, not the release, damaged...): Settings says what
+  if (FOLDER_SAYS.some((w) => why.folder.startsWith(w))) return "upgFolderSays";
+  return "upgNoSource";
 }
 
 /** Why this copy is never checked (state.noUpdatesReason), in words. */
@@ -69,7 +77,7 @@ export function kindKey(kind: InstallKind): TKey {
 /** Why the updates folder gave nothing (state.folderProblem), in words - Settings only. */
 export function folderProblemKey(p: string): TKey {
   return p === "missing" ? "upgFolder_missing" : p === "empty" ? "upgFolder_empty" : p === "unusable" ? "upgFolder_unusable"
-    : p === "mismatch" ? "upgFolder_mismatch" : p === "unsigned" ? "upgFolder_unsigned" : p === "badsig" ? "upgFolder_badsig"
+    : p === "mismatch" ? "upgFolder_mismatch" : p === "incomplete" ? "upgFolder_incomplete" : p === "unsigned" ? "upgFolder_unsigned" : p === "badsig" ? "upgFolder_badsig"
     : "upgFolder_unreachable";
 }
 
