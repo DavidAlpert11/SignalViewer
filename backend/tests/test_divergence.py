@@ -20,16 +20,21 @@ def _lag1(x, tau, dt):
 
 
 # ------------------------------------------------------------------ the analysis itself
+def _th(ya, yb, floor=0.0):
+    th = dv.threshold(ya, yb, ya, yb, ya - yb, None, 4.0, floor)
+    return th["thr"], float(th["thr"].max()), th["noise"], th["range"], th["by"], th["regime"]
+
+
 def test_the_threshold_comes_from_the_noise_or_from_how_finely_the_values_are_written():
     t = np.arange(0, 10, 0.01)
     quiet = np.sin(t)                                          # computed in memory: no noise, float64's precision
-    thr, top, noise, _, by = dv.threshold(quiet, quiet, quiet, quiet, None, 4.0, 0.0)
-    assert noise < 1e-12 and top < 1e-12 and by in ("noise", "resolution")
+    thr, top, noise, _, by, regime = _th(quiet, quiet)
+    assert regime == "noiseFree" and noise < 1e-12 and top < 1e-12 and by in ("noise", "resolution")
     four = np.round(quiet, 4)                                  # written with 4 decimals: steps of 1e-4
     m = np.array([0.003, 0.03, 0.3])
     assert np.allclose(dv._res_at(dv.resolution(four), m), 1e-4)            # fixed decimals: one step at any size
-    thr, top, _, _, by = dv.threshold(four, four, four, four, None, 4.0, 0.0)
-    assert by == "resolution" and top == pytest.approx(2e-4)
+    thr, top, _, _, by, regime = _th(four, four)
+    assert regime == "noiseFree" and by == "resolution" and top == pytest.approx(2e-4)
     sig = np.array([float(f"{v:.6g}") for v in 300 * quiet])  # 6 significant digits: finer where the value is small
     assert np.allclose(dv._res_at(dv.resolution(sig), np.array([250.0, 25.0, 2.5])), [1e-3, 1e-4, 1e-5])
     lv = dv.resolution(np.where(t > 5, 3.0, 1.0))                            # levels: exact, one level apart is real
@@ -37,9 +42,10 @@ def test_the_threshold_comes_from_the_noise_or_from_how_finely_the_values_are_wr
     f32 = quiet.astype(np.float32)
     assert dv.resolution(f32)[2] == pytest.approx(np.finfo(np.float32).eps)
     na, nb = np.sin(t) + RNG.normal(0, 0.1, len(t)), np.sin(t) + RNG.normal(0, 0.1, len(t))
-    thr, top, noise, _, by = dv.threshold(na, nb, na, nb, None, 4.0, 0.0)
-    assert by == "noise" and noise == pytest.approx(0.1 * np.sqrt(2), rel=0.2) and top == pytest.approx(4 * noise)
-    thr, top, _, rng, by = dv.threshold(quiet, quiet, quiet, quiet, None, 4.0, 0.01)        # the user's own knob
+    thr, top, noise, _, by, regime = _th(na, nb)
+    assert regime == "measured" and by == "noise" and noise == pytest.approx(0.1 * np.sqrt(2), rel=0.2)
+    assert top == pytest.approx(4 * noise)
+    thr, top, _, rng, by, _ = _th(quiet, quiet, 0.01)                                     # the user's own knob
     assert by == "sensitivity" and top == pytest.approx(0.01 * rng)
 
 
@@ -70,6 +76,13 @@ def test_a_noise_free_cascade_parts_where_it_truly_parts_in_its_order(g):
     for x in r["ranked"]:
         assert x["t"] == pytest.approx(true[x["name"]], abs=1e-9)
     assert [x["group"] for x in r["ranked"]] == [0, 1, 2, 3]
+    assert all(x["regime"] == "noiseFree" and x["tUncertainty"] == 0 for x in r["ranked"])
+    by = {x["name"]: x for x in r["ranked"]}
+    # x -> y keeps a lag (a step through a lag: one shift fits); pos -> z is a ramp on a ramp (any shift fits): the
+    # order only, no lag; y -> pos goes through an integrator (another shape): no edge
+    assert by["y"]["follows"]["name"] == "x" and by["y"]["follows"]["lag"] == pytest.approx(0.4, abs=0.1)
+    assert by["z"]["follows"] == {"name": "pos", "lag": None, "r": pytest.approx(1.0, abs=1e-3)}
+    assert "follows" not in by["pos"]
     assert max(r["ranked"][0]["heat"]) >= 1e3                 # noise-free: the ratio goes far past 1 (capped, finite)
     assert all(v is None or v <= dv.RATIO_CAP for x in r["ranked"] for v in x["heat"])
 
@@ -84,6 +97,67 @@ def test_a_difference_crossing_zero_at_the_spans_start_is_still_already_apart():
     gone = np.where(t < 2, a, b + RNG.normal(0, 0.01, len(t)))   # apart only before 2 s, then the same: it came back
     r = dv.divergence([("x", (t, gone), (t, b))], 0, 20, span0=np.pi, cols=10)
     assert not r["already"] and [x["name"] for x in r["same"]] == ["x"]
+
+
+# ------------------------------------------------------------------ measured recordings (manager's review, round 3)
+def _measured(kind):
+    """The same system recorded twice (dt 1 ms, 60 s), each run its own noise; nothing really different unless asked."""
+    from scipy.signal import butter, lfilter
+    rng = np.random.default_rng(3)
+    t = np.arange(0, 60, 0.001)
+    base = np.sin(t / 3) + 0.3 * np.sin(2.1 * t)
+    n = len(t)
+    bb, aa = butter(2, 0.02)
+
+    def col():
+        return lfilter(bb, aa, rng.normal(0, 0.05, n))
+    if kind == "white":
+        a, b = base + rng.normal(0, 0.01, n), base + rng.normal(0, 0.01, n)
+    elif kind == "drift":
+        a, b = [base + np.cumsum(rng.normal(0, 2e-4, n)) + rng.normal(0, 0.002, n) for _ in range(2)]
+    elif kind == "adc":
+        a, b = [np.round((base + rng.normal(0, 0.004, n)) / 0.01) * 0.01 for _ in range(2)]
+    else:
+        a, b = base + col(), base + col()
+        if kind == "step":
+            a = a + 0.05 * (t >= 30)
+        elif kind == "ramp":
+            a = a + 0.02 * np.clip((t - 20) / 10, 0, None)
+    return dv.divergence([(kind, (t, a), (t, b))], 0, 60, cols=20)
+
+
+@pytest.mark.parametrize("kind", ["white", "coloured", "adc"])
+def test_a_measured_pair_with_nothing_different_stays_the_same(kind):
+    """White noise, low-passed noise (an oversampled sensor) and an ADC's steps (its noise below one code): the noise is
+    read from A - B itself, so none of them parts."""
+    r = _measured(kind)
+    assert not r["ranked"] and r["same"][0]["regime"] == "measured"
+
+
+def test_a_real_step_in_coloured_noise_parts_at_it():
+    x = _measured("step")["ranked"][0]
+    assert abs(x["t"] - 30.0) <= max(x["tUncertainty"], 0.01) and x["up"]
+
+
+def test_a_slow_ramp_in_coloured_noise_is_found_after_it_starts_with_its_slowness_as_the_uncertainty():
+    x = _measured("ramp")["ranked"][0]
+    assert x["by"] == "level" and 20 < x["t"] < 35 and x["t"] - x["tUncertainty"] <= 25 and x["stay"] > 0.5
+
+
+def test_two_drifting_sensors_part_but_not_at_a_confident_moment():
+    """Two sensors that drift apart (a random walk each) do part; when is set by chance - the stated uncertainty says
+    so (the level crept up from the start), it is no sharp event."""
+    x = _measured("drift")["ranked"][0]
+    assert x["by"] == "level" and x["tUncertainty"] >= 1.0          # a step's is about 0.15 s (half the window)
+
+
+def test_partings_closer_than_their_uncertainty_are_one_group():
+    r = dv.divergence([], 0, 1)
+    assert r["groups"] == []
+    ranked = [{"name": "a", "t": 1.0, "rate": 100.0, "tUncertainty": 0.0},
+              {"name": "b", "t": 1.3, "rate": 100.0, "tUncertainty": 0.5},
+              {"name": "c", "t": 2.0, "rate": 100.0, "tUncertainty": 0.1}]
+    assert [g["names"] for g in dv.ties(ranked)] == [["a", "b"], ["c"]]
 
 
 def _sig6(a):
@@ -138,12 +212,27 @@ def test_the_needle_one_short_spike_in_a_long_run_is_found_and_in_the_heat_map()
     assert x["t"] == pytest.approx(t[at], abs=1e-9) and x["stay"] < 1e-4
     heat = np.array([np.nan if v is None else v for v in x["heat"]])
     col = lambda s: int(s / t[-1] * 500)                      # noqa: E731
-    assert heat[col(t[at])] > 10 and heat[col(t[200_001])] > 10
+    assert x["regime"] == "measured" and x["by"] == "spike" and x["tUncertainty"] == 0
+    assert heat[col(t[at])] > 5 and heat[col(t[200_001])] > 5
     others = np.delete(heat, [col(t[at]), col(t[200_001])])
-    assert np.nanmax(others) < 2.0          # the noise's own single samples (a million of them) reach a little over
+    assert np.nanmax(others) < 1.0          # 1 = a rule fires: the noise alone never reaches it
     assert x["peak"]["t"] == pytest.approx(t[at], abs=0.005)
     # the A-over-B picture keeps the spike too (min / max per bucket)
     assert max(v for v in x["sparkA"]["y"] if v is not None) > 1.5 > max(v for v in x["sparkB"]["y"] if v is not None)
+
+
+def test_the_needle_in_a_noise_free_run_too():
+    n = 1_000_000
+    t = np.arange(n) * 1e-3
+    b = np.sin(t / 50.0) + 0.1 * np.sin(t)
+    a = b.copy()
+    at = 731_234
+    a[at:at + 4] += 1e-6                                      # four samples, a millionth apart
+    r = dv.divergence([("x", (t, a), (t, b))], 0.0, float(t[-1]), cols=500)
+    x = r["ranked"][0]
+    assert x["regime"] == "noiseFree" and x["t"] == pytest.approx(t[at], abs=1e-9) and x["tUncertainty"] == 0
+    heat = np.array([np.nan if v is None else v for v in x["heat"]])
+    assert np.nanargmax(heat) == int(t[at] / t[-1] * 500) and np.nanmax(np.delete(heat, np.nanargmax(heat))) < 1.0
 
 
 def test_an_angle_is_compared_the_short_way_round():
@@ -199,10 +288,13 @@ def test_the_example_the_signal_nearest_the_parameter_first_the_chain_in_the_mod
     assert [_bare(x["name"]) for x in r["ranked"]] == mp.ORDER
     assert r["ranked"][0]["t"] == pytest.approx(3.0, abs=0.021) and r["ranked"][0]["up"]
     ts = [x["t"] for x in r["ranked"]]
-    assert ts == sorted(ts) and len(set(x["group"] for x in r["ranked"])) == len(mp.ORDER)
-    # each one follows the one before it in the model
+    gs = [x["group"] for x in r["ranked"]]
+    assert ts == sorted(ts) and gs == sorted(gs)
+    # each one follows the one before it in the model (with its lag where the lag is one number)
     for p, q in zip(r["ranked"], r["ranked"][1:]):
-        assert q["follows"]["name"] == p["name"] and q["follows"]["lag"] > 0
+        assert q["follows"]["name"] == p["name"] and (q["follows"]["lag"] is None or q["follows"]["lag"] > 0)
+    # the measured ones rise slowly through their threshold: an uncertain time, and ties where they overlap
+    assert all(y["tUncertainty"] > 0.3 for y in r["ranked"][1:]) and len(set(gs)) >= 3
     assert {_bare(x["name"]) for x in r["same"]} == {"cmd.current", "ambient.temp"}
     sk = {_bare(x["name"]): x["skip"] for x in r["skipped"]}
     assert sk == {"supply.voltage": "constant", "param.kt": "constantDiffers"}
@@ -211,6 +303,7 @@ def test_the_example_the_signal_nearest_the_parameter_first_the_chain_in_the_mod
     assert len(x["heat"]) == 200 and x["sparkA"]["t"] and x["sparkB"]["y"]
     # the torque is computed (no noise): its written digits set its threshold; the measured ones by their noise
     assert x["thresholdFrom"] == "resolution" and {y["thresholdFrom"] for y in r["ranked"][1:]} == {"noise"}
+    assert x["regime"] == "noiseFree" and x["tUncertainty"] == 0 and {y["regime"] for y in r["ranked"][1:]} == {"measured"}
     assert r["settings"]["floor"] == 0 and r["heatScale"] == {"log": True, "lo": 0.1, "hi": 1000.0, "cap": dv.RATIO_CAP}
     assert r["onlyA"] == [] and r["onlyB"] == []
 

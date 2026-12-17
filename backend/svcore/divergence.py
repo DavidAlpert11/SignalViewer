@@ -17,8 +17,16 @@ solver's numeric chatter); range: the larger of the two runs' ranges over the wh
 turn). All read on the whole overlap, so a signal's threshold is the same whatever range is looked at. Each signal says
 which part set it (`thresholdFrom`).
 
-A signal PARTS at the first sample from which |A - B| stays above its threshold for `persist` samples in a row (as What
-changed's first change, `firstchange.first_change`). Signals that never part are *same*; constant ones, clocks and
+Two regimes, chosen per signal from the data (`threshold`): noise-free (a simulation: both runs' noise at the level of
+their rounding) - |A - B| is compared sample by sample, partings are exact; measured (anything else) - the noise is
+read from A - B itself about its running median (so low-passed sensor noise and an ADC's steps count as noise, which
+each run's own white noise misses), the running median of A - B (its level) is compared with the threshold, and a
+short raw excursion above SPIKE x it parts too (the spike rule: no event is smoothed away); the time then carries an
+uncertainty (`tUncertainty`).
+
+A signal PARTS at the first sample from which its difference (noise-free: |A - B|; measured: the level, or the raw
+difference for a spike) stays above its threshold for `persist` samples in a row (as What changed's first change,
+`firstchange.first_change`). Signals that never part are *same*; constant ones, clocks and
 counters are left out with the reason (`firstchange.uninformative`), a constant that differs between the runs (a
 parameter written as a column) with both values.
 
@@ -28,7 +36,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from svcore.compare import _grid, _on, _union, _wrap, angle_period, sample_noise
+from svcore.compare import _grid, _on, _union, _wrap, angle_period
 from svcore.decimate import minmax_decimate
 from svcore.firstchange import lag, uninformative
 
@@ -45,18 +53,33 @@ def _r(v: float) -> Optional[float]:
     return float(f"{v:.6g}") if np.isfinite(v) else None
 
 
+NOISE_SAMPLES, NOISE_CHUNKS = 1 << 18, 8   # the white noise is read on 8 stretches of 32768 samples spread over the run
+
+
+def _stretches(x: np.ndarray) -> List[np.ndarray]:
+    """At most NOISE_SAMPLES samples in NOISE_CHUNKS consecutive stretches spread evenly over `x` (a long run: its
+    beginning, middle and end all count; differences need neighbours, so never a stride)."""
+    if len(x) <= NOISE_SAMPLES:
+        return [x]
+    size = NOISE_SAMPLES // NOISE_CHUNKS
+    starts = np.linspace(0, len(x) - size, NOISE_CHUNKS).astype(np.int64)
+    return [x[s0:s0 + size] for s0 in starts]
+
+
 def _noise(y: np.ndarray) -> float:
-    """A run's own noise, from its k-th differences (k = 2 .. 6): `compare.sample_noise` of the (k-1)-th difference,
-    scaled to the noise of one sample (the k-th difference of white noise of std s has std sqrt(C(2k, k)) s; sample_noise
-    divides by sqrt(2)), the SMALLEST of them. White noise reads the same at every k; a smooth signal's curve shrinks with
-    each difference (by its step x its frequency), so a noise-free simulation reads ~0, not its own curvature
-    (sample_noise on the values reads a sampled sine's slope as noise)."""
-    x = y[np.isfinite(y)]
+    """A run's own white noise, from its k-th differences (k = 2 .. 6): the robust scale of each (as
+    `compare.sample_noise`, on the k-th difference), scaled to the noise of one sample (the k-th difference of white noise of std s has std sqrt(C(2k, k)) s;
+    sample_noise divides by sqrt(2)), the SMALLEST of them. White noise reads the same at every k; a smooth signal's
+    curve shrinks with each difference (by its step x its frequency), so a noise-free simulation reads ~0, not its own
+    curvature. Read on `_stretches` of the run (cheap on millions of samples)."""
+    parts = [p[np.isfinite(p)] for p in _stretches(y)]
     best = np.inf
     for c in (6.0, 20.0, 70.0, 252.0, 924.0):
-        x = np.diff(x)
-        n = sample_noise(x)
-        best = min(best, float(n) * np.sqrt(2.0 / c) if n else 0.0)
+        parts = [np.diff(p) for p in parts]
+        # sample_noise takes one more difference: of each stretch alone, then all of them together
+        dd = np.concatenate([np.diff(p) for p in parts]) if parts else np.zeros(0)
+        n = 1.4826 * float(np.median(np.abs(dd - np.median(dd)))) / np.sqrt(2.0) if len(dd) >= 8 else 0.0
+        best = min(best, n * np.sqrt(2.0 / c))
     return float(best) if np.isfinite(best) else 0.0
 
 
@@ -69,12 +92,13 @@ def _decimal_steps(v: np.ndarray, eps: float) -> np.ndarray:
     its own float precision; its float precision (eps x |v|) when there is none (binary data, computed in memory)."""
     step = np.abs(v) * eps
     todo = v != 0
+    finest = 16 * eps * np.abs(v)                              # a digit below this is the float's noise, not a digit
     for d in range(-6, 16):                                    # coarsest first
         if not todo.any():
             break
         sc = 10.0 ** d
         w = v[todo] * sc
-        whole = np.abs(w - np.rint(w)) <= 4 * eps * np.abs(w)
+        whole = (np.abs(w - np.rint(w)) <= 4 * eps * np.abs(w)) & (10.0 ** -d >= finest[todo])
         idx = np.flatnonzero(todo)[whole]
         step[idx] = np.maximum(10.0 ** -d, step[idx])
         todo[idx] = False
@@ -129,15 +153,105 @@ HEAT_LO, HEAT_HI = 0.1, 1000.0   # the heat map's log scale: background below a 
 RESOLUTION_SAFETY = 2.0     # the difference of two rounded values is at most one step; twice it, for the interpolation
 
 
-def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, period: Optional[float],
-              k: float, floor: float) -> Tuple[np.ndarray, float, float, float, str]:
-    """One signal's threshold at each grid sample, from: `ya` / `yb` each run's own samples in the overlap (the noise,
-    the resolution), `va` / `vb` both on the common grid (the range and the magnitude; an angle unwrapped).
-    (threshold per sample, the largest of it, noise, range, what set the largest): "noise" (k x the noise of A - B),
-    "resolution" (2 x the step the values are written with at that magnitude: a noise-free simulation - any difference
-    beyond it is real) or "sensitivity" (the user's own `floor` x the range: smaller differences ignored; 0 by default).
-    The resolution follows the magnitude (a CSV with significant digits writes small values finer), so it is per sample."""
-    noise = float(np.hypot(_noise(ya), _noise(yb)))
+NOISE_FREE_RES = 0.35  # white noise up to this x the rounding step at a typical size is rounding (a uniform error: 0.29)
+NOISE_FREE_EPS = 8.0   # ... or up to this many float eps x the signal's scale: arithmetic, not noise
+NOISE_FREE_REL = 1e-9  # ... or up to this share of its scale: what is left of a smooth curve in its 6th difference
+                       # sampled 300 times a period or more (a sensor's noise is 1e-7 of its range at the very best)
+NOISE_FREE_REVERSALS = 0.2   # ... and its changes turn back at most this often (`reversals`)
+REVERSAL_CHANGES = 20        # ... read only on a signal with more changes than this (a command of three steps: no)
+SPIKE = 2.0            # measured: a raw |A - B| above SPIKE x the threshold for `persist` samples parts too (short events)
+LEVEL_WINDOWS = 200    # measured: the running median's window - at most 1/200 of the overlap, unless the noise is slower
+CORR_TIMES = 10        # ... and at least this many of the difference's noise correlation times
+NOISE_QUANTILE = 20    # measured: the noise is the 20th percentile of the windows' robust scales (a parted stretch does
+                       # not inflate it)
+
+
+def _corr_time(e: np.ndarray, most: int = 1 << 17) -> int:
+    """The noise's correlation time in samples: the first lag where its autocorrelation falls below 1/2 (white: 1),
+    read on a contiguous stretch of at most `most` samples from the middle (a lag needs neighbours, not a stride)."""
+    x = e[np.isfinite(e)]
+    if len(x) > most:
+        x = x[(len(x) - most) // 2:(len(x) + most) // 2]
+    if len(x) < 16:
+        return 1
+    x = x - x.mean()
+    f = np.fft.rfft(x, 2 * len(x))
+    ac = np.fft.irfft(f * np.conj(f))[:len(x) // 2]
+    if ac[0] <= 0:
+        return 1
+    below = np.flatnonzero(ac / ac[0] < 0.5)
+    return int(below[0]) if len(below) else len(x) // 2
+
+
+def _filled(d: np.ndarray) -> np.ndarray:
+    """`d` with its gaps (no data in one run) filled from its neighbours - so the medians below are whole-array ones."""
+    ok = np.isfinite(d)
+    if ok.all() or not ok.any():
+        return d
+    i = np.arange(len(d))
+    return np.interp(i, i[ok], d[ok])
+
+
+def running_median(d: np.ndarray, w: int) -> np.ndarray:
+    """The difference's level: a running median over about `w` samples, by blocks (cheap on millions of samples): the
+    median of each block of w // 5, then the median of five blocks around each, interpolated back to every sample. A
+    median keeps a step's edge where it is (within a block) and ignores spikes (those are the spike rule's)."""
+    x = _filled(d)
+    n = len(x)
+    bsz = max(1, w // 5)
+    nb = -(-n // bsz)
+    pad = np.r_[x, np.full(nb * bsz - n, x[-1])]
+    bm = np.median(pad.reshape(nb, bsz), axis=1)
+    if nb >= 5:
+        ext = np.r_[np.full(2, bm[0]), bm, np.full(2, bm[-1])]
+        bm = np.median(np.lib.stride_tricks.sliding_window_view(ext, 5), axis=1)
+    centre = (np.arange(nb) + 0.5) * bsz - 0.5
+    return np.interp(np.arange(n), centre, bm)
+
+
+def measured_noise(d: np.ndarray, level: np.ndarray, w: int) -> float:
+    """The noise of A - B itself (so noise correlated in time counts - a sensor's low-passed noise, an ADC's steps):
+    the robust scale (1.4826 x the median absolute deviation) of d about its level in each window of `w` samples, the
+    NOISE_QUANTILE-th percentile of them."""
+    e = _filled(d) - level
+    n = len(e) // w * w
+    if n < w or w < 2:
+        return float(1.4826 * np.median(np.abs(e - np.median(e)))) if len(e) else 0.0
+    blk = e[:n].reshape(-1, w)
+    sc = 1.4826 * np.median(np.abs(blk - np.median(blk, axis=1)[:, None]), axis=1)
+    return float(np.percentile(sc, NOISE_QUANTILE))
+
+
+def reversals(y: np.ndarray) -> float:
+    """The share of a signal's changes that turn back (up then down, or down then up), counting only samples where it
+    changes. A simulation, written to any number of digits, turns back only at its own peaks and troughs (a few per
+    period, however finely sampled); noise - even below an ADC's step, which shows as chatter between two codes - turns
+    back about every other change. Read on at most RES_SAMPLES consecutive values from the middle."""
+    x = y[np.isfinite(y)]
+    if len(x) > RES_SAMPLES:
+        x = x[(len(x) - RES_SAMPLES) // 2:(len(x) + RES_SAMPLES) // 2]
+    dy = np.diff(x)
+    sg = np.sign(dy[dy != 0])
+    return float(np.mean(sg[1:] != sg[:-1])) if len(sg) > REVERSAL_CHANGES else 0.0   # a few steps: nothing to tell
+
+
+def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d: np.ndarray, period: Optional[float],
+              k: float, floor: float) -> Dict:
+    """One signal's threshold, from `ya` / `yb` (each run's own samples in the overlap), `va` / `vb` (both on the common
+    grid; an angle unwrapped) and `d` (A - B there). Two regimes, chosen from the data:
+    noiseFree - both runs' white noise (`_noise`) is at the level of their rounding (NOISE_FREE_RES x the step at their
+                median size, or the larger of NOISE_FREE_EPS float eps and NOISE_FREE_REL of their scale) and their changes seldom turn back
+                (`reversals`: an ADC's noise below its step reads 0 by the differences, not by this): a simulation. Any difference beyond the written
+                digits is real: threshold = max(k x white noise, 2 x the resolution at each sample's size), compared
+                sample by sample.
+    measured  - otherwise. The noise is read from d itself (`measured_noise` about its running median, the window from
+                the overlap and the noise's correlation time), never below the white noise; the running median of d
+                (`level`) is compared with threshold = max(k x that noise, 2 x the resolution), and a raw excursion
+                with SPIKE x it.
+    In both, the user's `floor` x the range (0 by default) is a floor. {thr (per sample), regime, noise, range,
+    by (what set the largest: noise / resolution / sensitivity), level and window (measured)}."""
+    na, nb = _noise(ya), _noise(yb)
+    white = float(np.hypot(na, nb))
     spans = [float(np.ptp(v[np.isfinite(v)])) for v in (va, vb) if np.isfinite(v).any()]
     rng = max(spans) if spans else 0.0
     if period:
@@ -146,12 +260,30 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, pe
     if period:
         m = np.fmin(m, period)                                 # unwrapped: written within one turn
     m = np.where(np.isfinite(m), m, 0.0)
-    res = RESOLUTION_SAFETY * np.maximum(_res_at(resolution(ya), m), _res_at(resolution(yb), m))
-    parts = {"noise": k * noise, "resolution": float(res.max()) if len(res) else 0.0, "sensitivity": floor * rng}
-    by = max(parts, key=lambda p: parts[p])
+    resa, resb = resolution(ya), resolution(yb)
+    res = RESOLUTION_SAFETY * np.maximum(_res_at(resa, m), _res_at(resb, m))
+
+    def clean(y: np.ndarray, n: float, r: Resolution) -> bool:
+        f = np.abs(y[np.isfinite(y)])
+        typ = float(np.median(f)) if len(f) else 0.0
+        scale = max(rng, typ)
+        return (n <= max(NOISE_FREE_RES * float(_res_at(r, np.array([typ]))[0]), max(NOISE_FREE_REL, NOISE_FREE_EPS * r[2]) * scale)
+                and reversals(y) <= NOISE_FREE_REVERSALS)
+    out: Dict = {"range": rng}
+    if clean(ya, na, resa) and clean(yb, nb, resb):
+        out.update(regime="noiseFree", noise=white)
+    else:
+        n = len(d)
+        w0 = int(min(max(9, n // LEVEL_WINDOWS), max(9, n // 4)))
+        tau = _corr_time(d - running_median(d, w0))
+        w = int(min(max(w0, CORR_TIMES * tau), max(9, n // 4)))
+        level = running_median(d, w)
+        out.update(regime="measured", noise=max(measured_noise(d, level, w), white), level=level, window=w)
+    parts = {"noise": k * out["noise"], "resolution": float(res.max()) if len(res) else 0.0, "sensitivity": floor * rng}
+    out["by"] = max(parts, key=lambda p: parts[p])
     thr = np.maximum(res, max(parts["noise"], parts["sensitivity"]))
-    thr = np.where(thr > 0, thr, 1e-300)                       # exact zeros in both: any difference counts
-    return thr, float(thr.max()), noise, rng, by
+    out["thr"] = np.where(thr > 0, thr, 1e-300)                # exact zeros in both: any difference counts
+    return out
 
 
 def first_run(over: np.ndarray, i0: int, i1: int, persist: int) -> Optional[int]:
@@ -191,6 +323,17 @@ def spark(t: np.ndarray, y: np.ndarray, c0: float, c1: float, n: int) -> Dict[st
     return {"t": [float(f"{a:.9g}") for a in x], "y": [_r(float(b)) for b in v]}
 
 
+def _uncertainty(u: np.ndarray, i: int, rule: str, th: Dict, thr: np.ndarray, half_window: float) -> float:
+    """How sure the parting time is, in seconds. Noise-free, or a spike (raw samples): 0. The level of a measured pair:
+    half the running median's window, plus how slowly the level rose to the threshold - the time since it was last
+    within a tenth of it (a step: about the window; a slow ramp or a drift: the whole climb, maybe from the start)."""
+    if th["regime"] != "measured" or rule == "spike":
+        return 0.0
+    low = np.flatnonzero(np.abs(th["level"][:i + 1]) <= 0.1 * thr[:i + 1])
+    since = float(u[i] - u[low[-1]]) if len(low) else float(u[i] - u[0])
+    return float(half_window + since)
+
+
 def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Optional[float] = None,
              event: Optional[float] = None, k: float = 4.0, floor: float = 0.0, persist: int = 3,
              cols: Tuple[float, float, int] = (0.0, 1.0, 0), spark_n: int = 120) -> Dict:
@@ -219,30 +362,53 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
     va, vb = _on(u, ta, ya, "linear", period), _on(u, tb, yb, "linear", period)
     d = _wrap(va - vb, period) if period else va - vb
     inA, inB = (ta >= lo) & (ta <= hi), (tb >= lo) & (tb <= hi)
-    thr_u, thr, noise, rng, by = threshold(ya[inA], yb[inB], va, vb, period, k, floor)
-    ratio = np.minimum(np.abs(d) / thr_u, RATIO_CAP)     # noise-free runs: huge ratios; capped, still finite
-    over = ratio > 1.0
+    th = threshold(ya[inA], yb[inB], va, vb, d, period, k, floor)
+    thr_u = th["thr"]
     dts = [float(np.median(np.diff(x))) for x in (ta, tb)]
     rate = 1.0 / max(dts) if max(dts) > 0 else 0.0                 # the coarser of the two
-    out.update(status="same", threshold=thr, thresholdFrom=by, noise=noise, range=rng, rate=rate, overlap=[lo, hi],
-               **({"period": period} if period else {}))
+    with np.errstate(all="ignore"):
+        if th["regime"] == "measured":
+            # 1 = a rule fires: the level at the threshold, or a raw excursion at SPIKE x it
+            ratio = np.fmax(np.abs(th["level"]) / thr_u, np.abs(d) / (SPIKE * thr_u))
+            over_level = np.abs(th["level"]) > thr_u
+            over_spike = np.abs(d) > SPIKE * thr_u
+        else:
+            ratio = np.abs(d) / thr_u
+            over_level = ratio > 1.0
+            over_spike = np.zeros(len(d), dtype=bool)
+    ratio = np.minimum(ratio, RATIO_CAP)                          # noise-free runs: huge ratios; capped, still finite
+    over = over_level | over_spike
+    step = float(np.median(np.diff(u))) if len(u) > 1 else 0.0
+    half_window = 0.5 * th.get("window", 0) * step
+    out.update(status="same", threshold=float(thr_u.max()), thresholdFrom=th["by"], regime=th["regime"],
+               noise=th["noise"], range=th["range"], rate=rate, overlap=[lo, hi], **({"period": period} if period else {}))
     i_end = int(np.searchsorted(u, r1, "right"))                  # samples up to the range's end
     i_beg = int(np.searchsorted(u, r0, "left"))
     if i_end <= i_beg:
         out["status"] = "nodata"
         return out
-    i = first_run(over, 0 if span0 is not None else i_beg, i_end, persist)
+
+    def first(i0: int) -> Tuple[Optional[int], str]:
+        """The first parting from i0 on, and which rule found it (the earlier of the two)."""
+        il, isp = first_run(over_level, i0, i_end, persist), first_run(over_spike, i0, i_end, persist)
+        if isp is not None and (il is None or isp < il):
+            return isp, "spike"
+        return il, "level"
+    i, rule = first(0 if span0 is not None else i_beg)
     if span0 is not None and i is not None and u[i] < span0:
         j0 = int(np.searchsorted(u, span0, "left"))
         # still apart at the span's start unless back under the threshold for the `persist` samples up to it (a
         # difference crossing zero right at the start, or a noisy sample there, is not "came back")
         if over[max(0, j0 - persist + 1):j0 + 1].any():
-            out.update(status="already", t=float(u[i]), up=bool(d[i] > 0))
+            out.update(status="already", t=float(u[i]), up=bool(d[i] > 0), by=rule,
+                       tUncertainty=_uncertainty(u, i, rule, th, thr_u, half_window))
             i = None
         else:                                                     # parted and came back: looked for again in the span
-            i = first_run(over, j0, i_end, persist)
+            i, rule = first(j0)
     if i is not None:
-        out.update(status="parted", t=float(u[i]), up=bool(d[i] > 0), stay=float(over[i:i_end].mean()))
+        sign = th["level"][i] if rule == "level" and th["regime"] == "measured" else d[i]
+        out.update(status="parted", t=float(u[i]), up=bool(sign > 0), stay=float(over[i:i_end].mean()), by=rule,
+                   tUncertainty=_uncertainty(u, i, rule, th, thr_u, half_window))
     # the size of the difference: at the range's end, at its largest in the range, at the event
     rr = ratio[i_beg:i_end]
     fin = np.isfinite(rr)
@@ -253,7 +419,7 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
         out["atEnd"] = {"t": float(u[e]), "d": _r(float(d[e])), "ratio": _r(float(ratio[e]))}
     if event is not None and lo <= event <= hi:
         dv = float(np.interp(event, u, d))
-        out["atEvent"] = {"d": _r(dv), "ratio": _r(min(abs(dv) / float(np.interp(event, u, thr_u)), RATIO_CAP))}
+        out["atEvent"] = {"d": _r(dv), "ratio": _r(float(np.interp(event, u, ratio)))}
     c0, c1, n = cols
     if n > 0:
         out["heat"] = heat_row(u, ratio, c0, c1, n)
@@ -280,11 +446,27 @@ def two_humps(curve: Dict, near: float = 0.9, dip: float = 0.7) -> bool:
     return False
 
 
+FLAT_WIDTH = 0.5        # the match within 95 % of its best over more than this share of the shifts tried: no one lag
+
+
+def lag_supported(curve: Dict, lg: float, max_lag: float) -> bool:
+    """Whether a lag found between two differences is one number: not flat (a ramp against a ramp - an integrator's
+    output, a drift - matches about as well at every shift: the share of shifts within 95 % of the best is above
+    FLAT_WIDTH) and not at the edge of the shifts tried (the best may lie beyond them)."""
+    r = np.abs(_f(curve.get("r", [])))
+    if not len(r) or r.max() <= 0:
+        return False
+    return bool(np.mean(r >= 0.95 * r.max()) <= FLAT_WIDTH and abs(lg) < 0.95 * max_lag)
+
+
 def chain(ranked: List[Dict], r1: float, min_r: float = 0.5) -> Dict:
-    """Signals that part at a steady lag with a similar shape: the difference of each of the earliest CHAIN_MAX ranked
-    signals against each later one (`firstchange.lag`, the lag between two signals): an edge p -> q when q's difference
-    follows p's (a positive lag, a match of `min_r` or more, no other shift as good). Each signal `follows` the latest
-    earlier one it has an edge from - the chain. "Follows", never "is caused by"."""
+    """Signals whose differences have a similar shape, in the order they parted: the difference of each of the earliest
+    CHAIN_MAX ranked signals against each later one (`firstchange.lag`, the lag between two signals). An edge p -> q
+    when the shapes match (`min_r` or more, no second shift as good - `two_humps`) and q's follows p's: with its lag
+    when the lag is one number (`lag_supported`) and positive; with lag None - the ORDER only, from the parting times -
+    when the match is flat or at the edge (a ramp on a ramp: any shift fits, so no lag is shown rather than a wrong one).
+    A clear negative lag (q's shape leads p's though it parted later): no edge. Each signal `follows` the latest earlier
+    one it has an edge from - the chain. "Follows", never "is caused by"; the order of parting is the main result."""
     nodes = [x for x in ranked if "_diff" in x][:CHAIN_MAX]
     edges: List[Dict] = []
     for j, p in enumerate(nodes):
@@ -295,11 +477,16 @@ def chain(ranked: List[Dict], r1: float, min_r: float = 0.5) -> Dict:
             (tp, dp), (tq, dq) = p["_diff"], q["_diff"]
             w0 = p["t"] - max(gap, 1.0 / max(p["rate"], 1e-9) * 10)
             room = r1 - w0
-            res = lag(tp, dp, tq, dq, w0, r1, max_lag=min(room / 2, max(4 * gap, room / 8)))
+            max_lag = min(room / 2, max(4 * gap, room / 8))
+            res = lag(tp, dp, tq, dq, w0, r1, max_lag=max_lag)
             lg, rr, curve = res.get("lag"), res.get("r"), res.get("curve")
-            if (res.get("status") == "ok" and isinstance(lg, float) and isinstance(rr, float) and lg > 0 and abs(rr) >= min_r
+            if not (res.get("status") == "ok" and isinstance(lg, float) and isinstance(rr, float) and abs(rr) >= min_r
                     and isinstance(curve, dict) and not two_humps(curve)):
-                edges.append({"a": p["name"], "b": q["name"], "lag": lg, "r": rr})
+                continue
+            one = lag_supported(curve, lg, max_lag)
+            if one and lg <= 0:
+                continue
+            edges.append({"a": p["name"], "b": q["name"], "lag": lg if one else None, "r": rr})
     for q in nodes:
         into = [e for e in edges if e["b"] == q["name"]]
         if into:
@@ -310,7 +497,8 @@ def chain(ranked: List[Dict], r1: float, min_r: float = 0.5) -> Dict:
 
 def ties(ranked: List[Dict]) -> List[Dict]:
     """The ranked signals in groups of ties: one parted within half the coarser sample period of the group's first (of
-    the two signals') - they fall on the same sample of the coarser one, so their order cannot be told. Never chained
+    the two signals') - they fall on the same sample of the coarser one - or within either one's `tUncertainty` (a
+    measured pair's smoothing): their order cannot be told. Never chained
     on: a noise-free cascade parts one sample after another, and that order is the answer (firstchange.clusters' 3 x
     the period, chained from one member to the next, made such a cascade one group). Sets each one's `group`."""
     out: List[Dict] = []
@@ -318,7 +506,7 @@ def ties(ranked: List[Dict]) -> List[Dict]:
     for x in ranked:
         if first is not None:
             per = max(1.0 / (first.get("rate") or 1e9), 1.0 / (x.get("rate") or 1e9))
-            if x["t"] - first["t"] <= 0.5 * per:
+            if x["t"] - first["t"] <= max(0.5 * per, first.get("tUncertainty", 0.0), x.get("tUncertainty", 0.0)):
                 out[-1]["names"].append(x["name"])
                 out[-1]["t1"] = x["t"]
                 x["group"] = len(out) - 1

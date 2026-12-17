@@ -21,7 +21,12 @@ Request (DivergenceRequest):
     floor           OPTIONAL "ignore differences smaller than this share of the signal's range" (default 0 = off): for a
                     simulation whose solver adds numeric chatter. The threshold of each signal, at each sample, is
                     max(k x noise, 2 x the step its values are written with at that size (the resolution), floor x range)
-    persist         samples in a row above the threshold that count as parted (default 3)
+    persist         samples in a row above the threshold that count as parted (default 3; a measured pair: samples of
+                    the smoothed difference)
+    Each signal is judged in one of two regimes, chosen from its data (`regime`): "noiseFree" (a simulation: both runs'
+    noise at the level of their rounding) - |A - B| sample by sample against the threshold, partings exact; "measured" -
+    the noise read from A - B itself (correlated noise counts), its running median (the level) against the threshold,
+    and a raw excursion above 2 x the threshold (a short event, the spike rule).
     cols, spark     the heat map's columns over the range (default 400, at most 4000); the A-over-B picture's points
 
 Answer:
@@ -30,24 +35,34 @@ Answer:
     cols, settings {k, floor, persist},
     ranked   the signals that parted inside the range, earliest first; each:
              name, idA, idB (signal ids, to plot), t (when it parted, B's time), tA (A's time), up (A above B there),
+             t is the first sample of the run above the threshold (measured: of the smoothed level, or of the raw run
+             for a spike); tUncertainty (s): 0 noise-free or by a spike; measured by the level: half the smoothing
+             window + the time since the level was last within a tenth of the threshold (a step: ~the window; a slow
+             ramp or a drift: its whole climb) - the screen says "about"; by ("level" | "spike": which rule found it),
+             regime ("noiseFree" | "measured"),
              stay (the share of the range after it that it stays apart), threshold (its largest: at the signal's
              largest size), thresholdFrom ("noise" | "resolution" | "sensitivity": what set it - the screen says it;
-             "resolution": noise-free data, any difference beyond the written digits counts), noise, range, rate (the coarser
+             "resolution": noise-free data, any difference beyond the written digits counts), noise (noise-free: the
+             runs' white noise; measured: the noise of A - B), range, rate (the coarser
              sample rate), period (an angle), overlap [lo, hi], group (index into `groups`: a tie),
-             follows {name, lag, r} (the chain: the earlier signal whose difference this one's follows, by `lag` s),
-             peak {t, d, ratio}, atEnd {t, d, ratio}, atEvent {d, ratio} (d = A - B; ratio = |d| / threshold),
-             heat [cols numbers or null: the largest |A - B| / threshold in each column, every sample counted; up to
-                   heatScale.cap - noise-free runs reach 1e6 and more: draw it on heatScale's log scale],
+             follows {name, lag, r} (the chain: the earlier signal whose difference this one's follows, by `lag` s;
+             lag null = the order only - the match fits about as well at any shift, a ramp on a ramp - show no lag),
+             peak {t, d, ratio}, atEnd {t, d, ratio}, atEvent {d, ratio} (d = A - B raw; ratio as heat),
+             heat [cols numbers or null: the largest ratio in each column, every sample counted; ratio = |A - B| /
+                   threshold (noise-free), max(|level| / threshold, |A - B| / (2 x threshold)) (measured) - so 1 is
+                   where a rule fires; up to heatScale.cap - noise-free runs reach 1e6 and more: draw it on
+                   heatScale's log scale],
              sparkA, sparkB {t, y} (each run's own samples min/max-decimated, A on B's clock)
     already  range "span": parted before the span's start and still apart there (the same fields, t = when)
     same     never parted in the range (the same fields without t)
     skipped  [{name, skip: constant / constantDiffers / counter / heartbeat, a, b (the constants)}]
     nodata   names with no samples together in the range
     groups   [{t0, t1, names}] ties: parted within half the coarser sample period of the group's first (the same
-             sample of the coarser one); a cascade one sample apart is NOT a tie (its order is the answer)
+             sample of the coarser one) or within either one's tUncertainty; a noise-free cascade one sample apart is
+             NOT a tie (its order is the answer)
     heatScale {log: true, lo, hi, cap}: colour by log10(ratio) clipped to [log10 lo, log10 hi] (below lo: background;
              1 = the threshold, where the colour turns; hi and above: full); ratios are never above cap
-    chain    {nodes: [names], edges: [{a, b, lag, r}]}
+    chain    {nodes: [names], edges: [{a, b, lag (or null: order only), r}]}
     onlyA, onlyB   names only one side has
 """
 from typing import Dict, List, Optional, Tuple
