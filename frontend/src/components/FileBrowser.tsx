@@ -18,7 +18,8 @@ const dirOfPath = (p: string) => {        // the folder of a file path; a drive 
   const d = p.replace(/[\\/][^\\/]*$/, "");
   return !d ? "/" : /^[a-zA-Z]:$/.test(d) ? `${d}\\` : d;
 };
-function startFolder(picker: { mode: string; exts?: string[] } | null): string | null {
+function startFolder(picker: { mode: string; exts?: string[]; startIn?: string } | null): string | null {
+  if (picker?.startIn) return picker.startIn;           // Browse… beside a folder already filled in opens there
   const once = useApp.getState().browserStart;          // T24: quick open chose a folder
   if (once && !picker) { useApp.setState({ browserStart: null }); return once; }
   const own = getPref(lastDirKey(picker));
