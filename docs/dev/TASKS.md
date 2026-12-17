@@ -148,7 +148,14 @@ CLAUDE.md / `sv-flow` for this round (only the checks that cover a change per ta
 the end of IV7). The line references in Background are from commit 8649b7b and may have moved.
 
 **Decisions taken** (by the manager and the workers on the owner's behalf; he may reverse any):
-- (none yet)
+- IV setup (manager): the workers' worktrees are made by hand (`git worktree add`, `/home/claude/wt/iv-<n>`) - the Agent tool's own isolation was refused in this session; only the manager writes CHANGELOG / ROADMAP / TASKS (the workers give the text) - no conflicts between parallel workers.
+- IV5 backend: threshold = max(k x sqrt(noiseA^2 + noiseB^2), floor x range), k = 4 (as What changed), floor = 1 % of the larger range; both request fields - noise for recordings, range for a noise-free simulation.
+- IV5 backend: the noise is `compare.sample_noise` of the sample-to-sample changes / sqrt(3) (on the values a smooth signal's slope read as noise); `sample_noise` itself unchanged.
+- IV5 backend: persist = 3 samples (as What changed); ties = `firstchange.clusters` within 3 x the coarser period; the chain = `firstchange.lag` on the difference curves of the earliest 10 ranked, an edge needs lag > 0 and |r| >= 0.5.
+- IV5 backend: a span's *already different* = parted before t0 and still above the threshold at t0; one that parted and came back is looked for again inside the span.
+- IV5 backend: signals of the two runs are matched by exact name; the heat map is the max of |A − B| / threshold per column over every sample.
+- IV5 backend: the example pair is a pump chain (torque → speed → flow → pressure → level), kt 0.050 against 0.055, `examples/param_change`; its Help ▸ Examples entry goes with the screen.
+- IV5 backend: three or more runs (optional in the spec) not built yet - decided again at the IV5 screen.
 
 #### Manager mode: a Fable session runs Opus agents
 
@@ -1152,6 +1159,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-17 IV manager: merged the IV5 backend (`iv-5b`, 2 commits: `svcore/divergence.py`, `/api/divergence`, the example pair `param_change`). Checks (worker, repeated by the manager): `test_divergence.py` + `test_example_data.py` 16 passed, with the firstchange / compare files 34; mypy on the new files. No e2e (no screen). IV1 RUNNING on `iv-1`.
 - 2026-12-17 IV manager: round IV started in manager mode (owner). The spec (Background, Tasks IV1 - IV7, Decisions and rules, Order) put into Open specs, IV1 - IV7 into ROADMAP; no code yet. Wave 0: IV1 (`iv-1`) and the IV5 backend (`iv-5b`) handed to workers.
 - 2026-12-17 EX2 (ci / build.yml red on 30ca7534, the v1.58.1 tag): (1) test_package_data's installed copy failed on every runner - /prepare copied the examples' small files with shutil.copy2, which keeps the read-only mode of a read-only install, so the generator could not write over servo_step.checks.json / tolerances.json (also study_cases' scripts and the runEnvelope work copy: unwritable, on Windows undeletable). A real product bug in a read-only install; passed here only because the sandbox runs as root. Fixed with copyfile (content only); reproduced and verified as user nobody: the test from the repository root, and the real PyInstaller build read-only with package_smoke --cli (failed before, green after). The test's read-only tree is made writable in a finally. The MDF4 '_file' line is asammdf's destructor warning in test_can_vector (a PytestUnraisableExceptionWarning), not a failure. (2) make_pypi --check: package_smoke.expected() imported app.routes.fs with the runner's Python (only `build` installed); now reads the ids with ast (standard library), a test keeps it equal to the modules; make_pypi --check green in a venv with only `build`. (3) build.yml's steps read again: relative --start made absolute, the windowed exe gets no --cli, HOME and USERPROFILE set - nothing else found.
 - 2026-12-17 REL 1.58.1 prepared on branch `REL-1.58.1` (not pushed, not tagged): 1.58.1 in build.bat, version.py, CITATION.cff, SignalViewer.iss, version_info.txt (four places), server.json (two), install.md; CHANGELOG `## 1.58.1 – 2026-12-17` with highlights; What's new 1.58.1 (wn_1581_1, en + he, Try it: the start page); validation page 32 of 32 (1.58.1). Checks: quick_check all green (tsc, oxlint 140 none new, Vitest 756, pytest 2980 + 17 skipped, mypy); `python -m pytest backend/tests` from the repository root 2980 passed + 17 skipped; mkdocs --strict. e2e: none run in this step (EX ran test_welcome_cards + test_fresh_user).

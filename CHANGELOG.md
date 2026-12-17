@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+### Added
+
+- **Where did the runs part** (the analysis; its screen follows): two runs of one system - an input parameter changed between them - are lined up (from the start, as shown, from a state's start, or by the best match of one signal) and every signal both have is ranked by when A − B first stayed above its own threshold (from its noise and its range), ties grouped, signals following one another chained with their lag; over the whole run, the span between the cursors (with the signals already apart at its start) or up to a marked moment. Earlier is a candidate, not a cause. A new example pair: one pump simulation run twice with the motor's torque constant changed (`examples/param_change`).
+
 ## 1.58.1 – 2026-12-17
 
 **Highlights:** the installed app (Windows Setup) and the Linux and macOS packages open recordings and the

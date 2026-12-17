@@ -3279,6 +3279,6 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [ ] IV2 *What changed?* always reachable (one button with its reason when greyed), on one file of a joined recording, *Compare with* reset per span.
 - [ ] IV3 Repeat work on other files: quick and vector operations linked, *Make also for ▸*, labels that carry the recording's tag.
 - [ ] IV4 Link set (chosen files), join chosen files, add / remove a file of a joined recording, a new file's signals into the plots.
-- [ ] IV5 *Where did the runs part* (`svcore/divergence.py`, `/api/divergence`, a mode of What changed: ranking by parting time, chains, the heat map).
+- [ ] IV5 (backend DONE 2026-12-17, `iv-5b`: `svcore/divergence.py`, `/api/divergence` - contract in the docstring of `app/routes/divergence.py`, example `param_change`, `test_divergence.py` 12; left: the screen, the Help ▸ Examples entry, three or more runs) *Where did the runs part* (`svcore/divergence.py`, `/api/divergence`, a mode of What changed: ranking by parting time, chains, the heat map).
 - [ ] IV6 Investigation cases: kept in the session, reopened and run again, one registry of kinds, templates.
 - [ ] IV7 Cases in the report (frozen / live), en + he, HTML and Word; the comprehensive checks, docs, the Hebrew summary.
