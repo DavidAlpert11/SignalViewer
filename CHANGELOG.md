@@ -169,6 +169,30 @@ rebuilding the layout.
   hides.
 - **Hebrew: a tab is "לשונית" everywhere**; a plot's notices follow the language when it changes.
 
+### Reports
+
+- **A report's plot shows what the screen shows.** With two or more recordings open each line is named with its
+  recording's tag and name (*Speed · B run_b.csv*; a joined recording's own name), in the ready-made parts' plots and
+  tables too (*Max · A*, with a key under the table) - it said *a*, *b*, *c* for run_a, run_b, run_c. A recording hidden
+  with the eye is said under the plot (*Not drawn: C …*) instead of silently missing; *Highlight one recording* is
+  drawn as on the screen (the others thin and grey) and said; the conditions shown on the plot (*Find ▸* results,
+  Investigate's, a gimbal lock) are shaded in their colour on the page, in PDF and in Word, and named.
+- **The Inspector's numbers go into the report.** Its report button (and Ctrl+K ▸ *Add these numbers to the report*)
+  adds a table: each line's values at T1 and T2, Δ, min, max, mean and RMS between the cursors, ΔT and 1/ΔT in its
+  heading - with one cursor the values there, with none the window shown. Written as values computed on every sample
+  (the Inspector's own numbers), so they stay right on another recording. New report value `at(Roll, 12.5)`: the
+  value at a time, as the cursor reads it.
+- ***Delay and correlation* → *Add to report*** writes its sentence ("B follows A by 0.18 s (r = 0.93) - between 5 and
+  20 s") in the report's language.
+- **A frequency response in a report** carries the app's note (trust gain and phase where the coherence is high) and
+  no longer a table of the signal's time statistics under its gain, phase and coherence.
+- **Ctrl+K saves the report** as PDF, Word or HTML from anywhere; Help ▸ *How do I…?* answers "Send what I see as a
+  PDF", "Add the numbers between the cursors to the report", "Make a report for three recordings" and "Put a delay in
+  the report".
+- Fixed: the plot *Where the files differ* of `[[differences]]` titled its value axis with internal names
+  (*0/Speed, 1/RPM*) - now *difference [% of its span]*; `/api/report` (the API) made an empty page from a written
+  report.
+
 ### Fixed
 
 - A Sweeps decision page could take the whole app down on a busy machine (its theme was set before the page was ready).
