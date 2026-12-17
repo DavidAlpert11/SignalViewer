@@ -210,6 +210,7 @@ export const en = {
   wn_158_30: "A changed signal shows ƒ on its chip: see its steps, edit the change, remove the last step or go back to the original. A made signal is edited where it is.",
   wn_158_31: "Several state rows at once in the strips: tick several states, or drag a selection from the signal list.",
   wn_158_32: "Sweeps: every proposed point runs in every scenario (the default), one scenario per point (sampled) or the chosen ones - the cost said before running; a continuous scenario gets the same draws for every point; a point missing scenarios is flagged and Run the missing scenarios completes it.",
+  wn_1581_1: "The examples of the welcome screen open again in an installed copy, and so does any recording (the Setup and the Linux and macOS packages had left out two of the app's tables).",
   wn_157_1: "Several files that are one recording (a simulation written one file per part) are offered as one, or joined by hand.",
   wn_157_2: "The ready report Flight end to end: the trajectory in 3D, the sensors and the navigation as vectors, several flights compared.",
   wn_157_3: "The messages report counts every message and shows its times as histograms.",

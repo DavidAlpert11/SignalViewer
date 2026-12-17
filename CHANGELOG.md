@@ -2,7 +2,10 @@
 
 ## Next – unreleased
 
-## 1.58.1
+## 1.58.1 – 2026-12-17
+
+**Highlights:** the installed app (Windows Setup) and the Linux and macOS packages open recordings and the
+welcome screen's examples again; every package is now started and made to open every example before a release.
 
 ### Fixed
 
