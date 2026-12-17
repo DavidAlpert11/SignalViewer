@@ -44,20 +44,23 @@ Two clocks and two naming habits: `--align auto` lines the run up by cross-corre
 ## Where two runs parted
 
 ```bash
-signalviewer-cli parted A B [--from T0 --to T1 | --event T] [--align start|aligned|state|auto] [--signals "A, B"] [--ignore-below 0.01] --json
+signalviewer-cli parted A B [--from T0 --to T1 | --event T] [--align start|aligned|state|auto] [--signals "A, B"] [--ignore-below 0.01] [--plot parted.png] --json
 ```
 
 Every signal both runs have (matched by name), A - B against a threshold of its own: the precision its values are
 written with for a noise-free simulation, its noise read from A - B for a measured one. First, **what differs in the
-inputs**: the constants whose values differ (`skipped` with `skip: "constantDiffers"`, A's and B's value) - often the
-parameter that changed - and the names only one run has (`onlyA`, `onlyB`). Then `ranked`: the signals that parted,
+inputs**: `inputs` - the constants whose values differ, of every signal both runs have whatever `--signals` asks
+(`name`, `a`, `b`: A's and B's value) - often the parameter that changed - and the names only one run has (`onlyA`,
+`onlyB`). Then `ranked`: the signals that parted,
 earliest first - `t` (B's time), `tUncertainty` (more than 0: say "about"), the size (`peak.d` = A - B), `by` and
 `thresholdFrom` (what found it, what set its threshold), `follows` (the earlier signal whose difference this one
 follows, with its `lag`; a null lag: the order only). Signals in one of `groups` are a tie - their order cannot be
 told. `same`: never parted; `skipped`: left out, with why. With `--from` / `--to`, the ones already apart at the
 span's start are listed under `already`, with when they parted; `--event T` ranks only what parted before a moment
 of B. Runs that start at different moments: `--align state --state NAME` (from the start of the same state) or
-`--align auto` (the best match of one signal, `--align-signal`). A solver's numeric chatter parting everything:
+`--align auto` (the best match of one signal, `--align-signal`). `--plot parted.png` also draws the first ranked
+signals (`--plot-top N`, default 4): A and B together and A - B around each parting time, marked - look at it before
+you tell the user (over MCP the picture comes with the answer). A solver's numeric chatter parting everything:
 `--ignore-below 0.01` ignores differences under 1 % of each signal's range (off by default). Exit 0 something
 parted, 3 nothing did.
 
@@ -91,6 +94,7 @@ write the results. Similar signals (nav1 / nav2): `signalviewer-cli compare-simi
 signalviewer-cli compare examples/run_012.csv examples/run_013.csv --tol-pct 5
 signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv
 signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv --from 5 --to 20
+signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv --plot parted.png --plot-top 3
 signalviewer-cli changed examples/param_change/pump_kt055.csv --from 2.5 --to 4 --compare examples/param_change/pump_kt050.csv
 signalviewer-cli compare examples/sim_vs_flight/flight_attitude_doublets.bin examples/sim_vs_flight/sim_attitude_doublets.mat --tolerances examples/sim_vs_flight/tolerances.json --align auto
 signalviewer-cli compare-objects examples/ardupilot_lanes.csv --ref POS --objects "XKF1[0],XKF1[1]" --what position

@@ -11,6 +11,8 @@ import shlex
 import sys
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
+
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -89,7 +91,10 @@ def parted(a) -> Tuple[int, Dict[str, Any], List[str]]:
                         t0=float("-inf") if span and a.t0 is None else a.t0,
                         t1=float("inf") if span and a.t1 is None else a.t1,
                         event=a.event, signals=_names([ra, rb], a.signals), floor=a.ignore_below or 0.0)
+    if a.plot and os.path.splitext(a.plot)[1].lower() not in (".png", ".svg"):
+        raise RequestError(f"--plot {a.plot}: the picture is a .png or an .svg.")
     res = where_parted(st._source(), req)
+    picture = parted_plot(st, res, a.plot, max(1, a.plot_top)) if a.plot else None
     for key in ("ranked", "already", "same"):
         res[key] = [_quiet({k: v for k, v in x.items() if k not in ("idA", "idB")}) for x in res[key]]
     pair = f"{ra.name} vs {rb.name}"
@@ -103,15 +108,65 @@ def parted(a) -> Tuple[int, Dict[str, Any], List[str]]:
                                margin=None if d is None or x.get("threshold") is None else x["threshold"] - d,
                                at=x.get("t", pk.get("t")), rule="|A - B| within its threshold",
                                reason="already apart at the span's start" if key == "already" else ""))
-    inv = {"a": {"file": a.a, "name": ra.name}, "b": {"file": a.b, "name": rb.name}, "asked": req.signals,
-           **{k: v for k, v in res.items() if k not in ("runsA", "runsB", "cols", "heatScale")}}
+    inv = {"a": {"file": a.a, "name": ra.name}, "b": {"file": a.b, "name": rb.name},
+           **{k: v for k, v in res.items() if k not in ("runsA", "runsB", "cols", "heatScale")},
+           **({"plot": picture} if picture else {})}
     settings = {"align": a.align, "state": a.state, "alignSignal": a.align_signal, "from": a.t0, "to": a.t1,
                 "event": a.event, "signals": a.signals, "ignoreBelow": a.ignore_below}
     command = _command("parted", [a.a, a.b], {"--align": a.align if a.align != "start" else None, "--state": a.state,
                                                "--align-signal": a.align_signal, "--from": a.t0, "--to": a.t1,
-                                               "--event": a.event, "--signals": a.signals, "--ignore-below": a.ignore_below})
+                                               "--event": a.event, "--signals": a.signals, "--ignore-below": a.ignore_below,
+                                               "--plot": a.plot, "--plot-top": a.plot_top if a.plot else None})
     doc = _doc("parted", [a.a, a.b], rows, settings, command, inv)
     return (0 if res["ranked"] else 3), doc, parted_lines(doc["investigation"])
+
+
+def parted_plot(st: Store, res: Dict[str, Any], path: str, top: int) -> Optional[str]:
+    """--plot: the first `top` ranked signals, one row each in the ranking's order - A and B together (A on B's clock),
+    and A - B (on both runs' samples, as the analysis) - around the parting time, which is marked (with its uncertainty
+    shaded). Drawn by the app's own drawing (the `plot` command's): min / max per pixel, every point counts. None when
+    nothing parted (no picture is written)."""
+    from app.report import FIG_THEME, _pyplot, draw_axes, figure_bytes, plot_data
+    from svcore.divergence import difference
+    from . import _COLORS, _PUSHED, _pushed_run
+    ranked = res["ranked"][:top]
+    if not ranked:
+        return None
+    shift, r0, r1 = float(res["shift"]), float(res["range"]["t0"]), float(res["range"]["t1"])
+    plt = _pyplot()
+    th = FIG_THEME["light"]
+    fig, axes = plt.subplots(len(ranked), 2, figsize=(13, 2.6 * len(ranked) + 0.6), dpi=110, squeeze=False)
+    fig.patch.set_facecolor(th["bg"])
+    for i, x in enumerate(ranked):
+        t, u = float(x["t"]), float(x.get("tUncertainty") or 0)
+        rate = float(x.get("rate") or 0)
+        w = max(0.1 * (r1 - r0), 3 * u, 50 / rate if rate > 0 else 0.0)
+        rng = [max(r0, t - w), min(r1, t + w)]
+        ta, ya = st.signal(x["idA"])
+        tb, yb = st.signal(x["idB"])
+        ta = np.asarray(ta, dtype=np.float64) - shift
+        lo, hi = max(float(ta[0]), float(tb[0])), min(float(ta[-1]), float(tb[-1]))
+        _, grid, _, _, d = difference(ta, np.asarray(ya, dtype=np.float64), np.asarray(tb, dtype=np.float64),
+                                      np.asarray(yb, dtype=np.float64), lo, hi, x["name"])
+        did = st.add_pushed(f"A - B {x['name']}", _pushed_run(f"A - B: {x['name']}", grid, d))[0].id
+        pair = [{"id": x["idA"], "label": "A", "color": _COLORS[0], "tOffset": -shift},
+                {"id": x["idB"], "label": "B", "color": _COLORS[1]}]
+        diff = [{"id": f"{did}/{_PUSHED}", "label": "A - B", "color": _COLORS[2]}]
+        for ax, sigs, what in ((axes[i, 0], pair, x["name"]), (axes[i, 1], diff, f"A - B: {x['name']}")):
+            draw_axes(ax, plot_data(st, {"mode": "time", "range": rng, "signals": sigs}, for_html=False, points=4000))
+            ax.set_xlim(*rng)
+            if sigs is diff:
+                ax.set_ylabel("A - B", color=th["axis"], fontsize=8)
+            if u > 0:
+                ax.axvspan(t - u, t + u, color=th["grid"], alpha=0.6, linewidth=0)
+            ax.axvline(t, color="#E5534B", linewidth=1.2, linestyle="--")
+            ax.set_title(f"{i + 1}. {what} - parted {_when(x)}", fontsize=9, color=th["fg"], loc="left")
+    fig.suptitle("Where they parted (B's time) - earlier is a candidate, not a cause", fontsize=11, weight="bold", color=th["fg"])
+    fig.tight_layout()
+    data = figure_bytes(fig, "svg" if path.lower().endswith(".svg") else "png")
+    with open(path, "wb") as f:
+        f.write(data)
+    return path
 
 
 def _when(x: Dict[str, Any]) -> str:
@@ -136,12 +191,12 @@ def parted_lines(inv: Dict[str, Any]) -> List[str]:
     rng = {"whole": "the whole overlap", "span": "the span", "event": "up to the event"}.get(r["kind"], r["kind"])
     out = [f"Where {inv['a']['name']} (A) and {inv['b']['name']} (B) parted - {how}{shift}; {rng}: "
            f"{r['t0']:.6g} .. {r['t1']:.6g} s (B's time)", CAVEAT, ""]
-    differs = [x for x in inv["skipped"] if x.get("skip") == "constantDiffers"]
-    out.append("What differs in the inputs:")
+    differs = inv["inputs"]
+    out.append("What differs in the inputs (of every signal both have):")
     if differs:
-        out += _table(["constant", "A", "B"], [[x["name"], _num(x.get("a")), _num(x.get("b"))] for x in differs])
+        out += _table(["constant", "A", "B"], [[x["name"], _num(x["a"]), _num(x["b"])] for x in differs])
     else:
-        out.append("  no constant differs" + (" among the signals asked (--signals)" if inv.get("asked") else ""))
+        out.append("  no constant differs")
     for side, key in (("A", "onlyA"), ("B", "onlyB")):
         if inv[key]:
             names = ", ".join(inv[key][:8]) + (f", ... ({len(inv[key])} in all)" if len(inv[key]) > 8 else "")

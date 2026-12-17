@@ -68,6 +68,8 @@ Answer:
              1 = the threshold, where the colour turns; hi and above: full); ratios are never above cap
     chain    {nodes: [names], edges: [{a, b, lag (or null: order only), r}]}
     onlyA, onlyB   names only one side has
+    inputs   [{name, a, b}] what differs in the inputs: of EVERY name both have (whatever `signals` asks), the ones
+             constant in both with different values (a, b: A's and B's value) - often the parameter that changed
 """
 from typing import List, Optional
 

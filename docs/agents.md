@@ -108,6 +108,7 @@ candidate, not a cause: the order shows how a change spread. The skill `signalvi
 
 ```bash
 signalviewer-cli parted pump_kt050.csv pump_kt055.csv --json            # exit 3: nothing parted
+signalviewer-cli parted pump_kt050.csv pump_kt055.csv --plot parted.png # the first ranked: A, B and A - B, to look at
 signalviewer-cli changed pump_kt055.csv --from 2.5 --to 4 --compare pump_kt050.csv
 ```
 

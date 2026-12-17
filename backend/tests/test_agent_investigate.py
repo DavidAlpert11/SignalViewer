@@ -65,7 +65,7 @@ def test_parted_the_table_says_what_differs_in_the_inputs_then_the_ranking(capsy
     assert rc == 0
     assert "candidate, not a cause" in out and "how a change spread" in out
     lines = out.splitlines()
-    inputs = lines.index("What differs in the inputs:")
+    inputs = lines.index("What differs in the inputs (of every signal both have):")
     assert "param.kt" in lines[inputs + 2] and "0.05" in lines[inputs + 2] and "0.055" in lines[inputs + 2]
     first = next(i for i, ln in enumerate(lines) if ln.startswith("Parted, earliest first"))
     assert inputs < first
@@ -162,7 +162,7 @@ def test_the_mcp_server_offers_both_and_answers_them():
     p = tools["parted"]["inputSchema"]
     assert p["required"] == ["a", "b"] and p["properties"]["align"]["enum"] == ["start", "aligned", "state", "auto"]
     assert tools["changed"]["inputSchema"]["required"] == ["file", "t0", "t1"]
-    assert tools["parted"]["annotations"]["readOnlyHint"] is True
+    assert tools["changed"]["annotations"]["readOnlyHint"] is True and "annotations" not in tools["parted"]   # --plot writes
     r = mcp.call("parted", {"a": A, "b": B})
     assert not r["isError"]
     got = json.loads(r["content"][0]["text"])
@@ -171,3 +171,38 @@ def test_the_mcp_server_offers_both_and_answers_them():
     assert not r["isError"] and json.loads(r["content"][0]["text"])["investigation"]["items"][0]["status"] == "changed"
     r = mcp.call("parted", {"a": A, "b": B, "t1": 2})                 # nothing parted: an answer, with its exit code
     assert not r["isError"] and "exit code 3" in r["content"][0]["text"]
+
+
+def test_parted_plot_answers_the_picture_too(capsys, tmp_path):
+    png = str(tmp_path / "parted.png")
+    rc, doc = _json(capsys, "parted", A, B, "--plot", png, "--plot-top", "2")
+    assert rc == 0 and doc["investigation"]["plot"] == png
+    with open(png, "rb") as f:
+        assert f.read(4) == b"\x89PNG"
+    r = mcp.call("parted", {"a": A, "b": B, "plot": png})
+    assert r["content"][1]["type"] == "image"                          # an agent that can see gets it with the answer
+    rc, out, err = _run(capsys, "parted", A, B, "--plot", str(tmp_path / "p.jpg"))
+    assert rc == 1 and ".png or an .svg" in err
+    rc, _, _ = _run(capsys, "parted", A, B, "--to", "2", "--plot", str(tmp_path / "none.png"))
+    assert rc == 3 and not os.path.exists(tmp_path / "none.png")       # nothing parted: no picture
+
+
+def test_what_differs_in_the_inputs_whatever_signals_are_asked(capsys, opened):
+    rc, out, _ = _run(capsys, "parted", A, B, "--signals", "pump.flow")
+    assert rc == 0 and "param.kt [N*m/A]  0.05  0.055" in out
+    rc, doc = _json(capsys, "parted", A, B, "--signals", "pump.flow")
+    assert doc["investigation"]["inputs"] == [{"name": "param.kt [N*m/A]", "a": pytest.approx(0.05), "b": pytest.approx(0.055)}]
+    ra, rb = opened
+    r = _client().post("/api/divergence", json={"runsA": [ra], "runsB": [rb], "signals": ["pump.flow [l/min]"]}).json()
+    assert r["inputs"] == doc["investigation"]["inputs"] and not r["skipped"]          # skipped: as before, the asked only
+    r = _client().post("/api/divergence", json={"runsA": [ra], "runsB": [rb], "signals": ["nothing"]})
+    assert r.status_code == 400 and "Both have" in r.json()["detail"]
+
+
+def test_no_common_name_says_what_each_side_has_and_what_to_do(capsys, tmp_path):
+    t = np.arange(0, 5, 0.1)
+    for name, cols in (("sim.csv", "sim.x,sim.y"), ("meas.csv", "x,y")):
+        (tmp_path / name).write_bytes((f"time,{cols}\n" + "".join(f"{v:.1f},{v:.3f},{2 * v:.3f}\n" for v in t)).encode())
+    rc, out, err = _run(capsys, "parted", str(tmp_path / "sim.csv"), str(tmp_path / "meas.csv"))
+    assert rc == 1 and "A has sim.x, sim.y (2)" in err and "B has x, y (2)" in err
+    assert "prefix 'sim.' in A" in err and "same names in both files" in err and "not supported yet" in err

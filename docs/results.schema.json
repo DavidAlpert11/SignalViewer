@@ -85,7 +85,7 @@
     },
     "parted": {
       "type": "object", "description": "where two runs parted: A - B of every signal both have, against a threshold from its own noise or written precision (or --ignore-below); times are B's",
-      "required": ["a", "b", "align", "shift", "range", "ranked", "already", "same", "skipped", "nodata", "groups", "chain", "onlyA", "onlyB"],
+      "required": ["a", "b", "align", "shift", "range", "inputs", "ranked", "already", "same", "skipped", "nodata", "groups", "chain", "onlyA", "onlyB"],
       "properties": {
         "a": {"$ref": "#/$defs/file"}, "b": {"$ref": "#/$defs/file"},
         "align": {"enum": ["start", "aligned", "state", "auto"]},
@@ -93,6 +93,9 @@
         "range": {"type": "object", "required": ["kind", "t0", "t1"], "properties": {
           "kind": {"enum": ["whole", "span", "event"]}, "t0": {"type": "number"}, "t1": {"type": "number"},
           "event": {"type": ["number", "null"]}, "eventA": {"type": ["number", "null"]}}},
+        "inputs": {"type": "array", "description": "what differs in the inputs: of every name both runs have (whatever --signals asks), the ones constant in both with different values",
+          "items": {"type": "object", "required": ["name", "a", "b"], "properties": {"name": {"type": "string"}, "a": {"type": "number"}, "b": {"type": "number"}}}},
+        "plot": {"type": "string", "description": "--plot: the picture written"},
         "ranked": {"type": "array", "items": {"$ref": "#/$defs/parting"}, "description": "parted inside the range, earliest first"},
         "already": {"type": "array", "items": {"$ref": "#/$defs/parting"}, "description": "a span: apart before its start and still apart there"},
         "same": {"type": "array", "items": {"$ref": "#/$defs/parting"}, "description": "never parted in the range"},

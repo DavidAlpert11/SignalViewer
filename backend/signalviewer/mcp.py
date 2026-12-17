@@ -18,8 +18,8 @@ from typing import Any, Dict, List, Optional, TextIO, Tuple
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 READ_ONLY = {"guide", "view", "info", "stats", "when", "overview", "objects", "templates", "validate", "compare-similar", "why", "sweep",
-             "parted", "changed"}
-PICTURES = {"plot": "out", "map": "out", "snapshot": "out"}   # the tools that answer their picture too (the flag naming it)
+             "changed"}
+PICTURES = {"plot": "out", "map": "out", "snapshot": "out", "parted": "plot"}   # the tools that answer their picture too (the flag naming it)
 MAX_PICTURE = 4 * 1024 * 1024
 
 INSTRUCTIONS = (

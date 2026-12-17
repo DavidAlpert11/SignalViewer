@@ -1929,6 +1929,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--signals", help="comma-separated names or globs (default: every name both runs have)")
     p.add_argument("--ignore-below", type=float, metavar="SHARE", help="ignore differences smaller than this share of "
                    "each signal's range (0.01 = 1 %%; default off - a solver's numeric chatter)")
+    p.add_argument("--plot", metavar="OUT", help="also a picture (.png / .svg): A and B together and A - B of the first "
+                   "ranked signals around their parting times, the parting time marked (every point drawn)")
+    p.add_argument("--plot-top", type=int, default=4, help="with --plot: how many of the ranked signals")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout (docs/results.schema.json)")
     p.set_defaults(fn=cmd_parted)
     p = sub.add_parser("changed", help="what changed first between two moments of a recording (exit 3: nothing did)",

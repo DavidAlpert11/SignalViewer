@@ -424,6 +424,21 @@ def _uncertainty(u: np.ndarray, i: int, rule: str, th: Dict, thr: np.ndarray, ha
     return float(half_window + since)
 
 
+def constants(ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, lo: float) -> Tuple[float, float]:
+    """The values two constant signals hold (at the start of their overlap) - what `constantDiffers` compares."""
+    return float(ya[np.searchsorted(ta, lo)]), float(yb[np.searchsorted(tb, lo)])
+
+
+def difference(ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, lo: float, hi: float,
+               name: str) -> Tuple[Optional[float], np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """A - B on the union of both runs' samples in [lo, hi] (A on B's clock; an angle the short way round):
+    (its period or None, the grid, A and B on it, A - B) - every sample of both counts."""
+    period = angle_period(name, [ya, yb])
+    u = _union(_grid(ta, lo, hi), _grid(tb, lo, hi))
+    va, vb = _on(u, ta, ya, "linear", period), _on(u, tb, yb, "linear", period)
+    return period, u, va, vb, (_wrap(va - vb, period) if period else va - vb)
+
+
 def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Optional[float] = None,
              event: Optional[float] = None, k: float = 4.0, floor: float = 0.0, persist: int = 3,
              cols: Tuple[float, float, int] = (0.0, 1.0, 0), spark_n: int = 120) -> Dict:
@@ -441,16 +456,13 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
         return out
     ka, kb = uninformative(ta, ya, lo, hi), uninformative(tb, yb, lo, hi)
     if ka == kb == "constant":
-        va0, vb0 = float(ya[np.searchsorted(ta, lo)]), float(yb[np.searchsorted(tb, lo)])
+        va0, vb0 = constants(ta, ya, tb, yb, lo)
         same = abs(va0 - vb0) <= 1e-9 * max(1.0, abs(va0), abs(vb0))
         return {**out, "status": "skip", "skip": "constant" if same else "constantDiffers", "a": va0, "b": vb0}
     for kind in ("counter", "heartbeat"):
         if kind in (ka, kb):
             return {**out, "status": "skip", "skip": kind}
-    period = angle_period(name, [ya, yb])
-    u = _union(_grid(ta, lo, hi), _grid(tb, lo, hi))
-    va, vb = _on(u, ta, ya, "linear", period), _on(u, tb, yb, "linear", period)
-    d = _wrap(va - vb, period) if period else va - vb
+    period, u, va, vb, d = difference(ta, ya, tb, yb, lo, hi, name)
     inA, inB = (ta >= lo) & (ta <= hi), (tb >= lo) & (tb <= hi)
     th = threshold(ya[inA], yb[inB], va, vb, d, period, k, floor)
     thr_u = th["thr"]

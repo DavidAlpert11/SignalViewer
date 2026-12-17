@@ -5,6 +5,7 @@ files (the app's store, or the files the command line opened). Moved from app/ro
 app/routes/divergence.py with their behaviour unchanged; the fields of each request and answer are described there.
 
 Earlier is a candidate, not a cause: where two runs parted shows how a change spread, not what caused it."""
+import os
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
@@ -219,9 +220,13 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
     if not req.runsA or not req.runsB:
         raise RequestError("Choose two runs to compare.")
     a_names, b_names = _names(src, req.runsA), _names(src, req.runsB)
-    common = [n for n in a_names if n in b_names and (not req.signals or n in req.signals)]
+    both = [n for n in a_names if n in b_names]
+    common = [n for n in both if not req.signals or n in req.signals]
+    if not both:
+        raise RequestError(no_common(list(a_names), list(b_names)))
     if not common:
-        raise RequestError("The two runs have no signal of the same name.")
+        raise RequestError(f"None of the signals asked is in both runs ({', '.join(req.signals[:5])}). "
+                           f"Both have {_few(both)}: ask for some of those.")
     lined = _shift(src, req, a_names, b_names, common)
     shift = float(lined["shift"])
     (sa, ea), (sb, eb) = _span(src, req.runsA), _span(src, req.runsB)
@@ -260,7 +265,71 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
             if "t" in x:
                 x["tA"] = x["t"] + shift
     return {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined,
+            "inputs": inputs(src, both, a_names, b_names, shift),
             "range": {"kind": req.range, "t0": r0, "t1": r1, "event": req.event,
                       "eventA": req.event + shift if req.event is not None else None},
             "cols": cols, "settings": {"k": k, "floor": floor, "persist": persist}, **res,
             "onlyA": [n for n in a_names if n not in b_names], "onlyB": [n for n in b_names if n not in a_names]}
+
+
+def inputs(src: Source, names: List[str], a_names: Dict[str, str], b_names: Dict[str, str], shift: float) -> List[dict]:
+    """What differs in the inputs: of EVERY name both runs have (whatever signals were asked), the ones constant in
+    both with different values - often the parameter that was changed. [{name, a, b}] (the same rule as the analysis'
+    `constantDiffers`: svcore/divergence.py `constants`)."""
+    from svcore.divergence import constants
+    from svcore.firstchange import uninformative
+    out = []
+    for n in names:
+        try:
+            ta, ya = src.signal(f"{a_names[n]}/{n}")
+            tb, yb = src.signal(f"{b_names[n]}/{n}")
+        except (KeyError, ValueError):
+            continue
+        ta, ya, tb, yb = (np.asarray(x, dtype=np.float64) for x in (ta, ya, tb, yb))
+        ta = ta - shift
+        if len(ta) < 2 or len(tb) < 2:
+            continue
+        lo, hi = max(float(ta[0]), float(tb[0])), min(float(ta[-1]), float(tb[-1]))
+        if hi <= lo or not uninformative(ta, ya, lo, hi) == uninformative(tb, yb, lo, hi) == "constant":
+            continue
+        va, vb = constants(ta, ya, tb, yb, lo)
+        if abs(va - vb) > 1e-9 * max(1.0, abs(va), abs(vb)):
+            out.append({"name": n, "a": va, "b": vb})
+    return out
+
+
+def _few(names: List[str], n: int = 5) -> str:
+    return ", ".join(names[:n]) + (f", ... ({len(names)} in all)" if len(names) > n else f" ({len(names)})")
+
+
+def _affix(names: List[str], end: bool) -> str:
+    """What every name starts (end: ends) with, up to a separator ("sim." of sim.x, sim.y); '' when nothing is."""
+    if len(names) < 2:
+        return ""
+    rev = [x[::-1] for x in names] if end else names
+    p = os.path.commonprefix(rev)
+    cut = max((i + 1 for i, c in enumerate(p) if not c.isalnum()), default=0)
+    p = p[:cut]
+    return p[::-1] if end else p
+
+
+def no_common(a: List[str], b: List[str]) -> str:
+    """Why two runs have no signal of the same name, and what to do: what each side has, and whether the names look
+    alike but for their case or a prefix / suffix (a name map is not supported yet - only said)."""
+    msg = (f"The two runs have no signal of the same name: A has {_few(a)}; B has {_few(b)}.")
+    alike = ""
+    if {x.lower() for x in a} & {x.lower() for x in b}:
+        alike = " The names look alike except for upper / lower case."
+    else:
+        for end, word in ((False, "prefix"), (True, "suffix")):
+            pa, pb = _affix(a, end), _affix(b, end)
+            if not (pa or pb) or pa == pb:
+                continue
+            strip = (lambda x, p: x[:-len(p)] if p else x) if end else (lambda x, p: x[len(p):])
+            if {strip(x, pa) for x in a} & {strip(x, pb) for x in b}:
+                said = " and ".join(f"'{p}' in {side}" for p, side in ((pa, "A"), (pb, "B")) if p)
+                alike = f" The names look alike except for the {word} {said}."
+                break
+    return (msg + alike + " Signals are paired by their exact names: give them the same names in both files (rename "
+            "the columns, or write the files with matching names) - pairing different names (a name map) is not "
+            "supported yet. Or check that these are the two runs you meant.")

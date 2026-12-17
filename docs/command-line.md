@@ -361,6 +361,7 @@ The app's *Where they parted* and *What changed* on files (the same functions, t
 signalviewer-cli parted run_a.csv run_b.csv                       # every signal both have: which parted first
 signalviewer-cli parted run_a.csv run_b.csv --from 5 --to 20      # a span: the ones apart at its start listed apart
 signalviewer-cli parted run_a.csv run_b.csv --event 42            # only what parted before a moment of B
+signalviewer-cli parted run_a.csv run_b.csv --plot parted.png      # also a picture: the first 4 ranked, A, B and A - B
 signalviewer-cli parted sim_v1.mat sim_v2.mat --align state --state phase --ignore-below 0.01 --json
 signalviewer-cli changed run_b.csv --from 41 --to 43 --compare run_a.csv
 ```
@@ -368,14 +369,19 @@ signalviewer-cli changed run_b.csv --from 41 --to 43 --compare run_a.csv
 `parted A B` compares A - B of every signal both runs have (matched by name) against a threshold of its own - the
 precision its values are written with for a noise-free simulation, its noise read from A - B for a measured one -
 and ranks the signals by when they parted (B's time). It prints, in this order: **what differs in the inputs** (the
-constants whose values differ, with A's and B's value, and the names only one run has); the ranking - when each
+constants whose values differ, with A's and B's value - of every signal both runs have, whatever `--signals` asks -
+and the names only one run has); the ranking - when each
 parted ("about", with the uncertainty, for a measured signal), its largest A - B, the rule that found it and what set
 its threshold, and the earlier signal its difference follows (with the lag, or "the order only"); a tie (the same
 letter) is a group whose order cannot be told; then the signals that stayed the same and the ones left out, with why.
 `--align` lines A up with B: `start` (default: the same time from each one's start), `aligned` (the files' own
 times), `state` (from the start of the same state, `--state NAME`), `auto` (the best match of one signal,
 `--align-signal`). `--ignore-below SHARE` ignores differences smaller than that share of each signal's range (off by
-default; for a solver's numeric chatter). `--signals` limits the comparison to some names.
+default; for a solver's numeric chatter). `--signals` limits the comparison to some names. `--plot OUT.png` (or
+`.svg`) draws the first ranked signals (`--plot-top N`, default 4), one row each in the ranking's order: A and B
+together and A - B around the parting time, marked (its uncertainty shaded) - drawn as `plot` draws, every point
+counted. Signals are paired by their exact names; when the runs share none, the message says what each has and
+whether the names differ only by case or a prefix / suffix (a name map is not supported yet).
 
 `changed FILE --from T0 --to T1` ranks the signals by when they left their own usual level (learnt before `--from`)
 up to `--to`; `--compare OTHER` runs the same on another recording, lined up from its start (or from the same state's
@@ -384,7 +390,8 @@ start, `--state`), and shows its answer beside each signal.
 Earlier is a candidate, not a cause: where two runs parted shows how a change spread, not what caused it.
 
 `--json` gives the results layout ([results.schema.json](results.schema.json)): one row per signal compared (an
-observation - *outside*: parted / changed, `at` = when; *inside*: the same) and the analysis under `investigation`.
+observation - *outside*: parted / changed, `at` = when; *inside*: the same) and the analysis under `investigation`
+(`parted`: `inputs` [{name, a, b}], `ranked`, `already`, `same`, `skipped`, `groups`, `chain`...).
 Exit code: 0 something parted / changed, 3 nothing did, 1 an input could not be used (the message says what to do).
 
 ## A sweep across a column's values: `sweep-across`
