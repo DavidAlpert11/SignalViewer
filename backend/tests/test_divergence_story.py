@@ -219,6 +219,9 @@ def _recorded(kind, seed):
             "att.yaw [deg]": (t, noisy(30 + np.zeros(n), 0.05)),
             "att.qw": (t, np.cos(h)), "att.qx": (t, np.zeros(n)), "att.qy": (t, np.sin(h)), "att.qz": (t, np.zeros(n)),
             "ctrl.cmd": (t, cmd), "mode": (t, mode), "speed": (t, noisy(20 + np.sin(t / 2), 0.1)),
+            # two versions of two quantities (an estimate and a measurement): pairDrift must stay silent
+            "est.pitch [deg]": (t, noisy(pitch + 0.2, 0.05)), "meas.pitch [deg]": (t, noisy(pitch, 0.05)),
+            "est.rate [deg/s]": (t, noisy(2.5 * np.cos(t / 4), 0.05)), "meas.rate [deg/s]": (t, noisy(2.5 * np.cos(t / 4), 0.05)),
             "temp": (t, noisy(15 + 0.01 * t, 0.05))}
 
 
@@ -277,24 +280,29 @@ def test_the_navigation_fault_told_in_the_models_order():
 
     def at(pred):
         return next(i for i, e in enumerate(story) if pred(e))
-    first = at(lambda e: e["kind"] == "parted")
-    assert first == 0 and story[0]["first"] and "nav.q [deg/s]" in story[0]["signals"] and story[0]["t"] == pytest.approx(8.0, abs=0.1)
-    pitch_out = at(lambda e: e["kind"] == "outside" and "true.pitch [deg]" in e["signals"])
+    # the first parting: the navigation's rate against its truth (the estimate-against-truth pair), at the fault
+    first = at(lambda e: e.get("first"))
+    assert first == 0 and story[0]["kind"] == "parted" and "nav.q [deg/s]" in story[0]["signals"]
+    assert story[0]["t"] == pytest.approx(8.0, abs=0.1)
+    rel = at(lambda e: e["kind"] == "relation")                   # the estimate stops tracking its truth
+    assert {"nav.q [deg/s]", "true.q [deg/s]"} <= set(story[rel]["signals"]) and ["nav.pitch [deg]", "true.pitch [deg]"] in story[rel]["pairs"]
+    attitude_out = at(lambda e: e["kind"] == "outside" and any(v["label"] == "true.q (w, x, y, z)" for v in e.get("vgroups", [])))
     status = at(lambda e: e["kind"] == "state" and e["signals"] == ["nav.status"])
-    # the second error the first one caused: the gain scheduled on the (wrong) estimated speed switches 2.5 s early
+    # a second error caused by the first: the gain scheduled on the (wrong) estimated speed switches 2.5 s early
     gain = at(lambda e: e["kind"] == "state" and e["signals"] == ["ctrl.kq"])
     kq = story[gain]
     assert kq["run"] == "B" and (kq["a"], kq["b"]) == (6.0, 4.5) and kq["otherSwitch"] == pytest.approx(21.72, abs=0.05)
-    assert first < gain and kq["lag"] > 2
+    assert kq["scheduledBy"]["name"] == "nav.speed [m/s]" and kq["scheduledBy"]["levels"][0]["at"] == pytest.approx(27, abs=0.05)
+    assert kq["after"]["signals"] == ["nav.speed [m/s]"] and kq["after"]["kind"] == "parted"
     assert not any(e["kind"] == "parted" and "ctrl.kq" in e["signals"] for e in story)       # said once
     singular = at(lambda e: e["kind"] == "singular")
-    artefact = at(lambda e: e["kind"] == "parted" and "true.roll [deg]" in e.get("artefact", []))
     limit = at(lambda e: e["kind"] == "limit" and e["signals"] == ["ctrl.elevator [deg]"])
     runaway = at(lambda e: e["kind"] == "runaway")
     cascade = at(lambda e: e["kind"] == "cascade")
     ends = at(lambda e: e["kind"] == "ends")
-    assert first < pitch_out < status < singular < artefact < limit < runaway < cascade < ends
-    assert gain < limit and _kinds(r, "state")[-1]["signals"] == ["ctrl.limited"]
+    assert first < rel < attitude_out < status < gain < singular < limit < runaway < cascade < ends
+    assert story[singular]["artefacts"][0]["signals"] == ["true.roll [deg]", "true.yaw [deg]"]
+    assert any(x["kind"] == "jump" for x in story[singular]["artefacts"])       # the jump found, explained by it
     assert story[status]["textB"] == "DEGRADED" and story[status]["textA"] == "OK"
     assert story[singular]["value"] == pytest.approx(87, abs=1.5) and story[singular]["run"] == "B"
     assert story[limit]["value"] == pytest.approx(-25.0) and story[ends]["run"] == "B"
@@ -303,7 +311,8 @@ def test_the_navigation_fault_told_in_the_models_order():
     assert by["true.roll [deg]"]["artefact"] == "singular" and by["true.yaw [deg]"]["artefact"] == "singular"
     assert by[ds.QUAT_NAME.format("true")]["pseudo"] == "attitudeAngle"
     assert by["imu.ax [m/s/s]"].get("afterCascade") and not by["nav.q [deg/s]"].get("afterCascade")
-    assert [e["t"] for e in story] == sorted(e["t"] for e in story)
+    lf = r["lookFirst"]
+    assert lf["parted"]["t"] == story[0]["t"] and lf["event"]["kind"] == "relation"
 
 
 def test_a_million_samples_in_seconds():
@@ -335,11 +344,17 @@ def test_the_cli_tells_the_story_as_the_route(capsys):
     a, b = os.path.join(ex, "ref.csv"), os.path.join(ex, "fault.csv")
     assert main(["parted", a, b]) == 0
     out = capsys.readouterr().out.splitlines()
-    head = out.index("What happened, in order (A is the reference; an order of events, never a cause):")
+    head = next(i for i, ln in enumerate(out) if ln.startswith("What happened, in order (A is the reference"))
+    assert out[head - 1].startswith("Where to look first: ctrl.elevator, nav.q parted first")
     assert head < next(i for i, ln in enumerate(out) if ln.startswith("Parted, earliest first"))
     lines = out[head + 1:]
     assert "parted first" in lines[0] and "nav.q" in lines[0]
-    assert any("ctrl.kq is 4.5 in B from here, where A has 6 (A switches to it at 21.72 s" in ln for ln in lines)
+    assert "nav.q no longer tracks true.q in B" in lines[1]
+    assert any("ctrl.kq is 4.5 in B from here, where A has 6 (A switches to it at 21.72 s" in ln
+               and "it switches when nav.speed crosses 27, 30 in both runs; 10.8 s after nav.speed parted" in ln for ln in lines)
+    assert main(["parted", a, b, "--full-story"]) == 0
+    full = capsys.readouterr().out
+    assert full.count("\n") > len(out) and "left everything A did" in full
     assert any("the angles are singular here" in ln and "true.pitch" in ln for ln in lines)
     assert any("ctrl.elevator rests on its lower limit -25 in B only" in ln for ln in lines)
     assert any("the cascade - what parts after it is a consequence" in ln for ln in lines)
@@ -360,5 +375,227 @@ def test_the_cli_tells_the_story_as_the_route(capsys):
     assert np.allclose([e["t"] for e in inv["story"]], [e["t"] for e in r["story"]]) and inv["storyLeft"] == r["storyLeft"]
     assert main(["parted", a, b, "--reference", "B"]) == 0
     said = capsys.readouterr().out
-    assert "B is the reference" in said and "air.speed left everything B did" in said     # A flew faster than B ever did
+    assert "B is the reference" in said and "the first thing A did that B never did" in said
     assert "the angles are singular here" in said and "pitch left everything" not in said  # said whoever is the reference
+
+
+# ------------------------------------------------------------------ one fact, one line; the estimate against the truth
+def test_a_vectors_components_are_one_line_under_its_name():
+    a = {**_base(), **{f"vel.v{c} [m/s]": (T, np.sin(T + i)) for i, c in enumerate("xyz")}}
+    b = {**_base(), **{f"vel.v{c} [m/s]": (T, np.sin(T + i) + 0.5 * (T >= 10 + 0.5 * i)) for i, c in enumerate("xyz")}}
+    r = _parted(a, b)
+    lines = [e for e in r["story"] if e["kind"] == "parted"]
+    assert len(lines) == 1 and lines[0]["vgroups"][0]["label"] == "vel.v (x, y, z)"
+    assert sorted(lines[0]["signals"]) == sorted(a)[2:] or set(lines[0]["signals"]) == {"vel.vx [m/s]", "vel.vy [m/s]", "vel.vz [m/s]"}
+    assert ds.vector_groups(["a.x", "a.y", "b.q"]) == [] and ds.vector_groups(["p.speed", "p.seed"]) == []
+
+
+def test_a_relation_that_holds_in_the_reference_and_breaks_in_the_other_run():
+    """Found from the data alone (names only word it): x tracks y in A; in B x drifts away from y from 12 s."""
+    y = np.sin(T / 3)
+    a = {**_base(), "p [m]": (T, y), "q [m]": (T, y + 0.001 * np.sin(5 * T))}
+    b = {**_base(), "p [m]": (T, y), "q [m]": (T, y + 0.001 * np.sin(5 * T) + 0.1 * np.clip(T - 12, 0, None))}
+    r = _parted(a, b)
+    rel = _kinds(r, "relation")
+    assert len(rel) == 1 and set(rel[0]["signals"]) == {"p [m]", "q [m]"} and rel[0]["run"] == "B"
+    assert rel[0]["t"] == pytest.approx(12.0, abs=0.2) and rel[0]["back"] is None
+    loose = {**a, "q [m]": (T, y + 0.3 * np.sin(1.3 * T))}                           # tracks only loosely in A
+    assert not _kinds(_parted(loose, {**loose, "q [m]": (T, loose["q [m]"][1] + 0.1 * np.clip(T - 12, 0, None))}), "relation")
+    other_unit = {**_base(), "p [m]": (T, y), "q [s]": (T, y)}                       # different units: never paired
+    assert not _kinds(_parted(other_unit, {**other_unit, "q [s]": (T, y + 0.1 * np.clip(T - 12, 0, None))}), "relation")
+    blip = {**a, "q [m]": (T, a["q [m]"][1] + 0.5 * ((T >= 12) & (T < 12.5)))}       # breaks and comes back: no
+    assert not _kinds(_parted(a, blip), "relation")
+
+
+def test_a_jump_in_one_run_only_and_never_a_step_both_share():
+    s = np.sin(T / 4)
+    r = _parted({**_base(), "s": (T, s)}, {**_base(), "s": (T, s + 3.0 * (T >= 20))})
+    j = _kinds(r, "jump")
+    assert len(j) == 1 and j[0]["t"] == pytest.approx(20.0, abs=0.011) and j[0]["size"] == pytest.approx(3.0, abs=0.01)
+    both = {**_base(), "s": (T, s + 3.0 * (T >= 20))}                                 # the same step in both runs
+    assert not _kinds(_parted(both, {**both, "s": (T, both["s"][1] + 0.2 * (T >= 25))}), "jump")
+
+
+def test_a_scheduled_value_says_what_it_switches_on_only_when_sure():
+    v_a, v_b = 20 + 0.5 * T + np.sin(T / 5), 20 + 0.7 * T + np.sin(T / 5)     # the scheduling signal, faster in B
+
+    def gain(v):
+        return np.select([v >= 35, v >= 30], [1.0, 2.0], 3.0)
+    a = {**_base(), "sched.v": (T, v_a), "ctrl.k": (T, gain(v_a)), "noise.n": (T, np.sin(37 * T))}
+    b = {**_base(), "sched.v": (T, v_b), "ctrl.k": (T, gain(v_b)), "noise.n": (T, np.sin(37 * T) + 0.1 * (T > 5))}
+    st = next(e for e in _parted(a, b)["story"] if e["kind"] == "state")
+    assert st["scheduledBy"]["name"] == "sched.v" and [lv["at"] for lv in st["scheduledBy"]["levels"]] == pytest.approx([30, 35], abs=0.02)
+    assert st["after"]["signals"] == ["sched.v"]
+    same_time = _parted({**_base(), "ctrl.k": (T, gain(v_a)), "x": (T, np.sin(T))},
+                        {**_base(), "ctrl.k": (T, np.select([v_a >= 35, v_a >= 30], [1.0, 2.5], 3.0)), "x": (T, np.sin(T) + 1.0 * (T > 5))})
+    assert not any(e.get("scheduledBy") for e in same_time["story"])                 # the switches at the same times
+
+
+def test_level_signals_switching_together_are_one_line_and_say_when_they_come_back():
+    trip = np.where((T >= 12) & (T < 20), 1.0, 0.0)
+    a = {**_base(), "p.trip": (T, np.zeros(len(T))), "p.fan": (T, np.zeros(len(T)))}
+    b = {**_base(), "p.trip": (T, trip), "p.fan": (T, trip)}
+    st = _kinds(_parted(a, b), "state")
+    assert len(st) == 1 and sorted(st[0]["signals"]) == ["p.fan", "p.trip"] and st[0]["back"] == pytest.approx(20.0)
+
+
+def test_a_burst_answering_a_common_input_is_not_a_cascade():
+    from story_pairs import pair_b
+    a, b = pair_b()
+    assert not _kinds(_parted(a, b), "cascade")
+
+
+# ------------------------------------------------------------------ general properties, on pairs from other fields
+def _hold(s, t):
+    i = int(np.searchsorted(s[0], t, side="right")) - 1
+    return float(s[1][max(i, 0)])
+
+
+def _check(a, b, r):
+    """What must hold for every account: in time order; the first line is the first parting; no fact told twice;
+    the brief account a subset of the full one, in its order, at most 2 E + 1 lines; every told event true of the
+    series."""
+    story = r["story"]
+    assert [e["t"] for e in story] == sorted(e["t"] for e in story)
+    if not story:
+        return
+    first = next(e for e in story if e["kind"] in ("parted", "state", "pairDrift"))
+    assert first.get("first") and first["brief"] and r["lookFirst"]["parted"]["t"] == first["t"]
+    for kind in {e["kind"] for e in story}:
+        names = [n for e in story if e["kind"] == kind for n in e["signals"]]
+        assert len(names) == len(set(names)), kind
+    brief = [e for e in story if e["brief"]]
+    events = [e for e in brief if e["kind"] != "parted"]
+    assert len(brief) <= 2 * len(events) + 1
+    ref, oth = (a, b) if r["reference"] == "A" else (b, a)
+    for e in story:
+        n = e["signals"][0] if e["signals"] else None
+        if e["kind"] == "outside":
+            lo, hi = e["refRange"]
+            v = _hold(oth[n], e["t"])
+            assert v == pytest.approx(e["value"]) and (v > hi or v < lo)
+            rs = ref[n]
+            m = (rs[0] >= r["range"]["t0"]) & (rs[0] <= r["range"]["t1"])
+            assert np.nanmin(rs[1][m]) >= lo - 1e-9 and np.nanmax(rs[1][m]) <= hi + 1e-9
+        elif e["kind"] == "jump":
+            s = (a if e["run"] == "A" else b)[n]
+            i = int(np.searchsorted(s[0], e["t"]))
+            assert s[1][i] == pytest.approx(e["to"]) and s[1][i - 1] == pytest.approx(e["from"])
+        elif e["kind"] == "relation":
+            x, y = e["signals"][:2]
+            o = a if e["run"] == "A" else b
+            d = np.interp(e["t"], *o[x]) - np.interp(e["t"], *o[y])
+            assert not (e["refRange"][0] <= d <= e["refRange"][1])
+        elif e["kind"] == "limit":
+            s = (a if e["run"] == "A" else b)[n]
+            end = e["until"] if e["until"] is not None else s[0][-1]
+            m = (s[0] >= e["t"]) & (s[0] <= end)
+            assert np.all(s[1][m] == e["value"])
+        elif e["kind"] == "state":
+            assert _hold(a[n], e["t"]) == e["a"] and _hold(b[n], e["t"]) == e["b"] and e["a"] != e["b"]
+            if e.get("back") is not None:
+                assert _hold(a[n], e["back"]) == _hold(b[n], e["back"])
+        elif e["kind"] == "ends":
+            ends = {"A": max(s[0][-1] for s in a.values()), "B": max(s[0][-1] for s in b.values())}
+            assert ends[e["run"]] == pytest.approx(e["end"], abs=0.02)
+
+
+def _series(path):
+    import contextlib
+    import sys
+    from app.store import Store
+    st = Store()
+    with contextlib.redirect_stdout(sys.stderr):
+        rid = st.open_file(path).id
+    src = st._source()
+    return {n: tuple(np.asarray(v, float) for v in src.signal(f"{rid}/{n}")) for n in src.signals(rid)}
+
+
+def _all_pairs():
+    from story_pairs import pair_a, pair_b, pair_c, pair_d
+    out = {"a": pair_a(), "b": pair_b(), "c": pair_c(), "d": pair_d()}
+    for key, (x, y) in {"pump": ("param_change/pump_kt050.csv", "param_change/pump_kt055.csv"),
+                        "nav": ("nav_fault/ref.csv", "nav_fault/fault.csv"),
+                        "homework": ("homework/step_sim.mat", "homework/step_measured.csv")}.items():
+        out[key] = (_series(os.path.join(ROOT, "examples", x)), _series(os.path.join(ROOT, "examples", y)))
+    return out
+
+
+@pytest.mark.parametrize("reference", ["A", "B"])
+def test_every_account_holds_the_general_properties(reference):
+    for key, (a, b) in _all_pairs().items():
+        r = _parted(a, b, reference=reference)
+        try:
+            _check(a, b, r)
+        except AssertionError as err:
+            raise AssertionError(f"{key}: {err}") from err
+
+
+def test_an_identical_pair_tells_nothing():
+    for key, (a, _) in _all_pairs().items():
+        r = _parted(a, a)
+        assert r["story"] == [] and r["lookFirst"] == {"parted": None, "event": None}, key
+
+
+def test_the_brief_accounts_of_other_fields():
+    """What a careful engineer would say, written before the code ran (tests/story_pairs.py)."""
+    from story_pairs import pair_a, pair_b, pair_c, pair_d
+    brief = {k: [e for e in _parted(*f())["story"] if e["brief"]] for k, f in
+             (("a", pair_a), ("b", pair_b), ("c", pair_c), ("d", pair_d))}
+    # (a) one gain: one line - u first at the step, the rest with it; no drama
+    assert [e["kind"] for e in brief["a"]] == ["parted"] and brief["a"][0]["signals"] == ["ctl.u"]
+    assert brief["a"][0]["t"] == pytest.approx(1.0) and {n for x in brief["a"][0]["then"] for n in x["signals"]} == {"ctl.e", "plant.v", "plant.y"}
+    # (b) model against measurement: the offset from the start, the delayed step folded in; no cascade
+    assert [e["kind"] for e in brief["b"]] == ["parted"] and brief["b"][0]["signals"] == ["plant.y"]
+    # (c) a protection trips and recovers: every event says when it ends
+    kinds = [e["kind"] for e in brief["c"]]
+    assert kinds[0] == "state" and brief["c"][0]["signals"] == ["oven.load [W]"]
+    assert {"limit", "outside", "state"} <= set(kinds) and "cascade" not in kinds
+    trip = next(e for e in brief["c"] if e["kind"] == "state" and "prot.trip" in e["signals"])
+    assert sorted(trip["signals"]) == ["prot.fan", "prot.trip"] and trip["back"] is not None
+    assert next(e for e in brief["c"] if e["kind"] == "limit")["until"] is not None
+    # (d) a late short disturbance: one line, no cascade
+    assert [e["kind"] for e in brief["d"]] == ["parted"] and brief["d"][0]["t"] == pytest.approx(15.0)
+
+
+def test_nav_fault_with_neutral_names_tells_the_same_sequence_of_facts():
+    """The guard against fitting the example: every signal renamed s1 .. sN (only the units kept, for pairing). No
+    name gives a role away, so the singular explanation and the attitude angle are gone - and only they."""
+    import re
+    a = _series(os.path.join(ROOT, "examples", "nav_fault", "ref.csv"))
+    b = _series(os.path.join(ROOT, "examples", "nav_fault", "fault.csv"))
+    ren = {n: f"s{i + 1}" + ("".join(f" {u}" for u in re.findall(r"\[[^\]]*\]$", n))) for i, n in enumerate(a)}
+    back = {v: k for k, v in ren.items()}
+    named = _parted(a, b)
+    neutral = _parted({ren[n]: v for n, v in a.items()}, {ren[n]: v for n, v in b.items()})
+    _check({ren[n]: v for n, v in a.items()}, {ren[n]: v for n, v in b.items()}, neutral)
+
+    def facts(r, names):
+        brief = [e for e in r["story"] if e["brief"]]
+        tell = []
+        for e in brief:
+            sig = {names(n) for n in e["signals"]}
+            tell.append((e["kind"], e["t"], sig))
+        return tell
+    nb = facts(named, lambda n: n)
+    rb = facts(neutral, lambda n: back[n])
+    order = ["first", "relation", "outside", "kq", "break", "limit", "runaway", "cascade", "ends"]
+
+    def where(tell, what):
+        if what == "first":
+            return 0
+        if what == "kq":
+            return next(i for i, (k, _, s) in enumerate(tell) if k == "state" and s == {"ctrl.kq"})
+        if what == "break":     # at the singular attitude: the singular line (named) - the jump (neutral)
+            return next(i for i, (k, t, _) in enumerate(tell) if k in ("singular", "jump"))
+        return next(i for i, (k, _, _) in enumerate(tell) if k == what)
+    assert [where(nb, w) for w in order] == sorted(where(nb, w) for w in order)
+    assert [where(rb, w) for w in order] == sorted(where(rb, w) for w in order)
+    # the same facts, apart from the explanation: named partings / relations / states / limit / runaway / cascade / end
+    same = ("relation", "state", "limit", "runaway", "cascade", "ends")
+    assert [(k, t) for k, t, _ in nb if k in same and not (k == "state" and t == pytest.approx(26.78))] == \
+        [(k, t) for k, t, _ in rb if k in same and not (k == "state" and t == pytest.approx(26.78))]
+    jump = next(e for e in neutral["story"] if e["kind"] == "jump")              # found without knowing the angles
+    assert back[jump["signals"][0]] == "true.roll [deg]" and jump["t"] == pytest.approx(26.78, abs=0.03)
+    assert not _kinds(neutral, "singular") and not any(x.get("pseudo") for x in neutral["ranked"])
+    assert _kinds(named, "singular")[0]["artefacts"]                              # with the names: explained, folded

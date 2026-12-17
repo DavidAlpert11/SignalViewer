@@ -102,8 +102,9 @@ signalviewer-cli open run.csv                              # show it to the user
 
 **Why two runs differ.** Two runs of one system - a parameter changed, a new version of the model - and the
 question *which signals parted first, and in what order?*: `parted A B` is the app's *Where they parted* (the inputs
-that differ first, *what happened, in order* - the partings and the events on the way: a signal leaving everything
-the reference did, a limit, the angles' singularity, a scheduled gain switching early, a runaway, the cascade - then
+that differ first, *where to look first* and *what happened, in order* - the partings and the events on the way,
+read from the data alone: a signal leaving everything the reference did, two signals that stop tracking each other,
+a jump, a limit, a level switching early, a runaway, the cascade (brief by default, `--full-story` for all) - then
 the ranking with ties and which signal each follows); `changed FILE --from T0 --to T1` is
 *What changed* (what left its usual level first before a moment; `--compare` another run beside it). Earlier is a
 candidate, not a cause: the order shows how a change spread. The skill `signalviewer-compare` says which to use.

@@ -64,15 +64,17 @@ you tell the user (over MCP the picture comes with the answer). A solver's numer
 `--ignore-below 0.01` ignores differences under 1 % of each signal's range (off by default). Exit 0 something
 parted, 3 nothing did.
 
-**The account** (`story`, printed first as *What happened, in order*) tells the sequence in one list: the partings
-(a tie is one line) and the events read from the data - a signal that `outside` left everything the reference run
-did, rests on a `limit` in one run only, an Euler triple reaching its `singular` attitude (pitch near 90: roll and
-yaw are then not defined, their partings are marked `artefact` - say so, do not report them as real), `nodata` /
-`ends`, a `state` (texts, flags, a gain scheduled in steps) switching earlier, later or to a value the other run
-never takes, a difference that `runaway`s (doubling steadily), and the `cascade` from which most of the rest part
-at once - what parts after it is a consequence. `--reference B` when B is the run that is fine (default A). Tell
-the user the account in order, the first parting and the first event as where to look - an order of events,
-never a cause. The angle between the two runs' attitudes (a quaternion both have) is ranked as a signal of its own.
+**The account** (`story`, printed first as *Where to look first* and *What happened, in order*) tells the sequence
+in one list, read from the data alone: the partings (a tie is one line) and the events - `outside` (left everything
+the reference did, how far beyond), `relation` (two signals that tracked each other in the reference stop tracking:
+an estimate and its truth, a command and its response), `jump` (a discontinuity in one run only), `limit`, `state`
+(texts, flags, a gain scheduled in steps: earlier, later or a value the other run never takes; when it comes back;
+`scheduledBy` - the signal it switches on), `runaway`, `nodata` / `ends`, the `cascade` (what parts after it is a
+consequence), and `singular` as an explanation (an Euler triple near its lock: roll and yaw are not defined there,
+their jumps are folded under it - say so, do not report them as real). `after` links an event to the nearest earlier
+one of a related signal. The CLI prints the brief account (`--full-story` for all); the JSON has every line with
+`brief`. `--reference B` when B is the run that is fine (default A). Tell the user the account in order, starting
+from where to look first - an order of events, never a cause.
 
 ## What changed first
 
@@ -106,7 +108,7 @@ signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_chan
 signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv --from 5 --to 20
 signalviewer-cli parted examples/param_change/pump_kt050.csv examples/param_change/pump_kt055.csv --plot parted.png --plot-top 3
 signalviewer-cli parted examples/nav_fault/ref.csv examples/nav_fault/fault.csv
-signalviewer-cli parted examples/nav_fault/ref.csv examples/nav_fault/fault.csv --reference A --json
+signalviewer-cli parted examples/nav_fault/ref.csv examples/nav_fault/fault.csv --reference A --full-story --json
 signalviewer-cli changed examples/param_change/pump_kt055.csv --from 2.5 --to 4 --compare examples/param_change/pump_kt050.csv
 signalviewer-cli compare examples/sim_vs_flight/flight_attitude_doublets.bin examples/sim_vs_flight/sim_attitude_doublets.mat --tolerances examples/sim_vs_flight/tolerances.json --align auto
 signalviewer-cli compare-objects examples/ardupilot_lanes.csv --ref POS --objects "XKF1[0],XKF1[1]" --what position

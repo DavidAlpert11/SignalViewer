@@ -363,7 +363,7 @@ signalviewer-cli parted run_a.csv run_b.csv --from 5 --to 20      # a span: the 
 signalviewer-cli parted run_a.csv run_b.csv --event 42            # only what parted before a moment of B
 signalviewer-cli parted run_a.csv run_b.csv --plot parted.png      # also a picture: the first 4 ranked, A, B and A - B
 signalviewer-cli parted sim_v1.mat sim_v2.mat --align state --state phase --ignore-below 0.01 --json
-signalviewer-cli parted ref.csv fault.csv --reference A                # A is the run that is fine (the default)
+signalviewer-cli parted ref.csv fault.csv --reference A --full-story  # A is the run that is fine; every line
 signalviewer-cli changed run_b.csv --from 41 --to 43 --compare run_a.csv
 ```
 
@@ -385,25 +385,34 @@ together and A - B around the parting time, marked (its uncertainty shaded) - dr
 counted. Signals are paired by their exact names; when the runs share none, the message says what each has and
 whether the names differ only by case or a prefix / suffix (a name map is not supported yet).
 
-*What happened, in order* is one list of the partings (a tie is one line) and the events on the way - each
-something the other run does that the reference (`--reference`, A by default: the run that is fine) does not:
+*Where to look first* names the first parting and the first thing the other run did that the reference never did.
+*What happened, in order* is one list of the partings (a tie is one line) and the events on the way - each something
+the other run does that the reference (`--reference`, A by default: the run that is fine) does not. No rule knows
+any domain: everything is read from the data, names only word the lines.
 
 | Event | When |
 |---|---|
-| left everything A did | its value goes beyond the reference's whole range over the compared time by more than its threshold, for 3 samples |
-| rests on its limit | it holds its extreme value (8 equal samples or more) while the reference moves there |
-| the angles are singular | the pitch of a roll / pitch / yaw triple (found by name, degrees or radians by unit) comes within 3 deg of 90 in one run only: roll and yaw are not defined there, their partings are marked as an artefact |
-| no data / ends | a signal's samples stop or turn not-a-number in one run, or one run ends more than 5 samples early |
-| is X in B where A has Y | a level signal - texts, flags, a gain scheduled in steps (at most 32 values) - switches; *switches to it later / earlier* when the other run makes the same switch at another time |
+| left everything A did | its value goes beyond the reference's whole range by more than its threshold, for 3 samples; the line says how far beyond (a share of that range) and when it is back |
+| no longer tracks | two signals of one run (the same unit) that track each other in the reference - the scatter of their difference at most a tenth of each one's - stop: the difference leaves everything it did in the reference and stays out (an estimate and its truth, a command and its response, two redundant sensors) |
+| jumps | a change in one sample, in one run only: more than twice the reference's largest and five times this run's usual (99 %) |
+| rests on its limit | it travels to its extreme value and stays there (8 equal samples or more) while the reference moves; *until* when it leaves |
+| is X in B where A has Y | a level signal - texts, flags, a gain scheduled in steps (at most 32 values) - switches; *switches to it later / earlier* when the other run makes the same switch at another time; *the same again from* when they agree again; *it switches when X crosses c in both runs* when one signal's crossings explain every switch |
 | runs away | its difference keeps doubling at a steady pace (6 doublings in a row, the last at most 1.5 x the first: an exponential, not a ramp) |
-| the cascade | more than half of the signals not yet apart (and at least 3) part within 2 % of the range: what parts after it is a consequence |
+| no data / ends | a signal's samples stop or turn not-a-number in one run, or one run ends more than 5 samples early |
+| the cascade | more than one window after the first parting, more than half of the signals not yet apart (and at least 3) part within 2 % of the range - unless a signal both runs share moves there far more than it usually does (both answering a common input) |
+| the angles are singular | an explanation: a roll / pitch / yaw triple (by name) whose pitch comes within 3 deg of 90 in one run only - the jumps and partings of roll and yaw from there are folded under it |
 
-Every threshold is the signal's own (the ranking's); a signal that never parted has no event, so two recordings with
-nothing different tell no story. The account gives the first 10 parting lines; from the cascade on, the partings are
-its count (the ranking has them all). When both runs have the attitude as a quaternion, the angle between their
-attitudes is ranked as a signal of its own. The example `examples/nav_fault` (a navigation model's fault in the second
-run: the estimate drifts, a gain scheduled on the wrong estimate switches early, the pitch passes 90 deg, the control
-saturates and diverges) shows every kind. An order of events, never a cause.
+A line may end with *N s after X ...*: the nearest earlier event or parting of a signal related to it by the data (its
+own, what its difference follows, the signal a scheduled value switches on) - an order, never a cause.
+
+The account is **brief** by default; `--full-story` prints every line (the JSON always has them all, each marked
+`brief`). The brief one: every event above but *left everything*, of which only the first that goes beyond the
+reference's range by at least half of it (another operating region; the later ones are that same departure); the
+partings between two told events as one line (*... parted; then ...*). So it holds at most 2 E + 1 lines for E
+events. Every threshold is the signal's own (the ranking's); a signal that never parted has no event, so two
+recordings with nothing different tell no story. When both runs have the attitude as a quaternion, the angle between
+their attitudes is ranked as a signal of its own. The example `examples/nav_fault` (a fault in the navigation model of
+the second run) shows most kinds. An order of events, never a cause.
 
 `changed FILE --from T0 --to T1` ranks the signals by when they left their own usual level (learnt before `--from`)
 up to `--to`; `--compare OTHER` runs the same on another recording, lined up from its start (or from the same state's
