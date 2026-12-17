@@ -33,8 +33,9 @@ def test_the_threshold_comes_from_the_noise_or_from_how_finely_the_values_are_wr
     four = np.round(quiet, 4)                                  # written with 4 decimals: steps of 1e-4
     m = np.array([0.003, 0.03, 0.3])
     assert np.allclose(dv._res_at(dv.resolution(four), m), 1e-4)            # fixed decimals: one step at any size
-    thr, top, _, _, by, regime = _th(four, four)
-    assert regime == "noiseFree" and by == "resolution" and top == pytest.approx(2e-4)
+    thr, top, noise, _, by, regime = _th(four, four)
+    # its rounding reads as a little white noise (0.29 step each): k x that or 1.5 steps, whichever is larger
+    assert regime == "noiseFree" and top == pytest.approx(max(1.5e-4, 4 * noise)) and top < 2.5e-4
     sig = np.array([float(f"{v:.6g}") for v in 300 * quiet])  # 6 significant digits: finer where the value is small
     assert np.allclose(dv._res_at(dv.resolution(sig), np.array([250.0, 25.0, 2.5])), [1e-3, 1e-4, 1e-5])
     lv = dv.resolution(np.where(t > 5, 3.0, 1.0))                            # levels: exact, one level apart is real
@@ -47,6 +48,76 @@ def test_the_threshold_comes_from_the_noise_or_from_how_finely_the_values_are_wr
     assert top == pytest.approx(4 * noise)
     thr, top, _, rng, by, _ = _th(quiet, quiet, 0.01)                                     # the user's own knob
     assert by == "sensitivity" and top == pytest.approx(0.01 * rng)
+
+
+def test_a_value_the_signal_rests_on_does_not_coarsen_its_step():
+    """Manager's repro 1: a signal written with 4 decimals that reaches 10.0000 - the many samples at exactly 10 read
+    "whole at 10" and made the step at that size 10 (threshold 20): a spike of 1.0 there was *same*. Distinct values,
+    and a decade with too few of them inherits its step from the format: here 1e-4 at every size."""
+    t = np.arange(0, 2000, 0.01)
+    b = np.round(10 * np.sin(t / 37), 4)
+    a = b.copy()
+    i = int(np.searchsorted(t, 1234.57))
+    a[i:i + 5] += 1.0
+    assert np.allclose(dv._res_at(dv.resolution(b), np.array([0.5, 5.0, 10.0])), 1e-4)
+    x = dv.divergence([("x", (t, a), (t, b))], 0, float(t[-1]), cols=200)["ranked"][0]
+    assert x["t"] == pytest.approx(t[i], abs=1e-9) and x["threshold"] == pytest.approx(1.5e-4)
+    heat = [v or 0 for v in x["heat"]]
+    assert int(np.argmax(heat)) == int(t[i] / t[-1] * 200) and max(heat) > 1e3
+
+
+def test_a_saturated_signal_keeps_its_written_step_at_every_size():
+    """Manager's repro 2: 3 decimals, saturating at 0 and 100 (the threshold read 200). It stays 1.5 x 0.001 at every
+    size, and the runs part where |A - B| first passes it."""
+    t = np.arange(0, 2000, 0.01)
+
+    def sig(g):
+        return np.round(np.clip(g * 60 * np.sin(t / 50) + 60, 0, 100), 3)
+    a, b = sig(1.01), sig(1.0)
+    assert np.allclose(dv._res_at(dv.resolution(b), np.array([0.5, 5.0, 50.0, 100.0])), 1e-3)
+    x = dv.divergence([("y", (t, a), (t, b))], 0, float(t[-1]), cols=50)["ranked"][0]
+    assert x["threshold"] == pytest.approx(1.5e-3)
+    over = np.abs(a - b) > 1.5e-3                              # two steps or more: more than rounding alone
+    first = int(np.flatnonzero(over[:-2] & over[1:-1] & over[2:])[0])
+    assert x["t"] == pytest.approx(t[first], abs=1e-9)
+
+
+@pytest.mark.parametrize("rest", [0.0, 1.0, 100.0])
+def test_resting_on_a_round_value_for_long_stretches(rest):
+    t = np.arange(0, 600, 0.01)
+    live = rest + 3 * np.sin(t / 7) * (np.sin(t / 60) > 0.3)          # rests on `rest` most of the time
+    y = np.round(live, 4)
+    assert np.allclose(dv._res_at(dv.resolution(y), np.array([abs(rest) + 0.5, max(abs(rest), 1.0)])), 1e-4)
+
+
+def test_an_integer_signal_is_written_in_steps_of_one():
+    rng = np.random.default_rng(1)
+    counts = np.cumsum(rng.integers(-3, 4, 20000)).astype(float) + 500.0     # many distinct integers, some round
+    assert np.allclose(dv._res_at(dv.resolution(counts), np.array([10.0, 100.0, 500.0])), 1.0)
+
+
+def test_a_signal_flat_at_its_limit_most_of_the_run_is_read_where_it_lives():
+    """A measured sensor saturated at its limit (exactly 1.0) for 90 % of the run, alive (noise 0.01) for 10 %: the
+    noise, the regime and the usual scatter are read on the live part - nothing parts; a real step there is found."""
+    t = np.arange(0, 60, 0.001)
+    base = np.where(t < 54, 1.2, 1.2 - 0.1 * (t - 54)) + 0.1 * np.sin(3 * t) * (t >= 54)
+    for adc in (False, True):
+        rng = np.random.default_rng(7)
+
+        def run(step):
+            y = np.clip(base + rng.normal(0, 0.01, len(t)) + step * (t >= 57), None, 1.0)
+            return np.round(y / 0.005) * 0.005 if adc else y
+        a, b = run(0.0), run(0.0)
+        r = dv.divergence([("x", (t, a), (t, b))], 0, 60, cols=20)
+        assert not r["ranked"] and r["same"][0]["regime"] == "measured", adc
+        a2 = a + 0.1 * (t >= 57)
+        x = dv.divergence([("x", (t, a2), (t, b))], 0, 60, cols=20)["ranked"][0]
+        assert abs(x["t"] - 57.0) <= x["tUncertainty"] + 0.01, adc
+    # an ADC resting on one code (its noise under half a code: a flicker now and then) for 90 % of the run
+    flick = np.where(t < 54, 0.5, 0.5 + 0.3 * np.sin(3 * (t - 54)))
+    rng = np.random.default_rng(2)
+    a, b = [np.round((flick + rng.normal(0, 0.003, len(t))) / 0.01) * 0.01 for _ in range(2)]
+    assert not dv.divergence([("x", (t, a), (t, b))], 0, 60, cols=20)["ranked"]
 
 
 def _owner_case(g, dt=0.01):

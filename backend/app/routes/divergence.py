@@ -20,7 +20,8 @@ Request (DivergenceRequest):
     k               the threshold's noise part: k x the noise of A - B (default 4)
     floor           OPTIONAL "ignore differences smaller than this share of the signal's range" (default 0 = off): for a
                     simulation whose solver adds numeric chatter. The threshold of each signal, at each sample, is
-                    max(k x noise, 2 x the step its values are written with at that size (the resolution), floor x range)
+                    max(k x noise, 1.5 x the step its values are written with at that size (the resolution: rounding
+                    alone differs by at most one step), floor x range)
     persist         samples in a row above the threshold that count as parted (default 3; a measured pair: samples of
                     the smoothed difference)
     Each signal is judged in one of two regimes, chosen from its data (`regime`): "noiseFree" (a simulation: both runs'

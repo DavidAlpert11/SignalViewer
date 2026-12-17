@@ -8,7 +8,7 @@ its values are written with - never from a share of its range by itself: the own
 simulation, where any difference beyond the written digits is real (a 1 % floor hid a 0.3 % parameter change, and set
 a signal's parting time by its range rather than by when it parted). At each sample:
 
-    threshold = max(k x sqrt(noise_A^2 + noise_B^2), 2 x resolution at that size, floor x range)
+    threshold = max(k x sqrt(noise_A^2 + noise_B^2), 1.5 x resolution at that size, floor x range)
 
 noise: each run's own (`_noise`, from its higher differences: a smooth noise-free signal reads ~0); resolution: the step
 the values are written / stored with at that magnitude (`resolution`: decimal digits of a CSV - fixed decimals or
@@ -67,18 +67,39 @@ def _stretches(x: np.ndarray) -> List[np.ndarray]:
     return [x[s0:s0 + size] for s0 in starts]
 
 
+FLAT_RUN = 8            # a run of at least this many equal values is a value the signal RESTS on (a saturation, a
+                        # limit, a held code): it tells nothing of the noise and must not vote for "no noise"
+
+
+def _live(x: np.ndarray) -> List[np.ndarray]:
+    """The pieces of `x` between the values it rests on (runs of FLAT_RUN or more equal values left out). A signal
+    flat at a limit for 90 % of a run and alive for 10 % is read on its 10 %."""
+    if len(x) < FLAT_RUN:
+        return [x]
+    new = np.r_[True, x[1:] != x[:-1]]
+    rid = np.cumsum(new) - 1
+    flat = np.bincount(rid)[rid] >= FLAT_RUN
+    if not flat.any():
+        return [x]
+    idx = np.flatnonzero(~flat)
+    if not len(idx):
+        return []
+    cut = np.flatnonzero(np.diff(idx) > 1) + 1
+    return [x[g] for g in np.split(idx, cut) if len(g) >= FLAT_RUN]
+
+
 def _noise(y: np.ndarray) -> float:
     """A run's own white noise, from its k-th differences (k = 2 .. 6): the robust scale of each (as
     `compare.sample_noise`, on the k-th difference), scaled to the noise of one sample (the k-th difference of white noise of std s has std sqrt(C(2k, k)) s;
     sample_noise divides by sqrt(2)), the SMALLEST of them. White noise reads the same at every k; a smooth signal's
     curve shrinks with each difference (by its step x its frequency), so a noise-free simulation reads ~0, not its own
-    curvature. Read on `_stretches` of the run (cheap on millions of samples)."""
-    parts = [p[np.isfinite(p)] for p in _stretches(y)]
+    curvature. Read on `_stretches` of the run (cheap on millions of samples), on their `_live` pieces only."""
+    parts = [q for p in _stretches(y) for q in _live(p[np.isfinite(p)])]
     best = np.inf
     for c in (6.0, 20.0, 70.0, 252.0, 924.0):
         parts = [np.diff(p) for p in parts]
         # sample_noise takes one more difference: of each stretch alone, then all of them together
-        dd = np.concatenate([np.diff(p) for p in parts]) if parts else np.zeros(0)
+        dd = np.concatenate([np.diff(p) for p in parts if len(p) > 1]) if any(len(p) > 1 for p in parts) else np.zeros(0)
         n = 1.4826 * float(np.median(np.abs(dd - np.median(dd)))) / np.sqrt(2.0) if len(dd) >= 8 else 0.0
         best = min(best, n * np.sqrt(2.0 / c))
     return float(best) if np.isfinite(best) else 0.0
@@ -109,16 +130,24 @@ def _decimal_steps(v: np.ndarray, eps: float) -> np.ndarray:
 Resolution = Tuple[np.ndarray, np.ndarray, float]
 
 
+RES_DISTINCT = 20       # a decade tells its step from at least this many distinct values; fewer: it inherits one
+
+
 def resolution(y: np.ndarray) -> Resolution:
     """How finely the values are written or stored - two runs that agree differ by up to this from rounding alone.
-    (decades, steps, eps): in each decade of magnitude (10^decade <= |v| < 10^(decade+1)) the median last-digit step of
-    the values there (`_decimal_steps`; the median, so a value that happens to end in zeros does not count; a decade
-    with fewer than 20 values is left out unless all are), never finer in a larger decade. So a CSV with fixed decimals
-    has one step at every magnitude, one with significant digits a finer step for its smaller values, an integer signal
-    a step of 1. eps: the float's own precision (float32 told apart by its values), the floor at any magnitude. A signal
-    of a few levels (`DISCRETE_LEVELS`: a step, a state, a command) has no step: its values are exact and a difference
-    of one level is real (a state of another value). Read on at most RES_SAMPLES values spread evenly over the run (a
-    property of how the numbers are written, not a statistic): cheap on any length."""
+    (decades, steps, eps): the step in each decade of magnitude (10^decade <= |v| < 10^(decade+1)), never finer in a
+    larger decade; eps: the float's own precision (float32 told apart by its values), the floor at any magnitude.
+    Read on the DISTINCT values: a value a signal rests on (a saturation at 100.000, a limit, a setpoint of 10.0000)
+    is one value however long it holds, and a round value carries no information about the step (its trailing zeros
+    were written too): it must not vote for a coarse one. In each decade with at least RES_DISTINCT distinct values,
+    the step is the 25th percentile of their last-digit steps (`_decimal_steps`): the finest step a good share of them
+    needs (a value ending in a zero by chance, one in ten, does not count; an integer signal's step stays 1). A decade
+    with fewer inherits from the nearest one with enough, by the format the informative decades show: fixed decimals
+    (the same step at every size) or significant digits (x 10 per decade) - with one informative decade, significant
+    digits upward (the coarser: rounding alone never parts) and its own step downward (the same). A signal of a few
+    levels (`DISCRETE_LEVELS`: a step, a state, a command) has no step: its values are exact and a difference of one
+    level is real. Read on at most RES_SAMPLES values spread evenly over the run (a property of how the numbers are
+    written, not a statistic): cheap on any length."""
     none = np.zeros(0, dtype=np.int64), np.zeros(0)
     f = y[np.isfinite(y)]
     if not len(f):
@@ -126,15 +155,26 @@ def resolution(y: np.ndarray) -> Resolution:
     v = f[np.linspace(0, len(f) - 1, min(len(f), RES_SAMPLES)).astype(np.int64)].astype(np.float64)
     single = y.dtype == np.float32 or bool(np.array_equal(v.astype(np.float32).astype(np.float64), v))
     eps = float(np.finfo(np.float32 if single else np.float64).eps)
-    v = v[v != 0]
-    if not len(v) or len(np.unique(v)) <= DISCRETE_LEVELS:
+    v = np.unique(v[v != 0])
+    if len(v) <= DISCRETE_LEVELS:
         return none[0], none[1], eps
     st = _decimal_steps(v, eps)
     e = np.floor(np.log10(np.abs(v))).astype(np.int64)
     dec, inv, cnt = np.unique(e, return_inverse=True, return_counts=True)
-    steps = np.array([float(np.median(st[inv == j])) for j in range(len(dec))])
-    keep = cnt >= 20 if (cnt >= 20).any() else np.ones(len(dec), dtype=bool)
-    return dec[keep], np.maximum.accumulate(steps[keep]), eps
+    info = cnt >= RES_DISTINCT
+    if not info.any():
+        info = cnt == cnt.max()
+    steps = np.array([float(np.percentile(st[inv == j], 25)) for j in range(len(dec))])
+    di, si = dec[info], steps[info]
+    sig = len(di) < 2 or float(np.polyfit(di.astype(float), np.log10(si), 1)[0]) > 0.5
+    for j in np.flatnonzero(~info):
+        below = np.flatnonzero(di < dec[j])
+        if len(below):                                         # from the nearest decade below, as the format implies
+            k = below[-1]
+            steps[j] = si[k] * (10.0 ** (dec[j] - di[k]) if sig else 1.0)
+        else:                                                  # below every informative decade: the smallest's step
+            steps[j] = si[0]
+    return dec, np.maximum.accumulate(steps), eps
 
 
 def _res_at(r: Resolution, m: np.ndarray) -> np.ndarray:
@@ -151,7 +191,8 @@ def _res_at(r: Resolution, m: np.ndarray) -> np.ndarray:
 
 RATIO_CAP = 1e9         # |A - B| / threshold is given up to this (a noise-free pair: the threshold is tiny)
 HEAT_LO, HEAT_HI = 0.1, 1000.0   # the heat map's log scale: background below a tenth of the threshold, full at 1000 x
-RESOLUTION_SAFETY = 2.0     # the difference of two rounded values is at most one step; twice it, for the interpolation
+RESOLUTION_SAFETY = 1.5     # rounding alone makes two values differ by at most one step (linear interpolation
+                            # between samples too: a mix of errors of half a step); two steps written is a real difference
 
 
 NOISE_FREE_RES = 0.35  # white noise up to this x the rounding step at a typical size is rounding (a uniform error: 0.29)
@@ -167,21 +208,23 @@ NOISE_QUANTILE = 20    # measured: the noise is the 20th percentile of the windo
                        # not inflate it)
 
 
-def _corr_time(e: np.ndarray, most: int = 1 << 17) -> int:
+def _corr_time(e: np.ndarray) -> int:
     """The noise's correlation time in samples: the first lag where its autocorrelation falls below 1/2 (white: 1),
-    read on a contiguous stretch of at most `most` samples from the middle (a lag needs neighbours, not a stride)."""
-    x = e[np.isfinite(e)]
-    if len(x) > most:
-        x = x[(len(x) - most) // 2:(len(x) + most) // 2]
-    if len(x) < 16:
+    the autocovariances of `_stretches` of it added up (a lag needs neighbours, not a stride; a stretch where the
+    difference is flat adds nothing, so a mostly-flat run is read on where it lives)."""
+    parts = [p[np.isfinite(p)] for p in _stretches(e)]
+    parts = [p - p.mean() for p in parts if len(p) >= 16]
+    if not parts:
         return 1
-    x = x - x.mean()
-    f = np.fft.rfft(x, 2 * len(x))
-    ac = np.fft.irfft(f * np.conj(f))[:len(x) // 2]
+    size = min(len(p) for p in parts) // 2
+    ac = np.zeros(size)
+    for p in parts:
+        f = np.fft.rfft(p, 2 * len(p))
+        ac += np.fft.irfft(f * np.conj(f))[:size]
     if ac[0] <= 0:
         return 1
     below = np.flatnonzero(ac / ac[0] < 0.5)
-    return int(below[0]) if len(below) else len(x) // 2
+    return int(below[0]) if len(below) else size
 
 
 def _filled(d: np.ndarray) -> np.ndarray:
@@ -213,26 +256,25 @@ def running_median(d: np.ndarray, w: int) -> np.ndarray:
 def measured_noise(d: np.ndarray, level: np.ndarray, w: int) -> float:
     """The noise of A - B itself (so noise correlated in time counts - a sensor's low-passed noise, an ADC's steps):
     the robust scale (1.4826 x the median absolute deviation) of d about its level in each window of `w` samples, the
-    NOISE_QUANTILE-th percentile of them."""
+    NOISE_QUANTILE-th percentile of them - of the windows where it is not 0 (where both runs rest on one value - d
+    constant, or an ADC's code flickering now and then - half a window or more of d is one value and its MAD is 0: it
+    tells nothing of the noise, and a mostly-flat signal is read on where it lives)."""
     e = _filled(d) - level
     n = len(e) // w * w
     if n < w or w < 2:
         return float(1.4826 * np.median(np.abs(e - np.median(e)))) if len(e) else 0.0
     blk = e[:n].reshape(-1, w)
     sc = 1.4826 * np.median(np.abs(blk - np.median(blk, axis=1)[:, None]), axis=1)
-    return float(np.percentile(sc, NOISE_QUANTILE))
+    sc = sc[sc > 0]
+    return float(np.percentile(sc, NOISE_QUANTILE)) if len(sc) else 0.0
 
 
 def reversals(y: np.ndarray) -> float:
     """The share of a signal's changes that turn back (up then down, or down then up), counting only samples where it
     changes. A simulation, written to any number of digits, turns back only at its own peaks and troughs (a few per
     period, however finely sampled); noise - even below an ADC's step, which shows as chatter between two codes - turns
-    back about every other change. Read on at most RES_SAMPLES consecutive values from the middle."""
-    x = y[np.isfinite(y)]
-    if len(x) > RES_SAMPLES:
-        x = x[(len(x) - RES_SAMPLES) // 2:(len(x) + RES_SAMPLES) // 2]
-    dy = np.diff(x)
-    sg = np.sign(dy[dy != 0])
+    back about every other change. Read on `_stretches` (changes only: a stretch it rests in adds nothing)."""
+    sg = np.concatenate([np.sign(dy[dy != 0]) for p in _stretches(y[np.isfinite(y)]) for dy in [np.diff(p)]])
     return float(np.mean(sg[1:] != sg[:-1])) if len(sg) > REVERSAL_CHANGES else 0.0   # a few steps: nothing to tell
 
 
@@ -240,6 +282,13 @@ SPREAD_REF = 10       # spread: the scatter is read about the running median ove
 SPREAD_Z = 5.0        # ... a window's scatter above the usual one by this many of its own standard errors
 SPREAD_BLOCKS = 3     # ... in this many windows in a row
 SPREAD_PERIODIC = 0.6  # ... and at least this share of its extra variance left about a reference a third as long
+
+
+def _low(x: np.ndarray, q: float = 5.0) -> float:
+    """The q-th percentile of the windows' scatters where there is any: windows where a signal rests on one value
+    (scatter exactly 0) would make "usual" 0 and every live window look unusual."""
+    x = x[x > 0]
+    return float(np.percentile(x, q)) if len(x) else 0.0
 
 
 def spread(d: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int, tau: int) -> Optional[Dict]:
@@ -274,24 +323,24 @@ def spread(d: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int, tau: int) -> O
     # gain alike explains as much extra scatter of d - a noisier phase in both is no parting
     ha = per_window(_filled(va) - running_median(va, w))
     hb = per_window(_filled(vb) - running_median(vb, w))
-    ga, gb = np.maximum(ha - np.percentile(ha, 5), 0.0), np.maximum(hb - np.percentile(hb, 5), 0.0)
+    ga, gb = np.maximum(ha - _low(ha), 0.0), np.maximum(hb - _low(hb), 0.0)
     lo_g, hi_g = np.minimum(ga, gb), np.maximum(ga, gb)
     # both gained comparably (within a factor of 2): all of it is alike; else only what the smaller one gained
     alike = np.where(lo_g >= 0.5 * hi_g, ga + gb, 2.0 * lo_g)
     r = min(1.0 / np.sqrt(2.0 * w / (1.0 + 1.44 * tau)), 0.3)
-    usual = float(np.percentile(np.sqrt(s2), 5)) / (1.0 - 1.645 * r)
+    usual = _low(np.sqrt(s2)) / (1.0 - 1.645 * r)
     limit = usual * (1.0 + SPREAD_Z * r)
     if limit <= 0:
         return None
     # a run's scatter about its own level misses a little of its noise (the level follows some of it): scaled so the
     # usual scatters add up to d's usual one
-    base_h = float(np.percentile(ha, 5) + np.percentile(hb, 5))
+    base_h = _low(ha) + _low(hb)
     scale = float(np.clip(usual * usual / base_h, 1.0, 2.0)) if base_h > 0 else 1.0
     own = np.sqrt(np.maximum(s2 - scale * alike, 0.0))                     # d's scatter less what both runs gained alike
     # a vibration's scatter is the same about a reference a third as long; a drift's (a wander, no period) shrinks
     # with it (about a third of its variance): only the former is spread
     s2_short = per_window(_filled(d) - running_median(d, max(w, big // 3)))
-    q_short = float(np.percentile(s2_short, 5))
+    q_short = _low(s2_short)
     periodic = (s2_short - q_short) >= SPREAD_PERIODIC * (s2 - usual * usual)
     fire = (own > limit) & periodic
     run = np.convolve(fire.astype(np.int32), np.ones(SPREAD_BLOCKS, dtype=np.int32), "valid") >= SPREAD_BLOCKS
@@ -311,11 +360,11 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
     noiseFree - both runs' white noise (`_noise`) is at the level of their rounding (NOISE_FREE_RES x the step at their
                 median size, or the larger of NOISE_FREE_EPS float eps and NOISE_FREE_REL of their scale) and their changes seldom turn back
                 (`reversals`: an ADC's noise below its step reads 0 by the differences, not by this): a simulation. Any difference beyond the written
-                digits is real: threshold = max(k x white noise, 2 x the resolution at each sample's size), compared
+                digits is real: threshold = max(k x white noise, 1.5 x the resolution at each sample's size), compared
                 sample by sample.
     measured  - otherwise. The noise is read from d itself (`measured_noise` about its running median, the window from
                 the overlap and the noise's correlation time), never below the white noise; the running median of d
-                (`level`) is compared with threshold = max(k x that noise, 2 x the resolution), and a raw excursion
+                (`level`) is compared with threshold = max(k x that noise, 1.5 x the resolution), and a raw excursion
                 with SPIKE x it.
     In both, the user's `floor` x the range (0 by default) is a floor. {thr (per sample), regime, noise, range,
     by (what set the largest: noise / resolution / sensitivity), level and window (measured)}."""
