@@ -123,7 +123,9 @@ flight. Nothing is copied; each file keeps its own rate.
   events, measure, its own time). The mouse's position is shown in a corner: latitude, longitude, the ground
   height there and the distance / bearing from the reference. Where the computer cannot draw 3D (remote desktops, some virtual machines) the Map is drawn flat
   and says so in one quiet line.
-- **Right-click a legend chip** for its options: second value axis, show as states, move, remove…
+- **Right-click a legend chip** for its options: second value axis, show as states, move, remove… The same menu is
+  the chip's **▾** - faint on the active plot's chips, whole when you point at a chip or select it (Tab reaches it,
+  Enter opens it).
   A chip with **ƒ** is a changed signal - hover it for the steps; its right-click edits the change (section 8).
 - **Colours:** with lines of **one recording** in a plot, a line is coloured **by the signal's name** - the first time
   a name is plotted it takes the next colour, and from then on it has that colour in every plot and tab, whichever
