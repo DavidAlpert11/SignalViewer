@@ -469,7 +469,7 @@ export default function Inspector() {
             const items = multi.map((m) => ({ m, s: tab.plots.find((p) => p.id === m.plotId)?.signals.find((x) => x.sig === m.sig) })).filter((x) => x.s);
             const same = (k: "scale" | "offset" | "width" | "tOffset") => {
               const vals = items.map((x) => (x.s as any)[k] ?? 0);
-              return vals.every((v) => v === vals[0]) ? vals[0] : null;
+              return vals.length && vals.every((v) => v === vals[0]) ? vals[0] : null;   // (WC: lines of another tab: "undefined")
             };
             const field = (k: "scale" | "offset" | "width" | "tOffset", label: string) => (
               <div className="field" key={k}><label>{label}</label>

@@ -150,7 +150,6 @@ const st = () => useApp.getState();
 const set = (s: Partial<AppState>) => () => useApp.setState(s);
 const fail = (e: unknown) => st().toast({ kind: "error", text: String((e as Error).message) });
 const refreshRuns = async () => { useApp.setState({ runs: await api.listRuns(), dataVersion: st().dataVersion + 1 }); actions.dropStaleRanges(); };
-const sigName = (id: string) => { const s = st().runs.flatMap((r) => r.signals).find((x) => x.id === id); return s?.name ?? id.slice(id.indexOf("/") + 1); };
 const plotType = (c: Ctx, m: "hist" | "contour") => { if (c.plot) actions.setPlotMode(c.plot.id, m); };
 
 /* the quick operations of the selection (quickOps.ts): the same items as the right-click of selected chips / rows,
@@ -288,7 +287,8 @@ export const COMMANDS: Command[] = [
       ...listRecordings(st().runs).filter((r) => recs.includes(r.id)).map((r) => ({ id: `plot-highlight-${r.id}`, label: `${r.tag} · ${r.label}`, run: () => setHl(r.id) }))];
   } },
   { id: "plot-error", labelKey: "cmd_plot-error", group: "plot", needs: "twolines",
-    label: (tr, c) => { const two = twoLines(c.plot!)!; return tr("pairErrOne", { b: sigName(two[1]), a: sigName(two[0]) }); },
+    // as the plot menu names them (WC: the same signal from two recordings read "Roll − Roll" here)
+    label: (tr, c) => { const two = twoLines(c.plot!)!, lab = quickLabels(two, st().runs); return tr("pairErrOne", { b: lab.get(two[1])!, a: lab.get(two[0])! }); },
     run: (c) => { void errorsOf([c.plot!]); } },
   { id: "plot-copy", labelKey: "cmd_plot-copy", group: "plot", needs: "plotc", run: (c) => { actions.movePlotToTab(c.plot!.id, activeTab(st().ws).id, undefined, true); } },
   { id: "plot-clear", labelKey: "cmd_plot-clear", group: "plot", needs: "plotc", run: (c) => actions.clearPlot(c.plot!.id) },

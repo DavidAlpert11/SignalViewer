@@ -254,6 +254,17 @@ describe("DS1 (3, 4): How do I…? and What's new", () => {
   });
 });
 
+describe("WC (Hebrew walk): the error between two lines is named as the plot menu names it", () => {
+  it("the same signal from two recordings: each with its recording's tag, B − A", () => {
+    const runs = [RUNS[0], { ...RUNS[1], signals: [sig("b", "ATT.Roll")] }] as unknown as RunInfo[];
+    useApp.setState({ runs, multi: [], listSel: [] });
+    const plot = { id: "p2", signals: [{ sig: "a/ATT.Roll" }, { sig: "b/ATT.Roll" }] } as unknown as Plot;
+    const e = entryOf(COMMANDS.find((c) => c.id === "plot-error")!, "en", { ...CTX, plot, files: runs });
+    useApp.setState({ runs: RUNS });
+    expect(e?.label).toContain("ATT.Roll·B − ATT.Roll·A");
+  });
+});
+
 it("WA: a vector / attitude result is found by its label and by its name (formulas)", () => {
   const items = [{ id: "derived/XKQ_Q_euler321.roll", label: "XKQ_Q → Euler 3-2-1 · roll", group: "derived", more: "XKQ_Q_euler321.roll", signal: true, run: () => {} },
     { id: "a/GPS.Spd", label: "GPS.Spd", group: "anc.csv", more: "", signal: true, run: () => {} }] as unknown as Entry[];

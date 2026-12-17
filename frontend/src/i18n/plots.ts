@@ -376,4 +376,5 @@ export const en = {
   anbLinkXTabs: "…and every tab (a tab opens on the same time and cursors)",
   anbSameFrom: "Add the same signal from",
   anbSameFromMany: "Add the same {n} signals from",
+  toTabArrow: "→ {name}",                          // a tab to move a plot to (WC: points to the name in RTL)
 };

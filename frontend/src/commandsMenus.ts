@@ -197,7 +197,7 @@ export const MENU_COMMANDS: Command[] = [
       run: () => actions.updatePlots(st().plotSel, { legend: k === "auto" ? undefined : k }) })) },
   { id: "plots-move", labelKey: "cmd_plots-move", group: "plot", needs: "plots2", run: () => {}, sub: (t) => [
     ...st().ws.tabs.map((tb, k) => ({ tb, k })).filter(({ tb }) => tb.id !== st().ws.activeTab).map(({ tb, k }) => ({ id: `plots-move-${tb.id}`,
-      label: `→ ${tb.name || `${t("tab")} ${k + 1}`}`, run: () => actions.movePlotsToTab(st().plotSel, tb.id) })),
+      label: t("toTabArrow", { name: tb.name || `${t("tab")} ${k + 1}` }), run: () => actions.movePlotsToTab(st().plotSel, tb.id) })),
     { id: "plots-move-new", label: `+ ${t("plotMoveNewTab")}`, run: () => actions.movePlotsToTab(st().plotSel, "new") }] },
   { id: "plots-selclear", labelKey: "cmd_plots-selclear", group: "plot", needs: "plots2", run: () => useApp.setState({ plotSel: [] }) },
   /* ---------------------------------------------------------------- the objects of a map / 3D view */

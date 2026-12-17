@@ -301,6 +301,16 @@ rebuilding the layout.
   (q_dcm_quat, not q_dcm_R_quat).
 - *Clear everything* forgets the session file (Ctrl+S no longer saves the empty start over it); the example guide
   names the tags the example's recordings really got; "1 file of another type is not shown".
+- A submenu opened after one that had flipped to the other side no longer opens off the window (a plot's ⋯ ▸ *This
+  plot* at the window's edge, in Hebrew at the left); in Hebrew the menu paths in the texts point left (עזרה ◂ דוגמאות),
+  as the submenus open, and so do the conversions (זוויות אוילר ← קווטרניון) and the tab a plot moves to.
+- With two cursors the difference on a legend chip no longer runs over the unit beside it; in Hebrew a recording's tag
+  keeps its gap from the name in the Inspector; Ctrl+K names the error between two lines with their recordings' tags
+  (*Roll·B − Roll·A*, as the plot's menu), not *Roll − Roll*; the sim-vs-flight example's pitch tab says עלרוד.
+- In a narrow plot with two cursors a legend chip keeps its name readable (the difference gives way first); the
+  selection bar's × stays inside the plot area at 1024 px; in Hebrew a frequency response (and a state's change, a
+  unit's conversion) between two Latin names reads in the right direction, and names each recording's line
+  (*ATT.Roll·A ← ATT.Roll·B*); the Inspector no longer shows "undefined" for lines selected in another tab.
 - The Inspector left a recording hidden with the eye in its cursor values and statistics, while the plots and the
   report left it out; now it does too, with one line saying how many recordings are hidden.
 - Faster: zooming a very dense line is as fast as in 1.57.0 again (each pixel column filled directly - a redraw 5-70x

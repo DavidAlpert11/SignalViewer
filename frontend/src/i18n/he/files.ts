@@ -127,7 +127,7 @@ export const he: typeof en = {
   qMissing: "לא ידוע מפער והלאה (שניות: {at})",
   qMissingShort: "פער: לא ידוע אחריו",
   qInfinite: "{n} ערכים אינסופיים (למשל 1/0) הפכו לחסרים",
-  qInfiniteShort: "אינסוף → חסר",
+  qInfiniteShort: "אינסוף ← חסר",
   trustHead: "איך זה חושב:",
   dqNote: "{name}: {n} מתוך {of} סיגנלים דורשים בדיקה - {what}.",
   dqNoteOne: "{name}: סיגנל אחד מתוך {of} דורש בדיקה - {what}.",
