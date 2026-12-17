@@ -60,6 +60,7 @@ export async function deleteMadeSignals(ids: string[]) {
   const gone = new Set(doomed.map((d) => d.id));
   useApp.setState((x) => ({ toasts: x.toasts.filter((t) => t.key !== MADE_KEY) }));
   const items = doomed.map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
+  const edits = Object.fromEntries(doomed.filter((s) => s.transform).map((s) => [s.id, s.transform!]));   // IV1: back with them
   const wsBefore: Workspace = structuredClone(st.ws);
   st.commit((ws) => {
     for (const t of ws.tabs) {
@@ -81,6 +82,7 @@ export async function deleteMadeSignals(ids: string[]) {
     text: doomed.length === 1 ? tr("dsDeletedOne", { name: doomed[0].name }) : tr("dsDeletedN", { n: doomed.length }),
     action: { label: tr("undo"), run: async () => {
       await api.restoreDerived(items);
+      if (Object.keys(edits).length) await api.setTransformSpecs(edits);
       await refresh();
       useApp.getState().commit(() => structuredClone(wsBefore));
     } } });

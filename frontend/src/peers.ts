@@ -7,7 +7,7 @@
 import { api, type RunInfo, type SignalInfo } from "./api";
 import { translate } from "./i18n";
 import { colorLines, newPlotSignal, sameSignalKey, useApp, type PlotSignal, type Workspace } from "./store";
-import { listRecordings, recordingOf, type Recording } from "./recordings";
+import { listRecordings, pinnedOf, recordingOf, type Recording } from "./recordings";
 
 export const DERIVED = "derived";
 const runOf = (id: string) => id.slice(0, id.indexOf("/"));
@@ -15,12 +15,6 @@ const nameOf = (id: string) => id.slice(id.indexOf("/") + 1);
 const dataRuns = (runs: RunInfo[]) => runs.filter((r) => r.format !== DERIVED);
 const derivedRun = (runs: RunInfo[]) => runs.find((r) => r.format === DERIVED);
 const sigOf = (runs: RunInfo[], id: string): SignalInfo | undefined => runs.find((r) => r.id === runOf(id))?.signals.find((s) => s.id === id);
-
-/** Q91: the sources a derived signal KEEPS when it is made for another file - `params.pinned`, their
- *  indexes: {run_b.csv:Speed} in an expression of x, the baseline of a Compare difference. The other
- *  sources say which file the signal belongs to and are swapped for that file's. */
-export const pinnedOf = (s?: SignalInfo): Set<number> =>
-  new Set(Array.isArray(s?.params?.pinned) ? (s!.params!.pinned as unknown[]).filter((i): i is number => typeof i === "number") : []);
 
 // The parameters the backend writes into every NEW recipe when they are not given (app/store.py
 // add_derived): C3 `nan`, C2b `hold`, 26.A3 `sampling`. A request without them and the stored recipe
@@ -83,11 +77,11 @@ export function peersOf(runs: RunInfo[], id: string): string[] {
   return dataRuns(runs).filter((r) => r.id !== home).map((r) => mapTo(runs, id, r.id)).filter((x): x is string => !!x && x !== id);
 }
 
-/** Link operations: the signals to edit = these plus their peers (derived signals have no edits). */
+/** Link operations: the signals to edit = these plus their peers (IV1: a derived signal's too - its copies). */
 export function withEditPeers(ids: string[]): string[] {
   const st = useApp.getState();
   if (!st.linkEdits) return ids;
-  return Array.from(new Set(ids.flatMap((id) => (runOf(id) === DERIVED ? [id] : [id, ...peersOf(st.runs, id)]))));
+  return Array.from(new Set(ids.flatMap((id) => [id, ...peersOf(st.runs, id)])));
 }
 
 /** How many more signals a linked edit of `ids` reaches (for the dialogs' note). */
@@ -123,6 +117,8 @@ export async function copyDerived(id: string, to: string, made: Map<string, stri
   if (have) { made.set(id, have); return have; }
   const r = await api.createDerived(s.op, src, s.params ?? {}, peerName(now, s.name, homeRun(now, id), to));
   useApp.setState({ runs: r.runs });
+  // IV1: its edit in place (steps on top of the recipe) too - the copy is the same signal for that file
+  if (s.transform) useApp.setState({ runs: (await api.setTransformSpecs({ [r.id]: s.transform })).runs });
   made.set(id, r.id);
   return r.id;
 }

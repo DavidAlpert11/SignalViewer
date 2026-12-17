@@ -498,6 +498,10 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
       const d = await api.restoreDerived(state.derived);
       derivedFailed = d.failed.length;
       keep.add("derived");
+      // IV1: steps on top of a made signal's recipe (in `transforms` under its derived/ id; sessions before have
+      // none) - each restored one gets its own, or none
+      const specs = Object.fromEntries(d.restored.map((n) => [`derived/${n}`, state.transforms?.[`derived/${n}`] ?? null]));
+      if (Object.keys(specs).length) await api.setTransformSpecs(specs).catch(() => {});
     }
     const ws: Workspace = structuredClone(state.ws);   // the original stays intact for "Locate…"
     const lost: Plot[] = [];

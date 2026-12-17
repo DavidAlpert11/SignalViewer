@@ -42,7 +42,6 @@ const used = () => useApp.setState({ listSelUsed: true });
 const runIn = (items: MenuItem[], id: string) => { flatSub(items).find((x) => x.cmd === id && !x.disabled && !x.items)?.run(); };
 const has = (items: MenuItem[], id: string) => flatSub(items).some((x) => x.cmd === id);
 const handle = (c: Ctx) => (c.plot ? plotHandles.get(c.plot.id) : undefined);
-const originals = (c: Ctx) => c.sel.filter((id) => !id.startsWith("derived/"));
 const findSig = (id: string) => st().runs.find((r) => id.startsWith(r.id + "/"))?.signals.find((s) => s.id === id);
 const fx = (c: Ctx, id: string) => { for (const g of fxGroups([c.line!.sig])) g.actions.find((a) => a.id === id)?.run(); };
 const mapPlot = (c: Ctx) => (c.plot && isMapPlot(c.plot) ? c.plot : activeTab(st().ws)?.plots.find((p) => isMapPlot(p) && (p.objects?.length ?? 0) > 0) ?? null);
@@ -122,8 +121,7 @@ export const MENU_COMMANDS: Command[] = [
   { id: "sel-asx", labelKey: "cmd_sel-asx", group: "cmdGSel", needs: "sel1", run: (c) => { const tb = activeTab(st().ws); const p = tb.plots[tb.active]; if (p) actions.setAsX(p.id, c.sel[0]); } },
   { id: "sel-similar", labelKey: "cmd_sel-similar", group: "cmdGSel", needs: "sel1",
     run: (c) => useApp.setState({ similarDialog: { runId: c.sel[0].slice(0, c.sel[0].indexOf("/")), ids: c.sel } }) },
-  { id: "sel-change", labelKey: "cmd_sel-change", group: "cmdGSel", needs: "sel1", ok: (c) => originals(c).length > 0,
-    run: (c) => useApp.setState({ transformTargets: originals(c) }) },
+  { id: "sel-change", labelKey: "cmd_sel-change", group: "cmdGSel", needs: "sel1", run: (c) => useApp.setState({ transformTargets: c.sel }) },
   { id: "sel-create", labelKey: "cmd_sel-create", group: "cmdGSel", needs: "sel1", run: () => {},
     sub: (_tr, c) => menuSub("sel-create", createSignalItem(c.sel.length > 1 ? c.sel : c.sel[0], c.selPlot).items) },
   { id: "sel-lane", labelKey: "cmd_sel-lane", group: "cmdGSel", needs: "sel1", run: () => {}, sub: (_tr, c) => menuSub("sel-lane", laneMenuForSignal(c.sel[0])) },

@@ -6,7 +6,7 @@ import { dataRuns, runLabels } from "../names";
 import { labelsOf } from "../values";
 import { withoutUnit } from "../units";
 import { LEGACY_FILE_COLORS, LEGACY_TRACE_COLORS, MAX_PLOTS, TRACE_COLORS, type LineStyle, type Plot, type PlotSignal, type Tab, type Workspace } from "./model";
-import { listRecordings, recordingOf } from "../recordings";
+import { homeRecording, listRecordings, recordingOf } from "../recordings";
 import { useApp } from "./state";
 import { derivedLabel } from "../derivedLabel";
 import type { CursorState, PickerRequest, PlayMode, Range } from "./types";
@@ -252,7 +252,8 @@ export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean 
   const old = lines.filter((s) => !freshLines.has(s));
   lines.forEach((s) => freshLines.delete(s));
   const recs = listRecordings(runs);
-  const recOf = new Map(lines.map((s) => [s.sig, recordingOf(runs, s.sig)]));
+  // IV1: a made signal goes with the one recording its sources are of (homeRecording)
+  const recOf = new Map(lines.map((s) => [s.sig, homeRecording(runs, s.sig)]));
   const inPlot = new Set([...recOf.values()].filter((r): r is string => !!r));
   const byRec = inPlot.size >= 2;
   const wasByRec = old.some((s) => s.autoStyle !== undefined) || wasByFile(old, recOf, recs, runs);
@@ -308,7 +309,8 @@ export function colorLinesQuietly(plot: Plot, runs: RunInfo[], ws: Workspace): v
  *  chosen one is drawn wider and the others thin and grey (`grey`). Null: as it is. */
 export function recordingLook(plot: Plot, runs: RunInfo[], highlight: string | null | undefined, grey: string): Map<string, { color?: string; widthMul: number }> | null {
   const lines = plot.signals.filter((s) => !s.state);
-  const order = listRecordings(runs).filter((r) => lines.some((s) => recordingOf(runs, s.sig) === r.id));
+  const recOf = new Map(lines.map((s) => [s.sig, homeRecording(runs, s.sig)]));        // IV1: made signals too
+  const order = listRecordings(runs).filter((r) => lines.some((s) => recOf.get(s.sig) === r.id));
   if (order.length < 2) return null;
   const out = new Map<string, { color?: string; widthMul: number }>();
   const seen = new Map<string, number>();
@@ -320,7 +322,7 @@ export function recordingLook(plot: Plot, runs: RunInfo[], highlight: string | n
   }
   const hl = highlight && order.some((r) => r.id === highlight) ? highlight : null;
   for (const s of lines) {
-    const rid = recordingOf(runs, s.sig);
+    const rid = recOf.get(s.sig);
     if (!rid) continue;
     if (hl) out.set(s.sig, rid === hl ? { widthMul: 1.6 } : { color: grey, widthMul: 0.5 });
     else if ((mul.get(rid) ?? 1) !== 1) out.set(s.sig, { widthMul: mul.get(rid)! });

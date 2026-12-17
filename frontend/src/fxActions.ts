@@ -33,7 +33,7 @@ export function fxGroups(ids: string[]): FxGroup[] {
   const runs = useApp.getState().runs;
   const uniq = Array.from(new Set(ids));
   const out: FxGroup[] = [];
-  const changed = uniq.filter((id) => !id.startsWith("derived/") && findSig(runs, id)?.transform);
+  const changed = uniq.filter((id) => findSig(runs, id)?.transform);         // IV1: a made signal's steps too
   if (changed.length) {
     const tf = findSig(runs, changed[0])?.transform;
     const one = changed.length === 1;

@@ -4,7 +4,8 @@
    or in a copy of each tab. Repeatable for more files. "Replace the input files" SWAPS files. */
 import { api, type RunInfo } from "./api";
 import { openPaths } from "./files";
-import { copyDerived, DERIVED, findDerived, homeRun, mapTo, newSignalLike, peerName, pinnedOf } from "./peers";
+import { copyDerived, DERIVED, findDerived, homeRun, mapTo, newSignalLike, peerName } from "./peers";
+import { pinnedOf } from "./recordings";
 import { colorLines, fitLayout, MAX_PLOTS, uid, useApp, type Plot, type Tab } from "./store";
 
 export type SameWorkMode = "none" | "overlay" | "beside" | "tabs";

@@ -251,7 +251,7 @@ export default function DataPanel() {
         ] },
         { label: t("mnChange"), run: () => {}, heading: true },
         { cmd: "sel-change", label: t("mnChangeCreate"), run: () => {}, items: [
-          { cmd: "sel-change", label: t("tfEditMany", { n: originals.length }), run: () => useApp.setState({ transformTargets: originals }), disabled: !originals.length },
+          { cmd: "sel-change", label: t("tfEditMany", { n: sel.length }), run: () => useApp.setState({ transformTargets: sel }) },
           ...flatSub(fxMenuItems(sel)),                      // MR9: the changes' steps, the made signals (fxActions.ts)
           ...flatSub([{ ...createSignalItem(sel), cmd: "sel-create" }]),
           // MSG1: byte columns, one message per row (byte_0..byte_N)
@@ -286,7 +286,7 @@ export default function DataPanel() {
     { cmd: "sel-similar", label: t("simMenu"), run: () => useApp.setState({ similarDialog: { runId: sig.id.slice(0, sig.id.indexOf("/")), ids: [sig.id] } }) },
     { label: t("mnChange"), run: () => {}, heading: true },
     // T49 item 7: one way to change a signal itself (the same as Create signals > Change this signal)
-    ...(sig.id.startsWith("derived/") ? [] : [{ cmd: "sel-change", label: t("tfEdit"), run: () => useApp.setState({ transformTargets: [sig.id] }) }]),
+    { cmd: "sel-change", label: t("tfEdit"), run: () => useApp.setState({ transformTargets: [sig.id] }) },
     ...fxMenuItems([sig.id]),                     // MR9
     { ...createSignalItem(sig.id), cmd: "sel-create" },
     // MSG1: a byte stream (whole numbers 0..255): its messages found and plotted
@@ -956,8 +956,7 @@ export default function DataPanel() {
             {/* DS2: the selection's operations (A − B, mean...) - the same items as the right-click of a selected row */}
             {picked.length > 1 && <button className="btn outline pick-ops" aria-haspopup="menu" title={t("selOpsHint")}
               onClick={(e) => openMenu(e, quickOpItems(picked).filter((x, i, a) => !(x.sep && i === a.length - 1)))}>{t("selOps")} ▾</button>}
-            <button className="btn outline" disabled={!picked.some((id) => !id.startsWith("derived/"))}
-              onClick={() => useApp.setState({ transformTargets: picked.filter((id) => !id.startsWith("derived/")) })} title={t("resultEditHint")}>{t("editSelected")}</button>
+            <button className="btn outline" onClick={() => useApp.setState({ transformTargets: picked })} title={t("resultEditHint")}>{t("editSelected")}</button>
             <button className="btn outline" onClick={() => useApp.setState({ analysisSeed: picked, panel: "analysis" })} title={t("resultNewHint")}>{t("newFromSelected")}</button>
           </div>
           <p className="pick-hint">{selUsed ? t("selUsedHint") : t("listSelHint")}</p>

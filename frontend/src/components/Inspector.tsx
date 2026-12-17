@@ -502,9 +502,8 @@ export default function Inspector() {
                 {/* hand the legend selection over: Change them / New signals start with exactly these signals */}
                 {(() => {
                   const sigs = Array.from(new Set(multi.map((m) => m.sig)));
-                  const originals = sigs.filter((id) => !id.startsWith("derived/"));
                   return <>
-                    <button className="btn outline" disabled={!originals.length} onClick={() => useApp.setState({ transformTargets: originals })}>{t("editSelected")}</button>
+                    <button className="btn outline" onClick={() => useApp.setState({ transformTargets: sigs })}>{t("editSelected")}</button>
                     <button className="btn outline" onClick={() => useApp.setState({ analysisSeed: sigs, panel: "analysis" })}>{t("batchDerived")}</button>
                   </>;
                 })()}

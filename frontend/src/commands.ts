@@ -135,7 +135,7 @@ export function needMet(n: Need | undefined, c: Ctx): boolean {
     case "plots2": return useApp.getState().plotSel.length > 1;
     case "selmany": return c.sel.length >= 2;
     case "selvec": return c.sel.length >= 3;
-    case "linechanged": return !!c.line && !c.line.sig.startsWith("derived/") && !!st().runs.some((r) => r.signals.some((s) => s.id === c.line!.sig && s.transform));
+    case "linechanged": return !!c.line && !!st().runs.some((r) => r.signals.some((s) => s.id === c.line!.sig && s.transform));
     case "linemade": return !!c.line && c.line.sig.startsWith("derived/");
     case "threerecplot": return !!c.plot && plotRecs(c.plot).length >= 3;
     case "map": return !!c.plot && isMapPlot(c.plot) || !!activeTab(st().ws)?.plots.some((p) => isMapPlot(p) && (p.objects?.length ?? 0) > 0);
@@ -263,7 +263,7 @@ export const COMMANDS: Command[] = [
   { id: "line-asx", labelKey: "cmd_line-asx", group: "cmdGLine", needs: "line", run: (c) => actions.setAsX(c.line!.plotId, c.line!.sig) },
   { id: "line-newplot", labelKey: "cmd_line-newplot", group: "cmdGLine", needs: "line", run: (c) => actions.duplicateToNewPlot(c.line!.plotId, c.line!.sig) },
   { id: "line-change", labelKey: "cmd_line-change", group: "cmdGLine", needs: "line",
-    run: (c) => { if (!c.line!.sig.startsWith("derived/")) useApp.setState({ transformTargets: [c.line!.sig] }); } },
+    run: (c) => useApp.setState({ transformTargets: [c.line!.sig] }) },
   { id: "line-create", labelKey: "cmd_line-create", group: "cmdGLine", needs: "line", run: () => {},
     sub: (_tr, c) => (c.line ? menuSub("line-create", createSignalItem(c.line.sig, c.line.plotId).items) : []) },
   { id: "line-remove", labelKey: "cmd_line-remove", group: "cmdGLine", needs: "line", keys: "Delete", run: (c) => actions.removeSignal(c.line!.plotId, c.line!.sig) },

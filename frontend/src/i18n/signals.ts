@@ -107,7 +107,6 @@ export const en = {
   resultNewHint: "Creates a new derived signal; the original stays as it is.",
   resultEditHint: "Changes the signal itself (marked ƒ) - the same change as Change this signal… on its right-click. Steps add up; undo or remove at any time.",
   applyEdit: "Apply the change",
-  editNoOriginals: "Derived signals are formulas: edit the formula instead.",
   undoAllTitle: "Undo all",
   removeAllEdits: "Remove all edits ({n})",
   deleteAllDerived: "Delete all derived signals ({n})",

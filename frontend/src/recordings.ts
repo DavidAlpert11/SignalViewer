@@ -1,6 +1,6 @@
 /* MR (docs/dev/contracts_up_mr.md §3): a RECORDING is one run as the user sees it - a data file, or files joined into one
    (RG: the backend lists the joined one as a run of format "group" with group.members; its files stay open too). */
-import type { RunInfo } from "./api";
+import type { RunInfo, SignalInfo } from "./api";
 import { runLabels } from "./names";
 
 export interface Recording { id: string; tag: string; color: string; label: string;
@@ -24,6 +24,23 @@ export function recordingOf(runs: RunInfo[], runOrSig: string): string | null {
   const r = runs.find((x) => x.id === rid);
   if (!r || r.format === "derived") return null;
   return runs.find((x) => x.format === "group" && x.group?.members.includes(rid))?.id ?? rid;
+}
+
+/** Q91: the sources a derived signal KEEPS when it is made for another file - `params.pinned`, their
+ *  indexes: {run_b.csv:Speed} in an expression of x, the baseline of a Compare difference. The other
+ *  sources say which file the signal belongs to and are swapped for that file's. */
+export const pinnedOf = (s?: SignalInfo): Set<number> =>
+  new Set(Array.isArray(s?.params?.pinned) ? (s!.params!.pinned as unknown[]).filter((i): i is number => typeof i === "number") : []);
+
+/** IV1: the recording a signal belongs to - as recordingOf, and a derived signal belongs to the one recording all its
+ *  free (not pinned) sources are of (derived sources followed); null when they are of two or more, or none. */
+export function homeRecording(runs: RunInfo[], id: string, depth = 0): string | null {
+  if (!id.startsWith("derived/")) return recordingOf(runs, id);
+  const s = runs.find((r) => r.format === "derived")?.signals.find((x) => x.id === id);
+  if (!s?.sources?.length || depth > 20) return null;
+  const pin = pinnedOf(s);
+  const homes = new Set(s.sources.filter((_x, i) => !pin.has(i)).map((x) => homeRecording(runs, x, depth + 1)));
+  return homes.size === 1 ? [...homes][0] : null;
 }
 
 /** The distinct recordings of these signal ids, in listRecordings' order. */

@@ -85,9 +85,10 @@ export async function clearWork() {
   const edited = st.runs.flatMap((r) => r.signals.filter((s) => s.transform).map((s) => s.id));
   const wsBefore: Workspace = structuredClone(st.ws);
   const refs = reportTabRefs(st.ws);
-  for (const s of derived) await api.deleteDerived(s.name).catch(() => {});
+  // the edits first: a made signal's (IV1) can only be cleared while it exists; the Undo makes it again, then edits it
   let previous: Awaited<ReturnType<typeof api.setTransformSpecs>>["previous"] = {};
   if (edited.length) previous = (await api.setTransformSpecs(Object.fromEntries(edited.map((id) => [id, null])))).previous;
+  for (const s of derived) await api.deleteDerived(s.name).catch(() => {});
   // 1.40 (decided with the owner's "decide it yourself", 2026-11-29): the work made on the data is all of it - the
   // tabs and notes, the conditions, the message streams' definitions, the lanes on every plot, the investigation's
   // steps; the files (and recordings already made from messages) stay open. One Undo puts it all back.
@@ -156,6 +157,7 @@ async function clearFileWork(runId: string, parts: FileParts) {
   const name = st.runs.find((r) => r.id === runId)?.name ?? runId;
   const { doomed, edited, leaves, plotted } = fileWork(runId, parts);
   const items = doomed.map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
+  const madeEdits = Object.fromEntries(doomed.filter((s) => s.transform).map((s) => [s.id, s.transform!]));   // IV1
   const wsBefore: Workspace = structuredClone(st.ws);
   if (plotted || parts.plots || doomed.length) st.commit((ws) => {
     if (!parts.tab) ws.globalStates = (ws.globalStates ?? []).filter((id) => !leaves(id));
@@ -176,6 +178,7 @@ async function clearFileWork(runId: string, parts: FileParts) {
   if (doomed.length || edited.length) useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
   undoToast(parts.tab ? translate(st.lang, "ly4ClearTabDone", { name, n: plotted }) : translate(st.lang, "clearFileDone", { name, p: plotted, e: edited.length, d: doomed.length }), async () => {
     if (items.length) await api.restoreDerived(items);
+    if (Object.keys(madeEdits).length) await api.setTransformSpecs(madeEdits);
     if (edited.length) await api.setTransformSpecs(previous);
     useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
     useApp.getState().commit(() => structuredClone(wsBefore));

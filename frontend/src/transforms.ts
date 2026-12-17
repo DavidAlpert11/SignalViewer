@@ -107,17 +107,18 @@ async function setSpecs(specs: Record<string, SignalTransform | null>, message: 
     action: { label: translate(st.lang, "undo"), run: async () => bump((await api.setTransformSpecs(r.previous)).runs) } });
 }
 
-/** Edit many signals in place with the same step (derived signals are skipped: they are formulas). */
+/** Edit many signals in place with the same step. IV1: a derived signal too - the step goes on top of its recipe
+ *  (the backend applies it after the recipe is computed), never a copy. */
 export async function editInPlace(ids: string[], step: Step) {
   const st = useApp.getState();
   const all = st.runs.flatMap((r) => r.signals);
-  const targets = withEditPeers(ids).filter((id) => !id.startsWith("derived/"));   // each composes on its own edit
+  const targets = withEditPeers(ids);                                 // each composes on its own edit
   const specs = Object.fromEntries(targets.map((id) => {
     const prev = all.find((s) => s.id === id)?.transform;
     // MR9: the steps kept beside the result (the legend's ƒ lists them; Remove the last step goes back one)
     return [id, { ...composeTransform(prev, step), steps: [...stepsOf(prev), step] } as SignalTransform];
   }));
-  if (!targets.length) throw new Error(translate(st.lang, "editNoOriginals"));
+  if (!targets.length) return;
   await setSpecs(specs, translate(st.lang, "tfApplied", { n: targets.length }));
 }
 
@@ -197,6 +198,7 @@ export async function deleteAllDerived() {
   const d = st.runs.find((r) => r.format === "derived");
   if (!d || !d.signals.length) return;
   const items = d.signals.map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
+  const edits = Object.fromEntries(d.signals.filter((s) => s.transform).map((s) => [s.id, s.transform!]));   // IV1
   for (const s of d.signals) await api.deleteDerived(s.name).catch(() => {});
   const wsBefore = st.ws;
   st.commit((ws) => {
@@ -209,7 +211,8 @@ export async function deleteAllDerived() {
   // (an undo step like any other), not a direct write
   st.toast({ kind: "info", text: translate(st.lang, "derivedAllDeleted", { n: items.length }), undoesWs: true,
     action: { label: translate(st.lang, "undo"), run: async () => {
-      const r = await api.restoreDerived(items);
+      let r = await api.restoreDerived(items);
+      if (Object.keys(edits).length) r = { ...r, runs: (await api.setTransformSpecs(edits)).runs };
       useApp.setState({ runs: r.runs, dataVersion: useApp.getState().dataVersion + 1 });
       useApp.getState().commit(() => structuredClone(wsBefore));
     } } });

@@ -104,11 +104,10 @@ export function displayItems(plotId: string, sig: string): MenuItem[] {
 
 /** Change or create ▸ - the change of the signal(s), the ƒ of the line(s) (fxActions.ts), Create signal's items. */
 export function changeItems(plotId: string, ids: string[]): MenuItem[] {
-  const originals = ids.filter((id) => !id.startsWith("derived/"));
   const create = createSignalItem(ids.length > 1 ? ids : ids[0], plotId);
   return [
-    ...(originals.length ? [{ cmd: "line-change", label: ids.length > 1 ? tr("tfEditMany", { n: originals.length }) : tr("tfEdit"),
-      run: () => useApp.setState({ transformTargets: originals }) }] : []),
+    { cmd: "line-change", label: ids.length > 1 ? tr("tfEditMany", { n: ids.length }) : tr("tfEdit"),
+      run: () => useApp.setState({ transformTargets: ids }) },
     ...flatSub(fxMenuItems(ids)),
     head(create.label), ...(create.items ?? []).map((x) => ({ ...x, cmd: x.cmd ?? "line-create" })),
   ];

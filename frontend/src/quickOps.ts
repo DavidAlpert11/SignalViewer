@@ -6,7 +6,7 @@
 import { api, type RunInfo } from "./api";
 import { translate } from "./i18n";
 import { actions, useApp, type MenuItem } from "./store";
-import { listRecordings, recordingOf } from "./recordings";
+import { homeRecording, listRecordings } from "./recordings";
 import { createPairGroup, signalName } from "./pairs";
 import { announceMade } from "./derivedOps";
 import type * as VectorOps from "./vectorOps";
@@ -39,11 +39,11 @@ export function twoLabel(op: string, a: string, b: string, swap = false): string
 export function quickLabels(ids: string[], runs: RunInfo[]): Map<string, string> {
   const nameOf = signalName(runs);
   const recs = new Map(listRecordings(runs).map((r) => [r.id, r]));
-  const recIds = new Set(ids.map((id) => recordingOf(runs, id)));
-  const tagged = recIds.size > 1;
+  const recOf = new Map(ids.map((id) => [id, homeRecording(runs, id)]));     // IV1: a made signal's too
+  const tagged = new Set(recOf.values()).size > 1;
   return new Map(ids.map((id) => {
     const bare = nameOf(id).replace(/\s*\[[^\]]*\]$/, "").trim();
-    const tag = tagged ? recs.get(recordingOf(runs, id) ?? "")?.tag : "";
+    const tag = tagged ? recs.get(recOf.get(id) ?? "")?.tag : "";
     return [id, tag ? `${bare}·${tag}` : bare];
   }));
 }
@@ -56,8 +56,8 @@ export function acrossRecordings(ids: string[], runs: RunInfo[]): { recs: { id: 
   const order = listRecordings(runs);
   const by = new Map<string, string[]>();
   for (const id of ids) {
-    const r = recordingOf(runs, id);
-    if (!r) return null;                                   // a made signal belongs to no recording
+    const r = homeRecording(runs, id);
+    if (!r) return null;                                   // a made signal of two recordings belongs to none
     by.set(r, [...(by.get(r) ?? []), id]);
   }
   if (by.size < 2) return null;

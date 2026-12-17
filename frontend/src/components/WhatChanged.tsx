@@ -8,7 +8,7 @@ import { Icon } from "../icons";
 import { record } from "../investigation";
 import { translate, type Lang, type TKey } from "../i18n";
 import { addTextToReport, metaOf } from "../reportDoc";
-import { listRecordings, recordingOf, signalInRecording, type Recording } from "../recordings";
+import { homeRecording, listRecordings, recordingOf, signalInRecording, type Recording } from "../recordings";
 import { joinCandidates, joinOffered, type JoinSet } from "../recGroups";
 
 /** MR7: the comparison chosen is kept while the panel stays open - a new span (a new instance) starts with it; closing
@@ -72,10 +72,11 @@ export default function WhatChanged() {
   // the recording looked at: the one chosen; a file joined meanwhile (the Join hint) is followed into its recording
   const rec: Recording | undefined = recs.find((r) => r.id === recId) ?? (recId ? recs.find((r) => r.id === recordingOf(runs, recId)) : undefined);
   const recRun = runs.find((r) => r.id === rec?.id);
-  const recSigs = useMemo(() => (rec ? tabSigs.filter((id) => recordingOf(runs, id) === rec.id) : []), [tabSigs, runs, rec]);
+  // IV1: the tab's made signals of this recording too (homeRecording)
+  const recSigs = useMemo(() => (rec ? tabSigs.filter((id) => homeRecording(runs, id) === rec.id) : []), [tabSigs, runs, rec]);
   // "every signal": the recording's and the new signals made from it alone (Create signals)
   const derivedOf = useMemo(() => (rec ? (runs.find((r) => r.format === "derived")?.signals ?? [])
-    .filter((s) => s.sources?.length && s.sources.every((x) => recordingOf(runs, x) === rec.id)).map((s) => s.id) : []), [runs, rec]);
+    .filter((s) => homeRecording(runs, s.id) === rec.id).map((s) => s.id) : []), [runs, rec]);
   const nRec = recRun?.signals.length ?? 0;
   const evRec = eventRec ? recordingOf(runs, eventRec) : null;   // followed into a recording joined meanwhile
   const cmpRec = recs.find((r) => r.id === cmp && r.id !== rec?.id);
