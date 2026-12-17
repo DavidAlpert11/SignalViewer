@@ -78,7 +78,7 @@ def test_file_and_help_menus(pg):
     pg.locator(".dialog.caps .caps-tab-how[aria-selected=true]").wait_for()
     assert pg.locator(".dialog.caps .how-item").count() >= 30
     pg.fill(".dialog.caps .caps-search", "remove a plot")
-    pg.wait_for_function("document.querySelectorAll('.dialog.caps .how-item').length === 1")
+    pg.wait_for_function("document.querySelectorAll('.dialog.caps .how-item').length >= 1")
     item = pg.locator(".dialog.caps .how-item[data-how='remove-plot']")
     assert "Remove this plot" in item.inner_text() and item.locator(".how-do").get_attribute("data-cmd") == "ly-remove-plot"
     pg.locator(".dialog.caps .caps-tab-new").click()

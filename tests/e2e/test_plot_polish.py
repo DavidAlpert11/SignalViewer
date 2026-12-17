@@ -20,11 +20,11 @@ def test_the_span_actions_are_in_the_plots_menus(pg):
     pg.wait_for_function("window.__sv.state().cursor.dual && window.__sv.state().cursor.t2 !== null")
     assert pg.locator(".sel-bar").count() == 0
     pg.locator(".plot.active .plot-more").click()
-    first = pg.locator(".menu.ctx > button").all_inner_texts()[:3]
+    first = pg.locator(".menu.ctx:not(.sub) [role^=menuitem]").all_inner_texts()[:3]   # (DS2: under the span's heading)
     assert ["Note" in first[0], "Find similar" in first[1], "What changed?" in first[2]] == [True, True, True]
     pg.keyboard.press("Escape")
     pg.locator(".plot.active .plot-body").click(button="right", position={"x": 150, "y": 60})
-    assert "Find similar" in pg.locator(".menu.ctx > button").all_inner_texts()[1]
+    assert "Find similar" in pg.locator(".menu.ctx:not(.sub) [role^=menuitem]").all_inner_texts()[1]
     menu_item(pg, "What changed?")
     pg.wait_for_selector(".wc-head")
 
@@ -66,7 +66,7 @@ def test_window_statistics_in_the_legend(pg):
     sig(pg, "Speed").click()
     pg.wait_for_function("(() => { const s = window.__sv.state(); const p = s.ws.tabs[0].plots[0]; return p.signals.length && s.xViews[p.id]; })()")
     pg.locator(".plot-more").first.click()
-    pg.locator(".menu.ctx button", has_text="Legend").first.hover()
+    pg.locator(".menu.ctx button[data-cmd='plot-view']").hover()      # (DS2: View ▸ Legend)
     menu_item(pg, "Statistics of the shown window")
     with open(os.path.join(pg.env["data"], "run_a.csv"), newline="") as f:
         rows = list(csv.DictReader(f))
@@ -176,7 +176,7 @@ def test_legend_beside_when_many_and_still_while_hovering(pg):
     pg.fill(".legend-filter", "")
     # above the plot (the menu), a few signals: the header never gets lower while the pointer moves
     pg.locator(".plot-more").first.click()
-    pg.locator(".menu.ctx button", has_text="Legend").first.hover()
+    pg.locator(".menu.ctx button[data-cmd='plot-view']").hover()      # (DS2: View ▸ Legend)
     menu_item(pg, "Above the plot")
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].legend === 'top'")
     pg.evaluate("""() => { const st = window.__sv.state(); st.commit((ws) => { ws.tabs[0].plots[0].signals = ws.tabs[0].plots[0].signals.slice(0, 6); return ws; }); }""")

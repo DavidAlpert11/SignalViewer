@@ -383,8 +383,10 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     const ids = selIds();
     if (ids) { openMenu(e, multiItems(ids)); return; }
     const at = (e.nativeEvent as MouseEvent & { svTime?: number }).svTime;
-    const spanItems = onTimeAxis(plot) ? spanMenuItems(plot.id) : [];
-    const hasSpan = spanItems.some((x) => x.heading);
+    // no span yet: the ⋯ menu's teaching row is left out here - the moment's "Second cursor here" is that step
+    const spanAll = onTimeAxis(plot) ? spanMenuItems(plot.id) : [];
+    const hasSpan = spanAll.some((x) => x.heading);
+    const spanItems = hasSpan ? spanAll : [];
     const timeItems: MenuItem[] = typeof at === "number" && Number.isFinite(at) ? [
       heading(t("mnAtHead", { t: fmtNum(at, lang, 6) })),
       { cmd: "cursor", label: t("ctxCursorHere"), run: () => useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, t1: at, active: 1 } }) },

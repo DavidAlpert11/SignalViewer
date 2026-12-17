@@ -245,7 +245,7 @@ export const MENU_COMMANDS: Command[] = [
     findIn(c.file!, st().runs, onSomeMap).map((f) => ({ id: `file-found-${f.id}`, label: t(FIND_LABEL[f.id], { n: f.n }), run: () => { void runFind(f.id, c.file!); } })) },
   { id: "files-selclear", labelKey: "mrjClearSel", group: "cmdGFile", needs: "twofiles", ok: () => st().fileSel.length > 0, run: () => useApp.setState({ fileSel: [] }) },
   /* ---------------------------------------------------------------- the formula functions of this round */
-  ...FN_NAMES.filter((n) => FUNC_INFO[n]).map((n): Command => ({ id: `fn-${n}`, labelKey: "formula", group: "analysis", icon: "Analysis",
+  ...FN_NAMES.filter((n) => FUNC_INFO[n]).map((n): Command => ({ id: `fn-${n}`, labelKey: "formula", group: "analysis", icon: "Analysis", late: true,
     label: (t) => `${t("formula")}: ${n}(${FUNC_INFO[n].args.join(", ")})`,
     words: `${n} ${FN_WORDS[n] ?? ""} ${FUNC_INFO[n].en} ${FUNC_INFO[n].he}`, helpOf: (l) => FUNC_INFO[n][l],
     run: (c) => {

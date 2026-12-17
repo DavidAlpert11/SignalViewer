@@ -12,14 +12,14 @@ import re
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, open_files, pg, save_as, sig  # noqa: E402,F401
+from test_features import menu_item, env, open_files, pg, save_as, sig  # noqa: E402,F401
 
 CONF = "http://confluence.test"
 
 
 def _copy(pg, name, label="Copy for Confluence"):
     pg.locator(".plot-more").first.click()
-    pg.locator(".menu.ctx button", has_text=label).first.click()
+    menu_item(pg, label)                                    # (DS2: in Save / export / share ▸)
     save_as(pg, name)
     pg.wait_for_selector(f".toast:has-text('Saved {name}')", timeout=30000)
 
@@ -154,7 +154,7 @@ def test_send_to_confluence_from_the_app(pg):
         sig(pg, "Speed").click()
         # not set up: the toast says where
         pg.locator(".plot-more").first.click()
-        pg.locator(".menu.ctx button", has_text="Send to Confluence").first.click()
+        menu_item(pg, "Send to Confluence")
         pg.locator(".toast", has_text="not set up yet").wait_for(timeout=15000)
         pg.locator(".toast button", has_text="Open Settings").click()
         pg.locator(".set-cf-url").fill(conf.url + "/display/ENG/Bench+run+7")     # a page's link: its server is kept
@@ -169,7 +169,7 @@ def test_send_to_confluence_from_the_app(pg):
         pg.keyboard.press("Escape")
         # the plot -> the page
         pg.locator(".plot-more").first.click()
-        pg.locator(".menu.ctx button", has_text="Send to Confluence").first.click()
+        menu_item(pg, "Send to Confluence")
         box = pg.locator(".dialog.small input")
         box.wait_for()
         box.fill(conf.url + "/pages/viewpage.action?pageId=4711")
@@ -192,7 +192,7 @@ def test_send_to_confluence_from_the_app(pg):
         assert conf.page["body"].index("<h2>Results</h2>") < conf.page["body"].index('data-name=') < conf.page["body"].index("<h2>Notes</h2>")
         # again: the link offered is the last page; the attachment gets a new version, the page is left as it is
         pg.locator(".plot-more").first.click()
-        pg.locator(".menu.ctx button", has_text="Send to Confluence").first.click()
+        menu_item(pg, "Send to Confluence")
         assert box.input_value().endswith("pageId=4711")
         pg.locator(".dialog.small .btn.primary").click()
         pg.locator(".toast", has_text="Sent again").wait_for(timeout=30000)

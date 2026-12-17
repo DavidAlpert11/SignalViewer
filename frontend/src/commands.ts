@@ -69,6 +69,8 @@ export interface Command {
   words?: string;
   /** its one line of help when it has no hp_<id> */
   helpOf?: (l: Lang) => string;
+  /** listed after the other commands that match as well (a formula function: "cross product" finds the vectors' A × B first) */
+  late?: boolean;
   /** listed only while this holds (unlike `needs`, which lists it greyed) */
   when?: (c: Ctx) => boolean;
   /** in every area (help, settings, theme...), not only Recordings */
@@ -448,7 +450,7 @@ export function entryOf(c: Command, lang: Lang, ctx: Ctx = context()): Entry | n
     id: c.id, label, group: tr(c.group), keys: c.keys, help: word(`hp_${c.id}`, lang) || c.helpOf?.(lang) || undefined,
     more: `${tr(c.group)} ${kwText(c.id)} ${other} ${c.words ?? ""}`,
     unmet: met ? undefined : tr(needKey(c.needs!)),
-    sub: c.sub && met ? () => c.sub!(tr, ctx) : undefined, time: c.time,
+    sub: c.sub && met ? () => c.sub!(tr, ctx) : undefined, time: c.time, late: c.late,
     run: () => c.run(ctx),
   };
 }
@@ -531,7 +533,9 @@ export function rankEntries(items: Entry[], q: string): Entry[] {
     if (e.unmet) s -= 4;
     scored.push({ e, tier: strong ? 0 : 2, late: e.late ? 1 : 0, s, n });
   });
-  const anyFirm = scored.some((x) => x.tier < 3);
+  // a typo of a command's word ("sped" ~ "spec|trum") never hides the signal whose letters were typed in order
+  const anyFirm = scored.some((x) => x.tier < 2);
+  if (!anyFirm) for (const x of scored) if (x.tier === 2) x.tier = 4;
   return scored.filter((x) => x.tier < 3 || !anyFirm)
     .sort((a, b) => a.tier - b.tier || a.late - b.late || b.s - a.s || a.e.label.length - b.e.label.length || a.n - b.n)
     .map((x) => x.e);

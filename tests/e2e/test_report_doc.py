@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_clear_menu, open_files, pg, report_format, save_as, sig  # noqa: E402,F401
+from test_features import menu_item, S, env, open_clear_menu, open_files, pg, report_format, save_as, sig  # noqa: E402,F401
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
 from svcore.docfields import format_value  # noqa: E402
@@ -95,7 +95,7 @@ def test_add_to_report_from_a_plot_and_back(pg):
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
     pg.evaluate("() => window.__sv.state().commit(ws => { ws.tabs[0].plots[0].title = 'Engine'; return ws; })")
     pg.locator(".plot-more").first.click()
-    pg.locator(".menu.ctx button", has_text="Add to report").click()
+    menu_item(pg, "Add to report")
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').trimEnd().endsWith('.Engine]]')")
     pg.locator(".toast button", has_text="Report").click()                 # the toast's way to the report
     pg.wait_for_selector(".rd .rd-text")

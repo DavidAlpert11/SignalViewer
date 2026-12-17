@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
+from test_features import menu_item, S, env, open_files, pg, sig  # noqa: E402,F401
 
 
 def _meas_csv(d: Path):
@@ -66,7 +66,7 @@ def test_caption_for_the_report(pg):
     sig(pg, "pitch").click()
     pg.wait_for_selector(".plot .chip")
     pg.locator(".plot .plot-more").first.click()
-    pg.locator(".menu.ctx button", has_text="Caption for the report").click()
+    menu_item(pg, "Caption for the report")
     pg.fill(".dialog textarea", "The measured step")
     pg.locator(".dialog-foot .btn.primary").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].caption === 'The measured step'")

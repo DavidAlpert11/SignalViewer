@@ -69,6 +69,21 @@ describe("DS1 (palette): what a user types finds the command", () => {
       expect(bad).toEqual([]);
     });
   }
+  // DS2: the round's abilities (the same phrases as e2e test_discoverability.py)
+  const ROUND: [string, string, string][] = [
+    ["frequency response", "תגובת תדר", "sel-frf"], ["delay", "השהיה", "sel-delay"], ["cross product", "מכפלה וקטורית", "vec-cross"],
+    ["compare attitudes", "השוואת זוויות מצב", "vec-compare"], ["unwrap", "unwrap", "fn-unwrap"], ["band-pass", "מעביר פס", "fn-bandpass"],
+    ["dead band", "אזור מת", "fn-deadband"], ["go to time", "מעבר לזמן", "goto-time"], ["copy image", "העתקת תמונה", "plot-copyimg"],
+    ["same signal", "אותו סיגנל", "line-samefrom"], ["instead", "במקום", "plot-instead"], ["new plot beside", "גרף חדש ליד", "line-tonewplot"],
+  ];
+  for (const lang of ["en", "he"] as const) {
+    it(`the round's abilities in English and in Hebrew, with the app in ${lang}`, () => {
+      const bad: string[] = [];
+      for (const [e, h, id] of ROUND)
+        for (const q of [e, h]) { const got = top3(lang, q); if (!got.includes(id)) bad.push(`${q} -> ${got.join(", ")} (want ${id})`); }
+      expect(bad).toEqual([]);
+    });
+  }
   it("commands come before signals; a signal is still found by its letters in order when nothing else matches", () => {
     const r = rankEntries(entries("en"), "update");
     expect(r[0].signal).toBeFalsy();

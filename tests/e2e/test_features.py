@@ -330,14 +330,27 @@ def open_example(pg, ex):
 
 
 def menu_item(pg, label):
-    pg.locator(".menu.ctx button", has_text=label).first.click()
+    """A row of the open menu, also one inside one of its submenus (DS2: the menus are groups with a dozen top rows;
+    the rest is a hover away) - the submenus are opened one by one until the row shows."""
+    pg.locator(".menu.ctx").first.wait_for()
+    rows = pg.locator(".menu.ctx button", has_text=label)
+    if not rows.count():
+        openers = pg.locator(".menu.ctx:not(.sub) .menu-subwrap > button[aria-haspopup=menu]")
+        for i in range(openers.count()):
+            openers.nth(i).hover()
+            try:
+                pg.locator(".menu.ctx.sub button", has_text=label).first.wait_for(timeout=400)
+                break
+            except Exception:
+                continue
+    rows.first.click()
 
 
 def span_action(pg, label):
     """CC4: what to do with the two cursors' span ("What changed?", "Find similar", "Note") is first in the active
     plot's ⋯ menu (and its right-click menu)."""
     pg.locator(".plot.active .plot-more").first.click()
-    pg.locator(".menu.ctx button", has_text=label).first.click()
+    menu_item(pg, label)
 
 
 def toast_text(pg):
@@ -583,13 +596,12 @@ def test_S06_context_menu(pg):
     sig(pg, "Speed").click(); sig(pg, "RPM").click()
     pg.locator(".plot .chip").first.click(button="right")
     labels = pg.locator(".menu.ctx button").all_inner_texts()
-    for want in ("Move down", "Copy to a new plot", "Use as X axis", "Create signal", "Remove"):
+    for want in ("Move to", "Display", "Change or create", "Remove"):    # (DS2: groups; the rest a hover away)
         assert any(want in l for l in labels), want
     assert not any("Derivative" in l for l in labels)            # T21b: in the submenu, not repeated
     menu_item(pg, "Move down")
     assert chips(pg) == ["RPM", "Speed"]
     pg.locator(".plot .chip").first.click(button="right")
-    pg.locator(".menu.ctx button", has_text="Create signal").hover()
     menu_item(pg, "Derivative")
     pg.wait_for_function("document.querySelectorAll('.plot .chip').length === 3")
 
@@ -690,7 +702,7 @@ def test_V06_link_x_and_y(pg):
 def test_V07_axis_limits(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
-    pg.locator(".plot-more").first.click(); pg.click("text=Axis limits")
+    pg.locator(".plot-more").first.click(); menu_item(pg, "Axis limits")
     inputs = pg.locator(".dialog input.num")
     for i, v in enumerate(["5", "10", "0", "50"]):
         inputs.nth(i).fill(v)
@@ -734,7 +746,7 @@ def test_V11_clear_plot_and_all(pg):
     open_files(pg, "run_a.csv")
     set_layout(pg, 2, 1)
     sig(pg, "Speed").click(); pg.keyboard.press("2"); sig(pg, "RPM").click()
-    pg.locator(".plot-more").first.click(); pg.click("text=Clear plot")
+    pg.locator(".plot-more").first.click(); menu_item(pg, "Remove all lines")
     assert chips(pg, 0) == [] and chips(pg, 1) == ["RPM"]
     clear_plots(pg)
     assert chips(pg, 1) == []
@@ -1060,7 +1072,7 @@ def test_N20_images(pg):
     pg.locator(".plot-more").first.click(); pg.locator(".menu.ctx button", has_text="Save / export").hover(); pg.click("text=Save as an interactive page"); save_as(pg, "img.html")
     pg.wait_for_selector(".toast:has-text('img.html')")
     assert "Speed" in open(os.path.join(pg.env["out"], "img.html"), encoding="utf-8").read()
-    pg.locator(".plot-more").first.click(); pg.click("text=Copy image")
+    pg.locator(".plot-more").first.click(); menu_item(pg, "Copy image")
     pg.wait_for_selector(".toast:has-text('copied')")
 
 
@@ -2032,12 +2044,12 @@ def test_map_plot_draws_track_on_world_outline(pg):
 def test_states_show_markers_only_no_line(pg):
     open_files(pg, "geo.csv")
     sig(pg, "Gear").click()
-    pg.locator(".plot .chip").first.click(button="right"); menu_item(pg, "State lane")
+    pg.locator(".plot .chip").first.click(button="right"); menu_item(pg, "Show as a state lane")
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals[0].state === true")
     pg.wait_for_selector(".chip .tag")
     # the series line itself is hidden (only the state lane is drawn)
     assert pg.evaluate("document.querySelectorAll('.plot .u-legend .u-series').length >= 0")
-    pg.locator(".plot .chip").first.click(button="right"); menu_item(pg, "Line")
+    pg.locator(".plot .chip").first.click(button="right"); menu_item(pg, "Show as a line")
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals[0].state === false")
 
 
@@ -2285,7 +2297,7 @@ def test_align_csv_and_mat_by_name_moment_and_cursors(pg):
     # and by the cursors, from the file's menu (undo the previous first)
     pg.evaluate("window.__sv.setState({ cursor: { on: true, dual: true, t1: 20.0, t2: 19.0, active: 1 } })")
     pg.locator(".run-head", has_text="devC.mat").first.click(button="right")
-    pg.locator(".menu.ctx button", has_text="T2 falls on T1").click()
+    menu_item(pg, "T2 falls on T1")                        # (DS2: Time and order ▸)
     pg.wait_for_function("Math.abs(window.__sv.state().runs.find(r => r.name === 'devC.mat').timeOffset - 5.5) < 0.07")
 
 
@@ -2646,7 +2658,7 @@ def test_expression_of_x_with_other_signals(pg):
     pg.click(".pick-clear")
     sig(pg, "RPM", 1).click(modifiers=["Control"]); sig(pg, "Gear", 1).click(modifiers=["Control"])
     sig(pg, "Gear", 1).click(button="right")
-    pg.locator(".menu.ctx button", has_text="New signals from the 2 selected").click(); menu_item(pg, "Other operations")
+    menu_item(pg, "Other operations")
     pg.locator(".analysis .afield:not(.kind-field) select").first.select_option("exprx")
     pg.locator(".analysis [aria-label='Expression in x (and t)']").fill("x - Speed")
     pg.get_by_role("button", name="Create signal", exact=True).click()
