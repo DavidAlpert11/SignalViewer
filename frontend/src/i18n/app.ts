@@ -317,7 +317,7 @@ export const en = {
   upgOnlineOffForced: "Online is off: SV_OFFLINE is set on this computer",
   upgOnlineOffOnly: "Online is off: \"Never use the network\" is on (Settings ▸ Network)",
   upgFolder: "Updates folder",
-  upgFolderHint: "Where new versions are copied, e.g. your lab's network share. Empty: no folder",
+  upgFolderHint: "Where new versions are copied, e.g. your lab's network share. Empty: no folder. The app installs what it finds there, so only the people who publish new versions should be able to write to it",
   upgFolderPick: "Browse…",
   upgCheckNow: "Check now",
   upgChecking: "Looking…",
@@ -380,4 +380,6 @@ export const en = {
   upgPendingStopped: "Version {v} was not installed: the folder was in use at {tries} starts. Close Signal Viewer everywhere it runs from this folder, then choose Try again.",
   upgPendingCancel: "Cancel the update",
   upgKind_onefile: "Windows, one file (SignalViewer.exe)",
+  // SEC (updates review)
+  upgFolder_mismatch: "The newer file in this folder is not the published release (it does not match the release's checksum) - it is not offered. Copy it again from the release page",
 };
