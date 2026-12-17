@@ -163,7 +163,8 @@ def make(case: str, src: str, folder: str) -> Dict[str, Any]:
         shutil.rmtree(folder)
     os.makedirs(folder, exist_ok=True)
     for name in SCRIPTS:
-        shutil.copy2(os.path.join(src, name), os.path.join(folder, name))
+        # the content only: a read-only install's mode would make the case unwritable (and undeletable on Windows)
+        shutil.copyfile(os.path.join(src, name), os.path.join(folder, name))
     if kind == "table":
         _write_table(folder, os.path.join(folder, "controllers.csv"))
         path = os.path.join(folder, "controllers.svsweep")
