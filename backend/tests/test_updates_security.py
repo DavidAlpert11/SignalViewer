@@ -84,6 +84,7 @@ def test_a_folder_file_that_latest_json_does_not_describe_is_not_offered(tmp_pat
 
 
 def test_a_folder_file_with_another_checksum_is_not_kept_or_run(tmp_path):
+    _fresh_updates_dir()
     data = zip_bytes(5)
     d = share(tmp_path, data=data)
     latest_beside(d, "1.60.0", data, sha="cd" * 32)       # same size, another file (a planted one)
