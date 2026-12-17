@@ -69,7 +69,7 @@ export function pairOpItems(a: string, b: string, plotId?: string): MenuItem[] {
   const tr = (k: Key, p?: Record<string, string | number>) => translate(st.lang, k, p);
   const na = signalName(st.runs, a, false), nb = signalName(st.runs, b, false);
   return [
-    { label: tr("ancLagItem"), title: tr("ancLagItemHint", { a: na, b: nb }), run: () => { delayAndCorrelation(a, b, plotId).catch(fail); } },
-    { label: tr("ancFrfItem", { a: na, b: nb }), title: tr("ancFrfItemHint"), run: () => frequencyResponse(a, b, plotId) },
+    { cmd: "sel-delay", label: tr("ancLagItem"), title: tr("ancLagItemHint", { a: na, b: nb }), run: () => { delayAndCorrelation(a, b, plotId).catch(fail); } },
+    { cmd: "sel-frf", label: tr("ancFrfItem", { a: na, b: nb }), title: tr("ancFrfItemHint"), run: () => frequencyResponse(a, b, plotId) },
   ];
 }

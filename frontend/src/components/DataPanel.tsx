@@ -31,6 +31,8 @@ import { createSignalItem } from "../createSignalMenu";
 import { deleteMadeSignals, renameMadeSignal } from "../derivedOps";
 import { fxMenuItems } from "../fxActions";
 import { gridNote, quickOpItems } from "../quickOps";
+import { clickable, flatSub } from "../menuRows";
+import { MENU_ROWS } from "../lineMenu";
 import { addToGroup, groupNames, groupTree, removeFromGroup, renameGroup, ungroup, type GroupNode } from "../userGroups";
 import type { MenuItem } from "../store";
 import { joinFiles, joinOffered, renameGroup as renameRecGroup, splitGroup } from "../recGroups";
@@ -143,63 +145,67 @@ export default function DataPanel() {
     const files = runs.filter((r) => r.format !== "derived" && r.format !== "group");
     // LY4: the recordings' order - who is A (also: drag the row's grip)
     const recs = listRecordings(runs).map((r) => r.id), at = recs.indexOf(run.id);
+    // DS2 (the audit's design (a)): the recording, what the app finds in it, its quality and work, Remove - at most 12
+    // rows, the time and the order in one submenu; every item a registry command
+    const span = (() => { const c = useApp.getState().cursor; return c.on && c.dual && c.t1 !== null && c.t2 !== null && c.t1 !== c.t2 ? c.t1 - c.t2 : null; })();
+    const timeOrder: MenuItem[] = [
+      // the offset, the time column and its unit - one place (the offset alone was a prompt here)
+      ...(run.timeAxis ? [{ cmd: "file-timeaxis", label: t("timeAxisMenu"), run: () => useApp.setState({ timeAxisFor: run.id }) }] : []),
+      ...(runs.filter((r) => r.format !== "derived").length > 1 ? [{ cmd: "syncalign", label: t("syncMenu") + "…", run: () => useApp.setState({ syncFor: run.id }) }] : []),
+      ...(span !== null ? [{ cmd: "file-sync-cursor", label: t("syncCursorMenu", { s: span.toFixed(3) }), run: () => { applySyncOffset(run.id, (run.timeOffset ?? 0) + span); } }] : []),
+      // LY4: the recordings' order - who is A (also: drag the row's grip)
+      ...(at >= 0 && recs.length > 1 ? [{ label: "", run: () => {}, sep: true }, { label: t("mnRecOrder"), run: () => {}, heading: true },
+        { cmd: "file-up", label: t("ly4RecUp"), run: () => { void moveRecording(run.id, at - 1); }, disabled: at === 0 },
+        { cmd: "file-down", label: t("ly4RecDown"), run: () => { void moveRecording(run.id, at + 1); }, disabled: at === recs.length - 1 }] : []),
+    ];
+    while (timeOrder[0]?.sep) timeOrder.shift();
     openMenu(e, [
-      { label: t("rename"), run: () => setRenaming(run.id) },
-      ...(at >= 0 && recs.length > 1 ? [
-        { label: t("ly4RecUp"), run: () => { void moveRecording(run.id, at - 1); }, disabled: at === 0 },
-        { label: t("ly4RecDown"), run: () => { void moveRecording(run.id, at + 1); }, disabled: at === recs.length - 1 }] : []),
-      // RG3: one recording of several files (a simulation written one file per part)
-      ...(run.format === "group" ? [{ label: t("rgSplit"), run: () => splitGroup(run.id) }]
-        : files.length >= 2 ? [{ label: t(inGroup ? "rgJoinAgain" : "rgJoinMenu") + "…", run: () => useApp.setState({ joinFor: run.id }) }] : []),
-      { label: t("fileTag") + "…", run: async () => {      // T46
+      { label: t("mnFileRec"), run: () => {}, heading: true },
+      { cmd: "file-rename", label: t("rename"), run: () => setRenaming(run.id) },
+      { cmd: "file-tag", label: t("fileTag") + "…", run: async () => {      // T46
         const v = await prompt(t("fileTag"), `${run.name} - ${t("fileTagLimit")}`, fileMark(runs, run.id)?.tag ?? run.tag ?? "");
         if (v !== null && v.trim()) { await api.patchRun(recordingOf(runs, run.id) ?? run.id, { tag: v.trim() }); refresh(); }
       } },
-      { label: t("fileDescription") + "…", run: async () => {
+      { cmd: "file-desc", label: t("fileDescription") + "…", run: async () => {
         const v = await prompt(t("fileDescription"), run.name, run.description ?? "", true);
         if (v !== null) { await api.patchRun(run.id, { description: v }); refresh(); }
       } },
-      // the offset, the time column and its unit - one place (the offset alone was a prompt here)
-      ...(run.timeAxis ? [{ label: t("timeAxisMenu"), run: () => useApp.setState({ timeAxisFor: run.id }) }] : []),
-      ...(runs.filter((r) => r.format !== "derived").length > 1 ? [{ label: t("syncMenu") + "…", run: () => useApp.setState({ syncFor: run.id }) }] : []),
-      ...((() => {
-        const c = useApp.getState().cursor;
-        return c.on && c.dual && c.t1 !== null && c.t2 !== null && c.t1 !== c.t2
-          ? [{ label: t("syncCursorMenu", { s: (c.t1 - c.t2).toFixed(3) }), run: () => { applySyncOffset(run.id, (run.timeOffset ?? 0) + (c.t1! - c.t2!)); } }]
-          : [];
-      })()),
+      ...(timeOrder.length ? [{ cmd: "file-timeorder", label: t("mnTimeOrder"), run: () => {}, items: timeOrder }] : []),
+      // RG3: one recording of several files (a simulation written one file per part)
+      ...(run.format === "group" ? [{ cmd: "file-split", label: t("rgSplit"), run: () => splitGroup(run.id) }]
+        : files.length >= 2 ? [{ cmd: "mrj-join", label: t(inGroup ? "rgJoinAgain" : "rgJoinMenu") + "…", run: () => useApp.setState({ joinFor: run.id }) }] : []),
       // AU1: what the app can do by itself with this file (the same finds as the panel's *Found in this file* line)
-      { label: t("fndMenu"), run: () => {}, items: (() => {
+      { cmd: "file-found", label: t("fndMenu"), run: () => {}, items: (() => {
         const fs = findIn(run, runs, onSomeMap);
-        return [...(fs.length ? fs.map((f) => ({ label: t(FIND_LABEL[f.id], { n: f.n }), run: () => { void runFind(f.id, run); } }))
-          : [{ label: t("fndNone"), run: () => {}, disabled: true }]),
+        return [...(fs.length ? fs.map((f) => ({ cmd: "file-found", label: t(FIND_LABEL[f.id], { n: f.n }), run: () => { void runFind(f.id, run); } }))
+          : [{ cmd: "file-found", label: t("fndNone"), run: () => {}, disabled: true }]),
           // MT4: what the app finds by itself, and a recording made that way to try it
-          { label: "", run: () => {}, sep: true }, { label: t("nmBuildLink"), run: () => useApp.setState({ namingOpen: true }) }];
+          { label: "", run: () => {}, sep: true }, { cmd: "naming", label: t("nmBuildLink"), run: () => useApp.setState({ namingOpen: true }) }];
       })() },
-      { label: "", run: () => {}, sep: true },
-      { label: t("dqMenu"), run: () => useApp.setState({ qualityFor: run.id }) },
-      { label: t("sameWorkMenu"), run: () => useApp.setState({ sameWorkFor: run.id }) },
-      clearFileItem(run.id),
-      { label: t("replaceFile"), run: async () => {
+      { label: t("mnQualityWork"), run: () => {}, heading: true },
+      { cmd: "file-quality", label: t("dqMenu"), run: () => useApp.setState({ qualityFor: run.id }) },
+      { cmd: "file-samework", label: t("sameWorkMenu"), run: () => useApp.setState({ sameWorkFor: run.id }) },
+      { ...clearFileItem(run.id), cmd: "file-clear" },
+      { cmd: "file-replace", label: t("replaceFile"), run: async () => {
         const path = await pickPath({ mode: "open", title: t("replaceFile"), exts: DATA_EXTS });
         if (!path) return;
         try { await api.replace(run.id, path); refresh(); } catch (err) { fail(err); }
       } },
       // (Reload: the ↻ next to the file, or F5 / the panel's ↻ for every file - T49 item 4)
       { label: "", run: () => {}, sep: true },
-      { label: t("remove"), run: () => { void closeRun(run.id); }, danger: true },     // LY4: says what went, Undo
+      { cmd: "file-remove", label: t("remove"), run: () => { void closeRun(run.id); }, danger: true },     // LY4: says what went, Undo
     ]);
   };
   // several selected signals, one into each plot of the tab (X beside X, Y beside Y...)
   const onePerPlotItem = (ids: string[], after?: () => void) => {
     const n = targetPlots(activeTab(useApp.getState().ws).plots).length;
-    return { label: t("onePerPlot", { n }), run: () => { actions.addSignalsOnePerPlot(ids); after?.(); }, disabled: n === 0 };
+    return { cmd: "sel-oneper", label: t("onePerPlot", { n }), run: () => { actions.addSignalsOnePerPlot(ids); after?.(); }, disabled: n === 0 };
   };
   const plotMenu = (e: React.MouseEvent, ids: string[]) => {
     const used = () => useApp.setState({ listSelUsed: true });
     openMenu(e, [
-      { label: t("selPlotMany", { n: ids.length }), run: () => { actions.addSignals(ids); used(); } },
-      { label: t("groupEachNewPlot"), run: () => { actions.addSignalsToNewPlots(ids); used(); } },
+      { cmd: "sel-plot", label: t("selPlotMany", { n: ids.length }), run: () => { actions.addSignals(ids); used(); } },
+      { cmd: "sel-newplots", label: t("groupEachNewPlot"), run: () => { actions.addSignalsToNewPlots(ids); used(); } },
       onePerPlotItem(ids, used),
     ]);
   };
@@ -211,17 +217,17 @@ export default function DataPanel() {
       if (v !== null) addToGroup(v, ids);
     };
     return [
-      { label: ids.length > 1 ? t("ugGroupN", { n: ids.length }) : t("ugAddTo"), run: () => {},
-        items: [{ label: t("ugNew") + "…", run: newGroup }, ...(names.length ? [{ label: "", run: () => {}, sep: true }] : []),
-          ...names.map((g) => ({ label: g, run: () => addToGroup(g, ids) }))] },
-      ...(inGroup ? [{ label: t("ugRemoveFrom", { g: inGroup }), run: () => removeFromGroup(inGroup, ids) }] : []),
+      { cmd: "sel-group", label: ids.length > 1 ? t("ugGroupN", { n: ids.length }) : t("ugAddTo"), run: () => {},
+        items: [{ cmd: "sel-group", label: t("ugNew") + "…", run: newGroup }, ...(names.length ? [{ label: "", run: () => {}, sep: true }] : []),
+          ...names.map((g) => ({ cmd: "sel-group", label: g, run: () => addToGroup(g, ids) })),
+          ...(inGroup ? [{ label: "", run: () => {}, sep: true }, { cmd: "sel-ungroup", label: t("ugRemoveFrom", { g: inGroup }), run: () => removeFromGroup(inGroup, ids) }] : [])] },
     ];
   };
   /* a made signal (Create signals): rename it here, not only there (how it is made and its delete: fxMenuItems, MR9) */
   const madeItems = (ids: string[]): MenuItem[] => {
     const made = ids.filter((id) => id.startsWith("derived/"));
     if (made.length !== 1) return [];
-    return [{ label: "", run: () => {}, sep: true }, { label: t("dsRename") + "…", run: () => { renameMadeSignal(made[0]); } }];
+    return [{ cmd: "sel-rename", label: t("dsRename") + "…", run: () => { renameMadeSignal(made[0]); } }];
   };
   const shortName = (id: string) => id.slice(id.indexOf("/") + 1);
   const sigMenu = (e: React.MouseEvent, sig: SignalInfo, inGroup?: string) => {
@@ -230,54 +236,64 @@ export default function DataPanel() {
       // right-click on one of several selected signals: the menu acts on all of them
       const originals = sel.filter((id) => !id.startsWith("derived/"));
       const used = () => useApp.setState({ listSelUsed: true });
-      return openMenu(e, [
-        ...quickOpItems(sel),                     // MR10: A − B, the mean... of the selected, first
-        { label: t("selPlotMany", { n: sel.length }), run: () => { actions.addSignals(sel); used(); } },
-        { label: t("groupEachNewPlot"), run: () => { actions.addSignalsToNewPlots(sel); used(); } },
-        onePerPlotItem(sel, used),
-        // TB6: the two pictures of the values themselves - their spread, and Z over X and Y (the names say which is which)
-        { label: t("selHistMany", { n: sel.length }), run: () => { actions.addSignalsToOneNewPlot(sel, "hist"); used(); } },
-        ...(sel.length === 3 ? [{ label: t("selContour3", { x: shortName(sel[0]), y: shortName(sel[1]), z: shortName(sel[2]) }),
-          run: () => { actions.addSignalsToOneNewPlot(sel, "contour"); used(); } }] : []),
-        { label: "", run: () => {}, sep: true },
-        { label: t("tfEditMany", { n: originals.length }), run: () => useApp.setState({ transformTargets: originals }), disabled: !originals.length },
-        ...fxMenuItems(sel),                      // MR9: the changes' steps, the made signals (fxActions.ts)
-        createSignalItem(sel),
-        // MSG1: byte columns, one message per row (byte_0..byte_N)
-        { label: t("sigDecodeMessages"), run: () => { useApp.setState({ panel: "messages", msgFocus: { ids: originals } }); used(); }, disabled: originals.length < 2 },
+      // DS2: the selection's quick operations first (as many as fit in 12 rows), then plot, change / create, group
+      const rest: MenuItem[] = [
+        { label: t("mnPlotHead"), run: () => {}, heading: true },
+        { cmd: "sel-plot", label: t("selPlotMany", { n: sel.length }), run: () => { actions.addSignals(sel); used(); } },
+        { cmd: "sel-plotmore", label: t("mnMorePlots"), run: () => {}, items: [
+          { cmd: "sel-newplots", label: t("groupEachNewPlot"), run: () => { actions.addSignalsToNewPlots(sel); used(); } },
+          onePerPlotItem(sel, used),
+          // TB6: the two pictures of the values themselves - their spread, and Z over X and Y (the names say which is which)
+          { cmd: "sel-hist", label: t("selHistMany", { n: sel.length }), run: () => { actions.addSignalsToOneNewPlot(sel, "hist"); used(); } },
+          ...(sel.length === 3 ? [{ cmd: "sel-contour", label: t("selContour3", { x: shortName(sel[0]), y: shortName(sel[1]), z: shortName(sel[2]) }),
+            run: () => { actions.addSignalsToOneNewPlot(sel, "contour"); used(); } }] : []),
+        ] },
+        { label: t("mnChange"), run: () => {}, heading: true },
+        { cmd: "sel-change", label: t("mnChangeCreate"), run: () => {}, items: [
+          { cmd: "sel-change", label: t("tfEditMany", { n: originals.length }), run: () => useApp.setState({ transformTargets: originals }), disabled: !originals.length },
+          ...flatSub(fxMenuItems(sel)),                      // MR9: the changes' steps, the made signals (fxActions.ts)
+          ...flatSub([{ ...createSignalItem(sel), cmd: "sel-create" }]),
+          // MSG1: byte columns, one message per row (byte_0..byte_N)
+          { cmd: "sel-decode", label: t("sigDecodeMessages"), run: () => { useApp.setState({ panel: "messages", msgFocus: { ids: originals } }); used(); }, disabled: originals.length < 2 },
+        ] },
         { label: "", run: () => {}, sep: true },
         ...groupItems(sel, inGroup),
         ...madeItems(sel),
         { label: "", run: () => {}, sep: true },
-        { label: t("clearSelection"), run: clearSel },
-      ]);
+        { cmd: "sel-clear", label: t("clearSelection"), run: clearSel },
+      ];
+      return openMenu(e, [...quickOpItems(sel, undefined, MENU_ROWS - clickable(rest).length), ...rest]);
     }
     return sigMenu1(e, sig, inGroup);
   };
   const sigMenu1 = (e: React.MouseEvent, sig: SignalInfo, inGroup?: string) => openMenu(e, [
+    { label: t("mnPlotHead"), run: () => {}, heading: true },
     ...(() => {
       const tb = activeTab(useApp.getState().ws); const p = tb.plots[tb.active];
       return p?.signals.some((s) => s.sig === sig.id)
-        ? [{ label: t("removeFromActivePlot"), run: () => actions.removeSignal(p.id, sig.id) }]
-        : [{ label: t("addSigToActivePlot"), run: () => actions.addSignalLinked(sig.id) }];
+        ? [{ cmd: "line-remove", label: t("removeFromActivePlot"), run: () => actions.removeSignal(p.id, sig.id) }]
+        : [{ cmd: "sel-plot", label: t("addSigToActivePlot"), run: () => actions.addSignalLinked(sig.id) }];
     })(),
-    { label: t("newPlot"), run: () => actions.addSignalToNewPlot(sig.id) },
-    { label: t("selHistOne"), run: () => actions.addSignalsToOneNewPlot([sig.id], "hist") },      // TB6
-    { label: t("anbSpectrumOne"), run: () => actions.addSignalsToOneNewPlot([sig.id], "fft") },  // ANB F8
-    { label: t("useAsX"), run: () => { const tb = activeTab(useApp.getState().ws); const p = tb.plots[tb.active]; if (p) actions.setAsX(p.id, sig.id); } },
+    { cmd: "sel-newplots", label: t("newPlot"), run: () => actions.addSignalToNewPlot(sig.id) },
+    { cmd: "sel-plotmore", label: t("mnMorePlots"), run: () => {}, items: [
+      { cmd: "sel-hist", label: t("selHistOne"), run: () => actions.addSignalsToOneNewPlot([sig.id], "hist") },      // TB6
+      { cmd: "sel-fft", label: t("anbSpectrumOne"), run: () => actions.addSignalsToOneNewPlot([sig.id], "fft") },  // ANB F8
+      { cmd: "sel-asx", label: t("useAsX"), run: () => { const tb = activeTab(useApp.getState().ws); const p = tb.plots[tb.active]; if (p) actions.setAsX(p.id, sig.id); } },
+    ] },
+    { label: t("mnCompareHead"), run: () => {}, heading: true },
     // L9: the same name but for one segment (nav1 / nav2, XKF1[0] / XKF1[1], truth / nav)
-    { label: t("simMenu"), run: () => useApp.setState({ similarDialog: { runId: sig.id.slice(0, sig.id.indexOf("/")), ids: [sig.id] } }) },
-    { label: "", run: () => {}, sep: true },
+    { cmd: "sel-similar", label: t("simMenu"), run: () => useApp.setState({ similarDialog: { runId: sig.id.slice(0, sig.id.indexOf("/")), ids: [sig.id] } }) },
+    { label: t("mnChange"), run: () => {}, heading: true },
     // T49 item 7: one way to change a signal itself (the same as Create signals > Change this signal)
-    ...(sig.id.startsWith("derived/") ? [] : [{ label: t("tfEdit"), run: () => useApp.setState({ transformTargets: [sig.id] }) }]),
+    ...(sig.id.startsWith("derived/") ? [] : [{ cmd: "sel-change", label: t("tfEdit"), run: () => useApp.setState({ transformTargets: [sig.id] }) }]),
     ...fxMenuItems([sig.id]),                     // MR9
-    createSignalItem(sig.id),
+    { ...createSignalItem(sig.id), cmd: "sel-create" },
     // MSG1: a byte stream (whole numbers 0..255): its messages found and plotted
-    ...(sig.labels || sig.discrete || sig.id.startsWith("derived/") ? [] : [{ label: t("sigDecodeMessages"), run: () => useApp.setState({ panel: "messages", msgFocus: { ids: [sig.id] } }) }]),
+    ...(sig.labels || sig.discrete || sig.id.startsWith("derived/") ? [] : [{ cmd: "sel-decode", label: t("sigDecodeMessages"), run: () => useApp.setState({ panel: "messages", msgFocus: { ids: [sig.id] } }) }]),
     // a state (texts, or a few values): a lane on the tab or on every tab without adding it to a plot first
-    ...(sig.labels || sig.discrete ? [{ label: "", run: () => {}, sep: true }, ...laneMenuForSignal(sig.id)] : []),
+    ...(sig.labels || sig.discrete ? [{ cmd: "sel-lane", label: t("mnLaneWhere"), run: () => {}, items: laneMenuForSignal(sig.id).map((x) => ({ ...x, cmd: "sel-lane" })) }] : []),
     // 26.A5: held or interpolated between samples - what was detected, and the user's correction
-    ...(() => { const it = readAsItem(sig); return it ? [it] : []; })(),
+    ...(() => { const it = readAsItem(sig); return it ? [{ ...it, cmd: "sel-readas", items: it.items?.map((x) => ({ ...x, cmd: "sel-readas" })) }] : []; })(),
     { label: "", run: () => {}, sep: true },
     ...groupItems([sig.id], inGroup),
     ...madeItems([sig.id]),
@@ -289,11 +305,11 @@ export default function DataPanel() {
     await refreshRecent();
     const items = recentToOpen(8);
     openMenu(at, [
-      ...(items.length ? items.map((x) => ({ label: x.exists ? `${x.name}  ·  ${x.folder}` : `${x.name}  ·  ${t("notFound")}`,
+      ...(items.length ? items.map((x) => ({ cmd: "quickopen", label: x.exists ? `${x.name}  ·  ${x.folder}` : `${x.name}  ·  ${t("notFound")}`,
         run: () => openPaths([x.path]), disabled: !x.exists }))
-        : [{ label: t("recentNone"), run: () => {}, disabled: true }]),
+        : [{ cmd: "quickopen", label: t("recentNone"), run: () => {}, disabled: true }]),
       { label: "", run: () => {}, sep: true },
-      { label: t("openFiles") + "…", run: () => useApp.setState({ browserOpen: true }) },
+      { cmd: "open", label: t("openFiles") + "…", run: () => useApp.setState({ browserOpen: true }) },
     ]);
   };
 
@@ -514,10 +530,10 @@ export default function DataPanel() {
   const joinSelMenu = (e: React.MouseEvent) => {
     const n = plainFiles.filter((r) => fileSel.includes(r.id)).length;
     openMenu(e, [
-      { label: t("mrjJoinSel"), run: () => { void joinFiles(fileSel); }, disabled: n < 2 },
-      { label: t("mrjSelN", { n }), run: () => {}, disabled: true },
+      { label: t("mrjSelN", { n }), run: () => {}, heading: true },
+      { cmd: "mrj-join", label: t("mrjJoinSel"), run: () => { void joinFiles(fileSel); }, disabled: n < 2 },
       { label: "", run: () => {}, sep: true },
-      { label: t("mrjClearSel"), run: () => useApp.setState({ fileSel: [] }) },
+      { cmd: "files-selclear", label: t("mrjClearSel"), run: () => useApp.setState({ fileSel: [] }) },
     ]);
   };
   const partsRow = (row: Extract<Row, { kind: "parts" }>) => {
@@ -667,23 +683,23 @@ export default function DataPanel() {
             addToGroup(n.path, sel.includes(id) ? sel : [id]);
           }}
           onContextMenu={(e) => openMenu(e, [
-            { label: t("groupAddAll"), run: () => actions.addSignals(n.all) },
-            { label: t("groupEachNewPlot"), run: () => actions.addSignalsToNewPlots(n.all) },
+            { cmd: "sel-plot", label: t("groupAddAll"), run: () => actions.addSignals(n.all) },
+            { cmd: "sel-newplots", label: t("groupEachNewPlot"), run: () => actions.addSignalsToNewPlots(n.all) },
             onePerPlotItem(n.all),
             { label: "", run: () => {}, sep: true },
-            { label: t(allSel ? "unselectGroup" : "selectGroup", { n: n.all.length }), run: () => toggleMany(n.all) },
-            { label: t("styleLines"), run: () => useApp.setState({ styleDialog: { name: n.label, sigs: n.all } }) },
-            { label: t("ugRename"), run: async () => {
+            { cmd: "grp-select", label: t(allSel ? "unselectGroup" : "selectGroup", { n: n.all.length }), run: () => toggleMany(n.all) },
+            { cmd: "sel-style", label: t("styleLines"), run: () => useApp.setState({ styleDialog: { name: n.label, sigs: n.all } }) },
+            { cmd: "grp-rename", label: t("ugRename"), run: async () => {
               const v = await prompt(t("ugRename"), t("ugNameLabel"), n.path);
               if (v !== null) renameGroup(n.path, v);
             } },
-            { label: t("ugNewInside"), run: async () => {
+            { cmd: "grp-new", label: t("ugNewInside"), run: async () => {
               const sel = useApp.getState().listSel;
               const v = await prompt(t("ugNew"), t("ugNameLabel"), `${n.path}/`);
               if (v !== null && sel.length) addToGroup(v, sel);
               else if (v !== null) useApp.getState().toast({ kind: "info", text: t("ugNeedSel") });
             } },
-            { label: t("ugUngroup"), run: () => ungroup(n.path), danger: true },
+            { cmd: "grp-ungroup", label: t("ugUngroup"), run: () => ungroup(n.path), danger: true },
           ])}>
           <Icon.Chevron className="chev" />
           {picked.length > 0 && (
@@ -707,14 +723,14 @@ export default function DataPanel() {
             else setGroupOpen({ ...groupOpen, [gk]: row.closed });
           }}
           onContextMenu={(e) => openMenu(e, [
-            { label: t("groupAddAll"), run: () => actions.addSignals(row.ids) },
-            { label: t("groupEachNewPlot"), run: () => actions.addSignalsToNewPlots(row.ids) },
+            { cmd: "sel-plot", label: t("groupAddAll"), run: () => actions.addSignals(row.ids) },
+            { cmd: "sel-newplots", label: t("groupEachNewPlot"), run: () => actions.addSignalsToNewPlots(row.ids) },
             onePerPlotItem(row.ids),
             { label: "", run: () => {}, sep: true },
-            { label: t(allSel ? "unselectGroup" : "selectGroup", { n: row.ids.length }), run: () => toggleMany(row.ids) },
-            { label: t("styleLines"), run: () => useApp.setState({ styleDialog: { name: String(row.label ?? row.key.split("|").pop()), sigs: row.ids } }) },
+            { cmd: "grp-select", label: t(allSel ? "unselectGroup" : "selectGroup", { n: row.ids.length }), run: () => toggleMany(row.ids) },
+            { cmd: "sel-style", label: t("styleLines"), run: () => useApp.setState({ styleDialog: { name: String(row.label ?? row.key.split("|").pop()), sigs: row.ids } }) },
             // L9: every leaf under the group that has partners (nav1.att -> roll / pitch / yaw of nav2, truth...)
-            { label: t("simMenu"), run: () => useApp.setState({ similarDialog: { runId: row.runId, ids: row.ids } }) },
+            { cmd: "sel-similar", label: t("simMenu"), run: () => useApp.setState({ similarDialog: { runId: row.runId, ids: row.ids } }) },
           ])}>
           <Icon.Chevron className="chev" />
           {picked.length > 0 && (
@@ -785,7 +801,7 @@ export default function DataPanel() {
           onMouseDown={(e) => { if (e.button === 0 && e.shiftKey) { e.preventDefault(); skipChange.current = true; shiftPress(s.id); } }}
           onMouseEnter={(e) => { if (dragging.current && e.buttons & 1) rangeTo(s.id); }}
           onChange={() => { if (skipChange.current) { skipChange.current = false; return; } togglePick(s.id); }}
-          aria-label={s.name} onClick={(e) => e.stopPropagation()} />
+          aria-label={s.name} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => sigMenu(e, s, row.ugroup)} />
         {button}
       </div>
     );
@@ -931,6 +947,9 @@ export default function DataPanel() {
               <button className="btn primary pick-more" aria-label={t("plotSelectedMore")} title={t("plotSelectedMore")}
                 onClick={(e) => plotMenu(e, picked)} disabled={picked.length < 2}>▾</button>
             </span>
+            {/* DS2: the selection's operations (A − B, mean...) - the same items as the right-click of a selected row */}
+            {picked.length > 1 && <button className="btn outline pick-ops" aria-haspopup="menu" title={t("selOpsHint")}
+              onClick={(e) => openMenu(e, quickOpItems(picked).filter((x, i, a) => !(x.sep && i === a.length - 1)))}>{t("selOps")} ▾</button>}
             <button className="btn outline" disabled={!picked.some((id) => !id.startsWith("derived/"))}
               onClick={() => useApp.setState({ transformTargets: picked.filter((id) => !id.startsWith("derived/")) })} title={t("resultEditHint")}>{t("editSelected")}</button>
             <button className="btn outline" onClick={() => useApp.setState({ analysisSeed: picked, panel: "analysis" })} title={t("resultNewHint")}>{t("newFromSelected")}</button>

@@ -2,7 +2,7 @@
    the plot's ⋯ menu and its right-click menu (the same lines). It was a bar of its own in the plot's head. */
 import { api } from "./api";
 import { actions, activeTab, onTimeAxis, rangeKey, useApp, type MenuItem, type Range } from "./store";
-import { translate } from "./i18n";
+import { fmtNum, translate } from "./i18n";
 import { openWhatChanged } from "./investigation";
 import { listRecordings } from "./recordings";
 
@@ -19,7 +19,7 @@ function cursorSpan(): { a: number; b: number } | null {
 /** "Find similar": a condition from the span. Of the signals on this tab's time plots, the one most unusual inside
  *  the span (the server reads each one's usual level before it) - not just this plot's first line, which is often
  *  not what the user marked. Without an answer: the plot's own guess (spanFallback). */
-async function findSimilar(plotId: string): Promise<void> {
+export async function findSimilar(plotId: string): Promise<void> {
   const span = cursorSpan();
   if (!span) return;
   const tb = activeTab(useApp.getState().ws);
@@ -61,8 +61,9 @@ function stepNumbers(plotId: string, sig: string) {
   useApp.setState({ selected: { plotId, sig }, multi: [], inspectorOpen: true, stepInfoFor: sig });
 }
 
-/** The span's lines, first in a time plot's menus (none without a span). */
-export function spanMenuItems(plotId: string): MenuItem[] {
+/** ANB F8 / F9: what the app already has, over the span (FFT and histogram read the span between the cursors
+ *  themselves) - *Analyse the span ▸* of the menus, and the registry's span-* commands. */
+export function spanAnalyseItems(plotId: string): MenuItem[] {
   const span = cursorSpan();
   if (!span) return [];
   const lang = useApp.getState().lang;
@@ -70,17 +71,32 @@ export function spanMenuItems(plotId: string): MenuItem[] {
   const { lines, two, one } = plotLines(plotId);
   const recs = listRecordings(useApp.getState().runs).length;
   return [
-    { label: `✎ ${tr("selNote")}`, run: () => actions.addNoteAtCursor() },
-    { label: `⌕ ${tr("selFindSimilar")}`, run: () => { void findSimilar(plotId); } },
-    { label: `? ${tr("selWhatChanged")}`, run: () => openWhatChanged(span) },
-    // ANB F8: what the app already has, over the span (FFT and histogram read the span between the cursors themselves)
-    { label: tr("anbSpanFft"), run: () => actions.addSignalsToOneNewPlot(lines, "fft"), disabled: !lines.length },
-    { label: tr("anbSpanHist"), run: () => actions.addSignalsToOneNewPlot(lines, "hist"), disabled: !lines.length },
-    { label: tr("anbSpanXy"), run: () => { if (two) actions.addSignalsToOneNewPlot(two, "xy"); }, disabled: !two },
-    { label: tr("anbSpanStep"), run: () => { if (one) stepNumbers(plotId, one); }, disabled: !one },
-    { label: tr("anbSpanZoom"), run: () => zoomToSpan(span.a, span.b) },
+    { cmd: "span-fft", label: tr("anbSpanFft"), run: () => actions.addSignalsToOneNewPlot(lines, "fft"), disabled: !lines.length },
+    { cmd: "span-hist", label: tr("anbSpanHist"), run: () => actions.addSignalsToOneNewPlot(lines, "hist"), disabled: !lines.length },
+    { cmd: "span-xy", label: tr("anbSpanXy"), run: () => { if (two) actions.addSignalsToOneNewPlot(two, "xy"); }, disabled: !two, why: two ? undefined : tr("mnSpanXyWhy") },
+    { cmd: "span-step", label: tr("anbSpanStep"), run: () => { if (one) stepNumbers(plotId, one); }, disabled: !one },
+    { label: "", run: () => {}, sep: true },
+    { cmd: "span-zoom", label: tr("anbSpanZoom"), run: () => zoomToSpan(span.a, span.b) },
     // ANB F9: Compare over the same span of every recording
-    ...(recs >= 2 ? [{ label: tr("anbSpanCompare"), run: () => useApp.setState({ panel: "compare", compareOverSpan: true }) }] : []),
+    { cmd: "span-compare", label: tr("anbSpanCompare"), run: () => useApp.setState({ panel: "compare", compareOverSpan: true }), disabled: recs < 2,
+      why: recs < 2 ? tr("need_tworec") : undefined },
+  ];
+}
+
+/** The span's lines, first in a time plot's menus - under a title with the span; without a span one greyed row says how
+ *  to get one (DS2: a greyed item teaches). */
+export function spanMenuItems(plotId: string): MenuItem[] {
+  const span = cursorSpan();
+  const lang = useApp.getState().lang;
+  const tr = (k: Parameters<typeof translate>[1], p?: Record<string, string | number>) => translate(lang, k, p);
+  if (!span) return [{ cmd: "dual", label: tr("mnSpanTeach"), why: tr("mnSpanTeachWhy"), disabled: true, run: () => {} }, { label: "", run: () => {}, sep: true }];
+  const n = (v: number) => fmtNum(v, lang, 4);
+  return [
+    { label: tr("mnSpanHead", { a: n(span.a), b: n(span.b) }), run: () => {}, heading: true },
+    { cmd: "span-note", label: `✎ ${tr("selNote")}`, run: () => actions.addNoteAtCursor() },
+    { cmd: "span-similar", label: `⌕ ${tr("selFindSimilar")}`, run: () => { void findSimilar(plotId); } },
+    { cmd: "span-changed", label: `? ${tr("selWhatChanged")}`, run: () => openWhatChanged(span) },
+    { cmd: "span-more", label: tr("mnSpanMore"), run: () => {}, items: spanAnalyseItems(plotId) },
     { label: "", run: () => {}, sep: true },
   ];
 }

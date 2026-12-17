@@ -219,14 +219,14 @@ function RecordingsTools() {
     openMenu(pos, [
       { label: `${t("openFiles")}…`, keys: "Ctrl+O", run: () => useApp.setState({ browserOpen: true }) },
       { label: `${t("openSession")}…`, keys: "Ctrl+Shift+O", run: () => { void openSession(); } },
-      ...(useApp.getState().lastWork ? [{ label: t("lastWorkMenu"), run: () => { void openLastWork(); } }] : []),
+      ...(useApp.getState().lastWork ? [{ cmd: "lastwork", label: t("lastWorkMenu"), run: () => { void openLastWork(); } }] : []),
       { label: t("recentFiles"), run: () => {}, disabled: !recent.length,
         items: recent.map((x) => ({ label: x.exists ? `${x.name}  ·  ${x.folder}` : `${x.name}  ·  ${t("notFound")}`,
           run: () => { void openPaths([x.path]); }, disabled: !x.exists })) },
       SEP,
-      { label: t("saveSession"), keys: "Ctrl+S", run: saveSession },
+      { cmd: "savesession", label: t("saveSession"), keys: "Ctrl+S", run: saveSession },
       // E1: a part of a recording as a new file - a file action, beside Save
-      { label: t("xrMenu"), disabled: !hasRuns, run: () => useApp.setState({ exportRecOpen: true }) },
+      { cmd: "exportrec", label: t("xrMenu"), disabled: !hasRuns, run: () => useApp.setState({ exportRecOpen: true }) },
       SEP,
       // T12 / LINK1: a MAVLink or byte link recorded to a file that opens and is followed live. UR7: the ONE place of the
       // live settings (Ctrl+K reaches it too; the Live button only starts / stops, the MAVLink pill shows its link)
@@ -336,8 +336,8 @@ export function PlotTabs() {
   // U9 (owner, 2026-11-07): one menu for views - a new one, from a template, and the tabs templates
   // left out (U1's "+N more", a section per template)
   const viewsMenu = (e: React.MouseEvent) => openMenu(at(e, 280), [
-    { label: t("addTab"), run: actions.addTab },
-    { label: t("tplMenuOpen"), run: () => openTemplates() },
+    { cmd: "tab", label: t("addTab"), run: actions.addTab },
+    { cmd: "templates", label: t("tplMenuOpen"), run: () => openTemplates() },
     ...more.flatMap((m) => [{ label: "", run: () => {}, sep: true }, ...moreItems(m, true)]),
   ]);
   const moreN = more.reduce((a, m) => a + m.tabs.length, 0);
@@ -366,16 +366,16 @@ export function PlotTabs() {
                 const id = e.dataTransfer.getData("application/x-sv-tab"); if (id) actions.moveTab(id, i);
               }}
               onContextMenu={(e) => openMenu(e, [
-                { label: t("renameTab"), run: () => setEditing(tab.id) },
-                { label: t("duplicateTab"), run: () => actions.duplicateTab(tab.id) },
+                { cmd: "tab-rename", label: t("renameTab"), run: () => setEditing(tab.id) },
+                { cmd: "duptab", label: t("duplicateTab"), run: () => actions.duplicateTab(tab.id) },
                 { label: t("saveTemplate") + "…", run: () => { actions.switchTab(tab.id); useApp.setState({ templatesOpen: true, templatesNew: "tab" }); } },
                 { label: t("cfSendTab"), run: () => { void sendToConfluence(tab); } },   // CP4
                 { label: t("clipTab"), run: () => { void copyForConfluence(tab); } },   // CP1
-                { label: t("rdAddToReport"), run: () => addToReport(tab) },   // RE1
+                { cmd: "rdtab", label: t("rdAddToReport"), run: () => addToReport(tab) },   // RE1
                 // LY4: every line of one recording in this tab as the same signal of another
                 ...(() => { const it = insteadItem(tab.plots); return it ? [{ label: "", run: () => {}, sep: true }, it] : []; })(),
                 { label: "", run: () => {}, sep: true },
-                { label: t("closeTab"), run: () => actions.closeTab(tab.id) },
+                { cmd: "closetab", label: t("closeTab"), run: () => actions.closeTab(tab.id) },
                 { label: t("closeOthers"), run: () => actions.closeOtherTabs(tab.id), disabled: ws.tabs.length < 2 },
               ])}
               className={`tab${tab.id === ws.activeTab ? " active" : ""}${plotDrag ? " plot-drop-ok" : ""}`}
