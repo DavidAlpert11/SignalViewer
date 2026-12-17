@@ -6,18 +6,21 @@ import { actions, activeTab, colorLines, fileLabel, newPlotSignal, rangeKey, sig
 import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { record } from "../investigation";
-import { translate, type Lang, type TKey } from "../i18n";
-import { addTextToReport, metaOf } from "../reportDoc";
+import { translate, type Lang } from "../i18n";
 import { analysisTargets, apart, homeFile, inTarget, recordingOf, signalInRecording, signalInTarget, targetName, targetShort, type Target } from "../recordings";
 import { askJoin, joinCandidates, type JoinSet } from "../recGroups";
 import TargetSelect from "./TargetSelect";
 import { targetOf } from "../parted";
-import { caseAnswered, topOf } from "../cases";
-import { stableKey, type WcSettings } from "../investigationKinds";
+import { caseAnswered, reportItems } from "../cases";
+import { openMenu } from "./Overlays";
+import { stableKey, wcSignalIds, wcSnapshot, type WcSettings } from "../investigationKinds";
 import { CaseNotice } from "./CaseList";
 import WcModes from "./WcModes";
 import { usePlace } from "../shell/PanelFrame";
 import { showPlotsBeside } from "./rail";
+
+/** signals' names (a tab's ids -> the names a case keeps) */
+const namesOf = (ids: string[]) => [...new Set(ids.map((id) => id.slice(id.indexOf("/") + 1)))];
 
 /** The state signals of a recording (texts, or a few whole values) - what *from a state's start* can count from. */
 function stateSignals(run: RunInfo | undefined): string[] {
@@ -121,6 +124,8 @@ export default function WhatChanged() {
     // IV6: a case's own recording / file when it is opened again (the event's file still marked in the list)
     const asked = init ? targetOf(targets, init.rec)?.id : undefined;
     const done = (id: string | null, ev: string | null) => { if (gone) return; setRecId(asked ?? id); setEventRec(id); setEventId(ev); };
+    // IV7b: ... with the event it was asked with - the same question, whatever the tab shows now
+    if (asked) { done(init?.ev ? homeFile(runs, init.ev) ?? asked : asked, init?.ev ?? null); return; }
     if (!tabSigs.length) { done(first, null); return; }
     api.suggestCondition(span.a, span.b, tabSigs)
       .then((s) => done((s.id && homeFile(runs, s.id)) || first, s.id ?? null))
@@ -139,10 +144,15 @@ export default function WhatChanged() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [members, runs.length]);
 
+  // IV7b: a case of the tab's signals opened again reads the signals it NAMED then (by name), not what the tab shows
+  // now - else "differs from the snapshot" would compare two questions; the ones gone are said
+  const pinned = useMemo(() => (init?.scope === "tab" && init.signals && rec ? wcSignalIds(runs, rec.runIds, init.signals) : null),
+    [init, runs, rec?.runIds.join("|")]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const tabIds = pinned ? pinned.ids : recSigs;
   const stampOf = () => `${span.a}|${span.b}|${scope}|${rec?.runIds.join("|") ?? ""}|${eventId ?? ""}`;
   const request = (): [string[], string[], string | null] | null => {
     if (!rec) return null;
-    const sigs = scope === "tab" ? recSigs : scope === "all" ? derivedOf : [];
+    const sigs = scope === "tab" ? tabIds : scope === "all" ? derivedOf : [];
     // the event's own signal when it is of what is looked at - named as it names it: a file's signal as the joined
     // recording names it, a joined recording's link as its file (else the server picks the most unusual)
     const ev = !eventId ? null : sigs.includes(eventId) ? eventId : signalInTarget(runs, rec, eventId);
@@ -162,11 +172,8 @@ export default function WhatChanged() {
         setOpenC((r.clusters ?? []).slice(0, 1).map((c) => c.first));     // the likeliest cluster open
         const top = r.items.filter((x) => x.status === "changed").slice(0, 4).map((x) => `${x.name} (${(x.rel! >= 0 ? "+" : "") + x.rel!.toFixed(2)} s)`);
         // IV6: the answer's snapshot - its case is found / made below (with the settings as they are then)
-        const moved = r.items.filter((x) => x.status === "changed" && !x.skip);
         journalText.current = translate(useApp.getState().lang, "jChanged", { a: span.a.toPrecision(6), b: span.b.toPrecision(6), list: top.join(", ") || "–" });
-        setSnap({ stamp, s: { at: Date.now(), n: moved.length,
-          top: topOf(moved.filter((x) => x.t !== undefined && !x.isEvent).map((x) => ({ name: x.name, t: x.t!, ...(x.rate ? { u: 1 / x.rate } : {}) }))),
-          ...(scope === "tab" ? { signals: [...new Set(q[0].map((id) => id.slice(id.indexOf("/") + 1)))] } : {}) } });
+        setSnap({ stamp, s: wcSnapshot(r.items, scope === "tab" ? namesOf(q[0]) : undefined) });
       })
       .catch((e) => { if (!gone) setErr(String((e as Error).message)); });
     return () => { gone = true; };
@@ -187,7 +194,9 @@ export default function WhatChanged() {
   useEffect(() => () => useApp.setState({ changeMarks: null }), []);      // the dashed lines go with the section
   // IV6: the answer is a case (cases.ts: a new question makes one, the same question compares with its snapshot); the
   // settings as they are now - choosing *Compare with* afterwards is the same answer's question, refined
-  const settings: WcSettings | null = rec ? { a: span.a, b: span.b, rec: rec.runIds, scope,
+  const asked = request();
+  const settings: WcSettings | null = rec && asked ? { a: span.a, b: span.b, rec: rec.runIds, scope,
+    ...(scope === "tab" ? { signals: pinned ? init!.signals! : namesOf(asked[0]) } : {}), ...(asked[2] ? { ev: asked[2] } : {}),
     ...(cmpRec ? { cmp: cmpRec.runIds, align, ...(align === "state" ? { state: stateName } : {}) } : {}) } : null;
   const settingsKey = settings ? stableKey(settings) : "";
   useEffect(() => {
@@ -197,6 +206,7 @@ export default function WhatChanged() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap, settingsKey]);
 
+  const caseOpen = useApp((s) => s.caseOpen);
   const close = () => useApp.setState({ whatChanged: null, changeMarks: null });
   const place = usePlace();
   // review C5: four groups that do not overlap and add up to every signal asked about - what tells nothing (constant, a
@@ -334,9 +344,10 @@ export default function WhatChanged() {
       )}
       <select className="wc-scope" value={scope} onChange={(e) => setScope(e.target.value as "file" | "tab" | "all")} aria-label={t("wcScope")}>
         {rec && <option value="file">{t(rec.of ? "mrwScopeFile" : "mrwScopeRec", { n: nRec })}</option>}
-        <option value="tab">{t(rec?.of ? "mrwScopeTabFile" : "mrwScopeTab", { n: recSigs.length })}</option>
+        <option value="tab">{t(rec?.of ? "mrwScopeTabFile" : "mrwScopeTab", { n: tabIds.length })}</option>
         <option value="all">{t(rec?.of ? "mrwScopeAllFile" : "mrwScopeAll", { n: nRec + derivedOf.length })}</option>
       </select>
+      {scope === "tab" && pinned?.missing.length ? <p className="hint warn wc-gone">{t("csSignalsGone", { list: pinned.missing.map((n) => `\u2068${n}\u2069`).join(", ") })}</p> : null}
       {rec && targets.some((r) => apart(r, rec)) && (
         <div className="wc-cmp-row">
           <TargetSelect className="wc-cmp" targets={targets.filter((r) => apart(r, rec))} value={cmpRec?.id ?? ""} label={t("mrwCompare")}
@@ -476,30 +487,14 @@ export default function WhatChanged() {
             <button className="btn primary sm wc-stack" disabled={!shown.length} onClick={() => stacked()}>
               {picked.length ? t("wcStackPicked", { n: picked.length }) : t("wcStackTop")}</button>
             <button className="btn outline sm wc-lag" disabled={picked.length !== 2} onClick={runLag}>{t("wcLag")}</button>
-            {/* RP (1.58): the answer as it stands (the rows shown, in their order) into the report */}
-            <button className="btn outline sm wc-report" disabled={!shown.length} onClick={() => addTextToReport(changedText(runs, shown, changed.length, span, rec))}>{t("rdAddResult")}</button>
+            {/* IV7b: the answer is a case - into the report as it is now, or computed again each time (cases.ts) */}
+            <button className="btn outline sm wc-report" disabled={!caseOpen} onClick={(e) => { if (caseOpen) openMenu(e, reportItems(caseOpen)); }}>{t("rdAddResult")} ▾</button>
           </div>
           {lag && <LagBox r={lag} names={[signalName(runs, lag.a), signalName(runs, lag.b)]} onAlign={showAligned} />}
         </>
       )}
     </section>
   );
-}
-
-/** RP (1.58): What changed?'s answer as a piece of the report, in the report's language - the span and recording, the
- *  sentence of its verdict card, and the signals shown (at most 20, in the list's order) with their first change. */
-function changedText(runs: RunInfo[], shown: FirstChange[], n: number, span: { a: number; b: number }, rec?: Target): string {
-  const st = useApp.getState();
-  const L = metaOf(st.ws, st.lang).lang;
-  const tr = ((k: TKey, p?: Record<string, string | number>) => translate(L, k, p)) as ReturnType<typeof useT>;
-  const { timed, label } = onsetLabels(runs, shown);
-  const rel = (v: number) => (v - span.a >= 0 ? "+" : "") + fmtNum(v - span.a, L, 3);
-  const head = `**${tr("wcTitle")}** - ${tr("wcSpanShort", { a: fmtNum(span.a, L, 6), b: fmtNum(span.b, L, 6) })}${rec ? ` · ${targetName(rec)}` : ""}`;
-  const rows = timed.slice(0, 20).map((x) => `| ${label(x).replace(/\|/g, "/")} | ${rel(x.t!)} | ${tr(x.up ? "wcUp" : "wcDown")} | ${x.score === undefined ? "—" : Math.round(x.score * 100)} |`);
-  const cols = [tr("rdColSignal"), tr("rdWcFirst"), tr("rdWcDir"), tr("rdWcScore")];
-  const more = timed.length > rows.length ? `\n\n*${tr("rdWcMore", { n: timed.length - rows.length })}*` : "";
-  return [head, onsetSummary(tr, L, runs, shown, span, n) ?? "", rows.length ? `| ${cols.join(" | ")} |\n|${cols.map(() => "---").join("|")}|\n${rows.join("\n")}${more}` : ""]
-    .filter(Boolean).join("\n\n");
 }
 
 /** MR7: the compared recording's answer for one row - its own column (↑ 18× · +0.2 s / no change / not there). */

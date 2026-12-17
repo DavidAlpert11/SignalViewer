@@ -799,6 +799,12 @@ export const api = {
   /** REV-S2: My conditions - a library in the app's folder, by signal name; a file to give a colleague */
   myConditions: () => call<{ conditions: SavedCondition[]; path: string }>("/api/conditions/mine"),
   putMyConditions: (conditions: SavedCondition[]) => call<{ conditions: SavedCondition[] }>("/api/conditions/mine", { conditions }, "PUT"),
+  exportInvestigations: (path: string, templates: import("./investigationKinds").CaseTemplate[]) =>
+    call<{ path: string; templates: number }>("/api/investigations/export", { path, templates }),
+  importInvestigations: (path: string) => call<{ templates: import("./investigationKinds").CaseTemplate[] }>("/api/investigations/import", { path }),
+  /** IV7b: a case frozen into the report - its part built once now: the Markdown and its pictures as assets */
+  reportFreeze: (ref: string, runs: string[], lang: string) =>
+    call<{ markdown: string; assets: Record<string, import("./store").ReportAsset> }>("/api/report/freeze", { ref, runs, lang }),
   /** IV6: My investigations - cases' settings without their data (investigationKinds.ts), in the app's folder */
   myInvestigations: () => call<{ templates: import("./investigationKinds").CaseTemplate[]; path: string }>("/api/investigations/mine"),
   putMyInvestigations: (templates: import("./investigationKinds").CaseTemplate[]) =>

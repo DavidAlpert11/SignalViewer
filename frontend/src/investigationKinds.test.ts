@@ -1,8 +1,9 @@
 // IV6: one registry of investigation kinds - each gives its settings, its identity, its view, its place on the plots,
 // its report part and its template; a kind added here gets the case, saving, the list and the report by itself.
 import { beforeEach, describe, expect, it } from "vitest";
-import type { RunInfo } from "./api";
-import { divergenceKind, kindOf, kinds, registerKind, stableKey, whatChangedKind, type CaseKind } from "./investigationKinds";
+import type { DivergenceResult, FirstChange, RunInfo } from "./api";
+import { divergenceKind, kindOf, kinds, registerKind, stableKey, wcSignalIds, wcSnapshot, whatChangedKind, type CaseKind } from "./investigationKinds";
+import { partedSnapshot } from "./parted";
 import { caseAnswered, caseRef, templateOf } from "./cases";
 import { useApp, type Case } from "./store";
 import { reset, run } from "./test/fixtures";
@@ -28,6 +29,7 @@ describe("the registry", () => {
       open: (s, id) => { opened = { s, id }; }, place: () => null,
       reportRef: (s, _c, rs) => `toy ${rs.find((r) => r.id === s.run[0])?.name}`,
       template: (s) => ({ k: s.k }), needs: () => 1, apply: (tpl, picks) => ({ run: picks[0], k: Number(tpl.k) }),
+      roles: (s) => [s.run], run: async (s) => ({ at: 2, n: 1, top: [{ name: "x", t: s.k }] }),
     };
     registerKind(toy);
     expect(kindOf("toy")).toBe(toy);
@@ -105,5 +107,47 @@ describe("Where they parted", () => {
     expect(divergenceKind.place({ ...base, range: "event", event: 7 }, caseOf("divergence", {}))).toEqual({ t1: 7, t2: null });
     expect(divergenceKind.place(base, caseOf("divergence", {}))).toEqual({ t1: 3, t2: null });
     expect(divergenceKind.place(base, caseOf("divergence", {}, { snapshot: undefined }))).toBeNull();
+  });
+});
+
+describe("IV7b: the report part by tag, the call, What changed's named signals", () => {
+  const tagged = [run("a", ["x", "y"], { tag: "A" }), run("b", ["x", "y"], { name: "run b.csv", tag: "B" })] as RunInfo[];
+  const base = { a: ["a"], b: ["b"], align: "start" as const, range: "whole" as const, scope: "all" as const, floor: 0 };
+
+  it("by tag, the same text runs on any new pair; a run with no tag keeps its name", () => {
+    expect(divergenceKind.reportRef(base, caseOf("divergence", base), tagged, "tag")).toBe("parted A B");
+    const s = { a: 2, b: 8, rec: ["b"], scope: "file" as const, cmp: ["a"] };
+    expect(whatChangedKind.reportRef(s, caseOf("whatChanged", s), tagged, "tag")).toBe("changed B | from 2, to 8, compare A");
+    expect(divergenceKind.reportRef(base, caseOf("divergence", base), runs, "tag")).toBe('parted a.csv "run b.csv"');
+    expect(divergenceKind.roles(base)).toEqual([["a"], ["b"]]);
+    expect(whatChangedKind.roles(s)).toEqual([["b"], ["a"]]);
+  });
+
+  it("What changed of the tab's signals writes the signals it named (its settings), else its snapshot's", () => {
+    const s = { a: 2, b: 8, rec: ["a"], scope: "tab" as const, signals: ["y"] };
+    expect(whatChangedKind.reportRef(s, caseOf("whatChanged", s, { snapshot: { ...snap, signals: ["x"] } }), runs)).toBe("changed a.csv | from 2, to 8, signals y");
+  });
+
+  it("wcSignalIds: the names in what is looked at, and the ones it has no more", () => {
+    expect(wcSignalIds(runs, ["a"], ["y", "gone", "x"])).toEqual({ ids: ["a/y", "a/x"], missing: ["gone"] });
+  });
+
+  it("wcSnapshot: every signal that changed counted, the first ten by time with a sample period as uncertainty", () => {
+    const it = (name: string, t: number, extra = {}) => ({ id: `a/${name}`, name, status: "changed", t, rate: 10, ...extra }) as unknown as FirstChange;
+    const s = wcSnapshot([it("late", 5), it("early", 1), it("skipped", 0, { skip: "constant" }), it("ev", 0.5, { isEvent: true }),
+      { id: "a/s", name: "s", status: "same" } as unknown as FirstChange], ["late", "early"]);
+    expect(s.n).toBe(3);
+    expect(s.top).toEqual([{ name: "early", t: 1, u: 0.1 }, { name: "late", t: 5, u: 0.1 }]);
+    expect(s.signals).toEqual(["late", "early"]);
+  });
+
+  it("partedSnapshot keeps the brief account's lines and where to look first", () => {
+    const sum = { at: 1, range: { kind: "whole" as const, t0: 0, t1: 10 }, ranked: [{ name: "x", t: 3, tUncertainty: 0 }], nRanked: 1, nSame: 0, nAlready: 0, inputs: [] };
+    const r = { story: [{ t: 3, kind: "parted", signals: ["x"], brief: true }, { t: 4, kind: "jump", signals: ["y"], brief: true, tUncertainty: 0.1 },
+      { t: 5, kind: "outside", signals: ["z"], brief: false }], lookFirst: { parted: { t: 3 } } } as unknown as DivergenceResult;
+    const s = partedSnapshot(sum, base, [], r);
+    expect(s.events).toEqual([{ kind: "parted", t: 3, signals: ["x"] }, { kind: "jump", t: 4, signals: ["y"], u: 0.1 }]);
+    expect((s.detail as { lookFirst: unknown }).lookFirst).toEqual({ parted: { t: 3 } });
+    expect(partedSnapshot(sum, base, []).events).toBeUndefined();          // an answer with no account: none kept
   });
 });

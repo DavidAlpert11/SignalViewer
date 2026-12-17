@@ -247,6 +247,13 @@ The same analyses as the app's *What changed?* and *Where they parted*, and as `
 `examples/param_change/param_change_report.md`). Earlier is a candidate, not a cause: where two runs parted shows how a
 change spread, not what caused it - both parts say so.
 
+**An investigation case into the report.** Every *What changed?* and *Where they parted* asked in the app is kept as a
+case (Investigate ▸ Cases); its ⋯ ▸ *Add to the report* puts it in with its name as the heading, its status and your
+conclusion (the notes too when *Notes into the report too* is ticked), and its part either **as it is now** (frozen: the
+part built once, its picture kept in the session, with when and from which files - for a closed investigation) or
+**computed again each time** (live: the part's `[[ ]]`). A live case names its recordings by tag (`[[parted A B]]`) when
+they are the first ones open, so the same text runs on any new pair; else by file name (the other way is the third row).
+
 | Write | Gives |
 |---|---|
 | `[[parted]]` | the first two open recordings: A the first, B the second (the difference is A − B). **What differs in the inputs** (every constant of a signal both runs have whose values differ - often the parameter that was changed), the signals only one run has; **the ranking**, earliest first: when each signal parted (B's time; *about ... ±* where the noise makes it uncertain), its largest A − B and when, A above or below B where it parted, its threshold and what set it (the noise, the precision its values are written with, or your `ignore`), and which earlier signal it follows (*the same shape, about N s behind* - a lag between the shapes, not the time between the two partings - or the order only); ties share a letter; **the heat map** - one row per ranked signal in the same order, colour = \|A − B\| against its threshold on a log scale (grey under it, warm from it up), the largest in each column of every sample, the parting marked with its uncertainty; then what was *already different at the span's start*, *the same*, and *left out* with the reason |

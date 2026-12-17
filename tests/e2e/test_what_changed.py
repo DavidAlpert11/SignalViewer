@@ -432,15 +432,19 @@ def test_two_files_of_one_flight_are_offered_to_join_then_one_ranking(pg):
 
 
 def test_rp158_the_answer_goes_into_the_report(pg):
-    """RP (1.58): What changed?'s answer - its span, its verdict sentence and the rows shown with their first change -
-    into the report as a piece of text (it had no way there)."""
+    """RP (1.58): What changed?'s answer into the report (it had no way there). IV7b: the answer is a case - its *Add
+    to report* goes in as it is now (frozen: the [[changed]] part built once) or computed again each time (live)."""
     _around_first_error(pg)
     first = pg.locator(".wc-row .wc-name").first.inner_text().strip()
+    pg.wait_for_function("(window.__sv.state().ws.cases || []).length === 1", timeout=30000)
     pg.locator(".wc-report").click()
-    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('**What changed?** - 38.46 – 39.24 s')")
+    pg.locator(".menu.ctx button", has_text="As it is now (frozen)").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('Frozen on')", timeout=60000)
     text = S(pg, "s.ws.report.doc.text")
-    assert "signals changed. The first:" in text and "| Signal | First change (s from the span's start) |" in text
-    assert f"| {first} | " in text
+    assert "## What changed in" in text and "38.46" in text and first in text
+    pg.locator(".wc-report").click()
+    pg.locator(".menu.ctx button", has_text="Computed again each time (live)").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('| from 38.46, to 39.24]]')")
 
 
 def _why(pg):

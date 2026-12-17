@@ -44,3 +44,16 @@ def test_my_investigations_keep_one_per_name_and_kind_with_settings_as_they_are(
     assert kept == [{"name": "Kt change", "kind": "whatChanged", "settings": {"a": 2, "b": 8, "scope": "file"}},
                     {"name": "Kt change", "kind": "divergence", "settings": {"align": "auto", "range": "whole"}}]
     assert c.get("/api/investigations/mine").json()["templates"] == kept
+
+
+def test_my_investigations_go_to_a_file_and_come_back(tmp_path):
+    """IV7b: exported and imported as My conditions are (one mechanism: the same two helpers)."""
+    c = TestClient(app)
+    mine = [{"name": "Kt change", "kind": "divergence", "settings": {"align": "start"}}]
+    r = c.post("/api/investigations/export", json={"path": str(tmp_path / "team"), "templates": mine}).json()
+    assert r["path"].endswith("team.json") and r["templates"] == 1
+    assert c.post("/api/investigations/import", json={"path": r["path"]}).json()["templates"] == mine
+    assert c.post("/api/investigations/export", json={"path": str(tmp_path / "x"), "templates": []}).status_code == 400
+    (tmp_path / "cond.json").write_text('{"kind": "signalviewer.conditions", "conditions": []}', encoding="utf-8")
+    bad = c.post("/api/investigations/import", json={"path": str(tmp_path / "cond.json")})
+    assert bad.status_code == 400 and "not an investigations file" in bad.json()["detail"]

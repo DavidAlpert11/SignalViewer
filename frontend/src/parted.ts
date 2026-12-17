@@ -121,10 +121,15 @@ export function partedSummary(r: DivergenceResult): DivergenceSummary {
 }
 
 /** IV6: a case's snapshot of an answer - the first signals and their times with their uncertainty, the summary kept
- *  whole (`detail`), the names a scope looked at. */
-export function partedSnapshot(sum: DivergenceSummary, s: DivergenceSettings, names: string[]): CaseSnapshot {
-  return { at: sum.at, n: sum.nRanked, top: sum.ranked.map((x) => ({ name: x.name, t: x.t, ...(x.tUncertainty ? { u: x.tUncertainty } : {}) })),
-    ...(s.scope !== "all" ? { signals: names } : {}), detail: sum };
+ *  whole (`detail`), the names a scope looked at. IV7b: with the answer, its brief account (IV9's `story` lines that are
+ *  `brief`: kind, time, signals) as `events`, and `lookFirst` in the detail. */
+export function partedSnapshot(sum: DivergenceSummary, s: DivergenceSettings, names: string[], r?: DivergenceResult): CaseSnapshot {
+  const x = r as unknown as { story?: { t: number; kind: string; signals?: string[]; brief?: boolean; tUncertainty?: number }[]; lookFirst?: unknown } | undefined;
+  const events = (x?.story ?? []).filter((e) => e.brief)
+    .map((e) => ({ kind: e.kind, t: e.t, signals: e.signals ?? [], ...(e.tUncertainty ? { u: e.tUncertainty } : {}) }));
+  return { at: sum.at, n: sum.nRanked, top: sum.ranked.map((y) => ({ name: y.name, t: y.t, ...(y.tUncertainty ? { u: y.tUncertainty } : {}) })),
+    ...(s.scope !== "all" ? { signals: names } : {}), ...(events.length ? { events } : {}),
+    detail: x?.lookFirst ? { ...sum, lookFirst: x.lookFirst } : sum };
 }
 
 /** What differs in the inputs: the constants that differ between the runs - the answer's `inputs` (every common

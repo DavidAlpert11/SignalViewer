@@ -826,6 +826,7 @@ def put_my_conditions(req: ConditionsBody):
 # app's folder as My conditions are, to run the same question on new runs. One per name and kind; the settings are the
 # kind's own (kept as they are: a newer version's fields too).
 MY_INVESTIGATIONS = "my_investigations.json"
+INVESTIGATIONS_KIND = "signalviewer.investigations"
 
 
 def _clean_templates(items) -> List[dict]:
@@ -856,42 +857,71 @@ def put_my_investigations(req: TemplatesBody):
     from app import prefs
     out = _clean_templates(req.templates)
     with prefs._lock:
-        prefs._write(MY_INVESTIGATIONS, {"kind": "signalviewer.investigations", "version": 1, "templates": out})
+        prefs._write(MY_INVESTIGATIONS, {"kind": INVESTIGATIONS_KIND, "version": 1, "templates": out})
     return {"templates": out}
 
 
-@router.post("/api/conditions/export")
-def export_conditions(req: ConditionsFile):
-    """conditions as one file a colleague can be given (Add from a file… reads it)"""
+def _library_export(path: str, kind: str, key: str, items: List[dict], what: str) -> Dict[str, object]:
+    """A library (My conditions, My investigations) as one file a colleague can be given (its Import reads it)."""
     import json
     from svcore.atomic import atomic_open
-    path = os.path.abspath(os.path.expanduser(req.path or ""))
+    path = os.path.abspath(os.path.expanduser(path or ""))
     if not path.lower().endswith(".json"):
         path += ".json"
     if not os.path.isdir(os.path.dirname(path)):
         fail(400, f"Folder not found: {os.path.dirname(path)}")
-    out = _clean_conditions(req.conditions)
-    if not out:
-        fail(400, "Nothing to export: no condition with a name and a text (a condition made of others is not kept - it names them).")
+    if not items:
+        fail(400, what)
     with atomic_open(path, "w", "utf-8", "\n") as f:
-        json.dump({"kind": CONDITIONS_KIND, "version": 1, "conditions": out}, f, ensure_ascii=False, indent=1)
-    return {"path": path, "conditions": len(out)}
+        json.dump({"kind": kind, "version": 1, key: items}, f, ensure_ascii=False, indent=1)
+    return {"path": path, key: len(items)}
 
 
-@router.post("/api/conditions/import")
-def import_conditions(req: ConditionsFile):
+def _library_import(path: str, kind: str, key: str, what: str) -> list:
+    """A library file's items (raw: the caller cleans them); 404 / 400 with the reason."""
     import json
-    path = os.path.expanduser(req.path or "")
+    path = os.path.expanduser(path or "")
     if not os.path.isfile(path):
-        fail(404, f"File not found: {req.path}")
+        fail(404, f"File not found: {path}")
     try:
         with open(path, encoding="utf-8-sig") as f:
             d = json.load(f)
     except (OSError, ValueError) as e:
         fail(400, f"Could not read {os.path.basename(path)}: {e}.")
-    if not isinstance(d, dict) or d.get("kind") != CONDITIONS_KIND:
-        fail(400, f"{os.path.basename(path)} is not a conditions file (made by Conditions ▸ Export my conditions…).")
-    return {"conditions": _clean_conditions(d.get("conditions"))}
+    if not isinstance(d, dict) or d.get("kind") != kind:
+        fail(400, f"{os.path.basename(path)} is not {what}.")
+    return d.get(key) or []
+
+
+@router.post("/api/conditions/export")
+def export_conditions(req: ConditionsFile):
+    """conditions as one file a colleague can be given (Add from a file… reads it)"""
+    return _library_export(req.path, CONDITIONS_KIND, "conditions", _clean_conditions(req.conditions),
+                           "Nothing to export: no condition with a name and a text (a condition made of others is not kept - it names them).")
+
+
+@router.post("/api/conditions/import")
+def import_conditions(req: ConditionsFile):
+    return {"conditions": _clean_conditions(_library_import(req.path, CONDITIONS_KIND, "conditions",
+                                                            "a conditions file (made by Conditions ▸ Export my conditions…)"))}
+
+
+class TemplatesFile(BaseModel):
+    path: str
+    templates: List[dict] = []
+
+
+@router.post("/api/investigations/export")
+def export_investigations(req: TemplatesFile):
+    """IV7b: My investigations as one file a colleague can be given (My investigations ▸ Add from a file… reads it)"""
+    return _library_export(req.path, INVESTIGATIONS_KIND, "templates", _clean_templates(req.templates),
+                           "Nothing to export: My investigations is empty.")
+
+
+@router.post("/api/investigations/import")
+def import_investigations(req: TemplatesFile):
+    return {"templates": _clean_templates(_library_import(req.path, INVESTIGATIONS_KIND, "templates",
+                                                          "an investigations file (made by My investigations ▸ Export…)"))}
 
 
 @router.post("/api/conditions/eval")

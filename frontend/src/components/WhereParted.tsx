@@ -111,7 +111,7 @@ export default function WhereParted() {
       const cur = useApp.getState().parted;
       if (cur) useApp.setState({ parted: { ...cur, summary: sum } });
       // IV6: the answer is a case (a new question makes one; the same one compares with its snapshot)
-      const caseId = caseAnswered("divergence", s, partedSnapshot(sum, s, names)) ?? undefined;
+      const caseId = caseAnswered("divergence", s, partedSnapshot(sum, s, names, r)) ?? undefined;
       // the journal, as What changed writes it (once per answer that says something new)
       const L = useApp.getState().lang;
       const text = translate(L, "jParted", { a: A ? targetShort(A) : "A", b: B ? targetShort(B) : "B", from: fmtNum(r.range.t0, L, 6), to: fmtNum(r.range.t1, L, 6),

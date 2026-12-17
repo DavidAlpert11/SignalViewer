@@ -696,3 +696,12 @@
 .cs-notice.differs { padding: var(--sp-2); }
 .jr-case { font-size: var(--fs-xs); margin-inline-start: var(--sp-1); }
 .cs-notice-name { margin: 0; font-size: var(--fs-s); color: var(--muted); }
+.cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1_5); margin: 0 0 var(--sp-1_5); }
+.cs-filter button { font-size: var(--fs-xs); }
+.cs-checking { font-size: var(--fs-s); color: var(--muted); }
+.cs-mark { font-size: var(--fs-xs); margin-inline-start: 28px; }
+.cs-mark.differs, .cs-mark.failed { color: var(--warn); font-weight: 600; }
+.cs-mark.same { color: var(--ok); }
+.cs-mark.gone { color: var(--muted); }
+.cs-notes-rep { font-size: var(--fs-xs); display: flex; align-items: center; gap: var(--sp-1); }
+.cs-diffbox { padding: var(--sp-2); }

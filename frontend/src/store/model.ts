@@ -236,11 +236,15 @@ export type CaseStatus = "open" | "explained" | "unknown";
 export interface CaseFile { id: string; name: string }
 /** the first signals of an answer and their times (s, on the analysis's clock), with how uncertain each time is */
 export interface CaseTop { name: string; t: number; u?: number }
+export interface CaseEvent { kind: string; t: number; signals: string[]; u?: number }
 export interface CaseSnapshot { at: number; top: CaseTop[];
   /** how many signals changed / parted in all */
   n: number;
   /** the signals the answer looked at when its scope named them (the plots' signals; absent: every signal) */
   signals?: string[];
+  /** IV7b: the answer's account in order, when its kind tells one (a divergence's brief story): each line's kind, time
+   *  and signals */
+  events?: CaseEvent[];
   /** the kind's own summary of the answer, kept as it was (DivergenceSummary...) */
   detail?: unknown }
 export interface Case { id: string;
@@ -253,7 +257,9 @@ export interface Case { id: string;
   snapshot?: CaseSnapshot;
   notes?: string; conclusion?: string;
   /** absent: open */
-  status?: CaseStatus }
+  status?: CaseStatus;
+  /** IV7b: the notes go into the report with the case (absent: not - they are working notes; the conclusion goes) */
+  notesInReport?: boolean }
 /** U1: the rest of a template's tabs - its id, the files its slots were given, the tab names left. */
 export interface MoreTabs { tpl: string; name: string; builtin?: boolean; bind: Record<string, string>; tabs: string[];
   /** MR8: the recordings the template was opened on (whichRecordings.ts) - the rest opens on them too. Absent: `bind` alone. */

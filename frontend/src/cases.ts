@@ -12,11 +12,13 @@
      step, nothing unsaved. Its answer is compared with the snapshot (`snapshotDiff`), and the difference is shown;
      *Keep this answer* replaces the snapshot (one Undo step) - the snapshot never changes by itself. */
 import { api, type RunInfo } from "./api";
-import { translate, type TKey } from "./i18n";
-import { kindOf, type CaseKind, type CaseTemplate } from "./investigationKinds";
+import { translate, type Lang, type TKey } from "./i18n";
+import { kindOf, type CaseKind, type CaseTemplate, type RefBy } from "./investigationKinds";
+import { appendToDoc, metaOf } from "./reportDoc";
 import { listRecordings } from "./recordings";
 import { askRecordings } from "./whichRecordings";
-import { actions, uid, useApp, type Case, type CaseFile, type CaseSnapshot, type CaseTop, type MenuItem } from "./store";
+import { libraryFileItems } from "./myConditions";
+import { actions, uid, useApp, type ReportAsset, type Case, type CaseFile, type CaseEvent, type CaseSnapshot, type MenuItem } from "./store";
 import { showPlotsBeside } from "./components/rail";
 
 /* ------------------------------------------------------------------ what differs from the snapshot */
@@ -32,9 +34,14 @@ export interface CaseDiff {
   gone: string[]; added: string[];
   /** how many changed / parted in all, when that differs */
   n?: { was: number; now: number };
+  /** IV7b: the account (`events`): its first event (not a parting) is another one, or at another time beyond the
+   *  uncertainty; the sequence of its kinds changed */
+  event?: { was: CaseEvent | null; now: CaseEvent | null };
+  kinds?: { was: string[]; now: string[] };
 }
-/** A case's answer of this showing: what came back and how it differs from the snapshot (null: the same). */
-export interface CaseCheck { now: CaseSnapshot; diff: CaseDiff | null }
+/** A case's answer of this showing: what came back and how it differs from the snapshot (null: the same); `error`: it
+ *  could not run (Check every case again). */
+export interface CaseCheck { now: CaseSnapshot; diff: CaseDiff | null; error?: string }
 
 /** how many of the first signals are compared: a short list's tail swaps with the next one on a hair */
 export const DIFF_TOP = 5;
@@ -66,11 +73,20 @@ export function snapshotDiff(was: CaseSnapshot, now: CaseSnapshot): CaseDiff | n
     if (before && after) { d.order = [p.name, q.name]; break outer; }
   }
   if (was.n !== now.n) d.n = { was: was.n, now: now.n };
-  return d.first || d.order || d.moved.length || d.gone.length || d.added.length || d.n ? d : null;
+  // the account, when both answers told one (a snapshot made before it is not compared with it); kinds by name, so a
+  // kind this version does not know is compared too
+  if (was.events && now.events) {
+    const first = (xs: CaseEvent[]) => xs.find((e) => e.kind !== "parted") ?? null;
+    const a = first(was.events), b = first(now.events);
+    const sameSigs = (p: string[], q: string[]) => p.length === q.length && p.every((x) => q.includes(x));
+    if (!!a !== !!b || (a && b && (a.kind !== b.kind || !sameSigs(a.signals, b.signals) || Math.abs(a.t - b.t) > tol(a.t, a.u, b.u)))) d.event = { was: a, now: b };
+    const seq = (xs: CaseEvent[]) => xs.map((e) => e.kind).filter((k, i, all) => i === 0 || all[i - 1] !== k);
+    const ka = seq(was.events), kb = seq(now.events);
+    if (ka.join("|") !== kb.join("|")) d.kinds = { was: ka, now: kb };
+  }
+  return d.first || d.order || d.moved.length || d.gone.length || d.added.length || d.n || d.event || d.kinds ? d : null;
 }
 
-/** The first signals of an answer, earliest first (the snapshot's list). */
-export const topOf = (xs: CaseTop[], n = 10): CaseTop[] => [...xs].sort((p, q) => p.t - q.t).slice(0, n);
 
 /* ------------------------------------------------------------------ the files a case read */
 /** the files named by run ids, with their names as they are open now */
@@ -121,16 +137,16 @@ export function caseAnswered(kindId: string, settings: object, snap: CaseSnapsho
 }
 
 /* ------------------------------------------------------------------ the user's actions on a case */
-const caseById = (id: string) => (useApp.getState().ws.cases ?? []).find((c) => c.id === id);
+export const caseById = (id: string) => (useApp.getState().ws.cases ?? []).find((c) => c.id === id);
 /** a user's change to the case: one Undo step; it is no longer fresh (the next question makes a case of its own) */
-export function editCase(id: string, patch: Partial<Pick<Case, "name" | "notes" | "conclusion" | "status" | "snapshot">>) {
+export function editCase(id: string, patch: Partial<Pick<Case, "name" | "notes" | "conclusion" | "status" | "snapshot" | "notesInReport">>) {
   const st = useApp.getState();
   if (!caseById(id)) return;
   st.commit((ws) => {
     ws.cases = (ws.cases ?? []).map((c) => {
       if (c.id !== id) return c;
       const n = { ...c, ...patch };
-      for (const k of ["notes", "conclusion", "status"] as const) if (!n[k] || (k === "status" && n[k] === "open")) delete n[k];
+      for (const k of ["notes", "conclusion", "status", "notesInReport"] as const) if (!n[k] || (k === "status" && n[k] === "open")) delete n[k];
       return n;
     });
     return ws;
@@ -175,11 +191,115 @@ export function showCaseInPlots(id: string) {
   actions.showSpan(p.t1, p.t2 ?? p.t1);
 }
 
-/** The report part of a case: the text written between [[ ]] (IV7b puts it into the report). */
-export function caseRef(c: Case, runs: RunInfo[]): string | null {
+/** The report part of a case: the text written between [[ ]] - its recordings by tag or by name (absent: refBy). */
+export function caseRef(c: Case, runs: RunInfo[], by?: RefBy): string | null {
   const kind = kindOf(c.kind);
-  return kind ? kind.reportRef(kind.settings(c.settings), c, runs) : null;
+  return kind ? kind.reportRef(kind.settings(c.settings), c, runs, by ?? refBy(c, runs)) : null;
 }
+
+/** How a live case names its recordings by default: by TAG when the recordings it reads are, in order, the first ones
+ *  open (A, B...) and each has a tag - the same report text then runs on any new pair from the command line; else by
+ *  file name (it reads those very files). */
+export function refBy(c: Case, runs: RunInfo[]): RefBy {
+  const kind = kindOf(c.kind);
+  if (!kind) return "name";
+  const roles = kind.roles(kind.settings(c.settings)), recs = listRecordings(runs);
+  const same = (p: string[], q: string[]) => p.length === q.length && p.every((x, i) => x === q[i]);
+  return roles.length <= recs.length && roles.every((ids, i) => !!recs[i].tag && same(ids, recs[i].runIds)) ? "tag" : "name";
+}
+
+/* ------------------------------------------------------------------ IV7b: a case into the report */
+/** The case in the report's words: its name as the heading, its status, how it is there (frozen: when and on which
+ *  files; live: made again each time), the conclusion (and the notes when ticked), then the part (`body`). */
+export function caseReportText(c: Case, lang: Lang, form: "live" | "frozen", body: string): string {
+  const tr = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
+  const when = new Date().toLocaleString(lang === "he" ? "he-IL" : "en-US", { dateStyle: "medium", timeStyle: "short" });
+  const how = form === "frozen" ? tr("csRFrozen", { date: when, files: c.files.map((f) => f.name).join(", ") }) : tr("csRLive");
+  return [`## ${c.name}`, `*${tr("csStatus")}: ${tr(`cs_${c.status ?? "open"}` as TKey)}* · ${how}`,
+    ...(c.conclusion?.trim() ? [`**${tr("csConclusion")}:** ${c.conclusion.trim()}`] : []),
+    ...(c.notesInReport && c.notes?.trim() ? [`**${tr("csNotes")}:** ${c.notes.trim()}`] : []),
+    body.trim()].join("\n\n") + "\n";
+}
+
+/** *Add to the report*: the case as it is now (frozen: its part built once, its picture kept in the session - for a
+ *  closed investigation) or computed again each time the report is built (live: the part's marker - for a report made
+ *  again on new runs). One Undo step. `by`: how a live part names its recordings (absent: refBy). */
+export async function addCaseToReport(id: string, form: "live" | "frozen", by?: RefBy) {
+  const st = useApp.getState();
+  const c = caseById(id), kind = c && kindOf(c.kind);
+  if (!c || !kind) return;
+  const L = metaOf(st.ws, st.lang).lang;
+  let body: string, assets: Record<string, ReportAsset> = {};
+  if (form === "live") body = `[[${caseRef(c, st.runs, by)}]]`;
+  else {
+    const missing = missingFiles(c, st.runs);
+    if (missing.length) { say("csMissing", { files: missing.map((f) => f.name).join(", ") }, "error"); return; }
+    try {
+      const r = await api.reportFreeze(caseRef(c, st.runs, "name")!, st.runs.filter((x) => x.format !== "derived").map((x) => x.id), L);
+      body = r.markdown; assets = r.assets;
+    } catch (e) { useApp.getState().toast({ kind: "error", text: e instanceof Error ? e.message : String(e) }); return; }
+  }
+  const text = caseReportText(c, L, form, body);
+  const now = useApp.getState();
+  now.commit((w) => {
+    appendToDoc(w, now.lang, text);
+    if (Object.keys(assets).length) w.report = { ...w.report!, assets: { ...(w.report!.assets ?? {}), ...assets } };
+    return w;
+  });
+  now.toast({ kind: "info", text: translate(now.lang, "rdAddedText"), action: { label: translate(now.lang, "report"), run: () => actions.openReport() } });
+}
+
+/** The case's *Add to the report ▸* rows: as it is now, computed again each time, and computed again naming the
+ *  recordings the other way (by tag when the default is by name, and the reverse). */
+export function reportItems(id: string): MenuItem[] {
+  const st = useApp.getState();
+  const c = caseById(id);
+  if (!c) return [];
+  const tr = (k: TKey, p?: Record<string, string | number>) => translate(st.lang, k, p);
+  const by = refBy(c, st.runs), other: RefBy = by === "tag" ? "name" : "tag";
+  const kind = kindOf(c.kind);
+  const tags = kind ? kind.roles(kind.settings(c.settings)).map((ids) => st.runs.find((r) => r.id === ids[0])?.tag).filter(Boolean) : [];
+  const missing = missingFiles(c, st.runs).length > 0;
+  return [
+    { label: tr("csRepFrozen"), run: () => { void addCaseToReport(id, "frozen"); }, disabled: missing, ...(missing ? { why: tr("csRepFrozenWhy") } : {}) },
+    { label: tr("csRepLive"), title: caseRef(c, st.runs, by) ?? "", run: () => { void addCaseToReport(id, "live", by); } },
+    ...(other === "name" || tags.length ? [{ label: tr(other === "tag" ? "csRepLiveTags" : "csRepLiveNames", { tags: tags.join(", ") }),
+      title: caseRef(c, st.runs, other) ?? "", run: () => { void addCaseToReport(id, "live", other); } }] : []),
+  ];
+}
+
+/* ------------------------------------------------------------------ IV7b: check every case again */
+let checking: { cancelled: boolean } | null = null;
+/** *Check every case again* (new runs came): each case whose files are open is run again (its kind's call, not its
+ *  view) and marked the same / differs (the notice's words on its row); writes nothing - no Undo step, nothing unsaved.
+ *  One at a time, with progress; cancelCheck stops it. */
+export async function checkAllCases() {
+  if (checking) return;
+  const run = (checking = { cancelled: false });
+  const all = (useApp.getState().ws.cases ?? []).filter((c) => kindOf(c.kind) && !missingFiles(c, useApp.getState().runs).length);
+  useApp.setState({ caseChecking: { done: 0, total: all.length } });
+  let same = 0, differ = 0, failed = 0;
+  try {
+    for (const c of all) {
+      if (run.cancelled) break;
+      const kind = kindOf(c.kind)!, st = useApp.getState();
+      let check: CaseCheck;
+      try {
+        const now = await kind.run(kind.settings(c.settings), { runs: st.runs, ws: st.ws });
+        check = { now, diff: c.snapshot ? snapshotDiff(c.snapshot, now) : null };
+        if (check.diff) differ++; else same++;
+      } catch (e) { check = { now: c.snapshot ?? { at: Date.now(), top: [], n: 0 }, diff: null, error: e instanceof Error ? e.message : String(e) }; failed++; }
+      useApp.setState({ caseDiff: { ...useApp.getState().caseDiff, [c.id]: check },
+        caseChecking: { done: (useApp.getState().caseChecking?.done ?? 0) + 1, total: all.length } });
+    }
+  } finally {
+    checking = null;
+    useApp.setState({ caseChecking: null });
+  }
+  const gone = (useApp.getState().ws.cases ?? []).length - all.length;
+  say(run.cancelled ? "csCheckStopped" : "csChecked", { same, differ, failed, gone });
+}
+export function cancelCheck() { if (checking) checking.cancelled = true; }
 
 /* ------------------------------------------------------------------ templates: the settings without the data */
 /** A case as a template (My investigations). */
@@ -232,7 +352,14 @@ export async function templatesMenu(): Promise<MenuItem[]> {
   let mine: CaseTemplate[] = [];
   try { mine = (await api.myInvestigations()).templates; } catch { /* an unreadable library: offered empty */ }
   const known = mine.filter((t) => kindOf(t.kind));
-  if (!known.length) return [{ label: tr("csTplEmpty"), run: () => {}, disabled: true }];
+  const files = libraryFileItems({ importLabel: tr("csTplImport"), exportLabel: tr("csTplExport"), defaultName: "investigations.json", empty: !mine.length,
+    load: async (path) => {
+      const got = (await api.importInvestigations(path)).templates;
+      await api.putMyInvestigations([...mine.filter((h) => !got.some((g) => g.name === h.name && g.kind === h.kind)), ...got]);
+      say("csTplImported", { n: got.length });
+    },
+    save: async (path) => { const r = await api.exportInvestigations(path, mine); return tr("csTplExported", { n: r.templates, path: r.path }); } });
+  if (!known.length) return [{ label: tr("csTplEmpty"), run: () => {}, disabled: true }, { label: "", run: () => {}, sep: true }, ...files];
   const remove = async (t: CaseTemplate) => {
     try { await api.putMyInvestigations(mine.filter((x) => x !== t)); say("csTplRemoved", { name: t.name }); }
     catch (e) { useApp.getState().toast({ kind: "error", text: e instanceof Error ? e.message : String(e) }); }
@@ -242,6 +369,8 @@ export async function templatesMenu(): Promise<MenuItem[]> {
     ...known.map((t) => ({ label: `${t.name}  ·  ${tr(kindOf(t.kind)!.label)}`, run: () => { void runTemplate(t); } })),
     { label: "", run: () => {}, sep: true },
     { label: tr("csTplRemove"), run: () => {}, items: known.map((t) => ({ label: t.name, run: () => { void remove(t); } })) },
+    { label: "", run: () => {}, sep: true },
+    ...files,
   ];
 }
 

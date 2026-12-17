@@ -26,7 +26,7 @@ import { errorsOf, twoLines } from "./errors";
 import { findSimilar } from "./spanActions";
 import { openWhatChanged } from "./investigation";
 import { openWhereTheyParted } from "./compareRuns";
-import { showCases } from "./cases";
+import { checkAllCases, showCases } from "./cases";
 import { createSignalItem } from "./createSignalMenu";
 import { selectionOps } from "./pairs";
 import { clearFileItem } from "./clearing";
@@ -242,6 +242,7 @@ export const COMMANDS: Command[] = [
   // IV6: the cases (the Investigate panel's list) and My investigations (the cases kept as templates)
   { id: "cases", labelKey: "cmd_cases", group: "investigate", icon: "Search", run: () => showCases() },
   { id: "case-templates", labelKey: "cmd_case-templates", group: "investigate", icon: "Search", run: () => showCases(true) },
+  { id: "cases-check", labelKey: "cmd_cases-check", group: "investigate", icon: "Search", run: () => { showCases(); void checkAllCases(); } },
   { id: "analysis", labelKey: "analysis", group: "analysis", icon: "Analysis", run: set({ panel: "analysis" }) },
   // W5 (MR5): several state rows at once (the list's selection, else the strip's picker)
   { id: "mrs-overview", labelKey: "mrsCmdOverview", group: "ovTitle", icon: "Plus", run: () => stripCommand("overview") },

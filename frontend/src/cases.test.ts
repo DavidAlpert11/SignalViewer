@@ -1,8 +1,9 @@
 // IV6: investigation cases - made once per question, shaped in place while fresh, never written by a re-ask (no Undo
 // step, nothing unsaved), compared with their snapshot beyond the times' uncertainty.
-import { beforeEach, describe, expect, it } from "vitest";
-import type { RunInfo } from "./api";
-import { caseAnswered, deleteCase, editCase, keepAnswer, missingFiles, snapshotDiff, topOf } from "./cases";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api, type RunInfo } from "./api";
+import { addCaseToReport, caseAnswered, caseRef, caseReportText, checkAllCases, deleteCase, editCase, keepAnswer, missingFiles, refBy, snapshotDiff } from "./cases";
+import { topOf } from "./investigationKinds";
 import { useApp, type CaseSnapshot } from "./store";
 import { reset, run } from "./test/fixtures";
 
@@ -120,5 +121,77 @@ describe("the user's changes", () => {
     const c = st().ws.cases!.find((x) => x.id === id)!;
     expect(missingFiles(c, runs)).toEqual([]);
     expect(missingFiles(c, [run("a", ["x"]), run("b", ["x"], { name: "other.csv" })] as RunInfo[])).toEqual([{ id: "b", name: "b.csv" }]);
+  });
+});
+
+describe("IV7b: the account compared, a case into the report, every case checked again", () => {
+  const E = (kind: string, t: number, signals: string[], u?: number) => ({ kind, t, signals, ...(u ? { u } : {}) });
+  it("the first event and the sequence of kinds (unknown kinds by name); an older snapshot with no account is not compared", () => {
+    const was = { ...S([["x", 3]]), events: [E("parted", 3, ["x"]), E("jump", 4, ["y"], 0.1), E("cascade", 6, ["y", "z"])] };
+    expect(snapshotDiff(was, { ...was })).toBeNull();
+    expect(snapshotDiff(was, { ...was, events: [E("parted", 3, ["x"]), E("jump", 4.05, ["y"]), E("cascade", 6, ["y", "z"])] })).toBeNull();
+    const d = snapshotDiff(was, { ...was, events: [E("parted", 3, ["x"]), E("newKind", 3.5, ["w"]), E("jump", 4, ["y"]), E("cascade", 6, ["y"])] })!;
+    expect(d.event).toEqual({ was: E("jump", 4, ["y"], 0.1), now: E("newKind", 3.5, ["w"]) });
+    expect(d.kinds).toEqual({ was: ["parted", "jump", "cascade"], now: ["parted", "newKind", "jump", "cascade"] });
+    expect(snapshotDiff(S([["x", 3]]), was)).toBeNull();
+  });
+
+  it("refBy: tags when the case reads the first recordings in order, each tagged; else names", () => {
+    reset([run("a", ["x"], { tag: "A" }), run("b", ["x"], { tag: "B" }), run("c", ["x"], { tag: "C" })] as RunInfo[]);
+    const id = caseAnswered("divergence", pv(), S([["x", 3]]))!;
+    const c = () => st().ws.cases!.find((x) => x.id === id)!;
+    expect(refBy(c(), st().runs)).toBe("tag");
+    expect(caseRef(c(), st().runs)).toBe("parted A B");
+    editCase(id, { notes: "n" });
+    const id2 = caseAnswered("divergence", pv(["c"]), S([["x", 3]]))!;
+    expect(refBy(st().ws.cases!.find((x) => x.id === id2)!, st().runs)).toBe("name");
+    expect(caseRef(st().ws.cases!.find((x) => x.id === id2)!, st().runs)).toBe("parted a.csv c.csv");
+  });
+
+  it("the report's text: the name as heading, status, how it is there, the conclusion, the notes only when ticked", () => {
+    const id = caseAnswered("divergence", pv(), S([["x", 3]]))!;
+    editCase(id, { status: "explained", conclusion: "kt", notes: "working" });
+    const c = st().ws.cases![0];
+    const live = caseReportText(c, "en", "live", "[[parted A B]]");
+    expect(live).toMatch(/^## .+\n\n\*Status: Explained\* · Computed again each time the report is built\.\n\n\*\*Conclusion:\*\* kt\n\n\[\[parted A B\]\]\n$/);
+    expect(live).not.toContain("working");
+    editCase(id, { notesInReport: true });
+    const frozen = caseReportText(st().ws.cases![0], "he", "frozen", "table");
+    expect(frozen).toContain("**הערות:** working");
+    expect(frozen).toContain("a.csv, b.csv");
+  });
+
+  it("live: the part's marker into the report, one Undo; frozen: the server's text and its picture kept as an asset", async () => {
+    const id = caseAnswered("divergence", pv(), S([["x", 3]]))!;
+    const past = st().past.length;
+    await addCaseToReport(id, "live", "name");
+    expect(st().ws.report!.doc!.text).toContain("[[parted a.csv b.csv]]");
+    expect(st().past.length).toBe(past + 1);
+    const spy = vi.spyOn(api, "reportFreeze").mockResolvedValue({ markdown: "frozen table ![h](asset:p1)\n",
+      assets: { p1: { name: "h", mime: "image/png", data: "AA==", w: 2, h: 1 } } });
+    await addCaseToReport(id, "frozen");
+    expect(spy).toHaveBeenCalledWith("parted a.csv b.csv", ["a", "b"], "en");
+    expect(st().ws.report!.doc!.text).toContain("frozen table ![h](asset:p1)");
+    expect(st().ws.report!.assets!.p1.w).toBe(2);
+    expect(st().past.length).toBe(past + 2);
+    spy.mockRestore();
+  });
+
+  it("Check every case again: each case whose files are open run by its kind's call, marked; nothing written", async () => {
+    const id = caseAnswered("divergence", pv(), S([["x", 3]]))!;
+    editCase(id, { notes: "n" });
+    const gone = caseAnswered("divergence", pv(["zz"]), S([["x", 3]]))!;        // a file not open: not run
+    st().markSaved();
+    const past = st().past.length;
+    const spy = vi.spyOn(api, "divergence").mockResolvedValue({ ranked: [{ name: "x", t: 4 }], same: [], already: [], skipped: [],
+      range: { kind: "whole", t0: 0, t1: 10 }, inputs: [] } as never);
+    await checkAllCases();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(st().caseDiff[id].diff?.moved[0]).toMatchObject({ was: 3, now: 4 });
+    expect(st().caseDiff[gone]).toBeUndefined();
+    expect(st().caseChecking).toBeNull();
+    expect(st().past.length).toBe(past);
+    expect(dirty()).toBe(false);
+    spy.mockRestore();
   });
 });

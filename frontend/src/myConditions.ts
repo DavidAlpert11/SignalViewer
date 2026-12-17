@@ -45,15 +45,26 @@ export async function myConditionsMenu(): Promise<MenuItem[]> {
       ...mine.map((c) => ({ label: `${c.name}  ·  ${c.text}`, run: () => addToSession([c]) })),
     ] : [{ label: tr("myCondEmpty"), run: () => {}, disabled: true }]),
     { label: "", run: () => {}, sep: true },
-    { label: tr("myCondImport"), run: async () => {
-      const path = await pickPath({ mode: "open", title: tr("myCondImport"), exts: [".json"] });
+    ...libraryFileItems({ importLabel: tr("myCondImport"), exportLabel: tr("myCondExport"), defaultName: "conditions.json", empty: !mine.length,
+      load: async (path) => addToSession((await api.importConditions(path)).conditions),
+      save: async (path) => { const r = await api.exportConditions(path, mine); return tr("myCondExported", { n: r.conditions, path: r.path }); } }),
+  ];
+}
+
+/** A library's *Add from a file…* and *Export…* rows (My conditions, My investigations - one way for both): the file
+ *  chosen, read or written by the library's own call; `save` answers what to say. */
+export function libraryFileItems(o: { importLabel: string; exportLabel: string; defaultName: string; empty: boolean;
+  load: (path: string) => Promise<void>; save: (path: string) => Promise<string> }): MenuItem[] {
+  return [
+    { label: o.importLabel, run: async () => {
+      const path = await pickPath({ mode: "open", title: o.importLabel, exts: [".json"] });
       if (!path) return;
-      try { addToSession((await api.importConditions(path)).conditions); } catch (e) { fail(e); }
+      try { await o.load(path); } catch (e) { fail(e); }
     } },
-    { label: tr("myCondExport"), disabled: !mine.length, run: async () => {
-      const path = await pickPath({ mode: "save", title: tr("myCondExport"), exts: [".json"], defaultName: "conditions.json" });
+    { label: o.exportLabel, disabled: o.empty, run: async () => {
+      const path = await pickPath({ mode: "save", title: o.exportLabel, exts: [".json"], defaultName: o.defaultName });
       if (!path) return;
-      try { const r = await api.exportConditions(path, mine); say(tr("myCondExported", { n: r.conditions, path: r.path })); } catch (e) { fail(e); }
+      try { say(await o.save(path)); } catch (e) { fail(e); }
     } },
   ];
 }

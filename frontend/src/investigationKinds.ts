@@ -6,17 +6,24 @@
    app/reportparts_investigate.py) and its template (the settings without the data, to run on new runs).
    A kind added here gets the case, saving, the list, templates and the report part by itself (investigationKinds.test.ts
    adds one). What changed and Where they parted are the first two. */
-import type { CompareAlign, RunInfo } from "./api";
+import { api, type CompareAlign, type FirstChange, type RunInfo } from "./api";
 import { fmtNum, translate, type Lang, type TKey } from "./i18n";
-import type { Case } from "./store";
+import { activeTab, onTimeAxis, useApp, type Case, type CaseSnapshot, type CaseTop, type Workspace } from "./store";
 import { openParted, openWhatChanged } from "./investigation";
-import { targetOf, type DivergenceSettings, type PartedScope } from "./parted";
-import { analysisTargets } from "./recordings";
+import { partedRequest, partedSnapshot, partedSummary, scopeNames, targetOf, type DivergenceSettings, type PartedScope } from "./parted";
+import { analysisTargets, inTarget } from "./recordings";
 
 /** What changed's settings (WhatChanged.tsx): the span, what is looked at (a target's run ids: a recording, or one file of
  *  a joined one), which signals, and *Compare with* (another target's run ids) lined up from the start / as aligned / a
  *  state's start. */
-export interface WcSettings { a: number; b: number; rec: string[]; scope: "file" | "tab" | "all"; cmp?: string[]; align?: CompareAlign; state?: string }
+export interface WcSettings { a: number; b: number; rec: string[]; scope: "file" | "tab" | "all"; cmp?: string[]; align?: CompareAlign; state?: string;
+  /** IV7b: scope "tab" - the signals it named then (by name; opened again it reads these, not what the tab shows now) */
+  signals?: string[];
+  /** IV7b: the event's signal the answer was asked with (an id of `rec`; absent: none - the server picks the most unusual) */
+  ev?: string }
+
+/** How a report part names its recordings: by file name, or by tag. */
+export type RefBy = "name" | "tag";
 
 /** A template: the settings without the run ids, the kind it is of, and its name. */
 export interface CaseTemplate { name: string; kind: string; settings: Record<string, unknown> }
@@ -40,8 +47,13 @@ export interface CaseKind<S extends object = Record<string, unknown>> {
   open(s: S, caseId?: string): void;
   /** *Show in the plots*: where the cursors go (t2 null: one cursor); null: nowhere to show */
   place(s: S, c: Case): { t1: number; t2: number | null } | null;
-  /** the report part: the text written between [[ ]] (app/reportparts_investigate.py's syntax) */
-  reportRef(s: S, c: Case, runs: RunInfo[]): string;
+  /** the recordings the report part names, in its order (each a target's run ids: A then B, the file then its compare) */
+  roles(s: S): string[][];
+  /** the report part: the text written between [[ ]] (app/reportparts_investigate.py's syntax) - the recordings by file
+   *  name, or by tag (A, B...: the same text runs on any new pair) */
+  reportRef(s: S, c: Case, runs: RunInfo[], by?: RefBy): string;
+  /** its call without the view (Check every case again): the answer's snapshot on the data as it is now */
+  run(s: S, ctx: { runs: RunInfo[]; ws: Workspace }): Promise<CaseSnapshot>;
   /** the settings without the data (run ids), how many recordings a template needs, and its settings for chosen ones
    *  (each pick: a recording's run ids, in the order the template needs them) */
   template(s: S): Record<string, unknown>;
@@ -68,11 +80,12 @@ export function stableKey(v: unknown): string {
 }
 /** a time as the report's text writes it: 6 significant digits, no trailing zeros */
 const sec = (t: number) => String(Number(t.toPrecision(6)));
-/** a recording as the report part names it: its name (quoted when it has a space or a separator) - the run open now,
- *  else the name the case kept */
-function refName(ids: string[] | undefined, c: Case, runs: RunInfo[]): string {
+/** a recording as the report part names it: its tag (asked, and it has one) or its name (quoted when it has a space
+ *  or a separator) - the run open now, else the name the case kept */
+function refName(ids: string[] | undefined, c: Case, runs: RunInfo[], by: RefBy = "name"): string {
   const id = ids?.[0] ?? "";
-  const n = runs.find((r) => r.id === id)?.name ?? c.files.find((f) => f.id === id)?.name ?? id;
+  const r = runs.find((x) => x.id === id);
+  const n = (by === "tag" && r?.tag) || r?.name || c.files.find((f) => f.id === id)?.name || id;
   return /[\s|,;"[\]]/.test(n) ? `"${n.replace(/"/g, "'")}"` : n;
 }
 const named = (runs: RunInfo[], ids: string[] | undefined, fallback: string) => {
@@ -80,7 +93,31 @@ const named = (runs: RunInfo[], ids: string[] | undefined, fallback: string) => 
   return x ? x.label : fallback;
 };
 const strip = <T extends object>(s: T, drop: string[]) => Object.fromEntries(Object.entries(s).filter(([k]) => !drop.includes(k)));
-const signalsOpt = (c: Case) => (c.snapshot?.signals?.length ? `signals ${c.snapshot.signals.join("; ")}` : "");
+const signalsOpt = (names?: string[]) => (names?.length ? `signals ${names.join("; ")}` : "");
+
+/** What changed's signals named by name in what is looked at: their ids (the target's first run that has each), and
+ *  the names it no longer has. */
+export function wcSignalIds(runs: RunInfo[], rec: string[], names: string[]): { ids: string[]; missing: string[] } {
+  const own = runs.filter((r) => rec.includes(r.id)).sort((p, q) => rec.indexOf(p.id) - rec.indexOf(q.id));
+  const ids: string[] = [], missing: string[] = [];
+  for (const n of names) {
+    const id = own.flatMap((r) => r.signals).find((x) => x.name === n)?.id;
+    if (id) ids.push(id); else missing.push(n);
+  }
+  return { ids, missing };
+}
+
+/** What changed's answer as a case keeps it: the signals that changed (every one), the first ten by time with one
+ *  sample period as each time's uncertainty, and the names a scope "tab" asked. */
+export function wcSnapshot(items: FirstChange[], names?: string[]): CaseSnapshot {
+  const moved = items.filter((x) => x.status === "changed" && !x.skip);
+  return { at: Date.now(), n: moved.length,
+    top: topOf(moved.filter((x) => x.t !== undefined && !x.isEvent).map((x) => ({ name: x.name, t: x.t!, ...(x.rate ? { u: 1 / x.rate } : {}) }))),
+    ...(names ? { signals: names } : {}) };
+}
+
+/** the first signals of an answer, earliest first */
+export const topOf = (xs: CaseTop[], n = 10): CaseTop[] => [...xs].sort((p, q) => p.t - q.t).slice(0, n);
 
 /* ------------------------------------------------------------------ What changed */
 export const whatChangedKind: CaseKind<WcSettings> = {
@@ -92,11 +129,23 @@ export const whatChangedKind: CaseKind<WcSettings> = {
   where: (s, lang) => translate(lang, "wcSpanShort", { a: fmtNum(s.a, lang, 6), b: fmtNum(s.b, lang, 6) }),
   open: (s, caseId) => openWhatChanged({ a: s.a, b: s.b }, { init: s, ...(caseId ? { caseId } : {}) }),
   place: (s) => ({ t1: s.a, t2: s.b }),
-  reportRef: (s, c, runs) => {
+  roles: (s) => [s.rec, ...(s.cmp?.length ? [s.cmp] : [])],
+  reportRef: (s, c, runs, by) => {
     const o = [`from ${sec(s.a)}`, `to ${sec(s.b)}`];
-    if (s.cmp?.length) o.push(`compare ${refName(s.cmp, c, runs)}`, ...(s.align === "state" && s.state ? [`state ${s.state}`] : []));
-    if (s.scope === "tab" && signalsOpt(c)) o.push(signalsOpt(c));
-    return `changed ${refName(s.rec, c, runs)} | ${o.join(", ")}`;
+    if (s.cmp?.length) o.push(`compare ${refName(s.cmp, c, runs, by)}`, ...(s.align === "state" && s.state ? [`state ${s.state}`] : []));
+    if (s.scope === "tab" && signalsOpt(s.signals ?? c.snapshot?.signals)) o.push(signalsOpt(s.signals ?? c.snapshot?.signals));
+    return `changed ${refName(s.rec, c, runs, by)} | ${o.join(", ")}`;
+  },
+  // the view's request (WhatChanged.tsx): the target's own signals, the tab's named ones, or every one with the new
+  // signals made from it alone
+  run: async (s, { runs }) => {
+    const rec = targetOf(analysisTargets(runs), s.rec);
+    if (!rec) throw new Error(s.rec.join(", "));
+    const derived = runs.find((r) => r.format === "derived")?.signals.filter((x) => inTarget(runs, rec, x.id)).map((x) => x.id) ?? [];
+    const named = s.scope === "tab" ? wcSignalIds(runs, s.rec, s.signals ?? []).ids : [];
+    const sigs = s.scope === "tab" ? named : s.scope === "all" ? derived : [];
+    const r = await api.firstChange(s.a, s.b, sigs, s.scope === "tab" ? [] : [rec.id], [], s.ev ?? null, { recording: rec.runIds });
+    return wcSnapshot(r.items, s.scope === "tab" ? s.signals ?? [] : undefined);
   },
   template: (s) => ({ ...strip(s, ["rec", "cmp"]), ...(s.cmp?.length ? { withCompare: true } : {}) }),
   needs: (tpl) => (tpl.withCompare ? 2 : 1),
@@ -123,16 +172,30 @@ export const divergenceKind: CaseKind<DivergenceSettings> = {
     const at = s.range === "event" && s.event !== undefined ? s.event : c.snapshot?.top[0]?.t;
     return at === undefined ? null : { t1: at, t2: null };
   },
-  reportRef: (s, c, runs) => {
+  roles: (s) => [s.a, s.b],
+  // the view's request (WhereParted.tsx): the scope's names as the plots show them now, a narrow heat map
+  run: async (s, { runs, ws }) => {
+    const targets = analysisTargets(runs);
+    const A = targetOf(targets, s.a), B = targetOf(targets, s.b);
+    if (!A || !B) throw new Error([...s.a, ...s.b].join(", "));
+    const tabs = s.scope === "tab" ? [activeTab(ws)] : s.scope === "plots" ? ws.tabs : [];
+    const plotted = [...new Set(tabs.flatMap((tb) => tb.plots.filter(onTimeAxis).flatMap((p) => p.signals.map((x) => x.sig))))];
+    const names = scopeNames(runs, A, B, plotted);
+    const req = partedRequest(s, names, 50);
+    if ("why" in req) throw new Error(translate(useApp.getState().lang, req.why));
+    const r = await api.divergence(req);
+    return partedSnapshot(partedSummary(r), s, names, r);
+  },
+  reportRef: (s, c, runs, by) => {
     const o: string[] = [];
     if (s.align === "aligned") o.push("align aligned");
     else if (s.align === "auto") o.push(`align auto${s.alignSignal ? ` ${s.alignSignal}` : ""}`);
     else if (s.align === "state" && s.state) o.push(`align state ${s.state}`);
     if (s.range === "span" && s.t0 !== undefined && s.t1 !== undefined) o.push(`from ${sec(s.t0)}`, `to ${sec(s.t1)}`);
     else if (s.range === "event" && s.event !== undefined) o.push(`event ${sec(s.event)}`);
-    if (s.scope !== "all" && signalsOpt(c)) o.push(signalsOpt(c));
+    if (s.scope !== "all" && signalsOpt(c.snapshot?.signals)) o.push(signalsOpt(c.snapshot?.signals));
     if (s.floor > 0) o.push(`ignore ${sec(s.floor * 100)}%`);
-    return `parted ${refName(s.a, c, runs)} ${refName(s.b, c, runs)}${o.length ? ` | ${o.join(", ")}` : ""}`;
+    return `parted ${refName(s.a, c, runs, by)} ${refName(s.b, c, runs, by)}${o.length ? ` | ${o.join(", ")}` : ""}`;
   },
   template: (s) => strip(s, ["a", "b"]),
   needs: () => 2,

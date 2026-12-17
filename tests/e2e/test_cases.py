@@ -205,3 +205,73 @@ def test_hebrew(pg):
     assert pg.locator(".cs-status option:checked").first.inner_text() == "פתוח"
     os.makedirs(SHOTS, exist_ok=True)
     pg.screenshot(path=os.path.join(SHOTS, "cases_he.png"))
+
+
+def _plot(pg, names):
+    """The first plot of the first tab shows these signals of the first file."""
+    pg.evaluate("""(names) => { const s = window.__sv.state(); const a = s.runs.find(r => r.format !== 'derived').id;
+      s.commit(ws => { ws.tabs[0].plots[0].signals = names.map((n, i) => ({ sig: a + '/' + n, color: ['#0072B2', '#D55E00'][i % 2],
+        width: 1.5, scale: 1, offset: 0 })); return ws; }); }""", names)
+
+
+def test_a_what_changed_case_of_the_tabs_signals_reads_the_signals_it_named(pg):
+    """IV7b (5): opened again, a case of the tab's signals reads the ones it NAMED - not what the tab shows now - and
+    says which it has no more."""
+    open_files(pg, *FILES)
+    _plot(pg, [TORQUE, "shaft.speed [rad/s]"])
+    pg.evaluate("window.__sv.setState({ panel: 'investigate', panelChosen: true, cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 2, t2: 8, active: 1 } })")
+    pg.wait_for_selector(".investigate .inv-wc[data-mode='span']")
+    pg.click(".investigate .inv-wc")
+    pg.wait_for_selector(".wc-section .wc-scope")
+    pg.select_option(".wc-scope", "tab")
+    pg.wait_for_function("(window.__sv.state().ws.cases || []).some(c => c.settings.scope === 'tab')", timeout=30000)
+    c = next(x for x in _cases(pg) if x["settings"]["scope"] == "tab")
+    assert sorted(c["settings"]["signals"]) == sorted([TORQUE, "shaft.speed [rad/s]"])
+    n = len(_cases(pg))
+    _plot(pg, ["pump.flow [l/min]"])                                    # the tab shows something else now
+    pg.evaluate("window.__sv.setState({ whatChanged: null, caseOpen: null, caseFresh: null })")
+    pg.click(f".cs-row[data-id='{c['id']}'] .cs-name")
+    pg.wait_for_selector(".cs-notice[data-differs='0']", timeout=30000)  # the same question: the same answer
+    assert len(_cases(pg)) == n
+    # the kind's own call (Check every case again) asks what the view asked: the same answer
+    pg.click(".cs-check")
+    pg.wait_for_function(f"window.__sv.state().caseChecking === null && !!window.__sv.state().caseDiff['{c['id']}']", timeout=60000)
+    assert S(pg, f"s.caseDiff['{c['id']}'].diff") is None and S(pg, f"s.caseDiff['{c['id']}'].error") is None
+    # a named signal the recording has no more: said
+    pg.evaluate("""(id) => { const s = window.__sv.state(); const ws = structuredClone(s.ws);
+      const c = ws.cases.find(x => x.id === id); c.settings.signals = [...c.settings.signals, 'gone.signal'];
+      window.__sv.setState({ ws, whatChanged: null, caseOpen: null, caseFresh: null }); }""", c["id"])
+    pg.click(f".cs-row[data-id='{c['id']}'] .cs-name")
+    pg.wait_for_selector(".wc-gone")
+    assert "gone.signal" in pg.inner_text(".wc-gone")
+
+
+def test_check_every_case_again_marks_each_and_writes_nothing(pg):
+    """IV7b (6): new runs came - one action runs every case whose files are open and marks it the same / differs (the
+    words on demand) / files not open; no Undo step, nothing unsaved. And the list's filter by status (8)."""
+    _open_pair(pg)
+    cid = _cases(pg)[0]["id"]
+    pg.evaluate("""() => { const s = window.__sv.state(); const ws = structuredClone(s.ws);
+      ws.cases.push({ ...structuredClone(ws.cases[0]), id: 'case_same', name: 'Kept as it was' });
+      ws.cases[0].snapshot.top[0].t = 9;
+      ws.cases.push({ ...ws.cases[0], id: 'case_old', name: 'Last week', status: 'explained', files: [{ id: 'q1', name: 'pump_old_a.csv' }],
+        settings: { ...ws.cases[0].settings, a: ['q1'] } });
+      window.__sv.setState({ ws, parted: null, caseOpen: null, caseFresh: null }); }""")
+    pg.evaluate("() => window.__sv.state().markSaved()")
+    past = S(pg, "s.past.length")
+    pg.click(".cs-check")
+    pg.wait_for_function("window.__sv.state().caseChecking === null && Object.keys(window.__sv.state().caseDiff).length === 2", timeout=60000)
+    assert pg.get_attribute(f".cs-row[data-id='{cid}'] .cs-mark", "data-mark") == "differs"
+    assert pg.get_attribute(".cs-row[data-id='case_same'] .cs-mark", "data-mark") == "same"
+    assert pg.get_attribute(".cs-row[data-id='case_old'] .cs-mark", "data-mark") == "gone"
+    assert S(pg, "s.past.length") == past and not S(pg, "s.wsRev !== s.savedRev")
+    assert pg.locator(".toast", has_text="1 the same, 1 differ").count() == 1
+    pg.click(f".cs-row[data-id='{cid}'] .cs-mark")                        # the words on demand
+    pg.wait_for_selector(f".cs-row[data-id='{cid}'] .cs-diffbox")
+    assert "motor.torque [N*m] at 3 s (was 9 s" in pg.inner_text(f".cs-row[data-id='{cid}'] .cs-diffbox").replace("\u2068", "").replace("\u2069", "")
+    # the filter: only the explained ones
+    pg.click(".cs-filter button[data-status='explained']")
+    pg.wait_for_function("document.querySelectorAll('.cs-row').length === 1")
+    assert pg.locator(".cs-row[data-id='case_old']").count() == 1
+    pg.click(".cs-filter button[data-status='all']")
+    pg.wait_for_function("document.querySelectorAll('.cs-row').length === 3")

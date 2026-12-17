@@ -151,6 +151,8 @@ export interface UiSlice {
   caseFresh: { id: string; rev: number } | null;
   /** IV6: the answer of a case asked again in this showing, and how it differs from its snapshot (cases.ts snapshotDiff) */
   caseDiff: Record<string, import("../../cases").CaseCheck>;
+  /** IV7b: *Check every case again* is running: how far (null: not running) */
+  caseChecking: { done: number; total: number } | null;
   /** IV2: the *Compare with* the user chose on purpose while What changed is open (kept for the next span); null = none
    *  chosen, so a new span starts without one. Forgotten when What changed closes. */
   wcKeep: { cmp: string; align: "start" | "aligned" | "state" | null; state: string } | null;
@@ -373,6 +375,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   caseOpen: null,
   caseFresh: null,
   caseDiff: {},
+  caseChecking: null,
   wcKeep: null,
   changeMarks: null,
   matrixOpen: false,

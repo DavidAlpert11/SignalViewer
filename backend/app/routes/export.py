@@ -219,6 +219,28 @@ async def report_ready(req: ReadyRequest):
                         for r in ready_list(req.scan, req.lang, sweeps)]}
 
 
+class FreezeRequest(BaseModel):
+    ref: str                        # the part as written between [[ ]]: "parted A B | from 2, to 8", "changed f.csv | from 2, to 8"
+    runs: Optional[List[str]] = None
+    lang: str = "en"
+
+
+@router.post("/api/report/freeze")
+async def report_freeze(req: FreezeRequest):
+    """IV7b: an investigation case FROZEN into the report - its part built once now (app/reportparts_investigate.py
+    `freeze`): the Markdown as a delivered report says it and its picture as an asset the session keeps
+    ({"markdown", "assets"}). A part that cannot be built: 400 with the reader's reason."""
+    from app.reportparts_base import PartError
+    from app.reportparts_investigate import freeze
+
+    def run():
+        try:
+            return freeze(store, req.ref, req.runs, "he" if req.lang == "he" else "en")
+        except PartError as e:
+            fail(400, str(e))
+    return await heavy(run, lane="report")
+
+
 @router.post("/api/report/preview")
 async def report_preview(req: ReportRequest):
     body = req.model_dump()
