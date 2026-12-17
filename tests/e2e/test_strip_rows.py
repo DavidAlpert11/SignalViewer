@@ -170,8 +170,8 @@ def test_show_b_instead_of_a_on_one_plot_the_lanes_follow(pg):
     label.wait_for(timeout=15000)
     assert label.inner_text().strip() == "Mode"
     with pg.expect_request(lambda r: r.url.endswith("/api/states") and f"{b}/Mode" in (r.post_data or ""), timeout=20000):
-        pg.locator("[data-plot='sp2']").click(button="right", position={"x": 200, "y": 60})
-        menu_item(pg, "Show"); menu_item(pg, "instead of")
+        pg.locator("[data-plot='sp2'] .plot-more").click()
+        menu_item(pg, "instead of")
     pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab); "
                          f"return t.plots[1].signals[0].sig === '{b}/Alt' && t.plots[0].signals[0].sig === '{a}/Alt'; }})()")
     pg.wait_for_function(f"document.querySelector(\".band-row[data-lane='{a}/Mode'] .band-label\")?.textContent.trim() === 'Mode · A'")
