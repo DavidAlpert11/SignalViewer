@@ -1,6 +1,7 @@
 import { fileLabel, fileMark, onTimeAxis, rangeKey, recordingLook, shownPlot, showFileTags, signalName, tabBandLanes, useApp, type Plot, type Tab } from "./store";
 import type { RunInfo } from "./api";
 import { recordingOf } from "./recordings";
+import { laneInPlot, laneName } from "./stripRows";
 import { translate, type Lang } from "./i18n";
 import { lineLook, setpointsIn } from "./desired";
 import { effectiveBase } from "./mapBase";
@@ -144,7 +145,7 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
       width: look?.get(s.sig) ? Math.max(0.5, s.width * look.get(s.sig)!.widthMul) : s.width,
       scale: s.scale, offset: s.offset, state: !!s.state, tOffset: s.tOffset ?? 0, limits: s.limits ?? null,
       ...(s.axis === "right" ? { axis: "right" } : {}),
-    })), ...tabLanes(tab, plot).map((id) => ({ id, label: signalName(runs, id), color: "#888888", width: 1, scale: 1, offset: 0, state: true, tOffset: 0, limits: null }))],
+    })), ...tabLanes(tab, plot).map((id) => ({ id, label: laneName(runs, id, plot.signals.map((s) => s.sig)), color: "#888888", width: 1, scale: 1, offset: 0, state: true, tOffset: 0, limits: null }))],
   };
 }
 
@@ -155,11 +156,19 @@ export function tabLanes(tab: Tab, plot: Plot): string[] {
   if (!onTimeAxis(plot)) return [];
   const st = useApp.getState();
   const open = (id: string) => st.runs.some((r) => r.signals.some((x) => x.id === id));
-  const all = [...new Set([...(st.ws.globalStates ?? []), ...(tab.sharedStates ?? [])])]
-    .filter((id) => open(id) && !plot.signals.some((s) => s.sig === id));
-  const band = tabBandLanes(st.ws.globalStates, tab);
-  if (!band.length || plot.ownBand) return all;
-  return tab.plots.find(onTimeAxis)?.id === plot.id ? all : all.filter((id) => !band.includes(id));
+  const tabs = [...new Set([...(st.ws.globalStates ?? []), ...(tab.sharedStates ?? [])])].filter(open);
+  const band = plot.ownBand ? [] : tabBandLanes(st.ws.globalStates, tab);
+  const top = tab.plots.find(onTimeAxis)?.id === plot.id;
+  // WA: a lane inside a plot is the recording of the plot's lines (laneInPlot); the band (the tab's own lanes) rides
+  // on the top time plot, a plot of another recording draws its own lane besides
+  const sigs = plot.signals.map((s) => s.sig);
+  const out: string[] = [];
+  for (const id of tabs) {
+    const own = laneInPlot(st.runs, id, sigs);
+    if (top && band.includes(id)) out.push(id);
+    if (own !== id || !band.includes(id)) out.push(own);
+  }
+  return [...new Set(out)].filter((id) => !sigs.includes(id));
 }
 
 /** Time range for exporting data: between the cursors, else what is shown, else everything. */

@@ -454,4 +454,12 @@ export const en = {
   ancFrfNoOverlap: "The two signals do not overlap in time in this span.",
   ancFrfTrust: "Trust gain and phase where coherence is high (≥ 0.8)",
   ancFrfCohHint: "Coherence near 1: the output is explained by the input at that frequency; low: noise or another input dominates.",
+  // WA: readable names of vector / attitude results ({a}, {b}: the sets; {c}: the component)
+  dlEuler: "{a} → Euler {o} · {c}", dlQuat: "{a} → quaternion · {c}", dlDcm: "{a} → matrix · {c}",
+  dlRotvec: "{a} → rotation vector · {c}", dlAxisAngle: "{a} → axis and angle · {c}",
+  dlCont: "{a} · continuous sign · {c}", dlPos: "{a} · scalar part positive · {c}",
+  dlUnit: "{a} → unit vector · {c}", dlDeriv: "d/dt {a} · {c}", dlInteg: "∫ {a} dt · {c}",
+  dlCross: "{a} × {b} · {c}", dlDiff: "{a} − {b} · {c}", dlProj: "{a} along {b} · {c}",
+  dlErr: "error {a} → {b} · {c}", dlEulerDiff: "Δ Euler {a} − {b} · {c}",
+  dlRoll: "roll", dlPitch: "pitch", dlYaw: "yaw",
 };

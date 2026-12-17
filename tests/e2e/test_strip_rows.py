@@ -30,6 +30,12 @@ def _phases(pg):
             lines.append(f"{t:.1f},{mode},{sensor},{ctrl},{(t * 1.7) % 23 + 0.013 * i:.4f}")
         with open(path, "wb") as f:
             f.write(("\n".join(lines) + "\n").encode())
+    path_b = os.path.join(pg.env["data"], "phases_b.csv")                      # WA: a second recording, same names
+    if not os.path.exists(path_b):
+        with open(path, "rb") as f:
+            data = f.read()
+        with open(path_b, "wb") as f:
+            f.write(data.replace(b"CRUISE", b"LOITER"))
     yield
 
 
@@ -147,3 +153,28 @@ def test_overview_strip_folded_away_keeps_its_phase_row_on_an_add(pg):
     pg.wait_for_function(f"{ROWS}.map((r) => r.name).join() === 'Mode,CtrlPhase'")
     pg.locator(".ov-strip .ov-row[data-row='s:CtrlPhase'] .ov-phase").first.wait_for(timeout=20000)
     pg.locator(".ov-strip .ov-row[data-row='s:Mode'] .ov-phase").first.wait_for(timeout=20000)
+
+
+def test_show_b_instead_of_a_on_one_plot_the_lanes_follow(pg):
+    """WA (1.58.0): *Show B instead of A* on ONE plot - its lane inside is B's (the recording of its lines), the tab's
+    band keeps A's and says whose (the tag) now that the tab shows two recordings; one Undo brings it all back."""
+    from test_features import menu_item
+    open_files(pg, "phases.csv", "phases_b.csv")
+    a, b = S(pg, "['phases.csv', 'phases_b.csv'].map(n => s.runs.find(r => r.name === n).id)")
+    pg.evaluate("window.__sv.setState({ ovHidden: true })")           # the overview strip folded: the band alone
+    _two_plots(pg)
+    pg.evaluate(f"""() => window.__sv.state().commit((ws) => {{ const t = ws.tabs.find((x) => x.id === ws.activeTab);
+      t.plots.forEach((p) => {{ p.signals = [{{ sig: '{a}/Alt', color: '#1f77b4', width: 1, scale: 1, offset: 0 }}]; }});
+      t.sharedStates = ['{a}/Mode']; return ws; }})""")
+    label = pg.locator(f".band-row[data-lane='{a}/Mode'] .band-label")
+    label.wait_for(timeout=15000)
+    assert label.inner_text().strip() == "Mode"
+    with pg.expect_request(lambda r: r.url.endswith("/api/states") and f"{b}/Mode" in (r.post_data or ""), timeout=20000):
+        pg.locator("[data-plot='sp2'] .plot-more").click()
+        menu_item(pg, "instead of")
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab); "
+                         f"return t.plots[1].signals[0].sig === '{b}/Alt' && t.plots[0].signals[0].sig === '{a}/Alt'; }})()")
+    pg.wait_for_function(f"document.querySelector(\".band-row[data-lane='{a}/Mode'] .band-label\")?.textContent.trim() === 'Mode · A'")
+    assert S(pg, LANES) == [f"{a}/Mode"]                                 # the tab's lane itself is unchanged
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"document.querySelector(\".band-row[data-lane='{a}/Mode'] .band-label\")?.textContent.trim() === 'Mode'")

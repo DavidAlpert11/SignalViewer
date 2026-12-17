@@ -8,6 +8,7 @@ import { withoutUnit } from "../units";
 import { LEGACY_FILE_COLORS, LEGACY_TRACE_COLORS, MAX_PLOTS, TRACE_COLORS, type LineStyle, type Plot, type PlotSignal, type Tab, type Workspace } from "./model";
 import { listRecordings, recordingOf } from "../recordings";
 import { useApp } from "./state";
+import { derivedLabel } from "../derivedLabel";
 import type { CursorState, PickerRequest, PlayMode, Range } from "./types";
 
 export const activeTab = (ws: Workspace) => ws.tabs.find((t) => t.id === ws.activeTab) ?? ws.tabs[0];
@@ -136,7 +137,9 @@ export function signalName(runs: RunInfo[], sig: string, withFile = true): strin
   const [rid, ...rest] = sig.split("/");
   const name = rest.join("/");
   const run = runs.find((r) => r.id === rid);
-  if (!run || run.format === "derived") return name;
+  if (!run) return name;
+  // WA: a vector / attitude result is read by its label ("q → Euler 3-2-1 · roll"), its name stays for formulas
+  if (run.format === "derived") return derivedLabel(runs, run.signals.find((s) => s.id === sig), useApp.getState().lang) ?? name;
   return withFile && dataRuns(runs).length > 1 ? `${name} · ${fileLabel(runs, rid)}` : name;
 }
 

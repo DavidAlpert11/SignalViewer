@@ -133,6 +133,10 @@ rebuilding the layout.
 
 ### Plots and recordings every day
 
+- **Show B instead of A on one plot, and the state lanes:** a lane drawn inside a plot shows the recording of that
+  plot's lines (a plot swapped to B draws B's flight mode itself), the tab's band keeps the tab's own lanes, and a
+  lane's name carries its recording's tag whenever the lines beside it come from more than one recording - no more two
+  "Mode" rows without saying whose. Still one Undo.
 - ***Remove this plot*** in a plot's ⋯ menu (also in Ctrl+K). The other plots keep their places, the layout shrinks to
   fit (2×2 minus one becomes 3×1, 3×1 minus one becomes 2×1, or the neighbour takes the row), and Undo brings the plot
   back with its lines and axes.
@@ -167,6 +171,9 @@ rebuilding the layout.
 
 ### Vectors, attitudes, delay and frequency response
 
+- **Readable names for vector and attitude results:** "q → Euler 3-2-1 · roll", "A × B · x", "q → matrix · R12"
+  (in Hebrew too) instead of `q_euler321.roll` - in the signal list, chips, legend, Inspector, reports and Ctrl+K
+  (found by both). Formulas keep the name, shown beside the label in the formula editor; a name you gave stays.
 - **Vectors and attitudes.** Select 3 / 4 / 9 signals (a vector, a quaternion, a rotation matrix - recognised from
   their names, or defined once) and right-click for dot and cross products, the angle between, the error vector,
   along / across, a unit vector, and conversions between Euler angles (any order), quaternion, rotation matrix and

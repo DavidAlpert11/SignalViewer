@@ -455,4 +455,12 @@ export const he: typeof en = {
   ancFrfNoOverlap: "שני הסיגנלים לא חופפים בזמן בטווח הזה.",
   ancFrfTrust: "אפשר לסמוך על ההגבר והמופע היכן שהקוהרנטיות גבוהה (≥ 0.8)",
   ancFrfCohHint: "קוהרנטיות קרובה ל־1: היציאה מוסברת על ידי הכניסה בתדר הזה; נמוכה: רעש או כניסה אחרת שולטים.",
+  // WA: readable names of vector / attitude results ({a}, {b}: the sets; {c}: the component)
+  dlEuler: "{a} ← אוילר {o} · {c}", dlQuat: "{a} ← קווטרניון · {c}", dlDcm: "{a} ← מטריצה · {c}",
+  dlRotvec: "{a} ← וקטור סיבוב · {c}", dlAxisAngle: "{a} ← ציר וזווית · {c}",
+  dlCont: "{a} · סימן רציף · {c}", dlPos: "{a} · חלק סקלרי חיובי · {c}",
+  dlUnit: "{a} ← וקטור יחידה · {c}", dlDeriv: "d/dt {a} · {c}", dlInteg: "∫ {a} dt · {c}",
+  dlCross: "{a} × {b} · {c}", dlDiff: "{a} − {b} · {c}", dlProj: "{a} בכיוון {b} · {c}",
+  dlErr: "שגיאה {a} ← {b} · {c}", dlEulerDiff: "Δ אוילר {a} − {b} · {c}",
+  dlRoll: "גלגול", dlPitch: "עלרוד", dlYaw: "סבסוב",
 };
