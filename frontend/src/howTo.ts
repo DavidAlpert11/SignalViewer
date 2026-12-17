@@ -1,9 +1,7 @@
 /* DS1 (e): How do I…? - short answers to the tasks users ask about, each with the way to do it and, where one exists, a
    registry command (commands.ts) that *Do it* runs. Help ▸ How do I…?, the What can it do? dialog's tab, and Ctrl+K
    (each question is a row of the group "How do I…"). A new one: a row here and its two strings in i18n/commands.ts +
-   he/commands.ts - how_<id> (the question) and how_<id>_s (the steps). commands.test.ts checks every `cmd` exists.
-   PENDING for the second worker: when the round's analyses land (span spectrum, delay, vectors, quaternion, crossing
-   with Find ▸), give these their command and the new steps: spectrum-span, delay, euler-quat, dot-cross, crossing. */
+   he/commands.ts - how_<id> (the question) and how_<id>_s (the steps). commands.test.ts checks every `cmd` exists. */
 import type { TKey } from "./i18n";
 
 export interface HowTo { id: string; cmd?: string }
@@ -16,11 +14,11 @@ export const HOW_TOS: HowTo[] = [
   { id: "join-files", cmd: "mrj-join" },
   { id: "align-files", cmd: "syncalign" },
   { id: "compare-cursors", cmd: "dual" },
-  { id: "spectrum-span" },
-  { id: "delay", cmd: "dual" },
-  { id: "euler-quat", cmd: "analysis" },
-  { id: "dot-cross", cmd: "analysis" },
-  { id: "crossing", cmd: "investigate" },
+  { id: "spectrum-span", cmd: "span-fft" },
+  { id: "delay", cmd: "sel-delay" },
+  { id: "euler-quat", cmd: "vec-toEuler" },
+  { id: "dot-cross", cmd: "vec-dot" },
+  { id: "crossing", cmd: "line-find" },
   { id: "derivative", cmd: "line-create" },
   { id: "filter-scale", cmd: "line-change" },
   { id: "right-axis", cmd: "line-axis" },
@@ -42,6 +40,22 @@ export const HOW_TOS: HowTo[] = [
   { id: "save-work", cmd: "savesession" },
   { id: "update", cmd: "upg-check" },
   { id: "shortcuts", cmd: "help" },
+  { id: "go-to-time", cmd: "goto-time" },
+  { id: "several-ops", cmd: "sel-ops" },
+  { id: "frequency-response", cmd: "sel-frf" },
+  { id: "compare-attitudes", cmd: "vec-compare" },
+  { id: "formula-function", cmd: "fn-unwrap" },
+  { id: "compare-span", cmd: "span-compare" },
+  { id: "same-from", cmd: "line-samefrom" },
+  { id: "instead", cmd: "plot-instead" },
+  { id: "hide-recording" },
+  { id: "reorder-recordings", cmd: "file-up" },
+  { id: "plot-row", cmd: "plot-size" },
+  { id: "several-plots", cmd: "plots-remove" },
+  { id: "line-new-plot", cmd: "line-tonewplot" },
+  { id: "copy-image", cmd: "plot-copyimg" },
+  { id: "group-signals", cmd: "sel-group" },
+  { id: "link-tabs", cmd: "link-tabs" },
 ];
 
 export const howKey = (h: HowTo, steps = false) => `how_${h.id}${steps ? "_s" : ""}` as TKey;

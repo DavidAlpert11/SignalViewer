@@ -39,16 +39,16 @@ def test_drag_handle_onto_a_tab(two):
 def test_move_to_new_tab_and_add_lines(two):
     pg = two
     pg.locator(".plot").nth(1).locator(".plot-more").click()
-    pg.locator(".menu.ctx button", has_text="Move to…").hover()
-    pg.locator(".menu.ctx button", has_text="New tab").click()
+    pg.locator(".menu.ctx button[data-cmd='plot-this']").hover()                 # (DS2: This plot ▸ Move to…)
+    pg.locator(".menu.ctx.sub button[data-cmd='plot-moveto']", has_text="New tab").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.length === 3")
     t3 = S(pg, "s.ws.tabs[2]")
     assert t3["name"] == "P1" and t3["plots"][0]["id"] == "p1" and S(pg, "s.ws.activeTab") == t3["id"]
     # back on tab 1: P0's lines into Other's Q0
     pg.locator(".tabs [role=tab]").nth(0).click()
     pg.locator(".plot").nth(0).locator(".plot-more").click()
-    pg.locator(".menu.ctx button", has_text="Add its lines to…").hover()
-    pg.locator(".menu.ctx button", has_text="Other · Q0").click()
+    pg.locator(".menu.ctx button[data-cmd='plot-this']").hover()
+    pg.locator(".menu.ctx.sub button[data-cmd='plot-addlines']", has_text="Other · Q0").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[1].plots[0].signals.length === 2")
     assert S(pg, "s.ws.tabs[0].plots[0].signals") == [] and S(pg, "s.ws.activeTab") == "tb2"
 

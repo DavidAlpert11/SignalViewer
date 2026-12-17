@@ -80,7 +80,16 @@ def _chip_menu(pg, i=0):
 
 
 def _sub(pg, top, item):
-    pg.locator(".menu.ctx button", has_text=top).first.hover()
+    """An ƒ action: under the change's own submenu (a signal row's menu), or - DS2, the chip's menu - a group headed by
+    the change inside *Change or create ▸*."""
+    m = pg.locator(".menu.ctx:not(.sub)").first
+    m.wait_for()
+    opener = m.locator("button[aria-haspopup=menu]", has_text=top)
+    if opener.count():
+        opener.first.hover()
+    else:
+        m.locator("button[data-cmd='line-change'][aria-haspopup=menu]").first.hover()
+        pg.locator(".menu.ctx.sub .menu-head", has_text=top).first.wait_for()
     pg.locator(".menu.ctx.sub button", has_text=item).first.click()
 
 
@@ -167,6 +176,8 @@ def test_a_minus_b_from_two_chips_of_two_recordings_and_how_it_is_made(pg):
     _chip_menu(pg, 0)
     for label in (f"Roll·{ta} − Roll·{tb}", f"Roll·{tb} − Roll·{ta}", f"Roll·{ta} + Roll·{tb}", f"Roll·{ta} × Roll·{tb}",
                   f"Roll·{ta} ÷ Roll·{tb}", f"|Roll·{ta} − Roll·{tb}|"):
+        if not pg.locator(".menu.ctx button", has_text=label).count():    # (DS2: past the dozen rows, in More with these ▸)
+            pg.locator(".menu.ctx:not(.sub) button[data-cmd='sel-ops']").hover()
         assert pg.locator(".menu.ctx button", has_text=label).count() >= 1, label
     menu_item(pg, f"Roll·{ta} − Roll·{tb}")
     pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length === 1")

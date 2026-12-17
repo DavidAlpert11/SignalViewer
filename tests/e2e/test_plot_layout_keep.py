@@ -75,15 +75,15 @@ def test_LY3_empty_plot_beside_and_one_recordings_lines_out(pg):
     open_files(pg, "run_a.csv", "run_b.csv")
     a, = _fill(pg, 1)
     pg.locator(".plot").first.locator(".plot-more").click()
-    menu_item(pg, "Add an empty plot")
-    menu_item(pg, "Beside it")
+    menu_item(pg, "Beside it")                         # (DS2: This plot ▸ Add an empty plot: Beside it / Below it)
     pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); const t = {TAB}; return t.cols === 2 && t.active === 1; }})()")
     assert _lines(pg) == [a, ""]
     # two recordings in the first plot: the lines of one go, the other's stay
     pg.keyboard.press("1"); sig(pg, "Speed", 1).click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 2")
     pg.locator(".plot").first.locator(".plot-more").click()
-    menu_item(pg, "Remove the lines of")
-    pg.locator(".menu.ctx button", has_text="run_b").last.click()
+    pg.locator(".menu.ctx button[data-cmd='plot-lines']").hover()   # (DS2: Its lines ▸ Remove the lines of)
+    pg.locator(".menu.ctx.sub .menu-head", has_text="Remove the lines of").wait_for()
+    pg.locator(".menu.ctx.sub button[data-cmd='plot-reclines']", has_text="run_b").last.click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
     assert _lines(pg) == [a, ""]

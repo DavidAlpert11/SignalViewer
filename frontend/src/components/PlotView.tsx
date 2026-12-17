@@ -1,5 +1,4 @@
 import { pandasCode } from "../pandasCode";
-import { findMenu } from "../findOnLine";
 import { matlabCode } from "../matlabCode";
 import { tagStyle } from "../tagInk";
 import { copyText } from "../errorReport";
@@ -20,9 +19,8 @@ import { Icon } from "../icons";
 import TimeChart from "./TimeChart";
 import { EmptyPlotSuggestions } from "./TemplateStrip";
 import SignalPicker from "./SignalPicker";
-import { createSignalItem } from "../createSignalMenu";
-import { fxMenuItems, fxTitle } from "../fxActions";
-import { gridNote, quickOpItems } from "../quickOps";
+import { fxTitle } from "../fxActions";
+import { gridNote, quickLabels } from "../quickOps";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
 import { hasWebGL } from "../webgl";
@@ -62,7 +60,9 @@ import { copyForConfluence, dragOutEnd, dragOutStart, sendToConfluence } from ".
 import { addToReport } from "../reportDoc";
 import { insteadItem } from "../instead";
 import { spanMenuItems } from "../spanActions";
-import { sameFrom } from "../peers";
+import { highlightItems, lineMenuItems, otherPlotsOf } from "../lineMenu";
+import { flatSub } from "../menuRows";
+import { plotHandles } from "../plotHandles";
 
 interface Props { tab: Tab; plot: Plot; index: number; active: boolean;
   /** LY4: its place in the grid (row / column and span) - PlotGrid's */
@@ -94,77 +94,10 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const failed = (e: unknown) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   const baseName = (plot.title || t("plotTitle", { n: index + 1 })).replace(/[\\/:*?"<>|]+/g, "_");
   // every other plot, on any tab, named as the menus show it (tab · title, else its cell)
-  const otherPlots = () => useApp.getState().ws.tabs.flatMap((tb, n) => { const cov = coveredCells(tb); return tb.plots.map((p, k) => ({ tb, n, p, k })).filter(({ k }) => !cov.has(k)); }).filter(({ p }) => p.id !== plot.id)
-    .map((x) => ({ ...x, label: `${x.tb.name || `${t("tab")} ${x.n + 1}`} · ${x.p.title || t("plotCell", { r: Math.floor(x.k / Math.max(1, x.tb.cols)) + 1, c: (x.k % Math.max(1, x.tb.cols)) + 1 })}`
-      + (plotHasContent(x.p) ? "" : ` (${t("plotEmpty")})`) }));
-  // MR3: the recordings of this plot's lines, and *Highlight one recording* (UI only) - in the plot menu and the chip's
+  // MR3: the recordings of this plot's lines (Highlight one recording, Envelope, Remove the lines of)
   const plotRecordings = () => recordingsOf(runs, plot.signals.filter((s) => !s.state).map((s) => s.sig));
-  const highlightItem = (): MenuItem | null => {
-    const recs = plotRecordings();
-    if (recs.length < 2 || mode !== "time") return null;
-    const hl = useApp.getState().highlightRec[plot.id];
-    const setHl = (r: string | null) => { const { [plot.id]: _, ...rest } = useApp.getState().highlightRec; useApp.setState({ highlightRec: r ? { ...rest, [plot.id]: r } : rest }); };
-    return { label: t("mrcHighlight"), run: () => {}, items: [
-      { label: t("mrcHighlightNone"), checked: !hl, run: () => setHl(null) },
-      ...listRecordings(runs).filter((r) => recs.includes(r.id)).map((r): MenuItem => ({ label: `${r.tag} · ${r.label}`, checked: hl === r.id, run: () => setHl(r.id) })),
-    ] };
-  };
-  const chipMenu = (e: React.MouseEvent, sig: string) => {
-    const i = plot.signals.findIndex((x) => x.sig === sig);
-    const ps = plot.signals[i];
-    // MR10: Ctrl+clicked chips - the quick operations on them first (A − B, the mean...), into this plot
-    const picked = Array.from(new Set(useApp.getState().multi.map((m) => m.sig)));
-    openMenu(e, [
-      ...(picked.length > 1 && picked.includes(sig) ? quickOpItems(picked, plot.id) : []),
-      { label: t("properties"), run: () => useApp.setState({ selected: { plotId: plot.id, sig }, inspectorOpen: true }) },
-      { label: ps.state ? t("asLine") : t("asStates"), run: () => actions.updateSignal(plot.id, sig, { state: !ps.state }) },
-      // T47: a second value axis for a signal in other units (or another range)
-      ...(mode === "time" && !ps.state ? [{ label: ps.axis === "right" ? t("toLeftAxis") : t("toRightAxis"),
-        run: () => actions.updateSignal(plot.id, sig, { axis: ps.axis === "right" ? undefined : "right" }) }] : []),
-      // where the lane is shown (this plot / the tab / every tab) and "always a state" - lanes.ts
-      ...(ps.state || labelsOf(runs, sig) || runs.some((r) => r.signals.some((x) => x.id === sig && x.discrete))
-        ? [{ label: "", run: () => {}, sep: true }, ...laneMenuItems(plot.id, sig)] : []),
-      { label: "", run: () => {}, sep: true },
-      { label: t("moveUp"), run: () => actions.moveSignal(plot.id, sig, -1), disabled: i === 0 },
-      { label: t("moveDown"), run: () => actions.moveSignal(plot.id, sig, 1), disabled: i === plot.signals.length - 1 },
-      { label: t("duplicateNewPlot"), run: () => actions.duplicateToNewPlot(plot.id, sig) },
-      // owner, 2026-11-18: the line to another plot - moved, or copied (also: drag the chip, Ctrl to copy)
-      ...(() => {
-        const targets = otherPlots();
-        // LY4: + New plot (beside this one) - also when there is no other plot
-        const items = (copy: boolean) => [...targets.map(({ p, label }): MenuItem => ({ label, run: () => actions.dropSignal(plot.id, sig, p.id, null, copy),
-          disabled: p.signals.some((x) => x.sig === sig) })), ...(targets.length ? [{ label: "", run: () => {}, sep: true }] : []),
-          { label: `+ ${t("ly4NewPlot")}`, run: () => { actions.lineToNewPlot(plot.id, sig, copy); } }];
-        return [{ label: t("sigMoveTo"), run: () => {}, items: items(false) }, { label: t("sigCopyTo"), run: () => {}, items: items(true) }];
-      })(),
-      { label: t("useAsX"), run: () => actions.setAsX(plot.id, sig) },
-      // ANB F13: B's line beside A's in this plot (the Ctrl+clicked chips: all of them) - one Undo, coloured by recording
-      ...(() => {
-        const ids = picked.length > 1 && picked.includes(sig) ? plot.signals.filter((x) => picked.includes(x.sig)).map((x) => x.sig) : [sig];
-        const from = sameFrom(runs, ids, plot.signals.map((x) => x.sig));
-        return from.length ? [{ label: ids.length > 1 ? t("anbSameFromMany", { n: ids.length }) : t("anbSameFrom"), run: () => {},
-          items: from.map(({ rec, pairs }): MenuItem => ({ label: `${rec.tag ? `${rec.tag} · ` : ""}${rec.label}`, run: () => actions.addSameFrom(plot.id, pairs) })) }] : [];
-      })(),
-      ...(() => { const hl = highlightItem(); return hl ? [hl] : []; })(),
-      // ANA F7: Find ▸ on this line - a condition from it (above / below the cursor's value, rises, changes, missing), the extremes in view
-      ...(mode === "time" ? [findMenu(plot.id, sig)] : []),
-      { label: "", run: () => {}, sep: true },
-      // Ctrl+clicked legend chips: the change / new signals are made on every selected signal
-      ...(() => {
-        const sel = Array.from(new Set(useApp.getState().multi.map((m) => m.sig)));
-        const many = sel.length > 1 && sel.includes(sig) ? sel : null;
-        const originals = (many ?? [sig]).filter((id) => !id.startsWith("derived/"));
-        return [
-          ...(originals.length ? [{ label: many ? t("tfEditMany", { n: originals.length }) : t("tfEdit"), run: () => useApp.setState({ transformTargets: originals }) }] : []),
-          // MR9: the ƒ of the line(s) - the change's steps, or how a made signal is made (fxActions.ts)
-          ...fxMenuItems(many ?? [sig]),
-          createSignalItem(many ?? sig, plot.id),
-        ];
-      })(),
-      { label: "", run: () => {}, sep: true },
-      { label: t("remove"), run: () => actions.removeSignal(plot.id, sig), danger: true },
-    ]);
-  };
+  // DS2: a legend chip's right-click (lineMenu.ts: named groups, at most 12 rows, every item a registry command)
+  const chipMenu = (e: React.MouseEvent, sig: string) => openMenu(e, lineMenuItems(plot.id, sig));
   const exportCsv = async () => {
     const path = await pickPath({ mode: "save", title: t("exportData"), exts: [".csv"], defaultName: `${baseName}.csv` });
     if (!path) return;
@@ -243,171 +176,196 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const geoPicksHidden = mode === "geo" && (plot.objects?.length ?? 0) > 0 && !plot.xSignal && !plot.signals[0] && !geoPicks;
   // the plot's every way to be saved or exported, one submenu (below)
   const saveExportItems = (): MenuItem[] => [
-    { label: t("exportData"), run: exportCsv, disabled: !plot.signals.length },
+    { cmd: "plot-csv", label: t("exportData"), run: exportCsv, disabled: !plot.signals.length },
     // the same signals and span as Export CSV, as Python that reads them from their files (pandasCode.ts)
-    { label: t("copyPandas"), disabled: !plot.signals.length, run: () => {
+    { cmd: "plot-pandas", label: t("copyPandas"), disabled: !plot.signals.length, run: () => {
       const r = exportRange(tab, plot);
       void copyText(pandasCode(plot.signals.map((s) => s.sig), runs, r ? [r[0], r[1]] : null)).then((ok) =>
         useApp.getState().toast({ kind: ok ? "info" : "error", text: t(ok ? "copyPandasDone" : "copyPandasFail") }));
     } },
     // N3: the same as MATLAB (matlabCode.ts: a CSV by readtable, any other file through the app's reader)
-    { label: t("copyMatlab"), disabled: !plot.signals.length, run: () => {
+    { cmd: "plot-matlab", label: t("copyMatlab"), disabled: !plot.signals.length, run: () => {
       const r = exportRange(tab, plot);
       void copyText(matlabCode(plot.signals.map((s) => s.sig), runs, r ? [r[0], r[1]] : null)).then((ok) =>
         useApp.getState().toast({ kind: ok ? "info" : "error", text: t(ok ? "copyMatlabDone" : "copyPandasFail") }));
     } },
     // the 3D view's picture is Cesium's (globeBridge); every other plot's comes from the server
     ...(map3d ? [
-      { label: `${t("saveImage")} (PNG)`, run: () => globeImage.get(plot.id)?.(1) },
-      { label: t("saveImageHires"), run: () => globeImage.get(plot.id)?.(2) },
+      { cmd: "plot-png", label: `${t("saveImage")} (PNG)`, run: () => globeImage.get(plot.id)?.(1) },
+      { cmd: "plot-pnghi", label: t("saveImageHires"), run: () => globeImage.get(plot.id)?.(2) },
       // 1.26: as reports draw it (the server's picture), and its own live offline page (three.js)
-      ...(plot.objects?.length ? [{ label: t("sceneSavePicture"), run: () => saveImage("png", 2) }, { label: t("sceneSaveHtml"), run: () => saveImage("html") }] : []),
+      ...(plot.objects?.length ? [{ cmd: "plot-pnghi", label: t("sceneSavePicture"), run: () => saveImage("png", 2) }, { cmd: "plot-html", label: t("sceneSaveHtml"), run: () => saveImage("html") }] : []),
     ] : geoObjects ? [
-      { label: t("mapSaveView"), run: () => saveImage("png", 2, true) },
-      { label: t("mapSaveFit"), run: () => saveImage("png", 2, false) },
-      { label: t("mapSaveHtml"), run: () => saveImage("html") },
+      { cmd: "plot-png", label: t("mapSaveView"), run: () => saveImage("png", 2, true) },
+      { cmd: "plot-pnghi", label: t("mapSaveFit"), run: () => saveImage("png", 2, false) },
+      { cmd: "plot-html", label: t("mapSaveHtml"), run: () => saveImage("html") },
     ] : [
-      { label: `${t("saveImage")} (PNG)`, run: () => saveImage("png"), disabled: !plot.signals.length },
-      { label: t("saveImageHires"), run: () => saveImage("png", 2), disabled: !plot.signals.length },
+      { cmd: "plot-png", label: `${t("saveImage")} (PNG)`, run: () => saveImage("png"), disabled: !plot.signals.length },
+      { cmd: "plot-pnghi", label: t("saveImageHires"), run: () => saveImage("png", 2), disabled: !plot.signals.length },
     ]),
     ...(geoObjects || map3d ? [] : [
-      { label: `${t("saveImage")} (SVG)`, run: () => saveImage("svg"), disabled: !plot.signals.length },
-      { label: t("saveImageHtml"), run: () => saveImage("html"), disabled: !plot.signals.length },
+      { cmd: "plot-svg", label: `${t("saveImage")} (SVG)`, run: () => saveImage("svg"), disabled: !plot.signals.length },
+      { cmd: "plot-html", label: t("saveImageHtml"), run: () => saveImage("html"), disabled: !plot.signals.length },
     ]),
     // the flight's objects for other tools (the menu has one submenu level: listed here, under a line)
     ...((mode === "geo" || mode === "3d") && plot.objects?.length ? [
       { label: "", run: () => {}, sep: true },
-      { label: t("exportAcmi"), run: () => { void exportFlight("acmi"); } },
-      { label: t("exportFlightCsv"), run: () => { void exportFlight("csv"); } },
-      { label: t("exportKml"), run: () => { void exportFlight("kml"); } },
+      { cmd: "plot-flight", label: t("exportAcmi"), run: () => { void exportFlight("acmi"); } },
+      { cmd: "plot-flight", label: t("exportFlightCsv"), run: () => { void exportFlight("csv"); } },
+      { cmd: "plot-flight", label: t("exportKml"), run: () => { void exportFlight("kml"); } },
     ] : []),
   ];
-  const plotItems = (withSpan = true): MenuItem[] => [
-    // CC4: the span between the two cursors - a note, Find similar, What changed? - first (a time plot only)
-    ...(withSpan && onTimeAxis(plot) ? spanMenuItems(plot.id) : []),
-    ...(geoPicksHidden ? [{ label: t("geoTrackShow"), run: () => setGeoPicks(true) }, { label: "", run: () => {}, sep: true }] : []),
-    // review (owner, 2026-11-13: tidy the menus): every way to save or export this plot in one submenu - it was
-    // six to nine lines at the top of the menu; Copy image (the everyday one) stays a line of its own
-    // FR1: the rename is always here (a one-line plot shows no title; the others only a double-click on it)
-    ...(!editingTitle ? [{ label: t("plotRename"), run: () => setEditingTitle(true) }] : []),
-    // M5 (student review): a figure's caption and y-axis label for the report (PDF / Word / HTML)
-    { label: t("plotCaption"), run: async () => {
-      const v = await prompt(t("plotCaption"), t("plotCaptionLabel"), plot.caption ?? "", true, t("plotCaptionNote"));
-      if (v !== null) actions.setPlotCaption(plot.id, v.trim());
-    } },
-    { label: t("plotSaveExport"), run: () => {}, items: saveExportItems() },
-    { label: t("copyImage"), run: copyImage, disabled: !plot.signals.length },
-    // CP1: for a Confluence page (the HTML macro: interactive; pasted straight in: picture + table + notes)
-    { label: t("cfSendPlot"), run: () => { void sendToConfluence(tab, plot); }, disabled: !plotHasContent(plot) },   // CP4: straight to the page
-    { label: t("clipPlot"), run: () => { void copyForConfluence(tab, plot); }, disabled: !plotHasContent(plot) },
-    { label: t("rdAddToReport"), run: () => addToReport(tab, tab.plots.indexOf(plot)), disabled: !plotHasContent(plot) },   // RE1
-    // P7: the Places panel, docked in this Map
-    ...(isMap ? [{ label: `${t("plPanel")}…`, run: () => useApp.setState({ placesPanel: plot.id }) },
-      // N11: the objects' attitudes in one place, a plot beside the map
-      { label: t("attBeside"), run: () => actions.attitudeBeside(plot.id) },
-      // N16b: where each chosen track would land if it fell now - an impact point on this map that moves with the time
-      { label: t("shadowMenu"), run: () => { void import("../fallToGround").then((m) => m.shadowImpact(plot.id)); }, disabled: !plot.objects?.some((o) => o.alt) }] : []),
-    { label: "", run: () => {}, sep: true },
+  /* DS2 (the audit's design (a)): the plot's menu in named groups, at most 12 rows a user can click - the span first,
+     then View ▸, Its lines ▸, This plot ▸, Save / export / share ▸ and Remove this plot. Each part is also a registry
+     command's second list (plotHandles.ts), and each item names its command. */
+  const SEP: MenuItem = { label: "", run: () => {}, sep: true };
+  const heading = (label: string): MenuItem => ({ label, run: () => {}, heading: true });
+  const cellName = (tb: Tab, k: number) => t("plotCell", { r: Math.floor(k / Math.max(1, tb.cols)) + 1, c: (k % Math.max(1, tb.cols)) + 1 });
+  const legendPref = plot.legend ?? "auto";
+  const winOn = useApp((s) => !!s.windowStats[plot.id]) && mode === "time";
+  const legendItems = (): MenuItem[] => [
+    ...([["auto", "legendAuto"], ["top", "legendTop"], ["side", "legendSide"], ["off", "legendOff"]] as const)
+      .map(([k, key]) => ({ cmd: "plot-legend", label: t(key), checked: legendPref === k, run: () => actions.updatePlot(plot.id, { legend: k === "auto" ? undefined : k }) })),
+    // F2: on demand - the statistics of the time on screen beside each line (a view choice, not saved)
+    ...(mode === "time" ? [{ label: "", run: () => {}, sep: true }, { cmd: "plot-winstats", label: t("legendWinStats"), checked: winOn, run: () => useApp.setState((st) => {
+      const w = { ...st.windowStats };
+      if (w[plot.id]) delete w[plot.id]; else w[plot.id] = true;
+      return { windowStats: w };
+    }) }] : []),
+  ];
+  const viewItems = (): MenuItem[] => {
+    const st = useApp.getState();
+    const hl = highlightItems(plot.id);
+    return [
+      { cmd: "zoomback", label: t("ctxZoomBack"), run: () => actions.zoomBack(), disabled: !(st.zoomHistory[rangeKey(tab, plot)] ?? []).length },
+      // LY4: this plot only, unless its X is linked to the others (then they reset together - the item says so)
+      { cmd: "plot-showall", label: tab.linkX && tab.plots.length > 1 ? t("ly4ShowAllLinked") : t("ly4ShowAllPlot"), run: () => actions.resetPlotZoom(plot.id) },
+      { cmd: "plot-axis", label: t("axisLimits") + ((plot.xlim || plot.ylim) ? " •" : ""), run: () => useApp.setState({ axisDialog: plot.id }) },
+      SEP, heading(t("legend")), ...legendItems(),
+      // MR3: two or more recordings in the plot - one of them in its colour, the rest thin grey (UI only); three or
+      // more: their envelope (the existing env view) instead of a line each
+      ...(hl.length ? [SEP, heading(t("mrcHighlight")), ...hl,
+        ...(plotRecordings().length >= 3 ? [{ cmd: "plot-envelope", label: t("mrcEnvelope"), run: () => actions.setPlotMode(plot.id, "env") }] : [])] : []),
+    ];
+  };
+  const linesItems = (): MenuItem[] => {
     // the error between two lines (a flight computer's X against the true X), here or in every such plot
-    ...(() => {
-      const two = twoLines(plot);
-      const all = plotsWithTwoLines();
-      const items: MenuItem[] = [];
-      if (two) items.push({ label: t("pairErrOne", { b: signalName(runs, two[1], false), a: signalName(runs, two[0], false) }), run: () => { void errorsOf([plot]); } });
-      if (all.length > 1) items.push({ label: t("pairErrAll", { n: all.length }), run: () => { void errorsOf(all); } });
-      return items.length ? [...items, { label: "", run: () => {}, sep: true }] : [];
-    })(),
-    // U3: the tab shows its lanes once above the plots; this plot can show them again itself
-    ...(onTimeAxis(plot) && tabBandLanes(useApp.getState().ws.globalStates, tab).length
-      ? [{ label: (plot.ownBand ? "✓ " : "") + t("bandInPlot"), run: () => actions.updatePlot(plot.id, { ownBand: !plot.ownBand || undefined }) }] : []),
-    // N2 / L10: move this plot - another cell of this tab (the two change places), another tab (its first free
-    // cell; the grid grows when it has none), a new tab. One level of submenu (the menu's own limit).
-    { label: t("plotMoveTo"), run: () => {}, items: [
+    const two = twoLines(plot), all = plotsWithTwoLines();
+    const lab = two ? quickLabels(two, runs) : null;
+    const recs = plotRecordings();
+    const instead = insteadItem([plot]);
+    return [
+      ...(two && lab ? [{ cmd: "plot-error", label: t("pairErrOne", { b: lab.get(two[1])!, a: lab.get(two[0])! }), run: () => { void errorsOf([plot]); } }] : []),
+      ...(all.length > 1 ? [{ cmd: "plot-error-all", label: t("pairErrAll", { n: all.length }), run: () => { void errorsOf(all); } }] : []),
+      // U3: the tab shows its lanes once above the plots; this plot can show them again itself
+      ...(onTimeAxis(plot) && tabBandLanes(useApp.getState().ws.globalStates, tab).length
+        ? [{ cmd: "plot-band", label: (plot.ownBand ? "✓ " : "") + t("bandInPlot"), run: () => actions.updatePlot(plot.id, { ownBand: !plot.ownBand || undefined }) }] : []),
+      // LY3: one recording's lines out of this plot; the file's own menu clears them everywhere
+      ...(recs.length >= 2 ? [SEP, heading(t("lyRemoveRecLines")), ...listRecordings(runs).filter((r) => recs.includes(r.id))
+        .map((r): MenuItem => ({ cmd: "plot-reclines", label: `${r.tag} · ${r.label}`, run: () => actions.removeRecordingFromPlot(plot.id, r.runIds) }))] : []),
+      // LY4: this plot's lines of one recording as the same signals of another (the tab's right-click: the whole tab)
+      ...(instead ? [SEP, ...flatSub([{ ...instead, cmd: "plot-instead" }])] : []),
+      SEP,
+      { cmd: "plot-clear", label: t("mnClearPlot"), run: () => actions.clearPlot(plot.id), disabled: !plotHasContent(plot) && !plot.xSignal },
+    ];
+  };
+  const thisPlotItems = (): MenuItem[] => {
+    const kind = mergeKind(plot);
+    const mergeTo = useApp.getState().ws.tabs.flatMap((tb, n) => tb.plots.map((p, k) => ({ tb, n, p, k })))
+      .filter(({ p }) => p.id !== plot.id && plotHasContent(p) && mergeKind(p) === kind);
+    const copyTo = otherPlotsOf(plot.id).filter(({ p }) => !plotHasContent(p) || mergeKind(p) === kind);
+    const tabName = (tb: Tab, n: number) => tb.name || `${t("tab")} ${n + 1}`;
+    return [
+      // FR1: the rename is always here (a one-line plot shows no title; the others only a double-click on it)
+      ...(!editingTitle ? [{ cmd: "plot-rename", label: t("plotRename"), run: () => setEditingTitle(true) }] : []),
+      // M5 (student review): a figure's caption and y-axis label for the report (PDF / Word / HTML)
+      { cmd: "plot-caption", label: t("plotCaption"), run: async () => {
+        const v = await prompt(t("plotCaption"), t("plotCaptionLabel"), plot.caption ?? "", true, t("plotCaptionNote"));
+        if (v !== null) actions.setPlotCaption(plot.id, v.trim());
+      } },
+      ...(mode === "3d" ? [{ cmd: "g3-remove", label: t("g3Remove"), run: () => actions.remove3d(plot.id) }] : []),
+      // N2 / L10: another cell of this tab (the two change places), another tab (its first free cell), a new tab
+      SEP, heading(t("plotMoveTo")),
       ...(tab.plots.length > 1 ? tab.plots.map((p, k) => ({ p, k })).filter(({ k }) => !coveredCells(tab).has(k)).map(({ p, k }): MenuItem => ({
-        label: `${t("plotCell", { r: Math.floor(k / Math.max(1, tab.cols)) + 1, c: (k % Math.max(1, tab.cols)) + 1 })}${p.title ? ` · ${p.title}` : ""}`,
-        checked: k === index, disabled: k === index, run: () => actions.swapPlots(index, k) })) : []),
-      { label: "", run: () => {}, sep: true },
+        cmd: "plot-moveto", label: `${cellName(tab, k)}${p.title ? ` · ${p.title}` : ""}`, checked: k === index, disabled: k === index, run: () => actions.swapPlots(index, k) })) : []),
       ...useApp.getState().ws.tabs.map((tb, n) => ({ tb, n })).filter(({ tb }) => tb.id !== tab.id).map(({ tb, n }): MenuItem => ({
-        label: `→ ${tb.name || `${t("tab")} ${n + 1}`}`, run: () => { actions.movePlotToTab(plot.id, tb.id); } })),
-      { label: `+ ${t("plotMoveNewTab")}`, run: () => { actions.movePlotToTab(plot.id, "new"); } },
-    ] },
-    // L10: its lines (or objects) into a plot of the same kind, on any tab
-    (() => {
-      const kind = mergeKind(plot);
-      const targets = useApp.getState().ws.tabs.flatMap((tb, n) => tb.plots.map((p, k) => ({ tb, n, p, k })))
-        .filter(({ p }) => p.id !== plot.id && plotHasContent(p) && mergeKind(p) === kind);
-      return { label: t("plotAddLinesTo"), run: () => {}, disabled: !plotHasContent(plot) || !targets.length, title: targets.length ? undefined : t("plotNoMergeTarget"),
-        items: targets.map(({ tb, n, p, k }): MenuItem => ({
-          label: `${tb.name || `${t("tab")} ${n + 1}`} · ${p.title || t("plotCell", { r: Math.floor(k / Math.max(1, tb.cols)) + 1, c: (k % Math.max(1, tb.cols)) + 1 })}`,
-          run: () => { actions.mergePlotInto(plot.id, p.id); } })) } as MenuItem;
-    })(),
-    // owner, 2026-11-18: a full copy of this plot - into another plot (an empty one becomes this plot; one with
-    // lines of the same kind gets them all), a new plot on this tab or a new tab; this plot stays as it is
-    (() => {
-      const kind = mergeKind(plot);
-      const targets = otherPlots().filter(({ p }) => !plotHasContent(p) || mergeKind(p) === kind);
-      return { label: t("plotCopyTo"), run: () => {}, disabled: !plotHasContent(plot), items: [
-        ...targets.map(({ p, label }): MenuItem => ({ label, run: () => { actions.copyPlotInto(plot.id, p.id); } })),
-        ...(targets.length ? [{ label: "", run: () => {}, sep: true }] : []),
-        { label: `+ ${t("plotCopyNewPlot")}`, run: () => { actions.movePlotToTab(plot.id, tab.id, undefined, true); } },
-        { label: `+ ${t("plotMoveNewTab")}`, run: () => { actions.movePlotToTab(plot.id, "new", undefined, true); } },
-      ] } as MenuItem;
-    })(),
-    { label: t("axisLimits") + ((plot.xlim || plot.ylim) ? " •" : ""), run: () => useApp.setState({ axisDialog: plot.id }) },
-    { label: t("legend"), run: () => {}, items: legendItems() },
-    // MR3: two or more recordings in the plot (coloured by recording) - one of them in its colour, the rest thin grey
-    // (UI only); three or more: their envelope (the existing env view) instead of a line each
-    ...(() => {
-      const hl = highlightItem();
-      if (!hl) return [];
-      const items: MenuItem[] = [hl];
-      if (plotRecordings().length >= 3) items.push({ label: t("mrcEnvelope"), run: () => actions.setPlotMode(plot.id, "env") });
-      return items;
-    })(),
-    // LY3: one recording's lines out of this plot (two or more recordings in it); the file's own menu clears them everywhere
-    ...(plotRecordings().length >= 2 ? [{ label: t("lyRemoveRecLines"), run: () => {}, items: listRecordings(runs).filter((r) => plotRecordings().includes(r.id))
-      .map((r): MenuItem => ({ label: `${r.tag} · ${r.label}`, run: () => actions.removeRecordingFromPlot(plot.id, r.runIds) })) }] : []),
-    // LY4: this plot's lines of one recording as the same signals of another (the tab's right-click: the whole tab)
-    ...(() => { const it = insteadItem([plot]); return it ? [it] : []; })(),
-    { label: t("clearPlot"), run: () => actions.clearPlot(plot.id), disabled: !plotHasContent(plot) && !plot.xSignal },
-    ...(mode === "3d" ? [{ label: t("g3Remove"), run: () => actions.remove3d(plot.id) }] : []),
-    // LY3: an empty plot next to this one (a column / a row more, the others keep their places)
-    { label: t("lyAddPlot"), run: () => {}, items: (["beside", "below"] as const).map((w): MenuItem => ({
-      label: t(w === "beside" ? "lyAddBeside" : "lyAddBelow"), run: () => { actions.addPlotNextTo(plot.id, w); }, disabled: !canAddNextTo(tab, w) })) },
-    // LY4: the plot over its whole row / column (the empty plots there go), or back to its one cell
-    ...(tab.plots.length > 1 ? [{ label: t("ly4Span"), run: () => {}, items: (["row", "col", "one"] as const).map((h): MenuItem => ({
-      label: t(h === "row" ? "ly4SpanRow" : h === "col" ? "ly4SpanCol" : "ly4SpanOne"), run: () => { actions.spanPlot(plot.id, h); },
-      disabled: !canSpan(tab, index, h), title: h !== "one" && !canSpan(tab, index, h) ? t("ly4SpanWhyNot") : undefined })) }] : []),
+        cmd: "plot-moveto", label: `→ ${tabName(tb, n)}`, run: () => { actions.movePlotToTab(plot.id, tb.id); } })),
+      { cmd: "plot-moveto", label: `+ ${t("plotMoveNewTab")}`, run: () => { actions.movePlotToTab(plot.id, "new"); } },
+      // owner, 2026-11-18: a full copy of this plot - into another plot, a new plot on this tab or a new tab
+      SEP, heading(t("plotCopyTo")),
+      ...copyTo.map(({ p, label }): MenuItem => ({ cmd: "plot-copyto", label, run: () => { actions.copyPlotInto(plot.id, p.id); }, disabled: !plotHasContent(plot) })),
+      { cmd: "plot-copy", label: `+ ${t("plotCopyNewPlot")}`, run: () => { actions.movePlotToTab(plot.id, tab.id, undefined, true); }, disabled: !plotHasContent(plot) },
+      { cmd: "plot-copyto", label: `+ ${t("plotMoveNewTab")}`, run: () => { actions.movePlotToTab(plot.id, "new", undefined, true); }, disabled: !plotHasContent(plot) },
+      // L10: its lines (or objects) into a plot of the same kind, on any tab
+      SEP, heading(t("plotAddLinesTo")),
+      ...(mergeTo.length ? mergeTo.map(({ tb, n, p, k }): MenuItem => ({ cmd: "plot-addlines", label: `${tabName(tb, n)} · ${p.title || cellName(tb, k)}`,
+        run: () => { actions.mergePlotInto(plot.id, p.id); }, disabled: !plotHasContent(plot) }))
+        : [{ cmd: "plot-addlines", label: t("plotNoMergeTargetShort"), why: t("plotNoMergeTarget"), disabled: true, run: () => {} }]),
+      // LY3: an empty plot next to this one (a column / a row more, the others keep their places)
+      SEP, heading(t("lyAddPlot")),
+      ...(["beside", "below"] as const).map((w): MenuItem => ({ cmd: w === "beside" ? "plot-add-beside" : "plot-add-below",
+        label: t(w === "beside" ? "lyAddBeside" : "lyAddBelow"), run: () => { actions.addPlotNextTo(plot.id, w); }, disabled: !canAddNextTo(tab, w) })),
+      // LY4: the plot over its whole row / column (the empty plots there go), or back to its one cell
+      ...(tab.plots.length > 1 ? [SEP, heading(t("ly4Span")), ...(["row", "col", "one"] as const).map((h): MenuItem => ({ cmd: "plot-size",
+        label: t(h === "row" ? "ly4SpanRow" : h === "col" ? "ly4SpanCol" : "ly4SpanOne"), run: () => { actions.spanPlot(plot.id, h); },
+        disabled: !canSpan(tab, index, h), why: h !== "one" && !canSpan(tab, index, h) ? t("ly4SpanWhyNot") : undefined }))] : []),
+    ];
+  };
+  const shareItems = (): MenuItem[] => [
+    { cmd: "plot-copyimg", label: t("copyImage"), run: copyImage, disabled: !plot.signals.length },
+    { cmd: "rdplot", label: t("rdAddToReport"), run: () => addToReport(tab, tab.plots.indexOf(plot)), disabled: !plotHasContent(plot) },   // RE1
+    // CP1: for a Confluence page (the HTML macro: interactive; pasted straight in: picture + table + notes)
+    { cmd: "confluence", label: t("cfSendPlot"), run: () => { void sendToConfluence(tab, plot); }, disabled: !plotHasContent(plot) },   // CP4: straight to the page
+    { cmd: "confluence", label: t("clipPlot"), run: () => { void copyForConfluence(tab, plot); }, disabled: !plotHasContent(plot) },
+    SEP, heading(t("mnExport")), ...saveExportItems(),
+  ];
+  const plotItems = (withSpan = true): MenuItem[] => [
+    // CC4: the span between the two cursors - a note, Find similar, What changed?, its analyses - first (a time plot)
+    ...(withSpan && onTimeAxis(plot) ? spanMenuItems(plot.id) : []),
+    ...(geoPicksHidden ? [{ cmd: "geo-track", label: t("geoTrackShow"), run: () => setGeoPicks(true) }, SEP] : []),
+    // P7: the Places panel, docked in this Map; N11: the objects' attitudes beside it; N16b: where each track would land
+    ...(isMap ? [heading(t("mnMap")),
+      { cmd: "placeGo", label: `${t("plPanel")}…`, run: () => useApp.setState({ placesPanel: plot.id }) },
+      { cmd: "att-beside", label: t("attBeside"), run: () => actions.attitudeBeside(plot.id) },
+      { cmd: "shadow", label: t("shadowMenu"), run: () => { void import("../fallToGround").then((m) => m.shadowImpact(plot.id)); }, disabled: !plot.objects?.some((o) => o.alt) },
+      SEP] : []),
+    { cmd: "plot-view", label: t("mnView"), run: () => {}, items: viewItems() },
+    { cmd: "plot-lines", label: t("mnLines"), run: () => {}, items: linesItems() },
+    { cmd: "plot-this", label: t("mnThisPlot"), run: () => {}, items: thisPlotItems() },
+    { cmd: "plot-share", label: t("mnShare"), run: () => {}, items: shareItems() },
+    SEP,
     // LY1 (owner, 2026-12-16): the plot itself out of the tab - the others keep their places (layout.ts gridWithout)
-    { label: t("lyRemovePlot"), run: () => actions.removePlot(plot.id),
+    { cmd: "ly-remove-plot", label: t("lyRemovePlot"), run: () => actions.removePlot(plot.id),
       disabled: tab.plots.length <= 1 && !plotHasContent(plot) && !plot.xSignal && !plot.title },
   ];
+  // DS2: the same parts for Ctrl+K's plot commands (plot-view, plot-csv, plot-copyimg...) - the active plot's
+  // (after each render, never during it: the parts read refs when they run)
+  useEffect(() => { plotHandles.set(plot.id, { view: viewItems, lines: linesItems, thisPlot: thisPlotItems, share: shareItems,
+    exports: saveExportItems, copyImage: () => { void copyImage(); }, geoTrack: geoPicksHidden ? () => setGeoPicks(true) : null }); });
+  useEffect(() => () => { plotHandles.delete(plot.id); }, [plot.id]);
   /* LY4: two or more plots selected (Ctrl / Shift + click on their headers) - the menu acts on all of them and says so;
-     what is for one plot at a time is disabled with the reason */
+     what is for one plot at a time is one greyed row with the reason */
   const selIds = () => { const sel = useApp.getState().plotSel; return sel.length > 1 && sel.includes(plot.id) ? tab.plots.filter((p) => sel.includes(p.id)).map((p) => p.id) : null; };
   const multiItems = (ids: string[]): MenuItem[] => {
     const n = ids.length, sel = tab.plots.filter((p) => ids.includes(p.id));
-    const one = (label: string): MenuItem => ({ label, run: () => {}, disabled: true, title: t("ly4OneOnly") });
     const lines = sel.flatMap((p) => p.signals.map((s) => ({ plotId: p.id, sig: s.sig })));
     return [
-      { label: t("ly4SelN", { n }), run: () => {}, disabled: true },
-      { label: "", run: () => {}, sep: true },
-      { label: t("ly4ShowAllN", { n }), run: () => ids.forEach((id) => actions.resetPlotZoom(id)) },
-      { label: t("ly4StyleN", { n }), run: () => useApp.setState({ styleDialog: { name: t("ly4SelN", { n }), sigs: Array.from(new Set(lines.map((l) => l.sig))), lines } }), disabled: !lines.length },
-      { label: t("ly4LegendN", { n }), run: () => {}, items: ([["auto", "legendAuto"], ["top", "legendTop"], ["side", "legendSide"], ["off", "legendOff"]] as const)
-        .map(([k, key]): MenuItem => ({ label: t(key), run: () => actions.updatePlots(ids, { legend: k === "auto" ? undefined : k }) })) },
-      { label: t("ly4MoveTabN", { n }), run: () => {}, items: [
+      heading(t("ly4SelN", { n })),
+      { cmd: "plots-showall", label: t("ly4ShowAllN", { n }), run: () => ids.forEach((id) => actions.resetPlotZoom(id)) },
+      { cmd: "plots-style", label: t("ly4StyleN", { n }), run: () => useApp.setState({ styleDialog: { name: t("ly4SelN", { n }), sigs: Array.from(new Set(lines.map((l) => l.sig))), lines } }), disabled: !lines.length },
+      { cmd: "plots-legend", label: t("ly4LegendN", { n }), run: () => {}, items: ([["auto", "legendAuto"], ["top", "legendTop"], ["side", "legendSide"], ["off", "legendOff"]] as const)
+        .map(([k, key]): MenuItem => ({ cmd: "plots-legend", label: t(key), run: () => actions.updatePlots(ids, { legend: k === "auto" ? undefined : k }) })) },
+      { cmd: "plots-move", label: t("ly4MoveTabN", { n }), run: () => {}, items: [
         ...useApp.getState().ws.tabs.map((tb, k) => ({ tb, k })).filter(({ tb }) => tb.id !== tab.id).map(({ tb, k }): MenuItem => ({
-          label: `→ ${tb.name || `${t("tab")} ${k + 1}`}`, run: () => actions.movePlotsToTab(ids, tb.id) })),
-        { label: `+ ${t("plotMoveNewTab")}`, run: () => actions.movePlotsToTab(ids, "new") }] },
-      { label: "", run: () => {}, sep: true },
-      { label: t("ly4ClearN", { n }), run: () => actions.clearPlots(ids), disabled: !sel.some((p) => plotHasContent(p) || p.xSignal) },
-      { label: t("ly4RemoveN", { n }), run: () => actions.removePlots(ids), danger: true },
-      { label: "", run: () => {}, sep: true },
-      one(t("plotRename")), one(t("plotCaption")), one(t("plotSaveExport")), one(t("copyImage")), one(t("rdAddToReport")), one(t("axisLimits")),
-      one(t("lyAddPlot")), one(t("ly4Span")),
-      { label: "", run: () => {}, sep: true },
-      { label: t("ly4SelClear"), run: () => useApp.setState({ plotSel: [] }) },
+          cmd: "plots-move", label: `→ ${tb.name || `${t("tab")} ${k + 1}`}`, run: () => actions.movePlotsToTab(ids, tb.id) })),
+        { cmd: "plots-move", label: `+ ${t("plotMoveNewTab")}`, run: () => actions.movePlotsToTab(ids, "new") }] },
+      SEP,
+      { cmd: "plots-clear", label: t("ly4ClearN", { n }), run: () => actions.clearPlots(ids), disabled: !sel.some((p) => plotHasContent(p) || p.xSignal) },
+      { cmd: "plots-remove", label: t("ly4RemoveN", { n }), run: () => actions.removePlots(ids), danger: true },
+      SEP,
+      { cmd: "plot-rename", label: t("mnOneOnly"), why: t("ly4OneOnly"), disabled: true, run: () => {} },
+      SEP,
+      { cmd: "plots-selclear", label: t("ly4SelClear"), run: () => useApp.setState({ plotSel: [] }) },
     ];
   };
   const openPlotMenu = (e: React.MouseEvent) => {
@@ -419,43 +377,43 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     useApp.setState({ menu: { x: rtl ? r.left : r.right - 200, y: r.bottom + 4, items: ids ? multiItems(ids) : plotItems() } });
   };
   /* a right-click in the plot: the moment under the pointer (time-like plots put it on the event) first */
+  /* a right-click in the plot: the span (time plots), the moment under the pointer (time-like plots put it on the
+     event), a lane's own items, a place on the map - then the plot's menu */
   const onPlotContext = (e: React.MouseEvent) => {
     const ids = selIds();
     if (ids) { openMenu(e, multiItems(ids)); return; }
     const at = (e.nativeEvent as MouseEvent & { svTime?: number }).svTime;
-    const st = useApp.getState();
-    const tb = tab, key = rangeKey(tb, plot);
+    // no span yet: the ⋯ menu's teaching row is left out here - the moment's "Second cursor here" is that step
+    const spanAll = onTimeAxis(plot) ? spanMenuItems(plot.id) : [];
+    const hasSpan = spanAll.some((x) => x.heading);
+    const spanItems = hasSpan ? spanAll : [];
     const timeItems: MenuItem[] = typeof at === "number" && Number.isFinite(at) ? [
-      { label: t("ctxCursorHere"), run: () => useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, t1: at, active: 1 } }) },
-      { label: t("ctxCursor2Here"), run: () => {
+      heading(t("mnAtHead", { t: fmtNum(at, lang, 6) })),
+      { cmd: "cursor", label: t("ctxCursorHere"), run: () => useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, t1: at, active: 1 } }) },
+      { cmd: "dual", label: t("ctxCursor2Here"), run: () => {
         const c = useApp.getState().cursor;
         useApp.setState({ cursor: { ...c, on: true, dual: true, t1: c.t1 ?? at, t2: at, active: 2 } });
       } },
-      { label: t("ctxNoteHere"), run: () => {
+      // (with a span its own Note is above - one note item, not two)
+      ...(hasSpan ? [] : [{ cmd: "note", label: t("ctxNoteHere"), run: () => {
         const c = useApp.getState().cursor;
         useApp.setState({ cursor: { ...c, on: true, t1: c.active === 2 && c.dual ? c.t1 : at, t2: c.active === 2 && c.dual ? at : c.t2 } });
         actions.addNoteAtCursor();
-      } },
-      { label: "", run: () => {}, sep: true },
-      { label: t("ctxZoomBack"), run: () => actions.zoomBack(), disabled: !(st.zoomHistory[key] ?? []).length },
-      // LY4: this plot only, unless its X is linked to the others (then they reset together - the item says so)
-      { label: tb.linkX && tb.plots.length > 1 ? t("ly4ShowAllLinked") : t("ly4ShowAllPlot"), run: () => actions.resetPlotZoom(plot.id) },
-      { label: "", run: () => {}, sep: true },
+      } }]),
+      SEP,
     ] : [];
-    // a right-click on a state lane: that lane's menu first (where it is shown, remove it)
+    // a right-click on a state lane: that lane's menu (where it is shown, remove it), named by its signal
     const lane = (e.nativeEvent as MouseEvent & { svLane?: string }).svLane;
     const laneItems: MenuItem[] = lane ? [
-      { label: signalName(runs, lane, false), run: () => {}, disabled: true },
-      ...laneMenuItems(plot.id, lane, true),
-      { label: "", run: () => {}, sep: true },
+      { cmd: "line-lane", label: signalName(runs, lane, false), run: () => {}, items: laneMenuItems(plot.id, lane, true).map((x) => ({ ...x, cmd: "line-lane" })) },
+      SEP,
     ] : [];
     // P7: a right-click on the Map's ground: a place there (the drawing put the position on the event)
     const geo = (e.nativeEvent as MouseEvent & { svGeo?: { lat: number; lon: number; ground: number | null } }).svGeo;
     const geoItems: MenuItem[] = geo ? [
-      { label: t("plAddHere"), run: () => useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: geo.lat, lon: geo.lon, ...(geo.ground !== null ? { alt: geo.ground } : {}) } } }) },
-      { label: "", run: () => {}, sep: true },
+      { cmd: "placeAdd", label: t("plAddHere"), run: () => useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: geo.lat, lon: geo.lon, ...(geo.ground !== null ? { alt: geo.ground } : {}) } } }) },
+      SEP,
     ] : [];
-    const spanItems = onTimeAxis(plot) ? spanMenuItems(plot.id) : [];
     openMenu(e, [...spanItems, ...geoItems, ...laneItems, ...timeItems, ...plotItems(false)]);
   };
   const modes: [PlotMode, string][] = [["time", t("modeTime")], ["xy", "X-Y"], ["xyz", t("modeXyz")], ["geo", t("modeGeo")], ["att", t("modeAtt")], ["fft", "FFT"], ["hist", t("modeHist")], ["contour", t("modeContour")], ["step", t("modeStep")], ["spec", t("modeSpec")], ["env", t("modeEnv")], ["video", t("modeVideo")],
@@ -512,7 +470,6 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const valuesOn = cursor.on || (!!hover && mode === "time");
   const valW = useRef<Record<string, number>>({});
   const [legendQ, setLegendQ] = useState("");
-  const legendPref = plot.legend ?? "auto";
   const legendAt: "top" | "side" | "off" = legendPref !== "auto" ? legendPref : (() => {
     if (!plot.signals.length || !secSize.w) return "top";
     const room = 2 * secSize.w - 200;            // the first row beside the title and the type, the second whole
@@ -545,18 +502,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     headMin.current = Math.max(headMin.current, h.offsetHeight);
     h.style.minHeight = `${headMin.current}px`;
   });
-  const legendItems = (): MenuItem[] => [
-    ...([["auto", "legendAuto"], ["top", "legendTop"], ["side", "legendSide"], ["off", "legendOff"]] as const)
-      .map(([k, key]) => ({ label: t(key), checked: legendPref === k, run: () => actions.updatePlot(plot.id, { legend: k === "auto" ? undefined : k }) })),
-    // F2: on demand - the statistics of the time on screen beside each line (a view choice, not saved)
-    ...(mode === "time" ? [{ label: "", run: () => {}, sep: true }, { label: t("legendWinStats"), checked: winOn, run: () => useApp.setState((st) => {
-      const w = { ...st.windowStats };
-      if (w[plot.id]) delete w[plot.id]; else w[plot.id] = true;
-      return { windowStats: w };
-    }) }] : []),
-  ];
   /* F2: the statistics of the visible window (/api/stats/window), asked again when the view settles */
-  const winOn = useApp((s) => !!s.windowStats[plot.id]) && mode === "time";
   const xView = useApp((s) => (winOn ? s.xViews[plot.id] : undefined));
   const dataVersion = useApp((s) => s.dataVersion);
   const [winStats, setWinStats] = useState<Record<string, { min: number; max: number; mean: number }>>({});
@@ -665,6 +611,9 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                   return <span className="wstat" title={t("winStatsHint")}>{t("winMin")} <b>{f(lo)}</b> · {t("winMean")} <b>{f(w.mean)}</b> · {t("winMax")} <b>{f(hi)}</b></span>;
                 })()}
                 {dlt && <span className="dlt" style={{ minWidth: `${valW.current[`${wkey}|d`]}ch` }} title={t("deltaHint")}>Δ {dlt}</span>}
+                {/* DS2: the chip's menu without knowing the right-click - shown on the selected chip */}
+                <span className="chip-more" role="button" aria-haspopup="menu" aria-label={t("chipMore", { name: shownName })} title={t("chipMore", { name: shownName })}
+                  onClick={(e) => chipMenu(e, s.sig)} onMouseDown={(e) => e.stopPropagation()}>▾</span>
                 <span className="rm" role="button" aria-label={t("removeSigNamed", { name: shownName })} title={t("removeSigNamed", { name: shownName })}
                   onClick={(e) => { e.stopPropagation(); actions.removeSignal(plot.id, s.sig); }}><Icon.X width={11} height={11} /></span>
               </span>
@@ -835,14 +784,14 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             {plot.objects!.map((o) => (
               <span key={o.id} className={`obj-chip${o.hidden ? " hidden" : ""}${pair.primary === o.id ? " primary" : pair.secondary === o.id ? " secondary" : ""}`} role="listitem"
                 onContextMenu={(e) => openMenu(e, [
-                  { label: t("relSetPrimary"), checked: pair.primary === o.id, run: () => actions.setObjectPair(plot.id, o.id, o.id === pair.secondary ? pair.primary : pair.secondary) },
-                  ...(plot.objects!.length > 1 ? [{ label: t("relSetSecondary"), checked: pair.secondary === o.id, disabled: pair.primary === o.id,
+                  { cmd: "obj-primary", label: t("relSetPrimary"), checked: pair.primary === o.id, run: () => actions.setObjectPair(plot.id, o.id, o.id === pair.secondary ? pair.primary : pair.secondary) },
+                  ...(plot.objects!.length > 1 ? [{ cmd: "obj-secondary", label: t("relSetSecondary"), checked: pair.secondary === o.id, disabled: pair.primary === o.id,
                     run: () => actions.setObjectPair(plot.id, pair.primary, o.id) }] : []),
-                  ...(pair.primary && pair.primary !== o.id ? [{ label: t("relErrors"), run: () => { const P = plot.objects!.find((x) => x.id === pair.primary); if (P) void errorSignals(P, o, plot.objects!); } },
-                    { label: t("relCompareWith"), run: () => { const P = plot.objects!.find((x) => x.id === pair.primary); if (P) void compareObjects(P, plot.objects!, "ned", o); } }] : []),
-                  { label: t("objEdit"), run: () => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } }) },
+                  ...(pair.primary && pair.primary !== o.id ? [{ cmd: "obj-errors", label: t("relErrors"), run: () => { const P = plot.objects!.find((x) => x.id === pair.primary); if (P) void errorSignals(P, o, plot.objects!); } },
+                    { cmd: "cmpobjects", label: t("relCompareWith"), run: () => { const P = plot.objects!.find((x) => x.id === pair.primary); if (P) void compareObjects(P, plot.objects!, "ned", o); } }] : []),
+                  { cmd: "obj-edit", label: t("objEdit"), run: () => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } }) },
                   // P7: a place where it is at the cursor
-                  { label: t("plMark"), disabled: !mapObjectAt.get(plot.id)?.(o.id), run: () => {
+                  { cmd: "obj-mark", label: t("plMark"), disabled: !mapObjectAt.get(plot.id)?.(o.id), run: () => {
                     const at = mapObjectAt.get(plot.id)?.(o.id);
                     const c = useApp.getState().cursor;
                     if (at) useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: at.lat, lon: at.lon, ...(at.alt !== null ? { alt: at.alt } : {}), color: o.color,

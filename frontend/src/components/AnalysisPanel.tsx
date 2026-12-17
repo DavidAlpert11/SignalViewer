@@ -170,6 +170,13 @@ export default function AnalysisPanel() {
     setKind("one"); setBatch(true); setMany(seed);
     useApp.setState({ analysisSeed: null });
   }, [seed]);
+  // DS2: a formula function found in Ctrl+K - the formula, written in
+  const formulaSeed = useApp((s) => s.analysisFormula);
+  useEffect(() => {
+    if (!formulaSeed) return;
+    setKind("fx"); setFx(formulaSeed);
+    useApp.setState({ analysisFormula: null });
+  }, [formulaSeed]);
   // MT6: a selection's pairs, for an operation other than − / + (the menu's *Other operation on the pairs…*)
   const pairSeed = useApp((s) => s.analysisPairSeed);
   useEffect(() => {

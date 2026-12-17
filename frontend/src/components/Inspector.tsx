@@ -305,6 +305,7 @@ export default function Inspector() {
   // D14 (3) / D8: a statistic of a line pinned to the run at a glance (by the signal's NAME, so it works on the
   // next file of the same kind; the profile's number is over the whole run - the mean a plain sample mean)
   const pinMenu = (e: React.MouseEvent, name: string) => openMenu(e, (["min", "max", "mean", "range"] as GlanceStat[]).map((stat) => ({
+    cmd: "glance-pin",
     label: t(`glStat_${stat}` as "glStat_max"),
     run: () => {
       const st = useApp.getState();

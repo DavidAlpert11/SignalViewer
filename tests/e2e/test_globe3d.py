@@ -12,7 +12,7 @@ import urllib.request
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, frames  # noqa: E402,F401
+from test_features import menu_item, env, frames  # noqa: E402,F401
 
 
 def more(pg, bar=".map-bar"):
@@ -484,15 +484,16 @@ def test_remove_the_3d_view_and_undo(g3multi):
     pg = g3multi
     P = "window.__sv.state().ws.tabs[0].plots[0]"
     pg.locator(".plot:has(.globe3d) .plot-more").click()                      # 26.U3: in the plot's ⋯ menu
-    pg.locator(".menu.ctx button", has_text="Remove the 3D view").click()
+    menu_item(pg, "Remove the 3D view")
     pg.wait_for_selector(".globe3d", state="detached")
     assert pg.evaluate(f"[{P}.mode, {P}.objects.length]") == ["time", 0]
     pg.keyboard.press("Control+z")                                              # back, with its objects
     pg.wait_for_selector(".globe3d-bar", timeout=60000)
     assert pg.evaluate(f"[{P}.mode, {P}.objects.length]") == ["3d", 3]
-    # "Clear plot" works on a plot that holds only objects (it was disabled for it)
+    # "Remove all lines (keep the plot)" (was Clear plot) works on a plot that holds only objects (it was disabled for it)
     pg.locator(".plot .plot-more").first.click()
-    item = pg.locator(".menu.ctx button", has_text="Clear plot")
+    pg.locator(".menu.ctx button[data-cmd='plot-lines']").hover()      # (DS2: Its lines ▸)
+    item = pg.locator(".menu.ctx.sub button[data-cmd='plot-clear']")
     assert item.is_enabled()
     item.click()
     assert pg.evaluate(f"[{P}.mode, {P}.objects.length]") == ["3d", 0]

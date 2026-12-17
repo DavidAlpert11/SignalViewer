@@ -152,16 +152,16 @@ export function vectorOpItems(sel: string[], plotId?: string): MenuItem[] {
     const eulerIn = (order: string) => conv({ out: "euler", out_order: order }, `euler${order}`);
     for (const k of keys) {
       if (k === "unit" || k === "deriv" || k === "integ") {
-        out.push({ label: tr(`ancQ_${k}` as TKey, { a: nm }), run: go(async () => done(await makeGroup(s.ids, { fn: k }, `${nm}_${k}`), plotId)) });
-      } else if (k === "toEuler") out.push({ label: tr("ancQ_toEuler", { a: nm }), run: eulerIn("321") });
-      else if (k === "toEulerOther") out.push({ label: tr("ancQ_toEulerOther"), run: () => {}, items: ORDERS.slice(1).map((o) => ({ label: o.split("").join("-"), run: eulerIn(o) })) });
-      else if (k === "toQuat") out.push({ label: tr("ancQ_toQuat", { a: nm }), run: conv({ out: "quat" }, "quat") });
-      else if (k === "toDcm") out.push({ label: tr("ancQ_toDcm", { a: nm }), run: conv({ out: "dcm" }, "dcm") });
-      else if (k === "toRotvec") out.push({ label: tr("ancQ_toRotvec", { a: nm }), run: conv({ out: "rotvec" }, "rotvec") });
-      else if (k === "toAxisAngle") out.push({ label: tr("ancQ_toAxisAngle", { a: nm }), run: conv({ out: "axisangle" }, "axisangle") });
-      else if (k === "qCont") out.push({ label: tr("ancQ_qCont"), run: conv({ out: "quat" }, "cont") });
-      else if (k === "qPos") out.push({ label: tr("ancQ_qPos"), run: conv({ out: "quat", qsign: "pos" }, "pos") });
-      else if (k === "define") out.push({ label: tr(s.kind === "dcm" ? "ancDefineDcm" : "ancDefineQuat") + "…",
+        out.push({ cmd: `vec-${k}`, label: tr(`ancQ_${k}` as TKey, { a: nm }), run: go(async () => done(await makeGroup(s.ids, { fn: k }, `${nm}_${k}`), plotId)) });
+      } else if (k === "toEuler") out.push({ cmd: "vec-toEuler", label: tr("ancQ_toEuler", { a: nm }), run: eulerIn("321") });
+      else if (k === "toEulerOther") out.push({ cmd: "vec-toEulerOther", label: tr("ancQ_toEulerOther"), run: () => {}, items: ORDERS.slice(1).map((o) => ({ label: o.split("").join("-"), run: eulerIn(o) })) });
+      else if (k === "toQuat") out.push({ cmd: "vec-toQuat", label: tr("ancQ_toQuat", { a: nm }), run: conv({ out: "quat" }, "quat") });
+      else if (k === "toDcm") out.push({ cmd: "vec-toDcm", label: tr("ancQ_toDcm", { a: nm }), run: conv({ out: "dcm" }, "dcm") });
+      else if (k === "toRotvec") out.push({ cmd: "vec-toRotvec", label: tr("ancQ_toRotvec", { a: nm }), run: conv({ out: "rotvec" }, "rotvec") });
+      else if (k === "toAxisAngle") out.push({ cmd: "vec-toAxisAngle", label: tr("ancQ_toAxisAngle", { a: nm }), run: conv({ out: "axisangle" }, "axisangle") });
+      else if (k === "qCont") out.push({ cmd: "vec-qCont", label: tr("ancQ_qCont"), run: conv({ out: "quat" }, "cont") });
+      else if (k === "qPos") out.push({ cmd: "vec-qPos", label: tr("ancQ_qPos"), run: conv({ out: "quat", qsign: "pos" }, "pos") });
+      else if (k === "define") out.push({ cmd: "vec-define", label: tr(s.kind === "dcm" ? "ancDefineDcm" : "ancDefineQuat") + "…",
         run: () => useApp.setState({ attDefine: { ids: s.ids, kind: s.kind === "dcm" ? "dcm" : "quat" } }) });
     }
     return out;
@@ -172,13 +172,13 @@ export function vectorOpItems(sel: string[], plotId?: string): MenuItem[] {
   const src = [...A.ids, ...B.ids];
   for (const k of keys) {
     if (k === "compare") {
-      out.push({ label: tr("ancQ_compare", { a, b }), run: go(() => sure(A, (dA) => sure(B, (dB) => compareAttitudes(dA, dB, a, b, unit)))) });
+      out.push({ cmd: "vec-compare", label: tr("ancQ_compare", { a, b }), run: go(() => sure(A, (dA) => sure(B, (dB) => compareAttitudes(dA, dB, a, b, unit)))) });
       continue;
     }
     const sym: Record<string, string> = { dot: `${a} · ${b}`, cross: `${a} × ${b}`, angle: `∠(${a}, ${b})`, diff: `${a} − ${b}`,
       along: `${a} ∥ ${b}`, across: `${a} ⊥ ${b}`, proj: `${a} → ${b}` };
     const label = tr(`ancQ_${k}` as TKey, { a, b });
-    out.push({ label, title: tr("ancGridNote", { a }), run: go(async () => {
+    out.push({ cmd: `vec-${k}`, label, title: tr("ancGridNote", { a }), run: go(async () => {
       if (k === "dot" || k === "angle") return done([await makeScalar(src, { fn: k }, sym[k])], plotId);
       if (k === "along") return done([await makeScalar(src, { fn: "along" }, sym.along)], plotId);
       if (k === "across") return done([await makeScalar(src, { fn: "across" }, sym.across)], plotId);

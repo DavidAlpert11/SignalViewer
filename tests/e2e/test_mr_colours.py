@@ -140,22 +140,24 @@ def test_mr3_eight_recordings_and_highlight_one(pg):
     colours = [x["color"] for x in _plot(pg)]
     assert len(set(colours)) == 8                                            # 8 recordings, 8 colours (the palette has 10)
     assert S(pg, "new Set(s.runs.filter((r) => r.format !== 'derived').map((r) => r.tag)).size") == 8
+    # DS2: a group of the plot's View ▸ (and of a line's Display ▸)
     pg.locator(".plot").first.locator(".plot-more").click()
-    pg.locator(".menu.ctx button", has_text="Highlight one recording").hover()
+    pg.locator(".menu.ctx button[data-cmd='plot-view']").hover()
+    pg.locator(".menu.ctx.sub .menu-head", has_text="Highlight one recording").wait_for()
     tag_c = S(pg, "s.runs.find((r) => r.name === 'rec_2.csv').tag")
-    pg.locator(".menu.ctx button", has_text=f"{tag_c} · ").first.click()
+    pg.locator(".menu.ctx.sub button", has_text=f"{tag_c} · ").first.click()
     rid = S(pg, "s.runs.find((r) => r.name === 'rec_2.csv').id")
     pg.wait_for_function(f"Object.values(window.__sv.state().highlightRec)[0] === '{rid}'")
     frames(pg, 3)
     pg.locator(".plot").first.locator(".plot-more").click()
-    assert pg.locator(".menu.ctx button", has_text="Envelope of the recordings").count() == 1   # three or more: the env view
-    pg.locator(".menu.ctx button", has_text="Highlight one recording").hover()
-    pg.locator(".menu.ctx button", has_text="None").click()
+    pg.locator(".menu.ctx button[data-cmd='plot-view']").hover()
+    assert pg.locator(".menu.ctx.sub button", has_text="Envelope of the recordings").count() == 1   # three or more: the env view
+    pg.locator(".menu.ctx.sub button", has_text="None - every").click()
     pg.wait_for_function("Object.keys(window.__sv.state().highlightRec).length === 0")
     # also from the legend's right-click on a line (MRi)
     pg.locator(".plot").first.locator(".chip").nth(4).click(button="right")
-    pg.locator(".menu.ctx button", has_text="Highlight one recording").hover()
-    pg.locator(".menu.ctx button", has_text=f"{tag_c} · ").first.click()
+    pg.locator(".menu.ctx button[data-cmd='line-display']").hover()
+    pg.locator(".menu.ctx.sub button", has_text=f"{tag_c} · ").first.click()
     pg.wait_for_function(f"Object.values(window.__sv.state().highlightRec)[0] === '{rid}'")
 
 

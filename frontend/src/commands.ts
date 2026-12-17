@@ -10,30 +10,20 @@
    2. its words in i18n/commands.ts + i18n/he/commands.ts: `kw_<id>` (the words a user would type, both languages'
       habits: "delete remove close plot chart graph") and `hp_<id>` (one line: what it does); a new label `cmd_<id>`;
    3. the menu item gets `cmd: "<id>"` (and `why` when it is greyed);
-   4. commands.test.ts checks the words, and that every menu label is a command or in NOT_COMMANDS with a reason.
-
-   PENDING - commands of abilities whose code is not on main yet (another worker's) or that live only inside a file
-   being restructured (PlotView / DataPanel / Inspector / quickOps / spanActions / fxActions): the second worker
-   registers them when those land, and empties NOT_YET in commands.test.ts:
-   - Find ▸ (the chip's / row's find menu), Go to time…, Show B instead of A, the eye (show / hide a line), reorder
-     lines, the span analyses (Spectrum / Histogram / X-Y / Step-response numbers of the span, Zoom here, Compare the
-     recordings here), several plots at once, vectors (norm, dot, cross, angle between), quaternion → Euler angles,
-     the delay between two signals, the frequency response, A → B (one signal in another's units);
-   - the plot's exports (CSV / pandas / MATLAB / PNG / PNG hi-res / SVG / HTML), Copy image, the plot's Move to ▸ /
-     Add its lines to ▸ / Copy to ▸ another plot (PlotView's own functions - exportCsv, saveImage, copyImage...);
-   - the signal row's Group ▸ and Read as ▸ (DataPanel's), the line's ƒ actions (fxActions' fxMenuItems: register its
-     ids edit / last / original / made / delete), the chip's Highlight-recording on a chip (PlotView's highlightItem);
-   - the multi-row menu's "Plot them / Change them / New signals" (DataPanel's), "Remove the N selected" (a new action). */
+   4. commands.test.ts checks the words, and that every menu row carries its `cmd` (or is in NOT_COMMANDS with a reason). */
 import { api, type RunInfo } from "./api";
 import { dictionaries, translate, type Lang, type TKey } from "./i18n";
-import { actions, activeTab, plotHasContent, useApp, type AppState, type MenuItem, type Plot } from "./store";
+import { actions, activeTab, plotHasContent, useApp, type AppState, type Plot } from "./store";
 import { pickPath } from "./store/selectors";
 import { canAddNextTo } from "./store/actions/layout";
 import { fuzzyScore, exactMatch } from "./fuzzy";
+import { menuSub, type SubCmd } from "./menuRows";
+import { MENU_COMMANDS } from "./commandsMenus";
+export { menuSub, type SubCmd };
 import { acrossRecordings, quickLabels, quickOpItems, twoLabel, TWO_OPS } from "./quickOps";
 import { listRecordings, recordingOf, recordingsOf } from "./recordings";
 import { errorsOf, twoLines } from "./errors";
-import { spanMenuItems } from "./spanActions";
+import { findSimilar } from "./spanActions";
 import { openWhatChanged } from "./investigation";
 import { createSignalItem } from "./createSignalMenu";
 import { clearFileItem } from "./clearing";
@@ -58,11 +48,10 @@ import type { Icon } from "./icons";
 /** What a command acts on, when it needs something: a line (a legend chip), a plot, a file, signals selected (Ctrl+click
  *  chips or rows - one or more, exactly two, three or more, the same signals of two recordings), two cursors, two
  *  files, a plot with two lines / two recordings. Unmet: the command is listed greyed with what to do. */
-export type Need = "line" | "plot" | "plotc" | "file" | "sel1" | "sel2" | "sel3" | "tworec" | "twofiles" | "span" | "twolines" | "tworecplot" | "plots2";
+export type Need = "line" | "plot" | "plotc" | "file" | "sel1" | "sel2" | "sel3" | "tworec" | "twofiles" | "span" | "twolines" | "tworecplot" | "plots2"
+  | "selmany" | "selvec" | "linechanged" | "linemade" | "threerecplot" | "map";
 
 type Tr = (k: TKey, p?: Record<string, string | number>) => string;
-/** One row of a command's second list (Legend ▸ Above / Beside...), shown in place in Ctrl+K */
-export interface SubCmd { id: string; label: string; run: () => void; off?: string }
 
 export interface Command {
   id: string;
@@ -74,6 +63,14 @@ export interface Command {
   icon?: keyof typeof Icon;
   /** the label with what it acts on ("Roll − Pitch"), when the need is met; else labelKey's words */
   label?: (tr: Tr, c: Ctx) => string;
+  /** with `needs`: what else must hold - the need's words say what to do while it does not (DS2) */
+  ok?: (c: Ctx) => boolean;
+  /** words it is found by beside kw_<id> (both languages; a generated command: the formula functions) */
+  words?: string;
+  /** its one line of help when it has no hp_<id> */
+  helpOf?: (l: Lang) => string;
+  /** listed after the other commands that match as well (a formula function: "cross product" finds the vectors' A × B first) */
+  late?: boolean;
   /** listed only while this holds (unlike `needs`, which lists it greyed) */
   when?: (c: Ctx) => boolean;
   /** in every area (help, settings, theme...), not only Recordings */
@@ -133,9 +130,17 @@ export function needMet(n: Need | undefined, c: Ctx): boolean {
     case "twolines": return !!c.plot && !!twoLines(c.plot);
     case "tworecplot": return !!c.plot && plotRecs(c.plot).length >= 2;
     case "plots2": return useApp.getState().plotSel.length > 1;
+    case "selmany": return c.sel.length >= 2;
+    case "selvec": return c.sel.length >= 3;
+    case "linechanged": return !!c.line && !c.line.sig.startsWith("derived/") && !!st().runs.some((r) => r.signals.some((s) => s.id === c.line!.sig && s.transform));
+    case "linemade": return !!c.line && c.line.sig.startsWith("derived/");
+    case "threerecplot": return !!c.plot && plotRecs(c.plot).length >= 3;
+    case "map": return !!c.plot && isMapPlot(c.plot) || !!activeTab(st().ws)?.plots.some((p) => isMapPlot(p) && (p.objects?.length ?? 0) > 0);
   }
 }
 export const needKey = (n: Need) => `need_${n}` as TKey;
+/** its need met, and what else it asks (`ok`) */
+export const isMet = (c: Command, ctx: Ctx) => needMet(c.needs, ctx) && (!c.needs || !c.ok || c.ok(ctx));
 
 const plotRecs = (p: Plot) => recordingsOf(useApp.getState().runs, p.signals.filter((s) => !s.state).map((s) => s.sig));
 const st = () => useApp.getState();
@@ -144,9 +149,6 @@ const fail = (e: unknown) => st().toast({ kind: "error", text: String((e as Erro
 const refreshRuns = async () => { useApp.setState({ runs: await api.listRuns(), dataVersion: st().dataVersion + 1 }); actions.dropStaleRanges(); };
 const sigName = (id: string) => { const s = st().runs.flatMap((r) => r.signals).find((x) => x.id === id); return s?.name ?? id.slice(id.indexOf("/") + 1); };
 const plotType = (c: Ctx, m: "hist" | "contour") => { if (c.plot) actions.setPlotMode(c.plot.id, m); };
-/** a menu's items as a command's second list (a disabled one greyed with its reason) */
-export const menuSub = (id: string, items: MenuItem[] | undefined): SubCmd[] => (items ?? []).filter((x) => !x.sep && !x.heading && !x.items)
-  .map((x, i) => ({ id: `${id}-${i}`, label: x.label, run: x.run, off: x.disabled ? x.why ?? "" : undefined }));
 
 /* the quick operations of the selection (quickOps.ts): the same items as the right-click of selected chips / rows,
    run from there - their labels name the signals ("Roll − Pitch") */
@@ -306,7 +308,7 @@ export const COMMANDS: Command[] = [
   /* ---------------------------------------------------------------- the span between the two cursors */
   { id: "span-note", labelKey: "cmd_span-note", group: "cursor", needs: "span", keys: "N", run: () => { void actions.addNoteAtCursor(); } },
   { id: "span-similar", labelKey: "cmd_span-similar", group: "cursor", needs: "span",
-    run: (c) => { const it = c.plot ? spanMenuItems(c.plot.id)[1] : undefined; it?.run(); } },
+    run: (c) => { if (c.plot) void findSimilar(c.plot.id); } },
   { id: "span-changed", labelKey: "cmd_span-changed", group: "cursor", needs: "span", run: (c) => openWhatChanged(c.span!) },
   { id: "cursor", labelKey: "cursor", group: "cursor", icon: "Cursor", keys: "Space", run: () => actions.toggleCursor() },
   { id: "dual", labelKey: "dualCursor", group: "cursor", icon: "Dual", keys: "D", run: () => actions.toggleDual() },
@@ -365,6 +367,8 @@ export const COMMANDS: Command[] = [
   { id: "theme", labelKey: "theme", group: "theme", icon: "Sun", everywhere: true, label: (tr) => `${tr("theme")}: ${st().theme === "dark" ? tr("light") : tr("dark")}`,
     run: () => useApp.setState({ theme: st().theme === "dark" ? "light" : "dark" }) },
   { id: "lang", labelKey: "language", group: "theme", icon: "Globe", everywhere: true, run: () => useApp.setState({ lang: st().lang === "he" ? "en" : "he" }) },
+  // DS2: the commands of the chip's, the plot's, the span's, a file's and a row's menus (commandsMenus.ts)
+  ...MENU_COMMANDS,
 ];
 
 /* ------------------------------------------------------------------ the runs that need a few lines */
@@ -439,14 +443,14 @@ export interface Entry {
 export function entryOf(c: Command, lang: Lang, ctx: Ctx = context()): Entry | null {
   if (c.when && !c.when(ctx)) return null;
   const tr: Tr = (k, p) => translate(lang, k, p);
-  const met = needMet(c.needs, ctx);
-  const label = met && c.label ? c.label(tr, ctx) : tr(c.labelKey);
+  const met = isMet(c, ctx);
+  const label = (met || !c.needs) && c.label ? c.label(tr, ctx) : tr(c.labelKey);
   const other = translate(otherLang(lang), c.labelKey);
   return {
-    id: c.id, label, group: tr(c.group), keys: c.keys, help: word(`hp_${c.id}`, lang) || undefined,
-    more: `${tr(c.group)} ${kwText(c.id)} ${other}`,
+    id: c.id, label, group: tr(c.group), keys: c.keys, help: word(`hp_${c.id}`, lang) || c.helpOf?.(lang) || undefined,
+    more: `${tr(c.group)} ${kwText(c.id)} ${other} ${c.words ?? ""}`,
     unmet: met ? undefined : tr(needKey(c.needs!)),
-    sub: c.sub && met ? () => c.sub!(tr, ctx) : undefined, time: c.time,
+    sub: c.sub && met ? () => c.sub!(tr, ctx) : undefined, time: c.time, late: c.late,
     run: () => c.run(ctx),
   };
 }
@@ -458,7 +462,7 @@ export function runCommand(id: string): boolean {
   const c = commandById(id);
   if (!c) return false;
   const ctx = context();
-  if (!needMet(c.needs, ctx)) { st().toast({ kind: "info", text: translate(st().lang, needKey(c.needs!)) }); return false; }
+  if (!isMet(c, ctx)) { st().toast({ kind: "info", text: translate(st().lang, needKey(c.needs!)) }); return false; }
   if (c.sub) { useApp.setState({ paletteOpen: true, paletteMode: "all", paletteSub: c.id }); return true; }
   c.run(ctx);
   return true;
@@ -529,7 +533,9 @@ export function rankEntries(items: Entry[], q: string): Entry[] {
     if (e.unmet) s -= 4;
     scored.push({ e, tier: strong ? 0 : 2, late: e.late ? 1 : 0, s, n });
   });
-  const anyFirm = scored.some((x) => x.tier < 3);
+  // a typo of a command's word ("sped" ~ "spec|trum") never hides the signal whose letters were typed in order
+  const anyFirm = scored.some((x) => x.tier < 2);
+  if (!anyFirm) for (const x of scored) if (x.tier === 2) x.tier = 4;
   return scored.filter((x) => x.tier < 3 || !anyFirm)
     .sort((a, b) => a.tier - b.tier || a.late - b.late || b.s - a.s || a.e.label.length - b.e.label.length || a.n - b.n)
     .map((x) => x.e);

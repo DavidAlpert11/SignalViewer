@@ -99,7 +99,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
   with every copy; the effort template; Messages; the envelope template). *Why?* names the matched signals; a used
   chip goes; × hides the line for that file, remembered by its name. The file's right-click menu (*Found in this file
   ▸*) and Ctrl+K list the same finds.
-- **Help → Name your signals (AU4, MT4):** every find, the names it recognises (read from the tables the finders use),
+- **Help → Prepare your recording (AU4, MT4):** every find, the names it recognises (read from the tables the finders use),
   a tick per find to build your own header, *Make this recording* (made-up data with exactly those names, opened at
   once), *An end-to-end recording* and *Save the guide…* (the whole guide as Markdown, in the app's language) - see
   [Name your signals](naming.md).
@@ -108,7 +108,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
   the accelerometers, the attitude against the gyros - each a signal with its limit); *End to end* (N16: every stage of
   the chain checked on its own and a tab per stage - see below); points aimed at - target, impact, waypoint, a commanded position -
   drawn on the map as points when they hold between steps.
-- **The guidance-navigation-control chain end to end (N16):** from the names alone (Help ▸ Name your signals ▸ *What
+- **The guidance-navigation-control chain end to end (N16):** from the names alone (Help ▸ Prepare your recording ▸ *What
   to record at each stage*) the app finds the 6-DOF, its model data, the sensors, the navigation solutions, guidance
   loops (acceleration per axis, altitude, climb, speed, course, path - and the TECS speed weight per mode), attitude and
   rate loops, servos and a mixer, and checks each stage on its own, on every sample: the 6-DOF's missing values, gaps,

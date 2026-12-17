@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_template_tabs import open_ardupilot_example, pg  # noqa: E402,F401
-from test_features import frames, settled  # noqa: E402
+from test_features import menu_item, frames, settled  # noqa: E402
 
 
 def _lane_title(pg, n=0):
@@ -66,7 +66,7 @@ def test_a_plot_shows_the_lane_again_and_single_plot_tabs_keep_theirs(pg):
     open_ardupilot_example(pg, attitude=True)
     pg.locator(".ov-strip .ov-phase").first.wait_for(timeout=20000)
     pg.locator(".plot").first.locator(".plot-more").click()
-    pg.locator(".menu.ctx button", has_text="State lanes in this plot too").click()
+    menu_item(pg, "State lanes in this plot too")
     pg.wait_for_function("window.__sv.state().ws.tabs[1].plots[0].ownBand === true")
     assert "MODE" in _lane_title(pg, 0) and "MODE" not in _lane_title(pg, 1)
     # X not linked: no band, every plot its lane again (as before U3)

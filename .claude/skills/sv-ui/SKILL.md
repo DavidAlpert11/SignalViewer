@@ -16,6 +16,11 @@ Rules: `/CLAUDE.md` ("Before changing anything" §3, "Invariants"). The practica
    `commands` i18n area; a menu item that does the same thing carries `cmd: "<id>"` (and `why` when it is disabled), and
    Ctrl+K lists it by itself. `commands.test.ts` scans every menu for items without a `cmd`. A task worth teaching gets a
    row in `howTo.ts`; a release's changes a `whatsNew.ts` entry; a one-time tip `hintOnce` in `hints.ts`.
+   **Menus (DS2)** - a right-click / ⋯ menu is groups with a heading (`heading: true`) and at most 12 top rows
+   (`MENU_ROWS` in `lineMenu.ts`); the rest goes into a submenu (`fitRows` / `flatSub` in `menuRows.ts`, one level). A row
+   that cannot run yet stays, greyed, with `why` (what to do first). The chip menu is `lineMenu.ts`, the span's
+   `spanActions.ts`, the plot's parts are `PlotView.tsx`'s viewItems / linesItems / thisPlotItems / shareItems (also
+   Ctrl+K's submenus through `plotHandles.ts`); a new row goes into the group it belongs to, never a new top row.
 2. **State** - a workspace change goes through `useApp.getState().commit((w) => { ...; return w; })` (Undo);
    UI-only state (`store/slices/ui.ts`) is `useApp.setState`. New saved fields are optional with defaults; never
    rename or repurpose one (old sessions must open). Server calls: one function in `api.ts`, one route in

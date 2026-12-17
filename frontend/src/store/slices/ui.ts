@@ -219,6 +219,8 @@ export interface UiSlice {
   whichRecLast: import("../../whichRecordings").RecordingChoice | null;
   /** MR9 (W8): a made signal handed to Create signals to be made again, filled in ("Edit how it is made…"). UI only. */
   analysisEdit: string | null;
+  /** DS2: Ctrl+K's formula function - Create signals opens on Formula with this written in */
+  analysisFormula: string | null;
   // W5 (MR5 / MR6)
   /** MR5: the picker of a strip is open - several states ticked at once, a row for each (one Undo). UI only. */
   stripPick: "overview" | "tab" | null;
@@ -388,6 +390,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   whichRec: null,
   whichRecLast: null,
   analysisEdit: null,
+  analysisFormula: null,
   // W5 (MR5 / MR6)
   stripPick: null,
   ovHidden: null,

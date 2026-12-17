@@ -6,7 +6,7 @@ curve within 200 px of the window's top; a demo's line does not keep offering wh
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
+from test_features import menu_item, S, env, open_files, pg, sig  # noqa: E402,F401
 
 # FR1 alone reached 32 % (21 % before it); with FR2's rows above the plots 36 % - the owner's line is 35 %
 MIN_SHARE = 35.0
@@ -75,12 +75,13 @@ def test_a_plot_with_one_line_says_its_name_once(pg):
     pg.wait_for_function("document.querySelectorAll('.plot .chip').length === 2")
     assert pg.locator(".plot-title").first.inner_text() == "Plot 1"
     pg.locator(".plot .plot-more").first.click()                         # two lines: the menu has the rename too
-    assert pg.locator(".menu.ctx button", has_text="Rename the plot").count() == 1
+    pg.locator(".menu.ctx button[data-cmd='plot-this']").hover()          # (DS2: This plot ▸)
+    assert pg.locator(".menu.ctx.sub button", has_text="Rename the plot").count() == 1
     pg.keyboard.press("Escape")
     pg.locator(".plot .chip .rm").last.click()                         # back to one line: rename it from the menu
     pg.wait_for_function("document.querySelectorAll('.plot .chip').length === 1")
     pg.locator(".plot .plot-more").first.click()
-    pg.locator(".menu.ctx button", has_text="Rename the plot").click()
+    menu_item(pg, "Rename the plot")
     pg.fill(".plot-head input", "Engine"); pg.press(".plot-head input", "Enter")
     assert pg.locator(".plot-title").first.inner_text() == "Engine"      # a name the user gave is shown
     assert S(pg, "s.ws.tabs[0].plots[0].title") == "Engine"

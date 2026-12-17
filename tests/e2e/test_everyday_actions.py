@@ -62,11 +62,13 @@ def test_ly4_2_3_show_all_for_one_plot_and_double_click_maximises(pg):
     _fill(pg, 2)
     pg.evaluate("() => window.__sv.state().commit(ws => { ws.tabs[0].linkX = false; return ws; })")
     pg.locator(".plot").first.click(button="right", position={"x": 300, "y": 200})
-    assert pg.locator(".menu.ctx button", has_text="Show all - this plot").count() == 1
+    pg.locator(".menu.ctx button[data-cmd='plot-view']").hover()            # (DS2: in the plot's View ▸)
+    assert pg.locator(".menu.ctx.sub button", has_text="Show all - this plot").count() == 1
     pg.keyboard.press("Escape")
     pg.evaluate("() => window.__sv.state().commit(ws => { ws.tabs[0].linkX = true; return ws; })")
     pg.locator(".plot").first.click(button="right", position={"x": 300, "y": 200})
-    assert pg.locator(".menu.ctx button", has_text="every plot with the linked time axis").count() == 1
+    pg.locator(".menu.ctx button[data-cmd='plot-view']").hover()            # (DS2: in the plot's View ▸)
+    assert pg.locator(".menu.ctx.sub button", has_text="every plot with the linked time axis").count() == 1
     pg.keyboard.press("Escape")
     # a double-click on the header's empty part: that plot alone, again: all of them
     pg.locator(".plot").nth(1).locator(".plot-head").dispatch_event("dblclick")

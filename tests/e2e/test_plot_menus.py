@@ -19,11 +19,12 @@ def test_plot_type_button_options_and_right_click(pg):
     assert pg.locator(".menu.ctx button[aria-checked=true]").inner_text().strip().endswith("Time")
     pg.keyboard.press("Escape")
 
-    # ⋯ in a short plot: every item is visible and on top (the plot card clipped Axis limits / Clear plot)
+    # ⋯ in a short plot: every item is visible and on top (the plot card clipped Axis limits / Clear plot) - its last
+    # row, Remove this plot (DS2: the rest are groups of a dozen rows)
     pg.locator(".plot").first.locator(".plot-more").click()
-    item = pg.locator(".menu.ctx button", has_text="Clear plot")
+    item = pg.locator(".menu.ctx button", has_text="Remove this plot")
     # (T2) the menu is placed after it is measured: judge it where it ends up, on top of everything
-    pg.wait_for_function("""() => { const b = [...document.querySelectorAll('.menu.ctx button')].find((x) => x.textContent.includes('Clear plot'));
+    pg.wait_for_function("""() => { const b = [...document.querySelectorAll('.menu.ctx button')].find((x) => x.textContent.includes('Remove this plot'));
         if (!b) return false; const r = b.getBoundingClientRect();
         const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!at && !!at.closest('.menu.ctx'); }""")
     b = item.bounding_box()
@@ -35,7 +36,7 @@ def test_plot_type_button_options_and_right_click(pg):
     x, y = ov["x"] + ov["width"] * 0.5, ov["y"] + ov["height"] * 0.5
     pg.mouse.click(x, y, button="right")
     labels = pg.locator(".menu.ctx button").all_inner_texts()
-    assert labels[0] == "Cursor here" and "Axis limits" in labels and "Clear plot" in labels, labels
+    assert labels[0] == "Cursor here" and any(x.startswith("View") for x in labels) and any(x.startswith("Its lines") for x in labels), labels
     pg.get_by_role("menuitem", name="Cursor here", exact=True).click()
     on, t1 = S(pg, "[s.cursor.on, s.cursor.t1]")
     assert on and 10 < t1 < 20, t1                         # run_a: 0-30 s, the middle of the plot

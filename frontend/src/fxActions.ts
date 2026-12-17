@@ -63,8 +63,8 @@ export function fxGroups(ids: string[]): FxGroup[] {
 /** The same actions as menu items: a change's as a submenu "ƒ Changed: ×57.3, −3 ▸", a made signal's in the menu. */
 export function fxMenuItems(ids: string[]): MenuItem[] {
   return fxGroups(ids).flatMap((g): MenuItem[] => g.kind === "changed"
-    ? [{ label: g.title, run: () => {}, items: g.actions.map((a) => ({ label: a.label, run: a.run })) }]
-    : g.actions.map((a) => ({ label: a.label, run: a.run, danger: a.danger, disabled: a.disabled, ...(a.id === "delete" ? { keys: "Del" } : {}) })));
+    ? [{ cmd: "fx-edit", label: g.title, run: () => {}, items: g.actions.map((a) => ({ cmd: `fx-${a.id}`, label: a.label, run: a.run })) }]
+    : g.actions.map((a) => ({ cmd: `fx-${a.id}`, label: a.label, run: a.run, danger: a.danger, disabled: a.disabled, ...(a.id === "delete" ? { keys: "Del" } : {}) })));
 }
 
 /** Create signals, filled in with how this made signal is made; saving makes it again under its name (the plots keep it). */

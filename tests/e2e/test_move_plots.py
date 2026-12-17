@@ -36,8 +36,8 @@ def test_drag_handle_swaps(grid):
 def test_move_to_menu_and_keys(grid):
     pg = grid
     pg.locator(".plot").nth(1).locator(".plot-more").click()
-    pg.locator(".menu.ctx button", has_text="Move to…").hover()
-    pg.locator(".menu.ctx button", has_text="row 2, column 1").click()
+    pg.locator(".menu.ctx button[data-cmd='plot-this']").hover()                 # (DS2: This plot ▸ Move to…)
+    pg.locator(".menu.ctx.sub button[data-cmd='plot-moveto']", has_text="row 2, column 1").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[2].title === 'P1'")
     assert titles(pg) == ["P0", "P2", "P1", "P3"] and S(pg, "s.ws.tabs[0].active") == 2
     pg.locator("body").click(position={"x": 2, "y": 2})
@@ -62,8 +62,8 @@ def test_copy_plot_and_a_line_to_another_plot(grid):
     pg = grid
     sid = _with_speed(pg)
     pg.locator(".plot").nth(0).locator(".plot-more").click()
-    pg.locator(".menu.ctx button", has_text="Copy to…").hover()
-    pg.locator(".menu.ctx button", has_text="P3 (empty)").click()
+    pg.locator(".menu.ctx button[data-cmd='plot-this']").hover()
+    pg.locator(".menu.ctx.sub button[data-cmd='plot-copyto']", has_text="P3 (empty)").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[3].signals.length === 1")
     p0, p3 = S(pg, "s.ws.tabs[0].plots[0]"), S(pg, "s.ws.tabs[0].plots[3]")
     assert p3["title"] == "P0" and p3["signals"][0]["color"] == "#123456" and p3["id"] != p0["id"] and len(p0["signals"]) == 1

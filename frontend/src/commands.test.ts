@@ -19,8 +19,10 @@ describe("DS1 (1): every command has its words in both languages", () => {
     const missing: string[] = [];
     for (const c of COMMANDS)
       for (const l of ["en", "he"] as const)
-        for (const k of [c.labelKey, `kw_${c.id}`, `hp_${c.id}`])
+        for (const k of [c.labelKey, `kw_${c.id}`, `hp_${c.id}`]) {
+          if (k !== c.labelKey && (k.startsWith("kw_") ? c.words : c.helpOf)) continue;   // (a formula function: its own words)
           if (!words(l)[k]?.trim()) missing.push(`${l}:${k}`);
+        }
     expect(missing).toEqual([]);
     expect(new Set(COMMANDS.map((c) => c.id)).size).toBe(COMMANDS.length);
   });
@@ -67,6 +69,21 @@ describe("DS1 (palette): what a user types finds the command", () => {
       expect(bad).toEqual([]);
     });
   }
+  // DS2: the round's abilities (the same phrases as e2e test_discoverability.py)
+  const ROUND: [string, string, string][] = [
+    ["frequency response", "תגובת תדר", "sel-frf"], ["delay", "השהיה", "sel-delay"], ["cross product", "מכפלה וקטורית", "vec-cross"],
+    ["compare attitudes", "השוואת זוויות מצב", "vec-compare"], ["unwrap", "unwrap", "fn-unwrap"], ["band-pass", "מעביר פס", "fn-bandpass"],
+    ["dead band", "אזור מת", "fn-deadband"], ["go to time", "מעבר לזמן", "goto-time"], ["copy image", "העתקת תמונה", "plot-copyimg"],
+    ["same signal", "אותו סיגנל", "line-samefrom"], ["instead", "במקום", "plot-instead"], ["new plot beside", "גרף חדש ליד", "line-tonewplot"],
+  ];
+  for (const lang of ["en", "he"] as const) {
+    it(`the round's abilities in English and in Hebrew, with the app in ${lang}`, () => {
+      const bad: string[] = [];
+      for (const [e, h, id] of ROUND)
+        for (const q of [e, h]) { const got = top3(lang, q); if (!got.includes(id)) bad.push(`${q} -> ${got.join(", ")} (want ${id})`); }
+      expect(bad).toEqual([]);
+    });
+  }
   it("commands come before signals; a signal is still found by its letters in order when nothing else matches", () => {
     const r = rankEntries(entries("en"), "update");
     expect(r[0].signal).toBeFalsy();
@@ -76,7 +93,8 @@ describe("DS1 (palette): what a user types finds the command", () => {
   it("no letters-in-order for commands: 'delay' does not find 'Move plot to tab' or 'Data quality'", () => {
     const r = rankEntries(entries("en"), "delay").map((e) => e.id);
     expect(r).not.toContain("file-quality");
-    expect(r[0]).toBe("b/delay_cmd");
+    expect(r[0]).toBe("sel-delay");                 // (DS2: Delay and correlation is a command)
+    expect(r).toContain("b/delay_cmd");
   });
   it("an unmet need stays listed, greyed with what it needs; met, it names the signals", () => {
     const e = entries("en").find((x) => x.id === "sel-sub")!;
@@ -101,9 +119,6 @@ describe("DS1 (palette): what a user types finds the command", () => {
 });
 
 /* ------------------------------------------------------------------ (2) every menu item is a command */
-// the labels of the menus of the files being restructured by others now - the second worker registers them (commands.ts
-// PENDING) and empties this list
-const NOT_YET_FILES = ["components/PlotView.tsx", "components/DataPanel.tsx", "components/Inspector.tsx", "quickOps.ts", "spanActions.ts", "fxActions.ts"];
 // screens whose menus are their own place's (another area, a dialog's own list) - not commands of the Recordings area
 const NOT_COMMANDS_FILES: Record<string, string> = {
   "components/ReportScreen.tsx": "the report editor's own menus (the report's commands: areaCommands.ts)",
@@ -141,35 +156,48 @@ const NOT_COMMANDS: Record<string, string> = {
   cfSendTab: "in Ctrl+K under Confluence… (its second list)",
   clipTab: "in Ctrl+K under Confluence… (its second list)",
   closeOthers: "in Ctrl+K: Clear: the other tabs (clearothertabs)",
+  mrfEdit: "an action of fxActions.ts - fxMenuItems gives it its command (fx-edit)",
+  mrfRemoveLast: "an action of fxActions.ts - fxMenuItems gives it its command (fx-last)",
+  mrfOriginal: "an action of fxActions.ts - fxMenuItems gives it its command (fx-original)",
+  mrfEditMade: "an action of fxActions.ts - fxMenuItems gives it its command (fx-made)",
+  ancLagShift: "a button on the Delay result's message (sel-delay)",
+  ancLagCopy: "a button on the Delay result's message (sel-delay)",
 };
 
 // the sources, read as text (Vite's glob: no Node types in the app's TypeScript)
 const SOURCES: Record<string, string> = Object.fromEntries(Object.entries({
   ...import.meta.glob("./components/*.tsx", { query: "?raw", import: "default", eager: true }),
-  ...import.meta.glob(["./quickOps.ts", "./spanActions.ts", "./fxActions.ts"], { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob(["./quickOps.ts", "./spanActions.ts", "./fxActions.ts", "./lineMenu.ts", "./vectorOps.ts", "./pairOps.ts"], { query: "?raw", import: "default", eager: true }),
 } as Record<string, string>).map(([k, v]) => [k.slice(2), v]));
 
-function menuLabels(file: string): string[] {
+// each menu row - an object literal with a translated label - and whether it names its command (cmd: "id")
+function objectAt(src: string, at: number): string {
+  let a = at, depth = 0;
+  for (; a > 0; a--) { const ch = src[a]; if (ch === "}") depth++; else if (ch === "{") { if (depth === 0) break; depth--; } }
+  let b = at; depth = 0;
+  for (; b < src.length; b++) { const ch = src[b]; if (ch === "{") depth++; else if (ch === "}") { if (depth === 0) break; depth--; } }
+  // the object's own fields only: the nested objects (a submenu's rows) are checked by themselves
+  let own = "", d = 0;
+  for (const ch of src.slice(a + 1, b)) { if (ch === "{" || ch === "[") d++; else if (ch === "}" || ch === "]") d--; else if (d === 0) own += ch; if (d === 0 && ch !== "}" && ch !== "]") continue; }
+  return own;
+}
+function menuRows(file: string): { key: string; cmd: boolean }[] {
   const src = SOURCES[file];
-  return [...src.matchAll(/label: (?:t|tr)\("([A-Za-z0-9_-]+)"/g)].map((m) => m[1]);
+  return [...src.matchAll(/label: (?:t|tr)\("([A-Za-z0-9_-]+)"/g)].map((m) => ({ key: m[1], cmd: /\b(cmd|heading): /.test(objectAt(src, m.index!)) }));   // (a heading is no command)
 }
 describe("DS1 (2): every menu item is a registry command, or says why not", () => {
-  it("the menus of components/*.tsx and the menu builders", () => {
-    const keys = new Set(COMMANDS.map((c) => c.labelKey as string));
+  it("the menus of components/*.tsx and the menu builders: each row carries its cmd, and that command exists", () => {
+    const ids = new Set(COMMANDS.map((c) => c.id));
     const files = Object.keys(SOURCES);
     expect(files).toContain("components/PlotView.tsx");
+    expect(files).toContain("lineMenu.ts");
     const bad: string[] = [];
-    let pending = 0;
     for (const f of files) {
       if (NOT_COMMANDS_FILES[f]) continue;
-      for (const k of menuLabels(f)) {
-        if (keys.has(k) || NOT_COMMANDS[k]) continue;
-        if (NOT_YET_FILES.includes(f)) { pending++; continue; }
-        bad.push(`${f}: ${k}`);
-      }
+      for (const r of menuRows(f)) if (!r.cmd && !NOT_COMMANDS[r.key]) bad.push(`${f}: ${r.key} (no cmd)`);
+      for (const m of SOURCES[f].matchAll(/\bcmd: "([^"]+)"/g)) if (!ids.has(m[1])) bad.push(`${f}: cmd "${m[1]}" is not in the registry`);
     }
     expect(bad).toEqual([]);
-    expect(pending).toBeGreaterThan(0);          // (the second worker: 0 here, then drop NOT_YET_FILES)
   });
 });
 

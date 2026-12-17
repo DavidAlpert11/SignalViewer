@@ -76,7 +76,7 @@ export const he: typeof en = {
   rdOptions: "אפשרויות הדוח: השפה שלו, Markdown או LaTeX, ערכת הנושא; לרוקן או להתחיל מחדש",
   rdEmpty: "ריק - להתחיל מדף חלק",
   rdAdded: "נוסף לדוח: {ref}",
-  rdAddToReport: "הוסף לדוח",
+  rdAddToReport: "הוספה לדוח",
   rdLibrary: "הוספה",
   rdLibPlots: "לשוניות וגרפים",
   rdLibParts: "חלקים",

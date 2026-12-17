@@ -11,6 +11,7 @@ import { createPairGroup, signalName } from "./pairs";
 import { announceMade } from "./derivedOps";
 import { vectorOpItems } from "./vectorOps";
 import { pairOpItems } from "./pairOps";
+import { fitRows } from "./menuRows";
 
 export const TWO_OPS = [["sub", false], ["sub", true], ["add", false], ["mul", false], ["div", false], ["absdiff", false]] as const;
 const SYM: Record<string, string> = { sub: "−", add: "+", mul: "×", div: "÷" };
@@ -83,8 +84,9 @@ async function makePairs(groups: { pairs: [string, string][]; sides: [string, st
 }
 
 /** The quick operations a selection offers (none for fewer than two): the first items of the signal menus, then a
- *  separator. Results go into `plotId` (default: the active plot). */
-export function quickOpItems(sel: string[], plotId?: string): MenuItem[] {
+ *  separator. Results go into `plotId` (default: the active plot). `room` (DS2): the rows the menu has for them - the
+ *  rest in *More with these ▸*. Each item names its command in the registry (commands.ts: sel-*, vec-*). */
+export function quickOpItems(sel: string[], plotId?: string, room?: number): MenuItem[] {
   const ids = Array.from(new Set(sel));
   if (ids.length < 2) return [];
   const st = useApp.getState();
@@ -100,7 +102,7 @@ export function quickOpItems(sel: string[], plotId?: string): MenuItem[] {
     const [a, b] = ids, la = lab.get(a)!, lb = lab.get(b)!;
     for (const [op, swap] of TWO_OPS) {
       const text = twoLabel(op, la, lb, swap);
-      out.push({ label: text, run: go(() => makeOne(op, swap ? [b, a] : [a, b], fix(text), plotId)) });
+      out.push({ cmd: `sel-${op}${swap ? "-ba" : ""}`, label: text, run: go(() => makeOne(op, swap ? [b, a] : [a, b], fix(text), plotId)) });
     }
     out.push(...pairOpItems(a, b, plotId));   // ANC C4 / C5: delay and correlation, frequency response A -> B
   } else {
@@ -108,10 +110,10 @@ export function quickOpItems(sel: string[], plotId?: string): MenuItem[] {
     const list = ids.map((id) => lab.get(id)!).join(", ");
     for (const [op, key] of MANY_OPS) {
       const sym = op === "norm" ? `‖${list}‖` : `${op === "rmsof" ? "rms" : op}(${list})`;
-      out.push({ label: tr(key, { n }), run: go(() => makeOne(op, ids, sym.length <= 60 ? fix(sym) : undefined, plotId)) });
+      out.push({ cmd: `sel-${op === "rmsof" ? "rms" : op}`, label: tr(key, { n }), run: go(() => makeOne(op, ids, sym.length <= 60 ? fix(sym) : undefined, plotId)) });
     }
     // the baseline: the first chosen, or any other one
-    out.push({ label: tr("mroDiffFrom"), run: () => {}, items: ids.map((base, i) => ({
+    out.push({ cmd: "sel-difffrom", label: tr("mroDiffFrom"), run: () => {}, items: ids.map((base, i) => ({
       label: i === 0 ? tr("mroFirst", { b: lab.get(base)! }) : lab.get(base)!,
       run: go(() => {
         const others = ids.filter((x) => x !== base);
@@ -125,15 +127,16 @@ export function quickOpItems(sel: string[], plotId?: string): MenuItem[] {
   if (ac && ac.names.length > 1) {
     const [A, ...rest] = ac.recs;
     const members = ac.names.map((nm) => fix(nm.replace(/\s*\[[^\]]*\]$/, "").trim()));
-    if (ac.recs.length === 2) out.push({ label: tr("selPairs", { a: A.label, b: rest[0].label, n: ac.names.length }),
+    if (ac.recs.length === 2) out.push({ cmd: "sel-pairs", label: tr("selPairs", { a: A.label, b: rest[0].label, n: ac.names.length }),
       run: go(() => makePairs([{ pairs: A.sigs.map((s, i) => [s, rest[0].sigs[i]] as [string, string]), sides: [A.label, rest[0].label],
         group: fix(`${A.label} − ${rest[0].label}`), members }], plotId)) });
-    out.push({ label: tr("mroDiffFromRec", { a: A.label, n: rest.length * ac.names.length }),
+    out.push({ cmd: "sel-diffrec", label: tr("mroDiffFromRec", { a: A.label, n: rest.length * ac.names.length }),
       run: go(() => makePairs(rest.map((R) => ({ pairs: R.sigs.map((s, i) => [s, A.sigs[i]] as [string, string]), sides: [R.label, A.label] as [string, string],
         group: fix(`${R.label} − ${A.label}`), members })), plotId)) });
   }
   out.push({ label: "", run: () => {}, sep: true });
-  return out;
+  return room === undefined ? out
+    : [...fitRows(out.slice(0, -1), Math.max(2, room), { cmd: "sel-ops", label: tr("mnMoreOps"), run: () => {} }), out[out.length - 1]];
 }
 
 /** The time base of a signal made by an operation on several signals, for its tooltip: the samples of the first one
