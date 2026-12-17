@@ -283,7 +283,9 @@ export function joinOffered(sets: JoinSet[]): string[] {
 }
 ```
 **Joined recording's tag and colour (W4, in `store.py` `mark()`):** the group run takes its first member's tag and
-colour. Files inside a group do not use up a place in the fixed order.
+colour. Files inside a group do not use up a place in the fixed order. FX (2026-12-17): a join or a split renumbers every recording by its
+place among the recordings (`store._renumber`: A, B, C... and palette colours 1, 2, 3...; a joined recording stands in its
+first file's place) - a tag / colour chosen by hand stays (`markHand`, saved with the session).
 
 ## 4. The "Which recordings?" dialog (W7)
 - `frontend/src/whichRecordings.ts` holds a module-level resolver:

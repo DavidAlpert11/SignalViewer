@@ -7,11 +7,16 @@ library's ticks choosing which.
     python -m pytest tests/e2e/test_join_recordings.py -q
 """
 import json
+import os
+import sys
 
 import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import S, autosaved, env, pg  # noqa: E402,F401
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "backend"))
+from svcore.palette import TRACE_COLORS  # noqa: E402
 
 GROUPS = "window.__sv.state().runs.filter(r => r.format === 'group')"
 
@@ -58,6 +63,25 @@ def test_the_example_joined_undo_redo_and_restored(pg):
     pg.wait_for_function("""async () => (await (await fetch('/api/runs')).json()).filter(r => r.format === 'group').length === 0""", timeout=10000)
     pg.reload()
     pg.wait_for_function(GROUPS + ".length === 3", timeout=60000)
+
+
+def test_fx_three_joined_recordings_read_a_b_c_in_three_colours(pg):
+    """FX (owner, 2026-12-17): the three recordings of fifteen files were tagged A, F, K (their first files') and K took
+    A's blue again. Now they read A, B, C in the palette's first three colours, in the file list too; a split gives
+    the files back their own sequence."""
+    _join(pg)
+    recs = "s.runs.filter(r => r.format === 'group').map(r => [r.tag, r.color])"
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return {recs}.map(x => x[0]).join() === 'A,B,C'; }})()", timeout=20000)
+    marks = S(pg, recs)
+    assert [c.upper() for _, c in marks] == [c.upper() for c in TRACE_COLORS[:3]]
+    pg.wait_for_function("document.querySelectorAll('.tree .run-head:not(.ugroups-head) .file-tag').length >= 3", timeout=20000)
+    shown = pg.evaluate("[...document.querySelectorAll('.tree .run-head:not(.ugroups-head) .file-tag')].map(e => e.textContent.trim())")
+    assert shown[:3] == ["A", "B", "C"]
+    # split all three: fifteen files again, A..O, each its place's colour
+    pg.evaluate("window.__sv.state().commit((ws) => { ws.recordingGroups = undefined; return ws; })")
+    pg.wait_for_function(GROUPS + ".length === 0", timeout=20000)
+    tags = S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => r.tag)")
+    assert tags == [chr(ord("A") + i) for i in range(15)]
 
 
 def test_flight_end_to_end_each_flight_then_the_comparison(pg):

@@ -167,8 +167,16 @@ def put_autosave(state: dict):
 
 
 class RestoreRequest(BaseModel):
-    runs: List[dict]   # [{id, path, name, importSettings, timeOffset, tag?, color?}]
+    runs: List[dict]   # [{id, path, name, importSettings, timeOffset, tag?, color?, markHand?}]
 
+
+
+def _give_mark(run_id: str, r: dict) -> None:
+    """The saved tag and colour back, each as chosen by hand when the session says so (FX: `markHand`; a session saved
+    before it has none - store._renumber then takes a tag or colour no automatic order gives as chosen)."""
+    hand = r.get("markHand") or []
+    store.set_mark(run_id, r.get("tag"), None, by_hand="tag" in hand)
+    store.set_mark(run_id, None, r.get("color"), by_hand="color" in hand)
 
 
 @router.post("/api/session/restore")
@@ -183,7 +191,7 @@ async def restore(req: RestoreRequest):
             # already open (browser reload while the server kept running): keep it, with the saved colour and tag (MR1:
             # a session opens with its recordings' colours even when its files were open)
             if r.get("tag") or r.get("color"):
-                store.set_mark(existing.id, r.get("tag"), r.get("color"))
+                _give_mark(existing.id, r)
             restored.append(store.describe(existing))
             continue
         if not path or not os.path.isfile(path):
@@ -209,6 +217,6 @@ async def restore(req: RestoreRequest):
                 store.order.append(lr.id)
             store.marks.pop(lr.id, None)
             if r.get("tag") or r.get("color"):           # T46: the saved file colour and tag
-                store.set_mark(lr.id, r.get("tag"), r.get("color"))
+                _give_mark(lr.id, r)
         restored.append(store.describe(lr))
     return {"restored": restored, "missing": missing}
