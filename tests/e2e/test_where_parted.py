@@ -61,7 +61,7 @@ def test_the_example_pair_parts_in_the_models_order_with_no_cursors(pg):
     # the caveat; the words of a row; ties shown as blocks
     assert "candidate, not a cause" in pg.inner_text(".pv-caveat")
     speed = pg.locator(".pv-row[data-name='shaft.speed [rad/s]']")
-    assert "about" in speed.locator(".pv-when").inner_text() and "its noise" in speed.locator(".pv-from").inner_text()
+    assert "between" in speed.locator(".pv-when").inner_text() and "its noise" in speed.locator(".pv-from").inner_text()
     follows = speed.locator(".pv-follows").inner_text().replace("\u2068", "").replace("\u2069", "")
     assert "follows motor.torque [N*m] (same shape" in follows and "behind" in follows               # a shape's lag, not a gap
     assert "precision" in pg.locator(".pv-row").first.locator(".pv-from").inner_text()
@@ -97,7 +97,7 @@ def test_span_and_event_ranges(pg):
     assert "at the moment" in pg.locator(".pv-row").first.locator(".pv-size").inner_text()
     # a click on the heat map marks another moment
     box = pg.locator(".pv-canvas").bounding_box()
-    pg.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + 3)            # the middle of 0..5 s
+    pg.locator(".pv-canvas").click(position={"x": box["width"] * 0.5, "y": 3})     # the middle of 0..5 s (scrolled to)
     pg.wait_for_function("Math.abs(window.__sv.state().parted.settings.event - 2.5) < 0.1")
     _answered(pg)
     assert _names(pg) == []                                                # nothing had parted by 2.5 s
