@@ -69,6 +69,23 @@ describe("DS1 (palette): what a user types finds the command", () => {
       expect(bad).toEqual([]);
     });
   }
+  // UAT (acceptance walk): what an engineer typed that found nothing - phrases with small words, the job's habits
+  const WALK: [string, string, string][] = [
+    ["subtract two signals", "הפרש בין שני אותות", "sel-sub"], ["side by side", "גרף ליד", "plot-add-beside"],
+    ["power spectrum", "ספקטרום הספק", "sel-fft"], ["cross correlation", "קורלציה צולבת", "sel-delay"],
+    ["gimbal lock", "נעילת גימבל", "vec-compare"], ["find peak", "מצא שיא", "line-find"], ["rising edge", "מעל ערך", "line-find"],
+    ["scatter", "פיזור", "line-asx"], ["integrate", "אינטגרציה", "line-create"], ["smooth", "החלקה", "line-change"],
+    ["unit conversion", "המרת יחידות", "line-change"], ["zoom out", "תצוגה מלאה", "reset"], ["dark mode", "מצב כהה", "theme"],
+    ["goto", "עבור לזמן", "goto-time"], ["statistics", "סטטיסטיקה", "inspector"], ["rename the file", "שנה שם קובץ", "file-rename"],
+  ];
+  for (const lang of ["en", "he"] as const) {
+    it(`UAT: the walk's phrases, with the app in ${lang}`, () => {
+      const bad: string[] = [];
+      for (const [e, h, id] of WALK)
+        for (const q of [e, h]) { const got = top3(lang, q); if (!got.includes(id)) bad.push(`${q} -> ${got.join(", ")} (want ${id})`); }
+      expect(bad).toEqual([]);
+    });
+  }
   // DS2: the round's abilities (the same phrases as e2e test_discoverability.py)
   const ROUND: [string, string, string][] = [
     ["frequency response", "תגובת תדר", "sel-frf"], ["delay", "השהיה", "sel-delay"], ["cross product", "מכפלה וקטורית", "vec-cross"],

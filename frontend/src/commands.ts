@@ -13,7 +13,7 @@
    4. commands.test.ts checks the words, and that every menu row carries its `cmd` (or is in NOT_COMMANDS with a reason). */
 import { api, type RunInfo } from "./api";
 import { dictionaries, translate, type Lang, type TKey } from "./i18n";
-import { actions, activeTab, plotHasContent, useApp, type AppState, type Plot } from "./store";
+import { actions, activeTab, plotHasContent, setInspectorByUser, useApp, type AppState, type Plot } from "./store";
 import { pickPath } from "./store/selectors";
 import { canAddNextTo } from "./store/actions/layout";
 import { fuzzyScore, exactMatch } from "./fuzzy";
@@ -370,6 +370,7 @@ export const COMMANDS: Command[] = [
   { id: "tips-again", labelKey: "cmd_tips-again", group: "hHelp", everywhere: true, run: () => resetHints() },
   { id: "undo", labelKey: "undo", group: "undo", icon: "Undo", keys: "Ctrl+Z", run: () => st().undo() },
   { id: "redo", labelKey: "redo", group: "undo", icon: "Redo", keys: "Ctrl+Y", run: () => st().redo() },
+  { id: "inspector", labelKey: "inspector", group: "plot", icon: "Inspector", run: () => setInspectorByUser(!st().inspectorOpen) },
   { id: "theme", labelKey: "theme", group: "theme", icon: "Sun", everywhere: true, label: (tr) => `${tr("theme")}: ${st().theme === "dark" ? tr("light") : tr("dark")}`,
     run: () => useApp.setState({ theme: st().theme === "dark" ? "light" : "dark" }) },
   { id: "lang", labelKey: "language", group: "theme", icon: "Globe", everywhere: true, run: () => useApp.setState({ lang: st().lang === "he" ? "en" : "he" }) },
@@ -509,11 +510,22 @@ function tokenScore(tok: string, label: string[], more: string[], text: string):
  *  signals that contain the words, then the commands matched only inside a word or with a typo; the signals matched
  *  by letters in order only when nothing else matches (review R9: "roll" lists the Roll signals). A command whose need
  *  is not met keeps its place a little lower. */
+/** UAT: the small words of a phrase ("the difference between two signals", "מחק את הגרף") - a command need not
+ *  contain them, and they never rank one before another */
+const FILLER = new Set(["a", "an", "the", "of", "to", "for", "in", "on", "at", "and", "or", "with", "between", "two", "three",
+  "my", "this", "that", "these", "those", "how", "do", "i", "is", "it", "from", "by", "into", "me", "can", "want", "please", "does", "did", "should", "get",
+  "של", "את", "בין", "עם", "על", "איך", "אני", "שני", "שתי", "זה", "הזה", "הזאת", "שלי", "רוצה", "לי"]);
+/** words that say what is acted on - they rank a command that has them first, but one that lacks them still matches */
+const SOFT = new Set(["signal", "signals", "סיגנל", "סיגנלים", "אות", "אותות"]);
+
 export function rankEntries(items: Entry[], q: string): Entry[] {
   const query = q.trim().toLowerCase();
   if (!query) return items;
   const toks = wordsOf(query);
   if (!toks.length) return items;
+  // a small word counts when it matches and is let go when it does not - while another word is typed
+  const firm = (w: string) => !FILLER.has(w) && !SOFT.has(w);
+  const optional = (tok: string) => !firm(tok) && toks.some(firm);
   const scored: { e: Entry; tier: number; late: number; s: number; n: number }[] = [];
   items.forEach((e, n) => {
     if (e.signal) {
@@ -528,12 +540,13 @@ export function rankEntries(items: Entry[], q: string): Entry[] {
     let s = 0, strong = true;
     for (const tok of toks) {
       const r = tokenScore(tok, lw, mw, text);
-      if (!r) return;
+      if (!r) { if (optional(tok)) continue; return; }
+      if (optional(tok)) { if (SOFT.has(tok) && r.strong) s += r.s; continue; }
       s += r.s; strong &&= r.strong;
     }
     if (label === query) s += 100;
     else if (label.startsWith(query)) s += 40;
-    if (toks.every((tok) => lw.some((w) => w.startsWith(tok) || bare(w).startsWith(bare(tok))))) s += 8;
+    if (toks.every((tok) => optional(tok) || lw.some((w) => w.startsWith(tok) || bare(w).startsWith(bare(tok))))) s += 8;
     // what cannot run now stays listed, under what can and matches about as well ("הפרש" with two signals selected:
     // their A − B before the pairs of two recordings)
     if (e.unmet) s -= 4;
