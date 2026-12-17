@@ -993,6 +993,11 @@ table.cmp-sub tr.base td { color: var(--muted); }
 .lrow .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
 .lrow .val { flex: none; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); color: var(--amber); white-space: nowrap; text-align: end; direction: ltr; }
 .lrow .val.hov { color: var(--muted); }
+/* UAT: with two cursors the difference took the name's room ("Mot…" beside "M…"): it goes under the row, the name
+   keeps a readable part */
+.lrow:has(.dlt) { flex-wrap: wrap; row-gap: 0; }
+.lrow:has(.dlt) .nm { min-width: 7ch; }
+.lrow .dlt { order: 1; flex: 1 0 100%; text-align: end; white-space: nowrap; font-size: var(--fs-xs); color: var(--muted); }
 .lrow .tag { font-size: var(--fs-2xs); color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-s); padding: 0 3px; flex: none; }
 .lrow .rm { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; color: var(--faint); flex: none; visibility: hidden; }
 .lrow:hover .rm, .lrow:focus-within .rm { visibility: visible; }

@@ -131,6 +131,7 @@ export const en = {
   // 26.U7: data quality
   dqNote: "{name}: {n} of {of} signals need a look - {what}.",
   dqNoteOne: "{name}: {n} of {of} signals needs a look - {what}.",
+  dqNoteFiles: "{n} files have signals that need a look ({names}) - their names in the file list are marked.",
   dqShow: "Show",
   dqMenu: "Data quality…",
   dqTitle: "Data quality",

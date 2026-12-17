@@ -130,6 +130,7 @@ export const he: typeof en = {
   trustHead: "איך זה חושב:",
   dqNote: "{name}: {n} מתוך {of} סיגנלים דורשים בדיקה - {what}.",
   dqNoteOne: "{name}: סיגנל אחד מתוך {of} דורש בדיקה - {what}.",
+  dqNoteFiles: "ב-{n} קבצים יש סיגנלים שדורשים בדיקה ({names}) - שמותיהם מסומנים ברשימת הקבצים.",
   dqShow: "הצגה",
   dqMenu: "איכות הנתונים…",
   dqTitle: "איכות הנתונים",

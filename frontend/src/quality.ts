@@ -20,10 +20,15 @@ export async function checkQuality(runIds: string[]) {
     } catch { /* not checkable (closed, a derived run) */ }
   }
   const st = useApp.getState();
-  for (const id of found.slice(0, 3)) {
-    const q = st.quality[id];
+  const show = (id: string) => ({ label: translate(st.lang, "dqShow"), run: () => useApp.setState({ qualityFor: id }) });
+  if (found.length === 1) {
+    const id = found[0], q = st.quality[id];
     st.toast({ kind: "info", text: translate(st.lang, q.withIssues === 1 ? "dqNoteOne" : "dqNote", { name: fileLabel(st.runs, id), n: q.withIssues, of: q.checked, what: kindsText(q, st.lang) }),
-      action: { label: translate(st.lang, "dqShow"), run: () => useApp.setState({ qualityFor: id }) } });
+      action: show(id) });
+  } else if (found.length > 1) {
+    // UAT: an example of 15 files opened under five notes, one per file - one note says it, the file list marks them
+    const names = found.slice(0, 3).map((id) => fileLabel(st.runs, id)).join(", ") + (found.length > 3 ? ", …" : "");
+    st.toast({ kind: "info", text: translate(st.lang, "dqNoteFiles", { n: found.length, names }), action: show(found[0]) });
   }
 }
 

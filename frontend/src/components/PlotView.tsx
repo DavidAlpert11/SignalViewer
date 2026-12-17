@@ -581,7 +581,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             // makes the reader look the file up; the chip says the file's short name beside it
             const bare = (x: string) => x.slice(x.indexOf("/") + 1);
             const fileShort = mark && run && !s.label && plot.signals.some((o) => o.sig !== s.sig && bare(o.sig) === bare(s.sig))
-              ? shortFileName(run.name) : null;
+              // UAT: a file joined into a recording says the recording's name ("gusty", not "gusty_6dof")
+              ? shortFileName((runs.find((g) => g.format === "group" && g.group?.members.includes(run.id)) ?? run).name) : null;
             return (
               <span key={s.sig} className={`${side ? "lrow" : "chip"}${sel ? " sel" : ""}${isHiddenRec(runs, hiddenRecs, s.sig) ? " rec-hidden" : ""}`} role={side ? "listitem" : "button"} tabIndex={0} draggable
                 onMouseEnter={() => useApp.setState({ legendFocus: { plotId: plot.id, sig: s.sig } })}
@@ -642,7 +643,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const titleShown = !lone || (!!plot.title && plot.title !== (lone.label || signalName(runs, lone.sig)) && plot.title !== signalName(runs, lone.sig, false));
   const nLines = plot.signals.length;
   const metaText = nLines >= 2 && mode !== "geo" && mode !== "3d"
-    ? [t("plotMetaLines", { n: nLines }), mode === "time" && plot.signals.some((s) => s.axis === "right" && !s.state) ? t("plotMetaTwoY") : ""].filter(Boolean).join(" · ")
+    // UAT: a legend beside the plot (or hidden) says the count on its own button - not twice in one head
+    ? [legendAt === "top" ? t("plotMetaLines", { n: nLines }) : "", mode === "time" && plot.signals.some((s) => s.axis === "right" && !s.state) ? t("plotMetaTwoY") : ""].filter(Boolean).join(" · ")
     : "";
 
   return (
