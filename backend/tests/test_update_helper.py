@@ -395,3 +395,17 @@ def test_launch_refuses_what_it_cannot_do(tmp_path, home):
         uh.launch("linux-x64-portable", str(tmp_path / "none.zip"), str(app), 1, ["x"], "1.2.0", "1.1.0")
     with pytest.raises(uh.UpdateError, match="folder was not found"):
         uh.launch("linux-x64-portable", pkg, str(tmp_path / "nope"), 1, ["x"], "1.2.0", "1.1.0")
+
+
+def test_a_program_started_from_the_package_does_not_inherit_its_bundle_folders(monkeypatch, tmp_path):
+    """EX (1.58.1): run.py points SV_DIST / SV_EXAMPLES at its own bundle - the version the update starts (or a one-file
+    exe's next start, whose temporary folder is another) must look in its own, not in this one; a folder the user set
+    elsewhere stays."""
+    bundle = tmp_path / "SignalViewer" / "_internal"
+    monkeypatch.setattr(sys, "_MEIPASS", str(bundle), raising=False)
+    monkeypatch.setenv("SV_DIST", str(bundle / "frontend" / "dist"))
+    monkeypatch.setenv("SV_EXAMPLES", str(bundle / "examples"))
+    env = uh._clean_env()
+    assert "SV_DIST" not in env and "SV_EXAMPLES" not in env
+    monkeypatch.setenv("SV_EXAMPLES", str(tmp_path / "lab_examples"))
+    assert uh._clean_env()["SV_EXAMPLES"] == str(tmp_path / "lab_examples")

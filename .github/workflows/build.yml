@@ -8,6 +8,9 @@
 #            most users want, T53), and the portable package (official embeddable Python + the
 #            libraries + the app, tools/make_windows_portable.py) as .zip (opens anywhere) and .7z
 #   Linux / macOS: a PyInstaller folder (SignalViewer.spec) - nothing to install, no Python needed
+#   Smoke (EX, 1.58.1): every package, the installed Setup (fresh, and over the version before for all users) and the
+#           wheel are started and open every example of the welcome screen and Help, the Sweeps cases and the other
+#           files they carry, as a user would (tools/package_smoke.py)
 #   Updates (UP5 / UP6): every package updates itself for real - the built app finds a copy of itself with a higher
 #           version in a local folder and installs it through its own routes (tools/update_smoke.py); on Windows also
 #           the installer over the installed app. The release gets latest.json (tools/make_latest_json.py): what the
@@ -158,6 +161,13 @@ jobs:
           [ $ok = 1 ] || { echo "The installed app did not start"; exit 1; }
           echo "The installed app started and answered."
 
+      # EX (1.58.1): 1.58.0's installed app started and answered - and opened no recording (two svcore tables were not
+      # in the bundle). The installed app opens every example of the welcome screen and Help, as a user would, from
+      # its own home and another working folder (tools/package_smoke.py)
+      - name: "Installer smoke test: the installed app opens every example and the files it carries"
+        if: runner.os == 'Windows'
+        run: python tools/package_smoke.py --start "$RUNNER_TEMP/svinst/SignalViewer.exe" --port 8892
+
       # ---------------------------------------------------------- Linux / macOS
       - name: Linux / macOS build (PyInstaller folder)
         if: runner.os != 'Windows'
@@ -175,6 +185,13 @@ jobs:
           kill $PID 2>/dev/null || true
           [ $ok = 1 ] || { echo "The app did not start"; exit 1; }
           echo "The app started and answered."
+
+      - name: "Package smoke test: the package opens every example and the files it carries (EX)"
+        run: |
+          # the portable package (Windows: its Python and run.py) or the PyInstaller folder; --cli: its command line too
+          set --
+          for w in $APP_CMD; do set -- "$@" --start "$w"; done
+          python tools/package_smoke.py "$@" --port 8893 --cli
 
       - name: Linux / macOS archive (.7z)
         if: runner.os != 'Windows'
@@ -304,6 +321,8 @@ jobs:
             --folder "$UPD/installer" --from "$VER_A" --to "$VER_B" --port 8895 --env SV_UPDATES_NEEDS_ADMIN=1 --expect-signed \
             --expect-log "administrator's approval" --expect-log "/ALLUSERS" --expect-log "all users" \
             --expect-gone "C:/Program Files/Signal Viewer AU.old"
+          # EX (1.58.1): the owner's case - a version installed over the one before, in Program Files - opens every example
+          python tools/package_smoke.py --start "C:/Program Files/Signal Viewer AU/SignalViewer.exe" --port 8891
 
   pypi-build:
     runs-on: ubuntu-22.04

@@ -292,12 +292,10 @@ def short_name(skill: str) -> str:
 
 
 def examples_dir() -> Optional[str]:
-    """The example recordings shipped beside this installation (a source folder, the Portable), if any."""
-    for d in (os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "examples"),
-              os.path.join(os.path.dirname(sys.executable), "examples")):
-        if os.path.isdir(d):
-            return d
-    return None
+    """The example files shipped with this installation (the source, the Portable, the packages, pip), if any."""
+    from svcore.example_data import shipped_dir
+    d = shipped_dir()
+    return d if os.path.isdir(d) else None
 
 
 def cmd_examples(a) -> int:

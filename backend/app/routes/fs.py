@@ -58,8 +58,8 @@ def _entry(e: "os.DirEntry", is_dir: bool) -> dict:
 
 
 
-# (this file is app/routes/fs.py: three levels below the project root)
-EXAMPLES = os.environ.get("SV_EXAMPLES") or os.path.join(os.path.dirname(__file__), "..", "..", "..", "examples")
+# the examples' own files: SV_EXAMPLES, else found beside the code (svcore/example_data.shipped_dir - every kind of install)
+EXAMPLES = example_data.shipped_dir()
 
 # EX (owner, 2026-12-09: "the old examples cleaned and renewed - new, orderly examples by the app's abilities"): 17
 # examples, each a short finished story that gathers one area's abilities. The order here is the order of Help ->
@@ -145,6 +145,11 @@ def _example_root(ex: Dict[str, Any]) -> Optional[str]:
     if all(os.path.isfile(os.path.join(EXAMPLES, f)) or example_data.can_write(f) for f in ex["files"]):
         return EXAMPLES_MADE
     return None
+
+
+def _inside(path: str, folder: str) -> bool:
+    p, f = os.path.normcase(os.path.abspath(path)), os.path.normcase(os.path.abspath(folder))
+    return p == f or p.startswith(f.rstrip(os.sep) + os.sep)
 
 
 def _example_entry(ex: Dict[str, Any], root: str) -> Dict[str, Any]:
@@ -237,8 +242,12 @@ def prepare_example(ex_id: str):
     """The example's files ready to open: written now if they are not yet (a second or two, once per version)."""
     ex = next((e for e in EXAMPLE_SETS if e["id"] == ex_id), None)
     root = _example_root(ex) if ex else None
-    if ex is None or root is None:
-        fail(404, f"The example {ex_id} is not part of this installation.")
+    if ex is None:
+        fail(404, f"There is no example '{ex_id}'.")
+    if root is None:
+        missing = [f for f in ex["files"] if not os.path.isfile(os.path.join(EXAMPLES, f)) and not example_data.can_write(f)]
+        fail(404, f"The example {ex_id} is missing from this installation: {', '.join(missing)} not found in {EXAMPLES}. "
+                  "Reinstall Signal Viewer (or run it from the source); Help > Copy error details has what is needed to report it.")
     if root == EXAMPLES_MADE:
         with _MAKING:
             try:
@@ -253,6 +262,11 @@ def prepare_example(ex_id: str):
                 if missing:
                     example_data.write(missing, EXAMPLES_MADE)
             except OSError as e:
+                gone = getattr(e, "filename", None)
+                if isinstance(e, FileNotFoundError) and gone and not _inside(str(gone), EXAMPLES_MADE):
+                    # a file the installation should carry (EX 1.58.1: a table the packages left out) - not the user's disk
+                    fail(500, f"The example {ex_id} could not be written: this installation is missing {gone}. Reinstall "
+                              "Signal Viewer (or run it from the source); Help > Copy error details has what is needed to report it.")
                 fail(500, f"Could not write the example's files to {EXAMPLES_MADE}: {e}. "
                           "Check that this folder can be written (disk space, permissions) and try again.")
     if ex.get("work"):

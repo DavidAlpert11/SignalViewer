@@ -116,8 +116,9 @@ GROUPS = {"start": ["one_at_a_time", "parallel", "wrapper", "envelope_json"],
 
 
 def examples_dir() -> str:
-    """The examples folder: SV_EXAMPLES (the packages set it), else the repository's."""
-    return os.environ.get("SV_EXAMPLES") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples")
+    """The examples folder: SV_EXAMPLES (the packages set it), else the one beside the code (every kind of install)."""
+    from svcore.example_data import shipped_dir
+    return shipped_dir()
 
 
 def default_optimizer(study_dir: str) -> List[str]:
