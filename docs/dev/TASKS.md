@@ -30,7 +30,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **IV - investigation across files (owner, 2026-12-17)** | BEING BUILT - manager mode (Opus workers, branches `iv-<n>`); spec in Open specs; IV1 - IV7 in ROADMAP | IV1 - IV7; the comprehensive checks once at the end of IV7 |
+| **IV - investigation across files (owner, 2026-12-17)** | BEING BUILT - manager mode (Opus workers, branches `iv-<n>`); spec in Open specs; IV1 - IV7 in ROADMAP | IV1 DONE (IV1b being fixed), IV5 backend merged (threshold being reworked), IV2 / IV3 / IV4 RUNNING; then the IV5 screen, IV6, IV7, IV8; the comprehensive checks once at the end |
 | **REL 1.58.1** | PREPARED 2026-12-17 (branch `REL-1.58.1`, not pushed): the version in build.bat, version.py, CITATION.cff, the installer's two files, server.json, install.md; CHANGELOG `## 1.58.1 – 2026-12-17` with highlights; What's new 1.58.1 (one line); validation page (32 of 32); quick_check, root pytest, mkdocs --strict (Log) | the manager: `[ci]`, build.yml (its new package smoke steps); then the owner tags `v1.58.1` |
 | **EX 1.58.1 - the installed app opens no example (owner, 2026-12-17)** | DONE 2026-12-17 on branch `EX-examples-installed` (not pushed): SignalViewer.spec takes every data file of backend/app, svcore, signalviewer from `tools/package_data.py` (chain_names.json and chain_model_template.json were never bundled - no recording opened in the Setup / Linux / macOS packages); the examples folder found beside the code (`example_data.shipped_dir`); clear messages; `tools/package_smoke.py` in build.yml (portable, PyInstaller, installed Setup fresh and upgraded, the wheel); `backend/tests/test_package_data.py`; CHANGELOG `## 1.58.1` | the manager: merge, `[ci]`, build.yml (its new smoke steps run there first: Windows Setup and macOS not proved here); release 1.58.1 when the owner asks |
 | **REL 1.58.0** | PREPARED 2026-12-17 (REL158, branch `REL-1.58.0`): versions in every file, CHANGELOG `## 1.58.0` as one section with highlights, What's new 1.58.0 complete, README (en + he) / features / limitations / install / command-line reviewed, validation page (32 of 32), the live reports, mkdocs --strict; quick_check all green (Log) | the manager: the whole e2e suite, `[ci]`, build.yml; then the owner tags `v1.58.0` |
@@ -154,7 +154,9 @@ the end of IV7). The line references in Background are from commit 8649b7b and m
 - IV1: a rename and *Edit how it is made* keep the steps; only a delete drops them; a copy made by `copyDerived` gets the original's steps.
 - IV1: `pinnedOf` moved from `peers.ts` to `recordings.ts` (an import cycle); the backend's refusal reads "Not an open signal".
 - IV1 (left as it was, to stay in scope): hiding a recording does not hide lines made from it (`isHiddenRec`, `shownPlot`, `nameColorMap` use `recordingOf`); a copy's line style differs from its original's (the style key is the name) - looked at again in IV3.
-- IV5 backend: threshold = max(k x sqrt(noiseA^2 + noiseB^2), floor x range), k = 4 (as What changed), floor = 1 % of the larger range; both request fields - noise for recordings, range for a noise-free simulation.
+- IV5 backend, REVERSED by the manager (probe: two noise-free runs, a 0.3 % parameter change - everything came out *same*; at 5 % an integrated signal "parted" 6 s late): no share of the range in the threshold by default (the spec: never a fixed percent); a noise-free signal's threshold is the resolution of its written values; `floor` stays as the user's own knob, default 0.
+- IV5 backend, SENT BACK again (probe: the same system recorded twice with low-passed noise, an ADC's steps, drift - parted falsely at 0.0 s / 1.6 s / 1.8 s; a real step at 30 s reported at 0.0): a measured signal's noise is read from the difference itself, the parting time carries an uncertainty; being built.
+- IV1, SENT BACK (probe: a step `x + {neg}` on the signal `neg` is made from - RecursionError): IV1b above.
 - IV5 backend: the noise is `compare.sample_noise` of the sample-to-sample changes / sqrt(3) (on the values a smooth signal's slope read as noise); `sample_noise` itself unchanged.
 - IV5 backend: persist = 3 samples (as What changed); ties = `firstchange.clusters` within 3 x the coarser period; the chain = `firstchange.lag` on the difference curves of the earliest 10 ranked, an edge needs lag > 0 and |r| >= 0.5.
 - IV5 backend: a span's *already different* = parted before t0 and still above the threshold at t0; one that parted and came back is looked for again inside the span.
@@ -319,6 +321,73 @@ The owner's question: an input parameter changed between two runs and the result
 - **Parallel agents when it saves tokens and time.** Split work between sub-agents only where the parts are large and touch different files (the plan below names them); a small or tightly coupled task stays with one agent, because each agent starts cold and costs tokens to learn the code. Each agent: its own git worktree, the spec of its task only, the same rules; `git pull --rebase` before each commit; no agent edits `frontend/src` while another runs e2e on the same checkout. The main session hands out the tasks, merges, and keeps TASKS.md.
 - **Small commits**, one task or one coherent part each; CHANGELOG (user-facing), ROADMAP and TASKS updated with each task (CLAUDE.md), the Log line written even when stopping in the middle.
 - Every user-visible string in `i18n/` (en and he), RTL checked; themes through CSS variables; heavy work in the backend; no point left out of a picture (CLAUDE.md invariants).
+
+#### Added during the round (owner, 2026-12-17 evening: "the manager checks the decisions too, not only the execution"; "add everything you think is missing; finish the thinking first, then hand the work out")
+
+**The manager's review rule for this round.** A task is not approved on its worker's tests alone: the manager tests each
+decision against the spec and against the owner's own case with a probe the worker's tests did not cover (measured AND
+simulated data, old sessions, cycles, the empty and the huge case), and sends back or reverses what does not hold; each
+reversal is written in "Decisions taken" with the probe that showed it.
+
+**IV1b - a step that names another made signal (found by the manager's probe).** `x + {neg}` as a step on a signal
+`neg` is made from recursed (a 500). One cycle check over both kinds of edges (a recipe's sources, a step's references),
+at `set_transforms` and wherever a recipe is added / replaced / renamed; a clear refusal; versions follow a referenced
+made signal; a session with such steps restores in any order.
+
+**IV4 addition - the Join offer asks.** Wherever *Join?* is offered: **One recording, in parts** (the join dialog) or
+**Two runs of one system** (nothing joined, the offer dismissed, one action: *Compare: where they parted*). The likelier
+answer first when the files' time ranges tell (overlapping from the start = runs; one after another = parts).
+
+**IV5 backend - the threshold (reversed twice by the manager's probes; see Decisions taken).** Two regimes chosen from the
+data per signal and returned (`thresholdFrom`): a noise-free signal (simulation) parts at the first difference beyond the
+resolution its values are written with; a measured signal's noise is read from the difference A − B itself (correlated
+noise, an ADC's steps and drift count as noise), its parting time carries an uncertainty (`tUncertainty`) and ties use
+it. A share of the range only as the user's own *ignore differences smaller than* (off by default). The chain gives a lag
+only where the data supports one; else the order only.
+
+**IV5 screen - additions (Done when: each has an e2e).**
+1. *Where they parted* needs no cursors: with two recordings (or two files) open it is reachable and runs on the whole
+   run at once; the head's one button is greyed only when neither mode can run, with the reason. With exactly two
+   recordings, no set-up step: A = the first, B = the second, a *Swap* beside them.
+2. **What differs in the inputs** first, above the ranking: the constants that differ between the runs (name, A's
+   value, B's value - the backend's `constantDiffers`), then how many signals only one run has (`onlyA` / `onlyB`, a list
+   on demand).
+3. A ranked row in one click: A, B and A − B plotted (a new plot or tab, one Undo), zoomed around the parting time, a
+   cursor on it; *Plot the first N* for the top of the list.
+4. One **sensitivity** control (*ignore differences smaller than …*, off by default) that shows at once how many signals
+   part; a row says what set its threshold (noise / the written precision / your setting) and "about" with the
+   uncertainty where there is one.
+5. Scope as What changed's (the plots' signals / this tab / every signal), progress while it computes, the heat map on
+   the backend's log scale with a legend, re-asked for the drawn width (every point counts).
+6. The example pair `param_change` in Help ▸ Examples (and the welcome cards if it fits) with a guided task; the
+   ability in Ctrl+K, How do I and What's new (the DS rule: no hidden ability).
+
+**IV6 addition.** A case opens its place: *Show in the plots* restores the span / event and the cursors; a case whose
+files are not open says which, and offers *Which recordings?* (the existing dialog) to run it on others.
+
+**IV7 addition.** A report with a live case builds from the command line on a new pair of runs without opening the app
+(the existing way a ready report / template runs on new files); `signalviewer-report` (the users' skill) says how.
+
+**IV8 - investigation for the users' agents (CLI, MCP, skills).** Today no CLI command covers What changed, and Where
+they parted exists only as the app's route, so a user's agent can run neither.
+- `signalviewer-cli parted A B` (where two runs parted: `--align`, `--range` / `--from` / `--to` / `--event`,
+  `--signals`, `--ignore-below`, `--json`; the table for people, the JSON by the results contract
+  `docs/results.schema.json` extended, never a second contract) and `signalviewer-cli changed FILE --from T0 --to T1`
+  (What changed between two moments: `--compare`, `--state`, as the route). Both call the same `svcore` functions as the
+  routes (no HTTP, no second implementation); exit codes as the other commands (found / nothing found / bad input).
+- They are MCP tools by themselves (the server is made from the parser): check the tool list and one call of each.
+- The users' skills: `signalviewer-compare` (or a new `signalviewer-investigate` if it reads better - write the choice)
+  says when to use `compare` (agree within tolerances?), `parted` (which signals parted first?) and `changed` (what
+  moved before this moment?), with *Try it* lines on the example pair; `docs/agents.md`, `docs/command-line.md`,
+  `docs/llms.txt`; `tests/test_agent_skills.py` green.
+- Wording everywhere: earlier is a candidate, not a cause.
+**Done when:** an agent with only the CLI answers "which signals parted first, and in what order" on the example pair
+and gets the same ranking as the app; pytest for both commands (table, JSON against the schema, exit codes), the skills'
+test, the MCP tool list.
+
+**Later (not in this round):** signals of two runs matched by different names (a name map); three or more runs of one
+parameter (how strongly a feature follows the parameter) - built only if the round's end leaves room, else listed for
+the owner.
 
 #### Order and end of round
 
@@ -1164,6 +1233,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-17 IV manager: the owner asked that the manager check the DECISIONS too, and to add what is missing. Probes found: the IV5 backend threshold wrong for noise-free runs (fixed, 5373f87 on `iv-5b`, not merged yet) and then for measured recordings (round 3 RUNNING); a reference cycle through a step on a made signal (IV1b RUNNING on `iv-1`). Spec additions written in Open specs (*Added during the round*): the review rule, IV1b, the Join offer asks (IV4), the IV5 screen's six additions, IV6 / IV7 additions, **IV8** (CLI `parted` / `changed`, MCP, the users' skills). RUNNING: IV2 (`iv-2`), IV3 then IV4 (`iv-34`).
 - 2026-12-17 IV manager: merged IV1 (`iv-1`, 3 commits, rebased on main). Checks (worker): tsc, Vitest 14 files / 78, lint baseline none new, pytest 43 + 3, mypy on store.py / analysis.py, e2e `test_derived_edits` 2, `test_fx_quick_ops` 11, `test_what_changed` 16, 12 of `test_features`; repeated by the manager: `test_transform_steps`, `homeRecording.test.ts`, e2e `test_derived_edits`. Wave 1 started: IV2 (`iv-2`), IV3 then IV4 (`iv-34`).
 - 2026-12-17 IV manager: merged the IV5 backend (`iv-5b`, 2 commits: `svcore/divergence.py`, `/api/divergence`, the example pair `param_change`). Checks (worker, repeated by the manager): `test_divergence.py` + `test_example_data.py` 16 passed, with the firstchange / compare files 34; mypy on the new files. No e2e (no screen). IV1 RUNNING on `iv-1`.
 - 2026-12-17 IV manager: round IV started in manager mode (owner). The spec (Background, Tasks IV1 - IV7, Decisions and rules, Order) put into Open specs, IV1 - IV7 into ROADMAP; no code yet. Wave 0: IV1 (`iv-1`) and the IV5 backend (`iv-5b`) handed to workers.

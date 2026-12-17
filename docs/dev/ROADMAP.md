@@ -3282,3 +3282,5 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [ ] IV5 (backend DONE 2026-12-17, `iv-5b`: `svcore/divergence.py`, `/api/divergence` - contract in the docstring of `app/routes/divergence.py`, example `param_change`, `test_divergence.py` 12; left: the screen, the Help ▸ Examples entry, three or more runs) *Where did the runs part* (`svcore/divergence.py`, `/api/divergence`, a mode of What changed: ranking by parting time, chains, the heat map).
 - [ ] IV6 Investigation cases: kept in the session, reopened and run again, one registry of kinds, templates.
 - [ ] IV7 Cases in the report (frozen / live), en + he, HTML and Word; the comprehensive checks, docs, the Hebrew summary.
+- [ ] IV1b A step on a made signal that names another made signal: one cycle check (sources + step references), a clear refusal, versions, session restore.
+- [ ] IV8 Investigation for the users' agents: `signalviewer-cli parted` / `changed`, the JSON contract, MCP tools, the users' skills and docs (spec: TASKS, *Added during the round*).
