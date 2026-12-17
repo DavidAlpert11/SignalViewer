@@ -211,7 +211,7 @@ def work_copy(ex: Dict[str, Any], root: str) -> str:
             dst = os.path.join(work, f)
             if not os.path.isfile(dst):
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
-                shutil.copy2(os.path.join(root, f), dst)
+                shutil.copyfile(os.path.join(root, f), dst)     # the content only: never the install's read-only mode
     except OSError as e:
         fail(500, f"Could not copy the example to {work}: {e}. Check that this folder can be written (disk space, permissions).")
     return work
@@ -257,7 +257,8 @@ def prepare_example(ex_id: str):
                     for name in os.listdir(src) if os.path.isdir(src) else []:
                         p = os.path.join(src, name)
                         if os.path.isfile(p) and not os.path.isfile(os.path.join(dst, name)):
-                            shutil.copy2(p, dst)
+                            shutil.copyfile(p, os.path.join(dst, name))   # content only (a read-only install: a
+                            # copied mode left the file unwritable for its generator - EX2)
                 missing = [f for f in ex["files"] if not os.path.isfile(os.path.join(EXAMPLES_MADE, f))]
                 if missing:
                     example_data.write(missing, EXAMPLES_MADE)

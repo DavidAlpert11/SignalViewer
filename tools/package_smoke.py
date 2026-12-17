@@ -22,6 +22,7 @@ everything opened; otherwise 1, each failure on a line, and the app's log. The e
 from the source (backend/app/routes/fs.py, svcore/study_cases.py): an example the package leaves out fails too.
 """
 import argparse
+import ast
 import json
 import os
 import shutil
@@ -60,11 +61,25 @@ def call(url: str, path: str, body: Any = None, method: Optional[str] = None, ti
 
 
 def expected() -> Dict[str, List[str]]:
-    """The examples and the guided cases this version has, from its source."""
-    sys.path.insert(0, os.path.join(ROOT, "backend"))
-    from app.routes.fs import EXAMPLE_SETS
-    from svcore.study_cases import CASES
-    return {"examples": [e["id"] for e in EXAMPLE_SETS], "cases": list(CASES)}
+    """The examples and the guided cases this version has, read from its source with the standard library only (the
+    wheel's check runs this with a Python that has none of the app's packages - EX2): the ids of fs.py's EXAMPLE_SETS,
+    the keys of study_cases.py's CASES."""
+    def assigned(path: str, name: str) -> ast.expr:
+        with open(path, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        for node in tree.body:
+            target = node.target if isinstance(node, ast.AnnAssign) else (node.targets[0] if isinstance(node, ast.Assign) else None)
+            if isinstance(target, ast.Name) and target.id == name and node.value is not None:
+                return node.value
+        raise Failed(f"{name} not found in {path}")
+    sets = assigned(os.path.join(ROOT, "backend", "app", "routes", "fs.py"), "EXAMPLE_SETS")
+    ids = [v.value for d in getattr(sets, "elts", []) if isinstance(d, ast.Dict)
+           for k, v in zip(d.keys, d.values) if isinstance(k, ast.Constant) and k.value == "id" and isinstance(v, ast.Constant)]
+    cases = assigned(os.path.join(ROOT, "backend", "svcore", "study_cases.py"), "CASES")
+    keys = [k.value for k in getattr(cases, "keys", []) if isinstance(k, ast.Constant)]
+    if not ids or not keys:
+        raise Failed("could not read the examples / cases from the source")
+    return {"examples": ids, "cases": keys}
 
 
 def open_job(url: str, paths: Sequence[str]) -> List[Dict[str, Any]]:

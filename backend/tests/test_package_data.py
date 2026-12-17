@@ -71,6 +71,12 @@ def _writable(folder: str) -> None:
             os.chmod(os.path.join(d, n), stat.S_IREAD | stat.S_IWRITE)
 
 
+def _under(path, folder) -> bool:
+    """Windows: a temporary folder may be named short (RUNNER~1) on one side and long on the other."""
+    p, f = (os.path.normcase(os.path.realpath(str(x))) for x in (path, folder))
+    return p.startswith(f.rstrip(os.sep) + os.sep)
+
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -82,38 +88,40 @@ def test_an_installed_copy_opens_every_example_and_the_files_it_carries(tmp_path
     _bundle(str(bundle))
     home.mkdir()
     elsewhere.mkdir()
-    _read_only(str(tmp_path / "Signal Viewer"))                  # Program Files: nothing is written beside the app
-    port = _free_port()
-    env = {k: v for k, v in os.environ.items() if k not in ("SV_EXAMPLES", "SV_DIST", "PYTHONPATH")}
-    env.update(HOME=str(home), USERPROFILE=str(home), SV_NO_UPDATES="1")
-    code = ("import sys; sys.path.insert(0, sys.argv[1]); import uvicorn; from app.main import app; "
-            "uvicorn.run(app, host='127.0.0.1', port=int(sys.argv[2]), log_level='warning')")
-    log = open(tmp_path / "app.log", "w")
-    proc = subprocess.Popen([sys.executable, "-c", code, str(bundle), str(port)], cwd=str(elsewhere), env=env,
-                            stdout=log, stderr=subprocess.STDOUT)
-    url = f"http://127.0.0.1:{port}"
-    try:
-        deadline = time.time() + 120
-        while True:
-            try:
-                package_smoke.call(url, "/api/runs", timeout=5)
-                break
-            except (package_smoke.Failed, OSError):
-                assert proc.poll() is None and time.time() < deadline, open(tmp_path / "app.log").read()[-4000:]
-                time.sleep(0.5)
-        want = package_smoke.expected()
-        bad = package_smoke.check_all(url, want["examples"], want["cases"], str(tmp_path))
-        assert bad == [], "\n".join(bad) + "\n" + open(tmp_path / "app.log").read()[-4000:]
-        # the examples were found in the bundle (not the repository's) and written into the home, not beside the app
-        assert (home / ".signalviewer" / "examples").is_dir()
-        got = package_smoke.call(url, "/api/examples/ardupilot/prepare", {})
-        assert all(p.startswith(str(home)) for p in got["paths"]), got["paths"]
-        tw = package_smoke.call(url, "/api/examples/runEnvelope/prepare", {})       # opened from its own copy
-        assert all(p.startswith(str(home)) for p in tw["paths"])
+    try:      # read-only made writable again whatever happens (Windows cannot delete read-only files: pytest's cleanup)
+        _read_only(str(tmp_path / "Signal Viewer"))                  # Program Files: nothing is written beside the app
+        port = _free_port()
+        env = {k: v for k, v in os.environ.items() if k not in ("SV_EXAMPLES", "SV_DIST", "PYTHONPATH")}
+        env.update(HOME=str(home), USERPROFILE=str(home), SV_NO_UPDATES="1")
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import uvicorn; from app.main import app; "
+                "uvicorn.run(app, host='127.0.0.1', port=int(sys.argv[2]), log_level='warning')")
+        log = open(tmp_path / "app.log", "w")
+        proc = subprocess.Popen([sys.executable, "-c", code, str(bundle), str(port)], cwd=str(elsewhere), env=env,
+                                stdout=log, stderr=subprocess.STDOUT)
+        url = f"http://127.0.0.1:{port}"
+        try:
+            deadline = time.time() + 120
+            while True:
+                try:
+                    package_smoke.call(url, "/api/runs", timeout=5)
+                    break
+                except (package_smoke.Failed, OSError):
+                    assert proc.poll() is None and time.time() < deadline, open(tmp_path / "app.log").read()[-4000:]
+                    time.sleep(0.5)
+            want = package_smoke.expected()
+            bad = package_smoke.check_all(url, want["examples"], want["cases"], str(tmp_path))
+            assert bad == [], "\n".join(bad) + "\n" + open(tmp_path / "app.log").read()[-4000:]
+            # the examples were found in the bundle (not the repository's) and written into the home, not beside the app
+            assert (home / ".signalviewer" / "examples").is_dir()
+            got = package_smoke.call(url, "/api/examples/ardupilot/prepare", {})
+            assert all(_under(p, home) for p in got["paths"]), got["paths"]
+            tw = package_smoke.call(url, "/api/examples/runEnvelope/prepare", {})       # opened from its own copy
+            assert all(_under(p, home) for p in tw["paths"])
+        finally:
+            proc.kill()
+            proc.wait(timeout=30)
+            log.close()
     finally:
-        proc.kill()
-        proc.wait(timeout=30)
-        log.close()
         _writable(str(tmp_path / "Signal Viewer"))
     # the command line of that bundle: the agents' skills and the examples it lists
     for args, want_key in ((["guide", "--json"], '"topics"'), (["examples", "--json"], '"examples"')):
@@ -169,3 +177,11 @@ def test_a_file_missing_from_the_installation_is_said_as_such(monkeypatch, tmp_p
     r = client.post("/api/examples/bench/prepare")
     assert r.status_code == 404 and "bench/pump_run_08.parquet" in r.json()["detail"] and str(shipped) in r.json()["detail"]
     assert client.post("/api/examples/nope/prepare").status_code == 404
+
+
+def test_the_smoke_reads_the_same_examples_and_cases_as_the_app():
+    """package_smoke reads them from the source with the standard library only (the wheel's check runs it with a Python
+    that has none of the app's packages): the same ids, in order, as the modules hold."""
+    from app.routes.fs import EXAMPLE_SETS
+    from svcore.study_cases import CASES
+    assert package_smoke.expected() == {"examples": [e["id"] for e in EXAMPLE_SETS], "cases": list(CASES)}

@@ -15,6 +15,9 @@ welcome screen's examples again; every package is now started and made to open e
   signals* with *chain_model_template.json*). The Windows portable package and `pip install` were not affected. Every
   package is now checked before release by starting it and opening every example of the welcome screen and Help ▸
   *Examples*, the guided cases of Sweeps and a report.
+- **Examples from an installation whose files are read-only** (installed by an administrator for all users on Linux or
+  macOS, or files marked read-only): the files copied into your own folder are now writable, so the examples that write
+  beside them (the servo step, the model against its flight, the folder of flights) and the Sweeps cases open.
 - **An example that cannot be prepared says why and what to do**: a file missing from the installation names the file
   and says to reinstall, instead of asking you to check that your own folder can be written.
 - `signalviewer-cli examples` and `guide` from `pip install` find the examples that come with the package (they
