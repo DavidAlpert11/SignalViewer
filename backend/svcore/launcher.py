@@ -241,6 +241,8 @@ def write_envelope(s: studies.Study, r: studies.Round, files: Dict[str, List[Tup
         "envelope": {n: (p.extra.get("text") or _envelope_text(p)) for n, p in sp.items()},
         "scenarios": plan.scenarios, "links": {n: p.extra["link"] for n, p in sp.items() if p.extra.get("link")},
         "pick": r.extra.get("pick"),
+        # SC: how this round met the scenarios (every one for each set unless chosen or sampled): the runs below say it
+        "scenario_mode": (r.extra.get("scenarios") or {}).get("mode", "all"),
         "runs": [{"run_id": p.run_id, "table": tid, **p.values, **_branch_of(s, p.values),
                   "params_file": path, "results_file": results_file(s, tid, p.run_id, r.round)}
                  for tid, items in files.items() for p, path in items],

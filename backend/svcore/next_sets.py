@@ -180,27 +180,6 @@ def _py(v: Any) -> Any:
     return v
 
 
-def _table_runs(td: TableData) -> pd.DataFrame:
-    """The active scenario x local combinations of a table (as the table itself has them)."""
-    cols = td.scenarios + td.local
-    if not cols:
-        return pd.DataFrame(index=[0])
-    df = td.df[cols]
-    for col, vals in td.spec.drop.items():
-        if col in df.columns:
-            df = df[~df[col].isin(vals)]
-    # every scenario combination with every local value (a local value tried in one scenario is tried in all)
-    parts = []
-    if td.scenarios:
-        parts.append(df[td.scenarios].drop_duplicates().reset_index(drop=True))
-    for c in td.local:
-        parts.append(df[[c]].drop_duplicates().reset_index(drop=True))
-    out = parts[0]
-    for p in parts[1:]:
-        out = out.merge(p, how="cross")
-    return out
-
-
 def _own_name(td: TableData, common: str) -> str:
     """The table's own column name for a common name (the reverse of the mapping)."""
     for own, c in td.spec.rename.items():
@@ -530,15 +509,19 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
             key = tuple(round(float(x["params"][c]), 12) for c in S)
             chosen.append((key, REASON[x["kind"]], _note(x, rows, rank_no), x.get("tables", [])))
 
-    # the runs: each candidate in each table (a gap only in the tables that miss it)
+    # the runs: each candidate in each table (a gap only in the tables that miss it), in the table's scenarios as the
+    # study's `next.scenarios` says (svcore/scenarios.py: every scenario unless chosen or sampled)
+    from svcore import scenarios
+    st = scenarios.settings(s)
+    plans = scenarios.plan(s, frames, tds=tds)
+    per = {td.spec.id: scenarios.runs_of(plans[td.spec.id], st, len(chosen), k) for td in tds}
     runs: List[Dict[str, Any]] = []
-    for key, reason, note, tables in chosen:
+    for i, (key, reason, note, tables) in enumerate(chosen):
         for td in tds:
             if reason == "gap" and td.spec.id not in tables:
                 continue
             base = {_own_name(td, c): _py(v) for c, v in zip(S, key)}
-            combos = _table_runs(td)
-            for _, combo in combos.iterrows():
+            for combo in per[td.spec.id][i]:
                 vals = dict(base)
                 for c, v in combo.items():
                     vals[_own_name(td, str(c))] = _py(v)
