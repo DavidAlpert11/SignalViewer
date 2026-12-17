@@ -25,6 +25,7 @@ import { listRecordings, recordingOf, recordingsOf } from "./recordings";
 import { errorsOf, twoLines } from "./errors";
 import { findSimilar } from "./spanActions";
 import { openWhatChanged } from "./investigation";
+import { openWhereTheyParted } from "./compareRuns";
 import { createSignalItem } from "./createSignalMenu";
 import { selectionOps } from "./pairs";
 import { clearFileItem } from "./clearing";
@@ -235,6 +236,8 @@ export const COMMANDS: Command[] = [
     ];
   } },
   { id: "investigate", labelKey: "cmd_investigate", group: "investigate", icon: "Search", run: set({ panel: "investigate" }) },
+  // IV5: What changed's second mode - two runs open, no cursors needed
+  { id: "runs-parted", labelKey: "cmd_runs-parted", group: "investigate", icon: "Search", needs: "twofiles", run: () => { openWhereTheyParted(); } },
   { id: "analysis", labelKey: "analysis", group: "analysis", icon: "Analysis", run: set({ panel: "analysis" }) },
   // W5 (MR5): several state rows at once (the list's selection, else the strip's picker)
   { id: "mrs-overview", labelKey: "mrsCmdOverview", group: "ovTitle", icon: "Plus", run: () => stripCommand("overview") },

@@ -12,6 +12,8 @@ export interface WhatsNewItem { key: TKey; cmd?: string }
 export interface WhatsNew { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: WhatsNew[] = [
+  // the next version's (round IV; sv-release sets its number when the version is prepared)
+  { version: "1.59.0", items: [{ key: "wn_159_1", cmd: "runs-parted" }] },
   { version: "1.58.1", items: [{ key: "wn_1581_1", cmd: "startpage" }] },
   { version: "1.58.0", items: [
     { key: "wn_158_24", cmd: "upg-check" }, { key: "wn_158_33", cmd: "upg-guide" }, { key: "wn_158_1", cmd: "howto" }, { key: "wn_158_25", cmd: "plot-highlight" },
