@@ -146,7 +146,7 @@ export const he: typeof en = {
   lastWorkOne: "קובץ אחד: {names}",
   lastWorkOpen: "לפתוח את העבודה האחרונה",
   lastWorkMenu: "לפתוח את העבודה האחרונה (מהסגירה הקודמת)",
-  lastWorkReplace: "העבודה האחרונה תחליף את הטאבים שעל המסך; הקבצים הפתוחים כעת יישארו פתוחים.",
+  lastWorkReplace: "העבודה האחרונה תחליף את הלשוניות שעל המסך; הקבצים הפתוחים כעת יישארו פתוחים.",
   setAskCloseOn: "לשאול",
   setAskCloseOff: "לא לשאול",
   setGrpLook: "מראה",

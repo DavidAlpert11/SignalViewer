@@ -881,7 +881,7 @@ export const swHe: typeof swEn = {
   swNextCopy: "העתקת הסטים (להדבקה בגיליון)",
   swNextCopied: "הועתקו {n} סטים - אפשר להדביק בגיליון",
   swFmtCsv: "CSV",
-  swFmtTsv: "TSV (מופרד בטאבים)",
+  swFmtTsv: "TSV (מופרד בתווי Tab)",
   swFmtJson: "JSON (רשימת אובייקטים)",
   swFmtMatlab: "MATLAB (.m, מערך struct)",
   swFmtPython: "Python (.py, רשימת dict)",

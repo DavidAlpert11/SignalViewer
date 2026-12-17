@@ -2,14 +2,14 @@
 import type { en } from "../common";
 
 export const he: typeof en = {
-  addTab: "טאב חדש",
+  addTab: "לשונית חדשה",
   quickOpen: "פתיחה מהירה: קבצים ותיקיות אחרונים, מועדפים",
   quickOpenNone: "עדיין אין קבצים או תיקיות אחרונים.",
   pinFolder: "הוספת התיקייה למועדפים",
   unpinFolder: "הסרה מהמועדפים",
   alreadyOpen: "כבר פתוח: {names} - נקרא שוב מהדיסק",
-  allTabs: "כל הטאבים ({n})",
-  goToTab: "מעבר לטאב: {name}",
+  allTabs: "כל הלשוניות ({n})",
+  goToTab: "מעבר ללשונית: {name}",
   emptyPlot: "גררו לכאן סיגנל, או לחצו על סיגנל ברשימה",
   dualCursor: "שני סמנים",
   activePlotOnly: "הגרף הפעיל",
@@ -68,8 +68,8 @@ export const he: typeof en = {
   checkingSignals: "בודק את הסיגנלים…",
   allSignalsFound: "כל {n} הסיגנלים שהעבודה משתמשת בהם נמצאים בקובץ",
   noSignalsNeeded: "אין סיגנלים מוצגים מהקובץ הזה",
-  nTabs: "{n} טאבים",
-  oneTab: "טאב אחד",
+  nTabs: "{n} לשוניות",
+  oneTab: "לשונית אחת",
   axesCursors: "צירים וסמנים",
   withNewFiles: "עם קבצים חדשים…",
   sortBy: "מיון",

@@ -217,11 +217,38 @@ def test_ticked_rows_have_their_operations_button(pg):
 
 
 def test_a_selected_chip_has_its_menu_button(pg):
-    """DS2: the chip's menu without knowing the right-click - ▾ on the selected chip (hidden otherwise: a calm screen)."""
+    """DS2 / FX2: the chip's menu without knowing the right-click - ▾ takes its room on every chip (the chip never
+    changes width), faint on the active plot's chips, whole on hover / selection, hidden on another plot's until
+    hovered; Tab reaches it and Enter opens the menu."""
     _two_lines(pg)
-    chip = pg.locator(".plot").first.locator(".chip").first
-    assert not chip.locator(".chip-more").is_visible()
+    pg.wait_for_function("document.querySelector('.plot.active .chip')")
+    chip = pg.locator(".plot.active .chip").first
+    more = chip.locator(".chip-more")
+    opacity = "(e) => +getComputedStyle(e).opacity"
+    assert more.is_visible() and more.evaluate(opacity) < 0.9          # a sign without hovering: faint
+    width = chip.evaluate("(e) => e.getBoundingClientRect().width")
+    chip.hover()
+    pg.wait_for_function("+getComputedStyle(document.querySelector('.plot.active .chip .chip-more')).opacity > 0.9")
+    assert chip.evaluate("(e) => e.getBoundingClientRect().width") == width   # nothing moves under the pointer
     chip.click()
-    chip.locator(".chip-more").click()
+    assert chip.evaluate("(e) => e.getBoundingClientRect().width") == width
+    more.click()
     pg.locator(".menu.ctx [data-cmd='line-props']").wait_for()
     pg.keyboard.press("Escape")
+    pg.wait_for_function("!document.querySelector('.menu.ctx')")
+    # the keyboard: the chip, Tab to its ▾, Enter
+    chip.focus()
+    pg.keyboard.press("Tab")
+    assert pg.evaluate("document.activeElement.classList.contains('chip-more')")
+    pg.keyboard.press("Enter")
+    pg.locator(".menu.ctx [data-cmd='line-props']").wait_for()
+    pg.keyboard.press("Escape")
+    # another plot's chips: hidden until hovered, their room kept
+    pg.locator(".chip").first.wait_for()
+    pg.evaluate("""window.__sv.state().commit((ws) => { const t = ws.tabs[0]; t.rows = 1; t.cols = 2;
+      while (t.plots.length < 2) t.plots.push({ id: 'fx2b', title: '', signals: [] });
+      t.plots[1].signals = [{ ...t.plots[0].signals[0] }]; t.active = 0; return ws; })""")
+    other = pg.locator(".plot:not(.active) .chip").first
+    other.wait_for()
+    assert not other.locator(".chip-more").is_visible()
+    assert other.locator(".chip-more").evaluate("(e) => e.getBoundingClientRect().width") >= 10

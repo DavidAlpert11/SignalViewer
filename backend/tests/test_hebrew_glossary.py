@@ -30,3 +30,22 @@ def test_the_glossarys_words_only():
                 bad += [f"{f}:{i}: {m.group(0)}" for m in SIGNAL.finditer(line)]
             bad += [f"{f}:{i}: {w}" for w in NOT if w in line]
     assert not bad, "words the Hebrew glossary replaces (docs/dev/GLOSSARY.he.md):\n" + "\n".join(bad[:40])
+
+
+def test_a_tab_is_lashonit():
+    """FX2 (owner, 2026-12-17): a tab of plots is "לשונית" (feminine: הלשונית הזו, לשונית חדשה, לשוניות) - never "טאב";
+    the Tab character is "תו Tab". Every Hebrew text the app shows or writes: the UI, the backend's words (reports,
+    the HTML page's hints), the examples, the docs and the README."""
+    pats = ["frontend/src/i18n/**/*.ts", "frontend/src/sweeps/i18n.ts", "backend/app/**/*.py", "backend/svcore/**/*.py",
+            "backend/signalviewer/**/*", "examples/**/*he*", "docs/**/*.md", "README.md"]
+    bad = []
+    for p in pats:
+        for f in glob.glob(os.path.join(ROOT, p), recursive=True):
+            if not os.path.isfile(f) or f.endswith("GLOSSARY.he.md"):
+                continue
+            try:
+                s = open(f, encoding="utf-8").read()
+            except UnicodeDecodeError:
+                continue
+            bad += [f"{os.path.relpath(f, ROOT)}:{i}" for i, line in enumerate(s.splitlines(), 1) if "טאב" in line]
+    assert not bad, "a tab is \"לשונית\" (docs/dev/GLOSSARY.he.md):\n" + "\n".join(bad[:40])

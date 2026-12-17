@@ -544,12 +544,16 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 .chip .val { font-variant-numeric: tabular-nums; font-size: var(--fs-m); color: var(--amber); white-space: nowrap; }
 .chip .rm { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; color: var(--faint); }
 .chip .rm:hover { background: var(--raised); color: var(--ink); }
-/* DS2: the chip's menu without knowing the right-click - on the selected chip only (on hover it would widen the
-   chip under the pointer, or cover the place a click selects) */
-.chip .chip-more { display: none; width: 16px; height: 16px; border-radius: 50%; place-items: center; font-size: var(--fs-3xs);
-  line-height: 1; cursor: pointer; color: var(--faint); }
-.chip.sel .chip-more { display: grid; }
-.chip .chip-more:hover { background: var(--raised); color: var(--ink); }
+/* DS2 / FX2: the chip's menu without knowing the right-click. Its room is always kept (the chip never changes width
+   under the pointer, nor when its plot becomes active); the glyph is faint on the active plot's chips (a sign that a
+   chip has a menu, without hovering), whole on a hovered, focused or selected chip, hidden on the other plots' chips
+   until hovered (a calm screen). Not a <button>: one more control only once it is reached. */
+.chip .chip-more, .lrow .chip-more { display: grid; flex: none; width: 16px; height: 16px; margin-inline: -2px; border-radius: 50%;
+  place-items: center; font-size: var(--fs-3xs); line-height: 1; cursor: pointer; color: var(--faint); visibility: hidden; }
+.plot.active .chip .chip-more, .plot.active .lrow .chip-more { visibility: visible; opacity: .55; }
+.plot .chip:hover .chip-more, .plot .chip:focus-within .chip-more, .plot .chip.sel .chip-more,
+.plot .lrow:hover .chip-more, .plot .lrow:focus-within .chip-more, .plot .lrow.sel .chip-more { visibility: visible; opacity: 1; color: var(--muted); }
+.chip .chip-more:hover, .chip .chip-more:focus-visible, .lrow .chip-more:hover, .lrow .chip-more:focus-visible { background: var(--raised); color: var(--ink); }
 .plot-body { position: relative; flex: 1; min-height: 0; display: flex; }
 .plot-canvas { position: relative; flex: 1; min-height: 0; min-width: 0; direction: ltr; }
 /* TB4: filled contours (Recordings' plot and the Sweeps pane) - the canvas fills its box; the value under the mouse in a corner */

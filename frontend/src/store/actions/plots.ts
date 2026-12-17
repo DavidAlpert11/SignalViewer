@@ -4,6 +4,7 @@ import { translate } from "../../i18n";
 import { clone, MAX_PLOTS, newPlot, uid, type MapObject, type Plot, type PlotMode, type PlotSignal, type Tab, type Workspace } from "../model";
 import { activeTab, carried, colorLines, emptyPlot, findPlot, fitLayout, forgetObjects, newPlotSignal, placePlot, sameSignalKey, signalName, tabFullMessage } from "../selectors";
 import { useApp } from "../state";
+import type { Toast, ToastWords } from "../types";
 import { plotSignalUnit } from "../../units";
 import { newSignalLike, peersOf } from "../../peers";
 import { pairWithPlots } from "../../pairing";
@@ -38,12 +39,13 @@ function offerRightAxis(plotId: string, sig: string) {
   const u = ps && !ps.state ? unit(ps) : null;
   if (!ps || ps.state || ps.axis === "right") return;
   const rightUsed = plot.signals.some((s) => s.axis === "right");
-  const toRight = { label: translate(st.lang, "toRightAxis"), run: () => plotActions.updateSignal(plotId, sig, { axis: "right" }) };
+  const toRight = { label: translate(st.lang, "toRightAxis"), words: { key: "toRightAxis" as const }, run: () => plotActions.updateSignal(plotId, sig, { axis: "right" }) };
   const others = new Set(plot.signals.filter((s) => s.sig !== sig && !s.state).map(unit));
   if (!rightUsed && u && others.size === 1 && !others.has(null) && !others.has(u)) {
     if (offeredRight.has(`${plotId}|${u}`)) return;
     offeredRight.add(`${plotId}|${u}`);
-    st.toast({ kind: "info", key: `flat|${plotId}`, text: translate(st.lang, "rightAxisOffer", { unit: u, other: [...others][0] ?? "" }), action: toRight,
+    st.toast({ kind: "info", key: `flat|${plotId}`, text: translate(st.lang, "rightAxisOffer", { unit: u, other: [...others][0] ?? "" }),
+      words: { key: "rightAxisOffer", vars: { unit: u, other: [...others][0] ?? "" } }, action: toRight,
       ms: OFFER_MS, plots: true });
     return;
   }
@@ -52,7 +54,7 @@ function offerRightAxis(plotId: string, sig: string) {
 
 /** The same offer from the values themselves (flatLine.ts): files without units, or lines of one unit
  *  and very different sizes. Once per plot and signal; the ranges are the file list's small pictures. */
-async function offerRightAxisByRange(plotId: string, sig: string, toRight: { label: string; run: () => void }) {
+async function offerRightAxisByRange(plotId: string, sig: string, toRight: NonNullable<Toast["action"]>) {
   const lines = (p?: Plot | null) => (p ? p.signals.filter((s) => !s.state && s.axis !== "right") : []);
   const before = lines(findPlot(useApp.getState().ws, plotId));
   if (before.length < 2 || offeredRight.has(`${plotId}|~${sig}`)) return;
@@ -70,10 +72,11 @@ async function offerRightAxisByRange(plotId: string, sig: string, toRight: { lab
   offeredRight.add(`${plotId}|~${sig}`);
   // three sizes do not fit two axes: the other way out is a plot of its own, right below - the only
   // one offered when the right axis is taken
-  const ownPlot = { label: translate(st.lang, "toOwnPlot"), run: () => plotActions.splitPlot(plotId, sig, "bottom", plotId) };
+  const ownPlot = { label: translate(st.lang, "toOwnPlot"), words: { key: "toOwnPlot" as const }, run: () => plotActions.splitPlot(plotId, sig, "bottom", plotId) };
   const rightUsed = plot.signals.some((s) => s.axis === "right");
+  const words: ToastWords = { key: flat === "added" ? "rightAxisOfferSmall" : "rightAxisOfferLarge", vars: { name: ps.label || signalName(st.runs, sig, false) } };
   st.toast({ kind: "info", key: `flat|${plotId}`, ms: OFFER_MS, plots: true, ...(rightUsed ? { action: ownPlot } : { action: toRight, action2: ownPlot }),
-    text: translate(st.lang, flat === "added" ? "rightAxisOfferSmall" : "rightAxisOfferLarge", { name: ps.label || signalName(st.runs, sig, false) }) });
+    words, text: translate(st.lang, words.key, words.vars) });
 }
 
 /** The right-axis advice of a plot that no longer has a value axis (X-Y, Map, spectrum...) is stale. */
