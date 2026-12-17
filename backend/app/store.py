@@ -882,8 +882,9 @@ class Store:
 
     def _reads(self, sig_id: str, specs: Optional[Dict[str, Optional[dict]]] = None,
                recipes: Optional[Dict[str, List[str]]] = None) -> List[Tuple[str, str]]:
-        """IV1: what a signal is read from, as (id, "made" | "step") - a made signal's recipe sources and the signals
-        a step on top of any signal names. `specs` / `recipes`: steps and recipes about to be set, in place of the
+        """IV1: what reading a signal reads that can lead back to it, as (id, "made" | "step") - a made signal's recipe
+        sources (read with their own steps) and the MADE signals a step on any signal names (a file's signal named in a
+        step is read as recorded: not followed). `specs` / `recipes`: steps and recipes about to be set, in place of the
         ones there are."""
         run_id, _, name = sig_id.partition("/")
         out: List[Tuple[str, str]] = []
@@ -892,7 +893,9 @@ class Store:
             src = (recipes or {}).get(name, d.sources if d else [])
             out += [(x, "made") for x in src]
         spec = specs[sig_id] if specs is not None and sig_id in specs else self.transforms.get(sig_id)
-        out += [(self._ref_id(sig_id, tk), "step") for tk in transform_refs(spec)]
+        # a step reads a FILE's signal as recorded (_ref_reader: raw, never its own step) - no way back from there; a
+        # made signal it reads with its recipe and steps, which may lead back
+        out += [(r, "step") for r in (self._ref_id(sig_id, tk) for tk in transform_refs(spec)) if r.startswith(DERIVED_ID + "/")]
         return out
 
     def _refuse_cycle(self, sig_id: str, specs: Optional[Dict[str, Optional[dict]]] = None,

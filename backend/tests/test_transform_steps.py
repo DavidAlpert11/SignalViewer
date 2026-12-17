@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from app.store import normalize_transform, store  # noqa: E402
+from app.store import DERIVED_ID as DERIVED, normalize_transform, store  # noqa: E402
 
 
 def test_steps_are_kept_and_cleaned():
@@ -217,3 +217,47 @@ def test_closing_a_file_a_step_names_is_like_closing_a_recipes_source(tmp_path):
         assert {s["name"]: s["valid"] for s in store.describe_derived()["signals"]}["twice"] is False
     finally:
         _made_cleanup(lr)
+
+
+def test_the_cycle_check_follows_only_what_can_lead_back(tmp_path):
+    """IV1 review: a step reads a FILE's signal as recorded (itself or another - never a cycle, as before IV1); a made
+    signal it reads with its recipe and steps. So the one real cycle through a file's signal is its step naming a made
+    signal made from it - which does recurse when let in."""
+    from svcore.analysis import OpError
+    lr, src = _made_setup(tmp_path)
+    try:
+        store.set_transforms({src: {"expr": "sin(x) + {V}"}})                   # itself, as recorded: allowed
+        assert np.allclose(store.signal(src)[1], np.sin(np.arange(20.0)) + np.arange(20.0))
+        store.set_transforms({src: None})
+        with pytest.raises(OpError, match="V would depend on itself: its step uses twice, which is made from V"):
+            store.set_transforms({src: {"expr": f"x + {{@{DERIVED}:twice}}"}})
+        store.transforms[src] = {"expr": f"x + {{@{DERIVED}:twice}}"}            # let in by hand: it is a real cycle
+        try:
+            with pytest.raises(RecursionError):
+                store.signal(src)
+        finally:
+            store.transforms.pop(src, None)
+        # a made signal reading a file's signal whose step names ANOTHER file signal: fine
+        store.set_transforms({src: {"expr": "x * 2"}, "derived/twice": {"expr": f"x + {{@{lr.id}:V}}"}})
+        assert np.all(np.isfinite(store.signal("derived/twice")[1]))
+    finally:
+        store.transforms.pop(src, None)
+        _made_cleanup(lr)
+
+
+def test_a_session_saved_before_iv1_with_one_expression_on_several_signals_opens(tmp_path):
+    """What files.ts applyState sends for an old session's `transforms`: one spec per signal, each naming the others
+    and itself ({B} on B reads B as recorded) - accepted as before IV1."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    p = tmp_path / "o.csv"
+    p.write_bytes(("Time,A,B,Two words\n" + "".join(f"{i * 0.1:.1f},{i:.1f},{2 * i:.1f},3\n" for i in range(20))).encode())
+    lr = store.open_file(str(p))
+    try:
+        spec = {"expr": "sin(x) + {B} * {Two words}"}
+        r = TestClient(app).post("/api/transforms", json={"specs": {f"{lr.id}/A": spec, f"{lr.id}/B": spec}})
+        assert r.status_code == 200, r.text
+        assert np.allclose(store.signal(f"{lr.id}/B")[1], np.sin(2.0 * np.arange(20)) + 2.0 * np.arange(20) * 3)
+    finally:
+        store.set_transforms({f"{lr.id}/A": None, f"{lr.id}/B": None})
+        store.remove(lr.id)
