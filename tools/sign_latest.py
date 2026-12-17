@@ -24,6 +24,17 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 from svcore import ed25519, update_key  # noqa: E402
 
+
+def shown(path: str) -> str:
+    """`path` as the message shows it: relative to the repository when inside it, else whole (on Windows a path on
+    another drive has no relative form - relpath raises)."""
+    p = os.path.abspath(path)
+    try:
+        r = os.path.relpath(p, ROOT)
+    except ValueError:
+        return p
+    return p if r.startswith("..") else r
+
 ENV = "SV_UPDATE_SIGNING_KEY"
 
 
@@ -91,7 +102,7 @@ def main(argv=None) -> int:
         secret = os.environ.get(ENV, "")
     if not secret.strip():
         if keys:
-            print(f"FAILED: the packages carry {len(keys)} public key(s) ({os.path.relpath(a.keys_file, ROOT)}), so they "
+            print(f"FAILED: the packages carry {len(keys)} public key(s) ({shown(a.keys_file)}), so they "
                   f"install only signed releases - and the secret {ENV} is not set. Add it (the private key "
                   "tools/make_signing_key.py printed) in the repository's Settings -> Secrets and variables -> "
                   "Actions, then run the release again. Nothing was published.", file=sys.stderr)
@@ -102,7 +113,7 @@ def main(argv=None) -> int:
     seed = load_seed(secret)
     pub = ed25519.public_key(seed)
     if pub not in keys:
-        print(f"FAILED: the secret's public key {pub.hex()} is not in {os.path.relpath(a.keys_file, ROOT)} - the "
+        print(f"FAILED: the secret's public key {pub.hex()} is not in {shown(a.keys_file)} - the "
               "packages would refuse this signature. Commit the public key tools/make_signing_key.py added.",
               file=sys.stderr)
         return 1

@@ -22,6 +22,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 from svcore import ed25519  # noqa: E402
 from svcore.update_key import KEYS_FILE  # noqa: E402
+from sign_latest import shown  # noqa: E402  (the tools' one way to name a path)
 
 
 def add_key(path: str, pub_hex: str) -> list:
@@ -68,7 +69,7 @@ def main(argv=None) -> int:
     print("   Secrets and variables -> Actions -> New repository secret). Keep no other copy unless it is a safe one;")
     print("   anyone with it can sign a release your users' copies will install.\n")
     print("   " + seed.hex() + "\n")
-    print(f"2. Commit {os.path.relpath(a.keys_file, ROOT)} (git add, commit, push). From the next release on, every")
+    print(f"2. Commit {shown(a.keys_file)} (git add, commit, push). From the next release on, every")
     print("   package accepts only releases signed with this key; the build fails at a tag without the secret.")
     return 0
 
