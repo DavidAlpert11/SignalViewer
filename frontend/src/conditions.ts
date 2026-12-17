@@ -59,6 +59,9 @@ export async function evaluateAll() {
   const conds = useApp.getState().ws.conditions ?? [];
   const res: Record<string, Record<string, CondResult>> = {};
   for (const c of conds.filter((x) => !x.combine)) {
+    // UAT2: no file open (Clear everything between closing the files and the new start) - nothing to ask the server
+    // (it answered 400: "no signal named Roll")
+    if (!useApp.getState().runs.some((r) => r.format !== "derived")) { useApp.setState({ condResults: {} }); return; }
     try { res[c.id] = await evaluateOne(c); } catch (e) { res[c.id] = { "": { error: String((e as Error).message) } }; }
     if (my !== pending) return;                      // a newer round started
   }

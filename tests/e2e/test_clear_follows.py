@@ -73,11 +73,13 @@ def test_clear_work_takes_all_the_work_and_undo_puts_it_back(pg):
 
 
 def test_clear_everything_asks_the_server_nothing_about_the_removed_file(pg):
-    """The strip / checks did ask /quality of the file just removed (404 in the console)."""
+    """The strip / checks did ask /quality of the file just removed (404 in the console); a condition was evaluated
+    with no file open (UAT2: 400 in the console)."""
     bad = []
-    pg.on("response", lambda r: bad.append(r.url) if r.status == 404 else None)
+    pg.on("response", lambda r: bad.append(r.url) if r.status in (400, 404) else None)
     open_files(pg, "run_a.csv")
     pg.wait_for_function("Object.keys(window.__sv.state().quality).length > 0")
+    pg.evaluate("""() => window.__sv.state().commit((ws) => { ws.conditions = [{ id: 'c1', name: 'x', text: 'Speed > 0' }]; return ws; })""")
     clear_everything(pg)
     pg.wait_for_function("window.__sv.state().runs.length === 0")
     pg.wait_for_timeout(1500)
