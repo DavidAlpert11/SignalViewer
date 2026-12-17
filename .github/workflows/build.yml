@@ -11,7 +11,9 @@
 #   Updates (UP5 / UP6): every package updates itself for real - the built app finds a copy of itself with a higher
 #           version in a local folder and installs it through its own routes (tools/update_smoke.py); on Windows also
 #           the installer over the installed app. The release gets latest.json (tools/make_latest_json.py): what the
-#           app's online check reads - never written by hand.
+#           app's online check reads - never written by hand - and, once the owner made the key (tools/make_signing_key.py,
+#           the secret SV_UPDATE_SIGNING_KEY), latest.json.sig: the release signature (SEC2). The update tests prove the
+#           signed path with a throw-away key pair made in the job.
 #   Python: `pip install signalviewer` (T56) - the wheel is built and checked on every run; on a
 #           tag it is published to PyPI when the repository variable PYPI_PUBLISH is "true" and
 #           PyPI trusts this workflow (pypi.org -> project -> Publishing -> GitHub, workflow build.yml,
@@ -230,6 +232,16 @@ jobs:
             python tools/check_7z.py "$UPD/portable/SignalViewer-$VB-${{ matrix.name }}-portable.7z"
           fi
           cp "$UPD/version.py.orig" backend/app/version.py
+          # SEC2: the SIGNED path - a throw-away key pair made here (never the repository's key, whose private half
+          # only the release job sees), and each folder's latest.json signed with it. The copies of version A under
+          # test get its public key below (svcore/update_keys.json in the copy, not in the packages uploaded above).
+          python tools/make_signing_key.py --keys-file "$UPD/test_update_keys.json" --private-out "$UPD/test-signing.key"
+          for F in portable installer; do
+            if ls "$UPD/$F"/SignalViewer-* >/dev/null 2>&1; then
+              python tools/make_latest_json.py "$UPD/$F" --version "$VB" --partial
+              python tools/sign_latest.py "$UPD/$F/latest.json" --key-file "$UPD/test-signing.key" --keys-file "$UPD/test_update_keys.json"
+            fi
+          done
           ls -la "$UPD/portable" "$UPD/installer"
 
       - name: "Update test: the portable package updates itself from a local folder (UP5)"
@@ -237,20 +249,25 @@ jobs:
           rm -rf "$UPD/a" && mkdir -p "$UPD/a"
           if [ "$RUNNER_OS" = "Windows" ]; then
             7z x -bso0 -bsp0 "dist/$PKG.zip" "-o$UPD/a"
+            KEYS="$UPD/a/SignalViewer/app/backend/svcore/update_keys.json"
             set -- --start "$UPD/a/SignalViewer/runtime/python.exe" --start "$UPD/a/SignalViewer/app/run.py" --kind windows-x64-portable
           else
             Z=$(command -v 7zz || command -v 7z)
             "$Z" x -bso0 -bsp0 "dist/$PKG.7z" "-o$UPD/a"
             KIND=linux-x64-portable
             [ "$RUNNER_OS" = "macOS" ] && KIND=macos-arm64-portable
+            KEYS="$UPD/a/SignalViewer/_internal/svcore/update_keys.json"
             # UPl: the swapped folder is B exactly as built - every file, executable bit and symlink (the .7z keeps
             # them, the app's own extraction too); on macOS no quarantine attribute anywhere (Gatekeeper would stop it)
             set -- --start "$UPD/a/SignalViewer/SignalViewer" --kind "$KIND" \
               --app-dir "$UPD/a/SignalViewer" --expect-tree build/upd-dist/SignalViewer
             [ "$RUNNER_OS" = "macOS" ] && set -- "$@" --no-quarantine
           fi
+          # SEC2: this copy of A carries the throw-away public key - it must install B only through the signed latest.json
+          test -f "$KEYS" || { echo "the package has no $KEYS"; exit 1; }
+          cp "$UPD/test_update_keys.json" "$KEYS"
           python tools/update_smoke.py "$@" --folder "$UPD/portable" --from "$VER_A" --to "$VER_B" --port 8897 \
-            --expect-log "extracted by the app"
+            --expect-log "extracted by the app" --expect-signed
           ls "$UPD/a"
 
       - name: "Update test: the installer upgrades over the installed app (UP6)"
@@ -261,8 +278,11 @@ jobs:
           grep -qi "^Source=.*dist" "$RUNNER_TEMP/svinst/install.ini"
           # UPl: the folder is copied to svinst.old before Setup runs (put back if Setup fails) and removed once the new
           # version started well; this user's install runs Setup with /CURRENTUSER (plain: no path rewriting, see env)
+          # SEC2: the installed copy of A (a test install) gets the throw-away public key: the signed path
+          test -f "$RUNNER_TEMP/svinst/_internal/svcore/update_keys.json"
+          cp "$UPD/test_update_keys.json" "$RUNNER_TEMP/svinst/_internal/svcore/update_keys.json"
           python tools/update_smoke.py --start "$RUNNER_TEMP/svinst/SignalViewer.exe" --kind windows-x64-installer \
-            --folder "$UPD/installer" --from "$VER_A" --to "$VER_B" --port 8896 \
+            --folder "$UPD/installer" --from "$VER_A" --to "$VER_B" --port 8896 --expect-signed \
             --expect-log "copying" --expect-log "/CURRENTUSER" --expect-gone "$RUNNER_TEMP/svinst.old"
           # the update ran a local copy (~/.signalviewer/updates): the record still names the folder of the first install
           cat "$RUNNER_TEMP/svinst/install.ini"
@@ -279,8 +299,9 @@ jobs:
           # $VER: the Setup's name (the installer step above); VER_A is version.py's - the same unless typed otherwise
           "dist/SignalViewer-Setup-$VER.exe" /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS /NORESTART "/DIR=$AU"
           ls "/c/Program Files/Signal Viewer AU/unins000.exe"
+          cp "$UPD/test_update_keys.json" "/c/Program Files/Signal Viewer AU/_internal/svcore/update_keys.json"
           python tools/update_smoke.py --start "C:/Program Files/Signal Viewer AU/SignalViewer.exe" --kind windows-x64-installer \
-            --folder "$UPD/installer" --from "$VER_A" --to "$VER_B" --port 8895 --env SV_UPDATES_NEEDS_ADMIN=1 \
+            --folder "$UPD/installer" --from "$VER_A" --to "$VER_B" --port 8895 --env SV_UPDATES_NEEDS_ADMIN=1 --expect-signed \
             --expect-log "administrator's approval" --expect-log "/ALLUSERS" --expect-log "all users" \
             --expect-gone "C:/Program Files/Signal Viewer AU.old"
 
@@ -333,12 +354,17 @@ jobs:
       - name: Draft release with every package
         env:
           GH_TOKEN: ${{ github.token }}
+          # SEC2: the release signing key (tools/make_signing_key.py); empty when not set - sign_latest.py then fails
+          # when the packages carry a public key, so a release is never published unsigned by mistake
+          SV_UPDATE_SIGNING_KEY: ${{ secrets.SV_UPDATE_SIGNING_KEY }}
         run: |
           ls -la out
           V="${GITHUB_REF_NAME#v}"
           # UP7: what the app's online check reads - the four packages' names, sizes and sha256, from these files
           python3 tools/make_latest_json.py out --version "$V" --notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
           cat out/latest.json
+          # SEC2: latest.json.sig beside it - checked with the app's own verifier and an independent one (openssl)
+          python3 tools/sign_latest.py out/latest.json --release
           # which file to take - first thing on the release page (T53)
           cat > notes.md <<EOF
           **Which file?**

@@ -13,7 +13,8 @@ UPl: the restarted app must keep running and answering (not only start), and wit
 checked after the swap: --expect-tree (the package's own folder: every file, executable bit and symlink as built),
 --no-quarantine (macOS: no com.apple.quarantine attribute anywhere - Gatekeeper would stop the new version),
 --expect-gone (e.g. the installer's backup <app>.old, removed once the new version started well) and --expect-log
-(a line the update's log must hold). --env K=V passes a variable to version A (SV_UPDATES_NEEDS_ADMIN=1: the
+(a line the update's log must hold), --expect-signed (SEC2: version A carries a release key and offers the release
+only because its latest.json is signed). --env K=V passes a variable to version A (SV_UPDATES_NEEDS_ADMIN=1: the
 installer runs the Setup through Windows' approval, -Verb RunAs - silent on a hosted runner, whose user is an
 administrator without the prompt).
 """
@@ -139,6 +140,8 @@ def main(argv=None) -> int:
     ap.add_argument("--expect-gone", action="append", default=[], help="a path that must be gone after the update")
     ap.add_argument("--expect-log", action="append", default=[], help="a text the update's log must hold")
     ap.add_argument("--env", action="append", default=[], help="K=V for version A's environment")
+    ap.add_argument("--expect-signed", action="store_true",
+                    help="SEC2: version A carries a release key and the offer is a signed release")
     a = ap.parse_args(argv)
     if (a.expect_tree or a.no_quarantine) and not a.app_dir:
         ap.error("--expect-tree / --no-quarantine need --app-dir")
@@ -173,6 +176,10 @@ def main(argv=None) -> int:
         print("check:", json.dumps(chk), flush=True)
         offer = chk.get("offer") or {}
         assert offer.get("version") == a.to_version and offer.get("source") == "folder", "no offer of the new version"
+        if a.expect_signed:
+            assert st.get("signature") == "required", "version A does not carry the release key (signature: %s)" % st.get("signature")
+            assert offer.get("signed") is True, "the offer is not a signed release"
+            print("signed: version A requires a signature, and the folder's latest.json carries a valid one", flush=True)
         job = call(url, "/api/updates/fetch", {"version": a.to_version})
         # the copy and, for a portable package, its extraction (tens of thousands of files; Windows scans each one)
         done = wait_until(lambda: (lambda j: j if j["state"] != "running" else None)(call(url, f"/api/jobs/{job['id']}")),
