@@ -2,7 +2,7 @@
 import type { en } from "../flightlog";
 
 export const he: typeof en = {
-  hSwitchTab: "הטאב הבא / הקודם",
+  hSwitchTab: "הלשונית הבאה / הקודמת",
   hWheelAxis: "גלגלת מעל ציר",
   hWheelAxisDo: "זום בציר הזה בלבד",
   hCtrlWheel: "Shift / Ctrl / Alt + גלגלת",
@@ -195,7 +195,7 @@ export const he: typeof en = {
   hPlay: "הרצת הסמן / השהיה",
   hPan: "Alt + גרירה (סמן כבוי) או גרירה בכפתור האמצעי",
   hPanDo: "הזזה לאורך ציר הזמן",
-  hRight: "לחיצה ימנית על סיגנל, תווית, קובץ או טאב",
+  hRight: "לחיצה ימנית על סיגנל, תווית, קובץ או לשונית",
   hRightDo: "פעולות נוספות",
   hDragChip: "גרירת תווית מהמקרא",
   hDragChipDo: "שינוי סדר, או העברה לגרף אחר (Ctrl: העתקה)",

@@ -98,7 +98,7 @@ export const he: typeof en = {
   cmpMotionAtt: "הזוויות של {name} מחושבות מהתנועה - לא נכללות בשגיאות הזוויות",
   cmpHoriz: "שגיאה אופקית", cmpVert: "שגיאה אנכית", cmp3d: "שגיאה תלת-ממדית", cmpHoriz3d: "שגיאה אופקית ותלת-ממדית (מ')", cmpSpeed: "שגיאת מהירות (מ'/ש')",
   cmpTab_position: "מיקום ({frame}) מול {p}", cmpTab_velocity: "מהירות ({frame}) מול {p}", cmpTab_attitude: "זוויות מול {p}",
-  cmpMade: "{n} טאבים חדשים - ההשוואה", cmpMake: "יצירה", cmpMaking: "יוצר…",
+  cmpMade: "לשוניות חדשות: {n} - ההשוואה", cmpMake: "יצירה", cmpMaking: "יוצר…",
   cmpStats: "שגיאות - סטטיסטיקה (ברזולוציה מלאה)", cmpStObject: "אובייקט", cmpStComp: "רכיב", cmpStMean: "ממוצע", cmpStMax: "|שגיאה| מרבית",
   cmpStP95: "95% |שגיאה|", cmpStTmax: "זמן המרבית (ש')", cmpGoWorst: "הצבת הסמן ברגע הזה - בכל הגרפים ועל המפה",
   cmpStatsHint: "RMS וממוצע משוקללים לפי זמן בדגימה לא אחידה; האחוזון ה-95 של |שגיאה| על הדגימות.",

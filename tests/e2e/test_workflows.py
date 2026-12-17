@@ -626,7 +626,7 @@ def test_builtin_templates_in_hebrew(page, server):
     page.wait_for_function("document.documentElement.dir === 'rtl'")
     chip = page.locator(".tpl-chips .chipbtn", has_text="מבט מהיר")
     chip.wait_for()
-    page.locator(".stage-more").click(); page.locator(".menu.ctx button", has_text="ניקוי הגרפים של הטאב הזה").click()     # U7: ⋯ > clear this tab's plots (in Hebrew)
+    page.locator(".stage-more").click(); page.locator(".menu.ctx button", has_text="ניקוי הגרפים של הלשונית הזו").click()     # U7: ⋯ > clear this tab's plots (in Hebrew)
     chip.click()
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.name.startsWith('מבט מהיר'))")
     set_language(page, "en")

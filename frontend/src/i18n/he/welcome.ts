@@ -363,7 +363,7 @@ export const he: typeof en = {
   cap_templates_d: "פריסה שנשמרת ומוחלת על הקובץ הבא - גרפים, מפות, בדיקות ודוח בקליק אחד.",
   cap_templates_w: "תבניות (בסרגל העליון, כשיש קבצים פתוחים)",
   cap_export: "ייצוא ושיתוף",
-  cap_export_d: "גרף או טאב ל־Confluence, תמונה, החלק המוצג כ־CSV / MATLAB, טיסה ל־Tacview או Google Earth.",
+  cap_export_d: "גרף או לשונית ל־Confluence, תמונה, החלק המוצג כ־CSV / MATLAB, טיסה ל־Tacview או Google Earth.",
   cap_export_w: "⋯ של גרף; קובץ ▾ ▸ ייצוא הקלטה…; ⋯ של מפה ▸ שמירה / ייצוא",
   cap_cli: "שורת פקודה ו־Python",
   cap_cli_d: "signalviewer check / report ב־CI, וחבילת Python שפותחת קבצים ושולחת נתונים לאפליקציה.",
