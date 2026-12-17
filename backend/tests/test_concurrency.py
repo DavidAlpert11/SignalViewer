@@ -88,7 +88,8 @@ def test_a_report_never_holds_a_plots_slot():
         r2 = asyncio.ensure_future(common.heavy(report, "r2", lane="report"))
         await asyncio.sleep(0.05)
         plots = await asyncio.wait_for(asyncio.gather(*(common.heavy(plot, i) for i in range(common.HEAVY_JOBS * 2))), 2.0)
-        assert order == ["plot%d" % i for i in range(common.HEAVY_JOBS * 2)]       # none waited for the report
+        # none waited for the report; the plots' own order is the thread pool's (a loaded machine swaps neighbours)
+        assert sorted(order) == sorted("plot%d" % i for i in range(common.HEAVY_JOBS * 2))
         hold.set()
         return plots, await r1, await r2
 
