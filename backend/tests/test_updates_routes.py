@@ -51,8 +51,8 @@ def test_state_shape():
     s = client.get("/api/updates/state").json()
     assert set(s) == {"kind", "version", "settings", "asked", "suggestedFolder", "onlineAllowed", "onlineReason",
                       "noUpdates", "noUpdatesReason", "offer", "skipped", "message", "lastCheck", "folderProblem",
-                      "updating", "pending", "signature"}
-    assert s["lastCheck"] is None and s["folderProblem"] is None
+                      "updating", "pending", "signature", "failures", "failuresWeekly", "nextCheck"}
+    assert s["lastCheck"] is None and s["folderProblem"] is None and s["nextCheck"] is None and s["failures"] == 0
     assert s["kind"] == "windows-x64-portable" and s["version"] == "1.57.0"
     assert s["settings"] == {"mode": "folder", "folder": ""} and s["asked"] is False and s["offer"] is None
 
