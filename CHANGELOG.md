@@ -278,6 +278,12 @@ rebuilding the layout.
   (q_dcm_quat, not q_dcm_R_quat).
 - *Clear everything* forgets the session file (Ctrl+S no longer saves the empty start over it); the example guide
   names the tags the example's recordings really got; "1 file of another type is not shown".
+- A submenu opened after one that had flipped to the other side no longer opens off the window (a plot's ⋯ ▸ *This
+  plot* at the window's edge, in Hebrew at the left); in Hebrew the menu paths in the texts point left (עזרה ◂ דוגמאות),
+  as the submenus open, and so do the conversions (זוויות אוילר ← קווטרניון) and the tab a plot moves to.
+- With two cursors the difference on a legend chip no longer runs over the unit beside it; in Hebrew a recording's tag
+  keeps its gap from the name in the Inspector; Ctrl+K names the error between two lines with their recordings' tags
+  (*Roll·B − Roll·A*, as the plot's menu), not *Roll − Roll*; the sim-vs-flight example's pitch tab says עלרוד.
 
 ## 1.57.0 – 2026-12-16
 
