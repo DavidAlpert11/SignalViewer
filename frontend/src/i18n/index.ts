@@ -94,15 +94,16 @@ export function translate(lang: Lang, key: TKey, vars?: Record<string, string | 
   // a menu path in Hebrew reads right to left: its step points left (◂), as the submenus open (WC; "▸" is not
   // mirrored by the bidi algorithm). Before the {vars}: a signal's or file's own name keeps its characters.
   if (lang === "he") s = s.replaceAll("▸", "◂");
+  const tpl = s;                                         // (the arrows' neighbours are looked for before any {var} is filled)
   if (vars) for (const [k, v] of Object.entries(vars)) {
     if (lang === "en" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\}((?: (?:[a-z]+|/)){1,5})(?![\\w-])`, "g"), (m, tail: string) => singularTail(k, tail) ?? m);
     if (lang === "he" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\} ([\\u05d0-\\u05ea]+)(?![\\u05d0-\\u05ea\\u05f3\\u05f4'"])`, "g"), (m, w: string) => HE_ONE[w] ?? m);
     // C1: a path or folder in a Hebrew line kept left to right ("/tmp/a.html" showed as "tmp/a.html/")
     // B3 (lecturer's review): every occurrence - a placeholder used twice showed the raw "{folder}" the second time;
     // a function, so a "$&" in a file name is not read as a pattern
-    // WC: a name on either side of an arrow in a Hebrew line is isolated - two Latin names around "←" made one
+    // WC: two names on the two sides of an arrow in a Hebrew line are isolated - two Latin names around "←" made one
     // left-to-right run, so "Roll ← Pitch" read backwards (a frequency response's input and output swapped)
-    const arrow = lang === "he" && new RegExp(`\\{${k}\\}\\s*[←→]|[←→]\\s*\\{${k}\\}`).test(s);
+    const arrow = lang === "he" && new RegExp(`\\{${k}\\}\\s*[←→]\\s*\\{|\\}\\s*[←→]\\s*\\{${k}\\}`).test(tpl);   // (a name and a Hebrew word read right as they are)
     const text = lang === "he" && (k === "path" || k === "folder") && v !== "" ? `\u2066${v}\u2069` : arrow && v !== "" ? `\u2068${v}\u2069` : String(v);
     s = s.replaceAll(`{${k}}`, () => text);
   }
