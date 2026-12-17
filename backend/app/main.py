@@ -24,6 +24,7 @@ from app.routes import (
     analysis,
     compare,
     data,
+    divergence,
     export,
     files,
     fs,
@@ -177,6 +178,7 @@ app.include_router(data.router)
 app.include_router(analysis.router)
 app.include_router(messages.router)      # MSG3
 app.include_router(compare.router)
+app.include_router(divergence.router)    # IV5
 app.include_router(export.router)
 app.include_router(maps.router)
 app.include_router(mesh.router)
