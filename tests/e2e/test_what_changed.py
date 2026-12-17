@@ -9,7 +9,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, span_action, env, open_files, pg, sig  # noqa: E402,F401
+from test_features import S, span_action, toast_text, env, open_files, pg, sig  # noqa: E402,F401
 
 DEMO = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "investigate")
 
@@ -432,7 +432,8 @@ def test_iv2_one_what_changed_button_in_every_state_greyed_with_why(pg):
     pg.wait_for_selector(".investigate .inv-wc")
     assert _why(pg) == "wcWhyCursors" and pg.get_attribute(".investigate .inv-wc", "aria-disabled") == "true"
     assert "two cursors" in pg.inner_text(".inv-wc-why")                   # the reason in words, not only on hover
-    pg.click(".investigate .inv-wc")                                        # greyed: says why, opens nothing
+    pg.click(".investigate .inv-wc", force=True)                            # greyed: says why, opens nothing
+    assert "two cursors" in toast_text(pg)
     assert S(pg, "s.whatChanged") is None
     # the cursors are times: a tab with no time plot cannot take them
     pg.evaluate("""(() => { const s = window.__sv.state(); const ws = structuredClone(s.ws);
@@ -486,6 +487,7 @@ def test_iv2_one_file_of_a_joined_recording(pg):
     assert [o[0] for o in opts] == [gid, att, mot] and [o[1] for o in opts] == ["", gid, gid]
     assert "whole recording" in opts[0][2] and "(the event is here)" in opts[1][2]
     assert pg.get_attribute(".wc-files", "data-files") == att and "flight7_att.csv" in pg.inner_text(".wc-files")
+    assert "of this file" in pg.locator(".wc-scope option:checked").inner_text()
     pg.wait_for_selector(".wc-chead")
     _all_open(pg)
     cols = {"Mode", "Alt", "DesRoll", "Roll", "Pitch"}
@@ -501,8 +503,8 @@ def test_iv2_one_file_of_a_joined_recording(pg):
     assert pg.get_attribute(".wc-files", "data-files") == f"{att}|{mot}"
     # the whole recording: every file again
     pg.select_option(".wc-rec", gid)
-    pg.wait_for_function(f"document.querySelector('.wc-header').dataset.rec === '{gid}'", timeout=30000)
-    assert pg.get_attribute(".wc-files", "data-files") == f"{att}|{mot}" and pg.input_value(".wc-cmp") == ""
+    pg.wait_for_function(f"document.querySelector('.wc-header')?.dataset.rec === '{gid}'", timeout=30000)
+    assert pg.get_attribute(".wc-files", "data-files") == f"{att}|{mot}" and pg.locator(".wc-cmp").count() == 0   # nothing apart from it to compare with
     pg.wait_for_function("document.querySelector('.wc-tally') && document.querySelector('.wc-tally').dataset.total === '13'", timeout=30000)
     # the links and the groups were not touched
     assert S(pg, f"s.runs.find(r => r.id === '{gid}').group.members") == groups

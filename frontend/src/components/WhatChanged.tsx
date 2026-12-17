@@ -299,9 +299,9 @@ export default function WhatChanged() {
           onChange={(id) => { setRecId(id); setFollow(false); }} />
       )}
       <select className="wc-scope" value={scope} onChange={(e) => setScope(e.target.value as "file" | "tab" | "all")} aria-label={t("wcScope")}>
-        {rec && <option value="file">{t("mrwScopeRec", { n: nRec })}</option>}
-        <option value="tab">{t("mrwScopeTab", { n: recSigs.length })}</option>
-        <option value="all">{t("mrwScopeAll", { n: nRec + derivedOf.length })}</option>
+        {rec && <option value="file">{t(rec.of ? "mrwScopeFile" : "mrwScopeRec", { n: nRec })}</option>}
+        <option value="tab">{t(rec?.of ? "mrwScopeTabFile" : "mrwScopeTab", { n: recSigs.length })}</option>
+        <option value="all">{t(rec?.of ? "mrwScopeAllFile" : "mrwScopeAll", { n: nRec + derivedOf.length })}</option>
       </select>
       {rec && targets.some((r) => apart(r, rec)) && (
         <div className="wc-cmp-row">
