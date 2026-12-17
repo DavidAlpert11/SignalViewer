@@ -67,14 +67,20 @@ export function plotsFor(runs: RunInfo[], ws: Workspace, to: string): { from: st
  *  them (Add / Always) - or add them at once when *Always* is set. */
 export async function offerNewFile(to: string) {
   const st = useApp.getState();
-  if (!st.linkRuns || !inLinkSet(st.runs, st.ws.linkSet, to)) return;
+  if (!st.linkRuns) return;
   const fileIds = st.runs.find((r) => r.id === to)?.format === "group" ? st.runs.find((r) => r.id === to)!.group!.members : [to];
   for (const f of fileIds) {
     const hit = plotsFor(st.runs, st.ws, f);
     if (!hit) continue;
-    if (st.addNewFiles) { await addToPlots(hit.from, f); continue; }
     const L = st.lang;
     const name = st.runs.find((r) => r.id === f)?.name ?? f;
+    // outside an explicit link set: nothing is done unasked, but the user is told why and links it with one click
+    if (!inLinkSet(st.runs, st.ws.linkSet, f)) {
+      st.toast({ kind: "info", key: `ls-new-${f}`, ms: 20000, text: translate(L, "lsNotLinked", { n: hit.n, name }),
+        action: { label: translate(L, "lsLinkAdd", { n: hit.n }), run: () => { void linkAndAdd(hit.from, f); } } });
+      continue;
+    }
+    if (st.addNewFiles) { await addToPlots(hit.from, f); continue; }
     st.toast({ kind: "info", key: `ls-new-${f}`, ms: 20000, text: translate(L, "lsNewOffer", { n: hit.n, name }),
       action: { label: translate(L, "lsAdd"), run: () => { void addToPlots(hit.from, f); } },
       action2: { label: translate(L, "lsAlways"), run: () => { useApp.setState({ addNewFiles: true }); void addToPlots(hit.from, f); } } });
@@ -82,12 +88,24 @@ export async function offerNewFile(to: string) {
 }
 
 /** The plots' signals of `from` for `to` too: Copy the work in overlay mode (its edits and made signals come with them). */
-async function addToPlots(from: string, to: string) {
+async function addToPlots(from: string, to: string): Promise<boolean> {
   const { copyWork } = await import("./sameWork");
   try {
     const r = await copyWork(from, { run: to }, { edits: true, derived: true, plots: "overlay" });
     if (r) useApp.getState().toast({ kind: "info", key: `ls-new-${to}`, text: translate(useApp.getState().lang, "lsAdded", { n: r.plots }) });
+    return !!r;
   } catch (e) {
     useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
+    return false;
   }
+}
+
+/** *Link it and add its N signals*: the file (its recording) into the link set and the plots' signals for it - one Undo. */
+export async function linkAndAdd(from: string, to: string) {
+  const rev = useApp.getState().wsRev;
+  await addToPlots(from, to);
+  const st = useApp.getState();
+  const rec = recordingOf(st.runs, to) ?? to;
+  st.commit((ws) => { if (ws.linkSet && !ws.linkSet.includes(rec)) ws.linkSet = [...ws.linkSet, rec]; return ws; },
+    { join: st.wsRev !== rev });                                    // with the plots' step when there was one
 }

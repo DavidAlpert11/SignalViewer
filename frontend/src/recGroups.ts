@@ -143,7 +143,7 @@ export async function offerGroups() {
    system* joins nothing, stops offering these files and says how to compare them. The likelier answer comes first;
    the user always decides. */
 const keyOf = (ids: string[]) => [...ids].sort().join("|");
-const refused = (ids: string[]) => useApp.getState().notJoin.includes(keyOf(ids));
+const refused = (ids: string[]) => (useApp.getState().ws.notJoined ?? []).includes(keyOf(ids));
 
 /** Do these files look like runs of one system rather than parts of one recording? Parts carry different signals
  *  (the backend offers only files that share few names) or follow one another in time; runs share their names and
@@ -181,13 +181,14 @@ export function askJoin(sets: { ids: string[]; name: string; labels?: string[] }
   st.toast({ kind: "info", text, key: "rg-offer", cls: "rg-ask", ms: 30000, action2: first, action: second });
 }
 
-/** *Runs of one system*: nothing joined, these sets of files not offered again (this session), and the way to compare
+/** *Runs of one system*: nothing joined, these sets of files not offered again (saved with the session), and the way to compare
  *  them (the first set's). */
 export function notOneRecording(sets: string[][]) {
   const st = useApp.getState();
   const keys = sets.map(keyOf);
-  useApp.setState({ notJoin: [...st.notJoin, ...keys.filter((k) => !st.notJoin.includes(k))],
-    joinHints: st.joinHints.filter((h) => !keys.includes(keyOf(h.ids))) });
+  // kept in the workspace (the session remembers the answer; one Undo asks again)
+  st.commit((ws) => { const had = ws.notJoined ?? []; ws.notJoined = [...had, ...keys.filter((k) => !had.includes(k))]; return ws; });
+  useApp.setState({ joinHints: st.joinHints.filter((h) => !keys.includes(keyOf(h.ids))) });
   const ids = sets[0];
   st.toast({ kind: "info", key: "rg-offer", text: translate(st.lang, "rgRunsSaid"), ms: 15000,
     action: { label: translate(st.lang, "rgCompareParted"), run: () => openWhereTheyParted([ids[0]], ids.slice(1)) } });

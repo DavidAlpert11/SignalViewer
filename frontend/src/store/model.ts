@@ -237,6 +237,9 @@ export interface Workspace { tabs: Tab[]; activeTab: string; report?: ReportMeta
   /** IV4: the recordings Link plots / Link operations act on (ids: a file's, or a joined recording's). Absent: every
    *  open file (sessions before it). A file opened later is outside an explicit set until it is ticked (linkSet.ts). */
   linkSet?: string[];
+  /** IV4: Join offers answered "runs of one system" - each the files' ids (as the session keeps them), sorted, joined by
+   *  "|" - not offered again. Absent: nothing answered (sessions before it). */
+  notJoined?: string[];
   /** LY4: the recordings in the order the user put them (ids; who is A, B...) - the backend's tags and colours follow it
    *  (recOrder.ts). Optional: absent, the order the files were opened in. */
   recordingOrder?: string[];

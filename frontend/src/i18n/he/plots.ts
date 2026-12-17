@@ -243,6 +243,8 @@ export const he: typeof en = {
   lsAdd: "הוספה",
   lsAlways: "תמיד",
   lsAdded: "נוסף ל-{n} גרפים (ביטול מחזיר)",
+  lsNotLinked: "{name} אינו בין הקבצים המקושרים, ולכן קישור גרפים לא חל עליו - יש בו {n} מהסיגנלים שבגרפים.",
+  lsLinkAdd: "לקשר ולהוסיף את {n} הסיגנלים שלו",
   clearFileMenu: "ניקוי הקובץ הזה",
   clearFilePlots: "הסיגנלים שלו מחוץ לגרפים ({n})",
   clearFileEdits: "ביטול השינויים שלו (ƒ) ({n})",

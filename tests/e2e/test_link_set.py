@@ -8,7 +8,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, menu_item, open_files, pg, sig  # noqa: E402,F401
+from test_features import S, env, goto_folder, menu_item, open_files, pg, save_as, sig  # noqa: E402,F401
 from test_join_visible import _csv  # noqa: E402
 
 GROUPS = "window.__sv.state().runs.filter((r) => r.format === 'group')"
@@ -131,7 +131,7 @@ def test_runs_of_one_system_join_nothing_and_are_not_offered_again(pg):
     said.wait_for()
     assert said.locator("button", has_text="Compare: where they parted").count() == 1
     assert S(pg, "(s.ws.recordingGroups || []).length") == 0
-    assert S(pg, "s.notJoin.length") == 1 and S(pg, "s.joinHints.length") == 0
+    assert S(pg, "(s.ws.notJoined || []).length") == 1 and S(pg, "s.joinHints.length") == 0
     said.locator("button[aria-label='Dismiss']").click()
     assert pg.locator(".mrj-chip").count() == 0
     # another file opened (the offer is looked for again): these are not offered again
@@ -139,3 +139,41 @@ def test_runs_of_one_system_join_nothing_and_are_not_offered_again(pg):
     pg.wait_for_timeout(3000)
     assert pg.locator(".toast", has_text="look like they go together").count() == 0
     assert S(pg, "(s.ws.recordingGroups || []).length") == 0
+    # the answer is kept with the session: saved, opened again - not asked again
+    pg.keyboard.press("Control+s"); save_as(pg, "runs_answer")
+    pg.wait_for_selector(".toast:has-text('Saved')")
+    pg.evaluate("() => window.__sv.setState({ toasts: [] })")
+    pg.keyboard.press("Control+Shift+O")
+    goto_folder(pg, pg.env["out"])
+    pg.locator(".dialog .dialog-body .fs-row", has_text="runs_answer.svsession").click(); pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("(window.__sv.state().ws.notJoined || []).length === 1 && window.__sv.state().busy === 0", timeout=30000)
+    open_files(pg, "run_b.csv", clear=False)                     # the offer is looked for again
+    pg.wait_for_timeout(3000)
+    assert pg.locator(".toast", has_text="look like they go together").count() == 0
+    assert pg.locator(".mrj-chip").count() == 0
+
+
+def test_a_file_outside_the_link_set_is_told_and_linked_in_one_click(pg):
+    open_files(pg, "run_a.csv", "run_c.csv")
+    a, c = _rid(pg, "run_a.csv"), _rid(pg, "run_c.csv")
+    sig(pg, "Speed", 0).click()
+    sig(pg, "RPM", 0).click()
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return {PLOT}.length === 2; }})()")
+    pg.locator(".link-toggle").click()
+    pg.locator(".link-set-btn").click()
+    pg.locator(f".pick-files .pick-file[data-id='{c}'] input").uncheck()
+    pg.locator(".pick-files .pick-files-go").click()
+    pg.wait_for_function(f"JSON.stringify(window.__sv.state().ws.linkSet) === JSON.stringify(['{a}'])")
+    undo0 = S(pg, "s.past.length")
+    open_files(pg, "run_b.csv", clear=False)
+    b = _rid(pg, "run_b.csv")
+    toast = pg.locator(".toast", has_text="is not among the linked files")
+    toast.wait_for(timeout=20000)
+    assert "run_b.csv" in toast.inner_text()
+    toast.locator("button", has_text="Link it and add its 2 signals").click()
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return {PLOT}.length === 4; }})()", timeout=20000)
+    pg.wait_for_function(f"(window.__sv.state().ws.linkSet || []).includes('{b}')")
+    assert S(pg, "s.past.length") == undo0 + 1                       # one Undo: the link and the lines
+    pg.evaluate("document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return {PLOT}.length === 2 && !s.ws.linkSet.includes('{b}'); }})()")

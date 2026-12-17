@@ -243,6 +243,8 @@ export const en = {
   lsAdd: "Add",
   lsAlways: "Always",
   lsAdded: "Added to {n} plots (Undo takes it back)",
+  lsNotLinked: "{name} is not among the linked files, so Link plots does not follow it - it has {n} of the signals in the plots.",
+  lsLinkAdd: "Link it and add its {n} signals",
   clearFileMenu: "Clear this file",
   clearFilePlots: "Its signals out of the plots ({n})",
   clearFileEdits: "Undo its changes (ƒ) ({n})",

@@ -374,6 +374,28 @@ def _split_flight(pg):
             csv.writer(f).writerows([[r[i] for i in idx] for r in rows])
 
 
+def test_runs_of_one_system_leave_what_changed_on_its_file(pg):
+    """IV4: the hint's question answered *Runs of one system*: nothing joined, What changed stays on the file it was on,
+    the hint goes and is not offered again."""
+    _split_flight(pg)
+    open_files(pg, "flight7_att.csv", "flight7_motors.csv")
+    pg.locator(".sig").filter(has=pg.get_by_text("Roll", exact=True)).first.click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 38.46, t2: 39.24, active: 1 } })")
+    span_action(pg, "What changed?")
+    att = S(pg, "s.runs.find(r => r.name === 'flight7_att.csv').id")
+    pg.wait_for_function(f"document.querySelector('.wc-header')?.dataset.rec === '{att}'", timeout=30000)
+    pg.wait_for_selector(".wc-join", timeout=20000)
+    pg.click(".wc-join-btn")
+    pg.locator(".toast", has_text="look like they go together").locator("button", has_text="Runs of one system").click()
+    pg.locator(".toast", has_text="Nothing joined").wait_for()
+    assert S(pg, "s.runs.some(r => r.format === 'group')") is False
+    assert len(S(pg, "s.ws.notJoined || []")) == 1
+    pg.wait_for_timeout(1500)
+    assert pg.get_attribute(".wc-header", "data-rec") == att                  # still on its file
+    assert pg.locator(".wc-join").count() == 0
+
+
 def test_two_files_of_one_flight_are_offered_to_join_then_one_ranking(pg):
     """MR7 + section 4: the attitude file alone gives a partial answer (Wind is in the other file) - the section says
     the two look like one flight and offers Join; joined, one ranking of the whole flight, Wind first and Roll in it."""
@@ -474,6 +496,9 @@ def test_iv2_one_file_of_a_joined_recording(pg):
     span_action(pg, "What changed?")
     pg.wait_for_selector(".wc-join", timeout=20000)
     pg.click(".wc-join-btn")
+    # IV4: the Join offer asks - one recording, in parts: the Join dialog with both files ticked
+    pg.locator(".toast", has_text="look like they go together").locator("button", has_text="One recording, in parts").click()
+    pg.locator("[data-testid=join-go]").click()
     pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'group')", timeout=30000)
     gid = S(pg, "s.runs.find(r => r.format === 'group').id")
     att = S(pg, "s.runs.find(r => r.name === 'flight7_att.csv').id")

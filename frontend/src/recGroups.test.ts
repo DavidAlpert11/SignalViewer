@@ -17,7 +17,7 @@ import { api } from "./api";
 import { groupOf, joinAll, joinCommand, joinFiles, joinRuns, joined, offerGroups, splitGroup, watchGroups } from "./recGroups";
 import { joinHintOf, joinName } from "./recordings";
 
-beforeEach(() => { reset([run("a", ["x"]), run("b", ["y"]), run("c", ["z"])]); useApp.setState({ notJoin: [], joinFor: null }); vi.clearAllMocks(); answer.runs = null; });
+beforeEach(() => { reset([run("a", ["x"]), run("b", ["y"]), run("c", ["z"])]); useApp.setState({ joinFor: null }); vi.clearAllMocks(); answer.runs = null; });
 
 test("join, Undo, Redo and split are workspace changes the backend follows", async () => {
   watchGroups();

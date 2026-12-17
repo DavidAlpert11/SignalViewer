@@ -4,7 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type RunInfo, type SignalInfo } from "./api";
 import { useApp, type PlotSignal } from "./store";
 import { reset, run } from "./test/fixtures";
-import { inLinkSet, linkedRecordings, plotsFor, setLinkSet } from "./linkSet";
+import { inLinkSet, linkAndAdd, linkedRecordings, offerNewFile, plotsFor, setLinkSet } from "./linkSet";
+
+// Copy the work (sameWork.ts) as it acts on the plots: one commit with the file's lines beside the others'
+vi.mock("./sameWork", () => ({ copyWork: vi.fn(async (from: string, target: { run: string }) => {
+  const { useApp: app } = await import("./store");
+  app.getState().commit((ws) => {
+    for (const p of ws.tabs[0].plots) for (const s of [...p.signals]) if (s.sig.startsWith(`${from}/`)) p.signals.push({ ...s, sig: `${target.run}/${s.sig.slice(from.length + 1)}` });
+    return ws;
+  });
+  return { to: target.run, edits: 0, derived: 0, plots: 1, tabs: 0, besideFull: 0, missing: [] };
+}) }));
 import { linkMade, peersOf, withEditPeers } from "./peers";
 import { linkedPeers } from "./timeAxis";
 import { askJoin, joinCandidates, looksLikeRuns, notOneRecording } from "./recGroups";
@@ -18,7 +28,7 @@ const runs = (): RunInfo[] => [
 ];
 const line = (sig: string): PlotSignal => ({ sig, color: "#0072B2", width: 2, scale: 1, offset: 0 });
 
-beforeEach(() => { reset(runs()); useApp.setState({ linkRuns: true, linkEdits: true, notJoin: [], joinHints: [] }); });
+beforeEach(() => { reset(runs()); useApp.setState({ linkRuns: true, linkEdits: true, joinHints: [] }); });
 afterEach(() => vi.restoreAllMocks());
 const linkAB = () => useApp.getState().commit((ws) => { ws.linkSet = ["a", "b"]; return ws; });
 
@@ -83,6 +93,26 @@ describe("a file that comes into the set", () => {
   });
 });
 
+describe("a file outside an explicit link set", () => {
+  it("is told why it is not followed, and one click links it and adds its signals - one Undo", async () => {
+    useApp.getState().commit((ws) => { ws.tabs[0].plots[0].signals = [line("a/Speed"), line("a/RPM")]; return ws; });
+    linkAB();
+    await offerNewFile("c");
+    const t = useApp.getState().toasts.find((x) => x.key === "ls-new-c")!;
+    expect(t.text).toBe("c.csv is not among the linked files, so Link plots does not follow it - it has 2 of the signals in the plots.");
+    expect(t.action!.label).toBe("Link it and add its 2 signals");
+    const n = useApp.getState().past.length;
+    await linkAndAdd("a", "c");
+    const st = useApp.getState();
+    expect(st.ws.linkSet).toEqual(["a", "b", "c"]);
+    expect(st.ws.tabs[0].plots[0].signals.map((s) => s.sig)).toEqual(["a/Speed", "a/RPM", "c/Speed", "c/RPM"]);
+    expect(st.past.length).toBe(n + 1);
+    st.undo();
+    expect(useApp.getState().ws.linkSet).toEqual(["a", "b"]);
+    expect(useApp.getState().ws.tabs[0].plots[0].signals).toHaveLength(2);
+  });
+});
+
 describe("the Join offer is a question", () => {
   it("runs of one system (the same names, together in time) are told apart from parts (other names)", () => {
     const rs = useApp.getState().runs;
@@ -100,6 +130,7 @@ describe("the Join offer is a question", () => {
     useApp.setState({ joinHints: [{ ids: ["a", "b"], name: "run", labels: [] }] });
     notOneRecording([["b", "a"]]);
     expect(useApp.getState().joinHints).toEqual([]);
+    expect(useApp.getState().ws.notJoined).toEqual(["a|b"]);           // in the workspace: the session keeps the answer
     expect(useApp.getState().ws.recordingGroups).toBeUndefined();
     vi.spyOn(api, "groupsSuggest").mockResolvedValue({ groups: [{ ids: ["a", "b"], name: "run", labels: [], why: [] }], flights: [] });
     expect(await joinCandidates()).toEqual([]);
