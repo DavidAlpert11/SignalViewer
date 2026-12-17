@@ -39,7 +39,8 @@ export function useShortcuts() {
         return;
       }
       if (typing || st.paletteOpen || st.browserOpen || st.picker || st.importPaths || st.helpOpen || st.guideOpen || st.settingsOpen) return;
-      if (e.key === "?") { useApp.setState({ helpOpen: true }); return; }
+      // the key's character must not reach the shortcuts' filter, which takes the focus as Help opens (it filtered to "?")
+      if (e.key === "?") { e.preventDefault(); useApp.setState({ helpOpen: true }); return; }
       if (e.key === "F1") { e.preventDefault(); useApp.setState({ guideOpen: true }); return; }   // T55
       if (mod && e.key === ",") { e.preventDefault(); useApp.setState({ settingsOpen: true }); return; }   // T18
       if (!rec) { if (areaKey(st.area, e)) e.preventDefault(); return; }   // another area's own keys (areaCommands.ts)
