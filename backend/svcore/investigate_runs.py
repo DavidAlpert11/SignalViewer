@@ -300,7 +300,7 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
             for key in ("ranked", "already", "same"):
                 for x in out[key]:
                     if "heat" in x and x["name"] in by:
-                        x["heat"] = heat_again(prepared(x["name"], *by[x["name"]]), by[x["name"]][0], k, floor, (r0, r1, cols))
+                        x["heat"] = heat_again(prepared(x["name"], *by[x["name"]]), *by[x["name"]], x["name"], k, floor, (r0, r1, cols))
             out["cols"] = cols
             CACHE.put(ask, (pickle.dumps(out), cols), "parted")
         return out
