@@ -211,6 +211,10 @@ describe("numbers a reader can use (U1, U2): the report's and the CLI's sec / nu
   it("a moment on an epoch clock keeps its hundredths; small ones as before", () => {
     expect(fmtSec(1702912345.25, "en")).toBe("1702912345.25");
     expect(fmtSec(8.02, "en")).toBe("8.02");
+    // the header's "A moved by" (WhereParted): two epoch clocks apart, either sign, six digits as the CLI's
+    expect(fmtSec(-1702912345.25, "en", 6)).toBe("-1702912345.25");
+    expect(fmtSec(864000.5, "en", 6)).toBe("864000.5");          // ten days: fmtNum wrote 8.640e+5
+    expect(fmtSec(0.3725, "en", 6)).toBe("0.3725");
     expect(plain(se.when(1700000012.34, 0))).toBe("1700000012.34 s");
     expect(plain(se.when(1700000012.34, 2.5))).toBe("between 1700000009.84 and 1700000014.84 s");
   });

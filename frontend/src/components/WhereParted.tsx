@@ -282,7 +282,9 @@ export default function WhereParted() {
           <p className="hint pv-header">
             {t("pvHeader", { a: `\u2068${A ? targetName(A) : "A"}\u2069`, b: `\u2068${B ? targetName(B) : "B"}\u2069`,
               from: fmtSec(res.range.t0, lang, 6), to: fmtSec(res.range.t1, lang, 6) })}
-            {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: fmtNum(res.shift, lang, 4) }) : ""}</p>
+            {/* A's time = B's time + shift: A moved by -shift (the CLI's and the report's number); two epoch clocks a day
+                apart are ~1e5 s apart - never an exponent */}
+            {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: fmtSec(-res.shift, lang, 6) }) : ""}</p>
           {/* IV9, the order for a reader who wants the answer in ten seconds: where to look first (the headline), what
               was changed (the inputs - usually a line), then what happened, in order */}
           {/* finding 22: two recordings that share few names - probably not runs of one system; said first, still analysed */}
@@ -396,6 +398,8 @@ function Inputs({ t, lang, res, ref_, tags, settings, set, action }: { t: T; lan
   const inputs = inputsOf(res);
   const val = (v: unknown) => (typeof v === "number" ? fmtNum(v, lang, 6) : v === null || v === undefined ? "–" : String(v));
   const ts = res.timeShift;
+  const paired = res.pairedAs ?? [], units = res.unitsDiffer ?? [], stamps = res.stampsDiffer ?? [];
+  const stamp = (v: unknown) => (Number.isInteger(v) ? String(v) : val(v));       // a week, a day: 2290, never 2,290
   return (
     <div className="pv-inputs">
       <h4 className="eyebrow">{t("pvInputs")}</h4>
@@ -417,13 +421,19 @@ function Inputs({ t, lang, res, ref_, tags, settings, set, action }: { t: T; lan
             <tr key={x.name} data-name={x.name}><td><bdi dir="ltr">{x.name}</bdi></td><td className="num">{val(x.a)}</td><td className="num">{val(x.b)}</td></tr>))}</tbody>
         </table>
       ) : <p className="hint">{t("pvInputsNone")}</p>}
-      {(res.onlyA.length > 0 || res.onlyB.length > 0) && (
-        <p className="hint pv-only">{relabel(t("pvOnly", { a: res.onlyA.length, b: res.onlyB.length }), tags)}{" "}
+      {/* M2: a date or a GPS week differs as any two recordings' do - said, not an input (the CLI's line) */}
+      {stamps.length > 0 && <p className="hint pv-stamps">{t("pvStamps", { list: stamps.map((x) => `\u2068${x.name}\u2069 ${ltr(`${stamp(x.a)} / ${stamp(x.b)}`)}`).join(", ") })}</p>}
+      {/* the names not matched one to one - only one run's, paired apart from a unit in the name (U3), units that differ */}
+      {(res.onlyA.length > 0 || res.onlyB.length > 0 || paired.length > 0 || units.length > 0) && (
+        <p className="hint pv-only">{[res.onlyA.length || res.onlyB.length ? relabel(t("pvOnly", { a: res.onlyA.length, b: res.onlyB.length }), tags) : "",
+          paired.length ? t("pvPairedN", { n: paired.length }) : "", units.length ? t("pvUnitsN", { n: units.length }) : ""].filter(Boolean).join(" · ")}{" "}
           <button className="linklike pv-only-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "pvOnlyHide" : "pvOnlyShow")}</button></p>
       )}
       {open && <ul className="pv-only-list">
         {res.onlyA.length > 0 && <li><b>{relabel(t("pvOnlyA"), tags)}:</b> <bdi dir="ltr">{res.onlyA.join(", ")}</bdi></li>}
         {res.onlyB.length > 0 && <li><b>{relabel(t("pvOnlyB"), tags)}:</b> <bdi dir="ltr">{res.onlyB.join(", ")}</bdi></li>}
+        {paired.length > 0 && <li className="pv-paired"><b>{t("pvPairedList")}:</b> <bdi dir="ltr">{paired.map((x) => `${x.a} = ${x.b}`).join(", ")}</bdi></li>}
+        {units.length > 0 && <li className="pv-units"><b>{t("pvUnitsList")}:</b> <bdi dir="ltr">{units.map((x) => `${x.a} / ${x.b}`).join(", ")}</bdi></li>}
       </ul>}
     </div>
   );
