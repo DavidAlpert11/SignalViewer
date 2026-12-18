@@ -67,10 +67,18 @@ def test_a_guessed_profile_only_suggests(tmp_path):
     assert main(["report", "--auto", COPTER, "--out", str(out)]) == 0
     md = out.read_text(encoding="utf-8")
     assert "No declared criteria - observations only" in md.split("## Results")[0]
-    assert "**Profile (suggested): Multirotor drone**" in md and "`[[profile drone]]`" in md
+    # a delivered file (218b4b8): what judged it, not how to change it in the editor
+    assert "**Profile (suggested): Multirotor drone**" in md and "It was not chosen" in md and "[[profile" not in md
     res = json.loads((tmp_path / "g.results.json").read_text(encoding="utf-8"))
     assert res["configuration"]["profile"]["chosen"] == "suggested"
     assert not any(r["normative"] for r in res["rows"])
+    # the app's preview of the same part keeps the hint
+    from app.reportparts import expand_all
+    from app.store import Store
+    st = Store()
+    rid = st.open_file(COPTER).id
+    pv = expand_all(st, "\u27e60\u27e7", [{"kind": "part", "part": "profile", "arg": "", "opts": [], "runs": [rid]}], "en", final=False)[0]
+    assert "**Profile (suggested): Multirotor drone**" in pv and "`[[profile drone]]`" in pv
 
 
 def test_a_ship_is_not_asked_for_altitude_and_radians_are_converted(tmp_path):
