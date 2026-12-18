@@ -159,7 +159,7 @@ say the same finding beside their numbers (*looks like … 0.37 s later*), with 
 
 ## How it decides
 
-Every signal both runs have (paired by its exact name) is compared as A − B against **a threshold of its own** - never
+Every signal both runs have (paired by name - see below) is compared as A − B against **a threshold of its own** - never
 a fixed percent:
 
 - **A simulation's numbers are compared exactly**, down to the precision they were written with. A parameter changed
@@ -182,8 +182,12 @@ What it cannot do:
   time range; a slow ramp is found a little late (its range reaches back to where it began).
 - Noise that grows alike in both runs is recognised as shared only when it is fast (white); a slow coloured noise
   growing in both may read as a parting.
-- Signals are paired by **exact name**: when the runs share none, the app says what each has and whether the names
-  differ only by case or a prefix / suffix (a map of names is not supported yet).
+- Signals are paired by **name, as the app knows the same signal across files**: the same name, or the same name apart
+  from a unit written in it ("ATT.Roll" and "ATT.Roll [deg]") or a "/" for a "." ("BARO/alt" and "BARO.alt"); two names
+  whose units differ ("[km/h]" and "[m/s]") are not compared, and the answer says so. When the runs share none, the
+  app says what each has and what differs between names that look alike - units, case, separators, a prefix / suffix
+  (a map of names is not supported yet). A joined recording is read whole: a name that continues in its next file is
+  one signal over all of them; a table of results (one row per run) is refused - it belongs in Sweeps.
 - **A shift in time** is found from several signals: each moving signal's own best match (gain and offset do not
   pull it); the ones that agree within their uncertainty are taken together, and the parted signals are judged again
   lined up by it - said only when at least two of them then come together. A signal that only repeats itself (a sine)
