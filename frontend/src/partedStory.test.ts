@@ -34,6 +34,11 @@ const EV: PartedEvent[] = [
   { t: 34, kind: "nodata", signals: ["gps.alt"], run: "B", cause: "nan" },
   { t: 35.44, kind: "cascade", signals: ["a", "b", "c"], count: 7, of: 11, window: 0.74 },
   { t: 37.04, kind: "ends", signals: [], run: "B", by: 2.94 },
+  { t: 0, kind: "shift", signals: ["pos", "speed", "cmd"], later: 0.369656, uncertainty: 0.000577, explains: "all", partedWith: 0, partedWithout: 3 },
+  { t: 0, kind: "shift", signals: ["speed", "pos"], later: -0.37, uncertainty: 0.002, explains: "some", partedWith: 3, partedWithout: 4,
+    first: { name: "x [m]", t: 40.01, tUncertainty: 0 }, groups: [{ later: -0.37, uncertainty: 0.002, signals: ["speed", "pos"], shifted: true },
+      { later: 0, uncertainty: 0.001, signals: ["cmd", "o1"], shifted: false }],
+    drift: { start: 0.1, end: 0.6, t0: 3, t1: 57, rate: 0.0093, signals: ["speed", "pos"] } },
 ];
 
 describe("every kind as a sentence", () => {
@@ -64,6 +69,12 @@ describe("every kind as a sentence", () => {
     expect(say(10)).toBe("gps.alt: not a number in B from here, while A has them");
     expect(say(11)).toBe("7 of 11 signals not yet apart part within 0.74 s: the cascade - what parts after it is a consequence");
     expect(say(12)).toBe("B ends here, 2.94 s before A");
+  });
+  it("IV10: a shift in time - the same words as the report and the CLI (shift_sentence)", () => {
+    expect(say(13)).toBe("B is A, 0.37 s later (± 0.00058 s; 3 signals agree): lined up that way nothing parts");
+    expect(say(14)).toBe("speed, pos: the same in A as in B, 0.37 s later (± 0.002 s); the other 2 signals not shifted: lined up that way 3 of 4 "
+      + "signals still part - the first then is x (40.01 s); it grows from 0.1 s to 0.6 s through the run (3 s to 57 s): clocks at different rates?");
+    expect(plain(st.lookFirst({ parted: EV[0], event: null, shift: EV[13] })[0])).toBe(say(13));
   });
   it("the reference turns the wording", () => {
     const b = new Story(fill(en as Record<string, string>), "en", "B");

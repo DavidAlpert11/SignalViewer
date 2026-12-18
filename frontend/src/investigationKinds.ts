@@ -191,6 +191,7 @@ export const divergenceKind: CaseKind<DivergenceSettings> = {
     if (s.align === "aligned") o.push("align aligned");
     else if (s.align === "auto") o.push(`align auto${s.alignSignal ? ` ${s.alignSignal}` : ""}`);
     else if (s.align === "state" && s.state) o.push(`align state ${s.state}`);
+    else if (s.align === "shift" && s.shiftBy !== undefined) o.push(`align shift ${sec(s.shiftBy)}`);
     if (s.range === "span" && s.t0 !== undefined && s.t1 !== undefined) o.push(`from ${sec(s.t0)}`, `to ${sec(s.t1)}`);
     else if (s.range === "event" && s.event !== undefined) o.push(`event ${sec(s.event)}`);
     if (s.scope !== "all" && signalsOpt(c.snapshot?.signals)) o.push(signalsOpt(c.snapshot?.signals));

@@ -651,6 +651,9 @@
 .pv-inputs h4, .pv-rank h4 { margin: 0 0 var(--sp-1); }
 .pv-const { font-size: var(--fs-s); }
 .pv-only { margin: var(--sp-1) 0 0; }
+.pv-shift { margin: 0 0 var(--sp-2); font-weight: 600; }
+.pv-shift .pv-lineup { margin-inline-start: var(--sp-1); vertical-align: baseline; }
+.pv-shift-back { margin: 0 0 var(--sp-2); }
 .pv-only-list { margin: 0; padding-inline-start: 16px; font-size: var(--fs-xs); }
 .pv-heatwrap, .pv-heatgrid { display: grid; grid-template-columns: 130px minmax(0, 1fr); column-gap: 6px; }
 .pv-heatwrap { height: 0; overflow: hidden; }

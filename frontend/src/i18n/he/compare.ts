@@ -2,6 +2,10 @@
 import type { en } from "../compare";
 
 export const he: typeof en = {
+  cmpShift: "{name} נראה כמו {base}, {s} שנ׳ {when} (± {u} שנ׳; {n} סיגנלים מסכימים) - כאן ההשוואה לפי הזמנים כפי שנרשמו",
+  cmpShiftLater: "מאוחר יותר", cmpShiftEarlier: "מוקדם יותר",
+  cmpShiftAlign: "יישור",
+  cmpShiftAlignHint: "להזיז את הזמן של הקובץ בהזזה הזו (ביטול בהודעה) - ואז להשוות שוב",
   cmpNoOverlap: "הריצות לא חופפות בזמן. נסה קודם ליישר אותן בזמן.",
   compare: "השוואת ריצות",
   cmpUnitConv: "הומר מ-{b} ל-{a} לפני ההשוואה",

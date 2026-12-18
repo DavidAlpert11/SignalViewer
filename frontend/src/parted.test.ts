@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DivergenceRequest, DivergenceResult, PartedSignal, RunInfo } from "./api";
-import { canPart, firstPair, heatPos, heatRGB, inputsOf, keepShown, nextCols, partedDefaults, partedRequest, shownAnswer, partedSummary, rankBlocks, refusalKey, scopeNames,
+import { canPart, firstPair, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy, nextCols, partedDefaults, partedRequest, shownAnswer, partedSummary, rankBlocks, refusalKey, scopeNames, shiftHelps,
   type DivergenceSettings, type RGB } from "./parted";
 import { analysisTargets } from "./recordings";
 
@@ -64,6 +64,29 @@ describe("the request", () => {
   it("a scope's names: the plotted signals of A or B, by name, once", () => {
     const [A, B] = analysisTargets(TWO);
     expect(scopeNames(TWO, A, B, ["a/x", "b/x", "b/y", "c/z", "derived/q"])).toEqual(["x", "y"]);
+  });
+});
+
+describe("IV10: lined up by the shift the answer found", () => {
+  const S: DivergenceSettings = { a: ["a"], b: ["b"], align: "start", range: "whole", scope: "all", floor: 0 };
+  const TS = { shift: -0.37, later: 0.37, uncertainty: 0.0006, signals: ["x", "y"], explains: "all" as const, partedWith: 0, partedWithout: 3 };
+  it("Line up by asks align shift with the shift; Back returns to the lining up before", () => {
+    const by = lineUpBy({ ...S, align: "auto", alignSignal: "x" }, TS);
+    expect(by).toMatchObject({ align: "shift", shiftBy: -0.37, alignBefore: "auto", alignSignal: "x" });
+    expect(partedRequest(by, [], 100)).toMatchObject({ align: "shift", shiftBy: -0.37 });
+    expect(lineUpBy(by, { ...TS, shift: -0.4 })).toMatchObject({ shiftBy: -0.4, alignBefore: "auto" });     // Back still to auto
+    const back = lineUpBack(by);
+    expect(back).toEqual({ ...S, align: "auto", alignSignal: "x" });
+    expect(lineUpBack({ ...S, align: "shift", shiftBy: 1 })).toEqual(S);                                  // a saved case: back to the start
+  });
+  it("a shift with no number cannot be asked; an older case (no shiftBy) asks as before", () => {
+    expect(partedRequest({ ...S, align: "shift" }, [], 100)).toEqual({ why: "pvWhyShift" });
+    expect(partedRequest(S, [], 100)).not.toHaveProperty("shiftBy");
+  });
+  it("offered only when fewer signals would part", () => {
+    expect(shiftHelps(TS)).toBe(true);
+    expect(shiftHelps({ ...TS, explains: "none", partedWith: 3, partedWithout: 2 })).toBe(false);
+    expect(shiftHelps(undefined)).toBe(false);
   });
 });
 

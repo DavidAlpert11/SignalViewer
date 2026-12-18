@@ -1087,10 +1087,12 @@ export type CompareAlign = "start" | "aligned" | "state";
 /** IV5: Where did the runs part - the request and the answer of /api/divergence (routes/divergence.py's docstring).
  *  Times are run B's as shown unless named otherwise; `by`, `regime` and `thresholdFrom` are open words (a new rule
  *  may add one): the screen names them through i18n with a fallback. */
-export type PartedAlign = "start" | "aligned" | "state" | "auto";
+export type PartedAlign = "start" | "aligned" | "state" | "auto" | "shift";
 export type PartedRange = "whole" | "span" | "event";
 export interface DivergenceRequest {
   runsA: string[]; runsB: string[]; align?: PartedAlign; state?: string | null; stateAt?: number | null; alignSignal?: string | null;
+  /** IV10: align "shift" - A's time = B's time + shiftBy (s) */
+  shiftBy?: number | null;
   range?: PartedRange; t0?: number | null; t1?: number | null; event?: number | null; signals?: string[];
   k?: number; floor?: number; persist?: number; cols?: number; spark?: number;
   /** IV9: the run that is fine - the account says what the other one did that it never did */
@@ -1127,9 +1129,22 @@ export interface DivergenceResult {
   /** IV9: the reference run, where to look first, the story (every line in time order, each brief or not), and how
    *  many partings after the cascade have no line of their own */
   reference?: "A" | "B";
-  lookFirst?: { parted?: PartedEvent | null; event?: PartedEvent | null };
+  lookFirst?: { parted?: PartedEvent | null; event?: PartedEvent | null; shift?: PartedEvent };
   story?: PartedEvent[];
   storyLeft?: number;
+  /** IV10: the runs differ by a shift in time - found by itself, never applied (the backend's `timeShift`:
+   *  routes/divergence.py); absent when nothing parted or no shift explains partings */
+  timeShift?: TimeShift;
+}
+export interface TimeShift {
+  /** the lining up (s, as `shift`) - asked again with align "shift", shiftBy this */
+  shift: number;
+  /** s: how much later B is than A as lined up now */
+  later: number; uncertainty: number; signals: string[];
+  explains: "all" | "some" | "none"; partedWith: number; partedWithout: number; cameTogether?: string[];
+  first?: { name: string; t: number; tUncertainty?: number }; checked?: number;
+  groups?: { later: number; uncertainty: number; signals: string[]; shifted: boolean }[];
+  drift?: { start: number; end: number; t0: number; t1: number; rate: number; signals: string[] };
 }
 export interface FirstChangeCompare { recording?: string[]; compare?: string[]; align?: CompareAlign; state?: string | null }
 export interface ComparedChange { id?: string; status: "changed" | "same" | "nodata" | "missing"; t?: number; rel?: number; up?: boolean;

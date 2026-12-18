@@ -6,7 +6,7 @@
    (`PartedCase`: the settings and a summary of the last answer) kept in the UI state `parted`, so IV6 can register
    the kind (save it in a case, run it again, compare with the snapshot) without rewriting the screen - the request
    built from them, the ranking's rows grouped as ties, the heat map's colour scale, the route's refusals in words. */
-import type { DivergenceRequest, DivergenceResult, PartedAlign, PartedRange, PartedSignal, RunInfo } from "./api";
+import type { DivergenceRequest, DivergenceResult, PartedAlign, PartedRange, PartedSignal, RunInfo, TimeShift } from "./api";
 import type { TKey } from "./i18n";
 import type { CaseSnapshot } from "./store/model";
 import { analysisTargets, apart, inTarget, type Target } from "./recordings";
@@ -23,6 +23,9 @@ export interface DivergenceSettings {
   align: PartedAlign;
   /** align "state": the state signal; align "auto": the signal matched (absent: the backend's first that moves) */
   state?: string; alignSignal?: string;
+  /** IV10: align "shift" - the shift (s, A's time = B's time + it) the answer found by itself (*Line up by ...*);
+   *  `alignBefore`: the lining up it replaced (*Back*) */
+  shiftBy?: number; alignBefore?: PartedAlign;
   range: PartedRange;
   /** range "span": the cursors' span when it was asked; range "event": the moment marked in B */
   t0?: number; t1?: number; event?: number;
@@ -90,10 +93,12 @@ export function partedRequest(s: DivergenceSettings, names: string[], cols: numb
   if (s.range === "span" && (s.t0 === undefined || s.t1 === undefined || !(s.t1 > s.t0))) return { why: "pvWhySpan" };
   if (s.range === "event" && s.event === undefined) return { why: "pvWhyEvent" };
   if (s.align === "state" && !s.state) return { why: "pvWhyState" };
+  if (s.align === "shift" && !Number.isFinite(s.shiftBy)) return { why: "pvWhyShift" };
   return {
     runsA: s.a, runsB: s.b, align: s.align, range: s.range,
     ...(s.align === "state" ? { state: s.state } : {}),
     ...(s.align === "auto" && s.alignSignal ? { alignSignal: s.alignSignal } : {}),
+    ...(s.align === "shift" ? { shiftBy: s.shiftBy } : {}),
     ...(s.range === "span" ? { t0: s.t0, t1: s.t1 } : {}),
     ...(s.event !== undefined && s.range === "event" ? { event: s.event } : {}),
     ...(s.scope !== "all" ? { signals: names } : {}),
@@ -214,3 +219,15 @@ export function wordOf(t: (k: TKey) => string, prefix: string, w: string | undef
   const k = `${prefix}${w}`;
   return k in dict ? t(k as TKey) : w;
 }
+
+/** IV10: lined up by the shift the answer found (*Line up by ...*): the settings asked again that way, the lining up
+ *  they replace kept for *Back*. */
+export const lineUpBy = (s: DivergenceSettings, ts: TimeShift): DivergenceSettings =>
+  ({ ...s, align: "shift", shiftBy: ts.shift, alignBefore: s.align === "shift" ? s.alignBefore : s.align });
+
+/** IV10: back to the lining up *Line up by ...* replaced. */
+export const lineUpBack = (s: DivergenceSettings): DivergenceSettings =>
+  ({ ...s, align: s.alignBefore ?? "start", shiftBy: undefined, alignBefore: undefined });     // undefined: cleared when merged
+
+/** IV10: whether lining up by the shift found is worth offering: fewer signals would part. */
+export const shiftHelps = (ts: TimeShift | undefined): ts is TimeShift => !!ts && ts.partedWith < ts.partedWithout;

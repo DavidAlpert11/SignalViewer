@@ -116,11 +116,35 @@ export class Story {
           + (sig.length > 1 ? this.tr("stWithIt", { names: this.names(sig.slice(1), 4) }) : "") + this.after(e);
       case "runaway":
         return this.tr("stRunaway", { name: bare(sig[0]), d: this.n(e.doubling, 2), run }) + this.after(e);
+      case "shift":
+        return this.shift(e);
       case "cascade":
         return this.tr("stCascade", { count: this.n(e.count, 6), of: this.n(e.of, 6), w: this.n(e.window, 2) });
       default:
         return this.tr("stUnknown", { names: this.names(sig) || "–", kind: k });
     }
+  }
+
+  /** IV10: the runs differ by a shift in time - which is later, by how much, what lining them up that way leaves
+   *  (the report's and the CLI's wording: app/reportparts_investigate.py shift_sentence) */
+  shift(e: E): string {
+    const later = Number(e.later), late = later >= 0 ? "B" : "A", early = later >= 0 ? "A" : "B";
+    // as the report's .3g / .2g: a small uncertainty in plain digits, never 5.8e-4
+    const g = (v: number, d: number) => iso(String(Number(v.toPrecision(d))));
+    const s = g(Math.abs(later), 3), u = g(Number(e.uncertainty), 2);
+    const groups = (e.groups as { signals: string[]; shifted: boolean }[] | undefined) ?? [];
+    const rest = groups.filter((g) => !g.shifted).flatMap((g) => g.signals);
+    let text = rest.length
+      ? this.tr("stShiftPart", { names: this.names(e.signals ?? []), late, early, s, u, rest: this.n(rest.length, 6) })
+      : this.tr("stShift", { late, early, s, u, n: this.n((e.signals ?? []).length, 6) });
+    const first = e.first as { name: string; t: number; tUncertainty?: number } | undefined;
+    if (e.explains === "all") text += this.tr("stShiftAll");
+    else if (e.explains === "some" && first)
+      text += this.tr("stShiftSome", { k: this.n(e.partedWith, 6), m: this.n(e.partedWithout, 6), name: bare(first.name), at: this.when(first.t, first.tUncertainty) });
+    const d = e.drift as { start: number; end: number; t0: number; t1: number } | undefined;
+    if (d) text += this.tr("stShiftDrift", { a: g(Math.abs(d.start), 3), b: g(Math.abs(d.end), 3),
+      t0: this.n(d.t0), t1: this.n(d.t1) });
+    return text;
   }
 
   /** the folded lines under a singular line: the other two angles' partings and jumps from there */
@@ -130,7 +154,8 @@ export class Story {
   }
 
   /** *Where to look first*: the first parting; the first thing the other run did that the reference never did. */
-  lookFirst(lf: { parted?: PartedEvent | null; event?: PartedEvent | null } | undefined, from = -Infinity, to = Infinity): string[] {
+  lookFirst(lf: { parted?: PartedEvent | null; event?: PartedEvent | null; shift?: PartedEvent } | undefined, from = -Infinity, to = Infinity): string[] {
+    if (lf?.shift) return [this.shift(lf.shift as E)];     // IV10: one shift in time explains every parting - that first
     const out: string[] = [];
     const p = lf?.parted;
     if (p) out.push(this.tr(p.kind === "state" ? "stLookSwitched" : "stLookParted", { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));

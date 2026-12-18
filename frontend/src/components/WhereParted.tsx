@@ -13,7 +13,7 @@ import { record } from "../investigation";
 import { analysisTargets, apart, targetName, targetShort, type Target } from "../recordings";
 import { caseAnswered } from "../cases";
 import { CaseNotice } from "./CaseList";
-import { heatPos, heatRGB, inputsOf, keepShown, nextCols, parseRGB, partedRequest, partedSnapshot, partedSummary, rankBlocks, refusalKey, scopeNames, targetOf, wordOf,
+import { heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy, nextCols, parseRGB, partedRequest, partedSnapshot, partedSummary, rankBlocks, refusalKey, scopeNames, shiftHelps, targetOf, wordOf,
   type DivergenceSettings, type PartedScope, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
@@ -186,7 +186,13 @@ export default function WhereParted() {
               {(aligned || s.align === "aligned") && <option value="aligned">{t("mrwAlignAligned")}</option>}
               {(states.length > 0 || s.align === "state") && <option value="state">{t("mrwAlignState")}</option>}
               <option value="auto">{t("pvAlignAuto")}</option>
+              {s.align === "shift" && <option value="shift">{t("pvAlignShift")}</option>}
             </select></label>
+          {s.align === "shift" && (
+            <label className="pv-field"><span>{t("pvShiftBy")}</span>
+              <input className="pv-shiftby" type="number" step="any" dir="ltr" value={s.shiftBy ?? ""}
+                onChange={(e) => set({ shiftBy: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>
+          )}
           {s.align === "state" && (
             <label className="pv-field"><span>{t("pvState")}</span>
               <select className="pv-state" dir="ltr" value={s.state ?? ""} onChange={(e) => set({ state: e.target.value || undefined })}>
@@ -245,7 +251,7 @@ export default function WhereParted() {
           {/* IV9, the order for a reader who wants the answer in ten seconds: where to look first (the headline), what
               was changed (the inputs - usually a line), then what happened, in order */}
           <LookFirst t={t} lang={lang} res={res} order={order} ref_={ref} />
-          <Inputs t={t} lang={lang} res={res} />
+          <Inputs t={t} lang={lang} res={res} ref_={ref} settings={s} set={set} />
           {(res.story?.length ?? 0) > 0 && <StoryBlock t={t} lang={lang} res={res} ref_={ref} hot={hot} setHot={setHot}
             onLine={(e) => plotPartedLine(lineSignals(e), e.t, res)} />}
         </div>
@@ -337,14 +343,29 @@ function StoryBlock({ t, lang, res, ref_, hot, setHot, onLine }: { t: T; lang: L
   );
 }
 
-/** What differs in the inputs, above the ranking: the constants that differ, then the signals only one run has. */
-function Inputs({ t, lang, res }: { t: T; lang: Lang; res: DivergenceResult }) {
+/** What differs between the runs before any signal is looked at, above the ranking: IV10's shift in time (said, with
+ *  *Line up by ...* - never applied by itself), the constants that differ, then the signals only one run has. */
+function Inputs({ t, lang, res, ref_, settings, set }: { t: T; lang: Lang; res: DivergenceResult; ref_: "A" | "B";
+  settings: DivergenceSettings; set: (p: Partial<DivergenceSettings>) => void }) {
   const [open, setOpen] = useState(false);
   const inputs = inputsOf(res);
   const val = (v: unknown) => (typeof v === "number" ? fmtNum(v, lang, 6) : v === null || v === undefined ? "–" : String(v));
+  const ts = res.timeShift;
   return (
     <div className="pv-inputs">
       <h4 className="eyebrow">{t("pvInputs")}</h4>
+      {ts && (
+        <p className="pv-shift" data-explains={ts.explains}>
+          {new Story(t, lang, ref_).shift({ t: res.range.t0, kind: "shift", ...ts })}
+          {shiftHelps(ts) && <>{" "}
+            <button className="btn outline sm pv-lineup" title={t("pvLineUpByHint")} onClick={() => set(lineUpBy(settings, ts))}>
+              {t("pvLineUpBy", { s: fmtNum(Number(Math.abs(ts.later).toPrecision(3)), lang, 6) })}</button></>}
+        </p>
+      )}
+      {settings.align === "shift" && settings.alignBefore && (
+        <p className="hint pv-shift-back"><button className="linklike pv-lineup-back" onClick={() => set(lineUpBack(settings))}>
+          {t("pvLineUpBack")}</button></p>
+      )}
       {inputs.length ? (
         <table className="data pv-const">
           <thead><tr><th>{t("pvColConst")}</th><th>A</th><th>B</th></tr></thead>

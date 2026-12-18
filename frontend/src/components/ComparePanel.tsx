@@ -26,7 +26,9 @@ const bucketOf = (m: number | null | undefined): Exclude<Bucket, "all"> =>
   m === null || m === undefined ? "diff" : m >= 99 ? "same" : m >= 90 ? "close" : "diff";
 const LIST_POINTS = 20_000;          // per signal for the list (the detail view uses full detail)
 const PAGE = 120;
-const cache = new Map<string, CompareAllRow[]>();      // per file choice / settings / data version
+// per file choice / settings / data version; IV10: with the files that look like the baseline shifted in time
+type Shifts = Record<string, { later: number; uncertainty: number; signals: string[] }>;
+const cache = new Map<string, { signals: CompareAllRow[]; shifts: Shifts }>();
 /** The backend's reason for a comparison that cannot be made, in the app's language (the one known sentence has its own string). */
 const NO_OVERLAP = "The runs do not overlap in time.";
 const reasonText = (t: (k: "cmpNoOverlap") => string, msg: string) => (msg.startsWith(NO_OVERLAP) ? t("cmpNoOverlap") : msg);
@@ -126,6 +128,7 @@ export default function ComparePanel() {
   const setTols = (x: Tolerances) => useApp.setState({ compareTol: x });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sim, setSim] = useState<CompareAllRow[] | null>(null);
+  const [shifts, setShifts] = useState<Shifts>({});
   const [simKey, setSimKey] = useState("");          // 26.U4: the choice `sim` was computed for
   const [progress, setProgress] = useState<number | null>(null);
   const [simError, setSimError] = useState("");
@@ -230,20 +233,21 @@ export default function ComparePanel() {
     jobRef.current?.cancel();                // a newer choice replaces any running computation
     jobRef.current = null;
     setSimError("");
-    if (active.length < 2 || !baseline || segWaiting) { setSim(null); setProgress(null); return; }
+    if (active.length < 2 || !baseline || segWaiting) { setSim(null); setShifts({}); setProgress(null); return; }
     const base = baseline === "mean" || active.includes(baseline) ? baseline : "mean";
     const hit = cache.get(key);
-    if (hit) { setSim(hit); setSimKey(key); setProgress(null); return; }
+    if (hit) { setSim(hit.signals); setShifts(hit.shifts); setSimKey(key); setProgress(null); return; }
     setProgress(0);
     const h = window.setTimeout(() => {
-      const job = startJob<{ signals: CompareAllRow[] }>("compareAll",
+      const job = startJob<{ signals: CompareAllRow[]; shifts?: Shifts }>("compareAll",
         { runs: active, baselineRun: base, alignment, tolerances: tols, points: LIST_POINTS, windows: segment?.windows ?? null },
         (p) => setProgress(p));
       jobRef.current = job;
       job.result.then((r) => {
         if (!r || jobRef.current !== job) return;            // cancelled or superseded
-        cache.set(key, r.signals);
+        cache.set(key, { signals: r.signals, shifts: r.shifts ?? {} });
         if (cache.size > 8) cache.delete(cache.keys().next().value!);
+        setShifts(r.shifts ?? {});
         setSim(r.signals); setSimKey(key); setProgress(null); setLimit(PAGE);
       }).catch((e) => { if (jobRef.current === job) { setSimError(reasonText(t, String((e as Error).message))); setProgress(null); } });
     }, 350);                                  // wait until the user stops changing the choice
@@ -409,19 +413,22 @@ export default function ComparePanel() {
 
   const align = async (sid: string) => {
     if (baseline === "mean") return;
-    const rid = sid.split("/")[0];
+    const { shift } = await api.shift(sidIn(baseline, signal), sid);
+    await moveRun(sid.split("/")[0], shift);
+  };
+  // a file's time moved by `shift` s (one notice with Undo): *Align* on a signal, or IV10's shift found by itself
+  const moveRun = async (rid: string, shift: number) => {
     const info = runs.find((r) => r.id === rid);
     if (!info) return;
-    const { shift } = await api.shift(sidIn(baseline, signal), sid);
     const before = info.timeOffset;
     await api.patchRun(rid, { timeOffset: before + shift });
     const bump = async () => useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
     await bump();
     useApp.getState().toast({
       kind: "info", text: translate(lang, "shiftedBy", { name: info.name, s: fmtNum(shift, lang, 4) }),
-      action: { label: t("undo"), run: async () => { await api.patchRun(rid, { timeOffset: before }); await bump(); detail(signal, detailRuns); } },
+      action: { label: t("undo"), run: async () => { await api.patchRun(rid, { timeOffset: before }); await bump(); if (signal) detail(signal, detailRuns); } },
     });
-    detail(signal, detailRuns);
+    if (signal) detail(signal, detailRuns);
   };
   const plotDiffs = async () => {
     setBusy(true);
@@ -594,6 +601,16 @@ export default function ComparePanel() {
         {simError && <p className="hint err">{simError}</p>}
         {sim && (
           <>
+            {/* IV10: a file that is the baseline shifted in time - said, with the action that lines it up */}
+            {Object.entries(shifts).filter(([rid]) => active.includes(rid)).map(([rid, x]) => (
+              <p key={rid} className="hint cmp-shift" data-run={rid}>
+                {t("cmpShift", { name: `\u2068${runName(rid)}\u2069`, base: `\u2068${runName(baseline)}\u2069`,
+                  s: fmtNum(Number(Math.abs(x.later).toPrecision(3)), lang, 6), u: String(Number(x.uncertainty.toPrecision(2))), n: x.signals.length,
+                  when: t(x.later > 0 ? "cmpShiftLater" : "cmpShiftEarlier") })}{" "}
+                <button className="btn outline sm cmp-shift-align" title={t("cmpShiftAlignHint")} onClick={() => void moveRun(rid, -x.later)}>
+                  {t("cmpShiftAlign")}</button>
+              </p>
+            ))}
             <div className="sim-pills" role="group">
               {(["all", "diff", "close", "same"] as Bucket[]).map((b) => (
                 <button key={b} className={`pill ${b}${bucket === b ? " on" : ""}`} onClick={() => { setBucket(b); setLimit(PAGE); }}

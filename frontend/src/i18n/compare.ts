@@ -1,6 +1,10 @@
 /* Comparing runs: similarity, tolerances, segments, same-flight sync, copying work to another file - English and Hebrew (A2, 2026-11-07: split from the one i18n.ts by area). Every key
    is in both: `he` is typed by `en`, so tsc enforces it. */
 export const en = {
+  cmpShift: "{name} looks like {base}, {s} s {when} (± {u} s; {n} signals agree) - compared as recorded here",
+  cmpShiftLater: "later", cmpShiftEarlier: "earlier",
+  cmpShiftAlign: "Align",
+  cmpShiftAlignHint: "Move the file's time by this shift (Undo in the notice) - then compare again",
   cmpNoOverlap: "The runs do not overlap in time. Try aligning them in time first.",
   compare: "Compare runs",
   cmpUnitConv: "Converted from {b} to {a} before comparing",
