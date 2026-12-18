@@ -32,7 +32,7 @@ W: Dict[str, Dict[str, Any]] = {
                  "(a wrong gain or damping), covariance UC (what the model cannot have: noise) - over each signal:",
         "theil_head": ["Signal", "U", "UM", "US", "UC"],
         "err": "Could not compare: {e}",
-        "hl_fail": "{s} outside its tolerance against {ref} ({o} % of samples)", "hl_lag": "{test} follows {ref} {l} s later",
+        "hl_fail": "{s} outside its tolerance against {ref} ({o} % of samples)",
     },
     "he": {
         "need2": "[[fidelity]] משווה שתי הקלטות - ייחוס (סימולציה) וניסוי; פתחו את שתיהן.",
@@ -48,7 +48,7 @@ W: Dict[str, Dict[str, Any]] = {
                  "שונות משותפת UC (מה שהמודל לא יכול שיהיה בו: רעש) - לכל סיגנל:",
         "theil_head": ["סיגנל", "U", "UM", "US", "UC"],
         "err": "אי אפשר היה להשוות: {e}",
-        "hl_fail": "{s} מחוץ לטולרנס מול {ref} ({o} % מהדגימות)", "hl_lag": "{test} עוקב אחרי {ref} באיחור של {l} ש'",
+        "hl_fail": "{s} מחוץ לטולרנס מול {ref} ({o} % מהדגימות)",
     },
 }
 
