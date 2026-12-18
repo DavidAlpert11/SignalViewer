@@ -211,7 +211,7 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
         p.hl("warn", 2.0, S_["pa_hl"].format(a=na, b=nb, name=x["name"], t=_when(x, S_, span), n=len(ranked), inputs=inputs),
              key="parted", t=(float(x["t"]), float(x["t"])), run=b)
     else:
-        p.say("*%s*" % none_said(res, S_))
+        p.say("*%s*" % none_said(res, S_) + ("  \n%s" % short_head(res, S_) if short_head(res, S_) else ""))
     if res["already"]:
         p.say(S_["pa_already"].format(n=len(res["already"]), list="; ".join(
             S_["pa_already_one"].format(name=short_name(x["name"], TEXT_NAME), t=_when(x, S_)) for x in res["already"])))
@@ -293,6 +293,13 @@ def short_said(res: Dict, S_: Dict[str, Any], most: int = 8) -> str:
     one = [(S_["pa_short_once"] if x["short"]["count"] == 1 else S_["pa_short_one"]).format(
         name=_bare(x["name"]), n=x["short"]["count"], t=sec(x["short"]["t"])) for x in xs]
     return S_["pa_short"].format(list="; ".join(one[:most]) + (" …" if len(one) > most else "")) if one else ""
+
+
+def short_head(res: Dict, S_: Dict[str, Any]) -> str:
+    """Nothing parted, but some signals differ for single samples: a quiet second line under the headline (the notes
+    themselves are below) - "" when none do."""
+    k = sum(1 for key in ("ranked", "already", "same") for x in res.get(key) or [] if x.get("short"))
+    return "" if not k else S_["pa_short_head1"] if k == 1 else S_["pa_short_head"].format(n=k)
 
 
 def none_said(res: Dict, S_: Dict[str, Any]) -> str:

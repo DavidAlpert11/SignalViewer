@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from app.reportparts_base import S
-from app.reportparts_investigate import between, look_first, none_said, nums, short_said, shift_number, shift_row, story_at, story_sentence, strength, tsec
+from app.reportparts_investigate import between, look_first, none_said, nums, short_head, short_said, shift_number, shift_row, story_at, story_sentence, strength, tsec
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -313,6 +313,8 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
         out += _table(["#", "tie", "signal", "parted at", "largest A - B", "how found", "threshold from", "follows", "note"], rows)
     else:
         out.append(none_said(inv, S["en"]))
+        if short_head(inv, S["en"]):
+            out.append(short_head(inv, S["en"]))
     if inv["already"]:
         out += ["", f"Already different at the span's start ({len(inv['already'])}):"]
         out += [f"  {x['name']}  (parted {_when(x)})" for x in inv["already"]]

@@ -607,6 +607,8 @@ export const en = {
   pvFewShared: "These two share only {n} signal names ({ta} has {a}, {tb} has {b}): are they runs of one system? Only those {n} are compared below.",
   pvFewSharedOne: "These two share only 1 signal name ({ta} has {a}, {tb} has {b}): are they runs of one system? Only that one is compared below.",
   stSame: "The runs are the same: no signal parted between {from} and {to} s.",
+  stShortHead: "{n} signals differ for single samples - see below.",
+  stShortHeadOne: "1 signal differs for single samples - see below.",
   stNoneUnrelated: "Nothing parted that can be compared; {n} signals share no common variation - they cannot be judged.",
   stNoneUnrelatedOne: "Nothing parted that can be compared; 1 signal shares no common variation - it cannot be judged.",
   stNoneNew: "Nothing parted anew between {from} and {to} s - {n} signals were already different at its start (listed below).",

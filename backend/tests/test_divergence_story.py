@@ -784,3 +784,10 @@ def test_single_sample_differences_are_noted_not_parted():
     assert not r["ranked"]
     assert short_said(r, S["en"]) == "Differs for single samples - too short to count as a parting: z (once, at 20.01 s)."
     assert "קצר מכדי להיחשב התפצלות" in short_said(r, S["he"])
+    from app.reportparts_investigate import short_head
+    assert short_head(r, S["en"]) == "1 signal differs for single samples - see below."
+    assert short_head(r, S["he"]) == "סיגנל אחד שונה בדגימות בודדות - ראו למטה."
+    from signalviewer.investigation import parted_lines
+    text = parted_lines({**r, "a": {"name": "a", "file": "a"}, "b": {"name": "b", "file": "b"}})
+    i = next(k for k, x in enumerate(text) if x.startswith("Nothing parted"))
+    assert text[i + 1] == "1 signal differs for single samples - see below."
