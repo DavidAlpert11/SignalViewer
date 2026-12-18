@@ -31,7 +31,7 @@ test("the categories: each part one insert, a pair once however many files have 
   expect(partCategories(SCAN, "en", { base: "mission_gust.csv" })[4].parts[0].insert).toBe("[[differences | base mission_gust.csv]]");
   // TR18: the top N and the tolerance written only when not the part's own (top 6, 2 %); the table after them
   expect(partCategories(SCAN, "en", { top: 6, small: 2 })[4].parts.map((p) => p.insert)).toEqual(["[[differences]]", "[[differences | table]]", "[[runs]]",
-    "[[parted]]", "[[parted | table]]"]);
+    "[[parted]]", "[[parted | table]]", "[[comparison]]", "[[fidelity]]", "[[campaign]]"]);
   expect(partCategories(SCAN, "en", { base: "mission_gust.csv", top: 12, small: 0.5 })[4].parts[1].insert)
     .toBe("[[differences | base mission_gust.csv, top 12, small 0.5%, table]]");
   const none = partCategories(ONE, "he");
@@ -91,7 +91,7 @@ test("the library's parts for byte streams, a checks file and the chain", () => 
   const two = partCategories({ ...scan, chain: ["sim.csv", "field.csv"], site: true }, "en").find((c) => c.id === "chain")!.parts.map((p) => p.insert);
   expect(two.slice(-6)).toEqual(["[[chain mixer]]", "[[chain mission]]", "[[chain fidelity]]", "[[chain identify]]", "[[chain response]]", "[[chain imu]]"]);
   const sum = partCategories(ONE, "en").find((x) => x.id === "summary")!;
-  expect(sum.parts.map((p) => p.insert)).toEqual(["[[bottomline]]", "[[verdicts]]", "[[coverage]]", "[[quality]]", "[[method]]", "[[answer]]", "[[summary]]", "[[health]]", "[[toc]]"]);
+  expect(sum.parts.map((p) => p.insert)).toEqual(["[[bottomline]]", "[[verdicts]]", "[[coverage]]", "[[quality]]", "[[method]]", "[[regression report.results.json]]", "[[answer]]", "[[summary]]", "[[health]]", "[[toc]]"]);
 });
 
 test("TM4: the map's objects choose the profile only when set to a kind other than the default", () => {
@@ -112,4 +112,17 @@ test("the Comparison report is told when the two files look like runs of one set
   await readyReports(SCAN, "en");
   expect(spy.mock.calls[1][2].runs).toBe(false);
   spy.mockRestore();
+});
+
+test("the library offers every part that compares files and the verification's regression", () => {
+  const c = partCategories(SCAN, "en");
+  const cmp = c.find((x) => x.id === "compare")!.parts.map((p) => p.insert);
+  expect(cmp).toEqual(expect.arrayContaining(["[[differences]]", "[[parted]]", "[[runs]]", "[[comparison]]", "[[fidelity]]", "[[campaign]]"]));
+  expect(partCategories(SCAN, "en", { base: "mission_gust.csv" }).find((x) => x.id === "compare")!.parts.map((p) => p.insert)).toContain("[[comparison | base mission_gust.csv]]");
+  const three: ReportScan = { ...SCAN, files: [...SCAN.files, { id: "c", name: "third.csv" }] };
+  expect(partCategories(three, "en").find((x) => x.id === "compare")!.parts.map((p) => p.insert)).not.toContain("[[fidelity]]");  // a pair only
+  expect(c.find((x) => x.id === "summary")!.parts.map((p) => p.insert)).toContain("[[regression report.results.json]]");
+  for (const lang of ["en", "he"] as const)                                   // each says the question it answers
+    for (const p of partCategories(SCAN, lang).find((x) => x.id === "compare")!.parts.filter((x) => /comparison|fidelity|campaign/.test(x.insert)))
+      expect(p.title && p.title.length > 30).toBe(true);
 });

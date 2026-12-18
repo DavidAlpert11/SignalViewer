@@ -104,6 +104,10 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         // IV7: where two runs parted (A = the first, B = the second unless named), computed again at every build
         { label: t("rpParted"), insert: `[[parted${partedNames(scan)}]]`, title: t("rpPartedHint") },
         { label: t("rpPartedTable"), insert: `[[parted${partedNames(scan)} | table]]` },
+        // follow-up C: the other parts that compare files, each its own question (docs/reports.md: which to use)
+        { label: t("rpComparison"), insert: `[[comparison${choice.base && choice.base !== (scan.base ?? scan.files[0]?.name) ? ` | base ${choice.base}` : ""}]]`, title: t("rpComparisonHint") },
+        ...(scan.files.length === 2 ? [{ label: t("rpFidelity"), insert: "[[fidelity]]", title: t("rpFidelityHint") }] : []),
+        { label: t("rpCampaign"), insert: "[[campaign]]", title: t("rpCampaignHint") },
         ...(scan.files.length >= 3 ? [{ label: t("rpRunsAsk"), insert: `[[runs max ${(scan.pairs[0]?.measured ?? "Signal").replace(/ \[[^\]]*\]$/, "")}]]`, title: t("rpRunsAskHint") }] : []),
       ] : [] },
     { id: "messages", title: t("rpCatMessages"), found: t("rpFoundStreams", { n: (scan.streams ?? []).length }),
@@ -148,6 +152,7 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
       { label: t("rpCoverage"), insert: "[[coverage]]", title: t("rpCoverageHint") },
       { label: t("rpQuality"), insert: "[[quality]]", title: t("rpQualityHint") },
       { label: t("rpMethod"), insert: "[[method]]", title: t("rpMethodHint") },
+      { label: t("rpRegression"), insert: "[[regression report.results.json]]", title: t("rpRegressionHint") },
       { label: t("rpAnswer"), insert: "[[answer]]", title: t("rpAnswerHint") },
       { label: t("rpSummary"), insert: "[[summary]]", title: t("rpSummaryHint") },
       { label: t("rpHealth"), insert: "[[health]]", title: t("rpHealthHint") },
