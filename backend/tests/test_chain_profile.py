@@ -49,3 +49,19 @@ def test_a_document_says_the_profile_line_once():
     sections = re.split(r"(?m)^## ", out)[1:]
     assert ["names suggest" in s for s in sections] == [True, False, False, True]        # the table says it again: its own
     assert not sections[0].split("\n\n")[1].startswith("*The names suggest")
+
+
+def test_a_delivered_file_holds_no_editing_hint():
+    """Follow-up 16: the guessed profile's line said "write [[profile uav]] (or choose its icon on the map)" in an
+    exported / command-line report - a delivered file (final) says what judged it, not how to change it in the editor;
+    the preview keeps the hint. [[profile]] the same."""
+    from app.reportparts import expand_all
+    st = Store()
+    rid = st.open_file(EX).id
+    for final in (False, True):
+        for lang in ("en", "he"):
+            items = [{"kind": "part", "part": n, "arg": a, "opts": [], "runs": [rid]} for n, a in (("chain", "table"), ("profile", ""))]
+            md = expand_all(st, "⟦0⟧\n\n⟦1⟧", items, lang, final=final)[0]
+            assert ("[[profile" in md) == (not final), (final, lang)
+    md = expand_all(st, "⟦0⟧", [{"kind": "part", "part": "chain", "arg": "table", "opts": [], "runs": [rid]}], "en", final=True)[0]
+    assert "it was not chosen, so its limits for" in md

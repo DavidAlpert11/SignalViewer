@@ -464,9 +464,12 @@ def element_name(name: str, lang: str) -> str:
 
 PF_WORDS = {"en": {"chosen": "Judged as a platform of the kind **{k}** (the profile chosen): its limits for {roles}",
                     "guessed": "The names suggest a platform of the kind **{k}** - write [[profile {id}]] (or choose its icon on the map) to judge the chain by its limits for {roles}",
+                    # a delivered file holds no editing hint (Part.final): what was not done, not how to do it here
+                    "guessedFinal": "The names suggest a platform of the kind **{k}**; it was not chosen, so its limits for {roles} did not judge the chain",
                     "not": "; not asked of it: {list}"},
             "he": {"chosen": "נשפט ככלי מסוג **{k}** (הפרופיל שנבחר): הגבולות שלו ל{roles}",
                    "guessed": "השמות מציעים כלי מסוג **{k}** - כתוב [[profile {id}]] (או בחר את האייקון שלו במפה) כדי לשפוט את השרשרת לפי הגבולות שלו ל{roles}",
+                   "guessedFinal": "השמות מציעים כלי מסוג **{k}**; הוא לא נבחר, ולכן הגבולות שלו ל{roles} לא שפטו את השרשרת",
                    "not": "; לא נדרש ממנו: {list}"}}
 
 
@@ -504,14 +507,14 @@ def _said_once(p: Part, key) -> bool:
     return seen
 
 
-def profile_words(pick: Dict, lang: str) -> str:
+def profile_words(pick: Dict, lang: str, final: bool = False) -> str:
     """GN8b: the line that says which platform's profile set the chain's bounds"""
     from svcore import profiles as pf
     W = PF_WORDS.get(lang, PF_WORDS["en"])
     pw = pf.WORDS.get(lang, pf.WORDS["en"])
     pr = pick["profile"]
     roles = ", ".join(pw["role"].get(r, r) for r, _, _ in pr["checks"]) or "—"
-    out = W["chosen" if pick["chosen"] else "guessed"].format(k=pw["kind"].get(pr["kind"], pr["kind"]), roles=roles, id=pr["kind"])
+    out = W["chosen" if pick["chosen"] else "guessedFinal" if final else "guessed"].format(k=pw["kind"].get(pr["kind"], pr["kind"]), roles=roles, id=pr["kind"])
     if pr["notAsked"] and pick["chosen"]:
         out += W["not"].format(list=", ".join(pw["role"].get(r, r) for r in pr["notAsked"]))
     return out + "."
@@ -597,6 +600,9 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         r["thresholdsWords"].insert(0 if pick["chosen"] else len(r["thresholdsWords"]), profile_words(pick, lang))
         if pick["chosen"]:
             _mixer_kind(r, pick["profile"]["kind"])
+    # a delivered file (Part.final) reads the guessed profile's line without its editing hint
+    hint = profile_words(pick, lang) if pick and not pick["chosen"] else None
+    r["thresholdsWordsFinal"] = [profile_words(pick, lang, final=True) if pick and line == hint else line for line in r["thresholdsWords"]]
     p["stages"] = ch.found_stages(p) if not model else sorted(set(ch.found_stages(p)) | {"model"}, key=ch.STAGES.index)
     for stg in r["stages"].values():
         for el in stg["elements"]:
@@ -620,7 +626,8 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     extra = {"_mission": r.get("missionSeries") or {}, "_navSeries": r.get("navSeries") or {}, "_plan": p, "_read": read} if series else {}
     return {**extra, "site": site_out,
             "runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
-            "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"], "window": r["window"],
+            "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"],
+            "thresholdsWordsFinal": r["thresholdsWordsFinal"], "window": r["window"],
             "plan": {"stages": p["stages"], "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
                      "sensors": [{k: v for k, v in s.items()} for s in p["sensors"]],
                      "objects": {k: [o["name"] for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")},
@@ -780,8 +787,9 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         # after its own text - before it they were the first sentence (the folded gist) of every stage's section
         single = bool(want) and want != "table"
         said = _said_once(p, ("thresholdsWords", rid)) if single else False
+        words = r.get("thresholdsWordsFinal", r["thresholdsWords"]) if p.final else r["thresholdsWords"]
         if not single:
-            for line in r["thresholdsWords"]:
+            for line in words:
                 p.say("*%s*" % line)
         for s in stages:
             _stage(p, r, s, o, L, many=not want)
@@ -789,7 +797,7 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
                 from app import reportparts_vectors as vec   # RG7: the vectors drawn - three in a row, 3 x 2
                 (vec.sensors if s == "sensors" else vec.navigation)(p, rid, r, L, many=not want)
         if single and not said:
-            for line in r["thresholdsWords"]:
+            for line in words:
                 p.say("*%s*" % line)
         if not want or want == "table":
             _table(p, r, L, f, heading=not want, recorded=bool(o.get("recorded")))

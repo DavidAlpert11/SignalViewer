@@ -98,6 +98,9 @@ W: Dict[str, Dict[str, Any]] = {
                     "`[[profile {id}]]` (or choose the kind of its object on the map) to judge against them: {list}.",
         "pf_none": "**Profile: none** - nothing in the names says what the vehicle is. Write `[[profile KIND]]` - aircraft, uav, "
                    "drone, missile, ship or vehicle - to judge against its limits.",
+        # a delivered file (Part.final) says what judged it, with no editing hint
+        "pf_guess_final": "**Profile (suggested): {kind}** - the names look like one. It was not chosen: its limits ran as observations only: {list}.",
+        "pf_none_final": "**Profile: none** - nothing in the names says what the vehicle is; no vehicle's limits judged it.",
         "pf_not": "Not asked of this kind: {list}.", "pf_missing": "Asked, not in the recording: {list}.",
         "pf_generic": "**Profile: generic** - no limits of a kind; only the checks file and the app's own observations.",
         "how_pf": "the profile {kind} v{v}", "how_pf_guess": "the profile {kind} v{v} (suggested - observations)",
@@ -190,6 +193,8 @@ W: Dict[str, Dict[str, Any]] = {
                     "(או בחרו את סוג האובייקט שלו במפה) כדי לשפוט מולם: {list}.",
         "pf_none": "**פרופיל: אין** - שום דבר בשמות לא אומר מה הכלי. כתבו `[[profile KIND]]` - aircraft, uav, drone, missile, "
                    "ship או vehicle - כדי לשפוט מול הגבולות שלו.",
+        "pf_guess_final": "**פרופיל (הצעה): {kind}** - השמות נראים כך. הוא לא נבחר: הגבולות שלו רצו כתצפיות בלבד: {list}.",
+        "pf_none_final": "**פרופיל: אין** - שום דבר בשמות לא אומר מה הכלי; גבולות של שום כלי לא שפטו אותו.",
         "pf_not": "לא נדרש מסוג כזה: {list}.", "pf_missing": "נדרש, לא בהקלטה: {list}.",
         "pf_generic": "**פרופיל: כללי** - בלי גבולות של סוג; רק קובץ הבדיקות והתצפיות של האפליקציה.",
         "how_pf": "הפרופיל {kind} v{v}", "how_pf_guess": "הפרופיל {kind} v{v} (הצעה - תצפיות)",
@@ -616,7 +621,7 @@ def profile(p: Part, rids: List[str], arg: str, o: Dict):
     j = judged(p, rids)
     pick = j["pick"]
     if not pick:
-        p.say(w["pf_none"])
+        p.say(w["pf_none_final" if p.final else "pf_none"])
         return
     pr = pick["profile"]
     if not pr["checks"]:
@@ -628,7 +633,7 @@ def profile(p: Part, rids: List[str], arg: str, o: Dict):
     crit, _ = profiles.criteria(pr, names, p.lang)
     words = profiles.WORDS.get(p.lang, profiles.WORDS["en"])
     said = sorted({c["name"].split(" · ")[0] for c in crit}) or [words["role"][r] for r, _, _ in pr["checks"]]
-    p.say(w["pf_chosen" if pick["chosen"] else "pf_guess"].format(kind=_kind(p, pick), id=pr["kind"], list="; ".join(said).replace("m/s/s", "m/s²")))
+    p.say(w["pf_chosen" if pick["chosen"] else "pf_guess_final" if p.final else "pf_guess"].format(kind=_kind(p, pick), id=pr["kind"], list="; ".join(said).replace("m/s/s", "m/s²")))
     if pr["notAsked"]:
         p.say("*%s*" % w["pf_not"].format(list=", ".join(words["role"][r] for r in pr["notAsked"])))
     miss = sorted({r for rid in rids for r in j["missing"].get(rid, [])})
