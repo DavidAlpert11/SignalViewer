@@ -556,10 +556,6 @@ def _example_signal(rel: str, name: str):
     return src.signal(f"{r._id}/{name}"), (lambda n: src.signal(f"{r._id}/{n}"))
 
 
-@pytest.mark.xfail(strict=True, reason="T2-W1: an oscillation of B that lasts most of the run is read as B's noise: two "
-                   "runs with white noise 0.01, B + 0.5 sin(2 pi 3 t) from 5 s of 60 (50 x the noise) -> 'the same', "
-                   "measured, threshold 2.1 (also noise free: B + 1.0 sin from 10 s -> the same, threshold 4.1; on two "
-                   "rates 100 / 30 Hz from 45 s of 60). The pair's noise is read from A - B, which is the oscillation.")
 def test_an_oscillation_that_lasts_most_of_the_run_is_found():
     rng = np.random.default_rng(0)
     f = np.sin(T / 3) + 0.3 * np.sin(2.1 * T)

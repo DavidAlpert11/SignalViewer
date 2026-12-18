@@ -842,3 +842,29 @@ def test_a_lasting_offset_below_the_noise_is_found_and_a_short_one_or_none_is_no
     a, b = np.round(temp + rng.normal(0, 0.1, len(t))), np.round(temp + 0.3 + rng.normal(0, 0.1, len(t)))
     r = dv.divergence([("a", (t, a), (t, b))], 0, 120, cols=0)
     assert len(r["ranked"]) + len(r["same"]) == 1
+
+
+def test_an_oscillation_in_one_run_that_lasts_most_of_the_run_is_found():
+    """N-W1: the pair's noise was read from A - B, which is the oscillation: 50 x the noise from 5 s of 60 was 'the
+    same'. The usual noise is read on the quietest windows too (a twentieth of the run), and the local noise never rises
+    beyond what BOTH runs' own scatter explains there - a scatter in one run only is a difference."""
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    f = np.sin(t / 3) + 0.3 * np.sin(2.1 * t)
+    osc = np.sin(2 * np.pi * 3 * t)
+    for seed in range(4):
+        rng = np.random.default_rng(seed)
+        a, b = f + rng.normal(0, 0.01, len(t)), f + rng.normal(0, 0.01, len(t))
+        x = dv.divergence([("x", (t, a), (t, b + 0.5 * osc * (t >= 5)))], 0, 60, cols=0)["ranked"][0]
+        assert abs(x["t"] - 5) <= max(x["tUncertainty"], 0.1), seed
+    x = dv.divergence([("x", (t, np.round(f, 6)), (t, np.round(f + osc * (t >= 10), 6)))], 0, 60, cols=0)["ranked"][0]
+    assert abs(x["t"] - 10) <= max(x["tUncertainty"], 0.02)
+    for seed in range(4):                                       # down to about 7 x the noise of A - B (0.1 on 0.014)
+        rng = np.random.default_rng(seed)
+        a, b = f + rng.normal(0, 0.01, len(t)), f + rng.normal(0, 0.01, len(t))
+        x = dv.divergence([("x", (t, a), (t, b + 0.1 * osc * (t >= 5)))], 0, 60, cols=0)["ranked"][0]
+        assert abs(x["t"] - 5) <= max(x["tUncertainty"], 0.1), seed
+    t30 = np.round(np.arange(0, 60, 1 / 30), 9)
+    g = np.sin(t30 / 3) + 0.3 * np.sin(2.1 * t30)
+    x = dv.divergence([("x", (t, np.round(f, 6)), (t30, np.round(g + np.sin(2 * np.pi * 3 * t30) * (t30 >= 45), 6)))],
+                      0, 60, cols=0)["ranked"][0]
+    assert abs(x["t"] - 45) <= max(x["tUncertainty"], 0.1) + 1e-9

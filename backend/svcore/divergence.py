@@ -283,6 +283,7 @@ REVERSAL_CHANGES = 20        # ... read only on a signal with more changes than 
 SPIKE = 2.0            # measured: a raw |A - B| above SPIKE x the threshold for `persist` samples parts too (short events)
 LEVEL_WINDOWS = 200    # measured: the running median's window - at most 1/200 of the overlap, unless the noise is slower
 CORR_TIMES = 10        # ... and at least this many of the difference's noise correlation times
+QUIET_QUANTILE = 5     # measured: the noise is also read on the quietest twentieth of the windows (`measured_noise`)
 NOISE_QUANTILE = 20    # measured: the noise is the 20th percentile of the windows' robust scales (a parted stretch does
                        # not inflate it)
 
@@ -304,6 +305,20 @@ def _corr_time(e: np.ndarray) -> int:
         return 1
     below = np.flatnonzero(ac / ac[0] < 0.5)
     return int(below[0]) if len(below) else size
+
+
+def _quiet_tau(x: np.ndarray, sc: np.ndarray, w: int, tau: int) -> int:
+    """The noise's correlation time read on the quiet windows (scatter at most twice their 5th percentile) when they
+    are not all of them: a difference that lasts - an oscillation in one run - is no noise, and its period read as the
+    noise's correlation time made every window's chance look large (the limits it sets grew with it). Never above
+    the time read on the whole."""
+    pos = sc[np.isfinite(sc) & (sc > 0)]
+    if len(pos) < 2:
+        return tau
+    quiet = np.flatnonzero(sc <= 2.0 * float(np.percentile(pos, QUIET_QUANTILE)))
+    if len(quiet) >= len(sc) or len(quiet) < 2:
+        return tau
+    return min(tau, _corr_time(np.concatenate([x[j * w:(j + 1) * w] for j in quiet])))
 
 
 def _filled(d: np.ndarray) -> np.ndarray:
@@ -371,24 +386,41 @@ def window_scatters(x: np.ndarray, w: int, rms: bool = False) -> np.ndarray:
     return _scale(blk, rms)
 
 
-def measured_noise(x: np.ndarray, sc: np.ndarray, w: int) -> float:
+def measured_noise(x: np.ndarray, sc: np.ndarray, w: int, r: float = 0.0,
+                   moving: Optional[np.ndarray] = None) -> float:
     """The noise of A - B itself (so noise correlated in time counts - a sensor's low-passed noise, an ADC's steps):
     the robust scale (1.4826 x the median absolute deviation) of d about its level (`x`: d less its level) in each
     window of `w` samples (`sc`: `window_scatters`), the
     NOISE_QUANTILE-th percentile of them - of the windows where it is not 0 (where both runs rest on one value - d
     constant, or an ADC's code flickering now and then - half a window or more of d is one value and its MAD is 0: it
-    tells nothing of the noise, and a mostly-flat signal is read on where it lives)."""
+    tells nothing of the noise, and a mostly-flat signal is read on where it lives). And read where the runs are
+    together even when that is a small part of the run (an oscillation from 5 s of 60 is no noise of 90 % of the
+    windows): the 5th percentile counts too, each quantile brought to the windows' typical scatter by its own bias (a
+    window's scale has a relative standard error `r`: the q-th percentile lies z_q r below the middle), the lower of the
+    two read at the NOISE_QUANTILE again - one value when the noise is the same throughout."""
     if len(x) < w or w < 2:
         x = x[np.isfinite(x)]
         return float(1.4826 * _median(np.abs(x - _median(x)))) if len(x) else 0.0
-    sc = sc[sc > 0]                                            # (a window with no data in one run: NaN, left out too)
-    return float(np.percentile(sc, NOISE_QUANTILE)) if len(sc) else 0.0
+    # (a window with no data in one run: NaN, left out too). `moving`: the windows where A moves - there a scatter of
+    # exactly 0 is a reading too: the runs carried the very same values while they moved (no noise of A - B)
+    sc = sc[(sc > 0) | ((sc == 0) & moving[:len(sc)])] if moving is not None else sc[sc > 0]
+    if not len(sc):
+        return 0.0
+    return _quiet(sc, r)
+
+
+def _quiet(sc: np.ndarray, r: float) -> float:
+    """The usual of windows' scatters (`measured_noise`): their NOISE_QUANTILE-th percentile, or the QUIET_QUANTILE-th
+    brought to it by its bias (z_q r) when that is lower."""
+    q20, q5 = (float(v) for v in np.percentile(sc, [NOISE_QUANTILE, QUIET_QUANTILE]))
+    return min(q20, q5 * (1.0 - 0.84 * r) / (1.0 - 1.645 * r)) if r > 0 else q20
 
 
 LOCAL_WINDOWS = 5      # measured: the local noise is the median of this many neighbouring windows' scatters
 
 
-def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float, rms: bool = False) -> np.ndarray:
+def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float, rms: bool = False,
+                cap: Optional[np.ndarray] = None) -> np.ndarray:
     """The noise of A - B in each window of `w` samples (a measured pair; the last window takes the rest - sample i is
     in window min(i // w, windows - 1), `_per_sample`): the robust scatter (1.4826 x MAD) of d about its level (`x`: d less its level;
     `sc`: its whole windows' `window_scatters`) in each window, the median of LOCAL_WINDOWS neighbouring windows, never
@@ -406,7 +438,30 @@ def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float, rms: bool =
         h = LOCAL_WINDOWS // 2
         ext = np.r_[np.full(h, sc[0]), sc, np.full(h, sc[-1])]
         sc = _rows_median(np.lib.stride_tricks.sliding_window_view(ext, LOCAL_WINDOWS))
+    if cap is not None:                                        # never beyond what BOTH runs' own scatter explains there
+        sc = np.minimum(sc, cap[:len(sc)] if len(cap) >= len(sc) else np.r_[cap, np.full(len(sc) - len(cap), cap[-1])])
     return np.maximum(sc, usual)
+
+
+def both_grow(va: np.ndarray, vb: np.ndarray, w: int, usual: float, r: float) -> np.ndarray:
+    """How far the local noise of A - B may rise above its usual, per window of `w`: as far as BOTH runs' own scatter
+    (each about its own running median) rose above its own usual there - noise that grows with the signal, or in a
+    noisier phase, grows in both. A scatter that rises in ONE run only (an oscillation, a vibration, one sensor
+    noisier) is a difference between them, never noise of the pair: it is left above the threshold for the rules to
+    see (a B that rings at 50 x the noise from 5 s was 'the same' - the local noise was the ringing itself). With the
+    local noise's own chance (3 standard errors of a median of LOCAL_WINDOWS windows: 1.25 r / sqrt 5) and the typical
+    window above the quiet one."""
+    gs = []
+    for v in (va, vb):
+        s = window_scatters(_filled(v) - running_median(v, w), w)
+        pos = s[s > 0]
+        low = _quiet(pos, r) if len(pos) else 0.0               # read as the pair's usual is
+        gs.append(s / low if low > 0 else np.full(len(s), np.inf))
+    g = np.fmin(gs[0], gs[1])
+    if len(g) >= LOCAL_WINDOWS:
+        h = LOCAL_WINDOWS // 2
+        g = _rows_median(np.lib.stride_tricks.sliding_window_view(np.r_[np.full(h, g[0]), g, np.full(h, g[-1])], LOCAL_WINDOWS))
+    return usual * np.maximum(g, 1.0) * (1.0 + 3.0 * 1.25 * r / np.sqrt(LOCAL_WINDOWS)) / (1.0 - 0.84 * r)
 
 
 def _per_sample(v: np.ndarray, n: int, w: int) -> np.ndarray:
@@ -495,8 +550,9 @@ def spread(d: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int, tau: int, leve
     # vibration in one run, one sensor noisier. Noise growing alike (a phase, or with the signal) leaves none.
     gap = np.abs(ha - hb)
     one = np.where(gap > 3.0 * 2.0 * r * np.hypot(ha, hb), gap, 0.0)
-    base_h = _low(ha) + _low(hb)
-    one = one * (float(np.clip(_low(hd) / base_h, 0.5, 2.0)) if base_h > 0 else 1.0)   # in d's fast units
+    # (gap is in d's own units already: what both runs carry alike - the signal's shape about a running median, a noise
+    # growing in both - cancels in it; scaling it by the calm windows' ratio of d's to the runs' scatter shrank a
+    # vibration in one run by up to half whenever the shape dominated the runs' own scatter)
     ok = hd > 0
     ratio = float(np.percentile(s2[ok] / hd[ok], 5)) if ok.any() else 1.0     # the calm windows' (as `usual`)
     explained = ratio * np.maximum(hd - one, 0.0)
@@ -610,14 +666,18 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
         x = e - (level if e is d else running_median(e, w))
         few = _few_values(d)
         sc = window_scatters(x, w, few)
-        usual = max(measured_noise(x, sc, w), wd)
+        nw = len(sc)
+        moving = np.ptp(va[:nw * w].reshape(nw, w), axis=1) > 0 if nw else np.zeros(0, dtype=bool)
+        tau = _quiet_tau(x, sc, w, tau)
+        r = min(1.0 / np.sqrt(2.0 * w / (1.0 + 1.44 * tau)), 0.3)   # a window scale's relative standard error
+        usual = max(measured_noise(x, sc, w, r, moving), wd)
         # the level rule, on two rates, reads A - B where the slow run has samples (one rule for every rule on two
         # grids: a curve a slow run's samples cannot follow leaves its interpolation in d, a slow wave the median keeps)
         if _related(va, vb) < UNRELATED:
             out["unrelated"] = True
         src = d if timed is None else timed()
         out.update(regime="measured", noise=usual, level=lb if timed is None else level_blocks(src, w), window=w,
-                   local=local_noise(x, sc, w, usual, few), means=mean_scales(src, w, usual),
+                   local=local_noise(x, sc, w, usual, few, both_grow(va, vb, w, usual, r)), means=mean_scales(src, w, usual),
                    spread=spread(d, va, vb, w, tau, level))
     return out
 
