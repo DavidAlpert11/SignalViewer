@@ -114,8 +114,11 @@ def test_nodata_and_ends():
     s = np.sin(T)
     nan = np.where(T >= 15, np.nan, s)
     r = _parted({**_base(), "s": (T, s)}, {**_base(), "s": (T, nan)})
-    nd = _kinds(r, "nodata")
-    assert nd and nd[0]["run"] == "B" and nd[0]["cause"] == "nan" and nd[0]["t"] == pytest.approx(15.0, abs=0.02)
+    nd = _kinds(r, "nodata")       # B's numbers stop at 15 s (NaN to the end): its last number
+    assert nd and nd[0]["run"] == "B" and nd[0]["cause"] == "nosamples" and nd[0]["t"] == pytest.approx(15.0, abs=0.02)
+    mid = np.where((T >= 15) & (T < 20), np.nan, s)                   # a stretch of NaN it comes back from: a hole
+    nd = _kinds(_parted({**_base(), "s": (T, s)}, {**_base(), "s": (T, mid)}), "nodata")
+    assert nd and nd[0]["run"] == "B" and nd[0]["cause"] == "gap" and nd[0]["t0"] == pytest.approx(15.0, abs=0.02)
     k = T < 20
     r = _parted({**_base(), "s": (T, s)}, {"calm.x": (T, np.sin(T / 3)), "calm.y": (T, np.cos(T / 5)), "s": (T[k], s[k])})
     nd = _kinds(r, "nodata")

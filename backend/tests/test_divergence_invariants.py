@@ -604,11 +604,8 @@ def test_bursts_of_samples_against_a_regular_grid_do_not_part():
     assert not ask({"x": (T, np.round(f, 6))}, {"x": (tb, np.round(fb, 6))})["ranked"]
 
 
-@pytest.mark.xfail(strict=True, reason="T2-W5: a signal written in frames of rows with another signal's rows between "
-                   "(an interleaved multi-rate CSV, link_run1.csv) whose frames fall on other rows in B is told 'not a "
-                   "number in B from here, while A has them' at 0 s - B has numbers to the end (also link_run1.csv "
-                   "against itself moved 12.345 s, --align aligned: 'tx_byte: not a number in B from here').")
 def test_interleaved_rows_are_not_told_as_no_data():
+    """N-W4: a signal's rows with another signal's rows between (NaN there) is no hole - B has numbers to its end."""
     t = np.round(np.arange(0, 20, 0.001), 9)
     k = np.arange(len(t))
     y = np.round(np.sin(t), 6)
@@ -616,14 +613,16 @@ def test_interleaved_rows_are_not_told_as_no_data():
     assert not [e for e in res["story"] if e["kind"] == "nodata"]
 
 
-@pytest.mark.xfail(strict=True, reason="T2-M1: a hole both runs have at the same place is told as A's alone: 'no "
-                   "samples in A from 29.99 to 35.01 s' (pump_run_07 / 08 both lack 300 - 302 s; link_run1.csv against "
-                   "its own export: 'rx_byte: no samples in A 11 times').")
 def test_a_hole_both_runs_have_is_not_told_as_one_runs():
+    """N-W5: a hole both runs have at the same moment is nobody's; one run's hole is told, never as where to look."""
     keep = (T < 30) | (T > 35)
     y = np.round(np.sin(T / 3), 6)
     res = ask({"x": (T[keep], y[keep])}, {"x": (T[keep], y[keep])})
     assert not [e for e in res["story"] if e["kind"] == "nodata" and e.get("run") in ("A", "B")]
+    res = ask({"x": (T, y), "z": (T, y + 0.5 * (T > 50))}, {"x": (T[keep], y[keep]), "z": (T, y)})
+    hole = [e for e in res["story"] if e["kind"] == "nodata"]
+    assert len(hole) == 1 and hole[0]["run"] == "B" and hole[0]["cause"] == "gap"
+    assert not res["lookFirst"].get("event") or res["lookFirst"]["event"]["kind"] != "nodata"
 
 
 @pytest.mark.xfail(strict=True, reason="T2-W6: two noisy runs that carried the same samples for a while (a copied "

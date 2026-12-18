@@ -37,9 +37,10 @@ Every line: {t (s, B's time), kind, signals: [names], brief: bool, ...}; `run` "
               scheduledBy {name, levels: [{from, to, at}]} (the one parted signal on whose crossing of one level each
               switch comes in both runs); level signals switching alike together are one line
     runaway   |A - B| keeps doubling at a steady pace (an exponential, not a ramp): doubling (s), factor, run
-    nodata    a signal's samples stop ("nosamples") or turn not-a-number ("nan") in one run only: run, cause; or one run
-              has a hole in its samples inside the range (cause "gap", from the item's `gaps` - svcore/divergence.py
-              `gaps`): t0, t1 (the hole; with count > 1 holes, the longest), count
+    nodata    a signal's numbers stop ("nosamples") in one run only while the other has numbers after: run, cause; or one
+              run has a hole in its numbers inside the range where the other has samples - a hole both have is no line
+              (cause "gap", from the item's `gaps` - svcore/divergence.py `gaps`): t0, t1 (the hole; with count > 1
+              holes, the longest), count
     ends      one run ends early: run, by (s), end, otherEnd
     singular  an EXPLANATION: the middle angle of an Euler triple (roll, pitch, yaw by name) within vectors.LOCK_DEG of
               +-90 in one run only: run, value (deg), margin, triple {roll, pitch, yaw}, artefacts [{t, kind,
@@ -288,13 +289,18 @@ def _singular(g: Dict[str, Tuple[str, Optional[str]]], by: Dict[str, Tuple[Serie
             "triple": {"roll": names[0], "pitch": names[1], "yaw": names[2]}}
 
 
-def _gaps(x: Dict, r0: float, r1: float) -> List[Dict]:
+def _gaps(x: Dict, r0: float, r1: float, pair: Optional[Tuple[Series, Series]] = None) -> List[Dict]:
     """A judged item's holes (`gaps`, svcore/divergence.py: where one run had no samples for far longer than usual -
-    no data, never compared) that begin inside [r0, r1): one nodata line a run - the hole, or with many the count and
-    the longest - at the first one's start."""
+    no data, never compared) that begin inside [r0, r1) and where the OTHER run has samples (a hole both runs have at
+    that moment is nobody's: no line): one nodata line a run - the hole, or with many the count and the longest - at
+    the first one's start."""
     out = []
     for run in ("A", "B"):
         hs = [g for g in x.get("gaps") or [] if g["run"] == run and r0 <= g["t0"] < r1]
+        if pair is not None:
+            to, yo = pair[1] if run == "A" else pair[0]
+            tf = to[np.isfinite(yo)]
+            hs = [g for g in hs if int(np.searchsorted(tf, g["t1"], "left") - np.searchsorted(tf, g["t0"], "right")) >= 2]
         if hs:
             big = max(hs, key=lambda g: g["t1"] - g["t0"])
             out.append({"t": float(hs[0]["t0"]), "kind": "nodata", "signals": [x["name"]], "run": run, "cause": "gap",
@@ -302,24 +308,19 @@ def _gaps(x: Dict, r0: float, r1: float) -> List[Dict]:
     return out
 
 
-def _nodata(name: str, a: Series, b: Series, r0: float, r1: float, persist: int, period: float) -> List[Dict]:
-    """A signal's values turn not-a-number ("nan") or its samples stop ("nosamples") in one run only - told only while
-    the OTHER run still has data (a number at or after that moment): where both have stopped, nothing is one run's
-    (a run that ended is the `ends` line, once; an export pads a slow signal with NaN up to the common end)."""
+def _nodata(name: str, a: Series, b: Series, r0: float, r1: float, period: float) -> List[Dict]:
+    """A signal's numbers stop ("nosamples") in one run only - told only while the OTHER run still has numbers after
+    that moment: where both have stopped, nothing is one run's (a run that ended is the `ends` line, once; an export
+    pads a slow signal with NaN up to the common end). A stretch of not-a-number inside the run is a hole in its
+    numbers - the analysis's own `gaps` (`_gaps`), read on its numbers' times: rows of another signal between a
+    signal's own (an interleaved CSV) are no hole."""
     out = []
     last = {}
     for run, (t, y) in (("A", a), ("B", b)):
         ok = np.flatnonzero(np.isfinite(y))
         last[run] = float(t[ok[-1]]) if len(ok) else -np.inf          # its last number
-    for run, (t, y), (to, yo) in (("A", a, b), ("B", b, a)):
+    for run, (t, y) in (("A", a), ("B", b)):
         o = "B" if run == "A" else "A"
-        m = _in(t, r0, r1)
-        tt, yy = t[m], y[m]
-        bad = ~np.isfinite(yy)
-        i = first_run(bad, 0, len(yy), persist) if bad.any() else None     # IV perf: no gap, nothing to look for
-        if i is not None and float(tt[i]) <= last[o] and _at(to, yo, float(tt[i])) is not None:
-            out.append({"t": float(tt[i]), "kind": "nodata", "signals": [name], "run": run, "cause": "nan"})
-            continue
         if len(t) and last[o] - last[run] > ENDS_PERIODS * period and r0 <= last[run] < r1:
             out.append({"t": last[run], "kind": "nodata", "signals": [name], "run": run, "cause": "nosamples"})
     return out
@@ -633,9 +634,9 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
             if ev:
                 events.append(ev)
     nd: Dict[Tuple[str, str, float], Dict] = {}
-    holes = [ev for key in ("ranked", "same", "already") for x in res[key] for ev in _gaps(x, r0, r1)]
+    holes = [ev for key in ("ranked", "same", "already") for x in res[key] for ev in _gaps(x, r0, r1, by.get(x["name"]))]
     for name, (sa, sb) in by.items():
-        for ev in _nodata(name, sa, sb, r0, r1, persist, period) + [e for e in holes if e["signals"] == [name]]:
+        for ev in _nodata(name, sa, sb, r0, r1, period) + [e for e in holes if e["signals"] == [name]]:
             key = (ev["run"], ev["cause"], float(round(ev["t"] / max(period, 1e-9))))
             if key in nd:
                 nd[key]["signals"].append(name)
@@ -1137,11 +1138,12 @@ def _link(story: List[Dict], ranked: List[Dict], chain: Dict) -> None:
 def look_first(story: List[Dict], reference: str = "A") -> Dict:
     """Where to look first: the first parting, and the first thing the other run did that the reference never did
     (the first event of the other run that is not a parting, nor a switch the reference also makes, nor the
-    cascade)."""
+    cascade, nor a hole in its data it comes back from - only a signal whose numbers stop is "lost its data")."""
     other = "B" if reference == "A" else "A"
     first = next((e for e in story if e.get("first")), None)
     ev = next((e for e in story if e is not first and e["kind"] not in ("parted", "cascade") and e.get("run") == other
-               and not (e["kind"] == "state" and e.get("otherSwitch") is not None)), None)
+               and not (e["kind"] == "state" and e.get("otherSwitch") is not None)
+               and not (e["kind"] == "nodata" and e.get("cause") != "nosamples")), None)
 
     def short(e: Optional[Dict]) -> Optional[Dict]:
         return None if e is None else {k: v for k, v in e.items() if k in ("t", "kind", "signals", "run", "tUncertainty")}
