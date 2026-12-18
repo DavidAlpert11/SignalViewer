@@ -1442,8 +1442,10 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
             # ramp, a drift, a runaway growing for seconds) has no moment a mean could place: the level's, with the
             # climb as its uncertainty
             low = np.flatnonzero(mc["ratio"][:j + 1] <= 0.1)
-            climb = float(u[j] - u[low[-1]]) if len(low) else float(u[j] - u[0])
-            if climb > 2 * mc["L"] * p["step"]:
+            # - and a change FROM somewhere: the mean was within a tenth of its limit before it (a pair whose mean is
+            # off from the first sample has no moment of change; 1/f noise wanders there, beyond what the differences
+            # of neighbouring means - the scale's noise - say: a false parting at 0.8 s of 600)
+            if not len(low) or float(u[j] - u[low[-1]]) > 2 * mc["L"] * p["step"]:
                 continue
             # the change point's likelihood reads samples as independent: correlated noise (rho^2 L > 1 - a coloured
             # noise's means scatter more than independent samples' would) widens it by that factor

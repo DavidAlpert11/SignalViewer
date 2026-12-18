@@ -908,3 +908,20 @@ def test_a_difference_of_one_or_two_samples_is_no_parting_but_is_returned():
     rng = np.random.default_rng(0)
     a, b = f + rng.normal(0, 0.01, len(t)), f + rng.normal(0, 0.01, len(t))
     assert "short" not in dv.divergence([("x", (t, a), (t, b))], 0, 60, cols=0)["same"][0]
+
+
+def test_a_mean_off_from_the_first_sample_is_no_change_of_level():
+    """The mean rule is for a CHANGE of level: pink (1/f) noise in both runs whose 3 s mean happens to sit off from the
+    first sample 'parted at 0.82 s' (the tester's second pass, 600 s; its seed) - the mean must have been near 0 before."""
+    t = np.round(np.arange(0, 600, 0.01), 9)
+    n = len(t)
+    g = np.random.default_rng(104)
+
+    def pink():
+        f = np.fft.rfftfreq(n)
+        f[0] = f[1]
+        y = np.fft.irfft(np.fft.rfft(g.normal(0, 1, n)) / np.sqrt(f), n)
+        return 0.02 * y / np.std(y)
+    base = np.sin(t / 9) + 0.3 * np.sin(t / 1.7)
+    a, b = base + pink(), base + pink()
+    assert not dv.divergence([("x", (t, a), (t, b))], 0, 600, cols=0)["ranked"]
