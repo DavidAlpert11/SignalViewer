@@ -494,3 +494,14 @@ def test_the_report_names_the_runs_by_their_tags_not_by_role():
     assert "(B is the reference;" in swapped and "**Where pump_kt050.csv (B) and pump_kt055.csv (A) parted**" in swapped
     assert "| Constant | B | A |" in swapped and "B below A" in swapped
     assert "(A is the reference;" in plain and "A below B" in plain
+
+
+def test_the_shifts_sentences_agree_in_number():
+    from app.reportparts_investigate import shift_row, shift_sentence
+    base = {"t": 0, "kind": "shift", "later": 0.37, "uncertainty": 0, "signals": ["x"], "groups": [{"signals": ["x"], "shifted": True}]}
+    assert "(1 signal agrees)" in shift_sentence(base) and "(סיגנל אחד מסכים)" in shift_sentence(base, "he")
+    part = {**base, "groups": [{"signals": ["x"], "shifted": True}, {"signals": ["y"], "shifted": False}]}
+    assert "the other signal not shifted" in shift_sentence(part) and "הסיגנל האחר אינו מוזז" in shift_sentence(part, "he")
+    assert "זהה ב-B" in shift_sentence(part, "he") and "מאוחר ב-" in shift_row(part, "he")
+    some = {**base, "signals": ["x", "z"], "explains": "some", "partedWith": 1, "partedWithout": 4, "first": {"name": "y", "t": 2}}
+    assert "1 of 4 signals still parts" in shift_sentence(some) and "סיגנל אחד מתוך" in shift_sentence(some, "he")

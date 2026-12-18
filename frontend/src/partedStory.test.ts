@@ -181,3 +181,16 @@ describe("the account names the runs by the recordings' own letters (finding 21)
     expect(plain(line)).toBe("motor.torque steps to 1 in A, where B steps to 1.1 - the first parting");
   });
 });
+
+describe("the shift's sentences agree in number (Hebrew), as the report's do", () => {
+  const sh = new Story(fill(he as Record<string, string>), "he", "A");
+  const base = { t: 0, kind: "shift", later: 0.37, uncertainty: 0, signals: ["x"], groups: [{ signals: ["x"], shifted: true }] } as unknown as PartedEvent;
+  it("one signal agrees; one not shifted; one still parts", () => {
+    expect(plain(sh.line(base))).toContain("(סיגנל אחד מסכים)");
+    const part = { ...base, groups: [{ signals: ["x"], shifted: true }, { signals: ["y"], shifted: false }] } as unknown as PartedEvent;
+    expect(plain(sh.line(part))).toContain("x: זהה ב-B");
+    expect(plain(sh.line(part))).toContain("הסיגנל האחר אינו מוזז");
+    const some = { ...base, signals: ["x", "z"], explains: "some", partedWith: 1, partedWithout: 4, first: { name: "y", t: 2 } } as unknown as PartedEvent;
+    expect(plain(sh.line(some))).toContain("סיגנל אחד מתוך 4 עדיין נפרד");
+  });
+});

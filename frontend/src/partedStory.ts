@@ -144,14 +144,16 @@ export class Story {
     const s = iso(shiftNumber(later, Number(e.uncertainty)));
     const groups = (e.groups as { signals: string[]; shifted: boolean }[] | undefined) ?? [];
     const rest = groups.filter((g) => !g.shifted).flatMap((g) => g.signals);
+    const one = (e.signals ?? []).length === 1;           // a verb agrees with one signal or several
     let text = rest.length
-      ? this.tr("stShiftPart", { names: this.names(e.signals ?? []), late, early, s, rest: this.n(rest.length, 6) })
-      : this.tr("stShift", { late, early, s, n: this.n((e.signals ?? []).length, 6) });
+      ? this.tr(one ? "stShiftPartOne" : "stShiftPart", { names: this.names(e.signals ?? []), late, early, s,
+        rest: this.tr(rest.length === 1 ? "stShiftRestOne" : "stShiftRest", { n: this.n(rest.length, 6) }) })
+      : this.tr(one ? "stShiftOne" : "stShift", { late, early, s, n: this.n((e.signals ?? []).length, 6) });
     const first = e.first as { name: string; t: number; tUncertainty?: number } | undefined;
     const checked = typeof e.checked === "number" ? e.checked : undefined;
     if (e.explains === "all") text += this.tr("stShiftAll");
     else if (e.explains === "some" && first)
-      text += this.tr("stShiftSome", { k: this.n(e.partedWith, 6), m: this.n(Math.min(Number(e.partedWithout), checked ?? Infinity), 6),
+      text += this.tr(Number(e.partedWith) === 1 ? "stShiftSomeOne" : "stShiftSome", { k: this.n(e.partedWith, 6), m: this.n(Math.min(Number(e.partedWithout), checked ?? Infinity), 6),
         name: bare(first.name), at: this.when(first.t, first.tUncertainty) });
     if (checked && (e.explains === "all" || e.explains === "some")) text += this.tr("stShiftChecked", { n: this.n(checked, 6) });
     const d = e.drift as { start: number; end: number; t0: number; t1: number } | undefined;
@@ -165,7 +167,7 @@ export class Story {
     const later = Number(e.later), late = later >= 0 ? "B" : "A", early = later >= 0 ? "A" : "B";
     const s = iso(shiftNumber(later, Number(e.uncertainty)));
     const rest = ((e.groups as { signals: string[]; shifted: boolean }[] | undefined) ?? []).some((g) => !g.shifted);
-    let text = rest ? this.tr("stShiftRowPart", { names: this.names(e.signals ?? []), s, late }) : this.tr("stShiftRow", { late, early, s });
+    let text = rest ? this.tr((e.signals ?? []).length === 1 ? "stShiftRowPartOne" : "stShiftRowPart", { names: this.names(e.signals ?? []), s, late }) : this.tr("stShiftRow", { late, early, s });
     const d = e.drift as { start: number; end: number } | undefined;
     if (d) text += this.tr("stShiftRowDrift", { a: iso(shiftNumber(d.start, 0)), b: iso(shiftNumber(d.end, 0)) });
     return text;
