@@ -120,7 +120,7 @@ export const he: typeof en = {
   rpReadyCompare: "השוואת הקבצים", rpReadyCompareHint: "הסיגנלים השונים ביותר, האזור המרכזי של השינוי, מצבים ופרמטרים שונים",
   rpTitleAuto: "דוח ניסוי", rpTitleCompare: "השוואת הקבצים",
   rpIntro: "כתבו כאן מה נבדק ולמה.",
-  rpHScenario: "התרחיש", rpHMoments: "רגעים מיוחדים", rpHTracking: "פקודה מול ביצוע", rpHNav: "ניווט", rpHCompare: "ההבדלים בין הקבצים",
+  rpHScenario: "התרחיש", rpHMoments: "רגעים מיוחדים", rpHTracking: "פקודה מול ביצוע", rpHNav: "ניווט", rpHParted: "היכן שתי הריצות נפרדו", rpHCompare: "ההבדלים בין הקבצים",
   rpHNotes: "הערות", rpHConclusion: "מסקנה",
   rpCatTracking: "פקודה מול ביצוע", rpFoundPairs: "נמצאו {n} זוגות", rpNoPairs: "לא נמצא זוג: זוג הוא פקודה והערך המדוד שלה לפי השם (Des…, …_cmd, …_setpoint, target…).",
   rpTrackAll: "כל הזוגות - טבלה והגרועים בגרף", rpTrackTable: "כל הזוגות - טבלה בלבד", rpTrackTol: "כל הזוגות - תקין / נכשל (סבולת)",

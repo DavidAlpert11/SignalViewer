@@ -9,6 +9,7 @@ import { actions, useApp } from "./store";
 import { getPrefValue, setPref } from "./prefs";
 import { translate, type TKey } from "./i18n";
 import { sweepForReport } from "./reportDoc";
+import { looksLikeRuns } from "./recGroups";
 
 type Lang = "en" | "he";
 interface PartEntry { label: string; insert: string; title?: string }
@@ -167,7 +168,9 @@ export async function readyReports(scan: ReportScan, lang: Lang, choice: Choice 
   // the choice the server reads: the differences' options and the navigation's reference, the open Sweeps tables
   // (RG12: the map's profile and the flights ticked too - they were left out on the way)
   const { reference, base, top, small, sweeps, sweep, profile, flights } = choice;
-  return (await api.reportReady(scan, lang, { reference, base, top, small, sweeps, sweep, profile, flights }, notes)).reports;
+  // two runs of one set-up (the Join question's rule, recGroups.looksLikeRuns): the Comparison report adds where they parted
+  const runs = scan.files.length === 2 && looksLikeRuns(useApp.getState().runs, scan.files.map((f) => f.id));
+  return (await api.reportReady(scan, lang, { reference, base, top, small, sweeps, sweep, profile, flights, runs }, notes)).reports;
 }
 
 // ------------------------------------------------------------------------------------------------ the user's own

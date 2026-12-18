@@ -1,9 +1,11 @@
 // RE2: the ready-made parts' library - made from what the open files have, in both languages (TM0: the ready reports
 // are the server's - backend/tests/test_autoreport.py)
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import "./store";                  // the store first (its modules import each other)
 import type { ReportScan } from "./api";
-import { fileBase, mapProfile, partCategories, readyInsert } from "./reportReady";
+import { fileBase, mapProfile, partCategories, readyInsert, readyReports } from "./reportReady";
+import { api } from "./api";
+import { reset, run } from "./test/fixtures";
 import { mapKinds } from "./mapProfile";
 import type { Tab } from "./store";
 import { rowsToMarkdown, tsvToMarkdown, usedAssets } from "./reportPaste";
@@ -99,4 +101,15 @@ test("TM4: the map's objects choose the profile only when set to a kind other th
   // AF2: the kinds End to end sends - the objects shown on every map, a hidden one left out
   const tabs = [{ plots: [{ objects: [{ kind: "drone" }, { kind: "ship", hidden: true }] }, {}] }, { plots: [{ objects: [{ kind: "drone" }] }] }];
   expect(mapProfile(mapKinds(tabs as unknown as Tab[]))).toBe("drone");
+});
+
+test("the Comparison report is told when the two files look like runs of one set-up (the Join question's rule)", async () => {
+  const spy = vi.spyOn(api, "reportReady").mockResolvedValue({ reports: [] });
+  reset([run("a", ["x", "y"]), run("b", ["x", "y"])]);                        // the same names, the same span: runs
+  await readyReports(SCAN, "en");
+  expect(spy.mock.calls[0][2].runs).toBe(true);
+  reset([run("a", ["x", "y"]), run("b", ["p", "q"])]);                        // nothing in common: parts, not runs
+  await readyReports(SCAN, "en");
+  expect(spy.mock.calls[1][2].runs).toBe(false);
+  spy.mockRestore();
 });

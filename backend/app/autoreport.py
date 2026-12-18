@@ -154,6 +154,8 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         out += ["## " + W["rpHTuning"]] + sweep_lines(sweeps)
     if rid == "compare":
         out += ["## " + W["rpHComparison"], "[[comparison%s]]" % _base_only(base), "## " + W["rpHCompare"], "[[differences%s]]" % base]
+        if n == 2 and choice.get("runs"):              # two runs of one set-up (the page's looksLikeRuns): where they parted
+            out += ["## " + W["rpHParted"], "[[parted | top 10]]"]     # ten rows: the table and its heat map stay a page
     if rid == "runs" or (auto and n >= 3):
         out += ["## " + W["rpHCampaign"], "[[campaign]]"]
     elif auto and n == 2 and not scan.get("tolerances"):   # a model and its test: [[fidelity]] judges the pair

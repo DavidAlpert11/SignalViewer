@@ -120,7 +120,7 @@ export const en = {
   rpReadyCompare: "Comparison of the files", rpReadyCompareHint: "The signals that differ most, the central region of the change, states and parameters that differ",
   rpTitleAuto: "Test report", rpTitleCompare: "Comparison of the files",
   rpIntro: "Write here what was tested and why.",
-  rpHScenario: "The scenario", rpHMoments: "Special moments", rpHTracking: "Commanded vs actual", rpHNav: "Navigation", rpHCompare: "Differences between the files",
+  rpHScenario: "The scenario", rpHMoments: "Special moments", rpHTracking: "Commanded vs actual", rpHNav: "Navigation", rpHParted: "Where the two runs parted", rpHCompare: "Differences between the files",
   rpHNotes: "Notes", rpHConclusion: "Conclusion",
   rpCatTracking: "Commanded vs actual", rpFoundPairs: "{n} pairs found", rpNoPairs: "No pair found: a pair is a command and its measured value by name (Des…, …_cmd, …_setpoint, target…).",
   rpTrackAll: "All pairs - table and the worst plotted", rpTrackTable: "All pairs - table only", rpTrackTol: "All pairs - pass / fail (tolerance)",

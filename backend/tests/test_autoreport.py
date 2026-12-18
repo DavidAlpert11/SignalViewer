@@ -67,6 +67,12 @@ def test_the_automatic_report_is_everything_found():
     assert "[[messages]]" in autoreport.ready_text("auto", streams, "en") and "[[messages]]" not in bare
     assert "[[differences | base mission_gust.csv]]" in autoreport.ready_text("compare", SCAN, "en", {"base": "mission_gust.csv"})
     assert "[[differences | top 10, small 5%]]" in autoreport.ready_text("compare", SCAN, "en", {"top": 10, "small": 5})
+    # follow-up A: two files that look like runs of one set-up (the page's looksLikeRuns) - where they parted, after the rest
+    runs = autoreport.ready_text("compare", SCAN, "en", {"runs": True})
+    assert "## Where the two runs parted\n\n[[parted | top 10]]" in runs and runs.index("[[differences") < runs.index("[[parted")
+    assert "[[parted" not in autoreport.ready_text("compare", SCAN, "en")                      # not runs: unchanged
+    assert "[[parted" not in autoreport.ready_text("compare", dict(SCAN, files=SCAN["files"] * 2), "en", {"runs": True})
+    assert "היכן שתי הריצות נפרדו" in autoreport.ready_text("compare", SCAN, "he", {"runs": True})
     assert "[[navigation | ref nav]]" in autoreport.ready_text("auto", SCAN, "en", {"reference": "nav"})
     assert "[[notes]]" in autoreport.ready_text("auto", ONE, "en", notes=True) and "[[notes]]" not in bare
 
