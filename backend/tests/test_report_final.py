@@ -312,6 +312,7 @@ def test_a_requirement_is_said_in_hebrew_in_a_hebrew_report():
         he = _req_say(S["he"], "Pos: " + v["message"])
         assert he.startswith("Pos: ") and not any(w in he for w in ("settles", "overshoot ", "rise time", "error", "change", "reaches"))
     assert "יותר מ־" in _req_say(S["he"], "Pos: " + req.overshoot(t, y, 1, 10)["message"])
+    assert "(\u206610 → 90%\u2069)" in _req_say(S["he"], "Pos: " + req.rise(t, y, 1, 0.5)["message"])   # not "(90% → 10)" in RTL
     assert _req_say(S["en"], "Pos: x") == "Pos: x" and _req_say(S["he"], "Pos: something new") == "Pos: something new"
 
 
