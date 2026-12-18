@@ -220,8 +220,8 @@ def _shift(src: Source, req: PartedRequest, a_names: Dict[str, str], b_names: Di
 def where_parted(src: Source, req: PartedRequest) -> dict:
     """Where two runs parted - the signals ranked by when A - B left its threshold (candidates, not causes): the answer
     of /api/divergence."""
-    from svcore.divergence import divergence, heat_again
-    from svcore.divergence_story import attitude_angles, story
+    from svcore.divergence import heat_again
+    from svcore.divergence_story import story
     if req.align not in ALIGNS:
         raise RequestError(f"Line up: one of {', '.join(ALIGNS)}.")
     if req.range not in RANGES:
@@ -302,25 +302,22 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
                     if "heat" in x and x["name"] in by:
                         x["heat"] = heat_again(prepared(x["name"], *by[x["name"]]), *by[x["name"]], x["name"], k, floor, (r0, r1, cols))
             out["cols"] = cols
-            CACHE.put(ask, (pickle.dumps(out), cols), "parted")
+            blob = pickle.dumps(out)
+            CACHE.put(ask, (blob, cols), "parted", nbytes=len(blob))
         return out
-    res = divergence(got, r0, r1, span0=span0, event=req.event, k=k, floor=floor, persist=persist, cols=cols,
-                     spark_n=min(max(req.spark, 8), 2000), prepared=prepared)
-    res["range"] = {"t0": r0, "t1": r1}
-    attitude_angles(got, res)                     # IV9: the angle between the two runs' attitudes, ranked as a signal
-    del res["range"]
-    for key in ("ranked", "already", "same"):
-        for x in res[key]:
-            if x.get("pseudo"):
-                x["idA"] = x["idB"] = None
-            else:
-                x["idA"], x["idB"] = f"{a_names[x['name']]}/{x['name']}", f"{b_names[x['name']]}/{x['name']}"
-            if "t" in x:
-                x["tA"] = x["t"] + shift
-    ts = None
-    if res["ranked"] or res["already"]:          # IV10: does one shift in time explain the partings? said, never applied
-        ts = time_shift(src, got, res, shift, a_names, b_names, told_labels, pairs, r0, r1, span0,
-                        dict(k=k, floor=floor, persist=persist))
+    # IV perf: the judged pairs do not depend on which run is the reference - only the story does: kept apart, so
+    # switching it tells the story again and judges nothing again
+    judged = _asked(src, req, a_names, b_names, both, drop="reference")
+    hit = CACHE.get(judged) if judged else None
+    if hit is not None:
+        res, ts, told_kinds = pickle.loads(hit)
+        kinds.update(told_kinds)                      # what `inputs` would otherwise read again
+    else:
+        res, ts = _judged(src, req, got, prepared, a_names, b_names, told_labels, pairs, shift, r0, r1, span0, k, floor,
+                          persist, cols)
+        if judged:
+            blob = pickle.dumps((res, ts, kinds))         # before the story marks the ranked items
+            CACHE.put(judged, blob, "parted", nbytes=len(blob))
     states = {n for n in common if labels[n][0] or labels[n][1] or src.discrete(f"{a_names[n]}/{n}")
               or src.discrete(f"{b_names[n]}/{n}")}
     told = story(got, res, r0, r1, reference=req.reference, persist=persist, labels=labels, states=states,
@@ -344,8 +341,36 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
            "cols": cols, "settings": {"k": k, "floor": floor, "persist": persist}, **res,
            "onlyA": [n for n in a_names if n not in b_names], "onlyB": [n for n in b_names if n not in a_names]}
     if ask:
-        CACHE.put(ask, (pickle.dumps(out), cols), "parted")
+        blob = pickle.dumps(out)
+        CACHE.put(ask, (blob, cols), "parted", nbytes=len(blob))
     return out
+
+
+def _judged(src: Source, req: PartedRequest, got: list, prepared, a_names: Dict[str, str], b_names: Dict[str, str],
+            labels: Dict[str, Tuple[dict, dict]], pairs, shift: float, r0: float, r1: float, span0: Optional[float],
+            k: float, floor: float, persist: int, cols: int) -> Tuple[dict, Optional[dict]]:
+    """Every pair judged (`divergence`), the attitudes' angle, each item's signal ids, and whether one shift in time
+    explains the partings - what does not depend on the reference."""
+    from svcore.divergence import divergence
+    from svcore.divergence_story import attitude_angles
+    res = divergence(got, r0, r1, span0=span0, event=req.event, k=k, floor=floor, persist=persist, cols=cols,
+                     spark_n=min(max(req.spark, 8), 2000), prepared=prepared)
+    res["range"] = {"t0": r0, "t1": r1}
+    attitude_angles(got, res)                     # IV9: the angle between the two runs' attitudes, ranked as a signal
+    del res["range"]
+    for key in ("ranked", "already", "same"):
+        for x in res[key]:
+            if x.get("pseudo"):
+                x["idA"] = x["idB"] = None
+            else:
+                x["idA"], x["idB"] = f"{a_names[x['name']]}/{x['name']}", f"{b_names[x['name']]}/{x['name']}"
+            if "t" in x:
+                x["tA"] = x["t"] + shift
+    ts = None
+    if res["ranked"] or res["already"]:          # IV10: does one shift in time explain the partings? said, never applied
+        ts = time_shift(src, got, res, shift, a_names, b_names, labels, pairs, r0, r1, span0,
+                        dict(k=k, floor=floor, persist=persist))
+    return res, ts
 
 
 RECHECK = 16        # IV10: the signals judged again lined up by the shift found - the parted first, then those that stayed
@@ -400,18 +425,18 @@ def time_shift(src: Source, got: list, res: dict, shift: float, a_names: Dict[st
 
 
 def _asked(src: Source, req: PartedRequest, a_names: Dict[str, str], b_names: Dict[str, str],
-           both: List[str]) -> Optional[tuple]:
+           both: List[str], drop: str = "cols") -> Optional[tuple]:
     """IV perf: the key of a Where they parted answer whatever its heat map's width - the request but `cols`, and the
-    version of every signal the answer reads (each name both runs have: `inputs` reads them all). None when a
-    version is unknown (not kept)."""
+    version of every signal the answer reads (each name both runs have: `inputs` reads them all); `drop`
+    "reference": of its judged pairs, whatever the reference. None when a version is unknown (not kept)."""
     vs = []
     for n in both:
         va, vb = src.version(f"{a_names[n]}/{n}"), src.version(f"{b_names[n]}/{n}")
         if va is None or vb is None:
             return None
         vs.append((n, va, vb))
-    asked = {key: tuple(v) if isinstance(v, list) else v for key, v in asdict(req).items() if key != "cols"}
-    return ("parted-answer", tuple(sorted(asked.items())), tuple(vs))
+    asked = {key: tuple(v) if isinstance(v, list) else v for key, v in asdict(req).items() if key != drop}
+    return ("parted-answer" if drop == "cols" else "parted-judged", tuple(sorted(asked.items())), tuple(vs))
 
 
 def _kept(src: Source, a_names: Dict[str, str], b_names: Dict[str, str], shift: float,

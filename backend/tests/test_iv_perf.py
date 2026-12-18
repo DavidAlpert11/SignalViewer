@@ -239,3 +239,30 @@ def test_where_parted_given_up_stops_within_a_few_pairs(monkeypatch):
     with pytest.raises(HTTPException) as e:
         asyncio.run(ask())
     assert e.value.status_code == 499 and read[0] < 30
+
+
+def test_switching_the_reference_judges_nothing_again(monkeypatch):
+    """IV perf: which run is the reference changes only the story - the judged pairs are kept apart from it, so a
+    switch judges no pair again (and reads none), tells the story once, and answers as a fresh question would."""
+    from svcore import divergence as dv
+    from svcore import divergence_story as ds
+    from svcore.investigate_runs import PartedRequest, where_parted
+    from svcore.memcache import CACHE
+    st = Store()
+    a, b = _pair(st, 20)
+    CACHE.clear()
+    where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b], cols=100))
+    calls = {"judge": 0, "prepare": 0, "story": 0}
+    for name, mod in (("judge", dv), ("prepare", dv), ("story", ds)):
+        real = getattr(mod, name)
+
+        def counted(*x, _n=name, _real=real, **kw):
+            calls[_n] += 1
+            return _real(*x, **kw)
+        monkeypatch.setattr(mod, name, counted)
+    switched = where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b], cols=100, reference="B"))
+    assert calls == {"judge": 0, "prepare": 0, "story": 1}, calls
+    monkeypatch.undo()
+    CACHE.clear()
+    assert switched == where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b], cols=100, reference="B"))
+
