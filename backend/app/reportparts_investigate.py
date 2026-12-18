@@ -458,9 +458,12 @@ def heat_png(rows: Sequence[Dict], t0: float, t1: float, lang: str = "en", event
         top.tick_params(axis="x", length=4, colors=th["fg"], pad=1)
         top.set_xlabel(words("pa_heat_story"), fontsize=7, color=th["axis"], labelpad=2)
     ax.set_yticks([i + 0.5 for i in range(n)])
-    ax.set_yticklabels(["%d. %s" % (numbers[i] if numbers else i + 1, x["name"]) for i, x in enumerate(rows)], fontsize=8, color=th["fg"])
+    ax.set_yticklabels(["%d. %s" % (numbers[i] if numbers else i + 1, short_name(x["name"])) for i, x in enumerate(rows)],
+                       fontsize=8, color=th["fg"])
     ax.set_ylim(n, 0)
     ax.set_xlim(t0, t1)
+    from matplotlib.ticker import FuncFormatter                       # a moment as the text says it: no "+1.7e9" offset
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: sec(v, 6)))
     ax.set_xlabel(words("pa_heat_axis"), fontsize=8, color=th["axis"])
     ax.tick_params(axis="x", labelsize=8, colors=th["axis"])
     for s in ax.spines.values():
@@ -480,9 +483,23 @@ def heat_png(rows: Sequence[Dict], t0: float, t1: float, lang: str = "en", event
     ax.legend(handles=keys, loc="upper left", bbox_to_anchor=(0.0, 0.0), bbox_transform=under, ncol=len(keys), fontsize=7,
               frameon=False, borderaxespad=0.0, handlelength=1.6)
     fig.tight_layout()
-    width = ax.get_window_extent().width                             # every column at least a pixel: none dropped
-    assert m.shape[1] <= width, "the heat map has more columns than pixels"
+    width = ax.get_window_extent().width                             # every column at least a pixel: none dropped -
+    if m.shape[1] > width:                                           # the labels took the room: the picture grows
+        fig.set_figwidth(fig.get_figwidth() + (m.shape[1] - width) / fig.dpi + 0.2)
+        fig.tight_layout()
     return figure_bytes(fig, "png")
+
+
+HEAT_LABEL = 36         # a signal's name beside the heat map: at most this many characters (its middle left out - the
+                        # table below has it whole); a name of 60 or 200 characters must not take the map's pixels
+
+
+def short_name(name: str, most: int = HEAT_LABEL) -> str:
+    """A name shortened in its middle to `most` characters: its start and its end (the unit) are what tell it."""
+    if len(name) <= most:
+        return name
+    k = most - 1
+    return name[:(k + 1) // 2] + "…" + name[len(name) - k // 2:]
 
 
 # ------------------------------------------------------------------ What changed

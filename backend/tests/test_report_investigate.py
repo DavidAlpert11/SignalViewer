@@ -597,3 +597,23 @@ def test_the_part_says_which_same_signals_share_no_common_variation(lang, words)
     b = _pushed(s, "floor_b", t, {"n": rng.normal(0, 1, len(t)), "x": np.sin(t)})
     md, _ = expand_all(s, "⟦0⟧", [{"kind": "part", "part": "parted", "arg": "floor_a floor_b", "opts": [], "runs": [a, b]}], lang)
     assert md.count(words) == 1 and re.search(re.escape(words) + r".*\(1\): n", md)        # said once, of `n` only
+
+
+@pytest.mark.parametrize("length", [60, 200])
+def test_a_long_signal_name_never_fails_the_report(tmp_path, length):
+    """N-W7: a name of 60 characters made the whole report fail ("the heat map has more columns than pixels"): the
+    heat map's label is shortened in its middle (the table has the name whole) and the picture keeps its pixels."""
+    from app.reportparts_investigate import short_name
+    from signalviewer.cli import main as cli
+    name = "sig_" + "x" * (length - 4) + " [A]"
+    assert len(short_name(name)) == 36 and short_name(name).startswith("sig_x") and short_name(name).endswith(" [A]")
+    t = np.round(np.arange(0, 60, 0.01), 6)
+    for k, step in (("a", 0.0), ("b", 0.5)):
+        rows = ["time,%s,short" % name] + ["%g,%.6f,%.6f" % (x, np.sin(x) + step * (x > 20), np.cos(x)) for x in t]
+        (tmp_path / ("%s.csv" % k)).write_bytes(("\n".join(rows) + "\n").encode())
+    (tmp_path / "p.md").write_bytes("# x\n\n[[parted]]\n".encode())
+    (tmp_path / "p.he.md").write_bytes("# השוואה\n\n[[parted]]\n".encode())
+    for doc, out in (("p.md", "r.html"), ("p.he.md", "r.pdf")):
+        assert cli(["report", str(tmp_path / "a.csv"), str(tmp_path / "b.csv"), "--doc", str(tmp_path / doc),
+                    "--out", str(tmp_path / out)]) == 0
+    assert name in (tmp_path / "r.html").read_text(encoding="utf-8")
