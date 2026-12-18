@@ -211,3 +211,10 @@ def test_no_common_name_says_what_each_side_has_and_what_to_do(capsys, tmp_path)
     rc, out, err = _run(capsys, "parted", str(tmp_path / "sim.csv"), str(tmp_path / "meas.csv"))
     assert rc == 1 and "A has sim.x, sim.y (2)" in err and "B has x, y (2)" in err
     assert "prefix 'sim.' in A" in err and "same names in both files" in err and "not supported yet" in err
+
+
+def test_changed_outside_the_file_says_where_the_file_is(capsys):
+    """The sceptical pass: --from 50 --to 60 on a 40 s file answered 'Nothing changed: every signal stayed within its
+    usual level' (exit 3)."""
+    rc, _, err = _run(capsys, "changed", B, "--from", "50", "--to", "60")
+    assert rc == 1 and "50 .. 60 s is outside pump_kt055.csv, which runs from 0 to 39.98 s" in err

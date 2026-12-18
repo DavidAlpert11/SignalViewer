@@ -316,6 +316,10 @@ def changed(a) -> Tuple[int, Dict[str, Any], List[str]]:
     paths = [a.file] + ([a.compare] if a.compare else [])
     st, recs = open_files(paths)
     rid = recs[0]._id
+    got = st._source().span(rid)
+    if got is not None and (a.t1 <= got[0] or a.t0 >= got[1]):     # else: "nothing changed", every signal without data
+        raise RequestError(f"{a.t0:g} .. {a.t1:g} s is outside {recs[0].name}, which runs from {got[0]:.6g} to {got[1]:.6g} s: "
+                           "put --from / --to inside it.")
     sigs = [f"{rid}/{n}" for n in _names(recs, a.signals)]
     other = [recs[1]._id] if a.compare else []
     req = ChangedRequest(a=a.t0, b=a.t1, sigs=sigs, runs=[] if sigs else [rid], recording=[rid], compare=other,
