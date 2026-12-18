@@ -433,6 +433,8 @@ def test_a_number_with_few_levels_steps_and_an_uncertain_time_is_a_window(capsys
                                                    "did: left the reference's range - shaft.speed (between 2.92 and 4.4 s)")
     assert story_at({"t": 0.3, "tUncertainty": 0.5}, "en", (0, 10)) == "between 0 and 0.8 s"          # within the range looked at
     assert "בין" in story_at({"t": 3.66, "tUncertainty": 0.74}, "he") and "±" not in story_sentence(gain, "A", "he")
+    he = look_first(lf, "A", "he", story=[torque])                          # one name: a singular verb in Hebrew
+    assert "נפרד ראשון" in he and "נפרדו" not in he
     capsys.readouterr()
     assert main(["parted", A, B]) == 0
     out = capsys.readouterr().out

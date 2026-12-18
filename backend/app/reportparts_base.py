@@ -319,6 +319,7 @@ S: Dict[str, Dict[str, Any]] = {
                "shift_all_note": "Lined up as now, every parting below is the shift.",
                "shift_before": "As recorded, before lining up by {s} s - the shift's partings:",
                "look_label": "Where to look first", "look": "{names} {verb} first ({at})", "look_parted": "parted", "look_switched": "switched",
+               "look1": "{names} {verb} first ({at})", "look_parted1": "parted", "look_switched1": "switched",
                "look_event": "; the first thing {run} did that {ref} never did: {what} ({at})", "look_of": "{kind} - {names}",
                # the screen's words (frontend i18n stK_*)
                "kinds": {"parted": "parted", "outside": "left the reference's range", "relation": "two signals stopped tracking",
@@ -713,6 +714,7 @@ S: Dict[str, Dict[str, Any]] = {
                "shift_all_note": "כפי שמיושרות עכשיו, כל התפצלות למטה היא ההזזה.",
                "shift_before": "כפי שנרשמו, לפני יישור לפי {s} ש' - ההתפצלויות של ההזזה:",
                "look_label": "היכן להסתכל ראשון", "look": "{names} {verb} ראשונים ({at})", "look_parted": "נפרדו", "look_switched": "התחלפו",
+               "look1": "{names} {verb} ראשון ({at})", "look_parted1": "נפרד", "look_switched1": "התחלף",
                "look_event": "; הדבר הראשון ש-{run} עשה ש-{ref} אף פעם לא עשה: {what} ({at})", "look_of": "{kind} - {names}",
                "kinds": {"parted": "נפרד", "outside": "יצא מהטווח של הייחוס", "relation": "שני סיגנלים הפסיקו לעקוב זה אחרי זה",
                          "jump": "קפיצה", "limit": "נח על גבול", "state": "החלפה", "runaway": "בריחה", "nodata": "איבד את הנתונים שלו",

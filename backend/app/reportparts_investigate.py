@@ -769,8 +769,10 @@ def look_first(lf: Optional[Dict], ref: str, lang: str = "en", label: bool = Tru
     p, e2 = lf["parted"], lf.get("event")
     # a number with few levels parted (it stepped); a named state switched - told by the account's own line
     full = next((e for e in story or [] if e.get("kind") == p["kind"] and e.get("t") == p["t"] and e.get("signals") == p["signals"]), p)
-    line = w.W["look"].format(names=w.names(p["signals"], 3),
-                              verb=w.W["look_switched" if p["kind"] == "state" and not stepped(full) else "look_parted"], at=w.at(p, rng))
+    one = "1" if len(p["signals"]) == 1 else ""                  # a language whose verbs have a number
+    line = w.W["look" + one].format(names=w.names(p["signals"], 3),
+                                    verb=w.W[("look_switched" if p["kind"] == "state" and not stepped(full) else "look_parted") + one],
+                                    at=w.at(p, rng))
     if e2:
         what = w.W["look_of"].format(kind=w.kind(e2["kind"]), names=w.names(e2["signals"], 3)) if e2.get("signals") else w.kind(e2["kind"])
         line += w.W["look_event"].format(run=e2.get("run", ""), ref=ref, what=what, at=w.at(e2, rng))
