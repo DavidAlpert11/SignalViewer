@@ -146,6 +146,16 @@ def test_hebrew_is_ordered_once(monkeypatch):
     assert R._bidi("דוח 12") != "דוח 12"
 
 
+def test_a_signed_number_keeps_its_sign_in_a_hebrew_line(monkeypatch):
+    """The PDF has no isolates: "-9.82 ב-35.4 ש'" in a Hebrew cell printed "9.82-" - a left-to-right mark before the
+    sign keeps it on the number; "ב-35.4" (a prefix, not a sign) and lines with no Hebrew are left as they are."""
+    import app.report as R
+    monkeypatch.setattr(R, "_NATIVE_BIDI", True)
+    assert R._bidi("-9.82 ב-35.4 ש'", True) == "\u200f\u200e-9.82 ב-35.4 ש'"
+    assert R._bidi("עד (+3.1) ו-2") == "עד (\u200e+3.1) ו-2"
+    assert R._bidi("-1") == "-1" and R._bidi("x-1") == "x-1"
+
+
 def test_formulas_drawn_at_once_by_several_previews():
     """Two previews at once (typing, then the pause) drew the same formula in two threads: matplotlib's mathtext is
     not thread-safe, a good formula failed and the failure was kept (the page showed TeX's or an error). One at a time."""

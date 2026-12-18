@@ -11,6 +11,7 @@ import html
 import io
 import json
 import os
+import re
 from datetime import datetime
 from typing import Dict, List, Optional
 
@@ -1019,6 +1020,8 @@ def _native_bidi() -> bool:
     return _NATIVE_BIDI
 
 
+_HEB = re.compile(r"[\u0590-\u05FF]")
+_SIGNED = re.compile(r"(?<![\w.)\]])([-+\u2212])(?=\d|\.\d)")
 _ISOLATES = {0x2066: None, 0x2067: None, 0x2068: None, 0x2069: None}
 
 
@@ -1029,6 +1032,10 @@ def _bidi(text: str, rtl: bool = False) -> str:
     if not text:
         return ""
     text = text.translate(_ISOLATES)
+    if rtl or _HEB.search(text):
+        # a signed number in a Hebrew line ("-9.82 ב-35.4 ש'"): a left-to-right mark before its sign keeps the sign on
+        # the number's left - else the bidi algorithm sends it to the right end ("9.82-"); the page and Word have the isolates
+        text = _SIGNED.sub("\u200e\\1", text)
     if _native_bidi():
         return "\u200f" + text if rtl else text      # a right-to-left mark first: the line's base direction
     try:

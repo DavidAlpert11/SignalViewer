@@ -1038,7 +1038,9 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
         need(min(h, TOP - BOTTOM))
         h = min(h, st.y - BOTTOM)
         tax = st.fig.add_axes((0.1, st.y - h, 0.8, h)); tax.axis("off")
-        bidi = lambda c: "\n".join(R._bidi(x) for x in c.split("\n"))               # noqa: E731
+        # a cell with Hebrew in it is laid out right to left as a whole, also when it opens with a name or a number
+        # ("A מתחת ל-B", "1.5e-06 (דיוק הכתיבה)") - each wrapped line took the direction of its own first letter
+        bidi = lambda c: "\n".join(R._bidi(x, rtl_of(c)) for x in c.split("\n"))   # noqa: E731
         tbl = tax.table(cellText=[[bidi(c) for c in r] for r in cells], colLabels=[bidi(c) for c in lay["hd"]],
                         loc="upper center", cellLoc="center", colWidths=lay["widths"])
         tbl.auto_set_font_size(False); tbl.set_fontsize(fs)
