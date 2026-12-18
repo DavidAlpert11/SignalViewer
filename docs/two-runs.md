@@ -67,7 +67,7 @@ The answer fills the screen; **Back to the plots** shows the plots beside it, to
 ### What happened, in order
 
 One line per event, in time order, each something the other run did that the reference never did. The time is on
-the left; an uncertain time reads as the range it lies in (*between 2.92 and 4.4 s*). The kinds of line:
+the left; an uncertain time reads as the range it lies in (*between 2.46 and 4.22 s*). The kinds of line:
 
 - **parted** - *shaft.speed parted (B above A); then pump.flow (4.02 s), line.pressure, tank.level* - a signal's
   difference stayed beyond its threshold; the ones that follow before the next event share its line. *parted together
@@ -170,6 +170,10 @@ a fixed percent:
   as a range (*between … and …*), because noise blurs the moment.
 - A measured pair parts in one of three ways: **its level** (a lasting difference), **a short spike**, or **its
   scatter** (one run starts shaking more - an oscillation that appears in one run).
+- **A lasting change of level well below the noise is still found once enough samples say so** - the level is also
+  read as means over longer stretches, each against the noise at its own time scale (a slow, coloured noise wanders
+  and is allowed for). A shift held for a few thousand samples is found from about 0.7 times the noise of A − B (two
+  coarsely quantised sensors: a few written steps); the longer it lasts, the smaller.
 - **Two time grids** (a variable-step solver, two sample rates): between two of its samples a run may be anywhere
   from one to the other, so a step that falls between samples is not a parting.
 - A state (texts, or a few whole values) is compared by its values.

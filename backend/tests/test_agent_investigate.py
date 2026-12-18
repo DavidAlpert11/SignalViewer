@@ -72,7 +72,7 @@ def test_parted_the_table_says_what_differs_in_the_inputs_then_the_ranking(capsy
     ranked = lines[first + 2:first + 2 + len(mp.ORDER)]
     # the signal column: the first name in the row (the follows column names another)
     assert [min((n for n in mp.ORDER if n in ln), key=ln.find) for ln in ranked] == mp.ORDER       # the model's order
-    assert "between 2.92 and 4.4 s" in ranked[1]                           # measured: the window it lies in (the screen's form)
+    assert "between 2.46 and 4.22 s" in ranked[1]                           # measured: the window it lies in (the screen's form)
     assert "follows" in lines[first + 1] and "motor.torque" in ranked[1].split("level")[-1]
     assert any(ln.startswith("The same in the range (2)") for ln in lines)
     assert any(ln.startswith("Left out (2)") and "constant differs" in ln for ln in lines)

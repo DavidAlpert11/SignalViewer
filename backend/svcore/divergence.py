@@ -23,7 +23,9 @@ Two regimes, chosen per signal from the data (`threshold`): noise-free (a simula
 their rounding; or A - B's own noise at the level of the two runs' rounding - two runs that carry the same noise) -
 |A - B| is compared sample by sample, partings are exact; measured (anything else) - the noise is
 read from A - B itself about its running median (so low-passed sensor noise and an ADC's steps count as noise, which
-each run's own white noise misses), the running median of A - B (its level) is compared with the threshold, and a
+each run's own white noise misses), the running median of A - B (its level) is compared with the threshold - and its
+means over longer stretches with their own standard errors, read at their own time scale (`mean_scales`: a lasting
+change far below the noise of one sample) -, and a
 short raw excursion above SPIKE x it parts too (the spike rule: no event is smoothed away), and so does a scatter of
 A - B clearly above its usual in one run - a vibration the running median follows and smooths away (`spread`); the
 time then carries an uncertainty (`tUncertainty`).
@@ -337,11 +339,29 @@ def running_median(d: np.ndarray, w: int) -> np.ndarray:
     return level_at(level_blocks(d, w), np.arange(len(d)))
 
 
-def window_scatters(x: np.ndarray, w: int) -> np.ndarray:
+def _scale(blk: np.ndarray, rms: bool) -> np.ndarray:
+    """Each row's scatter about its median: 1.4826 x its median absolute deviation, or (`rms`) its RMS about it."""
+    dev = np.abs(blk - _rows_median(blk)[:, None])
+    return np.sqrt(np.mean(dev * dev, axis=1)) if rms else 1.4826 * _rows_median(dev)
+
+
+def _few_values(d: np.ndarray) -> bool:
+    """A - B takes at most DISCRETE_LEVELS values (read on RES_SAMPLES spread over it): a difference of quantised runs."""
+    f = d[np.isfinite(d)]
+    if not len(f):
+        return False
+    v = f[np.linspace(0, len(f) - 1, min(len(f), RES_SAMPLES)).astype(np.int64)]
+    return len(np.unique(v)) <= DISCRETE_LEVELS
+
+
+def window_scatters(x: np.ndarray, w: int, rms: bool = False) -> np.ndarray:
     """The robust scale (1.4826 x the median absolute deviation) of x in each whole window of `w` samples - read once,
-    for the usual noise (`measured_noise`) and the local one (`local_noise`)."""
+    for the usual noise (`measured_noise`) and the local one (`local_noise`). `rms`: A - B of a few values (two
+    coarsely quantised sensors: it is 0 or one step, now and then two) - a MAD jumps between 0 (the window left out)
+    and one step x 1.48 (a noise 2 - 4 x too large: a 3-step offset was 'the same'); its RMS about the median is the
+    scatter it has. A stretch apart is still kept out by the NOISE_QUANTILE of the windows."""
     blk = x[:len(x) // w * w].reshape(-1, w)
-    return 1.4826 * _rows_median(np.abs(blk - _rows_median(blk)[:, None]))
+    return _scale(blk, rms)
 
 
 def measured_noise(x: np.ndarray, sc: np.ndarray, w: int) -> float:
@@ -361,7 +381,7 @@ def measured_noise(x: np.ndarray, sc: np.ndarray, w: int) -> float:
 LOCAL_WINDOWS = 5      # measured: the local noise is the median of this many neighbouring windows' scatters
 
 
-def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float) -> np.ndarray:
+def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float, rms: bool = False) -> np.ndarray:
     """The noise of A - B in each window of `w` samples (a measured pair; the last window takes the rest - sample i is
     in window min(i // w, windows - 1), `_per_sample`): the robust scatter (1.4826 x MAD) of d about its level (`x`: d less its level;
     `sc`: its whole windows' `window_scatters`) in each window, the median of LOCAL_WINDOWS neighbouring windows, never
@@ -373,7 +393,7 @@ def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float) -> np.ndarr
     nb = max(1, len(x) // w)
     m = (nb - 1) * w                                           # equal windows; the last one takes the rest
     last = x[m:][np.isfinite(x[m:])]
-    sc = np.r_[sc[:nb - 1], 1.4826 * _median(np.abs(last - _median(last))) if len(last) else np.nan]
+    sc = np.r_[sc[:nb - 1], _scale(last[None, :], rms)[0] if len(last) else np.nan]
     sc = np.where(np.isfinite(sc), sc, usual)                  # a window with no data in one run: the usual noise
     if nb >= LOCAL_WINDOWS:
         h = LOCAL_WINDOWS // 2
@@ -581,14 +601,16 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
         level = level_at(lb, np.arange(n))
         # the noise is read on d less a gain on shared noise; where a run has no data, none is read (NaN)
         x = e - (level if e is d else running_median(e, w))
-        sc = window_scatters(x, w)
+        few = _few_values(d)
+        sc = window_scatters(x, w, few)
         usual = max(measured_noise(x, sc, w), wd)
         # the level rule, on two rates, reads A - B where the slow run has samples (one rule for every rule on two
         # grids: a curve a slow run's samples cannot follow leaves its interpolation in d, a slow wave the median keeps)
         if _related(va, vb) < UNRELATED:
             out["unrelated"] = True
-        out.update(regime="measured", noise=usual, level=lb if timed is None else level_blocks(timed(), w), window=w,
-                   local=local_noise(x, sc, w, usual),
+        src = d if timed is None else timed()
+        out.update(regime="measured", noise=usual, level=lb if timed is None else level_blocks(src, w), window=w,
+                   local=local_noise(x, sc, w, usual, few), means=mean_scales(src, w, usual),
                    spread=spread(d, va, vb, w, tau, level))
     return out
 
@@ -640,6 +662,100 @@ def _related(va: np.ndarray, vb: np.ndarray) -> float:
     a, b = va[ok] - va[ok].mean(), vb[ok] - vb[ok].mean()
     den = float(np.sqrt(np.dot(a, a) * np.dot(b, b)))
     return float(np.dot(a, b)) / den if den > 0 else 1.0
+
+
+MEAN_BLOCKS = 16        # the mean rule: a scale is read only with at least this many of its windows in the overlap
+MEAN_SCALES = 4         # ... scales w, 4 w, 16 w, ... (the level's window times powers of MEAN_SCALES)
+
+
+def mean_scales(src: np.ndarray, w: int, usual: float) -> List[Tuple[int, float]]:
+    """The mean rule's scales (a measured pair): [(L samples, rho)]. A lasting difference of level far below the noise
+    is a difference once enough samples say so - a mean of L samples has a standard error far below the noise of one.
+    How far below is read from the data at that very scale, never assumed (coloured noise wanders: its means scatter
+    nearly as much as its samples): the scatter of the means of consecutive windows of L samples, from their
+    differences (1.4826 x the MAD / sqrt 2: a level change is one difference among many, it does not raise it), over
+    the usual noise - never below 1 / sqrt(L) (independent samples average no better) - and raised by 3 of its own
+    standard errors. L = w x MEAN_SCALES^s while
+    the overlap holds MEAN_BLOCKS windows of L."""
+    out: List[Tuple[int, float]] = []
+    n = len(src)
+    L = max(2, w)
+    while usual > 0 and n // L >= MEAN_BLOCKS:
+        nb = n // L
+        bm = np.mean(src[:nb * L].reshape(nb, L), axis=1)
+        dm = np.diff(bm)
+        dm = dm[np.isfinite(dm)]
+        sl = 1.4826 * float(_median(np.abs(dm - _median(dm)))) / np.sqrt(2.0) if len(dm) >= MEAN_BLOCKS // 2 else np.inf
+        rho = max(sl / usual, 1.0 / np.sqrt(L))
+        # rho is itself read from len(dm) differences: a MAD's relative standard error is about 1.1 / sqrt(m) - it is
+        # taken at 3 of those above what was read (a scale read on few windows is trusted less)
+        rho = rho * (1.0 + 3.3 / np.sqrt(len(dm))) if np.isfinite(rho) else rho
+        if np.isfinite(rho) and rho < 1.0:                     # a scale that averages the noise down at all
+            out.append((L, float(rho)))
+        L *= MEAN_SCALES
+    return out
+
+
+def change_point(x: np.ndarray, j: int, L: int, lo: int, noise: float) -> Tuple[int, float, float]:
+    """Where the level of x changed, near where a mean of L samples first passed its limit (`j`, its window centred
+    there: the change lies within L of it): the split of [lo, j + L) that best divides it into two levels (the
+    largest |mean after - mean before| x sqrt(n_before n_after / n): the change point's maximum likelihood for one step
+    in white noise). (the sample, its uncertainty in samples - the splits about as likely, at least 1 - , the step's
+    sign)."""
+    hi = min(len(x), j + L)
+    seg = x[lo:hi]
+    seg = np.where(np.isfinite(seg), seg, np.nan)
+    ok = np.isfinite(seg)
+    if ok.sum() < 4:
+        return j, 0.5 * L, 1.0
+    f = np.where(ok, seg, 0.0)
+    c = np.cumsum(f)
+    k = np.cumsum(ok)
+    n, tot = int(k[-1]), float(c[-1])
+    nl = k[:-1].astype(np.float64)
+    nr = n - nl
+    with np.errstate(invalid="ignore", divide="ignore"):
+        step = (tot - c[:-1]) / nr - c[:-1] / nl
+        score = np.abs(step) * np.sqrt(nl * nr / n)
+    score = np.where((nl > 0) & (nr > 0), score, -np.inf)
+    b = int(np.argmax(score))
+    size = abs(float(step[b])) if np.isfinite(step[b]) else 0.0
+    if not size > 0:
+        return lo + b + 1, 0.5 * L, 1.0
+    # the splits as likely as the best within a drop of the log-likelihood (score^2 / 2 noise^2) of 4 - about two
+    # standard errors either way: a sharp step a sample or two, a ramp or a slow answer its whole climb
+    near = np.flatnonzero(score * score >= score[b] * score[b] - 8.0 * noise * noise)
+    unc = max(1.0, float(max(b - near[0], near[-1] - b))) if len(near) else 0.5 * L
+    return lo + b + 1, unc, float(np.sign(step[b]))
+
+
+def _runs_at_least(x: np.ndarray, n: int) -> np.ndarray:
+    """x where it holds for at least n samples in a row (the whole run kept)."""
+    if not x.any():
+        return x
+    rid = np.cumsum(np.r_[True, x[1:] != x[:-1]]) - 1
+    return x & (np.bincount(rid)[rid] >= n)
+
+
+def running_mean(c: np.ndarray, k: Optional[np.ndarray], L: int) -> Tuple[np.ndarray, np.ndarray]:
+    """The mean over L samples centred on each sample (fewer at the ends; NaN left out) from the prefix sums of the
+    values (`c`, NaN as 0) and of the numbers (`k`; None when every value is a number), and how many it averaged."""
+    n = len(c) - 1
+    h1, h2 = L // 2, (L - 1) // 2 + 1
+    if k is None and n >= L:                       # every value a number: the inside by two slices, the ends apart
+        m = np.empty(n)
+        cnt = np.full(n, L, dtype=np.int64)
+        m[h1:n - h2 + 1] = (c[L:] - c[:n - L + 1]) / L
+        ends = np.r_[np.arange(h1), np.arange(n - h2 + 1, n)]
+        lo, hi = np.maximum(ends - h1, 0), np.minimum(ends + h2, n)
+        cnt[ends] = hi - lo
+        m[ends] = (c[hi] - c[lo]) / cnt[ends]
+        return m, cnt
+    i = np.arange(n)
+    lo, hi = np.maximum(i - h1, 0), np.minimum(i + h2, n)
+    cnt = (hi - lo) if k is None else (k[hi] - k[lo])
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return (c[hi] - c[lo]) / cnt, cnt
 
 
 def _magnitude(va: np.ndarray, vb: np.ndarray, period: Optional[float]) -> np.ndarray:
@@ -1112,6 +1228,34 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
                 ratio = np.fmax(ratio, sp["term"])
             over_level = np.abs(th["level"]) > thr_u
             over_spike = np.abs(dt_) > SPIKE * thr_u
+            # the mean rule: at each scale L, the mean of A - B over L samples against z x its own standard error
+            # there (the local noise x the scale's rho, more where the mean has fewer samples at the ends); z: k,
+            # raised for the many windows looked at (the largest of N independent normal means stays below
+            # sqrt(2 ln N) + 1 but for about one in a thousand - k = 4 at N up to 30; 4.7 at 1000)
+            if th.get("means"):
+                src = at_slow(u, ta, tb, d) if not (len(ta) == len(tb) and np.array_equal(ta, tb)) else d
+                ok = np.isfinite(src)
+                full = bool(ok.all())
+                c = np.r_[0.0, np.cumsum(src if full else np.where(ok, src, 0.0))]   # once, for every scale
+                kk = None if full else np.r_[0, np.cumsum(ok)]
+                means = []
+                for L, rho in th["means"]:
+                    m, cnt = running_mean(c, kk, L)
+                    z = k * max(1.0, (np.sqrt(2.0 * np.log(max(len(d) / L, 1.0))) + 1.0) / 4.0)
+                    lim = (z * rho) * th["local"]
+                    short = cnt < L                                # the ends (and around no data): fewer samples
+                    if short.any():
+                        lim = np.where(short, lim * np.sqrt(L / np.maximum(cnt, 1)), lim)
+                    if floor > 0:
+                        lim = np.maximum(lim, floor * th["range"])
+                    r_m = np.abs(m) / np.maximum(lim, 1e-300)
+                    # a LASTING change: the mean above its limit for two of its windows in a row (a short event - a
+                    # spike of a few samples - lifts every mean that holds it, for one window: the spike rule's); past 1
+                    # in the heat only there
+                    hold = _runs_at_least(r_m > 1.0, 2 * L)
+                    ratio = np.fmax(ratio, np.where(hold, r_m, np.fmin(r_m, 0.99)) if hold.any() else np.fmin(r_m, 0.99))
+                    means.append({"L": L, "rho": rho, "m": m, "ratio": r_m, "src": src, "hold": hold})
+                th["meanCurves"] = means
         else:
             ratio = np.abs(dt_) / thr_u
             over_level = ratio > 1.0
@@ -1121,6 +1265,8 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
     if void.any():                    # no data in a run (NaN, a gap): no rule fires there - the level is filled across
         ratio = np.where(void, np.nan, ratio)
         over_level, over_spike, over_spread = over_level & ~void, over_spike & ~void, over_spread & ~void
+    for mc in th.get("meanCurves", []):
+        mc["over"] = mc["hold"] & ~void
     return u, d, dt_, th, ratio, over_level, over_spike, over_spread
 
 
@@ -1144,6 +1290,8 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
     u, d, dt_, th, ratio, over_level, over_spike, over_spread = _ratio(p, ta, ya, tb, yb, name, k, floor)
     thr_u, sp = th["thr"], th.get("spread")
     over = over_level | over_spike | over_spread
+    for mc in th.get("meanCurves", []):
+        over = over | mc["over"]
     half_window = 0.5 * th.get("window", 0) * p["step"]
     out.update(status="same", threshold=float(thr_u.max()), thresholdFrom=th["by"], regime=th["regime"],
                noise=th["noise"], range=th["range"], rate=rate, overlap=[lo, hi], **({"period": period} if period else {}),
@@ -1159,15 +1307,40 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         within the spread's reference window of each other describe one parting: its uncertainty covers them all (two
         drifting sensors: the scatter may rise by chance before the level climbs - the time is then no more certain
         than the climb)."""
-        hits = [(i, rule) for i, rule in ((first_run(over_level, i0, i_end, persist), "level"),
-                                          (first_run(over_spike, i0, i_end, persist), "spike"),
-                                          (_spread_start(sp, over_spread, d, i0, i_end, th.get("window", 0)), "spread"))
+        hits = [(i, rule, _uncertainty(u, i, rule, th, thr_u, half_window))
+                for i, rule in ((first_run(over_level, i0, i_end, persist), "level"),
+                                (first_run(over_spike, i0, i_end, persist), "spike"),
+                                (_spread_start(sp, over_spread, d, i0, i_end, th.get("window", 0)), "spread"))
                 if i is not None]
+        lv = hits[0] if hits and hits[0][1] == "level" else None
+        for mc in th.get("meanCurves", []):       # the mean rule is the level's, read over more samples
+            j = first_run(mc["over"], i0, i_end, persist)
+            if j is None:
+                continue
+            # ... and for a CHANGE of level - a step the mean passes within about its own window. A slow climb (a
+            # ramp, a drift, a runaway growing for seconds) has no moment a mean could place: the level's, with the
+            # climb as its uncertainty
+            low = np.flatnonzero(mc["ratio"][:j + 1] <= 0.1)
+            climb = float(u[j] - u[low[-1]]) if len(low) else float(u[j] - u[0])
+            if climb > 2 * mc["L"] * p["step"]:
+                continue
+            # the change point's likelihood reads samples as independent: correlated noise (rho^2 L > 1 - a coloured
+            # noise's means scatter more than independent samples' would) widens it by that factor
+            c, unc_m, sgn = change_point(mc["src"], j, mc["L"], max(i0, j - mc["L"]),
+                                         th["local"][j] * np.sqrt(max(1.0, mc["rho"] ** 2 * mc["L"])))
+            # it is for what the level cannot see in time, or places it more closely: when the level's own answer
+            # already holds this moment (within its uncertainty), the narrower of the two stands
+            if lv is not None and abs(float(u[c]) - float(u[lv[0]])) <= lv[2]:
+                if unc_m * p["step"] >= lv[2]:
+                    continue
+                hits.remove(lv)
+            hits.append((c, "level", unc_m * p["step"]))
+            lv = hits[-1]
+            level_sign[c] = sgn
         if not hits:
             return None, "level", 0.0
-        spans = sorted((float(u[i]) - un, float(u[i]) + un, i, rule)
-                       for i, rule in hits for un in [_uncertainty(u, i, rule, th, thr_u, half_window)])
-        i, rule = min(hits)
+        spans = sorted((float(u[i]) - un, float(u[i]) + un, i, rule) for i, rule, un in hits)
+        i, rule, _ = min(hits)
         t0 = float(u[i])
         lo_t, hi_t = spans[0][0], spans[0][1]
         near = SPREAD_REF * 2 * half_window                      # the spread's reference window, in seconds
@@ -1175,6 +1348,7 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
             if a0 <= hi_t + near:                                # within one reference window: one parting
                 hi_t = max(hi_t, a1)
         return i, rule, float(max(t0 - lo_t, hi_t - t0)) if th["regime"] == "measured" else 0.0
+    level_sign: Dict[int, float] = {}
     i, rule, unc = first(0 if span0 is not None else i_beg)
     if span0 is not None and i is not None and u[i] < span0:
         j0 = int(np.searchsorted(u, span0, "left"))
@@ -1187,7 +1361,8 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         else:                                                     # parted and came back: looked for again in the span
             i, rule, unc = first(j0)
     if i is not None:
-        sign = th["level"][i] if rule == "level" and th["regime"] == "measured" else (dt_[i] or d[i])
+        sign = (level_sign.get(i, th["level"][i]) if rule == "level" and th["regime"] == "measured"
+                else (dt_[i] or d[i]))
         out.update(status="parted", t=float(u[i]), up=bool(sign > 0), stay=float(over[i:i_end].mean()), by=rule,
                    thresholdAt=float(thr_u[i]),
                    tUncertainty=unc)

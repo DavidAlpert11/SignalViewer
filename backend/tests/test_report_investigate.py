@@ -438,7 +438,7 @@ def test_a_number_with_few_levels_steps_and_an_uncertain_time_is_a_window(capsys
     capsys.readouterr()
     assert main(["parted", A, B]) == 0
     out = capsys.readouterr().out
-    assert "about" not in out and "±" not in out and "between 2.92 and 4.4 s  shaft.speed parted" in out
+    assert "about" not in out and "±" not in out and "between 2.46 and 4.22 s  shaft.speed parted" in out
 
 
 def test_the_parted_sections_first_line_is_in_the_pages_text_once(tmp_path):

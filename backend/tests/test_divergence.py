@@ -798,3 +798,47 @@ def test_the_example_byte_streams_part_where_their_bytes_differ(pair):
     res = where_parted(st._source(), PartedRequest(runsA=[ra._id], runsB=[rb._id]))
     assert sorted(x["name"] for x in res["ranked"]) == ["rx_byte", "tx_byte"]
     assert all(x["threshold"] < 255 for x in res["ranked"])
+
+
+# ------------------------------------------------------------------ a lasting level change far below the noise
+_T6 = np.arange(0, 120, 0.01)
+_B6 = 20 + 5 * np.sin(_T6 / 7) + np.sin(_T6 / 1.3)
+
+
+@pytest.mark.parametrize("step,sigma", [(0.1, 0.02), (0.1, 0.05), (0.5, 0.05), (1.0, 0.1), (1.0, 0.4), (0.01, 0.02)])
+def test_two_quantised_sensors_part_where_a_lasting_offset_of_three_steps_begins(step, sigma):
+    """Two independent coarsely quantised sensors of one quantity (manager's probe 6): with nothing different nothing
+    parts; B offset by 3 written steps from 60 s parts at 60 s, every seed. It was 'the same' in most seeds: A - B of
+    two quantised runs is 0 or one step, its MAD 0 or one step x 1.48 (an RMS now), and the level was held to k x the
+    noise of ONE sample - a mean of many is far surer (the mean rule)."""
+    for seed in range(8):
+        rng = np.random.default_rng(seed)
+
+        def q(y):
+            return np.round(y / step) * step
+        a, b = q(_B6 + rng.normal(0, sigma, len(_T6))), q(_B6 + rng.normal(0, sigma, len(_T6)))
+        assert not dv.divergence([("a", (_T6, a), (_T6, b))], 0, 120, cols=0)["ranked"], seed
+        b2 = q(_B6 + rng.normal(0, sigma, len(_T6)) + 3 * step * (_T6 > 60))
+        x = dv.divergence([("a", (_T6, a), (_T6, b2))], 0, 120, cols=0)["ranked"][0]
+        assert abs(x["t"] - 60) <= 1.0 and abs(x["t"] - 60) <= max(x["tUncertainty"], 0.1) and x["by"] == "level", seed
+
+
+def test_a_lasting_offset_below_the_noise_is_found_and_a_short_one_or_none_is_not():
+    """The smallest lasting offset found: about 0.7 x the noise of A - B over 6000 samples (white noise); at 0.3 x
+    nothing parts. An integer sensor read 0.3
+    of a step higher (independent noise 0.1 of a step) shows only near each crossing of a step: it may stay the same."""
+    s = 0.05
+    sd = s * np.sqrt(2)
+    for seed in range(8):
+        rng = np.random.default_rng(seed)
+        a = _B6 + rng.normal(0, s, len(_T6))
+        b = _B6 + rng.normal(0, s, len(_T6))
+        x = dv.divergence([("a", (_T6, a), (_T6, b + 0.7 * sd * (_T6 > 60)))], 0, 120, cols=0)["ranked"][0]
+        assert abs(x["t"] - 60) <= max(x["tUncertainty"], 0.3), seed
+        assert not dv.divergence([("a", (_T6, a), (_T6, b + 0.3 * sd * (_T6 > 60)))], 0, 120, cols=0)["ranked"], seed
+    t = _T6
+    rng = np.random.default_rng(3)
+    temp = 30 + 10 * np.sin(t / 40)
+    a, b = np.round(temp + rng.normal(0, 0.1, len(t))), np.round(temp + 0.3 + rng.normal(0, 0.1, len(t)))
+    r = dv.divergence([("a", (t, a), (t, b))], 0, 120, cols=0)
+    assert len(r["ranked"]) + len(r["same"]) == 1
