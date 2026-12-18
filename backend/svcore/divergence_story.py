@@ -280,6 +280,16 @@ def _union(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     return np.union1d(x, y)
 
 
+def _held(t: np.ndarray, y: np.ndarray, u: np.ndarray) -> np.ndarray:
+    """A level signal's value held at the times `u` (its last sample at or before each). When `u` are its own last
+    samples (two runs on one grid), those samples' values - the same numbers without a search per time (IV perf)."""
+    k = len(t) - len(u)
+    if (k >= 0 and len(u) and np.array_equal(t[k:], u) and bool(np.all(t[k + 1:] > t[k:-1]))
+            and bool(np.all(t[1:k + 1] >= t[:k]))):           # sorted, its last ones strictly: the search finds each
+        return y[k:]
+    return y[np.clip(np.searchsorted(t, u, side="right") - 1, 0, len(y) - 1)]
+
+
 def _entries(t: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """When a level signal enters each of its values: (times, values) - its first sample, then every change."""
     ok = np.isfinite(y)
@@ -304,8 +314,7 @@ def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dic
     u = _union(a[0][a[0] >= t0], b[0][b[0] >= t0])
     if not len(u):
         return None
-    ha = a[1][np.clip(np.searchsorted(a[0], u, side="right") - 1, 0, len(a[1]) - 1)]
-    hb = b[1][np.clip(np.searchsorted(b[0], u, side="right") - 1, 0, len(b[1]) - 1)]
+    ha, hb = _held(a[0], a[1], u), _held(b[0], b[1], u)
     diff = np.flatnonzero((ha != hb) & np.isfinite(ha) & np.isfinite(hb))
     if not len(diff):
         return None
@@ -330,9 +339,7 @@ def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dic
     u = _union(a[0][a[0] >= t], b[0][b[0] >= t])
     back = None
     if len(u):
-        ia = np.clip(np.searchsorted(a[0], u, side="right") - 1, 0, len(a[1]) - 1)
-        ib = np.clip(np.searchsorted(b[0], u, side="right") - 1, 0, len(b[1]) - 1)
-        k = first_run(a[1][ia] == b[1][ib], 0, len(u), persist)
+        k = first_run(_held(a[0], a[1], u) == _held(b[0], b[1], u), 0, len(u), persist)
         back = None if k is None else float(u[k])
     return {"t": t, "kind": "state", "signals": [name], "run": run, "a": va, "b": vb, "textA": text(va, la),
             "textB": text(vb, lb), "was": was, "otherSwitch": other, "lag": None if other is None else other - t,

@@ -127,6 +127,19 @@ def first_change(t, y, a: float, b: float, base: Tuple[float, float], k: float =
 SPARK_N = 120          # points of each signal's picture: the row's spark and the cluster's plot
 
 
+def _few_values(y: np.ndarray, k: int) -> bool:
+    """Whether `y` (finite) holds at most k distinct values - len(np.unique(y)) <= k without sorting a million values
+    (IV perf: most of `uninformative`'s time): a continuous signal shows more in its first samples; else each value
+    taken out in turn."""
+    if len(np.unique(y[:256])) > k:
+        return False
+    for _ in range(k):
+        if not len(y):
+            return True
+        y = y[y != y[0]]
+    return not len(y)
+
+
 def uninformative(t: np.ndarray, y: np.ndarray, lo: float, hi: float) -> Optional[str]:
     """Q133: a signal that cannot tell anything about the event, in [lo, hi]: "constant"; "counter"
     (monotonic with a constant step - a time stamp, a sequence number); "heartbeat" (periodic toggling
@@ -151,8 +164,7 @@ def uninformative(t: np.ndarray, y: np.ndarray, lo: float, hi: float) -> Optiona
         clock = rrel < 0.02 and any(abs(abs(mr) / u - 1) < 0.02 for u in (1.0, 1e3, 1e6, 1e9))
         if rel < 1e-3 or clock:
             return "counter"
-    vals = np.unique(yy)
-    if len(vals) <= 3:
+    if _few_values(yy, 3):
         sw = tt[1:][d != 0]
         if len(sw) >= 6:
             iv = np.diff(sw)
