@@ -173,6 +173,10 @@ DISCRETE_LEVELS = 32    # at most this many distinct values: levels, not a round
 RES_SAMPLES = 20000     # values read for the resolution: a property of how the numbers are written, not a statistic
 
 
+POW10_OFFSET = 400
+_POW10 = 10.0 ** np.arange(-POW10_OFFSET, 309, dtype=np.float64)     # 10^k by a look-up (a power per value is slow)
+
+
 def _decimal_steps(v: np.ndarray, eps: float) -> np.ndarray:
     """Each value's last decimal digit: the coarsest power of ten (1e6 at most, at most the value's own leading digit,
     down to the float's precision of it) that makes it a whole number to within its own float precision; its float
@@ -185,17 +189,19 @@ def _decimal_steps(v: np.ndarray, eps: float) -> np.ndarray:
     finest = 16 * eps * np.abs(v)                              # a digit below this is the float's noise, not a digit
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         top = np.minimum(6.0, np.floor(np.log10(np.abs(np.where(todo, v, 1.0)))))
+    idx = np.flatnonzero(todo)                                 # the values still without their digit
+    vv, tt, ff = v[idx], top[idx].astype(np.int64) + POW10_OFFSET, finest[idx]
     for j in range(23):                                        # coarsest first: 6 .. top - 22 below the leading digit
-        if not todo.any():
+        if not len(idx):
             break
-        k = top[todo] - j
-        unit = 10.0 ** k
+        unit = _POW10[tt - j]
+        live = unit >= ff                                      # below its float's precision: no digit there, ever
         with np.errstate(over="ignore", invalid="ignore", divide="ignore"):    # 1e300: never a whole number - right
-            w = v[todo] / unit
-            whole = (np.abs(w - np.rint(w)) <= 4 * eps * np.abs(w)) & (unit >= finest[todo])
-        idx = np.flatnonzero(todo)[whole]
-        step[idx] = np.maximum(unit[whole], step[idx])
-        todo[idx] = False
+            w = vv / unit
+            whole = (np.abs(w - np.rint(w)) <= 4 * eps * np.abs(w)) & live
+        step[idx[whole]] = np.maximum(unit[whole], step[idx[whole]])
+        keep = live & ~whole
+        idx, vv, tt, ff = idx[keep], vv[keep], tt[keep], ff[keep]
     return step
 
 
@@ -452,7 +458,7 @@ def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float, rms: bool =
     return np.maximum(sc, usual)
 
 
-def both_grow(va: np.ndarray, vb: np.ndarray, w: int, usual: float, r: float) -> np.ndarray:
+def both_grow(ra_: np.ndarray, rb_: np.ndarray, w: int, usual: float, r: float) -> np.ndarray:
     """How far the local noise of A - B may rise above its usual, per window of `w`: as far as BOTH runs' own scatter
     (each about its own running median) rose above its own usual there - noise that grows with the signal, or in a
     noisier phase, grows in both. A scatter that rises in ONE run only (an oscillation, a vibration, one sensor
@@ -461,8 +467,8 @@ def both_grow(va: np.ndarray, vb: np.ndarray, w: int, usual: float, r: float) ->
     local noise's own chance (3 standard errors of a median of LOCAL_WINDOWS windows: 1.25 r / sqrt 5) and the typical
     window above the quiet one."""
     gs = []
-    for v in (va, vb):
-        s = window_scatters(_filled(v) - running_median(v, w), w)
+    for x in (ra_, rb_):                                       # each run less its own running median (`_own_rest`)
+        s = np.sqrt(_window_ms(x, w))                          # its RMS per window (as the spread rule reads it)
         pos = s[s > 0]
         low = _quiet(pos, r) if len(pos) else 0.0               # read as the pair's usual is
         gs.append(s / low if low > 0 else np.full(len(s), np.inf))
@@ -505,7 +511,19 @@ def _low(x: np.ndarray, q: float = 5.0) -> float:
     return float(np.percentile(x, q)) if len(x) else 0.0
 
 
-def spread(d: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int, tau: int, level: np.ndarray) -> Optional[Dict]:
+def _window_ms(x: np.ndarray, w: int) -> np.ndarray:
+    """The mean square of x in each whole window of `w` samples."""
+    nb = len(x) // w
+    return np.mean((x[:nb * w] ** 2).reshape(nb, w), axis=1)
+
+
+def _own_rest(v: np.ndarray, w: int) -> np.ndarray:
+    """A run on the pair's grid less its own running median over `w`: its own fast scatter (read once a pair, for
+    `both_grow` and `spread`)."""
+    return _filled(v) - running_median(v, w)
+
+
+def spread(d: np.ndarray, ra_: np.ndarray, rb_: np.ndarray, w: int, tau: int, level: np.ndarray) -> Optional[Dict]:
     """The spread rule (a measured pair): A - B scatters more than usual - a vibration or a limit cycle in one run, which
     the level (a running median) smooths away when it is faster than its window or under k x the noise.
     In windows of `w` samples, the RMS of d about its running median over SPREAD_REF windows (an RMS, not a MAD: an
@@ -548,8 +566,8 @@ def spread(d: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int, tau: int, leve
     # gained alike (a noisier phase, the same noise growing with the same signal) or one run alone (a vibration, one
     # sensor noisier): what both gain alike is explained, at the ratio R.
     hd = per_window(fd - level)                                # level: running_median(d, w)
-    ha = per_window(_filled(va) - running_median(va, w))
-    hb = per_window(_filled(vb) - running_median(vb, w))
+    ha = per_window(ra_)
+    hb = per_window(rb_)
     r = min(1.0 / np.sqrt(2.0 * w / (1.0 + 1.44 * tau)), 0.3)
     usual = _low(np.sqrt(s2)) / (1.0 - 1.645 * r)
     if usual <= 0:
@@ -685,9 +703,10 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
         if _related(va, vb) < UNRELATED:
             out["unrelated"] = True
         src = d if timed is None else timed()
+        ra_, rb_ = _own_rest(va, w), _own_rest(vb, w)
         out.update(regime="measured", noise=usual, level=lb if timed is None else level_blocks(src, w), window=w,
-                   local=local_noise(x, sc, w, usual, few, both_grow(va, vb, w, usual, r)), means=mean_scales(src, w, usual),
-                   spread=spread(d, va, vb, w, tau, level))
+                   local=local_noise(x, sc, w, usual, few, both_grow(ra_, rb_, w, usual, r)), means=mean_scales(src, w, usual),
+                   spread=spread(d, ra_, rb_, w, tau, level))
     return out
 
 
@@ -1047,14 +1066,9 @@ def difference(ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, l
     return period, u, va, vb, (_wrap(va - vb, period) if period else va - vb)
 
 
-def _between(u: np.ndarray, t: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-    """What one run's own samples say about its value at the grid times `u`: its value where `u` is one of its samples;
-    between two of them, anything from the lower to the higher (a change can happen anywhere between two samples - a
-    step a recording took at its next sample), widened by how far its curve bends there. (low, high) at each u;
-    linear in cost."""
-    j = np.clip(np.searchsorted(t, u, "left"), 0, len(t) - 1)
-    own = t[j] == u
-    prev = y[np.maximum(j - 1, 0)]
+def _pads(t: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """How far a run's curve may leave the straight line between its samples j - 1 and j (at index j; 0 at 0): read
+    once a run, for every grid time between those two samples (`_between`)."""
     # how far the curve may leave the straight line between two samples, from its second differences there (dd0, dd1,
     # at the two samples). Bent the same way at both: a corner anywhere between them (slopes s1 -> s2 at a moment that
     # splits the step h into p and h - p) leaves the line by dd0 dd1 / (dd0 + dd1) <= min(dd0, dd1) - and a smooth bend
@@ -1065,24 +1079,32 @@ def _between(u: np.ndarray, t: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, n
     # two bursts of samples 1 ms apart the line spans 91 ms, and the bend read from 1 ms neighbours did not cover it
     # - only where the curve is smooth at both samples (its slope changes there by a small part of itself: a
     # rough run - noise, bytes - says nothing of a long interval's bend; its plain second differences stand)
-    if len(y) > 2:
-        dy = np.diff(y)
-        dd = np.diff(dy)
-        dt = np.diff(t)
-        sl = dy / dt
-        c = np.diff(sl) / (0.5 * (dt[1:] + dt[:-1]))
-        typ = float(_median(np.abs(sl))) if len(sl) else 0.0  # (at a peak the slope is ~0 there: its usual size counts)
-        smooth = np.abs(np.diff(sl)) <= SMOOTH * (np.abs(sl[1:]) + np.abs(sl[:-1]) + 2.0 * typ)
-        bend, curv, ok = np.r_[dd[:1], dd, dd[-1:]], np.r_[c[:1], c, c[-1:]], np.r_[smooth[:1], smooth, smooth[-1:]]
-    else:
-        bend = curv = np.zeros(len(y))
-        ok = np.zeros(len(y), dtype=bool)
-    i0 = np.maximum(j - 1, 0)
-    b0, b1 = bend[i0], bend[j]
-    span = t[j] - t[i0]
-    scaled = ok[i0] & ok[j]
-    small = np.where(scaled, np.fmin(np.abs(curv[i0]), np.abs(curv[j])) * span * span, np.fmin(np.abs(b0), np.abs(b1)))
-    pad = np.where(b0 * b1 > 0, small, 0.25 * small)
+    if len(y) <= 2:
+        return np.zeros(len(y))
+    dy = np.diff(y)
+    dd = np.diff(dy)
+    dt = np.diff(t)
+    sl = dy / dt
+    c = np.diff(sl) / (0.5 * (dt[1:] + dt[:-1]))
+    typ = float(_median(np.abs(sl))) if len(sl) else 0.0      # (at a peak the slope is ~0 there: its usual size counts)
+    smooth = np.abs(np.diff(sl)) <= SMOOTH * (np.abs(sl[1:]) + np.abs(sl[:-1]) + 2.0 * typ)
+    bend, curv, ok = np.r_[dd[:1], dd, dd[-1:]], np.r_[c[:1], c, c[-1:]], np.r_[smooth[:1], smooth, smooth[-1:]]
+    b0, b1 = bend[:-1], bend[1:]                                 # the interval j - 1 .. j, at j
+    span = dt
+    scaled = ok[:-1] & ok[1:]
+    small = np.where(scaled, np.fmin(np.abs(curv[:-1]), np.abs(curv[1:])) * span * span, np.fmin(np.abs(b0), np.abs(b1)))
+    return np.r_[0.0, np.where(b0 * b1 > 0, small, 0.25 * small)]
+
+
+def _between(u: np.ndarray, t: np.ndarray, y: np.ndarray, pads: Optional[np.ndarray] = None) -> Tuple[np.ndarray, np.ndarray]:
+    """What one run's own samples say about its value at the grid times `u`: its value where `u` is one of its samples;
+    between two of them, anything from the lower to the higher (a change can happen anywhere between two samples - a
+    step a recording took at its next sample), widened by how far its curve bends there (`_pads`, read once a run).
+    (low, high) at each u; linear in cost."""
+    j = np.clip(np.searchsorted(t, u, "left"), 0, len(t) - 1)
+    own = t[j] == u
+    prev = y[np.maximum(j - 1, 0)]
+    pad = (_pads(t, y) if pads is None else pads)[j]
     lo = np.where(own, y[j], np.fmin(prev, y[j]) - pad)
     hi = np.where(own, y[j], np.fmax(prev, y[j]) + pad)
     return lo, hi
@@ -1210,7 +1232,8 @@ def timed_difference(u: np.ndarray, ta: np.ndarray, ya: np.ndarray, tb: np.ndarr
     # slow run's samples, to within one of its steps.
     (ys, sgn), (tf, yf, hf) = ((yb2, -1.0), (ta, ya2, slow[1])) if slow[0] == "B" else ((ya2, 1.0), (tb, yb2, slow[1]))
     x = u[own]
-    lo_hi = [_between(x + dx, tf, yf) for dx in (-hf, 0.0, hf)]
+    pf = _pads(tf, yf)
+    lo_hi = [_between(x + dx, tf, yf, pf) for dx in (-hf, 0.0, hf)]
     flo = np.fmin.reduce([q[0] for q in lo_hi]) + (shift[own] if sgn > 0 else 0.0)
     fhi = np.fmax.reduce([q[1] for q in lo_hi]) + (shift[own] if sgn > 0 else 0.0)
     v = ys[js] + (0.0 if sgn > 0 else shift[own])           # the slow run's own value (B carries the turns)
