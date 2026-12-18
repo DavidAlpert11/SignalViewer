@@ -160,3 +160,22 @@ def test_a_file_whose_time_starts_again_is_said_and_opens_in_parts(tmp_path):
     jitter = tmp_path / "jitter.csv"                                                 # rows a little out of order: no restart
     jitter.write_bytes(b"Time,v\n0,1\n0.2,2\n0.1,3\n0.3,4\n0.4,5\n0.5,6\n0.6,7\n0.7,8\n")
     assert "restarts" not in st.open_file(str(jitter)).load_report
+
+
+def test_a_time_that_goes_back_is_said_on_the_progress_line(tmp_path, capsys):
+    """IV (unknowns): a clock reset 5 s back in the middle of a file - the rows were sorted silently and the two halves
+    interleaved (`parted` then compared a mix). Said on the [OK] line's next line, from the cache too."""
+    from app.store import Store
+    rows = ["Time,v"] + [f"{t / 10:.1f},{t}" for t in range(300)] + [f"{t / 10 - 5:.1f},{t}" for t in range(300, 600)]
+    p = tmp_path / "reset.csv"
+    p.write_bytes(("\n".join(rows) + "\n").encode())
+    for _ in range(2):                                   # read, then from the cache
+        lr = Store().open_file(str(p))
+        out = capsys.readouterr().out
+        assert lr.load_report["sorted"] and lr.load_report["timeFalls"] == 1
+        assert lr.load_report["largestFall"] == pytest.approx(4.9)
+        assert "[!] reset.csv: the time goes back 1 time(s), by up to 4.9 s" in out
+    q = tmp_path / "fine.csv"
+    q.write_bytes(b"Time,v\n0,1\n0.1,2\n0.2,3\n")
+    Store().open_file(str(q))
+    assert "[!]" not in capsys.readouterr().out

@@ -965,6 +965,10 @@ def load_csv(
             order = None
             if len(time_array) > 1 and np.any(np.diff(time_array) < 0):
                 log.info("Time column is not monotonic - sorting rows")
+                falls = -np.diff(time_array)
+                # said on the progress line: sorted silently, a clock reset reads as two runs interleaved
+                load_report["timeFalls"] = int((falls > 0).sum())
+                load_report["largestFall"] = float(np.nanmax(falls))
                 order = np.argsort(time_array, kind="stable")
                 load_report["sorted"] = True
                 time_array = time_array[order]
@@ -985,7 +989,9 @@ def load_csv(
                 _progress(1.0, "cache")
                 if _cache_store(key, {"delimiter": delimiter, "source": os.path.abspath(filepath), "timeIsIndex": time_is_index,
                                       "skipped": list(load_report["skippedColumns"]),
-                                      "restarts": load_report.get("restarts", 0), "segment": load_report.get("segment"), "labels": {n: {str(k): v for k, v in l.items()}
+                                      "restarts": load_report.get("restarts", 0), "segment": load_report.get("segment"),
+                                      "timeFalls": load_report.get("timeFalls", 0), "largestFall": load_report.get("largestFall", 0.0),
+                                      "labels": {n: {str(k): v for k, v in l.items()}
                                                                           for n, l in text_labels.items()}},
                                 time_array, signal_arrays):
                     reopened = _cache_load(key)  # switch to mmap -> frees the RAM copy
@@ -1023,7 +1029,9 @@ def load_csv(
         run.original_names = {n: o for n, o in zip(source_columns, columns) if n != o and n != "Time"}
         # a column of no values is left out of the signals; the report keeps its name (a cache from before has none)
         run.load_report = load_report if cached is None else {"fromCache": True, "skippedColumns": list(cached.get("skipped") or []),
-                                                              **{k: cached[k] for k in ("restarts", "segment") if cached.get(k)}}
+                                                              **{k: cached[k] for k in ("restarts", "segment", "timeFalls", "largestFall")
+                                                                 if cached.get(k)},
+                                                              **({"sorted": True} if cached.get("timeFalls") else {})}
         run.load_report["timeByName"] = bool(time_by_name)
         run.delimiter = delimiter
         run.decimal = decimal                       # live mode reads the appended rows the same way
@@ -1037,6 +1045,11 @@ def load_csv(
         # loaders' diagnostics go to the log (CC20)
         print(f"[OK] Loaded {run.csv_display_name}: {run.sample_count:,} samples, "
               f"{len(run.signals)} signals ({_fmt_bytes(_run_nbytes(run))})")
+        lrep = getattr(run, "load_report", None) or {}
+        if lrep.get("sorted") and lrep.get("timeFalls"):
+            print(f"[!] {run.csv_display_name}: the time goes back {lrep['timeFalls']:,} time(s), by up to "
+                  f"{lrep['largestFall']:.6g} s - the rows were sorted by time. A clock reset or two recordings in one "
+                  "file are then mixed together: check the file (or split it) before comparing it.")
         return run
 
     except LoadCancelled:
