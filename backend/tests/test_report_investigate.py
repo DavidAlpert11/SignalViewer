@@ -392,3 +392,23 @@ def test_what_to_look_at_says_what_parted_first_and_what_was_changed(pair):
     items = [{"kind": "part", "part": n, "arg": "", "opts": [], "runs": [a, b]} for n in ("summary", "parted")]
     md, _ = expand_all(s, "⟦0⟧\n\n## Parted\n\n⟦1⟧", items, "he", final=True)
     assert "\u2066param.kt 0.05 → 0.055\u2069" in md                 # RTL: the change reads from the old value to the new
+
+
+def test_the_analysis_refusals_are_said_in_hebrew(tmp_path, pair):
+    """Follow-up 14: what svcore refuses (no common name, a signal not found, no overlap) reached a Hebrew report in
+    English; `pa_err` says it in Hebrew, anything it has no words for stays as written."""
+    import pandas as pd
+    from app.reportparts_base import S
+    from app.reportparts_investigate import said
+    s, a, b = pair
+    pd.DataFrame({"time": [0.0, 1.0, 2.0], "x": [1.0, 2.0, 3.0]}).to_csv(tmp_path / "other.csv", index=False)
+    c = s.open_file(str(tmp_path / "other.csv")).id
+    cases = (([a, c], [], "לשתי הריצות אין סיגנל באותו שם"), ([a, b], ["signals nothing_like_it"], "אין סיגנל בשם"),
+             ([a, b], ["signals zz*"], "אינו מתאים ל-"), ([a, b], ["from 500", "to 600"], "הטווח מחוץ לזמן"))
+    for runs, opts, want in cases:
+        for lang in ("he", "en"):
+            items = [{"kind": "part", "part": "parted", "arg": "", "opts": opts, "runs": runs}]
+            expand_all(s, "⟦0⟧", items, lang)
+            assert items[0]["kind"] == "error", (opts, items[0])
+            assert (want in items[0]["error"]) == (lang == "he"), (lang, opts, items[0]["error"])
+    assert said(S["he"], "Something new.") == "Something new." and said(S["en"], "A chosen file has no samples.") == "A chosen file has no samples."

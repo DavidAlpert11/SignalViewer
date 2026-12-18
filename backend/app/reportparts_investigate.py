@@ -61,7 +61,16 @@ def _words(arg: str, S_: Dict[str, Any]) -> List[str]:
     return [x for x in got if x.lower() not in ("vs", "against")]
 
 
-def _signals(store, rid: str, want: Sequence[str]) -> List[str]:
+def said(S_: Dict[str, Any], msg: str) -> str:
+    """An analysis' refusal (English, svcore) in the report's language: the first of `pa_err`'s patterns it matches."""
+    for pat, words in S_.get("pa_err") or ():
+        m = re.fullmatch(pat, msg, re.S)
+        if m:
+            return words.format(*m.groups())
+    return msg
+
+
+def _signals(store, rid: str, want: Sequence[str], S_: Dict[str, Any]) -> List[str]:
     """`signals` as the file names them: the exact name, without its unit, any case, or a pattern."""
     from svcore.naming import SignalNameError, resolve_signal_name
     have = list(store.get(rid).run.signals)
@@ -70,22 +79,22 @@ def _signals(store, rid: str, want: Sequence[str]) -> List[str]:
         if any(c in n for c in "*?") and n not in have:
             got = [x for x in have if fnmatch.fnmatchcase(x.lower(), n.lower())]
             if not got:
-                raise PartError("No signal of %s matches \"%s\"." % (store.get(rid).name, n))
+                raise PartError(S_["pa_no_match"].format(f=store.get(rid).name, n=n))
             out += got
             continue
         try:
             out.append(resolve_signal_name(have, n, store.get(rid).name))
         except SignalNameError as e:
-            raise PartError(str(e)) from None
+            raise PartError(said(S_, str(e))) from None
     return list(dict.fromkeys(out))
 
 
-def _ask(fn, src, req):
+def _ask(fn, src, req, S_: Dict[str, Any]):
     from svcore.investigate_runs import RequestError
     try:
         return fn(src, req)
     except RequestError as e:
-        raise PartError(str(e)) from None
+        raise PartError(said(S_, str(e))) from None
 
 
 # ------------------------------------------------------------------ Where they parted
@@ -110,7 +119,7 @@ def parted_request(store, rids: Sequence[str], arg: str, o: Dict, S_: Dict[str, 
                         alignSignal=by if align == "auto" else None,
                         range="span" if span else "event" if o.get("event") is not None else "whole",
                         t0=o.get("t0", float("-inf")) if span else None, t1=o.get("t1", float("inf")) if span else None,
-                        event=o.get("event"), signals=_signals(store, a, o.get("signals") or []),
+                        event=o.get("event"), signals=_signals(store, a, o.get("signals") or [], S_),
                         floor=float(o.get("ignore") or 0.0), cols=HEAT_COLS, reference=o.get("reference", "A"))
     return req, a, b
 
@@ -120,7 +129,7 @@ def parted_result(store, rids: Sequence[str], arg: str, o: Dict, S_: Dict[str, A
     if req is None:
         return None
     from svcore.investigate_runs import where_parted
-    return _ask(where_parted, store._source(), req), a, b
+    return _ask(where_parted, store._source(), req, S_), a, b
 
 
 def parted(p: Part, rids: List[str], arg: str, o: Dict):
@@ -395,11 +404,11 @@ def changed_result(store, rids: Sequence[str], arg: str, o: Dict, S_: Dict[str, 
     if o.get("t0") is None or o.get("t1") is None:
         raise PartError(S_["wc_need_span"])
     other = pick(store, [r for r in rids if r != rid], o["compare"], S_) if o.get("compare") else None
-    sigs = ["%s/%s" % (rid, n) for n in _signals(store, rid, o.get("signals") or [])]
+    sigs = ["%s/%s" % (rid, n) for n in _signals(store, rid, o.get("signals") or [], S_)]
     req = ChangedRequest(a=float(o["t0"]), b=float(o["t1"]), sigs=sigs, runs=[] if sigs else [rid], recording=[rid],
                          compare=[other] if other else [], align="state" if o.get("alignName") else "start",
                          state=o.get("alignName"))
-    return _ask(what_changed, store._source(), req), rid, other
+    return _ask(what_changed, store._source(), req, S_), rid, other
 
 
 def changed(p: Part, rids: List[str], arg: str, o: Dict):

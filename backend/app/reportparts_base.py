@@ -369,6 +369,7 @@ S: Dict[str, Dict[str, Any]] = {
         "wc_hl": "{rec}: {n} signals changed between {a} and {b} s, the first {name} at {t} s",
         "bad_num": "{part}: \"{o}\" needs a number, e.g. {key} 2.",
         "bad_opt": "{part}: the option \"{o}\" is not known (known: {known}).",
+        "pa_no_match": "No signal of {f} matches \"{n}\".",
         "no_ref": "No object named \"{r}\" (objects: {list}).", "no_base": "No open file named like \"{b}\" (files: {list}).",
     },
     "he": {
@@ -742,6 +743,29 @@ S: Dict[str, Dict[str, Any]] = {
         "wc_hl": "{rec}: {n} סיגנלים השתנו בין {a} ל-{b} ש', הראשון {name} ב-{t} ש'",
         "bad_num": "{part}: \"{o}\" דורש מספר, למשל {key} 2.",
         "bad_opt": "{part}: האפשרות \"{o}\" אינה מוכרת (מוכרות: {known}).",
+        # follow-up 14: what the two-runs analysis (svcore/investigate_runs.py, svcore/naming.py) refuses, said in Hebrew -
+        # the English pattern, the sentence with its groups; a sentence with no words here stays as written
+        "pa_err": [
+            (r"A chosen file has no samples\.", "לאחד הקבצים שנבחרו אין דגימות."),
+            (r"Choose the state signal both runs are counted from\.", "בחרו את סיגנל המצב ששתי הריצות נספרות ממנו (align state SIGNAL)."),
+            (r"The runs cannot be lined up on (.+): one of them never enters the state B is in there\.",
+             "אי אפשר ליישר את הריצות לפי {0}: אחת מהן אף פעם לא נכנסת למצב ש-B נמצא בו שם."),
+            (r"Choose a signal both runs have, to line them up by\.", "בחרו סיגנל שיש בשתי הריצות, כדי ליישר לפיו (align auto SIGNAL)."),
+            (r"The two runs have no signal of the same name: A has (.+?); B has (.+?)\. The names look alike (.+?)\. Signals are paired .*",
+             "לשתי הריצות אין סיגנל באותו שם: ב-A יש {0}; ב-B יש {1}. השמות דומים ({2}). סיגנלים מותאמים לפי השם המדויק: תנו להם אותם שמות בשני הקבצים, או בדקו שאלה שתי הריצות שהתכוונתם אליהן."),
+            (r"The two runs have no signal of the same name: A has (.+?); B has (.+?)\. Signals are paired .*",
+             "לשתי הריצות אין סיגנל באותו שם: ב-A יש {0}; ב-B יש {1}. סיגנלים מותאמים לפי השם המדויק: תנו להם אותם שמות בשני הקבצים, או בדקו שאלה שתי הריצות שהתכוונתם אליהן."),
+            (r"None of the signals asked is in both runs \((.+?)\)\. Both have (.+): ask for some of those\.",
+             "אף אחד מהסיגנלים שביקשתם אינו בשתי הריצות ({0}). בשתיהן יש {1}: בקשו מהם."),
+            (r"Lined up this way the runs do not overlap in time\. Try another way of lining them up\.",
+             "כשהן מיושרות כך, הריצות לא חופפות בזמן. נסו דרך יישור אחרת (align)."),
+            (r"The range is outside the time both runs cover\.", "הטווח מחוץ לזמן ששתי הריצות מכסות (from / to)."),
+            (r"Put both cursors around the span \(the second after the first\)\.", "from חייב להיות לפני to."),
+            (r"'(.+)' matches several signals in (.+?): (.+)\. Write the full name\.", "\"{0}\" מתאים לכמה סיגנלים ב-{1}: {2}. כתבו את השם המלא."),
+            (r"No signal named '(.+)' in (.+?)\. Did you mean (.+)\? Every name: .*", "אין סיגנל בשם \"{0}\" ב-{1}. אולי {2}?"),
+            (r"No signal named '(.+)' in (.+?)\. Every name: .*", "אין סיגנל בשם \"{0}\" ב-{1}."),
+        ],
+        "pa_no_match": "אף סיגנל של {f} אינו מתאים ל-\"{n}\".",
         "no_ref": "אין אובייקט בשם \"{r}\" (אובייקטים: {list}).", "no_base": "אין קובץ פתוח בשם כמו \"{b}\" (קבצים: {list}).",
     },
 }
