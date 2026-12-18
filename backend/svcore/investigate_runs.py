@@ -16,7 +16,7 @@ import numpy as np
 from svcore.investigate import Source, change_clusters, first_changes
 from svcore.memcache import CACHE
 
-ALIGNS = ("start", "aligned", "state", "auto")
+ALIGNS = ("start", "aligned", "state", "auto", "shift")
 RANGES = ("whole", "span", "event")
 
 
@@ -144,6 +144,7 @@ class PartedRequest:
     state: Optional[str] = None
     stateAt: Optional[float] = None
     alignSignal: Optional[str] = None
+    shiftBy: Optional[float] = None
     range: str = "whole"
     t0: Optional[float] = None
     t1: Optional[float] = None
@@ -193,6 +194,10 @@ def _shift(src: Source, req: PartedRequest, a_names: Dict[str, str], b_names: Di
         if s is None:
             raise RequestError(f"The runs cannot be lined up on {req.state}: one of them never enters the state B is in there.")
         return {"shift": s, "state": {"name": req.state, "value": vb, "text": lb}}
+    if req.align == "shift":                     # IV10: a given shift (the one found by itself, Line up by ...)
+        if req.shiftBy is None or not np.isfinite(req.shiftBy):
+            raise RequestError("Line up by a shift: give the shift (A's time = B's time + shift, in seconds).")
+        return {"shift": float(req.shiftBy)}
     s0 = float(compare_shift("aligned" if req.align == "aligned" else "start", sb, sb, sa) or 0.0)
     if req.align != "auto":
         return {"shift": s0}
@@ -253,30 +258,32 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
 
     labels = {n: ((src.signals(a_names[n]) or {}).get(n) or {}, (src.signals(b_names[n]) or {}).get(n) or {}) for n in common}
 
-    on_b: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}       # A's time on B's clock, once per time vector (IV perf)
+    told_labels = dict(labels)                                # as the files give them (`pairs` replaces a state's)
 
-    def pairs():
+    def pairs(at: float, names: List[str], labs: Dict[str, Tuple[dict, dict]]):
+        """(name, A on B's clock - lined up by `at`, B) of these names; `labs` gets a state's texts in common."""
         from svcore.divergence import by_text
-        for n in common:
+        on_b: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}   # A's time on B's clock, once per time vector (IV perf)
+        for n in names:
             try:
                 ta, ya = src.signal(f"{a_names[n]}/{n}")
                 tb, yb = src.signal(f"{b_names[n]}/{n}")
             except (KeyError, ValueError):
                 continue
-            if labels[n][0] or labels[n][1]:            # a state with texts: compared by its texts, not its codes
-                ya, yb, both_texts = by_text(np.asarray(ya, dtype=np.float64), labels[n][0], np.asarray(yb, dtype=np.float64),
-                                             labels[n][1])
-                labels[n] = (both_texts, both_texts)
+            if told_labels[n][0] or told_labels[n][1]:  # a state with texts: compared by its texts, not its codes
+                ya, yb, both_texts = by_text(np.asarray(ya, dtype=np.float64), told_labels[n][0],
+                                             np.asarray(yb, dtype=np.float64), told_labels[n][1])
+                labs[n] = (both_texts, both_texts)
             # the signals of one file share their time vector: one copy of it moved, not one per signal (300
             # signals of a million samples: 2.4 GB)
             if id(ta) not in on_b:
-                on_b[id(ta)] = (ta, np.asarray(ta, dtype=np.float64) - shift)
+                on_b[id(ta)] = (ta, np.asarray(ta, dtype=np.float64) - at)
             yield n, (on_b[id(ta)][1], ya), (tb, yb)
     if req.reference not in ("A", "B"):
         raise RequestError("Reference: A or B - the run that is fine.")
     k, floor, persist = max(0.5, req.k), min(max(0.0, req.floor), 1.0), max(1, req.persist)
     cols = min(max(req.cols, 1), 4000)
-    got = list(pairs())
+    got = list(pairs(shift, common, labels))
     kinds: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
     prepared = _kept(src, a_names, b_names, shift, labels, kinds)
     # IV perf: the same question but the heat map's width (a resize): the answer kept, its heat rows made again
@@ -306,11 +313,23 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
                 x["idA"], x["idB"] = f"{a_names[x['name']]}/{x['name']}", f"{b_names[x['name']]}/{x['name']}"
             if "t" in x:
                 x["tA"] = x["t"] + shift
+    ts = None
+    if res["ranked"] or res["already"]:          # IV10: does one shift in time explain the partings? said, never applied
+        ts = time_shift(src, got, res, shift, a_names, b_names, told_labels, pairs, r0, r1, span0,
+                        dict(k=k, floor=floor, persist=persist))
     states = {n for n in common if labels[n][0] or labels[n][1] or src.discrete(f"{a_names[n]}/{n}")
               or src.discrete(f"{b_names[n]}/{n}")}
     told = story(got, res, r0, r1, reference=req.reference, persist=persist, labels=labels, states=states,
                  ends={"A": ea - shift, "B": eb}, k=k, floor=floor)
+    if ts:
+        line = {"t": float(r0), "kind": "shift", "signals": ts["signals"], "brief": True,
+                **{key: ts[key] for key in ("later", "uncertainty", "explains", "partedWith", "partedWithout", "first",
+                                            "groups", "drift") if key in ts}}
+        told["story"] = [line] + list(told.get("story") or [])
+        if ts["explains"] == "all":
+            told["lookFirst"] = {**(told.get("lookFirst") or {}), "shift": line}
     out = {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined, "reference": req.reference,
+           **({"timeShift": ts} if ts else {}),
            **told, "inputs": inputs(src, both, a_names, b_names, shift, kinds),
            "range": {"kind": req.range, "t0": r0, "t1": r1, "event": req.event,
                      "eventA": req.event + shift if req.event is not None else None},
@@ -318,6 +337,53 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
            "onlyA": [n for n in a_names if n not in b_names], "onlyB": [n for n in b_names if n not in a_names]}
     if ask:
         CACHE.put(ask, (pickle.dumps(out), cols), "parted")
+    return out
+
+
+RECHECK = 64        # IV10: the parted signals judged again lined up by the shift found (the rest counted as still parted)
+
+
+def time_shift(src: Source, got: list, res: dict, shift: float, a_names: Dict[str, str], b_names: Dict[str, str],
+               labels: Dict[str, Tuple[dict, dict]], pairs, r0: float, r1: float, span0: Optional[float],
+               how: dict) -> Optional[dict]:
+    """IV10: whether one shift in time explains the partings (svcore/time_shift.py estimates it from the parted signals
+    and some that stayed the same; here the parted ones - and those voters - are judged again lined up by it, kept in
+    the memory cache by that lining up so *Line up by* reads nothing again). None when no shift is found, or lined up
+    by it fewer than MIN_SUPPORT parted signals come together and the clocks do not drift. The fields: the route's
+    docstring (app/routes/divergence.py, `timeShift`)."""
+    from svcore.divergence import judge
+    from svcore.time_shift import MIN_SUPPORT, VOTERS, estimate
+    by = {n: (a, b) for n, a, b in got}
+    parted = [x["name"] for x in res["ranked"] + res["already"] if not x.get("pseudo") and x["name"] in by]
+    moving = [x["name"] for x in res["same"] if not x.get("pseudo") and x["name"] in by]
+    voters = (parted + moving)[:VOTERS]
+    est = estimate([(n, *by[n]) for n in voters], r0, r1)
+    if est is None:
+        return None
+    at = shift - est["later"]                    # B later by `later`: A's time = B's time + shift - later
+    check = parted[:RECHECK] + [n for n in voters if n not in parted]
+    kinds: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+    prepared = _kept(src, a_names, b_names, at, {n: labels[n] for n in check}, kinds)
+    still = []
+    for n, a, b in pairs(at, check, {}):
+        x = judge(prepared(n, a, b), a, b, n, r0, r1, span0=span0, **how)
+        if x["status"] in ("parted", "already"):
+            still.append(x)
+    still.sort(key=lambda x: x["t"])
+    gone = [n for n in parted[:RECHECK] if n not in {x["name"] for x in still}]
+    # the shift is a finding only when the signals that show it come together lined up by it (signals that merely
+    # stop parting in a shorter overlap say nothing about it)
+    if len([n for n in gone if n in est["signals"]]) < MIN_SUPPORT and "drift" not in est:
+        return None
+    left = len(still) + max(0, len(parted) - RECHECK)
+    out = {"shift": at, "later": est["later"], "uncertainty": est["uncertainty"], "signals": est["signals"],
+           "explains": "all" if left == 0 else "some" if left < len(parted) else "none",
+           "partedWith": left, "partedWithout": len(parted), "cameTogether": gone,
+           **({"first": {"name": still[0]["name"], "t": still[0]["t"], "tUncertainty": still[0].get("tUncertainty", 0.0)}}
+              if still else {}),
+           **({"checked": RECHECK} if len(parted) > RECHECK else {}),
+           **({"groups": est["groups"]} if len(est["groups"]) > 1 else {}),
+           **({"drift": est["drift"]} if "drift" in est else {})}
     return out
 
 

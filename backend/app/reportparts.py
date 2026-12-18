@@ -787,6 +787,21 @@ def pick_base(store, rids: Sequence[str], want: str, lang: str = "en") -> str:
     return hit
 
 
+def _shift_note(p: Part, base: str, others: List[str], names: List[str], other_id) -> None:
+    """IV10: a file that is the base file shifted in time (svcore/time_shift.py `between`, on the signals that differ
+    most) - said before the differences, which stay those of the times as recorded."""
+    from svcore.time_shift import VOTERS, between
+    st = p.store
+    for r in others:
+        pairs = [(n, _sig(st, f"{base}/{n}"), _sig(st, other_id(r, n))) for n in names[:VOTERS]]
+        got = between(pairs)
+        if got:
+            later = got["later"]
+            p.say(p.S["diff_shift"].format(other=st.get(r).name, base=st.get(base).name, s="%.3g" % abs(later),
+                                           u="%.2g" % got["uncertainty"], n=len(got["signals"]),
+                                           when=p.S["diff_later" if later > 0 else "diff_earlier"]))
+
+
 def differences(p: Part, rids: List[str], arg: str, o: Dict):
     st, S_ = p.store, p.S
     if len(rids) < 2:
@@ -861,6 +876,7 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
     if not differ:
         p.say("*%s*" % S_["diff_same"])
         return
+    _shift_note(p, base, others, [d["name"] for d in differ], lambda r, n: f"{r}/{onames[r][key(n)]}")
     # the top: one per family (IMU.AccX / AccY / AccZ is one row on top; all are in the table at the end)
     top, fams = [], set()
     for d in differ:

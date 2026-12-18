@@ -1916,11 +1916,14 @@ def build_parser() -> argparse.ArgumentParser:
                                    "Earlier is a candidate, not a cause: it shows how a change spread. Exit 0 something "
                                    "parted, 3 nothing did, 1 an input could not be used.")
     p.add_argument("a", help="run A (the difference is A - B)"); p.add_argument("b", help="run B (times are B's)")
-    p.add_argument("--align", default="start", choices=["start", "aligned", "state", "auto"],
+    p.add_argument("--align", default="start", choices=["start", "aligned", "state", "auto", "shift"],
                    help="line A up with B: from each one's start, as the files' times say, from the start of the same "
-                        "state (--state), or by the best match of one signal (--align-signal)")
+                        "state (--state), by the best match of one signal (--align-signal), or by a given shift "
+                        "(--shift-by: the one the answer finds by itself when the runs differ by a shift in time)")
     p.add_argument("--state", help="with --align state: the state signal both runs are counted from")
     p.add_argument("--align-signal", help="with --align auto: the signal to match (default: the first common one that moves)")
+    p.add_argument("--shift-by", type=float, metavar="S", help="with --align shift: A's time = B's time + S (seconds, "
+                   "on the files' own times) - the answer's timeShift.shift")
     p.add_argument("--from", dest="t0", type=float, help="only the span from this time (s, B's time); a signal already "
                    "apart there is listed apart, with when it parted")
     p.add_argument("--to", dest="t1", type=float, help="only the span up to this time (s, B's time)")

@@ -116,7 +116,7 @@ def parted_request(store, rids: Sequence[str], arg: str, o: Dict, S_: Dict[str, 
     if span and o.get("event") is not None:
         raise PartError(S_["pa_span_event"])
     req = PartedRequest(runsA=[a], runsB=[b], align=align, state=by if align == "state" else None,
-                        alignSignal=by if align == "auto" else None,
+                        alignSignal=by if align == "auto" else None, shiftBy=o.get("shiftBy"),
                         range="span" if span else "event" if o.get("event") is not None else "whole",
                         t0=o.get("t0", float("-inf")) if span else None, t1=o.get("t1", float("inf")) if span else None,
                         event=o.get("event"), signals=_signals(store, a, o.get("signals") or [], S_),
@@ -153,6 +153,8 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
         p.say(table(S_["pa_inputs_head"], [[x["name"], fmt(x["a"]), fmt(x["b"])] for x in res["inputs"]]))
     else:
         p.say(S_["pa_inputs_none"])
+    if res.get("timeShift"):                     # IV10: a shift in time differs too - said, never applied
+        p.say("%s." % shift_sentence(res["timeShift"], p.lang))
     only = [S_["pa_only"].format(side=side, n=len(res[k]), list=_list(res[k], 8)) for side, k in (("A", "onlyA"), ("B", "onlyB")) if res[k]]
     if only:
         p.say(" ".join(only))
@@ -577,6 +579,8 @@ def story_sentence(e: Dict, ref: str, lang: str = "en") -> str:
     k, sig = e["kind"], e["signals"]
     oth = "B" if e.get("run") == "A" else "A"
     n4 = lambda v: i(_g(v, ".4g"))                                     # noqa: E731
+    if k == "shift":
+        return shift_sentence(e, lang)
     if k == "parted":
         if len(sig) == 1:
             text = W["parted"].format(sig=w.said(e, sig), first=W["first"] if e.get("first") else "",
@@ -646,6 +650,32 @@ def story_sentence(e: Dict, ref: str, lang: str = "en") -> str:
     return W["unknown"].format(sig=w.names(sig), kind=w.kind(k))
 
 
+def shift_sentence(e: Dict, lang: str = "en") -> str:
+    """IV10: the runs differ by a shift in time (svcore/investigate_runs.py `time_shift`: the answer's timeShift, the
+    account's first line) - which run is later, by how much, and what lining them up that way would leave."""
+    w = _Words(lang)
+    W, i = w.W, w.i
+    late, early = ("B", "A") if e["later"] >= 0 else ("A", "B")
+    s, u = i(_g(abs(e["later"]), ".3g")), i(_g(e["uncertainty"], ".2g"))
+    rest = [g for g in e.get("groups") or [] if not g.get("shifted")]
+    if rest:
+        others = [n for g in rest for n in g["signals"]]
+        text = W["shift_part"].format(sig=w.names(e["signals"]), late=late, early=early, s=s, u=u,
+                                      rest=W["shift_rest"].format(n=i(len(others))))
+    else:
+        text = W["shift"].format(late=late, early=early, s=s, u=u, n=i(len(e["signals"])))
+    if e.get("explains") == "all":
+        text += W["shift_all"]
+    elif e.get("explains") == "some" and e.get("first"):
+        f = e["first"]
+        text += W["shift_some"].format(k=i(e["partedWith"]), m=i(e["partedWithout"]), name=i(_bare(f["name"])), at=w.at(f))
+    d = e.get("drift")
+    if d:
+        text += W["shift_drift"].format(a=i(_g(abs(d["start"]), ".3g")), b=i(_g(abs(d["end"]), ".3g")),
+                                        t0=i(_g(d["t0"], ".4g")), t1=i(_g(d["t1"], ".4g")))
+    return text
+
+
 def story_at(e: Dict, lang: str = "en") -> str:
     """An event's time as the account says it: "about" where it is uncertain."""
     return _Words(lang).at(e)
@@ -655,6 +685,9 @@ def look_first(lf: Optional[Dict], ref: str, lang: str = "en", label: bool = Tru
     """*Where to look first*: the first parting (or switch) and the first thing the other run did that the reference
     never did - "" when nothing parted. `label`: the sentence starts with its label ("Where to look first: ...");
     False - the report writes the label itself, in bold."""
+    if lf and lf.get("shift"):                   # IV10: one shift in time explains every parting - that first
+        line = shift_sentence(lf["shift"], lang)
+        return "%s: %s" % (_Words(lang).W["look_label"], line) if label else line
     if not lf or not lf.get("parted"):
         return ""
     w = _Words(lang)

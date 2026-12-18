@@ -39,12 +39,14 @@ or late. Every sample of both runs counts (a 5 ms excursion fails). Per-signal t
 ## A simulation against a test
 
 Two clocks and two naming habits: `--align auto` lines the run up by cross-correlation (`--align-on NAME`, or
-`--align SECONDS`), names match with or without their unit. The shift found is the first line of the answer.
+`--align SECONDS`), names match with or without their unit. The shift found is the first line of the answer. Without
+`--align`, a run that is the golden run shifted in time (several signals agree, and moving it takes their differences
+away) is said in that line too - `timeShift` in the JSON, never applied: compare again with the `--align` it gives.
 
 ## Where two runs parted
 
 ```bash
-signalviewer-cli parted A B [--from T0 --to T1 | --event T] [--align start|aligned|state|auto] [--signals "A, B"] [--ignore-below 0.01] [--plot parted.png] --json
+signalviewer-cli parted A B [--from T0 --to T1 | --event T] [--align start|aligned|state|auto|shift] [--signals "A, B"] [--ignore-below 0.01] [--plot parted.png] --json
 ```
 
 Every signal both runs have (matched by name), A - B against a threshold of its own: the precision its values are
@@ -58,7 +60,12 @@ follows, with its `lag`; a null lag: the order only). Signals in one of `groups`
 told. `same`: never parted; `skipped`: left out, with why. With `--from` / `--to`, the ones already apart at the
 span's start are listed under `already`, with when they parted; `--event T` ranks only what parted before a moment
 of B. Runs that start at different moments: `--align state --state NAME` (from the start of the same state) or
-`--align auto` (the best match of one signal, `--align-signal`). `--plot parted.png` also draws the first ranked
+`--align auto` (the best match of one signal, `--align-signal`). **A shift in time is one of the differences**:
+when one shift explains partings, `timeShift` says it (`later`: how much later B is, `uncertainty`, `signals`,
+`explains` all / some / none, `partedWith` against `partedWithout`, `first` still parting, `groups` when only some
+signals are shifted, `drift` when it grows through the run) and the account's first line is a `shift` - tell the user
+that first; it is never applied: `--align shift --shift-by <timeShift.shift>` asks again lined up that way.
+`--plot parted.png` also draws the first ranked
 signals (`--plot-top N`, default 4): A and B together and A - B around each parting time, marked - look at it before
 you tell the user (over MCP the picture comes with the answer). A solver's numeric chatter parting everything:
 `--ignore-below 0.01` ignores differences under 1 % of each signal's range (off by default). Exit 0 something

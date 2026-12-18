@@ -185,6 +185,28 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
 
 
 
+def compare_shifts(ca: "CompareAllRequest", rows: list) -> Dict[str, Any]:
+    """IV10: each file that looks like the baseline file shifted in time (svcore/time_shift.py `between`, on the rows
+    that differ most, at most VOTERS) - {run id: {later (s: how much later it is than the baseline), uncertainty,
+    signals}}. Said beside the list, never applied (the panel's *Align* moves the file). Only against a baseline file
+    over the times as shown (not the mean, not segments: their times are each one's own)."""
+    from svcore.time_shift import VOTERS, between
+    base = ca.baselineRun
+    if base not in ca.runs or ca.windows:
+        return {}
+    out: Dict[str, Any] = {}
+    for rid in ca.runs:
+        if rid == base:
+            continue
+        mine = [x for x in rows if not x.get("error") and rid in x["sigs"] and base in x["sigs"]
+                and any(d["run"] == rid and (d.get("rmsDiff") or 0) > 0 for d in x["diffs"])][:VOTERS]
+        pairs = [(x["name"], store.signal(f"{base}/{x['sigs'][base]}"), store.signal(f"{rid}/{x['sigs'][rid]}")) for x in mine]
+        got = between(pairs)
+        if got:
+            out[rid] = {k: got[k] for k in ("later", "uncertainty", "signals")}
+    return out
+
+
 def _pair_by_tolerances(present: Dict[str, Dict[str, str]], tol: Dict[str, Any], base_run: str) -> None:
     """M2 (student review): an entry {"as": "name in the other file"} pairs the baseline's signal with a signal named
     differently in the other files (y in a simulation, pitch_deg in a measurement) - the rule `cli compare` reads."""

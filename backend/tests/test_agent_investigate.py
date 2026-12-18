@@ -160,7 +160,7 @@ def test_the_mcp_server_offers_both_and_answers_them():
     tools = {t["name"]: t for t in mcp.tools()}
     assert {"parted", "changed"} <= set(tools)
     p = tools["parted"]["inputSchema"]
-    assert p["required"] == ["a", "b"] and p["properties"]["align"]["enum"] == ["start", "aligned", "state", "auto"]
+    assert p["required"] == ["a", "b"] and p["properties"]["align"]["enum"] == ["start", "aligned", "state", "auto", "shift"]
     assert tools["changed"]["inputSchema"]["required"] == ["file", "t0", "t1"]
     assert tools["changed"]["annotations"]["readOnlyHint"] is True and "annotations" not in tools["parted"]   # --plot writes
     r = mcp.call("parted", {"a": A, "b": B})

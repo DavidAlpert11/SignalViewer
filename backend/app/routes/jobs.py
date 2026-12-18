@@ -9,7 +9,7 @@ from app import report as reports, report_office
 from svcore.atomic import write_text as _write_text
 from app.common import atomic_path, fail, open_paths
 from app.jobs import JobCancelled, jobs
-from app.routes.compare import CompareAllRequest, _tolerances, compare_table
+from app.routes.compare import CompareAllRequest, _tolerances, compare_shifts, compare_table
 from app.routes.export import ReportRequest, _check_target
 from app.store import LoadError, store
 
@@ -200,7 +200,8 @@ def start_job(req: JobRequest):
         _tolerances(ca)                       # 26.U5: a wrong tolerance is said now, not as a failed job
 
         def work(job):
-            return {"signals": compare_table(ca, job.report)}
+            rows = compare_table(ca, job.report)
+            return {"signals": rows, "shifts": compare_shifts(ca, rows)}     # IV10: a file shifted in time, said
     else:
         fail(400, f"Unknown job: {req.kind}")
     job = jobs.start(req.kind, req.label or req.kind, work)

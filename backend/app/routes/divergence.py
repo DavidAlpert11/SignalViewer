@@ -9,10 +9,13 @@ Request (DivergenceRequest):
                     run of its own). The difference is A - B.
     align           how A is lined up with B: "start" (the same time from each one's start, default), "aligned" (as
                     shown, the files' time offsets), "state" (from the start of the same occurrence of a state, as What
-                    changed's compare), "auto" (from the start, then moved by the best match of one signal, auto_shift)
+                    changed's compare), "auto" (from the start, then moved by the best match of one signal, auto_shift),
+                    "shift" (IV10: by a given shift - `shiftBy`, A's time = B's time + shiftBy on the files' shown times;
+                    the screen's *Line up by ...* asks it with timeShift.shift)
     state           align "state": the state signal's name; stateAt: a moment in B inside the occurrence wanted
                     (default: the span's start, else the event, else B's start)
     alignSignal     align "auto": the signal's name to match (default: the first common one that moves)
+    shiftBy         align "shift": the shift (s)
     range           "whole" (the overlap, default), "span" (t0..t1, the cursors), "event" (from the start to `event`)
     t0, t1          range "span"
     event           a moment marked in B: range "event" ends there; with any range the difference there is given
@@ -84,7 +87,22 @@ Answer:
              line `brief` or not (the brief account: at most 2 E + 1 lines); from the cascade on no parted / outside /
              runaway line
     storyLeft  the partings without a line of their own (from the cascade on)
-    lookFirst  {parted, event}: the first parting, and the first thing the other run did that the reference never did
+    lookFirst  {parted, event}: the first parting, and the first thing the other run did that the reference never did;
+             shift: the story's `shift` line when that shift explains every parting (said first)
+    timeShift  IV10, only when something parted and one shift in time explains partings (svcore/time_shift.py: estimated
+             from up to 24 signals - the parted first, then some that stayed the same -, each its own best match, the
+             ones that agree grouped; the parted ones judged again lined up by it). Never applied: the answer above is
+             for the lining up asked. Fields: shift (s, as `shift`: give it as shiftBy to line up that way), later (s:
+             how much later B is than A as lined up now), uncertainty (s), signals (the names that show it),
+             explains ("all": lined up by it nothing parts; "some": fewer part; "none"), partedWith (how many would
+             still part - or newly part, of the signals it was read on - lined up by it), partedWithout (how many part
+             now), cameTogether (the parted names that no longer part lined up by it), first {name, t, tUncertainty}
+             (the first that still parts then, B's time), checked (only the first this many parted were judged again;
+             the rest counted as still parting), groups [{later, uncertainty, signals, shifted}] (when the signals do
+             not all agree: these are later by X, the others are not - a delay in part of the chain), drift {start,
+             end, t0, t1, rate, signals} (the shift read at the start and the end of the overlap grows evenly - two
+             clocks at different rates; rate in s per s). Also the account's first line: {kind "shift", t (the range's
+             start), signals, later, uncertainty, explains, partedWith, partedWithout, first?, groups?, drift?}
     ranked items may also carry: artefact ("singular": an Euler angle's parting where its triple is singular),
              afterCascade (true), pseudo ("attitudeAngle": the angle between the two runs' attitudes from a quaternion
              both have, `of` its four names; idA / idB null - no series of its own)
@@ -107,6 +125,7 @@ class DivergenceRequest(BaseModel):
     state: Optional[str] = None
     stateAt: Optional[float] = None
     alignSignal: Optional[str] = None
+    shiftBy: Optional[float] = None
     range: str = "whole"
     t0: Optional[float] = None
     t1: Optional[float] = None

@@ -605,5 +605,31 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
         v = x.get("rmsPct")
         return -float(v) if v is not None else (-1e18 if x["status"] == "error" else 1.0)
     rows.sort(key=rank)
+    if not out.get("shift"):                     # IV10: not lined up as asked - a shift in time is one of the differences
+        said = _shift_found(store, g, n, rows, os.path.basename(golden), os.path.basename(path))
+        if said:
+            out["timeShift"], msg = said
+            out["results"].append({"name": "(time alignment)", "status": "info", "message": msg})
     out["results"] += rows
     return out
+
+
+def _shift_found(store: Any, g: Any, n: Any, rows: List[Dict[str, Any]], gname: str,
+                 nname: str) -> Optional[Tuple[Dict[str, Any], str]]:
+    """IV10: whether the run is the golden run shifted in time (svcore/time_shift.py `between`: several signals agree
+    and moving it takes their differences away) - on the most different rows compared, at most VOTERS. Said, never
+    applied: (the finding, its line)."""
+    from svcore.time_shift import VOTERS, between
+    pairs: List[Tuple[str, Any, Any]] = []
+    for r in rows:
+        if r.get("rmsDiff") is None or not r["rmsDiff"] > 0 or len(pairs) >= VOTERS:
+            continue
+        pairs.append((r["name"], store.signal(f"{g.id}/{r['name']}"), store.signal(f"{n.id}/{r.get('as', r['name'])}")))
+    got = between(pairs)
+    if got is None:
+        return None
+    later, unc = got["later"], got["uncertainty"]
+    msg = (f"{nname} looks like {gname} {abs(later):.3g} s {'later' if later > 0 else 'earlier'} (± {unc:.2g} s; "
+           f"{len(got['signals'])} signals agree: {', '.join(got['signals'][:6])}) - not applied: --align {-later:.6g} "
+           f"compares them lined up that way")
+    return got, msg

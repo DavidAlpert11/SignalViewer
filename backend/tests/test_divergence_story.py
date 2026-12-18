@@ -545,8 +545,12 @@ def test_the_brief_accounts_of_other_fields():
     # (a) one gain: one line - u first at the step, the rest with it; no drama
     assert [e["kind"] for e in brief["a"]] == ["parted"] and brief["a"][0]["signals"] == ["ctl.u"]
     assert brief["a"][0]["t"] == pytest.approx(1.0) and {n for x in brief["a"][0]["then"] for n in x["signals"]} == {"ctl.e", "plant.v", "plant.y"}
-    # (b) model against measurement: the offset from the start, the delayed step folded in; no cascade
-    assert [e["kind"] for e in brief["b"]] == ["parted"] and brief["b"][0]["signals"] == ["plant.y"]
+    # (b) model against measurement: the offset from the start, the delayed step folded in; no cascade. IV10: the
+    # measurement IS the model 0.05 s later (story_pairs.pair_b: every signal but the reference r delayed) - said first
+    assert [e["kind"] for e in brief["b"]] == ["shift", "parted"] and brief["b"][1]["signals"] == ["plant.y"]
+    sh = brief["b"][0]
+    assert sh["later"] == pytest.approx(0.05, abs=2e-3) and {"ctl.e", "ctl.u"} <= set(sh["signals"])
+    assert "ctl.r" not in sh["signals"] and sh["explains"] == "some"
     # (c) a protection trips and recovers: every event says when it ends
     kinds = [e["kind"] for e in brief["c"]]
     assert kinds[0] == "state" and brief["c"][0]["signals"] == ["oven.load [W]"]

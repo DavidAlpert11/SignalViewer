@@ -378,21 +378,24 @@ def _xcorr(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     return np.concatenate([c[-(n - 1):], c[:n]])
 
 
-def auto_shift(base: Tuple[np.ndarray, np.ndarray], other: Tuple[np.ndarray, np.ndarray], max_points: int = 20000,
-               max_shift_frac: float = 0.25, min_overlap: float = 0.5) -> float:
-    """
-    Time shift to ADD to `other` so it best lines up with `base`.
-
-    Minimizes the mean squared difference over the overlap for every candidate lag
-    (computed for all lags at once with FFT correlations). Unlike plain cross-correlation
-    this is not biased toward zero lag by DC offsets or slow trends, and it is robust to noise.
-    """
+def shift_curve(base: Tuple[np.ndarray, np.ndarray], other: Tuple[np.ndarray, np.ndarray], max_points: int = 20000,
+                max_shift_frac: float = 0.25, min_overlap: float = 0.5,
+                centred: bool = False) -> Optional[Tuple[np.ndarray, np.ndarray, float]]:
+    """The mean squared difference of the two shapes (each standardized) for every shift ADDED to `other`, on a grid of
+    at most `max_points`: (shifts in seconds, the misfit at each - inf where the overlap is too short, the grid step).
+    None when no shift can be tried. `auto_shift` takes its minimum; svcore/time_shift.py reads the whole curve (how
+    clear the minimum is, a second one as good - a periodic shape). `centred`: each shift's misfit with the samples
+    that overlap at it standardized by themselves - 2 (1 - their correlation) (a wandering signal on a short window:
+    the two windows' own means and spreads differ by what the shift moves in and out, which pulls the minimum towards
+    0)."""
     (tb, yb), (to, yo) = base, other
     lo = min(float(tb[0]), float(to[0]))
     hi = max(float(tb[-1]), float(to[-1]))
     dt_b = (float(tb[-1]) - float(tb[0])) / max(1, len(tb) - 1)
     dt_o = (float(to[-1]) - float(to[0])) / max(1, len(to) - 1)
     dt = max(min(dt_b, dt_o), (hi - lo) / max_points)
+    if not dt > 0:
+        return None
     grid = np.arange(lo, hi, dt)
     a = np.interp(grid, tb, np.asarray(yb, dtype=np.float64), left=np.nan, right=np.nan)
     b = np.interp(grid, to, np.asarray(yo, dtype=np.float64), left=np.nan, right=np.nan)
@@ -413,14 +416,42 @@ def auto_shift(base: Tuple[np.ndarray, np.ndarray], other: Tuple[np.ndarray, np.
     lags = np.arange(-(n - 1), n)
     ok = (np.abs(lags) <= int(n * max_shift_frac)) & (count >= min_overlap * min(wa.sum(), wb.sum()))
     if not ok.any():
-        return 0.0
+        return None
     mse = np.full(len(lags), np.inf)
     mse[ok] = (s_aa[ok] + s_bb[ok] - 2 * cross[ok]) / count[ok]
-    k = int(np.argmin(mse))
-    # sub-sample refinement (parabola through the minimum)
-    frac = 0.0
+    if centred:
+        c = count[ok]
+        s_a, s_b = _xcorr(a0, wb)[ok] / c, _xcorr(wa, b0)[ok] / c
+        va, vb = s_aa[ok] / c - s_a ** 2, s_bb[ok] / c - s_b ** 2
+        with np.errstate(all="ignore"):
+            r = (cross[ok] / c - s_a * s_b) / np.sqrt(va * vb)
+        mse[ok] = np.where(np.isfinite(r), 2 * (1 - r), np.inf)
+    return lags * dt, mse, dt
+
+
+def refine(mse: np.ndarray, k: int) -> Tuple[float, float]:
+    """A minimum of a misfit curve between its samples: (the fraction of a step to add to `k`, the parabola's second
+    difference - 0 when it cannot be fitted)."""
     if 0 < k < len(mse) - 1 and np.isfinite(mse[k - 1]) and np.isfinite(mse[k + 1]):
-        den = mse[k - 1] - 2 * mse[k] + mse[k + 1]
+        den = float(mse[k - 1] - 2 * mse[k] + mse[k + 1])
         if den > 0:
-            frac = 0.5 * (mse[k - 1] - mse[k + 1]) / den
-    return float((lags[k] + frac) * dt)
+            return float(0.5 * (mse[k - 1] - mse[k + 1]) / den), den
+    return 0.0, 0.0
+
+
+def auto_shift(base: Tuple[np.ndarray, np.ndarray], other: Tuple[np.ndarray, np.ndarray], max_points: int = 20000,
+               max_shift_frac: float = 0.25, min_overlap: float = 0.5) -> float:
+    """
+    Time shift to ADD to `other` so it best lines up with `base`.
+
+    Minimizes the mean squared difference over the overlap for every candidate lag
+    (computed for all lags at once with FFT correlations: `shift_curve`). Unlike plain cross-correlation
+    this is not biased toward zero lag by DC offsets or slow trends, and it is robust to noise.
+    """
+    got = shift_curve(base, other, max_points, max_shift_frac, min_overlap)
+    if got is None:
+        return 0.0
+    lags, mse, dt = got
+    k = int(np.argmin(mse))
+    frac, _ = refine(mse, k)                       # sub-sample refinement (parabola through the minimum)
+    return float(lags[k] + frac * dt)

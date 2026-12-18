@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from app.reportparts_investigate import look_first, story_at, story_sentence
+from app.reportparts_investigate import look_first, shift_sentence, story_at, story_sentence
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -85,9 +85,12 @@ def parted(a) -> Tuple[int, Dict[str, Any], List[str]]:
     """(exit code, the results document, the table's lines). Exit 0: something parted in the range; 3: nothing did."""
     if a.align == "state" and not a.state:
         raise RequestError("--align state needs --state NAME: the state signal both runs are counted from.")
+    if a.align == "shift" and a.shift_by is None:
+        raise RequestError("--align shift needs --shift-by S: A's time = B's time + S (the answer's timeShift.shift).")
     st, (ra, rb) = open_files([a.a, a.b])
     span = a.t0 is not None or a.t1 is not None
     req = PartedRequest(runsA=[ra._id], runsB=[rb._id], align=a.align, state=a.state, alignSignal=a.align_signal,
+                        shiftBy=a.shift_by,
                         range="span" if span else "event" if a.event is not None else "whole",
                         t0=float("-inf") if span and a.t0 is None else a.t0,
                         t1=float("inf") if span and a.t1 is None else a.t1,
@@ -113,10 +116,12 @@ def parted(a) -> Tuple[int, Dict[str, Any], List[str]]:
     inv = {"a": {"file": a.a, "name": ra.name}, "b": {"file": a.b, "name": rb.name},
            **{k: v for k, v in res.items() if k not in ("runsA", "runsB", "cols", "heatScale")},
            **({"plot": picture} if picture else {})}
-    settings = {"reference": a.reference, "align": a.align, "state": a.state, "alignSignal": a.align_signal, "from": a.t0, "to": a.t1,
+    settings = {"reference": a.reference, "align": a.align, "state": a.state, "alignSignal": a.align_signal,
+                "shiftBy": a.shift_by, "from": a.t0, "to": a.t1,
                 "event": a.event, "signals": a.signals, "ignoreBelow": a.ignore_below}
     command = _command("parted", [a.a, a.b], {"--align": a.align if a.align != "start" else None, "--state": a.state,
-                                               "--align-signal": a.align_signal, "--from": a.t0, "--to": a.t1,
+                                               "--align-signal": a.align_signal, "--shift-by": a.shift_by,
+                                               "--from": a.t0, "--to": a.t1,
                                                "--event": a.event, "--signals": a.signals, "--ignore-below": a.ignore_below,
                                                "--plot": a.plot, "--plot-top": a.plot_top if a.plot else None,
                                                "--reference": a.reference if a.reference != "A" else None})
@@ -235,7 +240,8 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     r = inv["range"]
     how = {"start": "lined up from each one's start", "aligned": "lined up as the files' times say",
            "state": f"lined up from the start of {(inv.get('state') or {}).get('name')}",
-           "auto": f"lined up by matching {inv.get('alignSignal')}"}.get(inv["align"], inv["align"])
+           "auto": f"lined up by matching {inv.get('alignSignal')}",
+           "shift": "lined up by a given shift"}.get(inv["align"], inv["align"])
     shift = f", A moved by {-inv['shift']:.6g} s" if inv.get("shift") else ""
     rng = {"whole": "the whole overlap", "span": "the span", "event": "up to the event"}.get(r["kind"], r["kind"])
     out = [f"Where {inv['a']['name']} (A) and {inv['b']['name']} (B) parted - {how}{shift}; {rng}: "
@@ -246,6 +252,9 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
         out += _table(["constant", "A", "B"], [[x["name"], _num(x["a"]), _num(x["b"])] for x in differs])
     else:
         out.append("  no constant differs")
+    if inv.get("timeShift"):                    # IV10: a shift in time differs too - said, never applied
+        sh = inv["timeShift"]
+        out.append(f"  {shift_sentence(sh, 'en')} (--align shift --shift-by {sh['shift']:.6g} lines them up that way)")
     for side, key in (("A", "onlyA"), ("B", "onlyB")):
         if inv[key]:
             names = ", ".join(inv[key][:8]) + (f", ... ({len(inv[key])} in all)" if len(inv[key]) > 8 else "")

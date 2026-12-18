@@ -68,6 +68,8 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_intro": "Compared **{others}** with **{base}** (the baseline), on the baseline's samples in their common time: "
                       "**{n} signals** in both - {same} the same (under {tol} of how much each moves), {small} with small differences, **{large} with large ones**.",
         "diff_only": "Only in one file: {list}.", "diff_skip": "Not compared: {n} time / counter signals.",
+        "diff_shift": "{other} looks like {base}, {s} s {when} (± {u} s; {n} signals agree) - the differences below are for the times as recorded; line them up (Compare's *Align*, or [[parted]] with `align shift`) to see what differs besides.",
+        "diff_later": "later", "diff_earlier": "earlier",
         "diff_region": "**The central region of the change: {a} – {b} s.**", "diff_first": " First to diverge: **{name}** at {t} s.",
         "diff_how": "*How it is measured:* the difference on every sample as a share of how much the signal moves "
                     "(its 1st–99th percentile span); *overall* over the whole common time, *in its region* in the 1 % slices "
@@ -301,6 +303,11 @@ S: Dict[str, Dict[str, Any]] = {
                "after": "; {dt} s after {names} {what}",
                "after_what": {"parted": "parted", "outside": "left {ref}'s range", "state": "switched", "limit": "came to rest on its limit",
                               "runaway": "ran away", "relation": "stopped tracking", "jump": "jumped", "singular": "became singular", "nodata": "lost its data"},
+               "shift": "{late} is {early}, {s} s later (± {u} s; {n} signals agree)",
+               "shift_part": "{sig}: the same in {late} as in {early}, {s} s later (± {u} s); {rest} not shifted",
+               "shift_rest": "the other {n} signals", "shift_all": ": lined up that way nothing parts",
+               "shift_some": ": lined up that way {k} of {m} signals still part - the first then is {name} ({at})",
+               "shift_drift": "; it grows from {a} s to {b} s through the run ({t0} s to {t1} s): clocks at different rates?",
                "look_label": "Where to look first", "look": "{names} {verb} first ({at})", "look_parted": "parted", "look_switched": "switched",
                "look_event": "; the first thing {run} did that {ref} never did: {what} ({at})", "look_of": "{kind} of {names}",
                "kinds": {}},
@@ -315,13 +322,14 @@ S: Dict[str, Dict[str, Any]] = {
         "pa_same_rec": "Name two different recordings: A and B are both {name}.",
         "pa_args": "Name at most two recordings, [[parted A B]] (a name with spaces in quotes), and one for [[changed FILE]].",
         "pa_span_event": "A span (from, to) or an event, not both.",
-        "pa_bad_align": "align: one of start, aligned, auto [SIGNAL], state SIGNAL.",
+        "pa_bad_align": "align: one of start, aligned, auto [SIGNAL], state SIGNAL, shift SECONDS.",
         "pa_bad_ignore": "ignore: a share of each signal's range, e.g. ignore 2% (at most 100%).",
         "pa_bad_reference": "reference: A or B - the run that is fine (the account tells what the other one did).",
         "pa_bad_story": "story: brief (the default), full (every line of the account) or off.",
         "pa_intro": "**Where {a} (A) and {b} (B) parted** - {how}{shift}; {rng}: {t0} – {t1} s (B's time).",
         "pa_how": {"start": "lined up from each one's start", "aligned": "lined up as the files' times say",
-                   "state": "lined up from the start of {state} ({value})", "auto": "lined up by matching {signal}"},
+                   "state": "lined up from the start of {state} ({value})", "auto": "lined up by matching {signal}",
+                   "shift": "lined up by a given shift"},
         "pa_shift": ", A moved by {s} s",
         "pa_rng": {"whole": "the whole time both cover", "span": "the span", "event": "up to the event at {e} s"},
         "pa_caveat": "An order of events, never a cause: where they parted and what happened show how a change spread, not what caused it - the first parting and the first event are where to look.",
@@ -447,6 +455,8 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_intro": "**{others}** הושוו מול **{base}** (הבסיס), על הדגימות של הבסיס בזמן המשותף: "
                       "**{n} סיגנלים** בשני הקבצים - {same} זהים (פחות מ-{tol} מכמה שכל אחד זז), {small} בהבדל קטן, **{large} בהבדל גדול**.",
         "diff_only": "רק בקובץ אחד: {list}.", "diff_skip": "לא הושוו: {n} סיגנלי זמן / מונה.",
+        "diff_shift": "{other} נראה כמו {base}, {s} ש' {when} (± {u} ש'; {n} סיגנלים מסכימים) - ההבדלים למטה הם לפי הזמנים כפי שנרשמו; יישרו אותם (*יישור* בהשוואה, או [[parted]] עם `align shift`) כדי לראות מה שונה מלבד זה.",
+        "diff_later": "מאוחר יותר", "diff_earlier": "מוקדם יותר",
         "diff_region": "**האזור המרכזי של השינוי: {a} – {b} ש'.**", "diff_first": " הראשון שסטה: **{name}** בזמן {t} ש'.",
         "diff_how": "*איך זה נמדד:* ההפרש על כל דגימה ביחס לכמה שהסיגנל זז (טווח האחוזונים 1–99); *כולל* על כל הזמן המשותף, "
                     "*באזור שלו* בפרוסות של 1 % שבהן הוא הגדול ביותר - סיגנל זהה בכל מקום חוץ ממקום אחד מקבל כולל קטן ושיא גדול.",
@@ -674,11 +684,16 @@ S: Dict[str, Dict[str, Any]] = {
                               "runaway": "ברח", "relation": "הפסיק לעקוב", "jump": "קפץ", "singular": "נעשה סינגולרי", "nodata": "איבד את הנתונים שלו"},
                "after_what_n": {"parted": "נפרדו", "outside": "יצאו מהטווח של {ref}", "state": "התחלפו", "limit": "נחו על הגבול שלהם",
                                 "runaway": "ברחו", "relation": "הפסיקו לעקוב", "jump": "קפצו", "singular": "נעשו סינגולריים", "nodata": "איבדו את הנתונים שלהם"},
+               "shift": "{late} זהה ל-{early}, {s} ש' מאוחר יותר (± {u} ש'; {n} סיגנלים מסכימים)",
+               "shift_part": "{sig}: זהים ב-{late} וב-{early}, {s} ש' מאוחר יותר (± {u} ש'); {rest} אינם מוזזים",
+               "shift_rest": "{n} הסיגנלים האחרים", "shift_all": ": כשמיישרים כך אף סיגנל לא נפרד",
+               "shift_some": ": כשמיישרים כך {k} מתוך {m} סיגנלים עדיין נפרדים - הראשון אז הוא {name} ({at})",
+               "shift_drift": "; ההזזה גדלה מ-{a} ש' ל-{b} ש' לאורך הריצה ({t0} ש' עד {t1} ש'): שעונים בקצב שונה?",
                "look_label": "היכן להסתכל ראשון", "look": "{names} {verb} ראשונים ({at})", "look_parted": "נפרדו", "look_switched": "התחלפו",
                "look_event": "; הדבר הראשון ש-{run} עשה ש-{ref} אף פעם לא עשה: {what} ({at})", "look_of": "{kind} של {names}",
                "kinds": {"parted": "היפרדות", "outside": "יציאה מהטווח", "relation": "הפסקת מעקב", "jump": "קפיצה", "limit": "גבול",
                          "state": "החלפת מצב", "runaway": "בריחה", "nodata": "אובדן נתונים", "ends": "סוף", "singular": "סינגולריות",
-                         "cascade": "מפל"}},
+                         "cascade": "מפל", "shift": "הזזה בזמן"}},
         "pa_story": "**מה קרה, לפי הסדר** ({ref} היא הייחוס; התיאור המקוצר: {n} מתוך {m} שורות{hint}):",
         "pa_story_full": "**מה קרה, לפי הסדר** ({ref} היא הייחוס; כל שורות התיאור, {m}):",
         "pa_story_head": ["#", "מתי", "מה קרה"], "pa_story_left": "עוד {n} היפרדויות אחרי המפל - כולן בדירוג למטה.",
@@ -690,13 +705,14 @@ S: Dict[str, Dict[str, Any]] = {
         "pa_same_rec": "ציינו שתי הקלטות שונות: A ו-B שתיהן {name}.",
         "pa_args": "ציינו לכל היותר שתי הקלטות, [[parted A B]] (שם עם רווחים במירכאות), ואחת ל-[[changed FILE]].",
         "pa_span_event": "טווח (from, to) או אירוע, לא שניהם.",
-        "pa_bad_align": "align: אחד מ-start, aligned, auto [SIGNAL], state SIGNAL.",
+        "pa_bad_align": "align: אחד מ-start, aligned, auto [SIGNAL], state SIGNAL, shift SECONDS.",
         "pa_bad_ignore": "ignore: חלק מהטווח של כל סיגנל, למשל ignore 2% (עד 100%).",
         "pa_bad_reference": "reference: A או B - הריצה התקינה (התיאור מספר מה השנייה עשתה).",
         "pa_bad_story": "story: brief (ברירת המחדל), full (כל שורות התיאור) או off.",
         "pa_intro": "**היכן {a} (A) ו-{b} (B) נפרדו** - {how}{shift}; {rng}: {t0} – {t1} ש' (הזמן של B).",
         "pa_how": {"start": "מיושרות מתחילת כל אחת", "aligned": "מיושרות לפי הזמנים בקבצים",
-                   "state": "מיושרות מתחילת {state} ({value})", "auto": "מיושרות לפי התאמת {signal}"},
+                   "state": "מיושרות מתחילת {state} ({value})", "auto": "מיושרות לפי התאמת {signal}",
+                   "shift": "מיושרות לפי הזזה נתונה"},
         "pa_shift": ", A הוזזה ב-{s} ש'",
         "pa_rng": {"whole": "כל הזמן ששתיהן מכסות", "span": "הטווח", "event": "עד האירוע ב-{e} ש'"},
         "pa_caveat": "סדר של אירועים, אף פעם לא סיבה: היכן שהן נפרדו ומה שקרה מראים איך שינוי התפשט, לא מה גרם לו - ההיפרדות הראשונה והאירוע הראשון הם היכן להסתכל.",
@@ -990,10 +1006,15 @@ def _investigation_option(part: str, o: str, out: Dict) -> bool:
     m = re.fullmatch(r"align(?:\s*[= ]\s*(\S+)(?:\s+(.+))?)?", o, re.I)
     if m and part == "parted":
         how = (m.group(1) or "").lower()
-        if how not in ("start", "aligned", "auto", "state") or (how == "state" and not m.group(2)) or (how in ("start", "aligned") and m.group(2)):
+        if how not in ("start", "aligned", "auto", "state", "shift") or (how == "state" and not m.group(2)) or (how in ("start", "aligned") and m.group(2)):
             raise WordsError("pa_bad_align")
         out["align"] = how
-        if m.group(2):
+        if how == "shift":                       # IV10: by a given shift (s: A's time = B's time + it)
+            n = re.fullmatch(_SECONDS, (m.group(2) or "").strip(), re.I)
+            if not n:
+                raise WordsError("pa_bad_align")
+            out["shiftBy"] = float(n.group(1))
+        elif m.group(2):
             out["alignName"] = m.group(2).strip().strip('"')
         return True
     m = re.fullmatch(r"(reference|story)(?:\s*[= ]\s*(\S+))?", o, re.I)
