@@ -12,7 +12,8 @@ EXPLANATIONS a known mathematical structure gives (an Euler triple's singular at
 Every line: {t (s, B's time), kind, signals: [names], brief: bool, ...}; `run` "A" | "B" where the kind has one.
     parted    a group of the ranking (a tie is one line): tUncertainty, up [A above B there, per signal], group,
               artefact [names], afterCascade; first (the first parting); a brief one: then [{t, signals}] - the
-              partings after it up to the next told event; vgroups [{label, names}] - a vector's components as one
+              partings after it up to the next told event; vgroups [{label, names}] - a vector's components as one (the label
+              names only the components the line holds; one component: its own name)
     outside   the other run's value leaves everything the reference did in the range (beyond its min .. max by more
               than the signal's threshold, for `persist` samples): run, value, refRange [lo, hi], side above / below,
               extreme, beyond (its largest excursion as a share of the reference's range), back (when back inside;
@@ -556,7 +557,7 @@ AXES = ("xyz", "ned", "wxyz", "0123", "123", "012")
 def vector_groups(names: Sequence[str]) -> List[Dict]:
     """The components of one vector or quaternion by their names alone: names alike but for a last letter or digit
     of one axis set (x / y / z, n / e / d, w / x / y / z, 0..3), at least three of them, the same unit:
-    [{label, names}]."""
+    [{label, names, axes {name: axis}}]."""
     by: Dict[Tuple[str, str], List[Tuple[str, str]]] = {}
     for n in names:
         m = re.match(r"^(.*?)\s*(\[[^\]]*\])?\s*$", n)
@@ -570,9 +571,13 @@ def vector_groups(names: Sequence[str]) -> List[Dict]:
         if len(got) >= 3 and any(set(axes) <= set(ax) for ax in AXES):
             order = next(ax for ax in AXES if set(axes) <= set(ax))
             got.sort(key=lambda g: order.index(g[0]))
-            out.append({"label": f"{stem.rstrip('._- ') or stem} ({', '.join(a for a, _ in got)})",
-                        "names": [nm for _, nm in got]})
+            out.append({"label": _vlabel(stem, [a for a, _ in got]), "names": [nm for _, nm in got],
+                        "axes": {nm: a for a, nm in got}})
     return out
+
+
+def _vlabel(stem: str, axes: Sequence[str]) -> str:
+    return f"{stem.rstrip('._- ') or stem} ({', '.join(axes)})"
 
 
 # ------------------------------------------------------------------ a relation that holds in the reference and breaks
@@ -912,7 +917,25 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
         outside_told = outside_told or (e["kind"] == "outside" and e["brief"])
         if e["brief"]:
             head = None
+    _relabel(out, vgroups)
     return {"story": out, "storyLeft": left}
+
+
+def _relabel(lines: List[Dict], vgroups: List[Dict]) -> None:
+    """A folded line names only the components it holds - "ins.vel (n, e)" when n and e parted, all of them only when
+    all did, and one component by its own name ("ins.vel.n"): a vector's label is its whole set, and the line's fact
+    is true of its own components alone."""
+    whole = {g["label"]: g for g in vgroups}
+    for e in lines:
+        if not e.get("vgroups"):
+            continue
+        keep = []
+        for v in e["vgroups"]:
+            g = whole[v["label"]]
+            axes = [g["axes"][n] for n in g["names"] if n in v["names"]]
+            if len(axes) > 1:                           # one component (or the attitude angle alone): its own name
+                keep.append({**v, "label": _vlabel(g["label"].rsplit(" (", 1)[0], axes)})
+        e["vgroups"] = keep
 
 
 def _link(story: List[Dict], ranked: List[Dict], chain: Dict) -> None:

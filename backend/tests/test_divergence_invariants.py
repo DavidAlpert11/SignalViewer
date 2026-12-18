@@ -492,9 +492,6 @@ def test_a_few_level_signal_far_from_zero_keeps_its_step():
     assert ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
 
 
-@pytest.mark.xfail(strict=True, reason="A vector's line names every component of the group although only some parted: "
-                   "examples/gnc_split nominal_nav.csv against faults_nav.csv - 'ins.vel (n, e, d) parted first' while "
-                   "ins.vel.e and ins.vel.d are listed the same (vgroups' label is the whole vector's).")
 def test_a_vector_line_names_only_the_components_that_parted():
     from signalviewer.investigation import story_lines
     t = np.round(np.arange(0, 20, 0.02), 9)
@@ -504,7 +501,7 @@ def test_a_vector_line_names_only_the_components_that_parted():
     res = ask(A, B)
     assert [x["name"] for x in res["ranked"]] == ["vel.n"]
     text = "\n".join(story_lines({**res, "a": {"name": "a"}, "b": {"name": "b"}}, True))
-    assert "(n, e, d)" not in text
+    assert "(n, e, d)" not in text and "vel.n parted first" in text
 
 
 @pytest.mark.xfail(strict=True, reason="Times are printed with 4 - 6 significant digits: on a clock in epoch seconds "

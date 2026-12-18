@@ -388,6 +388,13 @@ def test_a_vectors_components_are_one_line_under_its_name():
     assert len(lines) == 1 and lines[0]["vgroups"][0]["label"] == "vel.v (x, y, z)"
     assert sorted(lines[0]["signals"]) == sorted(a)[2:] or set(lines[0]["signals"]) == {"vel.vx [m/s]", "vel.vy [m/s]", "vel.vz [m/s]"}
     assert ds.vector_groups(["a.x", "a.y", "b.q"]) == [] and ds.vector_groups(["p.speed", "p.seed"]) == []
+    # W8: a line names only the components it holds - two of three: those two; one: by its own name
+    b2 = {**b, "vel.vz [m/s]": a["vel.vz [m/s]"]}
+    lines = [e for e in _parted(a, b2)["story"] if e["kind"] == "parted"]
+    assert len(lines) == 1 and lines[0]["vgroups"][0]["label"] == "vel.v (x, y)"
+    b1 = {**b2, "vel.vy [m/s]": a["vel.vy [m/s]"]}
+    lines = [e for e in _parted(a, b1)["story"] if e["kind"] == "parted"]
+    assert len(lines) == 1 and not lines[0].get("vgroups") and lines[0]["signals"] == ["vel.vx [m/s]"]
 
 
 def test_a_relation_that_holds_in_the_reference_and_breaks_in_the_other_run():
