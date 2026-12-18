@@ -157,7 +157,8 @@ def _few_values(y: np.ndarray, k: int) -> bool:
 
 def uninformative(t: np.ndarray, y: np.ndarray, lo: float, hi: float) -> Optional[str]:
     """Q133: a signal that cannot tell anything about the event, in [lo, hi]: "constant"; "counter"
-    (monotonic with a constant step - a time stamp, a sequence number); "heartbeat" (periodic toggling
+    (monotonic with a constant step at a steady pace - a time stamp, a sequence number; never a state that switches
+    a few times); "heartbeat" (periodic toggling
     with the same period before and in the second half of the window). None: worth looking at."""
     m = (t >= lo) & (t <= hi) & np.isfinite(y)
     yy, tt = y[m], t[m]
@@ -177,7 +178,10 @@ def uninformative(t: np.ndarray, y: np.ndarray, lo: float, hi: float) -> Optiona
         # second (or ms, µs, ns) per second - an accumulator (used energy) moves at its own rate and
         # can change its slope, so it stays in
         clock = rrel < 0.02 and any(abs(abs(mr) / u - 1) < 0.02 for u in (1.0, 1e3, 1e6, 1e9))
-        if rel < 1e-3 or clock:
+        # a sequence number ticks with its stream: many samples at a steady pace - a state logged only when it
+        # changes (a flight mode, an event, messages numbered by their texts) climbs by one at irregular times
+        steady = len(dt) >= 8 and np.all(dt > 0) and float(np.std(dt) / np.mean(dt)) < 0.25
+        if (rel < 1e-3 and steady) or clock:
             return "counter"
     if _few_values(yy, 3):
         sw = tt[1:][d != 0]

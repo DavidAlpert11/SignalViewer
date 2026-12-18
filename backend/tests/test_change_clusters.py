@@ -102,3 +102,14 @@ def test_a_chain_of_who_leads_whom(tmp_path):
     assert pairs[("A", "B")]["lag"] == pytest.approx(0.3, abs=0.03) and pairs[("A", "B")]["r"] > 0.8
     assert not any("N" in k for k in pairs)
     assert [n["id"].split("/")[1] for n in ch["nodes"]][-1] == "Event"
+
+
+def test_a_state_logged_when_it_changes_is_not_a_counter():
+    """N-M8: a flight mode / event / message numbered by its texts climbs by one at each switch, at irregular times -
+    a state, not a sequence number (the 'counter' rule wants a steady pace too)."""
+    t = np.array([1.41, 34.41, 46.41, 60.41, 177.41, 218.41])
+    assert fc.uninformative(t, np.arange(6.0), 0, 300) is None
+    msg = np.array([0.41, 0.41, 0.41, 22.41, 60.41, 80.93, 103.33, 129.21, 152.17, 176.93])
+    assert fc.uninformative(msg, np.arange(10.0), 0, 300) is None
+    tick = np.arange(0, 10, 0.1) + np.random.default_rng(0).normal(0, 0.002, 100)    # a stream with jitter
+    assert fc.uninformative(np.sort(tick), np.arange(100.0), 0, 10) == "counter"
