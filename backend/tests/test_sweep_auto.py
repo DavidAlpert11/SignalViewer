@@ -105,6 +105,14 @@ def test_the_part_answers_first(tmp_path):
     assert "*מתוך gains.csv.*" in md and "## מה מזיז כל תוצאה" in md and "הסט הטוב ביותר לפי המקרה הגרוע שלו בכל התרחישים: **kp 0.3" in md
 
 
+def test_a_success_column_says_0_is_the_failure(tmp_path):
+    # `success` (1 = it worked) is read the other way round - its description said "1 = failed"
+    path = tmp_path / "gains.csv"
+    known().drop(columns=["rep"]).assign(success=lambda d: 1 - d["crashed"]).drop(columns=["crashed"]).to_csv(path, index=False)
+    md = _expand("# R\n\n⟦0⟧", [{"kind": "part", "part": "sweep", "arg": "auto", "opts": [], "sweep": {"file": str(path)}}])
+    assert "success (a failure: 0 = failed)" in md and "1 = failed" not in md
+
+
 def test_the_command_line(tmp_path):
     path = tmp_path / "gains.csv"
     known().drop(columns=["rep"]).to_csv(path, index=False)

@@ -152,6 +152,7 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
         f = failure_of(c, y)
         if f is not None:
             d["failure"] = True
+            d["failOn"] = 1 if _FAIL.search(c) else 0     # ok / success / pass: 0 is the failure
             fails[c] = f
         elif fin.any() and float(np.nanmax(y)) == float(np.nanmin(y)):
             out["constant"].append(c)

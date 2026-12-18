@@ -163,7 +163,7 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
     if a["holds"]:
         p.say(w["holds"].format(list=", ".join(col(d) for d in a["holds"])))
     if a["outputs"]:
-        p.say(w["outs"].format(list=", ".join(w["fail_out"].format(c=d["name"], how=w["how_fail"]) if d.get("failure") else d["name"]
+        p.say(w["outs"].format(list=", ".join(w["fail_out"].format(c=d["name"], how=w["how_ok" if d.get("failOn") == 0 else "how_fail"]) if d.get("failure") else d["name"]
                                               for d in a["outputs"])))
     g = a["grid"]
     if g:
