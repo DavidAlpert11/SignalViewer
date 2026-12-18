@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+### Fixed
+
+- **Reports, after an orderly review of the whole area.** A Hebrew PDF's table cells are laid out right to left as a whole (a cell like "A מתחת ל-B" printed backwards) and a signed number keeps its sign; "a → b" reads the right way in Hebrew (`param.kt 0.05 → 0.055`, state changes, the rise time's "10 → 90%"); the Markdown export saves a part's own picture as a file (the heat map went into the text as base64); `[[sweep auto]]` says "0 = failed" for a success column; a wrong `[[parted]]` option or `[[differences | base X]]` naming no file is explained in the report's language; the editor's `?` help names all 29 ready-made parts (it listed 17); the LaTeX (.zip) export shows its hint; the Hebrew reports page gained the chain parts and the lab sheet.
+
 ### Added
 
 - **Docs: "Two runs: why do they differ?"** (English and Hebrew) - opening two runs, *Where to look first* and the account line by line, the heat map and the ranking, how it decides and what it cannot do, cases, and work that repeats on your other files.
