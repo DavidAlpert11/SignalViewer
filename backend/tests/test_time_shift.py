@@ -411,3 +411,19 @@ def test_one_signal_alone_not_shifted_does_not_stand_against_the_shift():
     a["common"] = b["common"] = (t, np.sin(t / 3))
     s = _parted(a, b)["timeShift"]
     assert s["explains"] == "all" and "groups" not in s
+
+
+def test_a_crop_moved_to_zero_is_found_as_a_shift():
+    """M9: run_012 against its own 20 .. 60 s re-zeroed (export --t0 20 --t1 60 --from-zero): a 20 s shift in a 40 s
+    overlap was beyond the shifts tried (a quarter of the span: 15 s). One run a part of the other: the search reaches
+    as far as it fits (`searched`: the difference of the lengths + a quarter of the shorter)."""
+    import pandas as pd
+    from svcore.time_shift import searched
+    d = pd.read_csv(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "run_012.csv"))
+    t = d["Time"].to_numpy(float)
+    keep = (t >= 20) & (t <= 60)
+    a = {n: (t, d[n].to_numpy(float)) for n in ("RPM", "Speed [km/h]", "Throttle [%]")}
+    b = {n: (t[keep] - 20, d[n].to_numpy(float)[keep]) for n in a}
+    assert searched(a["RPM"], b["RPM"]) == pytest.approx(20 + 0.25 * 40, abs=0.1)
+    s = _parted(a, b)["timeShift"]
+    assert s["later"] == pytest.approx(-20.0, abs=0.01) and s["explains"] == "all"

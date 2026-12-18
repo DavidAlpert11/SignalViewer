@@ -13,7 +13,8 @@ overlap at every shift - gain and offset differences, and what a short window mo
 - periodic: another shift matches about as well with a worse one between them (a sine matches itself one period
   later) - which of them is meant cannot be told from this signal, so a periodic shape never reports a shift (nor a
   period); signals with content that does not repeat decide;
-- edge: the best match is at the end of the shifts tried (a quarter of the overlap): it may lie beyond;
+- edge: the best match is at the end of the shifts tried (`searched`: a quarter of the span, more when one run is a
+  part of the other): it may lie beyond;
 - not explained: moved by its best shift the misfit falls to no less than EXPLAIN of what it is as lined up (the shapes
   differ in another way than a shift).
 
@@ -49,7 +50,21 @@ def _r(v: float, d: int = 6) -> float:
     return float(f"{v:.{d}g}")
 
 
-def vote(name: str, a: Series, b: Series, max_shift_frac: float = 0.25) -> Dict:
+SEARCH = 0.25      # the shifts tried: a quarter of the longer run's span either way - and, when one run is longer,
+                   # as far as the shorter one fits inside it plus that quarter of the shorter (a crop moved to zero)
+
+
+def searched(a: Series, b: Series) -> float:
+    """How far a shift is looked for (s, either way): SEARCH x the span of both runs, or - one run a part of the other
+    (a crop, a run stopped early) - the difference of their lengths + SEARCH x the shorter. Free: the misfit at every
+    shift comes from the same FFT correlation over both runs' span (n log n), the bound only masks it; at least half
+    of the shorter run must overlap at any shift tried (`shift_curve`'s min_overlap)."""
+    da, db = float(a[0][-1] - a[0][0]), float(b[0][-1] - b[0][0])
+    span = max(float(a[0][-1]), float(b[0][-1])) - min(float(a[0][0]), float(b[0][0]))
+    return max(SEARCH * span, abs(da - db) + SEARCH * min(da, db))
+
+
+def vote(name: str, a: Series, b: Series) -> Dict:
     """One signal's own best match: {later (s: B later than A as lined up), uncertainty, step (the curve's grid),
     floor (one coarse sample period when the two runs' samples fall at different times, else 0)} or {abstain: flat /
     periodic / edge / notExplained / short}. A on B's clock."""
@@ -66,7 +81,9 @@ def vote(name: str, a: Series, b: Series, max_shift_frac: float = 0.25) -> Dict:
     big = float(fin.max()) if len(fin) else 0.0
     if big > 1e100 or 0 < big < 1e-100:             # the match is of standardised shapes: scaled to 1, its squares
         ya, yb = ya / big, yb / big                  # neither overflow nor vanish
-    got = shift_curve((tb, yb), (ta, ya), POINTS, max_shift_frac, centred=True)
+    span = max(float(ta[-1]), float(tb[-1])) - min(float(ta[0]), float(tb[0]))
+    frac = min(1.0, searched((ta, ya), (tb, yb)) / span) if span > 0 else SEARCH
+    got = shift_curve((tb, yb), (ta, ya), POINTS, frac, centred=True)
     if got is None:
         return {**out, "abstain": "short"}
     lags, mse, step = got
