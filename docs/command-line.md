@@ -29,8 +29,10 @@ signalviewer-cli export flight.bin --signals "ATT.Roll,MODE.Mode" --rate 50 --wh
 ```
 
 `--out` names the format: `.csv`, `.parquet`, `.mat` or `.h5`. Without `--rate` the first signal's samples are the
-time base; with `--rate` one time base at that rate - values linear, states (modes, gears) held, and a low-pass
-first when the rate goes down (`--no-antialias` to skip it). `--where` keeps only the stretches where a condition
+time base; with `--rate` one time base at that rate - values linear, states (modes, gears) held, angles the short
+way round, and an average first when the rate goes down (anti-alias: a Gaussian of sigma 0.39 / rate - a tenth of the
+new rate keeps 97 % of its amplitude, the new rate itself 5 %; its weights are never negative, so it cannot ring: no
+value is written outside what the recording held around that moment; `--no-antialias` to skip it). `--where` keeps only the stretches where a condition
 holds (Investigate's language; a `Segment` column numbers them), `--from-zero` starts the time at 0. With
 `--rate` or `--where`, `<file>.export.json` beside it says what was taken. It is the app's *Export recording…*.
 

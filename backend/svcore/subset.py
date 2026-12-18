@@ -3,8 +3,8 @@ as recorded or on one time base at a chosen rate. The plot's *Export CSV*, the *
 and `cli.py export` all write through here (one way to do it).
 
 Resampling to a rate: values linearly, states (modes, gears, texts) held - the value in force, never
-between two states - and, when the rate goes down, a zero-phase low-pass first (anti-alias, cut-off 0.4 x
-the new rate) so a 400 Hz vibration does not come back as a slow wave at 10 Hz.
+between two states - and, when the rate goes down, a zero-phase average first (anti-alias: a Gaussian, which
+cannot overshoot - `_lowpass`) so a 400 Hz vibration does not come back as a slow wave at 10 Hz.
 
 An angle that wraps (a heading in degrees: svcore/compare.py `angle_period`) is resampled the short way round, so
 350 -> 10 never passes through 180, and keeps its range (0..360 or ±180).
@@ -66,14 +66,31 @@ def _rate(t: np.ndarray) -> float:
     return float(1.0 / np.median(d)) if len(d) else 0.0
 
 
+SMOOTH = 0.39       # the anti-alias average's width, x the new sample period (its sigma)
+
+
 def _lowpass(t: np.ndarray, y: np.ndarray, rate: float) -> np.ndarray:
-    """y low-passed (zero phase) for sampling at `rate` - only when its own rate is clearly higher."""
+    """y averaged (zero phase) for sampling at `rate` - only when its own rate is clearly higher. A Gaussian average:
+    its weights are never negative, so it cannot ring or overshoot - every value written lies within what the
+    recording held around that moment (a step 20 -> 150 stays within 20 .. 150; a sharp low-pass wrote 15.95 and
+    157.82). Sigma = SMOOTH / rate: a tenth of the new rate keeps 97 % of its amplitude, half of it (where it would
+    fold) 47 %, the new rate itself (folding onto a slow wave) 5 %."""
     fs = _rate(t)
     if fs <= rate * 1.25 or len(y) < 30 or not np.all(np.isfinite(y)):
         return y
-    from scipy.signal import butter, sosfiltfilt
-    sos = butter(4, min(0.4 * rate / (fs / 2), 0.99), output="sos")
-    return sosfiltfilt(sos, y)
+    from scipy.ndimage import gaussian_filter1d
+    y = np.asarray(y, dtype=np.float64)
+    sigma = SMOOTH * fs / rate
+    out = gaussian_filter1d(y, sigma, mode="nearest", truncate=4.0)
+    # near either end the average is kept symmetric (a window as wide on both sides, cut to what is there), so a
+    # ramp stays exactly a ramp up to its first and last sample - padding would bend it there
+    h = min(int(np.ceil(4.0 * sigma)), len(y) // 2)
+    for i in range(h):
+        w = np.exp(-0.5 * (np.arange(-i, i + 1) / sigma) ** 2)
+        w /= w.sum()
+        out[i] = float(np.dot(w, y[:2 * i + 1]))
+        out[-1 - i] = float(np.dot(w, y[len(y) - 1 - 2 * i:]))
+    return out
 
 
 def _merged(ranges: Sequence[Tuple[float, float]], margin: float, lo: float, hi: float) -> List[Tuple[float, float]]:
@@ -172,6 +189,12 @@ def _all_named(y: np.ndarray, lab: Dict[int, str]) -> bool:
     return bool(lab) and all(float(c).is_integer() and int(c) in lab for c in codes)
 
 
+def _numbers(y: np.ndarray) -> np.ndarray:
+    out = np.char.mod("%.10g", np.asarray(y, dtype=np.float64))
+    out[np.isnan(y)] = ""
+    return out
+
+
 def _texts(y: np.ndarray, lab: Dict[int, str]) -> List[str]:
     """A state column as its texts (empty where there is no value), quoted where a text holds a comma or a quote."""
     def cell(x: str) -> str:
@@ -216,8 +239,9 @@ def write(path: str, sub: Subset, meta: Optional[dict] = None, sidecar: bool = T
                 sub.info["statesAsCodes"] = sorted(set(sub.labels) - set(texts))
             with open(tmp, "w", encoding="utf-8-sig", newline="") as f:
                 f.write(",".join(header) + "\n")
-                if texts:
-                    cols = [np.char.mod("%.10g", v) if n not in texts else _texts(v, texts[n])
+                gaps = any(np.isnan(v).any() for v in sub.cols.values())
+                if texts or gaps:                     # a missing value is an empty cell, never the text "nan"
+                    cols = [_numbers(v) if n not in texts else _texts(v, texts[n])
                             for n, v in [("Time", sub.t), *sub.cols.items(), *extra.items()]]
                     f.writelines(",".join(row) + "\n" for row in zip(*cols))
                 else:

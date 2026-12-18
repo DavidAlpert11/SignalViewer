@@ -187,3 +187,41 @@ def test_a_log_with_sparse_text_messages_exported_and_read_again_is_the_same(tmp
         a, b = st.open_file(src).id, st.open_file(out).id
     res = where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b]))
     assert not res["ranked"], [(x["name"], x["t"]) for x in res["ranked"]]
+
+
+def test_the_anti_alias_average_never_overshoots_a_step():
+    """N-W2: a command 20 -> 150 at 100 Hz put on 3.7 Hz - every value written lies within what the recording held
+    around it (a sharp low-pass wrote 15.95 and 157.82)."""
+    t = np.arange(0, 20, 0.01)
+    y = np.where(t < 7.3, 20.0, 150.0) + np.where((t > 12) & (t < 12.4), 30.0, 0.0)
+    s = build([Column("ctrl.alt_cmd", t, y)], timing="rate", rate=3.7)
+    out, half = s.cols["ctrl.alt_cmd"], 4 * 0.39 / 3.7 + 1 / 3.7      # the average's reach and one new sample
+    for ti, v in zip(s.t, out):
+        near = y[(t >= ti - half) & (t <= ti + half)]
+        assert near.min() - 1e-9 <= v <= near.max() + 1e-9
+
+
+def test_the_anti_alias_average_keeps_what_the_new_rate_can_hold():
+    t = np.arange(0, 60, 0.001)                         # 1 kHz put on 10 Hz
+    for f, lo, hi in ((0.5, 0.99, 1.0), (1.0, 0.96, 1.0), (9.7, 0.0, 0.1)):
+        s = build([Column("x", t, np.sin(2 * np.pi * f * t))], timing="rate", rate=10)
+        # amplitude of the written wave at its own frequency (9.7 Hz folds onto 0.3 Hz at 10 Hz)
+        seen = abs(f - 10 * round(f / 10))
+        y = s.cols["x"][20:-20]
+        tt = s.t[20:-20]
+        amp = 2 * abs(np.mean(y * np.exp(-2j * np.pi * seen * tt)))
+        assert lo <= amp <= hi, (f, amp)
+
+
+def test_a_missing_value_is_an_empty_cell_in_a_csv(tmp_path):
+    from svcore.subset import Subset, write
+    sub = Subset(np.arange(3.0), {"a": np.array([1.0, np.nan, 3.0]), "b": np.array([4.0, 5.0, 6.0])})
+    write(str(tmp_path / "s.csv"), sub, sidecar=False)
+    lines = open(tmp_path / "s.csv", encoding="utf-8-sig").read().splitlines()
+    assert lines[2] == "1,,5" and "nan" not in "".join(lines)
+
+
+def test_the_anti_alias_average_keeps_a_ramp_to_its_ends():
+    t = np.arange(0, 10, 0.01)
+    s = build([Column("x", t, 3 * t + 1)], timing="rate", rate=2)
+    assert np.allclose(s.cols["x"], 3 * s.t + 1, atol=1e-9)

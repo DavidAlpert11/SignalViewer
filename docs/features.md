@@ -911,8 +911,8 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 - **Export recording…** (the top bar's ⤓ beside Save; Ctrl+K): the signals in the plots on screen or every signal
   of the file; all the time, what the plots show, between the cursors, or **only where a condition holds** (with
   seconds before and after; a `Segment` column numbers the stretches); as recorded (the fastest signal's samples)
-  or **one time base at a chosen rate** - values linear, states held, a low-pass first when the rate goes down
-  (anti-alias, can be turned off); time from 0 if wanted. CSV, Parquet, MATLAB .mat or HDF5 (by the name's
+  or **one time base at a chosen rate** - values linear, states held, an average first when the rate goes down
+  (anti-alias, a Gaussian that cannot overshoot - no value outside what the recording held; can be turned off); time from 0 if wanted. CSV, Parquet, MATLAB .mat or HDF5 (by the name's
   extension), units in the header / attributes, and `<file>.export.json` beside it saying what was taken. Every
   file opens again in the app. One file, or one per open file (the same signals by name). The plot's *Export
   data (CSV)* and `cli.py export` write through the same code.

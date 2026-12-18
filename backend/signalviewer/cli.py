@@ -1844,8 +1844,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file", help="the recording"); p.add_argument("--out", required=True, help="target .csv, .parquet, .mat or .h5")
     p.add_argument("--signals", help="comma-separated names (default: all); without --rate the first sets the time base")
     p.add_argument("--t0", type=float, help="from this time (s, the file's own time)"); p.add_argument("--t1", type=float, help="up to this time (s)")
-    p.add_argument("--rate", type=float, help="one time base at this rate (Hz): values linear, states held, anti-aliased going down")
-    p.add_argument("--no-antialias", action="store_true", help="with --rate: no low-pass before a lower rate")
+    p.add_argument("--rate", type=float, help="one time base at this rate (Hz): values linear, states held, averaged going down (anti-alias)")
+    p.add_argument("--no-antialias", action="store_true", help="with --rate: no averaging before a lower rate (by default a Gaussian average "
+                   "of sigma 0.39 / rate: it cannot overshoot, so no value is written outside what the recording held)")
     p.add_argument("--where", help='only where this condition holds, e.g. "Mode == 1" (a Segment column numbers the stretches)')
     p.add_argument("--margin", type=float, default=0.0, help="with --where: seconds kept before and after each stretch")
     p.add_argument("--from-zero", action="store_true", help="time from 0 at the first row")
