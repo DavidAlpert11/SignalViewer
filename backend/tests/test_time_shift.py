@@ -427,3 +427,21 @@ def test_a_crop_moved_to_zero_is_found_as_a_shift():
     assert searched(a["RPM"], b["RPM"]) == pytest.approx(20 + 0.25 * 40, abs=0.1)
     s = _parted(a, b)["timeShift"]
     assert s["later"] == pytest.approx(-20.0, abs=0.01) and s["explains"] == "all"
+
+
+@pytest.mark.parametrize("rel", ["gnc_split/nominal_nav.csv", "folder_of_flights/X8-A_2026-09-02.bin"])
+def test_an_exactly_shifted_copy_is_lined_up_exactly(rel):
+    """N-M2: a recording against itself 12.345 s later (aligned as recorded): the shift proposed was -12.3618 (placed
+    between the curve's grid points by a parabola) and lined up by it some signals still parted. Each signal of the
+    group now places it on its own samples: exactly, and lined up by it nothing parts."""
+    import contextlib
+    from signalviewer.investigation import open_files
+    with contextlib.redirect_stderr(open(os.devnull, "w")), contextlib.redirect_stdout(open(os.devnull, "w")):
+        st, (r,) = open_files([os.path.join(os.path.dirname(__file__), "..", "..", "examples", rel)])
+    src = st._source()
+    a = {n: tuple(np.asarray(v, float) for v in src.signal(f"{r._id}/{n}")) for n in src.signals(r._id)}
+    a = {n: v for n, v in a.items() if len(v[0]) > 8}
+    b = {n: (t + 12.345, y) for n, (t, y) in a.items()}
+    s = _parted(a, b, align="aligned")["timeShift"]
+    assert s["later"] == pytest.approx(12.345, abs=1e-6) and s["explains"] == "all"
+    assert not _parted(a, b, align="shift", shiftBy=s["shift"])["ranked"]

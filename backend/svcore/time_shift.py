@@ -233,10 +233,61 @@ def estimate(pairs: Sequence[Tuple[str, Series, Series]], lo: float, hi: float) 
         later, unc, signals = 0.5 * (dr["start"] + dr["end"]), 0.5 * abs(dr["end"] - dr["start"]), list(dr["signals"])
     else:
         later, unc, signals = first["later"], first["uncertainty"], first["signals"]
+        # placed between the curve's grid points by each of its signals' own samples, the median of them
+        by_name = {n: (a, b) for n, a, b in pairs}
+        fine = [f for f in (_refine(*by_name[n], later, first["step"]) for n in signals if n in by_name) if f is not None]
+        if fine:
+            later = float(np.median(fine))
+            if len(fine) >= 3:                       # their scatter says how sure (two may agree by chance)
+                unc = max(min(unc, 1.4826 * float(np.median(np.abs(np.array(fine) - later)))), 1e-9 * max(1.0, abs(later)))
     return {"later": _r(later), "uncertainty": _r(unc, 3), "signals": signals,
             "groups": [{"later": _r(g["later"]), "uncertainty": _r(g["uncertainty"], 3), "signals": g["signals"],
                         "shifted": bool(g["shifted"])} for g in groups],
             "abstained": abstained, **({"drift": dr} if dr else {})}
+
+
+REFINE_ITER = 48    # the golden-section steps that place a shift between the grid's points (0.618^48 of the bracket)
+
+
+def _refine(a: Series, b: Series, s0: float, h: float) -> Optional[float]:
+    """The shift (B later than A) near `s0` at which A moved by it matches B best - read on B's own samples (A between
+    its samples by straight lines; every sample of the overlap counts): the largest correlation, found by golden section
+    within one step `h` of the curve's grid either way. The curve places a minimum between its grid points by a parabola
+    - 17 ms off on 5 Hz data, and an exactly shifted copy lined up by it still parted; at the true shift of a copy the
+    match is exact. None when it cannot be read (fewer than 8 samples overlap, no variation)."""
+    ta, ya = np.asarray(a[0], dtype=np.float64), np.asarray(a[1], dtype=np.float64)
+    tb, yb = np.asarray(b[0], dtype=np.float64), np.asarray(b[1], dtype=np.float64)
+    ok_a, ok_b = np.isfinite(ya), np.isfinite(yb)
+    ta, ya, tb, yb = ta[ok_a], ya[ok_a], tb[ok_b], yb[ok_b]
+    if len(ta) < 8 or len(tb) < 8:
+        return None
+    lo_, hi_ = s0 - h, s0 + h
+    m = (tb - hi_ >= ta[0]) & (tb - lo_ <= ta[-1])                # B's samples A covers at every shift tried
+    if m.sum() < 8:
+        return None
+    t, y = tb[m], yb[m] - yb[m].mean()
+    sy = float(np.sqrt(np.dot(y, y)))
+
+    def miss(s: float) -> float:
+        x = np.interp(t - s, ta, ya)
+        x = x - x.mean()
+        sx = float(np.sqrt(np.dot(x, x)))
+        return 1.0 - float(np.dot(x, y)) / (sx * sy) if sx > 0 and sy > 0 else np.inf
+    g = (np.sqrt(5.0) - 1.0) / 2.0
+    x1, x2 = hi_ - g * (hi_ - lo_), lo_ + g * (hi_ - lo_)
+    f1, f2 = miss(x1), miss(x2)
+    if not (np.isfinite(f1) and np.isfinite(f2)):
+        return None
+    for _ in range(REFINE_ITER):
+        if f1 <= f2:
+            hi_, x2, f2 = x2, x1, f1
+            x1 = hi_ - g * (hi_ - lo_)
+            f1 = miss(x1)
+        else:
+            lo_, x1, f1 = x1, x2, f2
+            x2 = lo_ + g * (hi_ - lo_)
+            f2 = miss(x2)
+    return 0.5 * (lo_ + hi_)
 
 
 def _rms_gain(a: Series, b: Series, later: float) -> float:
