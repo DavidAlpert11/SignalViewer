@@ -458,7 +458,7 @@ export default function ReportScreen() {
               { label: "", sep: true, run: () => {} },
             ] : []),
             { label: t("rdTexPdf"), disabled: !tex?.best, run: () => make("texpdf") },
-            { label: t("rdTexZip"), run: () => make("tex") },
+            { label: t("rdTexZip"), title: t("rdTexZipHint"), run: () => make("tex") },
           ])}>{busy ? t("loading") : latex ? t("rdExport") : t("rdExportFormats")} <Icon.Chevron width={12} height={12} /></button>
         <button className="iconbtn rd-options" title={t("rdOptions")} aria-label={t("rdOptions")} aria-haspopup="menu"
           onClick={(e) => openMenu(e, [
