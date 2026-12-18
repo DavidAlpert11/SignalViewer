@@ -629,3 +629,96 @@ def test_two_noisy_runs_that_were_copies_for_a_while_part_where_they_stop_being_
     b[t > 40] = base_[t > 40] + rng.normal(0, 0.01, int((t > 40).sum()))
     x = ask({"x": (t, a)}, {"x": (t, b)})["ranked"][0]
     assert x["t"] == pytest.approx(40.01, abs=0.02) and x["copy"] is True
+
+
+# ------------------------------------------------------------------ third tester pass (iv-test2): strict xfails
+@pytest.mark.xfail(strict=True, reason="T3-W1: a calibration bias present from the first sample (the commonest difference "
+                   "between two sensors) is found only from about 3.5 x the noise of A - B: 2 x (0.028 on noise 0.01, "
+                   "6000 samples - 160 standard errors) -> 'the same' in 5 of 5 seeds; the same offset appearing at 30 s "
+                   "is found at 1 x. Real: run_012 vs run_013 EngineTemp, A 0.33 - 0.41 above B for the first 5 s "
+                   "(se 0.01 - 0.02), now under 'The same' (the second pass found it 0.01 - 0.89 s). The mean rule "
+                   "needs a change (beeb6c5).")
+def test_a_bias_from_the_first_sample_is_found():
+    rng = np.random.default_rng(0)
+    f = np.sin(T / 3) + 0.3 * np.sin(2.1 * T)
+    a = f + rng.normal(0, 0.01, len(T))
+    b = f + rng.normal(0, 0.01, len(T)) + 2 * 0.01 * np.sqrt(2)
+    assert ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="T3-W2: a sensor that becomes 10 x noisier from 30 s (white noise 0.01 -> 0.1 in B "
+                   "only) -> 'the same' in 5 of 5 seeds (x 3: also). docs/two-runs.md: a measured pair parts by 'its "
+                   "scatter (one run starts shaking more)'. The noise of A - B is now bounded by what each run's own "
+                   "scatter explains - B's own scatter explains it.")
+def test_one_run_that_starts_shaking_more_parts():
+    rng = np.random.default_rng(0)
+    f = np.sin(T / 3) + 0.3 * np.sin(2.1 * T)
+    a = f + rng.normal(0, 0.01, len(T))
+    b = f + rng.normal(0, 0.01, len(T)) * np.where(T >= 30, 10.0, 1.0)
+    assert ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="T3-W3: noise that comes and goes alike in both runs (a motor on 10 s / off 10 s: "
+                   "white 0.05 when on, 1e-4 when off, independent in A and B) parts where it stops: 'x parted first "
+                   "(between 39.74 and 40.06 s)', measured, level, in 5 of 5 seeds (0.01 on / 1e-4 off: 5 of 5).")
+def test_noise_that_comes_and_goes_alike_in_both_runs_does_not_part():
+    rng = np.random.default_rng(300)
+    f = np.sin(T / 3) + 0.3 * np.sin(2.1 * T)
+    on = (T // 10) % 2 == 1
+    a = f + rng.normal(0, 0.05, len(T)) * on + rng.normal(0, 1e-4, len(T))
+    b = f + rng.normal(0, 0.05, len(T)) * on + rng.normal(0, 1e-4, len(T))
+    assert not ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="T3-W4: a signal that toggles at a steady period in either run is left out as a "
+                   "'heartbeat' even when the runs differ: a relay toggling every 1 s in A that stops at 30 s in B, or "
+                   "toggles at 0.55 Hz against 0.5 Hz, or between 0 and 2 against 0 and 1, or a command repeating 0 / 10 / "
+                   "20 against 0 / 10 / 25 -> 'Nothing parted', 'Left out: relay (heartbeat)' (the first-pass code too).")
+@pytest.mark.parametrize("how", ["stops", "period", "levels"])
+def test_a_periodic_signal_that_differs_is_compared(how):
+    def sq(f, amp=1.0):
+        return amp * (np.sin(2 * np.pi * f * T) >= 0).astype(float)
+    b = {"stops": np.where(T >= 30, 0.0, sq(0.5)), "period": sq(0.55), "levels": sq(0.5, 2.0)}[how]
+    assert ask({"relay": (T, sq(0.5))}, {"relay": (T, b)})["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="T3-W5: two noise-free runs at 100 and 30 Hz, B + 1e-4 from 30 s (written with 6 "
+                   "decimals; 100 written steps) -> 'the same', threshold 1.6e-6 (at 100 / 10 Hz too; 1e-3 is found). The "
+                   "curvature allowance between the slow run's samples swallows a lasting offset, though at the slow "
+                   "run's own samples the fast run is known to 1e-8.")
+def test_a_lasting_offset_on_two_rates_is_not_swallowed_by_the_curvature_allowance():
+    tb = np.round(np.arange(0, 60, 1 / 30), 9)
+
+    def f(t):
+        return np.sin(t / 3) + 0.3 * np.sin(2.1 * t)
+    res = ask({"x": (T, np.round(f(T), 6))}, {"x": (tb, np.round(f(tb) + 1e-4 * (tb >= 30), 6))})
+    assert res["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="T3-W6: a noisy signal against itself resampled by straight lines (what `export "
+                   "--rate 18.5185 --no-antialias` writes): bench/pump_run_08.parquet Pressure against np.interp at "
+                   "18.5185 Hz -> 'Pressure parted first (between 235.6 and 243.1 s)', measured, spread, largest A - B "
+                   "0 at 0 s (at 15 Hz: 80.54 s). Also engine_dyno block.accel at 740.74 Hz (largest 0) and "
+                   "process_plant.h5 plant/heater_kW at 0.3704 Hz (largest 5e-10) - all by the scatter rule.")
+def test_a_noisy_signal_against_its_own_linear_resampling_does_not_part_by_its_scatter():
+    (ta, ya), _ = _example_signal("bench/pump_run_08.parquet", "Pressure [bar]")
+    tb = np.round(np.arange(ta[0], ta[-1], 1 / 18.5185), 9)
+    res = ask({"p": (ta, ya)}, {"p": (tb, np.interp(tb, ta, ya))})
+    assert not [(x["t"], x["by"], x["peak"]) for x in res["ranked"]]
+
+
+@pytest.mark.xfail(strict=True, reason="T3-M1: 'A and B are copies of each other until 40.01 s' while the same answer says "
+                   "'largest A - B -0.5 at 10 s' and 'Differs for single samples ... (2 times, first at 10 s)' (real: "
+                   "serial_link link_tx_rx vs _day2 'rx_byte: copies until 0.1077 s' / 'rx_byte (13 times, first at "
+                   "0.03053 s)'; channel link_run1/2 tx_byte 'copies until 8.202 s' / '11 times, first at 3.001 s').")
+def test_copies_until_a_moment_never_differed_before_it():
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    rng = np.random.default_rng(1)
+    a = np.round(np.sin(t / 3) + rng.normal(0, 0.01, len(t)), 4)
+    b = a.copy()
+    b[1000] += 0.5
+    b[2000] += 0.5
+    b[t > 40] = np.round(np.sin(t[t > 40] / 3) + rng.normal(0, 0.01, int((t > 40).sum())), 4)
+    for x in ask({"x": (t, a)}, {"x": (t, b)})["ranked"]:
+        if x.get("copy"):
+            assert x["peak"]["t"] >= x["t"] and not (x.get("short") and x["short"]["t"] < x["t"])
