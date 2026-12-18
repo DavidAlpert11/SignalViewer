@@ -673,6 +673,9 @@
 .pv-ltext { display: inline-flex; gap: var(--sp-2); }
 .pv-table { font-size: var(--fs-s); width: 100%; }
 .pv-table td { vertical-align: top; }
+/* a number never breaks inside ("1.585e-" / "6"); a long name may, anywhere */
+.pv-table .num, .pv-thr, .pv-size .muted { white-space: nowrap; }
+.pv-name, .pv-follows { overflow-wrap: anywhere; }
 .pv-sig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pv-name { text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .pv-when { white-space: nowrap; }

@@ -13,6 +13,10 @@ type E = PartedEvent & Record<string, unknown>;
  *  moment of 10^(sig-1) s gets: a clock in epoch seconds keeps its hundredths ("1702912345.25", never "1.7e+9"); the
  *  report's and the CLI's `sec` (app/reportparts_investigate.py), the same rule. */
 export function fmtSec(t: number, lang: Lang, sig = 4): string {
+  // below a thousandth of a second: `sig - 1` decimals, never an exponent ("3.000e-4" - a moment below 1 ms at 4
+  // digits is 0)
+  if (Number.isFinite(t) && t !== 0 && Math.abs(t) < 1e-3)
+    return Number(t.toFixed(sig - 1)).toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: sig - 1 });
   if (!Number.isFinite(t) || Math.abs(t) < 10 ** (sig - 1)) return fmtNum(t, lang, sig);
   return t.toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: Math.floor(sig / 2), useGrouping: false });
 }
@@ -39,7 +43,32 @@ export function fmtDigits(v: number, lang: Lang, d: number): string {
 }
 
 /** a signal's name without its unit, isolated */
-export const bare = (n: string) => `\u2068${n.replace(/\s*\[[^\]]*\]\s*$/, "")}\u2069`;
+export const bare = (n: string) => `\u2068${shortName(unitless(n))}\u2069`;
+const unitless = (n: string) => n.replace(/\s*\[[^\]]*\]\s*$/, "");
+/** names said together, without their units, shortened and told apart, isolated */
+const bares = (list: string[]) => shortNames(list.map(unitless)).map((n) => `\u2068${n}\u2069`);
+
+/** A name in a sentence, a list or a row: at most `most` characters, its middle left out (start … end - the unit at
+ *  its end is what tells it); the whole name stays in a tooltip / the report's table (the report's `short_name`). */
+export function shortName(name: string, most = TEXT_NAME): string {
+  const c = [...name];
+  if (c.length <= most) return name;
+  const k = most - 1;
+  return c.slice(0, Math.ceil(k / 2)).join("") + "…" + c.slice(c.length - Math.floor(k / 2)).join("");
+}
+export const TEXT_NAME = 48;
+
+/** Names listed together: each as shortName, longer where two different names would read the same (`short_names`). */
+export function shortNames(names: string[], most = TEXT_NAME): string[] {
+  const ks = names.map(() => most);
+  for (;;) {
+    const out = names.map((n, i) => shortName(n, ks[i]));
+    const clash = new Set<number>();
+    out.forEach((a, i) => out.forEach((b, j) => { if (j < i && a === b && names[i] !== names[j]) { clash.add(i); clash.add(j); } }));
+    if (!clash.size) return out;
+    clash.forEach((i) => { ks[i] += 8; });
+  }
+}
 const iso = (v: string) => `\u2066${v}\u2069`;
 
 /** The words of one line, and how its time is said. */
@@ -59,14 +88,14 @@ export class Story {
 
   /** names for a sentence: at most `most`, "and N more" */
   names(list: string[], most = 6): string {
-    const said = list.slice(0, most).map(bare).join(", ");
+    const said = bares(list.slice(0, most)).join(", ");
     return list.length > most ? this.tr("stMore", { names: said, n: list.length - most }) : said;
   }
   /** a line's signals: a vector's components by their group's label */
   said(e: { vgroups?: unknown; signals: string[] }, list = e.signals, most = 6): string {
     const groups = (Array.isArray(e.vgroups) ? e.vgroups : []) as { label: string; names: string[] }[];
     const inside = new Set(groups.flatMap((g) => g.names));
-    const told = [...groups.map((g) => `\u2068${g.label}\u2069`), ...list.filter((x) => !inside.has(x)).map(bare)];
+    const told = [...groups.map((g) => `\u2068${g.label}\u2069`), ...bares(list.filter((x) => !inside.has(x)))];
     const said = told.slice(0, most).join(", ");
     return told.length > most ? this.tr("stMore", { names: said, n: told.length - most }) : said;
   }

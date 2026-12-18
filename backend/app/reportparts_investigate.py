@@ -173,9 +173,11 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
     # units that differ (not compared)
     paired = res.get("pairedAs") or []
     if paired:
-        only.append(S_["pa_paired"].format(n=len(paired), list=_list(["%s = %s" % (x["a"], x["b"]) for x in paired], 8)))
+        only.append(S_["pa_paired"].format(n=len(paired), list=", ".join("%s = %s" % (short_name(x["a"], TEXT_NAME), short_name(x["b"], TEXT_NAME))
+                                                                        for x in paired[:8]) + (" …" if len(paired) > 8 else "")))
     if res.get("unitsDiffer"):
-        only.append(S_["pa_units"].format(list=_list(["%s / %s" % (x["a"], x["b"]) for x in res["unitsDiffer"]], 8)))
+        only.append(S_["pa_units"].format(list=", ".join("%s / %s" % (short_name(x["a"], TEXT_NAME), short_name(x["b"], TEXT_NAME))
+                                                         for x in res["unitsDiffer"][:8]) + (" …" if len(res["unitsDiffer"]) > 8 else "")))
     if only:
         p.say(" ".join(only))
     told = story(p, res, o.get("story", "brief"), tags, S_)
@@ -212,7 +214,7 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
         p.say("*%s*" % none_said(res, S_))
     if res["already"]:
         p.say(S_["pa_already"].format(n=len(res["already"]), list="; ".join(
-            S_["pa_already_one"].format(name=x["name"], t=_when(x, S_)) for x in res["already"])))
+            S_["pa_already_one"].format(name=short_name(x["name"], TEXT_NAME), t=_when(x, S_)) for x in res["already"])))
     same = [x["name"] for x in res["same"]]
     p.say(S_["pa_same"].format(n=len(same), list=_list(same, 12) if same else "—"))
     apart = [x["name"] for x in res["same"] if x.get("unrelated")]   # 'the same' of level and spread only
@@ -223,7 +225,7 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
         p.say(short)
     if res["skipped"]:
         p.say(S_["pa_left"].format(n=len(res["skipped"]), list="; ".join(
-            "%s (%s)" % (x["name"], S_["pa_skip"].get(x["skip"], x["skip"])) for x in res["skipped"])))
+            "%s (%s)" % (short_name(x["name"], TEXT_NAME), S_["pa_skip"].get(x["skip"], x["skip"])) for x in res["skipped"])))
     if res.get("nodata"):
         p.say(S_["pa_nodata"].format(n=len(res["nodata"]), list=_list(res["nodata"], 12)))
 
@@ -269,7 +271,7 @@ def _state_value(state: Optional[Dict]) -> str:
 
 
 def _list(names: Sequence[str], most: int) -> str:
-    return ", ".join(names[:most]) + (" …" if len(names) > most else "")
+    return ", ".join(short_names(list(names[:most]))) + (" …" if len(names) > most else "")
 
 
 def _ties(groups: Sequence[Dict]) -> Dict[str, str]:
@@ -321,6 +323,8 @@ def sec(t: float, sig: int = 4) -> str:
     10^(sig-1) s gets - a clock in epoch seconds (1.7e9) keeps its hundredths ("1702912345.25", never "1.7e+09"); the
     same rule as the screen's (frontend partedStory.ts `sec`)."""
     t = float(t)
+    if np.isfinite(t) and 0 < abs(t) < 1e-3:                         # below a ms: never an exponent - 0 at 4 digits
+        return "0" if round(t, sig - 1) == 0 else _strip("%.*f" % (sig - 1, t))
     if not np.isfinite(t) or abs(t) < 10 ** (sig - 1):
         return _g(t, ".%dg" % sig)
     return _strip("%.*f" % (sig // 2, t))
@@ -481,7 +485,7 @@ def heat_png(rows: Sequence[Dict], t0: float, t1: float, lang: str = "en", event
         top.tick_params(axis="x", length=4, colors=th["fg"], pad=1)
         top.set_xlabel(words("pa_heat_story"), fontsize=7, color=th["axis"], labelpad=2)
     ax.set_yticks([i + 0.5 for i in range(n)])
-    ax.set_yticklabels(["%d. %s" % (numbers[i] if numbers else i + 1, short_name(x["name"])) for i, x in enumerate(rows)],
+    ax.set_yticklabels(["%d. %s" % (numbers[i] if numbers else i + 1, nm) for i, nm in enumerate(short_names([x["name"] for x in rows], HEAT_LABEL))],
                        fontsize=8, color=th["fg"])
     ax.set_ylim(n, 0)
     ax.set_xlim(t0, t1)
@@ -517,12 +521,28 @@ HEAT_LABEL = 36         # a signal's name beside the heat map: at most this many
                         # table below has it whole); a name of 60 or 200 characters must not take the map's pixels
 
 
+TEXT_NAME = 48          # a signal's name in a sentence or a list: at most this many characters (the table has it whole)
+
+
 def short_name(name: str, most: int = HEAT_LABEL) -> str:
     """A name shortened in its middle to `most` characters: its start and its end (the unit) are what tell it."""
     if len(name) <= most:
         return name
     k = most - 1
     return name[:(k + 1) // 2] + "…" + name[len(name) - k // 2:]
+
+
+def short_names(names: Sequence[str], most: int = TEXT_NAME) -> List[str]:
+    """Names listed together, each shortened as `short_name` - longer where two different names would read the same
+    (the screen's shortNames, the same rule)."""
+    ks = [most] * len(names)
+    while True:
+        out = [short_name(n, k) for n, k in zip(names, ks)]
+        clash = {i for a in range(len(names)) for b in range(a) if out[a] == out[b] and names[a] != names[b] for i in (a, b)}
+        if not clash:
+            return out
+        for i in clash:
+            ks[i] += 8
 
 
 # ------------------------------------------------------------------ What changed
@@ -662,6 +682,11 @@ def _iso(lang: str):
 
 
 def _bare(name: str) -> str:
+    """A name in a sentence: without its unit, shortened in its middle (TEXT_NAME)."""
+    return short_name(_unitless(name), TEXT_NAME)
+
+
+def _unitless(name: str) -> str:
     return re.sub(r"\s*\[[^\]]*\]\s*$", "", name)
 
 
@@ -696,14 +721,14 @@ class _Words:
         return (self.tags or {}).get(role or "", role or "")
 
     def names(self, names: Sequence[str], most: int = 6) -> str:
-        said = ", ".join(self.i(_bare(n)) for n in names[:most])
+        said = ", ".join(self.i(n) for n in short_names([_unitless(n) for n in names[:most]]))
         return said + (self.W["more"].format(n=len(names) - most) if len(names) > most else "")
 
     def said(self, e: Dict, names: Sequence[str], most: int = 6) -> str:
         """Signals for a sentence: a vector's components by their group's label."""
         groups = e.get("vgroups") or []
         inside = {n for g in groups for n in g["names"]}
-        told = [self.i(g["label"]) for g in groups] + [self.i(_bare(n)) for n in names if n not in inside]
+        told = [self.i(g["label"]) for g in groups] + [self.i(n) for n in short_names([_unitless(n) for n in names if n not in inside])]
         return ", ".join(told[:most]) + (self.W["more"].format(n=len(told) - most) if len(told) > most else "")
 
     def count(self, e: Dict, names: Sequence[str]) -> int:

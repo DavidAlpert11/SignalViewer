@@ -3,7 +3,7 @@ import type { PartedEvent } from "./api";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
 import type { TKey } from "./i18n";
-import { apart, fmtSec, lineSignals, relabel, shiftNumber, shortNote, Story } from "./partedStory";
+import { apart, fmtSec, lineSignals, relabel, shiftNumber, shortName, shortNames, shortNote, Story } from "./partedStory";
 
 /* IV9: the sentences of the account - every kind the backend tells (svcore/divergence_story.py), in both languages, with
    the same facts as the CLI's English (signalviewer/investigation.py); a kind added later said by its name. */
@@ -271,5 +271,21 @@ describe("N-M2: a shift's first parting is said within the range asked", () => {
     const e = { t: 12.345, kind: "shift", later: 12.36, uncertainty: 0, signals: ["a", "b"], explains: "some", partedWith: 2,
       partedWithout: 9, first: { name: "ins.lat", t: 12.36, tUncertainty: 6.78 }, groups: [{ signals: ["a", "b"], shifted: true }] } as unknown as PartedEvent;
     expect(plain(st.line(e))).toContain("between 12.35 and 19.14 s");
+  });
+});
+
+describe("names a reader can tell apart, and moments without an exponent (third pass)", () => {
+  it("a long name keeps its start and its end; two that would read alike get longer", () => {
+    const a = "vehicle.propulsion." + "motor_controller_left_front_".repeat(6) + "phase_current_alpha [A]";
+    expect(shortName(a)).toHaveLength(48);
+    expect(shortName(a).startsWith("vehicle.propulsion.motor") && shortName(a).endsWith("current_alpha [A]")).toBe(true);
+    const b = a.replace("left_front_motor_controller_left_front_motor", "left_frXnt_motor_controller_left_front_motor");
+    const [x, y] = shortNames([a, b]);
+    expect(x).not.toBe(y);
+    expect(shortName("short")).toBe("short");
+  });
+  it("a moment below a millisecond is never an exponent", () => {
+    expect(fmtSec(3e-4, "en", 6)).toBe("0.0003");
+    expect(fmtSec(3e-4, "en")).toBe("0");
   });
 });

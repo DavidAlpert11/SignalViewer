@@ -17,7 +17,7 @@ import { aboutTime, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy,
   scopeNames, shiftHelps, targetOf, targetSamples, wordOf, type DivergenceSettings, type PartedScope, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
-import { fmtSec, lineSignals, relabel, shiftNumber, shortNote, Story } from "../partedStory";
+import { fmtSec, lineSignals, relabel, shiftNumber, shortName, shortNames, shortNote, Story } from "../partedStory";
 
 type Tags = { A: string; B: string };
 import TargetSelect from "./TargetSelect";
@@ -350,7 +350,7 @@ function summaryOf(t: T, lang: Lang, order: PartedSignal[]): string {
   const [first, ...rest] = order;
   const at = fmtSec(first.t ?? 0, lang);
   if (!rest.length) return t("pvSummaryOne", { first: first.name, t: at });
-  return t("pvSummary", { first: first.name, t: at, rest: rest.slice(0, 5).map((x) => x.name).join(" → ") + (rest.length > 5 ? " …" : "") });
+  return t("pvSummary", { first: shortName(first.name), t: at, rest: shortNames(rest.slice(0, 5).map((x) => x.name)).join(" → ") + (rest.length > 5 ? " …" : "") });
 }
 
 /** IV9: *What happened, in order* - the brief account (each line: its time, its sentence), every line on demand; a
@@ -421,7 +421,7 @@ function Inputs({ t, lang, res, ref_, tags, settings, set, action }: { t: T; lan
         <table className="data pv-const">
           <thead><tr><th>{t("pvColConst")}</th><th>{tags.A}</th><th>{tags.B}</th></tr></thead>
           <tbody>{inputs.map((x) => (
-            <tr key={x.name} data-name={x.name}><td><bdi dir="ltr">{x.name}</bdi></td><td className="num">{val(x.a)}</td><td className="num">{val(x.b)}</td></tr>))}</tbody>
+            <tr key={x.name} data-name={x.name}><td><bdi dir="ltr" title={x.name}>{shortName(x.name)}</bdi></td><td className="num">{val(x.a)}</td><td className="num">{val(x.b)}</td></tr>))}</tbody>
         </table>
       ) : <p className="hint">{t("pvInputsNone")}</p>}
       {/* M2: a date or a GPS week differs as any two recordings' do - said, not an input (the CLI's line) */}
@@ -460,6 +460,9 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
   let k = 0;
   const st = new Story(t, lang, "A");
   const num = (v: number, d = 4) => fmtNum(v, lang, d);
+  // a name of 200 characters: its middle left out, the whole in the row's tooltip; two different names never alike
+  const all = blocks.flatMap((bl) => bl.rows.map((x) => x.name));
+  const shown = Object.fromEntries(shortNames(all).map((n, i) => [all[i], n])) as Record<string, string>;
   const colA = runs.find((r) => r.id === A?.id)?.color || A?.color || "var(--focus)";
   const colB = runs.find((r) => r.id === B?.id)?.color || B?.color || "var(--amber)";
   return (
@@ -481,8 +484,8 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
                   onClick={() => setSel(sel === x.name ? null : x.name)}>
                   <td className="num">{k}</td>
                   <td className="pv-sig">
-                    {x.pseudo ? <span className="pv-name pv-pseudo" dir="ltr">{x.name}</span>
-                      : <button className="linklike pv-name" dir="ltr" title={t("pvRowHint")} onClick={(e) => { e.stopPropagation(); onRow(x); }}>{x.name}</button>}
+                    {x.pseudo ? <span className="pv-name pv-pseudo" dir="ltr" title={x.name}>{shown[x.name] ?? x.name}</span>
+                      : <button className="linklike pv-name" dir="ltr" title={`${x.name}\n${t("pvRowHint")}`} onClick={(e) => { e.stopPropagation(); onRow(x); }}>{shown[x.name] ?? x.name}</button>}
                     <PairSpark x={x} res={res} a={colA} b={colB} />
                     {(x.pseudo || x.artefact || x.afterCascade || x.drift || x.copy || x.short) && <span className="hint pv-note">{[x.pseudo ? t("pvNotePseudo") : "",
                       x.artefact ? t("pvNoteArtefact") : "", x.afterCascade ? t("pvNoteCascade") : "",
@@ -498,8 +501,8 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
                   <td className="pv-from">{wordOf(t, "pvFrom_", x.thresholdFrom, DICT)}{x.by ? <span className="muted"> · {wordOf(t, "pvBy_", x.by, DICT)}</span> : null}
                     {typeof x.thresholdAt === "number" && <span className="muted pv-thr"> · {t("pvThresholdAt", { v: ltr(num(x.thresholdAt, 3)) })}</span>}</td>
                   <td className="pv-follows">{x.follows ? (x.follows.lag === null
-                    ? t("pvFollowsOrder", { name: `\u2068${x.follows.name}\u2069` })
-                    : t("pvFollows", { name: `\u2068${x.follows.name}\u2069`, lag: num(x.follows.lag, 2) })) : ""}</td>
+                    ? t("pvFollowsOrder", { name: `\u2068${shortName(x.follows.name)}\u2069` })
+                    : t("pvFollows", { name: `\u2068${shortName(x.follows.name)}\u2069`, lag: num(x.follows.lag, 2) })) : ""}</td>
                 </tr>
               );
             })}
@@ -533,6 +536,7 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols, sel, hot, setHot }: { 
   onRow: (x: PartedSignal) => void; onEvent: ((at: number) => void) | null; cols: number; sel: string | null;
   hot: number | null; setHot: (i: number | null) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const labels = shortNames(rows.map((x) => x.name), 36);              // the report's heat-map label (HEAT_LABEL)
   const [cell, setCell] = useState<{ x: number; y: number; text: string } | null>(null);
   const theme = useApp((s) => s.theme);
   const [legend, setLegend] = useState("");
@@ -606,7 +610,7 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols, sel, hot, setHot }: { 
       <figcaption className="eyebrow">{t("pvHeat")}</figcaption>
       <div className="pv-heatgrid">
         <div className="pv-heatnames">
-          {rows.map((x) => <button key={x.name} className="linklike pv-hname" style={{ height: ROW_H }} title={t("pvRowHint")} onClick={() => onRow(x)}>{x.name}</button>)}
+          {rows.map((x, i) => <button key={x.name} className="linklike pv-hname" style={{ height: ROW_H }} title={`${x.name}\n${t("pvRowHint")}`} onClick={() => onRow(x)}>{labels[i]}</button>)}
         </div>
         <canvas ref={ref} className="pv-canvas" data-cols={res.cols} data-rows={rows.length} data-names={rows.map((x) => x.name).join("|")}
           data-t0={t0} data-t1={t1} data-want={cols}
@@ -654,23 +658,23 @@ function Rest({ t, lang, res }: { t: T; lang: Lang; res: DivergenceResult }) {
       {res.already.length > 0 && (
         <details className="pv-already" open>
           <summary>{t("pvAlready", { n: res.already.length })}</summary>
-          <ul>{res.already.map((x) => <li key={x.name} data-name={x.name}><bdi dir="ltr">{x.name}</bdi> <span className="muted">· {t("pvAlreadyAt", { t: fmtSec(x.t ?? 0, lang) })}</span></li>)}</ul>
+          <ul>{res.already.map((x) => <li key={x.name} data-name={x.name}><bdi dir="ltr" title={x.name}>{shortName(x.name)}</bdi> <span className="muted">· {t("pvAlreadyAt", { t: fmtSec(x.t ?? 0, lang) })}</span></li>)}</ul>
         </details>
       )}
       {res.same.length > 0 && (
         <details className="pv-same">
           <summary>{t("pvSame", { n: res.same.length })}</summary>
-          <p className="hint" dir="ltr">{res.same.map((x) => x.name).join(", ")}</p>
+          <p className="hint" dir="ltr" title={res.same.map((x) => x.name).join("\n")}>{shortNames(res.same.map((x) => x.name)).join(", ")}</p>
           {res.same.some((x) => x.unrelated) && <p className="hint pv-note">{t("pvNoteUnrelated")}: <bdi dir="ltr">
-            {res.same.filter((x) => x.unrelated).map((x) => x.name).join(", ")}</bdi></p>}
+            {shortNames(res.same.filter((x) => x.unrelated).map((x) => x.name)).join(", ")}</bdi></p>}
           {res.same.filter((x) => x.short).map((x) =>
-            <p key={x.name} className="hint pv-note pv-short"><bdi dir="ltr">{x.name}</bdi>: {shortNote(t, lang, x)}</p>)}
+            <p key={x.name} className="hint pv-note pv-short"><bdi dir="ltr" title={x.name}>{shortName(x.name)}</bdi>: {shortNote(t, lang, x)}</p>)}
         </details>
       )}
       {skip.length > 0 && (
         <details className="pv-skipped">
           <summary>{t("pvLeftOut", { n: skip.length })}</summary>
-          <ul>{skip.map((x) => <li key={x.name}><bdi dir="ltr">{x.name}</bdi> <span className="muted">· {wordOf(t, x.skip === "constantDiffers" ? "pvSkip_" : "wcSkip_", x.skip, DICT)}</span></li>)}</ul>
+          <ul>{skip.map((x) => <li key={x.name}><bdi dir="ltr" title={x.name}>{shortName(x.name)}</bdi> <span className="muted">· {wordOf(t, x.skip === "constantDiffers" ? "pvSkip_" : "wcSkip_", x.skip, DICT)}</span></li>)}</ul>
         </details>
       )}
       {res.nodata.length > 0 && <p className="hint pv-nodata">{t("pvNoData", { names: res.nodata.join(", ") })}</p>}

@@ -646,3 +646,17 @@ def test_a_shifts_first_parting_is_said_within_the_range():
          "groups": [{"signals": ["a", "b"], "shifted": True}]}
     said = story_sentence(e, "A", rng=(12.345, 200.0))
     assert "between 12.35 and 19.14 s" in said and "5.58" not in said
+
+
+def test_long_names_are_shortened_alike_everywhere_and_never_read_alike():
+    """Third pass: a 200-character name ran past the page and the panel; two names alike but in the middle must not
+    read the same. A moment below a millisecond is never an exponent."""
+    from app.reportparts_investigate import sec, short_name, short_names, story_sentence, tsec
+    a = "vehicle.propulsion." + "motor_controller_left_front_" * 6 + "phase_current_alpha [A]"
+    b = a.replace("left_front_motor_controller_left_front_motor", "left_frXnt_motor_controller_left_front_motor")
+    assert len(short_name(a, 48)) == 48 and short_name(a, 48).endswith("current_alpha [A]")
+    x, y = short_names([a, b])
+    assert x != y and short_names(["short"]) == ["short"]
+    said = story_sentence({"t": 3, "kind": "parted", "signals": [a, b], "up": [True, True]}, "A")
+    assert a not in said and "…" in said
+    assert sec(3e-4) == "0" and tsec(3e-4) == "0.0003" and sec(0.0305) == "0.0305"
