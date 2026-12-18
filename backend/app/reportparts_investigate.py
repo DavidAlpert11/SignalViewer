@@ -540,16 +540,25 @@ def short_name(name: str, most: int = HEAT_LABEL) -> str:
 
 
 def short_names(names: Sequence[str], most: int = TEXT_NAME) -> List[str]:
-    """Names listed together, each shortened as `short_name` - longer where two different names would read the same
+    """Names listed together, each shortened as `short_name`; two different names that would read the same keep more of
+    their END (where names of one system differ: "..._alpha [A]" / "..._beta [A]") within the same length, else grow
     (the screen's shortNames, the same rule)."""
     ks = [most] * len(names)
+    tails = [(most - 1) // 2] * len(names)
+
+    def cut(n: str, k: int, tail: int) -> str:
+        return n if len(n) <= k else n[:max(1, k - 1 - tail)] + "…" + n[len(n) - tail:]
     while True:
-        out = [short_name(n, k) for n, k in zip(names, ks)]
+        out = [cut(n, k, tl) for n, k, tl in zip(names, ks, tails)]
         clash = {i for a in range(len(names)) for b in range(a) if out[a] == out[b] and names[a] != names[b] for i in (a, b)}
         if not clash:
             return out
         for i in clash:
-            ks[i] += 8
+            if tails[i] < ks[i] - 4:
+                tails[i] += 2
+            else:
+                ks[i] += 8
+                tails[i] = (ks[i] - 1) // 2
 
 
 # ------------------------------------------------------------------ What changed

@@ -539,7 +539,8 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols, sel, hot, setHot }: { 
   onRow: (x: PartedSignal) => void; onEvent: ((at: number) => void) | null; cols: number; sel: string | null;
   hot: number | null; setHot: (i: number | null) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const labels = shortNames(rows.map((x) => x.name), 36);              // the report's heat-map label (HEAT_LABEL)
+  // the names' column is 130 px: about 22 characters - its middle left out, never two rows alike (the whole: tooltip)
+  const labels = shortNames(rows.map((x) => x.name), 22);
   const [cell, setCell] = useState<{ x: number; y: number; text: string } | null>(null);
   const theme = useApp((s) => s.theme);
   const [legend, setLegend] = useState("");

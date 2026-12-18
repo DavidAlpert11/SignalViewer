@@ -677,7 +677,7 @@
 .pv-table .num, .pv-thr, .pv-size .muted { white-space: nowrap; }
 .pv-name, .pv-follows { overflow-wrap: anywhere; }
 .pv-sig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.pv-name { text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.pv-name { text-align: start; max-width: 220px; }   /* already short (shortName): wraps rather than cut at its end */
 .pv-when { white-space: nowrap; }
 .pv-size .up { color: var(--danger); } .pv-size .down { color: var(--focus); }
 .pv-tie td { font-size: var(--fs-2xs); color: var(--muted); border-inline-start: 2px solid var(--amber); }

@@ -58,15 +58,21 @@ export function shortName(name: string, most = TEXT_NAME): string {
 }
 export const TEXT_NAME = 48;
 
-/** Names listed together: each as shortName, longer where two different names would read the same (`short_names`). */
+/** Names listed together: each as shortName; two different names that would read the same keep more of their END
+ *  (where names of one system differ: "…_alpha [A]" / "…_beta [A]") within the same length, else grow (the report's
+ *  `short_names`, the same rule). */
 export function shortNames(names: string[], most = TEXT_NAME): string[] {
-  const ks = names.map(() => most);
+  const tails = names.map(() => Math.floor((most - 1) / 2)), ks = names.map(() => most);
+  const cut = (n: string, k: number, tail: number) => {
+    const c = [...n];
+    return c.length <= k ? n : c.slice(0, Math.max(1, k - 1 - tail)).join("") + "…" + c.slice(c.length - tail).join("");
+  };
   for (;;) {
-    const out = names.map((n, i) => shortName(n, ks[i]));
+    const out = names.map((n, i) => cut(n, ks[i], tails[i]));
     const clash = new Set<number>();
     out.forEach((a, i) => out.forEach((b, j) => { if (j < i && a === b && names[i] !== names[j]) { clash.add(i); clash.add(j); } }));
     if (!clash.size) return out;
-    clash.forEach((i) => { ks[i] += 8; });
+    clash.forEach((i) => { if (tails[i] < ks[i] - 4) tails[i] += 2; else { ks[i] += 8; tails[i] = Math.floor((ks[i] - 1) / 2); } });
   }
 }
 const iso = (v: string) => `\u2066${v}\u2069`;
