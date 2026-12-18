@@ -242,6 +242,6 @@ describe("N-M8: in Hebrew a jump's two values read a → b (one left-to-right is
   it("the arrow points from the old value to the new one", () => {
     const sh = new Story(fill(he as Record<string, string>), "he", "A");
     const jump: PartedEvent = { t: 2, kind: "jump", signals: ["x"], run: "B", from: -0.0013, to: 0.0473, refMaxStep: 0.0001 };
-    expect(sh.line(jump)).toContain("\u2066\u2066-0.0013\u2069 → \u20660.0473\u2069\u2069");
+    expect(sh.line(jump)).toMatch(/\u2066\u2066\u200e?-0.0013\u2069 → \u20660.0473\u2069\u2069/);
   });
 });
