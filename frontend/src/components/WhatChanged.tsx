@@ -405,6 +405,11 @@ export default function WhatChanged() {
           <span className="wc-files" data-files={analysed.join("|")}>{` · ${t("mrwFiles", { files: analysed.map((id) => `\u2068${fileLabel(runs, id)}\u2069`).join(", ") })}`}</span>
         </p>
       )}
+      {/* the sceptical pass: a file with none of these signals (a joined recording's other part) - its column said
+          nothing at all; say why */}
+      {cmpRec && compared && compared.shift !== null && items && items.length > 0 && !items.some((x) => compared.items[x.name]?.status && compared.items[x.name].status !== "missing") && (
+        <p className="hint wc-cmp-none wc-cmp-noshared">{t("mrwCmpNoShared", { rec: `\u2068${targetShort(cmpRec)}\u2069` })}</p>
+      )}
       {cmpRec && compared && compared.shift === null && (
         <p className="hint wc-cmp-none">{t(compared.why === "nostate" ? "mrwNoState" : "mrwNoStart", { rec: `\u2068${targetShort(cmpRec)}\u2069`, state: stateName })}</p>
       )}

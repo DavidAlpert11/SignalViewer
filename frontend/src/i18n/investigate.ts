@@ -287,6 +287,7 @@ export const en = {
   mrwHeaderOne: "1 signal of {rec}",
   mrwHeaderCmp: "compared with {rec}, {how}",
   mrwNoState: "{rec} cannot be lined up from the start of {state}: the event is not in that state, or {rec} never enters it. Choose another way to line them up.",
+  mrwCmpNoShared: "{rec} has none of these signals - nothing to compare. Compare with a run that has the same signals (a joined recording's other file is another part, not another run).",
   mrwNoStart: "{rec} cannot be lined up from the start: it has no data. Choose another way to line them up.",
   mrwNoData: "no data there",
   mrwMissing: "not in this recording",

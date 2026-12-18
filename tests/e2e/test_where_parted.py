@@ -327,3 +327,36 @@ def test_two_recordings_sharing_few_names_are_told_first(pg):
     few = pg.locator(".pv-few")
     assert few.count() == 1 and "share only 1 signal name (A has 9, B has 31)" in few.inner_text()
     assert few.evaluate("(el) => !!(el.compareDocumentPosition(document.querySelector('.pv-look')) & Node.DOCUMENT_POSITION_FOLLOWING)")
+
+
+def test_the_parts_of_one_recording_are_not_offered_as_two_runs(pg):
+    """The sceptical pass (journey 3): a 6-DOF file and a control file of one simulation, joined - the card after
+    opening offered "where did they part?", and with no cursors the Investigate button opened *Where two runs parted*
+    on the two parts and was refused (no common name). Parts are not runs: neither is offered."""
+    for f in ("faults_6dof.csv", "faults_control.csv"):
+        shutil.copy(os.path.join(PAIR, "..", "gnc_split", f), os.path.join(pg.env["data"], f))
+    open_files(pg, "faults_6dof.csv", "faults_control.csv", clear=False)
+    pg.locator(".start-next").wait_for()
+    assert pg.locator(".start-next .start-next2").count() == 0
+    pg.locator(".toast", has_text="look like they go together").locator("button", has_text="One recording, in parts").click()
+    pg.locator("[data-testid=join-go]").click()
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'group')", timeout=30000)
+    pg.evaluate("window.__sv.setState({ panel: 'investigate', panelChosen: true, cursor: { ...window.__sv.state().cursor, on: false, dual: false, t1: null, t2: null } })")
+    btn = pg.locator(".investigate .inv-wc")
+    btn.wait_for()
+    assert btn.get_attribute("data-mode") == "" and btn.get_attribute("aria-disabled") == "true"
+    assert "open a second run" in btn.get_attribute("title")
+    # What changed on one part, compared with the other part: it has none of these signals - said, not a silent column
+    roll = S(pg, "s.runs.find(r => r.format === 'group').signals.find(x => x.name === '6dof.att.roll').id")
+    pg.evaluate("id => window.__sv.state().commit((ws) => { const t = ws.tabs.find((x) => x.id === ws.activeTab); t.plots[0].signals = [{ sig: id }]; return ws; })", roll)
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 100, t2: 140, active: 1 } })")
+    pg.wait_for_function("document.querySelector('.investigate .inv-wc')?.dataset.mode === 'span'")
+    pg.click(".investigate .inv-wc")
+    pg.wait_for_selector(".wc-section .wc-cmp")
+    six = S(pg, "s.runs.find(r => r.name === 'faults_6dof.csv').id")
+    ctl = S(pg, "s.runs.find(r => r.name === 'faults_control.csv').id")
+    pg.select_option(".wc-rec", six)
+    pg.wait_for_selector(".wc-chead", timeout=30000)
+    pg.select_option(".wc-cmp", ctl)
+    pg.wait_for_selector(".wc-cmp-noshared", timeout=30000)
+    assert "has none of these signals" in pg.inner_text(".wc-cmp-noshared")

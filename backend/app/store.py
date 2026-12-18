@@ -870,8 +870,8 @@ class Store:
             if rid == DERIVED_ID:                     # IV1: {Name} in a made signal's edit - another made signal
                 if name not in self.derived:          # deleted since: say what and what to do
                     on = sig_id.partition("/")[2] if sig_id.startswith(DERIVED_ID + "/") else self.short_name(sig_id)
-                    raise OpError(f"The step on {on} uses {name}, which no longer exists: remove the step "
-                                  f"or make {name} again.")
+                    raise OpError(f"The step on {on} uses {name}, which is not a made signal (deleted, or never made): "
+                                  f"remove the step or make {name}.")
                 return self.signal(f"{DERIVED_ID}/{name}") if f"{DERIVED_ID}/{name}" != sig_id else None
             lr = self.runs.get(rid)
             if lr is None and ref_run(token):

@@ -24,6 +24,13 @@ describe("A and B", () => {
     expect(p?.map((t) => t.id)).toEqual(["f1", "f2"]);
     expect(partedDefaults(JOINED)?.a).toEqual(["f1"]);
   });
+  it("a joined recording's parts with different names are not two runs (the sceptical pass); alike ones still pair", () => {
+    const PARTS = [run("f1", ["sim.x", "sim.y"]), run("f2", ["ctrl.u", "ctrl.v"]),
+      { ...run("g", ["sim.x"]), format: "group", group: { members: ["f1", "f2"], labels: ["f1", "f2"] } } as unknown as RunInfo];
+    expect(canPart(PARTS)).toBe(false);
+    expect(partedDefaults(PARTS)).toBeNull();
+    expect(canPart(JOINED)).toBe(true);
+  });
   it("an explicit link set: its files' first pair is the default", () => {
     const three = [...TWO, run("c", ["x"])];
     expect(partedDefaults(three, undefined, undefined, ["a", "c"])).toMatchObject({ a: ["a"], b: ["c"] });

@@ -55,16 +55,26 @@ const same = (x: string[], y: string[]) => x.length === y.length && x.every((v, 
 /** The target a side's run ids name (null: closed since, or never one). */
 export const targetOf = (targets: Target[], ids: string[]): Target | null => targets.find((t) => same(t.runIds, ids)) ?? null;
 
-/** The first two choices that share no file, in the list's order: with exactly two recordings the first and the second;
- *  one joined recording of two files: its two files. Null when there is no such pair. */
-export function firstPair(targets: Target[]): [Target, Target] | null {
+/** The first two choices that share no file, in the list's order: with exactly two recordings the first and the second.
+ *  Two files of one joined recording are its parts, not two runs (the sceptical pass: one joined recording of a 6-DOF
+ *  file and a control file opened *Where two runs parted* on them and was refused - no common name): siblings pair only
+ *  when they share half or more of their names, the Join question's own test (recGroups.ts looksLikeRuns); the selects
+ *  still name any. Null when there is no such pair. */
+export function firstPair(targets: Target[], runs: RunInfo[] = []): [Target, Target] | null {
+  const names = (x: Target) => new Set(x.runIds.flatMap((id) => runs.find((r) => r.id === id)?.signals.map((g) => g.name) ?? []));
+  const alike = (x: Target, y: Target) => {
+    const nx = names(x), ny = names(y);
+    if (!runs.length || !nx.size || !ny.size) return true;
+    return [...nx].filter((n) => ny.has(n)).length >= 0.5 * Math.min(nx.size, ny.size);
+  };
+  const ok = (x: Target, y: Target) => apart(x, y) && (!(x.of && x.of === y.of) || alike(x, y));
   for (let i = 0; i < targets.length; i++)
-    for (let j = i + 1; j < targets.length; j++) if (apart(targets[i], targets[j])) return [targets[i], targets[j]];
+    for (let j = i + 1; j < targets.length; j++) if (ok(targets[i], targets[j])) return [targets[i], targets[j]];
   return null;
 }
 
 /** Can the mode run at all: two runs to compare are open. */
-export const canPart = (runs: RunInfo[]): boolean => !!firstPair(analysisTargets(runs));
+export const canPart = (runs: RunInfo[]): boolean => !!firstPair(analysisTargets(runs), runs);
 
 /** The settings to open the mode with: A and B as given (run ids; IV4's *Two runs of one system* names them), else the
  *  first pair (of the linked files when an explicit link set ticks two); from the start, the whole run, every signal, no sensitivity floor. Null when nothing can be compared. */
@@ -74,7 +84,7 @@ export function partedDefaults(runs: RunInfo[], a?: string[], b?: string[], link
   const ta = pick(a), tb = pick(b);
   // owner, 2026-12-17: a selector's default comes from the link set (an explicit one: the ticked files' first pair)
   const linked = linkSet ? targets.filter((t) => t.members.every((m) => inLinkSet(runs, linkSet, m))) : targets;
-  const pair: [Target, Target] | null = ta && tb && apart(ta, tb) ? [ta, tb] : firstPair(linked) ?? firstPair(targets);
+  const pair: [Target, Target] | null = ta && tb && apart(ta, tb) ? [ta, tb] : firstPair(linked, runs) ?? firstPair(targets, runs);
   if (!pair) return null;
   return { a: pair[0].runIds, b: pair[1].runIds, align: "start", range: "whole", scope: "all", floor: 0 };
 }

@@ -7,6 +7,7 @@ import { judgeAgainst } from "../judge";
 import { openTemplates } from "../templateMenu";
 import { tx } from "../templates";
 import HealthRow from "./HealthRow";
+import { looksLikeRuns } from "../recGroups";
 
 /** T29: suggestions after the first file opens - the template that fits it best and, for a flight
  *  log, the findings of its health check most worth a look. Floats over the plot area (it does not
@@ -98,12 +99,19 @@ export function FindingsDock() {
    with findings: its N findings; a golden run fits: Judge it; otherwise nothing. One sentence, a link to the
    place; each reason is said once per session. */
 const said = new Set<string>();
+/** two files open that look like runs of one system (the Join question's own test), not parts of one recording */
+function twoRuns(): boolean {
+  const runs = useApp.getState().runs;
+  const files = runs.filter((r) => r.format !== "derived" && r.format !== "group");
+  const joined = runs.filter((r) => r.format === "group").flatMap((r) => r.group?.members ?? []);
+  return files.length === 2 && !files.some((f) => joined.includes(f.id)) && looksLikeRuns(runs, files.map((f) => f.id));
+}
 type Next = { reason: string; text: string; link: string; go: () => void; link2?: string; go2?: () => void };
 function nextStepOf(t: ReturnType<typeof useT>, card: NonNullable<ReturnType<typeof useApp.getState>["startCard"]>): Next | null {
   // IV (the sceptical pass): two runs of one system get no Join question - nothing else told a first-time user that
   // the app can say where they parted; two files: that question beside Compare
   if (card.files && card.files >= 2) return { reason: "compare", text: t("nextCompare", { n: card.files }), link: t("nextCompareLink"), go: () => useApp.setState({ panel: "compare" }),
-    ...(card.files === 2 ? { link2: t("nextPartedLink"), go2: () => { void import("../compareRuns").then((m) => m.openWhereTheyParted()); } } : {}) };
+    ...(card.files === 2 && twoRuns() ? { link2: t("nextPartedLink"), go2: () => { void import("../compareRuns").then((m) => m.openWhereTheyParted()); } } : {}) };
   if (card.health?.length) return { reason: "findings", text: card.health.length === 1 ? t("nextFindingsOne") : t("nextFindings", { n: card.health.length }),
     link: t("nextFindingsLink"), go: () => useApp.setState({ panel: "log" }) };
   if (card.golden) return { reason: "judge", text: t("nextJudge", { name: card.golden.name }), link: t("nextJudgeLink"), go: () => { const g = card.golden!; useApp.setState({ startCard: { ...card, golden: null } }); void judgeAgainst(card.runId, g); } };

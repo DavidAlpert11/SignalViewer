@@ -191,7 +191,7 @@ def test_a_step_naming_a_made_signal_that_is_gone_says_what_to_do(tmp_path):
     try:
         store.set_transforms({"derived/twice": {"expr": "x + {other}"}})
         store.remove_derived("other", edit=True)
-        with pytest.raises(OpError, match="The step on twice uses other, which no longer exists: remove the step or make other again."):
+        with pytest.raises(OpError, match="The step on twice uses other, which is not a made signal \\(deleted, or never made\\): remove the step or make other."):
             store.signal("derived/twice")
         info = next(s for s in store.describe_derived()["signals"] if s["id"] == "derived/twice")
         assert info["valid"] is False
