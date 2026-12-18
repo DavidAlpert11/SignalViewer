@@ -168,7 +168,8 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
             p.say("*%s*" % S_["pa_heat_cap"])
         x = ranked[0]
         given = res["inputs"][:3]                                     # the answer's line: what was changed, where it shows first
-        inputs = S_["pa_hl_inputs"].format(list=", ".join("%s %s → %s" % (_bare(c["name"]), fmt(c["a"]), fmt(c["b"])) for c in given)
+        arrow = "%s %s → %s" if p.lang == "en" else "\u2066%s %s → %s\u2069"    # in RTL: "0.05 → 0.055" read the other way
+        inputs = S_["pa_hl_inputs"].format(list=", ".join(arrow % (_bare(c["name"]), fmt(c["a"]), fmt(c["b"])) for c in given)
                                            + (" …" if len(res["inputs"]) > 3 else "")) if given else ""
         p.hl("warn", 2.0, S_["pa_hl"].format(a=na, b=nb, name=x["name"], t=_when(x, S_), n=len(ranked), inputs=inputs),
              key="parted", t=(float(x["t"]), float(x["t"])), run=b)

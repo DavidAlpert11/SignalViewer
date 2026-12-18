@@ -389,3 +389,6 @@ def test_what_to_look_at_says_what_parted_first_and_what_was_changed(pair):
     md, _ = expand_all(s, "⟦0⟧\n\n## Parted\n\n⟦1⟧", items, "en", final=True)
     first = next(ln for ln in md.splitlines() if ln.startswith("- "))
     assert "parted first in motor.torque [N*m] at 3 s" in first and "what differs in the inputs: param.kt 0.05 → 0.055" in first
+    items = [{"kind": "part", "part": n, "arg": "", "opts": [], "runs": [a, b]} for n in ("summary", "parted")]
+    md, _ = expand_all(s, "⟦0⟧\n\n## Parted\n\n⟦1⟧", items, "he", final=True)
+    assert "\u2066param.kt 0.05 → 0.055\u2069" in md                 # RTL: the change reads from the old value to the new

@@ -121,7 +121,7 @@ def test_the_demo_parts_in_hebrew_and_the_summary_first(demo):
     md, items, _ = parts(s, [a, b], "summary", "tracking", "navigation", "states", "trajectory", "moments", "differences", lang="he")
     assert md.index("על מה להסתכל") < md.index("זוגות פקודה / ביצוע")
     assert "| mission_gust.csv | ctrl.roll_cmd | ctrl.roll |" in md and "שגיאות ניווט מול mission_ref.csv: sim" in md
-    assert "TAKEOFF" in md and "gps.status: OK → LOST" in md          # the moments: a state change of the receiver
+    assert "TAKEOFF" in md and "gps.status: \u2066OK → LOST\u2069" in md   # the moments: a state change, read left to right
     assert not [it for it in items if it.get("kind") == "error"]
 
 
