@@ -267,6 +267,8 @@ def test_the_differences_top_and_tolerance_are_the_users(demo):
     _, items3, _ = parts(s, [a, b], "differences", opts={"differences": ["top 2"]})
     zooms = lambda its: sum(1 for it in its if it.get("kind") == "plots" and it["plots"][0].get("range"))
     assert zooms(items3) == 2 < zooms(items)                             # each top signal zoomed on its region
+    _, items4, _ = parts(s, [a, b], "differences", lang="he", opts={"differences": ["base nothing"]})
+    assert items4[0]["kind"] == "error" and items4[0]["error"].startswith("אין קובץ פתוח בשם כמו")   # said in Hebrew too
 
 
 # ------------------------------------------------------------------------------------------------ 1.50: any recording

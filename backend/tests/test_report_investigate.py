@@ -188,6 +188,10 @@ def test_the_options_and_what_is_said_when_they_are_wrong(pair):
         items = [{"kind": "part", "part": "parted", "arg": "", "opts": opts, "runs": [a, b]}]
         expand_all(s, "⟦0⟧", items, "en")
         assert items[0]["kind"] == "error" and said in items[0]["error"], (opts, items[0])
+    for opts, said in ((["align sideways"], "align: אחד מ"), (["story some"], "story: brief (ברירת המחדל)")):
+        items = [{"kind": "part", "part": "parted", "arg": "", "opts": opts, "runs": [a, b]}]
+        expand_all(s, "⟦0⟧", items, "he")                 # a Hebrew report explains a wrong option in Hebrew
+        assert items[0]["kind"] == "error" and said in items[0]["error"], (opts, items[0])
     for arg, opts, said in (("nothing.csv", ["from 2", "to 8"], 'No open recording is named like "nothing.csv"'),
                             ("B", [], "needs the moment")):
         items = [{"kind": "part", "part": "changed", "arg": arg, "opts": opts, "runs": [a, b]}]

@@ -16,7 +16,7 @@ import numpy as np
 
 from svcore import reportparts as rp
 from svcore.verdicts import fmt_row
-from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
+from app.reportparts_base import (dist, fmt, KNOWN, NumberError, WordsError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, messages)
 from app import reportparts_verdicts as _rv
@@ -777,13 +777,13 @@ def guess_base(store, rids: Sequence[str]) -> str:
     return next((r for r in rids if _BASE_WORDS.search(os.path.splitext(store.get(r).name)[0])), rids[0])
 
 
-def pick_base(store, rids: Sequence[str], want: str) -> str:
+def pick_base(store, rids: Sequence[str], want: str, lang: str = "en") -> str:
     if not want:
         return guess_base(store, rids)
     w = want.lower()
     hit = next((r for r in rids if store.get(r).name.lower() == w), None) or next((r for r in rids if w in store.get(r).name.lower()), None)
     if hit is None:
-        raise PartError(S["en"]["no_base"].format(b=want, list=", ".join(store.get(r).name for r in rids)))
+        raise PartError(S.get(lang, S["en"])["no_base"].format(b=want, list=", ".join(store.get(r).name for r in rids)))
     return hit
 
 
@@ -792,7 +792,7 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
     if len(rids) < 2:
         p.say("*%s*" % S_["none_diff"])
         return
-    base = pick_base(st, rids, o.get("base") or arg.strip())
+    base = pick_base(st, rids, o.get("base") or arg.strip(), p.lang)
     others = [r for r in rids if r != base]
     key = lambda n: rp.bare(n).strip().lower()           # the same signal whatever its unit's spelling (Compare's C13)
     bnames = {key(n): n for n in st.get(base).run.signals}
@@ -1584,7 +1584,9 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
             RUN[part](p, rids, str(it.get("arg") or ""), o)
     except PartError as e:
         msg = str(e)
-        if isinstance(e, NumberError):                   # a number option with no number: say so
+        if isinstance(e, WordsError):                    # the part's own explanation, in the report's language
+            msg = p.S.get(e.words, msg)
+        elif isinstance(e, NumberError):                 # a number option with no number: say so
             msg = p.S["bad_num"].format(part=part, o=msg, key=e.key)
         elif " " not in msg.strip():                     # an option word
             msg = p.S["bad_opt"].format(part=part, o=msg, known=KNOWN.get(part, ""))

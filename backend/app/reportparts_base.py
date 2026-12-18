@@ -757,6 +757,13 @@ class PartError(Exception):
     pass
 
 
+class WordsError(PartError):
+    """A bad option the part explains in its own words (`S[lang][key]`): said in the report's language."""
+    def __init__(self, key: str):
+        super().__init__(S["en"][key])
+        self.words = key
+
+
 class NumberError(PartError):
     """A numeric option (tol, top...) written without a number: `tol xx`."""
     def __init__(self, o: str, key: str):
@@ -958,7 +965,7 @@ def _investigation_option(part: str, o: str, out: Dict) -> bool:
     if m and part == "parted":
         how = (m.group(1) or "").lower()
         if how not in ("start", "aligned", "auto", "state") or (how == "state" and not m.group(2)) or (how in ("start", "aligned") and m.group(2)):
-            raise PartError(S["en"]["pa_bad_align"])
+            raise WordsError("pa_bad_align")
         out["align"] = how
         if m.group(2):
             out["alignName"] = m.group(2).strip().strip('"')
@@ -969,7 +976,7 @@ def _investigation_option(part: str, o: str, out: Dict) -> bool:
         ok = ("A", "B") if k == "reference" else ("brief", "full", "off")
         v = v.upper() if k == "reference" else v.lower()
         if v not in ok:
-            raise PartError(S["en"]["pa_bad_" + k])
+            raise WordsError("pa_bad_" + k)
         out[k] = v
         return True
     m = re.fullmatch(r"ignore(?:\s*[= ]\s*(.*))?", o, re.I)
@@ -977,7 +984,7 @@ def _investigation_option(part: str, o: str, out: Dict) -> bool:
         n = re.fullmatch(r"((?:\d+\.?\d*|\.\d+))\s*(%)?", (m.group(1) or "").strip())
         v = (float(n.group(1)) / (100.0 if n.group(2) else 1.0)) if n else -1.0
         if not 0.0 <= v <= 1.0:
-            raise PartError(S["en"]["pa_bad_ignore"])
+            raise WordsError("pa_bad_ignore")
         out["ignore"] = v
         return True
     return False
