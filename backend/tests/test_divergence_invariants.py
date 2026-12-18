@@ -427,10 +427,6 @@ def _one_sided_labels(y):
     return Source(signal=base_.signal, signals=signals, span=base_.span, runs=["A", "B"])
 
 
-@pytest.mark.xfail(strict=True, reason="A signal whose sample-to-sample change is as large as its range (a byte "
-                   "stream, a message id, a multiplexed value) gets a threshold above its whole range (302 / 630 on "
-                   "0..255 bytes in examples/channel) and is 'the same' however it differs. Reproduction: random bytes, "
-                   "B's replaced by other random bytes from 30 s.")
 def test_values_that_differ_completely_are_never_the_same():
     rng = np.random.default_rng(1)
     a = rng.integers(0, 256, len(T)).astype(float)

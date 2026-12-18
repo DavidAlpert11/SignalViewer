@@ -53,6 +53,15 @@ def _f(a) -> np.ndarray:
     return np.asarray(a, dtype=np.float64)
 
 
+def _samples(s: Series) -> Tuple[np.ndarray, np.ndarray]:
+    """A run's samples of a signal: its numbers. A NaN is no sample (a table with sparse columns - bytes sent and bytes
+    received on one time column - writes NaN in every row the other column fills): a long stretch without a number is
+    a hole like any other (`gaps`), a NaN between two numbers is not a stretch of no data."""
+    t, y = _f(s[0]), _f(s[1])
+    ok = np.isfinite(y)
+    return (t, y) if ok.all() else (t[ok], y[ok])
+
+
 def _r(v: float) -> Optional[float]:
     return float(f"{v:.6g}") if np.isfinite(v) else None
 
@@ -558,6 +567,11 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
         out.update(regime="noiseFree", noise=wd)
     elif coarse is not None and clean_d(wc, *coarse):
         out.update(regime="noiseFree", noise=wc)
+    elif (nil := agree(va, vb, d, max(0.5 * max(ra, rb), NOISE_FREE_EPS * max(resa[2], resb[2]) * typ))) is not None:
+        # the runs carried the very same values for a good share of the time while they moved: A - B has no noise of
+        # its own (a byte stream, an id, a copied channel - values that jump by their whole range at every sample, so
+        # that their differences read as a noise as large as the signal), and where it differs it differs
+        out.update(regime="noiseFree", noise=nil)
     else:
         n = len(d)
         w0 = int(min(max(9, n // LEVEL_WINDOWS), max(9, n // 4)))
@@ -571,10 +585,61 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
         usual = max(measured_noise(x, sc, w), wd)
         # the level rule, on two rates, reads A - B where the slow run has samples (one rule for every rule on two
         # grids: a curve a slow run's samples cannot follow leaves its interpolation in d, a slow wave the median keeps)
+        if _related(va, vb) < UNRELATED:
+            out["unrelated"] = True
         out.update(regime="measured", noise=usual, level=lb if timed is None else level_blocks(timed, w), window=w,
                    local=local_noise(x, sc, w, usual),
                    spread=spread(d, va, vb, w, tau, level))
     return out
+
+
+AGREE_SHARE = NOISE_QUANTILE / 100.0   # the share of the moving samples that must show A - B nil while the runs move
+
+
+def agree(va: np.ndarray, vb: np.ndarray, d: np.ndarray, tol: float) -> Optional[float]:
+    """Whether the two runs carried the SAME values (|A - B| within `tol`: under half a written step, or arithmetic -
+    NOISE_FREE_EPS float eps at their typical size) in runs of at
+    least FLAT_RUN samples in a row in which they moved (A took two values or more), for at least AGREE_SHARE of the
+    samples where A moves. The measured regime reads A - B as a common signal + noise, its noise where it lives -
+    where the runs differ; a stretch where both move and A - B is nil is a reading of that noise too: none. It counts
+    in the same share the measured noise is read at (NOISE_QUANTILE: the noise is what a fifth of the windows show at
+    most), so two runs equal a fifth of the time - a byte stream whose frames keep their headers, a copied channel -
+    are noise-free and part where they differ. Independent noise never keeps two runs equal for FLAT_RUN moving
+    samples (two ADCs' codes flicker apart within a few); runs resting on one value (both at a limit) do not move.
+    The noise of A - B where they agree - half the largest |A - B| there (0 for copies, a few ulps for one model
+    computed twice: the default k = 4 then counts a difference from twice the largest seen while they agreed) - or
+    None."""
+    n = len(d)
+    if n < FLAT_RUN:
+        return None
+    with np.errstate(invalid="ignore"):
+        eq = np.abs(d) <= tol
+    moves = np.r_[False, va[1:] != va[:-1]]
+    if not eq.any() or not moves.any():
+        return None
+    rid = np.cumsum(np.r_[True, eq[1:] != eq[:-1]]) - 1            # runs of equal / unequal samples
+    size = np.bincount(rid)
+    turns = np.bincount(rid, weights=moves.astype(np.float64))
+    good = eq & (size[rid] >= FLAT_RUN) & (turns[rid] >= 1)
+    if int(np.count_nonzero(good & moves)) < AGREE_SHARE * int(np.count_nonzero(moves & np.isfinite(d))):
+        return None
+    return 0.5 * float(np.max(np.abs(d[good])))
+
+
+UNRELATED = 0.1        # A and B correlated below this (under 1 % of their variance in common): no common signal
+
+
+def _related(va: np.ndarray, vb: np.ndarray) -> float:
+    """The correlation of the two runs on the pair's grid. The measured regime reads A - B as a common signal + noise;
+    two runs that share NO variation (random bytes of two sessions, two noise floors, ids) make A - B as large as the
+    signals themselves - its "noise" is everything, the threshold may exceed the whole range, and "the same" would
+    only say their levels and spreads agree. Such a pair is said to be unrelated (`unrelated` on the item)."""
+    ok = np.isfinite(va) & np.isfinite(vb)
+    if not ok.any():
+        return 1.0
+    a, b = va[ok] - va[ok].mean(), vb[ok] - vb[ok].mean()
+    den = float(np.sqrt(np.dot(a, a) * np.dot(b, b)))
+    return float(np.dot(a, b)) / den if den > 0 else 1.0
 
 
 def _magnitude(va: np.ndarray, vb: np.ndarray, period: Optional[float]) -> np.ndarray:
@@ -977,8 +1042,8 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
     for a pair with nothing to compare (no data, a constant, a counter); else {lo, hi, period, base (`threshold_base`),
     rate, step (the grid's), twin (both runs' samples the same)}; `kinds`: what `uninformative` says of each run (not
     for no data); and "_lined" (the lined-up pair, for the judge that follows at once - never kept)."""
-    ta, ya = _f(a[0]), _f(a[1])
-    tb, yb = _f(b[0]), _f(b[1])
+    ta, ya = _samples(a)
+    tb, yb = _samples(b)
     out: Dict = {"name": name, "status": "nodata"}
     if len(ta) < 2 or len(tb) < 2:
         return {"done": out}
@@ -1056,7 +1121,7 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
 def heat_again(p: Dict, a: Series, b: Series, name: str, k: float, floor: float,
                cols: Tuple[float, float, int]) -> List[Optional[float]]:
     """IV perf: a prepared pair's heat-map row alone (`judge`'s, for another number of columns - a resize)."""
-    u, _, _, _, ratio, _, _, _ = _ratio(p, _f(a[0]), _f(a[1]), _f(b[0]), _f(b[1]), name, k, floor)
+    u, _, _, _, ratio, _, _, _ = _ratio(p, *_samples(a), *_samples(b), name, k, floor)
     return heat_row(u, ratio, *cols)
 
 
@@ -1066,8 +1131,8 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
     """`part_one` from what `prepare` read of the pair (not changed: it may be kept for the next question)."""
     if "done" in p:
         return dict(p["done"])
-    ta, ya = _f(a[0]), _f(a[1])
-    tb, yb = _f(b[0]), _f(b[1])
+    ta, ya = _samples(a)
+    tb, yb = _samples(b)
     out: Dict = {"name": name, "status": "nodata"}
     lo, hi, period, rate = p["lo"], p["hi"], p["period"], p["rate"]
     u, d, dt_, th, ratio, over_level, over_spike, over_spread = _ratio(p, ta, ya, tb, yb, name, k, floor)
@@ -1076,7 +1141,7 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
     half_window = 0.5 * th.get("window", 0) * p["step"]
     out.update(status="same", threshold=float(thr_u.max()), thresholdFrom=th["by"], regime=th["regime"],
                noise=th["noise"], range=th["range"], rate=rate, overlap=[lo, hi], **({"period": period} if period else {}),
-               **({"gaps": p["gaps"]} if "gaps" in p else {}))
+               **({"gaps": p["gaps"]} if "gaps" in p else {}), **({"unrelated": True} if th.get("unrelated") else {}))
     i_end = int(np.searchsorted(u, r1, "right"))                  # samples up to the range's end
     i_beg = int(np.searchsorted(u, r0, "left"))
     if i_end <= i_beg:

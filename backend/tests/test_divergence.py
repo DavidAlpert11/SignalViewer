@@ -769,3 +769,32 @@ def test_the_example_flights_at_25_and_5_hz_do_not_part_on_their_identical_comma
     names = ["RATE.RDes [deg/s]", "RATE.PDes [deg/s]", "ATT.DesPitch [deg]", "CTUN.CRt [m/s]", "CTUN.DCRt [m/s]", "CTUN.ThO"]
     res = where_parted(st._source(), PartedRequest(runsA=[ra._id], runsB=[rb._id], signals=names))
     assert not res["ranked"] and sorted(x["name"] for x in res["same"]) == sorted(names)
+
+
+def test_runs_equal_while_they_move_are_noise_free_and_part_where_they_differ():
+    """W4: values that jump by their whole range at every sample (bytes, ids) read as a noise as large as the signal,
+    and the threshold went above the whole range (302 / 630 on bytes 0..255). Runs that carried the same values while
+    they moved, for a fifth of the samples, have no noise of A - B: compared sample by sample, they part where they
+    differ. Two runs that share no variation at all are said to be `unrelated` (their 'same' is of level and spread)."""
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    rng = np.random.default_rng(1)
+    a = rng.integers(0, 256, len(t)).astype(float)
+    b = a.copy()
+    b[3000:] = rng.integers(0, 256, len(t) - 3000)
+    x = dv.divergence([("byte", (t, a), (t, b))], 0, 60, cols=10)["ranked"][0]
+    assert x["regime"] == "noiseFree" and x["t"] == pytest.approx(30.0) and x["threshold"] < 255
+    floor = dv.divergence([("n", (t, rng.normal(0, 1, len(t))), (t, rng.normal(0, 1, len(t))))], 0, 60, cols=10)
+    assert not floor["ranked"] and floor["same"][0]["unrelated"]
+    assert "unrelated" not in _measured("white")["same"][0]
+
+
+@pytest.mark.parametrize("pair", [("channel", "link_run1.csv", "link_run2.csv"),
+                                  ("serial_link", "link_tx_rx.csv", "link_tx_rx_day2.csv")])
+def test_the_example_byte_streams_part_where_their_bytes_differ(pair):
+    from signalviewer.investigation import open_files
+    from svcore.investigate_runs import PartedRequest, where_parted
+    folder = os.path.normpath(os.path.join(EX, "..", pair[0]))
+    st, (ra, rb) = open_files([os.path.join(folder, pair[1]), os.path.join(folder, pair[2])])
+    res = where_parted(st._source(), PartedRequest(runsA=[ra._id], runsB=[rb._id]))
+    assert sorted(x["name"] for x in res["ranked"]) == ["rx_byte", "tx_byte"]
+    assert all(x["threshold"] < 255 for x in res["ranked"])
