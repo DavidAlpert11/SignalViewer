@@ -117,7 +117,12 @@ def test_parted_a_bad_input_says_what_to_do(capsys):
     rc, _, err = _run(capsys, "parted", A, B, "--align", "state")
     assert rc == 1 and "--state" in err
     rc, out, err = _run(capsys, "parted", A, B, "--from", "100", "--json")
-    assert rc == 1 and "outside the time both runs cover" in json.loads(out)["error"]
+    assert rc == 1 and "outside the time both runs cover (0 .. 39.98 s on B's clock)" in json.loads(out)["error"]
+    # the sceptical pass: a moment after the data and a share of 200 were taken silently (the whole run / nothing parted)
+    rc, _, err = _run(capsys, "parted", A, B, "--event", "500")
+    assert rc == 1 and "The moment 500 s is outside the time both runs cover" in err
+    rc, _, err = _run(capsys, "parted", A, B, "--ignore-below", "200")
+    assert rc == 1 and "from 0 to 1 (0.01 = 1 %)" in err
     rc, _, err = _run(capsys, "parted", A, B, "--signals", "nope")
     assert rc == 1 and "nope" in err
 

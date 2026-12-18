@@ -250,11 +250,15 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
     elif req.range == "event":
         if req.event is None:
             raise RequestError("Mark the moment in run B first.")
-        r0, r1 = lo, min(hi, req.event)
+        if not lo < req.event <= hi:          # never silently the whole run (an event at 500 s of a 40 s run)
+            raise RequestError(f"The moment {req.event:g} s is outside the time both runs cover ({lo:.6g} .. {hi:.6g} s on B's clock). "
+                               "Mark a moment inside it.")
+        r0, r1 = lo, req.event
     else:
         r0, r1 = lo, hi
     if r1 <= r0:
-        raise RequestError("The range is outside the time both runs cover.")
+        raise RequestError(f"The range is outside the time both runs cover ({lo:.6g} .. {hi:.6g} s on B's clock). "
+                           "Choose a span inside it.")
 
     labels = {n: ((src.signals(a_names[n]) or {}).get(n) or {}, (src.signals(b_names[n]) or {}).get(n) or {}) for n in common}
 

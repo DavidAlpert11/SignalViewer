@@ -88,6 +88,9 @@ def parted(a) -> Tuple[int, Dict[str, Any], List[str]]:
         raise RequestError("--align state needs --state NAME: the state signal both runs are counted from.")
     if a.align == "shift" and a.shift_by is None:
         raise RequestError("--align shift needs --shift-by S: A's time = B's time + S (the answer's timeShift.shift).")
+    if a.ignore_below is not None and not 0 <= a.ignore_below < 1:
+        raise RequestError(f"--ignore-below {a.ignore_below:g}: a share of each signal's range, from 0 to 1 (0.01 = 1 %) - "
+                           "at 1 or more nothing could ever part.")
     st, (ra, rb) = open_files([a.a, a.b])
     span = a.t0 is not None or a.t1 is not None
     req = PartedRequest(runsA=[ra._id], runsB=[rb._id], align=a.align, state=a.state, alignSignal=a.align_signal,
