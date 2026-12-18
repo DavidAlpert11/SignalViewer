@@ -266,3 +266,27 @@ def test_switching_the_reference_judges_nothing_again(monkeypatch):
     CACHE.clear()
     assert switched == where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b], cols=100, reference="B"))
 
+
+def test_the_scheduler_reads_each_candidate_once_per_run(monkeypatch):
+    """IV perf: what a level signal switches by - each parted signal is read at every level signal's switches in one
+    call per run (it was once per level signal and candidate: state signals x parted signals), and the answer is the
+    same: the ramp that crosses one level at each switch, in both runs (the switches 0.5 s later in B)."""
+    import pytest
+
+    from svcore import divergence_story as ds
+    t = np.arange(4000) / 100.0
+    levels = {f"L{j}": ((t, (t > 10 + j).astype(float)), (t, (t > 10.5 + j).astype(float))) for j in range(5)}
+    cands = {f"c{i}": ((t, np.sin(t * (1 + i / 9))), (t, np.sin(t * (1 + i / 9)))) for i in range(30)}
+    cands["ramp"] = ((t, t - 10.0001), (t, t - 10.5001))
+    calls = [0]
+    real = np.interp
+
+    def interp(*x, **kw):
+        calls[0] += 1
+        return real(*x, **kw)
+    monkeypatch.setattr(ds.np, "interp", interp)
+    found = ds._schedulers(levels, cands)
+    monkeypatch.setattr(ds.np, "interp", real)
+    assert calls[0] == 2 * len(cands)                          # not 2 x 5 x 31
+    assert [(found[f"L{j}"]["name"], found[f"L{j}"]["levels"][0]["at"]) for j in range(5)] == \
+        [("ramp", pytest.approx(j, abs=0.01)) for j in range(5)]  # each level signal: the ramp at its own level

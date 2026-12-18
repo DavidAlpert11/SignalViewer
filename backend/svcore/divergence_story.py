@@ -507,11 +507,11 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
             x["afterCascade"] = True
     # a level signal's scheduler: a parted signal that crosses one level at its switches in BOTH runs
     cands = {n: by[n] for n, x in parted.items() if n in by and n not in states and not x.get("pseudo") and not x.get("artefact")}
+    sch = _schedulers({e["signals"][0]: by[e["signals"][0]] for e in events if e["kind"] == "state" and e["signals"][0] in by},
+                      cands)
     for e in events:
-        if e["kind"] == "state" and e["signals"][0] in by:
-            sch = _scheduler(by[e["signals"][0]], cands)
-            if sch:
-                e["scheduledBy"] = sch
+        if e["kind"] == "state" and e["signals"][0] in sch:
+            e["scheduledBy"] = sch[e["signals"][0]]
     near = max(CASCADE_WINDOW * (r1 - r0), CASCADE_PERIODS * (period or 0.0))
     out = account(events, ranked, res.get("groups") or [], cas, states, vector_groups(list(by)), near)
     _link(out["story"], ranked, res.get("chain") or {})
@@ -664,14 +664,17 @@ def _jump(name: str, ref: Series, oth: Series, r0: float, r1: float, run: str, x
 
 
 # ------------------------------------------------------------------ what a level signal switches by
-def _scheduler(level: Tuple[Series, Series], cands: Dict[str, Tuple[Series, Series]]) -> Optional[Dict]:
-    """The one parted signal on whose crossing of ONE level each switch of a level signal comes, in BOTH runs - read
-    only where at least one switch comes at another time in the two runs (else any signal alike in both would fit).
-    For each switch (from -> to, its first occurrence in each run): the candidate's values a sample period of the
-    level signal before and at the switch bracket an interval in each run; the two intervals must overlap (a common
-    level `at`), and in each run the candidate must stay on one side of that level from the previous switch up to this
-    one and on the other side from it to the next switch (a clean crossing - a noisy or constant signal never fits).
-    Two candidates that fit, or none: None - said only when sure. {name, levels: [{from, to, at}]}."""
+def _schedulers(levels: Dict[str, Tuple[Series, Series]], cands: Dict[str, Tuple[Series, Series]]) -> Dict[str, Dict]:
+    """For each level signal: the one parted signal on whose crossing of ONE level each of its switches comes, in BOTH
+    runs - read only where at least one switch comes at another time in the two runs (else any signal alike in both
+    would fit). For each switch (from -> to, its first occurrence in each run): the candidate's values a sample period
+    of the level signal before and at the switch bracket an interval in each run; the two intervals must overlap (a
+    common level `at`), and in each run the candidate must stay on one side of that level from the previous switch up
+    to this one and on the other side from it to the next switch (a clean crossing - a noisy or constant signal never
+    fits). Two candidates that fit, or none: none said - only when sure. {level signal: {name, levels: [{from, to,
+    at}]}}. IV perf: each candidate is read at every level signal's switches in one call per run, and the candidates
+    whose intervals do not even overlap at a level signal's first switch are set aside in one array comparison - only
+    the few left are looked at one by one (state signals x parted signals was a Python loop: 0.5 s at 1000 signals)."""
     def trans(s: Series) -> Dict[Tuple[float, float], Tuple[float, float, float]]:
         te, ve = _entries(*s)
         out: Dict[Tuple[float, float], Tuple[float, float, float]] = {}
@@ -679,41 +682,61 @@ def _scheduler(level: Tuple[Series, Series], cands: Dict[str, Tuple[Series, Seri
             nxt = float(te[k + 1]) if k + 1 < len(te) else float(s[0][-1])
             out.setdefault((float(ve[k - 1]), float(ve[k])), (float(te[k - 1]), float(te[k]), nxt))
         return out
-    (la, lb) = level
-    dt = np.diff(la[0])
-    per = float(np.median(dt)) if len(dt) else 0.0
-    ta, tb = trans(la), trans(lb)
-    common = [k for k in ta if k in tb]
-    if not common or not any(abs(ta[k][1] - tb[k][1]) > 2 * per for k in common):
-        return None
+    todo = []                                  # (level signal, its period, its switches in A / in B, the common ones, offset)
+    xa: List[float] = []
+    xb: List[float] = []
+    for lname, (la, lb) in levels.items():
+        dt = np.diff(la[0])
+        per = float(np.median(dt)) if len(dt) else 0.0
+        ta, tb = trans(la), trans(lb)
+        common = [k for k in ta if k in tb]
+        if not common or not any(abs(ta[k][1] - tb[k][1]) > 2 * per for k in common):
+            continue
+        todo.append((lname, per, ta, tb, common, len(xa)))
+        xa += [w for k in common for w in (ta[k][1] - per, ta[k][1])]
+        xb += [w for k in common for w in (tb[k][1] - per, tb[k][1])]
+    if not todo or not cands:
+        return {}
+    names = list(cands)
+    va_all = np.array([np.interp(xa, cands[n][0][0], cands[n][0][1]) for n in names])
+    vb_all = np.array([np.interp(xb, cands[n][1][0], cands[n][1][1]) for n in names])
 
-    def clean(c: Series, w: Tuple[float, float, float], at: float) -> bool:
+    def clean(c: Series, w: Tuple[float, float, float], at: float, per: float) -> bool:
         t, y = c
         before = y[(t >= w[0]) & (t <= w[1] - 0.5 * per)] - at
         after = y[(t >= w[1]) & (t <= w[2] - 0.5 * per)] - at
         if not len(before) or not len(after):
             return False
         return bool(((before < 0).all() and (after > 0).all()) or ((before > 0).all() and (after < 0).all()))
-    fits = []
-    # IV perf: each candidate's values at every switch read in one call per run (the same numbers, one at a time
-    # they were most of the time a level signal's story took with hundreds of candidates)
-    xa = np.array([w for k in common for w in (ta[k][1] - per, ta[k][1])])
-    xb = np.array([w for k in common for w in (tb[k][1] - per, tb[k][1])])
-    for name, (ca, cb) in cands.items():
-        levels = []
-        va, vb = np.interp(xa, ca[0], ca[1]), np.interp(xb, cb[0], cb[1])
-        for j, k in enumerate(common):
-            wa, wb = ta[k], tb[k]
-            ia = (float(va[2 * j]), float(va[2 * j + 1]))
-            ib = (float(vb[2 * j]), float(vb[2 * j + 1]))
-            lo, hi = max(min(ia), min(ib)), min(max(ia), max(ib))
-            at = 0.5 * (lo + hi)
-            if not (np.isfinite(lo) and np.isfinite(hi)) or lo > hi or not (clean(ca, wa, at) and clean(cb, wb, at)):
-                break
-            levels.append({"from": k[0], "to": k[1], "at": at})
-        else:
-            fits.append({"name": name, "levels": levels})
-    return fits[0] if len(fits) == 1 else None
+    out: Dict[str, Dict] = {}
+    for lname, per, ta, tb, common, o in todo:
+        # the first switch's intervals overlap - or a value is missing (NaN: decided one by one below, as Python's
+        # min and max take it)
+        a0, a1, b0, b1 = va_all[:, o], va_all[:, o + 1], vb_all[:, o], vb_all[:, o + 1]
+        with np.errstate(invalid="ignore"):
+            lo0 = np.maximum(np.minimum(a0, a1), np.minimum(b0, b1))
+            hi0 = np.minimum(np.maximum(a0, a1), np.maximum(b0, b1))
+            maybe = (np.isfinite(lo0) & np.isfinite(hi0) & (lo0 <= hi0)) | np.isnan(np.c_[a0, a1, b0, b1]).any(axis=1)
+        fits = []
+        for c in np.flatnonzero(maybe):
+            name = names[c]
+            ca, cb = cands[name]
+            va, vb = va_all[c, o:], vb_all[c, o:]
+            lv = []
+            for j, k in enumerate(common):
+                wa, wb = ta[k], tb[k]
+                ia = (float(va[2 * j]), float(va[2 * j + 1]))
+                ib = (float(vb[2 * j]), float(vb[2 * j + 1]))
+                lo, hi = max(min(ia), min(ib)), min(max(ia), max(ib))
+                at = 0.5 * (lo + hi)
+                if not (np.isfinite(lo) and np.isfinite(hi)) or lo > hi or not (clean(ca, wa, at, per) and clean(cb, wb, at, per)):
+                    break
+                lv.append({"from": k[0], "to": k[1], "at": at})
+            else:
+                fits.append({"name": name, "levels": lv})
+        if len(fits) == 1:
+            out[lname] = fits[0]
+    return out
 
 
 # ------------------------------------------------------------------ the account
