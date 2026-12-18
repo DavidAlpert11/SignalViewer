@@ -716,3 +716,13 @@ def test_a_switch_is_told_at_one_moment_in_the_account_and_the_table():
     r = _parted(a, b)
     st, x = _kinds(r, "state")[0], next(x for x in r["ranked"] if x["name"] == "mode")
     assert st["t"] == pytest.approx(10.0) and x["t"] == st["t"] and x["tUncertainty"] == 0 == st["tUncertainty"]
+
+
+
+def test_a_jump_is_told_with_another_only_at_the_same_sample():
+    """N-M6: x jumps at 22 s, y 1 s later - two lines, never "y with it"; at one sample they are one line."""
+    a = {**_base(), "x": (T, np.sin(T / 7)), "y": (T, 5 * np.sin(T))}
+    for tx, lines in ((22.0, 2), (23.0, 1)):
+        b = {**_base(), "x": (T, np.sin(T / 7) + 0.5 * (T >= tx)), "y": (T, 5 * np.sin(T) * np.where(T >= 23.0, 1.2, 1.0))}
+        jumps = _kinds(_parted(a, b), "jump")
+        assert len(jumps) == lines and set(jumps[0]["signals"]) == ({"x"} if lines == 2 else {"x", "y"})

@@ -687,7 +687,8 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
             if x["name"] in walks or (x.get("follows") or {}).get("name") in walks:
                 x.pop("follows", None)
     near = max(CASCADE_WINDOW * (r1 - r0), CASCADE_PERIODS * (period or 0.0))
-    out = account(events, ranked, res.get("groups") or [], cas, states | set(walks), vector_groups(list(by)), near)
+    out = account(events, ranked, res.get("groups") or [], cas, states | set(walks), vector_groups(list(by)), near,
+                  step=period or 0.0)
     _link(out["story"], ranked, res.get("chain") or {})
     out["lookFirst"] = look_first(out["story"], reference)
     return out
@@ -950,7 +951,7 @@ BRIEF_ALWAYS = ("state", "relation", "jump", "singular", "limit", "runaway", "ca
 
 
 def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Optional[Dict], states: Set[str],
-            vgroups: List[Dict], near: float) -> Dict:
+            vgroups: List[Dict], near: float, step: float = 0.0) -> Dict:
     """One list in time order - every event (the full story); each marked `brief` or not (the brief account).
 
     The full story: each group of the ranking a `parted` line, the other events, the cascade. One fact, one line: a
@@ -1050,8 +1051,9 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
                 line["signals"] = line["signals"] + [n for n in e["signals"] if n not in line["signals"]]
                 continue
             e["pairs"] = [list(e["signals"])]
-        if e["kind"] == "jump":                          # jumps of one run at one sample: one line
-            line = next((o for o in out if o["kind"] == "jump" and o["run"] == e["run"] and abs(o["t"] - e["t"]) <= near), None)
+        if e["kind"] == "jump":                          # jumps of one run at one sample (the coarsest step): one line
+            line = next((o for o in out if o["kind"] == "jump" and o["run"] == e["run"]
+                         and abs(o["t"] - e["t"]) <= step * (1 + 1e-9)), None)
             if line is not None:
                 line["signals"] = line["signals"] + e["signals"]
                 line.setdefault("more", []).append({"signals": e["signals"], "t": e["t"], "size": e["size"]})
