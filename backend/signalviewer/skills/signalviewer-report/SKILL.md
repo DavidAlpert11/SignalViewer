@@ -40,7 +40,9 @@ Markdown with:
 
 - ready-made parts in double brackets: `[[overview]]`, `[[health]]`, `[[requirements]]`, `[[tracking | tol 2]]`,
   `[[navigation]]`, `[[states]]`, `[[stretches]]`, `[[trajectory]]`, `[[moments]]`, `[[runs]]`, `[[differences]]`,
-  `[[messages]]`, `[[summary]]`, `[[toc]]`; the verdict parts `[[bottomline]]`, `[[verdicts]]`, `[[coverage]]`,
+  `[[messages]]`, `[[summary]]` (what to look at), `[[answer]]` (the answer in one sentence, put it first), `[[toc]]`;
+  `[[chain]]` (a guidance-navigation-control recording end to end; `[[chain table]]` the verdict of each stage),
+  `[[sweep auto]]` (a results table of many runs given with `--sweep table.csv`, read by itself); the verdict parts `[[bottomline]]`, `[[verdicts]]`, `[[coverage]]`,
   `[[quality]]`, `[[method]]`, `[[profile KIND]]`, `[[regression FILE]]`, `[[fidelity]]`, and for several runs
   `[[campaign]]`, `[[campaign cpk]]`, `[[comparison]]`;
 - for two runs, computed again at every build: `[[parted]]` (where the first two files parted - what differs in the

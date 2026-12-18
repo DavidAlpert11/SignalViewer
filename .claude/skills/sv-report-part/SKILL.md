@@ -21,9 +21,9 @@ default in the module that uses it (`chain.DEFAULTS`, `health.DEFAULTS`, `autoch
 `setAuto_<k>Hint` in `i18n/app.ts` and `i18n/he/app.ts`, then `python tools/report_words.py` (`tests/test_thresholds.py` keeps
 the four equal).
 
-The command line makes reports without the page (`backend/app/autoreport.py`): `auto_text` is the twin of
-`reportReady.ts readyText("auto" | "runs")` - the fixture `backend/tests/data/auto_text.json` is read by both sides'
-tests (change readyText, then `SV_WRITE_FIXTURE=1 npx vitest run src/reportReady.test.ts`, then make `auto_text` agree);
+The ready reports have ONE builder, the server's (TM0): `backend/app/autoreport.py ready_text` - the page asks it
+(`/api/report/ready`), the command line's `report --auto` / `--runs` calls it (`auto_text`); a ready report that should
+include a new part is changed there only (`tests/test_autoreport.py`). The command line makes reports without the page:
 `prepare` resolves `[[part]]`, `[[plot A, B]]` and `{{ values }}`. A new part works there by itself.
 
 Several runs: `backend/app/reportparts_runs.py` (`[[runs]]`, `why()` shared with `[[sweep why COLUMN]]` and the CLI's
@@ -42,9 +42,9 @@ Several runs: `backend/app/reportparts_runs.py` (`[[runs]]`, `why()` shared with
    Strings in `S["en"]` and `S["he"]` (both, same keys). With several files: one plot per quantity with every
    file's line, not a plot per file.
 3. **The app** - the name in `PARTS` (`frontend/src/reportDoc.ts`); the library entry in
-   `frontend/src/reportReady.ts partCategories` (and `readyText` if a ready report should include it); what the
+   `frontend/src/reportReady.ts partCategories` (and `autoreport.ready_text` if a ready report should include it); what the
    library needs to know in `scan()` (`app/reportparts.py`) and `ReportScan` (`api.ts`). Labels in
-   `frontend/src/i18n/live.ts` and `i18n/he/live.ts` (`rp…`). The `?` help text (`rdHelpText`) lists the parts.
+   `frontend/src/i18n/live.ts` and `i18n/he/live.ts` (`rp…`). The `?` help text (`rdHelpText`) lists the parts (a Vitest in `reportDoc.test.ts` fails when one is missing).
 4. **Tests** - `backend/tests/test_report_parts.py`: the numbers on a signal whose answer is known (and a needle);
    the demo end to end (`examples/report_demo`); a part that finds nothing. Vitest `src/reportReady.test.ts`,
    `src/reportDoc.test.ts`. e2e `tests/e2e/test_report_parts.py` when the library or the screen changes.
