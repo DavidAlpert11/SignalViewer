@@ -519,7 +519,9 @@ class Store:
             return float(lr.run.time[0]) + off, float(lr.run.time[-1]) + off
         return inv.Source(signal=self.signal, signals=signals, discrete=self.is_discrete, derived=list(self.derived),
                           runs=list(self.order), derived_run=DERIVED_ID, end=end, span=span,
-                          version=self.version)
+                          version=self.version,
+                          parts=lambda rid: list(self.groups[rid]["members"]) if rid in self.groups else [],
+                          clock=lambda rid: getattr(self.runs[rid].run, "time_source", None) if rid in self.runs else None)
 
     def evaluate_condition(self, text: str, exit_text: str = "", min_dur: float = 0.0, merge_gap: float = 0.0,
                            run_ids: Optional[List[str]] = None) -> Dict[str, dict]:

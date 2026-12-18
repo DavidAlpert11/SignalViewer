@@ -23,7 +23,9 @@ class Source:
     "derived/<name>"); `runs` the open data files in order; `end(run_id)` where a file ends as shown (None:
     unknown) - a condition on states only that still holds at their last change lasts to it; `span(run_id)` its first
     and last time as shown (None: not open, or no samples) - two recordings lined up (svcore/investigate_runs.py);
-    `version(id)` changes whenever the signal's values do (None: unknown - what is read from it is not kept)."""
+    `version(id)` changes whenever the signal's values do (None: unknown - what is read from it is not kept);
+    `parts(run_id)` a joined recording's files ([] for a file) - its signals link to theirs; `clock(run_id)` the name of
+    the column read as its time (None: the file's own clock - a log's - or the row number)."""
     signal: Callable[[str], Tuple[np.ndarray, np.ndarray]]
     signals: Callable[[str], Optional[Dict[str, Labels]]]
     discrete: Callable[[str], bool] = lambda _sid: False
@@ -33,6 +35,8 @@ class Source:
     end: Callable[[str], Optional[float]] = lambda _rid: None
     span: Callable[[str], Optional[Tuple[float, float]]] = lambda _rid: None
     version: Callable[[str], Hashable] = lambda _sid: None
+    parts: Callable[[str], List[str]] = lambda _rid: []
+    clock: Callable[[str], Optional[str]] = lambda _rid: None
 
 
 class InvestigateError(ValueError):

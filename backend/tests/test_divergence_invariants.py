@@ -393,11 +393,8 @@ def test_a_state_switch_is_told_the_same_at_epoch_times():
     assert told[0][0] == told[1][0] and told[0][1:] == pytest.approx(told[1][1:], abs=1e-6)
 
 
-@pytest.mark.xfail(strict=True, reason="A state with texts in one file and its codes only in the other (a file and "
-                   "its own export: `export` writes a text state as its codes) parts at the first sample: by_text "
-                   "compares 'IDLE' with '#0'. Reproduction: signalviewer-cli export examples/run_012.csv --out r.parquet; "
-                   "signalviewer-cli parted examples/run_012.csv r.parquet -> 'DriveMode switched first (0 s)'.")
 def test_a_state_read_as_codes_in_one_run_is_not_a_parting():
+    """W2: a state with texts in one file and only its codes in the other (a file and its own export) is the same."""
     y = np.where(T >= 10, 1.0, 0.0)
     res = where_parted(_one_sided_labels(y), PartedRequest(runsA=["A"], runsB=["B"]))
     assert not res["ranked"]
@@ -439,10 +436,9 @@ def test_one_signal_recorded_at_two_rates_does_not_part():
     assert not res["ranked"]
 
 
-@pytest.mark.xfail(strict=True, reason="Lined up 'from each one's start' (the default), two recordings of the same "
-                   "irregularly sampled signal are moved by the difference of their FIRST time stamps (here 19 ms): "
-                   "everything parts at the first sample. Real logs never start at the same phase of a slow message.")
 def test_the_same_signal_sampled_at_other_moments_does_not_part_from_the_start():
+    """W6: two recordings of one irregularly sampled signal whose first samples are 19 ms apart (within their sampling)
+    start together - lined up 'from each one's start' moves neither."""
     rng = np.random.default_rng(1)
     rng.normal(0, 0.01, 6000)
     rng.normal(0, 0.001, 6000)
@@ -521,12 +517,8 @@ def test_times_on_an_epoch_clock_are_told_to_the_second():
     assert "1.7e+09" not in text and "12.34" in text
 
 
-@pytest.mark.xfail(strict=True, reason="A joined recording (runsA / runsB of several files) is read only in the FIRST "
-                   "file that has each name (`investigate_runs._names`), while the range covers every file: A = run_012 + "
-                   "run_013 (offset 60 s), B = run_012 + run_014 (offset 60 s) - 'nothing parted' over 0 .. 120 s, though "
-                   "013 and 014 differ from their first second. (If a joined recording never holds the same names in two "
-                   "of its files, the request should say so instead.)")
 def test_a_joined_recording_is_compared_in_all_its_files():
+    """W1: a recording in two files one after another in time (the same names continue) is compared whole."""
     t = np.round(np.arange(0, 60, 0.01), 9)
     files = {"a1": {"x": (t, np.sin(t))}, "a2": {"x": (t + 60, np.sin(t + 60))},
              "b1": {"x": (t, np.sin(t))}, "b2": {"x": (t + 60, np.sin(t + 60) + 0.5 * (t > 10))}}

@@ -271,10 +271,19 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     if inv.get("timeShift"):                    # IV10: a shift in time differs too - said, never applied
         sh = inv["timeShift"]
         out.append(f"  {shift_row(sh, 'en')} (--align shift --shift-by {sh['shift']:.6g} lines them up that way)")
+    if inv.get("stampsDiffer"):                   # M2: part of a time stamp (a date, a week) - not an input
+        out.append("  also differ, as any two recordings' dates do: " + ", ".join(
+            f"{x['name']} {_num(x['a'])} / {_num(x['b'])}" for x in inv["stampsDiffer"]))
     for side, key in (("A", "onlyA"), ("B", "onlyB")):
         if inv[key]:
             names = ", ".join(inv[key][:8]) + (f", ... ({len(inv[key])} in all)" if len(inv[key]) > 8 else "")
             out.append(f"  only in {side}: {names}")
+    if inv.get("pairedAs"):                       # U3: the same signal under a name with / without its unit
+        p = inv["pairedAs"]
+        out.append(f"  paired apart from a unit or separator in the name ({len(p)}): "
+                   + ", ".join(f"{x['a']} = {x['b']}" for x in p[:4]) + (", ..." if len(p) > 4 else ""))
+    if inv.get("unitsDiffer"):
+        out.append("  not compared, their units differ: " + ", ".join(f"{x['a']} / {x['b']}" for x in inv["unitsDiffer"]))
     out.append("")
     out += story_lines(inv, full)
     ranked = inv["ranked"]

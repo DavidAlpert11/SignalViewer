@@ -77,9 +77,14 @@ Answer:
     heatScale {log: true, lo, hi, cap}: colour by log10(ratio) clipped to [log10 lo, log10 hi] (below lo: background;
              1 = the threshold, where the colour turns; hi and above: full); ratios are never above cap
     chain    {nodes: [names], edges: [{a, b, lag (or null: order only), r}]}
-    onlyA, onlyB   names only one side has
+    onlyA, onlyB   names only one side has (each side's own names)
+    pairedAs  [{name, a, b}] (when any) the pairs whose names differ only by a unit written in the name or a '/' for a
+             '.' (svcore/investigate_runs.py `pair_names`): each item is named `name`, read as `a` in A and `b` in B
+    unitsDiffer  [{a, b}] (when any) names that match but whose units differ - not compared, listed in onlyA / onlyB
     inputs   [{name, a, b}] what differs in the inputs: of EVERY name both have (whatever `signals` asks), the ones
              constant in both with different values (a, b: A's and B's value) - often the parameter that changed
+    stampsDiffer  [{name, a, b}] (when any) constants that differ but are part of a time stamp (a date, a GPS week) -
+             not inputs
     reference  the reference run asked
     story    IV9: what happened, in order - the full story [{t, kind, signals, brief, ...}]: the partings (`parted`, a
              tie one line) and the events read from the data (outside, relation, jump, limit, state, runaway, nodata,

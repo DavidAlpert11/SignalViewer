@@ -5,8 +5,8 @@ files (the app's store, or the files the command line opened). Moved from app/ro
 app/routes/divergence.py with their behaviour unchanged; the fields of each request and answer are described there.
 
 Earlier is a candidate, not a cause: where two runs parted shows how a change spread, not what caused it."""
-import os
 import pickle
+import re
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from typing import Dict, List, Optional, Tuple
@@ -116,6 +116,8 @@ def what_changed(src: Source, req: ChangedRequest) -> dict:
     from svcore.firstchange import WEIGHTS
     if req.b <= req.a:
         raise RequestError("Put both cursors around the moment (the second after the first).")
+    tables(src, req.recording or list(dict.fromkeys(req.runs + [s.partition("/")[0] for s in req.sigs])), "The file")
+    tables(src, req.compare, "The compared file")
     given: Optional[Tuple[float, float]] = None
     if req.baseA is not None and req.baseB is not None and req.baseB > req.baseA:
         given = (req.baseA, req.baseB)
@@ -158,16 +160,139 @@ class PartedRequest:
     reference: str = "A"
 
 
-def _names(src: Source, rids: List[str]) -> Dict[str, str]:
-    """name -> the first of these runs that has it, in the runs' order (a joined recording's files)."""
-    out: Dict[str, str] = {}
+_CLOCK = re.compile(r"time|date|clock|stamp|^t$|^ts$|^secs?$|^seconds?$|\[(?:s|ms|us|µs|ns|sec)\]", re.I)
+
+
+def tables(src: Source, rids: List[str], who: str) -> None:
+    """M8: refuse a file that is a table of results, not a recording - its column read as the time is not named as a
+    time and repeats its value in most rows (a parameter of the runs: Kp 0.5 in 100 rows). A recording's clock does
+    not, nor does one named as a time (whole seconds written at 10 Hz). Duplicates as the data-quality check counts
+    them (svcore/quality.py)."""
+    from svcore.quality import time_quality
     for rid in rids:
-        have = src.signals(rid)
-        if have is None:
-            raise RequestError("One of the chosen files is no longer open. Choose the runs again.", 404)
-        for n in have:
-            out.setdefault(n, rid)
-    return out
+        col = src.clock(rid)
+        if not col or _CLOCK.search(col):
+            continue
+        first = next(iter(src.signals(rid) or {}), None)
+        if first is None:
+            continue
+        q = time_quality(np.asarray(src.signal(f"{rid}/{first}")[0], dtype=np.float64))
+        if q["n"] >= 10 and q["duplicates"] > 0.5 * q["n"]:
+            raise RequestError(f"{who} looks like a table of results, not a recording: its column '{col}', read as the "
+                               f"time, repeats its value in {100 * q['duplicates'] / q['n']:.0f} % of the rows (one row "
+                               "per run?). This compares recordings over time. Open the table in Sweeps, or on the "
+                               "command line: signalviewer-cli why TABLE --result COLUMN, signalviewer-cli sweep TABLE.")
+
+
+Side = Dict[str, Tuple[str, ...]]      # name -> the signal ids it is read from (one; several: parts of one recording in time)
+
+
+def _side(src: Source, rids: List[str], who: str) -> Tuple[Side, Dict[str, dict]]:
+    """One side of the comparison: each name with the signal id(s) it is read from, and its state texts - every file's
+    names read once (W1, S1). A joined recording (`src.parts`) is read through its files, whatever of them the list
+    also names; a name in one file only is read where it is (through the joined recording when there is one: the ids
+    the screen shows). A name in several files: parts of one recording in time (their spans do not overlap) are ONE
+    series, the parts one after another; files over the same time hold different signals of that name - read as
+    the joined recording names them ("nav.lat", "gps.lat"), refused when no joined recording names them."""
+    listed = set(rids)
+    holders: Dict[str, List[Tuple[str, str]]] = {}
+    texts: Dict[str, dict] = {}
+    files: Dict[str, Dict[str, Optional[dict]]] = {}
+    for rid in rids:
+        parts = src.parts(rid)
+        covered = any(rid in src.parts(g) for g in listed if g != rid)   # a file its listed joined recording reads
+        for f in ([] if covered else parts or [rid]):
+            if f in files:
+                continue
+            have = src.signals(f)
+            if have is None:
+                raise RequestError("One of the chosen files is no longer open. Choose the runs again.", 404)
+            files[f] = have
+            for n, lab in have.items():
+                holders.setdefault(n, []).append((rid, f))
+                if lab:
+                    texts.setdefault(n, {})
+                    for c, x in lab.items():
+                        texts[n].setdefault(c, x)
+    out: Side = {}
+    for n, hs in holders.items():
+        if len(hs) == 1:
+            owner, f = hs[0]
+            out[n] = (f"{owner}/{n}",)
+            continue
+        spans = sorted((src.span(f) or (0.0, 0.0), owner, f) for owner, f in hs)
+        if all(spans[i][0][0] >= spans[i - 1][0][1] for i in range(1, len(spans))):
+            out[n] = tuple(f"{f}/{n}" for _, _, f in spans)
+            continue
+        owner = hs[0][0]
+        named = [g for g in (src.signals(owner) or {}) if g.endswith("." + n) and g not in holders] if owner != hs[0][1] else []
+        if len(named) != len(hs) or any(o != owner for o, _ in hs):
+            raise RequestError(f"{len(hs)} of {who}'s files have a signal '{n}' over the same time - which one is "
+                               f"{who}'s? Choose one of the files, or join them as one recording (These are one "
+                               "recording) so each is named by its part.")
+        for g in named:
+            out[g] = (f"{owner}/{g}",)
+            if n in texts:
+                texts[g] = texts[n]
+    return out, texts
+
+
+def _read(src: Source, sids: Tuple[str, ...]) -> Tuple[np.ndarray, np.ndarray]:
+    """A name's series: its one signal, or its parts in time one after another (each as shown: its offset applied)."""
+    if len(sids) == 1:
+        return src.signal(sids[0])
+    got = [src.signal(s) for s in sids]
+    return (np.concatenate([np.asarray(t, dtype=np.float64) for t, _ in got]),
+            np.concatenate([np.asarray(y, dtype=np.float64) for _, y in got]))
+
+
+def _version(src: Source, sids: Tuple[str, ...]):
+    vs = tuple(src.version(s) for s in sids)
+    return None if any(v is None for v in vs) else vs if len(vs) > 1 else vs[0]
+
+
+def _unit(name: str) -> Optional[str]:
+    from svcore.naming import without_unit
+    bare = without_unit(name)
+    return name[len(bare):].strip()[1:-1].strip() or None if bare != name else None
+
+
+def _key(name: str) -> str:
+    """U3: what makes two names the same signal across files - the app's notion (svcore/naming.py `without_unit`,
+    the page's sameSignalKey: "Roll" for "Roll [deg]"), and a level of a name written with either separator a
+    container uses ("BARO/alt" in an HDF5 group, "BARO.alt" in a CSV)."""
+    from svcore.naming import without_unit
+    return without_unit(name).replace("/", ".")
+
+
+def pair_names(a: List[str], b: List[str]) -> Tuple[List[Tuple[str, str, str]], List[Tuple[str, str]]]:
+    """U3: the names of A and B that are the same signal - [(the pair's name, A's name, B's name)] in A's order - and the
+    pairs left apart because their units differ [(A's, B's)] (numbers of different units are not compared). The same
+    name first; then the same name apart from its unit or separator, when that is one name on each side. The pair is
+    named by the one that carries its unit."""
+    inb = set(b)
+    rest_a, rest_b = [n for n in a if n not in inb], [n for n in b if n not in set(a)]
+    ka, kb = Counter(_key(n) for n in rest_a), Counter(_key(n) for n in rest_b)
+    by_b = {_key(n): n for n in rest_b if kb[_key(n)] == 1}
+    loose: Dict[str, str] = {}
+    apart: List[Tuple[str, str]] = []
+    for n in rest_a:
+        m = by_b.get(_key(n)) if ka[_key(n)] == 1 else None
+        if m is None:
+            continue
+        ua, ub = _unit(n), _unit(m)
+        if ua and ub and ua.replace(" ", "") != ub.replace(" ", ""):
+            apart.append((n, m))
+        else:
+            loose[n] = m
+    out = []
+    for n in a:
+        if n in inb:
+            out.append((n, n, n))
+        elif n in loose:
+            m = loose[n]
+            out.append((m if _unit(m) and not _unit(n) else n, n, m))
+    return out, apart
 
 
 def few_shared(na: int, nb: int, both: int) -> bool:
@@ -185,7 +310,8 @@ def _span(src: Source, rids: List[str]) -> Tuple[float, float]:
     return min(s[0] for s in got), max(s[1] for s in got)
 
 
-def _shift(src: Source, req: PartedRequest, a_names: Dict[str, str], b_names: Dict[str, str], common: List[str]) -> dict:
+def _shift(src: Source, req: PartedRequest, a_names: Side, b_names: Side, common: List[str],
+           paired: List[Tuple[str, str, str]]) -> dict:
     """How A is lined up with B: {shift (A's time = B's time + shift), and what it came from}."""
     from svcore.compare import auto_shift
     from svcore.firstchange import compare_shift, uninformative
@@ -206,22 +332,38 @@ def _shift(src: Source, req: PartedRequest, a_names: Dict[str, str], b_names: Di
             raise RequestError("Line up by a shift: give the shift (A's time = B's time + shift, in seconds).")
         return {"shift": float(req.shiftBy)}
     s0 = float(compare_shift("aligned" if req.align == "aligned" else "start", sb, sb, sa) or 0.0)
+    if s0 and req.align != "aligned" and abs(s0) <= _step(src, a_names, common) + _step(src, b_names, common):
+        # W6: where a recording starts is known to within its sampling - the first sample falls anywhere in the first
+        # interval (a slow message, an event-driven log never start at the same phase). Starts closer than that are
+        # the same start: moving a run by the phase of its first sample would make every signal part there.
+        s0 = 0.0
     if req.align != "auto":
         return {"shift": s0}
     pick = req.alignSignal
     if pick is None:
         for n in common:
-            tb, yb = src.signal(f"{b_names[n]}/{n}")
+            tb, yb = _read(src, b_names[n])
             if len(tb) > 2 and uninformative(np.asarray(tb, float), np.asarray(yb, float), float(tb[0]), float(tb[-1])) is None:
                 pick = n
                 break
-    if pick is None or pick not in a_names or pick not in b_names:
+    pick = next((p for p, x, y in paired if pick in (p, x, y)), None) if pick is not None else None
+    if pick is None:
         raise RequestError("Choose a signal both runs have, to line them up by.")
-    ta, ya = src.signal(f"{a_names[pick]}/{pick}")
-    tb, yb = src.signal(f"{b_names[pick]}/{pick}")
+    ta, ya = _read(src, a_names[pick])
+    tb, yb = _read(src, b_names[pick])
     # auto_shift: what to ADD to A (on the start-lined clock) to match B
     s = auto_shift((np.asarray(tb), np.asarray(yb)), (np.asarray(ta) - s0, np.asarray(ya)))
     return {"shift": s0 - s, "alignSignal": pick}
+
+
+def _step(src: Source, side: Side, names: List[str]) -> float:
+    """A recording's sample interval - its fastest signal's mean (the one its start is read from)."""
+    best = np.inf
+    for n in names:
+        t = np.asarray(_read(src, side[n])[0], dtype=np.float64)
+        if len(t) > 1 and t[-1] > t[0]:
+            best = min(best, float(t[-1] - t[0]) / (len(t) - 1))
+    return best if np.isfinite(best) else 0.0
 
 
 def where_parted(src: Source, req: PartedRequest) -> dict:
@@ -235,15 +377,23 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
         raise RequestError(f"Range: one of {', '.join(RANGES)}.")
     if not req.runsA or not req.runsB:
         raise RequestError("Choose two runs to compare.")
-    a_names, b_names = _names(src, req.runsA), _names(src, req.runsB)
-    both = [n for n in a_names if n in b_names]
-    common = [n for n in both if not req.signals or n in req.signals]
+    tables(src, req.runsA, "A")
+    tables(src, req.runsB, "B")
+    a_side, a_texts = _side(src, req.runsA, "A")
+    b_side, b_texts = _side(src, req.runsB, "B")
+    paired, apart = pair_names(list(a_side), list(b_side))
+    # keyed by the pair's name from here on: each side's signal ids of it (its own name in its file)
+    a_names: Side = {p: a_side[x] for p, x, _ in paired}
+    b_names: Side = {p: b_side[y] for p, _, y in paired}
+    both = [p for p, _, _ in paired]
+    asked = set(req.signals)
+    common = [p for p, x, y in paired if not asked or {p, x, y} & asked]
     if not both:
-        raise RequestError(no_common(list(a_names), list(b_names)))
+        raise RequestError(no_common(list(a_side), list(b_side), apart))
     if not common:
         raise RequestError(f"None of the signals asked is in both runs ({', '.join(req.signals[:5])}). "
                            f"Both have {_few(both)}: ask for some of those.")
-    lined = _shift(src, req, a_names, b_names, common)
+    lined = _shift(src, req, a_names, b_names, common, paired)
     shift = float(lined["shift"])
     (sa, ea), (sb, eb) = _span(src, req.runsA), _span(src, req.runsB)
     lo, hi = max(sb, sa - shift), min(eb, ea - shift)
@@ -267,7 +417,8 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
         raise RequestError(f"The range is outside the time both runs cover ({lo:.6g} .. {hi:.6g} s on B's clock). "
                            "Choose a span inside it.")
 
-    labels = {n: ((src.signals(a_names[n]) or {}).get(n) or {}, (src.signals(b_names[n]) or {}).get(n) or {}) for n in common}
+    own = {p: (x, y) for p, x, y in paired}
+    labels = {n: (a_texts.get(own[n][0]) or {}, b_texts.get(own[n][1]) or {}) for n in common}
 
     told_labels = dict(labels)                                # as the files give them (`pairs` replaces a state's)
 
@@ -277,13 +428,17 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
         on_b: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}   # A's time on B's clock, once per time vector (IV perf)
         for n in names:
             try:
-                ta, ya = src.signal(f"{a_names[n]}/{n}")
-                tb, yb = src.signal(f"{b_names[n]}/{n}")
+                ta, ya = _read(src, a_names[n])
+                tb, yb = _read(src, b_names[n])
             except (KeyError, ValueError):
                 continue
-            if told_labels[n][0] or told_labels[n][1]:  # a state with texts: compared by its texts, not its codes
-                ya, yb, both_texts = by_text(np.asarray(ya, dtype=np.float64), told_labels[n][0],
-                                             np.asarray(yb, dtype=np.float64), told_labels[n][1])
+            la, lb = told_labels[n]
+            if la or lb:                                # a state with texts: compared by its texts, not its codes
+                # W2: either side's text map labels both - a code one file leaves without a text (a sim's numeric
+                # mode, a file written back as codes) reads as the other's text of that code; two texts of one
+                # code are a real difference (each side's own map first)
+                ya, yb, both_texts = by_text(np.asarray(ya, dtype=np.float64), {**lb, **la},
+                                             np.asarray(yb, dtype=np.float64), {**la, **lb})
                 labs[n] = (both_texts, both_texts)
             # the signals of one file share their time vector: one copy of it moved, not one per signal (300
             # signals of a million samples: 2.4 GB)
@@ -325,8 +480,8 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
         if judged:
             blob = pickle.dumps((res, ts, kinds))         # before the story marks the ranked items
             CACHE.put(judged, blob, "parted", nbytes=len(blob))
-    states = {n for n in common if labels[n][0] or labels[n][1] or src.discrete(f"{a_names[n]}/{n}")
-              or src.discrete(f"{b_names[n]}/{n}")}
+    states = {n for n in common if labels[n][0] or labels[n][1]
+              or any(src.discrete(s) for s in a_names[n] + b_names[n])}
     told = story(got, res, r0, r1, reference=req.reference, persist=persist, labels=labels, states=states,
                  ends={"A": ea - shift, "B": eb}, k=k, floor=floor)
     if ts:
@@ -340,22 +495,27 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
             told["lookFirst"] = {**(told.get("lookFirst") or {}), "shift": line}
         else:
             told["story"] = [line] + list(told.get("story") or [])
+    given, stamps = inputs(src, both, a_names, b_names, shift, kinds)
     out = {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined, "reference": req.reference,
            **({"timeShift": ts} if ts else {}),
-           **told, "inputs": inputs(src, both, a_names, b_names, shift, kinds),
+           **told, "inputs": given, **({"stampsDiffer": stamps} if stamps else {}),
            "range": {"kind": req.range, "t0": r0, "t1": r1, "event": req.event,
                      "eventA": req.event + shift if req.event is not None else None},
            "cols": cols, "settings": {"k": k, "floor": floor, "persist": persist}, **res,
-           "onlyA": [n for n in a_names if n not in b_names], "onlyB": [n for n in b_names if n not in a_names],
-           **({"fewShared": {"common": len(both), "a": len(a_names), "b": len(b_names)}}
-              if few_shared(len(a_names), len(b_names), len(both)) else {})}
+           "onlyA": [n for n in a_side if n not in {x for _, x, _ in paired}],
+           "onlyB": [n for n in b_side if n not in {y for _, _, y in paired}],
+           **({"pairedAs": [{"name": p, "a": x, "b": y} for p, x, y in paired if not x == y]}
+              if any(x != y for _, x, y in paired) else {}),
+           **({"unitsDiffer": [{"a": x, "b": y} for x, y in apart]} if apart else {}),
+           **({"fewShared": {"common": len(both), "a": len(a_side), "b": len(b_side)}}
+              if few_shared(len(a_side), len(b_side), len(both)) else {})}
     if ask:
         blob = pickle.dumps(out)
         CACHE.put(ask, (blob, cols), "parted", nbytes=len(blob))
     return out
 
 
-def _judged(src: Source, req: PartedRequest, got: list, prepared, a_names: Dict[str, str], b_names: Dict[str, str],
+def _judged(src: Source, req: PartedRequest, got: list, prepared, a_names: Side, b_names: Side,
             labels: Dict[str, Tuple[dict, dict]], pairs, shift: float, r0: float, r1: float, span0: Optional[float],
             k: float, floor: float, persist: int, cols: int) -> Tuple[dict, Optional[dict]]:
     """Every pair judged (`divergence`), the attitudes' angle, each item's signal ids, and whether one shift in time
@@ -372,7 +532,7 @@ def _judged(src: Source, req: PartedRequest, got: list, prepared, a_names: Dict[
             if x.get("pseudo"):
                 x["idA"] = x["idB"] = None
             else:
-                x["idA"], x["idB"] = f"{a_names[x['name']]}/{x['name']}", f"{b_names[x['name']]}/{x['name']}"
+                x["idA"], x["idB"] = a_names[x["name"]][0], b_names[x["name"]][0]
             if "t" in x:
                 x["tA"] = x["t"] + shift
     ts = None
@@ -387,7 +547,7 @@ RECHECK = 16        # IV10: the signals judged again lined up by the shift found
                     # reading it did, so bounded whatever the number of signals (`checked` says so)
 
 
-def time_shift(src: Source, got: list, res: dict, shift: float, a_names: Dict[str, str], b_names: Dict[str, str],
+def time_shift(src: Source, got: list, res: dict, shift: float, a_names: Side, b_names: Side,
                labels: Dict[str, Tuple[dict, dict]], pairs, r0: float, r1: float, span0: Optional[float],
                how: dict) -> Optional[dict]:
     """IV10: whether one shift in time explains the partings (svcore/time_shift.py estimates it from the parted signals
@@ -433,14 +593,14 @@ def time_shift(src: Source, got: list, res: dict, shift: float, a_names: Dict[st
     return out
 
 
-def _asked(src: Source, req: PartedRequest, a_names: Dict[str, str], b_names: Dict[str, str],
+def _asked(src: Source, req: PartedRequest, a_names: Side, b_names: Side,
            both: List[str], drop: str = "cols") -> Optional[tuple]:
     """IV perf: the key of a Where they parted answer whatever its heat map's width - the request but `cols`, and the
     version of every signal the answer reads (each name both runs have: `inputs` reads them all); `drop`
     "reference": of its judged pairs, whatever the reference. None when a version is unknown (not kept)."""
     vs = []
     for n in both:
-        va, vb = src.version(f"{a_names[n]}/{n}"), src.version(f"{b_names[n]}/{n}")
+        va, vb = _version(src, a_names[n]), _version(src, b_names[n])
         if va is None or vb is None:
             return None
         vs.append((n, va, vb))
@@ -448,7 +608,7 @@ def _asked(src: Source, req: PartedRequest, a_names: Dict[str, str], b_names: Di
     return ("parted-answer" if drop == "cols" else "parted-judged", tuple(sorted(asked.items())), tuple(vs))
 
 
-def _kept(src: Source, a_names: Dict[str, str], b_names: Dict[str, str], shift: float,
+def _kept(src: Source, a_names: Side, b_names: Side, shift: float,
           labels: Dict[str, Tuple[dict, dict]], kinds: Dict[str, Tuple[Optional[str], Optional[str]]]):
     """IV perf: `divergence`'s `prepared` - what is read of each pair whatever is asked of it (svcore/divergence.py
     `prepare`), kept in the memory cache by both signals' versions and the lining up, so a question asked again (the
@@ -463,7 +623,7 @@ def _kept(src: Source, a_names: Dict[str, str], b_names: Dict[str, str], shift: 
 
     def prepared(name: str, a, b) -> dict:
         check_cancelled()
-        va, vb = src.version(f"{a_names[name]}/{name}"), src.version(f"{b_names[name]}/{name}")
+        va, vb = _version(src, a_names[name]), _version(src, b_names[name])
         key = ("parted", name, va, vb, shift) if va is not None and vb is not None else None
         p = CACHE.get(key) if key else None
         if p is None:
@@ -479,18 +639,31 @@ def _kept(src: Source, a_names: Dict[str, str], b_names: Dict[str, str], shift: 
     return prepared
 
 
-def inputs(src: Source, names: List[str], a_names: Dict[str, str], b_names: Dict[str, str], shift: float,
-           kinds: Optional[Dict[str, Tuple[Optional[str], Optional[str]]]] = None) -> List[dict]:
+CALENDAR = {"d", "day", "days", "wk", "week", "weeks", "yr", "year", "years", "date"}
+
+
+def _record(name: str) -> str:
+    """The record a name belongs to ("GPS[0]" of "GPS[0].GWk"; '' for a top-level column)."""
+    from svcore.naming import without_unit
+    bare = without_unit(name)
+    return bare.rsplit(".", 1)[0] if "." in bare else ""
+
+
+def inputs(src: Source, names: List[str], a_names: Side, b_names: Side, shift: float,
+           kinds: Optional[Dict[str, Tuple[Optional[str], Optional[str]]]] = None) -> Tuple[List[dict], List[dict]]:
     """What differs in the inputs: of EVERY name both runs have (whatever signals were asked), the ones constant in
     both with different values - often the parameter that was changed. [{name, a, b}] (the same rule as the analysis'
-    `constantDiffers`: svcore/divergence.py `constants`). `kinds`: what `uninformative` said of some pairs already."""
+    `constantDiffers`: svcore/divergence.py `constants`). `kinds`: what `uninformative` said of some pairs already.
+    M2: a constant that is part of a time stamp - a whole number in a calendar unit (RMC.date [d]), or in a record
+    whose clock or counter moves beside it (GPS[0].GWk beside GPS[0].GMS) - differs between two runs by definition and
+    is not an input of the system: returned apart (the second list), said on a line of its own."""
     from svcore.divergence import constants
     from svcore.firstchange import uninformative
-    out = []
+    found, ticking = [], set()
     for n in names:
         try:
-            ta, ya = src.signal(f"{a_names[n]}/{n}")
-            tb, yb = src.signal(f"{b_names[n]}/{n}")
+            ta, ya = _read(src, a_names[n])
+            tb, yb = _read(src, b_names[n])
         except (KeyError, ValueError):
             continue
         ta, ya, tb, yb = (np.asarray(x, dtype=np.float64) for x in (ta, ya, tb, yb))
@@ -501,46 +674,69 @@ def inputs(src: Source, names: List[str], a_names: Dict[str, str], b_names: Dict
         if hi <= lo:
             continue
         ka, kb = (kinds or {}).get(n) or (uninformative(ta, ya, lo, hi), uninformative(tb, yb, lo, hi))
+        if "counter" in (ka, kb):
+            ticking.add(_record(n))
         if not ka == kb == "constant":
             continue
         va, vb = constants(ta, ya, tb, yb, lo)
         if abs(va - vb) > 1e-9 * max(1.0, abs(va), abs(vb)):
-            out.append({"name": n, "a": va, "b": vb})
-    return out
+            found.append({"name": n, "a": va, "b": vb})
+    ticking.discard("")
+
+    def stamp(x: dict) -> bool:
+        whole = float(x["a"]).is_integer() and float(x["b"]).is_integer()
+        return whole and ((_unit(x["name"]) or "").lower() in CALENDAR or _record(x["name"]) in ticking)
+    return [x for x in found if not stamp(x)], [x for x in found if stamp(x)]
 
 
 def _few(names: List[str], n: int = 5) -> str:
     return ", ".join(names[:n]) + (f", ... ({len(names)} in all)" if len(names) > n else f" ({len(names)})")
 
 
+_SEP = re.compile(r"[._/:\- ]")
+
+
 def _affix(names: List[str], end: bool) -> str:
-    """What every name starts (end: ends) with, up to a separator ("sim." of sim.x, sim.y); '' when nothing is."""
-    if len(names) < 2:
+    """What most names start (end: ends) with, up to a separator ("model." of model.lat, model.lon, ..., met_impact.lat):
+    the affix at least half of them - and two or more - share; '' when none does (one odd name does not hide it)."""
+    cut = []
+    for x in names:
+        m = [k.start() for k in _SEP.finditer(x)]
+        if m and 0 < m[0] < len(x) - 1:
+            cut.append(x[m[-1]:] if end else x[:m[0] + 1])
+    if not cut:
         return ""
-    rev = [x[::-1] for x in names] if end else names
-    p = os.path.commonprefix(rev)
-    cut = max((i + 1 for i, c in enumerate(p) if not c.isalnum()), default=0)
-    p = p[:cut]
-    return p[::-1] if end else p
+    p, k = Counter(cut).most_common(1)[0]
+    return p if k >= max(2, len(names) / 2) else ""
 
 
-def no_common(a: List[str], b: List[str]) -> str:
-    """Why two runs have no signal of the same name, and what to do: what each side has, and whether the names look
-    alike but for their case or a prefix / suffix (a name map is not supported yet - only said)."""
+def no_common(a: List[str], b: List[str], apart: Optional[List[Tuple[str, str]]] = None) -> str:
+    """Why two runs have no signal in common, and what to do: what each side has, and what differs between names that
+    look alike - their units, case, separators, a prefix / suffix (a name map is not supported yet - only said)."""
     msg = (f"The two runs have no signal of the same name: A has {_few(a)}; B has {_few(b)}.")
     alike = ""
-    if {x.lower() for x in a} & {x.lower() for x in b}:
+
+    def meet(f) -> bool:
+        return bool({f(x) for x in a} & {f(x) for x in b})
+    if apart:
+        x, y = apart[0]
+        alike = f" The names match but their units differ ('{x}' in A, '{y}' in B): numbers of different units are not compared."
+    elif meet(lambda x: _key(x).lower()):
         alike = " The names look alike except for upper / lower case."
+    elif meet(lambda x: _SEP.sub(".", _key(x)).lower()):
+        alike = " The names look alike except for their separators ('.', '_', ':', '-')."
     else:
         for end, word in ((False, "prefix"), (True, "suffix")):
             pa, pb = _affix(a, end), _affix(b, end)
             if not (pa or pb) or pa == pb:
                 continue
-            strip = (lambda x, p: x[:-len(p)] if p else x) if end else (lambda x, p: x[len(p):])
-            if {strip(x, pa) for x in a} & {strip(x, pb) for x in b}:
+
+            def strip(x: str, p: str) -> str:
+                return (x[:-len(p)] if x.endswith(p) else x) if end else (x[len(p):] if x.startswith(p) else x)
+            if {_key(strip(x, pa)).lower() for x in a} & {_key(strip(x, pb)).lower() for x in b}:
                 said = " and ".join(f"'{p}' in {side}" for p, side in ((pa, "A"), (pb, "B")) if p)
                 alike = f" The names look alike except for the {word} {said}."
                 break
-    return (msg + alike + " Signals are paired by their exact names: give them the same names in both files (rename "
-            "the columns, or write the files with matching names) - pairing different names (a name map) is not "
-            "supported yet. Or check that these are the two runs you meant.")
+    return (msg + alike + " Signals are paired by name (apart from a unit written in the name, or '/' for '.'): give "
+            "them the same names in both files (rename the columns, or write the files with matching names) - pairing "
+            "different names (a name map) is not supported yet. Or check that these are the two runs you meant.")
