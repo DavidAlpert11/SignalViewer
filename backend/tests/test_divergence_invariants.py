@@ -544,3 +544,96 @@ def test_every_parting_is_a_difference_beyond_its_threshold(key):
             continue
         assert x["peak"]["ratio"] >= 1.0 and x["peak"]["d"] != 0, (x["name"], x["peak"])
 
+
+
+# ------------------------------------------------------------------ second tester pass (iv-test2): strict xfails
+def _example_signal(rel: str, name: str):
+    """One signal of an example file as the app reads it."""
+    from signalviewer.investigation import open_files
+    with contextlib.redirect_stderr(open(os.devnull, "w")):
+        st, (r,) = open_files([os.path.join(EXAMPLES, rel)])
+    src = st._source()
+    return src.signal(f"{r._id}/{name}"), (lambda n: src.signal(f"{r._id}/{n}"))
+
+
+@pytest.mark.xfail(strict=True, reason="T2-W1: an oscillation of B that lasts most of the run is read as B's noise: two "
+                   "runs with white noise 0.01, B + 0.5 sin(2 pi 3 t) from 5 s of 60 (50 x the noise) -> 'the same', "
+                   "measured, threshold 2.1 (also noise free: B + 1.0 sin from 10 s -> the same, threshold 4.1; on two "
+                   "rates 100 / 30 Hz from 45 s of 60). The pair's noise is read from A - B, which is the oscillation.")
+def test_an_oscillation_that_lasts_most_of_the_run_is_found():
+    rng = np.random.default_rng(0)
+    f = np.sin(T / 3) + 0.3 * np.sin(2.1 * T)
+    a = np.round(f + rng.normal(0, 0.01, len(T)), 6)
+    b = np.round(f + rng.normal(0, 0.01, len(T)) + 0.5 * np.sin(2 * np.pi * 3 * T) * (T >= 5), 6)
+    assert ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="T2-W2: a simulation against its own CSV (written with 10 significant digits) "
+                   "parts where the signal decays toward 0 - 'parted 26.82 s, largest A - B -5e-19' (the example "
+                   "sim_vs_flight/sim_attitude_doublets.mat against `export --out x.csv`: ATT.DesRoll parted 9.93 s, "
+                   "largest -4.96e-23). The written precision is read relative to each sample's own size near 0.")
+def test_a_signal_written_with_ten_significant_digits_is_the_same_as_in_full():
+    t = np.round(np.arange(0, 90, 0.01), 9)
+    y = 20 * np.exp(-np.clip(t - 10, 0, None)) * (t >= 10)
+    b = np.array([float("%.10g" % v) for v in y])
+    assert not ask({"x": (t, y)}, {"x": (t, b)})["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="T2-W3: a signal against itself resampled by straight lines onto another grid "
+                   "(what `export` writes) parts at a corner, with a largest difference of 0: servo_step.mat's "
+                   "drive.current against np.interp at 300 Hz -> 'parted 1.605 s, largest A - B 0' (measured, a noise "
+                   "of 1.3e-4); vehicle_start.blf's Drive.accel_pedal against its export on WheelSpeeds.fl's times -> "
+                   "parted 7.32 s, largest 0 (the CSV / Parquet / MAT / HDF5 export: 'parted 6.54 - 7.5 s'). The level "
+                   "rule reads plain A - B where the two-rates allowance says a corner between samples is no difference.")
+@pytest.mark.parametrize("rel, name, grid", [("simulation/servo_step.mat", "drive.current", 300.0),
+                                             ("can_bus/vehicle_start.blf", "Drive.accel_pedal [%]", "WheelSpeeds.fl [km/h]")])
+def test_a_signal_against_its_own_resampling_does_not_part(rel, name, grid):
+    (ta, ya), other = _example_signal(rel, name)
+    tb = np.round(np.arange(ta[0], ta[-1], 1.0 / grid), 9) if isinstance(grid, float) else other(grid)[0]
+    res = ask({name: (ta, ya)}, {name: (tb, np.interp(tb, ta, ya))})
+    assert not [(x["t"], x["peak"]) for x in res["ranked"]]
+
+
+@pytest.mark.xfail(strict=True, reason="T2-W4: one noise-free signal sampled in bursts (10 samples 1 ms apart every "
+                   "100 ms) against a regular 100 Hz grid parts at 2.02 s (-0.0012): between two bursts the bend "
+                   "allowance is read from the burst's 1 ms neighbours, not from the 91 ms the line spans.")
+def test_bursts_of_samples_against_a_regular_grid_do_not_part():
+    f = np.sin(T / 3) + 0.3 * np.sin(2.1 * T)
+    tb = np.sort((np.arange(600)[:, None] * 0.1 + np.arange(10)[None, :] * 0.001).ravel())
+    fb = np.sin(tb / 3) + 0.3 * np.sin(2.1 * tb)
+    assert not ask({"x": (T, np.round(f, 6))}, {"x": (tb, np.round(fb, 6))})["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="T2-W5: a signal written in frames of rows with another signal's rows between "
+                   "(an interleaved multi-rate CSV, link_run1.csv) whose frames fall on other rows in B is told 'not a "
+                   "number in B from here, while A has them' at 0 s - B has numbers to the end (also link_run1.csv "
+                   "against itself moved 12.345 s, --align aligned: 'tx_byte: not a number in B from here').")
+def test_interleaved_rows_are_not_told_as_no_data():
+    t = np.round(np.arange(0, 20, 0.001), 9)
+    k = np.arange(len(t))
+    y = np.round(np.sin(t), 6)
+    res = ask({"x": (t, np.where((k // 5) % 2 == 0, y, np.nan))}, {"x": (t, np.where((k // 5) % 2 == 1, y, np.nan))})
+    assert not [e for e in res["story"] if e["kind"] == "nodata"]
+
+
+@pytest.mark.xfail(strict=True, reason="T2-M1: a hole both runs have at the same place is told as A's alone: 'no "
+                   "samples in A from 29.99 to 35.01 s' (pump_run_07 / 08 both lack 300 - 302 s; link_run1.csv against "
+                   "its own export: 'rx_byte: no samples in A 11 times').")
+def test_a_hole_both_runs_have_is_not_told_as_one_runs():
+    keep = (T < 30) | (T > 35)
+    y = np.round(np.sin(T / 3), 6)
+    res = ask({"x": (T[keep], y[keep])}, {"x": (T[keep], y[keep])})
+    assert not [e for e in res["story"] if e["kind"] == "nodata" and e.get("run") in ("A", "B")]
+
+
+@pytest.mark.xfail(strict=True, reason="T2-W6: two noisy runs that carried the same samples for a while (a copied "
+                   "channel) are read noise free: after 40 s of 120 B's own noise (the same size as A's, 0.01) 'parts' "
+                   "at 40.01 s, noise free, level - in 10 of 10 seeds; a copy 10 s on / 10 s off parts at 10.03 s.")
+def test_two_noisy_runs_that_agreed_for_a_while_are_not_noise_free():
+    t = np.round(np.arange(0, 120, 0.01), 9)
+    rng = np.random.default_rng(100)
+    base_ = np.sin(t / 9) + 0.3 * np.sin(t / 1.7)
+    a = base_ + rng.normal(0, 0.01, len(t))
+    b = a.copy()
+    b[t > 40] = base_[t > 40] + rng.normal(0, 0.01, int((t > 40).sum()))
+    assert not ask({"x": (t, a)}, {"x": (t, b)})["ranked"]
