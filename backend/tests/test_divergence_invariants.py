@@ -1,0 +1,521 @@
+"""Where two runs parted, attacked by invariants (metamorphic tests): no expected answer is written anywhere here, only
+that two answers to the same question asked two ways agree - the times moved by an offset, a unit scaled, A and B
+swapped, the signals reordered or joined by bystanders, the runs cropped or taken at every second sample, the question
+asked again, a signal copied, the sign flipped, the command line against the route against the report part.
+
+The pairs: the examples (param_change, nav_fault, homework) and a seeded generator of small systems (chained lags, a
+mode, noise or none, a changed gain / a step / a ramp / a delay at a random time). By default a few seeds;
+SV_INVARIANTS_ALL=1 runs all of them (about four times longer).
+
+A failing invariant that is a finding is a strict xfail with its smallest reproduction: it turns red the moment the
+cause is fixed, and is then unmarked."""
+import contextlib
+import functools
+import json
+import os
+import re
+import sys
+
+import numpy as np
+import pytest
+from scipy.signal import lfilter
+
+from svcore.example_data import make_nav_fault as nf
+from svcore.example_data import make_param_change as mp
+from svcore.investigate import Source
+from svcore.investigate_runs import PartedRequest, where_parted
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
+EXAMPLES = os.path.join(ROOT, "examples")
+ALL = bool(os.environ.get("SV_INVARIANTS_ALL"))
+SEEDS = list(range(24)) if ALL else [0, 1, 2, 3, 5, 9, 14, 23]
+
+
+# ------------------------------------------------------------------ asking without files
+def source(A, B, labels=None, versions=False) -> Source:
+    """Two runs held in memory, as the store's Source gives them (run ids "A" and "B")."""
+    runs = {"A": A, "B": B}
+    labels = labels or {}
+
+    def signal(sid):
+        rid, name = sid.split("/", 1)
+        t, y = runs[rid][name]
+        return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+
+    def signals(rid):
+        return {n: labels.get(n) for n in runs[rid]} if rid in runs else None
+
+    def span(rid):
+        ts = [np.asarray(t, dtype=np.float64) for t, _ in runs[rid].values() if len(t)]
+        return (min(float(t[0]) for t in ts), max(float(t[-1]) for t in ts)) if ts else None
+
+    def version(sid):
+        rid, name = sid.split("/", 1)
+        return ("v", sid, id(runs[rid][name])) if versions else None
+    return Source(signal=signal, signals=signals, span=span, version=version, runs=["A", "B"])
+
+
+def ask(A, B, labels=None, versions=False, **kw) -> dict:
+    return where_parted(source(A, B, labels, versions), PartedRequest(runsA=["A"], runsB=["B"], **kw))
+
+
+def summary(res: dict) -> dict:
+    """What must not change: the ranking (name, time, its uncertainty), already / same, the brief account's kinds."""
+    return {"ranked": [(x["name"], float(x["t"]), float(x.get("tUncertainty") or 0.0)) for x in res["ranked"]],
+            "already": sorted(x["name"] for x in res["already"]),
+            "same": sorted(x["name"] for x in res["same"]),
+            "kinds": [e["kind"] for e in (res.get("story") or []) if e.get("brief")]}
+
+
+def problems(s0: dict, s1: dict, *, dt: float = 0.0, scale: float = 1.0, tol: float = 0.0, kinds: bool = True,
+             order: bool = True) -> list:
+    """How s1 differs from s0 beyond what the transform allows (times: t x scale + dt, within the larger stated
+    uncertainty or `tol`). Empty: the invariant holds."""
+    bad = []
+    n0, n1 = [x[0] for x in s0["ranked"]], [x[0] for x in s1["ranked"]]
+    if sorted(n0) != sorted(n1):
+        bad.append(f"parted {n0} -> {n1}")
+    if s0["already"] != s1["already"]:
+        bad.append(f"already {s0['already']} -> {s1['already']}")
+    by1 = {x[0]: x for x in s1["ranked"]}
+    for name, t, u in s0["ranked"]:
+        if name not in by1:
+            continue
+        _, t1, u1 = by1[name]
+        want = t * scale + dt
+        allow = max(u * scale, u1, tol) + 1e-12 * max(1.0, abs(want)) + 1e-9
+        if abs(t1 - want) > allow:
+            bad.append(f"{name}: {t:.9g} +- {u:.3g} -> {t1:.9g} +- {u1:.3g} (want {want:.9g})")
+    if order and not bad:
+        # the order may change only among times that cannot be told apart
+        for i in range(len(n1) - 1):
+            a, b = by1[n1[i]], by1[n1[i + 1]]
+            if n0.index(a[0]) > n0.index(b[0]) and b[1] - a[1] > a[2] + b[2] + tol + 1e-9:
+                bad.append(f"order {a[0]} / {b[0]}")
+    if kinds and s0["kinds"] != s1["kinds"]:
+        bad.append(f"kinds {s0['kinds']} -> {s1['kinds']}")
+    return bad
+
+
+# ------------------------------------------------------------------ the pairs
+def _lag(x, tau, dt):
+    a = dt / tau
+    return lfilter([a], [1.0, -(1.0 - a)], x)
+
+
+def system(seed: int):
+    """A small random system: an input of three steps, 2 - 4 chained lags (a gain each), a mode switched by the last
+    one's level; B = A with one change at a random time: a gain, a step, a ramp, or the whole of it 0.4 s late.
+    Noise (independent in A and B) or none; values written with 4, 6 or 12 decimals. Returns (A, B, info)."""
+    rng = np.random.default_rng(seed)
+    dt = float(rng.choice([0.01, 0.02, 0.05]))
+    t = np.round(np.arange(0, 40.0, dt), 9)
+    n = len(t)
+    u = np.zeros(n)
+    for _ in range(3):
+        u += rng.uniform(-1, 1) * (t >= rng.uniform(1, 30))
+    nst = int(rng.integers(2, 5))
+    taus, gains = rng.uniform(0.2, 2.0, nst), rng.uniform(0.5, 3.0, nst)
+    kind = ("gain", "step", "ramp", "delay")[seed % 4]
+    tc, stage = float(rng.uniform(8, 25)), int(rng.integers(0, nst))
+    noise = float(rng.choice([0.0, 0.0, 0.01, 0.05]))
+    decimals = int(rng.choice([4, 6, 12]))
+
+    def run(changed, rn):
+        sig = {"in.u": u.copy()}
+        x = u.copy()
+        for k in range(nst):
+            g = gains[k] * (np.where(t >= tc, 1.15, 1.0) if changed and kind == "gain" and k == stage else 1.0)
+            if changed and kind == "step" and k == stage:
+                x = x + 0.3 * (t >= tc)
+            if changed and kind == "ramp" and k == stage:
+                x = x + 0.05 * np.clip(t - tc, 0, None)
+            x = _lag(g * x, taus[k], dt)
+            sig[f"s{k}.y"] = x
+        sig["mode"] = np.digitize(sig[f"s{nst - 1}.y"], [-0.5, 0.5]).astype(float)
+        out = {}
+        for name, y in sig.items():
+            if changed and kind == "delay":
+                y = np.interp(t - 0.4, t, y)
+            if name != "mode":
+                y = np.round(y + (rn.normal(0, noise, n) if noise else 0.0), decimals)
+            out[name] = (t, y)
+        return out
+    return (run(False, np.random.default_rng(seed + 1000)), run(True, np.random.default_rng(seed + 2000)),
+            {"dt": dt, "noise": noise, "decimals": decimals, "kind": kind})
+
+
+def _columns(cols: dict) -> dict:
+    t = np.asarray(cols["time"], dtype=np.float64)
+    return {n: (t, np.asarray(v, dtype=np.float64)) for n, v in cols.items()
+            if n != "time" and np.asarray(v).dtype.kind in "fi"}
+
+
+def _homework():
+    """The homework pair as the app reads it: a .mat simulation against a measured .csv on another time grid."""
+    from signalviewer.investigation import open_files
+    with contextlib.redirect_stderr(open(os.devnull, "w")):
+        st, (ra, rb) = open_files([os.path.join(EXAMPLES, "homework", "step_sim.mat"),
+                                   os.path.join(EXAMPLES, "homework", "step_measured.csv")])
+    src = st._source()
+    got = []
+    for r in (ra, rb):
+        names = src.signals(r._id) or {}
+        got.append({n: src.signal(f"{r._id}/{n}") for n in names if not names[n]})
+    return got[0], got[1], {"dt": 0.01}
+
+
+@functools.lru_cache(maxsize=None)
+def pair(key: str):
+    if key == "param_change":
+        return _columns(mp.run(0.050, 1)), _columns(mp.run(0.055, 2)), {"dt": 0.02}
+    if key == "nav_fault":
+        return _columns(nf.run(False, 7)), _columns(nf.run(True, 7)), {"dt": 0.02}
+    if key == "homework":
+        return _homework()
+    return system(int(key[4:]))
+
+
+PAIRS = ["param_change", "nav_fault", "homework"] + [f"seed{s}" for s in SEEDS]
+
+
+@functools.lru_cache(maxsize=None)
+def base(key: str) -> dict:
+    A, B, _ = pair(key)
+    return summary(ask(A, B))
+
+
+def tmap(R, f):
+    return {n: (f(np.asarray(t, dtype=np.float64)), y) for n, (t, y) in R.items()}
+
+
+def _kept_as_is(name: str) -> bool:
+    """Not a quantity a unit change applies to: a mode's levels (scaled, another state), an angle (x 1000 it is no
+    longer one that wraps or nears +-90), a quaternion's component (scaled, not a rotation)."""
+    return name == "mode" or bool(re.search(r"\[(deg|rad)\]", name)) or bool(re.match(r"true\.q[wxyz]$", name))
+
+
+def vmap(R, f):
+    return {n: (t, y if _kept_as_is(n) else f(np.asarray(y, dtype=np.float64))) for n, (t, y) in R.items()}
+
+
+def _fine(key: str) -> bool:
+    """A pair whose values carry more digits than a large offset leaves them (12 decimals, noise free)."""
+    info = pair(key)[2]
+    return info.get("decimals") == 12 and not info.get("noise")
+
+
+# ------------------------------------------------------------------ the invariants that hold
+@pytest.mark.parametrize("key", PAIRS)
+@pytest.mark.parametrize("dt", [1000.0, 1.7e9, -50.0])
+def test_moving_both_runs_in_time_moves_every_time_by_exactly_that(key, dt):
+    A, B, _ = pair(key)
+    got = summary(ask(tmap(A, lambda t: t + dt), tmap(B, lambda t: t + dt)))
+    assert not problems(base(key), got, dt=dt)
+
+
+@pytest.mark.parametrize("key", PAIRS)
+def test_time_in_milliseconds_gives_the_same_answer_with_times_x1000(key):
+    A, B, _ = pair(key)
+    got = summary(ask(tmap(A, lambda t: t * 1000), tmap(B, lambda t: t * 1000)))
+    assert not problems(base(key), got, scale=1000.0)
+
+
+@pytest.mark.parametrize("key", PAIRS)
+@pytest.mark.parametrize("how", ["x1000", "x1e-6", "+1e6", "negated"])
+def test_a_unit_of_the_values_changes_sizes_only(key, how):
+    if how == "+1e6" and _fine(key):
+        pytest.skip("12 decimals at 1e6 are below float64's precision: the data itself changed")
+    if how == "+1e6" and key == "param_change":
+        pytest.skip("the float32 reading of a few-level signal: test_a_few_level_signal_far_from_zero_keeps_its_step")
+    f = {"x1000": lambda y: y * 1000, "x1e-6": lambda y: y * 1e-6, "+1e6": lambda y: y + 1e6, "negated": lambda y: -y}[how]
+    A, B, _ = pair(key)
+    res = ask(vmap(A, f), vmap(B, f))
+    assert not problems(base(key), summary(res))
+    if how == "x1000":
+        r0 = {x["name"]: x for x in ask(A, B)["ranked"]}
+        for x in res["ranked"]:
+            # a noise-free threshold at the float's own precision is not a size (eps x the magnitude, rounded)
+            if not _kept_as_is(x["name"]) and x["name"] in r0 and not x.get("pseudo") and x.get("regime") == "measured":
+                assert x["threshold"] == pytest.approx(1000 * r0[x["name"]]["threshold"], rel=1e-6), x["name"]
+
+
+SWAP_XFAIL = pytest.mark.xfail(strict=True, reason="nav_fault swapped (B, A, reference B): the cascade at 35.46 s "
+                               "takes imu.r in, where A, B tells imu.r as a parting of its own and the cascade at 35.48 s "
+                               "- which signals start the cascade depends on the order of the runs (ties at one time).")
+
+
+@pytest.mark.parametrize("key", [pytest.param(k, marks=SWAP_XFAIL) if k == "nav_fault" else k for k in PAIRS])
+def test_swapping_a_and_b_with_the_reference_tells_the_same_events(key):
+    A, B, _ = pair(key)
+    s0, s1 = base(key), summary(ask(B, A, reference="B"))
+    assert not problems(s0, s1, kinds=False)
+    assert sorted(s0["kinds"]) == sorted(s1["kinds"])
+
+
+@pytest.mark.parametrize("key", PAIRS)
+def test_the_order_of_the_signals_does_not_matter(key):
+    A, B, _ = pair(key)
+    got = summary(ask(dict(reversed(list(A.items()))), dict(reversed(list(B.items())))))
+    assert not problems(base(key), got)
+
+
+def _bystanders(R, noisy_seed=77):
+    t = next(iter(R.values()))[0]
+    out = dict(R)
+    out["zz.const"] = (t, np.full(len(t), 3.5))
+    out["zz.noisy"] = (t, np.sin(t / 5) + np.random.default_rng(noisy_seed).normal(0, 0.1, len(t)))
+    return out
+
+
+@pytest.mark.parametrize("key", PAIRS)
+def test_bystanders_the_same_in_both_runs_change_nothing(key):
+    """A constant and an identical noisy signal (the same samples in both runs) - never parted, nothing else moves.
+    (An identical signal that MOVES changes the shift's verdict: test_an_identical_bystander_...)."""
+    A, B, _ = pair(key)
+    res = ask(_bystanders(A), _bystanders(B))
+    assert not [x["name"] for x in res["ranked"] + res["already"] if x["name"].startswith("zz.")]
+    got = summary(res)
+    got["ranked"] = [x for x in got["ranked"] if not x[0].startswith("zz.")]
+    assert not problems(base(key), got)
+
+
+@pytest.mark.parametrize("key", PAIRS)
+def test_cropping_both_runs_around_the_partings_keeps_their_times(key):
+    """The account may change ("left everything A did" is read on what A did in the window), the times may not."""
+    A, B, _ = pair(key)
+    s0 = base(key)
+    if not s0["ranked"]:
+        pytest.skip("nothing parted")
+    ts = [x[1] for x in s0["ranked"]]
+    t = next(iter(A.values()))[0]
+    lo, hi = max(float(t[0]), min(ts) - 8), min(float(t[-1]), max(ts) + 5)
+
+    def crop(R):
+        return {n: (tt[(tt >= lo) & (tt <= hi)], np.asarray(y)[(tt >= lo) & (tt <= hi)]) for n, (tt, y) in R.items()}
+    assert not problems(s0, summary(ask(crop(A), crop(B))), kinds=False)
+
+
+@pytest.mark.parametrize("key", PAIRS)
+def test_every_second_sample_parts_nothing_new_and_within_a_coarse_sample(key):
+    """A parting held for fewer than `persist` coarse samples may be lost (persist counts samples, not seconds)."""
+    A, B, info = pair(key)
+    s0 = base(key)
+    got = summary(ask({n: (t[::2], y[::2]) for n, (t, y) in A.items()}, {n: (t[::2], y[::2]) for n, (t, y) in B.items()}))
+    assert set(x[0] for x in got["ranked"]) <= set(x[0] for x in s0["ranked"])
+    s0 = {**s0, "ranked": [x for x in s0["ranked"] if x[0] in {y[0] for y in got["ranked"]}]}
+    assert not problems(s0, got, tol=2.01 * info["dt"], kinds=False)
+
+
+@pytest.mark.parametrize("key", PAIRS)
+def test_asked_again_and_after_other_questions_the_answer_is_the_same(key):
+    A, B, _ = pair(key)
+    first = json.dumps(ask(A, B, versions=True), sort_keys=True, default=str)
+    ask(A, B, versions=True, reference="B")
+    ask(A, B, versions=True, k=6.0)
+    ask(A, B, versions=True, cols=120)
+    again = json.dumps(ask(A, B, versions=True), sort_keys=True, default=str)
+    uncached = json.dumps(ask(A, B), sort_keys=True, default=str)
+    assert first == again == uncached
+
+
+@pytest.mark.parametrize("key", PAIRS)
+def test_a_signal_copied_under_another_name_gets_the_same_verdict(key):
+    A, B, _ = pair(key)
+    s0 = base(key)
+    name = (s0["ranked"] or [(s0["same"][0],)])[0][0]
+    res = ask({**A, "zz.copy": A[name]}, {**B, "zz.copy": B[name]})
+    by = {x["name"]: x for x in res["ranked"] + res["already"] + res["same"]}
+    assert by["zz.copy"]["status"] == by[name]["status"] and by["zz.copy"].get("t") == by[name].get("t")
+
+
+# ------------------------------------------------------------------ the command line, the route and the report part
+FILE_PAIRS = [("param_change/pump_kt050.csv", "param_change/pump_kt055.csv"),
+              ("run_012.csv", "run_013.csv"), ("run_012.csv", "run_014.csv"),
+              ("nav_fault/ref.csv", "nav_fault/fault.csv"),
+              ("homework/step_sim.mat", "homework/step_measured.csv"),
+              ("investigate/light_payload.csv", "investigate/heavy_payload.csv")]
+
+
+@pytest.mark.parametrize("fa, fb", FILE_PAIRS)
+def test_the_command_line_the_route_and_the_report_part_say_the_same(capsys, fa, fb):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.reportparts import expand_all
+    from app.store import store
+    from signalviewer.cli import main
+    a, b = os.path.join(EXAMPLES, fa), os.path.join(EXAMPLES, fb)
+    with contextlib.redirect_stdout(sys.stderr):
+        ra, rb = store.open_file(a, {}).id, store.open_file(b, {}).id
+    try:
+        r = TestClient(app).post("/api/divergence", json={"runsA": [ra], "runsB": [rb]}).json()
+        md, _ = expand_all(store, "⟦0⟧", [{"kind": "part", "part": "parted", "arg": "", "opts": ["top 100"],
+                                           "runs": [ra, rb]}], "en")
+    finally:
+        store.remove(ra)
+        store.remove(rb)
+    capsys.readouterr()
+    main(["parted", a, b, "--json"])
+    cli = json.loads(capsys.readouterr().out)["investigation"]
+    for key in ("ranked", "already", "same"):
+        assert [x["name"] for x in cli[key]] == [x["name"] for x in r[key]], key
+        assert [x.get("t") for x in cli[key]] == pytest.approx([x.get("t") for x in r[key]], abs=1e-9)
+        assert [x.get("tUncertainty") for x in cli[key]] == pytest.approx([x.get("tUncertainty") for x in r[key]], abs=1e-9)
+    assert [e["kind"] for e in cli["story"]] == [e["kind"] for e in r["story"]]
+    md = md.split("Parted, earliest first")[-1]
+    rows = [(m.group(1).strip(), m.group(2)) for m in re.finditer(r"^\| \d+(?: \(\w\))? \| ([^|]+) \| ([^|]+) \|", md, re.M)]
+    assert [n for n, _ in rows] == [x["name"] for x in r["ranked"]]
+    lo, hi = r["range"]["t0"], r["range"]["t1"]
+    for (_, when), x in zip(rows, r["ranked"]):
+        got = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?(?:e[-+]?\d+)?", when)]
+        u = x["tUncertainty"]
+        want = [max(lo, x["t"] - u), min(hi, x["t"] + u)] if u > 0 else [x["t"]]
+        assert got == pytest.approx(want, rel=1e-3, abs=0.011), (x["name"], when)
+
+
+# ------------------------------------------------------------------ findings: strict xfails with their reproduction
+T = np.round(np.arange(0, 60, 0.01), 9)
+
+
+@pytest.mark.xfail(strict=True, reason="divergence_story._state looks 'just before' the parting at t - 1e-9 s: at "
+                   "epoch times (1.7e9, float spacing 2.4e-7 s) that IS t, so the run that switched is told wrong "
+                   "(B instead of A) and the other run's same switch is lost. Reproduction: a mode IDLE -> RUN at 10 s "
+                   "in A and at 10.5 s in B, both clocks + 1.7e9.")
+def test_a_state_switch_is_told_the_same_at_epoch_times():
+    def mode(t0):
+        return np.where(T >= t0, 1.0, 0.0)
+    lab = {"mode": {0: "IDLE", 1: "RUN"}}
+    told = []
+    for off in (0.0, 1.7e9):
+        e = next(e for e in ask({"mode": (T + off, mode(10.0))}, {"mode": (T + off, mode(10.5))}, labels=lab)["story"]
+                 if e["kind"] == "state")
+        told.append((e["run"], e["t"] - off, None if e["otherSwitch"] is None else e["otherSwitch"] - off))
+    assert told[0][0] == told[1][0] and told[0][1:] == pytest.approx(told[1][1:], abs=1e-6)
+
+
+@pytest.mark.xfail(strict=True, reason="A state with texts in one file and its codes only in the other (a file and "
+                   "its own export: `export` writes a text state as its codes) parts at the first sample: by_text "
+                   "compares 'IDLE' with '#0'. Reproduction: signalviewer-cli export examples/run_012.csv --out r.parquet; "
+                   "signalviewer-cli parted examples/run_012.csv r.parquet -> 'DriveMode switched first (0 s)'.")
+def test_a_state_read_as_codes_in_one_run_is_not_a_parting():
+    y = np.where(T >= 10, 1.0, 0.0)
+    res = where_parted(_one_sided_labels(y), PartedRequest(runsA=["A"], runsB=["B"]))
+    assert not res["ranked"]
+
+
+def _one_sided_labels(y):
+    base_ = source({"mode": (T, y)}, {"mode": (T, y.copy())})
+
+    def signals(rid):
+        return {"mode": {0: "IDLE", 1: "RUN"} if rid == "A" else None}
+    return Source(signal=base_.signal, signals=signals, span=base_.span, runs=["A", "B"])
+
+
+@pytest.mark.xfail(strict=True, reason="A signal whose sample-to-sample change is as large as its range (a byte "
+                   "stream, a message id, a multiplexed value) gets a threshold above its whole range (302 / 630 on "
+                   "0..255 bytes in examples/channel) and is 'the same' however it differs. Reproduction: random bytes, "
+                   "B's replaced by other random bytes from 30 s.")
+def test_values_that_differ_completely_are_never_the_same():
+    rng = np.random.default_rng(1)
+    a = rng.integers(0, 256, len(T)).astype(float)
+    b = a.copy()
+    b[3000:] = rng.integers(0, 256, len(T) - 3000)
+    res = ask({"byte": (T, a)}, {"byte": (T, b)})
+    assert res["ranked"] or res["same"][0]["threshold"] < np.ptp(a)
+
+
+@pytest.mark.xfail(strict=True, reason="A step recorded at 100 Hz and at 5 Hz, lined up exactly, parts at the step "
+                   "(19.81 s): a noise-free signal sampled coarsely reads as 'measured' (its curvature is read as noise) "
+                   "and the level rule compares plain interpolation - the 'anywhere between two samples' allowance "
+                   "(300ee2a) covers only the sample-by-sample and spike rules. The same on the examples: copter_flight.bin "
+                   "(25 Hz) against folder_of_flights/X8-A_2026-09-02.bin (the same commands, 5 Hz) - RATE.RDes, "
+                   "ATT.DesPitch, CTUN.CRt 'parted'.")
+def test_one_signal_recorded_at_two_rates_does_not_part():
+    t5 = np.round(np.arange(0, 60, 0.2), 9)
+
+    def f(t):
+        return np.round(np.where(t < 20, 0.0, np.exp(-(t - 20) / 0.3)), 6)
+    res = ask({"x": (T, f(T))}, {"x": (t5, f(t5))}, align="aligned")
+    assert not res["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="Lined up 'from each one's start' (the default), two recordings of the same "
+                   "irregularly sampled signal are moved by the difference of their FIRST time stamps (here 19 ms): "
+                   "everything parts at the first sample. Real logs never start at the same phase of a slow message.")
+def test_the_same_signal_sampled_at_other_moments_does_not_part_from_the_start():
+    rng = np.random.default_rng(1)
+    rng.normal(0, 0.01, 6000)
+    rng.normal(0, 0.001, 6000)
+    ta, tb = np.sort(rng.uniform(0, 60, 6000)), np.sort(rng.uniform(0, 60, 6000))
+    res = ask({"x": (ta, np.round(np.sin(ta / 3), 6))}, {"x": (tb, np.round(np.sin(tb / 3), 6))})
+    assert not res["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="The cascade counts signals, so a signal copied under another name (real logs: "
+                   "BAT.Volt / BAT.VoltR, CTUN.CRt / CTUN.DCRt) counts twice: param_change with tank.level copied tells "
+                   "'3 of 5 signals not yet apart part within ...: the cascade', which the original does not.")
+def test_a_copied_signal_does_not_make_a_cascade():
+    A, B, _ = pair("param_change")
+    got = summary(ask({**A, "zz.copy": A["tank.level [m]"]}, {**B, "zz.copy": B["tank.level [m]"]}))
+    assert "cascade" not in got["kinds"]
+
+
+@pytest.mark.xfail(strict=True, reason="IV10: a signal the same in both runs (a common input) is judged again lined up "
+                   "by the shift found, parts there, and turns 'explains: all' into 'some' with that signal as the "
+                   "first still parting - though it never parted. Reproduction: the generator's seed 3 (B = A 0.4 s "
+                   "late) with sin(t/3) added identically to both runs.")
+def test_an_identical_bystander_does_not_weaken_a_shift_that_explains_everything():
+    A, B, _ = pair("seed3")
+    t = next(iter(A.values()))[0]
+    same = (t, np.sin(t / 3))
+    r0, r1 = ask(A, B), ask({**A, "zz.same": same}, {**B, "zz.same": same})
+    assert r0["timeShift"]["explains"] == "all"
+    assert r1["timeShift"]["explains"] == "all"
+
+
+@pytest.mark.xfail(strict=True, reason="'not a number in B from here, while A has them' is told where A has no samples "
+                   "either: A ended (its last sample at 10.0 s) and B carries NaN after its end (an export on a common "
+                   "time base pads a slow signal with NaN - copter_flight.bin against its own .h5 export).")
+def test_no_data_is_told_only_while_the_other_run_has_data():
+    ta, tb = np.round(np.arange(0, 10.001, 0.4), 9), np.round(np.arange(0, 10.5, 0.04), 9)
+    xa, xb = np.round(np.sin(ta), 4), np.round(np.sin(tb), 4)
+    xb[tb > 10.0] = np.nan
+    res = ask({"x": (ta, xa), "y": (tb, np.cos(tb))}, {"x": (tb, xb), "y": (tb, np.cos(tb))}, align="aligned")
+    assert not [e for e in res["story"] if e["kind"] == "nodata" and e["t"] > 10.0]
+
+
+@pytest.mark.xfail(strict=True, reason="A few-level signal whose values happen to be float32-exact (1e6 and 1000001) "
+                   "is read at float32 precision (eps 1.2e-7 x 1e6 x 1.5 = 0.18): B's 1000001.1 against A's 1000001 is "
+                   "'the same'. divergence.resolution: `single` from the values of one run.")
+def test_a_few_level_signal_far_from_zero_keeps_its_step():
+    a = np.where(T >= 3, 1.0, 0.0) + 1e6
+    b = np.where(T >= 3, 1.1, 0.0) + 1e6
+    assert ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="A vector's line names every component of the group although only some parted: "
+                   "examples/gnc_split nominal_nav.csv against faults_nav.csv - 'ins.vel (n, e, d) parted first' while "
+                   "ins.vel.e and ins.vel.d are listed the same (vgroups' label is the whole vector's).")
+def test_a_vector_line_names_only_the_components_that_parted():
+    from signalviewer.investigation import story_lines
+    t = np.round(np.arange(0, 20, 0.02), 9)
+    A = {f"vel.{c}": (t, np.round(np.sin(t + i), 6)) for i, c in enumerate("ned")}
+    B = dict(A)
+    B["vel.n"] = (t, np.round(np.sin(t) + 0.5 * (t >= 10), 6))
+    res = ask(A, B)
+    assert [x["name"] for x in res["ranked"]] == ["vel.n"]
+    text = "\n".join(story_lines({**res, "a": {"name": "a"}, "b": {"name": "b"}}, True))
+    assert "(n, e, d)" not in text
+
+
+@pytest.mark.xfail(strict=True, reason="Times are printed with 4 - 6 significant digits: on a clock in epoch seconds "
+                   "every time reads '1.7e+09 s' ('between 1.7e+09 and 1.7e+09 s', 'the whole overlap: 1.7e+09 .. "
+                   "1.7e+09 s') - the CLI's _t / the parts' tsec.")
+def test_times_on_an_epoch_clock_are_told_to_the_second():
+    from signalviewer.investigation import parted_lines
+    off = 1.7e9
+    A = {"x": (T + off, np.round(np.sin(T), 6))}
+    B = {"x": (T + off, np.round(np.sin(T) + 0.5 * (T >= 12.34), 6))}
+    res = ask(A, B)
+    text = "\n".join(parted_lines({**res, "a": {"name": "a", "file": "a"}, "b": {"name": "b", "file": "b"}}))
+    assert "1.7e+09" not in text and "12.34" in text
