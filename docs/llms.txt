@@ -19,6 +19,7 @@ is linked below.
 - [Command line, Python and formats](https://davidalpert11.github.io/SignalViewer/command-line/): every command - info, stats, when, plot, export, check (JUnit for CI), compare, parted (where two runs parted), changed (what changed first), report, summarize, sweep, messages
 - [Writing a report](https://davidalpert11.github.io/SignalViewer/reports/): the automatic report, ready-made parts, verdicts against requirements and profiles
 - [results.json schema](https://davidalpert11.github.io/SignalViewer/results.schema.json): what a report's results file holds, and `parted` / `changed --json`
+- [Two runs: why do they differ?](https://davidalpert11.github.io/SignalViewer/two-runs/): where two recordings of one system parted, in what order and what happened on the way - how it decides, what it cannot do, cases kept in the session, work repeated on other files
 - [What works](https://davidalpert11.github.io/SignalViewer/features/): every feature, by area
 - [Limitations](https://davidalpert11.github.io/SignalViewer/limitations/): what it does not do (yet)
 - [Install](https://davidalpert11.github.io/SignalViewer/install/): pip, Windows installer / Portable, Linux, macOS

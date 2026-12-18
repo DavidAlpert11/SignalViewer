@@ -73,6 +73,9 @@ account, no cloud, no telemetry, no internet.
   or your own format through a short Python reader ([formats](#supported-formats)).
 - **What changed?** – two cursors around the moment: the signals that left their usual range, in time order, and
   which one led which.
+- **Where did two runs part?** – two runs of one system, one parameter changed: which signals came apart first, in what
+  order, and what happened on the way; each question kept as a case in the session and the report
+  ([two runs](docs/two-runs.md)).
 - **Runs side by side** – different clocks and rates aligned, every shared signal ranked by how much it differs; a
   folder of runs measured file by file into one table, with the built-in measures or your own Python. With several
   recordings in a plot each keeps its colour and each signal its line style; files of one flight are joined into one
