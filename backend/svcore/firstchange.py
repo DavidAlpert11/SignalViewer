@@ -101,8 +101,11 @@ def first_change(t, y, a: float, b: float, base: Tuple[float, float], k: float =
                 usual = icpt + slope * (ts - tm)        # the yardstick stays the baseline's own spread:
                                                         # a smooth curve is not "noise-free" and changing
         if noise <= 0:
+            # a perfectly flat baseline: any change counts, and how far it went is said in the signal's own written
+            # steps - one step is k + 1 times the noise, as a new state's (a floor of span * 1e-3 made it 1e14 x)
+            step = written_step(y, level)
             span = float(np.nanmax(np.abs(ys - level))) if len(ys) else 0.0
-            noise = max(span * 1e-3, 1e-12)
+            noise = step / (k + 1) if step > 0 else max(span * 1e-3, 1e-12)
         dev = (ys - usual) / noise
     over = np.abs(dev) > k
     out["status"] = "same"
@@ -122,6 +125,18 @@ def first_change(t, y, a: float, b: float, base: Tuple[float, float], k: float =
     out.update(status="changed", t=float(ts[i]), rel=float(ts[i] - a), up=bool(dev[i] > 0),
                level=level, noise=noise, stay=stay)
     return out
+
+
+def written_step(y: np.ndarray, level: float) -> float:
+    """The smallest step between a signal's written values near `level` (svcore/divergence.py `resolution`, the step
+    of the decade it lies in); a signal of a few levels: the smallest gap between them. 0 for a signal of one value."""
+    from svcore.divergence import _res_at, resolution        # divergence imports this module
+    f = y[np.isfinite(y)]
+    r = resolution(f)
+    if len(r[0]):
+        return float(_res_at(r, np.array([abs(level)]))[0])
+    v = np.unique(f)
+    return float(np.diff(v).min()) if len(v) > 1 else 0.0
 
 
 SPARK_N = 120          # points of each signal's picture: the row's spark and the cluster's plot

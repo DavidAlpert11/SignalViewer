@@ -1,5 +1,6 @@
 """Investigation step 4: what changed first around a moment, and the lag between two signals."""
 import numpy as np
+import pytest
 
 from app.store import Store
 from svcore.firstchange import first_change, lag
@@ -29,6 +30,24 @@ def test_noise_alone_is_not_a_change_and_states_count_new_values():
     m = first_change(T, mode, 10, 11, (9, 9.75), discrete=True)
     assert m["status"] == "changed" and abs(m["t"] - 10.5) < 0.02
     assert first_change(T[:1], mode[:1], 10, 11, (9, 9.75))["status"] == "nodata"
+
+
+def test_a_change_after_a_flat_baseline_is_said_in_written_steps():
+    """A perfectly flat baseline (noise 0): any change still counts, and its strength is a real number - the change
+    in the signal's written steps x (k + 1), as a new state's - not 1e14 x a floor of 1e-12; a noisy baseline's
+    answer is the one it always was."""
+    tt = np.arange(0, 20, 0.01)
+    ramp = np.round(np.where(tt >= 10.3, 2.0 + 0.5 * (tt - 10.3), 2.0) + 0.01 * np.sin(tt) * (tt > 12), 3)   # written to 0.001
+    r = first_change(tt, ramp, 10, 11, (9, 9.75))
+    assert r["status"] == "changed" and abs(r["t"] - 10.31) < 0.02
+    big = float(np.max(np.abs(ramp[(tt >= 9.75) & (tt <= 11)] - 2.0)))
+    assert r["noise"] == pytest.approx(0.001 / 5) and r["strength"] == pytest.approx(big / 0.001 * 5, rel=1e-6)
+    two = np.where(tt >= 10.5, 1.0, 0.0)              # two levels: one step of 1 is k + 1 x the noise
+    r2 = first_change(tt, two, 10, 11, (9, 9.75))
+    assert r2["status"] == "changed" and r2["strength"] == pytest.approx(5.0)
+    noisy = first_change(T, _step(10.2), 10, 11, (9, 9.75))      # not flat: unchanged by the floor
+    assert noisy["status"] == "changed" and noisy["strength"] < 1e3
+    assert first_change(tt, np.full(len(tt), 3.0), 10, 11, (9, 9.75))["strength"] == 0.0
 
 
 def test_lag_finds_the_delay_and_says_when_it_is_weak_or_ambiguous():
