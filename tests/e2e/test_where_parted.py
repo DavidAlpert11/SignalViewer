@@ -260,3 +260,16 @@ def test_the_example_and_its_guided_line(pg):
     pg.click(".demo-guide .demo-next")
     pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 1}", timeout=30000)
     assert S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots[1].signals[0].sig").startswith("derived/")
+
+
+def test_the_opened_card_offers_where_they_parted(pg):
+    """The sceptical pass: two runs with the same signals get no Join question, and a first opening has no 'since last'
+    message - the card after opening named only Compare. It now asks 'where did they part?' beside it."""
+    open_files(pg, *FILES, clear=False)
+    link = pg.locator(".start-next .start-next2")
+    link.wait_for()
+    assert link.inner_text() == "where did they part?"
+    link.click()
+    pg.wait_for_selector(".pv-section")
+    _answered(pg)
+    assert _names(pg) == ORDER

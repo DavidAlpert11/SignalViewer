@@ -218,6 +218,7 @@ export const he: typeof en = {
   emptyPlotStart: "לחצו על סיגנלים ברשימה כדי לשרטט אותם – או התחילו מתצוגה שמתאימה לקבצים האלה:",
   nextCompare: "הבא: להשוות את {n} הקבצים",
   nextCompareLink: "השוואה",
+  nextPartedLink: "איפה הן נפרדו?",
   nextFindings: "הבא: ביומן יש {n} ממצאים שכדאי לראות",
   nextFindingsOne: "הבא: ביומן יש ממצא שכדאי לראות",
   nextFindingsLink: "חלון היומן",

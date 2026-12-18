@@ -35,8 +35,8 @@ def test_two_files_name_the_next_step_compare(pg):
     open_files(pg, "run_a.csv", "run_b.csv")
     nxt = pg.locator(".start-card .start-next[data-reason='compare']")
     nxt.wait_for()
-    assert "compare the 2 files" in nxt.inner_text()
-    nxt.locator(".linklike").click()
+    assert "compare the 2 files" in nxt.inner_text() and "where did they part?" in nxt.inner_text()
+    nxt.locator(".linklike").first.click()
     pg.wait_for_function("window.__sv.state().panel === 'compare'")
 
 

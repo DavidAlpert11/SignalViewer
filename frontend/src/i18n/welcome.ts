@@ -221,6 +221,7 @@ export const en = {
   // W4: the start card's next step (one sentence, a link to the panel)
   nextCompare: "Next: compare the {n} files",
   nextCompareLink: "Compare",
+  nextPartedLink: "where did they part?",
   nextFindings: "Next: the log has {n} findings worth a look",
   nextFindingsOne: "Next: the log has a finding worth a look",
   nextFindingsLink: "Log panel",
