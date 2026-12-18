@@ -313,3 +313,17 @@ def test_a_long_first_question_is_said_before_it_starts(pg):
     pg.click(".pv-long-all")
     _answered(pg)
     assert pg.locator(".pv-long").count() == 0 and _names(pg) == ORDER
+
+
+def test_two_recordings_sharing_few_names_are_told_first(pg):
+    """Finding 22 (decided): a pump and a vehicle (one name in common) are still compared, but the answer says first
+    that they may not be runs of one system."""
+    shutil.copy(os.path.join(PAIR, "..", "nav_fault", "ref.csv"), os.path.join(pg.env["data"], "ref.csv"))
+    open_files(pg, FILES[0], "ref.csv")
+    pg.evaluate("window.__sv.setState({ panel: 'investigate', panelChosen: true, cursor: { ...window.__sv.state().cursor, on: false, dual: false, t1: null, t2: null } })")
+    pg.click(".investigate .inv-wc[data-mode='parted']")
+    pg.wait_for_selector(".pv-section")
+    _answered(pg)
+    few = pg.locator(".pv-few")
+    assert few.count() == 1 and "share only 1 signal name (A has 9, B has 31)" in few.inner_text()
+    assert few.evaluate("(el) => !!(el.compareDocumentPosition(document.querySelector('.pv-look')) & Node.DOCUMENT_POSITION_FOLLOWING)")

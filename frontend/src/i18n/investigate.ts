@@ -584,6 +584,8 @@ export const en = {
   stShowBrief: "Show the brief account ({n} lines)",
   stLeft: "… {n} more partings after the cascade (the ranking below has them all)",
   stLineHint: "Put cursor 1 here and plot these signals of A and B",
+  pvFewShared: "These two share only {n} signal names ({ta} has {a}, {tb} has {b}): are they runs of one system? Only those {n} are compared below.",
+  pvFewSharedOne: "These two share only 1 signal name ({ta} has {a}, {tb} has {b}): are they runs of one system? Only that one is compared below.",
   stSame: "The runs are the same: no signal parted between {from} and {to} s.",
   stNoneNew: "Nothing parted anew between {from} and {to} s - {n} signals were already different at its start (listed below).",
   stNoneNewOne: "Nothing parted anew between {from} and {to} s - 1 signal was already different at its start (listed below).",

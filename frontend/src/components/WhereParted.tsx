@@ -285,6 +285,9 @@ export default function WhereParted() {
             {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: fmtNum(res.shift, lang, 4) }) : ""}</p>
           {/* IV9, the order for a reader who wants the answer in ten seconds: where to look first (the headline), what
               was changed (the inputs - usually a line), then what happened, in order */}
+          {/* finding 22: two recordings that share few names - probably not runs of one system; said first, still analysed */}
+          {res.fewShared && <p className="card warn pv-few" data-common={res.fewShared.common}>{t(res.fewShared.common === 1 ? "pvFewSharedOne" : "pvFewShared",
+            { n: res.fewShared.common, a: res.fewShared.a, b: res.fewShared.b, ta: tags.A, tb: tags.B })}</p>}
           <LookFirst t={t} lang={lang} res={res} order={order} ref_={ref} tags={tags} action={allShift ? lineUp : null} />
           <Inputs t={t} lang={lang} res={res} ref_={ref} tags={tags} settings={s} set={set} action={allShift ? null : lineUp} />
           {(res.story?.length ?? 0) > 0 && <StoryBlock t={t} lang={lang} res={res} ref_={ref} tags={tags} hot={hot} setHot={setHot}

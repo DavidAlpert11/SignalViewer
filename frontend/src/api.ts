@@ -1123,6 +1123,8 @@ export interface DivergenceResult {
   heatScale: { log: boolean; lo: number; hi: number; cap: number };
   chain: { nodes: string[]; edges: { a: string; b: string; lag: number | null; r: number }[] } | null;
   onlyA: string[]; onlyB: string[];
+  /** finding 22: the two share few signal names (under half of the smaller side's, the Join question's test) */
+  fewShared?: { common: number; a: number; b: number };
   /** the constants that differ between the runs, every common name's (whatever `signals` asked) - absent on an older
    *  server: read `skipped` (constantDiffers) instead (parted.ts inputsOf) */
   inputs?: { name: string; a: unknown; b: unknown }[];

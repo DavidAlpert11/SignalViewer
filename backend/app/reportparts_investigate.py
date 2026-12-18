@@ -153,6 +153,10 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
     shift = S_["pa_shift"].format(s=fmt(-res["shift"])) if abs(float(res.get("shift") or 0.0)) > 1e-12 else ""
     where = S_["pa_rng"][rng["kind"]].format(e=tsec(rng.get("event")))
     p.say(S_["pa_intro"].format(a=na, b=nb, how=how, shift=shift, rng=where, t0=tsec(rng["t0"]), t1=tsec(rng["t1"])))
+    few = res.get("fewShared")
+    if few:                                       # finding 22: probably not runs of one system - said first
+        p.say("**%s**" % S_["pa_few1" if few["common"] == 1 else "pa_few"].format(n=few["common"], a=few["a"], b=few["b"],
+                                                                                  ta=w0.L("A"), tb=w0.L("B")))
     p.say("*%s*" % S_["pa_caveat"])
     # what the reader asks first: what was changed between the runs
     if res["inputs"]:

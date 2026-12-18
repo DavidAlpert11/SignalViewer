@@ -170,6 +170,13 @@ def _names(src: Source, rids: List[str]) -> Dict[str, str]:
     return out
 
 
+def few_shared(na: int, nb: int, both: int) -> bool:
+    """Two recordings that share few signal names are probably not runs of one system (the owner's decision, finding
+    22): under half of the smaller side's names in common - the Join question's own test of "runs of one system"
+    (frontend recGroups.ts looksLikeRuns: shared >= 0.5 of the smaller set). The analysis still runs; the answer says it."""
+    return both < 0.5 * min(na, nb)
+
+
 def _span(src: Source, rids: List[str]) -> Tuple[float, float]:
     """Where a recording starts and ends as shown (its time offset applied)."""
     got = [s for s in (src.span(r) for r in rids) if s is not None]
@@ -339,7 +346,9 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
            "range": {"kind": req.range, "t0": r0, "t1": r1, "event": req.event,
                      "eventA": req.event + shift if req.event is not None else None},
            "cols": cols, "settings": {"k": k, "floor": floor, "persist": persist}, **res,
-           "onlyA": [n for n in a_names if n not in b_names], "onlyB": [n for n in b_names if n not in a_names]}
+           "onlyA": [n for n in a_names if n not in b_names], "onlyB": [n for n in b_names if n not in a_names],
+           **({"fewShared": {"common": len(both), "a": len(a_names), "b": len(b_names)}}
+              if few_shared(len(a_names), len(b_names), len(both)) else {})}
     if ask:
         blob = pickle.dumps(out)
         CACHE.put(ask, (blob, cols), "parted", nbytes=len(blob))

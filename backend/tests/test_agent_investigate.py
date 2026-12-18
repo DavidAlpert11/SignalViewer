@@ -218,3 +218,18 @@ def test_changed_outside_the_file_says_where_the_file_is(capsys):
     usual level' (exit 3)."""
     rc, _, err = _run(capsys, "changed", B, "--from", "50", "--to", "60")
     assert rc == 1 and "50 .. 60 s is outside pump_kt055.csv, which runs from 0 to 39.98 s" in err
+
+
+def test_parted_two_recordings_sharing_few_names_say_so_first(capsys):
+    """Finding 22 (decided): the pump against a vehicle (1 name of 9 and 31 in common) is still analysed, but the
+    answer says first that they may not be runs of one system - the Join question's test (half the smaller side)."""
+    nav = os.path.join(EX, "..", "nav_fault", "ref.csv")
+    rc, out, _ = _run(capsys, "parted", A, nav)
+    assert rc == 0
+    lines = out.splitlines()
+    i = next(k for k, ln in enumerate(lines) if "share only 1 signal name (A has 9, B has 31)" in ln)
+    assert i < next(k for k, ln in enumerate(lines) if ln.startswith("What differs in the inputs"))
+    rc, doc = _json(capsys, "parted", A, nav)
+    assert doc["investigation"]["fewShared"] == {"common": 1, "a": 9, "b": 31}
+    rc, out, _ = _run(capsys, "parted", A, B)
+    assert "share only" not in out

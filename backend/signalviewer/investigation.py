@@ -259,6 +259,9 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     rng = {"whole": "the whole overlap", "span": "the span", "event": "up to the event"}.get(r["kind"], r["kind"])
     out = [f"Where {inv['a']['name']} (A) and {inv['b']['name']} (B) parted - {how}{shift}; {rng}: "
            f"{r['t0']:.6g} .. {r['t1']:.6g} s (B's time)", CAVEAT, ""]
+    few = inv.get("fewShared")
+    if few:                                       # finding 22: probably not runs of one system - said first
+        out[2:2] = [S["en"]["pa_few1" if few["common"] == 1 else "pa_few"].format(n=few["common"], a=few["a"], b=few["b"], ta="A", tb="B")]
     differs = inv["inputs"]
     out.append("What differs in the inputs (of every signal both have):")
     if differs:

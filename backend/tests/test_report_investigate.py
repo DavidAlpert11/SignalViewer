@@ -505,3 +505,13 @@ def test_the_shifts_sentences_agree_in_number():
     assert "זהה ב-B" in shift_sentence(part, "he") and "מאוחר ב-" in shift_row(part, "he")
     some = {**base, "signals": ["x", "z"], "explains": "some", "partedWith": 1, "partedWithout": 4, "first": {"name": "y", "t": 2}}
     assert "1 of 4 signals still parts" in shift_sentence(some) and "סיגנל אחד מתוך" in shift_sentence(some, "he")
+
+
+def test_the_part_says_first_when_the_two_share_few_names():
+    from svcore.investigate_runs import few_shared
+    assert few_shared(9, 31, 1) and few_shared(10, 10, 4) and not few_shared(10, 10, 5) and not few_shared(9, 9, 9)
+    s = Store()
+    a, b = s.open_file(A).id, s.open_file(NA).id
+    for lang, said in (("en", "These two share only 1 signal name"), ("he", "רק שם סיגנל אחד משותף")):
+        md = _parted(s, a, b, lang=lang)
+        assert said in md and md.index(said) < md.index("|")
