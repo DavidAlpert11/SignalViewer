@@ -222,10 +222,10 @@ def _at(e: Dict[str, Any], rng: Optional[Tuple[float, float]] = None) -> str:
     return story_at(e, "en", rng)
 
 
-def story_line(e: Dict[str, Any], ref: str) -> str:
+def story_line(e: Dict[str, Any], ref: str, rng: Optional[Tuple[float, float]] = None) -> str:
     """One event as a plain sentence: the report part's English (app/reportparts_investigate.py story_sentence - one
     wording per language for the report and the command line)."""
-    return story_sentence(e, ref, "en")
+    return story_sentence(e, ref, "en", rng=rng)
 
 
 def story_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
@@ -246,7 +246,7 @@ def story_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
         out.append("  " + S["en"]["st"]["shift_all_note"])
     when = [_at(e, _span(inv)) for e in shown]
     w = max([16] + [len(x) for x in when])                 # a time window ("between 2.92 and 4.4 s") widens the column
-    out += [f"  {x:>{w}}  {story_line(e, ref)}" for x, e in zip(when, shown)]
+    out += [f"  {x:>{w}}  {story_line(e, ref, _span(inv))}" for x, e in zip(when, shown)]
     if inv.get("storyLeft"):
         out.append(f"  ... {inv['storyLeft']} more partings after the cascade (the ranking below has them all)")
     return out + [""]

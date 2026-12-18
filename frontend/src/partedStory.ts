@@ -45,7 +45,11 @@ const iso = (v: string) => `\u2066${v}\u2069`;
 /** The words of one line, and how its time is said. */
 export class Story {
   private tr: Tr; private lang: Lang; private ref: "A" | "B";
-  constructor(tr: Tr, lang: Lang, ref: "A" | "B") { this.tr = tr; this.lang = lang; this.ref = ref; }
+  /** the range asked (`from` .. `to`): every window said lies in it (a shift's first parting started before it) */
+  private span: [number, number];
+  constructor(tr: Tr, lang: Lang, ref: "A" | "B", span: [number, number] = [-Infinity, Infinity]) {
+    this.tr = tr; this.lang = lang; this.ref = ref; this.span = span;
+  }
   private n = (v: unknown, d = 4) => iso(typeof v === "number" ? fmtNum(v, this.lang, d) : String(v ?? "–"));
   /** a moment (U1) */
   private s = (v: unknown) => iso(typeof v === "number" ? fmtSec(v, this.lang) : String(v ?? "–"));
@@ -203,7 +207,7 @@ export class Story {
     if (e.explains === "all") text += this.tr("stShiftAll");
     else if (e.explains === "some" && first)
       text += this.tr(Number(e.partedWith) === 1 ? "stShiftSomeOne" : "stShiftSome", { k: this.n(e.partedWith, 6), m: this.n(Math.min(Number(e.partedWithout), checked ?? Infinity), 6),
-        name: bare(first.name), at: this.when(first.t, first.tUncertainty) });
+        name: bare(first.name), at: this.when(first.t, first.tUncertainty, ...this.span) });
     if (checked && (e.explains === "all" || e.explains === "some")) text += this.tr("stShiftChecked", { n: this.n(checked, 6) });
     const d = e.drift as { start: number; end: number; t0: number; t1: number } | undefined;
     if (d) text += this.tr("stShiftDrift", { a: iso(shiftNumber(d.start, 0)), b: iso(shiftNumber(d.end, 0)),

@@ -264,3 +264,12 @@ describe("copies until a moment, and differences of single samples (the report's
     expect(shortNote(tr, "en", {})).toBe("");
   });
 });
+
+describe("N-M2: a shift's first parting is said within the range asked", () => {
+  it("never before the range's start", () => {
+    const st = new Story(fill(en as Record<string, string>), "en", "A", [12.345, 200]);
+    const e = { t: 12.345, kind: "shift", later: 12.36, uncertainty: 0, signals: ["a", "b"], explains: "some", partedWith: 2,
+      partedWithout: 9, first: { name: "ins.lat", t: 12.36, tUncertainty: 6.78 }, groups: [{ signals: ["a", "b"], shifted: true }] } as unknown as PartedEvent;
+    expect(plain(st.line(e))).toContain("between 12.35 and 19.14 s");
+  });
+});

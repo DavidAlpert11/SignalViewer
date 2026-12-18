@@ -635,3 +635,14 @@ def test_signals_that_cannot_be_judged_are_never_said_the_same():
     jump = {"t": 2, "kind": "jump", "signals": ["x"], "run": "B", "from": -0.0013, "to": 0.0473, "refMaxStep": 1e-4}
     from app.reportparts_investigate import story_sentence
     assert "\u2066\u2068-0.0013\u2069 → \u20680.0473\u2069\u2069" in story_sentence(jump, "A", "he")   # N-M8: reads a → b
+
+
+def test_a_shifts_first_parting_is_said_within_the_range():
+    """N-M2: lined up by a proposed shift, the first that still parts was said "between 5.582 and 19.14 s" in a range
+    that starts at 12.345 s - every window said lies in the range asked."""
+    from app.reportparts_investigate import story_sentence
+    e = {"t": 12.345, "kind": "shift", "later": 12.36, "uncertainty": 0.0, "signals": ["a", "b"], "explains": "some",
+         "partedWith": 2, "partedWithout": 9, "first": {"name": "ins.lat", "t": 12.36, "tUncertainty": 6.78},
+         "groups": [{"signals": ["a", "b"], "shifted": True}]}
+    said = story_sentence(e, "A", rng=(12.345, 200.0))
+    assert "between 12.35 and 19.14 s" in said and "5.58" not in said

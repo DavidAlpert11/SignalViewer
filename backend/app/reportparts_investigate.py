@@ -247,7 +247,7 @@ def story(p: Part, res: Dict, how: str, tags: Tags = None, S2: Optional[Dict[str
           S_["pa_story"].format(ref=said_ref, n=len(shown), m=len(st), hint=p.hint("story") if len(shown) < len(st) else ""))
     if (res.get("timeShift") or {}).get("explains") == "all":       # IV10: nothing below is a finding of its own
         p.say("*%s*" % S_["st"]["shift_all_note"])
-    p.say(table(S_["pa_story_head"], [["%d" % (k + 1), story_at(e, lang, span), story_sentence(e, ref, lang, tags)] for k, e in enumerate(shown)]))
+    p.say(table(S_["pa_story_head"], [["%d" % (k + 1), story_at(e, lang, span), story_sentence(e, ref, lang, tags, span)] for k, e in enumerate(shown)]))
     if res.get("storyLeft"):
         p.say("*%s*" % S_["pa_story_left"].format(n=res["storyLeft"]))
     return [(k + 1, float(e["t"])) for k, e in enumerate(shown)]
@@ -728,7 +728,7 @@ class _Words:
         return self.W["kinds"].get(k) or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(k)).lower()
 
 
-def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> str:
+def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None, rng: Range = None) -> str:
     """One event of the account (svcore/divergence_story.py) as a plain sentence in the report's language - the one
     wording of the report part and of `signalviewer-cli parted` (English). A kind added later is said by its name."""
     w = _Words(lang, tags)
@@ -740,7 +740,7 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> st
     t4 = lambda v: i(sec(v))                                           # noqa: E731
     n4s = lambda *vs: [i(x) for x in nums(vs)]                         # noqa: E731
     if k == "shift":
-        return shift_sentence(e, lang, tags)
+        return shift_sentence(e, lang, tags, rng)          # its moments within the range asked (N-M2)
     if k == "parted":
         if len(sig) == 1:
             text = W["parted"].format(sig=w.said(e, sig), first=W["first"] if e.get("first") else "",

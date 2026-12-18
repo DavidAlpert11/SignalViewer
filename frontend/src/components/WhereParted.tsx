@@ -326,7 +326,7 @@ export default function WhereParted() {
  *  sentence; nothing parted: the runs are the same. */
 function LookFirst({ t, lang, res, order, ref_, tags, action }: { t: T; lang: Lang; res: DivergenceResult; order: PartedSignal[]; ref_: "A" | "B";
   tags: Tags; action: ReactNode }) {
-  const lines = new Story(t, lang, ref_).lookFirst(res.lookFirst, res.range.t0, res.range.t1, res.story ?? []).map((x) => relabel(x, tags));
+  const lines = new Story(t, lang, ref_, [res.range.t0, res.range.t1]).lookFirst(res.lookFirst, res.range.t0, res.range.t1, res.story ?? []).map((x) => relabel(x, tags));
   const same = !order.length && !(res.story?.length);
   const already = res.already?.length ?? 0;
   // signals that share no common variation (two byte streams) cannot be judged: never "the runs are the same"
@@ -362,7 +362,7 @@ function StoryBlock({ t, lang, res, ref_, tags, hot, setHot, onLine }: { t: T; l
   const story = res.story ?? [];
   const brief = story.filter((e) => e.brief);
   const shown = all || !brief.length ? story : brief;
-  const st = new Story(t, lang, ref_);
+  const st = new Story(t, lang, ref_, [res.range.t0, res.range.t1]);
   return (
     <div className="pv-story" data-lines={shown.length} data-all={all ? "1" : "0"}>
       <h4 className="eyebrow">{t("stHappened")}</h4>
