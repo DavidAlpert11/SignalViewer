@@ -113,3 +113,13 @@ def test_a_state_logged_when_it_changes_is_not_a_counter():
     assert fc.uninformative(msg, np.arange(10.0), 0, 300) is None
     tick = np.arange(0, 10, 0.1) + np.random.default_rng(0).normal(0, 0.002, 100)    # a stream with jitter
     assert fc.uninformative(np.sort(tick), np.arange(100.0), 0, 10) == "counter"
+
+
+def test_time_itself_is_a_clock_or_a_count_of_samples_only():
+    """T3-W4: what two runs cannot meaningfully differ in - a clock, a count of samples; not a heartbeat, not a ramp with
+    a constant step (a mass burning at a steady rate), not a counter of events."""
+    t = np.arange(0, 10, 0.1)
+    assert fc.time_itself(t, 1.7e9 + t, 0, 10) and fc.time_itself(t, np.arange(len(t)) + 100.0, 0, 10)
+    assert not fc.time_itself(t, 500 - 0.013 * np.arange(len(t)), 0, 10)
+    assert not fc.time_itself(t, (np.floor(t * 2) % 2), 0, 10)
+    assert fc.uninformative(t, 500 - 0.013 * np.arange(len(t)), 0, 10) == "counter"     # What changed: as before

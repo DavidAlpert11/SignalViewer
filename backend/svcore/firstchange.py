@@ -155,6 +155,36 @@ def _few_values(y: np.ndarray, k: int) -> bool:
     return not len(y)
 
 
+def _ticks(tt: np.ndarray, yy: np.ndarray, d: np.ndarray, whole: bool = False) -> bool:
+    """Monotonic with a constant step at a steady pace (a sequence number) or moving with time itself (a clock).
+    whole: only time itself - a clock, or a count of samples (a whole step each sample)."""
+    if not (np.all(d > 0) or np.all(d < 0)):
+        return False
+    rel = float(np.std(d) / abs(np.mean(d)))
+    dt = np.diff(tt)
+    # a constant step in value - or a value that moves with time itself (a clock: step / dt fixed)
+    rate = d / np.where(dt > 0, dt, np.nan)
+    mr = float(np.nanmean(rate)) if np.isfinite(rate).any() else 0.0
+    rrel = float(np.nanstd(rate) / abs(mr)) if mr else np.inf
+    # a sequence number: the same step every sample; a clock: it moves with time itself, at one
+    # second (or ms, µs, ns) per second - an accumulator (used energy) moves at its own rate and
+    # can change its slope, so it stays in
+    clock = rrel < 0.02 and any(abs(abs(mr) / u - 1) < 0.02 for u in (1.0, 1e3, 1e6, 1e9))
+    # a sequence number ticks with its stream: many samples at a steady pace - a state logged only when it
+    # changes (a flight mode, an event, messages numbered by their texts) climbs by one at irregular times
+    steady = len(dt) >= 8 and np.all(dt > 0) and float(np.std(dt) / np.mean(dt)) < 0.25
+    count = rel < 1e-3 and steady and (not whole or bool(np.all(d == np.round(d))))
+    return bool(count or clock)
+
+
+def time_itself(t: np.ndarray, y: np.ndarray, lo: float, hi: float) -> bool:
+    """T3-W4: what two runs cannot differ in meaningfully - a clock or a count of samples (the lining up accounts for
+    time); a heartbeat, a ramp with a constant step, a counter of events are compared like any signal."""
+    m = (t >= lo) & (t <= hi) & np.isfinite(y)
+    yy, tt = y[m], t[m]
+    return len(yy) >= 3 and _ticks(tt, yy, np.diff(yy), whole=True)
+
+
 def uninformative(t: np.ndarray, y: np.ndarray, lo: float, hi: float) -> Optional[str]:
     """Q133: a signal that cannot tell anything about the event, in [lo, hi]: "constant"; "counter"
     (monotonic with a constant step at a steady pace - a time stamp, a sequence number; never a state that switches
@@ -167,22 +197,8 @@ def uninformative(t: np.ndarray, y: np.ndarray, lo: float, hi: float) -> Optiona
     if np.ptp(yy) == 0:
         return "constant"
     d = np.diff(yy)
-    if (np.all(d > 0) or np.all(d < 0)):
-        rel = float(np.std(d) / abs(np.mean(d)))
-        dt = np.diff(tt)
-        # a constant step in value - or a value that moves with time itself (a clock: step / dt fixed)
-        rate = d / np.where(dt > 0, dt, np.nan)
-        mr = float(np.nanmean(rate)) if np.isfinite(rate).any() else 0.0
-        rrel = float(np.nanstd(rate) / abs(mr)) if mr else np.inf
-        # a sequence number: the same step every sample; a clock: it moves with time itself, at one
-        # second (or ms, µs, ns) per second - an accumulator (used energy) moves at its own rate and
-        # can change its slope, so it stays in
-        clock = rrel < 0.02 and any(abs(abs(mr) / u - 1) < 0.02 for u in (1.0, 1e3, 1e6, 1e9))
-        # a sequence number ticks with its stream: many samples at a steady pace - a state logged only when it
-        # changes (a flight mode, an event, messages numbered by their texts) climbs by one at irregular times
-        steady = len(dt) >= 8 and np.all(dt > 0) and float(np.std(dt) / np.mean(dt)) < 0.25
-        if (rel < 1e-3 and steady) or clock:
-            return "counter"
+    if _ticks(tt, yy, d):
+        return "counter"
     if _few_values(yy, 3):
         sw = tt[1:][d != 0]
         if len(sw) >= 6:
