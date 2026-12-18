@@ -170,7 +170,7 @@ def test_comparison_lines_wear_their_object(pg):
     box = dlg.locator(".cmpobj-grid").bounding_box(); outer = dlg.bounding_box()
     assert box["x"] - outer["x"] >= 10 and (outer["x"] + outer["width"]) - (box["x"] + box["width"]) >= 10   # not on the dialog's edges
     dlg.locator(".cmpobj-make").click()
-    dlg.locator(".cmpobj-stats").wait_for()
+    dlg.locator(".cmpobj-stats").wait_for(timeout=60000)   # the comparison is computed first (slow under load)
     assert dlg.locator(".cmpobj-stats .unit").first.inner_text() == "[m]"
     assert dlg.locator(".cmpobj-stats td.obj").filter(has_text=re_any()).count() < dlg.locator(".cmpobj-stats tbody tr").count()   # a name once per block
     lines = S(pg, "s.ws.tabs.slice(1).flatMap((t) => t.plots.flatMap((p) => p.signals.map((x) => [x.label || '', x.color])))")

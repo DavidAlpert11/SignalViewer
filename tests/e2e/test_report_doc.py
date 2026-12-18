@@ -30,9 +30,9 @@ def write(pg, text):
     pg.wait_for_function("t => (window.__sv.state().ws.report?.doc?.text || '') === t", arg=text, timeout=10000)   # committed after the pause
 
 
-def preview_has(pg, *parts):
+def preview_has(pg, *parts, timeout=30000):
     try:
-        pg.wait_for_function("ps => ps.every(p => (window.__sv.state().reportPreviewHtml || '').includes(p))", arg=list(parts), timeout=30000)
+        pg.wait_for_function("ps => ps.every(p => (window.__sv.state().reportPreviewHtml || '').includes(p))", arg=list(parts), timeout=timeout)
     except Exception:
         import re
         h = S(pg, "s.reportPreviewHtml") or ""

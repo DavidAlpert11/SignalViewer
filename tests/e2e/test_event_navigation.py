@@ -18,7 +18,7 @@ def test_step_through_events_and_one_list(pg):
     pg.wait_for_selector(".findings-dock")
     pg.evaluate("document.activeElement && document.activeElement.blur()")
     pg.keyboard.press("]")
-    pg.wait_for_selector(".status .ev-at", timeout=10000)
+    pg.wait_for_selector(".status .ev-at", timeout=30000)   # the events are collected from the server first (slow under load)
     first = _t1(pg)
     label = pg.locator(".status .ev-at").inner_text()
     assert label.startswith("◆ 1/")

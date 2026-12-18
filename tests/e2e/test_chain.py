@@ -158,7 +158,8 @@ def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_r
     order = ["[[chain mixer | of %s]]" % first, "[[chain mission | of %s]]" % first, "[[chain table | of %s]]" % first,
              "[[chain scenarios", "[[chain fidelity", "[[chain identify"]
     assert [text.index(x) for x in order] == sorted(text.index(x) for x in order), text[:600]
-    preview_has(pg, "points to inspect", "believes it inspected", "is taken as the model", "What to check in the model", "Factor on the model", "How the stages were checked", "The structure and the path in 3D")
+    preview_has(pg, "points to inspect", "believes it inspected", "is taken as the model", "What to check in the model", "Factor on the model", "How the stages were checked", "The structure and the path in 3D",
+                timeout=90000)   # End to end's first preview takes ~40 s with its marked events (GN10); under load more
     assert len(S(pg, "s.ws.places")) == 38
     # the structure extruded on the 3D map End to end made (its tab chosen once End to end has finished opening tabs)
     pg.evaluate("window.__sv.setState(s => ({ panel: 'data', ws: { ...s.ws, activeTab: s.ws.tabs.filter(t => t.name.includes('6-DOF')).pop().id } }))")
