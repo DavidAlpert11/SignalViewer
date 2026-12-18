@@ -10,7 +10,9 @@ a signal's parting time by its range rather than by when it parted). At each sam
 
     threshold = max(k x sqrt(noise_A^2 + noise_B^2), 1.5 x resolution at that size, floor x range)
 
-noise: each run's own (`_noise`, from its higher differences: a smooth noise-free signal reads ~0); resolution: the step
+noise: that of A - B itself (`d_noise`: its higher differences, `_noise` - a smooth noise-free difference reads ~0; noise
+the two runs share cancels there and is none; independent, it reads sqrt(noise_A^2 + noise_B^2) all the same, each
+run's own, so one rule covers both); resolution: the step
 the values are written / stored with at that magnitude (`resolution`: decimal digits of a CSV - fixed decimals or
 significant digits -, float32 / float64 precision, none for a signal of a few levels); floor: the user's own "ignore differences smaller than this share of the range" (0 by default: a
 solver's numeric chatter); range: the larger of the two runs' ranges over the whole overlap (an angle: at most one
@@ -18,7 +20,8 @@ turn). All read on the whole overlap, so a signal's threshold is the same whatev
 which part set it (`thresholdFrom`).
 
 Two regimes, chosen per signal from the data (`threshold`): noise-free (a simulation: both runs' noise at the level of
-their rounding) - |A - B| is compared sample by sample, partings are exact; measured (anything else) - the noise is
+their rounding; or A - B's own noise at the level of the two runs' rounding - two runs that carry the same noise) -
+|A - B| is compared sample by sample, partings are exact; measured (anything else) - the noise is
 read from A - B itself about its running median (so low-passed sensor noise and an ADC's steps count as noise, which
 each run's own white noise misses), the running median of A - B (its level) is compared with the threshold, and a
 short raw excursion above SPIKE x it parts too (the spike rule: no event is smoothed away), and so does a scatter of
@@ -298,12 +301,14 @@ def local_noise(d: np.ndarray, level: np.ndarray, w: int, usual: float) -> np.nd
     return np.repeat(sc, np.diff(edges))
 
 
-def reversals(y: np.ndarray) -> float:
+def reversals(y: np.ndarray, tiny: float = 0.0) -> float:
     """The share of a signal's changes that turn back (up then down, or down then up), counting only samples where it
-    changes. A simulation, written to any number of digits, turns back only at its own peaks and troughs (a few per
+    changes by more than `tiny`. A simulation, written to any number of digits, turns back only at its own peaks and troughs (a few per
     period, however finely sampled); noise - even below an ADC's step, which shows as chatter between two codes - turns
-    back about every other change. Read on `_stretches` (changes only: a stretch it rests in adds nothing)."""
-    sg = np.concatenate([np.sign(dy[dy != 0]) for p in _stretches(y[np.isfinite(y)]) for dy in [np.diff(p)]])
+    back about every other change. Read on `_stretches` (changes only: a stretch it rests in adds nothing). `tiny`: for
+    a difference of two written runs, what their rounding alone moves it by (a run's own values change only when they
+    do)."""
+    sg = np.concatenate([np.sign(dy[np.abs(dy) > tiny]) for p in _stretches(y[np.isfinite(y)]) for dy in [np.diff(p)]])
     return float(np.mean(sg[1:] != sg[:-1])) if len(sg) > REVERSAL_CHANGES else 0.0   # a few steps: nothing to tell
 
 
@@ -401,9 +406,11 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
                 median size, or the larger of NOISE_FREE_EPS float eps and NOISE_FREE_REL of their scale) and their changes seldom turn back
                 (`reversals`: an ADC's noise below its step reads 0 by the differences, not by this): a simulation. Any difference beyond the written
                 digits is real: threshold = max(k x white noise, 1.5 x the resolution at each sample's size), compared
-                sample by sample.
+                sample by sample. Or, by the same test on A - B itself (`d_noise`, its rounding the two runs' combined,
+                its reversals beyond what that rounding moves it by): two noisy runs whose noise is shared - A - B is
+                clean and is judged as exactly as it allows.
     measured  - otherwise. The noise is read from d itself (`measured_noise` about its running median, the window from
-                the overlap and the noise's correlation time), never below the white noise - the usual noise; at each
+                the overlap and the noise's correlation time), never below d's white noise (`d_noise`) - the usual noise; at each
                 sample the LOCAL noise (`local_noise`, never below the usual). The running median of d (`level`) is
                 compared with threshold = max(k x the local noise, 1.5 x the resolution), and a raw excursion with
                 SPIKE x it.
@@ -443,18 +450,90 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
                 and reversals(y) <= NOISE_FREE_REVERSALS)
     out: Dict = {"range": rng}
     if clean(ya, na, resa) and (twin or clean(yb, nb, resb)):
+        # both runs noise-free: no noise to share; A - B carries their rounding alone, which `res` covers
         out.update(regime="noiseFree", noise=white)
+        out["res"] = res
+        return out
+    # The noise that counts is that of A - B itself (`d_noise`): the runs' white noise reaches it only as far as it is
+    # their own (independent: all of it, sqrt(nA^2 + nB^2); shared - a seeded noise model, one recorded input, one
+    # recording processed twice: none of it, A - B is clean).
+    wd, e = (0.0, d) if twin else d_noise(ya, yb, va, vb, d, na, nb)
+    f = m[m > 0]
+    typ = float(np.median(f)) if len(f) else 0.0
+    ra, rb = (float(_res_at(r, np.array([typ]))[0]) for r in (resa, resb))
+    # A - B as a run of its own: noise-free when its noise is its two runs' rounding (each run's, combined) and it seldom
+    # turns back beyond what that rounding moves it by - compared sample by sample, as a simulation pair
+    if twin or (wd <= max(NOISE_FREE_RES * float(np.hypot(ra, rb)), max(NOISE_FREE_REL, NOISE_FREE_EPS * max(resa[2], resb[2])) * max(rng, typ))
+                and reversals(e, ra + rb) <= NOISE_FREE_REVERSALS):
+        out.update(regime="noiseFree", noise=wd)
     else:
         n = len(d)
         w0 = int(min(max(9, n // LEVEL_WINDOWS), max(9, n // 4)))
-        tau = _corr_time(d - running_median(d, w0))
+        tau = _corr_time(e - running_median(e, w0))
         w = int(min(max(w0, CORR_TIMES * tau), max(9, n // 4)))
         level = running_median(d, w)
-        usual = max(measured_noise(d, level, w), white)
-        out.update(regime="measured", noise=usual, level=level, window=w, local=local_noise(d, level, w, usual),
+        lev_e = level if e is d else running_median(e, w)       # the noise is read on d less a gain on shared noise
+        usual = max(measured_noise(e, lev_e, w), wd)
+        out.update(regime="measured", noise=usual, level=level, window=w, local=local_noise(e, lev_e, w, usual),
                    spread=spread(d, va, vb, w, tau))
     out["res"] = res
     return out
+
+
+def d_noise(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d: np.ndarray, na: float,
+            nb: float) -> Tuple[float, np.ndarray]:
+    """The noise of A - B, read from A - B itself - not from each run's own noise, which gives sqrt(nA^2 + nB^2) only
+    when the two runs' noises are independent. (its white noise, the series its noise is read on.)
+    Independent: d's own white noise (`_noise` of d) reads that same value (the k-th differences of two independent
+    noises add their variances), so nothing is lost and nothing changes. Shared (a simulation with a seeded noise model
+    and one parameter changed, a model driven by one recorded noisy input, one recording processed twice): what cancels
+    in d is no noise of d. And what is left of a shared variation in d - B carrying A's noise x 1.01 - is a difference in
+    how the runs answer it, not noise: when one run's fast variation is the other's times a gain, beyond what any
+    independent noise of the two could give (`_gain_on_shared`), it is taken out first, and the noise is read on the rest.
+    On two grids (d on the union of both runs' samples) each run is a straight line between its own samples wherever the
+    other has one: d's differences no longer read noise, and a noise two grids carry cannot cancel in d anyway - there
+    the runs' own sqrt(nA^2 + nB^2), as before."""
+    if not len(ya) == len(yb) == len(d):                       # the union of two grids is longer than each
+        return float(np.hypot(na, nb)), d
+    nd = _noise(d)
+    gain = _gain_on_shared(va, vb, d, na, nb, nd)
+    if gain is not None:
+        rest = d - gain[0] * gain[1]
+        nr = _noise(rest)
+        if nr <= 0.5 * nd:                                      # the gain explains most (3/4) of d's fast variance
+            return nr, rest
+    return nd, d
+
+
+def _gain_on_shared(va: np.ndarray, vb: np.ndarray, d: np.ndarray, na: float, nb: float,
+                    nd: float) -> Optional[Tuple[float, np.ndarray]]:
+    """A gain on a variation both runs carry: (lam, v) with d - lam x v the rest, or None. The runs' fast variations
+    (what `_noise` reads) as a = c + eA, b = g c + eB - a shared part c, a gain g, independent noises: their variances
+    and covariance fix every g in [C / Va, Vb / C]; the one that leaves the MOST independent noise is taken (g = 1
+    when it can: then d's whole fast variation is noise - the cautious reading). Only when B's variation holds A's times
+    more than A itself (C > Va), or A's holds B's (C > Vb), can no independent noise explain it: then A's is wholly
+    shared (d = (1 - g) A - eB: lam = 1 - g on A) or B's (d = eA + (1 / g - 1) B). The correlation of the two runs' fast
+    variations is read robustly (the scales of their standardised sum and difference: a model's smooth signal against a
+    measurement's noise reads ~0, whatever their sizes); a cheap test first - d's noise variance below |Va - Vb| (where
+    C > min(Va, Vb) puts it) by more than half the runs' (the estimates' chance is a few %) - so independent noise costs
+    nothing more. lam is fitted on the first differences (exact where the gain is exact)."""
+    va2, vb2, vd2 = na * na, nb * nb, nd * nd
+    if na <= 0 or nb <= 0 or vd2 >= abs(va2 - vb2) + 0.5 * (va2 + vb2):
+        return None
+    su, sv = _noise(va / na + vb / nb), _noise(va / na - vb / nb)
+    if su * su + sv * sv <= 0:
+        return None
+    rho = (su * su - sv * sv) / (su * su + sv * sv)
+    if rho * nb > na:                                          # C > Va: A's variation shared, B's = g x it (g > 1)
+        v = va
+    elif rho * na > nb:                                        # C > Vb: B's shared, A's = it / g
+        v = vb
+    else:
+        return None
+    ok = np.isfinite(d) & np.isfinite(v)
+    dd, dv_ = np.diff(d[ok]), np.diff(v[ok])
+    den = float(np.dot(dv_, dv_))
+    return (float(np.dot(dd, dv_)) / den, v) if den > 0 else None
 
 
 def threshold_at(base: Dict, k: float, floor: float) -> Dict:

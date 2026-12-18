@@ -25,8 +25,9 @@ Request (DivergenceRequest):
     persist         samples in a row above the threshold that count as parted (default 3; a measured pair: samples of
                     the smoothed difference)
     Each signal is judged in one of two regimes, chosen from its data (`regime`): "noiseFree" (a simulation: both runs'
-    noise at the level of their rounding) - |A - B| sample by sample against the threshold, partings exact; "measured" -
-    the noise read from A - B itself (correlated noise counts) - the threshold follows the LOCAL noise (the robust
+    noise at the level of their rounding - or the noise of A - B itself there: two runs that carry the same noise, a
+    seeded noise model with one parameter changed) - |A - B| sample by sample against the threshold, partings exact;
+    "measured" - the noise read from A - B itself (correlated noise counts; noise both runs share is none) - the threshold follows the LOCAL noise (the robust
     scatter of A - B about its level in neighbouring windows, never below the usual noise: noise that grows with the
     signal or in a phase is judged where it is) -, its running median (the level) against the threshold,
     a raw excursion above 2 x the threshold (a short event, the spike rule), and the scatter of A - B rising clearly

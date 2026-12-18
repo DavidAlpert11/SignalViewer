@@ -382,6 +382,94 @@ def test_constants_and_clocks_are_left_out_with_the_reason():
     assert not r["ranked"] and not r["same"]
 
 
+# ------------------------------------------------------------------ noise both runs share (the manager's probe)
+SHARED_N = 50000
+SHARED_T = np.arange(SHARED_N) * 0.01
+
+
+def _walk(seed):
+    """A noisy-looking signal, written with 6 decimals: a random walk of steps 0.01 (its own white noise reads ~0.005)."""
+    return np.round(np.cumsum(np.random.default_rng(seed).normal(0, 1, SHARED_N)) * 0.01, 6)
+
+
+def _one(a, b):
+    r = dv.divergence([("s", (SHARED_T, a), (SHARED_T, b))], 0, float(SHARED_T[-1]), cols=20)
+    return (r["ranked"] + r["same"])[0]
+
+
+@pytest.mark.parametrize("gain", [1.01, 1.001])
+def test_two_runs_with_the_same_noise_and_a_gain_part_at_their_first_samples(gain):
+    """B = A x gain, exactly, on a noisy-looking signal (a seeded noise model, one parameter changed) was *same*: the
+    threshold was 4 x sqrt(nA^2 + nB^2) = 0.030 as if the noises were independent, above all of A - B. The noise that
+    counts is A - B's: the shared noise cancels, and what is left of it (A x (1 - gain)) is the gain on it - a real
+    difference. B - A = (gain - 1) A, which passes 1.5 rounding steps as soon as |A| does 1.5e-6 / (gain - 1): at the
+    very first samples (A starts within a step or two of 0.01 from 0) - parts there, exactly, every seed."""
+    for seed in range(8):
+        a = _walk(seed)
+        b = np.round(gain * a, 6)
+        x = _one(a, b)
+        d = np.abs(a - b) > 1.5e-6 * (1 + 1e-6)
+        true = next(i for i in range(len(d)) if d[i:i + 3].all())
+        assert x["status"] == "parted" and x["regime"] == "noiseFree", (seed, x["status"], x["regime"])
+        assert x["t"] == pytest.approx(SHARED_T[true], abs=1e-9) and x["t"] <= 0.05 and x["tUncertainty"] == 0, seed
+        assert x["noise"] < 1e-6                                # the rounding of A - B, not the runs' 0.005
+
+
+def test_shared_noise_and_a_real_step_in_one_run_parts_at_the_step():
+    """The same noise in both runs (white about a sine; a random walk) and a step of 0.05 in B at 300 s: A - B is the
+    step and nothing else - it parts at its sample, with no uncertainty."""
+    base = np.sin(2 * np.pi * SHARED_T / 60)
+    for seed in range(8):
+        noisy = np.round(base + np.random.default_rng(100 + seed).normal(0, 0.05, SHARED_N), 6)
+        for a in (noisy, _walk(seed)):
+            x = _one(a, np.round(a + 0.05 * (SHARED_T >= 300), 6))
+            assert x["status"] == "parted" and x["t"] == pytest.approx(300.0, abs=1e-9) and x["tUncertainty"] == 0, seed
+
+
+def test_shared_noise_and_nothing_different_stays_the_same():
+    """B = A exactly, or A written again with fewer digits (4, 3): the same."""
+    base = np.sin(2 * np.pi * SHARED_T / 60)
+    for seed in range(8):
+        noisy = np.round(base + np.random.default_rng(100 + seed).normal(0, 0.05, SHARED_N), 6)
+        for a in (noisy, _walk(seed)):
+            for b in (a.copy(), np.round(a, 4), np.round(a, 3)):
+                assert _one(a, b)["status"] == "same", seed
+
+
+@pytest.mark.parametrize("shared, own", [(1.0, 0.1), (0.1, 1.0)])
+def test_partly_shared_noise_is_judged_by_the_part_that_is_not(shared, own):
+    """Each run = shared noise + its own independent noise (a tenth of it; and the reverse): nothing different is the
+    same over 8 seeds; a step of 6 x the independent part of A - B (sqrt 2 x a run's own) is found at it - with the old
+    threshold from the runs' whole noise it was under the noise when the shared part dominates."""
+    base = np.sin(2 * np.pi * SHARED_T / 60)
+    own_d = own * 0.05 * np.sqrt(2)
+    for seed in range(8):
+        rng = np.random.default_rng(200 + seed)
+        c = shared * rng.normal(0, 0.05, SHARED_N)
+        a, b = base + c + own * rng.normal(0, 0.05, SHARED_N), base + c + own * rng.normal(0, 0.05, SHARED_N)
+        assert _one(a, b)["status"] == "same", seed
+        x = _one(a + 6 * own_d * (SHARED_T >= 300), b)
+        assert x["status"] == "parted" and abs(x["t"] - 300.0) <= max(x["tUncertainty"], 0.01), seed
+
+
+def test_independent_noise_reads_the_same_from_a_minus_b():
+    """The rule is one: A - B's own white noise is sqrt(nA^2 + nB^2) when the runs' noises are independent (the k-th
+    differences of two independent noises add their variances) - within the estimate's chance of the old value."""
+    rng = np.random.default_rng(7)
+    t = np.arange(0, 60, 0.001)
+    base = np.sin(t / 3)
+    a, b = base + rng.normal(0, 0.01, len(t)), base + rng.normal(0, 0.03, len(t))
+    wd, _ = dv.d_noise(a, b, a, b, a - b, dv._noise(a), dv._noise(b))
+    assert wd == pytest.approx(float(np.hypot(dv._noise(a), dv._noise(b))), rel=0.02)
+    assert wd == pytest.approx(np.hypot(0.01, 0.03), rel=0.03)
+    # a measurement against its noise-free model on one grid: nothing is shared (their fast variations do not
+    # correlate), so the measurement's noise is all of A - B's - no gain is taken out, nothing parts
+    for seed in range(8):
+        noisy = base + np.random.default_rng(seed).normal(0, 0.01, len(t))
+        x = dv.divergence([("m", (t, noisy), (t, base))], 0, 60, cols=20)["same"][0]
+        assert x["regime"] == "measured" and x["noise"] == pytest.approx(0.01, rel=0.05), seed
+
+
 # ------------------------------------------------------------------ the example and the route
 def test_the_example_is_what_its_generator_writes(tmp_path):
     mp.main(str(tmp_path))
