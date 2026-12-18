@@ -41,6 +41,26 @@ runs with `--samples 2000000 --check 3`). Measured on a 2-CPU test machine:
 
 Opening several files at once (1.23): four 55 MB ArduPilot logs in 1.4 s instead of 2.1 s on two cores.
 
+## Investigation across files (round of 2026-12-18)
+
+The same command measures made signals of made signals and *Where they parted* (two runs, half the signals parting).
+Before: the round's code before its performance work; after: now - the same 2-CPU machine, shared with other work
+(load 4 - 7), so read the ratios:
+
+| Measurement | Target | Before | After |
+|---|---|---|---|
+| Made signal 14 deep (each of two below, steps naming others): its version | < 10 ms | 1.0 s | 0.1 ms |
+| ... a plot request of it | < 300 ms | 1.7 s | 40 ms |
+| Where they parted, 40 signals x 20,000 samples: first ask / a resize / the sensitivity | < 5 s / 0.5 s / 3 s | 2.7 / 2.6 / 2.7 s | 1.9 s / 80 ms / 1.2 s |
+| Where they parted, 120 signals x 50,000 samples: first ask / a resize / the sensitivity | < 15 s / 1.5 s / 5 s | 7.8 / 7.9 / 5.7 s | 4.8 s / 0.3 s / 1.8 s |
+| ... of which the story (what happened, in order) | < 2 s | 1.2 s | 0.6 s |
+
+Each pair of signals is read once and kept (in the memory cache, at most half its budget per question), so a resize
+or another sensitivity only judges it again; a request the screen gave up stops at its next signal. On the page, a
+made signal's recording is worked out once per list of open files: a full pass of colours, labels and hidden
+recordings over 20 plots x 30 lines with 100 made signals takes what it took before made signals had a recording
+(about 1 ms of colour rule per pass, was 3 ms without it).
+
 ## Many requests at once (1.30.0)
 
 A stress test - a 10-million-row Parquet table and a log open, 48 requests at a time (plots, cursor, statistics,

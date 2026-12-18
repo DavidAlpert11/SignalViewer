@@ -11,7 +11,9 @@ Each measurement that depends on a cold start runs in a fresh process.
 round changed - a plot request with and without a run time offset, 30 signals x N samples on a zoom
 step, a pan burst (each step waited for, and only the last one - what cancelling the older ones
 gives), the memory of a large ArduPilot log with changed signals against the memory cache's budget,
-and a live append on a wide CSV. Each row has a target; --json writes the numbers for CI (T3).
+and a live append on a wide CSV; and (IV perf, round of 2026-12-18) a made signal of made signals with steps, and
+Where they parted at two sizes - its first ask, a resize, the sensitivity, the story. Each row has a target; --json
+writes the numbers for CI (T3).
 """
 import argparse, json, os, shutil, subprocess, sys, tempfile, time
 
@@ -178,7 +180,86 @@ def synthetic(samples: int, cache: str) -> dict:
     out["live_wide_s"] = time.perf_counter() - t0
     out["live_wide_rows"] = c.get("/api/runs").json()[0]["samples"] - n0
     c.post("/api/stream/stop", json={})
+    for rid in list(store.order):
+        store.remove(rid)
+    investigation(out, c, store, med)
     return out
+
+
+def investigation(out: dict, c, store, med) -> None:
+    """IV perf (round of 2026-12-18): made signals of made signals with steps naming each other, and Where they
+    parted - its first ask, a resize (only the heat map's width), the sensitivity, and the story - at two sizes."""
+    import numpy as np
+    from svcore import divergence_story as ds
+    from svcore.memcache import CACHE
+    from svcore.models import Run, Signal
+    # 6. a lattice of made signals 14 deep, each of two of the level below, a step naming another on every other level
+    t = np.arange(20000) / 100.0
+    r = Run(file_path="chain", csv_display_name="chain", time=t)
+    for i in range(3):
+        r.signals[f"s{i}"] = Signal(name=f"s{i}", data=np.sin(t * (i + 1)), time=t)
+    r.compute_metadata()
+    lr = store.add_pushed("chain", r)[0]
+    names = [store.add_derived("affine", [f"{lr.id}/s{k}"], {"gain": 2.0, "bias": 0.0}, name=f"m{k}_0").name for k in range(3)]
+    for level in range(1, 14):
+        names = [store.add_derived("add", [f"derived/{names[k]}", f"derived/{names[(k + 1) % 3]}"], {}, name=f"m{k}_{level}").name
+                 for k in range(3)]
+        if level % 2:
+            store.set_transforms({f"derived/{names[0]}": {"expr": "x + {" + names[1] + "}"}})
+    deep = f"derived/{names[0]}"
+    out["made_version_s"] = med(lambda: store.version(deep))
+    body = {"signals": [deep], "x0": 50.0, "x1": 150.0, "points": 3200, "format": "bin"}
+    out["made_plot_s"] = med(lambda: c.post("/api/data", json=body), 5)
+    for name in list(store.derived):
+        store.remove_derived(name)
+    for rid in list(store.order):
+        store.remove(rid)
+
+    # 7. Where they parted: two runs, half the signals part (drifts, jumps, a limit; level signals switch earlier)
+    def pair(nsig: int, n: int):
+        tt = np.arange(n) / 100.0
+        ids = []
+        for which in ("A", "B"):
+            run = Run(file_path=which, csv_display_name=which, time=tt)
+            for i in range(nsig):
+                if i % 10 == 9:
+                    y = np.floor((tt + (0.03 * tt[-1] if which == "B" and i % 20 == 9 else 0.0)) / (tt[-1] / 5))
+                else:
+                    y = np.sin(tt * (1 + i / 37.0)) * (1 + i % 3) + 0.001 * np.cos(tt * 7.3 * (1 + i % 5))
+                    if which == "B" and i % 2 == 0:
+                        at = tt[-1] * (0.3 + 0.4 * i / nsig)
+                        y = (y + np.where(tt > at, 0.05 * (tt - at), 0.0) if i % 4 == 0 else
+                             y + np.where(tt > at, 3.0, 0.0) if i % 8 == 2 else np.where(tt > at, np.minimum(y, 0.2), y))
+                run.signals[f"s{i:04d} [{'m V A'.split()[i % 3]}]"] = Signal(name=f"s{i:04d} [{'m V A'.split()[i % 3]}]", data=y, time=tt)
+            run.compute_metadata()
+            ids.append(store.add_pushed(which, run)[0].id)
+        return ids
+    told = [0.0]
+    real_story = ds.story
+
+    def timed_story(*x, **kw):
+        t0 = time.perf_counter()
+        try:
+            return real_story(*x, **kw)
+        finally:
+            told[0] = time.perf_counter() - t0
+    ds.story = timed_story
+    try:
+        for size, (nsig, n) in (("small", (40, 20000)), ("large", (120, 50000))):
+            a, b = pair(nsig, n)
+            ask = {"runsA": [a], "runsB": [b], "cols": 600}
+            CACHE.clear()
+            t0 = time.perf_counter()
+            c.post("/api/divergence", json=ask)
+            out[f"parted_{size}_first_s"] = time.perf_counter() - t0
+            out[f"parted_{size}_story_s"] = told[0]
+            k = iter(range(10 ** 6))
+            out[f"parted_{size}_cols_s"] = med(lambda: c.post("/api/divergence", json={**ask, "cols": 601 + next(k)}), 3)
+            out[f"parted_{size}_floor_s"] = med(lambda: c.post("/api/divergence", json={**ask, "floor": 1e-4 * (1 + next(k))}), 3)
+            for rid in list(store.order):
+                store.remove(rid)
+    finally:
+        ds.story = real_story
 
 
 # P5: (key, label, target text, pass test) - the targets T3 checks in CI (with a tolerance there)
@@ -190,19 +271,36 @@ SYNTH_ROWS = [
     ("pan_all_s", "... every step waited for (before cancelling)", "—", None),
     ("cache_vs_limit", "Large .bin with 10 changed signals: memory cache / its budget", "≤ 1", lambda v: v <= 1),
     ("live_wide_s", "Live append, 300-column CSV: 1,000 rows readable", "< 1 s", lambda v: v < 1),
+    # IV perf (round of 2026-12-18): made signals 14 deep with steps; Where they parted at two sizes, half the signals parting
+    ("made_version_s", "Made signal 14 deep (each of two below, steps naming others): its version", "< 10 ms", lambda v: v < .01),
+    ("made_plot_s", "... a plot request of it", "< 300 ms", lambda v: v < .3),
+    ("parted_small_first_s", "Where they parted, 40 signals x 20,000 samples: first ask", "< 5 s", lambda v: v < 5),
+    ("parted_small_cols_s", "... a resize (only the heat map's width)", "< 500 ms", lambda v: v < .5),
+    ("parted_small_floor_s", "... the sensitivity changed", "< 3 s", lambda v: v < 3),
+    ("parted_large_first_s", "Where they parted, 120 signals x 50,000 samples: first ask", "< 15 s", lambda v: v < 15),
+    ("parted_large_story_s", "... of which the story", "< 2 s", lambda v: v < 2),
+    ("parted_large_cols_s", "... a resize", "< 1.5 s", lambda v: v < 1.5),
+    ("parted_large_floor_s", "... the sensitivity changed", "< 5 s", lambda v: v < 5),
+    ("parted_resize_share", "... a resize / the first ask", "≤ 0.2", lambda v: v <= .2),
 ]
 
 
 # T3: what a slower machine (CI) may stretch - times by the slack given, a ratio of two times by half of
 # it (both slow down), sizes not at all (they do not depend on the machine)
-TIMES, RATIOS = {"zoom30_s", "pan_last_s", "live_wide_s"}, {"offset_ratio"}
-LIMITS = {"offset_ratio": 2.0, "zoom30_s": 0.5, "zoom30_kb": 2048.0, "pan_last_s": 0.3, "cache_vs_limit": 1.0, "live_wide_s": 1.0}
+TIMES = {"zoom30_s", "pan_last_s", "live_wide_s", "made_version_s", "made_plot_s", "parted_small_first_s", "parted_small_cols_s",
+         "parted_small_floor_s", "parted_large_first_s", "parted_large_story_s", "parted_large_cols_s", "parted_large_floor_s"}
+RATIOS = {"offset_ratio", "parted_resize_share"}
+LIMITS = {"offset_ratio": 2.0, "zoom30_s": 0.5, "zoom30_kb": 2048.0, "pan_last_s": 0.3, "cache_vs_limit": 1.0, "live_wide_s": 1.0,
+          "made_version_s": 0.01, "made_plot_s": 0.3, "parted_small_first_s": 5.0, "parted_small_cols_s": 0.5,
+          "parted_small_floor_s": 3.0, "parted_large_first_s": 15.0, "parted_large_story_s": 2.0, "parted_large_cols_s": 1.5,
+          "parted_large_floor_s": 5.0, "parted_resize_share": 0.2}
 
 
 def derived(r: dict) -> dict:
     r = dict(r)
     r["offset_ratio"] = r["data_offset_s"] / max(r["data_no_offset_s"], 1e-6)
     r["cache_vs_limit"] = r["memcache_mb"] / max(r["memcache_limit_mb"], 1e-6)
+    r["parted_resize_share"] = r["parted_large_cols_s"] / max(r["parted_large_first_s"], 1e-6)
     return r
 
 
@@ -224,8 +322,10 @@ def synthetic_report(r: dict) -> str:
              "pan_last_s": f"{r['pan_last_s'] * 1000:.0f} ms", "pan_all_s": f"{r['pan_all_s'] * 1000:.0f} ms",
              "cache_vs_limit": f"{r['memcache_mb']:.0f} / {r['memcache_limit_mb']:.0f} MB (the log: {r['bin_mb']:.0f} MB on disk, "
                                f"+{r['bin_open_rss_mb']:.0f} MB open, +{r['bin_transforms_rss_mb']:.0f} MB with the changes)",
-             "live_wide_s": f"{r['live_wide_s'] * 1000:.0f} ms ({r['live_wide_rows']} rows)"}
-    lines = [f"# Benchmark — round of 2026-11-08 (synthetic, {r['samples']:,} samples per signal)", "",
+             "live_wide_s": f"{r['live_wide_s'] * 1000:.0f} ms ({r['live_wide_rows']} rows)",
+             "parted_resize_share": f"{r['parted_resize_share']:.2f}",
+             **{k: f"{r[k] * 1000:.1f} ms" if r[k] < 1 else f"{r[k]:.2f} s" for k in r if k.startswith(("made_", "parted_")) and k.endswith("_s")}}
+    lines = [f"# Benchmark — rounds of 2026-11-08 and 2026-12-18 (synthetic, {r['samples']:,} samples per signal)", "",
              f"{os.cpu_count()} CPU · Python {sys.version.split()[0]}", "",
              "| Measurement | Target | Result | |", "|---|---|---|---|"]
     for key, label, target, ok in SYNTH_ROWS:
