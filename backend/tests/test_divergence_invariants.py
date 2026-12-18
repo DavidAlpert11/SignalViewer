@@ -617,14 +617,15 @@ def test_a_hole_both_runs_have_is_not_told_as_one_runs():
     assert not res["lookFirst"].get("event") or res["lookFirst"]["event"]["kind"] != "nodata"
 
 
-@pytest.mark.xfail(strict=True, reason="T2-W6: two noisy runs that carried the same samples for a while (a copied "
-                   "channel) are read noise free: after 40 s of 120 B's own noise (the same size as A's, 0.01) 'parts' "
-                   "at 40.01 s, noise free, level - in 10 of 10 seeds; a copy 10 s on / 10 s off parts at 10.03 s.")
-def test_two_noisy_runs_that_agreed_for_a_while_are_not_noise_free():
+def test_two_noisy_runs_that_were_copies_for_a_while_part_where_they_stop_being_copies():
+    """T2-W6, decided (manager, as product manager): two noisy runs that carried the same samples for 40 s (a copied
+    channel, a duplicated log) and then each its own noise DO part at 40 s - true and useful - but said as that: the
+    item carries `copy` (judged as copies, they stop being copies here), not as a level change."""
     t = np.round(np.arange(0, 120, 0.01), 9)
     rng = np.random.default_rng(100)
     base_ = np.sin(t / 9) + 0.3 * np.sin(t / 1.7)
     a = base_ + rng.normal(0, 0.01, len(t))
     b = a.copy()
     b[t > 40] = base_[t > 40] + rng.normal(0, 0.01, int((t > 40).sum()))
-    assert not ask({"x": (t, a)}, {"x": (t, b)})["ranked"]
+    x = ask({"x": (t, a)}, {"x": (t, b)})["ranked"][0]
+    assert x["t"] == pytest.approx(40.01, abs=0.02) and x["copy"] is True

@@ -117,7 +117,8 @@ Answer:
              both have, `of` its four names; idA / idB null - no series of its own)
     ranked and same items may also carry: gaps [{run, t0, t1}] (holes in one run's samples - no data there, never
              compared; the story tells them as nodata, cause "gap"); same items: unrelated (true: a measured pair whose
-             runs share no common variation - the same only in level and spread)
+             runs share no common variation - the same only in level and spread); ranked / already items: copy (true:
+             the runs carried the very same samples while they moved and stop being copies at t - not a level change)
 """
 from typing import List, Optional
 

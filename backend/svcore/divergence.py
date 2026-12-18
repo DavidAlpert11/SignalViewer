@@ -663,7 +663,7 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
         # the runs carried the very same values for a good share of the time while they moved: A - B has no noise of
         # its own (a byte stream, an id, a copied channel - values that jump by their whole range at every sample, so
         # that their differences read as a noise as large as the signal), and where it differs it differs
-        out.update(regime="noiseFree", noise=nil)
+        out.update(regime="noiseFree", noise=nil, copy=True)
     else:
         n = len(d)
         w0 = int(min(max(9, n // LEVEL_WINDOWS), max(9, n // 4)))
@@ -1446,6 +1446,10 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         out.update(status="parted", t=float(u[i]), up=bool(sign > 0), stay=float(over[i:i_end].mean()), by=rule,
                    thresholdAt=float(thr_u[i]),
                    tUncertainty=unc)
+    if out["status"] in ("parted", "already") and th.get("copy"):
+        # judged as copies (`agree`): the runs carried the very same samples while they moved, and stop here - said as
+        # that (a log duplicated, then two recordings), not as a change of level
+        out["copy"] = True
     if out["status"] == "same" and th.get("unrelated"):
         out["unrelated"] = True               # what "the same" can mean here: their level and spread (a parting needs no such word)
     # the size of the difference: at the range's end, at its largest in the range, at the event
