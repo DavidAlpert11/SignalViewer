@@ -44,7 +44,7 @@ def test_filter_review_and_hardware(pg):
     pg.locator(".plot-head .btn", has_text="Filters").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].fftFilters === true")
     pg.wait_for_selector(".plot-canvas[data-notches='43.5,87']")
-    note = pg.locator(".fft-filters-note").inner_text()
+    note = pg.locator(".fft-filters-note:not(.frf-readout)").inner_text()   # the cursor readout shares the note's place (hidden here)
     assert "HNTCH: fixed, 43.5 Hz × 1, 2, 40 dB" in note and "low-pass 20 Hz" in note
     # off again: no lines
     pg.locator(".plot-head .btn", has_text="Filters").click()
