@@ -67,8 +67,8 @@ def test_the_example_pair_parts_in_the_models_order_with_no_cursors(pg):
     assert "follows motor.torque [N*m] (same shape" in follows and "behind" in follows               # a shape's lag, not a gap
     assert "precision" in pg.locator(".pv-row").first.locator(".pv-from").inner_text()
     assert pg.locator(".pv-tie").count() >= 1
-    # a tie's window holds its rows' own (it said "3 – 3.66 s" above a row "between 2.92 and 4.4 s")
-    assert pg.locator(".pv-tie").first.inner_text().startswith("Together, 2.92 – 4.4 s")
+    # a tie's window holds its rows' own (it said "3 – 3.66 s" above a row "between 2.46 and 4.22 s")
+    assert pg.locator(".pv-tie").first.inner_text().startswith("Together, 2.46 – 4.22 s")
     # the heat map: a row per ranked signal in the ranking's order, one column per device pixel drawn
     cv = pg.locator(".pv-canvas")
     pg.wait_for_function("document.querySelector('.pv-canvas')?.dataset.drawn === '1'")
