@@ -100,4 +100,19 @@ def build_doc_md(store, req: Dict, path: str, progress=None) -> str:
         else:
             out.append(MARK.sub(lambda mm: inline(items[int(mm.group(1))]) if int(mm.group(1)) < len(items) else "", line))
     md = re.sub(r"\]\(#h-", "](#", "\n".join(out))          # the page's anchors (h-<heading>) as Markdown viewers make them
+
+    def embedded(mm) -> str:
+        # a part's own picture (IV7a: [[parted]]'s heat map is written into its Markdown as a data URL): a file in the
+        # folder as every plot is - tens of kB of base64 in the text are unreadable for an agent, a wiki or a diff
+        try:
+            png = base64.b64decode(mm.group(1), validate=True)
+        except ValueError:
+            return mm.group(0)
+        n[0] += 1
+        os.makedirs(folder, exist_ok=True)
+        name = f"plot-{n[0]}.png"
+        with open(os.path.join(folder, name), "wb") as f:
+            f.write(png)
+        return f"]({stem}_files/{name}{mm.group(2)})"
+    md = re.sub(r"\]\(data:image/png;base64,([A-Za-z0-9+/=]+)((?:\s+\"[^\"]*\")?)\)", embedded, md)
     return re.sub(r"\n{3,}", "\n\n", md).strip() + "\n"
