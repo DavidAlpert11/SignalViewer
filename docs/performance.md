@@ -51,15 +51,43 @@ Before: the round's code before its performance work; after: now - the same 2-CP
 |---|---|---|---|
 | Made signal 14 deep (each of two below, steps naming others): its version | < 10 ms | 1.0 s | 0.1 ms |
 | ... a plot request of it | < 300 ms | 1.7 s | 40 ms |
-| Where they parted, 40 signals x 20,000 samples: first ask / a resize / the sensitivity | < 5 s / 0.5 s / 3 s | 2.7 / 2.6 / 2.7 s | 1.9 s / 80 ms / 1.2 s |
-| Where they parted, 120 signals x 50,000 samples: first ask / a resize / the sensitivity | < 15 s / 1.5 s / 5 s | 7.8 / 7.9 / 5.7 s | 4.8 s / 0.3 s / 1.8 s |
-| ... of which the story (what happened, in order) | < 2 s | 1.2 s | 0.6 s |
+| Where they parted, 40 signals x 20,000 samples: first ask / a resize / the sensitivity | < 3 s / 0.3 s / 2.5 s | 2.7 / 2.6 / 2.7 s | 1.6 s / 94 ms / 1.3 s |
+| Where they parted, 120 signals x 50,000 samples: first ask / a resize / the sensitivity | < 8 s / 1 s / 4 s | 7.8 / 7.9 / 5.7 s | 3.3 s / 0.4 s / 1.9 s |
+| ... of which the story (what happened, in order) | < 1.5 s | 1.2 s | 0.5 s |
+| Where they parted, 300 signals x 100,000 samples: first ask / the sensitivity / the reference | < 20 s / 8 s / 3 s | | 9.7 s / 3.6 s / 1.5 s |
 
 Each pair of signals is read once and kept (in the memory cache, at most half its budget per question), so a resize
 or another sensitivity only judges it again; a request the screen gave up stops at its next signal. On the page, a
 made signal's recording is worked out once per list of open files: a full pass of colours, labels and hidden
 recordings over 20 plots x 30 lines with 100 made signals takes what it took before made signals had a recording
 (about 1 ms of colour rule per pass, was 3 ms without it).
+
+### Where they parted on large recordings
+
+Two runs with a mix of signals - noise-free ones the same in both, noise-free ones that differ, measured ones with
+their own noise or a shared one, levels, a float32 one, drifting sensors - half of them really differing. Before: the
+round's code after its first performance work; after: now. The same 2-CPU machine, shared (load 1.3 - 5):
+
+| Two runs of | | Before | After |
+|---|---|---|---|
+| 300 signals x 100,000 samples | first ask | 25 s | 14 s |
+| | the sensitivity changed | 15 s | 4 s |
+| | the reference switched | 5.8 s | 1.2 s |
+| | pairs kept for a re-ask / their size | 132 of 300, 4 MB each | all, 2 - 17 kB each |
+| | the server's peak memory | 2.3 GB | 0.9 GB |
+| 60 signals x 1,000,000 samples | first ask | 28 s | 21 s |
+| | the sensitivity changed / the reference switched | 25 s / 22 s | 9.5 s / 3 s |
+| | the server's peak memory | 3.0 GB | 1.7 GB |
+| 300 signals x 1,000,000 samples | first ask | 137 s | 91 - 98 s |
+| | the sensitivity changed / the reference switched | 129 s / 121 s | 42 - 50 s / 14 s |
+| | the server's peak memory (the two files: 4.8 GB) | 9.2 GB | 7.9 GB |
+| 1,000 signals x 20,000 samples | the reference switched | 9.6 s | 1.1 s |
+
+Every answer is the same number for number (240 full answers compared, old against new). What a pair keeps between
+questions no longer grows with its length, so every pair of a large question stays in the memory cache; the
+reference only changes the story, which is all that is told again. When comparing every signal would take about
+30 s or more the first time (by the number of signals and samples), the screen says how long before it starts and
+offers the plots' signals first.
 
 ## Many requests at once (1.30.0)
 
