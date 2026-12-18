@@ -175,3 +175,30 @@ def test_where_parted_scales_with_the_signals(monkeypatch):
         monkeypatch.setattr(dv, "threshold_base", real)
         counts.append(calls[0])
     assert counts[1] <= 2.2 * counts[0], counts
+
+
+def test_the_story_looks_at_each_signals_levels_once(monkeypatch):
+    """IV perf: whether a signal is a level signal (`few_levels`) is asked once per signal in one story (the relations
+    asked again), and only a signal that may be one has all its samples sorted - a continuous one is told by a strided
+    look (half the story's time at 1000 signals)."""
+    from svcore import divergence_story as ds
+    from svcore.investigate_runs import PartedRequest, where_parted
+    st = Store()
+    a, b = _pair(st, 20, n=8000)
+    asked, sorted_all = [0], [0]
+    real_few, real_unique = ds.few_levels, np.unique
+
+    def few(*x):
+        asked[0] += 1
+        return real_few(*x)
+
+    def unique(v, *x, **kw):
+        if sys._getframe(1).f_code.co_name == "few_levels" and len(v) > 2 * ds.LEVELS_PEEK + 2:
+            sorted_all[0] += 1
+        return real_unique(v, *x, **kw)
+    monkeypatch.setattr(ds, "few_levels", few)
+    monkeypatch.setattr(ds.np, "unique", unique)
+    out = where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b], cols=100))
+    monkeypatch.setattr(ds.np, "unique", real_unique)
+    assert out["story"] and 0 < asked[0] <= 20
+    assert sorted_all[0] == 0                                  # every signal of _pair is continuous

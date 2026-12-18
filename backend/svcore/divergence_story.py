@@ -263,7 +263,7 @@ def _nodata(name: str, a: Series, b: Series, r0: float, r1: float, persist: int,
         m = _in(t, r0, r1)
         tt, yy = t[m], y[m]
         bad = ~np.isfinite(yy)
-        i = first_run(bad, 0, len(yy), persist)
+        i = first_run(bad, 0, len(yy), persist) if bad.any() else None     # IV perf: no gap, nothing to look for
         if i is not None and _at(to, yo, float(tt[i])) is not None:
             out.append({"t": float(tt[i]), "kind": "nodata", "signals": [name], "run": run, "cause": "nan"})
             continue
@@ -335,8 +335,17 @@ def few_levels(a: Series, b: Series) -> bool:
     """A level signal by its values: at most DISCRETE_LEVELS distinct values in both runs together (the resolution
     code's notion of levels: a gain scheduled in steps, a flag, a mode as a number)."""
     from svcore.divergence import DISCRETE_LEVELS
+    # IV perf: a strided look first - more distinct values in a part than levels allow means more in the whole (the
+    # same answer); a continuous signal is told by it without sorting all its samples (half the story's time at scale)
+    for y in (a[1], b[1]):
+        part = y[::max(1, len(y) // LEVELS_PEEK)]
+        if len(np.unique(part[np.isfinite(part)])) > DISCRETE_LEVELS:
+            return False
     v = np.concatenate([a[1][np.isfinite(a[1])], b[1][np.isfinite(b[1])]])
     return 1 < len(np.unique(v)) <= DISCRETE_LEVELS if len(v) else False
+
+
+LEVELS_PEEK = 1024      # samples few_levels looks at first
 
 
 def _runaway(name: str, a: Series, b: Series, x: Dict, r1: float) -> Optional[Dict]:
@@ -441,6 +450,12 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
     ranked = res["ranked"]
     by = {n: ((_f(a[0]), _f(a[1])), (_f(b[0]), _f(b[1]))) for n, a, b in pairs}
     parted = {x["name"]: x for x in ranked}
+    lv: Dict[str, bool] = {}
+
+    def few(name: str) -> bool:               # IV perf: few_levels once per signal (the relations ask again)
+        if name not in lv:
+            lv[name] = few_levels(*by[name])
+        return lv[name]
     events: List[Dict] = []
     period = max([1.0 / x["rate"] for key in ("ranked", "same", "already") for x in res[key] if x.get("rate")] or [0.0])
     for g in groups(list(by)).values():
@@ -457,7 +472,7 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
             continue
         sa, sb = by[name]
         s_ref, s_oth = (sa, sb) if ref == 0 else (sb, sa)
-        if not x.get("artefact") and (name in states or few_levels(sa, sb)):   # levels: values, never a range or a growth
+        if not x.get("artefact") and (name in states or few(name)):   # levels: values, never a range or a growth
             ev = _state(name, sa, sb, x, labels, ranked.index(x) + 1, persist)
             if ev is not None:
                 states.add(name)
@@ -483,7 +498,7 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
         late = "B" if early == "A" else "A"
         events.append({"t": ends[early], "kind": "ends", "signals": [], "run": early, "by": ends[late] - ends[early],
                        "end": ends[early], "otherEnd": ends[late]})
-    events += _relations(by, res, ref, r0, r1, k=k, floor=floor, persist=persist, levels=states)
+    events += _relations(by, res, ref, r0, r1, k=k, floor=floor, persist=persist, levels=states, few=few)
     compared = sum(len(res[k]) for k in ("ranked", "same", "already"))
     shared = [by[x["name"]][1] for x in res["same"] if x["name"] in by]
     cas = _cascade(ranked, compared, len(res["already"]), r0, r1, shared)
@@ -559,7 +574,7 @@ def _diff_series(x: Series, y: Series, name: str, r0: float, r1: float) -> Optio
 
 
 def _relations(by: Dict[str, Tuple[Series, Series]], res: Dict, ref: int, r0: float, r1: float, *, k: float,
-               floor: float, persist: int, levels: Set[str]) -> List[Dict]:
+               floor: float, persist: int, levels: Set[str], few: Callable[[str], bool]) -> List[Dict]:
     """A relation between two signals of one run that holds in the reference and breaks in the other - found from
     the data alone (an estimate and its truth, a command and its response, two redundant sensors, a filtered signal
     and its raw): same unit (or both none); in the reference the scatter of x - y is at most TRACK of the scatter of x
@@ -572,7 +587,7 @@ def _relations(by: Dict[str, Tuple[Series, Series]], res: Dict, ref: int, r0: fl
     compared = [x["name"] for key in ("ranked", "same") for x in res[key] if x["name"] in by and not x.get("pseudo")]
     units: Dict[str, List[str]] = {}
     for n in compared:
-        if n not in levels and not few_levels(*by[n]):
+        if n not in levels and not few(n):
             units.setdefault(_unit(n), []).append(n)
     cands = []
     for names in units.values():
@@ -680,12 +695,17 @@ def _scheduler(level: Tuple[Series, Series], cands: Dict[str, Tuple[Series, Seri
             return False
         return bool(((before < 0).all() and (after > 0).all()) or ((before > 0).all() and (after < 0).all()))
     fits = []
+    # IV perf: each candidate's values at every switch read in one call per run (the same numbers, one at a time
+    # they were most of the time a level signal's story took with hundreds of candidates)
+    xa = np.array([w for k in common for w in (ta[k][1] - per, ta[k][1])])
+    xb = np.array([w for k in common for w in (tb[k][1] - per, tb[k][1])])
     for name, (ca, cb) in cands.items():
         levels = []
-        for k in common:
+        va, vb = np.interp(xa, ca[0], ca[1]), np.interp(xb, cb[0], cb[1])
+        for j, k in enumerate(common):
             wa, wb = ta[k], tb[k]
-            ia = (float(np.interp(wa[1] - per, ca[0], ca[1])), float(np.interp(wa[1], ca[0], ca[1])))
-            ib = (float(np.interp(wb[1] - per, cb[0], cb[1])), float(np.interp(wb[1], cb[0], cb[1])))
+            ia = (float(va[2 * j]), float(va[2 * j + 1]))
+            ib = (float(vb[2 * j]), float(vb[2 * j + 1]))
             lo, hi = max(min(ia), min(ib)), min(max(ia), max(ib))
             at = 0.5 * (lo + hi)
             if not (np.isfinite(lo) and np.isfinite(hi)) or lo > hi or not (clean(ca, wa, at) and clean(cb, wb, at)):
