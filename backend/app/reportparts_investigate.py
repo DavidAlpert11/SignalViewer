@@ -153,8 +153,8 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
         p.say(table(S_["pa_inputs_head"], [[x["name"], fmt(x["a"]), fmt(x["b"])] for x in res["inputs"]]))
     else:
         p.say(S_["pa_inputs_none"])
-    if res.get("timeShift"):                     # IV10: a shift in time differs too - said, never applied
-        p.say("%s." % shift_sentence(res["timeShift"], p.lang))
+    if res.get("timeShift"):                     # IV10: a shift in time differs too - a row here; said in full above
+        p.say("%s." % shift_row(res["timeShift"], p.lang))
     only = [S_["pa_only"].format(side=side, n=len(res[k]), list=_list(res[k], 8)) for side, k in (("A", "onlyA"), ("B", "onlyB")) if res[k]]
     if only:
         p.say(" ".join(only))
@@ -164,6 +164,9 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
     shown = ranked[:top]
     if ranked:
         ties = _ties(res.get("groups") or [])
+        sh = res.get("timeShift") or {}
+        if sh.get("explains") == "all":           # IV10: these are the shift's, not findings of their own
+            p.say("*%s*" % S_["st"]["shift_before"].format(s=_iso(p.lang)(shift_number(sh["later"], sh["uncertainty"]))))
         m = len(ranked) + len(res["already"]) + len(res["same"])
         p.say(S_["pa_ranked"].format(n=len(ranked), m=m, tie=S_["pa_tie"] if any(x["name"] in ties for x in shown) else ""))
         notes = any(_note(x, S_) for x in shown)
@@ -213,6 +216,8 @@ def story(p: Part, res: Dict, how: str) -> List[Tuple[int, float]]:
     shown = st if how == "full" else [e for e in st if e.get("brief")]
     p.say(S_["pa_story_full"].format(ref=ref, m=len(st)) if how == "full" else
           S_["pa_story"].format(ref=ref, n=len(shown), m=len(st), hint=p.hint("story") if len(shown) < len(st) else ""))
+    if (res.get("timeShift") or {}).get("explains") == "all":       # IV10: nothing below is a finding of its own
+        p.say("*%s*" % S_["st"]["shift_all_note"])
     p.say(table(S_["pa_story_head"], [["%d" % (k + 1), story_at(e, lang), story_sentence(e, ref, lang)] for k, e in enumerate(shown)]))
     if res.get("storyLeft"):
         p.say("*%s*" % S_["pa_story_left"].format(n=res["storyLeft"]))
@@ -650,20 +655,39 @@ def story_sentence(e: Dict, ref: str, lang: str = "en") -> str:
     return W["unknown"].format(sig=w.names(sig), kind=w.kind(k))
 
 
-def shift_sentence(e: Dict, lang: str = "en") -> str:
-    """IV10: the runs differ by a shift in time (svcore/investigate_runs.py `time_shift`: the answer's timeShift, the
-    account's first line) - which run is later, by how much, and what lining them up that way would leave."""
+def shift_number(later: float, unc: float) -> str:
+    """IV10: a shift as a reader uses it: three significant digits, its uncertainty (one digit) only where it matters
+    at the precision shown - "0.37", "0.370 ± 0.006". The screen's rule too (frontend partedStory.ts shiftNumber)."""
+    v = abs(later)
+    dec = max(0, 2 - int(np.floor(np.log10(v)))) if v > 0 else 0
+    shown = ("%.*f" % (dec, v)).rstrip("0").rstrip(".") if dec else "%.0f" % v
+    places = len(shown.split(".")[1]) if "." in shown else 0
+    u = float("%.1g" % unc) if unc > 0 else 0.0
+    if u < 0.5 * 10 ** -places:
+        return shown
+    ud = max(0, -int(np.floor(np.log10(u))))
+    return "%.*f ± %.*f" % (ud, v, ud, u)
+
+
+def _shift_parts(e: Dict, lang: str):
+    """(words, which run is late, the earlier one, the shift as said, the signals in groups not shifted)."""
     w = _Words(lang)
-    W, i = w.W, w.i
     late, early = ("B", "A") if e["later"] >= 0 else ("A", "B")
-    s, u = i(_g(abs(e["later"]), ".3g")), i(_g(e["uncertainty"], ".2g"))
-    rest = [g for g in e.get("groups") or [] if not g.get("shifted")]
+    rest = [n for g in e.get("groups") or [] if not g.get("shifted") for n in g["signals"]]
+    return w, late, early, w.i(shift_number(e["later"], e["uncertainty"])), rest
+
+
+def shift_sentence(e: Dict, lang: str = "en") -> str:
+    """IV10: the runs differ by a shift in time (svcore/investigate_runs.py `time_shift`) in full - which run is later,
+    by how much, and what lining them up that way would leave: where to look first (it explains every parting) or the
+    account's first line (some still part)."""
+    w, late, early, s, rest = _shift_parts(e, lang)
+    W, i = w.W, w.i
     if rest:
-        others = [n for g in rest for n in g["signals"]]
-        text = W["shift_part"].format(sig=w.names(e["signals"]), late=late, early=early, s=s, u=u,
-                                      rest=W["shift_rest"].format(n=i(len(others))))
+        text = W["shift_part"].format(sig=w.names(e["signals"]), late=late, early=early, s=s,
+                                      rest=W["shift_rest"].format(n=i(len(rest))))
     else:
-        text = W["shift"].format(late=late, early=early, s=s, u=u, n=i(len(e["signals"])))
+        text = W["shift"].format(late=late, early=early, s=s, n=i(len(e["signals"])))
     checked = e.get("checked")
     if e.get("explains") == "all":
         text += W["shift_all"]
@@ -675,8 +699,20 @@ def shift_sentence(e: Dict, lang: str = "en") -> str:
         text += W["shift_checked"].format(n=i(checked))
     d = e.get("drift")
     if d:
-        text += W["shift_drift"].format(a=i(_g(abs(d["start"]), ".3g")), b=i(_g(abs(d["end"]), ".3g")),
+        text += W["shift_drift"].format(a=i(shift_number(d["start"], 0)), b=i(shift_number(d["end"], 0)),
                                         t0=i(_g(d["t0"], ".4g")), t1=i(_g(d["t1"], ".4g")))
+    return text
+
+
+def shift_row(e: Dict, lang: str = "en") -> str:
+    """IV10: the same fact as a row of *what differs between the runs* (beside the constants) - short."""
+    w, late, early, s, rest = _shift_parts(e, lang)
+    W, i = w.W, w.i
+    text = (W["shift_row_part"].format(sig=w.names(e["signals"]), s=s, late=late) if rest
+            else W["shift_row"].format(late=late, early=early, s=s))
+    d = e.get("drift")
+    if d:
+        text += W["shift_row_drift"].format(a=i(shift_number(d["start"], 0)), b=i(shift_number(d["end"], 0)))
     return text
 
 

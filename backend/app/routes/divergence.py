@@ -101,8 +101,10 @@ Answer:
              partedWith, explains and cameTogether are of those), groups [{later, uncertainty, signals, shifted}] (when the signals do
              not all agree: these are later by X, the others are not - a delay in part of the chain), drift {start,
              end, t0, t1, rate, signals} (the shift read at the start and the end of the overlap grows evenly - two
-             clocks at different rates; rate in s per s). Also the account's first line: {kind "shift", t (the range's
-             start), signals, later, uncertainty, explains, partedWith, partedWithout, first?, groups?, drift?}
+             clocks at different rates; rate in s per s). Said once: as lookFirst.shift when it explains every parting
+             (the account then holds only the partings of the lining up asked), else as the account's first line -
+             either {kind "shift", t (the range's start), signals, later, uncertainty, explains, partedWith,
+             partedWithout, first?, groups?, drift?}
     ranked items may also carry: artefact ("singular": an Euler angle's parting where its triple is singular),
              afterCascade (true), pseudo ("attitudeAngle": the angle between the two runs' attitudes from a quaternion
              both have, `of` its four names; idA / idB null - no series of its own)

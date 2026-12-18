@@ -4,7 +4,7 @@
    The settings are one plain object in the UI state `parted` (parted.ts: DivergenceSettings, and the last answer's
    summary) - local: choosing A and B never changes the links or the groups (owner, 2026-12-17). The heat map asks the
    backend for one column per device pixel it is drawn with (every sample counted there, the max per column). */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, isAborted, latest, type DivergenceRequest, type DivergenceResult, type PartedAlign, type PartedEvent, type PartedRange, type PartedSignal, type RunInfo } from "../api";
 import { activeTab, onTimeAxis, useApp } from "../store";
 import { dictionaries, fmtNum, translate, useT, type Lang, type TKey } from "../i18n";
@@ -17,7 +17,7 @@ import { heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy, nextCols, 
   type DivergenceSettings, type PartedScope, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
-import { lineSignals, Story } from "../partedStory";
+import { lineSignals, shiftNumber, Story } from "../partedStory";
 import TargetSelect from "./TargetSelect";
 import WcModes from "./WcModes";
 import { usePlace } from "../shell/PanelFrame";
@@ -151,6 +151,14 @@ export default function WhereParted() {
     set({ range: r, ...(r === "span" && span ? { t0: span.a, t1: span.b } : {}), ...ev });
   };
 
+  // IV10: the shift found, said once (where to look first when it explains every parting, else the account's line)
+  // with its one action
+  const ts = res?.timeShift;
+  const allShift = ts?.explains === "all";
+  const lineUp = shiftHelps(ts) ? (
+    <button className="btn outline sm pv-lineup" title={t("pvLineUpByHint")} onClick={() => set(lineUpBy(s, ts))}>
+      {t("pvLineUpBy", { s: `\u2066${shiftNumber(ts.later, 0)}\u2069` })}</button>) : null;
+
   return (
     <section className="wc-section pv-section" data-busy={busy ? "1" : "0"} data-n={res ? n : ""}>
       <div className="wc-head">
@@ -189,9 +197,11 @@ export default function WhereParted() {
               {s.align === "shift" && <option value="shift">{t("pvAlignShift")}</option>}
             </select></label>
           {s.align === "shift" && (
-            <label className="pv-field"><span>{t("pvShiftBy")}</span>
-              <input className="pv-shiftby" type="number" step="any" dir="ltr" value={s.shiftBy ?? ""}
-                onChange={(e) => set({ shiftBy: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>
+            // the field says it as the sentence does ("B later than A by 0.37"); shiftBy keeps its meaning (A's time =
+            // B's time + shiftBy): the sign turned here, both ways
+            <label className="pv-field"><span>{t("pvLaterBy")}</span>
+              <input className="pv-shiftby" type="number" step="any" dir="ltr" value={s.shiftBy === undefined ? "" : -s.shiftBy}
+                onChange={(e) => set({ shiftBy: e.target.value === "" ? undefined : -Number(e.target.value) })} /></label>
           )}
           {s.align === "state" && (
             <label className="pv-field"><span>{t("pvState")}</span>
@@ -250,8 +260,8 @@ export default function WhereParted() {
             {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: fmtNum(res.shift, lang, 4) }) : ""}</p>
           {/* IV9, the order for a reader who wants the answer in ten seconds: where to look first (the headline), what
               was changed (the inputs - usually a line), then what happened, in order */}
-          <LookFirst t={t} lang={lang} res={res} order={order} ref_={ref} />
-          <Inputs t={t} lang={lang} res={res} ref_={ref} settings={s} set={set} />
+          <LookFirst t={t} lang={lang} res={res} order={order} ref_={ref} action={allShift ? lineUp : null} />
+          <Inputs t={t} lang={lang} res={res} ref_={ref} settings={s} set={set} action={allShift ? null : lineUp} />
           {(res.story?.length ?? 0) > 0 && <StoryBlock t={t} lang={lang} res={res} ref_={ref} hot={hot} setHot={setHot}
             onLine={(e) => plotPartedLine(lineSignals(e), e.t, res)} />}
         </div>
@@ -262,7 +272,9 @@ export default function WhereParted() {
         <div className="pv-heatcol" ref={colRef} />
       </div>
       {res && !why && !err && (
-        <div className={`pv-answer${busy ? " stale" : ""}`}>
+        <div className={`pv-answer${busy ? " stale" : ""}${allShift && n > 0 ? " pv-before" : ""}`}>
+          {allShift && n > 0 && res.timeShift && <p className="hint pv-asrecorded">
+            {t("pvAsRecorded", { s: `\u2066${shiftNumber(res.timeShift.later, res.timeShift.uncertainty)}\u2069` })}</p>}
           {n > 0 && <Heat t={t} lang={lang} res={res} rows={order} onRow={onRow} cols={cols} sel={sel} hot={hot} setHot={setHot}
             onEvent={s.range === "event" ? (at) => set({ event: at }) : null} />}
           {n > 0 && <Ranking t={t} lang={lang} blocks={blocks} res={res} runs={runs} A={A} B={B} onRow={onRow} sel={sel} setSel={setSel} />}
@@ -282,7 +294,8 @@ export default function WhereParted() {
 /** IV9: *Where to look first* - the headline: the first parting and the first thing the other run did that the
  *  reference never did (the backend's lookFirst); an older answer with no account: the order of the partings in one
  *  sentence; nothing parted: the runs are the same. */
-function LookFirst({ t, lang, res, order, ref_ }: { t: T; lang: Lang; res: DivergenceResult; order: PartedSignal[]; ref_: "A" | "B" }) {
+function LookFirst({ t, lang, res, order, ref_, action }: { t: T; lang: Lang; res: DivergenceResult; order: PartedSignal[]; ref_: "A" | "B";
+  action: ReactNode }) {
   const lines = new Story(t, lang, ref_).lookFirst(res.lookFirst, res.range.t0, res.range.t1);
   const same = !order.length && !(res.story?.length);
   return (
@@ -290,7 +303,7 @@ function LookFirst({ t, lang, res, order, ref_ }: { t: T; lang: Lang; res: Diver
       {same ? <p className="card-title wc-sum pv-sum">{t("stSame", { from: fmtNum(res.range.t0, lang, 6), to: fmtNum(res.range.t1, lang, 6) })}</p>
         : lines.length ? <>
           <p className="eyebrow pv-look-title">{t("stLookTitle")}</p>
-          {lines.map((x, i) => <p key={i} className="card-title wc-sum pv-sum pv-look-line">{x}</p>)}
+          {lines.map((x, i) => <p key={i} className="card-title wc-sum pv-sum pv-look-line">{x}{i === 0 && action ? <>{" "}{action}</> : null}</p>)}
         </> : order.length > 0 && <p className="card-title wc-sum pv-sum">{summaryOf(t, lang, order)}</p>}
     </div>
   );
@@ -318,6 +331,7 @@ function StoryBlock({ t, lang, res, ref_, hot, setHot, onLine }: { t: T; lang: L
     <div className="pv-story" data-lines={shown.length} data-all={all ? "1" : "0"}>
       <h4 className="eyebrow">{t("stHappened")}</h4>
       <p className="hint pv-story-hint">{t("stHappenedHint", { ref: ref_ })}</p>
+      {res.timeShift?.explains === "all" && <p className="hint pv-shift-note">{t("pvShiftAllNote")}</p>}
       <ol className="pv-story-list">
         {shown.map((e) => {
           const i = story.indexOf(e);
@@ -345,8 +359,8 @@ function StoryBlock({ t, lang, res, ref_, hot, setHot, onLine }: { t: T; lang: L
 
 /** What differs between the runs before any signal is looked at, above the ranking: IV10's shift in time (said, with
  *  *Line up by ...* - never applied by itself), the constants that differ, then the signals only one run has. */
-function Inputs({ t, lang, res, ref_, settings, set }: { t: T; lang: Lang; res: DivergenceResult; ref_: "A" | "B";
-  settings: DivergenceSettings; set: (p: Partial<DivergenceSettings>) => void }) {
+function Inputs({ t, lang, res, ref_, settings, set, action }: { t: T; lang: Lang; res: DivergenceResult; ref_: "A" | "B";
+  settings: DivergenceSettings; set: (p: Partial<DivergenceSettings>) => void; action: ReactNode }) {
   const [open, setOpen] = useState(false);
   const inputs = inputsOf(res);
   const val = (v: unknown) => (typeof v === "number" ? fmtNum(v, lang, 6) : v === null || v === undefined ? "–" : String(v));
@@ -355,11 +369,10 @@ function Inputs({ t, lang, res, ref_, settings, set }: { t: T; lang: Lang; res: 
     <div className="pv-inputs">
       <h4 className="eyebrow">{t("pvInputs")}</h4>
       {ts && (
+        // IV10: the fact as a row, like the constants - said in full once: where to look first, or the account's line
         <p className="pv-shift" data-explains={ts.explains}>
-          {new Story(t, lang, ref_).shift({ t: res.range.t0, kind: "shift", ...ts })}
-          {shiftHelps(ts) && <>{" "}
-            <button className="btn outline sm pv-lineup" title={t("pvLineUpByHint")} onClick={() => set(lineUpBy(settings, ts))}>
-              {t("pvLineUpBy", { s: fmtNum(Number(Math.abs(ts.later).toPrecision(3)), lang, 6) })}</button></>}
+          {new Story(t, lang, ref_).shiftRow({ t: res.range.t0, kind: "shift", ...ts })}
+          {action && <>{" "}{action}</>}
         </p>
       )}
       {settings.align === "shift" && settings.alignBefore && (

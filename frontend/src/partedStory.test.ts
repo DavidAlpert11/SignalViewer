@@ -3,7 +3,7 @@ import type { PartedEvent } from "./api";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
 import type { TKey } from "./i18n";
-import { lineSignals, Story } from "./partedStory";
+import { lineSignals, shiftNumber, Story } from "./partedStory";
 
 /* IV9: the sentences of the account - every kind the backend tells (svcore/divergence_story.py), in both languages, with
    the same facts as the CLI's English (signalviewer/investigation.py); a kind added later said by its name. */
@@ -71,11 +71,26 @@ describe("every kind as a sentence", () => {
     expect(say(12)).toBe("B ends here, 2.94 s before A");
   });
   it("IV10: a shift in time - the same words as the report and the CLI (shift_sentence)", () => {
-    expect(say(13)).toBe("B is A, 0.37 s later (± 0.00058 s; 3 signals agree): lined up that way nothing parts");
-    expect(say(14)).toBe("speed, pos: the same in A as in B, 0.37 s later (± 0.002 s); the other 2 signals not shifted: lined up that way 3 of 4 "
+    expect(say(13)).toBe("B is A, 0.37 s later (3 signals agree): lined up that way nothing parts");
+    expect(say(14)).toBe("speed, pos: the same in A as in B, 0.37 s later; the other 2 signals not shifted: lined up that way 3 of 4 "
       + "signals still part - the first then is x (40.01 s); it grows from 0.1 s to 0.6 s through the run (3 s to 57 s): clocks at different rates?");
     expect(plain(st.lookFirst({ parted: EV[0], event: null, shift: EV[13] })[0])).toBe(say(13));
     expect(plain(st.line({ ...EV[13], partedWithout: 40, checked: 16 }))).toMatch(/nothing parts \(judged again: the first 16 that parted\)$/);
+  });
+  it("IV10: the shift as a reader uses it, and as a row of what differs (the report's shift_number / shift_row)", () => {
+    expect(shiftNumber(0.369656, 0.000577)).toBe("0.37");
+    expect(shiftNumber(-0.37, 0.004)).toBe("0.37");
+    expect(shiftNumber(0.369656, 0.006)).toBe("0.370 ± 0.006");
+    expect(shiftNumber(0.0399, 0.00004)).toBe("0.0399");
+    expect(shiftNumber(0.0399, 0.0006)).toBe("0.0399 ± 0.0006");
+    expect(shiftNumber(12.34, 0.3)).toBe("12.3 ± 0.3");
+    expect(shiftNumber(123.4, 0.3)).toBe("123");
+    expect(shiftNumber(0.1, 0)).toBe("0.1");
+    const e = { t: 0, kind: "shift", signals: ["a", "b"], later: -0.25, uncertainty: 0.001 } as PartedEvent;
+    expect(plain(st.shiftRow(e as never))).toBe("Time: A 0.25 s later than B");
+    expect(plain(st.shiftRow({ ...e, groups: [{ signals: ["c"], shifted: false }] } as never))).toBe("Time: a, b 0.25 s later in A");
+    const he_ = new Story(fill(he as Record<string, string>), "he", "A");
+    expect(plain(he_.shiftRow(e as never))).toBe("זמן: A מאוחרת ב-0.25 שנ׳ מ-B");
   });
   it("the reference turns the wording", () => {
     const b = new Story(fill(en as Record<string, string>), "en", "B");

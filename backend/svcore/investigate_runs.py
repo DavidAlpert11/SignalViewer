@@ -325,9 +325,13 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
         line = {"t": float(r0), "kind": "shift", "signals": ts["signals"], "brief": True,
                 **{key: ts[key] for key in ("later", "uncertainty", "explains", "partedWith", "partedWithout", "first",
                                             "groups", "drift") if key in ts}}
-        told["story"] = [line] + list(told.get("story") or [])
+        # said once: where to look first when it explains every parting (the account below it is then the shift's,
+        # not a finding - the screen, the report and the CLI say so in one line); else the account's first line, which
+        # the partings after it need
         if ts["explains"] == "all":
             told["lookFirst"] = {**(told.get("lookFirst") or {}), "shift": line}
+        else:
+            told["story"] = [line] + list(told.get("story") or [])
     out = {"runsA": req.runsA, "runsB": req.runsB, "align": req.align, **lined, "reference": req.reference,
            **({"timeShift": ts} if ts else {}),
            **told, "inputs": inputs(src, both, a_names, b_names, shift, kinds),

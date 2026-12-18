@@ -70,8 +70,8 @@ def test_the_probe_is_wholly_a_shift_and_lined_up_by_it_nothing_parts():
     assert s["explains"] == "all" and s["partedWith"] == 0 and s["partedWithout"] == 3
     assert abs(s["later"] - 0.37) <= max(s["uncertainty"], 1e-3) and s["shift"] == pytest.approx(-s["later"])
     assert sorted(s["signals"]) == ["cmd", "pos", "speed"] and "groups" not in s and "drift" not in s
-    # said first: the account's first line, and where to look first
-    assert r["story"][0]["kind"] == "shift" and r["story"][0]["brief"] and r["lookFirst"]["shift"]["kind"] == "shift"
+    # said once, first: where to look first - not again as the account's line (the account is the shift's partings)
+    assert r["lookFirst"]["shift"]["kind"] == "shift" and all(e["kind"] != "shift" for e in r["story"])
     lined = _parted(a, b, align="shift", shiftBy=s["shift"])
     assert lined["ranked"] == [] and lined["shift"] == s["shift"] and "timeShift" not in lined
     assert {x["name"] for x in lined["same"]} == {"cmd", "speed", "pos"}
@@ -284,7 +284,7 @@ def test_the_command_line_and_the_report_say_it_in_one_wording(tmp_path, capsys)
     import json
 
     from app.reportparts import expand_all
-    from app.reportparts_investigate import shift_sentence
+    from app.reportparts_investigate import shift_row, shift_sentence
     from app.store import Store
     from signalviewer.cli import main
     pa, pb = _csvs(tmp_path, _chain(), _chain(0.37))
@@ -297,7 +297,10 @@ def test_the_command_line_and_the_report_say_it_in_one_wording(tmp_path, capsys)
     assert line.startswith("B is A, 0.37 s later") and line.endswith("lined up that way nothing parts")
     assert line in out and f"--align shift --shift-by {sh['shift']:.6g}" in out
     assert out.index(line) < out.index("What happened, in order")
-    assert doc["investigation"]["story"][0]["kind"] == "shift"
+    assert doc["investigation"]["lookFirst"]["shift"]["kind"] == "shift"
+    assert out.count("is A, 0.37 s later") == 1                       # the headline once; the row of what differs short
+    assert "  Time: B 0.37 s later than A (--align shift" in out
+    assert out.index("Lined up as now, every parting below is the shift.") < out.index("As recorded, before lining up by 0.37 s")
     # lined up by it: nothing parts (exit 3), and the command says how it was lined up
     assert main(["parted", pa, pb, "--align", "shift", "--shift-by", f"{sh['shift']:.9g}"]) == 3
     assert "lined up by a given shift" in capsys.readouterr().out
@@ -308,7 +311,8 @@ def test_the_command_line_and_the_report_say_it_in_one_wording(tmp_path, capsys)
     for lang in ("en", "he"):
         items = [{"kind": "part", "part": "parted", "arg": "", "opts": [], "runs": [a, b]}]
         md, _ = expand_all(st, "⟦0⟧\n", items, lang)
-        assert shift_sentence(sh, lang) in md, lang
+        assert shift_sentence(sh, lang) in md and md.count(shift_sentence(sh, lang)) == 1, lang
+        assert shift_row(sh, lang) in md, lang
     items = [{"kind": "part", "part": "parted", "arg": "", "opts": [f"align shift {sh['shift']:.9g}"], "runs": [a, b]}]
     md, _ = expand_all(st, "⟦0⟧\n", items, "en")
     assert "lined up by a given shift" in md and "B is A" not in md
@@ -319,13 +323,13 @@ def test_the_sentence_is_the_screens():
     from app.reportparts_investigate import shift_sentence
     e = {"t": 0, "kind": "shift", "signals": ["pos", "speed", "cmd"], "later": 0.369656, "uncertainty": 0.000577, "explains": "all",
          "partedWith": 0, "partedWithout": 3}
-    assert shift_sentence(e) == "B is A, 0.37 s later (± 0.00058 s; 3 signals agree): lined up that way nothing parts"
+    assert shift_sentence(e) == "B is A, 0.37 s later (3 signals agree): lined up that way nothing parts"
     e2 = {"t": 0, "kind": "shift", "signals": ["speed", "pos"], "later": -0.37, "uncertainty": 0.002, "explains": "some", "partedWith": 3,
           "partedWithout": 4, "first": {"name": "x [m]", "t": 40.01, "tUncertainty": 0},
           "groups": [{"later": -0.37, "uncertainty": 0.002, "signals": ["speed", "pos"], "shifted": True},
                      {"later": 0, "uncertainty": 0.001, "signals": ["cmd", "o1"], "shifted": False}],
           "drift": {"start": 0.1, "end": 0.6, "t0": 3, "t1": 57, "rate": 0.0093, "signals": ["speed", "pos"]}}
-    assert shift_sentence(e2) == ("speed, pos: the same in A as in B, 0.37 s later (± 0.002 s); the other 2 signals not shifted: lined up "
+    assert shift_sentence(e2) == ("speed, pos: the same in A as in B, 0.37 s later; the other 2 signals not shifted: lined up "
                                   "that way 3 of 4 signals still part - the first then is x (40.01 s); it grows from 0.1 s to 0.6 s "
                                   "through the run (3 s to 57 s): clocks at different rates?")
     # many parted: only the first RECHECK judged again - said
@@ -364,3 +368,34 @@ def test_compare_differences_and_cli_compare_say_it_and_never_apply_it(tmp_path,
     finally:
         store.remove(a)
         store.remove(b)
+
+
+def test_a_shift_said_as_a_reader_uses_it():
+    """Three significant digits; the uncertainty (one digit) only where it matters at the precision shown."""
+    from app.reportparts_investigate import shift_number, shift_row
+    assert shift_number(0.369656, 0.000577) == "0.37"
+    assert shift_number(-0.37, 0.004) == "0.37"
+    assert shift_number(0.369656, 0.006) == "0.370 ± 0.006"
+    assert shift_number(0.0399, 0.00004) == "0.0399"
+    assert shift_number(0.0399, 0.0006) == "0.0399 ± 0.0006"
+    assert shift_number(12.34, 0.3) == "12.3 ± 0.3" and shift_number(123.4, 0.3) == "123"
+    assert shift_number(0.1, 0) == "0.1"
+    e = {"signals": ["a", "b"], "later": -0.25, "uncertainty": 0.001}
+    assert shift_row(e) == "Time: A 0.25 s later than B"
+    assert shift_row({**e, "groups": [{"signals": ["c"], "shifted": False}]}) == "Time: a, b 0.25 s later in A"
+    assert shift_row(e, "he") == "זמן: A מאוחרת ב-\u20680.25\u2069 ש' מ-B"
+
+
+def test_fidelity_lines_up_by_itself_and_never_shows_the_note():
+    """[[fidelity]] always lines the test up (auto): run_compare's 'looks like … later' row never comes there; its own
+    'aligned by … s on …' line stays the one said (the sim-vs-flight example, en + he)."""
+    from app.reportparts import expand_all
+    from app.store import Store
+    st = Store()
+    ex = os.path.join(ROOT, "examples", "sim_vs_flight")
+    with contextlib.redirect_stdout(sys.stderr):
+        a = st.open_file(os.path.join(ex, "sim_attitude_doublets.mat")).id
+        b = st.open_file(os.path.join(ex, "flight_attitude_doublets.bin")).id
+    for lang, said, never in (("en", "aligned by -104.4 s on ATT.DesRoll", "looks like"), ("he", "מיושר ב-\u2066-104.4\u2069 ש'", "נראה כמו")):
+        md, _ = expand_all(st, "⟦0⟧\n", [{"kind": "part", "part": "fidelity", "arg": "", "opts": [], "runs": [a, b]}], lang)
+        assert said in md and never not in md and "(time alignment)" not in md, lang

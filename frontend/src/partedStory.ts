@@ -129,14 +129,12 @@ export class Story {
    *  (the report's and the CLI's wording: app/reportparts_investigate.py shift_sentence) */
   shift(e: E): string {
     const later = Number(e.later), late = later >= 0 ? "B" : "A", early = later >= 0 ? "A" : "B";
-    // as the report's .3g / .2g: a small uncertainty in plain digits, never 5.8e-4
-    const g = (v: number, d: number) => iso(String(Number(v.toPrecision(d))));
-    const s = g(Math.abs(later), 3), u = g(Number(e.uncertainty), 2);
+    const s = iso(shiftNumber(later, Number(e.uncertainty)));
     const groups = (e.groups as { signals: string[]; shifted: boolean }[] | undefined) ?? [];
     const rest = groups.filter((g) => !g.shifted).flatMap((g) => g.signals);
     let text = rest.length
-      ? this.tr("stShiftPart", { names: this.names(e.signals ?? []), late, early, s, u, rest: this.n(rest.length, 6) })
-      : this.tr("stShift", { late, early, s, u, n: this.n((e.signals ?? []).length, 6) });
+      ? this.tr("stShiftPart", { names: this.names(e.signals ?? []), late, early, s, rest: this.n(rest.length, 6) })
+      : this.tr("stShift", { late, early, s, n: this.n((e.signals ?? []).length, 6) });
     const first = e.first as { name: string; t: number; tUncertainty?: number } | undefined;
     const checked = typeof e.checked === "number" ? e.checked : undefined;
     if (e.explains === "all") text += this.tr("stShiftAll");
@@ -145,8 +143,19 @@ export class Story {
         name: bare(first.name), at: this.when(first.t, first.tUncertainty) });
     if (checked && (e.explains === "all" || e.explains === "some")) text += this.tr("stShiftChecked", { n: this.n(checked, 6) });
     const d = e.drift as { start: number; end: number; t0: number; t1: number } | undefined;
-    if (d) text += this.tr("stShiftDrift", { a: g(Math.abs(d.start), 3), b: g(Math.abs(d.end), 3),
+    if (d) text += this.tr("stShiftDrift", { a: iso(shiftNumber(d.start, 0)), b: iso(shiftNumber(d.end, 0)),
       t0: this.n(d.t0), t1: this.n(d.t1) });
+    return text;
+  }
+
+  /** IV10: the same fact as a row of *what differs between the runs*, short (report / CLI: shift_row) */
+  shiftRow(e: E): string {
+    const later = Number(e.later), late = later >= 0 ? "B" : "A", early = later >= 0 ? "A" : "B";
+    const s = iso(shiftNumber(later, Number(e.uncertainty)));
+    const rest = ((e.groups as { signals: string[]; shifted: boolean }[] | undefined) ?? []).some((g) => !g.shifted);
+    let text = rest ? this.tr("stShiftRowPart", { names: this.names(e.signals ?? []), s, late }) : this.tr("stShiftRow", { late, early, s });
+    const d = e.drift as { start: number; end: number } | undefined;
+    if (d) text += this.tr("stShiftRowDrift", { a: iso(shiftNumber(d.start, 0)), b: iso(shiftNumber(d.end, 0)) });
     return text;
   }
 
@@ -171,6 +180,19 @@ export class Story {
     }
     return out;
   }
+}
+
+/** IV10: a shift as a reader uses it - three significant digits, its uncertainty (one digit) only where it matters at
+ *  the precision shown: "0.37", "0.370 ± 0.006" (the report's and the CLI's shift_number, the same rule). */
+export function shiftNumber(later: number, unc: number): string {
+  const v = Math.abs(later);
+  const dec = v > 0 ? Math.max(0, 2 - Math.floor(Math.log10(v))) : 0;
+  const shown = dec ? v.toFixed(dec).replace(/0+$/, "").replace(/\.$/, "") : v.toFixed(0);
+  const places = shown.includes(".") ? shown.split(".")[1].length : 0;
+  const u = unc > 0 ? Number(unc.toPrecision(1)) : 0;
+  if (u < 0.5 * 10 ** -places) return shown;
+  const ud = Math.max(0, -Math.floor(Math.log10(u)));
+  return `${v.toFixed(ud)} ± ${u.toFixed(ud)}`;
 }
 
 /** The signals a line puts on the plots: a relation's pairs (both signals of each), else its signals; the folded

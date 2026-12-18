@@ -13,7 +13,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from app.reportparts_investigate import look_first, shift_sentence, story_at, story_sentence
+from app.reportparts_base import S
+from app.reportparts_investigate import look_first, shift_number, shift_row, story_at, story_sentence
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -229,6 +230,8 @@ def story_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     shown = st if full else [e for e in st if e.get("brief")]
     out.append(f"What happened, in order ({ref} is the reference; an order of events, never a cause"
                + ("" if full else f"; {len(shown)} of {len(st)} lines - --full-story for all") + "):")
+    if (inv.get("timeShift") or {}).get("explains") == "all":     # IV10: nothing below is a finding of its own
+        out.append("  " + S["en"]["st"]["shift_all_note"])
     out += [f"  {_at(e):>16}  {story_line(e, ref)}" for e in shown]
     if inv.get("storyLeft"):
         out.append(f"  ... {inv['storyLeft']} more partings after the cascade (the ranking below has them all)")
@@ -254,7 +257,7 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
         out.append("  no constant differs")
     if inv.get("timeShift"):                    # IV10: a shift in time differs too - said, never applied
         sh = inv["timeShift"]
-        out.append(f"  {shift_sentence(sh, 'en')} (--align shift --shift-by {sh['shift']:.6g} lines them up that way)")
+        out.append(f"  {shift_row(sh, 'en')} (--align shift --shift-by {sh['shift']:.6g} lines them up that way)")
     for side, key in (("A", "onlyA"), ("B", "onlyB")):
         if inv[key]:
             names = ", ".join(inv[key][:8]) + (f", ... ({len(inv[key])} in all)" if len(inv[key]) > 8 else "")
@@ -263,6 +266,9 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     out += story_lines(inv, full)
     ranked = inv["ranked"]
     groups = inv.get("groups") or []
+    sh = inv.get("timeShift") or {}
+    if ranked and sh.get("explains") == "all":       # IV10: these are the shift's, not findings of their own
+        out.append(S["en"]["st"]["shift_before"].format(s=shift_number(sh["later"], sh["uncertainty"])))
     if ranked:
         out.append(f"Parted, earliest first ({len(ranked)}; a tie = the same letter: their order cannot be told):")
         tie = {}

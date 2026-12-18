@@ -651,7 +651,7 @@
 .pv-inputs h4, .pv-rank h4 { margin: 0 0 var(--sp-1); }
 .pv-const { font-size: var(--fs-s); }
 .pv-only { margin: var(--sp-1) 0 0; }
-.pv-shift { margin: 0 0 var(--sp-2); font-weight: 600; }
+.pv-shift { margin: 0 0 var(--sp-1); }
 .pv-shift .pv-lineup { margin-inline-start: var(--sp-1); vertical-align: baseline; }
 .pv-shift-back { margin: 0 0 var(--sp-2); }
 .pv-only-list { margin: 0; padding-inline-start: 16px; font-size: var(--fs-xs); }
@@ -734,3 +734,7 @@
 .pv-row.sel td { background: var(--select-soft); }
 .pv-note { display: block; font-size: var(--fs-2xs); }
 .pv-pseudo { font-style: italic; }
+/* IV10: when one shift explains every parting, what is below is that shift's - shown, but not read as findings */
+.pv-before .pv-heat, .pv-before .pv-rank { opacity: 0.55; }
+.pv-before .pv-heat:hover, .pv-before .pv-rank:hover { opacity: 1; }
+.pv-asrecorded, .pv-shift-note { margin: 0 0 var(--sp-1); font-style: italic; }

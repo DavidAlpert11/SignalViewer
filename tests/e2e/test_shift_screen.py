@@ -49,12 +49,18 @@ def _open(pg):
 def test_said_first_and_lined_up_by_it_nothing_parts_and_back(pg):
     _open(pg)
     assert S(pg, "s.parted.settings.align") == "start" and pg.locator(".pv-section").get_attribute("data-n") == "3"
-    line = _plain(pg.locator(".pv-inputs .pv-shift").inner_text())
-    assert line.startswith("B is A, 0.37 s later") and "lined up that way nothing parts" in line
+    # said once in full: where to look first, with its one action beside it
+    head = _plain(pg.locator(".pv-look .pv-look-line").first.inner_text())
+    assert head.startswith("B is A, 0.37 s later (3 signals agree): lined up that way nothing parts") and "±" not in head
+    assert pg.locator(".pv-look .pv-lineup").count() == 1 and pg.locator(".pv-lineup").count() == 1
+    # what differs between the runs: a short row; the account: not again, one note that it is the shift's
+    assert _plain(pg.locator(".pv-inputs .pv-shift").inner_text()).strip() == "Time: B 0.37 s later than A"
     assert pg.locator(".pv-shift").get_attribute("data-explains") == "all"
-    # where to look first and the account's first line say it too
-    assert "B is A, 0.37 s later" in _plain(pg.locator(".pv-look .pv-look-line").first.inner_text())
-    assert pg.locator(".pv-story .pv-line-ev").first.get_attribute("data-kind") == "shift"
+    assert all(k != "shift" for k in pg.locator(".pv-story .pv-line-ev").evaluate_all("els => els.map(e => e.dataset.kind)"))
+    assert pg.locator(".pv-story .pv-shift-note").inner_text() == "Lined up as now, every parting below is the shift."
+    assert pg.locator(".pv-before .pv-asrecorded").inner_text().startswith("As recorded, before lining up by")
+    assert float(pg.evaluate("getComputedStyle(document.querySelector('.pv-before .pv-rank')).opacity")) < 1
+    assert _plain(pg.evaluate("document.body.innerText")).count("0.37 s later (3 signals agree)") == 1
     _shot(pg, "probe_before_en")
     pg.click(".pv-lineup")
     pg.wait_for_function("window.__sv.state().parted.settings.align === 'shift'")
@@ -63,6 +69,8 @@ def test_said_first_and_lined_up_by_it_nothing_parts_and_back(pg):
     assert S(pg, "s.parted.settings.shiftBy") == pytest.approx(-0.37, abs=3e-3)
     assert pg.locator(".pv-shift").count() == 0 and pg.locator(".pv-rank").count() == 0      # nothing parts
     assert pg.locator(".pv-align").input_value() == "shift"
+    assert float(pg.locator(".pv-shiftby").input_value()) == pytest.approx(0.37, abs=3e-3)    # as the sentence says it
+    assert pg.locator(".pv-before").count() == 0
     _shot(pg, "probe_after_en")
     pg.click(".pv-lineup-back")
     pg.wait_for_function("window.__sv.state().parted.settings.align === 'start'")
@@ -76,7 +84,9 @@ def test_hebrew(pg):
     pg.evaluate("window.__sv.setState({ lang: 'he' })")
     pg.wait_for_function("document.documentElement.dir === 'rtl'")
     pg.wait_for_function("/[\\u0590-\\u05FF]/.test(document.querySelector('.pv-shift')?.innerText || '')")
-    text = pg.locator(".pv-shift").inner_text()
-    assert "מאוחר יותר" in _plain(text) and "\u2066" in text                 # the numbers isolated
+    pg.wait_for_function("/[\\u0590-\\u05FF]/.test(document.querySelector('.pv-look-line')?.innerText || '')")
+    text = pg.locator(".pv-look .pv-look-line").first.inner_text()
+    assert "מאוחר יותר" in _plain(text) and "\u2066" in text and "±" not in text      # the numbers isolated
+    assert _plain(pg.locator(".pv-shift").inner_text()).strip() == "זמן: B מאוחרת ב-0.37 שנ׳ מ-A"
     assert "יישור לפי" in pg.locator(".pv-lineup").inner_text()
     _shot(pg, "probe_before_he")
