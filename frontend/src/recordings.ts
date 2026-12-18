@@ -32,15 +32,43 @@ export function recordingOf(runs: RunInfo[], runOrSig: string): string | null {
 export const pinnedOf = (s?: SignalInfo): Set<number> =>
   new Set(Array.isArray(s?.params?.pinned) ? (s!.params!.pinned as unknown[]).filter((i): i is number => typeof i === "number") : []);
 
+/** IV perf: what is worked out once per list of the open files - the store hands out a new list whenever a file or a
+ *  made signal changes, so an answer is kept as long as its list. homeRecording / homeFile are asked per line on every
+ *  colour pass, legend, signal list and hidden-recording check: without this a made signal of made signals walked its
+ *  sources (each a search of the list) on every one - once per PATH to the files, exponential in the depth. */
+interface PerRuns { made: Map<string, SignalInfo>; home: Map<string, string | null>; file: Map<string, string | null>; count?: number }
+const perRuns = new WeakMap<RunInfo[], PerRuns>();
+function memoOf(runs: RunInfo[]): PerRuns {
+  let m = perRuns.get(runs);
+  if (!m) {
+    const made = new Map<string, SignalInfo>();
+    for (const x of runs.find((r) => r.format === "derived")?.signals ?? []) if (!made.has(x.id)) made.set(x.id, x);
+    m = { made, home: new Map(), file: new Map() };
+    perRuns.set(runs, m);
+  }
+  return m;
+}
+
+/** A made signal's home by `leaf` (a recording or a file), each made signal followed once per list of files: the one
+ *  home all its free (not pinned) sources have; null when they have two or more, or none. */
+function madeHome(runs: RunInfo[], id: string, kept: Map<string, string | null>, leaf: (id: string) => string | null): string | null {
+  const got = kept.get(id);
+  if (got !== undefined) return got;
+  kept.set(id, null);                      // a source that leads back here (the backend refuses one): none
+  const s = memoOf(runs).made.get(id);
+  if (!s?.sources?.length) return null;
+  const pin = pinnedOf(s);
+  const all = new Set(s.sources.filter((_x, i) => !pin.has(i)).map((x) => (x.startsWith("derived/") ? madeHome(runs, x, kept, leaf) : leaf(x))));
+  const home = all.size === 1 ? [...all][0] : null;
+  kept.set(id, home);
+  return home;
+}
+
 /** IV1: the recording a signal belongs to - as recordingOf, and a derived signal belongs to the one recording all its
  *  free (not pinned) sources are of (derived sources followed); null when they are of two or more, or none. */
-export function homeRecording(runs: RunInfo[], id: string, depth = 0): string | null {
+export function homeRecording(runs: RunInfo[], id: string): string | null {
   if (!id.startsWith("derived/")) return recordingOf(runs, id);
-  const s = runs.find((r) => r.format === "derived")?.signals.find((x) => x.id === id);
-  if (!s?.sources?.length || depth > 20) return null;
-  const pin = pinnedOf(s);
-  const homes = new Set(s.sources.filter((_x, i) => !pin.has(i)).map((x) => homeRecording(runs, x, depth + 1)));
-  return homes.size === 1 ? [...homes][0] : null;
+  return madeHome(runs, id, memoOf(runs).home, (x) => recordingOf(runs, x));
 }
 
 /** IV3: a made signal's name without the file a copy of it was made for - "q_euler321.roll (run_b.csv)" ->
@@ -53,6 +81,11 @@ export function copyBase(runs: RunInfo[], name: string): string {
 
 /** How many recordings are open (listRecordings' count, without their labels). */
 export function recordingCount(runs: RunInfo[]): number {
+  const m = memoOf(runs);
+  if (m.count === undefined) m.count = countRecordings(runs);
+  return m.count;
+}
+function countRecordings(runs: RunInfo[]): number {
   const inGroup = new Set(runs.flatMap((r) => (r.format === "group" ? r.group?.members ?? [] : [])));
   return runs.filter((r) => r.format !== "derived" && !inGroup.has(r.id)).length;
 }
@@ -146,16 +179,12 @@ export function memberSignal(runs: RunInfo[], sig: string): string {
 
 /** IV2: the file a signal is of - a joined recording's link followed to its file; a made signal's, when all its free
  *  sources are of one file (as homeRecording, a file at a time); null otherwise. */
-export function homeFile(runs: RunInfo[], id: string, depth = 0): string | null {
-  if (!id.startsWith("derived/")) {
-    const m = memberSignal(runs, id);
+export function homeFile(runs: RunInfo[], id: string): string | null {
+  const leaf = (x: string) => {
+    const m = memberSignal(runs, x);
     return runs.some((r) => r.id === m.slice(0, m.indexOf("/"))) ? m.slice(0, m.indexOf("/")) : null;
-  }
-  const s = runs.find((r) => r.format === "derived")?.signals.find((x) => x.id === id);
-  if (!s?.sources?.length || depth > 20) return null;
-  const pin = pinnedOf(s);
-  const homes = new Set(s.sources.filter((_x, i) => !pin.has(i)).map((x) => homeFile(runs, x, depth + 1)));
-  return homes.size === 1 ? [...homes][0] : null;
+  };
+  return id.startsWith("derived/") ? madeHome(runs, id, memoOf(runs).file, leaf) : leaf(id);
 }
 
 /** IV2: does this signal (original or made) belong to what is looked at? */

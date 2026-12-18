@@ -3,7 +3,7 @@
 // is tagged like them in the quick operations, and pairs across recordings.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RunInfo, SignalInfo } from "./api";
-import { homeRecording, recordingOf } from "./recordings";
+import { homeFile, homeRecording, recordingOf } from "./recordings";
 import { colorLines, recordingLook } from "./store/selectors";
 import { initialWorkspace, TRACE_COLORS, type Plot, type PlotSignal } from "./store";
 import { reset, run } from "./test/fixtures";
@@ -77,5 +77,35 @@ describe("quick operations with made signals", () => {
   it("across recordings: a made signal is grouped with its recording; one of two recordings stops the pairing", () => {
     expect(acrossRecordings(["sim/Roll", "derived/e.roll", "flt/Roll", "derived/e2.roll"], runs)).toBeNull();   // not the same names
     expect(acrossRecordings(["sim/Roll", "derived/diff", "flt/Roll"], runs)).toBeNull();
+  });
+});
+
+describe("homeRecording's cost (IV perf)", () => {
+  it("each made signal's sources are read once per list of files, not once per path to it", () => {
+    // made signals 12 levels deep, each of the two of the level below: 2^12 paths from the deepest to the files
+    let reads = 0;
+    const lattice: SignalInfo[] = [];
+    const counted = (name: string, sources: string[]): SignalInfo => {
+      const s = { id: `derived/${name}`, name, op: "add", params: {} } as SignalInfo;
+      Object.defineProperty(s, "sources", { get: () => { reads++; return sources; }, enumerable: true });
+      return s;
+    };
+    for (let L = 0; L < 12; L++) for (const k of [0, 1])
+      lattice.push(counted(`m${L}_${k}`, L === 0 ? [`sim/q${k}`] : [`derived/m${L - 1}_0`, `derived/m${L - 1}_1`]));
+    const many = [...runs.filter((r) => r.format !== "derived"), run("derived", [], { format: "derived", signals: lattice })] as RunInfo[];
+    expect(homeRecording(many, "derived/m11_0")).toBe("sim");
+    expect(reads).toBeLessThanOrEqual(2 * lattice.length);            // read when looked at and when followed: linear
+    for (const s of lattice) homeRecording(many, s.id);
+    const once = reads;
+    for (const s of lattice) homeRecording(many, s.id);
+    expect(reads).toBe(once);                                          // kept for this list of files
+    homeRecording([...many], "derived/m11_0");                         // a new list (a file opened): read again
+    expect(reads).toBeGreaterThan(once);
+    // IV2's homeFile (a file at a time) the same way: once per made signal per list
+    const fresh = [...many];
+    const before = reads;
+    expect(homeFile(fresh, "derived/m11_0")).toBe("sim");
+    for (const s of lattice) homeFile(fresh, s.id);
+    expect(reads - before).toBeLessThanOrEqual(2 * lattice.length);
   });
 });
