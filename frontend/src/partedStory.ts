@@ -126,6 +126,9 @@ export class Story {
           margin: this.n(e.margin, 3) });
       }
       case "nodata":
+        if (e.cause === "gap")                // a hole in one run's samples: no data there, never compared
+          return this.tr(Number(e.count ?? 1) > 1 ? "stGaps" : "stGap", { names: this.names(sig), run,
+            t0: this.s(e.t0 as number), t1: this.s(e.t1 as number), n: String(e.count ?? 1) });
         return this.tr("stNodata", { names: this.names(sig), what: this.tr(e.cause === "nan" ? "stNan" : "stNoSamples"), run, oth });
       case "ends":
         return this.tr("stEnds", { run, by: this.n(e.by, 3), oth });

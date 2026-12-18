@@ -586,3 +586,14 @@ def test_the_names_not_matched_one_to_one_are_said_as_the_cli_says_them(tmp_path
     assert "paired apart from a unit or separator in the name (1): ATT.Roll = ATT.Roll [deg]" in cli
     assert "not compared, their units differ: Speed [km/h] / Speed [m/s]" in cli
     assert "also differ, as any two recordings' dates do: RMC.date [d]" in cli
+
+
+@pytest.mark.parametrize("lang,words", [("en", "A and B share no common variation"), ("he", "אין שום תנודה משותפת")])
+def test_the_part_says_which_same_signals_share_no_common_variation(lang, words):
+    rng = np.random.default_rng(3)
+    t = np.arange(0, 60, 0.01)
+    s = Store()
+    a = _pushed(s, "floor_a", t, {"n": rng.normal(0, 1, len(t)), "x": np.sin(t)})
+    b = _pushed(s, "floor_b", t, {"n": rng.normal(0, 1, len(t)), "x": np.sin(t)})
+    md, _ = expand_all(s, "⟦0⟧", [{"kind": "part", "part": "parted", "arg": "floor_a floor_b", "opts": [], "runs": [a, b]}], lang)
+    assert md.count(words) == 1 and re.search(re.escape(words) + r".*\(1\): n", md)        # said once, of `n` only

@@ -317,6 +317,9 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     out.append("")
     same = [x["name"] for x in inv["same"]]
     out.append(f"The same in the range ({len(same)}): {', '.join(same) if same else 'none'}")
+    apart = [x["name"] for x in inv["same"] if x.get("unrelated")]
+    if apart:
+        out.append(f"  of which A and B share no common variation - only their level and spread can be compared: {', '.join(apart)}")
     left = inv["skipped"]
     if left:
         out.append(f"Left out ({len(left)}): " + ", ".join(f"{x['name']} ({_words(x['skip'])})" for x in left))

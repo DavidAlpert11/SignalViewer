@@ -215,6 +215,9 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
             S_["pa_already_one"].format(name=x["name"], t=_when(x, S_)) for x in res["already"])))
     same = [x["name"] for x in res["same"]]
     p.say(S_["pa_same"].format(n=len(same), list=_list(same, 12) if same else "—"))
+    apart = [x["name"] for x in res["same"] if x.get("unrelated")]   # 'the same' of level and spread only
+    if apart:
+        p.say(S_["pa_unrelated"].format(n=len(apart), list=_list(apart, 12)))
     if res["skipped"]:
         p.say(S_["pa_left"].format(n=len(res["skipped"]), list="; ".join(
             "%s (%s)" % (x["name"], S_["pa_skip"].get(x["skip"], x["skip"])) for x in res["skipped"])))
@@ -728,6 +731,9 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> st
         arts = W["arts"].format(list="; ".join(said)) if said else ""
         return W["singular"].format(r=i(_bare(tr["roll"])), p=i(_bare(tr["pitch"])), y=i(_bare(tr["yaw"])), run=L(e["run"]),
                                     value=n4(e["value"]), margin=i(_g(e["margin"], "g")), arts=arts)
+    if k == "nodata" and e.get("cause") == "gap":
+        return W["gap" if e.get("count", 1) == 1 else "gaps"].format(sig=w.names(sig), run=L(e["run"]), t0=t4(e["t0"]), t1=t4(e["t1"]),
+                                                                    n=i(str(e.get("count", 1))))
     if k == "nodata":
         return W["nodata"].format(sig=w.names(sig), what=W["nan" if e.get("cause") == "nan" else "nosamples"], run=L(e["run"]), oth=L(oth))
     if k == "ends":

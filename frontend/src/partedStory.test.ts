@@ -39,6 +39,8 @@ const EV: PartedEvent[] = [
     first: { name: "x [m]", t: 40.01, tUncertainty: 0 }, groups: [{ later: -0.37, uncertainty: 0.002, signals: ["speed", "pos"], shifted: true },
       { later: 0, uncertainty: 0.001, signals: ["cmd", "o1"], shifted: false }],
     drift: { start: 0.1, end: 0.6, t0: 3, t1: 57, rate: 0.0093, signals: ["speed", "pos"] } },
+  { t: 29.99, kind: "nodata", signals: ["RPM"], run: "B", cause: "gap", t0: 29.99, t1: 35.01, count: 1 },
+  { t: 12, kind: "nodata", signals: ["rx_byte"], run: "A", cause: "gap", t0: 17.99, t1: 19.5, count: 3 },
 ];
 
 describe("every kind as a sentence", () => {
@@ -224,5 +226,13 @@ describe("numbers a reader can use (U1, U2): the report's and the CLI's sec / nu
     expect(plain(se.line(out))).toContain("35.641 (A stayed within 35.637 … 35.64)");
     const jump: PartedEvent = { t: 2, kind: "jump", signals: ["lon"], run: "B", from: 34.8712, to: 34.8743, refMaxStep: 0.0001 };
     expect(plain(se.line(jump))).toContain("34.871 → 34.874");
+  });
+});
+
+describe("a hole in one run's samples (svcore/divergence.py gaps)", () => {
+  it("says where, or how many and the longest - as the CLI", () => {
+    const st = new Story(fill(en as Record<string, string>), "en", "A");
+    expect(plain(st.line(EV[EV.length - 2]))).toBe("RPM: no samples in B from 29.99 to 35.01 s - not compared there");
+    expect(plain(st.line(EV[EV.length - 1]))).toBe("rx_byte: no samples in A 3 times - the longest from 17.99 to 19.5 s; not compared there");
   });
 });

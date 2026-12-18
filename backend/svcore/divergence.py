@@ -1295,7 +1295,7 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
     half_window = 0.5 * th.get("window", 0) * p["step"]
     out.update(status="same", threshold=float(thr_u.max()), thresholdFrom=th["by"], regime=th["regime"],
                noise=th["noise"], range=th["range"], rate=rate, overlap=[lo, hi], **({"period": period} if period else {}),
-               **({"gaps": p["gaps"]} if "gaps" in p else {}), **({"unrelated": True} if th.get("unrelated") else {}))
+               **({"gaps": p["gaps"]} if "gaps" in p else {}))
     i_end = int(np.searchsorted(u, r1, "right"))                  # samples up to the range's end
     i_beg = int(np.searchsorted(u, r0, "left"))
     if i_end <= i_beg:
@@ -1366,6 +1366,8 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         out.update(status="parted", t=float(u[i]), up=bool(sign > 0), stay=float(over[i:i_end].mean()), by=rule,
                    thresholdAt=float(thr_u[i]),
                    tUncertainty=unc)
+    if out["status"] == "same" and th.get("unrelated"):
+        out["unrelated"] = True               # what "the same" can mean here: their level and spread (a parting needs no such word)
     # the size of the difference: at the range's end, at its largest in the range, at the event
     rr = ratio[i_beg:i_end]
     fin = np.isfinite(rr)

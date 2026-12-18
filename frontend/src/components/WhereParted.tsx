@@ -658,6 +658,8 @@ function Rest({ t, lang, res }: { t: T; lang: Lang; res: DivergenceResult }) {
         <details className="pv-same">
           <summary>{t("pvSame", { n: res.same.length })}</summary>
           <p className="hint" dir="ltr">{res.same.map((x) => x.name).join(", ")}</p>
+          {res.same.some((x) => x.unrelated) && <p className="hint pv-note">{t("pvNoteUnrelated")}: <bdi dir="ltr">
+            {res.same.filter((x) => x.unrelated).map((x) => x.name).join(", ")}</bdi></p>}
         </details>
       )}
       {skip.length > 0 && (

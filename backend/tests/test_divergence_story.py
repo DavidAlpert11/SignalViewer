@@ -668,3 +668,36 @@ def test_nav_fault_with_neutral_names_tells_the_same_sequence_of_facts():
     assert back[jump["signals"][0]] == "true.roll [deg]" and jump["t"] == pytest.approx(26.78, abs=0.03)
     assert not _kinds(neutral, "singular") and not any(x.get("pseudo") for x in neutral["ranked"])
     assert _kinds(named, "singular")[0]["artefacts"]                              # with the names: explained, folded
+
+
+def test_a_hole_in_one_runs_samples_is_told_as_no_data_with_where_it_is():
+    """svcore/divergence.py `gaps` reach the account: a nodata line (cause "gap") with the hole - or the count and the
+    longest -, said by the one wording of the report and the CLI, in English and Hebrew."""
+    from app.reportparts_investigate import story_sentence
+    from tests.test_divergence_invariants import ask
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    y = np.sin(t) + 0.5 * np.sin(7.3 * t)
+    keep = (t < 30) | (t > 35)
+    res = ask({"x": (t, y)}, {"x": (t[keep], y[keep])}, align="aligned")
+    e = next(e for e in res["story"] if e["kind"] == "nodata")
+    assert (e["cause"], e["run"], e["count"]) == ("gap", "B", 1) and e["brief"]
+    assert e["t0"] == pytest.approx(29.99) and e["t1"] == pytest.approx(35.01)
+    assert story_sentence(e, "A") == "x: no samples in B from 29.99 to 35.01 s - not compared there"
+    assert "אין דגימות" in story_sentence(e, "A", "he")
+    keep2 = keep & ((t < 40) | (t > 41))
+    e2 = next(e for e in ask({"x": (t, y)}, {"x": (t[keep2], y[keep2])}, align="aligned")["story"] if e["kind"] == "nodata")
+    assert e2["count"] == 2 and e2["t1"] - e2["t0"] == pytest.approx(5.02)
+    assert story_sentence(e2, "A").startswith("x: no samples in B 2 times - the longest from 29.99 to 35.01 s")
+    assert not [e for e in ask({"x": (t, y)}, {"x": (t[keep], y[keep])}, align="aligned", range="span", t0=40.0,
+                               t1=60.0)["story"] if e["kind"] == "nodata"]      # a hole outside the range asked: nothing
+
+
+def test_two_runs_with_no_common_variation_are_said_so_beside_the_same():
+    from signalviewer.investigation import parted_lines
+    from tests.test_divergence_invariants import ask
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    rng = np.random.default_rng(3)
+    res = ask({"n": (t, rng.normal(0, 1, len(t)))}, {"n": (t, rng.normal(0, 1, len(t)))})
+    assert res["same"][0]["unrelated"]
+    text = "\n".join(parted_lines({**res, "a": {"name": "a", "file": "a"}, "b": {"name": "b", "file": "b"}}))
+    assert "of which A and B share no common variation - only their level and spread can be compared: n" in text

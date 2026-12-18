@@ -37,7 +37,9 @@ Every line: {t (s, B's time), kind, signals: [names], brief: bool, ...}; `run` "
               scheduledBy {name, levels: [{from, to, at}]} (the one parted signal on whose crossing of one level each
               switch comes in both runs); level signals switching alike together are one line
     runaway   |A - B| keeps doubling at a steady pace (an exponential, not a ramp): doubling (s), factor, run
-    nodata    a signal's samples stop ("nosamples") or turn not-a-number ("nan") in one run only: run, cause
+    nodata    a signal's samples stop ("nosamples") or turn not-a-number ("nan") in one run only: run, cause; or one run
+              has a hole in its samples inside the range (cause "gap", from the item's `gaps` - svcore/divergence.py
+              `gaps`): t0, t1 (the hole; with count > 1 holes, the longest), count
     ends      one run ends early: run, by (s), end, otherEnd
     singular  an EXPLANATION: the middle angle of an Euler triple (roll, pitch, yaw by name) within vectors.LOCK_DEG of
               +-90 in one run only: run, value (deg), margin, triple {roll, pitch, yaw}, artefacts [{t, kind,
@@ -284,6 +286,20 @@ def _singular(g: Dict[str, Tuple[str, Optional[str]]], by: Dict[str, Tuple[Serie
     val = float(np.degrees(po[1][i]) if rad else po[1][i])
     return {"t": float(po[0][i]), "kind": "singular", "signals": names, "run": run, "value": val, "margin": LOCK_DEG,
             "triple": {"roll": names[0], "pitch": names[1], "yaw": names[2]}}
+
+
+def _gaps(x: Dict, r0: float, r1: float) -> List[Dict]:
+    """A judged item's holes (`gaps`, svcore/divergence.py: where one run had no samples for far longer than usual -
+    no data, never compared) that begin inside [r0, r1): one nodata line a run - the hole, or with many the count and
+    the longest - at the first one's start."""
+    out = []
+    for run in ("A", "B"):
+        hs = [g for g in x.get("gaps") or [] if g["run"] == run and r0 <= g["t0"] < r1]
+        if hs:
+            big = max(hs, key=lambda g: g["t1"] - g["t0"])
+            out.append({"t": float(hs[0]["t0"]), "kind": "nodata", "signals": [x["name"]], "run": run, "cause": "gap",
+                        "t0": float(big["t0"]), "t1": float(big["t1"]), "count": len(hs)})
+    return out
 
 
 def _nodata(name: str, a: Series, b: Series, r0: float, r1: float, persist: int, period: float) -> List[Dict]:
@@ -617,8 +633,9 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
             if ev:
                 events.append(ev)
     nd: Dict[Tuple[str, str, float], Dict] = {}
+    holes = [ev for key in ("ranked", "same", "already") for x in res[key] for ev in _gaps(x, r0, r1)]
     for name, (sa, sb) in by.items():
-        for ev in _nodata(name, sa, sb, r0, r1, persist, period):
+        for ev in _nodata(name, sa, sb, r0, r1, persist, period) + [e for e in holes if e["signals"] == [name]]:
             key = (ev["run"], ev["cause"], float(round(ev["t"] / max(period, 1e-9))))
             if key in nd:
                 nd[key]["signals"].append(name)
@@ -748,6 +765,8 @@ def _relations(by: Dict[str, Tuple[Series, Series]], res: Dict, ref: int, r0: fl
         # shown - every sample counts in what follows)
         g = np.linspace(r0, r1, SCREEN_POINTS)
         vx, vy = np.interp(g, *by[x][ref]), np.interp(g, *by[y][ref])
+        if min(int(np.isfinite(vx).sum()), int(np.isfinite(vy).sum()), int(np.isfinite(vx - vy).sum())) < 2:
+            continue                                  # (a signal of NaN between its numbers - a sparse column): no scatter
         sx, sy = float(np.nanstd(vx)), float(np.nanstd(vy))
         if not (min(sx, sy) > 0 and float(np.nanstd(vx - vy)) <= TRACK * min(sx, sy)):
             continue

@@ -48,7 +48,8 @@ Answer:
              t is the first sample of the run above the threshold (measured: of the smoothed level, of the raw run for
              a spike, of the short-window scatter for a spread); tUncertainty (s): 0 noise-free; measured - a spike: 0,
              a spread: one window, the level: half the smoothing window + the time since the level was last within a
-             tenth of the threshold (a step: ~the window; a slow ramp or a drift: its whole climb); when several rules
+             tenth of the threshold (a step: ~the window; a slow ramp or a drift: its whole climb), or - a lasting step
+             far below the noise found by a mean over many samples - the change point's own range; when several rules
              part within one reference window (10 smoothing windows) it covers all of them - the screen says "about";
              by ("level" | "spike" | "spread": which rule found it first),
              regime ("noiseFree" | "measured"),
@@ -114,6 +115,9 @@ Answer:
     ranked items may also carry: artefact ("singular": an Euler angle's parting where its triple is singular),
              afterCascade (true), pseudo ("attitudeAngle": the angle between the two runs' attitudes from a quaternion
              both have, `of` its four names; idA / idB null - no series of its own)
+    ranked and same items may also carry: gaps [{run, t0, t1}] (holes in one run's samples - no data there, never
+             compared; the story tells them as nodata, cause "gap"); same items: unrelated (true: a measured pair whose
+             runs share no common variation - the same only in level and spread)
 """
 from typing import List, Optional
 
