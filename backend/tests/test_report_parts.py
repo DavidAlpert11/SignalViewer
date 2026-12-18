@@ -406,6 +406,11 @@ def test_overview_row_is_one_style_and_quality_names_the_kind_once(tmp_path):
     assert "," not in big.replace("| ", "").replace(" |", "")
     sig = [ln for ln in md.splitlines() if ln.startswith("| Sig")][0]
     assert "e-" not in sig                                            # the mean of 1e-17 is a zero
+    # follow-up E: | no quality - the data quality is said by [[quality]] in this report: not here, and not in What to look at
+    items = [{"kind": "part", "part": "overview", "runs": [rid], "opts": ["table", "no quality"]}]
+    quiet, _ = expand_all(st, "\u27e60\u27e7", items, "en")
+    assert items[0]["kind"] == "done" and "missing values" in md and "missing values" not in quiet and "| Sig" in quiet
+    assert [ln for ln in quiet.splitlines() if ln.startswith("| Big")] == [big]           # the rest is the same
 
 
 def test_a_figure_of_a_stretch_scales_to_the_stretch_and_a_state_has_whole_ticks():

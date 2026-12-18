@@ -528,8 +528,8 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
         read = sum(len(run.signals[n].data) for n in names if n not in streams)
         if read:                                          # OR-N8: nothing was sampled - the reader can see how much was read
             p.say(S_["ov_samples"].format(n="{:,}".format(read)))
-        q = run_quality((n, sg.time if sg.time is not None else run.time, sg.data, st.is_state(f"{rid}/{n}"))
-                        for n, sg in ((n, run.signals[n]) for n in names))
+        q = {"signals": [], "count": {}} if o.get("noQuality") else run_quality(
+            (n, sg.time if sg.time is not None else run.time, sg.data, st.is_state(f"{rid}/{n}")) for n, sg in ((n, run.signals[n]) for n in names))
         bad = [r for r in q["signals"] if r["issues"]]
         if bad:
             kinds = ", ".join("%s %d" % (S_["ov_kind"].get(k, k), c) for k, c in q["count"].items() if c)
@@ -538,7 +538,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
                 r["name"] if one_kind else "%s (%s)" % (r["name"], ", ".join(S_["ov_kind"].get(k, k) for k in r["issues"]))
                 for r in bad[:8]) + (" …" if len(bad) > 8 else "")))
             p.hl("warn", 2.0, S_["ov_hl"].format(f=lr.name, n=_count(S_, "n_sigs", len(bad)), kinds=kinds))
-        else:
+        elif not o.get("noQuality"):                      # | no quality: [[quality]] says it in this report
             skipped_ = (lr.load_report or {}).get("skippedColumns") or []
             if not skipped_:
                 p.say(S_["ov_clean"])
