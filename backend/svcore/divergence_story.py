@@ -432,6 +432,8 @@ def _walk(a: Series, b: Series, r0: float, r1: float) -> Optional[Dict]:
     d = np.interp(g, ta, ya) - np.interp(g, tb, yb)
     if not np.isfinite(d).all():
         return None
+    s_ = float(np.max(np.abs(d))) or 1.0          # every test below is a ratio: read on d / its size (1e300 overflows)
+    d = d / s_
     inc = np.diff(d)
     n = len(inc)
     sig = float(np.std(inc))
@@ -449,7 +451,7 @@ def _walk(a: Series, b: Series, r0: float, r1: float) -> Optional[Dict]:
     vr = float(np.var(d[L:] - d[:-L])) / (L * sig ** 2)
     if not WALK_GROWS[0] <= vr <= WALK_GROWS[1]:
         return None
-    return {"sigma": sig, "n": n}
+    return {"sigma": sig * s_, "n": n}
 
 
 def few_levels(a: Series, b: Series) -> bool:

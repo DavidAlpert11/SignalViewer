@@ -726,3 +726,17 @@ def test_a_jump_is_told_with_another_only_at_the_same_sample():
         b = {**_base(), "x": (T, np.sin(T / 7) + 0.5 * (T >= tx)), "y": (T, 5 * np.sin(T) * np.where(T >= 23.0, 1.2, 1.0))}
         jumps = _kinds(_parted(a, b), "jump")
         assert len(jumps) == lines and set(jumps[0]["signals"]) == ({"x"} if lines == 2 else {"x", "y"})
+
+
+def test_values_of_1e300_tell_their_story_without_a_numeric_warning():
+    """U5: the random-walk test squared the difference's increments (overflow at 1e300): it reads d / its size."""
+    import warnings
+    for sc in (1e300, 1e-300):
+        a = (np.sin(T) + np.random.default_rng(0).normal(0, 0.01, len(T))) * sc
+        b = (np.sin(T) + np.random.default_rng(1).normal(0, 0.01, len(T)) + 0.5 * (T >= 20)) * sc
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            r = _parted({"x": (T, a)}, {"x": (T, b)})
+        assert r["ranked"] and r["story"]
+    assert ds._walk((T, np.cumsum(np.random.default_rng(2).normal(0, 1, len(T))) * 1e300),
+                    (T, np.cumsum(np.random.default_rng(3).normal(0, 1, len(T))) * 1e300), 0, 40) is not None
