@@ -20,6 +20,8 @@ from svcore import verdicts as vd
 W: Dict[str, Dict[str, Any]] = {
     "en": {
         "need2": "[[fidelity]] compares two recordings - a reference (a simulation) and a test; open both.",
+        "same": "[[fidelity]] was given {name} twice - it compares a reference with a DIFFERENT test recording: open the other one, or name both ([[fidelity | ref NAME]]).",
+        "no_ref": "No open recording is named like \"{ref}\" (open: {list}) - write `ref` with a part of the reference's file name.",
         "intro": "**{test}** against the reference **{ref}**{shift}. {tol}",
         "shift": " - aligned by {s} s on {on} (correlation {r})", "noshift": " - on the times as recorded",
         "tol": "Judged against `{f}` (declared tolerances).", "notol": "No tolerances file beside the recordings: the numbers "
@@ -36,6 +38,8 @@ W: Dict[str, Dict[str, Any]] = {
     },
     "he": {
         "need2": "[[fidelity]] משווה שתי הקלטות - ייחוס (סימולציה) וניסוי; פתחו את שתיהן.",
+        "same": "[[fidelity]] קיבל את {name} פעמיים - הוא משווה ייחוס להקלטת ניסוי אחרת: פתחו את השנייה, או ציינו את שתיהן ([[fidelity | ref NAME]]).",
+        "no_ref": "אין הקלטה פתוחה בשם כמו \"{ref}\" (פתוחות: {list}) - כתבו ב-`ref` חלק משם הקובץ של הייחוס.",
         "intro": "**{test}** מול הייחוס **{ref}**{shift}. {tol}",
         "shift": " - מיושר ב-{s} ש' לפי {on} (מתאם {r})", "noshift": " - בזמנים כפי שהוקלטו",
         "tol": "נשפט מול `{f}` (טולרנסים מוצהרים).", "notol": "אין קובץ טולרנסים ליד ההקלטות: המספרים למטה הם מידע, שום דבר לא "
@@ -155,6 +159,11 @@ def fidelity(p: Part, rids: List[str], arg: str, o: Dict):
     if len(rids) != 2:
         p.say("*%s*" % w["need2"])
         return
+    if rids[0] == rids[1]:                               # one recording twice: there is no test to compare it with
+        raise PartError(w["same"].format(name=p.store.get(rids[0]).name))
+    want = str(o.get("ref") or arg.strip())
+    if want and not any(want.lower() in p.store.get(r).name.lower() for r in rids):
+        raise PartError(w["no_ref"].format(ref=want, list=", ".join(p.store.get(r).name for r in rids)))
     c = compared(p.store, rids, o.get("ref") or arg.strip(), str(o.get("align") or ""))
     assert c is not None
     st = p.store

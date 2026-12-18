@@ -44,3 +44,17 @@ def test_without_tolerances_nothing_fails(tmp_path):
     md = out.read_text(encoding="utf-8")
     assert "No declared criteria - observations only" in md and "No tolerances file beside the recordings" in md
     assert "| ✖ |" not in md
+
+
+def test_one_recording_twice_or_a_reference_not_open_is_said():
+    """Follow-up 18: the same recording twice raised StopIteration; a `ref` naming no file was English only."""
+    from app.reportparts import expand_all
+    from app.store import Store
+    st = Store()
+    a, b = st.open_file(FILES[0]).id, st.open_file(FILES[1]).id
+    for runs, opts, en, he in (([a, a], [], "was given sim_attitude_doublets.mat twice", "פעמיים"),
+                               ([a, b], ["ref nothing"], 'No open recording is named like "nothing"', 'אין הקלטה פתוחה בשם כמו "nothing"')):
+        for lang, want in (("en", en), ("he", he)):
+            items = [{"kind": "part", "part": "fidelity", "arg": "", "opts": opts, "runs": runs}]
+            expand_all(st, "⟦0⟧", items, lang)
+            assert items[0]["kind"] == "error" and want in items[0]["error"], items[0]
