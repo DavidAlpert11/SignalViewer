@@ -61,8 +61,10 @@ def test_a_sweeps_table_joins_the_report(pg):
     pg.click(".rd .demo-guide .demo-next")
     pg.wait_for_selector(".rd .demo-guide[data-step='done']", timeout=90000)
     now = pg.evaluate(DOC)
-    assert now.startswith(doc.rstrip()) and now.count("[[sweep drone_tuning]]") == 1, now[len(doc) - 50:]
-    assert now.index("[[differences]]") < now.index("[[sweep drone_tuning]]")
+    # FINB (placePiece): the table's section goes in before the closing Conclusions, the rest of the text unchanged
+    block = "## The tuning (Sweeps)\n\n[[sweep drone_tuning]]\n\n"
+    assert now.count("[[sweep drone_tuning]]") == 1 and now.replace(block, "", 1).rstrip() == doc.rstrip(), now[len(doc) - 50:]
+    assert now.index("[[differences]]") < now.index("[[sweep drone_tuning]]") < now.index("## Conclusions")
     preview_has(pg, "kp_roll", "drone_tuning", "The mission and its verdict")
     assert pg.evaluate("window.__sv.state().panel") == "report"         # the Report stays on screen
     # the table is open in Sweeps, once
