@@ -377,20 +377,24 @@ def test_the_command_line_the_route_and_the_report_part_say_the_same(capsys, fa,
 T = np.round(np.arange(0, 60, 0.01), 9)
 
 
-@pytest.mark.xfail(strict=True, reason="divergence_story._state looks 'just before' the parting at t - 1e-9 s: at "
-                   "epoch times (1.7e9, float spacing 2.4e-7 s) that IS t, so the run that switched is told wrong "
-                   "(B instead of A) and the other run's same switch is lost. Reproduction: a mode IDLE -> RUN at 10 s "
-                   "in A and at 10.5 s in B, both clocks + 1.7e9.")
 def test_a_state_switch_is_told_the_same_at_epoch_times():
+    """"Just before" a switch is the previous SAMPLE, never t minus a constant: t - 1e-9 is t itself at epoch seconds
+    (1.7e9, float spacing 2.4e-7 s) - the run that switched was told wrong and the other run's switch lost. Also on a
+    clock in seconds since boot counted far (1e7 s) and in microseconds (x 1e6, the same question in other units)."""
     def mode(t0):
         return np.where(T >= t0, 1.0, 0.0)
     lab = {"mode": {0: "IDLE", 1: "RUN"}}
     told = []
-    for off in (0.0, 1.7e9):
+    for off in (0.0, 1.7e9, 1e7):
         e = next(e for e in ask({"mode": (T + off, mode(10.0))}, {"mode": (T + off, mode(10.5))}, labels=lab)["story"]
                  if e["kind"] == "state")
         told.append((e["run"], e["t"] - off, None if e["otherSwitch"] is None else e["otherSwitch"] - off))
-    assert told[0][0] == told[1][0] and told[0][1:] == pytest.approx(told[1][1:], abs=1e-6)
+    e = next(e for e in ask({"mode": (T * 1e6, mode(10.0))}, {"mode": (T * 1e6, mode(10.5))}, labels=lab)["story"]
+             if e["kind"] == "state")
+    told.append((e["run"], e["t"] / 1e6, None if e["otherSwitch"] is None else e["otherSwitch"] / 1e6))
+    assert told[0][0] == "A" and told[0][2] == pytest.approx(10.5)
+    for got in told[1:]:
+        assert got[0] == told[0][0] and got[1:] == pytest.approx(told[0][1:], abs=1e-6)
 
 
 def test_a_state_read_as_codes_in_one_run_is_not_a_parting():

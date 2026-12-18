@@ -95,6 +95,13 @@ def _at(t: np.ndarray, y: np.ndarray, at: float) -> Optional[float]:
     return float(y[i]) if 0 <= i < len(y) and np.isfinite(y[i]) else None
 
 
+def _before(t: np.ndarray, y: np.ndarray, at: float) -> Optional[float]:
+    """The value held just before `at`: the last sample BEFORE it - an index, never `at` minus a constant (at epoch
+    times, 1.7e9 s, a step of 1e-9 s is below the float's spacing and is `at` itself)."""
+    i = int(np.searchsorted(t, at, side="left")) - 1
+    return float(y[i]) if 0 <= i < len(y) and np.isfinite(y[i]) else None
+
+
 # ------------------------------------------------------------------ the attitude, by the signals' names
 def _key(name: str) -> Optional[Tuple[str, str, Optional[str]]]:
     """(the group's key, its role, its unit) of an attitude signal's name, as the objects' detection reads names."""
@@ -323,7 +330,7 @@ def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dic
     va, vb = _at(a[0], a[1], t), _at(b[0], b[1], t)
 
     def before(s: Series) -> Optional[float]:
-        return _at(s[0], s[1], t - 1e-9)
+        return _before(s[0], s[1], t)
     run = "B" if before(b) != vb or before(a) == va else "A"
     mine, theirs = (b, a) if run == "B" else (a, b)
     new, was = (vb, before(b)) if run == "B" else (va, before(a))
