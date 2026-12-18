@@ -517,10 +517,8 @@ def test_a_vector_line_names_only_the_components_that_parted():
     assert "(n, e, d)" not in text and "vel.n parted first" in text
 
 
-@pytest.mark.xfail(strict=True, reason="Times are printed with 4 - 6 significant digits: on a clock in epoch seconds "
-                   "every time reads '1.7e+09 s' ('between 1.7e+09 and 1.7e+09 s', 'the whole overlap: 1.7e+09 .. "
-                   "1.7e+09 s') - the CLI's _t / the parts' tsec.")
 def test_times_on_an_epoch_clock_are_told_to_the_second():
+    """U1: a moment keeps its hundredths at any magnitude ("1.7e+09" was every time on an epoch clock)."""
     from signalviewer.investigation import parted_lines
     off = 1.7e9
     A = {"x": (T + off, np.round(np.sin(T), 6))}

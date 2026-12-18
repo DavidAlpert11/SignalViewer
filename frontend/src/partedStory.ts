@@ -9,6 +9,32 @@ import { fmtNum, type Lang, type TKey } from "./i18n";
 export type Tr = (k: TKey, p?: Record<string, string | number>) => string;
 type E = PartedEvent & Record<string, unknown>;
 
+/** U1: a moment, whatever its magnitude - `sig` significant digits (as fmtNum), but never fewer decimals than a
+ *  moment of 10^(sig-1) s gets: a clock in epoch seconds keeps its hundredths ("1702912345.25", never "1.7e+9"); the
+ *  report's and the CLI's `sec` (app/reportparts_investigate.py), the same rule. */
+export function fmtSec(t: number, lang: Lang, sig = 4): string {
+  if (!Number.isFinite(t) || Math.abs(t) < 10 ** (sig - 1)) return fmtNum(t, lang, sig);
+  return t.toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: Math.floor(sig / 2), useGrouping: false });
+}
+
+/** U2: numbers said together (a value and the range it left, a jump's two ends) - more digits until two different
+ *  numbers never read the same ("35.64 .. 35.64"); the report's `nums`. `f` formats one with `d` digits. */
+export function apart(vs: number[], f: (v: number, d: number) => string, sig = 4): string[] {
+  let out = vs.map((v) => f(v, sig));
+  for (let d = sig + 1; d <= 17; d++) {
+    if (vs.every((a, i) => vs.every((b, j) => j >= i || a === b || out[i] !== out[j]))) return out;
+    out = vs.map((v) => f(v, d));
+  }
+  return out;
+}
+
+/** a number with `d` significant digits - fmtNum's form, with the digits kept where it writes an exponent */
+export function fmtDigits(v: number, lang: Lang, d: number): string {
+  const a = Math.abs(v);
+  if (a !== 0 && Number.isFinite(v) && (a >= 1e6 || a < 1e-3)) return v.toExponential(Math.max(3, d - 1));
+  return fmtNum(v, lang, d);
+}
+
 /** a signal's name without its unit, isolated */
 export const bare = (n: string) => `\u2068${n.replace(/\s*\[[^\]]*\]\s*$/, "")}\u2069`;
 const iso = (v: string) => `\u2066${v}\u2069`;
@@ -18,6 +44,10 @@ export class Story {
   private tr: Tr; private lang: Lang; private ref: "A" | "B";
   constructor(tr: Tr, lang: Lang, ref: "A" | "B") { this.tr = tr; this.lang = lang; this.ref = ref; }
   private n = (v: unknown, d = 4) => iso(typeof v === "number" ? fmtNum(v, this.lang, d) : String(v ?? "–"));
+  /** a moment (U1) */
+  private s = (v: unknown) => iso(typeof v === "number" ? fmtSec(v, this.lang) : String(v ?? "–"));
+  /** numbers said together, told apart (U2) */
+  private ns = (vs: unknown[], d = 4) => apart(vs.map(Number), (v, k) => fmtDigits(v, this.lang, k), d).map(iso);
   private other = (run: unknown) => (run === "A" ? "B" : "A");
 
   /** names for a sentence: at most `most`, "and N more" */
@@ -44,7 +74,9 @@ export class Story {
   /** when: the time, or - uncertain - the range it lies in (within the range looked at: `from` .. `to`) */
   when(t: number, u?: unknown, from = -Infinity, to = Infinity): string {
     const un = typeof u === "number" ? u : 0;
-    return un > 0 ? this.tr("stBetween", { a: this.n(Math.max(from, t - un)), b: this.n(Math.min(to, t + un)) }) : this.tr("stAt", { t: this.n(t) });
+    if (!(un > 0)) return this.tr("stAt", { t: this.s(t) });
+    const [a, b] = apart([Math.max(from, t - un), Math.min(to, t + un)], (v, k) => fmtSec(v, this.lang, k)).map(iso);
+    return this.tr("stBetween", { a, b });
   }
 
   /** what an event comes after (an order, never a cause) */
@@ -70,20 +102,21 @@ export class Story {
         if (art.length) text += this.tr("stArtefact", { names: this.names(art) });
         const then = (e.then as { t: number; signals: string[] }[] | undefined) ?? [];
         if (then.length) {
-          const items = then.slice(0, 4).map((x) => this.tr("stThenItem", { names: this.said(e, x.signals, 3), t: this.n(x.t) })).join(", ");
+          const items = then.slice(0, 4).map((x) => this.tr("stThenItem", { names: this.said(e, x.signals, 3), t: this.s(x.t) })).join(", ");
           text += this.tr("stThen", { list: items }) + (then.length > 4 ? this.tr("stAndMore", { n: then.length - 4 }) : "");
         }
         return text;
       }
       case "outside": {
         const [lo, hi] = (e.refRange as number[]) ?? [NaN, NaN];
-        return this.tr(this.count(e) === 1 ? "stOutside" : "stOutsideMany", { names: this.said(e), ref: this.ref, value: this.n(e.value), lo: this.n(lo), hi: this.n(hi),
-          extreme: this.n(e.extreme), pct: this.n(Math.round(100 * Number(e.beyond)), 6) })
-          + (typeof e.back === "number" ? this.tr("stBack", { t: this.n(e.back) }) : "") + this.after(e);
+        const [value, l, h, extreme] = this.ns([e.value, lo, hi, e.extreme]);
+        return this.tr(this.count(e) === 1 ? "stOutside" : "stOutsideMany", { names: this.said(e), ref: this.ref, value, lo: l, hi: h,
+          extreme, pct: this.n(Math.round(100 * Number(e.beyond)), 6) })
+          + (typeof e.back === "number" ? this.tr("stBack", { t: this.s(e.back) }) : "") + this.after(e);
       }
       case "limit":
         return this.tr(sig.length === 1 ? "stLimit" : "stLimitMany", { names: this.names(sig), side: this.tr(e.side === "upper" ? "stUpper" : "stLower"), value: this.n(e.value), run,
-          until: typeof e.until === "number" ? this.tr("stUntil", { t: this.n(e.until) }) : this.tr("stToEnd") }) + this.after(e);
+          until: typeof e.until === "number" ? this.tr("stUntil", { t: this.s(e.until) }) : this.tr("stToEnd") }) + this.after(e);
       case "singular": {
         const tri = (e.triple as { roll: string; pitch: string; yaw: string } | undefined) ?? { roll: sig[0], pitch: sig[1], yaw: sig[2] };
         return this.tr("stSingular", { roll: bare(tri.roll), pitch: bare(tri.pitch), yaw: bare(tri.yaw), run, value: this.n(e.value),
@@ -94,24 +127,26 @@ export class Story {
       case "ends":
         return this.tr("stEnds", { run, by: this.n(e.by, 3), oth });
       case "state": {
-        const val = (r: string) => (r === "A" ? (e.textA as string) || this.n(e.a) : (e.textB as string) || this.n(e.b));
+        const known = (["a", "b", "was"] as const).filter((k) => typeof e[k] === "number");
+        const said = Object.fromEntries(this.ns(known.map((k) => e[k])).map((x, i) => [known[i], x])) as Record<string, string>;
+        const val = (r: string) => (r === "A" ? (e.textA as string) || (said.a ?? "–") : (e.textB as string) || (said.b ?? "–"));
         const say = (v: string) => (/^\u2066/.test(v) ? v : `\u2068${v}\u2069`);
         // a number with few levels steps (each run to its own value, or one run only); a named state switches
         const step = stepped(ev), one = sig.length === 1;
-        const p = { names: this.names(sig, 3), v: say(val(run)), run, oth, w: say(val(oth)), was: this.n(e.was) };
+        const p = { names: this.names(sig, 3), v: say(val(run)), run, oth, w: say(val(oth)), was: said.was ?? this.n(e.was) };
         let text = this.tr(step === "both" ? (one ? "stStepBoth" : "stStepBothMany") : step === "one" ? (one ? "stStepOne" : "stStepOneMany")
           : one ? "stStateOne" : "stStateMany", p);
         if (e.first) text += this.tr("stFirstParting");
         if (typeof e.otherSwitch === "number") {
           const lag = Number(e.lag);
           text += this.tr(step ? (lag > 0 ? "stStepOtherLater" : "stStepOtherEarlier") : lag > 0 ? "stOtherLater" : "stOtherEarlier",
-            { oth, t: this.n(e.otherSwitch), lag: this.n(Math.abs(lag), 3) });
+            { oth, t: this.s(e.otherSwitch), lag: this.n(Math.abs(lag), 3) });
         } else if (step !== "both") text += this.tr(step ? "stStepOtherNot" : "stOtherNot", { oth });
-        if (typeof e.back === "number") text += this.tr("stSameAgain", { t: this.n(e.back) });
+        if (typeof e.back === "number") text += this.tr("stSameAgain", { t: this.s(e.back) });
         const sch = e.scheduledBy as { name: string; levels: { at: number }[] } | undefined;
         if (sch?.levels?.length) {
           const at = [...new Set(sch.levels.map((l) => Number(l.at.toPrecision(4))))].sort((p, q) => p - q);
-          text += this.tr("stScheduled", { name: bare(sch.name), levels: at.map((x) => this.n(x)).join(", ") });
+          text += this.tr("stScheduled", { name: bare(sch.name), levels: this.ns(at).join(", ") });
         }
         return text + this.after(e);
       }
@@ -120,12 +155,13 @@ export class Story {
         const pairs = (e.pairs as string[][] | undefined) ?? [];
         const also = pairs.slice(1).map((p) => `${bare(p[0])} / ${bare(p[1])}`);
         // a range of zero (an estimate equal to its truth) read "within 0 … 0": kept them equal
-        return this.tr(lo === 0 && hi === 0 ? "stRelationEq" : "stRelation", { a: bare(sig[0]), b: bare(sig[1] ?? ""), run, value: this.n(e.value), ref: this.ref, lo: this.n(lo, 3), hi: this.n(hi, 3) })
+        return this.tr(lo === 0 && hi === 0 ? "stRelationEq" : "stRelation", { a: bare(sig[0]), b: bare(sig[1] ?? ""), run, value: this.ns([e.value, lo, hi])[0], ref: this.ref,
+          lo: this.ns([lo, hi], 3)[0], hi: this.ns([lo, hi], 3)[1] })
           + (also.length ? this.tr("stAlso", { list: also.slice(0, 3).join(", ") + (also.length > 3 ? this.tr("stAndMore", { n: also.length - 3 }) : "") }) : "")
           + this.after(e);
       }
       case "jump":
-        return this.tr("stJump", { name: bare(sig[0]), run, from: this.n(e.from), to: this.n(e.to), ref: this.ref, step: this.n(e.refMaxStep, 3) })
+        return this.tr("stJump", { name: bare(sig[0]), run, from: this.ns([e.from, e.to])[0], to: this.ns([e.from, e.to])[1], ref: this.ref, step: this.n(e.refMaxStep, 3) })
           + (sig.length > 1 ? this.tr("stWithIt", { names: this.names(sig.slice(1), 4) }) : "") + this.after(e);
       case "runaway":
         return this.tr("stRunaway", { name: bare(sig[0]), d: this.n(e.doubling, 2), run }) + this.after(e);
@@ -161,7 +197,7 @@ export class Story {
     if (checked && (e.explains === "all" || e.explains === "some")) text += this.tr("stShiftChecked", { n: this.n(checked, 6) });
     const d = e.drift as { start: number; end: number; t0: number; t1: number } | undefined;
     if (d) text += this.tr("stShiftDrift", { a: iso(shiftNumber(d.start, 0)), b: iso(shiftNumber(d.end, 0)),
-      t0: this.n(d.t0), t1: this.n(d.t1) });
+      t0: this.s(d.t0), t1: this.s(d.t1) });
     return text;
   }
 
@@ -181,7 +217,7 @@ export class Story {
     const xs = ((ev as E).artefacts as { t: number; kind: string; signals: string[] }[] | undefined) ?? [];
     const one = (x: { signals: string[] }) => x.signals.length === 1;
     return xs.map((x) => this.tr(x.kind === "jump" ? (one(x) ? "stArtJumpedOne" : "stArtJumped") : one(x) ? "stArtPartedOne" : "stArtParted",
-      { names: this.names(x.signals), t: this.n(x.t) }));
+      { names: this.names(x.signals), t: this.s(x.t) }));
   }
 
   /** *Where to look first*: the first parting; the first thing the other run did that the reference never did. */

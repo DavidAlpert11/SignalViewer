@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from app.reportparts_base import S
-from app.reportparts_investigate import between, look_first, shift_number, shift_row, story_at, story_sentence
+from app.reportparts_investigate import between, look_first, nums, shift_number, shift_row, story_at, story_sentence, tsec
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -51,7 +51,7 @@ def _words(code: Any) -> str:
 
 
 def _t(v: Optional[float]) -> str:
-    return "-" if v is None else f"{v:.6g} s"
+    return "-" if v is None else f"{tsec(v)} s"           # a moment on any clock (epoch seconds too) - the report's
 
 
 def _num(v: Optional[float]) -> str:
@@ -260,14 +260,15 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     shift = f", A moved by {-inv['shift']:.6g} s" if inv.get("shift") else ""
     rng = {"whole": "the whole overlap", "span": "the span", "event": "up to the event"}.get(r["kind"], r["kind"])
     out = [f"Where {inv['a']['name']} (A) and {inv['b']['name']} (B) parted - {how}{shift}; {rng}: "
-           f"{r['t0']:.6g} .. {r['t1']:.6g} s (B's time)", CAVEAT, ""]
+           f"{tsec(r['t0'])} .. {tsec(r['t1'])} s (B's time)", CAVEAT, ""]
     few = inv.get("fewShared")
     if few:                                       # finding 22: probably not runs of one system - said first
         out[2:2] = [S["en"]["pa_few1" if few["common"] == 1 else "pa_few"].format(n=few["common"], a=few["a"], b=few["b"], ta="A", tb="B")]
     differs = inv["inputs"]
     out.append("What differs in the inputs (of every signal both have):")
     if differs:
-        out += _table(["constant", "A", "B"], [[x["name"], _num(x["a"]), _num(x["b"])] for x in differs])
+        out += _table(["constant", "A", "B"], [[x["name"], *nums([x["a"], x["b"]])] if x["a"] is not None and x["b"] is not None
+                                               else [x["name"], _num(x["a"]), _num(x["b"])] for x in differs])
     else:
         out.append("  no constant differs")
     if inv.get("timeShift"):                    # IV10: a shift in time differs too - said, never applied
@@ -332,7 +333,7 @@ def changed(a) -> Tuple[int, Dict[str, Any], List[str]]:
     rid = recs[0]._id
     got = st._source().span(rid)
     if got is not None and (a.t1 <= got[0] or a.t0 >= got[1]):     # else: "nothing changed", every signal without data
-        raise RequestError(f"{a.t0:g} .. {a.t1:g} s is outside {recs[0].name}, which runs from {got[0]:.6g} to {got[1]:.6g} s: "
+        raise RequestError(f"{a.t0:g} .. {a.t1:g} s is outside {recs[0].name}, which runs from {tsec(got[0])} to {tsec(got[1])} s: "
                            "put --from / --to inside it.")
     sigs = [f"{rid}/{n}" for n in _names(recs, a.signals)]
     other = [recs[1]._id] if a.compare else []
@@ -382,8 +383,8 @@ def changed(a) -> Tuple[int, Dict[str, Any], List[str]]:
 def changed_lines(inv: Dict[str, Any]) -> List[str]:
     """The table for people: the signals that changed, earliest first, then the compared file's column."""
     b0, b1 = inv["base"]
-    out = [f"What changed in {inv['name']} between {inv['from']:.6g} and {inv['to']:.6g} s - each signal against its "
-           f"own usual level before ({b0:.6g} .. {b1:.6g} s)", CAVEAT_CHANGED, ""]
+    out = [f"What changed in {inv['name']} between {tsec(inv['from'])} and {tsec(inv['to'])} s - each signal against its "
+           f"own usual level before ({tsec(b0)} .. {tsec(b1)} s)", CAVEAT_CHANGED, ""]
     live = [x for x in inv["items"] if x["status"] == "changed" and not x.get("skip")]
     cmp = inv.get("compared")
     if live:

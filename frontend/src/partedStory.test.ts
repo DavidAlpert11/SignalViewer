@@ -3,7 +3,7 @@ import type { PartedEvent } from "./api";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
 import type { TKey } from "./i18n";
-import { lineSignals, relabel, shiftNumber, Story } from "./partedStory";
+import { apart, fmtSec, lineSignals, relabel, shiftNumber, Story } from "./partedStory";
 
 /* IV9: the sentences of the account - every kind the backend tells (svcore/divergence_story.py), in both languages, with
    the same facts as the CLI's English (signalviewer/investigation.py); a kind added later said by its name. */
@@ -203,5 +203,22 @@ describe("two sums of noise drifting apart (M1): one quiet line, and where to lo
     expect(plain(se.lookFirst({ parted: dr })[0])).toContain("Only BAT.CurrTot, BAT.EnrgTot parted (0.4 s)");
     expect(plain(sh.line(dr))).toContain("כמו הילוך מקרי");
     expect(plain(sh.lookFirst({ parted: dr })[0])).toContain("רק ב-BAT.CurrTot, BAT.EnrgTot");
+  });
+});
+
+describe("numbers a reader can use (U1, U2): the report's and the CLI's sec / nums", () => {
+  const se = new Story(fill(en as Record<string, string>), "en", "A");
+  it("a moment on an epoch clock keeps its hundredths; small ones as before", () => {
+    expect(fmtSec(1702912345.25, "en")).toBe("1702912345.25");
+    expect(fmtSec(8.02, "en")).toBe("8.02");
+    expect(plain(se.when(1700000012.34, 0))).toBe("1700000012.34 s");
+    expect(plain(se.when(1700000012.34, 2.5))).toBe("between 1700000009.84 and 1700000014.84 s");
+  });
+  it("two different numbers never read the same", () => {
+    expect(apart([35.6401, 35.6412], (v, d) => v.toPrecision(d))).toEqual(["35.640", "35.641"]);
+    const out: PartedEvent = { t: 2, kind: "outside", signals: ["lng"], run: "B", value: 35.6412, refRange: [35.6371, 35.6402], extreme: 35.6431, beyond: 1 };
+    expect(plain(se.line(out))).toContain("35.641 (A stayed within 35.637 … 35.64)");
+    const jump: PartedEvent = { t: 2, kind: "jump", signals: ["lon"], run: "B", from: 34.8712, to: 34.8743, refMaxStep: 0.0001 };
+    expect(plain(se.line(jump))).toContain("34.871 → 34.874");
   });
 });

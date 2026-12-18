@@ -270,7 +270,41 @@ def _ties(groups: Sequence[Dict]) -> Dict[str, str]:
 
 def tsec(v: Optional[float]) -> str:
     """A moment in seconds as precisely as the recordings say it (291.717, not 291.7): where to put a cursor."""
-    return "—" if v is None else "%.6g" % v
+    return "—" if v is None else sec(v, 6)
+
+
+def sec(t: float, sig: int = 4) -> str:
+    """A moment, whatever its magnitude (U1): `sig` significant digits, but never fewer decimals than a moment of
+    10^(sig-1) s gets - a clock in epoch seconds (1.7e9) keeps its hundredths ("1702912345.25", never "1.7e+09"); the
+    same rule as the screen's (frontend partedStory.ts `sec`)."""
+    t = float(t)
+    if not np.isfinite(t) or abs(t) < 10 ** (sig - 1):
+        return _g(t, ".%dg" % sig)
+    return _strip("%.*f" % (sig // 2, t))
+
+
+def _strip(x: str) -> str:
+    return x.rstrip("0").rstrip(".") if "." in x else x
+
+
+def moments(ts: Sequence[float], sig: int = 4) -> List[str]:
+    """Moments said together (a window's two ends): as `sec`, with more digits until different moments read
+    differently (U2)."""
+    return _apart(ts, lambda v, k: sec(v, k), sig)
+
+
+def nums(vs: Sequence[float], sig: int = 4) -> List[str]:
+    """Numbers said together (a value and the range it left, a jump's two ends): `sig` significant digits, more until
+    two different numbers never read the same (U2: "35.64 .. 35.64", "34.87 -> 34.87"). The screen's rule too."""
+    return _apart(vs, lambda v, k: _g(v, ".%dg" % k), sig)
+
+
+def _apart(vs: Sequence[float], f, sig: int) -> List[str]:
+    for k in range(sig, 18):
+        out = [f(v, k) for v in vs]
+        if all(out[a] != out[b] for a in range(len(vs)) for b in range(a) if float(vs[a]) != float(vs[b])):
+            return out
+    return out
 
 
 Range = Optional[Tuple[float, float]]
@@ -280,7 +314,8 @@ def between(t: float, u: float, S_: Dict[str, Any], rng: Range = None, i=lambda 
     """An uncertain moment as the time window it lies in - "between 2.92 and 4.4 s", as the screen says it ("3.66 ± 0.74"
     reads like a size); within the range looked at (`rng`). `i` isolates a number (the account's Hebrew)."""
     lo, hi = rng if rng else (-np.inf, np.inf)
-    return S_["st"]["between"].format(a=i(_g(max(lo, t - u), ".4g")), b=i(_g(min(hi, t + u), ".4g")))
+    a, b = moments([max(lo, t - u), min(hi, t + u)])
+    return S_["st"]["between"].format(a=i(a), b=i(b))
 
 
 def _when(x: Dict, S_: Dict[str, Any], rng: Range = None) -> str:
@@ -610,7 +645,7 @@ class _Words:
 
     def at(self, e: Dict, rng: Range = None) -> str:
         u = float(e.get("tUncertainty") or 0.0)
-        return between(float(e["t"]), u, {"st": self.W}, rng, self.i) if u > 0 else self.W["at"].format(t=self.i(_g(e["t"], ".4g")))
+        return between(float(e["t"]), u, {"st": self.W}, rng, self.i) if u > 0 else self.W["at"].format(t=self.i(sec(e["t"])))
 
     def after(self, e: Dict, ref: str) -> str:
         a = e.get("after")
@@ -634,6 +669,8 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> st
     k, sig = e["kind"], e["signals"]
     oth = "B" if e.get("run") == "A" else "A"
     n4 = lambda v: i(_g(v, ".4g"))                                     # noqa: E731
+    t4 = lambda v: i(sec(v))                                           # noqa: E731
+    n4s = lambda *vs: [i(x) for x in nums(vs)]                         # noqa: E731
     if k == "shift":
         return shift_sentence(e, lang, tags)
     if k == "parted":
@@ -645,21 +682,22 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> st
         if e.get("artefact"):
             text += W["artefact"].format(names=w.names(e["artefact"]))
         if e.get("then"):
-            items = ", ".join(W["then_one"].format(sig=w.said(x, x["signals"], 3), t=n4(x["t"])) for x in e["then"][:4])
+            items = ", ".join(W["then_one"].format(sig=w.said(x, x["signals"], 3), t=t4(x["t"])) for x in e["then"][:4])
             text += W["then"].format(list=items + (W["more"].format(n=len(e["then"]) - 4) if len(e["then"]) > 4 else ""))
         return text
     if k == "outside":
         lo, hi = e["refRange"]
-        back = W["back"].format(t=n4(e["back"])) if e.get("back") is not None else ""
-        return W["outside" if w.count(e, sig) == 1 else "outside_n"].format(sig=w.said(e, sig), ref=L(ref), value=n4(e["value"]), lo=n4(lo), hi=n4(hi), extreme=n4(e["extreme"]),
+        back = W["back"].format(t=t4(e["back"])) if e.get("back") is not None else ""
+        value, lo_, hi_, extreme = n4s(e["value"], lo, hi, e["extreme"])
+        return W["outside" if w.count(e, sig) == 1 else "outside_n"].format(sig=w.said(e, sig), ref=L(ref), value=value, lo=lo_, hi=hi_, extreme=extreme,
                                    pct=i(_g(100 * e["beyond"], ".0f")), back=back, after=w.after(e, L(ref)))
     if k == "limit":
-        until = W["until"].format(t=n4(e["until"])) if e.get("until") is not None else W["to_end"]
+        until = W["until"].format(t=t4(e["until"])) if e.get("until") is not None else W["to_end"]
         return W["limit" if len(sig) == 1 else "limit_n"].format(sig=w.names(sig), side=W["side"].get(e["side"], e["side"]), value=n4(e["value"]), run=L(e["run"]),
                                  until=until, after=w.after(e, L(ref)))
     if k == "singular":
         tr = e["triple"]
-        said = [W["art"].format(names=w.names(x["signals"]), t=n4(x["t"]),
+        said = [W["art"].format(names=w.names(x["signals"]), t=t4(x["t"]),
                                 verb=W[("art_jumped" if x["kind"] == "jump" else "art_parted") + ("1" if len(x["signals"]) == 1 else "")])
                 for x in e.get("artefacts") or []]
         arts = W["arts"].format(list="; ".join(said)) if said else ""
@@ -670,9 +708,12 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> st
     if k == "ends":
         return W["ends"].format(run=L(e["run"]), by=i(_g(e["by"], ".3g")), oth=L(oth))
     if k == "state":
+        known = [x for x in ("a", "b", "was") if e.get(x) is not None]
+        said_ = dict(zip(known, nums([e[x] for x in known])))
+
         def val(side: str) -> str:
             text = e.get("text" + side)
-            return i(text if text else _g(e[side.lower()], ".4g") if e.get(side.lower()) is not None else "-")
+            return i(text if text else said_.get(side.lower(), "-"))
         run = e.get("run", "B")
         o = "A" if run == "B" else "B"
         first = W["state_first"] if e.get("first") else ""
@@ -680,22 +721,22 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> st
         if step:                                   # a number with few levels steps; a named state switches
             both = step == "both"
             text = W["step_both" if both else "step_one"].format(sig=w.names(sig, 3), steps=W["steps1" if len(sig) == 1 else "stepsn"],
-                                                                 val=val(run), run=L(run), o=L(o), oval=val(o), was=n4(e["was"]), first=first)
+                                                                 val=val(run), run=L(run), o=L(o), oval=val(o), was=i(said_["was"]), first=first)
         else:
             text = W["state"].format(sig=w.names(sig, 3), is_=W["is1" if len(sig) == 1 else "isn"], val=val(run), run=L(run), o=L(o),
                                      oval=val(o), first=first)
         if e.get("otherSwitch") is not None:
             lag = e["lag"]
-            text += W["step_switch" if step else "switch"].format(o=L(o), t=n4(e["otherSwitch"]), lag=i(_g(abs(lag), ".3g")),
+            text += W["step_switch" if step else "switch"].format(o=L(o), t=t4(e["otherSwitch"]), lag=i(_g(abs(lag), ".3g")),
                                                                   when=W["later" if lag > 0 else "earlier"])
         elif step != "both":                       # both stepped at once: each to its own value, nothing more to say
             text += W["step_never" if step else "never"].format(o=L(o))
         if e.get("back") is not None:
-            text += W["again"].format(t=n4(e["back"]))
+            text += W["again"].format(t=t4(e["back"]))
         sch = e.get("scheduledBy")
         if sch:
             at = sorted({round(lv["at"], 3) for lv in sch["levels"]})
-            text += W["sched"].format(name=i(_bare(sch["name"])), levels=", ".join(n4(x) for x in at))
+            text += W["sched"].format(name=i(_bare(sch["name"])), levels=", ".join(n4s(*at)))
         return text + w.after(e, L(ref))
     if k == "relation":
         a, b = (i(_bare(n)) for n in sig[:2])
@@ -703,11 +744,14 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> st
         also = ["%s / %s" % (i(_bare(p[0])), i(_bare(p[1]))) for p in (e.get("pairs") or [])[1:]]
         more = W["also"].format(list=", ".join(also[:3]), more=W["also_more"] if len(also) > 3 else "") if also else ""
         # a range of zero (a simulation's estimate equal to its truth) read "within 0 .. 0": kept them equal
-        return W["relation_eq" if lo == hi == 0 else "relation"].format(a=a, b=b, run=L(e["run"]), value=n4(e["value"]), ref=L(ref), lo=i(_g(lo, ".3g")), hi=i(_g(hi, ".3g")),
+        value = n4s(e["value"], lo, hi)[0]
+        lo_, hi_ = (i(x) for x in nums([lo, hi], 3))
+        return W["relation_eq" if lo == hi == 0 else "relation"].format(a=a, b=b, run=L(e["run"]), value=value, ref=L(ref), lo=lo_, hi=hi_,
                                     also=more, after=w.after(e, L(ref)))
     if k == "jump":
         more = W["with_it"].format(names=w.names(sig[1:], 4)) if len(sig) > 1 else ""
-        return W["jump"].format(sig=i(_bare(sig[0])), run=L(e["run"]), frm=n4(e["from"]), to=n4(e["to"]), ref=L(ref),
+        frm, to = n4s(e["from"], e["to"])
+        return W["jump"].format(sig=i(_bare(sig[0])), run=L(e["run"]), frm=frm, to=to, ref=L(ref),
                                 step=i(_g(e["refMaxStep"], ".3g")), more=more, after=w.after(e, L(ref)))
     if k == "runaway":
         return W["runaway"].format(sig=i(_bare(sig[0])), d=i(_g(e["doubling"], ".2g")), run=L(e["run"]), after=w.after(e, L(ref)))
@@ -764,7 +808,7 @@ def shift_sentence(e: Dict, lang: str = "en", tags: Tags = None, rng: Range = No
     d = e.get("drift")
     if d:
         text += W["shift_drift"].format(a=i(shift_number(d["start"], 0)), b=i(shift_number(d["end"], 0)),
-                                        t0=i(_g(d["t0"], ".4g")), t1=i(_g(d["t1"], ".4g")))
+                                        t0=i(sec(d["t0"])), t1=i(sec(d["t1"])))
     return text
 
 

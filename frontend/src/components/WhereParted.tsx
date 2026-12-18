@@ -17,7 +17,7 @@ import { aboutTime, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy,
   scopeNames, shiftHelps, targetOf, targetSamples, wordOf, type DivergenceSettings, type PartedScope, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
-import { lineSignals, relabel, shiftNumber, Story } from "../partedStory";
+import { fmtSec, lineSignals, relabel, shiftNumber, Story } from "../partedStory";
 
 type Tags = { A: string; B: string };
 import TargetSelect from "./TargetSelect";
@@ -128,8 +128,8 @@ export default function WhereParted() {
       const caseId = caseAnswered("divergence", s, partedSnapshot(sum, s, names, r)) ?? undefined;
       // the journal, as What changed writes it (once per answer that says something new)
       const L = useApp.getState().lang;
-      const text = translate(L, "jParted", { a: A ? targetShort(A) : "A", b: B ? targetShort(B) : "B", from: fmtNum(r.range.t0, L, 6), to: fmtNum(r.range.t1, L, 6),
-        list: sum.ranked.slice(0, 4).map((x) => `${x.name} (${fmtNum(x.t, L, 4)} s)`).join(", ") || "–" });
+      const text = translate(L, "jParted", { a: A ? targetShort(A) : "A", b: B ? targetShort(B) : "B", from: fmtSec(r.range.t0, L, 6), to: fmtSec(r.range.t1, L, 6),
+        list: sum.ranked.slice(0, 4).map((x) => `${x.name} (${fmtSec(x.t, L)} s)`).join(", ") || "–" });
       const j = useApp.getState().journal;
       if (j[j.length - 1]?.text !== text) record(text, true, "changed", caseId);
     }).catch((e) => { if (!gone && !isAborted(e)) { setRes(null); setErr(String((e as Error).message)); } })
@@ -281,7 +281,7 @@ export default function WhereParted() {
         <div className={`pv-answer${busy ? " stale" : ""}`}>
           <p className="hint pv-header">
             {t("pvHeader", { a: `\u2068${A ? targetName(A) : "A"}\u2069`, b: `\u2068${B ? targetName(B) : "B"}\u2069`,
-              from: fmtNum(res.range.t0, lang, 6), to: fmtNum(res.range.t1, lang, 6) })}
+              from: fmtSec(res.range.t0, lang, 6), to: fmtSec(res.range.t1, lang, 6) })}
             {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: fmtNum(res.shift, lang, 4) }) : ""}</p>
           {/* IV9, the order for a reader who wants the answer in ten seconds: where to look first (the headline), what
               was changed (the inputs - usually a line), then what happened, in order */}
@@ -327,7 +327,7 @@ function LookFirst({ t, lang, res, order, ref_, tags, action }: { t: T; lang: La
   const lines = new Story(t, lang, ref_).lookFirst(res.lookFirst, res.range.t0, res.range.t1, res.story ?? []).map((x) => relabel(x, tags));
   const same = !order.length && !(res.story?.length);
   const already = res.already?.length ?? 0;
-  const range = { from: fmtNum(res.range.t0, lang, 6), to: fmtNum(res.range.t1, lang, 6) };
+  const range = { from: fmtSec(res.range.t0, lang, 6), to: fmtSec(res.range.t1, lang, 6) };
   return (
     <div className={`card wc-verdict pv-look${order.length ? " warn" : ""}`} data-same={same ? "1" : "0"}>
       {/* nothing parted in a span where signals were already apart: never "the runs are the same" */}
@@ -343,7 +343,7 @@ function LookFirst({ t, lang, res, order, ref_, tags, action }: { t: T; lang: La
 /** The order of the partings in one sentence (an answer without an account). */
 function summaryOf(t: T, lang: Lang, order: PartedSignal[]): string {
   const [first, ...rest] = order;
-  const at = fmtNum(first.t ?? 0, lang, 4);
+  const at = fmtSec(first.t ?? 0, lang);
   if (!rest.length) return t("pvSummaryOne", { first: first.name, t: at });
   return t("pvSummary", { first: first.name, t: at, rest: rest.slice(0, 5).map((x) => x.name).join(" → ") + (rest.length > 5 ? " …" : "") });
 }
@@ -457,7 +457,7 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
         {blocks.map((bl, bi) => (
           <tbody key={bi} className={bl.rows.length > 1 ? "pv-tieblock" : undefined}>
             {/* the tie's window holds its rows' own windows (it read "3 – 3.66" above a row "between 2.92 and 4.4") */}
-            {bl.rows.length > 1 && <tr className="pv-tie"><td colSpan={6}>{t("pvTie", tieWindow(bl.rows, bl.t0, bl.t1, res.range, num))}</td></tr>}
+            {bl.rows.length > 1 && <tr className="pv-tie"><td colSpan={6}>{t("pvTie", tieWindow(bl.rows, bl.t0, bl.t1, res.range, (v) => fmtSec(v, lang)))}</td></tr>}
             {bl.rows.map((x) => {
               k++;
               const u = x.tUncertainty ?? 0;
@@ -476,7 +476,7 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
                       x.drift ? t("pvNoteDrift") : ""].filter(Boolean).join("; ")}</span>}
                   </td>
                   {/* IV9: an uncertain time as the range it lies in */}
-                  <td className="num pv-when">{u > 0 ? st.when(x.t ?? 0, u, res.range.t0, res.range.t1) : <bdi dir="ltr">{num(x.t ?? 0)}</bdi>}</td>
+                  <td className="num pv-when">{u > 0 ? st.when(x.t ?? 0, u, res.range.t0, res.range.t1) : <bdi dir="ltr">{fmtSec(x.t ?? 0, lang)}</bdi>}</td>
                   <td className="pv-size">
                     <span className={x.up ? "up" : "down"}>{x.up ? "↑" : "↓"} {relabel(t(x.up ? "pvUp" : "pvDown"), tags)}</span>
                     {end && <span className="muted"> · {t("pvAtEnd", { d: ltr(num(end.d, 3)) })} ({t("pvTimes", { x: ltr(num(Math.min(end.ratio, 1e6), 2)) })})</span>}
@@ -603,7 +603,7 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols, sel, hot, setHot }: { 
             const b = e.currentTarget.getBoundingClientRect(), x = rows[Math.floor((e.clientY - b.top) / ROW_H)];
             const c = Math.min(res.cols - 1, Math.max(0, Math.floor(((e.clientX - b.left) / b.width) * res.cols)));
             if (!x) { setCell(null); return; }
-            const v = x.heat?.[c], tt = fmtNum(t0 + ((c + 0.5) / res.cols) * (t1 - t0), lang, 5);
+            const v = x.heat?.[c], tt = fmtSec(t0 + ((c + 0.5) / res.cols) * (t1 - t0), lang, 5);
             setCell({ x: e.clientX - b.left, y: e.clientY - b.top, text: v === null || v === undefined ? t("pvCellNone", { name: x.name, t: tt })
               : t("pvCell", { name: x.name, t: tt, x: fmtNum(v, lang, 3) }) });
           }}
@@ -618,7 +618,7 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols, sel, hot, setHot }: { 
               onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)} />) : null))}
         </div>
         <div />
-        <div className="pv-axis num"><span>{fmtNum(t0, lang, 5)}</span><span>{fmtNum(mid, lang, 5)}</span><span>{fmtNum(t1, lang, 5)} s</span></div>
+        <div className="pv-axis num"><span>{fmtSec(t0, lang, 5)}</span><span>{fmtSec(mid, lang, 5)}</span><span>{fmtSec(t1, lang, 5)} s</span></div>
       </div>
       <div className="pv-legend">
         <span className="pv-lbar" style={{ background: legend }}><i className="pv-lone" style={{ insetInlineStart: `${one}%` }} /></span>
@@ -641,7 +641,7 @@ function Rest({ t, lang, res }: { t: T; lang: Lang; res: DivergenceResult }) {
       {res.already.length > 0 && (
         <details className="pv-already" open>
           <summary>{t("pvAlready", { n: res.already.length })}</summary>
-          <ul>{res.already.map((x) => <li key={x.name} data-name={x.name}><bdi dir="ltr">{x.name}</bdi> <span className="muted">· {t("pvAlreadyAt", { t: fmtNum(x.t ?? 0, lang, 4) })}</span></li>)}</ul>
+          <ul>{res.already.map((x) => <li key={x.name} data-name={x.name}><bdi dir="ltr">{x.name}</bdi> <span className="muted">· {t("pvAlreadyAt", { t: fmtSec(x.t ?? 0, lang) })}</span></li>)}</ul>
         </details>
       )}
       {res.same.length > 0 && (
