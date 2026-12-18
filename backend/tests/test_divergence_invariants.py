@@ -540,9 +540,6 @@ def test_a_joined_recording_is_compared_in_all_its_files():
     assert res["range"]["t1"] > 110 and res["ranked"]
 
 
-@pytest.mark.xfail(strict=True, reason="A gap in one run (no samples from 30 to 35 s) is compared as the straight line "
-                   "across it: run_012.csv against itself with those rows removed - 'RPM parted between 30.53 and 31.95 s, "
-                   "largest -212.8 at 32.54 s', inside the gap; nothing says B has no data there.")
 def test_a_gap_in_one_run_is_not_a_parting():
     rng = np.random.default_rng(4)
     y = np.cumsum(rng.normal(0, 1, len(T)))                    # a wandering signal, noise-free as written

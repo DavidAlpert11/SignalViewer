@@ -343,8 +343,9 @@ def measured_noise(x: np.ndarray, sc: np.ndarray, w: int) -> float:
     constant, or an ADC's code flickering now and then - half a window or more of d is one value and its MAD is 0: it
     tells nothing of the noise, and a mostly-flat signal is read on where it lives)."""
     if len(x) < w or w < 2:
+        x = x[np.isfinite(x)]
         return float(1.4826 * _median(np.abs(x - _median(x)))) if len(x) else 0.0
-    sc = sc[sc > 0]
+    sc = sc[sc > 0]                                            # (a window with no data in one run: NaN, left out too)
     return float(np.percentile(sc, NOISE_QUANTILE)) if len(sc) else 0.0
 
 
@@ -362,7 +363,9 @@ def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float) -> np.ndarr
     raises it too: that is the spread rule's to find."""
     nb = max(1, len(x) // w)
     m = (nb - 1) * w                                           # equal windows; the last one takes the rest
-    sc = np.r_[sc[:nb - 1], 1.4826 * _median(np.abs(x[m:] - _median(x[m:])))]
+    last = x[m:][np.isfinite(x[m:])]
+    sc = np.r_[sc[:nb - 1], 1.4826 * _median(np.abs(last - _median(last))) if len(last) else np.nan]
+    sc = np.where(np.isfinite(sc), sc, usual)                  # a window with no data in one run: the usual noise
     if nb >= LOCAL_WINDOWS:
         h = LOCAL_WINDOWS // 2
         ext = np.r_[np.full(h, sc[0]), sc, np.full(h, sc[-1])]
@@ -432,8 +435,11 @@ def spread(d: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int, tau: int, leve
     rd = fd - level_at(ref, np.arange(n))
     m = nb * w
 
+    void = ~np.isfinite(d[:m]).reshape(nb, w).all(axis=1)    # a window with no data in a run (a gap): no scatter
+
     def per_window(x: np.ndarray) -> np.ndarray:
-        return np.mean((x[:m] ** 2).reshape(nb, w), axis=1)
+        s = np.mean((x[:m] ** 2).reshape(nb, w), axis=1)
+        return np.where(void, np.nan, s) if void.any() else s
     s2 = per_window(rd)
     # Both bands of d's scatter: the fast one (about its own level, w) and all of it (about the long reference). Noise
     # that grows - in a phase, or with the signal (multiplicative, a function of a noisy value) - grows in both bands
@@ -548,7 +554,8 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
         w = int(min(max(w0, CORR_TIMES * tau), max(9, n // 4)))
         lb = level_blocks(d, w)
         level = level_at(lb, np.arange(n))
-        x = _filled(e) - (level if e is d else running_median(e, w))   # the noise is read on d less a gain on shared noise
+        # the noise is read on d less a gain on shared noise; where a run has no data, none is read (NaN)
+        x = e - (level if e is d else running_median(e, w))
         sc = window_scatters(x, w)
         usual = max(measured_noise(x, sc, w), wd)
         out.update(regime="measured", noise=usual, level=lb, window=w, local=local_noise(x, sc, w, usual),
@@ -788,6 +795,40 @@ def _between(u: np.ndarray, t: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, n
     return lo, hi
 
 
+GAP_STEPS = 10         # a hole in a run's samples: longer than this many of its usual (median) steps ...
+GAP_TAIL = 2.0         # ... and than twice its 99th-percentile step (sampling that is irregular by nature - bursts of
+                       # bytes, events, values logged on change - has long steps often: those are its usual, no hole)
+
+
+def gaps(t: np.ndarray) -> np.ndarray:
+    """Where a run has no samples for much longer than it usually goes without one: (k, 2) [from, to] - its two samples
+    around each hole. Inside a hole the run says nothing: a straight line across 5 s of a 100 Hz signal is no data (a
+    gap in a recording, a dropped stretch, rows cut out). Its own sampling decides: an interval above GAP_STEPS x its
+    median step - one missing sample, or a few (jitter), is no hole - and GAP_TAIL x its 99th percentile (Poisson-like
+    sampling has intervals of 6.6 x its median in 1 % of them; twice that: one in 10 000 - a short stretch read as no
+    data, never a wrong answer). Cheap: the percentile only when the longest step is a candidate."""
+    if len(t) < 3:
+        return np.zeros((0, 2))
+    dt = np.diff(t)
+    lim = GAP_STEPS * float(_median(dt))
+    if not float(dt.max()) > lim:
+        return np.zeros((0, 2))
+    lim = max(lim, GAP_TAIL * float(np.percentile(dt, 99)))
+    i = np.flatnonzero(dt > lim)
+    return np.c_[t[i], t[i + 1]]
+
+
+def _no_data(u: np.ndarray, d: np.ndarray, holes: np.ndarray) -> np.ndarray:
+    """`d` with NaN at the grid times strictly inside a hole of either run (`gaps`) - as a stretch of NaN in the data,
+    no data for any rule, the noise or the heat map."""
+    if not len(holes):
+        return d
+    out = np.array(d, dtype=np.float64, copy=True)
+    for a0, a1 in holes:
+        out[np.searchsorted(u, a0, "right"):np.searchsorted(u, a1, "left")] = np.nan
+    return out
+
+
 def timed_difference(u: np.ndarray, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, va: np.ndarray,
                      vb: np.ndarray, d: np.ndarray, period: Optional[float]) -> np.ndarray:
     """A - B beyond the timing resolution of the two recordings: the gap between what each run's samples allow at each
@@ -847,12 +888,17 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
         if kind in (ka, kb):
             return {"done": {**out, "status": "skip", "skip": kind}, "kinds": (ka, kb)}
     period, u, va, vb, d = difference(ta, ya, tb, yb, lo, hi, name)
+    holes = {run: h[(h[:, 1] > lo) & (h[:, 0] < hi)] for run, h in (("A", gaps(ta)), ("B", gaps(tb)))}
+    hole = np.r_[holes["A"], holes["B"]]
+    d = _no_data(u, d, hole)
     inA, inB = (ta >= lo) & (ta <= hi), (tb >= lo) & (tb <= hi)
     base = threshold_base(ya[inA], yb[inB], va, vb, d, period)
     dts = [float(_median(np.diff(x))) for x in (ta, tb)]
     rate = 1.0 / max(dts) if max(dts) > 0 else 0.0                 # the coarser of the two
     step = float(_median(np.diff(u))) if len(u) > 1 else 0.0
     return {"lo": lo, "hi": hi, "period": period, "base": base, "rate": rate, "step": step, "twin": twin, "kinds": (ka, kb),
+            "holes": hole, **({"gaps": [{"run": run, "t0": float(a0), "t1": float(a1)} for run, h in holes.items()
+                                        for a0, a1 in h]} if len(hole) else {}),
             "_lined": (period, u, va, vb, d)}
 
 
@@ -861,7 +907,11 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
     """A prepared pair (not done) judged with k and floor: u, d, the timed difference, the threshold (`threshold_at`),
     the ratio (|A - B| / threshold: 1 where a rule fires) and where each rule fires (level, spike, spread). The pair is
     lined up again here (`difference`: the same numbers `prepare` read) unless `prepare` has just done it."""
-    period, u, va, vb, d = p["_lined"] if "_lined" in p else difference(ta, ya, tb, yb, p["lo"], p["hi"], name)
+    if "_lined" in p:
+        period, u, va, vb, d = p["_lined"]
+    else:
+        period, u, va, vb, d = difference(ta, ya, tb, yb, p["lo"], p["hi"], name)
+        d = _no_data(u, d, p["holes"])
     # sample by sample (noise-free) and the spike rule: only what the timing of the two grids does not explain; the
     # level, the noise and the scatter read A - B itself (a median and scatters are not fooled by one interval)
     dt_ = timed_difference(u, ta, ya, tb, yb, va, vb, d, period)
@@ -882,6 +932,10 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
             over_level = ratio > 1.0
             over_spike = np.zeros(len(d), dtype=bool)
     ratio = np.minimum(ratio, RATIO_CAP)                          # noise-free runs: huge ratios; capped, still finite
+    void = ~np.isfinite(d)
+    if void.any():                    # no data in a run (NaN, a gap): no rule fires there - the level is filled across
+        ratio = np.where(void, np.nan, ratio)
+        over_level, over_spike, over_spread = over_level & ~void, over_spike & ~void, over_spread & ~void
     return u, d, dt_, th, ratio, over_level, over_spike, over_spread
 
 
@@ -907,7 +961,8 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
     over = over_level | over_spike | over_spread
     half_window = 0.5 * th.get("window", 0) * p["step"]
     out.update(status="same", threshold=float(thr_u.max()), thresholdFrom=th["by"], regime=th["regime"],
-               noise=th["noise"], range=th["range"], rate=rate, overlap=[lo, hi], **({"period": period} if period else {}))
+               noise=th["noise"], range=th["range"], rate=rate, overlap=[lo, hi], **({"period": period} if period else {}),
+               **({"gaps": p["gaps"]} if "gaps" in p else {}))
     i_end = int(np.searchsorted(u, r1, "right"))                  # samples up to the range's end
     i_beg = int(np.searchsorted(u, r0, "left"))
     if i_end <= i_beg:

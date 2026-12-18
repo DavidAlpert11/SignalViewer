@@ -688,3 +688,33 @@ def test_float32_is_told_only_from_more_than_a_few_levels():
     assert dv.resolution((np.sin(t) * 1e3).astype(np.float32).astype(np.float64))[2] == np.finfo(np.float32).eps
     a, b = np.where(t >= 3, 1.0, 0.0) + 1e6, np.where(t >= 3, 1.1, 0.0) + 1e6
     assert dv.divergence([("x", (t, a), (t, b))], 0, 60, cols=10)["ranked"][0]["t"] == pytest.approx(3.0)
+
+
+def test_a_gap_in_one_run_is_no_data_not_a_straight_line():
+    """W10: 5 s with no samples in B (rows cut out) is no data for every rule, the noise and the heat map - never the
+    straight line across it; the item says where (`gaps`); a real parting after the gap is still found where it is."""
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    y = np.sin(t) + 0.5 * np.sin(7.3 * t)                      # it moves a lot inside the gap
+    keep = (t < 30) | (t > 35)
+    r = dv.divergence([("x", (t, y), (t[keep], y[keep]))], 0, 60, cols=60)
+    x = r["same"][0]
+    assert x["gaps"] == [{"run": "B", "t0": pytest.approx(29.99), "t1": pytest.approx(35.01)}]
+    assert x["heat"][31:35] == [None] * 4 and x["heat"][29] is not None and x["heat"][36] is not None
+    b = y + 0.2 * (t >= 40)
+    x = dv.divergence([("x", (t, y), (t[keep], b[keep]))], 0, 60, cols=60)["ranked"][0]
+    assert x["t"] == pytest.approx(40.0)
+    rng = np.random.default_rng(2)                              # with noise: the noise is not read across the hole
+    a, b = y + rng.normal(0, 0.01, len(t)), y + rng.normal(0, 0.01, len(t))
+    assert not dv.divergence([("x", (t, a), (t[keep], b[keep]))], 0, 60, cols=10)["ranked"]
+
+
+def test_what_is_a_gap_is_read_from_the_runs_own_sampling():
+    """A hole is many of the run's usual steps AND twice its 99th-percentile step: one dropped sample, Poisson-like
+    sampling, bursts with idle time between them are no gaps; 5 s without a sample at 100 Hz is."""
+    rng = np.random.default_rng(0)
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    assert not len(dv.gaps(np.delete(t, [100, 2000, 2001])))
+    assert not len(dv.gaps(np.sort(rng.uniform(0, 60, 6000))))
+    burst = np.concatenate([k * 0.01 + np.arange(10) * 8.7e-5 for k in range(3000)])
+    assert not len(dv.gaps(burst))
+    assert dv.gaps(t[(t < 30) | (t > 35)]).tolist() == [[pytest.approx(29.99), pytest.approx(35.01)]]
