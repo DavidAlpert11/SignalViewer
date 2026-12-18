@@ -138,7 +138,7 @@ def attitude_angles(pairs: Sequence[Tuple[str, Series, Series]], res: Dict) -> L
         sb = [(_f(by[n][1][0]), _f(by[n][1][1])) for n in names]
         lo = max(max(float(s[0][0]) for s in sa), max(float(s[0][0]) for s in sb))
         hi = min(min(float(s[0][-1]) for s in sa), min(float(s[0][-1]) for s in sb))
-        u = np.union1d(sa[0][0][_in(sa[0][0], lo, hi)], sb[0][0][_in(sb[0][0], lo, hi)])
+        u = _union(sa[0][0][_in(sa[0][0], lo, hi)], sb[0][0][_in(sb[0][0], lo, hi)])
         ang = quat_angle(np.array([np.interp(u, t, y) for t, y in sa]), np.array([np.interp(u, t, y) for t, y in sb]))
         m = _in(u, res["range"]["t0"], res["range"]["t1"]) & np.isfinite(ang) if "range" in res else np.isfinite(ang)
         if not m.any():
@@ -272,6 +272,14 @@ def _nodata(name: str, a: Series, b: Series, r0: float, r1: float, persist: int,
     return out
 
 
+def _union(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """np.union1d(x, y) - the sorted distinct times of both; when both are one strictly increasing grid (two runs of
+    one simulation), that grid itself, without sorting two million times (IV perf)."""
+    if len(x) == len(y) and np.array_equal(x, y) and bool(np.all(x[1:] > x[:-1])):
+        return np.asarray(x)
+    return np.union1d(x, y)
+
+
 def _entries(t: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """When a level signal enters each of its values: (times, values) - its first sample, then every change."""
     ok = np.isfinite(y)
@@ -293,7 +301,7 @@ def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dic
     # looked for from a little before the ranking's time; none: no state line (the parting stays a parted line)
     per = max(float(np.median(np.diff(a[0]))) if len(a[0]) > 1 else 0.0, float(np.median(np.diff(b[0]))) if len(b[0]) > 1 else 0.0)
     t0 = x["t"] - (x.get("tUncertainty") or 0.0) - 2 * per
-    u = np.union1d(a[0][a[0] >= t0], b[0][b[0] >= t0])
+    u = _union(a[0][a[0] >= t0], b[0][b[0] >= t0])
     if not len(u):
         return None
     ha = a[1][np.clip(np.searchsorted(a[0], u, side="right") - 1, 0, len(a[1]) - 1)]
@@ -319,7 +327,7 @@ def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dic
     def text(v: Optional[float], lab: Dict) -> Optional[str]:
         return lab.get(int(v)) if v is not None and float(v).is_integer() else None
     # when the two agree again (the same value, both runs, for `persist` of their samples): an event that ENDS
-    u = np.union1d(a[0][a[0] >= t], b[0][b[0] >= t])
+    u = _union(a[0][a[0] >= t], b[0][b[0] >= t])
     back = None
     if len(u):
         ia = np.clip(np.searchsorted(a[0], u, side="right") - 1, 0, len(a[1]) - 1)

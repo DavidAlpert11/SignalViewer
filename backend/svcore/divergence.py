@@ -69,7 +69,7 @@ def _median(x: np.ndarray):
     if n < MEDIAN_SCREEN:
         return np.median(x)
     k1, k2 = (n - 1) // 2, n // 2
-    s = np.sort(x[::32])
+    s = np.sort(x[::max(16, n // 4096)])                     # about 4096 values: a short sort, a narrow bracket
     m = len(s)
     c = 2.0 * np.sqrt(m)                                      # 4 standard errors of a sample quantile's rank
     lo, hi = s[max(0, int(k1 / (n - 1) * (m - 1) - c))], s[min(m - 1, int(k2 / (n - 1) * (m - 1) + c) + 1)]
@@ -237,8 +237,12 @@ def _res_at(r: Resolution, m: np.ndarray, e: Optional[np.ndarray] = None) -> np.
         return eps * m
     if e is None:
         e = _decade(m)
-    j = np.clip(np.searchsorted(dec, np.where(np.isfinite(e), e, dec[0]), "right") - 1, 0, len(dec) - 1)
-    return np.maximum(steps[j], eps * m)
+    # steps[searchsorted(dec, e, "right") - 1], clipped, for whole decades (a decade with no step of its own takes the
+    # one below): a table over dec's span - a few passes, not a search per sample. NaN (no size) takes dec[0]'s.
+    span = int(dec[-1] - dec[0])
+    table = steps[np.searchsorted(dec, dec[0] + np.arange(span + 1), "right") - 1]
+    k = np.fmin(np.fmax(e - dec[0], 0.0), float(span)).astype(np.int64)
+    return np.maximum(table[k], eps * m)
 
 
 RATIO_CAP = 1e9         # |A - B| / threshold is given up to this (a noise-free pair: the threshold is tiny)
@@ -344,7 +348,7 @@ LOCAL_WINDOWS = 5      # measured: the local noise is the median of this many ne
 
 def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float) -> np.ndarray:
     """The noise of A - B in each window of `w` samples (a measured pair; the last window takes the rest - sample i is
-    in window min(i // w, windows - 1)): the robust scatter (1.4826 x MAD) of d about its level (`x`: d less its level;
+    in window min(i // w, windows - 1), `_per_sample`): the robust scatter (1.4826 x MAD) of d about its level (`x`: d less its level;
     `sc`: its whole windows' `window_scatters`) in each window, the median of LOCAL_WINDOWS neighbouring windows, never
     below the usual (global) noise. Noise that follows the signal - multiplicative noise, a sensor noisier in one phase in both runs, a
     nonlinear function of a noisy value (a quaternion's component: its noise grows with the angle) - is judged where
@@ -361,9 +365,12 @@ def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float) -> np.ndarr
     return np.maximum(sc, usual)
 
 
-def _windows(n: int, w: int) -> np.ndarray:
-    """The window of `w` samples each sample is in (the last window takes the rest)."""
-    return np.minimum(np.arange(n) // w, max(1, n // w) - 1)
+def _per_sample(v: np.ndarray, n: int, w: int) -> np.ndarray:
+    """Values per window of `w` samples given to each of the `n` samples (the last window takes the rest)."""
+    nb = max(1, n // w)
+    counts = np.full(nb, w)
+    counts[-1] = n - (nb - 1) * w
+    return np.repeat(v, counts)
 
 
 def reversals(y: np.ndarray, tiny: float = 0.0) -> float:
@@ -407,7 +414,7 @@ def spread(d: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int, tau: int, leve
     scatter is a vibration, not a wander: at least SPREAD_PERIODIC of its extra variance remains about a reference a
     third as long (a random walk keeps about a third; a vibration faster than that, all). The pair parts at
     SPREAD_BLOCKS firing windows in a row.
-    Per window of `w` samples (`_windows`; IV perf: what a pair keeps - `expand` gives them to every sample): {term:
+    Per window of `w` samples (`_per_sample`; IV perf: what a pair keeps - `expand` gives them to every sample): {term:
     what is left / its limit (under 1 outside a run of firing windows) - the heat; over: inside such a run of windows;
     limit; ref: the long reference's `level_blocks` (d about it refines the time)}. `level`: running_median(d, w)."""
     n = len(d)
@@ -563,11 +570,11 @@ def expand(base: Dict, va: np.ndarray, vb: np.ndarray, period: Optional[float]) 
     out["res"] = RESOLUTION_SAFETY * (res_a if resb is None else np.maximum(res_a, _res_at(resb, m, e)))
     if base["regime"] == "measured":
         n = len(va)
-        idx = _windows(n, base["window"])
-        out.update(level=level_at(base["level"], np.arange(n)), local=base["local"][idx])
+        w = base["window"]
+        out.update(level=level_at(base["level"], np.arange(n)), local=_per_sample(base["local"], n, w))
         sp = base["spread"]
         if sp is not None:
-            out["spread"] = {"term": sp["term"][idx], "over": sp["over"][idx], "limit": sp["limit"][idx], "ref": sp["ref"]}
+            out["spread"] = {**sp, **{key: _per_sample(sp[key], n, w) for key in ("term", "over", "limit")}}
     return out
 
 
@@ -646,11 +653,16 @@ def first_run(over: np.ndarray, i0: int, i1: int, persist: int) -> Optional[int]
     if i1 <= i0:
         return None
     need = max(1, min(persist, len(over) - i0))
-    seg = over[i0:min(len(over), i1 + need - 1)].astype(np.int32)
+    seg = over[i0:min(len(over), i1 + need - 1)]
     if len(seg) < need:
         return None
-    run = np.convolve(seg, np.ones(need, dtype=np.int32), "valid")
-    hits = np.flatnonzero(run[:i1 - i0] >= need)
+    if need > 8:
+        run = np.convolve(seg.astype(np.int32), np.ones(need, dtype=np.int32), "valid") >= need
+    else:    # `need` in a row, each one (IV perf: a few boolean passes; a convolution of a million took 4 ms)
+        run = seg[:len(seg) - need + 1].astype(bool)
+        for j in range(1, need):
+            run &= seg[j:len(seg) - need + 1 + j]
+    hits = np.flatnonzero(run[:i1 - i0])
     return i0 + int(hits[0]) if len(hits) else None
 
 
@@ -808,7 +820,7 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
     pair up again - a few interpolations - rather than keep 8 bytes a sample of each array). {"done": the item itself}
     for a pair with nothing to compare (no data, a constant, a counter); else {lo, hi, period, base (`threshold_base`),
     rate, step (the grid's), twin (both runs' samples the same)}; `kinds`: what `uninformative` says of each run (not
-    for no data)."""
+    for no data); and "_lined" (the lined-up pair, for the judge that follows at once - never kept)."""
     ta, ya = _f(a[0]), _f(a[1])
     tb, yb = _f(b[0]), _f(b[1])
     out: Dict = {"name": name, "status": "nodata"}
@@ -835,15 +847,16 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
     dts = [float(_median(np.diff(x))) for x in (ta, tb)]
     rate = 1.0 / max(dts) if max(dts) > 0 else 0.0                 # the coarser of the two
     step = float(_median(np.diff(u))) if len(u) > 1 else 0.0
-    return {"lo": lo, "hi": hi, "period": period, "base": base, "rate": rate, "step": step, "twin": twin, "kinds": (ka, kb)}
+    return {"lo": lo, "hi": hi, "period": period, "base": base, "rate": rate, "step": step, "twin": twin, "kinds": (ka, kb),
+            "_lined": (period, u, va, vb, d)}
 
 
 def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, name: str, k: float,
            floor: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray, Dict, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """A prepared pair (not done) judged with k and floor: u, d, the timed difference, the threshold (`threshold_at`),
     the ratio (|A - B| / threshold: 1 where a rule fires) and where each rule fires (level, spike, spread). The pair is
-    lined up again here (`difference`: the same numbers `prepare` read)."""
-    period, u, va, vb, d = difference(ta, ya, tb, yb, p["lo"], p["hi"], name)
+    lined up again here (`difference`: the same numbers `prepare` read) unless `prepare` has just done it."""
+    period, u, va, vb, d = p["_lined"] if "_lined" in p else difference(ta, ya, tb, yb, p["lo"], p["hi"], name)
     # sample by sample (noise-free) and the spike rule: only what the timing of the two grids does not explain; the
     # level, the noise and the scatter read A - B itself (a median and scatters are not fooled by one interval)
     dt_ = timed_difference(u, ta, ya, tb, yb, va, vb, d, period)

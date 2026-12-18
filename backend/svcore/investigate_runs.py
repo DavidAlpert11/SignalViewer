@@ -459,10 +459,11 @@ def _kept(src: Source, a_names: Dict[str, str], b_names: Dict[str, str], shift: 
         p = CACHE.get(key) if key else None
         if p is None:
             p = prepare(a, b, name)
-            nb = nbytes_of(p)
+            kept = {k: v for k, v in p.items() if k != "_lined"}     # the lined-up pair is for this judge only
+            nb = nbytes_of(kept)
             if key and nb <= room[0]:
                 room[0] -= nb
-                CACHE.put(key, p, "parted", nbytes=nb)
+                CACHE.put(key, kept, "parted", nbytes=nb)
         if "kinds" in p and not (labels[name][0] or labels[name][1]):      # a state by its texts: read as values there
             kinds[name] = p["kinds"]
         return p
