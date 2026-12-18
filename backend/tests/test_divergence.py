@@ -669,7 +669,7 @@ def test_values_of_1e300_and_1e_300_part_without_a_numeric_warning():
     import warnings
     t = np.round(np.arange(0, 60, 0.01), 9)
     for sc in (1e300, 1e-300):
-        a = np.sin(t) * sc
+        a = (np.sin(t) + np.random.default_rng(0).normal(0, 0.01, len(t))) * sc      # noisy: the measured rules too
         b = a.copy()
         b[3000:] *= 1.001
         with warnings.catch_warnings():

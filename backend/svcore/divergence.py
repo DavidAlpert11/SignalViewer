@@ -1236,6 +1236,17 @@ def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Op
                  cols=cols, spark_n=spark_n)
 
 
+SCALE_LIMIT = 2.0 ** 300   # values beyond this (or under its inverse) are scaled by a power of two before their squares
+
+
+def _scale_of(ya: np.ndarray, yb: np.ndarray) -> float:
+    """A power of two that brings the runs' largest magnitude near 1 when it is beyond SCALE_LIMIT either way; else 1."""
+    m = max([float(np.max(np.abs(y))) for y in (ya, yb) if len(y)] or [0.0])
+    if m == 0 or 1.0 / SCALE_LIMIT < m < SCALE_LIMIT:
+        return 1.0
+    return float(2.0 ** -np.round(np.log2(m)))
+
+
 def prepare(a: Series, b: Series, name: str) -> Dict:
     """IV perf: what `part_one` reads from the pair whatever is asked of it (the range, k, the floor, persist, the
     heat map's columns): the threshold's costly part - kept by the caller for a question asked again (a resize, the
@@ -1264,6 +1275,9 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
     for kind in ("counter", "heartbeat"):
         if kind in (ka, kb):
             return {"done": {**out, "status": "skip", "skip": kind}, "kinds": (ka, kb)}
+    sc = _scale_of(ya, yb)
+    if sc != 1.0:                    # values of 1e300 (or 1e-300): worked on scaled by a power of two - exact - so no
+        ya, yb = ya * sc, yb * sc    # square overflows; every number said is given back in the runs' own units
     period, u, va, vb, d = difference(ta, ya, tb, yb, lo, hi, name)
     holes = {run: h[(h[:, 1] > lo) & (h[:, 0] < hi)] for run, h in (("A", gaps(ta)), ("B", gaps(tb)))}
     hole = np.r_[holes["A"], holes["B"]]
@@ -1278,6 +1292,7 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
     rate = 1.0 / max(dts) if max(dts) > 0 else 0.0                 # the coarser of the two
     step = float(_median(np.diff(u))) if len(u) > 1 else 0.0
     return {"lo": lo, "hi": hi, "period": period, "base": base, "rate": rate, "step": step, "twin": twin, "kinds": (ka, kb),
+            **({"scale": sc} if sc != 1.0 else {}),
             "holes": hole, **({"gaps": [{"run": run, "t0": float(a0), "t1": float(a1)} for run, h in holes.items()
                                         for a0, a1 in h]} if len(hole) else {}),
             "_lined": (period, u, va, vb, d, dt_)}
@@ -1353,7 +1368,9 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
 def heat_again(p: Dict, a: Series, b: Series, name: str, k: float, floor: float,
                cols: Tuple[float, float, int]) -> List[Optional[float]]:
     """IV perf: a prepared pair's heat-map row alone (`judge`'s, for another number of columns - a resize)."""
-    u, _, _, _, ratio, _, _, _ = _ratio(p, *_samples(a), *_samples(b), name, k, floor)
+    (ta, ya), (tb, yb) = _samples(a), _samples(b)
+    sc = p.get("scale", 1.0)
+    u, _, _, _, ratio, _, _, _ = _ratio(p, ta, ya * sc, tb, yb * sc, name, k, floor)
     return heat_row(u, ratio, *cols)
 
 
@@ -1367,7 +1384,8 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
     tb, yb = _samples(b)
     out: Dict = {"name": name, "status": "nodata"}
     lo, hi, period, rate = p["lo"], p["hi"], p["period"], p["rate"]
-    u, d, dt_, th, ratio, over_level, over_spike, over_spread = _ratio(p, ta, ya, tb, yb, name, k, floor)
+    sc = p.get("scale", 1.0)
+    u, d, dt_, th, ratio, over_level, over_spike, over_spread = _ratio(p, ta, ya * sc, tb, yb * sc, name, k, floor)
     thr_u, sp = th["thr"], th.get("spread")
     over = over_level | over_spike | over_spread
     for mc in th.get("meanCurves", []):
@@ -1484,6 +1502,14 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         out["heat"] = heat_row(u, ratio, c0, c1, n)
         out["sparkA"] = spark(ta, ya, c0, c1, spark_n)
         out["sparkB"] = {kk: list(v) for kk, v in out["sparkA"].items()} if p["twin"] else spark(tb, yb, c0, c1, spark_n)
+    if sc != 1.0:                            # in the runs' own units again (see `prepare`)
+        for key in ("threshold", "noise", "range", "thresholdAt"):
+            if key in out:
+                out[key] = out[key] / sc
+        for key in ("peak", "atEnd", "atEvent"):
+            for f in ("d", "threshold"):
+                if key in out and out[key].get(f) is not None:
+                    out[key][f] = _r(out[key][f] / sc)
     if out["status"] == "parted":            # kept for the chain (removed before the answer): the difference, resampled
         g = np.linspace(u[0], u[i_end - 1], min(LAG_POINTS, i_end))
         out["_diff"] = (g, np.interp(g, u[:i_end], np.where(np.isfinite(d[:i_end]), d[:i_end], 0.0)))
