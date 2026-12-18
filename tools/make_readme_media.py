@@ -1607,9 +1607,9 @@ def img_71_join_files(b, app):
         pg.locator(".dialog .dialog-body .fs-row", has_text=n).first.click(modifiers=["Control"] if i else [])
     pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length >= 10", timeout=60000)
-    toast = pg.locator(".toast", has_text="look like one recording")
+    toast = pg.locator(".toast", has_text="look like they go together")      # IV4: the offer is a question
     toast.wait_for(timeout=40000)
-    toast.locator("button", has_text="Join").first.click()
+    toast.locator("button", has_text="Each one recording, in parts").first.click()
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format === 'group').length === 2", timeout=30000)
     pg.wait_for_timeout(1000)
     layout(pg, 3, 1)
@@ -1862,6 +1862,132 @@ def img_79_chip_menu(b, app):
     path = os.path.join(IMAGES, "79_chip_menu.png")              # the mouse stays on the submenu's row
     pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
     ctx.close()
+
+
+def _parted(pg, app, a, b, timeout=120000):
+    """IV (docs/two-runs.md): two runs of one system opened, Investigate ▸ *Where two runs parted* asked with no
+    cursors (its defaults: A the first, the whole run, every signal both have), waited for until the answer is in."""
+    open_api(pg, app, a, b)
+    pg.evaluate("window.__sv.setState({ panel: 'investigate', panelChosen: true, cursor: { ...window.__sv.state().cursor, on: false, dual: false, t1: null, t2: null } })")
+    pg.click(".investigate .inv-wc[data-mode='parted']")
+    pg.wait_for_selector(".pv-section")
+    pg.wait_for_function("""(() => { const s = document.querySelector('.pv-section');
+      return s && s.dataset.busy === '0' && s.dataset.n !== '' && window.__sv.state().busy === 0; })()""", timeout=timeout)
+    pg.wait_for_timeout(1200)
+
+
+def img_80_parted_pump(b, app):
+    """IV5 (docs/two-runs.md): the pump simulated twice, the motor's torque constant 10 % higher in B - Where they
+    parted with no cursors: where to look first, what differs in the inputs (param.kt), the short account, the heat
+    map (every sample) and the ranking, earliest first, each with what it follows."""
+    ctx, pg = page(b, app)
+    _parted(pg, app, "param_change/pump_kt050.csv", "param_change/pump_kt055.csv")
+    shot(pg, "80_parted_pump"); ctx.close()
+
+
+def img_81_parted_story(b, app):
+    """IV9 (docs/two-runs.md): two runs of one simulated vehicle, one goes wrong step by step (examples/nav_fault) -
+    *What happened, in order*: the partings and the events on the way (stopped tracking, a switch, the singular
+    angles, a limit, the cascade, the run ending early), above the heat map with the account's ticks."""
+    ctx, pg = page(b, app)
+    _parted(pg, app, "nav_fault/ref.csv", "nav_fault/fault.csv")
+    shot(pg, "81_parted_story"); ctx.close()
+
+
+def img_82_parted_story_he(b, app):
+    """IV9 (docs/two-runs.he.md): the same account in Hebrew, right to left."""
+    ctx, pg = page(b, app)
+    pg.evaluate("window.__sv.setState({ lang: 'he' })"); pg.wait_for_timeout(500)
+    _parted(pg, app, "nav_fault/ref.csv", "nav_fault/fault.csv")
+    shot(pg, "82_parted_story_he"); ctx.close()
+
+
+def img_83_cases(b, app):
+    """IV6 (docs/two-runs.md "Cases"): the question kept as a case in the Investigate panel - its notes, a conclusion
+    in the user's words and a status, beside the answer."""
+    ctx, pg = page(b, app)
+    _parted(pg, app, "param_change/pump_kt050.csv", "param_change/pump_kt055.csv")
+    pg.wait_for_function("(window.__sv.state().ws.cases || []).length === 1", timeout=30000)
+    row = pg.locator(".cs-row").first
+    row.locator(".cs-notes").wait_for()
+    row.locator(".cs-notes").fill("B: the motor's torque constant raised from 0.050 to 0.055")
+    row.locator(".cs-conclusion").click()
+    row.locator(".cs-conclusion").fill("The torque parted first; speed, flow, pressure and level follow it in that order.")
+    row.locator(".cs-conclusion").press("Enter")
+    row.locator(".cs-status").select_option("explained")
+    pg.wait_for_function("window.__sv.state().ws.cases[0].status === 'explained' && !!window.__sv.state().ws.cases[0].conclusion")
+    pg.wait_for_timeout(600)
+    no_toasts(pg)
+    row.locator(".cs-more").click()
+    menu_item(pg, "Add to the report", click=False).hover()
+    pg.locator(".menu.ctx.sub").first.wait_for()
+    pg.wait_for_timeout(500)
+    pg.add_style_tag(content=SHOT_HIDE)
+    path = os.path.join(IMAGES, "83_cases.png")                  # the mouse stays on the menu's row
+    pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
+    ctx.close()
+
+
+def img_84_join_question(b, app):
+    """IV4 (docs/two-runs.md): files that look like they go together opened the way a user does (one simulation's five
+    files, examples/gnc_split) - the question *One recording, in parts…* or *Runs of one system* (the message itself is
+    the picture: no shot(), which closes messages)."""
+    ctx, pg = page(b, app)
+    pg.keyboard.press("Control+o")
+    pg.wait_for_function("document.querySelector('.crumbs input') && document.querySelector('.crumbs input').value !== ''")
+    pg.fill(".crumbs input", app.path("gnc_split")); pg.press(".crumbs input", "Enter"); pg.wait_for_timeout(500)
+    for i, n in enumerate(f"nominal_{p}.csv" for p in ("6dof", "sensors", "nav", "guidance", "control")):
+        pg.locator(".dialog .dialog-body .fs-row", has_text=n).first.click(modifiers=["Control"] if i else [])
+    pg.click(".dialog-foot .btn.primary")
+    pg.locator(".toast", has_text="look like they go together").wait_for(timeout=40000)
+    pg.wait_for_timeout(1000)
+    pg.add_style_tag(content=SHOT_HIDE); pg.mouse.move(W - 5, H - 5); pg.wait_for_timeout(300)
+    path = os.path.join(IMAGES, "84_join_question.png")
+    pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
+    ctx.close()
+
+
+def img_85_made_signal_steps(b, app):
+    """IV1 / IV3 (docs/two-runs.md): Euler angles made from each run's quaternion (Link operations: made for B too, the
+    names end with the recording's letter), then the roll changed in place - a low-pass and an offset, two steps on top
+    of how it is made; the Inspector lists them, with *Remove the last step*."""
+    ctx, pg = page(b, app)
+    open_api(pg, app, "nav_fault/ref.csv", "nav_fault/fault.csv")
+    pg.evaluate("window.__sv.setState({ linkRuns: false, linkEdits: true })")
+    rid = S(pg, "s.runs.find(r => r.name === 'ref.csv').id")
+    ids = [f"{rid}/true.q{c}" for c in "wxyz"]
+    pg.evaluate("ids => window.__sv.setState({ listSel: ids, listSelUsed: false })", ids)
+    pg.locator(".sig-wrap:has(.sig-pick:checked) .sig").first.click(button="right")
+    menu_item(pg, "Plot the 4 selected")
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 4")
+    pg.evaluate("window.__sv.setState({ listSel: [] })")
+    chips = pg.locator(".plot").first.locator(".chip")
+    chips.nth(0).locator(".nm").click()
+    for i in (1, 2, 3):
+        chips.nth(i).locator(".nm").click(modifiers=["Control"])
+    pg.wait_for_function("new Set(window.__sv.state().multi.map(m => m.sig)).size === 4")
+    chips.nth(0).click(button="right")
+    menu_item(pg, "Euler angles (3-2-1)")
+    pg.wait_for_function("(window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length >= 3", timeout=30000)
+    roll = S(pg, "s.runs.find(r => r.format === 'derived').signals.find(x => x.name.includes('roll') && !x.name.includes('(')).id")
+    for op, fields, n in (("lowpass", {"Cut-off (Hz)": 2}, 1), ("affine", {"k": 1, "c": 5}, 2)):
+        pg.evaluate("id => window.__sv.setState({ analysisSeed: [id], panel: 'analysis' })", roll)
+        panel = pg.locator(".analysis")
+        panel.locator("label.afield:not(.kind-field)", has_text="Operation").locator("select").select_option(op)
+        panel.locator(".seg button", has_text="Change this signal").click()
+        for label, v in fields.items():
+            panel.locator(f"input[aria-label='{label}']").fill(str(v))
+        panel.get_by_role("button", name="Apply the change").click()
+        pg.wait_for_function("([id, n]) => { const t = window.__sv.state().runs.flatMap(r => r.signals).find(s => s.id === id)?.transform;"
+                             " return !!t && (t.steps || [t]).length === n; }", arg=[roll, n], timeout=15000)
+    pg.evaluate("() => window.__sv.setState({ panel: null, multi: [], inspectorOpen: true })")
+    pg.wait_for_timeout(800)
+    sigs = S(pg, "s.ws.tabs[0].plots[0].signals.map(x => x.sig)")
+    chips.nth(sigs.index(roll)).locator(".nm").click()
+    pg.wait_for_selector(".fx-section")
+    pg.evaluate("document.querySelector('.fx-section').scrollIntoView({ block: 'end' })")
+    pg.wait_for_timeout(1000)
+    shot(pg, "85_made_signal_steps"); ctx.close()
 
 
 SCENES = [(n, f) for n, f in sorted(globals().items()) if n.startswith("img_")]
