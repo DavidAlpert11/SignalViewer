@@ -118,7 +118,9 @@ Answer:
     ranked and same items may also carry: gaps [{run, t0, t1}] (holes in one run's samples - no data there, never
              compared; the story tells them as nodata, cause "gap"); same items: unrelated (true: a measured pair whose
              runs share no common variation - the same only in level and spread); ranked / already items: copy (true:
-             the runs carried the very same samples while they moved and stop being copies at t - not a level change)
+             the runs carried the very same samples while they moved and stop being copies at t - not a level change);
+             any item: short {count, t, samples} (differences beyond the threshold for fewer than `persist` samples in a
+             row - no parting - before any parting in the range)
 """
 from typing import List, Optional
 

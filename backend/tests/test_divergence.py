@@ -891,3 +891,20 @@ def test_the_largest_difference_is_the_largest_difference():
     x = dv.divergence([("x", (ta, np.round(g(ta), 6)), (tb, np.round(g(tb) + np.sin(2 * np.pi * tb) * (tb >= 30), 6)))],
                       0, 60, cols=10)["ranked"][0]
     assert abs(x["peak"]["d"]) == pytest.approx(1.0, abs=0.01) and x["peak"]["t"] >= 30
+
+
+def test_a_difference_of_one_or_two_samples_is_no_parting_but_is_returned():
+    """N-M1: persist = 3 samples stays (a decision); what it passed over is on the item (`short`: how many such
+    stretches, the first, the longest in samples) so the account can say it. Independent noise leaves nothing there."""
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    f = np.round(np.sin(t / 3), 6)
+    g = f.copy()
+    g[3000:3002] += 1.0
+    x = dv.divergence([("x", (t, f), (t, g))], 0, 60, cols=0)["same"][0]
+    assert x["short"] == {"count": 1, "t": pytest.approx(30.0), "samples": 2}
+    g[4000:4010] += 1.0                                           # a real parting later: the glitch before it is kept
+    x = dv.divergence([("x", (t, f), (t, g))], 0, 60, cols=0)["ranked"][0]
+    assert x["t"] == pytest.approx(40.0) and x["short"]["t"] == pytest.approx(30.0)
+    rng = np.random.default_rng(0)
+    a, b = f + rng.normal(0, 0.01, len(t)), f + rng.normal(0, 0.01, len(t))
+    assert "short" not in dv.divergence([("x", (t, a), (t, b))], 0, 60, cols=0)["same"][0]

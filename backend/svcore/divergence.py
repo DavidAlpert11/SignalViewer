@@ -1452,6 +1452,18 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         out["copy"] = True
     if out["status"] == "same" and th.get("unrelated"):
         out["unrelated"] = True               # what "the same" can mean here: their level and spread (a parting needs no such word)
+    # what `persist` passed over: differences beyond the threshold for fewer samples in a row (a parting needs `persist`
+    # - a decision; a single-sample glitch is not one) - in the range, before the parting if there is one, so the
+    # account can say "differs for single samples at ..."
+    stop = i_end if out["status"] != "parted" else int(np.searchsorted(u, out["t"], "left"))
+    seg = (over_level | over_spike)[i_beg:stop]
+    if seg.any():
+        edge = np.diff(np.r_[0, seg.astype(np.int8), 0])
+        st_, en_ = np.flatnonzero(edge == 1), np.flatnonzero(edge == -1)
+        brief_ = (en_ - st_) < persist
+        if brief_.any():
+            out["short"] = {"count": int(brief_.sum()), "t": float(u[i_beg + st_[brief_][0]]),
+                            "samples": int((en_ - st_)[brief_].max())}
     # the size of the difference: at the range's end, at its largest in the range, at the event
     rr = ratio[i_beg:i_end]
     fin = np.isfinite(rr)
