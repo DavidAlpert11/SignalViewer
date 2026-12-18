@@ -584,7 +584,7 @@ export const en = {
   stLookSwitched: "{names} switched first ({at})",
   stLookPartedMany: "{names} parted first ({at})",
   stLookSwitchedMany: "{names} switched first ({at})",
-  stLookDrift: "Only {names} parted ({at}): A and B drift apart as two sums of independent noise do - nothing to look for there",
+  stLookDrift: "Only {names} parted ({at}): A and B drift apart as two sums of independent noise do - no event to look for there",
   stLookEvent: "The first thing {run} did that {ref} never did: {what} - {names} ({at})",
   stHappened: "What happened, in order",
   stHappenedHint: "{ref} is the reference - an order of events, never a cause",

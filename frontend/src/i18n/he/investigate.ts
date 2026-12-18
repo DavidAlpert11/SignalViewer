@@ -583,7 +583,7 @@ export const he: typeof en = {
   stLookSwitched: "{names} התחלף ראשון ({at})",
   stLookPartedMany: "{names} נפרדו ראשונים ({at})",
   stLookSwitchedMany: "{names} התחלפו ראשונים ({at})",
-  stLookDrift: "רק ב-{names} ({at}): A ו-B מתרחקות זו מזו כמו שני סכומים של רעש בלתי תלוי - אין שם מה לחפש",
+  stLookDrift: "רק ב-{names} ({at}): A ו-B מתרחקות זו מזו כמו שני סכומים של רעש בלתי תלוי - אין שם אירוע לחפש",
   stLookEvent: "הדבר הראשון ש-{run} עשתה ו-{ref} אף פעם לא: {what} - {names} ({at})",
   stHappened: "מה קרה, לפי הסדר",
   stHappenedHint: "{ref} היא הייחוס - סדר של אירועים, אף פעם לא סיבה",

@@ -348,6 +348,8 @@ def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dic
     # looked for from a little before the ranking's time; none: no state line (the parting stays a parted line)
     per = max(float(np.median(np.diff(a[0]))) if len(a[0]) > 1 else 0.0, float(np.median(np.diff(b[0]))) if len(b[0]) > 1 else 0.0)
     t0 = x["t"] - (x.get("tUncertainty") or 0.0) - 2 * per
+    if len(a[0]) and len(b[0]):
+        t0 = max(t0, float(a[0][0]), float(b[0][0]))     # never before both runs have a sample (M9: "is - in B")
     u = _union(a[0][a[0] >= t0], b[0][b[0] >= t0])
     if not len(u):
         return None
