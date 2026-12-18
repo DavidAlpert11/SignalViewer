@@ -194,6 +194,8 @@ def _note(x: Dict[str, Any]) -> str:
         notes.append("an artefact of the angles")
     if x.get("afterCascade"):
         notes.append("after the cascade")
+    if x.get("drift"):
+        notes.append("two sums of noise drifting apart")
     return "; ".join(notes)
 
 

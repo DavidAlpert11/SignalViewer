@@ -240,10 +240,10 @@ def story(p: Part, res: Dict, how: str, tags: Tags = None, S2: Optional[Dict[str
 
 def _note(x: Dict, S_: Dict[str, Any]) -> str:
     """What a ranked signal is beside a parting: the attitudes' angle (a signal made here), an artefact of the angles,
-    a consequence after the cascade."""
+    a consequence after the cascade, a drift of two sums of noise."""
     N = S_["pa_notes"]
     return "; ".join(N[k] for k, on in (("attitudeAngle", x.get("pseudo") == "attitudeAngle"), ("artefact", bool(x.get("artefact"))),
-                                         ("afterCascade", bool(x.get("afterCascade")))) if on)
+                                         ("afterCascade", bool(x.get("afterCascade"))), ("drift", bool(x.get("drift")))) if on)
 
 
 def _state_value(state: Optional[Dict]) -> str:
@@ -711,6 +711,8 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> st
                                 step=i(_g(e["refMaxStep"], ".3g")), more=more, after=w.after(e, L(ref)))
     if k == "runaway":
         return W["runaway"].format(sig=i(_bare(sig[0])), d=i(_g(e["doubling"], ".2g")), run=L(e["run"]), after=w.after(e, L(ref)))
+    if k == "drift":
+        return W["drift"].format(sig=w.names(sig, 4))
     if k == "cascade":
         return W["cascade"].format(n=i(e["count"]), of=i(e["of"]), w=i(_g(e["window"], ".2g")))
     return W["unknown"].format(sig=w.names(sig), kind=w.kind(k))
@@ -810,6 +812,9 @@ def look_first(lf: Optional[Dict], ref: str, lang: str = "en", label: bool = Tru
     # a number with few levels parted (it stepped); a named state switched - told by the account's own line
     full = next((e for e in story or [] if e.get("kind") == p["kind"] and e.get("t") == p["t"] and e.get("signals") == p["signals"]), p)
     one = "1" if len(p["signals"]) == 1 else ""                  # a language whose verbs have a number
+    if p["kind"] == "drift":                                     # only sums of noise drifted apart
+        line = w.W["look_drift"].format(names=w.names(p["signals"], 3), at=w.at(p, rng))
+        return "%s: %s" % (w.W["look_label"], line) if label else line
     line = w.W["look" + one].format(names=w.names(p["signals"], 3),
                                     verb=w.W[("look_switched" if p["kind"] == "state" and not stepped(full) else "look_parted") + one],
                                     at=w.at(p, rng))

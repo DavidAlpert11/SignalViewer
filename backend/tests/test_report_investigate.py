@@ -537,3 +537,13 @@ def test_a_relation_kept_exactly_equal_says_so():
     e = {"t": 8, "kind": "relation", "signals": ["nav.q", "true.q"], "run": "B", "value": -0.01, "refRange": [0, 0], "pairs": [["nav.q", "true.q"]]}
     assert "where A kept them equal" in story_sentence(e, "A") and "שמר אותם שווים" in story_sentence(e, "A", "he")
     assert "within 0 .. 0.1" in story_sentence({**e, "refRange": [0, 0.1]}, "A")
+
+
+def test_two_sums_of_noise_drifting_apart_said_quietly_in_both_languages():
+    """M1: the `drift` line and where to look first when it is all that parted (the CLI prints the English)."""
+    from app.reportparts_investigate import look_first, story_sentence
+    dr = {"t": 0.4, "kind": "drift", "signals": ["BAT.CurrTot [Ah]", "BAT.EnrgTot [Wh]"], "tUncertainty": 0.0}
+    assert story_sentence(dr, "A", "en") == ("BAT.CurrTot, BAT.EnrgTot: A and B drift apart as two sums of independent "
+                                             "noise do - the difference grows like a random walk, with no event")
+    assert "הילוך מקרי" in story_sentence(dr, "A", "he")
+    assert look_first({"parted": dr}, "A", "en").startswith("Where to look first: only BAT.CurrTot, BAT.EnrgTot parted (0.4 s)")

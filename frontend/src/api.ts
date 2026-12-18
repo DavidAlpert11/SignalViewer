@@ -1107,7 +1107,7 @@ export interface PartedSignal {
   sparkA?: { t: number[]; y: (number | null)[] }; sparkB?: { t: number[]; y: (number | null)[] };
   /** IV9: the threshold crossed at the parting; a consequence of the singular angles; after the cascade; a signal the
    *  server made (the angle between the runs' attitudes: no ids, `of` its components) */
-  thresholdAt?: number; artefact?: string; afterCascade?: boolean; pseudo?: string; of?: string[];
+  thresholdAt?: number; artefact?: string; afterCascade?: boolean; drift?: "walk"; pseudo?: string; of?: string[];
 }
 /** IV9: one line of the story of a divergence (backend svcore/divergence_story.py; `kind` is an open word - a kind
  *  added later is said by its name). The fields each kind carries are in that module's docstring. */

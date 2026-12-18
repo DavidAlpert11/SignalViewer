@@ -194,3 +194,14 @@ describe("the shift's sentences agree in number (Hebrew), as the report's do", (
     expect(plain(sh.line(some))).toContain("סיגנל אחד מתוך 4 עדיין נפרד");
   });
 });
+
+describe("two sums of noise drifting apart (M1): one quiet line, and where to look first only when nothing else parted", () => {
+  const dr: PartedEvent = { t: 0.4, kind: "drift", signals: ["BAT.CurrTot [Ah]", "BAT.EnrgTot [Wh]"], tUncertainty: 0 };
+  it("the line and where to look first, in English and Hebrew", () => {
+    const se = new Story(fill(en as Record<string, string>), "en", "A"), sh = new Story(fill(he as Record<string, string>), "he", "A");
+    expect(plain(se.line(dr))).toBe("BAT.CurrTot, BAT.EnrgTot: A and B drift apart as two sums of independent noise do - the difference grows like a random walk, with no event");
+    expect(plain(se.lookFirst({ parted: dr })[0])).toContain("Only BAT.CurrTot, BAT.EnrgTot parted (0.4 s)");
+    expect(plain(sh.line(dr))).toContain("כמו הילוך מקרי");
+    expect(plain(sh.lookFirst({ parted: dr })[0])).toContain("רק ב-BAT.CurrTot, BAT.EnrgTot");
+  });
+});

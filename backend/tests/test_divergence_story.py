@@ -446,6 +446,41 @@ def test_a_limit_holds_longer_than_the_signal_holds_any_other_value():
     assert not _kinds(r, "limit")
 
 
+def _charge(seed, n=len(T)):
+    """A charge counted from a current measured with noise: the running sum of independent noise on a common draw."""
+    cur = 10 + 3 * np.sin(T / 4) + np.random.default_rng(seed).normal(0, 0.5, n)
+    return np.cumsum(cur) * 0.01 / 3600
+
+
+def test_two_sums_of_noise_drift_apart_quietly_and_are_never_where_to_look_first():
+    """M1: two integrals of independent noise part - truly, by nothing that happened: told as one quiet `drift` line,
+    never `first` / where to look first when something with an event parts (here a step at 25 s)."""
+    a = {**_base(), "bat.charge [Ah]": (T, _charge(1)), "x": (T, np.sin(T))}
+    b = {**_base(), "bat.charge [Ah]": (T, _charge(2)), "x": (T, np.sin(T) + 0.5 * (T >= 25))}
+    r = _parted(a, b)
+    dr = _kinds(r, "drift")
+    assert "bat.charge [Ah]" in [x["name"] for x in r["ranked"]] and len(dr) == 1 and dr[0]["signals"] == ["bat.charge [Ah]"]
+    assert dr[0]["brief"] and not dr[0].get("first")
+    assert r["lookFirst"]["parted"]["signals"] == ["x"] and r["lookFirst"]["parted"]["t"] == pytest.approx(25.0)
+    assert next(x for x in r["ranked"] if x["name"] == "bat.charge [Ah]")["drift"] == "walk"
+    assert not [e for e in r["story"] if e["kind"] in ("outside", "runaway", "limit", "jump") and "bat.charge [Ah]" in e["signals"]]
+    # alone, the drift is the first parting - said as what it is
+    r = _parted({**_base(), "bat.charge [Ah]": (T, _charge(1))}, {**_base(), "bat.charge [Ah]": (T, _charge(2))})
+    assert r["lookFirst"]["parted"]["kind"] == "drift"
+
+
+@pytest.mark.parametrize("change", ["ramp", "offset"])
+def test_a_real_ramp_or_offset_on_a_sum_of_noise_is_still_a_parting(change):
+    """M1: on two sums of independent noise (their walk's spread over the run, sigma sqrt(n), is 1.2e-4), a slow ramp
+    (a trend in the increments, 7.5e-4 at the end: 6 x the spread) or a small offset (one increment far beyond the
+    others, 2e-4) is no random walk: told as a parting, first. (A ramp within about 3 x the walk's own spread cannot
+    be told from it: over 100 seeds a ramp of 4 x is read as a walk 17 times, of 6 x never; a pure walk 98 times.)"""
+    add = 3e-5 * np.clip(T - 15, 0, None) if change == "ramp" else 2e-4 * (T >= 20)
+    r = _parted({**_base(), "bat.charge [Ah]": (T, _charge(1))}, {**_base(), "bat.charge [Ah]": (T, _charge(2) + add)})
+    assert not _kinds(r, "drift") and r["lookFirst"]["parted"]["signals"] == ["bat.charge [Ah]"]
+    assert r["lookFirst"]["parted"]["kind"] in ("parted",)
+
+
 def test_a_scheduled_value_says_what_it_switches_on_only_when_sure():
     v_a, v_b = 20 + 0.5 * T + np.sin(T / 5), 20 + 0.7 * T + np.sin(T / 5)     # the scheduling signal, faster in B
 

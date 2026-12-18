@@ -88,7 +88,8 @@ Answer:
     reference  the reference run asked
     story    IV9: what happened, in order - the full story [{t, kind, signals, brief, ...}]: the partings (`parted`, a
              tie one line) and the events read from the data (outside, relation, jump, limit, state, runaway, nodata,
-             ends, cascade; singular as an explanation); each kind's fields and rules: svcore/divergence_story.py. Each
+             ends, cascade; singular as an explanation; drift - A - B a random walk, two sums of noise: quiet, never first
+             when anything else parted, its ranked items `drift: "walk"`); each kind's fields and rules: svcore/divergence_story.py. Each
              line `brief` or not (the brief account: at most 2 E + 1 lines); from the cascade on no parted / outside /
              runaway line
     storyLeft  the partings without a line of their own (from the cascade on)

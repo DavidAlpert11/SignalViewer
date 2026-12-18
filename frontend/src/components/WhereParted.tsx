@@ -471,8 +471,9 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
                     {x.pseudo ? <span className="pv-name pv-pseudo" dir="ltr">{x.name}</span>
                       : <button className="linklike pv-name" dir="ltr" title={t("pvRowHint")} onClick={(e) => { e.stopPropagation(); onRow(x); }}>{x.name}</button>}
                     <PairSpark x={x} res={res} a={colA} b={colB} />
-                    {(x.pseudo || x.artefact || x.afterCascade) && <span className="hint pv-note">{[x.pseudo ? t("pvNotePseudo") : "",
-                      x.artefact ? t("pvNoteArtefact") : "", x.afterCascade ? t("pvNoteCascade") : ""].filter(Boolean).join("; ")}</span>}
+                    {(x.pseudo || x.artefact || x.afterCascade || x.drift) && <span className="hint pv-note">{[x.pseudo ? t("pvNotePseudo") : "",
+                      x.artefact ? t("pvNoteArtefact") : "", x.afterCascade ? t("pvNoteCascade") : "",
+                      x.drift ? t("pvNoteDrift") : ""].filter(Boolean).join("; ")}</span>}
                   </td>
                   {/* IV9: an uncertain time as the range it lies in */}
                   <td className="num pv-when">{u > 0 ? st.when(x.t ?? 0, u, res.range.t0, res.range.t1) : <bdi dir="ltr">{num(x.t ?? 0)}</bdi>}</td>

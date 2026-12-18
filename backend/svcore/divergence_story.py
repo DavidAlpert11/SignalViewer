@@ -47,12 +47,16 @@ Every line: {t (s, B's time), kind, signals: [names], brief: bool, ...}; `run` "
               not yet parted (and at least 3) part within one window - unless a signal both runs share moves there far
               more than it usually does (the two systems answering a common input): t1, count, of, window; ranked items
               after it afterCascade; no parted / outside / runaway line of their own from its start (`storyLeft`)
+    drift     signals whose A - B is a random walk (`_walk`: two sums of independent noise - a charge counted from a noisy
+              current - part truly, by nothing that happened): one quiet line of them all, at the first one's parting;
+              no other event of theirs, not counted in the cascade, `first` only when nothing else parted; their ranked
+              items `drift: "walk"`
     Every state / limit / outside / runaway / relation / jump line may carry `after` {kind, signals, t, dt}: the
     nearest earlier event or parting among the signals related to it by the data (itself, what its difference
     follows in the ranking, its chain predecessors, its scheduler) - an order, never a cause.
 
 The brief account (`brief: true`, `account`): every state, relation, jump, singular, limit, runaway, cascade, ends,
-nodata; one outside (the first at least OUTSIDE_BRIEF beyond the reference's range); the partings between two told
+nodata, drift; one outside (the first at least OUTSIDE_BRIEF beyond the reference's range); the partings between two told
 events as one line. At most 2 E + 1 lines (E its other events), a subset of the full story in its order.
 `lookFirst` {parted, event}: the first parting, and the first thing the other run did that the reference never did.
 
@@ -379,6 +383,56 @@ def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dic
             "back": back, "tUncertainty": x.get("tUncertainty", 0.0), "rank": rank}
 
 
+WALK_MIN = 30           # a random walk is judged on at least this many increments of the difference
+WALK_TREND = 3.0        # no trend: |mean increment| at most this many standard errors (sigma / sqrt(n)) - a ramp is a trend
+WALK_LAG = 0.3          # independent increments: |lag-1 autocorrelation| at most this (plain noise differenced: -0.5; a
+                        # curve: near 1; independent noise: 0 within 1 / sqrt(n))
+WALK_EVENT = 6.0        # no event: no increment beyond this many robust sigmas from the median (a step, a jump)
+WALK_SIZE = 3.0         # and the walk explains its size: the difference stays within this many sigma x sqrt(n) of its start
+WALK_GROWS = (0.4, 2.5)  # and it grows like a walk: over a tenth of the run its changes' variance is this share of what that
+                        # many independent increments give (a walk: 1, spread +-0.4; a slow wander that comes back -
+                        # filtered noise - stays far below: 0.2)
+
+
+def _walk(a: Series, b: Series, r0: float, r1: float) -> Optional[Dict]:
+    """Whether A - B is a random walk - the running sum of independent noise, as two integrals of each run's own noise
+    (a charge counted from a noisy current, a distance from a noisy speed) always are: they part, truly, and by
+    nothing that happened. Read on the coarser run's own samples (an interpolation between samples would correlate
+    the increments): the difference's increments have no trend (|mean| <= WALK_TREND standard errors), are independent
+    (|lag-1 autocorrelation| <= WALK_LAG), hold no event (none beyond WALK_EVENT robust sigmas) and explain its size
+    (|d - d0| <= WALK_SIZE sigma sqrt(n)), and it grows as a walk does (the variance ratio over a tenth of the run,
+    WALK_GROWS - filtered noise that wanders and comes back is no walk). {sigma, n} or None. A real ramp is a trend, a step or a jump is an event,
+    plain measurement noise differenced is anti-correlated (-0.5): none of them is a walk."""
+    (ta, ya), (tb, yb) = a, b
+    lo, hi = max(r0, float(ta[0]) if len(ta) else np.inf, float(tb[0]) if len(tb) else np.inf), \
+        min(r1, float(ta[-1]) if len(ta) else -np.inf, float(tb[-1]) if len(tb) else -np.inf)
+    ma, mb = _in(ta, lo, hi), _in(tb, lo, hi)
+    g = ta[ma] if ma.sum() <= mb.sum() else tb[mb]
+    if len(g) < WALK_MIN + 1:
+        return None
+    d = np.interp(g, ta, ya) - np.interp(g, tb, yb)
+    if not np.isfinite(d).all():
+        return None
+    inc = np.diff(d)
+    n = len(inc)
+    sig = float(np.std(inc))
+    mad = 1.4826 * float(np.median(np.abs(inc - np.median(inc))))
+    if sig <= 0 or mad <= 0:
+        return None
+    if abs(float(np.mean(inc))) > WALK_TREND * sig / np.sqrt(n):
+        return None
+    lag = float(np.mean((inc[:-1] - inc.mean()) * (inc[1:] - inc.mean()))) / sig ** 2
+    if abs(lag) > WALK_LAG or float(np.max(np.abs(inc - np.median(inc)))) > WALK_EVENT * mad:
+        return None
+    if float(np.max(np.abs(d - d[0]))) > WALK_SIZE * sig * np.sqrt(n):
+        return None
+    L = max(4, n // 10)
+    vr = float(np.var(d[L:] - d[:-L])) / (L * sig ** 2)
+    if not WALK_GROWS[0] <= vr <= WALK_GROWS[1]:
+        return None
+    return {"sigma": sig, "n": n}
+
+
 def few_levels(a: Series, b: Series) -> bool:
     """A level signal by its values: at most DISCRETE_LEVELS distinct values in both runs together (the resolution
     code's notion of levels: a gain scheduled in steps, a flag, a mode as a number)."""
@@ -538,11 +592,16 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
                     y = parted.get(g[r][0])
                     if y is not None and y["t"] >= ev["t"] - (y.get("tUncertainty") or 0.0):
                         y["artefact"] = "singular"
+    walks: List[str] = []
     for name, x in parted.items():
         if name not in by:
             continue
         sa, sb = by[name]
         s_ref, s_oth = (sa, sb) if ref == 0 else (sb, sa)
+        if not x.get("artefact") and not x.get("pseudo") and name not in states and not few(name) \
+                and _walk(sa, sb, r0, r1) is not None:
+            walks.append(name)                       # two sums of noise drifting apart: one quiet line, no events
+            continue
         if not x.get("artefact") and (name in states or few(name)):   # levels: values, never a range or a growth
             ev = _state(name, sa, sb, x, labels, ranked.index(x) + 1, persist)
             if ev is not None:
@@ -571,7 +630,7 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
                        "end": ends[early], "otherEnd": ends[late]})
     events += _relations(by, res, ref, r0, r1, k=k, floor=floor, persist=persist, levels=states, few=few)
     # the cascade counts distinct facts: a signal recorded twice under two names (the same values in both runs) is one
-    dup = copies(by)
+    dup = copies(by) | set(walks)                    # (a walk is no fact with a moment: not counted either)
     compared = sum(1 for k in ("ranked", "same", "already") for x in res[k] if x["name"] not in dup)
     shared = [by[x["name"]] for x in res["same"] if x["name"] in by]
     cas = _cascade([x for x in ranked if x["name"] not in dup], compared,
@@ -586,8 +645,14 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
     for e in events:
         if e["kind"] == "state" and e["signals"][0] in sch:
             e["scheduledBy"] = sch[e["signals"][0]]
+    if walks:
+        xs = [parted[n] for n in walks]
+        w0 = min(xs, key=lambda x: x["t"])
+        events.append({"t": w0["t"], "kind": "drift", "signals": walks, "tUncertainty": w0.get("tUncertainty") or 0.0})
+        for x in xs:
+            x["drift"] = "walk"
     near = max(CASCADE_WINDOW * (r1 - r0), CASCADE_PERIODS * (period or 0.0))
-    out = account(events, ranked, res.get("groups") or [], cas, states, vector_groups(list(by)), near)
+    out = account(events, ranked, res.get("groups") or [], cas, states | set(walks), vector_groups(list(by)), near)
     _link(out["story"], ranked, res.get("chain") or {})
     out["lookFirst"] = look_first(out["story"], reference)
     return out
@@ -844,7 +909,7 @@ def _schedulers(levels: Dict[str, Tuple[Series, Series]], cands: Dict[str, Tuple
 
 
 # ------------------------------------------------------------------ the account
-BRIEF_ALWAYS = ("state", "relation", "jump", "singular", "limit", "runaway", "cascade", "ends", "nodata")
+BRIEF_ALWAYS = ("state", "relation", "jump", "singular", "limit", "runaway", "cascade", "ends", "nodata", "drift")
 
 
 def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Optional[Dict], states: Set[str],
@@ -887,7 +952,7 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
                       "artefact": [x["name"] for x in xs if x.get("artefact")],
                       **({"afterCascade": True} if xs and all(x.get("afterCascade") for x in xs) else {})})
     order = {"ends": 0, "nodata": 1, "parted": 2, "state": 3, "relation": 4, "outside": 5, "singular": 6, "jump": 7, "limit": 7,
-             "runaway": 8, "cascade": 9}
+             "runaway": 8, "cascade": 9, "drift": 10}
     every = sorted(lines + events + ([cas] if cas else []), key=lambda e: (e["t"], order.get(e["kind"], 10)))
     out: List[Dict] = []
     seen = set()
@@ -961,6 +1026,11 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
                 continue
             nd[k] = e
         out.append(e)
+    if first:                                          # only sums of noise drifted apart: that is the first parting
+        for e in out:
+            if e["kind"] == "drift":
+                e["first"] = True
+                break
     head: Optional[Dict] = None                        # the brief account
     outside_told = False
     for e in out:
@@ -980,6 +1050,9 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
             else:
                 head["then"].append({"t": e["t"], "signals": e["signals"]})
                 e["brief"] = False
+            continue
+        if e["kind"] == "drift":                         # told quietly, once: the partings around it fold on
+            e["brief"] = True
             continue
         e["brief"] = e["kind"] in BRIEF_ALWAYS or (e["kind"] == "outside" and not outside_told
                                                    and e.get("beyond", 0.0) >= OUTSIDE_BRIEF)
@@ -1029,10 +1102,10 @@ def _link(story: List[Dict], ranked: List[Dict], chain: Dict) -> None:
         best: Optional[Dict] = None
         for n in rel:
             x = by.get(n)
-            if x is not None and x["t"] < e["t"] and (best is None or x["t"] > best["t"]):
+            if x is not None and not x.get("drift") and x["t"] < e["t"] and (best is None or x["t"] > best["t"]):
                 best = {"kind": "parted", "signals": [n], "t": x["t"]}
         for o in story:
-            if o is e or o["kind"] in ("parted", "cascade") or o["t"] >= e["t"] or not rel & set(o["signals"]):
+            if o is e or o["kind"] in ("parted", "cascade", "drift") or o["t"] >= e["t"] or not rel & set(o["signals"]):
                 continue
             if best is None or o["t"] > best["t"] or (o["t"] == best["t"] and best["kind"] == "parted"):
                 best = {"kind": o["kind"], "signals": o["signals"], "t": o["t"]}
