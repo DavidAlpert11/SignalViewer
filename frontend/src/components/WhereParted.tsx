@@ -7,14 +7,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, isAborted, latest, type DivergenceRequest, type DivergenceResult, type PartedAlign, type PartedEvent, type PartedRange, type PartedSignal, type RunInfo } from "../api";
 import { activeTab, onTimeAxis, useApp } from "../store";
-import { dictionaries, fmtNum, translate, useT, type Lang, type TKey } from "../i18n";
+import { dictionaries, fmtInt, fmtNum, translate, useT, type Lang, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { record } from "../investigation";
 import { analysisTargets, apart, targetName, targetShort, type Target } from "../recordings";
 import { caseAnswered } from "../cases";
 import { CaseNotice } from "./CaseList";
-import { heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy, nextCols, parseRGB, partedRequest, partedSnapshot, partedSummary, rankBlocks, refusalKey, scopeNames, shiftHelps, targetOf, wordOf,
-  type DivergenceSettings, type PartedScope, type RGB } from "../parted";
+import { aboutTime, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy, nextCols, PARTED_LONG_S, parseRGB, partedRequest, partedSeconds, partedSnapshot, partedSummary, rankBlocks, refusalKey,
+  scopeNames, shiftHelps, targetOf, targetSamples, wordOf, type DivergenceSettings, type PartedScope, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
 import { lineSignals, shiftNumber, Story } from "../partedStory";
@@ -67,6 +67,14 @@ export default function WhereParted() {
     return [...new Set(tabs.flatMap((tb) => tb.plots.filter(onTimeAxis).flatMap((p) => p.signals.map((x) => x.sig))))];
   }, [ws, s.scope]);
   const names = A && B ? scopeNames(runs, A, B, plotted) : [];
+  // IV perf: every signal of two long runs takes minutes the first time - said BEFORE it starts, the plots' signals
+  // offered first (one click); comparing all of them is the user's choice for this pair (UI-only, not undone)
+  const plotsAll = useMemo(() => [...new Set(ws.tabs.flatMap((tb) => tb.plots.filter(onTimeAxis).flatMap((p) => p.signals.map((x) => x.sig))))], [ws]);
+  const plotsNames = A && B ? scopeNames(runs, A, B, plotsAll) : [];
+  const pairKey = `${s.a.join(",")}|${s.b.join(",")}`;
+  const [whole, setWhole] = useState("");
+  const seconds = A && B && s.scope === "all" ? partedSeconds(runs, A, B, common.length) : 0;
+  const hold = seconds >= PARTED_LONG_S && whole !== pairKey;
 
   // the heat map's columns: its drawn width in device pixels, asked again when it changes (debounced)
   const [cols, setCols] = useState(0);
@@ -94,7 +102,7 @@ export default function WhereParted() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [floorText]);
 
-  const req = A && B ? partedRequest(s, names, cols || 1) : { why: "pvWhyRuns" as TKey };
+  const req = A && B ? (hold ? { why: "pvLong" as TKey } : partedRequest(s, names, cols || 1)) : { why: "pvWhyRuns" as TKey };
   const key = JSON.stringify(req);
   const [res, setRes] = useState<DivergenceResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -139,7 +147,8 @@ export default function WhereParted() {
   // IV9: an account line and its tick on the heat map light up together; a table row's heat-map row is outlined
   const [hot, setHot] = useState<number | null>(null);
   const [sel, setSel] = useState<string | null>(null);
-  const why = "why" in req ? t(req.why) : "";
+  const why = "why" in req && !hold ? t(req.why) : "";
+  const about = aboutTime(seconds);
   const errKey = err ? refusalKey(err) : null;
   const ranked = res?.ranked ?? [];
   const blocks = rankBlocks(ranked);
@@ -250,10 +259,21 @@ export default function WhereParted() {
       </div>
 
       {why && <p className="hint pv-why">{why}</p>}
+      {hold && A && B && (
+        <div className="pv-long" role="note">
+          <p className="hint">{t("pvLong", { n: common.length, samples: fmtInt(Math.max(targetSamples(runs, A), targetSamples(runs, B)), lang),
+            time: t(about.unit === "s" ? "pvLongS" : "pvLongMin", { n: about.n }) })}</p>
+          <div className="pv-long-acts">
+            <button className="btn sm pv-long-plots" disabled={!plotsNames.length} title={plotsNames.length ? undefined : t("pvLongNoPlots")}
+              onClick={() => set({ scope: "plots" })}>{t("pvLongPlots", { n: plotsNames.length })}</button>
+            <button className="btn outline sm pv-long-all" onClick={() => setWhole(pairKey)}>{t("pvLongAll", { n: common.length })}</button>
+          </div>
+        </div>
+      )}
       {busy && <div className="pv-busy" role="status"><span className="pv-bar" /><span className="hint">{t("pvBusy")}</span></div>}
       {err && <p className="hint err pv-err">{errKey ? t(errKey) : err}</p>}
 
-      {res && !why && !err && (
+      {res && !why && !err && !hold && (
         <div className={`pv-answer${busy ? " stale" : ""}`}>
           <p className="hint pv-header">
             {t("pvHeader", { a: `\u2068${A ? targetName(A) : "A"}\u2069`, b: `\u2068${B ? targetName(B) : "B"}\u2069`,
@@ -272,7 +292,7 @@ export default function WhereParted() {
         <div className="pv-heatnames" />
         <div className="pv-heatcol" ref={colRef} />
       </div>
-      {res && !why && !err && (
+      {res && !why && !err && !hold && (
         <div className={`pv-answer${busy ? " stale" : ""}${allShift && n > 0 ? " pv-before" : ""}`}>
           {allShift && n > 0 && res.timeShift && <p className="hint pv-asrecorded">
             {t("pvAsRecorded", { s: `\u2066${shiftNumber(res.timeShift.later, res.timeShift.uncertainty)}\u2069` })}</p>}

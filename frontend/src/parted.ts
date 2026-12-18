@@ -107,6 +107,27 @@ export function partedRequest(s: DivergenceSettings, names: string[], cols: numb
   };
 }
 
+/** IV perf: about how many signal-samples (signals x samples of the longer run) the first question of every signal reads
+ *  in a second - measured on a 2-core laptop (300 signals x 100 000 samples: 13 s; 60 x 1 000 000: 20 s). Asked
+ *  again (another sensitivity, range or reference) it is a few times quicker: each pair is read once. */
+export const PARTED_RATE = 2.5e6;
+/** ... from about this long (here: 75 signals of a million samples, 750 of 100 000) the screen says so before it
+ *  starts and offers the plots' signals first. */
+export const PARTED_LONG_S = 30;
+
+/** About how long the first question of `signals` signals of A and B takes, in seconds: by the sizes and the rate. */
+export function partedSeconds(runs: RunInfo[], A: Target, B: Target, signals: number, rate = PARTED_RATE): number {
+  return (signals * Math.max(targetSamples(runs, A), targetSamples(runs, B))) / rate;
+}
+
+/** The samples of a recording (a joined one: of all its files). */
+export const targetSamples = (runs: RunInfo[], t: Target) => runs.filter((r) => t.members.includes(r.id)).reduce((n, r) => n + (r.samples || 0), 0);
+
+/** "about 40 s" / "about 3 min" as numbers and a unit (rounded as a reader uses them). */
+export function aboutTime(seconds: number): { n: number; unit: "s" | "min" } {
+  return seconds < 90 ? { n: Math.max(10, Math.round(seconds / 10) * 10), unit: "s" } : { n: Math.round(seconds / 60), unit: "min" };
+}
+
 /** IV perf: the heat map's columns for a drawn width (device pixels): a change of a few pixels keeps the columns asked
  *  (each column is still the largest of its samples - none left out; the answer is not asked again for a jitter). */
 export const COL_SLACK = 4;

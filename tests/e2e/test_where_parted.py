@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg, settled  # noqa: E402,F401
+from test_features import S, env, open_files, pg, settled, sig  # noqa: E402,F401
 
 PAIR = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "param_change")
 FILES = ("pump_kt050.csv", "pump_kt055.csv")
@@ -273,3 +273,31 @@ def test_the_opened_card_offers_where_they_parted(pg):
     pg.wait_for_selector(".pv-section")
     _answered(pg)
     assert _names(pg) == ORDER
+
+
+def test_a_long_first_question_is_said_before_it_starts(pg):
+    """IV perf: when every signal of the two runs would take long the first time (by the sizes and a measured rate - the
+    files are made to look huge here), the screen says so BEFORE asking and offers the plots' signals first; comparing
+    all of them is one click, and the answer is the usual one."""
+    open_files(pg, *FILES)
+    sig(pg, "pump.flow").click()                                                    # one signal on a plot
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.signals.length))")
+    pg.evaluate("window.__sv.setState({ runs: window.__sv.state().runs.map(r => ({ ...r, samples: 500000000 })), panel: 'investigate', "
+                "panelChosen: true, cursor: { ...window.__sv.state().cursor, on: false, dual: false, t1: null, t2: null } })")
+    pg.wait_for_selector(".investigate .inv-wc[data-mode='parted']")
+    pg.click(".investigate .inv-wc")
+    pg.wait_for_selector(".pv-section .pv-long")
+    text = pg.inner_text(".pv-long")
+    assert "min" in text and "500,000,000" in text, text                            # how long, said before it starts
+    pg.wait_for_timeout(500)
+    assert pg.get_attribute(".pv-section", "data-busy") == "0" and pg.get_attribute(".pv-section", "data-n") == ""   # nothing asked
+    plots = pg.locator(".pv-long-plots")
+    assert plots.is_enabled() and "(1)" in plots.inner_text()
+    plots.click()                                                                   # the plots' signals first: one click
+    _answered(pg)
+    assert S(pg, "s.parted.settings.scope") == "plots" and pg.locator(".pv-long").count() == 0
+    pg.select_option(".pv-scope", "all")                                            # back to all: said again, not asked
+    pg.wait_for_selector(".pv-section .pv-long")
+    pg.click(".pv-long-all")
+    _answered(pg)
+    assert pg.locator(".pv-long").count() == 0 and _names(pg) == ORDER

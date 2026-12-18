@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DivergenceRequest, DivergenceResult, PartedSignal, RunInfo } from "./api";
-import { canPart, firstPair, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy, nextCols, partedDefaults, partedRequest, shownAnswer, partedSummary, rankBlocks, refusalKey, scopeNames, shiftHelps,
+import { aboutTime, canPart, firstPair, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy, nextCols, PARTED_LONG_S, PARTED_RATE, partedDefaults, partedRequest, partedSeconds, shownAnswer, partedSummary, rankBlocks, refusalKey, scopeNames, shiftHelps,
   type DivergenceSettings, type RGB } from "./parted";
 import { analysisTargets } from "./recordings";
 
@@ -165,3 +165,37 @@ describe("the route's refusals in words", () => {
   });
 });
 
+
+describe("IV perf: how long the first question takes, said before it starts", () => {
+  const big = (n: number) => [run("a", ["x"], { samples: n }), run("b", ["x"], { samples: n / 2 })];
+  const AB = (runs: RunInfo[]) => { const [A, B] = analysisTargets(runs); return [A, B] as const; };
+  it("by the sizes: signals x the longer run's samples at the measured rate", () => {
+    const runs = big(1_000_000);
+    const [A, B] = AB(runs);
+    expect(partedSeconds(runs, A, B, 300)).toBeCloseTo((300 * 1_000_000) / PARTED_RATE);
+    expect(partedSeconds(runs, B, A, 300)).toBe(partedSeconds(runs, A, B, 300));
+    // a joined recording counts all its files
+    const joined = [run("f1", ["x"], { samples: 400 }), run("f2", ["x"], { samples: 600 }),
+      { ...run("g", ["x"]), format: "group", group: { members: ["f1", "f2"], labels: ["f1", "f2"] }, samples: 0 } as unknown as RunInfo,
+      run("c", ["x"], { samples: 10 })];
+    const [G, C] = analysisTargets(joined);
+    expect(partedSeconds(joined, G, C, 1, 1)).toBe(1000);
+  });
+  it("long from the threshold on - the number of signals alone does not decide", () => {
+    const runs = big(1_000_000);
+    const [A, B] = AB(runs);
+    const n = Math.ceil((PARTED_LONG_S * PARTED_RATE) / 1_000_000);
+    expect(partedSeconds(runs, A, B, n)).toBeGreaterThanOrEqual(PARTED_LONG_S);
+    expect(partedSeconds(runs, A, B, n - 1)).toBeLessThan(PARTED_LONG_S);
+    const short = big(10_000);
+    const [a, b] = AB(short);
+    expect(partedSeconds(short, a, b, 1000)).toBeLessThan(PARTED_LONG_S);      // 1000 signals of 10 000 samples: quick
+  });
+  it("said as a reader rounds it", () => {
+    expect(aboutTime(31)).toEqual({ n: 30, unit: "s" });
+    expect(aboutTime(4)).toEqual({ n: 10, unit: "s" });
+    expect(aboutTime(89)).toEqual({ n: 90, unit: "s" });
+    expect(aboutTime(120)).toEqual({ n: 2, unit: "min" });
+    expect(aboutTime(400)).toEqual({ n: 7, unit: "min" });
+  });
+});
