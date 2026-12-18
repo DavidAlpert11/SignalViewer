@@ -329,11 +329,14 @@ function LookFirst({ t, lang, res, order, ref_, tags, action }: { t: T; lang: La
   const lines = new Story(t, lang, ref_).lookFirst(res.lookFirst, res.range.t0, res.range.t1, res.story ?? []).map((x) => relabel(x, tags));
   const same = !order.length && !(res.story?.length);
   const already = res.already?.length ?? 0;
+  // signals that share no common variation (two byte streams) cannot be judged: never "the runs are the same"
+  const unrelated = res.same.filter((x) => x.unrelated).length;
   const range = { from: fmtSec(res.range.t0, lang, 6), to: fmtSec(res.range.t1, lang, 6) };
   return (
     <div className={`card wc-verdict pv-look${order.length ? " warn" : ""}`} data-same={same ? "1" : "0"}>
       {/* nothing parted in a span where signals were already apart: never "the runs are the same" */}
-      {same ? <p className="card-title wc-sum pv-sum">{already ? t(already === 1 ? "stNoneNewOne" : "stNoneNew", { ...range, n: already }) : t("stSame", range)}</p>
+      {same ? <p className="card-title wc-sum pv-sum">{already ? t(already === 1 ? "stNoneNewOne" : "stNoneNew", { ...range, n: already })
+        : unrelated ? t(unrelated === 1 ? "stNoneUnrelatedOne" : "stNoneUnrelated", { n: unrelated }) : t("stSame", range)}</p>
         : lines.length ? <>
           <p className="eyebrow pv-look-title">{t("stLookTitle")}</p>
           {lines.map((x, i) => <p key={i} className="card-title wc-sum pv-sum pv-look-line">{x}{i === 0 && action ? <>{" "}{action}</> : null}</p>)}

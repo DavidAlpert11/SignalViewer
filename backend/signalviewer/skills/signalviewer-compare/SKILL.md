@@ -69,7 +69,8 @@ that first; it is never applied: `--align shift --shift-by <timeShift.shift>` as
 signals (`--plot-top N`, default 4): A and B together and A - B around each parting time, marked - look at it before
 you tell the user (over MCP the picture comes with the answer). A solver's numeric chatter parting everything:
 `--ignore-below 0.01` ignores differences under 1 % of each signal's range (off by default). Exit 0 something
-parted, 3 nothing did.
+parted, 3 nothing did - also when the signals cannot be judged (they share no common variation: two byte streams;
+the answer says so instead of "stayed within its threshold").
 
 **The account** (`story`, printed first as *Where to look first* and *What happened, in order*) tells the sequence
 in one list, read from the data alone: the partings (a tie is one line) and the events - `outside` (left everything

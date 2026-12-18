@@ -618,3 +618,20 @@ def test_a_long_signal_name_never_fails_the_report(tmp_path, length):
         assert cli(["report", str(tmp_path / "a.csv"), str(tmp_path / "b.csv"), "--doc", str(tmp_path / doc),
                     "--out", str(tmp_path / out)]) == 0
     assert name in (tmp_path / "r.html").read_text(encoding="utf-8")
+
+
+
+def test_signals_that_cannot_be_judged_are_never_said_the_same():
+    """W4 leftover: two byte streams that never agree share no common variation - "nothing parted that can be compared",
+    never "every signal stayed within its threshold" (CLI = report; the screen's stNoneUnrelated)."""
+    from app.reportparts_base import S
+    from app.reportparts_investigate import none_said
+    res = {"same": [{"name": "rx", "unrelated": True}, {"name": "tx", "unrelated": True}, {"name": "v"}]}
+    assert none_said(res, S["en"]) == ("Nothing parted that can be compared; 2 signals share no common variation - "
+                                       "they cannot be judged.")
+    assert "אי אפשר לשפוט אותם" in none_said(res, S["he"])
+    assert "1 signal shares" in none_said({"same": [{"name": "rx", "unrelated": True}]}, S["en"])
+    assert none_said({"same": [{"name": "v"}]}, S["en"]) == S["en"]["pa_none"]
+    jump = {"t": 2, "kind": "jump", "signals": ["x"], "run": "B", "from": -0.0013, "to": 0.0473, "refMaxStep": 1e-4}
+    from app.reportparts_investigate import story_sentence
+    assert "\u2066\u2068-0.0013\u2069 → \u20680.0473\u2069\u2069" in story_sentence(jump, "A", "he")   # N-M8: reads a → b

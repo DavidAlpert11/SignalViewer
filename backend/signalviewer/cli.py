@@ -1929,7 +1929,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--top", type=int, default=10, help="lines per file when everything passes (0 = all); failures are always shown")
     p.add_argument("--junit", help="also write the results as JUnit XML"); p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
     p.set_defaults(fn=cmd_compare)
-    p = sub.add_parser("parted", help="where two runs parted: which signals came apart first, in what order (exit 3: none did)",
+    p = sub.add_parser("parted", help="where two runs parted: which signals came apart first, in what order (exit 3: none did - also when what did not part cannot be judged: signals that share no common variation)",
                        description="Two runs of one system (one parameter changed, a new version of a model): every "
                                    "signal both have, A - B against a threshold from its own noise or the precision it "
                                    "is written with; ranked by when it parted, ties grouped, which one each follows. "

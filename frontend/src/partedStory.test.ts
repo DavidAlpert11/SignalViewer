@@ -237,3 +237,11 @@ describe("a hole in one run's samples (svcore/divergence.py gaps)", () => {
     expect(plain(st.line(EV[EV.length - 1]))).toBe("rx_byte: no samples in A 3 times - the longest from 17.99 to 19.5 s; not compared there");
   });
 });
+
+describe("N-M8: in Hebrew a jump's two values read a → b (one left-to-right isolate), as in the report", () => {
+  it("the arrow points from the old value to the new one", () => {
+    const sh = new Story(fill(he as Record<string, string>), "he", "A");
+    const jump: PartedEvent = { t: 2, kind: "jump", signals: ["x"], run: "B", from: -0.0013, to: 0.0473, refMaxStep: 0.0001 };
+    expect(sh.line(jump)).toContain("\u2066\u2066-0.0013\u2069 → \u20660.0473\u2069\u2069");
+  });
+});

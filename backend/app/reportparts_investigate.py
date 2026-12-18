@@ -209,7 +209,7 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
         p.hl("warn", 2.0, S_["pa_hl"].format(a=na, b=nb, name=x["name"], t=_when(x, S_, span), n=len(ranked), inputs=inputs),
              key="parted", t=(float(x["t"]), float(x["t"])), run=b)
     else:
-        p.say("*%s*" % S_["pa_none"])
+        p.say("*%s*" % none_said(res, S_))
     if res["already"]:
         p.say(S_["pa_already"].format(n=len(res["already"]), list="; ".join(
             S_["pa_already_one"].format(name=x["name"], t=_when(x, S_)) for x in res["already"])))
@@ -278,6 +278,13 @@ def _ties(groups: Sequence[Dict]) -> Dict[str, str]:
             for n in g["names"]:
                 out[n] = ch
     return out
+
+
+def none_said(res: Dict, S_: Dict[str, Any]) -> str:
+    """Nothing parted: the runs stayed within their thresholds - or, where some signals share no common variation
+    (`unrelated`: two byte streams), nothing that can be compared parted; never "the same" for those."""
+    k = sum(1 for x in res.get("same") or [] if x.get("unrelated"))
+    return S_["pa_none_unrelated1"] if k == 1 else S_["pa_none_unrelated"].format(n=k) if k else S_["pa_none"]
 
 
 def tsec(v: Optional[float]) -> str:
