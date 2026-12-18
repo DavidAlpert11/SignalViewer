@@ -134,13 +134,18 @@ def _noise(y: np.ndarray) -> float:
     sample_noise divides by sqrt(2)), the SMALLEST of them. White noise reads the same at every k; a smooth signal's
     curve shrinks with each difference (by its step x its frequency), so a noise-free simulation reads ~0, not its own
     curvature. Read on `_stretches` of the run (cheap on millions of samples), on their `_live` pieces only."""
-    parts = [np.diff(q) for p in _stretches(y) for q in _live(p[np.isfinite(p)])]
+    pieces = [q for p in _stretches(y) for q in _live(p[np.isfinite(p)])]
+    # the pieces end to end, each difference taken once on all of them (IV perf: a recording resting on its limits
+    # has thousands of pieces); a difference that reaches across two pieces is left out
+    x = np.concatenate(pieces) if pieces else np.zeros(0)
+    pid = np.repeat(np.arange(len(pieces)), [len(q) for q in pieces]) if len(pieces) > 1 else None
+    cur = np.diff(x)
     best = np.inf
-    for c in (6.0, 20.0, 70.0, 252.0, 924.0):
+    for j, c in enumerate((6.0, 20.0, 70.0, 252.0, 924.0)):
         # sample_noise takes one more difference: of each stretch alone, then all of them together - and that is the
-        # next order's (each difference taken once; a piece too short for one more adds nothing from here on)
-        parts = [np.diff(p) for p in parts if len(p) > 1]
-        dd = np.concatenate(parts) if parts else np.zeros(0)
+        # next order's
+        cur = np.diff(cur)
+        dd = cur if pid is None else cur[pid[:len(cur)] == pid[j + 2:]]
         n = 1.4826 * float(_median(np.abs(dd - _median(dd)))) / np.sqrt(2.0) if len(dd) >= 8 else 0.0
         best = min(best, n * np.sqrt(2.0 / c))
     return float(best) if np.isfinite(best) else 0.0
