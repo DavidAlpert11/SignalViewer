@@ -614,6 +614,10 @@ def test_a_hole_both_runs_have_is_not_told_as_one_runs():
     res = ask({"x": (T, y), "z": (T, y + 0.5 * (T > 50))}, {"x": (T[keep], y[keep]), "z": (T, y)})
     hole = [e for e in res["story"] if e["kind"] == "nodata"]
     assert len(hole) == 1 and hole[0]["run"] == "B" and hole[0]["cause"] == "gap"
+    # the same hole, its edges a sample apart (a resampled copy's grid): still nobody's
+    near = (T < 30.01) | (T > 34.99)
+    res = ask({"x": (T[keep], y[keep])}, {"x": (T[near], y[near])})
+    assert not [e for e in res["story"] if e["kind"] == "nodata"]
     assert not res["lookFirst"].get("event") or res["lookFirst"]["event"]["kind"] != "nodata"
 
 

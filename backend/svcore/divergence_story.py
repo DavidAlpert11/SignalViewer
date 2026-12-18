@@ -302,13 +302,24 @@ def _gaps(x: Dict, r0: float, r1: float, pair: Optional[Tuple[Series, Series]] =
         hs = [g for g in x.get("gaps") or [] if g["run"] == run and r0 <= g["t0"] < r1]
         if pair is not None:
             to, yo = pair[1] if run == "A" else pair[0]
-            tf = to[np.isfinite(yo)]
-            hs = [g for g in hs if int(np.searchsorted(tf, g["t1"], "left") - np.searchsorted(tf, g["t0"], "right")) >= 2]
+            hs = [g for g in hs if not _also_hole(to[np.isfinite(yo)], g["t0"], g["t1"])]
         if hs:
             big = max(hs, key=lambda g: g["t1"] - g["t0"])
             out.append({"t": float(hs[0]["t0"]), "kind": "nodata", "signals": [x["name"]], "run": run, "cause": "gap",
                         "t0": float(big["t0"]), "t1": float(big["t1"]), "count": len(hs)})
     return out
+
+
+def _also_hole(tf: np.ndarray, t0: float, t1: float) -> bool:
+    """Whether the other run's SAME signal has a hole of its own there: among its numbers' times from the last at or
+    before t0 to the first at or after t1, a step of half the hole or more (a resampled copy's grid puts its hole's
+    edges a sample apart - the same hole, not numbers inside it)."""
+    i, j = int(np.searchsorted(tf, t0, "right")) - 1, int(np.searchsorted(tf, t1, "left"))
+    seg = tf[max(i, 0):min(j, len(tf) - 1) + 1]
+    if len(seg) < 2:
+        return True
+    return float(np.max(np.diff(seg))) >= 0.5 * (t1 - t0) or float(seg[0]) > t0 + 0.5 * (t1 - t0) or \
+        float(seg[-1]) < t1 - 0.5 * (t1 - t0)
 
 
 def _nodata(name: str, a: Series, b: Series, r0: float, r1: float, period: float) -> List[Dict]:
