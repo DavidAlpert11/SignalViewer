@@ -226,6 +226,8 @@ def test_the_examples_report_no_shift(x, y):
     st, (a, b) = _files(os.path.join(ROOT, "examples", x), os.path.join(ROOT, "examples", y))
     r = where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b]))
     assert r["ranked"] and "timeShift" not in r, r.get("timeShift")
+    from app.checks import run_compare                         # nor does `cli compare`
+    assert "timeShift" not in run_compare(os.path.join(ROOT, "examples", x), os.path.join(ROOT, "examples", y), {})
 
 
 # ------------------------------------------------------------------ cost
