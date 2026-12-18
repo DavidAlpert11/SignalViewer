@@ -209,6 +209,10 @@ What it cannot do:
   lined up by it - said only when at least two of them then come together. A signal that only repeats itself (a sine)
   never votes: one period later matches as well. A shift below one sample of the coarser run, on two time grids, is no
   difference at all. A clock that runs at another rate is said, not corrected.
+- A shift in time that is a **large share of the run** (12 s of a 20 - 40 s recording) is not found: the search looks
+  within a part of the overlap. Line the runs up yourself (*Line up by*, `--align shift --shift-by`).
+- Notes of single-sample differences also appear on **heavy-tailed noise** (rare large samples in both runs): they are
+  a note, never a parting.
 - **Two runs at a time**; three or more are not supported yet.
 
 ## What changed? on one file of a joined recording
