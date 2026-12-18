@@ -102,6 +102,21 @@ export function partedRequest(s: DivergenceSettings, names: string[], cols: numb
   };
 }
 
+/** IV perf: the heat map's columns for a drawn width (device pixels): a change of a few pixels keeps the columns asked
+ *  (each column is still the largest of its samples - none left out; the answer is not asked again for a jitter). */
+export const COL_SLACK = 4;
+export function nextCols(prev: number, width: number): number {
+  const want = Math.max(1, Math.min(4000, Math.round(width)));
+  return prev > 0 && Math.abs(want - prev) <= COL_SLACK ? prev : want;
+}
+
+/** IV perf: the screen's last answer, by its question without the heat map's width - the guided example's next step
+ *  reads it instead of asking again (null: another question, or none on screen). */
+let shown: { key: string; res: DivergenceResult } | null = null;
+const askedKey = (q: DivergenceRequest) => JSON.stringify({ ...q, cols: 0 });
+export function keepShown(q: DivergenceRequest | null, res?: DivergenceResult) { shown = q && res ? { key: askedKey(q), res } : null; }
+export const shownAnswer = (q: DivergenceRequest): DivergenceResult | null => (shown?.key === askedKey(q) ? shown.res : null);
+
 /** The ranking's rows as shown: earliest first, ties (the backend's `group`) together - each tie a block with its
  *  members in the ranking's order; a signal with no group is a block of its own. */
 export function rankBlocks(ranked: PartedSignal[]): { group: number | null; rows: PartedSignal[]; t0: number; t1: number }[] {

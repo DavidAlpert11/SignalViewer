@@ -5,7 +5,7 @@
    summary) - local: choosing A and B never changes the links or the groups (owner, 2026-12-17). The heat map asks the
    backend for one column per device pixel it is drawn with (every sample counted there, the max per column). */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, isAborted, latest, type DivergenceResult, type PartedAlign, type PartedEvent, type PartedRange, type PartedSignal, type RunInfo } from "../api";
+import { api, isAborted, latest, type DivergenceRequest, type DivergenceResult, type PartedAlign, type PartedEvent, type PartedRange, type PartedSignal, type RunInfo } from "../api";
 import { activeTab, onTimeAxis, useApp } from "../store";
 import { dictionaries, fmtNum, translate, useT, type Lang, type TKey } from "../i18n";
 import { Icon } from "../icons";
@@ -13,7 +13,7 @@ import { record } from "../investigation";
 import { analysisTargets, apart, targetName, targetShort, type Target } from "../recordings";
 import { caseAnswered } from "../cases";
 import { CaseNotice } from "./CaseList";
-import { heatPos, heatRGB, inputsOf, parseRGB, partedRequest, partedSnapshot, partedSummary, rankBlocks, refusalKey, scopeNames, targetOf, wordOf,
+import { heatPos, heatRGB, inputsOf, keepShown, nextCols, parseRGB, partedRequest, partedSnapshot, partedSummary, rankBlocks, refusalKey, scopeNames, targetOf, wordOf,
   type DivergenceSettings, type PartedScope, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
@@ -49,9 +49,11 @@ export default function WhereParted() {
   const A = targetOf(targets, s.a), B = targetOf(targets, s.b);
   const span = cursor.on && cursor.dual && cursor.t1 !== null && cursor.t2 !== null && cursor.t1 !== cursor.t2
     ? { a: Math.min(cursor.t1, cursor.t2), b: Math.max(cursor.t1, cursor.t2) } : null;
-  // the span follows the cursors while it is the range
+  // the span follows the cursors while it is the range - once they rest (IV perf: a drag asked at every move)
   useEffect(() => {
-    if (s.range === "span" && span && (span.a !== s.t0 || span.b !== s.t1)) set({ t0: span.a, t1: span.b });
+    if (!(s.range === "span" && span && (span.a !== s.t0 || span.b !== s.t1))) return;
+    const id = window.setTimeout(() => set({ t0: span.a, t1: span.b }), 300);
+    return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.range, span?.a, span?.b]);
 
@@ -73,7 +75,7 @@ export default function WhereParted() {
     const el = colRef.current;
     if (!el) return;
     let timer = 0;
-    const measure = () => setCols(Math.max(1, Math.min(4000, Math.round(el.clientWidth * (window.devicePixelRatio || 1)))));
+    const measure = () => setCols((c) => nextCols(c, el.clientWidth * (window.devicePixelRatio || 1)));
     measure();
     const ro = new ResizeObserver(() => { window.clearTimeout(timer); timer = window.setTimeout(measure, 250); });
     ro.observe(el);
@@ -108,6 +110,7 @@ export default function WhereParted() {
     latest("divergence", () => api.divergence(req)).then((r) => {
       if (gone) return;
       setRes(r);
+      keepShown(req as DivergenceRequest, r);
       const sum = partedSummary(r);
       const cur = useApp.getState().parted;
       if (cur) useApp.setState({ parted: { ...cur, summary: sum } });
@@ -129,7 +132,7 @@ export default function WhereParted() {
   useEffect(() => {
     if (res) useApp.setState({ changeMarks: Object.fromEntries(res.ranked.flatMap((x) => (x.t === undefined ? [] : [[x.idB, x.t], [x.idA, x.tA ?? x.t]]))) });
   }, [res]);
-  useEffect(() => () => useApp.setState({ changeMarks: null }), []);
+  useEffect(() => () => { useApp.setState({ changeMarks: null }); keepShown(null); }, []);
 
   const close = () => useApp.setState({ parted: null, changeMarks: null });
   const ref = s.reference ?? "A";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { DivergenceResult, PartedSignal, RunInfo } from "./api";
-import { canPart, firstPair, heatPos, heatRGB, inputsOf, partedDefaults, partedRequest, partedSummary, rankBlocks, refusalKey, scopeNames,
+import type { DivergenceRequest, DivergenceResult, PartedSignal, RunInfo } from "./api";
+import { canPart, firstPair, heatPos, heatRGB, inputsOf, keepShown, nextCols, partedDefaults, partedRequest, shownAnswer, partedSummary, rankBlocks, refusalKey, scopeNames,
   type DivergenceSettings, type RGB } from "./parted";
 import { analysisTargets } from "./recordings";
 
@@ -122,4 +122,23 @@ describe("the route's refusals in words", () => {
     expect(refusalKey("The two runs have no signal of the same name.")).toBeNull();
     expect(refusalKey("something else")).toBeNull();
   });
+
+  it("IV perf: a resize of a few pixels asks nothing again; a real one asks for its width", () => {
+    expect(nextCols(0, 812.4)).toBe(812);                     // the first width
+    expect(nextCols(812, 815)).toBe(812);                     // a jitter: the columns asked stay
+    expect(nextCols(812, 808)).toBe(812);
+    expect(nextCols(812, 830)).toBe(830);                     // a real change
+    expect(nextCols(812, 9000)).toBe(4000);
+  });
+  it("IV perf: the answer on screen serves the same question at another width (the guided example's next step)", () => {
+    const S: DivergenceSettings = { a: ["a"], b: ["b"], align: "start", range: "whole", scope: "all", floor: 0 };
+    const q = partedRequest(S, [], 812) as DivergenceRequest;
+    const res = { ranked: [] } as unknown as DivergenceResult;
+    keepShown(q, res);
+    expect(shownAnswer(partedRequest(S, [], 400) as DivergenceRequest)).toBe(res);
+    expect(shownAnswer(partedRequest({ ...S, floor: 0.01 }, [], 812) as DivergenceRequest)).toBeNull();   // another question: asked
+    keepShown(null);                                          // the screen closed
+    expect(shownAnswer(q)).toBeNull();
+  });
 });
+

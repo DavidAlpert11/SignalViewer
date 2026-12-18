@@ -15,7 +15,7 @@ import type { MessageStream } from "./store/model";
 import { openWhatChanged } from "./investigation";
 import { openWhereTheyParted, plotPartedLine, plotPartedRow } from "./compareRuns";
 import { lineSignals } from "./partedStory";
-import { partedRequest } from "./parted";
+import { partedRequest, shownAnswer } from "./parted";
 import { summarizeFolder } from "./folderSummary";
 import { addSweepSection, keepCurrentReport, studyOpened } from "./templateExample";
 import type { SweepsState } from "./sweeps/studyState";
@@ -221,7 +221,7 @@ async function plotFirstParted() {
   const c = useApp.getState().parted;
   const q = c && partedRequest(c.settings, [], 400);
   if (!q || "why" in q) return;
-  const r = await api.divergence(q);
+  const r = shownAnswer(q) ?? await api.divergence(q);     // the answer on screen (IV perf), else asked
   if (r.ranked[0]) await plotPartedRow([...r.ranked].sort((x, y) => (x.t ?? 0) - (y.t ?? 0))[0], r);
 }
 
@@ -230,7 +230,7 @@ async function plotFirstEvent() {
   const c = useApp.getState().parted;
   const q = c && partedRequest(c.settings, [], 400);
   if (!q || "why" in q) return;
-  const r = await api.divergence(q);
+  const r = shownAnswer(q) ?? await api.divergence(q);     // the answer on screen (IV perf), else asked
   const e = r.lookFirst?.event ?? r.lookFirst?.parted;
   if (e) plotPartedLine(lineSignals(e), e.t, r);
 }
