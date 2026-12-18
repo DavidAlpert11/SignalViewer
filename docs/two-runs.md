@@ -186,6 +186,12 @@ What it cannot do:
   time range; a slow ramp is found a little late (its range reaches back to where it began).
 - Noise that grows alike in both runs is recognised as shared only when it is fast (white); a slow coloured noise
   growing in both may read as a parting.
+- A difference of **one or two samples** is not a parting: a parting holds for 3 samples in a row (a short glitch, a
+  single byte that differs).
+- Two independent sensors whose difference wanders **slowly and smoothly** read as parted. Two sums of independent
+  noise (a charge counted from a noisy current) are told quietly as drifting apart, not as where to look - but about
+  1 pure random walk in 20 is still told as a parting.
+- An offset smaller than one step of a sensor that writes whole numbers (a sub-step offset) is not found.
 - Signals are paired by **name, as the app knows the same signal across files**: the same name, or the same name apart
   from a unit written in it ("ATT.Roll" and "ATT.Roll [deg]") or a "/" for a "." ("BARO/alt" and "BARO.alt"); two names
   whose units differ ("[km/h]" and "[m/s]") are not compared, and the answer says so. When the runs share none, the
