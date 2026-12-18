@@ -147,6 +147,16 @@ in the inputs above). **A click on a name** puts A, B and A − B on the plots a
 Asking again after a resize or another sensitivity answers from what was already read; a question you gave up stops
 computing.
 
+**A shift in time is one of the differences.** When the runs differ (also) by a shift in time - one recorder started
+later, a delay in the chain - lined up as asked every signal that moves "parts" at its first change. The app looks for
+that by itself and says it first, in *What differs between the runs* and as the account's first line: *B is A, 0.37 s
+later (± 0.00058 s; 3 signals agree): lined up that way nothing parts* (or *… 1 of 3 signals still part - the first then
+is speed (40.01 s)*). **Line up by 0.37 s** asks again that way (*Lined up: by a given shift*); *Back to the lining up
+before* returns. It is never applied by itself: the answer on screen is for the lining up you see. When only some
+signals are later (a sensor's latency), it names them and says the others are not shifted; when the shift grows
+through the run, it says so (*clocks at different rates?*). Compare, `[[differences]]` and `signalviewer-cli compare`
+say the same finding beside their numbers (*looks like … 0.37 s later*), with their own way to line the files up.
+
 ## How it decides
 
 Every signal both runs have (paired by its exact name) is compared as A − B against **a threshold of its own** - never
@@ -174,7 +184,11 @@ What it cannot do:
   growing in both may read as a parting.
 - Signals are paired by **exact name**: when the runs share none, the app says what each has and whether the names
   differ only by case or a prefix / suffix (a map of names is not supported yet).
-- A fixed clock offset between the runs is for lining up (*by the best match of one signal*), not for the threshold.
+- **A shift in time** is found from several signals: each moving signal's own best match (gain and offset do not
+  pull it); the ones that agree within their uncertainty are taken together, and the parted signals are judged again
+  lined up by it - said only when at least two of them then come together. A signal that only repeats itself (a sine)
+  never votes: one period later matches as well. A shift below one sample of the coarser run, on two time grids, is no
+  difference at all. A clock that runs at another rate is said, not corrected.
 - **Two runs at a time**; three or more are not supported yet.
 
 ## What changed? on one file of a joined recording
