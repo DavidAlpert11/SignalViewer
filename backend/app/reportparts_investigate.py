@@ -167,6 +167,15 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
     if res.get("timeShift"):                     # IV10: a shift in time differs too - a row here; said in full above
         p.say("%s." % shift_row(res["timeShift"], p.lang, tags))
     only = [S_["pa_only"].format(side=side, n=len(res[k]), list=_list(res[k], 8)) for side, k in ((w0.L("A"), "onlyA"), (w0.L("B"), "onlyB")) if res[k]]
+    if res.get("stampsDiffer"):                  # M2: a date or a GPS week differs as any two recordings' do - not an input
+        p.say(S_["pa_stamps"].format(list=", ".join("%s %s / %s" % (x["name"], fmt(x["a"]), fmt(x["b"])) for x in res["stampsDiffer"])))
+    # the names not matched one to one, as the screen and the CLI say them: paired apart from a unit in the name (U3),
+    # units that differ (not compared)
+    paired = res.get("pairedAs") or []
+    if paired:
+        only.append(S_["pa_paired"].format(n=len(paired), list=_list(["%s = %s" % (x["a"], x["b"]) for x in paired], 8)))
+    if res.get("unitsDiffer"):
+        only.append(S_["pa_units"].format(list=_list(["%s / %s" % (x["a"], x["b"]) for x in res["unitsDiffer"]], 8)))
     if only:
         p.say(" ".join(only))
     told = story(p, res, o.get("story", "brief"), tags, S_)

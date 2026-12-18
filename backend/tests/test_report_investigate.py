@@ -564,3 +564,25 @@ def test_numbers_a_reader_can_use():
     jump = {"t": 2, "kind": "jump", "signals": ["lon"], "run": "B", "from": 34.8712, "to": 34.8743, "refMaxStep": 1e-4}
     assert "34.871 -> 34.874" in story_sentence(jump, "A")
     assert strength(9.94e14) == "> 999" and strength(24.8) == "24.8"
+
+
+def test_the_names_not_matched_one_to_one_are_said_as_the_cli_says_them(tmp_path, capsys):
+    """pairedAs, unitsDiffer and stampsDiffer: the CLI's lines, the screen's (WhereParted Inputs) - and the report's."""
+    t = np.round(np.arange(0, 10, 0.1), 6)
+    a, b = tmp_path / "a.csv", tmp_path / "b.csv"
+    _write(a, {"time": t, "ATT.Roll": np.sin(t), "Speed [km/h]": 3.6 * t, "RMC.date [d]": 0 * t + 9839, "x": np.cos(t)})
+    _write(b, {"time": t, "ATT.Roll [deg]": np.sin(t), "Speed [m/s]": t, "RMC.date [d]": 0 * t + 9635, "x": np.cos(t)})
+    s = Store()
+    ra, rb = s.open_file(str(a)).id, s.open_file(str(b)).id
+    md = _parted(s, ra, rb)
+    assert "Paired apart from a unit or separator in the name (1): ATT.Roll = ATT.Roll [deg]." in md
+    assert "Not compared, their units differ: Speed [km/h] / Speed [m/s]." in md
+    assert "Also differ, as any two recordings' dates do: RMC.date [d] 9839 / 9635." in md
+    he = _parted(s, ra, rb, lang="he")
+    assert "הותאמו למרות יחידה או מפריד בשם (1)" in he and "לא הושוו, היחידות שלהם שונות" in he
+    assert "שונים גם, כמו התאריכים של כל שתי הקלטות" in he
+    main(["parted", str(a), str(b)])
+    cli = capsys.readouterr().out
+    assert "paired apart from a unit or separator in the name (1): ATT.Roll = ATT.Roll [deg]" in cli
+    assert "not compared, their units differ: Speed [km/h] / Speed [m/s]" in cli
+    assert "also differ, as any two recordings' dates do: RMC.date [d]" in cli

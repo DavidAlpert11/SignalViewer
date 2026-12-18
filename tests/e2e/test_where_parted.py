@@ -4,6 +4,7 @@ run twice, only the motor's torque constant kt changed) and on a needle (one sho
     python -m pytest tests/e2e/test_where_parted.py -q
 """
 import os
+import re
 import shutil
 
 import numpy as np
@@ -362,3 +363,35 @@ def test_the_parts_of_one_recording_are_not_offered_as_two_runs(pg):
     pg.select_option(".wc-cmp", ctl)
     pg.wait_for_selector(".wc-cmp-noshared", timeout=30000)
     assert "has none of these signals" in pg.inner_text(".wc-cmp-noshared")
+
+
+def test_the_names_not_matched_one_to_one_are_said_as_the_cli_says_them(pg):
+    """pairedAs, unitsDiffer and stampsDiffer under *What differs between the runs* - the CLI's lines, the same quiet
+    toggle as *only in A / B*; in Hebrew too (right to left, the names left to right)."""
+    t = np.round(np.arange(0, 10, 0.1), 6)
+
+    def write(name, cols):
+        rows = [",".join(cols)] + [",".join("%.6g" % cols[c][i] for c in cols) for i in range(len(t))]
+        with open(os.path.join(pg.env["data"], name), "wb") as f:
+            f.write(("\n".join(rows) + "\n").encode("utf-8"))
+    write("u_a.csv", {"time": t, "ATT.Roll": np.sin(t), "Speed [km/h]": 3.6 * t, "RMC.date [d]": 0 * t + 9839, "x": np.cos(t)})
+    write("u_b.csv", {"time": t, "ATT.Roll [deg]": np.sin(t), "Speed [m/s]": t, "RMC.date [d]": 0 * t + 9635,
+                      "x": np.cos(t) + 2.0 * (t >= 5)})
+    open_files(pg, "u_a.csv", "u_b.csv")
+    pg.evaluate("window.__sv.setState({ panel: 'investigate', panelChosen: true, cursor: { ...window.__sv.state().cursor, on: false, dual: false, t1: null, t2: null } })")
+    pg.click(".investigate .inv-wc[data-mode='parted']")
+    pg.wait_for_selector(".pv-section")
+    _answered(pg)
+    only = pg.inner_text(".pv-inputs .pv-only")
+    assert "paired apart from a unit or separator in the name: 1" in only and "not compared, their units differ: 1" in only, only
+    assert "RMC.date [d] 9839 / 9635" in re.sub("[\u2066-\u2069]", "", pg.inner_text(".pv-inputs .pv-stamps"))
+    pg.click(".pv-only-toggle")
+    assert pg.inner_text(".pv-only-list .pv-paired").endswith("ATT.Roll = ATT.Roll [deg]")
+    assert pg.inner_text(".pv-only-list .pv-units").endswith("Speed [km/h] / Speed [m/s]")
+    pg.evaluate("window.__sv.setState({ lang: 'he' })")
+    pg.wait_for_function("/[\\u0590-\\u05FF]/.test(document.querySelector('.pv-inputs .pv-only')?.innerText || '')")
+    assert "הותאמו למרות יחידה או מפריד בשם: 1" in pg.inner_text(".pv-inputs .pv-only")
+    assert pg.evaluate("getComputedStyle(document.querySelector('.pv-only-list .pv-paired')).direction") == "rtl"
+    assert pg.evaluate("getComputedStyle(document.querySelector('.pv-only-list .pv-paired bdi')).direction") == "ltr"
+    os.makedirs(SHOTS, exist_ok=True)
+    pg.locator(".pv-inputs").screenshot(path=f"{SHOTS}/parted_names_he.png")

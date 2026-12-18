@@ -1123,6 +1123,13 @@ export interface DivergenceResult {
   heatScale: { log: boolean; lo: number; hi: number; cap: number };
   chain: { nodes: string[]; edges: { a: string; b: string; lag: number | null; r: number }[] } | null;
   onlyA: string[]; onlyB: string[];
+  /** U3: the pairs whose names differ only by a unit written in the name or a separator - `name` read as `a` in A, `b`
+   *  in B (absent when none, or on an older server) */
+  pairedAs?: { name: string; a: string; b: string }[];
+  /** names that match but whose units differ - not compared (also in onlyA / onlyB); absent when none */
+  unitsDiffer?: { a: string; b: string }[];
+  /** M2: constants that differ as any two recordings' dates do (a date, a GPS week) - not inputs; absent when none */
+  stampsDiffer?: { name: string; a: unknown; b: unknown }[];
   /** finding 22: the two share few signal names (under half of the smaller side's, the Join question's test) */
   fewShared?: { common: number; a: number; b: number };
   /** the constants that differ between the runs, every common name's (whatever `signals` asked) - absent on an older
