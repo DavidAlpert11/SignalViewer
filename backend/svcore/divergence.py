@@ -174,20 +174,27 @@ RES_SAMPLES = 20000     # values read for the resolution: a property of how the 
 
 
 def _decimal_steps(v: np.ndarray, eps: float) -> np.ndarray:
-    """Each value's last decimal digit: the coarsest power of ten (1e6 .. 1e-15) that makes it a whole number to within
-    its own float precision; its float precision (eps x |v|) when there is none (binary data, computed in memory)."""
+    """Each value's last decimal digit: the coarsest power of ten (1e6 at most, at most the value's own leading digit,
+    down to the float's precision of it) that makes it a whole number to within its own float precision; its float
+    precision (eps x |v|) when there is none (binary data, computed in memory). Read RELATIVE to each value's size, so
+    a value written with N significant digits has its step at any size - 1e-17 written with 10 digits steps by 1e-26
+    (a fixed range of powers, 1e6 .. 1e-15, read every value under 1e-6 at the float's precision: a decay to 0 in a
+    CSV parted from the same decay in full)."""
     step = np.abs(v) * eps
     todo = v != 0
     finest = 16 * eps * np.abs(v)                              # a digit below this is the float's noise, not a digit
-    for d in range(-6, 16):                                    # coarsest first
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        top = np.minimum(6.0, np.floor(np.log10(np.abs(np.where(todo, v, 1.0)))))
+    for j in range(23):                                        # coarsest first: 6 .. top - 22 below the leading digit
         if not todo.any():
             break
-        sc = 10.0 ** d
-        with np.errstate(over="ignore", invalid="ignore"):    # 1e300 x 1e15: inf, never a whole number - as it should
-            w = v[todo] * sc
-            whole = (np.abs(w - np.rint(w)) <= 4 * eps * np.abs(w)) & (10.0 ** -d >= finest[todo])
+        k = top[todo] - j
+        unit = 10.0 ** k
+        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):    # 1e300: never a whole number - right
+            w = v[todo] / unit
+            whole = (np.abs(w - np.rint(w)) <= 4 * eps * np.abs(w)) & (unit >= finest[todo])
         idx = np.flatnonzero(todo)[whole]
-        step[idx] = np.maximum(10.0 ** -d, step[idx])
+        step[idx] = np.maximum(unit[whole], step[idx])
         todo[idx] = False
     return step
 
@@ -219,11 +226,13 @@ def resolution(y: np.ndarray) -> Resolution:
         return none[0], none[1], float(np.finfo(np.float64).eps)
     v = f[np.linspace(0, len(f) - 1, min(len(f), RES_SAMPLES)).astype(np.int64)].astype(np.float64)
     v = np.unique(v[v != 0])
-    # stored as float32 (and read as float64): every value float32-exact - evidence only from more than a few levels
-    # (1e6 and 1000001 are float32-exact by chance) and within float32's range (1e300 is no float32)
+    # stored as float32 (and read as float64): every value float32-exact, within float32's range (1e300 is no float32)
+    # - evidence from more than a few levels, or from a level that is no short decimal (0.74 kept as float32 reads
+    # 0.7400000095...: a float32 of a decimal; 1e6 and 1000001 are float32-exact by chance and short)
     big = float(np.finfo(np.float32).max)
-    single = y.dtype == np.float32 or (len(v) > DISCRETE_LEVELS and float(np.abs(v).max()) <= big
-                                       and bool(np.array_equal(v.astype(np.float32).astype(np.float64), v)))
+    exact32 = len(v) > 0 and float(np.abs(v).max()) <= big and bool(np.array_equal(v.astype(np.float32).astype(np.float64), v))
+    single = y.dtype == np.float32 or (exact32 and (len(v) > DISCRETE_LEVELS
+                                                    or any(float("%.9g" % x) != x for x in v[:DISCRETE_LEVELS])))
     eps = float(np.finfo(np.float32 if single else np.float64).eps)
     if len(v) <= DISCRETE_LEVELS:
         return none[0], none[1], eps
@@ -605,7 +614,7 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
     res (each run's `resolution`; B's None when it is A's), and for a measured pair window, level (its `level_blocks`),
     local and spread (per window)}. A run whose samples are those of the other (a bystander of a simulation pair) is
     read once. On two grids (each read only when needed): `coarse()`, A - B at the samples of the run with fewer
-    (`at_coarse`); `timed()`, A - B as the slow run's samples tell it (`at_slow`) - the level a measured pair's level
+    (`at_coarse`); `timed()`, A - B beyond what the grids' timing allows (`timed_difference`) - the level a measured pair's level
     rule compares."""
     twin = len(ya) == len(yb) and np.array_equal(ya, yb)
     na = _noise(ya)
@@ -1051,17 +1060,35 @@ def _between(u: np.ndarray, t: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, n
     # splits the step h into p and h - p) leaves the line by dd0 dd1 / (dd0 + dd1) <= min(dd0, dd1) - and a smooth bend
     # (dd constant) by dd / 8: the smaller of the two bounds both (a commanded profile's corner between a slow run's
     # samples, its peak beyond both). Bent opposite ways (a step - between its samples already anything from one to
-    # the other - or an inflection): a quarter of the smaller, as before
-    dd = np.diff(y, 2) if len(y) > 2 else np.zeros(len(y))
-    bend = np.r_[dd[:1], dd, dd[-1:]] if len(y) > 2 else np.zeros(len(y))
-    b0, b1 = bend[np.maximum(j - 1, 0)], bend[j]
-    small = np.fmin(np.abs(b0), np.abs(b1))
+    # the other - or an inflection): a quarter of the smaller, as before. The second differences are read per unit of
+    # time (divided differences) and scaled to the interval the line spans - on an even grid the same numbers; between
+    # two bursts of samples 1 ms apart the line spans 91 ms, and the bend read from 1 ms neighbours did not cover it
+    # - only where the curve is smooth at both samples (its slope changes there by a small part of itself: a
+    # rough run - noise, bytes - says nothing of a long interval's bend; its plain second differences stand)
+    if len(y) > 2:
+        dy = np.diff(y)
+        dd = np.diff(dy)
+        dt = np.diff(t)
+        sl = dy / dt
+        c = np.diff(sl) / (0.5 * (dt[1:] + dt[:-1]))
+        typ = float(_median(np.abs(sl))) if len(sl) else 0.0  # (at a peak the slope is ~0 there: its usual size counts)
+        smooth = np.abs(np.diff(sl)) <= SMOOTH * (np.abs(sl[1:]) + np.abs(sl[:-1]) + 2.0 * typ)
+        bend, curv, ok = np.r_[dd[:1], dd, dd[-1:]], np.r_[c[:1], c, c[-1:]], np.r_[smooth[:1], smooth, smooth[-1:]]
+    else:
+        bend = curv = np.zeros(len(y))
+        ok = np.zeros(len(y), dtype=bool)
+    i0 = np.maximum(j - 1, 0)
+    b0, b1 = bend[i0], bend[j]
+    span = t[j] - t[i0]
+    scaled = ok[i0] & ok[j]
+    small = np.where(scaled, np.fmin(np.abs(curv[i0]), np.abs(curv[j])) * span * span, np.fmin(np.abs(b0), np.abs(b1)))
     pad = np.where(b0 * b1 > 0, small, 0.25 * small)
     lo = np.where(own, y[j], np.fmin(prev, y[j]) - pad)
     hi = np.where(own, y[j], np.fmax(prev, y[j]) + pad)
     return lo, hi
 
 
+SMOOTH = 0.1           # a curve is smooth at a sample when its slope changes there by under this share of its size
 COARSE_RATIO = 2.0     # one run's step this many times the other's: the slow one is known only at its own samples
 GAP_STEPS = 10         # a hole in a run's samples: longer than this many of its usual (median) steps ...
 GAP_TAIL = 2.0         # ... and than twice its 99th-percentile step (sampling that is irregular by nature - bursts of
@@ -1151,20 +1178,6 @@ def _own(u: np.ndarray, ts: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     i = np.flatnonzero(k < len(u))
     i = i[u[k[i]] == ts[i]]
     return k[i], i
-
-
-def at_slow(u: np.ndarray, ta: np.ndarray, tb: np.ndarray, d: np.ndarray) -> np.ndarray:
-    """A - B read at the slow run's own samples (`_slow`; the fast run, known closely, against them) and drawn straight
-    between them - what a measured pair's level follows on two rates (the slow run's line between its samples is no
-    curve: a wave it cannot follow would stay in the level, a slow wave the median keeps). `d` itself on one rate."""
-    slow = _slow(ta, tb)
-    if slow is None:
-        return d
-    own, _ = _own(u, tb if slow[0] == "B" else ta)
-    own = own[np.isfinite(d[own])]
-    if len(own) < 2:
-        return d
-    return np.where(np.isfinite(d), np.interp(u, u[own], d[own]), np.nan)
 
 
 def timed_difference(u: np.ndarray, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, va: np.ndarray,
@@ -1260,7 +1273,7 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
     dt_ = timed_difference(u, ta, ya, tb, yb, va, vb, d, period) if two else d
     base = threshold_base(ya[inA], yb[inB], va, vb, d, period,
                           (lambda: at_coarse(ta[inA], ya[inA], tb[inB], yb[inB], period, hole)) if two else None,
-                          (lambda: at_slow(u, ta, tb, d)) if two else None)
+                          (lambda: dt_) if two else None)
     dts = [float(_median(np.diff(x))) for x in (ta, tb)]
     rate = 1.0 / max(dts) if max(dts) > 0 else 0.0                 # the coarser of the two
     step = float(_median(np.diff(u))) if len(u) > 1 else 0.0
@@ -1300,7 +1313,7 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
             # raised for the many windows looked at (the largest of N independent normal means stays below
             # sqrt(2 ln N) + 1 but for about one in a thousand - k = 4 at N up to 30; 4.7 at 1000)
             if th.get("means"):
-                src = at_slow(u, ta, tb, d) if not (len(ta) == len(tb) and np.array_equal(ta, tb)) else d
+                src = dt_                                  # on two grids, what their timing does not explain
                 ok = np.isfinite(src)
                 full = bool(ok.all())
                 c = np.r_[0.0, np.cumsum(src if full else np.where(ok, src, 0.0))]   # once, for every scale

@@ -225,3 +225,29 @@ def test_the_anti_alias_average_keeps_a_ramp_to_its_ends():
     t = np.arange(0, 10, 0.01)
     s = build([Column("x", t, 3 * t + 1)], timing="rate", rate=2)
     assert np.allclose(s.cols["x"], 3 * s.t + 1, atol=1e-9)
+
+
+@pytest.mark.parametrize("rel,ext,args", [
+    ("can_bus/vehicle_start.blf", ".csv", []), ("can_bus/vehicle_start.blf", ".parquet", []),
+    ("can_bus/vehicle_start.mf4", ".mat", []), ("can_bus/vehicle_start.mf4", ".h5", []),
+    ("sim_vs_flight/sim_attitude_doublets.mat", ".csv", []),
+    ("simulation/servo_step.mat", ".csv", ["--rate", "370", "--no-antialias"]),
+    ("folder_of_flights/X8-A_2026-09-02.bin", ".csv", ["--rate", "1.8519", "--no-antialias"])])
+def test_an_example_against_its_own_export_parts_nowhere(tmp_path, rel, ext, args):
+    """N-W2 (second tester pass): CAN against its export on WheelSpeeds.fl's times ('Drive.accel_pedal parted 6.54 s',
+    'GPS.alt largest A - B 0'), a simulation written with 10 significant digits ('ATT.DesRoll parted, largest
+    -4.96e-23'), servo_step.mat at another rate ('drive.current parted 1.605 s, largest 0'), a float32 level signal at
+    another rate ('GPS[0].HDop parted, largest -3.2e-11'). Every rule reads the two-grids allowance; written precision
+    is relative to each value's size; float32 is told from a level that is no short decimal."""
+    import contextlib
+    from app.store import Store
+    from svcore.investigate_runs import PartedRequest, where_parted
+    from signalviewer.cli import main
+    src = os.path.join(os.path.dirname(__file__), "..", "..", "examples", rel)
+    out = str(tmp_path / f"x{ext}")
+    with contextlib.redirect_stdout(sys.stderr):
+        assert main(["export", src, "--out", out, *args]) == 0
+        st = Store()
+        a, b = st.open_file(src).id, st.open_file(out).id
+    res = where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b]))
+    assert not res["ranked"], [(x["name"], x["t"], x.get("peak")) for x in res["ranked"]]

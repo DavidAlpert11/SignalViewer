@@ -539,10 +539,19 @@ def test_every_parting_is_a_difference_beyond_its_threshold(key):
     """A ranked item whose largest difference is 0 (or under its own threshold) cannot be a parting - found on
     copter_flight.bin against its export (several samples at one time stamp)."""
     A, B, _ = pair(key)
-    for x in ask(A, B)["ranked"]:
-        if x.get("pseudo"):
-            continue
-        assert x["peak"]["ratio"] >= 1.0 and x["peak"]["d"] != 0, (x["name"], x["peak"])
+
+    def regrid(R):                                       # B resampled by straight lines onto a grid 1.37 x as fine
+        out = {}
+        for n, (t, y) in R.items():
+            t, y = np.asarray(t, float), np.asarray(y, float)
+            g = np.linspace(t[0], t[-1], int(len(t) * 1.37))
+            out[n] = (g, np.interp(g, t, y))
+        return out
+    for res in (ask(A, B), ask(A, regrid(B))):           # also two grids (the second tester pass: CAN, servo_step.mat)
+        for x in res["ranked"]:
+            if x.get("pseudo"):
+                continue
+            assert x["peak"]["ratio"] >= 1.0 and x["peak"]["d"] != 0, (x["name"], x["peak"])
 
 
 
@@ -564,10 +573,6 @@ def test_an_oscillation_that_lasts_most_of_the_run_is_found():
     assert ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
 
 
-@pytest.mark.xfail(strict=True, reason="T2-W2: a simulation against its own CSV (written with 10 significant digits) "
-                   "parts where the signal decays toward 0 - 'parted 26.82 s, largest A - B -5e-19' (the example "
-                   "sim_vs_flight/sim_attitude_doublets.mat against `export --out x.csv`: ATT.DesRoll parted 9.93 s, "
-                   "largest -4.96e-23). The written precision is read relative to each sample's own size near 0.")
 def test_a_signal_written_with_ten_significant_digits_is_the_same_as_in_full():
     t = np.round(np.arange(0, 90, 0.01), 9)
     y = 20 * np.exp(-np.clip(t - 10, 0, None)) * (t >= 10)
@@ -575,12 +580,6 @@ def test_a_signal_written_with_ten_significant_digits_is_the_same_as_in_full():
     assert not ask({"x": (t, y)}, {"x": (t, b)})["ranked"]
 
 
-@pytest.mark.xfail(strict=True, reason="T2-W3: a signal against itself resampled by straight lines onto another grid "
-                   "(what `export` writes) parts at a corner, with a largest difference of 0: servo_step.mat's "
-                   "drive.current against np.interp at 300 Hz -> 'parted 1.605 s, largest A - B 0' (measured, a noise "
-                   "of 1.3e-4); vehicle_start.blf's Drive.accel_pedal against its export on WheelSpeeds.fl's times -> "
-                   "parted 7.32 s, largest 0 (the CSV / Parquet / MAT / HDF5 export: 'parted 6.54 - 7.5 s'). The level "
-                   "rule reads plain A - B where the two-rates allowance says a corner between samples is no difference.")
 @pytest.mark.parametrize("rel, name, grid", [("simulation/servo_step.mat", "drive.current", 300.0),
                                              ("can_bus/vehicle_start.blf", "Drive.accel_pedal [%]", "WheelSpeeds.fl [km/h]")])
 def test_a_signal_against_its_own_resampling_does_not_part(rel, name, grid):
@@ -590,9 +589,6 @@ def test_a_signal_against_its_own_resampling_does_not_part(rel, name, grid):
     assert not [(x["t"], x["peak"]) for x in res["ranked"]]
 
 
-@pytest.mark.xfail(strict=True, reason="T2-W4: one noise-free signal sampled in bursts (10 samples 1 ms apart every "
-                   "100 ms) against a regular 100 Hz grid parts at 2.02 s (-0.0012): between two bursts the bend "
-                   "allowance is read from the burst's 1 ms neighbours, not from the 91 ms the line spans.")
 def test_bursts_of_samples_against_a_regular_grid_do_not_part():
     f = np.sin(T / 3) + 0.3 * np.sin(2.1 * T)
     tb = np.sort((np.arange(600)[:, None] * 0.1 + np.arange(10)[None, :] * 0.001).ravel())
