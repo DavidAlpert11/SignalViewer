@@ -14,8 +14,8 @@ Every line: {t (s, B's time), kind, signals: [names], brief: bool, ...}; `run` "
               artefact [names], afterCascade; first (the first parting); a brief one: then [{t, signals}] - the
               partings after it up to the next told event; vgroups [{label, names}] - a vector's components as one (the label
               names only the components the line holds; one component: its own name)
-    outside   the other run's value leaves everything the reference did in the range (beyond its min .. max by more
-              than the signal's threshold, for `persist` samples): run, value, refRange [lo, hi], side above / below,
+    outside   the other run's value, in the range, leaves everything the reference ever did (its whole run, whatever
+              the window; beyond its min .. max by more than the signal's threshold, for `persist` samples): run, value, refRange [lo, hi], side above / below,
               extreme, beyond (its largest excursion as a share of the reference's range), back (when back inside;
               null: not in the range), vgroups
     relation  two signals of one run (same unit, or both none) that track each other in the reference (the scatter of
@@ -174,9 +174,12 @@ def _degrees(ys: Sequence[np.ndarray], unit: Optional[str]) -> bool:
 
 # ------------------------------------------------------------------ the kinds
 def _outside(name: str, ref: Series, oth: Series, x: Dict, r0: float, r1: float, persist: int, run: str) -> Optional[Dict]:
+    """The other run, within the range looked at, beyond everything the reference EVER did - its whole run as opened,
+    whatever the window (a span asked for, up to an event): "left everything A did" is a claim about the recording,
+    and a window must not make it stronger. (A file cropped before it is opened is all the reference there is.)"""
     tr, yr = ref
     to, yo = oth
-    mr, mo = _in(tr, r0, r1) & np.isfinite(yr), _in(to, r0, r1)
+    mr, mo = np.isfinite(yr), _in(to, r0, r1)
     if not mr.any() or not mo.any():
         return None
     lo, hi, thr = float(yr[mr].min()), float(yr[mr].max()), float(x.get("threshold") or 0.0)
@@ -690,7 +693,8 @@ def _relations(by: Dict[str, Tuple[Series, Series]], res: Dict, ref: int, r0: fl
         item = part_one(dr, do, name, r0, r1, k=k, floor=floor, persist=persist)
         if item["status"] != "parted":
             continue
-        ev = _outside(name, dr, do, item, r0, r1, persist, other)
+        whole = _diff_series(by[x][ref], by[y][ref], x, -np.inf, np.inf)    # what the reference ever did: its whole run
+        ev = _outside(name, whole or dr, do, item, r0, r1, persist, other)
         if ev is None:
             continue
         stay_to = ev["back"] if ev["back"] is not None else r1

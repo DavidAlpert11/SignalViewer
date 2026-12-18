@@ -279,7 +279,8 @@ def test_bystanders_the_same_in_both_runs_change_nothing(key):
 
 @pytest.mark.parametrize("key", PAIRS)
 def test_cropping_both_runs_around_the_partings_keeps_their_times(key):
-    """The account may change ("left everything A did" is read on what A did in the window), the times may not."""
+    """The times may not change; the account may (M7): the reference cropped as a file is all the reference there is -
+    "left everything A did" is read on it (a window ASKED FOR keeps it: test_a_window_asked_for_...)."""
     A, B, _ = pair(key)
     s0 = base(key)
     if not s0["ranked"]:
@@ -291,6 +292,23 @@ def test_cropping_both_runs_around_the_partings_keeps_their_times(key):
     def crop(R):
         return {n: (tt[(tt >= lo) & (tt <= hi)], np.asarray(y)[(tt >= lo) & (tt <= hi)]) for n, (tt, y) in R.items()}
     assert not problems(s0, summary(ask(crop(A), crop(B))), kinds=False)
+
+
+@pytest.mark.parametrize("key", PAIRS)
+def test_a_window_asked_for_keeps_what_the_reference_ever_did(key):
+    """M7: "left everything A did" is read on the reference's whole run whatever window is asked for - a span around
+    the partings tells no `outside` the whole range does not, each with the same reference range. (A crop of the FILES,
+    above, cannot keep it: a file cropped before it is opened is all the reference there is.)"""
+    A, B, _ = pair(key)
+    whole = ask(A, B)
+    if not whole["ranked"]:
+        pytest.skip("nothing parted")
+    ts = [x["t"] for x in whole["ranked"]]
+    got = ask(A, B, range="span", t0=max(whole["range"]["t0"], min(ts) - 8), t1=min(whole["range"]["t1"], max(ts) + 5))
+    ref = {tuple(e["signals"]): e["refRange"] for e in whole["story"] if e["kind"] in ("outside", "relation")}
+    for e in got["story"]:
+        if e["kind"] in ("outside", "relation"):
+            assert tuple(e["signals"]) in ref and e["refRange"] == pytest.approx(ref[tuple(e["signals"])])
 
 
 @pytest.mark.parametrize("key", PAIRS)
