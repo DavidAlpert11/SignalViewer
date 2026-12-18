@@ -138,9 +138,12 @@ export class Story {
       ? this.tr("stShiftPart", { names: this.names(e.signals ?? []), late, early, s, u, rest: this.n(rest.length, 6) })
       : this.tr("stShift", { late, early, s, u, n: this.n((e.signals ?? []).length, 6) });
     const first = e.first as { name: string; t: number; tUncertainty?: number } | undefined;
+    const checked = typeof e.checked === "number" ? e.checked : undefined;
     if (e.explains === "all") text += this.tr("stShiftAll");
     else if (e.explains === "some" && first)
-      text += this.tr("stShiftSome", { k: this.n(e.partedWith, 6), m: this.n(e.partedWithout, 6), name: bare(first.name), at: this.when(first.t, first.tUncertainty) });
+      text += this.tr("stShiftSome", { k: this.n(e.partedWith, 6), m: this.n(Math.min(Number(e.partedWithout), checked ?? Infinity), 6),
+        name: bare(first.name), at: this.when(first.t, first.tUncertainty) });
+    if (checked && (e.explains === "all" || e.explains === "some")) text += this.tr("stShiftChecked", { n: this.n(checked, 6) });
     const d = e.drift as { start: number; end: number; t0: number; t1: number } | undefined;
     if (d) text += this.tr("stShiftDrift", { a: g(Math.abs(d.start), 3), b: g(Math.abs(d.end), 3),
       t0: this.n(d.t0), t1: this.n(d.t1) });

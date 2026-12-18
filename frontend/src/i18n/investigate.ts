@@ -514,6 +514,7 @@ export const en = {
   stShiftAll: ": lined up that way nothing parts",
   stShiftSome: ": lined up that way {k} of {m} signals still part - the first then is {name} ({at})",
   stShiftDrift: "; it grows from {a} s to {b} s through the run ({t0} s to {t1} s): clocks at different rates?",
+  stShiftChecked: " (judged again: the first {n} that parted)",
   pvLineUpBy: "Line up by {s} s",
   pvLineUpByHint: "Ask again with the runs lined up by this shift - the answer is then for that lining up (Back returns)",
   pvLineUpBack: "Back to the lining up before",

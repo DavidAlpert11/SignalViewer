@@ -371,13 +371,6 @@ def compare(series: List[Tuple[str, np.ndarray, np.ndarray]], baseline: str, ali
             **({"angle": period} if period else {})}
 
 
-def _xcorr(x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """c[k] = sum_i x[i+k] * y[i] for lags k = -(n-1) .. (n-1), via FFT."""
-    n = len(x)
-    c = np.fft.irfft(np.fft.rfft(x, 2 * n) * np.conj(np.fft.rfft(y, 2 * n)), 2 * n)
-    return np.concatenate([c[-(n - 1):], c[:n]])
-
-
 def shift_curve(base: Tuple[np.ndarray, np.ndarray], other: Tuple[np.ndarray, np.ndarray], max_points: int = 20000,
                 max_shift_frac: float = 0.25, min_overlap: float = 0.5,
                 centred: bool = False) -> Optional[Tuple[np.ndarray, np.ndarray, float]]:
@@ -409,10 +402,18 @@ def shift_curve(base: Tuple[np.ndarray, np.ndarray], other: Tuple[np.ndarray, np
     wa, wb = np.isfinite(a).astype(float), np.isfinite(b).astype(float)
     a0, b0 = np.where(wa > 0, a, 0.0), np.where(wb > 0, b, 0.0)
     n = len(grid)
-    count = _xcorr(wa, wb)                         # overlapping samples per lag
-    s_aa = _xcorr(a0 * a0, wb)
-    s_bb = _xcorr(wa, b0 * b0)
-    cross = _xcorr(a0, b0)
+    # each series' transform once (the correlations below share them: 6 or 8 transforms, not 12 or 16)
+    size = 1 << int(np.ceil(np.log2(2 * n)))            # a power of two: a length like 40002 = 2 x 3 x 59 x 113 is slow
+    f = {k: np.fft.rfft(x, size) for k, x in (("wa", wa), ("wb", wb), ("a", a0), ("b", b0), ("aa", a0 * a0), ("bb", b0 * b0))}
+
+    def xc(x: str, y: str) -> np.ndarray:
+        """c[k] = sum_i x[i+k] * y[i] for lags k = -(n-1) .. (n-1)."""
+        c = np.fft.irfft(f[x] * np.conj(f[y]), size)
+        return np.concatenate([c[-(n - 1):], c[:n]])
+    count = xc("wa", "wb")                         # overlapping samples per lag
+    s_aa = xc("aa", "wb")
+    s_bb = xc("wa", "bb")
+    cross = xc("a", "b")
     lags = np.arange(-(n - 1), n)
     ok = (np.abs(lags) <= int(n * max_shift_frac)) & (count >= min_overlap * min(wa.sum(), wb.sum()))
     if not ok.any():
@@ -421,7 +422,7 @@ def shift_curve(base: Tuple[np.ndarray, np.ndarray], other: Tuple[np.ndarray, np
     mse[ok] = (s_aa[ok] + s_bb[ok] - 2 * cross[ok]) / count[ok]
     if centred:
         c = count[ok]
-        s_a, s_b = _xcorr(a0, wb)[ok] / c, _xcorr(wa, b0)[ok] / c
+        s_a, s_b = xc("a", "wb")[ok] / c, xc("wa", "b")[ok] / c
         va, vb = s_aa[ok] / c - s_a ** 2, s_bb[ok] / c - s_b ** 2
         with np.errstate(all="ignore"):
             r = (cross[ok] / c - s_a * s_b) / np.sqrt(va * vb)

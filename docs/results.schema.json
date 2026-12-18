@@ -102,7 +102,7 @@
             "partedWithout": {"type": "integer", "description": "how many part as lined up now"},
             "cameTogether": {"type": "array", "items": {"type": "string"}},
             "first": {"type": "object", "description": "the first that still parts lined up by it: {name, t (B's time), tUncertainty}"},
-            "checked": {"type": "integer", "description": "only this many parted signals were judged again"},
+            "checked": {"type": "integer", "description": "only the first this many parted signals were judged again: partedWith, explains and cameTogether are of those"},
             "groups": {"type": "array", "description": "the signals do not all agree: each group's own shift", "items": {"type": "object",
               "properties": {"later": {"type": "number"}, "uncertainty": {"type": "number"}, "signals": {"type": "array", "items": {"type": "string"}},
                              "shifted": {"type": "boolean"}}}},

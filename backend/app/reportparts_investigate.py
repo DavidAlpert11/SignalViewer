@@ -664,11 +664,15 @@ def shift_sentence(e: Dict, lang: str = "en") -> str:
                                       rest=W["shift_rest"].format(n=i(len(others))))
     else:
         text = W["shift"].format(late=late, early=early, s=s, u=u, n=i(len(e["signals"])))
+    checked = e.get("checked")
     if e.get("explains") == "all":
         text += W["shift_all"]
     elif e.get("explains") == "some" and e.get("first"):
         f = e["first"]
-        text += W["shift_some"].format(k=i(e["partedWith"]), m=i(e["partedWithout"]), name=i(_bare(f["name"])), at=w.at(f))
+        text += W["shift_some"].format(k=i(e["partedWith"]), m=i(min(e["partedWithout"], checked or e["partedWithout"])),
+                                       name=i(_bare(f["name"])), at=w.at(f))
+    if checked and e.get("explains") in ("all", "some"):
+        text += W["shift_checked"].format(n=i(checked))
     d = e.get("drift")
     if d:
         text += W["shift_drift"].format(a=i(_g(abs(d["start"]), ".3g")), b=i(_g(abs(d["end"]), ".3g")),

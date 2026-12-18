@@ -75,6 +75,7 @@ describe("every kind as a sentence", () => {
     expect(say(14)).toBe("speed, pos: the same in A as in B, 0.37 s later (± 0.002 s); the other 2 signals not shifted: lined up that way 3 of 4 "
       + "signals still part - the first then is x (40.01 s); it grows from 0.1 s to 0.6 s through the run (3 s to 57 s): clocks at different rates?");
     expect(plain(st.lookFirst({ parted: EV[0], event: null, shift: EV[13] })[0])).toBe(say(13));
+    expect(plain(st.line({ ...EV[13], partedWithout: 40, checked: 16 }))).toMatch(/nothing parts \(judged again: the first 16 that parted\)$/);
   });
   it("the reference turns the wording", () => {
     const b = new Story(fill(en as Record<string, string>), "en", "B");

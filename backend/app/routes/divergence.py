@@ -97,8 +97,8 @@ Answer:
              explains ("all": lined up by it nothing parts; "some": fewer part; "none"), partedWith (how many would
              still part - or newly part, of the signals it was read on - lined up by it), partedWithout (how many part
              now), cameTogether (the parted names that no longer part lined up by it), first {name, t, tUncertainty}
-             (the first that still parts then, B's time), checked (only the first this many parted were judged again;
-             the rest counted as still parting), groups [{later, uncertainty, signals, shifted}] (when the signals do
+             (the first that still parts then, B's time), checked (only the first this many parted were judged again:
+             partedWith, explains and cameTogether are of those), groups [{later, uncertainty, signals, shifted}] (when the signals do
              not all agree: these are later by X, the others are not - a delay in part of the chain), drift {start,
              end, t0, t1, rate, signals} (the shift read at the start and the end of the overlap grows evenly - two
              clocks at different rates; rate in s per s). Also the account's first line: {kind "shift", t (the range's

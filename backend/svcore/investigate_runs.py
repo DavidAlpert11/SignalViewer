@@ -340,7 +340,9 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
     return out
 
 
-RECHECK = 64        # IV10: the parted signals judged again lined up by the shift found (the rest counted as still parted)
+RECHECK = 16        # IV10: the signals judged again lined up by the shift found - the parted first, then those that stayed
+                    # the same and say they are not shifted (they would part: a group); judging one again costs what
+                    # reading it did, so bounded whatever the number of signals (`checked` says so)
 
 
 def time_shift(src: Source, got: list, res: dict, shift: float, a_names: Dict[str, str], b_names: Dict[str, str],
@@ -361,7 +363,8 @@ def time_shift(src: Source, got: list, res: dict, shift: float, a_names: Dict[st
     if est is None:
         return None
     at = shift - est["later"]                    # B later by `later`: A's time = B's time + shift - later
-    check = parted[:RECHECK] + [n for n in voters if n not in parted]
+    still_same = {n for g in est["groups"] if not g["shifted"] for n in g["signals"]} - set(parted)
+    check = (parted + [n for n in voters if n in still_same])[:RECHECK]
     kinds: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
     prepared = _kept(src, a_names, b_names, at, {n: labels[n] for n in check}, kinds)
     still = []
@@ -370,14 +373,15 @@ def time_shift(src: Source, got: list, res: dict, shift: float, a_names: Dict[st
         if x["status"] in ("parted", "already"):
             still.append(x)
     still.sort(key=lambda x: x["t"])
-    gone = [n for n in parted[:RECHECK] if n not in {x["name"] for x in still}]
+    gone = [n for n in check if n in parted and n not in {x["name"] for x in still}]
     # the shift is a finding only when the signals that show it come together lined up by it (signals that merely
     # stop parting in a shorter overlap say nothing about it)
     if len([n for n in gone if n in est["signals"]]) < MIN_SUPPORT and "drift" not in est:
         return None
-    left = len(still) + max(0, len(parted) - RECHECK)
+    # of the signals judged again: how many would part lined up by it, against how many of them part now
+    left, now = len(still), min(len(parted), RECHECK)
     out = {"shift": at, "later": est["later"], "uncertainty": est["uncertainty"], "signals": est["signals"],
-           "explains": "all" if left == 0 else "some" if left < len(parted) else "none",
+           "explains": "all" if left == 0 else "some" if left < now else "none",
            "partedWith": left, "partedWithout": len(parted), "cameTogether": gone,
            **({"first": {"name": still[0]["name"], "t": still[0]["t"], "tUncertainty": still[0].get("tUncertainty", 0.0)}}
               if still else {}),

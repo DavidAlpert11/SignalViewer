@@ -326,6 +326,9 @@ def test_the_sentence_is_the_screens():
     assert shift_sentence(e2) == ("speed, pos: the same in A as in B, 0.37 s later (± 0.002 s); the other 2 signals not shifted: lined up "
                                   "that way 3 of 4 signals still part - the first then is x (40.01 s); it grows from 0.1 s to 0.6 s "
                                   "through the run (3 s to 57 s): clocks at different rates?")
+    # many parted: only the first RECHECK judged again - said
+    many = {**e, "partedWithout": 40, "checked": 16}
+    assert shift_sentence(many).endswith("nothing parts (judged again: the first 16 that parted)")
 
 
 def test_compare_differences_and_cli_compare_say_it_and_never_apply_it(tmp_path, capsys):
