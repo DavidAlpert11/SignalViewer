@@ -88,7 +88,7 @@ export class Story {
   private after(e: E): string {
     const a = e.after as { kind: string; signals: string[]; dt: number } | undefined;
     if (!a) return "";
-    const known = ["parted", "outside", "state", "limit", "runaway", "relation", "jump", "singular", "nodata", "drift"];
+    const known = ["parted", "outside", "state", "limit", "runaway", "relation", "jump", "singular", "nodata", "drift", "copy"];
     const what = known.includes(a.kind) ? this.tr(`stW_${a.kind}` as TKey, { ref: this.ref }) : a.kind;
     return this.tr("stAfter", { dt: this.n(a.dt, 3), names: this.names(a.signals, 2), what });
   }
@@ -177,6 +177,8 @@ export class Story {
         return this.shift(e);
       case "drift":
         return this.tr("stDrift", { names: this.names(sig, 4) });
+      case "copy":
+        return sig.length === 1 ? this.tr("stCopy", { names: this.names(sig) }) : this.tr("stCopyMany", { n: this.n(sig.length, 6), names: this.names(sig, 4) });
       case "cascade":
         return this.tr("stCascade", { count: this.n(e.count, 6), of: this.n(e.of, 6), w: this.n(e.window, 2) });
       default:
@@ -234,7 +236,9 @@ export class Story {
     if (lf?.shift) return [this.shift(lf.shift as E)];     // IV10: one shift in time explains every parting - that first
     const out: string[] = [];
     const p = lf?.parted;
-    if (p?.kind === "drift") out.push(this.tr("stLookDrift", { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
+    if (p?.kind === "copy") out.push(this.tr((p.signals?.length ?? 0) > 1 ? "stLookCopyMany" : "stLookCopy",
+      { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
+    else if (p?.kind === "drift") out.push(this.tr("stLookDrift", { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
     else if (p) {
       // the account's own line says whether it switched (a named state) or parted (a number that stepped)
       const full = story.find((e) => e.kind === p.kind && e.t === p.t && e.signals?.join("|") === p.signals?.join("|")) ?? p;
@@ -244,7 +248,7 @@ export class Story {
     }
     const e = lf?.event;
     if (e) {
-      const known = ["outside", "relation", "jump", "limit", "state", "runaway", "nodata", "ends", "singular", "cascade", "parted", "drift"];
+      const known = ["outside", "relation", "jump", "limit", "state", "runaway", "nodata", "ends", "singular", "cascade", "parted", "drift", "copy"];
       out.push(this.tr("stLookEvent", { run: e.run ?? this.other(this.ref), ref: this.ref,
         what: known.includes(e.kind) ? this.tr(`stK_${e.kind}` as TKey) : e.kind,
         names: e.signals?.length ? this.names(e.signals, 3) : "–", at: this.when(e.t, e.tUncertainty, from, to) }));
@@ -293,4 +297,12 @@ export function lineSignals(ev: PartedEvent): string[] {
   const pairs = (ev as E).pairs as string[][] | undefined;
   const names = pairs?.length ? pairs.flat() : ev.signals ?? [];
   return [...new Set(names)];
+}
+
+/** The core's `short` on an item: beyond the threshold for 1 - 2 samples, before any parting - a quiet note (the
+ *  report's `short_said`). */
+export function shortNote(tr: Tr, lang: Lang, x: { short?: { count: number; t: number } }): string {
+  const sh = x.short;
+  if (!sh) return "";
+  return tr(sh.count === 1 ? "pvNoteShortOnce" : "pvNoteShort", { n: sh.count, t: `\u2066${fmtSec(sh.t, lang)}\u2069` });
 }

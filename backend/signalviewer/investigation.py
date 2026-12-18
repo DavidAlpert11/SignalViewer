@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from app.reportparts_base import S
-from app.reportparts_investigate import between, look_first, none_said, nums, shift_number, shift_row, story_at, story_sentence, strength, tsec
+from app.reportparts_investigate import between, look_first, none_said, nums, short_said, shift_number, shift_row, story_at, story_sentence, strength, tsec
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -196,6 +196,8 @@ def _note(x: Dict[str, Any]) -> str:
         notes.append("after the cascade")
     if x.get("drift"):
         notes.append("two sums of noise drifting apart")
+    if x.get("copy"):
+        notes.append("A and B copies of each other until here")
     return "; ".join(notes)
 
 
@@ -320,6 +322,9 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     apart = [x["name"] for x in inv["same"] if x.get("unrelated")]
     if apart:
         out.append(f"  of which A and B share no common variation - only their level and spread can be compared: {', '.join(apart)}")
+    short = short_said(inv, S["en"])
+    if short:
+        out.append(short)
     left = inv["skipped"]
     if left:
         out.append(f"Left out ({len(left)}): " + ", ".join(f"{x['name']} ({_words(x['skip'])})" for x in left))

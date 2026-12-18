@@ -3,7 +3,7 @@ import type { PartedEvent } from "./api";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
 import type { TKey } from "./i18n";
-import { apart, fmtSec, lineSignals, relabel, shiftNumber, Story } from "./partedStory";
+import { apart, fmtSec, lineSignals, relabel, shiftNumber, shortNote, Story } from "./partedStory";
 
 /* IV9: the sentences of the account - every kind the backend tells (svcore/divergence_story.py), in both languages, with
    the same facts as the CLI's English (signalviewer/investigation.py); a kind added later said by its name. */
@@ -243,5 +243,24 @@ describe("N-M8: in Hebrew a jump's two values read a → b (one left-to-right is
     const sh = new Story(fill(he as Record<string, string>), "he", "A");
     const jump: PartedEvent = { t: 2, kind: "jump", signals: ["x"], run: "B", from: -0.0013, to: 0.0473, refMaxStep: 0.0001 };
     expect(sh.line(jump)).toMatch(/\u2066\u2066\u200e?-0.0013\u2069 → \u20660.0473\u2069\u2069/);
+  });
+});
+
+describe("copies until a moment, and differences of single samples (the report's words)", () => {
+  const se = new Story(fill(en as Record<string, string>), "en", "A"), sh = new Story(fill(he as Record<string, string>), "he", "A");
+  const one: PartedEvent = { t: 40.01, kind: "copy", signals: ["s0"], first: true };
+  const many: PartedEvent = { ...one, signals: ["s0", "s1", "s2", "s3"] };
+  it("one line; where to look first: one recording until then", () => {
+    expect(plain(se.line(one))).toBe("s0: A and B are copies of each other until here - from here each has its own values");
+    expect(plain(se.line(many))).toContain("4 signals (s0, s1, s2, s3): A and B are copies");
+    expect(plain(se.lookFirst({ parted: many })[0])).toContain("The runs are one recording until 40.01 s");
+    expect(plain(sh.line(one))).toContain("העתקים זו של זו עד כאן");
+    expect(plain(sh.lookFirst({ parted: many })[0])).toContain("הריצות הן הקלטה אחת עד");
+  });
+  it("a single sample is a quiet note", () => {
+    const tr = fill(en as Record<string, string>);
+    expect(plain(shortNote(tr, "en", { short: { count: 1, t: 20.01 } }))).toBe("differs for a single sample at 20.01 s - too short to count as a parting");
+    expect(plain(shortNote(tr, "en", { short: { count: 7, t: 3.0008 } }))).toBe("differs for single samples 7 times, first at 3.001 s - too short to count as a parting");
+    expect(shortNote(tr, "en", {})).toBe("");
   });
 });

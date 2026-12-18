@@ -86,6 +86,10 @@ the left; an uncertain time reads as the range it lies in (*between 2.46 and 4.2
 - **rests on its lower / upper limit** - it travelled to its extreme value and stays there in one run only (an
   actuator saturated), *until* when it leaves.
 - **runs away** - A − B keeps doubling at a steady pace: an instability, not a slow drift.
+- **copies of each other until here** - the two runs carried the very same samples (a duplicated log) and from this
+  moment each has its own values; many signals at once read *the runs are one recording until …*.
+- **drift apart as two sums of independent noise do** - A − B is a random walk (a charge counted from a noisy current):
+  true, but nothing happened there - a quiet line, never where to look first when anything else parted.
 - **the angles are singular** - a roll / pitch / yaw triple whose pitch comes within 3° of 90° in one run: there
   roll and yaw are not defined, so their differences from that moment are **an artefact of the angles**, not a real
   difference - they are folded under this line (*what it explains*) and marked so in the ranking. When both runs have
@@ -187,7 +191,8 @@ What it cannot do:
 - Noise that grows alike in both runs is recognised as shared only when it is fast (white); a slow coloured noise
   growing in both may read as a parting.
 - A difference of **one or two samples** is not a parting: a parting holds for 3 samples in a row (a short glitch, a
-  single byte that differs).
+  single byte that differs). It is noted beside the signal - "differs for single samples N times, first at T - too
+  short to count as a parting".
 - Two independent sensors whose difference wanders **slowly and smoothly** read as parted. Two sums of independent
   noise (a charge counted from a noisy current) are told quietly as drifting apart, not as where to look - but about
   1 pure random walk in 20 is still told as a parting.

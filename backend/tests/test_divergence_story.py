@@ -740,3 +740,47 @@ def test_values_of_1e300_tell_their_story_without_a_numeric_warning():
         assert r["ranked"] and r["story"]
     assert ds._walk((T, np.cumsum(np.random.default_rng(2).normal(0, 1, len(T))) * 1e300),
                     (T, np.cumsum(np.random.default_rng(3).normal(0, 1, len(T))) * 1e300), 0, 40) is not None
+
+
+def _copies(n):
+    """n signals the two runs carried as copies until 40 s (a duplicated log), then each with its own noise."""
+    t = np.round(np.arange(0, 120, 0.01), 9)
+    rng = np.random.default_rng(100)
+    A, B = {}, {}
+    for k in range(n):
+        base_ = np.sin(t / (9 + k)) + 0.3 * np.sin(t / 1.7)
+        a = base_ + rng.normal(0, 0.01, len(t))
+        b = a.copy()
+        b[t > 40] = base_[t > 40] + rng.normal(0, 0.01, int((t > 40).sum()))
+        A["s%d" % k], B["s%d" % k] = (t, a), (t, b)
+    return A, B
+
+
+@pytest.mark.parametrize("n", [1, 4])
+def test_copies_until_a_moment_are_said_as_that(n):
+    """The core's `copy`: copies of each other until t, then each its own values - one line (with the count), a fair
+    first parting ("one recording until 40 s"), never a level change or another event of theirs."""
+    from app.reportparts_investigate import look_first, story_sentence
+    r = _parted(*_copies(n))
+    assert [x.get("copy") for x in r["ranked"]] == [True] * n
+    lines = [e for e in r["story"] if e["brief"]]
+    assert [e["kind"] for e in lines] == ["copy"] and lines[0]["first"] and len(lines[0]["signals"]) == n
+    assert lines[0]["t"] == pytest.approx(40.0, abs=0.02) and r["lookFirst"]["parted"]["kind"] == "copy"
+    said = story_sentence(lines[0], "A")
+    assert "A and B are copies of each other until here - from here each has its own values" in said
+    assert ("%d signals (" % n in said) == (n > 1)
+    look = look_first(r["lookFirst"], "A")
+    assert ("the runs are one recording until 40.01 s" in look) == (n > 1)
+    assert "העתקים זו של זו" in story_sentence(lines[0], "A", "he")
+
+
+def test_single_sample_differences_are_noted_not_parted():
+    """The core's `short`: beyond the threshold for one sample - a quiet note in the CLI / report, no parting."""
+    from app.reportparts_base import S
+    from app.reportparts_investigate import short_said
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    b = np.sin(t) + np.where((t > 20.0) & (t < 20.015), 0.5, 0.0)
+    r = _parted({"z": (t, np.sin(t)), "c": (t, np.cos(t))}, {"z": (t, b), "c": (t, np.cos(t))})
+    assert not r["ranked"]
+    assert short_said(r, S["en"]) == "Differs for single samples - too short to count as a parting: z (once, at 20.01 s)."
+    assert "קצר מכדי להיחשב התפצלות" in short_said(r, S["he"])

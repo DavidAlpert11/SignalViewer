@@ -218,6 +218,9 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
     apart = [x["name"] for x in res["same"] if x.get("unrelated")]   # 'the same' of level and spread only
     if apart:
         p.say(S_["pa_unrelated"].format(n=len(apart), list=_list(apart, 12)))
+    short = short_said(res, S_)
+    if short:
+        p.say(short)
     if res["skipped"]:
         p.say(S_["pa_left"].format(n=len(res["skipped"]), list="; ".join(
             "%s (%s)" % (x["name"], S_["pa_skip"].get(x["skip"], x["skip"])) for x in res["skipped"])))
@@ -255,7 +258,8 @@ def _note(x: Dict, S_: Dict[str, Any]) -> str:
     a consequence after the cascade, a drift of two sums of noise."""
     N = S_["pa_notes"]
     return "; ".join(N[k] for k, on in (("attitudeAngle", x.get("pseudo") == "attitudeAngle"), ("artefact", bool(x.get("artefact"))),
-                                         ("afterCascade", bool(x.get("afterCascade"))), ("drift", bool(x.get("drift")))) if on)
+                                         ("afterCascade", bool(x.get("afterCascade"))), ("drift", bool(x.get("drift"))),
+                                         ("copy", bool(x.get("copy")))) if on)
 
 
 def _state_value(state: Optional[Dict]) -> str:
@@ -278,6 +282,15 @@ def _ties(groups: Sequence[Dict]) -> Dict[str, str]:
             for n in g["names"]:
                 out[n] = ch
     return out
+
+
+def short_said(res: Dict, S_: Dict[str, Any], most: int = 8) -> str:
+    """Differences beyond the threshold for 1 - 2 samples, before any parting (the core's `short`): a quiet note -
+    too short to be a parting, said so it is not missed. "" when there are none."""
+    xs = [x for key in ("ranked", "already", "same") for x in res.get(key) or [] if x.get("short")]
+    one = [(S_["pa_short_once"] if x["short"]["count"] == 1 else S_["pa_short_one"]).format(
+        name=_bare(x["name"]), n=x["short"]["count"], t=sec(x["short"]["t"])) for x in xs]
+    return S_["pa_short"].format(list="; ".join(one[:most]) + (" …" if len(one) > most else "")) if one else ""
 
 
 def none_said(res: Dict, S_: Dict[str, Any]) -> str:
@@ -815,6 +828,8 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> st
         return W["runaway"].format(sig=i(_bare(sig[0])), d=i(_g(e["doubling"], ".2g")), run=L(e["run"]), after=w.after(e, L(ref)))
     if k == "drift":
         return W["drift"].format(sig=w.names(sig, 4))
+    if k == "copy":
+        return W["copy"].format(sig=w.names(sig)) if len(sig) == 1 else W["copy_n"].format(n=i(len(sig)), sig=w.names(sig, 4))
     if k == "cascade":
         return W["cascade"].format(n=i(e["count"]), of=i(e["of"]), w=i(_g(e["window"], ".2g")))
     return W["unknown"].format(sig=w.names(sig), kind=w.kind(k))
@@ -914,6 +929,9 @@ def look_first(lf: Optional[Dict], ref: str, lang: str = "en", label: bool = Tru
     # a number with few levels parted (it stepped); a named state switched - told by the account's own line
     full = next((e for e in story or [] if e.get("kind") == p["kind"] and e.get("t") == p["t"] and e.get("signals") == p["signals"]), p)
     one = "1" if len(p["signals"]) == 1 else ""                  # a language whose verbs have a number
+    if p["kind"] == "copy":                                      # copies of each other until then: one recording
+        line = w.W["look_copy1" if one else "look_copy"].format(names=w.names(p["signals"], 3), at=w.at(p, rng))
+        return "%s: %s" % (w.W["look_label"], line) if label else line
     if p["kind"] == "drift":                                     # only sums of noise drifted apart
         line = w.W["look_drift"].format(names=w.names(p["signals"], 3), at=w.at(p, rng))
         return "%s: %s" % (w.W["look_label"], line) if label else line

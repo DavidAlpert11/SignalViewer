@@ -17,7 +17,7 @@ import { aboutTime, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy,
   scopeNames, shiftHelps, targetOf, targetSamples, wordOf, type DivergenceSettings, type PartedScope, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
-import { fmtSec, lineSignals, relabel, shiftNumber, Story } from "../partedStory";
+import { fmtSec, lineSignals, relabel, shiftNumber, shortNote, Story } from "../partedStory";
 
 type Tags = { A: string; B: string };
 import TargetSelect from "./TargetSelect";
@@ -484,9 +484,9 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
                     {x.pseudo ? <span className="pv-name pv-pseudo" dir="ltr">{x.name}</span>
                       : <button className="linklike pv-name" dir="ltr" title={t("pvRowHint")} onClick={(e) => { e.stopPropagation(); onRow(x); }}>{x.name}</button>}
                     <PairSpark x={x} res={res} a={colA} b={colB} />
-                    {(x.pseudo || x.artefact || x.afterCascade || x.drift) && <span className="hint pv-note">{[x.pseudo ? t("pvNotePseudo") : "",
+                    {(x.pseudo || x.artefact || x.afterCascade || x.drift || x.copy || x.short) && <span className="hint pv-note">{[x.pseudo ? t("pvNotePseudo") : "",
                       x.artefact ? t("pvNoteArtefact") : "", x.afterCascade ? t("pvNoteCascade") : "",
-                      x.drift ? t("pvNoteDrift") : ""].filter(Boolean).join("; ")}</span>}
+                      x.drift ? t("pvNoteDrift") : "", x.copy ? t("pvNoteCopy") : "", shortNote(t, lang, x)].filter(Boolean).join("; ")}</span>}
                   </td>
                   {/* IV9: an uncertain time as the range it lies in */}
                   <td className="num pv-when">{u > 0 ? st.when(x.t ?? 0, u, res.range.t0, res.range.t1) : <bdi dir="ltr">{fmtSec(x.t ?? 0, lang)}</bdi>}</td>
@@ -663,6 +663,8 @@ function Rest({ t, lang, res }: { t: T; lang: Lang; res: DivergenceResult }) {
           <p className="hint" dir="ltr">{res.same.map((x) => x.name).join(", ")}</p>
           {res.same.some((x) => x.unrelated) && <p className="hint pv-note">{t("pvNoteUnrelated")}: <bdi dir="ltr">
             {res.same.filter((x) => x.unrelated).map((x) => x.name).join(", ")}</bdi></p>}
+          {res.same.filter((x) => x.short).map((x) =>
+            <p key={x.name} className="hint pv-note pv-short"><bdi dir="ltr">{x.name}</bdi>: {shortNote(t, lang, x)}</p>)}
         </details>
       )}
       {skip.length > 0 && (

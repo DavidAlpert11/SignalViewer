@@ -54,6 +54,9 @@ Every line: {t (s, B's time), kind, signals: [names], brief: bool, ...}; `run` "
               current - part truly, by nothing that happened): one quiet line of them all, at the first one's parting;
               no other event of theirs, not counted in the cascade, `first` only when nothing else parted; their ranked
               items `drift: "walk"`
+    copy      signals whose two runs were exact copies of each other until t and stop being copies there (the core's
+              `copy`: a duplicated log that then carries its own noise) - never a change of level: one line for those
+              that stop at one moment (signals, tUncertainty); a fair first parting ("one recording until t")
     Every state / limit / outside / runaway / relation / jump line may carry `after` {kind, signals, t, dt}: the
     nearest earlier event or parting among the signals related to it by the data (itself, what its difference
     follows in the ranking, its chain predecessors, its scheduler) - an order, never a cause.
@@ -566,6 +569,17 @@ def _cascade(ranked: List[Dict], compared: int, before: int, r0: float, r1: floa
     return None
 
 
+def _together(xs: List[Dict], step: float) -> List[List[Dict]]:
+    """Items in time order, in groups of those within one coarsest sample (or their uncertainty) of the group's first."""
+    out: List[List[Dict]] = []
+    for x in sorted(xs, key=lambda x: x["t"]):
+        if out and x["t"] - out[-1][0]["t"] <= max(step, float(out[-1][0].get("tUncertainty") or 0.0)) * (1 + 1e-9):
+            out[-1].append(x)
+        else:
+            out.append([x])
+    return out
+
+
 def copies(by: Dict[str, Tuple[Series, Series]]) -> Set[str]:
     """The names whose two runs' samples are exactly those of an earlier name (a signal recorded twice: BAT.Volt /
     VoltR) - one fact, counted once. Linear: a key of a few samples each, the whole arrays compared only within a key."""
@@ -615,8 +629,9 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
                         y["artefact"] = "singular"
     walks: List[str] = []
     exact: Dict[str, float] = {}             # a level signal's switch, exact to the sample: the ranking says the same
+    copied = [x for x in ranked if x.get("copy")]    # copies until t (the core's `copy`): said as that, nothing else
     for name, x in parted.items():
-        if name not in by:
+        if name not in by or x.get("copy"):
             continue
         sa, sb = by[name]
         s_ref, s_oth = (sa, sb) if ref == 0 else (sb, sa)
@@ -638,6 +653,9 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
                    _runaway(name, sa, sb, x, r1), _jump(name, s_ref, s_oth, r0, r1, other, x)):
             if ev:
                 events.append(ev)
+    for xs in _together(copied, period):     # copies that stop being copies at one moment: one line, with the count
+        events.append({"t": min(x["t"] for x in xs), "kind": "copy", "signals": [x["name"] for x in xs],
+                       "tUncertainty": max(float(x.get("tUncertainty") or 0.0) for x in xs)})
     if exact:                                # one source for the table and the account (N-M3)
         from svcore.divergence import ties
         for name, t in exact.items():
@@ -689,7 +707,8 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
             if x["name"] in walks or (x.get("follows") or {}).get("name") in walks:
                 x.pop("follows", None)
     near = max(CASCADE_WINDOW * (r1 - r0), CASCADE_PERIODS * (period or 0.0))
-    out = account(events, ranked, res.get("groups") or [], cas, states | set(walks), vector_groups(list(by)), near,
+    out = account(events, ranked, res.get("groups") or [], cas, states | set(walks) | {x["name"] for x in copied},
+                  vector_groups(list(by)), near,
                   step=period or 0.0)
     _link(out["story"], ranked, res.get("chain") or {})
     out["lookFirst"] = look_first(out["story"], reference)
@@ -949,7 +968,7 @@ def _schedulers(levels: Dict[str, Tuple[Series, Series]], cands: Dict[str, Tuple
 
 
 # ------------------------------------------------------------------ the account
-BRIEF_ALWAYS = ("state", "relation", "jump", "singular", "limit", "runaway", "cascade", "ends", "nodata", "drift")
+BRIEF_ALWAYS = ("state", "relation", "jump", "singular", "limit", "runaway", "cascade", "ends", "nodata", "drift", "copy")
 
 
 def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Optional[Dict], states: Set[str],
@@ -992,7 +1011,7 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
                       "artefact": [x["name"] for x in xs if x.get("artefact")],
                       **({"afterCascade": True} if xs and all(x.get("afterCascade") for x in xs) else {})})
     order = {"ends": 0, "nodata": 1, "parted": 2, "state": 3, "relation": 4, "outside": 5, "singular": 6, "jump": 7, "limit": 7,
-             "runaway": 8, "cascade": 9, "drift": 10}
+             "runaway": 8, "cascade": 9, "drift": 10, "copy": 2}
     every = sorted(lines + events + ([cas] if cas else []), key=lambda e: (e["t"], order.get(e["kind"], 10)))
     out: List[Dict] = []
     seen = set()
@@ -1032,7 +1051,7 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
             if len(kept) < len(e["signals"]) and e["kind"] == "parted":
                 keep = [i for i, n in enumerate(e["signals"]) if n in kept]
                 e = {**e, "signals": kept, "up": [e["up"][i] for i in keep]}
-        if e["kind"] in ("parted", "state") and first:   # the first parting, whichever line tells it
+        if e["kind"] in ("parted", "state", "copy") and first:   # the first parting, whichever line tells it
             e["first"] = True
             first = False
         if late:
