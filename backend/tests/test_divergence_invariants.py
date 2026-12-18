@@ -240,13 +240,10 @@ def test_a_unit_of_the_values_changes_sizes_only(key, how):
                 assert x["threshold"] == pytest.approx(1000 * r0[x["name"]]["threshold"], rel=1e-6), x["name"]
 
 
-SWAP_XFAIL = pytest.mark.xfail(strict=True, reason="nav_fault swapped (B, A, reference B): the cascade at 35.46 s "
-                               "takes imu.r in, where A, B tells imu.r as a parting of its own and the cascade at 35.48 s "
-                               "- which signals start the cascade depends on the order of the runs (ties at one time).")
-
-
-@pytest.mark.parametrize("key", [pytest.param(k, marks=SWAP_XFAIL) if k == "nav_fault" else k for k in PAIRS])
+@pytest.mark.parametrize("key", PAIRS)
 def test_swapping_a_and_b_with_the_reference_tells_the_same_events(key):
+    """(nav_fault found that a common input's move was read in B's series only: the cascade's start depended on which
+    run is A - it is read in both now.)"""
     A, B, _ = pair(key)
     s0, s1 = base(key), summary(ask(B, A, reference="B"))
     assert not problems(s0, s1, kinds=False)

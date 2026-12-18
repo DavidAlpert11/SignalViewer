@@ -418,33 +418,39 @@ SHARED_JUMP = 3.0       # a shared signal "moves" at a moment when its change ac
                         # many times its median change across windows of that length (a step of a common input)
 
 
-def _shared_moves(same: Sequence[Series], r0: float, r1: float, win: float) -> Callable[[float], bool]:
+def _shared_moves(same: Sequence[Tuple[Series, Series]], r0: float, r1: float, win: float) -> Callable[[float], bool]:
     """Whether a signal both runs have alike (a common input, a command) moves at a moment much more than it usually
-    does over one window: a burst of partings there is the two systems answering that common change, not a cascade.
+    does over one window - in BOTH runs (a common input is common: read in one run only, the answer would depend on
+    which run is A): a burst of partings there is the two systems answering that common change, not a cascade.
     The usual change: the median |change| over windows of that length along the range."""
-    tests = []
-    for t, y in same:
+    def test(t: np.ndarray, y: np.ndarray) -> Optional[Tuple[np.ndarray, np.ndarray, float]]:
         m = _in(t, r0, r1) & np.isfinite(y)
         if m.sum() < 4:
-            continue
+            return None
         tt, yy = t[m], y[m]
         grid = np.arange(tt[0], tt[-1] - win, win)
         if len(grid) < 3:
-            continue
+            return None
         steps = np.abs(np.interp(grid + win, tt, yy) - np.interp(grid, tt, yy))
-        tests.append((tt, yy, float(np.median(steps))))
+        return tt, yy, float(np.median(steps))
+    tests = []
+    for sa, sb in same:
+        ta, tb = test(*sa), test(*sb)
+        if ta is not None and tb is not None:
+            tests.append((ta, tb))
+
+    def one(tst: Tuple[np.ndarray, np.ndarray, float], at: float) -> bool:
+        tt, yy, usual = tst
+        d = abs(float(np.interp(at + 0.5 * win, tt, yy)) - float(np.interp(at - win, tt, yy)))
+        return d > SHARED_JUMP * usual and d > 0
 
     def moves(at: float) -> bool:
-        for tt, yy, usual in tests:
-            d = abs(float(np.interp(at + 0.5 * win, tt, yy)) - float(np.interp(at - win, tt, yy)))
-            if d > SHARED_JUMP * usual and d > 0:
-                return True
-        return False
+        return any(one(ta, at) and one(tb, at) for ta, tb in tests)
     return moves
 
 
 def _cascade(ranked: List[Dict], compared: int, before: int, r0: float, r1: float,
-             shared: Optional[Sequence[Series]] = None) -> Optional[Dict]:
+             shared: Optional[Sequence[Tuple[Series, Series]]] = None) -> Optional[Dict]:
     """The earliest parting more than one window after the first parting from which more than half of the signals not
     parted before it, and at least CASCADE_MIN, part within the window. A chain parting one by one never makes one;
     what parts within one window of the first parting is that parting's own spread (a step that reaches every signal
@@ -550,7 +556,7 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
     # the cascade counts distinct facts: a signal recorded twice under two names (the same values in both runs) is one
     dup = copies(by)
     compared = sum(1 for k in ("ranked", "same", "already") for x in res[k] if x["name"] not in dup)
-    shared = [by[x["name"]][1] for x in res["same"] if x["name"] in by]
+    shared = [by[x["name"]] for x in res["same"] if x["name"] in by]
     cas = _cascade([x for x in ranked if x["name"] not in dup], compared,
                    sum(1 for x in res["already"] if x["name"] not in dup), r0, r1, shared)
     for x in ranked:
