@@ -107,11 +107,13 @@ read from the data alone: a signal leaving everything the reference did, two sig
 a jump, a limit, a level switching early, a runaway, the cascade (brief by default, `--full-story` for all) - then
 the ranking with ties and which signal each follows); `changed FILE --from T0 --to T1` is
 *What changed* (what left its usual level first before a moment; `--compare` another run beside it). Earlier is a
-candidate, not a cause: the order shows how a change spread. The skill `signalviewer-compare` says which to use.
+candidate, not a cause: the order shows how a change spread. The skill `signalviewer-compare` says which to use; the
+same on the screen: [Two runs: why do they differ?](two-runs.md).
 
 ```bash
-signalviewer-cli parted pump_kt050.csv pump_kt055.csv --json            # exit 3: nothing parted
+signalviewer-cli parted pump_kt050.csv pump_kt055.csv --json            # exit 0: something parted (3: nothing did)
 signalviewer-cli parted pump_kt050.csv pump_kt055.csv --plot parted.png # the first ranked: A, B and A - B, to look at
+signalviewer-cli parted ref.csv fault.csv --reference A --full-story     # A is the run that is fine; every line of the account
 signalviewer-cli changed pump_kt055.csv --from 2.5 --to 4 --compare pump_kt050.csv
 ```
 

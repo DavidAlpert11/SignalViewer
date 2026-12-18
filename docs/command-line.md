@@ -373,7 +373,7 @@ and ranks the signals by when they parted (B's time). It prints, in this order: 
 constants whose values differ, with A's and B's value - of every signal both runs have, whatever `--signals` asks -
 and the names only one run has); **what happened, in order** - one line per event, read from the data alone; then
 the ranking - when each
-parted ("about", with the uncertainty, for a measured signal), its largest A - B, the rule that found it and what set
+parted (for a measured signal, the range it lies in), its largest A - B, the rule that found it and what set
 its threshold, and the earlier signal its difference follows (with the lag, or "the order only"); a tie (the same
 letter) is a group whose order cannot be told; then the signals that stayed the same and the ones left out, with why.
 `--align` lines A up with B: `start` (default: the same time from each one's start), `aligned` (the files' own
@@ -418,7 +418,8 @@ the second run) shows most kinds. An order of events, never a cause.
 up to `--to`; `--compare OTHER` runs the same on another recording, lined up from its start (or from the same state's
 start, `--state`), and shows its answer beside each signal.
 
-Earlier is a candidate, not a cause: where two runs parted shows how a change spread, not what caused it.
+Earlier is a candidate, not a cause: where two runs parted shows how a change spread, not what caused it. How the
+thresholds are set and what the analysis cannot do, in plain words: [Two runs: why do they differ?](two-runs.md#how-it-decides).
 
 `--json` gives the results layout ([results.schema.json](results.schema.json)): one row per signal compared (an
 observation - *outside*: parted / changed, `at` = when; *inside*: the same) and the analysis under `investigation`
