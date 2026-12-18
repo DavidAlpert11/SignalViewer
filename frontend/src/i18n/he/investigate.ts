@@ -560,7 +560,6 @@ export const he: typeof en = {
   pvLineUpByHint: "לשאול שוב כשהריצות מיושרות לפי ההזזה הזו - התשובה אז היא ליישור הזה (״חזרה״ מחזיר)",
   pvLineUpBack: "חזרה ליישור הקודם",
   pvAlignShift: "לפי הזזה נתונה",
-  pvShiftBy: "הזזה (שנ׳)",
   pvWhyShift: "הזינו את ההזזה שלפיה ליישר את הריצות (שנ׳).",
   stAfter: "; {dt} שנ׳ אחרי ש-{names} {what}",
   stW_parted: "נפרד",

@@ -561,7 +561,6 @@ export const en = {
   pvLineUpByHint: "Ask again with the runs lined up by this shift - the answer is then for that lining up (Back returns)",
   pvLineUpBack: "Back to the lining up before",
   pvAlignShift: "by a given shift",
-  pvShiftBy: "Shift (s)",
   pvWhyShift: "Give the shift to line the runs up by (s).",
   stAfter: "; {dt} s after {names} {what}",
   stW_parted: "parted",
