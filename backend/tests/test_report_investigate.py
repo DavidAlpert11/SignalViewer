@@ -515,3 +515,17 @@ def test_the_part_says_first_when_the_two_share_few_names():
     for lang, said in (("en", "These two share only 1 signal name"), ("he", "רק שם סיגנל אחד משותף")):
         md = _parted(s, a, b, lang=lang)
         assert said in md and md.index(said) < md.index("|")
+
+
+def test_a_hebrew_text_builds_its_parts_in_hebrew_without_lang(tmp_path):
+    """Finding 25: `report --doc X.he.md` without --lang built English parts inside a Hebrew text."""
+    from signalviewer.cli import doc_lang, main as cli
+    assert doc_lang("a/report.he.md", "") == "he" and doc_lang("r.md", "# השוואה\n\nהטקסט שלי [[parted A B]]") == "he"
+    assert doc_lang("r.md", "# Compare\n\nmy text [[parted A B]] {{ max(x) }}") == "en" and doc_lang(None, None) == "en"
+    he = os.path.join(os.path.dirname(A), "param_change_report.he.md")
+    out = tmp_path / "r.html"
+    assert cli(["report", A, B, "--doc", he, "--out", str(out)]) == 0
+    page = out.read_text(encoding="utf-8")
+    assert "היכן להסתכל ראשון" in page and "Where to look first" not in page
+    assert cli(["report", A, B, "--doc", he, "--lang", "en", "--out", str(tmp_path / "e.html")]) == 0
+    assert "Where to look first" in (tmp_path / "e.html").read_text(encoding="utf-8")

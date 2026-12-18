@@ -609,12 +609,25 @@ def cmd_export(a) -> int:
     return 0
 
 
+def doc_lang(path: Optional[str], text: Optional[str]) -> str:
+    """The language of a report written by hand when --lang is not given: a `.he.md` file is Hebrew; else the text's own
+    script - more Hebrew letters than Latin ones outside its [[parts]], {{ values }} and code is Hebrew; else English."""
+    if path and re.search(r"\.he\.(md|markdown|txt)$", path, re.I):
+        return "he"
+    if not text:
+        return "en"
+    prose = re.sub(r"\[\[.*?\]\]|\{\{.*?\}\}|`[^`]*`|```.*?```", " ", text, flags=re.S)
+    he = len(re.findall(r"[\u0590-\u05FF]", prose))
+    return "he" if he > len(re.findall(r"[A-Za-z]", prose)) else "en"
+
+
 def cmd_report(a) -> int:
     """One report per file from a template (the same matching and drawing as the app); 1.50: --auto / --doc - the
     automatic report, or a report written as Markdown, of the files together (or of each, into a folder)."""
     import glob
     if a.auto or a.runs or a.doc or getattr(a, "sweep", None):
         return _report_doc(a)
+    a.lang = a.lang or "en"
     if not a.template:
         print("error: report needs --template NAME (one report per file), --auto (the automatic report), --runs (several runs) or --doc FILE.md (a report you wrote).", file=sys.stderr)
         return 1
@@ -714,6 +727,8 @@ def _report_doc(a) -> int:
         except OSError as e:
             print(f"error: {a.doc} cannot be read ({e}).", file=sys.stderr)
             return 1
+    if a.lang is None:                    # finding 25: a Hebrew text's parts in Hebrew without being told
+        a.lang = doc_lang(a.doc, doc)
     ext = os.path.splitext(a.out)[1].lower()
     one = ext in autoreport.FORMATS.values()
     fmt = a.format or ({v: k for k, v in autoreport.FORMATS.items()}[ext] if one else "html")
@@ -1862,7 +1877,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", help="judge against a vehicle profile (TM4): generic, aircraft, uav, drone, missile, ship, vehicle, or "
                    "the name of your own profile file with a \"base\" (~/.signalviewer/profiles); its limits can then fail. "
                    "Without it the kind is guessed from the names and its limits are observations only")
-    p.add_argument("--lang", default="en", choices=["en", "he"]); p.add_argument("--theme", default="light", choices=["light", "dark"])
+    p.add_argument("--lang", choices=["en", "he"], help="the report's language (default: with --doc, the text's own - a .he.md "
+                   "file or a text mostly in Hebrew is Hebrew; else English)")
+    p.add_argument("--theme", default="light", choices=["light", "dark"])
     p.add_argument("--title", help="report title (default: file name · template name)")
     p.add_argument("--json", action="store_true", help="machine-readable summary on stdout")
     p.add_argument("--check", action="store_true", help="look at each .html report as its reader will (a headless Chrome / "

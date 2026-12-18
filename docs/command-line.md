@@ -188,8 +188,9 @@ and each one that is not the default. The names are the ones the app writes (a f
 `--doc FILE.md` is a report you wrote, in the report's own Markdown: every ready-made part (`[[overview]]`,
 `[[tracking | tol 2]]`, `[[runs max Temp > 60]]` …), `[[plot A, B | 10..60]]` and `{{ max(A) :.1f }}` values (a
 name in several files is read from the first). What belongs to a session in the app - a tab's plots, the notes,
-the verdict, Sweeps - is said in its place and listed on stderr. `--title`, `--lang en|he`, `--theme`, `--json`
-as above; exit code **1** when a file cannot be read or a report fails.
+the verdict, Sweeps - is said in its place and listed on stderr. Without `--lang` the report is in the text's own
+language: a `.he.md` file, or a text mostly in Hebrew (outside its `[[parts]]`), builds its parts in Hebrew; `--lang
+en|he` says it. `--title`, `--theme`, `--json` as above; exit code **1** when a file cannot be read or a report fails.
 
 **What sets some runs apart** - a results table (one row per run: `summarize` below makes one from a folder of
 recordings) asked why a column is different in some rows:
