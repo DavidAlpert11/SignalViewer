@@ -101,6 +101,19 @@ describe("DS1 (palette): what a user types finds the command", () => {
       expect(bad).toEqual([]);
     });
   }
+  // the sceptical pass of round IV: what a first-time user typed and found nothing (or not this)
+  const IV: [string, string, string][] = [
+    ["why differ", "למה שונות", "runs-parted"], ["where did they part", "היכן נפרדו", "runs-parted"],
+    ["what changed between the runs", "מה השתנה בין הריצות", "runs-parted"], ["report case", "תיק בדוח", "cases"],
+  ];
+  for (const lang of ["en", "he"] as const) {
+    it(`round IV's questions in English and in Hebrew, with the app in ${lang}`, () => {
+      const bad: string[] = [];
+      for (const [e, h, id] of IV)
+        for (const q of [e, h]) { const got = top3(lang, q); if (!got.includes(id)) bad.push(`${q} -> ${got.join(", ")} (want ${id})`); }
+      expect(bad).toEqual([]);
+    });
+  }
   it("commands come before signals; a signal is still found by its letters in order when nothing else matches", () => {
     const r = rankEntries(entries("en"), "update");
     expect(r[0].signal).toBeFalsy();
