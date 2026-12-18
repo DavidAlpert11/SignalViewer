@@ -17,6 +17,9 @@ The example opens a third run too - `heavy_payload_new_props.csv`, the fix flown
 and a written report ([the example's page](examples/investigate.md)). This tutorial builds the same answer by hand from
 the first two; close the tabs (or open the two files yourself) to start from an empty screen.
 
+Two runs of one system that should agree and do not (one parameter changed, a new model version)? With no cursors,
+the same *What changed?* answers where they parted: [Two runs: why do they differ?](two-runs.md).
+
 ## 1. See it
 
 1. Look at the strip above the plots: the run's four phases and **three red flags** - *Motor3 flat

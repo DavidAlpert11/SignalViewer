@@ -1,0 +1,255 @@
+---
+description: "Two recordings of one system that should agree but do not: which signals came apart first, in what order, and what happened on the way - with the cases kept in the session and the work repeated on every file."
+---
+
+# Two runs: why do they differ?
+
+You have two recordings of one system - two simulation runs with one parameter changed, a new version of a model
+against the old one, the same test flown twice - and they do not agree. Open both, open **Investigate** (left) and
+press **What changed?**. With no cursors on the plots the app answers *Where two runs parted*: which signals came
+apart first, in what order, and what happened on the way. Earlier is a candidate, not a cause: the answer shows how a
+change spread, and you decide why.
+
+![Where two runs parted on the pump example: where to look first, the one constant that differs (param.kt), the short account, the heat map and the ranking](images/80_parted_pump.png){ .sv-shot loading=lazy }
+
+Two examples come with the app, both in *Help ▸ Examples*:
+
+- **two runs, one parameter changed - where did they part?** - one pump model run twice; only the motor's torque
+  constant differs (`examples/param_change`).
+- **two runs, one went wrong - the account of how they parted** - two runs of one simulated vehicle; in the second a
+  fault in the navigation model makes things go wrong step by step (`examples/nav_fault`).
+
+For one recording and one event (the cursors around the moment something went wrong) see the
+[tutorial](investigate-tutorial.md); this page is about two runs.
+
+## Open the two runs
+
+Open the two files as usual (File ▸ Open, or drop them on the window). They need **no join**: two runs of one system
+are compared as they are.
+
+When the files look like they belong together, the app asks what they are - *N files look like they go together …
+One recording written in parts, or runs of one system?*:
+
+- **One recording, in parts…** - a simulation that writes one file per part (the 6-DOF, the sensors, the
+  navigation): the Join dialog opens with those files ticked; untick any that is not part of it
+  ([One flight in several files](GUIDE.md#one-flight-in-several-files)).
+- **Runs of one system** - nothing is joined, the answer is kept with the session (these files are not asked about
+  again), and the message offers **Compare: where they parted**.
+
+The likelier answer is the first button; you always choose. A joined recording can take another file in (*Add a file
+to the recording…* in its menu) or let one go (*Remove this file from the recording*).
+
+![The question when files look like they go together: One recording, in parts… or Runs of one system](images/84_join_question.png){ .sv-shot loading=lazy }
+
+A file like one opened before (the same signals) also offers **Where they parted** beside **Compare** in the
+message that says how it differs from the last one: the earlier file is A and the reference.
+
+## Where did the two runs part?
+
+**What changed?** is one button at the top of the Investigate panel, always there. With two cursors around a new span
+it asks what changed there; with no cursors and two runs open it asks where they parted. When it cannot run it is
+greyed and says why (no file open yet, no time plot on the tab, or the span is already shown). The two
+questions are the switch at the top of the answer, **What to look at**: *Around the cursors* / *Where two runs
+parted*.
+
+The answer reads from the top:
+
+1. **Where to look first** - the first signal that parted (or switched), and *the first thing B did that A never
+   did*. Ten seconds to know where to start.
+2. **What differs in the inputs** - every constant whose value differs between the runs, with both values (often the
+   parameter you changed), and the signals that only one run has (*show*).
+3. **What happened, in order** - the account (below).
+4. **Where the runs differ, over time** - the heat map.
+5. **Parted, earliest first** - the ranking.
+
+The answer fills the screen; **Back to the plots** shows the plots beside it, to move the cursors or look at a line.
+
+### What happened, in order
+
+One line per event, in time order, each something the other run did that the reference never did. The time is on
+the left; an uncertain time reads as the range it lies in (*between 2.92 and 4.4 s*). The kinds of line:
+
+- **parted** - *shaft.speed parted (B above A); then pump.flow (4.02 s), line.pressure, tank.level* - a signal's
+  difference stayed beyond its threshold; the ones that follow before the next event share its line. *parted together
+  (their order cannot be told)*: the samples cannot say which came first.
+- **left everything the reference did** - its value went beyond the whole range the reference ever had (the line
+  says how far, as a share of that range, and when it came back inside). Only the first big one is in the brief
+  account: the later ones are the same departure.
+- **no longer tracks** - two signals of one run (the same unit) that follow each other closely in the reference stop
+  doing so in the other: an estimate and its truth, a command and its response, two redundant sensors. Found from the
+  data, not from the names.
+- **jumps** - a change in one sample, in one run only, far larger than any step the reference ever made.
+- **is X in B from here, where A has Y** - a state, a flag or a value set in steps (a scheduled gain) switched, with
+  both values; *(A switches to it at 21.72 s, 2.54 s later)* when the reference makes the same switch at another
+  time, *the same again from …* when they agree again, and *it switches when nav.speed crosses 27, 30 in both runs*
+  when one signal's crossings explain every switch.
+- **rests on its lower / upper limit** - it travelled to its extreme value and stays there in one run only (an
+  actuator saturated), *until* when it leaves.
+- **runs away** - A − B keeps doubling at a steady pace: an instability, not a slow drift.
+- **the angles are singular** - a roll / pitch / yaw triple whose pitch comes within 3° of 90° in one run: there
+  roll and yaw are not defined, so their differences from that moment are **an artefact of the angles**, not a real
+  difference - they are folded under this line (*what it explains*) and marked so in the ranking. When both runs have
+  the attitude as a quaternion, the angle between the two runs' attitudes is ranked as a signal of its own
+  (*attitude angle A to B*, not a recorded signal).
+- **the cascade** - *7 of 11 signals not yet apart part within 0.74 s*: most of what was left parts at once. **What
+  parts after it is a consequence**: look before it.
+- **ends here** - one run ends early (or a signal's samples stop, or turn into not-a-number).
+
+A line may end with *… 25.3 s after ctrl.elevator parted*: the nearest earlier event of a signal related to it by
+the data. That is an order, never a cause.
+
+The account is **brief** by default: every event, but the partings between two events on one line. **Show all N
+lines** gives every line. **A click on a line** puts cursor 1 at its time and plots its signals of A and B in a new
+tab (one Undo takes it back).
+
+![What happened, in order, on the second example: the first partings, two signals that stopped tracking, a switch, the singular angles, a limit, a runaway, the cascade and the run ending early](images/81_parted_story.png){ .sv-shot loading=lazy }
+
+### The reference, and Swap
+
+**The fine run (reference)** beside *Run A* and *Run B* says which run is the good one (A by default). The account
+tells what the other run did that the reference never did. **Swap A and B** (⇄) changes which is A, and keeps the same
+run as the reference. Times are always on B's clock (the header says so).
+
+### The heat map
+
+One row per signal, in the ranking's order; time runs left to right; every sample counts (each column holds the
+largest difference in it). The colour is the difference over that signal's own threshold: **grey under the
+threshold**, then from dark purple to yellow as it grows (*1: the threshold - a rule fires*; the legend gives the
+scale). The **▏ mark** on a row is where it parted, and the **whisker** through it is the range the parting time lies
+in. The ticks under the map are the account's lines; hover a line and its tick lights up. A click on a row plots that
+signal.
+
+### The ranking
+
+*Parted, earliest first*: each signal with **Parted at (s)**, its largest **A − B** and when, **Threshold from** (*its
+noise*, *the precision its numbers are written with*, or *your setting*, with the rule that found it - *a lasting
+difference*, *a short spike*, *its scatter grew* - and the value it crossed) and **Follows**: *follows X (same shape,
+~0.36 s behind)* when its difference has the shape of an earlier one's, or *after X (the order only)*. A **tie**
+(*Together, 3 – 3.66 s: the samples cannot tell their order*) is a group whose order cannot be told. Notes mark an
+artefact of the angles and what parted after the cascade.
+
+Below it: *Already different at the span's start*, *The same* and *Left out* (with why - a constant that differs is
+in the inputs above). **A click on a name** puts A, B and A − B on the plots around the moment it parted, in a new tab
+(one Undo); **Plot the first 5** does it for the first five.
+
+### What to compare
+
+- **Lined up** - how A's time is laid on B's: *from the start* (default), *as aligned* (when you aligned the files),
+  *from a state's start* (the start of AUTO in each) or *by the best match of one signal* (when one run started
+  recording later).
+- **Range** - *the whole run*, *between the cursors* (a signal apart already at the span's start is listed apart), or
+  *up to a marked moment* (*Moment in run B (s)*: *Use cursor 1*, or click the heat map).
+- **Signals** - *every signal both runs have* (default: which parted first is the question, not only what is
+  plotted), *the signals of this tab's plots* or *of every tab's plots*.
+- **Ignore differences smaller than … % of a signal's range** - off by default. Raise it to ignore a solver's numeric
+  chatter.
+
+Asking again after a resize or another sensitivity answers from what was already read; a question you gave up stops
+computing.
+
+## How it decides
+
+Every signal both runs have (paired by its exact name) is compared as A − B against **a threshold of its own** - never
+a fixed percent:
+
+- **A simulation's numbers are compared exactly**, down to the precision they were written with. A parameter changed
+  by a fraction of a percent is found from the first sample that differs. A difference of one written step is
+  rounding, never a parting.
+- **A measured signal is judged against the noise of the difference itself, where it is** - the noise is read from
+  A − B around each moment, so a signal noisier at one level than another is judged fairly. Its parting time is given
+  as a range (*between … and …*), because noise blurs the moment.
+- A measured pair parts in one of three ways: **its level** (a lasting difference), **a short spike**, or **its
+  scatter** (one run starts shaking more - an oscillation that appears in one run).
+- **Two time grids** (a variable-step solver, two sample rates): between two of its samples a run may be anywhere
+  from one to the other, so a step that falls between samples is not a parting.
+- A state (texts, or a few whole values) is compared by its values.
+
+What it cannot do:
+
+- **An order of events, never a cause.** The first to part is where to look, not the answer.
+- An oscillation smaller than about **three times a run's noise** is not reliably found.
+- Two drifting sensors do part - a slow random walk cannot be told from a slow real ramp in one pair - with a wide
+  time range; a slow ramp is found a little late (its range reaches back to where it began).
+- Noise that grows alike in both runs is recognised as shared only when it is fast (white); a slow coloured noise
+  growing in both may read as a parting.
+- Signals are paired by **exact name**: when the runs share none, the app says what each has and whether the names
+  differ only by case or a prefix / suffix (a map of names is not supported yet).
+- A fixed clock offset between the runs is for lining up (*by the best match of one signal*), not for the threshold.
+- **Two runs at a time**; three or more are not supported yet.
+
+## What changed? on one file of a joined recording
+
+With two cursors around a moment, *What changed?* ranks the signals of **one recording** by when they left their
+usual range ([the tutorial](investigate-tutorial.md)). For a joined recording, *Which recording* lists *the whole
+recording* and each of its files under it (*nominal_nav.csv (a file of nominal)*); by default the file the event is in.
+**Compare with** can name the other file of the same recording. A line above the list says which files are analysed.
+The choice never changes the links or the joined recordings, and *Compare with* is kept for the next span only when
+you chose it yourself.
+
+## Cases: keep the question and its answer
+
+Every *What changed?* and *Where they parted* is kept as a **case** in the Investigate panel (**Cases**), saved with
+the session: its settings, its answer, your **Notes**, a **Conclusion** in your own words, and a **Status** (*Open*,
+*Explained*, *Unknown*). Trying settings on a fresh case changes that case - not one case per try. The list filters
+by status.
+
+![A case beside its answer: notes, a conclusion and the status Explained; its ⋯ menu open on Add to the report](images/83_cases.png){ .sv-shot loading=lazy }
+
+- **Open it again** (a click on its name, days later): it runs again on the data as it is now, and says *The same
+  answer as kept on …* or exactly what differs - another first signal, two signals in the other order, a time moved
+  beyond its uncertainty, another first event of the account. **Keep this answer** makes the new answer the kept one
+  (Undo takes it back).
+- **Check every case again** (also Ctrl+K): after new runs arrive, every case is run on the data as it is now and
+  marked *the same*, *differs*, *files not open* or *could not run* - nothing is changed.
+- Its **⋯** menu: **Show in the plots** (its span or moment), **Run on other recordings…**, **Add to the report**,
+  **Save as a template**, **Delete this case**. A case whose files are not open says which (*Not open: …*) and
+  offers **Which recordings?** - the same question on the recordings open now.
+- **My investigations ▾** holds the cases saved as templates - the question without the data: *Run on recordings
+  open now* on the next pair, *Add from a file…* and *Export My investigations…* to share them.
+- **Into the report**: ⋯ ▸ *Add to the report* ▸ **As it is now (frozen)** - the answer as it stands, with when and
+  from which files - or **Computed again each time (live)** - on whatever recordings are A and B when the report is
+  built, so the same report runs on every new pair (or on these files by name). The case's name is the heading, with
+  its status and your conclusion; the notes too when *Notes into the report too* is ticked.
+  ([Writing a report](reports.md#two-runs-where-they-parted-what-changed-at-a-moment)).
+
+## Work that repeats on your other files
+
+Two runs need the same plots and the same signals made from them. Three things keep them together:
+
+- **Link plots** and **Link operations** (the two link buttons at the top of the file list): a signal added to a plot
+  is added from every file; a change on a signal (ƒ), or a signal made from it - A − B, a mean, Euler angles from a
+  quaternion - is made for the same signal of every file.
+- **Which files are linked**: *Files: every file ▾* under the two buttons (or Ctrl+K *Linked files*) ticks the files
+  the links act on.
+- **A file opened later**: with Link plots on it offers *Add its N signals to the plots?* (**Add** - one Undo; or
+  **Always**, also in Settings: *A file opened later: its signals into the plots*). A file outside the linked ones is
+  told so, with **Link it and add its N signals**.
+- **Make also for ▸** (a made signal's menu, the Inspector, Ctrl+K): the same signal for *one file*, *Chosen
+  files…* or *Every file*.
+- With two or more recordings open, **a made signal's name ends with its recording's letter** - `true_q → Euler
+  3-2-1 · roll · A`, its copy `… · B`; the copy shares the original's line style, and hiding a recording hides the
+  lines made from it too.
+
+**A made signal can be changed in place**, like a file's signal: right-click it ▸ *Change or create ▸ Change this
+signal…* (or *Create signals* on it ▸ *Change this signal*), and filter, scale or offset it. Each change is a **step** on top of
+how the signal is made: the signal keeps its name, colour and place in the plots, and still updates when its sources
+change. The legend's ƒ lists the steps; the Inspector shows them with *Edit the change…*, **Remove the last step**
+and *Back to the original*; Undo takes one step off.
+
+![Euler angles made from a quaternion, the roll filtered and offset in place: the Inspector lists the two steps on top of how the signal is made](images/85_made_signal_steps.png){ .sv-shot loading=lazy }
+
+A step may use another made signal. A step that would make a signal **depend on itself** is refused, with the
+reason (*… would depend on itself: … Use a signal that is not made from …*) - such a signal could never be computed.
+Deleting a made signal that another signal's step uses asks first, deletes that one with it, and one Undo brings
+both back.
+
+## The same from a report and the command line
+
+- **A report** written once and built on every new pair: `[[parted]]` (where two runs parted - the inputs, where to
+  look first, the account, the ranking and the heat map; `| reference B`, `| story full`, `| story off`) and
+  `[[changed FILE | from 2, to 8]]` - [Writing a report](reports.md#two-runs-where-they-parted-what-changed-at-a-moment).
+  The examples `examples/param_change/param_change_report.md` and `examples/nav_fault/nav_fault_report.md`.
+- **The command line**: `signalviewer-cli parted A B` (`--reference`, `--full-story`, `--plot parted.png`) and
+  `signalviewer-cli changed FILE --from T0 --to T1` - the same numbers as the app
+  ([Command line](command-line.md#why-two-runs-differ-parted-changed)); for an AI agent, the same as MCP tools
+  ([AI agents](agents.md)).

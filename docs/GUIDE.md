@@ -71,14 +71,17 @@ flight. Nothing is copied; each file keeps its own rate.
 
 ![Two simulations of five files each, joined: two recordings, each one tag and one colour, its files listed under it; one plot draws the truth, the baro, the navigation and the guidance's command - four files of one recording](images/71_join_files.png)
 
-- **Offered by itself:** files that look like one recording (one folder, overlapping in time, few names in common, a
-  common name stem) are offered when they open: *N files look like one recording… Join them?* - **Join** or
-  *Choose…*.
+- **Asked by itself:** files that look like they go together (one folder, overlapping in time, a common name stem)
+  are asked about when they open: *N files look like they go together … One recording written in parts, or runs of
+  one system?* - **One recording, in parts…** opens the Join dialog with them ticked (untick any that is not part of
+  it); **Runs of one system** joins nothing, is remembered with the session and offers *Compare: where they parted*
+  ([Two runs: why do they differ?](two-runs.md)). The likelier answer comes first.
 - **By hand:** select two files or more in the file list (Ctrl+click their rows), right-click → **These are one
   recording (join)**. The same is in Ctrl+K, and in a file's menu (*Join into one recording…*).
 - **Join?** - when the offer was closed, a small *Join?* chip stays on those files' rows. A click joins them.
 - A joined recording lists its files under it, folded (*Its files (n)*); they stay open and unchanged. Its menu has
-  **Split into its files**. Undo takes a join back, and a session keeps it.
+  **Split into its files** and *Add a file to the recording…*; a file's menu, *Remove this file from the recording*.
+  Undo takes a join back, and a session keeps it.
 - After a join or a split the recordings are tagged again in their order - three recordings read A, B, C in the
   first three colours, wherever their files were in the list (a tag or colour you set by hand stays). The lines
   already in the plots, in every tab, take their recording's new colour at once (a line coloured by hand keeps its
@@ -185,6 +188,9 @@ flight. Nothing is copied; each file keeps its own rate.
   On a long log, filter the list or take rows and groups out with ×.
   Asked again for another span, the one shown goes to *Asked before*: a click shows it again, ✕ removes it.
   Try it all on the example *a fault in one of three flights*: [the example](examples/investigate.md), [the tutorial](investigate-tutorial.md).
+- **Where did two runs part?** With two runs of one system open and no cursors, the same *What changed?* (at the top
+  of the Investigate panel) answers which signals came apart first, in what order, and what happened on the way;
+  every question is kept as a case in the session. [Two runs: why do they differ?](two-runs.md)
 - **More on the span between the cursors:** the same menu has *Spectrum* and *Histogram of the plot's lines* (a new
   plot over the span), *X-Y of the two picked lines* (Ctrl+click two chips, or a plot of two lines), *Step-response
   numbers* (the line's overshoot, rise and settling times over the span, unfolded in the Inspector), *Zoom to the span*
@@ -517,7 +523,8 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 - **Keep the files together** with the two link buttons at the top of the file list: **Link plots**
   (a signal added or removed in one file is added or removed in all of them) and **Link operations**
   (a change on a signal, or a new signal made from it, is made on the same signal of every file).
-  Each one is on or off by itself.
+  Each one is on or off by itself. *Files: every file ▾* under them chooses the files they act on; a made signal's *Make also for ▸*
+  makes it for one file, chosen files or every file ([Work that repeats on your other files](two-runs.md#work-that-repeats-on-your-other-files)).
 
 ## 8. Create signals
 
