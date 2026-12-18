@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useApp, type Workspace } from "./store";
 import { reset, run } from "./test/fixtures";
-import { addToReport, appendToDoc, cursorNumbersText, defaultDocText, docText, placePiece, plotRef, prepareDoc, resolveRef, resolveValue, tabRef } from "./reportDoc";
+import { translate } from "./i18n";
+import { PARTS, addToReport, appendToDoc, cursorNumbersText, defaultDocText, docText, placePiece, plotRef, prepareDoc, resolveRef, resolveValue, tabRef } from "./reportDoc";
 
 const line = (sig: string) => ({ sig, color: "#3D8BFD", width: 1.5, scale: 1, offset: 0 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -212,5 +213,15 @@ describe("RP (1.58): what the screen shows reaches the report", () => {
     // the values resolve as report values (at() is one of them)
     const v = R(resolveValue(useApp.getState().ws, " at({a.csv:Speed}, 5) ", [], "en"));
     expect(v.error).toBeUndefined(); expect(v.expr).toBe("at(v0, 5)");
+  });
+});
+
+describe("the editor's help (?)", () => {
+  it("names every ready-made part, in both languages", () => {
+    // twelve parts (the verification's, [[answer]], [[runs]], [[fidelity]]...) were missing from the list a writer reads
+    for (const lang of ["en", "he"] as const) {
+      const help = translate(lang, "rdHelpText");
+      expect(PARTS.filter((p) => !help.includes(`[[${p}`))).toEqual([]);
+    }
   });
 });
