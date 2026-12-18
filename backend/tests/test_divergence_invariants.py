@@ -532,3 +532,15 @@ def test_a_gap_in_one_run_is_not_a_parting():
     keep = (T < 30) | (T > 35)
     res = ask({"x": (T, y)}, {"x": (T[keep], y[keep])})
     assert not res["ranked"]
+
+
+@pytest.mark.parametrize("key", PAIRS)
+def test_every_parting_is_a_difference_beyond_its_threshold(key):
+    """A ranked item whose largest difference is 0 (or under its own threshold) cannot be a parting - found on
+    copter_flight.bin against its export (several samples at one time stamp)."""
+    A, B, _ = pair(key)
+    for x in ask(A, B)["ranked"]:
+        if x.get("pseudo"):
+            continue
+        assert x["peak"]["ratio"] >= 1.0 and x["peak"]["d"] != 0, (x["name"], x["peak"])
+

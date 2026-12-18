@@ -168,3 +168,22 @@ def test_files_exported_before_still_open(tmp_path):
     savemat(str(tmp_path / "old.mat"), {"Time": np.arange(5.0), "Speed_m_s": np.arange(5.0)})
     assert "Speed [m_s]" in _reopen(str(tmp_path / "old.h5"))
     assert "Speed_m_s" in _reopen(str(tmp_path / "old.mat"))
+
+
+@pytest.mark.parametrize("ext,rate", [(".csv", ["--rate", "25"]), (".h5", [])])
+def test_a_log_with_sparse_text_messages_exported_and_read_again_is_the_same(tmp_path, ext, rate):
+    """copter_flight.bin against its own export: MSG.Message (texts, a few start messages at ONE time stamp in the log,
+    held at 25 Hz in the export) 'parted at 0.412 s' with a largest difference of 0 - the two-rates rule read the five
+    samples at one moment as five moments. A run holds the last of several samples at one time (`divergence._samples`)."""
+    import contextlib
+    from app.store import Store
+    from svcore.investigate_runs import PartedRequest, where_parted
+    from signalviewer.cli import main
+    src = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "copter_flight.bin")
+    out = str(tmp_path / f"c{ext}")
+    with contextlib.redirect_stdout(sys.stderr):
+        assert main(["export", src, "--out", out, *rate]) == 0
+        st = Store()
+        a, b = st.open_file(src).id, st.open_file(out).id
+    res = where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b]))
+    assert not res["ranked"], [(x["name"], x["t"]) for x in res["ranked"]]

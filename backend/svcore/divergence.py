@@ -56,12 +56,19 @@ def _f(a) -> np.ndarray:
 
 
 def _samples(s: Series) -> Tuple[np.ndarray, np.ndarray]:
-    """A run's samples of a signal: its numbers. A NaN is no sample (a table with sparse columns - bytes sent and bytes
+    """A run's samples of a signal: its numbers, one per moment (the last of several at one time). A NaN is no sample (a table with sparse columns - bytes sent and bytes
     received on one time column - writes NaN in every row the other column fills): a long stretch without a number is
     a hole like any other (`gaps`), a NaN between two numbers is not a stretch of no data."""
     t, y = _f(s[0]), _f(s[1])
     ok = np.isfinite(y)
-    return (t, y) if ok.all() else (t[ok], y[ok])
+    if not ok.all():
+        t, y = t[ok], y[ok]
+    if len(t) > 1:
+        same = t[1:] == t[:-1]
+        if same.any():            # several samples at one moment (a log's start messages, a duplicated row): the run
+            keep = np.r_[~same, True]   # holds the last of them from there - one sample a moment, as every rule reads it
+            t, y = t[keep], y[keep]
+    return t, y
 
 
 def _r(v: float) -> Optional[float]:
