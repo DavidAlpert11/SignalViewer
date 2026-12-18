@@ -350,7 +350,7 @@ def test_the_cli_tells_the_story_as_the_route(capsys):
     lines = out[head + 1:]
     assert "parted first" in lines[0] and "nav.q" in lines[0]
     assert "nav.q no longer tracks true.q in B" in lines[1]
-    assert any("ctrl.kq is 4.5 in B from here, where A has 6 (A switches to it at 21.72 s" in ln
+    assert any("ctrl.kq steps from 6 to 4.5 in B, where A stays at 6 (A steps to it at 21.72 s" in ln
                and "it switches when nav.speed crosses 27, 30 in both runs; 10.8 s after nav.speed parted" in ln for ln in lines)
     assert main(["parted", a, b, "--full-story"]) == 0
     full = capsys.readouterr().out

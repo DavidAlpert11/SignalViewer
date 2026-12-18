@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from app.reportparts_base import S
-from app.reportparts_investigate import look_first, shift_number, shift_row, story_at, story_sentence
+from app.reportparts_investigate import between, look_first, shift_number, shift_row, story_at, story_sentence
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -174,7 +174,7 @@ def parted_plot(st: Store, res: Dict[str, Any], path: str, top: int) -> Optional
                     ax.axvline(e["t"], color=th["axis"], linewidth=1.0, linestyle=":")
                     ax.annotate(_words(e["kind"]), (e["t"], 1.0), xycoords=("data", "axes fraction"), fontsize=7,
                                 color=th["axis"], rotation=90, va="top", ha="right")
-            ax.set_title(f"{i + 1}. {what} - parted {_when(x)}", fontsize=9, color=th["fg"], loc="left")
+            ax.set_title(f"{i + 1}. {what} - parted {_when(x, (r0, r1))}", fontsize=9, color=th["fg"], loc="left")
     fig.suptitle("Where they parted (B's time) - earlier is a candidate, not a cause", fontsize=11, weight="bold", color=th["fg"])
     fig.tight_layout()
     data = figure_bytes(fig, "svg" if path.lower().endswith(".svg") else "png")
@@ -194,9 +194,14 @@ def _note(x: Dict[str, Any]) -> str:
     return "; ".join(notes)
 
 
-def _when(x: Dict[str, Any]) -> str:
-    u = x.get("tUncertainty") or 0
-    return f"about {x['t']:.6g} s (± {u:.2g} s)" if u > 0 else _t(x["t"])
+def _span(inv: Dict[str, Any]) -> Tuple[float, float]:
+    return float(inv["range"]["t0"]), float(inv["range"]["t1"])
+
+
+def _when(x: Dict[str, Any], rng: Optional[Tuple[float, float]] = None) -> str:
+    """When a signal parted; uncertain: the window it lies in, in the report's words (the screen's form)."""
+    u = float(x.get("tUncertainty") or 0)
+    return between(float(x["t"]), u, S["en"], rng) if u > 0 else _t(x["t"])
 
 
 def _follows(x: Dict[str, Any]) -> str:
@@ -206,8 +211,8 @@ def _follows(x: Dict[str, Any]) -> str:
     return f"{f['name']}, {f['lag']:.3g} s later" if f.get("lag") is not None else f"{f['name']} (the order only)"
 
 
-def _at(e: Dict[str, Any]) -> str:
-    return story_at(e, "en")
+def _at(e: Dict[str, Any], rng: Optional[Tuple[float, float]] = None) -> str:
+    return story_at(e, "en", rng)
 
 
 def story_line(e: Dict[str, Any], ref: str) -> str:
@@ -224,7 +229,7 @@ def story_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     ref = inv.get("reference", "A")
     lf = inv.get("lookFirst") or {}
     out = []
-    line = look_first(lf, ref, "en")
+    line = look_first(lf, ref, "en", rng=_span(inv), story=st)
     if line:
         out.append(line)
     shown = st if full else [e for e in st if e.get("brief")]
@@ -232,7 +237,9 @@ def story_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
                + ("" if full else f"; {len(shown)} of {len(st)} lines - --full-story for all") + "):")
     if (inv.get("timeShift") or {}).get("explains") == "all":     # IV10: nothing below is a finding of its own
         out.append("  " + S["en"]["st"]["shift_all_note"])
-    out += [f"  {_at(e):>16}  {story_line(e, ref)}" for e in shown]
+    when = [_at(e, _span(inv)) for e in shown]
+    w = max([16] + [len(x) for x in when])                 # a time window ("between 2.92 and 4.4 s") widens the column
+    out += [f"  {x:>{w}}  {story_line(e, ref)}" for x, e in zip(when, shown)]
     if inv.get("storyLeft"):
         out.append(f"  ... {inv['storyLeft']} more partings after the cascade (the ranking below has them all)")
     return out + [""]
@@ -278,7 +285,7 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
                 ch = next(letters, "*")
                 for n in g["names"]:
                     tie[n] = ch
-        rows = [[str(i + 1), tie.get(x["name"], ""), x["name"], _when(x),
+        rows = [[str(i + 1), tie.get(x["name"], ""), x["name"], _when(x, _span(inv)),
                  f"{_num((x.get('peak') or {}).get('d'))} at {_t((x.get('peak') or {}).get('t'))}",
                  f"{_words(x.get('regime', '-'))}, {_words(x.get('by', '-'))}", _words(x.get("thresholdFrom", "-")), _follows(x),
                  _note(x)]

@@ -87,9 +87,12 @@ def test_the_numbers_are_the_routes_and_the_command_lines(capsys):
     rows = _ranked(md)
     assert [n for n, _ in rows] == [x["name"] for x in r["ranked"]]
     for (_, when), x in zip(rows, r["ranked"]):
-        got = float(re.search(r"(-?[\d.]+)", when).group(1))
-        assert got == pytest.approx(x["t"], abs=0.01)
-        assert ("±" in when) == (x["tUncertainty"] > 0)
+        got = [float(v) for v in re.findall(r"-?[\d.]+", when)]
+        u = x["tUncertainty"]
+        if u > 0:                                    # the window it lies in, as the screen and the CLI say it
+            assert when.startswith("between ") and got == pytest.approx([max(1, x["t"] - u), min(35, x["t"] + u)], abs=0.01)
+        else:
+            assert got == pytest.approx([x["t"]], abs=0.01)
     capsys.readouterr()
     assert main(["parted", A, B, "--from", "1", "--to", "35", "--json"]) == 0
     cli = json.loads(capsys.readouterr().out)["investigation"]["ranked"]
@@ -127,8 +130,8 @@ def test_a_live_part_follows_its_files(tmp_path, capsys):
     cols["pump.flow [l/min]"] = cols["pump.flow [l/min]"] + np.where(cols["time"] >= 12.0, 3.0, 0.0)
     _write(b, cols)
     again = _report(tmp_path, [str(a), str(b)], "two.html")
-    m = re.search(r"<td>1</td><td>pump\.flow \[l/min\]</td><td>(?:about )?([\d.]+)", again)
-    assert m and float(m.group(1)) == pytest.approx(12.0, abs=0.3)
+    m = re.search(r"<td>1</td><td>pump\.flow \[l/min\]</td><td>(?:between )?([\d.]+)(?: and ([\d.]+) s)?", again)
+    assert m and (float(m.group(1)) == pytest.approx(12.0, abs=0.3) if m.group(2) is None else float(m.group(1)) <= 12.0 <= float(m.group(2)) + 0.3)
     assert "motor.torque [N*m]</td><td>" not in again.split("Parted, earliest first")[1].split("</table>")[0]
     assert "No constant differs between the runs." in again
 
@@ -412,3 +415,25 @@ def test_the_analysis_refusals_are_said_in_hebrew(tmp_path, pair):
             assert items[0]["kind"] == "error", (opts, items[0])
             assert (want in items[0]["error"]) == (lang == "he"), (lang, opts, items[0]["error"])
     assert said(S["he"], "Something new.") == "Something new." and said(S["en"], "A chosen file has no samples.") == "A chosen file has no samples."
+
+
+def test_a_number_with_few_levels_steps_and_an_uncertain_time_is_a_window(capsys):
+    """The screen's words (frontend partedStory.ts): a gain or a command steps (each run to its own value, or one run),
+    a named state switches; an uncertain moment is the window it lies in, never "about ... ±"."""
+    from app.reportparts_investigate import look_first, story_at, story_sentence
+    torque = {"t": 3, "kind": "state", "signals": ["motor.torque [N*m]"], "run": "B", "a": 1, "b": 1.1, "was": 0, "textA": None, "textB": None,
+              "otherSwitch": None, "lag": None, "back": None, "first": True}
+    gain = {"t": 19.18, "kind": "state", "signals": ["ctrl.kq"], "run": "B", "a": 6, "b": 4.5, "was": 6, "textA": None, "textB": None,
+            "otherSwitch": 21.72, "lag": 2.54, "back": None}
+    assert story_sentence(torque, "A") == "motor.torque steps to 1.1 in B, where A steps to 1 - the first parting"
+    assert story_sentence(gain, "A") == "ctrl.kq steps from 6 to 4.5 in B, where A stays at 6 (A steps to it at 21.72 s, 2.54 s later)"
+    lf = {"parted": {"t": 3, "kind": "state", "signals": ["motor.torque [N*m]"], "run": "B"},
+          "event": {"t": 3.66, "tUncertainty": 0.74, "kind": "outside", "signals": ["shaft.speed"], "run": "B"}}
+    assert look_first(lf, "A", story=[torque]) == ("Where to look first: motor.torque parted first (3 s); the first thing B did that A never "
+                                                   "did: left the reference's range - shaft.speed (between 2.92 and 4.4 s)")
+    assert story_at({"t": 0.3, "tUncertainty": 0.5}, "en", (0, 10)) == "between 0 and 0.8 s"          # within the range looked at
+    assert "בין" in story_at({"t": 3.66, "tUncertainty": 0.74}, "he") and "±" not in story_sentence(gain, "A", "he")
+    capsys.readouterr()
+    assert main(["parted", A, B]) == 0
+    out = capsys.readouterr().out
+    assert "about" not in out and "±" not in out and "between 2.92 and 4.4 s  shaft.speed parted" in out
