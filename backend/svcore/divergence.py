@@ -505,13 +505,15 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
 
 
 def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d: np.ndarray,
-                   period: Optional[float]) -> Dict:
+                   period: Optional[float], coarse: Optional[Tuple[np.ndarray, float, float]] = None,
+                   timed: Optional[np.ndarray] = None) -> Dict:
     """`threshold` without the user's k and floor (IV perf: the costly part, the same whatever the sensitivity - kept
     for a question asked again), in a COMPACT form: nothing per sample, so every pair of a large question stays in the
     memory cache (`expand` makes the per-sample form from it and the pair's own grid values). {range, regime, noise,
     res (each run's `resolution`; B's None when it is A's), and for a measured pair window, level (its `level_blocks`),
     local and spread (per window)}. A run whose samples are those of the other (a bystander of a simulation pair) is
-    read once."""
+    read once. On two grids: `coarse`, A - B at the samples of the run with fewer (`at_coarse`); `timed`, A - B as the
+    slow run's samples tell it (`at_slow`) - the level a measured pair's level rule compares."""
     twin = len(ya) == len(yb) and np.array_equal(ya, yb)
     na = _noise(ya)
     nb = na if twin else _noise(yb)
@@ -542,11 +544,20 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
     f = m[m > 0]
     typ = float(_median(f)) if len(f) else 0.0
     ra, rb = (float(_res_at(r, np.array([typ]))[0]) for r in (resa, resb))
+
+    def clean_d(w_: float, e_: np.ndarray, ga: float = 1.0, gb: float = 1.0) -> bool:
+        return (w_ <= max(NOISE_FREE_RES * float(np.hypot(ga * ra, gb * rb)), max(NOISE_FREE_REL, NOISE_FREE_EPS * max(resa[2], resb[2])) * max(rng, typ))
+                and reversals(e_, ga * ra + gb * rb) <= NOISE_FREE_REVERSALS)
+    # On two grids, A - B is also read where the run with fewer samples has them (`coarse`; the other, finely
+    # sampled, interpolated closely there): a noise-free signal recorded at 25 and at 5 Hz is noise-free there, though
+    # the slow run alone - a curve its few samples cannot follow - reads as noisy by its differences
+    wc = _noise(coarse[0]) if coarse is not None else np.inf
     # A - B as a run of its own: noise-free when its noise is its two runs' rounding (each run's, combined) and it seldom
     # turns back beyond what that rounding moves it by - compared sample by sample, as a simulation pair
-    if twin or (wd <= max(NOISE_FREE_RES * float(np.hypot(ra, rb)), max(NOISE_FREE_REL, NOISE_FREE_EPS * max(resa[2], resb[2])) * max(rng, typ))
-                and reversals(e, ra + rb) <= NOISE_FREE_REVERSALS):
+    if twin or clean_d(wd, e):
         out.update(regime="noiseFree", noise=wd)
+    elif coarse is not None and clean_d(wc, *coarse):
+        out.update(regime="noiseFree", noise=wc)
     else:
         n = len(d)
         w0 = int(min(max(9, n // LEVEL_WINDOWS), max(9, n // 4)))
@@ -558,7 +569,10 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
         x = e - (level if e is d else running_median(e, w))
         sc = window_scatters(x, w)
         usual = max(measured_noise(x, sc, w), wd)
-        out.update(regime="measured", noise=usual, level=lb, window=w, local=local_noise(x, sc, w, usual),
+        # the level rule, on two rates, reads A - B where the slow run has samples (one rule for every rule on two
+        # grids: a curve a slow run's samples cannot follow leaves its interpolation in d, a slow wave the median keeps)
+        out.update(regime="measured", noise=usual, level=lb if timed is None else level_blocks(timed, w), window=w,
+                   local=local_noise(x, sc, w, usual),
                    spread=spread(d, va, vb, w, tau, level))
     return out
 
@@ -784,17 +798,23 @@ def _between(u: np.ndarray, t: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, n
     j = np.clip(np.searchsorted(t, u, "left"), 0, len(t) - 1)
     own = t[j] == u
     prev = y[np.maximum(j - 1, 0)]
-    # a curve bends away from the straight line between two samples by up to an eighth of its second difference
-    # there (at a peak it passes both): a quarter of the run's curvature at the two samples, the smaller of the two (a
-    # step's second difference is no curvature: on its other side the curve is straight)
-    dd = np.abs(np.diff(y, 2)) if len(y) > 2 else np.zeros(len(y))
+    # how far the curve may leave the straight line between two samples, from its second differences there (dd0, dd1,
+    # at the two samples). Bent the same way at both: a corner anywhere between them (slopes s1 -> s2 at a moment that
+    # splits the step h into p and h - p) leaves the line by dd0 dd1 / (dd0 + dd1) <= min(dd0, dd1) - and a smooth bend
+    # (dd constant) by dd / 8: the smaller of the two bounds both (a commanded profile's corner between a slow run's
+    # samples, its peak beyond both). Bent opposite ways (a step - between its samples already anything from one to
+    # the other - or an inflection): a quarter of the smaller, as before
+    dd = np.diff(y, 2) if len(y) > 2 else np.zeros(len(y))
     bend = np.r_[dd[:1], dd, dd[-1:]] if len(y) > 2 else np.zeros(len(y))
-    pad = 0.25 * np.fmin(bend[np.maximum(j - 1, 0)], bend[j])
+    b0, b1 = bend[np.maximum(j - 1, 0)], bend[j]
+    small = np.fmin(np.abs(b0), np.abs(b1))
+    pad = np.where(b0 * b1 > 0, small, 0.25 * small)
     lo = np.where(own, y[j], np.fmin(prev, y[j]) - pad)
     hi = np.where(own, y[j], np.fmax(prev, y[j]) + pad)
     return lo, hi
 
 
+COARSE_RATIO = 2.0     # one run's step this many times the other's: the slow one is known only at its own samples
 GAP_STEPS = 10         # a hole in a run's samples: longer than this many of its usual (median) steps ...
 GAP_TAIL = 2.0         # ... and than twice its 99th-percentile step (sampling that is irregular by nature - bursts of
                        # bytes, events, values logged on change - has long steps often: those are its usual, no hole)
@@ -818,6 +838,43 @@ def gaps(t: np.ndarray) -> np.ndarray:
     return np.c_[t[i], t[i + 1]]
 
 
+def _cubic(t: np.ndarray, y: np.ndarray, x: np.ndarray) -> Tuple[np.ndarray, float]:
+    """y at the times x by the cubic through its four nearest samples (Lagrange; any spacing): a smooth curve's error
+    falls as the step^4 - closely enough that a noise-free signal reads noise-free against another run's samples. (The
+    values, the RMS gain of the weights on the samples' own rounding: sqrt(mean sum w^2) - irregular spacing raises it.)"""
+    j = np.clip(np.searchsorted(t, x, "right") - 2, 0, max(0, len(t) - 4))
+    nodes = [t[np.minimum(j + q, len(t) - 1)] for q in range(4)]
+    out, w2 = np.zeros(len(x)), np.zeros(len(x))
+    for q in range(4):
+        w = np.ones(len(x))
+        for r in range(4):
+            if r != q:
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    w *= (x - nodes[r]) / (nodes[q] - nodes[r])
+        out += w * y[np.minimum(j + q, len(t) - 1)]
+        w2 += w * w
+    return out, float(np.sqrt(np.mean(w2))) if len(x) else 1.0
+
+
+def at_coarse(ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, period: Optional[float],
+              holes: np.ndarray) -> Optional[Tuple[np.ndarray, float, float]]:
+    """A - B at the samples of the run with fewer of them (B on a tie), the other by `_cubic` there (an angle unwrapped;
+    not in a hole of either run, nor beyond the other's ends): what the noise-free test reads on two grids, with how
+    much of A's and of B's rounding it carries (1 for the run read at its own samples, `_cubic`'s gain for the other).
+    None when either has fewer than 4 samples."""
+    if len(ta) < 4 or len(tb) < 4:
+        return None
+    if period:
+        ya, yb = _unwrap(ya, period), _unwrap(yb, period)
+    (tf, yf), (tc, yc), sign = ((ta, ya), (tb, yb), 1.0) if len(tb) <= len(ta) else ((tb, yb), (ta, ya), -1.0)
+    m = (tc >= tf[0]) & (tc <= tf[-1])
+    for a0, a1 in holes:
+        m &= ~((tc > a0) & (tc < a1))
+    yi, g = _cubic(tf, yf, tc[m])
+    dc = sign * (yi - yc[m])
+    return (_wrap(dc, period) if period else dc), (g if sign > 0 else 1.0), (1.0 if sign > 0 else g)
+
+
 def _no_data(u: np.ndarray, d: np.ndarray, holes: np.ndarray) -> np.ndarray:
     """`d` with NaN at the grid times strictly inside a hole of either run (`gaps`) - as a stretch of NaN in the data,
     no data for any rule, the noise or the heat map."""
@@ -827,6 +884,31 @@ def _no_data(u: np.ndarray, d: np.ndarray, holes: np.ndarray) -> np.ndarray:
     for a0, a1 in holes:
         out[np.searchsorted(u, a0, "right"):np.searchsorted(u, a1, "left")] = np.nan
     return out
+
+
+def _slow(ta: np.ndarray, tb: np.ndarray) -> Optional[Tuple[str, float]]:
+    """Which run is sampled COARSE_RATIO x more slowly than the other ("A" / "B"), with the fast one's step; None."""
+    sa, sb = (float(_median(np.diff(t))) if len(t) > 1 else 0.0 for t in (ta, tb))
+    if sb >= COARSE_RATIO * sa > 0:
+        return "B", sa
+    if sa >= COARSE_RATIO * sb > 0:
+        return "A", sb
+    return None
+
+
+def at_slow(u: np.ndarray, ta: np.ndarray, tb: np.ndarray, d: np.ndarray) -> np.ndarray:
+    """A - B read at the slow run's own samples (`_slow`; the fast run, known closely, against them) and drawn straight
+    between them - what a measured pair's level follows on two rates (the slow run's line between its samples is no
+    curve: a wave it cannot follow would stay in the level, a slow wave the median keeps). `d` itself on one rate."""
+    slow = _slow(ta, tb)
+    if slow is None:
+        return d
+    ts = tb if slow[0] == "B" else ta
+    j = np.clip(np.searchsorted(ts, u, "left"), 0, len(ts) - 1)
+    own = np.flatnonzero((ts[j] == u) & np.isfinite(d))
+    if len(own) < 2:
+        return d
+    return np.where(np.isfinite(d), np.interp(u, u[own], d[own]), np.nan)
 
 
 def timed_difference(u: np.ndarray, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, va: np.ndarray,
@@ -845,7 +927,35 @@ def timed_difference(u: np.ndarray, ta: np.ndarray, ya: np.ndarray, tb: np.ndarr
     shift = (va - vb) - d                                      # an angle: the turns d was wrapped by
     blo, bhi = blo + shift, bhi + shift
     gap = np.where(alo > bhi, alo - bhi, np.where(ahi < blo, ahi - blo, 0.0))
-    return np.where(np.isfinite(d), gap, np.nan)
+    gap = np.where(np.isfinite(d), gap, np.nan)
+    # One run sampled COARSE_RATIO x more slowly than the other: between two of its samples the faster run shows what
+    # the slow one cannot (a peak, a corner, a saw-tooth of a 25 Hz command recorded at 5 Hz) - the slow run's line
+    # between its samples, even widened by its bend, is no bound there. The difference is read at the slow run's own
+    # samples, against what the fast run allows within one of ITS steps of them (two recorders' moments are not lined
+    # up closer than the faster one's step - as a start: no shift below one sample can be told), and between two of
+    # them it is what both say (the smaller, when they agree in sign, else none). A real difference still shows at the
+    # slow run's samples, to within one of its steps.
+    slow = _slow(ta, tb)
+    if slow is None:
+        return gap
+    (ts, ys, sgn), (tf, yf, hf) = ((tb, yb2, -1.0), (ta, ya2, slow[1])) if slow[0] == "B" else ((ta, ya2, 1.0), (tb, yb2, slow[1]))
+    j = np.clip(np.searchsorted(ts, u, "left"), 0, len(ts) - 1)
+    own = np.flatnonzero(ts[j] == u)
+    if not len(own):
+        return gap
+    x = u[own]
+    lo_hi = [_between(x + dx, tf, yf) for dx in (-hf, 0.0, hf)]
+    flo = np.fmin.reduce([q[0] for q in lo_hi]) + (shift[own] if sgn > 0 else 0.0)
+    fhi = np.fmax.reduce([q[1] for q in lo_hi]) + (shift[own] if sgn > 0 else 0.0)
+    v = ys[j[own]] + (0.0 if sgn > 0 else shift[own])           # the slow run's own value (B carries the turns)
+    # A - B: the slow run's value against the fast run's range (sgn: which of them is A)
+    g = np.where(v > fhi, v - fhi, np.where(v < flo, v - flo, 0.0)) * sgn
+    g = np.where(np.isfinite(d[own]), g, np.nan)
+    i = np.arange(len(u))
+    k0 = np.maximum(np.searchsorted(own, i, "right") - 1, 0)    # the slow run's samples at or around each grid time
+    k1 = np.minimum(np.searchsorted(own, i, "left"), len(own) - 1)
+    g0, g1 = g[k0], g[k1]
+    return np.where(g0 * g1 > 0, np.sign(g0) * np.fmin(np.abs(g0), np.abs(g1)), np.where(np.isnan(g0 * g1), np.nan, 0.0))
 
 
 def part_one(a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Optional[float] = None,
@@ -892,14 +1002,18 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
     hole = np.r_[holes["A"], holes["B"]]
     d = _no_data(u, d, hole)
     inA, inB = (ta >= lo) & (ta <= hi), (tb >= lo) & (tb <= hi)
-    base = threshold_base(ya[inA], yb[inB], va, vb, d, period)
+    two = not (len(ta) == len(tb) and np.array_equal(ta, tb))
+    dt_ = timed_difference(u, ta, ya, tb, yb, va, vb, d, period) if two else d
+    base = threshold_base(ya[inA], yb[inB], va, vb, d, period,
+                          at_coarse(ta[inA], ya[inA], tb[inB], yb[inB], period, hole) if two else None,
+                          at_slow(u, ta, tb, d) if two else None)
     dts = [float(_median(np.diff(x))) for x in (ta, tb)]
     rate = 1.0 / max(dts) if max(dts) > 0 else 0.0                 # the coarser of the two
     step = float(_median(np.diff(u))) if len(u) > 1 else 0.0
     return {"lo": lo, "hi": hi, "period": period, "base": base, "rate": rate, "step": step, "twin": twin, "kinds": (ka, kb),
             "holes": hole, **({"gaps": [{"run": run, "t0": float(a0), "t1": float(a1)} for run, h in holes.items()
                                         for a0, a1 in h]} if len(hole) else {}),
-            "_lined": (period, u, va, vb, d)}
+            "_lined": (period, u, va, vb, d, dt_)}
 
 
 def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, name: str, k: float,
@@ -908,13 +1022,13 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
     the ratio (|A - B| / threshold: 1 where a rule fires) and where each rule fires (level, spike, spread). The pair is
     lined up again here (`difference`: the same numbers `prepare` read) unless `prepare` has just done it."""
     if "_lined" in p:
-        period, u, va, vb, d = p["_lined"]
+        period, u, va, vb, d, dt_ = p["_lined"]
     else:
         period, u, va, vb, d = difference(ta, ya, tb, yb, p["lo"], p["hi"], name)
         d = _no_data(u, d, p["holes"])
-    # sample by sample (noise-free) and the spike rule: only what the timing of the two grids does not explain; the
-    # level, the noise and the scatter read A - B itself (a median and scatters are not fooled by one interval)
-    dt_ = timed_difference(u, ta, ya, tb, yb, va, vb, d, period)
+        # every rule reads only what the timing of the two grids does not explain (the level: from `prepare`); the
+        # noise and the scatter read A - B itself
+        dt_ = timed_difference(u, ta, ya, tb, yb, va, vb, d, period)
     th = threshold_at(expand(p["base"], va, vb, period), k, floor)
     thr_u = th["thr"]
     with np.errstate(all="ignore"):

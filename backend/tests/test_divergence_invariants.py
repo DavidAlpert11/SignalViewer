@@ -440,12 +440,6 @@ def test_values_that_differ_completely_are_never_the_same():
     assert res["ranked"] or res["same"][0]["threshold"] < np.ptp(a)
 
 
-@pytest.mark.xfail(strict=True, reason="A step recorded at 100 Hz and at 5 Hz, lined up exactly, parts at the step "
-                   "(19.81 s): a noise-free signal sampled coarsely reads as 'measured' (its curvature is read as noise) "
-                   "and the level rule compares plain interpolation - the 'anywhere between two samples' allowance "
-                   "(300ee2a) covers only the sample-by-sample and spike rules. The same on the examples: copter_flight.bin "
-                   "(25 Hz) against folder_of_flights/X8-A_2026-09-02.bin (the same commands, 5 Hz) - RATE.RDes, "
-                   "ATT.DesPitch, CTUN.CRt 'parted'.")
 def test_one_signal_recorded_at_two_rates_does_not_part():
     t5 = np.round(np.arange(0, 60, 0.2), 9)
 

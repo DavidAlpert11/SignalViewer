@@ -718,3 +718,54 @@ def test_what_is_a_gap_is_read_from_the_runs_own_sampling():
     burst = np.concatenate([k * 0.01 + np.arange(10) * 8.7e-5 for k in range(3000)])
     assert not len(dv.gaps(burst))
     assert dv.gaps(t[(t < 30) | (t > 35)]).tolist() == [[pytest.approx(29.99), pytest.approx(35.01)]]
+
+
+def _two_rates(fine, slow, b_extra=lambda t: 0.0, noise=0.0, seed=0):
+    rng = np.random.default_rng(seed)
+    ta, tb = np.round(np.arange(0, 60, fine), 9), np.round(np.arange(0, 60, slow), 9)
+
+    def f(t):
+        return np.round(np.sin(2 * t) + 0.3 * np.sin(0.7 * t), 6)
+    a = f(ta) + rng.normal(0, noise, len(ta)) if noise else f(ta)
+    b = (f(tb) + rng.normal(0, noise, len(tb)) if noise else f(tb)) + b_extra(tb)
+    return dv.divergence([("x", (ta, a), (tb, b))], 0, 60, cols=10)
+
+
+def test_one_signal_at_two_rates_is_the_same_by_every_rule_and_a_real_change_still_parts():
+    """W5: the two-grids rule holds for every rule. A curve a 5 Hz run cannot follow (sin 2t: 15 samples a period) is
+    noise-free when read at the slow run's samples (`at_coarse`), compared there (between two of them the fast run shows
+    what the slow one cannot); a measured pair's level compares the timed difference. A real step or gain change in the
+    slow run parts at its sample."""
+    for fine, slow in ((0.01, 0.2), (0.04, 0.4)):
+        x = _two_rates(fine, slow)["same"][0]
+        assert x["regime"] == "noiseFree"
+        for seed in range(3):
+            assert not _two_rates(fine, slow, noise=0.001, seed=seed)["ranked"], (fine, slow, seed)
+    assert _two_rates(0.01, 0.2, lambda t: 0.5 * (t >= 30))["ranked"][0]["t"] == pytest.approx(30.0)
+    # a gain change shows once it is beyond what one step of the fast run moves the curve (two recorders' moments are
+    # not lined up closer): 5 % of sin 2t against 2 x 0.01 s of its slope
+    assert _two_rates(0.01, 0.2, lambda t: 0.05 * np.sin(2 * t) * (t >= 30))["ranked"][0]["t"] == pytest.approx(30.0, abs=0.3)
+    for seed in range(3):
+        x = _two_rates(0.01, 0.2, lambda t: 0.1 * (t >= 30), noise=0.01, seed=seed)["ranked"][0]
+        assert abs(x["t"] - 30.0) <= max(x["tUncertainty"], 0.2)
+
+
+def test_a_corner_between_a_slow_runs_samples_is_allowed_for():
+    """A commanded profile's corner between two samples of the slower run (slopes change at one moment): the line
+    between its samples misses the corner by dd0 dd1 / (dd0 + dd1) <= the smaller second difference."""
+    t, tt = np.round(np.arange(0, 2, 0.04), 9), np.round(np.arange(0, 2, 0.4), 9)
+    y = np.where(t < 1.06, t, 2.12 - t)                          # a peak at 1.06, between 0.8 and 1.2
+    lo, hi = dv._between(t, tt, np.where(tt < 1.06, tt, 2.12 - tt))
+    assert np.all(y <= hi + 1e-12) and np.all(y >= lo - 1e-12)
+
+
+def test_the_example_flights_at_25_and_5_hz_do_not_part_on_their_identical_commands():
+    """copter_flight.bin (25 Hz) against folder_of_flights/X8-A_2026-09-02.bin (5 Hz): the same commanded profile -
+    RATE.RDes, RATE.PDes, ATT.DesPitch, CTUN.CRt / DCRt, CTUN.ThO were 'parted' though equal at every slow sample."""
+    from signalviewer.investigation import open_files
+    from svcore.investigate_runs import PartedRequest, where_parted
+    ex = os.path.normpath(os.path.join(EX, ".."))
+    st, (ra, rb) = open_files([os.path.join(ex, "copter_flight.bin"), os.path.join(ex, "folder_of_flights", "X8-A_2026-09-02.bin")])
+    names = ["RATE.RDes [deg/s]", "RATE.PDes [deg/s]", "ATT.DesPitch [deg]", "CTUN.CRt [m/s]", "CTUN.DCRt [m/s]", "CTUN.ThO"]
+    res = where_parted(st._source(), PartedRequest(runsA=[ra._id], runsB=[rb._id], signals=names))
+    assert not res["ranked"] and sorted(x["name"] for x in res["same"]) == sorted(names)
