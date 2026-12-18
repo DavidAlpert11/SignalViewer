@@ -451,10 +451,8 @@ def test_the_same_signal_sampled_at_other_moments_does_not_part_from_the_start()
     assert not res["ranked"]
 
 
-@pytest.mark.xfail(strict=True, reason="The cascade counts signals, so a signal copied under another name (real logs: "
-                   "BAT.Volt / BAT.VoltR, CTUN.CRt / CTUN.DCRt) counts twice: param_change with tank.level copied tells "
-                   "'3 of 5 signals not yet apart part within ...: the cascade', which the original does not.")
 def test_a_copied_signal_does_not_make_a_cascade():
+    """The cascade counts distinct facts: a signal recorded twice under two names (real logs: BAT.Volt / VoltR) is one."""
     A, B, _ = pair("param_change")
     got = summary(ask({**A, "zz.copy": A["tank.level [m]"]}, {**B, "zz.copy": B["tank.level [m]"]}))
     assert "cascade" not in got["kinds"]

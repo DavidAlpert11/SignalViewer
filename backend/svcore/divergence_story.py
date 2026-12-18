@@ -468,6 +468,23 @@ def _cascade(ranked: List[Dict], compared: int, before: int, r0: float, r1: floa
     return None
 
 
+def copies(by: Dict[str, Tuple[Series, Series]]) -> Set[str]:
+    """The names whose two runs' samples are exactly those of an earlier name (a signal recorded twice: BAT.Volt /
+    VoltR) - one fact, counted once. Linear: a key of a few samples each, the whole arrays compared only within a key."""
+    seen: Dict[tuple, List[str]] = {}
+    out: Set[str] = set()
+    for name, ((ta, ya), (tb, yb)) in by.items():
+        key = tuple((len(y), y[:: max(1, len(y) // 8)][:9].tobytes()) for y in (ta, ya, tb, yb))
+        for o in seen.get(key, []):
+            (oa, oya), (ob, oyb) = by[o]
+            if all(np.array_equal(p, q, equal_nan=True) for p, q in ((ta, oa), (ya, oya), (tb, ob), (yb, oyb))):
+                out.add(name)
+                break
+        else:
+            seen.setdefault(key, []).append(name)
+    return out
+
+
 # ------------------------------------------------------------------ the account
 def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1: float, *, reference: str = "A",
           persist: int = 3, labels: Optional[Dict[str, Tuple[Dict, Dict]]] = None, states: Optional[Set[str]] = None,
@@ -530,9 +547,12 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
         events.append({"t": ends[early], "kind": "ends", "signals": [], "run": early, "by": ends[late] - ends[early],
                        "end": ends[early], "otherEnd": ends[late]})
     events += _relations(by, res, ref, r0, r1, k=k, floor=floor, persist=persist, levels=states, few=few)
-    compared = sum(len(res[k]) for k in ("ranked", "same", "already"))
+    # the cascade counts distinct facts: a signal recorded twice under two names (the same values in both runs) is one
+    dup = copies(by)
+    compared = sum(1 for k in ("ranked", "same", "already") for x in res[k] if x["name"] not in dup)
     shared = [by[x["name"]][1] for x in res["same"] if x["name"] in by]
-    cas = _cascade(ranked, compared, len(res["already"]), r0, r1, shared)
+    cas = _cascade([x for x in ranked if x["name"] not in dup], compared,
+                   sum(1 for x in res["already"] if x["name"] not in dup), r0, r1, shared)
     for x in ranked:
         if cas and x["t"] > cas["t"]:
             x["afterCascade"] = True
