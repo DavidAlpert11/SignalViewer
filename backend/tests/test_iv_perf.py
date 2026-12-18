@@ -202,3 +202,40 @@ def test_the_story_looks_at_each_signals_levels_once(monkeypatch):
     monkeypatch.setattr(ds.np, "unique", real_unique)
     assert out["story"] and 0 < asked[0] <= 20
     assert sorted_all[0] == 0                                  # every signal of _pair is continuous
+
+
+def test_where_parted_given_up_stops_within_a_few_pairs(monkeypatch):
+    """IV perf: Where they parted asked through the route's way (heavy, abandon=True) stops reading pairs within a few
+    once its asker left - not at the end of all of them."""
+    import asyncio
+    import time
+
+    import pytest
+    from fastapi import HTTPException
+
+    from app import common
+    from svcore import divergence as dv
+    from svcore import investigate_runs as ir
+    st = Store()
+    a, b = _pair(st, 60, n=400)
+    left = [0.0]
+
+    async def gone():
+        return left[0] > 0 and time.monotonic() > left[0]
+    monkeypatch.setattr(common, "asker_gone", gone)
+    monkeypatch.setattr(common, "ABANDON_POLL", 0.02)
+    read = [0]
+    real = dv.prepare
+
+    def slow(*x, **kw):
+        read[0] += 1
+        time.sleep(0.05)                     # 60 pairs: 3 s if never stopped
+        return real(*x, **kw)
+    monkeypatch.setattr(dv, "prepare", slow)
+
+    async def ask():
+        left[0] = time.monotonic() + 0.3
+        return await common.heavy(ir.where_parted, st._source(), ir.PartedRequest(runsA=[a], runsB=[b]), abandon=True)
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(ask())
+    assert e.value.status_code == 499 and read[0] < 30
