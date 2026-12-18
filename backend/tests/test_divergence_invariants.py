@@ -670,12 +670,9 @@ def test_noise_that_comes_and_goes_alike_in_both_runs_does_not_part():
     assert not ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
 
 
-@pytest.mark.xfail(strict=True, reason="T3-W4: a signal that toggles at a steady period in either run is left out as a "
-                   "'heartbeat' even when the runs differ: a relay toggling every 1 s in A that stops at 30 s in B, or "
-                   "toggles at 0.55 Hz against 0.5 Hz, or between 0 and 2 against 0 and 1, or a command repeating 0 / 10 / "
-                   "20 against 0 / 10 / 25 -> 'Nothing parted', 'Left out: relay (heartbeat)' (the first-pass code too).")
 @pytest.mark.parametrize("how", ["stops", "period", "levels"])
 def test_a_periodic_signal_that_differs_is_compared(how):
+    """T3-W4: a relay that stops, toggles at another period or between other levels is compared, not left out."""
     def sq(f, amp=1.0):
         return amp * (np.sin(2 * np.pi * f * T) >= 0).astype(float)
     b = {"stops": np.where(T >= 30, 0.0, sq(0.5)), "period": sq(0.55), "levels": sq(0.5, 2.0)}[how]

@@ -44,7 +44,7 @@ import numpy as np
 
 from svcore.compare import _grid, _on, _union, _unwrap, _wrap, angle_period
 from svcore.decimate import minmax_decimate
-from svcore.firstchange import lag, uninformative
+from svcore.firstchange import lag, time_itself, uninformative
 
 Series = Tuple[np.ndarray, np.ndarray]
 CHAIN_MAX = 10          # the earliest ranked signals whose differences are lined up against each other (a lag each pair)
@@ -1295,9 +1295,11 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
         same = abs(va0 - vb0) <= 1e-9 * max(1.0, abs(va0), abs(vb0))
         return {"done": {**out, "status": "skip", "skip": "constant" if same else "constantDiffers", "a": va0, "b": vb0},
                 "kinds": (ka, kb)}
-    for kind in ("counter", "heartbeat"):
-        if kind in (ka, kb):
-            return {"done": {**out, "status": "skip", "skip": kind}, "kinds": (ka, kb)}
+    # T3-W4: between two runs every signal both have is compared - a heartbeat that stops, a relay at another period,
+    # a repeating command with other levels, a counter of events are differences; only a clock or a count of samples
+    # in both runs (time itself, which the lining up accounts for) is left out
+    if ka == kb == "counter" and time_itself(ta, ya, lo, hi) and time_itself(tb, yb, lo, hi):
+        return {"done": {**out, "status": "skip", "skip": "counter"}, "kinds": (ka, kb)}
     sc = _scale_of(ya, yb)
     if sc != 1.0:                    # values of 1e300 (or 1e-300): worked on scaled by a power of two - exact - so no
         ya, yb = ya * sc, yb * sc    # square overflows; every number said is given back in the runs' own units
