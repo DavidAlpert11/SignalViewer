@@ -184,7 +184,8 @@ def estimate(pairs: Sequence[Tuple[str, Series, Series]], lo: float, hi: float) 
     """The shift between two runs from these pairs (name, A on B's clock, B; the caller orders them - the parted
     first - and caps them at VOTERS): {later, uncertainty, signals (the shifted group's), groups (every group: later,
     uncertainty, signals, shifted), abstained {reason: n}, drift} - or None when no group of MIN_SUPPORT signals is
-    shifted and the clocks do not drift."""
+    shifted and the clocks do not drift. A group of fewer than MIN_SUPPORT that is not shifted is left out (abstained
+    "alone")."""
     votes: List[Dict] = []
     abstained: Dict[str, int] = {}
     for name, a, b in pairs[:VOTERS]:
@@ -193,7 +194,15 @@ def estimate(pairs: Sequence[Tuple[str, Series, Series]], lo: float, hi: float) 
             votes.append(v)
         else:
             abstained[v["abstain"]] = abstained.get(v["abstain"], 0) + 1
-    groups = _groups(votes)
+    # a group of one signal NOT shifted is that signal's own timing, as one shifted signal is (MIN_SUPPORT both ways): a
+    # common input recorded alike in both runs must not stand as "the others are not shifted" - lined up by the shift
+    # it would part where it never did, and weaken a shift that explains every parting
+    groups = []
+    for g in _groups(votes):
+        if g["shifted"] or len(g["signals"]) >= MIN_SUPPORT:
+            groups.append(g)
+        else:
+            abstained["alone"] = abstained.get("alone", 0) + len(g["signals"])
     shifted = sorted((g for g in groups if g["shifted"] and len(g["signals"]) >= MIN_SUPPORT),
                      key=lambda g: (-len(g["signals"]), abs(g["later"])))
     # the clock rate: read on the shifted group's signals, else on every signal that voted

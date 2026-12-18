@@ -463,10 +463,6 @@ def test_a_copied_signal_does_not_make_a_cascade():
     assert "cascade" not in got["kinds"]
 
 
-@pytest.mark.xfail(strict=True, reason="IV10: a signal the same in both runs (a common input) is judged again lined up "
-                   "by the shift found, parts there, and turns 'explains: all' into 'some' with that signal as the "
-                   "first still parting - though it never parted. Reproduction: the generator's seed 3 (B = A 0.4 s "
-                   "late) with sin(t/3) added identically to both runs.")
 def test_an_identical_bystander_does_not_weaken_a_shift_that_explains_everything():
     A, B, _ = pair("seed3")
     t = next(iter(A.values()))[0]

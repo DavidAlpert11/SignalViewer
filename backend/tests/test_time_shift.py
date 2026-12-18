@@ -399,3 +399,15 @@ def test_fidelity_lines_up_by_itself_and_never_shows_the_note():
     for lang, said, never in (("en", "aligned by -104.4 s on ATT.DesRoll", "looks like"), ("he", "מיושר ב-\u2066-104.4\u2069 ש'", "נראה כמו")):
         md, _ = expand_all(st, "⟦0⟧\n", [{"kind": "part", "part": "fidelity", "arg": "", "opts": [], "runs": [a, b]}], lang)
         assert said in md and never not in md and "(time alignment)" not in md, lang
+
+
+
+def test_one_signal_alone_not_shifted_does_not_stand_against_the_shift():
+    """M4: a common input recorded alike in both runs (one signal, not shifted) is that signal's own timing, as one
+    shifted signal is: no group of its own (abstained 'alone') - it turned 'explains: all' into 'some'. Two or more not
+    shifted stay a group (a delayed part of the chain: test_a_group_later_two_of_five...)."""
+    a, b = _chain(), _chain(0.37)
+    t = a["cmd"][0]
+    a["common"] = b["common"] = (t, np.sin(t / 3))
+    s = _parted(a, b)["timeShift"]
+    assert s["explains"] == "all" and "groups" not in s
