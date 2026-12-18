@@ -17,15 +17,18 @@ export function fmtSec(t: number, lang: Lang, sig = 4): string {
   return t.toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: Math.floor(sig / 2), useGrouping: false });
 }
 
-/** U2: numbers said together (a value and the range it left, a jump's two ends) - more digits until two different
- *  numbers never read the same ("35.64 .. 35.64"); the report's `nums`. `f` formats one with `d` digits. */
+/** U2: numbers said together (a value and the range it left, a jump's two ends) - each with `sig` digits, and those
+ *  that read like a different one with more, until two different numbers never read the same ("35.64 .. 35.64"); the
+ *  report's `nums`. `f` formats one with `d` digits. */
 export function apart(vs: number[], f: (v: number, d: number) => string, sig = 4): string[] {
-  let out = vs.map((v) => f(v, sig));
-  for (let d = sig + 1; d <= 17; d++) {
-    if (vs.every((a, i) => vs.every((b, j) => j >= i || a === b || out[i] !== out[j]))) return out;
-    out = vs.map((v) => f(v, d));
+  const ks = vs.map(() => sig);
+  for (;;) {
+    const out = vs.map((v, i) => f(v, ks[i]));
+    const clash = new Set<number>();
+    vs.forEach((a, i) => vs.forEach((b, j) => { if (j < i && a !== b && out[i] === out[j]) { clash.add(i); clash.add(j); } }));
+    if (!clash.size || Math.max(...ks) >= 17) return out;
+    clash.forEach((i) => { ks[i] += 1; });
   }
-  return out;
 }
 
 /** a number with `d` significant digits - fmtNum's form, with the digits kept where it writes an exponent */

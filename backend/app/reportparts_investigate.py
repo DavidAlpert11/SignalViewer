@@ -305,17 +305,22 @@ def moments(ts: Sequence[float], sig: int = 4) -> List[str]:
 
 
 def nums(vs: Sequence[float], sig: int = 4) -> List[str]:
-    """Numbers said together (a value and the range it left, a jump's two ends): `sig` significant digits, more until
-    two different numbers never read the same (U2: "35.64 .. 35.64", "34.87 -> 34.87"). The screen's rule too."""
+    """Numbers said together (a value and the range it left, a jump's two ends): `sig` significant digits each, more
+    for those that read like a different one, until two different numbers never read the same (U2: "35.64 .. 35.64",
+    "34.87 -> 34.87"). The screen's rule too."""
     return _apart(vs, lambda v, k: _g(v, ".%dg" % k), sig)
 
 
 def _apart(vs: Sequence[float], f, sig: int) -> List[str]:
-    for k in range(sig, 18):
-        out = [f(v, k) for v in vs]
-        if all(out[a] != out[b] for a in range(len(vs)) for b in range(a) if float(vs[a]) != float(vs[b])):
+    """Each number with `sig` digits; only those that read like a different one get more (both of the pair)."""
+    ks = [sig] * len(vs)
+    while True:
+        out = [f(v, k) for v, k in zip(vs, ks)]
+        clash = {i for a in range(len(vs)) for b in range(a) if out[a] == out[b] and float(vs[a]) != float(vs[b]) for i in (a, b)}
+        if not clash or max(ks) >= 17:
             return out
-    return out
+        for i in clash:
+            ks[i] += 1
 
 
 Range = Optional[Tuple[float, float]]
