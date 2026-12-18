@@ -519,3 +519,33 @@ def test_times_on_an_epoch_clock_are_told_to_the_second():
     res = ask(A, B)
     text = "\n".join(parted_lines({**res, "a": {"name": "a", "file": "a"}, "b": {"name": "b", "file": "b"}}))
     assert "1.7e+09" not in text and "12.34" in text
+
+
+@pytest.mark.xfail(strict=True, reason="A joined recording (runsA / runsB of several files) is read only in the FIRST "
+                   "file that has each name (`investigate_runs._names`), while the range covers every file: A = run_012 + "
+                   "run_013 (offset 60 s), B = run_012 + run_014 (offset 60 s) - 'nothing parted' over 0 .. 120 s, though "
+                   "013 and 014 differ from their first second. (If a joined recording never holds the same names in two "
+                   "of its files, the request should say so instead.)")
+def test_a_joined_recording_is_compared_in_all_its_files():
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    files = {"a1": {"x": (t, np.sin(t))}, "a2": {"x": (t + 60, np.sin(t + 60))},
+             "b1": {"x": (t, np.sin(t))}, "b2": {"x": (t + 60, np.sin(t + 60) + 0.5 * (t > 10))}}
+
+    def signal(sid):
+        rid, name = sid.split("/", 1)
+        return files[rid][name]
+    src = Source(signal=signal, signals=lambda rid: {n: None for n in files[rid]} if rid in files else None,
+                 span=lambda rid: (float(files[rid]["x"][0][0]), float(files[rid]["x"][0][-1])), runs=list(files))
+    res = where_parted(src, PartedRequest(runsA=["a1", "a2"], runsB=["b1", "b2"]))
+    assert res["range"]["t1"] > 110 and res["ranked"]
+
+
+@pytest.mark.xfail(strict=True, reason="A gap in one run (no samples from 30 to 35 s) is compared as the straight line "
+                   "across it: run_012.csv against itself with those rows removed - 'RPM parted between 30.53 and 31.95 s, "
+                   "largest -212.8 at 32.54 s', inside the gap; nothing says B has no data there.")
+def test_a_gap_in_one_run_is_not_a_parting():
+    rng = np.random.default_rng(4)
+    y = np.cumsum(rng.normal(0, 1, len(T)))                    # a wandering signal, noise-free as written
+    keep = (T < 30) | (T > 35)
+    res = ask({"x": (T, y)}, {"x": (T[keep], y[keep])})
+    assert not res["ranked"]
