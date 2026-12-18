@@ -211,6 +211,15 @@ def _flat(y: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     return starts[keep], ends[keep], y[starts[keep]]
 
 
+def _inner_hold(y: np.ndarray) -> int:
+    """The longest run of equal values (FLAT_RUN or more) at a value that is not the series' own min or max."""
+    if not len(y):
+        return 0
+    s, e, v = _flat(y)
+    lo, hi = float(np.min(y)), float(np.max(y))
+    return max((int(b - a) for a, b, val in zip(s, e, v) if val not in (lo, hi)), default=0)
+
+
 def _limit(name: str, ref: Series, oth: Series, r0: float, r1: float, run: str, x: Dict) -> Optional[Dict]:
     tr, yr = ref
     to, yo = oth
@@ -220,8 +229,13 @@ def _limit(name: str, ref: Series, oth: Series, r0: float, r1: float, run: str, 
     tt, yy = to[m], yo[m]
     s, e, v = _flat(yy)
     lo, hi = float(yy.min()), float(yy.max())
+    # holding a value is this signal's ordinary behaviour when it holds values that are not its extremes for as long,
+    # in either run (a nose held while hovering, a sample-and-hold value): resting on its lowest then is no limit - a
+    # limit holds longer than the signal ever holds a value between its extremes
+    mr = _in(tr, r0, r1) & np.isfinite(yr)
+    usual = max(_inner_hold(yy), _inner_hold(yr[mr]))
     for a, b, val in zip(s, e, v):
-        if val not in (lo, hi):
+        if val not in (lo, hi) or b - a <= usual:
             continue
         t0, t1 = float(tt[a]), float(tt[b - 1])
         # it TRAVELLED there after the runs parted (a run that only stays where both were - its extreme by chance - is
@@ -704,7 +718,11 @@ def _jump(name: str, ref: Series, oth: Series, r0: float, r1: float, run: str, x
     """A discontinuity in one run only: a sample-to-sample change in the other run more than JUMP_REF times the
     largest the reference makes anywhere in the range and JUMP_OWN times the 99th percentile of the other run's own
     changes, and more than the signal's own threshold. A step both runs share is in the reference's largest change,
-    so it is never a jump; a level signal's switch is a `state`. An angle's change is taken the short way round."""
+    so it is never a jump; a level signal's switch is a `state`. An angle's change is taken the short way round.
+    A sample-and-hold value (a slow value repeated on a faster grid: the times between its changes are, as a rule,
+    longer than its sample period) changes at its own updates: each is compared with the largest change the reference
+    makes over the same time (from the run's previous update to this one) - never with one fast sample's change (an
+    ordinary update is no jump)."""
     from svcore.compare import angle_period
     period = angle_period(name, [ref[1], oth[1]])
     _, dr = _steps(ref[0], ref[1], r0, r1, period)
@@ -717,11 +735,32 @@ def _jump(name: str, ref: Series, oth: Series, r0: float, r1: float, run: str, x
     hit = np.flatnonzero(big > lim)
     if not len(hit):
         return None
-    i = int(hit[0])
     m = _in(oth[0], r0, r1) & np.isfinite(oth[1])
-    yy = oth[1][m]
-    return {"t": float(to[i]), "kind": "jump", "signals": [name], "run": run, "size": float(do[i]),
-            "from": float(yy[i]), "to": float(yy[i + 1]), "refMaxStep": float(np.max(np.abs(dr)))}
+    yy, tt = oth[1][m], oth[0][m]
+    moved = np.flatnonzero(do != 0)                     # the run's updates (the steps that change it), by index
+    held = len(moved) > 2 and float(np.median(np.diff(to[moved]))) > 1.5 * float(np.median(np.diff(tt)))
+    if held:
+        mr = _in(ref[0], r0, r1) & np.isfinite(ref[1])
+        tr, yr = ref[0][mr], ref[1][mr]
+    for i in (int(h) for h in hit[:JUMP_HELD_LOOKS]):
+        if held:
+            k = int(np.searchsorted(moved, i)) - 1
+            since = float(to[i] - (to[moved[k]] if k >= 0 else tt[0]))
+            ahead = tr + since
+            w = ahead <= tr[-1]
+            if w.any():
+                dd = np.interp(ahead[w], tr, yr) - yr[w]
+                if period:
+                    dd = (dd + period / 2) % period - period / 2
+                if big[i] <= JUMP_REF * float(np.max(np.abs(dd))):
+                    continue
+        return {"t": float(to[i]), "kind": "jump", "signals": [name], "run": run, "size": float(do[i]),
+                "from": float(yy[i]), "to": float(yy[i + 1]), "refMaxStep": float(np.max(np.abs(dr)))}
+    return None
+
+
+JUMP_HELD_LOOKS = 64    # a jump: at most this many candidate changes looked at (a sample-and-hold one's each read the
+                        # reference once more - the cost stays linear)
 
 
 # ------------------------------------------------------------------ what a level signal switches by

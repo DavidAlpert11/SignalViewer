@@ -423,6 +423,29 @@ def test_a_jump_in_one_run_only_and_never_a_step_both_share():
     assert not _kinds(_parted(both, {**both, "s": (T, both["s"][1] + 0.2 * (T >= 25))}), "jump")
 
 
+def test_a_held_value_is_neither_a_jump_nor_a_limit():
+    """M6: a value sampled at 1 Hz and held on a 100 Hz grid (sample and hold) against the smooth one: its ordinary
+    update is compared with the reference's change over the same second - no jump - and resting on its highest for
+    one update is what it does at every value - no limit. A real jump of the held one (a step of 1.5 at one update) is
+    still told."""
+    s = np.sin(T / 2)
+    held = np.sin(np.floor(T) / 2)
+    r = _parted({**_base(), "u": (T, s)}, {**_base(), "u": (T, held)})
+    assert r["ranked"] and not _kinds(r, "jump") and not _kinds(r, "limit")
+    r = _parted({**_base(), "u": (T, s)}, {**_base(), "u": (T, held + 1.5 * (T >= 20))})
+    j = _kinds(r, "jump")
+    assert j and j[0]["t"] == pytest.approx(20.0) and j[0]["run"] == "B"
+
+
+def test_a_limit_holds_longer_than_the_signal_holds_any_other_value():
+    """M6: holding a value is this signal's ordinary behaviour when it holds others as long (the nose held while
+    hovering): on its lowest for as long as elsewhere is no limit; a clip held longer than any other hold is."""
+    s = np.sin(T / 2)
+    hover = np.where((T >= 12) & (T < 15), -1.0, np.where((T >= 5) & (T < 8), np.sin(2.5), np.clip(s, -0.999, 1)))
+    r = _parted({**_base(), "u": (T, s)}, {**_base(), "u": (T, hover)})
+    assert not _kinds(r, "limit")
+
+
 def test_a_scheduled_value_says_what_it_switches_on_only_when_sure():
     v_a, v_b = 20 + 0.5 * T + np.sin(T / 5), 20 + 0.7 * T + np.sin(T / 5)     # the scheduling signal, faster in B
 
