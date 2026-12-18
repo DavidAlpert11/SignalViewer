@@ -7,6 +7,7 @@ HDF5 is a container with no fixed layout, so this takes what most test and simul
 Time: each group's own time dataset (time / t / timestamp... - the names .mat uses too) applies to
 the signals of that group with the same length; otherwise the file's main time; signals with no
 time of their length are left out and listed. A file with no time at all uses the sample number."""
+import json
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -26,7 +27,28 @@ def _is_time_name(name: str) -> bool:
     return name.split("/")[-1].split(".")[-1].lower() in TIME_NAMES
 
 
-def _collect(f) -> Tuple[Dict[str, Dict[str, np.ndarray]], int]:
+def _own(path: str, attrs: Any) -> Tuple[str, Optional[Dict[int, str]]]:
+    """W9: a dataset's exact name and a state's texts, as Signal Viewer's export writes them beside it (svcore/subset.py:
+    the attributes "signalviewer_name" - a name with "/", which HDF5 cannot hold - and "signalviewer_labels")."""
+    if attrs is None:
+        return path, None
+    try:
+        name = attrs.get("signalviewer_name")
+        raw = attrs.get("signalviewer_labels")
+    except (OSError, RuntimeError, KeyError, TypeError):
+        return path, None
+    name = name.decode() if isinstance(name, bytes) else name
+    if isinstance(name, str) and name and "/" not in path:       # only at the top, where the export writes
+        path = name
+    try:
+        got = json.loads(raw.decode() if isinstance(raw, bytes) else raw) if raw is not None else None
+        texts = {int(k): str(v) for k, v in got.items()} if isinstance(got, dict) and got else None
+    except (ValueError, TypeError, AttributeError):
+        texts = None
+    return path, texts
+
+
+def _collect(f, labels: Dict[str, Dict[int, str]]) -> Tuple[Dict[str, Dict[str, np.ndarray]], int]:
     """({group path: {signal path: 1-D float array}}, damaged objects); table fields count as their
     table's group. Walked object by object (not h5py's visititems, which stops at the first damaged
     object and raises RuntimeError): a damaged object is skipped and counted, the rest is read."""
@@ -34,7 +56,10 @@ def _collect(f) -> Tuple[Dict[str, Dict[str, np.ndarray]], int]:
     groups: Dict[str, Dict[str, np.ndarray]] = {}
     damaged = [0]
 
-    def add(group: str, name: str, a: np.ndarray):
+    def add(group: str, name: str, a: np.ndarray, attrs: Any = None):
+        name, texts = _own(name, attrs)
+        if texts:
+            labels[name] = texts
         if a.ndim == 1 and len(a) >= 2 and np.issubdtype(a.dtype, np.number):
             groups.setdefault(group, {})[name] = a.astype(np.float64, copy=False)
         elif a.dtype == np.bool_ and a.ndim == 1 and len(a) >= 2:
@@ -53,7 +78,7 @@ def _collect(f) -> Tuple[Dict[str, Dict[str, np.ndarray]], int]:
                     if col.ndim == 1:
                         add(name, f"{name}.{fld}", np.asarray(col))
             elif node.ndim == 1:
-                add(group, name, np.asarray(node[()]))
+                add(group, name, np.asarray(node[()]), node.attrs)
             elif node.ndim == 2 and node.shape[1] <= MAX_COLS and node.shape[0] >= 2:
                 data = np.asarray(node[()])
                 for k in range(data.shape[1]):
@@ -110,9 +135,10 @@ def load_hdf5(path: str, display_name: str) -> Tuple[Optional[Run], Dict[str, An
         import h5py
     except ImportError:
         raise Hdf5Error(missing("Reading HDF5 (.h5)", "hdf5")) from None
+    labels: Dict[str, Dict[int, str]] = {}
     try:
         with h5py.File(path, "r") as f:
-            groups, damaged = _collect(f)
+            groups, damaged = _collect(f, labels)
     except (OSError, RuntimeError, ValueError):
         raise Hdf5Error("This is not an HDF5 file, or it is damaged.") from None
     report: Dict[str, Any] = {}
@@ -140,7 +166,7 @@ def load_hdf5(path: str, display_name: str) -> Tuple[Optional[Run], Dict[str, An
             else:
                 left_out.append(f"{name} ({len(y)} values, no time of that length)")
                 continue
-            sigs[name] = Signal(name=name, data=y, time=t)
+            sigs[name] = Signal(name=name, data=y, time=t, labels=labels.get(name))
     if no_time:
         report["noTime"] = True
     if left_out:

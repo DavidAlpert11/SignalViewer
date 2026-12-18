@@ -606,6 +606,9 @@ def cmd_export(a) -> int:
                             antialias=not a.no_antialias, from_zero=a.from_zero, alignment=a.alignment)
     subset.write(a.out, sub, {"source": rec.path}, sidecar=a.rate is not None or bool(a.where))
     print(f"{a.out}: {len(sub.t)} rows, {len(sub.cols)} signals")
+    if sub.info.get("statesAsCodes"):                 # W9: said, not lost silently
+        print("note: written as numbers, without their texts (a code has no text, and a CSV column is texts or "
+              "numbers): " + ", ".join(sub.info["statesAsCodes"]) + " - .parquet, .mat and .h5 keep both.")
     return 0
 
 

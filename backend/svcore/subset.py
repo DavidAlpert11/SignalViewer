@@ -6,9 +6,15 @@ Resampling to a rate: values linearly, states (modes, gears, texts) held - the v
 between two states - and, when the rate goes down, a zero-phase low-pass first (anti-alias, cut-off 0.4 x
 the new rate) so a 400 Hz vibration does not come back as a slow wave at 10 Hz.
 
+An angle that wraps (a heading in degrees: svcore/compare.py `angle_period`) is resampled the short way round, so
+350 -> 10 never passes through 180, and keeps its range (0..360 or ±180).
+
 Formats: .csv, .parquet (pyarrow), .mat (scipy) and .h5 (h5py) - the app's own readers' dependencies; every
-file opens again in the app with the same names and values. Beside it, `<file>.export.json` says what was
-taken (source, signals, time, rate)."""
+file opens again in the app with the same names, values and state texts (W9): a name a format cannot hold (a
+MATLAB variable is letters, digits and _; an HDF5 name cannot hold "/") is written in a form it can and the exact
+name beside it, which the app's reader reverses; a state's texts go into the file (CSV: the texts themselves; the
+others: the codes with their texts beside). Beside it, `<file>.export.json` says what was taken (source, signals,
+time, rate)."""
 import json
 import os
 import re
@@ -18,6 +24,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore.analysis import align_to, hold_to
+from svcore.compare import _unwrap, _wrap, angle_period
 from svcore.atomic import atomic_path
 from svcore.extras import missing
 
@@ -36,6 +43,7 @@ class Column:
     y: np.ndarray
     state: bool = False        # held when resampled, never filtered
     unit: str = ""
+    labels: Optional[Dict[int, str]] = None     # a state's texts by code
 
 
 @dataclass
@@ -45,6 +53,7 @@ class Subset:
     units: Dict[str, str] = field(default_factory=dict)
     segment: Optional[np.ndarray] = None       # the stretch each row belongs to (only-where-a-condition-holds)
     info: dict = field(default_factory=dict)   # what the sidecar says
+    labels: Dict[str, Dict[int, str]] = field(default_factory=dict)   # a state's texts, by column
 
 
 def _f64(a) -> np.ndarray:
@@ -119,6 +128,7 @@ def build(cols: Sequence[Column], timing: str = "first", rate: Optional[float] =
 
     out: Dict[str, np.ndarray] = {}
     units: Dict[str, str] = {}
+    labels: Dict[str, Dict[int, str]] = {}
     taken: set = set()
     for c in cols:
         name, k = c.name, 2
@@ -131,16 +141,43 @@ def build(cols: Sequence[Column], timing: str = "first", rate: Optional[float] =
         elif timing != "rate" and c is base:
             out[name] = ys[np.searchsorted(ts, t)] if len(t) else np.zeros(0)   # its own samples, unchanged
         else:
+            period = angle_period(_header(c.name, c.unit), [ys])
+            if period:                                 # the short way round: unwrapped, then back into its range
+                ys = _unwrap(ys, period)
             if timing == "rate" and antialias:
                 ys = _lowpass(ts, ys, float(rate or 0))
-            out[name] = align_to(t, ts, ys, alignment)
+            y = align_to(t, ts, ys, alignment)
+            if period:
+                lo0 = float(np.nanmin(c.y)) if np.isfinite(c.y).any() else 0.0
+                y = np.mod(y, period) if lo0 >= 0 else _wrap(y, period)
+            out[name] = y
         if c.unit:
             units[name] = c.unit
+        if c.labels:
+            labels[name] = {int(k): str(v) for k, v in c.labels.items()}
     shown_t = t - t[0] if from_zero and len(t) else t
     info = {"timing": timing, **({"rate": rate, "antialias": bool(antialias)} if timing == "rate" else {}),
             "from": lo, "to": hi, **({"stretches": [list(s) for s in spans], "margin": margin} if ranges is not None else {}),
             "timeFromZero": bool(from_zero), "rows": int(len(t))}
-    return Subset(shown_t, out, units, segment, info)
+    return Subset(shown_t, out, units, segment, info, labels)
+
+
+LABELS = "signalviewer_labels"     # a state's texts beside its codes (Parquet field metadata, HDF5 attribute): {code: text}
+H5_NAME = "signalviewer_name"      # an HDF5 dataset's exact name when it holds what HDF5 cannot ("/")
+MAT_NAMES = "signalviewer_export"  # a .mat's exact names and state texts: {"names": {variable: name}, "labels": {...}}
+
+
+def _all_named(y: np.ndarray, lab: Dict[int, str]) -> bool:
+    codes = np.unique(y[np.isfinite(y)])
+    return bool(lab) and all(float(c).is_integer() and int(c) in lab for c in codes)
+
+
+def _texts(y: np.ndarray, lab: Dict[int, str]) -> List[str]:
+    """A state column as its texts (empty where there is no value), quoted where a text holds a comma or a quote."""
+    def cell(x: str) -> str:
+        return '"' + x.replace('"', '""') + '"' if ("," in x or '"' in x) else x
+    shown = {c: cell(x) for c, x in lab.items()}
+    return [shown[int(v)] if np.isfinite(v) else "" for v in y]
 
 
 def _header(name: str, unit: str) -> str:
@@ -173,10 +210,19 @@ def write(path: str, sub: Subset, meta: Optional[dict] = None, sidecar: bool = T
     with atomic_path(path) as tmp:
         if ext == ".csv":
             header = ["Time"] + [_header(n, sub.units.get(n, "")) for n in names] + list(extra)
+            texts = {n: lab for n, lab in sub.labels.items() if _all_named(sub.cols[n], lab)}
+            sub.info.pop("statesAsCodes", None)
+            if set(sub.labels) - set(texts):          # a code without a text: a CSV column is texts or numbers
+                sub.info["statesAsCodes"] = sorted(set(sub.labels) - set(texts))
             with open(tmp, "w", encoding="utf-8-sig", newline="") as f:
                 f.write(",".join(header) + "\n")
-                np.savetxt(f, np.column_stack([sub.t, *sub.cols.values(), *extra.values()]) if len(sub.t)
-                           else np.zeros((0, len(header))), delimiter=",", fmt="%.10g")
+                if texts:
+                    cols = [np.char.mod("%.10g", v) if n not in texts else _texts(v, texts[n])
+                            for n, v in [("Time", sub.t), *sub.cols.items(), *extra.items()]]
+                    f.writelines(",".join(row) + "\n" for row in zip(*cols))
+                else:
+                    np.savetxt(f, np.column_stack([sub.t, *sub.cols.values(), *extra.values()]) if len(sub.t)
+                               else np.zeros((0, len(header))), delimiter=",", fmt="%.10g")
         elif ext == ".parquet":
             try:
                 import pyarrow as pa
@@ -184,15 +230,22 @@ def write(path: str, sub: Subset, meta: Optional[dict] = None, sidecar: bool = T
             except ImportError:
                 raise SubsetError(missing("Writing Parquet", "parquet")) from None
             fields = [pa.field("Time", pa.float64())] + [
-                pa.field(n, pa.float64(), metadata={"unit": sub.units[n]} if n in sub.units else None) for n in names
+                pa.field(n, pa.float64(), metadata={**({"unit": sub.units[n]} if n in sub.units else {}),
+                                                    **({LABELS: json.dumps(sub.labels[n])} if n in sub.labels else {})}
+                         or None) for n in names
             ] + [pa.field(n, pa.float64()) for n in extra]
             table = pa.Table.from_arrays([pa.array(sub.t)] + [pa.array(v) for v in sub.cols.values()]
                                          + [pa.array(v) for v in extra.values()], schema=pa.schema(fields))
             pq.write_table(table, tmp)
         elif ext == ".mat":
             from scipy.io import savemat
-            taken = {"Time", "Segment"}
-            data = {"Time": sub.t, **{mat_name(n, taken): v for n, v in sub.cols.items()}, **extra}
+            taken = {"Time", "Segment", MAT_NAMES}
+            var = {n: mat_name(n, taken) for n in names}
+            data: Dict[str, object] = {"Time": sub.t, **{var[n]: v for n, v in sub.cols.items()}, **extra}
+            kept = {"names": {v: n for n, v in var.items() if v != n},
+                    "labels": {var[n]: lab for n, lab in sub.labels.items()}}
+            if kept["names"] or kept["labels"]:       # the exact names and the texts, which mat_loader reads back
+                data[MAT_NAMES] = json.dumps(kept, ensure_ascii=False)
             with open(tmp, "wb") as f:
                 savemat(f, data, do_compression=True)
         else:
@@ -202,10 +255,19 @@ def write(path: str, sub: Subset, meta: Optional[dict] = None, sidecar: bool = T
                 raise SubsetError(missing("Writing HDF5 (.h5)", "hdf5")) from None
             with h5py.File(tmp, "w") as f:
                 f.create_dataset("Time", data=sub.t)
+                made = {"Time"}
                 for n, v in [*sub.cols.items(), *extra.items()]:
-                    d = f.create_dataset(n.replace("/", "_"), data=v, compression="gzip")
+                    key, k = n.replace("/", "_"), 2                 # "/" would make a group: the exact name beside it
+                    while key in made:
+                        key, k = f"{n.replace('/', '_')}_{k}", k + 1
+                    made.add(key)
+                    d = f.create_dataset(key, data=v, compression="gzip")
+                    if key != n:
+                        d.attrs[H5_NAME] = n
                     if n in sub.units:
                         d.attrs["unit"] = sub.units[n]
+                    if n in sub.labels:
+                        d.attrs[LABELS] = json.dumps(sub.labels[n], ensure_ascii=False)
     if sidecar:
         side = {**(meta or {}), **sub.info, "signals": [{"name": n, **({"unit": sub.units[n]} if n in sub.units else {})} for n in names]}
         with open(os.path.splitext(path)[0] + ".export.json", "w", encoding="utf-8") as f:
@@ -221,9 +283,11 @@ def from_store(store, signals: Sequence[dict], where: str = "", margin: float = 
     for s in signals:
         t, y = store.signal(s["id"])
         t = _f64(t) + float(s.get("tOffset") or 0)
-        y = _f64(y) * float(s.get("scale", 1) or 1) + float(s.get("offset", 0) or 0)
+        scale, offset = float(s.get("scale", 1) or 1), float(s.get("offset", 0) or 0)
+        y = _f64(y) * scale + offset
+        same = scale == 1 and offset == 0                 # a state's texts name its codes as recorded
         cols.append(Column(str(s.get("label") or s["id"].split("/", 1)[-1]), t, y, bool(store.is_state(s["id"])),
-                           str(s.get("unit") or "")))
+                           str(s.get("unit") or ""), (store.labels(s["id"]) or None) if same else None))
     ranges = None
     if where.strip() and signals:
         rid = signals[0]["id"].split("/", 1)[0]

@@ -10,6 +10,7 @@ MAT files have no fixed layout, so the loader:
 Vectors of other lengths are reported as skipped (shown in the load report).
 """
 
+import json
 import os
 import re
 from typing import Dict, List, Optional, Tuple
@@ -298,7 +299,9 @@ def load_mat(path: str, display_name: str, time_variable: Optional[str] = None) 
             a = a[order]
         run.signals[name] = Signal(name=name, data=a)
     opaque = consts.pop(OPAQUE, None)
+    consts.pop(EXPORTED, None)
     _simulink_names(run, consts)
+    _exported_names(run, path)
     run.file_params = consts
     run.import_settings = {"format": "mat", "time_column": tname}
     run.time_source = tname
@@ -311,6 +314,37 @@ def load_mat(path: str, display_name: str, time_variable: Optional[str] = None) 
     if isinstance(opaque, list) and opaque:
         run.load_report = {**(getattr(run, "load_report", None) or {}), "matObjects": [str(x) for x in opaque]}
     return run, skipped
+
+
+EXPORTED = "signalviewer_export"     # svcore/subset.py MAT_NAMES: what Signal Viewer's export keeps beside the values
+
+
+def _exported_names(run: Run, path: str) -> None:
+    """W9: a file Signal Viewer exported - each variable back under its exact name ("Speed_km_h" -> "Speed [km/h]",
+    which a MATLAB variable cannot hold) with its state texts."""
+    if _is_hdf5(path):
+        return
+    try:
+        from scipy.io import loadmat
+        raw = loadmat(path, variable_names=[EXPORTED]).get(EXPORTED)
+        kept = json.loads("".join(str(x) for x in np.asarray(raw).reshape(-1)))     # a char array: one text
+    except Exception:                       # not one of ours, or damaged: the names as they are
+        return
+    if not isinstance(kept, dict):
+        return
+    names, labels = kept.get("names") or {}, kept.get("labels") or {}
+    out: Dict[str, Signal] = {}
+    for var, sig in run.signals.items():
+        new = names.get(var, var) if isinstance(names.get(var, var), str) else var
+        lab = labels.get(var)
+        if isinstance(lab, dict) and lab:
+            sig.labels = {int(k): str(v) for k, v in lab.items()}
+        if new in out or (new != var and new in run.signals and new not in names):
+            new = var
+        sig.name = new
+        out[new] = sig
+    run.signals.clear()
+    run.signals.update(out)
 
 
 _SIM_VALUES = re.compile(r"^(?P<var>.+?)\.signals(?P<idx>\(\d+\))?(?:\.values|\.values\[(?P<k>\d+)\])$")

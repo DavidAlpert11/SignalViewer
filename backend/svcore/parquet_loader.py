@@ -46,6 +46,16 @@ def _to_seconds(col) -> Optional[np.ndarray]:
     return None
 
 
+def _texts_of(fld) -> Optional[Dict[int, str]]:
+    """W9: a state's texts written beside its codes (svcore/subset.py: the field's metadata "signalviewer_labels")."""
+    raw = (fld.metadata or {}).get(b"signalviewer_labels")
+    try:
+        got = json.loads(raw) if raw else None
+        return {int(k): str(v) for k, v in got.items()} if isinstance(got, dict) and got else None
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
 def load_parquet(path: str, display_name: str, time_column: Optional[str] = None) -> Tuple[Optional[Run], Dict[str, Any]]:
     try:
         import pyarrow as pa
@@ -99,6 +109,7 @@ def load_parquet(path: str, display_name: str, time_column: Optional[str] = None
             typ = col.type
         if pa.types.is_boolean(typ) or pa.types.is_integer(typ) or pa.types.is_floating(typ) or pa.types.is_decimal(typ):
             y = col.cast(pa.float64()).to_numpy(zero_copy_only=False)
+            labels = _texts_of(table.schema.field(n))
         elif pa.types.is_string(typ) or pa.types.is_large_string(typ):
             vals = col.to_pylist()
             uniq = sorted({v for v in vals if v is not None})

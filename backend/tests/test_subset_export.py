@@ -110,3 +110,61 @@ def test_mat_names_valid_and_unique():
     names = [mat_name(n, taken) for n in ("ATT.Roll [deg]", "ATT Roll deg", "1st", "", "x" * 80)]
     assert names[:4] == ["ATT_Roll_deg", "ATT_Roll_deg_2", "s_1st", "signal"]
     assert len(names[4]) <= 60 and len(set(names)) == 5
+
+
+def test_an_angle_is_resampled_the_short_way_round():
+    """W9: a heading through north (350 -> 10 deg) at 2.5 Hz put on 25 Hz never passes through 180, and keeps 0..360."""
+    t = np.arange(0, 10, 0.4)
+    hdg = np.mod(340 + 5 * t, 360.0)
+    s = build([Column("GPS.GCrs [deg]", t, hdg), Column("ctrl.out", t, t)], timing="rate", rate=25)
+    y = s.cols["GPS.GCrs [deg]"]
+    assert y.min() >= 0 and y.max() < 360
+    assert np.abs((np.diff(y) + 180) % 360 - 180).max() < 1          # no step through the wrap
+    signed = build([Column("ATT.Yaw [deg]", t, hdg - 180)], timing="rate", rate=25).cols["ATT.Yaw [deg]"]
+    assert signed.min() >= -180 and signed.max() <= 180
+
+
+@pytest.mark.parametrize("ext", [".csv", ".parquet", ".mat", ".h5"])
+def test_a_recording_exported_and_read_again_is_the_same(tmp_path, ext):
+    """W9: export, read back, compare with the original by Where they parted - nothing parts; the same names (units
+    in them: "[km/h]" is not "[km_h]"), the same state texts. As recorded and on a time base."""
+    import contextlib
+    from app.store import Store
+    from svcore.investigate_runs import PartedRequest, where_parted
+    from signalviewer.cli import main
+    src = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "run_012.csv")
+    for rate in ([], ["--rate", "50"]):
+        out = str(tmp_path / f"copy{len(rate)}{ext}")
+        assert main(["export", src, "--out", out, *rate]) == 0
+        st = Store()
+        with contextlib.redirect_stdout(sys.stderr):
+            a, b = st.open_file(src).id, st.open_file(out).id
+        sa, sb = st._source().signals(a), st._source().signals(b)
+        assert set(sa) == set(sb), (sorted(sa), sorted(sb))
+        assert sb["DriveMode"] and set(sb["DriveMode"].values()) == set(sa["DriveMode"].values())
+        res = where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b]))
+        assert not res["ranked"] and not res["onlyA"] and not res["onlyB"] and not res.get("pairedAs")
+
+
+def test_a_state_with_a_code_without_text_is_said_in_a_csv(tmp_path, capsys):
+    from svcore.subset import Subset, write
+    t = np.arange(5.0)
+    sub = Subset(t, {"mode": np.array([0, 1, 2, 1, 0.0])}, labels={"mode": {0: "IDLE", 1: "RUN"}})
+    write(str(tmp_path / "m.csv"), sub, sidecar=False)
+    assert sub.info["statesAsCodes"] == ["mode"]
+    write(str(tmp_path / "m.parquet"), sub, sidecar=False)          # the others keep codes and texts
+    back = _reopen(str(tmp_path / "m.parquet"))
+    assert list(back["mode"][1]) == [0, 1, 2, 1, 0]
+    assert store.labels(next(i for i in store.order if store.runs[i].name == "m.parquet") + "/mode") == {0: "IDLE", 1: "RUN"}
+
+
+def test_files_exported_before_still_open(tmp_path):
+    """Backward compatibility: an .h5 / .mat without the kept names opens as it always did."""
+    import h5py
+    from scipy.io import savemat
+    with h5py.File(tmp_path / "old.h5", "w") as f:
+        f.create_dataset("Time", data=np.arange(5.0))
+        f.create_dataset("Speed [m_s]", data=np.arange(5.0) * 2)
+    savemat(str(tmp_path / "old.mat"), {"Time": np.arange(5.0), "Speed_m_s": np.arange(5.0)})
+    assert "Speed [m_s]" in _reopen(str(tmp_path / "old.h5"))
+    assert "Speed_m_s" in _reopen(str(tmp_path / "old.mat"))

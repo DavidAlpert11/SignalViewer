@@ -101,7 +101,7 @@ def test_a_joined_recording_split_by_signal_reads_each_name_where_it_is():
 
 
 # ------------------------------------------------------------------ W2: texts on one side, codes on the other
-@pytest.mark.parametrize("ext", [".parquet", ".csv"])
+@pytest.mark.parametrize("ext", [".parquet", ".mat", ".h5", ".csv"])
 def test_a_file_against_its_own_export_does_not_part(capsys, tmp_path, ext):
     src = os.path.join(EX, "run_012.csv")
     out = str(tmp_path / f"copy{ext}")
