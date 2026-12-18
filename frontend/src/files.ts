@@ -250,7 +250,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     }
     // OR-N4: a file with the same signals as one checked before - what changed, in one line, the comparison a click away
     const fresh = res.opened.filter((o) => o?.id && o.path && !o.report?.segment);
-    if (fresh.length && fresh.length <= 2) for (const o of fresh) void sinceLast(o.id as string, o.name);
+    // two files of one pair opened together: one message for the pair (each named the other "the last file")
+    if (fresh.length && fresh.length <= 2) void (async () => { const told = new Set<string>(); for (const o of fresh) await sinceLast(o.id as string, o.name, o.path as string, told); })();
   } catch (e) {
     useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   } finally {
@@ -260,10 +261,13 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
   return opened;
 }
 
-async function sinceLast(id: string, name: string) {
+async function sinceLast(id: string, name: string, path: string, told: Set<string>) {
   const h = await api.runHistory(id).catch(() => null);
   const prev = h?.previous;
   if (!h || !prev || (!h.changes.length && !h.newFindings.length)) return;
+  const pair = [path, prev.path].sort().join("\n");
+  if (told.has(pair)) return;
+  told.add(pair);
   const st = useApp.getState(), lang = st.lang;
   const num = (v: number) => fmtNum(Number(Math.abs(v).toPrecision(3)), lang);
   const what = [

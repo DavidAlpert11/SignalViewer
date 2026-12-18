@@ -180,3 +180,16 @@ def test_the_example_and_its_guided_line(pg):
     pg.click(".demo-guide .demo-next")
     pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 1}", timeout=60000)
     assert S(pg, "s.cursor.on") and abs(S(pg, "s.cursor.t1") - 8.02) < 0.01
+
+
+def test_a_pair_opened_together_is_one_since_last_message(pg):
+    """The sceptical pass: the pump pair opened again together gave two messages, each file "against" the other as
+    "the last file with the same signals" - one message for the pair now."""
+    open_files(pg, "pump_kt050.csv", "pump_kt055.csv")
+    pg.wait_for_function("fetch('/api/runs/' + window.__sv.state().runs[0].id + '/history').then(r => r.ok)")
+    from test_features import clear_everything
+    clear_everything(pg)
+    open_files(pg, "pump_kt050.csv", "pump_kt055.csv", clear=False)
+    pg.locator(".toast", has_text="the last file with the same signals").first.wait_for(timeout=20000)
+    pg.wait_for_timeout(1500)                                               # the second file's answer would be in by now
+    assert S(pg, "s.toasts.filter(t => (t.text || '').includes('the last file with the same signals')).length") == 1
