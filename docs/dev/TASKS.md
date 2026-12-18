@@ -484,6 +484,20 @@ control saturates / runs away, the cascade; on the pump pair the account is shor
 pairs with nothing different have NO event (8 seeds); pytest, the CLI's table and JSON (schema), the screen's e2e, the
 report part.
 
+**IV10 - two runs that differ (also) by a shift in time (owner, 2026-12-18 07:47: "what if the two runs differ only by a time
+shift - should that be examined as part of the changes?").** The manager's probe: B = A delayed by 0.37 s (a command, a
+lag, a second lag). Lined up *from the start* (the default) everything "parts" at the first step (5.01 / 5.02 / 5.03 s) and
+the account tells a switch and a parting; lined up by *the best match of one signal* the shift is found (−0.370 s) and all
+three are *the same*. So the ability exists and the user must know to ask for it. To build: the analysis itself looks, when
+something parted, whether ONE shift in time explains the difference - wholly (the runs are the same, one is later) or
+partly (after the shift fewer signals part and the rest part later) - and says so first: *What differs in the inputs*
+gains "B is A, 0.37 s later: lined up that way nothing parts" (or "… 3 of 28 signals still part") with one action *Line up
+by 0.37 s*; the account has it as its first line; the CLI and the report part say it; never applied silently (the answer
+shown is for the lining up the user sees). General, not from the example: the shift is estimated from several signals
+that agree (their own best matches within a tolerance from their sample periods and uncertainties), tested on the parted
+signals only (bounded cost, the cache used), and reported only when it clearly explains partings; a delay of ONE signal
+or of a part of the chain (a sensor's latency changed) is a different fact: "these signals are the same but later by …".
+
 **Later (not in this round):** signals of two runs matched by different names (a name map); three or more runs of one
 parameter (how strongly a feature follows the parameter) - built only if the round's end leaves room, else listed for
 the owner.
@@ -1332,6 +1346,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-18 IV manager: the owner asked about two runs that differ only by a shift in time; probed (IV10 in Open specs) and started `iv-shift`.
 - 2026-12-18 IV manager: merged the shared-noise fix (`iv-noise`, 1 commit). Checks after the rebase (manager): the six suites 124 passed; the probes in Decisions taken. `nav_fault`: seven measured signals moved by 0.02 - 0.4 s inside their old stated ranges, the ranking's order unchanged (worker). The owner (07:22) asked for an orderly pass over the REPORTS - anything superfluous or needing an update: `iv-reports` started (a survey with evidence, then updates / fixes / provably dead removals; what a saved report may depend on is listed for the owner, never removed). RUNNING: `iv-perf2`, `iv-sceptic`, `iv-reports`.
 - 2026-12-18 IV manager: merged the docs (`iv-docs`, 4 commits: `two-runs.md` en + he, 7 pictures from the app, the guide / reports / command line / agents / features / limitations / llms.txt / README). The manager read the page's opening and *How it decides*, looked at the account's picture. Checks: `mkdocs build --strict`, `test_hebrew_glossary` (manager); `test_agent_skills` + `test_cli_api` + `test_launcher` 59, Vitest `GuideDialog.test.ts` 12 (worker). Two layout findings passed to `iv-sceptic` (the notes checkbox in a case row; the A / B headers of the inputs table). RUNNING: `iv-noise`, `iv-perf2`, `iv-sceptic`.
 - 2026-12-18 07:05 IV manager: the owner: "go on with everything to the end". Four workers started in their own worktrees (each with its own `node_modules`): `iv-noise` (the common-noise threshold in `svcore/divergence.py`), `iv-perf2` (the rest of the performance task: the frontend's per-render passes, opening files, the story at scale, a thread pool tried, the screen's asks, a benchmark section), `iv-sceptic` (a sceptical user's pass over the whole round in the real app, then fixes; the flaky e2e; the uncertain time's form in the report and the CLI), `iv-docs` (the user docs, en + he, pictures from the app). After them: the comprehensive checks (`quick_check` whole, the whole e2e suite, `[ci]`), then the summary to the owner.
