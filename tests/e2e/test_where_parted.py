@@ -87,6 +87,15 @@ def test_span_and_event_ranges(pg):
     _answered(pg)
     assert pg.locator(".pv-row").count() == 0
     assert [x.get_attribute("data-name") for x in pg.locator(".pv-already li").all()] == ORDER
+    # the sceptical pass: never "the runs are the same" over a span where every signal was already apart
+    head = pg.inner_text(".pv-look")
+    assert "same" not in head and "Nothing parted anew between 10 and 30 s - 5 signals were already different" in head
+    # up to a marked moment with none marked yet: no stale count, no heat map to click - say what to do
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: false, dual: false, t1: null, t2: null } })")
+    pg.select_option(".pv-range", "event")
+    pg.wait_for_selector(".pv-why")
+    assert "type it, or place cursor 1" in pg.inner_text(".pv-why") and "heat map" not in pg.inner_text(".pv-section")
+    assert pg.locator(".pv-count").count() == 0
     # up to a marked moment: cursor 1 at 5 s - three had parted by then
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: false, t1: 5, t2: null, active: 1 } })")
     pg.select_option(".pv-range", "event")
@@ -101,6 +110,22 @@ def test_span_and_event_ranges(pg):
     pg.wait_for_function("Math.abs(window.__sv.state().parted.settings.event - 2.5) < 0.1")
     _answered(pg)
     assert _names(pg) == []                                                # nothing had parted by 2.5 s
+
+
+def test_swap_names_each_file_by_one_letter_and_the_inputs_line_up(pg):
+    """The sceptical pass: after Swap the reference select said "B · pump_kt050.csv" beside Run B's "A · pump_kt050.csv"
+    (a role letter beside the recording's tag); the inputs' A / B headers sat centred over end-aligned values."""
+    _open_pair(pg)
+    pg.click(".pv-swap")
+    pg.wait_for_function("window.__sv.state().parted.settings.reference === 'B'")
+    _answered(pg)
+    ref = pg.locator(".pv-ref").evaluate("e => e.options[e.selectedIndex].text")
+    run_b = pg.locator(".pv-b").evaluate("e => e.options[e.selectedIndex].text")
+    assert ref == run_b and "pump_kt050" in ref                            # the same file, the same words
+    assert pg.inner_text(".pv-field:has(.pv-ref) > span") == "The reference run"
+    head = pg.locator(".pv-const th").nth(1).bounding_box()
+    cell = pg.locator(".pv-const tbody td").nth(1).bounding_box()
+    assert abs((head["x"] + head["width"]) - (cell["x"] + cell["width"])) < 2  # a value ends where its header ends
 
 
 def test_sensitivity_changes_the_count(pg):

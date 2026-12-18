@@ -650,6 +650,8 @@
 .pv-header { margin: 0; font-weight: 600; color: var(--ink); }
 .pv-inputs h4, .pv-rank h4 { margin: 0 0 var(--sp-1); }
 .pv-const { font-size: var(--fs-s); }
+/* a value sits under its run's letter: both end-aligned (start in RTL is the right, end the left - as the numbers) */
+.pv-const th:not(:first-child), .pv-const td.num { text-align: end; font-variant-numeric: tabular-nums; }
 .pv-only { margin: var(--sp-1) 0 0; }
 .pv-shift { margin: 0 0 var(--sp-1); }
 .pv-shift .pv-lineup { margin-inline-start: var(--sp-1); vertical-align: baseline; }
@@ -693,7 +695,7 @@
 .cs-body { padding: var(--sp-1) 0 var(--sp-1) 28px; display: flex; flex-direction: column; gap: var(--sp-1); }
 [dir="rtl"] .cs-body { padding: var(--sp-1) 28px var(--sp-1) 0; }
 .cs-body textarea { resize: vertical; width: 100%; font: inherit; font-size: var(--fs-s); }
-.cs-body input { width: 100%; }
+.cs-body input:not([type="checkbox"]) { width: 100%; }
 .cs-notice { margin: var(--sp-1) 0; }
 .cs-notice .cs-diff { margin: var(--sp-1) 0; padding-inline-start: 1.2em; font-size: var(--fs-s); }
 .cs-notice.differs { padding: var(--sp-2); }
@@ -706,7 +708,8 @@
 .cs-mark.differs, .cs-mark.failed { color: var(--warn); font-weight: 600; }
 .cs-mark.same { color: var(--ok); }
 .cs-mark.gone { color: var(--muted); }
-.cs-notes-rep { font-size: var(--fs-xs); display: flex; align-items: center; gap: var(--sp-1); }
+.cs-notes-rep { font-size: var(--fs-xs); display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-1); }
+.cs-notes-rep input { flex: none; margin: 0; }
 .cs-diffbox { padding: var(--sp-2); }
 /* IV9: where to look first, what happened in order */
 .pv-look .pv-look-title { margin: 0 0 var(--sp-1); }

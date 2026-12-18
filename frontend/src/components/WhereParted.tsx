@@ -183,8 +183,9 @@ export default function WhereParted() {
               onChange={(id) => { const x = targets.find((y) => y.id === id); if (x) set({ b: x.runIds }); }} /></label>
           <label className="pv-field" title={t("pvRefHint")}><span>{t("pvReference")}</span>
             <select className="pv-ref" value={ref} onChange={(e) => set({ reference: e.target.value as "A" | "B" })}>
-              <option value="A">{`A · ${A?.label ?? ""}`}</option>
-              <option value="B">{`B · ${B?.label ?? ""}`}</option>
+              {/* named as Run A / Run B name them (the recording's own tag): after Swap one file keeps one letter */}
+              <option value="A">{A ? targetName(A) : "A"}</option>
+              <option value="B">{B ? targetName(B) : "B"}</option>
             </select></label>
         </div>
         <div className="pv-line">
@@ -230,7 +231,7 @@ export default function WhereParted() {
                   onChange={(e) => set({ event: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>
               <button className="btn outline sm pv-event-cursor" disabled={!cursor.on || cursor.t1 === null}
                 onClick={() => { if (cursor.t1 !== null) set({ event: cursor.t1 }); }}>{t("pvEventCursor")}</button>
-              <span className="hint">{t("pvEventHint")}</span>
+              <span className="hint">{t(res && !why ? "pvEventHint" : "pvEventHintNoMap")}</span>
             </span>
           )}
           <label className="pv-field"><span>{t("pvScope")}</span>
@@ -244,7 +245,7 @@ export default function WhereParted() {
           <label className="pv-field pv-floor-l"><span>{t("pvFloor")}</span>
             <input className="pv-floor" type="number" min={0} max={100} step="any" dir="ltr" placeholder={t("pvFloorOff")} value={floorText}
               onChange={(e) => setFloorText(e.target.value)} /><span>{t("pvFloorUnit")}</span></label>
-          {res && <span className="pv-count" data-n={n}>{t(n === 0 ? "pvCountNone" : n === 1 ? "pvCountOne" : "pvCount", { n })}</span>}
+          {res && !why && <span className="pv-count" data-n={n}>{t(n === 0 ? "pvCountNone" : n === 1 ? "pvCountOne" : "pvCount", { n })}</span>}
         </div>
       </div>
 
@@ -296,11 +297,14 @@ export default function WhereParted() {
  *  sentence; nothing parted: the runs are the same. */
 function LookFirst({ t, lang, res, order, ref_, action }: { t: T; lang: Lang; res: DivergenceResult; order: PartedSignal[]; ref_: "A" | "B";
   action: ReactNode }) {
-  const lines = new Story(t, lang, ref_).lookFirst(res.lookFirst, res.range.t0, res.range.t1);
+  const lines = new Story(t, lang, ref_).lookFirst(res.lookFirst, res.range.t0, res.range.t1, res.story ?? []);
   const same = !order.length && !(res.story?.length);
+  const already = res.already?.length ?? 0;
+  const range = { from: fmtNum(res.range.t0, lang, 6), to: fmtNum(res.range.t1, lang, 6) };
   return (
     <div className={`card wc-verdict pv-look${order.length ? " warn" : ""}`} data-same={same ? "1" : "0"}>
-      {same ? <p className="card-title wc-sum pv-sum">{t("stSame", { from: fmtNum(res.range.t0, lang, 6), to: fmtNum(res.range.t1, lang, 6) })}</p>
+      {/* nothing parted in a span where signals were already apart: never "the runs are the same" */}
+      {same ? <p className="card-title wc-sum pv-sum">{already ? t(already === 1 ? "stNoneNewOne" : "stNoneNew", { ...range, n: already }) : t("stSame", range)}</p>
         : lines.length ? <>
           <p className="eyebrow pv-look-title">{t("stLookTitle")}</p>
           {lines.map((x, i) => <p key={i} className="card-title wc-sum pv-sum pv-look-line">{x}{i === 0 && action ? <>{" "}{action}</> : null}</p>)}

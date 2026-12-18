@@ -89,12 +89,17 @@ export class Story {
       case "state": {
         const val = (r: string) => (r === "A" ? (e.textA as string) || this.n(e.a) : (e.textB as string) || this.n(e.b));
         const say = (v: string) => (/^\u2066/.test(v) ? v : `\u2068${v}\u2069`);
-        let text = this.tr(sig.length === 1 ? "stStateOne" : "stStateMany", { names: this.names(sig, 3), v: say(val(run)), run, oth, w: say(val(oth)) });
+        // a number with few levels steps (each run to its own value, or one run only); a named state switches
+        const step = stepped(ev), one = sig.length === 1;
+        const p = { names: this.names(sig, 3), v: say(val(run)), run, oth, w: say(val(oth)), was: this.n(e.was) };
+        let text = this.tr(step === "both" ? (one ? "stStepBoth" : "stStepBothMany") : step === "one" ? (one ? "stStepOne" : "stStepOneMany")
+          : one ? "stStateOne" : "stStateMany", p);
         if (e.first) text += this.tr("stFirstParting");
         if (typeof e.otherSwitch === "number") {
           const lag = Number(e.lag);
-          text += this.tr(lag > 0 ? "stOtherLater" : "stOtherEarlier", { oth, t: this.n(e.otherSwitch), lag: this.n(Math.abs(lag), 3) });
-        } else text += this.tr("stOtherNot", { oth });
+          text += this.tr(step ? (lag > 0 ? "stStepOtherLater" : "stStepOtherEarlier") : lag > 0 ? "stOtherLater" : "stOtherEarlier",
+            { oth, t: this.n(e.otherSwitch), lag: this.n(Math.abs(lag), 3) });
+        } else if (step !== "both") text += this.tr(step ? "stStepOtherNot" : "stOtherNot", { oth });
         if (typeof e.back === "number") text += this.tr("stSameAgain", { t: this.n(e.back) });
         const sch = e.scheduledBy as { name: string; levels: { at: number }[] } | undefined;
         if (sch?.levels?.length) {
@@ -166,11 +171,18 @@ export class Story {
   }
 
   /** *Where to look first*: the first parting; the first thing the other run did that the reference never did. */
-  lookFirst(lf: { parted?: PartedEvent | null; event?: PartedEvent | null; shift?: PartedEvent } | undefined, from = -Infinity, to = Infinity): string[] {
+  lookFirst(lf: { parted?: PartedEvent | null; event?: PartedEvent | null; shift?: PartedEvent } | undefined, from = -Infinity, to = Infinity,
+    story: PartedEvent[] = []): string[] {
     if (lf?.shift) return [this.shift(lf.shift as E)];     // IV10: one shift in time explains every parting - that first
     const out: string[] = [];
     const p = lf?.parted;
-    if (p) out.push(this.tr(p.kind === "state" ? "stLookSwitched" : "stLookParted", { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
+    if (p) {
+      // the account's own line says whether it switched (a named state) or parted (a number that stepped)
+      const full = story.find((e) => e.kind === p.kind && e.t === p.t && e.signals?.join("|") === p.signals?.join("|")) ?? p;
+      const sw = p.kind === "state" && !stepped(full), many = (p.signals?.length ?? 0) > 1;
+      out.push(this.tr(sw ? (many ? "stLookSwitchedMany" : "stLookSwitched") : many ? "stLookPartedMany" : "stLookParted",
+        { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
+    }
     const e = lf?.event;
     if (e) {
       const known = ["outside", "relation", "jump", "limit", "state", "runaway", "nodata", "ends", "singular", "cascade", "parted"];
@@ -193,6 +205,17 @@ export function shiftNumber(later: number, unc: number): string {
   if (u < 0.5 * 10 ** -places) return shown;
   const ud = Math.max(0, -Math.floor(Math.log10(u)));
   return `${v.toFixed(ud)} ± ${u.toFixed(ud)}`;
+}
+
+/** A state line of a NUMBER (no names for its values) said as a step - the same rule as the report's
+ *  (app/reportparts_investigate.py `stepped`): "both" - both runs stepped at the parting, each to its own value (just
+ *  before it they held one value, `was`); "one" - only the run that switched; null - a named state, or too little known. */
+export function stepped(ev: PartedEvent): "both" | "one" | null {
+  const e = ev as E;
+  if (e.kind !== "state" || e.textA || e.textB || typeof e.was !== "number") return null;
+  const mine = e.run === "A" ? e.a : e.b, theirs = e.run === "A" ? e.b : e.a;
+  if (typeof mine !== "number" || typeof theirs !== "number") return null;
+  return theirs !== e.was ? "both" : "one";
 }
 
 /** The signals a line puts on the plots: a relation's pairs (both signals of each), else its signals; the folded

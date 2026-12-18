@@ -115,3 +115,34 @@ describe("every kind as a sentence", () => {
     expect(lineSignals(EV[12])).toEqual([]);
   });
 });
+
+describe("a number with few levels steps; a named state switches (the report's and the CLI's rule)", () => {
+  const torque: PartedEvent = { t: 3, kind: "state", signals: ["motor.torque [N*m]"], run: "B", a: 1, b: 1.1, was: 0, textA: null, textB: null,
+    otherSwitch: null, lag: null, back: null, first: true };
+  const gain: PartedEvent = { t: 19.18, kind: "state", signals: ["ctrl.kq"], run: "B", a: 6, b: 4.5, was: 6, textA: null, textB: null,
+    otherSwitch: 21.72, lag: 2.54, back: null };
+  const flag: PartedEvent = { t: 33.28, kind: "state", signals: ["ctrl.limited"], run: "B", a: 0, b: 1, was: 0, textA: null, textB: null,
+    otherSwitch: null, lag: null, back: null };
+  const named: PartedEvent = { t: 14.34, kind: "state", signals: ["nav.status"], run: "B", a: 0, b: 1, was: 0, textA: "OK", textB: "DEGRADED",
+    otherSwitch: null, lag: null, back: null, first: true };
+  const st = new Story(fill(en as Record<string, string>), "en", "A");
+  it("both runs stepped at once: each to its own value, no 'does not take this value'", () => {
+    expect(plain(st.line(torque))).toBe("motor.torque steps to 1.1 in B, where A steps to 1 - the first parting");
+  });
+  it("one run stepped: from what, and when the other makes the same step", () => {
+    expect(plain(st.line(gain))).toBe("ctrl.kq steps from 6 to 4.5 in B, where A stays at 6 (A steps to it at 21.72 s, 2.54 s later)");
+    expect(plain(st.line(flag))).toBe("ctrl.limited steps from 0 to 1 in B, where A stays at 0 (A does not reach it then)");
+  });
+  it("a named state still switches", () => {
+    expect(plain(st.line(named))).toBe("nav.status is DEGRADED in B from here, where A has OK - the first parting (A does not take this value then)");
+  });
+  it("where to look first: a stepped number parted, a named state switched; plural in Hebrew", () => {
+    const lf = (p: PartedEvent) => plain(st.lookFirst({ parted: { t: p.t, kind: "state", signals: p.signals, run: "B" } }, 0, 40, [p])[0]);
+    expect(lf(torque)).toBe("motor.torque parted first (3 s)");
+    expect(lf(named)).toBe("nav.status switched first (14.34 s)");
+    const sh = new Story(fill(he as Record<string, string>), "he", "A");
+    const two = plain(sh.lookFirst({ parted: { t: 8.02, kind: "parted", signals: ["a", "b"] } })[0]);
+    expect(two).toContain("נפרדו ראשונים");
+    for (const e of [torque, gain, flag]) expect(sh.line(e)).not.toMatch(/\{\w+\}/);
+  });
+});

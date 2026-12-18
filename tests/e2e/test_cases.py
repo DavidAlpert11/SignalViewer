@@ -66,6 +66,10 @@ def test_a_case_is_made_once_kept_with_its_notes_and_opens_in_the_next_session(p
     assert S(pg, "s.journal.filter(j => j.caseId).slice(-1)[0].caseId") == c["id"]   # the journal's line links to it
     assert S(pg, "s.wsRev !== s.savedRev")                                          # something new to keep
     pg.wait_for_selector(f".cs-row.open[data-id='{c['id']}'] .cs-notes")             # the case shown: its row unfolded
+    # the sceptical pass: "Notes into the report too" - the box beside its words, on one line (it sat mid-row)
+    box = pg.locator(f".cs-row[data-id='{c['id']}'] .cs-notes-rep input").bounding_box()
+    words = pg.locator(f".cs-row[data-id='{c['id']}'] .cs-notes-rep").bounding_box()
+    assert box["width"] < 30 and abs(box["x"] - words["x"]) < 4 and words["height"] < 30
     # the question shaped while the case is fresh: the same case follows it, in its one Undo step
     past = S(pg, "s.past.length")
     pg.click(".pv-swap")
