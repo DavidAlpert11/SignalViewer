@@ -422,7 +422,7 @@ details.sec[open]>summary::before,[dir=rtl] details.sec[open]>summary::before{tr
 details.sec>summary h2{margin:0;font-size:19px}details.sec>summary h3{margin:0;font-size:16px}
 details.sec3{border-top:1px dashed var(--line);margin-inline-start:6px}details.sec3:last-of-type{border-bottom:0}details.sec3>summary{padding:7px 2px}
 .sec-st{font-size:13px;white-space:nowrap;color:var(--muted)}
-.sec-gist{flex-basis:100%;font-size:13.5px;color:var(--muted);padding-inline-start:19px}
+.sec-gist{flex-basis:100%;font-size:13.5px;color:var(--muted);padding-inline-start:19px}.sec-gist::after{content:attr(data-gist)}
 details.sec[open]>summary .sec-gist{display:none}
 details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px}
 .sec-body{padding:0 0 14px}
@@ -787,8 +787,10 @@ def _fold(blocks: List[dict], level: int, render) -> str:
         live = ' open' if 'class="pic-live"' in inner else ''
         out.append('<details class="sec sec%d"%s><summary>%s%s%s</summary><div class="sec-body">%s</div></details>'
                    % (level, live, head, '<span class="sec-st">%s</span>' % st if st else "",
-                      # a Hebrew line that opens with a file or signal name is still right to left (para_rtl)
-                      '<span class="sec-gist" dir="%s">%s</span>' % ("rtl" if HEB.search(gist) else "auto", _esc(gist)) if gist else "", inner))
+                      # a Hebrew line that opens with a file or signal name is still right to left (para_rtl); the gist is
+                      # drawn from an attribute: it repeats the section's first line, and a reader of the page's text (a
+                      # copy, a screen reader, text extraction) read that line twice in a row
+                      '<span class="sec-gist" dir="%s" data-gist="%s"></span>' % ("rtl" if HEB.search(gist) else "auto", html.escape(gist, quote=True)) if gist else "", inner))
     return "".join(out)
 
 

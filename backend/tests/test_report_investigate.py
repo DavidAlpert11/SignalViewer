@@ -439,3 +439,41 @@ def test_a_number_with_few_levels_steps_and_an_uncertain_time_is_a_window(capsys
     assert main(["parted", A, B]) == 0
     out = capsys.readouterr().out
     assert "about" not in out and "±" not in out and "between 2.92 and 4.4 s  shaft.speed parted" in out
+
+
+def test_the_parted_sections_first_line_is_in_the_pages_text_once(tmp_path):
+    """The manager's sceptical pass: the Hebrew comparison's *Where the two runs parted* opened with its first line
+    twice in a row in the page's text - the closed section's gist (its first sentence) and the line itself. The gist is
+    drawn from an attribute now (shown only while the section is closed); the Word / PDF had it once already."""
+    import re as _re
+    from signalviewer.cli import main as cli
+    doc = tmp_path / "cmp.md"
+    doc.write_text("# השוואה\n\n## היכן שתי הריצות נפרדו\n\n[[parted]]\n", encoding="utf-8")
+    out = tmp_path / "cmp.html"
+    assert cli(["report", A, B, "--doc", str(doc), "--lang", "he", "--out", str(out)]) == 0
+    page = out.read_text(encoding="utf-8")
+    text = _re.sub(r"<[^>]+>", " ", _re.sub(r"<(script|style)\b.*?</\1>", "", page, flags=_re.S))
+    assert text.count("מיושרות מתחילת כל אחת") == 1
+    assert 'data-gist="היכן' in page and ".sec-gist::after{content:attr(data-gist)}" in page
+
+
+def test_hebrew_verbs_agree_with_one_signal_and_with_several():
+    """The manager's sceptical pass: 'motor.torque התחלפו ראשונים' - one signal, a plural verb. Each sentence that
+    names signals agrees with how many it names (a vector's components are one: its group)."""
+    from app.reportparts_investigate import look_first, story_sentence
+    one = {"t": 2, "kind": "outside", "signals": ["x"], "run": "B", "value": 3, "refRange": [0, 1], "extreme": 5, "beyond": 4}
+    assert "x\u2069 יצא מכל" in story_sentence(one, "A", "he")
+    assert "יצאו מכל" in story_sentence({**one, "signals": ["x", "y"]}, "A", "he")
+    assert "יצא מכל" in story_sentence({**one, "signals": ["q.x", "q.w"], "vgroups": [{"label": "q", "names": ["q.x", "q.w"]}]}, "A", "he")
+    lim = {"t": 4, "kind": "limit", "signals": ["x"], "run": "B", "value": -25, "side": "lower", "until": None}
+    assert "נח על" in story_sentence(lim, "A", "he") and "נחים על" in story_sentence({**lim, "signals": ["x", "y"]}, "A", "he")
+    sing = {"t": 7, "kind": "singular", "signals": ["r", "p", "y"], "run": "B", "value": 88, "margin": 3,
+            "triple": {"roll": "r", "pitch": "p", "yaw": "y"}, "artefacts": [{"t": 8, "kind": "jump", "signals": ["r"]},
+                                                                          {"t": 8, "kind": "parted", "signals": ["r", "y"]}]}
+    s = story_sentence(sing, "A", "he")
+    assert "קפץ ב-" in s and "קפצו" not in s and "נפרדו ב-" in s
+    state = {"parted": {"t": 3, "kind": "state", "signals": ["mode"], "run": "B"}}
+    named = [{"t": 3, "kind": "state", "signals": ["mode"], "textA": "OK", "textB": "BAD", "a": 0, "b": 1, "was": 0}]
+    assert "התחלף ראשון" in look_first(state, "A", "he", story=named)
+    two = {"parted": {"t": 3, "kind": "parted", "signals": ["a", "b"]}}
+    assert "נפרדו ראשונים" in look_first(two, "A", "he") and "a, b parted first" in look_first(two, "A", "en")

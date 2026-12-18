@@ -211,7 +211,7 @@ def test_sections_fold_under_their_status_and_first_sentence(st):
     assert body.count('<details class="sec sec2">') == 3 and body.count('<details class="sec sec3">') == 1
     sensors = body[body.index('<details class="sec sec2">'):body.index('<details class="sec sec3">')]
     assert "st-error" in sensors.split("</summary>")[0]                     # the worst under it: the error
-    assert '<span class="sec-gist" dir="auto">The magnetometer is off by 8 degrees.</span>' in sensors
+    assert '<span class="sec-gist" dir="auto" data-gist="The magnetometer is off by 8 degrees."></span>' in sensors
     gps = body[body.index('<details class="sec sec3">'):]
     assert "st-limit" in gps.split("</summary>")[0]
     control = body[body.index('id="h-control"'):]
@@ -237,7 +237,7 @@ def test_a_section_with_a_live_page_stays_open_and_its_script_is_no_gist():
     out = _fold(blocks, 2, lambda bs: "".join(html_of[b["k"]] for b in bs))
     first, second = out.split("</details>")[:2]
     assert first.startswith('<details class="sec sec2" open>') and '<details class="sec sec2">' in second
-    assert '<span class="sec-gist" dir="auto">Tune for 2 / 6 / 20 and keep it.</span>' in first and "function" not in first.split("</summary>")[0]
+    assert '<span class="sec-gist" dir="auto" data-gist="Tune for 2 / 6 / 20 and keep it."></span>' in first and "function" not in first.split("</summary>")[0]
 
 
 def test_a_plots_title_is_not_its_sections_gist():
@@ -248,7 +248,7 @@ def test_a_plots_title_is_not_its_sections_gist():
                "p": "<p>Two solutions, both within their bound. More.</p>"}
     out = _fold([{"t": "heading", "level": 2, "k": "h"}, {"t": "para", "k": "plot"}, {"t": "para", "k": "p"}], 2,
                 lambda bs: "".join(html_of[b["k"]] for b in bs))
-    assert '<span class="sec-gist" dir="auto">Two solutions, both within their bound.</span>' in out
+    assert '<span class="sec-gist" dir="auto" data-gist="Two solutions, both within their bound."></span>' in out
 
 
 def test_a_whole_tab_keeps_its_grid(st, tmp_path):
