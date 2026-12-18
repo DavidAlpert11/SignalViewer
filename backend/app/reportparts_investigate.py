@@ -312,7 +312,10 @@ def _strip(x: str) -> str:
 
 def moments(ts: Sequence[float], sig: int = 4) -> List[str]:
     """Moments said together (a window's two ends): as `sec`, with more digits until different moments read
-    differently (U2)."""
+    differently (U2); a moment within a billionth of the other's size of zero is 0 (the float left of t - u: "between
+    6.384e-15 and 0.76 s" is the range's start)."""
+    big = max([abs(float(t)) for t in ts] + [1.0])
+    ts = [0.0 if abs(float(t)) < 1e-9 * big else float(t) for t in ts]
     return _apart(ts, lambda v, k: sec(v, k), sig)
 
 

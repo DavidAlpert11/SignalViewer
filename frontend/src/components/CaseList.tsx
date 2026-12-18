@@ -9,6 +9,7 @@ import { dictionaries, fmtNum, useT, type Lang, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { useApp, type Case, type CaseEvent, type CaseStatus, type MenuItem } from "../store";
 import { kindOf } from "../investigationKinds";
+import { fmtSec } from "../partedStory";
 import { cancelCheck, checkAllCases, deleteCase, editCase, keepAnswer, missingFiles, openCase, reportItems, runCaseOn, saveTemplate,
   showCaseInPlots, templatesMenu, type CaseCheck, type CaseDiff } from "../cases";
 import { openMenu } from "./Overlays";
@@ -20,7 +21,7 @@ const iso = (s: string) => `\u2068${s}\u2069`;
 
 /** The difference from the snapshot, part by part (cases.ts CaseDiff) - each one a sentence. */
 function diffLines(t: T, lang: Lang, d: CaseDiff): string[] {
-  const n = (v: number) => fmtNum(v, lang, 6);
+  const n = (v: number) => fmtSec(v, lang, 6);          // moments (U1: an epoch clock keeps its hundredths)
   return [
     ...(d.first ? [d.first.now ? t("csDiffFirst", { now: iso(d.first.now), was: iso(d.first.was) }) : t("csDiffFirstNone", { was: iso(d.first.was) })] : []),
     ...(d.order ? [t("csDiffOrder", { a: iso(d.order[0]), b: iso(d.order[1]) })] : []),
@@ -35,7 +36,7 @@ function diffLines(t: T, lang: Lang, d: CaseDiff): string[] {
 /** an account's kind in words (a kind this version does not know: its name) */
 const kindWord = (t: T, k: string) => { const key = `csEv_${k}`; return key in dictionaries.en ? t(key as TKey) : k; };
 const eventWords = (t: T, lang: Lang, e: CaseEvent | null) => (e ? t("csEvent", { kind: kindWord(t, e.kind),
-  signals: e.signals.slice(0, 3).map(iso).join(", ") + (e.signals.length > 3 ? " …" : ""), t: fmtNum(e.t, lang, 6) }) : t("csNoEvent"));
+  signals: e.signals.slice(0, 3).map(iso).join(", ") + (e.signals.length > 3 ? " …" : ""), t: fmtSec(e.t, lang, 6) }) : t("csNoEvent"));
 
 /** How an answer differs from what its case kept, and *Keep this answer*. */
 function DiffBlock({ id, check }: { id: string; check: CaseCheck }) {
@@ -152,7 +153,7 @@ function CaseRow({ c, open, unfolded, toggle }: { c: Case; open: boolean; unfold
         {t(({ gone: "csMarkGone", failed: "csMarkFailed", differs: "csMarkDiffers", same: "csMarkSame" } as const)[mark])}</button>}
       <div className="cs-sub muted">
         {kind ? t(kind.label) : c.kind} · <bdi>{kind ? kind.where(kind.settings(c.settings), lang) : ""}</bdi>
-        {c.snapshot && <> · <bdi>{first ? t("csFirst", { name: iso(first.name), t: fmtNum(first.t, lang, 6) }) : t("csNone")}</bdi></>}
+        {c.snapshot && <> · <bdi>{first ? t("csFirst", { name: iso(first.name), t: fmtSec(first.t, lang, 6) }) : t("csNone")}</bdi></>}
       </div>
       {c.conclusion && !unfolded && <div className="cs-concl-line"><bdi>{c.conclusion}</bdi></div>}
       {unfolded && <CaseBody c={c} missing={missing.map((f) => f.name)} />}

@@ -78,7 +78,9 @@ export class Story {
   when(t: number, u?: unknown, from = -Infinity, to = Infinity): string {
     const un = typeof u === "number" ? u : 0;
     if (!(un > 0)) return this.tr("stAt", { t: this.s(t) });
-    const [a, b] = apart([Math.max(from, t - un), Math.min(to, t + un)], (v, k) => fmtSec(v, this.lang, k)).map(iso);
+    // a moment within a billionth of the other's size of zero is 0 (the float left of t - u) - the report's `moments`
+    const ends = [Math.max(from, t - un), Math.min(to, t + un)], big = Math.max(1, ...ends.map(Math.abs));
+    const [a, b] = apart(ends.map((v) => (Math.abs(v) < 1e-9 * big ? 0 : v)), (v, k) => fmtSec(v, this.lang, k)).map(iso);
     return this.tr("stBetween", { a, b });
   }
 

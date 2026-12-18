@@ -219,6 +219,7 @@ describe("numbers a reader can use (U1, U2): the report's and the CLI's sec / nu
     expect(fmtSec(0.3725, "en", 6)).toBe("0.3725");
     expect(plain(se.when(1700000012.34, 0))).toBe("1700000012.34 s");
     expect(plain(se.when(1700000012.34, 2.5))).toBe("between 1700000009.84 and 1700000014.84 s");
+    expect(plain(se.when(0.38, 0.38 - 6.384e-15))).toBe("between 0 and 0.76 s");
   });
   it("two different numbers never read the same", () => {
     expect(apart([35.6401, 35.6412], (v, d) => v.toPrecision(d))).toEqual(["35.640", "35.641"]);

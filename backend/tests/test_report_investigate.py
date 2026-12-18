@@ -557,6 +557,7 @@ def test_numbers_a_reader_can_use():
     from app.reportparts_base import S
     assert sec(1702912345.25) == "1702912345.25" and sec(8.02) == "8.02" and tsec(291.717) == "291.717"
     assert between(1700000012.34, 2.5, S["en"]) == "between 1700000009.84 and 1700000014.84 s"
+    assert between(0.38, 0.38 - 6.384e-15, S["en"]) == "between 0 and 0.76 s"
     assert nums([35.6401, 35.6412]) == ["35.64", "35.641"] and nums([1.0, 1.0, 2.0]) == ["1", "1", "2"]
     out = {"t": 2, "kind": "outside", "signals": ["lng"], "run": "B", "value": 35.6412, "refRange": [35.6371, 35.6402],
            "extreme": 35.6431, "beyond": 1}
