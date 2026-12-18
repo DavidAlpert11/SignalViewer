@@ -146,3 +146,19 @@ describe("a number with few levels steps; a named state switches (the report's a
     for (const e of [torque, gain, flag]) expect(sh.line(e)).not.toMatch(/\{\w+\}/);
   });
 });
+
+describe("Hebrew: a verb agrees with one signal and with several (the manager's sceptical pass)", () => {
+  const sh = new Story(fill(he as Record<string, string>), "he", "A");
+  it("left the range: one / several; a vector's components are one", () => {
+    const one: PartedEvent = { t: 2, kind: "outside", signals: ["x"], run: "B", value: 3, refRange: [0, 1], extreme: 5, beyond: 4 };
+    const two: PartedEvent = { ...one, signals: ["x", "y"] };
+    const vec: PartedEvent = { ...one, signals: ["q.x", "q.w"], vgroups: [{ label: "q (w, x)", names: ["q.x", "q.w"] }] };
+    expect(plain(sh.line(one))).toContain("x יצא מכל");
+    expect(plain(sh.line(two))).toContain("x, y יצאו מכל");
+    expect(plain(sh.line(vec))).toContain("q (w, x) יצא מכל");
+  });
+  it("what a singular attitude explains: one name, one verb", () => {
+    const sg = { ...EV[6], artefacts: [{ t: 1, kind: "jump", signals: ["r"] }, { t: 1, kind: "parted", signals: ["r", "y"] }] } as PartedEvent;
+    expect(sh.artefacts(sg).map(plain)).toEqual(["r קפץ ב-1 שנ׳: אותו תוצר", "r, y נפרדו ב-1 שנ׳: אותו תוצר"]);
+  });
+});

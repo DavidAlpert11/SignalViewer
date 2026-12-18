@@ -34,6 +34,13 @@ export class Story {
     return told.length > most ? this.tr("stMore", { names: said, n: told.length - most }) : said;
   }
 
+  /** how many things a line names (a vector's components are one: its group) - for a verb's number */
+  count(e: { vgroups?: unknown; signals: string[] }): number {
+    const groups = (Array.isArray(e.vgroups) ? e.vgroups : []) as { names: string[] }[];
+    const inside = new Set(groups.flatMap((g) => g.names));
+    return groups.length + e.signals.filter((x) => !inside.has(x)).length;
+  }
+
   /** when: the time, or - uncertain - the range it lies in (within the range looked at: `from` .. `to`) */
   when(t: number, u?: unknown, from = -Infinity, to = Infinity): string {
     const un = typeof u === "number" ? u : 0;
@@ -70,12 +77,12 @@ export class Story {
       }
       case "outside": {
         const [lo, hi] = (e.refRange as number[]) ?? [NaN, NaN];
-        return this.tr("stOutside", { names: this.said(e), ref: this.ref, value: this.n(e.value), lo: this.n(lo), hi: this.n(hi),
+        return this.tr(this.count(e) === 1 ? "stOutside" : "stOutsideMany", { names: this.said(e), ref: this.ref, value: this.n(e.value), lo: this.n(lo), hi: this.n(hi),
           extreme: this.n(e.extreme), pct: this.n(Math.round(100 * Number(e.beyond)), 6) })
           + (typeof e.back === "number" ? this.tr("stBack", { t: this.n(e.back) }) : "") + this.after(e);
       }
       case "limit":
-        return this.tr("stLimit", { names: this.names(sig), side: this.tr(e.side === "upper" ? "stUpper" : "stLower"), value: this.n(e.value), run,
+        return this.tr(sig.length === 1 ? "stLimit" : "stLimitMany", { names: this.names(sig), side: this.tr(e.side === "upper" ? "stUpper" : "stLower"), value: this.n(e.value), run,
           until: typeof e.until === "number" ? this.tr("stUntil", { t: this.n(e.until) }) : this.tr("stToEnd") }) + this.after(e);
       case "singular": {
         const tri = (e.triple as { roll: string; pitch: string; yaw: string } | undefined) ?? { roll: sig[0], pitch: sig[1], yaw: sig[2] };
@@ -167,7 +174,9 @@ export class Story {
   /** the folded lines under a singular line: the other two angles' partings and jumps from there */
   artefacts(ev: PartedEvent): string[] {
     const xs = ((ev as E).artefacts as { t: number; kind: string; signals: string[] }[] | undefined) ?? [];
-    return xs.map((x) => this.tr(x.kind === "jump" ? "stArtJumped" : "stArtParted", { names: this.names(x.signals), t: this.n(x.t) }));
+    const one = (x: { signals: string[] }) => x.signals.length === 1;
+    return xs.map((x) => this.tr(x.kind === "jump" ? (one(x) ? "stArtJumpedOne" : "stArtJumped") : one(x) ? "stArtPartedOne" : "stArtParted",
+      { names: this.names(x.signals), t: this.n(x.t) }));
   }
 
   /** *Where to look first*: the first parting; the first thing the other run did that the reference never did. */

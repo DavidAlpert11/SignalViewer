@@ -395,7 +395,8 @@ def heat_png(rows: Sequence[Dict], t0: float, t1: float, lang: str = "en", event
     bar.set_ticks(ticks)
     bar.set_ticklabels(["0.1", _bidi("1 " + W["pa_heat_thr"]), "10", "100", "≥1000"])
     bar.ax.tick_params(labelsize=7, colors=th["axis"])
-    bar.set_label(words("pa_heat_bar"), fontsize=8, color=th["axis"])
+    # a formula reads left to right in Hebrew too ("|A − B| / סף"; a right-to-left line put "סף" first)
+    bar.set_label(_bidi(W["pa_heat_bar"]), fontsize=8, color=th["axis"])
     keys = [Line2D([0], [0], color="#1f2a36", linewidth=2.0, marker="|", markersize=8, linestyle="none", label=words("pa_heat_mark")),
             Line2D([0], [0], color="#e9ecef", linewidth=6, label=words("pa_heat_nodata"))]
     if event is not None:
@@ -572,6 +573,11 @@ class _Words:
         told = [self.i(g["label"]) for g in groups] + [self.i(_bare(n)) for n in names if n not in inside]
         return ", ".join(told[:most]) + (self.W["more"].format(n=len(told) - most) if len(told) > most else "")
 
+    def count(self, e: Dict, names: Sequence[str]) -> int:
+        """How many things a sentence names (a vector's components are one: its group) - for a verb's number."""
+        inside = {n for g in e.get("vgroups") or [] for n in g["names"]}
+        return len(e.get("vgroups") or []) + sum(1 for n in names if n not in inside)
+
     def at(self, e: Dict, rng: Range = None) -> str:
         u = float(e.get("tUncertainty") or 0.0)
         return between(float(e["t"]), u, {"st": self.W}, rng, self.i) if u > 0 else self.W["at"].format(t=self.i(_g(e["t"], ".4g")))
@@ -614,15 +620,16 @@ def story_sentence(e: Dict, ref: str, lang: str = "en") -> str:
     if k == "outside":
         lo, hi = e["refRange"]
         back = W["back"].format(t=n4(e["back"])) if e.get("back") is not None else ""
-        return W["outside"].format(sig=w.said(e, sig), ref=ref, value=n4(e["value"]), lo=n4(lo), hi=n4(hi), extreme=n4(e["extreme"]),
+        return W["outside" if w.count(e, sig) == 1 else "outside_n"].format(sig=w.said(e, sig), ref=ref, value=n4(e["value"]), lo=n4(lo), hi=n4(hi), extreme=n4(e["extreme"]),
                                    pct=i(_g(100 * e["beyond"], ".0f")), back=back, after=w.after(e, ref))
     if k == "limit":
         until = W["until"].format(t=n4(e["until"])) if e.get("until") is not None else W["to_end"]
-        return W["limit"].format(sig=w.names(sig), side=W["side"].get(e["side"], e["side"]), value=n4(e["value"]), run=e["run"],
+        return W["limit" if len(sig) == 1 else "limit_n"].format(sig=w.names(sig), side=W["side"].get(e["side"], e["side"]), value=n4(e["value"]), run=e["run"],
                                  until=until, after=w.after(e, ref))
     if k == "singular":
         tr = e["triple"]
-        said = [W["art"].format(names=w.names(x["signals"]), verb=W["art_jumped" if x["kind"] == "jump" else "art_parted"], t=n4(x["t"]))
+        said = [W["art"].format(names=w.names(x["signals"]), t=n4(x["t"]),
+                                verb=W[("art_jumped" if x["kind"] == "jump" else "art_parted") + ("1" if len(x["signals"]) == 1 else "")])
                 for x in e.get("artefacts") or []]
         arts = W["arts"].format(list="; ".join(said)) if said else ""
         return W["singular"].format(r=i(_bare(tr["roll"])), p=i(_bare(tr["pitch"])), y=i(_bare(tr["yaw"])), run=e["run"],
