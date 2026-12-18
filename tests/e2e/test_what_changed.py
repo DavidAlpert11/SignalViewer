@@ -264,6 +264,9 @@ def test_clusters_likeliest_first_a_plot_beside_each_and_a_tab(pg):
     assert S(pg, "s.cursor.t1") == 38.46 and S(pg, "s.cursor.t2") == 39.24        # the span
     r = S(pg, "Object.values(s.ranges).slice(-1)[0]")
     assert r[0] < 38.0 and r[1] > 39.24                                        # from before the gust
+    # the section drawn anew beside the plots asks nothing again: the same likeliest cluster, one journal line
+    assert "Wind" in pg.locator(".wc-cluster").first.locator(".wc-chead").inner_text()
+    assert S(pg, "s.journal.filter(j => j.text.startsWith('What changed around')).length") == 1
     journal = S(pg, "s.journal.length")
     first.locator(".wc-keep").click()
     pg.wait_for_function(f"window.__sv.state().journal.length === {journal + 1}")

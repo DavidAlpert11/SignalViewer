@@ -20,6 +20,21 @@ import { usePlace } from "../shell/PanelFrame";
 import { showPlotsBeside } from "./rail";
 
 /** signals' names (a tab's ids -> the names a case keeps) */
+/* The question last asked, kept while its answer is the latest: the section drawn anew (moved beside the plots by
+   Open as a tab, Back to the plots) asks nothing again - it asked the server twice and reset what was opened. */
+let lastPick: { a: number; b: number; id: string | null; ev: string | null } | null = null;
+let lastAsk: { key: string; at: string; p: ReturnType<typeof api.firstChange> } | null = null;
+function askOnce(a: number, b: number, q: [string[], string[], string | null], rec: string[]) {
+  const key = JSON.stringify([a, b, q, rec]);
+  // a file read again, a signal made or changed: asked again
+  const at = useApp.getState().runs.map((r) => `${r.id}:${r.version ?? ""}:${r.format === "derived" ? r.signals.map((x) => x.version ?? "").join(",") : ""}`).join("|");
+  if (lastAsk && lastAsk.key === key && lastAsk.at === at) return lastAsk.p;
+  const p = api.firstChange(a, b, q[0], q[1], [], q[2], { recording: rec });
+  lastAsk = { key, at, p };
+  p.catch(() => { if (lastAsk?.p === p) lastAsk = null; });
+  return p;
+}
+
 const namesOf = (ids: string[]) => [...new Set(ids.map((id) => id.slice(id.indexOf("/") + 1)))];
 
 /** The state signals of a recording (texts, or a few whole values) - what *from a state's start* can count from. */
@@ -113,7 +128,7 @@ export default function WhatChanged() {
     setCmp(next.cmp); setAlignPick(next.align); setStatePick(next.state);
     useApp.setState({ wcKeep: next.cmp ? next : null });
   };
-  useEffect(() => () => { if (!useApp.getState().whatChanged) useApp.setState({ wcKeep: null }); }, []);
+  useEffect(() => () => { if (!useApp.getState().whatChanged) { useApp.setState({ wcKeep: null }); lastPick = null; } }, []);
 
   // the file the event is in (IV2: a file of a joined recording, not the whole one): the one whose signal is most
   // unusual inside the span
@@ -123,9 +138,16 @@ export default function WhatChanged() {
     const first = own ?? targets[0]?.id ?? null;
     // IV6: a case's own recording / file when it is opened again (the event's file still marked in the list)
     const asked = init ? targetOf(targets, init.rec)?.id : undefined;
-    const done = (id: string | null, ev: string | null) => { if (gone) return; setRecId(asked ?? id); setEventRec(id); setEventId(ev); };
+    const done = (id: string | null, ev: string | null) => {
+      if (gone) return;
+      setRecId(asked ?? id); setEventRec(id); setEventId(ev);
+      lastPick = { a: span.a, b: span.b, id, ev };
+    };
     // IV7b: ... with the event it was asked with - the same question, whatever the tab shows now
     if (asked) { done(init?.ev ? homeFile(runs, init.ev) ?? asked : asked, init?.ev ?? null); return; }
+    // the same span drawn anew (Open as a tab moved the section beside the plots): the same event and file - the tab
+    // shown now is the one just made from the answer, and choosing from it changed the question and its answer
+    if (lastPick && lastPick.a === span.a && lastPick.b === span.b && targets.some((x) => x.id === lastPick!.id)) { done(lastPick.id, lastPick.ev); return; }
     if (!tabSigs.length) { done(first, null); return; }
     api.suggestCondition(span.a, span.b, tabSigs)
       .then((s) => done((s.id && homeFile(runs, s.id)) || first, s.id ?? null))
@@ -164,7 +186,7 @@ export default function WhatChanged() {
     let gone = false;
     setItems(null); setSnap(null); setErr(""); setPicked([]); setLag(null);
     const stamp = stampOf();
-    api.firstChange(span.a, span.b, q[0], q[1], [], q[2], { recording: rec.runIds })
+    askOnce(span.a, span.b, q, rec.runIds)
       .then((r) => {
         if (gone) return;
         setItems(r.items); setBase(r.base); setNoRoom(!!r.noRoom);
@@ -202,7 +224,10 @@ export default function WhatChanged() {
   useEffect(() => {
     if (!snap || !settings || snap.stamp !== stampOf()) return;
     const id = caseAnswered("whatChanged", settings, snap.s);
-    if (journalText.current) { record(journalText.current, true, "changed", id ?? undefined); journalText.current = ""; }
+    // the same answer shown again (the section moved beside the plots and was drawn anew): no second journal line
+    const j = useApp.getState().journal;
+    if (journalText.current && j[j.length - 1]?.text !== journalText.current) record(journalText.current, true, "changed", id ?? undefined);
+    journalText.current = "";
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap, settingsKey]);
 
