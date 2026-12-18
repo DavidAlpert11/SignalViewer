@@ -119,7 +119,8 @@ export class Story {
         const [lo, hi] = (e.refRange as number[]) ?? [NaN, NaN];
         const pairs = (e.pairs as string[][] | undefined) ?? [];
         const also = pairs.slice(1).map((p) => `${bare(p[0])} / ${bare(p[1])}`);
-        return this.tr("stRelation", { a: bare(sig[0]), b: bare(sig[1] ?? ""), run, value: this.n(e.value), ref: this.ref, lo: this.n(lo, 3), hi: this.n(hi, 3) })
+        // a range of zero (an estimate equal to its truth) read "within 0 … 0": kept them equal
+        return this.tr(lo === 0 && hi === 0 ? "stRelationEq" : "stRelation", { a: bare(sig[0]), b: bare(sig[1] ?? ""), run, value: this.n(e.value), ref: this.ref, lo: this.n(lo, 3), hi: this.n(hi, 3) })
           + (also.length ? this.tr("stAlso", { list: also.slice(0, 3).join(", ") + (also.length > 3 ? this.tr("stAndMore", { n: also.length - 3 }) : "") }) : "")
           + this.after(e);
       }

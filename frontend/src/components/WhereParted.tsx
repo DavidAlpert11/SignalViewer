@@ -291,7 +291,7 @@ export default function WhereParted() {
           <LookFirst t={t} lang={lang} res={res} order={order} ref_={ref} tags={tags} action={allShift ? lineUp : null} />
           <Inputs t={t} lang={lang} res={res} ref_={ref} tags={tags} settings={s} set={set} action={allShift ? null : lineUp} />
           {(res.story?.length ?? 0) > 0 && <StoryBlock t={t} lang={lang} res={res} ref_={ref} tags={tags} hot={hot} setHot={setHot}
-            onLine={(e) => plotPartedLine(lineSignals(e), e.t, res)} />}
+            onLine={(e) => plotPartedLine(lineSignals(e), e.t, res, (e as { pairs?: string[][] }).pairs)} />}
         </div>
       )}
       {/* always there: its width is the heat map's columns */}
@@ -433,6 +433,14 @@ const DICT = dictionaries.en as Record<string, string>;
 /** a number inside a sentence of either language: isolated left to right (U+2066 ... U+2069) */
 const ltr = (v: string) => `\u2066${v}\u2069`;
 
+/** A tie's window: from its earliest row's earliest possible time to its latest row's latest (each row's own uncertainty,
+ *  within the range looked at) - never narrower than a row it holds. */
+function tieWindow(rows: PartedSignal[], t0: number, t1: number, range: { t0: number; t1: number }, num: (v: number) => string) {
+  const lo = Math.min(t0, ...rows.map((x) => (x.t ?? t0) - (x.tUncertainty ?? 0)));
+  const hi = Math.max(t1, ...rows.map((x) => (x.t ?? t1) + (x.tUncertainty ?? 0)));
+  return { a: num(Math.max(range.t0, lo)), b: num(Math.min(range.t1, hi)) };
+}
+
 /** The ranking: earliest first, ties as one block; a row in one click (A, B and A − B on the plots). */
 function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }: { t: T; lang: Lang; blocks: ReturnType<typeof rankBlocks>; res: DivergenceResult;
   runs: RunInfo[]; A: Target | null; B: Target | null; tags: Tags; onRow: (x: PartedSignal) => void; sel: string | null; setSel: (n: string | null) => void }) {
@@ -448,7 +456,8 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
         <thead><tr><th>#</th><th>{t("pvColSignal")}</th><th>{t("pvColWhen")}</th><th>{relabel(t("pvColSize"), tags)}</th><th>{t("pvColWhy")}</th><th>{t("pvColFollows")}</th></tr></thead>
         {blocks.map((bl, bi) => (
           <tbody key={bi} className={bl.rows.length > 1 ? "pv-tieblock" : undefined}>
-            {bl.rows.length > 1 && <tr className="pv-tie"><td colSpan={6}>{t("pvTie", { a: num(bl.t0), b: num(bl.t1) })}</td></tr>}
+            {/* the tie's window holds its rows' own windows (it read "3 – 3.66" above a row "between 2.92 and 4.4") */}
+            {bl.rows.length > 1 && <tr className="pv-tie"><td colSpan={6}>{t("pvTie", tieWindow(bl.rows, bl.t0, bl.t1, res.range, num))}</td></tr>}
             {bl.rows.map((x) => {
               k++;
               const u = x.tUncertainty ?? 0;

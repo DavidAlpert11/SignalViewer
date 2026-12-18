@@ -88,6 +88,7 @@ def test_the_account_on_nav_fault(pg):
 
 
 def test_a_line_in_one_click(pg):
+    pg.set_viewport_size({"width": 1280, "height": 720})                  # a laptop: the plots must stay readable
     _parted(pg, "ref.csv", "fault.csv")
     tabs = S(pg, "s.ws.tabs.length")
     line = pg.locator(".pv-line-ev[data-kind='relation']")
@@ -96,7 +97,20 @@ def test_a_line_in_one_click(pg):
     pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 1}")
     assert abs(S(pg, "s.cursor.t1") - t) < 1e-9 and S(pg, "s.cursor.on")
     plots = S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots.map(p => p.signals.map(x => x.sig.split('/').slice(1).join('/')))")
-    assert ["nav.q [deg/s]", "nav.q [deg/s]"] in plots and ["true.q [deg/s]", "true.q [deg/s]"] in plots     # both signals, A and B
+    # a relation's pair in ONE plot (the two that stopped tracking each other, A and B of each); as many as fit, the rest
+    # one click away; no "Coloured by recording" notice for plots the app built whole (the sceptical pass)
+    assert ["nav.q [deg/s]", "nav.q [deg/s]", "true.q [deg/s]", "true.q [deg/s]"] in plots
+    fit = max(2, (720 - 300) // 140)
+    assert len(plots) <= fit
+    more = pg.locator(".toast", has_text="plots shown")
+    more.wait_for()
+    assert S(pg, "s.toasts.filter(t => (t.text || '').startsWith('Coloured by')).length") == 0
+    more.locator("button", has_text="Show all").click()
+    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 2}")
+    assert S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots.length") > fit
+    pg.locator(".plot").first.click()
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 1}")
     pg.locator(".plot").first.click()
     pg.keyboard.press("Control+z")
     pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs}")

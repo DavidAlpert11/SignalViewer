@@ -702,7 +702,8 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> st
         lo, hi = e["refRange"]
         also = ["%s / %s" % (i(_bare(p[0])), i(_bare(p[1]))) for p in (e.get("pairs") or [])[1:]]
         more = W["also"].format(list=", ".join(also[:3]), more=W["also_more"] if len(also) > 3 else "") if also else ""
-        return W["relation"].format(a=a, b=b, run=L(e["run"]), value=n4(e["value"]), ref=L(ref), lo=i(_g(lo, ".3g")), hi=i(_g(hi, ".3g")),
+        # a range of zero (a simulation's estimate equal to its truth) read "within 0 .. 0": kept them equal
+        return W["relation_eq" if lo == hi == 0 else "relation"].format(a=a, b=b, run=L(e["run"]), value=n4(e["value"]), ref=L(ref), lo=i(_g(lo, ".3g")), hi=i(_g(hi, ".3g")),
                                     also=more, after=w.after(e, L(ref)))
     if k == "jump":
         more = W["with_it"].format(names=w.names(sig[1:], 4)) if len(sig) > 1 else ""

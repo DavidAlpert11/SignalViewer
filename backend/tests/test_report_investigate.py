@@ -529,3 +529,11 @@ def test_a_hebrew_text_builds_its_parts_in_hebrew_without_lang(tmp_path):
     assert "היכן להסתכל ראשון" in page and "Where to look first" not in page
     assert cli(["report", A, B, "--doc", he, "--lang", "en", "--out", str(tmp_path / "e.html")]) == 0
     assert "Where to look first" in (tmp_path / "e.html").read_text(encoding="utf-8")
+
+
+def test_a_relation_kept_exactly_equal_says_so():
+    """Finding 27: 'where A kept it within 0 .. 0' read like a rounding - the estimate equalled its truth."""
+    from app.reportparts_investigate import story_sentence
+    e = {"t": 8, "kind": "relation", "signals": ["nav.q", "true.q"], "run": "B", "value": -0.01, "refRange": [0, 0], "pairs": [["nav.q", "true.q"]]}
+    assert "where A kept them equal" in story_sentence(e, "A") and "שמר אותם שווים" in story_sentence(e, "A", "he")
+    assert "within 0 .. 0.1" in story_sentence({**e, "refRange": [0, 0.1]}, "A")

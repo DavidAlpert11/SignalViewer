@@ -232,7 +232,7 @@ async function plotFirstEvent() {
   if (!q || "why" in q) return;
   const r = shownAnswer(q) ?? await api.divergence(q);     // the answer on screen (IV perf), else asked
   const e = r.lookFirst?.event ?? r.lookFirst?.parted;
-  if (e) plotPartedLine(lineSignals(e), e.t, r);
+  if (e) plotPartedLine(lineSignals(e), e.t, r, (e as { pairs?: string[][] }).pairs);
 }
 
 /** RG4: the files that look like one recording joined, each set its own (what the toast's Join does). */

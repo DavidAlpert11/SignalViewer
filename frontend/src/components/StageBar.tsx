@@ -59,7 +59,7 @@ function GridPicker({ rows, cols, anchor, onPick, onClose, solo, onSolo, drops }
             onFocus={() => allowed && setHover([rr, cc])} onClick={() => onPick(rr, cc)} />;
         })}
       </div>
-      <div className="gridpick-label">{hover[0]} × {hover[1]}</div>
+      <div className="gridpick-label" dir="ltr">{hover[0]} × {hover[1]}</div>
       {/* LY2: said before the click - plots with signals that would find no cell in the hovered layout */}
       {!!drops?.(hover[0], hover[1]) && <div className="gridpick-drops" role="status">{t("lyLayoutDrops", { n: drops(hover[0], hover[1]) })}</div>}
       <div className="gridpick-type">
@@ -137,7 +137,7 @@ export default function StageBar() {
         <button className="btn layout-btn" aria-pressed={solo || undefined} aria-expanded={picker} aria-haspopup="dialog" title={solo ? t("soloOnHint") : t("layoutHint")} aria-label={t("layout")}
           onClick={(e) => { setAnchor((e.currentTarget as HTMLElement).getBoundingClientRect()); setPicker(!picker); }}>
           <LayoutIcon r={solo ? 1 : Math.min(tab.rows, 3)} c={solo ? 1 : Math.min(tab.cols, 3)} />
-          <span>{solo ? t("soloOf", { i: tab.active + 1, n: tab.plots.length }) : `${tab.rows} × ${tab.cols}${spanCells < tab.rows * tab.cols ? ` · ${t("ly4LayoutPlots", { n: spanCells })}` : ""}`}</span>
+          <span>{solo ? t("soloOf", { i: tab.active + 1, n: tab.plots.length }) : <><bdi dir="ltr">{tab.rows} × {tab.cols}</bdi>{spanCells < tab.rows * tab.cols ? ` · ${t("ly4LayoutPlots", { n: spanCells })}` : ""}</>}</span>
         </button>
         {picker && <GridPicker rows={tab.rows} cols={tab.cols} anchor={anchor} onClose={() => setPicker(false)}
           onPick={(r, c) => { useApp.setState({ soloPlot: false }); actions.setLayout(r, c); setPicker(false); }}

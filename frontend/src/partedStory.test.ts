@@ -58,7 +58,7 @@ describe("every kind as a sentence", () => {
   it("the same facts as the CLI", () => {
     expect(say(0)).toBe("ctrl.elevator, nav.q parted first, together (their order cannot be told)");
     expect(say(1)).toBe("nav.pitch parted (A above B); then true.pitch (8.06 s), nav.speed (8.4 s)");
-    expect(say(2)).toContain("nav.q no longer tracks true.q in B: nav.q − true.q = -0.01, where A kept it within 0 … 0 (also nav.speed / true.speed)");
+    expect(say(2)).toContain("nav.q no longer tracks true.q in B: nav.q − true.q = -0.01, where A kept them equal (also nav.speed / true.speed)");
     expect(say(3)).toBe("true.q (w, x, y, z) left everything A did: -0.0138 (A stayed within -0.0137 … 0.0025); at most -0.2588, 1,501 % of A's range beyond it; 3.28 s after true.qw parted");
     expect(say(4)).toBe("nav.status is DEGRADED in B from here, where A has OK (A does not take this value then)");
     expect(say(5)).toBe("ctrl.kq is 4.5 in B from here, where A has 6 (A switches to it at 21.72 s, 2.54 s later); the same again from 26.3 s; it switches when nav.speed crosses 27, 30 in both runs");
