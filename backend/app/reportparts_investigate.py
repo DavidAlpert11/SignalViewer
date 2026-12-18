@@ -30,6 +30,8 @@ import numpy as np
 
 from app.reportparts_base import Part, PartError, PALETTE, fmt, run_tag, secs, table
 
+Tags = Optional[Dict[str, str]]          # the recordings' tags for the runs' roles: {"A": tag, "B": tag}
+
 PARTED_TOP, CHANGED_TOP = 15, 20
 HEAT_COLS = 600            # the heat map's columns: fewer than the picture's pixels across, so no column is lost
 HEAT_DPI = 150
@@ -140,6 +142,11 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
         return
     res, a, b = got
     na, nb = st.get(a).name, st.get(b).name
+    # the owner's decision (finding 21): the runs by the recordings' own tags, as the app shows them, never by role
+    w0 = _Words(p.lang, {"A": run_tag(st, a), "B": run_tag(st, b)})
+    tags = w0.tags
+    if tags:
+        S_ = {**S_, **_relabel({k: S_[k] for k in ("pa_intro", "pa_inputs_head", "pa_head", "pa_up", "pa_down", "pa_story", "pa_story_full")}, tags)}
     rng = res["range"]
     how = S_["pa_how"][res["align"]].format(state=(res.get("state") or {}).get("name", ""),
                                             value=_state_value(res.get("state")), signal=res.get("alignSignal") or "")
@@ -154,11 +161,11 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
     else:
         p.say(S_["pa_inputs_none"])
     if res.get("timeShift"):                     # IV10: a shift in time differs too - a row here; said in full above
-        p.say("%s." % shift_row(res["timeShift"], p.lang))
-    only = [S_["pa_only"].format(side=side, n=len(res[k]), list=_list(res[k], 8)) for side, k in (("A", "onlyA"), ("B", "onlyB")) if res[k]]
+        p.say("%s." % shift_row(res["timeShift"], p.lang, tags))
+    only = [S_["pa_only"].format(side=side, n=len(res[k]), list=_list(res[k], 8)) for side, k in ((w0.L("A"), "onlyA"), (w0.L("B"), "onlyB")) if res[k]]
     if only:
         p.say(" ".join(only))
-    told = story(p, res, o.get("story", "brief"))
+    told = story(p, res, o.get("story", "brief"), tags, S_)
     span = (float(rng["t0"]), float(rng["t1"]))
     ranked = res["ranked"]
     top = max(1, int(o.get("top") or PARTED_TOP))
@@ -202,25 +209,26 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
         p.say(S_["pa_nodata"].format(n=len(res["nodata"]), list=_list(res["nodata"], 12)))
 
 
-def story(p: Part, res: Dict, how: str) -> List[Tuple[int, float]]:
+def story(p: Part, res: Dict, how: str, tags: Tags = None, S2: Optional[Dict[str, Any]] = None) -> List[Tuple[int, float]]:
     """IV9: *Where to look first* and *What happened, in order* - the brief account (`story full`: every line; `story
     off`: none), one sentence per event in the report's language. Returns the lines told, (number, time), for the heat
     map's marks."""
-    S_, lang = p.S, p.lang
+    S_, lang = S2 or p.S, p.lang
     st = res.get("story") or []
     if how == "off" or not st:
         return []
     ref = res.get("reference", "A")
     span = (float(res["range"]["t0"]), float(res["range"]["t1"]))
-    line = look_first(res.get("lookFirst"), ref, lang, label=False, rng=span, story=st)
+    line = look_first(res.get("lookFirst"), ref, lang, label=False, rng=span, story=st, tags=tags)
+    said_ref = _Words(lang, tags).L(ref)
     if line:
         p.say("**%s:** %s" % (S_["st"]["look_label"], line))
     shown = st if how == "full" else [e for e in st if e.get("brief")]
-    p.say(S_["pa_story_full"].format(ref=ref, m=len(st)) if how == "full" else
-          S_["pa_story"].format(ref=ref, n=len(shown), m=len(st), hint=p.hint("story") if len(shown) < len(st) else ""))
+    p.say(S_["pa_story_full"].format(ref=said_ref, m=len(st)) if how == "full" else
+          S_["pa_story"].format(ref=said_ref, n=len(shown), m=len(st), hint=p.hint("story") if len(shown) < len(st) else ""))
     if (res.get("timeShift") or {}).get("explains") == "all":       # IV10: nothing below is a finding of its own
         p.say("*%s*" % S_["st"]["shift_all_note"])
-    p.say(table(S_["pa_story_head"], [["%d" % (k + 1), story_at(e, lang, span), story_sentence(e, ref, lang)] for k, e in enumerate(shown)]))
+    p.say(table(S_["pa_story_head"], [["%d" % (k + 1), story_at(e, lang, span), story_sentence(e, ref, lang, tags)] for k, e in enumerate(shown)]))
     if res.get("storyLeft"):
         p.say("*%s*" % S_["pa_story_left"].format(n=res["storyLeft"]))
     return [(k + 1, float(e["t"])) for k, e in enumerate(shown)]
@@ -554,13 +562,31 @@ def _g(v: float, spec: str) -> str:
     return format(float(v), spec)
 
 
+def _relabel(x: Any, tags: Dict[str, str]) -> Any:
+    """The account's templates with each standalone A / B (never a {placeholder}) as the recordings' tags - at once."""
+    if isinstance(x, dict):
+        return {k: _relabel(v, tags) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_relabel(v, tags) for v in x]
+    if isinstance(x, str):
+        return re.sub(r"(?<![\w{])([AB])(?![\w}])", lambda m: tags[m.group(1)], x)
+    return x
+
+
 class _Words:
     """One language's sentences of the account (S[lang]["st"]); the numbers formatted as the command line prints them."""
 
-    def __init__(self, lang: str):
+    def __init__(self, lang: str, tags: Tags = None):
         from app.reportparts_base import S
         self.W = S.get(lang, S["en"])["st"]
         self.i = _iso(lang)
+        self.tags = tags if tags and tags.get("A") and tags.get("B") and tags["A"] != tags["B"] and (tags["A"], tags["B"]) != ("A", "B") else None
+        if self.tags:                                         # the sentences' own letters ("A above B", "A - B") too
+            self.W = _relabel(self.W, self.tags)
+
+    def L(self, role: Optional[str]) -> str:
+        """A run's letter as its recording's tag (the plots and the lists show it), not its role in the analysis."""
+        return (self.tags or {}).get(role or "", role or "")
 
     def names(self, names: Sequence[str], most: int = 6) -> str:
         said = ", ".join(self.i(_bare(n)) for n in names[:most])
@@ -595,16 +621,17 @@ class _Words:
         return self.W["kinds"].get(k) or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(k)).lower()
 
 
-def story_sentence(e: Dict, ref: str, lang: str = "en") -> str:
+def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None) -> str:
     """One event of the account (svcore/divergence_story.py) as a plain sentence in the report's language - the one
     wording of the report part and of `signalviewer-cli parted` (English). A kind added later is said by its name."""
-    w = _Words(lang)
+    w = _Words(lang, tags)
+    L = w.L
     W, i = w.W, w.i
     k, sig = e["kind"], e["signals"]
     oth = "B" if e.get("run") == "A" else "A"
     n4 = lambda v: i(_g(v, ".4g"))                                     # noqa: E731
     if k == "shift":
-        return shift_sentence(e, lang)
+        return shift_sentence(e, lang, tags)
     if k == "parted":
         if len(sig) == 1:
             text = W["parted"].format(sig=w.said(e, sig), first=W["first"] if e.get("first") else "",
@@ -620,24 +647,24 @@ def story_sentence(e: Dict, ref: str, lang: str = "en") -> str:
     if k == "outside":
         lo, hi = e["refRange"]
         back = W["back"].format(t=n4(e["back"])) if e.get("back") is not None else ""
-        return W["outside" if w.count(e, sig) == 1 else "outside_n"].format(sig=w.said(e, sig), ref=ref, value=n4(e["value"]), lo=n4(lo), hi=n4(hi), extreme=n4(e["extreme"]),
-                                   pct=i(_g(100 * e["beyond"], ".0f")), back=back, after=w.after(e, ref))
+        return W["outside" if w.count(e, sig) == 1 else "outside_n"].format(sig=w.said(e, sig), ref=L(ref), value=n4(e["value"]), lo=n4(lo), hi=n4(hi), extreme=n4(e["extreme"]),
+                                   pct=i(_g(100 * e["beyond"], ".0f")), back=back, after=w.after(e, L(ref)))
     if k == "limit":
         until = W["until"].format(t=n4(e["until"])) if e.get("until") is not None else W["to_end"]
-        return W["limit" if len(sig) == 1 else "limit_n"].format(sig=w.names(sig), side=W["side"].get(e["side"], e["side"]), value=n4(e["value"]), run=e["run"],
-                                 until=until, after=w.after(e, ref))
+        return W["limit" if len(sig) == 1 else "limit_n"].format(sig=w.names(sig), side=W["side"].get(e["side"], e["side"]), value=n4(e["value"]), run=L(e["run"]),
+                                 until=until, after=w.after(e, L(ref)))
     if k == "singular":
         tr = e["triple"]
         said = [W["art"].format(names=w.names(x["signals"]), t=n4(x["t"]),
                                 verb=W[("art_jumped" if x["kind"] == "jump" else "art_parted") + ("1" if len(x["signals"]) == 1 else "")])
                 for x in e.get("artefacts") or []]
         arts = W["arts"].format(list="; ".join(said)) if said else ""
-        return W["singular"].format(r=i(_bare(tr["roll"])), p=i(_bare(tr["pitch"])), y=i(_bare(tr["yaw"])), run=e["run"],
+        return W["singular"].format(r=i(_bare(tr["roll"])), p=i(_bare(tr["pitch"])), y=i(_bare(tr["yaw"])), run=L(e["run"]),
                                     value=n4(e["value"]), margin=i(_g(e["margin"], "g")), arts=arts)
     if k == "nodata":
-        return W["nodata"].format(sig=w.names(sig), what=W["nan" if e.get("cause") == "nan" else "nosamples"], run=e["run"], oth=oth)
+        return W["nodata"].format(sig=w.names(sig), what=W["nan" if e.get("cause") == "nan" else "nosamples"], run=L(e["run"]), oth=L(oth))
     if k == "ends":
-        return W["ends"].format(run=e["run"], by=i(_g(e["by"], ".3g")), oth=oth)
+        return W["ends"].format(run=L(e["run"]), by=i(_g(e["by"], ".3g")), oth=L(oth))
     if k == "state":
         def val(side: str) -> str:
             text = e.get("text" + side)
@@ -649,36 +676,36 @@ def story_sentence(e: Dict, ref: str, lang: str = "en") -> str:
         if step:                                   # a number with few levels steps; a named state switches
             both = step == "both"
             text = W["step_both" if both else "step_one"].format(sig=w.names(sig, 3), steps=W["steps1" if len(sig) == 1 else "stepsn"],
-                                                                 val=val(run), run=run, o=o, oval=val(o), was=n4(e["was"]), first=first)
+                                                                 val=val(run), run=L(run), o=L(o), oval=val(o), was=n4(e["was"]), first=first)
         else:
-            text = W["state"].format(sig=w.names(sig, 3), is_=W["is1" if len(sig) == 1 else "isn"], val=val(run), run=run, o=o,
+            text = W["state"].format(sig=w.names(sig, 3), is_=W["is1" if len(sig) == 1 else "isn"], val=val(run), run=L(run), o=L(o),
                                      oval=val(o), first=first)
         if e.get("otherSwitch") is not None:
             lag = e["lag"]
-            text += W["step_switch" if step else "switch"].format(o=o, t=n4(e["otherSwitch"]), lag=i(_g(abs(lag), ".3g")),
+            text += W["step_switch" if step else "switch"].format(o=L(o), t=n4(e["otherSwitch"]), lag=i(_g(abs(lag), ".3g")),
                                                                   when=W["later" if lag > 0 else "earlier"])
         elif step != "both":                       # both stepped at once: each to its own value, nothing more to say
-            text += W["step_never" if step else "never"].format(o=o)
+            text += W["step_never" if step else "never"].format(o=L(o))
         if e.get("back") is not None:
             text += W["again"].format(t=n4(e["back"]))
         sch = e.get("scheduledBy")
         if sch:
             at = sorted({round(lv["at"], 3) for lv in sch["levels"]})
             text += W["sched"].format(name=i(_bare(sch["name"])), levels=", ".join(n4(x) for x in at))
-        return text + w.after(e, ref)
+        return text + w.after(e, L(ref))
     if k == "relation":
         a, b = (i(_bare(n)) for n in sig[:2])
         lo, hi = e["refRange"]
         also = ["%s / %s" % (i(_bare(p[0])), i(_bare(p[1]))) for p in (e.get("pairs") or [])[1:]]
         more = W["also"].format(list=", ".join(also[:3]), more=W["also_more"] if len(also) > 3 else "") if also else ""
-        return W["relation"].format(a=a, b=b, run=e["run"], value=n4(e["value"]), ref=ref, lo=i(_g(lo, ".3g")), hi=i(_g(hi, ".3g")),
-                                    also=more, after=w.after(e, ref))
+        return W["relation"].format(a=a, b=b, run=L(e["run"]), value=n4(e["value"]), ref=L(ref), lo=i(_g(lo, ".3g")), hi=i(_g(hi, ".3g")),
+                                    also=more, after=w.after(e, L(ref)))
     if k == "jump":
         more = W["with_it"].format(names=w.names(sig[1:], 4)) if len(sig) > 1 else ""
-        return W["jump"].format(sig=i(_bare(sig[0])), run=e["run"], frm=n4(e["from"]), to=n4(e["to"]), ref=ref,
-                                step=i(_g(e["refMaxStep"], ".3g")), more=more, after=w.after(e, ref))
+        return W["jump"].format(sig=i(_bare(sig[0])), run=L(e["run"]), frm=n4(e["from"]), to=n4(e["to"]), ref=L(ref),
+                                step=i(_g(e["refMaxStep"], ".3g")), more=more, after=w.after(e, L(ref)))
     if k == "runaway":
-        return W["runaway"].format(sig=i(_bare(sig[0])), d=i(_g(e["doubling"], ".2g")), run=e["run"], after=w.after(e, ref))
+        return W["runaway"].format(sig=i(_bare(sig[0])), d=i(_g(e["doubling"], ".2g")), run=L(e["run"]), after=w.after(e, L(ref)))
     if k == "cascade":
         return W["cascade"].format(n=i(e["count"]), of=i(e["of"]), w=i(_g(e["window"], ".2g")))
     return W["unknown"].format(sig=w.names(sig), kind=w.kind(k))
@@ -698,32 +725,33 @@ def shift_number(later: float, unc: float) -> str:
     return "%.*f ± %.*f" % (ud, v, ud, u)
 
 
-def _shift_parts(e: Dict, lang: str):
+def _shift_parts(e: Dict, lang: str, tags: Tags = None):
     """(words, which run is late, the earlier one, the shift as said, the signals in groups not shifted)."""
-    w = _Words(lang)
-    late, early = ("B", "A") if e["later"] >= 0 else ("A", "B")
+    w = _Words(lang, tags)
+    late, early = (w.L("B"), w.L("A")) if e["later"] >= 0 else (w.L("A"), w.L("B"))
     rest = [n for g in e.get("groups") or [] if not g.get("shifted") for n in g["signals"]]
     return w, late, early, w.i(shift_number(e["later"], e["uncertainty"])), rest
 
 
-def shift_sentence(e: Dict, lang: str = "en") -> str:
+def shift_sentence(e: Dict, lang: str = "en", tags: Tags = None, rng: Range = None) -> str:
     """IV10: the runs differ by a shift in time (svcore/investigate_runs.py `time_shift`) in full - which run is later,
     by how much, and what lining them up that way would leave: where to look first (it explains every parting) or the
     account's first line (some still part)."""
-    w, late, early, s, rest = _shift_parts(e, lang)
+    w, late, early, s, rest = _shift_parts(e, lang, tags)
     W, i = w.W, w.i
+    one = lambda n: "1" if n == 1 else ""                         # noqa: E731 - a verb agrees with one signal or several
     if rest:
-        text = W["shift_part"].format(sig=w.names(e["signals"]), late=late, early=early, s=s,
-                                      rest=W["shift_rest"].format(n=i(len(rest))))
+        text = W["shift_part" + one(len(e["signals"]))].format(sig=w.names(e["signals"]), late=late, early=early, s=s,
+                                                                rest=W["shift_rest" + one(len(rest))].format(n=i(len(rest))))
     else:
-        text = W["shift"].format(late=late, early=early, s=s, n=i(len(e["signals"])))
+        text = W["shift" + one(len(e["signals"]))].format(late=late, early=early, s=s, n=i(len(e["signals"])))
     checked = e.get("checked")
     if e.get("explains") == "all":
         text += W["shift_all"]
     elif e.get("explains") == "some" and e.get("first"):
         f = e["first"]
-        text += W["shift_some"].format(k=i(e["partedWith"]), m=i(min(e["partedWithout"], checked or e["partedWithout"])),
-                                       name=i(_bare(f["name"])), at=w.at(f))
+        text += W["shift_some" + one(e["partedWith"])].format(k=i(e["partedWith"]), m=i(min(e["partedWithout"], checked or e["partedWithout"])),
+                                                               name=i(_bare(f["name"])), at=w.at(f, rng))
     if checked and e.get("explains") in ("all", "some"):
         text += W["shift_checked"].format(n=i(checked))
     d = e.get("drift")
@@ -733,11 +761,11 @@ def shift_sentence(e: Dict, lang: str = "en") -> str:
     return text
 
 
-def shift_row(e: Dict, lang: str = "en") -> str:
+def shift_row(e: Dict, lang: str = "en", tags: Tags = None) -> str:
     """IV10: the same fact as a row of *what differs between the runs* (beside the constants) - short."""
-    w, late, early, s, rest = _shift_parts(e, lang)
+    w, late, early, s, rest = _shift_parts(e, lang, tags)
     W, i = w.W, w.i
-    text = (W["shift_row_part"].format(sig=w.names(e["signals"]), s=s, late=late) if rest
+    text = (W["shift_row_part" + ("1" if len(e["signals"]) == 1 else "")].format(sig=w.names(e["signals"]), s=s, late=late) if rest
             else W["shift_row"].format(late=late, early=early, s=s))
     d = e.get("drift")
     if d:
@@ -763,16 +791,16 @@ def story_at(e: Dict, lang: str = "en", rng: Range = None) -> str:
 
 
 def look_first(lf: Optional[Dict], ref: str, lang: str = "en", label: bool = True, rng: Range = None,
-               story: Optional[Sequence[Dict]] = None) -> str:
+               story: Optional[Sequence[Dict]] = None, tags: Tags = None) -> str:
     """*Where to look first*: the first parting (or switch) and the first thing the other run did that the reference
     never did - "" when nothing parted. `label`: the sentence starts with its label ("Where to look first: ...");
     False - the report writes the label itself, in bold."""
     if lf and lf.get("shift"):                   # IV10: one shift in time explains every parting - that first
-        line = shift_sentence(lf["shift"], lang)
+        line = shift_sentence(lf["shift"], lang, tags, rng)
         return "%s: %s" % (_Words(lang).W["look_label"], line) if label else line
     if not lf or not lf.get("parted"):
         return ""
-    w = _Words(lang)
+    w = _Words(lang, tags)
     p, e2 = lf["parted"], lf.get("event")
     # a number with few levels parted (it stepped); a named state switched - told by the account's own line
     full = next((e for e in story or [] if e.get("kind") == p["kind"] and e.get("t") == p["t"] and e.get("signals") == p["signals"]), p)
@@ -782,5 +810,5 @@ def look_first(lf: Optional[Dict], ref: str, lang: str = "en", label: bool = Tru
                                     at=w.at(p, rng))
     if e2:
         what = w.W["look_of"].format(kind=w.kind(e2["kind"]), names=w.names(e2["signals"], 3)) if e2.get("signals") else w.kind(e2["kind"])
-        line += w.W["look_event"].format(run=e2.get("run", ""), ref=ref, what=what, at=w.at(e2, rng))
+        line += w.W["look_event"].format(run=w.L(e2.get("run", "")), ref=w.L(ref), what=what, at=w.at(e2, rng))
     return "%s: %s" % (w.W["look_label"], line) if label else line

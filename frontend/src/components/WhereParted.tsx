@@ -17,7 +17,9 @@ import { aboutTime, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy,
   scopeNames, shiftHelps, targetOf, targetSamples, wordOf, type DivergenceSettings, type PartedScope, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
-import { lineSignals, shiftNumber, Story } from "../partedStory";
+import { lineSignals, relabel, shiftNumber, Story } from "../partedStory";
+
+type Tags = { A: string; B: string };
 import TargetSelect from "./TargetSelect";
 import WcModes from "./WcModes";
 import { usePlace } from "../shell/PanelFrame";
@@ -144,6 +146,8 @@ export default function WhereParted() {
 
   const close = () => useApp.setState({ parted: null, changeMarks: null });
   const ref = s.reference ?? "A";
+  // the owner's decision (finding 21): the account names the runs by the recordings' own letters, never by role
+  const tags: Tags = { A: A?.tag || "A", B: B?.tag || "B" };
   // IV9: an account line and its tick on the heat map light up together; a table row's heat-map row is outlined
   const [hot, setHot] = useState<number | null>(null);
   const [sel, setSel] = useState<string | null>(null);
@@ -281,9 +285,9 @@ export default function WhereParted() {
             {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: fmtNum(res.shift, lang, 4) }) : ""}</p>
           {/* IV9, the order for a reader who wants the answer in ten seconds: where to look first (the headline), what
               was changed (the inputs - usually a line), then what happened, in order */}
-          <LookFirst t={t} lang={lang} res={res} order={order} ref_={ref} action={allShift ? lineUp : null} />
-          <Inputs t={t} lang={lang} res={res} ref_={ref} settings={s} set={set} action={allShift ? null : lineUp} />
-          {(res.story?.length ?? 0) > 0 && <StoryBlock t={t} lang={lang} res={res} ref_={ref} hot={hot} setHot={setHot}
+          <LookFirst t={t} lang={lang} res={res} order={order} ref_={ref} tags={tags} action={allShift ? lineUp : null} />
+          <Inputs t={t} lang={lang} res={res} ref_={ref} tags={tags} settings={s} set={set} action={allShift ? null : lineUp} />
+          {(res.story?.length ?? 0) > 0 && <StoryBlock t={t} lang={lang} res={res} ref_={ref} tags={tags} hot={hot} setHot={setHot}
             onLine={(e) => plotPartedLine(lineSignals(e), e.t, res)} />}
         </div>
       )}
@@ -298,7 +302,7 @@ export default function WhereParted() {
             {t("pvAsRecorded", { s: `\u2066${shiftNumber(res.timeShift.later, res.timeShift.uncertainty)}\u2069` })}</p>}
           {n > 0 && <Heat t={t} lang={lang} res={res} rows={order} onRow={onRow} cols={cols} sel={sel} hot={hot} setHot={setHot}
             onEvent={s.range === "event" ? (at) => set({ event: at }) : null} />}
-          {n > 0 && <Ranking t={t} lang={lang} blocks={blocks} res={res} runs={runs} A={A} B={B} onRow={onRow} sel={sel} setSel={setSel} />}
+          {n > 0 && <Ranking t={t} lang={lang} blocks={blocks} res={res} runs={runs} A={A} B={B} tags={tags} onRow={onRow} sel={sel} setSel={setSel} />}
           {n > 0 && (
             <div className="occ-actions">
               <button className="btn primary sm pv-plot-top" onClick={() => plotPartedTop(order.slice(0, TOP_N), res)}>
@@ -315,9 +319,9 @@ export default function WhereParted() {
 /** IV9: *Where to look first* - the headline: the first parting and the first thing the other run did that the
  *  reference never did (the backend's lookFirst); an older answer with no account: the order of the partings in one
  *  sentence; nothing parted: the runs are the same. */
-function LookFirst({ t, lang, res, order, ref_, action }: { t: T; lang: Lang; res: DivergenceResult; order: PartedSignal[]; ref_: "A" | "B";
-  action: ReactNode }) {
-  const lines = new Story(t, lang, ref_).lookFirst(res.lookFirst, res.range.t0, res.range.t1, res.story ?? []);
+function LookFirst({ t, lang, res, order, ref_, tags, action }: { t: T; lang: Lang; res: DivergenceResult; order: PartedSignal[]; ref_: "A" | "B";
+  tags: Tags; action: ReactNode }) {
+  const lines = new Story(t, lang, ref_).lookFirst(res.lookFirst, res.range.t0, res.range.t1, res.story ?? []).map((x) => relabel(x, tags));
   const same = !order.length && !(res.story?.length);
   const already = res.already?.length ?? 0;
   const range = { from: fmtNum(res.range.t0, lang, 6), to: fmtNum(res.range.t1, lang, 6) };
@@ -344,7 +348,7 @@ function summaryOf(t: T, lang: Lang, order: PartedSignal[]): string {
 /** IV9: *What happened, in order* - the brief account (each line: its time, its sentence), every line on demand; a
  *  click on a line puts cursor 1 there and plots its signals of A and B (one Undo). A singular line keeps the partings
  *  it explains folded under it. */
-function StoryBlock({ t, lang, res, ref_, hot, setHot, onLine }: { t: T; lang: Lang; res: DivergenceResult; ref_: "A" | "B";
+function StoryBlock({ t, lang, res, ref_, tags, hot, setHot, onLine }: { t: T; lang: Lang; res: DivergenceResult; ref_: "A" | "B"; tags: Tags;
   hot: number | null; setHot: (i: number | null) => void; onLine: (e: PartedEvent) => void }) {
   const [all, setAll] = useState(false);
   const story = res.story ?? [];
@@ -354,18 +358,18 @@ function StoryBlock({ t, lang, res, ref_, hot, setHot, onLine }: { t: T; lang: L
   return (
     <div className="pv-story" data-lines={shown.length} data-all={all ? "1" : "0"}>
       <h4 className="eyebrow">{t("stHappened")}</h4>
-      <p className="hint pv-story-hint">{t("stHappenedHint", { ref: ref_ })}</p>
+      <p className="hint pv-story-hint">{t("stHappenedHint", { ref: tags[ref_] })}</p>
       {res.timeShift?.explains === "all" && <p className="hint pv-shift-note">{t("pvShiftAllNote")}</p>}
       <ol className="pv-story-list">
         {shown.map((e) => {
           const i = story.indexOf(e);
-          const arts = e.kind === "singular" ? st.artefacts(e) : [];
+          const arts = e.kind === "singular" ? st.artefacts(e).map((x) => relabel(x, tags)) : [];
           return (
             <li key={i} className={`pv-line-ev${hot === i ? " hot" : ""}${e.brief ? "" : " full"}`} data-kind={e.kind} data-t={e.t}
               onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)}>
               <button className="linklike pv-ev" title={t("stLineHint")} onClick={() => onLine(e)}>
                 <span className="pv-ev-t num">{st.when(e.t, e.tUncertainty, res.range.t0, res.range.t1)}</span>
-                <span className="pv-ev-text">{st.line(e)}</span>
+                <span className="pv-ev-text">{relabel(st.line(e), tags)}</span>
               </button>
               {arts.length > 0 && <details className="pv-arts"><summary>{t("stArtsSummary", { n: arts.length })}</summary><ul>{arts.map((x, k) => <li key={k}>{x}</li>)}</ul></details>}
             </li>
@@ -383,7 +387,7 @@ function StoryBlock({ t, lang, res, ref_, hot, setHot, onLine }: { t: T; lang: L
 
 /** What differs between the runs before any signal is looked at, above the ranking: IV10's shift in time (said, with
  *  *Line up by ...* - never applied by itself), the constants that differ, then the signals only one run has. */
-function Inputs({ t, lang, res, ref_, settings, set, action }: { t: T; lang: Lang; res: DivergenceResult; ref_: "A" | "B";
+function Inputs({ t, lang, res, ref_, tags, settings, set, action }: { t: T; lang: Lang; res: DivergenceResult; ref_: "A" | "B"; tags: Tags;
   settings: DivergenceSettings; set: (p: Partial<DivergenceSettings>) => void; action: ReactNode }) {
   const [open, setOpen] = useState(false);
   const inputs = inputsOf(res);
@@ -395,7 +399,7 @@ function Inputs({ t, lang, res, ref_, settings, set, action }: { t: T; lang: Lan
       {ts && (
         // IV10: the fact as a row, like the constants - said in full once: where to look first, or the account's line
         <p className="pv-shift" data-explains={ts.explains}>
-          {new Story(t, lang, ref_).shiftRow({ t: res.range.t0, kind: "shift", ...ts })}
+          {relabel(new Story(t, lang, ref_).shiftRow({ t: res.range.t0, kind: "shift", ...ts }), tags)}
           {action && <>{" "}{action}</>}
         </p>
       )}
@@ -405,18 +409,18 @@ function Inputs({ t, lang, res, ref_, settings, set, action }: { t: T; lang: Lan
       )}
       {inputs.length ? (
         <table className="data pv-const">
-          <thead><tr><th>{t("pvColConst")}</th><th>A</th><th>B</th></tr></thead>
+          <thead><tr><th>{t("pvColConst")}</th><th>{tags.A}</th><th>{tags.B}</th></tr></thead>
           <tbody>{inputs.map((x) => (
             <tr key={x.name} data-name={x.name}><td><bdi dir="ltr">{x.name}</bdi></td><td className="num">{val(x.a)}</td><td className="num">{val(x.b)}</td></tr>))}</tbody>
         </table>
       ) : <p className="hint">{t("pvInputsNone")}</p>}
       {(res.onlyA.length > 0 || res.onlyB.length > 0) && (
-        <p className="hint pv-only">{t("pvOnly", { a: res.onlyA.length, b: res.onlyB.length })}{" "}
+        <p className="hint pv-only">{relabel(t("pvOnly", { a: res.onlyA.length, b: res.onlyB.length }), tags)}{" "}
           <button className="linklike pv-only-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "pvOnlyHide" : "pvOnlyShow")}</button></p>
       )}
       {open && <ul className="pv-only-list">
-        {res.onlyA.length > 0 && <li><b>{t("pvOnlyA")}:</b> <bdi dir="ltr">{res.onlyA.join(", ")}</bdi></li>}
-        {res.onlyB.length > 0 && <li><b>{t("pvOnlyB")}:</b> <bdi dir="ltr">{res.onlyB.join(", ")}</bdi></li>}
+        {res.onlyA.length > 0 && <li><b>{relabel(t("pvOnlyA"), tags)}:</b> <bdi dir="ltr">{res.onlyA.join(", ")}</bdi></li>}
+        {res.onlyB.length > 0 && <li><b>{relabel(t("pvOnlyB"), tags)}:</b> <bdi dir="ltr">{res.onlyB.join(", ")}</bdi></li>}
       </ul>}
     </div>
   );
@@ -427,8 +431,8 @@ const DICT = dictionaries.en as Record<string, string>;
 const ltr = (v: string) => `\u2066${v}\u2069`;
 
 /** The ranking: earliest first, ties as one block; a row in one click (A, B and A − B on the plots). */
-function Ranking({ t, lang, blocks, res, runs, A, B, onRow, sel, setSel }: { t: T; lang: Lang; blocks: ReturnType<typeof rankBlocks>; res: DivergenceResult;
-  runs: RunInfo[]; A: Target | null; B: Target | null; onRow: (x: PartedSignal) => void; sel: string | null; setSel: (n: string | null) => void }) {
+function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }: { t: T; lang: Lang; blocks: ReturnType<typeof rankBlocks>; res: DivergenceResult;
+  runs: RunInfo[]; A: Target | null; B: Target | null; tags: Tags; onRow: (x: PartedSignal) => void; sel: string | null; setSel: (n: string | null) => void }) {
   let k = 0;
   const st = new Story(t, lang, "A");
   const num = (v: number, d = 4) => fmtNum(v, lang, d);
@@ -438,7 +442,7 @@ function Ranking({ t, lang, blocks, res, runs, A, B, onRow, sel, setSel }: { t: 
     <div className="pv-rank">
       <h4 className="eyebrow">{t("pvRanking")}</h4>
       <table className="data pv-table">
-        <thead><tr><th>#</th><th>{t("pvColSignal")}</th><th>{t("pvColWhen")}</th><th>{t("pvColSize")}</th><th>{t("pvColWhy")}</th><th>{t("pvColFollows")}</th></tr></thead>
+        <thead><tr><th>#</th><th>{t("pvColSignal")}</th><th>{t("pvColWhen")}</th><th>{relabel(t("pvColSize"), tags)}</th><th>{t("pvColWhy")}</th><th>{t("pvColFollows")}</th></tr></thead>
         {blocks.map((bl, bi) => (
           <tbody key={bi} className={bl.rows.length > 1 ? "pv-tieblock" : undefined}>
             {bl.rows.length > 1 && <tr className="pv-tie"><td colSpan={6}>{t("pvTie", { a: num(bl.t0), b: num(bl.t1) })}</td></tr>}
@@ -461,7 +465,7 @@ function Ranking({ t, lang, blocks, res, runs, A, B, onRow, sel, setSel }: { t: 
                   {/* IV9: an uncertain time as the range it lies in */}
                   <td className="num pv-when">{u > 0 ? st.when(x.t ?? 0, u, res.range.t0, res.range.t1) : <bdi dir="ltr">{num(x.t ?? 0)}</bdi>}</td>
                   <td className="pv-size">
-                    <span className={x.up ? "up" : "down"}>{x.up ? "↑" : "↓"} {t(x.up ? "pvUp" : "pvDown")}</span>
+                    <span className={x.up ? "up" : "down"}>{x.up ? "↑" : "↓"} {relabel(t(x.up ? "pvUp" : "pvDown"), tags)}</span>
                     {end && <span className="muted"> · {t("pvAtEnd", { d: ltr(num(end.d, 3)) })} ({t("pvTimes", { x: ltr(num(Math.min(end.ratio, 1e6), 2)) })})</span>}
                     {ev && <span className="muted"> · {t("pvAtEvent", { d: ltr(num(ev.d, 3)) })}</span>}
                   </td>

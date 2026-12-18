@@ -477,3 +477,20 @@ def test_hebrew_verbs_agree_with_one_signal_and_with_several():
     assert "התחלף ראשון" in look_first(state, "A", "he", story=named)
     two = {"parted": {"t": 3, "kind": "parted", "signals": ["a", "b"]}}
     assert "נפרדו ראשונים" in look_first(two, "A", "he") and "a, b parted first" in look_first(two, "A", "en")
+
+
+def test_the_report_names_the_runs_by_their_tags_not_by_role():
+    """The owner's decision (finding 21): the account says the recordings' own letters. Here the first recording is
+    tagged B and the second A (as after the app's Swap): every letter of the part is the tag, the CLI's (no tags) is
+    the arguments' order."""
+    s = Store()
+    a, b = s.open_file(A).id, s.open_file(B).id
+    plain = _parted(s, a, b)
+    s.set_mark(a, tag="B")
+    s.set_mark(b, tag="A")
+    swapped = _parted(s, a, b)
+    assert "motor.torque steps to 1.1 in B, where A steps to 1" in plain
+    assert "motor.torque steps to 1.1 in A, where B steps to 1" in swapped
+    assert "(B is the reference;" in swapped and "**Where pump_kt050.csv (B) and pump_kt055.csv (A) parted**" in swapped
+    assert "| Constant | B | A |" in swapped and "B below A" in swapped
+    assert "(A is the reference;" in plain and "A below B" in plain

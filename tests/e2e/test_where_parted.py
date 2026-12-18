@@ -116,9 +116,21 @@ def test_swap_names_each_file_by_one_letter_and_the_inputs_line_up(pg):
     """The sceptical pass: after Swap the reference select said "B · pump_kt050.csv" beside Run B's "A · pump_kt050.csv"
     (a role letter beside the recording's tag); the inputs' A / B headers sat centred over end-aligned values."""
     _open_pair(pg)
+    texts = lambda: [pg.inner_text(".pv-story-hint")] + pg.locator(".pv-story .pv-ev-text").all_inner_texts() + pg.locator(".pv-look-line").all_inner_texts()
+    before = texts()
     pg.click(".pv-swap")
     pg.wait_for_function("window.__sv.state().parted.settings.reference === 'B'")
     _answered(pg)
+    # finding 21 (decided): the account names the runs by the recordings' tags - after Swap pump_kt055 is still B and
+    # the reference still A; the same facts (which run a sentence starts with may change, never a letter's file)
+    plain = lambda xs: [x.replace("\u2068", "").replace("\u2069", "").replace("\u2066", "") for x in xs]
+    after = plain(texts())
+    assert after[0] == plain(before)[0] == "A is the reference - an order of events, never a cause"
+    assert "motor.torque steps to 1.1 in B, where A steps to 1 - the first parting" in plain(before)
+    assert "motor.torque steps to 1 in A, where B steps to 1.1 - the first parting" in after
+    assert [x for x in after if "shaft.speed parted" in x] == [x for x in plain(before) if "shaft.speed parted" in x]
+    assert pg.locator(".pv-row").first.locator(".pv-size").inner_text().startswith("↑ B above A")   # the same fact as "A below B"
+    assert pg.inner_text(".pv-table thead") .count("B − A") == 1                            # its difference, by the tags
     ref = pg.locator(".pv-ref").evaluate("e => e.options[e.selectedIndex].text")
     run_b = pg.locator(".pv-b").evaluate("e => e.options[e.selectedIndex].text")
     assert ref == run_b and "pump_kt050" in ref                            # the same file, the same words

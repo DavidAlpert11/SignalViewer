@@ -227,6 +227,16 @@ export function stepped(ev: PartedEvent): "both" | "one" | null {
   return theirs !== e.was ? "both" : "one";
 }
 
+/** The runs' letters as the recordings' own tags (the plots, the lists, the selects show them): the analysis says "A" and
+ *  "B" for its two roles; after Swap role A is the recording tagged B. Each standalone letter outside a name or a number
+ *  (those are isolated, U+2066 / U+2068 ... U+2069) is put once, all at the same time - never swapped back. No change
+ *  when the tags are A and B, missing or the same. */
+export function relabel(text: string, tags: { A: string; B: string } | null | undefined): string {
+  if (!tags || !tags.A || !tags.B || tags.A === tags.B || (tags.A === "A" && tags.B === "B")) return text;
+  return text.split(/([\u2066\u2068][^\u2069]*\u2069)/).map((part) => (/^[\u2066\u2068]/.test(part) ? part
+    : part.replace(/(^|[^\p{L}\p{N}_])([AB])(?![\p{L}\p{N}_])/gu, (_m, pre: string, x: "A" | "B") => pre + tags[x]))).join("");
+}
+
 /** The signals a line puts on the plots: a relation's pairs (both signals of each), else its signals; the folded
  *  partings of a singular line add nothing (its triple is its signals). */
 export function lineSignals(ev: PartedEvent): string[] {
