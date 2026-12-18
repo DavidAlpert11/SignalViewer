@@ -23,7 +23,8 @@ function RunOptions() {
   const t = useT();
   const l = useStudyPanel((x) => x.study?.launcher) ?? {};
   const workers = l.local_workers ?? 2;
-  const cores = Math.max(1, (navigator.hardwareConcurrency || 2) - 1);
+  // In parallel is at least two (a 2-core PC gave 1: the button set one at a time and nothing changed)
+  const cores = Math.max(2, (navigator.hardwareConcurrency || 2) - 1);
   const of = l.on_fail ?? {}, wd = l.workdir ?? {};
   return (
     <div className="su-run-options">
