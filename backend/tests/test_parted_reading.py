@@ -215,3 +215,22 @@ def test_the_report_part_says_the_table_refusal_in_hebrew():
            "99 % of the rows (one row per run?). This compares recordings over time. Open the table in Sweeps, or on "
            "the command line: signalviewer-cli why TABLE --result COLUMN, signalviewer-cli sweep TABLE.")
     assert any(re.fullmatch(pat, msg) for pat, _ in S["he"]["pa_err"])
+
+
+def test_degrees_against_radians_under_a_bare_name_are_not_compared():
+    """N-M8: "pitch [deg]" against "pitch" holding radians - a likely unit mismatch, kept apart, not 'parts at 0.01 s'."""
+    t = np.round(np.arange(0, 20, 0.01), 9)
+    deg = 10 * np.sin(t)
+    res = where_parted(_src({"A": {"pitch [deg]": (t, deg), "x": (t, t)}, "B": {"pitch": (t, np.radians(deg)), "x": (t, t)}}),
+                       PartedRequest(runsA=["A"], runsB=["B"]))
+    assert res["unitsDiffer"] == [{"a": "pitch [deg]", "b": "pitch"}] and not res["ranked"]
+    same = where_parted(_src({"A": {"pitch [deg]": (t, deg)}, "B": {"pitch": (t, deg.copy())}}),
+                        PartedRequest(runsA=["A"], runsB=["B"]))
+    assert not same.get("unitsDiffer") and [x["name"] for x in same["same"]] == ["pitch [deg]"]
+
+
+def test_a_results_table_numbered_by_run_is_refused(capsys):
+    """M8: the firing table's first column is run_id (1 .. N) - a table of results, not a time."""
+    f = os.path.join(EX, "ballistics", "firing_table.csv")
+    rc, _, err = _run(capsys, "parted", f, f)
+    assert rc == 1 and "its column 'run_id', read as the time, numbers the runs" in err

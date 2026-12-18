@@ -843,6 +843,8 @@ S: Dict[str, Dict[str, Any]] = {
              "לשתי הריצות אין סיגנל באותו שם: ב-A יש {0}; ב-B יש {1}. השמות דומים ({2}). סיגנלים מותאמים לפי השם (מלבד יחידה שכתובה בשם, או '/' במקום '.'): תנו להם אותם שמות בשני הקבצים, או בדקו שאלה שתי הריצות שהתכוונתם אליהן."),
             (r"The two runs have no signal of the same name: A has (.+?); B has (.+?)\. Signals are paired .*",
              "לשתי הריצות אין סיגנל באותו שם: ב-A יש {0}; ב-B יש {1}. סיגנלים מותאמים לפי השם (מלבד יחידה שכתובה בשם, או '/' במקום '.'): תנו להם אותם שמות בשני הקבצים, או בדקו שאלה שתי הריצות שהתכוונתם אליהן."),
+            (r"(.+?) looks like a table of results, not a recording: its column '(.+?)', read as the time, numbers the runs .*",
+             "{0} נראה כמו טבלת תוצאות ולא הקלטה: העמודה \"{1}\", שנקראה כזמן, ממספרת את הריצות (מזהה ריצה) - שורה לכל ריצה? הניתוח הזה משווה הקלטות לאורך זמן. פתחו את הטבלה ב-Sweeps, או בשורת הפקודה: signalviewer-cli why TABLE --result COLUMN, signalviewer-cli sweep TABLE."),
             (r"(.+?) looks like a table of results, not a recording: its column '(.+?)', read as the time, repeats its value in (\d+) % of the rows .*",
              "{0} נראה כמו טבלת תוצאות ולא הקלטה: העמודה \"{1}\", שנקראה כזמן, חוזרת על ערכה ב-{2}% מהשורות (שורה לכל ריצה?). הניתוח הזה משווה הקלטות לאורך זמן. פתחו את הטבלה ב-Sweeps, או בשורת הפקודה: signalviewer-cli why TABLE --result COLUMN, signalviewer-cli sweep TABLE."),
             (r"(\d+) of (A|B)'s files have a signal '(.+)' over the same time - .*",

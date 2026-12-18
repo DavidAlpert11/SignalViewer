@@ -165,23 +165,34 @@ _CLOCK = re.compile(r"time|date|clock|stamp|^t$|^ts$|^secs?$|^seconds?$|\[(?:s|m
 
 def tables(src: Source, rids: List[str], who: str) -> None:
     """M8: refuse a file that is a table of results, not a recording - its column read as the time is not named as a
-    time and repeats its value in most rows (a parameter of the runs: Kp 0.5 in 100 rows). A recording's clock does
-    not, nor does one named as a time (whole seconds written at 10 Hz). Duplicates as the data-quality check counts
-    them (svcore/quality.py)."""
+    time and either names the runs (a run id, as Sweeps tells an id column: svcore/sweep/columns.py) or repeats its
+    value in most rows (a parameter of the runs: Kp 0.5 in 100 rows). A recording's clock does neither, nor does one
+    named as a time (whole seconds written at 10 Hz); a row number (index, row) is a recording's sample count.
+    Duplicates as the data-quality check counts them (svcore/quality.py)."""
     from svcore.quality import time_quality
+    from svcore.sweep.columns import _ID_NAME
     for rid in rids:
         col = src.clock(rid)
         if not col or _CLOCK.search(col):
             continue
-        first = next(iter(src.signals(rid) or {}), None)
-        if first is None:
-            continue
-        q = time_quality(np.asarray(src.signal(f"{rid}/{first}")[0], dtype=np.float64))
-        if q["n"] >= 10 and q["duplicates"] > 0.5 * q["n"]:
+        why = ""
+        if _ID_NAME.search(col) and not _ROW.fullmatch(col.strip()):
+            why = "numbers the runs (a run id)"
+        else:
+            first = next(iter(src.signals(rid) or {}), None)
+            if first is None:
+                continue
+            q = time_quality(np.asarray(src.signal(f"{rid}/{first}")[0], dtype=np.float64))
+            if q["n"] >= 10 and q["duplicates"] > 0.5 * q["n"]:
+                why = f"repeats its value in {100 * q['duplicates'] / q['n']:.0f} % of the rows"
+        if why:
             raise RequestError(f"{who} looks like a table of results, not a recording: its column '{col}', read as the "
-                               f"time, repeats its value in {100 * q['duplicates'] / q['n']:.0f} % of the rows (one row "
-                               "per run?). This compares recordings over time. Open the table in Sweeps, or on the "
-                               "command line: signalviewer-cli why TABLE --result COLUMN, signalviewer-cli sweep TABLE.")
+                               f"time, {why} (one row per run?). This compares recordings over time. Open the table in "
+                               "Sweeps, or on the command line: signalviewer-cli why TABLE --result COLUMN, "
+                               "signalviewer-cli sweep TABLE.")
+
+
+_ROW = re.compile(r"(?i)#|index|idx|row|rows|sample|samples|n")
 
 
 Side = Dict[str, Tuple[str, ...]]      # name -> the signal ids it is read from (one; several: parts of one recording in time)
@@ -263,6 +274,34 @@ def _key(name: str) -> str:
     container uses ("BARO/alt" in an HDF5 group, "BARO.alt" in a CSV)."""
     from svcore.naming import without_unit
     return without_unit(name).replace("/", ".")
+
+
+def _angle_units(src: Source, paired: List[Tuple[str, str, str]], apart: List[Tuple[str, str]], a_side: Side,
+                 b_side: Side) -> Tuple[List[Tuple[str, str, str]], List[Tuple[str, str]]]:
+    """N-M8: a pair named apart from a unit whose unit is an angle's on one side only ("pitch [deg]" against "pitch"),
+    and whose values are spread 180 / pi times wider on one side: the other side holds the other angle unit (radians
+    against degrees) - left apart with the pairs whose units differ, never compared as numbers of one unit."""
+    from svcore.compare import _ANGLE_UNITS
+    keep, out = [], list(apart)
+    for p, x, y in paired:
+        ux, uy = (_unit(x) or "").lower(), (_unit(y) or "").lower()
+        if x == y or bool(ux) == bool(uy) or (ux or uy) not in _ANGLE_UNITS:
+            keep.append((p, x, y))
+            continue
+        try:
+            sx, sy = (float(np.subtract(*np.nanpercentile(np.asarray(_read(src, side[n])[1], dtype=np.float64), [95, 5])))
+                      for side, n in ((a_side, x), (b_side, y)))
+        except (KeyError, ValueError, TypeError):
+            keep.append((p, x, y))
+            continue
+        per = _ANGLE_UNITS[ux or uy]
+        ratio = (sx / sy if ux else sy / sx) if min(sx, sy) > 0 else 0.0     # the unit's side over the bare one
+        other = 360.0 / per if per == 2 * np.pi else 2 * np.pi / per          # what the bare side would be in
+        if ratio and 0.75 < ratio * other < 1.33 and abs(ratio - 1) > 0.5:
+            out.append((x, y))
+        else:
+            keep.append((p, x, y))
+    return keep, out
 
 
 def pair_names(a: List[str], b: List[str]) -> Tuple[List[Tuple[str, str, str]], List[Tuple[str, str]]]:
@@ -382,6 +421,7 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
     a_side, a_texts = _side(src, req.runsA, "A")
     b_side, b_texts = _side(src, req.runsB, "B")
     paired, apart = pair_names(list(a_side), list(b_side))
+    paired, apart = _angle_units(src, paired, apart, a_side, b_side)
     # keyed by the pair's name from here on: each side's signal ids of it (its own name in its file)
     a_names: Side = {p: a_side[x] for p, x, _ in paired}
     b_names: Side = {p: b_side[y] for p, _, y in paired}
