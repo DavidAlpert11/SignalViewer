@@ -273,6 +273,17 @@ def tsec(v: Optional[float]) -> str:
     return "—" if v is None else sec(v, 6)
 
 
+STRENGTH_CAP = 999.0    # how far beyond its usual noise a change is said, up to this (the screen's cap too): a signal
+                        # still before the moment has a noise of ~0 and a ratio of 1e14 that means only "any change"
+
+
+def strength(v: Optional[float]) -> str:
+    """What changed's strength (x its usual noise) as a reader uses it: capped at STRENGTH_CAP ("> 999")."""
+    if v is None:
+        return "—"
+    return "> %g" % STRENGTH_CAP if v > STRENGTH_CAP else "%.3g" % v
+
+
 def sec(t: float, sig: int = 4) -> str:
     """A moment, whatever its magnitude (U1): `sig` significant digits, but never fewer decimals than a moment of
     10^(sig-1) s gets - a clock in epoch seconds (1.7e9) keeps its hundredths ("1702912345.25", never "1.7e+09"); the
@@ -517,7 +528,7 @@ def changed(p: Part, rids: List[str], arg: str, o: Dict):
             head.append(S_["wc_col_in"].format(name=st.get(other).name))
         rows = []
         for x in shown:
-            r = [x["name"], rel(x["t"]), S_["wc_up"] if x.get("up") else S_["wc_down"], fmt(x.get("strength")),
+            r = [x["name"], rel(x["t"]), S_["wc_up"] if x.get("up") else S_["wc_down"], strength(x.get("strength")),
                  "—" if x.get("score") is None else "%d" % round(100 * float(x["score"]))]
             if with_cmp and cmp:
                 c = cmp["items"].get(x["name"]) or {"status": "missing"}

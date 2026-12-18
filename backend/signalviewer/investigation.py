@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from app.reportparts_base import S
-from app.reportparts_investigate import between, look_first, nums, shift_number, shift_row, story_at, story_sentence, tsec
+from app.reportparts_investigate import between, look_first, nums, shift_number, shift_row, story_at, story_sentence, strength, tsec
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -396,7 +396,7 @@ def changed_lines(inv: Dict[str, Any]) -> List[str]:
         for i, x in enumerate(live):
             r = [str(i + 1), x["name"], _t(x.get("t")), f"{x['rel']:+.3g} s" if x.get("rel") is not None else "-",
                  "up" if x.get("up") else "down", f"{100 * x.get('stay', 0):.0f} %",
-                 f"{x.get('strength', 0):.3g} x noise"]
+                 f"{strength(x.get('strength', 0))} x noise"]
             if cmp and cmp.get("items"):
                 c = cmp["items"].get(x["name"]) or {"status": "missing"}
                 r.append(f"changed at {_t(c.get('t'))}" if c["status"] == "changed" else str(c["status"]))

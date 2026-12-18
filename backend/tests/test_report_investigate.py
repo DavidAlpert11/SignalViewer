@@ -553,7 +553,7 @@ def test_two_sums_of_noise_drifting_apart_said_quietly_in_both_languages():
 def test_numbers_a_reader_can_use():
     """U1: a moment on an epoch clock keeps its hundredths; U2: two different numbers never read the same; U4: what
     changed's strength over a noise of ~0 is capped as the screen does."""
-    from app.reportparts_investigate import between, nums, sec, story_sentence, tsec
+    from app.reportparts_investigate import between, nums, sec, story_sentence, strength, tsec
     from app.reportparts_base import S
     assert sec(1702912345.25) == "1702912345.25" and sec(8.02) == "8.02" and tsec(291.717) == "291.717"
     assert between(1700000012.34, 2.5, S["en"]) == "between 1700000009.84 and 1700000014.84 s"
@@ -563,3 +563,4 @@ def test_numbers_a_reader_can_use():
     assert "35.641 (A stayed within 35.637 .. 35.64)" in story_sentence(out, "A")
     jump = {"t": 2, "kind": "jump", "signals": ["lon"], "run": "B", "from": 34.8712, "to": 34.8743, "refMaxStep": 1e-4}
     assert "34.871 -> 34.874" in story_sentence(jump, "A")
+    assert strength(9.94e14) == "> 999" and strength(24.8) == "24.8"
