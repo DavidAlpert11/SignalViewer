@@ -13,7 +13,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, autosaved, env, pg  # noqa: E402,F401
+from test_features import S, autosaved, env, pg, until  # noqa: E402,F401
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "backend"))
 from svcore.palette import TRACE_COLORS  # noqa: E402
@@ -63,6 +63,31 @@ def test_the_example_joined_undo_redo_and_restored(pg):
     pg.wait_for_function("""async () => (await (await fetch('/api/runs')).json()).filter(r => r.format === 'group').length === 0""", timeout=10000)
     pg.reload()
     pg.wait_for_function(GROUPS + ".length === 3", timeout=60000)
+
+
+def test_a_step_on_a_joined_recordings_signal_is_restored(pg):
+    """A change made on a joined recording's signal (x2 + 1) comes back with the work - it was restored before the
+    joined recordings were made again, and lost (found by the round IV checks, an 8649b7b session opened on main)."""
+    _join(pg)
+    gid = S(pg, "s.runs.find(r => r.format === 'group' && r.name === 'nominal').id")
+    pg.evaluate("""async (id) => {
+        const r = await (await fetch('/api/transforms', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                     body: JSON.stringify({specs: {[id + '/ctrl.q_cmd']: {scale: 2, offset: 1}}})})).json();
+        window.__sv.setState({ runs: r.runs }); }""", gid)
+    STEP = "(window.__sv.state().runs.find(r => r.id === %s)?.signals.find(x => x.name === 'ctrl.q_cmd')?.transform || {}).scale === 2" % json.dumps(gid)
+    pg.wait_for_function(STEP, timeout=10000)
+    until(pg, """async (id) => { const r = await (await fetch('/api/autosave')).json();
+        return ((r.state && r.state.transforms || {})[id + '/ctrl.q_cmd'] || {}).scale === 2; }""", gid)
+    # the server forgets the step and the joined recordings (as a new start does - the page is not told); the restored
+    # work makes both again
+    pg.evaluate("""async (id) => { await fetch('/api/transforms', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                body: JSON.stringify({specs: {[id + '/ctrl.q_cmd']: null}})});
+        await fetch('/api/groups', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({groups: []})}); }""", gid)
+    pg.wait_for_function("""async () => (await (await fetch('/api/runs')).json()).filter(r => r.format === 'group').length === 0""", timeout=10000)
+    pg.reload()
+    pg.wait_for_function(GROUPS + ".length === 3", timeout=60000)
+    pg.wait_for_function(STEP, timeout=30000)
+    assert S(pg, "s.runs.find(r => r.id === %s).signals.find(x => x.name === 'ctrl.q_cmd').transform" % json.dumps(gid)) == {"scale": 2, "offset": 1}
 
 
 def test_fx_three_joined_recordings_read_a_b_c_in_three_colours(pg):

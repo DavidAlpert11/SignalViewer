@@ -493,11 +493,15 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
     // 1.21: ArduPilot's "degheading" / "UNKNOWN" units left the names ("ATT.Yaw [degheading]" is
     // "ATT.Yaw [deg]"): a session saved before maps its references to the names the file has now
     state = legacyUnitNames(state, res.restored);
-    // changes made on signals themselves (before derived signals, which may use them)
-    if (state.transforms && Object.keys(state.transforms).length) {
-      const specs = Object.fromEntries(Object.entries(state.transforms).filter(([id]) => keep.has(id.split("/")[0])));
+    // changes made on signals themselves (before derived signals, which may use them): the files' now, the made and
+    // joined recordings' once they are made again (a step on a joined recording's signal was lost on opening)
+    const stepsDone = new Set<string>();
+    const restoreSteps = async () => {
+      const specs = Object.fromEntries(Object.entries(state.transforms ?? {}).filter(([id]) => !stepsDone.has(id) && keep.has(id.split("/")[0])));
+      Object.keys(specs).forEach((id) => stepsDone.add(id));
       if (Object.keys(specs).length) await api.setTransformSpecs(specs as never).catch(() => {});
-    }
+    };
+    await restoreSteps();
     // MSG2: the recordings made from messages (their streams' files are open now), before the derived signals
     if (state.ws.messageStreams?.some((m: MessageStream) => m.made?.length)) {
       for (const id of await remakeRecordings(state.ws.messageStreams)) keep.add(id);
@@ -507,6 +511,7 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
       const r = await api.putGroups(state.ws.recordingGroups.map((g: RecordingGroup) => ({ id: g.id, name: g.name, members: g.members }))).catch(() => null);
       for (const g of r?.runs.filter((x) => x.format === "group") ?? []) keep.add(g.id);
     }
+    await restoreSteps();
     let derivedFailed = 0;
     if (state.derived?.length) {
       // IV1: steps the server still holds on made signals of these names (the same work opened again) go first - a
