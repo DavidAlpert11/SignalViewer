@@ -589,7 +589,7 @@ def test_the_names_not_matched_one_to_one_are_said_as_the_cli_says_them(tmp_path
     assert "also differ, as any two recordings' dates do: RMC.date [d]" in cli
 
 
-@pytest.mark.parametrize("lang,words", [("en", "A and B share no common variation"), ("he", "אין שום תנודה משותפת")])
+@pytest.mark.parametrize("lang,words", [("en", "A and B share no common variation"), ("he", "אין שום שונות משותפת")])
 def test_the_part_says_which_same_signals_share_no_common_variation(lang, words):
     rng = np.random.default_rng(3)
     t = np.arange(0, 60, 0.01)
