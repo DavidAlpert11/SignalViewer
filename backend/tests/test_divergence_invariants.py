@@ -473,10 +473,9 @@ def test_an_identical_bystander_does_not_weaken_a_shift_that_explains_everything
     assert r1["timeShift"]["explains"] == "all"
 
 
-@pytest.mark.xfail(strict=True, reason="'not a number in B from here, while A has them' is told where A has no samples "
-                   "either: A ended (its last sample at 10.0 s) and B carries NaN after its end (an export on a common "
-                   "time base pads a slow signal with NaN - copter_flight.bin against its own .h5 export).")
 def test_no_data_is_told_only_while_the_other_run_has_data():
+    """"Not a number in B, while A has them" only where A has numbers: A's samples end at 10.0 s and B carries NaN
+    after it (an export on a common time base pads a slow signal) - nothing is one run's there."""
     ta, tb = np.round(np.arange(0, 10.001, 0.4), 9), np.round(np.arange(0, 10.5, 0.04), 9)
     xa, xb = np.round(np.sin(ta), 4), np.round(np.sin(tb), 4)
     xb[tb > 10.0] = np.nan

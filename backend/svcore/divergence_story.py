@@ -265,17 +265,25 @@ def _singular(g: Dict[str, Tuple[str, Optional[str]]], by: Dict[str, Tuple[Serie
 
 
 def _nodata(name: str, a: Series, b: Series, r0: float, r1: float, persist: int, period: float) -> List[Dict]:
+    """A signal's values turn not-a-number ("nan") or its samples stop ("nosamples") in one run only - told only while
+    the OTHER run still has data (a number at or after that moment): where both have stopped, nothing is one run's
+    (a run that ended is the `ends` line, once; an export pads a slow signal with NaN up to the common end)."""
     out = []
+    last = {}
+    for run, (t, y) in (("A", a), ("B", b)):
+        ok = np.flatnonzero(np.isfinite(y))
+        last[run] = float(t[ok[-1]]) if len(ok) else -np.inf          # its last number
     for run, (t, y), (to, yo) in (("A", a, b), ("B", b, a)):
+        o = "B" if run == "A" else "A"
         m = _in(t, r0, r1)
         tt, yy = t[m], y[m]
         bad = ~np.isfinite(yy)
         i = first_run(bad, 0, len(yy), persist) if bad.any() else None     # IV perf: no gap, nothing to look for
-        if i is not None and _at(to, yo, float(tt[i])) is not None:
+        if i is not None and float(tt[i]) <= last[o] and _at(to, yo, float(tt[i])) is not None:
             out.append({"t": float(tt[i]), "kind": "nodata", "signals": [name], "run": run, "cause": "nan"})
             continue
-        if len(t) and len(to) and float(to[-1]) - float(t[-1]) > ENDS_PERIODS * period and r0 <= float(t[-1]) < r1:
-            out.append({"t": float(t[-1]), "kind": "nodata", "signals": [name], "run": run, "cause": "nosamples"})
+        if len(t) and last[o] - last[run] > ENDS_PERIODS * period and r0 <= last[run] < r1:
+            out.append({"t": last[run], "kind": "nodata", "signals": [name], "run": run, "cause": "nosamples"})
     return out
 
 
