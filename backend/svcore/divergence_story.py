@@ -399,7 +399,7 @@ def _state(name: str, a: Series, b: Series, x: Dict, labels: Dict[str, Tuple[Dic
         back = None if k is None else float(u[k])
     return {"t": t, "kind": "state", "signals": [name], "run": run, "a": va, "b": vb, "textA": text(va, la),
             "textB": text(vb, lb), "was": was, "otherSwitch": other, "lag": None if other is None else other - t,
-            "back": back, "tUncertainty": x.get("tUncertainty", 0.0), "rank": rank}
+            "back": back, "tUncertainty": 0.0, "rank": rank}
 
 
 WALK_MIN = 30           # a random walk is judged on at least this many increments of the difference
@@ -612,6 +612,7 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
                     if y is not None and y["t"] >= ev["t"] - (y.get("tUncertainty") or 0.0):
                         y["artefact"] = "singular"
     walks: List[str] = []
+    exact: Dict[str, float] = {}             # a level signal's switch, exact to the sample: the ranking says the same
     for name, x in parted.items():
         if name not in by:
             continue
@@ -626,6 +627,8 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
             if ev is not None:
                 states.add(name)
                 events.append(ev)
+                if ev["t"] >= r0:
+                    exact[name] = ev["t"]
             else:
                 states.discard(name)
             continue
@@ -633,6 +636,15 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
                    _runaway(name, sa, sb, x, r1), _jump(name, s_ref, s_oth, r0, r1, other, x)):
             if ev:
                 events.append(ev)
+    if exact:                                # one source for the table and the account (N-M3)
+        from svcore.divergence import ties
+        for name, t in exact.items():
+            parted[name]["t"], parted[name]["tUncertainty"] = t, 0.0
+        ranked.sort(key=lambda x: (x["t"], x["name"]))
+        res["groups"] = ties(ranked)
+        for e in events:
+            if e["kind"] == "state":
+                e["rank"] = ranked.index(parted[e["signals"][0]]) + 1
     nd: Dict[Tuple[str, str, float], Dict] = {}
     holes = [ev for key in ("ranked", "same", "already") for x in res[key] for ev in _gaps(x, r0, r1, by.get(x["name"]))]
     for name, (sa, sb) in by.items():
@@ -671,6 +683,9 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
         events.append({"t": w0["t"], "kind": "drift", "signals": walks, "tUncertainty": w0.get("tUncertainty") or 0.0})
         for x in xs:
             x["drift"] = "walk"
+        for x in ranked:                     # a drift has no moment: nothing follows it, it follows nothing (N-M5)
+            if x["name"] in walks or (x.get("follows") or {}).get("name") in walks:
+                x.pop("follows", None)
     near = max(CASCADE_WINDOW * (r1 - r0), CASCADE_PERIODS * (period or 0.0))
     out = account(events, ranked, res.get("groups") or [], cas, states | set(walks), vector_groups(list(by)), near)
     _link(out["story"], ranked, res.get("chain") or {})

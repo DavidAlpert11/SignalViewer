@@ -466,6 +466,7 @@ def test_two_sums_of_noise_drift_apart_quietly_and_are_never_where_to_look_first
     assert dr[0]["brief"] and not dr[0].get("first")
     assert r["lookFirst"]["parted"]["signals"] == ["x"] and r["lookFirst"]["parted"]["t"] == pytest.approx(25.0)
     assert next(x for x in r["ranked"] if x["name"] == "bat.charge [Ah]")["drift"] == "walk"
+    assert not [x for x in r["ranked"] if (x.get("follows") or {}).get("name") == "bat.charge [Ah]"]
     assert not [e for e in r["story"] if e["kind"] in ("outside", "runaway", "limit", "jump") and "bat.charge [Ah]" in e["signals"]]
     # alone, the drift is the first parting - said as what it is
     r = _parted({**_base(), "bat.charge [Ah]": (T, _charge(1))}, {**_base(), "bat.charge [Ah]": (T, _charge(2))})
@@ -704,3 +705,14 @@ def test_two_runs_with_no_common_variation_are_said_so_beside_the_same():
     assert res["same"][0]["unrelated"]
     text = "\n".join(parted_lines({**res, "a": {"name": "a", "file": "a"}, "b": {"name": "b", "file": "b"}}))
     assert "of which A and B share no common variation - only their level and spread can be compared: n" in text
+
+
+def test_a_switch_is_told_at_one_moment_in_the_account_and_the_table():
+    """N-M3: a level signal's switch is exact to the sample - the account and the ranking give the same moment (the
+    level's uncertainty of +-3 s was the account's window and the table's another)."""
+    rng = np.random.default_rng(5)
+    a = {**_base(), "mode": (T, np.where(T >= 10.0, 1.0, 0.0)), "y": (T, np.sin(T) + rng.normal(0, 0.05, len(T)))}
+    b = {**_base(), "mode": (T, np.where(T >= 12.37, 1.0, 0.0)), "y": (T, np.sin(T) + rng.normal(0, 0.05, len(T)))}
+    r = _parted(a, b)
+    st, x = _kinds(r, "state")[0], next(x for x in r["ranked"] if x["name"] == "mode")
+    assert st["t"] == pytest.approx(10.0) and x["t"] == st["t"] and x["tUncertainty"] == 0 == st["tUncertainty"]
