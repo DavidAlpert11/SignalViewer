@@ -496,9 +496,6 @@ def test_no_data_is_told_only_while_the_other_run_has_data():
     assert not [e for e in res["story"] if e["kind"] == "nodata" and e["t"] > 10.0]
 
 
-@pytest.mark.xfail(strict=True, reason="A few-level signal whose values happen to be float32-exact (1e6 and 1000001) "
-                   "is read at float32 precision (eps 1.2e-7 x 1e6 x 1.5 = 0.18): B's 1000001.1 against A's 1000001 is "
-                   "'the same'. divergence.resolution: `single` from the values of one run.")
 def test_a_few_level_signal_far_from_zero_keeps_its_step():
     a = np.where(T >= 3, 1.0, 0.0) + 1e6
     b = np.where(T >= 3, 1.1, 0.0) + 1e6

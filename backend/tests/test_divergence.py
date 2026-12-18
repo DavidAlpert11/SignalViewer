@@ -660,3 +660,31 @@ def test_the_homework_pair_the_same_command_on_two_grids_and_its_answer_parts():
     pairs = [(n, st.signal(f"{ra}/{n}"), st.signal(f"{rb}/{n}")) for n in ("u", "y")]
     r = dv.divergence(pairs, 0, 5, cols=20)
     assert [x["name"] for x in r["ranked"]] == ["y"] and [x["name"] for x in r["same"]] == ["u"]
+
+
+# ------------------------------------------------------------------ the unknowns pass's findings (iv-fix-a)
+def test_values_of_1e300_and_1e_300_part_without_a_numeric_warning():
+    """U5: the float32 test and the decimal steps at 1e300 overflowed (a RuntimeWarning on every question); the shift's
+    match squared such values. Scaled values part where they part, and nothing is printed."""
+    import warnings
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    for sc in (1e300, 1e-300):
+        a = np.sin(t) * sc
+        b = a.copy()
+        b[3000:] *= 1.001
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            r = dv.divergence([("x", (t, a), (t, b))], 0, 60, cols=10)
+            from svcore.time_shift import vote
+            vote("x", (t, a), (t, np.roll(a, 7)))
+        assert r["ranked"][0]["t"] == pytest.approx(30.0)
+
+
+def test_float32_is_told_only_from_more_than_a_few_levels():
+    """U6: two levels that happen to be float32-exact (1e6, 1000001) are no evidence of float32 storage: the other run's
+    1000001.1 is a real difference (a float32 recording of many values is still read at float32's precision)."""
+    t = np.round(np.arange(0, 60, 0.01), 9)
+    assert dv.resolution(np.where(t >= 3, 1.0, 0.0) + 1e6)[2] == np.finfo(np.float64).eps
+    assert dv.resolution((np.sin(t) * 1e3).astype(np.float32).astype(np.float64))[2] == np.finfo(np.float32).eps
+    a, b = np.where(t >= 3, 1.0, 0.0) + 1e6, np.where(t >= 3, 1.1, 0.0) + 1e6
+    assert dv.divergence([("x", (t, a), (t, b))], 0, 60, cols=10)["ranked"][0]["t"] == pytest.approx(3.0)

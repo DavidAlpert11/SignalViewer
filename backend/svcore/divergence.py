@@ -165,8 +165,9 @@ def _decimal_steps(v: np.ndarray, eps: float) -> np.ndarray:
         if not todo.any():
             break
         sc = 10.0 ** d
-        w = v[todo] * sc
-        whole = (np.abs(w - np.rint(w)) <= 4 * eps * np.abs(w)) & (10.0 ** -d >= finest[todo])
+        with np.errstate(over="ignore", invalid="ignore"):    # 1e300 x 1e15: inf, never a whole number - as it should
+            w = v[todo] * sc
+            whole = (np.abs(w - np.rint(w)) <= 4 * eps * np.abs(w)) & (10.0 ** -d >= finest[todo])
         idx = np.flatnonzero(todo)[whole]
         step[idx] = np.maximum(10.0 ** -d, step[idx])
         todo[idx] = False
@@ -199,9 +200,13 @@ def resolution(y: np.ndarray) -> Resolution:
     if not len(f):
         return none[0], none[1], float(np.finfo(np.float64).eps)
     v = f[np.linspace(0, len(f) - 1, min(len(f), RES_SAMPLES)).astype(np.int64)].astype(np.float64)
-    single = y.dtype == np.float32 or bool(np.array_equal(v.astype(np.float32).astype(np.float64), v))
-    eps = float(np.finfo(np.float32 if single else np.float64).eps)
     v = np.unique(v[v != 0])
+    # stored as float32 (and read as float64): every value float32-exact - evidence only from more than a few levels
+    # (1e6 and 1000001 are float32-exact by chance) and within float32's range (1e300 is no float32)
+    big = float(np.finfo(np.float32).max)
+    single = y.dtype == np.float32 or (len(v) > DISCRETE_LEVELS and float(np.abs(v).max()) <= big
+                                       and bool(np.array_equal(v.astype(np.float32).astype(np.float64), v)))
+    eps = float(np.finfo(np.float32 if single else np.float64).eps)
     if len(v) <= DISCRETE_LEVELS:
         return none[0], none[1], eps
     st = _decimal_steps(v, eps)

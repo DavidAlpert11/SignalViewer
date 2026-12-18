@@ -61,6 +61,11 @@ def vote(name: str, a: Series, b: Series, max_shift_frac: float = 0.25) -> Dict:
     period = angle_period(name, [ya, yb])
     if period:
         ya, yb = _unwrap(ya, period), _unwrap(yb, period)
+    fin = np.abs(np.r_[ya, yb])
+    fin = fin[np.isfinite(fin)]
+    big = float(fin.max()) if len(fin) else 0.0
+    if big > 1e100 or 0 < big < 1e-100:             # the match is of standardised shapes: scaled to 1, its squares
+        ya, yb = ya / big, yb / big                  # neither overflow nor vanish
     got = shift_curve((tb, yb), (ta, ya), POINTS, max_shift_frac, centred=True)
     if got is None:
         return {**out, "abstain": "short"}
