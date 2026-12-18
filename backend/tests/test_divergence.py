@@ -868,3 +868,26 @@ def test_an_oscillation_in_one_run_that_lasts_most_of_the_run_is_found():
     x = dv.divergence([("x", (t, np.round(f, 6)), (t30, np.round(g + np.sin(2 * np.pi * 3 * t30) * (t30 >= 45), 6)))],
                       0, 60, cols=0)["ranked"][0]
     assert abs(x["t"] - 45) <= max(x["tUncertainty"], 0.1) + 1e-9
+
+
+def test_a_float32_level_signal_switching_on_a_sample_is_exact():
+    """N-M3: copter_flight.bin against X8-A: XKF4[0].SH (nine float32 levels) first leaves 0.03 at 137.612 s - it was
+    read at float64's precision, measured, and told 'between 134.8 and 141.2 s'; a float32 of a decimal is float32."""
+    from signalviewer.investigation import open_files
+    from svcore.investigate_runs import PartedRequest, where_parted
+    ex = os.path.normpath(os.path.join(EX, ".."))
+    st, (ra, rb) = open_files([os.path.join(ex, "copter_flight.bin"), os.path.join(ex, "folder_of_flights", "X8-A_2026-09-02.bin")])
+    x = where_parted(st._source(), PartedRequest(runsA=[ra._id], runsB=[rb._id], signals=["XKF4[0].SH"]))["ranked"][0]
+    assert x["t"] == pytest.approx(137.612) and x["tUncertainty"] == 0 and x["regime"] == "noiseFree"
+
+
+def test_the_largest_difference_is_the_largest_difference():
+    """N-M4: 'largest A - B' was A - B where the ratio was largest: 1.4e-05 for a difference of 1.0 on two rates, and 0
+    for partings found by the level. It is the largest |A - B| in the range on the two grids' allowance."""
+    ta, tb = np.round(np.arange(0, 60, 0.01), 9), np.round(np.arange(0, 60, 1 / 30), 9)
+
+    def g(t):
+        return np.sin(t / 3) + 0.3 * np.sin(2.1 * t)
+    x = dv.divergence([("x", (ta, np.round(g(ta), 6)), (tb, np.round(g(tb) + np.sin(2 * np.pi * tb) * (tb >= 30), 6)))],
+                      0, 60, cols=10)["ranked"][0]
+    assert abs(x["peak"]["d"]) == pytest.approx(1.0, abs=0.01) and x["peak"]["t"] >= 30

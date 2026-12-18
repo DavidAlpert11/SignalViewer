@@ -551,7 +551,7 @@ def test_every_parting_is_a_difference_beyond_its_threshold(key):
         for x in res["ranked"]:
             if x.get("pseudo"):
                 continue
-            assert x["peak"]["ratio"] >= 1.0 and x["peak"]["d"] != 0, (x["name"], x["peak"])
+            assert x["peak"]["d"] != 0 and max(v for v in x["heat"] if v is not None) >= 1.0, (x["name"], x["peak"])
 
 
 

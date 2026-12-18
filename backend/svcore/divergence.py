@@ -1456,8 +1456,12 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
     rr = ratio[i_beg:i_end]
     fin = np.isfinite(rr)
     if fin.any():
-        j = i_beg + int(np.nanargmax(np.where(fin, rr, -np.inf)))
-        out["peak"] = {"t": float(u[j]), "d": _r(float(d[j])), "ratio": _r(float(ratio[j])), "threshold": _r(float(thr_u[j]))}
+        # the largest difference, as its name says: the largest |A - B| in the range beyond what the two grids' timing
+        # allows (on one grid A - B itself) - not the difference where the ratio is largest (it read "largest A - B
+        # 1.4e-05" for a difference of 1.0, and 0 for partings found by the level), with its ratio and threshold there
+        dd_ = np.abs(dt_[i_beg:i_end])
+        j = i_beg + int(np.nanargmax(np.where(np.isfinite(dd_) & fin, dd_, -np.inf)))
+        out["peak"] = {"t": float(u[j]), "d": _r(float(dt_[j])), "ratio": _r(float(ratio[j])), "threshold": _r(float(thr_u[j]))}
         e = i_beg + int(np.flatnonzero(fin)[-1])
         out["atEnd"] = {"t": float(u[e]), "d": _r(float(d[e])), "ratio": _r(float(ratio[e])), "threshold": _r(float(thr_u[e]))}
     if event is not None and lo <= event <= hi:
