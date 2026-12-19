@@ -583,6 +583,9 @@ def test_a_signal_written_with_ten_significant_digits_is_the_same_as_in_full():
 @pytest.mark.parametrize("rel, name, grid", [("simulation/servo_step.mat", "drive.current", 300.0),
                                              ("can_bus/vehicle_start.blf", "Drive.accel_pedal [%]", "WheelSpeeds.fl [km/h]")])
 def test_a_signal_against_its_own_resampling_does_not_part(rel, name, grid):
+    if rel.startswith("can_bus/"):                  # Vector files need the optional CAN readers (not in ci)
+        pytest.importorskip("can")
+        pytest.importorskip("asammdf")
     (ta, ya), other = _example_signal(rel, name)
     tb = np.round(np.arange(ta[0], ta[-1], 1.0 / grid), 9) if isinstance(grid, float) else other(grid)[0]
     res = ask({name: (ta, ya)}, {name: (tb, np.interp(tb, ta, ya))})

@@ -239,6 +239,9 @@ def test_an_example_against_its_own_export_parts_nowhere(tmp_path, rel, ext, arg
     -4.96e-23'), servo_step.mat at another rate ('drive.current parted 1.605 s, largest 0'), a float32 level signal at
     another rate ('GPS[0].HDop parted, largest -3.2e-11'). Every rule reads the two-grids allowance; written precision
     is relative to each value's size; float32 is told from a level that is no short decimal."""
+    if rel.startswith("can_bus/"):                  # Vector files need the optional CAN readers (not in ci)
+        pytest.importorskip("can")
+        pytest.importorskip("asammdf")
     import contextlib
     from app.store import Store
     from svcore.investigate_runs import PartedRequest, where_parted
