@@ -14,9 +14,9 @@ type E = PartedEvent & Record<string, unknown>;
  *  report's and the CLI's `sec` (app/reportparts_investigate.py), the same rule. */
 export function fmtSec(t: number, lang: Lang, sig = 4): string {
   // below a thousandth of a second: `sig - 1` decimals, never an exponent ("3.000e-4" - a moment below 1 ms at 4
-  // digits is 0)
+  // digits is 0, never "-0": the CLI's and the report's `sec`)
   if (Number.isFinite(t) && t !== 0 && Math.abs(t) < 1e-3)
-    return Number(t.toFixed(sig - 1)).toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: sig - 1 });
+    return (Number(t.toFixed(sig - 1)) || 0).toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: sig - 1 });
   if (!Number.isFinite(t) || Math.abs(t) < 10 ** (sig - 1)) return fmtNum(t, lang, sig);
   return t.toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: Math.floor(sig / 2), useGrouping: false });
 }

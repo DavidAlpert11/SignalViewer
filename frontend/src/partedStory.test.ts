@@ -288,4 +288,15 @@ describe("names a reader can tell apart, and moments without an exponent (third 
     expect(fmtSec(3e-4, "en", 6)).toBe("0.0003");
     expect(fmtSec(3e-4, "en")).toBe("0");
   });
+  it("T3-U2: the range header and the heat map's ticks read as the CLI and the report write them (`sec`)", () => {
+    // the header (6 digits): "3.000e-4 – 23.9911 s" before; the CLI: 0.0003 - 23.9911
+    expect([fmtSec(3e-4, "en", 6), fmtSec(23.9911, "en", 6)]).toEqual(["0.0003", "23.9911"]);
+    expect(fmtSec(3e-4, "he", 6)).toBe("0.0003");
+    // the heat map's first tick (5 digits)
+    expect(fmtSec(3e-4, "en", 5)).toBe("0.0003");
+    expect(fmtSec(-3e-4, "en", 6)).toBe("-0.0003");
+    // rounded away: "0", never "-0" (sec's round(t) == 0)
+    expect(fmtSec(-1e-5, "en")).toBe("0");
+    expect(fmtSec(1e-5, "en")).toBe("0");
+  });
 });

@@ -674,7 +674,7 @@
 .pv-table { font-size: var(--fs-s); width: 100%; }
 .pv-table td { vertical-align: top; }
 /* a number never breaks inside ("1.585e-" / "6"); a long name may, anywhere */
-.pv-table .num, .pv-thr, .pv-size .muted { white-space: nowrap; }
+.pv-table .num, .pv-thr, .pv-size .muted, .pv-const td.num, .pv-ltext > span { white-space: nowrap; }
 .pv-name, .pv-follows { overflow-wrap: anywhere; }
 .pv-sig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pv-name { text-align: start; max-width: 220px; }   /* already short (shortName): wraps rather than cut at its end */
