@@ -1116,6 +1116,17 @@ def difference(ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, l
     return period, u, va, vb, (_wrap(va - vb, period) if period else va - vb)
 
 
+def _bend(t: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """A run's curvature at each sample (divided second differences: per unit of time squared) and whether its curve is
+    smooth there (its slope changes by under SMOOTH of its size); the ends take their neighbour's. At least 3 samples."""
+    dt = np.diff(t)
+    sl = np.diff(y) / dt
+    c = np.diff(sl) / (0.5 * (dt[1:] + dt[:-1]))
+    typ = float(_median(np.abs(sl))) if len(sl) else 0.0      # (at a peak the slope is ~0 there: its usual size counts)
+    smooth = np.abs(np.diff(sl)) <= SMOOTH * (np.abs(sl[1:]) + np.abs(sl[:-1]) + 2.0 * typ)
+    return np.r_[c[:1], c, c[-1:]], np.r_[smooth[:1], smooth, smooth[-1:]]
+
+
 def _pads(t: np.ndarray, y: np.ndarray) -> np.ndarray:
     """How far a run's curve may leave the straight line between its samples j - 1 and j (at index j; 0 at 0): read
     once a run, for every grid time between those two samples (`_between`)."""
@@ -1131,16 +1142,11 @@ def _pads(t: np.ndarray, y: np.ndarray) -> np.ndarray:
     # rough run - noise, bytes - says nothing of a long interval's bend; its plain second differences stand)
     if len(y) <= 2:
         return np.zeros(len(y))
-    dy = np.diff(y)
-    dd = np.diff(dy)
-    dt = np.diff(t)
-    sl = dy / dt
-    c = np.diff(sl) / (0.5 * (dt[1:] + dt[:-1]))
-    typ = float(_median(np.abs(sl))) if len(sl) else 0.0      # (at a peak the slope is ~0 there: its usual size counts)
-    smooth = np.abs(np.diff(sl)) <= SMOOTH * (np.abs(sl[1:]) + np.abs(sl[:-1]) + 2.0 * typ)
-    bend, curv, ok = np.r_[dd[:1], dd, dd[-1:]], np.r_[c[:1], c, c[-1:]], np.r_[smooth[:1], smooth, smooth[-1:]]
+    dd = np.diff(y, 2)
+    curv, ok = _bend(t, y)
+    bend = np.r_[dd[:1], dd, dd[-1:]]
     b0, b1 = bend[:-1], bend[1:]                                 # the interval j - 1 .. j, at j
-    span = dt
+    span = np.diff(t)
     scaled = ok[:-1] & ok[1:]
     small = np.where(scaled, np.fmin(np.abs(curv[:-1]), np.abs(curv[1:])) * span * span, np.fmin(np.abs(b0), np.abs(b1)))
     return np.r_[0.0, np.where(b0 * b1 > 0, small, 0.25 * small)]
@@ -1201,6 +1207,58 @@ def _cubic(t: np.ndarray, y: np.ndarray, x: np.ndarray) -> Tuple[np.ndarray, flo
         out += w * y[np.minimum(j + q, len(t) - 1)]
         w2 += w * w
     return out, float(np.sqrt(np.mean(w2))) if len(x) else 1.0
+
+
+def _close(t: np.ndarray, y: np.ndarray, x: np.ndarray,
+           bend: Optional[Tuple[np.ndarray, np.ndarray]] = None) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """What a run's samples say about its value at times `x` where its curve is smooth at the four samples around each
+    (`_bend`): between its straight line and its cubic there (`_cubic`; a linear resampling of it writes the one, the
+    curve itself is the other), widened by the bend a piecewise-quadratic curve with one corner can hide between two
+    samples - an eighth of its largest curvature, and half of how far the four curvatures differ (a corner's). Smooth,
+    that is far closer than the line widened by its bend (`_pads`, which allows any corner). `bend`: `_bend(t, y)`, read
+    once a run. (low, high, smooth)."""
+    n = len(t)
+    if n < 4:
+        return np.full(len(x), np.nan), np.full(len(x), np.nan), np.zeros(len(x), dtype=bool)
+    curv, ok = _bend(t, y) if bend is None else bend
+    j = np.clip(np.searchsorted(t, x, "right"), 1, n - 1)         # the samples j - 1 .. j around x
+    near = [np.clip(j + q, 0, n - 1) for q in (-2, -1, 0, 1)]
+    smooth = np.logical_and.reduce([ok[i] for i in near])
+    cs = np.array([curv[i] for i in near])
+    h = t[j] - t[j - 1]
+    pad = (np.max(np.abs(cs), axis=0) / 8.0 + 0.5 * np.ptp(cs, axis=0)) * h * h
+    line = y[j - 1] + (y[j] - y[j - 1]) * ((x - t[j - 1]) / h)
+    cub, _ = _cubic(t, y, x)
+    return np.fmin(line, cub) - pad, np.fmax(line, cub) + pad, smooth
+
+
+LAG_FIT = 9            # two grids: the slow run's samples one timing shift is fitted over (`_lag_fit`)
+
+
+def _lag_fit(t: np.ndarray, y: np.ndarray, x: np.ndarray, v: np.ndarray, h: float, use: np.ndarray) -> np.ndarray:
+    """The shift dx (|dx| <= h) at each of the slow run's times `x` that best lines its values `v` up with the fast run
+    (t, y) over the LAG_FIT samples around it that it may `use` (the fast run smooth there: a corner or a step says
+    nothing of a shift): least squares of v_k - y(x_k + dx) (Gauss-Newton on the fast run's slope, three steps - a
+    shift of a curve is not linear in it)."""
+    n = len(x)
+    if n == 0 or len(t) < 4:
+        return np.zeros(n)
+    ker = np.ones(min(LAG_FIT, n))
+    dx = np.zeros(n)
+    for _ in range(3):
+        xs = x + dx
+        f, _ = _cubic(t, y, xs)
+        j = np.clip(np.searchsorted(t, xs, "right"), 1, len(t) - 1)
+        p = (y[j] - y[j - 1]) / (t[j] - t[j - 1])
+        r = v - f
+        ok = use & np.isfinite(r) & np.isfinite(p)
+        p, r = np.where(ok, p, 0.0), np.where(ok, r, 0.0)
+        # each window's own shift, from its samples' residuals at their own shifts (linearised about them)
+        num = np.convolve(p * r + p * p * dx, ker, "same")
+        den = np.convolve(p * p, ker, "same")
+        with np.errstate(divide="ignore", invalid="ignore"):
+            dx = np.clip(np.where(den > 0, num / den, 0.0), -h, h)
+    return dx
 
 
 def at_coarse(ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, period: Optional[float],
@@ -1284,11 +1342,34 @@ def timed_difference(u: np.ndarray, ta: np.ndarray, ya: np.ndarray, tb: np.ndarr
     x = u[own]
     pf = _pads(tf, yf)
     lo_hi = [_between(x + dx, tf, yf, pf) for dx in (-hf, 0.0, hf)]
-    flo = np.fmin.reduce([q[0] for q in lo_hi]) + (shift[own] if sgn > 0 else 0.0)
-    fhi = np.fmax.reduce([q[1] for q in lo_hi]) + (shift[own] if sgn > 0 else 0.0)
+    flo, fhi = np.fmin.reduce([q[0] for q in lo_hi]), np.fmax.reduce([q[1] for q in lo_hi])
+    # T3-W5: where the fast run is smooth around the sample it is known there far more closely (`_close`) than its
+    # line widened by its bend over three of its steps - which swallowed a lasting offset of 1e-4 on a curve of 1. The
+    # timing allowance then is ONE shift for the neighbourhood (`_lag_fit`, within one fast step), not any shift at
+    # each sample: a clock offset moves every sample alike, an offset in value cannot be one shift where the slope
+    # turns
     v = ys[js] + (0.0 if sgn > 0 else shift[own])           # the slow run's own value (B carries the turns)
+    vf = v - (shift[own] if sgn > 0 else 0.0)                 # ... in the fast run's turns
+    bf = _bend(tf, yf) if len(tf) >= 4 else None
+    smooth = _close(tf, yf, x, bf)[2]
+    dx = _lag_fit(tf, yf, x, vf, hf, smooth)
+
+    def apart(lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
+        return np.where(vf > hi, vf - hi, np.where(vf < lo, vf - lo, 0.0))
+    g = apart(flo, fhi)
+    if smooth.any():
+        # the shift of any window that holds the sample lines it up (the one centred on it, the ones it ends): a change
+        # at 30 s is not smeared back over the half window before it
+        idx = np.arange(len(x))
+        best = None
+        for o in (0, -(LAG_FIT // 2), LAG_FIT // 2):
+            clo, chi, sm = _close(tf, yf, x + dx[np.clip(idx + o, 0, len(x) - 1)], bf)
+            gc = np.where(sm, apart(clo, chi), np.inf)
+            best = gc if best is None else np.where(np.abs(gc) < np.abs(best), gc, best)
+        assert best is not None
+        g = np.where(smooth & np.isfinite(best), best, g)
     # A - B: the slow run's value against the fast run's range (sgn: which of them is A)
-    g = np.where(v > fhi, v - fhi, np.where(v < flo, v - flo, 0.0)) * sgn
+    g = g * sgn
     g = np.where(np.isfinite(d[own]), g, np.nan)
     mark = np.zeros(len(u), dtype=np.int64)
     mark[own] = 1

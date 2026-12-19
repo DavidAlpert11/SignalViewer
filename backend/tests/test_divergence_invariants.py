@@ -675,11 +675,8 @@ def test_a_periodic_signal_that_differs_is_compared(how):
     assert ask({"relay": (T, sq(0.5))}, {"relay": (T, b)})["ranked"]
 
 
-@pytest.mark.xfail(strict=True, reason="T3-W5: two noise-free runs at 100 and 30 Hz, B + 1e-4 from 30 s (written with 6 "
-                   "decimals; 100 written steps) -> 'the same', threshold 1.6e-6 (at 100 / 10 Hz too; 1e-3 is found). The "
-                   "curvature allowance between the slow run's samples swallows a lasting offset, though at the slow "
-                   "run's own samples the fast run is known to 1e-8.")
 def test_a_lasting_offset_on_two_rates_is_not_swallowed_by_the_curvature_allowance():
+    """T3-W5: noise-free at 100 and 30 Hz, B + 1e-4 from 30 s parts - the fast run is known closely at the slow one's samples."""
     tb = np.round(np.arange(0, 60, 1 / 30), 9)
 
     def f(t):
