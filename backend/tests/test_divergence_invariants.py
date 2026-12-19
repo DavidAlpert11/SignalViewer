@@ -636,30 +636,24 @@ def test_two_noisy_runs_that_were_copies_for_a_while_part_where_they_stop_being_
 
 
 # ------------------------------------------------------------------ third tester pass (iv-test2): strict xfails
-@pytest.mark.xfail(strict=True, reason="T3-W1: a calibration bias present from the first sample (the commonest difference "
-                   "between two sensors) is found only from about 3.5 x the noise of A - B: 2 x (0.028 on noise 0.01, "
-                   "6000 samples - 160 standard errors) -> 'the same' in 5 of 5 seeds; the same offset appearing at 30 s "
-                   "is found at 1 x. Real: run_012 vs run_013 EngineTemp, A 0.33 - 0.41 above B for the first 5 s "
-                   "(se 0.01 - 0.02), now under 'The same' (the second pass found it 0.01 - 0.89 s). The mean rule "
-                   "needs a change (beeb6c5).")
 def test_a_bias_from_the_first_sample_is_found():
+    """T3-W1: a calibration bias present from the first sample (2 x the noise of A - B) is found, from the start."""
     rng = np.random.default_rng(0)
     f = np.sin(T / 3) + 0.3 * np.sin(2.1 * T)
     a = f + rng.normal(0, 0.01, len(T))
     b = f + rng.normal(0, 0.01, len(T)) + 2 * 0.01 * np.sqrt(2)
-    assert ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
+    x = ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
+    assert x and x[0]["t"] == pytest.approx(0.0) and x[0].get("fromStart") is True and x[0]["up"] is False
 
 
-@pytest.mark.xfail(strict=True, reason="T3-W2: a sensor that becomes 10 x noisier from 30 s (white noise 0.01 -> 0.1 in B "
-                   "only) -> 'the same' in 5 of 5 seeds (x 3: also). docs/two-runs.md: a measured pair parts by 'its "
-                   "scatter (one run starts shaking more)'. The noise of A - B is now bounded by what each run's own "
-                   "scatter explains - B's own scatter explains it.")
 def test_one_run_that_starts_shaking_more_parts():
+    """T3-W2: a sensor 10 x noisier from 30 s in B only parts there, by its scatter."""
     rng = np.random.default_rng(0)
     f = np.sin(T / 3) + 0.3 * np.sin(2.1 * T)
     a = f + rng.normal(0, 0.01, len(T))
     b = f + rng.normal(0, 0.01, len(T)) * np.where(T >= 30, 10.0, 1.0)
-    assert ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
+    x = ask({"x": (T, a)}, {"x": (T, b)})["ranked"]
+    assert x and abs(x[0]["t"] - 30) <= max(x[0]["tUncertainty"], 0.5)
 
 
 @pytest.mark.xfail(strict=True, reason="T3-W3: noise that comes and goes alike in both runs (a motor on 10 s / off 10 s: "

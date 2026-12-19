@@ -261,7 +261,7 @@ def _note(x: Dict, S_: Dict[str, Any]) -> str:
     N = S_["pa_notes"]
     return "; ".join(N[k] for k, on in (("attitudeAngle", x.get("pseudo") == "attitudeAngle"), ("artefact", bool(x.get("artefact"))),
                                          ("afterCascade", bool(x.get("afterCascade"))), ("drift", bool(x.get("drift"))),
-                                         ("copy", bool(x.get("copy")))) if on)
+                                         ("copy", bool(x.get("copy"))), ("fromStart", bool(x.get("fromStart")))) if on)
 
 
 def _state_value(state: Optional[Dict]) -> str:

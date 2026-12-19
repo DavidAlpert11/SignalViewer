@@ -1109,7 +1109,7 @@ export interface PartedSignal {
    *  server made (the angle between the runs' attitudes: no ids, `of` its components) */
   thresholdAt?: number; artefact?: string; afterCascade?: boolean; drift?: "walk"; unrelated?: boolean;
   /** the runs were copies of each other until t; beyond the threshold for 1 - 2 samples (no parting) */
-  copy?: boolean; short?: { count: number; t: number; samples: number }; pseudo?: string; of?: string[];
+  copy?: boolean; fromStart?: boolean; short?: { count: number; t: number; samples: number }; pseudo?: string; of?: string[];
 }
 /** IV9: one line of the story of a divergence (backend svcore/divergence_story.py; `kind` is an open word - a kind
  *  added later is said by its name). The fields each kind carries are in that module's docstring. */

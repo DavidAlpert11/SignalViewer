@@ -198,6 +198,8 @@ def _note(x: Dict[str, Any]) -> str:
         notes.append("two sums of noise drifting apart")
     if x.get("copy"):
         notes.append("A and B copies of each other until here")
+    if x.get("fromStart"):
+        notes.append("apart from the first sample")
     return "; ".join(notes)
 
 

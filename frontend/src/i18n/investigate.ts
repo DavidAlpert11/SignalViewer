@@ -619,6 +619,7 @@ export const en = {
   pvNoteCascade: "after the cascade: a consequence",
   pvNoteDrift: "two sums of noise drifting apart - no event",
   pvNoteCopy: "A and B copies of each other until here",
+  pvNoteFromStart: "apart from the first sample",
   pvNoteShort: "differs for single samples {n} times, first at {t} s - too short to count as a parting",
   pvNoteShortOnce: "differs for a single sample at {t} s - too short to count as a parting",
   pvNoteUnrelated: "A and B share no common variation - only their level and spread can be compared",

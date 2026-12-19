@@ -194,6 +194,7 @@
                  "items": {"type": "object", "properties": {"run": {"enum": ["A", "B"]}, "t0": {"type": "number"}, "t1": {"type": "number"}}}},
         "short": {"type": "object", "description": "differences beyond the threshold for fewer than persist samples in a row (no parting), in the range before any parting: count, t (the first), samples (the longest)"},
         "copy": {"const": true, "description": "the runs carried the very same samples while they moved (copies, a duplicated log) and stop being copies at t - the parting is that, not a change of level"},
+        "fromStart": {"const": true, "description": "the runs were apart from the first sample (a bias): no moment of change to tell - t is the overlap's start"},
         "unrelated": {"const": true, "description": "on a same item: a measured pair whose runs share no common variation (correlated below 0.1) - the same only in level and spread"},
         "pseudo": {"const": "attitudeAngle", "description": "not a signal of the files: the angle between the two runs' attitudes (a quaternion both have); `of` the names it is made of"},
         "of": {"type": "array", "items": {"type": "string"}},

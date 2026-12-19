@@ -517,6 +517,19 @@ def _window_ms(x: np.ndarray, w: int) -> np.ndarray:
     return np.mean((x[:nb * w] ** 2).reshape(nb, w), axis=1)
 
 
+def _window_mean(v: np.ndarray, k: int) -> np.ndarray:
+    """The mean of k neighbouring values about each (fewer at the ends; NaN left out)."""
+    if len(v) < 2 or k < 2:
+        return v
+    ok = np.isfinite(v)
+    c = np.r_[0.0, np.cumsum(np.where(ok, v, 0.0))]
+    m = np.r_[0, np.cumsum(ok)]
+    i = np.arange(len(v))
+    lo, hi = np.maximum(i - k // 2, 0), np.minimum(i + k // 2 + 1, len(v))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return (c[hi] - c[lo]) / (m[hi] - m[lo])
+
+
 def _own_rest(v: np.ndarray, w: int) -> np.ndarray:
     """A run on the pair's grid less its own running median over `w`: its own fast scatter (read once a pair, for
     `both_grow` and `spread`)."""
@@ -575,8 +588,14 @@ def spread(d: np.ndarray, ra_: np.ndarray, rb_: np.ndarray, w: int, tau: int, le
     # what ONE run gained beyond the other in its fast scatter, when that is beyond chance (a window's variance has a
     # relative standard error of 2 r; the difference of two: 2 r x their root sum of squares; more than 3 of those): a
     # vibration in one run, one sensor noisier. Noise growing alike (a phase, or with the signal) leaves none.
+    # And the same over LOCAL_WINDOWS neighbouring windows, with their smaller chance: one window of a few dozen
+    # samples cannot tell a run 10 x noisier from chance - its variance's standard error is a quarter of itself - so a
+    # sensor that turned noisier in one run was 'explained' (T3-W2)
     gap = np.abs(ha - hb)
     one = np.where(gap > 3.0 * 2.0 * r * np.hypot(ha, hb), gap, 0.0)
+    ha5, hb5 = _window_mean(ha, LOCAL_WINDOWS), _window_mean(hb, LOCAL_WINDOWS)
+    gap5 = np.abs(ha5 - hb5)
+    one = np.fmax(one, np.where(gap5 > 3.0 * 2.0 * r / np.sqrt(LOCAL_WINDOWS) * np.hypot(ha5, hb5), gap5, 0.0))
     # (gap is in d's own units already: what both runs carry alike - the signal's shape about a running median, a noise
     # growing in both - cancels in it; scaling it by the calm windows' ratio of d's to the runs' scatter shrank a
     # vibration in one run by up to half whenever the shape dominated the runs' own scatter)
@@ -697,7 +716,7 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
         moving = np.ptp(va[:nw * w].reshape(nw, w), axis=1) > 0 if nw else np.zeros(0, dtype=bool)
         tau = _quiet_tau(x, sc, w, tau)
         r = min(1.0 / np.sqrt(2.0 * w / (1.0 + 1.44 * tau)), 0.3)   # a window scale's relative standard error
-        usual = max(measured_noise(x, sc, w, r, moving), wd)
+        usual = max(measured_noise(x, sc, w, r, moving), _quiet_white(e, w, wd))
         # the level rule, on two rates, reads A - B where the slow run has samples (one rule for every rule on two
         # grids: a curve a slow run's samples cannot follow leaves its interpolation in d, a slow wave the median keeps)
         if _related(va, vb) < UNRELATED:
@@ -708,6 +727,20 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
                    local=local_noise(x, sc, w, usual, few, both_grow(ra_, rb_, w, usual, r)), means=mean_scales(src, w, usual),
                    spread=spread(d, ra_, rb_, w, tau, level))
     return out
+
+
+def _quiet_white(e: np.ndarray, w: int, wd: float) -> float:
+    """d's white noise as a floor of the usual noise - read where it is usual: `wd` (read on the whole run) is a
+    median over every sample, and a run noisier for half its length (one sensor failing) raised it, and with it every
+    threshold, to twice the noise of the calm half (T3-W2). The second differences' robust scale in windows of `w`,
+    their lower quarter brought to the typical window by its bias (a window's MAD of w second differences - neighbours
+    correlated - has a relative standard error of about 1.35 / sqrt w; measured on white noise, w 30 .. 1000), never
+    above `wd`."""
+    if len(e) < 3 * w or wd <= 0:
+        return wd
+    sc = window_scatters(np.diff(e, 2) / np.sqrt(6.0), w)
+    sc = sc[np.isfinite(sc) & (sc > 0)]
+    return min(wd, float(np.percentile(sc, 25)) / max(0.5, 1.0 - 0.674 * 1.35 / np.sqrt(w))) if len(sc) else wd
 
 
 AGREE_SHARE = NOISE_QUANTILE / 100.0   # the share of the moving samples that must show A - B nil while the runs move
@@ -761,10 +794,12 @@ def _related(va: np.ndarray, vb: np.ndarray) -> float:
 
 MEAN_BLOCKS = 16        # the mean rule: a scale is read only with at least this many of its windows in the overlap
 MEAN_SCALES = 4         # ... scales w, 4 w, 16 w, ... (the level's window times powers of MEAN_SCALES)
+WHITE_MEANS = 2.0       # ... a scale's means average down as independent samples when their scatter x sqrt(L) is within
+                        # this of the noise of one (white: about 1; 1/f noise: 10 and more)
 
 
-def mean_scales(src: np.ndarray, w: int, usual: float) -> List[Tuple[int, float]]:
-    """The mean rule's scales (a measured pair): [(L samples, rho)]. A lasting difference of level far below the noise
+def mean_scales(src: np.ndarray, w: int, usual: float) -> List[Tuple[int, float, float]]:
+    """The mean rule's scales (a measured pair): [(L samples, rho, rho of the means about their middle - `wander`)]. A lasting difference of level far below the noise
     is a difference once enough samples say so - a mean of L samples has a standard error far below the noise of one.
     How far below is read from the data at that very scale, never assumed (coloured noise wanders: its means scatter
     nearly as much as its samples): the scatter of the means of consecutive windows of L samples, from their
@@ -772,7 +807,7 @@ def mean_scales(src: np.ndarray, w: int, usual: float) -> List[Tuple[int, float]
     the usual noise - never below 1 / sqrt(L) (independent samples average no better) - and raised by 3 of its own
     standard errors. L = w x MEAN_SCALES^s while
     the overlap holds MEAN_BLOCKS windows of L."""
-    out: List[Tuple[int, float]] = []
+    out: List[Tuple[int, float, float]] = []
     n = len(src)
     L = max(2, w)
     while usual > 0 and n // L >= MEAN_BLOCKS:
@@ -782,11 +817,21 @@ def mean_scales(src: np.ndarray, w: int, usual: float) -> List[Tuple[int, float]
         dm = dm[np.isfinite(dm)]
         sl = 1.4826 * float(_median(np.abs(dm - _median(dm)))) / np.sqrt(2.0) if len(dm) >= MEAN_BLOCKS // 2 else np.inf
         rho = max(sl / usual, 1.0 / np.sqrt(L))
+        white = sl / usual * np.sqrt(L) <= WHITE_MEANS             # the means average down as independent samples
         # rho is itself read from len(dm) differences: a MAD's relative standard error is about 1.1 / sqrt(m) - it is
         # taken at 3 of those above what was read (a scale read on few windows is trusted less)
         rho = rho * (1.0 + 3.3 / np.sqrt(len(dm))) if np.isfinite(rho) else rho
         if np.isfinite(rho) and rho < 1.0:                     # a scale that averages the noise down at all
-            out.append((L, float(rho)))
+            # T3-W1: how far the means wander about their own middle at this scale - the differences of neighbours miss
+            # what wanders more slowly (1/f noise: its means sit off for long stretches); a mean off from the first
+            # sample, with no moment of change to place, is judged against this (a bias the means all share leaves
+            # them as close about their middle as their differences say)
+            # - unless the noise averages down as independent samples do at this scale (`white`): then nothing
+            # wanders more slowly than the differences see, and what the means do about their middle is the difference
+            # itself (an offset that decays through the run, run_012 vs run_013 EngineTemp)
+            fm = bm[np.isfinite(bm)]
+            sw = 1.4826 * float(_median(np.abs(fm - _median(fm)))) / usual if len(fm) and not white else 0.0
+            out.append((L, float(rho), float(max(rho, sw * (1.0 + 3.3 / np.sqrt(max(len(fm), 1)))))))
         L *= MEAN_SCALES
     return out
 
@@ -1359,7 +1404,7 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
                 c = np.r_[0.0, np.cumsum(src if full else np.where(ok, src, 0.0))]   # once, for every scale
                 kk = None if full else np.r_[0, np.cumsum(ok)]
                 means = []
-                for L, rho in th["means"]:
+                for L, rho, *wand in th["means"]:
                     m, cnt = running_mean(c, kk, L)
                     z = k * max(1.0, (np.sqrt(2.0 * np.log(max(len(d) / L, 1.0))) + 1.0) / 4.0)
                     lim = (z * rho) * th["local"]
@@ -1374,7 +1419,8 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
                     # in the heat only there
                     hold = _runs_at_least(r_m > 1.0, 2 * L)
                     ratio = np.fmax(ratio, np.where(hold, r_m, np.fmin(r_m, 0.99)) if hold.any() else np.fmin(r_m, 0.99))
-                    means.append({"L": L, "rho": rho, "m": m, "ratio": r_m, "src": src, "hold": hold})
+                    means.append({"L": L, "rho": rho, "m": m, "ratio": r_m, "src": src, "hold": hold,
+                                  "wander": wand[0] if wand else rho, "lim": lim})
                 th["meanCurves"] = means
         else:
             ratio = np.abs(dt_) / thr_u
@@ -1443,11 +1489,23 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
             # ... and for a CHANGE of level - a step the mean passes within about its own window. A slow climb (a
             # ramp, a drift, a runaway growing for seconds) has no moment a mean could place: the level's, with the
             # climb as its uncertainty
-            low = np.flatnonzero(mc["ratio"][:j + 1] <= 0.1)
-            # - and a change FROM somewhere: the mean was within a tenth of its limit before it (a pair whose mean is
-            # off from the first sample has no moment of change; 1/f noise wanders there, beyond what the differences
-            # of neighbouring means - the scale's noise - say: a false parting at 0.8 s of 600)
-            if not len(low) or float(u[j] - u[low[-1]]) > 2 * mc["L"] * p["step"]:
+            low = np.flatnonzero(mc["ratio"][i0:j + 1] <= 0.1)
+            # - and a change FROM somewhere: the mean was within a tenth of its limit before it. A mean off from the
+            # first sample has no moment of change: it is "apart from the start" only when it is beyond what the
+            # means wander about their own middle at this scale (`wander`: 1/f noise sits off for long stretches,
+            # beyond what the differences of neighbouring means say - a false parting at 0.8 s of 600; a calibration
+            # bias - the commonest difference of two sensors - shifts every mean alike, T3-W1)
+            if not len(low):
+                if not (np.abs(mc["m"][j]) > mc["lim"][j] * mc["wander"] / mc["rho"]):
+                    continue
+                hits.append((i0, "level", float(u[min(j + mc["L"], len(u) - 1)] - u[i0])))
+                level_sign[i0] = float(np.sign(mc["m"][j]))
+                from_start.add(i0)
+                if lv is not None:
+                    hits.remove(lv)
+                lv = hits[-1]
+                continue
+            if float(u[j] - u[i0 + low[-1]]) > 2 * mc["L"] * p["step"]:
                 continue
             # the change point's likelihood reads samples as independent: correlated noise (rho^2 L > 1 - a coloured
             # noise's means scatter more than independent samples' would) widens it by that factor
@@ -1474,6 +1532,7 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
                 hi_t = max(hi_t, a1)
         return i, rule, float(max(t0 - lo_t, hi_t - t0)) if th["regime"] == "measured" else 0.0
     level_sign: Dict[int, float] = {}
+    from_start: set = set()                                         # partings a mean found off from the first sample
     i, rule, unc = first(0 if span0 is not None else i_beg)
     if span0 is not None and i is not None and u[i] < span0:
         j0 = int(np.searchsorted(u, span0, "left"))
@@ -1491,6 +1550,8 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         out.update(status="parted", t=float(u[i]), up=bool(sign > 0), stay=float(over[i:i_end].mean()), by=rule,
                    thresholdAt=float(thr_u[i]),
                    tUncertainty=unc)
+        if i in from_start:                   # T3-W1: apart from the first sample (a bias) - no moment of change to tell
+            out["fromStart"] = True
     if out["status"] in ("parted", "already") and th.get("copy"):
         # judged as copies (`agree`): the runs carried the very same samples while they moved, and stop here - said as
         # that (a log duplicated, then two recordings), not as a change of level

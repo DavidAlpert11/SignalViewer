@@ -490,9 +490,9 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
                     {x.pseudo ? <span className="pv-name pv-pseudo" dir="ltr" title={x.name}>{shown[x.name] ?? x.name}</span>
                       : <button className="linklike pv-name" dir="ltr" title={`${x.name}\n${t("pvRowHint")}`} onClick={(e) => { e.stopPropagation(); onRow(x); }}>{shown[x.name] ?? x.name}</button>}
                     <PairSpark x={x} res={res} a={colA} b={colB} />
-                    {(x.pseudo || x.artefact || x.afterCascade || x.drift || x.copy || x.short) && <span className="hint pv-note">{[x.pseudo ? t("pvNotePseudo") : "",
+                    {(x.pseudo || x.artefact || x.afterCascade || x.drift || x.copy || x.fromStart || x.short) && <span className="hint pv-note">{[x.pseudo ? t("pvNotePseudo") : "",
                       x.artefact ? t("pvNoteArtefact") : "", x.afterCascade ? t("pvNoteCascade") : "",
-                      x.drift ? t("pvNoteDrift") : "", x.copy ? t("pvNoteCopy") : "", shortNote(t, lang, x)].filter(Boolean).join("; ")}</span>}
+                      x.drift ? t("pvNoteDrift") : "", x.copy ? t("pvNoteCopy") : "", x.fromStart ? t("pvNoteFromStart") : "", shortNote(t, lang, x)].filter(Boolean).join("; ")}</span>}
                   </td>
                   {/* IV9: an uncertain time as the range it lies in */}
                   <td className="num pv-when">{u > 0 ? st.when(x.t ?? 0, u, res.range.t0, res.range.t1) : <bdi dir="ltr">{fmtSec(x.t ?? 0, lang)}</bdi>}</td>
