@@ -700,11 +700,8 @@ def test_a_noisy_signal_against_its_own_linear_resampling_does_not_part_by_its_s
     assert not [(x["t"], x["by"], x["peak"]) for x in res["ranked"]]
 
 
-@pytest.mark.xfail(strict=True, reason="T3-M1: 'A and B are copies of each other until 40.01 s' while the same answer says "
-                   "'largest A - B -0.5 at 10 s' and 'Differs for single samples ... (2 times, first at 10 s)' (real: "
-                   "serial_link link_tx_rx vs _day2 'rx_byte: copies until 0.1077 s' / 'rx_byte (13 times, first at "
-                   "0.03053 s)'; channel link_run1/2 tx_byte 'copies until 8.202 s' / '11 times, first at 3.001 s').")
 def test_copies_until_a_moment_never_differed_before_it():
+    """T3-M1: "copies until t" is said only of runs that never differed before t."""
     t = np.round(np.arange(0, 60, 0.01), 9)
     rng = np.random.default_rng(1)
     a = np.round(np.sin(t / 3) + rng.normal(0, 0.01, len(t)), 4)

@@ -1575,6 +1575,9 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         if brief_.any():
             out["short"] = {"count": int(brief_.sum()), "t": float(u[i_beg + st_[brief_][0]]),
                             "samples": int((en_ - st_)[brief_].max())}
+            if out.get("copy") and out["short"]["t"] < out.get("t", np.inf):
+                # copies "until t" they were not: they differed before it, for single samples (T3-M1) - a plain parting
+                del out["copy"]
     # the size of the difference: at the range's end, at its largest in the range, at the event
     rr = ratio[i_beg:i_end]
     fin = np.isfinite(rr)
