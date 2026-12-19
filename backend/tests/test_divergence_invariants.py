@@ -685,16 +685,28 @@ def test_a_lasting_offset_on_two_rates_is_not_swallowed_by_the_curvature_allowan
     assert res["ranked"]
 
 
-@pytest.mark.xfail(strict=True, reason="T3-W6: a noisy signal against itself resampled by straight lines (what `export "
-                   "--rate 18.5185 --no-antialias` writes): bench/pump_run_08.parquet Pressure against np.interp at "
-                   "18.5185 Hz -> 'Pressure parted first (between 235.6 and 243.1 s)', measured, spread, largest A - B "
-                   "0 at 0 s (at 15 Hz: 80.54 s). Also engine_dyno block.accel at 740.74 Hz (largest 0) and "
-                   "process_plant.h5 plant/heater_kW at 0.3704 Hz (largest 5e-10) - all by the scatter rule.")
-def test_a_noisy_signal_against_its_own_linear_resampling_does_not_part_by_its_scatter():
-    (ta, ya), _ = _example_signal("bench/pump_run_08.parquet", "Pressure [bar]")
-    tb = np.round(np.arange(ta[0], ta[-1], 1 / 18.5185), 9)
+@pytest.mark.parametrize("rel,name,rate", [("bench/pump_run_08.parquet", "Pressure [bar]", 18.5185),
+                                           ("engine_dyno/runup_vibration.csv", "block.accel [g]", 740.74),
+                                           ("simulation/process_plant.h5", "plant/heater_kW", 0.3704)])
+def test_a_noisy_signal_against_its_own_linear_resampling_does_not_part_by_its_scatter(rel, name, rate):
+    """T3-W6: a signal against np.interp of itself at another rate parts nowhere - the line's lower scatter is no parting."""
+    (ta, ya), _ = _example_signal(rel, name)
+    tb = np.round(np.arange(ta[0], ta[-1], 1 / rate), 9)
     res = ask({"p": (ta, ya)}, {"p": (tb, np.interp(tb, ta, ya))})
     assert not [(x["t"], x["by"], x["peak"]) for x in res["ranked"]]
+
+
+def test_a_spread_with_no_difference_beyond_the_grids_timing_is_no_parting():
+    """The invariant of 6ec9f9c inside the spread rule: a run of firing windows where A - B beyond the timing is nil
+    (within rounding) is dropped; one with a difference somewhere stays."""
+    from svcore import divergence as dv
+    over = np.r_[np.zeros(5, bool), np.ones(10, bool), np.zeros(5, bool), np.ones(10, bool)]
+    sp = {"over": over, "term": np.where(over, 1.5, 0.5)}
+    dt_ = np.zeros(30)
+    dt_[25] = 0.2
+    out = dv._spread_beyond(sp, dt_, np.full(30, 1e-6))
+    assert not out["over"][:20].any() and out["over"][20:].all()
+    assert out["term"][:20].max() < 1 and out["term"][20:].min() == 1.5
 
 
 def test_copies_until_a_moment_never_differed_before_it():

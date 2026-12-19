@@ -541,6 +541,22 @@ def _own_rest(v: np.ndarray, w: int) -> np.ndarray:
     return _filled(v) - running_median(v, w)
 
 
+def _calm_ratio(ha: np.ndarray, hb: np.ndarray, s2: np.ndarray, r: float) -> float:
+    """A's own fast scatter over B's in the calm windows (the quietest twentieth by d's scatter, as `measured_noise`:
+    an oscillation in one run for most of the run leaves those) - what B's is scaled by before the runs' are compared
+    (`spread`); 1 unless beyond chance (3 standard errors of the pooled ratio: a window's variance has a relative
+    standard error of 2 r). T3-W6: a run resampled by straight lines onto other times (or filtered) scatters less
+    about its level all the time - the line averages neighbouring samples - a property of how it was made, not one run
+    gaining beyond the other; read as that, every phase where the noise grew in both parted (a file against its own
+    export at another rate). One run that starts shaking more still gains beyond the calm ratio."""
+    ok = np.isfinite(s2) & (ha > 0) & (hb > 0)
+    if ok.sum() < 3:
+        return 1.0
+    calm = ok & (s2 <= np.percentile(s2[ok], QUIET_QUANTILE))
+    q = float(np.sum(ha[calm]) / np.sum(hb[calm]))
+    return q if abs(np.log(q)) > 3.0 * 2.0 * r * np.sqrt(2.0 / calm.sum()) else 1.0
+
+
 def spread(d: np.ndarray, ra_: np.ndarray, rb_: np.ndarray, w: int, tau: int, level: np.ndarray) -> Optional[Dict]:
     """The spread rule (a measured pair): A - B scatters more than usual - a vibration or a limit cycle in one run, which
     the level (a running median) smooths away when it is faster than its window or under k x the noise.
@@ -590,6 +606,7 @@ def spread(d: np.ndarray, ra_: np.ndarray, rb_: np.ndarray, w: int, tau: int, le
     usual = _low(np.sqrt(s2)) / (1.0 - 1.645 * r)
     if usual <= 0:
         return None
+    hb = hb * _calm_ratio(ha, hb, s2, r)
     # what ONE run gained beyond the other in its fast scatter, when that is beyond chance (a window's variance has a
     # relative standard error of 2 r; the difference of two: 2 r x their root sum of squares; more than 3 of those): a
     # vibration in one run, one sensor noisier. Noise growing alike (a phase, or with the signal) leaves none.
@@ -1454,6 +1471,22 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
             "_lined": (period, u, va, vb, d, dt_)}
 
 
+def _spread_beyond(sp: Dict, dt_: np.ndarray, res: np.ndarray) -> Dict:
+    """The spread rule's per-sample result less every run of firing windows where A - B beyond the grids' timing
+    (`dt_`) is nil - within the written rounding (`res`) at every sample of it: a scatter there is what two grids make
+    of one signal (a file against its own resampling: T3-W6), and a parting with no difference beyond its threshold is
+    never one (the invariant of 6ec9f9c)."""
+    over = sp["over"]
+    edge = np.diff(np.r_[0, over.astype(np.int8), 0])
+    drop = np.zeros(len(over), dtype=bool)
+    for s0, s1 in zip(np.flatnonzero(edge == 1), np.flatnonzero(edge == -1)):
+        if not (np.abs(dt_[s0:s1]) > res[s0:s1]).any():          # (NaN, no data: no difference either)
+            drop[s0:s1] = True
+    if not drop.any():
+        return sp
+    return {**sp, "over": over & ~drop, "term": np.where(drop, np.minimum(sp["term"], 0.99), sp["term"])}
+
+
 def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarray, name: str, k: float,
            floor: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray, Dict, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """A prepared pair (not done) judged with k and floor: u, d, the timed difference, the threshold (`threshold_at`),
@@ -1467,10 +1500,13 @@ def _ratio(p: Dict, ta: np.ndarray, ya: np.ndarray, tb: np.ndarray, yb: np.ndarr
         # every rule reads only what the timing of the two grids does not explain (the level: from `prepare`); the
         # noise and the scatter read A - B itself
         dt_ = timed_difference(u, ta, ya, tb, yb, va, vb, d, period)
-    th = threshold_at(expand(p["base"], va, vb, period), k, floor)
+    per = expand(p["base"], va, vb, period)
+    th = threshold_at(per, k, floor)
     thr_u = th["thr"]
     with np.errstate(all="ignore"):
         sp = th.get("spread")
+        if sp is not None and sp["over"].any():
+            sp = th["spread"] = _spread_beyond(sp, dt_, per["res"])
         over_spread = sp["over"] if sp else np.zeros(len(d), dtype=bool)
         if th["regime"] == "measured":
             # 1 = a rule fires: the level at the threshold, a raw excursion at SPIKE x it, the scatter at its limit
