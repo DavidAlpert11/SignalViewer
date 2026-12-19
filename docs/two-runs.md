@@ -177,7 +177,9 @@ a fixed percent:
 - **A lasting change of level well below the noise is still found once enough samples say so** - the level is also
   read as means over longer stretches, each against the noise at its own time scale (a slow, coloured noise wanders
   and is allowed for). A shift held for a few thousand samples is found from about 0.7 times the noise of A − B (two
-  coarsely quantised sensors: a few written steps); the longer it lasts, the smaller.
+  coarsely quantised sensors: a few written steps); the longer it lasts, the smaller. An offset there **from the first
+  sample** (a calibration bias) has no moment of change: it is found the same way and marked *apart from the first
+  sample*.
 - **Two time grids** (a variable-step solver, two sample rates): between two of its samples a run may be anywhere
   from one to the other, so a step that falls between samples is not a parting.
 - A state (texts, or a few whole values) is compared by its values.

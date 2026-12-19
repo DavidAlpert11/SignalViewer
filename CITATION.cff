@@ -11,8 +11,8 @@ abstract: >-
 authors:
   - given-names: David
     family-names: Alpert
-version: 1.58.1
-date-released: 2026-12-17
+version: 1.59.0
+date-released: 2026-12-19
 license: MIT
 repository-code: "https://github.com/DavidAlpert11/SignalViewer"
 url: "https://davidalpert11.github.io/SignalViewer/"

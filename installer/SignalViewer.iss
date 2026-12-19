@@ -5,7 +5,7 @@
 
 #define AppName "Signal Viewer"
 #ifndef AppVersion
-  #define AppVersion "1.58.1"
+  #define AppVersion "1.59.0"
 #endif
 ; UP6: build.yml builds a second, newer Setup from another folder for its upgrade test
 #ifndef SourceDir
