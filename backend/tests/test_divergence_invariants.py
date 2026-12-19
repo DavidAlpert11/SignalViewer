@@ -656,10 +656,8 @@ def test_one_run_that_starts_shaking_more_parts():
     assert x and abs(x[0]["t"] - 30) <= max(x[0]["tUncertainty"], 0.5)
 
 
-@pytest.mark.xfail(strict=True, reason="T3-W3: noise that comes and goes alike in both runs (a motor on 10 s / off 10 s: "
-                   "white 0.05 when on, 1e-4 when off, independent in A and B) parts where it stops: 'x parted first "
-                   "(between 39.74 and 40.06 s)', measured, level, in 5 of 5 seeds (0.01 on / 1e-4 off: 5 of 5).")
 def test_noise_that_comes_and_goes_alike_in_both_runs_does_not_part():
+    """T3-W3: noise switched on and off alike in both runs (a motor) parts nowhere - not where it stops."""
     rng = np.random.default_rng(300)
     f = np.sin(T / 3) + 0.3 * np.sin(2.1 * T)
     on = (T // 10) % 2 == 1

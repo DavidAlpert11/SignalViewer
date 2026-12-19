@@ -591,6 +591,19 @@ def _together(xs: List[Dict], step: float) -> List[List[Dict]]:
     return out
 
 
+def _identical(sa: Series, sb: Series) -> bool:
+    """The two runs hold the very same samples where both have them (one run may be longer)."""
+    (ta, ya), (tb, yb) = sa, sb
+    if not len(ta) or not len(tb):
+        return False
+    lo, hi = max(float(ta[0]), float(tb[0])), min(float(ta[-1]), float(tb[-1]))
+    tol = 1e-9 * max(1.0, abs(lo), abs(hi))
+    ia = slice(int(np.searchsorted(ta, lo - tol)), int(np.searchsorted(ta, hi + tol, "right")))
+    ib = slice(int(np.searchsorted(tb, lo - tol)), int(np.searchsorted(tb, hi + tol, "right")))
+    return (ia.stop - ia.start == ib.stop - ib.start > 1 and np.array_equal(ya[ia], yb[ib])
+            and bool(np.all(np.abs(ta[ia] - tb[ib]) <= tol)))
+
+
 def copies(by: Dict[str, Tuple[Series, Series]]) -> Set[str]:
     """The names whose two runs' samples are exactly those of an earlier name (a signal recorded twice: BAT.Volt /
     VoltR) - one fact, counted once. Linear: a key of a few samples each, the whole arrays compared only within a key."""
@@ -694,6 +707,9 @@ def story(pairs: Sequence[Tuple[str, Series, Series]], res: Dict, r0: float, r1:
     events += _relations(by, res, ref, r0, r1, k=k, floor=floor, persist=persist, levels=states, few=few)
     # the cascade counts distinct facts: a signal recorded twice under two names (the same values in both runs) is one
     dup = copies(by) | set(walks)                    # (a walk is no fact with a moment: not counted either)
+    # - nor a signal whose two runs hold the very same samples (an input both runs were given, a constant written as a
+    # column): it cannot part, and counted among those not yet parted it decided whether 6 of 11 or 6 of 12 parted
+    dup |= {n for n, (sa, sb) in by.items() if _identical(sa, sb)}
     compared = sum(1 for k in ("ranked", "same", "already") for x in res[k] if x["name"] not in dup)
     shared = [by[x["name"]] for x in res["same"] if x["name"] in by]
     cas = _cascade([x for x in ranked if x["name"] not in dup], compared,

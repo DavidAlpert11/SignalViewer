@@ -180,7 +180,9 @@ def test_the_cascade_when_most_of_the_rest_part_at_once_and_not_for_a_chain():
     r = _parted(a, b)
     cas = _kinds(r, "cascade")
     assert len(cas) == 1 and cas[0]["t"] == pytest.approx(20.03, abs=0.02) and cas[0]["count"] == 8
-    assert cas[0]["of"] == 11                                    # not parted before it: s1..s9 and the two calm ones
+    # not parted before it: s1..s8 - s9 and the two calm ones hold the very same samples in both runs, cannot part and
+    # are not counted (an identical bystander changes nothing: test_bystanders_the_same_in_both_runs_change_nothing)
+    assert cas[0]["of"] == 8
     by = {x["name"]: x for x in r["ranked"]}
     assert by["s8"].get("afterCascade") and not by["s1"].get("afterCascade") and not by["s0"].get("afterCascade")
     assert not any(e["kind"] == "parted" and e["t"] >= cas[0]["t"] for e in r["story"]) and r["storyLeft"] >= 1

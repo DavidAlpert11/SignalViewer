@@ -453,6 +453,11 @@ def local_noise(x: np.ndarray, sc: np.ndarray, w: int, usual: float, rms: bool =
         h = LOCAL_WINDOWS // 2
         ext = np.r_[np.full(h, sc[0]), sc, np.full(h, sc[-1])]
         sc = _rows_median(np.lib.stride_tricks.sliding_window_view(ext, LOCAL_WINDOWS))
+    if len(sc) >= 3:
+        # the larger of a window's and its two neighbours': where the noise stops (a motor switched off in both runs)
+        # the window it stops in reads the quiet side's - its median of windows is mostly quiet - while its first
+        # samples are still noisy, and the level and the raw samples there parted (T3-W3)
+        sc = np.fmax(sc, np.fmax(np.r_[sc[0], sc[:-1]], np.r_[sc[1:], sc[-1]]))
     if cap is not None:                                        # never beyond what BOTH runs' own scatter explains there
         sc = np.minimum(sc, cap[:len(sc)] if len(cap) >= len(sc) else np.r_[cap, np.full(len(sc) - len(cap), cap[-1])])
     return np.maximum(sc, usual)
