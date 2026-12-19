@@ -20,6 +20,8 @@ client = TestClient(app)
 
 @pytest.fixture
 def folder(tmp_path):
+    for rid in list(store.order):          # the summary is of the runs open: none left open by a test before this one
+        store.remove(rid)
     t = np.arange(0, 10, 0.01)
     for kp in (0.5, 1.0, 2.0):
         y = 1 - np.exp(-kp * t) * np.cos(3 * t)
