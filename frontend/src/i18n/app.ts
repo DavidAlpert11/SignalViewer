@@ -344,7 +344,9 @@ export const en = {
   upgPhase_download: "Downloading version {v}… {pct}%",
   upgPhase_check: "Checking version {v}… {pct}%",
   upgApplying: "Getting ready to update to {v}…",
-  upgClosingWindow: "Updating to {v} - Signal Viewer closes and starts again by itself.",
+  upgClosingWindow: "Updating to {v} - Signal Viewer closes now and opens again by itself in about 1-2 minutes. Please do not start it meanwhile.",
+  // U4: said before Update now - the app is gone for a minute or two and nothing else shows it (owner's field case, 1.59.0)
+  upgRestartNote: "Update now closes Signal Viewer; it opens again by itself in about 1-2 minutes - do not start it meanwhile.",
   upgClosingServer: "Updating to {v} - the app restarts in a new tab; you can close this one.",
   upgDryRun: "Version {v} is fetched, checked and ready (test mode: the update was not started).",
   upgFetchFailed: "The update to {v} could not be done: {err} The version you have keeps working - try again, or install the new version by hand.",
@@ -354,6 +356,8 @@ export const en = {
   upgCancelled: "The update was cancelled - your work stays open.",
   upgMsgOk: "Signal Viewer was updated to version {v}.",
   upgMsgFailed: "The update to version {v} failed: {msg} Version {from} is still installed and running.",
+  // U2: the message says a failure but this IS the new version - say what is installed, never a stale "still installed"
+  upgMsgFailedNewRuns: "The update to version {v} reported a problem: {msg} Version {v} is installed and running now.",
   upgMsgLog: "Details are in {log}",
   upgDismiss: "OK",
   upgLatest: "You have the latest version ({v}).",

@@ -7,7 +7,10 @@ import { api } from "../api";
 import { copyText } from "../errorReport";
 import { useT } from "../i18n";
 import { useApp } from "../store";
-import { cancelFetch, dismissMessage, manualKey, offerButtons, retryUpdate, revealPath, skipVersion, updateLater, updateNow } from "../updates";
+import { cancelFetch, dismissMessage, isManual, manualKey, offerButtons, retryUpdate, revealPath, skipVersion, updateLater, updateNow } from "../updates";
+
+/** U4: the kinds Update now closes and starts again (the notice says so before the click) */
+const RESTARTS = ["windows-x64-installer", "windows-x64-portable", "linux-x64-portable", "macos-arm64-portable"];
 
 /** UPl item 7: a path the notice gives - with Copy and Open folder beside it (the server opens only the update's own
  *  folders, through the app's one way of opening a folder) */
@@ -39,7 +42,7 @@ export default function UpdateNotice() {
       <div className={`upg-notice upg-message ${tone}`} role={tone === "bad" ? "alert" : "status"}>
         <p className="upg-text">{m.ok ? t("upgMsgOk", { v: m.version })
           : m.pending ? (pending && !pending.waiting ? t("upgPendingStopped", { v: m.version, tries: pending.tries }) : t("upgMsgPending", { v: m.version }))
-            : t("upgMsgFailed", { v: m.version, from: m.from, msg: m.message })}</p>
+            : t(m.version === cur ? "upgMsgFailedNewRuns" : "upgMsgFailed", { v: m.version, from: m.from, msg: m.message })}</p>
         {!m.ok && !m.pending && m.path && <><p className="hint upg-run-by-hand">{t("upgMsgRunByHand")}</p><PathRow path={m.path} cls="upg-msg-path" /></>}
         {!m.ok && !m.pending && m.log && <><p className="hint upg-log">{t("upgMsgLog", { log: "" })}</p><PathRow path={m.log} cls="upg-log-path" /></>}
         <div className="upg-buttons">
@@ -73,6 +76,7 @@ export default function UpdateNotice() {
           <button className="btn sm outline upg-pip-copy" onClick={async () => { setCopied(await copyText(o.pipCommand ?? "")); }}>{t(copied ? "upgCopied" : "upgCopy")}</button></div>}
         {/* UPp / UPl: the app's folder is not writable - said before Update now (Windows' approval, or a manual install) */}
         {b.admin && <p className="hint upg-admin">{t(kind === "windows-x64-installer" ? "upgAdmin_elevate" : "upgAdmin_manual")}</p>}
+        {b.now && kind && RESTARTS.includes(kind) && !isManual(kind, o) && <p className="hint upg-restart-note">{t("upgRestartNote")}</p>}
         <div className="upg-buttons">
           {o.notes && <button className="linklike upg-whats-new" onClick={() => { void whatsNew(); }}>{t("upgWhatsNew")}</button>}
           <span className="upg-gap" />

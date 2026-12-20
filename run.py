@@ -241,6 +241,15 @@ def main():
     # tried again now, before anything is served: the helper starts and this process ends at once (it would hold
     # the folder). Never with files to open (they would be lost), never twice in one start.
     from app import updates as app_updates
+    # U3: an update is being installed right now (its helper or update.ps1 works on the app's folder, and this is not
+    # the updater's own start): nothing may run from that folder - say so, keep the files for the start the updater
+    # makes at its end, and end here
+    if app_updates.update_in_progress():
+        try:
+            print(app_updates.tell_updating([os.path.abspath(p) for p in args.paths]), flush=True)
+        except Exception:
+            print("An update of Signal Viewer is being installed; it opens by itself when it is done.", flush=True)
+        return
     # SEC2: an update interrupted mid-swap (the computer switched off) is finished or put back first
     if app_updates.recover_at_start(may_exit=not args.paths):
         print("Settling an update that was interrupted; Signal Viewer starts again by itself.", flush=True)
@@ -251,6 +260,7 @@ def main():
             return
     # T54: files from outside (Open with, a double-click) go to the app that is already running
     paths = [os.path.abspath(p) for p in args.paths]
+    paths += [p for p in app_updates.take_opens() if p not in paths]     # U3: given to a start during the update
     leading = False
     if paths and not args.new_window:
         from app import instance

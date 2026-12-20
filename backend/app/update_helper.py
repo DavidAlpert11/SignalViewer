@@ -49,6 +49,24 @@ PROBE = 8.0                 # the restarted app must not stop with an error with
 PENDING_NAME = "pending.json"   # beside last-update.json: an update that waits for its folder to be free
 MAX_TRIES = 3               # automatic tries of a pending update (one per start); then Settings ▸ Updates says so
 TRIED_ENV = "SV_UPDATE_PENDING_TRIED"   # the start after a pending try: no second automatic try in it
+# U3: the updater's own start of the app (it starts the new version while its journal is still there): any other start
+# while a live journal exists only says that an update is being installed and ends (run.py)
+STARTED_ENV = "SV_UPDATE_RESTART"
+# U3 / U4: the words shown outside the app's page (run.py's note, update.ps1's small window), in the user's language
+TEXT = {
+    "en": {"busy": "An update of Signal Viewer is being installed. Signal Viewer will open by itself when it is done "
+                   "(about 1-2 minutes) - please do not start it meanwhile.",
+           "busyFiles": "The files you opened will open then.",
+           "progressTitle": "Signal Viewer - updating",
+           "progress": "Signal Viewer is being updated to version {v}.\nIt opens again by itself in about 1-2 minutes - "
+                       "please do not start it meanwhile."},
+    "he": {"busy": "עדכון של Signal Viewer מותקן עכשיו. Signal Viewer ייפתח מעצמו כשהעדכון יסתיים (בעוד דקה-שתיים) - "
+                   "בבקשה לא להפעיל אותו בינתיים.",
+           "busyFiles": "הקבצים שפתחתם ייפתחו אז.",
+           "progressTitle": "Signal Viewer - מתעדכן",
+           "progress": "Signal Viewer מתעדכן לגרסה {v}.\nהוא ייפתח שוב מעצמו בעוד דקה-שתיים - בבקשה לא להפעיל אותו "
+                       "בינתיים."},
+}
 # Inno Setup's uninstall key (installer/SignalViewer.iss AppId): under HKLM for an install for all users, HKCU for one user
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{7B6E4C3A-5F2D-4C8B-9A61-3E0D2F5B8C71}_is1"
 
@@ -93,6 +111,7 @@ def _clean_env() -> Dict[str, str]:
             if os.path.normcase(os.path.abspath(env.get(var) or os.sep)).startswith(root):
                 env.pop(var)
     env.pop(TRIED_ENV, None)            # set only for the one start right after a pending try (below)
+    env.pop(STARTED_ENV, None)          # set only for the updater's own start of the app (U3)
     return env
 
 
@@ -112,6 +131,36 @@ def _start_detached(cmd: List[str], cwd: str, extra_env: Optional[Dict[str, str]
         except OSError:
             return subprocess.Popen(cmd, creationflags=flags, **kw)
     return subprocess.Popen(cmd, start_new_session=True, **kw)
+
+
+def ui_lang() -> str:
+    """The language the user chose in the app ("en" / "he"; inside the app only - the helper has no prefs)."""
+    try:
+        from app import prefs
+        return "he" if prefs.ui_settings().get("lang") == "he" else "en"
+    except Exception:
+        return "en"
+
+
+def show_note(text: str, lang: str = "en") -> None:
+    """U3: a short note outside the app's page, from a process of its own that holds nothing in the app's folder (this
+    process ends at once): Windows a message box that closes itself, Linux / macOS a desktop notification where there
+    is one. Never fatal."""
+    try:
+        if os.name == "nt":
+            flags = 64 + 4096 + ((524288 + 1048576) if lang == "he" else 0)   # information, on top; RTL for Hebrew
+            cmd = [_powershell(), "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
+                   "[void](New-Object -ComObject WScript.Shell).Popup($env:SV_UPDATE_NOTE, 20, 'Signal Viewer', %d)" % flags]
+        elif sys.platform == "darwin":
+            cmd = ["osascript", "-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "Signal Viewer"',
+                   "-e", "end run", text]
+        elif shutil.which("notify-send"):
+            cmd = ["notify-send", "Signal Viewer", text]
+        else:
+            return
+        _start_detached(cmd, os.path.expanduser("~"), {"SV_UPDATE_NOTE": text})     # Windows: never quoted into PowerShell
+    except Exception:
+        pass
 
 
 def cannot_write_message(kind: str, target: str, package: str) -> str:
@@ -232,6 +281,10 @@ def launch(kind: str, package: str, app_dir: str, pid: int, restart_cmd: List[st
     home = _home()
     updates = os.path.join(home, "updates")
     helper = os.path.join(updates, "helper")
+    j = read_journal(updates)
+    if j and journal_alive(j):          # U3: never a second updater over one that still works (its scripts, its copy)
+        raise UpdateError("An update is being installed already. Signal Viewer opens by itself when it is done; "
+                          "choose Update now again only if it does not.")
     result = os.path.join(updates, "last-update.json")
     log = os.path.join(os.environ.get("SV_LOG_DIR") or os.path.join(home, "logs"), "update.log")
     try:
@@ -321,11 +374,38 @@ function JournalStart() {
   Durable $cfg.journal ($j | ConvertTo-Json -Compress)
   Guard $true
 }
+# U3: a long backup or Setup keeps the journal fresh, so no start takes it for an abandoned one (JOURNAL_STALE)
+function JournalTouch($phase) {
+  try {
+    $j = Get-Content -LiteralPath $cfg.journal -Raw -Encoding UTF8 | ConvertFrom-Json
+    $j.phase = $phase
+    $j.at = [double]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000
+    Durable $cfg.journal ($j | ConvertTo-Json -Compress)
+  } catch { Log ('the journal could not be refreshed: ' + $_) }
+}
+# U2: the messages name the version that is in the folder now (the program's own version), not a guess
+function NowInstalled() {
+  $v = ''
+  try { $v = ('' + (Get-Item -LiteralPath $cfg.restart[0]).VersionInfo.ProductVersion).Trim() } catch {}
+  if ($v) { return (' Version ' + $v + ' is the one installed now.') }
+  return ''
+}
 function JournalEnd() {
   Guard $false
   Remove-Item -LiteralPath $cfg.journal -Force -ErrorAction SilentlyContinue
 }
+# U4: the small window (progress.ps1, a process of its own: it only shows) closes once the app starts again
+function ProgressDone() { try { if ($cfg.progressDone) { [IO.File]::WriteAllText($cfg.progressDone, 'done') } } catch {} }
+function ShowProgress() {
+  try {
+    if (-not $cfg.progress -or -not (Test-Path -LiteralPath $cfg.progress)) { return }
+    $a = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Sta -WindowStyle Hidden -File "' + $cfg.progress + '" -Watch ' + $PID
+    Start-Process -FilePath $cfg.ps -ArgumentList $a -WindowStyle Hidden | Out-Null
+  } catch { Log ('the progress window could not be shown: ' + $_) }
+}
 function Restart() {
+  ProgressDone
+  $env:SV_UPDATE_RESTART = '1'     # U3: the updater's own start - it runs while the journal may still be there
   $exe = $cfg.restart[0]
   $rest = @($cfg.restart | Select-Object -Skip 1 | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
   Log ('starting ' + ($cfg.restart -join ' '))
@@ -369,6 +449,7 @@ function Install() {
   $ran = $false
   try {
     Backup
+    JournalTouch 'setup'
     $scope = if ($cfg.allUsers) { '/ALLUSERS' } else { '/CURRENTUSER' }
     $argsLine = '/VERYSILENT /SUPPRESSMSGBOXES ' + $scope + ' /NORESTART /DIR="' + $cfg.appDir + '" /LOG="' + $cfg.setupLog + '"'
     Log ('running ' + $cfg.package + ' ' + $argsLine)
@@ -376,16 +457,23 @@ function Install() {
     $s = Start-Process -FilePath $cfg.package -ArgumentList $argsLine -Wait -PassThru
     $out.code = $s.ExitCode
     Log ('Setup ended with code ' + $out.code)
+    JournalTouch 'check'
     if ($out.code -eq 0) { $out.probe = Probe; Log ('the new version answered its check with code ' + $out.probe) }
-    if ($out.code -eq 0 -and $out.probe -eq 0) { Durable (Join-Path $cfg.backup '.sv-installed') 'installed' }
+    if ($out.code -eq 0 -and $out.probe -eq 0) {
+      # U2: installed and checked - a marker that cannot be written (the copy beside it is gone) is only logged
+      try { Durable (Join-Path $cfg.backup '.sv-installed') 'installed' }
+      catch { Log ('the installed marker could not be written (' + $_ + '); version ' + $cfg.version + ' stays installed') }
+    }
     if ($out.code -ne 0 -or $out.probe -ne 0) { $out.restored = RestoreBackup }
     elseif ($cfg.elevate) {
       # only an administrator can remove the copy in a folder like Program Files: the app at its next start cannot
       Remove-Item -LiteralPath $cfg.backup -Recurse -Force -ErrorAction SilentlyContinue
     }
   } catch {
-    $out.error = '' + $_
     Log ('the install failed: ' + $_)
+    # U2: once Setup ended well and the new version answered, it stays - nothing is put back, no failure is reported
+    if ($out.code -eq 0 -and $out.probe -eq 0) { Log ('version ' + $cfg.version + ' is installed and checked: kept'); return $out }
+    $out.error = '' + $_
     if ($ran) { try { $out.restored = RestoreBackup } catch { Log ('putting the old version back failed: ' + $_) } }
     else { Remove-Item -LiteralPath $cfg.backup -Recurse -Force -ErrorAction SilentlyContinue; $out.restored = $true }
   }
@@ -438,7 +526,7 @@ if ($Phase -eq 'recover') {
     Log ('settled: ' + $r.result)
     if ($r.result -eq 'new') { Result $true ('Signal Viewer was updated to version ' + $cfg.version + '. The update was interrupted (was the computer switched off?) and was finished at this start.') $null }
     elseif ($r.result -eq 'old') { Result $false ('The update to version ' + $cfg.version + ' was interrupted (was the computer switched off?) and did not finish, so version ' + $cfg.from + ' was put back. Choose Update now again, or run the new Setup yourself.') $cfg.package }
-    else { Result $false ('The update to version ' + $cfg.version + ' was interrupted and version ' + $cfg.from + ' could not be put back. Run the new Setup by hand to repair it.') $cfg.package }
+    else { Result $false ('The update to version ' + $cfg.version + ' was interrupted and version ' + $cfg.from + ' could not be put back.' + (NowInstalled) + ' Run the new Setup by hand to repair it.') $cfg.package }
   } catch {
     Log ('the interrupted update could not be settled: ' + $_)
     Result $false ('The update to version ' + $cfg.version + ' was interrupted and could not be settled (' + $_ + '). Run the new Setup by hand (as administrator for an install for all users).') $cfg.package
@@ -461,6 +549,7 @@ try {
   }
   WaitClosed
   JournalStart
+  ShowProgress
   if ($cfg.elevate) {
     try { $r = Elevated 'install' }
     catch {
@@ -493,19 +582,70 @@ try {
   if ($r.restored) {
     Result $false ('The update to version ' + $cfg.version + ' could not be installed (' + $why + '). Version ' + $cfg.from + ' was put back and started again. Try again later, or run the new Setup by hand; the Setup log: ' + $cfg.setupLog) $cfg.package
   } else {
-    Result $false ('The update to version ' + $cfg.version + ' could not be installed (' + $why + '), and version ' + $cfg.from + ' could not be put back. Run the new Setup by hand to repair it; the Setup log: ' + $cfg.setupLog) $cfg.package
+    Result $false ('The update to version ' + $cfg.version + ' could not be installed (' + $why + '), and version ' + $cfg.from + ' could not be put back.' + (NowInstalled) + ' Run the new Setup by hand to repair it; the Setup log: ' + $cfg.setupLog) $cfg.package
   }
   exit 1
 } catch {
-  Log ('failed: ' + $_)
+  $err = '' + $_
+  Log ('failed: ' + $err)
   # SEC2: the journal stays only when Setup may have been cut off with no copy put back - recover settles it
   try { if (-not (Test-Path -LiteralPath $cfg.backup)) { JournalEnd } } catch {}
   try { Restart | Out-Null } catch { Log ('could not start the app: ' + $_) }
-  Result $false ('The update to version ' + $cfg.version + ' failed (' + $_ + '). Version ' + $cfg.from + ' was started again. See the log: ' + $cfg.log) $cfg.package
+  $now = NowInstalled
+  if (-not $now) { $now = ' Version ' + $cfg.from + ' should still be installed.' }
+  Result $false ('The update to version ' + $cfg.version + ' failed (' + $err + ').' + $now + ' Signal Viewer was started again. See the log: ' + $cfg.log) $cfg.package
 }
 """
 
 CHECK_WAIT = 120.0          # the installer kind: the new version's `cli --version` must end within this time
+
+# U4: a small window while the installer's update runs (the app is closed then; Setup /VERYSILENT shows nothing). A
+# process of its own that only shows: it never touches the update, any error in it ends it quietly, and it closes when
+# update.ps1 starts the app again (progressDone), when update.ps1 ends, or after PROGRESS_MAX at the latest.
+_PS_PROGRESS = r"""# Signal Viewer update: a small window while the update runs (generated by app/update_helper.py; safe to delete)
+param([int]$Watch = 0)
+try {
+  $cfg = @'
+__CFG__
+'@ | ConvertFrom-Json
+  Add-Type -AssemblyName System.Windows.Forms
+  Add-Type -AssemblyName System.Drawing
+  [System.Windows.Forms.Application]::EnableVisualStyles()
+  $form = New-Object System.Windows.Forms.Form
+  $form.Text = $cfg.title
+  $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
+  $form.MaximizeBox = $false
+  $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+  $form.TopMost = $true
+  $form.ClientSize = New-Object System.Drawing.Size(460, 120)
+  if ($cfg.rtl) { $form.RightToLeft = [System.Windows.Forms.RightToLeft]::Yes; $form.RightToLeftLayout = $true }
+  $label = New-Object System.Windows.Forms.Label
+  $label.Text = $cfg.text
+  $label.SetBounds(16, 12, 428, 64)
+  $form.Controls.Add($label)
+  $bar = New-Object System.Windows.Forms.ProgressBar
+  $bar.Style = [System.Windows.Forms.ProgressBarStyle]::Marquee
+  $bar.MarqueeAnimationSpeed = 30
+  $bar.SetBounds(16, 84, 428, 16)
+  $form.Controls.Add($bar)
+  $script:until = (Get-Date).AddSeconds(__PROGRESS_MAX__)
+  $timer = New-Object System.Windows.Forms.Timer
+  $timer.Interval = 1000
+  $timer.Add_Tick({
+    try {
+      $gone = ($Watch -gt 0) -and -not (Get-Process -Id $Watch -ErrorAction SilentlyContinue)
+      if ($gone -or (Test-Path -LiteralPath $cfg.done) -or ((Get-Date) -gt $script:until)) { $timer.Stop(); $form.Close() }
+    } catch { $timer.Stop(); $form.Close() }
+  })
+  $timer.Start()
+  [void]$form.ShowDialog()
+} catch {}
+"""
+PROGRESS_MAX = 1800.0       # seconds: the window never stays longer, whatever happens to the update
+
+
+def progress_script(cfg: dict) -> str:
+    return _PS_PROGRESS.replace("__CFG__", json.dumps(cfg)).replace("__PROGRESS_MAX__", str(int(PROGRESS_MAX)))
 
 
 def installer_script(cfg: dict) -> str:
@@ -523,13 +663,23 @@ def _installer_script(helper: str, kind: str, package: str, app_dir: str, pid: i
                       version: str, from_version: str, result: str, log: str) -> List[str]:
     script = os.path.join(helper, "update.ps1")
     ps = _powershell()
+    progress, done = os.path.join(helper, "progress.ps1"), os.path.join(helper, "progress.done")
+    try:                                # U4: only a bonus - without it the update runs the same
+        lang = ui_lang()
+        words = TEXT[lang]
+        with open(progress, "w", encoding="utf-8-sig") as f:
+            f.write(progress_script({"title": words["progressTitle"], "text": words["progress"].replace("{v}", version),
+                                     "rtl": lang == "he", "done": done}))
+    except OSError:
+        progress = ""
     cfg = {"pid": pid, "kind": kind, "package": package, "appDir": app_dir, "restart": restart_cmd,
            "version": version, "from": from_version, "result": result, "log": log,
            "lock": os.path.join(os.path.dirname(os.path.dirname(result)), LOCK_NAME),
            "setupLog": os.path.join(os.path.dirname(log), "update-setup.log"),
            "backup": app_dir + ".old", "allUsers": installer_scope(app_dir) == "all",
            "elevate": needs_elevation(app_dir), "script": script, "ps": ps,
-           "phaseFile": os.path.join(helper, "phase.json"), "journal": os.path.join(os.path.dirname(result), SWAP_NAME)}
+           "phaseFile": os.path.join(helper, "phase.json"), "journal": os.path.join(os.path.dirname(result), SWAP_NAME),
+           "progress": progress, "progressDone": done}
     with open(script, "w", encoding="utf-8-sig") as f:     # a BOM: Windows PowerShell 5 reads a file without one as ANSI
         f.write(installer_script(cfg))
     return [ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script]
@@ -1153,7 +1303,8 @@ class _Update:
     def start(self, extra_env: Optional[Dict[str, str]] = None) -> "subprocess.Popen[bytes]":
         self.say("starting " + " ".join(self.restart))
         cwd = self.app if os.path.isdir(self.app) else os.path.dirname(self.app)
-        return _start_detached(self.restart, cwd, extra_env)
+        # U3: this start may come while the journal is still there (the probe) - it is the updater's, not the user's
+        return _start_detached(self.restart, cwd, dict(extra_env or {}, **{STARTED_ENV: "1"}))
 
     def keep_pending(self, why: str) -> int:
         """The folder is in use: the update waits for the next start (counted; MAX_TRIES automatic tries in all)."""
