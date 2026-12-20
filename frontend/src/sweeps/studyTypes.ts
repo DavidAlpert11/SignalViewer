@@ -39,6 +39,13 @@ export interface LauncherBlock extends Extra {
   commands?: Partial<Record<"pc" | "wrapper" | "farm", string[]>>;
   /** "wrapper": the round's command is a sweep wrapper run on this PC in the background (sweep_wrapper.py) */
   run_as?: "wrapper";
+  /** C2: "queued" - the farm's submit only queues the runs (its return ends none); absent: "done" */
+  submit_returns?: "done" | "queued";
+  /** C4: the queue check (squeue / job view) - a run whose match text (default {{run_id}}) has left its output, with no
+   *  result, is missing; every every_s seconds (default 30) */
+  poll?: { command?: string[] | string; match?: string; every_s?: number } | string[] | string;
+  /** C5: run by Stop now for the runs still waiting (scancel / job cancel) - per run when it names {{run_id}} */
+  cancel?: string[] | string;
 }
 export interface DemoBlock extends Extra { sleep_ms?: number; noise?: number; seed?: number; tolerance_pct?: number; max_rounds?: number; reference?: string; start_grid?: number; scenarios?: Record<string, Record<string, (number | string)[]>> }
 export interface StudyProposal extends Extra { run_id: string; table: string; values: Values; reason: Reason; state: RunState }
@@ -161,6 +168,8 @@ export interface RoundReport {
   round: number; sent: number; back: number; missing: number; running: number; timed_out: number;
   failed: { run_id: string; code: number | null; timed_out: boolean }[];
   unmatched: number; duplicates: number; outputs_missing: string[]; merge: MergeBy; finished: boolean;
+  /** C7: the merge program failed - the round ended without its table */
+  merge_error?: string;
 }
 /** EV3: what emptying the results folder would delete (POST /api/sweeps/launcher/clean-preview). */
 export interface CleanPreview {
