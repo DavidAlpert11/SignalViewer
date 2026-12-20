@@ -467,6 +467,9 @@
       "run"
      ]
     },
+    "submit_returns": {"enum": ["done", "queued"], "description": "C2: queued - the submit only queues the runs; its return ends none"},
+    "poll": {"type": ["object", "array", "string"], "items": {"type": "string"}, "description": "C4: the queue check (squeue / job list); a run whose match text (default {{run_id}}) left its output with no result is missing", "properties": {"command": {"type": ["array", "string"], "items": {"type": "string"}}, "match": {"type": "string"}, "every_s": {"type": "number", "minimum": 1}}, "additionalProperties": true},
+    "cancel": {"type": ["array", "string"], "items": {"type": "string"}, "description": "C5: run by Stop now for the runs still waiting (scancel / job cancel); per run when it names {{run_id}}"},
     "sim_exe": {
      "type": "string"
     },
