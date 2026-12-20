@@ -13,8 +13,9 @@ import { record } from "../investigation";
 import { analysisTargets, apart, targetName, targetShort, type Target } from "../recordings";
 import { caseAnswered } from "../cases";
 import { CaseNotice } from "./CaseList";
-import { aboutTime, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy, nextCols, PARTED_LONG_S, parseRGB, partedRequest, partedSeconds, partedSnapshot, partedSummary, rankBlocks, refusalKey,
-  scopeNames, shiftHelps, targetOf, targetSamples, wordOf, type DivergenceSettings, type PartedScope, type RGB } from "../parted";
+import { aboutTime, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy, nextCols, PARTED_LONG_S, PARTED_SORTS, parseRGB, partedRequest, partedSeconds, partedShown,
+  partedSnapshot, partedSummary, rankBlocks, RATIO_CAP, refusalKey, scopeNames, shiftHelps, snapshotView, targetOf, targetSamples, viewFilters, withView, wordOf, type DivergenceSettings,
+  type PartedPeak, type PartedScope, type PartedSort, type PartedView, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
 import { fmtSec, lineSignals, relabel, shiftNumber, shortName, shortNames, shortNote, Story } from "../partedStory";
@@ -26,6 +27,7 @@ import { usePlace } from "../shell/PanelFrame";
 import { showPlotsBeside } from "./rail";
 
 type T = ReturnType<typeof useT>;
+const NO_VIEW: PartedView = {};          // the defaults - one object, so the shown list is not worked out at every render
 const TOP_N = 5;
 const ROW_H = 14;                        // a heat-map row, CSS px
 
@@ -46,6 +48,21 @@ export default function WhereParted() {
     const cur = useApp.getState().parted;
     if (cur) useApp.setState({ parted: { ...cur, settings: { ...cur.settings, ...p } } });
   };
+  // P1 - P5: how the answer is looked at - the settings (the question) untouched, so nothing is asked again
+  const view: PartedView = pc.view ?? NO_VIEW;
+  const setView = (p: Partial<PartedView>) => {
+    const cur = useApp.getState().parted;
+    if (cur) useApp.setState({ parted: withView(cur, p) });
+  };
+  // a case opened again (no answer yet, no view of its own): the view its snapshot kept
+  const caseOpen = useApp((st) => st.caseOpen);
+  useEffect(() => {
+    const cur = useApp.getState().parted;
+    if (!cur || cur.view || cur.summary || !caseOpen) return;
+    const v = snapshotView((useApp.getState().ws.cases ?? []).find((c) => c.id === caseOpen)?.snapshot);
+    if (Object.keys(v).length) setView(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseOpen]);
   const place = usePlace();
   const targets = useMemo(() => analysisTargets(runs), [runs]);
   const A = targetOf(targets, s.a), B = targetOf(targets, s.b);
@@ -125,7 +142,7 @@ export default function WhereParted() {
       const cur = useApp.getState().parted;
       if (cur) useApp.setState({ parted: { ...cur, summary: sum } });
       // IV6: the answer is a case (a new question makes one; the same one compares with its snapshot)
-      const caseId = caseAnswered("divergence", s, partedSnapshot(sum, s, names, r)) ?? undefined;
+      const caseId = caseAnswered("divergence", s, partedSnapshot(sum, s, names, r, useApp.getState().parted?.view)) ?? undefined;
       // the journal, as What changed writes it (once per answer that says something new)
       const L = useApp.getState().lang;
       const text = translate(L, "jParted", { a: A ? targetShort(A) : "A", b: B ? targetShort(B) : "B", from: fmtSec(r.range.t0, L, 6), to: fmtSec(r.range.t1, L, 6),
@@ -155,9 +172,10 @@ export default function WhereParted() {
   const about = aboutTime(seconds);
   const errKey = err ? refusalKey(err) : null;
   const ranked = res?.ranked ?? [];
-  const blocks = rankBlocks(ranked);
-  const order = blocks.flatMap((b) => b.rows);
+  // the headline reads the whole answer in time order; the heat map and the table read the view's ONE list
+  const order = rankBlocks(ranked).flatMap((b) => b.rows);
   const n = ranked.length;
+  const shown = useMemo(() => (res ? partedShown(res, view) : null), [res, view]);
   const onRow = (x: PartedSignal) => { if (res) void plotPartedRow(x, res).catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) })); };
   const range = (r: PartedRange) => {
     const ev = r === "event" && s.event === undefined && cursor.on && cursor.t1 !== null ? { event: cursor.t1 } : {};
@@ -305,16 +323,19 @@ export default function WhereParted() {
         <div className={`pv-answer${busy ? " stale" : ""}${allShift && n > 0 ? " pv-before" : ""}`}>
           {allShift && n > 0 && res.timeShift && <p className="hint pv-asrecorded">
             {t("pvAsRecorded", { s: `\u2066${shiftNumber(res.timeShift.later, res.timeShift.uncertainty)}\u2069` })}</p>}
-          {n > 0 && <Heat t={t} lang={lang} res={res} rows={order} onRow={onRow} cols={cols} sel={sel} hot={hot} setHot={setHot}
+          {(n > 0 || viewFilters(view)) && <ViewBar t={t} lang={lang} res={res} view={view} setView={setView} shown={shown?.rows.length ?? 0} />}
+          {n > 0 && shown && !shown.rows.length && <p className="hint pv-none-shown">{t("pvNoneShown")}</p>}
+          {shown && shown.rows.length > 0 && <Heat t={t} lang={lang} res={res} rows={shown.rows} onRow={onRow} cols={cols} sel={sel} hot={hot} setHot={setHot}
             onEvent={s.range === "event" ? (at) => set({ event: at }) : null} />}
-          {n > 0 && <Ranking t={t} lang={lang} blocks={blocks} res={res} runs={runs} A={A} B={B} tags={tags} onRow={onRow} sel={sel} setSel={setSel} />}
-          {n > 0 && (
+          {shown && shown.rows.length > 0 && <Ranking t={t} lang={lang} blocks={shown.blocks} sort={view.sort ?? "when"} setSort={(x) => setView({ sort: x })}
+            res={res} runs={runs} A={A} B={B} tags={tags} onRow={onRow} sel={sel} setSel={setSel} />}
+          {shown && shown.rows.length > 0 && (
             <div className="occ-actions">
-              <button className="btn primary sm pv-plot-top" onClick={() => plotPartedTop(order.slice(0, TOP_N), res)}>
-                {t("pvPlotTop", { n: Math.min(TOP_N, n) })}</button>
+              <button className="btn primary sm pv-plot-top" onClick={() => plotPartedTop(shown.rows.slice(0, TOP_N), res)}>
+                {t("pvPlotTop", { n: Math.min(TOP_N, shown.rows.length) })}</button>
             </div>
           )}
-          <Rest t={t} lang={lang} res={res} />
+          {shown && <Rest t={t} lang={lang} shown={shown} />}
         </div>
       )}
     </section>
@@ -458,7 +479,8 @@ function tieWindow(rows: PartedSignal[], t0: number, t1: number, range: { t0: nu
 }
 
 /** The ranking: earliest first, ties as one block; a row in one click (A, B and A − B on the plots). */
-function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }: { t: T; lang: Lang; blocks: ReturnType<typeof rankBlocks>; res: DivergenceResult;
+function Ranking({ t, lang, blocks, sort, setSort, res, runs, A, B, tags, onRow, sel, setSel }: { t: T; lang: Lang; blocks: ReturnType<typeof rankBlocks>;
+  sort: PartedSort; setSort: (x: PartedSort) => void; res: DivergenceResult;
   runs: RunInfo[]; A: Target | null; B: Target | null; tags: Tags; onRow: (x: PartedSignal) => void; sel: string | null; setSel: (n: string | null) => void }) {
   let k = 0;
   const st = new Story(t, lang, "A");
@@ -470,17 +492,24 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
   const colB = runs.find((r) => r.id === B?.id)?.color || B?.color || "var(--amber)";
   return (
     <div className="pv-rank">
-      <h4 className="eyebrow">{t("pvRanking")}</h4>
-      <table className="data pv-table">
-        <thead><tr><th>#</th><th>{t("pvColSignal")}</th><th>{t("pvColWhen")}</th><th>{relabel(t("pvColSize"), tags)}</th><th>{t("pvColWhy")}</th><th>{t("pvColFollows")}</th></tr></thead>
+      {/* the heading says which order is shown */}
+      <h4 className="eyebrow pv-rank-title" data-sort={sort}>{t(sort === "when" ? "pvRanking" : `pvRankingBy_${sort}` as TKey)}</h4>
+      <table className="data pv-table" data-sort={sort}>
+        <thead><tr><th>#</th><th>{t("pvColSignal")}</th>
+          <th aria-sort={sort === "when" ? "ascending" : undefined}><button className="linklike pv-sorth pv-sort-when" title={t("pvColWhenHint")}
+            onClick={() => setSort("when")}>{t("pvColWhen")}</button></th>
+          {/* P3: a click orders by it; again: back to when it parted */}
+          <th aria-sort={sort === "peak" ? "descending" : undefined}><button className="linklike pv-sorth pv-sort-peak" title={t("pvColTimesHint")}
+            onClick={() => setSort(sort === "peak" ? "when" : "peak")}>{t("pvColTimes")}{sort === "peak" ? " ↓" : ""}</button></th>
+          <th>{relabel(t("pvColSize"), tags)}</th><th>{t("pvColWhy")}</th><th>{t("pvColFollows")}</th></tr></thead>
         {blocks.map((bl, bi) => (
           <tbody key={bi} className={bl.rows.length > 1 ? "pv-tieblock" : undefined}>
             {/* the tie's window holds its rows' own windows (it read "3 – 3.66" above a row "between 2.92 and 4.4") */}
-            {bl.rows.length > 1 && <tr className="pv-tie"><td colSpan={6}>{t("pvTie", tieWindow(bl.rows, bl.t0, bl.t1, res.range, (v) => fmtSec(v, lang)))}</td></tr>}
+            {bl.rows.length > 1 && <tr className="pv-tie"><td colSpan={7}>{t("pvTie", tieWindow(bl.rows, bl.t0, bl.t1, res.range, (v) => fmtSec(v, lang)))}</td></tr>}
             {bl.rows.map((x) => {
               k++;
               const u = x.tUncertainty ?? 0;
-              const end = x.atEnd, ev = x.atEvent;
+              const end = x.atEnd, ev = x.atEvent, pk = x.peak as PartedPeak | undefined;
               return (
                 // a click on the row outlines its heat-map row; on the name: A, B and A − B on the plots
                 <tr key={x.name} className={`pv-row${sel === x.name ? " sel" : ""}`} data-name={x.name} data-t={x.t}
@@ -496,9 +525,12 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
                   </td>
                   {/* IV9: an uncertain time as the range it lies in */}
                   <td className="num pv-when">{u > 0 ? st.when(x.t ?? 0, u, res.range.t0, res.range.t1) : <bdi dir="ltr">{fmtSec(x.t ?? 0, lang)}</bdi>}</td>
+                  <td className="num pv-times" data-ratio={pk?.ratio ?? ""} title={pk ? [pk.t !== undefined ? t("pvPeakAt", { t: fmtSec(pk.t, lang) }) : "",
+                    typeof pk.threshold === "number" ? t("pvPeakThreshold", { v: num(pk.threshold, 3) }) : ""].filter(Boolean).join("\n") : undefined}>
+                    {pk && Number.isFinite(pk.ratio) ? <bdi dir="ltr">{t("pvTimesShort", { x: num(Math.min(pk.ratio, RATIO_CAP), 2) })}</bdi> : "–"}</td>
                   <td className="pv-size">
                     <span className={x.up ? "up" : "down"}>{x.up ? "↑" : "↓"} {relabel(t(x.up ? "pvUp" : "pvDown"), tags)}</span>
-                    {end && <span className="muted"> · {t("pvAtEnd", { d: ltr(num(end.d, 3)) })} ({t("pvTimes", { x: ltr(num(Math.min(end.ratio, 1e6), 2)) })})</span>}
+                    {end && <span className="muted"> · {t("pvAtEnd", { d: ltr(num(end.d, 3)) })} ({t("pvTimes", { x: ltr(num(Math.min(end.ratio, RATIO_CAP), 2)) })})</span>}
                     {ev && <span className="muted"> · {t("pvAtEvent", { d: ltr(num(ev.d, 3)) })}</span>}
                   </td>
                   <td className="pv-from">{wordOf(t, "pvFrom_", x.thresholdFrom, DICT)}{x.by ? <span className="muted"> · {wordOf(t, "pvBy_", x.by, DICT)}</span> : null}
@@ -512,6 +544,55 @@ function Ranking({ t, lang, blocks, res, runs, A, B, tags, onRow, sel, setSel }:
           </tbody>
         ))}
       </table>
+    </div>
+  );
+}
+
+/** P1 - P4: how the answer is looked at - a search over the full names (a moment after the last key; Esc clears), the
+ *  order, the quick filters; how many of how many are shown. UI only: nothing here asks the server again. */
+function ViewBar({ t, lang, res, view, setView, shown }: { t: T; lang: Lang; res: DivergenceResult; view: PartedView;
+  setView: (p: Partial<PartedView>) => void; shown: number }) {
+  const [q, setQ] = useState(view.q ?? "");
+  // the search typed elsewhere (a case opened again): the box follows it
+  useEffect(() => { setQ((cur) => (cur.trim() === (view.q ?? "").trim() ? cur : view.q ?? "")); }, [view.q]);
+  useEffect(() => {
+    if (q === (view.q ?? "")) return;
+    const id = window.setTimeout(() => setView({ q }), 150);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+  const clear = () => { setQ(""); setView({ q: "" }); };
+  const words = (key: "by" | "regime") => [...new Set(res.ranked.map((x) => x[key]).filter((w): w is string => !!w))].sort();
+  const bys = words("by"), regimes = words("regime");
+  const notes = res.ranked.some((x) => x.pseudo || x.artefact || x.afterCascade || x.copy);
+  return (
+    <div className="pv-view" role="search">
+      <span className="pv-search-wrap">
+        <input className="pv-search" type="search" dir="auto" value={q} placeholder={t("pvSearch")} aria-label={t("pvSearch")} title={t("pvSearchHint")}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Escape" && q) { e.preventDefault(); e.stopPropagation(); clear(); } }} />
+        {q && <button className="iconbtn pv-search-clear" aria-label={t("pvSearchClear")} title={t("pvSearchClear")} onClick={clear}><Icon.X /></button>}
+      </span>
+      {viewFilters(view) && <span className="pv-shown" data-n={shown} data-m={res.ranked.length}>
+        {t("pvShownOf", { n: fmtInt(shown, lang), m: fmtInt(res.ranked.length, lang) })}</span>}
+      <label className="pv-field pv-inline"><span>{t("pvSortBy")}</span>
+        <select className="pv-sort" value={view.sort ?? "when"} onChange={(e) => setView({ sort: e.target.value as PartedSort })}>
+          {PARTED_SORTS.map((x) => <option key={x} value={x}>{t(`pvSort_${x}` as TKey)}</option>)}
+        </select></label>
+      <label className="pv-check"><input type="checkbox" className="pv-endapart" checked={!!view.endApart}
+        onChange={(e) => setView({ endApart: e.target.checked })} />{t("pvEndApart")}</label>
+      {(notes || view.noNotes) && <label className="pv-check" title={t("pvNoNotesHint")}><input type="checkbox" className="pv-nonotes" checked={!!view.noNotes}
+        onChange={(e) => setView({ noNotes: e.target.checked })} />{t("pvNoNotes")}</label>}
+      {(bys.length > 1 || view.by) && <label className="pv-field pv-inline"><span>{t("pvByLabel")}</span>
+        <select className="pv-by" value={view.by ?? ""} onChange={(e) => setView({ by: e.target.value || undefined })}>
+          <option value="">{t("pvByAny")}</option>
+          {[...new Set([...bys, ...(view.by ? [view.by] : [])])].map((x) => <option key={x} value={x}>{wordOf(t, "pvBy_", x, DICT)}</option>)}
+        </select></label>}
+      {(regimes.length > 1 || view.regime) && <label className="pv-field pv-inline"><span>{t("pvRegimeLabel")}</span>
+        <select className="pv-regime" value={view.regime ?? ""} onChange={(e) => setView({ regime: e.target.value || undefined })}>
+          <option value="">{t("pvRegimeAny")}</option>
+          {[...new Set([...regimes, ...(view.regime ? [view.regime] : [])])].map((x) => <option key={x} value={x}>{wordOf(t, "pvRegime_", x, DICT)}</option>)}
+        </select></label>}
     </div>
   );
 }
@@ -654,8 +735,9 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols, sel, hot, setHot }: { 
   );
 }
 
-/** Already apart at the span's start, the same (folded), left out with the reason (folded), no data. */
-function Rest({ t, lang, res }: { t: T; lang: Lang; res: DivergenceResult }) {
+/** Already apart at the span's start, the same (folded), left out with the reason (folded), no data - as the search
+ *  keeps them. */
+function Rest({ t, lang, shown: res }: { t: T; lang: Lang; shown: ReturnType<typeof partedShown> }) {
   const skip = res.skipped;
   return (
     <>
