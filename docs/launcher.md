@@ -43,6 +43,39 @@ to each table's paths and every round's results join the ranking.
 Optional: `status.failed_glob` (a file that marks a failed run), `status.timeout_s` (per round),
 `local_workers` (run the command per run on this PC with N workers – the same path, without a farm).
 
+### When a farm's round ends
+
+In *Run settings ▸ When the round ends* (a farm, or a wrapper: its time limit), each a key of the study file:
+
+| | in the study file |
+|---|---|
+| *Time limit per round* - a run with no result by then counts as *no results* (a wrapper still running is stopped: its runs as failed), and the round ends | `status.timeout_s` |
+| *The launcher's command returns*: **when the runs are done** (default) / **at once (the runs queued)** - `sbatch`, `job submit` | `submit_returns`: `"done"` / `"queued"` |
+| *A file that marks a failed run* (relative to the study, `{{run_id}}`, `{{table}}`) | `status.failed_glob` |
+| *Queue check* - a command that prints the jobs still queued or running | `poll: {"command": ["squeue", "-h", "-o", "%j"], "match": "{{run_id}}", "every_s": 30}` |
+| *Cancel command for Stop now* | `cancel: ["scancel", "--name", "{{run_id}}"]` |
+
+*When the runs are done*: one command per run (`submit_mode: "run"`), a run with no result 2 s after its command
+returned has no results - right for a launcher that waits for its runs, wrong for `sbatch`, which returns at once
+(every run would be *no results* before the farm started it). *At once (the runs queued)*: the command's return ends no
+run; the round ends when every run has its result or its failure marker, a run has left the queue with no result (the
+queue check), at the round's time limit, or at *Stop now*. One command per table (`submit_mode: "round"`) that exits
+with an error fails that table's runs with no result (nothing was queued).
+
+The queue check runs without a shell in the round's folder, at most every `every_s` seconds (default 30, at least 1);
+a run whose `match` text - default its `{{run_id}}`, also `{{table}}`, `{{round}}` and its columns - is no longer in
+the command's output, and that has no result, counts as *no results* (2 s later: a result may still be on its way). A
+check that fails (an exit code, a command not found) changes nothing and is noted in `submit.log`. Name each job after
+its run (`sbatch --job-name {{run_id}} ...`), or a round's job after its table (`"match": "sv_{{round}}_{{table}}"`).
+
+*Stop now* runs the cancel command (no shell, in the round's folder, its output in `submit.log`) for the runs still
+waiting - once per run when it names `{{run_id}}`, else once per table - and the round ends: what has not come back is
+*no results*.
+
+Without a time limit and without a queue check, a run the farm loses with no failure marker keeps the round open until
+*Stop now*: *Run settings* says so under the time limit. The app sets no limit of its own - a farm's round may rightly
+take days - so set one longer than a round takes.
+
 ### How each run is started on this PC
 
 In *Next runs ▸ Run settings* (this PC), each a key of the study file:
@@ -138,7 +171,9 @@ the best unchanged for two rounds, 12 rounds at most (as before).
 **the wrapper's file** (`{"by": "file", "file": "{{round_dir}}/sweep.csv"}` - one file your wrapper writes for the whole
 round) or **my program** (`{"by": "command", "command": ["python", "merge.py", "{{results_dir}}", "{{out}}"]}` - run in
 the round's folder without a shell once the round's runs have ended; it writes the table at `{{out}}`). Either way the
-rows are matched to the runs as above and the result is `round_<k>/collected_<table>.csv` with `round`.
+rows are matched to the runs as above and the result is `round_<k>/collected_<table>.csv` with `round`. A merge program
+that fails (an exit code, or no `{{out}}`) ends the round: `round_report.json` has `merge_error` (what happened and
+where its output is), *This round's runs* shows it, and the loop stops with it; *Merge again* once it is fixed.
 
 Each run's output goes to its own log, `round_<k>/logs/<run_id>.log` (submit.log keeps how each run ended and the end
 of a failed run's log). *This round's runs* shows every run live - waiting, running, done, failed (exit code), over its
@@ -190,7 +225,9 @@ set of inputs. `examples/smart_sweep_demo/sweep_wrapper.py` is one to copy (Pyth
 ```
 
 `run_as: "wrapper"` runs the round's command on this PC in the background (the app keeps showing the results as
-they come). Your simulation reads one JSON file (every input of one run, and `"out"`) and writes one CSV row there.
+they come), as a process of its own - `{{study_cli}} wrap` too: *Stop now* ends it with the runs it started, and the
+round's time limit (`status.timeout_s`) applies to it. Once the wrapper has ended, a run with no result has failed
+(the wrapper's exit code was not 0) or has *no results*, and the round ends. Your simulation reads one JSON file (every input of one run, and `"out"`) and writes one CSV row there.
 In the app: *Send runs* → *How to run* → **A wrapper on this PC**, and *Put the example wrapper beside the study*. The same
 wrapper runs without the app – the inputs as `name: values` lines, MATLAB-style ranges:
 
@@ -243,4 +280,12 @@ command; there is no shell; the app listens only on this computer.
 model (or `--exe your_sim.exe`) and writes the results; `--fail-rate 0.1` fails some runs on purpose.
 
 **HPC Pack directly** (not verified – no cluster was available): `tools/hpc/run_one.ps1` is one task of a
-parametric sweep job that writes one run's parameters from a template and runs the simulation.
+parametric sweep job - run N of the round from its `envelope.json`, or line N of `params_files_<table>.txt`
+(`-List`), run with the parameters file the app wrote for it; a run that fails leaves `failed/<run_id>.failed` in the
+round's folder (`"status": {"failed_glob": "next/round_*/failed/{{run_id}}.failed"}`). `tools/hpc/submit_round.ps1` is
+the submit command for one table (`submit_mode: "round"`, `submit_returns: "queued"`): a job named
+`sv_{{round}}_{{table}}` with one task per run; its comments give the `cancel` and `poll` (`job list`) settings.
+
+**Slurm** (not verified either): `"submit": ["sbatch", "--job-name", "{{run_id}}", "run.sh", "{{params_file}}"]`,
+`"submit_mode": "run"`, `"submit_returns": "queued"`, `"poll": {"command": ["squeue", "-h", "-o", "%j"]}`,
+`"cancel": ["scancel", "--name", "{{run_id}}"]`.
