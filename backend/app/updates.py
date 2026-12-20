@@ -585,6 +585,87 @@ def recover_at_start(may_exit: bool = True) -> bool:
     return True
 
 
+# ------------------------------------------------------------------ a start while an update is being installed (U3)
+
+OPENS_NAME = "open-after-update.json"     # files a start during an update was given: the next start opens them
+OPENS_AGE = 3600.0                         # ... unless they are older than this (an update takes minutes)
+
+
+def update_in_progress() -> bool:
+    """run.py, first thing at a start: an update is being installed right now (a live journal: its helper or update.ps1
+    still works on it) and this start is not the updater's own (STARTED_ENV, or the updater is its parent) - this
+    start must not run from the folder being replaced. The variable is taken away here: nothing this app starts inherits it."""
+    import app.update_helper as update_helper
+    if os.environ.pop(update_helper.STARTED_ENV, None):
+        return False
+    try:
+        j = update_helper.read_journal(updates_dir())
+        if not j or not update_helper.journal_alive(j):
+            return False
+        # the updater's own start, also from an updater of an older version (no STARTED_ENV): it is its parent
+        return os.getppid() != int(j.get("pid") or 0)
+    except Exception:                   # never in the way of a start
+        log.warning("could not tell whether an update is being installed", exc_info=True)
+        return False
+
+
+def busy_note(with_files: bool = False) -> str:
+    import app.update_helper as update_helper
+    words = update_helper.TEXT[update_helper.ui_lang()]
+    return words["busy"] + (" " + words["busyFiles"] if with_files else "")
+
+
+def tell_updating(paths: List[str]) -> str:
+    """U3: the start that came during an update keeps its files for the next start (the one the updater makes) and
+    says so outside the page (this process ends at once). Returns the words said."""
+    import app.update_helper as update_helper
+    if paths:
+        queue_opens(paths)
+    text = busy_note(bool(paths))
+    update_helper.show_note(text, update_helper.ui_lang())
+    return text
+
+
+def _opens_path() -> str:
+    return os.path.join(updates_dir(), OPENS_NAME)
+
+
+def queue_opens(paths: List[str]) -> None:
+    """Files to open at the next start (added to those already waiting)."""
+    have = [p for p in _read_opens() if p not in paths]
+    try:
+        os.makedirs(updates_dir(), exist_ok=True)
+        tmp = "%s.%d.tmp" % (_opens_path(), os.getpid())
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"paths": have + list(paths), "at": time.time()}, f)
+        os.replace(tmp, _opens_path())
+    except OSError:
+        log.warning("the files to open after the update could not be kept", exc_info=True)
+
+
+def _read_opens() -> List[str]:
+    try:
+        with open(_opens_path(), encoding="utf-8") as f:
+            o = json.load(f)
+        if time.time() - float(o.get("at") or 0) > OPENS_AGE:
+            return []
+        return [p for p in o.get("paths") or [] if isinstance(p, str) and p]
+    except (OSError, ValueError, TypeError, AttributeError):
+        return []
+
+
+def take_opens() -> List[str]:
+    """run.py, at a start that goes on: the files a start during the update was given (then forgotten)."""
+    if not os.path.exists(_opens_path()):
+        return []
+    paths = _read_opens()
+    try:
+        os.remove(_opens_path())
+    except OSError:
+        pass
+    return paths
+
+
 def _app_running() -> bool:
     """This user's app runs already (push.json names a live process)."""
     import app.update_helper as update_helper

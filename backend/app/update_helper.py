@@ -49,6 +49,24 @@ PROBE = 8.0                 # the restarted app must not stop with an error with
 PENDING_NAME = "pending.json"   # beside last-update.json: an update that waits for its folder to be free
 MAX_TRIES = 3               # automatic tries of a pending update (one per start); then Settings ▸ Updates says so
 TRIED_ENV = "SV_UPDATE_PENDING_TRIED"   # the start after a pending try: no second automatic try in it
+# U3: the updater's own start of the app (it starts the new version while its journal is still there): any other start
+# while a live journal exists only says that an update is being installed and ends (run.py)
+STARTED_ENV = "SV_UPDATE_RESTART"
+# U3 / U4: the words shown outside the app's page (run.py's note, update.ps1's small window), in the user's language
+TEXT = {
+    "en": {"busy": "An update of Signal Viewer is being installed. Signal Viewer will open by itself when it is done "
+                   "(about 1-2 minutes) - please do not start it meanwhile.",
+           "busyFiles": "The files you opened will open then.",
+           "progressTitle": "Signal Viewer - updating",
+           "progress": "Signal Viewer is being updated to version {v}.\nIt opens again by itself in about 1-2 minutes - "
+                       "please do not start it meanwhile."},
+    "he": {"busy": "עדכון של Signal Viewer מותקן עכשיו. Signal Viewer ייפתח מעצמו כשהעדכון יסתיים (בעוד דקה-שתיים) - "
+                   "בבקשה לא להפעיל אותו בינתיים.",
+           "busyFiles": "הקבצים שפתחתם ייפתחו אז.",
+           "progressTitle": "Signal Viewer - מתעדכן",
+           "progress": "Signal Viewer מתעדכן לגרסה {v}.\nהוא ייפתח שוב מעצמו בעוד דקה-שתיים - בבקשה לא להפעיל אותו "
+                       "בינתיים."},
+}
 # Inno Setup's uninstall key (installer/SignalViewer.iss AppId): under HKLM for an install for all users, HKCU for one user
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{7B6E4C3A-5F2D-4C8B-9A61-3E0D2F5B8C71}_is1"
 
@@ -93,6 +111,7 @@ def _clean_env() -> Dict[str, str]:
             if os.path.normcase(os.path.abspath(env.get(var) or os.sep)).startswith(root):
                 env.pop(var)
     env.pop(TRIED_ENV, None)            # set only for the one start right after a pending try (below)
+    env.pop(STARTED_ENV, None)          # set only for the updater's own start of the app (U3)
     return env
 
 
@@ -112,6 +131,36 @@ def _start_detached(cmd: List[str], cwd: str, extra_env: Optional[Dict[str, str]
         except OSError:
             return subprocess.Popen(cmd, creationflags=flags, **kw)
     return subprocess.Popen(cmd, start_new_session=True, **kw)
+
+
+def ui_lang() -> str:
+    """The language the user chose in the app ("en" / "he"; inside the app only - the helper has no prefs)."""
+    try:
+        from app import prefs
+        return "he" if prefs.ui_settings().get("lang") == "he" else "en"
+    except Exception:
+        return "en"
+
+
+def show_note(text: str, lang: str = "en") -> None:
+    """U3: a short note outside the app's page, from a process of its own that holds nothing in the app's folder (this
+    process ends at once): Windows a message box that closes itself, Linux / macOS a desktop notification where there
+    is one. Never fatal."""
+    try:
+        if os.name == "nt":
+            flags = 64 + 4096 + ((524288 + 1048576) if lang == "he" else 0)   # information, on top; RTL for Hebrew
+            cmd = [_powershell(), "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
+                   "[void](New-Object -ComObject WScript.Shell).Popup($env:SV_UPDATE_NOTE, 20, 'Signal Viewer', %d)" % flags]
+        elif sys.platform == "darwin":
+            cmd = ["osascript", "-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "Signal Viewer"',
+                   "-e", "end run", text]
+        elif shutil.which("notify-send"):
+            cmd = ["notify-send", "Signal Viewer", text]
+        else:
+            return
+        _start_detached(cmd, os.path.expanduser("~"), {"SV_UPDATE_NOTE": text})     # Windows: never quoted into PowerShell
+    except Exception:
+        pass
 
 
 def cannot_write_message(kind: str, target: str, package: str) -> str:
@@ -232,6 +281,10 @@ def launch(kind: str, package: str, app_dir: str, pid: int, restart_cmd: List[st
     home = _home()
     updates = os.path.join(home, "updates")
     helper = os.path.join(updates, "helper")
+    j = read_journal(updates)
+    if j and journal_alive(j):          # U3: never a second updater over one that still works (its scripts, its copy)
+        raise UpdateError("An update is being installed already. Signal Viewer opens by itself when it is done; "
+                          "choose Update now again only if it does not.")
     result = os.path.join(updates, "last-update.json")
     log = os.path.join(os.environ.get("SV_LOG_DIR") or os.path.join(home, "logs"), "update.log")
     try:
@@ -321,6 +374,15 @@ function JournalStart() {
   Durable $cfg.journal ($j | ConvertTo-Json -Compress)
   Guard $true
 }
+# U3: a long backup or Setup keeps the journal fresh, so no start takes it for an abandoned one (JOURNAL_STALE)
+function JournalTouch($phase) {
+  try {
+    $j = Get-Content -LiteralPath $cfg.journal -Raw -Encoding UTF8 | ConvertFrom-Json
+    $j.phase = $phase
+    $j.at = [double]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000
+    Durable $cfg.journal ($j | ConvertTo-Json -Compress)
+  } catch { Log ('the journal could not be refreshed: ' + $_) }
+}
 # U2: the messages name the version that is in the folder now (the program's own version), not a guess
 function NowInstalled() {
   $v = ''
@@ -333,6 +395,7 @@ function JournalEnd() {
   Remove-Item -LiteralPath $cfg.journal -Force -ErrorAction SilentlyContinue
 }
 function Restart() {
+  $env:SV_UPDATE_RESTART = '1'     # U3: the updater's own start - it runs while the journal may still be there
   $exe = $cfg.restart[0]
   $rest = @($cfg.restart | Select-Object -Skip 1 | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
   Log ('starting ' + ($cfg.restart -join ' '))
@@ -376,6 +439,7 @@ function Install() {
   $ran = $false
   try {
     Backup
+    JournalTouch 'setup'
     $scope = if ($cfg.allUsers) { '/ALLUSERS' } else { '/CURRENTUSER' }
     $argsLine = '/VERYSILENT /SUPPRESSMSGBOXES ' + $scope + ' /NORESTART /DIR="' + $cfg.appDir + '" /LOG="' + $cfg.setupLog + '"'
     Log ('running ' + $cfg.package + ' ' + $argsLine)
@@ -383,6 +447,7 @@ function Install() {
     $s = Start-Process -FilePath $cfg.package -ArgumentList $argsLine -Wait -PassThru
     $out.code = $s.ExitCode
     Log ('Setup ended with code ' + $out.code)
+    JournalTouch 'check'
     if ($out.code -eq 0) { $out.probe = Probe; Log ('the new version answered its check with code ' + $out.probe) }
     if ($out.code -eq 0 -and $out.probe -eq 0) {
       # U2: installed and checked - a marker that cannot be written (the copy beside it is gone) is only logged
@@ -1169,7 +1234,8 @@ class _Update:
     def start(self, extra_env: Optional[Dict[str, str]] = None) -> "subprocess.Popen[bytes]":
         self.say("starting " + " ".join(self.restart))
         cwd = self.app if os.path.isdir(self.app) else os.path.dirname(self.app)
-        return _start_detached(self.restart, cwd, extra_env)
+        # U3: this start may come while the journal is still there (the probe) - it is the updater's, not the user's
+        return _start_detached(self.restart, cwd, dict(extra_env or {}, **{STARTED_ENV: "1"}))
 
     def keep_pending(self, why: str) -> int:
         """The folder is in use: the update waits for the next start (counted; MAX_TRIES automatic tries in all)."""

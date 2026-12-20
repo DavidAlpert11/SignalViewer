@@ -261,7 +261,8 @@ def test_a_folder_in_use_waits_for_the_next_start(tmp_path, monkeypatch):
     assert _version(app) == "1.1.0" and (app / "lab" / "settings.json").exists()
     assert pend["version"] == "1.2.0" and pend["tries"] == 1 and pend["appDir"] == str(app)
     assert pend["extracted"] == str(tmp_path / "SignalViewer.new") and _version(tmp_path / "SignalViewer.new") == "1.2.0"
-    assert started == [{uh.TRIED_ENV: "1"}]               # the old version starts and makes no second try itself
+    # the old version starts and makes no second try itself (and is the updater's own start, U3)
+    assert started == [{uh.TRIED_ENV: "1", uh.STARTED_ENV: "1"}]
 
 
 def test_a_folder_in_use_three_times_stops_trying(tmp_path, monkeypatch):
