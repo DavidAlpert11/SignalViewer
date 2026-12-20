@@ -6,7 +6,7 @@
    (`PartedCase`: the settings and a summary of the last answer) kept in the UI state `parted`, so IV6 can register
    the kind (save it in a case, run it again, compare with the snapshot) without rewriting the screen - the request
    built from them, the ranking's rows grouped as ties, the heat map's colour scale, the route's refusals in words. */
-import type { DivergenceRequest, DivergenceResult, PartedAlign, PartedRange, PartedSignal, RunInfo, TimeShift } from "./api";
+import type { DivergenceRequest, DivergenceResult, PartedAlign, PartedAt, PartedRange, PartedSignal, RunInfo, TimeShift } from "./api";
 import type { TKey } from "./i18n";
 import type { CaseSnapshot } from "./store/model";
 import { analysisTargets, apart, inTarget, type Target } from "./recordings";
@@ -46,8 +46,112 @@ export interface DivergenceSummary {
   inputs: { name: string; a: unknown; b: unknown }[];
 }
 
-/** The mode as it is open: its settings and the summary of its last answer. */
-export interface PartedCase { settings: DivergenceSettings; summary?: DivergenceSummary }
+/** The mode as it is open: its settings, the summary of its last answer, and how the answer is looked at (`view`:
+ *  absent - the defaults; never part of the question - changing it asks nothing). */
+export interface PartedCase { settings: DivergenceSettings; summary?: DivergenceSummary; view?: PartedView }
+
+/* ------------------------------------------------------------------ how the answer is looked at (P1 - P5) */
+/** The orders of the ranking (and of the heat map: one list feeds both): when it parted (the default, ties together),
+ *  the largest deviation from its threshold (`peak.ratio`), the deviation at the end (`atEnd.ratio`), how long it stays
+ *  apart (`stay`), the largest difference (|`peak.d`|), the name. */
+export const PARTED_SORTS = ["when", "peak", "end", "stay", "diff", "name"] as const;
+export type PartedSort = typeof PARTED_SORTS[number];
+/** The view of an answer: a search over the full names, an order, quick filters. All optional (a case saved before them
+ *  opens with the defaults); none of it is sent to the server. */
+export interface PartedView {
+  /** words that must all be in the full name (any case); `*` stands for any characters */
+  q?: string;
+  sort?: PartedSort;
+  /** only the signals still beyond their threshold at the range's end */
+  endApart?: boolean;
+  /** hide the rows that carry a note: made by the server (`pseudo`), a consequence (`artefact`), after the cascade, copies */
+  noNotes?: boolean;
+  /** only the signals that parted by this rule (`by`) / in this regime (`regime`) */
+  by?: string; regime?: string;
+}
+
+/** A saved view read back (a case's snapshot, an older one without it, a field of a later version): only the known
+ *  fields of the known kinds - the rest are the defaults. */
+export function partedViewOf(x: unknown): PartedView {
+  const v = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+  const str = (k: string) => (typeof v[k] === "string" && v[k] ? { [k]: v[k] as string } : {});
+  return {
+    ...str("q"), ...(PARTED_SORTS.includes(v.sort as PartedSort) && v.sort !== "when" ? { sort: v.sort as PartedSort } : {}),
+    ...(v.endApart === true ? { endApart: true } : {}), ...(v.noNotes === true ? { noNotes: true } : {}),
+    ...str("by"), ...str("regime"),
+  };
+}
+
+/** The mode with its view changed: the settings kept as they are (the same object), so the question - and the request
+ *  built from it - is the same: a change of view never asks the server again. */
+export const withView = (pc: PartedCase, p: Partial<PartedView>): PartedCase => ({ ...pc, view: partedViewOf({ ...pc.view, ...p }) });
+
+/** Whether a view filters anything (the screen then says how many of how many are shown). */
+export const viewFilters = (v: PartedView): boolean => !!(v.q?.trim() || v.endApart || v.noNotes || v.by || v.regime);
+
+/** The search: each word must be in the full name, any case; `*` in a word stands for any characters ("att*roll" finds
+ *  "ATT.DesRoll"). An empty search matches every name. */
+export function nameMatcher(q: string | undefined): (name: string) => boolean {
+  const words = (q ?? "").toLowerCase().split(/\s+/).filter((w) => w && w.replace(/\*/g, ""));
+  if (!words.length) return () => true;
+  const res = words.map((w) => new RegExp(w.split("*").map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")));
+  return (name) => { const n = name.toLowerCase(); return res.every((re) => re.test(n)); };
+}
+
+/** A row that carries a note (italic or with words under its name): hidden by *Hide note rows*. */
+export const hasNote = (x: PartedSignal): boolean => !!(x.pseudo || x.artefact || x.afterCascade || x.copy);
+
+/** The ranked rows the view keeps: the search, then the quick filters. */
+export function viewFilter(ranked: PartedSignal[], v: PartedView): PartedSignal[] {
+  const match = nameMatcher(v.q);
+  return ranked.filter((x) => match(x.name) && (!v.endApart || (x.atEnd?.ratio ?? 0) >= 1) && (!v.noNotes || !hasNote(x))
+    && (!v.by || x.by === v.by) && (!v.regime || x.regime === v.regime));
+}
+
+const num = (v: number | undefined | null): number | null => (typeof v === "number" && !Number.isNaN(v) ? v : null);
+/** A row's value in an order other than "when" (null: it has none - such rows go last). */
+export function sortValue(x: PartedSignal, sort: PartedSort): number | null {
+  switch (sort) {
+    case "peak": return num(x.peak?.ratio);
+    case "end": return num(x.atEnd?.ratio);
+    case "stay": return num(x.stay);
+    case "diff": { const d = num(x.peak?.d); return d === null ? null : Math.abs(d); }
+    default: return num(x.t);
+  }
+}
+
+const byName = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true, sensitivity: "base" }) || (a < b ? -1 : a > b ? 1 : 0);
+/** The rows in a view's order: "when" - earliest first, ties (the backend's `group`) together (`rankBlocks`); any other
+ *  order flat, one row a block: the largest first (the name: A to Z), rows with no value last, equal values by when
+ *  they parted, then by name. */
+export function viewBlocks(rows: PartedSignal[], sort: PartedSort = "when"): ReturnType<typeof rankBlocks> {
+  if (sort === "when") return rankBlocks(rows);
+  const tie = (p: PartedSignal, q: PartedSignal) => ((p.t ?? Infinity) - (q.t ?? Infinity)) || byName(p.name, q.name);
+  const out = sort === "name" ? [...rows].sort((p, q) => byName(p.name, q.name))
+    : [...rows].sort((p, q) => {
+      const a = sortValue(p, sort), b = sortValue(q, sort);
+      if (a === null || b === null) return a === null && b === null ? tie(p, q) : a === null ? 1 : -1;
+      return (b - a) || tie(p, q);
+    });
+  return out.map((x) => ({ group: null, rows: [x], t0: x.t ?? 0, t1: x.t ?? 0 }));
+}
+
+/** The answer as the view shows it: the ranked rows kept, in order (ONE list: the heat map's rows and the table's), as
+ *  blocks for the table; the rest lists (already apart, the same, left out, no data) by the search alone. */
+export function partedShown(r: DivergenceResult, v: PartedView) {
+  const blocks = viewBlocks(viewFilter(r.ranked, v), v.sort ?? "when");
+  const match = nameMatcher(v.q);
+  return {
+    blocks, rows: blocks.flatMap((b) => b.rows), total: r.ranked.length,
+    already: r.already.filter((x) => match(x.name)), same: r.same.filter((x) => match(x.name)),
+    skipped: r.skipped.filter((x) => match(x.name)), nodata: r.nodata.filter((n) => match(n)),
+  };
+}
+
+/** P3: the largest deviation from the threshold as shown (`pvTimes`): capped, an absurd ratio is "1e6 ×". */
+export const RATIO_CAP = 1e6;
+/** `peak` with its threshold there (the server sends it - svcore/divergence.py; api.ts's PartedAt does not name it yet). */
+export type PartedPeak = PartedAt & { threshold?: number };
 
 export const SUMMARY_TOP = 10;
 
@@ -177,15 +281,20 @@ export function partedSummary(r: DivergenceResult): DivergenceSummary {
 
 /** IV6: a case's snapshot of an answer - the first signals and their times with their uncertainty, the summary kept
  *  whole (`detail`), the names a scope looked at. IV7b: with the answer, its brief account (IV9's `story` lines that are
- *  `brief`: kind, time, signals) as `events`, and `lookFirst` in the detail. */
-export function partedSnapshot(sum: DivergenceSummary, s: DivergenceSettings, names: string[], r?: DivergenceResult): CaseSnapshot {
+ *  `brief`: kind, time, signals) as `events`, and `lookFirst` in the detail. P5: how it was looked at (`view`: search,
+ *  order, filters) in the detail too - absent when it is the defaults. */
+export function partedSnapshot(sum: DivergenceSummary, s: DivergenceSettings, names: string[], r?: DivergenceResult, view?: PartedView): CaseSnapshot {
   const x = r as unknown as { story?: { t: number; kind: string; signals?: string[]; brief?: boolean; tUncertainty?: number }[]; lookFirst?: unknown } | undefined;
   const events = (x?.story ?? []).filter((e) => e.brief)
     .map((e) => ({ kind: e.kind, t: e.t, signals: e.signals ?? [], ...(e.tUncertainty ? { u: e.tUncertainty } : {}) }));
   return { at: sum.at, n: sum.nRanked, top: sum.ranked.map((y) => ({ name: y.name, t: y.t, ...(y.tUncertainty ? { u: y.tUncertainty } : {}) })),
     ...(s.scope !== "all" ? { signals: names } : {}), ...(events.length ? { events } : {}),
-    detail: x?.lookFirst ? { ...sum, lookFirst: x.lookFirst } : sum };
+    detail: { ...sum, ...(x?.lookFirst ? { lookFirst: x.lookFirst } : {}), ...(view && Object.keys(partedViewOf(view)).length ? { view: partedViewOf(view) } : {}) } };
 }
+
+/** P5: the view a case's snapshot kept (`partedSnapshot`'s detail); the defaults for a snapshot made before it. */
+export const snapshotView = (snap: CaseSnapshot | undefined): PartedView =>
+  partedViewOf((snap?.detail as { view?: unknown } | undefined)?.view);
 
 /** What differs in the inputs: the constants that differ between the runs - the answer's `inputs` (every common
  *  name's, whatever signals were asked), else (an older server) the left-out ones that are constants that differ. */
