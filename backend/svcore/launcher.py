@@ -27,6 +27,13 @@ compute nodes. It speaks the launcher's language, all of it written in the study
   PC (examples/smart_sweep_demo/sweep_wrapper.py: one simulation per parameters file, its own workers), run in the
   background; the smart-sweep demo (W18) runs this way.
 
+* C2 / C4 / C5 - a farm whose submit command returns at once: ``launcher.submit_returns`` ``"queued"`` (the command
+  only queued the runs: its return ends no run - the round ends on results, ``status.failed_glob``, the round's time
+  limit, the queue check or Stop now; default ``"done"``: as before), ``launcher.poll`` (the queue check: a command,
+  e.g. ``squeue``, run every ``every_s`` seconds; a run whose ``match`` text - default its ``{{run_id}}`` - is no longer
+  in its output and that has no result is missing) and ``launcher.cancel`` (run by Stop now, per run when it names
+  ``{{run_id}}``, else once per table).
+
 * EV2 - how a run is started: ``launcher.status.run_timeout_s`` (a run stopped after that long: failed, the log
   says so), ``launcher.on_fail`` ``{retries, then: continue | stop}``, ``launcher.workdir`` ``{per_run, keep}`` (each
   run in its own folder ``round_<k>/work/<run_id>`` - for programs that write beside themselves - kept or deleted).
@@ -195,6 +202,37 @@ def run_settings(s: studies.Study) -> Dict[str, Any]:
             "per_run": bool(wd.get("per_run")), "keep": wd.get("keep", True) is not False}
 
 
+POLL_EVERY_S = 30.0                  # the queue check's default interval: a scheduler is not asked every 0.2 s
+POLL_MIN_S = 1.0
+GONE_GRACE_S = 2.0                   # a result written just before its job left the queue may still be on its way
+
+
+def _command(v: Any) -> List[str]:
+    return [str(a) for a in v] if isinstance(v, list) else ph_split(v) if isinstance(v, str) and v.strip() else []
+
+
+def farm_settings(s: studies.Study) -> Dict[str, Any]:
+    """C2 / C4 / C5 (kept as the study file's own keys; a study without them runs as before): what the submit command's
+    return means (`submit_returns`: done / queued), the queue check (`poll`: a command, or {command, match, every_s})
+    and the command Stop now runs (`cancel`)."""
+    ex = s.launcher.extra
+    poll = ex.get("poll")
+    pd_: Dict[str, Any] = poll if isinstance(poll, dict) else {"command": poll}
+    every = pd_.get("every_s")
+    match = pd_.get("match")
+    return {"returns": "queued" if ex.get("submit_returns") == "queued" else "done",
+            "poll": _command(pd_.get("command")),
+            "poll_match": match.strip() if isinstance(match, str) and match.strip() else "{{run_id}}",
+            "poll_every": max(POLL_MIN_S, float(every)) if isinstance(every, (int, float)) and not isinstance(every, bool) else POLL_EVERY_S,
+            "cancel": _command(ex.get("cancel"))}
+
+
+def round_timeout(s: studies.Study) -> Optional[float]:
+    """The round's time limit (`status.timeout_s`), None when there is none."""
+    t = s.launcher.status.timeout_s
+    return float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) and t > 0 else None
+
+
 def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, Any]] = None) -> Dict[str, List[Tuple[studies.Proposal, str]]]:
     """One parameters file per run of the round (pending and failed ones), and a list file per table.
     Returns table -> [(proposal, absolute path)]."""
@@ -313,6 +351,7 @@ _RUNNING: Dict[str, threading.Thread] = {}       # round folder -> its local poo
 _PROCS: Dict[str, Dict[str, subprocess.Popen]] = {}   # round folder -> run -> its process (EV2: Stop now ends them)
 _STOPS: Dict[str, threading.Event] = {}          # round folder -> set by Stop now: nothing more starts
 _TIMES: Dict[str, Dict[str, List[Optional[float]]]] = {}   # round folder -> run -> [started, ended] (EV4: the live table)
+_RECORD_LOCK = threading.Lock()                  # submit.json read and written again (a round's end, Stop now)
 
 
 def _is_cli(args: Sequence[str]) -> bool:
@@ -320,8 +359,21 @@ def _is_cli(args: Sequence[str]) -> bool:
     return list(args[:len(cli)]) == cli
 
 
+_TREES: set = set()          # C6: processes started with their own children (a wrapper's runs): ended with them
+
+
 def _end(proc: subprocess.Popen) -> None:
-    """Terminate, then kill what does not end within 3 s."""
+    """Terminate, then kill what does not end within 3 s; a wrapper with the runs it started (C6: a wrapper's own
+    workers would otherwise go on after Stop now)."""
+    if proc.pid in _TREES and proc.poll() is None:
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=10, shell=False)
+            else:
+                import signal
+                os.killpg(proc.pid, signal.SIGTERM)    # its own session (start_new_session): the wrapper and its runs
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     try:
         proc.terminate()
         proc.wait(timeout=3)
@@ -330,6 +382,17 @@ def _end(proc: subprocess.Popen) -> None:
             proc.kill()
         except OSError:
             pass
+
+
+def _cli_env() -> Dict[str, str]:
+    """C6: the environment of `{{study_cli}}` run as a process of its own - from the sources, the backend folder on the
+    path (`python -m signalviewer.study` runs in the round's folder); the Portable is an exe of its own."""
+    env = dict(os.environ)
+    if not getattr(sys, "frozen", False):
+        import signalviewer
+        root = os.path.dirname(os.path.dirname(os.path.abspath(signalviewer.__file__)))
+        env["PYTHONPATH"] = os.pathsep.join(x for x in (root, env.get("PYTHONPATH", "")) if x)
+    return env
 
 
 def run_log(rdir: str, key: str) -> str:
@@ -345,10 +408,11 @@ def _tail(path: str, n: int = 6) -> str:
         return ""
 
 
-def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, timeout: Optional[float]) -> int:
+def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, timeout: Optional[float],
+                 env: Optional[Dict[str, str]] = None, tree: bool = False) -> int:
     """An external command as a process of its own (no shell), registered so that Stop now can end it; stopped after
     `timeout` seconds (TIMED_OUT). Its output goes to its own log (EV4: `logs/<run>.log`, shown per run); submit.log
-    says how it ended, with the end of its log when it failed."""
+    says how it ended, with the end of its log when it failed. tree (C6, a wrapper): the processes it starts end with it."""
     stop = _STOPS.get(rdir)
     plog = run_log(os.path.dirname(log), key)
     os.makedirs(os.path.dirname(plog), exist_ok=True)
@@ -363,13 +427,16 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
         times = _TIMES.setdefault(rdir, {})
         times[key] = [time.time(), None]
         try:
-            proc = subprocess.Popen(list(args), cwd=cwd, stdout=pf, stderr=subprocess.STDOUT, shell=False)
+            proc = subprocess.Popen(list(args), cwd=cwd, stdout=pf, stderr=subprocess.STDOUT, shell=False, env=env,
+                                    start_new_session=tree and os.name != "nt")
         except OSError as e:
             lf.write(f"could not start: {e}\n")
             pf.write(f"could not start: {e}\n")
             times[key][1] = time.time()
             return 127
         _PROCS.setdefault(rdir, {})[key] = proc
+        if tree:
+            _TREES.add(proc.pid)
         code: Optional[int] = None
         try:
             code = proc.wait(timeout=timeout)
@@ -383,6 +450,7 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
         finally:
             times[key][1] = time.time()
             _PROCS.get(rdir, {}).pop(key, None)
+            _TREES.discard(proc.pid)
             if stop is not None and stop.is_set() and proc.returncode not in (0, None):
                 lf.write(f"run {key}: stopped (Stop now)\n")
             elif code not in (0, None, TIMED_OUT, STOPPED):
@@ -417,17 +485,69 @@ def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str,
 
 
 def stop_now(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
-    """EV2: end the round now - its running processes terminated, the runs not started never start (the study's
-    command line jobs in the process pool end with their run; the ones not started are cancelled)."""
+    """EV2: end the round now - its running processes terminated (a wrapper with its runs, C6), the runs not started
+    never start (the study's command line jobs in the process pool end with their run; the ones not started are
+    cancelled). C5: the study's `cancel` command takes the runs still waiting off the farm. The round's record says it
+    was stopped: what has not come back is then missing, and the round ends (a farm's runs too)."""
     try:
-        rdir = os.path.abspath(round_dir(s, get_round(s, k)))
+        r = get_round(s, k)
+        rdir = os.path.abspath(round_dir(s, r))
     except LauncherError:
-        return {"stopped": 0}
+        return {"stopped": 0, "cancelled": 0}
     _STOPS.setdefault(rdir, threading.Event()).set()
     procs = list(_PROCS.get(rdir, {}).values())
     for proc in procs:
         _end(proc)
-    return {"stopped": len(procs)}
+    cancelled = _cancel(s, r, rdir)
+    with _RECORD_LOCK:                          # not over the record a pool's end is writing now
+        rec = _read_record(rdir)
+        if rec:
+            rec["stopped_at"] = time.time()
+            _write_record(rdir, rec)
+    return {"stopped": len(procs), "cancelled": cancelled}
+
+
+def _cancel(s: studies.Study, r: studies.Round, rdir: str) -> int:
+    """C5: the `cancel` command (no shell, in the round's folder, output to submit.log) for the runs still waiting - one
+    command per run when it names {{run_id}}, else once per table (the same command line is run once). Returns how many
+    commands were run."""
+    cmd = farm_settings(s)["cancel"]
+    if not cmd or not _read_record(rdir):
+        return 0
+    waiting = [p for p in r.proposals if p.state == "submitted"]
+    seen: List[Tuple[str, ...]] = []
+    for p in waiting:
+        tspec = next((x for x in s.tables if x.id == p.table), None)
+        vals = ph.run_values({**p.values, **_base_values(s, rdir, r.round, p.table),
+                              "sim_exe": _sim_exe(s, tspec) if tspec else ""}, p.run_id, p.table, r.round)
+        try:
+            args = tuple(ph.render_args(cmd, vals, {"study_cli": study_cli()}, "launcher.cancel"))
+        except ValueError as e:
+            _note(rdir, f"Stop now: the cancel command was not run - {e}")
+            return len(seen)
+        if args not in seen:
+            seen.append(args)
+    for args in seen:
+        _run_quick(list(args), rdir, "cancel")
+    return len(seen)
+
+
+def _note(rdir: str, text: str) -> None:
+    with open(os.path.join(rdir, "submit.log"), "a", encoding="utf-8") as lf:
+        lf.write(text.rstrip() + "\n")
+
+
+def _run_quick(args: List[str], rdir: str, what: str, timeout: float = 60.0) -> Optional[subprocess.CompletedProcess]:
+    """C4 / C5: a short command of the study's (the queue check, cancel) - no shell, in the round's folder, ended after
+    `timeout` s; its output kept (returned); submit.log says how it ended when it failed (cancel: always)."""
+    try:
+        cp = subprocess.run(args, cwd=rdir, capture_output=True, text=True, shell=False, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        _note(rdir, f"$ {' '.join(args)}\nthe {what} command could not run: {e}")
+        return None
+    if cp.returncode != 0 or what == "cancel":
+        _note(rdir, f"$ {' '.join(args)}\n{(cp.stdout + cp.stderr).strip()[-2000:]}\n{what}: exit {cp.returncode}")
+    return cp
 
 
 def running(s: studies.Study, k: Optional[int] = None) -> bool:
@@ -481,7 +601,10 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         out["emptied"] = emptied
     if dry_run or not jobs:
         return out
-    record = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None}
+    wrapper = L.run_as == "wrapper" and not L.local_workers
+    record: Dict[str, Any] = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None}
+    if wrapper:
+        record["run_as"] = "wrapper"              # C1: the round's command ran the runs - its end is theirs
     before = _read_record(rdir) if rerun else {}
     again = {(p.run_id if p else tid) for _a, p, tid in jobs}
     _TIMES[os.path.abspath(rdir)] = {k2: v for k2, v in (before.get("times") or {}).items() if k2 not in again}
@@ -504,20 +627,34 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         if merge_settings(s)["by"] == "command":
             try:
                 run_merge(s, r.round)          # EV4: the user's merge program, once the round's runs have ended
-            except LauncherError as e:
+            except (ValueError, OSError) as e:
+                # C7: said in the round's report and in the panel; the round ends (nothing more will come)
+                record["merge_error"] = str(e)
                 with open(log, "a", encoding="utf-8") as lf:
                     lf.write(f"{e}\n")
-        _write_record(rdir, record)
+        with _RECORD_LOCK:
+            said = _read_record(rdir).get("stopped_at")
+            if said:                           # Stop now while the round ran: kept (its record is written again here)
+                record["stopped_at"] = said
+            _write_record(rdir, record)
         if on_done:
             on_done()
 
-    if L.run_as == "wrapper" and not L.local_workers:
+    if wrapper:
         # a sweep wrapper on this PC runs the round's runs itself (its own workers): one command per table, in the
-        # background like the local pool, so the app keeps showing the results as they come
+        # background like the local pool, so the app keeps showing the results as they come. C6: always a process of
+        # its own (`{{study_cli}} wrap` too), registered - Stop now ends it with its runs, the round's time limit applies
         def wrapped() -> None:
             key = os.path.abspath(rdir)
-            finish({tid: (_run_command(a, rdir, log) if _is_cli(a) else _run_process(a, rdir, log, key, tid, None))
-                    for a, _p, tid in jobs})
+            limit = round_timeout(s)
+            codes: Dict[str, int] = {}
+            for a, _p, tid in jobs:
+                if _STOPS[key].is_set():
+                    codes[tid] = STOPPED
+                    continue
+                left = None if limit is None else max(0.1, limit - (time.time() - record["started"]))
+                codes[tid] = _run_process(a, rdir, log, key, tid, left, env=_cli_env() if _is_cli(a) else None, tree=True)
+            finish(codes)
 
         th = threading.Thread(target=wrapped, daemon=True, name=f"study-wrapper-{r.round}")
         _RUNNING[os.path.abspath(rdir)] = th
@@ -942,13 +1079,18 @@ def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], colu
             "running": st["counts"]["submitted"], "failed": failed, "timed_out": sum(1 for f in failed if f["timed_out"]),
             "unmatched": st.get("unmatched", 0), "duplicates": st["duplicates"],
             "outputs_missing": [c for c in expected if c not in columns] if st["counts"]["done"] else [],
-            "merge": merge_settings(s)["by"], "finished": st["finished"], "at": time.time()}
+            "merge": merge_settings(s)["by"], "finished": st["finished"], "at": time.time(),
+            **({"merge_error": str(rec["merge_error"])} if rec.get("merge_error") else {})}
 
 
 def merge(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
     """*Merge again* (and `study merge`): the user's program run again (by command), the round's rows read again from
     where they are, the round's table and report written. Returns the report."""
     run_merge(s, k)
+    rdir = round_dir(s, get_round(s, k))
+    rec = _read_record(rdir)
+    if rec.pop("merge_error", None) is not None:      # C7: merged now - the round's error is gone
+        _write_record(rdir, rec)
     return status(s, k)["report"]
 
 
@@ -970,6 +1112,47 @@ def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) 
     return {**out, "again": len(again)}
 
 
+_POLLS: Dict[str, Dict[str, Any]] = {}          # round folder -> the queue check: last asked, runs gone since when
+
+
+def _poll_gone(s: studies.Study, r: studies.Round, rdir: str, rec: Dict[str, Any], farm: Dict[str, Any]) -> set:
+    """C4: the runs that have left the farm's queue - the `poll` command (no shell, in the round's folder, at most every
+    `every_s` seconds) prints the jobs still there; a run waiting whose `match` text (default its run_id) is not in that
+    output has left. Counted once it has been gone GONE_GRACE_S (its result may still be on its way); a check that
+    fails (exit code, could not run) changes nothing."""
+    if not farm["poll"]:
+        return set()
+    key = os.path.abspath(rdir)
+    mem = _POLLS.get(key)
+    if mem is None or mem.get("started") != rec.get("started"):
+        mem = _POLLS[key] = {"started": rec.get("started"), "at": 0.0, "gone": {}}
+    now = time.time()
+    if now - mem["at"] >= farm["poll_every"]:
+        mem["at"] = now
+        try:
+            args = ph.render_args(farm["poll"], {"round_dir": rdir, "study_dir": s.folder, "round": r.round},
+                                  {"study_cli": study_cli()}, "launcher.poll")
+        except ValueError as e:
+            _note(rdir, f"The queue check was not run - {e}")
+            args = []
+        cp = _run_quick(args, rdir, "queue check") if args else None
+        if cp is not None and cp.returncode == 0:
+            out = cp.stdout or ""
+            for p in r.proposals:
+                if p.state != "submitted":
+                    continue
+                try:
+                    m = ph.render(farm["poll_match"], ph.run_values({**p.values, "round_dir": rdir, "study_dir": s.folder},
+                                                                    p.run_id, p.table, r.round), "raw", "launcher.poll.match")
+                except ValueError:
+                    m = p.run_id
+                if m and m in out:
+                    mem["gone"].pop(p.run_id, None)
+                else:
+                    mem["gone"].setdefault(p.run_id, now)
+    return {rid for rid, t in mem["gone"].items() if now - t >= GONE_GRACE_S}
+
+
 def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save: bool = True) -> Dict[str, Any]:
     """Each run of the round: done (a result found), failed (a marker, or its command failed), submitted, or
     missing (the round timed out). Collects what came back into collected_<table>.csv and marks the
@@ -979,8 +1162,20 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     rec = _read_record(rdir)
     codes = rec.get("exit_codes") or {}
     times = {**(rec.get("times") or {}), **_TIMES.get(os.path.abspath(rdir), {})}
-    timeout = s.launcher.status.timeout_s
-    timed_out = bool(timeout and rec.get("started") and not rec.get("finished") and time.time() - rec["started"] > timeout)
+    timeout = round_timeout(s)
+    # past the round's time limit: what has not come back is missing (a farm's submit has returned long before - C3)
+    late = bool(timeout and rec.get("started") and time.time() - rec["started"] > timeout)
+    fin = float(rec.get("finished") or 0.0)
+    farm = farm_settings(s)
+    gone = _poll_gone(s, r, rdir, rec, farm) if fin else set()     # C4: before the results are read (no race)
+    # C1 / C2 / C7 / Stop now: the round's command ended and nothing more will come for a run with no result
+    # (a record written before C1 has no run_as: the study's own setting then)
+    wrapper = rec.get("run_as") == "wrapper" if "run_as" in rec or not rec else (
+        s.launcher.run_as == "wrapper" and not s.launcher.local_workers and rec.get("mode") == "round")
+    queued = farm["returns"] == "queued"
+    stopped = bool(rec.get("stopped_at")) or bool(_STOPS.get(os.path.abspath(rdir)) and _STOPS[os.path.abspath(rdir)].is_set())
+    closed = bool(fin and (stopped or rec.get("merge_error")))
+    by_time: set = set()                         # the runs only the time limit ended
     tables = {t.id: t for t in s.tables}
     in_dir = matched_mode(s)
     got: Dict[str, List[Dict[str, Any]]] = {}
@@ -1009,19 +1204,26 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         hits = hits_of.get(p.run_id, []) or ([src[p.run_id]] if p.run_id in src else [])
         marker = s.launcher.status.failed_glob and glob.glob(os.path.join(s.folder, ph.render(
             s.launcher.status.failed_glob, {"run_id": p.run_id, "table": p.table}, "raw", "status.failed_glob")))
+        # a run's exit code - its own (run mode), else its table's command's (round mode: one command per table)
+        code = codes.get(p.run_id, codes.get(p.table) if rec.get("mode") == "round" else None)
         if hits:
             dup += len(hits) - 1
             state, res = "done", sorted(hits)[0]
-        elif marker or (p.run_id in codes and codes[p.run_id] != 0):
+        elif marker or (code is not None and code != 0):
             state, res = "failed", None
         elif p.state == "pending" and not rec:
             state, res = "pending", None
         else:
-            # one command per run (run mode) and that command is done: nothing more will come for it
-            ended = rec.get("mode") == "run" and p.run_id in codes and rec.get("finished") and time.time() - rec["finished"] > 2
-            state, res = ("missing" if timed_out or ended else "submitted"), None
+            # one command per run (run mode) and that command is done, or the wrapper that ran the round has ended
+            # (C1): nothing more will come for it - unless the command only queued it (C2: submit_returns "queued")
+            ended = bool(fin) and not queued and (
+                (rec.get("mode") == "run" and p.run_id in codes and time.time() - fin > 2)
+                or (rec.get("mode") == "round" and wrapper))
+            ended = ended or closed or p.run_id in gone
+            if late and not ended:
+                by_time.add(p.run_id)
+            state, res = ("missing" if late or ended else "submitted"), None
             pending_by_values.append(p)
-        code = codes.get(p.run_id)
         tm = times.get(p.run_id)
         plog = run_log(rdir, p.run_id)
         runs.append({"run_id": p.run_id, "table": p.table, "state": state, "result": res and os.path.relpath(res, s.folder).replace(os.sep, "/"),
@@ -1056,6 +1258,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                         rows.setdefault(tid, []).append((p, allrows[m].iloc[0].to_dict()))   # type: ignore[arg-type]
     if collect:
         _collect(s, r, rdir, rows, tables, lost)
+    timed_out = late and (not fin or any(x["state"] == "missing" for x in runs if x["run_id"] in by_time))
     counts = {k2: sum(1 for x in runs if x["state"] == k2) for k2 in ("submitted", "done", "failed", "missing")}
     if save and s.path:
         studies.save(s)
@@ -1184,7 +1387,9 @@ def whole_table(s: studies.Study, tid: str) -> str:
 
 def wait(s: studies.Study, k: Optional[int] = None, timeout: Optional[float] = None, poll: float = 0.5,
          on_poll: Optional[Callable[[Dict[str, Any]], None]] = None) -> Tuple[int, Dict[str, Any]]:
-    """Until every run of the round is done or failed: 0 all done, 4 some failed, 5 timed out."""
+    """Until every run of the round is done or failed: 0 all done, 4 some failed, 5 timed out. The time limit is
+    `timeout`, else the round's (`status.timeout_s`); a round with neither ends when its runs end, are stopped (Stop
+    now), leave the farm's queue (C4) or the merge fails (C7)."""
     t0 = time.time()
     limit = timeout if timeout is not None else s.launcher.status.timeout_s
     while True:

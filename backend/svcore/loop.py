@@ -454,8 +454,14 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
         return {**p, "code": 3}
     s = studies.load(s.path)
     L.submit(s, clean=clean)
-    code, st = L.wait(s, poll=0.2, on_poll=on_poll)
+    # C3: the round's own time limit (status.timeout_s; Run settings warns when a wrapper or a farm has none) - without
+    # one the round still ends: its wrapper ends (C1), the farm's queue check (C4), Stop now, a failed merge (C7)
+    code, st = L.wait(s, timeout=L.round_timeout(s), poll=0.2, on_poll=on_poll)
     s = studies.load(s.path)
+    said = (st.get("report") or {}).get("merge_error")
+    if said and not _STOP.get(_key(s)):
+        # C7: the merge program failed - every later round would too; the loop stops and says why
+        raise L.LauncherError(f"Round {st['round']}: {said}")
     if not st["counts"]["done"] and not _STOP.get(_key(s)):        # stopped by hand: no error, the round says it
         rdir = L.round_dir(s, s.history[-1])
         rep = st.get("report") or {}
