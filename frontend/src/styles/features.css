@@ -682,6 +682,16 @@
 .pv-size .up { color: var(--danger); } .pv-size .down { color: var(--focus); }
 .pv-tie td { font-size: var(--fs-2xs); color: var(--muted); border-inline-start: 2px solid var(--amber); }
 .pv-tieblock .pv-row td:first-child { border-inline-start: 2px solid var(--amber); }
+.pv-view { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.pv-search-wrap { position: relative; display: inline-flex; align-items: center; }
+.pv-search { font-size: var(--fs-s); width: 16em; max-width: 100%; padding-inline-end: 22px; }
+.pv-search-clear { position: absolute; inset-inline-end: 2px; height: 20px; min-width: 20px; padding: 0; }
+.pv-shown { font-size: var(--fs-s); color: var(--muted); white-space: nowrap; }
+.pv-inline { flex-direction: row; align-items: center; gap: var(--sp-1); }
+.pv-check { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-s); color: var(--ink); }
+.pv-sorth { font: inherit; font-weight: inherit; color: inherit; text-align: inherit; text-decoration-style: dotted; }
+.pv-times { white-space: nowrap; }
+.pv-none-shown { margin: 0; }
 .pv-already ul, .pv-skipped ul { margin: var(--sp-1) 0; padding-inline-start: 16px; font-size: var(--fs-xs); }
 .pv-already summary, .pv-same summary, .pv-skipped summary { font-size: var(--fs-s); cursor: pointer; }
 
