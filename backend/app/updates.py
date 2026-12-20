@@ -633,6 +633,11 @@ def prepare_retry(version: str) -> Dict[str, Any]:
 def cleanup_old() -> None:
     """After a good update: the helper (portable kinds) or update.ps1 (the installer's backup) left the previous
     version as <app_dir>.old - removed now that this one runs."""
+    import app.update_helper as update_helper
+    # U1: never while a journal is there - an update that still runs (another try, the installer's Setup) or one an
+    # interruption left needs its copy; its own end removes it, or the next start after it
+    if update_helper.read_journal(updates_dir()):
+        return
     m = read_message()
     if not m or not m["ok"] or m["version"] != __version__:
         return
