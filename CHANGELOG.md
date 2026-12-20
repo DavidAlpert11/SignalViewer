@@ -2,6 +2,25 @@
 
 ## Next – unreleased
 
+**Highlights:** updates that install by themselves are no longer reported as failed, say that the app reopens by itself, and cannot be started twice; *Where two runs parted* gains a search, six orders, a "× threshold" column and quick filters; a Sweeps round run from the app always ends - by its wrapper, a farm's queue, a time limit, *Stop now* or a failed merge.
+
+### Fixed
+
+- **Updates (Windows installer): an update that installed and checked the new version is no longer reported as failed** when the previous version's backup copy was missing ("Could not find a part of the path '…Signal Viewer.old\.sv-installed.tmp' … could not be put back"). Every message names the version actually installed now.
+- **Updates: a start while an update is being installed says so and ends** ("An update of Signal Viewer is being installed. Signal Viewer will open by itself when it is done") - files you tried to open open once the update ends. A second update can no longer start over a running one, the previous version's backup is never removed while an update runs, and a long install is no longer taken for an abandoned one after ten minutes.
+- **Sweeps, a wrapper's round always ends.** Once the wrapper has stopped, a run with no result counts as failed (the wrapper's exit code was not 0) or *no results*; the round no longer waits forever. *Stop now* ends a wrapper together with the runs it started, `{{study_cli}} wrap` included, and the round time limit applies to it.
+- **Sweeps, a farm's round:** *Stop now* ends it (it kept waiting), the round time limit now ends it too (its runs stayed "submitted"), and a submit that fails in round mode fails its runs instead of leaving them waiting.
+- **Sweeps, a merge program that fails ends the round:** *This round's runs* and `round_report.json` (`merge_error`) say what happened, the loop stops with that message, and *Merge again* runs it once fixed.
+- **HPC Pack example:** `tools/hpc/run_one.ps1` reads the round's `envelope.json` or `params_files_<table>.txt` (it expected a `runs.csv` that nothing wrote); new `tools/hpc/submit_round.ps1` submits a round and cancels it.
+
+### Added
+
+- **Updates say what happens:** *Update now* says Signal Viewer closes and opens again by itself in a minute or two; on Windows, a small "Signal Viewer - updating" window stays on screen until the new version opens.
+- **Where two runs parted: search.** A box over the signal names filters the heat map, the ranking and the lists below together - several words must all match, any case, `*` for any characters, Esc clears - and says "N of M signals".
+- **Where two runs parted: order and filters.** Order the heat map and the ranking by when each signal parted (as before, with its ties), the largest deviation from its threshold, the deviation at the end, how long it stays apart, the largest difference |A − B|, or the name; the heading says which order is shown. A new **× threshold** column shows how far each signal went beyond its threshold (hover: when, and the threshold there; click the header to order by it). Quick filters: still apart at the end, hide the rows with a note, the rule a signal parted by, the kind of signal (noise-free / measured). The heat map rows always follow the table. The search, order and filters are kept with a saved case and come back when it is opened; changing them never computes the answer again.
+- **Sweeps, a farm that queues:** *Run settings ▸ When the round ends* - *the launcher's command returns: at once (the runs queued)* for `sbatch` / `job submit` (runs no longer turn *no results* 2 seconds after they are queued), an optional queue check (`squeue`, `job list`: a run that left the queue with no result is *no results*), an optional cancel command for *Stop now* (`scancel`, `job cancel`), and the time limit per round - with a warning when a wrapper or a farm has none (`launcher.submit_returns`, `launcher.poll`, `launcher.cancel`; [Run from the app](docs/launcher.md)).
+
+
 ## 1.59.0 – 2026-12-19
 
 **Highlights:** two runs of one system - *Where they parted* finds which signals came apart first, in what order, and tells the story of the divergence (Investigate panel, `signalviewer-cli parted`, `[[parted]]` in reports); *What changed?* before a moment; investigation cases kept with the session and checked again on new runs; a shift in time between two runs found and said. Checked by three passes of a tester trying to make it answer wrongly on every example in the package.
