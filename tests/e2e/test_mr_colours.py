@@ -169,6 +169,7 @@ def test_mr4_a_new_line_is_two_wide_and_drawn_so(pg):
     pg.wait_for_function(f"{LINES}.length === 1")
     assert S(pg, f"{LINES.replace('window.__sv.state()', 's')}[0].width") == 2
     settled(pg); frames(pg, 3)
+    pg.wait_for_selector(".plot canvas")      # after another test's two files the plot's canvas may come a frame later
     # the drawn stroke: count the rows of the line's colour in one column of the canvas, in the plot's middle
     thick = pg.evaluate("""() => { const c = document.querySelector('.plot canvas'); const g = c.getContext('2d');
       const col = Math.floor(c.width / 2); const d = g.getImageData(col, 0, 1, c.height).data; let n = 0, best = 0;
