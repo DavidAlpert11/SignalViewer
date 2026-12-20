@@ -7,7 +7,7 @@ import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
-import { joinCommand, resultsRead, runWhere, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { commandText, joinCommand, resultsRead, runWhere, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
 /** A text field written when it is left; it shows the stored value again after an undo (key = the value). */
 export function Field({ value, onDone, label, ph, className, num }: { value: string; onDone: (v: string) => void; label: string; ph?: string; className?: string; num?: boolean }) {
@@ -56,6 +56,45 @@ function RunOptions() {
           aria-pressed={(wd.keep !== false) === k} onClick={() => editStudy((x) => setRunOptions(x, { keep: k }))}>{t(k ? "suKeep" : "suDelete")}</button>)}
       </div>}
     </div>
+  );
+}
+
+/** C2-C5 (and C3: a warning, not a hidden default - a farm's round may rightly take days): how a wrapper's or a farm's
+ *  round ends - its time limit; for a farm, what its submit command's return means, a failure marker, the queue check
+ *  and the cancel command Stop now runs. Each a key of the study's launcher block (svcore/launcher.py farm_settings). */
+function RoundEnds({ farm }: { farm: boolean }) {
+  const t = useT();
+  const l = useStudyPanel((x) => x.study?.launcher) ?? {};
+  const limit = l.status?.timeout_s;
+  const poll = typeof l.poll === "object" && !Array.isArray(l.poll) ? l.poll : { command: l.poll, match: undefined };
+  const pollText = commandText(poll.command);
+  const returns = l.submit_returns ?? "done";
+  const set = (o: Parameters<typeof setFarmOptions>[1]) => editStudy((x) => setFarmOptions(x, o));
+  return (
+    <fieldset className="su-ends">
+      <legend>{t("suRoundEnds")}</legend>
+      <label className="su-row" title={t("suRoundLimitTip")}>{t("suRoundLimit")}
+        <Field num value={limit ? String(limit) : ""} label={t("suRoundLimit")} className="su-round-timeout" ph={t("suNone")}
+          onDone={(v) => set({ roundTimeout: n(v) })} /></label>
+      {!limit && (!farm || !pollText) && <p className="card-meta sw-error su-round-limit-none" role="note">{t(farm ? "suRoundLimitNoneFarm" : "suRoundLimitNoneWrapper")}</p>}
+      {farm && <>
+        <div className="su-row">{t("suReturns")}
+          <div className="seg su-returns" role="group" aria-label={t("suReturns")}>
+            {(["done", "queued"] as const).map((r) => <button key={r} data-returns={r} className={returns === r ? "on" : ""} aria-pressed={returns === r}
+              title={t(`suReturnsTip_${r}`)} onClick={() => set({ returns: r })}>{t(`suReturns_${r}`)}</button>)}
+          </div></div>
+        <label className="su-row" title={t("suFailedGlobTip")}>{t("suFailedGlob")}
+          <Field num value={l.status?.failed_glob ?? ""} label={t("suFailedGlob")} className="su-failed-glob" ph="results/{{table}}/{{run_id}}.failed"
+            onDone={(v) => set({ failedGlob: v })} /></label>
+        <label className="su-wide" title={t("suPollTip")}>{t("suPoll")}
+          <Field num value={pollText} label={t("suPoll")} className="su-poll" ph="squeue -h -o %j" onDone={(v) => set({ poll: v })} /></label>
+        {!!pollText && <label className="su-row">{t("suPollMatch")}
+          <Field num value={poll.match ?? ""} label={t("suPollMatch")} className="su-poll-match" ph="{{run_id}}" onDone={(v) => set({ pollMatch: v })} /></label>}
+        <label className="su-wide" title={t("suCancelTip")}>{t("suCancel")}
+          <Field num value={commandText(l.cancel)} label={t("suCancel")} className="su-cancel" ph="scancel --name {{run_id}}" onDone={(v) => set({ cancel: v })} /></label>
+        <p className="card-meta">{t("suFarmEndsHint")}</p>
+      </>}
+    </fieldset>
   );
 }
 
@@ -136,6 +175,7 @@ export function RunHow() {
           ph={where === "pc" ? "python sim.py {{params_file}}" : "python sweep_wrapper.py --list {{params_files}}"}
           onDone={(v) => edit((x) => setRun(x, { command: v }))} /></label>
       {where === "pc" && <RunOptions />}
+      {where !== "pc" && <RoundEnds farm={where === "farm"} />}
       <ResultsWhere />
       <p className="card-meta">{t(where === "pc" ? "suRunHint" : where === "wrapper" ? "suWrapperHint" : "suFarmHint")}
         {where !== "farm" && <> <TryIt id={where === "wrapper" ? "wrapper" : (study.launcher?.local_workers ?? 1) > 1 ? "parallel" : "one_at_a_time"} /></>}</p>

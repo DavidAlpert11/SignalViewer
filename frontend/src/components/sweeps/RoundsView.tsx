@@ -149,7 +149,8 @@ function RoundRuns() {
       {rep ? <p className="hint nr-report" role="status">{t("nrReport", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, missing: rep.missing, running: rep.running })}
         {!!rep.unmatched && <> · {t("nrUnmatched", { n: rep.unmatched })}</>}
         {!!rep.duplicates && <> · {t("nrDuplicates", { n: rep.duplicates })}</>}
-        {rep.outputs_missing.length > 0 && <> · <span className="sw-error">{t("nrOutputsMissing", { list: rep.outputs_missing.join(", ") })}</span></>}</p>
+        {rep.outputs_missing.length > 0 && <> · <span className="sw-error">{t("nrOutputsMissing", { list: rep.outputs_missing.join(", ") })}</span></>}
+        {!!rep.merge_error && <span className="sw-error nr-merge-error"> · {t("nrMergeError")} <bdi dir="ltr">{rep.merge_error}</bdi></span>}</p>
         : <p className="hint cp-run-states" role="status">{t("cpRunsCount", { k: status.round, done: status.counts.done, sub: status.counts.submitted, failed: status.counts.failed, missing: status.counts.missing })}</p>}
       <div className="card-next">
         <button className="btn outline sm nr-rerun" disabled={busy || live || !again} onClick={() => { void act("rerun"); }}>{t("nrRerun", { n: again })}</button>

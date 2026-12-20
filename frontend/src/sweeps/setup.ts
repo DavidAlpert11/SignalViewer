@@ -304,6 +304,34 @@ export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: 
   return { ...s, launcher: l };
 }
 
+/** C2-C5: a wrapper's or a farm's round - its time limit (`status.timeout_s`), what the submit command's return means
+ *  (`submit_returns`), a failure marker, the queue check (`poll`) and the cancel command Stop now runs. A value left out
+ *  is not changed; empty (or "done", null) takes the key away (the study as before). */
+export function setFarmOptions(s: Study, o: { roundTimeout?: number | null; returns?: "done" | "queued"; failedGlob?: string;
+  poll?: string; pollMatch?: string; cancel?: string }): Study {
+  const l = { ...(s.launcher ?? {}) };
+  if (o.roundTimeout !== undefined || o.failedGlob !== undefined) {
+    const st = { ...(l.status ?? {}) };
+    if (o.roundTimeout !== undefined) { if (o.roundTimeout && o.roundTimeout > 0) st.timeout_s = o.roundTimeout; else delete st.timeout_s; }
+    if (o.failedGlob !== undefined) { if (o.failedGlob.trim()) st.failed_glob = o.failedGlob.trim(); else delete st.failed_glob; }
+    l.status = st;
+  }
+  if (o.returns) { if (o.returns === "queued") l.submit_returns = "queued"; else delete l.submit_returns; }
+  if (o.poll !== undefined || o.pollMatch !== undefined) {
+    const was = l.poll;
+    const p = typeof was === "object" && !Array.isArray(was) ? { ...was } : { command: was };
+    if (o.poll !== undefined) p.command = splitCommand(o.poll);
+    if (o.pollMatch !== undefined) { if (o.pollMatch.trim()) p.match = o.pollMatch.trim(); else delete p.match; }
+    const cmd = typeof p.command === "string" ? p.command.trim() : p.command ?? [];
+    if (!cmd.length) delete l.poll; else l.poll = { ...p, command: cmd };
+  }
+  if (o.cancel !== undefined) { const c = splitCommand(o.cancel); if (c.length) l.cancel = c; else delete l.cancel; }
+  return { ...s, launcher: l };
+}
+
+/** A command kept as a list or as one line (the study file allows both), as the field shows it. */
+export const commandText = (v: string[] | string | undefined): string => (typeof v === "string" ? v : joinCommand(v ?? []));
+
 /** EV3: where the runs write - a folder and its files (setting a folder replaces the older results glob), and
  *  whether it is emptied before a round. A value left out is not changed; an empty folder takes it away (the glob). */
 export function setResults(s: Study, o: { dir?: string; pattern?: string; clean?: CleanWhen }): Study {
