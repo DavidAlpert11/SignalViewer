@@ -136,6 +136,24 @@ Below it: *Already different at the span's start*, *The same* and *Left out* (wi
 in the inputs above). **A click on a name** puts A, B and A − B on the plots around the moment it parted, in a new tab
 (one Undo); **Plot the first 5** does it for the first five.
 
+**Search, order and filters** (1.60), above the heat map, act on the heat map, the ranking and the lists below together
+(the heat map's rows always follow the table) and never compute the answer again:
+
+- *Search signals*: words that must all be in a signal's full name, any case; `*` stands for any characters; Esc
+  clears; *N of M signals* says how many are shown.
+- *Order*: *when it parted* (the default, with its ties), *largest deviation from its threshold*, *deviation at the
+  end*, *how long it stays apart*, *largest difference |A − B|* or *name* - any order but the first shows the rows
+  flat, and the heading says which order is shown; a signal without the value goes last.
+- **× threshold**: how far the signal went beyond its threshold at its largest (hover: when, and the threshold
+  there); a click on the column's header orders by it.
+- Quick filters: *still apart at the end*, *hide note rows* (made signals, consequences of the angles, after the
+  cascade, copies), the rule it parted by and the kind of signal (noise-free / measured) when the answer has more than
+  one.
+
+The search, order and filters are kept with the case and come back when it is opened. The threshold is the screen's
+own (noise, precision or *Ignore differences smaller than … %*); the tolerances of Compare and the checks do not apply
+here.
+
 ### What to compare
 
 - **Lined up** - how A's time is laid on B's: *from the start* (default), *as aligned* (when you aligned the files),

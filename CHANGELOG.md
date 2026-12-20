@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+## 1.60.0 – 2026-12-20
+
 **Highlights:** updates that install by themselves are no longer reported as failed, say that the app reopens by itself, and cannot be started twice; *Where two runs parted* gains a search, six orders, a "× threshold" column and quick filters; a Sweeps round run from the app always ends - by its wrapper, a farm's queue, a time limit, *Stop now* or a failed merge.
 
 ### Fixed
