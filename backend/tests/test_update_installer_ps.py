@@ -92,3 +92,14 @@ def test_a_setup_that_fails_puts_the_copy_back(tmp_path):
     assert (app / "VERSION").read_text().strip() == "1.1.0"
     assert not os.path.exists(str(app) + ".old")
 
+
+def test_the_whole_update_reports_the_version_installed_and_marks_its_own_start(tmp_path):
+    """The main phase: the field case ends as a success (journal gone, one message), and the app it starts again
+    carries SV_UPDATE_RESTART, so run.py lets it start while the journal may still be there (U3)."""
+    app, cfg, marks = _setup(tmp_path, probe_removes_old=True)
+    r = _run(tmp_path, cfg, "main")
+    res = json.loads(open(cfg["result"], encoding="utf-8-sig").read())
+    assert res["ok"] is True and res["message"] == "Signal Viewer was updated to version 1.2.0.", (r.stdout, r.stderr, _log(cfg))
+    assert not os.path.exists(cfg["journal"])
+    assert (marks / "started-1.2.0").read_text().strip() == "1"
+    assert os.path.exists(cfg["progressDone"])           # U4: the small window closes once the app starts again

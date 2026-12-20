@@ -136,7 +136,9 @@ otherwise when the file matches its size (and, before installing, its checksum).
     - **Skip this version** - not offered again at start (*Check now* still shows it).
 3. During the update: the file is copied to the computer with its progress (*Cancel* stops it) and checked; unsaved
    work is asked about first, as when closing the app; then the app closes, the new version is installed and starts by
-   itself. It usually takes a minute or two - most of it is copying a few hundred MB from the share.
+   itself. It usually takes a minute or two - most of it is copying a few hundred MB from the share. The notice says
+   so before *Update now*: **do not start Signal Viewer meanwhile**. On an installed computer a small window,
+   *Signal Viewer - updating*, stays on screen until the new version opens.
 4. A few seconds after the new version opens, a message says *Signal Viewer was updated to version X.Y.Z*.
 
 On a computer installed **for all users**, the notice says beforehand that **Windows will ask for an administrator's
@@ -256,6 +258,7 @@ wrong with the folder.
 | The administrator prompt was declined | On an all-users installation Windows asks for approval | The old version starts again; the message names the new Setup: run it as administrator, or approve next time |
 | *The update will be installed the next time Signal Viewer starts and nobody else is using this folder* | Another user runs the same portable folder, or a program holds one of its files open | Close Signal Viewer everywhere it runs from that folder; it installs at the next start (up to three tries, then *Try again* in Settings ▸ Updates; *Cancel the update* is there too) |
 | The computer was switched off (or the power failed) during an update | The update was interrupted halfway | Nothing to do: at the next start the app finishes or undoes it and says which version runs (`update.log` has the steps) |
+| Signal Viewer was started during an update and says *An update of Signal Viewer is being installed* | The update is still running (Setup is replacing the app's folder) | Nothing to do: it opens by itself when the update ends, with any files you tried to open; this start ended without touching the folder |
 | The update failed and the old version came back | Something went wrong while installing; the old version was put back | Read the message; *Try again* (the file is kept for a week); send `update.log` with Help ▸ *Copy error details* if it fails again |
 | A computer stays on an old version | It runs 1.57.0 or older (they cannot update themselves); updates are off; the user always clicks *Later*; the app is never restarted (the check runs after a start, at most once a day) | 1.57.0 and older: install 1.58.0 once by hand. Otherwise check Settings ▸ Updates there |
 | You need an older version back | The app never offers an older version | Installed: run the older Setup from the release page. Portable: extract the older package into a new folder. Remove the newer file from the updates folder (or *Skip this version*) so it is not offered again |
