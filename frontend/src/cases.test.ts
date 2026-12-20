@@ -96,6 +96,15 @@ describe("caseAnswered: when a case is made or changed", () => {
     expect(st().past.length).toBe(past + 1);
   });
 
+  it("Keep this answer keeps how the case was looked at (P5: search, order, filters)", () => {
+    const view = { q: "roll", sort: "peak" };
+    const id = caseAnswered("divergence", pv(), { ...S([["x", 3]]), detail: { view } })!;
+    useApp.setState({ caseFresh: null, caseOpen: null });
+    caseAnswered("divergence", pv(), { ...S([["x", 5]]), detail: {} });
+    keepAnswer(id);
+    expect(st().ws.cases![0].snapshot!.top[0].t).toBe(5);
+    expect((st().ws.cases![0].snapshot!.detail as { view?: unknown }).view).toEqual(view);
+  });
   it("an unknown kind makes no case", () => {
     expect(caseAnswered("nope", {}, S([]))).toBeNull();
     expect(st().ws.cases ?? []).toHaveLength(0);

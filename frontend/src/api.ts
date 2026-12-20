@@ -1098,7 +1098,7 @@ export interface DivergenceRequest {
   /** IV9: the run that is fine - the account says what the other one did that it never did */
   reference?: "A" | "B";
 }
-export interface PartedAt { t?: number; d: number; ratio: number }
+export interface PartedAt { t?: number; d: number; ratio: number; threshold?: number }
 export interface PartedSignal {
   name: string; idA: string; idB: string; t?: number; tA?: number; up?: boolean; tUncertainty?: number;
   by?: string; regime?: string; thresholdFrom?: string; stay?: number; threshold?: number; noise?: number; range?: number;

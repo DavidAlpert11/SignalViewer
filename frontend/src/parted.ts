@@ -150,8 +150,8 @@ export function partedShown(r: DivergenceResult, v: PartedView) {
 
 /** P3: the largest deviation from the threshold as shown (`pvTimes`): capped, an absurd ratio is "1e6 ×". */
 export const RATIO_CAP = 1e6;
-/** `peak` with its threshold there (the server sends it - svcore/divergence.py; api.ts's PartedAt does not name it yet). */
-export type PartedPeak = PartedAt & { threshold?: number };
+/** `peak` with its threshold there (svcore/divergence.py sends it). */
+export type PartedPeak = PartedAt;
 
 export const SUMMARY_TOP = 10;
 

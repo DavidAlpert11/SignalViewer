@@ -166,8 +166,12 @@ export function deleteCase(id: string) {
 export function keepAnswer(id: string) {
   const ch = useApp.getState().caseDiff[id];
   if (!ch) return;
-  editCase(id, { snapshot: ch.now });
-  useApp.setState({ caseDiff: { ...useApp.getState().caseDiff, [id]: { now: ch.now, diff: null } } });
+  // P5: how the answer was looked at (search, order, filters - `detail.view`) is the user's, not the answer's: kept
+  const old = (useApp.getState().ws.cases ?? []).find((c) => c.id === id)?.snapshot?.detail as { view?: unknown } | undefined;
+  const d = ch.now.detail as { view?: unknown } | undefined;
+  const now = old?.view && d && typeof d === "object" && !d.view ? { ...ch.now, detail: { ...d, view: old.view } } : ch.now;
+  editCase(id, { snapshot: now });
+  useApp.setState({ caseDiff: { ...useApp.getState().caseDiff, [id]: { now, diff: null } } });
 }
 
 /** Open a case: its kind's view with its settings, run again on the data as it is now. Its files not open: nothing
