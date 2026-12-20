@@ -351,6 +351,7 @@ export const he: typeof en = {
   upgCancelled: "העדכון בוטל - העבודה שלכם נשארת פתוחה.",
   upgMsgOk: "Signal Viewer עודכן לגרסה {v}.",
   upgMsgFailed: "העדכון לגרסה {v} נכשל: {msg} גרסה {from} עדיין מותקנת ופועלת.",
+  upgMsgFailedNewRuns: "העדכון לגרסה {v} דיווח על בעיה: {msg} גרסה {v} מותקנת ופועלת עכשיו.",
   upgMsgLog: "הפרטים ב־{log}",
   upgDismiss: "אישור",
   upgLatest: "יש לכם את הגרסה האחרונה ({v}).",

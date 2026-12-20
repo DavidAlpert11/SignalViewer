@@ -354,6 +354,8 @@ export const en = {
   upgCancelled: "The update was cancelled - your work stays open.",
   upgMsgOk: "Signal Viewer was updated to version {v}.",
   upgMsgFailed: "The update to version {v} failed: {msg} Version {from} is still installed and running.",
+  // U2: the message says a failure but this IS the new version - say what is installed, never a stale "still installed"
+  upgMsgFailedNewRuns: "The update to version {v} reported a problem: {msg} Version {v} is installed and running now.",
   upgMsgLog: "Details are in {log}",
   upgDismiss: "OK",
   upgLatest: "You have the latest version ({v}).",

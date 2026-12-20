@@ -39,7 +39,7 @@ export default function UpdateNotice() {
       <div className={`upg-notice upg-message ${tone}`} role={tone === "bad" ? "alert" : "status"}>
         <p className="upg-text">{m.ok ? t("upgMsgOk", { v: m.version })
           : m.pending ? (pending && !pending.waiting ? t("upgPendingStopped", { v: m.version, tries: pending.tries }) : t("upgMsgPending", { v: m.version }))
-            : t("upgMsgFailed", { v: m.version, from: m.from, msg: m.message })}</p>
+            : t(m.version === cur ? "upgMsgFailedNewRuns" : "upgMsgFailed", { v: m.version, from: m.from, msg: m.message })}</p>
         {!m.ok && !m.pending && m.path && <><p className="hint upg-run-by-hand">{t("upgMsgRunByHand")}</p><PathRow path={m.path} cls="upg-msg-path" /></>}
         {!m.ok && !m.pending && m.log && <><p className="hint upg-log">{t("upgMsgLog", { log: "" })}</p><PathRow path={m.log} cls="upg-log-path" /></>}
         <div className="upg-buttons">

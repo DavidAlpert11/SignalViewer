@@ -321,6 +321,13 @@ function JournalStart() {
   Durable $cfg.journal ($j | ConvertTo-Json -Compress)
   Guard $true
 }
+# U2: the messages name the version that is in the folder now (the program's own version), not a guess
+function NowInstalled() {
+  $v = ''
+  try { $v = ('' + (Get-Item -LiteralPath $cfg.restart[0]).VersionInfo.ProductVersion).Trim() } catch {}
+  if ($v) { return (' Version ' + $v + ' is the one installed now.') }
+  return ''
+}
 function JournalEnd() {
   Guard $false
   Remove-Item -LiteralPath $cfg.journal -Force -ErrorAction SilentlyContinue
@@ -377,15 +384,21 @@ function Install() {
     $out.code = $s.ExitCode
     Log ('Setup ended with code ' + $out.code)
     if ($out.code -eq 0) { $out.probe = Probe; Log ('the new version answered its check with code ' + $out.probe) }
-    if ($out.code -eq 0 -and $out.probe -eq 0) { Durable (Join-Path $cfg.backup '.sv-installed') 'installed' }
+    if ($out.code -eq 0 -and $out.probe -eq 0) {
+      # U2: installed and checked - a marker that cannot be written (the copy beside it is gone) is only logged
+      try { Durable (Join-Path $cfg.backup '.sv-installed') 'installed' }
+      catch { Log ('the installed marker could not be written (' + $_ + '); version ' + $cfg.version + ' stays installed') }
+    }
     if ($out.code -ne 0 -or $out.probe -ne 0) { $out.restored = RestoreBackup }
     elseif ($cfg.elevate) {
       # only an administrator can remove the copy in a folder like Program Files: the app at its next start cannot
       Remove-Item -LiteralPath $cfg.backup -Recurse -Force -ErrorAction SilentlyContinue
     }
   } catch {
-    $out.error = '' + $_
     Log ('the install failed: ' + $_)
+    # U2: once Setup ended well and the new version answered, it stays - nothing is put back, no failure is reported
+    if ($out.code -eq 0 -and $out.probe -eq 0) { Log ('version ' + $cfg.version + ' is installed and checked: kept'); return $out }
+    $out.error = '' + $_
     if ($ran) { try { $out.restored = RestoreBackup } catch { Log ('putting the old version back failed: ' + $_) } }
     else { Remove-Item -LiteralPath $cfg.backup -Recurse -Force -ErrorAction SilentlyContinue; $out.restored = $true }
   }
@@ -438,7 +451,7 @@ if ($Phase -eq 'recover') {
     Log ('settled: ' + $r.result)
     if ($r.result -eq 'new') { Result $true ('Signal Viewer was updated to version ' + $cfg.version + '. The update was interrupted (was the computer switched off?) and was finished at this start.') $null }
     elseif ($r.result -eq 'old') { Result $false ('The update to version ' + $cfg.version + ' was interrupted (was the computer switched off?) and did not finish, so version ' + $cfg.from + ' was put back. Choose Update now again, or run the new Setup yourself.') $cfg.package }
-    else { Result $false ('The update to version ' + $cfg.version + ' was interrupted and version ' + $cfg.from + ' could not be put back. Run the new Setup by hand to repair it.') $cfg.package }
+    else { Result $false ('The update to version ' + $cfg.version + ' was interrupted and version ' + $cfg.from + ' could not be put back.' + (NowInstalled) + ' Run the new Setup by hand to repair it.') $cfg.package }
   } catch {
     Log ('the interrupted update could not be settled: ' + $_)
     Result $false ('The update to version ' + $cfg.version + ' was interrupted and could not be settled (' + $_ + '). Run the new Setup by hand (as administrator for an install for all users).') $cfg.package
@@ -493,15 +506,18 @@ try {
   if ($r.restored) {
     Result $false ('The update to version ' + $cfg.version + ' could not be installed (' + $why + '). Version ' + $cfg.from + ' was put back and started again. Try again later, or run the new Setup by hand; the Setup log: ' + $cfg.setupLog) $cfg.package
   } else {
-    Result $false ('The update to version ' + $cfg.version + ' could not be installed (' + $why + '), and version ' + $cfg.from + ' could not be put back. Run the new Setup by hand to repair it; the Setup log: ' + $cfg.setupLog) $cfg.package
+    Result $false ('The update to version ' + $cfg.version + ' could not be installed (' + $why + '), and version ' + $cfg.from + ' could not be put back.' + (NowInstalled) + ' Run the new Setup by hand to repair it; the Setup log: ' + $cfg.setupLog) $cfg.package
   }
   exit 1
 } catch {
-  Log ('failed: ' + $_)
+  $err = '' + $_
+  Log ('failed: ' + $err)
   # SEC2: the journal stays only when Setup may have been cut off with no copy put back - recover settles it
   try { if (-not (Test-Path -LiteralPath $cfg.backup)) { JournalEnd } } catch {}
   try { Restart | Out-Null } catch { Log ('could not start the app: ' + $_) }
-  Result $false ('The update to version ' + $cfg.version + ' failed (' + $_ + '). Version ' + $cfg.from + ' was started again. See the log: ' + $cfg.log) $cfg.package
+  $now = NowInstalled
+  if (-not $now) { $now = ' Version ' + $cfg.from + ' should still be installed.' }
+  Result $false ('The update to version ' + $cfg.version + ' failed (' + $err + ').' + $now + ' Signal Viewer was started again. See the log: ' + $cfg.log) $cfg.package
 }
 """
 
