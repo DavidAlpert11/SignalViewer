@@ -487,6 +487,7 @@ _PROCS: Dict[str, Dict[str, subprocess.Popen]] = {}   # round folder -> run -> i
 _STOPS: Dict[str, threading.Event] = {}          # round folder -> set by Stop now: nothing more starts
 _TIMES: Dict[str, Dict[str, List[Optional[float]]]] = {}   # round folder -> run -> [started, ended] (EV4: the live table)
 _RECORD_LOCK = threading.Lock()                  # submit.json read and written again (a round's end, Stop now)
+_POOLS: Dict[str, cf.ProcessPoolExecutor] = {}   # round folder -> the process pool of the study's own command line
 
 
 def _is_cli(args: Sequence[str]) -> bool:
@@ -621,8 +622,8 @@ def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str,
 
 def stop_now(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
     """EV2: end the round now - its running processes terminated (a wrapper with its runs, C6), the runs not started
-    never start (the study's command line jobs in the process pool end with their run; the ones not started are
-    cancelled). C5: the study's `cancel` command takes the runs still waiting off the farm. The round's record says it
+    never start (the study's command line run in a process pool: its workers ended with their runs, the runs not
+    started cancelled). C5: the study's `cancel` command takes the runs still waiting off the farm. The round's record says it
     was stopped: what has not come back is then missing, and the round ends (a farm's runs too)."""
     try:
         r = get_round(s, k)
@@ -633,13 +634,32 @@ def stop_now(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
     procs = list(_PROCS.get(rdir, {}).values())
     for proc in procs:
         _end(proc)
+    stopped = len(procs) + _end_pool(rdir)
     cancelled = _cancel(s, r, rdir)
     with _RECORD_LOCK:                          # not over the record a pool's end is writing now
         rec = _read_record(rdir)
         if rec:
             rec["stopped_at"] = time.time()
             _write_record(rdir, rec)
-    return {"stopped": len(procs), "cancelled": cancelled}
+    return {"stopped": stopped, "cancelled": cancelled}
+
+
+def _end_pool(rdir: str) -> int:
+    """Stop now on the study's own command line run in a process pool (`{{study_cli}} wrap ...` per run): its worker
+    processes are terminated (killed when one does not end within 3 s) - the runs in them end, and the pool, broken,
+    starts no other (each counted as stopped). Its futures are left to the pool: a future cancelled behind its back
+    is never reported done. Returns how many workers were ended."""
+    ex = _POOLS.get(rdir)
+    if ex is None:
+        return 0
+    workers = [w for w in list((getattr(ex, "_processes", None) or {}).values()) if w.is_alive()]
+    for w in workers:
+        w.terminate()
+    for w in workers:
+        w.join(3)
+        if w.is_alive():
+            w.kill()
+    return len(workers)
 
 
 def _cancel(s: studies.Study, r: studies.Round, rdir: str) -> int:
@@ -823,17 +843,21 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                 # the study's own command line (the demo's simulator): in a process pool, as before
                 ctx = multiprocessing.get_context("spawn")       # the same on every OS; safe from a server thread
                 with cf.ProcessPoolExecutor(max_workers=nw, mp_context=ctx) as ex:
+                    _POOLS[key] = ex                              # Stop now ends its workers (the runs in them)
                     futs = {ex.submit(_pool_job, a, rdir, log): (p.run_id if p else tid) for a, p, tid in jobs}
-                    for f in cf.as_completed(futs):
-                        if stop.is_set():
-                            for g in futs:
-                                g.cancel()
-                        try:
-                            codes[futs[f]] = f.result()
-                        except cf.CancelledError:
-                            codes[futs[f]] = STOPPED
-                        except Exception:                         # noqa: BLE001 - a worker that died: that run failed
-                            codes[futs[f]] = 1
+                    try:
+                        for f in cf.as_completed(futs):
+                            if stop.is_set():
+                                for g in futs:
+                                    g.cancel()
+                            try:
+                                codes[futs[f]] = f.result()
+                            except cf.CancelledError:
+                                codes[futs[f]] = STOPPED
+                            except Exception:                     # noqa: BLE001 - a worker that died: that run failed
+                                codes[futs[f]] = STOPPED if stop.is_set() else 1    # (or Stop now ended it)
+                    finally:
+                        _POOLS.pop(key, None)
             else:
                 # EV2: an external program - a process of its own per run, from threads (Stop now, a time limit)
                 with cf.ThreadPoolExecutor(max_workers=nw) as ex:
@@ -1100,8 +1124,9 @@ _DIGITS = re.compile(r"\d+")
 def _index_owner(props: List[studies.Proposal], files: Sequence[str], d: str) -> Dict[str, str]:
     """B1: the run each file belongs to by the run's number ({{run_index}}: a program's `-per` names its file
     `statistics_<per>.csv`) - a whole number in the file's path under the results folder (7 is not 17 or 70; 007 is
-    7). A file with numbers of two runs of the round says nothing. Only to tell that a run's result is there (a merge
-    program makes the table); rows are never given to a run by it."""
+    7). A file with numbers of two runs of the round says nothing. Tells that a run's result is there (a merge program
+    makes the table), and - with the app's merge - places the rows of the file that nothing else placed (the last
+    rule of match: run_id, the inputs, then this)."""
     by_index = {i: p.run_id for p in props if (i := studies.run_index(p)) is not None}
     if not by_index:
         return {}
@@ -1206,12 +1231,13 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
     """EV3: every file of the round's results folders (the pattern), each row given to its run (match_rows). ready:
     whether a file is fully written (B1) - one that is not is left for the next look. Returns the rows that match a run
     (a `__run` column; every row of a run, in file order), run_id -> its file, table -> the rows that match no run (kept:
-    they are results too), the duplicate rows (a second file of a run: counted, not kept) and what reading skipped (B4)."""
+    they are results too), the duplicate rows (a second file of a run: counted, not kept) and what reading skipped (B4)
+    with `by_number`: the rows placed by the run's number in the file's name (the last rule)."""
     from svcore.sweep.io import skipped_merge
     R = results_settings(s)
     by_dir = _by_results_dir(s, r)
     got, lost, notes = [], {}, []
-    dup = 0
+    dup = by_number = 0
     for d, props in by_dir.items():
         files = _sources(s, r.round, d, list(dict.fromkeys(q.table for q in props)))
         owner = _name_owner(s, r, props, files)
@@ -1222,6 +1248,16 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
             continue
         notes.append(df.attrs.get("skipped"))
         df["__run"] = match_rows(df, props, owner, R["tol"])
+        if merge_settings(s)["by"] == "app" and df["__run"].isna().any():
+            # the last owner: the run's number ({{run_index}}, a program's `-per`) as the one whole number of the
+            # file's name - for rows that do not carry the inputs (a program that does not echo them); a row whose
+            # inputs match no run stays a row of no run
+            ins = sorted({c for p in props for c in p.values})
+            carried = df[ins].notna().all(axis=1) if ins and set(ins) <= set(df.columns) else pd.Series(False, index=df.index)
+            left = df["__run"].isna() & ~carried
+            num = df.loc[left, "__file"].map(_index_owner(props, list(dict.fromkeys(df.loc[left, "__file"])), d))
+            df.loc[left, "__run"] = num
+            by_number += int(num.notna().sum())
         hit = df["__run"].notna()
         if (~hit).any():
             lost[props[0].table] = df[~hit].drop(columns="__run")
@@ -1231,7 +1267,7 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
     rows = pd.concat(got, ignore_index=True, sort=False) if got else pd.DataFrame(columns=["__run", "__file"])
     one = rows.drop_duplicates("__run", keep="last") if len(rows) else rows      # a file per run now (_newest_file)
     src = dict(zip(one["__run"], one["__file"])) if "__file" in one.columns else {}
-    return rows, {k2: str(v) for k2, v in src.items()}, lost, dup, skipped_merge(notes)
+    return rows, {k2: str(v) for k2, v in src.items()}, lost, dup, {**skipped_merge(notes), "by_number": by_number}
 
 
 def _kv(v: Any) -> Any:
@@ -1379,8 +1415,8 @@ def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], colu
                  ended: Optional[Dict[str, Any]] = None, skipped: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """EV4: the check of a round - sent, back, missing, failed (exit code / time limit), rows of no run, duplicate rows,
     the outputs Columns expects that no row has. B1: why the round ended (`ended.reason`, one of END_REASONS; None while
-    it runs). B2: `partial` - merged before the round ended (*Merge now*: a snapshot); `no_result` the runs without a
-    result. B4: `skipped` - the empty lines / rows of empty cells the reading skipped, by file and line."""
+    it runs). B2: `partial` - merged before the round ended (*Merge now*: a snapshot), or stopped by Stop now with runs
+    that gave no result; `no_result` the runs without a result. B4: `skipped` - the empty lines / rows of empty cells the reading skipped, by file and line."""
     runs = st["runs"]
     failed = [{"run_id": x["run_id"], "code": x.get("code"), "timed_out": x.get("live") == "timed_out"}
               for x in runs if x["state"] == "failed"]
@@ -1392,7 +1428,9 @@ def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], colu
             "outputs_missing": [c for c in expected if c not in columns] if st["counts"]["done"] else [],
             "merge": merge_settings(s)["by"], "finished": st["finished"], "at": time.time(),
             "ended": {k2: ended[k2] for k2 in ("reason", "at", "detail") if k2 in ended} if ended else None,
-            "partial": bool(rec) and not ended, "no_result": none[:NO_RESULT_SHOWN], "no_result_count": len(none),
+            # B2: partial - merged before the round ended, or the round was stopped with runs that gave no result
+            "partial": bool(rec) and (not ended or (ended.get("reason") == "stopped" and bool(none))),
+            "no_result": none[:NO_RESULT_SHOWN], "no_result_count": len(none),
             "skipped": skipped or {"rows": 0, "where": []},
             **({"merge_error": str(rec["merge_error"])} if rec.get("merge_error") else {})}
 
@@ -1402,13 +1440,23 @@ def merge(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
     there now, the round's rows read again, the round's table and report written. B2: on a round still running (or
     stopped) it is a snapshot - the report says `partial` and names the runs without a result; the round's own merge
     still runs once when it ends (end_round). Returns the report."""
-    run_merge(s, k)
     rdir = round_dir(s, get_round(s, k))
+    # one merge of a round at a time: Merge now pressed while the round ends waits for its end's merge (or the end
+    # waits for it) - the user's program never writes the round's table twice at once, and the last one written is
+    # the round's final merge (after the end, Merge again IS that merge, on everything)
+    with _round_lock(rdir):
+        run_merge(s, k)
+        with _RECORD_LOCK:
+            rec = _read_record(rdir)
+            if rec.get("ended") and rec.pop("merge_error", None) is not None:      # C7: merged now - the error is gone
+                _write_record(rdir, rec)
+        return status(s, k, snapshot=True)["report"]
+
+
+def _round_lock(rdir: str) -> threading.RLock:
+    """The round's merge lock (re-entrant: a snapshot that finds the round has ended runs its end inside it)."""
     with _RECORD_LOCK:
-        rec = _read_record(rdir)
-        if rec.get("ended") and rec.pop("merge_error", None) is not None:      # C7: merged now - the error is gone
-            _write_record(rdir, rec)
-    return status(s, k, snapshot=True)["report"]
+        return _END_LOCKS.setdefault(os.path.abspath(rdir), threading.RLock())
 
 
 def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) -> Dict[str, Any]:
@@ -1473,7 +1521,7 @@ def _poll_gone(s: studies.Study, r: studies.Round, rdir: str, rec: Dict[str, Any
 SETTLE_S = 1.0                       # B1: a result file whose size has not changed this long is fully written
 END_REASONS = ("runs_ended", "results_in", "time_limit", "queue_gone", "stopped")
 _SEEN: Dict[str, Dict[str, Any]] = {}            # round folder -> its record's start, file -> [size, mtime, seen since]
-_END_LOCKS: Dict[str, threading.Lock] = {}       # round folder -> held while its end (the merge) is done
+_END_LOCKS: Dict[str, threading.RLock] = {}      # round folder -> held while its merge runs (its end, Merge now)
 
 
 def complete_settings(s: studies.Study) -> Dict[str, Any]:
@@ -1565,8 +1613,10 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     lost: Dict[str, pd.DataFrame] = {}
     dup = 0
     skipped: Dict[str, Any] = {"rows": 0, "where": []}
+    by_number = 0
     if in_dir:                                   # EV3: the results folder, each row given to its run
         rows, src, lost, dup, skipped = _dir_results(s, r, rdir, ready)
+        by_number = int(skipped.pop("by_number", 0))
     in_rows = set(rows["__run"].unique()) if len(rows) else set()
     # B1: the user's merge program (or the wrapper's file) has not made the round's table yet - a run's result is seen
     # in the results folder by its name (that tells when the round has ended; its rows come from the merged table)
@@ -1574,7 +1624,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     raw_how = ""                                 # how the results were seen: by their names, or by their count
     if in_dir and mby != "app" and not ended:
         for d, props in _by_results_dir(s, r).items():
-            files = [f for f in _pattern_files(d, results_settings(s)["pattern"]) if not f.endswith(".tmp")]
+            # only this round's files: a results folder every round shares holds the earlier rounds' too
+            files = [f for f in _pattern_files(d, results_settings(s)["pattern"]) if not f.endswith(".tmp")
+                     and _mtime(f) >= float(rec.get("started") or 0)]
             owner = _name_owner(s, r, props, files)
             owner.update({f: rid for f, rid in _index_owner(props, files, d).items() if f not in owner})
             mine = {rid for f, rid in owner.items() if ready(f, rid)}
@@ -1693,7 +1745,10 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             cols += list(pd.read_csv(os.path.join(rdir, f"collected_{tid}.csv"), nrows=0).columns)
         except (OSError, ValueError):
             pass
-    out["report"] = round_report(s, out, rec, cols, ended, skipped)
+    report = round_report(s, out, rec, cols, ended, skipped)
+    if by_number:
+        report["rows_by_number"] = by_number             # rows given to their run by the run's number in the file's name
+    out["report"] = report
     if write and rec:
         atomic_write(os.path.join(rdir, REPORT_JSON), json.dumps(out["report"]))
         if ended is not None and not snapshot:
@@ -1707,6 +1762,13 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
 def _skipped_sum(a: Dict[str, Any], b: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     from svcore.sweep.io import skipped_merge
     return skipped_merge([a, b])
+
+
+def _mtime(f: str) -> float:
+    try:
+        return os.path.getmtime(f)
+    except OSError:
+        return 0.0
 
 
 def _newest(f: str) -> Tuple[float, str]:
@@ -1734,7 +1796,7 @@ def end_round(s: studies.Study, k: Optional[int], reason: str, detail: str = "")
     result files as runs). Returns the record."""
     r = get_round(s, k)
     rdir = round_dir(s, r)
-    with _END_LOCKS.setdefault(os.path.abspath(rdir), threading.Lock()):
+    with _round_lock(rdir):
         rec = _read_record(rdir)
         if not rec or rec.get("ended"):
             return rec
