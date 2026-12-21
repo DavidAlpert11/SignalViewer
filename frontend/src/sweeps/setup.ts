@@ -302,6 +302,7 @@ export function setRun(s: Study, p: { where?: RunWhere; command?: string; worker
   else if (where === "wrapper") {
     if (!l.submit?.some((a) => a.includes("{{params_files}}"))) l.submit = splitCommand(WRAPPER_COMMAND);
     l.local_workers = null; l.submit_mode = "round"; l.run_as = "wrapper";
+    if (l.submit_returns === "done") delete l.submit_returns;         // the farm's word only (as study-set --run-on)
   } else {
     l.local_workers = null; delete l.run_as; l.submit_mode = l.submit?.some((a) => a.includes("{{params_files}}")) ? "round" : "run";
     if (!farmKeys({ ...s, launcher: l }).length) l.submit_returns = "done";

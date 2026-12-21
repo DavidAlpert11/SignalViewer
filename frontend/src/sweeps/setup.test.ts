@@ -407,6 +407,9 @@ describe("D4: where the runs go, as the server reads it", () => {
     expect(s.launcher?.local_workers).toBe(6);
     s = setRun(s, { where: "pc", command: "other.exe {{params_file}}" });
     expect(s.launcher?.local_workers).toBe(6);                               // a number typed stays
+    const w = setRun(setRun(structuredClone(s), { where: "farm" }), { where: "wrapper" });
+    expect(w.launcher?.submit_returns).toBeUndefined();                     // a wrapper: the farm's "done" taken away
+    expect(runWhere(w)).toBe("wrapper");
     s = setRun(s, { where: "pc", workers: null });
     expect("local_workers" in (s.launcher ?? {})).toBe(false);              // emptied: the default again
   });
