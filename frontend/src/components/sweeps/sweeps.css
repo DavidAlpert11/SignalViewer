@@ -423,6 +423,12 @@
 .sw-chart { width: 100%; display: block; touch-action: none; font-size: calc(1em * var(--sw-k, 1)); }   /* REV-S4: --sw-k from fitText */
 /* TB4: a contour pane - as wide as the pane, half as high (the other charts' 520 x 260), its canvas filling it */
 .sw-contour { display: flex; width: 100%; aspect-ratio: 2 / 1; min-height: 220px; }
+/* WP-D2: Add chart and its ▾ (a chart of a kind) as one button; the contour pane's Others (the parameters held) */
+.sw-split-btn { display: inline-flex; }
+.sw-split-btn > .btn:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
+.sw-split-btn > .btn + .btn { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; padding-inline: 6px; }
+.sw-contour-held { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+.sw-contour-held select { max-width: 12em; }
 .sw-chart .sw-ax { fill: var(--muted); font-size: calc(11px * var(--sw-k, 1)); }
 .sw-chart .sw-ax-line { stroke: var(--muted); }
 .sw-chart text { direction: ltr; }

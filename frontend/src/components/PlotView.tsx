@@ -39,6 +39,7 @@ import FFTChart from "./FFTChart";
 const FrfChart = lazyPreload(() => import("./FrfChart"));       // FINB: not in the start-up bundle
 import HistChart from "./HistChart";
 import ContourChart from "./ContourChart";
+import { ContourLevels } from "./ContourCanvas";
 import EnvelopeChart from "./EnvelopeChart";
 import StepChart from "./StepChart";
 import SpecChart from "./SpecChart";
@@ -770,10 +771,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         )}
         {mode === "contour" && (
           <span className="xpick">
-            <select className="contour-levels" value={plot.contourLevels ?? 10} onChange={(e) => actions.updatePlot(plot.id, { contourLevels: Number(e.target.value) })}
-              aria-label={t("contourLevels")} title={t("contourLevelsHint")}>
-              {[5, 8, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{t("contourLevelsN", { n })}</option>)}
-            </select>
+            <ContourLevels value={plot.contourLevels ?? 10} onChange={(n) => actions.updatePlot(plot.id, { contourLevels: n })} />
             <select value={plot.xyAlign ?? "linear"} onChange={(e) => actions.updatePlot(plot.id, { xyAlign: e.target.value as "linear" | "nearest" })} aria-label={t("alignment")} title={t("alignment")}>
               <option value="linear">{t("alignLinear")}</option>
               <option value="nearest">{t("alignNearest")}</option>

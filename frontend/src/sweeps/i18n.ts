@@ -51,7 +51,7 @@ export const swEn = {
   swExpConfluence: "The study's report to Confluence - the answer, best sets, maps and point plots",
   swExpNeedsAnswer: "once the study has an answer", swExpNeedsCharts: "open the Charts tab to take its charts",
   swExpFormat: "Tables as", swExpFolder: "The folder for the files", swExpGo: "Export ({n})", swExpDone: "{n} files written to {dir}",
-  swPaneContour: "Contours (X-Y-Z)", swAxisX: "X", swAxisY: "Y", swContourZ: "Colour (Z)", swContourLevels: "Bands", swContourLevelsN: "{n} bands",
+  swPaneContour: "Contours (X-Y-Z)", swAxisX: "X", swAxisY: "Y", swContourZ: "Colour (Z)",
   swContourNumbers: "Contours need three number columns.",
   swPaneBox: "Box",
   swPaneMatrix: "Scatter matrix",
@@ -1032,6 +1032,14 @@ export const swEn = {
   scRunMissing: "Run the missing scenarios", scMissingSent: "The missing scenarios of {n} sets were sent as the next round.",
   scMissingList: "Not run: {list}", scOfCombos: "{k} of {n} scenarios",
   scRunMissingHint: "A study run from the app sends them as the next round; otherwise they are written as a run list (each set x only the combinations it misses).",
+  /* WP-D2: the Sweeps contour chart - the other parameters held, the best set, the conditions' boundary */
+  swContourOthers: "Others", swContourOthersHint: "The parameters not on the axes: held at the best set's values (or at the values chosen here), or every set - each cell the mean of the sets in it.",
+  swContourAtBest: "at the best set", swContourEvery: "every set", swContourBestOf: "best: {v}",
+  swContourHeld: "Held: {list}", swContourHeldBest: "Held at the best set: {list}", swContourChosen: "chosen",
+  swContourAllSets: "Other parameters: every set (each cell the mean)", swContourNoBest: "No best set yet - other parameters: every set",
+  swContourBest: "best", swContourEdge: "conditions' boundary",
+  swContourFew: "Too few runs in this slice to draw contours: choose other values under Others, or every set.",
+  swAddChartKind: "Add a chart of a kind", swRepContour: "Contours: {z} over {x} and {y}",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

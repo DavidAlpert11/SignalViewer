@@ -442,9 +442,21 @@ def sweep_run_charts(req: RunChartsReq):
     if req.contour:
         from svcore.plotgrid import xyz_grid
         ck = req.contour
+        ckeep = keep.copy()
+        # WP-D2: the parameters not on the axes held (a slice through the best set, or values chosen on the page):
+        # a number compared as the page's float32 column holds it, a text by its text
+        for c, v in (ck.get("hold") or {}).items():
+            if isinstance(v, str):
+                ckeep &= (col(c).astype(str) == v).to_numpy()
+            else:
+                ckeep &= pd.to_numeric(col(c), errors="coerce").to_numpy(dtype=np.float32, na_value=np.nan) == np.float32(v)
         try:
-            cg = xyz_grid(num(ck["x"], keep), num(ck["y"], keep), num(ck["z"], keep), int(ck.get("n") or 120))
+            cg = xyz_grid(num(ck["x"], ckeep), num(ck["y"], ckeep), num(ck["z"], ckeep), int(ck.get("n") or 120))
             out["contour"] = {**{a: b for a, b in cg.items() if a != "z"}, "z": b64(cg["z"], np.float32)}
+            hv = num("#holds", ckeep)
+            if ck.get("edge") and len(np.unique(hv[np.isfinite(hv)])) > 1:     # the conditions' boundary: holds 1 / 0 gridded
+                eg = xyz_grid(num(ck["x"], ckeep), num(ck["y"], ckeep), hv, int(ck.get("n") or 120))
+                out["contour"]["edge"] = {**{a: b for a, b in eg.items() if a != "z"}, "z": b64(eg["z"], np.float32)}
         except ValueError as why:
             out["contour"] = {"error": str(why)}
     if req.box:
