@@ -3,7 +3,8 @@
    its calls build on these. Unknown keys of a study are kept: a study is edited as a whole object and
    saved back, so fields this version does not know survive. */
 
-export type Role = "shared" | "scenario" | "local" | "output" | "ignore";
+/** mc_seed (MC): the Monte Carlo seed column (svcore/montecarlo.py) */
+export type Role = "shared" | "scenario" | "local" | "output" | "ignore" | "mc_seed";
 export type Reason = "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic" | "missing";
 export type RunState = "pending" | "submitted" | "done" | "failed" | "partly done";
 import type { OptionNode } from "./options";
@@ -81,6 +82,14 @@ export interface Study extends Extra {
   start?: StartBlock | null;
   /** C5: what only the Sweeps area needs (each table as shown, the place last shown); the engine never reads it */
   workspace?: WorkspaceBlock | null;
+  /** MC: Monte Carlo - each set judged over random samples (svcore/montecarlo.py; absent: off) */
+  monte_carlo?: MonteCarloBlock | null;
+}
+/** MC: the study's `monte_carlo` block as the file holds it (every key optional; svcore/montecarlo.from_block reads it) */
+export interface MonteCarloBlock extends Extra {
+  enabled?: boolean; count?: number; seeds?: string | number[]; mode?: "per_run" | "inside";
+  statistic?: import("./model").McStatistic; chance?: number; column?: string;
+  adaptive?: { enabled?: boolean; top?: number; up_to?: number; step?: number } | boolean;
 }
 export interface StartBlock extends Extra { grid?: number | Record<string, number>; scenarios?: Record<string, Record<string, (number | string)[]>>; pick?: RoundPick;
   /** SC: table -> continuous scenario column (no list of values) -> [lo, hi]; each set runs next.scenarios.draws common draws */

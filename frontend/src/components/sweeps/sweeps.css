@@ -4,6 +4,7 @@
   --sw-param: var(--ink-strong);
   --sw-hold: var(--focus);
   --sw-output: var(--role-output);
+  --sw-mc: var(--role-mc);
   --sw-ok: var(--ok);
   --sw-bad: var(--danger);
   /* COH-6: the marks on the plots (the best set, where tables disagree, robust) follow the theme as the verdicts do */
@@ -497,6 +498,7 @@
 .sw-mark-edge { fill: var(--warn); color: var(--warn); } .sw-mark-best { fill: var(--sw-best); color: var(--sw-best); } .sw-mark-disagree { fill: var(--sw-disagree); color: var(--sw-disagree); }
 .sw-mark-gaps { fill: var(--ink); color: var(--ink); } .sw-mark-missing { fill: var(--muted); color: var(--muted); }
 .sw-th-id, .sw-th-recording { color: var(--muted); }
+.sw-th-mc, .sw-th-mc_seed { color: var(--sw-mc); }
 .sw-mark-robust { fill: var(--sw-robust); color: var(--sw-robust); }
 
 /* ---------------------------------------------------------------- owner's spec 2026-11-02

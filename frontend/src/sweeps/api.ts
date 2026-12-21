@@ -48,7 +48,8 @@ export interface AcrossAnswer {
   columns?: string[]; combos?: (string | number)[][]; pairing?: "all" | "index";
 }
 
-export type Role = "param" | "hold" | "output" | "id" | "recording" | "ignore";
+/** mc_seed (MC): the Monte Carlo seed - the rows of a set in one scenario that differ only by it are its samples */
+export type Role = "param" | "hold" | "output" | "id" | "recording" | "ignore" | "mc_seed";
 export type Scale = "linear" | "log" | "category" | "ordinal";
 
 export interface SweepColumn {
@@ -79,7 +80,7 @@ export interface SweepOpened {
 
 import type { WireCol } from "./decode";
 import type { RunSelection, WireFilter } from "./selection";
-import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, Objective, SetOp, Tolerance } from "./model";
+import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** What the server is asked: the roles of the columns and the question. */
@@ -99,6 +100,9 @@ export interface WireQuestion {
   rowFilter?: string;
   /** SX3: the design choices (read by /api/sweep/options; the rest of the server ignores it) */
   options?: OptionNode;
+  /** MC: how a set's samples are judged - sent only with a column of role mc_seed (the server turns Monte Carlo on
+   *  for a question that has it) */
+  monteCarlo?: { statistic: McStatistic };
 }
 /** R48-A3: a column's histogram on the whole table - an output over every run, a parameter over every set */
 interface Dist { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
@@ -110,6 +114,7 @@ interface WireAnswer {
   runs?: { columns: WireCol[]; sampled: boolean; total: number; n: number; cap?: number; kept?: number; density?: Density };
   seconds: number;
   newHolds?: Record<string, (string | number)[]>;
+  monteCarlo?: McAnswer;
 }
 export interface SetDetail {
   params: Record<string, string | number | null>;

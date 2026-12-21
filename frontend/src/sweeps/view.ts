@@ -250,7 +250,7 @@ function presetColumns(s: Study, preset: ColumnPreset, available: string[]): str
 export function groupLabel(t: TFn, group: Col["group"] | Role): string {
   return group === "param" ? t("swRoleParam") : group === "hold" ? t("swRoleHold") : group === "output" ? t("swRoleOutput")
     : group === "derived" ? t("swNewColumns") : group === "id" ? t("swRoleId") : group === "recording" ? t("swRoleRecording")
-    : group === "ignore" ? t("swRoleIgnore") : t("swGroupAnswer");
+    : group === "ignore" ? t("swRoleIgnore") : group === "mc_seed" ? t("swRoleMcSeed") : t("swGroupAnswer");
 }
 
 /** The column picker's choices for the plot of the results: what can be an axis now, by group. */

@@ -15,6 +15,7 @@ function toStudyRole(r: AreaRole, opts: { shared?: boolean } = {}): StudyRole {
   if (r === "param") return opts.shared === false ? "local" : "shared";
   if (r === "hold") return "scenario";
   if (r === "output") return "output";
+  if (r === "mc_seed") return "mc_seed";        // MC: its samples judged together (an "ignore" would keep one of them)
   return "ignore";
 }
 
@@ -24,6 +25,7 @@ function toAreaRole(r: StudyRole, was?: AreaRole): AreaRole {
   if (r === "shared" || r === "local") return "param";
   if (r === "scenario") return "hold";
   if (r === "output") return "output";
+  if (r === "mc_seed") return "mc_seed";
   return was === "id" || was === "recording" ? was : "ignore";
 }
 
