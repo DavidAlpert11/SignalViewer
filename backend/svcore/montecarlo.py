@@ -364,6 +364,7 @@ def judge_rows(rows: List[Dict[str, Any]], samples: List[Dict[str, List[Samples]
         if lo is not None and hi is not None:
             lo, hi = sorted((sign * lo, sign * hi))
         rows[i]["mc"] = {"n": c["n"], "ci_low": lo, "ci_high": hi}
+    out["most"] = max([rows[i]["mc"]["n"] for i in lead] + [st.count])     # adaptive: the leaders may have more
     if len(lead) >= 2:
         a = [x for t in samples[lead[0]].values() for x in t]
         b = [x for t in samples[lead[1]].values() for x in t]
@@ -374,6 +375,12 @@ def judge_rows(rows: List[Dict[str, Any]], samples: List[Dict[str, List[Samples]
         out["compare"] = {"best": rows[lead[0]]["values"], "runner_up": rows[lead[1]]["values"], "n": c["n"],
                           "ci_low": lo, "ci_high": hi, "verdict": c["verdict"]}
     return out
+
+
+def samples_text(mc: Dict[str, Any]) -> str:
+    """'5 samples per set', and what the leaders got when adaptive gave them more."""
+    most = int(mc.get("most") or mc["count"])
+    return f"{mc['count']} samples per set" + (f" (the leaders up to {most})" if most > mc["count"] else "")
 
 
 def verdict_text(cmp: Optional[Dict[str, Any]], statistic: str) -> str:

@@ -568,3 +568,16 @@ def test_run_on_pc_as_the_panel_does(tmp_path, capsys):
     assert main(["study-set", path, "--run-on", "pc", "--workers", "0"]) == 0   # 0: back to the default
     assert "local_workers" not in json.load(open(path))["launcher"]
     capsys.readouterr()
+
+
+def test_the_rank_header_says_what_the_leaders_got(tmp_path, capsys):
+    from signalviewer.cli import main
+    s = S.load(_adaptive(tmp_path, up_to=8))
+    _fake_round(s)
+    path = S.load(s.path).path
+    assert main(["study-rank", path]) == 0
+    assert "(4 samples per set, per_run" in capsys.readouterr().out
+    _fake_round(S.load(path), manual={"samples": True})
+    assert main(["study-rank", path]) == 0
+    assert "(4 samples per set (the leaders up to 8), per_run" in capsys.readouterr().out
+    assert montecarlo.samples_text({"count": 5, "most": 5}) == "5 samples per set"
