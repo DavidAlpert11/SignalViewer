@@ -245,8 +245,6 @@ def test_the_example_runs_per_run_then_more_samples_then_on(tmp_path, monkeypatc
     assert "better than the runner-up with 95 % confidence" in montecarlo.verdict_text(cmp, "mean")
 
 
-@pytest.mark.xfail(strict=False, reason="WP-B: today's collection keeps one row per run (launcher._collect by_id) - the "
-                                        "inside mode's several rows per run (one per sample) come with WP-B's merge")
 def test_the_example_inside_one_run_per_set_a_row_per_sample(tmp_path, monkeypatch):
     path = _example(tmp_path, monkeypatch, "inside")
     out = loop.run_round(studies.load(path))
