@@ -554,18 +554,18 @@ signalviewer-cli study-wrap  pid_run.py params.json                      # any P
 `study-set` changes the study as the app does, keeping every other field: the space (`--space "Kd=1:1:15, 18"`,
 `--space wind=0,5,10`), round 1 (`--start-pick all|first|spread|where --start-n N`), the next round's engine
 (`--strategy pool|near|genetic|external|manual`, with `--pick` / `--n`, `--hand NAME=VALUES --hand-pick`,
-`--optimizer CMD`), how the runs start (`--run-on pc|wrapper|farm` - *pc* without `--workers` runs every core but one at once, *farm* writes `submit_returns: "done"` -, `--workers N`, `--command`, `--results-dir`,
+`--optimizer CMD`), how the runs start (`--run-on pc|wrapper|farm`, `--workers N`, `--command`, `--results-dir`,
 `--clean`, `--merge-by app|file|command`), the scenarios for each proposed point (`--scenarios all|sample|chosen`, `--scenario-values
 wind=5,10` - it implies chosen -, `--draws N` for a continuous scenario, `--scenario-range wind=0:15` declares one), the stop (`--stop-rounds`, `--stop-runs`, `--stop-converge [--stop-converge-pct]`,
 `--stop-target`, `--stop-hours`, `--no-stop`), the judge (`--judge`), the design choices (`--options auto|tree.json|none`,
 `--drop-branch` / `--keep-branch LABEL`, `--branch-rule PCT,ROUNDS`) and any field by its path (`--set
 next.genetic.population=40`; `null` takes it away). `study-show --json` reads all of it back, with each branch's
-best. `study-next --missing` makes a round of the runs the ranked sets miss (the scenarios they have not run). Monte Carlo (1.61):
+best. `--run-on pc` runs the command per run on this PC: `--workers N` at once (not given: the cores - 1; `0`: back to that default); any farm settings (`submit_returns`, `poll`, `cancel`) are removed. `--run-on farm` writes `submit_returns: "done"`. `study-next --missing` makes a round of the runs the ranked sets miss (the scenarios they have not run; with Monte Carlo, a set's missing seeds too). Monte Carlo (1.61):
 `--mc COUNT` (0: off), `--mc-seeds 1:20` (the same seeds for every set), `--mc-mode per_run|inside` (one run per seed,
 or your program runs the samples and writes a row per sample), `--mc-statistic mean|median|p90|worst` (how a set's
 samples in one scenario are judged, before `--judge` across the scenarios) and `--mc-adaptive TOP,UP_TO` (more seeds for
 the leading sets until the best is told from the runner-up); `study-rank` and `study-show` say the 95 % intervals and
-the verdict, and `study-next --samples` makes the round of more samples by hand. `study-merge` is the app's *Merge now*:
+the verdict (`study-set` and `study-show` warn when `--mc-adaptive`'s UP_TO is too low for one - 10 samples, 20 for p90 / worst - or the mode is inside), and `study-next --samples` makes the round of more samples by hand. `study-merge` is the app's *Merge now*:
 it merges what is there now, on a running or stopped round, and lists the runs without a result (the round's own merge
 still runs when it ends). `study-loop` stops by the study's stop rules (exit 3: nothing left to propose, 4: some runs failed, 5: timed out).
 
