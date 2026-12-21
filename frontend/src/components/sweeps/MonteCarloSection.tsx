@@ -10,7 +10,8 @@ import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { mcOf, readSeeds, seedsText, setMonteCarlo } from "../../sweeps/setup";
+import { mcOf, mcWarnings, readSeeds, seedsText, setMonteCarlo } from "../../sweeps/setup";
+import { usePool } from "../../sweeps/pool";
 import { goFlow } from "../../sweeps/goFlow";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { Field } from "./RunSettings";
@@ -62,7 +63,11 @@ function StudyMonteCarlo({ table }: { table?: Study }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useStudyPanel((x) => x.study)!;
+  const path = useStudyPanel((x) => x.path);
   const [bad, setBad] = useState(false);
+  // what the server says cannot work as meant (an up_to too small for a verdict, adaptive with the program's samples)
+  const { pool } = usePool(study, path || null);
+  const warns = mcWarnings(pool?.scenarios?.monte_carlo?.warnings);
   const mc = mcOf(study);
   const b = study.monte_carlo ?? {};
   const set = (o: Parameters<typeof setMonteCarlo>[1]) => editStudy((x) => setMonteCarlo(x, o));
@@ -73,6 +78,8 @@ function StudyMonteCarlo({ table }: { table?: Study }) {
       <label className="su-check"><input type="checkbox" className="mc-on" checked={!!mc} onChange={(e) => set({ on: e.target.checked })} /> {t("mcOn")}</label>
       {table && <Found study={table} />}
       {!mc ? <p className="hint">{t("mcOffHint")}</p> : <>
+        {warns.map((w, i) => <p key={i} className="sw-warn mc-warn" role="alert">{"text" in w ? w.text
+          : w.key === "mcWarnUpTo" ? t("mcWarnUpTo", { up: w.upTo, stat: t(`mcStat_${w.stat}` as never), need: w.need }) : t("mcWarnInside")}</p>)}
         {table && <p className="hint">{t("mcStudyRuns")}</p>}
         <label className="su-row">{t("mcCount")}
           <Field num value={String(mc.count)} label={t("mcCount")} className="mc-count"

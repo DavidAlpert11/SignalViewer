@@ -929,3 +929,16 @@ export function setMonteCarlo(s: Study, o: { on?: boolean; count?: number | null
   }
   return s;
 }
+
+/** MC: the server's warnings about the block (svcore/montecarlo.warnings - English text, no codes) in the page's words:
+ *  the two known ones recognised by the key they name (`adaptive.up_to …`, `adaptive needs mode per_run …`), their
+ *  numbers read from the text; any other shown as the server wrote it. */
+export type McWarning = { key: "mcWarnUpTo"; upTo: string; stat: string; need: string } | { key: "mcWarnInside" } | { text: string };
+export function mcWarnings(warnings: string[] | undefined): McWarning[] {
+  return (warnings ?? []).map((w): McWarning => {
+    const up = /^adaptive\.up_to is (\d+), .* by the (\w+) needs at least (\d+) samples/.exec(w);
+    if (up) return { key: "mcWarnUpTo", upTo: up[1], stat: up[2], need: up[3] };
+    if (/^adaptive needs mode per_run/.test(w)) return { key: "mcWarnInside" };
+    return { text: w };
+  });
+}
