@@ -838,6 +838,19 @@ def test_folder_kind_tells_runs_from_recordings(tmp_path):
     assert sweep.folder_kind(str(recs))["kind"] == "recordings"
     (runs / "flight.ulg").write_bytes(b"\0")
     assert sweep.folder_kind(str(runs))["kind"] == "ask"
+    # WP-D3: whole sweep tables (many rows, a row per run, no time) are runs - not recordings to sum up
+    tables = tmp_path / "tables"
+    tables.mkdir()
+    for i in range(2):
+        (tables / f"drone_{i}.csv").write_bytes(("Kp,wind,overshoot\n" + "".join(f"{k // 6},{k % 6},{k * 0.5}\n" for k in range(120))).encode())
+    (tables / "numbered.csv").write_bytes(("run_id,Kp,overshoot\n" + "".join(f"{k + 1},{k},{k * 0.5}\n" for k in range(120))).encode())
+    assert sweep.folder_kind(str(tables)) == {"kind": "runs", "tables": 3, "recordings": 0}
+    (tables / "flight.csv").write_bytes(("Time,alt\n" + "".join(f"{k * 0.1},{k}\n" for k in range(200))).encode())
+    assert sweep.folder_kind(str(tables))["kind"] == "ask"                 # a time series beside them: asked
+    examples = os.path.join(os.path.dirname(__file__), "..", "..", "examples")
+    for name in ("sweeps", "drones"):                                     # the shipped sweeps' folders
+        assert sweep.folder_kind(os.path.join(examples, name))["kind"] == "runs", name
+    assert sweep.folder_kind(os.path.join(examples, "engine_dyno"))["kind"] == "recordings"        # Time first: recordings
     empty = tmp_path / "empty"
     empty.mkdir()
     assert sweep.folder_kind(str(empty))["kind"] == "none"

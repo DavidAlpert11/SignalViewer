@@ -1,0 +1,77 @@
+"""WP-D3: every Sweeps example that is a sweep shows its five steps with *Columns* and *Next runs* - never the
+*Measures* of a table of recordings (FR5, `study.recordings`, set only when a folder of recordings or the Runs matrix
+is summed up). The one cause found: a folder of a sweep's whole tables (examples/sweeps, examples/drones - many rows,
+no time) was told apart as a folder of recordings (svcore/sweep/io.py folder_kind) and summed up, a row per file.
+The folder of flights stays a table of recordings (Measures, no Next runs)."""
+import os
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from test_features import env, goto_folder, open_example, pg  # noqa: E402,F401
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
+def _to_sweeps(pg):
+    pg.locator(".areas .area-btn", has_text="Sweeps").click()
+    pg.wait_for_selector(".sw-welcome, .sw-study-wrap")
+
+
+def _a_sweep(pg):
+    """The five steps, the second *Columns*, the fifth *Next runs*."""
+    pg.wait_for_function("document.querySelectorAll('.sw-steps .sw-step-btn').length === 5", timeout=90000)
+    assert pg.locator(".sw-step-btn[data-flow='columns'] b").inner_text() == "Columns"
+    assert pg.locator(".sw-step-btn[data-flow='next'] b").inner_text() == "Next runs"
+    assert "Measures" not in pg.locator(".sw-steps").inner_text()
+
+
+def _welcome_example(pg, column, label):
+    _to_sweeps(pg)
+    pg.wait_for_selector(".sw-welcome")
+    pg.locator(f".sw-way[data-start={column}] .sw-examples").click()
+    pg.locator(".menu.ctx button", has_text=label).click()
+
+
+@pytest.mark.parametrize("label", ["Try an example", "two sweeps, merged", "three drones"])
+def test_the_have_results_examples_are_sweeps(pg, label):
+    """Sweeps' welcome ▸ I have results ▸ Examples ▾: the tuning table, the two sweeps merged, the three drones' study."""
+    _welcome_example(pg, "have", label)
+    _a_sweep(pg)
+
+
+@pytest.mark.parametrize("label", ["Watch it converge", "An envelope run round after round"])
+def test_the_run_from_the_app_examples_are_sweeps(pg, label):
+    """Run from the app ▸ the smart-sweep demo, and the envelope run round after round (a study file each)."""
+    _to_sweeps(pg)
+    pg.wait_for_selector(".sw-welcome")
+    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
+    pg.locator(".sw-cases .sw-case-more", has_text=label).click()
+    _a_sweep(pg)
+
+
+@pytest.mark.parametrize("example", ["sweepTable", "sweepAssumptions"])
+def test_the_gallerys_sweeps_are_sweeps(pg, example):
+    """The welcome screen's / Help ▸ Examples' sweeps (their .svsweep: the table and its question)."""
+    open_example(pg, example)
+    _a_sweep(pg)
+
+
+@pytest.mark.parametrize("folder", ["drones", "sweeps"])
+def test_a_folder_of_sweep_tables_opens_as_runs(pg, folder):
+    """*Open a file or a folder…* on a folder holding a sweep's whole tables: one table of runs, not recordings."""
+    _to_sweeps(pg)
+    pg.wait_for_selector(".sw-welcome")
+    pg.locator(".sw-welcome .sw-open-any").click()
+    goto_folder(pg, os.path.join(ROOT, "examples", folder))
+    pg.locator(".dialog-foot .fs-this-folder").click()
+    pg.wait_for_function(f"window.__svSweeps.doc() && window.__svSweeps.doc().path.endsWith({folder!r})", timeout=60000)
+    _a_sweep(pg)
+
+
+def test_the_folder_of_flights_stays_a_table_of_recordings(pg):
+    """The contrast: ten flights summed up, a row each - Measures, and no Next runs (FR5)."""
+    _welcome_example(pg, "have", "ten flights")
+    pg.wait_for_function("document.querySelectorAll('.sw-steps .sw-step-btn').length === 4", timeout=120000)
+    assert pg.locator(".sw-step-btn[data-flow='columns'] b").inner_text() == "Measures"
+    assert pg.locator(".sw-step-btn[data-flow='next']").count() == 0
