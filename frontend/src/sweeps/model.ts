@@ -105,7 +105,7 @@ export interface Question {
   options?: OptionNode;
   /** MC (C7): with a Monte Carlo seed column, how a set's samples in one scenario are judged (missing: the mean) - set
    *  in the Goal step; a table of a study follows the study's `monte_carlo.statistic` */
-  monteCarlo?: { statistic: McStatistic };
+  monteCarlo?: { statistic: McStatistic; chance?: number };
 }
 
 /** TR1: what *Across a column* studies and what its report shows (svcore/sweep/transfer.py, app/sweep_transfer.py). */

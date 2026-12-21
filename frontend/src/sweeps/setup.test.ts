@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
+import { mcQuestion, mcWriteBack } from "./setup";
 import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
 import { atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
@@ -494,3 +495,28 @@ describe("MC (C7): the study's Monte Carlo block", () => {
     expect(planColumns(s).find((c) => c.name === "iteration")?.role).toBe("output");
   });
 });
+
+describe("MC: the study's judging of the samples reaches Results (statistic and chance)", () => {
+  it("the table's question follows the study: the chance only when the study names one", () => {
+    let s = setMonteCarlo(fromNothing(), { on: true, statistic: "p90" });
+    expect(mcQuestion(s)).toEqual({ statistic: "p90" });
+    s = setMonteCarlo(s, { chance: 0.95 });
+    expect(s.monte_carlo?.chance).toBe(0.95);
+    expect(mcQuestion(s)).toEqual({ statistic: "p90", chance: 0.95 });
+    expect(mcOf(setMonteCarlo(structuredClone(s), { chance: 1.5 }))?.chance).toBe(0.95);   // out of (0, 1]: not written
+    expect(setMonteCarlo(structuredClone(s), { chance: null }).monte_carlo?.chance).toBeUndefined();
+    expect(mcQuestion(fromNothing())).toBeNull();
+  });
+
+  it("what the table changed is written back to the study, and only that", () => {
+    const s = setMonteCarlo(fromNothing(), { on: true, statistic: "p90", chance: 0.95 });
+    expect(mcWriteBack(s, { statistic: "p90", chance: 0.95 }, { statistic: "p90", chance: 0.95 })).toBeNull();
+    expect(mcWriteBack(s, { statistic: "p90", chance: 0.95 }, { statistic: "worst", chance: 0.95 })).toEqual({ statistic: "worst" });
+    expect(mcWriteBack(s, { statistic: "p90", chance: 0.95 }, { statistic: "p90", chance: 0.8 })).toEqual({ chance: 0.8 });
+    expect(mcWriteBack(s, { statistic: "p90", chance: 0.95 }, { statistic: "p90" })).toEqual({ chance: null });
+    expect(mcWriteBack(fromNothing(), undefined, { statistic: "worst" })).toBeNull();          // no Monte Carlo: nothing
+    const back = setMonteCarlo(structuredClone(s), mcWriteBack(s, { statistic: "p90", chance: 0.95 }, { statistic: "mean", chance: 0.5 })!);
+    expect(mcQuestion(back)).toEqual({ statistic: "mean", chance: 0.5 });
+  });
+});
+
