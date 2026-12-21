@@ -16,6 +16,9 @@ A question (JSON from the page):
                  #front, the balanced choice #knee) and a weighted score; the sets that hold are
                  ranked by the score
     rankBy       "pareto" - ranked by the Pareto level, then the (weighted) distance to the ideal
+    monteCarlo   {statistic: mean | median | p90 | worst, chance?} - MC: a set's samples in one combination (the
+                 rows that differ only by a column of role mc_seed) judged first - the goal by the statistic, a condition
+                 by the share of samples that meet it (svcore/montecarlo.py); on with a mc_seed column (mean by default)
     robust       {param: {mode: "pct" | "abs" | "steps", value}} - optional (S06): the sets within
                  the tolerance must hold too; only sets that hold robustly are ranked
     exclude      [table row]                  - runs left out (e.g. suspicious ones)
@@ -68,6 +71,19 @@ class Prepared:
     aggs: Dict[Tuple[str, str], np.ndarray] = field(default_factory=dict, repr=False)
     by_set: Optional[Tuple[np.ndarray, np.ndarray]] = field(default=None, repr=False)
     grid: Any = field(default=None, repr=False)
+    mc: Optional["MonteCarlo"] = None   # MC: the samples' cells (a set in one combination); None: every row a run
+
+
+@dataclass
+class MonteCarlo:
+    """MC: the rows of one set in one combination are the samples of one judged cell (svcore/montecarlo.py)."""
+    cell: np.ndarray                    # per kept row: its cell
+    n_cells: int
+    cell_set: np.ndarray                # per cell: its set
+    cell_combo: np.ndarray              # per cell: its combination
+    first: np.ndarray                   # per cell: a row of it
+    statistic: str = "mean"
+    chance: float = 0.5
 
 
 def _ids(df: pd.DataFrame, cols: List[str]) -> np.ndarray:
@@ -135,6 +151,9 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     covered = _distinct_per_set(set_id, combo_id, n_sets, n_combos)
     p = Prepared(df, params, holds, outputs, set_id, n_sets, first_row, combo_id, n_combos, covered, row_id=row_id,
                  new_holds=hold_values)
+    mcq = q.get("monteCarlo")
+    if any(r == "mc_seed" for c, r in roles.items() if c in table.columns) or isinstance(mcq, dict):
+        p.mc = _mc_cells(p, mcq if isinstance(mcq, dict) else {})
     for d in derived:
         if d.get("kind") == "set":
             name, op, col = (d.get("name") or "").strip(), d.get("op"), d.get("column")
@@ -146,6 +165,35 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
                 raise QuestionError(f"Unknown operation: {op}")
             p.set_cols[name] = set_aggregate(df[col], set_id, n_sets, op, hold_mask(df, d.get("where")))
     return p
+
+
+def _mc_cells(p: Prepared, mcq: Dict) -> MonteCarlo:
+    from svcore import montecarlo
+    st = montecarlo.from_block({"statistic": mcq.get("statistic"), "chance": mcq.get("chance")}) or montecarlo.Settings()
+    key = p.set_id * max(p.n_combos, 1) + p.combo_id
+    _, first, cell = np.unique(key, return_index=True, return_inverse=True)
+    cell = cell.astype(np.int64).ravel()
+    return MonteCarlo(cell, len(first), p.set_id[first], p.combo_id[first], first, st.statistic, st.chance)
+
+
+def judged(p: Prepared, col: str, maximize: bool, judge: Any = None) -> np.ndarray:
+    """A goal's value per set: judge (SX5) across the combinations; with Monte Carlo, of each combination's
+    statistic over its samples (the pessimistic side: p90 of a goal to maximise is the 10th percentile)."""
+    op = judge_op(maximize, judge)
+    if p.mc is None or col in p.set_cols:
+        return _agg(p, col, op)
+    k = (col, f"mc:{op}:{int(maximize)}")
+    v = p.aggs.get(k)
+    if v is None:
+        from svcore import montecarlo
+        sgn = -1.0 if maximize else 1.0
+        raw = pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)
+        red = montecarlo.reduce_groups(p.mc.cell, sgn * raw, np.ones(len(raw), bool), p.mc.statistic, p.mc.chance,
+                                       p.mc.n_cells)
+        v = set_aggregate(pd.Series(sgn * red["value"]), p.mc.cell_set, p.n_sets, op)
+        v.setflags(write=False)
+        p.aggs[k] = v
+    return v
 
 
 def question_of_study(doc: Dict) -> Dict:
@@ -369,15 +417,28 @@ def _condition(p: Prepared, c: Dict) -> Dict:
     scope = hold_mask(p.df, c.get("where")) if mode == "only" else None
     with np.errstate(invalid="ignore"):
         row_ok = _OPS[op](vals, limit) & np.isfinite(vals)             # an empty output fails
-    sid, ok_rows, v = (p.set_id, row_ok, vals) if scope is None else (p.set_id[scope], row_ok[scope], vals[scope])
+    set_of, combo_of = p.set_id, p.combo_id
+    if p.mc is not None:
+        # MC: a chance constraint - a combination of a set holds when at least `chance` of its samples do; its value
+        # is the one that share of the samples reach (so the limit holds on it exactly then)
+        from svcore import montecarlo
+        mc = p.mc
+        with np.errstate(invalid="ignore", divide="ignore"):
+            share = np.bincount(mc.cell, weights=row_ok.astype(float), minlength=mc.n_cells) / \
+                np.bincount(mc.cell, minlength=mc.n_cells)
+        vals = montecarlo.chance_value(mc.cell, vals, mc.n_cells, mc.chance, lower_worse)
+        row_ok = share >= mc.chance - 1e-12
+        scope = scope[mc.first] if scope is not None else None
+        set_of, combo_of = mc.cell_set, mc.cell_combo
+    sid, ok_rows, v = (set_of, row_ok, vals) if scope is None else (set_of[scope], row_ok[scope], vals[scope])
     passed = np.bincount(sid, weights=ok_rows.astype(float), minlength=p.n_sets)
     rows = np.bincount(sid, minlength=p.n_sets).astype(float)
     if scope is None:
         expected, covered = p.n_combos, p.covered
     else:
-        cid = p.combo_id[scope]
+        cid = combo_of[scope]
         expected = int(len(np.unique(cid)))
-        covered = _distinct_per_set(p.set_id, p.combo_id, p.n_sets, p.n_combos, scope)
+        covered = _distinct_per_set(set_of, combo_of, p.n_sets, p.n_combos, scope)
     reach: Optional[np.ndarray] = None
     if mode in ("atLeast", "share"):
         # SX5 "share": at least pct % of the combinations a set must run (rounded up: 90 % of 3 is 3)
@@ -391,7 +452,7 @@ def _condition(p: Prepared, c: Dict) -> Dict:
         # R48-A3: the sets this limit alone could let through at some value - every run there, each with a result
         finite = np.bincount(sid, weights=np.isfinite(v).astype(float), minlength=p.n_sets)
         reach = (covered == expected) & (finite == rows) & (rows > 0)
-    if scope is None:                                      # the worst case does not depend on the limit: kept
+    if scope is None and p.mc is None:                     # the worst case does not depend on the limit: kept
         worst = np.array(_agg(p, str(col), "min" if lower_worse else "max"))
     else:
         s = pd.Series(v).groupby(sid)
@@ -482,7 +543,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
         if gcol not in p.df.columns and gcol not in p.set_cols:
             raise QuestionError(f"No column named {gcol!r}")
         judge = goal.get("judge") if goal.get("judge") in JUDGES else "worst"
-        g = _agg(p, gcol, judge_op(maximize, judge))
+        g = judged(p, gcol, maximize, judge)
         add("#goal", g, "goal", column=gcol, direction="max" if maximize else "min", judge=judge)
         idx = np.where(holds & np.isfinite(g))[0]
         order = idx[np.argsort(-g[idx] if maximize else g[idx], kind="stable")]
@@ -521,7 +582,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
         for i, o in enumerate(objs[1:], 1):
             if o.get("column") in p.df.columns or o.get("column") in p.set_cols:
                 mx = o.get("direction", "max") != "min"
-                add(f"#obj{i}", _agg(p, o["column"], judge_op(mx, o.get("judge"))), "goal", column=o["column"],
+                add(f"#obj{i}", judged(p, o["column"], mx, o.get("judge")), "goal", column=o["column"],
                     direction="max" if mx else "min", judge=o.get("judge") if o.get("judge") in JUDGES else "worst")
     if score is not None and len(objs) >= 2:
         # several things to optimize: the sets that hold are ranked by the weighted score (1 = best

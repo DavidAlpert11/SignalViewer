@@ -83,13 +83,16 @@ def start_sets(s: studies.Study) -> Any:
     return names, grid, ({"strategy": "pool", "pick": dict(pick)} if pick else {})
 
 
-def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reason: str, extra: Dict[str, Any]) -> Dict[str, Any]:
+def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reason: str, extra: Dict[str, Any],
+                    st: Any = None) -> Dict[str, Any]:
     """A round of the given sets of the parameters: each set in each table, in the table's scenarios as the study's
-    `next.scenarios` says (svcore/scenarios.py - every scenario unless chosen or sampled), written into the study's
-    history (the record says how the round was chosen and how the scenarios were met)."""
+    `next.scenarios` says (svcore/scenarios.py - every scenario unless chosen or sampled; with Monte Carlo per run,
+    each once per seed), written into the study's history (the record says how the round was chosen and how the
+    scenarios were met). st: the scenario settings to use (an adaptive round's own seeds), else the study's."""
     from svcore import scenarios
     rows = [list(x) for x in (sets.to_numpy() if hasattr(sets, "to_numpy") else sets)]
-    st = scenarios.settings(s)
+    st = st if st is not None else scenarios.settings(s)
+    seed_col = st.mc.column if st.mc is not None else None        # a seed stays a whole number
     plans = scenarios.plan(s)
     runs = []
     for t in s.tables:
@@ -98,12 +101,15 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
         for g, combos in zip(rows, per):
             for c in combos:
                 vals = {own.get(n, n): (float(v) if isinstance(v, (int, float, np.number)) else v) for n, v in zip(names, g)}
-                vals.update({own.get(kk, kk): (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for kk, v in c.items()})
+                vals.update({own.get(kk, kk): (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and kk != seed_col
+                                               else v) for kk, v in c.items()})
                 runs.append(studies.Proposal(run_id=next_sets.run_id(s.name, k, t.id, vals), table=t.id, values=vals,
                                              reason=reason, state="pending"))
     extra = dict(extra)
     if st.mode != "all" or any(p.continuous for p in plans.values()):
         extra["scenarios"] = {"mode": st.mode, "per_point": scenarios.per_point(s, plans)}
+    if st.mc is not None:
+        extra.setdefault("monte_carlo", {"mode": st.mc.mode, "seeds": len(st.mc.seeds)})
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
                                    folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
     studies.save(s)
