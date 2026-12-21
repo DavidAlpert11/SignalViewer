@@ -124,13 +124,20 @@ def _space(d: Dict[str, Any], name: str, text: str) -> str:
 
 def _run(d: Dict[str, Any], where: Optional[str], workers: Optional[int], command: Optional[str]) -> None:
     """How the runs start (setup.ts setRun): pc - a pool here runs the command per run; wrapper - the command is a sweep
-    wrapper here that gets the whole round; farm - the farm's launcher gets the round."""
+    wrapper here that gets the whole round; farm - the farm's launcher gets the round. Not said (only a new command):
+    as the study runs now - a study per run with no pool of its own and no farm key is a pool here (A4), not a farm."""
+    from svcore.launcher import FARM_KEYS
     lch = d.setdefault("launcher", {})
     if command is not None:
         lch["submit"] = _split(command)
     if where is None:
-        where = "pc" if lch.get("local_workers") else "wrapper" if lch.get("run_as") == "wrapper" else "farm"
-    if where == "pc":
+        where = "pc" if lch.get("local_workers") or workers else "wrapper" if lch.get("run_as") == "wrapper" else \
+            "farm" if any(lch.get(k) for k in FARM_KEYS) else None
+    if where in ("pc", "wrapper") and lch.get("submit_returns") == "done":
+        lch.pop("submit_returns")                  # written only to say "a farm" (below): no longer one
+    if where is None:                              # the default pool (A4) kept; only the command's mode follows it
+        lch["submit_mode"] = "round" if any("{{params_files}}" in a for a in lch.get("submit") or []) else "run"
+    elif where == "pc":
         if command is None and lch.get("run_as") == "wrapper":
             lch["submit"] = []
         lch["local_workers"] = int(workers or lch.get("local_workers") or 2)
@@ -146,6 +153,10 @@ def _run(d: Dict[str, Any], where: Optional[str], workers: Optional[int], comman
         lch["local_workers"] = None
         lch.pop("run_as", None)
         lch["submit_mode"] = "round" if any("{{params_files}}" in a for a in lch.get("submit") or []) else "run"
+        if not any(lch.get(k) for k in FARM_KEYS):
+            # a farm said in the file: without a farm key a study run per run would be a pool on this PC (A4) - "done"
+            # is today's farm (the round ends when the submit commands return, sent one after another)
+            lch["submit_returns"] = "done"
 
 
 def _scenarios(d: Dict[str, Any], nx: Dict[str, Any], a: argparse.Namespace) -> List[str]:
@@ -424,6 +435,7 @@ def show(path: str) -> Dict[str, Any]:
     """The study as an agent reads it: the space, round 1, the next round, the run, the stop, the judge, the option tree
     and its branches (each one's best), the rounds done, the loop's points and the best set."""
     from svcore import branches, loop, run_pool
+    from svcore import launcher as L
     from svcore import study as studies
     from svcore.sweep.options import path_label
     s = studies.load(path)
@@ -446,8 +458,8 @@ def show(path: str) -> Dict[str, Any]:
                  "genetic": s.next.extra.get("genetic"), "batch": s.next.batch,
                  "scenarios": _scenario_show(s)},
         "stop": ns["stop"] or {"converged": "the best unchanged for two rounds (no next.stop)"},
-        "run": {"on": "pc" if lch.local_workers else "wrapper" if lch.run_as == "wrapper" else "farm",
-                "workers": lch.local_workers, "command": list(lch.submit), "mode": lch.submit_mode,
+        "run": {"on": "pc" if L.workers(s) else "wrapper" if lch.run_as == "wrapper" else "farm",
+                "workers": L.workers(s), "workers_default": L.default_workers(s) is not None, "command": list(lch.submit), "mode": lch.submit_mode,
                 "results": {k: v for k, v in lch.results.extra.items() if k in ("dir", "pattern", "clean")} or {"glob": lch.results.glob},
                 "merge": lch.extra.get("merge") or {"by": "app"}},
         "judge": {t.id: t.aggregate for t in s.tables},
