@@ -230,6 +230,7 @@ def _monte_carlo(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
     from svcore import montecarlo
     st = montecarlo.from_block(mc)
     if st is not None:
+        said += [f"warning: {w}" for w in montecarlo.warnings(st)]
         said.append(f"Monte Carlo: {st.count} samples per set ({st.mode}, seeds {st.seeds[0]}..{st.seeds[-1]}), each set judged "
                     f"by the {st.statistic} of its samples in a scenario" + (f"; more samples for the best {st.adaptive.top} "
                                                                            f"up to {st.adaptive.up_to}" if st.adaptive else ""))
@@ -507,6 +508,8 @@ def cmd_show(a: argparse.Namespace) -> int:
         print(f"  Monte Carlo: {m['count']} samples per set ({m['mode']}), judged by the {m['statistic']} of a set's samples "
               f"in each scenario" + (f"; more samples for the best {m['adaptive']['top']} up to {m['adaptive']['up_to']}"
                                      if m.get("adaptive") else ""))
+        for w in m.get("warnings") or []:
+            print(f"  warning: {w}")
     b = d["best"]
     if b and b["values"]:
         print(f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {b['held']} of {b['of']} hold)")

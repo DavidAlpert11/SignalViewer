@@ -510,3 +510,39 @@ def test_a_set_with_samples_missing_does_not_rank_as_complete(tmp_path):
     r = sweeps_common.rank(S.load(s.path))
     part = next(x for x in r["rows"] if x["values"] == {"a": 2, "b": 0})
     assert part["feasible"] and part["tables"][0]["samples"] == 3 and r["rows"][0] is part
+
+
+def test_a_late_leader_first_gets_the_seeds_the_others_ran(tmp_path):
+    """(0, 0) and (4, 0) have seeds 1..8; (0, 3) joins the leaders with 1..4: it first gets 5..8, then all three the
+    same new seeds 9..12 - the seeds they share keep growing."""
+    s = S.load(_adaptive(tmp_path, top=3))
+    _fake_round(s)
+    _fake_round(S.load(s.path), manual={"samples": [{"a": 0, "b": 0}, {"a": 4, "b": 0}]})
+    s = S.load(s.path)
+    loop.propose(s, manual={"samples": [{"a": 0, "b": 0}, {"a": 4, "b": 0}, {"a": 0, "b": 3}]})
+    rnd = S.load(s.path).history[-1]
+    got = {}
+    for p in rnd.proposals:
+        got.setdefault((p.values["a"], p.values["b"]), set()).add(p.values["seed"])
+    assert got == {(0.0, 0.0): {9, 10, 11, 12}, (4.0, 0.0): {9, 10, 11, 12}, (0.0, 3.0): set(range(5, 13))}
+    assert rnd.extra["seeds"] == [9, 10, 11, 12] and rnd.extra["filled"] == 4
+    asked = loop.seeds_asked(S.load(s.path))
+    assert len({frozenset(v) for v in asked.values() if len(v) > 4}) == 1        # the three leaders: the same seeds
+
+
+def test_up_to_below_what_the_verdict_needs_is_said():
+    st = montecarlo.from_block({"count": 4, "statistic": "p90", "adaptive": {"up_to": 12}})
+    w = montecarlo.describe(st)["warnings"]
+    assert len(w) == 1 and "never be told apart" in w[0] and "20" in w[0]
+    assert st.adaptive.up_to == 12                                        # said, not changed
+    assert montecarlo.describe(montecarlo.from_block({"count": 4, "adaptive": {"up_to": 10}}))["warnings"] == []
+    assert montecarlo.warnings(montecarlo.from_block({"count": 4, "mode": "inside", "adaptive": True}))
+
+
+def test_the_cli_says_the_warning(tmp_path, capsys):
+    from signalviewer.cli import main
+    path = _study(tmp_path, _rows([(2, 0)], [1]))
+    assert main(["study-set", path, "--mc", "4", "--mc-adaptive", "2,6"]) == 0
+    assert "warning: adaptive.up_to is 6" in capsys.readouterr().out
+    assert main(["study-show", path]) == 0
+    assert "warning: adaptive.up_to is 6" in capsys.readouterr().out

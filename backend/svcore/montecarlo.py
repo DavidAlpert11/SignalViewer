@@ -139,12 +139,26 @@ def settings(s: Any) -> Optional[Settings]:
     return from_block(getattr(s, "extra", {}).get("monte_carlo"))
 
 
+def warnings(st: Optional[Settings]) -> List[str]:
+    """What in the block cannot work as meant - said, never corrected silently (the panel and `study show` say it)."""
+    out: List[str] = []
+    if st is None:
+        return out
+    need = MIN_SAMPLES.get(st.statistic, 10)
+    if st.adaptive is not None and st.adaptive.up_to < need:
+        out.append(f"adaptive.up_to is {st.adaptive.up_to}, but telling the best from the runner-up by the {st.statistic} "
+                   f"needs at least {need} samples in common: they can never be told apart - raise up_to to {need} or more.")
+    if st.adaptive is not None and not st.per_run:
+        out.append("adaptive needs mode per_run (more seeds of a set); with mode inside raise count instead.")
+    return out
+
+
 def describe(st: Optional[Settings]) -> Optional[Dict[str, Any]]:
-    """The block as the panel shows it (every value resolved), None when off."""
+    """The block as the panel shows it (every value resolved, `warnings` - what cannot work as meant), None when off."""
     if st is None:
         return None
     return {"count": st.count, "seeds": st.seeds, "mode": st.mode, "statistic": st.statistic, "chance": st.chance,
-            "column": st.column, "runs_per_combo": st.count if st.per_run else 1,
+            "column": st.column, "warnings": warnings(st), "runs_per_combo": st.count if st.per_run else 1,
             "adaptive": None if st.adaptive is None else {"top": st.adaptive.top, "up_to": st.adaptive.up_to,
                                                            "step": st.adaptive.step}}
 
