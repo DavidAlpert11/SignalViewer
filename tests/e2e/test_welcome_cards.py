@@ -685,7 +685,7 @@ def test_the_sweeps_filter_offers_the_guided_cases(pg):
     assert pg.locator(".ex-cases").count() == 0                       # only with the Sweeps filter
     pg.click(".ex-filter[data-area='sweeps']")
     pg.wait_for_selector(".ex-case[data-case='one_at_a_time']")
-    assert pg.locator(".ex-case").count() == 14 and pg.locator(".ex-cases-row").count() == 4
+    assert pg.locator(".ex-case").count() == 15 and pg.locator(".ex-cases-row").count() == 4
     pg.click(".ex-case[data-case='one_at_a_time']")
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
     pg.wait_for_selector(".sw-case[data-case='one_at_a_time']", timeout=60000)

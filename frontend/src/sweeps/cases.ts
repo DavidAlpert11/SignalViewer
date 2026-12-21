@@ -15,6 +15,7 @@ export const CASES = [
   { id: "parallel", group: "start" },
   { id: "wrapper", group: "start" },
   { id: "envelope_json", group: "start" },
+  { id: "own_format", group: "start" },
   { id: "merge_program", group: "results" },
   { id: "clean_ask", group: "results" },
   { id: "failing", group: "results" },

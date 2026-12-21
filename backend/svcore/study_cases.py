@@ -17,7 +17,8 @@ import shutil
 from typing import Any, Dict, List
 
 # the files of examples/run_envelope a case copies beside its study (the model, the wrapper, the merge, optimizers)
-SCRIPTS = ["pid_run.py", "controller_run.py", "sweep_wrapper.py", "merge_example.py", "my_optimizer.py", "optuna_optimizer.py"]
+SCRIPTS = ["pid_run.py", "controller_run.py", "sweep_wrapper.py", "merge_example.py", "my_optimizer.py", "optuna_optimizer.py",
+           "own_program.py"]
 
 # a small round (8 sets x the 3 winds = 24 runs, under a second each) and a stop the example reaches by itself
 _SMALL = {
@@ -74,6 +75,10 @@ CASES: Dict[str, Dict[str, Any]] = {
         "launcher.results": {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "always"}}},
     "envelope_json": {"base": "pid_wrapper.svstudy.json", "program": "sweep_wrapper.py", "set": {
         **_SMALL, "name": "Try it: the round as one envelope.json", "launcher.results.clean": "always"}},
+    # A6: a program with its own command line (-o -mc -seed -per -perdata name value ...): no parameters file; a seed
+    # column (Monte Carlo) would go by -seed, so pairs_exclude already leaves it out of {{param_pairs}}
+    "own_format": {"base": "own_format.svstudy.json", "program": "own_program.py", "set": {
+        "launcher.local_workers": 3}},
     # how the results come back
     "merge_program": {"base": "pid.svstudy.json", "program": "merge_example.py", "set": {
         **_SMALL, "name": "Try it: merged by a program of yours", "launcher.local_workers": 3,
@@ -109,7 +114,7 @@ CASES: Dict[str, Dict[str, Any]] = {
     "options_table": {"base": "pid.svstudy.json", "program": "controller_run.py", "kind": "table", "set": {}},
 }
 
-GROUPS = {"start": ["one_at_a_time", "parallel", "wrapper", "envelope_json"],
+GROUPS = {"start": ["one_at_a_time", "parallel", "wrapper", "envelope_json", "own_format"],
           "results": ["merge_program", "clean_ask", "failing"],
           "next": ["next_pool", "next_near", "next_genetic", "next_optimizer", "next_manual"],
           "options": ["options", "options_table"]}
