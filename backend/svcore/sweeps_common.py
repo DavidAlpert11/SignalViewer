@@ -361,6 +361,12 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     runs_of = (full if full is not None else frame).groupby("__s")["__row"].agg(lambda x: sorted(int(v) for v in x))
     firsts = frame.drop_duplicates("__s").set_index("__s")
     gfirst = frame.drop_duplicates("__g").set_index("__g")
+    if full is not None:                        # MC: each group's samples, found once (not per set)
+        mc_rows = {int(k): v for k, v in full.groupby("__g", sort=False).indices.items()}
+        mc_fewest = np.full(n_g, 0)
+        fw = frame.groupby("__g")["__n"].min()
+        mc_fewest[fw.index.to_numpy(dtype=int)] = fw.to_numpy(dtype=int)
+        mc_cid, mc_seed, mc_j = full["__cid"].to_numpy(), full["__seed"].to_numpy(), full["__jraw"].to_numpy(dtype=float)
     by_s: Dict[tuple, Dict[str, Any]] = {}
     combo_rows = [{c: _py(v) for c, v in zip(E, r)} for r in combos[E].itertuples(index=False, name=None)] if E else [None]
     for sid, bg in best_g.items():
@@ -371,10 +377,9 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
         cover = {"covered": int(n[bg]), "combos": int(n_combo),
                  "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg])[:MISSING_LISTED]] if E and n[bg] < n_combo else []}
         if full is not None:                    # MC: the fewest samples in a scenario of it, and its samples kept
-            cell = frame["__g"].to_numpy() == bg
-            mine = full[(full["__g"].to_numpy() == bg)] if "__g" in full.columns else full.iloc[:0]
-            cover["samples"] = int(frame.loc[cell, "__n"].min()) if cell.any() else 0
-            cover["_samples"] = (mine["__cid"].to_numpy(), mine["__seed"].to_numpy(), mine["__jraw"].to_numpy(dtype=float))
+            mine = mc_rows.get(bg, np.zeros(0, np.int64))
+            cover["samples"] = int(mc_fewest[bg])
+            cover["_samples"] = (mc_cid[mine], mc_seed[mine], mc_j[mine])
         if feasible[bg]:
             lrow = gfirst.loc[bg] if L else None
             by_s[skey] = {"status": "pass", "score": float(sign * score[bg]),

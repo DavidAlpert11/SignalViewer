@@ -164,13 +164,14 @@ def factor(st: Optional[Settings]) -> int:
 
 
 def placeholders(st: Optional[Settings], proposal: Any) -> Dict[str, Any]:
-    """One run's Monte Carlo placeholders for the launcher: per_run {{seed}} {{mc_index}} (1-based, the seed's place in
+    """One run's Monte Carlo placeholders for the launcher (proposal: a Proposal, its values, or None for what every
+    run of the round shares): per_run {{seed}} {{mc_index}} (1-based, the seed's place in
     the study's seeds) {{mc_count}}; inside {{seed}} (the base seed - the same for every set) {{mc_count}}; off: {}."""
     if st is None:
         return {}
     if not st.per_run:
         return {"seed": st.seeds[0], "mc_count": st.count}
-    vals = getattr(proposal, "values", proposal) or {}
+    vals = proposal if isinstance(proposal, dict) else (getattr(proposal, "values", None) or {})
     seed = vals.get(st.column)
     if seed is None:
         return {"mc_count": st.count}
@@ -179,30 +180,30 @@ def placeholders(st: Optional[Settings], proposal: Any) -> Dict[str, Any]:
     return {"seed": seed, "mc_index": idx, "mc_count": st.count}
 
 
-def label_samples(rows: pd.DataFrame, st: Optional[Settings]) -> pd.DataFrame:
-    """inside: the rows one run returned, each labelled with its sample number (1..n) in the seed column when the
-    program wrote none - so the samples of two sets pair by their order."""
+def label_samples(rows: pd.DataFrame, st: Optional[Settings], by: str = "run_id") -> pd.DataFrame:
+    """inside: the rows the runs returned, each labelled with its sample number (1..n within its run - the `by`
+    column, else all the rows are one run's) in the seed column when the program wrote none - so the samples of two
+    sets pair by their order."""
     if st is None or st.per_run or st.column in rows.columns or len(rows) < 1:
         return rows
-    return rows.assign(**{st.column: np.arange(1, len(rows) + 1)})
+    n = rows.groupby(by, sort=False, dropna=False).cumcount().to_numpy() + 1 if by in rows.columns \
+        else np.arange(1, len(rows) + 1)
+    return rows.assign(**{st.column: n})
 
 
 # ------------------------------------------------------------------ judging: one value per set x scenario
 
 def stat_axis(x: np.ndarray, statistic: str) -> np.ndarray:
-    """The statistic of minimised values over the last axis (missing values left out) - the bootstrap's form of
-    `reduce_groups` (the same definitions: p90 = numpy's linear quantile, as pandas')."""
-    with np.errstate(all="ignore"):
-        import warnings
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)
-            if statistic == "median":
-                return np.nanmedian(x, axis=-1)
-            if statistic == "p90":
-                return np.nanquantile(x, 0.9, axis=-1)
-            if statistic == "worst":
-                return np.nanmax(x, axis=-1)
-            return np.nanmean(x, axis=-1)
+    """The statistic of minimised values over the last axis - the bootstrap's form of `reduce_groups` (the same
+    definitions: p90 = the linear quantile, as pandas'). Every value is there: the bootstrap pairs only seeds with a
+    value in every scenario (numpy's nan-quantile is 20x slower)."""
+    if statistic == "median":
+        return np.median(x, axis=-1)
+    if statistic == "p90":
+        return np.quantile(x, 0.9, axis=-1)
+    if statistic == "worst":
+        return np.max(x, axis=-1)
+    return np.mean(x, axis=-1)
 
 
 def reduce_groups(group: np.ndarray, j: np.ndarray, ok: np.ndarray, statistic: str, chance: float,
@@ -243,9 +244,9 @@ def chance_value(group: np.ndarray, v: np.ndarray, n_groups: int, chance: float,
 
 # ------------------------------------------------------------------ confidence: bootstrap over the common seeds
 
-AGG = {"worst": lambda a: np.nanmax(a, axis=0), "mean": lambda a: np.nanmean(a, axis=0),
-       "median": lambda a: np.nanmedian(a, axis=0), "p90": lambda a: np.nanquantile(a, 0.9, axis=0),
-       "best": lambda a: np.nanmin(a, axis=0)}
+AGG = {"worst": lambda a: np.max(a, axis=0), "mean": lambda a: np.mean(a, axis=0),
+       "median": lambda a: np.median(a, axis=0), "p90": lambda a: np.quantile(a, 0.9, axis=0),
+       "best": lambda a: np.min(a, axis=0)}
 
 
 @dataclass
@@ -315,7 +316,7 @@ def set_ci(tables: Sequence[Samples], statistic: str) -> Dict[str, Any]:
     if n < 2:
         return {"n": n, "ci_low": None, "ci_high": None}
     b = _boot(tables, seeds, _resamples(n), statistic)
-    lo, hi = np.nanpercentile(b, [2.5, 97.5])
+    lo, hi = np.percentile(b, [2.5, 97.5])
     return {"n": n, "ci_low": float(lo), "ci_high": float(hi)}
 
 
@@ -329,7 +330,7 @@ def paired_ci(a: Sequence[Samples], b: Sequence[Samples], statistic: str) -> Dic
         return {"n": n, "ci_low": None, "ci_high": None, "verdict": "too_few"}
     idx = _resamples(n)
     d = _boot(a, seeds, idx, statistic) - _boot(b, seeds, idx, statistic)
-    lo, hi = np.nanpercentile(d, [2.5, 97.5])
+    lo, hi = np.percentile(d, [2.5, 97.5])
     return {"n": n, "ci_low": float(lo), "ci_high": float(hi), "verdict": "better" if hi < 0 else "cannot_tell"}
 
 

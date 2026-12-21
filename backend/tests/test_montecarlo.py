@@ -78,6 +78,8 @@ def test_per_run_expands_every_set_and_scenario_by_the_same_seeds(tmp_path):
     assert len({p.run_id for p in rnd.proposals}) == 24              # each sample its own run
     assert rnd.extra["monte_carlo"] == {"mode": "per_run", "seeds": 3}
     assert montecarlo.placeholders(montecarlo.settings(s), rnd.proposals[1]) == {"seed": 8, "mc_index": 2, "mc_count": 3}
+    assert montecarlo.placeholders(montecarlo.settings(s), {"seed": 10}) == {"seed": 10, "mc_index": 4, "mc_count": 3}
+    assert montecarlo.placeholders(montecarlo.settings(s), None) == {"mc_count": 3}
 
 
 def test_inside_runs_once_and_says_the_count(tmp_path):
@@ -89,6 +91,9 @@ def test_inside_runs_once_and_says_the_count(tmp_path):
     assert montecarlo.placeholders(montecarlo.settings(s), rnd.proposals[0]) == {"seed": 100, "mc_count": 50}
     rows = pd.DataFrame({"y": [1.0, 2.0, 3.0]})
     assert montecarlo.label_samples(rows, montecarlo.settings(s))["seed"].tolist() == [1, 2, 3]
+    two = pd.DataFrame({"run_id": ["r1", "r2", "r1", "r2", "r1"], "y": range(5)})
+    assert montecarlo.label_samples(two, montecarlo.settings(s))["seed"].tolist() == [1, 1, 2, 2, 3]
+    assert montecarlo.placeholders(montecarlo.settings(s), None) == {"seed": 100, "mc_count": 50}
 
 
 def test_near_the_best_expands_too(tmp_path):
