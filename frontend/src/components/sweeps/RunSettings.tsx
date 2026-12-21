@@ -36,10 +36,11 @@ function RunOptions() {
         <button data-par="many" className={workers > 1 ? "on" : ""} aria-pressed={workers > 1}
           title={t("suParallelTip")} onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: workers > 1 ? l.local_workers ?? null : cores }))}>{t("suParallel")}</button>
       </div>
-      {workers > 1 && <label className="su-row" title={t("suWorkersDefaultHint", { n: def })}>{t("suWorkers")}
+      {/* not set: the field shows the default as its placeholder (a 2-core PC's default is one at a time) */}
+      {(workers > 1 || !l.local_workers) && <label className="su-row" title={t("suWorkersDefaultHint", { n: def })}>{t("suWorkers")}
         <Field num value={l.local_workers ? String(l.local_workers) : ""} label={t("suWorkers")} className="su-workers" ph={t("suWorkersDefault", { n: def })}
           onDone={(v) => editStudy((x) => setRun(x, { where: "pc", workers: n(v) === null ? null : Math.max(1, Math.round(n(v)!)) }))} /></label>}
-      {workers > 1 && !l.local_workers && <p className="card-meta su-workers-default" data-n={def}>{t("suWorkersDefaultHint", { n: def })}</p>}
+      {!l.local_workers && <p className="card-meta su-workers-default" data-n={def}>{t("suWorkersDefaultHint", { n: def })}</p>}
       <label className="su-row" title={t("suTimeLimitTip")}>{t("suTimeLimit")}
         <Field num value={l.status?.run_timeout_s ? String(l.status.run_timeout_s) : ""} label={t("suTimeLimit")} className="su-timeout" ph={t("suNone")}
           onDone={(v) => editStudy((x) => setRunOptions(x, { timeout: n(v) }))} /></label>

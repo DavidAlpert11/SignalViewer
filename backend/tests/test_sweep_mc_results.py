@@ -97,3 +97,13 @@ def test_maximise_reports_in_the_goal_units():
     assert mc["compare"]["verdict"] == "better" and mc["compare"]["ci_low"] > 0      # the best is higher
     s = mc["sets"][0]
     assert s["ci_low"] <= a["data"]["#goal"][s["set"]] <= s["ci_high"]
+
+
+def test_samples_are_not_counted_as_runs_done_twice():
+    from svcore.sweep import shape
+    df = _table(1.0)
+    roles = _q()["roles"]
+    assert shape.summary(df, roles)["duplicates"] == 0
+    assert shape.summary(df, {**roles, "seed": "ignore"})["duplicates"] == 6          # without the role: every set
+    twice = pd.concat([df, df.iloc[:1]], ignore_index=True)
+    assert shape.summary(twice, roles)["duplicates"] == 1

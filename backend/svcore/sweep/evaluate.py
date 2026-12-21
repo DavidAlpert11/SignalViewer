@@ -196,10 +196,11 @@ def mc_answer(p: Prepared, rank: np.ndarray, goal: Optional[Dict], pareto: bool)
     if pareto:
         out["note"] = "pareto"                 # several goals: no single score to compare
         return out
-    if not gcol or gcol in p.set_cols or gcol not in p.df.columns:
+    if not goal or not gcol or gcol in p.set_cols or gcol not in p.df.columns or mc.seed is None:
         return out
     maximize = goal.get("direction", "max") != "min"
-    agg = (goal.get("judge") if goal.get("judge") in JUDGES else "worst")
+    agg = str(goal["judge"]) if goal.get("judge") in JUDGES else "worst"
+    seed = mc.seed
     sign = -1.0 if maximize else 1.0
     raw = pd.to_numeric(p.df[gcol], errors="coerce").to_numpy(dtype=float)
     lead = [int(i) for i in np.argsort(np.where(np.isfinite(rank), rank, np.inf), kind="stable")[:montecarlo.CI_TOP]
@@ -208,7 +209,7 @@ def mc_answer(p: Prepared, rank: np.ndarray, goal: Optional[Dict], pareto: bool)
 
     def samples(s: int) -> List[Any]:
         r = sets_rows[s]
-        return [montecarlo.samples_of(p.combo_id[r], mc.seed[r], sign * raw[r], agg)]
+        return [montecarlo.samples_of(p.combo_id[r], seed[r], sign * raw[r], agg)]
 
     def goal_units(lo: Optional[float], hi: Optional[float]) -> Tuple[Optional[float], Optional[float]]:
         if lo is None or hi is None:

@@ -46,6 +46,8 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     assert pg.locator(".pl-mc-row").count() == 0
 
     sec = pg.locator(".sw-plan .mc-section")
+    assert sec.get_attribute("data-on") == "0"
+    sec.locator("summary").click()                                          # folded while off, like its neighbours
     sec.locator(".mc-on").check()
     pg.wait_for_selector(".pl-mc-row[data-col='seed'][data-role=mc_seed]")
     pg.wait_for_function(f"JSON.stringify({STUDY}.monte_carlo) === JSON.stringify({{count: 20, mode: 'per_run'}})")
@@ -72,6 +74,7 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     pg.screenshot(path="/tmp/wpf_mc_columns.png")
 
     # Undo takes the last edit back (one Undo with the study's other edits)
+    pg.locator(".pl-hint").click()                                          # out of the checkbox: the area's Ctrl+Z
     pg.keyboard.press("Control+z")
     pg.wait_for_function(f"{STUDY}.monte_carlo.adaptive === undefined")
 
@@ -162,3 +165,28 @@ def test_a_table_with_a_seed_column_gives_the_interval_and_the_verdict(pg, tmp_p
     pg.wait_for_selector(".sw-best-mc[data-verdict=cannot_tell]", timeout=30000)
     assert "more samples needed" in pg.locator(".sw-best-mc .mc-verdict").inner_text()
     assert json.loads(pg.evaluate("JSON.stringify(window.__svSweeps.doc().columns.find((c) => c.name === 'seed').role)")) == "mc_seed"
+
+
+def test_the_own_format_case_runs_with_monte_carlo(pg):
+    """The example of the owner's program (-mc -seed): per run, 5 seeds, more samples for the leaders - the section, the
+    seed column of the round's table and the verdict on a real study."""
+    from test_sweep_cases import _open_case
+    pg.set_viewport_size({"width": 1500, "height": 900})
+    _open_case(pg, "own_format")
+    box = pg.locator(".sw-case[data-case=own_format]")
+    box.locator(".cs-send").click()
+    pg.wait_for_selector(".sw-case[data-case=own_format] li[data-step='1'].done", timeout=120000)
+    box.locator(".cs-results").click()
+    pg.wait_for_selector(".sw-flow[data-flow=results] [data-testid=sw-best]", timeout=60000)
+    pg.wait_for_selector(".sw-best-mc[data-verdict]", timeout=60000)
+    assert pg.locator(".sw-best-mc .mc-verdict").count() == 1
+    v = pg.locator(".sw-best-mc").get_attribute("data-verdict")
+    if v != "better":                                       # the study runs one run per seed: more samples offered
+        assert pg.locator(".mc-more").count() == 1
+    pg.screenshot(path="/tmp/wpf_mc_own_format_results.png")
+    _flow(pg, "columns")
+    sec = pg.locator(".mc-section")
+    assert sec.get_attribute("data-on") == "1"
+    pg.wait_for_function("document.querySelector(\".sw-roles input[aria-label$=': mc_seed']:checked\") !== null")
+    assert "set in Goal" in sec.locator(".mc-stat").inner_text()
+    pg.screenshot(path="/tmp/wpf_mc_own_format_columns.png")

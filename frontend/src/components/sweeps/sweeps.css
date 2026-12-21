@@ -812,6 +812,7 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .mc-section .su-in.num { width: 7em; }
 .mc-section .su-in.mc-seeds { width: 10em; }
 .mc-section .su-in.bad { border-color: var(--danger); }
+.mc-section .seg { flex-wrap: wrap; }
 .pl-mc-row td { background: color-mix(in srgb, var(--sw-mc) 7%, transparent); }
 .pl-mc-row .sw-col-name { color: var(--sw-mc); }
 .sw-best-mc { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
