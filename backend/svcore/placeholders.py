@@ -6,12 +6,16 @@ Values are escaped for the file format the template is written in:
 * ``xml``  - & < > " ' as entities (a value is safe inside an element or an attribute);
 * ``json`` - a number as a JSON number, a text as the inside of a JSON string (the template writes the
   quotes: ``"name": "{{name}}"``; a number: ``"Kp": {{Kp}}``);
-* ``raw``  - as it is (INI, plain text, a command line's arguments).
+* ``raw``  - as it is (INI, plain text);
+* ``arg``  - one argument of a command line (`render_args`): as raw, but a number written as the number it is - an
+  integral one as an integer (`30`, not the `30.0` of the study's floats), any other repr-exact (it reads back to the
+  same float).
 
 An unknown placeholder is an error that names it and lists the names that are known.
 """
 import json
 import math
+import numbers
 import os
 import re
 from typing import Any, Dict, List, Mapping, Sequence
@@ -40,7 +44,20 @@ def _text(v: Any) -> str:
     return str(v)
 
 
+def arg_text(v: Any) -> str:
+    """A value as one command-line argument (A3): numbers without losing precision, an integral one as an integer."""
+    if isinstance(v, bool) or not isinstance(v, numbers.Real):
+        return _text(v)
+    if isinstance(v, numbers.Integral):
+        return str(int(v))
+    f = float(v)
+    # within 2**53 every integer is exact as a float: `30.0` is the 30 the user typed; beyond, repr keeps it exact
+    return str(int(f)) if f.is_integer() and abs(f) < 2 ** 53 else repr(f)
+
+
 def _escape(v: Any, fmt: str) -> str:
+    if fmt == "arg":
+        return arg_text(v)
     if fmt == "xml":
         return escape(_text(v), {'"': "&quot;", "'": "&apos;"})
     if fmt == "json":
@@ -73,15 +90,16 @@ def render(template: str, values: Mapping[str, Any], fmt: str = "raw", where: st
 
 def render_args(args: Sequence[str], values: Mapping[str, Any], lists: Mapping[str, Sequence[str]] = {},
                 where: str = "submit") -> List[str]:
-    """A command line as an argument list (no shell): each argument rendered raw; an argument that is exactly
-    one list placeholder (`{{study_cli}}`) becomes several arguments."""
+    """A command line as an argument list (no shell): each argument rendered (`arg`: a value is never split or
+    quoted - spaces, quotes and `;` stay inside its one argument); an argument that is exactly one list placeholder
+    (`{{study_cli}}`, `{{param_pairs}}`) becomes several arguments."""
     out: List[str] = []
     for a in args:
         m = PLACEHOLDER.fullmatch(a.strip())
         if m and m.group(1).strip() in lists:
             out += list(lists[m.group(1).strip()])
             continue
-        out.append(render(a, {**values, **{k: " ".join(v) for k, v in lists.items()}}, "raw", where))
+        out.append(render(a, {**values, **{k: " ".join(v) for k, v in lists.items()}}, "arg", where))
     return out
 
 

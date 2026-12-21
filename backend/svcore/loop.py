@@ -106,6 +106,7 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
         extra["scenarios"] = {"mode": st.mode, "per_point": scenarios.per_point(s, plans)}
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
                                    folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
+    studies.assign_run_indices(s)
     studies.save(s)
     return {"round": k, "candidates": len(rows), "runs": len(runs), "exhausted": False}
 
@@ -134,6 +135,7 @@ def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]]
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
                                    folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs,
                                    extra={"strategy": "missing", "runs": len(runs)}))
+    studies.assign_run_indices(s)
     studies.save(s)
     return {"round": k, "candidates": len(sets), "runs": len(runs), "exhausted": False}
 
@@ -739,4 +741,6 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "best": None if not last or last["values"] is None else {"values": last["values"], "score": last["best"]},
             "tried": tried(s), "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,
-                         "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": reads(s)}}
+                         "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": reads(s),
+                         # A4: the pool size used when the study sets none (None: no default applies) - Run settings shows it
+                         "default_workers": L.default_workers(s)}}

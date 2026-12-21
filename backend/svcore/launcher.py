@@ -16,13 +16,21 @@ compute nodes. It speaks the launcher's language, all of it written in the study
   ``{{params_file}}`` and ``{{run_id}}``. Placeholders also: ``{{round_dir}}``, ``{{study_dir}}``, ``{{round}}``,
   ``{{table}}`` and ``{{study_cli}}`` (this program's study command line: ``SignalViewer.exe study`` in the
   Portable, ``python -m signalviewer.study`` from the sources).
+* A1-A3 - a command per run (``run`` mode, the local pool) may also name the run's input values by their column
+  (``{{azimuth}}``), ``{{run_index}}`` (the run's number in the study, kept for good: a program's ``-per``),
+  ``{{param_pairs}}`` (an argument of its own: ``name value name value ...`` in the study's column order, without
+  ``launcher.pairs_exclude``) and ``{{param_count}}`` (how many pairs). Built in by ``run_placeholders`` - the one
+  place a run's placeholders are made; a built-in wins over a column of the same name (``placeholder_clashes``).
+  A value is always exactly one argument; an integral number is written as an integer, any other repr-exact.
 * ``results`` - where a run's result appears (a glob relative to the study, with ``{{run_id}}`` / ``{{table}}``),
   its format (a CSV row, a CSV time series reduced by expressions, JSON with a key path per output) and an
   optional converter command (gets the path, prints one CSV row). A result is found by run_id, else by the run's
   input values; the same run twice counts once (reported).
 * ``status`` - done = a result is present; a failure-marker glob; a timeout per round.
 * ``local_workers`` - when set, the "launcher" is a local process pool of that size running the command per run
-  on this PC: the same path, used to try things without a farm.
+  on this PC: the same path, used to try things without a farm. A4: a study that runs per run on this PC
+  (``submit_mode: "run"``, no wrapper, no farm keys) and does not set it gets the number of cores - 1
+  (``default_workers``); ``local_workers: 1`` stays one run at a time.
 * ``run_as: "wrapper"`` - the round's command (submit_mode ``round``, ``{{params_files}}``) is a sweep wrapper on this
   PC (examples/smart_sweep_demo/sweep_wrapper.py: one simulation per parameters file, its own workers), run in the
   background; the smart-sweep demo (W18) runs this way.
@@ -134,6 +142,91 @@ def _base_values(s: studies.Study, rdir: str, k: int, table: str, extra: Optiona
             "envelope": os.path.join(rdir, ENVELOPE_JSON), **demo, **(extra or {})}
 
 
+# A1: what the app gives every run - a column of the same name cannot override these (placeholder_clashes says so)
+RUN_BUILTINS = ("run_id", "run_index", "table", "round", "round_dir", "study_dir", "results_dir", "results_file",
+                "envelope", "sim_exe", "params_file", "params_files", "param_pairs", "param_count", "study_cli")
+
+
+def pairs_exclude(s: studies.Study) -> List[str]:
+    """A3: the columns `{{param_pairs}}` leaves out (`launcher.pairs_exclude`, e.g. a seed passed by `-seed`)."""
+    v = s.launcher.extra.get("pairs_exclude")
+    return [v] if isinstance(v, str) else [str(x) for x in v] if isinstance(v, list) else []
+
+
+def param_pairs(s: studies.Study, p: studies.Proposal) -> List[str]:
+    """A3: `name value name value ...` of the run's input values (the table's own column names) in the study's column
+    order - the shared parameters as the study lists them, then the run's other columns (scenarios, options) as stored.
+    Left out: `pairs_exclude` (by the table's own or the common name) and a parameter off its branch (SX3: no value)."""
+    t = next((x for x in s.tables if x.id == p.table), None)
+    common = dict(t.rename) if t else {}
+    own = {c: o for o, c in common.items()}
+    skip = set(pairs_exclude(s))
+    order = dict.fromkeys([own.get(sh.name, sh.name) for sh in s.shared] + list(p.values))
+    out: List[str] = []
+    for n in order:
+        if n not in p.values or p.values[n] is None or n in skip or common.get(n, n) in skip:
+            continue
+        out += [n, ph.arg_text(p.values[n])]
+    return out
+
+
+def run_placeholders(s: studies.Study, r: studies.Round, p: studies.Proposal, rdir: str,
+                     extra: Optional[Dict[str, Any]] = None) -> Tuple[Dict[str, Any], Dict[str, List[str]]]:
+    """A1: the one place a run's placeholders are made - for its parameters file, its command (`run` mode, the local
+    pool) and `cancel`. The values: the run's input columns ({{azimuth}}: its table's own names; they override a demo
+    setting), the built-ins (RUN_BUILTINS: they win over a column of the same name) and `extra` (what the caller adds
+    for the round, e.g. Monte Carlo's seed: it wins too). The lists: {{study_cli}} and {{param_pairs}}."""
+    t = next((x for x in s.tables if x.id == p.table), None)
+    pairs = param_pairs(s, p)
+    fixed = {**_base_values(s, rdir, r.round, p.table, extra), "sim_exe": _sim_exe(s, t) if t else "",
+             "results_file": results_file(s, p.table, p.run_id, r.round), "run_index": studies.run_index(p),
+             "param_count": len(pairs) // 2}
+    won = set(RUN_BUILTINS) | set(extra or {})
+    vals = ph.run_values({**fixed, **{k: v for k, v in p.values.items() if k not in won}}, p.run_id, p.table, r.round)
+    return vals, {"study_cli": study_cli(), "param_pairs": pairs}
+
+
+def placeholder_clashes(s: studies.Study, props: Sequence[studies.Proposal]) -> List[str]:
+    """A1: the runs' columns named like a built-in placeholder - in the launcher block that name is the built-in, never
+    the column (said with what to do; the column still goes into {{param_pairs}})."""
+    out = []
+    for tid, col in dict.fromkeys((p.table, c) for p in props for c in p.values if c in RUN_BUILTINS):
+        out.append(f"Table {tid}: the column '{col}' has the name of a built-in placeholder - {{{{{col}}}}} in the launcher "
+                   f"block is the app's {col}, not the column's value (the column is still in {{{{param_pairs}}}}). "
+                   f"To pass it by name, rename the column (in the table and in your program).")
+    return out
+
+
+def cores_default() -> int:
+    """A4: how many runs this PC runs at once when the study does not say: every core but one (for the app), at least 1."""
+    return max(1, (os.cpu_count() or 2) - 1)
+
+
+FARM_KEYS = ("submit_returns", "poll", "cancel")     # a study that names one runs on a farm, not on this PC
+
+
+def default_workers(s: studies.Study) -> Optional[int]:
+    """A4: the pool size a study gets when it runs per run on this PC (`submit_mode: "run"`, not a wrapper, no farm
+    keys) and sets no `local_workers` - so a round never goes one run at a time by accident; None otherwise (it set
+    its own, or the runs are not started here one per run). Shown in Run settings (loop.progress `launcher`)."""
+    L = s.launcher
+    if L.local_workers or L.submit_mode != "run" or L.run_as == "wrapper" or any(L.extra.get(k) for k in FARM_KEYS):
+        return None
+    return cores_default()
+
+
+def workers(s: studies.Study) -> Optional[int]:
+    """How many runs the local pool runs at once: `local_workers`, else the A4 default; None: no pool."""
+    return max(1, int(s.launcher.local_workers)) if s.launcher.local_workers else default_workers(s)
+
+
+def command_text(args: Sequence[str]) -> str:
+    """A command line as text to read (the preview, the logs): quoted as this OS's shell would need it, so an argument
+    with spaces or quotes reads as one argument. Only shown - commands always run as an argument list."""
+    import shlex
+    return subprocess.list2cmdline(list(args)) if os.name == "nt" else shlex.join(list(args))
+
+
 CLEAN = ("ask", "always", "never")
 
 
@@ -237,23 +330,31 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
     """One parameters file per run of the round (pending and failed ones), and a list file per table.
     Returns table -> [(proposal, absolute path)]."""
     rdir = round_dir(s, r)
+    studies.assign_run_indices(s)                    # a study written before A2: its runs numbered now (saved by submit)
     out: Dict[str, List[Tuple[studies.Proposal, str]]] = {}
     for t in s.tables:
         mine = [p for p in r.proposals if p.table == t.id and p.state in ("pending", "failed", "submitted")]
         if not mine:
             continue
-        text, fmt = _template(s, t)
+        try:
+            text, fmt = _template(s, t)
+        except LauncherError:
+            if _needs_params_files(s):
+                raise
+            text, fmt = "", ""                       # A1: the values go on the command line - no parameters file
         name_pat = s.launcher.params_name or ("{{table}}/{{run_id}}" + {"json": ".json", "xml": ".xml"}.get(fmt, ".txt"))
         paths = []
         for p in mine:
-            rf = results_file(s, t.id, p.run_id, r.round)
+            vals, _lists = run_placeholders(s, r, p, rdir, extra)
+            rf = vals["results_file"]
             if rf:                                   # a program's plain open() of its result must not fail (review)
                 try:
                     os.makedirs(os.path.dirname(rf), exist_ok=True)
                 except OSError:                      # a file of that name there (a launcher's own naming): left to it
                     pass
-            vals = ph.run_values({**_base_values(s, rdir, r.round, t.id, extra), "sim_exe": _sim_exe(s, t),
-                                  "results_file": rf, **p.values}, p.run_id, t.id, r.round)
+            if not fmt:
+                paths.append((p, ""))
+                continue
             rel = ph.render(name_pat, vals, "raw", "params_name")
             path = os.path.join(rdir, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -261,10 +362,18 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
                 f.write(ph.render(text, vals, fmt, f"the parameters template of table {t.id}"))
             paths.append((p, path))
         with open(os.path.join(rdir, f"params_files_{t.id}.txt"), "w", encoding="utf-8", newline="\n") as f:
-            f.write("".join(path + "\n" for _, path in paths))
+            f.write("".join(path + "\n" for _, path in paths if path))
         out[t.id] = paths
     write_envelope(s, r, out)
     return out
+
+
+def _needs_params_files(s: studies.Study) -> bool:
+    """Whether the runs need parameters files: a wrapper, or a command that names one ({{params_file}}, {{params_files}})
+    - else (A1: the values on the command line) a study needs no params_template."""
+    L = s.launcher
+    return L.run_as == "wrapper" or L.submit_mode == "round" and not workers(s) or any(
+        n in ("params_file", "params_files") for a in L.submit for n in ph.names(a))
 
 
 def write_envelope(s: studies.Study, r: studies.Round, files: Dict[str, List[Tuple[studies.Proposal, str]]]) -> str:
@@ -281,7 +390,7 @@ def write_envelope(s: studies.Study, r: studies.Round, files: Dict[str, List[Tup
         "pick": r.extra.get("pick"),
         # SC: how this round met the scenarios (every one for each set unless chosen or sampled): the runs below say it
         "scenario_mode": (r.extra.get("scenarios") or {}).get("mode", "all"),
-        "runs": [{"run_id": p.run_id, "table": tid, **p.values, **_branch_of(s, p.values),
+        "runs": [{"run_id": p.run_id, "run_index": studies.run_index(p), "table": tid, **p.values, **_branch_of(s, p.values),
                   "params_file": path, "results_file": results_file(s, tid, p.run_id, r.round)}
                  for tid, items in files.items() for p, path in items],
     }
@@ -318,7 +427,7 @@ def _run_command(args: Sequence[str], cwd: str, log: str) -> int:
     process when it is the program asked for (a pool worker already has it loaded)."""
     cli = study_cli()
     with open(log, "a", encoding="utf-8") as lf:
-        lf.write(f"$ {' '.join(args)}\n")
+        lf.write(f"$ {command_text(args)}\n")
         lf.flush()
         if list(args[:len(cli)]) == cli:
             from contextlib import redirect_stderr, redirect_stdout
@@ -420,8 +529,8 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
         if stop is not None and stop.is_set():
             lf.write(f"run {key}: not started (stopped)\n")
             return STOPPED
-        lf.write(f"$ {' '.join(args)}\n")
-        pf.write(f"$ {' '.join(args)}\n")
+        lf.write(f"$ {command_text(args)}\n")
+        pf.write(f"$ {command_text(args)}\n")
         lf.flush()
         pf.flush()
         times = _TIMES.setdefault(rdir, {})
@@ -517,11 +626,9 @@ def _cancel(s: studies.Study, r: studies.Round, rdir: str) -> int:
     waiting = [p for p in r.proposals if p.state == "submitted"]
     seen: List[Tuple[str, ...]] = []
     for p in waiting:
-        tspec = next((x for x in s.tables if x.id == p.table), None)
-        vals = ph.run_values({**p.values, **_base_values(s, rdir, r.round, p.table),
-                              "sim_exe": _sim_exe(s, tspec) if tspec else ""}, p.run_id, p.table, r.round)
+        vals, lists = run_placeholders(s, r, p, rdir)
         try:
-            args = tuple(ph.render_args(cmd, vals, {"study_cli": study_cli()}, "launcher.cancel"))
+            args = tuple(ph.render_args(cmd, vals, lists, "launcher.cancel"))
         except ValueError as e:
             _note(rdir, f"Stop now: the cancel command was not run - {e}")
             return len(seen)
@@ -578,30 +685,43 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     if not dry_run and not rerun and (clean if clean is not None else results_settings(s)["clean"] == "always"):
         emptied = empty_results(s, r.round)
     files = write_params(s, r, extra)
-    lists = {"study_cli": study_cli()}
-    mode = "run" if L.local_workers else L.submit_mode
+    nw = workers(s)                                  # A4: a study run per run on this PC gets a pool by default
+    mode = "run" if nw else L.submit_mode
     jobs: List[Tuple[List[str], studies.Proposal | None, str]] = []
-    for t in s.tables:
-        if t.id not in files:
-            continue
-        base = {**_base_values(s, rdir, r.round, t.id, extra), "sim_exe": _sim_exe(s, t),
-                "params_files": os.path.join(rdir, f"params_files_{t.id}.txt")}
-        if mode == "round":
-            jobs.append((ph.render_args(L.submit, base, lists), None, t.id))
-        else:
-            for p, path in files[t.id]:
-                jobs.append((ph.render_args(L.submit, {**base, "params_file": path, "run_id": p.run_id}, lists), p, t.id))
+    try:
+        for t in s.tables:
+            if t.id not in files:
+                continue
+            lf = os.path.join(rdir, f"params_files_{t.id}.txt")
+            if mode == "round":
+                base = {**_base_values(s, rdir, r.round, t.id, extra), "sim_exe": _sim_exe(s, t), "params_files": lf}
+                jobs.append((ph.render_args(L.submit, base, {"study_cli": study_cli()}), None, t.id))
+            else:
+                for p, path in files[t.id]:
+                    vals, lists = run_placeholders(s, r, p, rdir, extra)
+                    jobs.append((ph.render_args(L.submit, {**vals, "params_files": lf, "params_file": path}, lists), p, t.id))
+    except ph.PlaceholderError as e:
+        per_run = {c for p in r.proposals for c in p.values} | {"run_id", "run_index", "params_file", "param_pairs", "param_count"}
+        used = {n for a in L.submit for n in ph.names(a)}
+        hint = (" A run's own placeholders ({{column}}, {{run_id}}, {{run_index}}, {{param_pairs}}) exist only when the "
+                "command is run once per run: set submit_mode to \"run\"." if mode == "round" and used & per_run else "")
+        raise LauncherError(f"{e}{hint}") from None
     log = os.path.join(rdir, "submit.log")
     shown = jobs[0][0] if jobs else []
-    out = {"study": s.name, "round": r.round, "mode": mode, "command": shown, "cwd": os.path.relpath(rdir, s.folder).replace(os.sep, "/"),
-           "params_files": [os.path.relpath(pth, rdir).replace(os.sep, "/") for v in files.values() for _, pth in v],
+    warnings = placeholder_clashes(s, [p for v in files.values() for p, _ in v])
+    out = {"study": s.name, "round": r.round, "mode": mode, "command": shown, "command_text": command_text(shown),
+           "cwd": os.path.relpath(rdir, s.folder).replace(os.sep, "/"),
+           "params_files": [os.path.relpath(pth, rdir).replace(os.sep, "/") for v in files.values() for _, pth in v if pth],
            "submitted": sum(len(v) for v in files.values()), "log": os.path.relpath(log, s.folder).replace(os.sep, "/"),
-           "exit_code": None, "needs_confirm": False}
+           "exit_code": None, "needs_confirm": False, "workers": nw, "workers_default": default_workers(s) is not None,
+           "warnings": warnings}
     if emptied:
         out["emptied"] = emptied
     if dry_run or not jobs:
         return out
-    wrapper = L.run_as == "wrapper" and not L.local_workers
+    for w in warnings:
+        _note(rdir, w)
+    wrapper = L.run_as == "wrapper" and not nw
     record: Dict[str, Any] = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None}
     if wrapper:
         record["run_as"] = "wrapper"              # C1: the round's command ran the runs - its end is theirs
@@ -663,8 +783,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
             th.join()
         out["exit_code"] = 0
         return out
-    if L.local_workers:
-        workers = max(1, int(L.local_workers))
+    if nw:
         cfg = run_settings(s)
         key = os.path.abspath(rdir)
 
@@ -674,7 +793,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
             if all(_is_cli(a) for a, _p, _t in jobs):
                 # the study's own command line (the demo's simulator): in a process pool, as before
                 ctx = multiprocessing.get_context("spawn")       # the same on every OS; safe from a server thread
-                with cf.ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as ex:
+                with cf.ProcessPoolExecutor(max_workers=nw, mp_context=ctx) as ex:
                     futs = {ex.submit(_pool_job, a, rdir, log): (p.run_id if p else tid) for a, p, tid in jobs}
                     for f in cf.as_completed(futs):
                         if stop.is_set():
@@ -688,7 +807,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                             codes[futs[f]] = 1
             else:
                 # EV2: an external program - a process of its own per run, from threads (Stop now, a time limit)
-                with cf.ThreadPoolExecutor(max_workers=workers) as ex:
+                with cf.ThreadPoolExecutor(max_workers=nw) as ex:
                     tfuts = {ex.submit(_attempts, a, key, log, p.run_id if p else tid, cfg, stop): (p.run_id if p else tid)
                              for a, p, tid in jobs}
                     for tf in cf.as_completed(tfuts):
@@ -1030,8 +1149,10 @@ def run_merge(s: studies.Study, k: Optional[int] = None) -> List[str]:
     if m["by"] != "command":
         return []
     if not m["command"]:
+        # it runs in the round's folder: a script beside the study is named by {{study_dir}}, not by a bare name
         raise LauncherError("Merge by my program: the command is empty. Give it, e.g. "
-                            "[\"python\", \"merge.py\", \"{{results_dir}}\", \"{{out}}\"].")
+                            "[\"python\", \"{{study_dir}}/merge.py\", \"{{results_dir}}\", \"{{out}}\"] "
+                            "(it runs in the round's folder: name your script by {{study_dir}}).")
     k, rdir = _round_path(s, k)
     log = os.path.join(rdir, "submit.log")
     outs = []

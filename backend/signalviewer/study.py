@@ -190,7 +190,9 @@ def cmd_submit(a: argparse.Namespace) -> int:
     try:
         dry = L.submit(s, a.round, dry_run=True)
         print(f"Round {dry['round']}: {dry['submitted']} runs; the launcher command ({dry['mode']} mode, in {dry['cwd']}):")
-        print("  " + " ".join(dry["command"]))
+        print("  " + dry["command_text"])
+        for w in dry.get("warnings") or []:
+            print("  Note: " + w)
         if not a.yes:
             if not sys.stdin.isatty():
                 return _err("Not run: add --yes to run the command without asking (it comes from the study file).")
@@ -235,8 +237,8 @@ def cmd_wait(a: argparse.Namespace) -> int:
 
 def _local(s, on: bool) -> None:
     if on and not s.launcher.local_workers and s.launcher.run_as != "wrapper":   # a wrapper already runs here
-        import os
-        s.launcher.local_workers = max(1, (os.cpu_count() or 2) - 1)
+        from svcore import launcher as L
+        s.launcher.local_workers = L.cores_default()
 
 
 def cmd_loop(a: argparse.Namespace) -> int:

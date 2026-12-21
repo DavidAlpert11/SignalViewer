@@ -238,6 +238,34 @@ class Study:
         return [p for r in self.history for p in r.proposals if p.state in ("pending", "submitted")]
 
 
+def run_index(p: Proposal) -> Optional[int]:
+    """A2: the run's number in the whole study ({{run_index}}, e.g. a program's `-per`), None before it has one."""
+    i = p.extra.get("run_index")
+    return i if isinstance(i, int) and not isinstance(i, bool) and i >= 1 else None
+
+
+def assign_run_indices(s: Study) -> int:
+    """A2: every run of the study gets `run_index` - an integer from 1, unique in the study, kept with the run (in its
+    `extra`, never in its values: they make its run_id and its table row). A run keeps its number for good (a rerun,
+    later rounds); runs without one (a new round, a study written before A2) get the next numbers in history order -
+    an old study gets the same numbers every time. A number used twice (a file edited by hand) is given again to the
+    later run. Returns how many runs got a number."""
+    seen: set = set()
+    todo: List[Proposal] = []
+    for r in s.history:
+        for p in r.proposals:
+            i = run_index(p)
+            if i is None or i in seen:
+                todo.append(p)
+            else:
+                seen.add(i)
+    nxt = max(seen, default=0) + 1
+    for p in todo:
+        p.extra["run_index"] = nxt
+        nxt += 1
+    return len(todo)
+
+
 # ------------------------------------------------------------------ dict <-> dataclass (unknown keys kept)
 
 _NESTED: Dict[Any, Dict[str, Any]] = {}

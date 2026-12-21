@@ -144,7 +144,7 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
     try {
       const cmd = await launcherCommand();
       if (!confirmedThisSession) {
-        if (!(await confirmAsk(t("cpSendTitle"), t("cpSendText", { cwd: cmd.cwd, n: cmd.submitted, cmd: cmd.command.join(" ") }), t("cpSendOk")))) return;
+        if (!(await confirmAsk(t("cpSendTitle"), t("cpSendText", { cwd: cmd.cwd, n: cmd.submitted, cmd: cmd.command_text ?? cmd.command.join(" ") }), t("cpSendOk")))) return;
         confirmedThisSession = true;
       }
       const clean = await askClean(t, false);

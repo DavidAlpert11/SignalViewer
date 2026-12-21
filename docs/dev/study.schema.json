@@ -459,8 +459,10 @@
      "type": "array",
      "items": {
       "type": "string"
-     }
+     },
+     "description": "The launcher's command line, an argument list (no shell). Per run (submit_mode run / local pool), A1-A3: {{<column>}} (a run's input value), {{run_index}}, {{param_pairs}} (an argument of its own: name value name value ...), {{param_count}}; built-ins win over a column of the same name"
     },
+    "pairs_exclude": {"type": "array", "items": {"type": "string"}, "description": "A3: columns left out of {{param_pairs}} and {{param_count}} (e.g. a seed passed by -seed)"},
     "submit_mode": {
      "enum": [
       "round",
@@ -558,7 +560,8 @@
       "integer",
       "null"
      ],
-     "minimum": 1
+     "minimum": 1,
+     "description": "Runs at once on this PC (1 = one at a time). A4: not set, a study run per run here (submit_mode run, no wrapper, no submit_returns / poll / cancel) runs cores - 1 (at least 1)"
     },
     "on_fail": {
      "type": "object",
@@ -772,6 +775,11 @@
        "properties": {
         "run_id": {
          "type": "string"
+        },
+        "run_index": {
+         "type": "integer",
+         "minimum": 1,
+         "description": "A2: the run's number in the whole study ({{run_index}}), kept with the run; a study without it gets them in history order"
         },
         "table": {
          "type": "string"

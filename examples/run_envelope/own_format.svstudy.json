@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "name": "Your own program: -o -mc -seed -per -perdata",
+  "tables": [
+    {
+      "id": "T1",
+      "name": "Miss distance in wind",
+      "paths": [
+        "next/round_*/collected_T1.csv"
+      ],
+      "roles": {
+        "wind": "scenario",
+        "miss_m": "output",
+        "seed": "ignore",
+        "mc": "ignore"
+      },
+      "constraints": [],
+      "objective": {
+        "expr": "miss_m",
+        "sense": "min"
+      },
+      "aggregate": "worst"
+    }
+  ],
+  "shared": [
+    {
+      "name": "azimuth"
+    },
+    {
+      "name": "distance"
+    }
+  ],
+  "search": {
+    "params": {
+      "azimuth": {
+        "text": "0:10:180"
+      },
+      "distance": {
+        "text": "500:250:3000"
+      }
+    },
+    "constraints": []
+  },
+  "start": {
+    "grid": 3,
+    "scenarios": {
+      "T1": {
+        "wind": [
+          0,
+          5
+        ]
+      }
+    },
+    "pick": {
+      "how": "spread",
+      "n": 8
+    }
+  },
+  "next": {
+    "batch": 8,
+    "folder": "next/round_{{round}}",
+    "strategy": "pool",
+    "pick": {
+      "how": "spread",
+      "n": 8
+    },
+    "stop": {
+      "max_rounds": 2
+    }
+  },
+  "launcher": {
+    "submit": [
+      "{{study_cli}}",
+      "wrap",
+      "{{study_dir}}/own_program.py",
+      "-o",
+      "{{results_dir}}",
+      "-per",
+      "{{run_index}}",
+      "-perdata",
+      "{{param_count}}",
+      "{{param_pairs}}"
+    ],
+    "submit_mode": "run",
+    "pairs_exclude": [
+      "seed"
+    ],
+    "results": {
+      "dir": "{{round_dir}}/statistics",
+      "pattern": "statistics_*.csv",
+      "clean": "always"
+    },
+    "status": {
+      "run_timeout_s": 60
+    }
+  }
+}

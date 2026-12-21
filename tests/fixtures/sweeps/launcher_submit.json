@@ -14,5 +14,9 @@
  "submitted": 1,
  "log": "next/round_1/submit.log",
  "exit_code": 0,
- "needs_confirm": false
+ "needs_confirm": false,
+ "command_text": "launcher.exe --list params_files.txt",
+ "workers": null,
+ "workers_default": false,
+ "warnings": []
 }

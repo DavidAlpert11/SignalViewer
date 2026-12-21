@@ -147,6 +147,12 @@ export interface NextRunsResult {
 export interface LauncherSubmitResult {
   study: string; round: number; mode: "round" | "run"; command: string[]; cwd: string; params_files: string[];
   submitted: number; log: string; exit_code: number | null; needs_confirm: boolean; emptied?: number;
+  /** the command as text, quoted for this OS (an argument with spaces reads as one) */
+  command_text?: string;
+  /** A4: the pool size the round runs with (null: no pool), and whether it is the default (the study sets none) */
+  workers?: number | null; workers_default?: boolean;
+  /** A1: what the app noticed in the command (a column named like a built-in placeholder) */
+  warnings?: string[];
 }
 /** EV3: when the results folder is emptied before a round (a study without it: never). */
 export type CleanWhen = "ask" | "always" | "never";
@@ -202,7 +208,8 @@ export interface LoopProgress {
   best: { values: Values; score: number } | null;
   tried: { values: Values; round: number; feasible: boolean; state?: RunState }[];
   axes: string[];
-  launcher: { command: string[]; mode: "run" | "round"; local_workers: number | null; run_as?: string | null; results: string };
+  /** default_workers (A4): the pool size used when the study sets no local_workers - null when no default applies */
+  launcher: { command: string[]; mode: "run" | "round"; local_workers: number | null; run_as?: string | null; results: string; default_workers?: number | null };
 }
 /** The demo: the loop's progress plus the full grid's reference. */
 export interface DemoProgress extends LoopProgress {

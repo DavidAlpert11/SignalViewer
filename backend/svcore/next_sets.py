@@ -643,6 +643,7 @@ def write_round(s: studies.Study, tds: List[TableData], prop: Dict[str, Any]) ->
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"), folder=prop["folder"],
                                    proposals=[studies.Proposal(run_id=r["run_id"], table=r["table"], values=r["values"],
                                                                reason=r["reason"], state="pending") for r in prop["runs"]]))
+    studies.assign_run_indices(s)
     if s.path:
         studies.save(s)
     return files
