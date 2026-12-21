@@ -22,6 +22,8 @@ compute nodes. It speaks the launcher's language, all of it written in the study
   ``launcher.pairs_exclude``) and ``{{param_count}}`` (how many pairs). Built in by ``run_placeholders`` - the one
   place a run's placeholders are made; a built-in wins over a column of the same name (``placeholder_clashes``).
   A value is always exactly one argument; an integral number is written as an integer, any other repr-exact.
+  MC: with a ``monte_carlo`` block also ``{{seed}}`` ``{{mc_index}}`` ``{{mc_count}}`` (svcore/montecarlo.py
+  ``placeholders``; ``inside``: ``{{seed}}`` is the base seed) - and the seed column is left out of ``{{param_pairs}}``.
 * ``results`` - where a run's result appears (a glob relative to the study, with ``{{run_id}}`` / ``{{table}}``),
   its format (a CSV row, a CSV time series reduced by expressions, JSON with a key path per output) and an
   optional converter command (gets the path, prints one CSV row). A result is found by run_id, else by the run's
@@ -74,6 +76,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
+from svcore import montecarlo
 from svcore import placeholders as ph
 from svcore.atomic import atomic_path, atomic_write
 from svcore import study as studies
@@ -138,13 +141,19 @@ def _sim_exe(s: studies.Study, table: studies.TableSpec) -> str:
 def _base_values(s: studies.Study, rdir: str, k: int, table: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     # a demo study's settings are placeholders too ({{sleep_ms}}, {{noise}}, {{seed}}: W18)
     demo = {"sleep_ms": int(s.demo.sleep_ms), "noise": float(s.demo.noise), "seed": int(s.demo.seed)} if s.demo else {}
+    # MC: what every run of the round shares - {{mc_count}}; inside, {{seed}} the base seed (wins over a demo's seed)
+    mc = montecarlo.placeholders(montecarlo.settings(s), None)
     return {"round_dir": rdir, "study_dir": s.folder, "round": k, "table": table, "results_dir": results_dir(s, table, k),
-            "envelope": os.path.join(rdir, ENVELOPE_JSON), **demo, **(extra or {})}
+            "envelope": os.path.join(rdir, ENVELOPE_JSON), **demo, **mc, **(extra or {})}
 
 
 # A1: what the app gives every run - a column of the same name cannot override these (placeholder_clashes says so)
 RUN_BUILTINS = ("run_id", "run_index", "table", "round", "round_dir", "study_dir", "results_dir", "results_file",
                 "envelope", "sim_exe", "params_file", "params_files", "param_pairs", "param_count", "study_cli")
+
+
+# MC: Monte Carlo's placeholders - built-ins too while the study has a `monte_carlo` block (montecarlo.placeholders)
+MC_BUILTINS = ("seed", "mc_index", "mc_count")
 
 
 def pairs_exclude(s: studies.Study) -> List[str]:
@@ -153,14 +162,21 @@ def pairs_exclude(s: studies.Study) -> List[str]:
     return [v] if isinstance(v, str) else [str(x) for x in v] if isinstance(v, list) else []
 
 
+def pairs_skipped(s: studies.Study) -> List[str]:
+    """What `{{param_pairs}}` leaves out: `pairs_exclude`, and with Monte Carlo on its seed column (a seed is not a
+    parameter - it goes by `-seed {{seed}}`), without being asked."""
+    mc = montecarlo.settings(s)
+    return pairs_exclude(s) + ([mc.column] if mc is not None and mc.column not in pairs_exclude(s) else [])
+
+
 def param_pairs(s: studies.Study, p: studies.Proposal) -> List[str]:
     """A3: `name value name value ...` of the run's input values (the table's own column names) in the study's column
     order - the shared parameters as the study lists them, then the run's other columns (scenarios, options) as stored.
-    Left out: `pairs_exclude` (by the table's own or the common name) and a parameter off its branch (SX3: no value)."""
+    Left out: `pairs_skipped` (by the table's own or the common name) and a parameter off its branch (SX3: no value)."""
     t = next((x for x in s.tables if x.id == p.table), None)
     common = dict(t.rename) if t else {}
     own = {c: o for o, c in common.items()}
-    skip = set(pairs_exclude(s))
+    skip = set(pairs_skipped(s))
     order = dict.fromkeys([own.get(sh.name, sh.name) for sh in s.shared] + list(p.values))
     out: List[str] = []
     for n in order:
@@ -174,25 +190,32 @@ def run_placeholders(s: studies.Study, r: studies.Round, p: studies.Proposal, rd
                      extra: Optional[Dict[str, Any]] = None) -> Tuple[Dict[str, Any], Dict[str, List[str]]]:
     """A1: the one place a run's placeholders are made - for its parameters file, its command (`run` mode, the local
     pool) and `cancel`. The values: the run's input columns ({{azimuth}}: its table's own names; they override a demo
-    setting), the built-ins (RUN_BUILTINS: they win over a column of the same name) and `extra` (what the caller adds
-    for the round, e.g. Monte Carlo's seed: it wins too). The lists: {{study_cli}} and {{param_pairs}}."""
+    setting), the built-ins (RUN_BUILTINS: they win over a column of the same name), Monte Carlo's (MC_BUILTINS, with a
+    `monte_carlo` block: per_run {{seed}} {{mc_index}} {{mc_count}} of this run, inside {{seed}} {{mc_count}}; they win
+    over a column too) and `extra` (what the caller adds for the round: it wins over all). The lists: {{study_cli}} and
+    {{param_pairs}}."""
     t = next((x for x in s.tables if x.id == p.table), None)
     pairs = param_pairs(s, p)
     fixed = {**_base_values(s, rdir, r.round, p.table, extra), "sim_exe": _sim_exe(s, t) if t else "",
              "results_file": results_file(s, p.table, p.run_id, r.round), "run_index": studies.run_index(p),
              "param_count": len(pairs) // 2}
-    won = set(RUN_BUILTINS) | set(extra or {})
-    vals = ph.run_values({**fixed, **{k: v for k, v in p.values.items() if k not in won}}, p.run_id, p.table, r.round)
+    mc = {k: v for k, v in montecarlo.placeholders(montecarlo.settings(s), p).items() if k not in (extra or {})}
+    won = set(RUN_BUILTINS) | set(extra or {}) | set(mc)
+    vals = ph.run_values({**fixed, **{k: v for k, v in p.values.items() if k not in won}, **mc}, p.run_id, p.table, r.round)
     return vals, {"study_cli": study_cli(), "param_pairs": pairs}
 
 
 def placeholder_clashes(s: studies.Study, props: Sequence[studies.Proposal]) -> List[str]:
     """A1: the runs' columns named like a built-in placeholder - in the launcher block that name is the built-in, never
     the column (said with what to do; the column still goes into {{param_pairs}})."""
+    mc = montecarlo.settings(s)
+    # MC: with the block on, seed / mc_index / mc_count are Monte Carlo's - per_run's own seed column is not a clash
+    mine = set(MC_BUILTINS) - ({mc.column} if mc.per_run else set()) if mc is not None else set()
     out = []
-    for tid, col in dict.fromkeys((p.table, c) for p in props for c in p.values if c in RUN_BUILTINS):
+    for tid, col in dict.fromkeys((p.table, c) for p in props for c in p.values if c in RUN_BUILTINS or c in mine):
+        whose = "the app's" if col in RUN_BUILTINS else "Monte Carlo's"
         out.append(f"Table {tid}: the column '{col}' has the name of a built-in placeholder - {{{{{col}}}}} in the launcher "
-                   f"block is the app's {col}, not the column's value (the column is still in {{{{param_pairs}}}}). "
+                   f"block is {whose} {col}, not the column's value (the column is still in {{{{param_pairs}}}}). "
                    f"To pass it by name, rename the column (in the table and in your program).")
     return out
 
@@ -274,14 +297,17 @@ def results_file(s: studies.Study, table: str, run_id: str, k: Optional[int] = N
     the run's id (`statistics_*.csv` -> `statistics_<run_id>.csv`); else its results glob with the wildcard made `.csv`."""
     R = results_settings(s)
     if R["dir"]:
-        name = os.path.basename(R["pattern"].replace("\\", "/"))
-        name = name.replace("*", run_id, 1) if "*" in name else run_id + (os.path.splitext(name)[1] or ".csv")
-        name = re.sub(r"[*?]", "", name)
-        return os.path.join(results_dir(s, table, k), name)
+        return _file_in(results_dir(s, table, k), R["pattern"], run_id)
     pat = _result_glob(s, table, run_id)
     base = re.sub(r"[*?]+$", "", pat)
     base = re.sub(r"[*?]", "", base)
     return os.path.normpath(base if os.path.splitext(base)[1] else base + ".csv")
+
+
+def _file_in(d: str, pattern: str, run_id: str) -> str:
+    name = os.path.basename(pattern.replace("\\", "/"))
+    name = name.replace("*", run_id, 1) if "*" in name else run_id + (os.path.splitext(name)[1] or ".csv")
+    return os.path.join(d, re.sub(r"[*?]", "", name))
 
 
 def run_settings(s: studies.Study) -> Dict[str, Any]:
@@ -702,6 +728,9 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                     jobs.append((ph.render_args(L.submit, {**vals, "params_files": lf, "params_file": path}, lists), p, t.id))
     except ph.PlaceholderError as e:
         per_run = {c for p in r.proposals for c in p.values} | {"run_id", "run_index", "params_file", "param_pairs", "param_count"}
+        mcs = montecarlo.settings(s)
+        if mcs is not None and mcs.per_run:
+            per_run |= {"seed", "mc_index"}          # MC per_run: a run's own sample
         used = {n for a in L.submit for n in ph.names(a)}
         hint = (" A run's own placeholders ({{column}}, {{run_id}}, {{run_index}}, {{param_pairs}}) exist only when the "
                 "command is run once per run: set submit_mode to \"run\"." if mode == "round" and used & per_run else "")
@@ -722,7 +751,9 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     for w in warnings:
         _note(rdir, w)
     wrapper = L.run_as == "wrapper" and not nw
-    record: Dict[str, Any] = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None}
+    # `ends` (B1): this round's merge runs when the round has ended (end_round) - a record without it is older
+    record: Dict[str, Any] = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None,
+                              "ends": 1}
     if wrapper:
         record["run_as"] = "wrapper"              # C1: the round's command ran the runs - its end is theirs
     before = _read_record(rdir) if rerun else {}
@@ -744,19 +775,16 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         record["stopped"] = sorted(k2 for k2, c in codes.items() if c == STOPPED)
         record["times"] = {k2: v for k2, v in _TIMES.get(os.path.abspath(rdir), {}).items()}
         record["finished"] = time.time()
-        if merge_settings(s)["by"] == "command":
-            try:
-                run_merge(s, r.round)          # EV4: the user's merge program, once the round's runs have ended
-            except (ValueError, OSError) as e:
-                # C7: said in the round's report and in the panel; the round ends (nothing more will come)
-                record["merge_error"] = str(e)
-                with open(log, "a", encoding="utf-8") as lf:
-                    lf.write(f"{e}\n")
         with _RECORD_LOCK:
-            said = _read_record(rdir).get("stopped_at")
-            if said:                           # Stop now while the round ran: kept (its record is written again here)
-                record["stopped_at"] = said
+            now_rec = _read_record(rdir)
+            for kept in ("stopped_at", "ended", "merge_error", "collected_at"):
+                if now_rec.get(kept):          # Stop now / the round's end while it ran: kept (its record is written again)
+                    record[kept] = now_rec[kept]
             _write_record(rdir, record)
+        if farm_settings(s)["returns"] != "queued":
+            # B1: the commands' return ended the runs - the round has ended: its merge (EV4: the user's program) runs
+            # now, once; a farm that only queued them ends on its results (status)
+            end_round(s, r.round, "stopped" if record.get("stopped_at") or _STOPS[os.path.abspath(rdir)].is_set() else "runs_ended")
         if on_done:
             on_done()
 
@@ -846,33 +874,84 @@ def _read_record(rdir: str) -> Dict[str, Any]:
 
 # ------------------------------------------------------------------ results
 
+READ_THREADS = 16                    # B3: result files read at once (a thread waiting on the disk or the network frees the GIL)
+READ_CHUNK = 32                      # files per task
+
+
+def read_bytes(files: Sequence[str]) -> List[Optional[bytes]]:
+    """B3 (the owner's design): every file's bytes, read in parallel - a slot per file, allocated first; each thread
+    fills only its own slot, none writes the shared output. None: the file could not be read."""
+    slots: List[Optional[bytes]] = [None] * len(files)
+
+    def some(lo: int, hi: int) -> None:
+        for i in range(lo, hi):
+            try:
+                with open(files[i], "rb") as fh:
+                    slots[i] = fh.read()
+            except OSError:
+                pass
+    step = READ_CHUNK
+    if len(files) <= step:
+        some(0, len(files))
+    else:                               # a task per chunk of files: a future per file costs more than a local read
+        with cf.ThreadPoolExecutor(max_workers=READ_THREADS) as ex:
+            for f in [ex.submit(some, lo, min(lo + step, len(files))) for lo in range(0, len(files), step)]:
+                f.result()
+    return slots
+
+
 def read_small_csvs(files: Sequence[str], source: bool = False) -> pd.DataFrame:
-    """Many small CSV files (one row each, or several) as one table, fast: the texts joined under their header and
-    parsed once (5 000 files in well under a second). Files with another header are parsed as their own group.
-    source: a `__file` column says which file each row came from (EV3: a row is matched to its run by its file)."""
-    groups: Dict[str, List[Tuple[str, str]]] = {}
-    for f in files:
-        try:
-            with open(f, encoding="utf-8-sig") as fh:
-                text = fh.read()
-        except OSError:
+    """Many small CSV files (one row each, or several) as one table, fast: the bytes read in parallel (read_bytes), the
+    texts joined under their header and parsed once. Files with another header are parsed as their own group.
+    source: a `__file` column says which file each row came from (EV3: a row is matched to its run by its file).
+    B4: empty lines, lines of spaces and rows of empty cells skipped, a cell of spaces empty, a header with no rows =
+    no rows; df.attrs["skipped"] = {rows, where: [{file, lines}]} says what was skipped."""
+    import numpy as np
+    from svcore.sweep.io import SKIPPED_LINES_SHOWN, tidy
+    raw = read_bytes(files)
+    groups: Dict[str, List[int]] = {}
+    bodies: List[str] = [""] * len(files)
+    lead = np.zeros(len(files), dtype=np.int64)      # lines before the header (empty lines at the top)
+    for i, b in enumerate(raw):                      # a step per file, not per row
+        if b is None:
             continue
-        head, _, body = text.partition("\n")
-        if not body.strip():
-            continue
-        groups.setdefault(head.strip(), []).append((f, body if body.endswith("\n") else body + "\n"))
+        text = b.decode("utf-8-sig", errors="replace")
+        rest = text.lstrip()
+        lead[i] = text[:len(text) - len(rest)].count("\n")
+        head, _, body = rest.partition("\n")
+        body = body.rstrip()                         # a file's trailing newlines (and spaces) are not rows
+        if not body:
+            continue                                 # a header only: no rows
+        bodies[i] = body + "\n"
+        groups.setdefault(head.strip(), []).append(i)
     parts = []
-    for h, items in groups.items():
-        df = pd.read_csv(io.StringIO(h + "\n" + "".join(b for _, b in items)))
+    where: Dict[int, List[int]] = {}
+    for h, idx in groups.items():
+        ix = np.array(idx, dtype=np.int64)
+        counts = np.array([bodies[i].count("\n") for i in idx], dtype=np.int64)
+        # every line a row (empty ones too): a row's file and line follow from the counts, no step per row
+        df = pd.read_csv(io.StringIO(h + "\n" + "".join(bodies[i] for i in idx)), skip_blank_lines=False)
+        if len(df) == int(counts.sum()):
+            first = np.repeat(np.cumsum(counts) - counts, counts)
+            fi = np.repeat(ix, counts)
+            line = np.arange(len(df)) - first + 2 + lead[fi]
+        else:                                        # a quoted line break somewhere: file by file
+            one = [pd.read_csv(io.StringIO(h + "\n" + bodies[i]), skip_blank_lines=False) for i in idx]
+            fi = np.concatenate([np.full(len(d), i, dtype=np.int64) for d, i in zip(one, idx)])
+            line = np.concatenate([np.arange(len(d)) + 2 + lead[i] for d, i in zip(one, idx)])
+            df = pd.concat(one, ignore_index=True, sort=False)
+        df, dropped = tidy(df)
+        for k in dropped:
+            where.setdefault(int(fi[k]), []).append(int(line[k]))
         if source:
-            lines = [sum(1 for ln in b.splitlines() if ln.strip()) for _, b in items]
-            if sum(lines) == len(df):
-                df["__file"] = [f for (f, _), n in zip(items, lines) for _ in range(n)]
-            else:                       # a quoted line break somewhere: file by file
-                one = [pd.read_csv(io.StringIO(h + "\n" + b)).assign(__file=f) for f, b in items]
-                df = pd.concat(one, ignore_index=True, sort=False)
+            keep = np.ones(len(fi), dtype=bool)
+            keep[dropped] = False
+            df["__file"] = np.asarray(files, dtype=object)[fi[keep]]
         parts.append(df)
-    return pd.concat(parts, ignore_index=True, sort=False) if parts else pd.DataFrame()
+    out = pd.concat(parts, ignore_index=True, sort=False) if parts else pd.DataFrame()
+    out.attrs["skipped"] = {"rows": sum(len(v) for v in where.values()),
+                            "where": [{"file": files[i], "lines": sorted(v)[:SKIPPED_LINES_SHOWN]} for i, v in sorted(where.items())]}
+    return out
 
 
 def _result_glob(s: studies.Study, table: str, run_id: str) -> str:
@@ -992,63 +1071,147 @@ def empty_results(s: studies.Study, k: Optional[int] = None) -> int:
     return n
 
 
-def _dir_results(s: studies.Study, r: studies.Round, rdir: str) -> Tuple[Dict[str, List[Dict[str, Any]]], Dict[str, str],
-                                                                          Dict[str, List[Dict[str, Any]]], int]:
-    """EV3: every file of the round's results folders (the pattern), each row given to its run - the file is the
-    run's {{results_file}} -> the run's id is in the file's name -> a `run_id` column -> the inputs within
-    `match_tol` (the closest run). Returns run_id -> its rows, run_id -> its file, table -> the rows that match no run
-    (kept: they are results too), and the duplicate rows (a run already answered: counted, not kept)."""
+def _name_owner(s: studies.Study, r: studies.Round, props: List[studies.Proposal], files: Sequence[str]) -> Dict[str, str]:
+    """EV3: the run each file belongs to by its name - the run's {{results_file}}, else the run's id inside the file's
+    name. A step per file (not per row). file -> run_id, files of no run left out."""
+    ids = {p.run_id for p in props}
     R = results_settings(s)
-    by_dir: Dict[str, List[studies.Proposal]] = {}
-    for q in r.proposals:
-        by_dir.setdefault(results_dir(s, q.table, r.round), []).append(q)
-    p: Optional[studies.Proposal]
-    got: Dict[str, List[Dict[str, Any]]] = {}
-    src: Dict[str, str] = {}
-    lost: Dict[str, List[Dict[str, Any]]] = {}
+    if R["dir"]:                         # the folder once per table, not once per run
+        dirs = {tb: results_dir(s, tb, r.round) for tb in {p.table for p in props}}
+        by_path = {_fkey(_file_in(dirs[p.table], R["pattern"], p.run_id)): p.run_id for p in props}
+    else:
+        by_path = {_fkey(results_file(s, p.table, p.run_id, r.round)): p.run_id for p in props}
+    lens = sorted({len(i) for i in ids})
+    out: Dict[str, str] = {}
+    for f in files:
+        rid = by_path.get(_fkey(f))
+        if rid is None:
+            name = os.path.basename(f)
+            rid = next((name[i:i + n] for n in lens for i in range(len(name) - n + 1) if name[i:i + n] in ids), None)
+        if rid is not None:
+            out[f] = rid
+    return out
+
+
+def _fkey(f: str) -> str:
+    return os.path.normcase(os.path.abspath(f))
+
+
+def _rows_of(s: studies.Study, rdir: str, files: Sequence[str]) -> pd.DataFrame:
+    """Every row of these result files as one table with a `__file` column: CSV rows read in parallel and parsed once
+    (read_small_csvs); another format (JSON, a series reduced, a converter) a row per file."""
+    if not files:
+        return pd.DataFrame()
+    if s.launcher.results.format == "csv_row" and not s.launcher.results.converter:
+        return read_small_csvs(files, source=True)
+    recs = []
+    for f in files:
+        try:
+            recs.append({**_parse_result(s, f, rdir), "__file": f})
+        except LauncherError:                    # the converter failed, a reducer is wrong: said, as before
+            raise
+        except (OSError, ValueError, KeyError, IndexError):     # half written, or not this format: no row (yet)
+            continue
+    return pd.DataFrame.from_records(recs) if recs else pd.DataFrame()
+
+
+def match_rows(df: pd.DataFrame, props: List[studies.Proposal], owner: Dict[str, str], tol: float) -> pd.Series:
+    """B3: each row's run, vectorised - its file's run (by name: `owner`), else a `run_id` column naming a run, else
+    its input values: the same values (a pandas merge on them), else within `tol` (relative) of the closest run (only
+    the rows the merge left - numpy over every run). A run keeps EVERY row that matches it (a Monte Carlo run: a row
+    per sample), in file order. Returns the run_id of each row (NaN: no run)."""
+    import numpy as np
+    run = (df["__file"].map(owner) if "__file" in df.columns else pd.Series(np.nan, index=df.index)).astype(object)
+    ids = {p.run_id for p in props}
+    left = run.isna()
+    if left.any() and "run_id" in df.columns:
+        col = df.loc[left, "run_id"]
+        txt = col.astype(str)
+        hit = txt.where(txt.isin(ids))
+        if pd.api.types.is_integer_dtype(col.dtype) and ids:        # the program wrote 7 for r007
+            z = txt.str.zfill(max(len(i) for i in ids))
+            hit = hit.fillna(z.where(z.isin(ids)))
+        run.loc[left] = hit
+        left = run.isna()
+    if left.any():
+        rest = df.loc[left]
+        by_cols: Dict[Tuple[str, ...], List[studies.Proposal]] = {}
+        for p in props:
+            by_cols.setdefault(tuple(sorted(p.values)), []).append(p)
+        for cols, ps in by_cols.items():
+            if not cols or not set(cols) <= set(rest.columns) or rest.empty:
+                continue
+            num = [c for c in cols if all(isinstance(p.values[c], (int, float)) and not isinstance(p.values[c], bool) for p in ps)]
+            keys = pd.DataFrame({c: (pd.to_numeric(rest[c], errors="coerce").round(12) if c in num else rest[c].astype(str))
+                                 for c in cols}, index=rest.index)
+            mine = pd.DataFrame([{**{c: _kv(p.values[c]) for c in cols}, "__run": p.run_id} for p in ps])
+            for c in num:
+                mine[c] = mine[c].astype(float)
+            mine = mine.drop_duplicates(subset=list(cols), keep="last")
+            got = keys.reset_index().merge(mine, on=list(cols), how="left").set_index("index")["__run"]
+            run.loc[got.index] = run.loc[got.index].fillna(got)
+            rest = df.loc[run.isna()]
+        if not rest.empty:                       # within the tolerance: only the rows no exact value matched
+            near = _Inputs(props, tol)
+            for i, row in zip(rest.index, rest.to_dict("records")):
+                q = near.find(row)
+                if q is not None:
+                    run.loc[i] = q.run_id
+    return run
+
+
+def _newest_file(df: pd.DataFrame) -> Tuple[pd.DataFrame, int]:
+    """A run answered by two files (the same run written twice, a run sent again): the rows of its newest file kept
+    (its modification time, then its name), the other files' rows counted as duplicates. Rows of ONE file are all
+    kept - several rows per run are samples, not duplicates."""
+    if df.empty or "__file" not in df.columns:
+        return df, 0
+    pairs = df[["__run", "__file"]].drop_duplicates()
+    many = pairs[pairs.duplicated("__run", keep=False)]
+    if many.empty:
+        return df, 0
+
+    def age(f: str) -> Tuple[float, str]:
+        try:
+            return os.path.getmtime(f), f
+        except OSError:
+            return 0.0, f
+    best = {rid: max(g["__file"], key=age) for rid, g in many.groupby("__run", sort=False)}
+    drop = df["__run"].isin(list(best)) & (df["__file"] != df["__run"].map(best))
+    return df[~drop], int(drop.sum())
+
+
+def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[Callable[[str, Optional[str]], bool]] = None
+                 ) -> Tuple[pd.DataFrame, Dict[str, str], Dict[str, pd.DataFrame], int, Dict[str, Any]]:
+    """EV3: every file of the round's results folders (the pattern), each row given to its run (match_rows). ready:
+    whether a file is fully written (B1) - one that is not is left for the next look. Returns the rows that match a run
+    (a `__run` column; every row of a run, in file order), run_id -> its file, table -> the rows that match no run (kept:
+    they are results too), the duplicate rows (a second file of a run: counted, not kept) and what reading skipped (B4)."""
+    from svcore.sweep.io import skipped_merge
+    R = results_settings(s)
+    by_dir = _by_results_dir(s, r)
+    got, lost, notes = [], {}, []
     dup = 0
-    key = lambda f: os.path.normcase(os.path.abspath(f))   # noqa: E731
     for d, props in by_dir.items():
         files = _sources(s, r.round, d, list(dict.fromkeys(q.table for q in props)))
-        if not files:
+        owner = _name_owner(s, r, props, files)
+        if ready is not None and merge_settings(s)["by"] == "app":     # a merged table is whole when it is read
+            files = [f for f in files if ready(f, owner.get(f))]
+        df = _rows_of(s, rdir, files)
+        if df.empty:
             continue
-        if s.launcher.results.format == "csv_row" and not s.launcher.results.converter:
-            df = read_small_csvs(files, source=True)
-            rows = [(str(x.pop("__file")), x) for x in df.to_dict("records")] if len(df) else []
-        else:
-            rows = [(f, _parse_result(s, f, rdir)) for f in files]
-        ids = {p.run_id: p for p in props}
-        by_path = {key(results_file(s, p.table, p.run_id, r.round)): p for p in props}
-        lens = sorted({len(i) for i in ids})
-        near = _Inputs(props, R["tol"])
-        owner: Dict[str, Optional[studies.Proposal]] = {}
-        for f in dict.fromkeys(f for f, _ in rows):
-            p = by_path.get(key(f))
-            if p is None:
-                name = os.path.basename(f)
-                p = next((ids[name[i:i + n]] for n in lens for i in range(len(name) - n + 1) if name[i:i + n] in ids), None)
-            owner[f] = p
-        claimed: Dict[str, str] = {}               # run_id -> the file that answered it by its name
-        for f, row in rows:
-            p = owner[f]
-            if p is not None:
-                if claimed.setdefault(p.run_id, f) != f:
-                    dup += 1
-                    continue
-            else:
-                rid = row.get("run_id")
-                p = None if rid is None else ids.get(str(rid)) or (ids.get(str(rid).zfill(lens[-1])) if isinstance(rid, int) else None)
-                if p is None:
-                    p = near.find(row)
-                if p is not None and (p.run_id in got):
-                    dup += 1
-                    continue
-            if p is None:
-                lost.setdefault(props[0].table, []).append(row)
-                continue
-            got.setdefault(p.run_id, []).append(row)
-            src.setdefault(p.run_id, f)
-    return got, src, lost, dup
+        notes.append(df.attrs.get("skipped"))
+        df["__run"] = match_rows(df, props, owner, R["tol"])
+        hit = df["__run"].notna()
+        if (~hit).any():
+            lost[props[0].table] = df[~hit].drop(columns="__run")
+        mine, n = _newest_file(df[hit])
+        dup += n
+        got.append(mine)
+    rows = pd.concat(got, ignore_index=True, sort=False) if got else pd.DataFrame(columns=["__run", "__file"])
+    one = rows.drop_duplicates("__run", keep="last") if len(rows) else rows      # a file per run now (_newest_file)
+    src = dict(zip(one["__run"], one["__file"])) if "__file" in one.columns else {}
+    return rows, {k2: str(v) for k2, v in src.items()}, lost, dup, skipped_merge(notes)
 
 
 def _kv(v: Any) -> Any:
@@ -1189,30 +1352,43 @@ def _live(state: str, code: Optional[int], times: Optional[List[Optional[float]]
     return state
 
 
-def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], columns: Sequence[str]) -> Dict[str, Any]:
+NO_RESULT_SHOWN = 200                # the runs without a result the report names (the count says how many in all)
+
+
+def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], columns: Sequence[str],
+                 ended: Optional[Dict[str, Any]] = None, skipped: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """EV4: the check of a round - sent, back, missing, failed (exit code / time limit), rows of no run, duplicate rows,
-    the outputs Columns expects that no row has."""
+    the outputs Columns expects that no row has. B1: why the round ended (`ended.reason`, one of END_REASONS; None while
+    it runs). B2: `partial` - merged before the round ended (*Merge now*: a snapshot); `no_result` the runs without a
+    result. B4: `skipped` - the empty lines / rows of empty cells the reading skipped, by file and line."""
     runs = st["runs"]
     failed = [{"run_id": x["run_id"], "code": x.get("code"), "timed_out": x.get("live") == "timed_out"}
               for x in runs if x["state"] == "failed"]
     expected = sorted({c for t in s.tables for c, role in (t.roles or {}).items() if role == "output"})
+    none = [x["run_id"] for x in runs if x["state"] != "done"]
     return {"round": st["round"], "sent": len(runs), "back": st["counts"]["done"], "missing": st["counts"]["missing"],
             "running": st["counts"]["submitted"], "failed": failed, "timed_out": sum(1 for f in failed if f["timed_out"]),
             "unmatched": st.get("unmatched", 0), "duplicates": st["duplicates"],
             "outputs_missing": [c for c in expected if c not in columns] if st["counts"]["done"] else [],
             "merge": merge_settings(s)["by"], "finished": st["finished"], "at": time.time(),
+            "ended": {"reason": ended["reason"], "at": ended["at"]} if ended else None,
+            "partial": bool(rec) and not ended, "no_result": none[:NO_RESULT_SHOWN], "no_result_count": len(none),
+            "skipped": skipped or {"rows": 0, "where": []},
             **({"merge_error": str(rec["merge_error"])} if rec.get("merge_error") else {})}
 
 
 def merge(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
-    """*Merge again* (and `study merge`): the user's program run again (by command), the round's rows read again from
-    where they are, the round's table and report written. Returns the report."""
+    """*Merge now* / *Merge again* (and `study merge`) - one command: the user's program run (by command) on the files
+    there now, the round's rows read again, the round's table and report written. B2: on a round still running (or
+    stopped) it is a snapshot - the report says `partial` and names the runs without a result; the round's own merge
+    still runs once when it ends (end_round). Returns the report."""
     run_merge(s, k)
     rdir = round_dir(s, get_round(s, k))
-    rec = _read_record(rdir)
-    if rec.pop("merge_error", None) is not None:      # C7: merged now - the round's error is gone
-        _write_record(rdir, rec)
-    return status(s, k)["report"]
+    with _RECORD_LOCK:
+        rec = _read_record(rdir)
+        if rec.get("ended") and rec.pop("merge_error", None) is not None:      # C7: merged now - the error is gone
+            _write_record(rdir, rec)
+    return status(s, k, snapshot=True)["report"]
 
 
 def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) -> Dict[str, Any]:
@@ -1274,15 +1450,58 @@ def _poll_gone(s: studies.Study, r: studies.Round, rdir: str, rec: Dict[str, Any
     return {rid for rid, t in mem["gone"].items() if now - t >= GONE_GRACE_S}
 
 
-def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save: bool = True) -> Dict[str, Any]:
-    """Each run of the round: done (a result found), failed (a marker, or its command failed), submitted, or
-    missing (the round timed out). Collects what came back into collected_<table>.csv and marks the
-    proposals in the history. The /api shape (tests/fixtures/sweeps/launcher_status.json)."""
+SETTLE_S = 1.0                       # B1: a result file whose size has not changed this long is fully written
+END_REASONS = ("runs_ended", "results_in", "time_limit", "queue_gone", "stopped")
+_SEEN: Dict[str, Dict[str, Any]] = {}            # round folder -> its record's start, file -> [size, mtime, seen since]
+_END_LOCKS: Dict[str, threading.Lock] = {}       # round folder -> held while its end (the merge) is done
+
+
+def complete_settings(s: studies.Study) -> Dict[str, Any]:
+    """B1: when a run's result file counts as fully written - its run's process has ended, else its size unchanged for
+    `status.settle_s` seconds (default 1), or - when the study gives `status.done_glob` - the run's marker file
+    exists (written by the run after its result: then no settle time)."""
+    ex = s.launcher.status.extra
+    st = ex.get("settle_s")
+    done = ex.get("done_glob")
+    return {"settle": float(st) if isinstance(st, (int, float)) and not isinstance(st, bool) and st >= 0 else SETTLE_S,
+            "done_glob": done.strip() if isinstance(done, str) and done.strip() else ""}
+
+
+def _settled(rdir: str, started: Any, path: str, settle: float, now: float) -> bool:
+    """The file's size and modification time unchanged for `settle` s - as seen by earlier looks of this round, or by
+    the file's own modification time (a result written before the app looked)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    mem = _SEEN.get(rdir)
+    if mem is None or mem.get("started") != started:
+        mem = _SEEN[rdir] = {"started": started, "files": {}}
+    sig = (st.st_size, st.st_mtime_ns)
+    old = mem["files"].get(path)
+    if old is None or old[0] != sig:
+        mem["files"][path] = (sig, now)
+        since = now
+    else:
+        since = old[1]
+    return now - since >= settle or 0 <= now - st.st_mtime >= settle
+
+
+def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save: bool = True,
+           snapshot: bool = False) -> Dict[str, Any]:
+    """Each run of the round: done (a result found, fully written), failed (a marker, or its command failed),
+    submitted, or missing (the round timed out). The proposals in the history marked. The /api shape
+    (tests/fixtures/sweeps/launcher_status.json).
+    B1: when the round has ended (end_round: every run's process ended, every result in, the time limit, the queue
+    check, Stop now) its merge runs once and the round's table (collected_<table>.csv, the whole table) and its report
+    are written - with `collect`; a round still running is only looked at. snapshot (B2, *Merge now*): the table and
+    the report written now from what is there (the report says partial until the round has ended)."""
     r = get_round(s, k)
     rdir = round_dir(s, r)
+    key = os.path.abspath(rdir)
     rec = _read_record(rdir)
     codes = rec.get("exit_codes") or {}
-    times = {**(rec.get("times") or {}), **_TIMES.get(os.path.abspath(rdir), {})}
+    times = {**(rec.get("times") or {}), **_TIMES.get(key, {})}
     timeout = round_timeout(s)
     # past the round's time limit: what has not come back is missing (a farm's submit has returned long before - C3)
     late = bool(timeout and rec.get("started") and time.time() - rec["started"] > timeout)
@@ -1294,17 +1513,46 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     wrapper = rec.get("run_as") == "wrapper" if "run_as" in rec or not rec else (
         s.launcher.run_as == "wrapper" and not s.launcher.local_workers and rec.get("mode") == "round")
     queued = farm["returns"] == "queued"
-    stopped = bool(rec.get("stopped_at")) or bool(_STOPS.get(os.path.abspath(rdir)) and _STOPS[os.path.abspath(rdir)].is_set())
+    stopped = bool(rec.get("stopped_at")) or bool(_STOPS.get(key) and _STOPS[key].is_set())
     closed = bool(fin and (stopped or rec.get("merge_error")))
+    ended = rec.get("ended") if isinstance(rec.get("ended"), dict) else None
     by_time: set = set()                         # the runs only the time limit ended
     tables = {t.id: t for t in s.tables}
     in_dir = matched_mode(s)
-    got: Dict[str, List[Dict[str, Any]]] = {}
+    mby = merge_settings(s)["by"]
+    comp = complete_settings(s)
+    now = time.time()
+    # every command returned and that ended its runs (or nothing of the app's runs: no record; or the round has ended):
+    # what is there is whole
+    every_ended = (bool(fin) and not queued) or not rec or ended is not None
+
+    def marker(rid: str, table: str) -> bool:
+        return bool(comp["done_glob"]) and bool(glob.glob(os.path.join(s.folder, ph.render(
+            comp["done_glob"], {"run_id": rid, "table": table}, "raw", "status.done_glob"))))
+    tab_of = {p.run_id: p.table for p in r.proposals}
+
+    def ready(path: str, rid: Optional[str]) -> bool:
+        """B1: the file is fully written - its run's process has ended, its marker is there, or it has settled."""
+        if every_ended or (rid is not None and not queued and rid in codes) or (rid is not None and marker(rid, tab_of.get(rid, ""))):
+            return True
+        if comp["done_glob"] and rid is not None:
+            return False                         # the study says when a result is whole: its marker
+        return _settled(key, rec.get("started"), path, comp["settle"], now)
+    rows = pd.DataFrame(columns=["__run", "__file"])
     src: Dict[str, str] = {}
-    lost: Dict[str, List[Dict[str, Any]]] = {}
+    lost: Dict[str, pd.DataFrame] = {}
     dup = 0
+    skipped: Dict[str, Any] = {"rows": 0, "where": []}
     if in_dir:                                   # EV3: the results folder, each row given to its run
-        got, src, lost, dup = _dir_results(s, r, rdir)
+        rows, src, lost, dup, skipped = _dir_results(s, r, rdir, ready)
+    in_rows = set(rows["__run"].unique()) if len(rows) else set()
+    # B1: the user's merge program (or the wrapper's file) has not made the round's table yet - a run's result is seen
+    # in the results folder by its name (that tells when the round has ended; its rows come from the merged table)
+    raw: set = set()
+    if in_dir and mby != "app" and not ended:
+        for d, props in _by_results_dir(s, r).items():
+            files = _pattern_files(d, results_settings(s)["pattern"])
+            raw |= {rid for f, rid in _name_owner(s, r, props, files).items() if ready(f, rid)}
     # results by table: one listing per table, not one glob per run (thousands of runs in a folder)
     hits_of: Dict[str, List[str]] = {}
     for tid in ({p.table for p in r.proposals} if not in_dir else ()):
@@ -1316,34 +1564,36 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             name = os.path.relpath(f, s.folder)
             for i in range(len(name) - n + 1):
                 if name[i:i + n] in ids and _matches(s, tid, name[i:i + n], f):
-                    hits_of.setdefault(name[i:i + n], []).append(f)
+                    if ready(f, name[i:i + n]):
+                        hits_of.setdefault(name[i:i + n], []).append(f)
                     break
     runs = []
-    rows: Dict[str, List[Any]] = {}
+    files_of: Dict[str, List[Tuple[studies.Proposal, str]]] = {}
     pending_by_values: List[studies.Proposal] = []
     for p in r.proposals:
         hits = hits_of.get(p.run_id, []) or ([src[p.run_id]] if p.run_id in src else [])
-        marker = s.launcher.status.failed_glob and glob.glob(os.path.join(s.folder, ph.render(
+        marked = s.launcher.status.failed_glob and glob.glob(os.path.join(s.folder, ph.render(
             s.launcher.status.failed_glob, {"run_id": p.run_id, "table": p.table}, "raw", "status.failed_glob")))
         # a run's exit code - its own (run mode), else its table's command's (round mode: one command per table)
         code = codes.get(p.run_id, codes.get(p.table) if rec.get("mode") == "round" else None)
-        if hits:
-            dup += len(hits) - 1
-            state, res = "done", sorted(hits)[0]
-        elif marker or (code is not None and code != 0):
+        if hits or p.run_id in raw:
+            if len(hits_of.get(p.run_id, [])) > 1:
+                dup += len(hits_of[p.run_id]) - 1
+            state, res = "done", (sorted(hits, key=_newest)[-1] if hits else None)
+        elif marked or (code is not None and code != 0):
             state, res = "failed", None
         elif p.state == "pending" and not rec:
             state, res = "pending", None
         else:
             # one command per run (run mode) and that command is done, or the wrapper that ran the round has ended
             # (C1): nothing more will come for it - unless the command only queued it (C2: submit_returns "queued")
-            ended = bool(fin) and not queued and (
+            over = bool(fin) and not queued and (
                 (rec.get("mode") == "run" and p.run_id in codes and time.time() - fin > 2)
                 or (rec.get("mode") == "round" and wrapper))
-            ended = ended or closed or p.run_id in gone
-            if late and not ended:
+            over = over or closed or p.run_id in gone
+            if late and not over:
                 by_time.add(p.run_id)
-            state, res = ("missing" if late or ended else "submitted"), None
+            state, res = ("missing" if late or over else "submitted"), None
             pending_by_values.append(p)
         tm = times.get(p.run_id)
         plog = run_log(rdir, p.run_id)
@@ -1351,39 +1601,54 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                      "live": _live(state, code, tm), "code": code,
                      "seconds": round((tm[1] or time.time()) - tm[0], 2) if tm and tm[0] else None,
                      "log": os.path.relpath(plog, s.folder).replace(os.sep, "/") if os.path.isfile(plog) else None})
-        if state in ("done", "failed"):
-            p.state = state
-        if state == "done" and collect:
-            rows.setdefault(p.table, []).append((p, got[p.run_id] if p.run_id in got else res))
+        if state == "failed" or (state == "done" and (not in_dir or p.run_id in in_rows)):
+            p.state = state                      # (a result seen only by its name waits for the merged table)
+        if state == "done" and not in_dir and res:
+            files_of.setdefault(p.table, []).append((p, res))
     # not found by run_id: by the run's input values (a launcher that names its results its own way)
-    if pending_by_values and not in_dir:
+    if pending_by_values and not in_dir and s.launcher.results.format == "csv_row":
         for tid in {p.table for p in pending_by_values}:
-            pat = _result_glob(s, tid, "*")
-            files = [f for f in glob.glob(pat) if not f.endswith(".tmp")]
-            if not files or s.launcher.results.format != "csv_row":
+            want = [q for q in pending_by_values if q.table == tid]
+            files = [f for f in glob.glob(_result_glob(s, tid, "*")) if not f.endswith(".tmp") and ready(f, None)]
+            df = read_small_csvs(files, source=True) if files else pd.DataFrame()
+            if df.empty:
                 continue
-            allrows = read_small_csvs(files)
-            for p in [q for q in pending_by_values if q.table == tid]:
-                m = pd.Series(True, index=allrows.index)
-                for c, v in p.values.items():
-                    if c not in allrows.columns:
-                        m &= False
-                        break
-                    m &= (pd.to_numeric(allrows[c], errors="coerce") - float(v)).abs() < 1e-9 if isinstance(v, (int, float)) else allrows[c].astype(str) == str(v)
-                if m.any():
-                    dup += int(m.sum()) - 1
-                    p.state = "done"
-                    entry = next(x for x in runs if x["run_id"] == p.run_id)
-                    entry["state"] = "done"
-                    if collect:
-                        rows.setdefault(tid, []).append((p, allrows[m].iloc[0].to_dict()))   # type: ignore[arg-type]
-    if collect:
-        _collect(s, r, rdir, rows, tables, lost)
+            df["__run"] = match_rows(df, want, {}, 1e-9)
+            df, n = _newest_file(df[df["__run"].notna()])
+            dup += n
+            for rid in set(df["__run"]):
+                p = next(q for q in want if q.run_id == rid)
+                p.state = "done"
+                entry = next(x for x in runs if x["run_id"] == rid)
+                entry["state"] = entry["live"] = "done"
+            rows = pd.concat([rows, df], ignore_index=True, sort=False)
+    if files_of:                                 # the glob's files of the runs done: every row of each (B3)
+        for tid, items in files_of.items():
+            owner = {f: p.run_id for p, f in items}
+            df = _rows_of(s, rdir, list(owner))
+            if not df.empty:
+                df["__run"] = df["__file"].map(owner)
+                rows = pd.concat([rows, df], ignore_index=True, sort=False)
+                skipped = _skipped_sum(skipped, df.attrs.get("skipped"))
     timed_out = late and (not fin or any(x["state"] == "missing" for x in runs if x["run_id"] in by_time))
     counts = {k2: sum(1 for x in runs if x["state"] == k2) for k2 in ("submitted", "done", "failed", "missing")}
+    finished = counts["submitted"] == 0 and not any(x["state"] == "pending" for x in runs)
+    if collect and rec and finished and not ended and (fin or late or stopped):
+        # B1: the round has just ended - its merge, once (end_round is idempotent); then read again from what it made
+        why = ("stopped" if stopped else "time_limit" if by_time else
+               "queue_gone" if any(x["run_id"] in gone for x in runs if x["state"] == "missing") else
+               "results_in" if queued else "runs_ended")
+        rec = end_round(s, r.round, why)
+        if mby != "app":                         # the user's program (or the wrapper's file) made the table: read it
+            return status(s, k, collect, save, snapshot)
+        ended = rec.get("ended")
+    write = collect and (snapshot or not rec or (ended is not None and float(rec.get("collected_at") or 0) < float(ended["at"])))
+    if write:
+        tbl = {tid: g for tid, g in rows[rows["__run"].isin({x["run_id"] for x in runs if x["state"] == "done"})].groupby(
+            rows["__run"].map(tab_of), sort=False)} if len(rows) else {}
+        _collect(s, r, rdir, tbl, tables, lost)
     if save and s.path:
         studies.save(s)
-    finished = counts["submitted"] == 0 and not any(x["state"] == "pending" for x in runs)
     out = {"study": s.name, "round": r.round, "counts": counts, "runs": runs, "duplicates": dup,
            "timed_out": timed_out, "finished": finished}
     if in_dir:
@@ -1397,61 +1662,125 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             cols += list(pd.read_csv(os.path.join(rdir, f"collected_{tid}.csv"), nrows=0).columns)
         except (OSError, ValueError):
             pass
-    out["report"] = round_report(s, out, rec, cols)
-    if collect and rec and finished:
+    out["report"] = round_report(s, out, rec, cols, ended, skipped)
+    if write and rec:
         atomic_write(os.path.join(rdir, REPORT_JSON), json.dumps(out["report"]))
+        if ended is not None and not snapshot:
+            with _RECORD_LOCK:
+                now_rec = _read_record(rdir)
+                now_rec["collected_at"] = time.time()
+                _write_record(rdir, now_rec)
     return out
 
 
-def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, List[Any]], tables: Dict[str, studies.TableSpec],
-             lost: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> None:
-    """The round's results, one CSV per table: the run's inputs (as proposed), its outputs, run_id. EV3: a run may
-    answer with several rows (each one a row here); rows that match no run are kept with `matched` = 0 (their inputs
-    as the file gives them) - then every row says `matched`."""
+def _skipped_sum(a: Dict[str, Any], b: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    from svcore.sweep.io import skipped_merge
+    return skipped_merge([a, b])
+
+
+def _newest(f: str) -> Tuple[float, str]:
+    try:
+        return os.path.getmtime(f), f
+    except OSError:
+        return 0.0, f
+
+
+def _by_results_dir(s: studies.Study, r: studies.Round) -> Dict[str, List[studies.Proposal]]:
+    """The round's runs by the results folder they write to (the folder found once per table)."""
+    dirs = {tb: results_dir(s, tb, r.round) for tb in dict.fromkeys(q.table for q in r.proposals)}
+    out: Dict[str, List[studies.Proposal]] = {}
+    for q in r.proposals:
+        out.setdefault(dirs[q.table], []).append(q)
+    return out
+
+
+def end_round(s: studies.Study, k: Optional[int], reason: str) -> Dict[str, Any]:
+    """B1: the round has ended (`reason`, one of END_REASONS) - the user's merge program (by command) runs now, ONCE:
+    a second call, from the pool's end and from a status look at the same moment, does nothing. The record says why
+    and when (`ended`); the next status with collect writes the round's table and its report. A merge that fails is
+    said in the record (C7: `merge_error`) - the round has ended all the same. Returns the record."""
+    r = get_round(s, k)
+    rdir = round_dir(s, r)
+    with _END_LOCKS.setdefault(os.path.abspath(rdir), threading.Lock()):
+        rec = _read_record(rdir)
+        if not rec or rec.get("ended"):
+            return rec
+        err = ""
+        # a record from before B1 (no `ends`) had its merge run when its commands returned
+        if rec.get("ends") and merge_settings(s)["by"] == "command":
+            try:
+                run_merge(s, r.round)
+            except (ValueError, OSError) as e:
+                err = str(e)
+                _note(rdir, err)
+        with _RECORD_LOCK:
+            rec = _read_record(rdir)
+            rec["ended"] = {"reason": reason if reason in END_REASONS else "runs_ended", "at": time.time()}
+            if err:
+                rec["merge_error"] = err
+            _write_record(rdir, rec)
+        _note(rdir, f"round {r.round} ended ({rec['ended']['reason']})" + ("" if err else
+                    " - merged" if merge_settings(s)["by"] == "command" and rec.get("ends") else ""))
+    return rec
+
+
+def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.DataFrame], tables: Dict[str, studies.TableSpec],
+             lost: Optional[Dict[str, pd.DataFrame]] = None) -> None:
+    """The round's results, one CSV per table: the run's inputs (as proposed), its outputs, run_id. EV3 / B3: a run may
+    answer with several rows (each one a row here, in its file's order; the runs in the round's order); rows that match
+    no run are kept with `matched` = 0 (their inputs as the file gives them) - then every row says `matched`. `rows`:
+    table -> the rows with their run in `__run` (match_rows). Column by column (no Python step per row); one atomic
+    write per table."""
+    import numpy as np
     lost = lost or {}
-    for tid in list(rows) + [t for t in lost if t not in rows]:
-        items = rows.get(tid, [])
-        csv_files = [res for _, res in items if isinstance(res, str) and s.launcher.results.format == "csv_row"
-                     and not s.launcher.results.converter]
-        fast = read_small_csvs(csv_files) if csv_files else pd.DataFrame()
-        by_id = {str(x): i for i, x in enumerate(fast["run_id"])} if "run_id" in fast.columns else {}
+    for tid in list(rows) + [x for x in lost if x not in rows]:
+        fr = rows.get(tid, pd.DataFrame(columns=["__run"])).reset_index(drop=True)
+        props = [p for p in r.proposals if p.table == tid]
+        order = {p.run_id: i for i, p in enumerate(props)}
+        if len(fr):
+            fr = fr.iloc[np.argsort(fr["__run"].map(order).to_numpy(dtype=float), kind="stable")].reset_index(drop=True)
+        # here every row has its run (`__run`) and a run's rows are in their file's order - a Monte Carlo sample's
+        # number within its run (`fr.groupby("__run").cumcount()`) is taken here, for every way a row was matched
+        # the inputs are the run's own (as proposed); a result that echoes them under other names (Kp for P_gain)
+        # must not add a second copy of the column
         echo_names = set(tables[tid].rename.values()) | set(tables[tid].rename) if tid in tables else set()
-        out = []
-        for p, res in items:
-            if isinstance(res, list):
-                many = res
-            elif isinstance(res, dict):
-                many = [res]
-            elif p.run_id in by_id:
-                many = [fast.iloc[by_id[p.run_id]].to_dict()]
-            else:
-                many = [_parse_result(s, res, rdir)]
-            # the inputs are the run's own (as proposed); a result that echoes them under other names (Kp for
-            # P_gain) must not add a second copy of the column
-            echo = set(p.values) | echo_names
-            for outputs in many:
-                out.append({**_own(outputs, echo, p.run_id), **p.values, "run_id": p.run_id, "round": r.round})
-        if lost.get(tid):
-            for row in out:
-                row["matched"] = 1
-            out += [{**_own(row, set()), "run_id": "", "round": r.round, "matched": 0} for row in lost[tid]]
-        df = pd.DataFrame(out)
+        echo = {c for p in props for c in p.values} | echo_names
+        pos = fr["__run"].map(order).to_numpy(dtype=np.int64) if len(fr) else np.zeros(0, dtype=np.int64)
+        inputs = pd.DataFrame.from_records([p.values for p in props]).iloc[pos].reset_index(drop=True) if props else pd.DataFrame()
+        out = pd.concat([_own_columns(fr, echo, fr["__run"]), inputs], axis=1)
+        out = out.loc[:, ~out.columns.duplicated()]
+        out["run_id"] = fr["__run"].to_numpy()
+        out["round"] = r.round
+        if tid in lost and len(lost[tid]):
+            out["matched"] = 1
+            ex = lost[tid].reset_index(drop=True)
+            more = _own_columns(ex, set(), None)
+            more["run_id"] = ""
+            more["round"] = r.round
+            more["matched"] = 0
+            out = pd.concat([out, more], ignore_index=True, sort=False)
         path = os.path.join(rdir, f"collected_{tid}.csv")
         with atomic_path(path) as tmp:
-            df.to_csv(tmp, index=False, lineterminator="\n")
+            out.to_csv(tmp, index=False, lineterminator="\n")
         try:
             whole_table(s, tid)
         except Exception:   # noqa: BLE001 - the round's own file is what counts; the whole table is made again on open
             pass
 
 
-def _own(outputs: Dict[str, Any], echo: set, mine: str = "") -> Dict[str, Any]:
-    """A result row's own columns: not the inputs it echoes, not `round`; a `run_id` of the program's own (EV3: it
-    names its runs 1, 2, 3 ...) kept as `program_run_id` beside the study's."""
-    out = {k: v for k, v in outputs.items() if k not in echo and k not in ("round", "run_id")}
-    rid = outputs.get("run_id")
-    if rid is not None and not (isinstance(rid, float) and rid != rid) and str(rid) not in ("", mine):
-        out["program_run_id"] = rid
+def _own_columns(df: pd.DataFrame, echo: set, mine: Optional[pd.Series]) -> pd.DataFrame:
+    """_own for a whole table: a result's own columns - not the inputs it echoes, not `round`, not the reading's own
+    (`__file`, `__run`); a `run_id` of the program's own kept as `program_run_id` (not where it is the study's)."""
+    keep = [c for c in df.columns if c not in echo and c not in ("round", "run_id", "__file", "__run")]
+    out = df[keep].reset_index(drop=True).copy()
+    if "run_id" in df.columns:
+        rid = df["run_id"].reset_index(drop=True)
+        txt = rid.astype(str)
+        own = rid.notna() & (txt != "")
+        if mine is not None:
+            own &= txt != mine.reset_index(drop=True).astype(str)
+        if own.any():
+            out["program_run_id"] = rid.where(own)
     return out
 
 
@@ -1493,17 +1822,67 @@ def whole_table(s: studies.Study, tid: str) -> str:
         import hashlib
         key = hashlib.sha1(os.path.abspath(s.path or s.folder).encode("utf-8")).hexdigest()[:10]
         out = os.path.join(os.path.expanduser("~"), ".signalviewer", "study_tables", key, f"collected_{tid}.csv")
-    parts = []
-    for f, k in zip(files, rounds):
-        df = read_any(f)
-        if "round" not in df.columns:
-            df["round"] = k if k is not None else pd.NA
-        parts.append(df)
-    df = pd.concat(parts, ignore_index=True, sort=False)
+    # B3: the rounds in their order (round_10 after round_9, not after round_1); the files of no round first
+    order = sorted(range(len(files)), key=lambda i: (rounds[i] is not None, rounds[i] or 0))
+    files, rounds = [files[i] for i in order], [rounds[i] for i in order]
+    stats = [_stat(f) for f in files]
     os.makedirs(os.path.dirname(out), exist_ok=True)
+    side = _parts_path(out)
+    held = _read_parts(side, out)
+    n = len(held["files"]) if held else 0
+    if held and n <= len(files) and held["files"] == [[f, *st] for f, st in zip(files[:n], stats[:n])]:
+        # B3: only new files since the last time (the files it holds unchanged: their size and modification time) -
+        # their rows appended (the old rows copied as bytes, not read); a new file with a column the table lacks: rebuilt
+        if n == len(files):
+            return out
+        new = [_round_part(read_any(f), k) for f, k in zip(files[n:], rounds[n:])]
+        if all(set(map(str, d.columns)) <= set(held["columns"]) for d in new):
+            import shutil
+            with atomic_path(out) as tmp:
+                shutil.copyfile(out, tmp)
+                with open(tmp, "a", encoding="utf-8", newline="") as fh:
+                    for d in new:
+                        d.reindex(columns=held["columns"]).to_csv(fh, header=False, index=False, lineterminator="\n")
+            _write_parts(side, out, files, stats, held["columns"])
+            return out
+    parts = [_round_part(read_any(f), k) for f, k in zip(files, rounds)]
+    df = pd.concat(parts, ignore_index=True, sort=False)
     with atomic_path(out) as tmp:
         df.to_csv(tmp, index=False, lineterminator="\n")
+    _write_parts(side, out, files, stats, [str(c) for c in df.columns])
     return out
+
+
+def _round_part(df: pd.DataFrame, k: Optional[int]) -> pd.DataFrame:
+    if "round" not in df.columns:
+        df["round"] = k if k is not None else pd.NA
+    return df
+
+
+def _stat(f: str) -> List[int]:
+    st = os.stat(f)
+    return [int(st.st_size), int(st.st_mtime_ns)]
+
+
+def _parts_path(out: str) -> str:
+    d, name = os.path.split(out)
+    return os.path.join(d, f".{name}.parts.json")
+
+
+def _read_parts(side: str, out: str) -> Optional[Dict[str, Any]]:
+    """B3: what the whole table holds (its files with their size and modification time, its columns) - None when the
+    table itself has changed since (written by someone else, or gone): then it is made again."""
+    try:
+        with open(side, encoding="utf-8") as fh:
+            held = json.load(fh)
+        return held if held.get("table") == _stat(out) else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _write_parts(side: str, out: str, files: Sequence[str], stats: Sequence[List[int]], columns: Sequence[str]) -> None:
+    atomic_write(side, json.dumps({"files": [[f, *st] for f, st in zip(files, stats)], "columns": list(columns),
+                                   "table": _stat(out)}))
 
 
 def wait(s: studies.Study, k: Optional[int] = None, timeout: Optional[float] = None, poll: float = 0.5,

@@ -143,12 +143,16 @@ def test_found_by_values_when_the_launcher_names_results_its_own_way(tmp_path):
     p = next(x for x in s.history[-1].proposals if x.table == "A")
     os.makedirs(tmp_path / "results" / "A", exist_ok=True)          # the app made it before the runs
     row = {**p.values, "overshoot": 1.0, "settling_time": 2.0}
-    pd.DataFrame([row, row]).to_csv(tmp_path / "results" / "A" / "whatever_name.csv", index=False)   # twice: a duplicate
+    old = tmp_path / "results" / "A" / "whatever_name.csv"
+    pd.DataFrame([{**row, "settling_time": 9.0}]).to_csv(old, index=False)
+    os.utime(old, (1e9, 1e9))
+    pd.DataFrame([row]).to_csv(tmp_path / "results" / "A" / "other_name.csv", index=False)   # the run twice: a duplicate
     st = L.status(s)
     assert next(x for x in st["runs"] if x["run_id"] == p.run_id)["state"] == "done"
     assert st["duplicates"] == 1
+    L.merge(S.load(path))                                           # B2: the table now (the round has not ended)
     col = pd.read_csv(os.path.join(L.round_dir(s, s.history[-1]), "collected_A.csv"))
-    assert col["run_id"].tolist() == [p.run_id] and col["settling_time"].tolist() == [2.0]
+    assert col["run_id"].tolist() == [p.run_id] and col["settling_time"].tolist() == [2.0]   # the newest file's row
 
 
 def test_a_round_times_out(tmp_path):

@@ -1040,6 +1040,9 @@ export const swEn = {
   swContourBest: "best", swContourEdge: "conditions' boundary",
   swContourFew: "Too few runs in this slice to draw contours: choose other values under Others, or every set.",
   swAddChartKind: "Add a chart of a kind", swRepContour: "Contours: {z} over {x} and {y}",
+  /* B4: a results table opened with empty lines or rows of empty cells */
+  swRowsSkipped: "{name}: {n} empty lines or rows of empty cells skipped ({where}). An empty cell is a missing value.",
+  swRowsSkippedAt: "{file} line {lines}",
   /* MC (C6 / C7): Monte Carlo - the seed role, the Columns section, Goal's statistic, Results' interval and verdict */
   swRoleMcSeed: "Monte Carlo seed",
   swRoleMcSeedTip: "The seed of a random run: the rows of a set in one scenario that differ only by it are its samples, judged together (Goal ▸ over the samples). Not a scenario.",

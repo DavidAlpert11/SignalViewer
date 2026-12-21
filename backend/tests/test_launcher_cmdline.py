@@ -260,31 +260,32 @@ def test_the_stand_in_takes_exactly_the_owners_format(tmp_path):
 
 def test_the_example_study_runs_a_round_with_parallel_runs(tmp_path, monkeypatch):
     """examples/run_envelope/own_format.svstudy.json, round 1 end to end with the default pool (no local_workers):
-    each run started as `program -o <dir> -per <n> -perdata 3 azimuth a distance d wind w`, its rows matched by their
-    inputs, several runs at once."""
+    each run started as `program -o <dir> -mc 1 -seed <s> -per <n> -perdata 3 azimuth a distance d wind w` (MC per_run:
+    4 sets x 2 winds x 5 seeds; the seed by -seed, not in the pairs), its rows matched by their inputs, several runs at
+    once."""
     monkeypatch.setattr(os, "cpu_count", lambda: 4)
     for f in ("own_format.svstudy.json", "own_program.py"):
         shutil.copy(os.path.join(SRC, f), tmp_path / f)
     path = str(tmp_path / "own_format.svstudy.json")
     s = studies.load(path)
-    assert s.launcher.local_workers is None and L.pairs_exclude(s) == ["seed"]
+    assert s.launcher.local_workers is None and L.pairs_exclude(s) == [] and L.pairs_skipped(s) == ["seed"]
     # the program itself (not {{study_cli}} wrap): a process per run from the thread pool, its times recorded
     s.launcher.submit = [sys.executable, "{{study_dir}}/own_program.py"] + s.launcher.submit[3:]
     studies.save(s)
     loop.start_round(s)
     s = studies.load(path)
     out = L.submit(s, wait=True)
-    assert out["workers"] == 3 and out["workers_default"] and out["submitted"] == 16
-    code, st = L.wait(s, timeout=60)
-    assert st["counts"]["done"] == 16 and st["counts"]["failed"] == 0
+    assert out["workers"] == 3 and out["workers_default"] and out["submitted"] == 40
+    code, st = L.wait(s, timeout=120)
+    assert st["counts"]["done"] == 40 and st["counts"]["failed"] == 0
     rdir = L.round_dir(s, s.history[0])
     rec = json.load(open(os.path.join(rdir, "submit.json")))
     spans = sorted(tuple(v) for v in rec["times"].values())
-    assert len(spans) == 16
+    assert len(spans) == 40
     most = max(sum(1 for a, b in spans if a <= t < b) for t, _ in spans)
     assert most >= 2                                             # runs overlapped: a pool, not one after another
     log = open(os.path.join(rdir, "submit.log"), encoding="utf-8").read()
-    assert " -per 1 -perdata 3 azimuth " in log
+    assert " -mc 1 -seed 1 -per 1 -perdata 3 azimuth " in log and " seed " not in log
     import pandas as pd
     df = pd.read_csv(os.path.join(rdir, "collected_T1.csv"))
-    assert len(df) == 16 and df["miss_m"].notna().all()
+    assert len(df) == 40 and df["miss_m"].notna().all() and sorted(set(df["seed"])) == [1, 2, 3, 4, 5]

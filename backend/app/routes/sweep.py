@@ -110,7 +110,11 @@ def open_table(path: str, progress=None) -> Dict:
         raise sweep.SweepError(f"Could not read the table: {e}") from None
     if progress:
         progress(0.6, "columns")
-    return _register(df, path, os.path.basename(path.rstrip("/\\")), t0)
+    skipped = df.attrs.get("skipped") or {}
+    out = _register(df, path, os.path.basename(path.rstrip("/\\")), t0)
+    if skipped.get("rows"):
+        out["skipped"] = skipped        # B4: empty lines / rows of empty cells skipped - the page says how many, where
+    return out
 
 
 def _register(df, path: str, name: str, t0: float, recipe: Optional[Dict] = None):

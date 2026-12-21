@@ -15,7 +15,8 @@ It writes <out_dir>/statistics_<n>.csv: a header and a row per sample -
     azimuth,distance,wind,seed,mc,miss_m             (-mc N or -seed S: a row per sample, its seed and number)
 
 The inputs in the order given, then the output. miss_m is a smooth function of azimuth (degrees) and distance (m),
-moved by the wind, plus noise drawn from the sample's seed (the same seed, the same noise: common random numbers).
+moved by the wind, plus noise drawn from the sample's seed (the same seed, the same draw: common random numbers) and
+larger at a longer distance - so two sets' samples go together but not exactly.
 The file's name says nothing Signal Viewer needs: it finds each row's run by its inputs. Python 3.8+, standard library
 only.
 """
@@ -69,10 +70,11 @@ def parse(argv: List[str]) -> Tuple[str, Optional[int], Optional[int], int, List
 
 
 def miss(values: Dict[str, float], seed: int) -> float:
-    """The miss distance (m): best near azimuth 40 + 2 x wind and distance 1800, plus the seed's noise."""
+    """The miss distance (m): best near azimuth 40 + 2 x wind and distance 1800, plus the seed's noise (its size grows
+    with the distance)."""
     az, dist, wind = values.get("azimuth", 0.0), values.get("distance", 1000.0), values.get("wind", 0.0)
     smooth = 3.0 + 4.0 * ((dist - 1800.0) / 400.0) ** 2 + 6.0 * (1.0 - math.cos(math.radians(az - 40.0 - 2.0 * wind))) + 0.3 * wind
-    return smooth + random.Random(seed).gauss(0.0, 0.5)
+    return smooth + random.Random(seed).gauss(0.0, 0.5) * (0.5 + dist / 2000.0)
 
 
 def main(argv: List[str]) -> int:

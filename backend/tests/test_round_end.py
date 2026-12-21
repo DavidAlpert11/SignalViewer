@@ -1,0 +1,340 @@
+"""B1 - B4 (svcore/launcher.py, svcore/sweep/io.py): a round's merge runs ONCE, when the round has ended - every run's
+process ended, every result in (fully written: settled, or its done marker), the time limit, the queue check, Stop now
+- and the report says why (`ended.reason`); *Merge now* on a round still running or stopped (a snapshot: `partial`,
+the runs without a result listed); the collection keeps every row of a run (a Monte Carlo run writes a row per
+sample), matched by name / run_id / inputs without a step per row, and the whole table grows by the new round only;
+results files with empty lines, empty cells, rows of empty cells or a header only are read (what was skipped said)."""
+import json
+import os
+import sys
+import time
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from svcore import launcher as L
+from svcore import study as S
+from svcore.sweep import io as sio
+
+# a farm's submit: queues each run (a process of its own writes its result after DELAY s, ROWS rows) and returns at
+# once; a = LOST (default 3) never comes back
+SUBMIT = r'''
+import json, os, subprocess, sys
+f, delay, rows, lost = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4])
+p = json.load(open(f))
+if p["a"] != lost:
+    body = "".join("%s,%s,%d,%s\n" % (p["a"], p["a"] * 2 + k, k, p["run_id"]) for k in range(rows))
+    job = ("import os, sys, time; time.sleep(%r); os.makedirs(os.path.dirname(sys.argv[1]), exist_ok=True); "
+           "open(sys.argv[1], 'w').write('a,y,sample,run_id\\n' + %r)" % (delay, body))
+    subprocess.Popen([sys.executable, "-c", job, p["out"]], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+'''
+
+# the user's merge program: every result file into {{out}}; each run of it counted in merges.txt
+MERGE = r'''
+import glob, os, sys
+src, out, count = sys.argv[1], sys.argv[2], sys.argv[3]
+open(count, "a").write("merged\n")
+rows = []
+for f in sorted(glob.glob(os.path.join(src, "*.csv"))):
+    rows += [x for x in open(f).read().splitlines()[1:] if x.strip()]
+open(out, "w").write("a,y,sample,run_id\n" + "".join(r + "\n" for r in rows))
+'''
+
+# one run on this PC: a = 1, 2 write at once, the others sleep (stopped halfway)
+LOCAL = r'''
+import json, os, sys, time
+p = json.load(open(sys.argv[1]))
+if p["a"] > 2:
+    time.sleep(30)
+os.makedirs(os.path.dirname(p["out"]), exist_ok=True)
+open(p["out"], "w").write("a,y,run_id\n%s,%s,%s\n" % (p["a"], p["a"] * 2, p["run_id"]))
+'''
+
+
+def _study(tmp, launcher, values="1, 2, 3, 4", history=None):
+    (tmp / "submit.py").write_text(SUBMIT)
+    (tmp / "merge.py").write_text(MERGE)
+    (tmp / "local.py").write_text(LOCAL)
+    d = {"version": 1, "name": "ends", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"y": "output"},
+                                                   "objective": {"expr": "y", "sense": "min"}}],
+         "shared": [{"name": "a"}], "search": {"params": {"a": {"text": values}}},
+         "start": {"grid": 4, "scenarios": {"T1": {}}, "pick": {"how": "all"}},
+         "launcher": {"params_name": "{{table}}/{{run_id}}.json",
+                      "params_template": '{"run_id": "{{run_id}}", "a": {{a}}, "out": "{{results_file}}"}',
+                      "results": {"dir": "{{round_dir}}/results", "pattern": "*.csv"}, **launcher}}
+    if history is not None:
+        d["history"] = history
+    path = tmp / "ends.svstudy.json"
+    path.write_text(json.dumps(d))
+    if history is None:
+        from svcore import loop
+        loop.start_round(S.load(str(path)))
+    return S.load(str(path))
+
+
+def _farm(tmp, delay=1.2, rows=1, merge=True, lost=3, history=None, **more):
+    m = {"merge": {"by": "command", "command": [sys.executable, str(tmp / "merge.py"), "{{results_dir}}", "{{out}}",
+                                                 str(tmp / "merges.txt")]}} if merge else {}
+    return _study(tmp, {"submit": [sys.executable, str(tmp / "submit.py"), "{{params_file}}", str(delay), str(rows), str(lost)],
+                        "submit_mode": "run", "submit_returns": "queued", **m, **more}, history=history)
+
+
+def _rdir(s):
+    return L.round_dir(s, s.history[-1])
+
+
+def _merges(tmp):
+    p = tmp / "merges.txt"
+    return len(p.read_text().splitlines()) if p.exists() else 0
+
+
+def _record(s):
+    return json.load(open(os.path.join(_rdir(s), L.SUBMIT_JSON)))
+
+
+# ------------------------------------------------------------------ B1: the merge once, when the round has ended
+
+def test_a_queued_farm_is_merged_once_after_its_results_came_back(tmp_path):
+    """The submit returns at once; the results come 1.2 s later. The merge program must not run when the submit
+    returns (no result yet) but once, when every result is in (a = 3 never comes: the time limit ends the round)."""
+    s = _farm(tmp_path, delay=1.2, status={"timeout_s": 4, "settle_s": 0.2})
+    L.submit(s, wait=True)
+    assert _merges(tmp_path) == 0                                        # not when the submit command returned
+    st = L.status(S.load(s.path))
+    assert st["counts"]["submitted"] == 4 and not st["finished"] and _merges(tmp_path) == 0
+    code, st = L.wait(S.load(s.path), timeout=15, poll=0.1)
+    assert st["finished"] and st["counts"]["done"] == 3 and st["counts"]["missing"] == 1
+    assert _merges(tmp_path) == 1
+    rep = st["report"]
+    assert rep["ended"]["reason"] == "time_limit" and not rep["partial"] and rep["no_result_count"] == 1
+    df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
+    assert sorted(df["a"]) == [1, 2, 4]
+    for _ in range(3):                                                    # idempotent: looked at again, not merged again
+        L.status(S.load(s.path))
+    assert _merges(tmp_path) == 1
+    assert L.end_round(S.load(s.path), None, "results_in")["ended"]["reason"] == "time_limit"
+    assert json.load(open(os.path.join(_rdir(s), "round_report.json")))["ended"]["reason"] == "time_limit"
+
+
+def test_every_result_in_ends_the_round(tmp_path):
+    s = _farm(tmp_path, delay=0.3, lost=-1, status={"settle_s": 0.2})
+    L.submit(s, wait=True)
+    code, st = L.wait(S.load(s.path), timeout=15, poll=0.1)
+    assert code == 0 and st["report"]["ended"]["reason"] == "results_in" and _merges(tmp_path) == 1
+    assert "ended (results_in)" in open(os.path.join(_rdir(s), "submit.log")).read()
+
+
+def test_a_local_round_is_merged_once_when_its_runs_end(tmp_path):
+    s = _study(tmp_path, {"submit": [sys.executable, str(tmp_path / "local.py"), "{{params_file}}"], "local_workers": 2,
+                          "merge": {"by": "command", "command": [sys.executable, str(tmp_path / "merge.py"), "{{results_dir}}",
+                                                                 "{{out}}", str(tmp_path / "merges.txt")]}}, values="1, 2")
+    L.submit(s, wait=True)
+    assert _merges(tmp_path) == 1 and _record(s)["ended"]["reason"] == "runs_ended"
+    st = L.status(S.load(s.path))
+    assert st["counts"]["done"] == 2 and _merges(tmp_path) == 1
+
+
+def test_a_result_still_being_written_waits(tmp_path):
+    """Fully written: the run's process ended, else the file's size unchanged for settle_s, or its done marker."""
+    s = _farm(tmp_path, delay=60, merge=False, history=_history(1), status={"settle_s": 0.6})
+    L.submit(s, wait=True)
+    p = s.history[-1].proposals[0]
+    out = L.results_file(s, "T1", p.run_id, 1)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w") as f:
+        f.write("a,y,sample,run_id\n1,2,0,")
+    assert L.status(S.load(s.path))["counts"]["done"] == 0                # just written: not yet whole
+    time.sleep(0.8)
+    assert L.status(S.load(s.path))["counts"]["done"] == 1                # unchanged for 0.6 s: whole
+    # with a done marker the marker decides (no settle time)
+    q = tmp_path / "q"
+    q.mkdir()
+    s = _farm(q, delay=60, merge=False, history=_history(1), status={"done_glob": "next/round_1/results/{{run_id}}.done"})
+    L.submit(s, wait=True)
+    p = s.history[-1].proposals[0]
+    out = L.results_file(s, "T1", p.run_id, 1)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w") as f:
+        f.write("a,y,sample,run_id\n1,2,0,%s\n" % p.run_id)
+    os.utime(out, (time.time() - 100, time.time() - 100))
+    assert L.status(S.load(s.path))["counts"]["done"] == 0                # old, but no marker yet
+    open(out[:-4] + ".done", "w").close()
+    st = L.status(S.load(s.path))
+    assert st["counts"]["done"] == 1 and st["finished"] and st["report"]["ended"]["reason"] == "results_in"
+
+
+# ------------------------------------------------------------------ B2: Merge now
+
+def test_merge_now_on_a_queued_round_then_its_final_merge(tmp_path, capsys):
+    s = _farm(tmp_path, delay=0.2, status={"settle_s": 0.1})
+    L.submit(s, wait=True)
+    time.sleep(0.8)
+    rep = L.merge(S.load(s.path))                                         # a = 3 still out there: a snapshot
+    assert rep["partial"] and rep["ended"] is None and rep["back"] == 3
+    assert rep["no_result"] == [p.run_id for p in s.history[-1].proposals if p.values["a"] == 3]
+    assert len(pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))) == 3 and _merges(tmp_path) == 1
+    assert "ended" not in _record(s)                                      # the round goes on
+    from signalviewer import study as cli                                 # `study merge`: the same, on the command line
+    cli.main(["merge", s.path])
+    said = capsys.readouterr().out
+    assert "Partial:" in said and "Runs without a result (1)" in said and _merges(tmp_path) == 2
+    L.stop_now(S.load(s.path))                                            # then stopped: the round's own merge, once
+    st = L.status(S.load(s.path))
+    assert st["finished"] and st["report"]["ended"]["reason"] == "stopped" and not st["report"]["partial"]
+    assert _merges(tmp_path) == 3
+    L.status(S.load(s.path))
+    assert _merges(tmp_path) == 3
+
+
+def test_a_round_stopped_halfway_then_merged(tmp_path):
+    """A local round stopped while two of its four runs still run: Merge now gives the two that came back and lists
+    the other two."""
+    s = _study(tmp_path, {"submit": [sys.executable, str(tmp_path / "local.py"), "{{params_file}}"], "local_workers": 4})
+    L.submit(s)
+    t0 = time.time()
+    while L.status(S.load(s.path), collect=False)["counts"]["done"] < 2 and time.time() - t0 < 20:
+        time.sleep(0.1)
+    rep = L.merge(S.load(s.path))
+    assert rep["partial"] and rep["back"] == 2 and rep["no_result_count"] == 2
+    L.stop_now(S.load(s.path))
+    t0 = time.time()
+    while L.running(S.load(s.path)) and time.time() - t0 < 20:
+        time.sleep(0.1)
+    rep = L.merge(S.load(s.path))
+    late = sorted(p.run_id for p in s.history[-1].proposals if p.values["a"] > 2)
+    assert rep["ended"]["reason"] == "stopped" and not rep["partial"] and sorted(rep["no_result"]) == late
+    assert rep["back"] == 2 and rep["missing"] + len(rep["failed"]) == 2
+    df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
+    assert sorted(df["a"]) == [1, 2]
+
+
+# ------------------------------------------------------------------ B3: every row of a run, matched without a row step
+
+def _history(n, state="submitted"):
+    return [{"round": 1, "proposals": [{"run_id": f"r{i:03d}", "table": "T1", "values": {"a": i}, "state": state}
+                                       for i in range(1, n + 1)]}]
+
+
+def _write(s, name, text):
+    d = os.path.join(_rdir(s), "results")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, name), "wb") as f:
+        f.write(text.encode())
+
+
+@pytest.mark.parametrize("how", ["name", "run_id", "values"])
+def test_several_rows_per_run_are_kept(tmp_path, how):
+    """A Monte Carlo run writes a row per sample: every row is kept, in the file's order, whatever matched it."""
+    s = _study(tmp_path, {"submit": [sys.executable, "-c", "pass"]}, history=_history(3))
+    for i in (3, 1, 2):
+        rid = f"r{i:03d}"
+        name = f"{rid}.csv" if how == "name" else f"statistics_{i}.csv"
+        cols = "a,y,sample" + (",run_id" if how != "values" else "")
+        rows = "".join(f"{i},{i * 10 + k},{k}" + (f",{rid if how == 'run_id' else k}" if how != "values" else "") + "\n"
+                       for k in range(3))
+        _write(s, name, cols + "\n" + rows)
+    st = L.status(s)
+    assert st["counts"]["done"] == 3 and st["duplicates"] == 0 and st["unmatched"] == 0
+    df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
+    assert list(df["run_id"]) == ["r001"] * 3 + ["r002"] * 3 + ["r003"] * 3          # the round's order
+    assert list(df["sample"]) == [0, 1, 2] * 3 and list(df["y"]) == [10, 11, 12, 20, 21, 22, 30, 31, 32]
+
+
+def test_one_row_per_run_is_as_before_and_a_second_file_is_a_duplicate(tmp_path):
+    s = _study(tmp_path, {"submit": [sys.executable, "-c", "pass"]}, history=_history(2))
+    _write(s, "r001.csv", "a,y,run_id\n1,10,r001\n")
+    _write(s, "r002.csv", "a,y,run_id\n2,99,r002\n")
+    old = os.path.join(_rdir(s), "results", "r002.csv")
+    os.utime(old, (1e9, 1e9))
+    _write(s, "again_r002.csv", "a,y,run_id\n2,20,r002\n")                    # the run written twice: the newer wins
+    st = L.status(s)
+    assert st["duplicates"] == 1
+    df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
+    assert list(df.columns) == ["y", "a", "run_id", "round"] and list(df["y"]) == [10, 20]
+
+
+def test_the_whole_table_grows_by_the_new_round_only(tmp_path, monkeypatch):
+    s = _study(tmp_path, {"submit": [sys.executable, "-c", "pass"]}, history=_history(1))
+    for k in (1, 2, 10):
+        d = tmp_path / "next" / f"round_{k}"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "collected_T1.csv").write_bytes(f"a,y,run_id\n{k},{k * 2},r{k}\n".encode())
+    out = L.whole_table(s, "T1")
+    assert list(pd.read_csv(out)["round"]) == [1, 2, 10]                     # round 10 after round 2
+    read = []
+    real = sio.read_any
+    monkeypatch.setattr(sio, "read_any", lambda f: read.append(os.path.basename(os.path.dirname(f))) or real(f))
+    d = tmp_path / "next" / "round_11"
+    d.mkdir()
+    (d / "collected_T1.csv").write_bytes(b"a,y,run_id\n11,22,r11\n")
+    assert L.whole_table(s, "T1") == out and read == ["round_11"]            # only the new round read
+    assert list(pd.read_csv(out)["round"]) == [1, 2, 10, 11]
+    read.clear()
+    assert L.whole_table(s, "T1") == out and read == []                      # nothing new: nothing read
+    (tmp_path / "next" / "round_2" / "collected_T1.csv").write_bytes(b"a,y,run_id\n2,5,r2\n")
+    L.whole_table(s, "T1")
+    assert sorted(read) == ["round_1", "round_10", "round_11", "round_2"]    # a file it held changed: made again
+    assert list(pd.read_csv(out)["y"]) == [2, 5, 20, 22]
+
+
+# ------------------------------------------------------------------ B4: tolerant reading
+
+MESSY = "a,y,run_id\n\n{a},{y},{rid}\n   \n{a},,{rid}\n,,\n"
+
+
+def test_messy_results_files_are_collected_and_said(tmp_path):
+    s = _study(tmp_path, {"submit": [sys.executable, "-c", "pass"]}, history=_history(3))
+    _write(s, "r001.csv", MESSY.format(a=1, y=10, rid="r001"))
+    _write(s, "r002.csv", "a,y,run_id\n")                                     # a header only: no rows - no result
+    _write(s, "r003.csv", "a,y,run_id\r\n3,30,r003\r\n\r\n")
+    st = L.status(s)
+    assert st["counts"]["done"] == 2 and [x["state"] for x in st["runs"]] == ["done", "submitted", "done"]
+    df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
+    assert list(df["run_id"]) == ["r001", "r001", "r003"] and df["y"].isna().sum() == 1
+    sk = st["report"]["skipped"]
+    assert sk["rows"] == 3 and len(sk["where"]) == 1
+    assert sk["where"][0]["file"].endswith("r001.csv") and sk["where"][0]["lines"] == [2, 4, 6]
+
+
+def test_read_small_csvs_each_case():
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        files = []
+        for name, text in [("blank.csv", "a,b\n1,2\n\n3,4\n"), ("cells.csv", "a,b\n1,\n,2\n"), ("allempty.csv", "a,b\n,\n5,6\n"),
+                           ("header.csv", "a,b\n"), ("spaces.csv", "a,b\n 7 , \n")]:
+            files.append(os.path.join(d, name))
+            with open(files[-1], "wb") as f:
+                f.write(text.encode())
+        df = L.read_small_csvs(files, source=True)
+        assert len(df) == 6
+        assert df["a"].isna().sum() == 1 and df["b"].isna().sum() == 2 and df["a"].dtype.kind == "f"
+        assert [os.path.basename(f) for f in df["__file"]] == ["blank.csv"] * 2 + ["cells.csv"] * 2 + ["allempty.csv", "spaces.csv"]
+        assert df.attrs["skipped"]["rows"] == 2
+        assert {os.path.basename(w["file"]): w["lines"] for w in df.attrs["skipped"]["where"]} == {"blank.csv": [3], "allempty.csv": [2]}
+
+
+def test_opening_messy_tables_in_sweeps(tmp_path):
+    from app.main import app
+    client = TestClient(app, base_url="http://127.0.0.1")
+    f = tmp_path / "messy.csv"
+    f.write_bytes(b"Kp,overshoot\n1,0.5\n   \n2,\n,\n\n3,0.7\n")             # a line of spaces: pyarrow refused it
+    r = client.post("/api/sweep/open", json={"path": str(f)})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["rows"] == 3 and j["skipped"] == {"rows": 3, "where": [{"file": "messy.csv", "lines": [3, 5, 6]}]}
+    clean = tmp_path / "clean.csv"
+    clean.write_bytes(b"Kp,overshoot\n1,0.5\n2,0.6\n")
+    assert "skipped" not in client.post("/api/sweep/open", json={"path": str(clean)}).json()
+    folder = tmp_path / "runs"
+    folder.mkdir()
+    (folder / "statistics_1.csv").write_bytes(b"Kp,overshoot\n1,0.5\n")
+    (folder / "statistics_2.csv").write_bytes(b"Kp,overshoot\n")              # a header only: no rows, not an error
+    (folder / "statistics_3.csv").write_bytes(b"Kp,overshoot\n3, \n")
+    j = client.post("/api/sweep/open", json={"path": str(folder)}).json()
+    assert j["rows"] == 2 and "skipped" not in j
+    only = tmp_path / "header.csv"
+    only.write_bytes(b"Kp,overshoot\n")
+    r = client.post("/api/sweep/open", json={"path": str(only)})
+    assert r.status_code == 400 and "header line but no rows" in r.json()["detail"]

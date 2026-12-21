@@ -1035,6 +1035,9 @@ export const swHe: typeof swEn = {
   swContourBest: "הטוב ביותר", swContourEdge: "גבול התנאים",
   swContourFew: "יש מעט מדי הרצות בחתך הזה כדי לצייר קווי גובה: בחרו ערכים אחרים תחת 'האחרים', או כל הסטים.",
   swAddChartKind: "הוספת גרף מסוג", swRepContour: "קווי גובה: {z} לפי {x} ו-{y}",
+  /* B4: a results table opened with empty lines or rows of empty cells */
+  swRowsSkipped: "{name}: דולגו {n} שורות ריקות או שורות של תאים ריקים ({where}). תא ריק הוא ערך חסר.",
+  swRowsSkippedAt: "{file} שורה {lines}",
   /* MC (C6 / C7): Monte Carlo - the seed role, the Columns section, Goal's statistic, Results' interval and verdict */
   swRoleMcSeed: "זרע מונטה קרלו",
   swRoleMcSeedTip: "הזרע של הרצה אקראית: השורות של סט בתרחיש אחד שנבדלות רק בו הן הדגימות שלו, ונשפטות יחד (מטרה ▸ על פני הדגימות). לא תרחיש.",

@@ -137,7 +137,7 @@ def test_a_round_mode_submit_that_failed_fails_its_runs(tmp_path):
 def test_the_queue_check_turns_a_run_gone_from_the_queue_into_missing(tmp_path):
     """C4: a run whose job is still in the queue waits; once it has left with no result, it is missing."""
     queue = tmp_path / "queue.txt"
-    s = _farm(tmp_path, mode="round", submit_returns="queued",
+    s = _farm(tmp_path, mode="round", submit_returns="queued", status={"settle_s": 0.2},     # B1: whole after 0.2 s
               poll={"command": [sys.executable, "-c", PRINT_FILE, str(queue)], "every_s": 1})
     lost = next(p.run_id for p in s.history[-1].proposals if p.values["a"] == 3)
     queue.write_text(f"JOBID NAME\n1 {lost}\n")
@@ -166,7 +166,7 @@ def test_a_failed_queue_check_changes_nothing(tmp_path):
 def test_stop_now_on_a_farm_cancels_and_ends_the_round(tmp_path):
     """C5: Stop now runs the cancel command (per run when it names {{run_id}}) and the runs still waiting are missing."""
     said = tmp_path / "cancelled.txt"
-    s = _farm(tmp_path, mode="round", submit_returns="queued",
+    s = _farm(tmp_path, mode="round", submit_returns="queued", status={"settle_s": 0.2},
               cancel=[sys.executable, "-c", APPEND, str(said), "scancel", "--name", "{{run_id}}"])
     L.submit(s, wait=True)
     time.sleep(0.5)

@@ -83,6 +83,40 @@ stand-in that takes exactly `-o <out_dir> [-mc N] [-seed S] -per <n> -perdata <k
 `<out_dir>/statistics_<n>.csv` (with `-mc N`, a row per sample, each with its seed); its rows are matched to their runs
 by their inputs.
 
+#### Monte Carlo on the command line
+
+With a `monte_carlo` block in the study ([Monte Carlo](common-gains.md#monte-carlo); `study-set --mc`), three more placeholders, whole numbers:
+
+| placeholder | per run (`mode: "per_run"` - one run per sample) | inside (`mode: "inside"` - your program draws the samples) |
+|---|---|---|
+| `{{seed}}` | the run's seed: `1` … `5` - the same seeds for every set | the base seed (the first of `seeds`) - the same for every set |
+| `{{mc_index}}` | the seed's place among the study's seeds: `1` … `count` | - (an error: there is one run per set) |
+| `{{mc_count}}` | `count` | `count` - how many samples to draw |
+
+The owner's command line, per run:
+
+```json
+"submit": ["C:/Sim/Program.exe", "-o", "{{results_dir}}", "-mc", "1", "-seed", "{{seed}}", "-per", "{{run_index}}",
+           "-perdata", "{{param_count}}", "{{param_pairs}}"],
+"monte_carlo": {"count": 5, "seeds": "1:5", "mode": "per_run", "adaptive": {"top": 2, "up_to": 10}}
+```
+
+The seed column (`seed`, or the block's `column`) is **left out of `{{param_pairs}}` and `{{param_count}}` by
+itself** while Monte Carlo is on - a seed is not a parameter, it goes by `-seed {{seed}}`; `pairs_exclude` is for
+other columns. With Monte Carlo these names are Monte Carlo's: a run's column named `mc_index` or `mc_count` (or
+`seed`, when the seed column has another name) is said like any built-in clash. Without the block nothing changes
+(`{{seed}}` is then a column of that name, or a demo's seed).
+
+**Inside**: change two things - `"mode": "inside"` and `"-mc", "{{mc_count}}"` - and raise `count` (one run per set
+draws them all: 20 samples cost one run). The program writes **one row per sample**, each with its seed in a `seed`
+column (`own_program.py` does); a program that writes no seed column gets its rows numbered in order 1, 2, 3 … per run,
+so two sets' samples pair by their order. *More samples* for the leaders exist only per run.
+
+*Try it with an example ▸ Your own program* runs per run out of the box: 4 sets x 2 winds x 5 seeds = 40 runs in round
+1; *Run until* then gives the 2 leading sets 5 more seeds each (20 runs) until the best is told apart from the runner-up,
+then runs the envelope's next part (40 runs) - the study's stop. `study rank` and the study's report say the verdict:
+*the best is better than the runner-up with 95 % confidence (difference … , 10 paired samples)*.
+
 ### When a farm's round ends
 
 In *Run settings ▸ When the round ends* (a farm, or a wrapper: its time limit), each a key of the study file:
@@ -94,6 +128,8 @@ In *Run settings ▸ When the round ends* (a farm, or a wrapper: its time limit)
 | *A file that marks a failed run* (relative to the study, `{{run_id}}`, `{{table}}`) | `status.failed_glob` |
 | *Queue check* - a command that prints the jobs still queued or running | `poll: {"command": ["squeue", "-h", "-o", "%j"], "match": "{{run_id}}", "every_s": 30}` |
 | *Cancel command for Stop now* | `cancel: ["scancel", "--name", "{{run_id}}"]` |
+| *A result is whole after* - a result file whose size has not changed for this many seconds counts (only when its run's process is not the app's to watch: a farm, a wrapper) | `status.settle_s` (default 1) |
+| *A file that marks a finished result* - written by the run after its result; when given, a result counts once its marker is there (no settle time) | `status.done_glob` |
 
 *When the runs are done*: one command per run (`submit_mode: "run"`), a run with no result 2 s after its command
 returned has no results - right for a launcher that waits for its runs, wrong for `sbatch`, which returns at once
@@ -101,6 +137,13 @@ returned has no results - right for a launcher that waits for its runs, wrong fo
 run; the round ends when every run has its result or its failure marker, a run has left the queue with no result (the
 queue check), at the round's time limit, or at *Stop now*. One command per table (`submit_mode: "round"`) that exits
 with an error fails that table's runs with no result (nothing was queued).
+
+**The merge runs once, when the round has ended** - not when the submit command returns: every run's process has
+ended (on this PC, or the launcher waited for them), every run's result is in and fully written (its process ended,
+else its file unchanged for `status.settle_s`, or its `status.done_glob` marker), the round's time limit, the queue
+check, or *Stop now*. The round's report (`round_report.json`, *This round's runs*) says why it ended - `ended.reason`:
+`runs_ended`, `results_in`, `time_limit`, `queue_gone`, `stopped`. Looking at the round again never merges it again;
+*Merge now* does (below).
 
 The queue check runs without a shell in the round's folder, at most every `every_s` seconds (default 30, at least 1);
 a run whose `match` text - default its `{{run_id}}`, also `{{table}}`, `{{round}}` and its columns - is no longer in
@@ -223,9 +266,20 @@ where its output is), *This round's runs* shows it, and the loop stops with it; 
 Each run's output goes to its own log, `round_<k>/logs/<run_id>.log` (submit.log keeps how each run ended and the end
 of a failed run's log). *This round's runs* shows every run live - waiting, running, done, failed (exit code), over its
 time limit, no results - with its time and its log; *Re-run failed* sends those runs again (the others are kept);
-*Merge again* reads the results again (your merge program runs again). `round_<k>/round_report.json`: sent, back,
-missing, failed (exit code, time limit), rows of no run, duplicate rows, the outputs *Columns* expects that no row has.
+*Merge now* (while the round runs, or after *Stop now*) / *Merge again* (once it has ended) - one button - merges the
+results that are there now (your merge program runs too): on a round still running it is a snapshot - the report says
+*partial* and lists the runs without a result (`no_result`), and the round's own merge still runs once when it ends.
+`round_<k>/round_report.json`: sent, back, missing, failed (exit code, time limit), rows of no run, duplicate rows, the
+outputs *Columns* expects that no row has, why the round ended, the runs without a result, and the empty lines or rows of
+empty cells the results files had (`skipped`: how many, in which file, at which lines - they are skipped; an empty cell
+is a missing value; a file with only its header is a run with no result).
 On the command line: `study merge drones.svstudy.json [--round K] [--json]`.
+
+A run may answer with several rows - a Monte Carlo run writes one row per sample: every row is kept, in its file's order,
+whether it was matched by its file's name, its `run_id` column or its inputs. A run whose result is in two files (written
+twice, or sent again) keeps the rows of the newer file; the other file's rows count as duplicates. The results are read
+in parallel and matched without a step per row (10 000 files of 100 000 rows in a second or two), and the system's whole
+table (`next/collected_<table>.csv`) grows by the new round instead of reading every round again.
 
 ### The example, and study templates
 
@@ -310,7 +364,7 @@ settings* beside it say how). **Run them** shows the exact command once per sess
 ```bash
 python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # the envelope's count; what round 1 takes
 python -m signalviewer.study submit drones.svstudy.json [--yes] [--clean]   # shows the command; asks unless --yes
-python -m signalviewer.study merge  drones.svstudy.json [--round K]          # the round's results read again; its check
+python -m signalviewer.study merge  drones.svstudy.json [--round K]          # the round's results merged now; its check
 python -m signalviewer.study wait   drones.svstudy.json             # 0 all done, 4 some failed, 5 timed out
 python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local] [--strategy genetic]   # as next.strategy
 python -m signalviewer.study wrap   pid_run.py params.json            # any Python script with the app's own Python

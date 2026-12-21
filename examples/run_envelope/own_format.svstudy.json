@@ -11,7 +11,7 @@
       "roles": {
         "wind": "scenario",
         "miss_m": "output",
-        "seed": "ignore",
+        "seed": "mc_seed",
         "mc": "ignore"
       },
       "constraints": [],
@@ -53,19 +53,29 @@
     },
     "pick": {
       "how": "spread",
-      "n": 8
+      "n": 4
     }
   },
   "next": {
-    "batch": 8,
+    "batch": 4,
     "folder": "next/round_{{round}}",
     "strategy": "pool",
     "pick": {
       "how": "spread",
-      "n": 8
+      "n": 4
     },
     "stop": {
       "max_rounds": 2
+    }
+  },
+  "monte_carlo": {
+    "count": 5,
+    "seeds": "1:5",
+    "mode": "per_run",
+    "statistic": "mean",
+    "adaptive": {
+      "top": 2,
+      "up_to": 10
     }
   },
   "launcher": {
@@ -75,6 +85,10 @@
       "{{study_dir}}/own_program.py",
       "-o",
       "{{results_dir}}",
+      "-mc",
+      "1",
+      "-seed",
+      "{{seed}}",
       "-per",
       "{{run_index}}",
       "-perdata",
@@ -82,9 +96,6 @@
       "{{param_pairs}}"
     ],
     "submit_mode": "run",
-    "pairs_exclude": [
-      "seed"
-    ],
     "results": {
       "dir": "{{round_dir}}/statistics",
       "pattern": "statistics_*.csv",
