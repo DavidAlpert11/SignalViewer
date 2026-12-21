@@ -234,6 +234,9 @@ export type PaneKind = "lines" | "scatter" | "bubble" | "histogram" | "box" | "m
 export interface DeskPane { kind: PaneKind; x?: string; y?: string; size?: string; columns?: string[]; corr?: "pearson" | "spearman";
   /** TB4 (contour): the column coloured over x and y, and how many bands (missing: 10) */
   z?: string; levels?: number;
+  /** WP-D2 (contour): the parameters not on the axes - held at the best set ("best", missing) or every set ("all", each
+   *  cell the mean); `at`: a value chosen for some of them (a number, or a text column's text) instead of the best's */
+  rest?: "all" | "best"; at?: Record<string, number | string>;
   /** MF09 (pca): clusters by k-means or hierarchical, or a map by distances; k clusters */
   method?: "kmeans" | "hierarchical" | "mds"; k?: number;
   /** only this group's sets (an automatic group, "marked" or a user group's id; missing: all) */

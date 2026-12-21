@@ -9,13 +9,15 @@ import { colourSpec, describeStudy, type RunSelection } from "./selection";
 import { maskOfKey } from "./groups";
 import { scopeMask } from "./view";
 
+/** TB4: a grid of z over x and y (z: base64 float32) */
+interface WireGrid { x0: number; x1: number; y0: number; y1: number; nx: number; ny: number; z: string; zlo: number; zhi: number; points: number; cells: number; method: string }
 interface BoxNumbers { q1: number; med: number; q3: number; lo: number; hi: number; n: number; out: number[] }
 interface CellCounts { x: number[]; y: number[]; s: number[]; n: number[] }
 interface RunCharts {
   kept: number; total: number; series: number;
   hist?: { lo: number; hi: number; bins: number; counts: number[][] };
   /** TB4: z over x and y on a grid of every kept run (z: base64 float32), or why not */
-  contour?: { x0: number; x1: number; y0: number; y1: number; nx: number; ny: number; z: string; zlo: number; zhi: number; points: number; cells: number; method: string } | { error: string };
+  contour?: (WireGrid & { edge?: WireGrid }) | { error: string };
   box?: (BoxNumbers | null)[]; boxRange?: [number, number];
   corr?: { columns: string[]; coef: (number | null)[][]; hists: number[][]; ranges: [number, number][];
     cells: ((CellCounts & { k: number; px: number[]; py: number[]; ps: number[] }) | null)[][] };

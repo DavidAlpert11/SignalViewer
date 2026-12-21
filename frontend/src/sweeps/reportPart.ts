@@ -23,6 +23,7 @@ import { splitColumn, splitRows } from "./split";
 import type { MapSpec } from "./model";
 import { goalName } from "../components/sweeps/GoalsStep";
 import { deskOf } from "../components/sweeps/Desk";
+import { contourReport } from "./contour";
 
 type Lang = "en" | "he";
 
@@ -81,19 +82,21 @@ function processLines(t: TFn, s: Study): string[] {
   return out;
 }
 
-/** The maps and point plots of the report: those on screen - the Charts' panes (a points or bubble
- *  pane is a point plot), then next runs' maps; the same pair once. */
-function reportFigures(study: Study): { maps: MapSpec[]; scatters: { x: string; y: string }[] } {
+/** The maps, point plots and contours of the report: those on screen - the Charts' panes (a points or bubble
+ *  pane is a point plot; WP-D2: a contour pane with the slice it holds), then next runs' maps; the same pair once. */
+function reportFigures(study: Study): { maps: MapSpec[]; scatters: { x: string; y: string }[]; contours: NonNullable<ReturnType<typeof contourReport>>[] } {
   const setCols = new Set(study.answer?.sets.map((c) => c.name) ?? []);
   const desk = deskOf(study), panes = desk.panes.filter((p) => p.inReport !== false);
   const scatters = panes.filter((p) => (p.kind === "scatter" || p.kind === "bubble") && setCols.has(p.x ?? "") && setCols.has(p.y ?? ""))
     .map((p) => ({ x: p.x!, y: p.y! }));
+  const contours = panes.filter((p) => p.kind === "contour").map((p) => contourReport(study, p))
+    .filter((c): c is NonNullable<typeof c> => !!c && setCols.has(c.x) && setCols.has(c.y) && setCols.has(c.z));
   const seen = new Set<string>(), maps: MapSpec[] = [];
   for (const m of [...panes.filter((p) => p.kind === "map").map((p) => mapSpec(study, p)), ...mapList(study)]) {
     const k = [m.x, m.y].sort().join("|");
     if (m.x && m.y && !seen.has(k)) { seen.add(k); maps.push(m); }
   }
-  return { maps, scatters };
+  return { maps, scatters, contours };
 }
 
 /** The columns' names on screen and the report's headings - also for the answer's CSV. */
@@ -103,7 +106,8 @@ function reportLabels(t: TFn, study: Study): Record<string, string> {
     "#mapTitle": t("swCenterMap"), "#mapAt": t("swMapAt"),
     "#mapShareKey": t("swMapByShare"), "#mapGoalKey": study.question.goal ? t("swMapByGoal", { c: study.question.goal.column }) : "", "#what": "", "#value": "",
     "#provenance": t("swRepProvenance"), "#itTitle": t("swRepIterations"), "#itHolding": t("swRepItHolding"), "#itBest": t("swRepItBest"),
-    "#pointsTitle": t("swCenterScatter"), "#pointsFailed": t("swPointsFailed", { cols: "{cols}", why: "{why}" }), "#holdsKey": t("swHolds"), "#others": t("swOthers"), "#hl": t("swRepHl", { name: study.name, h: "{h}", n: "{n}" }) });
+    "#pointsTitle": t("swCenterScatter"), "#contourTitle": t("swRepContour", { x: "{x}", y: "{y}", z: "{z}" }),
+    "#contourBest": t("swContourBest"), "#contourEdge": t("swContourEdge"), "#contourHeld": t("swContourHeld", { list: "{list}" }), "#contourAll": t("swContourAllSets"), "#pointsFailed": t("swPointsFailed", { cols: "{cols}", why: "{why}" }), "#holdsKey": t("swHolds"), "#others": t("swOthers"), "#hl": t("swRepHl", { name: study.name, h: "{h}", n: "{n}" }) });
 }
 
 // Split by: each value's answer asks the server (async); the part is made synchronously, so the last answer is kept
@@ -150,8 +154,8 @@ function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
       [t("swRepHolding"), `${a.counts.holding} / ${a.counts.sets}`], [t("swMissing"), a.counts.sets - a.counts.complete], [t("swRepShownNow"), rows.length]],
     // the table as on screen (S04): its columns, its sets in its order (only those that hold, sorted)
     columns: ["#rank", ...tableColumns(study), "#holds"], rows, axes: shownAxes(study), shown: shown.length < n ? shown : null, top: 25,
-    include: { plot: true, map: figs.maps.length > 0, points: figs.scatters.length > 0, table: true, provenance: true, iterations: true },
-    scatters: figs.scatters, style: study.view.style ?? null, colorBy: study.view.colorBy && setCols.has(study.view.colorBy) ? study.view.colorBy : null,
+    include: { plot: true, map: figs.maps.length > 0, points: figs.scatters.length > 0, contour: figs.contours.length > 0, table: true, provenance: true, iterations: true },
+    scatters: figs.scatters, contours: figs.contours, style: study.view.style ?? null, colorBy: study.view.colorBy && setCols.has(study.view.colorBy) ? study.view.colorBy : null,
     iterations: study.iterations.length > 1 ? study.iterations : null, mapX: map.x ?? null, mapY: map.y ?? null, maps: figs.maps,
     // TR1: Across a column, as set in its tab (the report's own words for it are the server's, in the report's language)
     across: acrossOf(study),

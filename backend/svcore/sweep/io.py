@@ -3,6 +3,7 @@ import hashlib
 import os
 import threading
 
+import numpy as np
 import pandas as pd
 
 try:
@@ -147,9 +148,12 @@ def read_folder(folder: str) -> pd.DataFrame:
 
 # EV0a: a folder of rows per run or a folder of recordings, told apart by itself. A recording format that is not a
 # table (.bin, .ulg, .mat ...) is a recording; a table file with a few rows is a run's results, one with many rows a
-# recording (a CSV time series). "ask" when the folder holds both kinds or the files disagree.
+# recording when it reads as a time series (WP-D3: a sweep's whole table - many rows, a row per run, no time - is
+# runs: examples/sweeps and examples/drones were summed up as recordings and their Columns read *Measures*, with no
+# Next runs). "ask" when the folder holds both kinds or the files disagree.
 FEW_ROWS = 50          # at most this many rows in each table file: a file per run (one row, or a few)
 _PEEK_FILES = 8        # the table files looked at (the first ones by name)
+_PEEK_ROWS = 200       # the rows of a long table file read to tell a time series from a table of runs
 
 
 def _rows_upto(path: str, cap: int) -> int:
@@ -169,6 +173,29 @@ def _rows_upto(path: str, cap: int) -> int:
         return 0
 
 
+def _time_series(path: str) -> bool:
+    """A long table file is a recording when it has a time: a column named as one (csv_loader.TIME_NAMES), else a first
+    column of numbers that only goes up (not named as a run's number). A sweep's table - its first column a run id, a
+    parameter or a scenario, its values repeated - is not."""
+    from svcore.csv_loader import TIME_NAMES
+    try:
+        if path.lower().endswith((".csv", ".tsv", ".txt")):
+            d = pd.read_csv(path, nrows=_PEEK_ROWS, sep=None, engine="python")
+        else:
+            d = read_table(path, use_cache=False).head(_PEEK_ROWS)
+    except Exception:
+        return True                     # unreadable here: as before (a long file is a recording)
+    if any(str(c).strip().lower() in TIME_NAMES for c in d.columns):
+        return True
+    if not len(d.columns):
+        return False
+    name = str(d.columns[0]).strip().lower()
+    if name in ("id", "run", "index", "idx", "#", "n", "no", "case", "sample", "row") or name.endswith(("_id", " id", "_no", "_index")):
+        return False                    # a run's number counts up too: not a time
+    first = pd.to_numeric(d.iloc[:, 0], errors="coerce").to_numpy(dtype=float)
+    return len(first) > 1 and bool(np.isfinite(first).all()) and bool(np.all(np.diff(first) > 0))
+
+
 def folder_kind(folder: str) -> dict:
     """{kind: runs | recordings | ask | none, tables, recordings}: what *Open a file or a folder* does with it."""
     from svcore.summary import DATA_EXTS
@@ -177,8 +204,9 @@ def folder_kind(folder: str) -> dict:
     other = [n for n in names if n.lower().endswith(DATA_EXTS) and not n.lower().endswith(TABLE_EXTS)]
     few = many = 0
     for n in tables[:_PEEK_FILES]:
-        if _rows_upto(os.path.join(folder, n), FEW_ROWS) <= FEW_ROWS:
-            few += 1
+        path = os.path.join(folder, n)
+        if _rows_upto(path, FEW_ROWS) <= FEW_ROWS or not _time_series(path):
+            few += 1                    # a run's results, or a whole table of runs
         else:
             many += 1
     if not tables and not other:

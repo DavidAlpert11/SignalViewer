@@ -16,6 +16,9 @@ export interface StudyTable extends Extra {
   rename?: Record<string, string>; roles?: Record<string, Role>; drop?: Record<string, (number | string)[]>;
   constraints?: string[]; objective?: { expr: string; sense: "min" | "max" }; aggregate?: "worst" | "mean" | "median" | "p90" | "best";
   sim_exe?: string; params_template?: string; params_template_file?: string;
+  /** TR9: the working assumptions - scenario columns the sets are chosen for that may turn out otherwise (the opened
+   *  table's question `assume` follows it; missing: none) */
+  assume?: string[];
 }
 export interface SearchParam extends Extra { min?: number | null; max?: number | null; step?: number | null; values?: number[] | null; integer?: boolean; log?: boolean;
   /** EV0c: the envelope as typed (`1:1:15, 18`); `link`: a group's name - linked parameters move together */

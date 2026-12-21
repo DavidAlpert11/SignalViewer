@@ -172,3 +172,28 @@ def test_the_answer_by_the_questions_shape():
     assert len(rows) == 2 and sum(r.startswith("| ★ ") for r in rows) == 1
     he, _ = _expand({"table": pl}, ["top 2"], "he")
     assert "## 2 הטובים ביותר" in he and "## הפרטים" in he
+
+
+def test_a_contour_chart_in_the_report_with_its_slice():
+    """WP-D2: a Charts contour pane goes into the report like the point charts - z over x and y from every set of its
+    slice (the other parameters held as on the page), the held values said, the boundary and the best set drawn."""
+    pytest.importorskip("matplotlib")
+    from app import sweep_report
+    sweep = _table_payload()
+    sweep["labels"] = {**sweep["labels"], "#contourTitle": "Contours: {z} over {x} and {y}", "#contourHeld": "Held: {list}"}
+    sweep["contours"] = [{"x": "payload_kg", "y": "kp_roll", "z": "#goal", "levels": 8, "hold": {"cruise_mps": 12}}]
+    out, _ = _expand({"table": sweep})
+    assert "Contours: #goal over payload_kg and kp_roll" in out and "could not be drawn" not in out
+    seen = {}
+    real = sweep_report.fig_contour
+
+    def spy(a, spec, labels, params):
+        fig = real(a, spec, labels, params)
+        seen["title"] = fig.axes[0].get_title(loc="left")
+        seen["n"] = int(sweep_report.contour_slice(a["data"], spec.get("hold")).sum())
+        seen["all"] = len(a["data"]["#holds"])
+        return fig
+    import unittest.mock as um
+    with um.patch.object(sweep_report, "fig_contour", spy):
+        _expand({"table": sweep})
+    assert seen["title"] == "Held: cruise_mps = 12" and 0 < seen["n"] < seen["all"]

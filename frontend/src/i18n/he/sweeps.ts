@@ -51,7 +51,7 @@ export const swHe: typeof swEn = {
   swExpConfluence: "דוח המחקר ל-Confluence - התשובה, הסטים הטובים, המפות וגרפי הנקודות",
   swExpNeedsAnswer: "אחרי שיש למחקר תשובה", swExpNeedsCharts: "פתחו את לשונית הגרפים כדי לקחת אותם",
   swExpFormat: "טבלאות כ-", swExpFolder: "התיקייה לקבצים", swExpGo: "ייצוא ({n})", swExpDone: "{n} קבצים נכתבו ל-{dir}",
-  swPaneContour: "קווי גובה (X-Y-Z)", swAxisX: "X", swAxisY: "Y", swContourZ: "צבע (Z)", swContourLevels: "רצועות", swContourLevelsN: "{n} רצועות",
+  swPaneContour: "קווי גובה (X-Y-Z)", swAxisX: "X", swAxisY: "Y", swContourZ: "צבע (Z)",
   swContourNumbers: "קווי גובה צריכים שלוש עמודות מספריות.",
   swPaneBox: "Box",
   swPaneMatrix: "מטריצת פיזור",
@@ -1027,4 +1027,12 @@ export const swHe: typeof swEn = {
   scRunMissing: "להריץ את התרחישים החסרים", scMissingSent: "התרחישים החסרים של {n} סטים נשלחו כסבב הבא.",
   scMissingList: "לא רצו: {list}", scOfCombos: "{k} מתוך {n} תרחישים",
   scRunMissingHint: "מחקר שרץ מהאפליקציה שולח אותם כסבב הבא; אחרת הם נכתבים כרשימת הרצות (כל סט × רק הצירופים שחסרים לו).",
+  /* WP-D2: the Sweeps contour chart - the other parameters held, the best set, the conditions' boundary */
+  swContourOthers: "האחרים", swContourOthersHint: "הפרמטרים שאינם על הצירים: מוחזקים בערכי הסט הטוב ביותר (או בערכים שנבחרו כאן), או כל הסטים - כל תא הוא ממוצע הסטים שבו.",
+  swContourAtBest: "בסט הטוב ביותר", swContourEvery: "כל הסטים", swContourBestOf: "הטוב: {v}",
+  swContourHeld: "מוחזקים: {list}", swContourHeldBest: "מוחזקים בסט הטוב ביותר: {list}", swContourChosen: "נבחר",
+  swContourAllSets: "שאר הפרמטרים: כל הסטים (כל תא - הממוצע)", swContourNoBest: "אין עדיין סט טוב ביותר - שאר הפרמטרים: כל הסטים",
+  swContourBest: "הטוב ביותר", swContourEdge: "גבול התנאים",
+  swContourFew: "יש מעט מדי הרצות בחתך הזה כדי לצייר קווי גובה: בחרו ערכים אחרים תחת 'האחרים', או כל הסטים.",
+  swAddChartKind: "הוספת גרף מסוג", swRepContour: "קווי גובה: {z} לפי {x} ו-{y}",
 };

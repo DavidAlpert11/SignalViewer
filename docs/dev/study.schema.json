@@ -87,6 +87,13 @@
       ],
       "description": "How each set's objective is judged over the scenarios (SX5: the goal's 'Judge each set by'); default worst"
      },
+     "assume": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "TR9 (optional): the working assumptions - scenario columns of this table (role scenario) the sets are chosen for that may turn out otherwise; they run like any scenario, and Results > Across a column studies their combinations. Missing: none"
+     },
      "sim_exe": {
       "type": "string"
      },

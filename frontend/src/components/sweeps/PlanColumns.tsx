@@ -15,15 +15,16 @@ import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
 import { addColumns, badLinks, headerNames, linkGroups, paramNames, parseValues, planColumns, readiness, removeColumn, setEnvelope, setLink, setPlanRole,
   type PlanRole } from "../../sweeps/setup";
+import { baseOf, roleList, thClass } from "../../sweeps/columnRoles";
 import { chooseMany, prompt } from "../Overlays";
 import { Stat } from "./Shape";
 import { Field } from "./RunSettings";
 import { TreeEditor } from "./OptionsEditor";
 
-const ROLES: { r: PlanRole; key: TKey; tip: TKey }[] = [
-  { r: "param", key: "swRoleParam", tip: "swRoleParamTip" }, { r: "output", key: "swRoleOutput", tip: "swRoleOutputTip" },
-  { r: "hold", key: "swRoleHold", tip: "swRoleHoldTip" }, { r: "ignore", key: "swRoleIgnore", tip: "swRoleIgnoreTip" },
-];
+/** The opened table's roles (sweeps/columnRoles.ts), identifiers left out: the app makes the run ids. */
+const ROLES = roleList("plan") as { r: PlanRole; key: TKey; tip: TKey }[];
+/** an input: its envelope (values to run) is typed here */
+const isInput = (r: PlanRole) => baseOf(r) === "param" || baseOf(r) === "hold";
 
 /** A text field written when it is left; the stored value shown again after an undo (key = the value). */
 function Cell({ value, onDone, label, ph, className }: { value: string; onDone: (v: string) => void; label: string; ph?: string; className?: string }) {
@@ -74,13 +75,13 @@ export default function PlanColumns() {
         <div className="sw-shape sw-shape-bar">
           <Stat label={t("plInEnvelope")} value={<span className="pl-in-envelope">{inEnvelope}</span>} />
           <Stat label={t("plNotRun")} value={<span className="pl-not-run">{notRun}</span>} />
-          <Stat label={t("swRoleParam")} value={cols.filter((c) => c.role === "param").length} />
+          <Stat label={t("swRoleParam")} value={cols.filter((c) => baseOf(c.role) === "param").length} />
           <Stat label={t("swCombos")} value={r.combos} />
         </div>
         <div className="sw-table-wrap">
           <table className="sw-table sw-roles pl-cols">
             <thead><tr><th>{t("swColumn")}</th>
-              {ROLES.map(({ r: role, key, tip }) => <th key={role} className={`sw-th-${role}`} title={t(tip)}>{t(key)}</th>)}
+              {ROLES.map(({ r: role, key, tip }) => <th key={role} className={thClass(role)} title={t(tip)}>{t(key)}</th>)}
               <th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th><th>{t("plCount")}</th><th /></tr></thead>
             <tbody>
               {cols.map((c) => (
@@ -94,19 +95,19 @@ export default function PlanColumns() {
                     <td key={role} className="sw-radio"><input type="radio" name={`plan-${c.name}`} checked={c.role === role} aria-label={`${c.name}: ${role}`}
                       onChange={() => editStudy((x) => setPlanRole(x, c.name, role))} /></td>
                   ))}
-                  <td className="pl-envelope">{c.role === "param" || c.role === "hold"
+                  <td className="pl-envelope">{isInput(c.role)
                     ? <Cell value={c.text} label={t("plEnvelope")} className="pl-text"
-                        ph={seen[c.name] ? t("plSeen", { list: seen[c.name]!.slice(0, 6).join(", ") }) : c.role === "param" ? "1:1:15, 18" : "0, 5, 10"}
+                        ph={seen[c.name] ? t("plSeen", { list: seen[c.name]!.slice(0, 6).join(", ") }) : c.role === "param" ? "1:1:15, 18" : c.role === "option" ? "A, B" : "0, 5, 10"}
                         onDone={(v) => editStudy((x) => setEnvelope(x, c.name, v))} />
                     : <span className="hint">{t(c.role === "output" ? "plWritten" : "plNotUsed")}</span>}</td>
-                  <td className="num pl-count">{c.role === "param" || c.role === "hold" ? (countOf(c) === null ? (c.text ? t("plContinuous") : "–") : fmtInt(countOf(c)!, lang)) : ""}</td>
+                  <td className="num pl-count">{isInput(c.role) ? (countOf(c) === null ? (c.text ? t("plContinuous") : "–") : fmtInt(countOf(c)!, lang)) : ""}</td>
                   <td><button className="iconbtn" aria-label={t("suRemove", { name: c.name })} title={t("suRemove", { name: c.name })}
                     onClick={() => editStudy((x) => removeColumn(x, c.name))}>×</button></td>
                 </tr>
               ))}
-              {adding && <tr><td colSpan={8}><Cell value="" label={t("swColumn")} ph={t("plNewColumn")} className="pl-new"
+              {adding && <tr><td colSpan={ROLES.length + 4}><Cell value="" label={t("swColumn")} ph={t("plNewColumn")} className="pl-new"
                 onDone={(v) => { setAdding(false); const n = v.trim(); if (n) editStudy((x) => setPlanRole(x, n, "param")); }} /></td></tr>}
-              {!cols.length && !adding && <tr><td colSpan={8} className="hint pl-empty">{t("plEmpty")}</td></tr>}
+              {!cols.length && !adding && <tr><td colSpan={ROLES.length + 4} className="hint pl-empty">{t("plEmpty")}</td></tr>}
             </tbody>
           </table>
         </div>

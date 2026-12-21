@@ -305,3 +305,13 @@ def test_contours_of_all_runs_are_of_every_run(client):
     assert z.size == 900 and np.nanmax(z) <= c["zhi"] + 1e-6
     bad = client.post("/api/sweep/run-charts", json={"id": tid, "question": q, "contour": {"x": "p", "y": "p", "z": "out"}}).json()
     assert "error" in bad["contour"] or bad["contour"]["method"] == "cells"     # x = y: on one line, never a crash
+    # WP-D2: a slice (a column held at a value) grids only its runs; the conditions' boundary comes with it
+    q2 = {"roles": ROLES, "conditions": [{"column": "out", "op": "<=", "value": 8}]}
+    held = client.post("/api/sweep/run-charts", json={"id": tid, "question": q2, "contour": {"x": "p", "y": "k", "z": "out", "n": 30,
+                                                                                               "hold": {"wind": 2}, "edge": True}}).json()
+    assert held["contour"]["points"] == int((df.wind == 2).sum()) == 2000
+    e = np.frombuffer(base64.b64decode(held["contour"]["edge"]["z"]), dtype=np.float32)
+    assert np.nanmin(e) >= -1e-6 and np.nanmax(e) <= 1 + 1e-6 and np.nanmin(e) < 0.5 < np.nanmax(e)
+    text = client.post("/api/sweep/run-charts", json={"id": tid, "question": q, "contour": {"x": "p", "y": "k", "z": "out", "n": 30,
+                                                                                              "hold": {"terrain": "sea"}}}).json()
+    assert text["contour"]["points"] == int((df.terrain == "sea").sum())

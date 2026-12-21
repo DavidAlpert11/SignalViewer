@@ -229,6 +229,70 @@ def fig_scatter(a: Dict, x: str, y: str, labels: Dict[str, str], st: Dict, color
     return fig
 
 
+def contour_slice(d: Dict, hold: Optional[Dict]) -> np.ndarray:
+    """WP-D2: the sets of a contour's slice - each held parameter at its value (a number as the page's float32 column
+    holds it, a text by its text); every set without `hold`."""
+    keep = np.ones(len(d["#holds"]), bool)
+    for c, v in (hold or {}).items():
+        if c not in d:
+            continue
+        col = np.asarray(d[c])
+        if isinstance(v, str):
+            keep &= col.astype(str) == v
+        else:
+            with np.errstate(invalid="ignore"):
+                keep &= np.asarray(col, dtype=float).astype(np.float32) == np.float32(v)
+    return keep
+
+
+def fig_contour(a: Dict, spec: Dict, labels: Dict[str, str], params: List[str]):
+    """A contour chart as on screen (WP-D2): z over x and y as filled bands (`levels`, the colour map) from every set of
+    its slice (svcore/plotgrid.py xyz_grid, as the page), the conditions' boundary dashed, the best set starred, the
+    other parameters held said above it."""
+    from svcore.plotgrid import xyz_grid
+    plt = _pyplot()
+    d = a["data"]
+    x, y, z = spec["x"], spec["y"], spec["z"]
+    hold = spec.get("hold") or None
+    keep = contour_slice(d, hold)
+    num = lambda c: np.asarray(d[c], dtype=float)[keep]           # noqa: E731
+    g = xyz_grid(num(x), num(y), num(z))
+    lv = int(min(40, max(2, spec.get("levels") or 10)))
+    gx, gy = np.linspace(g["x0"], g["x1"], g["nx"]), np.linspace(g["y0"], g["y1"], g["ny"])
+    Z = np.asarray(g["z"], dtype=float).reshape(g["ny"], g["nx"])
+    zhi = g["zhi"] if g["zhi"] > g["zlo"] else g["zlo"] + 1
+    fig, ax = plt.subplots(figsize=(8.6, 4.2), dpi=150)
+    cf = ax.contourf(gx, gy, Z, levels=np.linspace(g["zlo"], zhi, lv + 1), cmap="viridis")
+    ax.contour(gx, gy, Z, levels=np.linspace(g["zlo"], zhi, lv + 1), colors="white", linewidths=0.3, alpha=0.6)
+    fig.colorbar(cf, ax=ax, fraction=0.05, pad=0.02).set_label(_bidi(labels.get(z, z)), fontsize=8)
+    h = np.asarray(d["#holds"], dtype=float)[keep]
+    if np.isin(h, [0, 1]).all() and len(np.unique(h)) > 1:            # the conditions' boundary: holds gridded, its half
+        e = xyz_grid(num(x), num(y), h)
+        E = np.asarray(e["z"], dtype=float).reshape(e["ny"], e["nx"])
+        ex, ey = np.linspace(e["x0"], e["x1"], e["nx"]), np.linspace(e["y0"], e["y1"], e["ny"])
+        ax.contour(ex, ey, E, levels=[0.5], colors=INK, linewidths=1.2, linestyles="--")
+        ax.plot([], [], color=INK, ls="--", lw=1.2, label=_bidi(labels.get("#contourEdge", "conditions' boundary")))
+    rank = np.asarray(d.get("#rank", []), dtype=float)
+    if len(rank) and np.isfinite(rank).any():                          # the best set, when it is in the slice
+        b = int(np.nanargmin(rank))
+        if keep[b]:
+            ax.plot([float(d[x][b])], [float(d[y][b])], marker="*", ms=14, color="#f2a93b", mec=INK, mew=0.8, ls="",
+                    label=_bidi(labels.get("#contourBest", "best")))
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(fontsize=8, frameon=False, loc="lower right", bbox_to_anchor=(1, 1.01), ncol=2, borderaxespad=0)
+    others = [c for c in params if c not in (x, y)]
+    if hold:
+        note = (labels.get("#contourHeld") or "Held: {list}").replace("{list}", ", ".join(f"{c} = {_fmt(v)}" for c, v in hold.items()))
+    else:
+        note = labels.get("#contourAll", "") if others else ""
+    if note:
+        ax.set_title(_bidi(note), fontsize=8, color=INK2, loc="left")
+    ax.set_xlabel(_bidi(labels.get(x, x)), fontsize=9, color=INK2); ax.set_ylabel(_bidi(labels.get(y, y)), fontsize=9, color=INK2)
+    _style(ax)
+    fig.tight_layout()
+    return fig
+
+
 def fig_iterations(its: List[Dict], labels: Dict[str, str]):
     """How the study converged (S08): per iteration (each table merged in), the sets that hold and
     the best goal."""
@@ -355,6 +419,22 @@ def figures(p, q: Dict, a: Dict, req: Dict) -> List[Tuple[str, str, bytes]]:
                         msg = (labels.get("#pointsFailed") or "This chart could not be drawn: {cols} ({why})") \
                             .replace("{cols}", f"{labels.get(y, y)} / {labels.get(x, x)}").replace("{why}", str(e) or type(e).__name__)
                         out.append((f"points{k}", msg, b""))            # no picture: the line is the title
+        if inc.get("contour", True):
+            for k, cs in enumerate(req.get("contours") or []):
+                x, y, z = cs.get("x"), cs.get("y"), cs.get("z")
+                if not all(c in a["data"] for c in (x, y, z)):
+                    continue
+                title = (labels.get("#contourTitle") or "Contours: {z} over {x} and {y}") \
+                    .replace("{z}", labels.get(z, z)).replace("{x}", labels.get(x, x)).replace("{y}", labels.get(y, y))
+                try:                                      # as the points: one chart that cannot be drawn is said in its place
+                    out.append((f"contour{k}", title, _live(_png(fig_contour(a, cs, labels, list(p.params))),
+                                                             lambda cs=cs: fig_contour(a, cs, labels, list(p.params)))))
+                except ReportNeedsExtra:
+                    raise
+                except Exception as e:
+                    msg = (labels.get("#pointsFailed") or "This chart could not be drawn: {cols} ({why})") \
+                        .replace("{cols}", title).replace("{why}", str(e) or type(e).__name__)
+                    out.append((f"contour{k}", msg, b""))
     except ReportNeedsExtra:
         if req.get("format") in ("docx", "pdf"):
             raise
