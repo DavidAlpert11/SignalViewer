@@ -6,7 +6,8 @@
 import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { goFlow } from "../../sweeps/goFlow";
-import { planColumns, planGoal, setPlanLimit, setPlanObjective, setPlanOther } from "../../sweeps/setup";
+import { mcOf, planColumns, planGoal, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther } from "../../sweeps/setup";
+import { McStatSelect } from "./GoalsStep";
 
 /** A text field written when it is left; the stored value shown again after an undo (key = the value). */
 function Box({ value, onDone, label, className, ph }: { value: string; onDone: (v: string) => void; label: string; className: string; ph?: string }) {
@@ -20,6 +21,7 @@ export default function PlanGoal() {
   const study = useStudyPanel((x) => x.study);
   if (!study) return null;
   const g = planGoal(study);
+  const mc = mcOf(study);
   const cols = planColumns(study);
   const outs = cols.filter((c) => c.role === "output"), ins = cols.filter((c) => c.role === "param");
   const names = new Set(cols.map((c) => c.name));
@@ -52,6 +54,11 @@ export default function PlanGoal() {
     <div className="sw-study sw-plan sw-plan-goal" data-part="goal" data-goal={g.expr ? "1" : "0"} style={{ gridTemplateColumns: "280px minmax(0, 1fr)" }}>
       <aside className="side sw-left" aria-label={t("swStepGoal")}><div className="sw-left-body"><div className="sw-side-step">
         <p className="sw-step-intro">{t("pgLead")}</p>
+        {/* MC: the two levels - over a set's samples (chosen here), then across the scenarios (the table's judge) */}
+        {mc && <>
+          <McStatSelect value={mc.statistic} onChange={(s) => editStudy((x) => setMonteCarlo(x, { statistic: s }))} />
+          <p className="hint pg-mc-across">{t("mcAcross")}: {t(`swJudge_${study.tables[0]?.aggregate ?? "worst"}` as never)}</p>
+        </>}
         <details className="sw-fold pg-more" open={g.other.length > 0 || !!exprOwn}>
           <summary><b>{t("swGoalMore")}</b></summary>
           <label className="sw-field">{t("pgOther")}

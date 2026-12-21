@@ -40,7 +40,7 @@ export default function NextTabs() {
 function chosenBy(h: StudyRound | undefined, k: number): TKey {
   const s = typeof h?.strategy === "string" ? h.strategy : "";
   if (s === "manual" && typeof h?.sets === "number") return "nrBy_sets";          // the suggested sets, run as they were
-  if (s === "pool" || s === "manual" || s === "genetic" || s === "external" || s === "near" || s === "missing") return `nrBy_${s}` as TKey;
+  if (s === "pool" || s === "manual" || s === "genetic" || s === "external" || s === "near" || s === "missing" || s === "samples") return `nrBy_${s}` as TKey;
   return k === 1 ? "nrBy_start" : "nrBy_near";
 }
 
@@ -88,7 +88,8 @@ function Rounds() {
             const failed = props.filter((x) => x.state === "failed").length;
             const f = files[k];
             return (
-              <tr key={k} data-round={k}>
+              <tr key={k} data-round={k} data-samples={pt?.samples || h?.strategy === "samples" ? "1" : undefined}
+                className={pt?.samples || h?.strategy === "samples" ? "nr-samples" : undefined}>
                 <td>{k}</td>
                 <td>{t(chosenBy(h, k))}</td>
                 <td className="num">{h ? fmtInt(props.length, lang) : pt ? fmtInt(pt.runs, lang) : "–"}</td>

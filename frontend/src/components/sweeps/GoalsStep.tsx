@@ -11,7 +11,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Condition } from "../../sweeps/model";
 import { useT, type TFn } from "../../i18n";
 import { sweepApi, type VariantResult } from "../../sweeps/api";
-import { JUDGES, condText, type GoalVariant, type Judge } from "../../sweeps/model";
+import { JUDGES, MC_STATISTICS, condText, type GoalVariant, type Judge, type McStatistic } from "../../sweeps/model";
 import { fmtValue, roundOutward } from "../../sweeps/scales";
 import DistSpark from "./DistSpark";
 import { blockers } from "../../sweeps/limits";
@@ -58,17 +58,31 @@ function optimizeLine(t: TFn, g: GoalVariant, a: Study["answer"], n: string): st
 const JUDGE_WORDS = { worst: "swJudge_worst", mean: "swJudge_mean", median: "swJudge_median", p90: "swJudge_p90", best: "swJudge_best" } as const;
 
 /** SX5: how the goal judges each set over its runs (the scenarios) - said on screen, never only implied. */
-function JudgeSelect({ study }: { study: Study }) {
+function JudgeSelect({ study, mc }: { study: Study; mc: boolean }) {
   const t = useT();
   const g = study.question.goals[study.question.active];
   const cur: Judge = g?.judge ?? "worst";
   return (
-    <label className="sw-field sw-judge" title={t("swJudgeHint")}>{t("swJudgeBy")}
+    <label className="sw-field sw-judge" title={t("swJudgeHint")}>{t(mc ? "mcAcross" : "swJudgeBy")}
       <select value={cur} data-testid="sw-judge" onChange={(e) => {
         const j = e.target.value as Judge;
         useSweeps.getState().updateGoal(j === "worst" ? { judge: undefined } : { judge: j });
       }}>
         {JUDGES.map((j) => <option key={j} value={j}>{t(JUDGE_WORDS[j])}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** MC (C7): with a Monte Carlo seed column, the first of the two levels - how a set's samples in one scenario are
+ *  judged - beside the judge across the scenarios (the second). The one place the statistic is chosen; a table of a
+ *  study writes it to the study's `monte_carlo.statistic` (studyStore.followTableGoals). */
+export function McStatSelect({ value, onChange }: { value: McStatistic; onChange: (s: McStatistic) => void }) {
+  const t = useT();
+  return (
+    <label className="sw-field mc-stat-select">{t("mcStatistic")}
+      <select value={value} data-testid="mc-statistic" onChange={(e) => onChange(e.target.value as McStatistic)}>
+        {MC_STATISTICS.map((s) => <option key={s} value={s}>{t(`mcStat_${s}`)}</option>)}
       </select>
     </label>
   );
@@ -83,6 +97,7 @@ export function GoalsSide({ study }: { study: Study }) {
   const outputs = [...study.columns.filter((c) => c.role === "output" && !removed.has(c.name)).map((c) => c.name), ...q.derived.map((d) => d.name)];
   const a = study.answer;
   const more = useSweeps((x) => x.goalMore);
+  const mc = study.columns.some((c) => c.role === "mc_seed" && !removed.has(c.name));
   const setMore = (v: boolean) => useSweeps.setState({ goalMore: v });
   return (
     <div className="sw-side-step">
@@ -100,7 +115,8 @@ export function GoalsSide({ study }: { study: Study }) {
       </div>
       {/* SX6: the answer in one live line; the best set itself is Results' */}
       <GoalLine study={study} />
-      {g.optimize.length > 0 && <JudgeSelect study={study} />}
+      {mc && <McStatSelect value={q.monteCarlo?.statistic ?? "mean"} onChange={(s) => st.setQuestion({ monteCarlo: { statistic: s } })} />}
+      {g.optimize.length > 0 && <JudgeSelect study={study} mc={mc} />}
       <details className="sw-more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
       <summary>{t("swGoalMore")}</summary>
       <label className="sw-field">{t("swGoalName")}

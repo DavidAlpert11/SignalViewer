@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
-import { defaultWorkers, farmKeys, setFarmOptions } from "./setup";
+import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
 import { atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
@@ -428,3 +428,53 @@ describe("D4: where the runs go, as the server reads it", () => {
   });
 });
 
+describe("MC (C7): the study's Monte Carlo block", () => {
+  it("reads the seeds as typed: whole numbers, ranges, each once", () => {
+    expect(readSeeds("1:5")).toEqual([1, 2, 3, 4, 5]);
+    expect(readSeeds("3, 7, 7, 11")).toEqual([3, 7, 11]);
+    expect(readSeeds("")).toEqual([]);
+    expect(readSeeds("1.5, 2")).toBeNull();
+    expect(readSeeds("a")).toBeNull();
+    expect(seedsText([1, 2, 3, 4])).toBe("1:4");
+    expect(seedsText([3, 7, 11])).toBe("3, 7, 11");
+  });
+
+  it("on with the defaults, the settings edited, off: the block goes when it held only the defaults", () => {
+    let s = setMonteCarlo(fromNothing(), { on: true });
+    expect(s.monte_carlo).toEqual({ count: 20, mode: "per_run" });
+    expect(mcOf(s)).toMatchObject({ count: 20, mode: "per_run", statistic: "mean", column: "seed", adaptive: null });
+    expect(mcOf(s)!.seeds).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(setMonteCarlo(structuredClone(s), { on: false }).monte_carlo).toBeUndefined();
+    s = setMonteCarlo(s, { count: 4, seeds: "10, 20", statistic: "p90", adaptive: true });
+    expect(s.monte_carlo).toEqual({ count: 4, mode: "per_run", seeds: "10, 20", statistic: "p90", adaptive: { top: 5, up_to: 100 } });
+    expect(mcOf(s)!.seeds).toEqual([10, 20, 21, 22]);                      // a shorter list goes on after its last seed
+    s = setMonteCarlo(s, { seeds: "1.5" });
+    expect(s.monte_carlo?.seeds).toBe("10, 20");                            // not whole numbers: not written
+    s = setMonteCarlo(s, { seeds: "" });
+    expect(s.monte_carlo?.seeds).toBeUndefined();
+    s = setMonteCarlo(s, { adaptive: { top: 3 } });
+    expect(s.monte_carlo?.adaptive).toEqual({ top: 3, up_to: 100 });
+    s = setMonteCarlo(s, { mode: "inside" });
+    expect(s.monte_carlo?.adaptive).toBeUndefined();                        // more samples are per run only
+    s = setMonteCarlo(s, { on: false });
+    expect(s.monte_carlo).toMatchObject({ enabled: false, count: 4, statistic: "p90" });
+    expect(mcOf(s)).toBeNull();
+    s = setMonteCarlo(s, { on: true });
+    expect(mcOf(s)).toMatchObject({ count: 4, mode: "inside" });           // back as it was
+  });
+
+  it("the seed column is the app's: a typed column of its name, or one given the role, becomes it", () => {
+    let s = setPlanRole(fromNothing(), "seed", "param");
+    s = setEnvelope(s, "seed", "1:8");
+    s = setMonteCarlo(s, { on: true });
+    expect(planColumns(s).map((c) => c.name)).not.toContain("seed");
+    expect(s.monte_carlo?.seeds).toBe("1:8");
+    s = setPlanRole(s, "iteration", "param");
+    s = setPlanRole(s, "iteration", "mc_seed");
+    expect(mcOf(s)?.column).toBe("iteration");
+    expect(planColumns(s).map((c) => c.name)).not.toContain("iteration");
+    s = setPlanRole(s, "iteration", "output");                             // made something else: Monte Carlo off
+    expect(mcOf(s)).toBeNull();
+    expect(planColumns(s).find((c) => c.name === "iteration")?.role).toBe("output");
+  });
+});

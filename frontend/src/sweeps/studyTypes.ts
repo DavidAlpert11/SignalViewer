@@ -172,7 +172,9 @@ export type CleanWhen = "ask" | "always" | "never";
 /** manual: a new envelope by hand ({envelope, pick}), or exactly these sets ({sets}: Next runs' suggestions run as they are) */
 export interface LoopMore { strategy?: Strategy; manual?: { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] }
   /** SC: run the missing scenarios - of every set that misses some (true), or of these sets */
-  | { missing: true | Record<string, number | string | null>[] } }
+  | { missing: true | Record<string, number | string | null>[] }
+  /** MC: more samples for the leading sets only (svcore/loop.more_samples_round) */
+  | { samples: true } }
 /** EV5: how the next round is chosen */
 export interface GeneticSettings { population?: number; mutation?: number; elite?: number; seed?: number }
 export type Strategy = "pool" | "near" | "genetic" | "external" | "manual";
@@ -216,7 +218,9 @@ export interface LoopProgress {
   strategy?: Strategy;
   runs: { done: number; running: number; failed: number };
   /** goal: what the round was judged by (a best under another goal is not compared with it) */
-  points: { round: number; runs: number; best: number | null; gap_pct: number | null; goal?: string | null }[];
+  points: { round: number; runs: number; best: number | null; gap_pct: number | null; goal?: string | null;
+    /** MC: a round of more samples for the leaders only; the leaders not told apart yet; the paired verdict */
+    samples?: boolean; mc_open?: boolean; mc_verdict?: "better" | "cannot_tell" | "too_few" | null }[];
   best: { values: Values; score: number } | null;
   tried: { values: Values; round: number; feasible: boolean; state?: RunState }[];
   axes: string[];

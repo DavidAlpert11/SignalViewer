@@ -8,7 +8,8 @@ import { emptyCommon, recipeFiles, registerSetupHistory, SETUP_KEY, useSweeps, t
 import { studyApi } from "./studyApi";
 import { areaRoles, goalToStudy, studyToGoal } from "./studyRoles";
 import { upgradeQuestion } from "./model";
-import { hasGoal, newSetupStudy, setupFromResults } from "./setup";
+import { hasGoal, mcOf, newSetupStudy, setMonteCarlo, setupFromResults } from "./setup";
+import type { McStatistic } from "./model";
 import { notify, notifyError } from "./notify";
 import { flowAsked, goFlow } from "./goFlow";
 import { PLAN_PARTS } from "./flow";
@@ -113,6 +114,9 @@ export function applyStudyTable(index: number, tableId: string): void {
       .map((c) => [c.name, "output"]));
   const roles = areaRoles({ ...rest, ...named } as Parameters<typeof areaRoles>[0], was);
   if (t.columns.some((c) => c.name === "run_id") && !("run_id" in named)) roles.run_id = "id";     // the launcher's run id: never a role of its own
+  // MC: the study's seed column judges its samples together (the server's rank does the same)
+  const mc = get().study ? mcOf(get().study!) : null;
+  if (mc && t.columns.some((c) => c.name === mc.column)) roles[mc.column] = "mc_seed";
   const values = Object.fromEntries(t.columns.filter((c) => c.values?.length).map((c) => [c.name, c.values!]));
   const { question: asked } = studyToGoal(spec, t.question, values);
   // SX3: the study's design choices, on the columns this table has (a table alone keeps its own)
@@ -120,6 +124,8 @@ export function applyStudyTable(index: number, tableId: string): void {
   const options = get().study?.options ? prune(get().study?.options, (c) => have.has(c)) : asked.options;
   const question = { ...asked, options };
   if (!options) delete question.options;
+  // MC: the statistic is the study's (one value: Goal sets it, followTableGoals writes it back)
+  if (mc) question.monteCarlo = { statistic: mc.statistic }; else delete question.monteCarlo;
   // TR9: the study table's working assumptions, on the columns this table has (none named: the table keeps its own)
   const assume = spec.assume ? spec.assume.filter((c) => have.has(c)) : asked.assume;
   if (assume?.length) question.assume = assume; else delete question.assume;
@@ -226,6 +232,7 @@ function followTableGoals(st: ReturnType<typeof useSweeps.getState>, prev: Retur
   if (!study || st.studies === prev.studies) return;
   let tables = study.tables;
   let options: { tree?: OptionNode } | null = null;
+  let statistic: McStatistic | null = null;         // MC: the Goal step's statistic is the study's
   for (const t of st.studies) {
     const was = prev.studies.find((x) => x.tableId === t.tableId);
     if (!t.studyTable || !was || was.studyTable !== t.studyTable || was.question === t.question) continue;   // just opened: as read
@@ -243,11 +250,14 @@ function followTableGoals(st: ReturnType<typeof useSweeps.getState>, prev: Retur
       return next;
     });
     if (JSON.stringify(was.question.options) !== JSON.stringify(t.question.options)) options = { tree: t.question.options };
+    const stat = t.question.monteCarlo?.statistic;
+    if (stat && stat !== was.question.monteCarlo?.statistic && mcOf(study)) statistic = stat;
   }
   const sameTables = tables === study.tables || JSON.stringify(tables) === JSON.stringify(study.tables);
-  if (sameTables && !options) return;
-  const next: Study = { ...study, tables };
+  if (sameTables && !options && !statistic) return;
+  let next: Study = { ...study, tables };
   if (options) { if (options.tree) next.options = options.tree; else delete next.options; }    // SX3: one tree per study
+  if (statistic) next = setMonteCarlo(structuredClone(next), { statistic });
   set({ study: next });
   void evaluate();
 }

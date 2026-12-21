@@ -174,6 +174,9 @@ function studyPart(lang: Lang): Record<string, unknown> | null {
   labels.holds = t("srHolds", { n: "{n}", of: "{of}" });
   labels.more = t("srMore", { n: "{n}" });
   labels["#hl"] = t("swRepHl", { name: c.study.name || "", h: "{h}", n: "{n}" });
+  // MC: the best against the runner-up in the report's language (sweeps_common.report_html)
+  for (const [k, key] of [["mcBetter", "srMcBetter"], ["mcCannotTell", "srMcCannotTell"], ["mcTooFew", "srMcTooFew"]] as const)
+    labels[k] = t(key, { n: "{n}", stat: "{stat}", lo: "{lo}", hi: "{hi}" });
   return { study: c.study, study_path: c.path || undefined, labels };
 }
 

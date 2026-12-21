@@ -806,3 +806,20 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .sw-best-run.none { border-inline-start-color: var(--warn); }
 .sw-best-run-set { font-family: var(--mono); font-weight: 600; margin: 4px 0; }
 .sw-no-runs .sw-best-run { max-width: 640px; margin: 0 auto 18px; text-align: start; }
+
+/* MC (C7): Monte Carlo - the Columns section, the definition's seed row, Results' verdict and the leaders' intervals */
+.mc-section .su-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.mc-section .su-in.num { width: 7em; }
+.mc-section .su-in.mc-seeds { width: 10em; }
+.mc-section .su-in.bad { border-color: var(--danger); }
+.pl-mc-row td { background: color-mix(in srgb, var(--sw-mc) 7%, transparent); }
+.pl-mc-row .sw-col-name { color: var(--sw-mc); }
+.sw-best-mc { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
+.sw-best-mc .mc-verdict { margin: 0; }
+.sw-best-mc .mc-verdict.better b { color: var(--ok); }
+.sw-best-mc .mc-verdict.cannot_tell b, .sw-best-mc .mc-verdict.too_few b { color: var(--warn); }
+.sw-best-mc .mc-more { margin-inline-start: 6px; }
+.mc-leaders { font-size: .8rem; width: auto; }
+.mc-leaders caption { text-align: start; caption-side: top; }
+.mc-leaders td { padding: 1px 6px; }
+.lp-rounds tr.nr-samples td:first-child { border-inline-start: 3px solid var(--sw-mc); }
