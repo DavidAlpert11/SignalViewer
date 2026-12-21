@@ -822,7 +822,8 @@
      "type": ["object", "boolean"],
      "properties": {
       "enabled": {
-       "type": "boolean"
+       "type": "boolean",
+       "description": "false: the block kept, more samples for the leaders off"
       },
       "top": {
        "type": "integer",

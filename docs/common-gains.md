@@ -97,7 +97,7 @@ leaves out 0, else *cannot tell apart - more samples needed*; with fewer than 10
 
 **More samples for the leaders only** (`adaptive`): while the best and the runner-up cannot be told apart, the
 next round gives the best `top` sets the next seeds (`step` of them, default `count` - the same new seeds for each)
-until they are told apart or have `up_to` samples; then the search goes on. *Run until converged* does it by itself;
+until they are told apart or have `up_to` samples; then the search goes on. *Run until a stop condition* (and `study loop`) does it by itself;
 `study next --samples` (or *More samples for the leaders* beside the verdict in Results) makes one such round. A round of more samples
 only does not count as "the best unchanged" for convergence, and the loop does not call a race converged while more
 samples could still decide it; the stop rules (*runs*, *hours* ...) count these runs like any other.

@@ -113,7 +113,7 @@ column (`own_program.py` does); a program that writes no seed column gets its ro
 so two sets' samples pair by their order. *More samples* for the leaders exist only per run.
 
 *Try it with an example ▸ Your own program* runs per run out of the box: 4 sets x 2 winds x 5 seeds = 40 runs in round
-1; *Run until* then gives the 2 leading sets 5 more seeds each (20 runs) until the best is told apart from the runner-up,
+1; *Run until a stop condition* then gives the 2 leading sets 5 more seeds each (20 runs) until the best is told apart from the runner-up,
 then runs the envelope's next part (40 runs) - the study's stop. `study rank` and the study's report say the verdict:
 *the best is better than the runner-up with 95 % confidence (difference … , 10 paired samples)*.
 
@@ -301,7 +301,8 @@ Python, none of yours needed.
 PID model with one choice changed - one case per choice, written fresh into `~/.signalviewer/examples_work/cases/<case>`
 so it starts at round 1 - and a four-line checklist above the steps: what to press, what you should see, what to press
 next, and where your own program goes (its source one click away). The cases: how the runs start (one at a time, in
-parallel, a wrapper that gets the whole round, the round as one `envelope.json`), how the results come back (merged by a
+parallel, a wrapper that gets the whole round, the round as one `envelope.json`, your own program's command line with Monte
+Carlo - a stand-in program, not the PID model), how the results come back (merged by a
 program of yours, the results folder emptied first - asked, a run that fails on purpose), how the next round is chosen
 (the envelope's next part, near the best, genetic, my optimizer, a new envelope by hand - each with its stop condition)
 and design choices (a PID / LQR tree with a filter under PID, run from the app; the same as a finished table with empty
