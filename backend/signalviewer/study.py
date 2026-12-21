@@ -275,7 +275,9 @@ def cmd_loop(a: argparse.Namespace) -> int:
         s = _load(a.study)
         try:
             # EV8: the next round as the study chooses it (next.strategy: pool / near / genetic / external), or --strategy
-            prop = loop.propose(s, a.strategy)
+            # MC adaptive: while the leaders are not told apart, the next round gives them more samples (as run_until)
+            pts = loop.points(s)
+            prop = loop.propose(s, a.strategy, {"samples": True} if pts and pts[-1].get("mc_open") else None)
             if prop["exhausted"] or not prop["runs"]:
                 print("Nothing left to propose at the smallest step.")
                 return EXIT_EXHAUSTED
