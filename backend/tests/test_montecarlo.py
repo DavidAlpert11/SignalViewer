@@ -546,3 +546,25 @@ def test_the_cli_says_the_warning(tmp_path, capsys):
     assert "warning: adaptive.up_to is 6" in capsys.readouterr().out
     assert main(["study-show", path]) == 0
     assert "warning: adaptive.up_to is 6" in capsys.readouterr().out
+
+
+def test_run_on_pc_as_the_panel_does(tmp_path, capsys):
+    """study-set --run-on pc agrees with the panel's setRun("pc"): runs at once only when --workers is given (else the
+    default, cores - 1), and every farm key goes."""
+    from signalviewer.cli import main
+    from svcore import launcher
+    path = _study(tmp_path, _rows([(2, 0)], [1]))
+    d = json.load(open(path))
+    d["launcher"] = {"submit": ["prog", "{{params_file}}"], "submit_returns": "queued", "poll": ["qstat"], "cancel": ["qdel"]}
+    open(path, "w").write(json.dumps(d))
+    assert main(["study-set", path, "--run-on", "pc"]) == 0
+    lch = json.load(open(path))["launcher"]
+    assert not any(k in lch for k in launcher.FARM_KEYS) and "local_workers" not in lch and lch["submit_mode"] == "run"
+    assert launcher.default_workers(S.load(path)) is not None              # the default pool applies
+    assert main(["study-set", path, "--run-on", "pc", "--workers", "3"]) == 0
+    assert json.load(open(path))["launcher"]["local_workers"] == 3
+    assert main(["study-set", path, "--run-on", "pc"]) == 0                  # kept when not given
+    assert json.load(open(path))["launcher"]["local_workers"] == 3
+    assert main(["study-set", path, "--run-on", "pc", "--workers", "0"]) == 0   # 0: back to the default
+    assert "local_workers" not in json.load(open(path))["launcher"]
+    capsys.readouterr()
