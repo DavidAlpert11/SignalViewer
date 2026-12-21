@@ -410,3 +410,120 @@ def test_inside_samples_are_numbered_and_judged(tmp_path):
         from svcore import sweeps_common
         rk = sweeps_common.rank(S.load(s.path))
         assert rk["rows"][0]["values"] == {"a": 1} and rk["rows"][0]["tables"][0]["samples"] == 5
+
+
+# ------------------------------------------------------------------ the final review: one merge at a time; this round's files;
+# the run's number as the last owner; an old round folder
+
+SLOW_MERGE = r'''
+import glob, os, sys, time
+src, out, log = sys.argv[1], sys.argv[2], sys.argv[3]
+open(log, "a").write("start\n")
+time.sleep(1.0)
+rows = []
+for f in sorted(glob.glob(os.path.join(src, "*.csv"))):
+    rows += [x for x in open(f).read().splitlines()[1:] if x.strip()]
+open(out, "w").write("a,y,sample,run_id\n" + "".join(r + "\n" for r in rows))
+open(log, "a").write("end\n")
+'''
+
+
+def test_merge_now_while_the_round_ends_never_runs_two_merges_at_once(tmp_path):
+    (tmp_path / "slow_merge.py").write_text(SLOW_MERGE)
+    s = _farm(tmp_path, delay=0.1, lost=-1, status={"settle_s": 0.1},
+              merge={"by": "command", "command": [sys.executable, str(tmp_path / "slow_merge.py"), "{{results_dir}}", "{{out}}",
+                                                   str(tmp_path / "merges.txt")]})
+    s.launcher.extra["merge"] = {"by": "command", "command": [sys.executable, str(tmp_path / "slow_merge.py"), "{{results_dir}}",
+                                                              "{{out}}", str(tmp_path / "merges.txt")]}
+    S.save(s)
+    L.submit(S.load(s.path), wait=True)
+    res = os.path.join(_rdir(s), "results")
+    t0 = time.time()
+    while (not os.path.isdir(res) or len(os.listdir(res)) < 4) and time.time() - t0 < 20:
+        time.sleep(0.05)
+    time.sleep(0.4)                                                       # every result in and settled, nobody looked
+    import threading
+    errors: list = []
+
+    def guarded(fn):
+        try:
+            fn()
+        except Exception as e:                                            # noqa: BLE001 - said by the assert below
+            errors.append(repr(e))
+    a = threading.Thread(target=guarded, args=(lambda: L.merge(S.load(s.path)),))      # Merge now ...
+    b = threading.Thread(target=guarded, args=(lambda: L.status(S.load(s.path)),))     # ... while a look ends the round
+    a.start()
+    time.sleep(0.2)
+    b.start()
+    a.join(30)
+    b.join(30)
+    assert not errors
+    lines = (tmp_path / "merges.txt").read_text().split()
+    assert lines == ["start", "end"] * (len(lines) // 2) and len(lines) >= 2     # one after the other, never two at once
+    st = L.status(S.load(s.path))
+    assert st["report"]["ended"]["reason"] == "results_in" and not st["report"]["partial"]
+    assert len(pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))) == 4
+
+
+def test_a_results_folder_shared_by_every_round_counts_only_this_rounds_files(tmp_path):
+    shared = tmp_path / "statistics"
+    shared.mkdir()
+    for i in range(4):                                                    # an earlier round's files, long written
+        f = shared / f"out_old{i}.csv"
+        f.write_text("a,y,run_id\n9,9,x\n")
+        os.utime(f, (time.time() - 3600, time.time() - 3600))
+    s = _per_farm(tmp_path, "anon", results={"dir": "{{study_dir}}/statistics", "pattern": "*.csv", "clean": "never"})
+    s.launcher.submit[3] = "60"                                           # this round's results: not for a minute
+    S.save(s)
+    L.submit(S.load(s.path), wait=True)
+    time.sleep(0.4)
+    st = L.status(S.load(s.path))
+    assert st["counts"]["submitted"] == 4 and not st["finished"] and _merges(tmp_path) == 0
+
+
+def _numbered(tmp, files, n=3):
+    hist = [{"round": 1, "proposals": [{"run_id": f"r{i:03d}", "table": "T1", "values": {"a": i}, "state": "submitted",
+                                        "run_index": 40 + i} for i in range(1, n + 1)]}]
+    s = _study(tmp, {"submit": [sys.executable, "-c", "pass"]}, history=hist)
+    for name, text in files.items():
+        _write(s, name, text)
+    return s
+
+
+def test_the_runs_number_in_the_file_name_places_rows_nothing_else_placed(tmp_path):
+    """The owner's program names its file by -per {{run_index}} and writes its outputs only: the file's number places
+    its rows (said in the report); rows that carry the inputs are placed by them first."""
+    s = _numbered(tmp_path, {"statistics_41.csv": "y,sample\n1.5,0\n1.6,1\n", "statistics_42.csv": "y\n2.5\n",
+                             "statistics_43.csv": "a,y\n1,9.5\n"})                 # 43's file holds a = 1's row
+    old = os.path.join(_rdir(s), "results", "statistics_43.csv")
+    os.utime(old, (time.time() - 60, time.time() - 60))                # older: r001's newest file is 41's
+    st = L.status(s)
+    assert st["report"]["rows_by_number"] == 3 and st["counts"]["done"] == 2
+    df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
+    assert list(df["run_id"]) == ["r001", "r001", "r002"] and sorted(df[df["run_id"] == "r001"]["y"]) == [1.5, 1.6]
+    assert st["duplicates"] == 1                                         # the inputs said r001: a second file of it
+
+
+def test_an_old_round_folder_is_not_merged_again_and_keeps_its_rows(tmp_path):
+    """A round from before B1 (its submit.json has no `ends`), merged by its program then: looking at it does not
+    run the program again, and its rows stay."""
+    hist = [{"round": 1, "proposals": [{"run_id": f"r{i:03d}", "table": "T1", "values": {"a": i}, "state": "done"}
+                                       for i in (1, 2)]}]
+    s = _study(tmp_path, {"submit": [sys.executable, "-c", "pass"],
+                          "merge": {"by": "command", "command": [sys.executable, str(tmp_path / "merge.py"), "{{results_dir}}",
+                                                                 "{{out}}", str(tmp_path / "merges.txt")]}}, history=hist)
+    rdir = _rdir(s)
+    os.makedirs(os.path.join(rdir, "results"))
+    t0 = time.time() - 600
+    with open(os.path.join(rdir, L.SUBMIT_JSON), "w") as f:
+        json.dump({"started": t0, "mode": "run", "commands": [], "exit_codes": {"r001": 0, "r002": 0}, "finished": t0 + 5}, f)
+    with open(os.path.join(rdir, "merged_T1.csv"), "w") as f:
+        f.write("a,y,sample,run_id\n1,2,0,r001\n1,3,1,r001\n2,4,0,r002\n")
+    with open(os.path.join(rdir, "collected_T1.csv"), "w") as f:
+        f.write("y,sample,a,run_id,round\n2,0,1,r001,1\n3,1,1,r001,1\n4,0,2,r002,1\n")
+    for _ in range(2):
+        st = L.status(S.load(s.path))
+    assert _merges(tmp_path) == 0 and st["counts"]["done"] == 2 and st["finished"]
+    df = pd.read_csv(os.path.join(rdir, "collected_T1.csv"))
+    assert len(df) == 3 and sorted(df["y"]) == [2, 3, 4]
+    assert len(pd.read_csv(L.whole_table(S.load(s.path), "T1"))) == 3
