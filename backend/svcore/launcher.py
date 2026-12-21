@@ -963,6 +963,8 @@ def _rows_of(s: studies.Study, rdir: str, files: Sequence[str]) -> pd.DataFrame:
     for f in files:
         try:
             recs.append({**_parse_result(s, f, rdir), "__file": f})
+        except LauncherError:                    # the converter failed, a reducer is wrong: said, as before
+            raise
         except (OSError, ValueError, KeyError, IndexError):     # half written, or not this format: no row (yet)
             continue
     return pd.DataFrame.from_records(recs) if recs else pd.DataFrame()
@@ -1054,7 +1056,6 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
         if df.empty:
             continue
         notes.append(df.attrs.get("skipped"))
-        # (WP-C: a run's samples are its rows in this order - `mc_index` = the row's place within its run goes here)
         df["__run"] = match_rows(df, props, owner, R["tol"])
         hit = df["__run"].notna()
         if (~hit).any():
@@ -1591,6 +1592,8 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.D
         order = {p.run_id: i for i, p in enumerate(props)}
         if len(fr):
             fr = fr.iloc[np.argsort(fr["__run"].map(order).to_numpy(dtype=float), kind="stable")].reset_index(drop=True)
+        # here every row has its run (`__run`) and a run's rows are in their file's order - a Monte Carlo sample's
+        # number within its run (`fr.groupby("__run").cumcount()`) is taken here, for every way a row was matched
         # the inputs are the run's own (as proposed); a result that echoes them under other names (Kp for P_gain)
         # must not add a second copy of the column
         echo_names = set(tables[tid].rename.values()) | set(tables[tid].rename) if tid in tables else set()
