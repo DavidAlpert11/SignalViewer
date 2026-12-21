@@ -487,6 +487,7 @@ _PROCS: Dict[str, Dict[str, subprocess.Popen]] = {}   # round folder -> run -> i
 _STOPS: Dict[str, threading.Event] = {}          # round folder -> set by Stop now: nothing more starts
 _TIMES: Dict[str, Dict[str, List[Optional[float]]]] = {}   # round folder -> run -> [started, ended] (EV4: the live table)
 _RECORD_LOCK = threading.Lock()                  # submit.json read and written again (a round's end, Stop now)
+_POOLS: Dict[str, cf.ProcessPoolExecutor] = {}   # round folder -> the process pool of the study's own command line
 
 
 def _is_cli(args: Sequence[str]) -> bool:
@@ -621,8 +622,8 @@ def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str,
 
 def stop_now(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
     """EV2: end the round now - its running processes terminated (a wrapper with its runs, C6), the runs not started
-    never start (the study's command line jobs in the process pool end with their run; the ones not started are
-    cancelled). C5: the study's `cancel` command takes the runs still waiting off the farm. The round's record says it
+    never start (the study's command line run in a process pool: its workers ended with their runs, the runs not
+    started cancelled). C5: the study's `cancel` command takes the runs still waiting off the farm. The round's record says it
     was stopped: what has not come back is then missing, and the round ends (a farm's runs too)."""
     try:
         r = get_round(s, k)
@@ -633,13 +634,32 @@ def stop_now(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
     procs = list(_PROCS.get(rdir, {}).values())
     for proc in procs:
         _end(proc)
+    stopped = len(procs) + _end_pool(rdir)
     cancelled = _cancel(s, r, rdir)
     with _RECORD_LOCK:                          # not over the record a pool's end is writing now
         rec = _read_record(rdir)
         if rec:
             rec["stopped_at"] = time.time()
             _write_record(rdir, rec)
-    return {"stopped": len(procs), "cancelled": cancelled}
+    return {"stopped": stopped, "cancelled": cancelled}
+
+
+def _end_pool(rdir: str) -> int:
+    """Stop now on the study's own command line run in a process pool (`{{study_cli}} wrap ...` per run): its worker
+    processes are terminated (killed when one does not end within 3 s) - the runs in them end, and the pool, broken,
+    starts no other (each counted as stopped). Its futures are left to the pool: a future cancelled behind its back
+    is never reported done. Returns how many workers were ended."""
+    ex = _POOLS.get(rdir)
+    if ex is None:
+        return 0
+    workers = [w for w in list((getattr(ex, "_processes", None) or {}).values()) if w.is_alive()]
+    for w in workers:
+        w.terminate()
+    for w in workers:
+        w.join(3)
+        if w.is_alive():
+            w.kill()
+    return len(workers)
 
 
 def _cancel(s: studies.Study, r: studies.Round, rdir: str) -> int:
@@ -823,17 +843,21 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                 # the study's own command line (the demo's simulator): in a process pool, as before
                 ctx = multiprocessing.get_context("spawn")       # the same on every OS; safe from a server thread
                 with cf.ProcessPoolExecutor(max_workers=nw, mp_context=ctx) as ex:
+                    _POOLS[key] = ex                              # Stop now ends its workers (the runs in them)
                     futs = {ex.submit(_pool_job, a, rdir, log): (p.run_id if p else tid) for a, p, tid in jobs}
-                    for f in cf.as_completed(futs):
-                        if stop.is_set():
-                            for g in futs:
-                                g.cancel()
-                        try:
-                            codes[futs[f]] = f.result()
-                        except cf.CancelledError:
-                            codes[futs[f]] = STOPPED
-                        except Exception:                         # noqa: BLE001 - a worker that died: that run failed
-                            codes[futs[f]] = 1
+                    try:
+                        for f in cf.as_completed(futs):
+                            if stop.is_set():
+                                for g in futs:
+                                    g.cancel()
+                            try:
+                                codes[futs[f]] = f.result()
+                            except cf.CancelledError:
+                                codes[futs[f]] = STOPPED
+                            except Exception:                     # noqa: BLE001 - a worker that died: that run failed
+                                codes[futs[f]] = STOPPED if stop.is_set() else 1    # (or Stop now ended it)
+                    finally:
+                        _POOLS.pop(key, None)
             else:
                 # EV2: an external program - a process of its own per run, from threads (Stop now, a time limit)
                 with cf.ThreadPoolExecutor(max_workers=nw) as ex:
@@ -1379,8 +1403,8 @@ def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], colu
                  ended: Optional[Dict[str, Any]] = None, skipped: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """EV4: the check of a round - sent, back, missing, failed (exit code / time limit), rows of no run, duplicate rows,
     the outputs Columns expects that no row has. B1: why the round ended (`ended.reason`, one of END_REASONS; None while
-    it runs). B2: `partial` - merged before the round ended (*Merge now*: a snapshot); `no_result` the runs without a
-    result. B4: `skipped` - the empty lines / rows of empty cells the reading skipped, by file and line."""
+    it runs). B2: `partial` - merged before the round ended (*Merge now*: a snapshot), or stopped by Stop now with runs
+    that gave no result; `no_result` the runs without a result. B4: `skipped` - the empty lines / rows of empty cells the reading skipped, by file and line."""
     runs = st["runs"]
     failed = [{"run_id": x["run_id"], "code": x.get("code"), "timed_out": x.get("live") == "timed_out"}
               for x in runs if x["state"] == "failed"]
@@ -1392,7 +1416,9 @@ def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], colu
             "outputs_missing": [c for c in expected if c not in columns] if st["counts"]["done"] else [],
             "merge": merge_settings(s)["by"], "finished": st["finished"], "at": time.time(),
             "ended": {k2: ended[k2] for k2 in ("reason", "at", "detail") if k2 in ended} if ended else None,
-            "partial": bool(rec) and not ended, "no_result": none[:NO_RESULT_SHOWN], "no_result_count": len(none),
+            # B2: partial - merged before the round ended, or the round was stopped with runs that gave no result
+            "partial": bool(rec) and (not ended or (ended.get("reason") == "stopped" and bool(none))),
+            "no_result": none[:NO_RESULT_SHOWN], "no_result_count": len(none),
             "skipped": skipped or {"rows": 0, "where": []},
             **({"merge_error": str(rec["merge_error"])} if rec.get("merge_error") else {})}
 

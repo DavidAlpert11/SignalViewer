@@ -182,7 +182,7 @@ def test_merge_now_on_a_queued_round_then_its_final_merge(tmp_path, capsys):
     assert "Partial:" in said and "Runs without a result (1)" in said and _merges(tmp_path) == 2
     L.stop_now(S.load(s.path))                                            # then stopped: the round's own merge, once
     st = L.status(S.load(s.path))
-    assert st["finished"] and st["report"]["ended"]["reason"] == "stopped" and not st["report"]["partial"]
+    assert st["finished"] and st["report"]["ended"]["reason"] == "stopped" and st["report"]["partial"]   # a = 3: none
     assert _merges(tmp_path) == 3
     L.status(S.load(s.path))
     assert _merges(tmp_path) == 3
@@ -204,7 +204,7 @@ def test_a_round_stopped_halfway_then_merged(tmp_path):
         time.sleep(0.1)
     rep = L.merge(S.load(s.path))
     late = sorted(p.run_id for p in s.history[-1].proposals if p.values["a"] > 2)
-    assert rep["ended"]["reason"] == "stopped" and not rep["partial"] and sorted(rep["no_result"]) == late
+    assert rep["ended"]["reason"] == "stopped" and rep["partial"] and sorted(rep["no_result"]) == late
     assert rep["back"] == 2 and rep["missing"] + len(rep["failed"]) == 2
     df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
     assert sorted(df["a"]) == [1, 2]
