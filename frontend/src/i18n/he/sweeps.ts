@@ -1027,4 +1027,7 @@ export const swHe: typeof swEn = {
   scRunMissing: "להריץ את התרחישים החסרים", scMissingSent: "התרחישים החסרים של {n} סטים נשלחו כסבב הבא.",
   scMissingList: "לא רצו: {list}", scOfCombos: "{k} מתוך {n} תרחישים",
   scRunMissingHint: "מחקר שרץ מהאפליקציה שולח אותם כסבב הבא; אחרת הם נכתבים כרשימת הרצות (כל סט × רק הצירופים שחסרים לו).",
+  /* B4: a results table opened with empty lines or rows of empty cells */
+  swRowsSkipped: "{name}: דולגו {n} שורות ריקות או שורות של תאים ריקים ({where}). תא ריק הוא ערך חסר.",
+  swRowsSkippedAt: "{file} שורה {lines}",
 };

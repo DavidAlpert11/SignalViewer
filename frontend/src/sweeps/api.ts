@@ -75,6 +75,8 @@ export interface SweepOpened {
   id: string; path: string; name: string; rows: number; columns: SweepColumn[];
   head: (number | string | null)[][]; summary: SweepSummary; seconds: number;
   recipe?: TableRecipe;
+  /** B4: empty lines / rows of empty cells skipped while reading (absent: none) */
+  skipped?: { rows: number; where: { file: string; lines: number[] }[] };
 }
 
 import type { WireCol } from "./decode";
@@ -200,6 +202,11 @@ export const sweepApi = {
     const r = await followJob<SweepOpened>(await api.startJob("sweepOpen", { path }, label), label, 400);
     if (!r) throw new Error(translate(useApp.getState().lang, "swOpenStopped", { name: label }));
     noteRows(r.id, r.rows);
+    if (r.skipped?.rows) {           // B4: said where every message goes (the notices), with where they were
+      const lang = useApp.getState().lang;
+      const where = r.skipped.where.map((w) => translate(lang, "swRowsSkippedAt", { file: w.file.split(/[\\/]/).pop() ?? w.file, lines: w.lines.join(", ") })).join("; ");
+      useApp.getState().toast({ kind: "info", text: translate(lang, "swRowsSkipped", { name: label, n: r.skipped.rows, where }), ms: 9000 });
+    }
     return r;
   },
   summary: (id: string, roles: Record<string, Role>, holdValues?: Record<string, (string | number)[]>,

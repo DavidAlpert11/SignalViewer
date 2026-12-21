@@ -170,7 +170,18 @@ export interface RoundReport {
   unmatched: number; duplicates: number; outputs_missing: string[]; merge: MergeBy; finished: boolean;
   /** C7: the merge program failed - the round ended without its table */
   merge_error?: string;
+  /** B1: why the round ended (null while it runs); optional: older servers and reports */
+  ended?: { reason: RoundEndReason; at: number } | null;
+  /** B2: merged before the round ended (Merge now: a snapshot) */
+  partial?: boolean;
+  /** B2: the runs without a result (the first ones; no_result_count says how many) */
+  no_result?: string[]; no_result_count?: number;
+  /** B4: the empty lines / rows of empty cells the results files had (skipped), by file and line */
+  skipped?: SkippedRows;
 }
+export type RoundEndReason = "runs_ended" | "results_in" | "time_limit" | "queue_gone" | "stopped";
+/** B4: what reading a results file skipped */
+export interface SkippedRows { rows: number; where: { file: string; lines: number[] }[] }
 /** EV3: what emptying the results folder would delete (POST /api/sweeps/launcher/clean-preview). */
 export interface CleanPreview {
   round: number; clean: CleanWhen; pattern: string; files: number;

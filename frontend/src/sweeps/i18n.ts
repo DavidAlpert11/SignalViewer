@@ -1032,6 +1032,9 @@ export const swEn = {
   scRunMissing: "Run the missing scenarios", scMissingSent: "The missing scenarios of {n} sets were sent as the next round.",
   scMissingList: "Not run: {list}", scOfCombos: "{k} of {n} scenarios",
   scRunMissingHint: "A study run from the app sends them as the next round; otherwise they are written as a run list (each set x only the combinations it misses).",
+  /* B4: a results table opened with empty lines or rows of empty cells */
+  swRowsSkipped: "{name}: {n} empty lines or rows of empty cells skipped ({where}). An empty cell is a missing value.",
+  swRowsSkippedAt: "{file} line {lines}",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

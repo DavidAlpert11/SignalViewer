@@ -516,4 +516,11 @@ export const en = {
   scBudget: "Stop after {runs} runs = about {points} points at {per} runs each.",
   scNeedStudy: "Open a study first (Sweeps ▸ New study or Open study): the scenarios are chosen in its Next runs.",
   nrBy_missing: "the missing scenarios",
+  /* B1 / B2 / B4: why a round ended, Merge now, what the results files skipped */
+  nrMergeNow: "Merge now", nrMergeNowTip: "Merge the results that are there now - a snapshot, the round goes on; its own merge still runs once when it ends. Your merge program runs too when the study has one.",
+  nrMergedNow: "Merged now: {back} of {sent} runs have results so far.",
+  nrNoResult: "without a result ({n}):",
+  nrEnded_runs_ended: "ended: every run's program ended", nrEnded_results_in: "ended: every run's result came back",
+  nrEnded_time_limit: "ended: its time limit", nrEnded_queue_gone: "ended: its runs left the farm's queue", nrEnded_stopped: "ended: Stop now",
+  nrSkipped: "{n} empty lines or rows of empty cells skipped:",
 };

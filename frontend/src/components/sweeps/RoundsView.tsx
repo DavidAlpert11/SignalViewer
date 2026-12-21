@@ -136,7 +136,7 @@ function RoundRuns() {
     setBusy(true);
     try {
       if (what === "rerun") notify(t("nrRerunSent", { n: (await studyApi.rerunFailed(path)).again }));
-      else { const r = await studyApi.merge(path); notify(t("nrMerged", { back: r.back, sent: r.sent })); }
+      else { const r = await studyApi.merge(path); notify(t(r.partial ? "nrMergedNow" : "nrMerged", { back: r.back, sent: r.sent })); }
       useStudyPanel.setState({ status: await studyApi.status(path, what === "merge") });
     } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
@@ -150,11 +150,15 @@ function RoundRuns() {
         {!!rep.unmatched && <> · {t("nrUnmatched", { n: rep.unmatched })}</>}
         {!!rep.duplicates && <> · {t("nrDuplicates", { n: rep.duplicates })}</>}
         {rep.outputs_missing.length > 0 && <> · <span className="sw-error">{t("nrOutputsMissing", { list: rep.outputs_missing.join(", ") })}</span></>}
-        {!!rep.merge_error && <span className="sw-error nr-merge-error"> · {t("nrMergeError")} <bdi dir="ltr">{rep.merge_error}</bdi></span>}</p>
+        {!!rep.merge_error && <span className="sw-error nr-merge-error"> · {t("nrMergeError")} <bdi dir="ltr">{rep.merge_error}</bdi></span>}
+        {rep.ended && <span className="nr-ended" data-reason={rep.ended.reason}> · {t(`nrEnded_${rep.ended.reason}` as TKey)}</span>}
+        {!!rep.no_result_count && !live && <span className="nr-no-result"> · {t("nrNoResult", { n: rep.no_result_count })} <bdi dir="ltr" className="mono">{(rep.no_result ?? []).join(", ")}{(rep.no_result?.length ?? 0) < rep.no_result_count ? ", …" : ""}</bdi></span>}
+        {!!rep.skipped?.rows && <span className="nr-skipped"> · {t("nrSkipped", { n: rep.skipped.rows })} <bdi dir="ltr" className="mono">{rep.skipped.where.map((w) => `${w.file.split(/[\\/]/).pop() ?? w.file}: ${w.lines.join(", ")}`).join("; ")}</bdi></span>}</p>
         : <p className="hint cp-run-states" role="status">{t("cpRunsCount", { k: status.round, done: status.counts.done, sub: status.counts.submitted, failed: status.counts.failed, missing: status.counts.missing })}</p>}
       <div className="card-next">
         <button className="btn outline sm nr-rerun" disabled={busy || live || !again} onClick={() => { void act("rerun"); }}>{t("nrRerun", { n: again })}</button>
-        <button className="btn outline sm nr-merge" disabled={busy || live} title={t("nrMergeTip")} onClick={() => { void act("merge"); }}>{t("nrMergeAgain")}</button>
+        {/* B2: one button - Merge now while the round runs (a snapshot), Merge again once it has ended */}
+        <button className="btn outline sm nr-merge" data-now={live ? "1" : "0"} disabled={busy} title={t(live ? "nrMergeNowTip" : "nrMergeTip")} onClick={() => { void act("merge"); }}>{t(live ? "nrMergeNow" : "nrMergeAgain")}</button>
       </div>
       <div className="sw-table-wrap">
         <table className="sw-table">
