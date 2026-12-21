@@ -30,6 +30,8 @@ Everything about your launcher is in the study's `launcher` block – there is n
    ```
    `round`: one command per table, `{{params_files}}` is a text file listing that table's parameter files.
    `run`: one command per run, with `{{params_file}}` and `{{run_id}}`. Also: `{{round_dir}}`, `{{study_dir}}`.
+   A program that takes its values on the command line needs no parameters file - see
+   [Values on the command line](#values-on-the-command-line).
 4. **Set `results`** to where a run's result appears, with `{{run_id}}` (default
    `results/{{table}}/{{run_id}}*`, relative to the study), and its format: a CSV row, a CSV time series with
    `reduce` (`{"overshoot": "max(roll)"}`), JSON with `json_keys` (`{"overshoot": "out.os"}`), any file the app
@@ -42,6 +44,44 @@ to each table's paths and every round's results join the ranking.
 
 Optional: `status.failed_glob` (a file that marks a failed run), `status.timeout_s` (per round),
 `local_workers` (run the command per run on this PC with N workers – the same path, without a farm).
+
+### Values on the command line
+
+A program that takes its inputs as arguments - `Program.exe -o <out_dir> -per 1 -perdata 2 azimuth 30 distance 1000`
+- needs no parameters file (no `params_template` when the command names no `{{params_file}}`). With one command per
+run (`submit_mode: "run"`, or on this PC), the command may use:
+
+| placeholder | becomes |
+|---|---|
+| `{{azimuth}}` - any input column of the run, by its table's own name (parameters, scenarios, design choices) | the run's value: `30` |
+| `{{run_index}}` | the run's number in the study: 1, 2, 3 … - unique in the whole study and kept with the run (a later round continues the count, *Re-run failed* keeps it) |
+| `{{param_pairs}}` - an argument of its own | several arguments: `azimuth 30 distance 1000 wind 5` - the shared parameters in the study's order, then the run's other columns |
+| `{{param_count}}` | how many pairs `{{param_pairs}}` gives: `3` |
+
+```json
+"submit": ["C:/Sim/Program.exe", "-o", "{{results_dir}}", "-per", "{{run_index}}", "-perdata", "{{param_count}}", "{{param_pairs}}"],
+"submit_mode": "run",
+"pairs_exclude": ["seed"]
+```
+
+`pairs_exclude` (in the `launcher` block) leaves columns out of `{{param_pairs}}` and `{{param_count}}` - e.g. a seed
+passed by `-seed` of its own. A parameter outside its design-choice branch has no value and is left out too.
+
+Numbers keep their full precision (`0.1` stays `0.1`, `1/3` is written `0.3333333333333333`), and a whole number is
+written as an integer - `30`, not `30.0` - on the command line (a parameters file is written as before). A value is
+always exactly one argument: spaces, quotes or `;` in it never split it and never reach a shell. The confirmation before
+a round shows the command quoted as your system's shell would need it (`'a b'` on Linux and macOS, `"a b"` on Windows),
+so an argument with spaces reads as one.
+
+A column named like a built-in placeholder (`run_id`, `round`, `table`, `results_dir`, `run_index` …): the built-in
+wins - `{{round}}` is the round's number - and the round's `submit.log` and `study submit` say so. The column still goes
+into `{{param_pairs}}`; to pass it by name, rename it (in the table and in your program). An unknown name is an error
+that names it and lists the names known.
+
+*Try it with an example ▸ Your own program* (`examples/run_envelope/own_format.svstudy.json`) runs `own_program.py`, a
+stand-in that takes exactly `-o <out_dir> [-mc N] [-seed S] -per <n> -perdata <k> name value …` and writes
+`<out_dir>/statistics_<n>.csv` (with `-mc N`, a row per sample, each with its seed); its rows are matched to their runs
+by their inputs.
 
 ### When a farm's round ends
 
@@ -82,17 +122,21 @@ In *Next runs ▸ Run settings* (this PC), each a key of the study file:
 
 | | in the study file |
 |---|---|
-| *One at a time* / *In parallel: N* | `local_workers` (1 = one at a time) |
+| *One at a time* / *In parallel: N* | `local_workers` (1 = one at a time; not set: every core but one) |
 | *Time limit per run* - a run still going is stopped, counted as failed, and the log says so | `status.run_timeout_s` |
 | *If a run fails: try again N times, then go on / stop the round* | `on_fail: {"retries": 2, "then": "stop"}` |
 | *A work folder per run* (for programs that write beside themselves), kept or deleted after | `workdir: {"per_run": true, "keep": false}` |
 
 *Stop now* (beside *Stop after this round*) ends the runs going now; the rest of the round is not started.
 
+A study whose runs start here one per run (`submit_mode: "run"`, not a wrapper, no `submit_returns` / `poll` /
+`cancel` of a farm) and that sets no `local_workers` runs **the number of cores - 1** (at least 1) in parallel, so a
+round never goes one run at a time by accident. `local_workers: 1` stays one at a time; a farm is unaffected.
+
 More placeholders: `{{results_file}}` - the exact file the run should write (the results glob of that run, e.g.
 `results/T1/<run_id>.csv`); `{{results_dir}}` - its folder; `{{envelope}}` - the round's `envelope.json`. That file is
 the whole round in one place - `{study, round, table, round_dir, results_dir, envelope (as typed), scenarios, links,
-pick, runs: [{run_id, ...values, params_file, results_file}]}` - for a wrapper that takes the round at once:
+pick, runs: [{run_id, run_index, ...values, params_file, results_file}]}` - for a wrapper that takes the round at once:
 `sweep_wrapper.py --envelope {{envelope}}` runs its runs (`--expand`: every combination of the envelope as typed).
 
 ### Where the runs write, and which row is which run
@@ -169,8 +213,9 @@ the best unchanged for two rounds, 12 rounds at most (as before).
 
 *Run settings ▸ One table from* (`launcher.merge`): **the app** (default: every file of the results folder),
 **the wrapper's file** (`{"by": "file", "file": "{{round_dir}}/sweep.csv"}` - one file your wrapper writes for the whole
-round) or **my program** (`{"by": "command", "command": ["python", "merge.py", "{{results_dir}}", "{{out}}"]}` - run in
-the round's folder without a shell once the round's runs have ended; it writes the table at `{{out}}`). Either way the
+round) or **my program** (`{"by": "command", "command": ["python", "{{study_dir}}/merge.py", "{{results_dir}}", "{{out}}"]}`
+- run in the round's folder without a shell once the round's runs have ended, so name a script beside the study by
+`{{study_dir}}`; it writes the table at `{{out}}`). Either way the
 rows are matched to the runs as above and the result is `round_<k>/collected_<table>.csv` with `round`. A merge program
 that fails (an exit code, or no `{{out}}`) ends the round: `round_report.json` has `merge_error` (what happened and
 where its output is), *This round's runs* shows it, and the loop stops with it; *Merge again* once it is fixed.

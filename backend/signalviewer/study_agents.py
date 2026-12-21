@@ -505,7 +505,8 @@ def add_agent_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--run-on", choices=("pc", "wrapper", "farm"), help="pc: the command per run, here (--workers at "
                    "once); wrapper: one command gets the whole round; farm: the launcher command gets the round")
     p.add_argument("--workers", type=int, help="pc: how many runs at once (1: one at a time)")
-    p.add_argument("--command", help="the run command ({{params_file}} {{results_dir}} {{study_cli}} {{study_dir}}...)")
+    p.add_argument("--command", help="the run command ({{params_file}} {{results_dir}} {{study_cli}} {{study_dir}} {{run_index}} "
+                   "{{param_pairs}} {{param_count}} {{<column>}}...)")
     p.add_argument("--results-dir", help="the folder the runs write their results to ({{round_dir}}/results)")
     p.add_argument("--pattern", help="the results files in it (default *.csv)")
     p.add_argument("--clean", choices=("always", "ask", "never"), help="empty the results folder before a round")

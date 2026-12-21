@@ -65,6 +65,10 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - How runs start: `--run-on pc --workers 1` (one at a time) / `--workers 4` (in parallel); `--run-on wrapper
      --command "..."` (one command gets the whole round: `{{params_files}}` or `{{envelope}}`); `--merge-by
      app|file|command`; `--results-dir`, `--clean always`.
+   - A program that takes its values on the command line (no parameters file): `--run-on pc --command "prog -o
+     {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}"` - `{{param_pairs}}` is `name value
+     ...` of the run, `{{run_index}}` its number in the study, `{{azimuth}}` one column by name; `--set
+     launcher.pairs_exclude=["seed"]` leaves columns out. `study-example own_format` is one.
    - The stop: `--stop-rounds N`, `--stop-converge N [--stop-converge-pct P]`, `--stop-target X`, `--stop-runs N`,
      `--stop-hours H`, or `--no-stop`. The judge: `--judge mean`. Design choices: `--options auto|tree.json|none`,
      `--drop-branch "controller=LQR"`, `--branch-rule 20,3`. Any other field: `--set next.genetic.population=40`.
