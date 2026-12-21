@@ -463,6 +463,19 @@ describe("MC (C7): the study's Monte Carlo block", () => {
     expect(mcOf(s)).toMatchObject({ count: 4, mode: "inside" });           // back as it was
   });
 
+  it("the block written fits its schema (docs/dev/study.schema.json)", () => {
+    const s = setMonteCarlo(fromNothing(), { on: true, count: 12, seeds: "1:12", statistic: "worst", adaptive: { top: 3, up_to: 40 }, column: "rng" });
+    const mcSchema = (SCHEMA as any).properties.monte_carlo;     // eslint-disable-line @typescript-eslint/no-explicit-any -- the contract read as data
+    for (const [k, v] of Object.entries(s.monte_carlo!)) {
+      const p = mcSchema.properties[k];
+      expect(p, k).toBeDefined();
+      if (p.enum) expect(p.enum).toContain(v);
+      if (k === "adaptive") for (const ak of Object.keys(v as object)) expect(p.properties[ak], ak).toBeDefined();
+    }
+    const farm = setRun(fromNothing(), { where: "farm" });
+    expect((SCHEMA as any).properties.launcher.properties.submit_returns.enum).toContain(farm.launcher?.submit_returns);   // eslint-disable-line @typescript-eslint/no-explicit-any
+  });
+
   it("the seed column is the app's: a typed column of its name, or one given the role, becomes it", () => {
     let s = setPlanRole(fromNothing(), "seed", "param");
     s = setEnvelope(s, "seed", "1:8");

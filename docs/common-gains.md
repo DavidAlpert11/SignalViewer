@@ -98,9 +98,23 @@ leaves out 0, else *cannot tell apart - more samples needed*; with fewer than 10
 **More samples for the leaders only** (`adaptive`): while the best and the runner-up cannot be told apart, the
 next round gives the best `top` sets the next seeds (`step` of them, default `count` - the same new seeds for each)
 until they are told apart or have `up_to` samples; then the search goes on. *Run until converged* does it by itself;
-`study next --samples` (or the panel's *More samples for the leaders*) makes one such round. A round of more samples
+`study next --samples` (or *More samples for the leaders* beside the verdict in Results) makes one such round. A round of more samples
 only does not count as "the best unchanged" for convergence, and the loop does not call a race converged while more
 samples could still decide it; the stop rules (*runs*, *hours* ...) count these runs like any other.
+
+**In the app.** *Columns ▸ Monte Carlo* (beside *Linked parameters* and *Design choices*) turns it on and sets the
+samples per set, the seeds (checked as you type; empty: 1 .. samples), who runs the samples (*One run per seed* - the
+command gets `{{seed}}` - or *My program runs them* - it gets `{{mc_count}}`) and *More samples for the leaders*
+(off by default; the leading sets, up to how many samples). The seed column is the app's: once on, the columns table
+of a study run from the app shows it as a fixed *Monte Carlo seed* row with the seeds as its values; turning Monte
+Carlo off removes it (a column given the role *Monte Carlo seed* becomes it). For a table you open, the role is a column
+of Columns like the others and the section says how many samples per set and scenario the table holds - there is
+nothing to choose: the samples are already there. The statistic is chosen once, in *Goal* (*Over the samples:
+the mean*, then *across the scenarios: worst case*); Columns names it. *Results* says the verdict under the best set
+in one sentence - *better than the runner-up with 95 % confidence (n samples)*, *cannot tell apart - more samples
+needed* or *too few samples* - with the leading sets' intervals, and **More samples for the leaders** beside a verdict
+that is not *better* when the study runs from the app one run per seed. *Next runs ▸ Rounds* marks a round of more
+samples as such.
 
 Command line: `signalviewer-cli study-set STUDY --mc 20 --mc-statistic p90 --mc-adaptive 5,100`
 (`--mc-seeds`, `--mc-mode inside`; `--mc 0` turns it off); `signalviewer-cli sweep table.csv --mc-statistic worst`
