@@ -3,6 +3,7 @@ import hashlib
 import os
 import threading
 
+import numpy as np
 import pandas as pd
 
 try:
@@ -64,8 +65,11 @@ def unique_names(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def read_table(path: str, use_cache: bool = True) -> pd.DataFrame:
-    """The whole table. Big CSVs go through (and later come from) a Parquet copy in the cache."""
+def read_table(path: str, use_cache: bool = True, empty_ok: bool = False) -> pd.DataFrame:
+    """The whole table. Big CSVs go through (and later come from) a Parquet copy in the cache.
+    B4: tolerant - empty lines, lines of spaces and rows whose every cell is empty are skipped, a cell of spaces is
+    empty (a missing value); what was skipped is in df.attrs["skipped"] ({rows, where}). empty_ok: a file with a
+    header and no rows gives a table of no rows (a folder's file), not an error."""
     if not os.path.isfile(path):
         raise SweepError(f"File not found: {path}")
     ext = os.path.splitext(path)[1].lower()
@@ -86,10 +90,14 @@ def read_table(path: str, use_cache: bool = True) -> pd.DataFrame:
     except Exception as e:
         if "empty" in str(e).lower() or "no columns" in str(e).lower():
             raise SweepError("The file is empty: it has no header line and no rows. Put the column names on the first line and one row per run, then open it again.") from None
-        raise
+        if not _is_parse_error(e):
+            raise
+        df = _read_csv_loose(path)      # a line of spaces between the rows: the fast reader refuses it
     if df.shape[1] == 0:
         raise SweepError("The file is empty: it has no header line and no rows. Put the column names on the first line and one row per run, then open it again.")
-    if df.shape[0] == 0:
+    df, dropped = tidy(df)
+    df.attrs["skipped"] = _skipped_lines(path, dropped)
+    if df.shape[0] == 0 and not empty_ok:
         raise SweepError("The table has a header line but no rows. Add one row per run and open it again.")
     df = unique_names(df)
     if big:
@@ -99,6 +107,95 @@ def read_table(path: str, use_cache: bool = True) -> pd.DataFrame:
         th.start()
         _WRITING[:] = [x for x in _WRITING if x.is_alive()] + [th]
     return df
+
+
+# ------------------------------------------------------------------ B4: tolerant reading
+
+LINES_SCAN_MAX = 64 << 20      # a file up to this size is scanned for the line numbers of what was skipped
+_WS = np.array([32, 9, 13], dtype=np.uint8)      # space, tab, CR: a line of only these is skipped by the readers
+
+
+def _is_parse_error(e: Exception) -> bool:
+    return (HAVE_ARROW and isinstance(e, pa.ArrowInvalid)) or isinstance(e, pd.errors.ParserError)
+
+
+def _read_csv_loose(path: str) -> pd.DataFrame:
+    """The slower reader that skips a line of spaces (pyarrow wants every line to have every column)."""
+    from svcore.csv_loader import detect_decimal_comma, detect_delimiter
+    delim = detect_delimiter(path)
+    return pd.read_csv(path, sep=delim, decimal="," if detect_decimal_comma(path, delim) else ".", skip_blank_lines=True)
+
+
+def tidy(df: pd.DataFrame):
+    """B4: a cell of only spaces is empty (NaN); a text column whose every filled cell is then a number becomes
+    numbers; the rows whose every cell is empty are dropped. Column by column, no Python step per row.
+    Returns (table, the positions of the dropped rows in the table as read)."""
+    for i in range(df.shape[1]):                     # by position: a name may appear twice
+        col = df.iloc[:, i]
+        if isinstance(col.dtype, pd.CategoricalDtype):
+            if not any(isinstance(x, str) and not x.strip() for x in col.cat.categories):
+                continue
+            col = col.astype(object)
+        elif not (col.dtype == object or pd.api.types.is_string_dtype(col.dtype)):
+            continue
+        try:
+            blank = col.str.strip().eq("").fillna(False).astype(bool)
+        except (AttributeError, TypeError):            # not text after all (mixed objects)
+            continue
+        if not blank.any():
+            continue
+        col = col.mask(blank)
+        num = pd.to_numeric(col, errors="coerce")
+        df.isetitem(i, num if int(num.notna().sum()) == int(col.notna().sum()) else col)
+    empty = df.isna().all(axis=1).to_numpy() if df.shape[1] else np.zeros(len(df), dtype=bool)
+    dropped = np.flatnonzero(empty)
+    if len(dropped):
+        df = df[~empty].reset_index(drop=True)
+    return df, dropped
+
+
+def line_kinds(data: bytes):
+    """The lines of a text, 1-based, vectorised: (the lines a CSV reader makes a row of - any byte other than space,
+    tab and CR -, the lines of nothing but those before the last such line). A file's trailing newlines are not
+    counted."""
+    a = np.frombuffer(data, dtype=np.uint8)
+    nl = np.flatnonzero(a == 10)
+    ends = np.append(nl, len(a))
+    starts = np.insert(nl + 1, 0, 0)
+    cs = np.concatenate(([0], np.cumsum(~(np.isin(a, _WS) | (a == 10)))))
+    has = cs[ends] - cs[starts] > 0
+    numbers = np.arange(1, len(starts) + 1)
+    rows = numbers[has]
+    last = rows[-1] if len(rows) else 0
+    return rows, numbers[(~has) & (numbers < last)]
+
+
+def _skipped_lines(path: str, dropped) -> dict:
+    """What a table file's reading skipped: {rows, where: [{file, lines}]} - the empty lines and the rows of empty
+    cells between the header and the last row. Line numbers when the file is small enough to scan (else the count of
+    the rows of empty cells only)."""
+    n = int(len(dropped))
+    if os.path.getsize(path) > LINES_SCAN_MAX or os.path.splitext(path)[1].lower() not in (".csv", ".tsv", ".txt"):
+        return {"rows": n, "where": [{"file": os.path.basename(path), "lines": []}] if n else []}
+    with open(path, "rb") as f:
+        data = f.read()
+    rows, blank = line_kinds(data)
+    data_lines = rows[1:]                                 # the first such line is the header
+    lines = [int(x) for x in blank if len(rows) and x > rows[0]]
+    if len(data_lines) and len(dropped) and int(dropped.max()) < len(data_lines):
+        lines += [int(data_lines[i]) for i in dropped]
+    lines = sorted(set(lines))
+    n = max(n, len(lines))
+    return {"rows": n, "where": [{"file": os.path.basename(path), "lines": lines[:SKIPPED_LINES_SHOWN]}] if n else []}
+
+
+SKIPPED_LINES_SHOWN = 20       # line numbers listed per file (the count says how many in all)
+
+
+def skipped_merge(parts) -> dict:
+    """Several reads' skipped notes as one."""
+    rows = sum(int(p.get("rows") or 0) for p in parts if p)
+    return {"rows": rows, "where": [w for p in parts if p for w in p.get("where") or []]}
 
 
 _WRITING: list = []
@@ -137,12 +234,16 @@ def read_folder(folder: str) -> pd.DataFrame:
     parts = []
     for n in names:
         try:
-            d = read_table(os.path.join(folder, n), use_cache=False)
+            d = read_table(os.path.join(folder, n), use_cache=False, empty_ok=True)   # B4: a header only = no rows
         except Exception as e:          # one bad file: say which
             raise SweepError(f"{n}: {e}") from None
         d["_file"] = n
         parts.append(d)
-    return pd.concat(parts, ignore_index=True, sort=False)
+    out = pd.concat(parts, ignore_index=True, sort=False)
+    if out.empty:
+        raise SweepError("The folder's table files have a header line but no rows. Add one row per run and open it again.")
+    out.attrs["skipped"] = skipped_merge([p.attrs.get("skipped") for p in parts])
+    return out
 
 
 # EV0a: a folder of rows per run or a folder of recordings, told apart by itself. A recording format that is not a
