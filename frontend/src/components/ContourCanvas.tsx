@@ -180,8 +180,8 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
     if (edge) {
       ctx.save();
       ctx.beginPath(); ctx.rect(L, top, w, h); ctx.clip();
-      ctx.fillStyle = th.label;
-      const step = 2, side: number[] = [];
+      // over the bands (the same colours in both themes): a light dash on a dark edge, seen on every band
+      const step = 2, side: number[] = [], on: [number, number][] = [];
       const cols = Math.ceil(w / step), rows = Math.ceil(h / step);
       for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
         const v = atData(edge, grid.x0 + ((i * step) / w) * (grid.x1 - grid.x0), grid.y1 - ((j * step) / h) * (grid.y1 - grid.y0));
@@ -190,8 +190,12 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
       for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
         const k = side[j * cols + i], r = side[j * cols + i + 1], d = side[(j + 1) * cols + i];
         if (k < 0) continue;
-        if ((r >= 0 && r !== k) || (d >= 0 && d !== k)) if ((i + j) % 3 !== 2) ctx.fillRect(L + i * step, top + j * step, step, step);   // dashed
+        if ((r >= 0 && r !== k) || (d >= 0 && d !== k)) on.push([i, j]);
       }
+      ctx.fillStyle = PLOT_THEME.light.label;
+      for (const [i, j] of on) ctx.fillRect(L + i * step - 1, top + j * step - 1, step + 2, step + 2);
+      ctx.fillStyle = PLOT_THEME.dark.label;
+      for (const [i, j] of on) if (((i + j) >> 2) % 2 === 0) ctx.fillRect(L + i * step, top + j * step, step, step);   // dashed
       ctx.restore();
     }
     for (const m of marks ?? []) {
