@@ -2,6 +2,38 @@
 
 ## Next – unreleased
 
+## 1.61.0 – 2026-12-21
+
+**Highlights:** Sweeps runs **Monte Carlo** - every set judged over the same random seeds, with a 95 % interval and an honest "better than the runner-up" or "more samples needed", and more samples only for the leaders; **your own program's command line** - each run's values as `{{azimuth}}`, `{{param_pairs}}`, `{{run_index}}`, no parameters file needed; **Contours (X-Y-Z)** as a chart of its own; **Merge now** on what has come back, a farm's round merged once when it has really ended, and collecting 10 000 result files 3 - 11x faster; runs on this PC go **in parallel by default**; results files with empty lines open.
+
+### Fixed
+
+- **Sweeps, a farm that only queues is merged once, when the round has ended** - every result in and fully written, the time limit, the queue check or *Stop now* - not when the submit command returns (before, the merge ran before any result existed). A merge program's queued round also ends when the results named by the run's number (`statistics_{{run_index}}.csv`) or as many result files as runs are in. The round's report says why it ended: its runs ended, the results are in, the time limit, the runs left the farm's queue, or *Stop now*.
+- **Sweeps, a run that writes several rows keeps every row** (one per Monte Carlo sample, say) - all but one were lost when the rows were matched to runs by a `run_id` column or by the inputs. Two files for one run: the newest wins.
+- **Results files with empty lines open** - lines of spaces, empty cells, rows of empty cells and a header-only file too, in a round's collection and when a table is opened in Sweeps. An empty cell is a missing value; the screen and the round's report say how many lines were skipped and where.
+- **Sweeps, a folder of whole sweep tables opens as runs** (Columns, Next runs), not as recordings (Measures): a long table counts as a recording only when it reads as a time series.
+- **Merge by my program:** the hint names the script as `{{study_dir}}/merge.py` (the command runs in the round's folder, where a bare `merge.py` is not found).
+
+### Added
+
+- **Monte Carlo in a study.** Columns ▸ *Monte Carlo*: *Samples per set*, *Seeds*, *Who runs the samples* (*One run per seed* - the command gets `{{seed}}`, `{{mc_index}}`, `{{mc_count}}` - or *My program runs them*, one run per set and scenario writing a row per sample) and *More samples for the leaders*. Every set gets the same seeds (common random numbers), so two sets are compared on the same draws; the seed column is the app's, added by itself. Judging has two levels: Goal ▸ *Over the samples* (the mean, the median, p90 or the worst sample) in each scenario, then across the scenarios as before; a limit must hold in a share of the samples (all for the worst, 90 % for p90, half for the mean or median; `chance` overrides). Results, `study-rank` and the study's report show a 95 % interval for the leading sets and compare the best with the runner-up on the same seeds: "better with 95 % confidence", "cannot tell apart - more samples needed" or "too few samples". The study file's new optional `monte_carlo` block.
+- **More samples for the leaders** (a button in Results; adaptive in *Run until* and `study-loop`; `study-next --samples`): the next seeds go only to the top sets until they are told apart or *Up to samples per set* is reached; those rounds do not count towards "converged", and the stop rules count their runs.
+- **Column role *Monte Carlo seed*** in both Columns screens; a column named `seed`, `mc`, `mc_index` or `iteration` is guessed as it when a table is opened.
+- **Your own program's command line.** A program that takes its values on the command line needs no parameters file: in Run settings' command, `{{azimuth}}` (any column by its name), `{{run_index}}` (the run's number in the whole study, kept for good - for `-per`), `{{param_pairs}}` (`name value name value …` in the study's column order) and `{{param_count}}`; `launcher.pairs_exclude` leaves columns out, and the Monte Carlo seed is left out by itself. Each value stays one argument (no shell); numbers keep their full precision, a whole number is written `30`, not `30.0`. The command shown before a round and in the logs quotes arguments with spaces, and the confirm dialog says what it noticed in the command (a column named like a built-in placeholder).
+- **Example: *Your own program: -o -mc -seed -per -perdata*** (Sweeps ▸ *Try it with an example*; `examples/run_envelope/own_program.py`, `own_format.svstudy.json`) - a stand-in with exactly that command line, run with Monte Carlo: 5 seeds per set, more samples for the two leaders until they are told apart, then the envelope's next part.
+- **Contours (X-Y-Z) in Sweeps** - a chart of its own beside Points, added straight from *Add chart ▾*, with the same drawing and *Bands* as Recordings: any three columns (by default the first two parameters and the goal); the other parameters held at the best set (*Others ▾*: another value, or every set) and said above the chart; the best set starred and the conditions' boundary dashed; it goes into the report like other charts.
+- **Merge now** - merge what has come back while a round still runs or after *Stop now* (the same button as *Merge again*; `study-merge`): a snapshot that lists the runs without a result and marks the round partial; the round's own merge still runs at its end.
+- **Columns of a study run from the app: *Design choice* and *Working assumption*,** as in an opened table (one list of roles for both screens; the study file's new optional `tables[].assume`).
+- **Command line:** `study-set --mc / --mc-seeds / --mc-mode / --mc-statistic / --mc-adaptive`, `study-next --samples`, `sweep --mc-statistic`; `study-show` says when a study runs on this PC's default pool. New optional keys `launcher.status.settle_s` (default 1 s) and `launcher.status.done_glob`.
+
+### Changed
+
+- **A study run on this PC goes in parallel by default.** One that does not say how many at once runs every core but one (Run settings shows it as the default of *runs at once*); `local_workers: 1` still runs one at a time, and a farm is unaffected. A farm is now said in the study file (`submit_returns: "done"`, written by the app and by `study-set --run-on farm`); choosing *This PC* takes the farm's settings out and says so (Undo brings them back).
+- **Collecting a round is faster** - 10 000 result files with 100 000 rows: 3.90 s -> 1.39 s on a local disk (files named by run id), 3.35 s -> 0.87 s matched by a `run_id` column, and 23.1 s -> 2.0 s with 2 ms latency per file opened (a network share). The files are read in parallel and matched to their runs at once; the study's whole table adds the new round instead of reading every round again.
+- **A column named `seed` is a Monte Carlo seed, not a scenario** - a table that has one is now judged over its samples (averaged, by default) instead of by its worst seed.
+- **An older saved contour pane holds the other parameters at the best set** (before: averaged over every set); *Others ▾* ▸ *every set* brings the old view back.
+- **While a round runs, its status no longer writes the round's table at every check** - only at the round's end or on *Merge now*.
+
 ## 1.60.0 – 2026-12-20
 
 **Highlights:** updates that install by themselves are no longer reported as failed, say that the app reopens by itself, and cannot be started twice; *Where two runs parted* gains a search, six orders, a "× threshold" column and quick filters; a Sweeps round run from the app always ends - by its wrapper, a farm's queue, a time limit, *Stop now* or a failed merge.
