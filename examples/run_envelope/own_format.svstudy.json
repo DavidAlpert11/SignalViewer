@@ -11,8 +11,7 @@
       "roles": {
         "wind": "scenario",
         "miss_m": "output",
-        "seed": "mc_seed",
-        "mc": "ignore"
+        "seed": "mc_seed"
       },
       "constraints": [],
       "objective": {

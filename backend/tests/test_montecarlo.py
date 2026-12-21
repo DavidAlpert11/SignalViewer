@@ -435,3 +435,53 @@ def test_the_study_report_says_the_verdict(tmp_path):
     assert "Monte Carlo: the best is better than the runner-up with 95 % confidence" in page
     page = sweeps_common.report_html(s, r, {"mcBetter": "{n} / {lo} / {hi}"})
     assert "20 / -0.3 / -0.3" in page
+
+
+# ------------------------------------------------------------------ the final review
+
+def test_an_old_study_with_a_seed_column_ranks_as_before(tmp_path):
+    """No block, no mc_seed role: the seed column is a scenario as before Monte Carlo - the worst over every wind and
+    seed, every one must hold (the numbers by that rule, by hand)."""
+    seeds = list(range(1, 8))
+    rows = _rows([(2, 0), (1, 1), (4, 3)], seeds)
+    rows[3]["y"] = 50.0                                    # one seed of (2, 0) breaks the limit
+    r = _best(_study(tmp_path, rows, constraints=["y < 20"]))
+    assert "monteCarlo" not in r and "samples" not in r["rows"][0]["tables"][0]
+    df = pd.DataFrame(rows)
+    worst = df.groupby(["a", "b"])["y"].max()
+    held = worst[worst < 20]
+    assert [(x["values"]["a"], x["values"]["b"]) for x in r["rows"] if x["feasible"]] == list(held.sort_values().index)
+    assert [x["score"] for x in r["rows"] if x["feasible"]] == pytest.approx(list(held.sort_values()))
+    assert r["rows"][0]["tables"][0]["combos"] == 2 * len(seeds)          # each seed a scenario combination
+    assert not next(x for x in r["rows"] if x["values"] == {"a": 2, "b": 0})["feasible"]
+    # the same table with an mc_seed role said: Monte Carlo
+    path = _study(tmp_path, rows, constraints=["y < 20"])
+    d = json.load(open(path))
+    d["tables"][0]["roles"]["seed"] = "mc_seed"
+    open(path, "w").write(json.dumps(d))
+    assert "monteCarlo" in _best(path)
+
+
+def test_one_seed_column_is_guessed():
+    df = pd.DataFrame({"kp": np.repeat([1.0, 2.0], 6), "mc": np.tile(np.arange(1, 7), 2),
+                       "seed": np.tile(np.arange(101, 107), 2), "y": np.arange(12.0)})
+    roles = {c["name"]: c["role"] for c in columns.describe(df)}
+    assert roles["seed"] == "mc_seed" and roles["mc"] == "ignore"
+    roles = {c["name"]: c["role"] for c in columns.describe(df.rename(columns={"seed": "iteration"}))}
+    assert roles["mc"] == "mc_seed" and roles["iteration"] == "ignore"
+    assert columns.guess_from_names(["kp", "mc_index", "iteration", "y"]) == \
+        {"kp": "param", "mc_index": "mc_seed", "iteration": "ignore", "y": "output"}
+
+
+def test_with_the_block_the_sample_number_is_neither_scenario_nor_output(tmp_path):
+    rows = _rows([(2, 0), (1, 1)], [1, 2, 3])
+    for r in rows:
+        r["mc"] = r["seed"]                                # the owner's program writes both
+    s = S.load(_study(tmp_path, rows, mc={"count": 3}))
+    td = sweeps_common.load_tables(s)[0]
+    assert td.roles["seed"] == "mc_seed" and td.roles["mc"] == "ignore" and td.scenarios == ["wind"] and td.mc == ["seed"]
+    d = json.load(open(s.path))
+    d["monte_carlo"]["column"] = "mc"                      # the block names the other one: still one seed
+    open(s.path, "w").write(json.dumps(d))
+    td = sweeps_common.load_tables(S.load(s.path))[0]
+    assert td.mc == ["mc"] and td.roles["seed"] == "ignore"

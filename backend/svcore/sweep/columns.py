@@ -16,6 +16,14 @@ _PATH_VALUE = re.compile(r"[\\/]|\.(?:csv|txt|tsv|bin|log|mat|ulg|parquet|pq|h5|
 # MC (owner, 2026-12-21): a column named exactly so is the Monte Carlo seed - its samples are judged together, not as
 # scenarios (svcore/montecarlo.py)
 _SEED_NAME = re.compile(r"^(seed|mc|mc_index|iteration)$", re.I)
+SEED_PRIORITY = ("seed", "mc_index", "mc", "iteration")       # one seed per table: the first of these it has
+
+
+def seed_column(names: List[str], usable=lambda n: True) -> "str | None":
+    """MC: the one column guessed as the Monte Carlo seed - seed before mc_index before mc before iteration (the
+    owner's program writes both seed and mc: the other is the sample's number, not used)."""
+    by = {n.lower(): n for n in names if _SEED_NAME.match(n) and usable(n)}
+    return next((by[k] for k in SEED_PRIORITY if k in by), None)
 _ID_NAME = re.compile(r"(^|_)(run|id|index|idx|row)(_|$)|run_?id|^#$", re.I)
 
 
@@ -72,11 +80,14 @@ def guess_scale(c: Dict) -> str:
     return "linear"
 
 
-def guess_roles(cols: List[Dict], rows: int) -> List[str]:
-    """See the module docstring: outputs are the trailing block from the first measurement-like column."""
+def guess_roles(cols: List[Dict], rows: int, seeds: bool = True) -> List[str]:
+    """See the module docstring: outputs are the trailing block from the first measurement-like column. seeds=False:
+    the guess before Monte Carlo (a seed column is a scenario) - a study saved before it keeps its ranking."""
+    seed = seed_column([c["name"] for c in cols], lambda n: not any(c["constant"] or c["empty"] for c in cols if c["name"] == n)) \
+        if seeds else None
     first_out = len(cols)
     for i, c in enumerate(cols):
-        if c["constant"] or c["empty"] or c.get("paths") or _SEED_NAME.match(c["name"]):
+        if c["constant"] or c["empty"] or c.get("paths") or (seeds and _SEED_NAME.match(c["name"])):
             continue
         # a measurement: many distinct numbers - or, in a small table, fractional values that never repeat
         unique_frac = not c.get("integer", True) and c["distinct"] >= rows - c["missing"] and rows >= 4
@@ -87,8 +98,8 @@ def guess_roles(cols: List[Dict], rows: int) -> List[str]:
     for i, c in enumerate(cols):
         if c["constant"] or c["empty"]:
             roles.append("ignore")
-        elif _SEED_NAME.match(c["name"]):
-            roles.append("mc_seed")
+        elif seeds and _SEED_NAME.match(c["name"]):
+            roles.append("mc_seed" if c["name"] == seed else "ignore")     # a second seed-like column: the sample's number
         elif c["name"] == "round" and c["kind"] == "number":     # EV0f: the launcher's round - never a parameter or output
             roles.append("id")
         elif c.get("paths") and (c["distinct"] > rows // 2 or _PATH_NAME.search(c["name"])):
@@ -115,13 +126,14 @@ def guess_from_names(names: List[str]) -> Dict[str, str]:
     up to the last scenario-like name are parameters and the ones after it outputs. With no scenario-like name
     the columns before the first result-like name (overshoot, settling_time, energy, ...) are the inputs; with neither,
     nothing tells inputs from outputs: all are outputs, and the user marks the parameters."""
-    last_in = max((i for i, n in enumerate(names) if _HOLD_NAME.search(n)), default=-1)
+    last_in = max((i for i, n in enumerate(names) if _HOLD_NAME.search(n) or _SEED_NAME.match(n)), default=-1)   # a seed is an input
     if last_in < 0:          # no scenario: the columns before the first result-like name are the inputs (the review's
         last_in = next((i for i, n in enumerate(names) if _OUT_NAME.search(n)), -1)   # k,c,overshoot,... - k, c in)
     out: Dict[str, str] = {}
+    seed = seed_column(names)
     for i, n in enumerate(names):
         if _SEED_NAME.match(n):
-            out[n] = "mc_seed"
+            out[n] = "mc_seed" if n == seed else "ignore"
         elif _ID_NAME.search(n) or _PATH_NAME.search(n):
             out[n] = "ignore"
         elif _HOLD_NAME.search(n):
@@ -131,7 +143,7 @@ def guess_from_names(names: List[str]) -> Dict[str, str]:
     return out
 
 
-def describe(df: pd.DataFrame) -> List[Dict]:
+def describe(df: pd.DataFrame, seeds: bool = True) -> List[Dict]:
     rows = len(df)
     if rows * df.shape[1] >= PARALLEL_CELLS and (os.cpu_count() or 1) > 1:
         # a big table (owner, 2026-12-06: an 800 MB file took long): the columns' hash passes on several cores -
@@ -141,7 +153,7 @@ def describe(df: pd.DataFrame) -> List[Dict]:
             cols = list(ex.map(lambda c: describe_column(df[c], rows), df.columns))
     else:
         cols = [describe_column(df[c], rows) for c in df.columns]
-    for c, role in zip(cols, guess_roles(cols, rows)):
+    for c, role in zip(cols, guess_roles(cols, rows, seeds)):
         c["role"] = role
         c["scale"] = guess_scale(c)
     return cols

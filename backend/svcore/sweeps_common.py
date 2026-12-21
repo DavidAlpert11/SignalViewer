@@ -130,10 +130,11 @@ def read_table_files(files: Sequence[str]) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True, sort=False) if len(parts) > 1 else parts[0].reset_index(drop=True)
 
 
-def guessed_roles(df: pd.DataFrame) -> Dict[str, str]:
-    """The Sweeps area's own guess (svcore/sweep/columns.py) in the study's words."""
+def guessed_roles(df: pd.DataFrame, seeds: bool = True) -> Dict[str, str]:
+    """The Sweeps area's own guess (svcore/sweep/columns.py) in the study's words. seeds=False: as before Monte Carlo
+    (a seed column is a scenario)."""
     out: Dict[str, str] = {}
-    for c in describe(df):
+    for c in describe(df, seeds):
         r = c["role"]
         out[c["name"]] = "output" if r == "output" else "mc_seed" if r == "mc_seed" else \
             ("scenario" if r in ("param", "hold") else "ignore")
@@ -165,10 +166,17 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
             if df.empty:
                 raise StudyError(f"Table '{t.name or t.id}' has no runs of the branch "
                                  + " / ".join(f"{c}={v}" for c, v in branch) + " yet.")
-        roles = {**guessed_roles(df), **{c: "ignore" for c in ("run_id", "round") if c in df.columns},   # the loop's own id, EV0f's round
-                 **{c: r for c, r in t.roles.items() if c in df.columns}}
-        if mc is not None and mc.column in df.columns:     # the study's own seed column, whatever was guessed
-            roles[mc.column] = "mc_seed"
+        # MC: a study with no Monte Carlo block and no column it calls the seed is judged as before Monte Carlo - its
+        # seed column a scenario (a study saved before it keeps its ranking); the new guess is for a table opened alone
+        said = {c: r for c, r in t.roles.items() if c in df.columns}
+        seed = mc.column if mc is not None and mc.column in df.columns else \
+            next((c for c, r in said.items() if r == "mc_seed"), None)
+        roles = {**guessed_roles(df, seeds=mc is not None or seed is not None),
+                 **{c: "ignore" for c in ("run_id", "round") if c in df.columns},   # the loop's own id, EV0f's round
+                 **said}
+        if seed is not None:                    # ONE seed: the study's own; another guessed one is the sample's number
+            roles = {c: ("ignore" if r == "mc_seed" and c not in said else r) for c, r in roles.items()}
+            roles[seed] = "mc_seed"
         out.append(TableData(t, files, df, roles))
     shared = [p.name for p in s.shared] or (list(s.search.params) if len(out) == 1 else [])
     if not shared and len(out) == 1:       # one system (C1): what varies must be said - its scenarios are inputs too
