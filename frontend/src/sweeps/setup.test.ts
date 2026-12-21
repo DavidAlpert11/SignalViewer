@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
-import { mcQuestion, mcWriteBack } from "./setup";
+import { mcQuestion, mcSamples, mcWriteBack, round1Parts } from "./setup";
 import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
 import { atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
@@ -520,3 +520,16 @@ describe("MC: the study's judging of the samples reaches Results (statistic and 
   });
 });
 
+describe("MC: round 1 in words names the samples", () => {
+  it("per run: sets x scenarios x samples; the server's count holds the samples, the study's own does not", () => {
+    const s = setMonteCarlo(fromNothing(), { on: true, count: 5 });
+    expect(mcSamples(s)).toBe(5);
+    expect(mcSamples(s, { monte_carlo: { runs_per_combo: 5 } })).toBe(5);
+    expect(mcSamples(s, { monte_carlo: null })).toBe(1);                       // the server says off
+    expect(mcSamples(setMonteCarlo(structuredClone(s), { mode: "inside" }))).toBe(1);
+    expect(mcSamples(fromNothing())).toBe(1);
+    expect(round1Parts(4, 10, 5, true)).toEqual({ sets: 4, combos: 2, samples: 5, runs: 40 });      // the server's 4 x 10
+    expect(round1Parts(4, 2, 5, false)).toEqual({ sets: 4, combos: 2, samples: 5, runs: 40 });      // the study's 4 x 2
+    expect(round1Parts(4, 2, 1, false)).toEqual({ sets: 4, combos: 2, samples: 1, runs: 8 });       // no Monte Carlo: as before
+  });
+});

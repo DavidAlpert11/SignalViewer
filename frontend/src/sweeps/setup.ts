@@ -862,6 +862,21 @@ export function mcWriteBack(s: Study, was: { statistic?: McStatistic; chance?: n
   return Object.keys(out).length ? out : null;
 }
 
+/** Samples per set and scenario a round runs (1: no Monte Carlo, or the program runs them) - the server pool's
+ *  `scenarios.monte_carlo` when known, else the study's block. */
+export function mcSamples(s: Study, info?: { monte_carlo?: { runs_per_combo: number } | null } | null): number {
+  if (info && info.monte_carlo !== undefined) return info.monte_carlo?.runs_per_combo ?? 1;
+  const mc = mcOf(s);
+  return mc && mc.mode === "per_run" ? mc.count : 1;
+}
+
+/** Round 1 in words' numbers: sets x scenario combinations (x samples) = runs. `combos` as counted: `withSamples` - the
+ *  server's (its per-point count holds the samples), else the study's own (readiness: without them). */
+export function round1Parts(sets: number, combos: number, samples: number, withSamples: boolean): { sets: number; combos: number; samples: number; runs: number } {
+  const scen = withSamples ? Math.max(1, Math.round(combos / Math.max(1, samples))) : combos;
+  return { sets, combos: scen, samples, runs: sets * scen * samples };
+}
+
 /** The seeds as text for the screen: "1:20" for a plain run of numbers, else the list (the first 12, then …). */
 export function seedsText(seeds: number[]): string {
   if (seeds.length > 2 && seeds.every((v, i) => i === 0 || v === seeds[i - 1] + 1)) return `${seeds[0]}:${seeds[seeds.length - 1]}`;

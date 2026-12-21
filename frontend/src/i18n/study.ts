@@ -537,4 +537,5 @@ export const en = {
   srMcBetter: "Monte Carlo ({n} paired samples, the {stat} of each scenario's samples): the best is better than the runner-up with 95 % confidence (difference {lo} to {hi}).",
   srMcCannotTell: "Monte Carlo ({n} paired samples, the {stat}): the best and the runner-up cannot be told apart - more samples needed (difference {lo} to {hi}).",
   srMcTooFew: "Monte Carlo: too few samples to compare the best with the runner-up ({n} in common) - run more samples.",
+  rcRound1Mc: "{sets} sets × {combos} scenarios × {samples} samples = {runs} runs",
 };

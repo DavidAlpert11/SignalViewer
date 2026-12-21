@@ -10,7 +10,7 @@ import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { useSweeps } from "../../sweeps/state";
-import { pickOf, planColumns, readiness, setPick, type Missing } from "../../sweeps/setup";
+import { mcSamples, pickOf, planColumns, readiness, round1Parts, setPick, type Missing } from "../../sweeps/setup";
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { RoundPick } from "../../sweeps/studyTypes";
 import { demoAction, editStudy, isUnsaved, launcherCommand, loopAction, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
@@ -80,9 +80,13 @@ export function Round1Count() {
   const { pool } = usePool(study, path, pick);
   const r = readiness(study);
   const took = pick ? pool?.pick : null;
-  const c = took ? { sets: took.sets, combos: pool?.combos ?? 1, runs: took.runs } : pick ? null : r.runs > 0 ? { sets: r.sets, combos: r.combos, runs: r.runs } : null;
+  // MC: per run, each set x scenario runs once per seed - said as a factor of its own (the server's pool counts them)
+  const samples = mcSamples(study, pool?.scenarios);
+  const c = took ? round1Parts(took.sets, pool?.combos ?? 1, samples, true) : pick ? null : r.runs > 0 ? round1Parts(r.sets, r.combos, samples, false) : null;
   if (!c) return null;
-  return <span className="card-meta rc-round1" data-runs={c.runs}>{t("rcRound1", { sets: fmtInt(c.sets, lang), combos: fmtInt(c.combos, lang), runs: fmtInt(c.runs, lang) })}</span>;
+  const n = { sets: fmtInt(c.sets, lang), combos: fmtInt(c.combos, lang), runs: fmtInt(c.runs, lang) };
+  return <span className="card-meta rc-round1" data-runs={c.runs} data-samples={c.samples}>
+    {c.samples > 1 ? t("rcRound1Mc", { ...n, samples: fmtInt(c.samples, lang) }) : t("rcRound1", n)}</span>;
 }
 
 /** A table opened alone: to run its next sets from the app it needs a study file - made from the table (its
@@ -167,7 +171,7 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
   return (
     <section className={`card rc-next${r.missing.length ? " warn" : " ok"}`} data-missing={r.missing.join(" ")} data-round={k}>
       <span className="card-title">{r.missing.length ? t("rcMissingTitle", { k }) : t(again ? "rcAgain" : "rcReady", { k })}</span>
-      {k === 1 && r.runs > 0 && !pickOf(study) && <span className="card-meta rc-round1">{t("rcRound1", { sets: fmtInt(r.sets, lang), combos: fmtInt(r.combos, lang), runs: fmtInt(r.runs, lang) })}</span>}
+      {k === 1 && r.runs > 0 && !pickOf(study) && <Round1Count />}
       {first && !r.missing.includes("params") && !r.missing.includes("range") && <TakeFromEnvelope />}
       <ScenarioChoice first={k === 1} />
       {r.missing.length > 0 && <span className="card-meta">{t("rcMissing", { list: missingText(t, r.missing) })}</span>}
