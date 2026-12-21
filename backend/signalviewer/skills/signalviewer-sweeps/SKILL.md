@@ -38,6 +38,10 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - `--derive NAME=FORMULA` - a new column per run (`roll_rad=deg2rad(roll_deg)`, `mean(a, b)`, `hypot(x, y)`,
      `wrap180(yaw)`); the raw column is never changed. `--where FORMULA` keeps only the runs where it holds.
    - `--role COL=param|hold|output|ignore` when a column was guessed wrong (`hold` = a scenario: every value must hold).
+   - Monte Carlo: a column named `seed`, `mc`, `mc_index` or `iteration` is the seed (role `mc_seed`, not a
+     scenario): a set's samples in one scenario are judged together first - `--mc-statistic mean|median|p90|worst`
+     (default mean; a condition must hold in that share of the samples: worst all, p90 90 %, mean / median half),
+     then `--judge` across the scenarios. Say the statistic you used.
    - `--group NAME=FORMULA` (over parameters and outputs) - each group's count, holding, best and outputs beside
      All's; `--export sets.csv` writes every set with its verdict, goal, rank and a column per group.
 4. **Design choices** (a "hyper-parameter": controller PID or LQR, each at its own best tuning; nested to any depth):
@@ -74,6 +78,13 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      scenario), `--scenario-range wind=0:15` (declares one). `study-show --json` says `next.scenarios` with
      `runs_per_set` - say the cost (points x runs per set) before a loop. Sets that miss scenarios:
      `signalviewer-cli study-next STUDY --missing` makes a round of just those runs.
+   - Monte Carlo (each set judged over random samples, the same seeds for every set): `--mc 20` (samples per set; 0:
+     off), `--mc-seeds 1:20`, `--mc-mode per_run|inside` (one run per seed, `{{seed}}` `{{mc_index}}`; or one run
+     that writes a row per sample, `{{mc_count}}`), `--mc-statistic p90`, `--mc-adaptive 5,100` (while the best and
+     the runner-up cannot be told apart, more seeds for the best 5, up to 100 each). Say the cost: runs per set
+     (`study-show`) x the samples. `study-rank STUDY` says each leader's 95 % interval and whether the best is
+     better than the runner-up with 95 % confidence (paired on the same seeds) or cannot be told apart yet;
+     `study-next STUDY --samples` makes a round of more samples for the leaders only.
    - Run until done: `signalviewer-cli study-loop STUDY --local --timeout 600` - round after round to the study's
      stop (exit 3: nothing left to propose, 4: some runs failed). Then `study-show STUDY --json` for the best.
 

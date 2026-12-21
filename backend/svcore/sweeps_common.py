@@ -519,7 +519,8 @@ def _monte_carlo(s: studies.Study, tds: List[TableData], rows: List[Dict[str, An
     if st is None:
         return None
     agg = {td.spec.id: td.spec.aggregate for td in tds}
-    per = [{tid: [montecarlo.samples_of(*x, agg[tid])] if x is not None else [] for tid, x in sm.items()} for sm in samples]
+    per = [{tid: [montecarlo.samples_of(x[0], x[1], x[2], agg[tid])] if x is not None else [] for tid, x in sm.items()}
+           for sm in samples]
     sign = 1.0 if tds[0].spec.objective.sense == "min" else -1.0
     return montecarlo.judge_rows(rows, per, st, sign, mode)
 
@@ -684,7 +685,15 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
         out.append(f"<p class='muted'>{L('noAnswer')}</p>")
     else:
         c = result["counts"]
-        out.append(f"<p>{L('holds', n=c['feasible'], of=c['values'])}</p><table><tr><th>#</th>"
+        out.append(f"<p>{L('holds', n=c['feasible'], of=c['values'])}</p>")
+        mc = result.get("monteCarlo") or {}
+        if mc.get("compare"):          # MC: the page's words (mcBetter / mcCannotTell / mcTooFew), else in English
+            from svcore.montecarlo import verdict_text
+            cmp = mc["compare"]
+            k = {"better": "mcBetter", "cannot_tell": "mcCannotTell"}.get(cmp["verdict"], "mcTooFew")
+            out.append(f"<p>{L(k, n=cmp['n'], stat=mc['statistic'], lo=e(cmp['ci_low']), hi=e(cmp['ci_high']))}</p>" if k in labels
+                       else f"<p>Monte Carlo: {_h.escape(verdict_text(cmp, mc['statistic']))}</p>")
+        out.append("<table><tr><th>#</th>"
                    + "".join(f"<th>{e(k)}</th>" for k in result["shared"])
                    + "".join(f"<th>{e(t['id'])}</th>" for t in result["tables"]) + "</tr>")
         for r in result["rows"][:top]:

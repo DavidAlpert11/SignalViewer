@@ -300,7 +300,7 @@ def missing_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = N
         if seed_col is not None and mc is not None and seed_col in sub.columns:
             # only the study's own seeds are expected of every set (an adaptive round's extra seeds are the leaders')
             E = E + [seed_col]
-            seeds = [(x,) for x in mc.seeds]
+            seeds: List[Tuple[Any, ...]] = [(x,) for x in mc.seeds]
         else:
             seeds = [()]
         if not E:

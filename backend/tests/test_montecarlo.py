@@ -392,3 +392,39 @@ def test_the_block_and_the_role_fit_the_schema(tmp_path):
     jsonschema.validate(d, schema)
     loop.propose(S.load(path))
     jsonschema.validate(S.to_dict(S.load(path)), schema)
+
+
+def test_the_cli_sets_shows_and_says_the_verdict(tmp_path, capsys):
+    from signalviewer.cli import main
+    seeds = list(range(1, 21))
+    f = lambda a, b: 0.0 if (a, b) == (2, 0) else 0.3 if (a, b) == (1, 1) else 5.0      # noqa: E731
+    path = _study(tmp_path, _rows([(2, 0), (1, 1), (4, 3)], seeds, f=f))
+    assert main(["study-set", path, "--mc", "20", "--mc-statistic", "median", "--mc-adaptive", "3,60"]) == 0
+    assert "Monte Carlo: 20 samples per set" in capsys.readouterr().out
+    d = json.load(open(path))["monte_carlo"]
+    assert d == {"count": 20, "statistic": "median", "adaptive": {"top": 3, "up_to": 60}}
+    assert main(["study-rank", path]) == 0
+    out = capsys.readouterr().out
+    assert "better than the runner-up with 95 % confidence" in out and "[95 %:" in out
+    assert main(["study-show", path, "--json"]) == 0
+    sh = json.loads(capsys.readouterr().out)
+    assert sh["monte_carlo"]["statistic"] == "median" and sh["best"]["compare"]["verdict"] == "better"
+    assert main(["study-next", path, "--samples", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["candidates"] == 3
+    assert main(["study-set", path, "--mc", "0"]) == 0 and "monte_carlo" not in json.load(open(path))
+    df = pd.DataFrame(_rows([(2, 0), (1, 1)], list(range(1, 11))))
+    df.to_csv(tmp_path / "t.csv", index=False)
+    capsys.readouterr()
+    assert main(["sweep", str(tmp_path / "t.csv"), "--goal", "y:min", "--mc-statistic", "worst", "--json"]) in (0, 1)
+    assert json.loads(capsys.readouterr().out)
+
+
+def test_the_study_report_says_the_verdict(tmp_path):
+    seeds = list(range(1, 21))
+    f = lambda a, b: 0.0 if (a, b) == (2, 0) else 0.3      # noqa: E731
+    s = S.load(_study(tmp_path, _rows([(2, 0), (1, 1)], seeds, f=f), mc={"count": 20}))
+    r = sweeps_common.rank(s)
+    page = sweeps_common.report_html(s, r, {})
+    assert "Monte Carlo: the best is better than the runner-up with 95 % confidence" in page
+    page = sweeps_common.report_html(s, r, {"mcBetter": "{n} / {lo} / {hi}"})
+    assert "20 / -0.3 / -0.3" in page

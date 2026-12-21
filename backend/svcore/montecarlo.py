@@ -119,7 +119,7 @@ def from_block(raw: Any) -> Optional[Settings]:
     count = _int(raw.get("count"), len(typed) or DEFAULT_COUNT, lo=0)
     if count < 1:
         return None
-    stat = raw.get("statistic") if raw.get("statistic") in STATISTICS else "mean"
+    stat = str(raw.get("statistic")) if raw.get("statistic") in STATISTICS else "mean"
     ch = raw.get("chance")
     chance = float(ch) if isinstance(ch, (int, float)) and not isinstance(ch, bool) and 0 < ch <= 1 else CHANCE[stat]
     col = raw.get("column")
@@ -130,7 +130,7 @@ def from_block(raw: Any) -> Optional[Settings]:
         up_to = _int(d.get("up_to"), max(100, count))
         adaptive = Adaptive(top=_int(d.get("top"), 5, lo=2), up_to=max(up_to, count), step=_int(d.get("step"), count))
     return Settings(count=count, seeds=extend(typed, count) if typed else list(range(1, count + 1)),
-                    mode=raw.get("mode") if raw.get("mode") in MODES else "per_run", statistic=stat, chance=chance,
+                    mode=str(raw.get("mode")) if raw.get("mode") in MODES else "per_run", statistic=stat, chance=chance,
                     column=col.strip() if isinstance(col, str) and col.strip() else DEFAULT_COLUMN, adaptive=adaptive)
 
 

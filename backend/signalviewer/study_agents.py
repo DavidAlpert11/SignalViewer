@@ -184,6 +184,47 @@ def _scenarios(d: Dict[str, Any], nx: Dict[str, Any], a: argparse.Namespace) -> 
     return said
 
 
+def _monte_carlo(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
+    """MC: the study's Monte Carlo block (svcore/montecarlo.py) - --mc COUNT (0: off), the seeds, the mode, the
+    statistic, the adaptive leaders."""
+    said: List[str] = []
+    if all(getattr(a, k, None) is None for k in ("mc", "mc_seeds", "mc_mode", "mc_statistic", "mc_adaptive")):
+        return said
+    mc = dict(d.get("monte_carlo") or {})
+    if a.mc is not None:
+        if a.mc <= 0:
+            d.pop("monte_carlo", None)
+            return ["Monte Carlo off"]
+        mc["count"] = int(a.mc)
+        mc.pop("enabled", None)
+    if a.mc_seeds is not None:
+        if a.mc_seeds.strip():
+            mc["seeds"] = a.mc_seeds.strip()
+        else:
+            mc.pop("seeds", None)
+    if a.mc_mode:
+        mc["mode"] = a.mc_mode
+    if a.mc_statistic:
+        mc["statistic"] = a.mc_statistic
+    if a.mc_adaptive is not None:
+        if not a.mc_adaptive.strip():
+            mc.pop("adaptive", None)
+        else:
+            top, _, up = a.mc_adaptive.partition(",")
+            try:
+                mc["adaptive"] = {"top": int(top), "up_to": int(up)} if up.strip() else {"top": int(top)}
+            except ValueError:
+                raise ValueError(f"--mc-adaptive {a.mc_adaptive}: write TOP,UP_TO, e.g. 5,100") from None
+    d["monte_carlo"] = mc
+    from svcore import montecarlo
+    st = montecarlo.from_block(mc)
+    if st is not None:
+        said.append(f"Monte Carlo: {st.count} samples per set ({st.mode}, seeds {st.seeds[0]}..{st.seeds[-1]}), each set judged "
+                    f"by the {st.statistic} of its samples in a scenario" + (f"; more samples for the best {st.adaptive.top} "
+                                                                           f"up to {st.adaptive.up_to}" if st.adaptive else ""))
+    return said
+
+
 def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
     """The study (as in the file) changed as the flags say; returns what was changed, in words."""
     said: List[str] = []
@@ -211,6 +252,7 @@ def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
     if a.batch:
         nx["batch"] = int(a.batch)
     said += _scenarios(d, nx, a)
+    said += _monte_carlo(d, a)
     for item in a.hand or []:
         k, v = _pair(item, "--hand")
         env = nx.setdefault("manual", {}).setdefault("envelope", {})
@@ -370,8 +412,12 @@ def _best(s) -> Optional[Dict[str, Any]]:
     except (StudyError, OSError, ValueError):
         return None
     b = next((x for x in r["rows"] if x["feasible"]), None)
-    return {"values": b["values"], "score": b["score"], "held": r["counts"]["feasible"], "of": r["counts"]["values"]} if b else \
+    out = {"values": b["values"], "score": b["score"], "held": r["counts"]["feasible"], "of": r["counts"]["values"]} if b else \
         {"values": None, "score": None, "held": 0, "of": r["counts"]["values"]}
+    if r.get("monteCarlo") is not None:              # MC: the best's interval and the best against the runner-up
+        out["interval"] = (b or {}).get("mc")
+        out["compare"] = r["monteCarlo"].get("compare")
+    return out
 
 
 def show(path: str) -> Dict[str, Any]:
@@ -405,6 +451,7 @@ def show(path: str) -> Dict[str, Any]:
                 "results": {k: v for k, v in lch.results.extra.items() if k in ("dir", "pattern", "clean")} or {"glob": lch.results.glob},
                 "merge": lch.extra.get("merge") or {"by": "app"}},
         "judge": {t.id: t.aggregate for t in s.tables},
+        "monte_carlo": _mc_show(s),
         "goal": {t.id: {"expr": t.objective.expr, "sense": t.objective.sense, "constraints": t.constraints} for t in s.tables},
         "rounds": [{"round": r.round, "runs": len(r.proposals), "strategy": r.extra.get("strategy"),
                     "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}}}
@@ -443,14 +490,31 @@ def cmd_show(a: argparse.Namespace) -> int:
     r = d["run"]
     print(f"  runs on {r['on']}" + (f", {r['workers']} at once" if r["workers"] else "") + f": {' '.join(r['command'])}")
     print(f"  judged by: {', '.join(f'{k} {v}' for k, v in d['judge'].items())}; {len(d['rounds'])} round(s) done")
+    m = d.get("monte_carlo")
+    if m:
+        print(f"  Monte Carlo: {m['count']} samples per set ({m['mode']}), judged by the {m['statistic']} of a set's samples "
+              f"in each scenario" + (f"; more samples for the best {m['adaptive']['top']} up to {m['adaptive']['up_to']}"
+                                     if m.get("adaptive") else ""))
     b = d["best"]
     if b and b["values"]:
         print(f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {b['held']} of {b['of']} hold)")
+        iv = b.get("interval")
+        if iv and iv.get("ci_low") is not None:
+            print(f"    95 % interval {iv['ci_low']:.4g} .. {iv['ci_high']:.4g} ({iv['n']} samples)")
+        if m and "compare" in b:
+            from svcore.montecarlo import verdict_text
+            print(f"    {verdict_text(b['compare'], m['statistic'])}")
     for x in (d.get("options") or {}).get("branches", []):
         bb = x["best"] or {}
         print(f"  branch {x['branch']}{' (stopped)' if x['stopped'] else ''}: "
               + (f"best {bb['values']} score {bb['score']:.4g}" if bb.get("values") else "no set holds yet"))
     return EXIT_OK
+
+
+def _mc_show(s: Any) -> Optional[Dict[str, Any]]:
+    """MC: the study's Monte Carlo as resolved (None: off)."""
+    from svcore import montecarlo
+    return montecarlo.describe(montecarlo.settings(s))
 
 
 def _scenario_show(s: Any) -> Dict[str, Any]:
@@ -491,6 +555,15 @@ def add_agent_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--draws", type=int, help="a continuous scenario: how many draws per set (the same for every set)")
     p.add_argument("--scenario-range", action="append", metavar="COLUMN=LO:HI", help="a continuous scenario (no list "
                    "of values): its range, drawn --draws times per set; empty: no longer continuous")
+    p.add_argument("--mc", type=int, metavar="COUNT", help="Monte Carlo: samples per set (each set judged over them; "
+                   "the same seeds for every set); 0: off")
+    p.add_argument("--mc-seeds", metavar="VALUES", help="Monte Carlo: the seeds (1:20, or 3,7,11); empty: 1..COUNT")
+    p.add_argument("--mc-mode", choices=("per_run", "inside"), help="Monte Carlo: per_run (one run per seed - {{seed}}) "
+                   "or inside (one run per set and scenario; the program writes a row per sample - {{mc_count}})")
+    p.add_argument("--mc-statistic", choices=("mean", "median", "p90", "worst"), help="Monte Carlo: how a set's samples "
+                   "in one scenario are judged (default mean); then --judge across the scenarios")
+    p.add_argument("--mc-adaptive", metavar="TOP,UP_TO", help="Monte Carlo: while the best and the runner-up cannot be "
+                   "told apart, more seeds for the best TOP sets, up to UP_TO per set; empty: off")
     p.add_argument("--hand", action="append", metavar="NAME=VALUES", help="manual: a parameter's envelope for the next "
                    "round by hand (narrower, or values between the space's); empty: as in the space")
     p.add_argument("--hand-pick", choices=PICKS, help="manual: what the round takes from the hand envelope (--n, --where)")
