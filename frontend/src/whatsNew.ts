@@ -12,6 +12,7 @@ export interface WhatsNewItem { key: TKey; cmd?: string }
 export interface WhatsNew { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: WhatsNew[] = [
+  { version: "1.61.0", items: [{ key: "wn_161_1" }, { key: "wn_161_2" }, { key: "wn_161_3" }, { key: "wn_161_4" }, { key: "wn_161_5" }, { key: "wn_161_6" }] },
   { version: "1.60.0", items: [{ key: "wn_160_1", cmd: "runs-parted" }, { key: "wn_160_2", cmd: "upg-check" }, { key: "wn_160_3", cmd: "sw-scenarios" }] },
   { version: "1.59.0", items: [{ key: "wn_159_1", cmd: "runs-parted" }, { key: "wn_159_2", cmd: "cases" }] },
   { version: "1.58.1", items: [{ key: "wn_1581_1", cmd: "startpage" }] },

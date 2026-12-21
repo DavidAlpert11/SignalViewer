@@ -28,7 +28,7 @@
 
 ### Changed
 
-- **A study run on this PC goes in parallel by default.** One that does not say how many at once runs every core but one (Run settings shows it as the default of *runs at once*); `local_workers: 1` still runs one at a time, and a farm is unaffected. A farm is now said in the study file (`submit_returns: "done"`, written by the app and by `study-set --run-on farm`); choosing *This PC* takes the farm's settings out and says so (Undo brings them back).
+- **A study run on this PC goes in parallel by default.** One that does not say how many at once runs every core but one (Run settings ▸ *In parallel* shows the number as its default); `local_workers: 1` still runs one at a time, and a farm is unaffected. A farm is now said in the study file (`submit_returns: "done"`, written by the app and by `study-set --run-on farm`); choosing *This PC* takes the farm's settings out and says so (Undo brings them back).
 - **Collecting a round is faster** - 10 000 result files with 100 000 rows: 3.90 s -> 1.39 s on a local disk (files named by run id), 3.35 s -> 0.87 s matched by a `run_id` column, and 23.1 s -> 2.0 s with 2 ms latency per file opened (a network share). The files are read in parallel and matched to their runs at once; the study's whole table adds the new round instead of reading every round again.
 - **A column named `seed` is a Monte Carlo seed, not a scenario** - a table that has one is now judged over its samples (averaged, by default) instead of by its worst seed.
 - **An older saved contour pane holds the other parameters at the best set** (before: averaged over every set); *Others ▾* ▸ *every set* brings the old view back.
