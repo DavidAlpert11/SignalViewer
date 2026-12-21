@@ -37,6 +37,10 @@ def summary(df: pd.DataFrame, roles: Dict[str, str]) -> Dict:
         duplicates = int((counts > distinct).sum())
     else:
         complete, duplicates = n_sets, int((counts > 1).sum())
+    seeds = [c for c in df.columns if roles.get(c) == "mc_seed"]
+    if seeds:       # MC: a set's samples differ by their seed - only the same seed twice is a run done twice
+        dup = df.duplicated(subset=params + holds + seeds).to_numpy()
+        duplicates = int(len(np.unique(set_id[dup])))
     failed = int(df[outs].isna().any(axis=1).sum()) if outs else 0     # a run with an output missing did not finish
     out.update(sets=n_sets, complete=complete, missing=n_sets - complete, duplicates=duplicates, failedRuns=failed)
     return out

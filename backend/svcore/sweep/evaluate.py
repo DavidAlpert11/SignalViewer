@@ -84,6 +84,8 @@ class MonteCarlo:
     first: np.ndarray                   # per cell: a row of it
     statistic: str = "mean"
     chance: float = 0.5
+    seed: Optional[np.ndarray] = None   # per kept row: its sample's seed (the mc_seed column; else its place in the cell)
+    column: Optional[str] = None        # the seed column (None: the samples numbered in order)
 
 
 def _ids(df: pd.DataFrame, cols: List[str]) -> np.ndarray:
@@ -153,7 +155,8 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
                  new_holds=hold_values)
     mcq = q.get("monteCarlo")
     if any(r == "mc_seed" for c, r in roles.items() if c in table.columns) or isinstance(mcq, dict):
-        p.mc = _mc_cells(p, mcq if isinstance(mcq, dict) else {})
+        seed_col = next((c for c, r in roles.items() if r == "mc_seed" and c in df.columns), None)
+        p.mc = _mc_cells(p, mcq if isinstance(mcq, dict) else {}, seed_col)
     for d in derived:
         if d.get("kind") == "set":
             name, op, col = (d.get("name") or "").strip(), d.get("op"), d.get("column")
@@ -167,13 +170,63 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     return p
 
 
-def _mc_cells(p: Prepared, mcq: Dict) -> MonteCarlo:
+def _mc_cells(p: Prepared, mcq: Dict, seed_col: Optional[str] = None) -> MonteCarlo:
     from svcore import montecarlo
     st = montecarlo.from_block({"statistic": mcq.get("statistic"), "chance": mcq.get("chance")}) or montecarlo.Settings()
     key = p.set_id * max(p.n_combos, 1) + p.combo_id
     _, first, cell = np.unique(key, return_index=True, return_inverse=True)
     cell = cell.astype(np.int64).ravel()
-    return MonteCarlo(cell, len(first), p.set_id[first], p.combo_id[first], first, st.statistic, st.chance)
+    # each row's sample: its seed, else its place in its cell (the samples of two sets pair by their order)
+    seed = p.df[seed_col].to_numpy() if seed_col else pd.Series(cell).groupby(cell).cumcount().to_numpy() + 1
+    return MonteCarlo(cell, len(first), p.set_id[first], p.combo_id[first], first, st.statistic, st.chance, seed, seed_col)
+
+
+def mc_answer(p: Prepared, rank: np.ndarray, goal: Optional[Dict], pareto: bool) -> Dict:
+    """MC (C7): the Results screen's Monte Carlo part, as the study's ranking gives it (sweeps_common.rank, the same
+    helpers of svcore/montecarlo.py): the samples per set and scenario found, the leading sets' 95 % intervals of the
+    goal and the best against the runner-up, paired on the seeds both ran - in the goal's units."""
+    from svcore import montecarlo
+    mc = p.mc
+    assert mc is not None
+    n = np.bincount(mc.cell, minlength=mc.n_cells)
+    out: Dict[str, Any] = {"statistic": mc.statistic, "chance": mc.chance, "column": mc.column,
+                           "samples": {"min": int(n.min()) if len(n) else 0, "max": int(n.max()) if len(n) else 0},
+                           "sets": [], "compare": None}
+    gcol = (goal or {}).get("column")
+    if pareto:
+        out["note"] = "pareto"                 # several goals: no single score to compare
+        return out
+    if not goal or not gcol or gcol in p.set_cols or gcol not in p.df.columns or mc.seed is None:
+        return out
+    maximize = goal.get("direction", "max") != "min"
+    agg = str(goal["judge"]) if goal.get("judge") in JUDGES else "worst"
+    seed = mc.seed
+    sign = -1.0 if maximize else 1.0
+    raw = pd.to_numeric(p.df[gcol], errors="coerce").to_numpy(dtype=float)
+    lead = [int(i) for i in np.argsort(np.where(np.isfinite(rank), rank, np.inf), kind="stable")[:montecarlo.CI_TOP]
+            if np.isfinite(rank[i])]
+    sets_rows = {s: np.flatnonzero(p.set_id == s) for s in lead}
+
+    def samples(s: int) -> List[Any]:
+        r = sets_rows[s]
+        return [montecarlo.samples_of(p.combo_id[r], seed[r], sign * raw[r], agg)]
+
+    def goal_units(lo: Optional[float], hi: Optional[float]) -> Tuple[Optional[float], Optional[float]]:
+        if lo is None or hi is None:
+            return lo, hi
+        a, b = sorted((sign * lo, sign * hi))
+        return a, b
+
+    for s in lead:
+        c = montecarlo.set_ci(samples(s), mc.statistic)
+        lo, hi = goal_units(c["ci_low"], c["ci_high"])
+        out["sets"].append({"set": s, "rank": int(rank[s]), "n": c["n"], "ci_low": lo, "ci_high": hi})
+    if len(lead) >= 2:
+        c = montecarlo.paired_ci(samples(lead[0]), samples(lead[1]), mc.statistic)
+        lo, hi = goal_units(c["ci_low"], c["ci_high"])
+        out["compare"] = {"best": lead[0], "runner_up": lead[1], "n": c["n"], "ci_low": lo, "ci_high": hi,
+                          "verdict": c["verdict"]}
+    return out
 
 
 def judged(p: Prepared, col: str, maximize: bool, judge: Any = None) -> np.ndarray:
@@ -626,9 +679,13 @@ def answer(p: Prepared, q: Dict) -> Dict:
     add("#complete", complete.astype(float), "result")
     add("#covered", p.covered.astype(float), "result")
     add("#rank", rank, "result")
-    return {"columns": meta, "data": cols, "conditions": conds,
-            "counts": {"sets": p.n_sets, "holding": int(holds.sum()), "complete": int(complete.sum()),
-                       "combos": p.n_combos, "rows": int(len(p.df))}}
+    out = {"columns": meta, "data": cols, "conditions": conds,
+           "counts": {"sets": p.n_sets, "holding": int(holds.sum()), "complete": int(complete.sum()),
+                      "combos": p.n_combos, "rows": int(len(p.df))}}
+    if p.mc is not None:
+        check_cancelled()
+        out["monteCarlo"] = mc_answer(p, rank, goal, score is not None and len(objs) >= 2)
+    return out
 
 
 def set_rows(p: Prepared, q: Dict, set_index: int) -> Dict:

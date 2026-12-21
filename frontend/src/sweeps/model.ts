@@ -103,6 +103,9 @@ export interface Question {
    *  parameters that exist only there and further options; each branch answered at its own best (missing: no
    *  options - the question as it always was) */
   options?: OptionNode;
+  /** MC (C7): with a Monte Carlo seed column, how a set's samples in one scenario are judged (missing: the mean) - set
+   *  in the Goal step; a table of a study follows the study's `monte_carlo.statistic` */
+  monteCarlo?: { statistic: McStatistic };
 }
 
 /** TR1: what *Across a column* studies and what its report shows (svcore/sweep/transfer.py, app/sweep_transfer.py). */
@@ -394,6 +397,21 @@ export interface Answer {
   seconds: number;
   /** new columns used as scenarios: every value of each (S1) */
   newHolds?: Record<string, (string | number)[]>;
+  /** MC (C7): a table with a Monte Carlo seed column - svcore/sweep/evaluate.py mc_answer */
+  monteCarlo?: McAnswer;
+}
+
+/** MC: how a set's samples in one scenario are judged (svcore/montecarlo.py STATISTICS). */
+export type McStatistic = "mean" | "median" | "p90" | "worst";
+export const MC_STATISTICS: McStatistic[] = ["mean", "median", "p90", "worst"];
+export type McVerdict = "better" | "cannot_tell" | "too_few";
+/** MC (C7): the Results screen's Monte Carlo part - the samples per set and scenario found, the leading sets' 95 %
+ *  intervals of the goal and the best (set index) against the runner-up, paired on the seeds both ran. */
+export interface McAnswer {
+  statistic: McStatistic; chance: number; column: string | null; samples: { min: number; max: number };
+  sets: { set: number; rank: number; n: number; ci_low: number | null; ci_high: number | null }[];
+  compare: { best: number; runner_up: number; n: number; ci_low: number | null; ci_high: number | null; verdict: McVerdict } | null;
+  note?: "pareto";
 }
 
 export type { Role, Scale };

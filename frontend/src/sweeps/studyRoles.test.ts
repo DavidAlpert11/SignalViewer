@@ -126,3 +126,13 @@ describe("the Goal step writes the study (C3)", () => {
     expect(goalToStudy(r.question).patch.objective).toEqual({ expr: "a + 2 * b", sense: "max" });
   });
 });
+
+describe("MC (C6): the Monte Carlo seed both ways", () => {
+  it("stays the seed - an \"ignore\" would keep only the first of each set's samples", () => {
+    const area: Record<string, AreaRole> = { Kp: "param", wind: "hold", seed: "mc_seed", y: "output", run: "id" };
+    const st = studyRoles(area);
+    expect(st.seed).toBe("mc_seed");
+    expect(areaRoles(st, area)).toEqual(area);
+    expect(areaRoles({ seed: "mc_seed" })).toEqual({ seed: "mc_seed" });
+  });
+});

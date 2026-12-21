@@ -528,4 +528,13 @@ export const en = {
   nrEnded_runs_ended: "ended: every run's program ended", nrEnded_results_in: "ended: every run's result came back",
   nrEnded_time_limit: "ended: its time limit", nrEnded_queue_gone: "ended: its runs left the farm's queue", nrEnded_stopped: "ended: Stop now",
   nrSkipped: "{n} empty lines or rows of empty cells skipped:",
+  /* WP-F (MC C7 / D4): a round of more samples; runs at once by default; the farm keys taken away; the command's notes; the report's verdict */
+  nrBy_samples: "more samples for the leaders",
+  suWorkersDefault: "{n} - this PC's cores less one",
+  suWorkersDefaultHint: "Not set: as many runs at once as this PC's cores less one ({n}). A number typed here overrides it.",
+  suFarmKeysOff: "This PC: the farm's settings ({keys}) were taken out of the study - Undo brings them back.",
+  cpSendWarnings: "Check first: {list}",
+  srMcBetter: "Monte Carlo ({n} paired samples, the {stat} of each scenario's samples): the best is better than the runner-up with 95 % confidence (difference {lo} to {hi}).",
+  srMcCannotTell: "Monte Carlo ({n} paired samples, the {stat}): the best and the runner-up cannot be told apart - more samples needed (difference {lo} to {hi}).",
+  srMcTooFew: "Monte Carlo: too few samples to compare the best with the runner-up ({n} in common) - run more samples.",
 };

@@ -17,6 +17,7 @@ import { Stat } from "./Shape";
 import DerivedEditor from "./DerivedEditor";
 import TableTools from "./TableTools";
 import OptionsEditor from "./OptionsEditor";
+import MonteCarloSection from "./MonteCarloSection";
 import { optionColumns, removeOption } from "../../sweeps/options";
 import { asOption, baseOf, roleList, thClass, type RoleChoice } from "../../sweeps/columnRoles";
 import { fmtValue } from "../../sweeps/scales";
@@ -51,6 +52,7 @@ export function RolesSide({ study }: { study: Study }) {
         {holds.length ? holds.map((c) => <ConditionCard key={c.name} study={study} c={c} />) : <p className="hint">{t("swNoConditions")}</p>}
       </details>
       <OptionsEditor study={study} />
+      <MonteCarloSection table={study} />
       <NothingBox study={study} />
       <NewColumns study={study} />
       <TableTools study={study} />

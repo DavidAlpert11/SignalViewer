@@ -13,8 +13,9 @@ import { studyApi } from "../../sweeps/studyApi";
 import { notifyError } from "../../sweeps/notify";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
-import { addColumns, badLinks, headerNames, linkGroups, paramNames, parseValues, planColumns, readiness, removeColumn, setEnvelope, setLink, setPlanRole,
+import { addColumns, badLinks, headerNames, linkGroups, mcOf, paramNames, parseValues, planColumns, readiness, removeColumn, seedsText, setEnvelope, setLink, setPlanRole,
   type PlanRole } from "../../sweeps/setup";
+import MonteCarloSection from "./MonteCarloSection";
 import { baseOf, roleList, thClass } from "../../sweeps/columnRoles";
 import { chooseMany, prompt } from "../Overlays";
 import { Stat } from "./Shape";
@@ -42,7 +43,7 @@ export default function PlanColumns() {
   // EV1: the envelope counted by the server (linked parameters, the conditions, what was proposed) - never listed here
   const { pool, error: poolError } = usePool(study, path);
   if (!study) return null;
-  const cols = planColumns(study), r = readiness(study);
+  const cols = planColumns(study), r = readiness(study), mc = mcOf(study);
   const sent = (study.history ?? []).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
   const about = (n: number) => (pool?.estimated ? t("plAbout", { n: fmtInt(n, lang) }) : fmtInt(n, lang));
   // a parameter with no values typed yet is not "continuous" (the student's review C2): say what is missing
@@ -59,7 +60,7 @@ export default function PlanColumns() {
     if (!names.length) return;
     try {
       const { roles } = await studyApi.fromHeader(names);
-      editStudy((x) => addColumns(x, Object.fromEntries(names.map((n) => [n, ({ param: "param", hold: "hold", output: "output" } as Record<string, PlanRole>)[roles[n]] ?? "ignore"]))));
+      editStudy((x) => addColumns(x, Object.fromEntries(names.map((n) => [n, ({ param: "param", hold: "hold", output: "output", mc_seed: "mc_seed" } as Record<string, PlanRole>)[roles[n]] ?? "ignore"]))));
     } catch (e) { notifyError(e); }
   };
   return (
@@ -105,6 +106,12 @@ export default function PlanColumns() {
                     onClick={() => editStudy((x) => removeColumn(x, c.name))}>×</button></td>
                 </tr>
               ))}
+              {/* MC: the seed column is the app's - its values are Monte Carlo's seeds (at the side), never typed here */}
+              {mc && <tr className="pl-mc-row" data-col={mc.column} data-role="mc_seed" title={t("mcSeedRowHint")}>
+                <td className="sw-col-name"><span className="sw-ellipsis">{mc.column}</span></td>
+                {ROLES.map(({ r: role }) => <td key={role} className="sw-radio"><input type="radio" disabled checked={role === "mc_seed"} aria-label={`${mc.column}: ${role}`} /></td>)}
+                <td className="pl-envelope hint pl-mc-seeds">{t("mcSeedRow", { seeds: "" })}<bdi dir="ltr">{seedsText(mc.seeds)}</bdi></td>
+                <td className="num pl-count">{fmtInt(mc.count, lang)}</td><td /></tr>}
               {adding && <tr><td colSpan={ROLES.length + 4}><Cell value="" label={t("swColumn")} ph={t("plNewColumn")} className="pl-new"
                 onDone={(v) => { setAdding(false); const n = v.trim(); if (n) editStudy((x) => setPlanRole(x, n, "param")); }} /></td></tr>}
               {!cols.length && !adding && <tr><td colSpan={ROLES.length + 4} className="hint pl-empty">{t("plEmpty")}</td></tr>}
@@ -150,6 +157,7 @@ function PlanSide() {
           onClick={() => { void link(); }}>{t("plLink")}…</button>
       </details>
       {/* SX3: the design choices of a study run from the app - values from each parameter's envelope as typed */}
+      <MonteCarloSection />
       <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
         onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} />
       <details className="sw-fold pl-conds" open>

@@ -7,6 +7,7 @@
 import { perPointLocal } from "./scenarioChoice";
 import { asOption, baseOf, type RoleChoice } from "./columnRoles";
 import { optionColumns, prune, removeOption, type OptionNode } from "./options";
+import { MC_STATISTICS, type McStatistic } from "./model";
 import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
 
 type Scale = "linear" | "log" | "values";
@@ -25,7 +26,8 @@ export function newSetupStudy(name = ""): Study {
     version: 1, name, tables: [{ id: "T1", name: "", paths: ["next/round_*/collected_T1.csv"], roles: {}, constraints: [], objective: { expr: "", sense: "min" }, aggregate: "worst" }],
     shared: [], combine: { mode: "auto" }, search: { params: {}, constraints: [] }, next: { batch: 20 },
     start: { grid: {}, scenarios: { T1: {} } },
-    launcher: { params_name: PARAMS_NAME, submit: [], submit_mode: "run", local_workers: 2, results: { ...NEW_RESULTS } },
+    // D4: no local_workers - a study run per run here gets this PC's cores less one (launcher.default_workers)
+    launcher: { params_name: PARAMS_NAME, submit: [], submit_mode: "run", results: { ...NEW_RESULTS } },
   };
 }
 
@@ -256,13 +258,29 @@ export function splitCommand(text: string): string[] {
 export const joinCommand = (args: string[]): string => args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
 
 /** pc: a pool here runs the command per run; wrapper: the command is a sweep wrapper here that runs the round's
- *  runs itself (`run_as`); farm: the farm's launcher gets the round. */
+ *  runs itself (`run_as`); farm: the farm's launcher gets the round. D4: as the server reads it
+ *  (svcore/launcher.default_workers) - a study run per run (`submit_mode: "run"`), not a wrapper and without a farm key
+ *  (`submit_returns` / `poll` / `cancel`), runs here in a pool even without `local_workers` (cores - 1). */
 export type RunWhere = "pc" | "wrapper" | "farm";
-export const runWhere = (s: Study): RunWhere => (s.launcher?.local_workers ? "pc" : s.launcher?.run_as === "wrapper" ? "wrapper" : "farm");
+const FARM_KEYS = ["submit_returns", "poll", "cancel"] as const;
+/** The farm keys the study sets (as the server reads them: a key with a value - an empty list or text is none). */
+export const farmKeys = (s: Study): (typeof FARM_KEYS)[number][] => FARM_KEYS.filter((k) => {
+  const v = s.launcher?.[k];
+  return Array.isArray(v) ? v.length > 0 : v !== null && typeof v === "object" ? Object.keys(v).length > 0 : !!v;
+});
+export const runWhere = (s: Study): RunWhere => (s.launcher?.local_workers ? "pc" : s.launcher?.run_as === "wrapper" ? "wrapper"
+  : farmKeys(s).length ? "farm" : s.launcher?.submit_mode === "run" ? "pc" : "farm");
+/** D4: runs at once on this PC when the study does not say - the server's (loop progress `default_workers`) when known,
+ *  else this PC's cores less one, at least 1 (svcore/launcher.cores_default). */
+export const defaultWorkers = (server?: number | null): number => server ?? Math.max(1, (globalThis.navigator?.hardwareConcurrency || 2) - 1);
 /** The wrapper's command when the user has none yet: the sweep wrapper beside the study, run by this program. */
 const WRAPPER_COMMAND = "{{study_cli}} wrap {{study_dir}}/sweep_wrapper.py --list {{params_files}} --workers 2";
 
-export function setRun(s: Study, p: { where?: RunWhere; command?: string; workers?: number }): Study {
+/** How a run is started. D4: "pc" writes no `local_workers` unless `workers` is given (null takes it away: the default),
+ *  and takes the farm keys away (`submit_returns`, `poll`, `cancel` - Run settings says so; Undo brings them back);
+ *  "farm" is said in the file: `submit_returns: "done"` (the farm's default) when it names no farm key, else a study
+ *  run per run would read as this PC's. */
+export function setRun(s: Study, p: { where?: RunWhere; command?: string; workers?: number | null }): Study {
   const l = { params_name: PARAMS_NAME, results: { ...NEW_RESULTS }, ...(s.launcher ?? {}) };
   const was = runWhere(s);
   if (p.command !== undefined) l.submit = splitCommand(p.command);
@@ -276,12 +294,19 @@ export function setRun(s: Study, p: { where?: RunWhere; command?: string; worker
   l.commands = kept;
   if (where === "pc") {
     if (p.command === undefined && !restored && l.run_as === "wrapper") l.submit = [];   // the wrapper's command runs a round, not one run
-    l.local_workers = p.workers ?? l.local_workers ?? 2; l.submit_mode = "run"; delete l.run_as;
+    if (p.workers !== undefined) { if (p.workers) l.local_workers = Math.max(1, Math.round(p.workers)); else delete l.local_workers; }
+    else if (!l.local_workers) delete l.local_workers;          // null (a farm's or a wrapper's): the default
+    l.submit_mode = "run"; delete l.run_as;
+    for (const k of FARM_KEYS) delete l[k];
   }
   else if (where === "wrapper") {
     if (!l.submit?.some((a) => a.includes("{{params_files}}"))) l.submit = splitCommand(WRAPPER_COMMAND);
     l.local_workers = null; l.submit_mode = "round"; l.run_as = "wrapper";
-  } else { l.local_workers = null; delete l.run_as; l.submit_mode = l.submit?.some((a) => a.includes("{{params_files}}")) ? "round" : "run"; }
+    if (l.submit_returns === "done") delete l.submit_returns;         // the farm's word only (as study-set --run-on)
+  } else {
+    l.local_workers = null; delete l.run_as; l.submit_mode = l.submit?.some((a) => a.includes("{{params_files}}")) ? "round" : "run";
+    if (!farmKeys({ ...s, launcher: l }).length) l.submit_returns = "done";
+  }
   s.launcher = l;
   return withTemplate(s);
 }
@@ -318,7 +343,8 @@ export function setFarmOptions(s: Study, o: { roundTimeout?: number | null; retu
     if (o.failedGlob !== undefined) { if (o.failedGlob.trim()) st.failed_glob = o.failedGlob.trim(); else delete st.failed_glob; }
     l.status = st;
   }
-  if (o.returns) { if (o.returns === "queued") l.submit_returns = "queued"; else delete l.submit_returns; }
+  // D4: "done" is written too - a farm says so in the file (without a farm key a study run per run is this PC's)
+  if (o.returns) l.submit_returns = o.returns;
   if (o.poll !== undefined || o.pollMatch !== undefined) {
     const was = l.poll;
     const p = typeof was === "object" && !Array.isArray(was) ? { ...was } : { command: was };
@@ -627,6 +653,9 @@ function dropRole(s: Study, name: string): Study {
 export function setPlanRole(s: Study, name: string, role: PlanRole): Study {
   const was = planRole(s, name);
   if (was === role || !name.trim()) return s;
+  // MC: the seed column is the app's (the seeds are Monte Carlo's, at the side): this column becomes it
+  if (role === "mc_seed") return setMonteCarlo(s, { on: true, column: name });
+  if (mcOf(s)?.column === name) s = setMonteCarlo(s, { on: false });     // the seed column made something else: Monte Carlo off
   const text = planColumns(s).find((c) => c.name === name)?.text ?? "";
   s = removeColumn(s, name);
   const base = baseOf(role);
@@ -767,4 +796,99 @@ export function atEdge(study: Study | null | undefined, values: Record<string, u
     const tol = (hi - lo) * 1e-9;
     return Math.abs(v - lo) <= tol || Math.abs(v - hi) <= tol;
   }).map(([k]) => k);
+}
+
+// ------------------------------------------------------------------ MC: Monte Carlo (the study's `monte_carlo` block)
+
+export const MC_DEFAULT_COUNT = 20;
+const MC_DEFAULT_COLUMN = "seed";
+/** The block resolved as svcore/montecarlo.from_block reads it (null: off). */
+export interface McSettings {
+  count: number; seeds: number[]; mode: "per_run" | "inside"; statistic: McStatistic; column: string;
+  adaptive: { top: number; up_to: number } | null;
+}
+
+/** The seeds as typed ("1:20", "3, 7, 11"): whole numbers, each once, in order; "" -> []; null: not whole numbers. */
+export function readSeeds(text: string): number[] | null {
+  const out: number[] = [];
+  for (const v of parseValues(text)) {
+    if (typeof v !== "number" || !Number.isInteger(v)) return null;
+    if (!out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+/** The first n seeds: the list, then on after its largest (montecarlo.extend). */
+function extendSeeds(seeds: number[], n: number): number[] {
+  const out = seeds.slice(0, n);
+  let next = (seeds.length ? Math.max(...seeds) : 0) + 1;
+  while (out.length < n) { if (!out.includes(next)) out.push(next); next++; }
+  return out;
+}
+
+export function mcOf(s: Study): McSettings | null {
+  const b = s.monte_carlo;
+  if (!b || typeof b !== "object" || b.enabled === false) return null;
+  const typed = typeof b.seeds === "string" ? readSeeds(b.seeds) ?? [] : Array.isArray(b.seeds) ? b.seeds.filter((x) => Number.isInteger(x)) : [];
+  const count = typeof b.count === "number" && Number.isFinite(b.count) ? Math.max(0, Math.trunc(b.count)) : typed.length || MC_DEFAULT_COUNT;
+  if (count < 1) return null;
+  const a = b.adaptive;
+  const ad = a === true || (a && typeof a === "object" && a.enabled !== false) ? (typeof a === "object" ? a : {}) : null;
+  return {
+    count, seeds: typed.length ? extendSeeds(typed, count) : Array.from({ length: count }, (_, i) => i + 1),
+    mode: b.mode === "inside" ? "inside" : "per_run", statistic: MC_STATISTICS.includes(b.statistic as McStatistic) ? b.statistic as McStatistic : "mean",
+    column: typeof b.column === "string" && b.column.trim() ? b.column.trim() : MC_DEFAULT_COLUMN,
+    adaptive: ad ? { top: Math.max(2, ad.top ?? 5), up_to: Math.max(ad.up_to ?? Math.max(100, count), count) } : null,
+  };
+}
+
+/** The seeds as text for the screen: "1:20" for a plain run of numbers, else the list (the first 12, then …). */
+export function seedsText(seeds: number[]): string {
+  if (seeds.length > 2 && seeds.every((v, i) => i === 0 || v === seeds[i - 1] + 1)) return `${seeds[0]}:${seeds[seeds.length - 1]}`;
+  return seeds.slice(0, 12).join(", ") + (seeds.length > 12 ? ", …" : "");
+}
+
+/** MC (C7): the study's Monte Carlo edited - on / off, the samples per set, the seeds as typed (empty: 1..count; not
+ *  whole numbers: not written - the field says so), who runs the samples, the statistic (the Goal step's), adaptive
+ *  (more samples for the leaders: on with top 5, up to 100). Turning it on gives the runs a seed column of the app's own
+ *  (`column`, default "seed"): a typed column of that name becomes it (its values the seeds when they are whole numbers).
+ *  Off: the block goes when it holds only what turning on wrote, else it is kept with `enabled: false`. */
+export function setMonteCarlo(s: Study, o: { on?: boolean; count?: number | null; seeds?: string; mode?: "per_run" | "inside";
+  statistic?: McStatistic; adaptive?: boolean | { top?: number; up_to?: number }; column?: string }): Study {
+  if (o.on === false) {
+    const b = { ...(s.monte_carlo ?? {}) };
+    delete b.enabled;
+    const plain = Object.entries(b).every(([k, v]) => (k === "count" && v === MC_DEFAULT_COUNT) || (k === "mode" && v === "per_run"));
+    if (plain) delete s.monte_carlo; else s.monte_carlo = { ...b, enabled: false };
+    return s;
+  }
+  if (!o.on && !mcOf(s)) return s;
+  const b = { ...(s.monte_carlo ?? {}) };
+  if (o.on) {
+    delete b.enabled;
+    if (b.count === undefined && b.seeds === undefined) b.count = MC_DEFAULT_COUNT;
+    if (!b.mode) b.mode = "per_run";
+  }
+  if (o.column !== undefined) { const c = o.column.trim(); if (c && c !== MC_DEFAULT_COLUMN) b.column = c; else delete b.column; }
+  if (o.count !== undefined && o.count !== null && o.count >= 1) b.count = Math.round(o.count);
+  if (o.seeds !== undefined) { const t = o.seeds.trim(); if (!t) delete b.seeds; else if (readSeeds(t)?.length) b.seeds = t; }
+  if (o.mode) { b.mode = o.mode; if (o.mode === "inside") delete b.adaptive; }      // more samples run more seeds: per run only
+  if (o.statistic) b.statistic = o.statistic;
+  if (o.adaptive !== undefined) {
+    if (o.adaptive === false) delete b.adaptive;
+    else {
+      const was = b.adaptive && typeof b.adaptive === "object" ? { ...b.adaptive } : {};
+      delete was.enabled;
+      b.adaptive = { top: 5, up_to: 100, ...was, ...(o.adaptive === true ? {} : o.adaptive) };
+    }
+  }
+  s.monte_carlo = b;
+  const col = mcOf(s)!.column;
+  // a column of the definition with the seed column's name is the seed column now (not a parameter or a scenario too)
+  const text = planColumns(s).find((c) => c.name === col)?.text;
+  if (text !== undefined) {
+    s = removeColumn(s, col);
+    if (b.seeds === undefined && readSeeds(text)?.length) s.monte_carlo = { ...s.monte_carlo, seeds: text };
+  }
+  return s;
 }

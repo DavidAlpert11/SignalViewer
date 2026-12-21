@@ -37,6 +37,7 @@
   --select-ring: 0 0 0 1px var(--ink-strong);
   --info: #6cb6ff; --info-soft: rgba(108, 182, 255, .12);
   --role-output: #c3a1ff;   /* a results table's output columns (Sweeps): not the cursor's amber, not a verdict */
+  --role-mc: #5cc8d6;       /* a Monte Carlo seed column (Sweeps) */
   --ok: #4cc38a; --ok-soft: rgba(76, 195, 138, .10);
   --warn: #e3b341; --warn-soft: rgba(227, 179, 65, .10);   /* a warning is not the cursor */
   --danger: #ef6b73; --danger-soft: rgba(239, 107, 115, .10);
@@ -76,6 +77,7 @@
   --select-ring: 0 0 0 1px var(--ink-strong);
   --info: #085fc7; --info-soft: rgba(9, 105, 218, .08);
   --role-output: #7339c9;
+  --role-mc: #0e7480;
   --ok: #1a7a43; --ok-soft: rgba(31, 138, 76, .08);
   --warn: #855d00; --warn-soft: rgba(191, 135, 0, .10);
   --danger: #b9343e; --danger-soft: rgba(198, 58, 68, .08);
@@ -943,6 +945,7 @@ table.vals.dualtbl th:first-child { width: 26%; }
 .fx-quick button:hover { border-color: var(--line-strong); }
 .fx-help, .fx-err { font-size: var(--fs-sm); margin: 2px 0 0; }
 .confirm-text { margin: 0 0 8px; line-height: 1.55; }
+.confirm-warn { margin: 0 0 8px; color: var(--warn); }
 .gridpick { z-index: 90; }
 .link-toggle { height: 28px; }
 .link-edits { position: relative; height: 28px; }

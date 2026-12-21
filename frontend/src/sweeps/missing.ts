@@ -50,3 +50,17 @@ export async function runMissing(study: Study, t: TFn, saveFirst: () => Promise<
     notify(t("swExported", { n: r.rows, path: r.path }));
   } catch (e) { notifyError(e); }
 }
+
+/** MC (C7): *More samples for the leaders* - one round of the next seeds for the leading sets only (the server picks
+ *  them: svcore/loop.more_samples_round), sent like the missing scenarios: the study saved first, its folder asked. */
+export async function moreSamples(t: TFn, saveFirst: () => Promise<boolean>): Promise<void> {
+  if (isUnsaved() || !useStudyPanel.getState().path) { if (!(await saveFirst())) return; }
+  let clean: boolean | null | undefined;
+  try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
+  if (clean === null) return;
+  try {
+    await loopAction("next", clean ?? undefined, { manual: { samples: true } });
+    const err = useStudyPanel.getState().error;
+    if (err) notify(err, "error"); else notify(t("mcMoreSent"));
+  } catch (e) { notifyError(e); }
+}

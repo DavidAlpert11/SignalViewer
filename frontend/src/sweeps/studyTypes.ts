@@ -3,7 +3,8 @@
    its calls build on these. Unknown keys of a study are kept: a study is edited as a whole object and
    saved back, so fields this version does not know survive. */
 
-export type Role = "shared" | "scenario" | "local" | "output" | "ignore";
+/** mc_seed (MC): the Monte Carlo seed column (svcore/montecarlo.py) */
+export type Role = "shared" | "scenario" | "local" | "output" | "ignore" | "mc_seed";
 export type Reason = "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic" | "missing";
 export type RunState = "pending" | "submitted" | "done" | "failed" | "partly done";
 import type { OptionNode } from "./options";
@@ -81,6 +82,14 @@ export interface Study extends Extra {
   start?: StartBlock | null;
   /** C5: what only the Sweeps area needs (each table as shown, the place last shown); the engine never reads it */
   workspace?: WorkspaceBlock | null;
+  /** MC: Monte Carlo - each set judged over random samples (svcore/montecarlo.py; absent: off) */
+  monte_carlo?: MonteCarloBlock | null;
+}
+/** MC: the study's `monte_carlo` block as the file holds it (every key optional; svcore/montecarlo.from_block reads it) */
+export interface MonteCarloBlock extends Extra {
+  enabled?: boolean; count?: number; seeds?: string | number[]; mode?: "per_run" | "inside";
+  statistic?: import("./model").McStatistic; chance?: number; column?: string;
+  adaptive?: { enabled?: boolean; top?: number; up_to?: number; step?: number } | boolean;
 }
 export interface StartBlock extends Extra { grid?: number | Record<string, number>; scenarios?: Record<string, Record<string, (number | string)[]>>; pick?: RoundPick;
   /** SC: table -> continuous scenario column (no list of values) -> [lo, hi]; each set runs next.scenarios.draws common draws */
@@ -163,7 +172,9 @@ export type CleanWhen = "ask" | "always" | "never";
 /** manual: a new envelope by hand ({envelope, pick}), or exactly these sets ({sets}: Next runs' suggestions run as they are) */
 export interface LoopMore { strategy?: Strategy; manual?: { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] }
   /** SC: run the missing scenarios - of every set that misses some (true), or of these sets */
-  | { missing: true | Record<string, number | string | null>[] } }
+  | { missing: true | Record<string, number | string | null>[] }
+  /** MC: more samples for the leading sets only (svcore/loop.more_samples_round) */
+  | { samples: true } }
 /** EV5: how the next round is chosen */
 export interface GeneticSettings { population?: number; mutation?: number; elite?: number; seed?: number }
 export type Strategy = "pool" | "near" | "genetic" | "external" | "manual";
@@ -218,7 +229,9 @@ export interface LoopProgress {
   strategy?: Strategy;
   runs: { done: number; running: number; failed: number };
   /** goal: what the round was judged by (a best under another goal is not compared with it) */
-  points: { round: number; runs: number; best: number | null; gap_pct: number | null; goal?: string | null }[];
+  points: { round: number; runs: number; best: number | null; gap_pct: number | null; goal?: string | null;
+    /** MC: a round of more samples for the leaders only; the leaders not told apart yet; the paired verdict */
+    samples?: boolean; mc_open?: boolean; mc_verdict?: "better" | "cannot_tell" | "too_few" | null }[];
   best: { values: Values; score: number } | null;
   tried: { values: Values; round: number; feasible: boolean; state?: RunState }[];
   axes: string[];

@@ -198,9 +198,10 @@ export function ContextMenu() {
 }
 
 /* ------------------------------------------------------------ confirm (uses the prompt dialog without a field) */
-export function confirmAsk(title: string, text: string, okLabel?: string, danger = false): Promise<boolean> {
+/** `warn`: a warning shown above the text (e.g. what the app noticed in a command before it runs). */
+export function confirmAsk(title: string, text: string, okLabel?: string, danger = false, warn?: string): Promise<boolean> {
   return new Promise((resolve) => useApp.setState({
-    promptDialog: { title, label: text, value: "", confirmOnly: true, okLabel, danger, resolve: (v: string | null) => resolve(v !== null) } as never,
+    promptDialog: { title, label: text, value: "", confirmOnly: true, okLabel, danger, warn, resolve: (v: string | null) => resolve(v !== null) } as never,
   }));
 }
 
@@ -247,7 +248,8 @@ export function PromptDialog() {
                 onChange={() => setV(can.filter((x) => (x === o.value ? !on : v.split("\n").includes(x))).join("\n"))} /><bdi>{o.label}</bdi>
                 {o.off && <span className="prompt-many-why">{o.off}</span>}</label>); })}</span></div>;
           })()
-            : (d as { confirmOnly?: boolean }).confirmOnly ? <p className="confirm-text">{d.label}</p> : <label className="afield"><span>{d.label}</span>
+            : (d as { confirmOnly?: boolean }).confirmOnly ? <>{(d as { warn?: string }).warn && <p className="sw-warn confirm-warn" role="alert">{(d as { warn?: string }).warn}</p>}
+              <p className="confirm-text">{d.label}</p></> : <label className="afield"><span>{d.label}</span>
             {d.options ? <select autoFocus className="prompt-choice" value={v} onChange={(e) => setV(e.target.value)}>
                 {d.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
               : d.multiline ? <textarea autoFocus rows={4} value={v} onChange={(e) => setV(e.target.value)} />

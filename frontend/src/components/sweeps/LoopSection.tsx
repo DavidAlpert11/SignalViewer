@@ -8,7 +8,7 @@ import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { isUnsaved, loopAction, startOver, useStudyPanel } from "../../sweeps/studyStore";
 import { choose } from "../Overlays";
-import { hasGoal, resultsRead } from "../../sweeps/setup";
+import { defaultWorkers, hasGoal, resultsRead, runWhere } from "../../sweeps/setup";
 import { notify, notifyError } from "../../sweeps/notify";
 import { askClean } from "../../sweeps/askClean";
 import NextChoice from "./NextChoice";
@@ -67,7 +67,7 @@ export default function LoopSection() {
       {!cmd.length ? <p className="hint">{t("lpNoCommand")}</p> : (
         <dl className="lp-what">
           <dt>{t("lpRuns")}</dt><dd><code dir="ltr">{cmd.join(" ")}</code>
-            <span className="hint"> · {study?.launcher?.local_workers ? t("lpLocal", { n: study.launcher.local_workers }) : study?.launcher?.run_as === "wrapper" ? t("lpWrapper") : t("lpFarm")}</span></dd>
+            <span className="hint"> · {study && runWhere(study) === "pc" ? t("lpLocal", { n: study.launcher?.local_workers || defaultWorkers(p?.launcher?.default_workers) }) : study?.launcher?.run_as === "wrapper" ? t("lpWrapper") : t("lpFarm")}</span></dd>
           <dt>{t("lpReads")}</dt><dd><code dir="ltr">{study ? resultsRead(study) : ""}</code></dd>
         </dl>
       )}

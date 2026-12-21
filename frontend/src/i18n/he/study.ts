@@ -522,4 +522,13 @@ export const he: typeof en = {
   nrEnded_runs_ended: "הסתיים: התוכנית של כל ריצה הסתיימה", nrEnded_results_in: "הסתיים: התוצאה של כל ריצה חזרה",
   nrEnded_time_limit: "הסתיים: הזמן המרבי שלו", nrEnded_queue_gone: "הסתיים: הריצות שלו יצאו מהתור של החווה", nrEnded_stopped: "הסתיים: לעצור עכשיו",
   nrSkipped: "דולגו {n} שורות ריקות או שורות של תאים ריקים:",
+  /* WP-F (MC C7 / D4): a round of more samples; runs at once by default; the farm keys taken away; the command's notes; the report's verdict */
+  nrBy_samples: "עוד דגימות למובילים",
+  suWorkersDefault: "{n} - מספר הליבות של המחשב פחות אחת",
+  suWorkersDefaultHint: "לא נקבע: כמה הרצות בבת אחת כמספר הליבות של המחשב פחות אחת ({n}). מספר שמוקלד כאן גובר עליו.",
+  suFarmKeysOff: "המחשב הזה: הגדרות החווה ({keys}) הוצאו מהמחקר - ביטול מחזיר אותן.",
+  cpSendWarnings: "כדאי לבדוק קודם: {list}",
+  srMcBetter: "מונטה קרלו ({n} דגימות מזווגות, ה-{stat} של הדגימות בכל תרחיש): הטוב ביותר עדיף על השני בביטחון של 95% (הפרש {lo} עד {hi}).",
+  srMcCannotTell: "מונטה קרלו ({n} דגימות מזווגות, ה-{stat}): אי אפשר להבדיל בין הטוב ביותר לשני - צריך עוד דגימות (הפרש {lo} עד {hi}).",
+  srMcTooFew: "מונטה קרלו: מעט מדי דגימות כדי להשוות את הטוב ביותר לשני ({n} משותפות) - הריצו עוד דגימות.",
 };

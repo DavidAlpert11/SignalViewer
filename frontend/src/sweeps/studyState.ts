@@ -377,7 +377,8 @@ export function wireQuestion(s: Study): WireQuestion {
     ...(q.robust && Object.keys(q.robust).length ? { robust: q.robust } : {}),
     ...(q.cells?.length ? { cells: q.cells } : {}), ...(q.rowFilter?.trim() ? { rowFilter: q.rowFilter.trim() } : {}),
     ...(q.objectives.length >= 2 && q.rankBy === "pareto" ? { rankBy: "pareto" as const } : {}),
-    ...(q.options ? { options: q.options } : {}) };
+    ...(q.options ? { options: q.options } : {}),
+    ...(q.monteCarlo && Object.values(roles).includes("mc_seed") ? { monteCarlo: q.monteCarlo } : {}) };
 }
 
 /** TR9: the working assumptions in force - those of the question that are still scenarios (role "hold", not taken

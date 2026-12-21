@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
+import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
 import { atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
@@ -33,7 +34,8 @@ describe("Set up (C6)", () => {
     expect(s.tables[0].roles).toEqual({ wind: "scenario", err: "output" });
     expect(s.tables[0].objective).toEqual({ expr: "err", sense: "min" });
     expect(s.launcher?.submit).toEqual(["python", "my sim.py", "{{params_file}}"]);
-    expect(s.launcher?.local_workers).toBe(2);
+    expect(s.launcher?.local_workers).toBeUndefined();                       // D4: the default (cores - 1)
+    expect(runWhere(s)).toBe("pc");
     expect(JSON.parse(autoTemplate(s).replace(/\{\{(\w+)\}\}/g, (_, n) => (n === "run_id" || n === "table" || n.startsWith("results_") ? n : "1")))).toEqual(
       { run_id: "run_id", table: "table", a: 1, b: 1, wind: 1, out: "results_file", out_dir: "results_dir" });
     expect(fileKind(s, 1)).toBe("svstudy");
@@ -288,7 +290,7 @@ describe("EV2: how each run is started", () => {
     expect(s.launcher?.status?.run_timeout_s).toBeUndefined();
     expect(s.launcher?.on_fail).toBeUndefined();
     expect(s.launcher?.workdir).toBeUndefined();
-    expect(s.launcher?.local_workers).toBe(2);                              // untouched
+    expect(s.launcher?.local_workers).toBeUndefined();                      // untouched
   });
 });
 
@@ -379,5 +381,116 @@ describe("RL: the best at the edge of the space", () => {
     expect(atEdge(s, { Kp: 5, Kd: 3, two: 2 })).toEqual(["Kp"]);
     expect(atEdge(s, { Kp: 3, Kd: 0 })).toEqual(["Kd"]);
     expect(atEdge(null, { Kp: 5 })).toEqual([]);
+  });
+});
+
+describe("D4: where the runs go, as the server reads it", () => {
+  it("a study run per run without local_workers and without a farm key is this PC's (launcher.default_workers)", () => {
+    const s = fromNothing();
+    s.launcher = { submit: ["sim.exe", "{{azimuth}}"], submit_mode: "run" };
+    expect(runWhere(s)).toBe("pc");
+    expect(runWhere({ ...s, launcher: { ...s.launcher, submit_mode: "round" } })).toBe("farm");
+    expect(runWhere({ ...s, launcher: { ...s.launcher, poll: "squeue" } })).toBe("farm");
+    expect(runWhere({ ...s, launcher: { ...s.launcher, poll: [] } })).toBe("pc");           // an empty key is none
+    expect(runWhere({ ...s, launcher: { ...s.launcher, local_workers: 3, submit_mode: "round" } })).toBe("pc");
+  });
+
+  it("farm is said in the file (submit_returns done); pc takes it away and writes no local_workers", () => {
+    let s = setRun(fromNothing(), { where: "farm", command: "qsub run.sh {{params_file}}" });
+    expect(s.launcher).toMatchObject({ submit_returns: "done", submit_mode: "run", local_workers: null });
+    expect(runWhere(s)).toBe("farm");
+    s = setRun(s, { where: "pc" });
+    expect(s.launcher?.submit_returns).toBeUndefined();
+    expect("local_workers" in (s.launcher ?? {})).toBe(false);
+    expect(runWhere(s)).toBe("pc");
+    s = setRun(s, { where: "pc", workers: 6 });
+    expect(s.launcher?.local_workers).toBe(6);
+    s = setRun(s, { where: "pc", command: "other.exe {{params_file}}" });
+    expect(s.launcher?.local_workers).toBe(6);                               // a number typed stays
+    const w = setRun(setRun(structuredClone(s), { where: "farm" }), { where: "wrapper" });
+    expect(w.launcher?.submit_returns).toBeUndefined();                     // a wrapper: the farm's "done" taken away
+    expect(runWhere(w)).toBe("wrapper");
+    s = setRun(s, { where: "pc", workers: null });
+    expect("local_workers" in (s.launcher ?? {})).toBe(false);              // emptied: the default again
+  });
+
+  it("a farm with a queue check keeps it; choosing this PC takes the farm keys away (Run settings says so)", () => {
+    let s = setRun(fromNothing(), { where: "farm", command: "sbatch run.sh {{params_file}}" });
+    s = setFarmOptions(s, { returns: "queued", poll: "squeue -h", cancel: "scancel {{run_id}}" });
+    expect(farmKeys(s)).toEqual(["submit_returns", "poll", "cancel"]);
+    s = setRun(s, { where: "farm" });
+    expect(s.launcher?.submit_returns).toBe("queued");                      // never overwritten by "done"
+    s = setRun(s, { where: "pc" });
+    expect(farmKeys(s)).toEqual([]);
+    expect(runWhere(s)).toBe("pc");
+  });
+
+  it("the default shown: the server's when known, else this PC's cores less one", () => {
+    expect(defaultWorkers(5)).toBe(5);
+    expect(defaultWorkers(null)).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("MC (C7): the study's Monte Carlo block", () => {
+  it("reads the seeds as typed: whole numbers, ranges, each once", () => {
+    expect(readSeeds("1:5")).toEqual([1, 2, 3, 4, 5]);
+    expect(readSeeds("3, 7, 7, 11")).toEqual([3, 7, 11]);
+    expect(readSeeds("")).toEqual([]);
+    expect(readSeeds("1.5, 2")).toBeNull();
+    expect(readSeeds("a")).toBeNull();
+    expect(seedsText([1, 2, 3, 4])).toBe("1:4");
+    expect(seedsText([3, 7, 11])).toBe("3, 7, 11");
+  });
+
+  it("on with the defaults, the settings edited, off: the block goes when it held only the defaults", () => {
+    let s = setMonteCarlo(fromNothing(), { on: true });
+    expect(s.monte_carlo).toEqual({ count: 20, mode: "per_run" });
+    expect(mcOf(s)).toMatchObject({ count: 20, mode: "per_run", statistic: "mean", column: "seed", adaptive: null });
+    expect(mcOf(s)!.seeds).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(setMonteCarlo(structuredClone(s), { on: false }).monte_carlo).toBeUndefined();
+    s = setMonteCarlo(s, { count: 4, seeds: "10, 20", statistic: "p90", adaptive: true });
+    expect(s.monte_carlo).toEqual({ count: 4, mode: "per_run", seeds: "10, 20", statistic: "p90", adaptive: { top: 5, up_to: 100 } });
+    expect(mcOf(s)!.seeds).toEqual([10, 20, 21, 22]);                      // a shorter list goes on after its last seed
+    s = setMonteCarlo(s, { seeds: "1.5" });
+    expect(s.monte_carlo?.seeds).toBe("10, 20");                            // not whole numbers: not written
+    s = setMonteCarlo(s, { seeds: "" });
+    expect(s.monte_carlo?.seeds).toBeUndefined();
+    s = setMonteCarlo(s, { adaptive: { top: 3 } });
+    expect(s.monte_carlo?.adaptive).toEqual({ top: 3, up_to: 100 });
+    s = setMonteCarlo(s, { mode: "inside" });
+    expect(s.monte_carlo?.adaptive).toBeUndefined();                        // more samples are per run only
+    s = setMonteCarlo(s, { on: false });
+    expect(s.monte_carlo).toMatchObject({ enabled: false, count: 4, statistic: "p90" });
+    expect(mcOf(s)).toBeNull();
+    s = setMonteCarlo(s, { on: true });
+    expect(mcOf(s)).toMatchObject({ count: 4, mode: "inside" });           // back as it was
+  });
+
+  it("the block written fits its schema (docs/dev/study.schema.json)", () => {
+    const s = setMonteCarlo(fromNothing(), { on: true, count: 12, seeds: "1:12", statistic: "worst", adaptive: { top: 3, up_to: 40 }, column: "rng" });
+    const mcSchema = (SCHEMA as any).properties.monte_carlo;     // eslint-disable-line @typescript-eslint/no-explicit-any -- the contract read as data
+    for (const [k, v] of Object.entries(s.monte_carlo!)) {
+      const p = mcSchema.properties[k];
+      expect(p, k).toBeDefined();
+      if (p.enum) expect(p.enum).toContain(v);
+      if (k === "adaptive") for (const ak of Object.keys(v as object)) expect(p.properties[ak], ak).toBeDefined();
+    }
+    const farm = setRun(fromNothing(), { where: "farm" });
+    expect((SCHEMA as any).properties.launcher.properties.submit_returns.enum).toContain(farm.launcher?.submit_returns);   // eslint-disable-line @typescript-eslint/no-explicit-any
+  });
+
+  it("the seed column is the app's: a typed column of its name, or one given the role, becomes it", () => {
+    let s = setPlanRole(fromNothing(), "seed", "param");
+    s = setEnvelope(s, "seed", "1:8");
+    s = setMonteCarlo(s, { on: true });
+    expect(planColumns(s).map((c) => c.name)).not.toContain("seed");
+    expect(s.monte_carlo?.seeds).toBe("1:8");
+    s = setPlanRole(s, "iteration", "param");
+    s = setPlanRole(s, "iteration", "mc_seed");
+    expect(mcOf(s)?.column).toBe("iteration");
+    expect(planColumns(s).map((c) => c.name)).not.toContain("iteration");
+    s = setPlanRole(s, "iteration", "output");                             // made something else: Monte Carlo off
+    expect(mcOf(s)).toBeNull();
+    expect(planColumns(s).find((c) => c.name === "iteration")?.role).toBe("output");
   });
 });
