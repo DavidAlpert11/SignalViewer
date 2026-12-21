@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
+import { defaultWorkers, farmKeys, setFarmOptions } from "./setup";
 import { atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
@@ -33,7 +34,8 @@ describe("Set up (C6)", () => {
     expect(s.tables[0].roles).toEqual({ wind: "scenario", err: "output" });
     expect(s.tables[0].objective).toEqual({ expr: "err", sense: "min" });
     expect(s.launcher?.submit).toEqual(["python", "my sim.py", "{{params_file}}"]);
-    expect(s.launcher?.local_workers).toBe(2);
+    expect(s.launcher?.local_workers).toBeUndefined();                       // D4: the default (cores - 1)
+    expect(runWhere(s)).toBe("pc");
     expect(JSON.parse(autoTemplate(s).replace(/\{\{(\w+)\}\}/g, (_, n) => (n === "run_id" || n === "table" || n.startsWith("results_") ? n : "1")))).toEqual(
       { run_id: "run_id", table: "table", a: 1, b: 1, wind: 1, out: "results_file", out_dir: "results_dir" });
     expect(fileKind(s, 1)).toBe("svstudy");
@@ -288,7 +290,7 @@ describe("EV2: how each run is started", () => {
     expect(s.launcher?.status?.run_timeout_s).toBeUndefined();
     expect(s.launcher?.on_fail).toBeUndefined();
     expect(s.launcher?.workdir).toBeUndefined();
-    expect(s.launcher?.local_workers).toBe(2);                              // untouched
+    expect(s.launcher?.local_workers).toBeUndefined();                      // untouched
   });
 });
 
@@ -381,3 +383,48 @@ describe("RL: the best at the edge of the space", () => {
     expect(atEdge(null, { Kp: 5 })).toEqual([]);
   });
 });
+
+describe("D4: where the runs go, as the server reads it", () => {
+  it("a study run per run without local_workers and without a farm key is this PC's (launcher.default_workers)", () => {
+    const s = fromNothing();
+    s.launcher = { submit: ["sim.exe", "{{azimuth}}"], submit_mode: "run" };
+    expect(runWhere(s)).toBe("pc");
+    expect(runWhere({ ...s, launcher: { ...s.launcher, submit_mode: "round" } })).toBe("farm");
+    expect(runWhere({ ...s, launcher: { ...s.launcher, poll: "squeue" } })).toBe("farm");
+    expect(runWhere({ ...s, launcher: { ...s.launcher, poll: [] } })).toBe("pc");           // an empty key is none
+    expect(runWhere({ ...s, launcher: { ...s.launcher, local_workers: 3, submit_mode: "round" } })).toBe("pc");
+  });
+
+  it("farm is said in the file (submit_returns done); pc takes it away and writes no local_workers", () => {
+    let s = setRun(fromNothing(), { where: "farm", command: "qsub run.sh {{params_file}}" });
+    expect(s.launcher).toMatchObject({ submit_returns: "done", submit_mode: "run", local_workers: null });
+    expect(runWhere(s)).toBe("farm");
+    s = setRun(s, { where: "pc" });
+    expect(s.launcher?.submit_returns).toBeUndefined();
+    expect("local_workers" in (s.launcher ?? {})).toBe(false);
+    expect(runWhere(s)).toBe("pc");
+    s = setRun(s, { where: "pc", workers: 6 });
+    expect(s.launcher?.local_workers).toBe(6);
+    s = setRun(s, { where: "pc", command: "other.exe {{params_file}}" });
+    expect(s.launcher?.local_workers).toBe(6);                               // a number typed stays
+    s = setRun(s, { where: "pc", workers: null });
+    expect("local_workers" in (s.launcher ?? {})).toBe(false);              // emptied: the default again
+  });
+
+  it("a farm with a queue check keeps it; choosing this PC takes the farm keys away (Run settings says so)", () => {
+    let s = setRun(fromNothing(), { where: "farm", command: "sbatch run.sh {{params_file}}" });
+    s = setFarmOptions(s, { returns: "queued", poll: "squeue -h", cancel: "scancel {{run_id}}" });
+    expect(farmKeys(s)).toEqual(["submit_returns", "poll", "cancel"]);
+    s = setRun(s, { where: "farm" });
+    expect(s.launcher?.submit_returns).toBe("queued");                      // never overwritten by "done"
+    s = setRun(s, { where: "pc" });
+    expect(farmKeys(s)).toEqual([]);
+    expect(runWhere(s)).toBe("pc");
+  });
+
+  it("the default shown: the server's when known, else this PC's cores less one", () => {
+    expect(defaultWorkers(5)).toBe(5);
+    expect(defaultWorkers(null)).toBeGreaterThanOrEqual(1);
+  });
+});
+

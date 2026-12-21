@@ -144,7 +144,9 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
     try {
       const cmd = await launcherCommand();
       if (!confirmedThisSession) {
-        if (!(await confirmAsk(t("cpSendTitle"), t("cpSendText", { cwd: cmd.cwd, n: cmd.submitted, cmd: cmd.command_text ?? cmd.command.join(" ") }), t("cpSendOk")))) return;
+        // A1: what the app noticed in the command (a column named like a built-in placeholder), above the command
+        const warn = cmd.warnings?.length ? t("cpSendWarnings", { list: cmd.warnings.join(" ") }) : undefined;
+        if (!(await confirmAsk(t("cpSendTitle"), t("cpSendText", { cwd: cmd.cwd, n: cmd.submitted, cmd: cmd.command_text ?? cmd.command.join(" ") }), t("cpSendOk"), false, warn))) return;
         confirmedThisSession = true;
       }
       const clean = await askClean(t, false);

@@ -25,7 +25,8 @@ export function newSetupStudy(name = ""): Study {
     version: 1, name, tables: [{ id: "T1", name: "", paths: ["next/round_*/collected_T1.csv"], roles: {}, constraints: [], objective: { expr: "", sense: "min" }, aggregate: "worst" }],
     shared: [], combine: { mode: "auto" }, search: { params: {}, constraints: [] }, next: { batch: 20 },
     start: { grid: {}, scenarios: { T1: {} } },
-    launcher: { params_name: PARAMS_NAME, submit: [], submit_mode: "run", local_workers: 2, results: { ...NEW_RESULTS } },
+    // D4: no local_workers - a study run per run here gets this PC's cores less one (launcher.default_workers)
+    launcher: { params_name: PARAMS_NAME, submit: [], submit_mode: "run", results: { ...NEW_RESULTS } },
   };
 }
 
@@ -256,13 +257,29 @@ export function splitCommand(text: string): string[] {
 export const joinCommand = (args: string[]): string => args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
 
 /** pc: a pool here runs the command per run; wrapper: the command is a sweep wrapper here that runs the round's
- *  runs itself (`run_as`); farm: the farm's launcher gets the round. */
+ *  runs itself (`run_as`); farm: the farm's launcher gets the round. D4: as the server reads it
+ *  (svcore/launcher.default_workers) - a study run per run (`submit_mode: "run"`), not a wrapper and without a farm key
+ *  (`submit_returns` / `poll` / `cancel`), runs here in a pool even without `local_workers` (cores - 1). */
 export type RunWhere = "pc" | "wrapper" | "farm";
-export const runWhere = (s: Study): RunWhere => (s.launcher?.local_workers ? "pc" : s.launcher?.run_as === "wrapper" ? "wrapper" : "farm");
+const FARM_KEYS = ["submit_returns", "poll", "cancel"] as const;
+/** The farm keys the study sets (as the server reads them: a key with a value - an empty list or text is none). */
+export const farmKeys = (s: Study): (typeof FARM_KEYS)[number][] => FARM_KEYS.filter((k) => {
+  const v = s.launcher?.[k];
+  return Array.isArray(v) ? v.length > 0 : v !== null && typeof v === "object" ? Object.keys(v).length > 0 : !!v;
+});
+export const runWhere = (s: Study): RunWhere => (s.launcher?.local_workers ? "pc" : s.launcher?.run_as === "wrapper" ? "wrapper"
+  : farmKeys(s).length ? "farm" : s.launcher?.submit_mode === "run" ? "pc" : "farm");
+/** D4: runs at once on this PC when the study does not say - the server's (loop progress `default_workers`) when known,
+ *  else this PC's cores less one, at least 1 (svcore/launcher.cores_default). */
+export const defaultWorkers = (server?: number | null): number => server ?? Math.max(1, (globalThis.navigator?.hardwareConcurrency || 2) - 1);
 /** The wrapper's command when the user has none yet: the sweep wrapper beside the study, run by this program. */
 const WRAPPER_COMMAND = "{{study_cli}} wrap {{study_dir}}/sweep_wrapper.py --list {{params_files}} --workers 2";
 
-export function setRun(s: Study, p: { where?: RunWhere; command?: string; workers?: number }): Study {
+/** How a run is started. D4: "pc" writes no `local_workers` unless `workers` is given (null takes it away: the default),
+ *  and takes the farm keys away (`submit_returns`, `poll`, `cancel` - Run settings says so; Undo brings them back);
+ *  "farm" is said in the file: `submit_returns: "done"` (the farm's default) when it names no farm key, else a study
+ *  run per run would read as this PC's. */
+export function setRun(s: Study, p: { where?: RunWhere; command?: string; workers?: number | null }): Study {
   const l = { params_name: PARAMS_NAME, results: { ...NEW_RESULTS }, ...(s.launcher ?? {}) };
   const was = runWhere(s);
   if (p.command !== undefined) l.submit = splitCommand(p.command);
@@ -276,12 +293,18 @@ export function setRun(s: Study, p: { where?: RunWhere; command?: string; worker
   l.commands = kept;
   if (where === "pc") {
     if (p.command === undefined && !restored && l.run_as === "wrapper") l.submit = [];   // the wrapper's command runs a round, not one run
-    l.local_workers = p.workers ?? l.local_workers ?? 2; l.submit_mode = "run"; delete l.run_as;
+    if (p.workers !== undefined) { if (p.workers) l.local_workers = Math.max(1, Math.round(p.workers)); else delete l.local_workers; }
+    else if (!l.local_workers) delete l.local_workers;          // null (a farm's or a wrapper's): the default
+    l.submit_mode = "run"; delete l.run_as;
+    for (const k of FARM_KEYS) delete l[k];
   }
   else if (where === "wrapper") {
     if (!l.submit?.some((a) => a.includes("{{params_files}}"))) l.submit = splitCommand(WRAPPER_COMMAND);
     l.local_workers = null; l.submit_mode = "round"; l.run_as = "wrapper";
-  } else { l.local_workers = null; delete l.run_as; l.submit_mode = l.submit?.some((a) => a.includes("{{params_files}}")) ? "round" : "run"; }
+  } else {
+    l.local_workers = null; delete l.run_as; l.submit_mode = l.submit?.some((a) => a.includes("{{params_files}}")) ? "round" : "run";
+    if (!farmKeys({ ...s, launcher: l }).length) l.submit_returns = "done";
+  }
   s.launcher = l;
   return withTemplate(s);
 }
@@ -318,7 +341,8 @@ export function setFarmOptions(s: Study, o: { roundTimeout?: number | null; retu
     if (o.failedGlob !== undefined) { if (o.failedGlob.trim()) st.failed_glob = o.failedGlob.trim(); else delete st.failed_glob; }
     l.status = st;
   }
-  if (o.returns) { if (o.returns === "queued") l.submit_returns = "queued"; else delete l.submit_returns; }
+  // D4: "done" is written too - a farm says so in the file (without a farm key a study run per run is this PC's)
+  if (o.returns) l.submit_returns = o.returns;
   if (o.poll !== undefined || o.pollMatch !== undefined) {
     const was = l.poll;
     const p = typeof was === "object" && !Array.isArray(was) ? { ...was } : { command: was };
@@ -768,3 +792,4 @@ export function atEdge(study: Study | null | undefined, values: Record<string, u
     return Math.abs(v - lo) <= tol || Math.abs(v - hi) <= tol;
   }).map(([k]) => k);
 }
+

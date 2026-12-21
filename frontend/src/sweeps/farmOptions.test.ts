@@ -18,7 +18,7 @@ describe("C2-C5: how a farm's round ends", () => {
     s = setFarmOptions(s, { roundTimeout: null, returns: "done", failedGlob: "", poll: "", cancel: "" });
     expect(s.launcher?.status?.timeout_s).toBeUndefined();
     expect(s.launcher?.status?.failed_glob).toBeUndefined();
-    expect(s.launcher?.submit_returns).toBeUndefined();
+    expect(s.launcher?.submit_returns).toBe("done");                    // D4: a farm says so in the file
     expect(s.launcher?.poll).toBeUndefined();
     expect(s.launcher?.cancel).toBeUndefined();
   });

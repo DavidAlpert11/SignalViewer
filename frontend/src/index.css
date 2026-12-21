@@ -945,6 +945,7 @@ table.vals.dualtbl th:first-child { width: 26%; }
 .fx-quick button:hover { border-color: var(--line-strong); }
 .fx-help, .fx-err { font-size: var(--fs-sm); margin: 2px 0 0; }
 .confirm-text { margin: 0 0 8px; line-height: 1.55; }
+.confirm-warn { margin: 0 0 8px; color: var(--warn); }
 .gridpick { z-index: 90; }
 .link-toggle { height: 28px; }
 .link-edits { position: relative; height: 28px; }

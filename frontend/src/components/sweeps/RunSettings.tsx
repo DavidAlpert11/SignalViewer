@@ -7,7 +7,7 @@ import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
-import { commandText, joinCommand, resultsRead, runWhere, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { commandText, defaultWorkers, farmKeys, joinCommand, resultsRead, runWhere, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
 /** A text field written when it is left; it shows the stored value again after an undo (key = the value). */
 export function Field({ value, onDone, label, ph, className, num }: { value: string; onDone: (v: string) => void; label: string; ph?: string; className?: string; num?: boolean }) {
@@ -22,9 +22,11 @@ const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v)
 function RunOptions() {
   const t = useT();
   const l = useStudyPanel((x) => x.study?.launcher) ?? {};
-  const workers = l.local_workers ?? 2;
+  // D4: not set - the server's default (this PC's cores less one, launcher.default_workers); a number typed overrides it
+  const def = defaultWorkers(useStudyPanel((x) => x.loopProgress?.launcher?.default_workers));
+  const workers = l.local_workers ?? def;
   // In parallel is at least two (a 2-core PC gave 1: the button set one at a time and nothing changed)
-  const cores = Math.max(2, (navigator.hardwareConcurrency || 2) - 1);
+  const cores = Math.max(2, def);
   const of = l.on_fail ?? {}, wd = l.workdir ?? {};
   return (
     <div className="su-run-options">
@@ -32,11 +34,12 @@ function RunOptions() {
         <button data-par="one" className={workers === 1 ? "on" : ""} aria-pressed={workers === 1}
           title={t("suOneAtATimeTip")} onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: 1 }))}>{t("suOneAtATime")}</button>
         <button data-par="many" className={workers > 1 ? "on" : ""} aria-pressed={workers > 1}
-          title={t("suParallelTip")} onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: workers > 1 ? workers : cores }))}>{t("suParallel")}</button>
+          title={t("suParallelTip")} onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: workers > 1 ? l.local_workers ?? null : cores }))}>{t("suParallel")}</button>
       </div>
-      {workers > 1 && <label className="su-row">{t("suWorkers")}
-        <Field num value={String(workers)} label={t("suWorkers")} className="su-workers"
-          onDone={(v) => editStudy((x) => setRun(x, { where: "pc", workers: Math.max(1, Math.round(n(v) ?? cores)) }))} /></label>}
+      {workers > 1 && <label className="su-row" title={t("suWorkersDefaultHint", { n: def })}>{t("suWorkers")}
+        <Field num value={l.local_workers ? String(l.local_workers) : ""} label={t("suWorkers")} className="su-workers" ph={t("suWorkersDefault", { n: def })}
+          onDone={(v) => editStudy((x) => setRun(x, { where: "pc", workers: n(v) === null ? null : Math.max(1, Math.round(n(v)!)) }))} /></label>}
+      {workers > 1 && !l.local_workers && <p className="card-meta su-workers-default" data-n={def}>{t("suWorkersDefaultHint", { n: def })}</p>}
       <label className="su-row" title={t("suTimeLimitTip")}>{t("suTimeLimit")}
         <Field num value={l.status?.run_timeout_s ? String(l.status.run_timeout_s) : ""} label={t("suTimeLimit")} className="su-timeout" ph={t("suNone")}
           onDone={(v) => editStudy((x) => setRunOptions(x, { timeout: n(v) }))} /></label>
@@ -169,7 +172,12 @@ export function RunHow() {
   return (
     <div className="su-body su-how">
       <div className="seg su-where">{(["pc", "wrapper", "farm"] as const).map((w) => <button key={w} data-where={w} className={where === w ? "on" : ""} aria-pressed={where === w}
-        onClick={() => edit((x) => setRun(x, { where: w }))}>{t(w === "pc" ? "suThisPc" : w === "wrapper" ? "suWrapper" : "suFarm")}</button>)}</div>
+        onClick={() => {
+          // D4: this PC takes the farm's keys away (else the server reads the study as a farm's) - said, and undoable
+          const gone = w === "pc" ? farmKeys(study).filter((k) => k !== "submit_returns" || study.launcher?.submit_returns !== "done") : [];
+          edit((x) => setRun(x, { where: w }));
+          if (gone.length) notify(t("suFarmKeysOff", { keys: gone.join(", ") }), "info", 9000);
+        }}>{t(w === "pc" ? "suThisPc" : w === "wrapper" ? "suWrapper" : "suFarm")}</button>)}</div>
       <label className="su-wide">{t(where === "pc" ? "suCommand" : where === "wrapper" ? "suCommandWrapper" : "suCommandFarm")}
         <Field num value={joinCommand(study.launcher?.submit ?? [])} label={t("suCommand")} className="su-command"
           ph={where === "pc" ? "python sim.py {{params_file}}" : "python sweep_wrapper.py --list {{params_files}}"}
@@ -178,7 +186,7 @@ export function RunHow() {
       {where !== "pc" && <RoundEnds farm={where === "farm"} />}
       <ResultsWhere />
       <p className="card-meta">{t(where === "pc" ? "suRunHint" : where === "wrapper" ? "suWrapperHint" : "suFarmHint")}
-        {where !== "farm" && <> <TryIt id={where === "wrapper" ? "wrapper" : (study.launcher?.local_workers ?? 1) > 1 ? "parallel" : "one_at_a_time"} /></>}</p>
+        {where !== "farm" && <> <TryIt id={where === "wrapper" ? "wrapper" : (study.launcher?.local_workers ?? defaultWorkers()) > 1 ? "parallel" : "one_at_a_time"} /></>}</p>
       {where === "wrapper" && <div className="card-next"><button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button></div>}
     </div>
   );
