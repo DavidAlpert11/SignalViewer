@@ -146,7 +146,9 @@ def test_found_by_values_when_the_launcher_names_results_its_own_way(tmp_path):
     old = tmp_path / "results" / "A" / "whatever_name.csv"
     pd.DataFrame([{**row, "settling_time": 9.0}]).to_csv(old, index=False)
     os.utime(old, (1e9, 1e9))
-    pd.DataFrame([row]).to_csv(tmp_path / "results" / "A" / "other_name.csv", index=False)   # the run twice: a duplicate
+    new = tmp_path / "results" / "A" / "other_name.csv"
+    pd.DataFrame([row]).to_csv(new, index=False)                    # the run twice: a duplicate
+    os.utime(new, (time.time() - 10, time.time() - 10))             # fully written (B1: settled) - newer all the same
     st = L.status(s)
     assert next(x for x in st["runs"] if x["run_id"] == p.run_id)["state"] == "done"
     assert st["duplicates"] == 1

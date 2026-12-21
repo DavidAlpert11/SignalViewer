@@ -781,9 +781,10 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                 if now_rec.get(kept):          # Stop now / the round's end while it ran: kept (its record is written again)
                     record[kept] = now_rec[kept]
             _write_record(rdir, record)
-        if farm_settings(s)["returns"] != "queued":
+        if farm_settings(s)["returns"] != "queued" and (mode == "run" or wrapper):
             # B1: the commands' return ended the runs - the round has ended: its merge (EV4: the user's program) runs
-            # now, once; a farm that only queued them ends on its results (status)
+            # now, once; a farm that only queued them, or a launcher's one command per table that hands them on, ends
+            # on its results (status)
             end_round(s, r.round, "stopped" if record.get("stopped_at") or _STOPS[os.path.abspath(rdir)].is_set() else "runs_ended")
         if on_done:
             on_done()
@@ -1093,6 +1094,25 @@ def _name_owner(s: studies.Study, r: studies.Round, props: List[studies.Proposal
     return out
 
 
+_DIGITS = re.compile(r"\d+")
+
+
+def _index_owner(props: List[studies.Proposal], files: Sequence[str], d: str) -> Dict[str, str]:
+    """B1: the run each file belongs to by the run's number ({{run_index}}: a program's `-per` names its file
+    `statistics_<per>.csv`) - a whole number in the file's path under the results folder (7 is not 17 or 70; 007 is
+    7). A file with numbers of two runs of the round says nothing. Only to tell that a run's result is there (a merge
+    program makes the table); rows are never given to a run by it."""
+    by_index = {i: p.run_id for p in props if (i := studies.run_index(p)) is not None}
+    if not by_index:
+        return {}
+    out: Dict[str, str] = {}
+    for f in files:
+        hit = {by_index[n] for n in map(int, _DIGITS.findall(os.path.relpath(f, d))) if n in by_index}
+        if len(hit) == 1:
+            out[f] = hit.pop()
+    return out
+
+
 def _fkey(f: str) -> str:
     return os.path.normcase(os.path.abspath(f))
 
@@ -1371,7 +1391,7 @@ def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], colu
             "unmatched": st.get("unmatched", 0), "duplicates": st["duplicates"],
             "outputs_missing": [c for c in expected if c not in columns] if st["counts"]["done"] else [],
             "merge": merge_settings(s)["by"], "finished": st["finished"], "at": time.time(),
-            "ended": {"reason": ended["reason"], "at": ended["at"]} if ended else None,
+            "ended": {k2: ended[k2] for k2 in ("reason", "at", "detail") if k2 in ended} if ended else None,
             "partial": bool(rec) and not ended, "no_result": none[:NO_RESULT_SHOWN], "no_result_count": len(none),
             "skipped": skipped or {"rows": 0, "where": []},
             **({"merge_error": str(rec["merge_error"])} if rec.get("merge_error") else {})}
@@ -1524,7 +1544,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     now = time.time()
     # every command returned and that ended its runs (or nothing of the app's runs: no record; or the round has ended):
     # what is there is whole
-    every_ended = (bool(fin) and not queued) or not rec or ended is not None
+    # (one command per table that is not a wrapper - a launcher that hands the runs on - ends no run by its return)
+    procs_ended = bool(fin) and not queued and (rec.get("mode") == "run" or wrapper)
+    every_ended = procs_ended or not rec or ended is not None
 
     def marker(rid: str, table: str) -> bool:
         return bool(comp["done_glob"]) and bool(glob.glob(os.path.join(s.folder, ph.render(
@@ -1549,10 +1571,19 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     # B1: the user's merge program (or the wrapper's file) has not made the round's table yet - a run's result is seen
     # in the results folder by its name (that tells when the round has ended; its rows come from the merged table)
     raw: set = set()
+    raw_how = ""                                 # how the results were seen: by their names, or by their count
     if in_dir and mby != "app" and not ended:
         for d, props in _by_results_dir(s, r).items():
-            files = _pattern_files(d, results_settings(s)["pattern"])
-            raw |= {rid for f, rid in _name_owner(s, r, props, files).items() if ready(f, rid)}
+            files = [f for f in _pattern_files(d, results_settings(s)["pattern"]) if not f.endswith(".tmp")]
+            owner = _name_owner(s, r, props, files)
+            owner.update({f: rid for f, rid in _index_owner(props, files, d).items() if f not in owner})
+            mine = {rid for f, rid in owner.items() if ready(f, rid)}
+            if len(mine) < len(props) and sum(1 for f in files if ready(f, owner.get(f))) >= len(props):
+                # the names say nothing (or not enough): as many whole result files as runs - the folder's runs are in
+                mine = {p.run_id for p in props}
+                raw_how = "count"
+            raw |= mine
+        raw_how = raw_how or "names"
     # results by table: one listing per table, not one glob per run (thousands of runs in a folder)
     hits_of: Dict[str, List[str]] = {}
     for tid in ({p.table for p in r.proposals} if not in_dir else ()):
@@ -1590,7 +1621,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             over = bool(fin) and not queued and (
                 (rec.get("mode") == "run" and p.run_id in codes and time.time() - fin > 2)
                 or (rec.get("mode") == "round" and wrapper))
-            over = over or closed or p.run_id in gone
+            over = over or closed or p.run_id in gone or ended is not None      # ended: nothing more is waited for
             if late and not over:
                 by_time.add(p.run_id)
             state, res = ("missing" if late or over else "submitted"), None
@@ -1637,8 +1668,8 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         # B1: the round has just ended - its merge, once (end_round is idempotent); then read again from what it made
         why = ("stopped" if stopped else "time_limit" if by_time else
                "queue_gone" if any(x["run_id"] in gone for x in runs if x["state"] == "missing") else
-               "results_in" if queued else "runs_ended")
-        rec = end_round(s, r.round, why)
+               "runs_ended" if procs_ended else "results_in")
+        rec = end_round(s, r.round, why, raw_how if why == "results_in" and raw_how else ("rows" if why == "results_in" else ""))
         if mby != "app":                         # the user's program (or the wrapper's file) made the table: read it
             return status(s, k, collect, save, snapshot)
         ended = rec.get("ended")
@@ -1694,11 +1725,13 @@ def _by_results_dir(s: studies.Study, r: studies.Round) -> Dict[str, List[studie
     return out
 
 
-def end_round(s: studies.Study, k: Optional[int], reason: str) -> Dict[str, Any]:
+def end_round(s: studies.Study, k: Optional[int], reason: str, detail: str = "") -> Dict[str, Any]:
     """B1: the round has ended (`reason`, one of END_REASONS) - the user's merge program (by command) runs now, ONCE:
     a second call, from the pool's end and from a status look at the same moment, does nothing. The record says why
     and when (`ended`); the next status with collect writes the round's table and its report. A merge that fails is
-    said in the record (C7: `merge_error`) - the round has ended all the same. Returns the record."""
+    said in the record (C7: `merge_error`) - the round has ended all the same. detail (results_in): how the results were
+    seen - `rows` (matched to their runs), `names` (a run's id or number in its file's name), `count` (as many whole
+    result files as runs). Returns the record."""
     r = get_round(s, k)
     rdir = round_dir(s, r)
     with _END_LOCKS.setdefault(os.path.abspath(rdir), threading.Lock()):
@@ -1715,7 +1748,8 @@ def end_round(s: studies.Study, k: Optional[int], reason: str) -> Dict[str, Any]
                 _note(rdir, err)
         with _RECORD_LOCK:
             rec = _read_record(rdir)
-            rec["ended"] = {"reason": reason if reason in END_REASONS else "runs_ended", "at": time.time()}
+            rec["ended"] = {"reason": reason if reason in END_REASONS else "runs_ended", "at": time.time(),
+                            **({"detail": detail} if detail else {})}
             if err:
                 rec["merge_error"] = err
             _write_record(rdir, rec)
@@ -1732,6 +1766,7 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.D
     table -> the rows with their run in `__run` (match_rows). Column by column (no Python step per row); one atomic
     write per table."""
     import numpy as np
+    from svcore import montecarlo
     lost = lost or {}
     for tid in list(rows) + [x for x in lost if x not in rows]:
         fr = rows.get(tid, pd.DataFrame(columns=["__run"])).reset_index(drop=True)
@@ -1739,8 +1774,10 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.D
         order = {p.run_id: i for i, p in enumerate(props)}
         if len(fr):
             fr = fr.iloc[np.argsort(fr["__run"].map(order).to_numpy(dtype=float), kind="stable")].reset_index(drop=True)
-        # here every row has its run (`__run`) and a run's rows are in their file's order - a Monte Carlo sample's
-        # number within its run (`fr.groupby("__run").cumcount()`) is taken here, for every way a row was matched
+        # here every row has its run (`__run`) and a run's rows are in their file's order: Monte Carlo `inside` - a
+        # run's rows are its samples, numbered 1..n in the seed column when the program wrote none (every way a row
+        # was matched comes through here; a study without the block: unchanged)
+        fr = montecarlo.label_samples(fr, montecarlo.settings(s), by="__run")
         # the inputs are the run's own (as proposed); a result that echoes them under other names (Kp for P_gain)
         # must not add a second copy of the column
         echo_names = set(tables[tid].rename.values()) | set(tables[tid].rename) if tid in tables else set()

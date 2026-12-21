@@ -240,6 +240,7 @@ def test_several_rows_per_run_are_kept(tmp_path, how):
     df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
     assert list(df["run_id"]) == ["r001"] * 3 + ["r002"] * 3 + ["r003"] * 3          # the round's order
     assert list(df["sample"]) == [0, 1, 2] * 3 and list(df["y"]) == [10, 11, 12, 20, 21, 22, 30, 31, 32]
+    assert "seed" not in df.columns                                        # no monte_carlo block: nothing added
 
 
 def test_one_row_per_run_is_as_before_and_a_second_file_is_a_duplicate(tmp_path):
@@ -338,3 +339,74 @@ def test_opening_messy_tables_in_sweeps(tmp_path):
     only.write_bytes(b"Kp,overshoot\n")
     r = client.post("/api/sweep/open", json={"path": str(only)})
     assert r.status_code == 400 and "header line but no rows" in r.json()["detail"]
+
+
+# ------------------------------------------------------------------ the round's results seen by a run's number, or by their count
+
+# a farm's submit (merge by command): the program names its file by its own number - statistics_<per>.csv, the run's
+# {{run_index}} (`-per`); or, with "anon", by a counter of its own that says nothing about the run
+SUBMIT_PER = r'''
+import json, os, subprocess, sys, glob
+f, delay, how = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+p = json.load(open(f))
+d = os.path.dirname(p["out"])
+os.makedirs(d, exist_ok=True)
+name = "statistics_%d.csv" % p["per"] if how == "per" else "out_%s.csv" % p["run_id"][::-1]
+job = ("import sys, time; time.sleep(%r); open(sys.argv[1], 'w').write('a,y,run_id\\n%s,%s,%s\\n')"
+       % (delay, p["a"], p["a"] * 2, p["run_id"]))
+subprocess.Popen([sys.executable, "-c", job, os.path.join(d, name)], start_new_session=True,
+                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+'''
+
+
+def _per_farm(tmp, how, values="1, 2, 3, 4", **more):
+    (tmp / "submit_per.py").write_text(SUBMIT_PER)
+    return _study(tmp, {"submit": [sys.executable, str(tmp / "submit_per.py"), "{{params_file}}", "0.3", how],
+                        "submit_mode": "run", "submit_returns": "queued",
+                        "params_template": '{"run_id": "{{run_id}}", "a": {{a}}, "per": {{run_index}}, "out": "{{results_file}}"}',
+                        "merge": {"by": "command", "command": [sys.executable, str(tmp / "merge.py"), "{{results_dir}}",
+                                                               "{{out}}", str(tmp / "merges.txt")]},
+                        "status": {"settle_s": 0.2, "timeout_s": 20}, **more}, values=values)
+
+
+@pytest.mark.parametrize("how,detail", [("per", "names"), ("anon", "count")])
+def test_a_queued_farm_merged_by_command_ends_on_its_own_file_names(tmp_path, how, detail):
+    """statistics_<run_index>.csv: the run's number in the name tells its result is in; names that say nothing: as
+    many whole files as runs. Either way the round ends on its results (not on its time limit) and is merged once."""
+    s = _per_farm(tmp_path, how)
+    L.submit(s, wait=True)
+    assert _merges(tmp_path) == 0
+    code, st = L.wait(S.load(s.path), timeout=15, poll=0.1)
+    assert code == 0 and st["counts"]["done"] == 4 and not st["timed_out"]
+    assert st["report"]["ended"] == {**st["report"]["ended"], "reason": "results_in", "detail": detail}
+    assert _merges(tmp_path) == 1
+
+
+def test_a_run_number_is_a_whole_number_in_the_name(tmp_path):
+    props = [S.Proposal(run_id=f"x{i}", table="T1", values={"a": i}, extra={"run_index": i}) for i in (1, 7, 10, 21)]
+    d = str(tmp_path)
+    files = [os.path.join(d, n) for n in ("statistics_1.csv", "statistics_17.csv", "statistics_007.csv", "s_10.csv",
+                                          "seed_21_per_1.csv", "statistics_210.csv")]
+    assert L._index_owner(props, files, d) == {files[0]: "x1", files[2]: "x7", files[3]: "x10"}
+
+
+# ------------------------------------------------------------------ WP-C: inside - a run's rows are its samples
+
+def test_inside_samples_are_numbered_and_judged(tmp_path):
+    for with_seed in (True, False):
+        tmp = tmp_path / ("seed" if with_seed else "none")
+        tmp.mkdir()
+        s = _study(tmp, {"submit": [sys.executable, "-c", "pass"]}, history=_history(2))
+        s.extra["monte_carlo"] = {"count": 5, "mode": "inside"}
+        S.save(s)
+        s = S.load(s.path)
+        for i in (1, 2):
+            seeds = [11, 12, 13, 14, 15]
+            _write(s, f"r{i:03d}.csv", ("a,y" + (",seed" if with_seed else "") + ",run_id\n") + "".join(
+                f"{i},{i + k * 0.1}" + (f",{seeds[k]}" if with_seed else "") + f",r{i:03d}\n" for k in range(5)))
+        L.status(s)
+        df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
+        assert list(df["seed"]) == (seeds if with_seed else [1, 2, 3, 4, 5]) * 2
+        from svcore import sweeps_common
+        rk = sweeps_common.rank(S.load(s.path))
+        assert rk["rows"][0]["values"] == {"a": 1} and rk["rows"][0]["tables"][0]["samples"] == 5

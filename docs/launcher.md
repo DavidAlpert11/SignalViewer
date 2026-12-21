@@ -142,7 +142,10 @@ with an error fails that table's runs with no result (nothing was queued).
 ended (on this PC, or the launcher waited for them), every run's result is in and fully written (its process ended,
 else its file unchanged for `status.settle_s`, or its `status.done_glob` marker), the round's time limit, the queue
 check, or *Stop now*. The round's report (`round_report.json`, *This round's runs*) says why it ended - `ended.reason`:
-`runs_ended`, `results_in`, `time_limit`, `queue_gone`, `stopped`. Looking at the round again never merges it again;
+`runs_ended`, `results_in`, `time_limit`, `queue_gone`, `stopped`. A merge program's round knows a run's result is in by
+the run's id or its number (`{{run_index}}`, a program's `-per`: `statistics_7.csv`) as a whole number in the file's
+name, else once the results folder holds as many whole result files as the round has runs (`ended.detail`: `names` /
+`count`). Looking at the round again never merges it again;
 *Merge now* does (below).
 
 The queue check runs without a shell in the round's folder, at most every `every_s` seconds (default 30, at least 1);
