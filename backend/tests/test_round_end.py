@@ -240,6 +240,7 @@ def test_several_rows_per_run_are_kept(tmp_path, how):
     df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
     assert list(df["run_id"]) == ["r001"] * 3 + ["r002"] * 3 + ["r003"] * 3          # the round's order
     assert list(df["sample"]) == [0, 1, 2] * 3 and list(df["y"]) == [10, 11, 12, 20, 21, 22, 30, 31, 32]
+    assert "seed" not in df.columns                                        # no monte_carlo block: nothing added
 
 
 def test_one_row_per_run_is_as_before_and_a_second_file_is_a_duplicate(tmp_path):
@@ -338,3 +339,25 @@ def test_opening_messy_tables_in_sweeps(tmp_path):
     only.write_bytes(b"Kp,overshoot\n")
     r = client.post("/api/sweep/open", json={"path": str(only)})
     assert r.status_code == 400 and "header line but no rows" in r.json()["detail"]
+
+
+# ------------------------------------------------------------------ WP-C: inside - a run's rows are its samples
+
+def test_inside_samples_are_numbered_and_judged(tmp_path):
+    for with_seed in (True, False):
+        tmp = tmp_path / ("seed" if with_seed else "none")
+        tmp.mkdir()
+        s = _study(tmp, {"submit": [sys.executable, "-c", "pass"]}, history=_history(2))
+        s.extra["monte_carlo"] = {"count": 5, "mode": "inside"}
+        S.save(s)
+        s = S.load(s.path)
+        for i in (1, 2):
+            seeds = [11, 12, 13, 14, 15]
+            _write(s, f"r{i:03d}.csv", ("a,y" + (",seed" if with_seed else "") + ",run_id\n") + "".join(
+                f"{i},{i + k * 0.1}" + (f",{seeds[k]}" if with_seed else "") + f",r{i:03d}\n" for k in range(5)))
+        L.status(s)
+        df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
+        assert list(df["seed"]) == (seeds if with_seed else [1, 2, 3, 4, 5]) * 2
+        from svcore import sweeps_common
+        rk = sweeps_common.rank(S.load(s.path))
+        assert rk["rows"][0]["values"] == {"a": 1} and rk["rows"][0]["tables"][0]["samples"] == 5

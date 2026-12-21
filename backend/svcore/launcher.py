@@ -1706,6 +1706,7 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.D
     table -> the rows with their run in `__run` (match_rows). Column by column (no Python step per row); one atomic
     write per table."""
     import numpy as np
+    from svcore import montecarlo
     lost = lost or {}
     for tid in list(rows) + [x for x in lost if x not in rows]:
         fr = rows.get(tid, pd.DataFrame(columns=["__run"])).reset_index(drop=True)
@@ -1713,8 +1714,10 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.D
         order = {p.run_id: i for i, p in enumerate(props)}
         if len(fr):
             fr = fr.iloc[np.argsort(fr["__run"].map(order).to_numpy(dtype=float), kind="stable")].reset_index(drop=True)
-        # here every row has its run (`__run`) and a run's rows are in their file's order - a Monte Carlo sample's
-        # number within its run (`fr.groupby("__run").cumcount()`) is taken here, for every way a row was matched
+        # here every row has its run (`__run`) and a run's rows are in their file's order: Monte Carlo `inside` - a
+        # run's rows are its samples, numbered 1..n in the seed column when the program wrote none (every way a row
+        # was matched comes through here; a study without the block: unchanged)
+        fr = montecarlo.label_samples(fr, montecarlo.settings(s), by="__run")
         # the inputs are the run's own (as proposed); a result that echoes them under other names (Kp for P_gain)
         # must not add a second copy of the column
         echo_names = set(tables[tid].rename.values()) | set(tables[tid].rename) if tid in tables else set()
