@@ -116,6 +116,7 @@ class TableData:
     local: List[str] = field(default_factory=list)
     mc: List[str] = field(default_factory=list)          # MC: the Monte Carlo seed column(s) (role mc_seed)
     mc_st: Optional[Any] = None                          # MC: how the samples are judged (montecarlo.Settings); None: off
+    mc_count: Optional[int] = None                       # MC: the samples each set x scenario must have (the block's count)
 
 
 def read_table_files(files: Sequence[str]) -> pd.DataFrame:
@@ -201,6 +202,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         td.mc = [c for c in td.df.columns if td.roles.get(c) == "mc_seed" and c not in shared]
         # MC: the study's block, else a seed column alone (a table opened with one) is judged by the default
         td.mc_st = mc if mc is not None else (montecarlo.Settings(column=td.mc[0]) if td.mc else None)
+        td.mc_count = mc.count if mc is not None else None      # a table judged alone: no count known, none missing
     return out
 
 
@@ -340,7 +342,11 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     g_s = frame.groupby("__g")["__s"].first().to_numpy()
     n = np.bincount(frame["__g"], minlength=n_g)                                  # scenarios run
     n_ok = np.bincount(frame["__g"], weights=frame["__ok"].astype(float), minlength=n_g)
-    feasible = ((n_ok == n) & (n > 0)) if partial_ok else ((n == n_combo) & (n_ok == n_combo))
+    # MC: a scenario with fewer samples back than the study's count is not run whole - missing, as a scenario not run
+    # (its statistic over the samples there is still worked out and said)
+    whole = (frame["__n"].to_numpy() >= td.mc_count) if full is not None and td.mc_count else np.ones(len(frame), bool)
+    n_full = np.bincount(frame["__g"], weights=whole.astype(float), minlength=n_g).astype(int)
+    feasible = ((n_ok == n) & (n > 0)) if partial_ok else ((n_full == n_combo) & (n_ok == n_combo))
     if spec.aggregate == "mean":
         score = np.bincount(frame["__g"], weights=np.nan_to_num(frame["__j"].to_numpy()), minlength=n_g) / np.maximum(n, 1)
     elif spec.aggregate in ("median", "p90", "best"):                            # SX5: as Results judges the goal
@@ -360,12 +366,12 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
         w = okf.sort_values("__j", ascending=False, kind="stable").drop_duplicates("__g")
         worst_cid[w["__g"].to_numpy()] = w["__cid"].to_numpy()
     # per S: the best local choice (lowest score among feasible), else the one that came closest
-    n_bad = (n_combo - n) + (n - n_ok)
+    n_bad = (n_combo - n_full) + (n - n_ok)
     groups = pd.DataFrame({"g": np.arange(n_g), "s": g_s, "r": rank_g, "bad": n_bad})
     best_g = groups.sort_values(["s", "r", "bad", "g"], kind="stable").drop_duplicates("s").set_index("s")["g"]
     first_bad = frame[~frame["__ok"]].sort_values(["__g", "__cid"], kind="stable").drop_duplicates("__g").set_index("__g")
     present = np.zeros((n_g, n_combo), bool)
-    present[frame["__g"].to_numpy(), frame["__cid"].to_numpy()] = True
+    present[frame["__g"].to_numpy()[whole], frame["__cid"].to_numpy()[whole]] = True
     runs_of = (full if full is not None else frame).groupby("__s")["__row"].agg(lambda x: sorted(int(v) for v in x))
     firsts = frame.drop_duplicates("__s").set_index("__s")
     gfirst = frame.drop_duplicates("__g").set_index("__g")
@@ -382,12 +388,14 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
         skey = tuple(f0[c] for c in S)
         bg = int(bg)
         runs = runs_of.loc[sid]
-        cover = {"covered": int(n[bg]), "combos": int(n_combo),
-                 "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg])[:MISSING_LISTED]] if E and n[bg] < n_combo else []}
+        cover = {"covered": int(n_full[bg]), "combos": int(n_combo),
+                 "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else []}
         if full is not None:                    # MC: the fewest samples in a scenario of it, and its samples kept
             mine = mc_rows.get(bg, np.zeros(0, np.int64))
             cover["samples"] = int(mc_fewest[bg])
             cover["_samples"] = (mc_cid[mine], mc_seed[mine], mc_j[mine])
+            if not feasible[bg] and n_ok[bg] == n[bg] and np.isfinite(score[bg]):
+                cover["so_far"] = float(sign * score[bg])     # every sample back holds: its goal so far, not ranked
         if feasible[bg]:
             lrow = gfirst.loc[bg] if L else None
             by_s[skey] = {"status": "pass", "score": float(sign * score[bg]),

@@ -485,3 +485,28 @@ def test_with_the_block_the_sample_number_is_neither_scenario_nor_output(tmp_pat
     open(s.path, "w").write(json.dumps(d))
     td = sweeps_common.load_tables(S.load(s.path))[0]
     assert td.mc == ["mc"] and td.roles["seed"] == "ignore"
+
+
+def test_a_set_with_samples_missing_does_not_rank_as_complete(tmp_path):
+    """(2, 0) is the better set, but 2 of its 5 seeds never came back in wind 5: it is not ranked (its goal so far is
+    said, with n), the complete set is best; Run the missing proposes exactly the missing seeds."""
+    rows = [r for r in _rows([(2, 0), (1, 1)], [1, 2, 3, 4, 5])
+            if not (r["a"] == 2 and r["wind"] == 5 and r["seed"] in (2, 4))]
+    s = S.load(_study(tmp_path, rows, mc={"count": 5}))
+    r = sweeps_common.rank(s)
+    assert r["rows"][0]["values"] == {"a": 1, "b": 1} and r["rows"][0]["feasible"]
+    part = next(x for x in r["rows"] if x["values"] == {"a": 2, "b": 0})
+    t = part["tables"][0]
+    assert not part["feasible"] and part["incomplete"] and t["samples"] == 3 and t["covered"] == 1 and t["combos"] == 2
+    assert t["failed"]["constraint"] == "not run" and t["failed"]["scenario"] == {"wind": 5} and t["missing"] == [{"wind": 5}]
+    assert t["so_far"] < r["rows"][0]["score"]                      # better so far - and still not ranked
+    assert sorted(scenarios.missing_runs(s), key=str) == [("T1", {"a": 2, "b": 0, "wind": 5, "seed": 2}),
+                                                          ("T1", {"a": 2, "b": 0, "wind": 5, "seed": 4})]
+    # a table judged alone (no block, a seed role): nothing is missing, n is said
+    d = json.load(open(s.path))
+    del d["monte_carlo"]
+    d["tables"][0]["roles"]["seed"] = "mc_seed"
+    open(s.path, "w").write(json.dumps(d))
+    r = sweeps_common.rank(S.load(s.path))
+    part = next(x for x in r["rows"] if x["values"] == {"a": 2, "b": 0})
+    assert part["feasible"] and part["tables"][0]["samples"] == 3 and r["rows"][0] is part
