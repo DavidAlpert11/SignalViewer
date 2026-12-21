@@ -114,6 +114,8 @@ class TableData:
     shared: List[str] = field(default_factory=list)
     scenarios: List[str] = field(default_factory=list)
     local: List[str] = field(default_factory=list)
+    mc: List[str] = field(default_factory=list)          # MC: the Monte Carlo seed column(s) (role mc_seed)
+    mc_st: Optional[Any] = None                          # MC: how the samples are judged (montecarlo.Settings); None: off
 
 
 def read_table_files(files: Sequence[str]) -> pd.DataFrame:
@@ -133,7 +135,8 @@ def guessed_roles(df: pd.DataFrame) -> Dict[str, str]:
     out: Dict[str, str] = {}
     for c in describe(df):
         r = c["role"]
-        out[c["name"]] = "output" if r == "output" else ("scenario" if r in ("param", "hold") else "ignore")
+        out[c["name"]] = "output" if r == "output" else "mc_seed" if r == "mc_seed" else \
+            ("scenario" if r in ("param", "hold") else "ignore")
     return out
 
 
@@ -142,6 +145,8 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
     if not s.tables:
         raise StudyError("A study needs at least one table (one per system). Add a table.")
     out: List[TableData] = []
+    from svcore import montecarlo
+    mc = montecarlo.settings(s)
     for t in s.tables:
         files = s.table_files(t) if frames is None or t.id not in frames else []
         df = frames[t.id] if frames is not None and t.id in frames else read_table_files(files)
@@ -162,6 +167,8 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
                                  + " / ".join(f"{c}={v}" for c, v in branch) + " yet.")
         roles = {**guessed_roles(df), **{c: "ignore" for c in ("run_id", "round") if c in df.columns},   # the loop's own id, EV0f's round
                  **{c: r for c, r in t.roles.items() if c in df.columns}}
+        if mc is not None and mc.column in df.columns:     # the study's own seed column, whatever was guessed
+            roles[mc.column] = "mc_seed"
         out.append(TableData(t, files, df, roles))
     shared = [p.name for p in s.shared] or (list(s.search.params) if len(out) == 1 else [])
     if not shared and len(out) == 1:       # one system (C1): what varies must be said - its scenarios are inputs too
@@ -169,7 +176,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
                          "column could be a parameter or a scenario.")
     if not shared:                         # default: an input column in every table
         common = set.intersection(*[set(td.df.columns) for td in out])
-        shared = [c for c in out[0].df.columns if c in common and all(td.roles.get(c) not in ("output", "ignore") for td in out)]
+        shared = [c for c in out[0].df.columns if c in common and all(td.roles.get(c) not in ("output", "ignore", "mc_seed") for td in out)]
     if not shared:
         raise StudyError("No shared parameter: no input column is in every table. Map the names (e.g. P_gain -> Kp) "
                          "or mark the shared columns.")
@@ -183,6 +190,9 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         td.shared = shared
         td.scenarios = [c for c in td.df.columns if td.roles.get(c) == "scenario"]
         td.local = [c for c in td.df.columns if td.roles.get(c) == "local"]
+        td.mc = [c for c in td.df.columns if td.roles.get(c) == "mc_seed" and c not in shared]
+        # MC: the study's block, else a seed column alone (a table opened with one) is judged by the default
+        td.mc_st = mc if mc is not None else (montecarlo.Settings(column=td.mc[0]) if td.mc else None)
     return out
 
 
@@ -299,10 +309,25 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     frame["__by"] = chk.by
     lcols = ["__L_" + c for c in L]
     gcols = list(S) + lcols
-    # one run per (S, L, scenario): duplicates (the same run twice) count once - the first
-    frame = frame.drop_duplicates(subset=gcols + ["__cid"], keep="first").reset_index(drop=True)
+    mc = td.mc_st
+    full: Optional[pd.DataFrame] = None
+    if mc is not None:
+        # MC: a set's samples in one scenario judged first (svcore/montecarlo.py) - the statistic of the objective, the
+        # share of samples that meet the conditions against the chance - then across the scenarios as always
+        frame["__jraw"] = j
+        seed = td.mc[0] if td.mc else None
+        frame["__seed"] = sub[seed].to_numpy() if seed else \
+            frame.groupby(gcols + ["__cid"], sort=False, dropna=False).cumcount().to_numpy() + 1   # inside: the rows' order
+        from svcore import montecarlo
+        frame, full = montecarlo.frame_samples(frame, gcols, "__seed", mc.statistic, mc.chance)
+        full["__s"] = full.groupby(list(S), sort=False, dropna=False).ngroup()
+    else:
+        # one run per (S, L, scenario): duplicates (the same run twice) count once - the first
+        frame = frame.drop_duplicates(subset=gcols + ["__cid"], keep="first").reset_index(drop=True)
     frame["__s"] = frame.groupby(list(S), sort=False, dropna=False).ngroup()
     frame["__g"] = frame.groupby(gcols, sort=False, dropna=False).ngroup()
+    if full is not None:                        # MC: each sample's group, as the reduced frame numbers them
+        full["__g"] = full.groupby(gcols, sort=False, dropna=False).ngroup()
     n_g = int(frame["__g"].max()) + 1
     g_s = frame.groupby("__g")["__s"].first().to_numpy()
     n = np.bincount(frame["__g"], minlength=n_g)                                  # scenarios run
@@ -333,9 +358,15 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     first_bad = frame[~frame["__ok"]].sort_values(["__g", "__cid"], kind="stable").drop_duplicates("__g").set_index("__g")
     present = np.zeros((n_g, n_combo), bool)
     present[frame["__g"].to_numpy(), frame["__cid"].to_numpy()] = True
-    runs_of = frame.groupby("__s")["__row"].agg(lambda x: sorted(int(v) for v in x))
+    runs_of = (full if full is not None else frame).groupby("__s")["__row"].agg(lambda x: sorted(int(v) for v in x))
     firsts = frame.drop_duplicates("__s").set_index("__s")
     gfirst = frame.drop_duplicates("__g").set_index("__g")
+    if full is not None:                        # MC: each group's samples, found once (not per set)
+        mc_rows = {int(k): v for k, v in full.groupby("__g", sort=False).indices.items()}
+        mc_fewest = np.full(n_g, 0)
+        fw = frame.groupby("__g")["__n"].min()
+        mc_fewest[fw.index.to_numpy(dtype=int)] = fw.to_numpy(dtype=int)
+        mc_cid, mc_seed, mc_j = full["__cid"].to_numpy(), full["__seed"].to_numpy(), full["__jraw"].to_numpy(dtype=float)
     by_s: Dict[tuple, Dict[str, Any]] = {}
     combo_rows = [{c: _py(v) for c, v in zip(E, r)} for r in combos[E].itertuples(index=False, name=None)] if E else [None]
     for sid, bg in best_g.items():
@@ -345,6 +376,10 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
         runs = runs_of.loc[sid]
         cover = {"covered": int(n[bg]), "combos": int(n_combo),
                  "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg])[:MISSING_LISTED]] if E and n[bg] < n_combo else []}
+        if full is not None:                    # MC: the fewest samples in a scenario of it, and its samples kept
+            mine = mc_rows.get(bg, np.zeros(0, np.int64))
+            cover["samples"] = int(mc_fewest[bg])
+            cover["_samples"] = (mc_cid[mine], mc_seed[mine], mc_j[mine])
         if feasible[bg]:
             lrow = gfirst.loc[bg] if L else None
             by_s[skey] = {"status": "pass", "score": float(sign * score[bg]),
@@ -459,10 +494,13 @@ def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> 
         for k, i in enumerate(order):
             feas[i]["rank"] = k + 1
             feas[i]["pareto"] = bool(front[i]) if mode == "pareto" else bool(front[i])
+    samples = [{p["table"]: p.pop("_samples", None) for p in r["tables"]} for r in rows]
     for r in rows:
         for p in r["tables"]:
             p.pop("_rank", None)
-    rows.sort(key=lambda r: (r["rank"] is None, r["rank"] or 0))
+    order = sorted(range(len(rows)), key=lambda i: (rows[i]["rank"] is None, rows[i]["rank"] or 0))
+    rows = [rows[i] for i in order]
+    mc_out = _monte_carlo(s, tds, rows, [samples[i] for i in order], mode)
     mapping = [{"table": t.id, "column": c, "name": n, "score": 1.0, "confirmed": True} for t in s.tables for c, n in t.rename.items()]
     return {
         "study": s.name, "mode": mode, "shared": S,
@@ -473,7 +511,23 @@ def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> 
         "counts": {"values": len(rows), "feasible": len(feas)},
         "incomplete": sum(1 for r in rows if r["incomplete"]), "scenarioMode": scenarios.settings(s).mode,
         "seconds": round(time.perf_counter() - t0, 4),
+        **({"monteCarlo": mc_out} if mc_out is not None else {}),
     }
+
+
+def _monte_carlo(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any]], samples: List[Dict[str, Any]],
+                 mode: str) -> Optional[Dict[str, Any]]:
+    """MC: the leading sets' intervals and the best against the runner-up (svcore/montecarlo.py); None when no table
+    has Monte Carlo samples."""
+    from svcore import montecarlo
+    st = next((td.mc_st for td in tds if td.mc_st is not None), None)
+    if st is None:
+        return None
+    agg = {td.spec.id: td.spec.aggregate for td in tds}
+    per = [{tid: [montecarlo.samples_of(x[0], x[1], x[2], agg[tid])] if x is not None else [] for tid, x in sm.items()}
+           for sm in samples]
+    sign = 1.0 if tds[0].spec.objective.sense == "min" else -1.0
+    return montecarlo.judge_rows(rows, per, st, sign, mode)
 
 
 def to_csv_rows(result: Dict[str, Any]) -> pd.DataFrame:
@@ -563,7 +617,7 @@ def setup_from_table(df: pd.DataFrame, roles: Optional[Dict[str, str]] = None) -
     are guessed."""
     cols = {c["name"]: c for c in describe(df)}
     role = {n: (roles or {}).get(n, c["role"]) for n, c in cols.items()}
-    params, scenarios, outputs, other = [], [], [], []
+    params, scenarios, outputs, other, seeds = [], [], [], [], []
     for n, c in cols.items():
         r = role[n]
         if r == "param":
@@ -575,14 +629,16 @@ def setup_from_table(df: pd.DataFrame, roles: Optional[Dict[str, str]] = None) -
             scenarios.append({"name": n, "kind": c["kind"], "distinct": c["distinct"], "values": c.get("values")})
         elif r == "output":
             outputs.append(n)
+        elif r == "mc_seed":                    # MC: the Monte Carlo seed - its samples judged together
+            seeds.append(n)
         else:
             other.append(n)
     numeric = [p for p in params if p["kind"] == "number"]
     search = {p["name"]: {"min": p["min"], "max": p["max"], "integer": p["integer"], "log": p["log"]} for p in numeric}
     study_roles = {**{p["name"]: "shared" for p in numeric}, **{x["name"]: "scenario" for x in scenarios},
-                   **{n: "output" for n in outputs},
+                   **{n: "output" for n in outputs}, **{n: "mc_seed" for n in seeds},
                    **{n: "ignore" for n in other + [p["name"] for p in params if p["kind"] != "number"]}}
-    return {"rows": int(len(df)), "params": params, "scenarios": scenarios, "outputs": outputs, "other": other,
+    return {"rows": int(len(df)), "params": params, "scenarios": scenarios, "outputs": outputs, "other": other, "seeds": seeds,
             "shared": [{"name": p["name"]} for p in numeric], "search": {"params": search}, "roles": study_roles}
 
 
@@ -634,7 +690,15 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
         out.append(f"<p class='muted'>{L('noAnswer')}</p>")
     else:
         c = result["counts"]
-        out.append(f"<p>{L('holds', n=c['feasible'], of=c['values'])}</p><table><tr><th>#</th>"
+        out.append(f"<p>{L('holds', n=c['feasible'], of=c['values'])}</p>")
+        mc = result.get("monteCarlo") or {}
+        if mc.get("compare"):          # MC: the page's words (mcBetter / mcCannotTell / mcTooFew), else in English
+            from svcore.montecarlo import verdict_text
+            cmp = mc["compare"]
+            k = {"better": "mcBetter", "cannot_tell": "mcCannotTell"}.get(cmp["verdict"], "mcTooFew")
+            out.append(f"<p>{L(k, n=cmp['n'], stat=mc['statistic'], lo=e(cmp['ci_low']), hi=e(cmp['ci_high']))}</p>" if k in labels
+                       else f"<p>Monte Carlo: {_h.escape(verdict_text(cmp, mc['statistic']))}</p>")
+        out.append("<table><tr><th>#</th>"
                    + "".join(f"<th>{e(k)}</th>" for k in result["shared"])
                    + "".join(f"<th>{e(t['id'])}</th>" for t in result["tables"]) + "</tr>")
         for r in result["rows"][:top]:

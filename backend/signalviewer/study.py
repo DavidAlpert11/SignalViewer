@@ -85,7 +85,14 @@ def cmd_rank(a: argparse.Namespace) -> int:
         if not row["feasible"]:
             break
         per = "; ".join(f"{p['table']} {p['score']:.4g}" + (f" ({_fmt_values(p['local'])})" if p["local"] else "") for p in row["tables"])
-        print(f"  {row['rank']:>3}{'*' if row['pareto'] and r['mode'] == 'pareto' else ' '} {_fmt_values(row['values'])}  ->  {per}")
+        iv = row.get("mc") or {}
+        ci = f"  [95 %: {iv['ci_low']:.4g} .. {iv['ci_high']:.4g}, {iv['n']} samples]" if iv.get("ci_low") is not None else ""
+        print(f"  {row['rank']:>3}{'*' if row['pareto'] and r['mode'] == 'pareto' else ' '} {_fmt_values(row['values'])}  ->  {per}{ci}")
+    mc = r.get("monteCarlo")
+    if mc is not None:                                # MC: the best against the runner-up, paired on the same seeds
+        from svcore.montecarlo import verdict_text
+        print(f"Monte Carlo ({mc['count']} samples per set, {mc['mode']}, the {mc['statistic']} of each scenario's samples): "
+              + verdict_text(mc.get("compare"), mc["statistic"]))
     return EXIT_OK
 
 
@@ -93,6 +100,20 @@ def cmd_next(a: argparse.Namespace) -> int:
     from svcore.sweeps_common import StudyError
     from svcore.next_sets import next_runs
     s = _load(a.study)
+    if getattr(a, "samples", False):                  # MC: more samples (the next seeds) for the leading sets only
+        from svcore import launcher, loop
+        try:
+            m = loop.propose(s, manual={"samples": True})
+        except (StudyError, launcher.LauncherError) as e:
+            return _err(str(e))
+        if a.json:
+            print(json.dumps(m, ensure_ascii=False, default=float))
+        elif m["exhausted"]:
+            print("No set that holds can get more samples (none holds yet, or each has as many as adaptive.up_to).")
+        else:
+            print(f"Round {m['round']}: more samples for the best {m['candidates']} sets -> {m['runs']} runs "
+                  "(pending; study submit runs them).")
+        return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
     if getattr(a, "missing", False):                  # SC: the scenarios the sets that ran some of them miss
         from svcore import launcher, loop
         try:
@@ -459,6 +480,8 @@ def add_commands(sub, prefix: str = "") -> None:
         if name == "next":
             p.add_argument("--missing", action="store_true", help="instead: a round of the scenarios the sets that ran "
                            "some scenarios miss (each set completed in every scenario combination of its table)")
+            p.add_argument("--samples", action="store_true", help="instead: Monte Carlo - a round of more samples (the "
+                           "next seeds) for the leading sets only, to tell the best from the runner-up")
         if name in ("submit", "wait", "merge"):
             p.add_argument("--round", type=int, help="the round (default: the last)")
         if name == "submit":

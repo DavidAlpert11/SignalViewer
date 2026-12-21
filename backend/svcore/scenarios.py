@@ -29,6 +29,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore import montecarlo
 from svcore import study as studies
 
 MODES = ("all", "sample", "chosen")
@@ -43,13 +44,15 @@ class Settings:
     chosen: Dict[str, Dict[str, List[Any]]] = field(default_factory=dict)
     draws: int = DEFAULT_DRAWS
     seed: int = 0
+    mc: Optional[montecarlo.Settings] = None      # MC: the study's Monte Carlo (svcore/montecarlo.py) - None: off
 
 
 def settings(s: studies.Study) -> Settings:
     """`next.scenarios` read leniently: anything unreadable is the default (every scenario)."""
     raw = s.next.extra.get("scenarios")
+    mc = montecarlo.settings(s)
     if not isinstance(raw, dict):
-        return Settings()
+        return Settings(mc=mc)
     mode = str(raw.get("mode")) if raw.get("mode") in MODES else "all"
     got = raw.get("chosen")
     src: Dict[str, Any] = got if isinstance(got, dict) else {}
@@ -63,7 +66,7 @@ def settings(s: studies.Study) -> Settings:
         seed = int(raw.get("seed") or 0)
     except (TypeError, ValueError):
         seed = 0
-    return Settings(mode, chosen, draws, seed)
+    return Settings(mode, chosen, draws, seed, mc)
 
 
 @dataclass
@@ -87,7 +90,7 @@ class TablePlan:
 
     def per_point(self, st: Settings) -> int:
         n = 1 if st.mode == "sample" and self.combos else len(self.chosen(st)) or 1
-        return n * max(1, len(self.local))
+        return n * max(1, len(self.local)) * montecarlo.factor(st.mc)
 
 
 def _key(v: Any) -> Any:
@@ -195,7 +198,12 @@ def plan(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, tds
 
 
 def runs_of(tp: TablePlan, st: Settings, points: int, round_no: int) -> List[List[Dict[str, Any]]]:
-    """Per point (in order): the scenario + local values of each of its runs in this table."""
+    """Per point (in order): the scenario + local values of each of its runs in this table - with Monte Carlo per run,
+    each of them once per seed (the same seeds for every point: svcore/montecarlo.py)."""
+    return [montecarlo.expand(runs, st.mc) for runs in _runs_of(tp, st, points, round_no)]
+
+
+def _runs_of(tp: TablePlan, st: Settings, points: int, round_no: int) -> List[List[Dict[str, Any]]]:
     if not tp.combos:
         return [[dict(lc) for lc in tp.local] for _ in range(points)]
     if st.mode == "sample":
@@ -233,6 +241,7 @@ def describe(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None)
     total = sum(tp.per_point(st) for tp in plans.values()) or 1
     cross = sum(max(1, len(tp.combos)) * max(1, len(tp.local)) for tp in plans.values()) or 1
     return {"mode": st.mode, "draws": st.draws, "seed": st.seed, "chosen": st.chosen, "tables": tables,
+            "monte_carlo": montecarlo.describe(st.mc),
             "has": any(tp.combos for tp in plans.values()), "continuous": any(tp.continuous for tp in plans.values()),
             "per_point": total, "cross": cross, "affordable": cross <= AFFORDABLE}
 
@@ -280,18 +289,28 @@ def missing_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = N
     from svcore.sweeps_common import load_tables
     out: List[Tuple[str, Dict[str, Any]]] = []
     tds = load_tables(s, frames)
+    mc = montecarlo.settings(s)
+    seed_col = mc.column if mc is not None and mc.per_run else None      # MC: a missing seed is a missing run too
     raw = {shared: col for t in s.tables for col, shared in t.rename.items()}      # a table's own name for a parameter
     want = None if only is None else {tuple(_key(o.get(c) if o.get(c) is not None else o.get(raw.get(c, c))) for c in tds[0].shared)
                                       for o in only}
     for td in tds:
         E, S, Lc = td.scenarios, td.shared, td.local
+        sub = td.df
+        if seed_col is not None and mc is not None and seed_col in sub.columns:
+            # only the study's own seeds are expected of every set (an adaptive round's extra seeds are the leaders')
+            E = E + [seed_col]
+            seeds: List[Tuple[Any, ...]] = [(x,) for x in mc.seeds]
+        else:
+            seeds = [()]
         if not E:
             continue
-        sub = td.df
         for col, vals in td.spec.drop.items():
             if col in sub.columns:
                 sub = sub[~sub[col].isin(vals)]
-        combos = [tuple(r) for r in sub[E].drop_duplicates().itertuples(index=False, name=None)]
+        scen = [c for c in E if c != seed_col]
+        combos = [tuple(r) + x for r in (sub[scen].drop_duplicates().itertuples(index=False, name=None) if scen else [()])
+                  for x in seeds]
         own = {c: o for o, c in td.spec.rename.items()}
         for key, g in sub.groupby(S + Lc, sort=False, dropna=False):
             key = key if isinstance(key, tuple) else (key,)

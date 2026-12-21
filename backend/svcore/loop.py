@@ -83,13 +83,16 @@ def start_sets(s: studies.Study) -> Any:
     return names, grid, ({"strategy": "pool", "pick": dict(pick)} if pick else {})
 
 
-def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reason: str, extra: Dict[str, Any]) -> Dict[str, Any]:
+def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reason: str, extra: Dict[str, Any],
+                    st: Any = None) -> Dict[str, Any]:
     """A round of the given sets of the parameters: each set in each table, in the table's scenarios as the study's
-    `next.scenarios` says (svcore/scenarios.py - every scenario unless chosen or sampled), written into the study's
-    history (the record says how the round was chosen and how the scenarios were met)."""
+    `next.scenarios` says (svcore/scenarios.py - every scenario unless chosen or sampled; with Monte Carlo per run,
+    each once per seed), written into the study's history (the record says how the round was chosen and how the
+    scenarios were met). st: the scenario settings to use (an adaptive round's own seeds), else the study's."""
     from svcore import scenarios
     rows = [list(x) for x in (sets.to_numpy() if hasattr(sets, "to_numpy") else sets)]
-    st = scenarios.settings(s)
+    st = st if st is not None else scenarios.settings(s)
+    seed_col = st.mc.column if st.mc is not None else None        # a seed stays a whole number
     plans = scenarios.plan(s)
     runs = []
     for t in s.tables:
@@ -98,12 +101,15 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
         for g, combos in zip(rows, per):
             for c in combos:
                 vals = {own.get(n, n): (float(v) if isinstance(v, (int, float, np.number)) else v) for n, v in zip(names, g)}
-                vals.update({own.get(kk, kk): (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for kk, v in c.items()})
+                vals.update({own.get(kk, kk): (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and kk != seed_col
+                                               else v) for kk, v in c.items()})
                 runs.append(studies.Proposal(run_id=next_sets.run_id(s.name, k, t.id, vals), table=t.id, values=vals,
                                              reason=reason, state="pending"))
     extra = dict(extra)
     if st.mode != "all" or any(p.continuous for p in plans.values()):
         extra["scenarios"] = {"mode": st.mode, "per_point": scenarios.per_point(s, plans)}
+    if st.mc is not None:
+        extra.setdefault("monte_carlo", {"mode": st.mc.mode, "seeds": len(st.mc.seeds)})
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
                                    folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
     studies.assign_run_indices(s)
@@ -138,6 +144,100 @@ def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]]
     studies.assign_run_indices(s)
     studies.save(s)
     return {"round": k, "candidates": len(sets), "runs": len(runs), "exhausted": False}
+
+
+def _set_key(s: studies.Study, vals: Dict[str, Any]) -> tuple:
+    """A run's set (the shared parameters, by their common names) as a key - numbers compared as numbers."""
+    raw = {shared: col for t in s.tables for col, shared in t.rename.items()}
+    out = []
+    for n in start_names(s):
+        v = vals.get(n) if vals.get(n) is not None else vals.get(raw.get(n, n))
+        out.append(round(float(v), 9) if isinstance(v, (int, float, np.number)) and not isinstance(v, bool) else str(v))
+    return tuple(out)
+
+
+def seeds_asked(s: studies.Study) -> Dict[tuple, set]:
+    """MC: per set, the seeds asked of it in any round so far (whatever came of them)."""
+    from svcore import montecarlo
+    mc = montecarlo.settings(s)
+    out: Dict[tuple, set] = {}
+    if mc is None:
+        return out
+    for r in s.history:
+        for p in r.proposals:
+            v = p.values.get(mc.column)
+            if v is not None:
+                out.setdefault(_set_key(s, p.values), set()).add(int(round(float(v))))
+    return out
+
+
+def leaders(s: studies.Study, top: int) -> List[Dict[str, Any]]:
+    """The best `top` sets that hold, as ranked now."""
+    try:
+        rows = sweeps_common.rank(s)["rows"]
+    except sweeps_common.StudyError:
+        return []
+    return [r["values"] for r in rows if r["feasible"]][:top]
+
+
+def more_samples_round(s: studies.Study, k: int, sets: Optional[List[Dict[str, Any]]] = None,
+                       seeds: Optional[List[int]] = None) -> Dict[str, Any]:
+    """MC (C5): more samples for the leading sets only - the next seeds (after every seed the study used, the same for
+    each set: still common random numbers) for the given sets, else the adaptive block's `top`; one round, reason
+    "samples". At most `up_to` samples per set (adaptive), `step` seeds a round (default count)."""
+    from dataclasses import replace
+    from svcore import montecarlo, scenarios
+    mc = montecarlo.settings(s)
+    if mc is None:
+        raise L.LauncherError("More samples need Monte Carlo: give the study its Monte Carlo block (the seeds, how many "
+                              "per set) first.")
+    if not mc.per_run:
+        raise L.LauncherError("More samples run more seeds of a set - only with Monte Carlo per run. With the samples "
+                              "drawn inside the program (mode inside), raise the count and run the sets again.")
+    ad = mc.adaptive
+    names = start_names(s)
+    if sets is None:
+        sets = leaders(s, ad.top if ad else montecarlo.Adaptive().top)
+    if not sets:
+        return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
+    _, rows, _ = _given_sets(s, names, sets)
+    asked = seeds_asked(s)
+    count = {i: len(asked.get(_set_key(s, dict(zip(names, r))), set())) for i, r in enumerate(rows)}
+    if ad is not None:                              # a set with up_to samples already gets no more
+        rows = [r for i, r in enumerate(rows) if count[i] < ad.up_to]
+        count = {i: c for i, c in enumerate(c for c in count.values() if c < ad.up_to)}
+    if seeds is None and rows:
+        used = max([max(mc.seeds)] + [max(x) for x in asked.values() if x])
+        n = ad.step if ad else mc.count
+        if ad is not None:
+            n = min(n, ad.up_to - max(count.values()))
+        seeds = list(range(used + 1, used + 1 + max(0, n)))
+    if not rows:
+        return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
+    seeds = [int(x) for x in seeds or []]
+    if not seeds:
+        return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
+    st = replace(scenarios.settings(s), mc=montecarlo.with_seeds(mc, seeds))
+    return round_from_sets(s, k, names, rows, "samples", {"strategy": "samples", "seeds": seeds, "sets": len(rows)}, st=st)
+
+
+def wants_samples(s: studies.Study, rk: Optional[Dict[str, Any]] = None) -> bool:
+    """MC adaptive: the best and the runner-up are not told apart yet and the leaders can still get more samples."""
+    from svcore import montecarlo
+    mc = montecarlo.settings(s)
+    if mc is None or mc.adaptive is None or not mc.per_run:
+        return False
+    if rk is None:
+        try:
+            rk = sweeps_common.rank(s)
+        except sweeps_common.StudyError:
+            return False
+    cmp = (rk.get("monteCarlo") or {}).get("compare")
+    if not cmp or cmp.get("verdict") == "better":
+        return False
+    asked = seeds_asked(s)
+    tops = [r["values"] for r in rk["rows"] if r["feasible"]][:mc.adaptive.top]
+    return any(len(asked.get(_set_key(s, v), set())) < mc.adaptive.up_to for v in tops)
 
 
 def _tables_empty(s: studies.Study) -> bool:
@@ -175,6 +275,11 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
         k = max((r.round for r in s.history), default=0) + 1
         only = manual.get("missing") if isinstance(manual.get("missing"), list) else None
         return missing_round(s, k, only)
+    if manual and manual.get("samples"):           # MC: more samples for the leaders (or the sets given)
+        k = max((r.round for r in s.history), default=0) + 1
+        given = manual.get("samples") if isinstance(manual.get("samples"), list) else None
+        seeds = manual.get("seeds") if isinstance(manual.get("seeds"), list) else None
+        return more_samples_round(s, k, given, seeds)
     how = "manual" if manual else (strategy or next_settings(s)["strategy"])
     if how == "manual" and not manual:
         # SX2: the envelope edited in Next runs (next.manual); a parameter it does not name runs as in the space
@@ -421,6 +526,14 @@ def measure(s: studies.Study) -> Dict[str, Any]:
     out = {"round": s.history[-1].round if s.history else 0, "runs": done,
            "best": None if best is None else float(best["score"]), "values": None if best is None else best["values"],
            "gap_pct": None, "at": time.time(), "goal": goal_of(s)}
+    if rk.get("monteCarlo") is not None:
+        # MC: a round of more samples only is not a round the best "stayed" (convergence skips it); while the leaders
+        # can still be told apart by more samples the loop has not converged
+        if s.history and s.history[-1].extra.get("strategy") == "samples":
+            out["samples"] = True
+        out["mc_open"] = wants_samples(s, rk)
+        cmp = rk["monteCarlo"].get("compare")
+        out["mc_verdict"] = cmp.get("verdict") if cmp else None
     if branches.tree(s) is not None:                 # SX3: each branch's best (the rule that stops a branch reads it)
         from svcore.sweep.options import path_label
         per: Dict[str, Any] = {}
@@ -531,9 +644,17 @@ def same_goal(pts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return pts[i:]
 
 
+def judged_points(pts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The points convergence reads: the last goal's (same_goal), without MC's rounds of more samples only - and none
+    while the leaders are still being told apart by more samples (mc_open)."""
+    if pts and pts[-1].get("mc_open"):
+        return []
+    return [p for p in same_goal(pts) if not p.get("samples")]
+
+
 def converged(pts: List[Dict[str, Any]]) -> bool:
     """The best unchanged for two rounds after it was found (the proposer's own rule: no reference)."""
-    pts = same_goal(pts)
+    pts = judged_points(pts)
     if len(pts) < 3:
         return False
     a, b, c = pts[-3:]
@@ -564,7 +685,7 @@ def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: fl
         if (last["best"] <= tgt) if sense != "max" else (last["best"] >= tgt):
             return "target"
     n = int(num("converge_rounds") or 0)
-    pts = same_goal(pts)
+    pts = judged_points(pts)
     if n and len(pts) > n:
         a, b = pts[-1 - n]["best"], pts[-1]["best"]
         pct = num("converge_pct") or 0.0
@@ -590,7 +711,10 @@ def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None,
     start = s.history[-1].round if s.history else 0
     t0 = time.time()
     while (s.history[-1].round if s.history else 0) - start < limit and not _STOP.get(_key(s)):
-        out = run_round(s, measure_fn=measure_fn, clean=clean, strategy=strategy)
+        pts = points(s)
+        # MC adaptive: while the leaders are not told apart, the next round gives them more samples
+        manual = {"samples": True} if pts and pts[-1].get("mc_open") else None
+        out = run_round(s, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual)
         s = studies.load(s.path)
         if on_round:
             on_round(out)
@@ -737,7 +861,8 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "error": ERRORS.get(_key(s), ""),
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "runs": live_counts(s),
-            "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal")} for p in pts],
+            "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
+                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict") if k in p})} for p in pts],   # MC: said per round
             "best": None if not last or last["values"] is None else {"values": last["values"], "score": last["best"]},
             "tried": tried(s), "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,

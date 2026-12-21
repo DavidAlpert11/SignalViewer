@@ -61,6 +61,51 @@ shared parameters themselves) and are written to `next/round_<k>/<table>.csv` wi
 `round` column. A proposal still pending is never proposed again; when results come back with the `run_id`
 (or the same values) it is marked done.
 
+## Monte Carlo
+
+When each run draws random values (noise, gusts, sensor errors), one run of a set says little: a set is judged
+over **samples** - the same set and scenario run with several seeds. The study's `monte_carlo` block says how
+(absent: no Monte Carlo, every study as before):
+
+```json
+"monte_carlo": {"count": 20, "seeds": "1:20", "mode": "per_run", "statistic": "p90",
+                "adaptive": {"top": 5, "up_to": 100}}
+```
+
+- **`mode`** - `per_run` (default): every set × scenario runs once per seed, and **every set gets the same seeds**
+  (common random numbers - two sets are compared on the same draws, so a small difference shows with few
+  samples); each sample is its own run, with its seed in the `seed` column (`column` renames it) and the
+  placeholders `{{seed}}`, `{{mc_index}}` (1, 2, ... - the seed's place) and `{{mc_count}}`. `inside`: one run per
+  set × scenario; your program draws the samples itself (`{{seed}}` - the same base seed for every set - and
+  `{{mc_count}}` of them) and writes **one row per sample** (with its seed, or the rows are numbered in order).
+- **`seeds`** - as Columns reads values (`1:20`, `3, 7, 11`); default 1 .. `count`.
+- **`statistic`** - how a set's samples in one scenario are judged: `mean` (default), `median`, `p90` (the value 90 %
+  of the samples reach - the pessimistic side for a goal to minimise or to maximise) or `worst`. Then the table's
+  *Judge each set by* (worst case, mean ...) across the scenarios, as always.
+- **Conditions are chance constraints**: a set holds in a scenario when enough of its samples meet the limit -
+  all of them for `worst`, 90 % for `p90`, half for `mean` and `median` (`chance: 0.95` says another share).
+  A sample with no result counts as failing; missing samples are not invented - each set is judged on the samples
+  it has (*samples* per set), and *Run the missing scenarios* runs a missing seed too.
+- **A column named `seed`, `mc`, `mc_index` or `iteration`** in a table you open is guessed as the **Monte Carlo
+  seed** (not a scenario): Results judges its samples the same way (`mean` unless the study says otherwise).
+
+**Is the best really better?** With Monte Carlo the answer (Results, `study rank`, the study's report) gives the
+leading sets a 95 % interval and compares **the best with the runner-up on the seeds both ran** (a paired
+bootstrap, 2,000 resamples, the same every time): *better with 95 % confidence* when the interval of the difference
+leaves out 0, else *cannot tell apart - more samples needed*; with fewer than 10 common samples (20 for `p90` and
+`worst`) *too few samples*.
+
+**More samples for the leaders only** (`adaptive`): while the best and the runner-up cannot be told apart, the
+next round gives the best `top` sets the next seeds (`step` of them, default `count` - the same new seeds for each)
+until they are told apart or have `up_to` samples; then the search goes on. *Run until converged* does it by itself;
+`study next --samples` (or the panel's *More samples for the leaders*) makes one such round. A round of more samples
+only does not count as "the best unchanged" for convergence, and the loop does not call a race converged while more
+samples could still decide it; the stop rules (*runs*, *hours* ...) count these runs like any other.
+
+Command line: `signalviewer-cli study-set STUDY --mc 20 --mc-statistic p90 --mc-adaptive 5,100`
+(`--mc-seeds`, `--mc-mode inside`; `--mc 0` turns it off); `signalviewer-cli sweep table.csv --mc-statistic worst`
+for a table with a seed column.
+
 ## The command line
 
 ```bash

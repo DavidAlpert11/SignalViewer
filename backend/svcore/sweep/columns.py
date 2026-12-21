@@ -6,13 +6,16 @@ from typing import Dict, List
 import numpy as np
 import pandas as pd
 
-ROLES = ("param", "hold", "output", "id", "recording", "ignore")
+ROLES = ("param", "hold", "output", "id", "recording", "ignore", "mc_seed")    # mc_seed: the Monte Carlo seed (MC)
 SCALES = ("linear", "log", "category", "ordinal")
 PARALLEL_CELLS = 5_000_000            # from here the columns are described on several cores
 
 _HOLD_NAME = re.compile(r"scen|case|seed|weather|disturb|noise|wind|env(iron)?|condition|תרחיש|מקרה", re.I)
 _PATH_NAME = re.compile(r"path|file|record|log|הקלטה|קובץ", re.I)
 _PATH_VALUE = re.compile(r"[\\/]|\.(?:csv|txt|tsv|bin|log|mat|ulg|parquet|pq|h5|hdf5|mcap|db3|tlog)$", re.I)
+# MC (owner, 2026-12-21): a column named exactly so is the Monte Carlo seed - its samples are judged together, not as
+# scenarios (svcore/montecarlo.py)
+_SEED_NAME = re.compile(r"^(seed|mc|mc_index|iteration)$", re.I)
 _ID_NAME = re.compile(r"(^|_)(run|id|index|idx|row)(_|$)|run_?id|^#$", re.I)
 
 
@@ -73,7 +76,7 @@ def guess_roles(cols: List[Dict], rows: int) -> List[str]:
     """See the module docstring: outputs are the trailing block from the first measurement-like column."""
     first_out = len(cols)
     for i, c in enumerate(cols):
-        if c["constant"] or c["empty"] or c.get("paths"):
+        if c["constant"] or c["empty"] or c.get("paths") or _SEED_NAME.match(c["name"]):
             continue
         # a measurement: many distinct numbers - or, in a small table, fractional values that never repeat
         unique_frac = not c.get("integer", True) and c["distinct"] >= rows - c["missing"] and rows >= 4
@@ -84,6 +87,8 @@ def guess_roles(cols: List[Dict], rows: int) -> List[str]:
     for i, c in enumerate(cols):
         if c["constant"] or c["empty"]:
             roles.append("ignore")
+        elif _SEED_NAME.match(c["name"]):
+            roles.append("mc_seed")
         elif c["name"] == "round" and c["kind"] == "number":     # EV0f: the launcher's round - never a parameter or output
             roles.append("id")
         elif c.get("paths") and (c["distinct"] > rows // 2 or _PATH_NAME.search(c["name"])):
@@ -115,7 +120,9 @@ def guess_from_names(names: List[str]) -> Dict[str, str]:
         last_in = next((i for i, n in enumerate(names) if _OUT_NAME.search(n)), -1)   # k,c,overshoot,... - k, c in)
     out: Dict[str, str] = {}
     for i, n in enumerate(names):
-        if _ID_NAME.search(n) or _PATH_NAME.search(n):
+        if _SEED_NAME.match(n):
+            out[n] = "mc_seed"
+        elif _ID_NAME.search(n) or _PATH_NAME.search(n):
             out[n] = "ignore"
         elif _HOLD_NAME.search(n):
             out[n] = "hold"

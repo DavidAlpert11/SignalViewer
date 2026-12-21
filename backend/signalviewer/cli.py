@@ -1226,10 +1226,12 @@ def sweep_question(a, df) -> dict:
     roles.update(q.get("roles") or {})
     for r in a.role or []:
         if "=" not in r:
-            raise ValueError(f"--role '{r}': write COLUMN=ROLE (param, hold, output, id, ignore)")
+            raise ValueError(f"--role '{r}': write COLUMN=ROLE (param, hold, output, id, ignore, mc_seed)")
         c, v = (x.strip() for x in r.split("=", 1))
         roles[c] = {"scenario": "hold", "parameter": "param", "option": "param"}.get(v, v)
     q["roles"] = roles
+    if getattr(a, "mc_statistic", None):                 # MC: the samples of a set in one scenario judged together
+        q["monteCarlo"] = {**(q.get("monteCarlo") or {}), "statistic": a.mc_statistic}
     if a.goal:
         col, _, sense = a.goal.partition(":")
         q["goal"] = {**(q.get("goal") or {}), "column": col.strip(), "direction": "max" if sense.strip() == "max" else "min"}
@@ -2007,7 +2009,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--top", type=int, default=5, help="how many of the best sets to list")
     p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer sets hold")
     p.add_argument("--role", action="append", metavar="COLUMN=ROLE", help="a column's role: param, hold (a scenario), "
-                   "output, id, ignore, option (a design choice; with --options)")
+                   "output, id, ignore, option (a design choice; with --options), mc_seed (the Monte Carlo seed - guessed "
+                   "for a column named seed, mc, mc_index or iteration)")
+    p.add_argument("--mc-statistic", choices=("mean", "median", "p90", "worst"), help="Monte Carlo (a column of role "
+                   "mc_seed): how a set's samples in one scenario are judged - default mean; a condition must hold in "
+                   "that share of them (worst: all, p90: 90 %%, mean / median: half)")
     p.add_argument("--derive", action="append", metavar="NAME=FORMULA", help="a new column from a formula per run "
                    "(deg2rad, rad2deg, hypot, wrap180, wrappi, mean / sum / min / max of several, pow, abs, sin...)")
     p.add_argument("--goal", metavar="COLUMN[:min|max]", help="what to optimize (default: min)")

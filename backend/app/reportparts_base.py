@@ -130,6 +130,11 @@ S: Dict[str, Dict[str, Any]] = {
         "sv_closest": "The closest, **{set}**, misses {lim} by {d}.",
         "sv_closest_in": "The closest, **{set}**, misses {lim}.",
         "sv_study_best": "The best: **{set}**.",
+        "sv_study_mc_better": "Monte Carlo ({n} paired samples, the {stat} of each scenario's samples): the best is better than "
+                              "the runner-up with 95 % confidence (difference {lo} .. {hi}).",
+        "sv_study_mc_cannot": "Monte Carlo ({n} paired samples, the {stat} of each scenario's samples): the best and the "
+                              "runner-up cannot be told apart (difference {lo} .. {hi}) - more samples needed.",
+        "sv_study_mc_few": "Monte Carlo: too few samples to compare the best with the runner-up ({n} in common) - run more samples.",
         "sv_worst_margin": "worst (margin)",
         "none_msg": "No byte stream with repeating messages in the open files (a signal of whole numbers 0..255 byte by byte, or columns byte_0..byte_N one message per row).",
         "msg_intro": "**{name}**{file} - **{n} messages** in {d} s ({bytes} bytes); header **{h}**; {cs}.",
@@ -561,6 +566,11 @@ S: Dict[str, Dict[str, Any]] = {
         "sv_closest": "הקרוב ביותר, **{set}**, מחטיא את {lim} ב-{d}.",
         "sv_closest_in": "הקרוב ביותר, **{set}**, מחטיא את {lim}.",
         "sv_study_best": "הטוב ביותר: **{set}**.",
+        "sv_study_mc_better": "מונטה קרלו ({n} דגימות מזווגות, ה-{stat} של הדגימות בכל תרחיש): הטוב ביותר עדיף על השני "
+                              "בביטחון של 95 % (הפרש {lo} .. {hi}).",
+        "sv_study_mc_cannot": "מונטה קרלו ({n} דגימות מזווגות, ה-{stat} של הדגימות בכל תרחיש): אי אפשר להבחין בין הטוב ביותר "
+                              "לשני (הפרש {lo} .. {hi}) - נדרשות דגימות נוספות.",
+        "sv_study_mc_few": "מונטה קרלו: מעט מדי דגימות כדי להשוות את הטוב ביותר לשני ({n} משותפות) - הריצו דגימות נוספות.",
         "sv_worst_margin": "הגרוע (מרווח)",
         "none_msg": "אין בקבצים הפתוחים זרם בתים עם הודעות חוזרות (סיגנל של מספרים שלמים 0..255 בית אחר בית, או עמודות byte_0..byte_N הודעה בשורה).",
         "msg_intro": "**{name}**{file} - **{n} הודעות** ב-{d} ש' ({bytes} בתים); כותרת **{h}**; {cs}.",

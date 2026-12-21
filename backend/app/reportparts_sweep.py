@@ -430,6 +430,10 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
         said = lab("holds", n=c["feasible"], of=c["values"])
         if c["feasible"] and best.get("rank"):                # R48-C1: the best set in words, beside the count
             said += " " + S_["sv_study_best"].format(set=" · ".join("%s %s" % (k, e(best["values"].get(k))) for k in result["shared"]))
+        cmp = (result.get("monteCarlo") or {}).get("compare")
+        if cmp:                                               # MC: the best against the runner-up, paired on the seeds
+            key = {"better": "sv_study_mc_better", "cannot_tell": "sv_study_mc_cannot"}.get(cmp["verdict"], "sv_study_mc_few")
+            said += " " + S_[key].format(n=cmp["n"], stat=result["monteCarlo"]["statistic"], lo=e(cmp["ci_low"]), hi=e(cmp["ci_high"]))
         p.say(said)
         if L.get("#hl"):
             p.hl("info" if c["feasible"] else "fail", 0.2 if c["feasible"] else 1.0, L["#hl"].replace("{h}", str(c["feasible"])).replace("{n}", str(c["values"])))
