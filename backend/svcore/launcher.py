@@ -755,9 +755,10 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                 if now_rec.get(kept):          # Stop now / the round's end while it ran: kept (its record is written again)
                     record[kept] = now_rec[kept]
             _write_record(rdir, record)
-        if farm_settings(s)["returns"] != "queued":
+        if farm_settings(s)["returns"] != "queued" and (mode == "run" or wrapper):
             # B1: the commands' return ended the runs - the round has ended: its merge (EV4: the user's program) runs
-            # now, once; a farm that only queued them ends on its results (status)
+            # now, once; a farm that only queued them, or a launcher's one command per table that hands them on, ends
+            # on its results (status)
             end_round(s, r.round, "stopped" if record.get("stopped_at") or _STOPS[os.path.abspath(rdir)].is_set() else "runs_ended")
         if on_done:
             on_done()
@@ -1517,7 +1518,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     now = time.time()
     # every command returned and that ended its runs (or nothing of the app's runs: no record; or the round has ended):
     # what is there is whole
-    every_ended = (bool(fin) and not queued) or not rec or ended is not None
+    # (one command per table that is not a wrapper - a launcher that hands the runs on - ends no run by its return)
+    procs_ended = bool(fin) and not queued and (rec.get("mode") == "run" or wrapper)
+    every_ended = procs_ended or not rec or ended is not None
 
     def marker(rid: str, table: str) -> bool:
         return bool(comp["done_glob"]) and bool(glob.glob(os.path.join(s.folder, ph.render(
@@ -1639,7 +1642,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         # B1: the round has just ended - its merge, once (end_round is idempotent); then read again from what it made
         why = ("stopped" if stopped else "time_limit" if by_time else
                "queue_gone" if any(x["run_id"] in gone for x in runs if x["state"] == "missing") else
-               "results_in" if queued else "runs_ended")
+               "runs_ended" if procs_ended else "results_in")
         rec = end_round(s, r.round, why, raw_how if why == "results_in" and raw_how else ("rows" if why == "results_in" else ""))
         if mby != "app":                         # the user's program (or the wrapper's file) made the table: read it
             return status(s, k, collect, save, snapshot)
