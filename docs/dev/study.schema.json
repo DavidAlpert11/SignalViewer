@@ -558,6 +558,16 @@
         "null"
        ],
        "description": "EV2: a run still going after this many seconds is stopped and counted as failed"
+      },
+      "settle_s": {
+       "type": "number",
+       "minimum": 0,
+       "default": 1,
+       "description": "B1: a result file whose size has not changed this many seconds is fully written (when its run's process is not the app's to watch: a farm, a wrapper)"
+      },
+      "done_glob": {
+       "type": "string",
+       "description": "B1: a file the run writes after its result ({{run_id}}, {{table}}; relative to the study) - when given, a result counts once its marker exists"
       }
      },
      "required": [],

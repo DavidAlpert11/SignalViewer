@@ -6,7 +6,7 @@
     python -m signalviewer.study pool   drones.svstudy.json [--pick first|spread|all|where --n 100 --where EXPR]
     python -m signalviewer.study submit drones.svstudy.json [--round K] [--yes] [--clean | --no-clean]
     python -m signalviewer.study wait   drones.svstudy.json [--round K] [--timeout S]
-    python -m signalviewer.study merge  drones.svstudy.json [--round K]          # read the round's results again; its report
+    python -m signalviewer.study merge  drones.svstudy.json [--round K]          # merge the round's results now; its report
     python -m signalviewer.study loop   drones.svstudy.json [--max-rounds N] [--local] [--strategy genetic] [--clean | --no-clean]
     python -m signalviewer.study demo   examples/smart_sweep_demo/demo.svstudy.json [--max-rounds N]
     python -m signalviewer.study demo-sim params.json                          # one run of the demo simulator
@@ -303,6 +303,9 @@ def cmd_loop(a: argparse.Namespace) -> int:
     return code
 
 
+END_WORDS = {"runs_ended": "every run's program ended", "results_in": "every run's result came back",
+             "time_limit": "its time limit (status.timeout_s)", "queue_gone": "its runs left the farm's queue",
+             "stopped": "Stop now"}
 STOP_WORDS = {"converged": "the best no longer improves", "target": "the goal's value was reached",
               "max_rounds": "the rounds the study allows were run", "max_runs": "the runs the study allows were run",
               "time": "the time the study allows is over"}
@@ -425,7 +428,8 @@ def cmd_wrap(a: argparse.Namespace) -> int:
 
 
 def cmd_merge(a: argparse.Namespace) -> int:
-    """EV4: the round's results merged again (the merge program run again when the study has one) and its report."""
+    """EV4 / B2: the round's results merged now (the merge program too, when the study has one) and its report - a round
+    still running (or stopped) too: a snapshot of what is there (partial); the round's own merge still runs at its end."""
     from svcore import launcher as L
     s = _load(a.study)
     try:
@@ -441,6 +445,17 @@ def cmd_merge(a: argparse.Namespace) -> int:
               + f", missing {rep['missing']}, rows of no run {rep['unmatched']}, duplicate rows {rep['duplicates']}")
         if rep["outputs_missing"]:
             print("Outputs no row has: " + ", ".join(rep["outputs_missing"]))
+        if rep.get("partial"):
+            print("Partial: the round has not ended - merged on what is there now; its own merge runs when it ends.")
+        elif rep.get("ended"):
+            print(f"The round ended: {END_WORDS.get(rep['ended']['reason'], rep['ended']['reason'])}.")
+        if rep.get("no_result_count"):
+            more = rep["no_result_count"] - len(rep["no_result"])
+            print(f"Runs without a result ({rep['no_result_count']}): " + ", ".join(rep["no_result"]) + (f" and {more} more" if more > 0 else ""))
+        sk = rep.get("skipped") or {}
+        if sk.get("rows"):
+            print(f"Skipped {sk['rows']} empty line(s) or row(s) of empty cells: "
+                  + "; ".join(f"{w['file']} line {', '.join(map(str, w['lines']))}" for w in sk["where"]))
     return EXIT_OK if not failed and not rep["missing"] else EXIT_FAILED
 
 
@@ -456,7 +471,8 @@ HELPS = {
     "wait": "wait for a round's results to come back (exit 4: some failed, 5: timed out)",
     "loop": "run the study round after round until its stop condition (next.stop) - headless run until done",
     "demo": "the smart-sweep demo study round after round, with the gap to the full-grid optimum",
-    "merge": "read a round's results again (the merge program too) and its check: sent, back, failed, missing",
+    "merge": "merge a round's results now (the merge program too) and its check: sent, back, failed, missing - a round "
+             "still running too (a snapshot: partial, the runs without a result listed)",
     "pool": "the envelope (the space) as a pool: its sets and runs, how many are left, what a round would take",
     "example": "a guided example study of running from the app, written fresh into a folder (no name: the list)",
     "demo-sim": "one run of the demo simulator (a parameters file)",

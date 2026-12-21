@@ -1035,4 +1035,7 @@ export const swHe: typeof swEn = {
   swContourBest: "הטוב ביותר", swContourEdge: "גבול התנאים",
   swContourFew: "יש מעט מדי הרצות בחתך הזה כדי לצייר קווי גובה: בחרו ערכים אחרים תחת 'האחרים', או כל הסטים.",
   swAddChartKind: "הוספת גרף מסוג", swRepContour: "קווי גובה: {z} לפי {x} ו-{y}",
+  /* B4: a results table opened with empty lines or rows of empty cells */
+  swRowsSkipped: "{name}: דולגו {n} שורות ריקות או שורות של תאים ריקים ({where}). תא ריק הוא ערך חסר.",
+  swRowsSkippedAt: "{file} שורה {lines}",
 };

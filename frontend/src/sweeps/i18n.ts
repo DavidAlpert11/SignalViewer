@@ -1040,6 +1040,9 @@ export const swEn = {
   swContourBest: "best", swContourEdge: "conditions' boundary",
   swContourFew: "Too few runs in this slice to draw contours: choose other values under Others, or every set.",
   swAddChartKind: "Add a chart of a kind", swRepContour: "Contours: {z} over {x} and {y}",
+  /* B4: a results table opened with empty lines or rows of empty cells */
+  swRowsSkipped: "{name}: {n} empty lines or rows of empty cells skipped ({where}). An empty cell is a missing value.",
+  swRowsSkippedAt: "{file} line {lines}",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

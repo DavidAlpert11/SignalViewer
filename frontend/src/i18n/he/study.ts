@@ -515,4 +515,11 @@ export const he: typeof en = {
   scBudget: "לעצור אחרי {runs} הרצות = בערך {points} נקודות של {per} הרצות כל אחת.",
   scNeedStudy: "קודם פותחים מחקר (סריקות ▸ מחקר חדש או פתיחת מחקר): התרחישים נבחרים בהרצות הבאות שלו.",
   nrBy_missing: "התרחישים החסרים",
+  /* B1 / B2 / B4: why a round ended, Merge now, what the results files skipped */
+  nrMergeNow: "למזג עכשיו", nrMergeNowTip: "למזג את התוצאות שיש עכשיו - תמונת מצב, הסבב ממשיך; המיזוג שלו עצמו עדיין ירוץ פעם אחת כשיסתיים. תוכנית המיזוג שלכם רצה גם היא כשיש למחקר כזו.",
+  nrMergedNow: "מוזג עכשיו: ל-{back} מתוך {sent} ריצות יש תוצאות עד כה.",
+  nrNoResult: "בלי תוצאה ({n}):",
+  nrEnded_runs_ended: "הסתיים: התוכנית של כל ריצה הסתיימה", nrEnded_results_in: "הסתיים: התוצאה של כל ריצה חזרה",
+  nrEnded_time_limit: "הסתיים: הזמן המרבי שלו", nrEnded_queue_gone: "הסתיים: הריצות שלו יצאו מהתור של החווה", nrEnded_stopped: "הסתיים: לעצור עכשיו",
+  nrSkipped: "דולגו {n} שורות ריקות או שורות של תאים ריקים:",
 };
