@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
+import SCHEMA from "../../../docs/dev/study.schema.json";
 import { atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
@@ -170,6 +171,71 @@ describe("EV0c: Columns holds the definition", () => {
     s = setLink(s, ["Kp", "Kd"], "A");
     expect(linkGroups(s)).toEqual({ A: ["Kd", "Kp"].sort((a, b) => planColumns(s).findIndex((c) => c.name === a) - planColumns(s).findIndex((c) => c.name === b)) });
     expect(badLinks(s)).toEqual(["A"]);                                         // 2 values against 16: cannot move together
+  });
+
+  it("WP-D1: a design choice and a working assumption, as the opened table's Columns makes them", async () => {
+    const { planColumns, planRole, setEnvelope, setPlanRole, removeColumn } = await import("./setup");
+    const { roleList } = await import("./columnRoles");
+    // one list for both screens; the definition leaves identifiers out
+    expect(roleList("plan").map((x) => x.r)).toEqual(roleList("table").map((x) => x.r).filter((r) => r !== "ident"));
+    let s = newSetupStudy("Controllers");
+    s = setPlanRole(s, "controller", "option");
+    s = setEnvelope(s, "controller", "PID, LQR");
+    s = setPlanRole(s, "kp", "param");
+    s = setEnvelope(s, "kp", "1, 2");
+    s = setPlanRole(s, "filter", "option");                                    // the second: under the root's first value
+    s = setEnvelope(s, "filter", "A, B");
+    // the study file's own blocks: a parameter (its values as typed) and the top-level `options` tree (SX3)
+    expect(s.shared?.map((p) => p.name)).toEqual(["controller", "kp", "filter"]);
+    expect(s.search?.params.controller.text).toBe("PID, LQR");
+    expect(s.options).toEqual({ column: "controller", values: { PID: { params: [], options: { column: "filter", values: { A: { params: [] }, B: { params: [] } } } }, LQR: { params: [] } } });
+    expect(planRole(s, "controller")).toBe("option");
+    expect(planRole(s, "kp")).toBe("param");
+    // the values typed again: a value kept keeps what is under it, a new one is a new branch
+    s = setEnvelope(s, "controller", "PID, LQR, MPC");
+    expect(Object.keys(s.options!.values)).toEqual(["PID", "LQR", "MPC"]);
+    expect(s.options!.values.PID.options?.column).toBe("filter");
+    // back to a plain parameter: out of the tree (the root: no tree), its values stay
+    s = setPlanRole(s, "controller", "param");
+    expect(s.options).toBeUndefined();
+    expect(s.search?.params.controller.text).toBe("PID, LQR, MPC");
+    // a working assumption: a scenario (it runs at every value) listed in the first table's `assume` (TR9)
+    s = setPlanRole(s, "payload", "assume");
+    s = setEnvelope(s, "payload", "1, 2, 3");
+    expect(planColumns(s).find((c) => c.name === "payload")).toMatchObject({ role: "assume", count: 3 });
+    expect(s.tables[0].roles?.payload).toBe("scenario");
+    expect(s.start?.scenarios?.T1.payload).toEqual([1, 2, 3]);
+    expect(s.tables[0].assume).toEqual(["payload"]);
+    s = setPlanRole(s, "payload", "hold");                                      // a plain scenario again, the values kept
+    expect(s.tables[0].assume).toBeUndefined();
+    expect(s.start?.scenarios?.T1.payload).toEqual([1, 2, 3]);
+    s = setPlanRole(s, "payload", "assume");
+    s = removeColumn(s, "payload");
+    expect(s.tables[0].assume).toBeUndefined();
+    expect(planRole(s, "payload")).toBeNull();
+  });
+
+  it("WP-D1: the study file written fits its schema (option and assumption blocks)", async () => {
+    const { setEnvelope, setPlanRole } = await import("./setup");
+    let s = newSetupStudy("Controllers");
+    s = setEnvelope(setPlanRole(s, "controller", "option"), "controller", "PID, LQR");
+    s = setEnvelope(setPlanRole(s, "kp", "param"), "kp", "1:1:4");
+    s = setEnvelope(setPlanRole(s, "wind", "assume"), "wind", "0, 5");
+    // the parts the schema names for these blocks (no JSON-schema library in the frontend: the contract's own fields)
+    const schema = SCHEMA as any;     // eslint-disable-line @typescript-eslint/no-explicit-any -- the contract read as data
+    const tableProps = schema.properties.tables.items.properties;
+    expect(tableProps.assume.type).toBe("array");
+    expect(s.tables[0].assume!.every((x) => typeof x === "string")).toBe(true);
+    expect(Object.values(s.tables[0].roles ?? {}).every((r) => tableProps.roles.additionalProperties.enum.includes(r))).toBe(true);
+    const node = schema.$defs.optionNode;
+    const check = (n: Record<string, unknown>) => {
+      for (const k of node.required) expect(n).toHaveProperty(k);
+      for (const sub of Object.values(n.values as Record<string, { params?: unknown[]; options?: Record<string, unknown> }>)) {
+        expect(Object.keys(sub).every((k) => k in node.properties.values.additionalProperties.properties)).toBe(true);
+        if (sub.options) check(sub.options);
+      }
+    };
+    check(s.options as unknown as Record<string, unknown>);
   });
 });
 

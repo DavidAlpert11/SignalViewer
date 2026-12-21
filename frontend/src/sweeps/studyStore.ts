@@ -120,6 +120,9 @@ export function applyStudyTable(index: number, tableId: string): void {
   const options = get().study?.options ? prune(get().study?.options, (c) => have.has(c)) : asked.options;
   const question = { ...asked, options };
   if (!options) delete question.options;
+  // TR9: the study table's working assumptions, on the columns this table has (none named: the table keeps its own)
+  const assume = spec.assume ? spec.assume.filter((c) => have.has(c)) : asked.assume;
+  if (assume?.length) question.assume = assume; else delete question.assume;
   asRead.set(t.tableId, { question: JSON.stringify(question), goal: { constraints: spec.constraints, objective: spec.objective, aggregate: spec.aggregate, drop: spec.drop } });
   useSweeps.setState({ studies: st.studies.map((x, i) => (i === index
     ? { ...x, columns: x.columns.map((c) => (roles[c.name] && roles[c.name] !== c.role ? { ...c, role: roles[c.name] } : c)), question, studyTable: tableId } : x)) });
@@ -231,7 +234,14 @@ function followTableGoals(st: ReturnType<typeof useSweeps.getState>, prev: Retur
     // back to the goal as it was read (an Undo): the study table's own words again, not a rewrite of them
     const patch = read && read.question === JSON.stringify(t.question) ? read.goal
       : Object.fromEntries(Object.entries(goalToStudy(t.question, values).patch).filter(([, v]) => v !== undefined));
-    tables = tables.map((x) => (x.id === t.studyTable ? { ...x, ...patch } : x));
+    // TR9: a working assumption chosen in the table's Columns is the study table's too (the field goes when none is left)
+    const assume = JSON.stringify(was.question.assume ?? []) !== JSON.stringify(t.question.assume ?? []) ? t.question.assume ?? [] : null;
+    tables = tables.map((x) => {
+      if (x.id !== t.studyTable) return x;
+      const next = { ...x, ...patch };
+      if (assume) { if (assume.length) next.assume = assume; else delete next.assume; }
+      return next;
+    });
     if (JSON.stringify(was.question.options) !== JSON.stringify(t.question.options)) options = { tree: t.question.options };
   }
   const sameTables = tables === study.tables || JSON.stringify(tables) === JSON.stringify(study.tables);

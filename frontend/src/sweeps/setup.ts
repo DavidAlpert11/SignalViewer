@@ -5,6 +5,8 @@
    `search`, `start`, a table's roles / objective, `launcher` - edited in place, so the engine (the loop, the
    next runs) reads exactly what is shown. Pure functions on a Study: Vitest checks them. */
 import { perPointLocal } from "./scenarioChoice";
+import { asOption, baseOf, type RoleChoice } from "./columnRoles";
+import { optionColumns, prune, removeOption, type OptionNode } from "./options";
 import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
 
 type Scale = "linear" | "log" | "values";
@@ -539,38 +541,77 @@ export function setupDone(s: Study, fromTable: boolean): boolean[] {
 
 /** A column of the table round 1 will write, as Columns shows it before any run: its role and its envelope (the
  *  values to run, as typed) - parameters and scenarios from `shared` / `search` / `start.scenarios`, the rest from the
- *  first table's roles. Identifiers are "not used" (a study's roles have no id). */
-export type PlanRole = "param" | "hold" | "output" | "ignore";
+ *  first table's roles. The roles are the opened table's (sweeps/columnRoles.ts) without identifiers (a study's roles
+ *  have no id): a design choice is a parameter named by the study's `options` tree (SX3), a working assumption a
+ *  scenario named by the first table's `assume` list (TR9). */
+export type PlanRole = Exclude<RoleChoice, "ident">;
 interface PlanColumn { name: string; role: PlanRole; text: string; count: number | null }
 
 /** A parameter's envelope as typed (`text`), else as its range / list reads back. */
 const envelopeText = (s: Study, p: ParamRow): string => s.search?.params?.[p.name]?.text ?? paramLine(p).slice(p.name.length + 2);
 
+/** TR9: the first table's working assumptions (scenario columns). */
+const assumedOf = (s: Study): string[] => firstTable(s)?.assume ?? [];
+
+function setAssumed(s: Study, name: string, on: boolean): Study {
+  const t = firstTable(s);
+  if (!t) return s;
+  const had = (t.assume ?? []).filter((x) => x !== name);
+  const assume = on ? [...had, name] : had;
+  const next: StudyTable = { ...t, assume };
+  if (!assume.length) delete next.assume;          // the field goes when none is left (as the table's question does)
+  s.tables = [next, ...s.tables.slice(1)];
+  return s;
+}
+
+/** SX3: the study's design choices with `name` out of them (an option column, or a parameter under a value). */
+function dropFromTree(s: Study, name: string): Study {
+  const tree = prune(removeOption(s.options, name), (c) => c !== name);
+  if (tree) s.options = tree; else delete s.options;
+  return s;
+}
+
 export function planColumns(s: Study): PlanColumn[] {
-  const ps: PlanColumn[] = params(s).map((p) => ({ name: p.name, role: "param", text: envelopeText(s, p), count: fineCount(p) }));
-  const sc: PlanColumn[] = [...scenarios(s).map((x) => ({ name: x.name, role: "hold" as const, text: x.values.join(", "), count: x.values.length })),
-    ...Object.entries(ranges(s)).map(([name, r]) => ({ name, role: "hold" as const, text: `range ${r[0]}:${r[1]}`, count: null }))];
+  const opts = new Set(optionColumns(s.options)), assumed = new Set(assumedOf(s));
+  const ps: PlanColumn[] = params(s).map((p) => ({ name: p.name, role: opts.has(p.name) ? "option" : "param", text: envelopeText(s, p), count: fineCount(p) }));
+  const hold = (name: string): PlanRole => (assumed.has(name) ? "assume" : "hold");
+  const sc: PlanColumn[] = [...scenarios(s).map((x) => ({ name: x.name, role: hold(x.name), text: x.values.join(", "), count: x.values.length })),
+    ...Object.entries(ranges(s)).map(([name, r]) => ({ name, role: hold(name), text: `range ${r[0]}:${r[1]}`, count: null }))];
   const seen = new Set([...ps, ...sc].map((c) => c.name));
   // a scenario named by the roles with no values to run yet (I have results: its values are the table's)
   const rest: PlanColumn[] = Object.entries(firstTable(s)?.roles ?? {}).filter(([n, r]) => !seen.has(n) && (r === "output" || r === "ignore" || r === "scenario"))
-    .map(([n, r]) => ({ name: n, role: (r === "scenario" ? "hold" : r) as PlanRole, text: "", count: null }));
+    .map(([n, r]) => ({ name: n, role: r === "scenario" ? hold(n) : r as PlanRole, text: "", count: null }));
   return [...ps, ...sc, ...rest];
 }
 
 export const planRole = (s: Study, name: string): PlanRole | null => planColumns(s).find((c) => c.name === name)?.role ?? null;
 
-/** A column's envelope typed: a parameter's values (kept as typed, `search.params[p].text`), a scenario's values. */
+/** A column's envelope typed: a parameter's values (kept as typed, `search.params[p].text`), a scenario's values; a
+ *  design choice's values are its branches too (a value kept keeps what is under it). */
 export function setEnvelope(s: Study, name: string, text: string): Study {
   const role = planRole(s, name);
-  if (role === "hold") {
+  if (role === null) return s;
+  const base = baseOf(role);
+  if (base === "hold") {
     const r = rangeOf(text);
     return r ? setRange(s, name, r) : setScenario(dropRange(s, name, firstTable(s)?.id ?? ""), name, { name, values: parseValues(text) });
   }
-  if (role !== "param") return s;
+  if (base !== "param") return s;
   const old = params(s).find((p) => p.name === name);
   s = setParam(s, name, paramFromText(name, text.trim(), old?.count ?? DEFAULT_COUNT));
   const sp = s.search!.params[name];
   s.search = { ...s.search!, params: { ...s.search!.params, [name]: { ...sp, ...(text.trim() ? { text: text.trim() } : {}) } } };
+  return role === "option" ? setOptionValues(s, name, parseValues(text)) : s;
+}
+
+/** SX3: an option column's branches follow its values as typed - a value kept keeps its parameters and options. */
+function setOptionValues(s: Study, name: string, values: (string | number)[]): Study {
+  const walk = (n: OptionNode): OptionNode => {
+    const vals = Object.fromEntries(Object.entries(n.values).map(([v, sub]) => [v, sub.options ? { ...sub, options: walk(sub.options) } : sub]));
+    if (n.column !== name) return { ...n, values: vals };
+    return { ...n, values: Object.fromEntries(values.map((v) => { const k = String(v); return [k, vals[k] ?? { params: [] }]; })) };
+  };
+  if (s.options) s.options = walk(s.options);
   return s;
 }
 
@@ -580,26 +621,33 @@ function dropRole(s: Study, name: string): Study {
   return s;
 }
 
-/** A column's role changed (or a new column, `planRole` null): its envelope goes with it between parameter and scenario. */
+/** A column's role changed (or a new column, `planRole` null): its envelope goes with it between parameter and
+ *  scenario. A design choice is a parameter put into the study's `options` (as the opened table's Columns does:
+ *  sweeps/columnRoles.asOption), a working assumption a scenario listed in the first table's `assume`. */
 export function setPlanRole(s: Study, name: string, role: PlanRole): Study {
   const was = planRole(s, name);
   if (was === role || !name.trim()) return s;
   const text = planColumns(s).find((c) => c.name === name)?.text ?? "";
   s = removeColumn(s, name);
-  if (role === "param") {
+  const base = baseOf(role);
+  if (base === "param") {
     s = setParam(s, "", { name, min: null, max: null, step: null, scale: "linear", values: [], count: DEFAULT_COUNT });
+    if (role === "option") s.options = asOption(s.options, name, parseValues(text));
     return text ? setEnvelope(s, name, text) : s;
   }
-  if (role === "hold") return rangeOf(text) ? setRange(s, name, rangeOf(text)!) : setScenario(s, "", { name, values: parseValues(text) });
+  if (base === "hold") {
+    s = rangeOf(text) ? setRange(s, name, rangeOf(text)!) : setScenario(s, "", { name, values: parseValues(text) });
+    return role === "assume" ? setAssumed(s, name, true) : s;
+  }
   const t = firstTable(s);
-  if (t) s.tables = [{ ...t, roles: { ...(t.roles ?? {}), [name]: role } }, ...s.tables.slice(1)];
+  if (t) s.tables = [{ ...t, roles: { ...(t.roles ?? {}), [name]: role as "output" | "ignore" } }, ...s.tables.slice(1)];
   return withTemplate(s);
 }
 
 export function removeColumn(s: Study, name: string): Study {
   const was = planRole(s, name);
-  if (was === "param") return removeParam(s, name);
-  if (was === "hold") return removeScenario(s, name);
+  if (was === "param" || was === "option") return removeParam(dropFromTree(s, name), name);
+  if (was === "hold" || was === "assume") return removeScenario(setAssumed(s, name, false), name);
   return withTemplate(dropRole(s, name));
 }
 
