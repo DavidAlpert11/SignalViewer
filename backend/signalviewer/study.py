@@ -275,15 +275,19 @@ def cmd_loop(a: argparse.Namespace) -> int:
         s = _load(a.study)
         try:
             # EV8: the next round as the study chooses it (next.strategy: pool / near / genetic / external), or --strategy
-            # MC adaptive: while the leaders are not told apart, the next round gives them more samples (as run_until)
-            pts = loop.points(s)
-            prop = loop.propose(s, a.strategy, {"samples": True} if pts and pts[-1].get("mc_open") else None)
+            # B2: a round ended by Stop now - what did not run is sent again first (as run_round); MC adaptive: while
+            # the leaders are not told apart, more samples for them, else the study's strategy (loop.propose_next)
+            prop = loop.resend_stopped(s)
+            if prop is not None:
+                print(f"Round {prop['round']} was stopped: its {prop['runs']} runs that did not run are sent again.")
+            else:
+                prop = loop.propose_next(s, a.strategy)
             if prop["exhausted"] or not prop["runs"]:
                 print("Nothing left to propose at the smallest step.")
                 return EXIT_EXHAUSTED
             s = studies.load(a.study)
             _local(s, a.local)
-            L.submit(s, wait=False, clean=a.clean)
+            L.submit(s, wait=False, clean=a.clean, rerun=bool(prop.get("again")))
             c, st = L.wait(s, timeout=a.timeout)
         except (L.LauncherError, StudyError) as e:
             return _err(str(e))

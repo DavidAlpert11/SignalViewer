@@ -553,8 +553,11 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
     """Propose, hand the runs over (the launcher block: a local pool or your launcher), wait for their results
     in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
     study says)."""
-    again = nothing_back(s) and not manual
-    if again:
+    resend = resend_stopped(s) if not manual or manual.get("adaptive") else None
+    again = nothing_back(s) and not manual and resend is None
+    if resend is not None:
+        p = resend
+    elif again:
         # a round that brought nothing back (every run failed - the program fixed since) is sent again, not followed
         # by a new round chosen from nothing (the student's review: a failed round 1 was a dead end)
         last = s.history[-1]
@@ -563,12 +566,14 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
         studies.save(s)
         p = {"round": last.round, "candidates": len({tuple(sorted(q.values.items(), key=str)) for q in last.proposals}),
              "runs": len(last.proposals), "exhausted": False, "again": True}
+    elif manual and manual.get("adaptive"):
+        p = propose_next(s, strategy)
     else:
         p = propose(s, strategy, manual)
     if p["exhausted"]:
         return {**p, "code": 3}
     s = studies.load(s.path)
-    L.submit(s, clean=clean)
+    L.submit(s, clean=clean, rerun=resend is not None)     # a resend keeps the round's results (never emptied)
     # C3: the round's own time limit (status.timeout_s; Run settings warns when a wrapper or a farm has none) - without
     # one the round still ends: its wrapper ends (C1), the farm's queue check (C4), Stop now, a failed merge (C7)
     code, st = L.wait(s, timeout=L.round_timeout(s), poll=0.2, on_poll=on_poll)
@@ -591,6 +596,58 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
     point = (measure_fn or measure)(s)
     append_point(s, point)
     return {**p, "code": code, "status": st, "point": point}
+
+
+def samples_due(s: studies.Study, pts: Optional[List[Dict[str, Any]]] = None) -> bool:
+    """MC adaptive: the next round gives the leaders more samples - as the last round's point says when it is that
+    round's point, else judged now (a round run without its point: stopped, then merged by hand)."""
+    pts = points(s) if pts is None else pts
+    last = s.history[-1].round if s.history else 0
+    if pts and pts[-1].get("round") == last:
+        return bool(pts[-1].get("mc_open"))
+    return wants_samples(s)
+
+
+def propose_next(s: studies.Study, strategy: Optional[str] = None) -> Dict[str, Any]:
+    """The loop's next round: more samples for the leaders while they are not told apart (MC adaptive), else - and when
+    no set can get more (each has `up_to`) - the round the study's strategy chooses. Never a silent end because the
+    samples are used up."""
+    if samples_due(s):
+        p = propose(s, None, {"samples": True})
+        if not p["exhausted"] and p["runs"]:
+            return p
+        s = studies.load(s.path) if s.path else s
+    return propose(s, strategy)
+
+
+def resend_stopped(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """B2: the last round ended by Stop now with runs that did not run to their end (stopped, or no result): continuing
+    sends those runs again in the same round (its other results kept - as *Re-run failed*), not a new round over them.
+    None when there is nothing to send again. The proposal's shape (`again`)."""
+    if not s.history or not s.path:
+        return None
+    last = s.history[-1]
+    try:
+        rdir = L.round_dir(s, last)
+        if L.running(s, last.round):
+            return None
+        ended = (L._read_record(rdir).get("ended") or {}).get("reason")
+        if ended != "stopped":
+            return None
+        st = L.status(s, last.round, collect=False, save=False)
+    except L.LauncherError:
+        return None
+    left = {x["run_id"] for x in st["runs"] if x["state"] == "missing" or (x["state"] == "failed" and x.get("code") == L.STOPPED)}
+    if not left:
+        return None
+    s2 = studies.load(s.path)
+    for q in s2.history[-1].proposals:
+        if q.run_id in left:
+            q.state = "pending"
+    studies.save(s2)
+    return {"round": last.round, "candidates": len({tuple(sorted(q.values.items(), key=str)) for q in last.proposals
+                                                    if q.run_id in left}),
+            "runs": len(left), "exhausted": False, "again": True, "resent": sorted(left)}
 
 
 def nothing_back(s: studies.Study) -> bool:
@@ -713,7 +770,7 @@ def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None,
     while (s.history[-1].round if s.history else 0) - start < limit and not _STOP.get(_key(s)):
         pts = points(s)
         # MC adaptive: while the leaders are not told apart, the next round gives them more samples
-        manual = {"samples": True} if pts and pts[-1].get("mc_open") else None
+        manual = {"samples": True, "adaptive": True} if samples_due(s, pts) else None
         out = run_round(s, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual)
         s = studies.load(s.path)
         if on_round:

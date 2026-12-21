@@ -272,6 +272,8 @@ time limit, no results - with its time and its log; *Re-run failed* sends those 
 *Merge now* (while the round runs, or after *Stop now*) / *Merge again* (once it has ended) - one button - merges the
 results that are there now (your merge program runs too): on a round still running it is a snapshot - the report says
 *partial* and lists the runs without a result (`no_result`), and the round's own merge still runs once when it ends.
+A round ended by *Stop now* is *partial* too while some runs have no result; continuing the loop (*Next round*, `study
+loop`) first sends those runs again in the same round, then goes on.
 `round_<k>/round_report.json`: sent, back, missing, failed (exit code, time limit), rows of no run, duplicate rows, the
 outputs *Columns* expects that no row has, why the round ended, the runs without a result, and the empty lines or rows of
 empty cells the results files had (`skipped`: how many, in which file, at which lines - they are skipped; an empty cell
