@@ -611,7 +611,7 @@ def setup_from_table(df: pd.DataFrame, roles: Optional[Dict[str, str]] = None) -
     are guessed."""
     cols = {c["name"]: c for c in describe(df)}
     role = {n: (roles or {}).get(n, c["role"]) for n, c in cols.items()}
-    params, scenarios, outputs, other = [], [], [], []
+    params, scenarios, outputs, other, seeds = [], [], [], [], []
     for n, c in cols.items():
         r = role[n]
         if r == "param":
@@ -623,14 +623,16 @@ def setup_from_table(df: pd.DataFrame, roles: Optional[Dict[str, str]] = None) -
             scenarios.append({"name": n, "kind": c["kind"], "distinct": c["distinct"], "values": c.get("values")})
         elif r == "output":
             outputs.append(n)
+        elif r == "mc_seed":                    # MC: the Monte Carlo seed - its samples judged together
+            seeds.append(n)
         else:
             other.append(n)
     numeric = [p for p in params if p["kind"] == "number"]
     search = {p["name"]: {"min": p["min"], "max": p["max"], "integer": p["integer"], "log": p["log"]} for p in numeric}
     study_roles = {**{p["name"]: "shared" for p in numeric}, **{x["name"]: "scenario" for x in scenarios},
-                   **{n: "output" for n in outputs},
+                   **{n: "output" for n in outputs}, **{n: "mc_seed" for n in seeds},
                    **{n: "ignore" for n in other + [p["name"] for p in params if p["kind"] != "number"]}}
-    return {"rows": int(len(df)), "params": params, "scenarios": scenarios, "outputs": outputs, "other": other,
+    return {"rows": int(len(df)), "params": params, "scenarios": scenarios, "outputs": outputs, "other": other, "seeds": seeds,
             "shared": [{"name": p["name"]} for p in numeric], "search": {"params": search}, "roles": study_roles}
 
 

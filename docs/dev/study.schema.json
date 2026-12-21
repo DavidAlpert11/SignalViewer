@@ -44,7 +44,8 @@
         "scenario",
         "local",
         "output",
-        "ignore"
+        "ignore",
+        "mc_seed"
        ]
       }
      },
@@ -747,6 +748,80 @@
       }
      },
      "description": "table -> scenario / local column -> its values (the demo has no runs to read them from)"
+    }
+   },
+   "additionalProperties": true
+  },
+  "monte_carlo": {
+   "type": "object",
+   "description": "MC: Monte Carlo - each set judged over random samples (svcore/montecarlo.py). Absent: off, every proposal as before.",
+   "properties": {
+    "enabled": {
+     "type": "boolean",
+     "description": "false: the block kept, Monte Carlo off"
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "samples per set (default 20; 0: off)"
+    },
+    "seeds": {
+     "type": ["string", "array"],
+     "items": {
+      "type": "integer"
+     },
+     "description": "the seeds as typed ('1:20', '3, 7, 11') - default 1..count; a list shorter than count goes on after its last seed"
+    },
+    "mode": {
+     "enum": [
+      "per_run",
+      "inside"
+     ],
+     "description": "per_run (default): one run per sample, the same seeds for every set; inside: one run per set x scenario, the program writes one row per sample ({{seed}}, {{mc_count}})"
+    },
+    "statistic": {
+     "enum": [
+      "mean",
+      "median",
+      "p90",
+      "worst"
+     ],
+     "description": "how a set's samples in one scenario are judged (default mean); then the table's aggregate across the scenarios"
+    },
+    "chance": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1,
+     "description": "a condition holds in a scenario when at least this share of the samples meet it (default: worst 1, p90 0.9, mean / median 0.5)"
+    },
+    "column": {
+     "type": "string",
+     "description": "the seed column's name in the runs (default seed)"
+    },
+    "adaptive": {
+     "type": ["object", "boolean"],
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "top": {
+       "type": "integer",
+       "minimum": 2,
+       "description": "the leading sets that get more samples (default 5)"
+      },
+      "up_to": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "at most this many samples per set (default 100)"
+      },
+      "step": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "seeds added per round (default count)"
+      }
+     },
+     "additionalProperties": true,
+     "description": "while the best and the runner-up cannot be told apart, the next round adds seeds to the leading sets only"
     }
    },
    "additionalProperties": true

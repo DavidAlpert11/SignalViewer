@@ -281,3 +281,114 @@ def test_a_seed_column_is_guessed_as_the_monte_carlo_seed():
     assert {c["name"]: c["role"] for c in columns.describe(few)}["seed_wind"] == "hold"      # not the name alone
     assert sweeps_common.guessed_roles(df)["Seed"] == "mc_seed"
     assert columns.guess_from_names(["kp", "seed", "y"])["seed"] == "mc_seed"
+
+
+# ------------------------------------------------------------------ adaptive: more samples for the leaders only
+
+def _y(v):
+    """The program: a set's own value + the wind + the seed's effect (the same for every set: common random numbers)."""
+    return 0.1 * v["a"] + 3 * v["b"] + v["wind"] / 10 + _noise(v["seed"])
+
+
+def _fake_round(s, measure_fn=None, clean=None, strategy=None, manual=None):
+    """run_round without a launcher: propose, 'run' every pending run at once, collect, measure."""
+    p = loop.propose(s, strategy, manual)
+    if p["exhausted"]:
+        return {**p, "code": 3}
+    s = S.load(s.path)
+    old = pd.read_csv(s.folder + "/runs.csv") if s.table_files(s.tables[0]) else pd.DataFrame()
+    new = []
+    for q in s.history[-1].proposals:
+        new.append({**q.values, "y": _y(q.values)})
+        q.state = "done"
+    pd.concat([old, pd.DataFrame(new)], ignore_index=True).to_csv(s.folder + "/runs.csv", index=False)
+    S.save(s)
+    point = loop.measure(s)
+    loop.append_point(s, point)
+    return {**p, "code": 0, "point": point}
+
+
+def _adaptive(tmp, **ad):
+    return _study(tmp, mc={"count": 4, "adaptive": {"top": 2, "up_to": 100, **ad}}, strategy="pool",
+                  pick={"how": "first", "n": 2})
+
+
+def test_more_samples_go_to_the_leaders_only(tmp_path):
+    s = S.load(_adaptive(tmp_path))
+    _fake_round(s)                                                   # round 1: 2 x 2 sets, 4 seeds each
+    s = S.load(s.path)
+    assert loop.wants_samples(s)                                     # 4 samples: too few to tell them apart
+    r = loop.propose(s, manual={"samples": True})
+    rnd = S.load(s.path).history[-1]
+    assert rnd.extra["strategy"] == "samples" and rnd.extra["seeds"] == [5, 6, 7, 8] and r["candidates"] == 2
+    assert {(p.values["a"], p.values["b"]) for p in rnd.proposals} == {(0.0, 0.0), (4.0, 0.0)}      # the two best
+    assert {p.reason for p in rnd.proposals} == {"samples"} and len(rnd.proposals) == 2 * 2 * 4
+    assert all(type(p.values["seed"]) is int for p in rnd.proposals)
+    # by hand: the sets and the seeds given
+    r = loop.propose(S.load(s.path), manual={"samples": [{"a": 0, "b": 3}], "seeds": [42]})
+    assert r["runs"] == 2 and {p.values["seed"] for p in S.load(s.path).history[-1].proposals} == {42}
+
+
+def test_adaptive_until_told_apart_and_not_counted_as_converged(tmp_path, monkeypatch):
+    monkeypatch.setattr(loop, "run_round", _fake_round)
+    s = S.load(_adaptive(tmp_path))
+    loop.run_until(s, max_rounds=4)
+    s = S.load(s.path)
+    strat = [r.extra.get("strategy") for r in s.history]
+    # 4 samples, 8, then 12: told apart (>= 10 paired samples, a clear gap) - then the next sets are proposed
+    assert strat[:3] == [None, "samples", "samples"] and strat[3] == "pool", strat
+    pts = loop.points(s)
+    assert [bool(p.get("samples")) for p in pts[:3]] == [False, True, True]
+    assert pts[2]["mc_verdict"] == "better" and not pts[2]["mc_open"]
+    # the best the same for three rounds, two of them more samples only: not converged
+    assert pts[0]["values"] == pts[1]["values"] == pts[2]["values"] and not loop.converged(pts[:3])
+
+
+def test_adaptive_stops_at_up_to(tmp_path):
+    s = S.load(_adaptive(tmp_path, up_to=8))
+    _fake_round(s)
+    _fake_round(S.load(s.path), manual={"samples": True})           # 8 samples each: the most asked for
+    s = S.load(s.path)
+    assert not loop.wants_samples(s) and loop.points(s)[-1]["mc_open"] is False
+    assert loop.propose(s, manual={"samples": True})["exhausted"]
+    assert max(len(v) for v in loop.seeds_asked(S.load(s.path)).values()) == 8
+
+
+def test_the_stop_rules_count_the_sample_runs(tmp_path, monkeypatch):
+    monkeypatch.setattr(loop, "run_round", _fake_round)
+    path = _adaptive(tmp_path)
+    d = json.load(open(path))
+    d["next"]["stop"] = {"max_runs": 40}
+    open(path, "w").write(json.dumps(d))
+    loop.run_until(S.load(path))
+    pts = loop.points(S.load(path))
+    assert [p["runs"] for p in pts] == [32, 48] and pts[-1]["stop"] == "max_runs" and pts[-1]["samples"]
+
+
+def test_inside_has_no_more_samples_round(tmp_path):
+    s = S.load(_study(tmp_path, _rows([(2, 0)], [1]), mc={"count": 4, "mode": "inside"}))
+    with pytest.raises(loop.L.LauncherError, match="per run"):
+        loop.propose(s, manual={"samples": True})
+
+
+def test_a_missing_seed_is_a_missing_run(tmp_path):
+    rows = [r for r in _rows([(2, 0), (1, 1)], [1, 2, 3]) if not (r["a"] == 1 and r["wind"] == 5 and r["seed"] == 2)]
+    s = S.load(_study(tmp_path, rows, mc={"count": 3}))
+    miss = scenarios.missing_runs(s)
+    assert miss == [("T1", {"a": 1, "b": 1, "wind": 5, "seed": 2})]
+    row = sweeps_common.rank(s)["rows"]
+    assert {(r["values"]["a"], r["tables"][0]["samples"]) for r in row} == {(2, 3), (1, 2)}   # judged on what ran
+
+
+def test_the_block_and_the_role_fit_the_schema(tmp_path):
+    jsonschema = pytest.importorskip("jsonschema")
+    import os
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    schema = json.load(open(os.path.join(root, "docs", "dev", "study.schema.json"), encoding="utf-8"))
+    path = _study(tmp_path, mc={"count": 20, "seeds": "1:20", "mode": "inside", "statistic": "p90", "chance": 0.95,
+                                "column": "mc", "adaptive": {"top": 5, "up_to": 100}})
+    d = json.load(open(path))
+    d["tables"][0]["roles"]["mc"] = "mc_seed"
+    jsonschema.validate(d, schema)
+    loop.propose(S.load(path))
+    jsonschema.validate(S.to_dict(S.load(path)), schema)
