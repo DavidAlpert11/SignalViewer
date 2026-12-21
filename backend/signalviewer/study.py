@@ -90,8 +90,8 @@ def cmd_rank(a: argparse.Namespace) -> int:
         print(f"  {row['rank']:>3}{'*' if row['pareto'] and r['mode'] == 'pareto' else ' '} {_fmt_values(row['values'])}  ->  {per}{ci}")
     mc = r.get("monteCarlo")
     if mc is not None:                                # MC: the best against the runner-up, paired on the same seeds
-        from svcore.montecarlo import verdict_text
-        print(f"Monte Carlo ({mc['count']} samples per set, {mc['mode']}, the {mc['statistic']} of each scenario's samples): "
+        from svcore.montecarlo import samples_text, verdict_text
+        print(f"Monte Carlo ({samples_text(mc)}, {mc['mode']}, the {mc['statistic']} of each scenario's samples): "
               + verdict_text(mc.get("compare"), mc["statistic"]))
     return EXIT_OK
 

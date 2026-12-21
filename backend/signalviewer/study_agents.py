@@ -140,9 +140,19 @@ def _run(d: Dict[str, Any], where: Optional[str], workers: Optional[int], comman
     elif where == "pc":
         if command is None and lch.get("run_as") == "wrapper":
             lch["submit"] = []
-        lch["local_workers"] = int(workers or lch.get("local_workers") or 2)
+        # as the panel's setRun("pc"): runs at once only when given (else the study's own, else none written - the
+        # default, cores - 1: launcher.default_workers); every farm key goes
+        if workers is not None:
+            if workers > 0:
+                lch["local_workers"] = max(1, int(workers))
+            else:
+                lch.pop("local_workers", None)
+        elif not lch.get("local_workers"):
+            lch.pop("local_workers", None)
         lch["submit_mode"] = "run"
         lch.pop("run_as", None)
+        for k in FARM_KEYS:
+            lch.pop(k, None)
     elif where == "wrapper":
         if command is None and not any(x in a for a in lch.get("submit") or [] for x in ("{{params_files}}", "{{envelope}}")):
             lch["submit"] = _split(WRAPPER_COMMAND)
@@ -230,6 +240,7 @@ def _monte_carlo(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
     from svcore import montecarlo
     st = montecarlo.from_block(mc)
     if st is not None:
+        said += [f"warning: {w}" for w in montecarlo.warnings(st)]
         said.append(f"Monte Carlo: {st.count} samples per set ({st.mode}, seeds {st.seeds[0]}..{st.seeds[-1]}), each set judged "
                     f"by the {st.statistic} of its samples in a scenario" + (f"; more samples for the best {st.adaptive.top} "
                                                                            f"up to {st.adaptive.up_to}" if st.adaptive else ""))
@@ -507,6 +518,8 @@ def cmd_show(a: argparse.Namespace) -> int:
         print(f"  Monte Carlo: {m['count']} samples per set ({m['mode']}), judged by the {m['statistic']} of a set's samples "
               f"in each scenario" + (f"; more samples for the best {m['adaptive']['top']} up to {m['adaptive']['up_to']}"
                                      if m.get("adaptive") else ""))
+        for w in m.get("warnings") or []:
+            print(f"  warning: {w}")
     b = d["best"]
     if b and b["values"]:
         print(f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {b['held']} of {b['of']} hold)")
@@ -589,7 +602,8 @@ def add_agent_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--no-stop", action="store_true", help="no stop rules (the best unchanged for two rounds)")
     p.add_argument("--run-on", choices=("pc", "wrapper", "farm"), help="pc: the command per run, here (--workers at "
                    "once); wrapper: one command gets the whole round; farm: the launcher command gets the round")
-    p.add_argument("--workers", type=int, help="pc: how many runs at once (1: one at a time)")
+    p.add_argument("--workers", type=int, help="pc: how many runs at once (1: one at a time; not given: the study's own, "
+                   "else the default - the cores - 1; 0: back to the default)")
     p.add_argument("--command", help="the run command ({{params_file}} {{results_dir}} {{study_cli}} {{study_dir}} {{run_index}} "
                    "{{param_pairs}} {{param_count}} {{<column>}}...)")
     p.add_argument("--results-dir", help="the folder the runs write their results to ({{round_dir}}/results)")

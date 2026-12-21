@@ -84,20 +84,33 @@ def start_sets(s: studies.Study) -> Any:
 
 
 def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reason: str, extra: Dict[str, Any],
-                    st: Any = None) -> Dict[str, Any]:
+                    st: Any = None, seeds_of: Optional[List[List[int]]] = None) -> Dict[str, Any]:
     """A round of the given sets of the parameters: each set in each table, in the table's scenarios as the study's
     `next.scenarios` says (svcore/scenarios.py - every scenario unless chosen or sampled; with Monte Carlo per run,
     each once per seed), written into the study's history (the record says how the round was chosen and how the
-    scenarios were met). st: the scenario settings to use (an adaptive round's own seeds), else the study's."""
+    scenarios were met). st: the scenario settings to use, else the study's; seeds_of: each set's own Monte Carlo
+    seeds (an adaptive round: what each leader lacks)."""
+    from dataclasses import replace
+    from svcore import montecarlo
     from svcore import scenarios
     rows = [list(x) for x in (sets.to_numpy() if hasattr(sets, "to_numpy") else sets)]
     st = st if st is not None else scenarios.settings(s)
     seed_col = st.mc.column if st.mc is not None else None        # a seed stays a whole number
     plans = scenarios.plan(s)
+    groups: List[Any] = [(list(range(len(rows))), st)]
+    if seeds_of is not None and st.mc is not None:          # the sets with the same seeds expanded together
+        by: Dict[tuple, List[int]] = {}
+        for i, sd in enumerate(seeds_of):
+            by.setdefault(tuple(sd), []).append(i)
+        groups = [(idx, replace(st, mc=montecarlo.with_seeds(st.mc, list(sd)))) for sd, idx in by.items()]
     runs = []
     for t in s.tables:
         own = {c: o for o, c in t.rename.items()}
-        per = scenarios.runs_of(plans[t.id], st, len(rows), k) if t.id in plans else [[{}] for _ in rows]
+        per: List[Any] = [[{}] for _ in rows]
+        if t.id in plans:
+            for idx, stg in groups:
+                for i, combos in zip(idx, scenarios.runs_of(plans[t.id], stg, len(idx), k)):
+                    per[i] = combos
         for g, combos in zip(rows, per):
             for c in combos:
                 vals = {own.get(n, n): (float(v) if isinstance(v, (int, float, np.number)) else v) for n, v in zip(names, g)}
@@ -182,10 +195,11 @@ def leaders(s: studies.Study, top: int) -> List[Dict[str, Any]]:
 
 def more_samples_round(s: studies.Study, k: int, sets: Optional[List[Dict[str, Any]]] = None,
                        seeds: Optional[List[int]] = None) -> Dict[str, Any]:
-    """MC (C5): more samples for the leading sets only - the next seeds (after every seed the study used, the same for
-    each set: still common random numbers) for the given sets, else the adaptive block's `top`; one round, reason
-    "samples". At most `up_to` samples per set (adaptive), `step` seeds a round (default count)."""
-    from dataclasses import replace
+    """MC (C5): more samples for the leading sets only (the given sets, else the adaptive block's `top`); one round,
+    reason "samples". First each leader gets the seeds the other leaders ran and it did not (a set that became a
+    leader late), then the next seeds (after every seed the study used) - the same for each, so the seeds they share
+    keep growing (common random numbers). At most `up_to` samples per set (adaptive), `step` new seeds a round
+    (default count). seeds: exactly these (each set the ones it lacks)."""
     from svcore import montecarlo, scenarios
     mc = montecarlo.settings(s)
     if mc is None:
@@ -202,23 +216,26 @@ def more_samples_round(s: studies.Study, k: int, sets: Optional[List[Dict[str, A
         return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
     _, rows, _ = _given_sets(s, names, sets)
     asked = seeds_asked(s)
-    count = {i: len(asked.get(_set_key(s, dict(zip(names, r))), set())) for i, r in enumerate(rows)}
-    if ad is not None:                              # a set with up_to samples already gets no more
-        rows = [r for i, r in enumerate(rows) if count[i] < ad.up_to]
-        count = {i: c for i, c in enumerate(c for c in count.values() if c < ad.up_to)}
-    if seeds is None and rows:
+    own = [asked.get(_set_key(s, dict(zip(names, r))), set()) for r in rows]
+    cap = ad.up_to if ad is not None else 1 << 30
+    keep = [i for i in range(len(rows)) if len(own[i]) < cap]         # a set with up_to samples already gets no more
+    rows, own = [rows[i] for i in keep], [own[i] for i in keep]
+    if seeds is not None:
+        new = [int(x) for x in seeds]
+        union: set = set()
+    else:
+        union = set().union(*own) if own else set()
         used = max([max(mc.seeds)] + [max(x) for x in asked.values() if x])
-        n = ad.step if ad else mc.count
-        if ad is not None:
-            n = min(n, ad.up_to - max(count.values()))
-        seeds = list(range(used + 1, used + 1 + max(0, n)))
+        n = min(ad.step if ad else mc.count, cap - len(union))
+        new = list(range(used + 1, used + 1 + max(0, n)))
+    take = [(sorted(union - o) + [x for x in new if x not in o])[:max(0, cap - len(o))] for o in own]
+    rows, take = [r for r, x in zip(rows, take) if x], [x for x in take if x]
     if not rows:
         return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
-    seeds = [int(x) for x in seeds or []]
-    if not seeds:
-        return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
-    st = replace(scenarios.settings(s), mc=montecarlo.with_seeds(mc, seeds))
-    return round_from_sets(s, k, names, rows, "samples", {"strategy": "samples", "seeds": seeds, "sets": len(rows)}, st=st)
+    st = scenarios.settings(s)
+    return round_from_sets(s, k, names, rows, "samples",
+                           {"strategy": "samples", "seeds": new, "filled": sum(len(set(x) - set(new)) for x in take),
+                            "sets": len(rows)}, st=st, seeds_of=take)
 
 
 def wants_samples(s: studies.Study, rk: Optional[Dict[str, Any]] = None) -> bool:

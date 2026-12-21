@@ -435,3 +435,149 @@ def test_the_study_report_says_the_verdict(tmp_path):
     assert "Monte Carlo: the best is better than the runner-up with 95 % confidence" in page
     page = sweeps_common.report_html(s, r, {"mcBetter": "{n} / {lo} / {hi}"})
     assert "20 / -0.3 / -0.3" in page
+
+
+# ------------------------------------------------------------------ the final review
+
+def test_an_old_study_with_a_seed_column_ranks_as_before(tmp_path):
+    """No block, no mc_seed role: the seed column is a scenario as before Monte Carlo - the worst over every wind and
+    seed, every one must hold (the numbers by that rule, by hand)."""
+    seeds = list(range(1, 8))
+    rows = _rows([(2, 0), (1, 1), (4, 3)], seeds)
+    rows[3]["y"] = 50.0                                    # one seed of (2, 0) breaks the limit
+    r = _best(_study(tmp_path, rows, constraints=["y < 20"]))
+    assert "monteCarlo" not in r and "samples" not in r["rows"][0]["tables"][0]
+    df = pd.DataFrame(rows)
+    worst = df.groupby(["a", "b"])["y"].max()
+    held = worst[worst < 20]
+    assert [(x["values"]["a"], x["values"]["b"]) for x in r["rows"] if x["feasible"]] == list(held.sort_values().index)
+    assert [x["score"] for x in r["rows"] if x["feasible"]] == pytest.approx(list(held.sort_values()))
+    assert r["rows"][0]["tables"][0]["combos"] == 2 * len(seeds)          # each seed a scenario combination
+    assert not next(x for x in r["rows"] if x["values"] == {"a": 2, "b": 0})["feasible"]
+    # the same table with an mc_seed role said: Monte Carlo
+    path = _study(tmp_path, rows, constraints=["y < 20"])
+    d = json.load(open(path))
+    d["tables"][0]["roles"]["seed"] = "mc_seed"
+    open(path, "w").write(json.dumps(d))
+    assert "monteCarlo" in _best(path)
+
+
+def test_one_seed_column_is_guessed():
+    df = pd.DataFrame({"kp": np.repeat([1.0, 2.0], 6), "mc": np.tile(np.arange(1, 7), 2),
+                       "seed": np.tile(np.arange(101, 107), 2), "y": np.arange(12.0)})
+    roles = {c["name"]: c["role"] for c in columns.describe(df)}
+    assert roles["seed"] == "mc_seed" and roles["mc"] == "ignore"
+    roles = {c["name"]: c["role"] for c in columns.describe(df.rename(columns={"seed": "iteration"}))}
+    assert roles["mc"] == "mc_seed" and roles["iteration"] == "ignore"
+    assert columns.guess_from_names(["kp", "mc_index", "iteration", "y"]) == \
+        {"kp": "param", "mc_index": "mc_seed", "iteration": "ignore", "y": "output"}
+
+
+def test_with_the_block_the_sample_number_is_neither_scenario_nor_output(tmp_path):
+    rows = _rows([(2, 0), (1, 1)], [1, 2, 3])
+    for r in rows:
+        r["mc"] = r["seed"]                                # the owner's program writes both
+    s = S.load(_study(tmp_path, rows, mc={"count": 3}))
+    td = sweeps_common.load_tables(s)[0]
+    assert td.roles["seed"] == "mc_seed" and td.roles["mc"] == "ignore" and td.scenarios == ["wind"] and td.mc == ["seed"]
+    d = json.load(open(s.path))
+    d["monte_carlo"]["column"] = "mc"                      # the block names the other one: still one seed
+    open(s.path, "w").write(json.dumps(d))
+    td = sweeps_common.load_tables(S.load(s.path))[0]
+    assert td.mc == ["mc"] and td.roles["seed"] == "ignore"
+
+
+def test_a_set_with_samples_missing_does_not_rank_as_complete(tmp_path):
+    """(2, 0) is the better set, but 2 of its 5 seeds never came back in wind 5: it is not ranked (its goal so far is
+    said, with n), the complete set is best; Run the missing proposes exactly the missing seeds."""
+    rows = [r for r in _rows([(2, 0), (1, 1)], [1, 2, 3, 4, 5])
+            if not (r["a"] == 2 and r["wind"] == 5 and r["seed"] in (2, 4))]
+    s = S.load(_study(tmp_path, rows, mc={"count": 5}))
+    r = sweeps_common.rank(s)
+    assert r["rows"][0]["values"] == {"a": 1, "b": 1} and r["rows"][0]["feasible"]
+    part = next(x for x in r["rows"] if x["values"] == {"a": 2, "b": 0})
+    t = part["tables"][0]
+    assert not part["feasible"] and part["incomplete"] and t["samples"] == 3 and t["covered"] == 1 and t["combos"] == 2
+    assert t["failed"]["constraint"] == "not run" and t["failed"]["scenario"] == {"wind": 5} and t["missing"] == [{"wind": 5}]
+    assert t["so_far"] < r["rows"][0]["score"]                      # better so far - and still not ranked
+    assert sorted(scenarios.missing_runs(s), key=str) == [("T1", {"a": 2, "b": 0, "wind": 5, "seed": 2}),
+                                                          ("T1", {"a": 2, "b": 0, "wind": 5, "seed": 4})]
+    # a table judged alone (no block, a seed role): nothing is missing, n is said
+    d = json.load(open(s.path))
+    del d["monte_carlo"]
+    d["tables"][0]["roles"]["seed"] = "mc_seed"
+    open(s.path, "w").write(json.dumps(d))
+    r = sweeps_common.rank(S.load(s.path))
+    part = next(x for x in r["rows"] if x["values"] == {"a": 2, "b": 0})
+    assert part["feasible"] and part["tables"][0]["samples"] == 3 and r["rows"][0] is part
+
+
+def test_a_late_leader_first_gets_the_seeds_the_others_ran(tmp_path):
+    """(0, 0) and (4, 0) have seeds 1..8; (0, 3) joins the leaders with 1..4: it first gets 5..8, then all three the
+    same new seeds 9..12 - the seeds they share keep growing."""
+    s = S.load(_adaptive(tmp_path, top=3))
+    _fake_round(s)
+    _fake_round(S.load(s.path), manual={"samples": [{"a": 0, "b": 0}, {"a": 4, "b": 0}]})
+    s = S.load(s.path)
+    loop.propose(s, manual={"samples": [{"a": 0, "b": 0}, {"a": 4, "b": 0}, {"a": 0, "b": 3}]})
+    rnd = S.load(s.path).history[-1]
+    got = {}
+    for p in rnd.proposals:
+        got.setdefault((p.values["a"], p.values["b"]), set()).add(p.values["seed"])
+    assert got == {(0.0, 0.0): {9, 10, 11, 12}, (4.0, 0.0): {9, 10, 11, 12}, (0.0, 3.0): set(range(5, 13))}
+    assert rnd.extra["seeds"] == [9, 10, 11, 12] and rnd.extra["filled"] == 4
+    asked = loop.seeds_asked(S.load(s.path))
+    assert len({frozenset(v) for v in asked.values() if len(v) > 4}) == 1        # the three leaders: the same seeds
+
+
+def test_up_to_below_what_the_verdict_needs_is_said():
+    st = montecarlo.from_block({"count": 4, "statistic": "p90", "adaptive": {"up_to": 12}})
+    w = montecarlo.describe(st)["warnings"]
+    assert len(w) == 1 and "never be told apart" in w[0] and "20" in w[0]
+    assert st.adaptive.up_to == 12                                        # said, not changed
+    assert montecarlo.describe(montecarlo.from_block({"count": 4, "adaptive": {"up_to": 10}}))["warnings"] == []
+    assert montecarlo.warnings(montecarlo.from_block({"count": 4, "mode": "inside", "adaptive": True}))
+
+
+def test_the_cli_says_the_warning(tmp_path, capsys):
+    from signalviewer.cli import main
+    path = _study(tmp_path, _rows([(2, 0)], [1]))
+    assert main(["study-set", path, "--mc", "4", "--mc-adaptive", "2,6"]) == 0
+    assert "warning: adaptive.up_to is 6" in capsys.readouterr().out
+    assert main(["study-show", path]) == 0
+    assert "warning: adaptive.up_to is 6" in capsys.readouterr().out
+
+
+def test_run_on_pc_as_the_panel_does(tmp_path, capsys):
+    """study-set --run-on pc agrees with the panel's setRun("pc"): runs at once only when --workers is given (else the
+    default, cores - 1), and every farm key goes."""
+    from signalviewer.cli import main
+    from svcore import launcher
+    path = _study(tmp_path, _rows([(2, 0)], [1]))
+    d = json.load(open(path))
+    d["launcher"] = {"submit": ["prog", "{{params_file}}"], "submit_returns": "queued", "poll": ["qstat"], "cancel": ["qdel"]}
+    open(path, "w").write(json.dumps(d))
+    assert main(["study-set", path, "--run-on", "pc"]) == 0
+    lch = json.load(open(path))["launcher"]
+    assert not any(k in lch for k in launcher.FARM_KEYS) and "local_workers" not in lch and lch["submit_mode"] == "run"
+    assert launcher.default_workers(S.load(path)) is not None              # the default pool applies
+    assert main(["study-set", path, "--run-on", "pc", "--workers", "3"]) == 0
+    assert json.load(open(path))["launcher"]["local_workers"] == 3
+    assert main(["study-set", path, "--run-on", "pc"]) == 0                  # kept when not given
+    assert json.load(open(path))["launcher"]["local_workers"] == 3
+    assert main(["study-set", path, "--run-on", "pc", "--workers", "0"]) == 0   # 0: back to the default
+    assert "local_workers" not in json.load(open(path))["launcher"]
+    capsys.readouterr()
+
+
+def test_the_rank_header_says_what_the_leaders_got(tmp_path, capsys):
+    from signalviewer.cli import main
+    s = S.load(_adaptive(tmp_path, up_to=8))
+    _fake_round(s)
+    path = S.load(s.path).path
+    assert main(["study-rank", path]) == 0
+    assert "(4 samples per set, per_run" in capsys.readouterr().out
+    _fake_round(S.load(path), manual={"samples": True})
+    assert main(["study-rank", path]) == 0
+    assert "(4 samples per set (the leaders up to 8), per_run" in capsys.readouterr().out
+    assert montecarlo.samples_text({"count": 5, "most": 5}) == "5 samples per set"
