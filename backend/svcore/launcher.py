@@ -22,6 +22,8 @@ compute nodes. It speaks the launcher's language, all of it written in the study
   ``launcher.pairs_exclude``) and ``{{param_count}}`` (how many pairs). Built in by ``run_placeholders`` - the one
   place a run's placeholders are made; a built-in wins over a column of the same name (``placeholder_clashes``).
   A value is always exactly one argument; an integral number is written as an integer, any other repr-exact.
+  MC: with a ``monte_carlo`` block also ``{{seed}}`` ``{{mc_index}}`` ``{{mc_count}}`` (svcore/montecarlo.py
+  ``placeholders``; ``inside``: ``{{seed}}`` is the base seed) - and the seed column is left out of ``{{param_pairs}}``.
 * ``results`` - where a run's result appears (a glob relative to the study, with ``{{run_id}}`` / ``{{table}}``),
   its format (a CSV row, a CSV time series reduced by expressions, JSON with a key path per output) and an
   optional converter command (gets the path, prints one CSV row). A result is found by run_id, else by the run's
@@ -74,6 +76,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
+from svcore import montecarlo
 from svcore import placeholders as ph
 from svcore.atomic import atomic_path, atomic_write
 from svcore import study as studies
@@ -138,13 +141,19 @@ def _sim_exe(s: studies.Study, table: studies.TableSpec) -> str:
 def _base_values(s: studies.Study, rdir: str, k: int, table: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     # a demo study's settings are placeholders too ({{sleep_ms}}, {{noise}}, {{seed}}: W18)
     demo = {"sleep_ms": int(s.demo.sleep_ms), "noise": float(s.demo.noise), "seed": int(s.demo.seed)} if s.demo else {}
+    # MC: what every run of the round shares - {{mc_count}}; inside, {{seed}} the base seed (wins over a demo's seed)
+    mc = montecarlo.placeholders(montecarlo.settings(s), None)
     return {"round_dir": rdir, "study_dir": s.folder, "round": k, "table": table, "results_dir": results_dir(s, table, k),
-            "envelope": os.path.join(rdir, ENVELOPE_JSON), **demo, **(extra or {})}
+            "envelope": os.path.join(rdir, ENVELOPE_JSON), **demo, **mc, **(extra or {})}
 
 
 # A1: what the app gives every run - a column of the same name cannot override these (placeholder_clashes says so)
 RUN_BUILTINS = ("run_id", "run_index", "table", "round", "round_dir", "study_dir", "results_dir", "results_file",
                 "envelope", "sim_exe", "params_file", "params_files", "param_pairs", "param_count", "study_cli")
+
+
+# MC: Monte Carlo's placeholders - built-ins too while the study has a `monte_carlo` block (montecarlo.placeholders)
+MC_BUILTINS = ("seed", "mc_index", "mc_count")
 
 
 def pairs_exclude(s: studies.Study) -> List[str]:
@@ -153,14 +162,21 @@ def pairs_exclude(s: studies.Study) -> List[str]:
     return [v] if isinstance(v, str) else [str(x) for x in v] if isinstance(v, list) else []
 
 
+def pairs_skipped(s: studies.Study) -> List[str]:
+    """What `{{param_pairs}}` leaves out: `pairs_exclude`, and with Monte Carlo on its seed column (a seed is not a
+    parameter - it goes by `-seed {{seed}}`), without being asked."""
+    mc = montecarlo.settings(s)
+    return pairs_exclude(s) + ([mc.column] if mc is not None and mc.column not in pairs_exclude(s) else [])
+
+
 def param_pairs(s: studies.Study, p: studies.Proposal) -> List[str]:
     """A3: `name value name value ...` of the run's input values (the table's own column names) in the study's column
     order - the shared parameters as the study lists them, then the run's other columns (scenarios, options) as stored.
-    Left out: `pairs_exclude` (by the table's own or the common name) and a parameter off its branch (SX3: no value)."""
+    Left out: `pairs_skipped` (by the table's own or the common name) and a parameter off its branch (SX3: no value)."""
     t = next((x for x in s.tables if x.id == p.table), None)
     common = dict(t.rename) if t else {}
     own = {c: o for o, c in common.items()}
-    skip = set(pairs_exclude(s))
+    skip = set(pairs_skipped(s))
     order = dict.fromkeys([own.get(sh.name, sh.name) for sh in s.shared] + list(p.values))
     out: List[str] = []
     for n in order:
@@ -174,25 +190,32 @@ def run_placeholders(s: studies.Study, r: studies.Round, p: studies.Proposal, rd
                      extra: Optional[Dict[str, Any]] = None) -> Tuple[Dict[str, Any], Dict[str, List[str]]]:
     """A1: the one place a run's placeholders are made - for its parameters file, its command (`run` mode, the local
     pool) and `cancel`. The values: the run's input columns ({{azimuth}}: its table's own names; they override a demo
-    setting), the built-ins (RUN_BUILTINS: they win over a column of the same name) and `extra` (what the caller adds
-    for the round, e.g. Monte Carlo's seed: it wins too). The lists: {{study_cli}} and {{param_pairs}}."""
+    setting), the built-ins (RUN_BUILTINS: they win over a column of the same name), Monte Carlo's (MC_BUILTINS, with a
+    `monte_carlo` block: per_run {{seed}} {{mc_index}} {{mc_count}} of this run, inside {{seed}} {{mc_count}}; they win
+    over a column too) and `extra` (what the caller adds for the round: it wins over all). The lists: {{study_cli}} and
+    {{param_pairs}}."""
     t = next((x for x in s.tables if x.id == p.table), None)
     pairs = param_pairs(s, p)
     fixed = {**_base_values(s, rdir, r.round, p.table, extra), "sim_exe": _sim_exe(s, t) if t else "",
              "results_file": results_file(s, p.table, p.run_id, r.round), "run_index": studies.run_index(p),
              "param_count": len(pairs) // 2}
-    won = set(RUN_BUILTINS) | set(extra or {})
-    vals = ph.run_values({**fixed, **{k: v for k, v in p.values.items() if k not in won}}, p.run_id, p.table, r.round)
+    mc = {k: v for k, v in montecarlo.placeholders(montecarlo.settings(s), p).items() if k not in (extra or {})}
+    won = set(RUN_BUILTINS) | set(extra or {}) | set(mc)
+    vals = ph.run_values({**fixed, **{k: v for k, v in p.values.items() if k not in won}, **mc}, p.run_id, p.table, r.round)
     return vals, {"study_cli": study_cli(), "param_pairs": pairs}
 
 
 def placeholder_clashes(s: studies.Study, props: Sequence[studies.Proposal]) -> List[str]:
     """A1: the runs' columns named like a built-in placeholder - in the launcher block that name is the built-in, never
     the column (said with what to do; the column still goes into {{param_pairs}})."""
+    mc = montecarlo.settings(s)
+    # MC: with the block on, seed / mc_index / mc_count are Monte Carlo's - per_run's own seed column is not a clash
+    mine = set(MC_BUILTINS) - ({mc.column} if mc.per_run else set()) if mc is not None else set()
     out = []
-    for tid, col in dict.fromkeys((p.table, c) for p in props for c in p.values if c in RUN_BUILTINS):
+    for tid, col in dict.fromkeys((p.table, c) for p in props for c in p.values if c in RUN_BUILTINS or c in mine):
+        whose = "the app's" if col in RUN_BUILTINS else "Monte Carlo's"
         out.append(f"Table {tid}: the column '{col}' has the name of a built-in placeholder - {{{{{col}}}}} in the launcher "
-                   f"block is the app's {col}, not the column's value (the column is still in {{{{param_pairs}}}}). "
+                   f"block is {whose} {col}, not the column's value (the column is still in {{{{param_pairs}}}}). "
                    f"To pass it by name, rename the column (in the table and in your program).")
     return out
 
@@ -705,6 +728,9 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                     jobs.append((ph.render_args(L.submit, {**vals, "params_files": lf, "params_file": path}, lists), p, t.id))
     except ph.PlaceholderError as e:
         per_run = {c for p in r.proposals for c in p.values} | {"run_id", "run_index", "params_file", "param_pairs", "param_count"}
+        mcs = montecarlo.settings(s)
+        if mcs is not None and mcs.per_run:
+            per_run |= {"seed", "mc_index"}          # MC per_run: a run's own sample
         used = {n for a in L.submit for n in ph.names(a)}
         hint = (" A run's own placeholders ({{column}}, {{run_id}}, {{run_index}}, {{param_pairs}}) exist only when the "
                 "command is run once per run: set submit_mode to \"run\"." if mode == "round" and used & per_run else "")

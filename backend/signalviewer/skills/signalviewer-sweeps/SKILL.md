@@ -72,7 +72,10 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - A program that takes its values on the command line (no parameters file): `--run-on pc --command "prog -o
      {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}"` - `{{param_pairs}}` is `name value
      ...` of the run, `{{run_index}}` its number in the study, `{{azimuth}}` one column by name; `--set
-     launcher.pairs_exclude=["seed"]` leaves columns out. `study-example own_format` is one.
+     launcher.pairs_exclude=["wind"]` leaves columns out (with Monte Carlo on, the seed is left out by itself: pass it
+     by `-seed {{seed}}`). `study-example own_format` is one, with Monte Carlo per run (`-mc 1 -seed {{seed}}`).
+   - Farm: `--run-on farm` writes `launcher.submit_returns: "done"` (a farm's launcher that returns when its runs are
+     done); without a farm key a command per run would run as a pool on this PC.
    - The stop: `--stop-rounds N`, `--stop-converge N [--stop-converge-pct P]`, `--stop-target X`, `--stop-runs N`,
      `--stop-hours H`, or `--no-stop`. The judge: `--judge mean`. Design choices: `--options auto|tree.json|none`,
      `--drop-branch "controller=LQR"`, `--branch-rule 20,3`. Any other field: `--set next.genetic.population=40`.
@@ -83,8 +86,9 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      `runs_per_set` - say the cost (points x runs per set) before a loop. Sets that miss scenarios:
      `signalviewer-cli study-next STUDY --missing` makes a round of just those runs.
    - Monte Carlo (each set judged over random samples, the same seeds for every set): `--mc 20` (samples per set; 0:
-     off), `--mc-seeds 1:20`, `--mc-mode per_run|inside` (one run per seed, `{{seed}}` `{{mc_index}}`; or one run
-     that writes a row per sample, `{{mc_count}}`), `--mc-statistic p90`, `--mc-adaptive 5,100` (while the best and
+     off), `--mc-seeds 1:20`, `--mc-mode per_run|inside` (one run per seed, `{{seed}}` `{{mc_index}}` `{{mc_count}}`
+     on its command line; or one run per set given `{{seed}}` (the base seed) and `{{mc_count}}`, that writes a row per
+     sample with its seed), `--mc-statistic p90`, `--mc-adaptive 5,100` (while the best and
      the runner-up cannot be told apart, more seeds for the best 5, up to 100 each). Say the cost: runs per set
      (`study-show`) x the samples. `study-rank STUDY` says each leader's 95 % interval and whether the best is
      better than the runner-up with 95 % confidence (paired on the same seeds) or cannot be told apart yet;
