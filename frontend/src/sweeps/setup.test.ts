@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
-import { mcQuestion, mcSamples, mcWriteBack, round1Parts } from "./setup";
+import { mcQuestion, mcSamples, mcWarnings, mcWriteBack, round1Parts } from "./setup";
 import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
 import { atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
@@ -531,5 +531,16 @@ describe("MC: round 1 in words names the samples", () => {
     expect(round1Parts(4, 10, 5, true)).toEqual({ sets: 4, combos: 2, samples: 5, runs: 40 });      // the server's 4 x 10
     expect(round1Parts(4, 2, 5, false)).toEqual({ sets: 4, combos: 2, samples: 5, runs: 40 });      // the study's 4 x 2
     expect(round1Parts(4, 2, 1, false)).toEqual({ sets: 4, combos: 2, samples: 1, runs: 8 });       // no Monte Carlo: as before
+  });
+});
+
+describe("MC: the server's warnings about the block in the page's words", () => {
+  it("the two known ones recognised with their numbers, any other as written", () => {
+    const upTo = "adaptive.up_to is 10, but telling the best from the runner-up by the p90 needs at least 20 samples in common: "
+      + "they can never be told apart - raise up_to to 20 or more.";
+    const inside = "adaptive needs mode per_run (more seeds of a set); with mode inside raise count instead.";
+    expect(mcWarnings([upTo, inside, "something new"])).toEqual([
+      { key: "mcWarnUpTo", upTo: "10", stat: "p90", need: "20" }, { key: "mcWarnInside" }, { text: "something new" }]);
+    expect(mcWarnings(undefined)).toEqual([]);
   });
 });

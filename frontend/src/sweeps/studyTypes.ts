@@ -105,7 +105,9 @@ export interface ScenarioInfo {
   has: boolean; continuous: boolean; per_point: number; cross: number; affordable: boolean;
   /** MC: the study's Monte Carlo resolved (svcore/montecarlo.describe; null: off) - `runs_per_combo` is in `per_point` */
   monte_carlo?: { count: number; seeds: number[]; mode: "per_run" | "inside"; statistic: string; chance: number; column: string;
-    runs_per_combo: number; adaptive: { top: number; up_to: number; step: number } | null } | null;
+    runs_per_combo: number; adaptive: { top: number; up_to: number; step: number } | null;
+    /** what in the block cannot work as meant (svcore/montecarlo.warnings, in English) */
+    warnings?: string[] } | null;
 }
 export interface WorkspaceBlock extends Extra {
   version: 1;

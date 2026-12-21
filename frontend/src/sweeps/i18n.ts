@@ -1072,6 +1072,8 @@ export const swEn = {
   mcLeaders: "The leaders over their samples (95 % interval)", mcInterval: "{lo} – {hi}", mcN: "{n} samples",
   mcMore: "More samples for the leaders", mcMoreHint: "One round: the next seeds for the leading sets only (Monte Carlo per run).",
   mcMoreSent: "More samples for the leaders were sent as the next round.",
+  mcWarnUpTo: "More samples go up to {up}, but telling the best from the runner-up by {stat} needs at least {need} samples in common: raise Up to samples per set to {need} or more.",
+  mcWarnInside: "More samples for the leaders need one run per seed; when your program runs the samples, raise the samples per set instead.",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets
