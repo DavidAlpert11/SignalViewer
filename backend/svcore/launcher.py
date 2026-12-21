@@ -1250,8 +1250,11 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
         df["__run"] = match_rows(df, props, owner, R["tol"])
         if merge_settings(s)["by"] == "app" and df["__run"].isna().any():
             # the last owner: the run's number ({{run_index}}, a program's `-per`) as the one whole number of the
-            # file's name - for rows neither a run_id nor the inputs placed (a program that does not echo them)
-            left = df["__run"].isna()
+            # file's name - for rows that do not carry the inputs (a program that does not echo them); a row whose
+            # inputs match no run stays a row of no run
+            ins = sorted({c for p in props for c in p.values})
+            carried = df[ins].notna().all(axis=1) if ins and set(ins) <= set(df.columns) else pd.Series(False, index=df.index)
+            left = df["__run"].isna() & ~carried
             num = df.loc[left, "__file"].map(_index_owner(props, list(dict.fromkeys(df.loc[left, "__file"])), d))
             df.loc[left, "__run"] = num
             by_number += int(num.notna().sum())
