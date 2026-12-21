@@ -132,8 +132,9 @@ user can meet are in `docs/limitations.md` (Sweeps, Monte Carlo and a round's re
     follows it).
 11. **With `next.scenarios: sample` a leader's extra seeds get freshly drawn scenarios** - the paired comparison then
     pairs samples of different scenarios; decide whether more samples should keep the leader's scenarios.
-12. **The Monte Carlo warnings** (an `up_to` too low for a verdict, adaptive with inside) are said by `study-set`,
-    `study-show` and the pool's answer, not yet in Columns' Monte Carlo section.
+12. **The Monte Carlo warnings in Columns are recognised by their English text** (`mcWarnings` in `sweeps/setup.ts` matches
+    the start of the server's sentence to show them in Hebrew; a reworded server text falls back to English) - a code field
+    from `montecarlo.warnings` would remove the coupling.
 13. **Pictures not refreshed for 1.61.0**: the Sweeps contour chart, Columns' Monte Carlo section, Results' verdict, the
    new case in 70_sweeps_case - skill `sv-media` (the manager decides).
 
