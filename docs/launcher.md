@@ -144,7 +144,7 @@ else its file unchanged for `status.settle_s`, or its `status.done_glob` marker)
 check, or *Stop now*. The round's report (`round_report.json`, *This round's runs*) says why it ended - `ended.reason`:
 `runs_ended`, `results_in`, `time_limit`, `queue_gone`, `stopped`. A merge program's round knows a run's result is in by
 the run's id or its number (`{{run_index}}`, a program's `-per`: `statistics_7.csv`) as a whole number in the file's
-name, else once the results folder holds as many whole result files as the round has runs (`ended.detail`: `names` /
+name, else once the results folder holds as many whole result files written since the round started as the round has runs (`ended.detail`: `names` /
 `count`). Looking at the round again never merges it again;
 *Merge now* does (below).
 
@@ -281,7 +281,9 @@ is a missing value; a file with only its header is a run with no result).
 On the command line: `study merge drones.svstudy.json [--round K] [--json]`.
 
 A run may answer with several rows - a Monte Carlo run writes one row per sample: every row is kept, in its file's order,
-whether it was matched by its file's name, its `run_id` column or its inputs. A run whose result is in two files (written
+whether it was matched by its file's name, its `run_id` column or its inputs - and, last, a row none of these placed
+goes to the run whose number (`{{run_index}}`, a program's `-per`) is the one whole number in its file's name (the
+report counts them: `rows_by_number`). A run whose result is in two files (written
 twice, or sent again) keeps the rows of the newer file; the other file's rows count as duplicates. The results are read
 in parallel and matched without a step per row (10 000 files of 100 000 rows in a second or two), and the system's whole
 table (`next/collected_<table>.csv`) grows by the new round instead of reading every round again.
