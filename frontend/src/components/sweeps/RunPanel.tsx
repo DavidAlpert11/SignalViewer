@@ -143,9 +143,10 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
     if (!path || isUnsaved()) { if (!(await saveStudyDialog(t))) return; }
     try {
       const cmd = await launcherCommand();
-      if (!confirmedThisSession) {
-        // A1: what the app noticed in the command (a column named like a built-in placeholder), above the command
-        const warn = cmd.warnings?.length ? t("cpSendWarnings", { list: cmd.warnings.join(" ") }) : undefined;
+      // A1: what the app noticed in the command (a column named like a built-in placeholder), above the command - asked
+      // again whenever there is one
+      const warn = cmd.warnings?.length ? t("cpSendWarnings", { list: cmd.warnings.join(" ") }) : undefined;
+      if (!confirmedThisSession || warn) {
         if (!(await confirmAsk(t("cpSendTitle"), t("cpSendText", { cwd: cmd.cwd, n: cmd.submitted, cmd: cmd.command_text ?? cmd.command.join(" ") }), t("cpSendOk"), false, warn))) return;
         confirmedThisSession = true;
       }
