@@ -76,6 +76,10 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      `signalviewer-cli study-next STUDY --missing` makes a round of just those runs.
    - Run until done: `signalviewer-cli study-loop STUDY --local --timeout 600` - round after round to the study's
      stop (exit 3: nothing left to propose, 4: some runs failed). Then `study-show STUDY --json` for the best.
+   - A round on a farm (results come back over hours): the study merges it once, when it has ended - its report's
+     `ended.reason` says why (`results_in`, `time_limit`, `queue_gone`, `stopped`, `runs_ended`). To see what has
+     come back so far: `signalviewer-cli study-merge STUDY --json` - `partial: true` while it runs, `no_result` names
+     the runs without a result, `skipped` the empty lines or rows a results file had.
 
 ## Try it
 

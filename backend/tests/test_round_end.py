@@ -167,7 +167,7 @@ def test_a_result_still_being_written_waits(tmp_path):
 
 # ------------------------------------------------------------------ B2: Merge now
 
-def test_merge_now_on_a_queued_round_then_its_final_merge(tmp_path):
+def test_merge_now_on_a_queued_round_then_its_final_merge(tmp_path, capsys):
     s = _farm(tmp_path, delay=0.2, status={"settle_s": 0.1})
     L.submit(s, wait=True)
     time.sleep(0.8)
@@ -176,12 +176,16 @@ def test_merge_now_on_a_queued_round_then_its_final_merge(tmp_path):
     assert rep["no_result"] == [p.run_id for p in s.history[-1].proposals if p.values["a"] == 3]
     assert len(pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))) == 3 and _merges(tmp_path) == 1
     assert "ended" not in _record(s)                                      # the round goes on
+    from signalviewer import study as cli                                 # `study merge`: the same, on the command line
+    cli.main(["merge", s.path])
+    said = capsys.readouterr().out
+    assert "Partial:" in said and "Runs without a result (1)" in said and _merges(tmp_path) == 2
     L.stop_now(S.load(s.path))                                            # then stopped: the round's own merge, once
     st = L.status(S.load(s.path))
     assert st["finished"] and st["report"]["ended"]["reason"] == "stopped" and not st["report"]["partial"]
-    assert _merges(tmp_path) == 2
+    assert _merges(tmp_path) == 3
     L.status(S.load(s.path))
-    assert _merges(tmp_path) == 2
+    assert _merges(tmp_path) == 3
 
 
 def test_a_round_stopped_halfway_then_merged(tmp_path):

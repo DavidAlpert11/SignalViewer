@@ -54,6 +54,8 @@ In *Run settings ▸ When the round ends* (a farm, or a wrapper: its time limit)
 | *A file that marks a failed run* (relative to the study, `{{run_id}}`, `{{table}}`) | `status.failed_glob` |
 | *Queue check* - a command that prints the jobs still queued or running | `poll: {"command": ["squeue", "-h", "-o", "%j"], "match": "{{run_id}}", "every_s": 30}` |
 | *Cancel command for Stop now* | `cancel: ["scancel", "--name", "{{run_id}}"]` |
+| *A result is whole after* - a result file whose size has not changed for this many seconds counts (only when its run's process is not the app's to watch: a farm, a wrapper) | `status.settle_s` (default 1) |
+| *A file that marks a finished result* - written by the run after its result; when given, a result counts once its marker is there (no settle time) | `status.done_glob` |
 
 *When the runs are done*: one command per run (`submit_mode: "run"`), a run with no result 2 s after its command
 returned has no results - right for a launcher that waits for its runs, wrong for `sbatch`, which returns at once
@@ -61,6 +63,13 @@ returned has no results - right for a launcher that waits for its runs, wrong fo
 run; the round ends when every run has its result or its failure marker, a run has left the queue with no result (the
 queue check), at the round's time limit, or at *Stop now*. One command per table (`submit_mode: "round"`) that exits
 with an error fails that table's runs with no result (nothing was queued).
+
+**The merge runs once, when the round has ended** - not when the submit command returns: every run's process has
+ended (on this PC, or the launcher waited for them), every run's result is in and fully written (its process ended,
+else its file unchanged for `status.settle_s`, or its `status.done_glob` marker), the round's time limit, the queue
+check, or *Stop now*. The round's report (`round_report.json`, *This round's runs*) says why it ended - `ended.reason`:
+`runs_ended`, `results_in`, `time_limit`, `queue_gone`, `stopped`. Looking at the round again never merges it again;
+*Merge now* does (below).
 
 The queue check runs without a shell in the round's folder, at most every `every_s` seconds (default 30, at least 1);
 a run whose `match` text - default its `{{run_id}}`, also `{{table}}`, `{{round}}` and its columns - is no longer in
@@ -178,9 +187,20 @@ where its output is), *This round's runs* shows it, and the loop stops with it; 
 Each run's output goes to its own log, `round_<k>/logs/<run_id>.log` (submit.log keeps how each run ended and the end
 of a failed run's log). *This round's runs* shows every run live - waiting, running, done, failed (exit code), over its
 time limit, no results - with its time and its log; *Re-run failed* sends those runs again (the others are kept);
-*Merge again* reads the results again (your merge program runs again). `round_<k>/round_report.json`: sent, back,
-missing, failed (exit code, time limit), rows of no run, duplicate rows, the outputs *Columns* expects that no row has.
+*Merge now* (while the round runs, or after *Stop now*) / *Merge again* (once it has ended) - one button - merges the
+results that are there now (your merge program runs too): on a round still running it is a snapshot - the report says
+*partial* and lists the runs without a result (`no_result`), and the round's own merge still runs once when it ends.
+`round_<k>/round_report.json`: sent, back, missing, failed (exit code, time limit), rows of no run, duplicate rows, the
+outputs *Columns* expects that no row has, why the round ended, the runs without a result, and the empty lines or rows of
+empty cells the results files had (`skipped`: how many, in which file, at which lines - they are skipped; an empty cell
+is a missing value; a file with only its header is a run with no result).
 On the command line: `study merge drones.svstudy.json [--round K] [--json]`.
+
+A run may answer with several rows - a Monte Carlo run writes one row per sample: every row is kept, in its file's order,
+whether it was matched by its file's name, its `run_id` column or its inputs. A run whose result is in two files (written
+twice, or sent again) keeps the rows of the newer file; the other file's rows count as duplicates. The results are read
+in parallel and matched without a step per row (10 000 files of 100 000 rows in a second or two), and the system's whole
+table (`next/collected_<table>.csv`) grows by the new round instead of reading every round again.
 
 ### The example, and study templates
 
@@ -265,7 +285,7 @@ settings* beside it say how). **Run them** shows the exact command once per sess
 ```bash
 python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # the envelope's count; what round 1 takes
 python -m signalviewer.study submit drones.svstudy.json [--yes] [--clean]   # shows the command; asks unless --yes
-python -m signalviewer.study merge  drones.svstudy.json [--round K]          # the round's results read again; its check
+python -m signalviewer.study merge  drones.svstudy.json [--round K]          # the round's results merged now; its check
 python -m signalviewer.study wait   drones.svstudy.json             # 0 all done, 4 some failed, 5 timed out
 python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local] [--strategy genetic]   # as next.strategy
 python -m signalviewer.study wrap   pid_run.py params.json            # any Python script with the app's own Python
