@@ -806,6 +806,8 @@ const MC_DEFAULT_COLUMN = "seed";
 export interface McSettings {
   count: number; seeds: number[]; mode: "per_run" | "inside"; statistic: McStatistic; column: string;
   adaptive: { top: number; up_to: number } | null;
+  /** the share of samples a condition needs, when the block says one (null: the statistic's default, the server's) */
+  chance: number | null;
 }
 
 /** The seeds as typed ("1:20", "3, 7, 11"): whole numbers, each once, in order; "" -> []; null: not whole numbers. */
@@ -839,7 +841,40 @@ export function mcOf(s: Study): McSettings | null {
     mode: b.mode === "inside" ? "inside" : "per_run", statistic: MC_STATISTICS.includes(b.statistic as McStatistic) ? b.statistic as McStatistic : "mean",
     column: typeof b.column === "string" && b.column.trim() ? b.column.trim() : MC_DEFAULT_COLUMN,
     adaptive: ad ? { top: Math.max(2, ad.top ?? 5), up_to: Math.max(ad.up_to ?? Math.max(100, count), count) } : null,
+    chance: typeof b.chance === "number" && b.chance > 0 && b.chance <= 1 ? b.chance : null,
   };
+}
+
+/** MC: the study's judging of the samples as a table's question holds it (Results asks the server with it) - the
+ *  statistic, and the chance when the study names one; null: Monte Carlo off. */
+export function mcQuestion(s: Study): { statistic: McStatistic; chance?: number } | null {
+  const mc = mcOf(s);
+  return mc ? { statistic: mc.statistic, ...(mc.chance !== null ? { chance: mc.chance } : {}) } : null;
+}
+
+/** MC: what a table's question changed in the study's judging of the samples (written back to its block), or null. */
+export function mcWriteBack(s: Study, was: { statistic?: McStatistic; chance?: number } | undefined,
+  now: { statistic?: McStatistic; chance?: number } | undefined): { statistic?: McStatistic; chance?: number | null } | null {
+  if (!mcOf(s) || !now) return null;
+  const out: { statistic?: McStatistic; chance?: number | null } = {};
+  if (now.statistic && now.statistic !== was?.statistic) out.statistic = now.statistic;
+  if (now.chance !== was?.chance) out.chance = now.chance ?? null;
+  return Object.keys(out).length ? out : null;
+}
+
+/** Samples per set and scenario a round runs (1: no Monte Carlo, or the program runs them) - the server pool's
+ *  `scenarios.monte_carlo` when known, else the study's block. */
+export function mcSamples(s: Study, info?: { monte_carlo?: { runs_per_combo: number } | null } | null): number {
+  if (info && info.monte_carlo !== undefined) return info.monte_carlo?.runs_per_combo ?? 1;
+  const mc = mcOf(s);
+  return mc && mc.mode === "per_run" ? mc.count : 1;
+}
+
+/** Round 1 in words' numbers: sets x scenario combinations (x samples) = runs. `combos` as counted: `withSamples` - the
+ *  server's (its per-point count holds the samples), else the study's own (readiness: without them). */
+export function round1Parts(sets: number, combos: number, samples: number, withSamples: boolean): { sets: number; combos: number; samples: number; runs: number } {
+  const scen = withSamples ? Math.max(1, Math.round(combos / Math.max(1, samples))) : combos;
+  return { sets, combos: scen, samples, runs: sets * scen * samples };
 }
 
 /** The seeds as text for the screen: "1:20" for a plain run of numbers, else the list (the first 12, then …). */
@@ -854,7 +889,7 @@ export function seedsText(seeds: number[]): string {
  *  (`column`, default "seed"): a typed column of that name becomes it (its values the seeds when they are whole numbers).
  *  Off: the block goes when it holds only what turning on wrote, else it is kept with `enabled: false`. */
 export function setMonteCarlo(s: Study, o: { on?: boolean; count?: number | null; seeds?: string; mode?: "per_run" | "inside";
-  statistic?: McStatistic; adaptive?: boolean | { top?: number; up_to?: number }; column?: string }): Study {
+  statistic?: McStatistic; adaptive?: boolean | { top?: number; up_to?: number }; column?: string; chance?: number | null }): Study {
   if (o.on === false) {
     const b = { ...(s.monte_carlo ?? {}) };
     delete b.enabled;
@@ -874,6 +909,8 @@ export function setMonteCarlo(s: Study, o: { on?: boolean; count?: number | null
   if (o.seeds !== undefined) { const t = o.seeds.trim(); if (!t) delete b.seeds; else if (readSeeds(t)?.length) b.seeds = t; }
   if (o.mode) { b.mode = o.mode; if (o.mode === "inside") delete b.adaptive; }      // more samples run more seeds: per run only
   if (o.statistic) b.statistic = o.statistic;
+  // the chance: null takes it away (the statistic's default); a share outside (0, 1] is not written
+  if (o.chance === null) delete b.chance; else if (o.chance !== undefined && o.chance > 0 && o.chance <= 1) b.chance = o.chance;
   if (o.adaptive !== undefined) {
     if (o.adaptive === false) delete b.adaptive;
     else {

@@ -8,8 +8,7 @@ import { emptyCommon, recipeFiles, registerSetupHistory, SETUP_KEY, useSweeps, t
 import { studyApi } from "./studyApi";
 import { areaRoles, goalToStudy, studyToGoal } from "./studyRoles";
 import { upgradeQuestion } from "./model";
-import { hasGoal, mcOf, newSetupStudy, setMonteCarlo, setupFromResults } from "./setup";
-import type { McStatistic } from "./model";
+import { hasGoal, mcOf, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults } from "./setup";
 import { notify, notifyError } from "./notify";
 import { flowAsked, goFlow } from "./goFlow";
 import { PLAN_PARTS } from "./flow";
@@ -125,7 +124,8 @@ export function applyStudyTable(index: number, tableId: string): void {
   const question = { ...asked, options };
   if (!options) delete question.options;
   // MC: the statistic is the study's (one value: Goal sets it, followTableGoals writes it back)
-  if (mc) question.monteCarlo = { statistic: mc.statistic }; else delete question.monteCarlo;
+  const mcq = get().study ? mcQuestion(get().study!) : null;
+  if (mcq) question.monteCarlo = mcq; else delete question.monteCarlo;
   // TR9: the study table's working assumptions, on the columns this table has (none named: the table keeps its own)
   const assume = spec.assume ? spec.assume.filter((c) => have.has(c)) : asked.assume;
   if (assume?.length) question.assume = assume; else delete question.assume;
@@ -232,7 +232,7 @@ function followTableGoals(st: ReturnType<typeof useSweeps.getState>, prev: Retur
   if (!study || st.studies === prev.studies) return;
   let tables = study.tables;
   let options: { tree?: OptionNode } | null = null;
-  let statistic: McStatistic | null = null;         // MC: the Goal step's statistic is the study's
+  let judging: ReturnType<typeof mcWriteBack> = null;      // MC: the Goal step's statistic (and chance) are the study's
   for (const t of st.studies) {
     const was = prev.studies.find((x) => x.tableId === t.tableId);
     if (!t.studyTable || !was || was.studyTable !== t.studyTable || was.question === t.question) continue;   // just opened: as read
@@ -250,14 +250,14 @@ function followTableGoals(st: ReturnType<typeof useSweeps.getState>, prev: Retur
       return next;
     });
     if (JSON.stringify(was.question.options) !== JSON.stringify(t.question.options)) options = { tree: t.question.options };
-    const stat = t.question.monteCarlo?.statistic;
-    if (stat && stat !== was.question.monteCarlo?.statistic && mcOf(study)) statistic = stat;
+    const back = mcWriteBack(study, was.question.monteCarlo, t.question.monteCarlo);
+    if (back) judging = back;
   }
   const sameTables = tables === study.tables || JSON.stringify(tables) === JSON.stringify(study.tables);
-  if (sameTables && !options && !statistic) return;
+  if (sameTables && !options && !judging) return;
   let next: Study = { ...study, tables };
   if (options) { if (options.tree) next.options = options.tree; else delete next.options; }    // SX3: one tree per study
-  if (statistic) next = setMonteCarlo(structuredClone(next), { statistic });
+  if (judging) next = setMonteCarlo(structuredClone(next), judging);
   set({ study: next });
   void evaluate();
 }
