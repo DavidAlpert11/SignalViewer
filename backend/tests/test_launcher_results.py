@@ -83,7 +83,8 @@ def test_statistics_files_with_the_programs_own_run_id(tmp_path):
 
 def test_one_merged_file_of_many_rows(tmp_path):
     """A wrapper (or a merge program) wrote ONE file with every run: each row matched by its run_id column, the rest
-    by inputs; a row of no run is kept (matched = 0) and counted; the same run twice counts once."""
+    by inputs; a row of no run is kept (matched = 0) and counted; a second row of the same run in the same file is a
+    second sample of it (B3: kept - a Monte Carlo run writes a row per sample), not a duplicate."""
     s = _study(tmp_path)
     res = os.path.join(L.round_dir(s, s.history[-1]), "results")
     os.makedirs(res)
@@ -94,13 +95,14 @@ def test_one_merged_file_of_many_rows(tmp_path):
     for i, p in enumerate(props[6:], 7):                    # these: inputs only
         lines.append(_row(p, i).rstrip("\n"))
     lines.append("9,9,9,0,1,1,0,1,50,99")                   # a run nobody asked for
-    lines.append(_row(props[7], 30).rstrip("\n"))           # props[7] again
+    lines.append(_row(props[7], 30).rstrip("\n"))           # props[7] again: its second sample
     with open(os.path.join(res, "all_runs.csv"), "w") as f:
         f.write("\n".join(lines) + "\n")
     st = L.status(s)
-    assert st["counts"]["done"] == 12 and st["unmatched"] == 1 and st["duplicates"] == 1
+    assert st["counts"]["done"] == 12 and st["unmatched"] == 1 and st["duplicates"] == 0
     df = _collected(s)
-    assert len(df) == 13 and df["matched"].sum() == 12
+    assert len(df) == 14 and df["matched"].sum() == 13
+    assert list(df[df["run_id"] == props[7].run_id]["settling_time"]) == [8, 30]       # both, in the file's order
     stray = df[df["matched"] == 0].iloc[0]
     assert stray["Kp"] == 9 and pd.isna(stray["run_id"]) and stray["program_run_id"] == 99
 
