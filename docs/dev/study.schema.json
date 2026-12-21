@@ -470,14 +470,14 @@
      },
      "description": "The launcher's command line, an argument list (no shell). Per run (submit_mode run / local pool), A1-A3: {{<column>}} (a run's input value), {{run_index}}, {{param_pairs}} (an argument of its own: name value name value ...), {{param_count}}; built-ins win over a column of the same name"
     },
-    "pairs_exclude": {"type": "array", "items": {"type": "string"}, "description": "A3: columns left out of {{param_pairs}} and {{param_count}} (e.g. a seed passed by -seed)"},
+    "pairs_exclude": {"type": "array", "items": {"type": "string"}, "description": "A3: columns left out of {{param_pairs}} and {{param_count}}; with a monte_carlo block its seed column is left out without being named here"},
     "submit_mode": {
      "enum": [
       "round",
       "run"
      ]
     },
-    "submit_returns": {"enum": ["done", "queued"], "description": "C2: queued - the submit only queues the runs; its return ends none"},
+    "submit_returns": {"enum": ["done", "queued"], "description": "C2: queued - the submit only queues the runs; its return ends none. done - the round ends when the submit commands return (a farm said explicitly: study-set --run-on farm writes it, so a command per run is not the default pool on this PC)"},
     "poll": {"type": ["object", "array", "string"], "items": {"type": "string"}, "description": "C4: the queue check (squeue / job list); a run whose match text (default {{run_id}}) left its output with no result is missing", "properties": {"command": {"type": ["array", "string"], "items": {"type": "string"}}, "match": {"type": "string"}, "every_s": {"type": "number", "minimum": 1}}, "additionalProperties": true},
     "cancel": {"type": ["array", "string"], "items": {"type": "string"}, "description": "C5: run by Stop now for the runs still waiting (scancel / job cancel); per run when it names {{run_id}}"},
     "sim_exe": {

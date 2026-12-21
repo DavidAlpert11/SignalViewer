@@ -83,6 +83,40 @@ stand-in that takes exactly `-o <out_dir> [-mc N] [-seed S] -per <n> -perdata <k
 `<out_dir>/statistics_<n>.csv` (with `-mc N`, a row per sample, each with its seed); its rows are matched to their runs
 by their inputs.
 
+#### Monte Carlo on the command line
+
+With a `monte_carlo` block in the study ([Monte Carlo](common-gains.md#monte-carlo); `study-set --mc`), three more placeholders, whole numbers:
+
+| placeholder | per run (`mode: "per_run"` - one run per sample) | inside (`mode: "inside"` - your program draws the samples) |
+|---|---|---|
+| `{{seed}}` | the run's seed: `1` … `5` - the same seeds for every set | the base seed (the first of `seeds`) - the same for every set |
+| `{{mc_index}}` | the seed's place among the study's seeds: `1` … `count` | - (an error: there is one run per set) |
+| `{{mc_count}}` | `count` | `count` - how many samples to draw |
+
+The owner's command line, per run:
+
+```json
+"submit": ["C:/Sim/Program.exe", "-o", "{{results_dir}}", "-mc", "1", "-seed", "{{seed}}", "-per", "{{run_index}}",
+           "-perdata", "{{param_count}}", "{{param_pairs}}"],
+"monte_carlo": {"count": 5, "seeds": "1:5", "mode": "per_run", "adaptive": {"top": 2, "up_to": 10}}
+```
+
+The seed column (`seed`, or the block's `column`) is **left out of `{{param_pairs}}` and `{{param_count}}` by
+itself** while Monte Carlo is on - a seed is not a parameter, it goes by `-seed {{seed}}`; `pairs_exclude` is for
+other columns. With Monte Carlo these names are Monte Carlo's: a run's column named `mc_index` or `mc_count` (or
+`seed`, when the seed column has another name) is said like any built-in clash. Without the block nothing changes
+(`{{seed}}` is then a column of that name, or a demo's seed).
+
+**Inside**: change two things - `"mode": "inside"` and `"-mc", "{{mc_count}}"` - and raise `count` (one run per set
+draws them all: 20 samples cost one run). The program writes **one row per sample**, each with its seed in a `seed`
+column (`own_program.py` does); a program that writes no seed column gets its rows numbered in order 1, 2, 3 … per run,
+so two sets' samples pair by their order. *More samples* for the leaders exist only per run.
+
+*Try it with an example ▸ Your own program* runs per run out of the box: 4 sets x 2 winds x 5 seeds = 40 runs in round
+1; *Run until* then gives the 2 leading sets 5 more seeds each (20 runs) until the best is told apart from the runner-up,
+then runs the envelope's next part (40 runs) - the study's stop. `study rank` and the study's report say the verdict:
+*the best is better than the runner-up with 95 % confidence (difference … , 10 paired samples)*.
+
 ### When a farm's round ends
 
 In *Run settings ▸ When the round ends* (a farm, or a wrapper: its time limit), each a key of the study file:
