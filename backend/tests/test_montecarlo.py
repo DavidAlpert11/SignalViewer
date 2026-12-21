@@ -347,6 +347,8 @@ def test_adaptive_until_told_apart_and_not_counted_as_converged(tmp_path, monkey
     assert pts[2]["mc_verdict"] == "better" and not pts[2]["mc_open"]
     # the best the same for three rounds, two of them more samples only: not converged
     assert pts[0]["values"] == pts[1]["values"] == pts[2]["values"] and not loop.converged(pts[:3])
+    shown = loop.progress(s)["points"]
+    assert shown[1]["samples"] and shown[2]["mc_verdict"] == "better" and "samples" not in shown[0]
 
 
 def test_adaptive_stops_at_up_to(tmp_path):

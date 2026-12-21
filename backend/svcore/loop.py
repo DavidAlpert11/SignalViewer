@@ -859,7 +859,8 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "error": ERRORS.get(_key(s), ""),
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "runs": live_counts(s),
-            "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal")} for p in pts],
+            "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
+                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict") if k in p})} for p in pts],   # MC: said per round
             "best": None if not last or last["values"] is None else {"values": last["values"], "score": last["best"]},
             "tried": tried(s), "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,
