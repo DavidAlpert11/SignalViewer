@@ -838,3 +838,23 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .su-source { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 220px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
 .su-source .su-source-file { width: 100%; text-align: start; }
 .su-source-bad { margin: 0; overflow-wrap: anywhere; }
+
+/* SM-E20: the columns' table fits its room - Weight (after runs) and File (before them) were cut at 1440 and 1280.
+   How many sets meet a limit goes under its box, not beside it; on a screen of a laptop's width the cells are
+   tighter, an identifier's second list goes under the first, and a file's name wraps. What still does not fit
+   scrolls sideways inside the table only (the column's name stays in view). */
+.sw-goal-table .sw-limit { flex-direction: column; align-items: flex-start; gap: 1px; }
+.sw-goal-table .sw-limit-met { white-space: nowrap; }
+.sw-goal-table .sw-limit-in { width: 84px; }
+.pl-cols .su-source { width: 190px; }
+@media (max-width: 1500px) {
+  .sw-goal-table th, .sw-goal-table td { padding-inline: 6px; }
+  .sw-goal-table th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
+  .sw-goal-table .sw-limit-in { width: 72px; }
+  .sw-goal-table .sw-role { max-width: 128px; }
+  .sw-goal-table .sw-role-cell { white-space: normal; }
+  .sw-goal-table .sw-role-cell .sw-role + .sw-role, .sw-goal-table .sw-role-cell select + select { margin-top: 2px; }
+  .sw-goal-table .sw-weight input { width: 46px; }
+  .pl-cols .pl-envelope, .pl-cols:has(.pl-file) .pl-envelope { min-width: 120px; }
+  .pl-cols .su-source { width: 150px; }
+}
