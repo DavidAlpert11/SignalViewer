@@ -308,6 +308,8 @@ def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
                 stop.pop(key, None)
             else:
                 stop[key] = v
+            if key == "target":
+                stop.pop("target_goal", None)      # MS-1: set again - the next round ties it to the goal of then
     if stop:
         nx["stop"] = stop
     elif "stop" in nx and (a.no_stop or any(getattr(a, f) is not None for f in STOPS)):
@@ -485,6 +487,18 @@ def show(path: str) -> Dict[str, Any]:
         "points": loop.points(s),
         "best": _best(s),
     }
+    if s.history:
+        # MS-1: what changed in the middle of the rounds - the goal (since which round, what it was), a stop target
+        # typed for another goal, inputs added / removed, outputs with no value in some rounds, inputs not sent
+        pts, now = out["points"], loop.goal_of(s)
+        same = [loop.goal_same(p.get("goal"), now, s) for p in pts]
+        first = next((i for i in range(len(pts)) if all(same[i:])), len(pts))
+        ignored = loop.target_of(s)[1]
+        mid = {**{k: v for k, v in loop.changes(s).items() if v},
+               **({"goal_changed_after_round": pts[first - 1]["round"], "goal_was": loop.goal_words(pts[first - 1].get("goal"), s)} if first > 0 and pts else {}),
+               **({"target_ignored": f"the stop target was set for: {ignored}"} if ignored else {})}
+        if mid:
+            out["mid_study"] = mid
     if tree is not None:
         per = []
         for p in branches.all_branches(s):
@@ -523,6 +537,8 @@ def cmd_show(a: argparse.Namespace) -> int:
                                      if m.get("adaptive") else ""))
         for w in m.get("warnings") or []:
             print(f"  warning: {w}")
+    for k, v in (d.get("mid_study") or {}).items():
+        print(f"  changed in the middle - {k.replace('_', ' ')}: {v}")
     b = d["best"]
     if b and b["values"]:
         print(f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {b['held']} of {b['of']} hold)")

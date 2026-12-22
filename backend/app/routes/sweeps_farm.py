@@ -247,6 +247,14 @@ def loop_progress(study_path: str):
     return loop.progress(s)
 
 
+@router.post("/api/sweeps/loop/progress")
+def loop_progress_now(req: StudyReq):
+    """MS-1: the progress of the study as the panel has it now (unsaved edits: `study`, with `study_path` for its
+    folder) - a goal or a column changed in the middle of the rounds is said at once, before the study is saved or a
+    round is run. Nothing is written."""
+    return loop.progress(study_of(req))
+
+
 class CopyDemoReq(BaseModel):
     study_path: str                        # the demo study (the examples' one)
     folder: str                            # a new or empty folder

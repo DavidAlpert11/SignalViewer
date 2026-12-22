@@ -272,7 +272,8 @@ def cmd_loop(a: argparse.Namespace) -> int:
     rounds = 0
     t0 = time.time()
     while a.max_rounds is None or rounds < a.max_rounds:
-        s = _load(a.study)
+        # MS-1: as the app's round does - a weighted goal's scales measured once and kept, the stop target tied to its goal
+        s = loop.keep_target(loop.keep_scales(_load(a.study)))
         try:
             # EV8: the next round as the study chooses it (next.strategy: pool / near / genetic / external), or --strategy
             # B2: a round ended by Stop now - what did not run is sent again first (as run_round); MC adaptive: while
@@ -298,7 +299,7 @@ def cmd_loop(a: argparse.Namespace) -> int:
         code = c if c == EXIT_FAILED else code
         # SX8: the round's point (the app's Rounds read it) and the study's own stop condition (next.stop; without
         # one: the best unchanged for two rounds) - --max-rounds only caps it
-        s = _load(a.study)
+        s = loop.keep_scales(_load(a.study))
         loop.append_point(s, loop.measure(s))
         why = loop.stop_reason(s, loop.points(s), rounds, t0)
         if why:

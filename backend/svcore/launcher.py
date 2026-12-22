@@ -261,7 +261,10 @@ def run_placeholders(s: studies.Study, r: studies.Round, p: studies.Proposal, rd
              "param_count": len(pairs) // 2}
     mc = {k: v for k, v in montecarlo.placeholders(montecarlo.settings(s), p).items() if k not in (extra or {})}
     won = set(RUN_BUILTINS) | set(extra or {}) | set(mc)
-    vals = ph.run_values({**fixed, **{k: v for k, v in p.values.items() if k not in won}, **mc}, p.run_id, p.table, r.round)
+    # MS-1: an input no longer varied, fixed at one value (`tables[].only`): the command that still names it gets it
+    from svcore.sweeps_common import table_only
+    held = {k: v for k, v in (table_only(t) if t else {}).items() if k not in p.values}
+    vals = ph.run_values({**fixed, **{k: v for k, v in {**held, **p.values}.items() if k not in won}, **mc}, p.run_id, p.table, r.round)
     return vals, {"study_cli": study_cli(), "param_pairs": pairs}
 
 
@@ -971,6 +974,32 @@ def write_numbers(entries: Dict[str, Dict[str, str]], fmt: str, keep: bool = Fal
                                 "settings > How the values reach the program.") from None
 
 
+def unsent_inputs(s: studies.Study) -> List[str]:
+    """MS-1: the inputs the study varies that the command and its parameters file do not carry - read from the study
+    alone (no run proposed), so Next runs can say it before a round is spent: the table would say Kf = 0, 1, 2 while
+    the program never got it. [] when it cannot be told (no command, a command per round, {{envelope}})."""
+    L = s.launcher
+    used = {n for a in L.submit or [] for n in ph.names(a)}
+    if not L.submit or not (workers(s) or L.submit_mode == "run") or "envelope" in used:
+        return []
+    out: List[str] = []
+    skip = set(pairs_skipped(s))
+    for t in s.tables:
+        try:
+            text = _template(s, t)[0] if _needs_params_files(s) else ""
+        except (LauncherError, OSError):
+            return []
+        own = {c: o for o, c in t.rename.items()}
+        carried = used | set(ph.names(text))
+        for sh in s.shared:
+            n = own.get(sh.name, sh.name)
+            if n in carried or ("param_pairs" in used and n not in skip and sh.name not in skip):
+                continue
+            if sh.name not in out:
+                out.append(sh.name)
+    return out
+
+
 def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Proposal]) -> Dict[str, Any]:
     """SM-E3: what would be started for these runs - each one's full command, its values, and what looks wrong before
     anything runs (`problems`: the program is not there; `unsent`: inputs the command and its parameters file do not
@@ -1289,8 +1318,17 @@ def read_small_csvs(files: Sequence[str], source: bool = False) -> pd.DataFrame:
     B4: empty lines, lines of spaces and rows of empty cells skipped, a cell of spaces empty, a header with no rows =
     no rows; df.attrs["skipped"] = {rows, where: [{file, lines}]} says what was skipped."""
     import numpy as np
-    from svcore.sweep.io import SKIPPED_LINES_SHOWN, tidy
+    from svcore.sweep.io import SKIPPED_LINES_SHOWN, SweepError, read_csv_rows, tidy
     raw = read_bytes(files)
+
+    def parse(i: int) -> pd.DataFrame:
+        # MS-1: a row that ends with a comma keeps its values under their names (read_csv_rows); values past the last
+        # name are refused, with the file
+        try:
+            return read_csv_rows(io.StringIO(heads[i] + "\n" + bodies[i]), skip_blank_lines=False)
+        except SweepError as e:
+            raise LauncherError(f"The result file {files[i]}: {e}") from None
+    heads: Dict[int, str] = {}
     groups: Dict[str, List[int]] = {}
     bodies: List[str] = [""] * len(files)
     lead = np.zeros(len(files), dtype=np.int64)      # lines before the header (empty lines at the top)
@@ -1305,6 +1343,7 @@ def read_small_csvs(files: Sequence[str], source: bool = False) -> pd.DataFrame:
         if not body:
             continue                                 # a header only: no rows
         bodies[i] = body + "\n"
+        heads[i] = head.strip()
         groups.setdefault(head.strip(), []).append(i)
     parts = []
     where: Dict[int, List[int]] = {}
@@ -1312,13 +1351,16 @@ def read_small_csvs(files: Sequence[str], source: bool = False) -> pd.DataFrame:
         ix = np.array(idx, dtype=np.int64)
         counts = np.array([bodies[i].count("\n") for i in idx], dtype=np.int64)
         # every line a row (empty ones too): a row's file and line follow from the counts, no step per row
-        df = pd.read_csv(io.StringIO(h + "\n" + "".join(bodies[i] for i in idx)), skip_blank_lines=False)
+        try:
+            df = read_csv_rows(io.StringIO(h + "\n" + "".join(bodies[i] for i in idx)), skip_blank_lines=False)
+        except SweepError:
+            df = pd.DataFrame()                      # file by file below: the message names the file
         if len(df) == int(counts.sum()):
             first = np.repeat(np.cumsum(counts) - counts, counts)
             fi = np.repeat(ix, counts)
             line = np.arange(len(df)) - first + 2 + lead[fi]
         else:                                        # a quoted line break somewhere: file by file
-            one = [pd.read_csv(io.StringIO(h + "\n" + bodies[i]), skip_blank_lines=False) for i in idx]
+            one = [parse(i) for i in idx]
             fi = np.concatenate([np.full(len(d), i, dtype=np.int64) for d, i in zip(one, idx)])
             line = np.concatenate([np.arange(len(d)) + 2 + lead[i] for d, i in zip(one, idx)])
             df = pd.concat(one, ignore_index=True, sort=False)
@@ -1353,7 +1395,7 @@ def _parse_result(s: studies.Study, path: str, rdir: str) -> Dict[str, Any]:
         cp = subprocess.run(args, cwd=rdir, capture_output=True, text=True, shell=False)
         if cp.returncode != 0:
             raise LauncherError(f"The converter failed on {path}: {cp.stderr.strip()[:200]}")
-        df = pd.read_csv(io.StringIO(cp.stdout))
+        df = pd.read_csv(io.StringIO(cp.stdout), index_col=False)
         return df.iloc[-1].to_dict() if len(df) else {}
     if R.format == "json":
         with open(path, encoding="utf-8") as f:
@@ -1372,7 +1414,7 @@ def _parse_result(s: studies.Study, path: str, rdir: str) -> Dict[str, Any]:
         else:
             df = pd.read_csv(path)
         return {name: _reduce(df, expr) for name, expr in (R.reduce or {}).items()}
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, index_col=False)
     return df.iloc[-1].to_dict() if len(df) else {}
 
 
@@ -2307,8 +2349,11 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.D
         fr = montecarlo.label_samples(fr, montecarlo.settings(s), by="__run")
         # the inputs are the run's own (as proposed); a result that echoes them under other names (Kp for P_gain)
         # must not add a second copy of the column
-        echo_names = set(tables[tid].rename.values()) | set(tables[tid].rename) if tid in tables else set()
-        echo = {c for p in props for c in p.values} | echo_names
+        # MS-1: only an input's two names - an output renamed in the study (energy -> E) is the result's own column
+        sent = {c for p in props for c in p.values}
+        echo_names = {n for own, name in tables[tid].rename.items() if own in sent or name in sent for n in (own, name)} \
+            if tid in tables else set()
+        echo = sent | echo_names
         pos = fr["__run"].map(order).to_numpy(dtype=np.int64) if len(fr) else np.zeros(0, dtype=np.int64)
         inputs = pd.DataFrame.from_records([p.values for p in props]).iloc[pos].reset_index(drop=True) if props else pd.DataFrame()
         out = pd.concat([_own_columns(fr, echo, fr["__run"]), inputs], axis=1)

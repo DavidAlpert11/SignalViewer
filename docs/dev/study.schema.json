@@ -109,6 +109,26 @@
       ],
       "description": "How each set's objective is judged over the scenarios (SX5: the goal's 'Judge each set by'); default worst"
      },
+     "fill": {
+      "type": "object",
+      "description": "MS-1: an input added in the middle of the study -> the value it had in the runs made before it (absent: those runs' sets are kept out of the best)",
+      "additionalProperties": {
+       "type": [
+        "number",
+        "string"
+       ]
+      }
+     },
+     "only": {
+      "type": "object",
+      "description": "MS-1: an input no longer varied -> of the earlier runs only those made with this value count; a command that still names it gets the value",
+      "additionalProperties": {
+       "type": [
+        "number",
+        "string"
+       ]
+      }
+     },
      "assume": {
       "type": "array",
       "items": {
@@ -464,6 +484,10 @@
       },
       "target": {
        "type": "number"
+      },
+      "target_goal": {
+       "type": "string",
+       "description": "MS-1: the goal `target` was typed for (svcore/loop.py goal_of), written by the loop at the next round; a target typed for another goal is not applied"
       }
      },
      "additionalProperties": true
