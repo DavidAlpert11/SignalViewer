@@ -39,6 +39,21 @@
 .mav-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
 .popover .mav-section label.acheck { flex-direction: row; align-items: center; gap: var(--sp-1_5); color: var(--ink); }
 .popover .mav-section .hint { margin: 0; font-size: var(--fs-sm); }
+/* LM-1: the live links - a running link's card, the one form, the folded options of following files */
+.live-pop { width: 340px; max-width: calc(100vw - 16px); }
+.live-pop .link-form:first-of-type, .live-pop h3 + .link-form { border-top: 0; margin-top: 0; padding-top: 0; }
+.link-card { display: flex; flex-direction: column; gap: var(--sp-1_5); padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--panel); }
+.link-card .mav-status { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.link-card .mav-status bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-card .live-dot.quiet { background: var(--danger); box-shadow: none; animation: none; }
+.link-card .btn.outline { align-self: flex-start; }
+.link-rec { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-1_5); }
+.link-rec-name { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+.link-rec .btn.sm { padding-inline: 0; margin-inline-end: var(--sp-2); height: 20px; color: var(--info); }
+.live-files { border-top: 1px solid var(--line); padding-top: 8px; }
+.live-files > summary { cursor: pointer; font-weight: 600; color: var(--ink-strong); font-size: var(--fs-base); }
+.live-files[open] { display: flex; flex-direction: column; gap: var(--sp-2); }
+.link-pill { max-width: 180px; }
 /* T10b: the same segment of each run (Compare runs) */
 .seg-pick { display: flex; flex-direction: column; gap: var(--sp-0_5); margin-bottom: 6px; }
 .seg-wins { list-style: none; margin: 2px 0 4px; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); }

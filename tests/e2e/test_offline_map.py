@@ -6,7 +6,7 @@ standing in for online ones that cannot be had.
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
+from test_features import S, env, open_files, pg, set_language, set_layout, sig  # noqa: E402,F401
 
 
 def _map(pg):
@@ -74,7 +74,7 @@ def test_borders_over_the_offline_map_and_the_satellite_photos(pg):
     pg.evaluate("window.__sv.setState({ geoBase: 'satellite', geoBorders: true })")
     _map(pg)
     pg.locator(".map-layers-btn").first.click()          # M1: Borders lives in the map's background picker
-    box = pg.locator(".plot .ml-borders input")
+    box = pg.locator(".map-layers-pop .ml-borders input")
     box.wait_for()
     assert box.is_checked()
     _wait_pixels(pg, 10000)
@@ -108,10 +108,13 @@ def _wait_for_tiles(pg, asked, prefix, tries=40):
 def test_automatic_map_is_offline_and_online_layers_are_marked(pg):
     """O1: a new user's map (Automatic) asks only for the offline map's tiles and shows no online sign;
     choosing an online layer shows the sign beside the layer menu."""
-    asked = []
+    asked, ground = [], []
     pg.on("request", lambda r: asked.append(r.url) if "/api/tiles/" in r.url else None)
+    # LM-1: the page tells the server whether the background is online - only then are ground heights fetched
+    pg.on("request", lambda r: ground.append(r.post_data_json["on"]) if r.url.endswith("/api/terrain/online") else None)
     assert pg.evaluate("window.__sv.state().geoBase") == "auto"
     _map(pg)
+    assert True not in ground
     assert _wait_for_tiles(pg, asked, "/api/tiles/offline_topo")
     online = ("/api/tiles/osm/", "/api/tiles/esri/", "/api/tiles/light", "/api/tiles/dark", "/api/tiles/satellite/", "/api/tiles/topo/")
     assert not any(o in u for u in asked for o in online)
@@ -120,6 +123,35 @@ def test_automatic_map_is_offline_and_online_layers_are_marked(pg):
     _pick(pg, "osm")                                                    # M1: the background picker
     pg.wait_for_selector(".map-layers-btn .ml-cloud", timeout=5000)
     assert _wait_for_tiles(pg, asked, "/api/tiles/osm/")
+    assert ground and ground[-1] is True
+    _pick(pg, "auto")
+    pg.wait_for_function("window.__sv.state().geoBase === 'auto'")
+    pg.wait_for_timeout(500)
+    assert ground[-1] is False
+
+
+def test_the_picker_shows_every_background_in_a_small_pane(pg):
+    """LM-1: in a 2 x 2 layout at 1280 x 800 the picker was cut by its plot (3 of 8 backgrounds, names clipped). It is
+    sized by the window: every card whole inside the window, the last one's name readable, in English and Hebrew."""
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    _map(pg)
+    set_layout(pg, 2, 2)
+    pg.wait_for_selector(".plot .geo canvas")
+    for lang in ("en", "he"):
+        if lang == "he":
+            set_language(pg, "he")
+        pg.locator(".map-layers-btn").first.click()
+        pg.wait_for_selector(".map-layers-pop .ml-card[data-base=topo]")
+        pop = pg.locator(".map-layers-pop").bounding_box()
+        assert pop["x"] >= 0 and pop["y"] >= 0 and pop["x"] + pop["width"] <= 1280 and pop["y"] + pop["height"] <= 800, (lang, pop)
+        for b in ("auto", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"):
+            c = pg.locator(f".ml-card[data-base={b}]").bounding_box()
+            assert c["y"] >= pop["y"] and c["y"] + c["height"] <= pop["y"] + pop["height"] + 1, (lang, b, c, pop)
+            name = pg.locator(f".ml-card[data-base={b}] .ml-name")
+            assert name.evaluate("e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1"), (lang, b)   # not clipped
+        assert pg.locator(".map-layers-pop .ml-actions .btn").last.is_visible()
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".map-layers-pop", state="detached")
 
 
 def test_never_use_the_network_turns_online_layers_off(pg):

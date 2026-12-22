@@ -85,7 +85,7 @@ export default function Instruments({ runId, runKey }: { runId: string; runKey: 
       </p>
       {hasAtt && obj && (
         <div className="ins-att" title={t("insAttitudeWhy", { name: obj.name })} data-roll={att!.roll ?? ""} data-yaw={att!.yaw ?? ""}>
-          <FlightDisplay s={{ name: obj.name, roll: att!.roll, pitch: att!.pitch, hdg: att!.yaw, gs: att!.gs, alt: att!.alt ?? NaN, agl: null }} />
+          <FlightDisplay onPanel s={{ name: obj.name, roll: att!.roll, pitch: att!.pitch, hdg: att!.yaw, gs: att!.gs, alt: att!.alt ?? NaN, agl: null }} />
         </div>
       )}
       {!names.length ? <div className="empty-state"><p>{t("insNone")}</p></div> : (

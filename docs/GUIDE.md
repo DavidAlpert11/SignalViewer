@@ -276,7 +276,7 @@ flight. Nothing is copied; each file keeps its own rate.
   2000-01-01 00:00 UTC in Tacview. An object with no position in the file (latitude and longitude 0, 0
   in every sample - ArduPilot's EAHR without an external AHRS) is left out, and the message names it.
   The shown places go too: the ACMI file has the points as stationary waypoints, the KML every shape.
-- **Places** (the Map's ⋯ → *Places…*, or Ctrl+K *Go to a place…*): named points, lines and areas on every
+- **Places** (the map plot's ⋯ menu → *Places…*, or Ctrl+K *Go to a place…*): named points, lines and areas on every
   Map - the airfield, the range, the ground station. Right-click on the Map → *Add a place here…*; *Add a
   place…* takes a typed position (`32.687, 35.39` or `32°41'13"N 35°23'24"E`); *Mark this spot* on an
   object's chip puts one where it is at the cursor; *Import…* reads `.kml`, `.kmz`, `.geojson` and `.csv`
@@ -306,11 +306,11 @@ flight. Nothing is copied; each file keeps its own rate.
   seconds can be typed beside it and *The rest faint* draws the whole track behind. **Whole track** beside the slider
   (pressed to begin with) draws all of each track; moving the slider leaves it. The trail goes into the report: a
   picture draws only the trail set, and the HTML report's map and 3D pages have the same row under their time slider.
-- **Where it would land if it fell now** (the map's ⋯): the track's shadow - for every moment, where a ballistic fall
+- **Where it would land if it fell now** (the map plot's ⋯ menu): the track's shadow - for every moment, where a ballistic fall
   (no lift, no thrust) that began then would reach the ground, an impact point on the map that moves with the time. With
   several tracks it asks which objects (a box per object). *End to end* draws the whole fall by itself when a recording
   ends in the air. See [Maps](maps-and-3d.md#to-the-ground).
-- **Attitudes in one place:** the plot type *Attitude* (or the map's ⋯ ▸ *Attitudes in one place*) draws every object at
+- **Attitudes in one place:** the plot type *Attitude* (or the map plot's ⋯ menu ▸ *Attitudes in one place*) draws every object at
   one centre, each as its own kind (aircraft, UAV, multirotor, missile, ship, vehicle), turned only by its roll / pitch /
   yaw, so differences are seen at a glance; opened on its own, **Use the map's objects (N)** beside *+ Add an object*
   brings the map's objects. **Objects of all N files** beside *+ Object* adds every open file's objects at once.
@@ -340,7 +340,7 @@ flight. Nothing is copied; each file keeps its own rate.
     field - the size is estimated first, with progress, Stop, and the kept areas listed with their size and
     Delete. Only where the map's terms allow it (the ground heights and your own servers); OpenStreetMap,
     Esri and OpenTopoMap forbid bulk downloads and the dialog says so - places you look at are still kept.
-- **Height profile:** *Profile* under the map bar's ⋯ shows, under the map, the object's height and the ground
+- **Height profile:** *Profile* under **Tools** (the sliders button of the bar on the map - not the plot's ⋯ menu) shows, in a strip under the map, the object's height and the ground
   under it along the distance, for any recording with positions. The cursor's moment is marked; a click in
   the profile moves the cursor. Where the ground data is coarse it says so and how to get finer ground
   (`.hgt` files, or *Keep this area offline…*).
@@ -733,14 +733,14 @@ X8-B's battery drops on its last flight.
 
 ## 12. Live data
 
-**Live** (the top bar, beside undo, once a file is open; the links - MAVLink, a serial port, UDP / TCP - in *File ▾ → Live mode settings…*) follows files that are still being written – a CSV growing, a MATLAB file saved
+**Live** (the top bar, beside undo, once a file is open; the links - MAVLink, a serial port, UDP / TCP - in *File ▾ → Live links and settings…*: one form - what the messages are (bytes, NMEA, MAVLink, a structure file) and the connection; a running link shows as a pill beside Live, with its recording's file and *Show in folder*) follows files that are still being written – a CSV growing, a MATLAB file saved
 again and again – and can connect to a MAVLink stream. From Python, `signalviewer_push.show(...)`
 sends arrays straight into the running app.
 
 While live, the time (cursor) stays at the newest data, so the values read at it and the objects on
 the map and in 3D move with each update; move it back to look at a moment, press **End** to follow
 again. To try it without a logger: `python tools/live_demo.py` writes an aircraft and a ship that
-keep moving – open both files, add an object from each, press Live. *Checks › Instruments* shows the
+keep moving – open both files, add an object from each, press Live. *Checks ▸ The file ▸ Instruments* shows the
 newest values as big readouts while live.
 
 ### Messages and communication channels { #messages }

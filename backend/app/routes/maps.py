@@ -23,6 +23,19 @@ def terrain_version():
     return {"version": basemap.terrain_version()}
 
 
+class GroundOnline(BaseModel):
+    on: bool = False
+
+
+@router.put("/api/terrain/online")
+def terrain_online(req: GroundOnline):
+    """LM-1: the UI says whether the map's background is an online layer. Only then are finer ground heights
+    fetched (Terrain Tiles, AWS) - with the offline map nothing is asked of the internet."""
+    from app import basemap
+    basemap.set_ground_online(req.on)
+    return {"on": basemap.ground_online()}
+
+
 @router.get("/api/terrain/{z}/{x}/{y}")
 def terrain(z: int, x: int, y: int):
     """Ground heights for the 3D view (from the bundled elevation grids; works offline)."""

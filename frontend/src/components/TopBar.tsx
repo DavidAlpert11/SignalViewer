@@ -1,12 +1,9 @@
 import { clearMenuItems } from "../clearing";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { refreshAll, toggleLive } from "../live";
-import { mavlinkConnect, mavlinkDisconnect } from "../mavlink";
-import { linkListen, linkStop } from "../link";
-import type { Structure } from "../store/model";
-import { api, type LibraryItem } from "../api";
-import { fmtNum } from "../i18n";
-import { actions, pickPath, setInspectorByUser, useApp } from "../store";
+import LiveLinks, { LinkPills } from "./LiveLinks";
+import { api } from "../api";
+import { actions, setInspectorByUser, useApp } from "../store";
 import { PLOT_ID_MIME } from "../store/actions/layout";
 import { shownTabName } from "../store/selectors";
 import { AREAS, areaDef } from "../areas";
@@ -25,7 +22,6 @@ import { EXAMPLE_TASKS } from "../exampleTasks";
 import { startTour } from "./Tour";
 import { openTemplates, templateMenuItems } from "../templateMenu";
 import { forgetMore, moreUsable, openMoreTabs, tx } from "../templates";
-import { getPref, setPref } from "../prefs";
 // FINB: the updates code is loaded when one of these is used (and after the first render by App), not at start
 const upd = () => import("../updates");
 // the Sweeps area's open tables and its File ▾ / undo (its own code stays out of the main bundle, loaded with the area)
@@ -200,9 +196,7 @@ function RecordingsTools() {
   const setLiveMenu = (v: boolean) => useApp.setState({ liveMenuOpen: v });
   const mav = useApp((s) => s.mavlink);
   const link = useApp((s) => s.rawlink);
-  const lang = useApp((s) => s.lang);
   const mavOn = !!mav?.running;
-  const mavQuiet = mavOn && (mav!.sinceData == null || mav!.sinceData > 3);
   const past = useApp((s) => s.past.length);
   const future = useApp((s) => s.future.length);
   const hasRuns = useApp((s) => s.runs.some((r) => r.format !== "derived"));
@@ -227,7 +221,7 @@ function RecordingsTools() {
       { cmd: "exportrec", label: t("xrMenu"), disabled: !hasRuns, run: () => useApp.setState({ exportRecOpen: true }) },
       SEP,
       // T12 / LINK1: a MAVLink or byte link recorded to a file that opens and is followed live. UR7: the ONE place of the
-      // live settings (Ctrl+K reaches it too; the Live button only starts / stops, the MAVLink pill shows its link)
+      // live links and settings (Ctrl+K reaches it too; the Live button only starts / stops, a pill shows each running link)
       { label: `${t("liveSettings")}…`, run: () => setLiveMenu(true) },
     ]);
   };
@@ -256,14 +250,9 @@ function RecordingsTools() {
           title={streaming ? t("liveStopHint") : t("liveStartHint")} aria-label={liveStarting ? t("liveStarting") : t("stream")}>
           <Icon.Live /> <span className="live-label">{liveStarting ? t("liveStarting") : t("stream")}</span>
         </button>
-        {mavOn && (
-          <button className={`btn mav-pill${mavQuiet ? " quiet" : ""}`} onClick={() => setLiveMenu(true)}
-            title={mavQuiet ? t("mavNoData", { conn: mav!.conn ?? "" }) : t("mavReceiving", { conn: mav!.conn ?? "" })}>
-            <span className="live-dot on" />MAVLink {mavQuiet ? "" : `${fmtNum(mav!.rate ?? 0, lang, 3)}/s`}
-          </button>
-        )}
+        <LinkPills onOpen={() => setLiveMenu(true)} />
       </span>}
-      {liveMenu && <LiveSettings onClose={() => setLiveMenu(false)} />}
+      {liveMenu && <LiveLinks onClose={() => setLiveMenu(false)} />}
       <span className="sep" />
       <button className="iconbtn" disabled={!past} onClick={useApp.getState().undo} title={`${t("undo")} (Ctrl+Z)`} aria-label={t("undo")}><Icon.Undo /></button>
       <button className="iconbtn" disabled={!future} onClick={useApp.getState().redo} title={`${t("redo")} (Ctrl+Y)`} aria-label={t("redo")}><Icon.Redo /></button>
@@ -416,174 +405,3 @@ export function PlotTabs() {
       </nav>
   );
 }
-
-
-/** Live mode settings: when to stop by itself, and what to do with new files in the same folders. */
-function LiveSettings({ onClose }: { onClose: () => void }) {
-  const anchor = (document.querySelector(".live-btn") ?? document.querySelector(".file-menu-btn"))?.getBoundingClientRect() ?? null;
-  const t = useT();
-  const box = useRef<HTMLDivElement>(null);
-  const autoStop = useApp((s) => s.liveAutoStop);
-  const newFiles = useApp((s) => s.liveNewFiles);
-  useEffect(() => {
-    const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) onClose(); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };   // also when no control inside has focus
-    window.addEventListener("mousedown", off);
-    window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("mousedown", off); window.removeEventListener("keydown", esc); };
-  }, [onClose]);
-  const rtl = document.documentElement.dir === "rtl";
-  // taller than the window: scroll inside, so "Listen" stays reachable
-  const style: React.CSSProperties = anchor ? { position: "fixed", top: anchor.bottom + 6,
-    maxHeight: `calc(100vh - ${anchor.bottom + 6 + 12}px)`, overflowY: "auto",
-    ...(rtl ? { left: anchor.left } : { right: window.innerWidth - anchor.right }) } : {};
-  return (
-    <div className="popover live-pop" ref={box} style={style} role="dialog" aria-label={t("liveSettings")}>
-      <h3>{t("liveSettings")}</h3>
-      <p className="hint">{t("liveExplain")}</p>
-      <label>{t("liveAutoStop")}
-        <select value={autoStop ?? ""} onChange={(e) => useApp.setState({ liveAutoStop: e.target.value ? Number(e.target.value) : null })}>
-          {[10, 30, 60, 300, 900].map((v) => <option key={v} value={v}>{v < 60 ? `${v} ${t("seconds")}` : `${v / 60} ${t("minutes")}`}</option>)}
-          <option value="">{t("never")}</option>
-        </select></label>
-      <label>{t("liveNewFiles")}
-        <select value={newFiles} onChange={(e) => useApp.setState({ liveNewFiles: e.target.value as "ask" | "auto" | "ignore" })}>
-          <option value="ask">{t("newFilesAsk")}</option>
-          <option value="auto">{t("newFilesAuto")}</option>
-          <option value="ignore">{t("newFilesIgnore")}</option>
-        </select></label>
-      {/* "Follow" acts on the plots on screen: it lives in the StageBar while live (one place) */}
-      <MavlinkSection />
-      <LinkSection />
-    </div>
-  );
-}
-
-/** T12: receive MAVLink from a link (UDP / TCP / serial). The link is recorded to a .tlog that
- *  opens as a file and is followed by live mode. Read-only unless "ask for data" is on. */
-function MavlinkSection() {
-  const t = useT();
-  const mav = useApp((s) => s.mavlink);
-  const [conn, setConn] = useState(() => getPref("sv3.mavConn") || "udpin:127.0.0.1:14550");
-  const [baud, setBaud] = useState(57600);
-  const [request, setRequest] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [ports, setPorts] = useState<{ device: string; description: string }[]>([]);
-  const [presets, setPresets] = useState<string[]>([]);
-  useEffect(() => { api.mavlinkPorts().then((r) => { setPorts(r.ports); setPresets(r.presets); }).catch(() => {}); }, []);
-  const serial = !/^(udp|udpin|udpout|udpbcast|tcp|tcpin):/i.test(conn.trim());
-  const on = !!mav?.running;
-  const connect = async () => {
-    setBusy(true);
-    setPref("sv3.mavConn", conn.trim());
-    await mavlinkConnect(conn.trim(), { baud, request });
-    setBusy(false);
-  };
-  return (
-    <div className="mav-section">
-      <h3>{t("mavTitle")}</h3>
-      {!on ? <>
-        <label>{t("mavConn")}
-          <input list="mav-conns" value={conn} onChange={(e) => setConn(e.target.value)} spellCheck={false} dir="ltr" aria-label={t("mavConn")} />
-          <datalist id="mav-conns">
-            {presets.map((p) => <option key={p} value={p} />)}
-            {ports.map((p) => <option key={p.device} value={p.device}>{p.description}</option>)}
-          </datalist></label>
-        <p className="hint">{t("mavConnHint")}</p>
-        {serial && <label>{t("mavBaud")}
-          <select value={baud} onChange={(e) => setBaud(Number(e.target.value))}>
-            {[57600, 115200, 230400, 460800, 921600].map((b) => <option key={b} value={b}>{b}</option>)}
-          </select></label>}
-        <label className="acheck"><input type="checkbox" checked={request} onChange={(e) => setRequest(e.target.checked)} />{t("mavRequest")}</label>
-        <p className="hint">{t("mavRequestHint")}</p>
-        <button className="btn primary" disabled={busy || !conn.trim()} onClick={connect}>{t("mavConnect")}</button>
-      </> : <>
-        <p className="mav-status" dir="ltr">{mav!.conn}</p>
-        <p className="hint">{mav!.sinceData == null ? t("mavWaiting") : t("mavStats", { n: mav!.frames ?? 0, kb: Math.round((mav!.bytes ?? 0) / 1024) })}
-          {mav!.error ? ` · ${mav!.error}` : ""}</p>
-        <p className="hint mav-path" dir="ltr" title={mav!.path}>{mav!.path}</p>
-        <button className="btn outline" onClick={() => mavlinkDisconnect()}>{t("mavDisconnect")}</button>
-      </>}
-    </div>
-  );
-}
-
-/** LINK1: listen to a byte link - a serial port (UART), UDP, TCP - recorded to a .svraw that opens as a file and is
- *  followed live, its messages decoded by a structure (NMEA, a .svmsg.json, one kept in the session) or kept as bytes. */
-function LinkSection() {
-  const t = useT();
-  const link = useApp((s) => s.rawlink);
-  const keptRaw = useApp((s) => s.ws.messageStreams);
-  const kept = keptRaw ?? [];
-  const [conn, setConn] = useState(() => getPref("sv3.linkConn") || "udp:0.0.0.0:5600");
-  const [baud, setBaud] = useState(115200);
-  const [busy, setBusy] = useState(false);
-  const [ports, setPorts] = useState<{ device: string; description: string }[]>([]);
-  const [presets, setPresets] = useState<string[]>([]);
-  const [how, setHow] = useState<string>("none");          // none | lib:<key> | file | kept:<i>:<label>
-  const [file, setFile] = useState<{ path: string; structure: Structure } | null>(null);
-  const [lib, setLib] = useState<LibraryItem[]>([]);         // MSG3: the structure library (NMEA built in among them)
-  useEffect(() => { api.linkPorts().then((r) => { setPorts(r.ports); setPresets(r.presets); }).catch(() => {}); }, []);
-  useEffect(() => { api.messagesLibrary().then((r) => setLib(r.items.filter((i) => !i.error))).catch(() => {}); }, []);
-  const serial = !/^(udp|udpin|tcp|tcpin):/i.test(conn.trim());
-  const keptOpts = kept.flatMap((m, i) => Object.entries(m.structures ?? {}).map(([lab, s]) => ({ key: `kept:${i}:${lab}`, label: `${s.name || lab} (${lab})`, s })));
-  const choose = async (v: string) => {
-    if (v === "file") {
-      const p = await pickPath({ mode: "open", title: t("msgStructFile"), exts: [".json"] });
-      if (!p) return;
-      try { setFile({ path: p, structure: (await api.messagesStructure(p)).structure }); } catch (e) {
-        useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); return;
-      }
-    }
-    setHow(v);
-  };
-  const listen = async () => {
-    setBusy(true);
-    setPref("sv3.linkConn", conn.trim());
-    let structure: Structure | null | undefined = null;
-    try {
-      structure = how.startsWith("lib:") ? (await api.messagesLibraryGet(how.slice(4))).structure : how === "file" ? file?.structure
-        : keptOpts.find((o) => o.key === how)?.s ?? null;
-    } catch (e) {
-      useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
-      setBusy(false);
-      return;
-    }
-    await linkListen(conn.trim(), { baud, structure });
-    setBusy(false);
-  };
-  const on = !!link?.running;
-  return (
-    <div className="mav-section link-section">
-      <h3>{t("linkTitle")}</h3>
-      {!on ? <>
-        <label>{t("mavConn")}
-          <input list="link-conns" className="link-conn" value={conn} onChange={(e) => setConn(e.target.value)} spellCheck={false} dir="ltr" aria-label={t("linkTitle")} />
-          <datalist id="link-conns">
-            {presets.map((p) => <option key={p} value={p} />)}
-            {ports.map((p) => <option key={p.device} value={p.device}>{p.description}</option>)}
-          </datalist></label>
-        <p className="hint">{t("linkConnHint")}</p>
-        {serial && <label>{t("mavBaud")}
-          <select value={baud} onChange={(e) => setBaud(Number(e.target.value))}>
-            {[4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600].map((b) => <option key={b} value={b}>{b}</option>)}
-          </select></label>}
-        <label>{t("linkStructure")}
-          <select className="link-structure" value={how} onChange={(e) => void choose(e.target.value)}>
-            <option value="none">{t("linkNone")}</option>
-            {lib.map((i) => <option key={i.key} value={`lib:${i.key}`}>{i.name}</option>)}
-            <option value="file">{file ? file.path.split(/[\\/]/).pop() : t("linkFile")}</option>
-            {keptOpts.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-          </select></label>
-        <button className="btn primary link-listen" disabled={busy || !conn.trim()} onClick={listen}>{t("linkListen")}</button>
-      </> : <>
-        <p className="mav-status" dir="ltr">{link!.conn}{link!.peer ? ` ← ${link!.peer}` : ""}</p>
-        <p className="hint">{link!.sinceData == null ? t("mavWaiting") : t("linkStats", { kb: Math.round((link!.bytes ?? 0) / 1024), rate: Math.round(link!.rate ?? 0) })}
-          {link!.error ? ` · ${link!.error}` : ""}</p>
-        <p className="hint mav-path" dir="ltr" title={link!.path}>{link!.path}</p>
-        <button className="btn outline link-stop" onClick={() => linkStop()}>{t("linkStopBtn")}</button>
-      </>}
-    </div>
-  );
-}
-

@@ -8,13 +8,22 @@ import { api } from "../api";
 import { evaluateAll } from "../conditions";
 import { applyState, currentState, explainCopy, openDropped, openPaths, openSession } from "../files";
 import { translate } from "../i18n";
-import { handleNewFiles, stopLive } from "../live";
+import { handleNewFiles, linkRunning, stopLive } from "../live";
 import { ensureLogs } from "../logs";
 import { linkResume } from "../link";
 import { mavlinkResume } from "../mavlink";
 import { actions, activeTab, rangeKey, recordingExtent, useApp } from "../store";
 import { detectSameFlight } from "../sync";
 import { shownScale } from "../presenter";
+import { isOnlineBase, useMapBase } from "../mapBase";
+
+/** LM-1: the server fetches finer ground heights (Terrain Tiles) only while the background drawn is an online
+    layer - told here, at the start and on every change; the offline map sends nothing. */
+export function useGroundOnline() {
+  const base = useMapBase();
+  const online = isOnlineBase(base);
+  useEffect(() => { api.groundOnline(online).catch(() => {}); }, [online]);
+}
 
 /** theme + language on <html> (plots stay left-to-right in Hebrew) */
 export function useDocumentLook() {
@@ -262,9 +271,10 @@ export function useLivePoll() {
         }
         useApp.setState({ activity: r.activity ?? {}, liveIdle: (Date.now() - useApp.getState().liveLastData) / 1000 });
         if (r.newFiles?.length) handleNewFiles(r.newFiles);
-        // stop by itself after the chosen time without new data in any file
+        // stop by itself after the chosen time without new data in any file - never while a link is connected
+        // (LM-1: the link went on recording and the screen silently stopped following it)
         const st = useApp.getState();
-        if (st.liveAutoStop && Date.now() - st.liveLastData > st.liveAutoStop * 1000) { stopLive("idle"); return; }
+        if (st.liveAutoStop && !linkRunning(st) && Date.now() - st.liveLastData > st.liveAutoStop * 1000) { stopLive("idle"); return; }
         // a file that cannot be read now (e.g. locked while another program saves it): tell once
         for (const [rid, msg] of Object.entries(r.errors ?? {})) {
           if (reported.get(rid) === msg) continue;

@@ -413,9 +413,9 @@ def fake_vehicle(port, stop):
 
 def live_mavlink(pg, app, seconds=8.0):
     port = free_port()
-    pg.locator(".topbar .file-menu-btn").click(); pg.locator(".menu.ctx button", has_text="Live mode settings").click()
+    pg.locator(".topbar .file-menu-btn").click(); pg.locator(".menu.ctx button", has_text="Live links and settings").click()
     pg.wait_for_timeout(300)
-    pg.locator(".mav-section:not(.link-section) input[list]").fill(f"udpin:127.0.0.1:{port}")
+    pg.locator(".link-structure").select_option("mav"); pg.locator(".link-conn").fill(f"udpin:127.0.0.1:{port}")
     pg.get_by_role("button", name="Connect and record").click()
     stop = threading.Event()
     th = threading.Thread(target=fake_vehicle, args=(port, stop), daemon=True); th.start()

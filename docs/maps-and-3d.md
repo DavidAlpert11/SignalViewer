@@ -66,7 +66,7 @@ places you look at are still kept in the cache as before. The list lives in `~/.
 
 ## Height profile and arrows along the path (1.27)
 
-**Height profile** (*Profile* under the map bar's ⋯): under the map, the object's height and the ground under it
+**Height profile** (*Profile* under the map bar's *Tools* button): in a strip under the map (the map gives it room), the object's height and the ground under it
 along the distance flown, for any recording with positions (`/api/profile`, the ground from the same heights
 as the 3D terrain). The cursor's moment is marked; a click in the profile moves the cursor. Where the ground
 data is coarse (outside the detailed areas) the profile says so and how to get finer ground: `.hgt` files
@@ -118,7 +118,8 @@ A latitude of 0 alone (a place on the equator) is a position.
 → the user's elevation files (SRTM `.hgt`, 1201² = 3" or 3601² = 1", in `~/.signalviewer/terrain/` or the
 folder chosen in Settings; read with numpy) → terrarium tiles (Mapzen / AWS open data: SRTM, GMTED2010,
 ETOPO1; level 12, ~30 m), fetched **only** when the network is allowed (not *Never use the network*, no
-`SV_OFFLINE`) and kept in the tile cache with the same rules as online map tiles → the bundled world grid
+`SV_OFFLINE`) **and the map's background is an online layer** (the offline map sends nothing; the page tells the
+server with `PUT /api/terrain/online`, and a server that was never told - the CLI - does not fetch) and kept in the tile cache with the same rules as online map tiles → the bundled world grid
 (11 km). A fetch runs in the background: the answer comes from what is there, and `/api/terrain/version`
 changes when finer heights arrived (the app's 3D view then asks its terrain again; the tile URLs carry the
 version so the browser's cache does not keep the coarse one). `basemap.step_at(lat, lon)` is the step of
@@ -186,7 +187,7 @@ the 3D page's frame for a browser without WebGL is **not done** (the page shows 
 Named points, lines and areas on every Map, and saved camera views. Two lists: **Places of this session**
 (`Workspace.places`, saved with the session and with a template made from it) and **My places** (the user's
 own, in every session - the app keeps them in `~/.signalviewer/places.json`, a file that can be given to a
-colleague). One panel holds them (the Map's ⋯ → *Places…*); the command palette has *Go to a place…* and
+colleague). One panel holds them (the map plot's ⋯ menu → *Places…*); the command palette has *Go to a place…* and
 *Add a place…*.
 
 - **Positions** are read by one parser (`svcore/places.py` `parse_coords`): decimal degrees ("32.687, 35.39")

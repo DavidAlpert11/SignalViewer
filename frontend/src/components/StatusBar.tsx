@@ -1,6 +1,7 @@
 import { countRender } from "../perf";
 import { activeTab, useApp } from "../store";
 import { listRecordings } from "../recordings";
+import { linkRunning } from "../live";
 import { fmtInt, fmtNum, useT } from "../i18n";
 import { effectiveBase, isOnlineBase } from "../mapBase";
 import { useLayerDown } from "../mapLayers";
@@ -24,6 +25,7 @@ export default function StatusBar() {
   const followed = runs.filter((r) => !r.copy);
   const updating = followed.filter((r) => (activity[r.id] ?? Infinity) < 3).length;
   const idle = useApp((s) => s.liveIdle);
+  const linkOn = useApp(linkRunning);                           // a connected link: live mode does not stop by itself
   const plot = tab.plots[tab.active];
   const d = plot ? dec[plot.id] : undefined;
   const samples = runs.reduce((a, r) => a + r.samples, 0);
@@ -55,7 +57,7 @@ export default function StatusBar() {
         : online && <span className="net-state online" title={t("netOnlineHint")}>● {t("netOnline")}</span>}
       {netOff && <span className="net-state off" title={t("netOffHint")}>{t("netOff")}</span>}
       {streaming && <span className={`live${updating ? " on" : ""}`}>● {t("streamOn")} · {t("liveCount", { n: updating, total: followed.length })}
-        {autoStop && idle > 5 ? ` · ${t("liveStopsIn", { s: Math.max(0, Math.ceil(autoStop - idle)) })}` : ""}</span>}
+        {autoStop && !linkOn && idle > 5 ? ` · ${t("liveStopsIn", { s: Math.max(0, Math.ceil(autoStop - idle)) })}` : ""}</span>}
       {/* W16: the shortcuts are in Help ▾ and on the ? key (and the palette) - not a third button here */}
       {cursor.on && cursor.t1 !== null && <span className="ct">T1 {fmtNum(cursor.t1, lang, 7)}{cursor.dual && cursor.t2 !== null ? `   T2 ${fmtNum(cursor.t2, lang, 7)}   ΔT ${fmtNum(cursor.t2 - cursor.t1, lang, 6)}` : ""}</span>}
     </footer>

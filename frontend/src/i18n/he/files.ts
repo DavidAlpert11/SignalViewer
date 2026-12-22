@@ -51,7 +51,7 @@ export const he: typeof en = {
   opVecSmooth: "החלקת וקטור (חלון בשניות)",
   recentOpen: "קבצים אחרונים",
   recentNone: "אין קבצים אחרונים נוספים",
-  recentMore: "פתיחת קובץ אחרון",
+  recentMenu: "פתיחת קובץ אחרון",
   err_unsupported: "סוג קובץ לא נתמך ({ext}). נתמכים: {supported}.",
   err_dbc: "קובץ ‎.dbc מתאר את המסגרות של לוג CAN - פתחו את הלוג עצמו (‎.log, ‎.asc, ‎.blf, ‎.mf4 או CSV של CAN); קובץ ה־‎.dbc שבתיקייה שלו נקרא מעצמו.",
   err_empty: "הקובץ ריק.",

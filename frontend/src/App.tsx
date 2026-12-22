@@ -34,7 +34,7 @@ import Dialogs from "./shell/Dialogs";
 import { PlaceContext } from "./shell/PanelFrame";
 import CursorValues from "./shell/CursorValues";
 import {
-  useConditions, useDocumentLook, useFileDrop, useLinksResume, useLiveFollow, useLivePoll, useLogData, useLogErrors,
+  useConditions, useDocumentLook, useFileDrop, useGroundOnline, useLinksResume, useLiveFollow, useLivePoll, useLogData, useLogErrors,
   usePanelChosen, usePlayback, usePlotNoticesGo, usePushEvents, useRestoreAndAutosave, useServerPing, useStartGivesWay,
 } from "./shell/effects";
 // FINB: Ctrl+K (its registry, menus and words) is not needed for the first paint - loaded on idle after the start
@@ -76,6 +76,7 @@ export default function App() {
 
   useDocumentLook();
   useLinksResume();
+  useGroundOnline();
   useConditions();
   useServerPing();
   const restored = useRestoreAndAutosave();

@@ -240,7 +240,7 @@ export const en = {
   insOutputs: "Make",
   insPos: "Position in",
   insVel: "Velocity in",
-  insNone: "- (not made)",
+  insFrameNone: "- (not made)",
   insAttOut: "Attitude from the gyros (roll, pitch, yaw)",
   insSixDofHint: "6DOF: the gyros give the attitude, the accelerometers (turned by it) the velocity and position. It starts from the initial conditions below: the attitude (levelled while still, or typed), the velocity and the starting point.",
   insOnMap: "Put the track on a map",

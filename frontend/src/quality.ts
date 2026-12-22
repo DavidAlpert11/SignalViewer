@@ -12,6 +12,9 @@ const KINDS = ["missing", "gaps", "duplicates", "backwards", "rateChanges"] as c
 export async function checkQuality(runIds: string[]) {
   const found: string[] = [];
   for (const id of runIds) {
+    // LM-1: a link's recording a few seconds old is all "gaps" and "missing values" - it is judged when the link
+    // stops (link.ts / mavlink.ts call this again), not while it is being written
+    if (beingRecorded(id)) continue;
     try {
       const q = await api.runQuality(id);
       if (!useApp.getState().runs.some((r) => r.id === id)) continue;         // closed meanwhile
@@ -30,6 +33,19 @@ export async function checkQuality(runIds: string[]) {
     const names = found.slice(0, 3).map((id) => fileLabel(st.runs, id)).join(", ") + (found.length > 3 ? ", …" : "");
     st.toast({ kind: "info", text: translate(st.lang, "dqNoteFiles", { n: found.length, names }), action: show(found[0]) });
   }
+}
+
+/** Is this run the file a connected link is recording to right now? */
+export function beingRecorded(runId: string): boolean {
+  const st = useApp.getState();
+  const path = st.runs.find((r) => r.id === runId)?.path;
+  return !!path && ((!!st.rawlink?.running && st.rawlink.path === path) || (!!st.mavlink?.running && st.mavlink.path === path));
+}
+
+/** A link stopped: its recording is whole now - read what is left of it and judge its quality. */
+export function checkRecording(path: string | undefined) {
+  const id = useApp.getState().runs.find((r) => r.path === path)?.id;
+  if (id) window.setTimeout(() => { void checkQuality([id]); }, 1500);      // (after live mode's next read of the file)
 }
 
 /** "gaps (3), missing values (2)" - the kinds of problem and how many signals have each. */

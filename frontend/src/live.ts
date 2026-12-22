@@ -43,6 +43,10 @@ export async function refreshAll(opts: { quiet?: boolean } = {}): Promise<boolea
   }
 }
 
+/** A link (MAVLink, a byte link) is connected and recorded: live mode then does not stop by itself. */
+export const linkRunning = (s: { mavlink: { running: boolean } | null; rawlink: { running: boolean } | null }): boolean =>
+  !!s.mavlink?.running || !!s.rawlink?.running;
+
 /** Live mode: first refresh every file (so what is shown is current), then follow the files
  *  that keep growing. Files opened while live mode runs are followed too. */
 export async function startLive() {
