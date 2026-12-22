@@ -53,7 +53,7 @@ W: Dict[str, Dict[str, Any]] = {
         "gate_missing": "{s} misses {p} % of its values - more than the 1 % tolerated: the pass cannot be relied on",
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
         "gl_met": "{p} / {n}", "gl_inc": " ({n} inconclusive)", "sec": "s",
-        "ev_ref": "reference", "ev_tol": "tolerance", "ev_limit": "limit", "ev_final": "final value", "ev_os_limit": "the overshoot allowed", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
+        "ev_ref": "reference", "ev_tol": "tolerance", "ev_limit": "limit", "ev_final": "final value", "ev_os_limit": "the overshoot allowed", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.", "ev_cap_m": "Measured {m}, at {t} s.", "ev_cap_t": "At {t} s.",
         "ev_more": "{n} more failed events - see Results.", "at_t": "at {t} s", "out_span": "{at} (outside the limit {d} s in all, within {a} – {b})", "out_span0": "{at} (outside the limit within {a} – {b})",
         "how": "**Checked against:** {list}.",
         "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
@@ -155,7 +155,7 @@ W: Dict[str, Dict[str, Any]] = {
         "gate_missing": "ל-{s} חסרים {p} % מהערכים - יותר מ-1 % שמותר: אי אפשר לסמוך על המעבר",
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
         "gl_met": "{p} / {n}", "gl_inc": " ({n} לא חד-משמעיים)", "sec": "ש'",
-        "ev_ref": "ייחוס", "ev_tol": "סבולת", "ev_limit": "גבול", "ev_final": "ערך סופי", "ev_os_limit": "החריגה המותרת", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
+        "ev_ref": "ייחוס", "ev_tol": "סבולת", "ev_limit": "גבול", "ev_final": "ערך סופי", "ev_os_limit": "החריגה המותרת", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.", "ev_cap_m": "נמדד {m}, ב-{t} ש'.", "ev_cap_t": "ב-{t} ש'.",
         "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "at_t": "ב-⁨{t}⁩ ש'", "out_span": "{at} (מחוץ לגבול ⁨{d}⁩ ש' בסך הכול, בתוך ⁨{a} – {b}⁩)", "out_span0": "{at} (מחוץ לגבול בתוך ⁨{a} – {b}⁩)",
         "how": "**נבדק מול:** {list}.",
         "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
@@ -469,8 +469,10 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > max(len(mine), 1) else ""
         _shown({"id": e["id"], "kind": "failed" if e["normative"] else "observation", "t0": round(e["t0"], 3),
                 "t1": round(e["t1"], 3), "merged": e["merged"], "rows": e["rows"]})
-        return "- %s %s · %s%s %s · %s%s%s%s" % (mark, e["id"], ("%s · " % e["run"]) if len(rids) > 1 else "", span, w["sec"],
-                                               what, nums, more, go(e))
+        # US-1: the event's id (E + 8 hex) is for the results file and the tables' Source column - on the first page it
+        # read as an error code in front of the sentence
+        return "- %s %s%s %s · %s%s%s%s" % (mark, ("%s · " % e["run"]) if len(rids) > 1 else "", span, w["sec"],
+                                            what, nums, more, go(e))
     if evs:             # A3 / A7: the failed criteria as events - one line per moment, its rows merged, the worst numbers
         # (an empty line before the list: the page's Markdown reads a list right under a line as that line's words)
         p.say(w["top_failed"] + "\n\n" + "\n".join(ev_line(e, "✖") for e in evs[:TOP_EVENTS]))
@@ -612,8 +614,13 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
             lines.append(sig_line(p.series(name, [t[0], t[-1]], [lim, lim]), name, 2, style="dash", width=1))
         half = max((float(t[-1]) - float(t[0])) * 0.06, 2.0)
         rng = [max(float(t[0]), r["at"] - half), min(float(t[-1]), r["at"] + half)]
-        p.plot(w["ev_plot"].format(c=_crit(r)), lines, rng=rng, ylabel=("%s [%s]" % (sig.split(" [")[0], u)) if u else "",
-               caption=w["ev_cap"].format(m=vd.with_unit(r["measured"], u), l=vd.with_unit(r["limit"], u), t="%.2f" % r["at"]))
+        # US-1: the value axis is the SIGNAL's (its own unit - an oscillation's row is in Hz, the pressure drawn is not);
+        # the caption says only what there is (an observation has no limit, often no single measured value)
+        su = vd.unit({"signal": sig}) or (u if r["kind"] in ("range", "", "fidelity") else "")
+        at = "%.2f" % r["at"]
+        cap = (w["ev_cap"].format(m=vd.with_unit(r["measured"], u), l=vd.with_unit(r["limit"], u), t=at) if r["measured"] is not None and r["limit"] is not None
+               else w["ev_cap_m"].format(m=vd.with_unit(r["measured"], u), t=at) if r["measured"] is not None else w["ev_cap_t"].format(t=at))
+        p.plot(w["ev_plot"].format(c=_crit(r)), lines, rng=rng, ylabel=("%s [%s]" % (sig.split(" [")[0], su)) if su else "", caption=cap)
         return
 
 
