@@ -5,7 +5,7 @@ import { api, type LibraryItem, type MessagesInspect, type MessagesSearch, lates
 import type { MessageStream, Structure } from "../store/model";
 import { roleWords, timingWords } from "../msgTiming";
 import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecording, plotMessage, plotTiming, saveToLibrary, streamFor, streamsOf, withFieldNames } from "../messages";
-import StructureEditor from "./StructureEditor";
+import StructureEditor, { FrameEditor } from "./StructureEditor";
 import ChannelView from "./ChannelView";
 import ByteView, { type ByteRole } from "./ByteView";
 import { openMenu } from "./Overlays";
@@ -18,10 +18,6 @@ import { openMenu } from "./Overlays";
    1 what the signal carries, 2 the messages in the bytes (the patterns that recur, the first messages byte by byte,
    a click on a byte says what it is), 3 the variables (each field's value in the first messages, the form / JSON),
    4 the recording (made, saved as CSV / Parquet / MAT / HDF5, plotted, in the report). */
-// MS2: a stuffed link's delimiters frame it - found by itself, or said here
-const STUFFING = ["", "none", "slip", "hdlc", "cobs"];
-const CHECKSUMS = ["", "none", "sum8", "xor8", "negsum8", "notsum8", "crc8", "crc8maxim", "crc16ccitt", "crc16xmodem", "crc16kermit", "crc16x25",
-  "crc16modbus", "crc16arc", "crc32", "crc32c", "fletcher16"];
 const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, "0");
 
 export default function StreamEditor({ ids, carries, library, onLibrary }: {
@@ -263,6 +259,15 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
                 cs: typeof structure.checksum === "object" && structure.checksum ? structure.checksum.scheme : t("msgNone2"),
                 f: structure.footer || "—" })}</p>
             )}
+            {/* MSG-1: the frame is set here, once (it was also a second, dead set of fields under "Framing") */}
+            {structure && <FrameEditor value={structure} onChange={setStructure} />}
+            {(def.header || def.checksum || def.stuffing) && (
+              // what the stream itself is looked for with (a click on "A message starts here", an older session, a
+              // decoding template): said, with the way back to what the app finds
+              <p className="hint msg-forced">{t("msgForced")}{" "}<bdi dir="ltr">{[def.header && `${t("msgRole_header")} ${def.header}`, def.checksum && `${t("msgRole_checksum")} ${def.checksum}`,
+                def.stuffing && def.stuffing].filter(Boolean).join(" · ")}</bdi>{" "}
+                <button className="linklike msg-forced-clear" onClick={() => { set({ header: undefined, checksum: undefined, stuffing: undefined }); setStructure(null); }}>{t("msgForcedClear")}</button></p>
+            )}
             {looking && !info && <p className="hint">{t("msgpLooking")}</p>}
             {info?.error && <p className="hint msg-inspect-err">⚠ {info.error}</p>}
             {info && <ByteView info={info} onRole={onRole} />}
@@ -284,26 +289,6 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
                     <td>{h.message === "bad" ? t("msgFindBad") : h.message === "outside" ? t("msgFindOutside") : h.message ?? ""}</td></tr>))}</tbody></table>}
               </div>}
             </div>}
-            <details className="msg-framing">
-              <summary>{t("msgDlgFraming")}</summary>
-              <div className="cmpobj-grid">
-                <label className="cmpobj-label" htmlFor="msg-header">{t("msgDlgHeader")}</label>
-                <input id="msg-header" className="msg-header" dir="ltr" placeholder={t("msgDlgAuto")} value={def.header ?? ""} onChange={(e) => set({ header: e.target.value })} />
-                <label className="cmpobj-label" htmlFor="msg-cs">{t("msgDlgChecksum")}</label>
-                <select id="msg-cs" className="msg-cs" value={def.checksum ?? ""} onChange={(e) => set({ checksum: e.target.value })}>
-                  {CHECKSUMS.map((c) => <option key={c} value={c}>{c ? c : t("msgDlgAuto")}</option>)}
-                </select>
-                <label className="cmpobj-label" htmlFor="msg-stuff" title={t("msgStuffHint")}>{t("msgStuffing")}</label>
-                <select id="msg-stuff" className="msg-stuff" value={def.stuffing ?? ""} onChange={(e) => set({ stuffing: e.target.value })}>
-                  {STUFFING.map((c) => <option key={c} value={c}>{c ? t(`msgStuff_${c}` as never) : t("msgDlgAuto")}</option>)}
-                </select>
-                {(def.carries === "both" || def.carries === "pair") && <>
-                  <label className="cmpobj-label" htmlFor="msg-reply" title={t("msgReplyHint")}>{t("msgReply")}</label>
-                  <input id="msg-reply" className="msg-reply" type="number" min={0.01} step="any" dir="ltr" placeholder="0.5" title={t("msgReplyHint")}
-                    value={def.reply ?? ""} onChange={(e) => { const v = parseFloat(e.target.value); set({ reply: v > 0 ? v : undefined }); }} />
-                </>}
-              </div>
-            </details>
           </>}
         </li>
 
@@ -398,6 +383,12 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
         // messages (then opened once by itself; the user's own fold stays) - read only while open
         <details className="ch-fold card" open={chOpen} onToggle={(e) => setChOpen(e.currentTarget.open)}>
           <summary><h4>{t("chTitle")}</h4>{!step2Done && <span className="hint"> · {t("chAfterStep2")}</span>}</summary>
+          {/* REV B1: how long a request waits for its reply - the channel's own (it was under step 2's "Framing") */}
+          {chOpen && (def.carries === "both" || def.carries === "pair") && (
+            <label className="msg-reply-row" title={t("msgReplyHint")}>{t("msgReply")}{" "}
+              <input className="msg-reply" type="number" min={0.01} step="any" dir="ltr" placeholder="0.5"
+                value={def.reply ?? ""} onChange={(e) => { const v = parseFloat(e.target.value); set({ reply: v > 0 ? v : undefined }); }} /></label>
+          )}
           {chOpen && <ChannelView def={{ ...eff, made: kept?.made }} bare />}
         </details>
       )}

@@ -50,6 +50,13 @@
 .msg-struct .seg { margin-bottom: var(--sp-2); }
 .msg-struct .msg-frame { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; margin-bottom: var(--sp-2); }
 .msg-struct .msg-frame input[type=number] { width: 4.5em; }
+/* MSG-1: the frame's parts, each in a box of its own (the checksum's range reads as the checksum's) */
+.msg-frame-ed { margin: var(--sp-1) 0 var(--sp-2); }
+.msg-frame .msg-fg { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); padding: 2px 6px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel); }
+.msg-frame .msg-fg > b { font-weight: 600; color: var(--ink-strong); }
+.msg-frame .msg-fg label { white-space: nowrap; }
+.msg-reply-row { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-1) var(--sp-3); font-size: var(--fs-s); color: var(--muted); }
+.msg-reply-row input { width: 6em; }
 /* MS1: a CRC by its parameters - its own row in the framing line, wrapping with it */
 .msg-struct .msg-crc { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; flex-basis: 100%; }
 .msg-struct .msg-crc input[type=checkbox] { margin-inline-end: var(--sp-1); }

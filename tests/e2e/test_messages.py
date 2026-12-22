@@ -64,7 +64,7 @@ def test_decode_as_messages_both_ways_with_a_direction_column(pg):
     assert pg.locator(".msgp-stream.open .msg-dir").input_value().endswith("/dir")
     assert pg.locator(".msgp-stream.open .msg-txv option:checked").inner_text().startswith("TX")
     # REV B1: how long a request waits for its reply - the stream's own (kept with it)
-    pg.locator(".msgp-stream.open .msg-framing summary").click()
+    pg.wait_for_selector(".msgp-stream.open .ch-fold[open] .msg-reply", timeout=30000)   # the channel's own (MSG-1), open once step 2 found the messages
     pg.locator(".msgp-stream.open .msg-reply").fill("0.8")
     pg.locator(".msgp-stream.open .msg-go").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.startsWith('Messages: byte'))", timeout=30000)

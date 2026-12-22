@@ -7,8 +7,8 @@ import { confirmAsk } from "./Overlays";
 import type { StructField, StructMessage, Structure } from "../store/model";
 
 /* MSG2 (owner, 2026-11-20: "propose structures and give the user freedom to define"): a message structure edited as a
-   form - the framing (binary: header, length byte, type byte, checksum; text: the start, the separator, *HH) and
-   each message with its fields (binary: byte, type, LSB / MSB first, scale, add, unit; text: place, type, unit) - or
+   form - the framing (FrameEditor, shown in step 2: binary: header, length byte, type byte, checksum; text: the start,
+   the separator, *HH) and each message with its fields (binary: byte, type, LSB / MSB first, scale, add, unit; text: place, type, unit) - or
    as its JSON, the same thing written out (a field's bits, labels, hemisphere live there too). */
 /** MS6: a device clock's tick, as an engineer names it */
 const TICK_NAMES: Record<number, string> = { 1: "1 s", 1e-3: "1 ms", 1e-4: "100 µs", 1e-5: "10 µs", 1e-6: "1 µs", 1e-9: "1 ns" };
@@ -23,6 +23,85 @@ const num = (s: string, d = 0) => { const v = Number(s); return Number.isFinite(
 /** A header / footer that is not hex pairs: marked, with the reason (the server refuses it too) */
 const hexMark = (v: string | null | undefined) => (v && /[^0-9a-fA-F\s,:-]/.test(v) ? { "aria-invalid": true as const, title: translate(useApp.getState().lang, "msgHexBad") } : {});
 
+/** MSG-1 (owner's review, 2026-12-22): the message's frame - kind, header, length, type, checksum, footer, stuffing - is
+ *  set in ONE place, step 2 (where the bytes are); step 3's form is the fields only. Each part in a box of its own, so
+ *  "from byte / to byte" reads as the checksum's and each "size" as its part's. */
+export function FrameEditor({ value, onChange }: { value: Structure; onChange: (s: Structure) => void }) {
+  const t = useT();
+  const bin = value.kind === "binary";
+  const set = (p: Partial<Structure>) => onChange({ ...value, ...p });
+  const cs = typeof value.checksum === "object" ? value.checksum : null;
+  return (
+    <div className="msg-struct msg-frame-ed">
+      <div className="msg-frame" dir="ltr">
+        <label className="msg-fg">{t("msgKind")}{" "}
+          <select className="msg-kind" value={value.kind} onChange={(e) => set({ kind: e.target.value as Structure["kind"] })}>
+            <option value="binary">{t("msgBinary")}</option><option value="text">{t("msgText")}</option>
+          </select></label>
+        {bin ? <>
+          <label className="msg-fg">{t("msgHeader")} <input className="msg-hdr" size={8} value={value.header ?? ""} {...hexMark(value.header)} onChange={(e) => set({ header: e.target.value })} /></label>
+          <span className="msg-fg" role="group" aria-label={t("msgGrpLen")}><b>{t("msgGrpLen")}</b>
+            <label>{t("msgAtByte")} <input type="number" min={0} className="msg-len-at" value={value.length?.offset ?? ""} placeholder="—"
+              onChange={(e) => set({ length: e.target.value === "" ? null : { ...(value.length ?? { add: 0 }), offset: num(e.target.value) } })} /></label>
+            {value.length && <label>{t("msgLenAdd")} <input type="number" className="msg-len-add" value={value.length.add}
+              onChange={(e) => set({ length: { ...value.length!, add: num(e.target.value) } })} /></label>}
+            {/* MS3: a length of 2-4 bytes, a 2-byte id - LSB or MSB first */}
+            {value.length && <label title={t("msgWideHint")}>{t("msgBytesN")} <select className="msg-len-size" value={value.length.size ?? 1}
+              onChange={(e) => { const n = Number(e.target.value); set({ length: { ...value.length!, size: n > 1 ? n : undefined, endian: n > 1 ? value.length!.endian ?? "le" : undefined } }); }}>
+              {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+            {(value.length?.size ?? 1) > 1 && <select className="msg-len-endian" aria-label={t("msgFEndian")} value={value.length!.endian ?? "le"}
+              onChange={(e) => set({ length: { ...value.length!, endian: e.target.value as "le" | "be" } })}>
+              <option value="le">{t("msgLe")}</option><option value="be">{t("msgBe")}</option></select>}
+            {!value.length && <label>{t("msgSize")} <input type="number" min={1} value={value.size ?? ""} onChange={(e) => set({ size: e.target.value === "" ? null : num(e.target.value) })} /></label>}
+          </span>
+          <span className="msg-fg" role="group" aria-label={t("msgGrpType")}><b>{t("msgGrpType")}</b>
+            <label>{t("msgAtByte")} <input type="number" min={0} className="msg-type-at" value={value.type?.offset ?? ""} placeholder="—"
+              onChange={(e) => set({ type: e.target.value === "" ? null : { ...(value.type ?? {}), offset: num(e.target.value) } })} /></label>
+            {value.type && <label title={t("msgWideHint")}>{t("msgBytesN")} <select className="msg-type-size" value={value.type.size ?? 1}
+              onChange={(e) => { const n = Number(e.target.value); set({ type: { ...value.type!, size: n > 1 ? n : undefined, endian: n > 1 ? value.type!.endian ?? "le" : undefined } }); }}>
+              {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+            {(value.type?.size ?? 1) > 1 && <select className="msg-type-endian" aria-label={t("msgFEndian")} value={value.type!.endian ?? "le"}
+              onChange={(e) => set({ type: { ...value.type!, endian: e.target.value as "le" | "be" } })}>
+              <option value="le">{t("msgLe")}</option><option value="be">{t("msgBe")}</option></select>}
+          </span>
+          <span className="msg-fg" role="group" aria-label={t("msgCs")}><b>{t("msgCs")}</b>
+            <select className="msg-cs2" aria-label={t("msgCs")} value={cs?.scheme ?? ""}
+              onChange={(e) => set({ checksum: e.target.value ? { scheme: e.target.value, from: cs?.from ?? 2, ...(cs?.to != null ? { to: cs.to } : {}),
+                ...(e.target.value === "crc" ? { width: 16, poly: "0x1021", init: "0xFFFF", refin: false, refout: false, xorout: "0x0000", order: "big" } : {}) } : null })}>
+              <option value="">{t("msgNone2")}</option>{SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}
+              <option value="crc">{t("msgCsCustom")}</option>
+              {cs && cs.scheme !== "crc" && !SCHEMES.includes(cs.scheme) && <option value={cs.scheme}>{cs.scheme}</option>}</select>
+            {cs && <label>{t("msgCsFrom")} <input type="number" min={0} className="msg-cs-from" value={cs.from} onChange={(e) => set({ checksum: { ...cs, from: num(e.target.value) } })} /></label>}
+            {cs && <label title={t("msgCsToHint")}>{t("msgCsTo")} <input type="number" min={1} className="msg-cs-to" value={cs.to ?? ""} placeholder="—"
+              onChange={(e) => { const { to: _old, ...rest } = cs; set({ checksum: e.target.value === "" ? rest : { ...rest, to: num(e.target.value) } }); }} /></label>}
+            {cs?.scheme === "crc" && <span className="msg-crc" dir="ltr">
+              <label>{t("msgCsWidth")} <select className="msg-crc-width" value={cs.width ?? 16} onChange={(e) => set({ checksum: { ...cs, width: Number(e.target.value) as 8 | 16 | 32 } })}>
+                {[8, 16, 32].map((w) => <option key={w} value={w}>{w}</option>)}</select></label>
+              {(["poly", "init", "xorout"] as const).map((k) => <label key={k}>{k} <input className={`msg-crc-${k}`} size={10} value={cs[k] ?? ""}
+                onChange={(e) => set({ checksum: { ...cs, [k]: e.target.value } })} /></label>)}
+              <label><input type="checkbox" className="msg-crc-refin" checked={!!cs.refin} onChange={(e) => set({ checksum: { ...cs, refin: e.target.checked } })} />{t("msgCsRefin")}</label>
+              <label><input type="checkbox" className="msg-crc-refout" checked={!!cs.refout} onChange={(e) => set({ checksum: { ...cs, refout: e.target.checked } })} />{t("msgCsRefout")}</label>
+              <label>{t("msgCsOrder")} <select className="msg-crc-order" value={cs.order ?? "big"} onChange={(e) => set({ checksum: { ...cs, order: e.target.value as "big" | "little" } })}>
+                <option value="big">{t("msgBe")}</option><option value="little">{t("msgLe")}</option></select></label>
+            </span>}
+          </span>
+          <label className="msg-fg">{t("msgFooter")} <input className="msg-footer" size={6} placeholder="—" value={value.footer ?? ""} {...hexMark(value.footer)}
+            onChange={(e) => set({ footer: e.target.value || null })} /></label>
+          <label className="msg-fg" title={t("msgStuffHint")}>{t("msgStuffing")} <select className="msg-stuff2" value={value.stuffing ?? ""}
+            onChange={(e) => set({ stuffing: e.target.value || null })}>
+            {["", "slip", "hdlc", "cobs"].map((c) => <option key={c} value={c}>{t(`msgStuff_${c || "none"}` as never)}</option>)}</select></label>
+        </> : <>
+          <label className="msg-fg">{t("msgStart")} <input size={2} value={value.start ?? "$"} onChange={(e) => set({ start: e.target.value })} /></label>
+          <label className="msg-fg">{t("msgSep")} <input size={2} value={value.sep ?? ","} onChange={(e) => set({ sep: e.target.value })} /></label>
+          <label className="msg-fg">{t("msgEnd")} <input size={3} placeholder={t("msgEndLine")} value={value.end ?? ""} onChange={(e) => set({ end: e.target.value || null })} /></label>
+          <label className="msg-fg">{t("msgCs")} <select value={value.checksum === "nmea" ? "nmea" : ""} onChange={(e) => set({ checksum: e.target.value || null })}>
+            <option value="">{t("msgNone2")}</option><option value="nmea">{t("msgCsNmea")}</option></select></label>
+        </>}
+      </div>
+    </div>
+  );
+}
+
 export default function StructureEditor({ value, onChange }: { value: Structure; onChange: (s: Structure) => void }) {
   const t = useT();
   const [mode, setMode] = useState<"form" | "json">("form");
@@ -33,7 +112,6 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
   const setMsg = (i: number, p: Partial<StructMessage>) => set({ messages: value.messages.map((m, k) => (k === i ? { ...m, ...p } : m)) });
   const setField = (i: number, j: number, p: Partial<StructField>) =>
     setMsg(i, { fields: value.messages[i].fields.map((f, k) => (k === j ? { ...f, ...p } : f)) });
-  const cs = typeof value.checksum === "object" ? value.checksum : null;
   const show = (m: "form" | "json") => {
     if (m === "json") { setText(JSON.stringify(value, null, 1)); setBad(null); }
     setMode(m);
@@ -92,65 +170,6 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
         </>
       ) : (
         <>
-          <div className="msg-frame" dir="ltr">
-            <label>{t("msgKind")}{" "}
-              <select className="msg-kind" value={value.kind} onChange={(e) => set({ kind: e.target.value as Structure["kind"] })}>
-                <option value="binary">{t("msgBinary")}</option><option value="text">{t("msgText")}</option>
-              </select></label>
-            {bin ? <>
-              <label>{t("msgHeader")} <input className="msg-hdr" size={8} value={value.header ?? ""} {...hexMark(value.header)} onChange={(e) => set({ header: e.target.value })} /></label>
-              <label>{t("msgLenAt")} <input type="number" min={0} className="msg-len-at" value={value.length?.offset ?? ""} placeholder="—"
-                onChange={(e) => set({ length: e.target.value === "" ? null : { ...(value.length ?? { add: 0 }), offset: num(e.target.value) } })} /></label>
-              {value.length && <label>{t("msgLenAdd")} <input type="number" className="msg-len-add" value={value.length.add}
-                onChange={(e) => set({ length: { ...value.length!, add: num(e.target.value) } })} /></label>}
-              {/* MS3: a length of 2-4 bytes, a 2-byte id - LSB or MSB first */}
-              {value.length && <label title={t("msgWideHint")}>{t("msgBytesN")} <select className="msg-len-size" value={value.length.size ?? 1}
-                onChange={(e) => { const n = Number(e.target.value); set({ length: { ...value.length!, size: n > 1 ? n : undefined, endian: n > 1 ? value.length!.endian ?? "le" : undefined } }); }}>
-                {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
-              {(value.length?.size ?? 1) > 1 && <select className="msg-len-endian" aria-label={t("msgFEndian")} value={value.length!.endian ?? "le"}
-                onChange={(e) => set({ length: { ...value.length!, endian: e.target.value as "le" | "be" } })}>
-                <option value="le">{t("msgLe")}</option><option value="be">{t("msgBe")}</option></select>}
-              {!value.length && <label>{t("msgSize")} <input type="number" min={1} value={value.size ?? ""} onChange={(e) => set({ size: e.target.value === "" ? null : num(e.target.value) })} /></label>}
-              <label>{t("msgTypeAt")} <input type="number" min={0} className="msg-type-at" value={value.type?.offset ?? ""} placeholder="—"
-                onChange={(e) => set({ type: e.target.value === "" ? null : { ...(value.type ?? {}), offset: num(e.target.value) } })} /></label>
-              {value.type && <label title={t("msgWideHint")}>{t("msgBytesN")} <select className="msg-type-size" value={value.type.size ?? 1}
-                onChange={(e) => { const n = Number(e.target.value); set({ type: { ...value.type!, size: n > 1 ? n : undefined, endian: n > 1 ? value.type!.endian ?? "le" : undefined } }); }}>
-                {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
-              {(value.type?.size ?? 1) > 1 && <select className="msg-type-endian" aria-label={t("msgFEndian")} value={value.type!.endian ?? "le"}
-                onChange={(e) => set({ type: { ...value.type!, endian: e.target.value as "le" | "be" } })}>
-                <option value="le">{t("msgLe")}</option><option value="be">{t("msgBe")}</option></select>}
-              <label>{t("msgCs")} <select className="msg-cs2" value={cs?.scheme ?? ""}
-                onChange={(e) => set({ checksum: e.target.value ? { scheme: e.target.value, from: cs?.from ?? 2, ...(cs?.to != null ? { to: cs.to } : {}),
-                  ...(e.target.value === "crc" ? { width: 16, poly: "0x1021", init: "0xFFFF", refin: false, refout: false, xorout: "0x0000", order: "big" } : {}) } : null })}>
-                <option value="">{t("msgNone2")}</option>{SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}
-                <option value="crc">{t("msgCsCustom")}</option>
-                {cs && cs.scheme !== "crc" && !SCHEMES.includes(cs.scheme) && <option value={cs.scheme}>{cs.scheme}</option>}</select></label>
-              <label title={t("msgStuffHint")}>{t("msgStuffing")} <select className="msg-stuff2" value={value.stuffing ?? ""}
-                onChange={(e) => set({ stuffing: e.target.value || null })}>
-                {["", "slip", "hdlc", "cobs"].map((c) => <option key={c} value={c}>{t(`msgStuff_${c || "none"}` as never)}</option>)}</select></label>
-              <label>{t("msgFooter")} <input className="msg-footer" size={6} placeholder="—" value={value.footer ?? ""} {...hexMark(value.footer)}
-                onChange={(e) => set({ footer: e.target.value || null })} /></label>
-              {cs && <label>{t("msgCsFrom")} <input type="number" min={0} value={cs.from} onChange={(e) => set({ checksum: { ...cs, from: num(e.target.value) } })} /></label>}
-              {cs && <label title={t("msgCsToHint")}>{t("msgCsTo")} <input type="number" min={1} className="msg-cs-to" value={cs.to ?? ""} placeholder="—"
-                onChange={(e) => { const { to: _old, ...rest } = cs; set({ checksum: e.target.value === "" ? rest : { ...rest, to: num(e.target.value) } }); }} /></label>}
-              {cs?.scheme === "crc" && <span className="msg-crc" dir="ltr">
-                <label>{t("msgCsWidth")} <select className="msg-crc-width" value={cs.width ?? 16} onChange={(e) => set({ checksum: { ...cs, width: Number(e.target.value) as 8 | 16 | 32 } })}>
-                  {[8, 16, 32].map((w) => <option key={w} value={w}>{w}</option>)}</select></label>
-                {(["poly", "init", "xorout"] as const).map((k) => <label key={k}>{k} <input className={`msg-crc-${k}`} size={10} value={cs[k] ?? ""}
-                  onChange={(e) => set({ checksum: { ...cs, [k]: e.target.value } })} /></label>)}
-                <label><input type="checkbox" className="msg-crc-refin" checked={!!cs.refin} onChange={(e) => set({ checksum: { ...cs, refin: e.target.checked } })} />{t("msgCsRefin")}</label>
-                <label><input type="checkbox" className="msg-crc-refout" checked={!!cs.refout} onChange={(e) => set({ checksum: { ...cs, refout: e.target.checked } })} />{t("msgCsRefout")}</label>
-                <label>{t("msgCsOrder")} <select className="msg-crc-order" value={cs.order ?? "big"} onChange={(e) => set({ checksum: { ...cs, order: e.target.value as "big" | "little" } })}>
-                  <option value="big">{t("msgBe")}</option><option value="little">{t("msgLe")}</option></select></label>
-              </span>}
-            </> : <>
-              <label>{t("msgStart")} <input size={2} value={value.start ?? "$"} onChange={(e) => set({ start: e.target.value })} /></label>
-              <label>{t("msgSep")} <input size={2} value={value.sep ?? ","} onChange={(e) => set({ sep: e.target.value })} /></label>
-              <label>{t("msgEnd")} <input size={3} placeholder={t("msgEndLine")} value={value.end ?? ""} onChange={(e) => set({ end: e.target.value || null })} /></label>
-              <label>{t("msgCs")} <select value={value.checksum === "nmea" ? "nmea" : ""} onChange={(e) => set({ checksum: e.target.value || null })}>
-                <option value="">{t("msgNone2")}</option><option value="nmea">{t("msgCsNmea")}</option></select></label>
-            </>}
-          </div>
           {value.messages.map((m, i) => {
             const shut = closed.includes(msgKey(m));
             return (
