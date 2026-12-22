@@ -1469,6 +1469,11 @@ def img_61_gnc_end_to_end(b, app):
     pg.locator(".menu.ctx button", has_text="Examples").click()
     pg.locator(".menu.ctx.sub button", has_text="guidance, control and navigation - end to end").click()
     chip = pg.locator(".found-chip.found-gnc")
+    for _ in range(300):                                      # RW-1.12: more than two chips are folded into "n ▸"
+        if chip.count() and chip.is_visible(): break
+        fold = pg.locator(".found-bar .found-fold[aria-expanded='false']")
+        if fold.count(): fold.first.click()
+        pg.wait_for_timeout(200)
     chip.wait_for(timeout=60000)
     chip.click()
     pg.wait_for_function("['Guidance', 'Control', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name.endsWith(n)))", timeout=60000)
@@ -1504,7 +1509,13 @@ def img_65_fall_shadow(b, app):
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
     pg.locator(".menu.ctx button", has_text="Examples").click()
     pg.locator(".menu.ctx.sub button", has_text="guidance, control and navigation - end to end").click()
-    pg.locator(".found-chip.found-gnc").click()
+    chip = pg.locator(".found-chip.found-gnc")
+    for _ in range(300):                                      # RW-1.12: more than two chips are folded into "n ▸"
+        if chip.count() and chip.is_visible(): break
+        fold = pg.locator(".found-bar .found-fold[aria-expanded='false']")
+        if fold.count(): fold.first.click()
+        pg.wait_for_timeout(200)
+    chip.click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground')))", timeout=90000)
     pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.plots.some(p => p.mode === 'geo' || p.mode === '3d'));
       window.__sv.setState({ ws: { ...s.ws, activeTab: t.id }, cursor: { ...s.cursor, on: true, t1: 150 }, panel: null }); }""")

@@ -251,7 +251,6 @@ def test_open_an_ardupilot_log(page, server):
     # RW-1.3: the view is offered in ONE place - the empty plot's chips (the card keeps the findings and the next step)
     page.locator(".start-card .hrow").first.wait_for(timeout=30000)
     assert page.locator(".start-card .start-tpl").count() == 0
-    page.evaluate("window.__sv.setState({ tplTabChoice: 'defaults' })")
     page.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="ArduPilot · Full review").click(timeout=30000)
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))", timeout=20000)
     # U2: the findings do not cover the plots - docked beside the timeline, marks on it

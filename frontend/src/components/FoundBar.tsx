@@ -23,8 +23,9 @@ export default function FoundBar() {
   const offer = useApp((s) => s.compareOffer);
   const [why, setWhy] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
-  // RW-1.12: more than two finds are one line ("Found in <file>: 5 ▸") until opened - five chips took 210 px from the
-  // signal list. null: by the number of finds; the user's own fold / unfold stays for this view
+  // RW-1.12: more than two chips are one line ("Found in <file>: 5 ▸") until opened - five chips took 210 px from the
+  // signal list (the objects' offer, a sentence with its own actions, stays). null: by the number of chips; the
+  // user's own fold / unfold stays for this view
   const [unfold, setUnfold] = useState<boolean | null>(null);
   // every open file with something found, newest first (lecturer review 3.14: with six students' files the line named
   // only the last one - the others are one choice away in the file's own menu)
@@ -58,7 +59,7 @@ export default function FoundBar() {
   const objects = finds.find((f) => f.id === "objects");
   const chips = finds.filter((f) => f.id !== "objects" && !(f.id === "truthnav" && offerNode));
   const lang = useApp.getState().lang;
-  const open = unfold ?? finds.length <= FOLD_OVER;
+  const open = unfold ?? chips.length <= FOLD_OVER;
   const go = (f: Find) => { markFound(run.id, f.id); void runFind(f.id, run); };
   const cands = objects ? detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c)) : [];
   const names = cands.map((c) => c.name);
@@ -83,12 +84,7 @@ export default function FoundBar() {
             : <bdi dir="ltr">{run.name}</bdi>;
           return <>{a}{file}{b}</>;
         })()}</span>
-        {(finds.length > FOLD_OVER || unfold !== null) && (
-          <button className="linklike found-fold" aria-expanded={open} title={t(open ? "fndFoldHide" : "fndFoldShow", { n: finds.length })}
-            aria-label={t(open ? "fndFoldHide" : "fndFoldShow", { n: finds.length })} onClick={() => setUnfold(!open)}>
-            <span className="found-count">{finds.length}</span> {open ? "▾" : lang === "he" ? "◂" : "▸"}</button>
-        )}
-        {open && objects && (
+        {objects && (
           <span className="found-group found-objects">
             <span className="obj-suggest-text" title={names.join(", ")}>
               {t(cands.length === 1 ? "objSuggestOne" : "objSuggestN", { n: cands.length, list: names.slice(0, 4).join(", ") + (names.length > 4 ? "…" : "") })}
@@ -101,6 +97,11 @@ export default function FoundBar() {
           </span>
         )}
         {offerNode}
+        {(chips.length > FOLD_OVER || (unfold !== null && chips.length > 0)) && (
+          <button className="linklike found-fold" aria-expanded={open} title={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })}
+            aria-label={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })} onClick={() => setUnfold(!open)}>
+            <span className="found-count">{chips.length}</span> {open ? "▾" : lang === "he" ? "◂" : "▸"}</button>
+        )}
         {open && chips.map((f) => (
           <button key={f.id} className={`chipbtn found-chip found-${f.id}`} onClick={() => go(f)} title={`${t(`${FIND_LABEL[f.id]}Hint` as Parameters<typeof t>[0])}\n${f.why.slice(0, 6).join("\n")}`}>
             {t(FIND_LABEL[f.id], { n: f.n })}

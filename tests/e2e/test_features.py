@@ -199,6 +199,23 @@ def goto_folder(pg, folder):
         raise
 
 
+def found_chip(pg, name, timeout=30000):
+    """RW-1.12: a chip of the *Found in this file* line - more than two chips are folded into "n ▸", opened here
+    first (a no-op while the line shows them). Returns the chip, visible."""
+    import time
+    chip = pg.locator(f".found-chip.found-{name}").first
+    end = time.time() + timeout / 1000
+    while time.time() < end:
+        if chip.count() and chip.is_visible():
+            return chip
+        fold = pg.locator(".found-bar .found-fold[aria-expanded='false']")
+        if fold.count():
+            fold.first.click()
+        pg.wait_for_timeout(200)
+    chip.wait_for(timeout=1000)
+    return chip
+
+
 def open_files(pg, *names, options=False, clear=True):
     pg.keyboard.press("Control+o")
     goto_folder(pg, pg.env["data"])
@@ -1368,7 +1385,6 @@ def test_smart_start_card(pg):
     assert S(pg, "s.ws.tabs.every(t => t.plots.every(p => !p.signals.length))")         # nothing applied by itself
     rows.first.locator(".pchange.span").first.click()                                  # jump to the finding
     pg.wait_for_function("window.__sv.state().cursor.dual")
-    pg.evaluate("window.__sv.setState({ tplTabChoice: 'defaults' })")
     chip.click()
     # U2: the view is open - the findings fold into "N findings" beside the timeline (off the plots)
     pg.wait_for_selector(".findings-dock")
