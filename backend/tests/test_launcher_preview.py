@@ -167,13 +167,13 @@ def test_an_unsaved_study_and_a_farm_are_not_tried(tmp_path):
     assert client.post("/api/sweeps/launcher/try", json={"study": json.loads(open(path).read())}).status_code == 400
 
 
-def test_each_round_has_its_own_results_folder_made_by_the_app(tmp_path):
+def test_each_round_has_its_own_results_folder_made_by_the_app(tmp_path):      # its runs' files and round_<k>_runs.json
     s = studies.load(_study(tmp_path, [sys.executable, _bin(tmp_path), *PAIRS], workdir={"in_program": True},
                             results={"dir": "stat/round_{{round}}", "pattern": "statistics_*.csv"}))
     loop.start_round(s)
     L.submit(s, wait=True)
-    assert len(os.listdir(tmp_path / "stat" / "round_1")) == 8
+    assert len(os.listdir(tmp_path / "stat" / "round_1")) == 9
     loop.round_from_sets(s, 2, ["azimuth", "distance"], [[30.0, 1000.0]], "near", {})
     L.submit(s, wait=True)
-    assert len(os.listdir(tmp_path / "stat" / "round_2")) == 2
-    assert len(os.listdir(tmp_path / "stat" / "round_1")) == 8
+    assert len(os.listdir(tmp_path / "stat" / "round_2")) == 3
+    assert len(os.listdir(tmp_path / "stat" / "round_1")) == 9

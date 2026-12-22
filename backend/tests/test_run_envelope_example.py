@@ -79,7 +79,7 @@ def test_both_ways_run_round_after_round(tmp_path, name, how):
     assert [r.extra.get("strategy") for r in s.history] == ["pool", how]
     r1 = os.path.join(s.folder, s.history[0].folder)
     if name == "pid.svstudy.json":                                 # an exe per run: statistics_<n>.csv, matched by run_id
-        assert sorted(os.listdir(os.path.join(r1, "results")))[:2] == ["statistics_1.csv", "statistics_10.csv"]
+        assert sorted(os.listdir(os.path.join(r1, "results")))[:3] == ["round_1_runs.json", "statistics_1.csv", "statistics_10.csv"]
     else:                                                          # the wrapper's one file is the round's table
         assert os.path.isfile(os.path.join(r1, "all_runs.csv"))
     p = loop.progress(S.load(path))

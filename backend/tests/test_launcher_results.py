@@ -156,13 +156,13 @@ def test_empty_the_folder_before_the_round(tmp_path):
     assert pv["clean"] == "ask" and pv["files"] == 2 and pv["dirs"][0]["allowed"] and pv["dirs"][0]["path"] == res
     L.submit(s, dry_run=True)                               # ask: nothing deleted unless the answer says so
     L.submit(S.load(s.path), wait=True)
-    assert len(os.listdir(res)) == 3
+    assert len(os.listdir(res)) == 4                         # and the round's json (SM-E7)
     s = S.load(s.path)
     for p in s.history[-1].proposals:
         p.state = "pending"
     S.save(s)
     out = L.submit(S.load(s.path), wait=True, clean=True)
-    assert out["emptied"] == 2 and os.listdir(res) == ["notes.txt"]        # only what the pattern finds
+    assert out["emptied"] == 2 and sorted(os.listdir(res)) == ["notes.txt", "round_1_runs.json"]        # only what the pattern finds
     s = S.load(s.path)
     s.launcher.results.extra["clean"] = "always"
     (tmp_path / "next" / "round_1" / "results" / "old_3.csv").write_text("x\n1\n")

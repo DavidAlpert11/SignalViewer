@@ -68,7 +68,7 @@ def test_stop_now_ends_the_study_command_line_pool_at_once(tmp_path):
     assert took < 20                                                   # 12 runs of 3 s on 2 workers would take 18 s+
     rdir = L.round_dir(s, s.history[-1])
     codes = json.load(open(os.path.join(rdir, L.SUBMIT_JSON)))["exit_codes"]
-    back = len(os.listdir(os.path.join(rdir, "results")))
+    back = len([f for f in os.listdir(os.path.join(rdir, "results")) if f != "round_1_runs.json"])     # SM-E7
     assert 2 <= back <= 6 and sum(1 for c in codes.values() if c == L.STOPPED) == 12 - back   # the rest never ran
     rep = L.merge(S.load(s.path))
     assert rep["ended"]["reason"] == "stopped" and rep["partial"] and rep["back"] == back
