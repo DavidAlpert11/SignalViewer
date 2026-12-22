@@ -472,7 +472,8 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         return "- %s %s · %s%s %s · %s%s%s%s" % (mark, e["id"], ("%s · " % e["run"]) if len(rids) > 1 else "", span, w["sec"],
                                                what, nums, more, go(e))
     if evs:             # A3 / A7: the failed criteria as events - one line per moment, its rows merged, the worst numbers
-        p.say(w["top_failed"] + "\n" + "\n".join(ev_line(e, "✖") for e in evs[:TOP_EVENTS]))
+        # (an empty line before the list: the page's Markdown reads a list right under a line as that line's words)
+        p.say(w["top_failed"] + "\n\n" + "\n".join(ev_line(e, "✖") for e in evs[:TOP_EVENTS]))
         if len(evs) > TOP_EVENTS:
             p.say("*%s*" % w["ev_more"].format(n=len(evs) - TOP_EVENTS))
     # B5 / A2: the observations outside, as events - "outside" (⚠), never ✖; one moment each (a row's repeats over
@@ -480,7 +481,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     # (an event spans the time its rows were outside - a whole flight above a limit is one event of that length)
     obs = [e for e in allev if not e["normative"]][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
     if obs:
-        p.say(w["top"] + "\n" + "\n".join(ev_line(e, "⚠") for e in obs))
+        p.say(w["top"] + "\n\n" + "\n".join(ev_line(e, "⚠") for e in obs))
     _other_parts(p, rids, highlights)
     _evidence(p, rids, rows)
     seen: Dict[str, Dict] = {}
@@ -516,7 +517,7 @@ def _other_parts(p: Part, rids: Sequence[str], highlights: List[Dict]):
         def one(h: Dict[str, Any]) -> str:
             first = h["text"].split("; ")[0]              # an element's first reason (the rest is in its row)
             return "- ⚠ %s%s" % (first, " · [%s](#%s)" % (p.S["sum_go"], h["at"]) if h.get("at") else "")
-        p.say(w["top_chain"] + "\n" + "\n".join(one(h) for h in worst))
+        p.say(w["top_chain"] + "\n\n" + "\n".join(one(h) for h in worst))
         at = next((h["at"] for h in off if h.get("at")), "")
         if len(off) > len(worst) and at:
             p.say("*%s*" % w["top_chain_more"].format(n=len(off) - len(worst), at=at))

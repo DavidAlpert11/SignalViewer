@@ -100,7 +100,7 @@ def test_page_one_items_are_the_events_of_results_json(tmp_path):
         items = [ln for ln in top.splitlines() if ln.startswith("- ✖ E") or ln.startswith("- ⚠ E")]
         # RP-1: what the chain found is a list of its own under the events (its lines are the chain's rows, not events
         # of the verdict model: no id, never joined to an event's line)
-        chain = top.split("**In the chain**")[1].split("\n\n")[0]
+        chain = top.split("**In the chain**")[1].split("\n\n")[1]
         assert "- ⚠ Control · RATE.R: off its command" in chain and "(#which-part-is-off" in chain and not any("RATE.R" in ln for ln in items)
         assert items and [o["id"] for o in res["opening"]] == [ln.split()[2] for ln in items]
         for ln, o in zip(items, res["opening"]):

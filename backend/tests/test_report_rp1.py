@@ -57,7 +57,7 @@ def test_a2_the_first_page_says_what_the_chain_found(tmp_path):
     lines down; the first page listed two NaN findings."""
     md = _auto(tmp_path, [os.path.join(EX, "gnc_end_to_end", "mission_run.csv")])
     top = md.split("\n## ")[0]
-    chain = top.split("**In the chain**")[1].split("\n\n")[0].splitlines()[1:]
+    chain = top.split("**In the chain**")[1].split("\n\n")[1].splitlines()
     assert len(chain) == 4 and all(ln.startswith("- ⚠ ") and "(#which-part-is-off" in ln for ln in chain)
     said = "\n".join(chain)
     assert "Navigation · ins: off the truth by more than 10.0 m" in said and "Navigation · ekf: its attitude is off the truth's by 12.3° RMS in roll" in said
