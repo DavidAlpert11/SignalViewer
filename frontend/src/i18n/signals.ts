@@ -52,6 +52,7 @@ export const en = {
   looksDiscrete: "Takes only a few whole-number values — states may read better.",
   kindOne: "One signal",
   createWhat: "What to make",
+  kindNavGroup: "Navigation and frames",
   kindOneDesc: "a derivative, a filter, an integral, a scale…",
   kindTwoDesc: "a difference, a ratio, an error between two",
   kindManyDesc: "a mean, a sum, the largest of several",

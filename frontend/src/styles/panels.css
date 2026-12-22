@@ -51,6 +51,10 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 .rplots-head { display: flex; align-items: baseline; gap: var(--sp-1_5); margin: var(--sp-3) 0 var(--sp-1); }
 .side .tree > .empty-state { padding-inline: 0; }
 .r-summary { margin-top: var(--sp-3); }
+.analysis .kind-desc { margin: calc(-1 * var(--sp-1)) 0 var(--sp-2); font-size: var(--fs-s); }
+.analysis .upd-more { margin: var(--sp-1) 0 var(--sp-2); }
+.analysis .upd-more > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-s); }
+.analysis .upd-more[open] > summary { margin-bottom: var(--sp-1); }
 .r-preview { flex: 0 0 auto; }
 .r-htmlhint { font-size: var(--fs-m); margin: var(--sp-1_5) 0 var(--sp-2_5); }
 

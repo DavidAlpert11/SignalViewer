@@ -101,6 +101,7 @@ export const en = {
   errorDetailsCopied: "Error details copied - paste them into your report.",
   errorDetailsNotCopied: "Could not copy. The log is here: {path}",
   updTitle: "Updates of the signal",
+  updMore: "More: a signal updated slower than it is logged",
   updEvery: "Every sample",
   updRate: "At its own, slower rate",
   updFlag: "Where another signal is 1",
