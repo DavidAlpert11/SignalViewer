@@ -170,9 +170,12 @@
 /* T18: Settings */
 .dialog.settings { width: min(560px, 94vw); }
 .settings-body { display: flex; flex-direction: column; gap: var(--sp-1); padding: 8px 20px 18px; }
-.set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
-.set-row > span:first-child { display: flex; flex-direction: column; }
-.set-row small { color: var(--muted); font-size: .85em; margin-top: 2px; max-width: 260px; }
+/* LK-1: a row is its name with the explanation under it (up to 46 characters a line - it was a 260 px column beside
+   empty space) and the control at the end, level with the name */
+.set-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); }
+.set-row > span:first-child { display: flex; flex-direction: column; justify-content: center; min-height: var(--ctl-h); flex: 1 1 auto; min-width: 0; }
+.set-row > :not(:first-child) { flex: 0 1 auto; max-width: 62%; }
+.set-row small { color: var(--muted); font-size: var(--fs-s); margin-top: 2px; max-width: 46ch; }
 .set-storage { display: flex; flex-direction: column; gap: var(--sp-2); border-top: 1px solid var(--line); padding-top: 12px; }
 .set-row.sub { padding-inline-start: 12px; }
 

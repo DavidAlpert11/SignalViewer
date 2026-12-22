@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pickPath, useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
@@ -46,6 +46,9 @@ export default function NamingDialog() {
   const t = useT();
   const close = () => useApp.setState({ namingOpen: false });
   useEscape(close, true);
+  // LK-1: the dialog itself takes the focus when it opens (the close button did, with a focus box around it)
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.focus(); }, []);
   const [copied, setCopied] = useState(false);
   const [parts, setParts] = useState<NamingPart[]>(DEFAULT_PARTS);
   const [position, setPosition] = useState<NamingPosition>("lla");
@@ -86,9 +89,9 @@ export default function NamingDialog() {
   };
   return (
     <div className="scrim" onMouseDown={close}>
-      <div className="dialog naming" role="dialog" aria-modal="true" aria-label={t("nmTitle")} onMouseDown={(e) => e.stopPropagation()}>
+      <div className="dialog naming" role="dialog" aria-modal="true" aria-label={t("nmTitle")} tabIndex={-1} ref={box} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("nmTitle")}</h2>
-          <button className="iconbtn" autoFocus onClick={close} aria-label={t("close")}><Icon.X /></button></div>
+          <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
         <div className="dialog-body naming-body">
           <p className="naming-intro">{t("nmIntro").replace(/\*/g, "")}</p>
           <table className="naming-table">

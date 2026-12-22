@@ -249,6 +249,12 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 }
 .tabs { display: flex; align-items: stretch; gap: var(--sp-0_5); height: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
+/* LK-1: a sideways scroller with no scrollbar fades at the edge where something is cut (edgeFade.ts sets data-clip) -
+   a tab cut mid-word ("Attitud") no longer reads as a short name */
+[data-clip="l"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+[data-clip="r"] { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+[data-clip="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .tabs-all { display: inline-flex; align-items: center; gap: var(--sp-0_5); width: auto; padding: 0 6px; flex: none; }
 /* U9: "+" (a new tab) and "▾" (the views menu: new, from a template, the tabs templates left out -
    their number on it) */
@@ -409,6 +415,7 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .toast:not(.older) > .iconbtn:last-child { position: absolute; top: 8px; inset-inline-end: 8px; }
 /* a line per file; LK-1: its direction is the message's own (an English message in the Hebrew UI is cut at its end) */
 .toast-text { flex: 1; flex-basis: 15em; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start; }
+.toast-text { flex: 1; flex-basis: 15em; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start; }
 .toast-more { flex: none; height: 22px; min-width: 26px; padding: 0 6px; border-radius: var(--r-xl); border: 1px solid var(--line-strong);
   background: var(--bg); color: var(--muted); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
 .toast-fold { align-self: flex-start; font-size: var(--fs-s); }
@@ -435,7 +442,9 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 /* Eyebrow: a small label over a value or a section. Hebrew has no capitals - it keeps the size and weight. */
 .eyebrow { font: var(--eyebrow); letter-spacing: var(--eyebrow-spacing); text-transform: uppercase; color: var(--muted); }
 :lang(he) .eyebrow, .eyebrow:lang(he) { text-transform: none; letter-spacing: 0; }
-/* Panel head: title · count · actions (the side panels' .side-head is the same head) */
+/* LK-1: ONE head for every side panel - 40 px high whatever it holds (a title alone, or with buttons: the titles stood
+   at different heights), the title at the start, its actions at the end */
+.panel-head, .side-head { display: flex; align-items: center; gap: var(--sp-1_5); flex: none; min-height: 40px; padding-block: var(--sp-1_5) var(--sp-1); padding-inline: 14px 10px; }
 .panel-head, .side-head { display: flex; align-items: center; gap: var(--sp-1_5); padding: 10px 10px 6px 14px; }
 .panel-head h2, .panel-head .ph-title { margin: 0; font-size: var(--fs-base); font-weight: 600; color: var(--ink-strong); white-space: nowrap; }
 .ph-count { font-family: var(--mono); font-size: var(--fs-s); color: var(--muted); }
@@ -622,6 +631,9 @@ body.sv-working, body.sv-working * { cursor: progress !important; }
 .prompt-many-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .prompt-many-all { flex: none; }
 .prompt-many-why { margin-inline-start: auto; color: var(--muted); font-size: var(--fs-m); }
+/* LK-1: a section's title inside a side panel or a page's index is the eyebrow everywhere (Create's were bold sentences) */
+.side .alist-head, .page-index .alist-head { font: var(--eyebrow); letter-spacing: var(--eyebrow-spacing); text-transform: uppercase; color: var(--muted); }
+:lang(he) .side .alist-head, :lang(he) .page-index .alist-head { text-transform: none; letter-spacing: 0; }
 .alist-head { margin: 20px 0 8px; font-size: var(--fs-ml); font-weight: 600; color: var(--ink-strong); padding-top: 12px; border-top: 1px solid var(--line); }
 .dsig { display: flex; align-items: center; gap: var(--sp-1_5); padding: 5px 4px; border-radius: var(--r-m); }
 .dsig:hover { background: var(--panel-2); }
@@ -725,7 +737,11 @@ table.vals .sw { display: inline-block; width: 8px; height: 8px; border-radius: 
 .dialog { width: min(640px, 92vw); max-height: 76vh; display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); overflow: hidden; }   /* D12: dialogs sit highest */
 .dialog-head { display: flex; align-items: center; gap: var(--sp-2); padding: 12px 14px 12px 18px; border-bottom: 1px solid var(--line); }
 .dialog-head h2 { margin: 0; font-size: var(--fs-l); font-weight: 600; flex: 1; color: var(--ink-strong); }
-.dialog-body { overflow: auto; padding: 8px 0; flex: 1; }
+/* LK-1: a dialog's foot - notes, links and what deletes at the start, then Cancel, the ONE main action last (the
+   inline end). A foot without a .spacer still ends there. */
+.dialog-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); padding: 10px 14px; border-top: 1px solid var(--line); }
+.dialog-foot > .hint:first-child, .dialog-foot > .linklike:first-child, .dialog-foot > .btn.danger:first-child { margin-inline-end: auto; }
+.dialog-foot > .btn.primary { order: 1; }
 .dialog-foot { display: flex; align-items: center; gap: var(--sp-2); padding: 10px 14px; border-top: 1px solid var(--line); }
 .palette-input { width: 100%; border: 0; background: none; font-size: var(--fs-xl); padding: 14px 16px; outline: none; border-bottom: 1px solid var(--line); }
 .pal-item { display: flex; align-items: center; gap: var(--sp-2_5); width: 100%; padding: 7px 16px; border: 0; background: none; text-align: start; cursor: pointer; color: var(--ink); }
@@ -777,10 +793,14 @@ table.preview th, table.preview td { padding: 3px 10px; border-bottom: 1px solid
 table.preview th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; color: var(--ink-strong); }
 table.preview th.time { color: var(--amber); }
 
-/* no z-index on the dock itself: the start card stays under a dialog (40), the messages above it (60) */
 /* LK-1: ONE place for the messages - the stage's inline-end corner, just above what closes the stage (the timeline;
    with no file, the status bar): never over the middle of the plots, their value axis or the welcome's cards, and
    inside the stage, so never over the Inspector. The dock is a line of no height before the timeline (the stage is a
+   column); what it holds hangs up from it. */
+.notices { position: relative; flex: none; height: 0; pointer-events: none; }
+.notices-in { position: absolute; inset-inline-end: var(--sp-4); bottom: var(--sp-2); width: min(380px, calc(100% - 2 * var(--sp-4)));
+  max-height: min(60vh, 520px); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-2); pointer-events: none; }
+.notices-in > * { pointer-events: auto; }
    column); what it holds hangs up from it. */
 .notices { position: relative; flex: none; height: 0; pointer-events: none; }
 .notices-in { position: absolute; inset-inline-end: var(--sp-4); bottom: var(--sp-2); width: min(380px, calc(100% - 2 * var(--sp-4)));
@@ -1199,6 +1219,9 @@ body.resizing { cursor: col-resize; user-select: none; }
 .plot-grip::after { content: ""; position: absolute; inset: -6px -6px; }
 
 /* UX-2: a field no rule styles took the browser's own look - light grey boxes in the dark theme (Settings' search and
+/* LK-1: a text or number field with no rule of its own (Settings' numbers, a dialog's) is at least the small control's height */
+:where(.dialog, .side, .inspector, .popover) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"])) {
+  min-height: var(--ctl-h-sm); }
    New lines, the run picker above the plots). A base in the theme's colours; :where() keeps it at zero specificity,
    so every field that has its own rule keeps it. */
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), select, textarea) {
@@ -1296,7 +1319,6 @@ select:disabled { opacity: .55; cursor: default; }
 .upg-choices .acheck { margin-bottom: 2px; }
 .upg-folder { display: flex; gap: var(--sp-2); margin: 0 0 8px; padding-inline-start: 22px; min-width: 0; }
 .upg-folder-input { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--fs-sm); }
-.upg-online-off { padding-inline-start: 22px; margin: -2px 0 6px; }
 .set-row.upg-how > .upg-choices { max-width: 60%; flex: 1; }
 .upg-version-value { font-family: var(--mono); color: var(--ink-strong); }
 .upg-check-result { color: var(--ink); }

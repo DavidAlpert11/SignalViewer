@@ -145,7 +145,7 @@ export default function TemplateLibrary() {
               <label className="filter"><Icon.Search />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("tplSearch")} aria-label={t("tplSearch")} /></label>
               {/* only while browsing: inside the editor a new template is already being made */}
-              {!draft && <button className="btn primary" aria-haspopup="menu" onClick={newMenu}><Icon.Plus /> {t("tplNew")} <Icon.Chevron width={12} height={12} /></button>}
+              {!draft && <button className="btn outline" aria-haspopup="menu" onClick={newMenu}><Icon.Plus /> {t("tplNew")} <Icon.Chevron width={12} height={12} /></button>}
             </div>
             {data.length > 0 && (
               <label className="tpl-fitonly"><input type="checkbox" checked={onlyFit} onChange={(e) => setOnlyFit(e.target.checked)} /> {t("tplOnlyFit")}</label>
@@ -163,7 +163,7 @@ export default function TemplateLibrary() {
                         onClick={() => { setDraft(null); setSel(x.id); }}>
                         <span className={`fitdot ${data.length ? (f > 0.6 ? "good" : f > 0.15 ? "part" : "none") : "none"}`}
                           title={data.length ? t("tplFit", { p: Math.round(f * 100) }) : ""} />
-                        <span className="tpl-item-name">{tx(x.name, lang)}</span>
+                        <span className="tpl-item-name" title={tx(x.name, lang)}>{tx(x.name, lang)}</span>
                         <span className="tpl-item-meta">
                           {x.generator ? t("tplAuto") : x.includes?.length ? t("tplCollectionN", { n: x.includes.length }) : (e.tabs.length === 1 ? t("tplTabsOne") : t("tplTabsN", { n: e.tabs.length }))}
                         </span>

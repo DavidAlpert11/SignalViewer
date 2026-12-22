@@ -63,7 +63,7 @@ export default function CapabilitiesDialog() {
                       <p className="cap-where"><span className="cap-where-label">{t("capWhere")}</span> {t(capKey(c, "_w"))}</p>
                       {(c.example || c.open) && (
                         <div className="cap-acts">
-                          {c.example && <button className="btn sm primary cap-show" onClick={() => void showCapability(c)}>{t("capShowMe")}</button>}
+                          {c.example && <button className="btn sm outline cap-show" onClick={() => void showCapability(c)}>{t("capShowMe")}</button>}
                           {c.open && <button className="btn sm outline cap-open" disabled={!canOpen(c, hasFiles)}
                             title={canOpen(c, hasFiles) ? undefined : t("capNeedsFile")} onClick={() => openCapability(c)}>{t("capOpen")}</button>}
                         </div>
