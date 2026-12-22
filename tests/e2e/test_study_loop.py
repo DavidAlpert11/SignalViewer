@@ -294,7 +294,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     assert rnd["strategy"] == "manual" and rnd["envelope"] == {"a": "5, 6"} and sorted(p["values"]["a"] for p in rnd["proposals"]) == [5, 6]
     assert pg.evaluate("window.__svStudy.state().study.search.params.a.text") == "1, 2, 3, 4, 5, 6, 7, 8"     # the space as it was
     _field(pg, ".lp-hand tr[data-col='a'] .lp-hand-in", "9")                     # beyond the space: widen it first?
-    dlg = pg.locator(".dialog.small", has_text="Widen the space")
+    dlg = pg.locator(".dialog.small", has_text="Widen the envelope")
     dlg.locator(".btn.primary").click()
     pg.wait_for_function("window.__svStudy.state().study.search.params.a.text === '1, 2, 3, 4, 5, 6, 7, 8, 9'")
     # the space as Next runs shows it, and where it is edited (Columns' envelope, with a table of the study open too)
