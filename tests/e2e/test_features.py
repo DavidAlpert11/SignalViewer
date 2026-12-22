@@ -1947,7 +1947,9 @@ def test_open_with_new_files(pg):
     pg.wait_for_function("document.querySelectorAll('.dsig').length === 1")
     pg.click("[aria-label='Data']")
     chips_before = chips(pg)
-    pg.locator(".side-head [aria-label='Replace the input files…']").click()
+    assert pg.locator(".side-head [aria-label='Replace the input files…']").count() == 0     # RW-1.7: one place, File ▾
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="Replace the input files…").click()
     pg.wait_for_selector(".rt-dialog")
     pg.wait_for_selector(".rt-status.ok")
     assert pg.locator(".rt-pick select").input_value().endswith("run_013.csv")       # newest with the same pattern

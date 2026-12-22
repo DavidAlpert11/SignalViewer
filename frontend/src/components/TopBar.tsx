@@ -13,7 +13,7 @@ import { AREAS, areaDef } from "../areas";
 import { pageOnScreen } from "./rail";
 import { useT } from "../i18n";
 import { BrandMark, Icon } from "../icons";
-import { openLastWork, openPaths, openSession, recentToOpen, refreshRecent, saveSession } from "../files";
+import { openLastWork, openPaths, openSession, recentToOpen, refreshRecent, saveSession, startRetarget } from "../files";
 import { copyErrorDetails, reportProblem } from "../errorReport";
 import type { MenuItem, MoreTabs } from "../store";
 import { openMenu } from "./Overlays";
@@ -219,6 +219,9 @@ function RecordingsTools() {
       { label: t("recentFiles"), run: () => {}, disabled: !recent.length,
         items: recent.map((x) => ({ label: x.exists ? `${x.name}  ·  ${x.folder}` : `${x.name}  ·  ${t("notFound")}`,
           run: () => { void openPaths([x.path]); }, disabled: !x.exists })) },
+      // RW-1.7: the same work on other files - an action on the whole work, so here (was an unnamed icon in the Data
+      // panel's head, beside two link icons)
+      { cmd: "retarget-current", label: t("replaceInputFiles"), disabled: !hasRuns, why: t("capNeedsFile"), run: () => { void startRetarget(); } },
       SEP,
       { cmd: "savesession", label: t("saveSession"), keys: "Ctrl+S", run: saveSession },
       // E1: a part of a recording as a new file - a file action, beside Save
