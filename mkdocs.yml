@@ -55,12 +55,12 @@ nav:
       - User guide: GUIDE.md
       - מדריך למשתמש: GUIDE.he.md
   - Open your files:
-      - ArduPilot logs (.bin, .tlog): ardupilot-log-viewer.md
-      - PX4 logs (.ulg): px4-ulog-viewer.md
-      - MATLAB / Simulink (.mat): matlab-mat-viewer.md
-      - MCAP / ROS 2: mcap-viewer.md
-      - CAN with DBC: can-log-viewer.md
       - CSV, Parquet, HDF5: csv-time-series-viewer.md
+      - MATLAB / Simulink (.mat): matlab-mat-viewer.md
+      - CAN with DBC: can-log-viewer.md
+      - MCAP / ROS 2: mcap-viewer.md
+      - PX4 logs (.ulg): px4-ulog-viewer.md
+      - ArduPilot logs (.bin, .tlog): ardupilot-log-viewer.md
   - Examples:
       - "The examples": examples/index.md
       - "הדוגמאות": examples/index.he.md

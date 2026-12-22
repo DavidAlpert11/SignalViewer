@@ -1,6 +1,6 @@
 /* The welcome screen with no file open: what the app is for, open files, the examples (A3: moved
-   out of App.tsx with the examples' labels). SX11 (owner, 2026-12-13): examples in front - the three ways into
-   Sweeps and a gallery filtered by area take the main column; where you left off is a compact list beside it. */
+   out of App.tsx with the examples' labels). SX11 (owner, 2026-12-13): examples in front - a gallery filtered by area
+   takes the main column (FD-1: the ways into Sweeps are one line under it); where you left off is a compact list beside it. */
 import { useEffect, useState } from "react";
 import { api, type ExampleId, type ExampleOpen, type Template } from "../api";
 import { useApp } from "../store";
@@ -131,7 +131,7 @@ function SweepCases() {
   );
 }
 
-/** SX11: the three ways into Sweeps (its own welcome's three columns), each a click that does its first step. The
+/** SX11: the ways into Sweeps (its own welcome's three columns), each a click that does its first step. The
  *  Sweeps code is fetched on the click (the area is lazy). */
 type SweepsPath = "continue" | "have" | "run";
 async function startSweeps(path: SweepsPath, t: ReturnType<typeof useT>): Promise<void> {
@@ -186,11 +186,21 @@ export default function Welcome() {
   const lastNames = lastWork ? lastWork.files.slice(0, 3).join(", ") + (lastWork.files.length > 3 ? ", …" : "") : "";
   const have = examples.map((x) => x.id);
   const shown = galleryIds(filter, have).map((id) => examples.find((ex) => ex.id === id)).filter((ex): ex is Example => !!ex);
-  const paths: { id: SweepsPath; title: TKey; hint: TKey; ico: React.ReactNode }[] = [
-    { id: "continue", title: "wlContinue", hint: "whContinueHint", ico: <Icon.Open /> },
-    { id: "have", title: "nsHave", hint: "whHaveHint", ico: <Icon.Table /> },
-    { id: "run", title: "wlRun", hint: "whRunHint", ico: <Icon.Reload /> },
-  ];
+  // FD-1: Continue only when Sweeps has a study to continue (its autosave) - never on a first start
+  const [sweepsLeft, setSweepsLeft] = useState(false);
+  useEffect(() => {
+    let off = false;
+    void import("../sweeps/api").then((m) => m.sweepApi.autosave()).then((r) => {
+      const d = r.state as { studyFile?: string; studies?: unknown[] } | null;
+      if (!off) setSweepsLeft(!!d && (!!d.studyFile || (d.studies?.length ?? 0) > 0));
+    }).catch(() => {});
+    return () => { off = true; };
+  }, []);
+  const paths = ([
+    { id: "continue", title: "wlContinue", hint: "whContinueHint" },
+    { id: "have", title: "nsHave", hint: "whHaveHint" },
+    { id: "run", title: "wlRun", hint: "whRunHint" },
+  ] satisfies { id: SweepsPath; title: TKey; hint: TKey }[]).filter((p) => p.id !== "continue" || sweepsLeft);
   return (
     <div className="welcome welcome-top">
       {hasRuns && <button className="btn outline welcome-back" onClick={() => useApp.setState({ startOpen: false })}>
@@ -215,18 +225,6 @@ export default function Welcome() {
         </header>
         <div className="welcome-cols">
           <div className="welcome-main">
-            {/* SX11: many runs - the three ways in, as in the Sweeps area's own welcome */}
-            <section className="welcome-sweeps" aria-labelledby="wh-sweeps">
-              <h2 id="wh-sweeps" className="eyebrow">{t("whSweepsTitle")}</h2>
-              <div className="sweeps-paths">
-                {paths.map((p) => (
-                  <button key={p.id} className="sweeps-path" data-path={p.id} onClick={() => { void startSweeps(p.id, t); }}>
-                    <span className="know-ico" aria-hidden="true">{p.ico}</span>
-                    <span className="know-text"><span className="know-head">{t(p.title)}</span><span className="know-desc">{t(p.hint)}</span></span>
-                  </button>
-                ))}
-              </div>
-            </section>
             {examples.length > 0 && (
               <section className="welcome-examples" aria-labelledby="wh-examples">
                 <div className="examples-head">
@@ -249,6 +247,20 @@ export default function Welcome() {
                 <p className="hint examples-more">{t("examplesMore")}</p>
               </section>
             )}
+            {/* FD-1: the examples come first. Under them, one line into Sweeps (its own welcome has the three ways as
+                cards; Continue only when a study was left there) and how to name what you log */}
+            <div className="welcome-also">
+              <div className="welcome-sweeps" role="group" aria-labelledby="wh-sweeps">
+                <span id="wh-sweeps" className="welcome-sweeps-lead">{t("whSweepsTitle")}</span>
+                {paths.map((p) => (
+                  <button key={p.id} className="linklike sweeps-path" data-path={p.id} title={t(p.hint)} onClick={() => { void startSweeps(p.id, t); }}>{t(p.title)}</button>
+                ))}
+              </div>
+              <button className="know-card know-naming" onClick={() => useApp.setState({ namingOpen: true })}>
+                <span className="know-ico" aria-hidden="true"><Icon.Table /></span>
+                <span className="know-text"><span className="know-head">{t("capNamingTitle")}</span><span className="know-desc">{t("capNamingDesc")}</span></span>
+              </button>
+            </div>
           </div>
           <aside className="welcome-side">
             {/* 1.40: the app starts empty - the last work is one click away */}
@@ -284,13 +296,9 @@ export default function Welcome() {
                 </div>
               </div>
             )}
-            {/* owner, 2026-12-08: "many abilities, not clear how a user gets to know them" - preparing a recording and
-                the map of what it can do, as cards beside the work (not only in Help) */}
+            {/* owner, 2026-12-08: "many abilities, not clear how a user gets to know them" - the map of what it can
+                do, as a card beside the work (not only in Help); naming the signals is under the examples (FD-1) */}
             <div className="know" role="group" aria-label={t("capKnow")}>
-              <button className="know-card know-naming" onClick={() => useApp.setState({ namingOpen: true })}>
-                <span className="know-ico" aria-hidden="true"><Icon.Table /></span>
-                <span className="know-text"><span className="know-head">{t("capNamingTitle")}</span><span className="know-desc">{t("capNamingDesc")}</span></span>
-              </button>
               <button className="know-card know-caps" onClick={() => useApp.setState({ capsOpen: true })}>
                 <span className="know-ico" aria-hidden="true"><Icon.Search /></span>
                 <span className="know-text"><span className="know-head">{t("capCardTitle")}</span>

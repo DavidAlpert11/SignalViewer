@@ -1,5 +1,5 @@
 ---
-description: "The 20 examples in Help → Examples, by area: what each one gathers, the data it opens on and its page - a flight log, a test bench, a model against its requirements and reality, a fault to find, bytes and buses, reports and many runs."
+description: "The examples in Help → Examples, by area: what each one gathers, the data it opens on and its page - a flight log, a test bench, a model against its requirements and reality, a fault to find, bytes and buses, reports and many runs."
 ---
 
 # The examples
@@ -8,7 +8,7 @@ An example is a short finished story with a known answer that gathers one area's
 layout in your language, a **guide line** of two or three steps above the plots says what is on screen and its button
 does the next one, a **written report** has its numbers filled in from the data, and a closing section says how to try
 the same on your own data. Everything works offline; the recordings are written the first time you open an example.
-*Help → Examples* lists all 18, in this order; six of them are cards on the welcome screen.
+*Help → Examples* lists them all, in this order; six of them are cards on the welcome screen.
 
 ## First look
 

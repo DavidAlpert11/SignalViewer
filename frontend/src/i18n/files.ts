@@ -589,7 +589,7 @@ export const en = {
   gdE2eNav: "`nav.*` (or `ins.*`, `ekf.*`) - the navigation solution: lat / lon / alt, `vel.n` / `vel.e` / `vel.d`, `att.roll` / `pitch` / `yaw` (or a quaternion)",
   gdE2eTruth: "`6dof.*` (or `truth.*`, `sim.*`) - in a simulation, the truth with the same fields: the navigation error is measured against it",
   gdE2eImu: "`imu.*` - the IMU in the body: `acc_x` / `acc_y` / `acc_z` (m/s²) and `gyro_x` / `gyro_y` / `gyro_z` (rad/s): the navigation is checked against it",
-  gdE2eAfter: "Its header (Help ▸ Prepare your recording ▸ *An end-to-end recording* ▸ *Make this recording* builds one to try):",
+  gdE2eAfter: "Its header (Help ▸ Name your signals ▸ *An end-to-end recording* ▸ *Make this recording* builds one to try):",
   nmName_aim: "Points aimed at on the map",
   nmAimRule: "A position whose group is a point aimed at ({aim}) - or lat / lon / alt with one of these words after it (lat_cmd): held between steps, it is drawn as points (the one in force marked, a line from the object with the distance); moving, as a track (a moving target)",
   gdAim: "Points aimed at (not a track)",

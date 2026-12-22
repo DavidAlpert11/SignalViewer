@@ -4,7 +4,7 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 
 # Known limitations
 
-* *The chain end to end* (N16) judges what it finds by the names (Help ▸ Prepare your recording ▸ *What to record at each
+* *The chain end to end* (N16) judges what it finds by the names (Help ▸ Name your signals ▸ *What to record at each
   stage*): a loop whose command and response are not named as a pair is checked only once it is named in *Checks ▸
   What the names told ▸ Add a pair…* (kept in the recording's names file), and a sensor is compared only with
   the truth (a 6-DOF / simulation object) - in a flight log with no truth the sensors' bias and noise are not measured.

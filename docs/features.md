@@ -37,7 +37,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
 ### Welcome screen
 
 - Recent files and recent sessions, one click to reopen; missing ones are marked and can be forgotten
-- **Get to know it** (owner, 2026-12): under *Open files*, *Prepare your recording* (Name your signals) and **What can
+- **Get to know it** (owner, 2026-12): beside the examples, *Name your signals* (under them) and **What can
   it do?** - every ability (30) by task, each with where it lives in the app, *Show me* (its example, with its guided
   line) and *Open* (the place itself); a search over them. Also *Help → What can it do?* and Ctrl+K (each ability by its
   words). Tour and User guide beside them
@@ -48,7 +48,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
   changes; opens once after an update). Two lines or more selected: *N lines selected · A − B · Operations ▾ · ×* in the
   plot bar. A greyed menu row says why. One-time tips after a first step (*Settings → Show the tips again*). A filter on
   the keyboard shortcuts and a search in the user guide (F1)
-- **20 examples by area** ([the list](examples/index.md); *Help → Examples*, six of them as cards on the welcome screen): each is a short finished story with a known answer that gathers one area's abilities - it opens on a prepared layout in your language (Undo: an empty plot), a guide line of two or three steps above the plots says what is on screen and its button does the next (*Show the result* does the rest), a written report with its numbers filled in, and a closing *try it on your own data*. First look (an ArduPilot flight log, a pump on a test bench); a model against its requirements and reality (a Simulink servo with an HDF5 process model, a homework step, a model against its flight, guidance-control-navigation end to end, one simulation in five files for three scenarios, a bridge inspection, exterior ballistics); find what went wrong (a known fault in three runs, an engine on a dyno - maps, spectrum, spectrogram, envelope); bytes, messages and buses (a serial link, a GPS receiver's NMEA, a CAN bus with its DBC); a report and its template; many runs in Sweeps (which settings hold, working assumptions, a folder of recordings, the smart sweep, an envelope run round after round)
+- **Examples by area** ([the list](examples/index.md); *Help → Examples*, six of them as cards on the welcome screen): each is a short finished story with a known answer that gathers one area's abilities - it opens on a prepared layout in your language (Undo: an empty plot), a guide line of two or three steps above the plots says what is on screen and its button does the next (*Show the result* does the rest), a written report with its numbers filled in, and a closing *try it on your own data*. First look (an ArduPilot flight log, a pump on a test bench); a model against its requirements and reality (a Simulink servo with an HDF5 process model, a homework step, a model against its flight, guidance-control-navigation end to end, one simulation in five files for three scenarios, a bridge inspection, exterior ballistics); find what went wrong (a known fault in three runs, an engine on a dyno - maps, spectrum, spectrogram, envelope); bytes, messages and buses (a serial link, a GPS receiver's NMEA, a CAN bus with its DBC); a report and its template; many runs in Sweeps (which settings hold, working assumptions, a folder of recordings, the smart sweep, an envelope run round after round)
 - One frame for the workspaces (1.36): Investigate (while *What changed* is shown), Messages, Checks (with its ⤢) and the Report are pages in the plots' place - a head with the page's title, an index column (streams, conditions, the file's sections, the report's parts) and the thing worked on beside it; an action that needs the plots (a new tab, the cursor moved) brings them back with the panel beside them; the ⤢ / ⤡ is remembered. The Inspector belongs to the plots and is not shown beside a page. Sweeps' steps row is its page head, with the study's name
 - An empty start (1.40) is the welcome alone: no plots' bar, the side panel closed until a file opens or a panel is chosen (the rail stays)
 - The top row's middle (1.40): the work's name - its session file or *Untitled*, a dot while unsaved, a click saves it (Ctrl+S); in Sweeps the study file's name the same way, closing asks about an unsaved study too - and the search for every command and signal (Ctrl+K)
@@ -104,7 +104,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
   with every copy; the effort template; Messages; the envelope template). *Why?* names the matched signals; a used
   chip goes; × hides the line for that file, remembered by its name. The file's right-click menu (*Found in this file
   ▸*) and Ctrl+K list the same finds.
-- **Help → Prepare your recording (AU4, MT4):** every find, the names it recognises (read from the tables the finders use),
+- **Help → Name your signals (AU4, MT4):** every find, the names it recognises (read from the tables the finders use),
   a tick per find to build your own header, *Make this recording* (made-up data with exactly those names, opened at
   once), *An end-to-end recording* and *Save the guide…* (the whole guide as Markdown, in the app's language) - see
   [Name your signals](naming.md).
@@ -113,7 +113,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
   the accelerometers, the attitude against the gyros - each a signal with its limit); *End to end* (N16: every stage of
   the chain checked on its own and a tab per stage - see below); points aimed at - target, impact, waypoint, a commanded position -
   drawn on the map as points when they hold between steps.
-- **The guidance-navigation-control chain end to end (N16):** from the names alone (Help ▸ Prepare your recording ▸ *What
+- **The guidance-navigation-control chain end to end (N16):** from the names alone (Help ▸ Name your signals ▸ *What
   to record at each stage*) the app finds the 6-DOF, its model data, the sensors, the navigation solutions, guidance
   loops (acceleration per axis, altitude, climb, speed, course, path - and the TECS speed weight per mode), attitude and
   rate loops, servos and a mixer, and checks each stage on its own, on every sample: the 6-DOF's missing values, gaps,
@@ -986,7 +986,7 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 - **The app finds a newer version by itself** ([how it works](install.md#updates)): in a folder you choose (a lab's
   network share, where the release's file is only copied) and, if you allow it, online on GitHub - asked once at the
   first start, changed in *Settings ▸ Updates* (your version, the kind of installation, when it last checked, *Check
-  now*; also *Help → Check for updates…* and Ctrl+K). The check runs in the background at most once a day and never
+  now*; also *Help → Updates → Check for updates…* and Ctrl+K). The check runs in the background at most once a day and never
   slows the app; a folder that does not answer is said only in Settings.
 - **A small notice** offers it: *Update now*, *Later*, *Skip this version*; unsaved work is asked about first. The file
   is copied to this computer and checked (complete; a download matches its sha256) before anything runs.
@@ -1002,7 +1002,7 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 
 - Help → Copy error details: the version, the system and the end of the app's own log, to paste into a bug report
 - Help → Report a problem…: the same details copied, and the bug report form opened in your browser
-- Help → Newer versions (Releases page)…: the Releases page in your browser and the version you have (the app's own check is *Help → Check for updates…*, below)
+- Help → Updates → Newer versions (Releases page)…: the Releases page in your browser and the version you have (the app's own check is *Help → Updates → Check for updates…*, below)
 - Errors in the server, background jobs, threads and the interface are written to `~/.signalviewer/logs/signalviewer.log` (1 MB × 4; `SV_LOG_DIR` moves it)
 - An unexpected server error shows a readable message
 - Nothing is sent anywhere

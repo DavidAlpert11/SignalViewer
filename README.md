@@ -29,11 +29,12 @@
 pip install signalviewer && signalviewer        # the app, with its examples - nothing else to prepare
 ```
 
-Or try the command line without installing anything for good ([uv](https://docs.astral.sh/uv/)) - an example flight
-log's automatic report, what failed, when and by how much:
+Or try the command line without installing anything for good ([uv](https://docs.astral.sh/uv/)) - the automatic
+report of an example recording (a pump on a test bench, a Parquet file; then a flight log): what failed, when and by how much:
 
 ```bash
-uvx --from signalviewer signalviewer-cli report --auto "$(uvx --from signalviewer signalviewer-cli examples ardupilot | head -1)" --out report.html
+uvx --from signalviewer signalviewer-cli report --auto "$(uvx --from signalviewer signalviewer-cli examples bench | head -1)" --out report.html
+uvx --from signalviewer signalviewer-cli report --auto "$(uvx --from signalviewer signalviewer-cli examples ardupilot | head -1)" --out flight.html
 ```
 
 For AI agents (Claude, Cursor, Codex…): `signalviewer-cli mcp` is an MCP server, `signalviewer-cli guide` says how to
@@ -145,7 +146,7 @@ English and Hebrew (right to left) in light and dark themes.
 | **Python 3.9+** (64-bit) | `pip install signalviewer`, then `signalviewer` (the app) or `signalviewer-cli` (the command line) – [which Python](docs/install.md) |
 | **From source** | `git clone`, `pip install -r requirements.txt`, `python run.py` – the first start builds the UI (Node.js LTS, about half a minute) |
 
-Then pick an example: **20 of them, by area** (*Help → Examples*; six on the welcome screen). Each is a short finished
+Then pick an example: **every one, by area** (*Help → Examples*; six on the welcome screen). Each is a short finished
 story with a known answer - it opens on a prepared layout in your language, a guide line of two or three steps
 (each says what is on screen and its button does the next one), and a written report; then you try it on your own data.
 First look (a flight log, a pump on a test bench) · a model against its requirements and its reality (a Simulink
@@ -338,7 +339,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 ## Documentation
 
 [User guide](https://davidalpert11.github.io/SignalViewer/GUIDE/) ·
-[The 20 examples](docs/examples/index.md) ·
+[The examples](docs/examples/index.md) ·
 [Everything it does](docs/features.md) ·
 [Install and build](docs/install.md) ·
 [Command line and Python](docs/command-line.md) ·
@@ -380,7 +381,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 - **מספרים שאפשר לסמוך עליהם:** כל חישוב נבדק מול ייחוס בלתי תלוי ([32 מקרי אימות](docs/validation.md)); מספרים תמיד על כל הנתונים, לא על מה שמצויר; הנתונים הגולמיים לא משתנים לעולם; האפליקציה מאזינה רק ל־127.0.0.1. מה שעוד לא עובד כתוב: [מגבלות ידועות](docs/limitations.md).
 
-- **20 דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות ומול המציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
+- **דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות ומול המציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
 
 וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
 
@@ -411,7 +412,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 **תיעוד**
 
-- **בעברית:** [המדריך למשתמש](https://davidalpert11.github.io/SignalViewer/GUIDE.he/) · [20 הדוגמאות](docs/examples/index.he.md) · [כתיבת דוח](docs/reports.he.md) · [תנו שמות לסיגנלים](docs/naming.he.md) · [להריץ את המחקר על החווה (Launcher)](docs/launcher.he.md)
+- **בעברית:** [המדריך למשתמש](https://davidalpert11.github.io/SignalViewer/GUIDE.he/) · [הדוגמאות](docs/examples/index.he.md) · [כתיבת דוח](docs/reports.he.md) · [תנו שמות לסיגנלים](docs/naming.he.md) · [להריץ את המחקר על החווה (Launcher)](docs/launcher.he.md)
 - **באנגלית:** [כל מה שהיא עושה](docs/features.md) · [התקנה ובנייה](docs/install.md) · [שורת הפקודה ופייתון](docs/command-line.md) · [אימות החישובים](docs/validation.md) · [מגבלות ידועות](docs/limitations.md) · [מה חדש](CHANGELOG.md) · 🎓 [סרט הדרכה עם קריינות, עשרה פרקים קצרים](docs/media/training.mp4)
 
 </div>

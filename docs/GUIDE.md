@@ -13,20 +13,14 @@ compare. Everything runs on your computer; nothing is sent anywhere.
 - **Windows:** install `SignalViewer-Setup-X.Y.Z.exe` (for you only, no administrator rights), or
   extract the portable `.zip` and double-click *Signal Viewer.bat*.
 - **Linux / macOS:** extract the `-portable.7z` and run `SignalViewer/SignalViewer`.
-- **Updates:** the first start asks how to look for new versions - in a folder (the default, e.g. your lab's
-  network share), in a folder and online, or not at all; a newer version is then offered in a small notice
-  (*Update now*, *Later*, *Skip this version*). The version is beside the app's name in the top row; a click opens
-  Settings ▸ Updates ([Updates](install.md#updates)).
-
-  ![A newer version offered in the notice (Update now, Later, Skip this version) beside Settings ▸ Updates: the version, the kind of installation, the folder, Check now](images/73_updates.png)
-
-- The first screen offers **examples** (a flight log, a pump on a test bench, a model against its flight, a fault to
-  find, a report, a tuning and its working assumptions in Sweeps…); *Help → Examples* has all 18, by area ([the examples](examples/index.md)).
+- The first screen offers **examples** (a pump on a test bench, a flight log, a model against its flight, a fault to
+  find, a report, a tuning and its working assumptions in Sweeps…); *Help → Examples* has every example, by area ([the examples](examples/index.md)).
   One click opens one ready to look at – the quickest way to learn the app.
-- Above them, two cards: **Prepare your recording** (how to name the signals you log so the app finds their pairs,
-  objects, modes and navigation errors by itself – [Name your signals](naming.md)) and **What can it do?** – every
-  ability by task: what it does, where it lives in the app and *Show me* (its example). The same from *Help → What
-  can it do?*, and Ctrl+K finds each ability by its words.
+- Beside them, **What can it do?** – every ability by task: what it does, where it lives in the app and *Show me*
+  (its example). The same from the first row of *Help*, and Ctrl+K finds each ability by its words.
+- Under them: one line into **Sweeps** (many runs as one table – *I have results*, *Run from the app*, and *Continue*
+  when a study was left there), and [**Name your signals**](naming.md) – how to name what you log so the app finds
+  pairs, objects, modes and navigation errors by itself (also in *Help*).
 
 ## 2. Open your files
 
@@ -953,7 +947,7 @@ both back. A single table opened with *I have results* is saved as its own `.svs
   into your report. Nothing is sent automatically.
 - **Help → Report a problem…** copies the same details and opens the bug report form on GitHub in
   your browser - paste them there.
-- **Help → Newer versions (Releases page)…** opens the project's Releases page in your browser and says the version
+- **Help → Updates → Newer versions (Releases page)…** opens the project's Releases page in your browser and says the version
   you have (the app itself never checks the internet).
 - **Help → Keyboard shortcuts** (?) lists every key and mouse gesture.
 - **A blank window**: an offline computer may have a Microsoft Edge WebView2 too old for the app (it
@@ -966,8 +960,8 @@ both back. A single table opened with *I have results* is saved as its own `.svs
 
 ## Start from an example
 
-There are 20 examples, each a short finished story that gathers one area's abilities ([the list](examples/index.md)).
-The welcome screen shows six as cards with a picture of what each opens - a flight log, a pump on a test bench, a model
+Each example is a short finished story that gathers one area's abilities ([the list](examples/index.md)).
+The welcome screen shows six as cards with a picture of what each opens - a pump on a test bench, a flight log, a model
 against its flight, *a fault in one of three flights*, a report and its template, and working assumptions in Sweeps;
 **Help → Examples** lists all of them by area - first look; a model against its requirements and its reality; find what
 went wrong; bytes, messages and buses; reports; many runs (Sweeps). The Sweeps ones open in the Sweeps area (see
@@ -1056,3 +1050,13 @@ ticked together have *Operations ▾* under them. Every row is also a command in
 ![Two lines selected: the plot bar shows 2 lines selected · Speed − Throttle · Operations ▾, its menu open](images/74_selection_bar.png)
 
 ![Help → How do I…?: about thirty tasks, each with Do it](images/78_how_do_i.png)
+
+## Updates
+
+The first start asks how to look for new versions - in a folder (the default, e.g. your lab's network share), in a
+folder and online, or not at all; a newer version is then offered in a small notice (*Update now*, *Later*, *Skip
+this version*). Nothing is copied, downloaded or installed before *Update now*. The version is beside the app's name
+in the top row; a click opens Settings ▸ Updates, where the choice can be changed at any time. *Help → Updates* has
+the whole story, also for a lab's computers (on the site: [Install ▸ Updates](install.md#updates)).
+
+![A newer version offered in the notice (Update now, Later, Skip this version) beside Settings ▸ Updates: the version, the kind of installation, the folder, Check now](images/73_updates.png)

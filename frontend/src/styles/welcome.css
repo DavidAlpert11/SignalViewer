@@ -126,12 +126,12 @@
 .welcome-side { gap: var(--sp-4); }
 .welcome-main h2.eyebrow, .welcome-side h3.eyebrow { margin: 0 0 var(--sp-2); }
 
-/* the three ways into Sweeps - cards as the get-to-know ones */
-.sweeps-paths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
-.sweeps-path { display: flex; align-items: flex-start; gap: var(--sp-3); padding: 10px 12px; border: 1px solid var(--line);
-  border-radius: var(--r-card); background: var(--panel); color: var(--ink); cursor: pointer; text-align: start; font: inherit;
-  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
-.sweeps-path:hover, .sweeps-path:focus-visible { border-color: var(--select); box-shadow: var(--shadow-md); }
+/* FD-1: under the examples - the ways into Sweeps as one line of links, and how to name what you log */
+.welcome-also { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5, 20px); }
+.welcome-sweeps { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
+.welcome-sweeps-lead { color: var(--muted); }
+.welcome-also .know-card { flex: 0 1 440px; padding: 8px 12px; }
 
 /* the gallery: its title and the area filters on one line, the cards under them */
 .welcome-examples { margin-top: var(--sp-5, 20px); }
@@ -177,7 +177,7 @@
 }
 @container (max-width: 840px) { .welcome-card.welcome-home .examples-line { grid-template-columns: repeat(2, minmax(0, 1fr)); } .welcome-head svg.trace { display: none; } }
 @container (max-width: 660px) {
-  .welcome-card.welcome-home .examples-line, .sweeps-paths { grid-template-columns: minmax(0, 1fr); }
+  .welcome-card.welcome-home .examples-line { grid-template-columns: minmax(0, 1fr); }
   .welcome-head { flex-wrap: wrap; }
 }
 /* a filter that leaves fewer cards does not move the page: it starts at the top */

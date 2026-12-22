@@ -126,6 +126,30 @@ describe("DS1 (palette): what a user types finds the command", () => {
     expect(r[0]).toBe("sel-delay");                 // (DS2: Delay and correlation is a command)
     expect(r).toContain("b/delay_cmd");
   });
+  it("FD-1: the areas are found by their names, in either language, first", () => {
+    for (const lang of ["en", "he"] as const) {
+      for (const q of ["sweeps", "מעטפות ריצה"]) expect(rankEntries(entries(lang), q)[0]?.id, `${lang}:${q}`).toBe("area-sweeps");
+      for (const q of ["recordings", "הקלטות"]) expect(rankEntries(entries(lang), q)[0]?.id, `${lang}:${q}`).toBe("area-recordings");
+    }
+    for (const id of ["area-recordings", "area-sweeps", "report"]) expect(COMMANDS.find((c) => c.id === id)?.everywhere, id).toBe(true);
+  });
+  it("FD-1: a word a command has whole does not list rows one letter off ('theme' ~ 'them', 'these' in a how-to's sentence)", () => {
+    const how: Entry = { id: "how-x", label: "Join files of one recording", group: "How do I…", late: true, more: "How do I… select them, then these are one recording", run: () => {} };
+    const r = rankEntries([...entries("en"), how], "theme").map((e) => e.id);
+    expect(r[0]).toBe("theme");
+    expect(r).not.toContain("how-x");
+    // with no command of that word the typo still finds it ("thme")
+    expect(rankEntries([how], "thes").map((e) => e.id)).toEqual(["how-x"]);
+  });
+  it("FD-1: with nothing open, what acts on the open files says so (and is not offered untyped)", () => {
+    const none: Ctx = { plot: null, line: null, file: null, files: [], sel: [], span: null };
+    for (const id of ["savesession", "exportrec", "retarget-current", "clearall", "live", "refreshall"]) {
+      const c = COMMANDS.find((x) => x.id === id)!;
+      expect(entryOf(c, "en", none)?.unmet, id).toBe(words("en").need_file);
+      expect(entryOf(c, "en", CTX)?.unmet, id).toBeUndefined();
+    }
+    for (const id of ["open", "opensession", "quickopen", "settings"]) expect(entryOf(COMMANDS.find((x) => x.id === id)!, "en", none)?.unmet, id).toBeUndefined();
+  });
   it("an unmet need stays listed, greyed with what it needs; met, it names the signals", () => {
     const e = entries("en").find((x) => x.id === "sel-sub")!;
     expect(e.unmet).toBe("select two signals (Ctrl+click chips or rows)");
@@ -190,6 +214,7 @@ const NOT_COMMANDS: Record<string, string> = {
   menuReportProblem: "Help's report a problem - for the developers",
   menuReleases: "the online Releases page (offline app: What's new is the in-app way)",
   upgMenu: "the same as upg-check (Help's wording)",
+  helpUpdates: "Help ▸ Updates - the head of a second list (its rows: upg-check, upg-guide, the Releases page)",
   recentNone: "a greyed note in the Recent list",
   openFiles: "File ▾ > Open files (the open command)",
   recentFiles: "a list of files (Ctrl+P: quick open)",

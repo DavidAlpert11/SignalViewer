@@ -596,9 +596,13 @@
 .place-where .seg-label { color: var(--muted); font-size: var(--fs-xs); margin-inline-end: var(--sp-1); }
 .hint.warn { color: var(--danger); }
 /* P8: Settings > Map and objects */
-.set-map { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
-.set-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
-.set-group-head h3 { margin: 0; font-size: var(--fs-m); }
+.set-map { display: flex; flex-direction: column; gap: 10px; }
+/* FD-1: its heading as every other group's (.set-group-title, review.css), with the group's Reset at its end */
+.set-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-5);
+  padding-bottom: var(--sp-1); border-bottom: 1px solid var(--line); }
+.set-group-head h3 { margin: 0; font: var(--eyebrow); letter-spacing: var(--eyebrow-spacing); text-transform: uppercase; color: var(--muted); }
+:lang(he) .set-group-head h3 { text-transform: none; letter-spacing: 0; }
+.set-group-head .set-map-reset { font-size: var(--fs-sm); }
 .set-icons { display: grid; grid-template-columns: auto auto; gap: 4px 10px; justify-items: end; }
 .set-icons label { display: flex; gap: var(--sp-1); align-items: center; font-size: var(--fs-s); }
 .set-elev, .set-story { display: flex; gap: var(--sp-1); align-items: center; justify-content: flex-end; }

@@ -5,7 +5,7 @@ description: "Managing Signal Viewer's versions and updates on a lab's computers
 # Managing versions and updates
 
 This page is for the person who looks after the lab's computers. It is meant for a training session and for sharing
-by link: everything you need is here. (Hebrew: [ניהול גרסאות ועדכונים](updates.he.md). Inside the app: Help ▸
+by link: everything you need is here. (Hebrew: [ניהול גרסאות ועדכונים](updates.he.md). Inside the app: Help ▸ Updates ▸
 *Updates and versions - how it works…*)
 
 ## In one minute
