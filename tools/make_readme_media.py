@@ -1240,7 +1240,7 @@ def img_57_report_latex(b, app):
     computer's TeX made - the plots as figures, the parts as sections and tables. Needs a LaTeX installed."""
     ctx, pg = page(b, app)
     _report_parts(pg, app)
-    pg.locator(".rd-options").click(); pg.locator(".menu.ctx button", has_text="Written in").hover()   # CC8: in ⚙
+    pg.locator(".rd-options").click(); pg.locator(".menu.ctx button", has_text="Source").hover()   # CC8: in ⚙
     pg.locator(".menu.ctx.sub button", has_text="LaTeX").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('\\\\documentclass')", timeout=30000)
     pg.wait_for_selector(".rd-pdf-frame", timeout=180000)

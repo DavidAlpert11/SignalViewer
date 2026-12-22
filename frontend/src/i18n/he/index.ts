@@ -7,6 +7,7 @@ import { he as compare } from "./compare";
 import { he as mapsAnd3d } from "./mapsAnd3d";
 import { he as files } from "./files";
 import { he as live } from "./live";
+import { he as report } from "./report";
 import { he as app } from "./app";
 import { he as signals } from "./signals";
 import { he as plots } from "./plots";
@@ -16,4 +17,4 @@ import { he as study } from "./study";
 import { he as commands } from "./commands";
 import type { Dict } from "..";
 
-export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...app, ...signals, ...plots, ...common, ...welcome, ...study, ...commands } as Dict;   // + commandWords' (FINB: loaded with i18n loadWords)
+export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...report, ...app, ...signals, ...plots, ...common, ...welcome, ...study, ...commands } as Dict;   // + commandWords' (FINB: loaded with i18n loadWords)

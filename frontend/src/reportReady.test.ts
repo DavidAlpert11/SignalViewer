@@ -3,7 +3,10 @@
 import { expect, test, vi } from "vitest";
 import "./store";                  // the store first (its modules import each other)
 import type { ReportScan } from "./api";
-import { fileBase, mapProfile, partCategories, readyInsert, readyReports } from "./reportReady";
+import { fileBase, mapProfile, partCategories, readyInsert, readyReports, twoInOne } from "./reportReady";
+import { resolveRef } from "./reportDoc";
+import { translate } from "./i18n";
+import { useApp } from "./store";
 import { api } from "./api";
 import { reset, run } from "./test/fixtures";
 import { mapKinds } from "./mapProfile";
@@ -19,30 +22,82 @@ const SCAN: ReportScan = {
 };
 const ONE: ReportScan = { files: [{ id: "a", name: "bench.csv" }], pairs: [], objects: [], reference: null, base: "bench.csv", states: [], tracks: 0 };
 
-test("the categories: each part one insert, a pair once however many files have it, the choices written only when changed", () => {
+test("the categories: one entry per part, a pair once however many files have it, the choices written only when changed", () => {
   const c = partCategories(SCAN, "en");
-  expect(c.map((x) => x.id)).toEqual(["requirements", "tracking", "navigation", "scenario", "compare", "messages", "chain", "sweep", "profile", "summary"]);
-  expect(c[5].empty).toBeTruthy();                                  // no byte stream: the category says so
-  const trk = c[1].parts.map((p) => p.insert);
-  expect(trk).toContain("[[tracking]]");
-  expect(trk.filter((x) => x.startsWith("[[tracking ctrl.roll"))).toEqual(["[[tracking ctrl.roll | top 1]]"]);
-  expect(c[2].parts[0].insert).toBe("[[navigation]]");
-  expect(partCategories(SCAN, "en", { reference: "nav" })[2].parts.map((p) => p.insert)).toContain("[[navigation | ref nav, position]]");
-  expect(partCategories(SCAN, "en", { base: "mission_gust.csv" })[4].parts[0].insert).toBe("[[differences | base mission_gust.csv]]");
-  // TR18: the top N and the tolerance written only when not the part's own (top 6, 2 %); the table after them
-  expect(partCategories(SCAN, "en", { top: 6, small: 2 })[4].parts.map((p) => p.insert)).toEqual(["[[differences]]", "[[differences | table]]", "[[runs]]",
-    "[[parted]]", "[[parted | table]]", "[[comparison]]", "[[fidelity]]", "[[campaign]]"]);
-  expect(partCategories(SCAN, "en", { base: "mission_gust.csv", top: 12, small: 0.5 })[4].parts[1].insert)
-    .toBe("[[differences | base mission_gust.csv, top 12, small 0.5%, table]]");
-  const none = partCategories(ONE, "he");
-  expect(none[1].empty).toBeTruthy();
-  expect(c[0].empty).toBeTruthy();                                  // no checks file: no requirements part
-  expect(none[4].parts).toEqual([]);
-  // IV7: What changed for any file (a moment inside it, to edit); Where they parted names its two of three files
-  expect(none[3].parts.map((p) => p.insert)).toContain("[[changed bench.csv | from 2.5, to 5]]");
+  const of = (id: string, scan = SCAN, lang: "en" | "he" = "en", choice = {}) => partCategories(scan, lang, choice).find((x) => x.id === id)!;
+  expect(c.map((x) => x.id)).toEqual(["summary", "requirements", "tracking", "navigation", "scenario", "compare", "messages", "chain", "sweep", "session"]);
+  expect(of("messages").empty).toBeTruthy();                          // no byte stream: the category says so
+  // RP-1: a part's options are not entries of their own (the `?` help has them): one line for all pairs, one per pair
+  expect(of("tracking").parts.map((p) => p.insert)).toEqual(["[[tracking]]", "[[tracking ctrl.roll | top 1]]"]);
+  expect(of("navigation").parts.map((p) => p.insert)).toEqual(["[[navigation]]"]);
+  expect(of("navigation", SCAN, "en", { reference: "nav" }).parts.map((p) => p.insert)).toEqual(["[[navigation | ref nav]]"]);
+  expect(of("compare", SCAN, "en", { base: "mission_gust.csv" }).parts[0].insert).toBe("[[differences | base mission_gust.csv]]");
+  // TR18: the top N and the tolerance written only when not the part's own (top 6, 2 %)
+  expect(of("compare", SCAN, "en", { top: 6, small: 2 }).parts.map((p) => p.insert)).toEqual(["[[differences]]", "[[parted]]"]);
+  expect(of("compare", SCAN, "en", { base: "mission_gust.csv", top: 12, small: 0.5 }).parts[0].insert)
+    .toBe("[[differences | base mission_gust.csv, top 12, small 0.5%]]");
+  expect(of("tracking", ONE, "he").empty).toBeTruthy();
+  expect(of("requirements").empty).toBeTruthy();                      // no checks file: no requirements part
+  expect(of("compare", ONE, "he").parts).toEqual([]);
+  // IV7: Where they parted names its two of three files
   const three: ReportScan = { ...SCAN, files: [...SCAN.files, { id: "c", name: "third run.csv", span: [0, 400] }] };
-  expect(partCategories(three, "en")[4].parts.map((p) => p.insert)).toContain("[[parted mission_ref.csv mission_gust.csv]]");
-  expect(partCategories({ ...three, files: [three.files[2]] }, "he")[3].parts.map((p) => p.insert)).toContain('[[changed "third run.csv" | from 100, to 200]]');
+  expect(of("compare", three).parts.map((p) => p.insert)).toContain("[[parted mission_ref.csv mission_gust.csv]]");
+});
+
+test("RP-1: two files with one object each - the navigation part names its reference (nothing to compare inside one file)", () => {
+  const two: ReportScan = { ...SCAN, objects: [{ name: "a.csv:GPS", cls: "receiver", pos: "lla", file: "a.csv" }, { name: "b.csv:GPS", cls: "receiver", pos: "lla", file: "b.csv" }], reference: "a.csv:GPS" };
+  expect(twoInOne(two)).toBe(false);
+  expect(partCategories(two, "en").find((x) => x.id === "navigation")!.parts[0].insert).toBe("[[navigation | ref a.csv:GPS]]");
+  expect(twoInOne({ ...two, objects: two.objects.map((o) => ({ ...o, file: "a.csv" })) })).toBe(true);
+  expect(twoInOne(SCAN)).toBe(true);                                  // an older scan (no file on its objects): as before
+});
+
+test("RP-1: a part that needs something is offered only then; the session's parts have labels", () => {
+  const ins = (id: string, scan: ReportScan, choice = {}) => partCategories(scan, "en", choice).find((x) => x.id === id)!.parts.map((p) => p.insert);
+  const three: ReportScan = { ...SCAN, files: [...SCAN.files, { id: "c", name: "c.csv" }] };
+  const five: ReportScan = { ...SCAN, files: [...three.files, { id: "d", name: "d.csv" }, { id: "e", name: "e.csv" }] };
+  expect(ins("compare", SCAN)).not.toContain("[[runs]]");              // a campaign is three runs or more
+  expect(ins("compare", three)).toEqual(expect.arrayContaining(["[[runs]]", "[[campaign]]"]));
+  expect(ins("compare", three)).not.toContain("[[runs why]]");
+  expect(ins("compare", five)).toContain("[[runs why]]");
+  expect(ins("compare", SCAN)).not.toContain("[[fidelity]]");          // only with a tolerances file beside the pair
+  expect(ins("compare", { ...SCAN, tolerances: true })).toContain("[[fidelity]]");
+  expect(ins("compare", { ...three, tolerances: true })).not.toContain("[[fidelity]]");
+  expect(ins("compare", SCAN)).not.toContain("[[comparison]]");        // verdicts that changed: only with criteria
+  expect(ins("compare", { ...SCAN, checks: 2 })).toContain("[[comparison]]");
+  expect(ins("compare", SCAN, { profile: "drone", base: "mission_gust.csv" })).toContain("[[comparison | base mission_gust.csv]]");
+  expect(ins("summary", ONE)).toEqual(["[[bottomline]]", "[[health]]", "[[verdicts]]", "[[quality]]", "[[method]]", "[[profile]]"]);
+  expect(ins("summary", { ...ONE, checks: 1 })).toContain("[[coverage]]");
+  expect(ins("summary", ONE, { profile: "drone" })).toEqual(expect.arrayContaining(["[[coverage]]", "[[profile drone]]"]));
+  expect(ins("session", ONE)).toEqual(["[[notes]]", "[[findings]]"]);
+  expect(ins("session", ONE, { session: { verdict: true, process: true, investigation: true } })).toEqual(["[[notes]]", "[[findings]]", "[[investigation]]", "[[process]]", "[[verdict]]"]);
+  for (const lang of ["en", "he"] as const)
+    for (const p of partCategories(ONE, lang, { session: { verdict: true, process: true, investigation: true } }).find((x) => x.id === "session")!.parts)
+      expect(p.label).not.toMatch(/^[a-z]+$/);                        // a label in words, not the raw name
+});
+
+// what the library listed before RP-1 (2026-12-22): saved reports, report templates and typed text hold these
+const OLD_INSERTS = ["[[requirements]]", "[[requirements | table]]", "[[tracking]]", "[[tracking | table]]", "[[tracking | tol 2, outside 1%]]",
+  "[[tracking ctrl.roll | top 1]]", "[[navigation]]", "[[navigation | position]]", "[[navigation | velocity]]", "[[navigation | attitude]]", "[[navigation | table]]",
+  "[[overview]]", "[[states]]", "[[states mission.phase]]", "[[stretches {Signal} > 0; Signal]]", "[[trajectory]]", "[[trajectory | 3d]]", "[[moments]]",
+  "[[changed bench.csv | from 2.5, to 5]]", "[[differences]]", "[[differences | table]]", "[[runs]]", "[[runs why]]", "[[parted]]", "[[parted | table]]",
+  "[[comparison]]", "[[fidelity]]", "[[campaign]]", "[[runs max Signal]]", "[[messages]]", "[[messages | table]]", "[[chain]]", "[[chain method]]", "[[chain table]]",
+  "[[chain strip]]", "[[chain sixdof]]", "[[chain fidelity]]", "[[chain identify]]", "[[chain response]]", "[[chain imu]]",
+  "[[profile generic]]", "[[profile drone]]", "[[bottomline]]", "[[verdicts]]", "[[coverage]]", "[[quality]]", "[[method]]", "[[regression report.results.json]]",
+  "[[answer]]", "[[summary]]", "[[health]]", "[[toc]]", "[[notes]]", "[[findings]]", "[[investigation]]", "[[process]]", "[[verdict]]"];
+
+test("RP-1 backward compatibility: everything the library used to insert still reads (a part or a special, never an error)", () => {
+  reset([run("a", ["x", "y"])]);
+  const ws = useApp.getState().ws;
+  for (const ins of OLD_INSERTS) {
+    const r = resolveRef(ws, ins.slice(2, -2), "en");
+    expect([ins, r.kind]).toEqual([ins, /^\[\[(notes|findings|investigation|process|verdict)\]\]$/.test(ins) ? "special" : "part"]);
+  }
+  for (const lang of ["en", "he"] as const) {                         // what left the list is said in the `?` help
+    const help = translate(lang, "rdHelpText") + translate(lang, "rdHelpMore");
+    for (const w of ["tracking | table", "tracking | tol", "navigation | position", "differences | table", "runs max", "changed", "regression", "chain strip", "chain imu", "answer", "summary"])
+      expect([w, help.includes(`[[${w}`)]).toEqual([w, true]);
+  }
 });
 
 test("a ready report replaces an untouched report, else goes in without its title", () => {
@@ -80,18 +135,17 @@ test("the library's parts for byte streams, a checks file and the chain", () => 
   const msg = partCategories(streams, "en").find((x) => x.id === "messages")!;
   expect(msg.empty).toBeUndefined();
   expect(msg.parts.map((p) => p.insert)).toEqual(["[[messages]]", "[[messages | table]]", "[[messages tx_byte]]", "[[messages byte RX]]"]);
-  const req = partCategories({ ...ONE, checks: 1 }, "en")[0];
-  expect(req.id).toBe("requirements");
+  const req = partCategories({ ...ONE, checks: 1 }, "en").find((x) => x.id === "requirements")!;
   expect(req.parts.map((p) => p.insert)).toEqual(["[[requirements]]", "[[requirements | table]]"]);
   const scan = { ...SCAN, chain: ["mission_run.csv"] };
   const cat = partCategories(scan, "en").find((c) => c.id === "chain")!;
-  expect(cat.parts.map((p) => p.insert)).toEqual(["[[chain]]", "[[chain method]]", "[[chain table]]", "[[chain strip]]", "[[chain sixdof]]", "[[chain model]]", "[[chain sensors]]",
-    "[[chain navigation]]", "[[chain guidance]]", "[[chain control]]", "[[chain actuators]]", "[[chain mixer]]", "[[chain identify]]", "[[chain response]]", "[[chain imu]]"]);
-  // IN: the mission only with a site file; the model against reality with two recordings
+  // RP-1: every stage, the final table, one stage - the strip, the method, the response, the IMU alone, the fit and the
+  // fidelity come with the ready report *Flight end to end* (typed, they still read: the backward-compatibility test)
+  expect(cat.parts.map((p) => p.insert)).toEqual(["[[chain]]", "[[chain table]]", "[[chain sixdof]]", "[[chain model]]", "[[chain sensors]]",
+    "[[chain navigation]]", "[[chain guidance]]", "[[chain control]]", "[[chain actuators]]", "[[chain mixer]]"]);
+  // IN: the mission only with a site file
   const two = partCategories({ ...scan, chain: ["sim.csv", "field.csv"], site: true }, "en").find((c) => c.id === "chain")!.parts.map((p) => p.insert);
-  expect(two.slice(-6)).toEqual(["[[chain mixer]]", "[[chain mission]]", "[[chain fidelity]]", "[[chain identify]]", "[[chain response]]", "[[chain imu]]"]);
-  const sum = partCategories(ONE, "en").find((x) => x.id === "summary")!;
-  expect(sum.parts.map((p) => p.insert)).toEqual(["[[bottomline]]", "[[verdicts]]", "[[coverage]]", "[[quality]]", "[[method]]", "[[regression report.results.json]]", "[[answer]]", "[[summary]]", "[[health]]", "[[toc]]"]);
+  expect(two.slice(-2)).toEqual(["[[chain mixer]]", "[[chain mission]]"]);
 });
 
 test("TM4: the map's objects choose the profile only when set to a kind other than the default", () => {
@@ -114,15 +168,12 @@ test("the Comparison report is told when the two files look like runs of one set
   spy.mockRestore();
 });
 
-test("the library offers every part that compares files and the verification's regression", () => {
-  const c = partCategories(SCAN, "en");
+test("each part that compares files says the question it answers, in both languages", () => {
+  const many: ReportScan = { ...SCAN, checks: 2, tolerances: true };
+  const c = partCategories(many, "en");
   const cmp = c.find((x) => x.id === "compare")!.parts.map((p) => p.insert);
-  expect(cmp).toEqual(expect.arrayContaining(["[[differences]]", "[[parted]]", "[[runs]]", "[[comparison]]", "[[fidelity]]", "[[campaign]]"]));
-  expect(partCategories(SCAN, "en", { base: "mission_gust.csv" }).find((x) => x.id === "compare")!.parts.map((p) => p.insert)).toContain("[[comparison | base mission_gust.csv]]");
-  const three: ReportScan = { ...SCAN, files: [...SCAN.files, { id: "c", name: "third.csv" }] };
-  expect(partCategories(three, "en").find((x) => x.id === "compare")!.parts.map((p) => p.insert)).not.toContain("[[fidelity]]");  // a pair only
-  expect(c.find((x) => x.id === "summary")!.parts.map((p) => p.insert)).toContain("[[regression report.results.json]]");
-  for (const lang of ["en", "he"] as const)                                   // each says the question it answers
-    for (const p of partCategories(SCAN, lang).find((x) => x.id === "compare")!.parts.filter((x) => /comparison|fidelity|campaign/.test(x.insert)))
+  expect(cmp).toEqual(["[[differences]]", "[[parted]]", "[[comparison]]", "[[fidelity]]"]);
+  for (const lang of ["en", "he"] as const)
+    for (const p of partCategories({ ...many, files: [...many.files, { id: "c", name: "c.csv" }] }, lang).find((x) => x.id === "compare")!.parts.filter((x) => /comparison|fidelity|campaign/.test(x.insert)))
       expect(p.title && p.title.length > 30).toBe(true);
 });

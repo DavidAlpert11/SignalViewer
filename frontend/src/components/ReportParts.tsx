@@ -1,18 +1,20 @@
 /* RE2: the Report screen's library of ready-made parts and ready reports (reportReady.ts) - by category, each part
    a click (or a drag) into the text where the cursor is; the reference object and the baseline file guessed and
    changeable; the user's own report templates kept and offered again. */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type ReportScan } from "../api";
-import { pickPath, useApp } from "../store";
-import { useT } from "../i18n";
+import { useApp } from "../store";
+import { useT, type TKey } from "../i18n";
 import { prompt } from "./Overlays";
 import { sweepForReport } from "../reportDoc";
 import { mapKinds } from "../mapProfile";
-import { deleteMyPart, mapProfile, deleteMyReport, mergeLibrary, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, saveMyReport, type Choice, type MyReport, type ReadyReport } from "../reportReady";
+import { PROFILE_KINDS, deleteMyPart, mapProfile, deleteMyReport, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, type Choice, type MyReport, type ReadyReport } from "../reportReady";
 
-export default function ReportParts({ block, ready, text, selected }: { block: (s: string) => void; ready: (s: string) => void; text: string;
+export default function ReportParts({ block, ready, selected, own_ }: { block: (s: string) => void; ready: (s: string) => void;
   /** the text selected in the editor now ("" when none) - what *Save as my part* keeps */
-  selected: () => string }) {
+  selected: () => string;
+  /** RP-1: the user's own things (the session's tabs and plots, a value) - between the ready reports and the parts */
+  own_?: ReactNode }) {
   const t = useT();
   const lang = useApp((s) => s.ws.report?.lang ?? s.lang);
   const appLang = useApp((s) => s.lang);
@@ -26,7 +28,10 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
   const [mine, setMine] = useState<MyReport[]>(myReports);
   const [own, setOwn] = useState<MyPart[]>(myParts);
   const streamsKey = useApp((s) => JSON.stringify(s.ws.messageStreams ?? []));
-  useEffect(() => onMyReports(() => setMine(myReports())), []);
+  useEffect(() => onMyReports(() => { setMine(myReports()); setOwn(myParts()); }), []);
+  // RP-1: what the session holds - [[verdict]], [[process]], [[investigation]] are offered only then
+  const session = useApp((s) => JSON.stringify({ verdict: !!s.ws.report?.verdict, process: s.journal.length > 0,
+    investigation: (s.ws.notes ?? []).some((n) => n.status) || (s.ws.conditions ?? []).length > 0 || s.journal.length > 0 }));
   useEffect(() => {
     let gone = false;
     api.reportParts(undefined, useApp.getState().ws.messageStreams).then((r) => { if (!gone) setScan(r); }).catch(() => { if (!gone) setScan(null); });
@@ -37,7 +42,7 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
   // TM4: the kinds the map's objects were set to choose the ready report's profile
   const kindsKey = useApp((s) => JSON.stringify(mapKinds(s.ws.tabs)));
   const readyChoice: Choice = { ...choice, top: choice.top ?? diffTop, small: choice.small ?? diffSmall, sweeps: sweepForReport()?.names() ?? [],
-    profile: mapProfile(JSON.parse(kindsKey) as string[]) };
+    profile: choice.profile ?? mapProfile(JSON.parse(kindsKey) as string[]) };
   const readyKey = JSON.stringify([readyChoice, lang, notes]);
   useEffect(() => {
     if (!scan) return;
@@ -51,12 +56,6 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
       onDragStart={(e) => { e.dataTransfer.setData("application/x-sv-report", insert); e.dataTransfer.setData("text/plain", insert); }}
       onClick={run ?? (() => block(insert))}>{label}</button>
   );
-  const save = async () => {
-    const name = await prompt(t("rpSaveMine"), t("rpSaveMineAsk"), "");
-    if (!name?.trim()) return;
-    setMine(saveMyReport(name.trim(), text));
-    useApp.getState().toast({ kind: "info", text: t("rpSavedMine", { name: name.trim() }) });
-  };
   const savePart = async () => {
     const sel = selected().trim();
     if (!sel) { useApp.getState().toast({ kind: "error", text: t("rpMyPartNoSel") }); return; }
@@ -65,30 +64,13 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
     setOwn(saveMyPart(name.trim(), sel));
     useApp.getState().toast({ kind: "info", text: t("rpMyPartSaved", { name: name.trim() }) });
   };
-  // REV B1: my templates and parts to a file (to send a colleague) and back
-  const exportLib = async () => {
-    if (!mine.length && !own.length) { useApp.getState().toast({ kind: "error", text: t("rpLibEmpty") }); return; }
-    const path = await pickPath({ mode: "save", title: t("rpLibExport"), exts: [".json"], defaultName: "report_library.json" });
-    if (!path) return;
-    try {
-      const r = await api.exportReportLibrary(path, mine, own);
-      useApp.getState().toast({ kind: "info", text: t("rpLibExported", { n: r.reports, m: r.parts, path: r.path }) });
-    } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
-  };
-  const importLib = async () => {
-    const path = await pickPath({ mode: "open", title: t("rpLibImport"), exts: [".json"] });
-    if (!path) return;
-    try {
-      const r = await api.importReportLibrary(path);
-      const n = mergeLibrary(r.reports, r.parts);
-      setMine(myReports()); setOwn(myParts());
-      useApp.getState().toast({ kind: "info", text: t("rpLibImported", { n: n.reports, m: n.parts }) });
-    } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
-  };
   // TR18: the differences' top N and tolerance - Settings' defaults, changed here for this report
   const conditions = (allConditions ?? []).filter((c) => !c.combine);
   const top = choice.top ?? diffTop, small = choice.small ?? diffSmall;
-  const cats = partCategories(scan, lang, { ...choice, top, small, sweep: sweepForReport()?.name() || null, conditions });
+  const cats = partCategories(scan, lang, { ...choice, profile: readyChoice.profile, top, small, sweep: sweepForReport()?.name() || null, conditions,
+    session: JSON.parse(session) as Choice["session"] });
+  const absent = cats.filter((c) => c.empty);
+  const kindName = (k: string) => (k === "generic" ? t("rpProfileGeneric") : t(`obj_${k}` as TKey));
   return (
     <div className="rd-parts">
       <h3 className="eyebrow">{t("rpReady")}</h3>
@@ -103,7 +85,6 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
             <button className="iconbtn rd-mine-del" title={t("rpMineDelete")} aria-label={t("rpMineDelete")} onClick={() => setMine(deleteMyReport(m.name))}>×</button>
           </span>
         ))}
-        <button className="btn outline rd-save-mine" onClick={save}>{t("rpSaveMine")}</button>
         {(scan.chain ?? []).length >= 2 && (
           <fieldset className="rd-flights" title={t("rpFlightsPickHint")}>
             <legend className="hint">{t("rpFlightsPick").replace(/\*/g, "")}</legend>
@@ -120,15 +101,20 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
             })}
           </fieldset>
         )}
-        <span className="rd-lib-file">
-          <button className="btn ghost sm rd-lib-export" title={t("rpLibExportHint")} onClick={exportLib}>{t("rpLibExport")}</button>
-          <button className="btn ghost sm rd-lib-import" title={t("rpLibImportHint")} onClick={importLib}>{t("rpLibImport")}</button>
-        </span>
       </div>
+      {own_}
       <h3 className="eyebrow">{t("rpParts")}</h3>
-      {cats.map((c) => (
-        <details key={c.id} className={`rd-cat rd-cat-${c.id}`} open={!c.empty}>
+      {/* RP-1: a category with nothing found is not a closed fold saying "0 pairs found" - one line names them all */}
+      {cats.filter((c) => !c.empty).map((c) => (
+        <details key={c.id} className={`rd-cat rd-cat-${c.id}`} open>
           <summary><b>{c.title}</b>{c.found && <span className="hint"> · {c.found}</span>}</summary>
+          {c.id === "summary" && (
+            <label className="afield rd-choice rd-judge" title={t("rpJudgeHint")}><span>{t("rpJudgeAs")}</span>
+              <select value={readyChoice.profile ?? ""} onChange={(e) => setChoice({ ...choice, profile: e.target.value })}>
+                <option value="">{scan.profile ? t("rpJudgeGuess", { k: kindName(scan.profile) }) : t("rpJudgeNone")}</option>
+                {PROFILE_KINDS.map((k) => <option key={k} value={k}>{kindName(k)}{k === scan.profile ? ` - ${t("rpGuessed")}` : ""}</option>)}
+              </select></label>
+          )}
           {c.id === "navigation" && scan.objects.length >= 2 && (
             <label className="afield rd-choice"><span>{t("rpReference")}</span>
               <select value={choice.reference ?? scan.reference ?? ""} onChange={(e) => setChoice({ ...choice, reference: e.target.value })}>
@@ -151,7 +137,7 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
                   onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0 && v <= 100) setChoice({ ...choice, small: v }); }} /></label>
             </div>
           )}
-          {c.empty ? <p className="hint">{c.empty}</p> : <div className="rd-lib-tab">{c.parts.map((p) => item(p.label, p.insert, p.title))}</div>}
+          <div className="rd-lib-tab">{c.parts.map((p) => item(p.label, p.insert, p.title))}</div>
         </details>
       ))}
       <details className="rd-cat rd-cat-mine" open>
@@ -167,6 +153,10 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
           <button className="btn outline rd-save-part" onMouseDown={(e) => e.preventDefault()} onClick={savePart}>{t("rpMyPartSave")}</button>
         </div>
       </details>
+      {absent.length > 0 && (
+        <p className="hint rd-absent" title={[t("rpNotHereHint"), ...absent.map((c) => `${c.title}: ${c.empty}`)].join("\n")}>
+          {t("rpNotHere", { list: absent.map((c) => c.title).join(", ") })}</p>
+      )}
     </div>
   );
 }

@@ -271,7 +271,8 @@ export interface ChainResult {
 export interface ReportScan {
   files: { id: string; name: string; span?: [number, number] }[];
   pairs: { setpoint: string; measured: string; file: string }[];
-  objects: { name: string; cls: string; pos: string }[];
+  /** `file`: the recording the object is in ([[navigation]] compares the objects of one recording) */
+  objects: { name: string; cls: string; pos: string; file?: string }[];
   reference: string | null;
   /** the baseline file guessed (its name says ref / baseline / golden..., else the first) */
   base: string | null;
@@ -283,6 +284,8 @@ export interface ReportScan {
   checks?: number;
   /** TM4: the vehicle kind the names suggest (svcore/profiles.py guess) - a suggestion, never a choice */
   profile?: string | null;
+  /** TM6: the two open files have a tolerances file beside them ([[fidelity]] judges the pair) */
+  tolerances?: boolean;
   /** N16: the files with two stages of the guidance-navigation-control chain or more ([[chain]], the ready End to end) */
   chain?: string[];
   /** IN1: one of them has a site file beside it (the mission is judged: [[chain mission]]) */

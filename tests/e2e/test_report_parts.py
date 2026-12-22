@@ -26,6 +26,12 @@ def shot(pg, name):
         pg.screenshot(path=os.path.join(SHOT, name))
 
 
+def cog(pg, item):
+    """RP-1: my templates' actions (Save as my report template, Export, Import) are in the report's ⚙ menu."""
+    pg.locator(".rd-options").click()
+    pg.locator(".menu.ctx button", has_text=item).click()
+
+
 def committed(pg, *parts, timeout=15000):
     pg.wait_for_function("ps => ps.every(p => (window.__sv.state().ws.report?.doc?.text || '').includes(p))", arg=list(parts), timeout=timeout)
 
@@ -48,12 +54,24 @@ def test_a_ready_report_made_of_parts(demo):
     assert "2 files open" in lib.locator(".rd-cat-compare summary").inner_text()
     ref = lib.locator(".rd-cat-navigation select")
     assert "guessed" in ref.locator("option:checked").inner_text()          # the truth guessed as the reference
+    # RP-1: exactly these are offered for two recordings with the chain (no *Several runs*, no *Lab sheet* without a
+    # checks file, no *Recordings and Sweeps*)
+    assert [x.split(" - ")[0] for x in lib.locator(".rd-ready .rd-lib-item").all_inner_texts()] == ["Automatic report", "Flight end to end", "Comparison of the files"]
+    # ... and what the files do not have is one line, not closed folds saying "0 byte streams"
+    assert lib.locator(".rd-cat-messages, .rd-cat-sweep").count() == 0
+    assert lib.locator(".rd-absent").inner_text().strip() == "Not in these files: Requirements (a checks file), Messages (byte streams), Sweeps."
+    # the user's own things (the tabs and plots, a value) come before the ready-made parts
+    assert pg.evaluate("""() => { const y = s => document.querySelector(s).getBoundingClientRect().top;
+        return y('.rd-lib .rd-value') < y('.rd-lib .rd-cat'); }""")
     lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
-    committed(pg, "[[bottomline]]", "[[verdicts]]", "[[tracking]]", "[[navigation]]", "[[states]]", "[[moments | quiet]]", "[[differences]]")
-    preview_has(pg, "Automatic - not reviewed", "Checked against:", "commanded / measured pairs", "Navigation errors against", "mission.phase",
+    committed(pg, "[[bottomline]]", "[[verdicts | observations]]", "[[tracking]]", "[[navigation]]", "[[trajectory | map]]", "[[moments | flags, quiet]]", "[[differences]]", "[[overview | table]]")
+    text = S(pg, "s.ws.report.doc.text")          # findings first, paperwork last
+    assert text.index("[[bottomline]]") < text.index("[[differences]]") < text.index("[[health | quiet]]") < text.index("[[overview | table]]") < text.index("[[method]]")
+    assert "## Results" not in text and "[[coverage]]" not in text      # no checks file, no chosen profile: no headings over nothing
+    preview_has(pg, "Automatic - not reviewed", "Checked against:", "commanded / measured pairs", "Navigation errors against", "Between the files:",
                 "The central region of the change: 141.0", "First to diverge", 'class="plot',
                 "At a glance:", 'id="h-commanded-vs-actual"', "The tracks on the map",
-                "Δnorth - Position error [m]")
+                "Δnorth - Position error [m]", "Where the two runs parted", timeout=120000)      # two runs of one set-up: where they parted too
     shot(pg, "re2_ready_report.png")
     # a part at the caret: one pair's tracking, after the title
     ed = pg.locator(".rd-text")
@@ -63,8 +81,9 @@ def test_a_ready_report_made_of_parts(demo):
     committed(pg, "[[tracking ctrl.roll | top 1]]")
     # the baseline changed: the part is written with it
     lib.locator(".rd-cat-compare select").select_option("mission_gust.csv")
-    lib.locator(".rd-cat-compare .rd-lib-item", has_text="tables only").click()
-    committed(pg, "[[differences | base mission_gust.csv, table]]")
+    assert lib.locator(".rd-cat-compare .rd-lib-item", has_text="tables only").count() == 0     # RP-1: an option, typed (the ? help)
+    lib.locator(".rd-cat-compare .rd-lib-item", has_text="Main differences").click()
+    committed(pg, "[[differences | base mission_gust.csv]]")
     # TR18: the top N and the change tolerance - Settings' defaults in the fields, changed here for this report
     pg.evaluate("() => window.__sv.setState({ diffTop: 9 })")
     pg.wait_for_function("() => document.querySelector('.rd-diff-top input')?.value === '9'")
@@ -93,7 +112,8 @@ def test_paste_a_word_table_and_a_picture_and_keep_a_report_template(demo):
     preview_has(pg, "data:image/png;base64,", "<table")
     shot(pg, "re2_paste.png")
     # the user's own report template, offered again
-    pg.locator(".rd-save-mine").click()
+    assert pg.locator(".rd-save-mine, .rd-lib-export, .rd-lib-import").count() == 0      # RP-1: not among the ready reports
+    cog(pg, "Save as my report template")
     pg.locator(".dialog input").fill("Bench report")
     pg.locator(".dialog .btn.primary").click()
     pg.wait_for_selector(".rd-mine .rd-lib-item:has-text('Bench report')")
@@ -111,7 +131,7 @@ def test_paste_a_word_table_and_a_picture_and_keep_a_report_template(demo):
     assert S(pg, "s.ws.report.assets") and len(S(pg, "Object.keys(s.ws.report.assets)")) == 1
     # REV B1: my templates and parts to a file, deleted here, back from the file
     from test_features import goto_folder, save_as
-    pg.locator(".rd-lib-export").click()
+    cog(pg, "Export my templates")
     save_as(pg, "my_library")
     lib = os.path.join(pg.env["out"], "my_library.json")
     pg.wait_for_function("() => [...document.querySelectorAll('.toast')].some(t => t.innerText.includes('my_library.json'))", timeout=10000)
@@ -119,7 +139,7 @@ def test_paste_a_word_table_and_a_picture_and_keep_a_report_template(demo):
     pg.locator(".rd-mine:has-text('Bench report') .rd-mine-del").click()
     pg.locator(".rd-cat-mine .rd-mine:has-text('Results line') .rd-mine-del").click()
     pg.wait_for_function("() => !document.querySelector('.rd-mine .rd-lib-item')")
-    pg.locator(".rd-lib-import").click()
+    cog(pg, "Import templates")
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .dialog-body .fs-row", has_text="my_library.json").first.click()
     pg.click(".dialog-foot .btn.primary")
@@ -222,13 +242,16 @@ def test_the_automatic_report_of_a_general_recording(pg):
     pg.locator(".areas button[data-area=report]").click()
     lib = pg.locator(".rd-parts")
     lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
-    committed(pg, "[[bottomline]]", "[[requirements | failures, plots]]", "[[overview]]", "[[health | quiet]]", "[[states]]", "[[moments | quiet]]")
-    text = S(pg, "s.ws.report.doc.text")      # spec ★ B: the verdict, the results, method, the observations, the statistics last
-    assert text.index("[[bottomline]]") < text.index("[[requirements | failures, plots]]") < text.index("[[health | quiet]]") < text.index("[[overview]]") and "[[chain" not in text
+    committed(pg, "[[bottomline]]", "[[requirements | failures, plots]]", "[[overview | table]]", "[[health | quiet]]", "[[states]]", "[[moments | flags, quiet]]")
+    text = S(pg, "s.ws.report.doc.text")      # RP-1: the verdict, the results, the observations, the states, the statistics, then the method
+    assert text.index("[[bottomline]]") < text.index("[[requirements | failures, plots]]") < text.index("[[health | quiet]]") < text.index("[[states]]") < text.index("[[overview | table]]") < text.index("[[method]]") and "[[chain" not in text
+    assert text.rstrip().endswith("[[method]]")
     preview_has(pg, "Failed:", "Pressure below 16 bar", "Evidence: ",
                 "Each signal's mean in each state of Phase", "STEADY", "Pressure [bar] spike")
     h = S(pg, "s.reportPreviewHtml")
-    assert h.count('class="plot') >= 7                               # RPM, flow, pressure, current, temperature, vibration + the phase
+    # RP-1: the evidence, where each requirement failed, the phase - not a plot per signal (the statistics are a table;
+    # [[overview]] written by hand still plots them)
+    assert 3 <= h.count('class="plot') <= 6 and "| RPM" not in h and "Appendix" in h
     shot(pg, "auto_general.png")
     if SHOT:
         with open(os.path.join(SHOT, "auto_general.html"), "w", encoding="utf-8") as fh:
@@ -261,10 +284,16 @@ def test_several_runs_what_sets_the_different_ones_apart(pg):
     open_files(pg, *names)
     pg.locator(".areas button[data-area=report]").click()
     lib = pg.locator(".rd-parts")
-    lib.locator(".rd-ready .rd-lib-item", has_text="Several runs").click()
-    committed(pg, "[[bottomline]]", "[[campaign]]", "[[runs]]", "[[runs why]]", "[[differences]]", "[[campaign cpk]]")
+    # RP-1: three files or more - the automatic report IS the several-runs report (one entry, nothing per file)
+    assert lib.locator(".rd-ready .rd-lib-item", has_text="Several runs").count() == 0
+    lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
+    committed(pg, "[[bottomline]]", "[[campaign]]", "[[runs]]", "[[runs why]]", "[[differences]]", "[[health | quiet, table]]")
+    text = S(pg, "s.ws.report.doc.text")
+    assert text.startswith("# Runs review - 10 runs") and "[[campaign cpk]]" not in text and "[[overview" not in text and "[[states]]" not in text
     preview_has(pg, "Across the runs", "10 runs, 6 checks", "The runs side by side", "10 runs, ", "stands apart from the other runs", "What sets the different runs apart",
-                "splits the runs most clearly", "by luck")
+                "splits the runs most clearly", "by luck", "3 of 10 runs</strong> have something outside", "The tracks together", timeout=120000)
+    h = S(pg, "s.reportPreviewHtml")                 # ONE table of what is outside in the ten runs, nothing per file
+    assert h.count("Vibration very high") == 1 and "GPS kept its 3D fix" not in h and "Appendix" not in h
     pg.evaluate("() => window.__sv.state().commit(w => { w.report.doc.text = '# T\\n\\n[[summary]]\\n\\n[[runs mean VIBE[0].VibeZ > 20 | pattern {vehicle}_{date}]]\\n'; return w; })")
     preview_has(pg, "The different ones are where mean VIBE[0].VibeZ [m/s/s] &gt; 20", "3 of the 10 runs", "X8-A_2026-10-07.bin",
                 "The different runs", "VIBE[0].VibeX [m/s/s] · mean", "● different", "is different in 3 of 10 runs")
@@ -284,10 +313,62 @@ def test_a_report_in_the_other_language_says_its_parts_follow_it(demo):
     pg.locator(".rd-lang-hint", has_text="the report's language (עברית)").wait_for()
 
 
-def test_a_lab_sheet_is_a_ready_report(demo):
-    """Lecturer review 4: *Lab sheet* writes the question, an empty answer and the requirements."""
-    pg = demo
+def test_a_lab_sheet_is_a_ready_report(pg):
+    """Lecturer review 4: *Lab sheet* writes the question, an empty answer and the requirements. RP-1: offered where a
+    checks file is beside a recording (it judges against one) - not for every file (test_a_ready_report_made_of_parts)."""
+    for f in ("mission_ref.csv", "mission_gust.csv", "mission_ref.checks.json", "mission_gust.checks.json"):
+        shutil.copy(os.path.join(DEMO, f), os.path.join(pg.env["data"], f))
+    open_files(pg, "mission_ref.csv", "mission_gust.csv")
+    pg.locator(".areas button[data-area=report]").click()
     pg.locator(".rd-parts .rd-ready .rd-lib-item", has_text="Lab sheet").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').startsWith('# Lab sheet')")
     text = pg.evaluate("window.__sv.state().ws.report.doc.text")
     assert "## Your answer" in text and "[[requirements]]" in text and "[[tracking]]" in text
+
+
+def test_an_untouched_report_offers_the_automatic_report(pg):
+    """RP-1 (owner, 2026-12-22): the first thing on a report nobody wrote is a card - *Make the automatic report of
+    <file>* (one click, one Undo) or *Start empty*; a report already written never shows it."""
+    open_files(pg, "run_a.csv")
+    pg.locator(".areas button[data-area=report]").click()
+    card = pg.locator(".rd-start-auto")
+    card.wait_for()
+    assert "Make the automatic report of run_a.csv" in card.locator(".rd-start-auto-go").inner_text()
+    card.locator(".rd-start-auto-go").click()
+    committed(pg, "# Test report - run_a.csv", "[[bottomline]]", "[[overview | table]]", "[[method]]")
+    pg.wait_for_function("() => !document.querySelector('.rd-start-auto')")
+    text = S(pg, "s.ws.report.doc.text")
+    assert "## Results" not in text and "## Coverage" not in text and "[[profile" not in text      # nothing declared, no vehicle guessed
+    preview_has(pg, "At a glance:", "How it was checked")
+    pg.evaluate("() => window.__sv.state().undo()")                       # one Undo: the report nobody wrote, and its card
+    pg.wait_for_selector(".rd-start-auto")
+    assert not S(pg, "s.ws.report && s.ws.report.doc")
+    pg.locator(".rd-start-empty").click()                                 # a blank page: the card is gone, nothing is offered again
+    pg.wait_for_function("() => !document.querySelector('.rd-start-auto') && document.querySelector('.rd-text').value === ''")
+    pg.wait_for_function("window.__sv.state().ws.report.doc.text === ''")
+    # the export: one control - the page as its main half, the other formats (Markdown among them) under its second half
+    assert pg.evaluate("() => { const g = document.querySelector('.rd-saveas'); return !!g.querySelector('.replay-make') && !!g.querySelector('.rd-export'); }")
+    pg.locator(".rd-export").click()
+    items = pg.locator(".menu.ctx > button, .menu.ctx button").all_inner_texts()
+    assert any("Markdown" in x for x in items) and not any(x.strip() == "HTML" for x in items) and not any("PDF (LaTeX)" in x for x in items)
+    pg.keyboard.press("Escape")
+    # the report's language is beside the export; Markdown / LaTeX is "Source" in the ⚙
+    assert pg.locator(".rd-head select.rd-lang").input_value() == "en"
+    pg.locator(".rd-head select.rd-lang").select_option("he")
+    pg.wait_for_function("window.__sv.state().ws.report.lang === 'he'")
+    pg.locator(".rd-options").click()
+    words = pg.locator(".menu.ctx button").all_inner_texts()
+    assert any(w.startswith("Source") for w in words) and not any("Written in" in w or "Report language" in w for w in words)
+    pg.keyboard.press("Escape")
+
+
+def test_the_report_screen_in_hebrew(pg):
+    """RP-1: the first-use card, the library and the header in Hebrew (RTL) - nothing left in English but names."""
+    open_files(pg, "run_a.csv")
+    pg.evaluate("() => window.__sv.setState({ lang: 'he' })")
+    pg.locator(".areas button[data-area=report]").click()
+    pg.locator(".rd-start-auto-go", has_text="הפק את הדוח האוטומטי של run_a.csv").wait_for()
+    assert pg.evaluate("() => getComputedStyle(document.querySelector('.rd')).direction") == "rtl"
+    pg.wait_for_selector(".rd-parts .rd-cat-summary")
+    assert "אין בקבצים האלה" in pg.locator(".rd-absent").inner_text()
+    shot(pg, "rp1_report_he.png")
