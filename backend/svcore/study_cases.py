@@ -79,6 +79,12 @@ CASES: Dict[str, Dict[str, Any]] = {
     # column (Monte Carlo) would go by -seed, so pairs_exclude already leaves it out of {{param_pairs}}
     "own_format": {"base": "own_format.svstudy.json", "program": "own_program.py", "set": {
         "launcher.local_workers": 3}},
+    # SM-E10: a program in a bin folder, some of its values fields of an XML (../model/config.xml:distance); by_number:
+    # the same, started as `program -sweep 7` with its arguments in bin/permutations/permutations.json
+    "bin_xml": {"base": "bin_xml.svstudy.json", "program": "bin/program.py", "files": ["bin/program.py", "model/config.xml"], "set": {
+        "launcher.local_workers": 3}},
+    "by_number": {"base": "bin_xml.svstudy.json", "program": "bin/program.py", "files": ["bin/program.py", "model/config.xml"], "set": {
+        "name": "Your own program by number: -sweep 7", "launcher.local_workers": 3, "launcher.by_number": {"flag": "-sweep"}}},
     # how the results come back
     "merge_program": {"base": "pid.svstudy.json", "program": "merge_example.py", "set": {
         **_SMALL, "name": "Try it: merged by a program of yours", "launcher.local_workers": 3,
@@ -114,7 +120,7 @@ CASES: Dict[str, Dict[str, Any]] = {
     "options_table": {"base": "pid.svstudy.json", "program": "controller_run.py", "kind": "table", "set": {}},
 }
 
-GROUPS = {"start": ["one_at_a_time", "parallel", "wrapper", "envelope_json", "own_format"],
+GROUPS = {"start": ["one_at_a_time", "parallel", "wrapper", "envelope_json", "own_format", "bin_xml", "by_number"],
           "results": ["merge_program", "clean_ask", "failing"],
           "next": ["next_pool", "next_near", "next_genetic", "next_optimizer", "next_manual"],
           "options": ["options", "options_table"]}
@@ -167,7 +173,8 @@ def make(case: str, src: str, folder: str) -> Dict[str, Any]:
     if os.path.isdir(folder):
         shutil.rmtree(folder)
     os.makedirs(folder, exist_ok=True)
-    for name in SCRIPTS:
+    for name in SCRIPTS + CASES[case].get("files", []):
+        os.makedirs(os.path.dirname(os.path.join(folder, name)), exist_ok=True)
         # the content only: a read-only install's mode would make the case unwritable (and undeletable on Windows)
         shutil.copyfile(os.path.join(src, name), os.path.join(folder, name))
     if kind == "table":

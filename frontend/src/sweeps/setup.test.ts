@@ -3,8 +3,9 @@ import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
 import { mcQuestion, mcSamples, mcWarnings, mcWriteBack, round1Parts } from "./setup";
 import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
-import { perRound, atEdge, setSource, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
+import { perRound, atEdge, setByNumber, numberColumns, setSource, setSources, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
+import type { Study } from "./studyTypes";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
 function sendRuns() {
@@ -568,4 +569,23 @@ it("SM-E8 / E9: a file per variable, the program folder, a relative results fold
   expect(setRunOptions(f, { folder: "" }).launcher?.workdir).toBeUndefined();
   expect(setResults(s, { relative: true }).launcher?.results?.relative).toBe(true);
   expect(setResults(setResults(s, { relative: true }), { relative: false }).launcher?.results?.relative).toBeUndefined();
+});
+
+describe("SM-E10 - E12: one file for all, a run by its number, the number's column", () => {
+  const s = { name: "x", tables: [], launcher: { submit: ["p.exe", "-per", "{{run_index}}"], submit_mode: "run" } } as unknown as Study;
+  it("gives one file to every column", () => {
+    expect(setSources(s, ["a", "b"], "../model/config.xml").launcher?.sources).toEqual({ a: "../model/config.xml", b: "../model/config.xml" });
+  });
+  it("writes only what is not the default, and takes the key away", () => {
+    const on = setByNumber(s, { on: true });
+    expect(on.launcher?.by_number).toEqual({ flag: "-sweep" });
+    const more = setByNumber(setByNumber(on, { flag: "--run", format: "rows" }), { file: "p.json" });
+    expect(more.launcher?.by_number).toEqual({ flag: "--run", file: "p.json", format: "rows" });
+    expect(setByNumber(setByNumber(more, { file: "" }), { format: "map" }).launcher?.by_number).toEqual({ flag: "--run" });
+    expect(setByNumber(more, { on: false }).launcher).not.toHaveProperty("by_number");
+    expect(numberColumns(more)).toEqual(["run_index", "per", "run"]);
+  });
+  it("reads --per={{run_index}} too", () => {
+    expect(numberColumns({ ...s, launcher: { submit: ["p.exe", "--per={{run_index}}", "7", "{{run_index}}"] } })).toEqual(["run_index", "per"]);
+  });
 });

@@ -41,6 +41,8 @@ export interface LauncherBlock extends Extra {
   workdir?: { per_run?: boolean; keep?: boolean; in_program?: boolean; folder?: string };
   /** SM-E8: column -> the file its value is a field of: {{param_pairs}} sends `<file>:<column>` */
   sources?: Record<string, string>;
+  /** SM-E11: a run is started as `<program> <flag> <number>`, its command written in this JSON file */
+  by_number?: { flag?: string; file?: string; format?: "map" | "rows" };
   /** EV4: who makes the round's table - the app, the wrapper's file, or my program ({{results_dir}} {{out}} {{round_dir}}) */
   merge?: { by?: MergeBy; file?: string; command?: string[] };
   /** the command each way to run had last (this PC, the wrapper, a farm): switching back restores it */
@@ -261,7 +263,9 @@ export interface CommandPreview {
   sources: { name: string; file: string; path: string; exists: boolean; count: number | null; value: string | null }[];
   runs: { run_id: string; run_index: number | null; command: string[]; command_text: string; values: Record<string, number | string | boolean | null>; cwd: string; results_dir: string;
     /** what each {{...}} is in this run: used in the command, or offered; column: an input column of the study */
-    parts: { name: string; value: string; used: boolean; column: boolean }[] }[];
+    parts: { name: string; value: string; used: boolean; column: boolean }[];
+    /** SM-E11: a run started by its number - the JSON file, its key and the arguments under it */
+    numbers?: { file: string; key: string; value: string } | null }[];
 }
 /** SM-E4: what one tried run did (launcher.try_run) */
 export interface TryRun {

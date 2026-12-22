@@ -96,6 +96,7 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     _flow(pg, "next")
     pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
     pg.locator(".sw-run .su-where [data-where='pc']").click()
+    pg.locator(".su-more").evaluate("d => { d.open = true }")
     pg.wait_for_selector(".su-workers")
     assert pg.evaluate(f"'local_workers' in {STUDY}.launcher") is False
     assert "this PC's cores less one" in pg.locator(".su-workers").get_attribute("placeholder")

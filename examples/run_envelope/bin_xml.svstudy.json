@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "name": "Your own program in a bin folder: some values are fields of an XML",
+  "tables": [
+    {
+      "id": "T1",
+      "name": "Miss distance in wind",
+      "paths": [
+        "next/round_*/collected_T1.csv"
+      ],
+      "roles": {
+        "wind": "scenario",
+        "miss_m": "output",
+        "flight_s": "output"
+      },
+      "constraints": [],
+      "objective": {
+        "expr": "miss_m",
+        "sense": "min"
+      },
+      "aggregate": "worst"
+    }
+  ],
+  "shared": [
+    {
+      "name": "azimuth"
+    },
+    {
+      "name": "distance"
+    }
+  ],
+  "search": {
+    "params": {
+      "azimuth": {
+        "text": "0:10:180"
+      },
+      "distance": {
+        "text": "500:250:3000"
+      }
+    },
+    "constraints": []
+  },
+  "start": {
+    "grid": 3,
+    "scenarios": {
+      "T1": {
+        "wind": [
+          0,
+          5
+        ]
+      }
+    },
+    "pick": {
+      "how": "spread",
+      "n": 4
+    }
+  },
+  "next": {
+    "batch": 4,
+    "folder": "next/round_{{round}}",
+    "strategy": "pool",
+    "pick": {
+      "how": "spread",
+      "n": 4
+    },
+    "stop": {
+      "max_rounds": 2
+    }
+  },
+  "launcher": {
+    "submit": [
+      "{{study_cli}}",
+      "wrap",
+      "{{study_dir}}/bin/program.py",
+      "-o",
+      "{{results_dir}}",
+      "-per",
+      "{{run_index}}",
+      "-perdata",
+      "{{param_count}}",
+      "{{param_pairs}}"
+    ],
+    "submit_mode": "run",
+    "results": {
+      "dir": "stat/round_{{round}}",
+      "pattern": "stat_*.csv",
+      "clean": "always",
+      "relative": true
+    },
+    "status": {
+      "run_timeout_s": 60
+    },
+    "workdir": {
+      "folder": "{{study_dir}}/bin"
+    },
+    "sources": {
+      "distance": "../model/config.xml"
+    }
+  }
+}

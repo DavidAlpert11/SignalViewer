@@ -135,6 +135,7 @@ def test_how_each_run_is_started(pg):
     pg.locator(".sw-run .su-where [data-where='pc']").click()
     from test_sweeps_workspace import _field
     L = "window.__svStudy.state().study.launcher"
+    pg.locator(".su-more").evaluate("d => { d.open = true }")
     pg.locator(".su-parallel [data-par=one]").click()
     pg.wait_for_function(f"{L}.local_workers === 1")
     assert pg.locator(".su-workers").count() == 0                                  # one at a time: no count

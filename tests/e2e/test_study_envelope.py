@@ -95,6 +95,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     _flow(pg, "next")
     pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
     pg.locator(".sw-run .su-where [data-where='pc']").click()
+    pg.locator(".su-more").evaluate("d => { d.open = true }")
     pg.locator(".su-parallel [data-par=many]").click()
     _field(pg, ".su-workers", "3")
     _field(pg, ".sw-run .rc-how .su-command", f"{sys.executable} {{{{study_dir}}}}/my_program.py {{{{params_file}}}}")

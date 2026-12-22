@@ -64,12 +64,26 @@ run (`submit_mode: "run"`, or on this PC), the command may use:
 "pairs_exclude": ["seed"]
 ```
 
-**A file for each variable.** A program that takes `cfg/scen.xml:distance 30` instead of `distance 30`: in *Run settings ▸
-A file for each variable*, give the file beside each input (`"sources": {"distance": "cfg/scen.xml"}` in the `launcher`
+**A file for each variable.** A program that takes `cfg/scen.xml:distance 30` instead of `distance 30`: in *Columns ▸
+Variables from a file*, give the file beside each input (`"sources": {"distance": "cfg/scen.xml"}` in the `launcher`
 block). `{{param_pairs}}` sends the file before the name; the variable stays `distance` in the tables and charts, also when
 a results file calls it `cfg/scen.xml:distance`. The path is sent as typed and looked for from the folder the program
 starts in. The app says whether the file is there and, for an XML, whether it has the field and its value now; it never
-changes the file.
+changes the file. *Same file for all variables* copies one file to every variable; clear the box of a variable that is
+sent by its plain name.
+
+**A run by its number.** *Run settings ▸ More options ▸ Start each run by its number* (`"by_number": {"flag": "-sweep"}`)
+starts each run as `Program.exe -sweep 7` only. The command is written as usual; before the round starts, all that
+follows the program in it goes to `permutations/permutations.json`, in the folder the program starts in:
+
+```json
+{"7": "-o ../stat/round_1 -per 7 -perdata 3 azimuth 40 ../model/config.xml:distance 1500 wind 0"}
+```
+
+(`"format": "rows"`: `[["7", "-o ..."], ...]`; `"file"`: another place, `{{round}}` allowed.) An argument with spaces is in
+quotes. The file holds the round that is running; every round's own list stays beside its results
+(`round_<k>_runs.json`). It is for a program that reads such a file: one run is easy to repeat by hand, and a long list of
+variables never meets the length limit of a Windows command line (about 32,000 characters). Not with a work folder per run.
 
 `pairs_exclude` (in the `launcher` block) leaves columns out of `{{param_pairs}}` and `{{param_count}}` - e.g. a seed
 passed by `-seed` of its own. A parameter outside its design-choice branch has no value and is left out too.
@@ -89,6 +103,10 @@ that names it and lists the names known.
 stand-in that takes exactly `-o <out_dir> [-mc N] [-seed S] -per <n> -perdata <k> name value …` and writes
 `<out_dir>/statistics_<n>.csv` (with `-mc N`, a row per sample, each with its seed); its rows are matched to their runs
 by their inputs.
+*Try it with an example ▸ A program in a bin folder, some values in an XML* (`bin_xml.svstudy.json`) runs `bin/program.py`
+with a program folder, a relative `-o` and `../model/config.xml:distance`; *A program started by its number* is the same
+with `-sweep <n>`. `tools/own_exe/program.c` is that program in C, to build as a real `.exe` or to copy the reading of the
+file from.
 
 #### Monte Carlo on the command line
 
@@ -182,6 +200,9 @@ In *Next runs ▸ Run settings* (this PC), each a key of the study file:
 | *Program folder* (e.g. the `bin` folder) - each run starts there, the command may give the program by its file name alone, and relative paths count from there | `workdir: {"folder": "C:/Tools/bin"}` |
 | *Results folder in the command*: full path / relative - how `{{results_dir}}` is written, from the folder the program starts in; the results are in the same place either way (`C:/Tools/bin/stat` as the results folder gives `-o stat/round_1`) | `results.relative: true` |
 | *Start in the program's own folder* (a program in a `bin` folder that reads files beside itself) - the command gives its full path; off: the round's folder | `workdir: {"in_program": true}` |
+
+(The parallel runs, time limit, retries, work folder and the run by its number are under *More options*; *Start in the
+program's own folder* shows only in a study that has it - *Program folder* does the same.)
 
 Under the command, *What is really sent* shows the **full command of a real run**, before anything is sent, with a table of
 what each `{{...}}` became in it and what it means. It says which inputs the command does not send, and when the program

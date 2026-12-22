@@ -7,17 +7,22 @@
 - **Sweeps, Run settings: what is really sent** - under the command, the full command of a real run, and a table of what each `{{...}}` became in it and what it means. It says which inputs the command does not send, and when the program is not there.
 - **Sweeps, Run settings: *Try this one run*** - starts one run now and shows how it ended, what the program printed, the files it wrote and the rows read from them; no round and no result changes.
 - **Sweeps, Run settings: *Start in the program's own folder*** - for a program in a `bin` folder that reads files beside itself (`launcher.workdir.in_program`).
-- **Sweeps, Run settings: *A file for each variable*** - for a program that takes `cfg/scen.xml:distance 30`: the file beside each input is sent before its name, and the variable stays `distance` everywhere. The app says when the file is not there or an XML has no such field, and shows the value in it now.
+- **Sweeps, Columns: *Variables from a file*** - for a program that takes `cfg/scen.xml:distance 30`: the file beside each input is sent before its name, and the variable stays `distance` everywhere. The app says when the file is not there or an XML has no such field, and shows the value in it now.
 - **Sweeps, Run settings: *Program folder*** - one place for the program's `bin` folder: every run starts there, and relative paths count from there. *Results folder in the command* is sent as a full path or a relative one.
 - **Sweeps: results are matched by the run's number.** With `-per {{run_index}}` in the command, a result row that has a `per` column and none of its inputs goes to the right run, whatever the files are called and in whatever order the runs end. The number goes on from round to round, so it never repeats in the whole table.
 - **Sweeps: the round's list of runs is saved beside its results** - `stat/round_1/round_1_runs.json`: every run's number, values and full command.
+- **Sweeps, Columns: *Same file for all variables*** - one press gives a variable's file to all of them.
+- **Sweeps, Run settings: *Start each run by its number*** - for a program started as `Program.exe -sweep 7`: before each round the app writes every run's command to `permutations/permutations.json` in the program's folder, and the program reads its own from there.
+- **Two examples: *A program in a bin folder, some values in an XML* and *A program started by its number*** (Sweeps ▸ *Try it with an example*); the same program in C, to build as a real `.exe`: `tools/own_exe/program.c`.
 
 ### Changed
 
 - **Sweeps, Run settings ▸ Where the runs write:** a plain folder name gets a sub-folder per round - `stat` becomes `stat/round_{{round}}` - made by the app; the program only writes there. One folder for every round: `{{study_dir}}/stat`. Studies already saved are unchanged.
+- **Sweeps, Run settings are shorter:** the command, the program folder, what is really sent and where the results go come first; parallel runs, the time limit, retries and the rest are under *More options*, whose title says what is set.
 
 ### Fixed
 
+- **Sweeps, *near the best* had nothing to propose for a program that writes its run's number** (`-per {{run_index}}` and a result column `per`): the number was read as a scenario, so every set seemed to miss runs. It is an identifier now, also in Columns.
 - **Sweeps: a results folder that cannot be made is said before the runs start** (it was passed over and every run failed). A missing one is made, as before; the question before a round now names it.
 
 ## 1.61.0 – 2026-12-21

@@ -331,3 +331,12 @@
 .sw-case-src .hint { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
 /* SX9: Try it ▸ beside a choice - the choice's guided example */
 .sw-try { font-size: var(--fs-s); margin-inline-start: var(--sp-1); white-space: nowrap; }
+.su-row .su-program-folder, .su-row .su-num-file { flex: 1; min-width: 0; text-align: start; }
+.su-row .su-num-flag { width: 8em; text-align: start; }
+.su-more > summary, .su-parts-box > summary, .su-results-more > summary { cursor: pointer; }
+.su-more .su-run-options { padding-top: var(--sp-1_5); }
+.su-cmd-number { display: flex; flex-direction: column; gap: var(--sp-1); }
+.su-cmd-number .card-meta { overflow-wrap: anywhere; }
+.su-results-more[open] { display: flex; flex-direction: column; gap: var(--sp-1_5); }
+.pl-cols .sw-col-name .su-in { min-width: 90px; }
+.pl-cols:has(.pl-file) .pl-envelope { min-width: 150px; }

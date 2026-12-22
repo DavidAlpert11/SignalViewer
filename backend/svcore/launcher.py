@@ -419,13 +419,8 @@ def program_folder(args: Sequence[str]) -> str:
     """SM-E1: the folder of the program a run's command starts (`workdir.in_program`) - for a program that reads files
     beside itself by a relative name. The program: the command's first word, or the script given to python / to
     {{study_cli}} wrap."""
-    a = list(args)
-    cli = study_cli()
-    if a[:len(cli)] == cli:
-        a = a[len(cli) + 1:]                         # `wrap <script> ...`
-    elif a and re.match(r"(python|py)[\d.]*(\.exe)?$", re.split(r"[\\/]", a[0])[-1], re.I):
-        a = [x for x in a[1:] if not x.startswith("-")]
-    prog = a[0] if a else ""
+    n = _program_words(args)
+    prog = args[n - 1] if n <= len(args) else ""
     if not os.path.isabs(prog) or not os.path.isfile(prog):
         raise LauncherError(f"Run settings say the program starts in its own folder, but there is no file {prog or '(none)'}. "
                             "Give the command the program's full path, e.g. \"C:/Tools/bin/Program.exe\" "
@@ -861,6 +856,9 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
         raise LauncherError("Save the study first: the run needs its folder.")
     if not workers(s) and L.run_as != "wrapper":
         raise LauncherError("Trying one run works when the runs go on this PC; a farm's launcher gets the whole round.")
+    num = by_number(s)
+    if num and any(running(s, x.round) for x in s.history):
+        raise LauncherError("A round is running, and its runs read their commands from the same file: try a run when it ends.")
     r = studies.Round(round=r.round, date=r.date, folder=TRY_FOLDER, proposals=[p], extra={})
     s.history = [r]
     p.state = "pending"
@@ -876,10 +874,18 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
         raise LauncherError(" ".join(cmd["problems"]))
     run = cmd["runs"][0]
     limit = run_settings(s)["timeout"] or TRY_TIMEOUT_S
+    nums, was = run["numbers"], None
+    if num and nums:                                 # the try's entry only while it runs: a round's own file is put back
+        if os.path.isfile(nums["file"]):
+            with open(nums["file"], "rb") as f:
+                was = f.read()
+        write_numbers({nums["file"]: {nums["key"]: nums["value"]}}, num["format"])
     t0 = time.time()
     code = _run_process(run["command"], run["cwd"], os.path.join(rdir, "submit.log"), os.path.abspath(rdir), "try", limit,
                         env=_cli_env() if _is_cli(run["command"]) else None, tree=True)
     took = time.time() - t0
+    if nums and was is not None:
+        atomic_write(nums["file"], was.decode("utf-8", errors="replace"))
     files = _pattern_files(out_dir, pattern)
     df = _plain_names(s, read_small_csvs(files)) if files else pd.DataFrame()
     t = next(x for x in s.tables if x.id == p.table)
@@ -898,6 +904,60 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
 
 def _params_name(s: studies.Study, fmt: str) -> str:
     return s.launcher.params_name or ("{{table}}/{{run_id}}" + {"json": ".json", "xml": ".xml"}.get(fmt, ".txt"))
+
+
+NUMBERS_FILE = "permutations/permutations.json"
+
+
+def by_number(s: studies.Study) -> Optional[Dict[str, str]]:
+    """SM-E11 (owner, 2026-12-22: "Program.exe -sweep 1, the json in the permutations folder maps 1 to its command"):
+    `launcher.by_number` - each run on this PC is started as `<program> <flag> <run number>`, the rest of its command
+    written in one JSON file the program reads. None: the values go on the command line."""
+    v = s.launcher.extra.get("by_number")
+    if not isinstance(v, dict) or not workers(s):
+        return None
+    return {"flag": str(v.get("flag") or "-sweep").strip(), "file": str(v.get("file") or NUMBERS_FILE).strip(),
+            "format": "rows" if v.get("format") == "rows" else "map"}
+
+
+def _program_words(args: Sequence[str]) -> int:
+    """How many of a command's first words name the program: `x.exe` 1, `python x.py` 2, `{{study_cli}} wrap x.py`."""
+    cli = study_cli()
+    if list(args[:len(cli)]) == cli:
+        return min(len(args), len(cli) + 2)
+    if args and re.match(r"(python|py)[\d.]*(\.exe)?$", re.split(r"[\\/]", args[0])[-1], re.I):
+        return next((i + 1 for i, a in enumerate(args) if i and not a.startswith("-")), len(args))
+    return 1
+
+
+def numbered(s: studies.Study, cfg: Dict[str, str], args: List[str], start: str, index: Any, k: int) -> Tuple[List[str], str, str]:
+    """A run's command by its number: (what is started, the JSON file, the run's entry in it - the arguments)."""
+    if run_settings(s)["per_run"]:
+        raise LauncherError("A run by its number reads its command from one file in the folder the program starts in, so it "
+                            "does not go with a work folder per run: turn one of them off in Run settings.")
+    f = ph.render(cfg["file"], {"study_dir": s.folder, "round": k}, "raw", "by_number.file")
+    n = _program_words(args)
+    return [*args[:n], cfg["flag"], str(index)], os.path.normpath(os.path.join(start, f)), command_text(args[n:])
+
+
+def write_numbers(entries: Dict[str, Dict[str, str]], fmt: str, keep: bool = False) -> None:
+    """The JSON files of numbered runs: path -> run number -> its arguments; as `{"1": "-o ..."}` or, `rows`,
+    `[["1", "-o ..."], ...]`. keep (runs sent again): the round's other entries stay."""
+    for path, new in entries.items():
+        old: Dict[str, str] = {}
+        if keep and os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    old = {str(a): str(b) for a, b in dict(json.load(f)).items()}
+            except (OSError, ValueError, TypeError):
+                pass
+        rows = {**old, **new}
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            atomic_write(path, json.dumps([list(x) for x in rows.items()] if fmt == "rows" else rows, indent=1, ensure_ascii=False))
+        except OSError as e:
+            raise LauncherError(f"The runs' file {path} cannot be written: {e.strerror or e}. Choose another place in Run "
+                                "settings > How the values reach the program.") from None
 
 
 def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Proposal]) -> Dict[str, Any]:
@@ -939,6 +999,14 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
             problems.append(f"There is no program {args[0]}: check the path in the command.")
         elif not problems and nw and run_settings(s)["folder"] and not os.path.isabs(args[0]) and not shutil.which(args[0]):
             problems.append(f"There is no program {args[0]} in the program folder {start}.")
+        num = by_number(s) if not problems else None
+        numbers = None
+        if num:
+            try:
+                args, nfile, entry = numbered(s, num, args, start, vals["run_index"], r.round)
+                numbers = {"file": nfile, "key": str(vals["run_index"]), "value": entry}
+            except LauncherError as e:
+                problems.append(str(e))
         carried = set(used) | set(ph.names(text))
         if "param_pairs" in used:
             carried |= {own for own, _c in pair_columns(s, p)}
@@ -956,7 +1024,8 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
                               + (list(p.values) + [n for n in PARTS_OFFERED if n in known] if per_run else []))
         parts = [{"name": n, "value": ph.arg_text(known[n]), "used": n in used, "column": n in p.values} for n in order]
         out.append({"run_id": p.run_id, "run_index": vals["run_index"], "command": args, "command_text": command_text(args),
-                    "values": dict(p.values), "cwd": start, "results_dir": results_dir(s, p.table, r.round), "parts": parts})
+                    "values": dict(p.values), "cwd": start, "results_dir": results_dir(s, p.table, r.round), "parts": parts,
+                    "numbers": numbers})
     return {"round": r.round, "per_run": per_run, "runs": out, "problems": list(dict.fromkeys(problems)), "unsent": unsent,
             "sources": source_checks(s, out[0]["cwd"]) if nw and placed else [],
             "warnings": placeholder_clashes(s, list(runs))}
@@ -993,6 +1062,9 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     mode = "run" if nw else L.submit_mode
     jobs: List[Tuple[List[str], studies.Proposal | None, str]] = []
     starts: List[str] = []                           # the folder each starts in
+    said: Dict[str, str] = {}                        # run -> its whole command (round_<k>_runs.json)
+    num = by_number(s)
+    numbers: Dict[str, Dict[str, str]] = {}          # SM-E11: the JSON file -> run number -> its arguments
     try:
         for t in s.tables:
             if t.id not in files:
@@ -1007,6 +1079,10 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                     vals, lists = run_placeholders(s, r, p, rdir, extra)
                     full = {**vals, "params_files": lf, "params_file": path}
                     args, start = run_command(s, full, lists, rdir) if nw else (ph.render_args(L.submit, full, lists), rdir)
+                    said[p.run_id] = command_text(args)
+                    if num:
+                        args, nfile, entry = numbered(s, num, args, start, vals["run_index"], r.round)
+                        numbers.setdefault(nfile, {})[str(vals["run_index"])] = entry
                     jobs.append((args, p, t.id))
                     starts.append(start)
     except ph.PlaceholderError as e:
@@ -1028,6 +1104,8 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
            "submitted": sum(len(v) for v in files.values()), "log": os.path.relpath(log, s.folder).replace(os.sep, "/"),
            "exit_code": None, "needs_confirm": False, "workers": nw, "workers_default": default_workers(s) is not None,
            "warnings": warnings}
+    if numbers:
+        out["numbers_file"] = next(iter(numbers)).replace(os.sep, "/")
     if emptied:
         out["emptied"] = emptied
     if dry_run or not jobs:
@@ -1035,7 +1113,9 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     for w in warnings:
         _note(rdir, w)
     if not rerun:                                    # runs sent again: the file keeps the whole round
-        keep_round_file(s, r, {p.run_id: command_text(a) for a, p, _t in jobs if p})
+        keep_round_file(s, r, said)
+    if num:
+        write_numbers(numbers, num["format"], keep=rerun)
     wrapper = L.run_as == "wrapper" and not nw
     # `ends` (B1): this round's merge runs when the round has ended (end_round) - a record without it is older
     record: Dict[str, Any] = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None,
@@ -1414,6 +1494,9 @@ def index_columns(s: studies.Study) -> List[str]:
         if m:
             out.append((m.group(1) or (prev.lstrip("-/") if prev[:1] in ("-", "/") else "")).lower())
         prev = a.strip()
+    num = by_number(s)
+    if num:
+        out.append(num["flag"].strip("-/=:").lower())
     return [c for c in dict.fromkeys(out) if c]
 
 

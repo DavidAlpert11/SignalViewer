@@ -11,15 +11,17 @@ import { Icon } from "../../icons";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notifyError } from "../../sweeps/notify";
+import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
-import { addColumns, badLinks, headerNames, linkGroups, mcOf, paramNames, parseValues, planColumns, readiness, removeColumn, seedsText, setEnvelope, setLink, setPlanRole,
+import { addColumns, badLinks, headerNames, linkGroups, mcOf, paramNames, parseValues, planColumns, readiness, removeColumn, seedsText, setEnvelope, setLink, setPlanRole, setSource,
   type PlanRole } from "../../sweeps/setup";
 import MonteCarloSection from "./MonteCarloSection";
 import { baseOf, roleList, thClass } from "../../sweeps/columnRoles";
 import { chooseMany, prompt } from "../Overlays";
 import { Stat } from "./Shape";
 import { Field } from "./Field";
+import { SourceCell } from "./CommandPreview";
 import { TreeEditor } from "./OptionsEditor";
 
 /** The opened table's roles (sweeps/columnRoles.ts), identifiers left out: the app makes the run ids. */
@@ -40,10 +42,15 @@ export default function PlanColumns() {
   const guess = useStudyPanel((x) => x.guess);
   const path = useStudyPanel((x) => x.path);
   const [adding, setAdding] = useState(false);
+  const [files, setFiles] = useState(false);              // the File column, for a program whose values are fields of a file
   // EV1: the envelope counted by the server (linked parameters, the conditions, what was proposed) - never listed here
   const { pool, error: poolError } = usePool(study, path);
+  const found = useCommands(Object.keys(study?.launcher?.sources ?? {}).length > 0).p?.sources ?? [];
   if (!study) return null;
   const cols = planColumns(study), r = readiness(study), mc = mcOf(study);
+  const src = study.launcher?.sources ?? {}, withFiles = files || Object.keys(src).length > 0;
+  const inputs = cols.filter((c) => isInput(c.role)).map((c) => c.name);
+  const width = ROLES.length + (withFiles ? 5 : 4);
   const sent = (study.history ?? []).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
   const about = (n: number) => (pool?.estimated ? t("plAbout", { n: fmtInt(n, lang) }) : fmtInt(n, lang));
   // a parameter with no values typed yet is not "continuous" (the student's review C2): say what is missing
@@ -70,6 +77,7 @@ export default function PlanColumns() {
         <div className="sw-toolrow" role="toolbar" aria-label={t("swStepColumns")}>
           <button className="btn outline pl-add" onClick={() => setAdding(true)}><Icon.Plus width={14} height={14} /> {t("plAddColumn")}</button>
           <button className="btn outline pl-paste" onClick={() => { void paste(); }}>{t("plPaste")}…</button>
+          {!withFiles && <button className="btn outline pl-files" title={t("suSourcesTip")} onClick={() => setFiles(true)}>{t("plFiles")}…</button>}
           <span className="spacer" />
           <Field value={study.name ?? ""} label={t("suName")} ph={t("suNamePh")} className="su-name pl-name" onDone={(v) => editStudy((x) => ({ ...x, name: v }))} />
         </div>
@@ -83,18 +91,18 @@ export default function PlanColumns() {
           <table className="sw-table sw-roles pl-cols">
             <thead><tr><th>{t("swColumn")}</th>
               {ROLES.map(({ r: role, key, tip }) => <th key={role} className={thClass(role)} title={t(tip)}>{t(key)}</th>)}
-              <th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th><th>{t("plCount")}</th><th /></tr></thead>
+              <th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th><th>{t("plCount")}</th>{withFiles && <th title={t("suSourcesTip")}>{t("plFile")}</th>}<th /></tr></thead>
             <tbody>
               {cols.map((c) => (
                 <tr key={c.name} data-col={c.name} data-role={c.role} className={c.role === "ignore" ? "sw-unused" : ""}>
                   <td className="sw-col-name"><Cell value={c.name} label={t("swColumn")} onDone={(v) => {
                     const n = v.trim();
                     if (!n || n === c.name) return;
-                    editStudy((x) => { const text = c.text; x = removeColumn(x, c.name); x = setPlanRole(x, n, c.role); return text ? setEnvelope(x, n, text) : x; });
+                    editStudy((x) => { const text = c.text; x = removeColumn(x, c.name); x = setPlanRole(x, n, c.role); if (src[c.name]) x = setSource(x, n, src[c.name]); return text ? setEnvelope(x, n, text) : x; });
                   }} /></td>
                   {ROLES.map(({ r: role }) => (
                     <td key={role} className="sw-radio"><input type="radio" name={`plan-${c.name}`} checked={c.role === role} aria-label={`${c.name}: ${role}`}
-                      onChange={() => editStudy((x) => setPlanRole(x, c.name, role))} /></td>
+                      onChange={() => editStudy((x) => { x = setPlanRole(x, c.name, role); return isInput(role) ? x : setSource(x, c.name, ""); })} /></td>
                   ))}
                   <td className="pl-envelope">{isInput(c.role)
                     ? <Cell value={c.text} label={t("plEnvelope")} className="pl-text"
@@ -102,6 +110,7 @@ export default function PlanColumns() {
                         onDone={(v) => editStudy((x) => setEnvelope(x, c.name, v))} />
                     : <span className="hint">{t(c.role === "output" ? "plWritten" : "plNotUsed")}</span>}</td>
                   <td className="num pl-count">{isInput(c.role) ? (countOf(c) === null ? (c.text ? t("plContinuous") : "–") : fmtInt(countOf(c)!, lang)) : ""}</td>
+                  {withFiles && <td className="pl-file">{isInput(c.role) && <SourceCell name={c.name} all={inputs} found={found} />}</td>}
                   <td><button className="iconbtn" aria-label={t("suRemove", { name: c.name })} title={t("suRemove", { name: c.name })}
                     onClick={() => editStudy((x) => removeColumn(x, c.name))}>×</button></td>
                 </tr>
@@ -111,10 +120,10 @@ export default function PlanColumns() {
                 <td className="sw-col-name"><span className="sw-ellipsis">{mc.column}</span></td>
                 {ROLES.map(({ r: role }) => <td key={role} className="sw-radio"><input type="radio" disabled checked={role === "mc_seed"} aria-label={`${mc.column}: ${role}`} /></td>)}
                 <td className="pl-envelope hint pl-mc-seeds">{t("mcSeedRow", { seeds: "" })}<bdi dir="ltr">{seedsText(mc.seeds)}</bdi></td>
-                <td className="num pl-count">{fmtInt(mc.count, lang)}</td><td /></tr>}
-              {adding && <tr><td colSpan={ROLES.length + 4}><Cell value="" label={t("swColumn")} ph={t("plNewColumn")} className="pl-new"
+                <td className="num pl-count">{fmtInt(mc.count, lang)}</td>{withFiles && <td />}<td /></tr>}
+              {adding && <tr><td colSpan={width}><Cell value="" label={t("swColumn")} ph={t("plNewColumn")} className="pl-new"
                 onDone={(v) => { setAdding(false); const n = v.trim(); if (n) editStudy((x) => setPlanRole(x, n, "param")); }} /></td></tr>}
-              {!cols.length && !adding && <tr><td colSpan={ROLES.length + 4} className="hint pl-empty">{t("plEmpty")}</td></tr>}
+              {!cols.length && !adding && <tr><td colSpan={width} className="hint pl-empty">{t("plEmpty")}</td></tr>}
             </tbody>
           </table>
         </div>

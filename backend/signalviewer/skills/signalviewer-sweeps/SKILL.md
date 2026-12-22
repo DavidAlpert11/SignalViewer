@@ -76,7 +76,9 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      launcher.pairs_exclude=["wind"]` leaves columns out (with Monte Carlo on, the seed is left out by itself: pass it
      by `-seed {{seed}}`). A program that takes `file.xml:distance 30`: `--set launcher.sources={"distance":
      "cfg/scen.xml"}`. One in a `bin` folder: `--set launcher.workdir={"folder": "C:/Tools/bin"}`, and `--set
-     launcher.results.relative=true` for a relative `-o`. `study-example own_format` is one, with Monte Carlo per run (`-mc 1 -seed {{seed}}`).
+     launcher.results.relative=true` for a relative `-o`. `study-example own_format` is one, with Monte Carlo per run (`-mc 1 -seed {{seed}}`);
+     `study-example bin_xml` one in a `bin` folder. A program started as `Program.exe -sweep 7` that reads its command from a
+     JSON file: `--set launcher.by_number={"flag": "-sweep"}` (the command is still written in full).
    - Farm: `--run-on farm` writes `launcher.submit_returns: "done"` (a farm's launcher that returns when its runs are
      done); without a farm key a command per run would run as a pool on this PC.
    - The stop: `--stop-rounds N`, `--stop-converge N [--stop-converge-pct P]`, `--stop-target X`, `--stop-runs N`,

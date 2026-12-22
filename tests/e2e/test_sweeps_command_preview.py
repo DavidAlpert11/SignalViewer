@@ -25,6 +25,7 @@ def test_run_settings_show_the_full_command_of_real_runs(pg):
     pg.wait_for_function("window.__svStudy.state().study.launcher.results.dir === 'stat2/round_{{round}}'")
     pg.wait_for_function("/stat2.round_1 -mc/.test(document.querySelector('.su-cmds .su-cmd').textContent)")
     # what each {{...}} became, and the other runs
+    pg.locator(".su-parts-box > summary").click()
     assert pg.locator(".su-parts tr[data-part=param_count] td code").first.inner_text() == "3"
     assert "how many name / value pairs" in pg.locator(".su-parts tr[data-part=param_count]").inner_text()
     pg.locator(".su-cmd-runs button").nth(1).click()
@@ -40,9 +41,13 @@ def test_run_settings_show_the_full_command_of_real_runs(pg):
     pg.wait_for_selector(".su-cmd-unsent")
     assert "wind" in pg.locator(".su-cmd-unsent").inner_text()
     assert "/no/such/bin/Program.exe" in pg.locator(".su-cmd-problem").inner_text()
-    pg.locator(".su-in-program").check()
-    pg.wait_for_function("window.__svStudy.state().study.launcher.workdir?.in_program === true")
-    pg.wait_for_function("document.querySelector('.su-cmd-problem')?.textContent.includes('full path')")
+    # by its number: the short command, and what the program will read for it
+    pg.locator(".su-more > summary").click()
+    pg.locator(".su-by-number").check()
+    pg.wait_for_function("window.__svStudy.state().study.launcher.by_number?.flag === '-sweep'")
+    _field(pg, ".sw-run .rc-how .su-command", "python own_program.py -o {{results_dir}} -seed {{seed}} -az {{azimuth}} -d {{distance}}")
+    pg.wait_for_function("document.querySelector('.su-cmds .su-cmd').textContent.endsWith(' own_program.py -sweep 2')")
+    assert "permutations.json" in pg.locator(".su-cmd-number").inner_text() and "-seed 2 -az " in pg.locator(".su-cmd-number .su-cmd").inner_text()
     set_language(pg, "he")
     pg.wait_for_function("document.querySelector('.su-cmd-unsent')?.textContent.includes('{{param_pairs}}')")
     pg.locator(".su-cmds").scroll_into_view_if_needed()

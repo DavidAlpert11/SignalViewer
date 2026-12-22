@@ -471,6 +471,7 @@
      "description": "The launcher's command line, an argument list (no shell). Per run (submit_mode run / local pool), A1-A3: {{<column>}} (a run's input value), {{run_index}}, {{param_pairs}} (an argument of its own: name value name value ...), {{param_count}}; built-ins win over a column of the same name"
     },
     "sources": {"type": "object", "additionalProperties": {"type": "string"}, "description": "SM-E8: column -> the file its value is a field of; {{param_pairs}} sends <file>:<column>. Relative: from the folder the program starts in"},
+    "by_number": {"type": "object", "description": "SM-E11: each run on this PC is started as `<program> <flag> <run number>`; the rest of its command is written, before the round starts, in one JSON file the program reads. Not with workdir.per_run", "properties": {"flag": {"type": "string", "description": "default -sweep"}, "file": {"type": "string", "description": "Relative: from the folder the program starts in; {{round}} and {{study_dir}} allowed. Default permutations/permutations.json"}, "format": {"enum": ["map", "rows"], "description": "map (default): {\"1\": \"-o ...\"}; rows: [[\"1\", \"-o ...\"]]"}}},
     "pairs_exclude": {"type": "array", "items": {"type": "string"}, "description": "A3: columns left out of {{param_pairs}} and {{param_count}}; with a monte_carlo block its seed column is left out without being named here"},
     "submit_mode": {
      "enum": [

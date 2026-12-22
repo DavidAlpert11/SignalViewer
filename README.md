@@ -115,7 +115,7 @@ account, no cloud, no telemetry, no internet.
   envelope's next part, near the best, bred by a genetic algorithm or chosen by your own optimizer, until a stop
   condition. **Monte Carlo**: every set run with the same random seeds and judged over its samples, with a 95 %
   interval and "better than the runner-up" or "more samples needed". Design choices (PID or LQR, then filter A or B)
-  are compared each at its own best tuning. Try *Sweeps → Run from the app → Try it with an example*: fifteen guided
+  are compared each at its own best tuning. Try *Sweeps → Run from the app → Try it with an example*: seventeen guided
   cases, one per choice, each running to its end with a checklist - then put your own program in.
 - **Bytes to signals** – a link recorded byte by byte, or heard live on a serial port, UDP or TCP: the messages found
   by themselves and decoded into a recording; a channel's anomalies counted, each said to be the link's or the

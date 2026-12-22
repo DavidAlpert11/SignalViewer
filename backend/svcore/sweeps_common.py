@@ -148,7 +148,9 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         raise StudyError("A study needs at least one table (one per system). Add a table.")
     out: List[TableData] = []
     from svcore import montecarlo
+    from svcore.launcher import index_columns
     mc = montecarlo.settings(s)
+    numbers = set(index_columns(s)) - set(s.search.params)
     for t in s.tables:
         files = s.table_files(t) if frames is None or t.id not in frames else []
         df = frames[t.id] if frames is not None and t.id in frames else read_table_files(files)
@@ -174,6 +176,9 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
             next((c for c, r in said.items() if r == "mc_seed"), None)
         roles = {**guessed_roles(df, seeds=mc is not None or seed is not None),
                  **{c: "ignore" for c in ("run_id", "round") if c in df.columns},   # the loop's own id, EV0f's round
+                 # SM-E12: the run's number the program writes back (`-per` -> a column `per`): as a scenario no set had
+                 # all its runs, and *near the best* had nothing to propose
+                 **{c: "ignore" for c in df.columns if str(c).strip().lower() in numbers},
                  **said}
         if seed is not None:                    # ONE seed: the study's own; another guessed one is the sample's number
             roles = {c: ("ignore" if r == "mc_seed" and c not in said else r) for c, r in roles.items()}

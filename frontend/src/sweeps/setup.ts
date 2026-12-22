@@ -334,6 +334,36 @@ export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: 
   return { ...s, launcher: l };
 }
 
+/** SM-E12: the result columns that hold the run's number, lower case - the option the command gives {{run_index}} by
+ *  (svcore/launcher.py index_columns): identifiers, never a scenario. */
+export function numberColumns(s: Study): string[] {
+  const out = ["run_index"];
+  let prev = "";
+  for (const a of s.launcher?.submit ?? []) {
+    const m = /^(?:[-/]*([\w.-]+)[=:])?\{\{\s*run_index\s*\}\}$/.exec(a.trim());
+    if (m) out.push((m[1] ?? (/^[-/]/.test(prev) ? prev.replace(/^[-/]+/, "") : "")).toLowerCase());
+    prev = a.trim();
+  }
+  if (s.launcher?.by_number) out.push((s.launcher.by_number.flag ?? BY_NUMBER.flag).replace(/^[-/]+|[=:]+$/g, "").toLowerCase());
+  return [...new Set(out)].filter(Boolean);
+}
+
+/** SM-E11: each run started by its number only, its command in a JSON file the program reads (`launcher.by_number`);
+ *  a value left as the default is not written. Off takes the key away. */
+export const BY_NUMBER = { flag: "-sweep", file: "permutations/permutations.json" };
+export function setByNumber(s: Study, o: { on?: boolean; flag?: string; file?: string; format?: "map" | "rows" }): Study {
+  const l = { ...(s.launcher ?? {}) };
+  if (o.on === false) { delete l.by_number; return { ...s, launcher: l }; }
+  const b = { ...(l.by_number ?? { flag: BY_NUMBER.flag }) };
+  if (o.flag !== undefined) b.flag = o.flag.trim() || BY_NUMBER.flag;
+  if (o.file !== undefined) { if (o.file.trim() && o.file.trim() !== BY_NUMBER.file) b.file = o.file.trim(); else delete b.file; }
+  if (o.format === "rows") b.format = "rows"; else if (o.format) delete b.format;
+  return { ...s, launcher: { ...l, by_number: b } };
+}
+
+/** SM-E10: one file for all of these columns. */
+export const setSources = (s: Study, columns: string[], file: string): Study => columns.reduce((x, c) => setSource(x, c, file), s);
+
 /** SM-E8: the file a column's value replaces a field of (`launcher.sources`); empty takes it away. */
 export function setSource(s: Study, column: string, file: string): Study {
   const src = { ...(s.launcher?.sources ?? {}) };
@@ -696,6 +726,7 @@ export function setPlanRole(s: Study, name: string, role: PlanRole): Study {
 
 export function removeColumn(s: Study, name: string): Study {
   const was = planRole(s, name);
+  if (s.launcher?.sources?.[name]) s = setSource(s, name, "");
   if (was === "param" || was === "option") return removeParam(dropFromTree(s, name), name);
   if (was === "hold" || was === "assume") return removeScenario(setAssumed(s, name, false), name);
   return withTemplate(dropRole(s, name));

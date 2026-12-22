@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The model's settings: bin/program reads every field; a run replaces those it is sent as ../model/config.xml:<field> -->
+<config>
+  <distance>1500</distance>
+  <speed>250</speed>
+  <mass>12</mass>
+</config>

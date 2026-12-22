@@ -826,8 +826,6 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .lp-rounds tr.nr-samples td:first-child { border-inline-start: 3px solid var(--sw-mc); }
 
 /* SM-E8: a file for each variable - one line per input, what was found under it */
-.su-sources { margin: 6px 0; }
-.su-source .su-row { display: flex; align-items: center; gap: 8px; }
-.su-source .su-row bdi { min-width: 7em; font-family: var(--mono); }
-.su-source .su-source-file { flex: 1; min-width: 0; text-align: start; }
-.su-source .su-source-say { margin: 2px 0 6px; }
+.su-source { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 220px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.su-source .su-source-file { width: 100%; text-align: start; }
+.su-source-bad { margin: 0; overflow-wrap: anywhere; }

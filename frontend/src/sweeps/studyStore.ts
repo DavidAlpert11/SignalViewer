@@ -8,7 +8,7 @@ import { emptyCommon, recipeFiles, registerSetupHistory, SETUP_KEY, useSweeps, t
 import { studyApi } from "./studyApi";
 import { areaRoles, goalToStudy, studyToGoal } from "./studyRoles";
 import { upgradeQuestion } from "./model";
-import { hasGoal, mcOf, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults } from "./setup";
+import { hasGoal, mcOf, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults, numberColumns } from "./setup";
 import { notify, notifyError } from "./notify";
 import { flowAsked, goFlow } from "./goFlow";
 import { PLAN_PARTS } from "./flow";
@@ -113,6 +113,7 @@ export function applyStudyTable(index: number, tableId: string): void {
       .map((c) => [c.name, "output"]));
   const roles = areaRoles({ ...rest, ...named } as Parameters<typeof areaRoles>[0], was);
   if (t.columns.some((c) => c.name === "run_id") && !("run_id" in named)) roles.run_id = "id";     // the launcher's run id: never a role of its own
+  for (const c of t.columns) if (get().study && !(c.name in named) && numberColumns(get().study!).includes(c.name.toLowerCase())) roles[c.name] = "id";
   // MC: the study's seed column judges its samples together (the server's rank does the same)
   const mc = get().study ? mcOf(get().study!) : null;
   if (mc && t.columns.some((c) => c.name === mc.column)) roles[mc.column] = "mc_seed";

@@ -101,7 +101,7 @@ def test_a_case_opens_fresh_each_time(pg):
     assert pg.locator(".sw-case[data-case=one_at_a_time] li.done").count() == 0
 
 
-STUDY_CASES = ["wrapper", "envelope_json", "own_format", "merge_program", "clean_ask", "failing", "next_pool", "next_near",
+STUDY_CASES = ["wrapper", "envelope_json", "own_format", "bin_xml", "by_number", "merge_program", "clean_ask", "failing", "next_pool", "next_near",
                "next_genetic", "next_optimizer", "next_manual", "options"]
 
 
