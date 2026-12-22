@@ -21,7 +21,7 @@ import { putAcrossInReport } from "../../sweeps/reportPart";
 import { acrossOf, assumptionsOf, combosInLikelyOrder, inLikelyOrder, useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { startJob } from "../../files";
 import { goFlow } from "../../sweeps/goFlow";
-import { showPareto } from "./GoalsStep";
+import { showPareto } from "../../sweeps/showPareto";
 
 type T = ReturnType<typeof useT>;
 const ROBUST = "*";

@@ -62,6 +62,11 @@ def test_a_round_that_comes_back_is_shown_in_results(pg):
     pg.wait_for_function("(() => { const p = window.__svStudy.state().loopProgress; return p && !p.running && p.points.length === 2 })()",
                          timeout=120000)
     assert pg.locator(".sw-flow[data-flow=next]").count() == 1                  # set up the next round here: no jump
+    # SM-E20: the notice is clear of a step's Back / Next (on Columns, where they are at the foot of the side panel)
+    pg.locator(".sw-step-btn[data-flow=columns]").click()
+    pg.wait_for_selector(".sw-flow[data-flow=columns] .sw-step-foot")
+    toast, foot = pg.locator(".toast").last.bounding_box(), pg.locator(".sw-step-foot").bounding_box()
+    assert toast["y"] + toast["height"] <= foot["y"] or toast["x"] >= foot["x"] + foot["width"], (toast, foot)
     pg.locator(".toast button", has_text="Show in Results").click()            # the notice's way there
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)
     pg.wait_for_function("n => (window.__svSweeps.col('Kp')?.values.length ?? 0) > n", arg=n1, timeout=30000)
@@ -116,6 +121,30 @@ def test_every_case_runs_to_its_end(pg, case):
         assert p["runs"]["failed"] > 0 and p["state"] == "max_rounds"
     if case == "next_genetic":
         assert p["state"] in ("target", "max_rounds")
+    if case == "bin_xml":
+        # SM-E20: every step ticked - the checklist folded by itself to its ticks and the line about the user's own
+        # program; it opens again when asked
+        box = pg.locator(".sw-case[data-case=bin_xml]")
+        pg.wait_for_selector(".sw-case.folded[data-case=bin_xml]")
+        assert box.locator(".cs-send").count() == 0 and box.locator("li.done.mini").count() == 3
+        assert "Your own program" in box.locator("li[data-step='4']").inner_text()
+        box.locator(".sw-case-fold").click()
+        box.locator(".cs-send").wait_for()
+        # the steps keep their place: the panel toggle's slot is there on the steps that have no panel
+        x = {}
+        for step in ("data", "columns", "results", "next"):
+            pg.locator(f".sw-step-btn[data-flow={step}]").click()
+            pg.wait_for_selector(f".sw-flow[data-flow={step}]")
+            x[step] = pg.locator(".sw-step-btn[data-flow=data]").bounding_box()["x"]
+        assert len(set(x.values())) == 1, x
+        # Decide, for a goal of two outputs with weights: what the goal is and the way to its ranking - no dead end
+        pg.locator(".sw-step-btn[data-flow=results]").click()
+        pg.locator("[data-tab=across]").click()
+        note = pg.locator("[data-testid=across-several]")
+        note.wait_for()
+        assert "weighted score" in note.inner_text() and "miss_m ×3" in note.inner_text()
+        note.locator(".sw-across-to-sets").click()
+        pg.wait_for_selector(".sw-flow[data-flow=results] .sw-sets-table")
     if case == "options":                                                    # Results' tree: each branch's best
         pg.locator(".sw-step-btn[data-flow=results]").click()
         pg.wait_for_selector("[data-testid=sw-options-tree]")
