@@ -225,7 +225,7 @@ export const en = {
   nextFindings: "Next: the log has {n} findings worth a look",
   nextFindingsOne: "Next: the log has a finding worth a look",
   nextFindingsLink: "Log panel",
-  nextJudge: "Next: judge it against the golden run {name}",
+  nextJudge: "Next: judge it against the reference run {name}",
   nextJudgeLink: "Judge it",
   // W6: the status bar in the user's language
   statusReduced: "Shown reduced (min–max) – zoom in for every sample",
@@ -335,7 +335,7 @@ export const en = {
   cap_video_d: "A camera's video played in step with the cursor and the plots.",
   cap_video_w: "A plot's type ▸ Video",
   cap_compare: "Compare runs",
-  cap_compare_d: "A model against its test, a flight against a golden run: a verdict against a tolerance, the signals that differ most first, the difference drawn.",
+  cap_compare_d: "A model against its test, a flight against a reference run: a verdict against a tolerance, the signals that differ most first, the difference drawn.",
   cap_compare_w: "Compare (the rail on the side)",
   cap_align: "Align two clocks",
   cap_align_d: "Two recordings of one event with different clocks lined up - by a signal both have, or by hand.",

@@ -593,6 +593,12 @@ export default function ComparePanel() {
           <button className="linklike" onClick={() => setSort(sort === "worst" ? "best" : "worst")} title={t("sortToggle")}>
             {sort === "worst" ? t("leastSimilarFirst") : t("mostSimilarFirst")} ⇅</button>
         </div>
+        {/* US-1: the next question after "how different" - in what order - is one link here (the files' message used to
+            send a first comparison straight into the Investigate screen) */}
+        {sim && baseline !== "mean" && active.length === 2 && !segment && (
+          <p className="hint cmp-parted"><button className="linklike cmp-parted-link" title={t("cmpPartedHint")}
+            onClick={() => { void import("../compareRuns").then((m) => m.openWhereTheyParted([baseline], active.filter((x) => x !== baseline))); }}>{t("cmpPartedLink")}</button></p>
+        )}
         {(chosen.length < 2 || (segment && active.length < 2)) && <p className="hint">{t(segment ? "segNeedTwo" : "pickTwo")}</p>}
         {progress !== null && (
           <div className="sim-progress" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-label={t("similarity")}>
@@ -600,6 +606,17 @@ export default function ComparePanel() {
           </div>
         )}
         {simError && <p className="hint err">{simError}</p>}
+        {/* US-1: files that share no time at all (two runs, each from its own start) - said, with the one action that
+            puts them on one time: their starts together (the file's time shift; Undo in the notice) */}
+        {baseline !== "mean" && active.filter((rid) => rid !== baseline).map((rid) => {
+          const a = runs.find((r) => r.id === baseline), b = runs.find((r) => r.id === rid);
+          if (!a || !b || (b.start <= a.end && b.end >= a.start)) return null;
+          return (
+            <p key={rid} className="hint cmp-apart" data-run={rid}>
+              {t("cmpApart", { name: `\u2068${runName(rid)}\u2069`, base: `\u2068${runName(baseline)}\u2069` })}{" "}
+              <button className="btn outline sm cmp-apart-align" title={t("cmpShiftAlignHint")} onClick={() => void moveRun(rid, a.start - b.start)}>{t("cmpApartAlign")}</button>
+            </p>);
+        })}
         {sim && (
           <>
             {/* IV10: a file that is the baseline shifted in time - said, with the action that lines it up */}
