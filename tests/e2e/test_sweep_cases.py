@@ -19,7 +19,7 @@ def _open_case(pg, case, again=False):
     pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
     pg.locator(f".sw-case-pick[data-case={case}]").click()
     pg.wait_for_selector(f".sw-case[data-case={case}]")
-    pg.wait_for_selector(".sw-flow[data-flow=columns]" if case == "options_table" else ".sw-flow[data-flow=next]")
+    pg.wait_for_selector(".sw-flow[data-flow=columns]" if case == "options_table" else ".sw-flow[data-flow=next] .sw-run")
     _folds(pg)
 
 

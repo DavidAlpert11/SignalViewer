@@ -37,13 +37,13 @@ def _flow(pg, step):
     pg.locator(f".sw-step-btn[data-flow={step}]").click()
     pg.wait_for_selector(f".sw-flow[data-flow={step}]")
     if step == "next":
+        pg.wait_for_selector(".sw-run")
         _folds(pg)
 
 
 def _folds(pg):
     """SM-E19: Next runs' folds (Which runs, the rounds after it, Other ways to run) opened - the tests click what they
     hold. A user opens them by their titles."""
-    pg.wait_for_selector(".sw-run")
     pg.evaluate("document.querySelectorAll('.sw-run .rc-next details.rc-fold').forEach(d => { d.open = true })")
 
 
