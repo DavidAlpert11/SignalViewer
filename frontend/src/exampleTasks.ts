@@ -12,14 +12,14 @@ export const EXAMPLE_TASKS: { label: TKey; ids: ExampleId[] }[] = [
   { label: "exTaskManyRuns", ids: ["sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo", "runEnvelope"] },
 ];
 
-/** The welcome screen's six cards, one per area of the app: a flight log, a test bench, a model against its flight,
+/** The welcome screen's six cards, one per area of the app: a test bench (FD-1: the generic one first), a flight log, a model against its flight,
  *  a fault to find, a report, a decision over many runs. Every example is in Help -> Examples (EXAMPLE_TASKS). */
-export const FEATURED: ExampleId[] = ["ardupilot", "bench", "simVsFlight", "investigate", "reportDemo", "sweepAssumptions"];
+export const FEATURED: ExampleId[] = ["bench", "ardupilot", "simVsFlight", "investigate", "reportDemo", "sweepAssumptions"];
 
 /** SX11 (owner, 2026-12-13: examples in front): the welcome gallery's areas - an example can sit in more than one
  *  (a flight log whose line ends in its report). tsc keeps every example in at least the record. */
 export type ExampleArea = "flight" | "signals" | "messages" | "sweeps" | "reports";
-export const EXAMPLE_AREAS_ORDER: ExampleArea[] = ["flight", "signals", "messages", "sweeps", "reports"];
+export const EXAMPLE_AREAS_ORDER: ExampleArea[] = ["signals", "flight", "messages", "sweeps", "reports"];
 export const EXAMPLE_AREAS = {
   ardupilot: ["flight", "reports"], bench: ["signals"], servoStep: ["signals"], simVsFlight: ["flight"],
   gncEndToEnd: ["flight", "signals"], bridgeInspection: ["signals", "reports"], ballistics: ["signals", "reports"],

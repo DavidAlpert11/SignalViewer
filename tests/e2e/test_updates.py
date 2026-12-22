@@ -301,7 +301,8 @@ def test_the_notice_later_skip_and_check_now(answered):
     pg.wait_for_selector(".upg-notice", state="detached")
     pg.wait_for_function(f"fetch('/api/updates/state').then(r => r.json()).then(s => s.skipped === '{NEW}')")
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button", has_text="Check for updates").click()
+    pg.locator(".menu.ctx:not(.sub) button", has_text="Updates").click()
+    pg.locator(".menu.ctx.sub button", has_text="Check for updates").click()
     notice.wait_for(timeout=25000)
     assert "skipped" in notice.inner_text()
     # ... and not at the next start

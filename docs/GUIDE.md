@@ -13,13 +13,14 @@ compare. Everything runs on your computer; nothing is sent anywhere.
 - **Windows:** install `SignalViewer-Setup-X.Y.Z.exe` (for you only, no administrator rights), or
   extract the portable `.zip` and double-click *Signal Viewer.bat*.
 - **Linux / macOS:** extract the `-portable.7z` and run `SignalViewer/SignalViewer`.
-- The first screen offers **examples** (a flight log, a pump on a test bench, a model against its flight, a fault to
+- The first screen offers **examples** (a pump on a test bench, a flight log, a model against its flight, a fault to
   find, a report, a tuning and its working assumptions in Sweeps…); *Help → Examples* has every example, by area ([the examples](examples/index.md)).
   One click opens one ready to look at – the quickest way to learn the app.
-- Above them, two cards: **Prepare your recording** (how to name the signals you log so the app finds their pairs,
-  objects, modes and navigation errors by itself – [Name your signals](naming.md)) and **What can it do?** – every
-  ability by task: what it does, where it lives in the app and *Show me* (its example). The same from *Help → What
-  can it do?*, and Ctrl+K finds each ability by its words.
+- Beside them, **What can it do?** – every ability by task: what it does, where it lives in the app and *Show me*
+  (its example). The same from the first row of *Help*, and Ctrl+K finds each ability by its words.
+- Under them: one line into **Sweeps** (many runs as one table – *I have results*, *Run from the app*, and *Continue*
+  when a study was left there), and [**Name your signals**](naming.md) – how to name what you log so the app finds
+  pairs, objects, modes and navigation errors by itself (also in *Help*).
 
 ## 2. Open your files
 
@@ -946,7 +947,7 @@ both back. A single table opened with *I have results* is saved as its own `.svs
   into your report. Nothing is sent automatically.
 - **Help → Report a problem…** copies the same details and opens the bug report form on GitHub in
   your browser - paste them there.
-- **Help → Newer versions (Releases page)…** opens the project's Releases page in your browser and says the version
+- **Help → Updates → Newer versions (Releases page)…** opens the project's Releases page in your browser and says the version
   you have (the app itself never checks the internet).
 - **Help → Keyboard shortcuts** (?) lists every key and mouse gesture.
 - **A blank window**: an offline computer may have a Microsoft Edge WebView2 too old for the app (it
@@ -960,7 +961,7 @@ both back. A single table opened with *I have results* is saved as its own `.svs
 ## Start from an example
 
 Each example is a short finished story that gathers one area's abilities ([the list](examples/index.md)).
-The welcome screen shows six as cards with a picture of what each opens - a flight log, a pump on a test bench, a model
+The welcome screen shows six as cards with a picture of what each opens - a pump on a test bench, a flight log, a model
 against its flight, *a fault in one of three flights*, a report and its template, and working assumptions in Sweeps;
 **Help → Examples** lists all of them by area - first look; a model against its requirements and its reality; find what
 went wrong; bytes, messages and buses; reports; many runs (Sweeps). The Sweeps ones open in the Sweeps area (see

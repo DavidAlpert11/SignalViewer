@@ -34,7 +34,7 @@ export const en = {
   capTabAbilities: "What it can do", capTabHow: "How do I…?", capTabNew: "What's new",
   howSearch: "Search the tasks - remove a plot, A − B, join…", howIntro: "Short answers. *Do it* goes straight there; a step that needs something first says what.",
   howDoIt: "Do it", howNone: "No task matches. Ctrl+K finds every command by its words.",
-  newIntro: "What each version brought. *Try it* opens it.", newTryIt: "Try it", newVersion: "Version {v}", newNone: "Nothing listed for this version.",
+  newIntro: "What each version brought. A line with *Try it* opens what it is about.", newTryIt: "Try it", newVersion: "Version {v}", newNone: "Nothing listed for this version.",
   guideSearch: "Search the guide", guideNone: "Nothing in the guide matches.", keysFilter: "Filter the shortcuts", upgMsgWhatsNew: "What's new",
   // DS2: the menus' groups and rows (lineMenu.ts, PlotView, DataPanel, spanActions.ts)
   mnThisLine: "This line", mnPlace: "Place", mnChange: "Change", mnDisplay: "Display", mnChangeCreate: "Change or create",

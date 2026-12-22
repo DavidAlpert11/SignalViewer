@@ -72,9 +72,16 @@ def test_file_and_help_menus(pg):
     assert pg.locator(".dialog.help .kbd").first.inner_text().strip() == "N"
     close_dialog(pg)
 
-    # DS1: How do I…? and What's new - Help's menu, the same dialog's tabs
+    # DS1: How do I…? and What's new - the same dialog's tabs. FD-1: Help has ONE row for that dialog (it was three),
+    # and the menu is ten rows, not fourteen
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button[data-cmd='howto']", has_text="How do I…?").click()
+    pg.locator(".menu.ctx button", has_text="About Signal Viewer").wait_for()
+    rows = [x.strip() for x in pg.locator(".menu.ctx:not(.sub) button").all_inner_texts()]
+    assert len(rows) <= 10 and sum("pdate" in r for r in rows) == 1, rows
+    assert pg.locator(".menu.ctx button[data-cmd='howto'], .menu.ctx button[data-cmd='whatsnew']").count() == 0
+    pg.locator(".menu.ctx button[data-cmd='caps']", has_text="How do I…?").click()
+    pg.locator(".dialog.caps .caps-tab-abilities[aria-selected=true], .dialog.caps [role=tab][aria-selected=true]").first.wait_for()
+    pg.locator(".dialog.caps .caps-tab-how").click()
     pg.locator(".dialog.caps .caps-tab-how[aria-selected=true]").wait_for()
     assert pg.locator(".dialog.caps .how-item").count() >= 30
     pg.fill(".dialog.caps .caps-search", "remove a plot")
@@ -85,8 +92,9 @@ def test_file_and_help_menus(pg):
     pg.locator(".dialog.caps .new-version[data-version='1.58.0'] .new-item").first.wait_for()
     assert pg.locator(".dialog.caps .new-version").count() >= 2
     close_dialog(pg)
-    pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button[data-cmd='whatsnew']").click()
+    # ... and Ctrl+K keeps a command for each tab
+    pg.keyboard.press("Control+k"); pg.fill(".palette-input", "What's new")
+    pg.locator(".pal-item[data-cmd='whatsnew']").first.click()
     pg.locator(".dialog.caps .caps-tab-new[aria-selected=true]").wait_for()
     close_dialog(pg)
 
@@ -115,7 +123,10 @@ def test_file_and_help_menus(pg):
     # T66: next to Copy error details (not clicked here: it would open the PC's own browser)
     pg.wait_for_selector(".menu.ctx button:has-text('Report a problem')")     # the menu opens after a request
     # REV (owner, 2026-12-11): no update check - a link to the Releases page (not clicked: it opens the PC's browser)
-    pg.wait_for_selector(".menu.ctx button:has-text('Newer versions (Releases page)')")
+    # FD-1: what is about updates is one row, Updates ▸
+    pg.locator(".menu.ctx:not(.sub) button", has_text="Updates").click()
+    pg.wait_for_selector(".menu.ctx.sub button:has-text('Newer versions (Releases page)')")
+    assert pg.locator(".menu.ctx.sub button[data-cmd='upg-check']").count() == 1 and pg.locator(".menu.ctx.sub button[data-cmd='upg-guide']").count() == 1
     # UG: About is a dialog - the version, the kind of installation, where it is, how it looks for updates
     pg.locator(".menu.ctx button", has_text="About Signal Viewer").click()
     pg.wait_for_selector(".dialog.about:has-text('github.com/DavidAlpert11/SignalViewer')")
@@ -130,10 +141,11 @@ def test_file_and_help_menus(pg):
 
 
 def test_updates_page_in_the_app(pg):
-    """UG: Help ▸ Updates and versions - how it works… shows docs/updates.md, in Hebrew docs/updates.he.md (bundled,
+    """UG: Help ▸ Updates ▸ Updates and versions - how it works… shows docs/updates.md, in Hebrew docs/updates.he.md (bundled,
     offline); Settings ▸ Updates links to it; closing it leaves F1 on the user guide."""
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button", has_text="Updates and versions - how it works").click()
+    pg.locator(".menu.ctx:not(.sub) button", has_text="Updates").click()
+    pg.locator(".menu.ctx.sub button", has_text="Updates and versions - how it works").click()
     pg.wait_for_selector(".dialog.guide-updates h2:has-text('Managing versions and updates')")
     pg.locator(".dialog.guide-updates h3", has_text="When something goes wrong").wait_for()
     body = pg.locator(".dialog.guide .guide-body")
@@ -146,7 +158,8 @@ def test_updates_page_in_the_app(pg):
     close_dialog(pg)
     set_language(pg, "he")
     pg.locator(".topbar .menubar-btn", has_text="עזרה").click()
-    pg.locator(".menu.ctx button", has_text="עדכונים וגרסאות").click()
+    pg.locator(".menu.ctx:not(.sub) button", has_text="עדכונים").click()
+    pg.locator(".menu.ctx.sub button", has_text="עדכונים וגרסאות").click()
     pg.wait_for_selector(".dialog.guide-updates h2:has-text('ניהול גרסאות ועדכונים')")
     pg.locator(".dialog.guide-updates h3", has_text="כשמשהו לא עובד").wait_for()
     close_dialog(pg)

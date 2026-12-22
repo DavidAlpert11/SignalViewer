@@ -4,8 +4,12 @@ icon card; the pictures are files (not inlined), loaded lazily, their place rese
 EX (2026-12-09): six cards, one per area of the app; Help -> Examples holds every example in six groups; an
 example of recordings opens on its own layout (tabs, objects, the written report) and its line leads through the
 work in two to four steps, ending in the report.
-SX11 (2026-12-13): examples in front - the three ways into Sweeps and the gallery by area in the main column (six to
-start with, all, or one area's), the recent list beside it: five, the rest behind "more"."""
+SX11 (2026-12-13): examples in front - the gallery by area in the main column (six to start with, all, or one
+area's), the recent list beside it: five, the rest behind "more".
+FD-1 (2026-12-22): the generic card first (a pump on a test bench), Signals before Flight logs; the ways into Sweeps
+are one line of links under the examples, Continue only when a study was left there; Name your signals under them."""
+import json
+
 import pytest
 
 pytest.importorskip("playwright.sync_api")
@@ -15,7 +19,7 @@ from test_report_doc import preview_has  # noqa: E402
 
 # EX: the six cards (frontend/src/exampleTasks.ts FEATURED) and Help -> Examples (EXAMPLE_TASKS; the groups' order is
 # the server's EXAMPLE_SETS), by the labels in i18n/welcome.ts
-CARDS = ["ardupilot", "bench", "simVsFlight", "investigate", "reportDemo", "sweepAssumptions"]
+CARDS = ["bench", "ardupilot", "simVsFlight", "investigate", "reportDemo", "sweepAssumptions"]
 MENU = [("First look", ["a flight log, start to finish", "a pump on a test bench"]),
         ("A model against its requirements and reality", ["a simulation against its requirements",
                                                           "homework - a second-order step, simulated and measured",
@@ -85,7 +89,7 @@ def test_the_gallery_by_area(pg):
     pg.wait_for_selector(".ex-filter[data-area='featured'][aria-pressed='true']")
     assert pg.locator(".examples-line .ex-card").count() == 6
     areas = pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)")
-    assert areas == ["featured", "all", "flight", "signals", "messages", "sweeps", "reports"], areas
+    assert areas == ["featured", "all", "signals", "flight", "messages", "sweeps", "reports"], areas
     pg.click(".ex-filter[data-area='all']")
     pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 22")
     cards = pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)")
@@ -103,10 +107,18 @@ def test_the_gallery_by_area(pg):
 
 
 def test_the_three_ways_into_sweeps(pg):
-    """SX11: Run from the app starts a study from nothing in Sweeps (its Columns); Continue with nothing saved shows the
-    area's own welcome; I have results opens the picker there."""
+    """SX11: Run from the app starts a study from nothing in Sweeps (its Columns); I have results opens the picker
+    there. FD-1: one line of links under the examples (and under them Name your signals); Continue is offered only
+    when Sweeps has a study to continue."""
     pg.wait_for_selector(".sweeps-path")
-    assert pg.locator(".sweeps-path").evaluate_all("els => els.map((e) => e.dataset.path)") == ["continue", "have", "run"]
+    left = pg.evaluate("fetch('/api/sweep/autosave').then((r) => r.json()).then((d) => !!d.state && (!!d.state.studyFile || (d.state.studies || []).length > 0))")
+    want = (["continue"] if left else []) + ["have", "run"]
+    pg.wait_for_function(f"JSON.stringify([...document.querySelectorAll('.sweeps-path')].map((e) => e.dataset.path)) === '{json.dumps(want, separators=(',', ':'))}'")
+    below = pg.evaluate("""(() => { const y = (s) => document.querySelector(s).getBoundingClientRect().top;
+      return y('.welcome-sweeps') > y('.examples-line') && y('.welcome-main .know-naming') > y('.examples-line'); })()""")
+    assert below                                                       # the examples come first
+    assert pg.locator(".welcome-side .know-naming").count() == 0 and pg.locator(".welcome-side .know-caps").count() == 1
+    assert pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)")[:4] == ["featured", "all", "signals", "flight"]
     pg.click(".sweeps-path[data-path='run']")
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
     pg.wait_for_selector(".sw-study-wrap, .sw-flow")
@@ -170,14 +182,14 @@ def _examples_menu(pg, help_="Help", examples="Examples"):
 
 def test_every_area_has_its_demo(pg):
     """EX (owner, 2026-12-09: orderly examples by the app's abilities): six cards in one grid, one per area; every
-    example in Help -> Examples - twenty-two entries under six headings (disabled), the cards' own among them, in the
+    example in Help -> Examples - under six headings (disabled), the cards' own among them, in the
     order of the work: a first look, a model, a fault, bytes, reports, many runs. The sweep example opens the table
     with its question answered."""
     pg.wait_for_selector(".examples-line .ex-card")
     cards = pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)")
     assert cards == CARDS, cards
     titles = [x.strip().lower() for x in pg.locator(".examples-line .ex-card .ex-title").all_inner_texts()]   # (shown with a capital)
-    assert titles == ["a flight log, start to finish", "a pump on a test bench", "a model against its flight",
+    assert titles == ["a pump on a test bench", "a flight log, start to finish", "a model against its flight",
                       "a fault in one of three flights", "a report and its template", "a tuning and its working assumptions"], titles
     assert pg.locator(".examples-group").count() == 0                     # one level: no groups to read
     assert "Help → Examples" in pg.locator(".examples-more").inner_text()

@@ -214,6 +214,7 @@ const NOT_COMMANDS: Record<string, string> = {
   menuReportProblem: "Help's report a problem - for the developers",
   menuReleases: "the online Releases page (offline app: What's new is the in-app way)",
   upgMenu: "the same as upg-check (Help's wording)",
+  helpUpdates: "Help ▸ Updates - the head of a second list (its rows: upg-check, upg-guide, the Releases page)",
   recentNone: "a greyed note in the Recent list",
   openFiles: "File ▾ > Open files (the open command)",
   recentFiles: "a list of files (Ctrl+P: quick open)",

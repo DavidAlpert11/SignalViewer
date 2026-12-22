@@ -9,7 +9,7 @@ the file panel's **Found in this file** line (newest file first), in the file's 
 file ▸*) and in the command palette (Ctrl+K, group *Found*). *Why?* on the line names the signals each find matched.
 
 Record (or export) your signals with names like these and the app does the rest. The same table is in the app:
-**Help → Prepare your recording** - tick what your log should have and *Make this recording* builds one to try, *Save the
+**Help → Name your signals** - tick what your log should have and *Make this recording* builds one to try, *Save the
 guide…* writes this whole page (in the app's language) to hand to whoever writes the logs.
 
 | What the app does | Names it recognises | For example |
@@ -53,7 +53,7 @@ Record each layer under a group of its own, with the words below; then one click
 - `6dof.*` (or `truth.*`, `sim.*`) - in a simulation, the truth with the same fields: the navigation error is measured against it
 - `imu.*` - the IMU in the body: `acc_x` / `acc_y` / `acc_z` (m/s²) and `gyro_x` / `gyro_y` / `gyro_z` (rad/s): the navigation is checked against it
 
-Its header (Help ▸ Prepare your recording ▸ *An end-to-end recording* ▸ *Make this recording* builds one to try):
+Its header (Help ▸ Name your signals ▸ *An end-to-end recording* ▸ *Make this recording* builds one to try):
 
 ```
 time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,target.lon,target.alt,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,6dof.alpha,6dof.beta,6dof.nz,6dof.p,6dof.q,6dof.r,6dof.mass,6dof.thrust,6dof.Ixx,6dof.Iyy,6dof.Izz,6dof.cg_x,gps.lat,gps.lon,gps.alt,baro.alt,mag.heading,airspeed.ias,gdn.acc_y_cmd,gdn.acc_y,gdn.alt_cmd,gdn.alt,gdn.speed_cmd,gdn.speed,gdn.spd_weight,ctrl.roll_cmd,ctrl.roll,ctrl.pitch_cmd,ctrl.pitch,ctrl.p_cmd,ctrl.p,ctrl.q_cmd,ctrl.q,act.aileron_l_cmd,act.aileron_l,act.aileron_r_cmd,act.aileron_r,act.vtail_l_cmd,act.vtail_l,act.vtail_r_cmd,act.vtail_r,mix.roll,mix.pitch,mix.yaw,mix.thrust,act.motor

@@ -82,6 +82,42 @@ def test_align_time_from_the_palette(pg):
     assert S(pg, "s.syncFor") == rid
 
 
+def test_the_palette_switches_area_and_is_quiet_with_nothing_open(pg):
+    """FD-1: Ctrl+K "sweeps" / "recordings" goes to that area, from either one (it could not); with nothing open
+    the untyped list does not offer what acts on open files, and typed they say what they need."""
+    pg.wait_for_function("window.__sv.state().runs.length === 0")          # a start with nothing open
+    pg.keyboard.press("Control+k")
+    pg.locator(".pal-item[data-cmd='open']").wait_for()
+    shown = pg.locator(".pal-item").evaluate_all("els => els.map((e) => e.dataset.cmd)")
+    for gone in ("savesession", "exportrec", "retarget-current", "clearall", "clearwork", "live", "refreshall"):
+        assert gone not in shown, gone
+    for kept in ("open", "opensession", "area-recordings", "area-sweeps", "report", "settings"):
+        assert kept in shown, kept
+    pg.fill(".palette-input", "save session")
+    row = pg.locator(".pal-item[data-cmd='savesession']")
+    assert "pal-unmet" in row.get_attribute("class") and "open a file first" in row.inner_text()
+    pg.fill(".palette-input", "theme")
+    pg.wait_for_function("document.querySelector('.pal-item')?.dataset.cmd === 'theme'")
+    assert pg.locator(".pal-item[data-cmd^='how-']").count() == 0           # no how-to one letter off ("them", "these")
+    pg.fill(".palette-input", "sweeps")
+    pg.wait_for_function("document.querySelector('.pal-item')?.dataset.cmd === 'area-sweeps'")
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("window.__sv.state().area === 'sweeps'")
+    pg.wait_for_selector(".sw-welcome, .sw-steps, .sw-study-wrap")
+    pg.keyboard.press("Control+k"); pg.fill(".palette-input", "recordings")
+    pg.wait_for_function("document.querySelector('.pal-item')?.dataset.cmd === 'area-recordings'")
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("window.__sv.state().area === 'recordings'")
+    # in Hebrew, by the tab's own name
+    pg.evaluate("window.__sv.setState({ lang: 'he' })")
+    pg.keyboard.press("Control+k"); pg.fill(".palette-input", "מעטפות ריצה")
+    pg.wait_for_function("document.querySelector('.pal-item')?.dataset.cmd === 'area-sweeps'")
+    assert pg.locator(".pal-item").first.inner_text().strip().startswith("מעטפות ריצה")
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("window.__sv.state().area === 'sweeps'")
+    pg.evaluate("window.__sv.setState({ lang: 'en', area: 'recordings' })")
+
+
 def test_the_top_rows_middle_is_the_works_name_and_the_search(pg):
     """UR6 (two reviewers, 2026-11-29): no buttons repeated in the band - the work's name (a dot while unsaved; a click
     saves) and Ctrl+K's search, centred and wide."""

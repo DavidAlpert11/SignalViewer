@@ -57,14 +57,13 @@ export default function TopBar() {
     let ex: Awaited<ReturnType<typeof api.examples>> = [];
     try { ex = await api.examples(); } catch { /* no examples folder */ }
     const items: MenuItem[] = [
-      { label: t("capMenu"), run: () => useApp.setState({ capsOpen: true, capsTab: "abilities" }), cmd: "caps" },        // what it can do, by task (capabilities.ts)
-      // DS1: the tasks users ask about (howTo.ts) and what each version brought (whatsNew.ts) - the same dialog's tabs
-      { label: t("cmd_howto"), run: () => useApp.setState({ capsOpen: true, capsTab: "how" }), cmd: "howto" },
-      { label: t("cmd_whatsnew"), run: () => useApp.setState({ capsOpen: true, capsTab: "new" }), cmd: "whatsnew" },
+      // FD-1: one row for the dialog of three tabs - what it can do by task (capabilities.ts), the tasks users ask about
+      // (howTo.ts), what each version brought (whatsNew.ts); Ctrl+K keeps a command for each tab
+      { label: t("helpLearn"), run: () => useApp.setState({ capsOpen: true, capsTab: "abilities" }), cmd: "caps" },
       { label: t("menuGuide"), keys: "F1", run: () => useApp.setState({ guideOpen: true }), cmd: "guide" },
       { label: t("shortcuts"), keys: "?", run: () => useApp.setState({ helpOpen: true }), cmd: "help" },
       { label: t("menuTour"), run: startTour },
-      { label: `${t("capNamingTitle")}…`, run: () => useApp.setState({ namingOpen: true }), cmd: "naming" },   // DS2 (g): as in What can it do?     // AU4
+      { label: `${t("nmTitle")}…`, run: () => useApp.setState({ namingOpen: true }), cmd: "naming" },   // AU4; FD-1: the dialog's own name
       // EX: by what they show - a first look, a model against reality, a fault to find, bytes, reports, many runs
       ...(ex.length ? [{ label: t("menuExamples"), run: () => {},
         items: EXAMPLE_TASKS.flatMap((g, k) => {
@@ -75,19 +74,22 @@ export default function TopBar() {
       { label: "", run: () => {}, sep: true },
       { label: t("copyErrorDetails"), run: () => copyErrorDetails(t, useApp.getState().toast) },
       { label: t("menuReportProblem"), run: () => reportProblem(t, useApp.getState().toast) },
-      // W3 (UP): look for a newer version now (the folder / online, as Settings ▸ Updates says)
-      { label: t("upgMenu"), run: () => { void upd().then((m) => m.checkUpdates(true)); }, cmd: "upg-check" },
-      // UG: how updates work and how to look after a lab's computers - docs/updates.md, offline, in the app's language
-      { label: t("upgGuideMenu"), run: () => { void upd().then((m) => m.openUpdatesGuide()); }, cmd: "upg-guide" },
-      // REV (owner, 2026-12-11): no update check (offline, 127.0.0.1) - the Releases page in the user's browser, when asked
-      { label: t("menuReleases"), run: async () => {
-        let v = "";
-        try { v = (await api.diagnostics()).version; } catch { /* no version known */ }
-        try {
-          const r = await api.openReleases();
-          useApp.getState().toast({ kind: "info", text: t(r.opened ? "releasesOpened" : "releasesOpenHere", { url: r.url, v }), ms: r.opened ? 10000 : 20000 });
-        } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
-      } },
+      // FD-1: what is about updates under one row (About has the version and the same links)
+      { label: t("helpUpdates"), run: () => {}, items: [
+        // W3 (UP): look for a newer version now (the folder / online, as Settings ▸ Updates says)
+        { label: t("upgMenu"), run: () => { void upd().then((m) => m.checkUpdates(true)); }, cmd: "upg-check" },
+        // UG: how updates work and how to look after a lab's computers - docs/updates.md, offline, in the app's language
+        { label: t("upgGuideMenu"), run: () => { void upd().then((m) => m.openUpdatesGuide()); }, cmd: "upg-guide" },
+        // REV (owner, 2026-12-11): no update check (offline, 127.0.0.1) - the Releases page in the user's browser, when asked
+        { label: t("menuReleases"), run: async () => {
+          let v = "";
+          try { v = (await api.diagnostics()).version; } catch { /* no version known */ }
+          try {
+            const r = await api.openReleases();
+            useApp.getState().toast({ kind: "info", text: t(r.opened ? "releasesOpened" : "releasesOpenHere", { url: r.url, v }), ms: r.opened ? 10000 : 20000 });
+          } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
+        } },
+      ] },
       // UG: About is a dialog - the version, the installation, how it looks for updates (AboutDialog.tsx)
       { label: t("menuAbout"), run: () => useApp.setState({ aboutOpen: true }), cmd: "about" },
     ];

@@ -1834,7 +1834,8 @@ def img_78_how_do_i(b, app):
     """DS1: Help ▸ How do I…? - about thirty tasks step by step, each with *Do it*."""
     ctx, pg = page(b, app); open_api(pg, app, "run_012.csv")
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button[data-cmd='howto']").click()
+    pg.locator(".menu.ctx button[data-cmd='caps']").click()          # FD-1: one Help row for the dialog; its How do I…? tab
+    pg.locator(".dialog.caps .caps-tab-how").click()
     pg.locator(".dialog.caps .caps-tab-how[aria-selected=true]").wait_for()
     pg.wait_for_function("document.querySelectorAll('.dialog.caps .how-item').length >= 30")
     pg.wait_for_timeout(500)
