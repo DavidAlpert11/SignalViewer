@@ -20,6 +20,8 @@ import { say } from "../../sweeps/notify";
 import { putAcrossInReport } from "../../sweeps/reportPart";
 import { acrossOf, assumptionsOf, combosInLikelyOrder, inLikelyOrder, useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { startJob } from "../../files";
+import { goFlow } from "../../sweeps/goFlow";
+import { showPareto } from "./GoalsStep";
 
 type T = ReturnType<typeof useT>;
 const ROBUST = "*";
@@ -133,6 +135,10 @@ export default function AcrossView({ study }: { study: Study }) {
   // what the answer depends on (not the report's parts: those change only what the report shows)
   // R48-B1: no column and no working assumptions - the study as asked, one case: its own answer first
   const whole = !column && !assumed.length;
+  // SM-E20: a goal that ranks by several outputs (a weighted score, a Pareto front) - Decide compares ONE output case
+  // by case, so the page says what the goal is and where its ranking is, instead of the server's refusal alone
+  const g = study.question.goals[study.question.active];
+  const several = (g?.optimize.length ?? 0) > 1;
   const ask: AcrossSpec | null = !column ? (whole ? { column: "", whole: true } : null) : isOptions ? { column, top: spec?.top ?? 1, robust: false }
     : { column, ...(assumed.length ? { columns: assumed } : {}), anchors: anchorsSent?.length ? anchorsSent : undefined,
       top: spec?.top ?? 1, robust: spec?.robust !== false, ...(multi ? { pairing, drop: spec?.drop?.length ? spec.drop : undefined } : {}),
@@ -142,7 +148,7 @@ export default function AcrossView({ study }: { study: Study }) {
   const [progress, setProgress] = useState<{ key: string; p: number } | null>(null);
   const [stop, setStop] = useState<(() => void) | null>(null);
   useEffect(() => {
-    if (!ask || !goal) return;
+    if (!ask || !goal || (several && whole)) return;
     let live = true;
     // TR9: a background job (a big table and many combinations take a while): the page keeps working, the bar shows
     // how far it is, a change of the question stops the old one
@@ -210,7 +216,7 @@ export default function AcrossView({ study }: { study: Study }) {
   );
   return (
     <div className="sw-across-view" data-testid="across" data-multi={multi ? "1" : "0"}>
-      <p className="sw-step-intro">{t(isOptions ? "swAcOptIntro" : whole ? "swAcWholeIntro" : "swAcIntro")}</p>
+      {!(several && whole) && <p className="sw-step-intro">{t(isOptions ? "swAcOptIntro" : whole ? "swAcWholeIntro" : "swAcIntro")}</p>}
       {!whole && !assumed.length && <div className="sw-row sw-across-bar">
         {assumed.length ? <span className="sw-row sw-across-assume" title={t("swAcAssumeHint")}>{t("swAcAssumptions")}:
           {assumed.map((c) => <b key={c}>{c}</b>)}</span>
@@ -324,6 +330,7 @@ export default function AcrossView({ study }: { study: Study }) {
         </div>
       )}
       {!goal ? <p className="empty-note">{t("swAcNoGoal")}</p>
+        : several && whole ? <SeveralGoals study={study} />
         : !column && !whole ? <p className="empty-note">{t("swAcPick")}</p>
         : multi && values.length > MAX_COMBOS ? <p className="empty-note sw-across-error">{t("swAcTooMany", { n: values.length, max: MAX_COMBOS })}</p>
         : error ? <p className="empty-note sw-across-error">{error}</p>
@@ -334,9 +341,28 @@ export default function AcrossView({ study }: { study: Study }) {
         : !view ? <p className="hint sw-across-working">{t("swAcWorking")}</p>
         : view.html ? <DecisionFrame html={view.html} />
         : whole ? <p className="hint sw-across-why">{view.why}</p>
-        : <>{view.why && <p className="hint sw-across-why">{view.why}</p>}<AcrossBody t={t} r={r} lines={lines} colour={spec?.colour} /></>}
+        : <>{view.why && <p className="hint sw-across-why">{several ? t("swAcSeveralWhy") : view.why}</p>}<AcrossBody t={t} r={r} lines={lines} colour={spec?.colour} /></>}
       {whole && <div className="sw-row sw-across-bar sw-across-next"><span className="hint">{t("swAcWhatIf")}</span>{chooser}</div>}
       {column && <Words t={t} lang={lang} texts={spec?.texts?.[lang] ?? {}} onChange={(own) => set({ texts: { ...(spec?.texts ?? {}), [lang]: own } })} />}
+    </div>
+  );
+}
+
+/** SM-E20: Decide for a goal of several outputs - what the goal is, why this page has nothing for it, and the ways
+ *  to where its ranking is (the sets table, the Pareto chart) or to a goal Decide can read (one output to optimize). */
+function SeveralGoals({ study }: { study: Study }) {
+  const t = useT();
+  const g = study.question.goals[study.question.active];
+  const list = g.optimize.map((o) => `${o.direction === "max" ? "↑" : "↓"}${o.column} ×${o.weight}`).join(", ");
+  return (
+    <div className="sw-across-several" data-testid="across-several">
+      <p className="sw-step-intro"><b>{t(g.rankBy === "pareto" ? "swAcSeveralPareto" : "swAcSeveralScore")}</b> <bdi dir="ltr">{list}</bdi></p>
+      <p className="hint">{t("swAcSeveralWhy")}</p>
+      <div className="sw-row sw-across-bar">
+        <button className="btn primary sm sw-across-to-sets" onClick={() => useSweeps.getState().setView({ center: "lines", mode: "sets" })}>{t("swAcSeveralSets")} →</button>
+        <button className="btn sm sw-across-to-pareto" onClick={() => showPareto(study)}>{t("swShowPareto")} →</button>
+        <button className="linklike sw-across-to-goal" onClick={() => goFlow("columns")}>{t("swAcSeveralOne")}</button>
+      </div>
     </div>
   );
 }

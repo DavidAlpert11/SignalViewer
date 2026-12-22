@@ -288,7 +288,7 @@ function GoalsCompare({ study }: { study: Study }) {
 }
 
 /** The Results' charts with a Pareto chart (added when there is none): the objectives' trade-off. */
-function showPareto(study: Study) {
+export function showPareto(study: Study) {
   const st = useSweeps.getState();
   const desk = deskOf(study);
   const has = desk.panes.findIndex((p) => p.kind === "pareto");

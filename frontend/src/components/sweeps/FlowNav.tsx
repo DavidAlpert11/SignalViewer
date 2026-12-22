@@ -89,8 +89,10 @@ export default function FlowNav() {
   // UX5.3: the area's page head (shell/PanelFrame.tsx's anatomy): its title where a page has its own, then the steps
   return (
     <nav className="sw-steps page-head" aria-label={t("swSteps")}>
-      {panel && <button className="iconbtn sw-panel-toggle" aria-pressed={!hidden} onClick={toggle}
-        title={t(hidden ? "swShowPanel" : "swHidePanel")} aria-label={t(hidden ? "swShowPanel" : "swHidePanel")}>{hidden ? "›" : "‹"}</button>}
+      {panel ? <button className="iconbtn sw-panel-toggle" aria-pressed={!hidden} onClick={toggle}
+        title={t(hidden ? "swShowPanel" : "swHidePanel")} aria-label={t(hidden ? "swShowPanel" : "swHidePanel")}>{hidden ? "›" : "‹"}</button>
+        // SM-E20: its place is kept on a table's steps that have no panel (Data, Next runs) - the steps never shift
+        : !!study && <span className="iconbtn sw-panel-slot" aria-hidden="true" />}
       {steps.map((s, i) => {
         const open = s === cur || !!flowGo(at, s);
         return (

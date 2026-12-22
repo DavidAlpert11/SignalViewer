@@ -264,6 +264,7 @@
    never covers the way on; it goes by itself (the store's timer) or with its x */
 .sw-notices { inset-inline-start: auto; inset-inline-end: 16px; bottom: 68px; max-height: calc(100% - 120px); z-index: 60; }
 .sw-panel-toggle { flex: none; align-self: center; font-size: 1.1rem; }
+.sw-panel-slot { flex: none; visibility: hidden; pointer-events: none; }
 [dir="rtl"] .sw-panel-toggle { transform: scaleX(-1); }
 
 /* columns that stay in view when a table scrolls sideways (the sets: re-run, rank, holds) */
