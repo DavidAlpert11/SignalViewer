@@ -13,13 +13,6 @@ compare. Everything runs on your computer; nothing is sent anywhere.
 - **Windows:** install `SignalViewer-Setup-X.Y.Z.exe` (for you only, no administrator rights), or
   extract the portable `.zip` and double-click *Signal Viewer.bat*.
 - **Linux / macOS:** extract the `-portable.7z` and run `SignalViewer/SignalViewer`.
-- **Updates:** the first start asks how to look for new versions - in a folder (the default, e.g. your lab's
-  network share), in a folder and online, or not at all; a newer version is then offered in a small notice
-  (*Update now*, *Later*, *Skip this version*). The version is beside the app's name in the top row; a click opens
-  Settings ▸ Updates ([Updates](install.md#updates)).
-
-  ![A newer version offered in the notice (Update now, Later, Skip this version) beside Settings ▸ Updates: the version, the kind of installation, the folder, Check now](images/73_updates.png)
-
 - The first screen offers **examples** (a flight log, a pump on a test bench, a model against its flight, a fault to
   find, a report, a tuning and its working assumptions in Sweeps…); *Help → Examples* has every example, by area ([the examples](examples/index.md)).
   One click opens one ready to look at – the quickest way to learn the app.
@@ -966,7 +959,7 @@ both back. A single table opened with *I have results* is saved as its own `.svs
 
 ## Start from an example
 
-The examples are each a short finished story that gathers one area's abilities ([the list](examples/index.md)).
+Each example is a short finished story that gathers one area's abilities ([the list](examples/index.md)).
 The welcome screen shows six as cards with a picture of what each opens - a flight log, a pump on a test bench, a model
 against its flight, *a fault in one of three flights*, a report and its template, and working assumptions in Sweeps;
 **Help → Examples** lists all of them by area - first look; a model against its requirements and its reality; find what
@@ -1056,3 +1049,13 @@ ticked together have *Operations ▾* under them. Every row is also a command in
 ![Two lines selected: the plot bar shows 2 lines selected · Speed − Throttle · Operations ▾, its menu open](images/74_selection_bar.png)
 
 ![Help → How do I…?: about thirty tasks, each with Do it](images/78_how_do_i.png)
+
+## Updates
+
+The first start asks how to look for new versions - in a folder (the default, e.g. your lab's network share), in a
+folder and online, or not at all; a newer version is then offered in a small notice (*Update now*, *Later*, *Skip
+this version*). Nothing is copied, downloaded or installed before *Update now*. The version is beside the app's name
+in the top row; a click opens Settings ▸ Updates, where the choice can be changed at any time. *Help → Updates* has
+the whole story, also for a lab's computers (on the site: [Install ▸ Updates](install.md#updates)).
+
+![A newer version offered in the notice (Update now, Later, Skip this version) beside Settings ▸ Updates: the version, the kind of installation, the folder, Check now](images/73_updates.png)

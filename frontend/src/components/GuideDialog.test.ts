@@ -26,6 +26,13 @@ describe("UG: the pages inside the app", () => {
     expect(types(out)).toEqual(["p", "pre", "p"]);
     expect(text(out[1])).toBe("pip install signalviewer\n  signalviewer");
   });
+  it("a picture indented under a list item is left out, not shown as its words", () => {
+    const out = renderGuide("- One.\n\n  ![A picture's words](images/x.png)\n\n- Two.\n\n  ![Alone](images/y.png)\n\nAfter.");
+    const all = out.map(text).join("\n");
+    expect(all).not.toMatch(/!|picture|Alone/);
+    expect(all).toContain("One.");
+    expect(all).toContain("After.");
+  });
   for (const id of Object.keys(GUIDE_PAGES) as (keyof typeof GUIDE_PAGES)[])
     for (const lang of ["en", "he"] as const)
       it(`${id} (${lang}) is bundled, titled in both languages, and reads as headings, lists and tables`, async () => {

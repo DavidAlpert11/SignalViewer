@@ -55,7 +55,7 @@ export function renderGuide(md: string): ReactNode[] {
     if (!l.trim()) { i++; continue; }
     const a = /^<a id="([^"]+)"><\/a>/.exec(l);
     if (a) { named = a[1]; i++; continue; }
-    if (/^(!\[|<)/.test(l)) { i++; continue; }               // a picture (not in the app), the site's anchors / comments
+    if (/^\s*(!\[|<)/.test(l)) { i++; continue; }               // a picture (not in the app), the site's anchors / comments
     if (l.startsWith("```")) {
       const code: string[] = [];
       for (i++; i < lines.length && !lines[i].startsWith("```"); i++) code.push(lines[i]);
@@ -92,6 +92,8 @@ export function renderGuide(md: string): ReactNode[] {
       const items: { text: string; sub: string[] }[] = [];
       while (i < lines.length && (item.test(lines[i]) || (/^ {2,}\S/.test(lines[i]) && items.length))) {
         const x = lines[i], last = items[items.length - 1];
+        // a picture indented under an item is still a picture: left out, never its words as the item's text
+        if (/^\s+!\[/.test(x)) { i++; continue; }
         if (item.test(x)) items.push({ text: x.replace(item, ""), sub: [] });
         else if (/^ {2,}- /.test(x)) last.sub.push(x.trim().slice(2));
         else if (last.sub.length) last.sub[last.sub.length - 1] += " " + x.trim();
