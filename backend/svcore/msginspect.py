@@ -12,11 +12,15 @@ able to define the template, and it must be clear how" (the demo film showed it,
              field, checksum, footer, payload = not yet a field), the fields' spans, and each field's decoded value -
              so a wrong offset, byte order or scale shows at once, before the recording is made
   summary    the whole stream by the structure: messages, bad (checksum / footer), unknown types, bytes outside
-             (every message counts - CLAUDE.md; nothing sampled)
+             (every message counts - CLAUDE.md; nothing sampled); and the one count shown everywhere (MSG-1):
+             found = good + bad (checksum) + broken
   head       the stream's first bytes, for a stream no structure frames yet (a click there sets the header)
 """
+import hashlib
+import json
 import math
 import re
+from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -150,7 +154,7 @@ def _binary(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[D
                        "status": status, "bytes": [int(x) for x in data[p:p + L]], "roles": role, "fields": fld, "values": values})
     summary = {"messages": int(report["frames"]), "bad": int(report["bad"]), "outside": int(report["outside"]),
                "unknown": {str(k): int(v) for k, v in report["unknown"].items()}, "byMessage": counts, "bytes": int(len(raw)),
-               "timing": _timing(t, when)}
+               "timing": _timing(t, when), **P.counts(report)}      # MSG-1: `bad` is now the bad checksums alone
     rep: Dict[str, Any] = {}                                    # MS6: the marked counter's and clock's numbers
     for m in proto["messages"]:
         nm = str(m.get("name") or m.get("id"))
@@ -211,7 +215,8 @@ def _text(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[Dic
                           "id": sid, "message": str((m or {}).get("name") or ""),
                           "status": "bad" if not ok else ("ok" if m is not None else "unknown"), "values": values})
     summary = {"messages": int(sum(counts.values())), "bad": bad, "outside": 0, "unknown": unknown, "byMessage": counts,
-               "bytes": int(len(raw)), "timing": _timing(t, when) if len(t) else {}}
+               "bytes": int(len(raw)), "timing": _timing(t, when) if len(t) else {},
+               **P.counts({"sentences": len(all_), "bad": bad})}
     return shown, summary
 
 
@@ -257,8 +262,43 @@ def inspect(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[D
     pats = out["patterns"]
     out["patterns"] = [p for p in pats if p["role"] or not any(
         q is not p and q["bytes"] > p["bytes"] and q["hex"].endswith(p["hex"]) and q["count"] >= 0.9 * p["count"] for q in pats)]
-    if not frames:
-        out["error"] = "No message matches the structure: check the header and how long a message is."
+    if not frames or not summary.get("good"):               # what happened and what to do (protocol.why_none)
+        cs = proto.get("checksum")
+        out["error"] = P.why_none({"report": {**summary, "frames": summary.get("good", 0), "badChecksum": summary.get("bad", 0),
+                                              "sentences": summary.get("found", 0), "messages": summary.get("byMessage")},
+                                   "framing": {"kind": proto["kind"], "header": proto.get("header"), "start": proto.get("start"),
+                                               "checksum": cs.get("scheme") if isinstance(cs, dict) else cs}})
+    return out
+
+
+_COUNTED: "OrderedDict[str, Dict[str, int]]" = OrderedDict()
+
+
+def count(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Dict], structure: Dict) -> Optional[Dict[str, int]]:
+    """MSG-1: the whole stream's count by a structure - found, good, bad checksum, broken (`protocol.counts`) - for the
+    Messages list's row of a stream that has one, so the row says what step 2 says. None when the structure is not
+    valid (the row keeps the count of the framing found by itself). Kept for the same bytes and structure."""
+    params = params or {}
+    t, raw = P.stream_of(signals, params)
+    key = hashlib.sha1(raw.tobytes() + json.dumps(structure, sort_keys=True, default=str).encode()).hexdigest()
+    if key in _COUNTED:
+        _COUNTED.move_to_end(key)
+        return _COUNTED[key]
+    try:
+        proto = P.check(dict(structure))
+    except P.ProtocolError:
+        return None
+    if proto["kind"] == "text":
+        start = str(proto.get("start") or "$")
+        lines = P.sentences(raw.tobytes().decode("latin-1"), start, proto.get("end") or None)
+        bad = sum(1 for _p, ln in lines if P.nmea_ok(ln) is False) if proto.get("checksum") == "nmea" else 0
+        out = P.counts({"sentences": len(lines), "bad": bad})
+    else:
+        _t, u, pk = P.unstuffed(t, raw, proto)
+        out = P.counts(P.frames_binary(u.tobytes(), proto, packets=pk)[1])
+    _COUNTED[key] = out
+    while len(_COUNTED) > 64:
+        _COUNTED.popitem(last=False)
     return out
 
 

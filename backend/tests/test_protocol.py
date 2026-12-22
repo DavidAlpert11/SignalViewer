@@ -103,9 +103,37 @@ def test_structure_mistakes_said():
     with pytest.raises(P.ProtocolError, match="not hex"):
         P.check({"kind": "binary", "header": "AA55", "footer": "0DXA", "messages": [{"id": 1, "name": "A", "fields": []}]})
     P.check({"kind": "binary", "header": "AA 55", "size": 8, "messages": [{"id": 1, "name": "A", "fields": []}]})
-    with pytest.raises(P.ProtocolError, match="No message matched"):
+    # MSG-1: no recording - what happened and what to do, never empty brackets
+    with pytest.raises(P.ProtocolError, match=r"No message starts with 12 34: set the header in step 2 .*Propose again"):
         P.to_run("x", "python:x", P.parse(_link("tx_byte"), {"kind": "binary", "header": "1234", "size": 8,
                                                              "messages": [{"id": 0, "name": "A", "fields": [{"name": "v", "offset": 2}]}]}))
+
+
+def test_no_recording_says_what_happened_and_what_to_do():
+    """MSG-1 (the review's item 9): each way a structure gives nothing names the step that fixes it."""
+    tx = _link("tx_byte")
+    st = json.load(open(os.path.join(EX, "serial_link", "link_tx.svmsg.json"), encoding="utf-8"))
+    def why(change):
+        with pytest.raises(P.ProtocolError) as e:
+            P.to_run("x", "python:x", P.parse(tx, {**st, **change}))
+        assert "()" not in str(e.value) and "step" in str(e.value)
+        return str(e.value)
+    assert "every one has a bad checksum (crc16ccitt): set the checksum in step 2" in why({"checksum": {"scheme": "crc16ccitt", "from": 2}})
+    assert "none of a type the structure describes (seen: 0x" in why({"messages": [{"id": 0x77, "name": "X", "fields": [{"name": "v", "offset": 4}]}]})
+    with pytest.raises(P.ProtocolError, match="none gives a value: add fields in step 3, or tick a message in step 4"):
+        P.to_run("x", "python:x", P.parse(tx, st, {"skip": [m["name"] for m in st["messages"]]}))      # every message left out
+    assert "No message starts with AB CD" in why({"header": "ABCD"})
+
+
+def test_one_count_from_a_structure_and_from_the_framing_found():
+    """MSG-1 (item 3): found = good + bad checksum + broken - by the structure and by the framing found by itself."""
+    from svcore import bytestream as bs
+    tx = _link("tx_byte")
+    st = json.load(open(os.path.join(EX, "serial_link", "link_tx.svmsg.json"), encoding="utf-8"))
+    a = P.counts(P.parse(tx, st)["report"])
+    b = P.counts(bs.decode(tx))
+    assert a == b and a["found"] == a["good"] + a["bad"] + a["broken"]
+    assert a["bad"] == 2 and a["broken"] == 1 and a["good"] > 1800
 
 
 def test_nmea_checksum_and_hemispheres():

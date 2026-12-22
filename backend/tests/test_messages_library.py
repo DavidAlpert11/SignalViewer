@@ -65,6 +65,14 @@ def test_streams_lists_the_byte_streams_with_their_types():
     rows = [s for s in c.post("/api/messages/streams", json={"streams": [pair]}).json()["streams"] if s["rid"] == lr.id]
     mine = [s for s in rows if s["key"] == ",".join(pair["sources"])]
     assert sorted(s["name"].split()[-1] for s in mine) == ["RX", "TX"]
+    # MSG-1: one count per row - found = good + bad checksum + broken; by the stream's structure once it has one
+    txr = next(s for s in mine if s["name"].endswith(" TX"))
+    assert txr["found"] == txr["good"] + txr["bad"] + txr["broken"] and (txr["bad"], txr["broken"]) == (2, 1)
+    st = json.load(open(os.path.join(EX, "serial_link", "link_tx.svmsg.json"), encoding="utf-8"))
+    wrong = {**pair, "structures": {"TX": {**st, "checksum": {"scheme": "crc16ccitt", "from": 2}}}}
+    rows = c.post("/api/messages/streams", json={"streams": [wrong]}).json()["streams"]
+    txr = next(s for s in rows if s["rid"] == lr.id and s["name"].endswith(" TX"))
+    assert txr["good"] == 0 and txr["bad"] > 1800                        # the row says what step 2 says
 
 
 def test_streams_split_by_a_direction_column_share_one_key():

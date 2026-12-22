@@ -183,3 +183,21 @@ def test_the_time_between_messages_in_words():
     att = r["summary"]["timing"]["ATTITUDE"]
     assert att["kind"] == "one" and abs(att["period"] - 0.02) < 1e-6 and att["lost"]["messages"] > 0
     assert 0 < att["duration"] < 0.01
+
+
+def test_one_count_in_the_summary_and_an_error_that_says_what_to_do():
+    """MSG-1 (the review's items 3, 9): the summary's count is the one the list and the report give - found = good +
+    bad checksum + broken; a structure that finds nothing says what happened and the step that fixes it."""
+    d = _csv("serial_link", "link_tx_rx.csv")
+    tx = [(d["time"], d["tx_byte"])]
+    st = _struct("link_tx.svmsg.json")
+    s = M.inspect(tx, None, st)["summary"]
+    assert (s["found"], s["good"], s["bad"], s["broken"]) == (s["good"] + 3, s["good"], 2, 1)
+    assert M.count(tx, None, st) == {k: s[k] for k in ("found", "good", "bad", "broken")}
+    from svcore import bytestream as bs
+    assert P.counts(bs.decode(tx)) == M.count(tx, None, st)             # the framing found by itself agrees
+    assert M.count(tx, None, {"kind": "binary"}) is None                # not a valid structure: the caller keeps its own
+    r = M.inspect(tx, None, {**st, "header": "1234"})
+    assert r["error"].startswith("No message starts with 12 34: set the header in step 2")
+    r = M.inspect(tx, None, {**st, "checksum": {"scheme": "crc16ccitt", "from": 2}})
+    assert "every one has a bad checksum (crc16ccitt)" in r["error"] and r["summary"]["good"] == 0
