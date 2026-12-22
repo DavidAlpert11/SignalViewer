@@ -45,7 +45,7 @@ export default function TrailRow() {
       <input type="number" className="tl-trail-sec" min={0.1} step="any" value={draft ?? (!whole && cur > 0 ? String(cur) : "")}
         placeholder={!whole && cur === 0 ? label : ""} aria-label={t("tlTrailSecHint")} title={t("tlTrailSecHint")}
         onChange={(e) => setDraft(e.target.value)} onBlur={typed} onKeyDown={(e) => { if (e.key === "Enter") typed(); }} />
-      <span className="hint tl-trail-now">{whole || cur === 0 ? "" : cur > 0 ? t("mapTailSec") : label}</span>
+      {!whole && cur !== 0 && <span className="hint tl-trail-now">{cur > 0 ? t("mapTailSec") : label}</span>}
       <button type="button" className="btn tl-trail-all" aria-pressed={whole} title={t("tlTrailWholeHint")}
         onClick={() => set(own === null ? { tail: 0 } : { tail: undefined, tailGhost: undefined })}>{t("tlTrailWhole")}</button>
       {!whole && <label className="check tl-trail-ghost" title={t("mapTailGhostHint")}>

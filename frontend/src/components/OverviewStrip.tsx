@@ -339,7 +339,10 @@ export default function OverviewStrip() {
     // right, over the next stretch's name); the strip's two ends keep it inside. The stretch's own name is hidden
     // while a line names it (CSS .ov-phase.at) - "CR▮1 · CRUISE" was both at once
     const rel = ov ? (l.x - ov.start) / span : 0;
-    const flip = rel > 0.8 || (rel > 0.2 && !!seg && l.x - seg.a > seg.b - l.x);
+    // two cursors: each tag on the outer side of its line (as the plots' flags), so the two never meet
+    const other = l.cls === "c1" ? curLines.find((o) => o.cls === "c2") : l.cls === "c2" ? curLines.find((o) => o.cls === "c1") : undefined;
+    const flip = other ? (l.x < other.x || (l.x === other.x && l.cls === "c1") ? rel > 0.12 : rel > 0.8)
+      : rel > 0.8 || (rel > 0.2 && !!seg && l.x - seg.a > seg.b - l.x);
     return (
       <span key={l.cls} className={`ov-cur ${l.cls}${flip ? " flip" : ""}`} style={{ left: pct(l.x) }}>
         {seg && <span className="ov-cur-tag" dir="auto">{tag ? `${tag} · ` : ""}{seg.label}</span>}

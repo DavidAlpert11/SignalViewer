@@ -291,7 +291,7 @@ input.fx-input { width: 100%; }
 .tl-trail > .tl-trail-range { flex-shrink: 100; }   /* the slider gives way first (to its 48 px), then "The rest faint" */
 .tl-trail .tl-trail-ghost { flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-trail .tl-trail-ghost-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl-trail .tl-trail-sec { width: 72px; font-variant-numeric: tabular-nums; }
+.tl-trail .tl-trail-sec { width: 56px; font-variant-numeric: tabular-nums; }
 .tl-trail .tl-trail-all { padding: 1px var(--sp-2); font-size: var(--fs-xs); min-height: 0; }
 .tl-trail .tl-trail-range.whole { opacity: 0.45; }
 .tl-trail .tl-trail-name { color: var(--muted); }
