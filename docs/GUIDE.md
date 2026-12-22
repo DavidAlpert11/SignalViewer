@@ -739,14 +739,14 @@ X8-B's battery drops on its last flight.
 
 ## 12. Live data
 
-**Live** (the top bar, beside undo, once a file is open; the links - MAVLink, a serial port, UDP / TCP - in *File ▾ → Live mode settings…*) follows files that are still being written – a CSV growing, a MATLAB file saved
+**Live** (the top bar, beside undo, once a file is open; the links - MAVLink, a serial port, UDP / TCP - in *File ▾ → Live links and settings…*: one form - what the messages are (bytes, NMEA, MAVLink, a structure file) and the connection; a running link shows as a pill beside Live, with its recording's file and *Show in folder*) follows files that are still being written – a CSV growing, a MATLAB file saved
 again and again – and can connect to a MAVLink stream. From Python, `signalviewer_push.show(...)`
 sends arrays straight into the running app.
 
 While live, the time (cursor) stays at the newest data, so the values read at it and the objects on
 the map and in 3D move with each update; move it back to look at a moment, press **End** to follow
 again. To try it without a logger: `python tools/live_demo.py` writes an aircraft and a ship that
-keep moving – open both files, add an object from each, press Live. *Checks › Instruments* shows the
+keep moving – open both files, add an object from each, press Live. *Checks ▸ The file ▸ Instruments* shows the
 newest values as big readouts while live.
 
 ### Messages and communication channels { #messages }

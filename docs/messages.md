@@ -22,12 +22,11 @@ and the report.
 - **Logs with messages** - every message type of the open logs and recordings - MAVLink `.tlog`, ArduPilot `.bin`,
   PX4 `.ulg`, a link's recording, a recording made from messages - with its fields, how many and how often. A click
   plots that message's fields in a new tab.
-- **Running now** - a link being listened to, MAVLink being received (started and stopped in *File ▾ → Live mode settings…*): bytes,
+- **Running now** - a link being listened to, MAVLink being received (started and stopped in *File ▾ → Live links and settings…*): bytes,
   messages and the rate.
 - **Structure library** - NMEA 0183 built in, your structures (`.svmsg.json` files in `~/.signalviewer/structures`;
   *Open the folder* to copy one to a colleague or add one) and the ICD layouts of the readers folder (`.icd.json`,
-  the same packets read as a structure). Offered in the panel (*From the library…*) and in *File ▾ → Live mode settings… → Listen to a
-  link*.
+  the same packets read as a structure). Offered in the panel (*From the library…*) and in *File ▾ → Live links and settings…* (*The messages*).
 
 ![The Messages panel: a serial link's two byte streams with their message types and rates, a flight log's message types, the structure library](images/55_messages_panel.png){ .sv-shot loading=lazy }
 
@@ -372,20 +371,23 @@ a wrong checksum is left out; one the structure does not know is counted (the lo
 
 ## Live: listen to a serial port, UDP or TCP
 
-*File ▾ → Live mode settings…* → **Listen to a link (serial / UDP / TCP)**:
+*File ▾ → Live links and settings…* → **Connect a link** (the messages, then the connection):
 
 | Connection | Means |
 |---|---|
 | `COM5`, `/dev/ttyUSB0` + baud | a serial port (UART) - with pyserial installed |
-| `udp:0.0.0.0:5600` | listen on a UDP port (any sender) |
+| `udp:127.0.0.1:5600` | listen on a UDP port of this PC (the default) |
+| `udp:0.0.0.0:5600` | the same from other computers too: every network interface |
 | `tcp:192.168.1.10:4001` | connect to a device or a serial-to-network server |
-| `tcpin:0.0.0.0:4001` | wait for a device to connect |
+| `tcpin:127.0.0.1:4001` | wait for a program on this PC to connect (`0.0.0.0`: a device on the network) |
 
 Choose **the messages**: a structure of the library (NMEA 0183, yours, an ICD layout), a structure file
 (`.svmsg.json`), a structure kept in this session, or *bytes - decode them later*. **Listen**: what comes in is recorded to a file in the
 recordings folder (`link-<date>-<time>.svraw` - each chunk with its receive time, the structure beside it as
 `.svmsg.json`), and as soon as the first bytes arrive the app opens it and follows it live: the messages' signals
-grow on the plots and the map as they come. Nothing is ever sent. **Stop** keeps the file - a recording like any
+grow on the plots and the map as they come; a pill beside **Live** shows the link while it runs, and its card names the
+file with *Show in folder* and *Copy the path*. While a link is connected live mode does not stop by itself, and the
+recording's data quality is judged when the link stops. Nothing is ever sent. **Stop** keeps the file - a recording like any
 other: open it again, compare it, export it (*Export recording*: CSV, Parquet…), put it in a report.
 
 To try it without a device, the examples' streams can be played over the network in real time:
@@ -396,7 +398,7 @@ python tools/send_link_demo.py --what nmea              # the GPS receiver's NME
 python tools/send_link_demo.py --what tx --to tcp:0.0.0.0:4001   # serve TCP; the app connects to tcp:127.0.0.1:4001
 ```
 
-then *Listen* on `udp:0.0.0.0:5600` with `examples/serial_link/sensor.svmsg.json` (or NMEA 0183).
+then *Listen* on `udp:127.0.0.1:5600` with `examples/serial_link/sensor.svmsg.json` (or NMEA 0183).
 
 ## The examples (Help → Examples → Bytes, messages and buses)
 

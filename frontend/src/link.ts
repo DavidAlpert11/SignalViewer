@@ -4,6 +4,7 @@ import type { Structure } from "./store/model";
 import { translate } from "./i18n";
 import { openPaths } from "./files";
 import { startLive } from "./live";
+import { checkRecording } from "./quality";
 
 /**
  * LINK1 (owner, 2026-11-20: "listen to a UART and parse the variables from there, or to UDP; save it to a file and show
@@ -34,6 +35,7 @@ export async function linkStop() {
     const s = await api.linkStop();
     useApp.setState({ rawlink: s });
     if (s.path) st.toast({ kind: "info", text: translate(st.lang, "linkSaved", { path: s.path }), ms: 12000 });
+    checkRecording(s.path);
   } catch (e) {
     st.toast({ kind: "error", text: String((e as Error).message) });
   }

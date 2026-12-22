@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.common import APP_DIR, fail
+from app.common import APP_DIR, fail, reveal_folder
 from app.store import store
 from svcore import mavlive, rawlink
 
@@ -132,7 +132,7 @@ RAWLINK: Dict[str, Optional[rawlink.Receiver]] = {"rx": None}
 
 
 class LinkStart(BaseModel):
-    conn: str                       # udp:0.0.0.0:5600, tcp:host:4001, tcpin:0.0.0.0:4001, COM5, /dev/ttyUSB0
+    conn: str                       # udp:127.0.0.1:5600 (0.0.0.0: every interface), tcp:host:4001, tcpin:127.0.0.1:4001, COM5, /dev/ttyUSB0
     baud: int = 115200              # serial only
     structure: Optional[dict] = None   # the messages' structure (svcore/protocol.py); none: the bytes, decoded later
     folder: Optional[str] = None
@@ -142,7 +142,7 @@ class LinkStart(BaseModel):
 def link_start(req: LinkStart):
     conn = req.conn.strip()
     if not conn:
-        fail(400, "Type a connection, e.g. udp:0.0.0.0:5600, tcp:192.168.1.10:4001 or COM5.")
+        fail(400, "Type a connection, e.g. udp:127.0.0.1:5600, tcp:192.168.1.10:4001 or COM5.")
     old = RAWLINK["rx"]
     if old is not None and old.running:
         fail(409, f"Already listening to {old.conn_str}. Stop that link first.")
@@ -181,6 +181,22 @@ def link_status():
 @router.get("/api/link/ports")
 def link_ports():
     return {"ports": rawlink.serial_ports(), "presets": list(rawlink.PRESETS), "folder": RECORDINGS}
+
+
+class RevealLink(BaseModel):
+    which: str = "link"             # "link" (the byte link) | "mavlink"
+
+
+@router.post("/api/link/reveal")
+def link_reveal(req: RevealLink):
+    """LM-1: open the folder a link's recording is written to (the last link's; else the recordings folder) in the
+    system's file manager - it is a hidden folder nobody finds by browsing."""
+    rx = (MAVLINK if req.which == "mavlink" else RAWLINK)["rx"]
+    path = (rx.status().get("path") if rx is not None else None) or ""
+    folder = os.path.dirname(path) if path and os.path.isdir(os.path.dirname(path)) else RECORDINGS
+    os.makedirs(folder, exist_ok=True)
+    reveal_folder(folder)
+    return {"folder": folder}
 
 
 # ----------------------------------------------------------------------------- F4: live instruments

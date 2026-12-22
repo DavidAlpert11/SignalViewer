@@ -9,7 +9,7 @@ microseconds (Unix), 4-byte big-endian length, the bytes as they came. Beside it
 messages' structure (svcore/protocol.py) when one was given - then the file opens as the messages' signals;
 without one it opens as one signal of bytes (`byte`), for *Decode as messages…*.
 
-Connections: `udp:0.0.0.0:5600` (listen), `tcp:192.168.1.10:4001` (connect to a device / a serial server),
+Connections: `udp:127.0.0.1:5600` (listen on this PC; `udp:0.0.0.0:5600` from other computers too), `tcp:192.168.1.10:4001` (connect to a device / a serial server),
 `tcpin:0.0.0.0:4001` (wait for one to connect), a serial port (`COM5`, `/dev/ttyUSB0`, with its baud; pyserial).
 Nothing is ever sent.
 """
@@ -29,7 +29,8 @@ log = logging.getLogger("signalviewer").getChild(__name__)
 
 MAGIC = b"SVRAW1\n"
 REC = struct.Struct(">QI")
-PRESETS = ("udp:0.0.0.0:5600", "tcp:127.0.0.1:4001", "tcpin:0.0.0.0:4001")
+# LM-1: this PC first - listening on every interface (0.0.0.0) is the user's own choice, typed or picked
+PRESETS = ("udp:127.0.0.1:5600", "tcp:127.0.0.1:4001", "tcpin:127.0.0.1:4001", "udp:0.0.0.0:5600", "tcpin:0.0.0.0:4001")
 
 
 class RawLinkError(Exception):
@@ -46,11 +47,11 @@ def _parse(conn: str) -> Tuple[str, str, int]:
     if kind in ("udp", "udpin", "tcp", "tcpin"):
         host, _, port = rest.rpartition(":")
         try:
-            return kind, host or "0.0.0.0", int(port)
+            return kind, host or "127.0.0.1", int(port)
         except ValueError:
-            raise RawLinkError(f"{conn}: give the port as a number, e.g. udp:0.0.0.0:5600.") from None
+            raise RawLinkError(f"{conn}: give the port as a number, e.g. udp:127.0.0.1:5600.") from None
     if not _SERIAL_NAME.match(conn):
-        raise RawLinkError(f"\"{conn}\" is not a connection. Use udp:HOST:PORT, tcp:HOST:PORT, tcpin:0.0.0.0:PORT "
+        raise RawLinkError(f"\"{conn}\" is not a connection. Use udp:HOST:PORT, tcp:HOST:PORT, tcpin:HOST:PORT "
                            "or a serial port such as COM5 or /dev/ttyUSB0.")
     return "serial", conn, 0
 

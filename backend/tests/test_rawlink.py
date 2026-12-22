@@ -91,7 +91,7 @@ def test_tcp_link_without_structure_is_bytes(tmp_path):
     assert list(run.signals) == ["byte"] and len(run.signals["byte"].data) == len(data) and rep["bytes"] == len(data)
 
 
-def test_route_and_store(tmp_path):
+def test_route_and_store(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from app.main import app
     from app.store import store
@@ -112,6 +112,23 @@ def test_route_and_store(tmp_path):
     assert "GGA.alt" in lr.run.signals and len(lr.run.signals["GGA.alt"].data) == 21          # the GGA sentences among the 60 lines
     bad = c.post("/api/link/start", json={"conn": "udp:127.0.0.1:x"})
     assert bad.status_code == 400 and "port" in bad.json()["detail"]
+    # LM-1: "Show in folder" opens the folder the recording went to (not any path the page names)
+    from app.routes import live as live_routes
+    shown = []
+    monkeypatch.setattr(live_routes, "reveal_folder", shown.append)
+    assert c.post("/api/link/reveal", json={"which": "link"}).json()["folder"] == str(tmp_path) and shown == [str(tmp_path)]
+
+
+def test_the_link_listens_on_this_pc_unless_told_otherwise():
+    """LM-1: the first offer and a connection with no host are this PC only (127.0.0.1); every interface (0.0.0.0)
+    stays possible when the user types or picks it."""
+    assert rawlink.PRESETS[0] == "udp:127.0.0.1:5600"
+    assert rawlink._parse("udp::5600") == ("udp", "127.0.0.1", 5600)
+    assert rawlink._parse("tcpin:5600")[1] == "127.0.0.1"
+    assert rawlink._parse("udp:0.0.0.0:5600") == ("udp", "0.0.0.0", 5600)
+    assert any(p.startswith("udp:0.0.0.0") for p in rawlink.PRESETS)
+    from svcore import mavlive
+    assert mavlive.PRESETS[0].startswith("udpin:127.0.0.1")
 
 
 @pytest.mark.parametrize("seed", range(6))

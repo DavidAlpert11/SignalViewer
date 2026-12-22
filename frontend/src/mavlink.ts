@@ -3,6 +3,7 @@ import { useApp } from "./store";
 import { translate } from "./i18n";
 import { openPaths } from "./files";
 import { startLive } from "./live";
+import { checkRecording } from "./quality";
 
 /**
  * Live MAVLink (T12). The backend records the link to a .tlog; here the UI waits for the first
@@ -32,6 +33,7 @@ export async function mavlinkDisconnect() {
     const s = await api.mavlinkStop();
     useApp.setState({ mavlink: s });
     if (s.path && opened) st.toast({ kind: "info", text: translate(st.lang, "mavSaved", { path: s.path }), ms: 12000 });
+    checkRecording(s.path);
   } catch (e) {
     st.toast({ kind: "error", text: String((e as Error).message) });
   }

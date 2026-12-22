@@ -25,7 +25,7 @@ def test_file_and_help_menus(pg):
     # CC1 (owner, 2026-11-26: calm and clear): the top row is the name, the areas, search, the area's File ▾, its
     # views, live, undo / redo, ⚙ and Help - language and theme are in Settings, the Inspector in the stage bar
     assert pg.locator(".topbar [aria-label='Settings']").count() == 1
-    for gone in ("Theme", "Save session", "Clear", "Live mode settings", "Export recording…"):
+    for gone in ("Theme", "Save session", "Clear", "Live links and settings", "Export recording…"):
         assert pg.locator(f".topbar [aria-label='{gone}']").count() == 0, gone
     assert pg.get_by_role("button", name="עברית").count() == 0
     # File ▾: data files first, then a session, the recent files; save, export, the live links (TB1: Clear ▾ is a
@@ -33,10 +33,10 @@ def test_file_and_help_menus(pg):
     opener = pg.locator(".area-tools .file-menu-btn")
     assert opener.inner_text().strip().startswith("File")
     opener.click()
-    pg.locator(".menu.ctx button", has_text="Live mode settings").wait_for()   # the END state: the whole menu is open
+    pg.locator(".menu.ctx button", has_text="Live links and settings").wait_for()   # the END state: the whole menu is open
     items = [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()]
     assert items[0].startswith("Open files…") and items[1].startswith("Open session…") and items[2].startswith("Recent files"), items
-    for want in ("Save session", "Export recording…", "Live mode settings…"):
+    for want in ("Save session", "Export recording…", "Live links and settings…"):
         assert any(i.startswith(want) for i in items), (want, items)
     assert not any(i.startswith("Clear") for i in items), items
     pg.locator(".menu.ctx button", has_text="Open files…").click()

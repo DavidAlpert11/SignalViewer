@@ -631,6 +631,8 @@ export const api = {
   mavlinkStop: () => call<MavStatus>("/api/mavlink/stop", {}),
   linkStart: (body: { conn: string; baud?: number; structure?: Structure | null }) => call<LinkStatus>("/api/link/start", body),
   linkStop: () => call<LinkStatus>("/api/link/stop", {}),
+  /** LM-1: open the folder a link's recording is written to */
+  linkReveal: (which: "link" | "mavlink") => call<{ folder: string }>("/api/link/reveal", { which }),
   linkStatus: () => call<LinkStatus>("/api/link/status"),
   linkPorts: () => call<{ ports: { device: string; description: string }[]; presets: string[]; folder: string }>("/api/link/ports"),
   mavlinkStatus: () => call<MavStatus>("/api/mavlink/status"),

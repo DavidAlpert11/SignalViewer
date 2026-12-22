@@ -173,8 +173,8 @@ def open_clear_menu(pg):
 
 
 def live_settings(pg):
-    """The live / link settings (MAVLink, a byte link): File ▾ → Live mode settings…"""
-    file_menu(pg, "Live mode settings")
+    """The live links and settings (MAVLink, a byte link): File ▾ → Live links and settings…"""
+    file_menu(pg, "Live links and settings")
     pg.wait_for_selector(".live-pop")
 
 
@@ -1391,7 +1391,11 @@ def test_live_mavlink(pg):
     from pymavlink.dialects.v20 import ardupilotmega as mavlink
     port = _free_port()                                   # a TCP port number is free for UDP as well, in practice
     live_settings(pg)
-    pg.locator(".mav-section:not(.link-section) input[list]").fill(f"udpin:127.0.0.1:{port}")
+    # LM-1: one form for every link - MAVLink is a choice of "The messages"; the connection kept for it is its own
+    assert pg.locator(".link-conn").input_value() == "udp:127.0.0.1:5600"       # a byte link listens on this PC by default
+    pg.locator(".link-structure").select_option("mav")
+    assert pg.locator(".link-conn").input_value() == "udpin:127.0.0.1:14550"
+    pg.locator(".link-conn").fill(f"udpin:127.0.0.1:{port}")
     pg.get_by_role("button", name="Connect and record").click()
     pg.wait_for_function("window.__sv.state().mavlink?.running === true")
     stop = threading.Event()
