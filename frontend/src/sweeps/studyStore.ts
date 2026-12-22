@@ -176,6 +176,8 @@ async function followWholeTables(): Promise<void> {
   }
 }
 
+/** a notice with a way on (*Show in Results*): long enough to read and reach, then gone by itself */
+const ROUND_IN_MS = 12000;
 /** SR11 (the owner, 2026-12-15: "when a table is ready, shouldn't Results update and open by itself?"): a later round
  *  came back and the run stopped - a user waiting on the study's own Next runs or Results page sees every round's runs
  *  in Results at once; anywhere else (the study table's Next runs, where the next round is set up, Data, Columns...), or while more rounds are coming, a notice
@@ -193,7 +195,7 @@ async function laterResultsIn(running: boolean, asked: number): Promise<void> {
     await show();
     notify(translate(lang, "lpRoundInShown", { k: n }));
   } else if (one) {
-    useApp.getState().toast({ kind: "info", text: translate(lang, "lpRoundIn", { k: n }), key: "sv-round-in",
+    useApp.getState().toast({ kind: "info", text: translate(lang, "lpRoundIn", { k: n }), key: "sv-round-in", ms: ROUND_IN_MS,
       action: { label: translate(lang, "lpShowResults"), run: () => { void show().catch(notifyError); } } });
   }
 }
