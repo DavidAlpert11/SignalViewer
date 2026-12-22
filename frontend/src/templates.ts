@@ -235,6 +235,17 @@ export async function fits(all: Template[], runs: RunInfo[]): Promise<Map<string
   return new Map(all.map((t) => [t.id, r.fits[t.id] ?? (t.generator === "pairs" ? pairsFit(runs) : t.generator === "effort" ? effortFit(runs)
     : t.generator === "envelope" ? envelopeFit(runs) : objectsFit(t, runs))]));
 }
+/** RW-1.14: which templates a list shows for the open files - the ones that fit them (above the library's threshold)
+ *  and the user's own; with no file open, all. The rest are one step away (the library's tick, the editor's "… that do
+ *  not fit"). One rule for the library's list and for *Include a template* (two CSVs listed 25 ArduPilot / MAVLink /
+ *  PX4 views there, under a ticked "Only what fits the open files"). */
+export const FIT_SHOWN = 0.15;
+export function splitByFit<T extends Template>(list: T[], fitOf: Map<string, number>, hasData: boolean, mine: ReadonlySet<string>): { fit: T[]; rest: T[] } {
+  const fit: T[] = [], rest: T[] = [];
+  for (const x of list) (!hasData || (fitOf.get(x.id) ?? 0) > FIT_SHOWN || x.group === "mine" || mine.has(x.id) ? fit : rest).push(x);
+  return { fit, rest };
+}
+
 /** Templates best first for the open files: how well they fit, a template made for the file's
  *  format (preferFmt) first, and a collection ahead of its parts. Shared by the library (its first
  *  selection) and the start card, so both suggest the same one. */

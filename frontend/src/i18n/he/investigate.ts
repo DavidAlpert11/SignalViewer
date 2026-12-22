@@ -87,7 +87,7 @@ export const he: typeof en = {
   bandLaneMenu: "לחיצה: היכן היא מוצגת",
   bandSegHint: "לחיצה: הסמנים בקצוות · Shift+לחיצה: זום אליו",
   bandAdd: "+ מצב",
-  bandAddTip: "הוספת מצב לפס המצבים של הלשונית (מצב טיסה, מצב בקרה...)",
+  bandAddTip: "הוספת מצב לפס המצבים של הלשונית (מצב, הילוך, שלב...)",
   bandUp: "להעלות",
   bandDown: "להוריד",
   bandCopyTo: "העתקת פס המצבים אל",
@@ -292,7 +292,7 @@ export const he: typeof en = {
   mrwNoData: "אין שם נתונים",
   mrwMissing: "לא בהקלטה הזו",
   mrwCmpHint: "ליד כל סיגנל: אותו ניתוח על {rec}, מול הרמה הרגילה שלה, בטווח המיושר כפי שנבחר. שינוי שיש גם ב-{rec} לא מסביר לבדו את האירוע.",
-  mrwJoinHint: "{files} נראים כמו טיסה אחת בכמה קבצים, אבל לא אוחדו - התשובה כאן היא רק חלק ממנה.",
+  mrwJoinHint: "{files} נראים כמו הקלטה אחת בכמה קבצים, אבל לא אוחדו - התשובה כאן היא רק חלק ממנה.",
   mrwJoin: "איחוד",
   // W5 (MR) - several state rows at once in both strips
   mrsPickOverview: "שורות של הריצה במבט אחד",

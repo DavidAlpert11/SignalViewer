@@ -138,6 +138,7 @@ export const en = {
   tplIncludes: "Includes",
   tplIncludesHint: "– other templates whose tabs open too (kept up to date with them)",
   tplAddInclude: "Include a template",
+  tplIncludeRest: "… and the {n} that do not fit the open files",
   tplNeedName: "Give the template a name.",
   tplNeedTabs: "Add a tab, or include another template.",
   tplFolder: "Templates are files in",

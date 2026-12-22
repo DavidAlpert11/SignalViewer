@@ -138,6 +138,7 @@ export const he: typeof en = {
   tplSaveView: "שמירה כתבנית…",
   tplIncludes: "כוללת",
   tplIncludesHint: "– תבניות אחרות שהלשוניות שלהן נפתחות גם (מתעדכנות יחד איתן)",
+  tplIncludeRest: "… ועוד {n} שלא מתאימות לקבצים הפתוחים",
   tplAddInclude: "הכללת תבנית",
   tplNeedName: "תנו לתבנית שם.",
   tplNeedTabs: "הוסיפו לשונית, או כללו תבנית אחרת.",

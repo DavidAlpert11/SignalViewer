@@ -34,7 +34,7 @@ export const he: typeof en = {
   rReproduce: "איך לשחזר",
   rpTitle: "התהליך בקצרה",
   rpData: "נתונים: {file} – {format}, {s} ש', {n} סיגנלים",
-  rpLog: "ההודעות שהכלי כתב בלוג שלו ({file}): {e} שגיאות, {w} אזהרות",
+  rpLog: "ההודעות שנכתבו בלוג עצמו ({file}): {e} שגיאות, {w} אזהרות",
   rpVerdict: "השוואה: {what} – {first}",
   rpInvestigated: "חקירה: {list}",
   rpInvFault: "{n} תקלות", rpInvFaultOne: "תקלה אחת",

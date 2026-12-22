@@ -538,6 +538,7 @@ export const he: typeof en = {
   mmName: "שם (רשות)",
   mmAdd: "הוסף",
   mmUnreachable: "נוסף, אבל השרת לא ענה ({name}): עד שיענה תוצג המפה הלא-מקוונת. בדקו את הכתובת, או שהשרת פועל.",
+  mapDataCredit: "מקורות הנתונים",
   mapTail: "שובל",
   mapTailSec: "שניות של שובל",
   mapTailGhost: "השאר בחיוור",

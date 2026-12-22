@@ -90,6 +90,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   const creditRef = useRef<HTMLDivElement>(null);
   const [cz, setCz] = useState<C | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  // Cesium writes its credits' link in English ("Data attribution") - in the screen's language, like every other word
+  useEffect(() => {
+    const a = creditRef.current?.querySelector(".cesium-credit-expand-link");
+    if (a) a.textContent = t("mapDataCredit");
+  }, [cz, t]);
   const [lightMode, setLightMode] = useState(false);
   const widgetRef = useRef<import("cesium").CesiumWidget | null>(null);
   const handlerRef = useRef<import("cesium").ScreenSpaceEventHandler | null>(null);
