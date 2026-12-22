@@ -253,7 +253,7 @@ export const en = {
   msgpStartedOver: "{name}: started over", msgpForget: "Forget the definition", msgpForgetAsk: "Forget what was defined for {name}? The stream stays in the list, as the app finds it.",
   msgpForgot: "{name}: the definition is forgotten", msgpRemove: "Remove from the list", msgpRemoveAsk: "Remove {name} and what was defined for it?",
   msgpRemoved: "{name} removed", msgpMadeStays: "The recording made from it stays open now, but it is not made again when the session opens.",
-  msgpLooking: "Looking for messages…", msgpDefined: "defined", msgpTypes: "{n} types", msgpMsgs: "{n} messages", msgpBad: "{n} bad",
+  msgpLooking: "Looking for messages…", msgpDefined: "defined", msgpTypes: "{n} types", 
   msgpOpen: "Open", msgpCloseEd: "Close",
   msgpLogs: "Logs with messages (MAVLink, ArduPilot, PX4…)", msgpLogsHint: "Each message type of the open logs and recordings: its fields, how many, how often. Click one to plot its fields.",
   msgpType: "Message", msgpFields: "Fields", msgpCount: "Count", msgpRate: "Hz",
@@ -350,7 +350,7 @@ export const en = {
   msgFt8: "8-bit, unsigned", msgFt8s: "8-bit, signed", msgFt16le: "16-bit, LSB first", msgFt16les: "16-bit signed, LSB first", msgFt16be: "16-bit, MSB first",
   msgFt16bes: "16-bit signed, MSB first", msgFt32le: "32-bit, LSB first", msgFt32les: "32-bit signed, LSB first", msgFtF32le: "float (32-bit), LSB first", msgFtF32be: "float (32-bit), MSB first",
   msgTtNumber: "A number", msgTtInt: "A whole number", msgTtText: "Text (a state)", msgTtLat: "Latitude (ddmm.mmmm)", msgTtLon: "Longitude (dddmm.mmmm)", msgTtTime: "Time of day (hhmmss)",
-  msgSummary: "The whole stream by this structure: {n} messages · {bad} with a bad checksum · {unknown} of types not described · {outside} broken frames.",
+  
   msgStep3: "The variables in each message", msgStep3Hint: "Each message's values (fields) in the first messages, read with the fields below. Name them, fix a type, the byte order (LSB / MSB first), a scale or a unit - the values follow at once. The frame itself (header, length, checksum) is set in step 2.",
   msgProposeAgain: "Propose again", msgNoFieldsYet: "A message with no values yet: click its bytes in step 2 (A value starts here), or add fields in the form.",
   msgListTitle: "The messages in the stream ({n}), most first:", msgListIn: "{msg}'s values in the recording",
@@ -398,4 +398,7 @@ export const en = {
   rdShadedConds: "Shaded: {names}.",
   rdAddResult: "Add to report",
   msgGrpLen: "Length", msgGrpType: "Type", msgAtByte: "at byte", msgForced: "The stream is read with:", msgForcedClear: "find it by itself again",
+  msgMakeAll: "Make the recordings ({dirs})", msgMakeAllAgain: "Make the recordings again ({dirs})", msgMadeDir: "\"{name}\" - {k} signals", msgMadeNot: "not made", msgMadeWhere: "In the file list.",
+  msgCntAllGood: "{n} messages, all good", msgCntAllGoodOne: "1 message, good", msgCntFound: "{n} found: {parts}", msgCntGood: "{n} good", msgCntGoodOne: "1 good", msgCntBad: "{n} bad checksum", msgCntBadOne: "1 bad checksum", msgCntBroken: "{n} broken", msgCntBrokenOne: "1 broken", msgCntUnknown: "{n} of types not described", msgCntUnknownOne: "1 of a type not described", msgCntWhole: "The whole stream by this structure:",
+  msgMakeNone: "No good message is found yet - see what step 2 says",
 };

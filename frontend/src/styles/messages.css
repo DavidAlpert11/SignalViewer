@@ -138,6 +138,8 @@
 .msg-values-t th, .msg-values-t td { border: 1px solid var(--line); padding: 1px 6px; text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .msg-values-t th { background: var(--panel-2); font-weight: 600; }
 .msg-made { color: var(--ink); }
+.msg-made-dir { display: inline-block; margin-inline-end: var(--sp-3); }
+.msg-made-dir:not(.ok) { color: var(--muted); }
 /* CP4: Settings -> Confluence */
 .set-cf-ctl { display: grid; grid-template-columns: 1fr; gap: 4px; min-width: 0; }
 .set-cf-ctl .set-cf-url { grid-column: 1 / -1; }

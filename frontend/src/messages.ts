@@ -244,6 +244,40 @@ export async function makeRecording(def: MessageStream, label: string, opts: { p
   return r.run;
 }
 
+/* MSG-1 (owner's review, 2026-12-22): *Make the recording* makes every direction of the stream in one click (it made
+   only the one the TX | RX switch showed, with no word about the other) - a direction not looked at yet gets the
+   structure the app proposes for it. The panel keeps the stream open at step 4 when the page shrinks beside the new
+   tab (`justMade`). */
+let lastMade: { key: string; at: number } | null = null;
+/** Was a recording of this stream made a moment ago? (the panel: keep it open at step 4) */
+export const justMade = (key: string) => !!lastMade && lastMade.key === key && Date.now() - lastMade.at < 15000;
+
+/** The recording of each direction of a definition, one after the other: label -> the recording's id, or null (a
+ *  message said why). */
+export async function makeRecordings(def: MessageStream): Promise<Record<string, string | null>> {
+  const key = def.sources.join(",");
+  const out: Record<string, string | null> = {};
+  let cur = def;
+  lastMade = { key, at: Date.now() };
+  for (const s of streamsOf(def)) {
+    if (!cur.structures?.[s.label]) {
+      try { cur = { ...cur, structures: { ...(cur.structures ?? {}), [s.label]: (await api.messagesSuggest(s.sources, s.params)).structure } }; }
+      catch (e) {
+        const st = useApp.getState();
+        st.toast({ kind: "error", text: translate(st.lang, "msgNone", { name: recordingName(def, s.label), msg: String((e as Error).message) }) });
+        out[s.label] = null;
+        continue;
+      }
+    }
+    out[s.label] = await makeRecording(cur, s.label);
+    // the next direction starts from what this one kept (its `made`)
+    const kept = (useApp.getState().ws.messageStreams ?? []).find((m) => m.sources.join(",") === key);
+    if (out[s.label] && kept) cur = { ...cur, made: kept.made };
+    lastMade = { key, at: Date.now() };
+  }
+  return out;
+}
+
 /** MSG7: one message's values in a tab of their own - a plot per field (the recording made first when it is not yet),
  *  with the lane of every message in order under them. */
 export async function plotMessage(def: MessageStream, label: string, msg: string): Promise<boolean> {

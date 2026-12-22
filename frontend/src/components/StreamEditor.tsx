@@ -3,8 +3,8 @@ import { pickPath, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { api, type LibraryItem, type MessagesInspect, type MessagesSearch, latest } from "../api";
 import type { MessageStream, Structure } from "../store/model";
-import { roleWords, timingWords } from "../msgTiming";
-import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecording, plotMessage, plotTiming, saveToLibrary, streamFor, streamsOf, withFieldNames } from "../messages";
+import { countWords, roleWords, timingWords } from "../msgTiming";
+import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecordings, plotMessage, plotTiming, saveToLibrary, streamFor, streamsOf, withFieldNames } from "../messages";
 import StructureEditor, { FrameEditor } from "./StructureEditor";
 import ChannelView from "./ChannelView";
 import ByteView, { type ByteRole } from "./ByteView";
@@ -143,6 +143,8 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
   const run = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); } finally { setBusy(false); } };
   const made = def.made?.find((m) => m.label === cur);
   const madeRun = made ? runs.find((r) => r.id === made.run) : undefined;
+  const madeRuns = sides.map((label) => ({ label, run: runs.find((r) => r.id === def.made?.find((m) => m.label === label)?.run) }));
+  const madeAll = madeRuns.every((x) => x.run);
   const saveFile = async () => {
     if (!madeRun) return;
     const path = await pickPath({ mode: "save", title: t("msgSaveFile"), exts: [".csv", ".parquet", ".mat", ".h5"], defaultName: madeRun.name.replace(/[\\/:*?"<>|]+/g, "_") + ".csv" });
@@ -179,7 +181,11 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
   const byMsg = useMemo(() => (structure?.messages ?? []).map((m) => ({ m, frames: (info?.frames ?? []).filter((f) => f.message === m.name && f.status === "ok").slice(0, 4) })), [structure, info]);
   const sum = info?.summary;
   const unknownN = sum ? Object.values(sum.unknown).reduce((a, b) => a + b, 0) : 0;
-  const step2Done = !!sum && sum.messages > 0;
+  // MSG-1: one count, one wording (the list's row and the report say the same)
+  const cnt = sum ? { found: sum.found ?? sum.messages + sum.bad, good: sum.good ?? sum.messages, bad: sum.bad, broken: sum.broken ?? 0 } : null;
+  const tw = (k: string, v?: Record<string, string | number>) => t(k as never, v);
+  const num = (n: number) => fmtNum(n, lang, 6);
+  const step2Done = !!cnt && cnt.good > 0;
   const [chOpen, setChOpen] = useState(false);
   useEffect(() => { if (step2Done) setChOpen(true); }, [step2Done]);
   const fmtV = (v: number | string | null) => (v === null || v === undefined ? "—" : typeof v === "string" ? v : fmtNum(v, lang, 6));
@@ -272,7 +278,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
             {info?.error && <p className="hint msg-inspect-err">⚠ {info.error}</p>}
             {info && <ByteView info={info} onRole={onRole} />}
             {sum && (
-              <p className="hint msg-summary">{t("msgSummary", { n: fmtNum(sum.messages, lang, 6), bad: sum.bad, unknown: unknownN, outside: sum.outside })}
+              <p className="hint msg-summary">{t("msgCntWhole")} <b>{countWords(cnt!, tw, num, unknownN)}</b>.
                 {" "}{structure && <button className="linklike msg-table-save" onClick={() => void saveTable()} disabled={busy}>{t("msgTableSave")}</button>}</p>
             )}
             {info && !info.text && <div className="msg-find" dir="ltr">
@@ -327,16 +333,16 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
           <p className="hint">{t("msgStep4Hint")}</p>
           {/* MSG7 (owner, 2026-11-22): what passed and how often - each message with its count and share; ticked ones go
               into the recording, Plot shows one message's values; types the structure does not describe, said */}
-          {sum && sum.messages > 0 && structure && (
+          {sum && cnt && cnt.good > 0 && structure && (
             <div className="msg-list">
-              <span className="hint">{t("msgListTitle", { n: fmtNum(sum.messages + unknownN, lang, 6) })}</span>
+              <span className="hint">{t("msgListTitle", { n: num(cnt.good) })}</span>
               <table className="msg-list-t">
                 <tbody>
                   {[...structure.messages.map((m) => ({ name: m.name, n: sum.byMessage[m.name] ?? 0, known: true })),
                     ...Object.entries(sum.unknown).map(([k, n]) => ({ name: k, n, known: false }))]
                     .filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => {
                       const skipped = !!def.skip?.[cur]?.includes(x.name);
-                      const pc = (100 * x.n) / Math.max(1, sum.messages + unknownN);
+                      const pc = (100 * x.n) / Math.max(1, cnt.good);
                       return (
                         <tr key={x.name} className={`msg-list-row${x.known ? "" : " unknown"}${skipped ? " off" : ""}`}>
                           <td>{x.known
@@ -366,7 +372,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
             </div>
           )}
           <div className="msgp-actions">
-            <button className="btn primary sm msg-make" disabled={busy || !can || !structure} onClick={() => run(() => makeRecording(eff, cur))}>{made ? t("msgMakeAgain") : t("msgMake")}</button>
+            <button className="btn primary sm msg-make" disabled={busy || !can || !structure || (!!cnt && !cnt.good)} title={cnt && !cnt.good ? t("msgMakeNone") : undefined} onClick={() => run(() => makeRecordings(eff))}>{sides.length > 1 ? t(madeAll ? "msgMakeAllAgain" : "msgMakeAll", { dirs: sides.join(" + ") }) : made ? t("msgMakeAgain") : t("msgMake")}</button>
             <button className="btn outline sm msg-savefile" disabled={busy || !madeRun} title={madeRun ? "" : t("msgSaveFileFirst")} onClick={saveFile}>{t("msgSaveFile")}</button>
             <button className="btn outline sm msg-go" disabled={busy || !can} onClick={() => run(() => decodeAsMessages(eff))}>{t("msgpPlot")}</button>
             {/* MT1: how long each message took, the interval between them - histograms (the recording made first) */}
@@ -374,7 +380,12 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
               onClick={() => run(() => plotTiming(eff, cur, sum?.timing))}>{t("msgTimingBtn")}</button>
             <button className="btn outline sm msg-report" disabled={busy || !can} onClick={() => addStreamToReport(eff)}>{t("msgpAddReport")}</button>
           </div>
-          {madeRun && <p className="hint msg-made">✓ {t("msgMadeLine", { name: madeRun.name, k: madeRun.signals.length })}</p>}
+          {sides.length < 2 ? madeRun && <p className="hint msg-made">✓ {t("msgMadeLine", { name: madeRun.name, k: madeRun.signals.length })}</p>
+            // every direction, made or not - nothing is left to guess
+            : madeRuns.some((x) => x.run) && <p className="hint msg-made">{madeRuns.map((x) => (
+              <span key={x.label} className={`msg-made-dir${x.run ? " ok" : ""}`} data-dir={x.label}><b dir="ltr">{x.label}</b>{" "}
+                {x.run ? <>✓ {t("msgMadeDir", { name: x.run.name, k: x.run.signals.length })}</> : <>— {t("msgMadeNot")}</>}</span>))}
+              <span>{t("msgMadeWhere")}</span></p>}
           <p className="hint">{t("msgDlgHint")}</p>
         </li>
       </ol>

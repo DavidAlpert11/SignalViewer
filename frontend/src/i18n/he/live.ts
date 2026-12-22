@@ -252,7 +252,7 @@ export const he: typeof en = {
   msgpStartedOver: "{name}: התחלה מחדש", msgpForget: "שכח את ההגדרה", msgpForgetAsk: "לשכוח את מה שהוגדר עבור {name}? הזרם נשאר ברשימה, כמו שהאפליקציה מוצאת אותו.",
   msgpForgot: "{name}: ההגדרה נשכחה", msgpRemove: "הסר מהרשימה", msgpRemoveAsk: "להסיר את {name} ואת מה שהוגדר עבורו?",
   msgpRemoved: "{name} הוסר", msgpMadeStays: "ההקלטה שנוצרה ממנו נשארת פתוחה עכשיו, אבל לא תיווצר שוב כשהסשן נפתח.",
-  msgpLooking: "מחפש הודעות…", msgpDefined: "מוגדר", msgpTypes: "{n} סוגים", msgpMsgs: "{n} הודעות", msgpBad: "{n} שגויות",
+  msgpLooking: "מחפש הודעות…", msgpDefined: "מוגדר", msgpTypes: "{n} סוגים", 
   msgpOpen: "פתח", msgpCloseEd: "סגור",
   msgpLogs: "לוגים עם הודעות (MAVLink, ArduPilot, PX4 ועוד)", msgpLogsHint: "כל סוג הודעה בלוגים ובהקלטות הפתוחים: השדות שלו, כמה, באיזה קצב. לחיצה מציגה את השדות שלו בגרף.",
   msgpType: "הודעה", msgpFields: "שדות", msgpCount: "כמות", msgpRate: "Hz",
@@ -348,7 +348,7 @@ export const he: typeof en = {
   msgFt8: "8 ביט, ללא סימן", msgFt8s: "8 ביט, עם סימן", msgFt16le: "16 ביט, LSB קודם", msgFt16les: "16 ביט עם סימן, LSB קודם", msgFt16be: "16 ביט, MSB קודם",
   msgFt16bes: "16 ביט עם סימן, MSB קודם", msgFt32le: "32 ביט, LSB קודם", msgFt32les: "32 ביט עם סימן, LSB קודם", msgFtF32le: "float (32 ביט), LSB קודם", msgFtF32be: "float (32 ביט), MSB קודם",
   msgTtNumber: "מספר", msgTtInt: "מספר שלם", msgTtText: "טקסט (מצב)", msgTtLat: "קו רוחב (ddmm.mmmm)", msgTtLon: "קו אורך (dddmm.mmmm)", msgTtTime: "שעה ביום (hhmmss)",
-  msgSummary: "כל הזרם לפי המבנה הזה: {n} הודעות · {bad} עם checksum שגוי · {unknown} מסוגים שלא הוגדרו · {outside} מסגרות שבורות.",
+  
   msgStep3: "המשתנים בכל הודעה", msgStep3Hint: "הערכים (השדות) של כל הודעה בהודעות הראשונות, כפי שהם נקראים לפי השדות שלמטה. תנו להם שמות, תקנו סוג, סדר בתים (LSB / MSB קודם), קנה מידה או יחידה - הערכים מתעדכנים מיד. המסגרת עצמה (כותרת, אורך, checksum) נקבעת בשלב 2.",
   msgProposeAgain: "להציע שוב", msgNoFieldsYet: "יש הודעה בלי ערכים עדיין: לחץ על הבתים שלה בשלב 2 (כאן מתחיל ערך), או הוסף שדות בטופס.",
   msgListTitle: "ההודעות בזרם ({n}), מהנפוצה ביותר:", msgListIn: "הערכים של {msg} בהקלטה",
@@ -395,4 +395,7 @@ export const he: typeof en = {
   rdShadedConds: "מוצלל: {names}.",
   rdAddResult: "הוספה לדוח",
   msgGrpLen: "אורך", msgGrpType: "סוג", msgAtByte: "בבית", msgForced: "הזרם נקרא עם:", msgForcedClear: "למצוא שוב לבד",
+  msgMakeAll: "יצירת ההקלטות ({dirs})", msgMakeAllAgain: "יצירת ההקלטות מחדש ({dirs})", msgMadeDir: "\"{name}\" - {k} סיגנלים", msgMadeNot: "לא נוצרה", msgMadeWhere: "ברשימת הקבצים.",
+  msgCntAllGood: "{n} הודעות, כולן תקינות", msgCntAllGoodOne: "הודעה אחת, תקינה", msgCntFound: "נמצאו {n}: {parts}", msgCntGood: "{n} תקינות", msgCntGoodOne: "אחת תקינה", msgCntBad: "{n} עם checksum שגוי", msgCntBadOne: "אחת עם checksum שגוי", msgCntBroken: "{n} שבורות", msgCntBrokenOne: "אחת שבורה", msgCntUnknown: "{n} מסוגים שלא הוגדרו", msgCntUnknownOne: "אחת מסוג שלא הוגדר", msgCntWhole: "כל הזרם לפי המבנה הזה:",
+  msgMakeNone: "עוד לא נמצאה הודעה תקינה - ראו מה נאמר בשלב 2",
 };

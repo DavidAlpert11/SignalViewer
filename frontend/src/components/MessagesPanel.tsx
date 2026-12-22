@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { actions, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { api, type AnomalyKind, type DecodingItem, type DecodingMatch, type LibraryItem, type StreamLink, type StreamRow, latest } from "../api";
-import { applyDecoding, canTemplate, forgetStream, isMessageLog, keepChannels, messageTypes, saveDecodingTemplate } from "../messages";
+import { applyDecoding, canTemplate, forgetStream, isMessageLog, justMade, keepChannels, messageTypes, saveDecodingTemplate } from "../messages";
+import { countWords } from "../msgTiming";
 import { Icon } from "../icons";
 import { confirmAsk, openMenu } from "./Overlays";
 import StreamEditor from "./StreamEditor";
@@ -145,6 +146,31 @@ export default function MessagesPanel() {
   // UR10 / R48-G2: nothing chosen yet - the first stream is open at once, never a page asking to choose one; a stream the
   // user chose (open[0]) is never overridden
   const current = page ? groups.find(([k]) => k === open[0]) ?? (!open.length ? groups[0] : undefined) : undefined;
+  // MSG-1: the page shrinks beside the plots (a recording was made, its tab opened): the stream worked on stays open -
+  // at step 4 when its recording was just made - instead of every stream folded
+  const worked = useRef<string | null>(null);
+  if (page) worked.current = current?.[0] ?? null;
+  useEffect(() => {
+    const key = worked.current;
+    if (page || !key) return;
+    setOpen((o) => (o.includes(key) ? o : [key, ...o]));
+    // the steps above fill in a moment later (the stream is read again) and would push step 4 away: followed until
+    // they settle, or the user scrolls
+    let ro: ResizeObserver | null = null;
+    const stop = () => { ro?.disconnect(); ro = null; };
+    const id = window.setTimeout(() => {
+      const el = body.current?.querySelector(`[data-key="${CSS.escape(key)}"]`);
+      if (!el) return;
+      const go = () => (justMade(key) ? el.querySelector(".msg-step-4") ?? el : el).scrollIntoView({ block: "start" });
+      go();
+      ro = new ResizeObserver(go);
+      ro.observe(el);
+    }, 150);
+    const end = window.setTimeout(stop, 6000);
+    window.addEventListener("wheel", stop, { once: true, passive: true });
+    window.addEventListener("pointerdown", stop, { once: true });
+    return () => { window.clearTimeout(id); window.clearTimeout(end); stop(); window.removeEventListener("wheel", stop); window.removeEventListener("pointerdown", stop); };
+  }, [page]);                                  // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (k: string) => { setAdding(false); setOpen(page ? [k] : open.includes(k) ? open.filter((x) => x !== k) : [...open, k]); };
   // keyed by the stream too (1.40, owner 2026-11-29): on the page one editor is shown at a time - with the same key
   // for every stream, choosing another stream (the same name in a second file) kept the first one's definition
@@ -154,8 +180,9 @@ export default function MessagesPanel() {
     <div key={r.name} className="msgp-dir">
       {r.error ? <span className="hint">⚠ {r.error}</span> : <>
         <span className="msgp-dir-line">{dirLabel(r) && <><b dir="ltr">{dirLabel(r)}</b>{" "}</>}
-          {t("msgpMsgs", { n: fmtNum(r.count ?? 0, lang, 6) })} · <bdi dir="ltr">{r.header}</bdi>
-          {r.checksum ? <> · <bdi dir="ltr">{r.checksum}</bdi>{r.errors ? <span className="msgp-bad"> {t("msgpBad", { n: r.errors })}</span> : null}</> : null}
+          <span className="msgp-count">{countWords({ found: r.found ?? r.count ?? 0, good: r.good ?? (r.count ?? 0) - (r.errors ?? 0), bad: r.bad ?? r.errors ?? 0, broken: r.broken ?? 0 },
+            (k, v) => t(k as never, v), (n) => fmtNum(n, lang, 6))}</span> · <bdi dir="ltr">{r.header}</bdi>
+          {r.checksum ? <> · <bdi dir="ltr">{r.checksum}</bdi></> : null}
           {" · "}{t("msgpTypes", { n: r.types?.length ?? 0 })}
           {r.anomalies && (r.anomalies.total
             ? <span className="msgp-anom" title={Object.entries(r.anomalies.counts).map(([k, n]) => `${t(`chK_${k as AnomalyKind}` as never)}: ${n}`).join("\n")}>
