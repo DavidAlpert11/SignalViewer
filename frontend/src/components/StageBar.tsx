@@ -180,8 +180,8 @@ export default function StageBar() {
           {[10, 30, 60, 300].map((v) => <option key={v} value={v}>{v} {t("seconds")}</option>)}
         </select>
       </>}
-      <div className="spacer" />
-      {/* CC1: the Inspector's switch - about the plots, so at the stage bar's end (it was in the top row) */}
+      {/* CC1: the Inspector's switch - about the plots, so at the stage bar's end (it was in the top row).
+          RW-1.13: pinned to the first row's end (CSS) - when the bar wrapped it stood alone on a second row */}
       <InspectorToggle />
     </div>
   );

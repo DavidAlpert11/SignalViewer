@@ -32,6 +32,9 @@
    controls on a second row at 1440 px with the Inspector open), then grows up to its tabs' width and scrolls inside */
 .stage-bar > .tabs-wrap { height: 28px; flex: 1000 1 160px; min-width: 160px; max-width: max-content; }
 .stage-bar .tab { height: 28px; }
+/* RW-1.13: the Inspector's switch keeps the first row's end whatever wraps (its place is reserved by the padding) */
+.stage-bar { position: relative; padding-inline-end: 46px; }
+.stage-bar > .insp-toggle { position: absolute; inset-inline-end: 10px; top: 6px; }
 
 /* D8: the Inspector - section titles as eyebrows (A4), numbers in the mono face (.num), a statistic pinned to the run
    at a glance from its line (shown on hover / focus); the timeline's warnings in --warn (amber is the cursor's) */
