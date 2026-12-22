@@ -309,7 +309,7 @@ full `command`), never read as a result and never emptied; not written where you
 
 In *Next runs*, the round's card has one main button, **Run round N**, with *Run until a stop condition* beside it and
 *Stop when* in one line under them (it opens to change it). *Which runs* (folded) holds what round 1 takes from the
-envelope, the scenarios, how the next rounds are chosen and the space; *Other ways to run* holds *Only write the files*,
+envelope, the scenarios, how the next rounds are chosen and the envelope; *Other ways to run* holds *Only write the files*,
 *Run the written files* and *Start over…*. Each a key of the study file's `next` block:
 
 | *Chosen by* | in the study file |
@@ -318,7 +318,7 @@ envelope, the scenarios, how the next rounds are chosen and the space; *Other wa
 | *near the best* (default) - the best sets, their edges and gaps | `"strategy": "near"` (or nothing) |
 | *genetic* - each round bred from the best sets so far, every child a value of the envelope (for many runs a round) | `"strategy": "genetic", "genetic": {"population": 20, "mutation": 0.3, "elite": 2, "seed": 0}` (all optional) |
 | *my optimizer* - ask / tell | `"strategy": "external", "external": {"command": ["python", "my_optimizer.py", "{{state}}", "{{out}}"], "snap": true}` |
-| *a new envelope by hand* - this round's values edited in *Next runs* (`Kp: 1:0.5:3`; empty: as in the space), how many it takes; a value beyond the space asks to widen the space in *Columns and goal* first; kept in the round's record (`history[k].envelope`) | `"strategy": "manual", "manual": {"envelope": {"Kp": "1:0.5:3"}, "pick": {"how": "first", "n": 20}}` |
+| *a new envelope by hand* - this round's values edited in *Next runs* (`Kp: 1:0.5:3`; empty: as in the envelope), how many it takes; a value beyond the envelope asks to widen the envelope in *Columns and goal* first; kept in the round's record (`history[k].envelope`) | `"strategy": "manual", "manual": {"envelope": {"Kp": "1:0.5:3"}, "pick": {"how": "first", "n": 20}}` |
 
 *My optimizer*: before each round the app writes `{{state}}` (`round_<k>/optimizer_state.json`: `names`, the envelope
 as typed, each parameter's values or range, the conditions on the inputs, the goal, every run so far with its values,
@@ -476,7 +476,7 @@ set of inputs. `examples/smart_sweep_demo/sweep_wrapper.py` is one to copy (Pyth
 they come), as a process of its own - `{{study_cli}} wrap` too: *Stop now* ends it with the runs it started, and the
 round's time limit (`status.timeout_s`) applies to it. Once the wrapper has ended, a run with no result has failed
 (the wrapper's exit code was not 0) or has *no results*, and the round ends. Your simulation reads one JSON file (every input of one run, and `"out"`) and writes one CSV row there.
-In the app: *Send runs* → *How to run* → **A wrapper on this PC**, and *Put the example wrapper beside the study*. The same
+In the app: *Next runs* → *Run settings* → **A wrapper on this PC**, and *Put the example wrapper beside the study*. The same
 wrapper runs without the app – the inputs as `name: values` lines, MATLAB-style ranges:
 
 ```bash

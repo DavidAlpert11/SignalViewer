@@ -504,7 +504,7 @@ export const swEn = {
   swNextEdgeHint: "between a set that holds and a neighbour that fails: where the limit really is",
   swNextExport: "Export the next runs",
   swNextGaps: "Fill the gaps",
-  swNextGapsHint: "the corners of the space farthest from every run so far",
+  swNextGapsHint: "the corners of the envelope farthest from every run so far",
   swNextMissing: "Finish what's missing",
   swNextMissingHint: "sets that miss a combination or have a run with no result",
   swNoRecordings: "No recordings: set a column with the runs' files to \"Recording\" in Columns, or say below where they are.",
@@ -536,7 +536,7 @@ export const swEn = {
   swStatusTables: "{n} tables",
   swStatusNoneOpen: "none open",
   swStatusShown: "shown: {part}",
-  swStatusStudyHold: "{n} of {of} values hold in every table",
+  swStatusStudyHold: "{n} of {of} sets hold in every table",
   swStatusRows: "{n} runs",
   swStatusRecordings: "{n} recordings",
   swStatusRecHold: "{n} of {of} within the limits",
@@ -1034,7 +1034,7 @@ export const swEn = {
   swAcOptLimiting: "Limiting (margin)", swAcOptNone: "none holds", swAcOptClosest: "closest: {p}",
   swAcOptLevelHint: "What {goal} gets with each option of {c}: the grey band - from the worst to the best set that holds there; the dash - that option's best.",
   /* SC: a set that misses scenarios */
-  scRunMissing: "Run the missing scenarios", scMissingSent: "The missing scenarios of {n} sets were sent as the next round.",
+  scRunMissing: "Run the missing scenarios", scMissingSent: "The missing scenarios of {n} sets were started as the next round.",
   scMissingList: "Not run: {list}", scOfCombos: "{k} of {n} scenarios",
   scRunMissingHint: "A study run from the app sends them as the next round; otherwise they are written as a run list (each set x only the combinations it misses).",
   /* WP-D2: the Sweeps contour chart - the other parameters held, the best set, the conditions' boundary */
@@ -1076,7 +1076,7 @@ export const swEn = {
   mcDiff: "difference {lo} to {hi}",
   mcLeaders: "The leaders over their samples (95 % interval)", mcInterval: "{lo} – {hi}", mcN: "{n} samples",
   mcMore: "More samples for the leaders", mcMoreHint: "One round: the next seeds for the leading sets only (Monte Carlo per run).",
-  mcMoreSent: "More samples for the leaders were sent as the next round.",
+  mcMoreSent: "More samples for the leaders were started as the next round.",
   mcWarnUpTo: "More samples go up to {up}, but telling the best from the runner-up by {stat} needs at least {need} samples in common: raise Up to samples per set to {need} or more.",
   mcWarnInside: "More samples for the leaders need one run per seed; when your program runs the samples, raise the samples per set instead.",
 };

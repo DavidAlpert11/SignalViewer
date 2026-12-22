@@ -305,7 +305,7 @@ function GoalNeeded({ first }: { first: boolean }) {
   );
 }
 
-/** The demo's loop: Next round / Until converged / Stop / Start over, its live strip and the convergence chart. */
+/** The demo's loop: Run round N / Until converged / Stop / Start over, its live strip and the convergence chart. */
 function DemoControls() {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -314,7 +314,7 @@ function DemoControls() {
   return (
     <section className="lp" aria-label={t("lpTitle")}>
       <div className="rc-buttons">
-        <button className={`btn ${p?.converged ? "outline" : "primary"} sm dm-next`} disabled={running || !p || p.exhausted} onClick={() => { void demoAction("next"); }}>{t("dmNext")}</button>
+        <button className={`btn ${p?.converged ? "outline" : "primary"} sm dm-next`} disabled={running || !p || p.exhausted} onClick={() => { void demoAction("next"); }}>{t("rcRun", { k: (p?.round ?? 0) + 1 })}</button>
         <button className="btn outline sm dm-run" disabled={running || !p || p.exhausted || p.converged} onClick={() => { void demoAction("run"); }}>{t("dmRun")}</button>
         {running ? <button className="btn outline sm" onClick={() => { void demoAction("stop"); }}>{t("dmStop")}</button>
           : <button className="btn ghost sm dm-reset" disabled={!p?.round} onClick={() => { void demoAction("reset"); }}><Icon.Reset /> {t("dmReset")}</button>}

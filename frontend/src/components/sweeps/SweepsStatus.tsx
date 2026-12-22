@@ -14,7 +14,7 @@ export default function SweepsStatus() {
   const demo = useStudyPanel((x) => x.demo);
   // the study's name, else its file's (the student's review: "Study: –" with hw3 named in the top bar)
   const name = useStudyPanel((x) => (x.open && x.study ? x.study.name || studyFileName(x) : ""));
-  const shown = part === "setup" ? t("suTitle") : part === "about" ? t("nvAbout") : part === "run" ? t("swCenterNext") : part === "together" || part === "" ? (demo ? t("dmTitle") : t("nvTogether"))
+  const shown = part === "setup" ? t("swStepColumns") : part === "about" ? t("nvAbout") : part === "run" ? t("swCenterNext") : part === "together" || part === "" ? (demo ? t("dmTitle") : t("nvTogether"))
     : part === "table" && s ? s.name : "";
   return (
     <footer className="status" role="status">

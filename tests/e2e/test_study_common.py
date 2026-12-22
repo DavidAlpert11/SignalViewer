@@ -21,7 +21,7 @@ def _open_card(pg):
 
 def test_the_card_opens_the_panel_with_the_answer_and_the_runs(pg):
     _open_card(pg)
-    assert pg.locator(".cp-count").inner_text().startswith("14 of 150 values hold in every table")
+    assert pg.locator(".cp-count").inner_text().startswith("14 of 150 sets hold in every table")
     first = pg.locator(".cp-rank tbody tr[data-rank='1'] td")
     assert [first.nth(i).inner_text() for i in (1, 2, 3)] == ["1.4", "0.5", "0.8"]        # Kp, Ki, Kd
     pg.locator(".cp-rank tbody tr[data-rank='1']").click()

@@ -503,7 +503,7 @@ export const swHe: typeof swEn = {
   swNextEdgeHint: "בין סט שעומד לשכן שנכשל: איפה הגבול באמת עובר",
   swNextExport: "ייצוא הריצות הבאות",
   swNextGaps: "מילוי פערים",
-  swNextGapsHint: "הפינות במרחב שהכי רחוקות מכל ריצה עד עכשיו",
+  swNextGapsHint: "הפינות במעטפת שהכי רחוקות מכל ריצה עד עכשיו",
   swNextMissing: "השלמת חסרים",
   swNextMissingHint: "סטים שחסר להם צירוף או שיש להם ריצה בלי תוצאה",
   swNoRecordings: "אין הקלטות: סמנו בעמודות עמודה עם קובצי הריצות כ\"הקלטה\", או ציינו למטה איפה הן.",
@@ -535,7 +535,7 @@ export const swHe: typeof swEn = {
   swStatusTables: "{n} טבלאות",
   swStatusNoneOpen: "אף אחת לא פתוחה",
   swStatusShown: "מוצג: {part}",
-  swStatusStudyHold: "{n} מתוך {of} ערכים עומדים בכל הטבלאות",
+  swStatusStudyHold: "{n} מתוך {of} סטים עומדים בכל הטבלאות",
   swStatusRows: "{n} ריצות",
   swStatusRecordings: "{n} הקלטות",
   swStatusRecHold: "{n} מתוך {of} בתוך הגבולות",
@@ -1029,7 +1029,7 @@ export const swHe: typeof swEn = {
   swAcOptLevelHint: "מה {goal} מקבל בכל אפשרות של {c}: הפס האפור - מהסט הגרוע ועד הטוב ביותר שעומדים שם; הקו הקצר - הטוב ביותר של אותה אפשרות.",
   swAcSensLoss: "ההפסד הגדול",
   /* SC: a set that misses scenarios */
-  scRunMissing: "להריץ את התרחישים החסרים", scMissingSent: "התרחישים החסרים של {n} סטים נשלחו כסבב הבא.",
+  scRunMissing: "להריץ את התרחישים החסרים", scMissingSent: "התרחישים החסרים של {n} סטים הופעלו כסבב הבא.",
   scMissingList: "לא רצו: {list}", scOfCombos: "{k} מתוך {n} תרחישים",
   scRunMissingHint: "מחקר שרץ מהאפליקציה שולח אותם כסבב הבא; אחרת הם נכתבים כרשימת הרצות (כל סט × רק הצירופים שחסרים לו).",
   /* WP-D2: the Sweeps contour chart - the other parameters held, the best set, the conditions' boundary */
@@ -1071,7 +1071,7 @@ export const swHe: typeof swEn = {
   mcDiff: "הפרש {lo} עד {hi}",
   mcLeaders: "המובילים על פני הדגימות שלהם (רווח 95%)", mcInterval: "{lo} – {hi}", mcN: "{n} דגימות",
   mcMore: "עוד דגימות למובילים", mcMoreHint: "סבב אחד: הזרעים הבאים לסטים המובילים בלבד (מונטה קרלו בהרצה לכל זרע).",
-  mcMoreSent: "עוד דגימות למובילים נשלחו כסבב הבא.",
+  mcMoreSent: "עוד דגימות למובילים הופעלו כסבב הבא.",
   mcWarnUpTo: "עוד דגימות מגיעות עד {up}, אבל כדי להבדיל בין הטוב ביותר לשני לפי {stat} צריך לפחות {need} דגימות משותפות: העלו את 'עד דגימות לכל סט' ל-{need} או יותר.",
   mcWarnInside: "עוד דגימות למובילים דורשות הרצה לכל זרע; כשהתוכנה שלכם מריצה את הדגימות, העלו במקום זה את מספר הדגימות לכל סט.",
 };
