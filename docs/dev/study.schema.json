@@ -519,7 +519,7 @@
       },
       "dir": {
        "type": "string",
-       "description": "EV3: the folder the runs write to ({{round_dir}} {{round}} {{table}} {{study_dir}}; relative to the study); set, it replaces glob"
+       "description": "EV3: the folder the runs write to ({{round_dir}} {{round}} {{table}} {{study_dir}} {{program_dir}}; relative to the study); set, it replaces glob"
       },
       "pattern": {
        "type": "string",

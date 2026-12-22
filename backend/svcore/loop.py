@@ -18,7 +18,7 @@ import json
 import os
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -699,6 +699,22 @@ def resend_stopped(s: studies.Study) -> Optional[Dict[str, Any]]:
             "runs": len(left), "exhausted": False, "again": True, "resent": sorted(left)}
 
 
+def clean_preview(s: studies.Study) -> Dict[str, Any]:
+    """What emptying before the round the loop sends next would delete (launcher.clean_preview) - of the round it really
+    sends: the last one again when nothing of it came back; nothing when a stopped round goes on (its results stay)."""
+    if s.history and not nothing_back(s):
+        try:
+            if (L._read_record(L.round_dir(s, s.history[-1])).get("ended") or {}).get("reason") == "stopped":
+                st = L.status(s, s.history[-1].round, collect=False, save=False)
+                if any(x["state"] == "missing" or (x["state"] == "failed" and x.get("code") == L.STOPPED) for x in st["runs"]):
+                    return {"round": s.history[-1].round, "clean": L.results_settings(s)["clean"],
+                            "pattern": L.results_settings(s)["pattern"], "dirs": [], "files": 0}
+        except L.LauncherError:
+            pass
+    k = 1 if not s.history else s.history[-1].round + (0 if nothing_back(s) else 1)
+    return L.clean_preview(s, k)
+
+
 def nothing_back(s: studies.Study) -> bool:
     """The last round was sent and no run of it gave a result (its runs failed, or never came back)."""
     if not s.history or not s.history[-1].proposals:
@@ -816,10 +832,20 @@ def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None,
     _STOP[_key(s)] = False
     start = s.history[-1].round if s.history else 0
     t0 = time.time()
+    # SM-E16: the question (`clean: ask`) is asked for the first round only. A later one finds files from before: with a
+    # folder per round it stops and says so; one folder for every round is not emptied again (its earlier rounds' files)
+    asked = L.results_settings(s)["dir"] and L.results_settings(s)["clean"] == "ask"
     while (s.history[-1].round if s.history else 0) - start < limit and not _STOP.get(_key(s)):
         pts = points(s)
         # MC adaptive: while the leaders are not told apart, the next round gives them more samples
         manual = {"samples": True, "adaptive": True} if samples_due(s, pts) else None
+        if asked and (s.history[-1].round if s.history else 0) > start:
+            if not L.per_round(s):
+                clean = None
+            elif clean is None and (pv := clean_preview(s))["files"]:
+                raise L.LauncherError(f"Round {pv['round']} was not started: its results folder "
+                                      f"{next(d['path'] for d in pv['dirs'] if d['files'])} holds {pv['files']} files from "
+                                      "before. Press Next round to say whether to empty it, or empty it always (Run settings).")
         out = run_round(s, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual)
         s = studies.load(s.path)
         if on_round:
@@ -890,7 +916,8 @@ def start_over(s: studies.Study) -> Dict[str, Any]:
     """Round 1 again (the owner, 2026-12-14: "to run anew I had to delete the whole folder"): the rounds sent are
     forgotten (the study's history and the progress file), and their folders, with the whole tables made from them, are
     moved aside into `<rounds' folder>/old_<date-time>/` - kept, never deleted, and no longer read (the study reads
-    `round_*`). The study's settings (envelope, goal, how to run) stay as they are."""
+    `round_*`). SM-E16: a results folder of the round's own elsewhere (`stat/round_1`) is moved too, beside itself
+    (`stat/old_<date-time>/round_1`). The study's settings (envelope, goal, how to run) stay as they are."""
     if busy(s) or L.running(s):
         raise L.LauncherError("A round is running: stop it (Stop now) and wait for it to end, then start over.")
     base = os.path.normpath(os.path.join(s.folder, os.path.dirname(s.next.folder.replace("\\", "/")) or "."))
@@ -901,17 +928,25 @@ def start_over(s: studies.Study) -> Dict[str, Any]:
         dirs |= {os.path.join(base, d) for d in os.listdir(base) if fnmatch.fnmatch(d, pattern) and os.path.isdir(os.path.join(base, d))}
     whole = [L.whole_path(s, t.id) for t in s.tables]
     moving = sorted(d for d in dirs if os.path.isdir(d)) + [f for f in whole if os.path.isfile(f)]
-    old = ""
-    if moving:
-        old = os.path.join(base, "old_" + datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S"))
-        os.makedirs(old, exist_ok=True)
-        for src in moving:
-            os.replace(src, os.path.join(old, os.path.basename(src)))
+    name = "old_" + datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    old = os.path.join(base, name) if moving else ""
+    pairs = L.set_aside(s, [r.round for r in s.history], name) + [(src, os.path.join(old, os.path.basename(src))) for src in moving]
+    done: List[Tuple[str, str]] = []
+    try:
+        for src, to in pairs:
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            os.replace(src, to)
+            done.append((src, to))
+    except OSError as e:                             # a file open in Excel: all of it back, nothing forgotten
+        for src, to in reversed(done):
+            os.replace(to, src)
+        raise L.LauncherError(f"Start over could not move {src} ({e.strerror or e}): close the program that has a file of it "
+                              "open, then try again. Nothing was changed.") from None
     s.history = []
     studies.save(s)
     reset(s)
     _STOP.pop(_key(s), None)
-    return {"moved_to": old, "moved": len(moving)}
+    return {"moved_to": old, "moved": len(pairs)}
 
 
 # ------------------------------------------------------------------ what the panel shows

@@ -315,7 +315,7 @@ CLEAN = ("ask", "always", "never")
 
 def results_settings(s: studies.Study) -> Dict[str, Any]:
     """EV3: where the runs write - a folder (`results.dir`, placeholders {{round_dir}} {{round}} {{table}}
-    {{study_dir}}) and a pattern (`results.pattern`, default `*.csv`); whether it is emptied before a round
+    {{study_dir}} {{program_dir}}) and a pattern (`results.pattern`, default `*.csv`); whether it is emptied before a round
     (`results.clean`: ask / always / never - a study without it: never); how close a row's inputs must be to a run's
     to be its result (`results.match_tol`, relative, default 1e-6). No `dir`: the results glob, as before."""
     ex = s.launcher.results.extra
@@ -339,7 +339,13 @@ def results_dir(s: studies.Study, table: str, k: Optional[int] = None) -> str:
     R = results_settings(s)
     if R["dir"]:
         k, rdir = _round_path(s, k)
-        d = ph.render(R["dir"], {"round": k, "table": table, "round_dir": rdir, "study_dir": s.folder}, "raw", "results.dir")
+        vals = {"round": k, "table": table, "round_dir": rdir, "study_dir": s.folder}
+        if "program_dir" in ph.names(R["dir"]):
+            vals["program_dir"] = program_dir(s)
+            if not vals["program_dir"]:
+                raise LauncherError("The results go into the program folder, and it is not given: Run settings > Folders > "
+                                    "Program folder.")
+        d = ph.render(R["dir"], vals, "raw", "results.dir")
         return os.path.normpath(d if os.path.isabs(d) else os.path.join(s.folder, d))
     pat = ph.render(s.launcher.results.glob, {"run_id": "*", "table": table}, "raw", "results.glob")
     pat = pat if os.path.isabs(pat) else os.path.join(s.folder, pat)
@@ -384,6 +390,12 @@ def run_settings(s: studies.Study) -> Dict[str, Any]:
             "relative": s.launcher.results.extra.get("relative") is True}
 
 
+def program_dir(s: studies.Study) -> str:
+    """The program folder as a full path (`workdir.folder`, relative: to the study); "" when none is given."""
+    f = run_settings(s)["folder"]
+    return os.path.normpath(os.path.join(s.folder, ph.render(f, {"study_dir": s.folder}, "raw", "workdir.folder"))) if f else ""
+
+
 def run_command(s: studies.Study, vals: Dict[str, Any], lists: Dict[str, List[str]], rdir: str) -> Tuple[List[str], str]:
     """One run's command on this PC and the folder it starts in: the program folder (SM-E9, `workdir.folder` - the
     program may then be given by its file name alone), the program's own (`in_program`), else the round's. With
@@ -393,8 +405,7 @@ def run_command(s: studies.Study, vals: Dict[str, Any], lists: Dict[str, List[st
     cfg = run_settings(s)
     start = rdir
     if cfg["folder"]:
-        start = ph.render(cfg["folder"], {"study_dir": s.folder}, "raw", "workdir.folder")
-        start = os.path.normpath(os.path.join(s.folder, start))
+        start = program_dir(s)
         if not os.path.isdir(start):
             raise LauncherError(f"There is no program folder {start}: check it in Run settings > Program folder.")
     elif cfg["in_program"]:
@@ -1392,12 +1403,50 @@ def _inside(path: str, folder: str) -> bool:
         return False
 
 
+def per_round(s: studies.Study) -> bool:
+    """Each round's results go to a folder of its own."""
+    return any(n in ("round", "round_dir") for n in ph.names(results_settings(s)["dir"]))
+
+
+def _made_here(s: studies.Study, d: str) -> bool:
+    """The folder holds a round's list (keep_round_file) of a round of this study."""
+    for f in glob.glob(os.path.join(glob.escape(d), "round_*_runs.json")):
+        try:
+            with open(f, encoding="utf-8") as fh:
+                if _inside(str(json.load(fh)["round_dir"]), s.folder):
+                    return True
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return False
+
+
+def set_aside(s: studies.Study, rounds: Sequence[int], name: str) -> List[Tuple[str, str]]:
+    """SM-E16: the results folders of these rounds that are outside the rounds' own folders (`stat/round_1`), to be moved
+    by Start over beside themselves (`stat/<name>/round_1`: the same drive): (from, to). Left where they are: one folder
+    for every round, and a folder outside the study's that this study did not make."""
+    if not results_settings(s)["dir"] or not per_round(s):
+        return []
+    out: Dict[str, str] = {}
+    for k in rounds:
+        for t in s.tables:
+            d, rdir = results_dir(s, t.id, k), _round_path(s, k)[1]
+            if os.path.isdir(d) and not _inside(d, rdir) and not _inside(rdir, d) and not _inside(s.folder, d) \
+                    and (_inside(d, s.folder) or _made_here(s, d)):
+                out[d] = os.path.join(os.path.dirname(d), name, os.path.basename(d))
+    return sorted(out.items())
+
+
 def _clean_refused(s: studies.Study, d: str, rdir: str) -> str:
-    """Why a results folder may not be emptied ("" = it may): only a folder inside the study's folder - never the
+    """Why a results folder may not be emptied ("" = it may): only a folder inside the study's folder, or (SM-E16: a
+    program that writes into its own `bin`) a folder of the round's own elsewhere that this study made - never the
     study's folder, one holding the study file, or one holding the round's own files."""
-    if not _inside(d, s.folder) or _inside(s.folder, d):
+    if _inside(s.folder, d) or not _inside(d, s.folder) and not per_round(s):
         return (f"The results folder {d} is not inside the study's folder ({s.folder}), so it is never emptied. Choose "
-                f"a folder inside it (e.g. {{{{round_dir}}}}/results), or set *Empty it before the round* to Never.")
+                f"a folder inside it (e.g. {{{{round_dir}}}}/results), one per round (add /round_{{{{round}}}}), or set "
+                "*Empty it before the round* to Never.")
+    if not _inside(d, s.folder) and _pattern_files(d, results_settings(s)["pattern"]) and not _made_here(s, d):
+        return (f"The results folder {d} holds files, and it was not made by this study (it has no round_<k>_runs.json of "
+                "its rounds), so it is never emptied: move them away, or choose another folder.")
     if s.path and _inside(s.path, d):
         return f"The results folder {d} holds the study file, so it is never emptied. Choose a folder of its own."
     if _inside(rdir, d):
@@ -1426,7 +1475,8 @@ def clean_preview(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
 
 def empty_results(s: studies.Study, k: Optional[int] = None) -> int:
     """Empty the round's results folders (the files their pattern finds - nothing else); refused with what to change
-    when a folder may not be emptied. Returns how many files were deleted."""
+    when a folder may not be emptied, or a file stays (open in Excel): the round would read it as its own. Returns how
+    many files were deleted."""
     pv = clean_preview(s, k)
     bad = next((x for x in pv["dirs"] if not x["allowed"]), None)
     if bad:
@@ -1437,8 +1487,9 @@ def empty_results(s: studies.Study, k: Optional[int] = None) -> int:
             try:
                 os.remove(f)
                 n += 1
-            except OSError:
-                pass
+            except OSError as e:
+                raise LauncherError(f"{f} from before could not be deleted ({e.strerror or e}): close it if a program has it "
+                                    "open, then send the round again.") from None
     return n
 
 

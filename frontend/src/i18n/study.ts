@@ -413,7 +413,7 @@ export const en = {
   suResultsHint: "Any file names, one row or many per file. Each row goes to its run: by its file ({{results_file}}), the run's id in the file name, a run_id column, its inputs, or a column with the run's number (the command's -per {{run_index}}: a column per). Rows of no run are kept (matched = 0). The round's list of runs is saved there too (round_1_runs.json).",
   suClean: "Empty it before the round", suClean_ask: "Ask", suClean_always: "Always", suClean_never: "Never",
   suCleanTitle: "Empty the results folder?", suCleanText: "{path} holds {n} files ({pattern}) from before. Empty it before round {k}? Only those files are deleted.",
-  suCleanYes: "Empty it", suCleanNo: "Keep them",
+  suCleanYes: "Empty it", suCleanNo: "Keep them", suCleanKeepRun: "Keep them and run",
   suMerge: "One table from", suMerge_app: "the app (every file)", suMerge_file: "the wrapper's file", suMerge_command: "my program",
   suMergeFile: "The file", suMergeCommand: "The merge command",
   suMergeFileHint: "Your wrapper writes the whole round into this one file ({{round_dir}}, {{results_dir}}, {{round}} may be used); its rows are matched to the runs.",

@@ -412,7 +412,7 @@ export const he: typeof en = {
   suResultsHint: "כל שם קובץ, שורה אחת או רבות בכל קובץ. כל שורה משויכת לריצה שלה: לפי הקובץ ({{results_file}}), מזהה הריצה בשם הקובץ, עמודת run_id, ערכי הקלט, או עמודה עם מספר הריצה (‎-per {{run_index}} בפקודה: עמודה בשם per). שורות שאינן של אף ריצה נשמרות (matched = 0). גם רשימת הריצות של הסבב נשמרת שם (round_1_runs.json).",
   suClean: "לרוקן אותה לפני הסבב", suClean_ask: "לשאול", suClean_always: "תמיד", suClean_never: "אף פעם",
   suCleanTitle: "לרוקן את תיקיית התוצאות?", suCleanText: "ב-{path} יש {n} קבצים ({pattern}) מקודם. לרוקן אותה לפני סבב {k}? רק הקבצים האלה נמחקים.",
-  suCleanYes: "לרוקן", suCleanNo: "להשאיר אותם",
+  suCleanYes: "לרוקן", suCleanKeepRun: "להשאיר אותם ולהריץ", suCleanNo: "להשאיר אותם",
   suMerge: "טבלה אחת מ", suMerge_app: "האפליקציה (כל הקבצים)", suMerge_file: "הקובץ של העוטף", suMerge_command: "התוכנית שלי",
   suMergeFile: "הקובץ", suMergeCommand: "פקודת המיזוג",
   suMergeFileHint: "העוטף שלכם כותב את כל הסבב לקובץ האחד הזה (אפשר {{round_dir}}, {{results_dir}}, {{round}}); השורות שלו משויכות לריצות.",

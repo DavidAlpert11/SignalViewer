@@ -247,7 +247,7 @@ In *Run settings ▸ Where the runs write* (a new study: `{{round_dir}}/results`
 
 | | in the study file |
 |---|---|
-| *Folder* - placeholders `{{round_dir}}`, `{{round}}`, `{{table}}`, `{{study_dir}}`; relative to the study; a plain name typed in the panel gets a sub-folder per round (`stat` → `stat/round_{{round}}`) | `results.dir` (set, it replaces `results.glob`) |
+| *Folder* - placeholders `{{round_dir}}`, `{{round}}`, `{{table}}`, `{{study_dir}}`, `{{program_dir}}` (the *Program folder*); relative to the study; a plain name typed in the panel gets a sub-folder per round (`stat` → `stat/round_{{round}}`) | `results.dir` (set, it replaces `results.glob`) |
 | *Files* - any names (`statistics_*.csv`), one row or many per file, or one file for the whole round | `results.pattern` (default `*.csv`) |
 | *Empty it before the round*: ask / always / never | `results.clean` (absent: never) |
 | how close a row's inputs must be to a run's (relative) | `results.match_tol` (default `1e-6`) |
@@ -256,8 +256,12 @@ Each row is given to its run: the file is the run's `{{results_file}}` (the patt
 the run's id is in the file's name -> a `run_id` column -> its inputs, within `match_tol` (the closest run). A
 `run_id` of your program's own (1, 2, 3 …) is kept as `program_run_id`; a row of no run is kept with `matched = 0` and
 counted (*This round's runs*). Emptying deletes only the files the pattern finds, and only in a folder inside the
-study's folder - never the study's folder itself, one holding the study file or the round's own files (refused with
-what to change). The round's runs are kept beside its results too: `round_<k>_runs.json` (`envelope.json` with each run's
+study's folder, or in a folder per round elsewhere that this study made (it holds the round's `round_<k>_runs.json`; e.g.
+`{{program_dir}}/stat/round_{{round}}`, inside the program's `bin`) - never the study's folder itself, one holding the
+study file or the round's own files, and never files of someone else (said, with *Keep them and run* or cancel). A file
+that cannot be deleted (open in Excel) stops the round before it starts. *Until converged* asks for its first round
+only: with a folder per round it stops before a later one that already holds files. *Start over* moves the rounds' results folders aside too
+(`stat/old_<date-time>/round_1`); nothing is deleted. The round's runs are kept beside its results too: `round_<k>_runs.json` (`envelope.json` with each run's
 full `command`), never read as a result and never emptied; not written where your own merge program's pattern would find it. *Ask*: before a round the app shows the folder and how many files it holds; on the command line,
 `study submit --clean` / `study loop --clean`.
 

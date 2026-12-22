@@ -23,6 +23,10 @@
 
 ### Fixed
 
+- **Sweeps: a results folder outside the study's folder (inside the program's `bin`) no longer stops every round.** An empty one is no question; one this study made, a folder per round, can be emptied; files of someone else are never deleted - you choose to keep them and run, or cancel. `{{program_dir}}` in the results folder is the *Program folder*.
+- **Sweeps, *Start over* left the results in `stat/round_1`,** and they could be read as the new round's. They are moved aside with the rounds, to `stat/old_<date>`; nothing is deleted.
+- **Sweeps, *Until converged* could read old files of a later round as its own:** it stops before such a round and says so. With one folder for every round, "Empty it" empties once, not before each round.
+- **Sweeps: a result file that could not be deleted (open in Excel) was passed over;** the round now says so and does not start.
 - **Sweeps, *near the best* had nothing to propose for a program that writes its run's number** (`-per {{run_index}}` and a result column `per`): the number was read as a scenario, so every set seemed to miss runs. It is an identifier now, also in Columns.
 - **Sweeps: a results folder that cannot be made is said before the runs start** (it was passed over and every run failed). A missing one is made, as before; the question before a round now names it.
 

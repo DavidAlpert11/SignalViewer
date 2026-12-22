@@ -80,8 +80,7 @@ def launcher_clean_preview(req: CleanReq):
     and whether it may be emptied (only a folder inside the study's folder; the reason when not). Nothing deleted."""
     s = study_of(req)
     try:
-        k = (s.history[-1].round + 1 if s.history else 1) if req.next else req.round
-        return launcher.clean_preview(s, k)
+        return loop.clean_preview(s) if req.next else launcher.clean_preview(s, req.round)
     except (launcher.LauncherError, ValueError) as e:
         fail(409, str(e))
 
