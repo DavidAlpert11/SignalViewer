@@ -46,9 +46,14 @@ def test_fewer_buttons_and_clearer_words(pg):
     assert "Automatic flag" in (pg.locator(".ov-flag").first.get_attribute("title") or "")
     pg.locator(".ov-phase", has_text="LOITER").first.click()
     pg.wait_for_selector(".ov-hint", state="detached")
-    # the stage bar's icon-only buttons are in one menu
+    # the stage bar's rare actions are in one menu; RW-1.11: clearing the tab's plots is in Clear ▾ only
     pg.locator(".stage-more").click()
-    assert pg.locator(".menu.ctx button", has_text="Clear this tab's plots").count() == 1
+    pg.locator(".menu.ctx button", has_text="Link value axes").wait_for()
+    assert pg.locator(".menu.ctx button", has_text="Clear this tab's plots").count() == 0
+    assert pg.locator(".menu.ctx button", has_text="Previous zoom (Backspace)").count() == 1
+    pg.keyboard.press("Escape")
+    pg.locator(".topbar .clear-menu-btn").click()
+    assert pg.locator(".menu.ctx button", has_text="This tab's plots").count() == 1
 
 
 def test_what_does_not_apply_is_hidden(pg):

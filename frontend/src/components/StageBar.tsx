@@ -161,7 +161,8 @@ export default function StageBar() {
       <span className="sep" />
       <button className="btn cursor-btn" aria-pressed={cursor.on} onClick={actions.toggleCursor} title={`${t("cursor")} (Space)`}><Icon.Cursor /><span className="hide-narrow">{t("cursor")}</span></button>
       <button className="btn cursor-btn" aria-pressed={cursor.on && cursor.dual} onClick={actions.toggleDual} title={`${t("dualCursor")} (D)`}><Icon.Dual /><span className="hide-narrow">{t("dualCursor")}</span></button>
-      {/* U7: the two icon-only buttons (zoom back, clear the plots) in one labelled menu; UX-4: the clear is named as in File ▾ → Clear ▸ and Ctrl+K */}
+      {/* U7: the rare things about the plots in one labelled menu. RW-1.11: one place each - "Clear this tab's plots" is
+          the first row of the top bar's Clear ▾ (it was here too); the previous zoom is here, not also in every plot's ⋯ ▸ View */}
       <button className="iconbtn stage-more" aria-haspopup="menu" aria-label={t("stageMore")} title={t("stageMore")}
         onClick={(e) => openMenu(e, [
           { label: `${t("zoomBack")} (Backspace)`, run: actions.zoomBack, disabled: !canBack, cmd: "zoomback" },
@@ -169,7 +170,6 @@ export default function StageBar() {
           { label: t("setLinesApply"), run: () => { actions.applyLineDefaults(); }, cmd: "restyle-lines" },     // UR14 (was in Settings)
           // MRp: the tab's states strip is found here too (its own + shows only once it has a row) - the same picker
           { label: t("mrsCmdTab"), run: () => useApp.setState({ stripPick: "tab" }), disabled: !hasRuns, cmd: "mrs-tab" },
-          { label: t("clearAll"), run: actions.clearAllPlots, cmd: "clearplots" },
         ])}><Icon.More /></button>
       <SelectionSegment />
       {streaming && <>

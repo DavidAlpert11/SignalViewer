@@ -9,7 +9,7 @@ import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { canAddNextTo, canSpan, mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
-import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, coveredCells, gridCells, nextPlotSel, tabBandLanes, fileMark, pickPath, rangeKey, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
+import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, coveredCells, gridCells, nextPlotSel, tabBandLanes, fileMark, pickPath, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
 import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
 import { exportRange, placesSpec, plotSpec } from "../plotSpec";
@@ -235,10 +235,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     }) }] : []),
   ];
   const viewItems = (): MenuItem[] => {
-    const st = useApp.getState();
     const hl = highlightItems(plot.id);
     return [
-      { cmd: "zoomback", label: t("ctxZoomBack"), run: () => actions.zoomBack(), disabled: !(st.zoomHistory[rangeKey(tab, plot)] ?? []).length },
       // LY4: this plot only, unless its X is linked to the others (then they reset together - the item says so)
       { cmd: "plot-showall", label: tab.linkX && tab.plots.length > 1 ? t("ly4ShowAllLinked") : t("ly4ShowAllPlot"), run: () => actions.resetPlotZoom(plot.id) },
       { cmd: "plot-axis", label: t("axisLimits") + ((plot.xlim || plot.ylim) ? " •" : ""), run: () => useApp.setState({ axisDialog: plot.id }) },
