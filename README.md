@@ -245,7 +245,7 @@ Examples → an engine on a dyno* - which adds a run-up's vibration as a spectro
 **Send the answer.** One HTML file that opens with the process in brief – the data, what was checked, what it
 shows, the conclusion – then the plots, map and 3D on one time bar. Any browser, no install. *Automatic report*
 writes it from ready-made parts you then edit - it opens on its answer and the key numbers, worked out - on any recording: the verdict against its requirements, what the app's
-own check found, every signal plotted, each signal's mean in each phase (with several files: the signals that differ
+own check found, the statistics of every signal, each signal's mean in each phase (with several files: the signals that differ
 most and the central region of the change - and, when a result is different in some of the runs, what sets exactly
 those runs apart); and on a Sweeps table before you ask it anything (the best set by its worst case over the scenarios, what moves each result, the failures, what to try next); the command line writes it too (`signalviewer-cli report --auto`, `--sweep results.csv`); the *Full flight / test*, *Sweeps* and *Recordings and Sweeps* templates write a whole round,
 and kept as your own they serve the next flight (Help → Examples → *a report and its template*). Or write it yourself in Markdown or **LaTeX** – the app's plots and values in it, a PDF

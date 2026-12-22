@@ -26,6 +26,31 @@ The ready reports have ONE builder, the server's (TM0): `backend/app/autoreport.
 include a new part is changed there only (`tests/test_autoreport.py`). The command line makes reports without the page:
 `prepare` resolves `[[part]]`, `[[plot A, B]]` and `{{ values }}`. A new part works there by itself.
 
+**The catalogue and the automatic report's order (RP-1, owner 2026-12-22: "more relevant, keeping only what is needed").**
+- Ready reports offered (`ready_list`): `auto` (always; not beside `sweeps` when no recording is open), `chain` (a
+  recording with the chain), `compare` (exactly two files), `lab` (a checks file beside a recording), `sweeps` (tables
+  open). `runs` and `combined` are out of the list and still build (`READY_IDS`; `--runs`, a saved choice).
+- `auto` is findings first, paperwork last: `[[bottomline]]` (the verdict, what stands out, the chain's elements that
+  are off, a pair's *Between the files*, the key numbers) -> the parts that found something -> Notes / Conclusion ->
+  Coverage -> How to reproduce -> *How it was checked* (`[[profile]]`, `[[method]]`: with `[[bottomline]]` in the
+  document `[[method]]` also says what it was checked against, the report's id, the stamp and the sign-off line).
+- A section is written only when it applies - decide it in `ready_text` from `scan` / `choice`, or give the part a
+  `quiet` option when only the data can tell (a quiet part that writes nothing takes its heading with it):
+  Results / Coverage with criteria (`scan["checks"] or choice["profile"]`); `[[quality | quiet]]`; `[[profile]]` when
+  guessed or chosen; Navigation with two objects in ONE recording (`two_in_one`); `[[campaign cpk]]` from `CPK_FROM`
+  (30) runs; `[[verdicts | observations]]` under Observations when nothing is declared; `[[moments | flags, quiet]]`.
+- From `CAMPAIGN_FROM` (3) files `auto` IS the several-runs report (`runs` gives the same text): nothing per file - no
+  `[[states]]`, `[[overview]]`, `[[moments]]`, `[[tracking]]`, `[[chain table]]`; the observations in one table
+  (`[[health | quiet, table]]`), the tracks on one map (`[[trajectory | map]]`). A new per-file part goes into the
+  one / two files branch only.
+- The library (`partCategories`) lists ONE entry per part: an option (`| table`, `| tol 2`) or a rarely used part goes
+  into the `?` help (`rdHelpMore`, `i18n/report.ts`), not into the list; a part that needs something (criteria,
+  tolerances, three runs) is offered only then; a category with nothing found is named in the one *Not in these
+  files* line. Every name and option ever listed must keep reading: add it to `OLD_INSERTS`
+  (`reportReady.test.ts`) and `OLD` (`tests/test_report_rp1.py`) when you take an entry out of the list.
+- The Report screen's own words are in `frontend/src/i18n/report.ts` + `i18n/he/report.ts` (the older `rd…` / `rp…`
+  keys in `live.ts`); a word the server says too is listed in `tools/report_words.py`.
+
 Several runs: `backend/app/reportparts_runs.py` (`[[runs]]`, `why()` shared with `[[sweep why COLUMN]]` and the CLI's
 `why`), the ranking in `backend/svcore/apart.py`.
 
@@ -44,7 +69,7 @@ Several runs: `backend/app/reportparts_runs.py` (`[[runs]]`, `why()` shared with
 3. **The app** - the name in `PARTS` (`frontend/src/reportDoc.ts`); the library entry in
    `frontend/src/reportReady.ts partCategories` (and `autoreport.ready_text` if a ready report should include it); what the
    library needs to know in `scan()` (`app/reportparts.py`) and `ReportScan` (`api.ts`). Labels in
-   `frontend/src/i18n/live.ts` and `i18n/he/live.ts` (`rp…`). The `?` help text (`rdHelpText`) lists the parts (a Vitest in `reportDoc.test.ts` fails when one is missing).
+   `frontend/src/i18n/live.ts` and `i18n/he/live.ts` (`rp…`; new ones in `i18n/report.ts`). The `?` help text (`rdHelpText`, and `rdHelpMore` for what is typed, not listed) lists the parts (a Vitest in `reportDoc.test.ts` fails when one is missing).
 4. **Tests** - `backend/tests/test_report_parts.py`: the numbers on a signal whose answer is known (and a needle);
    the demo end to end (`examples/report_demo`); a part that finds nothing. Vitest `src/reportReady.test.ts`,
    `src/reportDoc.test.ts`. e2e `tests/e2e/test_report_parts.py` when the library or the screen changes.

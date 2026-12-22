@@ -93,20 +93,62 @@ not one format:
 
 ![The ready-made parts beside the text, and the automatic report's What to look at](images/48_report_parts.png)
 
-**Ready reports** - one click writes a whole report made of parts: *Automatic report* (everything found, on any
-recording - 1.50: what to look at, the verdict against the requirements when a checks file is beside the recording,
-the recording with every signal plotted, the automatic check, the scenario with each signal's mean in each state,
-its moments, commanded vs actual, navigation, the chain's final table, the differences between the files - only the
-parts that have something to find; with a checks file, how to reproduce the verdict from the command line), *Comparison of the files* (1.54: it opens with the verdict and what changed between the runs - `[[comparison]]` - before the signals' differences; two files that look like runs of one set-up - they share half their signals or more and start together, as the Join question judges them - also get *Where the two runs parted*, `[[parted | top 10]]`), *Several runs - what sets some apart* (1.50, three files or more; 1.54: it opens with the verdict and each check's pass rate across the runs, the worst run and the intermittent checks - `[[campaign]]`), *Flight end to end* (1.57: what the recording is and its files under the title; the trajectory, the 6-DOF, the sensors, the navigation, the guidance, the control in that order, each section folding; several flights - chosen by their ticks - each in its own section, then *Comparison of the scenarios*: the conditions that differ, the stages side by side, what changed most, the tracks together, the signals that differ most - `[[chain scenarios]]`). Any part takes `\| of NAME` to read one of the open recordings, *Lab sheet* (offered when they fit). One builder writes them, the same the command line's `report --auto` uses (*Verification*, *Control review*, *Navigation review*, *Link review* and *Full flight / test report* became the automatic report - it has every part they had; a report written from them still opens). A report nobody wrote yet
-is replaced; otherwise the parts go in where the cursor is. Edit the result like any text - delete a part, move it,
-write around it. **Save as my report template…** keeps your report under a name and offers it again in any
-session; **My parts** (at the end of the list) keeps any piece you select in the text - a paragraph, a table, a few
+**A report nobody wrote yet offers the automatic report itself**: a card at the top - *Make the automatic report of
+<file>* (one click, one Undo back) or *Start empty*.
+
+**Ready reports** - one click writes a whole report made of parts. Four, and only the ones that fit what is open:
+
+| Ready report | Offered | What it writes |
+|---|---|---|
+| *Automatic report* | always (with tables open in Sweeps and no recording, the Sweeps report is it) | everything found - see below |
+| *Comparison of the files* | exactly two files open | what changed: the signals that differ and the central region of the change, the checks that pass in one and fail in the other (`[[comparison]]`), and for two runs of one set-up *Where the two runs parted* (`[[parted | top 10]]`) |
+| *Flight end to end* | a recording with the guidance-navigation-control chain | what the recording is and its files under the title; the trajectory, the 6-DOF, the sensors, the navigation, the guidance, the control in that order, each section folding; several flights - chosen by their ticks - each in its own section, then *Comparison of the scenarios* (`[[chain scenarios]]`) |
+| *Sweeps report* | a table or a study open in Sweeps | the answer of each table |
+
+A *Lab sheet* is offered where a checks file is beside a recording (see below). Any part takes `\| of NAME` to read
+one of the open recordings.
+
+**The automatic report: findings first, paperwork last** (1.62). It opens with the verdict, what stands out and the
+key numbers - the first page alone answers. Then only the sections that have something to say, in this order; the
+method, the hashes, how to reproduce and the *Reviewed by* line are the last section, *How it was checked*.
+
+| Open | The sections |
+|---|---|
+| one recording | the opening (the verdict; *What stands out*; with the chain, *In the chain* - its elements that are off; *At a glance*) · *Results* · *Data quality* · *Observations* (the automatic check; what a suggested profile's limits saw) · *Messages* · *Which part is off or limited* (the chain at a glance: what is off, limited or partly checked - the sound elements in one line) · *Commanded vs actual* · *Navigation* · *The scenario* (the track, the states along it) · *Special moments* (what the recording flags: spikes, a stuck or saturated signal, a gap) · *Appendix* (the statistics, one table) · *Coverage* · *How to reproduce* · *How it was checked* |
+| two | the same, and the first page says what changed (*Between the files*); *Differences between the files* comes first; the tracks on one map; one statistics table with a column per file. With a tolerances file beside a model and its test, *Fidelity* judges the pair instead |
+| three or more | the several-runs report (the command line's `--runs` writes the same): *Across the runs* (each check's pass rate, the worst run, the intermittent checks - `[[campaign]]`) · *Results* · *The runs side by side* · *What sets the different runs apart* (five runs or more) · *Observations* as one table over the runs · *The tracks together* · *Differences between the files* · *How it was checked*. Nothing per file: no statistics, states or tracking of each run |
+
+A section is written only when it applies: *Results* and *Coverage* with something declared (a checks file, a profile
+you chose); *Data quality* when a recording is in doubt or a verdict was affected (else the method's line says
+*data quality: usable*); the profile's paragraph when a kind is guessed or chosen; *Navigation* with two objects in
+one recording; *Capability across the runs* (`[[campaign cpk]]`) from 30 runs. One builder writes the ready reports,
+the same the command line's `report --auto` uses (*Verification*, *Control review*, *Navigation review*, *Link
+review*, *Full flight / test report*, and since 1.62 *Several runs* and *Recordings and Sweeps together* became the
+automatic report - a report written from them still opens, and every part's name still reads). A report nobody
+wrote yet is replaced; otherwise the parts go in where the cursor is. Edit the result like any text - delete a part,
+move it, write around it.
+
+**The library** lists your own things first - the session's **tabs and plots**, **a value** - then the ready-made
+parts by category, one entry per part. A category the open files have nothing for is not listed; one line under the
+list names them (*Not in these files: …*). A part's options (`| table`, `| tol 2`, `| position`) and the rarely used
+parts are typed - the editor's **?** lists them. *Opening and verification* has **Judge as** - the kind of vehicle
+whose limits judge the recording; the ready reports are written with it.
+
+**Save as my report template…** (the report's ⚙, with *Export my templates…* / *Import templates…*) keeps your report
+under a name and offers it again in any
+session (★ under Ready reports); **My parts** (at the end of the list) keeps any piece you select in the text - a paragraph, a table, a few
 parts with their options - under a name, one click into any report; a session template saved from the template library carries the report too, and opening it on the next
 recording brings the report (only when that session has no report of its own yet).
 
+**Saving the report**: one control at the top right - **Save as HTML** (the page: every plot live, opens anywhere),
+and beside it PDF, Word, a presentation, **Markdown** (1.62: the text with the plots as pictures in a folder beside
+it - what `report --format md` writes), a Confluence page, a LaTeX project. The report's language is chosen beside
+it; the ⚙ has the source (Markdown or LaTeX), the theme, your templates, *Empty* and *Back to the report made from
+the open tabs*.
+
 **Report templates** (1.45): the ready reports are templates for a whole round of work - the *Automatic report*
-(every part the open recordings have), *Sweeps report* (the answer of the table open in Sweeps - with several tables open, a section for each,
-`[[sweep NAME]]`) and *Recordings and Sweeps together* (the tuning chosen in Sweeps, then the flight that tests it).
+(every part the open recordings have - with tables open in Sweeps too, *The tuning (Sweeps)* in it) and *Sweeps report* (the answer of the table open in Sweeps - with several tables open, a section for each,
+`[[sweep NAME]]`).
 A template names no file: each part fills from what is open when the report is made, and a part with nothing open
 says so in its place - so keep it (*Save as my report template…*), then on the next flight open the recordings in
 Recordings and the table in Sweeps, and pick it under Ready reports (★). A report with `[[sweep]]` opened before
@@ -115,13 +157,12 @@ Opened from Sweeps (the top row's *Report*) on a report nobody wrote yet, the Re
 *Start with the Sweeps report*, one click, one Undo back; a report you wrote is never replaced. The Report is an
 area of its own: Recordings' tool rail (Data, Create, Compare…) is not beside it - *Recordings* in the top row goes back.
 
-**Which opens a report.** Three parts give the answer first; put one of them first, as the kind of report asks:
-
-| The report | Open it with | It says |
-|---|---|---|
-| a verification against requirements (a checks file, a profile) | `[[bottomline]]` | pass / fail against what was declared, the counts, the files, the top events |
-| a quick look at any recording, nothing declared | `[[answer]]` | one sentence from what the parts found, and the key numbers at a glance |
-| an investigation, or a report you write | your own answer, then `[[summary]]` | the most important things the parts below found, worst first, each linked |
+**What opens a report.** `[[bottomline]]` - one opener for every kind of report: pass / fail against what was
+declared (with nothing declared it says so in one line and counts the observations), the top events, what the chain
+and the comparison found, the key numbers at a glance. In a document that has `[[method]]` the hashes, the report's
+id, what it was checked against and the sign-off line are said there, at the end. `[[answer]]` (one computed
+sentence and the key numbers) and `[[summary]]` (*What to look at*: the parts' findings, worst first, each linked)
+are the older openers - they still work, typed; the library lists the one.
 
 **Which part compares files.** Each answers its own question:
 
@@ -352,7 +393,7 @@ differs between them.
 
 ### A lab sheet
 
-For a course: *Ready reports* ▸ **Lab sheet** writes a sheet a student fills in - **The question** (yours to write:
+For a course: *Ready reports* ▸ **Lab sheet** (offered when a checks file is beside the recording) writes a sheet a student fills in - **The question** (yours to write:
 what to show, on which signals, what it is judged by), an empty **Your answer**, the **requirements** judged on the
 student's own recording (`[[requirements]]` - a checks file beside it, or `checks.json` in its folder), the
 commanded / actual pairs when the names show some (`[[tracking]]`), the recording and a conclusion. Write the
@@ -453,13 +494,13 @@ page itself.
   when installed) is drawn by TeX in the preview, the PDF and Word, and goes as it is into the LaTeX export. The
   toolbar's **Insert ▾ → A LaTeX block** puts one in (*Insert ▾* also holds a table, math, a callout, a page
   break, a picture and a comment).
-- **Written in → LaTeX** (the Report screen's head): the report becomes a LaTeX document (`\documentclass…`) - your
+- **Source → LaTeX** (the Report screen's ⚙): the report becomes a LaTeX document (`\documentclass…`) - your
   preamble, your packages, `\section`, `tabular`, `align`, `\includegraphics`. The app's references still work in it:
   `[[Attitude.Roll]]` is a figure (the plot as a vector PDF, every point counted), `[[Attitude]]` the whole tab, a
   ready-made part (`[[tracking]]`, `[[messages]]`, `[[summary]]`…) its sections and tables, `[[toc]]`
   `\tableofcontents`, `{{ max(Roll) }}` the number. The **preview is the PDF** LaTeX makes (a moment after you stop
   typing); an error says its **line** in your text - click it to go there. The app loads `graphicx`, `booktabs`,
-  `longtable`, `xcolor`, `amsmath` and `hyperref` when your preamble has not. *Written in → Markdown* goes back to the
+  `longtable`, `xcolor`, `amsmath` and `hyperref` when your preamble has not. *Source → Markdown* goes back to the
   report made from the tabs (the LaTeX text stays in Undo).
 - **PDF (LaTeX)** - the report typeset by this computer's LaTeX (XeLaTeX first: Hebrew, any system font; then
   LuaLaTeX, then pdfLaTeX - English only).
