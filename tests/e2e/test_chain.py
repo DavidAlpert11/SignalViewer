@@ -7,7 +7,7 @@ names each planted fault in its stage; Settings carry the chain's bounds; Name y
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_example, pg  # noqa: E402,F401
+from test_features import S, env, found_chip, open_example, pg  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
 
@@ -21,9 +21,8 @@ def no_written_report(pg):
 def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     open_example(pg, "gncEndToEnd")
     no_written_report(pg)
-    chip = pg.locator(".found-chip.found-gnc")
-    chip.wait_for(timeout=30000)
-    assert "7 stages of the chain" in chip.inner_text()
+    chip = found_chip(pg, "gnc")
+    assert "7 stages" in chip.inner_text()
     chip.click()
     # a tab per stage, named with its status mark; the model's data has no time plot (it is in the report)
     pg.wait_for_function("['✖ 6-DOF on its own', '✖ Sensors', '✖ Guidance', '✖ Control', '◐ Actuators (servos)', '◐ Mixer']"
@@ -50,7 +49,7 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     pg.locator(".areas button[data-area=report]").click()          # Report again: back to the plots
     pg.evaluate("window.__sv.setState({ foundDone: [], panel: 'data' })")   # the used chip offered again, in the Data panel
     with pg.expect_request(lambda r: r.url.endswith("/api/chain") and '"profile":"drone"' in (r.post_data or "")):
-        pg.locator(".found-chip.found-gnc").click()
+        found_chip(pg, "gnc").click()
 
 def test_settings_have_the_chains_bounds_and_the_guide_its_rows(pg):
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
@@ -78,7 +77,7 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     *Where it would land if it fell now* asks which tracks and gives a moving impact point; an event marked ☆ is a
     finding the ready report lists; the report's panels are sized by dragging the lines between them"""
     open_example(pg, "gncEndToEnd")
-    pg.locator(".found-chip.found-gnc").click()
+    found_chip(pg, "gnc").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground')))", timeout=60000)
     fall = S(pg, "s.runs.find(r => r.format === 'derived').signals.filter(x => x.name.includes('fall.')).map(x => x.name)")
     assert any(n.endswith(".alt") for n in fall), fall
@@ -126,8 +125,7 @@ def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_r
     report has the Mission stage and, with the simulation and the test open, The model against reality."""
     open_example(pg, "bridgeInspection")
     no_written_report(pg)
-    chip = pg.locator(".found-chip.found-gnc").first
-    chip.wait_for(timeout=30000)
+    chip = found_chip(pg, "gnc")
     chip.click()
     pg.wait_for_function("(window.__sv.state().ws.places || []).length === 38", timeout=40000)
     places = S(pg, "s.ws.places")

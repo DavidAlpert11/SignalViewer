@@ -1,7 +1,7 @@
 import { countRender } from "../perf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { actions, activeTab, rangeKey, recordingExtent, tabBandLanes, useApp, type PlayMode } from "../store";
-import { stateColor } from "../values";
+import { cursorDecimals, cursorTimeText, stateColor } from "../values";
 import { api } from "../api";
 import { envelopePath, panSpan, pullEdge, shownWindow, type Span } from "../timelineView";
 import { fmtNum, useT } from "../i18n";
@@ -134,6 +134,9 @@ export default function Timeline() {
   const now = cursor.on && cursor.t1 !== null ? cursor.t1 : null;
   // F28: one way of writing a moment - seconds as recorded (default), or a clock from the start (Settings)
   const clock = (v: number) => (timeFormat === "clock" ? fmtClock(v - t0, span) : fmtSec(v, span, lang));
+  // RW-1.9: in seconds the cursor's time is the one text every place writes (fixed decimals: no jumping while it plays)
+  const tDec = cursorDecimals(runs);
+  const nowText = (v: number) => (timeFormat === "clock" ? fmtClock(v - t0, span) : cursorTimeText(v, tDec, true));
 
   /* dragging on the track: the time follows the pointer, at most once per frame */
   const timeAt = (clientX: number) => {
@@ -191,7 +194,7 @@ export default function Timeline() {
   const track = (
     <div className="tl-track" ref={trackRef} dir="ltr" role="slider" tabIndex={0} aria-label={t("timeline")}
       aria-valuemin={0} aria-valuemax={Math.round(span * 1000) / 1000} aria-valuenow={now === null ? 0 : Math.round((now - t0) * 1000) / 1000}
-      aria-valuetext={now === null ? t("tlHint") : clock(now)}
+      aria-valuetext={now === null ? t("tlHint") : nowText(now)}
       title={t("tlHint")} onPointerDown={onDown} onKeyDown={onKey}>
       {open && modes.length > 0 && (
         <div className="tl-modes" aria-hidden="true">
@@ -269,7 +272,7 @@ export default function Timeline() {
         <TrailRow />
       </div>
       <span className="tl-clock" title={now === null ? "" : fmtNum(now, lang, 9)}>
-        {now === null ? "–" : clock(now)} <span className="hint">/ {timeFormat === "clock" ? fmtClock(span, span) : clock(t0 + span)}</span>
+        {now === null ? "–" : nowText(now)} <span className="hint">/ {timeFormat === "clock" ? fmtClock(span, span) : clock(t0 + span)}</span>
       </span>
       <select className="mini-select" dir="ltr" value={speed} onChange={(e) => useApp.setState({ playSpeed: Number(e.target.value) })}
         aria-label={t("tlSpeed")} title={t("tlSpeed")}>

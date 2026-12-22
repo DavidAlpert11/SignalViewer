@@ -199,6 +199,23 @@ def goto_folder(pg, folder):
         raise
 
 
+def found_chip(pg, name, timeout=30000):
+    """RW-1.12: a chip of the *Found in this file* line - more than two chips are folded into "n ▸", opened here
+    first (a no-op while the line shows them). Returns the chip, visible."""
+    import time
+    chip = pg.locator(f".found-chip.found-{name}").first
+    end = time.time() + timeout / 1000
+    while time.time() < end:
+        if chip.count() and chip.is_visible():
+            return chip
+        fold = pg.locator(".found-bar .found-fold[aria-expanded='false']")
+        if fold.count():
+            fold.first.click()
+        pg.wait_for_timeout(200)
+    chip.wait_for(timeout=1000)
+    return chip
+
+
 def open_files(pg, *names, options=False, clear=True):
     pg.keyboard.press("Control+o")
     goto_folder(pg, pg.env["data"])
@@ -254,7 +271,7 @@ def range_changed(pg, before, timeout=5000):
 
 def clear_plots(pg):
     """The stage bar's eraser empties this tab's plots (the other scopes: the top bar's Clear)."""
-    pg.click(".stage-more"); pg.locator(".menu.ctx button", has_text="Clear this tab's plots").click()     # U7: in the stage bar's ⋯
+    pg.locator(".topbar .clear-menu-btn").click(); pg.locator(".menu.ctx button", has_text="This tab's plots").click()     # RW-1.11: Clear ▾ is its one place
 
 
 def clear_everything(pg):
@@ -1333,7 +1350,7 @@ def test_compare_same_segment_across_runs(pg):
     file, compared from each one's own start; clicking a signal shows them aligned in a new tab."""
     open_files(pg, "run_a.csv", "run_b.csv", "run_c.csv")
     pg.click("[aria-label='Compare runs']")
-    pg.locator(".cmp-panel .seg.wide button", has_text="A segment").click()
+    pg.locator(".cmp-panel .seg.wide button", has_text="Segment").click()
     pg.locator(".seg-pick label:has-text('State signal') select").select_option("Gear")
     pg.locator(".seg-pick label:has-text('Value') select").select_option("2")
     pg.wait_for_function("document.querySelectorAll('.seg-wins li').length === 3")
@@ -1360,13 +1377,15 @@ def test_smart_start_card(pg):
     open_files(pg, "start.bin")
     card = pg.locator(".start-card")
     card.wait_for(timeout=20000)
-    assert "ArduPilot" in card.locator(".start-tpl b").inner_text()
+    assert card.locator(".start-tpl").count() == 0                      # RW-1.3: the view is the empty plot's chip, once
+    chip = pg.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="ArduPilot").first
+    chip.wait_for()
     rows = card.locator(".hrow")
     assert 1 <= rows.count() <= 3 and "error" in rows.first.get_attribute("class")      # the worst first
     assert S(pg, "s.ws.tabs.every(t => t.plots.every(p => !p.signals.length))")         # nothing applied by itself
     rows.first.locator(".pchange.span").first.click()                                  # jump to the finding
     pg.wait_for_function("window.__sv.state().cursor.dual")
-    card.get_by_role("button", name="Open it").click()
+    chip.click()
     # U2: the view is open - the findings fold into "N findings" beside the timeline (off the plots)
     pg.wait_for_selector(".findings-dock")
     pg.wait_for_function("!document.querySelector('.start-card')")
@@ -1948,7 +1967,9 @@ def test_open_with_new_files(pg):
     pg.wait_for_function("document.querySelectorAll('.dsig').length === 1")
     pg.click("[aria-label='Data']")
     chips_before = chips(pg)
-    pg.locator(".side-head [aria-label='Replace the input files…']").click()
+    assert pg.locator(".side-head [aria-label='Replace the input files…']").count() == 0     # RW-1.7: one place, File ▾
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="Replace the input files…").click()
     pg.wait_for_selector(".rt-dialog")
     pg.wait_for_selector(".rt-status.ok")
     assert pg.locator(".rt-pick select").input_value().endswith("run_013.csv")       # newest with the same pattern

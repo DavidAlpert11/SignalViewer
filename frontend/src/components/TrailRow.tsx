@@ -40,11 +40,12 @@ export default function TrailRow() {
         aria-label={t("mapTail")} aria-valuetext={whole ? t("tlTrailWhole") : label} title={t("tlTrailSlideHint")}
         onChange={(e) => useApp.setState({ tailPreview: { plotIds: ids, tail: posToTail(+e.target.value, len) } })}
         onPointerUp={done} onKeyUp={done} onBlur={done} />
-      {/* OR-D3: the words beside the field say "all" / "no trail" - the field does not say them again as its placeholder */}
+      {/* OR-D3: the words beside the field say "no trail" - the field does not say them again as its placeholder.
+          RW-1.13: "all" (the trail from the start) is said IN the field, once - an empty box stood beside the word */}
       <input type="number" className="tl-trail-sec" min={0.1} step="any" value={draft ?? (!whole && cur > 0 ? String(cur) : "")}
-        placeholder="" aria-label={t("tlTrailSecHint")} title={t("tlTrailSecHint")}
+        placeholder={!whole && cur === 0 ? label : ""} aria-label={t("tlTrailSecHint")} title={t("tlTrailSecHint")}
         onChange={(e) => setDraft(e.target.value)} onBlur={typed} onKeyDown={(e) => { if (e.key === "Enter") typed(); }} />
-      <span className="hint tl-trail-now">{whole ? "" : cur > 0 ? t("mapTailSec") : label}</span>
+      {!whole && cur !== 0 && <span className="hint tl-trail-now">{cur > 0 ? t("mapTailSec") : label}</span>}
       <button type="button" className="btn tl-trail-all" aria-pressed={whole} title={t("tlTrailWholeHint")}
         onClick={() => set(own === null ? { tail: 0 } : { tail: undefined, tailGhost: undefined })}>{t("tlTrailWhole")}</button>
       {!whole && <label className="check tl-trail-ghost" title={t("mapTailGhostHint")}>

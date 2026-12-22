@@ -10,7 +10,7 @@ import { fileMark, plotNumber, shownPlot, showFileTags, actions, activeTab, rang
 import { recordingOf } from "../recordings";
 import { setpointsIn } from "../desired";
 import { fmtInt, fmtNum, useT, type TKey } from "../i18n";
-import { inkOn, labelsOf, labelText, stateColor, timeDecimals } from "../values";
+import { cursorDecimals, cursorTime, cursorTimeText, inkOn, labelsOf, labelText, stateColor } from "../values";
 import { Icon } from "../icons";
 import { unitOf } from "../units";
 import { copyText } from "../errorReport";
@@ -185,7 +185,7 @@ export default function Inspector() {
   const [lazyDiscrete, setLazyDiscrete] = useState<Record<string, boolean>>({});
 
   const tab = activeTab(ws);
-  const tDec = timeDecimals(runs);
+  const tDec = cursorDecimals(runs);        // RW-1.9: the same text as the plot's flag, the timeline and the status bar
   // UAT2: a spectrum / frequency response is not read at a time - its values are on the plot under the mouse; the
   // time cursors' values and the time statistics are not shown for it
   const onFreqAxis = (p: typeof tab.plots[number]) => p.mode === "fft" || p.mode === "spec";
@@ -357,14 +357,15 @@ export default function Inspector() {
               <div className="ctime"><span className="lbl">T2</span>
                 <NumInput label="T2" value={cursor.t2 ?? 0} digits={tDec} onCommit={(v) => setT("t2", v)} /></div>
               <div className="ctime"><span className="lbl">ΔT</span>
-                <span className="num">{fmtNum(Number(((cursor.t2 ?? 0) - (cursor.t1 ?? 0)).toFixed(tDec)), lang, 7)}</span></div>
+                <span className="num">{cursorTimeText(cursorTime(cursor.t2 ?? 0, tDec) - cursorTime(cursor.t1 ?? 0, tDec), tDec)}</span></div>
               {/* ANA F6: the frequency of one period between the cursors */}
               <div className="ctime ana-freq" title={t("anaFreqHint")}><span className="lbl">1/ΔT</span>
                 <span className="num">{(() => { const f = freqOf(cursor.t1, cursor.t2); return f === null ? "—" : <bdi dir="ltr">{fmtNum(f, lang, 5)} Hz</bdi>; })()}</span></div>
             </>}
             {rows.length > 0 && (
               <table className={`vals${dual ? " dualtbl" : ""}`}>
-                <thead><tr><th></th><th>T1</th>{dual && <><th>T2</th><th>Δ</th><th>{t("slope")}</th></>}</tr></thead>
+                {/* RW-1.9: one cursor - its "T1" is the field above, not a column head again */}
+                {dual && <thead><tr><th></th><th>T1</th><th>T2</th><th>Δ</th><th>{t("slope")}</th></tr></thead>}
                 <tbody>
                   {rows.map(({ s }) => {
                     const [a, b] = cvals[s.sig] ?? [null, null];

@@ -24,7 +24,6 @@ import { applySyncOffset } from "../sync";
 import { openMenu, prompt } from "./Overlays";
 import { pickPath } from "../store";
 import { describeTransform } from "../transforms";
-import { startRetarget } from "../files";
 import { SIGNAL_MIME } from "./PlotView";
 import { api } from "../api";
 import { createSignalItem } from "../createSignalMenu";
@@ -823,17 +822,16 @@ export default function DataPanel() {
         {/* UR13: "Files 73" did not say what 73 counts - the word stays; a narrow panel keeps "73 signals" and drops
             "Data" (the rail's pressed Data names the panel; TB1: "Data", not "Files" - one "File" only, the top row's menu) */}
         <h2><span className={nSignals > 0 ? "ph-title" : ""}>{t("railData")}</span>{nSignals > 0 && <> <span className="ph-count" title={t("signalsOpenN", { n: nSignals })}>{nSignals.toLocaleString(lang === "he" ? "he-IL" : "en-US")}<span className="ph-word"> {t("signalsWord")}</span></span></>}</h2>
-        {runs.some((r) => r.format !== "derived") && (
-          <button className="iconbtn" onClick={() => startRetarget()} title={t("replaceInputFiles")} aria-label={t("replaceInputFiles")}><Icon.Replace /></button>
-        )}
         {runs.filter((r) => r.format !== "derived").length > 1 && (
           // T50: an icon (pressed when on) - its label did not fit beside "Open files" with two files open
           // Q87: two links, each on its own - plots (add / remove) and operations (edits, new signals)
+          // RW-1.7: each its own picture (two plots joined; ƒ) - both were the chain the stage bar's Link time also uses.
+          // "Replace the input files…" left this head for File ▾ (an action on the whole work, not on this list)
           <>
             <button className="iconbtn link-toggle" aria-pressed={linkRuns} onClick={() => useApp.setState({ linkRuns: !linkRuns })}
-              title={`${t("linkFiles")} - ${t("linkFilesHint")}`} aria-label={t("linkFiles")}><Icon.Link /></button>
+              title={`${t("linkFiles")} - ${t("linkFilesHint")}`} aria-label={t("linkFiles")}><Icon.LinkPlots /></button>
             <button className="iconbtn link-edits" aria-pressed={linkEdits} onClick={() => useApp.setState({ linkEdits: !linkEdits })}
-              title={`${t("linkEdits")} - ${t("linkEditsHint")}`} aria-label={t("linkEdits")}><Icon.Link /><span className="lk-f" aria-hidden>ƒ</span></button>
+              title={`${t("linkEdits")} - ${t("linkEditsHint")}`} aria-label={t("linkEdits")}><Icon.LinkOps /></button>
           </>
         )}
         <span className="split-btn">
@@ -843,7 +841,7 @@ export default function DataPanel() {
             aria-label={t("openFiles")} title={t("openFiles")}>
             <Icon.Plus />
           </button>
-          <button className="btn outline split-more" aria-label={t("recentMenu")} title={t("recentMenu")} onClick={recentMenu}>
+          <button className="btn outline split-more" aria-label={t("recentFiles")} title={t("recentFiles")} onClick={recentMenu}>
             <Icon.Chevron width={12} height={12} />
           </button>
         </span>

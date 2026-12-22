@@ -12,6 +12,8 @@ import { addFoundObjects, allFilesFresh, manyFiles, FIND_LABEL, findIn, foundHid
    inside it (same classes), and N7's offer to compare them right after they are added. A chip that was used goes;
    × hides the line for that file, remembered by the file's name (the file's menu *Found in this file ▸* and the
    palette still list everything). */
+const FOLD_OVER = 2;
+
 export default function FoundBar() {
   const t = useT();
   const runs = useDeferredValue(useApp((s) => s.runs));
@@ -21,6 +23,10 @@ export default function FoundBar() {
   const offer = useApp((s) => s.compareOffer);
   const [why, setWhy] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
+  // RW-1.12: more than two chips are one line ("Found in <file>: 5 ▸") until opened - five chips took 210 px from the
+  // signal list (the objects' offer, a sentence with its own actions, stays). null: by the number of chips; the
+  // user's own fold / unfold stays for this view
+  const [unfold, setUnfold] = useState<boolean | null>(null);
   // every open file with something found, newest first (lecturer review 3.14: with six students' files the line named
   // only the last one - the others are one choice away in the file's own menu)
   const all = useMemo(() => {
@@ -52,6 +58,8 @@ export default function FoundBar() {
   const { run, finds } = found;
   const objects = finds.find((f) => f.id === "objects");
   const chips = finds.filter((f) => f.id !== "objects" && !(f.id === "truthnav" && offerNode));
+  const lang = useApp.getState().lang;
+  const open = unfold ?? chips.length <= FOLD_OVER;
   const go = (f: Find) => { markFound(run.id, f.id); void runFind(f.id, run); };
   const cands = objects ? detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c)) : [];
   const names = cands.map((c) => c.name);
@@ -89,7 +97,12 @@ export default function FoundBar() {
           </span>
         )}
         {offerNode}
-        {chips.map((f) => (
+        {(chips.length > FOLD_OVER || (unfold !== null && chips.length > 0)) && (
+          <button className="linklike found-fold" aria-expanded={open} title={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })}
+            aria-label={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })} onClick={() => setUnfold(!open)}>
+            <span className="found-count">{chips.length}</span> {open ? "▾" : lang === "he" ? "◂" : "▸"}</button>
+        )}
+        {open && chips.map((f) => (
           <button key={f.id} className={`chipbtn found-chip found-${f.id}`} onClick={() => go(f)} title={`${t(`${FIND_LABEL[f.id]}Hint` as Parameters<typeof t>[0])}\n${f.why.slice(0, 6).join("\n")}`}>
             {t(FIND_LABEL[f.id], { n: f.n })}
           </button>

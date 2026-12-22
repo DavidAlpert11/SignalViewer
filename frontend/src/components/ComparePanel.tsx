@@ -521,10 +521,11 @@ export default function ComparePanel() {
         {/* ---------------- T10b: over the whole runs, or the same segment of each ---------------- */}
         <div className="afield"><span>{t("compareOver")}</span>
           <div className="seg wide small" role="group" aria-label={t("compareOver")}>
-            <button className={over === "whole" ? "on" : ""} onClick={() => setOver("whole")}>{t("overWhole")}</button>
+            {/* RW-1.4: one word each - at the panel's 280 px "Between the cursors" was cut; the full words are the tooltips */}
+            <button className={`cmp-over-whole${over === "whole" ? " on" : ""}`} onClick={() => setOver("whole")} title={t("overWhole")}>{t("overWholeShort")}</button>
             <button className={over === "segment" ? "on" : ""} onClick={() => setOver("segment")} disabled={!stateNames.length}
-              title={stateNames.length ? t("overSegmentHint") : t("overSegmentNone")}>{t("overSegment")}</button>
-            <button className={`cmp-over-span${over === "cursors" ? " on" : ""}`} onClick={() => setOver("cursors")} title={t("anbOverSpanHint")}>{t("anbOverSpan")}</button>
+              title={stateNames.length ? t("overSegmentHint") : t("overSegmentNone")}>{t("overSegmentShort")}</button>
+            <button className={`cmp-over-span${over === "cursors" ? " on" : ""}`} onClick={() => setOver("cursors")} title={`${t("anbOverSpan")} - ${t("anbOverSpanHint")}`}>{t("overCursorsShort")}</button>
           </div></div>
         {over === "cursors" && !span && <p className="hint cmp-span-none">{t("anbOverSpanNone")}</p>}
         {over === "segment" && <div className="seg-pick">
@@ -662,7 +663,7 @@ export default function ComparePanel() {
               {/* review C8: the differences in the signal's own unit (the % - of its range - in the RMS cell's tooltip) */}
               <thead><tr><th className="num">{t("rmsDiff")}{detailUnit && <span className="th-unit"> [{detailUnit}]</span>}</th>
                 <th className="num">{t("maxDiff")}{detailUnit && <span className="th-unit"> [{detailUnit}]</span>}</th>
-                <th className="num">{t("corr")}</th>{tolSet && <th className="num">{t("inTol")}</th>}</tr></thead>
+                <th className="num" title={t("corr")}>{t("corrShort")}</th>{tolSet && <th className="num">{t("inTol")}</th>}</tr></thead>
               {rows.map((r) => (
                 <tbody key={r.id}>
                   <tr className="name-row"><td colSpan={tolSet ? 4 : 3}>

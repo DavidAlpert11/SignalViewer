@@ -4,7 +4,7 @@ import uPlot from "uplot";
 import { api, isAborted, type Series, latest } from "../api";
 import { joinTables } from "../joinTables";
 import { actions, recordingLook, rangeKey, shownSpan, yRangeKey, useApp, type Plot, type PlotSignal, type PreviewLine, type Range, type Tab, tabBandLanes } from "../store";
-import { labelsOf, labelText, runsBehind, runsDataKey } from "../values";
+import { cursorDecimals, cursorTimeText, labelsOf, labelText, runsBehind, runsDataKey } from "../values";
 import { fmtNum, translate } from "../i18n";
 import { plotSignalUnit } from "../units";
 import { timeUnitOf } from "../timeAxis";
@@ -341,7 +341,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
         const other = tag === "1" ? c.t2 : c.t1;
         const place = !both ? "centre" : tv < other! || (tv === other && tag === "1") ? "before" : "after";
         const fy = Math.min(top + height + 2 * dpr(), ctx.canvas.height - 17 * dpr() * uiScale());
-        boxes.push(flag(ctx, x, fy, (c.dual ? `${tag}  ` : "") + fmtNum(tv, "en", 7), pt.amber, pt.amberInk, { left: 0, width: ctx.canvas.width }, 1, place).map((v) => Math.round(v / dpr())));
+        boxes.push(flag(ctx, x, fy, (c.dual ? `${tag}  ` : "") + cursorTimeText(tv, cursorDecimals(runsRef.current)), pt.amber, pt.amberInk, { left: 0, width: ctx.canvas.width }, 1, place).map((v) => Math.round(v / dpr())));
       }
       // where the labels are, in CSS px of this layer (for the tests: they must stay off the plot area)
       ctx.canvas.dataset.flags = JSON.stringify(boxes);

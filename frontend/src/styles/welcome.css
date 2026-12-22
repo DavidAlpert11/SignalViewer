@@ -79,6 +79,7 @@
 .plot-empty-start p { margin: 0; max-width: 34em; color: var(--muted); font-size: var(--fs-m); }
 .plot-empty-start .tpl-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1_5); }
 .plot-empty-start .tpl-chips-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sp-1_5); }
+.plot-empty-start .tpl-suggested { border-color: var(--ink-strong); color: var(--ink-strong); font-weight: 600; }
 .plot-empty-start .chip-report { display: inline-flex; align-items: center; gap: var(--sp-1); border-color: var(--line-strong); color: var(--ink-strong); }
 
 /* W4: the start card's next step */
@@ -188,3 +189,6 @@
 .ex-cases h3.eyebrow { margin: 0 0 var(--sp-2); }
 .ex-cases-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1_5); }
 .ex-cases-group { min-width: 190px; color: var(--muted); font-size: var(--fs-sm); }
+/* RW-1.3: the start card (the next step, a log's findings) stands over the plot's lower part - while it is up the
+   empty plot's offer keeps to the upper part, never under the card (the views are offered here only) */
+main:has(> .notices > .start-card) .plot-empty.plot-empty-start { align-content: start; padding-top: clamp(24px, 7vh, 64px); }

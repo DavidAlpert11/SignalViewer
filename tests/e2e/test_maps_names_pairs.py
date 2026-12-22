@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg  # noqa: E402,F401
+from test_features import S, env, found_chip, open_files, pg  # noqa: E402,F401
 
 
 def _flight(path, lat0, prefix="uav"):
@@ -128,7 +128,7 @@ def test_angles_from_a_quaternion(pg):
             y = math.radians(3 * x) / 2                                       # a turn: yaw 3 deg/s
             f.write(f"{x:.1f},{math.cos(y):.6f},0,0,{math.sin(y):.6f}\n")
     open_files(pg, "mt_q.csv")
-    pg.locator(".found-chip.found-angles").click()
+    found_chip(pg, "angles").click()
     pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length === 3")
     names = sorted(pg.evaluate("() => window.__sv.state().runs.find(r => r.format === 'derived').signals.map(s => s.name)"))
     assert names == ["ahrs euler.pitch", "ahrs euler.roll", "ahrs euler.yaw"], names
@@ -144,8 +144,7 @@ def test_end_to_end_recording_its_layers_and_its_events(pg):
     assert "gdn.course_cmd" in dlg.locator(".naming-header").inner_text() and "imu.gyro_z" in dlg.locator(".naming-header").inner_text()
     dlg.locator(".naming-make").click()
     pg.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('my_recording_'))", timeout=20000)
-    chip = pg.locator(".found-chip.found-gnc")
-    chip.wait_for()
+    chip = found_chip(pg, "gnc")
     chip.click()
     # N16: a tab per stage of the chain, each named with its status mark ("✖ Guidance")
     pg.wait_for_function("['6-DOF on its own', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=30000)
@@ -222,8 +221,7 @@ def test_the_end_to_end_example_and_its_faults(pg):
     phase as a loop not in control (information), and the INS's faults as navigation warnings"""
     from test_features import open_example
     open_example(pg, "gncEndToEnd")
-    chip = pg.locator(".found-chip.found-gnc")
-    chip.wait_for(timeout=30000)
+    chip = found_chip(pg, "gnc")
     chip.click()
     # N16: a tab per stage of the chain, each named with its status mark ("✖ Guidance")
     pg.wait_for_function("['6-DOF on its own', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=30000)

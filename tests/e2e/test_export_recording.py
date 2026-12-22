@@ -48,3 +48,29 @@ def test_a_bad_condition_is_reported_before_the_file_is_asked_for(pg):
     pg.wait_for_selector(".toast:has-text('does not have: Spd')")
     assert "Did you mean" in pg.locator(".toast").last.inner_text()
     assert pg.locator(".savename").count() == 0         # no file picker was opened
+
+
+def test_between_the_cursors_is_always_listed_and_exports_that_span(pg):
+    """RW-1.10: *Between the cursors* is in the Time group even before two cursors stand (greyed, with what to do) -
+    it was simply absent; with two cursors it is the default and the file holds that span. *Time from 0* is in Time."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    file_menu(pg, "Export recording…")
+    dlg = pg.locator(".xr-dialog")
+    dlg.wait_for()
+    row = dlg.locator(".xr-time-cursors")
+    assert row.locator("input").is_disabled() and "two cursors" in row.inner_text()
+    assert dlg.locator("fieldset", has_text="All of it").locator(".xr-from0").count() == 1     # inside the Time group
+    pg.keyboard.press("Escape")
+    dlg.wait_for(state="detached")
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 5, t2: 10, active: 1 } })")
+    file_menu(pg, "Export recording…")
+    dlg.wait_for()
+    assert row.locator("input").is_checked() and row.locator(".hint").count() == 0
+    dlg.locator(".xr-go").click()
+    save_as(pg, "span.csv")
+    pg.wait_for_selector(".toast:has-text('span.csv')")
+    import pandas as pd
+    df = pd.read_csv(os.path.join(pg.env["out"], "span.csv"))
+    t = df[df.columns[0]]
+    assert 5 - 1e-6 <= t.min() <= 5.06 and 9.94 <= t.max() <= 10 + 1e-6, (t.min(), t.max())

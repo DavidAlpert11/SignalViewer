@@ -275,6 +275,7 @@ export default function AnalysisPanel() {
   const windowSec = windowSecRaw ?? autoSec;
   const cutoff = cutoffRaw ?? defaultCutoff(rateOf(batch ? many[0] ?? "" : a));
   const updOp = op === "derivative" || op === "integral";
+  const [updOpen, setUpdOpen] = useState(false);
   const update = !updOp || upd === "every" ? undefined : upd === "hz" ? { hz: updHz } : { flag: true };
   // C3b: the operations with a missing-data choice (an integral of updates has its own samples: none)
   const nanOp = kind === "many" ? NAN_MANY.has(op) : kind === "fx" || (kind === "one" && op === "integral" && output === "new" && !update);
@@ -489,9 +490,15 @@ export default function AnalysisPanel() {
           {/* CC6 (owner, 2026-11-26: not overloaded): what to make - one list with a line each (was six tabs) - then its fields */}
           <label className="afield kind-field"><span>{t("createWhat")}</span>
             <select className="kind-select" value={kind} onChange={(e) => switchKind(e.target.value as Kind)} title={t(KIND_DESC[kind])}>
-              {(["one", "two", "many", "fx", "frame", "vector", "ins", "py"] as Kind[]).map((k) => (
-                <option key={k} value={k}>{k === "py" ? "Python" : t(KIND_LABEL[k])} – {t(KIND_DESC[k])}</option>))}
+              {(["one", "two", "many", "fx", "py"] as Kind[]).map((k) => (
+                <option key={k} value={k} title={t(KIND_DESC[k])}>{k === "py" ? "Python" : t(KIND_LABEL[k])}</option>))}
+              {/* the three navigation kinds as one group at the end: a pump's file reads five plain rows first */}
+              <optgroup label={t("kindNavGroup")}>
+                {(["frame", "vector", "ins"] as Kind[]).map((k) => <option key={k} value={k} title={t(KIND_DESC[k])}>{t(KIND_LABEL[k])}</option>)}
+              </optgroup>
             </select></label>
+          {/* RW-1.5: the chosen kind's line under the list - inside the select it was cut at the panel's width */}
+          <p className="hint kind-desc">{t(KIND_DESC[kind])}</p>
 
           {editing && <p className="hint mrf-editing">{t("mrfEditing", { name: editing.name })}{" "}
             <button className="linklike" onClick={() => setEditing(null)}>{t("cancel")}</button></p>}
@@ -557,7 +564,10 @@ export default function AnalysisPanel() {
               <label className="afield" title={t("cutoffHint")}><span>{t("cutoffHz")}</span>
                 <input type="number" min={0} step="any" aria-label={t("cutoffHz")} value={cutoff} onChange={(e) => setCutoff(+e.target.value)} /></label>
             )}
-            {updOp && <div className="afield upd-field"><span>{t("updTitle")}</span>
+            {/* RW-1.5: folded - most signals update on every sample; open while another choice is set */}
+            {updOp && <details className="upd-more" open={updOpen || upd !== "every"} onToggle={(e) => setUpdOpen((e.target as HTMLDetailsElement).open)}>
+              <summary>{t("updMore")}</summary>
+              <div className="afield upd-field"><span>{t("updTitle")}</span>
               <select aria-label={t("updTitle")} value={upd} onChange={(e) => setUpd(e.target.value as typeof upd)} title={t("updHint")}>
                 <option value="every">{t("updEvery")}</option><option value="hz">{t("updRate")}</option><option value="flag">{t("updFlag")}</option>
               </select>
@@ -566,7 +576,7 @@ export default function AnalysisPanel() {
               {upd === "flag" && sigSelect(updFlag, setUpdFlag, t("updFlagSignal"))}
               {upd === "flag" && output === "edit" && <p className="hint err">{t("updFlagNewOnly")}</p>}
               <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "4px 0 0" }}>{t(upd === "every" ? "updHint" : upd === "hz" ? "updRateHint" : "updFlagHint")}</p>
-            </div>}
+            </div></details>}
           </>}
 
           {kind === "two" && <>

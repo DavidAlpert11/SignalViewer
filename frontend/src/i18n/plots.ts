@@ -257,7 +257,7 @@ export const en = {
   envOutliers: "Far from the rest:",
   envNoOverlap: "These runs have no time in common.",
   newestOnly: "Only the newest three",
-  zoomBack: "Back",
+  zoomBack: "Previous zoom",
   linkY: "Link value axes",
   previewOp: "Preview",
   clearPreview: "Clear preview",
@@ -275,7 +275,6 @@ export const en = {
   ctxCursorHere: "Cursor here",
   ctxCursor2Here: "Second cursor here",
   ctxNoteHere: "Note here…",
-  ctxZoomBack: "Previous zoom (Backspace)",
   ctxShowAll: "Show everything (R)",
   moreViewsBadge: "+{n} views",
   // M1: the Inspector's Step response (MATLAB's stepinfo)

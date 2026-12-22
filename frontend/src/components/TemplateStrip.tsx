@@ -6,11 +6,11 @@ import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { fits as templateFits, tx } from "../templates";
 import { openTemplates, saveAsTemplate } from "../templateMenu";
-import { openTemplateNow } from "../smartStart";
+import { openSuggested, openTemplateNow } from "../smartStart";
 
 /** The few templates that fit the open files best (the same matching as everywhere), worked out after the
  *  panel is drawn. One list for both places the chips show (W3): the empty plot, then the file panel. */
-function useTemplatePicks(): Template[] {
+function useTemplatePicks(first?: string | null): Template[] {
   const runs = useApp((s) => s.runs);
   const laterRuns = useDeferredValue(runs);
   const libOpen = useApp((s) => s.templatesOpen);
@@ -36,19 +36,28 @@ function useTemplatePicks(): Template[] {
     // (CC15: a file with commanded / measured pairs - a simulation, a control loop - is offered them side by side)
     const auto = [...all.filter((x) => (x.generator === "objects" || x.generator === "pairs") && f(x) > 0),
       ...all.filter((x) => x.generator === "quicklook" || (x.generator === "compare" && data.length > 1))];
-    return [...fitting, ...auto].slice(0, 3);
-  }, [all, fitOf, data.length]);
+    // RW-1.3: the view the start offers for this file (smartStart's own ranking: made for its format, a collection
+    // ahead of its parts) is the first chip - it was the start card's "Open it", and is offered here only now
+    const lead = first ? all.filter((x) => x.id === first && !x.broken) : [];
+    return [...lead, ...[...fitting, ...auto].filter((x) => x.id !== first)].slice(0, 3);
+  }, [all, fitOf, data.length, first]);
 }
 
 /** The chips: T48 one click opens the template when nothing has to be chosen (else the library);
  *  right-click: the library with its details. */
-function TemplateChips({ picks }: { picks: Template[] }) {
+function TemplateChips({ picks, suggested }: { picks: Template[]; suggested?: string | null }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
+  // the start's suggestion opens as the card's "Open it" did: its default tabs, no question (U1)
+  const open = async (x: Template) => {
+    const card = useApp.getState().startCard;
+    if (x.id === suggested && card?.template?.id === x.id) { await openSuggested(card); return; }
+    if (!(await openTemplateNow(x.id))) openTemplates(x.id);
+  };
   return (
     <div className="tpl-strip-picks tpl-chips">
       {picks.map((x) => (
-        <button key={x.id} className="chipbtn" onClick={async () => { if (!(await openTemplateNow(x.id))) openTemplates(x.id); }}
+        <button key={x.id} className={`chipbtn${x.id === suggested ? " tpl-suggested" : ""}`} onClick={() => { void open(x); }}
           onContextMenu={(e) => { e.preventDefault(); openTemplates(x.id); }}
           title={`${tx(x.description, lang) || tx(x.name, lang)}\n\n${t("tplChipHint")}`}>
           {tx(x.name, lang)}
@@ -62,12 +71,13 @@ function TemplateChips({ picks }: { picks: Template[] }) {
  *  tab is empty and files are open; the file panel's strip takes over once something is plotted. */
 export function EmptyPlotSuggestions() {
   const t = useT();
-  const picks = useTemplatePicks();
+  const suggested = useApp((s) => s.startCard?.template?.id ?? null);
+  const picks = useTemplatePicks(suggested);
   return (
     <div className="plot-empty plot-empty-start" data-tour="templates">
       <p>{t("emptyPlotStart")}</p>
       <div className="tpl-chips-row">
-        {picks.length > 0 && <TemplateChips picks={picks} />}
+        {picks.length > 0 && <TemplateChips picks={picks} suggested={suggested} />}
         {/* OR-N1: the judged answer beside the views - the automatic report of the open files, in one click */}
         <button className="chipbtn chip-report" data-testid="chip-auto-report" title={t("rpReadyAutoHint")}
           onClick={() => { void import("../reportReady").then((m) => m.openAutoReport("auto")); }}>
@@ -98,8 +108,8 @@ export default function TemplateStrip() {
         <Icon.Layout />
         <h3><button className="linklike tpl-strip-fold" aria-expanded={unfold} title={t("tplStripHint")}
           onClick={() => setUnfold(!unfold)}>{unfold ? "▾" : lang === "he" ? "◂" : "▸"} {t("tplStripTitle")} <span className="muted">({picks.length})</span></button></h3>
-        {/* 26.U3: folded, the strip is one line - the library and "save" are in the views menu (+ ▾) and
-            Templates ▾, and here again when unfolded */}
+        {/* 26.U3: folded, the strip is one line - the library is in the views menu (+ ▾), "save" in a tab's
+            right-click, and both here again when unfolded */}
         {unfold && <button className="linkbtn" onClick={() => openTemplates()}>{t("tplAll")}</button>}
       </div>
       {unfold && <TemplateChips picks={picks} />}

@@ -145,8 +145,12 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
     .filter(([n]) => n > 0).map(([n, k]) => t(k, { n }));
   const head = bad ? t("chkVFail", { n: bad, of: declared }) : judged ? t("chkVPass", { n: declared - notEval })
     : obs.length || healthFailed ? t("chkVObsOnly") : t("chkVerdictNone");
+  // RW-1.6: with nothing declared the line is "No criteria declared · 3 to look at · 25 automatic flags" - "observations
+  // only · observations, never a Fail:" said one thing three times (the tooltip keeps the explanation); beside a PASS /
+  // FAIL the observations stay named as such
+  const obsOnly = !bad && !judged;
   const verdict = [head, ...(notEval ? [t("chkVNotEval", { n: notEval })] : []),
-    ...(obs.length ? [t("chkVObs", { list: obs.join(" · ") })] : []), ...(healthFailed ? [t("healthFailed")] : [])].join(" · ");
+    ...(obs.length ? (obsOnly ? obs : [t("chkVObs", { list: obs.join(" · ") })]) : []), ...(healthFailed ? [t("healthFailed")] : [])].join(" · ");
 
   // review R1 (round 2): where the file has a judge of its own (a log's health check, a checks file) its findings come
   // first - the automatic flags (often a log's spikes, symptoms of what the health check found) after them, three
@@ -172,7 +176,8 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
 
   return (
     <div className="checks" data-checks-ready={ready ? "1" : "0"} data-bad={bad} data-warn={warn} data-flags={nFlags} data-judged={judged ? "1" : "0"} data-flags-last={flagsLast ? "1" : "0"}>
-      {ready && <p className={`health-sum ${tone}`} data-testid="checks-verdict" data-tone={tone}>{verdict}</p>}
+      {ready && <p className={`health-sum ${tone}`} data-testid="checks-verdict" data-tone={tone}
+        title={obsOnly && obs.length ? t("chkVObsOnlyHint") : undefined}>{verdict}</p>}
 
       {/* Phase 3 (a first user looked for where requirements are loaded): with none, one line says where they come from */}
       {ready && !cfile?.file && <p className="hint chk-file-none" title={t("chkFileNoneHow")}>{t("chkFileNone")}</p>}

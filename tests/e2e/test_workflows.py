@@ -248,7 +248,10 @@ def test_open_an_ardupilot_log(page, server):
     view is open the card keeps only the findings. (EX: the welcome card *a flight log* opens the same log on its own
     layout with a guide line - test_welcome_cards.py; here the log is opened as a file.)"""
     _open(page, os.path.join(ROOT, "examples"), ["copter_flight.bin"])
-    page.locator(".start-card .start-tpl .btn.primary").click(timeout=30000)
+    # RW-1.3: the view is offered in ONE place - the empty plot's chips (the card keeps the findings and the next step)
+    page.locator(".start-card .hrow").first.wait_for(timeout=30000)
+    assert page.locator(".start-card .start-tpl").count() == 0
+    page.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="ArduPilot · Full review").click(timeout=30000)
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))", timeout=20000)
     # U2: the findings do not cover the plots - docked beside the timeline, marks on it
     dock = page.locator(".findings-dock")
@@ -370,8 +373,9 @@ def test_several_files_at_once_suggest_compare(page, server):
     card = page.locator(".start-card")
     card.wait_for(timeout=15000)
     assert "3 files" in card.locator("h3").inner_text()
-    assert "Compare open files" in card.locator(".start-tpl b").inner_text()
-    card.get_by_role("button", name="Open it").click()
+    # RW-1.3: the card names the next step only; the view itself is the empty plot's chip (one place)
+    assert "compare the 3 files" in card.locator(".start-next").inner_text() and card.locator(".start-tpl").count() == 0
+    page.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="Compare open files").click()
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length === 3))")
 
 
@@ -546,7 +550,7 @@ def test_template_chip_opens_at_once_or_asks(page, server):
     choice to make (Quick look with two files: of which?) it asks *On which recordings?* (MR8)."""
     _open(page, server["data"], ["run_a.csv"])
     page.evaluate("window.__sv.state().clearAllPlots ? 0 : 0")
-    page.locator(".stage-more").click(); page.locator(".menu.ctx button", has_text="Clear this tab's plots").click()     # U7: in the stage bar's ⋯
+    page.locator(".topbar .clear-menu-btn").click(); page.locator(".menu.ctx button", has_text="This tab's plots").click()     # RW-1.11: Clear ▾ is its one place
     page.locator(".tpl-chips .chipbtn", has_text="Quick look").click()
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))")
     assert page.locator(".dialog").count() == 0
@@ -606,7 +610,7 @@ def test_clearer_controls(page, server):
     bare "X" next to the link button."""
     page.set_viewport_size({"width": 1100, "height": 760})
     _open(page, server["data"], ["run_a.csv"])
-    page.locator(".stage-more").click(); page.locator(".menu.ctx button", has_text="Clear this tab's plots").click()     # U7: in the stage bar's ⋯
+    page.locator(".topbar .clear-menu-btn").click(); page.locator(".menu.ctx button", has_text="This tab's plots").click()     # RW-1.11: Clear ▾ is its one place
     page.locator(".sig", has_text="Speed").first.click(button="right")
     page.locator(".menu.ctx button", has_text="Add to the active plot").click()
     page.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
@@ -627,7 +631,7 @@ def test_builtin_templates_in_hebrew(page, server):
     page.wait_for_function("document.documentElement.dir === 'rtl'")
     chip = page.locator(".tpl-chips .chipbtn", has_text="מבט מהיר")
     chip.wait_for()
-    page.locator(".stage-more").click(); page.locator(".menu.ctx button", has_text="ניקוי הגרפים של הלשונית הזו").click()     # U7: ⋯ > clear this tab's plots (in Hebrew)
+    page.locator(".topbar .clear-menu-btn").click(); page.locator(".menu.ctx button", has_text="הגרפים של הלשונית הזו").click()     # RW-1.11: Clear ▾ > this tab's plots (in Hebrew)
     chip.click()
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.name.startsWith('מבט מהיר'))")
     set_language(page, "en")

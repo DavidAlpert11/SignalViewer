@@ -253,6 +253,8 @@ export const en = {
   cmpPairAdd: "Pair them",
   // ANB: compare over the span between the cursors
   anbOverSpan: "Between the cursors",
+  overWholeShort: "Whole", overSegmentShort: "Segment", overCursorsShort: "Cursors",
+  corrShort: "Corr.",
   anbOverSpanHint: "The same time between the two cursors in every recording (each in its own time, with its alignment)",
   anbOverSpanNone: "Place two cursors on the plots (D) to compare between them",
   anbOverSpanTitle: "Between the cursors {a} - {b} s",

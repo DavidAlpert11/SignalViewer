@@ -26,6 +26,8 @@ def test_derivative_of_the_updates(pg, mode):
     sig(pg, "Slow").click()
     pg.click("[aria-label='Create signals']")
     pg.locator(".analysis .afield:not(.kind-field) select").first.select_option("derivative")
+    assert not pg.locator(".upd-field select").first.is_visible()          # RW-1.5: folded under More until asked for
+    pg.locator(".upd-more > summary").click()
     box = pg.locator(".upd-field")
     box.locator("select[aria-label='Updates of the signal']").select_option(mode)
     if mode == "hz":

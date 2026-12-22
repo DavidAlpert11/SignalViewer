@@ -40,8 +40,9 @@ compare. Everything runs on your computer; nothing is sent anywhere.
   first what changes: a column that goes up and down, repeated or missing values, new signals computed
   against time (derivative, integral, filters), plots that show the column. One Undo puts it all back.
 
-**Found in this file.** Below the file list, one quiet line says what the app can do by itself with the newest file,
-found from its signal names - *3 command / response pairs*, *2 objects found* (Add all / Choose… / Why?), *Truth vs
+**Found in this file.** Below the file list, the app says what it can do by itself with the newest file, found from
+its signal names - one or two finds as chips; more than two as one line (*Found in <file>: 5 ▸*) that a click
+unfolds - *3 command / response pairs*, *2 objects found* (Add all / Choose… / Why?), *Truth vs
 navigation: errors*, *Modes*, *Sensors in copies*, *Actuators*, *Byte columns → Messages*, *Envelope of N runs*. Each
 chip is one click and goes once used; *Why?* names the matched signals; × hides the line for that file (remembered).
 The file's right-click menu (*Found in this file ▸*) and Ctrl+K list the same. Which names unlock what: **Help → Name
@@ -88,8 +89,8 @@ flight. Nothing is copied; each file keeps its own rate.
 
 - **Top:** one row - the work areas as one switch (*Recordings* - your files and plots, *Sweeps* - a run
   envelope's results table), Ctrl+K, then the area's own: **File ▾** (open files, a session, recent files; save the
-  session, export a recording, the live links), then once files are open *Templates*, **Refresh**, **Clear ▾** and
-  *Live*, undo / redo -
+  session, *Replace the input files…*, export a recording, the live links), then once files are open **Refresh**,
+  **Clear ▾** and *Live*, undo / redo -
   and ⚙ Settings and Help. The language and the theme are chosen in Settings (and Ctrl+K); its field at the top finds any setting by a word.
 - **Left:** the panels – *Data* (the open files and their signals), *Create signals*, *Compare runs*,
   *Investigate*, *Messages* and *Checks* (the verdict, structure and parameters of any file - section 10). The
@@ -114,7 +115,8 @@ flight. Nothing is copied; each file keeps its own rate.
 - The button next to the plot's title (**Time ▾**) changes the plot's type: Time, X-Y, 3D (XYZ - any
   three signals on plain axes), Map, FFT, **Histogram** (how each signal's values are spread - every sample between the
   cursors, else all; mean ± std in the legend), **Contours (X-Y-Z)** (the third signal as colour bands over the first
-  two - an engine map; *Help → Examples → an engine on a dyno*), Spectrogram, Envelope (many runs of one quantity), Video.
+  two - an engine map; *Help → Examples → an engine on a dyno*), Spectrogram, Envelope (many runs of one quantity), **Attitude** (every object's attitude at one centre),
+  **Step response** (a control loop's response to its setpoint, from pairs of signals - setpoint, then measured), Video.
   Right-click signals in the list for *Histogram of these* or, with three selected, *Contours*. The **Map**
   is the earth with its terrain; its bar has the camera *Free · On the object* (the object chosen beside it),
   + / − / fit, *Relation* (the relation box shown or hidden), and its extras (a third object, data,
@@ -484,7 +486,7 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
   and listed - a click takes you there. Under the picked signal, **This signal's tolerance** gives it a
   tolerance of its own or leaves it out; **Save tolerances…** writes them in the file
   `signalviewer-cli compare --tolerances` reads, so a CI job judges the next run the same way.
-- **Compare over:** *The whole runs*, *A segment* (the same flight mode or state in each), or **Between the cursors** -
+- **Compare over:** *Whole* (the whole runs), *Segment* (the same mode or state in each), or **Cursors** (between the cursors) -
   the same seconds of every run (each in its own time, with its alignment); the span's menu ▸ *Compare the recordings
   here* opens it so.
 - **] and [** jump to the next / previous event - a mode change, a log event or error, a health
@@ -582,7 +584,7 @@ fixed source.
 
 **A signal that updates slower than it is logged.** A value computed at 10 Hz but written at 100 Hz
 repeats itself; its plain derivative is zero, then a spike. For a *Derivative* or an *Integral*,
-choose **Updates of the signal**: *at its own, slower rate* (give it in Hz), or *where another signal
+open **More** and choose **Updates of the signal**: *at its own, slower rate* (give it in Hz), or *where another signal
 is 1* (a 0 / 1 flag the logger writes when the value updates). The derivative or integral is taken
 on those samples alone and put back on every sample. In a formula: `deriv(Altitude, 10)`,
 `deriv(Altitude, {Alt_updated})`, `integ(...)` the same way.
@@ -604,8 +606,9 @@ in the Inspector's **ƒ Changes and made signals** section.
 - **Save session** (*File ▾ → Save session*, Ctrl+S; opening one: *File ▾ → Open session…*, Ctrl+Shift+O) keeps everything – files, tabs, plots, zoom, notes. The app keeps your
   last work too: it starts empty (quicker) and the start page offers **Continue where you left off** - one click opens
   it again (also *File ▾* and Ctrl+K: *Open the last work*; Sweeps offers its last studies the same way).
-- **Templates** (the top bar): save a tab or a whole set of tabs as a template, and open it later on
-  other files with the same signals.
+- **Templates**: save a tab or a whole set of tabs as a template (a tab's right-click ▸ *Save as template…*, the
+  file panel's *Templates*, or *New ▾* in the library), and open it later on other files with the same signals (the
+  **▾** beside the tabs ▸ *Open a template or collection…*, or the chips the empty plot offers).
 - **On which recordings? How?** With two or more recordings open, the automations ask one question, the same
   everywhere - templates, *Quick look*, *Position on the map*, the effort and spectrum views (*Actuator effort and
   saturation*, *Frequency content*) and the commanded / measured pairs: **On which recordings?** *This one*, *The
@@ -1013,8 +1016,8 @@ each with its shortcut.
 
 The top row's *File ▾* holds what is done with files (and, in Sweeps, with the study); Settings the choices made
 once (language, theme, text size, defaults). The plot bar keeps what you use with the plots: layout, link the time
-axes, zoom, the cursors, and the Inspector's switch at its end; rarer things (zoom back, link the value axes, clear
-the plots) are in its ⋯ menu. The Report's head: Write / Both / Preview, one export button, every format in
+axes, zoom, the cursors, and the Inspector's switch at its end; rarer things (the previous zoom, link the value axes, restyle
+the lines) are in its ⋯ menu; clearing is *Clear ▾* in the top row. The Report's head: Write / Both / Preview, one export button, every format in
 *Export ▾*, the report's options in its ⚙. *Create signals* starts with *What to make* - one list. The keyboard shortcuts are in Help and on
 the ? key, with a filter (type *note* to find N). Help → *Tour* shows the 30-second tour again.
 

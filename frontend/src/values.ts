@@ -99,3 +99,17 @@ export function timeDecimals(runs: RunInfo[]): number {
   if (!Number.isFinite(dt)) return 3;
   return Math.min(6, Math.max(0, Math.ceil(-Math.log10(dt) - 1e-9)));
 }
+
+/** RW-1.9: ONE text for a cursor's time, wherever it is written (the Inspector's field, the plot's flag, the timeline,
+ *  the status bar - they read "30", "30.00" and "29.995" for one cursor). A cursor stands between samples too and its
+ *  values are interpolated there, so the time keeps one decimal more than the files' sample step (0.01 s: 29.995) -
+ *  the float noise of a drag still goes (230.1081111 -> 230.108). */
+export const cursorDecimals = (runs: RunInfo[]): number => Math.min(6, timeDecimals(runs) + 1);
+/** The cursor's time as a number, rounded as it is written. */
+export const cursorTime = (t: number, dec: number): number => Number(t.toFixed(dec));
+/** ... and as text: plain digits (no grouping), no trailing zeros - or `fixed`, for a place that must not change its
+ *  width while the time runs (the timeline's clock). */
+export function cursorTimeText(t: number | null | undefined, dec: number, fixed = false): string {
+  if (t === null || t === undefined || !Number.isFinite(t)) return "—";
+  return fixed ? t.toFixed(dec) : String(cursorTime(t, dec));
+}

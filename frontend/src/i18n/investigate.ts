@@ -86,7 +86,7 @@ export const en = {
   bandLaneMenu: "click: where it is shown",
   bandSegHint: "Click: cursors on its edges · Shift+click: zoom to it",
   bandAdd: "+ state",
-  bandAddTip: "Add a state to the tab's strip (flight mode, control mode...)",
+  bandAddTip: "Add a state to the tab's strip (a mode, a gear, a phase...)",
   bandUp: "Move up",
   bandDown: "Move down",
   bandCopyTo: "Copy the strip to",
@@ -292,7 +292,7 @@ export const en = {
   mrwNoData: "no data there",
   mrwMissing: "not in this recording",
   mrwCmpHint: "Beside each signal: the same analysis on {rec}, against its own usual level, in the span lined up as chosen. A change {rec} has too does not explain the event alone.",
-  mrwJoinHint: "{files} look like one flight in several files, but are not joined - the answer here is only part of it.",
+  mrwJoinHint: "{files} look like one recording in several files, but are not joined - the answer here is only part of it.",
   mrwJoin: "Join",
   // W5 (MR) - several state rows at once in both strips
   mrsPickOverview: "Rows of the run at a glance",

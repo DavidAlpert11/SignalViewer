@@ -69,7 +69,9 @@ def open_ardupilot_example(pg, attitude=False):
     goto_folder(pg, os.path.join(ROOT, "examples"))
     pg.locator(".dialog .dialog-body .fs-row", has_text="copter_flight.bin").first.click()
     pg.click(".dialog-foot .btn.primary")
-    pg.locator(".start-card .start-tpl .btn.primary").click(timeout=30000)   # the start card's offer: ArduPilot · Full review
+    # RW-1.3: the view the start suggests is the empty plot's first chip (the start card no longer offers it a second
+    # time); it opens the template's default tabs at once, as the card's "Open it" did
+    pg.locator(".plot-empty-start .tpl-chips .chipbtn.tpl-suggested", has_text="ArduPilot · Full review").click(timeout=30000)
     pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))", timeout=30000)
     pg.wait_for_selector(".more-tabs.has", timeout=10000)                 # U9: the views menu "▾" with their number
     if attitude:            # UR2: it opens on Flight (the map first) - the tests written for Attitude's three plots go there

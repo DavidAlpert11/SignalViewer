@@ -251,8 +251,6 @@ input.fx-input { width: 100%; }
 .tpl-strip-picks .chipbtn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .tpl-strip-picks .chipbtn:hover { background: var(--panel-2); }
 .tpl-strip-save { align-self: flex-start; }
-.tpl-menu-btn { margin-inline-start: 6px; flex: none; }
-.tpl-menu-btn svg:last-child { opacity: 0.7; }
 /* template: the files it uses (editor, read only) and how each was matched when opening */
 .tpl-used-files { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .tpl-used-files li { display: flex; align-items: center; gap: var(--sp-2); }
@@ -293,7 +291,7 @@ input.fx-input { width: 100%; }
 .tl-trail > .tl-trail-range { flex-shrink: 100; }   /* the slider gives way first (to its 48 px), then "The rest faint" */
 .tl-trail .tl-trail-ghost { flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-trail .tl-trail-ghost-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl-trail .tl-trail-sec { width: 72px; font-variant-numeric: tabular-nums; }
+.tl-trail .tl-trail-sec { width: 56px; font-variant-numeric: tabular-nums; }
 .tl-trail .tl-trail-all { padding: 1px var(--sp-2); font-size: var(--fs-xs); min-height: 0; }
 .tl-trail .tl-trail-range.whole { opacity: 0.45; }
 .tl-trail .tl-trail-name { color: var(--muted); }

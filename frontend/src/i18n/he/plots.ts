@@ -257,7 +257,7 @@ export const he: typeof en = {
   envOutliers: "רחוקות מהשאר:",
   envNoOverlap: "לריצות האלה אין זמן משותף.",
   newestOnly: "רק שלוש האחרונות",
-  zoomBack: "אחורה",
+  zoomBack: "הזום הקודם",
   linkY: "קישור צירי ערכים",
   previewOp: "תצוגה מקדימה",
   clearPreview: "ניקוי תצוגה מקדימה",
@@ -275,7 +275,6 @@ export const he: typeof en = {
   ctxCursorHere: "סמן כאן",
   ctxCursor2Here: "סמן שני כאן",
   ctxNoteHere: "הערה כאן…",
-  ctxZoomBack: "הזום הקודם (Backspace)",
   ctxShowAll: "הצגת הכל (R)",
   moreViewsBadge: "+{n} תצוגות",
   // M1: the Inspector's Step response (MATLAB's stepinfo)

@@ -864,7 +864,7 @@ def img_32_replay(b, app):
     with Δ in every chip, the plots' window on the timeline (RE1: then the report screen's HTML makes the page)."""
     ctx, pg = page(b, app)
     open_dialog(pg, app, "run_012.csv", "run_013.csv", "run_014.csv")   # EX: the three car runs are files, not an example
-    pg.locator(".start-card .start-tpl .btn.primary").click(timeout=30000)          # the start card's offer: Compare open files
+    pg.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="Compare open files").click(timeout=30000)   # the empty plot's offer
     pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length === 3))", timeout=30000)
     pg.wait_for_selector(".grid canvas"); pg.wait_for_timeout(1500); no_toasts(pg)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 18, t2: 31, active: 2 } })")
@@ -1469,6 +1469,11 @@ def img_61_gnc_end_to_end(b, app):
     pg.locator(".menu.ctx button", has_text="Examples").click()
     pg.locator(".menu.ctx.sub button", has_text="guidance, control and navigation - end to end").click()
     chip = pg.locator(".found-chip.found-gnc")
+    for _ in range(300):                                      # RW-1.12: more than two chips are folded into "n ▸"
+        if chip.count() and chip.is_visible(): break
+        fold = pg.locator(".found-bar .found-fold[aria-expanded='false']")
+        if fold.count(): fold.first.click()
+        pg.wait_for_timeout(200)
     chip.wait_for(timeout=60000)
     chip.click()
     pg.wait_for_function("['Guidance', 'Control', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name.endsWith(n)))", timeout=60000)
@@ -1504,7 +1509,13 @@ def img_65_fall_shadow(b, app):
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
     pg.locator(".menu.ctx button", has_text="Examples").click()
     pg.locator(".menu.ctx.sub button", has_text="guidance, control and navigation - end to end").click()
-    pg.locator(".found-chip.found-gnc").click()
+    chip = pg.locator(".found-chip.found-gnc")
+    for _ in range(300):                                      # RW-1.12: more than two chips are folded into "n ▸"
+        if chip.count() and chip.is_visible(): break
+        fold = pg.locator(".found-bar .found-fold[aria-expanded='false']")
+        if fold.count(): fold.first.click()
+        pg.wait_for_timeout(200)
+    chip.click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground')))", timeout=90000)
     pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.plots.some(p => p.mode === 'geo' || p.mode === '3d'));
       window.__sv.setState({ ws: { ...s.ws, activeTab: t.id }, cursor: { ...s.cursor, on: true, t1: 150 }, panel: null }); }""")

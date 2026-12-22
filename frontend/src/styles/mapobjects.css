@@ -141,6 +141,8 @@
 .found-group .obj-suggest-text { flex: 0 1 auto; }
 .found-bar .found-chip { height: auto; min-height: 22px; white-space: normal; text-align: start; font-size: var(--fs-xs); color: var(--ink); }
 .found-end { display: inline-flex; align-items: center; gap: var(--sp-1); margin-inline-start: auto; }
+.found-fold { white-space: nowrap; }
+.found-fold .found-count { font-weight: 600; }
 .found-why-list { display: flex; flex-direction: column; gap: 2px; color: var(--muted); max-height: 10em; overflow: auto; }
 .found-why-row b { color: var(--ink); font-weight: 600; }
 .found-why-row span { unicode-bidi: isolate; }

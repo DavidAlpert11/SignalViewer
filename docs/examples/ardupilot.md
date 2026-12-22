@@ -35,8 +35,8 @@ The flight: a hand take-off in STABILIZE, ALT_HOLD, LOITER, an AUTO mission of f
 
 ## Try it on your own data
 
-Open any ArduPilot `.bin` (or a `.tlog`): the same checks run, and *Templates ▸ ArduPilot · Full review* gives the same
-kind of layout. To get this layout on your log, apply the example's template from the Templates menu and press
+Open any ArduPilot `.bin` (or a `.tlog`): the same checks run, and the template *ArduPilot · Full review* (Ctrl+K) gives the same
+kind of layout. To get this layout on your log, apply the example's template with Ctrl+K and press
 *Report*: the text is written again from your flight. From the command line:
 
 ```text

@@ -10,7 +10,7 @@ import { AREAS, areaDef } from "../areas";
 import { pageOnScreen } from "./rail";
 import { useT } from "../i18n";
 import { BrandMark, Icon } from "../icons";
-import { openLastWork, openPaths, openSession, recentToOpen, refreshRecent, saveSession } from "../files";
+import { openLastWork, openPaths, openSession, recentToOpen, refreshRecent, saveSession, startRetarget } from "../files";
 import { copyErrorDetails, reportProblem } from "../errorReport";
 import type { MenuItem, MoreTabs } from "../store";
 import { openMenu } from "./Overlays";
@@ -20,7 +20,7 @@ import { insteadItem } from "../instead";
 import { EXAMPLE_LABEL, openExample } from "./Welcome";
 import { EXAMPLE_TASKS } from "../exampleTasks";
 import { startTour } from "./Tour";
-import { openTemplates, templateMenuItems } from "../templateMenu";
+import { openTemplates } from "../templateMenu";
 import { forgetMore, moreUsable, openMoreTabs, tx } from "../templates";
 // FINB: the updates code is loaded when one of these is used (and after the first render by App), not at start
 const upd = () => import("../updates");
@@ -187,7 +187,7 @@ export function RecordingsBar() {
 }
 
 /** The Recordings area's tools in the top row (CC1): File ▾ (open, recent, session, export, live links),
- *  Templates ▾, Refresh, Clear ▾ (TB1), Live, undo / redo. Live follows the open files (and MAVLink): it is the Recordings area's, not the app's. */
+ *  Refresh, Clear ▾ (TB1), Live, undo / redo. Live follows the open files (and MAVLink): it is the Recordings area's, not the app's. */
 function RecordingsTools() {
   const t = useT();
   const streaming = useApp((s) => s.streaming);
@@ -215,6 +215,9 @@ function RecordingsTools() {
       { label: t("recentFiles"), run: () => {}, disabled: !recent.length,
         items: recent.map((x) => ({ label: x.exists ? `${x.name}  ·  ${x.folder}` : `${x.name}  ·  ${t("notFound")}`,
           run: () => { void openPaths([x.path]); }, disabled: !x.exists })) },
+      // RW-1.7: the same work on other files - an action on the whole work, so here (was an unnamed icon in the Data
+      // panel's head, beside two link icons)
+      { cmd: "retarget-current", label: t("replaceInputFiles"), disabled: !hasRuns, why: t("capNeedsFile"), run: () => { void startRetarget(); } },
       SEP,
       { cmd: "savesession", label: t("saveSession"), keys: "Ctrl+S", run: saveSession },
       // E1: a part of a recording as a new file - a file action, beside Save
@@ -230,10 +233,6 @@ function RecordingsTools() {
       <button className="btn file-menu-btn" aria-haspopup="menu" aria-label={t("topFile")} title={t("topFileHint")} onClick={fileMenu}>
         <Icon.Folder /><span className="hide-compact">{t("topFile")}</span> <Icon.Chevron width={12} height={12} />
       </button>
-      {hasRuns && <button className="btn tpl-menu-btn" aria-haspopup="menu" aria-label={t("tplMenu")} title={t("tplMenu")}
-        onClick={(e) => openMenu(at(e), templateMenuItems(t))}>
-        <Icon.Layout /><span className="hide-compact">{t("tplMenu")}</span> <Icon.Chevron width={12} height={12} />
-      </button>}
       {/* TB1 (owner, 2026-12-02: "the useful buttons - clear everything, refresh - in the top bar"): Refresh and Clear ▾
           are buttons of their own here, not an icon in the Files panel's head and a submenu in File ▾ (F5 and Ctrl+K
           stay the second ways in) */}

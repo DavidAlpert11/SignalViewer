@@ -52,6 +52,7 @@ export const he: typeof en = {
   asStates: "רצועת מצבים",
   looksDiscrete: "מקבל רק כמה ערכים שלמים — תצוגת מצבים עשויה להיות ברורה יותר.",
   kindOne: "סיגנל אחד",
+  kindNavGroup: "ניווט ומערכות צירים",
   createWhat: "מה ליצור",
   kindOneDesc: "נגזרת, מסנן, אינטגרל, קנה מידה…",
   kindTwoDesc: "הפרש, יחס, שגיאה בין שניים",

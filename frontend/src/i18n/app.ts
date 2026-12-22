@@ -33,7 +33,7 @@ export const en = {
   rReproduce: "How to reproduce",
   rpTitle: "The process in brief",
   rpData: "Data: {file} - {format}, {s} s, {n} signals",
-  rpLog: "The messages the vehicle wrote in its log ({file}): {e} errors, {w} warnings",
+  rpLog: "The messages written in the log itself ({file}): {e} errors, {w} warnings",
   rpVerdict: "Compared: {what} – {first}",
   rpInvestigated: "Investigated: {list}",
   rpInvFault: "{n} faults", rpInvFaultOne: "1 fault",

@@ -7,7 +7,7 @@ import { confirmAsk, openMenu, useEscape } from "./Overlays";
 import { TabChecklist } from "./TabChoice";
 import { openPaths, refreshRecent } from "../files";
 import {
-  ALL, applyTemplate, baseName, defaultTabIdx, expand, openedCounts, fits as templateFits, includers, rankTemplates, slotNames, suggestTabName, templateFromTabs, tx,
+  ALL, applyTemplate, baseName, defaultTabIdx, expand, openedCounts, fits as templateFits, includers, rankTemplates, slotNames, splitByFit, suggestTabName, templateFromTabs, tx,
 } from "../templates";
 
 /** A new template's draft; src: for each of its tabs, the workspace tab it was made from (editor only, not saved). */
@@ -111,8 +111,9 @@ export default function TemplateLibrary() {
   }, [startNew]);
 
   const ql = q.trim().toLowerCase();
-  const shown = all.filter((x) => (!ql || tx(x.name, lang).toLowerCase().includes(ql) || tx(x.description, lang).toLowerCase().includes(ql))
-    && (!onlyFit || !data.length || (fits.get(x.id) ?? 0) > 0.15 || x.group === "mine" || mine.some((m) => m.id === x.id)));
+  const mineIds = useMemo(() => new Set(mine.map((m) => m.id)), [mine]);
+  const named = all.filter((x) => !ql || tx(x.name, lang).toLowerCase().includes(ql) || tx(x.description, lang).toLowerCase().includes(ql));
+  const shown = onlyFit ? splitByFit(named, fits, data.length > 0, mineIds).fit : named;
   const groups = Array.from(new Set([...GROUPS, ...shown.map((x) => x.group || "mine")]))
     .map((g) => [g, shown.filter((x) => (x.group || "mine") === g)] as const).filter(([, l]) => l.length);
   const cur = all.find((x) => x.id === sel) ?? null;
@@ -178,7 +179,7 @@ export default function TemplateLibrary() {
             </div>
           </aside>
           <section className="tpl-main">
-            {draft ? <Editor key={draft.t.id || "new"} draft={draft.t} src={draft.src} slotRuns={draft.slotRuns} isNew={draft.isNew} all={all}
+            {draft ? <Editor key={draft.t.id || "new"} draft={draft.t} src={draft.src} slotRuns={draft.slotRuns} isNew={draft.isNew} all={all} fits={fits} hasData={data.length > 0} mineIds={mineIds}
               onCancel={() => setDraft(null)} onDelete={draft.isNew ? undefined : () => deleteTpl(draft.t)}
               onSaved={async (id) => { setDraft(null); await reload(id); }} />
               : cur ? <Details key={cur.id} tpl={cur} all={all} runs={runs} prefer={prefer}
@@ -324,8 +325,9 @@ function Details({ tpl, all, runs, prefer, onEdit, onCopy, onDeleted, onOpened }
 }
 
 /* ------------------------------------------------------------------ editor */
-function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, onCancel, onSaved, onDelete }: {
-  draft: Template; src?: (string | null)[]; slotRuns?: Record<string, string>; isNew: boolean; all: Template[]; onCancel: () => void; onSaved: (id: string) => void;
+function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, fits, hasData, mineIds, onCancel, onSaved, onDelete }: {
+  draft: Template; src?: (string | null)[]; slotRuns?: Record<string, string>; isNew: boolean; all: Template[];
+  fits: Map<string, number>; hasData: boolean; mineIds: ReadonlySet<string>; onCancel: () => void; onSaved: (id: string) => void;
   onDelete?: () => void;
 }) {
   const t = useT();
@@ -362,6 +364,10 @@ function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, onCancel, o
   const groups = Array.from(new Set(all.filter((x) => !x.builtin).map((x) => x.group).filter(Boolean))) as string[];
   const blocked = includers(d.id || "\u0000new", all);
   const canInclude = all.filter((x) => x.id !== d.id && !blocked.has(x.id) && !(d.includes ?? []).includes(x.id));
+  // RW-1.14: the list offers what fits the open files (and the user's own); the others one choice away
+  const [incAll, setIncAll] = useState(false);
+  const incSplit = splitByFit(canInclude, fits, hasData, mineIds);
+  const incShown = incAll ? canInclude : incSplit.fit;
   const usedSlots = new Set(d.tabs.flatMap((tab) => [...tab.plots.flatMap((p) => [...p.signals.map((s) => s.slot ?? d.slots[0]?.id), p.xSlot]),
     ...(tab.lanes ?? []).map((l) => l.slot)]));
   const incSlots = new Set((d.includes ?? []).flatMap((id) => all.find((x) => x.id === id)?.slots.map((s) => s.id) ?? []));
@@ -512,7 +518,8 @@ function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, onCancel, o
         })}
       </ul>
       {canInclude.length > 0 && (
-        <select value="" aria-label={t("tplAddInclude")} onChange={(e) => {
+        <select className="tpl-include-add" value="" aria-label={t("tplAddInclude")} onChange={(e) => {
+          if (e.target.value === "*all") { setIncAll(true); return; }
           const inc = all.find((x) => x.id === e.target.value);
           if (!inc) return;
           // the included template's file slots join this one's (by id)
@@ -521,7 +528,8 @@ function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, onCancel, o
           set({ includes: [...(d.includes ?? []), inc.id], slots });
         }}>
           <option value="">+ {t("tplAddInclude")}…</option>
-          {canInclude.map((x) => <option key={x.id} value={x.id}>{tx(x.name, lang)}</option>)}
+          {incShown.map((x) => <option key={x.id} value={x.id}>{tx(x.name, lang)}</option>)}
+          {!incAll && incSplit.rest.length > 0 && <option value="*all">{t("tplIncludeRest", { n: incSplit.rest.length })}</option>}
         </select>
       )}
 

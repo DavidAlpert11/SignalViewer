@@ -543,6 +543,7 @@ export const en = {
   mmName: "Name (optional)",
   mmAdd: "Add",
   mmUnreachable: "Added, but the server did not answer ({name}): the offline map is shown until it does. Check the address, or that the server is running.",
+  mapDataCredit: "Data attribution",
   mapTail: "Trail",
   mapTailSec: "seconds of trail",
   mapTailGhost: "The rest faint",
