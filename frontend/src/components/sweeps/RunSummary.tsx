@@ -3,7 +3,7 @@
    from" list was this, further down and with the placeholders left in. */
 import { useT } from "../../i18n";
 import { useCommands } from "../../sweeps/commands";
-import { defaultWorkers, joinCommand, resultsTold, runWhere } from "../../sweeps/setup";
+import { defaultWorkers, joinCommand, resultsRead, resultsTold, runWhere } from "../../sweeps/setup";
 import { useStudyPanel } from "../../sweeps/studyStore";
 
 /** A file pattern after its folder, with the folder's own separator. */
@@ -23,12 +23,14 @@ export function RunSummary({ k }: { k: number }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
   const workers = useStudyPanel((x) => x.loopProgress?.launcher?.default_workers);
+  const path = useStudyPanel((x) => x.path);
   const { p, hasCmd } = useCommands(true, k);
   if (!study) return null;
   const run = p?.runs[0], f = p?.folders;
   const where = runWhere(study);
-  const start = run?.cwd ?? f?.start ?? "";
-  const out = f?.results_dir ?? run?.results_dir ?? "";
+  // not saved yet: the study's folder is not known - the folder as the study says it, no "starts in"
+  const start = path ? run?.cwd ?? f?.start ?? "" : "";
+  const out = path ? f?.results_dir ?? run?.results_dir ?? "" : resultsRead(study).replace(/[\\/][^\\/]*$/, "");
   const pattern = study.launcher?.results?.dir ? study.launcher.results.pattern || "*.csv" : "";
   return (
     <dl className="lp-what rs-sum">

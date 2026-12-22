@@ -376,3 +376,20 @@
 .rs-sum .hint, .rs-sum .rs-warn { display: block; }
 .rc-goal .linklike, .rc-missing .linklike { font-size: inherit; }
 .lp-choice .su-row .lp-take-n { width: 7em; }
+/* SM-E19: the Folders block of Run settings - a label, its value, one line of what it means */
+.sw-run .su-results.fo { border: 0; padding: 0; gap: var(--sp-2_5, 10px); }
+.fo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); align-items: center; min-width: 0; }
+.fo-row > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.fo-row > .fo-label { color: var(--ink); font-weight: 600; font-size: var(--fs-s); }
+.fo-study > .fo-path { grid-column: 1; }
+.fo-study > .fo-copy { grid-column: 2; }
+.fo-path { font-family: var(--mono); font-size: var(--fs-s); overflow-wrap: anywhere; text-align: left; color: var(--ink); }
+.fo-field { display: flex; gap: var(--sp-1_5); align-items: center; }
+.fo-field .su-in { flex: 1; }
+.fo-row .seg { flex-wrap: wrap; justify-self: start; }
+.fo-row .su-row .su-in { flex: 1; min-width: 6em; width: auto; }
+.fo-resolved { font-size: var(--fs-s); overflow-wrap: anywhere; }
+.fo-resolved code { font-family: var(--mono); color: var(--ink-strong); }
+.fo-resolved .fo-arg { display: block; }
+.fo-clean-say { overflow-wrap: anywhere; }
+.fo-resolved > code { display: block; text-align: left; }

@@ -136,10 +136,15 @@ PREVIEW_RUNS = 3
 PREVIEW_SETS = 2000                         # a bigger round 1: only its first set is expanded for the preview
 
 
-def command_preview(s: studies.Study) -> Dict[str, Any]:
-    """SM-E3: the whole command of a few real runs, with nothing written, saved or started (launcher.commands_of)."""
+def command_preview(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
+    """SM-E3: the whole command of a few real runs, with nothing written, saved or started (launcher.commands_of), and
+    the folders of round k (launcher.folders_of; default: the last round, or round 1)."""
+    if not s.launcher.submit:                        # SM-E19: no command yet - the folders are known all the same
+        return {"round": k or 1, "per_run": True, "runs": [], "problems": [], "unsent": [], "sources": [], "warnings": [],
+                "folders": L.folders_of(s, k)}
+    folders = L.folders_of(s, k)
     s, r, runs = _some_runs(s)
-    return L.commands_of(s, r, runs)
+    return {**L.commands_of(s, r, runs), "folders": folders}
 
 
 def try_run(s: studies.Study, run_id: str = "") -> Dict[str, Any]:

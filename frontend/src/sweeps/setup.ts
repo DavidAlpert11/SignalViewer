@@ -421,6 +421,45 @@ export const perRound = (dir: string): string => {
   return !d || d.includes("{{") ? dir.trim() : `${d}/round_{{round}}`;
 };
 
+/** SM-E19: where the results go, as Run settings asks it - next to the study (each round's own folder), in the program
+ *  folder, or a folder typed. Read from `results.dir` as it is (nothing is rewritten when a study opens): an older
+ *  study's glob, a plain or a full path are "other". */
+export type ResultsChoice = "study" | "program" | "other";
+export const RESULTS_IN_STUDY = "{{round_dir}}/results";
+const IN_PROGRAM = "{{program_dir}}/", PER_ROUND = "/round_{{round}}";
+export const resultsChoice = (dir: string | undefined): ResultsChoice => {
+  const d = (dir ?? "").trim().replace(/\\/g, "/");
+  return d === RESULTS_IN_STUDY ? "study" : d.startsWith(IN_PROGRAM) ? "program" : "other";
+};
+/** The sub-folder of the program folder the results go to (`stat` of {{program_dir}}/stat/round_{{round}}); round:
+ *  each round gets a folder of its own under it. */
+export const programSub = (dir: string | undefined): { sub: string; round: boolean } => {
+  const d = (dir ?? "").trim().replace(/\\/g, "/");
+  const rest = d.startsWith(IN_PROGRAM) ? d.slice(IN_PROGRAM.length) : "";
+  const round = rest === PER_ROUND.slice(1) || rest.endsWith(PER_ROUND);
+  return { sub: round ? rest.slice(0, Math.max(0, rest.length - PER_ROUND.length)) : rest, round };
+};
+export const inProgram = (sub: string, round = true): string => {
+  const x = sub.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  return `${IN_PROGRAM}${x}${round ? (x ? PER_ROUND : PER_ROUND.slice(1)) : ""}`.replace(/\/$/, "");
+};
+/** The results folder set by one of the two ready choices: in the program folder the command gets it relative (the
+ *  program starts there: `-o stat/round_1`), next to the study as a full path. */
+export function setResultsChoice(s: Study, to: "study" | "program", sub = "stat"): Study {
+  return setResults(s, { dir: to === "study" ? RESULTS_IN_STUDY : inProgram(sub || "stat"), relative: to === "program" });
+}
+/** A folder chosen with Browse as the study keeps it: under the study's folder it is written from {{study_dir}} (the
+ *  study can move with it), else as the full path. */
+export function portableFolder(picked: string, studyDir: string): string {
+  const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
+  const a = norm(picked), b = norm(studyDir);
+  const win = /^[A-Za-z]:/.test(a);
+  const same = (x: string, y: string) => (win ? x.toLowerCase() === y.toLowerCase() : x === y);
+  if (!b) return a;
+  if (same(a, b)) return "{{study_dir}}";
+  return same(a.slice(0, b.length + 1), `${b}/`) ? `{{study_dir}}/${a.slice(b.length + 1)}` : a;
+}
+
 export function setResults(s: Study, o: { dir?: string; pattern?: string; clean?: CleanWhen; relative?: boolean }): Study {
   const r = { ...(s.launcher?.results ?? {}) };
   if (o.dir !== undefined) {

@@ -42,13 +42,20 @@ def launcher_submit(req: SubmitReq):
         fail(409, str(e))
 
 
+class CommandsReq(StudyReq):
+    round: Optional[int] = None            # the round whose folders are answered (default: the last round, or round 1)
+
+
 @router.post("/api/sweeps/launcher/commands")
-def launcher_commands(req: StudyReq):
+def launcher_commands(req: CommandsReq):
     """SM-E3: the whole command of a few real runs, for Run settings - the panel's study as it is now (unsaved edits
-    too). Read only: nothing is written, saved or started."""
+    too) - and (SM-E19) the folders of the round, resolved: answered without a command too (`runs` is then empty).
+    Read only: nothing is written, saved or started."""
     s = study_of(req)
+    if req.study is not None and not req.study_path:
+        s.path = ""                        # not saved: its folder is not known (study_of gives it a place to count from)
     try:
-        return loop.command_preview(s)
+        return loop.command_preview(s, req.round)
     except (launcher.LauncherError, ValueError) as e:
         fail(409, str(e))
 

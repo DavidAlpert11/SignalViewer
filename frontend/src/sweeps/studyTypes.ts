@@ -260,9 +260,10 @@ export interface DemoProgress extends LoopProgress {
 /** SM-E3: the whole command of a few real runs (launcher.commands_of) */
 /** SM-E19: the folders of a round as the server resolves them. results_arg: the results folder as the command gets it
  *  (relative, when the study says so); clean: what *Empty before a round* would delete there (null: no results folder);
- *  error: why a folder could not be resolved (no program folder, another drive). */
+ *  error: why a folder could not be resolved (no program folder, another drive); saved false: the study has no file
+ *  yet, so the full paths are not known. */
 export interface RunFolders {
-  round: number; study_dir: string; program_dir: string; start: string; results_dir: string; results_arg: string; pattern: string; error: string;
+  round: number; saved: boolean; study_dir: string; program_dir: string; start: string; results_dir: string; results_arg: string; pattern: string; error: string;
   clean: { files: number; allowed: boolean; reason: string } | null;
 }
 export interface CommandPreview {

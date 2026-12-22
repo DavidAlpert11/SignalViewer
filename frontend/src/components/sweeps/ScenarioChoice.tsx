@@ -26,12 +26,25 @@ export default function ScenarioChoice({ first }: { first: boolean }) {
   const pick = first ? pickOf(study) : null;
   const { pool } = usePool(study, path, pick);
   const box = useRef<HTMLElement>(null);
-  // Ctrl+K "Scenarios for each proposed point" (commands.ts): brought into view and focused
+  // Ctrl+K "Scenarios for each proposed point" (commands.ts): brought into view and focused - once it is on screen (it
+  // waits for the server's count, and since SM-E19 it is inside the fold *Which runs*, opened for it)
+  const asked = useRef(false);
+  const show = () => {
+    if (!asked.current || !box.current) return;
+    asked.current = false;
+    openFolds(box.current);
+    box.current.scrollIntoView({ block: "center" });
+    box.current.querySelector<HTMLButtonElement>("button.on")?.focus();
+  };
+  const has = !!pool?.scenarios?.has;
   useEffect(() => {
-    const go = () => { if (takePlace("scenarios")) window.setTimeout(() => { openFolds(box.current); box.current?.scrollIntoView({ block: "center" }); box.current?.querySelector<HTMLButtonElement>("button.on")?.focus(); }, 50); };
+    const go = () => { if (takePlace("scenarios")) { asked.current = true; window.setTimeout(show, 50); } };
     go();
     return onPlaceRequest(go);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the request is taken once; show reads refs only
   }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(show, [has]);
   const info = pool?.scenarios;
   if (!info?.has) return null;
   const st = scenarioSettings(study);

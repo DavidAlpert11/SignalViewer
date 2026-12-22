@@ -5,11 +5,12 @@
 import { TryIt } from "./CaseChecklist";
 import { Field } from "./Field";
 import { CommandPreview } from "./CommandPreview";
+import { Folders } from "./Folders";
 import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
-import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, perRound, resultsRead, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
@@ -143,48 +144,27 @@ function RoundEnds({ farm }: { farm: boolean }) {
   );
 }
 
-/** EV3: where the runs write - a folder and its files (any names, one row or many per file) - and whether it is
- *  emptied before a round (ask / always / never). Each row is given to its run by the server (svcore/launcher.py). */
-function ResultsWhere() {
+/** EV3 / SM-E19: the rest of *where the runs write*, folded under the Folders block - how the command gets the folder
+ *  (full or relative), who makes the round's table, and how rows are matched to runs. */
+function ResultsMore() {
   const t = useT();
-  const r = useStudyPanel((x) => x.study?.launcher?.results) ?? {};
   const study = useStudyPanel((x) => x.study);
   const L = study?.launcher;
-  const told = !!study && resultsTold(study);
-  const typed = !!L?.submit?.length;          // no red before a command is typed: an empty study has nothing wrong yet
+  const r = L?.results ?? {};
   const by = L?.merge?.by ?? "app";
-  const said = [r.dir ? `${t("suClean")}: ${t(`suClean_${r.clean ?? "never"}`)}` : "", r.relative ? `${t("suSendPath")}: ${t("suSendRelative")}` : "", by !== "app" ? `${t("suMerge")}: ${t(`suMerge_${by}`)}` : ""].filter(Boolean);
+  const said = [r.relative ? `${t("suSendPath")}: ${t("suSendRelative")}` : "", by !== "app" ? `${t("suMerge")}: ${t(`suMerge_${by}`)}` : ""].filter(Boolean);
   return (
-    <fieldset className="su-results">
-      <legend>{t("suResultsWhere")}</legend>
-      <label className="su-row" title={t("suResultsDirTip")}>{t("suResultsDir")}
-        <Field num value={r.dir ?? ""} label={t("suResultsDir")} className="su-results-dir" ph={study ? resultsRead(study) : ""}
-          onDone={(v) => editStudy((x) => setResults(x, { dir: perRound(v) }))} /></label>
-      {!!r.dir && <>
-        <label className="su-row">{t("suResultsFiles")}
-          <Field num value={r.pattern ?? "*.csv"} label={t("suResultsFiles")} className="su-results-pattern"
-            onDone={(v) => editStudy((x) => setResults(x, { pattern: v }))} /></label>
-      </>}
-      {/* the owner (2026-12-14): "how does the exe know it must write there?" - the app tells it only through these
-          placeholders (its command line or its parameters file); nothing names the folder: said, before round 1 */}
-      {!told && <p className={`card-meta su-results-tell${typed ? " sw-error" : ""}`} data-told="0">{t("suResultsNotTold")}</p>}
-      <details className="su-results-more"><summary>{t("suResultsMore")} <span className="card-meta">{said.join(" · ")}</span></summary>
-      {!!r.dir && <div className="su-row">{t("suClean")}
-          <div className="seg su-clean" role="group" aria-label={t("suClean")}>
-            {(["ask", "always", "never"] as const).map((c) => <button key={c} data-clean={c} className={(r.clean ?? "never") === c ? "on" : ""}
-              aria-pressed={(r.clean ?? "never") === c} title={t(`suCleanTip_${c}`)} onClick={() => editStudy((x) => setResults(x, { clean: c }))}>{t(`suClean_${c}`)}</button>)}
-          </div> <TryIt id="clean_ask" /></div>}
+    <details className="su-results-more"><summary>{t("suResultsMore")} <span className="card-meta">{said.join(" · ")}</span></summary>
       {study && runWhere(study) === "pc" && <div className="su-row" title={t("suSendPathTip")}>{t("suSendPath")}
         <div className="seg su-send-path" role="group" aria-label={t("suSendPath")}>
           {([false, true] as const).map((v) => <button key={String(v)} data-path={v ? "relative" : "full"} className={!!r.relative === v ? "on" : ""} aria-pressed={!!r.relative === v}
             onClick={() => editStudy((x) => setResults(x, { relative: v }))}>{t(v ? "suSendRelative" : "suSendFull")}</button>)}
         </div></div>}
       <MergeHow />
-        <p className="card-meta"><b>{t("suResultsHow")}</b></p>
-        <p className="card-meta">{t("suResultsHint")}</p>
-        {told && <p className="card-meta su-results-tell" data-told="1">{t("suResultsTold")}</p>}
-      </details>
-    </fieldset>
+      <p className="card-meta"><b>{t("suResultsHow")}</b></p>
+      <p className="card-meta">{t("suResultsHint")}</p>
+      {!!study && resultsTold(study) && <p className="card-meta su-results-tell" data-told="1">{t("suResultsTold")}</p>}
+    </details>
   );
 }
 
@@ -215,7 +195,7 @@ export function RunHow({ k }: { k: number }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
   if (!study) return null;
-  const where = runWhere(study), wd = study.launcher?.workdir;
+  const where = runWhere(study);
   const path = useStudyPanel.getState().path;
   const edit = (f: Parameters<typeof editStudy>[0]) => editStudy(f);
   const copyWrapper = async () => {
@@ -247,10 +227,7 @@ export function RunHow({ k }: { k: number }) {
       </section>
       <section className="su-block" aria-label={t("suBlockFolders")}>
         <h4>{t("suBlockFolders")}</h4>
-        {where === "pc" && <label className="su-row" title={t("suProgramFolderTip")}>{t("suProgramFolder")}
-          <Field num value={wd?.per_run ? "" : wd?.folder ?? ""} label={t("suProgramFolder")} className="su-program-folder" ph="C:/Tools/bin"
-            onDone={(v) => edit((x) => setRunOptions(x, { folder: v }))} /></label>}
-        <ResultsWhere />
+        <Folders k={k} more={<ResultsMore />} />
       </section>
       {where === "pc" && <MoreOptions />}
     </div>
