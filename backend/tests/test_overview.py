@@ -125,3 +125,47 @@ def test_every_burst_up_to_a_quarter_second_is_one_spike_from_its_start_to_its_e
     y = 14.5 + 0.05 * np.random.default_rng(1).standard_normal(len(t))
     y[10000:10015] += 6.5 + 0.8 * np.random.default_rng(2).standard_normal(15)
     assert not [f for f in scan("P", t, y, False) if f["kind"] == "spike"]
+
+
+def _bench_csv(tmp_path, spike=True):
+    """US-1: the first-time reviewer's file - 100 Hz, a 4-sample spike of +2.5 on a pressure of 1 +- 0.1 (a 0.5 Hz
+    ripple and a little noise), rows 45-48 s missing, a slow temperature written with 5 digits (it repeats a value
+    for a few samples just before the hole)."""
+    rng = np.random.default_rng(1)
+    t = np.arange(0, 60, 0.01)
+    speed = 20 + 10 * np.tanh(t - 5) - 8 * np.tanh(t - 40) + rng.normal(0, 0.05, t.size)
+    temp = 60 + 0.5 * t + 2 * np.sin(t / 3)
+    press = 1.0 + 0.1 * np.sin(2 * np.pi * 0.5 * t) + rng.normal(0, 0.005, t.size)
+    if spike:
+        press[3000:3004] += 2.5
+    rows = np.c_[t, speed, temp, press]
+    rows = np.r_[rows[:4500], rows[4800:]]
+    p = tmp_path / "bench.csv"
+    p.write_text("Time,Speed,Temp,Pressure\n" + "\n".join(",".join(f"{x:.5g}" for x in r) for r in rows) + "\n")
+    return str(p)
+
+
+def test_a_hole_in_the_rows_is_a_gap_not_a_frozen_sensor_and_the_short_spike_is_found(tmp_path):
+    st = Store()
+    o = st.overview(st.open_file(_bench_csv(tmp_path)).id)
+    kinds = [(f["kind"], f["signal"]) for f in o["flags"]]
+    assert ("gap", "") in kinds
+    assert not any(k == "stuck" for k, _ in kinds), o["flags"]            # the hole itself is not "holds X"
+    sp = [f for f in o["flags"] if f["kind"] == "spike"]
+    assert [f["signal"] for f in sp] == ["Pressure"]
+    assert sp[0]["a"] == pytest.approx(30.0, abs=0.011) and sp[0]["b"] == pytest.approx(30.03, abs=0.011)
+    assert sp[0]["value"] == pytest.approx(3.5, abs=0.15)
+    # the same file without the spike: nothing but the gap
+    o2 = st.overview(st.open_file(_bench_csv(tmp_path, spike=False)).id)
+    assert [f["kind"] for f in o2["flags"]] == ["gap"]
+
+
+def test_a_value_held_on_both_sides_of_a_hole_is_judged_by_its_samples_only():
+    rng = np.random.default_rng(3)
+    t = np.r_[np.arange(0, 50, 0.02), np.arange(60, 100, 0.02)]
+    y = rng.normal(0, 1, len(t))
+    y[(t > 49.5) & (t < 60.5)] = 0.25                    # one second of samples around ten seconds without any
+    assert scan("s", t, y, False) == []
+    y[(t > 20) & (t < 26)] = 0.5                         # a real frozen stretch is still found, to the sample that differs
+    f = scan("s", t, y, False)
+    assert [x["kind"] for x in f] == ["stuck"] and f[0]["b"] == pytest.approx(26.0, abs=0.03)
