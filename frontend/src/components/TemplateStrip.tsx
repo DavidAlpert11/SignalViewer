@@ -99,7 +99,6 @@ export default function TemplateStrip() {
   const hasPlots = useApp((s) => s.ws.tabs.some(tabHasContent));
   // U7: once something is plotted the suggestions fold away (a click on the title shows them)
   const [unfold, setUnfold] = useState(false);
-  const lang = useApp((s) => s.lang);
   const picks = useTemplatePicks();
   if (!runs.some((r) => r.format !== "derived") || !hasPlots) return null;
   return (

@@ -58,7 +58,6 @@ export default function FoundBar() {
   const { run, finds } = found;
   const objects = finds.find((f) => f.id === "objects");
   const chips = finds.filter((f) => f.id !== "objects" && !(f.id === "truthnav" && offerNode));
-  const lang = useApp.getState().lang;
   const open = unfold ?? chips.length <= FOLD_OVER;
   const go = (f: Find) => { markFound(run.id, f.id); void runFind(f.id, run); };
   const cands = objects ? detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c)) : [];

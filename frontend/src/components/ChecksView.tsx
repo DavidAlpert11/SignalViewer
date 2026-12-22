@@ -7,6 +7,7 @@ import { actions, useApp, type Tab } from "../store";
 import { fmtNum, useT, type Lang, type TFn } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
+import { isolateUnits } from "../bidi";
 import { signalLines } from "../quality";
 import HealthRow from "./HealthRow";
 import { ChecksNames } from "./ChecksNames";
@@ -190,11 +191,11 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
             <ul className="card-list">
               {cfile.results.map((r, k) => (
                 <li key={k} className={`card ${r.status === "pass" ? "ok" : r.status === "fail" ? "bad" : r.status === "waived" ? "muted" : "warn"}`} data-check={r.name} data-status={r.status}>
-                  <p className="card-title">{r.status === "pass" ? t("chkFilePass", { name: r.name })
+                  <p className="card-title">{isolateUnits(r.status === "pass" ? t("chkFilePass", { name: r.name })
                     : r.status === "fail" && r.kind ? r.name
                     : r.status === "fail" ? limitBad(r.name, r.lo ?? null, r.hi ?? null, r.violations ?? 0, r.first ?? null)
                     : r.status === "waived" ? t("chkFileWaived", { name: r.name, why: (r.message ?? "").replace(/^waived: /, "") })
-                    : t("chkFileNotRun", { name: r.name, why: r.message ?? "" })}</p>
+                    : t("chkFileNotRun", { name: r.name, why: r.message ?? "" }))}</p>
                   {/* CC11: a requirement says what it measured (overshoot 11 % of the step… at 1.9 s) */}
                   {r.kind && r.message && r.status !== "error" && r.status !== "skipped" && r.status !== "waived" && <p className="card-meta">{r.message.replace(/^[^:]*: /, "")}</p>}
                   {r.status === "fail" && (r.worstT ?? r.first) !== undefined && (
