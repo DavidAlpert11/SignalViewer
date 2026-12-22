@@ -325,11 +325,11 @@ export default function InsSection() {
         <input aria-label={t("insName")} value={solName} placeholder={autoName} onChange={(e) => setSolName(e.target.value)} /></label>
       <label className="afield"><span>{t("insPos")}</span>
         <select value={posFrame} onChange={(e) => setPosFrame(e.target.value as Frame | "none")}>
-          {POS.map((f) => <option key={f} value={f}>{f === "none" ? t("insNone") : t(FRAME_KEYS[f])}</option>)}
+          {POS.map((f) => <option key={f} value={f}>{f === "none" ? t("insFrameNone") : t(FRAME_KEYS[f])}</option>)}
         </select></label>
       <label className="afield"><span>{t("insVel")}</span>
         <select value={velFrame} onChange={(e) => setVelFrame(e.target.value as Frame | "none")}>
-          {VEL.map((f) => <option key={f} value={f}>{f === "none" ? t("insNone") : t(FRAME_KEYS[f])}</option>)}
+          {VEL.map((f) => <option key={f} value={f}>{f === "none" ? t("insFrameNone") : t(FRAME_KEYS[f])}</option>)}
         </select></label>
       {body && att === "gyro" && <label className="acheck"><input type="checkbox" className="ins-att-out" checked={attOut} onChange={(e) => setAttOut(e.target.checked)} />{t("insAttOut")}</label>}
       <label className="acheck"><input type="checkbox" checked={onMap && placed} disabled={!placed} onChange={(e) => setOnMap(e.target.checked)} />{t("insOnMap")}</label>
