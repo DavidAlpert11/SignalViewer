@@ -76,5 +76,7 @@ main.stage:focus, .stage-panel:focus, .sw-center:focus, .rd:focus, .cp-main:focu
 .new-items { margin: var(--sp-1) 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: var(--sp-1_5); }
 .new-item { line-height: 1.45; }
 .new-item .new-try { margin-inline-start: var(--sp-2); }
-/* the shortcuts' filter and the guide's search */
-.help-filter, .guide-search { flex: 1; max-width: 320px; margin-inline-start: auto; }
+/* LK-1: a dialog's search (the shortcuts, the guide, What can it do?, Settings) is the Data panel's .filter - its
+   height, its magnifier - at the end of the head */
+.dialog-head .dialog-filter { flex: 1; max-width: 340px; margin: 0; margin-inline-start: auto; }
+.set-filter .dialog-filter { margin: 0; flex: none; }

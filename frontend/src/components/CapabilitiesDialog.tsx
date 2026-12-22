@@ -38,8 +38,9 @@ export default function CapabilitiesDialog() {
     <div className="scrim" onMouseDown={close}>
       <div className="dialog caps" role="dialog" aria-modal="true" aria-label={t("capTitle")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("capTitle")}</h2>
-          {tab !== "new" && <input className="caps-search" type="search" autoFocus value={q} placeholder={t(tab === "how" ? "howSearch" : "capSearch")}
-            aria-label={t(tab === "how" ? "howSearch" : "capSearch")} onChange={(e) => setQ(e.target.value)} />}
+          {tab !== "new" && <label className="filter dialog-filter"><Icon.Search />
+            <input className="caps-search" type="search" autoFocus value={q} placeholder={t(tab === "how" ? "howSearch" : "capSearch")}
+              aria-label={t(tab === "how" ? "howSearch" : "capSearch")} onChange={(e) => setQ(e.target.value)} /></label>}
           <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
         <div className="caps-tabs" role="tablist">
           {TABS.map(([id, key]) => <button key={id} role="tab" aria-selected={tab === id} className={`caps-tab caps-tab-${id}${tab === id ? " on" : ""}`}

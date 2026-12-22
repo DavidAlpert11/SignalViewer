@@ -204,11 +204,13 @@ export default function SettingsDialog() {
     <div className="scrim" onMouseDown={close}>
       <div className="dialog settings" role="dialog" aria-label={t("settings")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("settings")}</h2>
-          <button className="iconbtn" autoFocus onClick={close} aria-label={t("close")}><Icon.X /></button></div>
+          <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
         <div className="dialog-body settings-body" ref={body}>
           <div className="set-filter">
-            <input type="search" className="set-filter-q" value={q} placeholder={t("setFilter")} aria-label={t("setFilter")}
-              onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && q) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setQ(""); } }} />
+            {/* LK-1: the search is where the dialog opens (the close button opened with a focus box around it) */}
+            <label className="filter dialog-filter"><Icon.Search />
+              <input type="search" className="set-filter-q" autoFocus value={q} placeholder={t("setFilter")} aria-label={t("setFilter")}
+                onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && q) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setQ(""); } }} /></label>
             <nav className="set-sections" aria-label={t("setSections")}>
               {heads.map((h, i) => <button key={h} className="chip-s set-section" onClick={() => jump(i)}>{h}</button>)}
             </nav>

@@ -139,7 +139,7 @@
 .welcome-card.welcome-home .examples-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-2_5, 10px); }
 .welcome-card.welcome-home .examples-title { margin: 0; }
 .ex-filters { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
-.ex-filter { height: 24px; padding-inline: 10px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel);
+.ex-filter { height: var(--ctl-h-sm); padding-inline: 10px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel);
   color: var(--ink); font: inherit; font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; }
 .ex-filter:hover { background: var(--panel-2); }
 .ex-filter.on { border-color: var(--ink-strong); background: var(--select-soft); color: var(--ink-strong); font-weight: 600; }

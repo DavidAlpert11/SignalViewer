@@ -22,7 +22,7 @@
 .g3-cam-hint { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); padding: 1px var(--sp-1_5); border-radius: var(--r-m); background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-size: var(--fs-xs); white-space: nowrap; pointer-events: none; opacity: .9; z-index: 2; }
 .plot-canvas.geo:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .geo-ctrl { position: absolute; top: var(--sp-2); inset-inline-start: var(--sp-2); display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-0_5); z-index: 2; }
-.geo-ctrl > button, .geo-ctrl > select { min-width: 28px; height: 28px; border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--fs-m); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.geo-ctrl > button, .geo-ctrl > select { min-width: var(--ctl-h); height: var(--ctl-h); border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--fs-m); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
 .geo-ctrl > select { font-size: var(--fs-xs); max-width: 9em; padding: 0 var(--sp-1); }
 .geo-ctrl > .geo-back { font-size: var(--fs-xs); padding: 0 var(--sp-1); }
 .geo-ctrl > .geo-up.on { border-color: var(--focus); }
@@ -111,7 +111,7 @@
 .globe3d-bar { position: absolute; right: 8px; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
   padding: 5px 8px; border-radius: var(--r-l); background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-s); justify-content: flex-end; }
 .globe3d-bar label { display: inline-flex; gap: var(--sp-1); align-items: center; }
-.globe3d-bar select { max-width: 130px; background: var(--overlay-control-bg); color: var(--overlay-control-ink); border: 0; border-radius: var(--r-s); padding: 1px 4px; }
+.globe3d-bar select { max-width: 130px; height: var(--ctl-h-sm); background-color: var(--overlay-control-bg); color: var(--overlay-control-ink); border: 0; border-radius: var(--r-s); }
 .g3-seg { display: inline-flex; align-items: center; gap: 0; }
 .g3-seg-label { margin-inline-end: 4px; }
 .g3-seg button, .g3-toggle { border: 1px solid rgba(255,255,255,.35); background: transparent; color: inherit; padding: 2px 8px; font: inherit; cursor: pointer; }
@@ -128,7 +128,7 @@
 .g3-own .iconbtn { color: var(--overlay-ink); min-width: 28px; }
 .g3-own-badge { background: var(--own-time); color: var(--own-time-ink); border-radius: var(--r-l); padding: 1px 8px; font-weight: 600; white-space: nowrap; }
 .g3-own-clock { min-width: 70px; font-variant-numeric: tabular-nums; }
-.g3-own select { background: var(--overlay-control-bg); color: var(--overlay-control-ink); border: 0; border-radius: var(--r-s); }
+.g3-own select { height: var(--ctl-h-sm); background-color: var(--overlay-control-bg); color: var(--overlay-control-ink); border: 0; border-radius: var(--r-s); }
 .globe3d.own-time .globe3d-light { bottom: 52px; }
 .g3-measure { position: absolute; left: 50%; transform: translateX(-50%); top: 52px; padding: 5px 12px; border-radius: var(--r-l);
   background: rgba(242, 210, 59, .95); color: var(--amber-ink); font-size: var(--fs-m); font-weight: 600; }
@@ -152,7 +152,6 @@
 /* What can it do? (capabilities.ts): the abilities by job, three cards a row */
 .dialog.caps { width: min(1120px, 96vw); max-height: calc(88vh - 16px); display: flex; flex-direction: column; }   /* the scrim leaves 12vh above: stay inside the window */
 .dialog.caps .dialog-head { gap: var(--sp-3); }
-.dialog.caps .caps-search { flex: 1; max-width: 360px; margin-inline-start: auto; }
 .caps-body { overflow: auto; padding: var(--sp-3) var(--sp-5) var(--sp-5); }
 .caps-intro { margin: 0 0 var(--sp-3); color: var(--muted); }
 .caps-group { margin-bottom: var(--sp-4); }
