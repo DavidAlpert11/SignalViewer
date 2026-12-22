@@ -178,22 +178,23 @@ const namePairs = (c: Ctx, tr: Tr = (k, p) => translate(st().lang, k, p)) => sel
 
 export const COMMANDS: Command[] = [
   /* ---------------------------------------------------------------- files */
+  // FD-1: what acts on the open files needs one - with nothing open these rows are not offered (typed: greyed, "open a file first")
   { id: "open", labelKey: "openFiles", group: "files", icon: "Folder", keys: "Ctrl+O", run: set({ browserOpen: true }) },
   { id: "quickopen", labelKey: "quickOpen", group: "files", icon: "Folder", keys: "Ctrl+P",
     run: () => window.setTimeout(() => useApp.setState({ paletteOpen: true, paletteMode: "open" }), 0) },
-  { id: "savesession", labelKey: "saveSession", group: "files", icon: "Save", keys: "Ctrl+S", run: () => saveSession() },
-  { id: "exportrec", labelKey: "xrMenu", group: "files", icon: "Download", run: set({ exportRecOpen: true }) },
+  { id: "savesession", labelKey: "saveSession", group: "files", icon: "Save", keys: "Ctrl+S", needs: "file", run: () => saveSession() },
+  { id: "exportrec", labelKey: "xrMenu", group: "files", icon: "Download", needs: "file", run: set({ exportRecOpen: true }) },
   { id: "opensession", labelKey: "openSession", group: "files", icon: "Open", keys: "Ctrl+Shift+O", run: () => openSession() },
   { id: "lastwork", labelKey: "lastWorkMenu", group: "files", icon: "Open", when: () => !!st().lastWork, run: () => { void openLastWork(); } },
-  { id: "retarget-current", labelKey: "replaceInputFiles", group: "files", icon: "Replace", run: () => startRetarget() },
+  { id: "retarget-current", labelKey: "replaceInputFiles", group: "files", icon: "Replace", needs: "file", run: () => startRetarget() },
   { id: "retarget-session", labelKey: "openSessionNewFiles", group: "files", icon: "Replace", run: () => pickSessionForRetarget() },
-  { id: "clearall", labelKey: "clearEverything", group: "files", icon: "Trash", run: () => clearEverything() },
+  { id: "clearall", labelKey: "clearEverything", group: "files", icon: "Trash", needs: "file", run: () => clearEverything() },
   // W5 (MR6): files joined into one recording - two files open (greyed with fewer: it says what it needs)
   { id: "mrj-join", labelKey: "mrjCmd", group: "files", icon: "Folder", needs: "twofiles", run: () => joinCommand() },
   // IV4: the files Link plots / Link operations act on
   { id: "link-set", labelKey: "lsTitle", group: "files", icon: "Link", needs: "twofiles", run: () => chooseLinkSet() },
-  { id: "live", labelKey: "stream", group: "files", icon: "Live", run: () => toggleLive() },
-  { id: "refreshall", labelKey: "refreshAll", group: "files", icon: "Reload", keys: "F5", run: () => { refreshAll(); } },
+  { id: "live", labelKey: "stream", group: "files", icon: "Live", needs: "file", run: () => toggleLive() },
+  { id: "refreshall", labelKey: "refreshAll", group: "files", icon: "Reload", keys: "F5", needs: "file", run: () => { refreshAll(); } },
   /* ---------------------------------------------------------------- the file of the active plot (its right-click) */
   { id: "file-rename", labelKey: "cmd_file-rename", group: "cmdGFile", needs: "file", run: (c) => { void renameFile(c.file!); } },
   { id: "file-tag", labelKey: "cmd_file-tag", group: "cmdGFile", needs: "file", run: (c) => { void tagFile(c.file!); } },
@@ -215,6 +216,9 @@ export const COMMANDS: Command[] = [
   { id: "compare", labelKey: "compare", group: "compare", icon: "Compare", run: set({ panel: "compare" }) },
   { id: "messages", labelKey: "msgPanel", group: "msgPanel", icon: "Messages", run: set({ panel: "messages" }) },
   { id: "report", labelKey: "report", group: "report", icon: "Report", everywhere: true, run: () => actions.openReport() },
+  // FD-1: the areas of the top row, by their names - from any area (Report above is the third)
+  { id: "area-recordings", labelKey: "areaRecordings", group: "workAreas", everywhere: true, run: set({ area: "recordings" }) },
+  { id: "area-sweeps", labelKey: "areaSweeps", group: "workAreas", everywhere: true, run: set({ area: "sweeps", startOpen: false }) },
   { id: "replay", labelKey: "replayCmd", group: "report", icon: "Send", run: () => { makeReplay(); } },
   { id: "rdplot", labelKey: "rdAddToReport", group: "report", icon: "Report", label: (tr) => `${tr("rdAddToReport")}: ${tr("plotTitle", { n: "" }).trim()}`,
     run: () => { const tb = activeTab(st().ws); if (tb?.plots.length) addToReport(tb, tb.active ?? 0); } },
@@ -396,7 +400,7 @@ export const COMMANDS: Command[] = [
   { id: "inspector", labelKey: "inspector", group: "plot", icon: "Inspector", run: () => setInspectorByUser(!st().inspectorOpen) },
   { id: "theme", labelKey: "theme", group: "theme", icon: "Sun", everywhere: true, label: (tr) => `${tr("theme")}: ${st().theme === "dark" ? tr("light") : tr("dark")}`,
     run: () => useApp.setState({ theme: st().theme === "dark" ? "light" : "dark" }) },
-  { id: "lang", labelKey: "language", group: "theme", icon: "Globe", everywhere: true, run: () => useApp.setState({ lang: st().lang === "he" ? "en" : "he" }) },
+  { id: "lang", labelKey: "language", group: "theme", icon: "Globe", everywhere: true, label: (tr) => `${tr("setLanguage")}: ${tr("language")}`, run: () => useApp.setState({ lang: st().lang === "he" ? "en" : "he" }) },
   // DS2: the commands of the chip's, the plot's, the span's, a file's and a row's menus (commandsMenus.ts)
   ...MENU_COMMANDS,
 ];
@@ -512,7 +516,7 @@ function damerau1(a: string, b: string): boolean {
   return ra === rb || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
 }
 /** How well one typed word matches: a whole word or a word's start (in the label most), else inside a word or one typo */
-function tokenScore(tok: string, label: string[], more: string[], text: string): { s: number; strong: boolean } | null {
+function tokenScore(tok: string, label: string[], more: string[], text: string): { s: number; strong: boolean; typo?: boolean } | null {
   const b = bare(tok);
   let s = 0;
   for (const [ws, whole, start] of [[label, 12, 9], [more, 7, 5]] as const) {
@@ -524,7 +528,7 @@ function tokenScore(tok: string, label: string[], more: string[], text: string):
   }
   if (s) return { s, strong: true };
   if (tok.length >= 3 && text.includes(tok)) return { s: 2, strong: false };
-  if (tok.length >= 4 && !/\d/.test(tok) && [...label, ...more].some((w) => damerau1(w, tok) || (w.length > tok.length && damerau1(w.slice(0, tok.length), tok)))) return { s: 1, strong: false };
+  if (tok.length >= 4 && !/\d/.test(tok) && [...label, ...more].some((w) => damerau1(w, tok) || (w.length > tok.length && damerau1(w.slice(0, tok.length), tok)))) return { s: 1, strong: false, typo: true };
   return null;
 }
 
@@ -563,7 +567,7 @@ export function rankEntries(items: Entry[], q: string): Entry[] {
   const firm = (w: string) => !FILLER.has(w) && !SOFT.has(w);
   const optional = (tok: string) => !firm(tok) && toks.some(firm);
   const fq = fuzzyQuery(q);
-  const scored: { e: Entry; tier: number; late: number; s: number; n: number }[] = [];
+  const scored: { e: Entry; tier: number; late: number; s: number; n: number; typo?: boolean }[] = [];
   items.forEach((e, n) => {
     const r = readyOf(e);
     if ("sig" in r) {
@@ -573,12 +577,12 @@ export function rankEntries(items: Entry[], q: string): Entry[] {
       return;
     }
     const { label, lw, mw, text } = r;
-    let s = 0, strong = true;
+    let s = 0, strong = true, typo = false;
     for (const tok of toks) {
       const r = tokenScore(tok, lw, mw, text);
       if (!r) { if (optional(tok)) continue; return; }
       if (optional(tok)) { if (SOFT.has(tok) && r.strong) s += r.s; continue; }
-      s += r.s; strong &&= r.strong;
+      s += r.s; strong &&= r.strong; typo ||= !!r.typo;
     }
     if (label === query) s += 100;
     else if (label.startsWith(query)) s += 40;
@@ -586,12 +590,15 @@ export function rankEntries(items: Entry[], q: string): Entry[] {
     // what cannot run now stays listed, under what can and matches about as well ("הפרש" with two signals selected:
     // their A − B before the pairs of two recordings)
     if (e.unmet) s -= 4;
-    scored.push({ e, tier: strong ? 0 : 2, late: e.late ? 1 : 0, s, n });
+    scored.push({ e, tier: strong ? 0 : 2, late: e.late ? 1 : 0, s, n, typo });
   });
   // a typo of a command's word ("sped" ~ "spec|trum") never hides the signal whose letters were typed in order
   const anyFirm = scored.some((x) => x.tier < 2);
   if (!anyFirm) for (const x of scored) if (x.tier === 2) x.tier = 4;
-  return scored.filter((x) => x.tier < 3 || !anyFirm)
+  // FD-1: a word that matches a command whole is not a typo of another row's word ("theme" ~ "them", "these" in a
+  // how-to's sentence): the one-letter-off rows are listed only when no command has the words as typed
+  const anyWhole = scored.some((x) => x.tier === 0);
+  return scored.filter((x) => (x.tier < 3 || !anyFirm) && !(anyWhole && x.typo))
     .sort((a, b) => a.tier - b.tier || a.late - b.late || b.s - a.s || a.e.label.length - b.e.label.length || a.n - b.n)
     .map((x) => x.e);
 }

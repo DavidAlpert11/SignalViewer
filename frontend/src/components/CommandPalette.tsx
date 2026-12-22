@@ -90,7 +90,7 @@ export default function CommandPalette() {
       row("clearothertabs", cl(t("clearOtherTabs", { n: Math.max(0, st().ws.tabs.length - 1) })), t("tab"), closeOtherTabs, { icon: <Icon.Eraser /> }),
       row("clearalltabs", cl(t("clearAllTabs", { n: st().ws.tabs.length })), t("tab"), clearAllTabs, { icon: <Icon.Eraser /> }),
       row("clearwork", cl(t("clearWork", { d: st().runs.find((r) => r.format === "derived")?.signals.length ?? 0, e: st().runs.reduce((n, r) => n + r.signals.filter((s) => s.transform).length, 0) })),
-        t("files"), () => { clearWork(); }, { icon: <Icon.Trash /> }),
+        t("files"), () => { clearWork(); }, { icon: <Icon.Trash />, unmet: ctx.files.length ? undefined : t("need_file") }),
       row("clearreport", cl(t("clearReportItem")), t("report"), () => { void clearReport(); }, { icon: <Icon.Eraser /> }),
       // the Map's camera (2026-11-16): Free, or on each object - the active plot when it is a Map, else the tab's first
       ...(() => {
