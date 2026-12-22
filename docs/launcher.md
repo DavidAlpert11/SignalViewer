@@ -72,6 +72,25 @@ starts in. The app says whether the file is there and, for an XML, whether it ha
 changes the file. *Same file for all variables* copies one file to every variable; clear the box of a variable that is
 sent by its plain name.
 
+**The columns from a file, and as a template.** *Columns ▸ Load / save* keeps the definition of the columns alone - not
+the command, not the goal: *Save the columns to a file*, *Keep as a template* (offered in the same menu for every study;
+kept in `~/.signalviewer/column_templates`), and *Load columns from a file*, which takes the place of the columns here
+(one *Undo* brings them back). The file is a CSV you can write in Excel, a line per column:
+
+```text
+name,role,values,file,link
+azimuth,parameter,0:10:180,,
+distance,parameter,500:250:3000,../model/config.xml,
+wind,scenario,"0, 5",,
+miss_m,output,,,
+,condition,azimuth + wind < 170,,
+```
+
+Only `name` is required (no role: a parameter). Roles: `parameter`, `option`, `scenario`, `assumption`, `output`, `seed`,
+`ignore`; `link` is a name shared by the parameters that move together; a `condition` line is a condition on the inputs.
+Design choices and Monte Carlo are written as lines of their own by the app. A study file (`.svstudy.json`) can be loaded
+too: its columns are taken, nothing else.
+
 **A run by its number.** *Run settings ▸ More options ▸ Start each run by its number* (`"by_number": {"flag": "-sweep"}`)
 starts each run as `Program.exe -sweep 7` only. The command is written as usual; before the round starts, all that
 follows the program in it goes to `permutations/permutations.json`, in the folder the program starts in:

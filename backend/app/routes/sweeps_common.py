@@ -182,6 +182,83 @@ def study_template_delete(req: StudyTemplateReq):
     return study_template_list()
 
 
+# ------------------------------------------------------------------ SM-E15: the columns' definition as a file / a template
+
+COLUMNS_MAX = 2_000_000
+
+
+def _columns_dir() -> str:
+    from app import prefs
+    return os.path.join(prefs.APP_DIR, "column_templates")
+
+
+@router.get("/api/sweeps/columns/templates")
+def columns_templates():
+    """The user's own templates of the Columns step (CSV files: frontend sweeps/columnsFile.ts)."""
+    d = _columns_dir()
+    names = sorted((f[:-4] for f in os.listdir(d) if f.lower().endswith(".csv")), key=str.lower) if os.path.isdir(d) else []
+    return {"folder": d, "templates": [{"name": n, "path": os.path.join(d, n + ".csv")} for n in names]}
+
+
+class ColumnsFileReq(BaseModel):
+    path: Optional[str] = None              # a file the user chose
+    name: Optional[str] = None              # or a template by its name
+    text: Optional[str] = None
+
+
+def _columns_path(req: ColumnsFileReq) -> str:
+    if req.path:
+        return os.path.abspath(req.path)
+    name = (req.name or "").strip()
+    if not name or name in (".", "..") or any(c in name for c in '<>:"/\\|?*') or any(ord(c) < 32 for c in name) or len(name) > 100:
+        fail(400, 'Give the template a name without < > : " / \\ | ? * (at most 100 characters).')
+    return os.path.join(_columns_dir(), name + ".csv")
+
+
+@router.post("/api/sweeps/columns/save")
+def columns_save(req: ColumnsFileReq):
+    path = _columns_path(req)
+    if req.path and not path.lower().endswith(".csv"):
+        path += ".csv"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8-sig", newline="") as f:      # Excel reads Hebrew names only with a BOM
+            f.write((req.text or "").replace("\n", "\r\n"))
+    except OSError as e:
+        fail(400, f"The columns could not be saved to {path}: {e.strerror or e}. Close the file if Excel has it open, or choose another folder.")
+    return {"path": path, **columns_templates()}
+
+
+@router.post("/api/sweeps/columns/load")
+def columns_load(req: ColumnsFileReq):
+    """A columns file's text; of a study file (.svstudy.json), the study - its columns are taken from it."""
+    path = _columns_path(req)
+    try:
+        if path.endswith(studies.STUDY_SUFFIX):
+            return {"path": path, "text": None, "study": studies.to_dict(studies.load(path))}
+        if os.path.getsize(path) > COLUMNS_MAX:
+            fail(400, f"{path} is too big to be a list of columns: a table of results opens in Data.")
+        with open(path, "rb") as f:
+            raw = f.read()
+    except (OSError, ValueError) as e:
+        fail(400, f"{path} could not be read: {e}")
+    try:
+        text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1255", errors="replace")                     # Excel's plain CSV in Hebrew Windows
+    return {"path": path, "text": text, "study": None}
+
+
+@router.post("/api/sweeps/columns/delete")
+def columns_delete(req: ColumnsFileReq):
+    """One of the user's column templates removed (by name: only inside their folder)."""
+    try:
+        os.remove(_columns_path(ColumnsFileReq(name=req.name)))
+    except OSError as e:
+        fail(400, f"The template could not be deleted: {e}")
+    return columns_templates()
+
+
 @router.post("/api/sweeps/study/open")
 def open_study(req: StudyReq):
     """W14: a saved study as the panel edits it (defaults filled in), with its path."""

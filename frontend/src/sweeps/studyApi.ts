@@ -16,6 +16,8 @@ export interface StudyTables {
 /** EV7: a study template (not a table template: the setup of a study run from the app, and the scripts it runs) */
 interface StudyTemplate { name: string; kind: "example" | "lab" | "mine"; path: string; saved: string }
 
+interface ColumnTemplates { folder: string; templates: { name: string; path: string }[] }
+
 export const studyApi = {
   fromTable: (id: string, roles: Record<string, string>) => call<FromTable>("/api/sweeps/setup/from-table", { id, roles }),
   /** EV0c: Columns' *Paste a header line* - each name's role guessed from the name (param / hold / output / ignore) */
@@ -32,6 +34,11 @@ export const studyApi = {
     call<{ path: string; templates: StudyTemplate[] }>("/api/sweeps/study/templates/save", { name, study, ...(study_path ? { study_path } : {}) }),
   startTemplate: (path: string) => call<{ study: Study; files: string[] }>("/api/sweeps/study/templates/start", { path }),
   deleteTemplate: (path: string) => call<{ templates: StudyTemplate[] }>("/api/sweeps/study/templates/delete", { path }),
+  /** SM-E15: the Columns step's definition - a CSV file the user chose (path), or a template by name (columnsFile.ts) */
+  columnTemplates: () => call<ColumnTemplates>("/api/sweeps/columns/templates"),
+  columnsSave: (at: { path: string } | { name: string }, text: string) => call<ColumnTemplates & { path: string }>("/api/sweeps/columns/save", { ...at, text }),
+  columnsLoad: (at: { path: string } | { name: string }) => call<{ path: string; text: string | null; study: Study | null }>("/api/sweeps/columns/load", at),
+  columnsDelete: (name: string) => call<ColumnTemplates>("/api/sweeps/columns/delete", { name }),
   /** the example sweep wrapper beside the study (kept when one is there) */
   copyWrapper: (study_path: string) => call<{ path: string; existed: boolean }>("/api/sweeps/study/wrapper", { study_path }),
   mapping: (paths: Record<string, string[]>) =>

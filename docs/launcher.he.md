@@ -76,6 +76,23 @@ study ─► one parameters file per run ─► your launcher (sim.exe + params)
 `{{round}}` הוא מספר הסבב - וה-`submit.log` של הסבב ו-`study submit` אומרים זאת. העמודה עדיין נכנסת ל-`{{param_pairs}}`;
 כדי להעביר אותה בשמה, שנו את שמה (בטבלה ובתוכנית שלכם). שם לא מוכר הוא שגיאה שמציינת אותו ומונה את השמות המוכרים.
 
+**העמודות מקובץ, וכתבנית.** *עמודות ▸ טעינה / שמירה* שומר רק את הגדרת העמודות - לא את הפקודה ולא את המטרה: *שמירת העמודות
+לקובץ*, *שמירה כתבנית* (מופיעה באותו תפריט בכל מחקר; נשמרת ב-`~/.signalviewer/column_templates`), ו*טעינת העמודות מקובץ*,
+שמחליפה את העמודות שכאן (*ביטול* אחד מחזיר אותן). הקובץ הוא CSV שאפשר לכתוב באקסל, שורה לכל עמודה:
+
+```text
+name,role,values,file,link
+azimuth,parameter,0:10:180,,
+distance,parameter,500:250:3000,../model/config.xml,
+wind,scenario,"0, 5",,
+miss_m,output,,,
+,condition,azimuth + wind < 170,,
+```
+
+רק `name` הוא חובה (בלי תפקיד: פרמטר). התפקידים: `parameter`, `option`, `scenario`, `assumption`, `output`, `seed`, `ignore`;
+`link` הוא שם משותף לפרמטרים שזזים יחד; שורת `condition` היא תנאי על הקלטים. אפשר לטעון גם קובץ מחקר (`.svstudy.json`):
+רק העמודות נלקחות ממנו.
+
 *נסו עם דוגמה ▸ התוכנית שלכם* (`examples/run_envelope/own_format.svstudy.json`) מריצה את `own_program.py`, תחליף
 שמקבל בדיוק `-o <out_dir> [-mc N] [-seed S] -per <n> -perdata <k> name value …` וכותב את
 `<out_dir>/statistics_<n>.csv` (עם `-mc N`, שורה לכל דגימה, כל אחת עם ה-seed שלה); השורות שלו משויכות לריצות לפי הקלטים.

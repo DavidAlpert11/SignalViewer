@@ -12,6 +12,7 @@
 - **Sweeps: results are matched by the run's number.** With `-per {{run_index}}` in the command, a result row that has a `per` column and none of its inputs goes to the right run, whatever the files are called and in whatever order the runs end. The number goes on from round to round, so it never repeats in the whole table.
 - **Sweeps: the round's list of runs is saved beside its results** - `stat/round_1/round_1_runs.json`: every run's number, values and full command.
 - **Sweeps, Columns: *Same file for all variables*** - one press gives a variable's file to all of them.
+- **Sweeps, Columns: *Load / save*** - the definition of the columns alone (roles, values, files, links, conditions, design choices, Monte Carlo) from a CSV you can write in Excel, from another study, or from a template you kept; and saved the same ways. A wrong line is said by its number.
 - **Sweeps, Run settings: *Start each run by its number*** - for a program started as `Program.exe -sweep 7`: before each round the app writes every run's command to `permutations/permutations.json` in the program's folder, and the program reads its own from there.
 - **Two examples: *A program in a bin folder, some values in an XML* and *A program started by its number*** (Sweeps ▸ *Try it with an example*); the same program in C, to build as a real `.exe`: `tools/own_exe/program.c`.
 
