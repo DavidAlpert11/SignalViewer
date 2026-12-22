@@ -48,7 +48,7 @@ verdict, the rounds run).
 
 The **Run** column on the right of the study says what the next round will run, or what is still missing for
 it. The next round is a batch of **20 candidate values** (the batch size) of the shared parameters,
-each expanded to its runs in every table (its scenarios × local values) - so a batch is a few hundred runs. *Run them* runs it (on this PC's workers or through your farm's
+each expanded to its runs in every table (its scenarios × local values) - so a batch is a few hundred runs. *Run round N* runs it (on this PC's workers or through your farm's
 [launcher](launcher.md)); *Only write the files* only writes it for a launcher of your own. Each run has a
 reason:
 

@@ -5,11 +5,14 @@
 import { TryIt } from "./CaseChecklist";
 import { Field } from "./Field";
 import { CommandPreview } from "./CommandPreview";
+import { Folders } from "./Folders";
+import { CommandTools } from "./CommandTools";
+import { useRef } from "react";
 import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
-import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, perRound, resultsRead, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
@@ -143,48 +146,27 @@ function RoundEnds({ farm }: { farm: boolean }) {
   );
 }
 
-/** EV3: where the runs write - a folder and its files (any names, one row or many per file) - and whether it is
- *  emptied before a round (ask / always / never). Each row is given to its run by the server (svcore/launcher.py). */
-function ResultsWhere() {
+/** EV3 / SM-E19: the rest of *where the runs write*, folded under the Folders block - how the command gets the folder
+ *  (full or relative), who makes the round's table, and how rows are matched to runs. */
+function ResultsMore() {
   const t = useT();
-  const r = useStudyPanel((x) => x.study?.launcher?.results) ?? {};
   const study = useStudyPanel((x) => x.study);
   const L = study?.launcher;
-  const told = [...(L?.submit ?? []), L?.params_template ?? "", L?.params_template_file ?? "", ...(study?.tables ?? []).map((x) => x.params_template ?? "")]
-    .some((a) => /\{\{\s*(results_dir|results_file|round_dir|out)\s*\}\}/.test(a)) || !!L?.params_template_file;
+  const r = L?.results ?? {};
   const by = L?.merge?.by ?? "app";
-  const said = [r.dir ? `${t("suClean")}: ${t(`suClean_${r.clean ?? "never"}`)}` : "", r.relative ? `${t("suSendPath")}: ${t("suSendRelative")}` : "", by !== "app" ? `${t("suMerge")}: ${t(`suMerge_${by}`)}` : ""].filter(Boolean);
+  const said = [r.relative ? `${t("suSendPath")}: ${t("suSendRelative")}` : "", by !== "app" ? `${t("suMerge")}: ${t(`suMerge_${by}`)}` : ""].filter(Boolean);
   return (
-    <fieldset className="su-results">
-      <legend>{t("suResultsWhere")}</legend>
-      <label className="su-row" title={t("suResultsDirTip")}>{t("suResultsDir")}
-        <Field num value={r.dir ?? ""} label={t("suResultsDir")} className="su-results-dir" ph={study ? resultsRead(study) : ""}
-          onDone={(v) => editStudy((x) => setResults(x, { dir: perRound(v) }))} /></label>
-      {!!r.dir && <>
-        <label className="su-row">{t("suResultsFiles")}
-          <Field num value={r.pattern ?? "*.csv"} label={t("suResultsFiles")} className="su-results-pattern"
-            onDone={(v) => editStudy((x) => setResults(x, { pattern: v }))} /></label>
-      </>}
-      {/* the owner (2026-12-14): "how does the exe know it must write there?" - the app tells it only through these
-          placeholders (its command line or its parameters file); nothing names the folder: said, before round 1 */}
-      {!told && <p className="card-meta su-results-tell sw-error" data-told="0">{t("suResultsNotTold")}</p>}
-      <details className="su-results-more"><summary>{t("suResultsMore")} <span className="card-meta">{said.join(" · ")}</span></summary>
-      {!!r.dir && <div className="su-row">{t("suClean")}
-          <div className="seg su-clean" role="group" aria-label={t("suClean")}>
-            {(["ask", "always", "never"] as const).map((c) => <button key={c} data-clean={c} className={(r.clean ?? "never") === c ? "on" : ""}
-              aria-pressed={(r.clean ?? "never") === c} title={t(`suCleanTip_${c}`)} onClick={() => editStudy((x) => setResults(x, { clean: c }))}>{t(`suClean_${c}`)}</button>)}
-          </div> <TryIt id="clean_ask" /></div>}
+    <details className="su-results-more"><summary>{t("suResultsMore")} <span className="card-meta">{said.join(" · ")}</span></summary>
       {study && runWhere(study) === "pc" && <div className="su-row" title={t("suSendPathTip")}>{t("suSendPath")}
         <div className="seg su-send-path" role="group" aria-label={t("suSendPath")}>
           {([false, true] as const).map((v) => <button key={String(v)} data-path={v ? "relative" : "full"} className={!!r.relative === v ? "on" : ""} aria-pressed={!!r.relative === v}
             onClick={() => editStudy((x) => setResults(x, { relative: v }))}>{t(v ? "suSendRelative" : "suSendFull")}</button>)}
         </div></div>}
       <MergeHow />
-        <p className="card-meta"><b>{t("suResultsHow")}</b></p>
-        <p className="card-meta">{t("suResultsHint")}</p>
-        {told && <p className="card-meta su-results-tell" data-told="1">{t("suResultsTold")}</p>}
-      </details>
-    </fieldset>
+      <p className="card-meta"><b>{t("suResultsHow")}</b></p>
+      <p className="card-meta">{t("suResultsHint")}</p>
+      {!!study && resultsTold(study) && <p className="card-meta su-results-tell" data-told="1">{t("suResultsTold")}</p>}
+    </details>
   );
 }
 
@@ -210,12 +192,13 @@ function MergeHow() {
   );
 }
 
-/** How to run (the study's launcher): this PC, a wrapper or a farm, the command, the workers - Send runs' part 3. */
-export function RunHow() {
+/** How to run (the study's launcher), in three blocks (SM-E19): where it runs, the command, the folders. */
+export function RunHow({ k }: { k: number }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
+  const caret = useRef<[number, number] | null>(null);
   if (!study) return null;
-  const where = runWhere(study), wd = study.launcher?.workdir;
+  const where = runWhere(study);
   const path = useStudyPanel.getState().path;
   const edit = (f: Parameters<typeof editStudy>[0]) => editStudy(f);
   const copyWrapper = async () => {
@@ -224,27 +207,33 @@ export function RunHow() {
   };
   return (
     <div className="su-body su-how">
-      <div className="seg su-where">{(["pc", "wrapper", "farm"] as const).map((w) => <button key={w} data-where={w} className={where === w ? "on" : ""} aria-pressed={where === w}
-        onClick={() => {
-          // D4: this PC takes the farm's keys away (else the server reads the study as a farm's) - said, and undoable
-          const gone = w === "pc" ? farmKeys(study).filter((k) => k !== "submit_returns" || study.launcher?.submit_returns !== "done") : [];
-          edit((x) => setRun(x, { where: w }));
-          if (gone.length) notify(t("suFarmKeysOff", { keys: gone.join(", ") }), "info", 9000);
-        }}>{t(w === "pc" ? "suThisPc" : w === "wrapper" ? "suWrapper" : "suFarm")}</button>)}</div>
-      <label className="su-wide">{t(where === "pc" ? "suCommand" : where === "wrapper" ? "suCommandWrapper" : "suCommandFarm")}
-        <Field num value={joinCommand(study.launcher?.submit ?? [])} label={t("suCommand")} className="su-command"
+      <section className="su-block" aria-label={t("lpWhere")}>
+        <h4>{t("lpWhere")}</h4>
+        <div className="seg su-where">{(["pc", "wrapper", "farm"] as const).map((w) => <button key={w} data-where={w} className={where === w ? "on" : ""} aria-pressed={where === w}
+          onClick={() => {
+            // D4: this PC takes the farm's keys away (else the server reads the study as a farm's) - said, and undoable
+            const gone = w === "pc" ? farmKeys(study).filter((k) => k !== "submit_returns" || study.launcher?.submit_returns !== "done") : [];
+            edit((x) => setRun(x, { where: w }));
+            if (gone.length) notify(t("suFarmKeysOff", { keys: gone.join(", ") }), "info", 9000);
+          }}>{t(w === "pc" ? "suThisPc" : w === "wrapper" ? "suWrapper" : "suFarm")}</button>)}</div>
+        {where === "wrapper" && <div className="card-next"><button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button></div>}
+      </section>
+      <section className="su-block" aria-label={t("suBlockCommand")}>
+        <h4>{t(where === "pc" ? "suCommand" : where === "wrapper" ? "suCommandWrapper" : "suCommandFarm")}</h4>
+        <CommandTools caret={() => caret.current} onCaret={(at) => { caret.current = at; }} />
+        <Field num area onCaret={(at) => { caret.current = at; }} value={joinCommand(study.launcher?.submit ?? [])} label={t("suCommand")} className="su-command"
           ph={where === "pc" ? "python sim.py {{params_file}}" : "python sweep_wrapper.py --list {{params_files}}"}
-          onDone={(v) => edit((x) => setRun(x, { command: v }))} /></label>
-      {where === "pc" && <label className="su-row" title={t("suProgramFolderTip")}>{t("suProgramFolder")}
-        <Field num value={wd?.per_run ? "" : wd?.folder ?? ""} label={t("suProgramFolder")} className="su-program-folder" ph="C:/Tools/bin"
-          onDone={(v) => edit((x) => setRunOptions(x, { folder: v }))} /></label>}
-      <CommandPreview />
-      {where !== "pc" && <RoundEnds farm={where === "farm"} />}
-      <ResultsWhere />
+          onDone={(v) => edit((x) => setRun(x, { command: v }))} />
+        <CommandPreview k={k} />
+        <p className="card-meta">{where === "pc" && study.launcher?.submit?.length && !study.launcher.submit.some((a) => a.includes("{{params_file")) ? "" : t(where === "pc" ? "suRunHint" : where === "wrapper" ? "suWrapperHint" : "suFarmHint")}
+          {where !== "farm" && <> <TryIt id={where === "wrapper" ? "wrapper" : (study.launcher?.local_workers ?? defaultWorkers()) > 1 ? "parallel" : "one_at_a_time"} /></>}</p>
+        {where !== "pc" && <RoundEnds farm={where === "farm"} />}
+      </section>
+      <section className="su-block" aria-label={t("suBlockFolders")}>
+        <h4>{t("suBlockFolders")}</h4>
+        <Folders k={k} more={<ResultsMore />} />
+      </section>
       {where === "pc" && <MoreOptions />}
-      <p className="card-meta">{where === "pc" && study.launcher?.submit?.length && !study.launcher.submit.some((a) => a.includes("{{params_file")) ? "" : t(where === "pc" ? "suRunHint" : where === "wrapper" ? "suWrapperHint" : "suFarmHint")}
-        {where !== "farm" && <> <TryIt id={where === "wrapper" ? "wrapper" : (study.launcher?.local_workers ?? defaultWorkers()) > 1 ? "parallel" : "one_at_a_time"} /></>}</p>
-      {where === "wrapper" && <div className="card-next"><button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button></div>}
     </div>
   );
 }

@@ -90,13 +90,15 @@ def test_until_a_stop_never_reads_a_later_rounds_old_files(s, tmp_path):
     assert len(S.load(s.path).history) == 1
 
 
-def test_one_folder_for_every_round_is_emptied_once(s, tmp_path):
+def test_one_folder_for_every_round_is_emptied_before_each(s, tmp_path):
+    """SM-E19: "empty it" holds for every round of Run until a stop condition (as `study loop --clean`). Left there, a
+    program whose files do not say which run they are had round 2's rows come back as round 3's (the clean_ask case)."""
     s.launcher.results.extra["dir"] = "{{study_dir}}/all"
     S.save(s)
     (tmp_path / "ex" / "all").mkdir()
     (tmp_path / "ex" / "all" / "stat_1.csv").write_text("old\n1\n")
     loop.run_until(S.load(s.path), clean=True)
-    assert len(list((tmp_path / "ex" / "all").glob("stat_*.csv"))) == 16       # both rounds' files, the old one gone
+    assert len(list((tmp_path / "ex" / "all").glob("stat_*.csv"))) == 8        # the last round's files only
 
 
 def test_the_round_sent_again_is_the_one_asked_about(s, tmp_path):

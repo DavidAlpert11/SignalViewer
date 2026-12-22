@@ -1,13 +1,14 @@
 """SX8 (owner, 2026-12-13): Run from the app - a guided example for every case, working with its defaults. Each case
 is opened from *Try it with an example*, run with the buttons of its checklist only, to its end state: the rounds
 done (the study's stop), the best set shown in Results."""
+import json
 import os
 
 import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
-from test_sweeps_workspace import _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _folds, _to_sweeps  # noqa: E402
 
 
 def _open_case(pg, case, again=False):
@@ -19,7 +20,8 @@ def _open_case(pg, case, again=False):
     pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
     pg.locator(f".sw-case-pick[data-case={case}]").click()
     pg.wait_for_selector(f".sw-case[data-case={case}]")
-    pg.wait_for_selector(".sw-flow[data-flow=columns]" if case == "options_table" else ".sw-flow[data-flow=next]")
+    pg.wait_for_selector(".sw-flow[data-flow=columns]" if case == "options_table" else ".sw-flow[data-flow=next] .sw-run")
+    _folds(pg)
 
 
 def _run_to_the_end(pg, case, runs_per_round):
@@ -39,7 +41,7 @@ def _run_to_the_end(pg, case, runs_per_round):
     assert p["state"] in ("max_rounds", "converged", "target") and len(p["points"]) >= 2 and not p["error"], p
     if runs_per_round:
         assert p["runs"]["done"] == len(p["points"]) * runs_per_round and p["runs"]["failed"] == 0
-    assert p["best"] is not None                                             # a set that holds was found
+    assert p["best"] is not None, json.dumps(p)[:3000]   # a set that holds was found
     return p
 
 

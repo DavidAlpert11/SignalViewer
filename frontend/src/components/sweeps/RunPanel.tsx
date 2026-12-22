@@ -1,21 +1,27 @@
 /* PLAN 2026-11-16 §7a: running the next sets from the app - in the Next runs step, beside the proposal of the
-   next sets (it was the Run column on the right of every part, C8). What the next round will run (or what is still
-   missing - Columns says it), a pointer to the Goal step while there is no goal (EV0d), the loop's
-   controls (Next round / Until converged / Stop / Start over; *Only write the files* and *Run them* with the
-   launcher - C9: the one place a round is written or run) and its progress. The demo's controls are here too.
-   A table opened alone gets its study file here, with *Run from the app*. */
+   next sets (it was the Run column on the right of every part, C8). SM-E19 (owner, 2026-12-22: "Run settings should
+   be first, on top, prominent - that is what really runs"): first *Run settings* (closed, it says the real command of
+   run 1, where it starts and where the round writes; open, the whole of it), then the round - what is missing with a
+   link to each, ONE main button (*Run round N*) with *Run until a stop condition*, and two folds: *Which runs* (what
+   the round takes, the scenarios, how the next rounds are chosen, the space) and *Other ways to run* (only write the
+   files, run the written files, start over). The demo's controls are here too. A table opened alone gets its study
+   file here, with *Run from the app*. */
 import LoopAnswer from "./LoopAnswer";
 import { useState } from "react";
-import { fmtInt, useT, type TFn } from "../../i18n";
+import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { useSweeps } from "../../sweeps/state";
-import { mcSamples, pickOf, planColumns, readiness, round1Parts, setPick, type Missing } from "../../sweeps/setup";
+import { hasGoal, mcSamples, pickOf, planColumns, readiness, round1Parts, setPick } from "../../sweeps/setup";
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { RoundPick } from "../../sweeps/studyTypes";
-import { demoAction, editStudy, isUnsaved, launcherCommand, loopAction, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
+import { demoAction, editStudy, isUnsaved, launcherCommand, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
 import { Field } from "./Field";
+import { Fold } from "./Fold";
+import { toRunSettings } from "../../sweeps/folds";
 import { RunHow } from "./RunSettings";
+import { RunSummary } from "./RunSummary";
+import { useRunReady } from "../../sweeps/commands";
 import { askClean } from "../../sweeps/askClean";
 import { goFlow } from "../../sweeps/goFlow";
 import { confirmAsk } from "../Overlays";
@@ -23,15 +29,26 @@ import { notify, notifyError } from "../../sweeps/notify";
 import { saveStudyDialog } from "./StudyPanel";
 import ConvergenceChart from "./ConvergenceChart";
 import LoopSection from "./LoopSection";
+import { loopAct } from "../../sweeps/loopAct";
+import NextChoice from "./NextChoice";
 import { ProposeSide } from "./NextRunsView";
 import ScenarioChoice from "./ScenarioChoice";
 
 let confirmedThisSession = false;                // W17: the launcher command is shown once per session
-const MISSING: Record<Missing, string> = { params: "rcMissParams", range: "rcMissRange", command: "rcMissCommand" };
-const missingText = (t: TFn, m: Missing[]) => m.map((x) => t(MISSING[x] as never)).join(", ");
+/** The round the main button runs, and whether it is round 1 of a study from nothing. */
+function useRound(): { k: number; first: boolean; running: boolean; again: boolean } {
+  const p = useSweeps((s) => s.common.loopProgress);
+  const sent = useSweeps((s) => s.common.study?.history?.length ?? 0);
+  const guess = useSweeps((s) => !!s.common.guess);
+  const running = !!p?.running;
+  const again = !!p?.again && !running;
+  const k = (p?.round ?? sent) + (again || running ? 0 : 1);
+  return { k: Math.max(1, k), first: k === 1 && !guess, running, again };
+}
 
-/** EV0e: the side of a study's Next runs - *The next round* (round 1 or the loop's next, the suggested runs of the open
- *  table folded in it) and *Run settings*; the demo's controls; a table opened alone gets the offer of a study file. */
+/** EV0e: the side of a study's Next runs - *Run settings* first, then the round (round 1 or the loop's next, the
+ *  suggested runs of the open table folded in it); the demo's controls; a table opened alone gets the offer of a
+ *  study file. */
 export default function RunPanel() {
   const t = useT();
   const common = useSweeps((s) => s.common);
@@ -39,10 +56,11 @@ export default function RunPanel() {
   const answered = !!table?.answer;
   // the suggested runs open while the study has no round of its own (I have results); folded under the loop after
   const ownRounds = !!common.study?.history?.length;
+  const own = common.open && !!common.study && !common.demo;
   return (
     <section className="sw-run" aria-label={t("rcTitle")}>
-      <h3 className="sw-run-title">{t("rcTitle")}</h3>
-      {common.open && common.study ? (common.demo ? <DemoControls /> : <><SpaceSummary /><NextRound suggest={answered && table ? <details className="nx-suggest" open={!ownRounds}><summary>{t("swSuggestedRuns")}</summary><ProposeSide study={table} /></details> : null} /><RunSettings /></>)
+      {!own && <h3 className="sw-run-title">{t("rcTitle")}</h3>}
+      {common.open && common.study ? (common.demo ? <DemoControls /> : <><RunSettings /><NextRound suggest={answered && table ? <details className="nx-suggest" open={!ownRounds}><summary>{t("swSuggestedRuns")}</summary><ProposeSide study={table} /></details> : null} /></>)
         : table ? <RunOffer /> : null}
     </section>
   );
@@ -60,13 +78,13 @@ function SpaceSummary() {
   const r = readiness(study);
   const runs = pool?.runs ?? r.fullRuns;
   return (
-    <section className="card rc-space" aria-label={t("rcSpace")} title={t("rcSpaceHint")}>
-      <span className="card-title">{t("rcSpace")}{runs !== null && runs !== undefined && <span className="card-meta rc-space-runs"> · {t("rcSpaceRuns", { runs: fmtInt(runs, lang) })}</span>}</span>
+    <div className="rc-space" aria-label={t("rcSpace")} title={t("rcSpaceHint")}>
+      <span className="su-row"><b>{t("rcSpace")}</b>{runs !== null && runs !== undefined && <span className="card-meta rc-space-runs">{t("rcSpaceRuns", { runs: fmtInt(runs, lang) })}</span>}
+        <button className="linklike rc-space-edit" onClick={() => useSweeps.setState({ part: "setup", narrowOpen: false })}>{t("rcSpaceEdit")} →</button></span>
       <ul className="rc-space-list">
         {cols.map((c) => <li key={c.name} data-col={c.name} className={c.role === "hold" ? "hold" : ""}><bdi dir="ltr"><b>{c.name}</b>: <code>{c.text}</code></bdi></li>)}
       </ul>
-      <div className="card-next"><button className="btn ghost sm rc-space-edit" onClick={() => useSweeps.setState({ part: "setup", narrowOpen: false })}>{t("rcSpaceEdit")} →</button></div>
-    </section>
+    </div>
   );
 }
 
@@ -105,33 +123,41 @@ function RunOffer() {
   );
 }
 
-/** EV0c: how a run is started, folded under the next round (open while there is no command yet). */
+/** SM-E19: how a run is started - the first card of the side. Closed it is the summary of what really runs; it opens
+ *  by itself only while something is missing, and the app never closes it under the user (it did, the moment the
+ *  command field was left): the user closes it, or a round that starts does. */
 function RunSettings() {
   const t = useT();
-  const hasCmd = useSweeps((s) => !!s.common.study?.launcher?.submit?.length);
+  const { k, running } = useRound();
+  const ready = useRunReady(k);
+  const [open, setOpen] = useState(!ready.typed);
+  const [touched, setTouched] = useState(false);          // the user opened or closed it: the app no longer opens it
+  // what the app saw last: it opens the card when the server finds a problem in the command (the program is not
+  // there...), and closes it when a round starts - on the change only, never while the user is in it
+  const [seen, setSeen] = useState({ problem: false, running });
+  if (seen.problem !== ready.problem || seen.running !== running) {
+    setSeen({ problem: ready.problem, running });
+    if (ready.problem && !seen.problem && !touched) setOpen(true);
+    if (running && !seen.running) setOpen(false);
+  }
   return (
-    <details className="card rc-how" open={!hasCmd}>
-      <summary className="card-title">{t("rcRunSettings")}</summary>
-      <RunHow />
+    <details className="card rc-how" open={open} data-ready={ready.ok ? "1" : "0"}
+      onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== open) { setTouched(true); setOpen(o); } }}>
+      <summary><span className="card-title">{t("rcRunSettings")}</span><span className="card-meta rc-how-edit">{t(open ? "rsClose" : "rsEdit")}</span>
+        <RunSummary k={k} /></summary>
+      <RunHow k={k} />
     </details>
   );
 }
 
-/** What the next round will run - round 1's start grid, or what is missing for it (a click opens Columns). Round 1 of a
- *  study started from nothing is sent from here (EV0c: after Columns and Goal - it was Send runs' button). */
-function NextRound({ suggest }: { suggest: React.ReactNode }) {
+/** W15 / W17 (C9: the one place a round is written or run by hand), and starting over - the ways to run that are not
+ *  the main button. */
+function OtherWays() {
   const t = useT();
-  const lang = useApp((s) => s.lang);
   const study = useSweeps((s) => s.common.study)!;
   const p = useSweeps((s) => s.common.loopProgress);
   const path = useSweeps((s) => s.common.path);
-  const status = useSweeps((s) => s.common.status);
   const [busy, setBusy] = useState(false);
-  const guess = useSweeps((s) => !!s.common.guess);
-  const r = readiness(study);
-  const running = !!p?.running;
-  const again = !!p?.again && !p.running;
-  const k = (p?.round ?? study.history?.length ?? 0) + (again ? 0 : 1);
   const write = async () => {
     if (!path || isUnsaved()) { if (!(await saveStudyDialog(t))) { notify(t("cpSaveFirst"), "error"); return; } }
     setBusy(true);
@@ -160,47 +186,67 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
       await sendToLauncher(clean);
     } catch (e) { notifyError(e); }
   };
-  // round 1 of a study from nothing: the loop's first round (the start grid); later rounds are the loop's (below)
-  const first = k === 1 && !guess;
-  const send = async () => {
-    if (isUnsaved() || !path) { if (!(await saveStudyDialog(t))) return; }
-    try {
-      const clean = await askClean(t, true);
-      if (clean !== null) await loopAction("next", clean);
-    } catch (e) { notifyError(e); }
-  };
   return (
-    <section className={`card rc-next${r.missing.length ? " warn" : " ok"}`} data-missing={r.missing.join(" ")} data-round={k}>
-      <span className="card-title">{r.missing.length ? t("rcMissingTitle", { k }) : t(again ? "rcAgain" : "rcReady", { k })}</span>
-      {k === 1 && r.runs > 0 && !pickOf(study) && <Round1Count />}
-      {first && !r.missing.includes("params") && !r.missing.includes("range") && <TakeFromEnvelope />}
-      <ScenarioChoice first={k === 1} />
-      {r.missing.length > 0 && <span className="card-meta">{t("rcMissing", { list: missingText(t, r.missing) })}</span>}
-      {first && running && p && (
-        <div className="dm-strip busy" role="status">
-          <b>{t("dmRound", { k: p.round })}</b>
-          <span>{t("dmRuns", { d: fmtInt(p.runs.done, lang), r: fmtInt(p.runs.running, lang), f: fmtInt(p.runs.failed, lang) })}</span>
-        </div>
-      )}
-      <div className="card-next">
-        {first && <button className="btn primary sm su-send-btn" disabled={running || r.missing.length > 0} onClick={() => { void send(); }}>{t("suSend")}</button>}
-        {r.missing.length > 0 && <button className="btn outline sm rc-setup" onClick={() => goFlow("columns")}>{t("rcDefine")}</button>}
+    <Fold className="rc-other" title={t("rcOther")}>
+      <div className="rc-other-row">
         {/* W15: the next runs written to the round's folder, for a launcher of your own - nothing runs */}
-        <button className="btn outline sm rc-write" disabled={busy || !study.tables.length} onClick={() => { void write(); }}
-          title={t("rcWriteHint")}>{t("rcWrite")}</button>
-        <button className="btn outline sm rc-send" disabled={!hasCmd || !written} onClick={() => { void runThem(); }}
-          title={hasCmd ? t("rcRunThemHint") : t("cpNoLauncher")}>{t("rcRunThem")}</button>
+        <button className="btn outline sm rc-write" disabled={busy || !study.tables.length} onClick={() => { void write(); }}>{t("rcWrite")}</button>
+        <span className="card-meta">{t("rcWriteHint")}</span>
       </div>
+      <div className="rc-other-row">
+        <button className="btn outline sm rc-send" disabled={!hasCmd || !written} onClick={() => { void runThem(); }}>{t("rcRunThem")}</button>
+        <span className="card-meta">{hasCmd ? t("rcRunThemHint") : t("rsNoCommand")}</span>
+      </div>
+      <div className="rc-other-row">
+        <button className="btn outline sm lp-reset" disabled={!!p?.running || (!p?.points.length && !p?.error && !study.history?.length)} onClick={() => { void loopAct(t, "reset"); }}><Icon.Reset /> {t("lpStartOverBtn")}</button>
+        <span className="card-meta">{t("lpResetHint")}</span>
+      </div>
+    </Fold>
+  );
+}
+
+/** The round the main button runs - what is missing for it (each a link to where it is given), the button, and what
+ *  it takes, folded. */
+function NextRound({ suggest }: { suggest: React.ReactNode }) {
+  const t = useT();
+  const study = useSweeps((s) => s.common.study)!;
+  const status = useSweeps((s) => s.common.status);
+  const { k, first, again } = useRound();
+  const r = readiness(study);
+  const miss = r.missing;
+  const noGoal = !hasGoal(study);
+  const setup = miss.filter((m) => m !== "command");
+  const strategy = study.next?.strategy ?? "near";
+  return (
+    <section className={`card rc-next${miss.length ? " warn" : " ok"}`} data-missing={miss.join(" ")} data-round={k}>
+      <span className="card-title">{miss.length ? t("rcMissingTitle", { k }) : t("rcRoundN", { k })}
+        {k === 1 && r.runs > 0 && !miss.length && <> <Round1Count /></>}</span>
+      {again && !miss.length && <span className="card-meta rc-again">{t("rcAgain", { k })}</span>}
+      {miss.length > 0 && <p className="card-meta rc-missing">{t("rcMissingList")}{" "}
+        {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => t(m === "params" ? "rcMissParams" : "rcMissRange")).join(", ")}</button>}
+        {setup.length > 0 && miss.includes("command") && ", "}
+        {miss.includes("command") && <button className="linklike rc-to-command" onClick={() => toRunSettings(".su-command")}>{t("rcMissCommand")}</button>}</p>}
+      {noGoal && <GoalNeeded first={first} />}
+      <LoopSection k={k} first={first} missing={miss.length > 0} />
       {status && (
         <span className="card-meta cp-run-states" role="status" data-finished={status.finished ? "1" : "0"}>
           {t("cpRunsCount", { k: status.round, done: status.counts.done, sub: status.counts.submitted, failed: status.counts.failed, missing: status.counts.missing })}</span>
       )}
-      <LoopSection />
+      <Fold className="rc-round-more" title={t("rcWhich")} said={first ? t(PICK_KEY[pickOf(study)?.how ?? "grid"]) : t(`lpBy_${strategy}`)}>
+        {first && !miss.includes("params") && !miss.includes("range") && <TakeFromEnvelope />}
+        <ScenarioChoice first={k === 1} />
+        {/* the first-user walk (2026-12-22): "Round 1 takes" and "the next round: chosen by / take" asked the same thing
+            one above the other - before round 1 the next rounds' choice is one more fold */}
+        {first ? <Fold className="rc-after" title={t("rcAfter")} said={t(`lpBy_${strategy}`)}><NextChoice /></Fold> : <NextChoice />}
+        <SpaceSummary />
+      </Fold>
+      <OtherWays />
       {suggest}
     </section>
   );
 }
 
+const PICK_KEY = { grid: "tkGrid", first: "tkFirst", spread: "tkSpread", where: "tkWhere", all: "tkAll" } as const;
 const HOWS: { how: RoundPick["how"] | null; key: "tkGrid" | "tkFirst" | "tkSpread" | "tkWhere" | "tkAll"; tip: "tkGridTip" | "tkFirstTip" | "tkSpreadTip" | "tkWhereTip" | "tkAllTip" }[] = [
   { how: null, key: "tkGrid", tip: "tkGridTip" }, { how: "first", key: "tkFirst", tip: "tkFirstTip" }, { how: "spread", key: "tkSpread", tip: "tkSpreadTip" },
   { how: "where", key: "tkWhere", tip: "tkWhereTip" }, { how: "all", key: "tkAll", tip: "tkAllTip" },
@@ -247,15 +293,14 @@ function TakeFromEnvelope() {
   );
 }
 
-/** SF1 / EV0d: the loop ranks the sets, so it needs a goal - said in the Goal step (the study's, or the open table's:
- *  one goal, C11); here only a pointer to it while there is none. */
-export function GoalNeeded() {
+/** SF1 / EV0d: the loop ranks the sets, so it needs a goal - said in the Columns and goal step (the study's, or the
+ *  open table's: one goal, C11); here one line of the round's card that points to it while there is none. */
+function GoalNeeded({ first }: { first: boolean }) {
   const t = useT();
   return (
-    <section className="card rc-goal warn" data-goal="0">
-      <span className="card-title">{t("glTitle")}</span>
-      <span className="card-meta">{t("glNeed")}</span>
-      <div className="card-next"><button className="btn outline sm rc-to-goal" onClick={() => goFlow("columns")}>{t("suOpenGoal")}</button></div>
+    <section className="rc-goal" data-goal="0">
+      <span className="card-meta">{t(first ? "glNeedFirst" : "glNeed")}</span>{" "}
+      <button className="linklike rc-to-goal" onClick={() => goFlow("columns")}>{t("suOpenGoal")} →</button>
     </section>
   );
 }

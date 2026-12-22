@@ -1473,6 +1473,37 @@ def clean_preview(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
     return {"round": k, "clean": R["clean"], "pattern": R["pattern"], "dirs": dirs, "files": sum(x["files"] for x in dirs)}
 
 
+def folders_of(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
+    """SM-E19 (owner, 2026-12-22: "where do I change the results dir ... if a path is relative to bin where is it defined,
+    and will the app clean it"): the folders of round k as they would be used, before anything runs - the study's, the
+    program's, the one each run starts in (`start`: on this PC with a program folder), where the round's results go
+    (`results_dir`, a full path) and how the command gets it (`results_arg`: relative when the study says so), and
+    what *Empty before a round* would delete there (`clean`; None: no results folder set). `error`: why one of them
+    cannot be resolved. `saved` false: the study has no file yet, so its folder is not known. Read only."""
+    k, rdir = _round_path(s, k)
+    R, cfg = results_settings(s), run_settings(s)
+    out: Dict[str, Any] = {"round": k, "saved": bool(s.path), "study_dir": s.folder, "program_dir": "", "start": "", "results_dir": "",
+                           "results_arg": "", "pattern": R["pattern"] if R["dir"] else "", "error": "", "clean": None}
+    try:
+        pc = bool(workers(s))
+        out["program_dir"] = program_dir(s) if pc else ""
+        out["start"] = out["program_dir"] or ("" if pc and cfg["in_program"] else rdir)
+        d = results_dir(s, s.tables[0].id if s.tables else "", k)
+        out["results_dir"] = out["results_arg"] = d
+        if pc and cfg["relative"] and out["start"] and not cfg["per_run"]:
+            try:
+                out["results_arg"] = os.path.relpath(d, out["start"])
+            except ValueError:                       # Windows: another drive
+                out["error"] = (f"The results folder {d} is on another drive than {out['start']}, where the program starts, so "
+                                "it has no relative path: send the full path, or choose a results folder on that drive.")
+        if R["dir"]:
+            why = _clean_refused(s, d, rdir)
+            out["clean"] = {"files": len(_pattern_files(d, R["pattern"])), "allowed": not why, "reason": why}
+    except (LauncherError, ValueError) as e:
+        out["error"] = str(e)
+    return out
+
+
 def empty_results(s: studies.Study, k: Optional[int] = None) -> int:
     """Empty the round's results folders (the files their pattern finds - nothing else); refused with what to change
     when a folder may not be emptied, or a file stays (open in Excel): the round would read it as its own. Returns how

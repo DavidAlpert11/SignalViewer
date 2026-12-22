@@ -136,10 +136,15 @@ PREVIEW_RUNS = 3
 PREVIEW_SETS = 2000                         # a bigger round 1: only its first set is expanded for the preview
 
 
-def command_preview(s: studies.Study) -> Dict[str, Any]:
-    """SM-E3: the whole command of a few real runs, with nothing written, saved or started (launcher.commands_of)."""
+def command_preview(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
+    """SM-E3: the whole command of a few real runs, with nothing written, saved or started (launcher.commands_of), and
+    the folders of round k (launcher.folders_of; default: the last round, or round 1)."""
+    if not s.launcher.submit:                        # SM-E19: no command yet - the folders are known all the same
+        return {"round": k or 1, "per_run": True, "runs": [], "problems": [], "unsent": [], "sources": [], "warnings": [],
+                "folders": L.folders_of(s, k)}
+    folders = L.folders_of(s, k)
     s, r, runs = _some_runs(s)
-    return L.commands_of(s, r, runs)
+    return {**L.commands_of(s, r, runs), "folders": folders}
 
 
 def try_run(s: studies.Study, run_id: str = "") -> Dict[str, Any]:
@@ -853,16 +858,16 @@ def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None,
     start = s.history[-1].round if s.history else 0
     t0 = time.time()
     # SM-E16: the question (`clean: ask`) is asked for the first round only. A later one finds files from before: with a
-    # folder per round it stops and says so; one folder for every round is not emptied again (its earlier rounds' files)
+    # folder per round it stops and says so; one folder for every round keeps the answer (emptied before each round, as
+    # `study loop --clean` does: its earlier rounds are collected already, and left there they came back as the next
+    # round's rows - SM-E19)
     asked = L.results_settings(s)["dir"] and L.results_settings(s)["clean"] == "ask"
     while (s.history[-1].round if s.history else 0) - start < limit and not _STOP.get(_key(s)):
         pts = points(s)
         # MC adaptive: while the leaders are not told apart, the next round gives them more samples
         manual = {"samples": True, "adaptive": True} if samples_due(s, pts) else None
         if asked and (s.history[-1].round if s.history else 0) > start:
-            if not L.per_round(s):
-                clean = None
-            elif clean is None and (pv := clean_preview(s))["files"]:
+            if L.per_round(s) and clean is None and (pv := clean_preview(s))["files"]:
                 raise L.LauncherError(f"Round {pv['round']} was not started: its results folder "
                                       f"{next(d['path'] for d in pv['dirs'] if d['files'])} holds {pv['files']} files from "
                                       "before. Press Next round to say whether to empty it, or empty it always (Run settings).")

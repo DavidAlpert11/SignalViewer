@@ -8,6 +8,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, open_example  # noqa: E402,F401
+from test_sweeps_workspace import _flow  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEMO = os.path.join(ROOT, "examples", "smart_sweep_demo", "demo.svstudy.json")
@@ -56,7 +57,7 @@ def test_the_inputs_as_text_and_a_wrapper(pg):
     _plan_col(pg, "mode", "calm, gusty", role="hold")
     pg.wait_for_function("JSON.stringify(Object.values(window.__svStudy.state().study.start.scenarios)[0].mode) === '[\"calm\",\"gusty\"]'")
     # how to run (SF1: Send runs' part 3): a wrapper on this PC, the example copied beside the study
-    pg.locator(".sw-step-btn[data-flow=next]").click()                          # EV0c: Run settings are Next runs'
+    _flow(pg, "next")                          # EV0c: Run settings are Next runs'
     pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")       # closed once a command is set
     pg.locator(".sw-run .su-where [data-where='wrapper']").click()
     assert "sweep_wrapper.py --list {{params_files}}" in pg.locator(".su-command").input_value()
@@ -70,10 +71,10 @@ def test_a_copy_of_the_demo_runs_the_loop(pg):
                     "body: JSON.stringify({study_path: s, folder: f})})).json())", [DEMO, folder])
     pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()               # after the table is read (it raced "Reading the table...")
-    pg.locator(".sw-step-btn[data-flow=next]").click()                           # §7a: the loop is Next runs
+    _flow(pg, "next")                           # §7a: the loop is Next runs
     lp = pg.locator(".lp")
     lp.wait_for()
-    assert "sweep_wrapper.py --list" in lp.locator(".lp-what code").first.inner_text()   # the exact command shown: the wrapper
+    assert "sweep_wrapper.py --list" in pg.locator(".rc-how .lp-what code").first.inner_text()   # the exact command shown (Run settings' summary): the wrapper
     assert os.path.isfile(os.path.join(folder, "sweep_wrapper.py")) and os.path.isfile(os.path.join(folder, "grid.txt"))
     lp.locator(".lp-next").click()
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
@@ -104,7 +105,7 @@ def test_round_1_takes_the_first_20_of_the_envelope(pg):
     pg.locator(".sw-nav [data-nav=setup]").click()
     pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '111,132'")     # 21 x 21 x 21 sets x 12 scenarios
     assert pg.locator(".pl-not-run").inner_text() == "111,132"
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _flow(pg, "next")
     tk = pg.locator(".sw-run .tk")
     tk.wait_for()
     assert tk.get_attribute("data-how") == "grid"                                  # as before: the start grid
@@ -130,7 +131,7 @@ def test_how_each_run_is_started(pg):
                     "body: JSON.stringify({study_path: s, folder: f})})).json())", [DEMO, folder])
     pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _flow(pg, "next")
     pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
     pg.locator(".sw-run .su-where [data-where='pc']").click()
     from test_sweeps_workspace import _field
@@ -161,7 +162,7 @@ def test_the_results_folder_emptied_when_asked(pg):
                     "body: JSON.stringify({study_path: s, folder: f})})).json())", [DEMO, folder])
     pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _flow(pg, "next")
     pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
     from test_sweeps_workspace import _field
     R = "window.__svStudy.state().study.launcher.results"
@@ -220,12 +221,12 @@ def test_the_rounds_runs_live_and_re_run_failed(pg):
     with open(path, "w") as f:
         json.dump(study, f)
     pg.evaluate("p => window.__svRequestStudy(p)", path)
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _flow(pg, "next")
     pg.locator(".su-send-btn").click()
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
                          timeout=120000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # the first results shown at once, in Results (SR11: a goal)
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _flow(pg, "next")
     pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
     runs = pg.locator(".nr-runs")
     pg.wait_for_function("document.querySelectorAll('.nr-runs tr[data-live=done]').length === 3")
@@ -267,12 +268,12 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     with open(path, "w") as f:
         json.dump(study, f)
     pg.evaluate("p => window.__svRequestStudy(p)", path)
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _flow(pg, "next")
     pg.locator(".su-send-btn").click()
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
                          timeout=120000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # SR11: shown in Results (the study has a goal)
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _flow(pg, "next")
     pg.locator(".lp-strategy [data-strategy=manual]").click()
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'manual'")
     assert "narrow a range" in pg.locator(".lp-choice-hint").inner_text()
@@ -300,7 +301,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     assert "a: 1, 2, 3, 4, 5, 6, 7, 8, 9" in pg.locator(".rc-space li[data-col='a']").inner_text()
     pg.locator(".rc-space-edit").click()
     pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='a'] .pl-text\")?.value === '1, 2, 3, 4, 5, 6, 7, 8, 9'")
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _flow(pg, "next")
     pg.locator(".lp-strategy [data-strategy=pool]").click()
     pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
     _field(pg, ".lp-stop-rounds", "1")
@@ -364,7 +365,7 @@ def test_the_envelope_example_and_its_guide(pg):
     assert os.path.join(".signalviewer", "examples_work", "run_envelope") in path
     nxt = pg.locator(".demo-guide[data-demo='runEnvelope'] .demo-next")
     nxt.wait_for(timeout=30000)
-    assert nxt.inner_text() == "Send round 1"
+    assert nxt.inner_text() == "Run round 1"
     nxt.click()
     pg.wait_for_selector(".demo-guide[data-demo='runEnvelope'][data-step='2'] .demo-next", timeout=180000)
     res = os.path.join(os.path.dirname(path), "next", "round_1", "results")

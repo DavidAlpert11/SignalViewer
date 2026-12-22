@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
+from test_sweeps_workspace import _flow  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEMO = os.path.join(ROOT, "examples", "smart_sweep_demo", "demo.svstudy.json")
@@ -29,7 +30,7 @@ def _per(pg, n):
 
 def test_the_scenarios_choice_and_its_cost(pg):
     _copy_demo(pg, "sc_choice")
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _flow(pg, "next")
     sc = pg.locator(".sc-choice")
     sc.wait_for()
     # the demo: A wind (2), B mass x wind (4), C wind (2) x its local filter (3): 12 runs per point, every scenario
@@ -92,7 +93,7 @@ def test_a_set_missing_scenarios_is_flagged_and_completed(pg):
     pg.locator(".sw-nav-table[data-table=T1]").click()                            # the study's table opened
     pg.wait_for_function("window.__svSweeps && window.__svSweeps.idle() && !!window.__svSweeps.col('#complete')", timeout=30000)
     # Next runs: every scenario, 6 per point; the budget of 48 runs said as points
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _flow(pg, "next")
     _per(pg, "6")
     assert "48 runs = about 8 points" in pg.locator(".sc-budget").inner_text()
     pg.locator(".sw-step-btn[data-flow=results]").click()

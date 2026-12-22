@@ -2,6 +2,7 @@
    sweeps_farm.py). Types: studyTypes.ts (the W0 contract). */
 import { call } from "../api";
 import type { FromTable } from "./setup";
+import type { CommandTemplate } from "./commandPresets";
 import type { CleanPreview, CommandPreview, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
@@ -17,6 +18,7 @@ export interface StudyTables {
 interface StudyTemplate { name: string; kind: "example" | "lab" | "mine"; path: string; saved: string }
 
 interface ColumnTemplates { folder: string; templates: { name: string; path: string }[] }
+interface SavedCommands { folder: string; templates: { name: string; path: string; launcher: CommandTemplate["launcher"] }[] }
 
 export const studyApi = {
   fromTable: (id: string, roles: Record<string, string>) => call<FromTable>("/api/sweeps/setup/from-table", { id, roles }),
@@ -39,6 +41,11 @@ export const studyApi = {
   columnsSave: (at: { path: string } | { name: string }, text: string) => call<ColumnTemplates & { path: string }>("/api/sweeps/columns/save", { ...at, text }),
   columnsLoad: (at: { path: string } | { name: string }) => call<{ path: string; text: string | null; study: Study | null }>("/api/sweeps/columns/load", at),
   columnsDelete: (name: string) => call<ColumnTemplates>("/api/sweeps/columns/delete", { name }),
+  /** SM-E19: Run settings' saved commands (commandPresets.ts) - by name, in the app's folder */
+  commandTemplates: () => call<SavedCommands>("/api/sweeps/commands/templates"),
+  commandSave: (name: string, tpl: CommandTemplate) => call<SavedCommands & { path: string }>("/api/sweeps/commands/save", { name, text: JSON.stringify(tpl) }),
+  commandLoad: (name: string) => call<SavedCommands["templates"][number]>("/api/sweeps/commands/load", { name }),
+  commandDelete: (name: string) => call<SavedCommands>("/api/sweeps/commands/delete", { name }),
   /** the example sweep wrapper beside the study (kept when one is there) */
   copyWrapper: (study_path: string) => call<{ path: string; existed: boolean }>("/api/sweeps/study/wrapper", { study_path }),
   mapping: (paths: Record<string, string[]>) =>
@@ -56,7 +63,7 @@ export const studyApi = {
   submit: (study_path: string, confirmed: boolean, clean?: boolean) =>
     call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed, ...(clean !== undefined ? { clean } : {}) }),
   /** SM-E3: the whole command of a few real runs (the study as it is now; nothing written or started) */
-  commands: (req: StudyReq) => call<CommandPreview>("/api/sweeps/launcher/commands", req),
+  commands: (req: StudyReq & { round?: number }) => call<CommandPreview>("/api/sweeps/launcher/commands", req),
   /** SM-E4: one run started now, apart from every round (the saved study) */
   tryRun: (study_path: string, run_id: string) => call<TryRun>("/api/sweeps/launcher/try", { study_path, run_id }),
   /** collect false (EV4's live table): read only - nothing written */

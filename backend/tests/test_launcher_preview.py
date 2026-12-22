@@ -121,7 +121,33 @@ def test_a_study_with_a_parameters_file_shows_its_path_and_no_command_is_said(tm
     d = loop.command_preview(studies.load(path))
     assert d["runs"][0]["command"][-1].endswith(".json") and d["unsent"] == ["wind"]
     r = client.post("/api/sweeps/launcher/commands", json={"study_path": _study(tmp_path, [])})
-    assert r.status_code == 409
+    assert r.status_code == 200 and r.json()["runs"] == []                # SM-E19: no command yet - the folders all the same
+    assert r.json()["folders"]["results_dir"] == os.path.join(str(tmp_path), "new", "deep", "out")
+
+
+def test_the_folders_of_a_round_are_resolved_before_anything_runs(tmp_path):
+    """SM-E19: the study's folder, the program's, where a run starts, where round k writes (full, and as the command
+    gets it) and what emptying would delete - read only."""
+    b = os.path.dirname(_bin(tmp_path))
+    path = _study(tmp_path, ["Program.exe", *PAIRS], workdir={"folder": b},
+                  results={"dir": "{{program_dir}}/stat/round_{{round}}", "pattern": "stat_*.csv", "relative": True, "clean": "ask"})
+    f = client.post("/api/sweeps/launcher/commands", json={"study_path": path, "round": 3}).json()["folders"]
+    assert f["round"] == 3 and f["saved"] and f["study_dir"] == str(tmp_path) and f["program_dir"] == b and f["start"] == b
+    assert f["results_dir"] == os.path.join(b, "stat", "round_3") and f["results_arg"] == os.path.join("stat", "round_3")
+    assert f["pattern"] == "stat_*.csv" and f["error"] == "" and f["clean"] == {"files": 0, "allowed": True, "reason": ""}
+    assert not os.path.exists(os.path.join(b, "stat"))                    # nothing was made
+    os.makedirs(f["results_dir"])
+    for n in ("stat_1.csv", "stat_2.csv", "other.txt"):
+        open(os.path.join(f["results_dir"], n), "w").close()
+    c = L.folders_of(studies.load(path), 3)["clean"]
+    assert c == {"files": 2, "allowed": True, "reason": ""}             # only the pattern's files are counted
+    d = json.loads(open(path).read())
+    d["launcher"]["workdir"], d["launcher"]["submit"] = {}, []           # the program folder taken away: said, not raised
+    f = client.post("/api/sweeps/launcher/commands", json={"study": d, "study_path": path}).json()["folders"]
+    assert "Program folder" in f["error"] and f["results_dir"] == ""
+    d["launcher"]["results"] = {"glob": "results/{{table}}/{{run_id}}*"}  # an older study: the glob's folder, nothing to empty
+    f = client.post("/api/sweeps/launcher/commands", json={"study": d}).json()["folders"]
+    assert f["clean"] is None and not f["saved"] and f["results_dir"].endswith(os.path.join("results", "T1"))
 
 
 def test_each_placeholder_is_shown_with_its_value(tmp_path):

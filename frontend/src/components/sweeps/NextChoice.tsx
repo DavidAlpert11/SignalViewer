@@ -13,6 +13,7 @@ import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { GeneticSettings, RoundPick, StopRules, Strategy } from "../../sweeps/studyTypes";
 import { confirmAsk } from "../Overlays";
 import { Field } from "./Field";
+import { stopSaid } from "../../sweeps/loopAct";
 
 const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
@@ -25,17 +26,12 @@ export default function NextChoice() {
   const next = useStudyPanel((x) => x.study?.next) ?? {};
   const on: Strategy = next.strategy ?? "near";
   const pick = next.pick ?? null;
-  const stop = next.stop ?? {};
   const gen = next.genetic ?? {};
   // EV6: empty = the default (shown as the placeholder); whole numbers, a share of 0..1 for the mutation
   const genField = (k: keyof GeneticSettings, label: TKey, ph: string, fix: (v: number) => number) => (
     <label className="su-row">{t(label)}
       <Field num value={gen[k] != null ? String(gen[k]) : ""} label={t(label)} className={`lp-gen-${k}`} ph={ph}
         onDone={(v) => { const x = num(v); editStudy((s) => setNext(s, { genetic: { [k]: x === null ? null : fix(x) } })); }} /></label>);
-  const stopField = (k: keyof StopRules, label: TKey, cls: string) => (
-    <label className="su-row">{t(label)}
-      <Field num value={stop[k] != null ? String(stop[k]) : ""} label={t(label)} className={cls} ph={t("suNone")}
-        onDone={(v) => editStudy((x) => setNext(x, { stop: { [k]: num(v) } }))} /></label>);
   return (
     <div className="lp-choice" data-strategy={on}>
       <div className="su-row">{t("lpChosenBy")}
@@ -66,17 +62,32 @@ export default function NextChoice() {
           onChange={(e) => editStudy((x) => setNext(x, { snap: e.target.checked }))} /> {t("lpSnap")}</label>
       </>}
       <Branches />
-      <details className="lp-stop-when">
-        <summary>{t("lpStopWhen")}</summary>
+    </div>
+  );
+}
+
+/** EV5: when *Run until a stop condition* stops - one line that says it, opened to change it (SM-E19: it was six
+ *  fields in a column). */
+export function StopWhen() {
+  const t = useT();
+  const stop = useStudyPanel((x) => x.study?.next?.stop);
+  const stopField = (k: keyof StopRules, label: TKey, cls: string) => (
+    <label className="su-row">{t(label)}
+      <Field num value={stop?.[k] != null ? String(stop[k]) : ""} label={t(label)} className={cls} ph={t("suNone")}
+        onDone={(v) => editStudy((x) => setNext(x, { stop: { [k]: num(v) } }))} /></label>);
+  return (
+    <details className="lp-stop-when">
+      <summary>{t("lpStopWhen")}: <span className="lp-stop-said">{stopSaid(t, stop)}</span></summary>
+      <div className="lp-stop-fields">
         {stopField("max_rounds", "lpStopRounds", "lp-stop-rounds")}
         {stopField("max_runs", "lpStopRuns", "lp-stop-runs")}
         {stopField("converge_pct", "lpStopPct", "lp-stop-pct")}
         {stopField("converge_rounds", "lpStopPctRounds", "lp-stop-pct-rounds")}
         {stopField("target", "lpStopTarget", "lp-stop-target")}
         {stopField("hours", "lpStopHours", "lp-stop-hours")}
-        <p className="card-meta">{t(next.stop ? "lpStopFirst" : "lpStopDefault")}</p>
-      </details>
-    </div>
+      </div>
+      <p className="card-meta">{t(stop ? "lpStopFirst" : "lpStopDefault")}</p>
+    </details>
   );
 }
 

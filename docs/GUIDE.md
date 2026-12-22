@@ -914,7 +914,7 @@ begin:
   set-up (parameters and their ranges, scenarios, outputs), and the answer shows at once.
 - **Start from nothing** – *Send runs*: only what varies (values or ranges, steps, how many values in the
   first round), the scenarios and how to run (the command for one run on this PC, a wrapper, or your farm's
-  launcher). No outputs and no goal: **Send round 1** runs that grid, and its results – even one row – open
+  launcher). No outputs and no goal: **Run round 1** runs that grid, and its results – even one row – open
   as a regular table in Data; Columns and goal (already filled: what varies, the scenarios, every other
   number an output) and Results follow as for any table. Each next round is aimed by the results.
 
@@ -928,8 +928,8 @@ together* – the values that hold for all of them. **Next runs** is the one pla
 sets: the sets proposed from the results so far (export them to run outside the app) and *Run from the
 app* – what the next round will run or what is still missing, **The goal of the loop** (the loop ranks the
 sets, so it needs a goal: a limit or what to optimise in *Columns and goal*; several outputs with weights are one
-score the next rounds go by - [Run from the app](launcher.md#several-outputs-with-weights)), **Run them**, *Only
-write the files* (for a launcher of your own), the loop's *Next round*, *Run until converged* and *Stop*, its
+score the next rounds go by - [Run from the app](launcher.md#several-outputs-with-weights)), **Run round N**, *Only
+write the files* (for a launcher of your own), *Run until a stop condition* and *Stop*, its
 progress and how it converges. *File ▾ → Clear ▸ → Everything* closes the tables and the study file (the notice's Undo
 opens them again).
 Finished rounds come back as new tables in Data. *File ▾* saves the study (undo / redo beside it in the top row), and
@@ -992,7 +992,7 @@ for the numbers.
 ## One parameter set for many systems, the next runs, the farm, the demo
 
 *Sweeps → File ▾ → New study…*: a study of one or several sweep tables, saved as a `.svstudy.json`
-(section 13). The values ranked together, why a value fails, the next runs and *Run them*
+(section 13). The values ranked together, why a value fails, the next runs and *Run round N*
 (in Next runs) are explained in
 [One parameter set for many systems](common-gains.md) and [Launcher mode](launcher.md); the smart-sweep
 example in [The smart-sweep demo](smart-sweep-demo.md).

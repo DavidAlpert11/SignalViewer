@@ -196,7 +196,7 @@ export const en = {
   demoFolderDoneLine: "24 runs: the heavy ones with little friction break both requirements.",
   demoEnv1: "Your program here is pid_run.py: it reads one run's JSON and writes statistics_<n>.csv. Columns and goal holds the envelope as typed (Kd 1:1:15, 18 · Kp 1, 2 · Ki 1:0.01:5, three winds: 38,496 runs) and what is asked of the outputs: overshoot < 5, phase margin > 45, least energy. Next: round 1 - 20 sets spread over the envelope, 60 runs, three at a time.",
   demoEnv1Line: "An exe per run, statistics files, the envelope typed in Columns. Next: round 1 - 60 runs.",
-  demoEnv1Act: "Send round 1",
+  demoEnv1Act: "Run round 1",
   demoEnv2: "Round 1 came back, merged and checked (Next runs ▸ This round's runs). Each next round is bred by the genetic algorithm from the best sets so far. Next: run until a stop condition - five more rounds.",
   demoEnv2Line: "Round 1 merged and checked. Next: genetic rounds until the stop condition.",
   demoEnv2Act: "Run until a stop condition",
