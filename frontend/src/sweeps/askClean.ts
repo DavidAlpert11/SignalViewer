@@ -14,9 +14,9 @@ export async function askClean(t: TFn, next: boolean): Promise<boolean | null | 
   if (!pv.files) return undefined;
   // never emptied by the app, and files there: the user's to decide - with them, or not now
   const bad = pv.dirs.find((d) => !d.allowed && d.files);
-  if (bad) return (await confirmAsk(t("suCleanTitle"), bad.reason, t("suCleanKeepRun"))) ? false : null;
+  if (bad) return (await confirmAsk(t("suCleanTitle", { k: pv.round }), bad.reason, t("suCleanKeepRun"))) ? false : null;
   const d = pv.dirs.find((x) => x.files) ?? pv.dirs[0];
-  const v = await choose(t("suCleanTitle"), t("suCleanText", { path: d.path, n: pv.files, pattern: pv.pattern, k: pv.round }),
+  const v = await choose(t("suCleanTitle", { k: pv.round }), t("suCleanText", { path: d.path, n: pv.files, pattern: pv.pattern, k: pv.round }),
     [{ value: "empty", label: t("suCleanYes") }, { value: "keep", label: t("suCleanNo") }], "empty");
   return v === null ? null : v === "empty";
 }

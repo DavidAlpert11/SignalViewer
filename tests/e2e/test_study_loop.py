@@ -175,7 +175,7 @@ def test_the_results_folder_emptied_when_asked(pg):
         with open(os.path.join(folder, "results", "A", n), "w") as f:
             f.write(text)
     pg.locator(".su-send-btn").click()
-    dlg = pg.locator(".dialog.small", has_text="Empty the results folder?")
+    dlg = pg.locator(".dialog.small", has_text="Empty before round 1?")
     dlg.wait_for()
     assert "holds 2 files (*.csv)" in dlg.inner_text()
     dlg.locator(".prompt-choice").select_option("empty")

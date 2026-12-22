@@ -13,6 +13,7 @@ import { useFlowStep, goFlow } from "./FlowNav";
 import { useSweeps } from "../../sweeps/state";
 import { CASES, CASE_GROUPS, isTableCase, openCase, type CaseId } from "../../sweeps/cases";
 import { askClean } from "../../sweeps/askClean";
+import { ltrRuns } from "../../sweeps/ltrRuns";
 
 const STOPPED = ["converged", "target", "max_rounds", "max_runs", "exhausted", "time"];
 
@@ -28,6 +29,7 @@ export default function CaseChecklist() {
   // both kept for the case open now (another case, or the same written again, starts unseen and unfolded)
   const [seenAt, setSeenAt] = useState("");
   const [foldedAt, setFoldedAt] = useState("");
+  const [autoAt, setAutoAt] = useState("");                 // the case whose checklist folded by itself (once)
   const table = !!c && isTableCase(c.id);
   if (!c || !(table ? tablePath && norm(tablePath).startsWith(dir(c.path)) : path && norm(path) === norm(c.path))) return null;
   // seen: of this case's rounds (opened again, round 1 again - SR11 shows round 1 in Results by itself)
@@ -60,36 +62,51 @@ export default function CaseChecklist() {
     { done: false, text: `csYours_${c.id}` as TKey },
   ];
   const name = c.program.replace(/\\/g, "/").split("/").pop() ?? "";
+  // SM-E20: every step that has something to press is ticked - the checklist folds by itself, once, to its ticks and
+  // the one line that still matters (where the user's own program goes); opened again (round 1 again) it unfolds
+  const allDone = steps.filter((s) => s.act).every((s) => s.done);
+  if (allDone && autoAt !== c.path) { setAutoAt(c.path); setFolded(true); }
+  if (!allDone && autoAt === c.path) { setAutoAt(""); setFolded(false); }
   return (
     <section className={`sw-case${folded ? " folded" : ""}`} data-case={c.id} aria-label={t("csTitle", { name: t(`csT_${c.id}` as TKey) })}
       data-done={steps.filter((s) => s.done).length}>
       <header className="sw-case-head">
         <b>{t("csTitle", { name: t(`csT_${c.id}` as TKey) })}</b>
-        <span className="hint sw-case-what">{t(`csD_${c.id}` as TKey)}</span>
+        {folded ? allDone && <span className="hint sw-case-state">{t("csAllDone")}</span>
+          : <span className="hint sw-case-what"><Tech text={t(`csD_${c.id}` as TKey)} /></span>}
         <span className="spacer" />
-        <button className="iconbtn sm sw-case-fold" onClick={() => setFolded(!folded)} aria-expanded={!folded}
-          aria-label={t(folded ? "csUnfold" : "csFold")} title={t(folded ? "csUnfold" : "csFold")}><Icon.Chevron width={12} height={12} /></button>
+        <button className="linklike sw-case-fold" onClick={() => setFolded(!folded)} aria-expanded={!folded}>
+          {t(folded ? "csUnfold" : "csFold")} <Icon.Chevron width={12} height={12} /></button>
         <button className="iconbtn sm sw-case-close" onClick={() => useApp.setState({ sweepCase: null })} aria-label={t("close")} title={t("close")}><Icon.X width={12} height={12} /></button>
       </header>
-      {!folded && <ol className="sw-case-steps">
-        {steps.map((s, i) => (
-          <li key={i} className={s.done ? "done" : ""} data-step={i + 1}>
-            <span className="sw-case-num" aria-hidden="true">{s.done ? "✓" : i + 1}</span>
-            <div>
-              <p dir="auto">{t(s.text)}</p>
-              {s.act && <button className={`btn ${i === steps.findIndex((x) => !x.done) ? "primary" : "outline"} sm ${s.act.cls}`} disabled={s.act.off}
-                onClick={s.act.go}>{t(s.act.label)}</button>}
-              {i === steps.length - 1 && <details className="sw-case-src">
-                <summary>{t("csProgram", { name })}</summary>
-                <pre dir="ltr" tabIndex={0}>{c.source}</pre>
-                <p className="hint" dir="ltr">{c.program}</p>
-              </details>}
-            </div>
-          </li>
-        ))}
-      </ol>}
+      <ol className="sw-case-steps">
+        {steps.map((s, i) => {
+          // folded: a step is its tick; the last line (your own program) stays once the rest is done
+          const whole = !folded || (allDone && i === steps.length - 1);
+          return (
+            <li key={i} className={`${s.done ? "done" : ""}${whole ? "" : " mini"}`} data-step={i + 1} title={whole ? undefined : t(s.text)}>
+              <span className="sw-case-num" aria-hidden="true">{s.done ? "✓" : i + 1}</span>
+              {whole && <div>
+                <p dir="auto"><Tech text={t(s.text)} /></p>
+                {s.act && <button className={`btn ${i === steps.findIndex((x) => !x.done) ? "primary" : "outline"} sm ${s.act.cls}`} disabled={s.act.off}
+                  onClick={s.act.go}>{t(s.act.label)}</button>}
+                {i === steps.length - 1 && <details className="sw-case-src">
+                  <summary>{t("csProgram", { name })}</summary>
+                  <pre dir="ltr" tabIndex={0}>{c.source}</pre>
+                  <p className="hint" dir="ltr">{c.program}</p>
+                </details>}
+              </div>}
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
+}
+
+/** A sentence with its commands, paths and flags isolated left to right (a Hebrew line scrambled them). */
+function Tech({ text }: { text: string }) {
+  return <>{ltrRuns(text).map((p, i) => (p.ltr ? <bdi key={i} dir="ltr" className="sw-tech">{p.text}</bdi> : p.text))}</>;
 }
 
 const norm = (x: string) => x.replace(/\\/g, "/").toLowerCase();

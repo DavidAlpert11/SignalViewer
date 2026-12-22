@@ -315,10 +315,18 @@
 .sw-case { margin: var(--sp-1) var(--sp-2) 0; padding: var(--sp-1_5) var(--sp-2); background: var(--panel); border: 1px solid var(--line);
   border-inline-start: 4px solid var(--focus); border-radius: var(--r-m); box-shadow: var(--shadow-sm); flex: none; }
 .sw-case-head { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
-.sw-case-head .sw-case-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sw-case-head > b { flex: 0 1 auto; max-width: 34%; }
+/* SM-E20: what the example is wraps (its end was cut mid-sentence); folded, the head is one line */
+.sw-case-head .sw-case-what { flex: 1 1 0; min-width: 0; line-height: 1.4; }
+.sw-case-head .sw-case-state { color: var(--ok); white-space: nowrap; }
 .sw-case-head .spacer { flex: 1; }
+.sw-case-head .sw-case-what + .spacer { flex: none; }
+.sw-case-fold { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-s); white-space: nowrap; }
 .sw-case-fold svg { transform: rotate(180deg); }
 .sw-case.folded .sw-case-fold svg { transform: none; }
+.sw-case.folded .sw-case-steps { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-1_5); margin-top: var(--sp-1); }
+.sw-case.folded .sw-case-steps li.mini { flex: none; }
+.sw-case.folded .sw-case-steps li:not(.mini) { flex: 1 1 320px; }
 .sw-case-steps { list-style: none; margin: var(--sp-1_5) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-2); }
 .sw-case-steps li { display: flex; gap: var(--sp-1_5); align-items: flex-start; min-width: 0; }
 .sw-case-steps li > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
