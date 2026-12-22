@@ -58,7 +58,7 @@ def test_one_form_and_a_link_that_keeps_being_followed(pg):
     assert S(pg, "s.streaming") is True and pg.locator(".live-btn.on").count() == 1
     rid = S(pg, "s.runs.find(r => r.name.endsWith('.svraw')).id")
     assert rid not in S(pg, "Object.keys(s.quality)")                     # no quality alarm on a file seconds old
-    assert not any("need a look" in x for x in pg.locator(".toast").all_inner_texts())
+    assert not any("findings in" in x for x in pg.locator(".toast").all_inner_texts())
     n0 = S(pg, "s.runs.find(r => r.name.endsWith('.svraw')).samples")
     for ln in lines[200:500]:                                             # bytes come again: the screen has them
         tx.sendto(ln, ("127.0.0.1", port))

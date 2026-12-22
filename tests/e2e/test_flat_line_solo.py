@@ -119,9 +119,11 @@ def test_one_plot_at_a_time(pg):
 def test_strip_hint_only_with_something_to_click(pg):
     open_files(pg, "semi.csv")                            # two sines: no flags, no state rows
     pg.wait_for_selector(".ov-strip")
-    pg.wait_for_function("document.querySelector('.ov-strip .muted')?.innerText.includes('flags')")
+    pg.wait_for_selector(".ov-strip .ov-sum")
+    # US-1: the how-to line is never in the stage bar (the head's tooltip, when there is something to click)
+    assert pg.locator(".ov-hint").count() == 0
     if pg.locator(".ov-flag").count() == 0 and pg.locator(".ov-row").count() == 0:
-        assert pg.locator(".ov-hint").count() == 0
+        assert not pg.locator(".ov-head").get_attribute("title")
 
 
 def test_keys_list_keeps_its_words(pg):

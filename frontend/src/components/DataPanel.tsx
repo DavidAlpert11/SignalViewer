@@ -1,6 +1,6 @@
 import { countRender } from "../perf";
 import { tagStyle } from "../tagInk";
-import { kindsText, signalLines } from "../quality";
+import { goToFinding, kindsText, placeOf, signalLines } from "../quality";
 import { DATA_EXTS } from "../values";
 import { readAsItem } from "../readAs";
 import { laneMenuForSignal } from "../lanes";
@@ -624,7 +624,9 @@ export default function DataPanel() {
           {!!quality[run.id]?.withIssues && (
             <button className="trust warn dq-badge" title={`${t("dqBadge", { n: quality[run.id].withIssues })}\n${kindsText(quality[run.id], lang)}`}
               aria-label={t("dqBadge", { n: quality[run.id].withIssues })}
-              onClick={(e) => { e.stopPropagation(); useApp.setState({ qualityFor: run.id }); }}>! {quality[run.id].withIssues}</button>
+              // US-1: one door - the Checks panel on this file, where each finding goes to its place (the whole table
+              // of every signal stays in the file's menu: Data quality…)
+              onClick={(e) => { e.stopPropagation(); useApp.setState({ panel: "log", panelChosen: true, checksRun: run.id }); }}>!</button>
           )}
           {!!run.timeOffset && <span className="badge-off" title={t("timeShifted", { s: fmtNum(run.timeOffset, lang) })}>{run.timeOffset > 0 ? "+" : ""}{fmtNum(run.timeOffset, lang, 4)}s</span>}
           {streaming && run.format !== "derived" && !run.copy && (() => {
@@ -799,7 +801,12 @@ export default function DataPanel() {
         {s.rate !== undefined && <span className="sig-rate">{fmtRate(s.rate, lang)}</span>}
         {!s.labels && <SigSpark id={s.id} version={`${s.n ?? s.samples ?? 0}:${s.version ?? runs.find((r) => s.id.startsWith(`${r.id}/`))?.version ?? ""}:${s.transform ? JSON.stringify(s.transform) : ""}`} />}
         {s.transform && <span className="tf-badge" title={`${t("tfChanged")}: ${describeTransform(s.transform)}`}>ƒ</span>}
-        {(() => { const dq = sigQuality.get(s.id); return dq && <span className="trust warn compact dq-sig" title={signalLines(dq, lang).join("\n")}>!</span>; })()}
+        {(() => { const dq = sigQuality.get(s.id); if (!dq) return null;
+          // US-1: the mark goes to the place (zoom and cursor there; the signal joins the active plot when not shown)
+          const at = placeOf(dq), off = runs.find((r) => r.id === s.id.slice(0, s.id.indexOf("/")))?.timeOffset ?? 0;
+          return <button className="trust warn compact dq-sig" title={`${signalLines(dq, lang).join("\n")}\n${t(at.at === null ? "dqSigShow" : "dqSigGo")}`}
+            aria-label={`${signalLines(dq, lang)[0]} - ${t(at.at === null ? "dqSigShow" : "dqSigGo")}`}
+            onClick={(e) => { e.stopPropagation(); goToFinding(at.at === null ? null : at.at + off, at.end === null ? null : at.end + off, s.id); }}>!</button>; })()}
         {s.labels && <span className="txt-badge" title={t("textSignalHint", { n: Object.keys(s.labels).length, list: Object.values(s.labels).slice(0, 8).join(", ") + (Object.keys(s.labels).length > 8 ? "…" : "") })}>Aa</span>}
       </button>
     );

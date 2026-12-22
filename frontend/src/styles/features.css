@@ -319,7 +319,6 @@
 .ov-strip { display: flex; flex-direction: column; gap: var(--sp-0_5); padding: 4px 12px 2px; }
 .ov-head { display: flex; gap: var(--sp-2); align-items: center; font-size: var(--fs-xs); white-space: nowrap; }
 .ov-head select { font-size: var(--fs-xs); max-width: 180px; }
-.ov-head .ov-hint { flex: 1; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-2xs); }
 /* 26.U3: the strip's "+" and "×" while the pointer is on the strip (or the keyboard in it) */
 .ov-head .ov-add, .ov-head .ov-hide { opacity: 0; transition: opacity .12s; }
 .ov-strip:hover .ov-head .ov-add, .ov-strip:hover .ov-head .ov-hide, .ov-strip:focus-within .ov-head .ov-add,
@@ -775,3 +774,8 @@
 .pv-before .pv-heat, .pv-before .pv-rank { opacity: 0.55; }
 .pv-before .pv-heat:hover, .pv-before .pv-rank:hover { opacity: 1; }
 .pv-asrecorded, .pv-shift-note { margin: 0 0 var(--sp-1); font-style: italic; }
+/* US-1: a finding goes to its place - a signal's "!" is a button, a card's title a link in the card's own ink */
+button.dq-sig { cursor: pointer; font-family: inherit; line-height: 1.5; }
+.card-title .chk-go { color: inherit; font-weight: inherit; text-align: start; text-decoration-color: var(--line-strong); }
+.card-title .chk-go:hover { text-decoration-color: currentColor; }
+.checks .chk-who { color: var(--muted); }

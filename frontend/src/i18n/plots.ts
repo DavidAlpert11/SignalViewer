@@ -62,7 +62,7 @@ export const en = {
   ovGlUnpin: "Unpin from at a glance",
   ovChecksLine: "Checks: {list}",
   ovNoneFailed: "none failed",
-  ovChecksHint: "Limits broken, data-quality issues and the log's own check - open the Checks panel",
+  ovChecksHint: "Your checks (limits, a checks file, rules) and what the app found in the data by itself - open the Checks panel",
   plotSaveExport: "Save / export",
   exportAcmi: "Tacview (.acmi)…",
   exportFlightCsv: "Tacview CSV files (a folder)…",

@@ -7,7 +7,7 @@ import { actions, useApp, type Tab } from "../store";
 import { fmtNum, useT, type Lang, type TFn } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
-import { signalLines } from "../quality";
+import { causeNames, gapsSaid, goToFinding, qualityCauses } from "../quality";
 import HealthRow from "./HealthRow";
 import { ChecksNames } from "./ChecksNames";
 import { ChecksThresholds } from "./ChecksThresholds";
@@ -124,7 +124,12 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   };
   const limRows = items.map((it) => ({ it, r: lim?.[it.id] })).filter((x) => x.r);
   const badLim = limRows.filter((x) => !x.r!.pass).length;
-  const qIssues = q ? q.signals.filter((s) => s.issues.length) : [];
+  // US-1: one card per cause (a hole in the rows is one finding, whatever the number of columns), and the gap flag
+  // of the same hole is that finding too
+  const tOff = useApp((s) => s.runs.find((r) => r.id === runId)?.timeOffset ?? 0);
+  const qIssues = useMemo(() => qualityCauses(q, lang), [q, lang]);
+  const said = useMemo(() => gapsSaid(qIssues, flags, tOff), [qIssues, flags, tOff]);
+  const shownFlags = useMemo(() => (flags ?? []).filter((_, k) => !said.has(k)), [flags, said]);
   const hRep = health !== null && health !== "none" ? health : null;
   // TM8 (spec ★ A1 / A2): one vocabulary with the report and `check` - a Fail only against a declared criterion (a
   // limit set in the Inspector, a checks file, a rule of the user's own check profile); what the app finds by itself
@@ -135,44 +140,73 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const declared = limRows.length + cf.bad + cf.ok + cf.ne + rules.length;
   const notEval = cf.ne;
   const warn = qIssues.length + (hRep?.errors ?? 0) - ruleBad + (hRep?.warnings ?? 0) - rules.filter((f) => f.level === "warning").length;
-  const nFlags = flags?.length ?? 0;
+  const nFlags = shownFlags.length;
   const ready = lim !== null && !!q && health !== null && cfile !== null && flags !== null;
   // green only means "checked and fine": with no declared criterion nothing was judged - the verdict says so (data
   // quality and the app's own findings alone are not a pass)
   const judged = declared > 0;
   const tone = bad ? "error" : warn || nFlags || healthFailed ? "warning" : judged ? "ok" : "none";
-  const obs = ([[warn, "chkWarn"], [nFlags, nFlags === 1 ? "chkFlagsOne" : "chkFlags"]] as const)
-    .filter(([n]) => n > 0).map(([n, k]) => t(k, { n }));
-  const head = bad ? t("chkVFail", { n: bad, of: declared }) : judged ? t("chkVPass", { n: declared - notEval })
-    : obs.length || healthFailed ? t("chkVObsOnly") : t("chkVerdictNone");
-  // RW-1.6: with nothing declared the line is "No criteria declared · 3 to look at · 25 automatic flags" - "observations
-  // only · observations, never a Fail:" said one thing three times (the tooltip keeps the explanation); beside a PASS /
-  // FAIL the observations stay named as such
+  // US-1: one word for what the app found by itself - findings (data quality, the log's own check, the automatic
+  // flags), counted together; "checks" are what the user declared. With nothing declared the line is "3 findings"
+  // (the tooltip says nothing was judged); beside a PASS / FAIL the findings are named as never a Fail
+  const nFound = warn + nFlags;
+  const found = nFound === 1 ? t("findingsOne") : t("findingsN", { n: nFound });
   const obsOnly = !bad && !judged;
+  const head = bad ? t("chkVFail", { n: bad, of: declared }) : judged ? t("chkVPass", { n: declared - notEval })
+    : nFound ? found : healthFailed ? t("chkVObsOnly") : t("chkVerdictNone");
   const verdict = [head, ...(notEval ? [t("chkVNotEval", { n: notEval })] : []),
-    ...(obs.length ? (obsOnly ? obs : [t("chkVObs", { list: obs.join(" · ") })]) : []), ...(healthFailed ? [t("healthFailed")] : [])].join(" · ");
+    ...(nFound && !obsOnly ? [t("chkVObs", { list: found })] : []), ...(healthFailed ? [t("healthFailed")] : [])].join(" · ");
 
   // review R1 (round 2): where the file has a judge of its own (a log's health check, a checks file) its findings come
   // first - the automatic flags (often a log's spikes, symptoms of what the health check found) after them, three
   // shown; a file with neither keeps them where they are its only findings
   const flagsLast = !!hRep || !!cfile?.file;
   const flagCards = flagsLast ? 3 : FLAG_CARDS;
-  const flagsSec = nFlags > 0 && (
-        <section className="checks-sec" aria-label={t("chkFlagsTitle")}>
-          <h3 className="eyebrow" title={`${t("ovFlagsHint")}\n${t("chkFlagsNote")}`}>{t("chkFlagsTitle")}</h3>
+  // US-1: every finding card goes to its place - the name is the link (zoom and cursor there; the signal joins the
+  // active plot when the tab does not show it)
+  const flagCardsEl = shownFlags.slice(0, flagCards).map((f, k) => (
+    <li key={`f${k}`} className="card warn" data-flag={f.kind} data-flag-signal={f.signal}>
+      <p className="card-title"><button className="linklike chk-go" title={t("chkGoHint")}
+        onClick={() => goToFinding(f.a, f.b, f.signal ? `${runId}/${f.signal}` : undefined)}>{flagText(t, lang, f)}</button></p>
+      <div className="card-next"><button className="pchange span" title={t("healthSpan")}
+        onClick={() => actions.showSpan(f.a, f.b)}>
+        <bdi dir="ltr">{f.b > f.a ? `${fmtTime(f.a, lang)}–${fmtTime(f.b, lang)}` : fmtTime(f.a, lang)}</bdi></button></div>
+    </li>
+  ));
+  const causeCardsEl = qIssues.slice(0, QUALITY_CARDS).map((c) => (
+    <li key={c.names[0]} className="card warn" data-quality={c.names[0]} data-quality-n={c.names.length}>
+      <p className="card-title"><button className="linklike chk-go" title={t(c.at === null ? "chkGoShowHint" : "chkGoHint")}
+        onClick={() => goToFinding(c.at === null ? null : c.at + tOff, c.end === null ? null : c.end + tOff, `${runId}/${c.names[0]}`)}>{c.lines[0]}</button></p>
+      {c.lines.slice(1).map((l, i) => <p key={i} className="card-meta">{l}</p>)}
+      <p className="card-meta chk-who" title={c.names.join(", ")}>{causeNames(c, q?.checked ?? 0, lang)}</p>
+    </li>
+  ));
+  // review R1 (round 2): the flags after a log's own check, three shown; the data's own findings stay first
+  const foundSec = (which: "data" | "flags" | "both") => {
+    const data = which !== "flags", fl = which !== "data" && nFlags > 0;
+    if (!data && !fl) return null;
+    return (
+      <section className="checks-sec" aria-label={t(which === "flags" ? "chkFlagsTitle" : "chkFindings")} data-found={which}>
+        <h3 className="eyebrow" title={t("chkFindingsHint")}>{t(which === "flags" ? "chkFlagsTitle" : "chkFindings")}</h3>
+        {data && !q ? <p className="hint">…</p> : (
           <ul className="card-list">
-            {flags!.slice(0, flagCards).map((f, k) => (
-              <li key={k} className="card warn" data-flag={f.kind} data-flag-signal={f.signal}>
-                <p className="card-title">{flagText(t, lang, f)}</p>
-                <div className="card-next"><button className="pchange span" title={t("healthSpan")}
-                  onClick={() => actions.showSpan(f.a, f.b)}>
-                  <bdi dir="ltr">{f.b > f.a ? `${fmtTime(f.a, lang)}–${fmtTime(f.b, lang)}` : fmtTime(f.a, lang)}</bdi></button></div>
-              </li>
-            ))}
-            {nFlags > flagCards && <li className="card-meta">{t("chkFlagsMore", { n: nFlags - flagCards })}</li>}
+            {data && !qIssues.length && !fl && <li className="card ok"><p className="card-title">{t("chkQualityOk", { n: q!.checked })}</p></li>}
+            {data && causeCardsEl}
+            {data && qIssues.length > QUALITY_CARDS && (
+              <li><button className="linklike" onClick={() => useApp.setState({ qualityFor: runId })}>
+                {t("chkQualityMore", { n: qIssues.length - QUALITY_CARDS })}</button></li>
+            )}
+            {fl && flagCardsEl}
+            {fl && nFlags > flagCards && <li className="card-meta">{t("chkFlagsMore", { n: nFlags - flagCards })}</li>}
+            {/* the whole table of every signal's data quality stays one click away */}
+            {data && qIssues.length > 0 && qIssues.length <= QUALITY_CARDS && (
+              <li><button className="linklike chk-dq-all" onClick={() => useApp.setState({ qualityFor: runId })}>{t("chkQualityAll")}</button></li>
+            )}
           </ul>
-        </section>
-  );
+        )}
+      </section>
+    );
+  };
 
   return (
     <div className="checks" data-checks-ready={ready ? "1" : "0"} data-bad={bad} data-warn={warn} data-flags={nFlags} data-judged={judged ? "1" : "0"} data-flags-last={flagsLast ? "1" : "0"}>
@@ -180,7 +214,6 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
         title={obsOnly && obs.length ? t("chkVObsOnlyHint") : undefined}>{verdict}</p>}
 
       {/* Phase 3 (a first user looked for where requirements are loaded): with none, one line says where they come from */}
-      {ready && !cfile?.file && <p className="hint chk-file-none" title={t("chkFileNoneHow")}>{t("chkFileNone")}</p>}
       {cfile?.file && (
         <section className="checks-sec" aria-label={t("chkFile")} data-checks-file={fileName(cfile.file)}>
           <h3 className="eyebrow">{t("chkFile")}</h3>
@@ -234,30 +267,12 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
             ))}
           </ul>
         )}
+        {/* Phase 3 (a first user looked for where requirements are loaded): with none, one line says where they come
+            from - under the limits (US-1: what the user declares is one place, after what was found) */}
+        {ready && !cfile?.file && <p className="hint chk-file-none" title={t("chkFileNoneHow")}>{t("chkFileNone")}</p>}
       </section>
 
-      <section className="checks-sec" aria-label={t("chkQuality")}>
-        <h3 className="eyebrow">{t("chkQuality")}</h3>
-        {!q ? <p className="hint">…</p> : !qIssues.length ? (
-          <ul className="card-list"><li className="card ok"><p className="card-title">{t("chkQualityOk", { n: q.checked })}</p></li></ul>
-        ) : (
-          <ul className="card-list">
-            {qIssues.slice(0, QUALITY_CARDS).map((s) => (
-              <li key={s.name} className="card warn" data-quality={s.name}>
-                <p className="card-title"><button className="linklike" onClick={() => actions.addSignalLinked(`${runId}/${s.name}`)}
-                  title={t("fsPlotHint")}>{s.name}</button></p>
-                {signalLines(s, lang).map((l, i) => <p key={i} className="card-meta">{l}</p>)}
-              </li>
-            ))}
-            {qIssues.length > QUALITY_CARDS && (
-              <li><button className="linklike" onClick={() => useApp.setState({ qualityFor: runId })}>
-                {t("chkQualityMore", { n: qIssues.length - QUALITY_CARDS })}</button></li>
-            )}
-          </ul>
-        )}
-      </section>
-
-      {!flagsLast && flagsSec}
+      {foundSec(flagsLast ? "data" : "both")}
 
       {/* CC12: the automatic research by profile - a log's health check, "any data" for every file, the user's own;
           a file where nothing was found says nothing here (calm: no empty section) */}
@@ -289,7 +304,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
           )}
         </section>
       )}
-      {flagsLast && flagsSec}
+      {flagsLast && foundSec("flags")}
       <ChecksNames key={`nm${runId}`} runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
       <ChecksThresholds runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
       <ChecksHistory key={`hi${runId}`} runId={runId} runKey={`${runKey}|${thrKey}`} onChanged={() => setThrKey((k) => k + 1)} />

@@ -42,10 +42,10 @@ def test_fewer_buttons_and_clearer_words(pg):
     assert "Shown reduced" in status and "Showing" not in status
     assert "drawn for" in pg.locator(".status .status-points").get_attribute("title")
     # the strip's how-to line until it is first used; automatic flags say what they are
-    assert pg.locator(".ov-hint").count() == 1
-    assert "Automatic flag" in (pg.locator(".ov-flag").first.get_attribute("title") or "")
+    # US-1: the how-to line is the head's tooltip, never a line in the stage bar; a finding says what it is
+    assert pg.locator(".ov-hint").count() == 0 and "double-click: zoom" in pg.locator(".ov-head").get_attribute("title")
+    assert "Finding (found by the app" in (pg.locator(".ov-flag").first.get_attribute("title") or "")
     pg.locator(".ov-phase", has_text="LOITER").first.click()
-    pg.wait_for_selector(".ov-hint", state="detached")
     # the stage bar's rare actions are in one menu; RW-1.11: clearing the tab's plots is in Clear ▾ only
     pg.locator(".stage-more").click()
     pg.locator(".menu.ctx button", has_text="Link value axes").wait_for()

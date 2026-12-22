@@ -63,7 +63,7 @@ export const he: typeof en = {
   ovGlUnpin: "ביטול ההצמדה לשורה במבט אחד",
   ovChecksLine: "בדיקות: {list}",
   ovNoneFailed: "אף אחת לא נכשלה",
-  ovChecksHint: "גבולות שנחצו, בעיות באיכות הנתונים והבדיקה של הלוג עצמו - פתיחת חלונית הבדיקות",
+  ovChecksHint: "הבדיקות שלכם (גבולות, קובץ בדיקות, כללים) ומה שהתוכנה מצאה בנתונים בעצמה - פתיחת חלונית הבדיקות",
   plotSaveExport: "שמירה / ייצוא",
   exportAcmi: "Tacview (‎.acmi)…",
   exportFlightCsv: "קובצי CSV ל-Tacview (תיקייה)…",

@@ -2,8 +2,8 @@
    backwards time stamps, rate changes (svcore/quality.py). Checked in the background after opening;
    a file with something to say gets one note (with "Show"), a badge on its name in the file list, and
    its signals a mark; the dialog lists every signal. */
-import { api, type RunQuality, type SignalQuality } from "./api";
-import { fileLabel, useApp } from "./store";
+import { api, type RunOverview, type RunQuality, type SignalQuality } from "./api";
+import { actions, activeTab, fileLabel, useApp } from "./store";
 import { fmtNum, translate, type TKey } from "./i18n";
 
 const KINDS = ["missing", "gaps", "duplicates", "backwards", "rateChanges"] as const;
@@ -23,7 +23,8 @@ export async function checkQuality(runIds: string[]) {
     } catch { /* not checkable (closed, a derived run) */ }
   }
   const st = useApp.getState();
-  const show = (id: string) => ({ label: translate(st.lang, "dqShow"), run: () => useApp.setState({ qualityFor: id }) });
+  // US-1: one door - the note opens the Checks panel on that file (its Findings), where a card goes to the place
+  const show = (id: string) => ({ label: translate(st.lang, "dqShow"), run: () => useApp.setState({ panel: "log", panelChosen: true, checksRun: id }) });
   if (found.length === 1) {
     const id = found[0], q = st.quality[id];
     st.toast({ kind: "info", text: translate(st.lang, q.withIssues === 1 ? "dqNoteOne" : "dqNote", { name: fileLabel(st.runs, id), n: q.withIssues, of: q.checked, what: kindsText(q, st.lang) }),
@@ -64,4 +65,54 @@ export function signalLines(s: SignalQuality, lang: "en" | "he"): string[] {
   if (s.backwards) out.push(t("dqBackwards", { n: s.backwards.toLocaleString() }));
   for (const c of s.rateChanges) out.push(t("dqRate", { at: n(c.t, 5), from: n(c.from), to: n(c.to) }));
   return out;
+}
+
+/* US-1: one card per cause, not one per signal. A stretch of rows missing from a file is the same thing in every
+   column: signals that say exactly the same about their data are one finding, with their names. */
+export interface Cause { lines: string[]; names: string[]; kinds: string[];
+  /** where it is first seen (the file's own time), when the check knows a place */
+  at: number | null; end: number | null }
+/** The first place a signal's data-quality finding is at (a gap, else a rate change), in the file's own time. */
+export function placeOf(s: SignalQuality): { at: number | null; end: number | null } {
+  if (s.gaps && s.firstGap != null) return { at: s.firstGap, end: s.gaps === 1 ? s.firstGap + s.gapTime : null };
+  return { at: s.rateChanges[0]?.t ?? null, end: null };
+}
+export function qualityCauses(q: RunQuality | undefined, lang: "en" | "he"): Cause[] {
+  const by = new Map<string, Cause>();
+  for (const s of q?.signals ?? []) {
+    if (!s.issues.length) continue;
+    const lines = signalLines(s, lang), key = lines.join("\n");
+    const c = by.get(key);
+    if (c) c.names.push(s.name);
+    else by.set(key, { lines, names: [s.name], kinds: s.issues, ...placeOf(s) });
+  }
+  return [...by.values()];
+}
+/** The automatic gap flags (the recording's own time base) that a data-quality cause already says - one hole in the
+ *  rows is one finding, not a card per signal and a flag. `offset`: the file's time shift (flags are in shown time). */
+export function gapsSaid(causes: Cause[], flags: RunOverview["flags"] | null | undefined, offset = 0): Set<number> {
+  const out = new Set<number>();
+  (flags ?? []).forEach((f, k) => {
+    if (f.kind !== "gap") return;
+    const tol = Math.max(1e-6, Math.abs(f.b - f.a) * 1e-3);
+    if (causes.some((c) => c.kinds.includes("gaps") && c.at !== null && Math.abs(c.at + offset - f.a) <= tol)) out.add(k);
+  });
+  return out;
+}
+/** "Speed, RPM, Temp +2" / "all 5 signals" - whose finding it is. */
+export function causeNames(c: Cause, checked: number, lang: "en" | "he"): string {
+  if (c.names.length > 1 && c.names.length === checked) return translate(lang, "dqCauseAll", { n: checked });
+  return c.names.slice(0, 3).join(", ") + (c.names.length > 3 ? ` +${c.names.length - 3}` : "");
+}
+
+/** US-1: go to where a finding is - every plot of the tab zoomed there and the cursor on it; its signal joins the
+ *  active plot when the tab does not show it. Two cursors the user placed stay where they are (the place is only
+ *  zoomed to): nobody asked to move them. `a` null: no place is known (missing values) - the signal is shown. */
+export function goToFinding(a: number | null, b: number | null, sig?: string) {
+  const st = useApp.getState();
+  if (sig && !activeTab(st.ws).plots.some((p) => p.signals.some((x) => x.sig === sig))) actions.addSignalLinked(sig);
+  if (a === null) return;
+  const cursor = useApp.getState().cursor;
+  actions.showSpan(a, b !== null && b > a ? b : a);
+  if (cursor.on && cursor.dual) useApp.setState({ cursor });
 }
