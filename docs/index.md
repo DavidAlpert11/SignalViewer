@@ -1,6 +1,6 @@
 ---
 template: home.html
-title: Offline analysis of time-series, flight-log and simulation data
+title: Offline analysis of time-series, test, simulation and flight-log data
 hide:
   - navigation
   - toc

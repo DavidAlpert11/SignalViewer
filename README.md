@@ -29,11 +29,12 @@
 pip install signalviewer && signalviewer        # the app, with its examples - nothing else to prepare
 ```
 
-Or try the command line without installing anything for good ([uv](https://docs.astral.sh/uv/)) - an example flight
-log's automatic report, what failed, when and by how much:
+Or try the command line without installing anything for good ([uv](https://docs.astral.sh/uv/)) - the automatic
+report of an example recording (a pump on a test bench, a Parquet file; then a flight log): what failed, when and by how much:
 
 ```bash
-uvx --from signalviewer signalviewer-cli report --auto "$(uvx --from signalviewer signalviewer-cli examples ardupilot | head -1)" --out report.html
+uvx --from signalviewer signalviewer-cli report --auto "$(uvx --from signalviewer signalviewer-cli examples bench | head -1)" --out report.html
+uvx --from signalviewer signalviewer-cli report --auto "$(uvx --from signalviewer signalviewer-cli examples ardupilot | head -1)" --out flight.html
 ```
 
 For AI agents (Claude, Cursor, Codex…): `signalviewer-cli mcp` is an MCP server, `signalviewer-cli guide` says how to
