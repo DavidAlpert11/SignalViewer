@@ -1,7 +1,9 @@
 """Reading a results table fast (see svcore/sweep/__init__.py)."""
 import hashlib
 import os
+import re
 import threading
+from typing import Any, Optional
 
 import numpy as np
 import pandas as pd
@@ -28,13 +30,59 @@ def _cache_path(path: str) -> str:
     return os.path.join(CACHE_DIR, key + ".parquet")
 
 
+def read_csv_rows(src: Any, **kw: Any) -> pd.DataFrame:
+    """MS-1: `pd.read_csv` for a table of runs. A program that ends every row with the separator (the header does not)
+    gives rows one field longer than the header: pandas then takes the first column as the row's label and every value
+    lands one column to the left - silently. Here the names stay where they are (`index_col=False`): empty fields past
+    the last name are dropped, and fields there that hold values are refused with the line and what to do."""
+    import warnings
+    try:
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always", pd.errors.ParserWarning)
+            df = pd.read_csv(src, index_col=False, **kw)
+    except pd.errors.ParserError:
+        _refuse_extra_fields(src, kw.get("sep"))
+        raise
+    if any(issubclass(w.category, pd.errors.ParserWarning) and "Length of header" in str(w.message) for w in said):
+        _refuse_extra_fields(src, kw.get("sep"))
+    return df
+
+
+def _refuse_extra_fields(src: Any, sep: Optional[str]) -> None:
+    """Raises SweepError when a row has values past the last column name (the first such line is named)."""
+    import csv
+    if isinstance(src, (str, os.PathLike)):
+        from svcore.csv_loader import detect_delimiter
+        sep = sep or detect_delimiter(str(src))
+        fh: Any = open(src, encoding="utf-8-sig", errors="replace", newline="")
+        where = f"{os.path.basename(str(src))}: "
+    else:
+        src.seek(0)
+        fh, where = src, ""
+    try:
+        names = 0
+        rd = csv.reader(fh, delimiter=sep or ",")
+        for row in rd:
+            if not any(c.strip() for c in row):
+                continue
+            if not names:
+                names = len(row)
+            elif len(row) > names and any(c.strip() for c in row[names:]):
+                raise SweepError(f"{where}line {rd.line_num} has {len(row)} values for "
+                                 f"{names} column names, so the values cannot be matched to the names. Give every "
+                                 "column a name in the header line, or remove the extra values, then open it again.")
+    finally:
+        if fh is not src:
+            fh.close()
+
+
 def _read_csv(path: str) -> pd.DataFrame:
     if not HAVE_ARROW:
-        return pd.read_csv(path, sep=None, engine="python")
+        return read_csv_rows(path, sep=None, engine="python")
     from svcore.csv_loader import detect_decimal_comma, detect_delimiter
     delim = detect_delimiter(path)
     if detect_decimal_comma(path, delim):        # 1,5 (a European Excel): pandas reads the decimal comma
-        return pd.read_csv(path, sep=delim, decimal=",")
+        return read_csv_rows(path, sep=delim, decimal=",")
     table = pa_csv.read_csv(
         path,
         read_options=pa_csv.ReadOptions(use_threads=True, block_size=8 << 20),
@@ -65,6 +113,25 @@ def unique_names(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+_NO_NAME = re.compile(r"^\s*$|^Unnamed: (\d+)(?:\.\d+)?$")
+
+
+def name_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """MS-1: a column with no header gets one name in every format - "column 5", its place in the file (a CSV gave
+    "", ".1"; Excel "Unnamed: 4"). A name the file has already is never taken (unique_names follows)."""
+    cols = list(df.columns)
+    out = []
+    for i, c in enumerate(cols):
+        m = _NO_NAME.match(c) if isinstance(c, str) else None
+        blank = c is None or (isinstance(c, float) and np.isnan(c)) or (m is not None and (m.group(1) is None or int(m.group(1)) == i))
+        out.append(f"column {i + 1}" if blank else c)
+    if out == cols:
+        return df
+    df = df.copy()
+    df.columns = out
+    return df
+
+
 def read_table(path: str, use_cache: bool = True, empty_ok: bool = False) -> pd.DataFrame:
     """The whole table. Big CSVs go through (and later come from) a Parquet copy in the cache.
     B4: tolerant - empty lines, lines of spaces and rows whose every cell is empty are skipped, a cell of spaces is
@@ -73,16 +140,21 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False) -> pd.
     if not os.path.isfile(path):
         raise SweepError(f"File not found: {path}")
     ext = os.path.splitext(path)[1].lower()
-    if ext in (".parquet", ".pq"):
-        return pd.read_parquet(path)
-    if ext in (".xlsx", ".xls"):
-        return pd.read_excel(path)
+    if ext in (".parquet", ".pq", ".xlsx", ".xls"):
+        # MS-1: as a CSV - the rows whose every cell is empty skipped (and said), a cell of spaces empty, a column
+        # with no header named by its place
+        df, dropped = tidy(pd.read_parquet(path) if ext in (".parquet", ".pq") else pd.read_excel(path))
+        df = unique_names(name_columns(df))
+        df.attrs["skipped"] = _skipped_lines(path, dropped)
+        if df.shape[0] == 0 and not empty_ok and len(dropped):
+            raise SweepError("The table has column names but every row is empty. Add one row per run and open it again.")
+        return df
     big = use_cache and HAVE_ARROW and os.path.getsize(path) >= CACHE_MIN_BYTES
     if big:
         cp = _cache_path(path)
         if os.path.isfile(cp):
             try:
-                return pd.read_parquet(cp)
+                return unique_names(name_columns(pd.read_parquet(cp)))
             except Exception:           # a half-written copy: read the CSV again
                 os.remove(cp)
     try:
@@ -99,7 +171,7 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False) -> pd.
     df.attrs["skipped"] = _skipped_lines(path, dropped)
     if df.shape[0] == 0 and not empty_ok:
         raise SweepError("The table has a header line but no rows. Add one row per run and open it again.")
-    df = unique_names(df)
+    df = unique_names(name_columns(df))
     if big:
         # the Parquet copy is for the next time: written beside the work, not before the table opens (owner,
         # 2026-12-06: an 800 MB file took long - the copy was a third of it); the table is read only, never changed
@@ -123,7 +195,7 @@ def _read_csv_loose(path: str) -> pd.DataFrame:
     """The slower reader that skips a line of spaces (pyarrow wants every line to have every column)."""
     from svcore.csv_loader import detect_decimal_comma, detect_delimiter
     delim = detect_delimiter(path)
-    return pd.read_csv(path, sep=delim, decimal="," if detect_decimal_comma(path, delim) else ".", skip_blank_lines=True)
+    return read_csv_rows(path, sep=delim, decimal="," if detect_decimal_comma(path, delim) else ".", skip_blank_lines=True)
 
 
 def tidy(df: pd.DataFrame):
