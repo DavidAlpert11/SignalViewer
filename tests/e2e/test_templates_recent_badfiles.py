@@ -8,7 +8,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, save_as_template, template_strip, env, goto_folder, menu_item, open_files, pg, sig, toast_text  # noqa: E402,F401
+from test_features import S, save_as_template, template_strip, env, goto_folder, menu_item, open_files, pg, save_as, sig, toast_text  # noqa: E402,F401
 
 
 def test_templates_in_file_panel_for_csv(pg):

@@ -59,7 +59,7 @@ def test_fx2_the_flat_line_notice_speaks_the_language_of_the_moment(pg):
     pg.locator(".toast", has_text="much larger").wait_for(timeout=5000)
 
 
-def test_own_plot_when_the_right_axis_is_taken(pg):
+def test_both_ways_out_when_the_right_axis_is_taken(pg):
     open_files(pg, "run_a.csv")
     pg.evaluate("""window.__sv.state().commit((ws) => { const p = ws.tabs[0].plots[0]; const id = window.__sv.state().runs[0].id;
         const line = (n, axis) => ({ sig: id + '/' + n, color: '#888', width: 1.5, scale: 1, offset: 0, ...(axis ? { axis } : {}) });
@@ -68,7 +68,8 @@ def test_own_plot_when_the_right_axis_is_taken(pg):
     sig(pg, "Speed").click()
     toast = pg.locator(".toast", has_text="looks flat")
     toast.wait_for()
-    assert toast.locator("button", has_text="To the right axis").count() == 0
+    # US-1: both ways out, always - the right axis is offered also when it has a line (the new one may be of its size)
+    assert toast.locator("button", has_text="To the right axis").count() == 1
     toast.locator("button", has_text="To its own plot").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.length === 2")
     assert [x[0] for x in lines(pg, 0)] == ["RPM", "Gear"] and [x[0] for x in lines(pg, 1)] == ["Speed"]
