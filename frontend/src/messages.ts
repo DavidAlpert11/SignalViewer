@@ -1,6 +1,6 @@
 import { api, type DecodingMatch, type DecodingTemplate, type ChannelSide, type InspectFrame, type MessagesInspect, type SignalInfo } from "./api";
 import { findDerived } from "./peers";
-import { translate } from "./i18n";
+import { ltr, translate } from "./i18n";
 import { actions, useApp } from "./store";
 import type { MessageStream, StructMessage, Structure } from "./store/model";
 import type { ByteRole } from "./components/ByteView";
@@ -142,7 +142,7 @@ export async function decodeAsMessages(def: MessageStream) {
   } catch (e) {
     for (const id of made) await api.deleteDerived(id.slice("derived/".length)).catch(() => {});
     if (made.length) useApp.setState({ runs: await api.listRuns() });
-    st.toast({ kind: "error", text: tr("msgNone", { name, msg: String((e as Error).message) }) });
+    st.toast({ kind: "error", text: tr("msgNone", { name: ltr(name, st.lang), msg: String((e as Error).message) }) });
     return false;
   }
   // both directions: each answered request's reply latency over time (svcore exchange) - if anything answers
@@ -212,7 +212,7 @@ export async function makeRecording(def: MessageStream, label: string, opts: { p
     const skip = def.skip?.[label]?.filter((n) => structure.messages.some((m) => m.name === n));
     r = await api.messagesParse(s.sources, skip?.length ? { ...s.params, skip } : s.params, structure, name, opts.id);
   } catch (e) {
-    st.toast({ kind: "error", text: tr("msgNone", { name, msg: String((e as Error).message) }) });
+    st.toast({ kind: "error", text: tr("msgNone", { name: ltr(name, st.lang), msg: String((e as Error).message) }) });
     return null;
   }
   useApp.setState({ runs: r.runs, dataVersion: useApp.getState().dataVersion + 1 });
@@ -225,7 +225,7 @@ export async function makeRecording(def: MessageStream, label: string, opts: { p
   });
   const rep = r.report as { bad?: number; unknown?: Record<string, number>; messages?: Record<string, number> };
   const n = Object.values(rep.messages ?? {}).reduce((a, b) => a + b, 0);
-  useApp.getState().toast({ kind: "info", text: tr("msgMade", { name, n, k: r.signals.length, bad: rep.bad ?? 0,
+  useApp.getState().toast({ kind: "info", text: tr("msgMade", { name: ltr(name, st.lang), n, k: r.signals.length, bad: rep.bad ?? 0,
     unknown: Object.values(rep.unknown ?? {}).reduce((a, b) => a + b, 0) }) });
   if (opts.plot !== false) {
     // a plot per message (its first fields), so the decoded values are seen at once

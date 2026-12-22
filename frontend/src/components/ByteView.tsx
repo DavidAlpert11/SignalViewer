@@ -1,4 +1,4 @@
-import { useT } from "../i18n";
+import { ltr, useT } from "../i18n";
 import { useApp } from "../store";
 import type { MessagesInspect } from "../api";
 import type { MenuItem } from "../store/types";
@@ -57,6 +57,7 @@ function preview(b: number[], i: number, ty: string, en: "le" | "be"): string {
 
 export default function ByteView({ info, onRole }: { info: MessagesInspect; onRole: (frame: number, role: ByteRole) => void }) {
   const t = useT();
+  const lang = useApp((s) => s.lang);
   const show = useApp((s) => s.byteShow);
   const cell = (v: number) => show === "dec" ? String(v) : show === "ascii" ? chr(v)
     : show === "both" ? <>{hex2(v)}<small className="bv-chr">{chr(v)}</small></> : hex2(v);
@@ -70,21 +71,21 @@ export default function ByteView({ info, onRole }: { info: MessagesInspect; onRo
     const f = info.frames[fi];
     const b = f.bytes ?? [];
     const items: MenuItem[] = [];
-    if (i <= 5) items.push({ label: t("msgSetHeader", { hex: b.slice(0, i + 1).map(hex2).join(" ") }), run: () => onRole(fi, { kind: "header", upto: i }) });
+    if (i <= 5) items.push({ label: t("msgSetHeader", { hex: ltr(b.slice(0, i + 1).map(hex2).join(" "), lang) }), run: () => onRole(fi, { kind: "header", upto: i }) });
     items.push({ label: t("msgSetLength", { v: b[i], n: f.len ?? b.length }), run: () => onRole(fi, { kind: "length", at: i }) });
     if (f.roles?.[i] === "type")                      // MSG9: a type byte proposed where there is none
       items.push({ label: t("msgSetNoType"), run: () => onRole(fi, { kind: "notype" }) });
-    else items.push({ label: t("msgSetType", { v: "0x" + hex2(b[i]) }), run: () => onRole(fi, { kind: "type", at: i }) });
+    else items.push({ label: t("msgSetType", { v: ltr("0x" + hex2(b[i]), lang) }), run: () => onRole(fi, { kind: "type", at: i }) });
     // what the bytes from here read as: shown beside each choice, so the right one is seen before it is chosen
     items.push({ label: t("msgSetField"), run: () => {}, items: fieldTypes.map(([ty, en, label]) => ({ label: `${label}${preview(b, i, ty, en)}`, run: () => onRole(fi, { kind: "field", at: i, type: ty, endian: en }) })) });
     // MSG8: text inside a binary message - to the end of the values (before the checksum / footer), or a length
     const tail = (f.roles ?? []).reduce((a, r, k) => (k > i && (r === "checksum" || r === "footer") ? Math.min(a, k) : a), b.length) - i;
     items.push({ label: t("msgSetText"), run: () => {}, items: [...new Set([tail, 4, 8, 16].filter((n) => n >= 1 && i + n <= b.length))].map((n) => ({
-      label: t(n === tail ? "msgSetTextToEnd" : "msgSetTextN", { n, text: b.slice(i, i + n).map(chr).join("") }),
+      label: t(n === tail ? "msgSetTextToEnd" : "msgSetTextN", { n, text: ltr(b.slice(i, i + n).map(chr).join(""), lang) }),
       run: () => onRole(fi, { kind: "field", at: i, type: "ascii", endian: "le", size: n }) })) });
 
     if (f.roles?.[i] === "field") items.push({ label: t("msgSetNoField"), run: () => onRole(fi, { kind: "nofield", at: i }) });
-    if (i > 2) items.push({ label: t("msgSetFooter", { hex: b.slice(i).map(hex2).join(" ") }), run: () => onRole(fi, { kind: "footer", from: i }) });
+    if (i > 2) items.push({ label: t("msgSetFooter", { hex: ltr(b.slice(i).map(hex2).join(" "), lang) }), run: () => onRole(fi, { kind: "footer", from: i }) });
     openMenu(e, items);
   };
   const partMenu = (e: React.MouseEvent, fi: number, index: number) => {
@@ -109,7 +110,7 @@ export default function ByteView({ info, onRole }: { info: MessagesInspect; onRo
           <div className="bv-bytes" dir="ltr">
             {info.head.map((v, i) => (
               <button key={i} className="bv-b role-payload" title={`#${i} = 0x${hex2(v)} (${v}) '${chr(v)}'\n${readsAs(info.head, i).join("\n")}`}
-                onClick={(e) => openMenu(e, [{ label: t("msgStartsHere", { hex: `${hex2(v)} ${hex2(info.head[i + 1] ?? 0)}` }), run: () => onRole(-1, { kind: "start", at: i }) }])}>{cell(v)}</button>
+                onClick={(e) => openMenu(e, [{ label: t("msgStartsHere", { hex: ltr(`${hex2(v)} ${hex2(info.head[i + 1] ?? 0)}`, lang) }), run: () => onRole(-1, { kind: "start", at: i }) }])}>{cell(v)}</button>
             ))}
           </div>
         </div>

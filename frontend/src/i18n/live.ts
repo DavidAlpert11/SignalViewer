@@ -363,10 +363,10 @@ export const en = {
   msgFRole: "It is", msgFRole_value: "a value", msgFRole_counter: "the sequence counter", msgFRole_time: "the device's time",
   msgFRoleHint: "The sequence counter: +1 each message of this type, wrapping at its width - the recording has <message>.timing.lost (messages missing before each one). The device's time: its own clock - the recording has <message>.timing.delay (how much later than the quickest each came) and the clock's drift. Found by itself when the app proposes the structure.",
   msgFTick: "One count", msgFTickAuto: "found by itself", msgFTickHint: "The time one count of the device's clock is: 1 ms for a millisecond counter. Found by itself: the power of ten whose reading follows the receive time.",
-  msgCounterWords: "counted by {f}: {lost} missing, {rep} repeated", msgClockWords: "device time {f}: delay up to {d}, clock drift {ppm} ppm",
+  msgCounterWords: "counted by {f}: {parts}", msgClockWords: "device time {f}: delay up to {d}, clock drift {ppm} ppm",
   msgShapeFew: "too few to tell its rate", msgShapeOne: "one rate: every {p} (jitter {j})", msgShapeTwo: "two rates: every {a} and every {b}",
   msgShapeBursts: "bursts of {n}, {inside} apart, every {every}", msgShapeIrregular: "no steady rate",
-  msgShapeLost: "{g} gaps: {m} messages missing", msgShapeHint: "The time between this message's messages, from all of them: one rate (one hump in the interval histogram), two rates, bursts (a short and a long hump), or none steady; the jitter; and the gaps at whole multiples of the period - messages lost. The histograms: Message timing.",
+  msgShapeHint: "The time between this message's messages, from all of them: one rate (one hump in the interval histogram), two rates, bursts (a short and a long hump), or none steady; the jitter; and the gaps at whole multiples of the period - messages lost. The histograms: Message timing.",
   msgListUnknown: "type {id}", msgListDescribe: "not described - step 3", msgListPlot: "Plot",
   msgListPlotHint: "{msg}'s values over time, a plot per variable (the recording is made first when it is not yet)",
   msgListPlotOff: "Left out of the recording - tick it to plot it",
@@ -401,4 +401,5 @@ export const en = {
   msgMakeAll: "Make the recordings ({dirs})", msgMakeAllAgain: "Make the recordings again ({dirs})", msgMadeDir: "\"{name}\" - {k} signals", msgMadeNot: "not made", msgMadeWhere: "In the file list.",
   msgCntAllGood: "{n} messages, all good", msgCntAllGoodOne: "1 message, good", msgCntFound: "{n} found: {parts}", msgCntGood: "{n} good", msgCntGoodOne: "1 good", msgCntBad: "{n} bad checksum", msgCntBadOne: "1 bad checksum", msgCntBroken: "{n} broken", msgCntBrokenOne: "1 broken", msgCntUnknown: "{n} of types not described", msgCntUnknownOne: "1 of a type not described", msgCntWhole: "The whole stream by this structure:",
   msgMakeNone: "No good message is found yet - see what step 2 says",
+  msgShapeGaps: "{n} gaps", msgShapeGapsOne: "1 gap", msgShapeMissing: "{n} messages missing", msgShapeMissingOne: "1 message missing", msgCtrMissing: "{n} missing", msgCtrMissingOne: "1 missing", msgCtrRepeated: "{n} repeated", msgCtrRepeatedOne: "1 repeated",
 };

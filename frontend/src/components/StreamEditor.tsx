@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { pickPath, useApp } from "../store";
-import { fmtNum, useT } from "../i18n";
+import { fmtNum, ltr, useT } from "../i18n";
 import { api, type LibraryItem, type MessagesInspect, type MessagesSearch, latest } from "../api";
 import type { MessageStream, Structure } from "../store/model";
 import { countWords, roleWords, timingWords } from "../msgTiming";
@@ -258,12 +258,12 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
             ) : null}
             {info?.pauses && <p className="hint msg-bytime">{t("msgByTime")}</p>}
             {structure && structure.kind === "binary" && (
-              <p className="hint msg-framing-line" dir="auto">{t("msgFramingLine", {
-                h: structure.header || structure.stuffing?.toUpperCase() || "—",
+              <p className="hint msg-framing-line">{t("msgFramingLine", {
+                h: ltr(structure.header || structure.stuffing?.toUpperCase() || "—", lang),
                 len: structure.length ? t("msgLenByte", { at: structure.length.offset, add: structure.length.add }) : structure.size ? t("msgFixedSize", { n: structure.size }) : structure.footer ? t("msgToFooter") : t("msgSizePerType"),
                 type: structure.type ? t("msgTypeByte", { at: structure.type.offset }) : t("msgOneType"),
-                cs: typeof structure.checksum === "object" && structure.checksum ? structure.checksum.scheme : t("msgNone2"),
-                f: structure.footer || "—" })}</p>
+                cs: typeof structure.checksum === "object" && structure.checksum ? ltr(structure.checksum.scheme, lang) : t("msgNone2"),
+                f: ltr(structure.footer || "—", lang) })}</p>
             )}
             {/* MSG-1: the frame is set here, once (it was also a second, dead set of fields under "Framing") */}
             {structure && <FrameEditor value={structure} onChange={setStructure} />}
@@ -381,11 +381,11 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
               onClick={() => run(() => plotTiming(eff, cur, sum?.timing))}>{t("msgTimingBtn")}</button>
             <button className="btn outline sm msg-report" disabled={busy || !can} onClick={() => addStreamToReport(eff)}>{t("msgpAddReport")}</button>
           </div>
-          {sides.length < 2 ? madeRun && <p className="hint msg-made">✓ {t("msgMadeLine", { name: madeRun.name, k: madeRun.signals.length })}</p>
+          {sides.length < 2 ? madeRun && <p className="hint msg-made">✓ {t("msgMadeLine", { name: ltr(madeRun.name, lang), k: madeRun.signals.length })}</p>
             // every direction, made or not - nothing is left to guess
             : madeRuns.some((x) => x.run) && <p className="hint msg-made">{madeRuns.map((x) => (
               <span key={x.label} className={`msg-made-dir${x.run ? " ok" : ""}`} data-dir={x.label}><b dir="ltr">{x.label}</b>{" "}
-                {x.run ? <>✓ {t("msgMadeDir", { name: x.run.name, k: x.run.signals.length })}</> : <>— {t("msgMadeNot")}</>}</span>))}
+                {x.run ? <>✓ {t("msgMadeDir", { name: ltr(x.run.name, lang), k: x.run.signals.length })}</> : <>— {t("msgMadeNot")}</>}</span>))}
               <span>{t("msgMadeWhere")}</span></p>}
           <p className="hint">{t("msgDlgHint")}</p>
         </li>

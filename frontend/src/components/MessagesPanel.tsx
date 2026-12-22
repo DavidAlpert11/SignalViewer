@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { actions, useApp } from "../store";
-import { fmtNum, useT } from "../i18n";
+import { fmtNum, ltr, useT } from "../i18n";
 import { api, type AnomalyKind, type DecodingItem, type DecodingMatch, type LibraryItem, type StreamLink, type StreamRow, latest } from "../api";
 import { applyDecoding, canTemplate, forgetStream, isMessageLog, justMade, keepChannels, messageTypes, saveDecodingTemplate } from "../messages";
 import { countWords } from "../msgTiming";
@@ -112,6 +112,7 @@ export default function MessagesPanel() {
     }
     return [...by.values()];
   })();
+  const nm = (id: string) => ltr(bare(id), lang);          // a signal's name inside a Hebrew sentence
   const formOpen = adding ?? (rows !== null && !groups.length);
   const streamMenu = (e: React.MouseEvent, key: string, ids: string[], title: string) => {
     const isDef = defined.has(key), isFound = found.has(key);
@@ -225,17 +226,17 @@ export default function MessagesPanel() {
       {!page && addForm}
       {fits.filter((m) => !defined.has(m.sources.join(","))).map((m) => (
         <div key={`${m.key}|${m.run}`} className="card info ch-offer dt-offer" data-template={m.name} data-run={m.run}>
-          <span>{t("dtOffer", { file: fileName(m.sources[0]), name: m.name })}</span>
+          <span>{t("dtOffer", { file: ltr(fileName(m.sources[0]), lang), name: ltr(m.name, lang) })}</span>
           <button className="btn primary sm dt-decode" onClick={() => { void applyDecoding(m); }}>{t("dtDecode")}</button>
         </div>))}
       {offers.map((ls) => { const l = ls[0]; return (
         <div key={l.tx} className="card info ch-offer" data-tx={l.tx} data-rx={l.rx} data-files={ls.length}>
-          <span>{ls.length > 1 ? t("chOfferMany", { tx: bare(l.tx), rx: bare(l.rx), n: ls.length, files: ls.map((x) => fileName(x.tx)).join(", ") })
-            : files.length > 1 && l.why !== "clock" && l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/")) ? `${fileName(l.tx)}: ` : ""}
-            {ls.length > 1 ? null : l.why === "clock" ? t("chOfferClock", { tx: bare(l.tx), rx: bare(l.rx), a: fileName(l.tx), b: fileName(l.rx), s: (l.shift ?? 0).toFixed(3) })
+          <span>{ls.length > 1 ? t("chOfferMany", { tx: nm(l.tx), rx: nm(l.rx), n: ls.length, files: ltr(ls.map((x) => fileName(x.tx)).join(", "), lang) })
+            : files.length > 1 && l.why !== "clock" && l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/")) ? <><bdi dir="ltr">{fileName(l.tx)}</bdi>: </> : ""}
+            {ls.length > 1 ? null : l.why === "clock" ? t("chOfferClock", { tx: nm(l.tx), rx: nm(l.rx), a: ltr(fileName(l.tx), lang), b: ltr(fileName(l.rx), lang), s: (l.shift ?? 0).toFixed(3) })
             : l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/"))
-            ? t(l.why === "replies" ? "chOfferReplies" : "chOffer", { tx: bare(l.tx), rx: bare(l.rx) })
-            : t("chOfferFiles", { tx: bare(l.tx), rx: bare(l.rx), a: fileName(l.tx), b: fileName(l.rx) })}</span>
+            ? t(l.why === "replies" ? "chOfferReplies" : "chOffer", { tx: nm(l.tx), rx: nm(l.rx) })
+            : t("chOfferFiles", { tx: nm(l.tx), rx: nm(l.rx), a: ltr(fileName(l.tx), lang), b: ltr(fileName(l.rx), lang) })}</span>
           <button className="btn primary sm ch-make" onClick={() => oneChannel(ls)}>{t(ls.length > 1 ? "chMakeMany" : "chMake")}</button>
         </div>); })}
       {groups.map(([key, rs]) => {

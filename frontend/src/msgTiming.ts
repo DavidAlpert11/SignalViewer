@@ -28,7 +28,7 @@ export function timingWords(sh: TimingShape | undefined, tr: Tr): string {
     const [a, b] = [...sh.modes].sort((x, y) => x.at - y.at);
     w = tr("msgShapeTwo", { a: fmtDt(a.at), b: fmtDt(b.at) });
   } else w = tr("msgShapeIrregular");
-  if (sh.lost?.gaps) w += ` · ${tr("msgShapeLost", { g: sh.lost.gaps, m: sh.lost.messages })}`;
+  if (sh.lost?.gaps) w += ` · ${nWord(tr, "msgShapeGaps", sh.lost.gaps)}: ${nWord(tr, "msgShapeMissing", sh.lost.messages)}`;
   return w;
 }
 
@@ -37,7 +37,7 @@ export interface CounterInfo { field: string; lost: number; jumps: number; repea
 export interface ClockInfo { field: string; tick: number; delayMax: number; delaySpread: number; driftPpm: number }
 
 export function roleWords(c: CounterInfo | undefined, k: ClockInfo | undefined, tr: Tr): string {
-  return [c ? tr("msgCounterWords", { f: c.field, lost: c.lost, rep: c.repeats }) : "",
+  return [c ? tr("msgCounterWords", { f: c.field, parts: `${nWord(tr, "msgCtrMissing", c.lost)}, ${nWord(tr, "msgCtrRepeated", c.repeats)}` }) : "",
     k ? tr("msgClockWords", { f: k.field, d: fmtDt(k.delayMax), ppm: k.driftPpm }) : ""].filter(Boolean).join(" · ");
 }
 
