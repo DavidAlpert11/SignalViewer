@@ -1,9 +1,51 @@
 /* The plot grid of the active tab (A3: moved out of App.tsx). */
-import { useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { useT } from "../i18n";
 import { useSize } from "./chartUtil";
 import { actions, activeTab, gridCells, useApp } from "../store";
 import PlotView from "./PlotView";
+
+/** LK-1: the plots of one row start their curves at the same height. A head is as tall as its chips need (one line
+ *  beside the title, or wrapped under it), so two neighbours' axes stood at different heights; here every head of a
+ *  row gets the tallest one's height (--head-h; index.css packs a head's lines at its top, so what it needs is read
+ *  from its children whatever height it was given). */
+function useAlignedHeads(ref: RefObject<HTMLDivElement | null>, key: string) {
+  useEffect(() => {
+    const grid = ref.current;
+    if (!grid || typeof ResizeObserver === "undefined") return;
+    let raf = 0;
+    const sync = () => {
+      raf = 0;
+      const rows = new Map<string, { head: HTMLElement; need: number }[]>();
+      for (const plot of grid.querySelectorAll<HTMLElement>(":scope > .plot")) {
+        const head = plot.querySelector<HTMLElement>(":scope > .plot-head");
+        if (!head) continue;
+        const cs = getComputedStyle(head);
+        let bottom = parseFloat(cs.paddingTop) + 24;                      // the head's strut (.plot-head::before)
+        for (const c of head.children) if (c instanceof HTMLElement && !c.classList.contains("plot-more") && c.offsetParent === head) bottom = Math.max(bottom, c.offsetTop + c.offsetHeight);
+        const row = plot.style.gridRowStart || "1";
+        rows.set(row, [...(rows.get(row) ?? []), { head, need: Math.ceil(bottom + parseFloat(cs.paddingBottom)) }]);
+      }
+      for (const heads of rows.values()) {
+        const h = Math.max(...heads.map((x) => x.need));
+        for (const { head, need } of heads) {
+          const want = heads.length > 1 && need < h ? `${h}px` : "";
+          if (head.style.getPropertyValue("--head-h") !== want) { if (want) head.style.setProperty("--head-h", want); else head.style.removeProperty("--head-h"); }
+        }
+      }
+    };
+    const later = () => { if (!raf) raf = requestAnimationFrame(sync); };
+    const ro = new ResizeObserver(later);
+    // a head's parts come and go (the legend with the first line, the type button of the active plot) and change size
+    // (a chip more, a narrower plot): its direct children are watched - not what is inside them (the values under the
+    // pointer change there on every move)
+    const watch = () => { ro.disconnect(); for (const el of grid.querySelectorAll<HTMLElement>(":scope > .plot > .plot-head, :scope > .plot > .plot-head > *")) ro.observe(el); later(); };
+    const mo = new MutationObserver(watch);
+    for (const head of grid.querySelectorAll<HTMLElement>(":scope > .plot > .plot-head")) mo.observe(head, { childList: true });
+    watch();
+    return () => { ro.disconnect(); mo.disconnect(); if (raf) cancelAnimationFrame(raf); };
+  }, [ref, key]);
+}
 
 /** Plot grid; drag the gaps between plots to resize rows and columns (V-02). */
 export default function PlotGrid() {
@@ -37,6 +79,7 @@ export default function PlotGrid() {
   // T50: plots too short to read (less than ~90 px each): say so, with the way out
   const t = useT();
   const size = useSize(ref);
+  useAlignedHeads(ref, `${solo}|${tab.id}|${tab.rows}x${tab.cols}|${tab.plots.map((p) => p.id).join()}`);
   const tooMany = !solo && rows.length > 1 && size.h > 0 && size.h / rows.length < 90;
   if (solo) return (
     <div className="grid solo" ref={ref}>

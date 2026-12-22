@@ -453,6 +453,14 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     // T50: a short plot (many plots in a small window) kept one value label ("0"): the labels may
     // come closer there, so there are about four of them
     const valueSpace = (_u: uPlot, _i: number, _mn: number, _mx: number, dim: number) => Math.max(12, Math.min(30, dim / 4));
+    // LK-1: the value axis is stretched down to make room for the state lanes - a tick there ("16" under the lowest
+    // value) stood beside the lane, cut by it. No tick, number or grid line in the lanes' part.
+    const clearOfLanes: uPlot.Axis.Filter = (u, splits, axisIdx) => {
+      const f = laneFrac(), sc = u.scales[u.axes[axisIdx].scale ?? "y"];
+      if (f <= 0 || sc?.min == null || sc.max == null) return splits;
+      const lo = sc.min + (sc.max - sc.min) * f;
+      return splits.map((v) => (v < lo ? null : v));
+    };
     const yAxis: uPlot.Axis = onlyStates
       ? { ...axis, size: 12, values: () => [], ticks: { show: false }, grid: { show: false } }
       : axisLabels && axisCodes.length <= 40
@@ -460,7 +468,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
             splits: (_u, _i, mn, mx) => axisCodes.filter((c) => c >= mn && c <= mx),
             values: (_u, splits) => splits.map((v) => axisLabels[String(v)] ?? String(v)) }
         // FR1: short tick marks close to their numbers - 8 px of every plot's width back (the numbers' room is unchanged)
-        : { ...axis, size: commonUnit ? 56 : 48, gap: 3, ticks: { ...axis.ticks, size: 4 }, values: tickValues, space: valueSpace, ...(commonUnit ? { label: commonUnit, labelSize: 14, labelGap: 0 } : {}) };
+        : { ...axis, size: commonUnit ? 56 : 48, gap: 3, ticks: { ...axis.ticks, size: 4 }, values: tickValues, space: valueSpace, filter: clearOfLanes, ...(commonUnit ? { label: commonUnit, labelSize: 14, labelGap: 0 } : {}) };
     // F24: the column's plots share the room left and right of the plot area, so their time axes line up
     // (uPlot puts an axis label's labelSize next to the axis size: both count)
     const rightSize = hasRight ? (rightUnit ? 56 : 48) : 0, rightLabel = hasRight && rightUnit ? 14 : 0;
@@ -518,7 +526,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       },
       // FR1: the time axis is as low as its numbers (was 34 px) and says its unit after the last of them
       axes: [{ ...axis, size: xAxisSize(), gap: 2, ticks: { ...axis.ticks, size: 4 }, values: (_u, splits) => timeTicks(splits, xUnit) }, yAxis,
-        ...(hasRight ? [{ ...axis, scale: "y2", side: 1, size: rightSize, gap: 3, ticks: { ...axis.ticks, size: 4 }, values: tickValues, space: valueSpace, grid: { show: false },
+        ...(hasRight ? [{ ...axis, scale: "y2", side: 1, size: rightSize, gap: 3, ticks: { ...axis.ticks, size: 4 }, values: tickValues, space: valueSpace, filter: clearOfLanes, grid: { show: false },
           ...(rightUnit ? { label: rightUnit, labelSize: 14, labelGap: 0 } : {}) } as uPlot.Axis] : [])],
       series: [
         {},

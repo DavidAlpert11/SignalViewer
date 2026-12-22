@@ -423,11 +423,9 @@ export default function Inspector() {
         {freqActive ? <p className="hint insp-freq">{t("inspFreqStats")}</p> : !statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
           // ANA B6: std and peak-to-peak as columns (two rows of three keep it readable in the Inspector's width);
           // F5: min and max are links to when they happened
+          // LK-1: each number carries its name in its cell (data-l, drawn by index.css) - two rows of headers over two rows
+          // of numbers had to be paired by position
           <table className="vals stats">
-            <thead>
-              <tr><th>{t("minimal")}</th><th>{t("maximal")}</th><th>{t("mean")}</th></tr>
-              <tr><th>{t("rms")}</th><th>{t("std")}</th><th>{t("p2p")}</th></tr>
-            </thead>
             {statPlots.map((p) => (
               <Fragment key={p.id}>
                 {manyStatPlots && <tbody className="stats-plot"><tr><td colSpan={3} className="stats-plot-title">{plotName(p)}</td></tr></tbody>}
@@ -435,22 +433,22 @@ export default function Inspector() {
                   const st = stats[statId(p, s)];
                   const v = st ? shownStats(st, s.scale, s.offset) : null;
                   const off = s.tOffset ?? 0;
-                  const cell = (x: number | null | undefined) => <td className="num" title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
-                  const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey) => at === undefined || x === undefined ? cell(x) : (
-                    <td className="num" title={`${fmtNum(x, lang, 10)} · t = ${fmtNum(at + off, lang, 8)}`}>
+                  const cell = (x: number | null | undefined, l: TKey) => <td className="num" data-l={t(l)} title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
+                  const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey, l: TKey) => at === undefined || x === undefined ? cell(x, l) : (
+                    <td className="num" data-l={t(l)} title={`${fmtNum(x, lang, 10)} · t = ${fmtNum(at + off, lang, 8)}`}>
                       <button className={`linklike stats-goto ${cls}`} aria-label={`${t(hint)}: ${fmtNum(at + off, lang, 8)}`}
                         onClick={() => actions.goToTime(at + off)}>{fmtNum(x, lang, 4)}</button></td>);
                   return (
                     <tbody key={s.sig + s.color} title={st ? `${t("count")}: ${fmtInt(st.samples, lang)}` : ""}>
-                      <tr className="name-row"><td colSpan={3}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} />{s.label || signalName(runs, s.sig, false)}
+                      <tr className="name-row"><td colSpan={3}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} /><bdi>{s.label || signalName(runs, s.sig, false)}</bdi>
                         {st?.weighting === "time" && <span className="stats-tw" data-gaps={st.gaps ?? 0} title={t("statsTimeWeighted", { n: st.gaps ?? 0 })}>⏱</span>}
                         {!labelsOf(runs, s.sig) && !s.sig.startsWith("derived/") && <button className="iconbtn sm stats-pin" title={t("glPinTo")} aria-label={`${t("glPinTo")}: ${s.label || signalName(runs, s.sig, false)}`}
                           onClick={(e) => pinMenu(e, s.sig.slice(s.sig.indexOf("/") + 1))}><Icon.Star width={12} height={12} /></button>}</td></tr>
                       {labelsOf(runs, s.sig)
                         ? <tr><td colSpan={3} className="hint">{t("textStatsNote", { n: Object.keys(labelsOf(runs, s.sig)!).length })}</td></tr>
                         : <>
-                            <tr>{link(v?.min, v?.tMin, "stats-min", "anaGoMin")}{link(v?.max, v?.tMax, "stats-max", "anaGoMax")}{cell(v?.mean)}</tr>
-                            <tr className="stats-2">{cell(v?.rms)}{cell(v?.std)}{cell(v?.p2p)}</tr>
+                            <tr>{link(v?.min, v?.tMin, "stats-min", "anaGoMin", "minimal")}{link(v?.max, v?.tMax, "stats-max", "anaGoMax", "maximal")}{cell(v?.mean, "mean")}</tr>
+                            <tr className="stats-2">{cell(v?.rms, "rms")}{cell(v?.std, "std")}{cell(v?.p2p, "p2p")}</tr>
                           </>}
                     </tbody>
                   );

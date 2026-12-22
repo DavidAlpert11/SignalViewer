@@ -34,7 +34,7 @@
   --select: var(--ink-strong);                    /* selection / active / primary: a neutral ink */
   --select-ink: var(--bg);
   --select-soft: rgba(245, 248, 251, .08);
-  --select-ring: 0 0 0 1px var(--ink-strong);
+  --select-ring: 0 0 0 1px color-mix(in srgb, var(--ink-strong) 45%, transparent);   /* LK-1: with the 1 px border a 1.5 px frame, not the heaviest thing on screen */
   --info: #6cb6ff; --info-soft: rgba(108, 182, 255, .12);
   --role-output: #c3a1ff;   /* a results table's output columns (Sweeps): not the cursor's amber, not a verdict */
   --role-mc: #5cc8d6;       /* a Monte Carlo seed column (Sweeps) */
@@ -75,7 +75,7 @@
   --select: var(--ink-strong);
   --select-ink: var(--raised);
   --select-soft: rgba(15, 24, 34, .06);
-  --select-ring: 0 0 0 1px var(--ink-strong);
+  --select-ring: 0 0 0 1px color-mix(in srgb, var(--ink-strong) 45%, transparent);
   --info: #085fc7; --info-soft: rgba(9, 105, 218, .08);
   --role-output: #7339c9;
   --role-mc: #0e7480;
@@ -255,6 +255,12 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 [data-clip="r"] { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
 [data-clip="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+/* LK-1: a sideways scroller with no scrollbar fades at the edge where something is cut (edgeFade.ts sets data-clip) -
+   a tab cut mid-word ("Attitud") no longer reads as a short name */
+[data-clip="l"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+[data-clip="r"] { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+[data-clip="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .tabs-all { display: inline-flex; align-items: center; gap: var(--sp-0_5); width: auto; padding: 0 6px; flex: none; }
 /* U9: "+" (a new tab) and "▾" (the views menu: new, from a template, the tabs templates left out -
    their number on it) */
@@ -407,7 +413,8 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 
 /* Toasts: a raised card (shadow-md) with its action (Undo); errors marked at the start. A message with two
    actions keeps its text readable and the buttons go under it when they do not fit beside it. */
-.toasts { position: relative; z-index: 60; display: flex; flex-direction: column; gap: var(--sp-2); }
+/* a line per file; LK-1: its direction is the message's own (an English message in the Hebrew UI is cut at its end) */
+.toast-text { flex: 1; flex-basis: 15em; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start; }
 .toast { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2_5); padding: 10px 12px; border-radius: var(--r-l); background: var(--raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow-md); }
 .toast.error { border-inline-start: 3px solid var(--danger); }
 /* UAT2: the close button keeps the first line's corner - when the buttons wrap it no longer stands alone below them */
@@ -435,7 +442,9 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 [dir="rtl"] .caret-mark.side, [dir="rtl"] .fold[aria-expanded="false"]::before { transform: rotate(90deg); }
 /* --- end of A3 components --- */
 
-/* ---------------------------------------------------------------------------
+/* LK-1: ONE head for every side panel - 40 px high whatever it holds (a title alone, or with buttons: the titles stood
+   at different heights), the title at the start, its actions at the end */
+.panel-head, .side-head { display: flex; align-items: center; gap: var(--sp-1_5); flex: none; min-height: 40px; padding-block: var(--sp-1_5) var(--sp-1); padding-inline: 14px 10px; }
    A4 Surfaces (plan §5.2, §3.4 rules 2-4): the eyebrow, the panel head, the card (tinted by its verdict,
    ending with its next action), the data table, the KPI and the empty state. One definition each.
 --------------------------------------------------------------------------- */
@@ -550,7 +559,7 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 .empty-note { color: var(--muted); padding: 12px 14px; }   /* a one-line empty state; with an action use .empty-state */
 .coming { padding: 20px 14px; color: var(--muted); }
 
-/* ------------------------------- plot area ------------------------------- */
+.plot-head { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 4px 6px; padding: 6px 8px 2px 10px; min-height: 30px; }
 .stage { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
 .stage-bar { display: flex; align-items: center; gap: var(--sp-1); padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .grid { flex: 1; display: grid; gap: var(--sp-2); padding: 8px; min-height: 0; }
@@ -622,6 +631,9 @@ body.sv-working, body.sv-working * { cursor: progress !important; }
 .xpick .btn { height: var(--ctl-h-sm); font-size: var(--fs-m); }
 .chip .tag { font-size: var(--fs-xs); color: var(--muted); background: var(--raised); border-radius: var(--r-s); padding: 0 4px; }
 .analysis { padding: 4px 12px 16px; }
+/* LK-1: a section's title inside a side panel or a page's index is the eyebrow everywhere (Create's were bold sentences) */
+.side .alist-head, .page-index .alist-head { font: var(--eyebrow); letter-spacing: var(--eyebrow-spacing); text-transform: uppercase; color: var(--muted); }
+:lang(he) .side .alist-head, :lang(he) .page-index .alist-head { text-transform: none; letter-spacing: 0; }
 .afield { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: 10px; color: var(--muted); font-size: var(--fs-m); }
 .afield select, .afield input { width: 100%; height: var(--ctl-h); background-color: var(--bg); border: 1px solid var(--line); border-radius: var(--r-m); padding: 0 8px; color: var(--ink); }
 .afield select:focus, .afield input:focus { border-color: var(--focus); outline: none; }
@@ -725,7 +737,11 @@ table.vals .sw { display: inline-block; width: 8px; height: 8px; border-radius: 
   background: var(--panel-2); color: var(--ink); border-color: var(--line); font-size: var(--fs-s); }
 .swatches button.sl-palette.on, .swatches button.sl-keep.on { border-color: var(--ink-strong); }
 .field > * { min-width: 0; }
-.field .seg { flex-wrap: wrap; max-width: 100%; }
+/* LK-1: a dialog's foot - notes, links and what deletes at the start, then Cancel, the ONE main action last (the
+   inline end). A foot without a .spacer still ends there. */
+.dialog-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); padding: 10px 14px; border-top: 1px solid var(--line); }
+.dialog-foot > .hint:first-child, .dialog-foot > .linklike:first-child, .dialog-foot > .btn.danger:first-child { margin-inline-end: auto; }
+.dialog-foot > .btn.primary { order: 1; }
 
 /* ------------------------------ status bar ------------------------------ */
 .status { display: flex; align-items: center; gap: var(--sp-4); padding-inline: 12px; font-size: var(--fs-sm); color: var(--muted); background: var(--panel); border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
@@ -777,10 +793,14 @@ table.vals .sw { display: inline-block; width: 8px; height: 8px; border-radius: 
 .fs-item:hover .size, .fs-item:focus-within .size, .fs-item.on .size { visibility: hidden; }   /* the actions take its place */
 .fs-acts .fs-delete:hover { color: var(--danger); background: var(--danger-soft); }
 .fs-edit { cursor: default; }
-.fs-edit .fs-name-in { grid-column: 2 / -1; }
-.fs-name-in { width: 100%; background: var(--bg); border: 1px solid var(--focus); border-radius: var(--r-s); padding: 2px 6px; font: inherit; color: var(--ink); }
-.fs-note, .fs-confirm { display: flex; align-items: center; gap: var(--sp-2); margin: 6px 14px; padding: 6px 10px; border-radius: var(--r-m); }
-.fs-note > span, .fs-confirm > span { flex: 1; }
+/* LK-1: ONE place for the messages - the stage's inline-end corner, just above what closes the stage (the timeline;
+   with no file, the status bar): never over the middle of the plots, their value axis or the welcome's cards, and
+   inside the stage, so never over the Inspector. The dock is a line of no height before the timeline (the stage is a
+   column); what it holds hangs up from it. */
+.notices { position: relative; flex: none; height: 0; pointer-events: none; }
+.notices-in { position: absolute; inset-inline-end: var(--sp-4); bottom: var(--sp-2); width: min(380px, calc(100% - 2 * var(--sp-4)));
+  max-height: min(60vh, 520px); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-2); pointer-events: none; }
+.notices-in > * { pointer-events: auto; }
 .fs-note.info { background: var(--panel-2); color: var(--ink); }
 .fs-note.error { background: var(--danger-soft); color: var(--danger); }
 .fs-confirm { background: var(--danger-soft); border: 1px solid var(--danger); color: var(--ink); }
@@ -793,14 +813,15 @@ table.preview th, table.preview td { padding: 3px 10px; border-bottom: 1px solid
 table.preview th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; color: var(--ink-strong); }
 table.preview th.time { color: var(--amber); }
 
-/* LK-1: ONE place for the messages - the stage's inline-end corner, just above what closes the stage (the timeline;
+table.vals.stats tr.name-row td { text-align: start; padding: 6px 0 0; color: var(--ink); unicode-bidi: normal; }   /* LK-1: the row keeps the UI's direction (the colour square at its start); the name is a <bdi> */
    with no file, the status bar): never over the middle of the plots, their value axis or the welcome's cards, and
    inside the stage, so never over the Inspector. The dock is a line of no height before the timeline (the stage is a
    column); what it holds hangs up from it. */
 .notices { position: relative; flex: none; height: 0; pointer-events: none; }
 .notices-in { position: absolute; inset-inline-end: var(--sp-4); bottom: var(--sp-2); width: min(380px, calc(100% - 2 * var(--sp-4)));
-  max-height: min(60vh, 520px); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-2); pointer-events: none; }
-.notices-in > * { pointer-events: auto; }
+/* LK-1: a number's name in its own cell, before it (the headers were two rows over two rows of numbers) */
+table.vals.stats td.num[data-l] { text-align: start; padding-inline: 0 var(--sp-1_5); }
+table.vals.stats td.num[data-l]::before { content: attr(data-l); display: block; font: var(--eyebrow); letter-spacing: 0; color: var(--muted); }
    column); what it holds hangs up from it. */
 .notices { position: relative; flex: none; height: 0; pointer-events: none; }
 .notices-in { position: absolute; inset-inline-end: var(--sp-4); bottom: var(--sp-2); width: min(380px, calc(100% - 2 * var(--sp-4)));
@@ -1199,6 +1220,9 @@ table.cmp-sub tr.base td { color: var(--muted); }
 /* T17c plain 3D: the canvas fills the plot; a one-line hint at the bottom */
 .xyz-wrap { overflow: hidden; cursor: grab; }
 .xyz-wrap:active { cursor: grabbing; }
+/* LK-1: a text or number field with no rule of its own (Settings' numbers, a dialog's) is at least the small control's height */
+:where(.dialog, .side, .inspector, .popover) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"])) {
+  min-height: var(--ctl-h-sm); }
 .xyz-hint { position: absolute; left: 8px; bottom: 4px; font-size: var(--fs-2xs); color: var(--muted); pointer-events: none; }
 /* P4: the Map drawn flat (no WebGL) says so, quietly; the 3D view's mouse readout sits where the flat one did */
 .map-flat-note { position: absolute; inset-inline-start: 50%; bottom: 8px; transform: translateX(-50%); z-index: 3; padding: 1px 8px; border-radius: var(--r-s); background: var(--raised); color: var(--muted); font-size: var(--fs-s); pointer-events: none; }
@@ -1296,7 +1320,6 @@ select:disabled { opacity: .55; cursor: default; }
 .which-rec .which-rec-list { display: flex; flex-direction: column; gap: var(--sp-1); margin-inline-start: 22px; }
 .which-rec .which-rec-how:disabled { opacity: 0.55; }
 /* W5 (MR5 / MR6): the strips' picker (several states at once); files selected in the list, the Join offer's chip, a
-   joined recording's files folded under it */
 .strip-pick { width: min(520px, 94vw); }
 .strip-pick .msp-list { max-height: 46vh; }
 .ov-strip.drop, .tab-band.drop { outline: 1px dashed var(--select); outline-offset: -1px; }

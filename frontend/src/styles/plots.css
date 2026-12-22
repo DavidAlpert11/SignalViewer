@@ -37,7 +37,7 @@
 /* FR1: the legend beside the title and the type when its chips fit in one row there (flex-basis auto = their
    natural width), else on a line of its own, wrapping inside it. The head is one row of 28 px. */
 .plot-head .legend { order: 4; flex: 1 1 auto; }
-.plot-head { padding-block: 3px 1px; min-height: 28px; }
+.plot-head { padding-block: 3px 1px; min-height: var(--head-h, 28px); }   /* --head-h: the tallest head of its row (PlotGrid, LK-1) */
 .plot-head > .plot-more { top: 3px; }
 
 /* B2: the legend carries the cursor's values - numbers in the mono face, in ink (amber is the cursor's own),
