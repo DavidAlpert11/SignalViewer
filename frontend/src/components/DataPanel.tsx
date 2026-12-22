@@ -843,7 +843,7 @@ export default function DataPanel() {
             aria-label={t("openFiles")} title={t("openFiles")}>
             <Icon.Plus />
           </button>
-          <button className="btn outline split-more" aria-label={t("recentMore")} title={t("recentMore")} onClick={recentMenu}>
+          <button className="btn outline split-more" aria-label={t("recentFiles")} title={t("recentFiles")} onClick={recentMenu}>
             <Icon.Chevron width={12} height={12} />
           </button>
         </span>

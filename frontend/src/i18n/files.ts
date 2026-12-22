@@ -50,7 +50,6 @@ export const en = {
   opVecSmooth: "Smooth a vector (window in s)",
   recentOpen: "Recent files",
   recentNone: "No other recent files",
-  recentMore: "Open recent",
   err_unsupported: "Unsupported file type ({ext}). Supported: {supported}.",
   err_dbc: "A .dbc describes the frames of a CAN log - open the log itself (.log, .asc, .blf, .mf4 or a CAN .csv); the .dbc in its folder is used by itself.",
   err_empty: "The file is empty.",
