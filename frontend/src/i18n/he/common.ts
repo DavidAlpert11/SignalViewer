@@ -85,7 +85,6 @@ export const he: typeof en = {
   deltaHint: "בין הסמנים: הערך בסמן 2 פחות הערך בסמן 1",
   baseTag: "בסיס",
   overWhole: "הריצות כולן",
-  overSegment: "מקטע",
   overSegmentHint: "אותו מקטע בכל קובץ (למשל ה-AUTO השני), כל אחד מתחילתו שלו",
   overSegmentNone: "נדרש סיגנל מצב (מצב טיסה, הילוך, עמודת טקסט) בשניים לפחות מהקבצים שנבחרו",
   stdSpread: "Δ סטיית תקן",

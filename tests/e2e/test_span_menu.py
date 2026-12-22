@@ -69,7 +69,7 @@ def test_compare_between_the_cursors_differs_from_the_whole(pg):
     pg.on("request", lambda r: asked.append(json.loads(r.post_data or "{}")) if r.url.endswith("/api/compare") else None)
     span_text = _detail(pg)
     assert any(b.get("windows") and all(w == [0, 3] for w in b["windows"].values()) for b in asked), asked
-    pg.locator("[aria-label='Compare over'] button", has_text="The whole runs").click()
+    pg.locator("[aria-label='Compare over'] .cmp-over-whole").click()
     pg.wait_for_function("!document.querySelector('.cmp-over-span.on')")
     pg.wait_for_function(f"document.querySelector('table.cmp2') === null || document.querySelector('table.cmp2').innerText !== {json.dumps(span_text)}",
                          timeout=30000)

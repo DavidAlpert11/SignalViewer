@@ -84,7 +84,6 @@ export const en = {
   deltaHint: "Between the cursors: the value at cursor 2 minus the value at cursor 1",
   baseTag: "Baseline",
   overWhole: "The whole runs",
-  overSegment: "A segment",
   overSegmentHint: "The same segment of every file (e.g. the 2nd AUTO), each from its own start",
   overSegmentNone: "Needs a state signal (mode, gear, a text column) in at least two of the chosen files",
   stdSpread: "Δ std",
