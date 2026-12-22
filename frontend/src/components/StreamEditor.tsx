@@ -193,7 +193,10 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
   const unknownN = sum ? Object.values(sum.unknown).reduce((a, b) => a + b, 0) : 0;
   // MSG-1: one count, one wording (the list's row and the report say the same)
   const cnt = sum ? { found: sum.found ?? sum.messages + sum.bad, good: sum.good ?? sum.messages, bad: sum.bad, broken: sum.broken ?? 0 } : null;
-  const tw = (k: string, v?: Record<string, string | number>) => t(k as never, v);
+  // the words of a count or a timing: in Hebrew a value written in Latin letters ("20 ms", a field's name) is held
+  // left-to-right - "כל 20 ms" was drawn "ms 20"
+  const tw = (k: string, v?: Record<string, string | number>) => t(k as never, v && lang === "he"
+    ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, typeof b === "string" && /[A-Za-zµ]/.test(b) && !/[\u0590-\u05FF]/.test(b) ? ltr(b, lang) : b])) : v);
   const num = (n: number) => fmtNum(n, lang, 6);
   const step2Done = !!cnt && cnt.good > 0;
   const [chOpen, setChOpen] = useState(false);
@@ -283,8 +286,8 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
             {(def.header || def.checksum || def.stuffing) && (
               // what the stream itself is looked for with (a click on "A message starts here", an older session, a
               // decoding template): said, with the way back to what the app finds
-              <p className="hint msg-forced">{t("msgForced")}{" "}<bdi dir="ltr">{[def.header && `${t("msgRole_header")} ${def.header}`, def.checksum && `${t("msgRole_checksum")} ${def.checksum}`,
-                def.stuffing && def.stuffing].filter(Boolean).join(" · ")}</bdi>{" "}
+              <p className="hint msg-forced">{t("msgForced")}{" "}{[def.header && `${t("msgRole_header")} ${ltr(def.header, lang)}`, def.checksum && `${t("msgRole_checksum")} ${ltr(def.checksum, lang)}`,
+                def.stuffing ? ltr(def.stuffing, lang) : ""].filter(Boolean).join(" · ")}{" "}
                 <button className="linklike msg-forced-clear" onClick={() => { set({ header: undefined, checksum: undefined, stuffing: undefined }); setStructure(null); }}>{t("msgForcedClear")}</button></p>
             )}
             {looking && !info && <p className="hint">{t("msgpLooking")}</p>}

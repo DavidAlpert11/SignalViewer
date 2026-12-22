@@ -33,13 +33,14 @@ export function FrameEditor({ value, onChange }: { value: Structure; onChange: (
   const cs = typeof value.checksum === "object" ? value.checksum : null;
   return (
     <div className="msg-struct msg-frame-ed">
-      <div className="msg-frame" dir="ltr">
+      {/* the row follows the page's direction (Hebrew: from the right); what is typed in it - hex, numbers - is ltr */}
+      <div className="msg-frame">
         <label className="msg-fg">{t("msgKind")}{" "}
           <select className="msg-kind" value={value.kind} onChange={(e) => set({ kind: e.target.value as Structure["kind"] })}>
             <option value="binary">{t("msgBinary")}</option><option value="text">{t("msgText")}</option>
           </select></label>
         {bin ? <>
-          <label className="msg-fg">{t("msgHeader")} <input className="msg-hdr" size={8} value={value.header ?? ""} {...hexMark(value.header)} onChange={(e) => set({ header: e.target.value })} /></label>
+          <label className="msg-fg">{t("msgHeader")} <input className="msg-hdr" dir="ltr" size={8} value={value.header ?? ""} {...hexMark(value.header)} onChange={(e) => set({ header: e.target.value })} /></label>
           <span className="msg-fg" role="group" aria-label={t("msgGrpLen")}><b>{t("msgGrpLen")}</b>
             <label>{t("msgAtByte")} <input type="number" min={0} className="msg-len-at" value={value.length?.offset ?? ""} placeholder="—"
               onChange={(e) => set({ length: e.target.value === "" ? null : { ...(value.length ?? { add: 0 }), offset: num(e.target.value) } })} /></label>
@@ -85,7 +86,7 @@ export function FrameEditor({ value, onChange }: { value: Structure; onChange: (
                 <option value="big">{t("msgBe")}</option><option value="little">{t("msgLe")}</option></select></label>
             </span>}
           </span>
-          <label className="msg-fg">{t("msgFooter")} <input className="msg-footer" size={6} placeholder="—" value={value.footer ?? ""} {...hexMark(value.footer)}
+          <label className="msg-fg">{t("msgFooter")} <input className="msg-footer" dir="ltr" size={6} placeholder="—" value={value.footer ?? ""} {...hexMark(value.footer)}
             onChange={(e) => set({ footer: e.target.value || null })} /></label>
           <label className="msg-fg" title={t("msgStuffHint")}>{t("msgStuffing")} <select className="msg-stuff2" value={value.stuffing ?? ""}
             onChange={(e) => set({ stuffing: e.target.value || null })}>

@@ -151,13 +151,14 @@ export default function MessagesPanel() {
   // UR10 / R48-G2: nothing chosen yet - the first stream is open at once, never a page asking to choose one; a stream the
   // user chose (open[0]) is never overridden
   const current = page ? groups.find(([k]) => k === open[0]) ?? (!open.length ? groups[0] : undefined) : undefined;
-  // MSG-1: the page shrinks beside the plots (a recording was made, its tab opened): the stream worked on stays open -
-  // at step 4 when its recording was just made - instead of every stream folded
+  // MSG-1: the page shrinks beside the plots because the stream's own step 4 opened a tab (Make, Plot, Message timing):
+  // the stream stays open, at step 4 - instead of every stream folded
   const worked = useRef<string | null>(null);
-  if (page) worked.current = current?.[0] ?? null;
+  const curKey = current?.[0] ?? null;
+  useEffect(() => { if (page) worked.current = curKey; }, [page, curKey]);
   useEffect(() => {
     const key = worked.current;
-    if (page || !key) return;
+    if (page || !key || !justMade(key)) return;      // only after one of its own step-4 actions opened the tab
     setOpen((o) => (o.includes(key) ? o : [key, ...o]));
     // the steps above fill in a moment later (the stream is read again) and would push step 4 away: followed until
     // they settle, or the user scrolls
@@ -166,7 +167,7 @@ export default function MessagesPanel() {
     const id = window.setTimeout(() => {
       const el = body.current?.querySelector(`[data-key="${CSS.escape(key)}"]`);
       if (!el) return;
-      const go = () => (justMade(key) ? el.querySelector(".msg-step-4") ?? el : el).scrollIntoView({ block: "start" });
+      const go = () => (el.querySelector(".msg-step-4") ?? el).scrollIntoView({ block: "start" });
       go();
       ro = new ResizeObserver(go);
       ro.observe(el);

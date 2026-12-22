@@ -32,7 +32,8 @@ def test_separate_tx_and_rx_become_one_channel_in_one_click(pg):
     offer.locator(".ch-make").click()
     # kept in the session at once (one Undo), TX first; the stream opens as the pair
     pg.wait_for_function("(window.__sv.state().ws.messageStreams || []).some(m => m.carries === 'pair' && m.sources[0].endsWith('/tx_byte') && m.sources[1].endsWith('/rx_byte'))")
-    pg.wait_for_selector(".msgp-current input[value=pair]:checked, .msgp-stream.open input[value=pair]:checked", timeout=30000)
+    # (MSG-1: step 1 is folded to one line when its answer is certain - the choice is there, not in view)
+    pg.wait_for_selector(".msgp-current input[value=pair]:checked, .msgp-stream.open input[value=pair]:checked", timeout=30000, state="attached")
     assert pg.locator(".ch-offer").count() == 0
     pg.keyboard.press("Control+z")
     pg.wait_for_function("!(window.__sv.state().ws.messageStreams || []).length")

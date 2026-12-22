@@ -132,6 +132,7 @@ export function channelSides(def: MessageStream): ChannelSide[] {
 
 /** Keep the definition (one Undo step), make the message signals and plot them in a new tab. */
 export async function decodeAsMessages(def: MessageStream) {
+  acted(def);
   const st = useApp.getState();
   const tr = (k: string, v: Record<string, string | number> = {}) => translate(st.lang, k as never, v);
   const ids = def.sources;
@@ -266,8 +267,10 @@ export async function makeRecording(def: MessageStream, label: string, opts: { p
    structure the app proposes for it. The panel keeps the stream open at step 4 when the page shrinks beside the new
    tab (`justMade`). */
 let lastMade: { key: string; at: number } | null = null;
-/** Was a recording of this stream made a moment ago? (the panel: keep it open at step 4) */
+/** Did one of this stream's step-4 actions (Make, Plot, Message timing) open a tab a moment ago? (the panel: keep the
+ *  stream open at step 4 when the page shrinks beside it) */
 export const justMade = (key: string) => !!lastMade && lastMade.key === key && Date.now() - lastMade.at < 15000;
+const acted = (def: MessageStream) => { lastMade = { key: def.sources.join(","), at: Date.now() }; };
 
 /** The recording of each direction of a definition, one after the other: label -> the recording's id, or null (a
  *  message said why). */
@@ -275,7 +278,7 @@ export async function makeRecordings(def: MessageStream): Promise<Record<string,
   const key = def.sources.join(",");
   const out: Record<string, string | null> = {};
   let cur = def;
-  lastMade = { key, at: Date.now() };
+  acted(def);
   for (const s of streamsOf(def)) {
     if (!cur.structures?.[s.label]) {
       try { cur = { ...cur, structures: { ...(cur.structures ?? {}), [s.label]: (await api.messagesSuggest(s.sources, s.params)).structure } }; }
@@ -290,7 +293,7 @@ export async function makeRecordings(def: MessageStream): Promise<Record<string,
     // the next direction starts from what this one kept (its `made`)
     const kept = (useApp.getState().ws.messageStreams ?? []).find((m) => m.sources.join(",") === key);
     if (out[s.label] && kept) cur = { ...cur, made: kept.made };
-    lastMade = { key, at: Date.now() };
+    acted(def);
   }
   return out;
 }
@@ -298,6 +301,7 @@ export async function makeRecordings(def: MessageStream): Promise<Record<string,
 /** MSG7: one message's values in a tab of their own - a plot per field (the recording made first when it is not yet),
  *  with the lane of every message in order under them. */
 export async function plotMessage(def: MessageStream, label: string, msg: string): Promise<boolean> {
+  acted(def);
   const st = useApp.getState();
   const tr = (k: string, v: Record<string, string | number> = {}) => translate(st.lang, k as never, v);
   const made = def.made?.find((m) => m.label === label);
@@ -324,6 +328,7 @@ const isTiming = (id: string) => /\.timing\.(duration|interval|gap_before|bytes|
  *  interval since the previous one of its type (its rate and jitter); the recording made first when it is not yet.
  *  The silence before each message and its length are in the recording too (Data list), for any other plot. */
 export async function plotTiming(def: MessageStream, label: string, shapes?: Record<string, TimingShape>): Promise<boolean> {
+  acted(def);
   const st = useApp.getState();
   const tr = (k: string, v: Record<string, string | number> = {}) => translate(st.lang, k as never, v);
   const made = def.made?.find((m) => m.label === label);
