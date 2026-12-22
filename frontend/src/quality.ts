@@ -105,14 +105,30 @@ export function causeNames(c: Cause, checked: number, lang: "en" | "he"): string
   return c.names.slice(0, 3).join(", ") + (c.names.length > 3 ? ` +${c.names.length - 3}` : "");
 }
 
-/** US-1: go to where a finding is - every plot of the tab zoomed there and the cursor on it; its signal joins the
- *  active plot when the tab does not show it. Two cursors the user placed stay where they are (the place is only
- *  zoomed to): nobody asked to move them. `a` null: no place is known (missing values) - the signal is shown. */
+/* US-1: two cursors the user placed stay where they are when a finding is gone to (nobody asked to move them); a
+   pair a finding itself put (a gap's two edges) is not the user's - the next finding replaces it. */
+let placed: { t1: number | null; t2: number | null } | null = null;
+/** The user's own pair of cursors, to put back after a finding's zoom - null when there is none. */
+export function userPair() {
+  const c = useApp.getState().cursor;
+  if (!c.on || !c.dual || c.t2 === null) return null;
+  return placed && placed.t1 === c.t1 && placed.t2 === c.t2 ? null : c;
+}
+/** After a finding's zoom: the user's pair back, or the finding's own cursors remembered as such. */
+export function settleCursors(keep: ReturnType<typeof userPair>) {
+  if (keep) { useApp.setState({ cursor: keep }); return; }
+  const c = useApp.getState().cursor;
+  placed = { t1: c.t1, t2: c.t2 };
+}
+
+/** US-1: go to where a finding is - every plot of the tab zoomed there and the cursor on it (a stretch: one on each
+ *  edge); its signal joins the active plot when the tab does not show it. `a` null: no place is known (missing
+ *  values) - the signal is shown. */
 export function goToFinding(a: number | null, b: number | null, sig?: string) {
   const st = useApp.getState();
   if (sig && !activeTab(st.ws).plots.some((p) => p.signals.some((x) => x.sig === sig))) actions.addSignalLinked(sig);
   if (a === null) return;
-  const cursor = useApp.getState().cursor;
+  const keep = userPair();
   actions.showSpan(a, b !== null && b > a ? b : a);
-  if (cursor.on && cursor.dual) useApp.setState({ cursor });
+  settleCursors(keep);
 }

@@ -211,7 +211,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   return (
     <div className="checks" data-checks-ready={ready ? "1" : "0"} data-bad={bad} data-warn={warn} data-flags={nFlags} data-judged={judged ? "1" : "0"} data-flags-last={flagsLast ? "1" : "0"}>
       {ready && <p className={`health-sum ${tone}`} data-testid="checks-verdict" data-tone={tone}
-        title={obsOnly && obs.length ? t("chkVObsOnlyHint") : undefined}>{verdict}</p>}
+        title={obsOnly && nFound ? t("chkVObsOnlyHint") : undefined}>{verdict}</p>}
 
       {/* Phase 3 (a first user looked for where requirements are loaded): with none, one line says where they come from */}
       {cfile?.file && (
@@ -240,6 +240,9 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
           )}
         </section>
       )}
+
+      {/* US-1: with nothing declared, what was found comes first (a first file read "No limits set" before its findings) */}
+      {!judged && foundSec(flagsLast ? "data" : "both")}
 
       <section className="checks-sec" aria-label={t("chkLimits")}>
         <h3 className="eyebrow">{t("chkLimits")}</h3>
@@ -272,7 +275,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
         {ready && !cfile?.file && <p className="hint chk-file-none" title={t("chkFileNoneHow")}>{t("chkFileNone")}</p>}
       </section>
 
-      {foundSec(flagsLast ? "data" : "both")}
+      {judged && foundSec(flagsLast ? "data" : "both")}
 
       {/* CC12: the automatic research by profile - a log's health check, "any data" for every file, the user's own;
           a file where nothing was found says nothing here (calm: no empty section) */}

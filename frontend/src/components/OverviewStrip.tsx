@@ -9,7 +9,7 @@ import { openMenu } from "./Overlays";
 import { intersect, saveCondition, union } from "../conditions";
 import { inkOn, stateColor } from "../values";
 import { glanceLabel } from "../templates";
-import { gapsSaid, qualityCauses } from "../quality";
+import { gapsSaid, qualityCauses, settleCursors, userPair } from "../quality";
 import { packSegs, segIndexAt, type Seg } from "../stripSegs";
 import { useSize } from "./chartUtil";
 import { SIGNAL_MIME } from "./PlotView";
@@ -314,10 +314,11 @@ export default function OverviewStrip() {
   const flagText = (f: RunOverview["flags"][0]) => flagWords(t, lang, f);
   const go = (a: number, b: number, keepPair = false) => {
     const pad = Math.max((b - a) * 0.5, 1);
-    const was = useApp.getState().cursor;
-    actions.showSpan(a - pad, b + pad);
     // US-1: a finding's marker zooms to its place; two cursors the user put (around something else) stay there
-    useApp.setState({ cursor: keepPair && was.on && was.dual ? was : { ...useApp.getState().cursor, on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
+    const keep = keepPair ? userPair() : null;
+    actions.showSpan(a - pad, b + pad);
+    useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
+    if (keepPair) settleCursors(keep);
   };
   cbs.current = {
     pick: (k, label, add) => { const r = rows.find((x) => keyOf(x) === k); if (r) { pick(r, label, add); } },

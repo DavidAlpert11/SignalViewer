@@ -296,12 +296,12 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                                          **({"limits": s["limits"]} if s.get("limits") else {}),
                                          **({"axis": "right"} if s.get("axis") == "right" else {})})
             for m in sorted(tp.get("made") or [], key=lambda x: x.get("at") if isinstance(x.get("at"), int) else 1 << 30):
-                sid = (made or {}).get(m.get("name", ""))
-                if not sid:
+                mid = (made or {}).get(m.get("name", ""))
+                if not mid:
                     continue
                 at = m.get("at") if isinstance(m.get("at"), int) else len(p["signals"])
                 p["signals"].insert(min(max(at, 0), len(p["signals"])), {
-                    "sig": sid, "color": m.get("color"), "width": m.get("width", 1.5), "scale": m.get("scale", 1),
+                    "sig": mid, "color": m.get("color"), "width": m.get("width", 1.5), "scale": m.get("scale", 1),
                     "offset": m.get("offset", 0), "state": m.get("state"), "tOffset": m.get("tOffset"), "label": m.get("label"),
                     **({"limits": m["limits"]} if m.get("limits") else {}),
                     **({"axis": "right"} if m.get("axis") == "right" else {})})
