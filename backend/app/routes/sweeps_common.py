@@ -4,6 +4,7 @@ backend/tests/test_study_contract.py)."""
 import glob
 import json
 import os
+import re
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter
@@ -187,9 +188,22 @@ def study_template_delete(req: StudyTemplateReq):
 COLUMNS_MAX = 2_000_000
 
 
-def _columns_dir() -> str:
+def _user_dir(kind: str) -> str:
+    """The folder of the user's own templates of one kind, in the app's folder (~/.signalviewer/<kind>)."""
     from app import prefs
-    return os.path.join(prefs.APP_DIR, "column_templates")
+    return os.path.join(prefs.APP_DIR, kind)
+
+
+def _user_template(kind: str, ext: str, name: Optional[str]) -> str:
+    """The file of one of the user's templates by its name - the name checked, so it is only ever inside the folder."""
+    name = (name or "").strip()
+    if not name or name in (".", "..") or any(c in name for c in '<>:"/\\|?*') or any(ord(c) < 32 for c in name) or len(name) > 100:
+        fail(400, 'Give the template a name without < > : " / \\ | ? * (at most 100 characters).')
+    return os.path.join(_user_dir(kind), name + ext)
+
+
+def _columns_dir() -> str:
+    return _user_dir("column_templates")
 
 
 @router.get("/api/sweeps/columns/templates")
@@ -209,10 +223,7 @@ class ColumnsFileReq(BaseModel):
 def _columns_path(req: ColumnsFileReq) -> str:
     if req.path:
         return os.path.abspath(req.path)
-    name = (req.name or "").strip()
-    if not name or name in (".", "..") or any(c in name for c in '<>:"/\\|?*') or any(ord(c) < 32 for c in name) or len(name) > 100:
-        fail(400, 'Give the template a name without < > : " / \\ | ? * (at most 100 characters).')
-    return os.path.join(_columns_dir(), name + ".csv")
+    return _user_template("column_templates", ".csv", req.name)
 
 
 @router.post("/api/sweeps/columns/save")
@@ -257,6 +268,109 @@ def columns_delete(req: ColumnsFileReq):
     except OSError as e:
         fail(400, f"The template could not be deleted: {e}")
     return columns_templates()
+
+
+# ------------------------------------------------------------------ SM-E19: a command kept as a template ("My commands")
+
+COMMAND_WAY_KEYS = ("run_as", "submit_returns", "poll", "cancel", "by_number", "pairs_exclude")
+
+
+def _full_path(p: str) -> bool:
+    return bool(re.match(r"^([A-Za-z]:[\\/]|[\\/])", p.strip()))
+
+
+def command_template(launcher: Any) -> Dict[str, Any]:
+    """What a saved command keeps of a launcher block, under the block's own key names (taking it is a merge; frontend
+    sweeps/commandPresets.ts): the command's words with their placeholders, the way of running, by number, what the pairs
+    leave out, the program folder when it was sent, and of the results the folder (never a full path), its files and
+    its path form. Everything else is dropped here whatever was posted - above all `results.clean`: taking a saved
+    command must never switch deleting on - and the workers, limits, retries, the variables' files (`sources`), the
+    per-way memory (`commands`)."""
+    L = launcher if isinstance(launcher, dict) else {}
+    submit = L.get("submit")
+    out: Dict[str, Any] = {"submit": [str(a) for a in submit] if isinstance(submit, list) else [],
+                           "submit_mode": "round" if L.get("submit_mode") == "round" else "run"}
+    for k in COMMAND_WAY_KEYS:
+        if L.get(k) not in (None, "", [], {}):
+            out[k] = L[k]
+    wd = L.get("workdir")
+    if isinstance(wd, dict) and isinstance(wd.get("folder"), str) and wd["folder"].strip():
+        out["workdir"] = {"folder": wd["folder"].strip()}
+    r = L.get("results")
+    if isinstance(r, dict):
+        keep: Dict[str, Any] = {}
+        d = r.get("dir")
+        if isinstance(d, str) and d.strip() and not _full_path(d):
+            keep["dir"] = d.strip()
+        if isinstance(r.get("pattern"), str) and r["pattern"].strip():
+            keep["pattern"] = r["pattern"].strip()
+        if r.get("relative") is True:
+            keep["relative"] = True
+        if keep:
+            out["results"] = keep
+    return out
+
+
+def _command_read(path: str) -> Dict[str, Any]:
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    return command_template(d.get("launcher") if isinstance(d, dict) else None)
+
+
+@router.get("/api/sweeps/commands/templates")
+def command_templates():
+    """The user's saved commands (Run settings > My commands), each with its launcher keys - they are small."""
+    d = _user_dir("command_templates")
+    out = []
+    for f in sorted((x for x in os.listdir(d) if x.lower().endswith(".json")), key=str.lower) if os.path.isdir(d) else []:
+        try:
+            out.append({"name": f[:-5], "path": os.path.join(d, f), "launcher": _command_read(os.path.join(d, f))})
+        except (OSError, ValueError):
+            continue                        # a file that is not a saved command: not listed
+    return {"folder": d, "templates": out}
+
+
+class CommandTemplateReq(BaseModel):
+    name: Optional[str] = None
+    text: Optional[str] = None              # {"version": 1, "launcher": {...}} as JSON
+
+
+@router.post("/api/sweeps/commands/save")
+def command_save(req: CommandTemplateReq):
+    path = _user_template("command_templates", ".json", req.name)
+    try:
+        d = json.loads(req.text or "")
+    except ValueError as e:
+        fail(400, f"The command could not be saved: it is not JSON ({e}).")
+    keep = command_template(d.get("launcher") if isinstance(d, dict) else None)
+    if not keep["submit"]:
+        fail(400, "There is no command to save: write it in Run settings first.")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"version": 1, "launcher": keep}, f, indent=2, ensure_ascii=False)
+    except OSError as e:
+        fail(400, f"The command could not be saved to {path}: {e.strerror or e}.")
+    return {"path": path, **command_templates()}
+
+
+@router.post("/api/sweeps/commands/load")
+def command_load(req: CommandTemplateReq):
+    path = _user_template("command_templates", ".json", req.name)
+    try:
+        return {"name": (req.name or "").strip(), "path": path, "launcher": _command_read(path)}
+    except (OSError, ValueError) as e:
+        fail(400, f"The saved command {path} could not be read: {e}")
+
+
+@router.post("/api/sweeps/commands/delete")
+def command_delete(req: CommandTemplateReq):
+    """One of the user's saved commands removed (by name: only inside their folder)."""
+    try:
+        os.remove(_user_template("command_templates", ".json", req.name))
+    except OSError as e:
+        fail(400, f"The saved command could not be deleted: {e}")
+    return command_templates()
 
 
 @router.post("/api/sweeps/study/open")

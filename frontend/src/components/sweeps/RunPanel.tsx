@@ -7,7 +7,7 @@
    files, run the written files, start over). The demo's controls are here too. A table opened alone gets its study
    file here, with *Run from the app*. */
 import LoopAnswer from "./LoopAnswer";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
@@ -17,16 +17,19 @@ import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { RoundPick } from "../../sweeps/studyTypes";
 import { demoAction, editStudy, isUnsaved, launcherCommand, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
 import { Field } from "./Field";
-import { Fold, toRunSettings } from "./Fold";
+import { Fold } from "./Fold";
+import { toRunSettings } from "../../sweeps/folds";
 import { RunHow } from "./RunSettings";
-import { RunSummary, useRunReady } from "./RunSummary";
+import { RunSummary } from "./RunSummary";
+import { useRunReady } from "../../sweeps/commands";
 import { askClean } from "../../sweeps/askClean";
 import { goFlow } from "../../sweeps/goFlow";
 import { confirmAsk } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
 import { saveStudyDialog } from "./StudyPanel";
 import ConvergenceChart from "./ConvergenceChart";
-import LoopSection, { loopAct } from "./LoopSection";
+import LoopSection from "./LoopSection";
+import { loopAct } from "../../sweeps/loopAct";
 import NextChoice from "./NextChoice";
 import { ProposeSide } from "./NextRunsView";
 import ScenarioChoice from "./ScenarioChoice";
@@ -128,13 +131,18 @@ function RunSettings() {
   const { k, running } = useRound();
   const ready = useRunReady(k);
   const [open, setOpen] = useState(!ready.typed);
-  const touched = useRef(false);
-  // a problem the server found in the command (the program is not there...): shown, unless the user closed the card
-  useEffect(() => { if (ready.problem && !touched.current) setOpen(true); }, [ready.problem]);
-  useEffect(() => { if (running) setOpen(false); }, [running]);
+  const [touched, setTouched] = useState(false);          // the user opened or closed it: the app no longer opens it
+  // what the app saw last: it opens the card when the server finds a problem in the command (the program is not
+  // there...), and closes it when a round starts - on the change only, never while the user is in it
+  const [seen, setSeen] = useState({ problem: false, running });
+  if (seen.problem !== ready.problem || seen.running !== running) {
+    setSeen({ problem: ready.problem, running });
+    if (ready.problem && !seen.problem && !touched) setOpen(true);
+    if (running && !seen.running) setOpen(false);
+  }
   return (
     <details className="card rc-how" open={open} data-ready={ready.ok ? "1" : "0"}
-      onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== open) { touched.current = true; setOpen(o); } }}>
+      onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== open) { setTouched(true); setOpen(o); } }}>
       <summary><span className="card-title">{t("rcRunSettings")}</span><span className="card-meta rc-how-edit">{t(open ? "rsClose" : "rsEdit")}</span>
         <RunSummary k={k} /></summary>
       <RunHow k={k} />

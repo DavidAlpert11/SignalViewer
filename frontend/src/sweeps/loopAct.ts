@@ -1,0 +1,46 @@
+/* SM-E19: the loop's actions as Next runs' buttons start them (the main button, Run until, the stops, Start over), with
+   what each asks first - and the stop rules said in a line. The screen: components/sweeps/LoopSection.tsx. */
+import type { TFn } from "../i18n";
+import { choose } from "../components/Overlays";
+import { saveStudyDialog } from "../components/sweeps/StudyPanel";
+import { askClean } from "./askClean";
+import { notify, notifyError } from "./notify";
+import { isUnsaved, loopAction, startOver, useStudyPanel } from "./studyStore";
+import type { StopRules } from "./studyTypes";
+
+type Act = "next" | "run" | "stop" | "stop_now" | "reset";
+
+/** One of the loop's actions, with what it asks first: a place for the study, what Reset means, emptying the folder. */
+export async function loopAct(t: TFn, a: Act): Promise<void> {
+  const { study, path } = useStudyPanel.getState();
+  if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t))) return; }
+  // the owner (2026-12-14): "to run anew I had to delete the whole folder" - Reset asks: round 1 again (the rounds'
+  // folders moved aside, kept), or only the progress chart forgotten (the rounds stay; the next round goes on)
+  if (a === "reset") {
+    const sent = study?.history?.length ?? 0;
+    const v = sent ? await choose(t("lpResetTitle"), t("lpResetText", { n: sent }),
+      [{ value: "over", label: t("lpStartOver") }, { value: "progress", label: t("lpForgetProgress") }], "over") : "progress";
+    if (v === null) return;
+    if (v === "over") {
+      try { const to = await startOver(); notify(to ? t("lpStartedOverTo", { path: to }) : t("lpStartedOver")); }
+      catch (e) { notifyError(e); }
+      return;
+    }
+  }
+  let clean: boolean | null | undefined;
+  // SX2: a round by hand takes the envelope edited above (next.manual) - the server reads it from the saved study
+  if (a === "next" || a === "run") {
+    try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
+    if (clean === null) return;
+  }
+  try { await loopAction(a, clean ?? undefined); } catch { /* saved first above */ }
+}
+
+/** What the stop rules say, in a few words (the closed line of *Stop when*). */
+export function stopSaid(t: TFn, stop: StopRules | null | undefined): string {
+  const s = stop ?? {};
+  const said = [s.max_rounds != null ? t("lpSaidRounds", { n: s.max_rounds }) : "", s.max_runs != null ? t("lpSaidRuns", { n: s.max_runs }) : "",
+    s.converge_pct != null ? t("lpSaidPct", { p: s.converge_pct, n: s.converge_rounds ?? 2 }) : "", s.target != null ? t("lpSaidTarget", { v: s.target }) : "",
+    s.hours != null ? t("lpSaidHours", { n: s.hours }) : ""].filter(Boolean);
+  return said.length ? said.join(t("lpSaidOr")) : t("lpSaidDefault");
+}

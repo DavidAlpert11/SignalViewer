@@ -5,45 +5,14 @@
    condition* beside it, the stops while it runs, when it stops in one line, and the live strip. What runs (the
    command, the folders) is Run settings' summary above; the convergence chart and the rounds are Next runs' Rounds
    tab (EV0e, RoundsView); the backend runs the loop (svcore/loop.py), this polls it. */
-import { fmtInt, useT, type TFn } from "../../i18n";
+import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
-import { isUnsaved, loopAction, startOver, useStudyPanel } from "../../sweeps/studyStore";
-import { choose } from "../Overlays";
+import { useStudyPanel } from "../../sweeps/studyStore";
 import { hasGoal } from "../../sweeps/setup";
-import { notify, notifyError } from "../../sweeps/notify";
-import { askClean } from "../../sweeps/askClean";
+import { loopAct } from "../../sweeps/loopAct";
 import { StopWhen } from "./NextChoice";
 import LoopAnswer from "./LoopAnswer";
-import { saveStudyDialog } from "./StudyPanel";
-
-type Act = "next" | "run" | "stop" | "stop_now" | "reset";
-
-/** One of the loop's actions, with what it asks first: a place for the study, what Reset means, emptying the folder. */
-export async function loopAct(t: TFn, a: Act): Promise<void> {
-  const { study, path } = useStudyPanel.getState();
-  if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t))) return; }
-  // the owner (2026-12-14): "to run anew I had to delete the whole folder" - Reset asks: round 1 again (the rounds'
-  // folders moved aside, kept), or only the progress chart forgotten (the rounds stay; the next round goes on)
-  if (a === "reset") {
-    const sent = study?.history?.length ?? 0;
-    const v = sent ? await choose(t("lpResetTitle"), t("lpResetText", { n: sent }),
-      [{ value: "over", label: t("lpStartOver") }, { value: "progress", label: t("lpForgetProgress") }], "over") : "progress";
-    if (v === null) return;
-    if (v === "over") {
-      try { const to = await startOver(); notify(to ? t("lpStartedOverTo", { path: to }) : t("lpStartedOver")); }
-      catch (e) { notifyError(e); }
-      return;
-    }
-  }
-  let clean: boolean | null | undefined;
-  // SX2: a round by hand takes the envelope edited above (next.manual) - the server reads it from the saved study
-  if (a === "next" || a === "run") {
-    try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
-    if (clean === null) return;
-  }
-  try { await loopAction(a, clean ?? undefined); } catch { /* saved first above */ }
-}
 
 /** k: the round the main button runs; first: round 1 of a study from nothing (it needs no goal); missing: what the
  *  round still lacks (said above the buttons, each with its link). */

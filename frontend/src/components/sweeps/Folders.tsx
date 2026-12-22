@@ -9,13 +9,12 @@ import { fmtInt, useT } from "../../i18n";
 import { pickPath, useApp } from "../../store";
 import { copyText } from "../../errorReport";
 import { notify } from "../../sweeps/notify";
-import { useCommands } from "../../sweeps/commands";
+import { inFolder, useCommands } from "../../sweeps/commands";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { inProgram, perRound, portableFolder, programSub, resultsChoice, resultsRead, resultsTold, runWhere, setResults, setResultsChoice, setRunOptions,
   type ResultsChoice } from "../../sweeps/setup";
 import { TryIt } from "./CaseChecklist";
 import { Field } from "./Field";
-import { inFolder } from "./RunSummary";
 
 const iso = (s: string): string => `\u2068${s}\u2069`;      // a path inside a sentence: it must not flip the sentence
 

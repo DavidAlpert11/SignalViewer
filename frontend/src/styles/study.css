@@ -393,3 +393,5 @@
 .fo-resolved .fo-arg { display: block; }
 .fo-clean-say { overflow-wrap: anywhere; }
 .fo-resolved > code { display: block; text-align: left; }
+/* SM-E19: the command's helpers - Start from, Insert, My commands - above its field */
+.su-cmd-tools { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }

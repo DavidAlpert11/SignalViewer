@@ -37,7 +37,7 @@ Everything about your launcher is in the study's `launcher` block – there is n
    `reduce` (`{"overshoot": "max(roll)"}`), JSON with `json_keys` (`{"overshoot": "out.os"}`), any file the app
    reads (`loader`), or a `converter` command that prints one CSV row. A result is found by `run_id`, else by the
    run's input values.
-5. **Run a round of 3** (set `next.batch` to 3), *Run them* in the Next runs step, and check that every run turns *done*.
+5. **Run a round of 3** (set `next.batch` to 3), *Other ways to run ▸ Run the written files* in the Next runs step, and check that every run turns *done*.
 
 What comes back is collected into `next/round_<k>/collected_<table>.csv`: add `next/round_*/collected_<table>.csv`
 to each table's paths and every round's results join the ranking.
@@ -221,7 +221,27 @@ take days - so set one longer than a round takes.
 
 ### How each run is started on this PC
 
-In *Next runs ▸ Run settings* (this PC), each a key of the study file:
+**Run settings** is the first card of *Next runs*: it is what really runs. Closed, it says the full command of run 1
+(no `{{...}}` left in it), the folder the run starts in and the folder the next round writes to; *Edit* opens it. It
+opens by itself only while something is missing, and closes when a round starts. Open, it has three blocks: *Where it
+runs* (this PC / a wrapper / a farm), *The command*, and *Folders* (the next section).
+
+Three buttons above the command field save remembering the format:
+
+- **Start from ▾** - a ready command for your program, made from this study's columns: *Names and values after a count*
+  (`Program.exe -o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}`), the same *with a Monte
+  Carlo seed* (a study with Monte Carlo), *One flag per variable* (`--azimuth {{azimuth}} --distance {{distance}} ...`),
+  *A parameters file*, *A Python script*, *Each run by its number*. It replaces the command (Ctrl+Z brings yours back)
+  and keeps your program's name, left selected so that typing replaces it.
+- **Insert ▾** - a placeholder by what it means (*The results folder of this round*, *All the inputs: name value ...*,
+  *The run's number*, *One input ▸ The value of azimuth* ...), put in where the caret is.
+- **My commands ▾** - *Save this command…* keeps the command and how it runs under a name (in
+  `~/.signalviewer/command_templates/<name>.json`): its words with their placeholders, this PC / wrapper / farm, by
+  number, the results folder (when it is not a full path), its files and its path form, and the program folder if you
+  say so. Choosing a saved command takes those into the study (one Undo). It never keeps or changes whether the results
+  folder is emptied, the number of parallel runs, time limits, retries or the files of the variables.
+
+The rest of *Run settings* (this PC), each a key of the study file:
 
 | | in the study file |
 |---|---|
@@ -229,8 +249,8 @@ In *Next runs ▸ Run settings* (this PC), each a key of the study file:
 | *Time limit per run* - a run still going is stopped, counted as failed, and the log says so | `status.run_timeout_s` |
 | *If a run fails: try again N times, then go on / stop the round* | `on_fail: {"retries": 2, "then": "stop"}` |
 | *A work folder per run* (for programs that write beside themselves), kept or deleted after | `workdir: {"per_run": true, "keep": false}` |
-| *Program folder* (e.g. the `bin` folder) - each run starts there, the command may give the program by its file name alone, and relative paths count from there | `workdir: {"folder": "C:/Tools/bin"}` |
-| *Results folder in the command*: full path / relative - how `{{results_dir}}` is written, from the folder the program starts in; the results are in the same place either way (`C:/Tools/bin/stat` as the results folder gives `-o stat/round_1`) | `results.relative: true` |
+| *Program folder* (in *Folders*; typed, or **Browse…** - a folder under the study's is kept as `{{study_dir}}/bin`) - each run starts there, the command may give the program by its file name alone, and relative paths count from there | `workdir: {"folder": "C:/Tools/bin"}` |
+| *Results folder in the command* (under *More: path form, merging*): full path / relative - how `{{results_dir}}` is written, from the folder the program starts in; the results are in the same place either way (`C:/Tools/bin/stat` as the results folder gives `-o stat/round_1`) | `results.relative: true` |
 | *Start in the program's own folder* (a program in a `bin` folder that reads files beside itself) - the command gives its full path; off: the round's folder | `workdir: {"in_program": true}` |
 
 (The parallel runs, time limit, retries, work folder and the run by its number are under *More options*; *Start in the
@@ -256,14 +276,21 @@ pick, runs: [{run_id, run_index, ...values, params_file, results_file}]}` - for 
 
 ### Where the runs write, and which row is which run
 
-In *Run settings ▸ Where the runs write* (a new study: `{{round_dir}}/results`, `*.csv`, asked before emptying):
+In *Run settings ▸ Folders* (a new study: next to the study, `*.csv`, asked before emptying). The block first says
+where the **study file** is (*Copy path*; the rounds' folders are made beside it; *File ▸ Save the study* puts it in another folder - rounds already run stay where they are),
+then the *Program folder*, then:
 
 | | in the study file |
 |---|---|
-| *Folder* - placeholders `{{round_dir}}`, `{{round}}`, `{{table}}`, `{{study_dir}}`, `{{program_dir}}` (the *Program folder*); relative to the study; a plain name typed in the panel gets a sub-folder per round (`stat` → `stat/round_{{round}}`) | `results.dir` (set, it replaces `results.glob`) |
+| *Results go to*: **Next to the study** (each round's own folder) / **In the program folder** (a sub-folder you name, one per round; the command gets it relative, as a program started in its `bin` expects) / **Other…** (a folder typed) | `results.dir`: `{{round_dir}}/results` / `{{program_dir}}/stat/round_{{round}}` with `results.relative: true` / as typed |
+| *Folder* (under *Other…*) - placeholders `{{round_dir}}`, `{{round}}`, `{{table}}`, `{{study_dir}}`, `{{program_dir}}` (the *Program folder*); relative to the study; a plain name typed in the panel gets a sub-folder per round (`stat` → `stat/round_{{round}}`) | `results.dir` (set, it replaces `results.glob`) |
 | *Files* - any names (`statistics_*.csv`), one row or many per file, or one file for the whole round | `results.pattern` (default `*.csv`) |
-| *Empty it before the round*: ask / always / never | `results.clean` (absent: never) |
+| *Empty before a round*: ask / always / never - with a sentence of what exactly would be deleted there now (only the files of the pattern, and how many), or why this folder is never emptied | `results.clean` (absent: never) |
 | how close a row's inputs must be to a run's (relative) | `results.match_tol` (default `1e-6`) |
+
+Under the choice, **Round N writes to** shows the folder as a full path, resolved by the app for the next round before
+anything runs, and how the command gets it when that is relative (`stat/round_3`). Nothing is rewritten when an older
+study opens: a results glob, a plain name or a full path shows as *Other…*.
 
 Each row is given to its run: the file is the run's `{{results_file}}` (the pattern with `*` made the run's id) ->
 the run's id is in the file's name -> a `run_id` column -> its inputs, within `match_tol` (the closest run). A
@@ -280,7 +307,10 @@ full `command`), never read as a result and never emptied; not written where you
 
 ### How the next round is chosen, and when the loop stops
 
-The loop's card in *Next runs*, each a key of the study file's `next` block:
+In *Next runs*, the round's card has one main button, **Run round N**, with *Run until a stop condition* beside it and
+*Stop when* in one line under them (it opens to change it). *Which runs* (folded) holds what round 1 takes from the
+envelope, the scenarios, how the next rounds are chosen and the space; *Other ways to run* holds *Only write the files*,
+*Run the written files* and *Start over…*. Each a key of the study file's `next` block:
 
 | *Chosen by* | in the study file |
 |---|---|
@@ -380,7 +410,7 @@ time limit, no results - with its time and its log; *Re-run failed* sends those 
 *Merge now* (while the round runs, or after *Stop now*) / *Merge again* (once it has ended) - one button - merges the
 results that are there now (your merge program runs too): on a round still running it is a snapshot - the report says
 *partial* and lists the runs without a result (`no_result`), and the round's own merge still runs once when it ends.
-A round ended by *Stop now* is *partial* too while some runs have no result; continuing the loop (*Next round*, `study
+A round ended by *Stop now* is *partial* too while some runs have no result; continuing the loop (*Run round N*, `study
 loop`) first sends those runs again in the same round, then goes on.
 `round_<k>/round_report.json`: sent, back, missing, failed (exit code, time limit), rows of no run, duplicate rows, the
 outputs *Columns and goal* expects that no row has, why the round ended, the runs without a result, and the empty lines or rows of
@@ -476,7 +506,7 @@ first one is kept, as every round's rows are.
 ## In the app and on the command line
 
 Open the study (*Sweeps → File ▾ → Open a saved study*): **Next runs** says what the next round will run (*Run
-settings* beside it say how). **Run them** shows the exact command once per session, runs it, and shows each run under it as
+settings* above it say how). Under *Other ways to run*, **Run the written files** shows the exact command once per session, runs it, and shows each run under it as
 *submitted / done / failed / missing*. *Only write the files* writes the round's parameter files
 (`next/round_<k>/`) and runs nothing - for a launcher you start yourself.
 

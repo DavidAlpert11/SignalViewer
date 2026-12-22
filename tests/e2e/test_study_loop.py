@@ -365,7 +365,7 @@ def test_the_envelope_example_and_its_guide(pg):
     assert os.path.join(".signalviewer", "examples_work", "run_envelope") in path
     nxt = pg.locator(".demo-guide[data-demo='runEnvelope'] .demo-next")
     nxt.wait_for(timeout=30000)
-    assert nxt.inner_text() == "Send round 1"
+    assert nxt.inner_text() == "Run round 1"
     nxt.click()
     pg.wait_for_selector(".demo-guide[data-demo='runEnvelope'][data-step='2'] .demo-next", timeout=180000)
     res = os.path.join(os.path.dirname(path), "next", "round_1", "results")

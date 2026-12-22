@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { studyApi } from "./studyApi";
 import { useStudyPanel } from "./studyStore";
 import type { CommandPreview as Preview, Study } from "./studyTypes";
+import { resultsTold } from "./setup";
 
 /** What changes the commands (the rest of the study does not). */
 const keyOf = (s: Study): string => JSON.stringify([s.launcher, s.shared, s.search, s.monte_carlo, s.start, s.next?.scenarios, s.next?.folder,
@@ -36,4 +37,17 @@ export function useCommands(on = true, round?: number): { key: string; hasCmd: b
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds what the answer depends on
   }, [key, path]);
   return { key, hasCmd, ...out };
+}
+
+/** A file pattern after its folder, with the folder's own separator. */
+export const inFolder = (dir: string, name: string): string => (name ? `${dir.replace(/[\\/]+$/, "")}${dir.includes("\\") ? "\\" : "/"}${name}` : dir);
+
+/** typed: there is a command; ok: nothing is missing for a run (the command, a word that tells the program where to
+ *  write, no problem found by the server); problem: the server found one. */
+export function useRunReady(k: number): { typed: boolean; told: boolean; problem: boolean; ok: boolean } {
+  const study = useStudyPanel((x) => x.study);
+  const { p, error, hasCmd } = useCommands(true, k);
+  const told = !!study && resultsTold(study);
+  const problem = hasCmd && (!!error || !!p?.problems.length);
+  return { typed: hasCmd, told, problem, ok: hasCmd && told && !problem };
 }

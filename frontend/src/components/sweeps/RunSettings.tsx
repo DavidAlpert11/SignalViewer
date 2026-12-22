@@ -6,6 +6,8 @@ import { TryIt } from "./CaseChecklist";
 import { Field } from "./Field";
 import { CommandPreview } from "./CommandPreview";
 import { Folders } from "./Folders";
+import { CommandTools } from "./CommandTools";
+import { useRef } from "react";
 import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
@@ -194,6 +196,7 @@ function MergeHow() {
 export function RunHow({ k }: { k: number }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
+  const caret = useRef<[number, number] | null>(null);
   if (!study) return null;
   const where = runWhere(study);
   const path = useStudyPanel.getState().path;
@@ -217,7 +220,8 @@ export function RunHow({ k }: { k: number }) {
       </section>
       <section className="su-block" aria-label={t("suBlockCommand")}>
         <h4>{t(where === "pc" ? "suCommand" : where === "wrapper" ? "suCommandWrapper" : "suCommandFarm")}</h4>
-        <Field num area value={joinCommand(study.launcher?.submit ?? [])} label={t("suCommand")} className="su-command"
+        <CommandTools caret={() => caret.current} onCaret={(at) => { caret.current = at; }} />
+        <Field num area onCaret={(at) => { caret.current = at; }} value={joinCommand(study.launcher?.submit ?? [])} label={t("suCommand")} className="su-command"
           ph={where === "pc" ? "python sim.py {{params_file}}" : "python sweep_wrapper.py --list {{params_files}}"}
           onDone={(v) => edit((x) => setRun(x, { command: v }))} />
         <CommandPreview k={k} />

@@ -2,22 +2,9 @@
    starts in and the folder the round writes to, as the server would use them. The loop's "Each run / Results read
    from" list was this, further down and with the placeholders left in. */
 import { useT } from "../../i18n";
-import { useCommands } from "../../sweeps/commands";
+import { inFolder, useCommands } from "../../sweeps/commands";
 import { defaultWorkers, joinCommand, resultsRead, resultsTold, runWhere } from "../../sweeps/setup";
 import { useStudyPanel } from "../../sweeps/studyStore";
-
-/** A file pattern after its folder, with the folder's own separator. */
-export const inFolder = (dir: string, name: string): string => (name ? `${dir.replace(/[\\/]+$/, "")}${dir.includes("\\") ? "\\" : "/"}${name}` : dir);
-
-/** typed: there is a command; ok: nothing is missing for a run (the command, a word that tells the program where to
- *  write, no problem found by the server); problem: the server found one. */
-export function useRunReady(k: number): { typed: boolean; told: boolean; problem: boolean; ok: boolean } {
-  const study = useStudyPanel((x) => x.study);
-  const { p, error, hasCmd } = useCommands(true, k);
-  const told = !!study && resultsTold(study);
-  const problem = hasCmd && (!!error || !!p?.problems.length);
-  return { typed: hasCmd, told, problem, ok: hasCmd && told && !problem };
-}
 
 export function RunSummary({ k }: { k: number }) {
   const t = useT();

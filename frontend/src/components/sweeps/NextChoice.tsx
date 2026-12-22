@@ -4,7 +4,7 @@
    kept in the round's record) - and when *Run until a stop condition* stops. Each the study file's own `next` keys,
    edited through editStudy (one Undo). */
 import { TryIt } from "./CaseChecklist";
-import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
+import { fmtInt, useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { branches, pathLabel } from "../../sweeps/options";
@@ -13,6 +13,7 @@ import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { GeneticSettings, RoundPick, StopRules, Strategy } from "../../sweeps/studyTypes";
 import { confirmAsk } from "../Overlays";
 import { Field } from "./Field";
+import { stopSaid } from "../../sweeps/loopAct";
 
 const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
@@ -63,15 +64,6 @@ export default function NextChoice() {
       <Branches />
     </div>
   );
-}
-
-/** What the stop rules say, in a few words (the closed line of *Stop when*). */
-export function stopSaid(t: TFn, stop: StopRules | null | undefined): string {
-  const s = stop ?? {};
-  const said = [s.max_rounds != null ? t("lpSaidRounds", { n: s.max_rounds }) : "", s.max_runs != null ? t("lpSaidRuns", { n: s.max_runs }) : "",
-    s.converge_pct != null ? t("lpSaidPct", { p: s.converge_pct, n: s.converge_rounds ?? 2 }) : "", s.target != null ? t("lpSaidTarget", { v: s.target }) : "",
-    s.hours != null ? t("lpSaidHours", { n: s.hours }) : ""].filter(Boolean);
-  return said.length ? said.join(t("lpSaidOr")) : t("lpSaidDefault");
 }
 
 /** EV5: when *Run until a stop condition* stops - one line that says it, opened to change it (SM-E19: it was six
