@@ -562,13 +562,13 @@ function ResultsCenter({ study }: { study: Study }) {
       {v.center === "lines" && !(v.mode === "runs" && study.answer && !study.answer.runs) && (study.answer ? (
         <>
           <PlotToolbar study={study} shown={exact ? shown : null} total={total}
+            what={v.mode === "sets" ? t("swPerSetHint") : t("swPerRunHint")}
+            tools={<ZoomButtons zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)} />}
             onKeep={() => void narrow("keep")}
             onExclude={() => void narrow("exclude")}
             onExport={exportShown}
             onExportPlot={() => say(exportPlot(t, study, lang))} />
           <AcrossChip study={study} shown={exact ? shown : null} />
-          <p className="hint sw-what-line">{v.mode === "sets" ? t("swPerSetHint") : t("swPerRunHint")}
-            <ZoomButtons zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)} /></p>
           {v.mode === "runs" && study.answer.counts.rows === study.answer.counts.sets && <p className="hint">{t("swRunsSameAsSets")}</p>}
           {runs?.sampled && exact && (runs.kept === undefined || runs.kept > drawnKept) && <p className="hint sw-sampled">{t("swSampled", { n: runs.n.toLocaleString(), of: runs.total.toLocaleString() })}</p>}
           {runs?.density && <p className="hint sw-density">{t("swDensityHint", { of: runs.total.toLocaleString(), n: runs.density.sparse.toLocaleString() })}</p>}

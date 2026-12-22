@@ -91,7 +91,7 @@ def test_condition_cards_runs_and_range(pg):
     runs = pg.locator(".sw-shape-bar .sw-stat").first.locator(".sw-stat-value").inner_text()
     assert runs.endswith(f"of {total}")
     assert " of " in card.locator("summary").inner_text()
-    pg.locator(".sw-toolrow .btn", has_text="Undo").click()
+    pg.locator(".topbar button[aria-label='Undo']").click()
     pg.wait_for_function("!document.querySelector('.sw-shape-bar .sw-stat').innerText.includes(' of ')")
 
 
@@ -151,7 +151,7 @@ def test_a_text_column_is_a_scenario(pg):
     pg.wait_for_selector(".sw-formula-ok:has-text('a text column')")
     assert ed.locator("[role=radiogroup][aria-label='Use as']").count() == 0      # text: a scenario by itself
     ed.locator(".btn", has_text="Add the column").click()
-    card = pg.locator(".sw-cond-card", has_text="gust")
+    card = pg.locator(".sw-cond-card", has=pg.locator("summary [title='gust']"))    # not the example's own scenario_gusts
     card.wait_for()
     card.locator("summary").click()
     card.locator(".sw-pill", has_text="mild").wait_for()
@@ -171,7 +171,7 @@ def test_table_tools_keep_runs_name_unit_drop_unused_and_undo(pg):
     f.fill("scenario_wind_mps > 0"); f.press("Enter")
     pg.wait_for_function("document.querySelector('.sw-shape-bar .sw-stat').innerText.includes(' of ')")
     assert lead.inner_text().endswith(f"of {total}")
-    pg.locator(".sw-toolrow .btn", has_text="Undo").click()
+    pg.locator(".topbar button[aria-label='Undo']").click()
     pg.wait_for_function("!document.querySelector('.sw-shape-bar .sw-stat').innerText.includes(' of ')")
     # a shown name and unit
     tools.locator("select[aria-label='Column']").first.select_option("energy_wh")
@@ -184,7 +184,7 @@ def test_table_tools_keep_runs_name_unit_drop_unused_and_undo(pg):
     if drop.is_enabled():
         drop.click()
         tools.locator(".btn", has_text="Bring back the dropped").wait_for()
-        pg.locator(".sw-toolrow .btn", has_text="Undo").click()
+        pg.locator(".topbar button[aria-label='Undo']").click()
         tools.locator(".btn", has_text="Bring back the dropped").wait_for(state="detached")
 
 

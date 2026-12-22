@@ -58,7 +58,7 @@ def test_all_runs_keep_group_and_export_are_of_the_whole_table(pg, tmp_path):
     _step(pg, "results")
     pg.locator(".sw-show select").select_option("all")
     _tab(pg, "runs")
-    pg.wait_for_selector(".sw-what-line:has-text('A line per run')")
+    pg.wait_for_selector(".sw-what-line[data-mode=runs][title^='A line per run']")
     _idle(pg)
     pg.wait_for_selector(".sw-sampled:has-text('Drawing 50,000 of 200,000 runs')")       # the cap: a sample drawn
     pg.evaluate("window.__svSweeps.filter('error', {kind: 'ranges', ranges: [[9.0, 9.5]]})")
@@ -68,7 +68,8 @@ def test_all_runs_keep_group_and_export_are_of_the_whole_table(pg, tmp_path):
     pg.wait_for_selector(f".sw-plotbar .sw-count:has-text('{want_runs:,} of 200,000')")
     pg.wait_for_selector(".sw-sampled", state="detached")
     # Export shown: every matching run of the table, not of the runs drawn
-    pg.locator(".sw-plotbar .btn", has_text="Export shown").click()
+    pg.locator(".sw-plotbar .sw-export-menu").click()
+    pg.locator(".menu.ctx button", has_text="Export shown").click()
     save_as(pg, "shown_big.csv")
     pg.wait_for_selector(".toast:has-text('runs written')")
     rows = list(csv.DictReader(open(os.path.join(pg.env["out"], "shown_big.csv"))))
@@ -179,7 +180,7 @@ def test_a_filter_remembers_its_tab(pg, tmp_path):
     pg.wait_for_selector(f".sw-plotbar .sw-count:has-text('{k_sets} of {n_sets} lines')")
     assert pg.locator(".sw-across").count() == 0                          # made here: no chip
     _tab(pg, "runs")
-    pg.wait_for_selector(".sw-what-line:has-text('A line per run')")
+    pg.wait_for_selector(".sw-what-line[data-mode=runs][title^='A line per run']")
     _idle(pg)
     pg.wait_for_selector(f".sw-plotbar .sw-count[data-exact='1']:has-text('{k_sets * n_sc:,} of {total:,} lines')")
     chip = pg.locator(".sw-across")
