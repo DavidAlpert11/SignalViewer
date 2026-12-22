@@ -2,15 +2,12 @@ import { useEffect, useState } from "react";
 import { tabHasContent, useApp, fileLabel } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
-import { openSuggested } from "../smartStart";
 import { judgeAgainst } from "../judge";
-import { openTemplates } from "../templateMenu";
-import { tx } from "../templates";
 import HealthRow from "./HealthRow";
 import { looksLikeRuns } from "../recGroups";
 
-/** T29: suggestions after the first file opens - the template that fits it best and, for a flight
- *  log, the findings of its health check most worth a look. Floats over the plot area (it does not
+/** T29: after the first file opens - the next step for it and, for a flight log, the findings of its health
+ *  check most worth a look (the views that fit are offered by the empty plot, RW-1.3). Floats over the plot area (it does not
  *  take room from the plots) until closed or used. U2: once there is no template left to offer (the
  *  view is open), the findings are docked beside the timeline as "N findings" (FindingsDock) - they
  *  no longer cover the plots' data - and open over the plots only when asked. */
@@ -28,8 +25,12 @@ export default function StartCard() {
   }, [card, underWay]);
   if (!card || !runs.some((r) => r.id === card.runId)) return null;
   if (!card.template && !card.golden && !open) return null;   // docked: FindingsDock
-  // findings only: X folds them back into the dock; with a suggestion it closes the card, as before
-  const close = () => useApp.setState(card.template || card.golden ? { startCard: null } : { findingsOpen: false });
+  // RW-1.3: the card no longer offers a view - the empty plot beside it does (its chips, All templates…); two blocks
+  // offered the same template. A card with nothing of its own to say (no next step, no findings, no golden run) is not drawn.
+  if (!card.golden && !card.health && !hasNext(card)) return null;
+  // X folds the findings back into the dock (beside the timeline); a card without findings just closes
+  const close = () => useApp.setState(card.golden || !card.health?.length ? { startCard: null }
+    : { startCard: { ...card, template: null }, findingsOpen: false });
   const judge = async () => {
     const g = card.golden!;
     useApp.setState({ startCard: { ...card, golden: null }, findingsOpen: false });
@@ -47,16 +48,6 @@ export default function StartCard() {
           <p>★ <b>{t("startJudge", { name: card.golden.name })}</b>
             <span className="muted"> · {t("startJudgeWhy", { p: fmtNum(Math.round(card.golden.share * 100), lang) })}</span></p>
           <div className="arow"><button className="btn primary" onClick={judge}>{t("startJudgeBtn")}</button></div>
-        </div>
-      )}
-      {card.template && (
-        <div className="start-tpl">
-          <p>{t("startSuggest")} <b>{tx(card.template.name, lang)}</b>
-            <span className="muted"> · {card.files ? t("startCompare") : t("startFits", { p: fmtNum(Math.round(card.template.fit * 100), lang) })}</span></p>
-          <div className="arow">
-            <button className={`btn ${card.golden ? "outline" : "primary"}`} onClick={() => openSuggested(card)}>{t("startOpen")}</button>
-            <button className="btn outline" onClick={() => { openTemplates(card.template!.id); close(); }}>{t("startOther")}</button>
-          </div>
         </div>
       )}
       {card.health && (
@@ -107,7 +98,8 @@ function twoRuns(): boolean {
   return files.length === 2 && !files.some((f) => joined.includes(f.id)) && looksLikeRuns(runs, files.map((f) => f.id));
 }
 type Next = { reason: string; text: string; link: string; go: () => void; link2?: string; go2?: () => void };
-function nextStepOf(t: ReturnType<typeof useT>, card: NonNullable<ReturnType<typeof useApp.getState>["startCard"]>): Next | null {
+type Card = NonNullable<ReturnType<typeof useApp.getState>["startCard"]>;
+function nextStepOf(t: ReturnType<typeof useT>, card: Card): Next | null {
   // IV (the sceptical pass): two runs of one system get no Join question - nothing else told a first-time user that
   // the app can say where they parted; two files: that question beside Compare
   if (card.files && card.files >= 2) return { reason: "compare", text: t("nextCompare", { n: card.files }), link: t("nextCompareLink"), go: () => useApp.setState({ panel: "compare" }),
@@ -118,11 +110,19 @@ function nextStepOf(t: ReturnType<typeof useT>, card: NonNullable<ReturnType<typ
   return null;
 }
 
-function NextStep({ card }: { card: NonNullable<ReturnType<typeof useApp.getState>["startCard"]> }) {
+/** Whether the card has a next step to name (not yet said in this session, or said by this very card). */
+const saidBy = new Map<string, string>();           // reason -> the recording whose card said it
+function hasNext(card: Card): boolean {
+  const next = nextStepOf((k) => k, card);
+  return !!next && (!said.has(next.reason) || saidBy.get(next.reason) === card.runId);
+}
+
+function NextStep({ card }: { card: Card }) {
   const t = useT();
   const next = nextStepOf(t, card);
   // once per session per reason: the first card that has it keeps it while it is open
-  const [mine] = useState(() => (next && !said.has(next.reason) ? (said.add(next.reason), next.reason) : null));
+  const [mine] = useState(() => (next && (!said.has(next.reason) || saidBy.get(next.reason) === card.runId)
+    ? (said.add(next.reason), saidBy.set(next.reason, card.runId), next.reason) : null));
   if (!next || next.reason !== mine) return null;
   return <p className="start-next" data-reason={next.reason}>{next.text} · <button className="linklike" onClick={next.go}>{next.link}</button>
     {next.link2 && next.go2 && <> · <button className="linklike start-next2" onClick={next.go2}>{next.link2}</button></>}</p>;

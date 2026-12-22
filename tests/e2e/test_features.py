@@ -1360,13 +1360,16 @@ def test_smart_start_card(pg):
     open_files(pg, "start.bin")
     card = pg.locator(".start-card")
     card.wait_for(timeout=20000)
-    assert "ArduPilot" in card.locator(".start-tpl b").inner_text()
+    assert card.locator(".start-tpl").count() == 0                      # RW-1.3: the view is the empty plot's chip, once
+    chip = pg.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="ArduPilot").first
+    chip.wait_for()
     rows = card.locator(".hrow")
     assert 1 <= rows.count() <= 3 and "error" in rows.first.get_attribute("class")      # the worst first
     assert S(pg, "s.ws.tabs.every(t => t.plots.every(p => !p.signals.length))")         # nothing applied by itself
     rows.first.locator(".pchange.span").first.click()                                  # jump to the finding
     pg.wait_for_function("window.__sv.state().cursor.dual")
-    card.get_by_role("button", name="Open it").click()
+    pg.evaluate("window.__sv.setState({ tplTabChoice: 'defaults' })")
+    chip.click()
     # U2: the view is open - the findings fold into "N findings" beside the timeline (off the plots)
     pg.wait_for_selector(".findings-dock")
     pg.wait_for_function("!document.querySelector('.start-card')")

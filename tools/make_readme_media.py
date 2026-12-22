@@ -864,7 +864,7 @@ def img_32_replay(b, app):
     with Δ in every chip, the plots' window on the timeline (RE1: then the report screen's HTML makes the page)."""
     ctx, pg = page(b, app)
     open_dialog(pg, app, "run_012.csv", "run_013.csv", "run_014.csv")   # EX: the three car runs are files, not an example
-    pg.locator(".start-card .start-tpl .btn.primary").click(timeout=30000)          # the start card's offer: Compare open files
+    pg.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="Compare open files").click(timeout=30000)   # the empty plot's offer
     pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length === 3))", timeout=30000)
     pg.wait_for_selector(".grid canvas"); pg.wait_for_timeout(1500); no_toasts(pg)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 18, t2: 31, active: 2 } })")

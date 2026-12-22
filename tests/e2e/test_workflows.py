@@ -248,7 +248,11 @@ def test_open_an_ardupilot_log(page, server):
     view is open the card keeps only the findings. (EX: the welcome card *a flight log* opens the same log on its own
     layout with a guide line - test_welcome_cards.py; here the log is opened as a file.)"""
     _open(page, os.path.join(ROOT, "examples"), ["copter_flight.bin"])
-    page.locator(".start-card .start-tpl .btn.primary").click(timeout=30000)
+    # RW-1.3: the view is offered in ONE place - the empty plot's chips (the card keeps the findings and the next step)
+    page.locator(".start-card .hrow").first.wait_for(timeout=30000)
+    assert page.locator(".start-card .start-tpl").count() == 0
+    page.evaluate("window.__sv.setState({ tplTabChoice: 'defaults' })")
+    page.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="ArduPilot · Full review").click(timeout=30000)
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))", timeout=20000)
     # U2: the findings do not cover the plots - docked beside the timeline, marks on it
     dock = page.locator(".findings-dock")
@@ -370,8 +374,9 @@ def test_several_files_at_once_suggest_compare(page, server):
     card = page.locator(".start-card")
     card.wait_for(timeout=15000)
     assert "3 files" in card.locator("h3").inner_text()
-    assert "Compare open files" in card.locator(".start-tpl b").inner_text()
-    card.get_by_role("button", name="Open it").click()
+    # RW-1.3: the card names the next step only; the view itself is the empty plot's chip (one place)
+    assert "compare the 3 files" in card.locator(".start-next").inner_text() and card.locator(".start-tpl").count() == 0
+    page.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="Compare open files").click()
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length === 3))")
 
 
