@@ -23,7 +23,7 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     no_written_report(pg)
     chip = pg.locator(".found-chip.found-gnc")
     chip.wait_for(timeout=30000)
-    assert "7 stages of the chain" in chip.inner_text()
+    assert "7 stages" in chip.inner_text()
     chip.click()
     # a tab per stage, named with its status mark; the model's data has no time plot (it is in the report)
     pg.wait_for_function("['✖ 6-DOF on its own', '✖ Sensors', '✖ Guidance', '✖ Control', '◐ Actuators (servos)', '◐ Mixer']"

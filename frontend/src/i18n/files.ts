@@ -442,6 +442,7 @@ export const en = {
   fndNames: "Which names does the app recognise?",
   fndHide: "Hide for this file (remembered)",
   fndMenu: "Found in this file", fndNone: "Nothing found by its names",
+  fndFoldShow: "Show the {n} things found", fndFoldHide: "Fold to one line",
   fndStatesTab: "Modes", fndCopiesTab: "Copies",
   fndPalette: "Found",
   // AU4: Help -> Name your signals
@@ -564,8 +565,8 @@ export const en = {
   navTitle_gyroatt: "Attitude against the gyros (deg/s off)",
   nmName_imu: "Is the navigation right? (IMU)",
   nmImuRule: "A navigation solution with lat / lon / alt, vel.n / vel.e / vel.d and its attitude, and an IMU in the body: accelerometers (acc_x / AccX / xacc / ax, m/s² or [g]) and gyros (gyro_x / GyrX / xgyro / gx, rad/s or [deg/s]) - the position is checked against the velocity, the velocity against the accelerometers, the attitude against the gyros",
-  fndGnc: "End to end: {n} stages of the chain, each checked (6-DOF → sensors → navigation → guidance → control → actuators → mixer)",
-  fndGncHint: "Each stage checked on its own and a tab per stage - each element titled with its status (✔ sound, ◐ limitation, ? doubtful, ✖ error), the command dashed under its response, the modes over it; the objects on a map, the navigation's checks, the events; the report with the final table",
+  fndGnc: "End to end ({n} stages)",
+  fndGncHint: "The chain 6-DOF → sensors → navigation → guidance → control → actuators → mixer. Each stage checked on its own and a tab per stage - each element titled with its status (✔ sound, ◐ limitation, ? doubtful, ✖ error), the command dashed under its response, the modes over it; the objects on a map, the navigation's checks, the events; the report with the final table",
   gncStage_sixdof: "6-DOF on its own", gncStage_model: "Model data", gncStage_sensors: "Sensors", gncStage_navigation: "Navigation",
   gncStage_guidance: "Guidance", gncStage_control: "Control", gncStage_actuators: "Actuators (servos)", gncStage_mixer: "Mixer", gncStage_mission: "Mission",
   gncSiteError: "The site file could not be read - {e}. The mission is not judged; fix the file and run End to end again",
