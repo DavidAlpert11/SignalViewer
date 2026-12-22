@@ -468,9 +468,9 @@ export default function WhatChanged() {
               return (
               <li key={k} className={`wc-cluster${open ? " open" : ""}${k === "skipped" ? " skipped" : ""}`} data-n={xs.length} data-first={k}>
                 <div className="wc-ghead">
-                  <button className="linklike wc-chead" aria-expanded={open} onClick={() => toggleC(k)}
+                  <button className="linklike wc-chead fold" aria-expanded={open} onClick={() => toggleC(k)}
                     title={c.t1 > c.t0 ? t("wcClusterSpan", { a: rel(c.t0), b: rel(c.t1) }) : undefined}>
-                    {open ? "▾" : "▸"} <bdi dir="ltr">{rel(c.t0)}</bdi> {t("seconds")} · {k === "skipped" ? t("wcLeftOutGroup", { n: xs.length }) : t(xs.length === 1 ? "wcClusterOne" : "wcClusterN", { n: xs.length })}
+                    <bdi dir="ltr">{rel(c.t0)}</bdi> {t("seconds")} · {k === "skipped" ? t("wcLeftOutGroup", { n: xs.length }) : t(xs.length === 1 ? "wcClusterOne" : "wcClusterN", { n: xs.length })}
                     {k !== "skipped" && <span className="wc-ctop" dir="ltr"> {top.join(", ")}{xs.length > top.length ? " …" : ""}</span>}
                   </button>
                   {k !== "skipped" && <span className="wc-score" title={t("wcScoreHint")}>{Math.round(c.best * 100)}</span>}
@@ -484,8 +484,8 @@ export default function WhatChanged() {
                   </div>
                   {rows.map((part) => "prefix" in part ? (
                     <div key={part.prefix} className="wc-prefix">
-                      <button className="linklike wc-ptoggle" aria-expanded={openP.includes(`${k}|${part.prefix}`)} onClick={() => toggleP(`${k}|${part.prefix}`)}>
-                        {openP.includes(`${k}|${part.prefix}`) ? "▾" : "▸"} <bdi dir="ltr">{part.prefix}.*</bdi> · {t(part.members.length === 1 ? "wcClusterOne" : "wcClusterN", { n: part.members.length })}
+                      <button className="linklike wc-ptoggle fold" aria-expanded={openP.includes(`${k}|${part.prefix}`)} onClick={() => toggleP(`${k}|${part.prefix}`)}>
+                        <bdi dir="ltr">{part.prefix}.*</bdi> · {t(part.members.length === 1 ? "wcClusterOne" : "wcClusterN", { n: part.members.length })}
                         <span className="wc-score">{Math.round(Math.max(...part.members.map((m) => m.score ?? 0)) * 100)}</span>
                       </button>
                       {openP.includes(`${k}|${part.prefix}`) && part.members.map(ROW)}
@@ -509,7 +509,7 @@ export default function WhatChanged() {
               <span className="muted"> · {t(`wcSkip_${x.skip}` as "wcSkip_constant")}</span></li>))}</ul>}
           {changed.length > 0 && !shown.length && <p className="hint">{t("wcNoMatch")}</p>}
           {same.length > 0 && (
-            <button className="linklike wc-same" onClick={() => setShowSame(!showSame)}>{showSame ? "▾" : "▸"} {t("wcSame", { n: same.length })}</button>
+            <button className="linklike wc-same fold" aria-expanded={showSame} onClick={() => setShowSame(!showSame)}>{t("wcSame", { n: same.length })}</button>
           )}
           {showSame && <p className="hint">{same.map((x) => signalName(runs, x.id)).join(", ")}</p>}
           {nodata.length > 0 && !noRoom && <p className="hint">{t("wcNoData", { names: nodata.map((x) => signalName(runs, x.id)).join(", ") })}</p>}
@@ -518,7 +518,7 @@ export default function WhatChanged() {
               {picked.length ? t("wcStackPicked", { n: picked.length }) : t("wcStackTop")}</button>
             <button className="btn outline sm wc-lag" disabled={picked.length !== 2} onClick={runLag}>{t("wcLag")}</button>
             {/* IV7b: the answer is a case - into the report as it is now, or computed again each time (cases.ts) */}
-            <button className="btn outline sm wc-report" disabled={!caseOpen} onClick={(e) => { if (caseOpen) openMenu(e, reportItems(caseOpen)); }}>{t("rdAddResult")} ▾</button>
+            <button className="btn outline sm wc-report caret" disabled={!caseOpen} onClick={(e) => { if (caseOpen) openMenu(e, reportItems(caseOpen)); }}>{t("rdAddResult")}</button>
           </div>
           {lag && <LagBox r={lag} names={[signalName(runs, lag.a), signalName(runs, lag.b)]} onAlign={showAligned} />}
         </>

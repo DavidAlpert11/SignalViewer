@@ -554,7 +554,7 @@ export default function ReportScreen() {
                 (a table, math, a LaTeX block, a callout, a page break, a picture, a comment) in one Insert ▾ menu, in
                 words - the glyphs (! ↧ </> ∑ TeX) had to be guessed from their tooltips */}
             <ToolRow label={t("rdLibrary")} more={t("rdMoreTools")} main={[
-              T(`${t("rdInsert")} ▾`, t("rdInsert"), (e) => { if (e) openMenu(e, (latex ? [
+              T(t("rdInsert"), t("rdInsert"), (e) => { if (e) openMenu(e, (latex ? [
                 [t("rdTable"), () => block("\\begin{tabular}{ll}\n\\toprule\n a & b \\\\\n\\midrule\n 1 & 2 \\\\\n\\bottomrule\n\\end{tabular}")],
                 [t("rdMath"), () => put("x", ["$", "$"])],
                 [t("rdEquation"), () => block("\\begin{align}\n  y &= x\n\\end{align}")],
@@ -569,7 +569,7 @@ export default function ReportScreen() {
               ] as [string, () => void][]).concat([
                 [t("rpPicture"), () => pictureInput.current?.click()],
                 [t("rdComment"), () => { const el = ed.current; if (el) show(toggleComment(el.value, el.selectionStart ?? 0, el.selectionEnd ?? 0, latex)); }],
-              ]).map(([label, run]) => ({ label, run }))); }, "rd-insert"),
+              ]).map(([label, run]) => ({ label, run }))); }, "rd-insert caret"),
               ...(latex ? [
                 T("H", t("rdHeading"), () => put(t("rdHeading"), ["\\section{", "}"])),
                 T("B", t("rdBold"), () => put("", ["\\textbf{", "}"]), "rd-b"),

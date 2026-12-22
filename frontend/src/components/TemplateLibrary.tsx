@@ -463,8 +463,8 @@ function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, fits, hasDa
             <div className="tpl-edit-tab">
               <input value={tab.name} onChange={(e) => setTab(i, { ...tab, name: e.target.value })} aria-label={t("tplTabName")} />
               <button className="linkbtn" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{(tab.plots.length === 1 ? t("tplPlotsOne") : t("tplPlotsN", { n: tab.plots.length }))}</button>
-              <button className="iconbtn sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("moveUp")}>▲</button>
-              <button className="iconbtn sm" disabled={i === d.tabs.length - 1} onClick={() => move(i, 1)} aria-label={t("moveDown")}>▼</button>
+              <button className="iconbtn sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("moveUp")}><span className="caret-mark up" aria-hidden="true" /></button>
+              <button className="iconbtn sm" disabled={i === d.tabs.length - 1} onClick={() => move(i, 1)} aria-label={t("moveDown")}><span className="caret-mark" aria-hidden="true" /></button>
               <button className="iconbtn sm" onClick={() => removeTab(i)} aria-label={t("remove")}><Icon.Trash /></button>
             </div>
             {open === i && (

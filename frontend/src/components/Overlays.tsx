@@ -170,7 +170,7 @@ export function ContextMenu() {
       <button role="menuitem" aria-haspopup="menu" aria-expanded={sub === i} disabled={it.disabled}
         className={sub === i ? "open" : ""} onClick={() => setSub(i)} title={it.title ?? it.why} data-cmd={it.cmd}
         onKeyDown={(e) => { if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) { e.preventDefault(); setSub(i); } }}>
-        {body(it)}<span className="menu-more" aria-hidden="true">›</span>
+        {body(it)}<span className="menu-more caret-mark side" aria-hidden="true" />
       </button>
       {sub === i && it.items && (
         <div ref={subRef} role="menu" className={"menu ctx sub" + (subFlip.side ? " flip" : "")}

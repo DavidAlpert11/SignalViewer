@@ -106,8 +106,8 @@ export default function TemplateStrip() {
     <div className="tpl-strip" role="group" aria-label={t("tplStripTitle")}>
       <div className="tpl-strip-head">
         <Icon.Layout />
-        <h3><button className="linklike tpl-strip-fold" aria-expanded={unfold} title={t("tplStripHint")}
-          onClick={() => setUnfold(!unfold)}>{unfold ? "▾" : lang === "he" ? "◂" : "▸"} {t("tplStripTitle")} <span className="muted">({picks.length})</span></button></h3>
+        <h3><button className="linklike tpl-strip-fold fold" aria-expanded={unfold} title={t("tplStripHint")}
+          onClick={() => setUnfold(!unfold)}>{t("tplStripTitle")} <span className="muted">({picks.length})</span></button></h3>
         {/* 26.U3: folded, the strip is one line - the library is in the views menu (+ ▾), "save" in a tab's
             right-click, and both here again when unfolded */}
         {unfold && <button className="linkbtn" onClick={() => openTemplates()}>{t("tplAll")}</button>}

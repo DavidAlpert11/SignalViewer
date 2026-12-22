@@ -24,8 +24,8 @@ export default function FxSection() {
           {g.kind === "made" && g.ids.length === 1 && gridNote(g.ids[0], runs, lang) && <p className="hint">{gridNote(g.ids[0], runs, lang)}</p>}
           <div className="arow wrap">
             {g.actions.map((a) => (
-              <button key={a.id} className={`btn outline fx-act-${a.id}${a.danger ? " danger" : ""}`} disabled={a.disabled}
-                onClick={a.items ? (e) => openMenu(e, a.items!) : a.run}>{a.label}{a.items ? " ▸" : ""}</button>
+              <button key={a.id} className={`btn outline fx-act-${a.id}${a.danger ? " danger" : ""}${a.items ? " caret" : ""}`} disabled={a.disabled}
+                onClick={a.items ? (e) => openMenu(e, a.items!) : a.run}>{a.label}</button>
             ))}
           </div>
         </div>

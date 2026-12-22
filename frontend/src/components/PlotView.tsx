@@ -631,7 +631,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                     e.preventDefault(); e.stopPropagation();
                     const r = e.currentTarget.getBoundingClientRect();
                     useApp.setState({ menu: { x: r.left, y: r.bottom + 2, items: lineMenuItems(plot.id, s.sig) } });
-                  }}>▾</span>
+                  }}><span className="caret-mark" aria-hidden="true" /></span>
                 <span className="rm" role="button" aria-label={t("removeSigNamed", { name: shownName })} title={t("removeSigNamed", { name: shownName })}
                   onClick={(e) => { e.stopPropagation(); actions.removeSignal(plot.id, s.sig); }}><Icon.X width={11} height={11} /></span>
               </span>

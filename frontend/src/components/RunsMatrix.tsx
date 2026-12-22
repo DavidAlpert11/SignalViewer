@@ -118,7 +118,7 @@ export default function RunsMatrix() {
   });
   const head = (key: string, text: string, color?: string) => (
     <th key={key}><button className="linklike" onClick={() => setSort({ col: key, up: sort?.col === key ? !sort.up : true })}>
-      {color && <span className="cond-swatch" style={{ background: color }} />} {text}{sort?.col === key ? (sort.up ? " ▴" : " ▾") : ""}</button></th>
+      {color && <span className="cond-swatch" style={{ background: color }} />} {text}{sort?.col === key && <span className={`caret-mark${sort.up ? " up" : ""}`} aria-hidden="true" />}</button></th>
   );
   const goTo = (rid: string, c: Condition) => {
     const iv = results[c.id]?.[rid]?.intervals?.[0];

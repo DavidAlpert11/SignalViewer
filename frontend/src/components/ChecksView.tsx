@@ -346,8 +346,8 @@ export function FileView({ runId, runKey }: { runId: string; runKey: string }) {
             const isOpen = open === g.name || !!q;
             return [
               <tr key={`g:${g.name}`} className={`fv-group${isOpen ? " sel" : ""}`} data-group={g.name}>
-                <td><button className="linklike" aria-expanded={isOpen} onClick={() => setOpen(open === g.name ? null : g.name)}>
-                  {isOpen ? "▾" : lang === "he" ? "◂" : "▸"} <b>{g.name || t("fsOther")}</b></button>
+                <td><button className="linklike fold" aria-expanded={isOpen} onClick={() => setOpen(open === g.name ? null : g.name)}>
+                  <b>{g.name || t("fsOther")}</b></button>
                   {g.name && <span className="muted"> {t(`fsKind_${g.kind}` as "fsKind_message")}</span>}</td>
                 <td className="num">{g.columns.length}</td>
                 <td className="num">{rate(g.rate)}</td>

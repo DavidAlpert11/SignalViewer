@@ -98,9 +98,9 @@ export default function FoundBar() {
         )}
         {offerNode}
         {(chips.length > FOLD_OVER || (unfold !== null && chips.length > 0)) && (
-          <button className="linklike found-fold" aria-expanded={open} title={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })}
+          <button className="linklike found-fold caret" aria-expanded={open} title={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })}
             aria-label={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })} onClick={() => setUnfold(!open)}>
-            <span className="found-count">{chips.length}</span> {open ? "▾" : lang === "he" ? "◂" : "▸"}</button>
+            <span className="found-count">{chips.length}</span></button>
         )}
         {open && chips.map((f) => (
           <button key={f.id} className={`chipbtn found-chip found-${f.id}`} onClick={() => go(f)} title={`${t(`${FIND_LABEL[f.id]}Hint` as Parameters<typeof t>[0])}\n${f.why.slice(0, 6).join("\n")}`}>
