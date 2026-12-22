@@ -62,9 +62,12 @@ def test_decode_as_messages_both_ways_with_a_direction_column(pg):
     # a direction column is there: "both" is guessed, with dir and TX
     assert pg.locator(".msgp-stream.open input[value=both]").is_checked()
     assert pg.locator(".msgp-stream.open .msg-dir").input_value().endswith("/dir")
-    assert pg.locator(".msgp-stream.open .msg-txv option:checked").inner_text().startswith("TX")
+    # (MSG-1: the guess is certain, so step 1 is one line - the choices are there, folded)
+    pg.wait_for_selector(".msgp-stream.open .msg-txv option:checked", state="attached", timeout=15000)
+    assert pg.locator(".msgp-stream.open .msg-txv option:checked").text_content().strip().startswith("TX")
+    assert "RX = RX (1)" in pg.locator(".msgp-stream.open .msg-step1-line").inner_text()      # RX by its real value
     # REV B1: how long a request waits for its reply - the stream's own (kept with it)
-    pg.locator(".msgp-stream.open .msg-framing summary").click()
+    pg.wait_for_selector(".msgp-stream.open .ch-fold[open] .msg-reply", timeout=30000)   # the channel's own (MSG-1), open once step 2 found the messages
     pg.locator(".msgp-stream.open .msg-reply").fill("0.8")
     pg.locator(".msgp-stream.open .msg-go").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.startsWith('Messages: byte'))", timeout=30000)
@@ -398,7 +401,7 @@ def test_messages_in_order_counted_picked_and_one_plotted(pg):
     pg.locator(".menu.ctx button", has_text="Decode as messages").click()
     ed = pg.locator(".msgp-stream.open")
     ed.locator(".msg-list-row").first.wait_for(timeout=30000)
-    rows = ed.locator(".msg-list-row th").all_inner_texts()
+    rows = ed.locator(".msg-list-row th bdi").all_inner_texts()               # (the timing words are a line under the name)
     assert rows[0] == "MSG_A0" and len(rows) == 5, rows                   # the most first
     assert "%" in ed.locator(".msg-list-row .msg-list-n").first.inner_text()
     # MSG_81 left out of the recording
@@ -835,3 +838,74 @@ def test_a_template_beside_the_file_and_a_layout_template_carry_the_decoding(pg)
     day2 = S(pg, "s.runs.find(r => r.name === 'link_tx_rx_day2.csv').id")
     pg.wait_for_function(f"(window.__sv.state().ws.messageStreams || []).some(d => d.sources[0] === '{day2}/tx_byte' && (d.made || []).length === 2)",
                          timeout=60000)
+
+
+def test_the_frame_is_set_in_step_2_one_count_and_an_error_that_says_what_to_do(pg):
+    """MSG-1 (the review's items 1, 3, 9): the frame - header, length, type, checksum - is set in step 2 and nowhere
+    else (its second set of fields there changed nothing); the line, the count and the list follow a change; the
+    list's row and step 2 give the same count; a frame that finds nothing says what to do and Make waits."""
+    shutil.copy(os.path.join(DEMO, "link_tx_rx.csv"), os.path.join(pg.env["data"], "link_tx_rx.csv"))
+    open_files(pg, "link_tx_rx.csv")
+    sig(pg, "tx_byte").click(button="right")
+    pg.locator(".menu.ctx button", has_text="Decode as messages").click()
+    ed = pg.locator(".msgp-stream.open")
+    ed.locator(".msg-step-2 .msg-frame .msg-hdr").wait_for(timeout=30000)
+    assert ed.locator(".msg-step-2 .msg-hdr").input_value() == "AA55" and ed.locator(".msg-step-2 .msg-cs2").input_value() == "sum8"
+    assert ed.locator(".msg-step-3 .msg-hdr, .msg-step-3 .msg-cs2, details.msg-framing, .msg-header").count() == 0
+    one = "1,830 found: 1,827 good, 2 bad checksum, 1 broken"
+    pg.wait_for_function("(w) => document.querySelector('.msgp-stream.open .msg-summary')?.innerText.includes(w)", arg=one, timeout=30000)
+    assert one in pg.locator(".msgp-stream[data-key$='/tx_byte'] .msgp-dir .msgp-count").first.inner_text()    # the list's row: the same count, the same words
+    assert "(1,827)" in ed.locator(".msg-list > .hint").first.inner_text()
+    shot(pg, "msg1_step2_frame.png")
+    # a checksum that fits nothing: the line follows, the step says what happened, Make waits
+    ed.locator(".msg-step-2 .msg-cs2").select_option("crc16ccitt")
+    pg.wait_for_function("document.querySelector('.msgp-stream.open .msg-framing-line').innerText.includes('checksum crc16ccitt')", timeout=15000)
+    pg.wait_for_function("document.querySelector('.msgp-stream.open .msg-inspect-err')?.innerText.includes('every one has a bad checksum (crc16ccitt): set the checksum in step 2')", timeout=15000)
+    assert ed.locator(".msg-make").is_disabled()
+    ed.locator(".msg-step-2 .msg-cs2").select_option("sum8")
+    pg.wait_for_function("(w) => document.querySelector('.msgp-stream.open .msg-summary')?.innerText.includes(w)", arg=one, timeout=15000)
+    assert ed.locator(".msg-make").is_enabled()
+    # a header that is not hex is marked and said; one that starts no message says the next step
+    ed.locator(".msg-step-2 .msg-hdr").fill("zz")
+    pg.wait_for_function("document.querySelector('.msgp-stream.open .msg-inspect-err')?.innerText.includes('not hex')", timeout=15000)
+    assert ed.locator(".msg-step-2 .msg-hdr").get_attribute("aria-invalid") == "true"
+    ed.locator(".msg-step-2 .msg-hdr").fill("1234")
+    pg.wait_for_function("document.querySelector('.msgp-stream.open .msg-inspect-err')?.innerText.includes('No message starts with 12 34: set the header in step 2')", timeout=15000)
+
+
+def test_make_the_recording_makes_both_directions_and_keeps_the_stream_open(pg):
+    """MSG-1 (the review's items 2, 4): on the page, *Make the recordings* makes TX and RX in one click (it made the
+    direction of the TX | RX switch only); the page shrinks beside the new tab with the stream still open at step 4,
+    each direction said; beside the plots step 4's list keeps its Plot buttons in view, the timing under the name."""
+    shutil.copy(os.path.join(DEMO, "link_mixed.csv"), os.path.join(pg.env["data"], "link_mixed.csv"))
+    open_files(pg, "link_mixed.csv")
+    pg.locator(".rail button[aria-label=Messages]").click()
+    pg.wait_for_selector(".page.messages .msgp-current .msgp-edit .bv-frame", timeout=30000)
+    # step 1 is certain (a column that says TX / RX): one line, the real values, the choices a click away
+    line = pg.locator(".msgp-current .msg-step1-line").inner_text()
+    assert "Both ways" in line and "TX = TX (0)" in line and "RX = RX (1)" in line
+    assert not pg.locator(".msgp-current .msg-carries").is_visible()
+    make = pg.locator(".msgp-current .msg-make")
+    assert "TX + RX" in make.inner_text()
+    pg.wait_for_function("!document.querySelector('.msgp-current .msg-make').disabled", timeout=30000)
+    make.click()
+    pg.wait_for_function("['byte TX - messages', 'byte RX - messages'].every(n => window.__sv.state().runs.some(r => r.name === n))", timeout=60000)
+    assert sorted(m["label"] for m in S(pg, "s.ws.messageStreams[0].made")) == ["RX", "TX"]
+    # beside the plots now: the stream open, both directions said, step 4 in view
+    ed = pg.locator(".side.messages .msgp-stream.open, .messages .msgp-stream.open").first
+    ed.locator(".msg-made-dir.ok").nth(1).wait_for(timeout=30000)
+    assert [x.get_attribute("data-dir") for x in ed.locator(".msg-made-dir.ok").all()] == ["TX", "RX"]
+    ed.locator(".msg-list-plot").first.wait_for(timeout=30000)
+    pg.wait_for_timeout(1500)                                              # the scroll follows the steps filling in
+    shot(pg, "msg1_side_step4.png")
+    box = lambda loc: loc.bounding_box()
+    body = box(pg.locator(".msgp-side"))
+    step = box(ed.locator(".msg-step-4"))
+    assert 0 <= step["y"] <= pg.viewport_size["height"] * 0.5, step          # step 4 at the top of what is seen
+    # the list fits the panel: every Plot button inside it, the timing words on a line under the name
+    right = body["x"] + body["width"]
+    for b in ed.locator(".msg-list-plot").all():
+        bb = box(b)
+        assert bb["x"] >= body["x"] and bb["x"] + bb["width"] <= right + 1, (bb, body)
+    row = ed.locator(".msg-list-row", has=pg.locator(".msg-list-timing")).first
+    assert box(row.locator(".msg-list-timing"))["y"] > box(row.locator("th bdi"))["y"] + 5

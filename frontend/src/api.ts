@@ -57,6 +57,8 @@ export interface LibraryItem { key: string; name: string; kind?: "binary" | "tex
   path?: string; file?: string; messages?: number; error?: string }
 /** MSG3: a byte stream of an open file (one direction), its messages at a glance. `key`: its definition's sources. */
 export interface StreamRow { key: string; name: string; rid: string; file: string; ids: string[]; params: Record<string, unknown>;
+  /** MSG-1: the one count (by the stream's structure once it has one): found = good + bad (checksum) + broken */
+  found?: number; good?: number; bad?: number; broken?: number;
   error?: string; count?: number; bytes?: number; header?: string; framing?: string; checksum?: string | null; errors?: number;
   duration?: number; typed?: boolean; text?: boolean; names?: Record<number, string>; types?: { type: number; count: number; rate: number | null }[];
   /** CH7: this direction's anomalies (svcore/channel.py; a definition's two directions read together) */
@@ -113,6 +115,8 @@ export interface MessagesInspect { bytes: number; head: number[]; text: boolean;
   pauses?: boolean;
   structure?: Structure; suggested?: boolean; error?: string;
   summary: { messages: number; bad: number; outside: number; unknown: Record<string, number>; byMessage: Record<string, number>; bytes: number;
+    /** MSG-1: the one count shown everywhere - found = good + bad (a bad checksum only) + broken (good holds the unknown types) */
+    found?: number; good?: number; broken?: number;
     /** MS-T: per message, what the time between its messages shows */ timing?: Record<string, TimingShape>;
     /** MS6: per message, its marked counter's and clock's numbers */ counters?: Record<string, CounterInfo>; clocks?: Record<string, ClockInfo> } | null }
 /** RE3: the LaTeX on this computer (svcore/latex.py) - nothing is fetched */

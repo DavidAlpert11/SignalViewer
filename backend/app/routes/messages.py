@@ -563,6 +563,9 @@ def _streams(defs: List[dict], only: Optional[List[str]] = None) -> Dict[str, An
             owner[str(s)] = ",".join(str(x) for x in d.get("sources") or [])
     out = []
     found = find_streams(store, rids, defs)
+    # MSG-1: a defined stream's structures, by its sources and the direction (the row's name ends with it)
+    structs = {",".join(str(x) for x in d.get("sources") or []): d.get("structures") or {} for d in defs}
+    from svcore import msginspect, protocol
     for s in found:
         ids = s["ids"]
         # the key a definition of these bytes has: its sources (a direction column is not one of them)
@@ -573,6 +576,11 @@ def _streams(defs: List[dict], only: Optional[List[str]] = None) -> Dict[str, An
             row["error"] = s["error"]
         else:
             r = s["r"]
+            # one count for one stream (protocol.counts): by its structure once it has one - what step 2 says - else by
+            # the framing found by itself
+            st = structs.get(key, {}).get(s["name"].rsplit(" ", 1)[-1]) if key in structs else None
+            c = (msginspect.count([store.signal(x) for x in ids], s["params"], st) if st else None) or protocol.counts(r)
+            row.update(found=c["found"], good=c["good"], bad=c["bad"], broken=c["broken"])
             row.update(count=r["count"], bytes=r["bytes"], header=r["header"] or (r.get("stuffing") or "").upper(), framing=r["framing"],
                        checksum=(r["checksum"] or {}).get("scheme"), errors=r["errors"], duration=r["duration"],
                        types=[{"type": x["type"], "count": x["count"], "rate": x["rate"]} for x in r["types"][:12]],

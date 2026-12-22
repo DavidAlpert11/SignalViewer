@@ -128,6 +128,11 @@ export function useT(): TFn {
   return useCallback((key: TKey, vars?: Record<string, string | number>) => translate(lang, words?.[key] ?? key, vars), [lang, words, he]);
 }
 
+/** MSG-1: hex, a signal's or a recording's name, a number with its unit inside Hebrew text where a `<bdi dir="ltr">`
+ *  cannot go (a menu's label, a notice, a part of a translated sentence): held left-to-right by the Unicode isolates
+ *  (U+2066 … U+2069) - "00 04" was shown as "04 00". English text is left exactly as it is. */
+export const ltr = (s: string | number, lang: Lang) => (lang === "he" ? `\u2066${s}\u2069` : String(s));
+
 export function fmtNum(v: number | null | undefined, lang: Lang, digits = 5): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
   const a = Math.abs(v);

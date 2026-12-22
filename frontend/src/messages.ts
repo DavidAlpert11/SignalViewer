@@ -1,6 +1,6 @@
 import { api, type DecodingMatch, type DecodingTemplate, type ChannelSide, type InspectFrame, type MessagesInspect, type SignalInfo } from "./api";
 import { findDerived } from "./peers";
-import { translate } from "./i18n";
+import { ltr, translate } from "./i18n";
 import { actions, useApp } from "./store";
 import type { MessageStream, StructMessage, Structure } from "./store/model";
 import type { ByteRole } from "./components/ByteView";
@@ -51,12 +51,29 @@ export function streamFor(ids: string[]): MessageStream {
   if (kept) return kept;
   const dir = ids.length === 1 ? directionCandidates(ids[0]).find((s) => DIR_NAME.test(s.name) && !!s.labels && Object.keys(s.labels).length >= 2 && Object.keys(s.labels).length <= 4) : undefined;
   const tx = dir?.labels ? Object.entries(dir.labels).find(([, v]) => /tx|out|send|up/i.test(v))?.[0] ?? Object.keys(dir.labels)[0] : null;
+  // MSG-1: a column of two values - the other one is RX, said as it is ("RX (1)"), not as "Every other value" (that
+  // wording stays for a column of 3-4 values, and for sessions saved that way)
+  const others = dir?.labels ? Object.keys(dir.labels).filter((k) => k !== tx) : [];
+  const rx = others.length === 1 ? Number(others[0]) : undefined;
   const rxName = (id: string) => /(^|[^a-z])rx|recv|receive|down/i.test(bare(id));
   // two signals, one named like TX and one like RX: the two directions of one link (TX first)
   if (ids.length === 2 && rxName(ids[0]) !== rxName(ids[1]))
     return { id: uid(), sources: rxName(ids[0]) ? [ids[1], ids[0]] : ids, carries: "pair" };
   return { id: uid(), sources: ids, carries: dir ? "both" : rxName(ids[0]) ? "rx" : "tx",
-    dir: dir?.id ?? null, txValue: tx === null ? null : Number(tx) };
+    dir: dir?.id ?? null, txValue: tx === null ? null : Number(tx), ...(rx !== undefined ? { rxValue: rx } : {}) };
+}
+
+/** MSG-1: is step 1's answer certain - so the step folds to one line and step 2 starts at the top? A definition kept
+ *  in the session (the user confirmed it); two signals as TX and RX; a direction column whose two texts say TX and
+ *  RX; one signal whose name says its direction. Else (a plain "byte" guessed as TX) the step stays open. */
+export function stepOneCertain(def: MessageStream, kept: boolean): boolean {
+  if (kept || def.carries === "pair") return true;
+  if (def.carries === "both") {
+    const labels = useApp.getState().runs.flatMap((r) => r.signals).find((s) => s.id === def.dir)?.labels ?? {};
+    return def.txValue != null && def.rxValue != null && /tx|out|send|up/i.test(labels[String(def.txValue)] ?? "")
+      && /rx|in|recv|receive|down/i.test(labels[String(def.rxValue)] ?? "");
+  }
+  return def.sources.length === 1 && /(^|[^a-z])(tx|rx)([^a-z]|$)|send|recv|receive|uplink|downlink/i.test(bare(def.sources[0]).replace(/_/g, " "));
 }
 
 /* CH1 (owner, 2026-11-26: "separate TX and RX - an option to define that they are one general channel of request and
@@ -115,6 +132,7 @@ export function channelSides(def: MessageStream): ChannelSide[] {
 
 /** Keep the definition (one Undo step), make the message signals and plot them in a new tab. */
 export async function decodeAsMessages(def: MessageStream) {
+  acted(def);
   const st = useApp.getState();
   const tr = (k: string, v: Record<string, string | number> = {}) => translate(st.lang, k as never, v);
   const ids = def.sources;
@@ -142,7 +160,7 @@ export async function decodeAsMessages(def: MessageStream) {
   } catch (e) {
     for (const id of made) await api.deleteDerived(id.slice("derived/".length)).catch(() => {});
     if (made.length) useApp.setState({ runs: await api.listRuns() });
-    st.toast({ kind: "error", text: tr("msgNone", { name, msg: String((e as Error).message) }) });
+    st.toast({ kind: "error", text: tr("msgNone", { name: ltr(name, st.lang), msg: String((e as Error).message) }) });
     return false;
   }
   // both directions: each answered request's reply latency over time (svcore exchange) - if anything answers
@@ -212,7 +230,7 @@ export async function makeRecording(def: MessageStream, label: string, opts: { p
     const skip = def.skip?.[label]?.filter((n) => structure.messages.some((m) => m.name === n));
     r = await api.messagesParse(s.sources, skip?.length ? { ...s.params, skip } : s.params, structure, name, opts.id);
   } catch (e) {
-    st.toast({ kind: "error", text: tr("msgNone", { name, msg: String((e as Error).message) }) });
+    st.toast({ kind: "error", text: tr("msgNone", { name: ltr(name, st.lang), msg: String((e as Error).message) }) });
     return null;
   }
   useApp.setState({ runs: r.runs, dataVersion: useApp.getState().dataVersion + 1 });
@@ -225,7 +243,7 @@ export async function makeRecording(def: MessageStream, label: string, opts: { p
   });
   const rep = r.report as { bad?: number; unknown?: Record<string, number>; messages?: Record<string, number> };
   const n = Object.values(rep.messages ?? {}).reduce((a, b) => a + b, 0);
-  useApp.getState().toast({ kind: "info", text: tr("msgMade", { name, n, k: r.signals.length, bad: rep.bad ?? 0,
+  useApp.getState().toast({ kind: "info", text: tr("msgMade", { name: ltr(name, st.lang), n, k: r.signals.length, bad: rep.bad ?? 0,
     unknown: Object.values(rep.unknown ?? {}).reduce((a, b) => a + b, 0) }) });
   if (opts.plot !== false) {
     // a plot per message (its first fields), so the decoded values are seen at once
@@ -244,9 +262,46 @@ export async function makeRecording(def: MessageStream, label: string, opts: { p
   return r.run;
 }
 
+/* MSG-1 (owner's review, 2026-12-22): *Make the recording* makes every direction of the stream in one click (it made
+   only the one the TX | RX switch showed, with no word about the other) - a direction not looked at yet gets the
+   structure the app proposes for it. The panel keeps the stream open at step 4 when the page shrinks beside the new
+   tab (`justMade`). */
+let lastMade: { key: string; at: number } | null = null;
+/** Did one of this stream's step-4 actions (Make, Plot, Message timing) open a tab a moment ago? (the panel: keep the
+ *  stream open at step 4 when the page shrinks beside it) */
+export const justMade = (key: string) => !!lastMade && lastMade.key === key && Date.now() - lastMade.at < 15000;
+const acted = (def: MessageStream) => { lastMade = { key: def.sources.join(","), at: Date.now() }; };
+
+/** The recording of each direction of a definition, one after the other: label -> the recording's id, or null (a
+ *  message said why). */
+export async function makeRecordings(def: MessageStream): Promise<Record<string, string | null>> {
+  const key = def.sources.join(",");
+  const out: Record<string, string | null> = {};
+  let cur = def;
+  acted(def);
+  for (const s of streamsOf(def)) {
+    if (!cur.structures?.[s.label]) {
+      try { cur = { ...cur, structures: { ...(cur.structures ?? {}), [s.label]: (await api.messagesSuggest(s.sources, s.params)).structure } }; }
+      catch (e) {
+        const st = useApp.getState();
+        st.toast({ kind: "error", text: translate(st.lang, "msgNone", { name: recordingName(def, s.label), msg: String((e as Error).message) }) });
+        out[s.label] = null;
+        continue;
+      }
+    }
+    out[s.label] = await makeRecording(cur, s.label);
+    // the next direction starts from what this one kept (its `made`)
+    const kept = (useApp.getState().ws.messageStreams ?? []).find((m) => m.sources.join(",") === key);
+    if (out[s.label] && kept) cur = { ...cur, made: kept.made };
+    acted(def);
+  }
+  return out;
+}
+
 /** MSG7: one message's values in a tab of their own - a plot per field (the recording made first when it is not yet),
  *  with the lane of every message in order under them. */
 export async function plotMessage(def: MessageStream, label: string, msg: string): Promise<boolean> {
+  acted(def);
   const st = useApp.getState();
   const tr = (k: string, v: Record<string, string | number> = {}) => translate(st.lang, k as never, v);
   const made = def.made?.find((m) => m.label === label);
@@ -273,6 +328,7 @@ const isTiming = (id: string) => /\.timing\.(duration|interval|gap_before|bytes|
  *  interval since the previous one of its type (its rate and jitter); the recording made first when it is not yet.
  *  The silence before each message and its length are in the recording too (Data list), for any other plot. */
 export async function plotTiming(def: MessageStream, label: string, shapes?: Record<string, TimingShape>): Promise<boolean> {
+  acted(def);
   const st = useApp.getState();
   const tr = (k: string, v: Record<string, string | number> = {}) => translate(st.lang, k as never, v);
   const made = def.made?.find((m) => m.label === label);
@@ -360,6 +416,17 @@ const LOG_FORMATS = new Set(["tlog", "bin", "ulg", "mcap"]);
 export function isMessageLog(r: { format?: string; path?: string; importSettings?: Record<string, unknown> }) {
   return LOG_FORMATS.has(r.format ?? "") || r.importSettings?.format === "svraw" || (r.path ?? "").startsWith("python:messages/");
 }
+
+const BYTEISH = /(^|[._ ])(byte|bytes|raw|rx|tx|data|uart|serial|b)([._ \d[\]]|$)/i;
+/** *Add a stream*: every signal that can carry bytes (not a state with labels), byte-like names first. MSG-1: never a
+ *  field of a recording made from messages or of a decoded log - "MSG_01.b4" of "byte TX - messages" was offered as
+ *  the signal that carries the bytes (a link's raw recording, .svraw, does carry them). */
+export function streamCandidates(files: { name: string; format?: string; path?: string; importSettings?: Record<string, unknown>; signals: SignalInfo[] }[]) {
+  return files.filter((r) => !isMessageLog(r) || r.importSettings?.format === "svraw")
+    .flatMap((r) => r.signals.filter((x) => !x.labels && !x.discrete).map((x) => ({ id: x.id, label: x.name, group: r.name, byte: BYTEISH.test(x.name) })))
+    .sort((a, b) => Number(b.byte) - Number(a.byte));
+}
+
 export function messageTypes(signals: SignalInfo[]): { type: string; ids: string[]; count: number; rate: number | null }[] {
   const by = new Map<string, { type: string; ids: string[]; count: number; rate: number | null }>();
   for (const s of signals) {
@@ -534,16 +601,22 @@ export async function applyDecoding(m: DecodingMatch): Promise<string[]> {
   return made;
 }
 
+/** The key of a decoding template's offer shown as a notice (the Messages panel takes them down when it opens: its
+ *  list shows the same offers). */
+export const DT_OFFER = "dt-offer:";
+
 /** After files open: a file a decoding template fits is said once, with Decode in the toast. */
 export async function offerDecodings(runIds: string[]) {
   if (!runIds.length) return;
   let ms: DecodingMatch[] = [];
   try { ms = (await api.decodingMatch(runIds)).matches; } catch { return; }
   const st = useApp.getState();
+  // MSG-1: the Messages panel shows the same offer as a card in its list - no notice on top of the bytes as well
+  if (st.panel === "messages") return;
   const defined = new Set((st.ws.messageStreams ?? []).map((x) => x.sources.join(",")));
   for (const m of ms.filter((x) => !defined.has(x.sources.join(","))).slice(0, 3)) {
     const file = st.runs.find((r) => r.id === m.run)?.name ?? "";
-    st.toast({ kind: "info", ms: 20000, text: translate(st.lang, "dtOffer" as never, { file, name: m.name }),
+    st.toast({ kind: "info", ms: 20000, key: `${DT_OFFER}${m.key}|${m.run}`, text: translate(st.lang, "dtOffer" as never, { file: ltr(file, st.lang), name: ltr(m.name, st.lang) }),
       action: { label: translate(st.lang, "dtDecode" as never), run: () => { void applyDecoding(m); } } });
   }
 }

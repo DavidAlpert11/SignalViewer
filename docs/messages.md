@@ -15,10 +15,11 @@ and the report.
 **Messages** on the left (beside *Investigate* and *Report*; Ctrl+K → *Messages*) holds everything about messages:
 
 - **Byte streams** - the bytes in the open files, found by themselves (a signal of bytes, byte columns, a link
-  recording) or as you defined them, each with its messages at a glance: how many, the header, the checksum and its
-  errors, each message type and its rate. Click one to open it: what it carries, its structure and the actions -
-  **Plot the messages**, **Make the recording**, **Add to the report** (`[[messages <its name>]]` at the end of the
-  report, the definition kept).
+  recording) or as you defined them, each with its messages at a glance: its count in one wording used everywhere (*1,830
+  found: 1,827 good, 2 bad checksum, 1 broken* - by the stream's structure once it has one), the header, the
+  checksum, each message type and its rate. Click one to open it: what it carries, its structure and the actions -
+  **Plot the messages**, **Make the recording**, **Add to the report** (`[[messages <its name>]]` in the report - above its
+  closing *Summary* / *Conclusions* when it ends with one, else at the end; the definition kept).
 - **Logs with messages** - every message type of the open logs and recordings - MAVLink `.tlog`, ArduPilot `.bin`,
   PX4 `.ulg`, a link's recording, a recording made from messages - with its fields, how many and how often. A click
   plots that message's fields in a new tab.
@@ -35,7 +36,7 @@ Right-click a byte signal in the list (or select the byte columns) → **Decode 
 **Add a stream** at the top of *Byte streams* does the same for any signal of the open files - another TX, another
 link - with the signals named like bytes (`byte`, `rx`, `tx`, `raw`…) first.
 
-Each stream's **⋯**: *Fold*, *Start over* (what was defined forgotten, the editor back to what the app finds),
+Each stream's **⋯**: *Fold*, *Save as a decoding template…* (below), *Start over* (what was defined forgotten, the editor back to what the app finds),
 *Forget the definition* (a stream the app found by itself stays listed) or *Remove from the list* (a stream added by
 hand). They ask first and are one *Undo*. A recording already made from the stream stays open, but it is not made
 again when the session opens.
@@ -54,7 +55,10 @@ numbered steps; each says what to do, and steps 2 and 3 follow every change at o
 | Both - a column says the direction of each byte | one signal with both ways, and **any column beside it with 2 to 32 values** (`dir` = TX / RX, a node address 5 / 9 / 12, a port...); choose it, then which of its values is TX and which is RX (each value shown with how many samples have it). Bytes with the column's other values are in neither direction - the panel says how many | `byte` + `dir` in `link_mixed.csv` |
 | TX and RX - one signal each | two signals selected | `tx_byte` and `rx_byte` in `link_tx_rx.csv` |
 
-With two directions, steps 2-4 are done for each (the TX / RX switch at the top of step 2).
+With two directions, steps 2-3 are looked at for each (the TX / RX switch at the top of step 2); step 4 makes both.
+When the answer is certain - a definition kept in the session, two signals as TX and RX, a direction column whose
+texts say TX and RX, a signal named `tx…` / `rx…` - the step is one line (*Both ways - dir: TX = TX (0), RX = RX
+(1)* · **change**), so step 2 starts at the top.
 
 ### Step 2 - find the messages in the bytes
 
@@ -71,6 +75,12 @@ The app looks for **byte patterns that repeat** and proposes the message's templ
   time)*. A stream sent back to back with no pauses: the time says nothing, and nothing is read from it.
 - **The template in one line** - `Each message: header EB90 · length byte at 3 (message = it + 6) · type byte at 2 ·
   checksum crc16ccitt · footer -`.
+- **The frame, under that line** - the one place where it is set by hand: *Kind* (binary / text sentences), *Header
+  (hex)*, **Length** (at byte, message = it + …, its size in bytes; or *always N bytes*), **Type** (at byte, its
+  size), **Checksum** (the scheme, from byte, to byte), *Footer (hex)*, *Stuffing*. The line, the coloured bytes and
+  the counts follow every change; a header that is not hex is marked and the step says so. When the stream itself is
+  read with a forced header (*A message starts here*, an older session, a decoding template) a line says it, with
+  **find it by itself again**.
 - **The first messages byte by byte**, each byte coloured by what it is: header, length, type, a value (field),
   checksum, footer - grey: not described yet. **Click a byte to say what it is**: *The header is these bytes*, *The
   length byte*, *The type byte*, *The footer: from here to the end*, *A value starts here* (8 / 16 / 32-bit, signed or
@@ -82,8 +92,10 @@ The app looks for **byte patterns that repeat** and proposes the message's templ
   double, text - before anything is defined. A text stream (`$GPGGA,…`) shows each sentence's parts
   between the commas; click a part to make it a field (number, text, latitude, longitude, time of day).
 - When no message is found yet, the stream's first bytes are shown: click the byte where a message starts.
-- Below: **the whole stream by this template** - how many messages, how many with a bad checksum, of types not
-  described, broken frames (every message counts). **Save the messages as a table…** writes every message as a CSV
+- Below: **the whole stream by this template** - *1,830 found: 1,827 good, 2 bad checksum, 1 broken*, and how many
+  are of types not described (every message counts; the list on the left and the report say the same). A template
+  that finds nothing says what happened and what to do - *No message starts with 12 34: set the header in step 2
+  (click the byte where a message starts), or use Propose again*. **Save the messages as a table…** writes every message as a CSV
   row: its time, message, id, length, status (ok / bad / unknown) and its bytes in hex (as sent) - the bad ones too.
 - **Find bytes**: a byte pattern in hex, `??` for any byte (`EB 90 A0 ??`), looked for in the whole stream - how many
   places, how regularly they come (the usual interval and the share at it), the message each one is in (or a bad
@@ -94,7 +106,8 @@ The app looks for **byte patterns that repeat** and proposes the message's templ
 ### Step 3 - the variables in each message
 
 Each message's values in the first messages, read with the template - a wrong byte order, offset or scale shows at
-once - and the template itself as a **form** or as its **JSON**: name the values, fix a type, the byte order
+once - and the messages' fields as a **form** (the frame itself is set in step 2) or the whole template as its
+**JSON**: name the values, fix a type, the byte order
 (LSB / MSB first), a scale, an add, a **formula** on the raw value `x` (`x*0.01 - 40`), a unit. A value of several
 bytes is one field: 2 bytes LSB or MSB first (`u16` / `i16`), 3, 4, or 8 for a double (`f64`); text is `ascii` with
 its length in bytes. The proposal guesses each value from how it moves from one message to the
@@ -124,7 +137,11 @@ whole message goes only from its own 🗑, after a question that says how many f
   a flight mode). Its tab shows it as a lane under every plot - the messages in order; zoom in to read each name. Like
   any signal it can be plotted, compared, exported or used in a condition (`message == "MSG_A0"`).
 - **Make the recording** - the values become a recording of their own (*rx_byte - messages*), plotted one plot per
-  message, in the file list like any opened file: plots, Compare, the map, the report. The definition is kept in the
+  message, in the file list like any opened file: plots, Compare, the map, the report. With two directions one click
+  makes both (a direction not looked at yet is made with the template the app proposes) and the line under the
+  buttons says each: *TX ✓ "byte TX - messages" - 38 signals · RX ✓ …*. The new tab opens and the Messages page
+  becomes the panel beside the plots, the stream still open at step 4. The button waits while step 2 finds no good
+  message. The definition is kept in the
   session: opening the session makes the recording again.
 - **Each message's timing (1.43)** - the recording also has, per message type, under `<message>.timing`: **duration**
   (its first byte to its last - header to footer - the time it took on the line), **interval** (since the previous
@@ -152,7 +169,8 @@ whole message goes only from its own 🗑, after a question that says how many f
   opens like any input.
 - **Plot the messages** - a tab of the stream itself: the bytes, the message type, the length, the interval,
   checksum good / bad, and with both directions the reply latency.
-- **Add to the report** - `[[messages <its name>]]` at the end of the report: the framing, a table per message type,
+- **Add to the report** - `[[messages <its name>]]` in the report (above its closing *Summary* when it has one, else
+  at the end): the framing, a table per message type,
   the order, rates, gaps, requests and replies, the handshake; a stream of NMEA-like text gets the same table by
   sentence id (`GNGGA`, `GPGSV`…) with the sentences whose checksum is wrong (see
   [Writing a report](reports.md#messages-in-a-byte-stream)). *Report → Ready reports → Automatic report* writes it all (its *Messages* section).
@@ -180,7 +198,9 @@ requests and replies:
 **Make one channel** keeps the pair in the session at once (one *Undo*); the same pair of names in several files is
 offered once - **Make one channel in each**. Any other two signals, from any open files: **Add a stream → TX and RX**.
 
-**The channel** follows the four steps of a stream (folded until step 2 has found the messages, then open). It leads with what breaks the link's patterns:
+**The channel** follows the four steps of a stream (folded until step 2 has found the messages, then open). With two
+directions its first line is **Reply within (s)** - how long a request waits for its reply before it counts as
+unanswered (0.5 s when empty; a slow device: give it more), kept with the stream. It leads with what breaks the link's patterns:
 
 - **The anomalies**, counted on **every** message, with *Whose:* (below) and a chip per kind with its count:
 
@@ -273,7 +293,7 @@ values, each direction's structure, and the messages left out.
 - Offsets count from **0 at the header's first byte**.
 - `length`: the frame's length = that byte + `add` (no length byte: `"size"` for all, a `"size"` per message, or a
   footer it ends with). A length of 2-4 bytes: `{"offset": 2, "size": 2, "endian": "be", "add": 4}` - a 2-byte one,
-  either order, is found by itself (frames longer than 255 bytes); in the form, *bytes* beside it.
+  either order, is found by itself (frames longer than 255 bytes); in step 2's frame, *size (bytes)* in the Length box.
 - `footer`: fixed bytes every message ends with, in hex (`"0D0A"`, `"03"`). A message whose end is not its footer is
   broken (left out, counted); without a length byte or a size, a message ends at its footer. A checksum sits just
   before the footer. The app proposes a footer when every message ends with the same bytes.
@@ -281,7 +301,7 @@ values, each direction's structure, and the messages left out.
   `"slip"` (C0 between packets, DB DC / DB DD for C0 / DB), `"hdlc"` (7E flags, 7D x for x ^ 20: PPP, many radios),
   `"cobs"` (00 between packets). The stuffing is undone first and every packet is a message: no header, length or
   size is needed (offsets count from 0 at the packet's first byte, the bytes as sent). Found by itself, or chosen in
-  *Framing ▸ Stuffing* (and `stuffing slip` in `[[messages]]`). A packet whose stuffing is broken (an escape with
+  step 2's frame (*Stuffing*; and `stuffing slip` in `[[messages]]`). A packet whose stuffing is broken (an escape with
   nothing valid after it, a COBS chain that runs past its 00) is a broken message, counted.
 - `type`: the byte that tells the messages apart (`id` is its value); a 2-byte id: `{"offset": 4, "size": 2,
   "endian": "be"}`.

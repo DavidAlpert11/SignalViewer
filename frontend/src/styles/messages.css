@@ -50,6 +50,13 @@
 .msg-struct .seg { margin-bottom: var(--sp-2); }
 .msg-struct .msg-frame { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; margin-bottom: var(--sp-2); }
 .msg-struct .msg-frame input[type=number] { width: 4.5em; }
+/* MSG-1: the frame's parts, each in a box of its own (the checksum's range reads as the checksum's) */
+.msg-frame-ed { margin: var(--sp-1) 0 var(--sp-2); }
+.msg-frame .msg-fg { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); padding: 2px 6px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel); }
+.msg-frame .msg-fg > b { font-weight: 600; color: var(--ink-strong); }
+.msg-frame .msg-fg label { white-space: nowrap; }
+.msg-reply-row { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-1) var(--sp-3); font-size: var(--fs-s); color: var(--muted); }
+.msg-reply-row input { width: 6em; }
 /* MS1: a CRC by its parameters - its own row in the framing line, wrapping with it */
 .msg-struct .msg-crc { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; flex-basis: 100%; }
 .msg-struct .msg-crc input[type=checkbox] { margin-inline-end: var(--sp-1); }
@@ -104,6 +111,10 @@
 .msg-step h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: var(--fs-m); color: var(--ink-strong); }
 .msg-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--amber); color: var(--amber-ink); font-size: var(--fs-m); font-weight: 700; flex: none; }
 .msg-step > .hint { margin: 0 0 6px; }
+/* MSG-1: step 1 in one line while its answer is certain */
+.msg-step1-fold > summary { cursor: pointer; color: var(--ink); }
+.msg-step1-fold > summary .msg-step1-change { margin-inline-start: var(--sp-2); }
+.msg-step1-fold[open] > summary { color: var(--muted); margin-bottom: var(--sp-1); }
 .msg-pats { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 6px; }
 .msg-pat { cursor: pointer; font-family: "IBM Plex Mono", Consolas, monospace; }
 .msg-pat .msg-pat-n { color: var(--muted); }
@@ -131,6 +142,8 @@
 .msg-values-t th, .msg-values-t td { border: 1px solid var(--line); padding: 1px 6px; text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .msg-values-t th { background: var(--panel-2); font-weight: 600; }
 .msg-made { color: var(--ink); }
+.msg-made-dir { display: block; }
+.msg-made-dir:not(.ok) { color: var(--muted); }
 /* CP4: Settings -> Confluence */
 .set-cf-ctl { display: grid; grid-template-columns: 1fr; gap: 4px; min-width: 0; }
 .set-cf-ctl .set-cf-url { grid-column: 1 / -1; }
@@ -147,8 +160,12 @@
 .msg-list { margin: 4px 0 8px; }
 .msg-list-t { width: 100%; border-collapse: collapse; font-size: var(--fs-m); }
 .msg-list-t td, .msg-list-t th { padding: 2px 4px; white-space: nowrap; }
-.msg-list-t th { text-align: start; font-weight: 600; color: var(--ink-strong); }
-.msg-list-bar { width: 40%; }
+.msg-list-t th { text-align: start; font-weight: 600; color: var(--ink-strong); white-space: normal; }
+.msg-list-t td { vertical-align: top; }
+.msg-list-timing { font-weight: 400; overflow-wrap: anywhere; }
+.msg-list-t th { width: 60%; }
+.msg-list-bar { width: 20%; min-width: 24px; }
+.msg-list-t td.msg-list-bar { padding-top: 7px; }
 .msg-list-bar span { display: block; height: 8px; border-radius: var(--r-xs); background: var(--msg-header); }
 .msg-list-n { text-align: end; font-variant-numeric: tabular-nums; color: var(--muted); }
 .msg-list-row.off th, .msg-list-row.off .msg-list-bar span { opacity: .45; }
@@ -179,3 +196,4 @@
 .msg-msg-head .msg-when input { width: 4.5em; flex: none; }
 .msg-f-more label { white-space: nowrap; }
 .msg-f-count, .msg-f-stride { width: 5em; }
+.msgp-offers > summary { cursor: pointer; padding: var(--sp-1) 0; color: var(--ink); font-size: var(--fs-s); }

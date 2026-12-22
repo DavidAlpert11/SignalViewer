@@ -28,7 +28,7 @@ export function timingWords(sh: TimingShape | undefined, tr: Tr): string {
     const [a, b] = [...sh.modes].sort((x, y) => x.at - y.at);
     w = tr("msgShapeTwo", { a: fmtDt(a.at), b: fmtDt(b.at) });
   } else w = tr("msgShapeIrregular");
-  if (sh.lost?.gaps) w += ` · ${tr("msgShapeLost", { g: sh.lost.gaps, m: sh.lost.messages })}`;
+  if (sh.lost?.gaps) w += ` · ${nWord(tr, "msgShapeGaps", sh.lost.gaps)}: ${nWord(tr, "msgShapeMissing", sh.lost.messages)}`;
   return w;
 }
 
@@ -37,6 +37,21 @@ export interface CounterInfo { field: string; lost: number; jumps: number; repea
 export interface ClockInfo { field: string; tick: number; delayMax: number; delaySpread: number; driftPpm: number }
 
 export function roleWords(c: CounterInfo | undefined, k: ClockInfo | undefined, tr: Tr): string {
-  return [c ? tr("msgCounterWords", { f: c.field, lost: c.lost, rep: c.repeats }) : "",
+  return [c ? tr("msgCounterWords", { f: c.field, parts: `${nWord(tr, "msgCtrMissing", c.lost)}, ${nWord(tr, "msgCtrRepeated", c.repeats)}` }) : "",
     k ? tr("msgClockWords", { f: k.field, d: fmtDt(k.delayMax), ppm: k.driftPpm }) : ""].filter(Boolean).join(" · ");
+}
+
+/* MSG-1 (owner's review, 2026-12-22): one count for one stream, in one wording - the Messages list's row, step 2 and
+   step 4 say the same thing the report does: "1,830 found: 1,827 good, 2 bad checksum, 1 broken" (the server:
+   svcore/protocol.py counts). */
+export interface MsgCounts { found: number; good: number; bad: number; broken: number }
+
+/** A count with its word, the singular when it is one ("1 broken" / "אחת שבורה"): `<key>One` beside `<key>`. */
+export const nWord = (tr: Tr, key: string, n: number, num: (n: number) => string = String) => tr(n === 1 ? `${key}One` : key, { n: num(n) });
+
+/** The stream's count in words; `unknown`: how many of the good ones are of a type the structure does not describe. */
+export function countWords(c: MsgCounts, tr: Tr, num: (n: number) => string = String, unknown = 0): string {
+  if (!c.bad && !c.broken && !unknown) return nWord(tr, "msgCntAllGood", c.found, num);
+  const parts = [nWord(tr, "msgCntGood", c.good, num), c.bad ? nWord(tr, "msgCntBad", c.bad, num) : "", c.broken ? nWord(tr, "msgCntBroken", c.broken, num) : ""].filter(Boolean);
+  return tr("msgCntFound", { n: num(c.found), parts: parts.join(", ") }) + (unknown ? ` · ${nWord(tr, "msgCntUnknown", unknown, num)}` : "");
 }

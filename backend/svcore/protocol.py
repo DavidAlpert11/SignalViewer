@@ -359,15 +359,19 @@ def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None, packets
     ck = bs.Check(cs) if cs else None
     ft = bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "", str(proto.get("footer") or "")))
     out: List[Tuple[int, int, int, str]] = []
-    report: Dict[str, Any] = {"frames": 0, "bad": 0, "unknown": {}, "outside": 0}
+    # MSG-1: `badChecksum` (a whole frame whose checksum fails) and `broken` (a frame cut short or with a wrong end) are
+    # counted apart, so one stream has one count everywhere: found = frames + badChecksum + broken (`counts`).
+    # `bad` and `outside` stay as they were (a broken frame with a bad checksum is in both).
+    report: Dict[str, Any] = {"frames": 0, "bad": 0, "unknown": {}, "outside": 0, "badChecksum": 0, "broken": 0}
     if packets is not None:                               # MS2: the packets between a stuffed link's delimiters
         for p, L, broken in zip(*(x.tolist() for x in packets)):
             fr = data[p:p + L]
             mid = (head_value(fr, 0, tspec) or 0) if toff is not None else 0
-            bad = broken or (h and not fr.startswith(h)) or (ft and not fr.endswith(ft)) \
-                or (ck is not None and not bs.checksum_ok(fr[:L - len(ft)], ck, int((cs or {}).get("from", 0)), (cs or {}).get("to")))
+            cut = broken or (h and not fr.startswith(h)) or (ft and not fr.endswith(ft))
+            bad = cut or (ck is not None and not bs.checksum_ok(fr[:L - len(ft)], ck, int((cs or {}).get("from", 0)), (cs or {}).get("to")))
             if bad:
                 report["bad"] += 1
+                report["broken" if cut else "badChecksum"] += 1
                 out.append((p, L, mid, "bad"))
             else:
                 report["frames"] += 1
@@ -410,6 +414,7 @@ def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None, packets
             nxt_ok = end == n or data[end:end + len(h)] == h
             report["bad"] += 1
             if nxt_ok:                                    # a frame whose end is right: its bytes were hit - skip it
+                report["badChecksum"] += 1
                 out.append((p, L, mid, "bad"))
                 i = end
                 j += 1
@@ -417,6 +422,7 @@ def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None, packets
             good = False
         if not good:
             report["outside"] += 1
+            report["broken"] += 1
             j += 1
             continue
         report["frames"] += 1
@@ -828,7 +834,42 @@ def parse(signals: Sequence[Tuple[np.ndarray, np.ndarray]], proto: Dict, params:
     if skip:
         out["signals"] = {k: v for k, v in out["signals"].items() if k.split(".", 1)[0] not in skip}
         out["report"]["skipped"] = {k: v for k, v in (out["report"].get("messages") or {}).items() if k in skip}
+    cs = proto.get("checksum")
+    out["framing"] = {"kind": proto.get("kind", "binary"), "header": proto.get("header"), "start": proto.get("start"),
+                      "checksum": cs.get("scheme") if isinstance(cs, dict) else cs}        # for `why_none`
     return out
+
+
+def why_none(out: Dict) -> str:
+    """MSG-1: a structure that gives no recording - what happened and what to do next (it said "No message matched the
+    structure ()." with empty brackets). The steps are the Messages panel's: 2 the frame, 3 the fields, 4 the list."""
+    rep, fr = out.get("report") or {}, out.get("framing") or {}
+    unknown = rep.get("unknown") or {}
+    again = "or use Propose again (step 3)"
+    if fr.get("kind") == "text":
+        start = fr.get("start") or "$"
+        if not rep.get("sentences"):
+            return "No sentence starts with %s: set what a sentence starts with in step 2, %s." % (start, again)
+        if rep.get("bad") == rep.get("sentences"):
+            return "%d sentences start with %s but every one fails its checksum: set the checksum in step 2 to none, %s." % (rep["sentences"], start, again)
+        if unknown:
+            return ("%d sentences were found, none of a kind the structure describes (seen: %s): add a message with that id in step 3, %s."
+                    % (rep["sentences"], ", ".join(list(unknown)[:6]), again))
+        return "The sentences were found but none gives a value: add fields in step 3, or tick a message in step 4."
+    h = re.sub(r"[^0-9a-fA-F]", "", str(fr.get("header") or "")).upper()
+    hx = " ".join(h[i:i + 2] for i in range(0, len(h), 2)) or "the packet delimiter"
+    if not rep.get("frames"):
+        if rep.get("badChecksum"):
+            return ("%d messages start with %s but every one has a bad checksum (%s): set the checksum in step 2 - its scheme and the "
+                    "bytes it covers - %s." % (rep["badChecksum"], hx, fr.get("checksum") or "?", again))
+        if rep.get("broken"):
+            return ("%s is there %d times but no whole message follows it: check the length (or the size) and the footer in step 2, %s."
+                    % (hx, rep["broken"], again))
+        return "No message starts with %s: set the header in step 2 (click the byte where a message starts), %s." % (hx, again)
+    if unknown and not rep.get("messages"):
+        return ("%d messages were found, none of a type the structure describes (seen: %s): describe one in step 3, %s."
+                % (rep["frames"], ", ".join(list(unknown)[:6]), again))
+    return "%d messages were found but none gives a value: add fields in step 3, or tick a message in step 4." % rep["frames"]
 
 
 # ------------------------------------------------------------------------------------------------ suggesting
@@ -1061,6 +1102,21 @@ def suggest(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[D
     return proto
 
 
+def counts(report: Dict) -> Dict[str, int]:
+    """MSG-1: one count for one stream, wherever it is shown (the Messages list, step 2, the report): the messages
+    found = good + bad checksum + broken. From a structure's report (`frames_binary`, `parse_text`) or from the
+    framing found by itself (`bytestream.decode`: count holds the bad-checksum ones, resyncs the broken)."""
+    if "frames" in report:
+        good, bad, broken = int(report["frames"]), int(report.get("badChecksum", report.get("bad", 0))), int(report.get("broken", 0))
+    elif "sentences" in report:
+        bad, broken = int(report.get("bad", 0)), 0
+        good = int(report["sentences"]) - bad
+    else:
+        bad, broken = int(report.get("errors", 0)), int(report.get("resyncs", 0))
+        good = int(report.get("count", 0)) - bad
+    return {"found": good + bad + broken, "good": good, "bad": bad, "broken": broken}
+
+
 # ------------------------------------------------------------------------------------------------ a recording
 
 def to_run(name: str, file_path: str, out: Dict):
@@ -1068,9 +1124,7 @@ def to_run(name: str, file_path: str, out: Dict):
     from svcore.models import Run, Signal
     sig = out["signals"]
     if not sig:
-        rep = out.get("report") or {}
-        raise ProtocolError("No message matched the structure (%s)." % ", ".join(
-            "%s: %s" % (k, v) for k, v in rep.items() if k in ("frames", "sentences", "bad", "unknown") and v) or "nothing found")
+        raise ProtocolError(why_none(out))
     seq = out.get("sequence")
     alls = np.unique(np.concatenate([t for t, _y in sig.values()] + ([seq[0]] if seq is not None and len(seq[0]) else [])))
     run = Run(file_path=file_path, csv_display_name=name, time=alls)

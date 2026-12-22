@@ -15,10 +15,13 @@ User docs: `docs/messages.md`. Decisions: `docs/dev/TASKS.md` (MSG1, MSG2, MSG3,
 2. **The messages in the bytes** - `POST /api/messages/inspect` (`svcore/msginspect.py`): the recurring byte
    patterns (header / footer candidates), the structure proposed (`protocol.suggest`) or the user's, and the first
    frames as hex with each byte's role (header, length, type, field, checksum, footer). A click on a byte sets its
-   role (`components/ByteView.tsx`).
-3. **The variables** - `components/StructureEditor.tsx` (form or JSON) with the first frames' decoded values beside
-   each field (the same inspect call, `values`).
-4. **The recording** - `POST /api/messages/parse` -> a pushed run `python:messages/<name>` (`protocol.to_run`),
+   role (`components/ByteView.tsx`); the frame itself (header, length, type, checksum, footer, stuffing) is set here
+   and only here (`FrameEditor` in `StructureEditor.tsx`, MSG-1). One count everywhere - list row, step 2, report:
+   found = good + bad checksum + broken (`protocol.counts`, `msgTiming.ts countWords`).
+3. **The variables** - `components/StructureEditor.tsx` (the fields as a form, or the whole structure as JSON) with
+   the first frames' decoded values beside each field (the same inspect call, `values`).
+4. **The recording** - every direction in one click (`messages.ts makeRecordings`); `POST /api/messages/parse` -> a
+   pushed run `python:messages/<name>` (`protocol.to_run`; nothing to make: `protocol.why_none` says what to do),
    re-made when a session opens (`remakeRecordings`); Save as CSV / Parquet / MAT / HDF5 (`/api/export/recording`),
    Plot the messages (derived op `messages`), Add to the report (`[[messages <signal>]]`).
 

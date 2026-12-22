@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { actions, useApp } from "../store";
-import { fmtNum, useT } from "../i18n";
+import { fmtNum, ltr, useT } from "../i18n";
 import { api, type AnomalyKind, type DecodingItem, type DecodingMatch, type LibraryItem, type StreamLink, type StreamRow, latest } from "../api";
-import { applyDecoding, canTemplate, forgetStream, isMessageLog, keepChannels, messageTypes, saveDecodingTemplate } from "../messages";
+import { DT_OFFER, applyDecoding, canTemplate, forgetStream, isMessageLog, justMade, keepChannels, messageTypes, saveDecodingTemplate } from "../messages";
+import { countWords } from "../msgTiming";
 import { Icon } from "../icons";
 import { confirmAsk, openMenu } from "./Overlays";
 import StreamEditor from "./StreamEditor";
@@ -63,6 +64,10 @@ export default function MessagesPanel() {
     return () => { live = false; window.removeEventListener("sv-decodings", both); };
   }, [runIds]);                                // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(loadLib, []);
+  // MSG-1: the offers are cards in this panel's list - the same offers said as notices (made when the files opened)
+  // would lie on top of the bytes: taken down while the panel is open
+  const noticed = useApp((s) => s.toasts.some((x) => x.key?.startsWith(DT_OFFER)));
+  useEffect(() => { if (noticed) useApp.setState((s) => ({ toasts: s.toasts.filter((x) => !x.key?.startsWith(DT_OFFER)) })); }, [noticed]);
   // a signal's right-click: its editor open, at the top of the view
   useEffect(() => {
     if (!focus) return;
@@ -111,6 +116,7 @@ export default function MessagesPanel() {
     }
     return [...by.values()];
   })();
+  const nm = (id: string) => ltr(bare(id), lang);          // a signal's name inside a Hebrew sentence
   const formOpen = adding ?? (rows !== null && !groups.length);
   const streamMenu = (e: React.MouseEvent, key: string, ids: string[], title: string) => {
     const isDef = defined.has(key), isFound = found.has(key);
@@ -145,6 +151,32 @@ export default function MessagesPanel() {
   // UR10 / R48-G2: nothing chosen yet - the first stream is open at once, never a page asking to choose one; a stream the
   // user chose (open[0]) is never overridden
   const current = page ? groups.find(([k]) => k === open[0]) ?? (!open.length ? groups[0] : undefined) : undefined;
+  // MSG-1: the page shrinks beside the plots because the stream's own step 4 opened a tab (Make, Plot, Message timing):
+  // the stream stays open, at step 4 - instead of every stream folded
+  const worked = useRef<string | null>(null);
+  const curKey = current?.[0] ?? null;
+  useEffect(() => { if (page) worked.current = curKey; }, [page, curKey]);
+  useEffect(() => {
+    const key = worked.current;
+    if (page || !key || !justMade(key)) return;      // only after one of its own step-4 actions opened the tab
+    setOpen((o) => (o.includes(key) ? o : [key, ...o]));
+    // the steps above fill in a moment later (the stream is read again) and would push step 4 away: followed until
+    // they settle, or the user scrolls
+    let ro: ResizeObserver | null = null;
+    const stop = () => { ro?.disconnect(); ro = null; };
+    const id = window.setTimeout(() => {
+      const el = body.current?.querySelector(`[data-key="${CSS.escape(key)}"]`);
+      if (!el) return;
+      const go = () => (el.querySelector(".msg-step-4") ?? el).scrollIntoView({ block: "start" });
+      go();
+      ro = new ResizeObserver(go);
+      ro.observe(el);
+    }, 150);
+    const end = window.setTimeout(stop, 6000);
+    window.addEventListener("wheel", stop, { once: true, passive: true });
+    window.addEventListener("pointerdown", stop, { once: true });
+    return () => { window.clearTimeout(id); window.clearTimeout(end); stop(); window.removeEventListener("wheel", stop); window.removeEventListener("pointerdown", stop); };
+  }, [page]);                                  // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (k: string) => { setAdding(false); setOpen(page ? [k] : open.includes(k) ? open.filter((x) => x !== k) : [...open, k]); };
   // keyed by the stream too (1.40, owner 2026-11-29): on the page one editor is shown at a time - with the same key
   // for every stream, choosing another stream (the same name in a second file) kept the first one's definition
@@ -154,8 +186,9 @@ export default function MessagesPanel() {
     <div key={r.name} className="msgp-dir">
       {r.error ? <span className="hint">⚠ {r.error}</span> : <>
         <span className="msgp-dir-line">{dirLabel(r) && <><b dir="ltr">{dirLabel(r)}</b>{" "}</>}
-          {t("msgpMsgs", { n: fmtNum(r.count ?? 0, lang, 6) })} · <bdi dir="ltr">{r.header}</bdi>
-          {r.checksum ? <> · <bdi dir="ltr">{r.checksum}</bdi>{r.errors ? <span className="msgp-bad"> {t("msgpBad", { n: r.errors })}</span> : null}</> : null}
+          <span className="msgp-count">{countWords({ found: r.found ?? r.count ?? 0, good: r.good ?? (r.count ?? 0) - (r.errors ?? 0), bad: r.bad ?? r.errors ?? 0, broken: r.broken ?? 0 },
+            (k, v) => t(k as never, v), (n) => fmtNum(n, lang, 6))}</span> · <bdi dir="ltr">{r.header}</bdi>
+          {r.checksum ? <> · <bdi dir="ltr">{r.checksum}</bdi></> : null}
           {" · "}{t("msgpTypes", { n: r.types?.length ?? 0 })}
           {r.anomalies && (r.anomalies.total
             ? <span className="msgp-anom" title={Object.entries(r.anomalies.counts).map(([k, n]) => `${t(`chK_${k as AnomalyKind}` as never)}: ${n}`).join("\n")}>
@@ -196,21 +229,28 @@ export default function MessagesPanel() {
       {rows === null && !groups.length && <p className="hint">{t("msgpLooking")}</p>}
       {rows !== null && !groups.length && <p className="hint msgp-none">{t("msgpNoStreams")}</p>}
       {!page && addForm}
+      {(() => {
+        const cards = <>
       {fits.filter((m) => !defined.has(m.sources.join(","))).map((m) => (
-        <div key={`${m.key}|${m.run}`} className="card info ch-offer dt-offer" data-template={m.name} data-run={m.run}>
-          <span>{t("dtOffer", { file: fileName(m.sources[0]), name: m.name })}</span>
-          <button className="btn primary sm dt-decode" onClick={() => { void applyDecoding(m); }}>{t("dtDecode")}</button>
-        </div>))}
-      {offers.map((ls) => { const l = ls[0]; return (
-        <div key={l.tx} className="card info ch-offer" data-tx={l.tx} data-rx={l.rx} data-files={ls.length}>
-          <span>{ls.length > 1 ? t("chOfferMany", { tx: bare(l.tx), rx: bare(l.rx), n: ls.length, files: ls.map((x) => fileName(x.tx)).join(", ") })
-            : files.length > 1 && l.why !== "clock" && l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/")) ? `${fileName(l.tx)}: ` : ""}
-            {ls.length > 1 ? null : l.why === "clock" ? t("chOfferClock", { tx: bare(l.tx), rx: bare(l.rx), a: fileName(l.tx), b: fileName(l.rx), s: (l.shift ?? 0).toFixed(3) })
-            : l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/"))
-            ? t(l.why === "replies" ? "chOfferReplies" : "chOffer", { tx: bare(l.tx), rx: bare(l.rx) })
-            : t("chOfferFiles", { tx: bare(l.tx), rx: bare(l.rx), a: fileName(l.tx), b: fileName(l.rx) })}</span>
-          <button className="btn primary sm ch-make" onClick={() => oneChannel(ls)}>{t(ls.length > 1 ? "chMakeMany" : "chMake")}</button>
-        </div>); })}
+          <div key={`${m.key}|${m.run}`} className="card info ch-offer dt-offer" data-template={m.name} data-run={m.run}>
+            <span>{t("dtOffer", { file: ltr(fileName(m.sources[0]), lang), name: ltr(m.name, lang) })}</span>
+            <button className="btn primary sm dt-decode" onClick={() => { void applyDecoding(m); }}>{t("dtDecode")}</button>
+          </div>))}
+        {offers.map((ls) => { const l = ls[0]; return (
+          <div key={l.tx} className="card info ch-offer" data-tx={l.tx} data-rx={l.rx} data-files={ls.length}>
+            <span>{ls.length > 1 ? t("chOfferMany", { tx: nm(l.tx), rx: nm(l.rx), n: ls.length, files: ltr(ls.map((x) => fileName(x.tx)).join(", "), lang) })
+              : files.length > 1 && l.why !== "clock" && l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/")) ? <><bdi dir="ltr">{fileName(l.tx)}</bdi>: </> : ""}
+              {ls.length > 1 ? null : l.why === "clock" ? t("chOfferClock", { tx: nm(l.tx), rx: nm(l.rx), a: ltr(fileName(l.tx), lang), b: ltr(fileName(l.rx), lang), s: (l.shift ?? 0).toFixed(3) })
+              : l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/"))
+              ? t(l.why === "replies" ? "chOfferReplies" : "chOffer", { tx: nm(l.tx), rx: nm(l.rx) })
+              : t("chOfferFiles", { tx: nm(l.tx), rx: nm(l.rx), a: ltr(fileName(l.tx), lang), b: ltr(fileName(l.rx), lang) })}</span>
+            <button className="btn primary sm ch-make" onClick={() => oneChannel(ls)}>{t(ls.length > 1 ? "chMakeMany" : "chMake")}</button>
+          </div>); })}
+        </>;
+        // MSG-1: once a stream is defined the suggestions fold to one line - three cards pushed the streams off the screen
+        const n = fits.filter((m) => !defined.has(m.sources.join(","))).length + offers.length;
+        return n >= 2 && defs?.length ? <details className="msgp-offers"><summary>{t("msgpOffers", { n })}</summary>{cards}</details> : cards;
+      })()}
       {groups.map(([key, rs]) => {
         const ids = key.split(",");
         const on = page ? current?.[0] === key && !formOpen : open.includes(key);

@@ -15,9 +15,10 @@ def test_the_totals_and_the_histograms():
     md = expand_all(st, "⟦0⟧", items, "en")[0]
     lead = md.strip().split("\n\n")[0]
     # every message counted, both directions; the bytes in no message (a broken frame's, outside one) said
-    assert lead.startswith("**In all: 3821 messages** of 10 types in 2 stream(s), 55411 bytes - 13 not in any message")
-    assert "4 checksum error(s); 1 gap(s), the longest 1.51 s" in lead
-    assert "| tx_byte | 1829 | 5 | 22969 | 13 (" in md and "| **all** | 3821 | 10 | 55411 |" in md
+    # MSG-1: the one count - a broken frame is a message found too (1829 + 1); real singular and plural
+    assert lead.startswith("**In all: 3822 messages** of 10 types in 2 streams, 55411 bytes - 13 not in any message")
+    assert "4 checksum errors; 1 gap of 1.51 s." in lead
+    assert "| tx_byte | 1830 | 5 | 22969 | 13 (" in md and "| **all** | 3822 | 10 | 55411 |" in md
     hists = [it for it in items if it.get("kind") == "plots" and it["plots"][0]["mode"] == "hist"]
     per_type, latency, duration = hists
     assert per_type["grid"]["cols"] == 2 and [sp["title"] for sp in per_type["plots"]][:2] == ["tx_byte 0x20", "tx_byte 0x10"]
@@ -43,3 +44,40 @@ def test_a_perfect_clocks_histogram_is_drawn():
     _md, extra = expand_all(st, "\u27e60\u27e7", items, "en")
     specs = [sp for it in items if it.get("kind") == "plots" for sp in it["plots"] if sp["mode"] == "hist"]
     assert specs and all(plot_data(WithExtra(st, extra), sp, True).get("hist") for sp in specs)
+
+
+def _defined(st, lang="en"):
+    import json
+    ex = os.path.dirname(LINK)
+    a, b = (st.open_file(p).id for p in (LINK, LINK.replace("link_tx_rx.csv", "link_tx_rx_day2.csv")))
+    S = lambda n: json.load(open(os.path.join(ex, n), encoding="utf-8"))
+    defs = [{"id": "m", "sources": [f"{a}/tx_byte", f"{a}/rx_byte"], "carries": "pair",
+             "structures": {"TX": S("link_tx.svmsg.json"), "RX": S("link_rx.svmsg.json")}}]
+    return expand_all(st, "⟦0⟧", [{"kind": "part", "part": "messages", "arg": "", "opts": [], "runs": [a, b], "streams": defs}], lang)[0]
+
+
+def test_the_names_given_in_step_3_one_packet_table_per_framing_and_one_count():
+    """MSG-1 (the review's item 7): the message types by the names of the stream's structure, the packet's make-up
+    once per distinct framing, no list of the first 40 types, the count the Messages panel gives, real plurals."""
+    md = _defined(Store())
+    assert "| SETPOINT (0x20) | 1497 |" in md and "| ATTITUDE (0xA0) | 1423 |" in md
+    assert "5 kinds: HELLO (0x01), CONFIG (0x02), HEARTBEAT (0x05), COMMAND (0x10), SETPOINT (0x20)" in md
+    assert "HEARTBEAT (0x05): 1 byte," in md and "1 bytes" not in md
+    assert "| tx_byte COMMAND (0x10) | rx_byte ACK (0x90) |" in md and "**Unanswered** (COMMAND): 18" in md
+    # one naming of a direction: the defined "tx_byte TX" and the next day's "tx_byte" are both tx_byte
+    assert "tx_byte TX" not in md and "**tx_byte** (link_tx_rx.csv)" in md and "**tx_byte** (link_tx_rx_day2.csv)" in md
+    assert "**1830 messages found: 1827 good, 2 bad checksum, 1 broken** in" in md
+    assert "**2093 messages found: 2092 good, 1 bad checksum**" in md
+    # two framings in four streams: two packet tables, the other two say whose they repeat; the same names there
+    assert md.count("**The packet** - what every message") == 2
+    assert "**The packet** - the same as in tx_byte (link_tx_rx.csv)." in md and "the same as in rx_byte (link_tx_rx.csv)." in md
+    assert "| SETPOINT (0x20) | 1499 |" in md
+    assert "The messages in order" not in md and "(s)" not in md.replace("(s) |", "").replace("(s):", "").replace("at (s)", "")
+    assert "1 errors" not in md and "1 broken frames" not in md
+
+
+def test_the_part_in_hebrew_singular_forms():
+    md = _defined(Store(), "he")
+    assert "נמצאו 1830 הודעות: 1827 תקינות, 2 עם checksum שגוי, אחת שבורה" in md
+    assert "פער אחד של 1.51 ש'" in md and "בית אחד" in md and "| checksum |" in md
+    assert "1 מסגרות" not in md and "המסגרת =" not in md

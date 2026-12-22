@@ -151,13 +151,14 @@ def test_report_part_on_the_demo():
     p = Part(st, items, extra, "en")
     messages(p, rids, "", {})
     md = "\n".join(p.md)
-    assert "1829 messages" in md and "1992 messages" in md and "AA 55" in md and "EB 90" in md and "crc16ccitt" in md
+    assert "1830 messages found: 1827 good, 2 bad checksum, 1 broken" in md and "1992 messages found: 1990 good, 2 bad checksum" in md and "AA 55" in md and "EB 90" in md and "crc16ccitt" in md
     assert "0x20" in md and "No messages for" in md
     assert len(items) == 8          # latency, order, rate, interval, checksum errors - one plot each; RG9: 3 histograms
     # the packet's structure (owner, 2026-11-19): the fixed header, the length / type byte, the payload, the checksum
     assert "| Header | 0–1 | fixed AA 55 |" in md and "| Length | 2 |" in md and "| Message type | 3 | 5 kinds: 0x01, 0x02, 0x05, 0x10, 0x20 |" in md
     assert "| Message type | 2 | 5 kinds: 0x81, 0x82, 0x90, 0xA0, 0xA1 |" in md and "crc16ccitt over the bytes from 2" in md
-    assert "**The messages in order** (the first 40" in md and "0x01 0x02 0x20 0x20" in md
+    assert "The messages in order" not in md and "0x01 0x02 0x20 0x20" in md     # MSG-1: the order that repeats and the plot say it
+    assert md.count("**The packet** - what every message") == 2 and md.count("**The packet** - the same as in") == 2
     assert any(h["level"] == "warn" for h in p.highlights)
     assert {s_["name"] for s_ in scan(st)["streams"]} == set(names)
     # CH4: the anomalies of the same link in the two files - a row each, the second against the first (the same)

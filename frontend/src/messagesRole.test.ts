@@ -39,3 +39,36 @@ describe("applyRole", () => {
     expect(r2.messages).toEqual([{ id: "GPXYZ", name: "GPXYZ", fields: [{ name: "f1", index: 1, type: "number" }] }]);
   });
 });
+
+describe("Add a stream: the signals offered (MSG-1)", () => {
+  it("never offers a field of a recording made from messages, or of a decoded log", async () => {
+    const { streamCandidates } = await import("./messages");
+    const sig = (rid: string, name: string) => ({ id: `${rid}/${name}`, name });
+    const got = streamCandidates([
+      { name: "byte TX - messages", path: "python:messages/byte TX - messages", signals: [sig("r2", "MSG_01.b4"), sig("r2", "MSG_01.value_5")] },
+      { name: "flight.bin", format: "bin", signals: [sig("r3", "RAW.data")] },
+      { name: "link.csv", format: "csv", signals: [sig("r1", "alt"), sig("r1", "tx_byte")] },
+      { name: "uart.svraw", format: "csv", importSettings: { format: "svraw" }, signals: [sig("r4", "bytes")] },
+    ]);
+    expect(got.map((o) => o.id)).toEqual(["r1/tx_byte", "r4/bytes", "r1/alt"]);        // byte-like names first
+  });
+});
+
+describe("step 1's guess (MSG-1)", () => {
+  it("a column of two texts gives TX and RX their real values, and is certain", async () => {
+    const { streamFor, stepOneCertain } = await import("./messages");
+    const { useApp } = await import("./store");
+    const sig = (name: string, labels?: Record<string, string>) => ({ id: `r1/${name}`, name, ...(labels ? { labels } : {}) });
+    useApp.setState({ runs: [{ id: "r1", name: "link.csv", format: "csv", signals: [sig("byte"), sig("dir", { 0: "TX", 1: "RX" }), sig("port", { 0: "a", 1: "b", 2: "c" })] }] as never });
+    const d = streamFor(["r1/byte"]);
+    expect(d).toMatchObject({ carries: "both", dir: "r1/dir", txValue: 0, rxValue: 1 });      // never "Every other value" here
+    expect(stepOneCertain(d, false)).toBe(true);
+    // a plain signal guessed as TX: the step stays open; a name that says the direction, or a kept definition: folded
+    expect(stepOneCertain({ id: "x", sources: ["r1/payload"], carries: "tx" }, false)).toBe(false);
+    expect(stepOneCertain({ id: "x", sources: ["r1/rx_byte"], carries: "rx" }, false)).toBe(true);
+    expect(stepOneCertain({ id: "x", sources: ["r1/payload"], carries: "tx" }, true)).toBe(true);
+    // texts that do not say TX / RX: both ways is guessed, but the user should look
+    useApp.setState({ runs: [{ id: "r1", name: "link.csv", format: "csv", signals: [sig("byte"), sig("dir", { 0: "a", 1: "b" })] }] as never });
+    expect(stepOneCertain(streamFor(["r1/byte"]), false)).toBe(false);
+  });
+});
