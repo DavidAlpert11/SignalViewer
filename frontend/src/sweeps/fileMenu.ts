@@ -146,7 +146,7 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
       { label: t("swClearCharts"), run: () => st.setView({ groups: [], activeGroup: undefined, desk: undefined, rerun: [], rerunSplit: [], filters: {}, filterTab: {}, pinned: null }) },
       { label: t("swClearGoal"), run: () => {
         st.setQuestion(materialize({ ...study.question, goals: [newGoal("1")], active: 0, robust: undefined, split: undefined }));
-        st.setView({ ...emptyView(), step: "goals" });
+        st.setView({ ...emptyView(), step: "roles" });
         useSweeps.getState().evaluate();
       } },
       { label: t("swStartOver"), run: () => st.resetStudy() },

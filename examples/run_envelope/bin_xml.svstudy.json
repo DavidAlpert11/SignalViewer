@@ -13,10 +13,25 @@
         "miss_m": "output",
         "flight_s": "output"
       },
-      "constraints": [],
+      "constraints": [
+        "miss_m <= 30"
+      ],
       "objective": {
-        "expr": "miss_m",
-        "sense": "min"
+        "expr": "0.75 * (miss_m) + 0.25 * (flight_s)",
+        "sense": "min",
+        "terms": [
+          {
+            "column": "miss_m",
+            "direction": "min",
+            "weight": 3
+          },
+          {
+            "column": "flight_s",
+            "direction": "min",
+            "weight": 1
+          }
+        ],
+        "made": "0.75 * (miss_m) + 0.25 * (flight_s)"
       },
       "aggregate": "worst"
     }

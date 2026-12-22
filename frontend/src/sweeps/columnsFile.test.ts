@@ -49,4 +49,22 @@ describe("the columns' file", () => {
     expect(err("name,role\n")).toEqual(["empty", 1, ""]);
     expect(err("name,role,values\nx,output,\n,choices,{oops\n")).toEqual(["extra", 3, "choices"]);
   });
+  it("carries the goal: limits, what to optimise with weights, the rarer lines (SM-E17)", () => {
+    const text = `name,role,values,file,link,at_least,at_most,optimize,weight
+x,parameter,"1, 2",,,,1.5,,
+miss_m,output,,,,,30,min,3
+range_m,output,,,,1000,,max,1
+,requirement,miss_m * 2 < range_m,,,,,,
+,judge,mean,,,,,,
+`;
+    const s = load(start(), text);
+    expect(s.tables[0]).toMatchObject({ constraints: ["x <= 1.5", "miss_m <= 30", "range_m >= 1000", "miss_m * 2 < range_m"], aggregate: "mean", objective: { expr: "0.75 * (miss_m) + -0.25 * (range_m)" } });
+    expect(columnsText(s)).toBe(text);
+    // an older file, the columns alone: the goal here stays
+    expect(load(s, "name,role\nx,parameter\nmiss_m,output\nrange_m,output\n").tables[0].constraints).toEqual(s.tables[0].constraints);
+    const own = load(start(), "name,role,values,optimize\na,output,,\n,objective,a * 2 + 1,max\n");
+    expect(own.tables[0].objective).toEqual({ expr: "a * 2 + 1", sense: "max" });
+    expect(() => readColumns("name,role,at_most\na,output,five\n")).toThrow("number 2 five");
+    expect(() => readColumns("name,role,optimize\na,output,best\n")).toThrow("sense 2 best");
+  });
 });

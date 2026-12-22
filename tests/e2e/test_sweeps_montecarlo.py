@@ -42,7 +42,7 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     _field(pg, ".pl-cols tr[data-col='Kp'] .pl-text", "1:1:3")
     _field(pg, ".pl-cols tr[data-col='wind'] .pl-text", "0, 5")
     # the seed role is offered in the definition too (one role list), but the seed column itself is the app's
-    assert pg.locator(".pl-cols thead th", has_text="Monte Carlo seed").count() == 1
+    assert pg.locator(".pl-cols tbody tr select.sw-role", has=pg.locator("option", has_text="Monte Carlo seed")).count() >= 1
     assert pg.locator(".pl-mc-row").count() == 0
 
     sec = pg.locator(".sw-plan .mc-section")
@@ -52,8 +52,8 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     pg.wait_for_selector(".pl-mc-row[data-col='seed'][data-role=mc_seed]")
     pg.wait_for_function(f"JSON.stringify({STUDY}.monte_carlo) === JSON.stringify({{count: 20, mode: 'per_run'}})")
     assert pg.locator(".pl-mc-row .pl-mc-seeds").inner_text().endswith("1:20")
-    assert pg.locator(".pl-mc-row input[type=radio]:checked").get_attribute("aria-label") == "seed: mc_seed"
-    assert pg.locator(".pl-mc-row input[type=radio]:not([disabled])").count() == 0        # fixed: not chosen here
+    assert pg.locator(".pl-mc-row select.sw-role").input_value() == "mc_seed"
+    assert pg.locator(".pl-mc-row select.sw-role").is_disabled()                           # fixed: not chosen here
     _field(pg, ".mc-section .mc-count", "12")
     pg.wait_for_function(f"{STUDY}.monte_carlo.count === 12")
     _field(pg, ".mc-section .mc-seeds", "1.5, 2")
@@ -70,7 +70,7 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     sec.locator(".mc-mode [data-mode=per_run]").click()
     sec.locator(".mc-adaptive").check()
     pg.wait_for_function(f"JSON.stringify({STUDY}.monte_carlo.adaptive) === JSON.stringify({{top: 5, up_to: 100}})")
-    assert "set in Goal" in sec.locator(".mc-stat").inner_text()
+    assert "set in the goal" in sec.locator(".mc-stat").inner_text()
     pg.screenshot(path="/tmp/wpf_mc_columns.png")
 
     # Undo takes the last edit back (one Undo with the study's other edits)
@@ -79,11 +79,11 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     pg.wait_for_function(f"{STUDY}.monte_carlo.adaptive === undefined")
 
     # Goal: the statistic (over the samples), then the judge across the scenarios
-    _flow(pg, "goal")
-    pg.locator(".pg-table tr[data-col='err'] select.pg-opt").select_option("min")
+    _flow(pg, "columns")
+    pg.locator(".pl-cols tr[data-col='err'] select.pg-opt").select_option("min")
     pg.locator("[data-testid=mc-statistic]").select_option("p90")
     pg.wait_for_function(f"{STUDY}.monte_carlo.statistic === 'p90'")
-    assert "across the scenarios" in pg.locator(".pg-mc-across").inner_text()
+    assert "across the scenarios" in pg.locator(".pg-more .sw-judge").inner_text().lower()
     _flow(pg, "columns")
     assert "p90" in pg.locator(".mc-section .mc-stat").inner_text()
 
@@ -111,9 +111,9 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
 
 def _roles(pg):
     for c in ("a", "b"):
-        pg.locator(f"input[aria-label='{c}: param']").check()
-    pg.locator("input[aria-label='wind: hold']").check()
-    pg.locator("input[aria-label='y: output']").check()
+        pg.locator(f"select[aria-label='Role of {c}']").select_option("param")
+    pg.locator("select[aria-label='Role of wind']").select_option("hold")
+    pg.locator("select[aria-label='Role of y']").select_option("output")
 
 
 def test_a_table_with_a_seed_column_gives_the_interval_and_the_verdict(pg, tmp_path):
@@ -124,14 +124,14 @@ def test_a_table_with_a_seed_column_gives_the_interval_and_the_verdict(pg, tmp_p
     _idle(pg)
     _flow(pg, "columns")
     # the backend's guess: `seed` is the Monte Carlo seed (not a scenario)
-    pg.wait_for_function("document.querySelector(\"input[aria-label='seed: mc_seed']\")?.checked === true")
+    pg.wait_for_function("document.querySelector(\"select[aria-label='Role of seed'][data-role='mc_seed']\") !== null")
     _roles(pg)
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'y', direction: 'min' } })")
     _idle(pg)
     pg.wait_for_function("document.querySelector('.mc-section .mc-found')?.dataset.max === '12'")
     assert "12 samples per set and scenario" in pg.locator(".mc-section .mc-found").inner_text()
     # Goal: the statistic beside the judge, the two levels in words
-    _flow(pg, "goal")
+    _flow(pg, "columns")
     pg.wait_for_selector("[data-testid=mc-statistic]")
     assert "then across the scenarios" in pg.locator(".sw-judge").inner_text()
     pg.locator("[data-testid=mc-statistic]").select_option("median")
@@ -158,7 +158,7 @@ def test_a_table_with_a_seed_column_gives_the_interval_and_the_verdict(pg, tmp_p
     _open_table(pg, tmp_path, "mc_same.csv")
     _idle(pg)
     _flow(pg, "columns")
-    pg.wait_for_function("document.querySelector(\"input[aria-label='seed: mc_seed']\")?.checked === true")
+    pg.wait_for_function("document.querySelector(\"select[aria-label='Role of seed'][data-role='mc_seed']\") !== null")
     _roles(pg)
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'y', direction: 'min' } })")
     _idle(pg)
@@ -188,6 +188,6 @@ def test_the_own_format_case_runs_with_monte_carlo(pg):
     _flow(pg, "columns")
     sec = pg.locator(".mc-section")
     assert sec.get_attribute("data-on") == "1"
-    pg.wait_for_function("document.querySelector(\".sw-roles input[aria-label$=': mc_seed']:checked\") !== null")
-    assert "set in Goal" in sec.locator(".mc-stat").inner_text()
+    pg.wait_for_function("document.querySelector(\".sw-roles select.sw-role[data-role='mc_seed']\") !== null")
+    assert "set in the goal" in sec.locator(".mc-stat").inner_text()
     pg.screenshot(path="/tmp/wpf_mc_own_format_columns.png")

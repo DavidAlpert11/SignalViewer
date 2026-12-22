@@ -52,7 +52,8 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         p.say("*%s*" % S_["trk_copy"].format(list=", ".join("%s = %s" % (rp.bare(q["measured"].split("/", 1)[1]), rp.bare(q["setpoint"].split("/", 1)[1])) for q in copies)))
     if not rows:
         return
-    p.say(S_["trk_intro1" if len(pairs) == 1 else "trk_intro"].format(n=len(pairs)))
+    listed = sum(1 for _q, r in rows if not r.get("error"))     # what the table lists: not the copies, not a pair that could not be compared
+    p.say(S_["trk_intro1" if listed == 1 else "trk_intro"].format(n=listed))
     head = ([S_["file"]] if len(rids) > 1 else []) + S_["trk_head"] + ([h.format(tol=fmt(tol)) for h in S_["trk_tol"]] if tol else [])
     body = []
     for q, r in rows:
@@ -703,11 +704,12 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
         from app.validity import active_window
         w = active_window(st, rid)
         flags = [fl for fl in ov.get("flags") or [] if not w or (fl["b"] >= w["t0"] and fl["a"] <= w["t1"])]
-        for fl in flags:
+        for fl in _merged_spikes(flags):
             k = fl["kind"]
             dur = secs(fl["b"] - fl["a"])
             title = M[k].format(sig=fl.get("signal", ""), edge=S_["edge"].get(fl.get("edge", ""), ""))
-            det = D[k].format(v=fmt(fl.get("value")), d=dur)
+            det = (D["spikes"].format(v=fmt(fl.get("value")), n=fl["n"], b=secs(fl["b"])) if fl.get("n", 1) > 1 else
+                   D[k].format(v=fmt(fl.get("value")), d=dur))
             rows.append((fl["a"], title, det, "warn"))
         if arg.strip():
             rows = [r for r in rows if arg.strip().lower() in (r[1] + " " + r[2]).lower()]
@@ -724,6 +726,31 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
         _flag_highlights(p, f_name, flags, rid)
     if not any_found and not o.get("quiet"):
         p.say("*%s*" % S_["mo_none"])
+
+
+SPIKE_GAP = 2.0                   # s: spikes of one signal this close are one moment (the opening's rule for one event)
+
+
+def _merged_spikes(flags: Sequence[dict]) -> List[dict]:
+    """The flags as the moments' table lists them: a signal's spikes within SPIKE_GAP of each other are one row - from
+    the first to the last, with the largest value and how many (`n`). Twenty rows of one event hid the others; every
+    spike still counts (the row says how many), and What to look at reads the flags themselves."""
+    out: List[dict] = []
+    last: Dict[str, dict] = {}
+    for fl in sorted(flags, key=lambda f: f["a"]):
+        g = last.get(fl.get("signal", "")) if fl["kind"] == "spike" else None
+        if g is not None and fl["a"] - g["b"] <= SPIKE_GAP:
+            g["b"] = max(g["b"], fl["b"])
+            g["n"] += 1
+            v, w = fl.get("value"), g.get("value")
+            if v is not None and (w is None or abs(v) > abs(w)):
+                g["value"] = v
+            continue
+        g = {**fl, "n": 1}
+        out.append(g)
+        if fl["kind"] == "spike":
+            last[fl.get("signal", "")] = g
+    return out
 
 
 def _flag_highlights(p: Part, f_name: str, flags: List[dict], rid: str = ""):
@@ -1270,7 +1297,7 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
             w = max((float(t[-1]) - float(t[0])) * 0.15, 1e-9)
             rng = [max(float(t[0]), at - w), min(float(t[-1]), at + w)]
         lines = [sig_line(sid, _label(st, sid, [x for x, _ in runs]), 0)]
-        u = (r.get("unit") or (sig[sig.rindex("[") + 1:-1] if sig.endswith("]") and "[" in sig else "")).replace("m/s/s", "m/s²")
+        u = _req_unit(r)
         for lim, k in (("lo", 2), ("hi", 2)):
             if r.get(lim) is not None:                   # named as the limit it is, in its unit (not the file's field)
                 name = ("%s %s %s" % (S_["req_lim_line"], fmt(r[lim]), u)).strip()
@@ -1418,6 +1445,9 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
         _SHARED.pop(id(extra), None)
 
 
+QUIET_UNDER = ("verdicts", "coverage", "comparison", "campaign")     # under [[bottomline]] an empty one writes nothing
+
+
 def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, extra: Dict[str, Tuple[np.ndarray, np.ndarray]],
                 foldable: bool = False) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
     highlights: List[Dict] = []
@@ -1450,7 +1480,8 @@ def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, ext
         at = _section_of(out, "\u27e6%d\u27e7" % k)          # RP3: where it was found - What to look at links there
         for h in highlights[n0:]:
             h.setdefault("at", at)
-        quiet_gap = quiet_gap or (not md.strip() and any(str(x).strip().lower() == "quiet" for x in it.get("opts") or []))
+        quiet_gap = quiet_gap or (not md.strip() and (any(str(x).strip().lower() == "quiet" for x in it.get("opts") or [])
+                                                      or (it.get("part") in QUIET_UNDER and "bottomline" in doc_parts)))
         out = out.replace("\u27e6%d\u27e7" % k, md)
     if quiet_gap:
         out = drop_empty_headings(out)
@@ -1562,9 +1593,24 @@ def _req_msg(S_: Dict, r: dict) -> str:
     w = S_.get("req_msg")
     if not w or r.get("status") != "fail" or not re.search(r"\d+ (time\(s\)|times?) outside", msg) or r.get("worst") is None or r.get("first") is None:
         return msg
+    from app.checks import _sec
     n = r.get("violations", 0)
-    return msg.split(": ", 1)[0] + ": " + w.format(n=n, times=S_["req_time"][n != 1] if "req_time" in S_ else "", first="%.3f" % r["first"], w="%.4g" % abs(r["worst"]),
-                                                  side=S_["req_hi" if r["worst"] > 0 else "req_lo"], t="%.3f" % r.get("worstT", r["first"]))
+    worst = ("%.4g %s" % (abs(r["worst"]), _unit_words(S_, _req_unit(r)))).strip()      # how far outside, in the signal's unit
+    out = msg.split(": ", 1)[0] + ": " + w.format(n=n, times=S_["req_time"][n != 1] if "req_time" in S_ else "", first=_sec(r["first"]), w=worst,
+                                                  side=S_["req_hi" if r["worst"] > 0 else "req_lo"], t=_sec(r.get("worstT", r["first"])))
+    m = re.search(r" \(([^()]*(?:names no unit|converted from)[^()]*)\)$", msg)     # the check's note on the units stays
+    return out + (S_["req_note"].format(note=m.group(1)) if m and "req_note" in S_ else "")
+
+
+def _req_unit(r: dict) -> str:
+    """A requirement's unit: the one its file names, else the one in the signal's name ("Roll [deg]")."""
+    sig = str(r.get("signal") or "")
+    return str(r.get("unit") or (sig[sig.rindex("[") + 1:-1] if sig.endswith("]") and "[" in sig else "")).replace("m/s/s", "m/s²")
+
+
+def _unit_words(S_: Dict, u: str) -> str:
+    """A unit as the report's language writes it (Hebrew: מעלות, מ/ש²); one the language has no word for stays."""
+    return (S_.get("unit_words") or {}).get(u, u)
 
 def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlights: List[Dict], final: bool = False,
          facts: Optional[List[Dict]] = None, foldable: bool = True) -> str:

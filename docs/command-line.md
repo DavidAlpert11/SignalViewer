@@ -451,7 +451,7 @@ reads the settings from a JSON file (`{"column": "payload_kg", "anchors": [3], "
 false}, "colour": "#rank", "texts": {"he": {"summary": "תמצית"}}}` - `colour` for the parallel plot, `texts` your
 own words by language, the keys of *The report's words* in the app). A study saved by the app brings its *Across a
 column* settings, its colour and its words.
-**Working assumptions:** `--column` given more than once (or a study whose Columns step marked them) studies every
+**Working assumptions:** `--column` given more than once (or a study whose *Columns and goal* step marked them) studies every
 combination of their values the table has (`--pairing index`: the i-th value of each together - as many values in
 each), `--drop 3,12` leaves a combination out (once per combination); the part `sensitivity` is *Each working
 assumption alone wrong*. At most 64 combinations. Exit code 0 when a set holds at every
@@ -501,7 +501,7 @@ combination, and the best of them. On the bundled example (`examples/sweeps/dron
 Exit code 0 = at least `--min-holding` sets hold (default 1), 1 = fewer, 2 = the table or the
 question cannot be read - so a CI job fails when a change leaves no tuning that works everywhere.
 
-**The question flag by flag** (on top of `--question` when both are given) - what the app's Columns and Goal steps set:
+**The question flag by flag** (on top of `--question` when both are given) - what the app's *Columns and goal* step sets:
 
 ```bash
 signalviewer-cli sweep results.csv --goal energy_wh:min --judge mean      # each set's goal judged by its mean over the scenarios

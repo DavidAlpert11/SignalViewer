@@ -43,7 +43,7 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     pg.locator(".sw-table-item .sw-table-name").nth(2).click()                 # C7: the navigator's list (was Continue with)
     pg.wait_for_function("document.querySelector('.sw-step-btn').innerText.includes('6 runs · 5 columns')")
     _step(pg, "roles")
-    pg.wait_for_selector("input[aria-label='roll [hw.csv]: output']")
+    pg.wait_for_selector("select[aria-label='Role of roll [hw.csv]'][data-role='output']")
     # saved and opened again: every table, the merged one in use
     _bar_menu(pg, "Study", "Save the study")
     save_as(pg, "joined.svsweep")
@@ -124,20 +124,20 @@ def test_new_column_completion_preview_and_edit(pg):
 def test_template_file_saved_and_loaded_with_its_summary(pg, tmp_path):
     _fresh(pg)
     _step(pg, "roles")
-    pg.locator("input[aria-label='ki_roll: hold']").check()
+    pg.locator("select[aria-label='Role of ki_roll']").select_option("hold")
     pg.locator(".sw-toolrow .btn", has_text="Template").click()
     pg.locator(".sw-menu button", has_text="Save").click()
     save_as(pg, "drone_tpl.json")
     pg.wait_for_selector(".toast:has-text('drone_tpl.json')")
     assert os.path.isfile(os.path.join(pg.env["out"], "drone_tpl.json"))
     pg.locator(".sw-toolrow .btn", has_text="Reset to guessed roles").click()
-    pg.wait_for_function("document.querySelector(\"input[aria-label='ki_roll: param']\").checked")
+    pg.wait_for_function("document.querySelector(\"select[aria-label='Role of ki_roll'][data-role='param']\") !== null")
     pg.locator(".sw-toolrow .btn", has_text="Template").click()
     pg.locator(".sw-menu button", has_text="Load").click()
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .fs-row", has_text="drone_tpl.json").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".toast:has-text('Template applied:'):has-text('columns matched')")
-    pg.wait_for_function("document.querySelector(\"input[aria-label='ki_roll: hold']\").checked")
+    pg.wait_for_function("document.querySelector(\"select[aria-label='Role of ki_roll'][data-role='hold']\") !== null")
 
 
 def test_a_text_column_is_a_scenario(pg):
@@ -227,7 +227,7 @@ def test_goal_rows_edited_together_and_the_column_search(pg):
     pg.locator(".sw-bulk .btn", has_text="Apply").click()
     pg.wait_for_function(f"document.querySelectorAll('.sw-goal-table .sw-limit-met').length >= {n}")
     v = float(pg.locator("input[aria-label='roll_error_deg at most']").input_value())
-    lo, hi = [float(x) for x in pg.locator(".sw-goal-table tr[data-col='roll_error_deg'] td").nth(1).inner_text().replace("–", " ").split()]
+    lo, hi = [float(x) for x in pg.locator(".sw-goal-table tr[data-col='roll_error_deg'] td.sw-range-cell").inner_text().replace("–", " ").split()]
     assert abs(v - (lo + hi) / 2) < (hi - lo) * 0.01                                # half of its own range
     # the column search: "roll err" finds roll_error_deg
     _more(pg)

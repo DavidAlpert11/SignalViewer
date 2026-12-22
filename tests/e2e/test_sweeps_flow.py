@@ -9,10 +9,10 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, menu_item, pg, save_as, open_example  # noqa: E402,F401
 
-# the four steps (2026-11-01 redesign); "clean" is part of the columns, "run" is a tool; "report" = Results with its
+# the steps (2026-11-01 redesign; SM-E17: the goal is set in Columns and goal, "goals" names that step here); "clean" is part of the columns, "run" is a tool; "report" = Results with its
 # journal unfolded (TR7: the report itself is the top row's)
-STEP = {"raw": 0, "clean": 1, "roles": 1, "goals": 2, "results": 3, "report": 3}
-NAV = {"raw": "raw", "clean": "roles", "roles": "roles", "goals": "goals", "results": "results", "report": "results"}
+STEP = {"raw": 0, "clean": 1, "roles": 1, "goals": 1, "results": 2, "report": 2}
+NAV = {"raw": "raw", "clean": "roles", "roles": "roles", "goals": "roles", "results": "results", "report": "results"}
 
 
 def _idle(pg):
@@ -215,17 +215,17 @@ def test_raw_results_table_and_plot(pg, tmp_path):
 def test_clean_scenarios_and_parameters(pg):
     _fresh(pg)
     _step(pg, "roles")
-    radio = lambda col, role: pg.locator(f"input[aria-label='{col}: {role}']")
-    if not radio("sim_version", "ignore").is_checked():                              # the constant one: not used
+    radio = lambda col, role: pg.locator(f"select[aria-label='Role of {col}'][data-role='{role}']").count() == 1
+    if not radio("sim_version", "ignore"):                              # the constant one: not used
         pg.locator(".sw-side-step .btn", has_text="as not used").click()
-    pg.wait_for_function("document.querySelector(\"input[aria-label='sim_version: ignore']\").checked")
+    pg.wait_for_function("document.querySelector(\"select[aria-label='Role of sim_version'][data-role='ignore']\") !== null")
     for c in ("scenario_wind_mps", "scenario_payload_kg", "scenario_gusts"):
-        assert radio(c, "hold").is_checked()
+        assert radio(c, "hold")
     for c in ("kp_roll", "ki_roll", "filter_hz"):
-        assert radio(c, "param").is_checked()
+        assert radio(c, "param")
     stat = lambda label: pg.locator(".sw-shape .sw-stat", has_text=label).locator(".sw-stat-value").inner_text()
     assert stat("Parameter sets") == "45" and stat("Combinations to hold in") == "18"
-    radio("ki_roll", "hold").check()                                                 # what if ki were a scenario
+    pg.locator("select[aria-label='Role of ki_roll']").select_option("hold")                                                 # what if ki were a scenario
     pg.wait_for_function("[...document.querySelectorAll('.sw-shape .sw-stat')].some(e => e.innerText.includes('Combinations') && e.innerText.includes('54'))")
     assert stat("Parameter sets") == "15"
     pg.locator(".sw-toolrow .btn", has_text="Reset to guessed roles").click()
@@ -331,7 +331,7 @@ def test_save_reopen_and_close(pg):
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .fs-row", has_text="drone.svsweep").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function(f"document.querySelectorAll('.sw-pills .sw-tbl-pill').length === {n + 1}")
-    assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == "3"              # where it was saved: the goal
+    assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == "2"              # where it was saved: Columns and goal
     pg.wait_for_function("document.querySelectorAll('.sw-limit-met').length === 2")
     pg.locator(".sw-pills .sw-tbl-pill.on .x").click()
     pg.wait_for_function(f"document.querySelectorAll('.sw-pills .sw-tbl-pill').length === {n}")
@@ -350,10 +350,10 @@ def test_a_table_with_no_parameter_still_opens(pg, tmp_path):
     goto_folder(pg, str(tmp_path))
     pg.locator(".dialog .fs-row", has_text="flat.csv").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".sw-raw .sw-table")                                        # the raw results first, always
-    _step(pg, "goals")
+    _step(pg, "results")
     pg.wait_for_selector(".sw-banner:has-text('No column is a parameter')")
     pg.locator(".sw-banner .btn", has_text="Columns").click()
-    pg.locator("input[aria-label='a: param']").check()
+    pg.locator("select[aria-label='Role of a']").select_option("param")
     pg.wait_for_function("+[...document.querySelectorAll('.sw-shape .sw-stat')].find(e => e.innerText.includes('Parameter sets')).querySelector('.sw-stat-value').innerText === 4")
 
 
@@ -396,9 +396,9 @@ def test_a_sets_recordings_open_in_recordings(pg, tmp_path):
     (tmp_path / "with_recordings.csv").write_text("\n".join(rows) + "\n")
     _open_table(pg, tmp_path, "with_recordings.csv")
     _step(pg, "roles")
-    assert pg.locator("input[aria-label='recording: ident']").is_checked()
+    assert pg.locator("select[aria-label='Role of recording'][data-role='ident']").count() == 1
     assert pg.locator(".sw-ident-kind").input_value() == "recording"
-    pg.locator("input[aria-label='scenario: hold']").check()
+    pg.locator("select[aria-label='Role of scenario']").select_option("hold")
     _step(pg, "results")
     pg.locator(".sw-table tbody tr").first.click()
     pg.locator(".sw-detail .btn", has_text="recordings in Recordings").click()
@@ -421,9 +421,9 @@ def test_a_runs_recording_found_by_its_number(pg, tmp_path):
     (tmp_path / "by_number.csv").write_text("\n".join(rows) + "\n")
     _open_table(pg, tmp_path, "by_number.csv")
     _step(pg, "roles")
-    pg.locator("input[aria-label='scenario: hold']").check()
-    if not pg.locator("input[aria-label='run_id: ident']").is_checked():
-        pg.locator("input[aria-label='run_id: ident']").check()
+    pg.locator("select[aria-label='Role of scenario']").select_option("hold")
+    if not pg.locator("select[aria-label='Role of run_id'][data-role='ident']").count() == 1:
+        pg.locator("select[aria-label='Role of run_id']").select_option("ident")
     pg.locator(".sw-ident-kind").first.select_option("id")
     _step(pg, "results")
     pg.locator(".sw-table tbody tr", has_text="2").first.click()        # gain 2: runs 4, 5, 6
@@ -547,7 +547,7 @@ def test_undo_redo_and_the_studies_open_again(pg):
     pg.wait_for_selector(".app")
     _to_sweeps(pg)
     pg.wait_for_selector(".sw-steps")
-    assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == "3"
+    assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == "2"
     assert pg.locator(".sw-goal-table tr.sw-goal-on").count() == 1
     assert undo.is_disabled()                                        # what was reopened is not a change to undo
 
@@ -897,8 +897,8 @@ def test_nothing_holds_leads_somewhere(pg):
     # R48-J2: said once - "0 of 45 hold" is the count's; the best set's box does not say it again
     assert pg.locator(".sw-left").inner_text().lower().count("no set holds") == 0
     assert "none is ranked" not in box.inner_text()
-    box.locator("button[data-go=goals]").click()
-    pg.wait_for_function("document.querySelector('.sw-step-btn.on')?.dataset.step === 'goals'")
+    box.locator("button[data-go=roles]").click()
+    pg.wait_for_function("document.querySelector('.sw-step-btn.on')?.dataset.step === 'roles'")
     pg.locator("[data-testid=sw-blockers]").wait_for()
     _step(pg, "results")
     pg.locator(".sw-center [data-testid=sw-best-none] button[data-go=decide]").click()
@@ -1115,7 +1115,7 @@ def test_the_best_set_while_editing_a_goal(pg):
     assert pg.locator(".sw-left .sw-best").count() == 0                      # shown once
     card.locator(".btn", has_text="Open it").click()
     pg.wait_for_selector(".sw-detail")
-    assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == "4"
+    assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == "3"
     card.locator(".btn[data-act=near]").click()                              # a table alone: Next runs, near the best
     pg.wait_for_selector(".sw-flow[data-flow=next]")
     assert pg.evaluate("window.__svSweeps.doc().view.next.kinds") == ["best"]
@@ -1127,7 +1127,7 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     it is gone; what to optimize beside it; the results: parameter sets, all runs, charts, report; undo beside Keep."""
     _fresh(pg)
     assert pg.locator(".sw-step-btn").all_inner_texts()[0].startswith("1\nData")
-    assert pg.locator(".sw-step-btn").count() == 5 and pg.locator(".sw-area-btn").count() == 0
+    assert pg.locator(".sw-step-btn").count() == 4 and pg.locator(".sw-area-btn").count() == 0
     _step(pg, "goals")
     # review C1: no limit yet - not "45 of 45 hold" but every set shown, none judged
     pg.wait_for_selector(".sw-goal-count .sw-no-goal")
@@ -1179,7 +1179,7 @@ def test_sweeps_runs_tab_pareto_and_clear(pg):
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
     pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
-    pg.locator(".sw-step-btn[data-step='goals']").click()
+    pg.locator(".sw-step-btn[data-step='roles']").click()
     pg.locator("select[aria-label='Optimize energy_wh']").select_option("min")
     pg.wait_for_selector(".sw-optimize-now:has-text('energy_wh')")                # (CC3: the "more than one?" hint is the column's tooltip)
     assert "More than one to optimize?" in pg.locator(".sw-goal-table th[title]").last.get_attribute("title")

@@ -151,7 +151,9 @@ export interface Tolerance {
   dist?: "uniform" | "triangular" | "normal";
 }
 
-export interface Objective { column: string; direction: "max" | "min"; weight: number }
+export interface Objective { column: string; direction: "max" | "min"; weight: number;
+  /** SM-E17: a study's table - the output's scale in the weighted score, as the study keeps it (sweeps/objective.ts) */
+  lo?: number; hi?: number }
 
 export const emptyQuestion = (): Question => ({ holdValues: {}, goal: null, conditions: [], derived: [], outputAgg: "mean", objectives: [], exclude: [],
   goals: [newGoal("1")], active: 0, combine: "and", removed: [] });
@@ -189,11 +191,11 @@ export function upgradeQuestion(q: Partial<Question>): Question {
 }
 
 /** The steps of the work, in order (2026-11-01, the owner's redesign): the data (the table, merged
- *  tables, as a table and as lines), the columns (what each one is), the goal (limits on columns and
- *  what to optimize), the results. "clean", "report" and "run" are older steps: a saved study that
- *  stands on one opens on its place now (normStep) - the columns, the report tool, the run tool. */
+ *  tables, as a table and as lines), the columns (what each one is, its limits and what to optimize), the
+ *  results. "clean", "goals", "report" and "run" are older steps: a saved study that stands on one opens on
+ *  its place now (normStep) - the columns, the report tool, the run tool. */
 export type Step = "raw" | "clean" | "roles" | "goals" | "results" | "report" | "run";
-export const normStep = (s: Step): Step => (s === "clean" ? "roles" : s === "report" || s === "run" ? "results" : s);
+export const normStep = (s: Step): Step => (s === "clean" || s === "goals" ? "roles" : s === "report" || s === "run" ? "results" : s);
 
 /** What the middle of the area shows. */
 /** A line of the study's journal (S08): when, what kind of step, its details (rendered in the

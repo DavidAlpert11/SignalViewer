@@ -53,7 +53,7 @@ function TableSamples({ study }: { study: Study }) {
       <summary><b>{t("mcTitle")}</b> <span className="hint">{on ? "✓" : ""}</span></summary>
       {on ? <>
         <Found study={study} />
-        <StatLine stat={study.question.monteCarlo?.statistic ?? "mean"} goal={() => useSweeps.getState().setView({ step: "goals" })} />
+        <StatLine stat={study.question.monteCarlo?.statistic ?? "mean"} goal={() => useSweeps.getState().setView({ step: "roles" })} />
       </> : <p className="hint mc-none">{t("mcNoColumn")}</p>}
     </details>
   );
@@ -71,7 +71,7 @@ function StudyMonteCarlo({ table }: { table?: Study }) {
   const mc = mcOf(study);
   const b = study.monte_carlo ?? {};
   const set = (o: Parameters<typeof setMonteCarlo>[1]) => editStudy((x) => setMonteCarlo(x, o));
-  const goal = () => (table ? useSweeps.getState().setView({ step: "goals" }) : goFlow("goal"));
+  const goal = () => (table ? useSweeps.getState().setView({ step: "roles" }) : goFlow("columns"));
   return (
     <details className="sw-fold mc-section" data-on={mc ? "1" : "0"} open={!!mc}>
       <summary><b>{t("mcTitle")}</b> <span className="hint">{mc ? t("mcN", { n: fmtInt(mc.count, lang) }) : ""}</span></summary>

@@ -1,11 +1,13 @@
 /* EV0c (owner, 2026-12-12): the Columns step of a study run from the app - the definition. The columns its runs will
    write, before any table exists (or beside the table it was started from): each one's role, and for the inputs the
-   envelope - the values to run as typed (MATLAB-style: `1:1:15, 18`) and their count; the tiles *In the envelope* and
-   *Not run yet*; the side holds the linked parameters and the conditions on the inputs. Every edit is the study
+   envelope - the values to run as typed (MATLAB-style: `1:1:15, 18`) and their count; for the outputs (and the inputs)
+   what is asked of them - at least, at most, what to optimise and its weight (SM-E17: the goal lives here, on the study
+   file's own `constraints` and `objective`); the tiles *In the envelope* and *Not run yet*; the side holds the goal's
+   rarer parts, the linked parameters and the conditions on the inputs. Every edit is the study
    file's own blocks (sweeps/setup.ts) through editStudy - one Undo with the tables. Only what the runs are: how to
-   run them and round 1 are Next runs' (after the Goal - owner, 2026-12-12). */
+   run them and round 1 are Next runs' (owner, 2026-12-12). */
 import { useState } from "react";
-import { fmtInt, useT, type TKey } from "../../i18n";
+import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
@@ -14,10 +16,14 @@ import { notifyError } from "../../sweeps/notify";
 import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
-import { addColumns, badLinks, headerNames, linkGroups, mcOf, paramNames, parseValues, planColumns, readiness, removeColumn, seedsText, setEnvelope, setLink, setPlanRole, setSource,
-  type PlanRole } from "../../sweeps/setup";
+import { addColumns, badLinks, dropColumn, dropScales, headerNames, linkGroups, mcOf, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
+  setEnvelope, setLink, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanRole, setPlanTerm, setSource, type PlanRole } from "../../sweeps/setup";
 import MonteCarloSection from "./MonteCarloSection";
-import { baseOf, roleList, thClass } from "../../sweeps/columnRoles";
+import { baseOf } from "../../sweeps/columnRoles";
+import { scaled, shareOf } from "../../sweeps/objective";
+import { JUDGES, type Judge } from "../../sweeps/model";
+import { LimitBox, OptimizeSelect, RoleSelect, WeightBox } from "./ColumnCells";
+import { GoalHead, McStatSelect } from "./GoalsStep";
 import { chooseMany, prompt } from "../Overlays";
 import { Stat } from "./Shape";
 import { Field } from "./Field";
@@ -25,8 +31,6 @@ import { SourceCell } from "./CommandPreview";
 import { ColumnsFileButton } from "./ColumnsFile";
 import { TreeEditor } from "./OptionsEditor";
 
-/** The opened table's roles (sweeps/columnRoles.ts), identifiers left out: the app makes the run ids. */
-const ROLES = roleList("plan") as { r: PlanRole; key: TKey; tip: TKey }[];
 /** an input: its envelope (values to run) is typed here */
 const isInput = (r: PlanRole) => baseOf(r) === "param" || baseOf(r) === "hold";
 
@@ -51,7 +55,12 @@ export default function PlanColumns() {
   const cols = planColumns(study), r = readiness(study), mc = mcOf(study);
   const src = study.launcher?.sources ?? {}, withFiles = files || Object.keys(src).length > 0;
   const inputs = cols.filter((c) => isInput(c.role)).map((c) => c.name);
-  const width = ROLES.length + (withFiles ? 5 : 4);
+  const g = planGoal(study), weights = g.terms.length > 1;
+  const width = 8 + (withFiles ? 1 : 0) + (weights ? 1 : 0);
+  const limit = (col: string, op: ">=" | "<=", text: string) => {
+    const v = Number(text.replace(/,/g, ""));
+    if (!text || Number.isFinite(v)) editStudy((x) => setPlanLimit(x, col, op, text ? v : null));
+  };
   const sent = (study.history ?? []).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
   const about = (n: number) => (pool?.estimated ? t("plAbout", { n: fmtInt(n, lang) }) : fmtInt(n, lang));
   // a parameter with no values typed yet is not "continuous" (the student's review C2): say what is missing
@@ -62,6 +71,19 @@ export default function PlanColumns() {
     : r.fullRuns !== null ? fmtInt(Math.max(0, r.fullRuns - sent), lang) : "–";
   const countOf = (c: { name: string; count: number | null }) => pool?.params.find((x) => x.name === c.name)?.count ?? c.count;
   const seen = Object.fromEntries([...(guess?.params ?? []), ...(guess?.scenarios ?? [])].map((x) => [x.name, x.values]));
+  /** what is asked of the column: an output, or a number we choose */
+  const goalCells = (c: { name: string; role: PlanRole }) => {
+    const out = c.role === "output", lim = g.limits[c.name] ?? {}, i = g.terms.findIndex((x) => x.column === c.name);
+    if (!out && c.role !== "param") return <><td /><td /><td />{weights && <td />}</>;
+    return (
+      <>
+        {([">=", "<="] as const).map((op) => <td key={op}><LimitBox col={c.name} op={op} value={lim[op] ?? null} className="pg-limit" onSet={(v) => limit(c.name, op, v)} /></td>)}
+        <td>{out && <OptimizeSelect col={c.name} value={i >= 0 ? g.terms[i].direction : ""} onChange={(d) => editStudy((x) => setPlanTerm(x, c.name, { direction: d }))} />}</td>
+        {weights && <td>{i >= 0 && <WeightBox col={c.name} weight={g.terms[i].weight} share={shareOf(g.terms.map((x) => x.weight), i)}
+          onSet={(w) => editStudy((x) => setPlanTerm(x, c.name, { weight: w }))} />}</td>}
+      </>
+    );
+  };
   const paste = async () => {
     const line = await prompt(t("plPasteTitle"), t("plPasteLabel"), "");
     const names = line ? headerNames(line) : [];
@@ -91,39 +113,33 @@ export default function PlanColumns() {
           <Stat label={t("swCombos")} value={r.combos} />
         </div>
         <div className="sw-table-wrap">
-          <table className="sw-table sw-roles pl-cols">
+          <table className="sw-table sw-roles sw-goal-table sw-sticky-first pl-cols">
             <thead><tr><th>{t("swColumn")}</th>
-              {ROLES.map(({ r: role, key, tip }) => <th key={role} className={thClass(role)} title={t(tip)}>{t(key)}</th>)}
-              <th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th><th>{t("plCount")}</th>{withFiles && <th title={t("suSourcesTip")}>{t("plFile")}</th>}<th /></tr></thead>
+              <th>{t("swRole")}</th><th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th><th>{t("plCount")}</th><GoalHead weights={weights} />{withFiles && <th title={t("suSourcesTip")}>{t("plFile")}</th>}<th /></tr></thead>
             <tbody>
               {cols.map((c) => (
-                <tr key={c.name} data-col={c.name} data-role={c.role} className={c.role === "ignore" ? "sw-unused" : ""}>
-                  <td className="sw-col-name"><Cell value={c.name} label={t("swColumn")} onDone={(v) => {
-                    const n = v.trim();
-                    if (!n || n === c.name) return;
-                    editStudy((x) => { const text = c.text; x = removeColumn(x, c.name); x = setPlanRole(x, n, c.role); if (src[c.name]) x = setSource(x, n, src[c.name]); return text ? setEnvelope(x, n, text) : x; });
-                  }} /></td>
-                  {ROLES.map(({ r: role }) => (
-                    <td key={role} className="sw-radio"><input type="radio" name={`plan-${c.name}`} checked={c.role === role} aria-label={`${c.name}: ${role}`}
-                      onChange={() => editStudy((x) => { x = setPlanRole(x, c.name, role); return isInput(role) ? x : setSource(x, c.name, ""); })} /></td>
-                  ))}
+                <tr key={c.name} data-col={c.name} data-role={c.role} className={`${c.role === "ignore" ? "sw-unused" : ""}${g.limits[c.name] || g.terms.some((x) => x.column === c.name) ? " sw-goal-on" : ""}`}>
+                  <td className="sw-col-name"><Cell value={c.name} label={t("swColumn")} onDone={(v) => editStudy((x) => renameColumn(x, c.name, v))} /></td>
+                  <td className="sw-role-cell"><RoleSelect name={c.name} value={c.role} where="plan"
+                    onChange={(role) => editStudy((x) => { x = setPlanRole(x, c.name, role); return isInput(role) ? x : setSource(x, c.name, ""); })} /></td>
                   <td className="pl-envelope">{isInput(c.role)
                     ? <Cell value={c.text} label={t("plEnvelope")} className="pl-text"
                         ph={seen[c.name] ? t("plSeen", { list: seen[c.name]!.slice(0, 6).join(", ") }) : c.role === "param" ? "1:1:15, 18" : c.role === "option" ? "A, B" : "0, 5, 10"}
                         onDone={(v) => editStudy((x) => setEnvelope(x, c.name, v))} />
                     : <span className="hint">{t(c.role === "output" ? "plWritten" : "plNotUsed")}</span>}</td>
                   <td className="num pl-count">{isInput(c.role) ? (countOf(c) === null ? (c.text ? t("plContinuous") : "–") : fmtInt(countOf(c)!, lang)) : ""}</td>
+                  {goalCells(c)}
                   {withFiles && <td className="pl-file">{isInput(c.role) && <SourceCell name={c.name} all={inputs} found={found} />}</td>}
                   <td><button className="iconbtn" aria-label={t("suRemove", { name: c.name })} title={t("suRemove", { name: c.name })}
-                    onClick={() => editStudy((x) => removeColumn(x, c.name))}>×</button></td>
+                    onClick={() => editStudy((x) => dropColumn(x, c.name))}>×</button></td>
                 </tr>
               ))}
               {/* MC: the seed column is the app's - its values are Monte Carlo's seeds (at the side), never typed here */}
               {mc && <tr className="pl-mc-row" data-col={mc.column} data-role="mc_seed" title={t("mcSeedRowHint")}>
                 <td className="sw-col-name"><span className="sw-ellipsis">{mc.column}</span></td>
-                {ROLES.map(({ r: role }) => <td key={role} className="sw-radio"><input type="radio" disabled checked={role === "mc_seed"} aria-label={`${mc.column}: ${role}`} /></td>)}
+                <td className="sw-role-cell"><RoleSelect name={mc.column} value="mc_seed" where="plan" disabled onChange={() => {}} /></td>
                 <td className="pl-envelope hint pl-mc-seeds">{t("mcSeedRow", { seeds: "" })}<bdi dir="ltr">{seedsText(mc.seeds)}</bdi></td>
-                <td className="num pl-count">{fmtInt(mc.count, lang)}</td>{withFiles && <td />}<td /></tr>}
+                <td className="num pl-count">{fmtInt(mc.count, lang)}</td><td /><td /><td />{weights && <td />}{withFiles && <td />}<td /></tr>}
               {adding && <tr><td colSpan={width}><Cell value="" label={t("swColumn")} ph={t("plNewColumn")} className="pl-new"
                 onDone={(v) => { setAdding(false); const n = v.trim(); if (n) editStudy((x) => setPlanRole(x, n, "param")); }} /></td></tr>}
               {!cols.length && !adding && <tr><td colSpan={width} className="hint pl-empty">{t("plEmpty")}</td></tr>}
@@ -131,11 +147,56 @@ export default function PlanColumns() {
           </table>
         </div>
         {poolError && <p className="sw-warn pl-pool-error" role="alert">{poolError}</p>}
+        <PlanGoalLine />
         <p className="hint pl-hint">{t("plHint")}</p>
-        <p className="hint pl-round-where">{t("plRoundWhere")} <button className="linklike pl-to-next" onClick={() => goFlow("next")}>{t("swCenterNext")} →</button></p>
-        <div className="card-next pl-next"><button className="btn outline pl-to-goal" onClick={() => goFlow("goal")}>{t("plToGoal")} →</button></div>
+        <div className="card-next pl-next"><button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} →</button></div>
       </main>
     </div>
+  );
+}
+
+/** Under the table: what the goal says now, and that the next rounds go by it. */
+function PlanGoalLine() {
+  const t = useT();
+  const study = useStudyPanel((x) => x.study)!;
+  const g = planGoal(study);
+  const ws = g.terms.map((x) => x.weight);
+  const say = g.terms.length ? g.terms.map((x, i) => `${x.direction === "max" ? "↑" : "↓"} ${x.column}${ws.length > 1 ? ` ${Math.round(shareOf(ws, i) * 100)}%` : ""}`).join(" · ")
+    : g.expr ? `${g.sense === "max" ? "↑" : "↓"} ${g.expr}` : "";
+  return (
+    <p className={`pg-now ${say ? "hint" : "sw-warn"}`} data-goal={say ? "1" : "0"} role="status">{say ? <>{t("pgDrives")} <bdi dir="ltr" className="mono">{say}</bdi>
+      {g.terms.some(scaled) && <> <button className="linklike sw-rescale" title={t("swRescaleHint")} onClick={() => editStudy(dropScales)}>{t("swRescale")}</button></>}</> : t("pgNoGoal")}</p>
+  );
+}
+
+/** The goal's rarer parts: how a set is judged over its runs, conditions of other forms, an expression to optimise. */
+function PlanGoalSide() {
+  const t = useT();
+  const study = useStudyPanel((x) => x.study)!;
+  const g = planGoal(study), mc = mcOf(study);
+  const own = g.terms.length ? "" : g.expr;              // an expression written by hand, not a column
+  return (
+    <details className="sw-fold pg-more" open={g.other.length > 0 || !!own || !!mc}>
+      <summary><b>{t("pgMore")}</b></summary>
+      {/* MC: the two levels - over a set's samples, then across the scenarios */}
+      {mc && <McStatSelect value={mc.statistic} onChange={(s) => editStudy((x) => setMonteCarlo(x, { statistic: s }))} />}
+      <label className="sw-field sw-judge" title={t("swJudgeHint")}>{t(mc ? "mcAcross" : "swJudgeBy")}
+        <select className="pg-judge" value={study.tables[0]?.aggregate ?? "worst"} onChange={(e) => editStudy((x) => setAggregate(x, e.target.value as Judge))}>
+          {JUDGES.map((j) => <option key={j} value={j}>{t(`swJudge_${j}`)}</option>)}
+        </select></label>
+      <label className="sw-field">{t("pgOther")}
+        <textarea key={g.other.join("\n")} className="su-in pg-other" dir="ltr" rows={3} spellCheck={false} defaultValue={g.other.join("\n")}
+          aria-label={t("pgOther")} placeholder="overshoot < 5"
+          onBlur={(e) => { const v = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean); if (v.join("\n") !== g.other.join("\n")) editStudy((x) => setPlanOther(x, v)); }} />
+      </label>
+      <p className="hint">{t("pgOtherHint")}</p>
+      <label className="sw-field">{t("pgExpr")}
+        <Cell value={own} className="pg-expr" label={t("pgExpr")} ph="energy + 10 * overshoot" onDone={(v) => editStudy((x) => setPlanObjective(x, v, g.sense))} />
+      </label>
+      {own && <div className="seg">{(["min", "max"] as const).map((d) => <button key={d} className={g.sense === d ? "on" : ""} aria-pressed={g.sense === d}
+        onClick={() => editStudy((x) => setPlanObjective(x, own, d))}>{t(d === "min" ? "swMinimize" : "swMaximize")}</button>)}</div>}
+      <p className="hint">{t("pgExprHint")}</p>
+    </details>
   );
 }
 
@@ -169,6 +230,7 @@ function PlanSide() {
           onClick={() => { void link(); }}>{t("plLink")}…</button>
       </details>
       {/* SX3: the design choices of a study run from the app - values from each parameter's envelope as typed */}
+      <PlanGoalSide />
       <MonteCarloSection />
       <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
         onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} />

@@ -73,6 +73,27 @@
          "min",
          "max"
         ]
+       },
+       "terms": {
+        "type": "array",
+        "description": "SM-E17: two outputs or more to optimise, each with a weight; expr (sense min) is made from them: the sum of weight x the output scaled between lo (best) and hi (worst). lo / hi: measured once on the runs that meet the limits, then kept",
+        "items": {
+         "type": "object",
+         "properties": {
+          "column": { "type": "string" },
+          "direction": { "enum": ["min", "max"] },
+          "weight": { "type": "number", "minimum": 0 },
+          "lo": { "type": "number" },
+          "hi": { "type": "number" },
+          "expr": { "type": "string", "description": "a formula column's formula, in brackets" }
+         },
+         "required": ["column"],
+         "additionalProperties": true
+        }
+       },
+       "made": {
+        "type": "string",
+        "description": "SM-E17: expr as it was made from terms; when expr is another one it was written by hand, and terms are not read"
        }
       },
       "required": [],

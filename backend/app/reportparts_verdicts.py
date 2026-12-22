@@ -31,7 +31,10 @@ W: Dict[str, Dict[str, Any]] = {
         "state_runs_pass": "Every declared criterion passed in every run ({m} criteria, {R} runs).",
         "cells": " - counted per criterion × run",
         "state_pass_doubt": "Every declared criterion passed ({of}), but the data quality is in doubt - see Data quality.",
-        "state_obs": "Nothing here can fail: no checks file or profile was given.",
+        # no criteria declared: ONE line says what was and was not checked (the tables of verdicts that do not exist are left out)
+        "state_obs": "nothing can pass or fail here (no checks file, no chosen profile); the report lists observations only: {k} outside of {n} looked at{src}.",
+        "state_obs0": "nothing can pass or fail here (no checks file, no chosen profile), and the app's automatic check found nothing to judge in these signals.",
+        "win_of": "{run}: {win}",
         "counts": "✔ {pass} passed · ✖ {fail} failed · ? {inconclusive} inconclusive · – {not_evaluated} not evaluated",
         "partial": " ({n} only partly checkable)", "waived": " · {n} waived",
         "obs_count": "Observations (never a Fail): {k} outside of {n} looked at{src}.",
@@ -125,7 +128,9 @@ W: Dict[str, Dict[str, Any]] = {
         "state_runs_pass": "כל קריטריון מוצהר עבר בכל ריצה ({m} קריטריונים, {R} ריצות).",
         "cells": " - נספר לפי קריטריון × ריצה",
         "state_pass_doubt": "כל הקריטריונים המוצהרים עברו ({of}), אך איכות הנתונים מוטלת בספק - ראו איכות הנתונים.",
-        "state_obs": "שום דבר כאן לא יכול להיכשל: לא ניתן קובץ בדיקות או פרופיל.",
+        "state_obs": "שום דבר כאן לא יכול לעבור או להיכשל (אין קובץ בדיקות ואין פרופיל שנבחר); הדוח מציג תצפיות בלבד: {k} מחוץ לגבול מתוך {n} שנבדקו{src}.",
+        "state_obs0": "שום דבר כאן לא יכול לעבור או להיכשל (אין קובץ בדיקות ואין פרופיל שנבחר), והבדיקה האוטומטית של האפליקציה לא מצאה מה לשפוט בסיגנלים האלה.",
+        "win_of": "{run}: {win}",
         "counts": "✔ {pass} עברו · ✖ {fail} נכשלו · ? {inconclusive} לא חד-משמעיים · – {not_evaluated} לא הוערכו",
         "partial": " ({n} ניתנים לבדיקה רק בחלקם)", "waived": " · {n} בפטור",
         "obs_count": "תצפיות (אף פעם לא כישלון): {k} מחוץ לגבול מתוך {n} שנבדקו{src}.",
@@ -316,20 +321,33 @@ def _counts(w: Dict[str, Any], s: Dict[str, Any]) -> str:
     return out
 
 
-def _obs_line(w: Dict[str, Any], s: Dict[str, Any], rows: Sequence[Dict[str, Any]]) -> str:
-    """A1: the observations counted from the same rows, and where the ones outside come from - the automatic check
-    (`check --auto` counts the same), a suggested profile's limits."""
+def said_above(p: Part) -> bool:
+    """The document opens with [[bottomline]]: when nothing was declared its one line says so, and the parts under it
+    ([[verdicts]], [[coverage]], [[comparison]], [[campaign]]) do not say it again - an empty one writes nothing and its
+    heading goes (app/reportparts.py QUIET_UNDER). Written alone, each still says its one italic line."""
+    return "bottomline" in p.doc_parts
+
+
+def _obs_src(w: Dict[str, Any], rows: Sequence[Dict[str, Any]]) -> str:
+    """Where the observations outside come from - the automatic check (`check --auto` counts the same), a suggested
+    profile's limits: " (3 by ..., 3 by ...)", or ''."""
     out = [r for r in rows if not r["normative"] and r["verdict"] == vd.FAIL]
-    k = {"auto": sum(r["source"] == "automatic check" for r in out), "profile": sum(r["source"].startswith("profile") for r in out)}
+    k = {"auto": sum(r["source"] == vd.AUTO_SOURCE for r in out), "profile": sum(vd.of_profile(r) for r in out)}   # not by the source's (translated) words
     k["other"] = len(out) - k["auto"] - k["profile"]
     src = ", ".join(w["obs_src"][x].format(n=n) for x, n in k.items() if n)
-    return w["obs_count"].format(n=s["observations"], k=s["observations_outside"], src=" (%s)" % src if src else "")
+    return " (%s)" % src if src else ""
 
 
-def _state_line(w: Dict[str, Any], s: Dict[str, Any]) -> str:
+def _obs_line(w: Dict[str, Any], s: Dict[str, Any], rows: Sequence[Dict[str, Any]]) -> str:
+    """A1: the observations counted from the same rows, and where the ones outside come from."""
+    return w["obs_count"].format(n=s["observations"], k=s["observations_outside"], src=_obs_src(w, rows))
+
+
+def _state_line(w: Dict[str, Any], s: Dict[str, Any], rows: Sequence[Dict[str, Any]] = ()) -> str:
     st, of = s["state"], s["total"] - s["counts"][vd.WAIVED]
-    if st == "findings_only":
-        why = w["state_obs"].format(n=s["observations"], k=s["observations_outside"])
+    if st == "findings_only":                            # one line: nothing declared, and what was looked at all the same
+        why = (w["state_obs"].format(n=s["observations"], k=s["observations_outside"], src=_obs_src(w, rows))
+               if s["observations"] else w["state_obs0"])
     elif st == vd.FAIL:
         why = w["state_fail"].format(n=s["counts"][vd.FAIL], of=of)
     elif st == vd.INCONCLUSIVE and s["doubt"] and not s["counts"][vd.INCONCLUSIVE]:
@@ -347,12 +365,17 @@ def _windows(p: Part, rids: Sequence[str]) -> List[str]:
     from app.validity import active_window
     w = _w(p)
     out = []
+    of = []
     for rid in rids:
         win = active_window(p.store, rid)
         if win:
             out.append(w["how_win"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)),
                                            t1=vd.fmt(round(win["t1"], 1))))
+            of.append(w["win_of"].format(run=p.store.get(rid).name, win=out[-1]))
+    same = len(set(out)) == 1 and len(out) == len(rids)  # one window that is every run's needs no name
     out = sorted(set(out))
+    if 1 < len(rids) and len(out) <= 2 and not same:     # a window is some file's: say whose
+        return of
     if len(out) > 2:                                     # many runs, each its own window: one line, the details in Coverage
         wins: List[Dict[str, Any]] = [x for x in (active_window(p.store, rid) for rid in rids) if x]
         return [w["how_wins"].format(how=w.get(wins[0]["how"], wins[0]["how"]), n=len(wins),
@@ -368,7 +391,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         return
     j = judged(p, rids)
     s, rows = j["summary"], j["rows"]
-    head = _state_line(w, s)
+    head = _state_line(w, s, rows)
     per_run = len(rids) > 1 and not any(r["kind"] == "fidelity" for r in rows if r["normative"])   # a pair's check is not per run
     if per_run and s["state"] in (vd.FAIL, vd.PASS):     # A1: several runs - criteria first, the cells labelled
         c = vd.campaign(rows, [p.store.get(r).name for r in rids])
@@ -377,8 +400,6 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             head = "%s - %s" % (w["state"][s["state"]], w[k].format(k=sum(1 for ch in c["checks"] if ch["fail"]),
                                                                   m=len(c["checks"]), r=len(c["runs_failed"]), R=len(rids)))
     p.say(head)
-    if s["state"] == "findings_only" and s["observations"]:
-        p.say(_obs_line(w, s, rows))
     if s["state"] != "findings_only":
         p.say(_counts(w, s) + (w["cells"] if per_run else "") + (" · " + _obs_line(w, s, rows)
                                if s["observations"] else ""))
@@ -777,7 +798,7 @@ def verdicts(p: Part, rids: List[str], arg: str, o: Dict):
     if norm:
         p.say(table(w["head"], [_row(w, r) for r in norm]))
         p.say("*%s*" % w["footer"].format(counts=_counts(w, j["summary"])))
-    else:
+    elif not said_above(p):                              # the opening said it once: no line about a table that is not there
         p.say("*%s*" % w["no_crit"])
     obs = [r for r in rows if not r["normative"] and r["verdict"] == vd.FAIL]
     if obs and (o.get("all") or not norm):
@@ -793,13 +814,15 @@ def coverage(p: Part, rids: List[str], arg: str, o: Dict):
     j = judged(p, rids)
     norm = [r for r in j["rows"] if r["normative"]]
     if not norm:
+        if said_above(p):                                # the opening said it once: no table of zeros (its heading goes too)
+            return
         p.say("*%s*" % w["cov_none"])
     lines = []
     for rid in rids:
         name = p.store.get(rid).name
         mine = [r for r in norm if r["run"] == name]
         win = active_window(p.store, rid)
-        span = ("%s %s – %s s" % (w.get(win["how"], win["how"]), vd.fmt(round(win["t0"], 1)), vd.fmt(round(win["t1"], 1)))
+        span = (w["id_phase"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)), t1=vd.fmt(round(win["t1"], 1)))
                 if win else w["cov_own"] if any(r["window"] for r in mine) else w["cov_all"])
         lines.append([name, str(len(mine)), str(sum(r["verdict"] in (vd.PASS, vd.FAIL) for r in mine)),
                       str(sum(r["verdict"] == vd.NOT_EVALUATED for r in mine)), str(sum(r["partial"] for r in mine)), span])
@@ -829,8 +852,10 @@ def quality(p: Part, rids: List[str], arg: str, o: Dict):
                       if any(r.get("gated") and r["run"] == p.store.get(rid).name for r in j["rows"]) else w["q_ok"]])
     p.say(table(w["q_head"], lines))
     hit = [r for r in j["rows"] if r.get("gated")]
-    p.say(w["q_affected"] + "\n" + "\n".join("- ? %s · id `%s` - %s" % (_crit(r), r["id"], r["reason"]) for r in hit)
-          if hit else "*%s*" % w["q_none_affected"])
+    if hit:
+        p.say(w["q_affected"] + "\n" + "\n".join("- ? %s · id `%s` - %s" % (_crit(r), r["id"], r["reason"]) for r in hit))
+    elif any(r["normative"] for r in j["rows"]):         # with no verdicts there is none to be affected: not said
+        p.say("*%s*" % w["q_none_affected"])
     p.say("*%s*" % w["q_note"])
 
 
@@ -841,7 +866,9 @@ def method(p: Part, rids: List[str], arg: str, o: Dict, command: Optional[str] =
     cfg = j["config"]
     inputs = ", ".join("%s `%s`" % (i["name"], (i["sha256"] or "—")[:8]) for i in cfg["inputs"])
     checks = "".join("; %s `%s`" % (c["name"], (c["sha256"] or "—")[:8]) for c in cfg["checks"])
-    p.say(w["m_vocab"])
+    declared = any(r["normative"] for r in j["rows"])
+    if declared:                                         # the verdicts' words only where there are verdicts
+        p.say(w["m_vocab"])
     p.say(w["m_rule"])
     # A6: the flight window only where there is one (a bench or a step response is judged over each criterion's own)
     p.say(w["m_window"] if _windows(p, rids) else w["m_window_all"])
@@ -849,7 +876,8 @@ def method(p: Part, rids: List[str], arg: str, o: Dict, command: Optional[str] =
     defs = [w["m_def"][k] for k in ("overshoot", "rise", "settle", "sserror") if k in kinds]
     if defs:                                             # A3: each metric's definition, once
         p.say(w["m_defs"] + "\n" + "\n".join("- " + d for d in defs))
-    p.say(w["m_gate"].format(g=vd.fmt(GAP_TOL), m=vd.fmt(MISSING_TOL)))
+    if declared:
+        p.say(w["m_gate"].format(g=vd.fmt(GAP_TOL), m=vd.fmt(MISSING_TOL)))
     p.say(w["m_config"].format(hash=cfg["hash"], inputs=inputs, checks=checks, app=j["app"]))
     files = [p.store.get(r).run.file_path for r in rids]
     cmd = REPRODUCE.get()

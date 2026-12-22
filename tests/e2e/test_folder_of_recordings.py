@@ -73,7 +73,7 @@ def test_a_folder_of_recordings_reads_as_recordings(pg, lang):
     guide = pg.locator(".demo-guide[data-demo='folderOfFlights']")
     guide.wait_for(timeout=30000)
     assert "X8-A" in guide.inner_text()                                     # the line names the copter
-    assert pg.eval_on_selector_all(".sw-steps .sw-step-btn", "els => els.map((e) => e.dataset.flow)") == ["data", "columns", "goal", "results"]
+    assert pg.eval_on_selector_all(".sw-steps .sw-step-btn", "els => els.map((e) => e.dataset.flow)") == ["data", "columns", "results"]
     assert pg.locator(".sw-nav [data-nav='setup']").count() == 0            # no Send runs
     status = pg.locator(".app > .status, footer.status").last.inner_text()
     assert ("10 recordings" if lang == "en" else "10 הקלטות") in status
@@ -124,9 +124,9 @@ def test_the_line_opens_the_worst_flight_then_a_monte_carlo_folder(pg):
     pg.wait_for_selector(".demo-guide[data-demo='folderOfFlights'][data-step='done']", timeout=30000)
 
 
-def test_a_results_table_still_has_its_five_steps(pg):
+def test_a_results_table_still_has_its_four_steps(pg):
     open_example(pg, "sweepTable")
-    pg.wait_for_function("document.querySelectorAll('.sw-steps .sw-step-btn').length === 5", timeout=60000)
+    pg.wait_for_function("document.querySelectorAll('.sw-steps .sw-step-btn').length === 4", timeout=60000)
     pg.click(".sw-step-btn[data-flow='data']")                              # the tables list (Data): Send runs, as before
     pg.wait_for_selector(".sw-nav [data-nav='setup']", timeout=30000)
-    assert pg.locator(".sw-step-btn[data-flow='goal'] b").inner_text() == "Goal"
+    assert pg.locator(".sw-step-btn[data-flow='columns'] b").inner_text() == "Columns and goal"

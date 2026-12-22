@@ -4,7 +4,7 @@ import SCHEMA from "../../../docs/dev/study.schema.json";
 import { mcQuestion, mcSamples, mcWarnings, mcWriteBack, round1Parts } from "./setup";
 import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
 import { perRound, atEdge, setByNumber, numberColumns, setSource, setSources, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
-  hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
+  dropColumn, renameColumn, setPlanTerm, hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 import type { Study } from "./studyTypes";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
@@ -251,7 +251,7 @@ describe("EV0d: the goal before any run", () => {
     s = setPlanOther(s, ["energy * 2 < 100", ""]);
     s = setPlanObjective(s, "energy", "min");
     expect(s.tables[0].constraints).toEqual(["overshoot <= 5", "phase_margin >= 45", "energy * 2 < 100"]);
-    expect(planGoal(s)).toEqual({ limits: { overshoot: { "<=": 5 }, phase_margin: { ">=": 45 } }, other: ["energy * 2 < 100"], expr: "energy", sense: "min" });
+    expect(planGoal(s)).toEqual({ limits: { overshoot: { "<=": 5 }, phase_margin: { ">=": 45 } }, other: ["energy * 2 < 100"], expr: "energy", sense: "min", terms: [{ column: "energy", direction: "min", weight: 1 }] });
     expect(hasGoal(s)).toBe(true);
     s = setPlanLimit(s, "overshoot", "<=", 4);                                  // moved: one limit, not two
     s = setPlanLimit(s, "phase_margin", ">=", null);                            // cleared
@@ -587,5 +587,31 @@ describe("SM-E10 - E12: one file for all, a run by its number, the number's colu
   });
   it("reads --per={{run_index}} too", () => {
     expect(numberColumns({ ...s, launcher: { submit: ["p.exe", "--per={{run_index}}", "7", "{{run_index}}"] } })).toEqual(["run_index", "per"]);
+  });
+});
+
+describe("a column and its goal are one row (SM-E17)", () => {
+  const start = () => {
+    let s = newSetupStudy("x");
+    s = setEnvelope(setPlanRole(setPlanRole(s, "kp", "param"), "wind", "hold"), "wind", "0, 5");
+    s = setEnvelope(s, "kp", "1:3");
+    s = setPlanRole(setPlanRole(s, "err", "output"), "err2", "output");
+    s = setRun(s, { where: "pc", command: "p.exe {{kp}} {{param_pairs}}" });
+    s = setSource(s, "kp", "m.xml");
+    s.search = { ...s.search!, constraints: ["kp + 1 < 9"] };
+    return setPlanTerm(setPlanTerm(setPlanTerm(setPlanLimit(s, "err", "<=", 5), "err", { direction: "min" }), "err2", { direction: "max" }), "err", { weight: 3 });
+  };
+  it("renames everywhere: values, file, conditions, command, limit and weight", () => {
+    let s = renameColumn(start(), "err", "miss");
+    expect(planGoal(s)).toMatchObject({ limits: { miss: { "<=": 5 } }, terms: [{ column: "miss", direction: "min", weight: 3 }, { column: "err2", direction: "max", weight: 1 }] });
+    s = renameColumn(s, "kp", "gain");
+    s = renameColumn(s, "wind", "w");
+    expect(planColumns(s).map((c) => [c.name, c.role, c.text])).toEqual([["gain", "param", "1:3"], ["w", "hold", "0, 5"], ["miss", "output", ""], ["err2", "output", ""]]);
+    expect(s.launcher).toMatchObject({ sources: { gain: "m.xml" }, submit: ["p.exe", "{{gain}}", "{{param_pairs}}"] });
+    expect(s.search?.constraints).toEqual(["gain + 1 < 9"]);
+    expect(renameColumn(s, "gain", "miss")).toBe(s);                             // a name that is taken: nothing
+  });
+  it("takes a deleted column's limit and part of the goal with it", () => {
+    expect(planGoal(dropColumn(start(), "err"))).toMatchObject({ limits: {}, terms: [{ column: "err2", direction: "max" }], expr: "err2" });
   });
 });

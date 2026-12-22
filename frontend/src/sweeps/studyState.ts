@@ -44,7 +44,7 @@ export const emptyCommon = (): StudyPanelState => ({ open: false, demo: false, p
  *  definition, a table in its steps, Together (the study of several systems), the Next runs step (run - PLAN
  *  2026-11-16 §7a, flow.ts); "" = as before (the table, or the panel). */
 export type Part = "" | "new" | "setup" | "table" | "together" | "about" | "run"   // about: a demo study's explanation (C9)
-  | "data" | "goal" | "results";   // EV0b: a study file's step with no table open (flow.ts PLAN_PARTS)
+  | "data" | "results";   // EV0b: a study file's step with no table open (flow.ts PLAN_PARTS)
 
 /** One Undo for the whole area (C4): which part each step was made in, oldest first - `"setup"` (the study
  *  file) or `"t:" + tableId` (a table's question, roles, view). Undo takes the newest and undoes it there. */
@@ -374,6 +374,8 @@ export function wireQuestion(s: Study): WireQuestion {
   return { roles, combine: q.combine, holdValues, goal: q.goal, conditions: q.conditions, derived: q.derived,
     // SX5: one op for the other outputs; a study's old per-column object (studyRoles before SX5) reads as the mean
     outputAgg: Object.fromEntries(outputs.map((o) => [o, OUTPUT_AGGS.includes(q.outputAgg) ? q.outputAgg : "mean"])), objectives: q.objectives, exclude: q.exclude,
+    // SM-E17: a study's table is scored as the study's loop scores it, so the best here is the best the next round goes by
+    ...(s.studyTable && q.objectives.length >= 2 ? { scoreRuns: true } : {}),
     ...(q.robust && Object.keys(q.robust).length ? { robust: q.robust } : {}),
     ...(q.cells?.length ? { cells: q.cells } : {}), ...(q.rowFilter?.trim() ? { rowFilter: q.rowFilter.trim() } : {}),
     ...(q.objectives.length >= 2 && q.rankBy === "pareto" ? { rankBy: "pareto" as const } : {}),

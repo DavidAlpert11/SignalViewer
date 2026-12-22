@@ -95,6 +95,7 @@ export interface WireQuestion {
   derived: Derived[];
   outputAgg: Record<string, SetOp>;
   objectives: Objective[];
+  scoreRuns?: boolean;
   exclude: number[];
   robust?: Record<string, Tolerance>;
   rankBy?: "pareto";

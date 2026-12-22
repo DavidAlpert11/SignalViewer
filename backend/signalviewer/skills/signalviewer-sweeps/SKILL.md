@@ -60,7 +60,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      --out DIR --json` writes one fresh (its study path in `path`).
    - Read it: `signalviewer-cli study-show STUDY --json` - the space, round 1, the next round's engine, the run, the
      stop, the judge, the design choices and each branch's best, the rounds done, the best set.
-   - The space (Columns) and the round (Next runs): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
+   - The space (Columns and goal) and the round (Next runs): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
      counts them; `signalviewer-cli study-set STUDY --space "Kd=1:1:15, 18" --space wind=0,5,10 --start-pick spread
      --start-n 20` changes them.
    - The next round's engine: `signalviewer-cli study-set STUDY --strategy pool|near|genetic|external|manual`

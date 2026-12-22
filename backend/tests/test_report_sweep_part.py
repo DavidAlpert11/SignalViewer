@@ -109,7 +109,11 @@ def test_a_study_files_answer_in_the_report():
     out, _ = _expand({"study": {"study_path": DRONES, "labels": labels}})
     assert "### Set-up" in out and "### The shared answer" in out and "14 of 150 hold" in out and "### Rounds" in out
     assert "14 of 150 hold The best: **Kp " in out                                  # R48-C1: the best set said
-    assert "| # | Kp | Ki | Kd | A | B | C |" in out                                # a column per table, as the panel
+    # a column per table, as the panel - and what its number is (SM-E18)
+    assert "| # | Kp | Ki | Kd | Drone A - light quad · min settling_time | Drone B - heavy hexa · min energy | Drone C - VTOL · min settling_time |" in out
+    assert out.index("### The shared answer") < out.index("### Set-up")              # the answer first, then how it was reached
+    assert "| Kp | param | 0.5 – 5 · step 0.05 |" in out                            # the space, as a reader says it
+    assert "fail a limit, most often:" in out and "| fails |" not in out             # the ones that hold; the rest counted, with why
 
 
 def test_the_part_goes_into_every_format(tmp_path):

@@ -255,7 +255,7 @@ export function GoalNeeded() {
     <section className="card rc-goal warn" data-goal="0">
       <span className="card-title">{t("glTitle")}</span>
       <span className="card-meta">{t("glNeed")}</span>
-      <div className="card-next"><button className="btn outline sm rc-to-goal" onClick={() => goFlow("goal")}>{t("suOpenGoal")}</button></div>
+      <div className="card-next"><button className="btn outline sm rc-to-goal" onClick={() => goFlow("columns")}>{t("suOpenGoal")}</button></div>
     </section>
   );
 }

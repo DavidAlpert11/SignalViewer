@@ -779,25 +779,26 @@ Four steps, left to right:
    want it; the tables merged stay. The tables' column on the left (only in Data; drag its edge to
    widen it) chooses the table the next steps work on, and *Remove from the study* (×, with Undo) takes
    one out (see *Studies* below).
-2. **Columns** – check each column's role: parameter, output, scenario (what you don't choose:
-   wind, payload), identifier (a run id or a recording), not used. Above the table: undo, redo,
-   *Reset to guessed roles*, *Template ▾* (save to a JSON file to share, load - it says what matched)
-   and the study's numbers. In the side panel each scenario's values (search, *+N more*, a range),
-   and new columns made from others (the formula completes names and shows the first run's value).
-   *Split results by this* on a scenario studies its values apart (below).
-3. **Goal** – one table: *at least* / *at most* on any column (`roll_error_deg` at most 5 - an output
-   in every scenario, judged by the worst case) and what to optimize (the least `energy_wh`).
-   Optimize two or more (the least energy *and* the least roll error): choose how they are ranked -
-   the weighted score or the Pareto front - and **Show the Pareto front** for the trade-off, the
-   balanced set starred.
-   Ctrl / Shift-click choose several rows and set them together (a value, or a % of each one's
-   range). The count and the best set follow each change.
-4. **Results** – *Show: Holds ▾* (all, those that hold, those that fail, a group) for the table, the
+2. **Columns and goal** – one table, a row per column: its **Role** (one list: parameter, option to
+   compare, output, scenario - what you don't choose: wind, payload -, working assumption, Monte Carlo seed,
+   identifier - a run id or a recording -, not used), its values, and what you ask of it: *at least* /
+   *at most* (`roll_error_deg` at most 5 - an output in every scenario, judged by the worst case) and
+   what to optimize (the least `energy_wh`). Optimize two or more (the least energy *and* the least roll
+   error) and a **Weight** column shows, with each one's share in %; under the table choose how the sets
+   are ranked - the weighted score or the Pareto front - and **Show the Pareto front** for the trade-off,
+   the balanced set starred. Ctrl / Shift-click choose several rows and set them together (a value, or a
+   % of each one's range). The count and the best set follow each change; what blocks is said under the
+   table. Above the table: undo, redo, *Reset to guessed roles*, *Template ▾* (save to a JSON file to
+   share, load - it says what matched) and the study's numbers. Beside it: the goals (Goal 1, 2… as tabs,
+   compared under the table), how many sets hold, *Judge each set by*, and folds - each scenario's values
+   (search, *+N more*, a range), new columns made from others (the formula completes names and shows the
+   first run's value) and *More on the goal* (conditions of other forms, robustness). *Split results by
+   this* on a scenario studies its values apart (below).
+3. **Results** – *Show: Holds ▾* (all, those that hold, those that fail, a group) for the table, the
    lines and the export; the parameter sets and every run as lines (*All runs* adds each scenario as an
    axis, after the parameters - how the runs spread over every scenario; drag on an axis to keep a range,
    as in HiPlot; Keep, Exclude, undo; zoom), *Why it fails* for any set, **Charts** (as many as you
-   like, each exported as PNG or HTML, in the report or not), **Next runs** (where to run more, the
-   budget shared equally, in proportion or by hand; and the re-run list you collect) and **Decide**.
+   like, each exported as PNG or HTML, in the report or not) and **Decide**.
    The side panel's folded **journal** decides what the report tells of the process (the final story or
    everything, a line hidden, where the analysis starts); *File ▾ → Report…* puts the whole process into the
    report document as `[[sweep NAME]]` (the table by its name: several tables, and the recordings' plots, in one
@@ -805,6 +806,8 @@ Four steps, left to right:
    pressing it again comes back to Sweeps. Its *Ready reports* add *Sweeps report* and *Recordings and Sweeps
    together* - templates you keep as your own for the next round (Help → Examples → *a report and its template*). *File ▾ → Clear ▸* empties the charts and lists, the
    goal, the whole study, or closes every study.
+4. **Next runs** – where to run more (the budget shared equally, in proportion or by hand) and the
+   re-run list you collect; in a study run from the app, the next round (see *Studies* below).
 
    **A big table.** The plot draws every run as a line up to *Settings → Sweeps: most lines to draw*
    (200,000 unless you change it); above that every run is still in the picture - where many runs pass
@@ -844,12 +847,12 @@ best option, **what else changes with it** (kd 0.12 with one, 0.2 with another),
 scenario with its **price** against the best option, the condition that limits it and its margin, the next best sets
 (*Best sets per option*), and where no set holds - the closest one and what it breaks. Nothing is run at the other
 options and there is no robust choice: the option is picked, not guessed. The report has the same part
-(`[[sweep across options]]`). *Split results by this* (a scenario's card in the Columns step) stays the way to look at
+(`[[sweep across options]]`). *Split results by this* (a scenario's card in *Columns and goal*) stays the way to look at
 one scenario value at a time.
 
 **Working assumptions: several columns at once.** When the parameters are chosen for a planned mission - a payload,
 a wind forecast, an air temperature - each of them may turn out otherwise. Mark them *Working assumption* in the
-Columns step (they are scenarios too: a set must still hold across the other scenarios, such as gusts), and *Results ▸
+*Columns and goal* step (they are scenarios too: a set must still hold across the other scenarios, such as gusts), and *Results ▸
 Decide* studies every combination of their values the table has, each as one value (*2 / 6 / 20*): the set chosen for
 one combination, run at all the others. *Combinations* takes every combination or pairs the values **by index** (the
 first of each together, the second...); untick a combination to leave it out (one that cannot happen - greyed: the
@@ -918,10 +921,11 @@ begin:
 - **Start from nothing** – *Send runs*: only what varies (values or ranges, steps, how many values in the
   first round), the scenarios and how to run (the command for one run on this PC, a wrapper, or your farm's
   launcher). No outputs and no goal: **Send round 1** runs that grid, and its results – even one row – open
-  as a regular table in Data; Columns (already filled: what varies, the scenarios, every other number an
-  output), Goal and Results follow as for any table. Each next round is aimed by the results.
+  as a regular table in Data; Columns and goal (already filled: what varies, the scenarios, every other
+  number an output) and Results follow as for any table. Each next round is aimed by the results.
 
-Every study goes through the same five steps: **1 Data · 2 Columns · 3 Goal · 4 Results · 5 Next runs**.
+Every study goes through the same four steps: **1 Data · 2 Columns and goal · 3 Results · 4 Next runs**
+(a table of recordings has three: Data · Measures and limits · Results).
 **Data** holds the runs: on the left *Send runs* (what varies, the scenarios, how to run; how many of the
 three are filled) and the study's tables – the layers of runs: each table, the tables merged into it and
 each round the loop has run (new ones marked); a click shows its data. *About this study*
@@ -929,7 +933,8 @@ explains a demo. When the study has two systems (tables) or more, **Results** ha
 together* – the values that hold for all of them. **Next runs** is the one place for the next parameter
 sets: the sets proposed from the results so far (export them to run outside the app) and *Run from the
 app* – what the next round will run or what is still missing, **The goal of the loop** (the loop ranks the
-sets, so it asks for a goal here, not before: the table's Goal step, or what to rank by), **Run them**, *Only
+sets, so it needs a goal: a limit or what to optimise in *Columns and goal*; several outputs with weights are one
+score the next rounds go by - [Run from the app](launcher.md#several-outputs-with-weights)), **Run them**, *Only
 write the files* (for a launcher of your own), the loop's *Next round*, *Run until converged* and *Stop*, its
 progress and how it converges. *File ▾ → Clear ▸ → Everything* closes the tables and the study file (the notice's Undo
 opens them again).
@@ -939,7 +944,7 @@ in Sweeps.
 
 The open tables are pills in the top row, beside the area names (a click shows one, its × closes it). A round
 stays marked *new* until you open it. A study table opened from Data *is* that table: change its goal in
-its Goal step and the study's table changes too – the systems together rank with it, and one Ctrl+Z takes
+*Columns and goal* and the study's table changes too – the systems together rank with it, and one Ctrl+Z takes
 both back. A single table opened with *I have results* is saved as its own `.svsweep`.
 
 ## 14. When something goes wrong

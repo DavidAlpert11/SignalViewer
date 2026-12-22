@@ -238,15 +238,39 @@ def judged(p: Prepared, col: str, maximize: bool, judge: Any = None) -> np.ndarr
     k = (col, f"mc:{op}:{int(maximize)}")
     v = p.aggs.get(k)
     if v is None:
-        from svcore import montecarlo
-        sgn = -1.0 if maximize else 1.0
-        raw = pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)
-        red = montecarlo.reduce_groups(p.mc.cell, sgn * raw, np.ones(len(raw), bool), p.mc.statistic, p.mc.chance,
-                                       p.mc.n_cells)
-        v = set_aggregate(pd.Series(sgn * red["value"]), p.mc.cell_set, p.n_sets, op)
+        v = judged_runs(p, pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float), maximize, judge)
         v.setflags(write=False)
         p.aggs[k] = v
     return v
+
+
+def judged_runs(p: Prepared, raw: np.ndarray, maximize: bool, judge: Any = None) -> np.ndarray:
+    """`judged`, of a number per run that is no column of the table."""
+    op = judge_op(maximize, judge)
+    if p.mc is None:
+        return set_aggregate(pd.Series(raw), p.set_id, p.n_sets, op)
+    from svcore import montecarlo
+    sgn = -1.0 if maximize else 1.0
+    red = montecarlo.reduce_groups(p.mc.cell, sgn * raw, np.ones(len(raw), bool), p.mc.statistic, p.mc.chance, p.mc.n_cells)
+    return set_aggregate(pd.Series(sgn * red["value"]), p.mc.cell_set, p.n_sets, op)
+
+
+def run_score(p: Prepared, objs: List[Dict], holds: np.ndarray) -> Optional[Tuple[np.ndarray, List[List[float]]]]:
+    """SM-E17: a study table's weighted score as the study's loop ranks by it (svcore/objective.py): the weighted sum in
+    each run, judged over the set's runs - 1 is the best on every output. (score, each output's [lo, hi]); None when an
+    objective is no column of the runs (a per-set column: the loop cannot rank by it either)."""
+    from svcore import objective as goals
+    if len(objs) < 2 or any(o.get("column") not in p.df.columns for o in objs):
+        return None
+    ok = holds.astype(bool)[p.set_id]
+    total = np.zeros(len(p.df))
+    scales: List[List[float]] = []
+    for o, w in zip(objs, goals.shares(objs)):
+        v = pd.to_numeric(p.df[o["column"]], errors="coerce").to_numpy(dtype=float)
+        lo, hi = goals.scale_of(o) or goals.measure(v, ok)
+        scales.append([lo, hi])
+        total = total + w * ((v - lo) if o.get("direction", "max") == "min" else (hi - v)) / (hi - lo)
+    return 1.0 - judged_runs(p, total, False, objs[0].get("judge")), scales
 
 
 def question_of_study(doc: Dict) -> Dict:
@@ -626,6 +650,10 @@ def answer(p: Prepared, q: Dict) -> Dict:
     # SX5: a goal's judge (worst, mean...) is every objective's of it unless one says its own
     objs = [{**o, "judge": o.get("judge") or (goal or {}).get("judge")} for o in q.get("objectives") or []]
     front, score, level, dist, knee = _objectives(p, objs, holds)
+    # SM-E17: a study's table ranks as the study's loop does - one formula, so Results and the next round agree
+    by_run = run_score(p, objs, holds) if q.get("scoreRuns") else None
+    if by_run is not None:
+        score = np.where(np.isfinite(score), by_run[0], np.nan)
     if front is not None:
         add("#pareto", front, "result")
         add("#score", score, "result")
@@ -682,6 +710,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
     out = {"columns": meta, "data": cols, "conditions": conds,
            "counts": {"sets": p.n_sets, "holding": int(holds.sum()), "complete": int(complete.sum()),
                       "combos": p.n_combos, "rows": int(len(p.df))}}
+    if by_run is not None:
+        out["objectiveScales"] = by_run[1]
     if p.mc is not None:
         check_cancelled()
         out["monteCarlo"] = mc_answer(p, rank, goal, score is not None and len(objs) >= 2)

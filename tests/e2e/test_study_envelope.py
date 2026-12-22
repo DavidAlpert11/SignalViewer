@@ -84,10 +84,10 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '14,436'", timeout=30000)
 
     # Goal: the two limits and the least energy
-    _flow(pg, "goal")
-    _field(pg, ".pg-table tr[data-col='overshoot'] input[aria-label='overshoot at most']", "5")
-    _field(pg, ".pg-table tr[data-col='phase_margin'] input[aria-label='phase_margin at least']", "45")
-    pg.locator(".pg-table tr[data-col='energy'] select.pg-opt").select_option("min")
+    _flow(pg, "columns")
+    _field(pg, ".pl-cols tr[data-col='overshoot'] input[aria-label='overshoot at most']", "5")
+    _field(pg, ".pl-cols tr[data-col='phase_margin'] input[aria-label='phase_margin at least']", "45")
+    pg.locator(".pl-cols tr[data-col='energy'] select.pg-opt").select_option("min")
     pg.wait_for_function("window.__svStudy.state().study.tables[0].objective.expr === 'energy' && "
                          "window.__svStudy.state().study.tables[0].constraints.length === 2")
 

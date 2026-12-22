@@ -11,6 +11,8 @@ import os
 from typing import Any, Dict, List, Optional
 
 from app.reportparts_base import Part, fmt_column, table
+from svcore.objective import describe as goal_parts
+from svcore.objective import label as goal_label
 
 
 def _picture(title: str, png: bytes) -> str:
@@ -278,7 +280,16 @@ def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[st
         b = int(np.nanargmin(rank))
         shown = among if among and b in among else [int(i) for i in np.where(np.isfinite(rank))[0]]
         g: Dict[str, Any] = next((m for m in a["columns"] if m["name"] == "#goal"), {})
-        out.append(S_["sv_best"].format(set=set_text(b), goal=g.get("column", ""), v=cell(a, "#goal", b, shown), dir=S_["sv_dir"][g.get("direction", "max")]))
+        many = [m for m in a["columns"] if m["name"].startswith("#obj")] if "#score" in d and len(q.get("objectives") or []) >= 2 else []
+        if many:
+            # several outputs with weights: the best is the best SCORE, not the lowest of the first output (SM-E18)
+            w = {o.get("column"): o.get("weight", 1) for o in q["objectives"]}
+            each = ["%s %s %s (×%g)" % ("↑" if m.get("direction") == "max" else "↓", L.get(m["column"], m["column"]), cell(a, m["name"], b, shown), w.get(m["column"], 1))
+                    for m in [g, *many] if m.get("column")]
+            out.append(S_["sv_best_score"].format(set=set_text(b), list=" · ".join(each)))
+        else:
+            out.append(S_["sv_best"].format(set=set_text(b), goal=g.get("column", ""), v=cell(a, "#goal", b, shown), dir=S_["sv_dir"][g.get("direction", "max")],
+                                            j=S_["sv_judge_in"].get(g.get("judge") or "worst", S_["sv_judge_in"]["worst"])))
         margins = ["%s: %s" % (_limit(cd["label"]), cell(a, "#c%d.margin" % k, b, shown)) for k, cd in enumerate(conds)
                    if np.isfinite(float(d["#c%d.margin" % k][b])) and not cd["label"].count("∈")]
         if margins:
@@ -406,20 +417,42 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
     except sweeps_common.StudyError:
         result = None
     top = int(o.get("top") or 20)
-    if not o.get("table"):
+    one = s.tables[0] if len(s.tables) == 1 else None
+
+    def setup() -> None:
+        # the space as it was typed (`1:1:15, 18`), else its range; the scenarios beside the parameters (SM-E18)
         names = [x.name for x in s.shared] or list(s.search.params)
         rows: List[List[str]] = []
         for n in names:
             sp = s.search.params.get(n)
-            rows.append([n, e(sp.min if sp else None), e(sp.max if sp else None), e(sp.step if sp else None)])
-        p.say("### %s\n\n%s" % (lab("setup"), table([lab("param"), "min", "max", lab("step")], rows) if rows else ""))
+            typed = str((sp.extra.get("text") if sp else "") or "")
+            if not typed and sp:
+                typed = (", ".join(e(v) for v in sp.values) if sp.values else
+                         " – ".join(x for x in (e(sp.min), e(sp.max)) if x) + (" · %s %s" % (lab("step"), e(sp.step)) if sp.step else ""))
+            rows.append([n, lab("param"), typed])
+        plan = s.start_plan()
+        for tid, sc in ((plan.scenarios if plan else {}) or {}).items():
+            for n, vals in (sc or {}).items():
+                if not any(r[0] == n for r in rows):
+                    rows.append([str(n), S_["sv_study_scenario"], ", ".join(e(v) for v in vals)])
+        p.say("### %s\n\n%s" % (lab("setup"), table(["", "", S_["sv_study_values"]], rows) if rows else ""))
         if s.search.constraints:
             p.say("%s: `%s`" % (lab("constraints"), "; ".join(s.search.constraints)))
-        goals = [[t.id, t.name or t.id, (f"{'min' if t.objective.sense == 'min' else 'max'} {t.objective.expr}" if t.objective.expr else ""),
+        goals = [[t.id, t.name or t.id, goal_label(t.objective),
                   "; ".join(t.constraints), e(t.aggregate)] for t in s.tables]
         if goals:
-            p.say("### %s\n\n%s" % (lab("tables"), table(["", lab("table"), lab("goal"), lab("limits"), lab("over")], goals)))
-    p.say("### %s" % lab("answer"))
+            p.say("### %s\n\n%s" % (lab("tables") if one is None else lab("goal"), table(["", lab("table"), lab("goal"), lab("limits"), lab("over")], goals)))
+        for t in s.tables:                                    # SM-E18: the weighted goal for a reader - shares and scales
+            parts = goal_parts(t.objective)
+            if parts:
+                p.say(S_["sv_study_score"].format(t=t.name or t.id, list=" · ".join(
+                    "%s %s %.0f %%%s" % ("↑" if x["direction"] == "max" else "↓", x["column"], 100 * x["share"],
+                                         " (%s – %s)" % tuple(fmt_column(list(x["scale"]))) if x["scale"] else "") for x in parts)))
+        lch = s.launcher
+        if lch and lch.submit:                                # how it was run: the command as written, the strategy
+            nx = s.next
+            p.say(S_["sv_study_run"].format(cmd=" ".join(str(x) for x in lch.submit), how=str(getattr(nx, "extra", {}).get("strategy") or "")).rstrip(" ·("))
+    p.say("### %s" % (S_["sv_study_answer1"] if one is not None else lab("answer")))
     if not result or not result.get("rows"):
         p.say("*%s*" % lab("noAnswer"))
         if L.get("#hl"):
@@ -427,7 +460,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
     else:
         c = result["counts"]
         best = result["rows"][0]
-        said = lab("holds", n=c["feasible"], of=c["values"])
+        said = S_["sv_study_holds1"].format(n=c["feasible"], of=c["values"]) if one is not None else lab("holds", n=c["feasible"], of=c["values"])
         if c["feasible"] and best.get("rank"):                # R48-C1: the best set in words, beside the count
             said += " " + S_["sv_study_best"].format(set=" · ".join("%s %s" % (k, e(best["values"].get(k))) for k in result["shared"]))
         cmp = (result.get("monteCarlo") or {}).get("compare")
@@ -437,8 +470,14 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
         p.say(said)
         if L.get("#hl"):
             p.hl("info" if c["feasible"] else "fail", 0.2 if c["feasible"] else 1.0, L["#hl"].replace("{h}", str(c["feasible"])).replace("{n}", str(c["values"])))
-        head = ["#", *[str(k) for k in result["shared"]], *[str(t["id"]) for t in result["tables"]]]
-        shown = result["rows"][:top]
+        # a table's column says what its number is: the goal, or the weighted score (lower is better)
+        def what(tb: Dict[str, Any]) -> str:
+            spec = next((x for x in s.tables if x.id == tb["id"]), None)
+            g = S_["sv_study_score_col"] if tb.get("goal") else (goal_label(spec.objective) if spec else "")
+            return g if one is not None and g else " · ".join(x for x in (str((spec.name if spec else "") or tb["id"]), g) if x)
+        head = ["#", *[str(k) for k in result["shared"]], *[what(tb) for tb in result["tables"]]]
+        ranked = [r for r in result["rows"] if r.get("rank")]
+        shown = (ranked or result["rows"])[:top]                 # the ones that hold, best first; none holds: the first ones
         # R48-C5: a column the same way down (its decimals); a table's score only where it holds
         cols = [[r["rank"] or "" for r in shown]] + [fmt_column([r["values"].get(k) for r in shown]) for k in result["shared"]]
         for j in range(len(result["tables"])):
@@ -447,11 +486,21 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
                          for i, r in enumerate(shown)])
         body = [[str(col[i]) for col in cols] for i in range(len(shown))]
         p.say(table(head, body))
-        if len(result["rows"]) > top:
-            p.say("*%s*" % lab("more", n=len(result["rows"]) - top))
+        why: Dict[str, int] = {}                             # SM-E18: what the failing ones fail on
+        for r in result["rows"]:
+            for tb in r["tables"]:
+                f = tb.get("failed") or {}
+                if tb["status"] == "fail" and f.get("constraint"):
+                    why[str(f["constraint"])] = why.get(str(f["constraint"]), 0) + 1
+        if why:
+            p.say(S_["sv_study_fails"].format(n=sum(why.values()), list=" · ".join("`%s` %d" % kv for kv in sorted(why.items(), key=lambda kv: -kv[1])[:3])))
+        if len(result["rows"]) > len(shown):
+            p.say("*%s*" % lab("more", n=len(result["rows"]) - len(shown)))
     if not o.get("table"):
+        setup()
         if not s.history:
             p.say("### %s\n\n*%s*" % (lab("rounds"), lab("noRounds")))
         else:
-            rr = [[str(rd.round), e(rd.date), str(len(rd.proposals)), str(sum(1 for x in rd.proposals if x.state == "done"))] for rd in s.history]
-            p.say("### %s\n\n%s" % (lab("rounds"), table([lab("round"), lab("date"), lab("runs"), lab("done")], rr)))
+            rr = [[str(rd.round), e(rd.date), str(len(rd.proposals)), str(sum(1 for x in rd.proposals if x.state == "done")),
+                   str(sum(1 for x in rd.proposals if x.state == "failed") or "")] for rd in s.history]
+            p.say("### %s\n\n%s" % (lab("rounds"), table([lab("round"), lab("date"), lab("runs"), lab("done"), S_["sv_study_failed"]], rr)))

@@ -78,7 +78,7 @@ export default function BestSet({ study }: { study: Study }) {
         <b>★ {t("swBestSetTitle")}</b>
         {top && <span className="sw-best-block"><bdi dir="ltr">{top.label}</bdi>: {t("swNoneTopBlock", { n: top.drop.toLocaleString() })}</span>}
         <span className="sw-best-ways">
-          <button className="linklike" data-go="goals" onClick={() => st.setView({ step: "goals" })}>{t("swNoneSeeBlocks")}</button>
+          <button className="linklike" data-go="roles" onClick={() => st.setView({ step: "roles" })}>{t("swNoneSeeBlocks")}</button>
           <button className="linklike" data-go="decide" onClick={() => st.setView({ step: "results", center: "across" })}>{t("swNoneWhatItTakes")}</button>
         </span>
       </section>

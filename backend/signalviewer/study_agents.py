@@ -448,6 +448,8 @@ def show(path: str) -> Dict[str, Any]:
     from svcore import branches, loop, run_pool
     from svcore import launcher as L
     from svcore import study as studies
+    from svcore.objective import label as goal_label
+    from svcore.objective import terms as goal_terms
     from svcore.sweep.options import path_label
     s = studies.load(path)
     lch = s.launcher
@@ -475,7 +477,8 @@ def show(path: str) -> Dict[str, Any]:
                 "merge": lch.extra.get("merge") or {"by": "app"}},
         "judge": {t.id: t.aggregate for t in s.tables},
         "monte_carlo": _mc_show(s),
-        "goal": {t.id: {"expr": t.objective.expr, "sense": t.objective.sense, "constraints": t.constraints} for t in s.tables},
+        "goal": {t.id: {"expr": t.objective.expr, "sense": t.objective.sense, "constraints": t.constraints,
+                         **({"label": goal_label(t.objective), "terms": goal_terms(t.objective)} if goal_terms(t.objective) else {})} for t in s.tables},
         "rounds": [{"round": r.round, "runs": len(r.proposals), "strategy": r.extra.get("strategy"),
                     "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}}}
                    for r in s.history],

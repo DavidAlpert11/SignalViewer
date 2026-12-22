@@ -1,20 +1,15 @@
-/* Step 3 - the goal (2026-11-01, the owner's redesign): one table, a row per column - a limit on a
-   column is a filter on it (at least / at most; an output in every scenario), and what to optimize.
-   The rest (conditions in some scenarios, expressions, how an output shows per set, robustness,
-   several goals) is under "More options".
-   Before: conditions the outputs must meet in every scenario (all of them, or any one),
-   and what to optimize. A study keeps several goals - Goal 1, Goal 2... - to try what happens when
-   a limit moves: the table in the middle sets them side by side (how many sets hold, the best,
-   how robust), and a click makes one the goal the results show. */
+/* The goal's parts of the Columns step (SM-E17: one screen, owner 2026-12-22; 2026-11-01's redesign before it): a limit
+   on a column is a filter on it (at least / at most; an output in every scenario), what to optimize and how much it
+   counts - cells of the column's own row (`useGoalCells`, shown by RolesStep). Beside the table: the goals (Goal 1, 2...
+   to try what happens when a limit moves), how a set is judged, and under "More options" the rest (conditions in some
+   scenarios, expressions, robustness). Under it: what blocks, what ranks, the goals side by side. */
 import { deskOf } from "./Desk";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import type { Condition } from "../../sweeps/model";
 import { useT, type TFn } from "../../i18n";
 import { sweepApi, type VariantResult } from "../../sweeps/api";
 import { JUDGES, MC_STATISTICS, condText, type GoalVariant, type Judge, type McStatistic } from "../../sweeps/model";
 import { fmtValue, roundOutward } from "../../sweeps/scales";
-import DistSpark from "./DistSpark";
-import { blockers } from "../../sweeps/limits";
+import { blockers, simpleLimit } from "../../sweeps/limits";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
 import RobustEditor from "./RobustEditor";
@@ -88,20 +83,16 @@ export function McStatSelect({ value, onChange }: { value: McStatistic; onChange
   );
 }
 
-export function GoalsSide({ study }: { study: Study }) {
+/** Beside the table: which goal, how many sets hold, how a set is judged. */
+export function GoalTop({ study }: { study: Study }) {
   const t = useT();
   const st = useSweeps.getState();
   const q = study.question;
   const g = q.goals[q.active];
   const removed = new Set(q.removed);
-  const outputs = [...study.columns.filter((c) => c.role === "output" && !removed.has(c.name)).map((c) => c.name), ...q.derived.map((d) => d.name)];
-  const a = study.answer;
-  const more = useSweeps((x) => x.goalMore);
   const mc = study.columns.some((c) => c.role === "mc_seed" && !removed.has(c.name));
-  const setMore = (v: boolean) => useSweeps.setState({ goalMore: v });
   return (
-    <div className="sw-side-step">
-      <p className="sw-step-intro" title={t("swGoalIntro2")}>{t("swGoalIntro2")}</p>
+    <section className="sw-goal-side">
       <div className="sw-goal-tabs" role="tablist">
         {q.goals.map((x, i) => (
           <span key={i} className={`sw-goal-tab${i === q.active ? " on" : ""}`}>
@@ -117,143 +108,80 @@ export function GoalsSide({ study }: { study: Study }) {
       <GoalLine study={study} />
       {mc && <McStatSelect value={q.monteCarlo?.statistic ?? "mean"} onChange={(s) => st.setQuestion({ monteCarlo: { statistic: s } })} />}
       {g.optimize.length > 0 && <JudgeSelect study={study} mc={mc} />}
-      <details className="sw-more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
-      <summary>{t("swGoalMore")}</summary>
-      <label className="sw-field">{t("swGoalName")}
-        <input value={g.name && Number.isNaN(Number(g.name)) ? g.name : ""} placeholder={goalName(t, g, q.active)} onChange={(e) => st.updateGoal({ name: e.target.value })} />
-      </label>
-      <section className="sw-goal-part">
-        <h3>{t("swGoalMust")}</h3>
-        {g.conditions.map((c, i) => (
-          <div key={i}>
-            {i > 0 && (
-              <div className="sw-seg sw-andor" role="radiogroup" aria-label={t("swCombine")}>
-                <button className={g.combine === "and" ? "on" : ""} onClick={() => st.updateGoal({ combine: "and" })}>{t("swAnd")}</button>
-                <button className={g.combine === "or" ? "on" : ""} onClick={() => st.updateGoal({ combine: "or" })}>{t("swOr")}</button>
-              </div>
-            )}
-            <ConditionRow study={study} i={i} c={c} outputs={outputs} met={a?.conditions[i]?.met} />
-          </div>
-        ))}
-        <button className="btn outline sw-add-btn" disabled={!outputs.length}
-          onClick={() => st.addCondition({ column: outputs[0], op: "<=", value: 0, mode: "all" })}>{t("swAddCondition")}</button>
-      </section>
-      <RobustEditor study={study} />
-      <button className="linklike sw-danger" onClick={() => st.removeGoal(q.active)}>{q.goals.length > 1 ? t("swGoalDelete") : t("swGoalClear")}</button>
-      </details>
-    </div>
+    </section>
   );
 }
 
-/** The goal as one table: a row per parameter and output - at least / at most (a filter on that
- *  column; an output in every scenario) and what to optimize. Conditions of other forms are kept
- *  and edited under "More options". With two goals or more, they are compared below. */
-export function GoalsCenter({ study }: { study: Study }) {
+/** The goal's rarer parts: its name, conditions of other forms, robustness. */
+export function GoalMore({ study }: { study: Study }) {
   const t = useT();
+  const st = useSweeps.getState();
   const q = study.question;
+  const g = q.goals[q.active];
+  const removed = new Set(q.removed);
+  const outputs = [...study.columns.filter((c) => c.role === "output" && !removed.has(c.name)).map((c) => c.name), ...q.derived.map((d) => d.name)];
+  const a = study.answer;
+  const more = useSweeps((x) => x.goalMore);
+  const setMore = (v: boolean) => useSweeps.setState({ goalMore: v });
+  return (
+    <details className="sw-more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
+    <summary>{t("swGoalMore")}</summary>
+    <label className="sw-field">{t("swGoalName")}
+      <input value={g.name && Number.isNaN(Number(g.name)) ? g.name : ""} placeholder={goalName(t, g, q.active)} onChange={(e) => st.updateGoal({ name: e.target.value })} />
+    </label>
+    <section className="sw-goal-part">
+      <h3>{t("swGoalMust")}</h3>
+      {g.conditions.map((c, i) => (
+        <div key={i}>
+          {i > 0 && (
+            <div className="sw-seg sw-andor" role="radiogroup" aria-label={t("swCombine")}>
+              <button className={g.combine === "and" ? "on" : ""} onClick={() => st.updateGoal({ combine: "and" })}>{t("swAnd")}</button>
+              <button className={g.combine === "or" ? "on" : ""} onClick={() => st.updateGoal({ combine: "or" })}>{t("swOr")}</button>
+            </div>
+          )}
+          <ConditionRow study={study} i={i} c={c} outputs={outputs} met={a?.conditions[i]?.met} />
+        </div>
+      ))}
+      <button className="btn outline sw-add-btn" disabled={!outputs.length}
+        onClick={() => st.addCondition({ column: outputs[0], op: "<=", value: 0, mode: "all" })}>{t("swAddCondition")}</button>
+    </section>
+    <RobustEditor study={study} />
+    <button className="linklike sw-danger" onClick={() => st.removeGoal(q.active)}>{q.goals.length > 1 ? t("swGoalDelete") : t("swGoalClear")}</button>
+    </details>
+  );
+}
+
+/** The goal's column headers - the same in the definition before any run. */
+export function GoalHead({ weights }: { weights: boolean }) {
+  const t = useT();
+  return (
+    <>
+      <th className="sw-th-goal" title={t("swGoalTableHint")}>{t("swLimitMin")}</th><th className="sw-th-goal" title={t("swGoalTableHint")}>{t("swLimitMax")}</th>
+      <th className="sw-th-goal" title={t("swOptimizeMoreHint")}>{t("swGoalOptimize")}</th>
+      {weights && <th className="sw-th-goal" title={t("swWeightHint")}>{t("swWeight")}</th>}
+    </>
+  );
+}
+
+/** Under the table: what the goal does now - what blocks, what ranks the sets, the goals side by side. */
+export function GoalUnder({ study }: { study: Study }) {
+  const t = useT();
+  const st = useSweeps.getState();
+  const q = study.question, g = q.goals[q.active];
+  const others = g.conditions.filter((c) => !simpleLimit(c)).length;
+  const frozen = g.optimize.some((o) => o.lo !== undefined);
   return (
     <div className="sw-goals-center">
       {unusedInGoals(study).map((u) => (
         <p key={`${u.goal}:${u.column}`} className="sw-warn" role="status">{t("swGoalUnused", { g: goalName(t, q.goals[u.goal], u.goal), c: u.column })}</p>
       ))}
-      <GoalTable study={study} />
-      {q.goals.length > 1 && <><h3 className="sw-sub">{t("swGoalsCompare")}</h3><GoalsCompare study={study} /></>}
-    </div>
-  );
-}
-
-/** a condition the table shows: at least / at most, in every scenario, nothing else */
-const simple = (c: Condition) => c.mode === "all" && !c.where && !c.in && (c.op === ">=" || c.op === "<=");
-
-function GoalTable({ study }: { study: Study }) {
-  const t = useT();
-  const st = useSweeps.getState();
-  const q = study.question;
-  const g = q.goals[q.active];
-  const a = study.answer;
-  const removed = new Set(q.removed);
-  const params = study.columns.filter((c) => c.role === "param" && c.kind === "number" && !removed.has(c.name));
-  const outputs = [...study.columns.filter((c) => c.role === "output" && c.kind === "number" && !removed.has(c.name)),
-    ...q.derived.map((d) => ({ name: d.name, min: undefined as number | undefined, max: undefined as number | undefined }))];
-  const others = g.conditions.filter((c) => !simple(c)).length;
-  const derivedNames = new Set(q.derived.map((d) => d.name));
-  const seen = new Set(study.goalSeen ?? []);
-  // several rows chosen (Ctrl adds one, Shift a range) - edited together in the bar above the table
-  const order = [...outputs.map((c) => c.name), ...params.map((c) => c.name)];
-  const [sel, setSel] = useState<string[]>([]);
-  const [anchor, setAnchor] = useState<string | null>(null);
-  const pick = (name: string, e: React.MouseEvent) => {
-    if (e.shiftKey && anchor && order.includes(anchor)) {
-      const [a, b] = [order.indexOf(anchor), order.indexOf(name)].sort((x, y) => x - y);
-      setSel([...new Set([...sel, ...order.slice(a, b + 1)])]);
-    } else if (e.ctrlKey || e.metaKey) {
-      setSel(sel.includes(name) ? sel.filter((x) => x !== name) : [...sel, name]); setAnchor(name);
-    } else { setSel(sel.length === 1 && sel[0] === name ? [] : [name]); setAnchor(name); }
-  };
-  const idx = (col: string, op: ">=" | "<=") => g.conditions.findIndex((c) => simple(c) && c.column === col && c.op === op);
-  const setLimit = (col: string, op: ">=" | "<=", text: string) => {
-    const i = idx(col, op);
-    const v = Number(text.trim().replace(/,/g, ""));
-    if (!text.trim()) { if (i >= 0) st.removeCondition(i); return; }
-    if (!Number.isFinite(v)) return;
-    if (i >= 0) st.updateCondition(i, { value: v }); else st.addCondition({ column: col, op, value: v, mode: "all" });
-    st.seeInGoal([col]);
-  };
-  const opt = (col: string) => g.optimize.find((o) => o.column === col);
-  const setOpt = (col: string, dir: "" | "min" | "max") => {
-    const rest = g.optimize.filter((o) => o.column !== col);
-    st.updateGoal({ optimize: dir ? [...g.optimize.map((o) => (o.column === col ? { ...o, direction: dir } : o)), ...(opt(col) ? [] : [{ column: col, direction: dir, weight: 1 }])] : rest });
-    st.seeInGoal([col]);
-  };
-  const met = (col: string, op: ">=" | "<=") => { const i = idx(col, op); return i >= 0 ? a?.conditions[i]?.met : undefined; };
-  // a limit's box (LimitBox, below: a component of its own, so a new answer arriving while it is
-  // typed in does not make a new box and lose what was typed)
-  const Limit = ({ col, op }: { col: string; op: ">=" | "<=" }) => {
-    const i = idx(col, op);
-    return <LimitBox col={col} op={op} value={i >= 0 ? g.conditions[i].value : null} met={met(col, op)} onSet={(text) => setLimit(col, op, text)} />;
-  };
-  const row = (c: { name: string; min?: number; max?: number }, out: boolean) => {
-    const o = opt(c.name);
-    return (
-      <tr key={c.name} data-col={c.name} aria-selected={sel.includes(c.name)}
-        className={`${(idx(c.name, ">=") >= 0 || idx(c.name, "<=") >= 0 || o) ? "sw-goal-on" : ""}${sel.includes(c.name) ? " sw-sel" : ""}`}>
-        <td className="sw-col-name sw-pickable" title={`${c.name} - ${t("swGoalPickHint")}`} onClick={(e) => pick(c.name, e)}>
-          <span className="sw-ellipsis">{c.name}</span>
-          {derivedNames.has(c.name) && !seen.has(c.name) && <span className="sw-new" onClick={() => st.seeInGoal([c.name])}>{t("swNewBadge")}</span>}</td>
-        <td className="hint sw-range-cell">{a?.dist?.[c.name] && <DistSpark dist={a.dist[c.name]} col={c.name}
-          atLeast={idx(c.name, ">=") >= 0 ? g.conditions[idx(c.name, ">=")].value : null} atMost={idx(c.name, "<=") >= 0 ? g.conditions[idx(c.name, "<=")].value : null} />}
-          <span>{c.min !== undefined && c.max !== undefined ? `${fmtValue(c.min)} – ${fmtValue(c.max)}` : ""}</span></td>
-        <td>{Limit({ col: c.name, op: ">=" })}</td>
-        <td>{Limit({ col: c.name, op: "<=" })}</td>
-        <td>{out && (
-          <select aria-label={t("swOptimizeOf", { c: c.name })} value={o?.direction ?? ""} onChange={(e) => setOpt(c.name, e.target.value as "" | "min" | "max")}>
-            <option value="">–</option><option value="min">{t("swMinimize")}</option><option value="max">{t("swMaximize")}</option>
-          </select>)}</td>
-        <td>{out && o && g.optimize.length > 1 && (
-          <input type="number" min={0} step={0.5} aria-label={t("swWeightOf", { c: c.name })} defaultValue={o.weight} key={`w${q.active}:${c.name}:${o.weight}`} style={{ width: 56 }}
-            onBlur={(e) => st.updateGoal({ optimize: g.optimize.map((x) => (x.column === c.name ? { ...x, weight: Math.max(0, Number(e.target.value) || 0) } : x)) })} />)}</td>
-      </tr>
-    );
-  };
-  return (
-    <>
-      {/* CC3: the step's intro already says it - the table's explanation is the limit columns' tooltip */}
-      {sel.length > 1 && <BulkBar study={study} cols={sel} outputs={outputs.map((c) => c.name)} onClear={() => setSel([])} />}
-      <div className="sw-table-wrap">
-        <table className="sw-table sw-goal-table sw-sticky-first">
-          <thead><tr><th>{t("swColumn")}</th><th>{t("swRange")}</th><th title={t("swGoalTableHint")}>{t("swLimitMin")}</th><th title={t("swGoalTableHint")}>{t("swLimitMax")}</th><th title={t("swOptimizeMoreHint")}>{t("swGoalOptimize")}</th><th>{g.optimize.length > 1 ? t("swWeight") : ""}</th></tr></thead>
-          <tbody>
-            {outputs.length > 0 && <tr className="sw-goal-group"><td colSpan={6}>{t("swGoalOutputs")}</td></tr>}
-            {outputs.map((c) => row(c, true))}
-            {params.length > 0 && <tr className="sw-goal-group"><td colSpan={6}>{t("swGoalParams")}</td></tr>}
-            {params.map((c) => row(c, false))}
-          </tbody>
-        </table>
-      </div>
       {others > 0 && <p className="hint">{t("swGoalOthers", { n: others })}</p>}
       <Blockers study={study} />
-      <p className="hint sw-optimize-now" aria-live="polite">{optimizeNow(t, g, a)}</p>
-      {/* CC3: "More than one to optimize?" - the Optimize column's tooltip (its header), not a paragraph */}
+      <p className="hint sw-optimize-now" aria-live="polite">{optimizeNow(t, g, study.answer)}
+        {/* what the next runs are proposed by: this goal, the score with these weights (svcore/objective.py) */}
+        {study.studyTable && g.optimize.length > 0 && <> {t(g.optimize.length > 1 ? "swDrivesNextScore" : "swDrivesNext")}</>}
+        {study.studyTable && frozen && <> <button className="linklike sw-rescale" title={t("swRescaleHint")}
+          onClick={() => st.updateGoal({ optimize: g.optimize.map(({ lo: _l, hi: _h, ...o }) => o) })}>{t("swRescale")}</button></>}</p>
       {g.optimize.length >= 2 && (
         // several to optimize (owner, 2026-11-03): how they are ranked together, and their trade-off
         <div className="sw-row sw-rankby">
@@ -265,8 +193,8 @@ function GoalTable({ study }: { study: Study }) {
           <button className="btn sm" onClick={() => showPareto(study)}>{t("swShowPareto")} →</button>
         </div>
       )}
-      {/* CC2: one way on - the side panel's "See the results →" (StepFoot) and the step cards */}
-    </>
+      {q.goals.length > 1 && <><h3 className="sw-sub">{t("swGoalsCompare")}</h3><GoalsCompare study={study} /></>}
+    </div>
   );
 }
 
@@ -296,61 +224,6 @@ function Blockers({ study }: { study: Study }) {
       })}
       {more.length > 0 && <span className="hint" title={more.map((b) => `${b.label}: ${t("swBlockItem", { n: b.drop.toLocaleString() })}`).join("\n")}> · {t("swNMore", { n: more.length })}</span>}
     </p>
-  );
-}
-
-function LimitBox({ col, op, value, met, onSet }: { col: string; op: ">=" | "<="; value: number | null; met?: number; onSet: (text: string) => void }) {
-  const t = useT();
-  return (
-    <span className="sw-limit">
-      <input key={`${col}${op}${value ?? ""}`} className="sw-limit-in mono" inputMode="decimal"
-        aria-label={t(op === ">=" ? "swAtLeastOf" : "swAtMostOf", { c: col })} placeholder="–"
-        defaultValue={value !== null ? String(value) : ""}
-        onBlur={(e) => onSet(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { (e.target as HTMLInputElement).value = value !== null ? String(value) : ""; (e.target as HTMLInputElement).blur(); } }} />
-      {met !== undefined && <span className="hint sw-limit-met" title={t("swLimitMetHint")}>{t("swLimitMet", { n: met })}</span>}
-    </span>
-  );
-}
-
-/** Several rows at once: at least / at most - a value, or a percentage of each column's own range
- *  (the columns differ) - and what to optimize. */
-function BulkBar({ study, cols, outputs, onClear }: { study: Study; cols: string[]; outputs: string[]; onClear: () => void }) {
-  const t = useT();
-  const [lo, setLo] = useState("");
-  const [hi, setHi] = useState("");
-  const [pct, setPct] = useState(false);
-  const [optimize, setOptimize] = useState<"" | "min" | "max" | "keep">("keep");
-  const range = new Map(study.columns.map((c) => [c.name, [c.min, c.max] as const]));
-  const apply = () => {
-    const num = (x: string) => (x.trim() === "" ? undefined : Number(x.replace(/,/g, "")));
-    const a = num(lo), b = num(hi);
-    if ((a !== undefined && !Number.isFinite(a)) || (b !== undefined && !Number.isFinite(b))) return;
-    const st = useSweeps.getState();
-    // a percentage is of each column's range: one call per column
-    const groups: [string[], number | undefined, number | undefined][] = pct
-      ? cols.map((c) => {
-        const [mn, mx] = range.get(c) ?? [undefined, undefined];
-        const at = (p?: number) => (p === undefined || mn === undefined || mx === undefined ? undefined : mn + ((mx - mn) * p) / 100);
-        return [[c], at(a), at(b)];
-      })
-      : [[cols, a, b]];
-    for (const [cs, x, y] of groups) st.setLimits(cs, { atLeast: x, atMost: y, ...(optimize === "keep" ? {} : { optimize }) }, outputs);
-  };
-  return (
-    <div className="sw-bulk" role="toolbar" aria-label={t("swNSelected", { n: cols.length })}>
-      <b>{t("swNSelected", { n: cols.length })}</b>
-      <label>{t("swLimitMin")}<input className="sw-limit-in mono" inputMode="decimal" value={lo} onChange={(e) => setLo(e.target.value)} aria-label={t("swBulkAtLeast")} /></label>
-      <label>{t("swLimitMax")}<input className="sw-limit-in mono" inputMode="decimal" value={hi} onChange={(e) => setHi(e.target.value)} aria-label={t("swBulkAtMost")} /></label>
-      <select value={pct ? "pct" : "abs"} onChange={(e) => setPct(e.target.value === "pct")} aria-label={t("swBulkMode")} title={t("swBulkModeHint")}>
-        <option value="abs">{t("swBulkAbs")}</option><option value="pct">{t("swBulkPct")}</option>
-      </select>
-      <label>{t("swGoalOptimize")}<select value={optimize} onChange={(e) => setOptimize(e.target.value as typeof optimize)} aria-label={t("swBulkOptimize")}>
-        <option value="keep">{t("swBulkKeep")}</option><option value="">–</option><option value="min">{t("swMinimize")}</option><option value="max">{t("swMaximize")}</option>
-      </select></label>
-      <button className="btn primary" onClick={apply}>{t("swApply")}</button>
-      <button className="btn" onClick={onClear}>{t("swBulkClear")}</button>
-    </div>
   );
 }
 

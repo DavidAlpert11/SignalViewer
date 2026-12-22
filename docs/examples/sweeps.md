@@ -12,8 +12,9 @@ question are already answered, so you start from the result. All work offline; t
 
 **the settings that hold in every scenario** - `examples/sweeps/drone_tuning.csv` and `drone_tuning.svsweep`: 810 runs of a
 roll controller, 45 parameter sets (`kp_roll`, `ki_roll`, `filter_hz`) each flown in 18 scenarios (wind, payload, gusts).
-The steps: **Columns** (the app tells the scenarios you do not choose from the parameters you do), **Goal** (roll error
-at most 5, overshoot at most 15, `kp_roll` at most 0.25, in every scenario - then the least energy), **Results** (opens
+The steps: **Columns and goal** (the app tells the scenarios you do not choose from the parameters you do; in the same
+table the goal: roll error at most 5, overshoot at most 15, `kp_roll` at most 0.25, in every scenario - then the least
+energy), **Results** (opens
 here: **12 of 45 sets hold**, the green lines; the best is kp 0.2, ki 0.02, 10 Hz at 47.86 Wh), **Decide** (three offers:
 the recommendation with its margin to each limit, *Tune for...*, and the numbers for engineers) and the **report**
 (the guide: *Decide*, then *Put it in the report*; `[[sweep]]`: the question, how it was answered, the journal, the best sets). Two runs went wrong quietly (energy three
@@ -54,8 +55,8 @@ where to run next and finds the full grid's optimum with about 64 times fewer ru
 **an envelope run round after round** - the guide has two steps (*Send round 1*, *Run until a stop condition*). Your
 program is played by `examples/run_envelope/pid_run.py`: it reads one run's JSON and writes `statistics_<n>.csv`
 (`Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id` - any file name; each row finds its run by
-`run_id`). *Columns* hold the envelope as typed (`Kd: 1:1:15, 18`, `Kp: 1, 2`, `Ki: 1:0.01:5`, three winds: 12,832 sets,
-38,496 runs), *Goal* `overshoot < 5`, `phase_margin > 45` and the least `energy`. Round 1 takes 20 sets spread over the
+`run_id`). *Columns and goal* holds the envelope as typed (`Kd: 1:1:15, 18`, `Kp: 1, 2`, `Ki: 1:0.01:5`, three winds: 12,832 sets,
+38,496 runs) and what is asked of the outputs: `overshoot < 5`, `phase_margin > 45` and the least `energy`. Round 1 takes 20 sets spread over the
 envelope (60 runs, three at a time), merged and checked (*Next runs ▸ This round's runs*); the next five are bred by the
 genetic algorithm. It opens from a copy of its own (`~/.signalviewer/examples_work/run_envelope`), where its rounds are
 written. Beside it: `pid_wrapper.svstudy.json` (the wrapper gets the whole round - `sweep_wrapper.py --envelope` - and

@@ -64,31 +64,44 @@ run (`submit_mode: "run"`, or on this PC), the command may use:
 "pairs_exclude": ["seed"]
 ```
 
-**A file for each variable.** A program that takes `cfg/scen.xml:distance 30` instead of `distance 30`: in *Columns ▸
-Variables from a file*, give the file beside each input (`"sources": {"distance": "cfg/scen.xml"}` in the `launcher`
+**A file for each variable.** A program that takes `cfg/scen.xml:distance 30` instead of `distance 30`: in *Columns and goal*, give the
+file in the *File* column beside each input (`"sources": {"distance": "cfg/scen.xml"}` in the `launcher`
 block). `{{param_pairs}}` sends the file before the name; the variable stays `distance` in the tables and charts, also when
 a results file calls it `cfg/scen.xml:distance`. The path is sent as typed and looked for from the folder the program
 starts in. The app says whether the file is there and, for an XML, whether it has the field and its value now; it never
 changes the file. *Same file for all variables* copies one file to every variable; clear the box of a variable that is
 sent by its plain name.
 
-**The columns from a file, and as a template.** *Columns ▸ Load / save* keeps the definition of the columns alone - not
-the command, not the goal: *Save the columns to a file*, *Keep as a template* (offered in the same menu for every study;
-kept in `~/.signalviewer/column_templates`), and *Load columns from a file*, which takes the place of the columns here
-(one *Undo* brings them back). The file is a CSV you can write in Excel, a line per column:
+**The columns and the goal from a file, and as a template.** *Columns and goal ▸ Load / save* keeps the columns - their
+roles, values, files and links - and the goal: the limits, what to optimise, the weights. Not the command. *Save the
+columns to a file*, *Keep as a template* (offered in the same menu for every study; kept in
+`~/.signalviewer/column_templates`), and *Load columns from a file*, which takes the place of the columns here (one
+*Undo* brings them back). The file is a CSV you can write in Excel, a line per column
+(`examples/run_envelope/columns.csv`):
 
 ```text
-name,role,values,file,link
-azimuth,parameter,0:10:180,,
-distance,parameter,500:250:3000,../model/config.xml,
-wind,scenario,"0, 5",,
-miss_m,output,,,
-,condition,azimuth + wind < 170,,
+name,role,values,file,link,at_least,at_most,optimize,weight
+azimuth,parameter,0:10:180,,,,,,
+distance,parameter,500:250:3000,../model/config.xml,,,,,
+wind,scenario,"0, 5",,,,,,
+miss_m,output,,,,,30,min,3
+flight_s,output,,,,,,min,1
 ```
 
 Only `name` is required (no role: a parameter). Roles: `parameter`, `option`, `scenario`, `assumption`, `output`, `seed`,
-`ignore`; `link` is a name shared by the parameters that move together; a `condition` line is a condition on the inputs.
-Design choices and Monte Carlo are written as lines of their own by the app. A study file (`.svstudy.json`) can be loaded
+`ignore`; `link` is a name shared by the parameters that move together. The last four columns are the goal:
+`at_least` and `at_most` are a column's limits, `optimize` is `min` or `max`, `weight` counts once two outputs are
+optimised. Lines with no name carry the rest, their text in `values`:
+
+| `role` | `values` |
+|---|---|
+| `condition` | a condition on the inputs: `azimuth + wind < 170` |
+| `requirement` | a condition of another form on the results: `miss_m * 2 < range_m` |
+| `objective` | an expression to optimise instead of weighted outputs, `min` or `max` in `optimize` |
+| `judge` | how each set is judged over the scenarios: `worst`, `mean`, `median`, `p90` or `best` |
+
+Design choices and Monte Carlo are written as lines of their own by the app. A file without the goal columns (an older
+one, or one written for the columns alone) leaves the study's goal as it is. A study file (`.svstudy.json`) can be loaded
 too: its columns are taken, nothing else.
 
 **A run by its number.** *Run settings ▸ More options ▸ Start each run by its number* (`"by_number": {"flag": "-sweep"}`)
@@ -275,7 +288,7 @@ The loop's card in *Next runs*, each a key of the study file's `next` block:
 | *near the best* (default) - the best sets, their edges and gaps | `"strategy": "near"` (or nothing) |
 | *genetic* - each round bred from the best sets so far, every child a value of the envelope (for many runs a round) | `"strategy": "genetic", "genetic": {"population": 20, "mutation": 0.3, "elite": 2, "seed": 0}` (all optional) |
 | *my optimizer* - ask / tell | `"strategy": "external", "external": {"command": ["python", "my_optimizer.py", "{{state}}", "{{out}}"], "snap": true}` |
-| *a new envelope by hand* - this round's values edited in *Next runs* (`Kp: 1:0.5:3`; empty: as in the space), how many it takes; a value beyond the space asks to widen the space in *Columns* first; kept in the round's record (`history[k].envelope`) | `"strategy": "manual", "manual": {"envelope": {"Kp": "1:0.5:3"}, "pick": {"how": "first", "n": 20}}` |
+| *a new envelope by hand* - this round's values edited in *Next runs* (`Kp: 1:0.5:3`; empty: as in the space), how many it takes; a value beyond the space asks to widen the space in *Columns and goal* first; kept in the round's record (`history[k].envelope`) | `"strategy": "manual", "manual": {"envelope": {"Kp": "1:0.5:3"}, "pick": {"how": "first", "n": 20}}` |
 
 *My optimizer*: before each round the app writes `{{state}}` (`round_<k>/optimizer_state.json`: `names`, the envelope
 as typed, each parameter's values or range, the conditions on the inputs, the goal, every run so far with its values,
@@ -303,8 +316,8 @@ sets sent from a table):
 | **chosen ▸** | each point in the combinations of the values ticked | `{"mode": "chosen", "chosen": {"drones": {"wind": ["5", "10"]}}}` |
 
 The card says the cost before the round is sent ("8 points × 6 scenarios = 48 runs"), and a budget of runs is also
-said as points. The scenario values come from *Columns* (the plan), or else from the table's own scenario columns.
-A **continuous scenario** (typed `range 0:15` in *Columns*, or a numeric scenario column with more than 20 values)
+said as points. The scenario values come from *Columns and goal* (the plan), or else from the table's own scenario columns.
+A **continuous scenario** (typed `range 0:15` in *Columns and goal*, or a numeric scenario column with more than 20 values)
 gets `draws` common values (default 4, `{"draws": 6}`): the same values for every point and every round, so the points
 stay comparable. With *one per point* or *chosen*, a set is judged on the scenarios it ran. With *every scenario*, a
 set that misses some is flagged in the ranking and the Results ("3 of 6 scenarios") and *Run the missing scenarios*
@@ -315,6 +328,40 @@ scenario, as before. The envelope gets `scenario_mode`.
 done in all), `converge_pct` in `converge_rounds` (the best better by less than that share over that many rounds),
 `target` (the goal's value reached with every condition held), `hours`. The loop says which stopped it. No `next.stop`:
 the best unchanged for two rounds, 12 rounds at most (as before).
+
+### Several outputs with weights
+
+Optimise two outputs or more in *Columns and goal* and each gets a **Weight** (its share shown in %). The weights make
+ONE score per run, and every round after the first goes by it:
+
+- Each output is scaled from its best value to its worst, so outputs in different units can be added. The score is the
+  weighted sum: 0 is the best on every output, lower is better.
+- The scales are measured once, on the runs that meet the limits, and kept in the study file - measured again every
+  round, the best score would move by itself and the rounds could not be compared. *Measure the scales again* measures
+  them on the runs there are now.
+- *Near the best*, *genetic*, the convergence check and the best set all use this score, and Results ranks the study's
+  table by it. The Pareto front is a view of the same results; the next round goes by the weighted score.
+
+In the study file the table's `objective` keeps the weighted outputs beside the expression made from them:
+
+```json
+"objective": {
+  "expr": "0.75 * (miss_m) + 0.25 * (flight_s)", "sense": "min",
+  "terms": [{"column": "miss_m", "direction": "min", "weight": 3},
+            {"column": "flight_s", "direction": "min", "weight": 1}],
+  "made": "0.75 * (miss_m) + 0.25 * (flight_s)"
+}
+```
+
+`terms` gains `lo` and `hi` (each output's best and worst value) once the scales are measured, and `expr` is then written
+with them. `expr` is still the one thing an engine needs (your optimizer, the command line); `made` is the expression as
+the app made it - an `expr` written by hand since is the goal, and the terms are not read. Old study files open
+unchanged. Example: *Try it with an example ▸ A program in a bin folder, some values in an XML*
+(`examples/run_envelope/bin_xml.svstudy.json`): `miss_m` at most 30, the least `miss_m` (weight 3) and `flight_s` (weight 1).
+
+**Renaming and deleting a column.** A column renamed in *Columns and goal* is renamed everywhere in the study: its
+values, file, link, the conditions, the goal and the command's `{{name}}`. Deleting a column takes its own limits and its
+part of the goal with it.
 
 ### One table from the round, and its check
 
@@ -336,7 +383,7 @@ results that are there now (your merge program runs too): on a round still runni
 A round ended by *Stop now* is *partial* too while some runs have no result; continuing the loop (*Next round*, `study
 loop`) first sends those runs again in the same round, then goes on.
 `round_<k>/round_report.json`: sent, back, missing, failed (exit code, time limit), rows of no run, duplicate rows, the
-outputs *Columns* expects that no row has, why the round ended, the runs without a result, and the empty lines or rows of
+outputs *Columns and goal* expects that no row has, why the round ended, the runs without a result, and the empty lines or rows of
 empty cells the results files had (`skipped`: how many, in which file, at which lines - they are skipped; an empty cell
 is a missing value; a file with only its header is a run with no result).
 On the command line: `study merge drones.svstudy.json [--round K] [--json]`.
@@ -354,11 +401,11 @@ table (`next/collected_<table>.csv`) grows by the new round instead of reading e
 
 ### The example, and study templates
 
-![The envelope typed in Columns - the values to run beside each input, the runs counted](images/68_sweeps_envelope.png){ .sv-shot loading=lazy }
+![The envelope typed in Columns and goal - the values to run beside each input, the runs counted](images/68_sweeps_envelope.png){ .sv-shot loading=lazy }
 
 *Help ▸ Examples ▸ an envelope run round after round* (`examples/run_envelope`, [the page](examples/sweeps.md#an-envelope-run-round-after-round))
 is all of this on one study: `pid_run.py` plays your program (one JSON in, `statistics_<n>.csv` out), the envelope typed
-in *Columns*, round 1 then genetic rounds until the stop; `pid_wrapper.svstudy.json` is the wrapper's way
+in *Columns and goal*, round 1 then genetic rounds until the stop; `pid_wrapper.svstudy.json` is the wrapper's way
 (`sweep_wrapper.py --envelope {{envelope}} --sim pid_run.py`, the wrapper's file as the round's table) with your own
 optimizer; `merge_example.py` is a merge program. They run through `{{study_cli}} wrap script.py …`: the app's own
 Python, none of yours needed.
@@ -374,11 +421,11 @@ Carlo - a stand-in program, not the PID model), how the results come back (merge
 program of yours, the results folder emptied first - asked, a run that fails on purpose), how the next round is chosen
 (the envelope's next part, near the best, genetic, my optimizer, a new envelope by hand - each with its stop condition)
 and design choices (a PID / LQR tree with a filter under PID, run from the app; the same as a finished table with empty
-cells, recognised in *Columns* by itself). Beside each choice in *Next runs* and *Run settings*, **Try it ▸** opens its
+cells, recognised in *Columns and goal* by itself). Beside each choice in *Next runs* and *Run settings*, **Try it ▸** opens its
 case. From the command line: `signalviewer-cli study-example` lists them, `study-example <case> --out <folder>` writes
 one, `study loop <its study> --local` runs it to its stop.
 
-*File ▾ ▸ Save the study as a template…* keeps a study run from the app - its columns, goal, how it runs and how the
+*File ▾ ▸ Save the study as a template…* keeps a study run from the app - its columns, goal (weights included), how it runs and how the
 next round is chosen, without its rounds - in `~/.signalviewer/study_templates`, with the scripts it runs from its folder
 (`{{study_dir}}/…`). *Sweeps ▸ Run from the app ▸ From a template ▾* starts a new study from one (the example's two
 studies are there too); when it is saved, those scripts are written beside it (never over a file already there). Not

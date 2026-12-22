@@ -49,7 +49,6 @@ import NextStep from "./NextStep";
 import { NO_ZOOM } from "../../sweeps/zoom";
 import { RolesCenter, RolesSide } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
-import { GoalsCenter, GoalsSide } from "./GoalsStep";
 import BestSet from "./BestSet";
 import { maskOfKey, setIds } from "../../sweeps/groups";
 import ResultsSide from "./ResultsSide";
@@ -67,7 +66,6 @@ import SetsTable from "./SetsTable";
 import StudyPanel from "./StudyPanel";
 import { HowItWorks } from "./DemoView";
 import PlanColumns from "./PlanColumns";
-import PlanGoal from "./PlanGoal";
 import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
 import { chooseNewStudy, closePanel, startFromNothing, startFromTemplate, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
@@ -180,8 +178,6 @@ function StudyFlow() {
   const [navW, setNavW] = usePanelWidth("swNav", 260);
   const box = useRef<HTMLDivElement>(null);
   const empty = <p className="empty-note sw-flow-empty">{t("flNeedsTableHint")}</p>;
-  // EV0b: a study file's step with no table open - the definition (Columns), its goal (Goal), or what comes next
-  const plan = common && !study;
   let body: React.ReactNode;
   if (step === "data") {
     // the problem: its tables (layers of runs) on the start side, the table's data (or what to do first) in the middle
@@ -197,7 +193,6 @@ function StudyFlow() {
     );
   } else if (step === "next") body = <NextStep />;
   else if (step === "columns" && common && (part === "setup" || !study)) body = <PlanColumns />;
-  else if (step === "goal" && plan) body = <PlanGoal />;
   else if (step === "results" && (part === "together" || part === "results" || !study)) {
     body = common && (part === "together" || (useStudyPanel.getState().study?.tables.length ?? 0) > 1) ? <div className="sw-together"><TogetherTabs /><StudyPanel /></div>
       : common ? <NoRuns step="results" /> : empty;
@@ -426,7 +421,7 @@ function StudyView({ study }: { study: Study }) {
   }, [study.tableId, study.path]);
   // the Data step has no side panel (C7): its tables are the navigator's
   const side = step === "raw" ? null : step === "roles" ? <RolesSide study={study} />
-    : step === "goals" ? <GoalsSide study={study} /> : <ResultsSide study={study} />;
+    : <ResultsSide study={study} />;
   const noParams = !activeParams(study).length;
   // the side panels: widths dragged (and remembered) as in Recordings, the steps' panel can be hidden
   // the steps' panel: about 220 to 320 px (owner, 2026-11-02)
@@ -442,7 +437,7 @@ function StudyView({ study }: { study: Study }) {
       <div className="sw-study" ref={box} style={{ gridTemplateColumns: cols }}>
         {!leftHidden && <aside className="side sw-left" aria-label={t("swSteps")}><div className="sw-left-body">{side}</div>
           {/* R48-A2: the step's buttons below the panel, not over it - the panel scrolls wholly above them */}
-          <StepFoot study={study} next={step === "goals" ? t("swGoalSeeResults") : undefined} /></aside>}
+          <StepFoot study={study} next={step === "roles" ? t("swGoalSeeResults") : undefined} /></aside>}
         {!leftHidden && <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: leftW - 3 }} width={leftW} setWidth={setLeftW}
           grow={+1} def={280} max={() => Math.min(LEFT_MAX, room(detail ? detailW : 0)())} />}
         {detail && <PanelResizer label={t("resizePanel")} style={{ insetInlineEnd: detailW - 3 }} width={detailW} setWidth={setDetailW}
@@ -458,13 +453,12 @@ function StudyView({ study }: { study: Study }) {
               <button className="btn primary" onClick={() => { const r = st.applyTemplate(study.offer!); if (r) notify(templateSummary(t, r), "info", 12000); }}>{t("swApply")}</button>
               <button className="iconbtn" aria-label={t("swDismiss")} onClick={() => useSweeps.setState((x) => ({ studies: x.studies.map((y) => (y.tableId === study.tableId ? { ...y, offer: null } : y)) }))}>×</button></div>
           )}
-          {noParams && (step === "goals" || step === "results") && (
+          {noParams && step === "results" && (
             <div className="sw-banner" role="status">{t("swChooseParams")}
               <button className="btn primary" onClick={() => st.setView({ step: "roles" })}>{t("swStepColumns")}</button></div>
           )}
           {step === "raw" && <RawCenter study={study} />}
           {step === "roles" && <RolesCenter study={study} />}
-          {step === "goals" && <GoalsCenter study={study} />}
           {step === "results" && <BestSet study={study} />}
           {step === "results" && <ResultsCenter study={study} />}
         </main>

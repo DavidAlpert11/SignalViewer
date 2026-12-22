@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore import objective as goals
 from svcore import study as studies
 from svcore.sweep.columns import describe
 from svcore.formula import FormulaError, margin_of, split_and
@@ -292,11 +293,12 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     if sub.empty:
         raise StudyError(f"Table '{spec.name or spec.id}': every scenario value is left out.")
     chk = check(sub, spec.constraints)
-    obj = spec.objective.expr.strip()
+    objective = goals.filled(spec.objective, sub, chk.ok, lambda d, e: _eval(d, e, "Objective"))    # SM-E17: the weights' scales
+    obj = objective.expr.strip()
     if not obj and not spec.constraints:
-        raise StudyError(f"Table '{spec.name or spec.id}' has no goal yet. In the Goal step, choose what to minimise or "
+        raise StudyError(f"Table '{spec.name or spec.id}' has no goal yet. In Columns and goal, choose what to minimise or "
                          "maximise, or give a limit (at most / at least) the runs must hold.")
-    sign = 1.0 if spec.objective.sense == "min" else -1.0
+    sign = 1.0 if objective.sense == "min" else -1.0
     # the owner (2026-12-14): a goal of limits only ("find the sets that hold") is a goal - every set that holds
     # scores the same; the sets that fail are ordered by how many of their runs fail, as always
     j = sign * _eval(sub, obj, "Objective") if obj else np.zeros(len(sub))   # always minimised from here on
@@ -440,8 +442,24 @@ def _py(v: Any) -> Any:
 
 # ------------------------------------------------------------------ combining the tables
 
+def scales(s: studies.Study) -> Dict[str, studies.Objective]:
+    """SM-E17: each table's weighted objective with its scales measured on the runs there are (the tables that have one
+    and hold runs)."""
+    out: Dict[str, studies.Objective] = {}
+    for td in load_tables(s):
+        if not len(td.df) or not goals.terms(td.spec.objective):
+            continue
+        active = np.ones(len(td.df), bool)
+        for col, vals in td.spec.drop.items():
+            if col in td.df.columns:
+                active &= ~td.df[col].isin(vals).to_numpy()
+        sub = td.df.loc[active]
+        out[td.spec.id] = goals.filled(td.spec.objective, sub, check(sub, td.spec.constraints).ok, lambda d, e: _eval(d, e, "Objective"))
+    return out
+
+
 def _same_objective(s: studies.Study) -> bool:
-    objs = {(t.objective.expr.replace(" ", ""), t.objective.sense) for t in s.tables}
+    objs = {goals.same(t.objective) for t in s.tables}
     return len(objs) == 1
 
 
@@ -526,7 +544,8 @@ def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> 
     return {
         "study": s.name, "mode": mode, "shared": S,
         "tables": [{"id": td.spec.id, "name": td.spec.name or td.spec.id, "files": td.files, "rows": int(len(td.df)),
-                    "objective": td.spec.objective.expr, "sense": td.spec.objective.sense} for td in tds],
+                    "objective": td.spec.objective.expr, "sense": td.spec.objective.sense,
+                    **({"goal": goals.label(td.spec.objective)} if goals.terms(td.spec.objective) else {})} for td in tds],
         "mapping": mapping,
         "rows": rows,
         "counts": {"values": len(rows), "feasible": len(feas)},
@@ -701,7 +720,7 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
     out.append(f"<h2>{L('tables')}</h2><table><tr><th></th><th>{L('table')}</th><th>{L('goal')}</th><th>{L('limits')}</th>"
                f"<th>{L('over')}</th></tr>")
     for t in s.tables:
-        goal = f"{'min' if t.objective.sense == 'min' else 'max'} {t.objective.expr}" if t.objective.expr else ""
+        goal = goals.label(t.objective)
         out.append(f"<tr><td>{e(t.id)}</td><td>{e(t.name or t.id)}</td><td><code>{e(goal)}</code></td>"
                    f"<td><code>{e('; '.join(t.constraints))}</code></td><td>{e(t.aggregate)}</td></tr>")
     out.append("</table>")

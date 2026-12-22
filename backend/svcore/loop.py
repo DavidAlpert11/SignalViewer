@@ -24,6 +24,7 @@ import numpy as np
 
 from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
+from svcore import objective as goals
 from svcore import study as studies
 from svcore import branches, next_sets, sweeps_common
 
@@ -602,6 +603,7 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
     """Propose, hand the runs over (the launcher block: a local pool or your launcher), wait for their results
     in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
     study says)."""
+    s = keep_scales(s)                             # an output weighted since the last round
     resend = resend_stopped(s) if not manual or manual.get("adaptive") else None
     again = nothing_back(s) and not manual and resend is None
     if resend is not None:
@@ -642,9 +644,27 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
                 + (f", rows of no run {rep['unmatched']}" if rep.get("unmatched") else ""))
         raise L.LauncherError(f"No run of round {st['round']} gave a result in the results folder ({reads(s)}) - {said}. "
                               f"The output ({log}) ends with:\n{tail or '(nothing)'}")
+    s = keep_scales(s)
     point = (measure_fn or measure)(s)
     append_point(s, point)
     return {**p, "code": code, "status": st, "point": point}
+
+
+def keep_scales(s: studies.Study) -> studies.Study:
+    """SM-E17: the weighted outputs' scales measured on the runs there are, once, and kept in the study file - the score
+    of a set must not move from round to round. The study as it was when there is nothing to measure."""
+    if not s.path or all(all(goals.scale_of(x) for x in goals.terms(t.objective)) for t in s.tables):
+        return s
+    try:
+        found = sweeps_common.scales(s)
+    except sweeps_common.StudyError:
+        return s
+    s = studies.load(s.path)
+    for t in s.tables:
+        if t.id in found:
+            t.objective = found[t.id]
+    studies.save(s)
+    return s
 
 
 def samples_due(s: studies.Study, pts: Optional[List[Dict[str, Any]]] = None) -> bool:

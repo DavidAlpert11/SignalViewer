@@ -7,7 +7,8 @@
 import { perPointLocal } from "./scenarioChoice";
 import { asOption, baseOf, type RoleChoice } from "./columnRoles";
 import { optionColumns, prune, removeOption, type OptionNode } from "./options";
-import { MC_STATISTICS, type McStatistic } from "./model";
+import { MC_STATISTICS, type Judge, type McStatistic } from "./model";
+import { objectiveOf, termsOf, type Term } from "./objective";
 import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
 
 type Scale = "linear" | "log" | "values";
@@ -790,7 +791,9 @@ export function setupFromResults(g: FromTable, path: string, name: string, goal:
 /** The study's goal as the Goal step shows it with no table: at least / at most per column (`col >= v`, `col <= v`
  *  in the first table's `constraints`), what to optimise (`objective`, a column or an expression) and the rest of the
  *  constraints as typed. The same fields the table's Goal writes (C11) - one goal. */
-interface PlanGoal { limits: Record<string, { ">="?: number; "<="?: number }>; other: string[]; expr: string; sense: "min" | "max" }
+interface PlanGoal { limits: Record<string, { ">="?: number; "<="?: number }>; other: string[]; expr: string; sense: "min" | "max";
+  /** SM-E17: what to optimise, output by output; [] with an expression of its own (`expr`) */
+  terms: Term[] }
 
 const LIMIT = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*$/;
 
@@ -804,7 +807,10 @@ export function planGoal(s: Study): PlanGoal {
     if (m && op && limits[m[1]]?.[op] === undefined) (limits[m[1]] ??= {})[op] = Number(m[3]);
     else other.push(c);
   }
-  return { limits, other, expr: t?.objective?.expr ?? "", sense: t?.objective?.sense ?? "min" };
+  const expr = t?.objective?.expr ?? "", sense = t?.objective?.sense ?? "min";
+  const many = termsOf(t?.objective);
+  const terms: Term[] = many.length ? many : /^[\p{L}_][\p{L}\p{N}_]*$/u.test(expr) ? [{ column: expr, direction: sense, weight: 1 }] : [];
+  return { limits, other, expr: many.length ? "" : expr, sense, terms };
 }
 
 /** A limit set (a number) or cleared (null); the other constraints keep their place and wording. */
@@ -833,6 +839,73 @@ export function setPlanObjective(s: Study, expr: string, sense: "min" | "max"): 
   if (!t) return s;
   s.tables = [{ ...t, objective: { expr: expr.trim(), sense } }, ...s.tables.slice(1)];
   return s;
+}
+
+/** SM-E17: one output's part of the goal - its direction ("" takes it out), its weight. The others stay; an expression
+ *  written by hand gives way to it. */
+export function setPlanTerm(s: Study, column: string, o: { direction?: "" | "min" | "max"; weight?: number }): Study {
+  const t = firstTable(s);
+  if (!t) return s;
+  let terms = planGoal(s).terms;
+  if (o.direction === "") terms = terms.filter((x) => x.column !== column);
+  else if (o.direction && !terms.some((x) => x.column === column)) terms = [...terms, { column, direction: o.direction, weight: 1 }];
+  terms = terms.map((x) => (x.column !== column ? x : { ...x, ...(o.direction ? { direction: o.direction } : {}), ...(o.weight !== undefined ? { weight: Math.max(0, o.weight) } : {}) }));
+  s.tables = [{ ...t, objective: objectiveOf(terms) }, ...s.tables.slice(1)];
+  return s;
+}
+
+/** How a set is judged over its runs (the scenarios). */
+export function setAggregate(s: Study, j: Judge): Study {
+  const t = firstTable(s);
+  if (t) s.tables = [{ ...t, aggregate: j }, ...s.tables.slice(1)];
+  return s;
+}
+
+/** SM-E17: the scales measured again, on the runs there are now (the next round measures those that have none). */
+export function dropScales(s: Study): Study {
+  s.tables = s.tables.map((t) => { const ts = termsOf(t.objective); return ts.length ? { ...t, objective: objectiveOf(ts.map(({ lo: _l, hi: _h, ...x }) => x)) } : t; });
+  return s;
+}
+
+/** SM-E17: a column under another name everywhere the study says it - its values, file, link, design choice, the
+ *  conditions, the goal and the command's {{name}}. */
+export function renameColumn(s: Study, from: string, to: string): Study {
+  const n = to.trim();
+  if (!n || n === from || planRole(s, from) === null || planRole(s, n) !== null) return s;
+  const key = <T>(o: Record<string, T> | undefined) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k === from ? n : k, v])) : o);
+  // a name in an expression: whole words only
+  const esc = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const word = new RegExp(`(?<![\\p{L}\\p{N}_])${esc}(?![\\p{L}\\p{N}_])`, "gu");
+  const say = (x: string) => x.replace(word, () => n);
+  const hole = new RegExp(`\\{\\{\\s*${esc}\\s*\\}\\}`, "g");
+  const tell = (x: string) => x.replace(hole, () => `{{${n}}}`);
+  const tree = (o: OptionNode): OptionNode => ({ ...o, column: o.column === from ? n : o.column,
+    values: Object.fromEntries(Object.entries(o.values).map(([v, sub]) => [v, { ...sub, params: (sub.params ?? []).map((p) => (p === from ? n : p)), ...(sub.options ? { options: tree(sub.options) } : {}) }])) });
+  const l = s.launcher;
+  const start = s.start as (Record<string, unknown> & Study["start"]) | undefined;
+  return {
+    ...s,
+    shared: s.shared?.map((p) => (p.name === from ? { ...p, name: n } : p)),
+    search: s.search ? { ...s.search, params: key(s.search.params)!, constraints: s.search.constraints?.map(say) } : s.search,
+    start: start ? { ...start, ...(start.grid && typeof start.grid === "object" ? { grid: key(start.grid as Record<string, number>) } : {}),
+      ...(start.scenarios ? { scenarios: Object.fromEntries(Object.entries(start.scenarios).map(([t, v]) => [t, key(v)!])) } : {}),
+      ...(start.ranges && typeof start.ranges === "object" ? { ranges: Object.fromEntries(Object.entries(start.ranges as Record<string, Record<string, unknown>>).map(([t, v]) => [t, key(v)!])) } : {}) } as Study["start"] : s.start,
+    tables: s.tables.map((t) => {
+      const ts = termsOf(t.objective);
+      return { ...t, roles: key(t.roles), drop: key(t.drop), constraints: t.constraints?.map(say), ...(t.assume ? { assume: t.assume.map((a) => (a === from ? n : a)) } : {}),
+        ...(t.params_template ? { params_template: tell(t.params_template) } : {}),
+        ...(t.objective ? { objective: ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: x.column === from ? n : x.column, ...(x.expr ? { expr: say(x.expr) } : {}) }))) : { ...t.objective, expr: say(t.objective.expr) } } : {}) };
+    }),
+    ...(s.options ? { options: tree(s.options) } : {}),
+    ...(l ? { launcher: { ...l, ...(l.sources ? { sources: key(l.sources) } : {}), ...(l.submit ? { submit: l.submit.map(tell) } : {}), ...(l.params_template ? { params_template: tell(l.params_template) } : {}) } } : {}),
+  };
+}
+
+/** SM-E17: a column taken out by hand takes its own limits and its part of the goal with it. */
+export function dropColumn(s: Study, name: string): Study {
+  s = setPlanLimit(setPlanLimit(s, name, ">=", null), name, "<=", null);
+  if (planGoal(s).terms.some((t) => t.column === name)) s = setPlanTerm(s, name, { direction: "" });
+  return removeColumn(s, name);
 }
 
 /** The parameters whose best value sits on the edge of the space (its first or last value): the answer may lie

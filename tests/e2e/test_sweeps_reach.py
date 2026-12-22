@@ -10,7 +10,7 @@ pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, set_language, open_example  # noqa: E402,F401
 from test_sweeps_workspace import _to_sweeps  # noqa: E402
 
-STEPS = ("data", "columns", "goal", "results", "next")
+STEPS = ("data", "columns", "results", "next")
 
 # every visible control of the step: scrolled into view (centred, clear of sticky headers), the point at its centre
 # must be on it - and inside the window. Returns the ones that are not (their text / label and why).
@@ -59,13 +59,13 @@ def test_run_from_the_app_every_step_reachable(pg, lang):
     pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('pid.svstudy.json')", timeout=30000)
     if lang == "he":
         set_language(pg, "he")
-    pg.locator(".sw-step-btn[data-flow=goal]").click()
-    pg.wait_for_selector(".sw-plan-goal")
+    pg.locator(".sw-step-btn[data-flow=columns]").click()
+    pg.wait_for_selector(".pl-cols")
     # the Goal table: its last column (what to optimise) is wholly in the window, beside the side panel
-    box = pg.locator(".pg-table tr[data-col='energy'] select.pg-opt").bounding_box()
+    box = pg.locator(".pl-cols tr[data-col='energy'] select.pg-opt").bounding_box()
     assert box and box["x"] >= 0 and box["x"] + box["width"] <= 1280
     # ... and seen without scrolling the table sideways (the 720 px cap cut its last columns)
-    assert pg.evaluate("(() => { const w = document.querySelector('.pg-table').closest('.sw-table-wrap'); return w.scrollWidth <= w.clientWidth + 1; })()")
+    assert pg.evaluate("(() => { const w = document.querySelector('.pl-cols').closest('.sw-table-wrap'); return w.scrollWidth <= w.clientWidth + 1; })()")
     _check_steps(pg, "run from the app")
 
 

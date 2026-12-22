@@ -33,7 +33,7 @@ def _to_sweeps(pg):
 
 
 def _flow(pg, step):
-    """One of the five steps (PLAN 2026-11-16 §7a): data, columns, goal, results, next."""
+    """One of the steps (PLAN 2026-11-16 §7a; SM-E17: the goal is in columns): data, columns, results, next."""
     pg.locator(f".sw-step-btn[data-flow={step}]").click()
     pg.wait_for_selector(f".sw-flow[data-flow={step}]")
 
@@ -54,7 +54,7 @@ def _plan_col(pg, name, text, role="param"):
     row = f".pl-cols tr[data-col='{name}']"
     pg.wait_for_selector(row)
     if role != "param":
-        pg.locator(f"{row} input[aria-label='{name}: {role}']").check()
+        pg.locator(f"{row} select[aria-label='Role of {name}']").select_option(role)
         pg.wait_for_selector(f"{row}[data-role={role}]")
     _field(pg, f"{row} .pl-text", text)
     pg.wait_for_function(f"document.querySelector({json.dumps(row + ' .pl-text')}).value === {json.dumps(text)}")
@@ -120,7 +120,7 @@ def test_start_from_nothing_types_the_set_up(pg):
     assert pg.locator(".pl-cols tr[data-col=a] .pl-count").inner_text() == "21"
     _plan_col(pg, "wind", "0, 5", role="hold")
     pg.wait_for_function("document.querySelector('[data-part=setup]').dataset.missing === 'command'")
-    assert pg.locator(".sw-step-btn[data-flow=columns]").inner_text().endswith("envelope 210")  # EV0b: the whole envelope (21 x 5 x 2)
+    assert pg.locator(".sw-step-btn[data-flow=columns]").inner_text().endswith("envelope 210 · no goal yet")  # EV0b: the whole envelope (21 x 5 x 2)
     assert _study(pg, "s.start") == {"grid": {"a": 4, "b": 4}, "scenarios": {"T1": {"wind": [0, 5]}}}
     assert _study(pg, "s.tables[0].objective") == {"expr": "", "sense": "min"}
     _flow(pg, "next")
@@ -170,7 +170,7 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     pg.wait_for_selector(".sw-flow[data-flow=columns] [data-part=setup]")        # the definition is the Columns step
     assert pg.locator(".sw-run").count() == 0
     assert pg.locator(".sw-flow[data-flow=columns] .su-command").count() == 0    # EV0c: how to run is Next runs'
-    for s in ("data", "columns", "goal", "results", "next"):                     # every step open before any data
+    for s in ("data", "columns", "results", "next"):                     # every step open before any data
         assert pg.locator(f".sw-step-btn[data-flow={s}]").is_enabled()
     assert pg.locator(".sw-step-btn[data-flow=data]").inner_text().endswith("no runs yet")
     _flow(pg, "data")
@@ -180,9 +180,9 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     pg.locator(".sw-ws > .resizer").focus()
     pg.keyboard.press("Shift+ArrowRight")                                        # the tables' column: wider
     pg.wait_for_function(f"document.querySelector('.sw-nav').getBoundingClientRect().width > {w + 30}")
-    _flow(pg, "goal")
-    pg.wait_for_selector(".sw-plan-goal[data-goal='0'] .pg-table")              # EV0d: the study's goal table, before any run
-    assert pg.locator(".sw-plan-goal .pg-no-outputs").count() == 1                # no outputs named yet: said
+    _flow(pg, "columns")
+    pg.wait_for_selector(".pl-cols")                                             # SM-E17: the columns' table holds the goal too
+    assert pg.locator(".pg-now[data-goal='0']").count() == 1                     # no goal yet: said under it
     _flow(pg, "results")
     pg.wait_for_selector(".sw-no-runs[data-empty=results]")
     pg.locator(".sw-no-runs .sw-to-columns").click()
@@ -204,18 +204,18 @@ def test_goal_before_any_run(pg):
     _plan_col(pg, "k", "1:1:3")
     pg.locator(".pl-add").click()
     _field(pg, ".pl-new", "err")
-    pg.locator(".pl-cols tr[data-col='err'] input[aria-label='err: output']").check()
+    pg.locator(".pl-cols tr[data-col='err'] select[aria-label='Role of err']").select_option("output")
     pg.wait_for_selector(".pl-cols tr[data-col='err'][data-role=output]")
     _flow(pg, "next")
     pg.wait_for_selector(".sw-next-side > .rc-goal[data-goal='0'] .rc-to-goal")
     pg.locator(".rc-to-goal").click()                                            # the pointer: to the Goal step
-    pg.wait_for_selector(".sw-flow[data-flow=goal] .sw-plan-goal[data-goal='0']")
-    assert pg.locator(".pg-table tr[data-col='k'] .sw-range-cell").inner_text() == "1:1:3"   # an input: its envelope
-    assert pg.locator(".pg-table tr[data-col='err'] .sw-range-cell").inner_text() == "no runs yet"
-    _field(pg, ".pg-table tr[data-col='err'] input[aria-label='err at most']", "0.5")
+    pg.wait_for_selector(".sw-flow[data-flow=columns] .pg-now[data-goal='0']")
+    assert pg.locator(".pl-cols tr[data-col='k'] .pl-text").input_value() == "1:1:3"        # an input: its envelope
+    assert pg.locator(".pl-cols tr[data-col='err'] .pl-envelope").inner_text() == "written by each run"
+    _field(pg, ".pl-cols tr[data-col='err'] input[aria-label='err at most']", "0.5")
     pg.wait_for_function("window.__svStudy.state().study.tables[0].constraints.join() === 'err <= 0.5'")
-    pg.locator(".pg-table tr[data-col='err'] select.pg-opt").select_option("min")
-    pg.wait_for_selector(".sw-plan-goal[data-goal='1']")
+    pg.locator(".pl-cols tr[data-col='err'] select.pg-opt").select_option("min")
+    pg.wait_for_selector(".pg-now[data-goal='1']")
     assert _study(pg, "s.tables[0].objective") == {"expr": "err", "sense": "min"}
     _flow(pg, "next")
     pg.wait_for_selector(".sw-run .rc-next")
@@ -404,7 +404,7 @@ def test_runs_first_round_one_then_round_two(pg):
     assert pg.locator(".sw-next-side > .rc-goal[data-goal='0'] .rc-to-goal").count() == 1   # the loop asks for its goal, first
     assert pg.locator(".sw-run .lp-next").is_disabled()
     pg.locator(".rc-to-goal").click()                                            # the table's Goal step
-    pg.wait_for_selector(".sw-flow[data-flow=goal]")
+    pg.wait_for_selector(".sw-flow[data-flow=columns]")
     _optimize(pg, "err", "min")
     pg.wait_for_function("window.__svStudy.state().study.tables[0].objective.expr === 'err'")
     _flow(pg, "next")

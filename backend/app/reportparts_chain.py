@@ -122,7 +122,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "noTruth": "no truth to compare with - record the 6-DOF (6dof.*)",
         "imu_ok": "{n} channels at {rate} Hz, no gaps - what they measure is checked by the navigation's consistency",
         "navNoLla": "no latitude / longitude - not compared",
-        "ctrlModes": "{n} control mode(s): {modes}",
+        "ctrlModes": "{n} control modes: {modes}", "ctrlModes1": "1 control mode: {modes}",
         "sweepOk": "a frequency sweep {x} → {y} ({path}): judged {f0}–{f1} Hz, bandwidth {bw} Hz, delay {d} s",
         "sweepCoh": "not judged: {x} → {y} is not coherent with the sweep (below {c}) at {t0}–{t1} s - record the response beside the sweep, at least 5 samples per cycle of its highest frequency",
         "sweepMargin": "margins: gain {gm} dB (at least {gmin}), phase {pm}° (at least {pmin})",
@@ -130,7 +130,8 @@ WHY: Dict[str, Dict[str, str]] = {
         "sweepPlan": "planned {pf0}–{pf1} Hz over {pd} s, swept {df0}–{df1} Hz over {dd} s ({items} off)",
         "sweepRepeat": "two sweeps of the same path differ by {g} dB and {ph}° (at most {lim} dB)",
         "mixKind": "a {type} mixer is not one a platform of the kind {kind} has",
-        "unitsOk": "{n} pair(s) of the same quantity agree in unit, sense, origin, wrapping and clock",
+        "unitsOk": "{n} pairs of the same quantity agree in unit, sense, origin, wrapping and clock",
+        "unitsOk1": "1 pair of the same quantity agrees in unit, sense, origin, wrapping and clock",
         "unitPair": "{b} is {k} × {a}: {w} - one of them is in another unit",
         "frameSign": "{b} is the negative of {a} ({k} ×): up against down, or one frame against another (NED / ENU)",
         "heightRef": "{b} and {a} are heights from different origins, {v} m apart (above home against above sea level?)",
@@ -154,7 +155,8 @@ WHY: Dict[str, Dict[str, str]] = {
         "pidShare": "the share of each term in the output: {terms}",
         "coupling": "the throttle moves with the pitch: correlation {r} of their changes, {lag} s behind",
         "cmdLimit": "the command sits at its {edge} ({v}) {share} of the time, first at {t} s",
-        "modeChains": "{n} mode segments, {k} changes, {c} different command chain(s)",
+        "modeChains": "{n} mode segments, {k} changes, {c} different command chains",
+        "modeChains1": "{n} mode segments, {k} changes, 1 command chain",
         "modeChatter": "the mode changes back and forth: {k} changes in {t0}–{t1} s ({n}×)",
         "modeNoSettle": "{n} loop(s) never settle after a mode change - {loop} after {t} s (into {mode})",
         "accOk": "against the acceleration achieved ({src}) in {n} segment(s): RMS at most {rms} m/s²",
@@ -268,7 +270,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "noTruth": "אין אמת להשוות אליה - הקליטו את ה-6DOF (6dof.*)",
         "imu_ok": "{n} ערוצים ב-{rate} Hz, ללא פערים - מה שהם מודדים נבדק בעקביות הניווט",
         "navNoLla": "אין קו רוחב / אורך - לא הושווה",
-        "ctrlModes": "{n} מודי בקרה: {modes}",
+        "ctrlModes": "{n} מודי בקרה: {modes}", "ctrlModes1": "מוד בקרה אחד: {modes}",
         "sweepOk": "סריקת תדר {x} → {y} ({path}): נשפט {f0}–{f1} Hz, רוחב סרט {bw} Hz, השהיה {d} ש'",
         "sweepCoh": "לא נשפט: {x} → {y} לא קוהרנטי עם הסריקה (מתחת ל-{c}) ב-{t0}–{t1} ש' - הקלט את התגובה לצד הסריקה, לפחות 5 דגימות למחזור של התדר הגבוה שלה",
         "sweepMargin": "שוליים: הגבר {gm} dB (לפחות {gmin}), מופע {pm}° (לפחות {pmin})",
@@ -277,6 +279,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "sweepRepeat": "שתי סריקות של אותו מסלול שונות ב-{g} dB וב-{ph}° (לכל היותר {lim} dB)",
         "mixKind": "מיקסר {type} אינו של כלי מסוג {kind}",
         "unitsOk": "{n} זוגות של אותו גודל מסכימים ביחידה, בכיוון, בראשית, בעטיפה ובשעון",
+        "unitsOk1": "זוג אחד של אותו גודל מסכים ביחידה, בכיוון, בראשית, בעטיפה ובשעון",
         "unitPair": "{b} הוא {k} × {a}: {w} - אחד מהם ביחידה אחרת",
         "frameSign": "{b} הוא הנגדי של {a} ({k} ×): מעלה מול מטה, או מערכת אחת מול אחרת (NED / ENU)",
         "heightRef": "{b} ו-{a} הם גבהים מראשיות שונות, במרחק {v} מ' (מעל הבית מול מעל פני הים?)",
@@ -301,6 +304,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "coupling": "המצערת זזה עם העלרוד: מתאם {r} בין השינויים שלהם, באיחור {lag} ש'",
         "cmdLimit": "הפקודה נמצאת ב{edge} שלה ({v}) {share} מהזמן, לראשונה ב-{t} ש'",
         "modeChains": "{n} קטעי מוד, {k} מעברים, {c} שרשראות פקודה שונות",
+        "modeChains1": "{n} קטעי מוד, {k} מעברים, שרשרת פקודה אחת",
         "modeChatter": "המוד מתחלף הלוך ושוב: {k} מעברים ב-{t0}–{t1} ש' ({n} פעמים)",
         "modeNoSettle": "{n} חוגים לא מתייצבים אחרי מעבר מוד - {loop} אחרי {t} ש' (אל {mode})",
         "accOk": "מול התאוצה שהושגה ({src}) ב-{n} קטעים: RMS לכל היותר {rms} מ'/ש'²",
@@ -381,6 +385,8 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
     t = W.get(code)
     if t is None:
         return code
+    if code in _ONE and v.get(_ONE[code]) == 1:          # one is said in the singular ("1 command chain", not "chain(s)")
+        t = W.get(code + "1", t)
     vals: Dict[str, str] = {}
     for k, x in v.items():
         if k in SHARES or k == "share":
@@ -445,6 +451,7 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
         return t
 
 
+_ONE = {"modeChains": "c", "ctrlModes": "n", "unitsOk": "n"}      # the count that decides a reason's singular form (`<code>1`)
 _ONCE_HE = re.compile(r"(?<![\d.,])1 פעמים")
 
 

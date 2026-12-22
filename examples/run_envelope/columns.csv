@@ -1,0 +1,6 @@
+name,role,values,file,link,at_least,at_most,optimize,weight
+azimuth,parameter,0:10:180,,,,,,
+distance,parameter,500:250:3000,../model/config.xml,,,,,
+wind,scenario,"0, 5",,,,,,
+miss_m,output,,,,,30,min,3
+flight_s,output,,,,,,min,1

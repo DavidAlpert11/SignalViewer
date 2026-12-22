@@ -2,11 +2,12 @@
    table (param / hold / output / id / recording / ignore); the study file (svcore/study.py) by what it is
    across systems (shared / local / scenario / output / ignore). These map both ways, and the Goal step
    (a Question) writes a study table's `constraints` / `objective` / `aggregate` / `drop` - the one editor.
-   What the study's engine cannot express (k of n combinations, robust to, several goals, weights...) stays
+   What the study's engine cannot express (k of n combinations, robust to, several goals...) stays
    the table's own and is listed as *this table only*. Pure functions: Vitest checks them on the examples. */
 import type { Role as AreaRole } from "./api";
 import type { Condition, Derived, Question } from "./model";
 import { emptyQuestion, materialize, newGoal, OPS, upgradeQuestion } from "./model";
+import { asObjective, objectiveOf, termsOf, type Term } from "./objective";
 import type { Role as StudyRole, StudyTable } from "./studyTypes";
 
 /** A column's study role from its area role. A parameter is *shared* unless the study has two systems or more
@@ -44,7 +45,7 @@ export function areaRoles(study: Record<string, StudyRole>, was: Record<string, 
 // ------------------------------------------------------------------ the Goal step <-> the study table
 
 /** What of a question the study cannot hold - shown as *this table only* in the Goal step. */
-type TableOnly = "atLeast" | "only" | "in" | "where" | "setColumn" | "name" | "or" | "objectives" | "rankBy"
+type TableOnly = "atLeast" | "only" | "in" | "where" | "setColumn" | "name" | "or" | "rankBy"
   | "aggregate" | "robust" | "split" | "exclude" | "goals";
 
 interface GoalWrite {
@@ -104,7 +105,16 @@ export function goalToStudy(question: Question, values: Record<string, (string |
       aggregate = q.goal.judge ?? "worst";          // SX5: the goal's judge is the study's aggregate
     }
   }
-  if (q.objectives.length >= 2) say("objectives");
+  if (q.objectives.length >= 2) {
+    // SM-E17: with their weights, one number per run - what the study's next rounds go by
+    const terms = q.objectives.flatMap((o): Term[] => {
+      const t = term(o.column);
+      return t === null ? [] : [{ column: o.column, direction: o.direction, weight: o.weight, ...(o.lo !== undefined && o.hi !== undefined ? { lo: o.lo, hi: o.hi } : {}),
+        ...(t.startsWith("(") ? { expr: t } : {}) }];
+    });
+    objective = objectiveOf(terms);
+    if (terms.length) aggregate = q.goal?.judge ?? "worst";
+  }
   if (q.rankBy === "pareto") say("rankBy");
   if (q.robust && Object.keys(q.robust).length) say("robust");
   if (q.split) say("split");
@@ -177,7 +187,9 @@ export function studyToGoal(t: Pick<StudyTable, "constraints" | "objective" | "a
   const sense = t.objective?.sense ?? "min";
   let derived = q.derived;
   let goalCol = "";
-  if (expr) {
+  const terms = termsOf(t.objective);
+  for (const x of terms) if (x.expr && !derived.some((d) => d.name === x.column)) derived = [...derived, { name: x.column, kind: "row", expr: x.expr.replace(/^\((.*)\)$/s, "$1") }];
+  if (expr && !terms.length) {
     if (IDENT.test(expr)) goalCol = expr;
     else {
       goalCol = "objective";
@@ -187,7 +199,7 @@ export function studyToGoal(t: Pick<StudyTable, "constraints" | "objective" | "a
   const g = q.goals[q.active] ?? newGoal("1");
   // the table's own parts of the goal stay (k of n, among values, where ...); the written ones are replaced
   const own = g.conditions.filter((c) => c.mode !== "all" || c.in || (c.where && Object.keys(c.where).length));
-  const optimize = goalCol ? [{ column: goalCol, direction: sense, weight: 1 }, ...g.optimize.slice(1)] : g.optimize.slice(1);
+  const optimize = terms.length ? terms.map(asObjective) : goalCol ? [{ column: goalCol, direction: sense, weight: 1 }, ...g.optimize.slice(1)] : g.optimize.slice(1);
   const goals = q.goals.slice();
   // SX5: the study's aggregate is the goal's judge (worst: none written - as before)
   const judge = t.aggregate && t.aggregate !== "worst" ? t.aggregate : undefined;

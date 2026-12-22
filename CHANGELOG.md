@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Sweeps: the goal is set where the columns are - one step, *Columns and goal*.** Each column is a row: its role (one list), its values, *At least*, *At most*, *Optimize* and its *Weight*. The same table before any run and with results open. The steps are now four: Data · Columns and goal · Results · Next runs. A study saved on the old Goal step opens on Columns and goal.
+- **Sweeps: the weights drive the next runs.** Several outputs to optimize, each with a weight, are one score per run - each output counted from its best to its worst value. *Near the best*, the genetic search, the stop conditions and the best set all go by it, and Results ranks a study's table by the same score. The scales are measured once and kept, so rounds stay comparable; *Measure the scales again* re-measures them.
+- **Sweeps, Columns and goal ▸ *Load / save*: the file and the template keep the goal too** - `at_least`, `at_most`, `optimize`, `weight` beside each column (and lines for other conditions, an expression, how a set is judged). A file without them leaves the goal as it is. Example: `examples/run_envelope/columns.csv`.
+- **Sweeps reports say more to a reader who was not there**: the answer first; several weighted outputs are named with each one's value, share and scale; the space as it was typed, with the scenarios; the command of a run; how many fail a limit and which; failed runs per round. One table is no longer called "the shared answer".
 - **Sweeps, Run settings: what is really sent** - under the command, the full command of a real run, and a table of what each `{{...}}` became in it and what it means. It says which inputs the command does not send, and when the program is not there.
 - **Sweeps, Run settings: *Try this one run*** - starts one run now and shows how it ended, what the program printed, the files it wrote and the rows read from them; no round and no result changes.
 - **Sweeps, Run settings: *Start in the program's own folder*** - for a program in a `bin` folder that reads files beside itself (`launcher.workdir.in_program`).
@@ -23,6 +27,8 @@
 
 ### Fixed
 
+- Sweeps: renaming a column in the definition lost its limits, its file and its place in the goal; it is renamed everywhere now (the command's `{{name}}` too). Deleting a column takes its own limits with it.
+- Sweeps report: with several outputs to optimize, the first sentence called the best set "the lowest" of the first output when it was not; it names the weighted score and each value. It also said "in its worst combination" whatever the goal's judge was.
 - **Sweeps: a results folder outside the study's folder (inside the program's `bin`) no longer stops every round.** An empty one is no question; one this study made, a folder per round, can be emptied; files of someone else are never deleted - you choose to keep them and run, or cancel. `{{program_dir}}` in the results folder is the *Program folder*.
 - **Sweeps, *Start over* left the results in `stat/round_1`,** and they could be read as the new round's. They are moved aside with the rounds, to `stat/old_<date>`; nothing is deleted.
 - **Sweeps, *Until converged* could read old files of a later round as its own:** it stops before such a round and says so. With one folder for every round, "Empty it" empties once, not before each round.

@@ -1,5 +1,5 @@
 /* Back / Next at the foot of a table's step panels (the steps themselves: FlowNav, PLAN 2026-11-16 §7a - Data,
-   Columns, Goal, Results, Next runs). */
+   Columns and goal, Results, Next runs). */
 import { useT } from "../../i18n";
 import { flowStep, flowSteps } from "../../sweeps/flow";
 import { isRecordings, useSweeps, type Study } from "../../sweeps/state";

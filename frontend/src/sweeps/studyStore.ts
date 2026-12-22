@@ -7,7 +7,8 @@
 import { emptyCommon, recipeFiles, registerSetupHistory, SETUP_KEY, useSweeps, type StudyPanelState } from "./state";
 import { studyApi } from "./studyApi";
 import { areaRoles, goalToStudy, studyToGoal } from "./studyRoles";
-import { upgradeQuestion } from "./model";
+import { materialize, upgradeQuestion } from "./model";
+import { asObjective, scaled, termsOf } from "./objective";
 import { hasGoal, mcOf, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults, numberColumns } from "./setup";
 import { notify, notifyError } from "./notify";
 import { flowAsked, goFlow } from "./goFlow";
@@ -263,6 +264,28 @@ function followTableGoals(st: ReturnType<typeof useSweeps.getState>, prev: Retur
   void evaluate();
 }
 useSweeps.subscribe(followTableGoals);
+
+/** SM-E17: the scales the loop measured (kept in the study file at a round's start) are the open table's too, so its
+ *  score and the loop's are one number. Not an edit: no Undo step; the table is only answered again. */
+function followScales(st: ReturnType<typeof useSweeps.getState>, prev: ReturnType<typeof useSweeps.getState>): void {
+  const tables = st.common.study?.tables;
+  if (!tables || (tables === prev.common.study?.tables && st.studies.length === prev.studies.length)) return;
+  const studies = st.studies.map((x) => {
+    const ts = x.studyTable ? termsOf(tables.find((y) => y.id === x.studyTable)?.objective) : [];
+    const g = x.question.goals[x.question.active];
+    if (!ts.length || !g || g.optimize.length !== ts.length) return x;
+    if (!ts.every((a, i) => scaled(a) && a.column === g.optimize[i].column && a.direction === g.optimize[i].direction && a.weight === g.optimize[i].weight)) return x;
+    if (ts.every((a, i) => a.lo === g.optimize[i].lo && a.hi === g.optimize[i].hi)) return x;
+    const question = materialize({ ...x.question, goals: x.question.goals.map((y) => (y === g ? { ...g, optimize: ts.map(asObjective) } : y)) });
+    const read = asRead.get(x.tableId);
+    if (read && read.question === JSON.stringify(x.question)) asRead.set(x.tableId, { ...read, question: JSON.stringify(question) });
+    return { ...x, question };
+  });
+  if (studies.every((x, i) => x === st.studies[i])) return;
+  useSweeps.setState({ studies });
+  useSweeps.getState().evaluate();
+}
+useSweeps.subscribe(followScales);
 
 /** The study's Set up filled from the table on screen (I have results; the navigator's Set up for a table opened
  *  on its own, C7). False when no table is open. */

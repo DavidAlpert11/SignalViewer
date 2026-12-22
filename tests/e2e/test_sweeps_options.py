@@ -31,15 +31,15 @@ def _setup(pg, tmp_path):
     pg.wait_for_function("window.__svSweeps.idle()", timeout=30000)
     _flow(pg, "columns")
     for c in ("controller", "filter_type", "kp", "fa", "fb", "q"):           # the guess may differ: say what they are
-        pg.locator(f"input[aria-label='{c}: param']").check()
-    pg.locator("input[aria-label='wind: hold']").check()
+        pg.locator(f"select[aria-label='Role of {c}']").select_option("param")
+    pg.locator("select[aria-label='Role of wind']").select_option("hold")
     pg.wait_for_selector(".sw-opt-found code")                               # SX8: proposed by itself, no click
     assert pg.locator(".sw-opt-found code").inner_text() == "controller: PID {kp, filter_type: A {fa}, B {fb}}, LQR {q}"
     pg.locator(".sw-opt-found button", has_text="Use them").click()
     pg.wait_for_selector(".sw-opt-level[data-option=controller] .sw-opt-level[data-option=filter_type]")
     # the option columns show their role as Option (compare)
-    assert pg.locator("input[aria-label='controller: option']").is_checked()
-    assert pg.locator("input[aria-label='filter_type: option']").is_checked()
+    assert pg.locator("select[aria-label='Role of controller'][data-role='option']").count() == 1
+    assert pg.locator("select[aria-label='Role of filter_type'][data-role='option']").count() == 1
 
 
 def test_options_recognised_and_answered_branch_by_branch(pg, tmp_path):
@@ -48,7 +48,7 @@ def test_options_recognised_and_answered_branch_by_branch(pg, tmp_path):
     shots = os.environ.get("SV_SHOTS")
     if shots:
         pg.screenshot(path=os.path.join(shots, "sx3_columns_en.png"))
-    _flow(pg, "goal")
+    _flow(pg, "columns")
     # the goal: err, smaller is better (through the store - the Goal step's own controls are tested elsewhere)
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'err', direction: 'min' } })")
     _flow(pg, "results")

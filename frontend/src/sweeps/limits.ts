@@ -28,3 +28,6 @@ export function blockers(g: GoalVariant, a: Answer | null | undefined): Blocker[
   return a.conditions.map((c, i) => ({ i, label: c.label, op: g.conditions[i]?.op, drop: c.dropHolds ?? 0, at: c.firstAt ?? null }))
     .filter((b) => b.drop > 0).sort((x, y) => y.drop - x.drop);
 }
+
+/** a condition the columns' table shows: at least / at most, in every scenario, nothing else */
+export const simpleLimit = (c: Condition) => c.mode === "all" && !c.where && !c.in && (c.op === ">=" || c.op === "<=");

@@ -1,4 +1,4 @@
-/* PLAN 2026-11-16 §7a: the one stepper of every study - 1 Data · 2 Columns · 3 Goal · 4 Results · 5 Next runs -
+/* PLAN 2026-11-16 §7a: the one stepper of every study - 1 Data · 2 Columns and goal · 3 Results · 4 Next runs -
    above a table and above a study file alike (sweeps/flow.ts reads the step from both). Each step says where it
    stands; a step with nothing to show yet (Columns without a table) says what opens it. It replaced the table's
    four steps (StepNav) and the study file's navigator items (Set up, Together) and its Run column. */
@@ -13,7 +13,7 @@ import { useLeftHidden, useNarrow } from "../../sweeps/narrow";
 import type { StudyPanelState } from "../../sweeps/studyStore";
 
 
-const TITLE: Record<FlowStep, TKey> = { data: "swStepData", columns: "swStepColumns", goal: "swStepGoal", results: "swStepResults", next: "swCenterNext" };
+const TITLE: Record<FlowStep, TKey> = { data: "swStepData", columns: "swStepColumns", results: "swStepResults", next: "swCenterNext" };
 export const flowTitle = (t: TFn, s: FlowStep) => t(TITLE[s]);
 export { goFlow };
 
@@ -41,18 +41,20 @@ function status(t: TFn, lang: "en" | "he", s: Study | undefined, c: StudyPanelSt
       if (s) return t(rec ? "swStRawRec" : "swStRaw", { rows: s.rows.toLocaleString(), cols: s.columns.length });
       return cs ? (rounds ? t("flAfterRound", { k: fmtInt(rounds, lang) }) : t("flNoRunsShort")) : "";
     // EV0b: a study with no table open is defined here - its envelope's size once it has one
+    // SM-E17: with what is asked of the columns - the goal is set there
     case "columns": {
-      // a folder of recordings has measures, not scenarios and parameters (the lecturer's review 3.10)
-      if (s && rec) return t(s.summary.outputs.length === 1 ? "swStMeasure1" : "swStMeasureCount", { o: s.summary.outputs.length });
-      if (s) return t("swStRoles", { p: s.summary.params.length, h: s.summary.holds.length, o: s.summary.outputs.length });
+      const limits = (n: number) => t(n === 1 ? "swStLimit1" : "swStLimits", { c: fmtInt(n, lang) });
+      if (s) {
+        const n = s.question.conditions.length, o = s.question.goals[s.question.active]?.optimize.length ?? 0;
+        // a folder of recordings has measures, not scenarios and parameters (the lecturer's review 3.10)
+        if (rec) return `${t(s.summary.outputs.length === 1 ? "swStMeasure1" : "swStMeasureCount", { o: s.summary.outputs.length })} · ${n ? limits(n) : t("swStNoLimits")}`;
+        return `${t("swStRoles", { p: s.summary.params.length, h: s.summary.holds.length, o: s.summary.outputs.length })} · ${n || o ? [n ? limits(n) : "", o ? t("swStOptimize", { o }) : ""].filter(Boolean).join(" · ") : t("flNoGoalYet")}`;
+      }
       if (!cs) return noTable(t, cs);
       const r = readiness(cs);
-      return params(cs).length && !r.missing.includes("range") ? t("flEnvelope", { n: fmtInt(r.fullRuns ?? r.runs, lang) }) : t("flDefined", { n: setupDone(cs, !!c.guess).filter(Boolean).length });
+      const space = params(cs).length && !r.missing.includes("range") ? t("flEnvelope", { n: fmtInt(r.fullRuns ?? r.runs, lang) }) : t("flDefined", { n: setupDone(cs, !!c.guess).filter(Boolean).length });
+      return `${space} · ${t(hasGoal(cs) ? "flGoalSet" : "flNoGoalYet")}`;
     }
-    case "goal": if (rec && s) return !s.question.conditions.length ? t("swStNoLimits") : t(s.question.conditions.length === 1 ? "swStLimit1" : "swStLimits", { c: s.question.conditions.length });
-      if (!s) return cs ? t(hasGoal(cs) ? "flGoalSet" : "flNoGoalYet") : noTable(t, cs);
-      // CC19: "1 limit", not "1 limits"
-      return s ? t(s.question.conditions.length === 1 ? "swStGoal1" : "swStGoal", { c: s.question.conditions.length, o: (s.question.goals[s.question.active]?.optimize ?? []).length }) : t("flNeedsTable");
     case "results":
       if (s && rec) return t(s.question.conditions.length && s.answer ? "rcStResults" : "swStRecordings", { n: s.answer?.counts.holding ?? 0, of: s.answer?.counts.sets ?? s.rows });
       if (s) return !s.answer ? (s.evalError ? t("swStNeedParam") : "…") : s.question.conditions.length ? t("swStResults", { n: s.answer.counts.holding, of: s.answer.counts.sets })
@@ -79,7 +81,7 @@ export default function FlowNav() {
   const at: FlowAt = { part: useSweeps.getState().part, table: study ? { step: study.view.step, center: study.view.center } : null, common: common.open,
     systems: common.study?.tables.length ?? 0 };
   // the steps of a table have a side panel to fold (Data's tables list and Next runs' settings are their own)
-  const panel = !!study && (cur === "columns" || cur === "goal" || (cur === "results" && useSweeps.getState().part !== "together"));
+  const panel = !!study && (cur === "columns" || (cur === "results" && useSweeps.getState().part !== "together"));
   const toggle = () => (narrow ? useSweeps.setState({ narrowOpen: hidden }) : useSweeps.getState().setLeftHidden(!hidden));
   const rec = useSweeps(isRecordings);
   const steps = flowSteps(rec);
@@ -92,7 +94,7 @@ export default function FlowNav() {
       {steps.map((s, i) => {
         const open = s === cur || !!flowGo(at, s);
         return (
-          <button key={s} data-step={s === "data" ? "raw" : s === "columns" ? "roles" : s === "goal" ? "goals" : s} data-flow={s}
+          <button key={s} data-step={s === "data" ? "raw" : s === "columns" ? "roles" : s} data-flow={s}
             className={`sw-step-btn${s === cur ? " on" : ""}${ci > i ? " done" : ""}`} aria-current={s === cur ? "step" : undefined}
             disabled={!open} title={open ? undefined : t(common.study?.tables.length ? "flOpenOneHint" : "flNeedsTableHint")} onClick={() => goFlow(s)}>
             <span className="sw-step-n">{i + 1}</span>

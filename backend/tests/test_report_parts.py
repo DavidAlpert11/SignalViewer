@@ -339,6 +339,10 @@ def test_what_to_look_at_says_a_repeated_flag_once(tmp_path):
     top = md[:md.index("moments worth a look")]
     assert top.count("\n- ") == 2 and "a spike ×5 at 50.0 – 54.0 s" in top and "2 signals at 150.0 s - b spike, c spike" in top
     assert "- • " not in md and "\n- ⚠ " in md
+    # the moments' table: a signal's spikes within 2 s of each other are one row that says how many (review 2026-12)
+    rows = [ln for ln in md.split("\n") if ln.startswith("| ") and "spike" in ln]
+    assert len(rows) == 3 and rows[0].startswith("| 50.0 | a spike | ") and "(the largest of 5 spikes, until 54.0 s) |" in rows[0]
+    assert "3 moments worth a look" in md and sum("a spike" in r for r in rows) == 1      # b and c (other signals) stay their own
 
 
 def test_the_pages_own_findings_reach_what_to_look_at(demo):
@@ -366,8 +370,12 @@ def test_hebrew_report_says_a_failed_requirement_and_what_to_record_in_hebrew():
     r = {"status": "fail", "message": "Bank: 70 time(s) outside, first at 120.800 s; worst 1.76 above hi at 121.100 s",
          "violations": 70, "first": 120.8, "worst": 1.76, "worstT": 121.1}
     he = _req_msg(S["he"], r)
-    assert he.startswith("Bank: 70 ") and "time(s)" not in he and "120.800" in he and "1.76" in he and "121.100" in he
-    assert _req_msg(S["en"], r) == r["message"]                       # English: the check's own sentence
+    # times as the rest of the report writes them (checks._sec: "120.8", never "120.800")
+    assert he.startswith("Bank: 70 ") and "time(s)" not in he and "ב-120.8 ש'" in he and "1.76" in he and "ב-121.1 ש'" in he and ".800" not in he
+    # English: the same sentence from the same numbers - and "worst" carries the signal's unit when one is known
+    assert _req_msg(S["en"], r) == "Bank: 70 times outside, first at 120.8 s; worst 1.76 above the upper limit at 121.1 s"
+    assert "worst 1.76 deg above the upper limit" in _req_msg(S["en"], {**r, "signal": "Bank [deg]"})
+    assert "החמורה 1.76 מעלות מעל הגבול העליון" in _req_msg(S["he"], {**r, "unit": "deg"})
     assert _req_msg(S["he"], {"status": "skipped", "message": "x has no samples"}) == "x has no samples"
     assert "beside the recording" not in record_words(ch.RECORD["model"], "he") and "<name>.model.json" in record_words(ch.RECORD["model"], "he")
     assert record_words(ch.RECORD["model"], "en") == ch.RECORD["model"]

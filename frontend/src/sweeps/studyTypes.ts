@@ -8,6 +8,7 @@ export type Role = "shared" | "scenario" | "local" | "output" | "ignore" | "mc_s
 export type Reason = "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic" | "missing";
 export type RunState = "pending" | "submitted" | "done" | "failed" | "partly done";
 import type { OptionNode } from "./options";
+import type { StudyObjective } from "./objective";
 
 type Extra = { [k: string]: unknown };
 export type Values = Record<string, number | string>;
@@ -15,7 +16,7 @@ export type Values = Record<string, number | string>;
 export interface StudyTable extends Extra {
   id: string; name?: string; paths: string[];
   rename?: Record<string, string>; roles?: Record<string, Role>; drop?: Record<string, (number | string)[]>;
-  constraints?: string[]; objective?: { expr: string; sense: "min" | "max" }; aggregate?: "worst" | "mean" | "median" | "p90" | "best";
+  constraints?: string[]; objective?: StudyObjective; aggregate?: "worst" | "mean" | "median" | "p90" | "best";
   sim_exe?: string; params_template?: string; params_template_file?: string;
   /** TR9: the working assumptions - scenario columns the sets are chosen for that may turn out otherwise (the opened
    *  table's question `assume` follows it; missing: none) */

@@ -25,7 +25,7 @@ export default function ResultsSide({ study }: { study: Study }) {
           {q.goals.map((g, i) => <option key={i} value={i}>{goalName(t, g, i)}</option>)}
         </select>
       </label>
-      <p className="hint">{goalSummary(t, q.goals[q.active])} <button className="linklike" onClick={() => st.setView({ step: "goals" })}>{t("swEditGoal")}</button></p>
+      <p className="hint">{goalSummary(t, q.goals[q.active])} <button className="linklike" onClick={() => st.setView({ step: "roles" })}>{t("swEditGoal")}</button></p>
       <RoundFilter study={study} />
       <div className="sw-answer" aria-live="polite">
         {study.evalError ? <p className="sw-error">{study.evalError}</p> : a ? (

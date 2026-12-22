@@ -81,9 +81,9 @@ CASES: Dict[str, Dict[str, Any]] = {
         "launcher.local_workers": 3}},
     # SM-E10: a program in a bin folder, some of its values fields of an XML (../model/config.xml:distance); by_number:
     # the same, started as `program -sweep 7` with its arguments in bin/permutations/permutations.json
-    "bin_xml": {"base": "bin_xml.svstudy.json", "program": "bin/program.py", "files": ["bin/program.py", "model/config.xml"], "set": {
+    "bin_xml": {"base": "bin_xml.svstudy.json", "program": "bin/program.py", "files": ["bin/program.py", "model/config.xml", "columns.csv"], "set": {
         "launcher.local_workers": 3}},
-    "by_number": {"base": "bin_xml.svstudy.json", "program": "bin/program.py", "files": ["bin/program.py", "model/config.xml"], "set": {
+    "by_number": {"base": "bin_xml.svstudy.json", "program": "bin/program.py", "files": ["bin/program.py", "model/config.xml", "columns.csv"], "set": {
         "name": "Your own program by number: -sweep 7", "launcher.local_workers": 3, "launcher.by_number": {"flag": "-sweep"}}},
     # how the results come back
     "merge_program": {"base": "pid.svstudy.json", "program": "merge_example.py", "set": {

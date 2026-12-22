@@ -349,7 +349,19 @@ def _judged_rows(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     (observations - said so) - never the app's free-text findings, whose names change from run to run."""
     rows = [r for r in rows if r.get("kind") != "fidelity"]     # a pair's check (TM6), not one run's
     norm = [r for r in rows if r["normative"]]
-    return norm or [r for r in rows if r.get("source", "").startswith("profile") and r.get("kind") != "health"]
+    return norm or [r for r in rows if of_profile(r) and r.get("kind") != "health"]
+
+
+AUTO_SOURCE = "automatic check"   # the `source` of the app's own findings (from_health) - a key, the same in every language
+
+
+def of_profile(r: Dict[str, Any]) -> bool:
+    """A row judged by a profile's limits - chosen (basis "profile") or only suggested (an observation). Decided by what
+    the row is, never by its `source` text: that is written in the report's language ("פרופיל drone v1, ..."). The app's
+    own findings (`from_health`) carry no criterion; a suggested profile's limit always does."""
+    if r.get("basis") == "profile":
+        return True
+    return r.get("basis") is None and r.get("source") != AUTO_SOURCE and bool(r.get("criterion"))
 
 
 def runs_summary(rows: Sequence[Dict[str, Any]], runs: Sequence[str]) -> List[Dict[str, Any]]:

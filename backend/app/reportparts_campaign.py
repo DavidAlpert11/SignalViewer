@@ -16,14 +16,14 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from app.reportparts_base import Part, PartError, table
+from app.reportparts_verdicts import said_above
 from svcore import verdicts as vd
 
 W: Dict[str, Dict[str, Any]] = {
     "en": {
         "need": "[[campaign]] reads several runs judged by the same checks - open two or more recordings.",
         "need2": "[[comparison]] compares two runs or more - open at least two recordings.",
-        "none": "No check was judged in these runs: no checks file beside them and no profile with signals they hold "
-                "(choose one: `--profile`, or [[profile KIND]]).",
+        "none": "No check was judged in these runs: no checks file beside them and no profile with signals they hold.",
         "line": "**{runs} runs, {checks} checks.** {clean} of {runs} met every check; {bad}. Counted per check × run: "
                 "✔ {p} · ✖ {f} · – {ne}.",
         "line_obs": "**{runs} runs, {checks} checks of the suggested profile - observations, not verdicts.** {clean} of "
@@ -62,8 +62,7 @@ W: Dict[str, Dict[str, Any]] = {
     "he": {
         "need": "[[campaign]] קורא כמה ריצות שנבדקו באותן בדיקות - פתחו שתי הקלטות או יותר.",
         "need2": "[[comparison]] משווה שתי ריצות או יותר - פתחו לפחות שתי הקלטות.",
-        "none": "אף בדיקה לא הוערכה בריצות האלה: אין קובץ בדיקות לידן ואין פרופיל עם סיגנלים שיש בהן "
-                "(בחרו אחד: ‎`--profile`, או [[profile KIND]]).",
+        "none": "אף בדיקה לא הוערכה בריצות האלה: אין קובץ בדיקות לידן ואין פרופיל עם סיגנלים שיש בהן.",
         "line": "**{runs} ריצות, {checks} בדיקות.** {clean} מתוך {runs} עמדו בכל בדיקה; {bad}. נספר לפי בדיקה × ריצה: "
                 "✔ {p} · ✖ {f} · – {ne}.",
         "line_obs": "**{runs} ריצות, {checks} בדיקות של הפרופיל המוצע - תצפיות, לא הכרעות.** {clean} מתוך {runs} נשארו "
@@ -159,7 +158,8 @@ def campaign(p: Part, rids: List[str], arg: str, o: Dict):
     if arg.strip().lower() == "cpk":
         return _cpk(p, w, c)
     if not c["checks"]:
-        p.say("*%s*" % w["none"])
+        if not said_above(p):                            # under the opening: nothing, and its heading goes
+            p.say("*%s*" % w["none"])
         return
     norm = c["normative"]
     bad = _worst(c, w)
@@ -210,7 +210,8 @@ def comparison(p: Part, rids: List[str], arg: str, o: Dict):
     for b in (n for n in names if n != a):
         d = vd.comparison(rows, a, b)
         if not d["rows"]:
-            p.say("*%s*" % w["none"])
+            if not said_above(p):                        # under the opening: no heading over "no check was judged"
+                p.say("*%s*" % w["none"])
             return
         words = w["cmp_counts" if d["normative"] else "cmp_counts_obs"]
         counts = " · ".join(words[k].format(n=n, a=a, b=b) for k, n in d["counts"].items() if n)
