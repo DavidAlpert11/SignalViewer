@@ -17,7 +17,25 @@ describe("runsBehind", () => {
   });
 });
 
-import { timeDecimals } from "./values";
+import { cursorDecimals, cursorTime, cursorTimeText, timeDecimals } from "./values";
+describe("RW-1.9: one text for a cursor's time", () => {
+  const r = (samples: number, end: number) => ({ id: "x", format: "csv", samples, start: 0, end }) as unknown as RunInfo;
+  it("one decimal finer than the sample step, the same in every place", () => {
+    const dec = cursorDecimals([r(6000, 59.99)]);                 // 0.01 s
+    expect(dec).toBe(3);
+    expect(cursorTimeText(29.995, dec)).toBe("29.995");           // never "30" in one place and "29.995" in another
+    expect(cursorTimeText(230.1081111, dec)).toBe("230.108");     // a drag's float noise goes
+    expect(cursorTimeText(30, dec)).toBe("30");
+    expect(cursorTimeText(30, dec, true)).toBe("30.000");         // the timeline: a fixed width while it plays
+    expect(cursorTime(29.9951, dec)).toBe(29.995);
+  });
+  it("an epoch time keeps its digits; nothing to write is a dash", () => {
+    expect(cursorTimeText(1702912345.25, 3)).toBe("1702912345.25");
+    expect(cursorTimeText(null, 3)).toBe("—");
+    expect(cursorDecimals([r(10000001, 10)])).toBe(6);
+  });
+});
+
 describe("timeDecimals", () => {
   it("as many decimals as the finest sample step needs", () => {
     const r = (samples: number, end: number, format = "csv") => ({ id: "x", format, samples, start: 0, end }) as unknown as RunInfo;

@@ -1,7 +1,8 @@
 import { countRender } from "../perf";
 import { activeTab, useApp } from "../store";
 import { listRecordings } from "../recordings";
-import { fmtInt, fmtNum, useT } from "../i18n";
+import { cursorDecimals, cursorTime, cursorTimeText } from "../values";
+import { fmtInt, useT } from "../i18n";
 import { effectiveBase, isOnlineBase } from "../mapBase";
 import { useLayerDown } from "../mapLayers";
 
@@ -11,6 +12,7 @@ export default function StatusBar() {
   const lang = useApp((s) => s.lang);
   const all = useApp((s) => s.runs);
   // UAT: a joined recording is not one more file - "3 recordings · 15 files", its samples counted once
+  const tDec = cursorDecimals(all);
   const runs = all.filter((r) => r.format !== "derived" && r.format !== "group");
   const joined = all.some((r) => r.format === "group");
   const nRec = joined ? listRecordings(all).length : runs.length;
@@ -57,7 +59,7 @@ export default function StatusBar() {
       {streaming && <span className={`live${updating ? " on" : ""}`}>● {t("streamOn")} · {t("liveCount", { n: updating, total: followed.length })}
         {autoStop && idle > 5 ? ` · ${t("liveStopsIn", { s: Math.max(0, Math.ceil(autoStop - idle)) })}` : ""}</span>}
       {/* W16: the shortcuts are in Help ▾ and on the ? key (and the palette) - not a third button here */}
-      {cursor.on && cursor.t1 !== null && <span className="ct">T1 {fmtNum(cursor.t1, lang, 7)}{cursor.dual && cursor.t2 !== null ? `   T2 ${fmtNum(cursor.t2, lang, 7)}   ΔT ${fmtNum(cursor.t2 - cursor.t1, lang, 6)}` : ""}</span>}
+      {cursor.on && cursor.t1 !== null && <span className="ct">T1 {cursorTimeText(cursor.t1, tDec)}{cursor.dual && cursor.t2 !== null ? `   T2 ${cursorTimeText(cursor.t2, tDec)}   ΔT ${cursorTimeText(cursorTime(cursor.t2, tDec) - cursorTime(cursor.t1, tDec), tDec)}` : ""}</span>}
     </footer>
   );
 }
