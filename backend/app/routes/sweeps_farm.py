@@ -42,6 +42,33 @@ def launcher_submit(req: SubmitReq):
         fail(409, str(e))
 
 
+@router.post("/api/sweeps/launcher/commands")
+def launcher_commands(req: StudyReq):
+    """SM-E3: the whole command of a few real runs, for Run settings - the panel's study as it is now (unsaved edits
+    too). Read only: nothing is written, saved or started."""
+    s = study_of(req)
+    try:
+        return loop.command_preview(s)
+    except (launcher.LauncherError, ValueError) as e:
+        fail(409, str(e))
+
+
+class TryReq(StudyReq):
+    run_id: str = ""                       # which of the shown runs (default: the first)
+
+
+@router.post("/api/sweeps/launcher/try")
+def launcher_try(req: TryReq):
+    """SM-E4: one run of the SAVED study started now, to see what happens - apart from every round (next/try_run)."""
+    if req.study is not None:
+        fail(400, "The launcher runs only a saved study: save it, then send study_path.")
+    s = study_of(req)
+    try:
+        return loop.try_run(s, req.run_id)
+    except (launcher.LauncherError, ValueError) as e:
+        fail(409, str(e))
+
+
 class CleanReq(StudyReq):
     round: Optional[int] = None            # default: the last round (the one a launcher sends)
     next: bool = False                     # the round the loop proposes next (the last + 1, or round 1)

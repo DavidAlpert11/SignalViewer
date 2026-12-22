@@ -84,12 +84,12 @@ def start_sets(s: studies.Study) -> Any:
 
 
 def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reason: str, extra: Dict[str, Any],
-                    st: Any = None, seeds_of: Optional[List[List[int]]] = None) -> Dict[str, Any]:
+                    st: Any = None, seeds_of: Optional[List[List[int]]] = None, save: bool = True) -> Dict[str, Any]:
     """A round of the given sets of the parameters: each set in each table, in the table's scenarios as the study's
     `next.scenarios` says (svcore/scenarios.py - every scenario unless chosen or sampled; with Monte Carlo per run,
     each once per seed), written into the study's history (the record says how the round was chosen and how the
     scenarios were met). st: the scenario settings to use, else the study's; seeds_of: each set's own Monte Carlo
-    seeds (an adaptive round: what each leader lacks)."""
+    seeds (an adaptive round: what each leader lacks). save False: in `s` only (the command preview's copy)."""
     from dataclasses import replace
     from svcore import montecarlo
     from svcore import scenarios
@@ -126,8 +126,40 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
                                    folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
     studies.assign_run_indices(s)
-    studies.save(s)
+    if save:
+        studies.save(s)
     return {"round": k, "candidates": len(rows), "runs": len(runs), "exhausted": False}
+
+
+PREVIEW_RUNS = 3
+PREVIEW_SETS = 2000                         # a bigger round 1: only its first set is expanded for the preview
+
+
+def command_preview(s: studies.Study) -> Dict[str, Any]:
+    """SM-E3: the whole command of a few real runs, with nothing written, saved or started (launcher.commands_of)."""
+    s, r, runs = _some_runs(s)
+    return L.commands_of(s, r, runs)
+
+
+def try_run(s: studies.Study, run_id: str = "") -> Dict[str, Any]:
+    """SM-E4: one of the preview's runs started now, apart from every round (launcher.try_run)."""
+    s, r, runs = _some_runs(s)
+    return L.try_run(s, r, next((p for p in runs if p.run_id == run_id), runs[0]))
+
+
+def _some_runs(s: studies.Study) -> Any:
+    """A copy of the study, and a few real runs in it: the last round's (its first, second and last), or round 1's as it
+    would be sent."""
+    import copy
+    s = copy.deepcopy(s)
+    if not s.history or not s.history[-1].proposals:
+        names, grid, extra = start_sets(s)
+        rows = grid if len(grid) <= PREVIEW_SETS else grid[:1]      # whole: each run's number is the one it will be sent with
+        round_from_sets(s, 1, names, rows, "start", extra, save=False)
+    r = s.history[-1]
+    ps = r.proposals
+    pick = ps if len(ps) <= PREVIEW_RUNS else [ps[0], ps[1], ps[-1]]
+    return s, r, pick
 
 
 def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:

@@ -36,7 +36,7 @@ export interface LauncherBlock extends Extra {
   /** EV2: retry a failed run N times, then go on or stop the round */
   on_fail?: { retries?: number; then?: "continue" | "stop" };
   /** EV2: each run in its own folder (round_k/work/<run_id>), kept or deleted after */
-  workdir?: { per_run?: boolean; keep?: boolean };
+  workdir?: { per_run?: boolean; keep?: boolean; in_program?: boolean };
   /** EV4: who makes the round's table - the app, the wrapper's file, or my program ({{results_dir}} {{out}} {{round_dir}}) */
   merge?: { by?: MergeBy; file?: string; command?: string[] };
   /** the command each way to run had last (this PC, the wrapper, a farm): switching back restores it */
@@ -162,7 +162,7 @@ export interface NextRunsResult {
 
 // ------------------------------------------------------------------ W17 launcher
 export interface LauncherSubmitResult {
-  study: string; round: number; mode: "round" | "run"; command: string[]; cwd: string; params_files: string[];
+  study: string; round: number; mode: "round" | "run"; command: string[]; cwd: string; results_dir?: string; params_files: string[];
   submitted: number; log: string; exit_code: number | null; needs_confirm: boolean; emptied?: number;
   /** the command as text, quoted for this OS (an argument with spaces reads as one) */
   command_text?: string;
@@ -248,4 +248,17 @@ export interface DemoProgress extends LoopProgress {
   optimum: { values: Values; score: number };
   full_grid: { values: number; runs: number };
   saving: number | null; tolerance_pct: number; seconds: number;
+}
+
+/** SM-E3: the whole command of a few real runs (launcher.commands_of) */
+export interface CommandPreview {
+  round: number; per_run: boolean; problems: string[]; unsent: string[]; warnings: string[];
+  runs: { run_id: string; run_index: number | null; command: string[]; command_text: string; values: Record<string, number | string | boolean | null>; cwd: string; results_dir: string;
+    /** what each {{...}} is in this run: used in the command, or offered; column: an input column of the study */
+    parts: { name: string; value: string; used: boolean; column: boolean }[] }[];
+}
+/** SM-E4: what one tried run did (launcher.try_run) */
+export interface TryRun {
+  command_text: string; cwd: string; folder: string; results_dir: string; pattern: string; exit_code: number; timed_out: boolean; limit_s: number;
+  seconds: number; output: string; files: string[]; matched: number; rows: number; columns: string[]; sample: (string | null)[][]; missing_outputs: string[];
 }

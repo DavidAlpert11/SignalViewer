@@ -318,7 +318,26 @@ def run_settings(s: studies.Study) -> Dict[str, Any]:
     t = st.get("run_timeout_s")
     return {"timeout": float(t) if isinstance(t, (int, float)) and t > 0 else None,
             "retries": max(0, int(of.get("retries") or 0)), "then": "stop" if of.get("then") == "stop" else "continue",
-            "per_run": bool(wd.get("per_run")), "keep": wd.get("keep", True) is not False}
+            "per_run": bool(wd.get("per_run")), "keep": wd.get("keep", True) is not False,
+            "in_program": bool(wd.get("in_program")) and not wd.get("per_run")}
+
+
+def program_folder(args: Sequence[str]) -> str:
+    """SM-E1: the folder of the program a run's command starts (`workdir.in_program`) - for a program that reads files
+    beside itself by a relative name. The program: the command's first word, or the script given to python / to
+    {{study_cli}} wrap."""
+    a = list(args)
+    cli = study_cli()
+    if a[:len(cli)] == cli:
+        a = a[len(cli) + 1:]                         # `wrap <script> ...`
+    elif a and re.match(r"(python|py)[\d.]*(\.exe)?$", re.split(r"[\\/]", a[0])[-1], re.I):
+        a = [x for x in a[1:] if not x.startswith("-")]
+    prog = a[0] if a else ""
+    if not os.path.isabs(prog) or not os.path.isfile(prog):
+        raise LauncherError(f"Run settings say the program starts in its own folder, but there is no file {prog or '(none)'}. "
+                            "Give the command the program's full path, e.g. \"C:/Tools/bin/Program.exe\" "
+                            "(or {{study_dir}}/bin/Program.exe).")
+    return os.path.dirname(os.path.abspath(prog))
 
 
 POLL_EVERY_S = 30.0                  # the queue check's default interval: a scheduler is not asked every 0.2 s
@@ -368,7 +387,7 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
             if _needs_params_files(s):
                 raise
             text, fmt = "", ""                       # A1: the values go on the command line - no parameters file
-        name_pat = s.launcher.params_name or ("{{table}}/{{run_id}}" + {"json": ".json", "xml": ".xml"}.get(fmt, ".txt"))
+        name_pat = _params_name(s, fmt)
         paths = []
         for p in mine:
             vals, _lists = run_placeholders(s, r, p, rdir, extra)
@@ -595,10 +614,11 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
                          f"{_tail(plog)}\n")
 
 
-def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str, Any], stop: threading.Event) -> int:
-    """One run, retried `retries` times when it fails; in its own work folder when asked (deleted after unless kept)."""
+def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str, Any], stop: threading.Event, start: str) -> int:
+    """One run, retried `retries` times when it fails; started in `start` (the round's folder, or the program's own), or
+    in its own work folder when asked (deleted after unless kept)."""
     import shutil
-    cwd = os.path.join(rdir, "work", key) if cfg["per_run"] else rdir
+    cwd = os.path.join(rdir, "work", key) if cfg["per_run"] else start
     code = 0
     for attempt in range(cfg["retries"] + 1):
         if stop.is_set():
@@ -712,6 +732,116 @@ def running(s: studies.Study, k: Optional[int] = None) -> bool:
     return bool(th and th.is_alive())
 
 
+# SM-E4: the placeholders worth offering beside the ones a command uses (Run settings' table of what each is)
+PARTS_OFFERED = ("param_pairs", "param_count", "results_dir", "results_file", "run_index", "run_id", "seed", "mc_index",
+                 "mc_count", "round", "table", "round_dir", "study_dir")
+TRY_FOLDER = "next/try_run"                 # the app's own: emptied before each try
+TRY_TIMEOUT_S = 120.0
+
+
+def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str, Any]:
+    """SM-E4: one run of the study, started now as a round would start it, to see what happens: its exit code, what it
+    printed, the files it wrote and the rows read from them. In a folder of its own (TRY_FOLDER, its results folder
+    inside), so no round, result or history changes. `s` is a copy. Waits for the run (its time limit, else 120 s)."""
+    import shutil
+    L = s.launcher
+    if not s.path:
+        raise LauncherError("Save the study first: the run needs its folder.")
+    if not workers(s) and L.run_as != "wrapper":
+        raise LauncherError("Trying one run works when the runs go on this PC; a farm's launcher gets the whole round.")
+    r = studies.Round(round=r.round, date=r.date, folder=TRY_FOLDER, proposals=[p], extra={})
+    s.history = [r]
+    p.state = "pending"
+    rdir = round_dir(s, r)
+    shutil.rmtree(rdir, ignore_errors=True)
+    pattern = results_settings(s)["pattern"]
+    L.results.extra["dir"], L.results.extra["pattern"] = "{{round_dir}}/results", pattern
+    out_dir = results_dir(s, p.table, r.round)
+    os.makedirs(out_dir, exist_ok=True)
+    write_params(s, r)
+    cmd = commands_of(s, r, [p])
+    if cmd["problems"]:
+        raise LauncherError(" ".join(cmd["problems"]))
+    run = cmd["runs"][0]
+    limit = run_settings(s)["timeout"] or TRY_TIMEOUT_S
+    t0 = time.time()
+    code = _run_process(run["command"], run["cwd"], os.path.join(rdir, "submit.log"), os.path.abspath(rdir), "try", limit,
+                        env=_cli_env() if _is_cli(run["command"]) else None, tree=True)
+    took = time.time() - t0
+    files = _pattern_files(out_dir, pattern)
+    df = read_small_csvs(files) if files else pd.DataFrame()
+    t = next(x for x in s.tables if x.id == p.table)
+    outputs = [c for c, role in t.roles.items() if role == "output"]
+    ours = {"submit.log", ENVELOPE_JSON}
+    wrote = [os.path.relpath(os.path.join(b, f), rdir).replace(os.sep, "/") for b, _d, fs in os.walk(rdir) for f in fs]
+    wrote = sorted(f for f in wrote if f not in ours and not f.startswith(("logs/", "params_files_"))
+                   and os.path.join(rdir, *f.split("/")) not in {os.path.normpath(a) for a in run["command"]})
+    return {"command_text": run["command_text"], "cwd": run["cwd"], "folder": rdir, "results_dir": out_dir, "pattern": pattern,
+            "exit_code": code, "timed_out": code == TIMED_OUT, "limit_s": limit, "seconds": round(took, 2),
+            "output": "\n".join(_tail(run_log(rdir, "try"), 40).splitlines()[1:]), "files": wrote[:20], "matched": len(files),
+            "rows": len(df), "columns": [str(c) for c in df.columns],
+            "sample": [[None if pd.isna(v) else str(v) for v in row] for row in df.head(3).itertuples(index=False)],
+            "missing_outputs": [c for c in outputs if c not in df.columns] if len(df) else []}
+
+
+def _params_name(s: studies.Study, fmt: str) -> str:
+    return s.launcher.params_name or ("{{table}}/{{run_id}}" + {"json": ".json", "xml": ".xml"}.get(fmt, ".txt"))
+
+
+def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Proposal]) -> Dict[str, Any]:
+    """SM-E3: what would be started for these runs - each one's full command, its values, and what looks wrong before
+    anything runs (`problems`: the program is not there; `unsent`: inputs the command and its parameters file do not
+    carry). Nothing is written. A command per round (a wrapper, a farm's list): the round's one command."""
+    L = s.launcher
+    if not L.submit:
+        raise LauncherError("There is no command yet: write it above.")
+    rdir = round_dir(s, r)
+    nw = workers(s)
+    per_run = bool(nw) or L.submit_mode == "run"
+    used = {n for a in L.submit for n in ph.names(a)}
+    out: List[Dict[str, Any]] = []
+    problems: List[str] = []
+    unsent: List[str] = []
+    for p in runs if per_run else runs[:1]:
+        t = next(x for x in s.tables if x.id == p.table)
+        vals, lists = run_placeholders(s, r, p, rdir)
+        text = fmt = ""
+        if _needs_params_files(s):
+            text, fmt = _template(s, t)
+        lf = os.path.join(rdir, f"params_files_{t.id}.txt")
+        pf = os.path.join(rdir, ph.render(_params_name(s, fmt), vals, "raw", "params_name")) if text else ""
+        if per_run:
+            args = ph.render_args(L.submit, {**vals, "params_files": lf, "params_file": pf}, lists)
+        else:
+            args = ph.render_args(L.submit, {**_base_values(s, rdir, r.round, t.id), "sim_exe": _sim_exe(s, t), "params_files": lf},
+                                  {"study_cli": study_cli()})
+        start = rdir
+        if nw and run_settings(s)["in_program"]:
+            try:
+                start = program_folder(args)
+            except LauncherError as e:
+                problems.append(str(e))
+        elif os.path.isabs(args[0]) and not os.path.isfile(args[0]):
+            problems.append(f"There is no program {args[0]}: check the path in the command.")
+        carried = set(used) | set(ph.names(text))
+        if "param_pairs" in used:
+            carried |= set(param_pairs(s, p)[::2])
+        if "seed" in used:
+            mc = montecarlo.settings(s)
+            carried |= {mc.column} if mc is not None else set()
+        if per_run and "envelope" not in used:
+            unsent += [n for n, v in p.values.items() if v is not None and n not in carried and n not in unsent]
+        # what each {{...}} is in this run: those of the command first (in its order), then what else it could use
+        known: Dict[str, Any] = {**vals, "params_file": pf, "params_files": lf, **{k: command_text(v) for k, v in lists.items()}}
+        order = dict.fromkeys([n for a in L.submit for n in ph.names(a) if n in known]
+                              + (list(p.values) + [n for n in PARTS_OFFERED if n in known] if per_run else []))
+        parts = [{"name": n, "value": ph.arg_text(known[n]), "used": n in used, "column": n in p.values} for n in order]
+        out.append({"run_id": p.run_id, "run_index": vals["run_index"], "command": args, "command_text": command_text(args),
+                    "values": dict(p.values), "cwd": start, "results_dir": vals["results_dir"], "parts": parts})
+    return {"round": r.round, "per_run": per_run, "runs": out, "problems": list(dict.fromkeys(problems)), "unsent": unsent,
+            "warnings": placeholder_clashes(s, list(runs))}
+
+
 def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra: Optional[Dict[str, Any]] = None,
            dry_run: bool = False, on_done: Optional[Callable[[], None]] = None, clean: Optional[bool] = None,
            rerun: bool = False) -> Dict[str, Any]:
@@ -724,6 +854,14 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     rdir = round_dir(s, r)
     os.makedirs(rdir, exist_ok=True)
     L = s.launcher
+    if results_settings(s)["dir"]:                   # SM-E2: there before the first run - many programs do not make it
+        for t in s.tables:
+            d = results_dir(s, t.id, r.round)
+            try:
+                os.makedirs(d, exist_ok=True)
+            except OSError as e:
+                raise LauncherError(f"The results folder {d} cannot be made: {e.strerror or e}. Choose another folder in "
+                                    "Run settings > Where the runs write.") from None
     if not L.submit:
         raise LauncherError("The launcher block has no submit command: set it to your launcher's command line, "
                             "e.g. [\"C:/Tools/launcher.exe\", \"--exe\", \"{{sim_exe}}\", \"--list\", \"{{params_files}}\"].")
@@ -757,9 +895,12 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         raise LauncherError(f"{e}{hint}") from None
     log = os.path.join(rdir, "submit.log")
     shown = jobs[0][0] if jobs else []
+    in_program = bool(nw) and run_settings(s)["in_program"]
+    starts = [program_folder(a) if in_program else rdir for a, _p, _t in jobs]
     warnings = placeholder_clashes(s, [p for v in files.values() for p, _ in v])
     out = {"study": s.name, "round": r.round, "mode": mode, "command": shown, "command_text": command_text(shown),
-           "cwd": os.path.relpath(rdir, s.folder).replace(os.sep, "/"),
+           "cwd": (starts[0] if in_program and starts else os.path.relpath(rdir, s.folder)).replace(os.sep, "/"),
+           "results_dir": results_dir(s, jobs[0][2], r.round).replace(os.sep, "/") if jobs else "",
            "params_files": [os.path.relpath(pth, rdir).replace(os.sep, "/") for v in files.values() for _, pth in v if pth],
            "submitted": sum(len(v) for v in files.values()), "log": os.path.relpath(log, s.folder).replace(os.sep, "/"),
            "exit_code": None, "needs_confirm": False, "workers": nw, "workers_default": default_workers(s) is not None,
@@ -844,7 +985,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                 ctx = multiprocessing.get_context("spawn")       # the same on every OS; safe from a server thread
                 with cf.ProcessPoolExecutor(max_workers=nw, mp_context=ctx) as ex:
                     _POOLS[key] = ex                              # Stop now ends its workers (the runs in them)
-                    futs = {ex.submit(_pool_job, a, rdir, log): (p.run_id if p else tid) for a, p, tid in jobs}
+                    futs = {ex.submit(_pool_job, a, wd, log): (p.run_id if p else tid) for (a, p, tid), wd in zip(jobs, starts)}
                     try:
                         for f in cf.as_completed(futs):
                             if stop.is_set():
@@ -861,8 +1002,8 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
             else:
                 # EV2: an external program - a process of its own per run, from threads (Stop now, a time limit)
                 with cf.ThreadPoolExecutor(max_workers=nw) as ex:
-                    tfuts = {ex.submit(_attempts, a, key, log, p.run_id if p else tid, cfg, stop): (p.run_id if p else tid)
-                             for a, p, tid in jobs}
+                    tfuts = {ex.submit(_attempts, a, key, log, p.run_id if p else tid, cfg, stop, wd): (p.run_id if p else tid)
+                             for (a, p, tid), wd in zip(jobs, starts)}
                     for tf in cf.as_completed(tfuts):
                         try:
                             codes[tfuts[tf]] = tf.result()

@@ -96,7 +96,7 @@
     ],
     "submit_mode": "run",
     "results": {
-      "dir": "{{round_dir}}/statistics",
+      "dir": "stat/round_{{round}}",
       "pattern": "statistics_*.csv",
       "clean": "always"
     },

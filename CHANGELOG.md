@@ -2,6 +2,20 @@
 
 ## Next – unreleased
 
+### Added
+
+- **Sweeps, Run settings: what is really sent** - under the command, the full command of a real run, and a table of what each `{{...}}` became in it and what it means. It says which inputs the command does not send, and when the program is not there.
+- **Sweeps, Run settings: *Try this one run*** - starts one run now and shows how it ended, what the program printed, the files it wrote and the rows read from them; no round and no result changes.
+- **Sweeps, Run settings: *Start in the program's own folder*** - for a program in a `bin` folder that reads files beside itself (`launcher.workdir.in_program`).
+
+### Changed
+
+- **Sweeps, Run settings ▸ Where the runs write:** a plain folder name gets a sub-folder per round - `stat` becomes `stat/round_{{round}}` - made by the app; the program only writes there. One folder for every round: `{{study_dir}}/stat`. Studies already saved are unchanged.
+
+### Fixed
+
+- **Sweeps: a results folder that cannot be made is said before the runs start** (it was passed over and every run failed). A missing one is made, as before; the question before a round now names it.
+
 ## 1.61.0 – 2026-12-21
 
 **Highlights:** Sweeps runs **Monte Carlo** - every set judged over the same random seeds, with a 95 % interval and an honest "better than the runner-up" or "more samples needed", and more samples only for the leaders; **your own program's command line** - each run's values as `{{azimuth}}`, `{{param_pairs}}`, `{{run_index}}`, no parameters file needed; **Contours (X-Y-Z)** as a chart of its own; **Merge now** on what has come back, a farm's round merged once when it has really ended, and collecting 10 000 result files about 3x faster on a local disk, up to 11x on a slow share; *Stop now* really stops a round of the study's own command line; runs on this PC go **in parallel by default**; results files with empty lines open.

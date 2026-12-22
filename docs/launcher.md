@@ -172,6 +172,13 @@ In *Next runs ▸ Run settings* (this PC), each a key of the study file:
 | *Time limit per run* - a run still going is stopped, counted as failed, and the log says so | `status.run_timeout_s` |
 | *If a run fails: try again N times, then go on / stop the round* | `on_fail: {"retries": 2, "then": "stop"}` |
 | *A work folder per run* (for programs that write beside themselves), kept or deleted after | `workdir: {"per_run": true, "keep": false}` |
+| *Start in the program's own folder* (a program in a `bin` folder that reads files beside itself) - the command gives its full path; off: the round's folder | `workdir: {"in_program": true}` |
+
+Under the command, *What is really sent* shows the **full command of a real run**, before anything is sent, with a table of
+what each `{{...}}` became in it and what it means. It says which inputs the command does not send, and when the program
+is not there. *Try this one run* starts only that run and shows how it ended, what the program printed and the rows read
+from its results; it goes to `next/try_run` (emptied before each try), so no round and no result changes. The app makes
+the results folder when it is missing; a program needs only to write into it.
 
 *Stop now* (beside *Stop after this round*) ends the runs going now; the rest of the round is not started.
 
@@ -191,7 +198,7 @@ In *Run settings ▸ Where the runs write* (a new study: `{{round_dir}}/results`
 
 | | in the study file |
 |---|---|
-| *Folder* - placeholders `{{round_dir}}`, `{{round}}`, `{{table}}`, `{{study_dir}}`; relative to the study | `results.dir` (set, it replaces `results.glob`) |
+| *Folder* - placeholders `{{round_dir}}`, `{{round}}`, `{{table}}`, `{{study_dir}}`; relative to the study; a plain name typed in the panel gets a sub-folder per round (`stat` → `stat/round_{{round}}`) | `results.dir` (set, it replaces `results.glob`) |
 | *Files* - any names (`statistics_*.csv`), one row or many per file, or one file for the whole round | `results.pattern` (default `*.csv`) |
 | *Empty it before the round*: ask / always / never | `results.clean` (absent: never) |
 | how close a row's inputs must be to a run's (relative) | `results.match_tol` (default `1e-6`) |

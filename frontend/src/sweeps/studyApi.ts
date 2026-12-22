@@ -2,7 +2,7 @@
    sweeps_farm.py). Types: studyTypes.ts (the W0 contract). */
 import { call } from "../api";
 import type { FromTable } from "./setup";
-import type { CleanPreview, LoopMore, RoundReport, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
+import type { CleanPreview, CommandPreview, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
 export interface StudyTables {
@@ -48,6 +48,10 @@ export const studyApi = {
   pool: (req: StudyReq, pick?: RoundPick | null, preview = 0) => call<PoolSummary>("/api/sweeps/pool", { ...req, pick: pick ?? null, preview }),
   submit: (study_path: string, confirmed: boolean, clean?: boolean) =>
     call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed, ...(clean !== undefined ? { clean } : {}) }),
+  /** SM-E3: the whole command of a few real runs (the study as it is now; nothing written or started) */
+  commands: (req: StudyReq) => call<CommandPreview>("/api/sweeps/launcher/commands", req),
+  /** SM-E4: one run started now, apart from every round (the saved study) */
+  tryRun: (study_path: string, run_id: string) => call<TryRun>("/api/sweeps/launcher/try", { study_path, run_id }),
   /** collect false (EV4's live table): read only - nothing written */
   status: (study_path: string, collect = true) =>
     call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}${collect ? "" : "&collect=false"}`),

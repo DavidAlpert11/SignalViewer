@@ -313,7 +313,7 @@ export function setRun(s: Study, p: { where?: RunWhere; command?: string; worker
 
 /** EV2: how each run is started on this PC - a time limit, what happens when one fails, a work folder per run. A
  *  value left out is not changed; null (or 0 retries, no work folder) takes the key away (the study as before). */
-export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: number; then?: "continue" | "stop"; perRun?: boolean; keep?: boolean }): Study {
+export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: number; then?: "continue" | "stop"; perRun?: boolean; keep?: boolean; inProgram?: boolean }): Study {
   const l = { ...(s.launcher ?? {}) };
   if (o.timeout !== undefined) {
     const st = { ...(l.status ?? {}) };
@@ -324,8 +324,10 @@ export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: 
     const f = { ...(l.on_fail ?? {}), ...(o.retries !== undefined ? { retries: Math.max(0, Math.round(o.retries)) } : {}), ...(o.then ? { then: o.then } : {}) };
     if (!f.retries && f.then !== "stop") delete l.on_fail; else l.on_fail = f;
   }
+  if (o.inProgram !== undefined) { if (o.inProgram) l.workdir = { in_program: true }; else delete l.workdir; }   // one start folder: not with per_run
   if (o.perRun !== undefined || o.keep !== undefined) {
     const w = { ...(l.workdir ?? {}), ...(o.perRun !== undefined ? { per_run: o.perRun } : {}), ...(o.keep !== undefined ? { keep: o.keep } : {}) };
+    delete w.in_program;
     if (!w.per_run) delete l.workdir; else l.workdir = w;
   }
   return { ...s, launcher: l };
@@ -362,6 +364,14 @@ export const commandText = (v: string[] | string | undefined): string => (typeof
 
 /** EV3: where the runs write - a folder and its files (setting a folder replaces the older results glob), and
  *  whether it is emptied before a round. A value left out is not changed; an empty folder takes it away (the glob). */
+/** SM-E5 (owner, 2026-12-22: "-o stat ... every round a new sub-folder"): a plain folder typed gets one per round -
+ *  `stat` -> `stat/round_{{round}}` (made by the app). One with a placeholder is kept as typed ({{study_dir}}/stat: one
+ *  folder for every round). */
+export const perRound = (dir: string): string => {
+  const d = dir.trim().replace(/[\\/]+$/, "");
+  return !d || d.includes("{{") ? dir.trim() : `${d}/round_{{round}}`;
+};
+
 export function setResults(s: Study, o: { dir?: string; pattern?: string; clean?: CleanWhen }): Study {
   const r = { ...(s.launcher?.results ?? {}) };
   if (o.dir !== undefined) {

@@ -8,6 +8,7 @@
   "params_files.txt"
  ],
  "cwd": "next/round_1",
+ "results_dir": "C:/work/next/round_1/results",
  "params_files": [
   "A/a1b2c3d4e5.xml"
  ],

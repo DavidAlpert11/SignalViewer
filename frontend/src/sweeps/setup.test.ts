@@ -3,7 +3,7 @@ import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
 import { mcQuestion, mcSamples, mcWarnings, mcWriteBack, round1Parts } from "./setup";
 import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
-import { atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
+import { perRound, atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
@@ -287,6 +287,10 @@ describe("EV2: how each run is started", () => {
     expect(s.launcher?.status?.run_timeout_s).toBe(60);
     expect(s.launcher?.on_fail).toEqual({ retries: 2, then: "stop" });
     expect(s.launcher?.workdir).toEqual({ per_run: true, keep: false });
+    // SM-E1: one start folder - the program's own takes the work folder per run away, and back
+    expect(setRunOptions(s, { inProgram: true }).launcher?.workdir).toEqual({ in_program: true });
+    expect(setRunOptions(setRunOptions(s, { inProgram: true }), { perRun: true }).launcher?.workdir).toEqual({ per_run: true });
+    expect(setRunOptions(setRunOptions(s, { inProgram: true }), { inProgram: false }).launcher?.workdir).toBeUndefined();
     s = setRunOptions(s, { timeout: null, retries: 0, then: "continue", perRun: false });
     expect(s.launcher?.status?.run_timeout_s).toBeUndefined();
     expect(s.launcher?.on_fail).toBeUndefined();
@@ -543,4 +547,12 @@ describe("MC: the server's warnings about the block in the page's words", () => 
       { key: "mcWarnUpTo", upTo: "10", stat: "p90", need: "20" }, { key: "mcWarnInside" }, { text: "something new" }]);
     expect(mcWarnings(undefined)).toEqual([]);
   });
+});
+
+it("SM-E5: a plain results folder gets a sub-folder per round; one with a placeholder is kept as typed", () => {
+  expect(perRound("stat")).toBe("stat/round_{{round}}");
+  expect(perRound("C:\\out\\stat\\")).toBe("C:\\out\\stat/round_{{round}}");
+  expect(perRound("{{study_dir}}/stat")).toBe("{{study_dir}}/stat");
+  expect(perRound("results/{{table}}")).toBe("results/{{table}}");
+  expect(perRound(" ")).toBe("");
 });

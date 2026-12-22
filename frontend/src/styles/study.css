@@ -150,6 +150,21 @@
 .su-scen td:first-child { width: 40%; }
 .su-foot, .su-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3) 0; }
 .su-foot { flex-direction: row; flex-wrap: wrap; align-items: end; }
+/* SM-E3: the full commands of a few runs, under Run settings' command */
+.su-cmds { display: flex; flex-direction: column; gap: var(--sp-1); flex-basis: 100%; min-width: 0; }
+.su-cmds p { margin: 0; }
+.su-cmds code { overflow-wrap: anywhere; user-select: text; }
+.su-cmd { display: block; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-m); text-align: left; color: var(--ink); font-size: var(--fs-s); }
+.su-cmd-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.su-parts { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
+.su-parts th, .su-parts td { padding: var(--sp-1) 0; border-top: 1px solid var(--line); vertical-align: top; text-align: start; font-weight: normal; }
+.su-parts th { padding-inline-end: var(--sp-2); white-space: nowrap; }
+.su-parts td code { color: var(--ink); }
+.su-parts td .hint { display: block; }
+.su-tried { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-m); font-size: var(--fs-s); min-width: 0; overflow-wrap: anywhere; }
+.su-tried pre { margin: 0; max-height: 180px; overflow: auto; white-space: pre-wrap; text-align: left; }
+.su-tried-rows { overflow-x: auto; }
+.su-tried-rows th, .su-tried-rows td { padding: 0 var(--sp-2) 0 0; text-align: left; white-space: nowrap; }
 .su-wide { display: flex; flex-direction: column; gap: var(--sp-1); flex: 1; min-width: 240px; color: var(--muted); font-size: var(--fs-s); }
 .su-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; color: var(--muted); }
 .su-row .su-workers { width: 6em; }

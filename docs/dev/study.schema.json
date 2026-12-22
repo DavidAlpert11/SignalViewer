@@ -607,6 +607,10 @@
       },
       "keep": {
        "type": "boolean"
+      },
+      "in_program": {
+       "type": "boolean",
+       "description": "SM-E1: each run on this PC starts in the folder of its program (one that reads files beside itself); not with per_run"
       }
      },
      "additionalProperties": true

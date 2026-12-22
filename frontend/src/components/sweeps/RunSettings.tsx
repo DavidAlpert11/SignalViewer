@@ -3,11 +3,12 @@
    of *Send runs* (SetupView, gone: parts 1-2 are the Columns grid, Send round 1 the Next round card's button). Each
    field is the study file's own launcher block, edited through editStudy - one Undo with the tables. */
 import { TryIt } from "./CaseChecklist";
+import { CommandPreview } from "./CommandPreview";
 import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
-import { commandText, defaultWorkers, farmKeys, joinCommand, resultsRead, runWhere, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { commandText, defaultWorkers, farmKeys, joinCommand, perRound, resultsRead, runWhere, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
 /** A text field written when it is left; it shows the stored value again after an undo (key = the value). */
 export function Field({ value, onDone, label, ph, className, num }: { value: string; onDone: (v: string) => void; label: string; ph?: string; className?: string; num?: boolean }) {
@@ -53,6 +54,8 @@ function RunOptions() {
           onClick={() => editStudy((x) => setRunOptions(x, { then: th }))}>{t(th === "stop" ? "suThenStop" : "suThenGoOn")}</button>)}
       </div>
       <TryIt id="failing" />
+      <label className="su-check" title={t("suInProgramTip")}><input type="checkbox" className="su-in-program" checked={!!wd.in_program && !wd.per_run}
+        onChange={(e) => editStudy((x) => setRunOptions(x, { inProgram: e.target.checked }))} /> {t("suInProgram")}</label>
       <label className="su-check" title={t("suWorkdirTip")}><input type="checkbox" className="su-workdir" checked={!!wd.per_run}
         onChange={(e) => editStudy((x) => setRunOptions(x, { perRun: e.target.checked }))} /> {t("suWorkdir")}</label>
       {wd.per_run && <div className="seg su-keep" role="group" aria-label={t("suWorkdir")}>
@@ -114,9 +117,9 @@ function ResultsWhere() {
   return (
     <fieldset className="su-results">
       <legend>{t("suResultsWhere")}</legend>
-      <label className="su-row">{t("suResultsDir")}
+      <label className="su-row" title={t("suResultsDirTip")}>{t("suResultsDir")}
         <Field num value={r.dir ?? ""} label={t("suResultsDir")} className="su-results-dir" ph={study ? resultsRead(study) : ""}
-          onDone={(v) => editStudy((x) => setResults(x, { dir: v }))} /></label>
+          onDone={(v) => editStudy((x) => setResults(x, { dir: perRound(v) }))} /></label>
       {!!r.dir && <>
         <label className="su-row">{t("suResultsFiles")}
           <Field num value={r.pattern ?? "*.csv"} label={t("suResultsFiles")} className="su-results-pattern"
@@ -183,6 +186,7 @@ export function RunHow() {
         <Field num value={joinCommand(study.launcher?.submit ?? [])} label={t("suCommand")} className="su-command"
           ph={where === "pc" ? "python sim.py {{params_file}}" : "python sweep_wrapper.py --list {{params_files}}"}
           onDone={(v) => edit((x) => setRun(x, { command: v }))} /></label>
+      <CommandPreview />
       {where === "pc" && <RunOptions />}
       {where !== "pc" && <RoundEnds farm={where === "farm"} />}
       <ResultsWhere />
