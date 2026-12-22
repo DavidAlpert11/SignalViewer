@@ -928,6 +928,8 @@ export const api = {
   clearReportLogo: () => call<{ logo: null }>("/api/report/brand/logo", undefined, "DELETE"),
   getSettings: () => call<{ settings: Record<string, unknown>; offlineForced?: boolean }>("/api/settings"),
   putSettings: (changes: Record<string, unknown>) => call<{ settings: Record<string, unknown> }>("/api/settings", { changes }, "PUT"),
+  /** LM-1: is the map's background an online layer (only then the server fetches finer ground heights) */
+  groundOnline: (on: boolean) => call<{ on: boolean }>("/api/terrain/online", { on }, "PUT"),
   putAutosave: (state: unknown) => call<{ ok: boolean }>("/api/autosave", state),
   restore: (runs: unknown[]) => call<{ restored: RunInfo[]; missing: any[] }>("/api/session/restore", { runs }),
   // --- F1 / F2 / F3 (svcore/filestruct.py, windowstats.py, runinfo.py)

@@ -118,7 +118,8 @@ A latitude of 0 alone (a place on the equator) is a position.
 → the user's elevation files (SRTM `.hgt`, 1201² = 3" or 3601² = 1", in `~/.signalviewer/terrain/` or the
 folder chosen in Settings; read with numpy) → terrarium tiles (Mapzen / AWS open data: SRTM, GMTED2010,
 ETOPO1; level 12, ~30 m), fetched **only** when the network is allowed (not *Never use the network*, no
-`SV_OFFLINE`) and kept in the tile cache with the same rules as online map tiles → the bundled world grid
+`SV_OFFLINE`) **and the map's background is an online layer** (the offline map sends nothing; the page tells the
+server with `PUT /api/terrain/online`, and a server that was never told - the CLI - does not fetch) and kept in the tile cache with the same rules as online map tiles → the bundled world grid
 (11 km). A fetch runs in the background: the answer comes from what is there, and `/api/terrain/version`
 changes when finer heights arrived (the app's 3D view then asks its terrain again; the tile URLs carry the
 version so the browser's cache does not keep the coarse one). `basemap.step_at(lat, lon)` is the step of

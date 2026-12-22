@@ -446,8 +446,8 @@ def ground_at(lat: np.ndarray, lon: np.ndarray, step_m: Optional[float] = None, 
 
 # ------------------------------------------------------------------ P5: elevation beyond the bundled grids
 # The ground is the finest of: a bundled fine grid (the packs) -> the user's elevation files (SRTM .hgt) ->
-# terrarium tiles (fetched only when the network is allowed, kept in the tile cache like any online
-# layer) -> the bundled coarse world grid (11 km). A fetch never blocks: an answer comes from what is
+# terrarium tiles (fetched only when the network is allowed AND the map's background is an online layer -
+# `set_ground_online`; kept in the tile cache like any online layer) -> the bundled coarse world grid (11 km). A fetch never blocks: an answer comes from what is
 # there now and the next request is finer; `terrain_version()` changes when new heights arrived.
 TERRARIUM_Z = 12                                      # ~38 m a pixel at the equator
 _TR_MEM: "Dict[Tuple[int, int, int], Optional[np.ndarray]]" = {}
@@ -455,12 +455,28 @@ _TR_PENDING: set = set()
 _TR_LOCK = threading.Lock()
 _TR_THREADS: List[threading.Thread] = []
 _terrain_version = 0
+_ground_online = False                                # LM-1: is the background drawn an online layer (the UI says)
 _HGT: "Dict[str, Tuple[float, Optional[np.ndarray]]]" = {}
 
 
 def terrain_version() -> int:
     """Changes each time fetched elevation arrives (the 3D view asks its terrain again)."""
     return _terrain_version
+
+
+def ground_online() -> bool:
+    return _ground_online
+
+
+def set_ground_online(on: bool) -> None:
+    """LM-1: ground heights are fetched from the internet only while the map's background is an online layer -
+    the offline map sends nothing. The UI says which it is (the choice lives there, with the session); a server
+    that was never told (a fresh start, the CLI) does not fetch. Turning it on asks the 3D view's terrain again."""
+    global _ground_online, _terrain_version
+    on = bool(on)
+    if on and not _ground_online:
+        _terrain_version += 1
+    _ground_online = on
 
 
 def elevation_folder() -> str:
@@ -592,7 +608,7 @@ def _tr_tile(z: int, x: int, y: int, fetch: bool) -> Optional[np.ndarray]:
 
 def _tr_fetch_later(z: int, x: int, y: int) -> None:
     from app import tiles
-    if not tiles.network_allowed():
+    if not _ground_online or not tiles.network_allowed():
         return
     with _TR_LOCK:
         if (z, x, y) in _TR_PENDING or len(_TR_PENDING) > 64:

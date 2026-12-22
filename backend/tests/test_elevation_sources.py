@@ -48,6 +48,7 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(tiles, "_offline_until", 0.0)
     monkeypatch.setattr(basemap, "elevation_folder", lambda: str(tmp_path / "terrain"))
     monkeypatch.setattr(tiles.urllib.request, "urlopen", lambda req, timeout=8: (calls.append(req.full_url), _Resp(_png(1234.0)))[1])
+    monkeypatch.setattr(basemap, "_ground_online", True)          # an online background is the one drawn
     basemap._TR_MEM.clear()
     basemap._HGT.clear()
     yield calls
@@ -80,6 +81,36 @@ def test_never_fetched_when_offline_is_forced(sandbox, monkeypatch):
     basemap.terrain_tile(10, 865, 360)
     basemap.wait_terrain()
     assert sandbox == []
+
+
+def test_nothing_is_fetched_with_the_offline_background(sandbox, monkeypatch):
+    """LM-1: the network is allowed (the default) but the map's background is the offline one - the 3D view's
+    terrain, the ground under a track and a profile ask the internet for nothing."""
+    monkeypatch.setattr(basemap, "_ground_online", False)
+    basemap.ground_at(np.array([FAR[0]]), np.array([FAR[1]]))
+    assert basemap.terrain_tile(10, 865, 360)
+    basemap.wait_terrain()
+    assert sandbox == []
+
+
+def test_the_ui_says_when_the_background_is_online(sandbox, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    monkeypatch.setattr(basemap, "_ground_online", False)
+    with TestClient(app) as c:
+        v0 = basemap.terrain_version()
+        assert c.put("/api/terrain/online", json={"on": True}).json() == {"on": True}
+        assert basemap.terrain_version() > v0                     # the 3D view asks its terrain again
+        assert c.get("/api/terrain/10/865/360").status_code == 200
+        basemap.wait_terrain()
+        assert sandbox and all("terrarium" in u for u in sandbox)
+        n = len(sandbox)
+        assert c.put("/api/terrain/online", json={"on": False}).json() == {"on": False}
+        basemap._TR_MEM.clear()
+        c.get("/api/terrain/11/1731/721")
+        basemap.wait_terrain()
+        assert len(sandbox) == n
 
 
 def test_an_hgt_file_is_found_and_used(sandbox, tmp_path, monkeypatch):
