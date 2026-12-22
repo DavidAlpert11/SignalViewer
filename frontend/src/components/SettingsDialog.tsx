@@ -174,13 +174,27 @@ export default function SettingsDialog() {
     }
     el.dataset.none = words.length && !any ? "1" : "";
   }, [q, lang]);
+  // FD-1: a section starts right under the filter and its chips, which stay at the top - not behind them
+  const showAt = (h: HTMLElement) => {
+    const el = body.current;
+    if (!el) return;
+    const bar = el.querySelector<HTMLElement>(".set-filter")?.offsetHeight ?? 0;
+    el.scrollTop += h.getBoundingClientRect().top - el.getBoundingClientRect().top - bar - 4;
+  };
   useLayoutEffect(() => {                    // opened from a link about one section (Checks ▸ Open Settings): start there
     const sec = useApp.getState().settingsSection;
     if (!sec) return;
     useApp.setState({ settingsSection: "" });
-    body.current?.querySelector<HTMLElement>(`[data-sec="${sec}"]`)?.scrollIntoView({ block: "start" });
+    const h = body.current?.querySelector<HTMLElement>(`[data-sec="${sec}"]`);
+    if (h) showAt(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const jump = (i: number) => { const h = body.current && headsOf(body.current)[i]; if (h) { setQ(""); h.scrollIntoView({ block: "start" }); } };
+  const jump = (i: number) => {
+    if (!body.current || !headsOf(body.current)[i]) return;
+    setQ("");
+    // (after the filter's rows are back)
+    requestAnimationFrame(() => { const h = body.current && headsOf(body.current)[i]; if (h) showAt(h); });
+  };
   const seg = <V extends string | number>(value: V, opts: [V, string][], set: (v: V) => void, label: string) => (
     <span className="seg" role="radiogroup" aria-label={label}>
       {opts.map(([v, l]) => <button key={String(v)} role="radio" aria-checked={value === v} className={value === v ? "on" : ""} onClick={() => set(v)}>{l}</button>)}
@@ -238,6 +252,8 @@ export default function SettingsDialog() {
           {/* DS1: the tips shown once (hints.ts) - back again */}
           <div className="set-row set-tips"><span>{t("setTips")}<small>{t("setTipsHint")}</small></span>
             <button className="btn outline set-tips-again" onClick={resetHints}>{t("setTipsAgain")}</button></div>
+          {/* FD-1: the Sweeps choices under their own heading (they were the last rows of Working) */}
+          <h3 className="set-group-title" data-sec="sweeps">{t("areaSweeps")}</h3>
           {/* 1.29: one cap for the Sweeps plots (the Data step, All runs, a table's HTML page) - counts and actions are of
               the whole table whatever it is */}
           <div className="set-row set-sweep-lines"><span>{t("setSweepLines")}<small>{t(sweepLines === 0 || sweepLines > 1_000_000 ? "setSweepLinesWarn" : "setSweepLinesHint")}</small></span>
