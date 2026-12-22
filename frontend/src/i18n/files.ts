@@ -412,6 +412,7 @@ export const en = {
   xrTimeAll: "All of it",
   xrTimeView: "What the plots show",
   xrTimeCursors: "Between the cursors",
+  xrTimeCursorsNone: "place two cursors on the plots first (D)",
   xrTimeWhere: "Only where a condition holds",
   xrWherePh: "e.g. {Speed} > 12",
   xrMargin: "and seconds before and after",

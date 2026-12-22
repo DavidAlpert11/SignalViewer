@@ -155,7 +155,11 @@ export default function ExportRecordingDialog() {
             <legend>{t("xrTime")}</legend>
             <label><input type="radio" name="xr-time" checked={time === "all"} onChange={() => setTime("all")} /> {t("xrTimeAll")}</label>
             {view && <label><input type="radio" name="xr-time" checked={time === "view"} onChange={() => setTime("view")} /> {t("xrTimeView")}</label>}
-            {cursorsOn && <label><input type="radio" name="xr-time" checked={time === "cursors"} onChange={() => setTime("cursors")} /> {t("xrTimeCursors")}</label>}
+            {/* RW-1.10: always listed - without two cursors it was not there at all, and the first thing one wants ("some
+                of the time") looked missing; greyed, with what to do, until two cursors stand */}
+            <label className={`xr-time-cursors${cursorsOn ? "" : " muted"}`} title={cursorsOn ? undefined : t("xrTimeCursorsNone")}>
+              <input type="radio" name="xr-time" checked={time === "cursors"} disabled={!cursorsOn} onChange={() => setTime("cursors")} /> {t("xrTimeCursors")}
+              {!cursorsOn && <span className="hint"> - {t("xrTimeCursorsNone")}</span>}</label>
             <label><input type="radio" name="xr-time" checked={time === "where"} onChange={() => setTime("where")} /> {t("xrTimeWhere")}</label>
             {time === "where" && (
               <div className="xr-where">
@@ -165,6 +169,8 @@ export default function ExportRecordingDialog() {
                   <input className="xr-margin" type="number" min={0} step={0.5} value={margin} onChange={(e) => setMargin(e.target.value)} /></label>
               </div>
             )}
+            {/* RW-1.10: the file's time axis is a choice about time - it hung under the groups */}
+            <label className="xr-from0"><input type="checkbox" checked={fromZero} onChange={(e) => setFromZero(e.target.checked)} /> {t("xrFromZero")}</label>
           </fieldset>
           <fieldset className="sw-mode">
             <legend>{t("xrRate")}</legend>
@@ -177,7 +183,6 @@ export default function ExportRecordingDialog() {
               <p className="hint">{t("xrHow")}</p>
             </>}
           </fieldset>
-          <label><input type="checkbox" checked={fromZero} onChange={(e) => setFromZero(e.target.checked)} /> {t("xrFromZero")}</label>
           <p className="hint">{t("xrFormatHint")}</p>
           {which === "screen" && !nShown && <p className="hint err">{t("xrNothing")}</p>}
         </div>

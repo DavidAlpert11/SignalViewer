@@ -407,6 +407,7 @@ export const he: typeof en = {
   xrTimeAll: "כולו",
   xrTimeView: "מה שהגרפים מראים",
   xrTimeCursors: "בין הסמנים",
+  xrTimeCursorsNone: "שימו קודם שני סמנים על הגרפים (D)",
   xrTimeWhere: "רק היכן שתנאי מתקיים",
   xrWherePh: "למשל {Speed} > 12",
   xrMargin: "ועוד שניות לפני ואחרי",
