@@ -208,7 +208,8 @@ the run's id is in the file's name -> a `run_id` column -> its inputs, within `m
 `run_id` of your program's own (1, 2, 3 …) is kept as `program_run_id`; a row of no run is kept with `matched = 0` and
 counted (*This round's runs*). Emptying deletes only the files the pattern finds, and only in a folder inside the
 study's folder - never the study's folder itself, one holding the study file or the round's own files (refused with
-what to change). *Ask*: before a round the app shows the folder and how many files it holds; on the command line,
+what to change). The round's runs are kept beside its results too: `round_<k>_runs.json` (`envelope.json` with each run's
+full `command`), never read as a result and never emptied; not written where your own merge program's pattern would find it. *Ask*: before a round the app shows the folder and how many files it holds; on the command line,
 `study submit --clean` / `study loop --clean`.
 
 ### How the next round is chosen, and when the loop stops
@@ -288,7 +289,10 @@ is a missing value; a file with only its header is a run with no result).
 On the command line: `study merge drones.svstudy.json [--round K] [--json]`.
 
 A run may answer with several rows - a Monte Carlo run writes one row per sample: every row is kept, in its file's order,
-whether it was matched by its file's name, its `run_id` column or its inputs - and, last, a row none of these placed
+whether it was matched by its file's name, its `run_id` column or its inputs. A row that carries none of these is placed by its column of the run's number: with
+`-per {{run_index}}` in the command, a column `per` (or `run_index`; not used when it disagrees with the rows whose run
+is known - then it is the program's own counter). The number goes on from round to round, so it is never twice in the
+whole table. Last, a row none of these placed
 goes to the run whose number (`{{run_index}}`, a program's `-per`) is the one whole number in its file's name (the
 report counts them: `rows_by_number`). A run whose result is in two files (written
 twice, or sent again) keeps the rows of the newer file; the other file's rows count as duplicates. The results are read

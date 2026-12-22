@@ -71,7 +71,8 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      app|file|command`; `--results-dir`, `--clean always`.
    - A program that takes its values on the command line (no parameters file): `--run-on pc --command "prog -o
      {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}"` - `{{param_pairs}}` is `name value
-     ...` of the run, `{{run_index}}` its number in the study, `{{azimuth}}` one column by name; `--set
+     ...` of the run, `{{run_index}}` its number in the study (a result column named like its option, `per`, tells each row's
+     run), `{{azimuth}}` one column by name; `--set
      launcher.pairs_exclude=["wind"]` leaves columns out (with Monte Carlo on, the seed is left out by itself: pass it
      by `-seed {{seed}}`). `study-example own_format` is one, with Monte Carlo per run (`-mc 1 -seed {{seed}}`).
    - Farm: `--run-on farm` writes `launcher.submit_returns: "done"` (a farm's launcher that returns when its runs are

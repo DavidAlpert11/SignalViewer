@@ -62,6 +62,7 @@ session); values from tables or results never become commands; no shell.
 from __future__ import annotations
 
 import concurrent.futures as cf
+import fnmatch
 import glob
 import io
 import json
@@ -83,6 +84,7 @@ from svcore import study as studies
 
 SUBMIT_JSON = "submit.json"
 ENVELOPE_JSON = "envelope.json"
+ROUND_COPY = re.compile(r"round_\d+_runs\.json")         # SM-E7: the round's record beside its results (keep_round_file)
 TIMED_OUT, STOPPED = 124, 143        # a run's exit code when its time limit or Stop now ended it
 
 
@@ -445,6 +447,27 @@ def write_envelope(s: studies.Study, r: studies.Round, files: Dict[str, List[Tup
     path = os.path.join(rdir, ENVELOPE_JSON)
     atomic_write(path, json.dumps(env, indent=1, default=str))
     return path
+
+
+def keep_round_file(s: studies.Study, r: studies.Round, commands: Dict[str, str]) -> None:
+    """SM-E7 (owner, 2026-12-22: "the round's json in the round's folder too"): the round's envelope.json beside its
+    results, as `round_<k>_runs.json`, with the command each run was started with. The app never reads it as a result
+    nor empties it (_pattern_files). Not written where the user's own merge program could take it for a result."""
+    R = results_settings(s)
+    name = f"round_{r.round}_runs.json"
+    if not R["dir"] or (merge_settings(s)["by"] != "app" and fnmatch.fnmatch(name, os.path.basename(R["pattern"]))):
+        return
+    rdir = round_dir(s, r)
+    try:
+        with open(os.path.join(rdir, ENVELOPE_JSON), encoding="utf-8") as f:
+            env = json.load(f)
+        for run in env["runs"]:
+            if run["run_id"] in commands:
+                run["command"] = commands[run["run_id"]]
+        for d in {results_dir(s, t.id, r.round) for t in s.tables}:
+            atomic_write(os.path.join(d, name), json.dumps(env, indent=1, default=str))
+    except OSError as e:                             # a copy: the round runs without it
+        _note(rdir, f"{name} could not be written beside the results: {e}")
 
 
 def _branch_of(s: studies.Study, values: Dict[str, Any]) -> Dict[str, Any]:
@@ -911,6 +934,8 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         return out
     for w in warnings:
         _note(rdir, w)
+    if not rerun:                                    # runs sent again: the file keeps the whole round
+        keep_round_file(s, r, {p.run_id: command_text(a) for a, p, _t in jobs if p})
     wrapper = L.run_as == "wrapper" and not nw
     # `ends` (B1): this round's merge runs when the round has ended (end_round) - a record without it is older
     record: Dict[str, Any] = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None,
@@ -1126,7 +1151,6 @@ def _result_glob(s: studies.Study, table: str, run_id: str) -> str:
 
 
 def _matches(s: studies.Study, table: str, run_id: str, path: str) -> bool:
-    import fnmatch
     return fnmatch.fnmatch(os.path.normcase(os.path.abspath(path)), os.path.normcase(os.path.abspath(_result_glob(s, table, run_id))))
 
 
@@ -1203,7 +1227,8 @@ def _clean_refused(s: studies.Study, d: str, rdir: str) -> str:
 
 
 def _pattern_files(d: str, pattern: str) -> List[str]:
-    return sorted(f for f in glob.glob(os.path.join(d, pattern), recursive=True) if os.path.isfile(f))
+    return sorted(f for f in glob.glob(os.path.join(d, pattern), recursive=True)
+                  if os.path.isfile(f) and not ROUND_COPY.fullmatch(os.path.basename(f)))
 
 
 def clean_preview(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
@@ -1277,6 +1302,36 @@ def _index_owner(props: List[studies.Proposal], files: Sequence[str], d: str) ->
         if len(hit) == 1:
             out[f] = hit.pop()
     return out
+
+
+def index_columns(s: studies.Study) -> List[str]:
+    """SM-E6: the result columns that hold the run's number, lower case - the option the command gives {{run_index}} by
+    (`-per {{run_index}}` or `--per={{run_index}}`: a column `per`), and `run_index` itself."""
+    out = ["run_index"]
+    prev = ""
+    for a in s.launcher.submit or []:
+        m = re.fullmatch(r"(?:[-/]*([\w.\-]+)[=:])?\{\{\s*run_index\s*\}\}", a.strip())
+        if m:
+            out.append((m.group(1) or (prev.lstrip("-/") if prev[:1] in ("-", "/") else "")).lower())
+        prev = a.strip()
+    return [c for c in dict.fromkeys(out) if c]
+
+
+def _by_index_column(s: studies.Study, df: pd.DataFrame, props: List[studies.Proposal], left: pd.Series) -> pd.Series:
+    """SM-E6 (owner, 2026-12-22): the run of each row `left` by its column of the run's number (index_columns); NaN: none.
+    A column that disagrees with a row whose run is known (by its inputs, its run_id) is the program's own counter, not
+    the number it was given: not used."""
+    by_index = {float(i): p.run_id for p in props if (i := studies.run_index(p)) is not None}
+    inputs = {c for p in props for c in p.values}
+    names = index_columns(s)
+    for c in df.columns:
+        if str(c).strip().lower() not in names or c in inputs:
+            continue
+        got = pd.to_numeric(df[c], errors="coerce").map(by_index)
+        known = df["__run"].notna() & df[c].notna()
+        if not (got[known] != df.loc[known, "__run"]).any():
+            return got[left]
+    return pd.Series(dtype=object)
 
 
 def _fkey(f: str) -> str:
@@ -1389,12 +1444,16 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
             continue
         notes.append(df.attrs.get("skipped"))
         df["__run"] = match_rows(df, props, owner, R["tol"])
-        if merge_settings(s)["by"] == "app" and df["__run"].isna().any():
-            # the last owner: the run's number ({{run_index}}, a program's `-per`) as the one whole number of the
-            # file's name - for rows that do not carry the inputs (a program that does not echo them); a row whose
-            # inputs match no run stays a row of no run
+        if df["__run"].isna().any():
+            # rows that do not carry the inputs (a program that does not echo them); a row whose inputs match no run
+            # stays a row of no run. SM-E6: first by the column of the run's number (`-per 7` written as per = 7)
             ins = sorted({c for p in props for c in p.values})
             carried = df[ins].notna().all(axis=1) if ins and set(ins) <= set(df.columns) else pd.Series(False, index=df.index)
+            left = df["__run"].isna() & ~carried
+            df["__run"] = df["__run"].fillna(_by_index_column(s, df, props, left))
+        if merge_settings(s)["by"] == "app" and df["__run"].isna().any():
+            # the last owner: the run's number ({{run_index}}, a program's `-per`) as the one whole number of the
+            # file's name
             left = df["__run"].isna() & ~carried
             num = df.loc[left, "__file"].map(_index_owner(props, list(dict.fromkeys(df.loc[left, "__file"])), d))
             df.loc[left, "__run"] = num

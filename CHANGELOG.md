@@ -7,6 +7,8 @@
 - **Sweeps, Run settings: what is really sent** - under the command, the full command of a real run, and a table of what each `{{...}}` became in it and what it means. It says which inputs the command does not send, and when the program is not there.
 - **Sweeps, Run settings: *Try this one run*** - starts one run now and shows how it ended, what the program printed, the files it wrote and the rows read from them; no round and no result changes.
 - **Sweeps, Run settings: *Start in the program's own folder*** - for a program in a `bin` folder that reads files beside itself (`launcher.workdir.in_program`).
+- **Sweeps: results are matched by the run's number.** With `-per {{run_index}}` in the command, a result row that has a `per` column and none of its inputs goes to the right run, whatever the files are called and in whatever order the runs end. The number goes on from round to round, so it never repeats in the whole table.
+- **Sweeps: the round's list of runs is saved beside its results** - `stat/round_1/round_1_runs.json`: every run's number, values and full command.
 
 ### Changed
 
