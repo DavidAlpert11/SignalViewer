@@ -68,11 +68,19 @@ def test_a_short_section_of_subsections_gives_a_slide_each():
     assert [x["title"] for x in s["slides"]] == ["T", "Stage by stage · One", "Stage by stage · Two"]
 
 
+# RP-1: the automatic report's appendix is the statistics table (no plot per signal) and its states are under The
+# scenario - a section of many plots and the states' table are tested on these two written reports
+MANY_PLOTS = {"en": "# The recording\n\n## The recording's statistics\n\n[[overview]]\n", "he": "# ההקלטה\n\n## הסטטיסטיקה של ההקלטה\n\n[[overview]]\n"}
+STATES = "# T\n\n## S\n\n[[states]]\n"
+
+
 def _make(tmp_path, name, files, doc, fmt, deck, lang="en"):
     st = Store()
     rids = [st.open_file(os.path.abspath(os.path.join(EX, f))).id for f in files]
     text = None
-    if doc:
+    if doc and "\n" in doc:              # the report's text itself
+        text = doc
+    elif doc:
         with open(os.path.join(EX, doc), encoding="utf-8") as f:
             text = f.read()
     out = str(tmp_path / name)
@@ -120,16 +128,17 @@ def test_every_shape_stays_on_its_slide(tmp_path):
     pytest.importorskip("pptx")
     from pptx import Presentation
     for lang in ("en", "he"):
-        out, _ = _make(tmp_path, f"copter.{lang}.pptx", ["copter_flight.bin"], None, "pptx", "lecture", lang)
-        prs = Presentation(out)
-        W, H = prs.slide_width, prs.slide_height
         tables = []
-        for k, s in enumerate(prs.slides, 1):
-            for sh in s.shapes:
-                assert sh.left >= 0 and sh.top >= 0 and sh.left + sh.width <= W and sh.top + sh.height <= H, (lang, k, sh.name)
-                if sh.has_table:
-                    tables.append(sh.table)
-                    assert sh.top + sum(r.height for r in sh.table.rows) <= H, (lang, k)
+        for doc in (None, STATES):
+            out, _ = _make(tmp_path, f"copter.{lang}.{'s' if doc else 'a'}.pptx", ["copter_flight.bin"], doc, "pptx", "lecture", lang)
+            prs = Presentation(out)
+            W, H = prs.slide_width, prs.slide_height
+            for k, s in enumerate(prs.slides, 1):
+                for sh in s.shapes:
+                    assert sh.left >= 0 and sh.top >= 0 and sh.left + sh.width <= W and sh.top + sh.height <= H, (lang, k, sh.name)
+                    if sh.has_table:
+                        tables.append(sh.table)
+                        assert sh.top + sum(r.height for r in sh.table.rows) <= H, (lang, k)
         assert tables and any(re.search(r"…|ועוד", t.cell(len(t.rows) - 1, 0 if lang == "en" else len(t.columns) - 1).text) for t in tables)
         if lang == "he":                   # the state table: "#" in the rightmost column
             assert any(t.cell(0, len(t.columns) - 1).text == "#" for t in tables)
@@ -145,18 +154,19 @@ def test_a_lecture_shows_at_most_three_plot_slides_a_section(tmp_path):
     """A2 (review, 2026-12-10): copter_flight.bin made 22 slides, eight of them the overview's plots in a row. Now a
     section's first two plots on slides of their own, the rest on one slide of small multiples, past six named in its
     notes; the short deck as it was."""
-    out, _ = _make(tmp_path, "copter.lec.html", ["copter_flight.bin"], None, "deck", "lecture")
-    page = open(out, encoding="utf-8").read()
-    sl = _slides(page)
-    per: dict = {}
-    for kind, title in sl:
-        if kind in ("plot", "plots"):
-            sec = title.split(" · ")[0]
-            per[sec] = per.get(sec, 0) + 1
-    assert per and max(per.values()) <= 3, per
-    # TM3: the skeleton adds Results, Coverage, Data quality and How it was checked (one slide each); the statistics last
-    # the sign-off: the opening's evidence plot is one slide more
-    assert ("plots", "Appendix - the recording's statistics") in sl and len(sl) <= 21, sl
+    for doc, section, limit in ((None, "Commanded vs actual", 21), (MANY_PLOTS["en"], "The recording's statistics", 8)):
+        out, _ = _make(tmp_path, "copter.lec%d.html" % limit, ["copter_flight.bin"], doc, "deck", "lecture")
+        page = open(out, encoding="utf-8").read()
+        sl = _slides(page)
+        per: dict = {}
+        for kind, title in sl:
+            if kind in ("plot", "plots"):
+                sec = title.split(" · ")[0]
+                per[sec] = per.get(sec, 0) + 1
+        assert per and max(per.values()) <= 3, per
+        # the automatic report (RP-1: findings first - no slide per statistic's plot): its four tracking plots are two
+        # slides and a grid; the written report of every signal: the grid of six, the rest named in its notes
+        assert ("plots", section) in sl and len(sl) <= limit, sl
     grid = page.split('<section class="slide plots"')[-1].split("</section>")[0]      # the statistics' grid, last
     assert 2 <= grid.count("<img") <= 6 and 'class="notes"' in grid and "BARO[0].Press" in grid
     short, _ = _make(tmp_path, "copter.short.html", ["copter_flight.bin"], None, "deck", "short")
@@ -166,7 +176,7 @@ def test_a_lecture_shows_at_most_three_plot_slides_a_section(tmp_path):
 def test_a_hebrew_lecture_keeps_latin_plot_titles_off_its_titles(tmp_path):
     """A2: "ההקלטה · BARO[0].Press [Pa]" read "[Pa] BARO[0].Press · ההקלטה" - in Hebrew a plot slide is titled by its
     section and the plot's title is on its caption line; a mixed line is set right to left; the counter reads 3 / 16."""
-    out, _ = _make(tmp_path, "copter.lec.he.html", ["copter_flight.bin"], None, "deck", "lecture", "he")
+    out, _ = _make(tmp_path, "copter.lec.he.html", ["copter_flight.bin"], "# T\n\n## מול הפקודה\n\n[[tracking]]\n\n" + MANY_PLOTS["he"].split("\n\n", 1)[1], "deck", "lecture", "he")
     page = open(out, encoding="utf-8").read()
     for kind, title in _slides(page):
         if kind in ("plot", "plots"):

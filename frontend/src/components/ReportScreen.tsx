@@ -19,11 +19,12 @@ import { sendReportToConfluence } from "../clip";
 import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, reportSaver, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
-import { fileBase, readyInsert, readyReports } from "../reportReady";
+import { exportLibrary, fileBase, importLibrary, mapProfile, readyInsert, readyReports, saveMineAsk } from "../reportReady";
+import { mapKinds } from "../mapProfile";
 import DemoGuide from "./DemoGuide";
 
 type View = "write" | "both" | "show";
-type Format = "html" | "pdf" | "docx" | "tex" | "texpdf" | "deck" | "pptx";
+type Format = "html" | "pdf" | "docx" | "tex" | "texpdf" | "deck" | "pptx" | "md";
 
 /** RE3: the callouts' words in the report's language (the LaTeX conversion writes them as the page does) */
 const calloutWords = (lang: "en" | "he") => ({ calloutNOTE: translate(lang, "rdNote"), calloutTIP: translate(lang, "rdTip"),
@@ -239,6 +240,23 @@ export default function ReportScreen() {
     const r = list.find((x) => x.id === "sweeps");
     if (r) ready(r.text);
   };
+  // RP-1 (owner, 2026-12-22): a report nobody wrote yet offers the automatic report itself - the most useful click was
+  // a grey row of the library. One card, as Sweeps' above; *Start empty* leaves a blank page (Undo brings the default back)
+  const real = runs.filter((r) => r.format !== "derived");
+  const fresh = !latex && (!ws.report?.doc || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim());
+  const offerAuto = !startGone && !offerSweeps && fresh && real.length > 0;
+  const autoName = real.length === 1 ? real[0].name : t("rdStartAutoFiles", { n: real.length });
+  const startAuto = async () => {
+    const st = useApp.getState();
+    try {
+      const scan = await api.reportParts(undefined, ws.messageStreams);
+      const list = await readyReports(scan, meta.lang, { sweeps: sweepForReport()?.names() ?? [], top: st.diffTop, small: st.diffSmall,
+        profile: mapProfile(mapKinds(ws.tabs)) }, (ws.notes ?? []).length > 0);
+      const r = list.find((x) => x.id === "auto") ?? list[0];
+      if (r) ready(r.text);
+    } catch (e) { st.toast({ kind: "error", text: String((e as Error).message) }); }
+  };
+  const startEmpty = () => { ready(""); setStartGone(true); };          // an untouched report is replaced - by a blank page
   // RE2: a picture kept in the session (downscaled), written ![name](asset:<id>) where the cursor is
   const addPictures = async (files: File[]) => {
     const st = useApp.getState();
@@ -281,7 +299,7 @@ export default function ReportScreen() {
 
   const make = async (format: Format, deck: "short" | "lecture" = "short") => {
     commitText(text);
-    const ext = { html: ".html", pdf: ".pdf", docx: ".docx", tex: ".zip", texpdf: ".pdf", deck: ".html", pptx: ".pptx" }[format];
+    const ext = { html: ".html", pdf: ".pdf", docx: ".docx", tex: ".zip", texpdf: ".pdf", deck: ".html", pptx: ".pptx", md: ".md" }[format];
     const st = useApp.getState();
     const first = st.runs.find((r) => r.format !== "derived");
     // the file is named after the report's title; an untouched default report keeps the replay page's name (RV8)
@@ -436,41 +454,48 @@ export default function ReportScreen() {
         <span className="rd-status" role="status">
           {updating ? t("rdUpdating") : problems.length ? <span className="rd-problems" title={problems.join("\n")}>⚠ {t("rdProblems", { n: problems.length })}</span> : null}
         </span>
-        {/* Phase 3 (a first user looked for PDF and took HTML for the export): the menu names the formats it holds */}
-        {/* CC8 (owner, 2026-11-26: not overloaded): one primary export - the page (Markdown) or the PDF (LaTeX) - and every
-            format in Export ▾; the report's options (its language, Markdown / LaTeX, its theme, empty / automatic) in ⚙ */}
-        {!latex ? <button className="btn primary replay-make" disabled={!!busy} onClick={() => make("html")}>{busy === "html" ? t("loading") : t("rdSaveHtml")}</button>
-          : <button className="btn primary rd-texpdf" disabled={!!busy || !tex?.best} title={tex?.best === "tectonic" ? t("rdTexPdfBuiltin") : tex?.best ? t("rdTexPdfHint", { e: tex.best }) : tex?.hint ?? ""}
-            onClick={() => make("texpdf")}>{busy === "texpdf" ? t("loading") : t("rdTexPdf")}</button>}
-        <button className="btn outline rd-export" disabled={!!busy} aria-haspopup="menu" title={t("rdExportHint")}
+        {/* RP-1 (owner, 2026-12-22): the report's language beside the export (it is what the file will be written in, not
+            a setting of the screen); ONE save control - the page (Markdown) or the PDF (LaTeX) as its main half, every
+            other format under its ▾ (no format twice; "PDF (LaTeX)" only for a LaTeX report) */}
+        <select className="rd-lang" title={t("rdReportLangHint")} aria-label={t("reportLang")} value={meta.lang}
+          onChange={(e) => setMeta({ lang: e.target.value as "en" | "he" })}>
+          <option value="en">English</option><option value="he">עברית</option>
+        </select>
+        <span className="rd-saveas" role="group" aria-label={t("rdSaveAs")}>
+          {!latex ? <button className="btn primary replay-make" disabled={!!busy} onClick={() => make("html")}>{busy === "html" ? t("loading") : t("rdSaveHtml")}</button>
+            : <button className="btn primary rd-texpdf" disabled={!!busy || !tex?.best} title={tex?.best === "tectonic" ? t("rdTexPdfBuiltin") : tex?.best ? t("rdTexPdfHint", { e: tex.best }) : tex?.hint ?? ""}
+              onClick={() => make("texpdf")}>{busy === "texpdf" ? t("loading") : t("rdTexPdf")}</button>}
+          <button className="btn outline rd-export" disabled={!!busy} aria-haspopup="menu" title={t("rdSaveAsHint")}
+            onClick={(e) => openMenu(e, [
+              ...(!latex ? [
+                { label: "PDF", run: () => make("pdf") },
+                { label: "Word", run: () => make("docx") },
+                { label: t("rdDeck"), run: () => {}, items: [
+                  { label: t("rdDeckShortHtml"), run: () => make("deck", "short") },
+                  { label: t("rdDeckLectureHtml"), run: () => make("deck", "lecture") },
+                  { label: t("rdDeckShortPptx"), run: () => make("pptx", "short") },
+                  { label: t("rdDeckLecturePptx"), run: () => make("pptx", "lecture") }] },
+                { label: t("rdSaveMd"), run: () => make("md") },
+                { label: "", sep: true, run: () => {} },
+                { label: t("rdSendConfluence"), run: () => { void toConfluence(); } },
+                { label: "", sep: true, run: () => {} },
+              ] : []),
+              { label: t("rdTexZip"), title: t("rdTexZipHint"), run: () => make("tex") },
+            ])}>{busy && busy !== "html" && busy !== "texpdf" ? t("loading") : latex ? t("rdExport") : t("rdExportFormats")} <Icon.Chevron width={12} height={12} /></button>
+        </span>
+        <button className="iconbtn rd-options" title={t("rdOptionsCog")} aria-label={t("rdOptionsCog")} aria-haspopup="menu"
           onClick={(e) => openMenu(e, [
-            ...(!latex ? [
-              { label: "HTML", run: () => make("html") },
-              { label: "PDF", run: () => make("pdf") },
-              { label: "Word", run: () => make("docx") },
-              { label: t("rdDeck"), run: () => {}, items: [
-                { label: t("rdDeckShortHtml"), run: () => make("deck", "short") },
-                { label: t("rdDeckLectureHtml"), run: () => make("deck", "lecture") },
-                { label: t("rdDeckShortPptx"), run: () => make("pptx", "short") },
-                { label: t("rdDeckLecturePptx"), run: () => make("pptx", "lecture") }] },
-              { label: "", sep: true, run: () => {} },
-              { label: t("rdSendConfluence"), run: () => { void toConfluence(); } },
-              { label: "", sep: true, run: () => {} },
-            ] : []),
-            { label: t("rdTexPdf"), disabled: !tex?.best, run: () => make("texpdf") },
-            { label: t("rdTexZip"), title: t("rdTexZipHint"), run: () => make("tex") },
-          ])}>{busy ? t("loading") : latex ? t("rdExport") : t("rdExportFormats")} <Icon.Chevron width={12} height={12} /></button>
-        <button className="iconbtn rd-options" title={t("rdOptions")} aria-label={t("rdOptions")} aria-haspopup="menu"
-          onClick={(e) => openMenu(e, [
-            { label: t("reportLang"), run: () => {}, items: [
-              { label: "עברית", checked: meta.lang === "he", run: () => setMeta({ lang: "he" }) },
-              { label: "English", checked: meta.lang === "en", run: () => setMeta({ lang: "en" }) }] },
-            { label: t("rdFormat"), run: () => {}, items: [
+            { label: t("rdSource"), run: () => {}, items: [
               { label: "Markdown", checked: !latex, run: () => { void setFormat("md"); } },
               { label: "LaTeX", checked: latex, run: () => { void setFormat("tex"); } }] },
             { label: t("theme"), run: () => {}, items: [
               { label: t("light"), checked: meta.theme === "light", run: () => setMeta({ theme: "light" }) },
               { label: t("dark"), checked: meta.theme === "dark", run: () => setMeta({ theme: "dark" }) }] },
+            // my templates: kept from this report, sent to a colleague, taken from one (they were three buttons among the ready reports)
+            { label: t("rdMyLibrary"), heading: true, run: () => {} },
+            { label: t("rpSaveMine"), run: () => { commitText(text); void saveMineAsk(text); } },
+            { label: t("rpLibExport"), title: t("rpLibExportHint"), run: () => { void exportLibrary(); } },
+            { label: t("rpLibImport"), title: t("rpLibImportHint"), run: () => { void importLibrary(); } },
             { label: "", sep: true, run: () => {} },
             { label: t("rdEmpty"), run: () => { commitText(text); typing.current = false; void clearReport(); } },
             { label: t("rdReset"), run: () => { void reset(); } },
@@ -487,24 +512,33 @@ export default function ReportScreen() {
           <button className="btn ghost rd-start-no" onClick={() => setStartGone(true)}>{t("rdStartNo")}</button>
         </div>
       )}
+      {offerAuto && (
+        <div className="rd-start rd-start-auto card info" role="region" aria-label={t("rdStartAutoGo", { name: autoName })}>
+          <span>{t("rdStartAuto", { name: autoName })}</span>
+          <button className="btn primary rd-start-auto-go" onClick={() => { void startAuto(); }}>{t("rdStartAutoGo", { name: autoName })}</button>
+          <button className="btn ghost rd-start-empty" onClick={startEmpty}>{t("rdStartEmpty")}</button>
+        </div>
+      )}
       <div className={`rd-body rd-${view}`} ref={bodyRef} style={view === "show" ? undefined : { "--rd-cols": view === "write"
         ? `${cols.lib}px 6px minmax(0, 1fr)` : `${cols.lib}px 6px minmax(0, ${cols.ed}fr) 6px minmax(0, ${1 - cols.ed}fr)` } as CSSProperties}>
         {view !== "show" && (
           <aside className="rd-lib" aria-label={t("rdLibrary")}>
             <p className="hint">{t("rdLibHint")}</p>
-            <ReportParts block={block} ready={ready} text={text}
-              selected={() => { const el = ed.current; return el ? el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0) : ""; }} />
-            <h3 className="eyebrow">{t("rdLibPlots")}</h3>
-            {ws.tabs.map((tb, ti) => (
-              <div key={tb.id} className="rd-lib-tab">
-                {lib(tb.name || `${t("tab")} ${ti + 1}`, `[[${tabRef(ws, tb)}]]`)}
-                {tb.plots.map((p, pi) => p.signals.length || p.objects?.length
-                  ? lib(p.title || t("plotTitle", { n: pi + 1 }), `[[${plotRef(ws, tb, pi)}]]`) : null)}
-              </div>
-            ))}
-            <ValueForm put={(s) => put(s)} />
-            <h3 className="eyebrow">{t("rdLibParts")}</h3>
-            <div className="rd-lib-tab">{SPECIALS.map((s) => lib(s, `[[${s}]]`))}</div>
+            {/* RP-1: the user's own things (the session's tabs and plots, a value) come before the ready-made parts - a
+                hand-written report uses them first, and they were under some forty entries */}
+            <ReportParts block={block} ready={ready}
+              selected={() => { const el = ed.current; return el ? el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0) : ""; }}
+              own_={<>
+                <h3 className="eyebrow">{t("rdLibPlots")}</h3>
+                {ws.tabs.map((tb, ti) => (
+                  <div key={tb.id} className="rd-lib-tab">
+                    {lib(tb.name || `${t("tab")} ${ti + 1}`, `[[${tabRef(ws, tb)}]]`)}
+                    {tb.plots.map((p, pi) => p.signals.length || p.objects?.length
+                      ? lib(p.title || t("plotTitle", { n: pi + 1 }), `[[${plotRef(ws, tb, pi)}]]`) : null)}
+                  </div>
+                ))}
+                <ValueForm put={(s) => put(s)} />
+              </>} />
             {(ws.conditions ?? []).length > 0 && <>
               <h3 className="eyebrow">{t("rdLibConds")}</h3>
               <div className="rd-lib-tab">{(ws.conditions ?? []).map((c) => lib(c.name, `{{ holds("${c.name}") }}`, undefined, false))}</div>
@@ -531,6 +565,7 @@ export default function ReportScreen() {
                 [t("rdInsTex"), () => block("```latex\n\\begin{align}\n  y &= x\n\\end{align}\n```")],
                 [t("rdCallout"), () => block("> [!NOTE]\n> ")],
                 [t("rdPageBreak"), () => block("\\newpage")],
+                [t("rpToc"), () => block("[[toc]]")],
               ] as [string, () => void][]).concat([
                 [t("rpPicture"), () => pictureInput.current?.click()],
                 [t("rdComment"), () => { const el = ed.current; if (el) show(toggleComment(el.value, el.selectionStart ?? 0, el.selectionEnd ?? 0, latex)); }],
@@ -556,7 +591,7 @@ export default function ReportScreen() {
             ]} />
             <input ref={pictureInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden
               onChange={(e) => { void addPictures(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-            {help && <pre className="rd-help" dir="auto">{t(latex ? "rdHelpTextTex" : "rdHelpText")}</pre>}
+            {help && <pre className="rd-help" dir="auto">{latex ? t("rdHelpTextTex") : `${t("rdHelpText")}\n${t("rdHelpMore")}`}</pre>}
             {suggestions && suggestions.list.length > 0 && (
               <div className="rd-suggest" role="listbox">
                 {suggestions.list.map((s, i) => (

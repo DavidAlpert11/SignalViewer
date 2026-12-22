@@ -1,0 +1,212 @@
+"""RP-1 (owner, 2026-12-22: "the automatic reports should be more relevant, keeping only what is needed"): the three
+bugs of the automatic report, the parts' options it is written with, every old name still read, Markdown from the
+Report screen. The ready reports' texts and their conditions: tests/test_autoreport.py."""
+import json
+import os
+import time
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from app import autoreport
+from app.reportparts import scan
+from app.reportparts_base import PARTS
+from app.store import Store
+from signalviewer.cli import main
+
+EX = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "examples"))
+COPTER = os.path.join(EX, "copter_flight.bin")
+UAV = [os.path.join(EX, "uav_flight.csv"), os.path.join(EX, "uav_flight_windy.csv")]
+
+
+def _auto(tmp_path, files, name="r.md", *more):
+    out = tmp_path / name
+    assert main(["report", "--auto", *files, *more, "--out", str(out)]) == 0
+    return out.read_text(encoding="utf-8")
+
+
+def _doc(tmp_path, text, files, name="d.md", lang="en"):
+    doc = tmp_path / (name + ".src")
+    doc.write_text(text, encoding="utf-8")
+    out = tmp_path / name
+    assert main(["report", "--doc", str(doc), *files, "--lang", lang, "--out", str(out)]) == 0
+    return out.read_text(encoding="utf-8")
+
+
+# A1 -------------------------------------------------------------------------------------------------------------------
+
+def test_a1_a_gps_in_each_of_two_files_is_no_navigation_section(tmp_path):
+    st = Store()
+    rids = [st.open_file(f).id for f in UAV]
+    sc = scan(st, rids)
+    assert [o["file"] for o in sc["objects"]] == ["uav_flight.csv", "uav_flight_windy.csv"] and not autoreport.two_in_one(sc)
+    md = _auto(tmp_path, UAV)
+    assert "## Navigation" not in md and "Fewer than two map objects" not in md
+    one = scan(st, rids[:1])                              # one recording with one object: none either
+    assert not autoreport.two_in_one(one)
+    gnc = Store()
+    g = gnc.open_file(os.path.join(EX, "gnc_end_to_end", "mission_run.csv")).id
+    assert autoreport.two_in_one(scan(gnc, [g]))           # several solutions in ONE recording: compared
+
+
+# A2 -------------------------------------------------------------------------------------------------------------------
+
+def test_a2_the_first_page_says_what_the_chain_found(tmp_path):
+    """An attitude 12 deg off the truth, a waypoint missed by 150 m and a position jump were in the chain's table, 200
+    lines down; the first page listed two NaN findings."""
+    md = _auto(tmp_path, [os.path.join(EX, "gnc_end_to_end", "mission_run.csv")])
+    top = md.split("\n## ")[0]
+    chain = top.split("**In the chain**")[1].split("\n\n")[1].splitlines()
+    assert len(chain) == 4 and all(ln.startswith("- ⚠ ") and "(#which-part-is-off" in ln for ln in chain)
+    said = "\n".join(chain)
+    assert "Navigation · ins: off the truth by more than 10.0 m" in said and "Navigation · ekf: its attitude is off the truth's by 12.3° RMS in roll" in said
+    assert "waypoint 3 passed 150 m away" in said
+    assert "more off or limited - [the chain's table](#which-part-is-off" in top
+    # what flew before what describes the model: navigation and guidance lead, the model's data is in the table
+    assert "Model data" not in said and "| Model data | aero.Cnb | ⚠ off |" in md
+    he = _doc(tmp_path, "# T\n\n[[bottomline]]\n\n## שרשרת\n\n[[chain table | recorded]]\n", [os.path.join(EX, "gnc_end_to_end", "mission_run.csv")], "he.md", "he")
+    assert "**בשרשרת** (הרכיבים שמחוץ לגבולות שלהם - תצפיות):" in he.split("\n## ")[0]
+    # a recording whose chain is sound says nothing of it on page 1
+    assert "**In the chain**" not in _auto(tmp_path, UAV[:1], "u.md")
+
+
+# A3 -------------------------------------------------------------------------------------------------------------------
+
+def test_a3_a_tx_and_an_rx_column_that_take_turns_are_not_missing_data(tmp_path):
+    """link_tx_rx.csv: each row has a tx byte or an rx byte - half of each column is empty by format. The gate said
+    "in doubt - 55411 missing (50 %)"."""
+    from app.reportparts_verdicts import data_quality
+    st = Store()
+    rid = st.open_file(os.path.join(EX, "serial_link", "link_tx_rx.csv")).id
+    q = data_quality(st, rid)
+    assert not q["doubt"] and q["missing"] == 0
+    md = _auto(tmp_path, [os.path.join(EX, "serial_link", "link_tx_rx.csv")])
+    assert "in doubt" not in md and "## Data quality" not in md and "data quality: usable" in md
+    assert md.index("## Messages") < md.index("## How it was checked")
+    # a measurement with half its values missing is still in doubt, and its section is written
+    t = np.arange(0, 20, 0.1)
+    press = np.ones(len(t))
+    press[: len(t) // 2] = np.nan
+    pd.DataFrame({"time": t, "Temp": np.full(len(t), 20.0), "Press": press}).to_csv(tmp_path / "rig.csv", index=False)
+    bad = _auto(tmp_path, [str(tmp_path / "rig.csv")], "bad.md")
+    assert "? in doubt" in bad.split("## Data quality")[1].split("\n## ")[0] and "data quality: in doubt" in bad
+
+
+# the parts' options the automatic report is written with ---------------------------------------------------------------
+
+def test_the_new_options_and_every_part_written_alone(tmp_path):
+    flags = _doc(tmp_path, "# T\n\n## M\n\n[[moments | flags]]\n", [COPTER], "flags.md")
+    assert "9 signals spike together" in flags and "21 spikes until 141.9 s: ATT.Roll" in flags
+    for gone in ("begins", "Leaves the ground", "Highest", "Largest RATE"):      # the states', the track's, the tracking's
+        assert gone not in flags, gone
+    assert "LOITER begins" in _doc(tmp_path, "# T\n\n[[moments]]\n", [COPTER], "all.md")
+    quiet = _doc(tmp_path, "# T\n\n## Data quality\n\n[[quality | quiet]]\n\n## Next\n\nText.\n", [COPTER], "q.md")
+    assert "Data quality" not in quiet and "## Next" in quiet                    # usable: nothing, and its heading goes
+    assert "✔ usable" in _doc(tmp_path, "# T\n\n## Data quality\n\n[[quality]]\n", [COPTER], "q2.md")
+    obs = _doc(tmp_path, "# T\n\n## O\n\n[[health]]\n\n[[verdicts | observations]]\n", [COPTER], "o.md")
+    assert "**Outside the suggested profile's limits**" in obs and obs.count("Vibration above 30 m/s²") == 1
+    alone = _doc(tmp_path, "# T\n\n## O\n\n[[verdicts | observations]]\n", [COPTER], "o2.md")       # no [[health]]: its rows too
+    assert "| ⚠ | Vibration above 30 m/s²" in alone and "· VibeZ |" in alone
+
+
+def test_several_runs_observations_are_one_table(tmp_path):
+    files = sorted(os.path.join(EX, "folder_of_flights", f) for f in os.listdir(os.path.join(EX, "folder_of_flights")) if f.endswith(".bin"))[:6]
+    md = _doc(tmp_path, "# T\n\n## Observations\n\n[[health | quiet, table]]\n", files, "h.md")
+    sec = md.split("## Observations")[1]
+    assert "runs** have something outside the app's own bounds" in sec and "|  | Run | Finding | At (s) |" in sec
+    assert "✓" not in sec and sec.count("\n|---") == 1                              # what is outside only, in ONE table
+    assert "| ✖ | X8-A_2026-10-07.bin | Vibration very high" in sec
+    one = _doc(tmp_path, "# T\n\n[[health | table]]\n", files[:1], "h1.md")       # one file: as without the option
+    assert "✓" in one and "| Run |" not in one
+
+
+# the whole reports ------------------------------------------------------------------------------------------------------
+
+def test_a_flight_report_is_findings_first_and_its_appendix_is_under_half(tmp_path):
+    md = _auto(tmp_path, [COPTER])
+    order = ["**What stands out:**", "**In the chain**", "**At a glance:**", "## Observations", "## Which part is off",
+             "## Commanded vs actual", "## The scenario", "**MODE.Mode** - 6 stretches", "## Special moments", "## Appendix",
+             "## How it was checked", "**Profile (suggested): Multirotor drone**", "**Checked against:**", "**Configuration**", "**Report** `TR-",
+             "**Reproduce:**", "**Reviewed by:**"]
+    assert [md.index(x) for x in order] == sorted(md.index(x) for x in order)
+    for gone in ("## Results", "## Coverage", "## Data quality", "Profile: none"):
+        assert gone not in md, gone
+    lines = md.split("\n")
+    a, b = lines.index("## Appendix - the recording's statistics"), lines.index("## How it was checked")
+    assert (b - a) * 2 < len(lines), (b - a, len(lines))
+    first = md.split("\n## ")[0]                           # page 1: no hash, no report id, no sign-off line
+    assert "`" not in first and "Reviewed by" not in first and "TR-" not in first
+
+
+def test_a_folder_of_runs_has_nothing_per_file(tmp_path):
+    md = _auto(tmp_path, [os.path.join(EX, "folder_of_flights")])
+    assert md.startswith("# Runs review - 10 runs (")
+    heads = [ln[3:] for ln in md.split("\n") if ln.startswith("## ")]
+    assert heads == ["Across the runs - pass rate, worst run, intermittent", "The runs side by side", "What sets the different runs apart",
+                     "Observations", "The tracks together", "Differences between the files", "How it was checked"]
+    assert len(md.split("\n")) < 400 and "needs at least 30 runs" not in md and "## Navigation" not in md
+    # the command line's --runs is the same report
+    same = _auto(tmp_path, [os.path.join(EX, "folder_of_flights")], "runs.md", "--runs")
+    strip = lambda t: [ln for ln in t.split("\n") if "made 20" not in ln and "--out" not in ln and "_files/" not in ln]   # noqa: E731
+    assert strip(same) == strip(md)
+
+
+# backward compatibility -----------------------------------------------------------------------------------------------
+
+OLD = ["[[toc]]", "[[requirements]]", "[[requirements | table]]", "[[requirements | failures, plots]]", "[[overview]]", "[[overview | table]]",
+       "[[health]]", "[[health | quiet]]", "[[tracking]]", "[[tracking | table]]", "[[tracking | tol 2, outside 1%]]", "[[navigation]]",
+       "[[navigation | position]]", "[[navigation | table]]", "[[states]]", "[[stretches {GPS.Alt} > 100; GroundSpeed]]", "[[trajectory]]",
+       "[[trajectory | 3d]]", "[[trajectory | map]]", "[[moments]]", "[[moments | quiet]]", "[[differences]]", "[[differences | table]]",
+       "[[runs]]", "[[runs why]]", "[[runs max GroundSpeed]]", "[[parted]]", "[[parted | table]]", "[[comparison]]", "[[fidelity]]", "[[campaign]]",
+       "[[campaign cpk]]", "[[messages]]", "[[chain]]", "[[chain table]]", "[[chain table | recorded]]", "[[chain strip]]", "[[chain method]]",
+       "[[summary]]", "[[answer]]", "[[bottomline]]", "[[verdicts]]", "[[verdicts | all]]", "[[coverage]]", "[[quality]]", "[[method]]",
+       "[[profile]]", "[[profile drone]]", "[[profile generic]]"]
+
+
+def test_every_part_name_and_option_a_saved_report_may_hold_still_renders(tmp_path):
+    """Saved sessions, report templates and typed reports hold these: none may become an error (a red ⚠ in the report)."""
+    assert {x[2:-2].split()[0].split("|")[0].strip() for x in OLD} >= set(PARTS) - {"sweep", "changed", "regression"}
+    st = Store()
+    rids = [st.open_file(f).id for f in UAV]
+    text = "# Old\n\n" + "\n\n".join("## %d\n\n%s" % (k, x) for k, x in enumerate(OLD)) + "\n"
+    res = autoreport.make(st, rids, str(tmp_path / "old.md"), "md", doc=text)
+    assert res["problems"] == [] and res["parts"] == len(OLD)
+    md = (tmp_path / "old.md").read_text(encoding="utf-8")
+    assert "> ⚠" not in md and "[[" not in md
+    # the old automatic report's own text (1.61: bottomline, verdicts, coverage, quality, profile, method up front)
+    old_auto = ("# Test report - a\n\n[[bottomline]]\n\n## Results\n\n[[verdicts]]\n\n## Coverage\n\n[[coverage]]\n\n## Data quality\n\n[[quality]]\n\n"
+                "## How it was checked\n\n[[profile]]\n\n[[method]]\n\n## Observations\n\n[[health | quiet]]\n\n## Appendix\n\n[[states]]\n\n[[overview]]\n\n"
+                "### Special moments\n\n[[moments | quiet]]\n")
+    res = autoreport.make(st, rids[:1], str(tmp_path / "old_auto.md"), "md", doc=old_auto)
+    assert res["problems"] == [] and "✔ usable" in (tmp_path / "old_auto.md").read_text(encoding="utf-8")
+
+
+# Markdown from the Report screen ---------------------------------------------------------------------------------------
+
+def test_the_report_screen_saves_markdown(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.store import store
+    client = TestClient(app)
+    for rid in list(store.runs):
+        store.remove(rid)
+    rid = store.open_file(UAV[0]).id
+    try:
+        text, items, _ = autoreport.prepare(store, "# Flight\n\nHighest {{ max(GPS.Alt) }} m.\n\n[[plot GPS.Alt]]\n", [rid])
+        out = tmp_path / "flight.md"
+        j = client.post("/api/jobs", json={"kind": "report", "body": {"path": str(out), "format": "md", "title": "Flight", "text": text, "items": items}}).json()
+        for _ in range(600):
+            s = client.get("/api/jobs/%s" % j["id"]).json()
+            if s["state"] != "running":
+                break
+            time.sleep(0.1)
+        assert s["state"] == "done", s
+        md = out.read_text(encoding="utf-8")
+        assert md.startswith("# Flight") and "Highest 500 m." in md and "](flight_files/plot-1.png)" in md
+        assert os.path.getsize(tmp_path / "flight_files" / "plot-1.png") > 1000
+        assert [f for f in os.listdir(tmp_path) if f.endswith(".tmp") or "_files" in f] == ["flight_files"]      # nothing named after a temporary file
+        r = client.post("/api/jobs", json={"kind": "report", "body": {"path": str(tmp_path / "x.md"), "format": "md"}})
+        assert r.status_code == 400
+    finally:
+        store.remove(rid)

@@ -797,8 +797,8 @@ Four steps, left to right:
    everything, a line hidden, where the analysis starts); *File ▾ → Report…* puts the whole process into the
    report document as `[[sweep NAME]]` (the table by its name: several tables, and the recordings' plots, in one
    report) - **Report** in the top row shows it, saved there as HTML, PDF or Word, and
-   pressing it again comes back to Sweeps. Its *Ready reports* add *Sweeps report* and *Recordings and Sweeps
-   together* - templates you keep as your own for the next round (Help → Examples → *a report and its template*). *File ▾ → Clear ▸* empties the charts and lists, the
+   pressing it again comes back to Sweeps. Its *Ready reports* add *Sweeps report* (and the
+   *Automatic report* of the recordings has the tuning in it) - templates you keep as your own for the next round (Help → Examples → *a report and its template*). *File ▾ → Clear ▸* empties the charts and lists, the
    goal, the whole study, or closes every study.
 4. **Next runs** – where to run more (the budget shared equally, in proportion or by hand) and the
    re-run list you collect; in a study run from the app, the next round (see *Studies* below).

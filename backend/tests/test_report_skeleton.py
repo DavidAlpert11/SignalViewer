@@ -32,7 +32,13 @@ def test_the_opening_the_table_and_the_results_file_agree(tmp_path):
     top = _opening(md)
     assert "✖ **FAIL** - 2 of 4 declared criteria failed." in top
     assert "✔ 2 passed · ✖ 2 failed · ? 0 inconclusive · – 0 not evaluated" in top
-    assert "*Automatic - not reviewed*" in top and "**Reviewed by:**" in top           # A11: a delivered file
+    # A11: a delivered file's stamp and sign-off line. RP-1 (owner, 2026-12-22: findings first, paperwork last): in a
+    # document that has [[method]] they are said there, with the hashes - page 1 keeps the verdict and what stands out
+    paper = md.split("## Method")[1]
+    assert "*Automatic - not reviewed*" in paper and paper.rstrip().endswith("**Date:** ________")
+    assert "**Checked against:** checks.json (4 criteria)" in paper
+    for late in ("Automatic - not reviewed", "Reviewed by", "Checked against", "**report**", "configuration"):
+        assert late not in top, late
     assert "Overshoot at most 10 % (y overshoot ≤ 10 %) and 1 more criterion - 20.22 % (margin -10.22 %)" in top     # A3: name, criterion, measured, margin
     # the failed criteria are ✖ once, with their numbers - not again as a ⚠ event
     assert "⚠ Overshoot" not in top
@@ -40,14 +46,21 @@ def test_the_opening_the_table_and_the_results_file_agree(tmp_path):
     assert [r[2] for r in rows] == ["✖", "✖", "✔", "✔"]                                 # worst first
     res = json.loads((tmp_path / "r.results.json").read_text(encoding="utf-8"))
     assert res["summary"]["counts"]["fail"] == 2 and res["summary"]["counts"]["pass"] == 2
-    assert "`%s`" % res["configuration"]["hash"] in top                                 # the identity line's hash is the file's
+    assert "**Report** `TR-%s` rev 1" % res["configuration"]["hash"] in paper           # the report's id is the file's hash
+    # with no [[method]] in the document the opening says all of it, as before
+    doc = tmp_path / "alone.md"
+    doc.write_text("# T\n\n[[bottomline]]\n\n## Results\n\n[[verdicts]]\n", encoding="utf-8")
+    assert main(["report", "--doc", str(doc), os.path.join(EX, "homework", "step_measured.csv"), "--out", str(tmp_path / "alone_out.md")]) == 0
+    alone = _opening((tmp_path / "alone_out.md").read_text(encoding="utf-8"))
+    assert "*Automatic - not reviewed*" in alone and "**Reviewed by:**" in alone and "**Checked against:**" in alone
+    assert "`%s`" % res["configuration"]["hash"] in alone
 
 
 def test_findings_alone_are_observations_never_a_fail(tmp_path):
     md = _md(tmp_path, [os.path.join(EX, "copter_flight.bin")])
     top = _opening(md)
     assert top.count("No declared criteria - observations only") == 1 and "✖" not in top
-    assert "judged while airborne" in top
+    assert "airborne 29.6 – 231.6 s" in top and "judged while airborne" in md.split("## Method")[1]
     events = [ln for ln in top.splitlines() if ln.startswith("- ⚠")]
     assert 1 <= len(events) <= 3 and events[0].startswith("- ⚠ E") and " · 138.4 – 142.8 s" in events[0]        # one event: the time VibeZ was outside
     assert "49.33 m/s² (margin -19.33 m/s²) at 140.4 s" in events[0] and "6 findings merged" in events[0]   # the automatic check's own, folded in
@@ -70,7 +83,7 @@ def test_a_recording_in_doubt_makes_a_pass_inconclusive(tmp_path):
 def test_the_opening_in_hebrew(tmp_path):
     md = _md(tmp_path, [os.path.join(EX, "homework", "step_measured.csv")], "he.md", "he")
     top = _opening(md)
-    assert "✖ **נכשל** - 2 מתוך 4 הקריטריונים המוצהרים נכשלו." in top and "*אוטומטי - לא נסקר*" in top
+    assert "✖ **נכשל** - 2 מתוך 4 הקריטריונים המוצהרים נכשלו." in top and "*אוטומטי - לא נסקר*" in md.split("## Method")[1]
 
 
 def test_page_one_items_are_the_events_of_results_json(tmp_path):
@@ -84,7 +97,11 @@ def test_page_one_items_are_the_events_of_results_json(tmp_path):
         top = _opening(out.read_text(encoding="utf-8"))
         res = json.loads(out.with_name(out.stem + ".results.json").read_text(encoding="utf-8"))
         evs = {e["id"]: e for e in res["events"]}
-        items = [ln for ln in top.splitlines() if ln.startswith("- ✖") or ln.startswith("- ⚠")]
+        items = [ln for ln in top.splitlines() if ln.startswith("- ✖ E") or ln.startswith("- ⚠ E")]
+        # RP-1: what the chain found is a list of its own under the events (its lines are the chain's rows, not events
+        # of the verdict model: no id, never joined to an event's line)
+        chain = top.split("**In the chain**")[1].split("\n\n")[1]
+        assert "- ⚠ Control · RATE.R: off its command" in chain and "(#which-part-is-off" in chain and not any("RATE.R" in ln for ln in items)
         assert items and [o["id"] for o in res["opening"]] == [ln.split()[2] for ln in items]
         for ln, o in zip(items, res["opening"]):
             e = evs[o["id"]]

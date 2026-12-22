@@ -61,8 +61,13 @@ def test_runs_report_opens_with_the_campaign(tmp_path):
     assert "counted per criterion × run" in top and "**Across 4 runs:** 3 met every check" in top
     camp = md.split("## Across the runs")[1].split("\n## ")[0]
     assert "intermittent" in camp and "| 75 % | 3 | 1 |" in camp and "rig_02.csv" in camp
-    assert "## Capability across the runs" in md and "needs at least 30 runs" in md
-    assert md.index("## Across the runs") < md.index("## Results") < md.index("## Capability across the runs")
+    # RP-1: the capability index is computed from 30 runs - under that there is no heading over "not computed"
+    assert "Capability across the runs" not in md and "needs at least 30 runs" not in md
+    assert md.index("## Across the runs") < md.index("## Results") < md.index("## The runs side by side") < md.index("## How it was checked")
+    alone = tmp_path / "cpk.md"       # written by hand it still says why there is none
+    (tmp_path / "doc.md").write_text("# T\n\n[[campaign cpk]]\n", encoding="utf-8")
+    assert main(["report", "--doc", str(tmp_path / "doc.md"), *[str(tmp_path / ("rig_%02d.csv" % k)) for k in range(4)], "--out", str(alone)]) == 0
+    assert "needs at least 30 runs" in alone.read_text(encoding="utf-8")
 
 
 def test_compare_report_says_the_change_first(tmp_path):

@@ -109,7 +109,7 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 .rd-mine { display: flex; align-items: center; }
 .rd-mine > .rd-lib-item { flex: 1; }
 .rd-mine-del { width: 22px; height: 22px; font-size: 14px; }
-.rd-save-mine, .rd-save-part { align-self: flex-start; margin-top: 4px; font-size: 12px; padding: 2px 8px; }
+.rd-save-part { align-self: flex-start; margin-top: 4px; font-size: 12px; padding: 2px 8px; }
 .rd-flights { border: 0; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; }
 .rd-flights legend { padding: 0; margin-bottom: 2px; width: 100%; }
 .rd-flights label { display: inline-flex; align-items: center; gap: 4px; }
@@ -257,3 +257,9 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 /* R48-C8: the Report opened from Sweeps on an empty report - the Sweeps report offered first, one row */
 .rd-start.card { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); margin: var(--sp-2) 14px 0; }
 .rd-start > span { flex: 1 1 320px; }
+/* RP-1: the save control - its main format and the others' menu are one control (joined, logical sides for RTL) */
+.rd-saveas { display: inline-flex; }
+.rd-saveas > .btn:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
+.rd-saveas > .btn:last-child { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; }
+.rd-lang { max-width: 110px; }
+.rd-absent { margin: 10px 6px 4px; }

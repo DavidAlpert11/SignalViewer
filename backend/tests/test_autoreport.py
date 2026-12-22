@@ -34,35 +34,60 @@ def ids(scan, sweeps=()):
 
 def test_tm0_the_ready_reports_that_fit_and_none_of_the_deleted_ones():
     """TM0 (spec ★, the audit): Verification, Full test, Control, Navigation and Messages are gone - the automatic report
-    has everything they had (requirements, tracking, navigation, messages, reproduce)."""
-    assert ids(SCAN) == ["auto", "compare", "lab"]
-    assert ids(ONE) == ["auto", "lab"]
-    assert ids(dict(ONE, files=[]), ["drone_tuning"]) == ["auto", "sweeps"]
-    assert ids(SCAN, ["drone_tuning"])[-2:] == ["sweeps", "combined"]
+    has everything they had (requirements, tracking, navigation, messages, reproduce).
+    RP-1 (owner, 2026-12-22: keep only what is needed): four ready reports - the automatic one, the comparison for
+    exactly two files, the chain's where one is found, the Sweeps report; the lab sheet only with a checks file."""
+    assert ids(SCAN) == ["auto", "compare"]
+    assert ids(ONE) == ["auto"]
+    assert ids(dict(ONE, checks=1)) == ["auto", "lab"]                  # a lab sheet judges against a checks file
+    assert ids(dict(ONE, files=[]), ["drone_tuning"]) == ["sweeps"]     # tables and no recording: not two nearly equal reports
+    assert ids(dict(ONE, files=[])) == ["auto"]
+    assert ids(SCAN, ["drone_tuning"]) == ["auto", "compare", "sweeps"]  # recordings and tables: the automatic one has both
     assert "chain" in ids(dict(SCAN, chain=["x.csv"])) and "chain" not in ids(SCAN)
-    assert "runs" in ids(more(3)) and "runs" not in ids(SCAN)          # two files: Comparison is the report
+    assert ids(more(3)) == ["auto"]                                     # three files: the automatic report IS the runs report
     for l in ("en", "he"):
-        for r in autoreport.ready_list(dict(SCAN, chain=["x.csv"]), l, ["t"]):
+        for r in autoreport.ready_list(dict(SCAN, chain=["x.csv"], checks=1), l, ["t"]):
             assert r["label"] and r["hint"] and autoreport.ready_text(r["id"], SCAN, l, {"sweeps": ["t"]}).startswith("# ")
+
+
+def test_rp1_every_ready_report_id_still_builds():
+    """Backward compatibility: an id taken out of the list (runs, lab without a checks file, combined) is still built -
+    a saved choice, a session template, the command line's --runs."""
+    assert set(autoreport.READY_IDS) == {"auto", "chain", "compare", "runs", "lab", "sweeps", "combined"}
+    for rid in autoreport.READY_IDS:
+        for scan in (ONE, SCAN, more(4), dict(SCAN, chain=["mission_ref.csv"], checks=2)):
+            for l in ("en", "he"):
+                text = autoreport.ready_text(rid, scan, l, {"sweeps": ["t"]})
+                assert text.startswith("# ") and "[[" in text, (rid, l)
+    comb = autoreport.ready_text("combined", SCAN, "en", {"sweeps": ["drone_tuning", "drone_tuning_refine", "bad|name"]})
+    assert "### drone_tuning\n\n[[sweep drone_tuning]]" in comb and "bad|name" not in comb and "[[overview]]" in comb
+    assert autoreport.ready_text("lab", ONE, "en").startswith("# Lab sheet")
+
+
+def _order(text, parts):
+    at = [text.index(x) for x in parts]
+    assert at == sorted(at), [p for p, _ in sorted(zip(parts, at), key=lambda x: x[1])]
 
 
 def test_the_automatic_report_is_everything_found():
     full = autoreport.ready_text("auto", SCAN, "en")
-    for p in ("[[bottomline]]", "[[verdicts]]", "[[coverage]]", "[[quality]]", "[[method]]", "[[states]]", "[[trajectory]]", "[[moments | quiet]]", "[[tracking]]", "[[navigation]]", "[[differences]]"):
+    for p in ("[[bottomline]]", "[[quality | quiet]]", "[[method]]", "[[trajectory | map]]", "[[moments | flags, quiet]]", "[[tracking]]", "[[navigation]]", "[[differences]]"):
         assert p in full
     bare = autoreport.ready_text("auto", ONE, "he")
-    assert bare.startswith("# דוח ניסוי - bench.csv") and "[[overview]]" in bare and "[[moments | quiet]]" in bare
+    assert bare.startswith("# דוח ניסוי - bench.csv") and "[[overview | table]]" in bare and "[[moments | flags, quiet]]" in bare
     for p in ("[[tracking]]", "[[navigation]]", "[[differences]]", "[[states]]", "[[requirements]]", "[[chain table]]"):
         assert p not in bare
-    assert "## Observations\n\n[[health | quiet]]" in autoreport.ready_text("auto", ONE, "en")
-    allx = autoreport.ready_text("auto", dict(SCAN, checks=1, chain=["mission_ref.csv"]), "en")
-    # spec ★ B: the verdict, the results, coverage / quality / method, the observations, the statistics last
-    order = ["[[bottomline]]", "[[verdicts]]", "[[requirements | failures, plots]]", "[[coverage]]", "[[quality]]",
-             "[[method]]", "[[health | quiet]]", "[[overview]]", "[[moments | quiet]]"]
-    assert [allx.index(x) for x in order] == sorted(allx.index(x) for x in order)
-    assert "[[chain table | recorded]]" in allx and "[[chain sixdof]]" not in allx
+    assert "## Observations\n\n[[health | quiet]]\n\n[[verdicts | observations]]" in autoreport.ready_text("auto", ONE, "en")
+    allx = autoreport.ready_text("auto", dict(ONE, checks=1, chain=["bench.csv"], states=SCAN["states"], pairs=SCAN["pairs"], tracks=1), "en")
+    # RP-1 (owner, 2026-12-22): findings first, paperwork last - the verdict, the results, the observations, the chain,
+    # the loops, the scenario with its states, the statistics; then what was judged, how to reproduce, the method
+    _order(allx, ["[[bottomline]]", "[[verdicts]]", "[[requirements | failures, plots]]", "[[quality | quiet]]", "[[health | quiet]]",
+                  "[[chain table | recorded]]", "[[tracking]]", "[[trajectory]]", "[[states]]", "[[moments | flags, quiet]]",
+                  "[[overview | table]]", "## Conclusion", "[[coverage]]", "signalviewer-cli check bench.csv", "## How it was checked", "[[method]]"])
+    assert allx.rstrip().endswith("[[method]]") and "[[chain sixdof]]" not in allx
+    assert "[[verdicts | observations]]" not in allx                   # with criteria the Results table has them
     # what Verification had: how to judge the same files again outside the app
-    assert "signalviewer-cli check mission_gust.csv mission_ref.csv" in allx
+    assert "signalviewer-cli check mission_gust.csv mission_ref.csv" in autoreport.ready_text("auto", dict(SCAN, checks=2), "en")
     streams = dict(ONE, streams=[{"name": "tx", "file": "a", "count": 3}])
     assert "[[messages]]" in autoreport.ready_text("auto", streams, "en") and "[[messages]]" not in bare
     assert "[[differences | base mission_gust.csv]]" in autoreport.ready_text("compare", SCAN, "en", {"base": "mission_gust.csv"})
@@ -71,26 +96,65 @@ def test_the_automatic_report_is_everything_found():
     runs = autoreport.ready_text("compare", SCAN, "en", {"runs": True})
     assert "## Where the two runs parted\n\n[[parted | top 10]]" in runs and runs.index("[[differences") < runs.index("[[parted")
     assert "[[parted" not in autoreport.ready_text("compare", SCAN, "en")                      # not runs: unchanged
-    assert "[[parted" not in autoreport.ready_text("compare", dict(SCAN, files=SCAN["files"] * 2), "en", {"runs": True})
+    four = autoreport.ready_text("compare", dict(SCAN, files=SCAN["files"] * 2), "en", {"runs": True})
+    assert "[[parted" not in four and "[[differences]]" in four
     assert "היכן שתי הריצות נפרדו" in autoreport.ready_text("compare", SCAN, "he", {"runs": True})
     assert "[[navigation | ref nav]]" in autoreport.ready_text("auto", SCAN, "en", {"reference": "nav"})
     assert "[[notes]]" in autoreport.ready_text("auto", ONE, "en", notes=True) and "[[notes]]" not in bare
 
 
+def test_rp1_each_section_only_when_it_has_something_to_say():
+    """The review's table (2026-12-22): Results / Coverage only with criteria, the profile only when one is guessed or
+    chosen, Navigation only with two objects in ONE recording, the capability from 30 runs, per-file parts only for one
+    or two files, a pair's states and its files' statistics once."""
+    bare = autoreport.ready_text("auto", ONE, "en")
+    for gone in ("## Results", "[[verdicts]]", "## Coverage", "[[coverage]]", "[[profile", "## Navigation", "Capability"):
+        assert gone not in bare, gone
+    for scan, choice in ((dict(ONE, checks=1), {}), (ONE, {"profile": "drone"})):          # a checks file / a chosen profile
+        text = autoreport.ready_text("auto", scan, "en", choice)
+        assert "## Results\n\n[[verdicts]]" in text and "## Coverage\n\n[[coverage]]" in text and "[[verdicts | observations]]" not in text
+    assert "[[profile]]\n\n[[method]]" in autoreport.ready_text("auto", dict(ONE, profile="drone"), "en")        # guessed
+    assert "[[profile uav]]\n\n[[method]]" in autoreport.ready_text("auto", dict(ONE, profile="drone"), "en", {"profile": "uav"})
+    assert "## Results" not in autoreport.ready_text("auto", dict(ONE, profile="drone"), "en")   # a guess declares nothing
+    # A1: a GPS in each of two files is not two objects to compare (the heading stood over "Fewer than two map objects")
+    gps = [{"name": "a.csv:GPS", "cls": "receiver", "pos": "lla", "file": "a.csv"}, {"name": "b.csv:GPS", "cls": "receiver", "pos": "lla", "file": "b.csv"}]
+    pair = dict(SCAN, objects=gps, reference="a.csv:GPS")
+    assert not autoreport.two_in_one(pair) and "[[navigation" not in autoreport.ready_text("auto", pair, "en")
+    assert "[[navigation" not in autoreport.ready_text("auto", dict(more(10), objects=gps * 5), "en")              # nor a folder
+    assert "[[navigation | ref b.csv:GPS]]" in autoreport.ready_text("auto", pair, "en", {"reference": "b.csv:GPS"})   # asked for: across the files
+    both = dict(ONE, objects=[dict(o, file="bench.csv") for o in gps], tracks=2)
+    assert autoreport.two_in_one(both) and "## Navigation\n\n[[navigation]]" in autoreport.ready_text("auto", both, "en")
+    assert autoreport.two_in_one(SCAN)                                  # a scan with no file on its objects: as before
+    # two files: what changed comes first; one map, no states table per file
+    two = autoreport.ready_text("auto", SCAN, "en")
+    _order(two, ["[[bottomline]]", "[[differences]]", "[[comparison]]", "[[health | quiet]]", "[[tracking]]", "[[trajectory | map]]", "[[overview | table]]", "[[method]]"])
+    assert "[[states]]" not in two and "[[states]]" in autoreport.ready_text("auto", dict(ONE, states=SCAN["states"]), "en")
+    # three files or more: nothing per file
+    for n in (3, 10, 40):
+        text = autoreport.ready_text("auto", more(n), "en")
+        for gone in ("[[states]]", "[[overview", "[[moments", "[[tracking]]", "[[chain table", "[[navigation", "[[trajectory]]"):
+            assert gone not in text, (n, gone)
+        assert ("[[campaign cpk]]" in text) == (n >= 30)
+        assert "[[health | quiet, table]]" in text and "[[trajectory | map]]" in text
+
+
 def test_several_runs_and_the_sweeps_tables():
     text = autoreport.ready_text("runs", more(5), "en")
     assert text.startswith("# Runs review - 5 runs (run_1.csv … run_5.csv)")
-    assert "## The runs side by side\n\n[[runs]]\n\n## What sets the different runs apart\n\n[[runs why]]\n\n## Differences between the files\n\n[[differences]]" in text
+    _order(text, ["[[bottomline]]", "## Across the runs", "[[campaign]]", "## The runs side by side\n\n[[runs]]\n\n## What sets the different runs apart\n\n[[runs why]]",
+                  "## Observations\n\n[[health | quiet, table]]", "## The tracks together\n\n[[trajectory | map]]", "## Differences between the files\n\n[[differences]]", "[[method]]"])
     assert "[[runs why]]" not in autoreport.ready_text("runs", more(3), "en")
-    assert "[[runs why]]" in autoreport.ready_text("auto", more(5), "en") and "[[runs" not in autoreport.ready_text("auto", SCAN, "en")
+    # RP-1: three files or more - the automatic report is the several-runs one (the command line's --runs gives the same)
+    for n in (3, 5, 12):
+        assert autoreport.ready_text("auto", more(n), "en") == autoreport.ready_text("runs", more(n), "en")
+        assert autoreport.auto_text(more(n), "he", "auto", for_file=True) == autoreport.auto_text(more(n), "he", "runs", for_file=True)
+    assert "[[runs" not in autoreport.ready_text("auto", SCAN, "en") and "[[campaign" not in autoreport.ready_text("auto", SCAN, "en")
     assert "## מה מייחד את הריצות השונות" in autoreport.ready_text("runs", more(5), "he")
     assert "## The tuning (Sweeps)\n\n[[sweep auto]]" in autoreport.ready_text("auto", ONE, "en", {"sweeps": ["gains"]})
     two = autoreport.ready_text("auto", ONE, "en", {"sweeps": ["a.csv", "b.csv"]})
     assert "### a.csv\n\n[[sweep a.csv auto]]\n\n### b.csv\n\n[[sweep b.csv auto]]" in two
     one = autoreport.ready_text("sweeps", ONE, "he", {"sweeps": ["drone_tuning"]})
     assert "[[sweep]]" in one and "[[overview]]" not in one
-    comb = autoreport.ready_text("combined", SCAN, "en", {"sweeps": ["drone_tuning", "drone_tuning_refine", "bad|name"]})
-    assert "### drone_tuning\n\n[[sweep drone_tuning]]" in comb and "bad|name" not in comb and "[[overview]]" in comb
 
 
 def test_the_chain_and_the_lab_sheet():
@@ -134,7 +198,7 @@ def test_the_page_asks_the_server_for_the_ready_reports():
     r = TestClient(app).post("/api/report/ready", json={"scan": SCAN, "lang": "he", "choice": {"sweeps": ["t"]}, "notes": True})
     assert r.status_code == 200
     got = {x["id"]: x for x in r.json()["reports"]}
-    assert list(got) == ["auto", "compare", "lab", "sweeps", "combined"]
+    assert list(got) == ["auto", "compare", "sweeps"]
     assert got["auto"]["text"] == autoreport.ready_text("auto", SCAN, "he", {"sweeps": ["t"]}, True)
 
 

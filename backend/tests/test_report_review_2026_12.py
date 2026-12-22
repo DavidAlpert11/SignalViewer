@@ -119,7 +119,14 @@ def test_two_runs_with_nothing_declared_have_no_heading_over_nothing(pair):
     assert en.count("No declared criteria") == 1 and "nothing can pass or fail here (no checks file, no chosen profile)" in en
     assert "## Results" not in en and "## Coverage" not in en and "| 0 | 0 | 0 | 0 |" not in en
     assert "No verdict was affected" not in en and "**Verdicts.**" not in en and "**Data quality gate.**" not in en
-    assert "## Data quality" in en and "**What can fail.**" in en and "## Differences between the files" in en
+    # RP-1: both recordings usable - no Data quality table of two "usable" rows (the method's line says it)
+    assert "## Data quality" not in en and "data quality: usable" in en and "**What can fail.**" in en and "## Differences between the files" in en
+    # ... and a pair's first page says what changed (it said only "found nothing to judge")
+    top = en.split("\n## ")[0]
+    assert "**Between the files:** 8 of 9 signals differ a lot, 1 a little. The files differ most in 30.0 – 102.0 s; first to diverge: FlightMode at 30.0 s." in top
+    assert "**בין הקבצים:** 8 מתוך 9 סיגנלים שונים מאוד" in he.split("\n## ")[0]
+    assert en.index("## Differences between the files") < en.index("## The scenario") < en.index("## Appendix") < en.index("## How it was checked")
+    assert "Fewer than two map objects" not in en and "## Navigation" not in en          # A1: one GPS per file is nothing to compare
     assert he.count("אין קריטריונים מוצהרים") == 1 and "## תוצאות" not in he and "## כיסוי" not in he and "**פסקים.**" not in he
     # 8: each window names its file
     assert "uav_flight.csv: judged while airborne 29.6 – 575.3 s · uav_flight_windy.csv: judged while airborne 41.6 – 581.3 s" in en
@@ -129,11 +136,15 @@ def test_two_runs_with_nothing_declared_have_no_heading_over_nothing(pair):
 def test_one_run_keeps_its_window_unnamed_and_the_opening_counts_the_observations(flight):
     en = flight["en"]
     top = en.split("## ")[0]
-    assert "· judged while airborne " in top and "copter_flight.bin: judged" not in top
+    how = en.split("## How it was checked")[1]
+    assert "· judged while airborne " in how and "copter_flight.bin: judged" not in en and "judged while" not in top
     assert top.count("outside of 17 looked at") == 1 and "Observations (never a Fail)" not in top     # said once, in the one line
     assert "the report lists observations only: 6 outside of 17 looked at" in top
-    # the observations outside are still listed under Results; the empty Coverage is not
-    assert "## Results" in en and "**Observations** - found by the app's own thresholds" in en
+    # RP-1: no Results heading with nothing declared - what a suggested profile's limits saw is listed under Observations,
+    # after the automatic check's own table (not the same three rows twice); the empty Coverage is not written
+    obs = en.split("## Observations")[1].split("\n## ")[0]
+    assert "## Results" not in en and "**Outside the suggested profile's limits**" in obs
+    assert obs.count("Vibration above 30 m/s²") == 1 and obs.count("· VibeZ |") == 1
     assert "## Coverage" not in en and "No declared criteria. Put a checks file" not in en
 
 
@@ -152,7 +163,11 @@ def test_parts_written_alone_still_say_their_one_line_and_campaign_has_no_markup
 def test_a_report_with_criteria_is_as_it_was(tmp_path):
     md = _auto(tmp_path, [os.path.join(EX, "homework", "step_measured.csv")])
     assert "✖ **FAIL** - 2 of 4 declared criteria failed." in md and "## Results" in md and "## Coverage" in md
-    assert "**Verdicts.** ✔ pass" in md and "**Data quality gate.**" in md and "No verdict was affected by the data quality" in md
+    assert "**Verdicts.** ✔ pass" in md and "**Data quality gate.**" in md
+    assert "## Data quality" not in md and "data quality: usable" in md          # RP-1: usable - said in one line, no table
+    # RP-1: findings first, paperwork last
+    order = ["## Results", "## Appendix", "## Coverage", "## How to reproduce", "## How it was checked", "**Reviewed by:**"]
+    assert [md.index(x) for x in order] == sorted(md.index(x) for x in order)
     assert "| step_measured.csv | 4 | 4 | 0 | 0 |" in md
 
 
@@ -189,10 +204,20 @@ def test_the_chains_counts_say_one_in_the_singular():
             assert "(s)" not in why_text(code, {"n": 1, "k": 1, "c": 1, "modes": []}, lang)
 
 
-def test_the_flights_chain_table_reads_without_bracketed_plurals(flight):
-    assert "1 command chain |" in flight["en"] and "1 control mode:" in flight["en"]
-    assert "chain(s)" not in flight["en"] and "mode(s)" not in flight["en"] and "pair(s)" not in flight["en"]
-    assert "שרשרת פקודה אחת |" in flight["he"] and "1 שרשראות" not in flight["he"] and "1 מודי בקרה" not in flight["he"]
+def test_the_flights_chain_table_reads_without_bracketed_plurals(flight, tmp_path):
+    doc = tmp_path / "doc.md"         # the whole table (the automatic report's glance names the sound elements in a line)
+    doc.write_text("# T\n\n[[chain table]]\n", encoding="utf-8")
+    full = {}
+    for lang in ("en", "he"):
+        assert main(["report", "--doc", str(doc), COPTER, "--lang", lang, "--out", str(tmp_path / ("c_%s.md" % lang))]) == 0
+        full[lang] = (tmp_path / ("c_%s.md" % lang)).read_text(encoding="utf-8")
+    assert "1 command chain |" in full["en"] and "1 control mode:" in full["en"]
+    assert "chain(s)" not in full["en"] and "mode(s)" not in full["en"] and "pair(s)" not in full["en"]
+    assert "שרשרת פקודה אחת |" in full["he"] and "1 שרשראות" not in full["he"] and "1 מודי בקרה" not in full["he"]
+    # RP-1: at a glance - the rows are what is off, limited or partly checked; the sound elements in one line
+    glance = flight["en"].split("## Which part is off")[1].split("\n## ")[0]
+    assert "| ○ sound |" not in glance and "*Sound (7): " in glance and "Guidance · modes" in glance
+    assert "| Control | RATE.R | ⚠ off |" in glance and "chain(s)" not in flight["en"]
 
 
 # a window that is every run's is said once, unnamed -------------------------------------------------------------------

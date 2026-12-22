@@ -140,9 +140,9 @@ def S(pg, expr):
 
 
 def report_format(pg, fmt):
-    """CC8: the report's Markdown / LaTeX is in its ⚙ (Written in ▸)."""
+    """CC8: the report's Markdown / LaTeX is in its ⚙ (Source ▸; RP-1: it was "Written in")."""
     pg.locator(".rd-options").click()
-    pg.locator(".menu.ctx button", has_text="Written in").hover()
+    pg.locator(".menu.ctx button", has_text="Source").hover()
     pg.locator(".menu.ctx.sub button", has_text="LaTeX" if fmt == "tex" else "Markdown").click()
 
 

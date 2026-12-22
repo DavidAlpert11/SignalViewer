@@ -128,19 +128,31 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
     got_all = {rid: findings(p.store, rid) for rid in rids}
     if o.get("quiet") and not any(g["findings"] for g in got_all.values()):
         return                                           # nothing to check in these files: no section (ready reports)
+    one_table = bool(o.get("table")) and len(rids) > 1
+    if one_table:
+        # RP-1: several runs - ONE table of what is outside (run, finding, when), not a block per run with what was fine
+        out = [(rid, f) for rid in rids for f in got_all[rid]["findings"] if f["level"] != "ok"]
+        looked = sum(len(g["findings"]) for g in got_all.values())
+        if not out:
+            p.say("*%s*" % S_["hp_runs_none"].format(n=len(rids), c=looked))
+        else:
+            p.say(S_["hp_runs"].format(k=len({rid for rid, _f in out}), n=len(rids), c=len(out)))
+            p.say(table(["", S_["hp_run"], S_["hp_finding"], S_["hp_when"]],
+                        [[_MARK[f["level"]], _name(p.store, rid), sentence(f, p.lang), _when(f)] for rid, f in out]))
     for rid in rids:
         name = _name(p.store, rid)
         got = got_all[rid]
         found = got["findings"]
         e, w = sum(f["level"] == "error" for f in found), sum(f["level"] == "warning" for f in found)
         verdict = W["healthNone"] if not found else W["healthSummary"].replace("{e}", _count(W, "healthProblems", e)).replace("{w}", _count(W, "healthWarnings", w)) if e + w else W["healthAllOk"]
-        p.say("**%s** - %s" % (name, verdict))
-        for line in got["thresholdsWords"].get(p.lang, got["thresholdsWords"]["en"]) if found else ():
+        if not one_table:
+            p.say("**%s** - %s" % (name, verdict))
+        for line in got["thresholdsWords"].get(p.lang, got["thresholdsWords"]["en"]) if found and not (one_table and rid != rids[0]) else ():
             p.say("*%s*" % line)
-        if found:
+        if found and not one_table:
             p.say(table(["", S_["hp_finding"], S_["hp_when"]], [[_MARK[f["level"]], sentence(f, p.lang), _when(f)] for f in found]))
         if got.get("setAside"):                          # OR-N2: what was set aside is counted, never hidden
-            p.say("*%s*" % S_["hp_aside1" if len(got["setAside"]) == 1 else "hp_aside"].format(
+            p.say(("*%s: %%s*" % name if one_table else "*%s*") % S_["hp_aside1" if len(got["setAside"]) == 1 else "hp_aside"].format(
                 n=len(got["setAside"]), list="; ".join(sentence(f, p.lang) for f in got["setAside"][:6])
                 + (" …" if len(got["setAside"]) > 6 else "")))
         for f in found:

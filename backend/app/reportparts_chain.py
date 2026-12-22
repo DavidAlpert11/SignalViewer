@@ -667,6 +667,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "stage_none": "*Not in the recording - record: {r}*", "none": "No stage of the guidance-navigation-control chain found in the open files (names: Help ▸ Name your signals ▸ What to record at each stage).",
             "verdict_ok": "**Observed: every stage recorded looks sound** (the app's own bounds - observations, not verdicts).",
             "verdict": "**Observed: {list}** - in {where} (the app's own bounds - observations, not verdicts).",
+            "sound": "*Sound ({n}): {list}.*",
             "unasked": "*Not judged here - nothing in this recording to judge them by: {list}.*",
             "imu_partial": "{text}; the navigation is not checked here, so neither is what they measure",
             "v_err": ["1 off", "{n} off"], "v_lim": ["1 limitation", "{n} limitations"], "v_dbt": ["1 doubtful", "{n} doubtful"],
@@ -699,6 +700,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "stage_none": "*לא בהקלטה - להקליט: {r}*", "none": "לא נמצא אף שלב של שרשרת ההנחיה-ניווט-בקרה בקבצים הפתוחים (שמות: עזרה ▸ תנו שמות לסיגנלים ▸ מה להקליט בכל שלב).",
             "verdict_ok": "**נצפה: כל שלב שהוקלט נראה תקין** (הגבולות של האפליקציה עצמה - תצפיות, לא הכרעות).",
             "verdict": "**נצפה: {list}** - ב{where} (הגבולות של האפליקציה עצמה - תצפיות, לא הכרעות).",
+            "sound": "*תקינים ({n}): {list}.*",
             "unasked": "*לא נשפט כאן - אין בהקלטה הזו במה לשפוט אותם: {list}.*",
             "imu_partial": "{text}; הניווט אינו נבדק כאן, ולכן גם לא מה שהם מודדים",
             "v_err": ["חריגה אחת", "{n} חריגות"], "v_lim": ["מגבלה אחת", "{n} מגבלות"], "v_dbt": ["מפוקפק אחד", "{n} מפוקפקים"],
@@ -816,6 +818,7 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
                 wv = next((v for _, v in row.get("why") or [] if isinstance(v, dict) and v.get("t0") is not None), None)
                 p.hl("warn", 20 if row["status"] == "error" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
                      t=(float(wv["t0"]), float(wv.get("t1") or wv["t0"])) if wv else None, run=rid)
+                p.highlights[-1]["stage"] = row["stage"]         # RP-1: the opening ranks what flew before what describes the model
     if want in ("", "mission") and sum(1 for r in results if r["stages"].get("mission")) > 1:
         _mission_runs(p, results, L)
 
@@ -1033,10 +1036,16 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
         if x["status"] == "ok" and not nav and any(k == "imu_ok" for k, _ in x.get("why") or []):
             x = {**x, "status": "partial", "text": W["imu_partial"].format(text=x["text"])}
         items.append(x)
-    shown = [x for x in items if not (recorded and x["status"] == "none")]
+    # RP-1: at a glance (`recorded`) the table is what is off, limited or only partly checked; the sound elements are
+    # named in one line under it (their reasons are the stages' own sections, in the End to end report)
+    shown = [x for x in items if not (recorded and x["status"] in ("none", "ok"))]
     rows = [[STAGE[L][x["stage"]], x["label"] or "—", STATUS[L].get(x["status"], r["statusWords"].get(x["status"], x["status"])), x["text"]]
             for x in shown]
-    p.say(table(W["head"], rows))
+    if rows:
+        p.say(table(W["head"], rows))
+    sound = [STAGE[L][x["stage"]] + (" · " + x["label"] if x["label"] else "") for x in items if recorded and x["status"] == "ok"]
+    if sound:
+        p.say(W["sound"].format(n=len(sound), list=", ".join(sound)))
     # A4: a stage this recording has nothing of (a copter's 6-DOF, model, mixer) is not named at all; an element of a
     # stage that is there but could not be judged (a servo with no feedback) is
     there = {x["stage"] for x in items if x["status"] != "none"}

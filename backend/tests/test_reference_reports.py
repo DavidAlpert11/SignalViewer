@@ -43,7 +43,8 @@ def test_an_inconclusive_check_is_never_met(reports):
 
 def test_a_model_against_its_test_is_on_one_clock(reports):
     top = reports["svf"].split("\n## ")[0]
-    assert "data quality: usable" in top                     # MODE.Rsn, written on change, is not a gap
+    # MODE.Rsn, written on change, is not a gap (RP-1: said with the method, at the end; no Data quality section)
+    assert "data quality: usable" in reports["svf"].split("## How it was checked")[1] and "## Data quality" not in reports["svf"]
     m = re.search(r"✖ E\w+ · flight_attitude_doublets\.bin · ([\d.]+) – ([\d.]+) s", top)
     assert m and 95 <= float(m.group(1)) <= 200              # the flight's own clock (it runs 95 - 200 s)
     assert "Differences between the files" not in reports["svf"]

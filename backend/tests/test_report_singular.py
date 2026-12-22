@@ -24,8 +24,13 @@ def test_one_pair_one_step_one_moment_are_said_in_the_singular_and_a_perfect_pai
     autoreport.make(store, [good], str(out))
     html = out.read_text(encoding="utf-8")
     assert "1 commanded / measured pair</" in html and "1 commanded / measured pairs" not in html
-    assert "one moment worth a look" in html and "1 moments" not in html
     assert " 1 step, overshoot" in html and "1 steps" not in html
+    # RP-1: the automatic report lists only what the recording flags as a moment (the largest error is the tracking
+    # table's); the part written by hand has every moment
+    assert "worth a look" not in html and "Largest pos error" not in html
+    autoreport.make(store, [good], str(out), doc="# T\n\n[[moments]]\n")
+    html = out.read_text(encoding="utf-8")
+    assert "one moment worth a look" in html and "1 moments" not in html
     store = Store()
     same = store.open_file(_csv(tmp_path, "same.csv", pos_cmd=STEP, pos=STEP, load=np.sin(T))).id
     out = tmp_path / "same.html"
@@ -93,7 +98,10 @@ def test_a_pairs_tracking_is_found_once_in_a_document_and_never_kept_after_it(tm
     store = Store()
     rid = store.open_file(_csv(tmp_path, "good.csv", pos_cmd=STEP, pos=np.where(T > 5, 10 * (1 - np.exp(-(T - 5) / 0.3)), 0))).id
     out = tmp_path / "good.html"
-    autoreport.make(store, [rid], str(out))
+    autoreport.make(store, [rid], str(out), doc="# T\n\n[[tracking]]\n\n## Moments\n\n[[moments]]\n")
     html = out.read_text(encoding="utf-8")
     assert len(calls) == 1 and "Largest pos error" in html and "1 commanded / measured pair</" in html
+    calls.clear()                    # the automatic report: its moments are the recording's flags - the pair is read once
+    autoreport.make(store, [rid], str(out))
+    assert len(calls) == 1 and "Largest pos error" not in out.read_text(encoding="utf-8")
     assert parts._SHARED == {}

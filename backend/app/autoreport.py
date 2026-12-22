@@ -95,33 +95,49 @@ def _base_only(opts: str) -> str:
     return " | base " + m.group(1).strip() if m else ""
 
 
+# RP-1 (owner, 2026-12-22: "keep only what is needed"): the ready reports offered - four; the ids taken out of the list
+# ("runs", "lab" without a checks file, "combined") still build (a saved choice, the command line's --runs)
+READY_IDS = ("auto", "chain", "compare", "runs", "lab", "sweeps", "combined")
+CAMPAIGN_FROM = 3                 # files: from here the automatic report is the several-runs one (no per-file parts)
+CPK_FROM = 30                     # runs: the capability index is computed from here ([[campaign cpk]])
+
+
 def ready_list(scan: Dict[str, Any], lang: str = "en", sweeps: Sequence[str] = ()) -> List[Dict[str, str]]:
-    """The ready reports that fit what was found (the automatic one always), each with its label and hint."""
+    """The ready reports that fit what was found, each with its label and hint: the automatic one (of the recordings;
+    of nothing at all), the chain's where one was found, the comparison for exactly two files, the lab sheet where a
+    checks file is beside a recording, the Sweeps report when tables are open."""
     W = WORDS.get(lang, WORDS["en"])
     files = scan["files"]
-    ids = ["auto"]
+    ids = ["auto"] if files or not sweeps else []       # tables and no recording: the Sweeps report is the automatic one
     if scan.get("chain"):
         ids.append("chain")
-    if len(files) >= 2:
+    if len(files) == 2:
         ids.append("compare")
-    if len(files) >= 3:
-        ids.append("runs")
-    if files:
+    if files and scan.get("checks"):
         ids.append("lab")
     if sweeps:
         ids.append("sweeps")
-    if files and sweeps:
-        ids.append("combined")
-    key = {"auto": "rpReadyAuto", "chain": "rpReadyChain", "compare": "rpReadyCompare", "runs": "rpReadyRuns",
-           "lab": "rpReadyLab", "sweeps": "rpReadySweeps", "combined": "rpReadyCombined"}
+    key = {"auto": "rpReadyAuto", "chain": "rpReadyChain", "compare": "rpReadyCompare", "lab": "rpReadyLab", "sweeps": "rpReadySweeps"}
     return [{"id": i, "label": W[key[i]], "hint": W[key[i] + "Hint"]} for i in ids]
+
+
+def two_in_one(scan: Dict[str, Any]) -> bool:
+    """[[navigation]] compares the objects of ONE recording: two files with a GPS each have nothing to compare (an
+    object with no `file` - an older page's scan - counts as before)."""
+    per: Dict[str, int] = {}
+    for o in scan["objects"]:
+        per[o.get("file", "")] = per.get(o.get("file", ""), 0) + 1
+    return max(per.values(), default=0) >= 2
 
 
 def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optional[Dict[str, Any]] = None,
                notes: bool = False, for_file: bool = False) -> str:
     """TM0: THE builder of every ready report - the page asks it (/api/report/ready), the command line's `report
-    --auto` calls it. A title, the answer, then the parts that fit, each under its heading; only parts that have
-    something to find are written. `for_file`: nobody will write in it - no prompts, no empty Conclusion."""
+    --auto` calls it. RP-1: findings first, paperwork last - the title, the question, the opening (the verdict, what
+    stands out, the key numbers), then only the parts that have something to find, each under its heading; what was
+    judged and how (coverage, the profile, the method with the hashes, how to reproduce, the sign-off line) at the end.
+    Three files or more: the several-runs report (`runs` is the same text) - nothing per file.
+    `for_file`: nobody will write in it - no prompts, no empty Conclusion."""
     W = WORDS.get(lang, WORDS["en"])
     choice = choice or {}
     if rid in ("sweeps", "combined"):
@@ -133,75 +149,81 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
     sweeps = list(choice.get("sweeps") or [])
     if rid == "auto" and sweeps and not scan["files"]:          # AR 4: a report of tables only
         return "\n\n".join(["# " + W["rpTitleSweeps"], "[[answer]]"] + sweep_lines(sweeps)) + "\n"
-    ref = " | ref " + choice["reference"] if choice.get("reference") and choice["reference"] != scan.get("reference") else ""
+    ref_chosen = bool(choice.get("reference") and choice["reference"] != scan.get("reference"))
+    ref = " | ref " + choice["reference"] if ref_chosen else ""
     base = _diff_options(scan, choice)
     names = [f["name"] for f in scan["files"]]
     files = W["rpFilesMany"].format(n=len(names), first=names[0], last=names[-1]) if len(names) > 3 else ", ".join(names)
     n = len(names)
-    has = {"pairs": bool(scan["pairs"]), "nav": len(scan["objects"]) >= 2, "states": bool(scan["states"]),
-           "tracks": scan["tracks"] > 0, "many": n >= 2, "streams": bool(scan.get("streams"))}
-    auto = rid == "auto"
-    title = {"auto": "rpTitleAuto", "compare": "rpTitleCompare", "runs": "rpTitleRuns"}[rid]
-    out = ["# %s%s" % (W[title], " - " + files if files else ""),
-           "*%s*" % W[{"auto": "rpQAuto", "compare": "rpQCompare", "runs": "rpQRuns"}[rid]]]   # skeleton B1: the question
+    campaign = rid == "runs" or (rid == "auto" and n >= CAMPAIGN_FROM)
+    kind = "runs" if campaign else rid
+    crit = bool(scan.get("checks") or choice.get("profile"))    # something declared: a checks file, a chosen profile
+    streams = bool(scan.get("streams"))
+    tol = n == 2 and bool(scan.get("tolerances"))        # TM6: a simulation and a test with declared tolerances
+    out = ["# %s%s" % (W[{"auto": "rpTitleAuto", "compare": "rpTitleCompare", "runs": "rpTitleRuns"}[kind]], " - " + files if files else ""),
+           "*%s*" % W[{"auto": "rpQAuto", "compare": "rpQCompare", "runs": "rpQRuns"}[kind]]]   # skeleton B1: the question
     if not for_file:
         out.append(W["rpIntro"])
-    # TM3 (spec ★ skeleton B): the automatic report opens with the verdict - badge, counts, identity, how it was
-    # checked, the top events - then Results; the observations, the coverage, the data quality, the method, and the
-    # statistics last (A12). TM7: comparison and several runs open the same way, the change across the runs first.
     out += ["[[bottomline]]"]
-    if auto and sweeps:
+    if rid != "compare" and sweeps:
         out += ["## " + W["rpHTuning"]] + sweep_lines(sweeps)
-    if rid == "compare":
-        out += ["## " + W["rpHComparison"], "[[comparison%s]]" % _base_only(base), "## " + W["rpHCompare"], "[[differences%s]]" % base]
-        if n == 2 and choice.get("runs"):              # two runs of one set-up (the page's looksLikeRuns): where they parted
-            out += ["## " + W["rpHParted"], "[[parted | top 10]]"]     # ten rows: the table and its heat map stay a page
-    if rid == "runs" or (auto and n >= 3):
-        out += ["## " + W["rpHCampaign"], "[[campaign]]"]
-    elif auto and n == 2 and not scan.get("tolerances"):   # a model and its test: [[fidelity]] judges the pair
-        out += ["## " + W["rpHComparison"], "[[comparison%s]]" % _base_only(base)]
-    if not auto:                                         # TM7: every declared criterion of every run, worst first
-        out += ["## " + W["rpHResults"], "[[verdicts]]"]
-    if auto:
-        out += ["## " + W["rpHResults"], "[[verdicts]]"] + (["[[requirements | failures, plots]]"] if scan.get("checks") else [])
-        if n == 2 and scan.get("tolerances"):            # TM6: a simulation and a test with declared tolerances
+    results = ["## " + W["rpHResults"], "[[verdicts]]"] if crit else []
+    if crit and scan.get("checks") and rid != "compare":
+        results.append("[[requirements | failures, plots]]")
+    against = ["## " + W["rpHAgainst"], "[[regression %s]]" % choice["against"]] if choice.get("against") and rid != "compare" else []   # TM5
+    quality = ["## " + W["rpHQuality"], "[[quality | quiet]]"]     # only when a recording is in doubt or a verdict was affected
+    if campaign:
+        out += ["## " + W["rpHCampaign"], "[[campaign]]"] + against + results + quality
+        out += ["## " + W["rpHRuns"], "[[runs]]"] + (["## " + W["rpHRunsWhy"], "[[runs why]]"] if n >= 5 else [])
+        out += ["## " + W["rpHObservations"], "[[health | quiet, table]]"]      # one table over the runs, not a block per run
+        if streams:
+            out += ["## " + W["rpHMessages"], "[[messages]]"]
+        if scan["tracks"] > 0:
+            out += ["## " + W["rpHTracksTogether"], "[[trajectory | map]]"]
+        if n >= 2 and not streams:
+            out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
+        if n >= CPK_FROM:                                # C: Cpk only with 30 runs or more - under it, it is not computed
+            out += ["## " + W["rpHCapability"], "[[campaign cpk]]"]
+    else:
+        pair = n == 2
+        if pair and tol and rid == "auto":               # a model and its test: [[fidelity]] judges the pair, on the aligned clock
             out += ["## " + W["rpHFidelity"], "[[fidelity]]"]
-        if choice.get("against"):                        # TM5: what changed against an earlier report's results
-            out += ["## " + W["rpHAgainst"], "[[regression %s]]" % choice["against"]]
-    # spec ★ B (folded, in this order): Results, Coverage, Data quality, Method, the test article and its conditions,
-    # Observations by area, the appendix with the statistics (A12: the means in each state, the moments' list)
-    obs: List[str] = []
-    if auto:
-        obs += ["## " + W["rpHObservations"], "[[health | quiet]]"]
-        if has["streams"]:
+        elif rid == "compare" or (pair and not streams):  # what changed first: a pair is read for it
+            out += ["## " + W["rpHCompare"], "[[differences%s]]" % base, "## " + W["rpHComparison"], "[[comparison%s]]" % _base_only(base)]
+            if pair and choice.get("runs"):               # two runs of one set-up (the page's looksLikeRuns): where they parted
+                out += ["## " + W["rpHParted"], "[[parted | top 10]]"]     # ten rows: the table and its heat map stay a page
+        out += against + results + quality
+    if rid == "auto" and not campaign:
+        obs = ["## " + W["rpHObservations"], "[[health | quiet]]"]
+        if not crit:                                     # no Results table: what a suggested profile's limits saw is said here
+            obs.append("[[verdicts | observations]]")
+        if streams:
             obs += ["## " + W["rpHMessages"], "[[messages]]"]
-        if has["pairs"]:
-            obs += ["## " + W["rpHTracking"], "[[tracking]]"]
-        if has["nav"]:
-            obs += ["## " + W["rpHNav"], "[[navigation%s]]" % ref]
         if scan.get("chain"):
             obs += ["## " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table | recorded]]"]
-    if rid in ("auto", "runs") and n >= 3:
-        obs += ["## " + W["rpHRuns"], "[[runs]]"] + (["## " + W["rpHRunsWhy"], "[[runs why]]"] if n >= 5 else [])
-    # a model and its test are compared by [[fidelity]] on the aligned clock - not again on the recorded times
-    if has["many"] and (rid == "runs" or (auto and not has["streams"] and not (n == 2 and scan.get("tolerances")))):
-        obs += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
-    out += ["## " + W["rpHCoverage"], "[[coverage]]", "## " + W["rpHQuality"], "[[quality]]",
-            "## " + W["rpHMethod"], "[[profile%s]]" % (" " + choice["profile"] if choice.get("profile") else ""), "[[method]]"]
-    if auto and has["tracks"]:
-        out += ["## " + W["rpHScenario"], "[[trajectory]]"]
-    out += obs
-    if n >= 3:                                           # C: Cpk only in the appendix, and only with >= 30 runs
-        out += ["## " + W["rpHCapability"], "[[campaign cpk]]"]
-    if auto:
-        out += ["## " + W["rpHAppendix"]] + (["[[states]]"] if has["states"] else []) + \
-               ["[[overview]]", "### " + W["rpHMoments"], "[[moments | quiet]]"]     # last: a quiet part takes its heading
+        if scan["pairs"]:
+            obs += ["## " + W["rpHTracking"], "[[tracking]]"]
+        if two_in_one(scan) or (ref_chosen and len(scan["objects"]) >= 2):
+            obs += ["## " + W["rpHNav"], "[[navigation%s]]" % ref]
+        if scan["tracks"] > 0 or (scan["states"] and n == 1):   # the track, and the states along it (not in the appendix)
+            obs.append("## " + W["rpHScenario"])
+        if scan["tracks"] > 0:                           # two files: their tracks on one map (the numbers are At a glance's)
+            obs.append("[[trajectory%s]]" % (" | map" if n == 2 else ""))
+        if scan["states"] and n == 1:                    # two files: where their states differ is Differences'
+            obs.append("[[states]]")
+        obs += ["## " + W["rpHMoments"], "[[moments | flags, quiet]]"]
+        out += obs + ["## " + W["rpHAppendix"], "[[overview | table]]"]
     if notes:
         out += ["## " + W["rpHNotes"], "[[notes]]"]
-    if auto and scan.get("checks"):      # TM0: what Verification had - the same verdict again outside the app (CI)
-        out += ["## " + W["rpHReproduce"], W["rpReproduce"], "```\nsignalviewer-cli check " + check_args(scan["files"]) + "\n```"]
     if not for_file:
         out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
+    # the paperwork, last: what was judged, by what, how to make it again, who signs
+    if crit:
+        out += ["## " + W["rpHCoverage"], "[[coverage]]"]
+    if rid != "compare" and scan.get("checks"):   # TM0: what Verification had - the same verdict again outside the app (CI)
+        out += ["## " + W["rpHReproduce"], W["rpReproduce"], "```\nsignalviewer-cli check " + check_args(scan["files"]) + "\n```"]
+    prof = choice.get("profile") or ""
+    out += ["## " + W["rpHMethod"]] + (["[[profile%s]]" % (" " + prof if prof else "")] if prof or scan.get("profile") else []) + ["[[method]]"]
     return "\n\n".join(out) + "\n"
 
 
