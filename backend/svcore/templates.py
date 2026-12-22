@@ -240,11 +240,13 @@ def slot_report(e: dict, runs: List[dict]) -> List[dict]:
 
 # ----------------------------------------------------------------------------- resolve
 def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], chosen: Optional[List[int]] = None,
-            extra_tabs: Optional[List[dict]] = None) -> dict:
+            extra_tabs: Optional[List[dict]] = None, made: Optional[Dict[str, str]] = None) -> dict:
     """A template's tabs with real signal ids for these files: what the UI turns into workspace
     tabs and the batch report draws. Plots with nothing found are dropped (named in `dropped`);
     `missing` lists names no bound file has. A signal colour is None when the template has none
-    (or the name was found in several files): the caller picks one."""
+    (or the name was found in several files): the caller picks one. `made` (US-1): the template's made signals that
+    were made again for these files (recipe name -> signal id) - a plot's `made` lines are drawn for those, each where
+    it stood among the plot's lines; the others are simply not there (the caller says which)."""
     e = expand(t, all_)
     tabs = [x for i, x in enumerate(e["tabs"]) if chosen is None or i in chosen] + list(extra_tabs or [])
     data = data_runs(runs)
@@ -293,6 +295,16 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                                          "tOffset": s.get("tOffset"), "label": s.get("label") if one else None,
                                          **({"limits": s["limits"]} if s.get("limits") else {}),
                                          **({"axis": "right"} if s.get("axis") == "right" else {})})
+            for m in sorted(tp.get("made") or [], key=lambda x: x.get("at") if isinstance(x.get("at"), int) else 1 << 30):
+                sid = (made or {}).get(m.get("name", ""))
+                if not sid:
+                    continue
+                at = m.get("at") if isinstance(m.get("at"), int) else len(p["signals"])
+                p["signals"].insert(min(max(at, 0), len(p["signals"])), {
+                    "sig": sid, "color": m.get("color"), "width": m.get("width", 1.5), "scale": m.get("scale", 1),
+                    "offset": m.get("offset", 0), "state": m.get("state"), "tOffset": m.get("tOffset"), "label": m.get("label"),
+                    **({"limits": m["limits"]} if m.get("limits") else {}),
+                    **({"axis": "right"} if m.get("axis") == "right" else {})})
             for to in tp.get("objects") or []:
                 roles = to.get("roles") or {}
 

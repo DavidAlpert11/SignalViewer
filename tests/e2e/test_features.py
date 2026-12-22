@@ -300,6 +300,12 @@ def template_strip(pg):
         fold.click()
 
 
+def save_as_template(pg):
+    """US-1: *Save as template…* is in File ▾ (its one visible place) - the library opens on a new template."""
+    pg.locator(".file-menu-btn").click()
+    pg.locator(".menu.ctx button[data-cmd='tplSave']").click()
+
+
 def chips(pg, plot=0):
     return pg.locator(".plot").nth(plot).locator(".chip .nm").all_inner_texts()
 

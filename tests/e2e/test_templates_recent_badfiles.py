@@ -8,7 +8,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, template_strip, env, goto_folder, menu_item, open_files, pg, sig, toast_text  # noqa: E402,F401
+from test_features import S, save_as_template, template_strip, env, goto_folder, menu_item, open_files, pg, sig, toast_text  # noqa: E402,F401
 
 
 def test_templates_in_file_panel_for_csv(pg):
@@ -48,7 +48,7 @@ def test_save_template_starts_with_current_tab_then_picks_others(pg):
     pg.click("[aria-label='New tab']")
     sig(pg, "Gear").click()                                       # tab 3: Gear
     pg.locator(".tab").first.click()                              # current tab: the first
-    template_strip(pg); pg.locator(".tpl-strip-save").click()
+    save_as_template(pg)
     pg.wait_for_selector(".tpl-editor")
     names = pg.locator(".tpl-edit-tab input").evaluate_all("els => els.map(e => e.value)")
     assert len(names) == 1 and "Speed" in names[0]               # only the current tab, named by what it shows
@@ -115,7 +115,7 @@ def test_file_slots_follow_the_tabs(pg):
     pg.click("[aria-label='New tab']")
     sig(pg, "Gear", run=0).click()                                # tab 3: run_a again
     pg.locator(".tab").first.click()
-    template_strip(pg); pg.locator(".tpl-strip-save").click()
+    save_as_template(pg)
     pg.wait_for_selector(".tpl-editor")
     assert pg.locator(".tpl-editor", has_text="Add a file slot").count() == 0
     assert files() == ["run_a.csv"]
@@ -136,7 +136,7 @@ def test_template_files_are_found_from_tabs_and_matched_by_name(pg):
     open_files(pg, "run_a.csv", clear=False)
     pg.locator(".run-head", has_text="run_a.csv").first.wait_for()
     pg.locator(".sig", has_text="Speed").nth(1).click()           # Speed of run_a (the second file)
-    template_strip(pg); pg.locator(".tpl-strip-save").click()
+    save_as_template(pg)
     pg.wait_for_selector(".tpl-editor")
     files = pg.locator(".tpl-used-files li").all_inner_texts()
     assert len(files) == 1 and files[0].startswith("run_a.csv")
@@ -165,7 +165,7 @@ def test_template_files_are_found_from_tabs_and_matched_by_name(pg):
 
 
 def _save_tab_as(pg, name):
-    template_strip(pg); pg.locator(".tpl-strip-save").click()
+    save_as_template(pg)
     pg.wait_for_selector(".tpl-editor")
     pg.locator(".tpl-editor input").first.fill(name)
     pg.locator(".tpl-editor .btn.primary").click()
@@ -223,3 +223,55 @@ def test_choose_templates_folder(pg):
     assert os.path.isfile(os.path.join(folder, "Made-there.json"))
     pg.locator(".tpl-foot .btn", has_text="Default folder").click()          # back (other tests use the default)
     pg.wait_for_selector(".tpl-foot code:has-text('.signalviewer')")
+
+
+def test_save_as_template_is_in_the_file_menu_and_made_signals_come_back(pg):
+    """US-1 (a first-time user's review): "save my layout for another file" was looked for in File ▾ - the session
+    is there, the template was folded at the list's foot; and a template applied to the other file dropped the two made
+    signals from their plot without a word. Now: File ▾ ▸ Save as template… (the strip keeps only its chips), the
+    session's message names the next step, a made signal is made again from the other file's signals, and one whose
+    input is not there is named."""
+    d = pg.env["data"]
+    with open(os.path.join(d, "no_rpm.csv"), "w") as f:
+        f.write("time,Speed,Gear\n" + "\n".join(f"{i * 0.1:.1f},{i % 7},{i % 3}" for i in range(200)) + "\n")
+    open_files(pg, "run_a.csv", "run_b.csv", "no_rpm.csv")
+    a, b, c = (S(pg, f"s.runs.find(r => r.name === '{n}').id") for n in ("run_a.csv", "run_b.csv", "no_rpm.csv"))
+    sig(pg, "Speed", 0).click()
+    # a signal made from two of run_a's, on the plot's right axis
+    pg.evaluate(f"""async () => {{ const r = await (await fetch('/api/derived', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{ op: 'sub', sources: ['{a}/Speed', '{a}/RPM'], params: {{}}, name: 'Speed − RPM' }}) }})).json();
+      const s = window.__sv.state(); window.__sv.setState({{ runs: r.runs }});
+      s.commit((ws) => {{ ws.tabs[0].plots[0].signals.push({{ sig: r.id, color: '#aa3377', width: 1.5, scale: 1, offset: 0, axis: 'right' }}); return ws; }}); }}""")
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 2")
+    # the session: saved, and its message says what a session is and offers the template
+    pg.keyboard.press("Control+s"); save_as(pg, "bench.svsession")
+    note = pg.locator(".toast", has_text="Session saved")
+    note.wait_for()
+    assert "these files and this work" in note.inner_text() and note.locator("button", has_text="Save as template").count() == 1
+    # the one visible place: File ▾ (the strip at the list's foot keeps its chips only)
+    template_strip(pg)
+    assert pg.locator(".tpl-strip-save").count() == 0
+    save_as_template(pg)
+    pg.locator(".tpl-editor input").first.fill("Bench view")
+    pg.locator(".tpl-editor .btn.primary").click()
+    pg.wait_for_selector(".tpl-details h3:has-text('Bench view')")
+    tpl = pg.evaluate("fetch('/api/templates').then(r => r.json()).then(r => r.templates.find(t => t.name === 'Bench view'))")
+    assert [m["name"] for m in tpl["made"]] == ["Speed − RPM"] and tpl["tabs"][0]["plots"][0]["made"][0]["axis"] == "right"
+    # on run_b: the made signal is made again from run_b's Speed and RPM and is on the plot, on its right axis
+    pg.locator(".tpl-slot select").first.select_option(b)
+    pg.locator(".tpl-actions .btn.primary").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.length === 2")
+    lines = S(pg, "s.ws.tabs[1].plots[0].signals")
+    assert lines[0]["sig"] == f"{b}/Speed" and lines[1]["sig"].startswith("derived/") and lines[1]["axis"] == "right", lines
+    made = S(pg, f"s.runs.find(r => r.format === 'derived').signals.find(x => x.id === '{lines[1]['sig']}')")
+    assert made["sources"] == [f"{b}/Speed", f"{b}/RPM"] and "run_b" in made["name"]
+    assert "left out" not in " ".join(pg.locator(".toast").all_inner_texts())
+    # on a file without RPM: the plot opens with its own line, and the message names what was left out
+    template_strip(pg); pg.locator(".tpl-strip-head .linkbtn").click()
+    pg.locator(".tpl-item", has_text="Bench view").click()
+    pg.locator(".tpl-slot select").first.select_option(c)
+    pg.locator(".tpl-actions .btn.primary").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.length === 3")
+    assert [x["sig"] for x in S(pg, "s.ws.tabs[2].plots[0].signals")] == [f"{c}/Speed"]
+    pg.locator(".toast", has_text="1 made signal left out").wait_for()
+    assert "Speed − RPM" in pg.locator(".toast", has_text="made signal left out").inner_text()

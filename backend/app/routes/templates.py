@@ -99,12 +99,13 @@ class TplResolve(BaseModel):
     bind: Dict[str, str]
     chosen: Optional[List[int]] = None
     extraTabs: Optional[List[dict]] = None
+    made: Optional[Dict[str, str]] = None      # US-1: the template's made signals, recipe name -> the signal made for these files
 
 
 
 @router.post("/api/templates/resolve")
 def templates_resolve(req: TplResolve):
-    return tplm.resolve(req.template, req.all, req.bind, store.list(), req.chosen, req.extraTabs)
+    return tplm.resolve(req.template, req.all, req.bind, store.list(), req.chosen, req.extraTabs, req.made)
 
 
 

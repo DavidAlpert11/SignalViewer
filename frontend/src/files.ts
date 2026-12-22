@@ -601,7 +601,9 @@ export async function saveSession(): Promise<boolean> {
     const r = await api.saveSession(path, currentState());
     useApp.getState().markSaved();                        // W10: nothing unsaved now
     useApp.setState({ sessionPath: r.path });             // UR6: the top row names the work
-    useApp.getState().toast({ kind: "info", text: translate(L, "savedTo", { path: r.path }) });
+    // US-1: the next step said once it is saved - a session opens THESE files; the same view on others is a template
+    useApp.getState().toast({ kind: "info", text: translate(L, "sessionSaved", { path: r.path }),
+      action: { label: translate(L, "tplMenuSave"), run: () => useApp.setState({ templatesOpen: true, templatesNew: "tab" }) } });
     return true;
   } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
   return false;

@@ -154,3 +154,24 @@ def test_the_any_data_generators_are_first_and_the_ui_judges_their_fit():
     assert T.fit(by["bi-effort"], b, runs) is None and T.fit(by["bi-envelope"], b, runs) is None
     assert T.fit(by["bi-spectrum"], b, runs) == 1.0
     assert T.auto_bind(T.expand(by["bi-envelope"], b), runs) == {"main": T.ALL}
+
+
+def test_a_plots_made_lines_are_drawn_for_the_recipes_made_again():
+    """US-1: a template's made (derived) signals come back when their recipe could be made on the new files - each
+    where it stood among the plot's lines; one that could not is simply not there (the UI names it)."""
+    from svcore import templates as tplm
+    runs = [{"id": "r1", "format": "csv", "signals": [{"name": "Temp"}, {"name": "Pressure"}]}]
+    t = {"id": "t", "name": "T", "slots": [{"id": "main", "name": "File"}], "tabs": [{"name": "A", "rows": 2, "cols": 1, "plots": [
+        {"title": "p1", "signals": [{"name": "Temp"}], "made": [{"name": "diff", "at": 0, "axis": "right", "color": "#123456"},
+                                                              {"name": "gone", "at": 1}]},
+        {"title": "p2", "signals": [], "made": [{"name": "diff"}]},
+        {"title": "p3", "signals": [], "made": [{"name": "gone"}]}]}]}
+    r = tplm.resolve(t, [t], {"main": "r1"}, runs, made={"diff": "derived/diff"})
+    p1, p2 = r["tabs"][0]["plots"]
+    assert [s["sig"] for s in p1["signals"]] == ["derived/diff", "r1/Temp"]
+    assert p1["signals"][0]["axis"] == "right" and p1["signals"][0]["color"] == "#123456"
+    assert [s["sig"] for s in p2["signals"]] == ["derived/diff"]                 # a plot of made lines only is kept
+    assert r["dropped"] == ["A › p3"]
+    # without the map (the command line's batch report, an older caller): as before - the file's own lines
+    r0 = tplm.resolve(t, [t], {"main": "r1"}, runs)
+    assert [[s["sig"] for s in p["signals"]] for p in r0["tabs"][0]["plots"]] == [["r1/Temp"]]

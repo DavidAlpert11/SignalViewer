@@ -3,7 +3,7 @@ again (joined by name) when the template opens on another file."""
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, menu_item, open_files, pg, sig, template_strip  # noqa: E402,F401
+from test_features import S, env, menu_item, open_files, pg, sig, save_as_template, template_strip  # noqa: E402,F401
 
 
 def test_a_template_carries_the_groups_of_signals(pg):
@@ -11,7 +11,7 @@ def test_a_template_carries_the_groups_of_signals(pg):
     sig(pg, "Speed").click()
     pg.evaluate("""() => window.__sv.state().commit(ws => { const r = window.__sv.state().runs[0].id;
         ws.sigGroups = [{ name: 'Drive', sigs: [r + '/Speed', r + '/RPM'] }]; return ws; })""")
-    template_strip(pg); pg.locator(".tpl-strip-save").click()
+    save_as_template(pg)
     pg.wait_for_selector(".tpl-editor")
     pg.locator(".tpl-editor input").first.fill("Grouped layout")
     pg.locator(".tpl-editor .btn.primary").click()
