@@ -99,6 +99,30 @@ def test_a_case_runs_to_its_end_with_its_defaults(pg, case, runs, workers):
     assert "def simulate" in pg.locator(f".sw-case[data-case={case}] .sw-case-src pre").inner_text()
 
 
+def test_a_case_shows_its_own_table_when_another_is_open(pg):
+    """SM-E20: a table of the user's open in Sweeps, then a guided example: round 1's results are the example's own
+    table (shown, with Results) - not the earlier table with the checklist ticked over it."""
+    _to_sweeps(pg)
+    pg.locator(".sw-way[data-start=have] .sw-examples").click()
+    pg.locator(".menu.ctx button", has_text="Try an example").click()
+    pg.wait_for_selector(".sw-steps")
+    pg.wait_for_function("window.__svSweeps.idle()", timeout=30000)
+    assert not pg.evaluate("!!window.__svSweeps.col('Kp')")                   # the user's table: other columns
+    _open_case(pg, "one_at_a_time", again=True)
+    box = pg.locator(".sw-case[data-case=one_at_a_time]")
+    assert box.locator("li.done").count() == 0
+    box.locator(".cs-send").click()
+    pg.wait_for_selector(".sw-case[data-case=one_at_a_time] li[data-step='1'].done", timeout=120000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)
+    pg.wait_for_function("window.__svSweeps.col('Kp') && window.__svSweeps.idle()", timeout=30000)   # the case's table is the shown one
+    pg.locator(".sw-step-btn[data-flow=data]").click()                       # the earlier table chosen again by hand ...
+    pg.locator(".sw-nav-table[data-nav=table]").first.click()
+    pg.wait_for_function("!window.__svSweeps.col('Kp')")
+    box.locator(".cs-results").click()                                       # ... Open Results is still the case's
+    pg.wait_for_selector(".sw-flow[data-flow=results]")
+    pg.wait_for_function("!!window.__svSweeps.col('Kp')")
+
+
 def test_a_case_opens_fresh_each_time(pg):
     _open_case(pg, "one_at_a_time")
     pg.locator(".sw-case[data-case=one_at_a_time] .cs-send").click()
