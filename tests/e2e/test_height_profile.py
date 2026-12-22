@@ -40,6 +40,13 @@ def test_profile_of_the_primary_object(mapped):
     assert int(pg.locator(".hprof").get_attribute("data-points")) > 50
     assert pg.locator(".hprof .hprof-alt").count() == 1 and pg.locator(".hprof .hprof-ground").count() == 1
     assert "km" in pg.locator(".hprof-head").inner_text() or " m" in pg.locator(".hprof-head").inner_text()
+    # LM-1: a strip UNDER the map (the map gives it room), the heights on the vertical side, the distance below
+    strip, canvas = pg.locator(".hprof").bounding_box(), pg.locator(".plot-canvas.geo").bounding_box()
+    assert abs(strip["y"] - (canvas["y"] + canvas["height"])) <= 1.5, (strip, canvas)
+    body = pg.locator(".plot-body:has(.hprof)").bounding_box()
+    assert strip["y"] + strip["height"] <= body["y"] + body["height"] + 1.5, (strip, body)
+    assert pg.locator(".hprof-y span").count() == 2 and all(" m" in x or "km" in x for x in pg.locator(".hprof-y span").all_inner_texts())
+    assert pg.locator(".hprof-axis span").count() == 2                    # 0 and the length - no height range between them
     # a click on the profile moves the cursor to that moment; the mark follows it
     box = pg.locator(".hprof-svg").bounding_box()
     pg.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] / 2)

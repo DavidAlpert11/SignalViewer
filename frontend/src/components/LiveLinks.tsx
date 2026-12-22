@@ -3,6 +3,7 @@ import { api, type LibraryItem, type LinkStatus, type MavStatus } from "../api";
 import { copyText } from "../errorReport";
 import { fmtNum, useT } from "../i18n";
 import { linkListen, linkStop } from "../link";
+import { fmtBytes, linkQuiet, ltr } from "../linkText";
 import { mavlinkConnect, mavlinkDisconnect } from "../mavlink";
 import { getPref, setPref } from "../prefs";
 import { pickPath, useApp } from "../store";
@@ -13,24 +14,13 @@ import type { Structure } from "../store/model";
    a running link shows what arrives, the file it records to (Show in folder / Copy the path) and its Stop. The options
    of following files are folded below. Before: two sections with two Connection boxes under "Live mode settings". */
 
-/** A number with its unit, kept left to right inside a Hebrew line ("19 kB", not "kB 19"). */
-export const ltr = (v: string) => `\u2066${v}\u2069`;
-
 /** A translated line whose `ltr(...)` values are drawn as `<bdi dir="ltr">`. */
-export function Bidi({ text }: { text: string }) {
+function Bidi({ text }: { text: string }) {
   const parts = text.split(/\u2066([^\u2069]*)\u2069/);
   return <>{parts.map((p, i) => (i % 2 ? <bdi key={i} dir="ltr">{p}</bdi> : <Fragment key={i}>{p}</Fragment>))}</>;
 }
 
-export function fmtBytes(n: number, lang: "en" | "he"): string {
-  if (n < 1000) return `${Math.round(n)} B`;
-  if (n < 1e6) return `${fmtNum(n / 1000, lang, 3)} kB`;
-  return `${fmtNum(n / 1e6, lang, 3)} MB`;
-}
-
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
-/** no data yet, or none in the last seconds */
-export const linkQuiet = (s: { sinceData?: number | null }) => s.sinceData == null || s.sinceData > 3;
 
 /** The pills beside Live: one per running link (MAVLink, a byte link) - what arrives now; a click opens the links. */
 export function LinkPills({ onOpen }: { onOpen: () => void }) {
@@ -113,13 +103,13 @@ function ConnectForm({ mavOn, linkOn }: { mavOn: boolean; linkOn: boolean }) {
   const [busy, setBusy] = useState(false);
   const [raw, setRaw] = useState<Ports>({ ports: [], presets: [] });
   const [mavP, setMavP] = useState<Ports>({ ports: [], presets: [] });
-  const [how, setHow] = useState<string>(linkOn ? "mav" : "none");     // none | lib:<key> | mav | file | kept:<i>:<label>
+  const [chosen, setHow] = useState<string>("none");                   // none | lib:<key> | mav | file | kept:<i>:<label>
+  // a kind whose link runs already cannot be started twice: the other kind is the one offered
+  const how = linkOn ? "mav" : mavOn && chosen === "mav" ? "none" : chosen;
   const [file, setFile] = useState<{ path: string; structure: Structure } | null>(null);
   const [lib, setLib] = useState<LibraryItem[]>([]);                    // MSG3: the structure library (NMEA built in among them)
   useEffect(() => { api.linkPorts().then(setRaw).catch(() => {}); api.mavlinkPorts().then(setMavP).catch(() => {}); }, []);
   useEffect(() => { api.messagesLibrary().then((r) => setLib(r.items.filter((i) => !i.error))).catch(() => {}); }, []);
-  // a kind whose link runs already cannot be started twice: the other kind is the one offered
-  useEffect(() => { if (linkOn && how !== "mav") setHow("mav"); else if (mavOn && how === "mav") setHow("none"); }, [linkOn, mavOn, how]);
   const mav = how === "mav";
   const conn = mav ? connMav : connRaw;
   const setConn = mav ? setConnMav : setConnRaw;

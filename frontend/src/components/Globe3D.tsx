@@ -1305,6 +1305,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   const keepOwn = (v: number) => actions.updatePlot(plot.id, { ownTime: v });
 
   const primaryId = pairOf(plot).primary ?? "";
+  // LM-1: Cesium writes its credit link in English ("Data attribution") - in the UI's language, on one line
+  useEffect(() => { const a = creditRef.current?.querySelector(".cesium-credit-expand-link"); if (a && a.textContent !== t("mapCreditLink")) a.textContent = t("mapCreditLink"); });
   // P9: the camera's object - its flight display (a toggle; by default shown while sitting on the object) and the mini-map
   const close = mapCamera(plot) === "object";
   const dispOn = close && (plot.display ?? sitting);
@@ -1367,7 +1369,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
                 </select></label>
             );
           })()}
-          <button className={`g3-toggle${showBox ? " on" : ""}`} aria-pressed={showBox} onClick={() => actions.updatePlot(plot.id, { showReadout: !showBox })}>{t("g3Data")}</button>
+          <button className={`g3-toggle${showBox ? " on" : ""}`} aria-pressed={showBox} title={t("g3DataHint")} onClick={() => actions.updatePlot(plot.id, { showReadout: !showBox })}>{t("g3Data")}</button>
           {/* P9: the flight display of the object the camera is on */}
           {centred && <button className={`g3-toggle g3-display${dispOn ? " on" : ""}`} aria-pressed={dispOn} title={t("g3DisplayHint")}
             onClick={() => actions.updatePlot(plot.id, { display: !dispOn })}>{t("g3Display")}</button>}

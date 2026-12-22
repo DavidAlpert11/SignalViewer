@@ -110,7 +110,10 @@ export default function MapStory({ plot, objects }: { plot: Plot; objects: MapOb
   const m = idx >= 0 ? run.current.list[idx] : null;
   const host = btn.current?.closest(".globe3d, .plot-canvas") as HTMLElement | null;
   return <>
-    <button ref={btn} className={`g3-toggle map-story${playing ? " on" : ""}`} aria-pressed={playing} title={t(playing ? "storyStopHint" : "storyHint")} aria-label={t(playing ? "storyStop" : "storyBtn")} onClick={() => void start()}>{playing ? "■" : "▶"}<span className="story-txt"> {t(playing ? "storyStop" : "storyBtn")}</span></button>
+    <button ref={btn} className={`g3-toggle map-story${playing ? " on" : ""}`} aria-pressed={playing} title={t(playing ? "storyStopHint" : "storyHint")} aria-label={t(playing ? "storyStop" : "storyBtn")} onClick={() => void start()}>{playing ? "■"
+      // LM-1: its own picture - a route with its stops (a bare ▶ read as the timeline's Play)
+      : <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 12.5 6.5 6l3.5 4 3-6.5" strokeDasharray="2 1.6" /><circle cx="3" cy="12.5" r="1.5" fill="currentColor" /><circle cx="13" cy="3.5" r="1.5" fill="currentColor" /><circle cx="6.5" cy="6" r="1" fill="currentColor" /><circle cx="10" cy="10" r="1" fill="currentColor" /></svg>}<span className="story-txt"> {t(playing ? "storyStop" : "storyBtn")}</span></button>
     {m && host && createPortal(
       <div className={`map-story-card ${m.level}`} role="status" aria-live="polite" title={t("storyStay")} onClick={() => end(true)}
         onMouseDown={(e) => e.stopPropagation()} dir={lang === "he" ? "rtl" : "ltr"}>

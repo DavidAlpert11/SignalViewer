@@ -5,7 +5,8 @@ import { fmtNum, useT } from "../i18n";
 import { fmtDistance } from "../mapObjects";
 
 /* F5: the height profile - the chosen object's height and the ground under it along the distance it travelled, for
-   any recording with positions (backend app/heightprofile.py). A strip under the map: the ground filled, the height
+   any recording with positions (backend app/heightprofile.py). A strip under the map (LM-1: the map shrinks to make
+   room - map.css; before it lay over the map's lower half): the ground filled, the height
    a line in the object's colour, the cursor's moment a mark (amber, as every cursor); the pointer reads distance,
    height, ground and the height above it; a click moves the cursor there. Where the ground is coarse or missing it
    says why and what to do. */
@@ -80,13 +81,16 @@ export default function HeightProfile({ obj }: { obj: MapObject }) {
       onDoubleClick={(e) => e.stopPropagation()}>
       <div className="hprof-head">
         <b>{t("hpTitle")}</b><span className="hprof-name" style={{ color: obj.color }}>{obj.name}</span>
-        <span className="num">{fmtDistance(p.length_m, lang)}</span>
+        <bdi dir="ltr" className="num">{fmtDistance(p.length_m, lang)}</bdi>
         {r && <span className="hprof-read num">
           <bdi dir="ltr">{r.d}</bdi> · {t("hpAlt")} <bdi dir="ltr">{r.alt}</bdi> · {t("hpGround")} <bdi dir="ltr">{r.ground}</bdi>
           {p.agl && <> · {t("hpAgl")} <bdi dir="ltr">{r.agl}</bdi></>}</span>}
       </div>
-      {p.why && <div className="hprof-why" role="note">{p.why}</div>}
-      {!p.alt && <div className="hprof-why" role="note">{t("hpNoAlt")}</div>}
+      {p.why && <div className="hprof-why" role="note" title={p.why}>{p.why}</div>}
+      {!p.alt && <div className="hprof-why" role="note" title={t("hpNoAlt")}>{t("hpNoAlt")}</div>}
+      {/* LM-1: the heights on the vertical side (top and bottom of the drawing), the distance along the bottom */}
+      <div className="hprof-plot" dir="ltr">
+      <div className="hprof-y num" aria-hidden="true"><span>{fmtDistance(geo.hi, lang)}</span><span>{fmtDistance(geo.lo, lang)}</span></div>
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="hprof-svg"
         onMouseMove={(e) => setHover(pick(e.clientX))} onMouseLeave={() => setHover(null)}
         onClick={(e) => { const i = pick(e.clientX); if (i !== null) useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, t1: p.t[i], active: 1 } }); }}>
@@ -95,8 +99,9 @@ export default function HeightProfile({ obj }: { obj: MapObject }) {
         {ci !== null && <line className="hprof-cursor" x1={geo.X(p.d[ci])} x2={geo.X(p.d[ci])} y1={0} y2={H} vectorEffect="non-scaling-stroke" />}
         {hi !== null && <line className="hprof-hover" x1={geo.X(p.d[hi])} x2={geo.X(p.d[hi])} y1={0} y2={H} vectorEffect="non-scaling-stroke" />}
       </svg>
-      <div className="hprof-axis num" dir="ltr"><span>{fmtDistance(0, lang)}</span>
-        <span>{fmtNum(geo.lo, lang, 4)} – {fmtNum(geo.hi, lang, 4)} m</span><span>{fmtDistance(p.length_m, lang)}</span></div>
+      <span />
+      <div className="hprof-axis num"><span>{fmtDistance(0, lang)}</span><span>{fmtDistance(p.length_m, lang)}</span></div>
+      </div>
     </div>
   );
 }

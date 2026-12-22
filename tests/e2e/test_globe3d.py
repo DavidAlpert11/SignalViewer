@@ -696,7 +696,7 @@ def test_borders_and_names_on_the_3d_map(g3):
     pg.wait_for_function("window.__svGlobeBorders.names.includes('Egypt')", timeout=60000)
     # the switch (the same one as the flat map's)
     pg.locator(".map-layers-btn").first.click()
-    box = pg.locator(".plot .ml-borders input")
+    box = pg.locator(".map-layers-pop .ml-borders input")
     box.wait_for()
     assert box.is_checked()
     drawn = pg.evaluate("window.__svGlobeBorders.tiles.drawn")
@@ -717,7 +717,7 @@ def test_borders_and_names_on_the_3d_map(g3):
     pg.wait_for_function(f"window.__svGlobeBorders.layer === false && window.__svGlobeBorders.names.length === 0 && {layers} === 2", timeout=30000)
     pg.locator(".map-layers-btn").first.click()
     pg.wait_for_selector(".map-layers-pop")
-    assert pg.locator(".plot .ml-borders").count() == 0
+    assert pg.locator(".map-layers-pop .ml-borders").count() == 0
     pg.keyboard.press("Escape")
     # ... but when it does not answer, the offline map shows under it - with the borders and the names
     down["v"] = True

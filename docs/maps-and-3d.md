@@ -66,7 +66,7 @@ places you look at are still kept in the cache as before. The list lives in `~/.
 
 ## Height profile and arrows along the path (1.27)
 
-**Height profile** (*Profile* under the map bar's ⋯): under the map, the object's height and the ground under it
+**Height profile** (*Profile* under the map bar's *Tools* button): in a strip under the map (the map gives it room), the object's height and the ground under it
 along the distance flown, for any recording with positions (`/api/profile`, the ground from the same heights
 as the 3D terrain). The cursor's moment is marked; a click in the profile moves the cursor. Where the ground
 data is coarse (outside the detailed areas) the profile says so and how to get finer ground: `.hgt` files
@@ -187,7 +187,7 @@ the 3D page's frame for a browser without WebGL is **not done** (the page shows 
 Named points, lines and areas on every Map, and saved camera views. Two lists: **Places of this session**
 (`Workspace.places`, saved with the session and with a template made from it) and **My places** (the user's
 own, in every session - the app keeps them in `~/.signalviewer/places.json`, a file that can be given to a
-colleague). One panel holds them (the Map's ⋯ → *Places…*); the command palette has *Go to a place…* and
+colleague). One panel holds them (the map plot's ⋯ menu → *Places…*); the command palette has *Go to a place…* and
 *Add a place…*.
 
 - **Positions** are read by one parser (`svcore/places.py` `parse_coords`): decimal degrees ("32.687, 35.39")
