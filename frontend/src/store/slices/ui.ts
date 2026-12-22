@@ -1,7 +1,7 @@
 /* Panels, dialogs, menus, toasts, selection, language / theme. UI state, never saved. */
 import type { StoreApi } from "zustand";
 import { AUTO_DEFAULTS, type AutoSettings, type PairMarks } from "../../autoSettings";
-import type { Lang } from "../../i18n";
+import { translate, type Lang } from "../../i18n";
 import { uid, type JournalStep } from "../model";
 import type { CondResult, MenuItem, PanelId, PickerRequest, Toast } from "../types";
 import type { AppState } from "../state";
@@ -289,6 +289,11 @@ export interface UiSlice {
   dismiss: (id: string) => void;
 }
 
+/** A message that offers a next step (its button is not Undo): one at a time. An Undo is never an offer - it stays
+ *  until its time is up, whatever comes after it. */
+export const isOffer = (t: Pick<Toast, "kind" | "action" | "undoesWs">, undoWord: string): boolean =>
+  t.kind === "info" && !!t.action && !t.undoesWs && t.action.label !== undoWord;
+
 export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppState>["getState"]): UiSlice => ({
   theme: window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark",
   lang: (navigator.language || "").startsWith("he") ? "he" : "en",
@@ -449,8 +454,11 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   set: (p) => set(p),
   toast: (t) => {
     const id = uid("m");
-    // the same message again replaces the old one instead of stacking up
-    set({ toasts: [...get().toasts.filter((x) => x.text !== t.text && !(t.key && x.key === t.key)), { ...t, id }] });
+    // the same message again replaces the old one instead of stacking up; LK-1: so does an offer an earlier offer -
+    // two questions at once ("to the right axis?", "join these files?") covered a third of a plot
+    const undo = translate(get().lang, "undo");
+    const offer = isOffer(t, undo);
+    set({ toasts: [...get().toasts.filter((x) => x.text !== t.text && !(t.key && x.key === t.key) && !(offer && isOffer(x, undo))), { ...t, id }] });
     window.setTimeout(() => get().dismiss(id), t.ms ?? (t.kind === "error" ? 9000 : 4000));
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),

@@ -407,7 +407,8 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 /* UAT2: the close button keeps the first line's corner - when the buttons wrap it no longer stands alone below them */
 .toast:not(.older) { position: relative; padding-inline-end: 40px; }
 .toast:not(.older) > .iconbtn:last-child { position: absolute; top: 8px; inset-inline-end: 8px; }
-.toast-text { flex: 1; flex-basis: 15em; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }   /* a line per file */
+/* a line per file; LK-1: its direction is the message's own (an English message in the Hebrew UI is cut at its end) */
+.toast-text { flex: 1; flex-basis: 15em; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start; }
 .toast-more { flex: none; height: 22px; min-width: 26px; padding: 0 6px; border-radius: var(--r-xl); border: 1px solid var(--line-strong);
   background: var(--bg); color: var(--muted); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
 .toast-fold { align-self: flex-start; font-size: var(--fs-s); }
@@ -777,10 +778,14 @@ table.preview th { position: sticky; top: 0; background: var(--panel-2); font-we
 table.preview th.time { color: var(--amber); }
 
 /* no z-index on the dock itself: the start card stays under a dialog (40), the messages above it (60) */
-/* UR8: clear of the bottom plot's time axis and of its value axis (they were covered by a message) */
-.notices { position: absolute; inset-inline-start: 64px; bottom: 100px; width: min(400px, calc(100% - 80px));   /* 64 start + 16 end: inside the stage, never over the Inspector */
-  max-height: calc(100% - 150px); display: flex; flex-direction: column; gap: var(--sp-2); pointer-events: none; }
-.notices > * { pointer-events: auto; }
+/* LK-1: ONE place for the messages - the stage's inline-end corner, just above what closes the stage (the timeline;
+   with no file, the status bar): never over the middle of the plots, their value axis or the welcome's cards, and
+   inside the stage, so never over the Inspector. The dock is a line of no height before the timeline (the stage is a
+   column); what it holds hangs up from it. */
+.notices { position: relative; flex: none; height: 0; pointer-events: none; }
+.notices-in { position: absolute; inset-inline-end: var(--sp-4); bottom: var(--sp-2); width: min(380px, calc(100% - 2 * var(--sp-4)));
+  max-height: min(60vh, 520px); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-2); pointer-events: none; }
+.notices-in > * { pointer-events: auto; }
 /* Q123: when the file on the row was saved; amber (a button) when a newer version is on the disk */
 .run-ftime { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--faint); padding: 0 2px; }
 button.run-ftime.newer { font: inherit; font-size: var(--fs-xs); color: var(--amber); background: var(--amber-soft); border: 1px solid var(--amber);
