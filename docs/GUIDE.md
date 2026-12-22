@@ -21,7 +21,7 @@ compare. Everything runs on your computer; nothing is sent anywhere.
   ![A newer version offered in the notice (Update now, Later, Skip this version) beside Settings ▸ Updates: the version, the kind of installation, the folder, Check now](images/73_updates.png)
 
 - The first screen offers **examples** (a flight log, a pump on a test bench, a model against its flight, a fault to
-  find, a report, a tuning and its working assumptions in Sweeps…); *Help → Examples* has all 18, by area ([the examples](examples/index.md)).
+  find, a report, a tuning and its working assumptions in Sweeps…); *Help → Examples* has every example, by area ([the examples](examples/index.md)).
   One click opens one ready to look at – the quickest way to learn the app.
 - Above them, two cards: **Prepare your recording** (how to name the signals you log so the app finds their pairs,
   objects, modes and navigation errors by itself – [Name your signals](naming.md)) and **What can it do?** – every
@@ -966,7 +966,7 @@ both back. A single table opened with *I have results* is saved as its own `.svs
 
 ## Start from an example
 
-There are 20 examples, each a short finished story that gathers one area's abilities ([the list](examples/index.md)).
+The examples are each a short finished story that gathers one area's abilities ([the list](examples/index.md)).
 The welcome screen shows six as cards with a picture of what each opens - a flight log, a pump on a test bench, a model
 against its flight, *a fault in one of three flights*, a report and its template, and working assumptions in Sweeps;
 **Help → Examples** lists all of them by area - first look; a model against its requirements and its reality; find what

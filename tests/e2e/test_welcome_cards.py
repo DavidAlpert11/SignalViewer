@@ -1,7 +1,7 @@
 """W1 (2026-11-13): the welcome screen's example cards show a picture (per theme, language-neutral), the title
 and line under it; 3 columns on a wide window, 2 at 1280, 1 on a narrow one; a missing picture falls back to the
 icon card; the pictures are files (not inlined), loaded lazily, their place reserved.
-EX (2026-12-09): six cards, one per area of the app; Help -> Examples holds the nineteen examples in six groups; an
+EX (2026-12-09): six cards, one per area of the app; Help -> Examples holds every example in six groups; an
 example of recordings opens on its own layout (tabs, objects, the written report) and its line leads through the
 work in two to four steps, ending in the report.
 SX11 (2026-12-13): examples in front - the three ways into Sweeps and the gallery by area in the main column (six to
