@@ -127,7 +127,6 @@ export const en = {
   tplAdded: "added",
   tplPlotsShort: "{n} plots",
   tplPlotsOne: "1 plot",
-  tplMenu: "Templates",
   tplMenuOpen: "Open a template or collection…",
   tplMenuSave: "Save as template…",
   tplMenuCollection: "New collection…",

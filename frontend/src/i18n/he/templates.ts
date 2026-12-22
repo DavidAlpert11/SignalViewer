@@ -128,7 +128,6 @@ export const he: typeof en = {
   tplAdded: "נוספה",
   tplPlotsShort: "{n} גרפים",
   tplPlotsOne: "גרף אחד",
-  tplMenu: "תבניות",
   tplMenuOpen: "פתיחת תבנית או אוסף…",
   tplMenuSave: "שמירה כתבנית…",
   tplMenuCollection: "אוסף חדש…",

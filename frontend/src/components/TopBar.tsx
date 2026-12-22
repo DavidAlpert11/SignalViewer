@@ -23,7 +23,7 @@ import { insteadItem } from "../instead";
 import { EXAMPLE_LABEL, openExample } from "./Welcome";
 import { EXAMPLE_TASKS } from "../exampleTasks";
 import { startTour } from "./Tour";
-import { openTemplates, templateMenuItems } from "../templateMenu";
+import { openTemplates } from "../templateMenu";
 import { forgetMore, moreUsable, openMoreTabs, tx } from "../templates";
 import { getPref, setPref } from "../prefs";
 // FINB: the updates code is loaded when one of these is used (and after the first render by App), not at start
@@ -189,7 +189,7 @@ export function RecordingsBar() {
 }
 
 /** The Recordings area's tools in the top row (CC1): File ▾ (open, recent, session, export, live links),
- *  Templates ▾, Refresh, Clear ▾ (TB1), Live, undo / redo. Live follows the open files (and MAVLink): it is the Recordings area's, not the app's. */
+ *  Refresh, Clear ▾ (TB1), Live, undo / redo. Live follows the open files (and MAVLink): it is the Recordings area's, not the app's. */
 function RecordingsTools() {
   const t = useT();
   const streaming = useApp((s) => s.streaming);
@@ -234,10 +234,6 @@ function RecordingsTools() {
       <button className="btn file-menu-btn" aria-haspopup="menu" aria-label={t("topFile")} title={t("topFileHint")} onClick={fileMenu}>
         <Icon.Folder /><span className="hide-compact">{t("topFile")}</span> <Icon.Chevron width={12} height={12} />
       </button>
-      {hasRuns && <button className="btn tpl-menu-btn" aria-haspopup="menu" aria-label={t("tplMenu")} title={t("tplMenu")}
-        onClick={(e) => openMenu(at(e), templateMenuItems(t))}>
-        <Icon.Layout /><span className="hide-compact">{t("tplMenu")}</span> <Icon.Chevron width={12} height={12} />
-      </button>}
       {/* TB1 (owner, 2026-12-02: "the useful buttons - clear everything, refresh - in the top bar"): Refresh and Clear ▾
           are buttons of their own here, not an icon in the Files panel's head and a submenu in File ▾ (F5 and Ctrl+K
           stay the second ways in) */}
