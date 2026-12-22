@@ -470,6 +470,7 @@
      },
      "description": "The launcher's command line, an argument list (no shell). Per run (submit_mode run / local pool), A1-A3: {{<column>}} (a run's input value), {{run_index}}, {{param_pairs}} (an argument of its own: name value name value ...), {{param_count}}; built-ins win over a column of the same name"
     },
+    "sources": {"type": "object", "additionalProperties": {"type": "string"}, "description": "SM-E8: column -> the file its value is a field of; {{param_pairs}} sends <file>:<column>. Relative: from the folder the program starts in"},
     "pairs_exclude": {"type": "array", "items": {"type": "string"}, "description": "A3: columns left out of {{param_pairs}} and {{param_count}}; with a monte_carlo block its seed column is left out without being named here"},
     "submit_mode": {
      "enum": [
@@ -530,6 +531,10 @@
         "never"
        ],
        "description": "EV3: empty dir (the files the pattern finds) before a round; absent: never"
+      },
+      "relative": {
+       "type": "boolean",
+       "description": "SM-E9: {{results_dir}} / {{results_file}} in the command relative to the folder the program starts in (this PC); absent: full paths"
       },
       "match_tol": {
        "type": "number",
@@ -607,6 +612,10 @@
       },
       "keep": {
        "type": "boolean"
+      },
+      "folder": {
+       "type": "string",
+       "description": "SM-E9: the program folder - each run on this PC starts there, the program may be named by its file name alone; relative: to the study; not with per_run"
       },
       "in_program": {
        "type": "boolean",

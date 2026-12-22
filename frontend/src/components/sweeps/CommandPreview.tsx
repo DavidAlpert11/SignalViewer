@@ -7,7 +7,9 @@ import { useT, type TKey } from "../../i18n";
 import { copyText } from "../../errorReport";
 import { notify, notifyError } from "../../sweeps/notify";
 import { studyApi } from "../../sweeps/studyApi";
-import { isUnsaved, useStudyPanel } from "../../sweeps/studyStore";
+import { editStudy, isUnsaved, useStudyPanel } from "../../sweeps/studyStore";
+import { setSource } from "../../sweeps/setup";
+import { Field } from "./Field";
 import { saveStudyDialog } from "./StudyPanel";
 import type { CommandPreview as Preview, Study, TryRun } from "../../sweeps/studyTypes";
 
@@ -76,9 +78,40 @@ export function CommandPreview() {
         <span className="card-meta">{t("suPartsTitle")}</span>
         {table(run.parts.filter((x) => x.used))}
         {!!rest.length && <details className="su-parts-more"><summary>{t("suPartsMore")}</summary>{table(rest)}</details>}
+        {p.per_run && <Sources p={p} columns={Object.keys(run.values).filter((c) => !study?.monte_carlo || c !== (study.monte_carlo.column ?? "seed"))} />}
         <p className="card-meta">{t("suCmdStart")}: <code dir="ltr">{run.cwd}</code></p>
       </>}
     </div>
+  );
+}
+
+/** SM-E8 (owner: "a file for each variable"): beside each input, the file it is a field of - sent as `<file>:<name>` -
+ *  and what the app found there. */
+function Sources({ p, columns }: { p: Preview; columns: string[] }) {
+  const t = useT();
+  const src = useStudyPanel((x) => x.study?.launcher?.sources) ?? {};
+  const pairs = p.runs[0]?.parts.some((x) => x.name === "param_pairs" && x.used);
+  const any = Object.keys(src).length > 0;
+  return (
+    <details className="su-sources" open={any || undefined}>
+      <summary title={t("suSourcesTip")}>{t("suSources")}</summary>
+      {any && !pairs && <p className="card-meta sw-error su-sources-nopairs" role="note">{t("suSourcesNoPairs")}</p>}
+      {columns.map((c) => {
+        const f = p.sources.find((x) => x.name === c);
+        const bad = !!f && (!f.exists || f.count === 0);
+        return (
+          <div key={c} className="su-source" data-source={c}>
+            <label className="su-row"><bdi>{c}</bdi>
+              <Field num value={src[c] ?? ""} label={t("suSourceOf", { n: c })} className="su-source-file" ph="cfg/scenario.xml"
+                onDone={(v) => editStudy((x) => setSource(x, c, v))} /></label>
+            {f && <p className={`card-meta su-source-say${bad ? " sw-error" : ""}`} data-ok={bad ? "0" : "1"}>{
+              !f.exists ? t("suSourceNoFile", { p: `\u2068${f.path}\u2069` })
+                : f.count === 0 ? t("suSourceNoField", { n: `\u2068<${c}>\u2069` })
+                  : f.count === null ? t("suSourceThere")
+                    : `${t("suSourceNow", { v: `\u2068${f.value ?? ""}\u2069` })}${f.count > 1 ? ` ${t("suSourceMany", { c: String(f.count) })}` : ""}`}</p>}
+          </div>);
+      })}
+    </details>
   );
 }
 

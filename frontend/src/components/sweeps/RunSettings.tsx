@@ -3,6 +3,7 @@
    of *Send runs* (SetupView, gone: parts 1-2 are the Columns grid, Send round 1 the Next round card's button). Each
    field is the study file's own launcher block, edited through editStudy - one Undo with the tables. */
 import { TryIt } from "./CaseChecklist";
+import { Field } from "./Field";
 import { CommandPreview } from "./CommandPreview";
 import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
@@ -10,12 +11,6 @@ import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
 import { commandText, defaultWorkers, farmKeys, joinCommand, perRound, resultsRead, runWhere, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
-/** A text field written when it is left; it shows the stored value again after an undo (key = the value). */
-export function Field({ value, onDone, label, ph, className, num }: { value: string; onDone: (v: string) => void; label: string; ph?: string; className?: string; num?: boolean }) {
-  return <input key={value} className={`su-in${num ? " num" : ""}${className ? " " + className : ""}`} defaultValue={value} aria-label={label} placeholder={ph}
-    dir={num ? "ltr" : undefined} onBlur={(e) => { if (e.target.value !== value) onDone(e.target.value); }}
-    onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />;
-}
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
 /** EV2: how each run is started on this PC - one at a time or N in parallel (`local_workers`, 1 = one at a time), a
@@ -54,7 +49,10 @@ function RunOptions() {
           onClick={() => editStudy((x) => setRunOptions(x, { then: th }))}>{t(th === "stop" ? "suThenStop" : "suThenGoOn")}</button>)}
       </div>
       <TryIt id="failing" />
-      <label className="su-check" title={t("suInProgramTip")}><input type="checkbox" className="su-in-program" checked={!!wd.in_program && !wd.per_run}
+      <label className="su-row" title={t("suProgramFolderTip")}>{t("suProgramFolder")}
+        <Field num value={wd.per_run ? "" : wd.folder ?? ""} label={t("suProgramFolder")} className="su-program-folder" ph="C:/Tools/bin"
+          onDone={(v) => editStudy((x) => setRunOptions(x, { folder: v }))} /></label>
+      <label className="su-check" title={t("suInProgramTip")}><input type="checkbox" className="su-in-program" checked={!!wd.in_program && !wd.per_run && !wd.folder}
         onChange={(e) => editStudy((x) => setRunOptions(x, { inProgram: e.target.checked }))} /> {t("suInProgram")}</label>
       <label className="su-check" title={t("suWorkdirTip")}><input type="checkbox" className="su-workdir" checked={!!wd.per_run}
         onChange={(e) => editStudy((x) => setRunOptions(x, { perRun: e.target.checked }))} /> {t("suWorkdir")}</label>
@@ -130,6 +128,11 @@ function ResultsWhere() {
               aria-pressed={(r.clean ?? "never") === c} title={t(`suCleanTip_${c}`)} onClick={() => editStudy((x) => setResults(x, { clean: c }))}>{t(`suClean_${c}`)}</button>)}
           </div> <TryIt id="clean_ask" /></div>
       </>}
+      {study && runWhere(study) === "pc" && <div className="su-row" title={t("suSendPathTip")}>{t("suSendPath")}
+        <div className="seg su-send-path" role="group" aria-label={t("suSendPath")}>
+          {([false, true] as const).map((v) => <button key={String(v)} data-path={v ? "relative" : "full"} className={!!r.relative === v ? "on" : ""} aria-pressed={!!r.relative === v}
+            onClick={() => editStudy((x) => setResults(x, { relative: v }))}>{t(v ? "suSendRelative" : "suSendFull")}</button>)}
+        </div></div>}
       <p className="card-meta">{t("suResultsHint")}</p>
       {/* the owner (2026-12-14): "how does the exe know it must write there?" - the app tells it only through these
           placeholders (its command line or its parameters file); nothing names the folder: said, before round 1 */}

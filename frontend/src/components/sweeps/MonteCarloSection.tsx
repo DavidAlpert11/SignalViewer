@@ -14,7 +14,7 @@ import { mcOf, mcWarnings, readSeeds, seedsText, setMonteCarlo } from "../../swe
 import { usePool } from "../../sweeps/pool";
 import { goFlow } from "../../sweeps/goFlow";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { Field } from "./RunSettings";
+import { Field } from "./Field";
 
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : Math.round(+v));
 

@@ -69,6 +69,7 @@ import json
 import multiprocessing
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -171,21 +172,78 @@ def pairs_skipped(s: studies.Study) -> List[str]:
     return pairs_exclude(s) + ([mc.column] if mc is not None and mc.column not in pairs_exclude(s) else [])
 
 
+def sources(s: studies.Study) -> Dict[str, str]:
+    """SM-E8 (owner, 2026-12-22: "distance, or Path_to_file.xml:distance - a file for each variable"): the file a value
+    replaces a field of (`launcher.sources`: column -> path, as the program is to get it)."""
+    v = s.launcher.extra.get("sources")
+    return {str(k): x.strip() for k, x in v.items() if isinstance(x, str) and x.strip()} if isinstance(v, dict) else {}
+
+
 def param_pairs(s: studies.Study, p: studies.Proposal) -> List[str]:
     """A3: `name value name value ...` of the run's input values (the table's own column names) in the study's column
     order - the shared parameters as the study lists them, then the run's other columns (scenarios, options) as stored.
-    Left out: `pairs_skipped` (by the table's own or the common name) and a parameter off its branch (SX3: no value)."""
+    Left out: `pairs_skipped` (by the table's own or the common name) and a parameter off its branch (SX3: no value).
+    One with a file of its own (`sources`) goes as `<file>:<name>`."""
+    src, out = sources(s), []
+    for own, common in pair_columns(s, p):
+        f = src.get(own) or src.get(common)
+        f = ph.render(f, {"study_dir": s.folder}, "raw", "launcher.sources") + ":" if f else ""
+        out += [f + own, ph.arg_text(p.values[own])]
+    return out
+
+
+def pair_columns(s: studies.Study, p: studies.Proposal) -> List[Tuple[str, str]]:
+    """The columns of a run's {{param_pairs}}, in order: (the table's own name, the common name)."""
     t = next((x for x in s.tables if x.id == p.table), None)
     common = dict(t.rename) if t else {}
     own = {c: o for o, c in common.items()}
     skip = set(pairs_skipped(s))
     order = dict.fromkeys([own.get(sh.name, sh.name) for sh in s.shared] + list(p.values))
-    out: List[str] = []
-    for n in order:
-        if n not in p.values or p.values[n] is None or n in skip or common.get(n, n) in skip:
+    return [(n, common.get(n, n)) for n in order
+            if n in p.values and p.values[n] is not None and n not in skip and common.get(n, n) not in skip]
+
+
+SOURCE_MAX = 20_000_000              # a bigger file is not searched for its field (only: it is there)
+
+
+def source_checks(s: studies.Study, start: str) -> List[Dict[str, Any]]:
+    """SM-E8: each file of `sources` as the program would find it from its start folder: is it there, and - an XML -
+    does it have the field (<distance>30</distance>), how many times, and its value now. Read only. Found by text, not
+    by an XML parser: a file that is not strictly well formed is still the program's to read."""
+    out: List[Dict[str, Any]] = []
+    for name, given in sources(s).items():
+        f = ph.render(given, {"study_dir": s.folder}, "raw", "launcher.sources")
+        path = os.path.normpath(os.path.join(start, f))
+        row: Dict[str, Any] = {"name": name, "file": f, "path": path, "exists": os.path.isfile(path), "count": None, "value": None}
+        out.append(row)
+        try:
+            if not row["exists"] or not f.lower().endswith(".xml") or os.path.getsize(path) > SOURCE_MAX:
+                continue
+            with open(path, "rb") as fh:
+                raw = fh.read()
+        except OSError:
+            row["exists"] = False
             continue
-        out += [n, ph.arg_text(p.values[n])]
+        text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", errors="replace")
+        text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+        hits = re.findall(rf"<(?:[\w.\-]+:)?{re.escape(name)}(?:\s[^<>]*)?>([^<]*)<", text)
+        row["count"], row["value"] = len(hits), hits[0].strip()[:80] if hits else None
     return out
+
+
+def _plain_names(s: studies.Study, df: pd.DataFrame) -> pd.DataFrame:
+    """SM-E8: a result column named as it was sent (`cfg/scen.xml:distance`) is the study's `distance`."""
+    src = sources(s)
+
+    def base(f: str) -> str:
+        return re.split(r"[\\/]", f)[-1].lower()
+    cols = [str(c) for c in df.columns]
+    for i, c in enumerate(cols):
+        f, _, name = c.rpartition(":")
+        if f and name in src and name not in cols and base(f) == base(src[name]):
+            cols[i] = name
+    df.columns = pd.Index(cols)
+    return df
 
 
 def run_placeholders(s: studies.Study, r: studies.Round, p: studies.Proposal, rdir: str,
@@ -321,7 +379,40 @@ def run_settings(s: studies.Study) -> Dict[str, Any]:
     return {"timeout": float(t) if isinstance(t, (int, float)) and t > 0 else None,
             "retries": max(0, int(of.get("retries") or 0)), "then": "stop" if of.get("then") == "stop" else "continue",
             "per_run": bool(wd.get("per_run")), "keep": wd.get("keep", True) is not False,
-            "in_program": bool(wd.get("in_program")) and not wd.get("per_run")}
+            "in_program": bool(wd.get("in_program")) and not wd.get("per_run"),
+            "folder": wd["folder"].strip() if isinstance(wd.get("folder"), str) and not wd.get("per_run") else "",
+            "relative": s.launcher.results.extra.get("relative") is True}
+
+
+def run_command(s: studies.Study, vals: Dict[str, Any], lists: Dict[str, List[str]], rdir: str) -> Tuple[List[str], str]:
+    """One run's command on this PC and the folder it starts in: the program folder (SM-E9, `workdir.folder` - the
+    program may then be given by its file name alone), the program's own (`in_program`), else the round's. With
+    `results.relative` the results folder goes to the program relative to that folder (`-o stat/round_1`): the same
+    place, so the results are read as always."""
+    args = ph.render_args(s.launcher.submit, vals, lists)
+    cfg = run_settings(s)
+    start = rdir
+    if cfg["folder"]:
+        start = ph.render(cfg["folder"], {"study_dir": s.folder}, "raw", "workdir.folder")
+        start = os.path.normpath(os.path.join(s.folder, start))
+        if not os.path.isdir(start):
+            raise LauncherError(f"There is no program folder {start}: check it in Run settings > Program folder.")
+    elif cfg["in_program"]:
+        start = program_folder(args)
+    if cfg["relative"]:
+        run_in = os.path.join(rdir, "work", str(vals["run_id"])) if cfg["per_run"] else start
+        try:
+            rel = {k: os.path.relpath(vals[k], run_in) for k in ("results_dir", "results_file") if vals.get(k)}
+        except ValueError:                           # Windows: another drive
+            raise LauncherError(f"The results folder {vals['results_dir']} is on another drive than {run_in}, where the "
+                                "program starts, so it has no relative path: send the full path, or choose a results "
+                                "folder on that drive.") from None
+        args = ph.render_args(s.launcher.submit, {**vals, **rel}, lists)
+    if cfg["folder"] and not os.path.isabs(args[0]):
+        # Windows looks for a program by the app's folder, not by the one the run starts in: its full path
+        there = next((f for f in (os.path.join(start, args[0] + x) for x in ("", ".exe")) if os.path.isfile(f)), None)
+        args[0] = os.path.normpath(there) if there else args[0]
+    return args, start
 
 
 def program_folder(args: Sequence[str]) -> str:
@@ -640,7 +731,6 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
 def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str, Any], stop: threading.Event, start: str) -> int:
     """One run, retried `retries` times when it fails; started in `start` (the round's folder, or the program's own), or
     in its own work folder when asked (deleted after unless kept)."""
-    import shutil
     cwd = os.path.join(rdir, "work", key) if cfg["per_run"] else start
     code = 0
     for attempt in range(cfg["retries"] + 1):
@@ -766,7 +856,6 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     """SM-E4: one run of the study, started now as a round would start it, to see what happens: its exit code, what it
     printed, the files it wrote and the rows read from them. In a folder of its own (TRY_FOLDER, its results folder
     inside), so no round, result or history changes. `s` is a copy. Waits for the run (its time limit, else 120 s)."""
-    import shutil
     L = s.launcher
     if not s.path:
         raise LauncherError("Save the study first: the run needs its folder.")
@@ -792,7 +881,7 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
                         env=_cli_env() if _is_cli(run["command"]) else None, tree=True)
     took = time.time() - t0
     files = _pattern_files(out_dir, pattern)
-    df = read_small_csvs(files) if files else pd.DataFrame()
+    df = _plain_names(s, read_small_csvs(files)) if files else pd.DataFrame()
     t = next(x for x in s.tables if x.id == p.table)
     outputs = [c for c, role in t.roles.items() if role == "output"]
     ours = {"submit.log", ENVELOPE_JSON}
@@ -825,6 +914,7 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
     out: List[Dict[str, Any]] = []
     problems: List[str] = []
     unsent: List[str] = []
+    placed = True                                    # the folder the runs start in is known
     for p in runs if per_run else runs[:1]:
         t = next(x for x in s.tables if x.id == p.table)
         vals, lists = run_placeholders(s, r, p, rdir)
@@ -833,35 +923,42 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
             text, fmt = _template(s, t)
         lf = os.path.join(rdir, f"params_files_{t.id}.txt")
         pf = os.path.join(rdir, ph.render(_params_name(s, fmt), vals, "raw", "params_name")) if text else ""
+        start = rdir
         if per_run:
-            args = ph.render_args(L.submit, {**vals, "params_files": lf, "params_file": pf}, lists)
+            full = {**vals, "params_files": lf, "params_file": pf}
+            try:
+                args, start = run_command(s, full, lists, rdir) if nw else (ph.render_args(L.submit, full, lists), rdir)
+            except LauncherError as e:
+                problems.append(str(e))
+                placed = False
+                args = ph.render_args(L.submit, full, lists)
         else:
             args = ph.render_args(L.submit, {**_base_values(s, rdir, r.round, t.id), "sim_exe": _sim_exe(s, t), "params_files": lf},
                                   {"study_cli": study_cli()})
-        start = rdir
-        if nw and run_settings(s)["in_program"]:
-            try:
-                start = program_folder(args)
-            except LauncherError as e:
-                problems.append(str(e))
-        elif os.path.isabs(args[0]) and not os.path.isfile(args[0]):
+        if not problems and os.path.isabs(args[0]) and not os.path.isfile(args[0]):
             problems.append(f"There is no program {args[0]}: check the path in the command.")
+        elif not problems and nw and run_settings(s)["folder"] and not os.path.isabs(args[0]) and not shutil.which(args[0]):
+            problems.append(f"There is no program {args[0]} in the program folder {start}.")
         carried = set(used) | set(ph.names(text))
         if "param_pairs" in used:
-            carried |= set(param_pairs(s, p)[::2])
+            carried |= {own for own, _c in pair_columns(s, p)}
         if "seed" in used:
             mc = montecarlo.settings(s)
             carried |= {mc.column} if mc is not None else set()
         if per_run and "envelope" not in used:
             unsent += [n for n, v in p.values.items() if v is not None and n not in carried and n not in unsent]
         # what each {{...}} is in this run: those of the command first (in its order), then what else it could use
+        if nw and run_settings(s)["relative"] and start and not problems:      # as the command has it
+            run_in = os.path.join(rdir, "work", p.run_id) if run_settings(s)["per_run"] else start
+            vals = {**vals, **{k: os.path.relpath(vals[k], run_in) for k in ("results_dir", "results_file") if vals.get(k)}}
         known: Dict[str, Any] = {**vals, "params_file": pf, "params_files": lf, **{k: command_text(v) for k, v in lists.items()}}
         order = dict.fromkeys([n for a in L.submit for n in ph.names(a) if n in known]
                               + (list(p.values) + [n for n in PARTS_OFFERED if n in known] if per_run else []))
         parts = [{"name": n, "value": ph.arg_text(known[n]), "used": n in used, "column": n in p.values} for n in order]
         out.append({"run_id": p.run_id, "run_index": vals["run_index"], "command": args, "command_text": command_text(args),
-                    "values": dict(p.values), "cwd": start, "results_dir": vals["results_dir"], "parts": parts})
+                    "values": dict(p.values), "cwd": start, "results_dir": results_dir(s, p.table, r.round), "parts": parts})
     return {"round": r.round, "per_run": per_run, "runs": out, "problems": list(dict.fromkeys(problems)), "unsent": unsent,
+            "sources": source_checks(s, out[0]["cwd"]) if nw and placed else [],
             "warnings": placeholder_clashes(s, list(runs))}
 
 
@@ -895,6 +992,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     nw = workers(s)                                  # A4: a study run per run on this PC gets a pool by default
     mode = "run" if nw else L.submit_mode
     jobs: List[Tuple[List[str], studies.Proposal | None, str]] = []
+    starts: List[str] = []                           # the folder each starts in
     try:
         for t in s.tables:
             if t.id not in files:
@@ -903,10 +1001,14 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
             if mode == "round":
                 base = {**_base_values(s, rdir, r.round, t.id, extra), "sim_exe": _sim_exe(s, t), "params_files": lf}
                 jobs.append((ph.render_args(L.submit, base, {"study_cli": study_cli()}), None, t.id))
+                starts.append(rdir)
             else:
                 for p, path in files[t.id]:
                     vals, lists = run_placeholders(s, r, p, rdir, extra)
-                    jobs.append((ph.render_args(L.submit, {**vals, "params_files": lf, "params_file": path}, lists), p, t.id))
+                    full = {**vals, "params_files": lf, "params_file": path}
+                    args, start = run_command(s, full, lists, rdir) if nw else (ph.render_args(L.submit, full, lists), rdir)
+                    jobs.append((args, p, t.id))
+                    starts.append(start)
     except ph.PlaceholderError as e:
         per_run = {c for p in r.proposals for c in p.values} | {"run_id", "run_index", "params_file", "param_pairs", "param_count"}
         mcs = montecarlo.settings(s)
@@ -918,11 +1020,9 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         raise LauncherError(f"{e}{hint}") from None
     log = os.path.join(rdir, "submit.log")
     shown = jobs[0][0] if jobs else []
-    in_program = bool(nw) and run_settings(s)["in_program"]
-    starts = [program_folder(a) if in_program else rdir for a, _p, _t in jobs]
     warnings = placeholder_clashes(s, [p for v in files.values() for p, _ in v])
     out = {"study": s.name, "round": r.round, "mode": mode, "command": shown, "command_text": command_text(shown),
-           "cwd": (starts[0] if in_program and starts else os.path.relpath(rdir, s.folder)).replace(os.sep, "/"),
+           "cwd": (starts[0] if starts and starts[0] != rdir else os.path.relpath(rdir, s.folder)).replace(os.sep, "/"),
            "results_dir": results_dir(s, jobs[0][2], r.round).replace(os.sep, "/") if jobs else "",
            "params_files": [os.path.relpath(pth, rdir).replace(os.sep, "/") for v in files.values() for _, pth in v if pth],
            "submitted": sum(len(v) for v in files.values()), "log": os.path.relpath(log, s.folder).replace(os.sep, "/"),
@@ -1344,7 +1444,7 @@ def _rows_of(s: studies.Study, rdir: str, files: Sequence[str]) -> pd.DataFrame:
     if not files:
         return pd.DataFrame()
     if s.launcher.results.format == "csv_row" and not s.launcher.results.converter:
-        return read_small_csvs(files, source=True)
+        return _plain_names(s, read_small_csvs(files, source=True))
     recs = []
     for f in files:
         try:
@@ -1353,7 +1453,7 @@ def _rows_of(s: studies.Study, rdir: str, files: Sequence[str]) -> pd.DataFrame:
             raise
         except (OSError, ValueError, KeyError, IndexError):     # half written, or not this format: no row (yet)
             continue
-    return pd.DataFrame.from_records(recs) if recs else pd.DataFrame()
+    return _plain_names(s, pd.DataFrame.from_records(recs)) if recs else pd.DataFrame()
 
 
 def match_rows(df: pd.DataFrame, props: List[studies.Proposal], owner: Dict[str, str], tol: float) -> pd.Series:
@@ -1893,7 +1993,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         for tid in {p.table for p in pending_by_values}:
             want = [q for q in pending_by_values if q.table == tid]
             files = [f for f in glob.glob(_result_glob(s, tid, "*")) if not f.endswith(".tmp") and ready(f, None)]
-            df = read_small_csvs(files, source=True) if files else pd.DataFrame()
+            df = _plain_names(s, read_small_csvs(files, source=True)) if files else pd.DataFrame()
             if df.empty:
                 continue
             df["__run"] = match_rows(df, want, {}, 1e-9)
@@ -2136,7 +2236,6 @@ def whole_table(s: studies.Study, tid: str) -> str:
             return out
         new = [_round_part(read_any(f), k) for f, k in zip(files[n:], rounds[n:])]
         if all(set(map(str, d.columns)) <= set(held["columns"]) for d in new):
-            import shutil
             with atomic_path(out) as tmp:
                 shutil.copyfile(out, tmp)
                 with open(tmp, "a", encoding="utf-8", newline="") as fh:

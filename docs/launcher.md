@@ -64,6 +64,13 @@ run (`submit_mode: "run"`, or on this PC), the command may use:
 "pairs_exclude": ["seed"]
 ```
 
+**A file for each variable.** A program that takes `cfg/scen.xml:distance 30` instead of `distance 30`: in *Run settings ▸
+A file for each variable*, give the file beside each input (`"sources": {"distance": "cfg/scen.xml"}` in the `launcher`
+block). `{{param_pairs}}` sends the file before the name; the variable stays `distance` in the tables and charts, also when
+a results file calls it `cfg/scen.xml:distance`. The path is sent as typed and looked for from the folder the program
+starts in. The app says whether the file is there and, for an XML, whether it has the field and its value now; it never
+changes the file.
+
 `pairs_exclude` (in the `launcher` block) leaves columns out of `{{param_pairs}}` and `{{param_count}}` - e.g. a seed
 passed by `-seed` of its own. A parameter outside its design-choice branch has no value and is left out too.
 
@@ -172,6 +179,8 @@ In *Next runs ▸ Run settings* (this PC), each a key of the study file:
 | *Time limit per run* - a run still going is stopped, counted as failed, and the log says so | `status.run_timeout_s` |
 | *If a run fails: try again N times, then go on / stop the round* | `on_fail: {"retries": 2, "then": "stop"}` |
 | *A work folder per run* (for programs that write beside themselves), kept or deleted after | `workdir: {"per_run": true, "keep": false}` |
+| *Program folder* (e.g. the `bin` folder) - each run starts there, the command may give the program by its file name alone, and relative paths count from there | `workdir: {"folder": "C:/Tools/bin"}` |
+| *Results folder in the command*: full path / relative - how `{{results_dir}}` is written, from the folder the program starts in; the results are in the same place either way (`C:/Tools/bin/stat` as the results folder gives `-o stat/round_1`) | `results.relative: true` |
 | *Start in the program's own folder* (a program in a `bin` folder that reads files beside itself) - the command gives its full path; off: the round's folder | `workdir: {"in_program": true}` |
 
 Under the command, *What is really sent* shows the **full command of a real run**, before anything is sent, with a table of

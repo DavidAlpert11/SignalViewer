@@ -14,7 +14,8 @@ import { mcSamples, pickOf, planColumns, readiness, round1Parts, setPick, type M
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { RoundPick } from "../../sweeps/studyTypes";
 import { demoAction, editStudy, isUnsaved, launcherCommand, loopAction, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
-import { Field, RunHow } from "./RunSettings";
+import { Field } from "./Field";
+import { RunHow } from "./RunSettings";
 import { askClean } from "../../sweeps/askClean";
 import { goFlow } from "../../sweeps/goFlow";
 import { confirmAsk } from "../Overlays";

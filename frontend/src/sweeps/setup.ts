@@ -313,7 +313,7 @@ export function setRun(s: Study, p: { where?: RunWhere; command?: string; worker
 
 /** EV2: how each run is started on this PC - a time limit, what happens when one fails, a work folder per run. A
  *  value left out is not changed; null (or 0 retries, no work folder) takes the key away (the study as before). */
-export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: number; then?: "continue" | "stop"; perRun?: boolean; keep?: boolean; inProgram?: boolean }): Study {
+export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: number; then?: "continue" | "stop"; perRun?: boolean; keep?: boolean; inProgram?: boolean; folder?: string }): Study {
   const l = { ...(s.launcher ?? {}) };
   if (o.timeout !== undefined) {
     const st = { ...(l.status ?? {}) };
@@ -325,11 +325,21 @@ export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: 
     if (!f.retries && f.then !== "stop") delete l.on_fail; else l.on_fail = f;
   }
   if (o.inProgram !== undefined) { if (o.inProgram) l.workdir = { in_program: true }; else delete l.workdir; }   // one start folder: not with per_run
+  if (o.folder !== undefined) { if (o.folder.trim()) l.workdir = { folder: o.folder.trim() }; else delete l.workdir; }   // SM-E9: one start folder too
   if (o.perRun !== undefined || o.keep !== undefined) {
     const w = { ...(l.workdir ?? {}), ...(o.perRun !== undefined ? { per_run: o.perRun } : {}), ...(o.keep !== undefined ? { keep: o.keep } : {}) };
-    delete w.in_program;
+    delete w.in_program; delete w.folder;
     if (!w.per_run) delete l.workdir; else l.workdir = w;
   }
+  return { ...s, launcher: l };
+}
+
+/** SM-E8: the file a column's value replaces a field of (`launcher.sources`); empty takes it away. */
+export function setSource(s: Study, column: string, file: string): Study {
+  const src = { ...(s.launcher?.sources ?? {}) };
+  if (file.trim()) src[column] = file.trim(); else delete src[column];
+  const l = { ...(s.launcher ?? {}), sources: src };
+  if (!Object.keys(src).length) delete (l as { sources?: unknown }).sources;
   return { ...s, launcher: l };
 }
 
@@ -372,7 +382,7 @@ export const perRound = (dir: string): string => {
   return !d || d.includes("{{") ? dir.trim() : `${d}/round_{{round}}`;
 };
 
-export function setResults(s: Study, o: { dir?: string; pattern?: string; clean?: CleanWhen }): Study {
+export function setResults(s: Study, o: { dir?: string; pattern?: string; clean?: CleanWhen; relative?: boolean }): Study {
   const r = { ...(s.launcher?.results ?? {}) };
   if (o.dir !== undefined) {
     if (o.dir.trim()) { r.dir = o.dir.trim(); r.pattern ??= "*.csv"; r.clean ??= "ask"; }
@@ -380,6 +390,7 @@ export function setResults(s: Study, o: { dir?: string; pattern?: string; clean?
   }
   if (o.pattern !== undefined) r.pattern = o.pattern.trim() || "*.csv";
   if (o.clean) r.clean = o.clean;
+  if (o.relative !== undefined) { if (o.relative) r.relative = true; else delete r.relative; }   // SM-E9
   return { ...s, launcher: { ...(s.launcher ?? {}), results: r } };
 }
 

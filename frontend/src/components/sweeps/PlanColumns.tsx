@@ -19,7 +19,7 @@ import MonteCarloSection from "./MonteCarloSection";
 import { baseOf, roleList, thClass } from "../../sweeps/columnRoles";
 import { chooseMany, prompt } from "../Overlays";
 import { Stat } from "./Shape";
-import { Field } from "./RunSettings";
+import { Field } from "./Field";
 import { TreeEditor } from "./OptionsEditor";
 
 /** The opened table's roles (sweeps/columnRoles.ts), identifiers left out: the app makes the run ids. */

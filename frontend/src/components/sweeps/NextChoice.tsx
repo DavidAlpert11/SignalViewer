@@ -12,7 +12,7 @@ import { beyondSpace, handStudy, joinCommand, paramNames, setEnvelope, setNext, 
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { GeneticSettings, RoundPick, StopRules, Strategy } from "../../sweeps/studyTypes";
 import { confirmAsk } from "../Overlays";
-import { Field } from "./RunSettings";
+import { Field } from "./Field";
 
 const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);

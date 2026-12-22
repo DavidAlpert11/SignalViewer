@@ -29,14 +29,18 @@ export interface LauncherBlock extends Extra {
   submit?: string[]; submit_mode?: "round" | "run"; sim_exe?: string;
   results?: { glob?: string; format?: "csv_row" | "csv_series" | "json" | "loader"; reduce?: Record<string, string>; json_keys?: Record<string, string>; converter?: string[];
     /** EV3: the folder the runs write to and its files (set: replaces glob); emptied before a round; how close a row's inputs must be */
-    dir?: string; pattern?: string; clean?: CleanWhen; match_tol?: number };
+    dir?: string; pattern?: string; clean?: CleanWhen; match_tol?: number;
+    /** SM-E9: {{results_dir}} goes to the program relative to the folder it starts in */
+    relative?: boolean };
   /** EV2: run_timeout_s - a run stopped after that long (failed, the log says so) */
   status?: { failed_glob?: string; timeout_s?: number | null; run_timeout_s?: number | null };
   local_workers?: number | null;
   /** EV2: retry a failed run N times, then go on or stop the round */
   on_fail?: { retries?: number; then?: "continue" | "stop" };
   /** EV2: each run in its own folder (round_k/work/<run_id>), kept or deleted after */
-  workdir?: { per_run?: boolean; keep?: boolean; in_program?: boolean };
+  workdir?: { per_run?: boolean; keep?: boolean; in_program?: boolean; folder?: string };
+  /** SM-E8: column -> the file its value is a field of: {{param_pairs}} sends `<file>:<column>` */
+  sources?: Record<string, string>;
   /** EV4: who makes the round's table - the app, the wrapper's file, or my program ({{results_dir}} {{out}} {{round_dir}}) */
   merge?: { by?: MergeBy; file?: string; command?: string[] };
   /** the command each way to run had last (this PC, the wrapper, a farm): switching back restores it */
@@ -253,6 +257,8 @@ export interface DemoProgress extends LoopProgress {
 /** SM-E3: the whole command of a few real runs (launcher.commands_of) */
 export interface CommandPreview {
   round: number; per_run: boolean; problems: string[]; unsent: string[]; warnings: string[];
+  /** SM-E8: each file of launcher.sources as the program finds it; count: how many such fields an XML has (null: not looked) */
+  sources: { name: string; file: string; path: string; exists: boolean; count: number | null; value: string | null }[];
   runs: { run_id: string; run_index: number | null; command: string[]; command_text: string; values: Record<string, number | string | boolean | null>; cwd: string; results_dir: string;
     /** what each {{...}} is in this run: used in the command, or offered; column: an input column of the study */
     parts: { name: string; value: string; used: boolean; column: boolean }[] }[];

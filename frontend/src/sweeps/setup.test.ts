@@ -3,7 +3,7 @@ import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
 import { mcQuestion, mcSamples, mcWarnings, mcWriteBack, round1Parts } from "./setup";
 import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
-import { perRound, atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
+import { perRound, atEdge, setSource, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
@@ -555,4 +555,17 @@ it("SM-E5: a plain results folder gets a sub-folder per round; one with a placeh
   expect(perRound("{{study_dir}}/stat")).toBe("{{study_dir}}/stat");
   expect(perRound("results/{{table}}")).toBe("results/{{table}}");
   expect(perRound(" ")).toBe("");
+});
+
+it("SM-E8 / E9: a file per variable, the program folder, a relative results folder", () => {
+  const s = newSetupStudy("x");
+  const a = setSource(setSource(s, "distance", " cfg/a.xml "), "wind", "b.xml");
+  expect(a.launcher?.sources).toEqual({ distance: "cfg/a.xml", wind: "b.xml" });
+  expect(setSource(setSource(a, "distance", ""), "wind", "").launcher?.sources).toBeUndefined();
+  const f = setRunOptions(s, { folder: "C:/Tools/bin" });
+  expect(f.launcher?.workdir).toEqual({ folder: "C:/Tools/bin" });
+  expect(setRunOptions(f, { perRun: true }).launcher?.workdir).toEqual({ per_run: true });
+  expect(setRunOptions(f, { folder: "" }).launcher?.workdir).toBeUndefined();
+  expect(setResults(s, { relative: true }).launcher?.results?.relative).toBe(true);
+  expect(setResults(setResults(s, { relative: true }), { relative: false }).launcher?.results?.relative).toBeUndefined();
 });

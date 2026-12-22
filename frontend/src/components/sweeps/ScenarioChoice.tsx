@@ -12,7 +12,7 @@ import { pickOf, readiness } from "../../sweeps/setup";
 import { usePool } from "../../sweeps/pool";
 import { isChosen, nextPoints, pointsFor, scenarioSettings, setScenarios, toggleChosen, SCENARIO_MODES } from "../../sweeps/scenarioChoice";
 import { onPlaceRequest, takePlace } from "../../sweeps/studyOpen";
-import { Field } from "./RunSettings";
+import { Field } from "./Field";
 
 const MODE_KEY = { all: "scAll", sample: "scSample", chosen: "scChosen" } as const;
 const HINT_KEY = { all: "scHint_all", sample: "scHint_sample", chosen: "scHint_chosen" } as const;

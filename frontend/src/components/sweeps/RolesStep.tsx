@@ -25,7 +25,7 @@ import { notify, notifyError } from "../../sweeps/notify";
 import type { Derived } from "../../sweeps/model";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { planColumns, planRole, setEnvelope, setPlanRole } from "../../sweeps/setup";
-import { Field } from "./RunSettings";
+import { Field } from "./Field";
 
 /** one value in every run, or empty */
 const tellsNothing = (c: { constant: boolean; empty: boolean }) => c.constant || c.empty;
