@@ -1350,7 +1350,7 @@ def test_compare_same_segment_across_runs(pg):
     file, compared from each one's own start; clicking a signal shows them aligned in a new tab."""
     open_files(pg, "run_a.csv", "run_b.csv", "run_c.csv")
     pg.click("[aria-label='Compare runs']")
-    pg.locator(".cmp-panel .seg.wide button", has_text="A segment").click()
+    pg.locator(".cmp-panel .seg.wide button", has_text="Segment").click()
     pg.locator(".seg-pick label:has-text('State signal') select").select_option("Gear")
     pg.locator(".seg-pick label:has-text('Value') select").select_option("2")
     pg.wait_for_function("document.querySelectorAll('.seg-wins li').length === 3")

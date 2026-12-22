@@ -32,9 +32,11 @@ def test_top_bar_templates_menu(pg):
     pg.click(".stage-bar .more-tabs")                                     # U9: in the views menu ("+ ▾")
     menu_item(pg, "Open a template or collection")
     pg.wait_for_selector(".tpl-lib")
-    pg.keyboard.press("Escape")
-    pg.click(".area-tools [aria-label='Templates']")
-    menu_item(pg, "New collection")
+    # RW-1.2: no Templates ▾ in the top bar (it only saved; a user looked there to open) - a new collection is the
+    # library's New ▾, saving a tab its right-click, and Ctrl+K has both
+    assert pg.locator(".area-tools [aria-label='Templates']").count() == 0
+    pg.locator(".tpl-lib .btn.primary", has_text="New").click()
+    menu_item(pg, "A collection of templates")
     pg.wait_for_selector(".tpl-editor select[aria-label='Include a template']")
 
 
