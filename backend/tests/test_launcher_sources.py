@@ -99,3 +99,18 @@ def test_a_work_folder_per_run_has_its_own_relative_path(tmp_path):
     loop.start_round(s)
     L.submit(s, wait=True)
     assert L.status(s)["counts"]["done"] == 4
+
+
+def test_a_file_beside_the_program_folder_is_sent_as_typed_and_found_from_it(tmp_path):
+    """The owner (2026-12-22): "relative to the bin folder - often ../model/config.xml"."""
+    s = _study(tmp_path, sources={"distance": "../model/config.xml", "azimuth": "../model/config.xml"})
+    (tmp_path / "Tools" / "model").mkdir()
+    (tmp_path / "Tools" / "model" / "config.xml").write_text(XML)
+    pv = loop.command_preview(s)
+    assert {"../model/config.xml:distance", "../model/config.xml:azimuth"} <= set(pv["runs"][0]["command"])
+    assert [(x["exists"], x["path"]) for x in pv["sources"]] == [(True, str(tmp_path / "Tools" / "model" / "config.xml"))] * 2
+    loop.start_round(s)
+    L.submit(s, wait=True)                             # the program opens the file by that path, from its folder
+    assert L.status(s)["counts"]["done"] == 4
+    df = pd.read_csv(L.whole_table(s, "T1"))
+    assert not [c for c in df.columns if ":" in c] and (df.azimuth + df.distance + df.wind).tolist() == pytest.approx(df.miss_m.tolist())
