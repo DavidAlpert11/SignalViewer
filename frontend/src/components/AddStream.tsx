@@ -4,13 +4,12 @@
    while the panel lists no stream. The signal's right-click (Decode as messages…) stays as the shortcut. */
 import { useMemo, useState } from "react";
 import type { RunInfo } from "../api";
-import { BYTE_COL } from "../messages";
+import { BYTE_COL, streamCandidates } from "../messages";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import MultiSignalPicker from "./MultiSignalPicker";
 
 type Kind = "one" | "pair" | "columns";
-const BYTEISH = /(^|[._ ])(byte|bytes|raw|rx|tx|data|uart|serial|b)([._ \d[\]]|$)/i;
 const RX = /(^|[^a-z])rx|recv|receive|down/i;
 const bare = (id: string) => id.slice(id.indexOf("/") + 1);
 
@@ -22,8 +21,7 @@ export default function AddStream({ files, listed, open, onOpen, onAdd }: {
   const t = useT();
   const [kind, setKind] = useState<Kind>("one");
   // every signal that can carry bytes (not a state with labels), byte-like names first
-  const opts = useMemo(() => files.flatMap((r) => r.signals.filter((x) => !x.labels && !x.discrete).map((x) => ({ id: x.id, label: x.name, group: r.name, byte: BYTEISH.test(x.name) })))
-    .sort((a, b) => Number(b.byte) - Number(a.byte)), [files]);
+  const opts = useMemo(() => streamCandidates(files), [files]);
   const free = opts.filter((o) => !listed.has(o.id));
   // the first guess: a byte-like signal not listed yet; else a listed one (two streams found one by one may well be one
   // link's TX and RX). UR10: never any signal at all - ATT.DesRoll offered as "the signal that carries the bytes" was

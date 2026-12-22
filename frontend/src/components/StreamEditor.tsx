@@ -343,6 +343,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
                     .filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => {
                       const skipped = !!def.skip?.[cur]?.includes(x.name);
                       const pc = (100 * x.n) / Math.max(1, cnt.good);
+                      const timing = x.known ? [timingWords(sum.timing?.[x.name], tw), roleWords(sum.counters?.[x.name], sum.clocks?.[x.name], tw)].filter(Boolean).join(" · ") : "";
                       return (
                         <tr key={x.name} className={`msg-list-row${x.known ? "" : " unknown"}${skipped ? " off" : ""}`}>
                           <td>{x.known
@@ -353,12 +354,12 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
                                   return { ...d, skip: { ...(d.skip ?? {}), [cur]: [...cur0] } };
                                 })} />
                             : null}</td>
-                          <th scope="row" dir="ltr">{x.known ? x.name : t("msgListUnknown", { id: x.name })}</th>
+                          {/* MS-T: the time between its messages in words - one rate, two, bursts; the messages lost. MSG-1: on
+                              a line of its own under the name - beside the plots it pushed Plot out of the panel */}
+                          <th scope="row"><bdi dir="ltr">{x.known ? x.name : t("msgListUnknown", { id: x.name })}</bdi>
+                            {x.known && timing && <div className="hint msg-list-timing" title={t("msgShapeHint")}>{timing}</div>}</th>
                           <td className="msg-list-bar"><span style={{ width: `${Math.max(1, pc)}%` }} /></td>
                           <td className="msg-list-n">{fmtNum(x.n, lang, 6)} · {pc < 1 ? pc.toFixed(1) : Math.round(pc)}%</td>
-                          {/* MS-T: the time between its messages in words - one rate, two, bursts; the messages lost */}
-                          <td className="hint msg-list-timing" title={t("msgShapeHint")}>{x.known ? [timingWords(sum.timing?.[x.name], (k, v) => t(k as never, v)),
-                            roleWords(sum.counters?.[x.name], sum.clocks?.[x.name], (k, v) => t(k as never, v))].filter(Boolean).join(" · ") : ""}</td>
                           <td>{x.known
                             ? <button className="btn outline sm msg-list-plot" disabled={busy || skipped || !can}
                                 title={skipped ? t("msgListPlotOff") : t("msgListPlotHint", { msg: x.name })}

@@ -39,3 +39,17 @@ describe("applyRole", () => {
     expect(r2.messages).toEqual([{ id: "GPXYZ", name: "GPXYZ", fields: [{ name: "f1", index: 1, type: "number" }] }]);
   });
 });
+
+describe("Add a stream: the signals offered (MSG-1)", () => {
+  it("never offers a field of a recording made from messages, or of a decoded log", async () => {
+    const { streamCandidates } = await import("./messages");
+    const sig = (rid: string, name: string) => ({ id: `${rid}/${name}`, name });
+    const got = streamCandidates([
+      { name: "byte TX - messages", path: "python:messages/byte TX - messages", signals: [sig("r2", "MSG_01.b4"), sig("r2", "MSG_01.value_5")] },
+      { name: "flight.bin", format: "bin", signals: [sig("r3", "RAW.data")] },
+      { name: "link.csv", format: "csv", signals: [sig("r1", "alt"), sig("r1", "tx_byte")] },
+      { name: "uart.svraw", format: "csv", importSettings: { format: "svraw" }, signals: [sig("r4", "bytes")] },
+    ]);
+    expect(got.map((o) => o.id)).toEqual(["r1/tx_byte", "r4/bytes", "r1/alt"]);        // byte-like names first
+  });
+});

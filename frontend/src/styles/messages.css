@@ -156,8 +156,11 @@
 .msg-list { margin: 4px 0 8px; }
 .msg-list-t { width: 100%; border-collapse: collapse; font-size: var(--fs-m); }
 .msg-list-t td, .msg-list-t th { padding: 2px 4px; white-space: nowrap; }
-.msg-list-t th { text-align: start; font-weight: 600; color: var(--ink-strong); }
-.msg-list-bar { width: 40%; }
+.msg-list-t th { text-align: start; font-weight: 600; color: var(--ink-strong); white-space: normal; }
+.msg-list-t td { vertical-align: top; }
+.msg-list-timing { font-weight: 400; overflow-wrap: anywhere; }
+.msg-list-bar { width: 30%; min-width: 24px; }
+.msg-list-t td.msg-list-bar { padding-top: 7px; }
 .msg-list-bar span { display: block; height: 8px; border-radius: var(--r-xs); background: var(--msg-header); }
 .msg-list-n { text-align: end; font-variant-numeric: tabular-nums; color: var(--muted); }
 .msg-list-row.off th, .msg-list-row.off .msg-list-bar span { opacity: .45; }

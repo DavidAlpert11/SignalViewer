@@ -394,6 +394,17 @@ const LOG_FORMATS = new Set(["tlog", "bin", "ulg", "mcap"]);
 export function isMessageLog(r: { format?: string; path?: string; importSettings?: Record<string, unknown> }) {
   return LOG_FORMATS.has(r.format ?? "") || r.importSettings?.format === "svraw" || (r.path ?? "").startsWith("python:messages/");
 }
+
+const BYTEISH = /(^|[._ ])(byte|bytes|raw|rx|tx|data|uart|serial|b)([._ \d[\]]|$)/i;
+/** *Add a stream*: every signal that can carry bytes (not a state with labels), byte-like names first. MSG-1: never a
+ *  field of a recording made from messages or of a decoded log - "MSG_01.b4" of "byte TX - messages" was offered as
+ *  the signal that carries the bytes (a link's raw recording, .svraw, does carry them). */
+export function streamCandidates(files: { name: string; format?: string; path?: string; importSettings?: Record<string, unknown>; signals: SignalInfo[] }[]) {
+  return files.filter((r) => !isMessageLog(r) || r.importSettings?.format === "svraw")
+    .flatMap((r) => r.signals.filter((x) => !x.labels && !x.discrete).map((x) => ({ id: x.id, label: x.name, group: r.name, byte: BYTEISH.test(x.name) })))
+    .sort((a, b) => Number(b.byte) - Number(a.byte));
+}
+
 export function messageTypes(signals: SignalInfo[]): { type: string; ids: string[]; count: number; rate: number | null }[] {
   const by = new Map<string, { type: string; ids: string[]; count: number; rate: number | null }>();
   for (const s of signals) {
