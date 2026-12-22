@@ -200,6 +200,14 @@ function byName(name: string): number | null {
   return i < 0 ? null : study ? i - 1 : i;
 }
 
+/** SM-E18: a study file with its table open - the table's own part too (its verdict, margins, figures and journal),
+ *  so the study's report is not thinner than a table's. */
+function ofStudy(lang: Lang): { table?: Record<string, unknown> } {
+  const s = active();
+  const part = s?.studyTable && s.answer ? tablePart(s, lang) : null;
+  return part ? { table: part } : {};
+}
+
 registerSweepSource({
   name: partName,
   data: (lang, name) => {
@@ -207,11 +215,11 @@ registerSweepSource({
       const i = byName(name);
       if (i === null) return null;
       const part = i < 0 ? studyPart(lang) : tablePart(useSweeps.getState().studies[i], lang);
-      return part ? (i < 0 ? { study: part } : { table: part }) : null;
+      return part ? (i < 0 ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
     }
     const s = active();
     const part = studyOpen() ? studyPart(lang) : s ? tablePart(s, lang) : null;
-    return part ? (studyOpen() ? { study: part } : { table: part }) : null;
+    return part ? (studyOpen() ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
   },
   has: (name) => byName(name) !== null,
   names: () => openNames().names.map((n) => n.replace(/\.[^.\s]{1,8}$/, "")),

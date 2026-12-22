@@ -80,6 +80,8 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
             p.hl("warn" if r["score"] > 0.1 else "info", r["score"], S_["trk_hl"].format(m=m, s=s, rms=fmt(r["rms"]), max=fmt(r["max"]), t=secs(r["tmax"])), key="trk:%s/%s" % (q["measured"].split("/")[0], rp.bare(q["measured"].split("/", 1)[1])),
                  t=(r["tmax"], r["tmax"]) if r.get("tmax") is not None else None, run=q["measured"].split("/")[0])
     p.say(table(head, body))
+    if any(r.get("steps") and r.get("settling") is None for _q, r in rows if not r.get("error")):
+        p.say("*%s*" % S_["trk_legend"])                 # the cell's "(n)" explained once
     for q, r in rows:                                    # OR-N6: what was done with the units, said under the table
         u = r.get("units") or {}
         key = {"converted": "trk_units_conv", "one": "trk_units_one", "different": "trk_units_diff"}.get(u.get("how") or "")

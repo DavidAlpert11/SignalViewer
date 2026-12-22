@@ -470,7 +470,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
         p.say(said)
         if L.get("#hl"):
             p.hl("info" if c["feasible"] else "fail", 0.2 if c["feasible"] else 1.0, L["#hl"].replace("{h}", str(c["feasible"])).replace("{n}", str(c["values"])))
-        # a table's column says what its number is: the goal, or the weighted score (lower is better)
+        # a table's column says what its number is: the goal, or the weighted score (1 = best)
         def what(tb: Dict[str, Any]) -> str:
             spec = next((x for x in s.tables if x.id == tb["id"]), None)
             g = S_["sv_study_score_col"] if tb.get("goal") else (goal_label(spec.objective) if spec else "")
@@ -481,7 +481,8 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
         # R48-C5: a column the same way down (its decimals); a table's score only where it holds
         cols = [[r["rank"] or "" for r in shown]] + [fmt_column([r["values"].get(k) for r in shown]) for k in result["shared"]]
         for j in range(len(result["tables"])):
-            sc = fmt_column([r["tables"][j]["score"] if r["tables"][j]["status"] == "pass" else None for r in shown])
+            flip = bool(result["tables"][j].get("goal"))      # a weighted score: as Results says it, 1 = the best on every output
+            sc = fmt_column([(1 - r["tables"][j]["score"] if flip else r["tables"][j]["score"]) if r["tables"][j]["status"] == "pass" else None for r in shown])
             cols.append([sc[i] if r["tables"][j]["status"] == "pass" else lab("notRun") if r["tables"][j]["status"] == "not_run" else lab("fails")
                          for i, r in enumerate(shown)])
         body = [[str(col[i]) for col in cols] for i in range(len(shown))]

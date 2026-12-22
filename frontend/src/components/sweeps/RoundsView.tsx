@@ -11,6 +11,7 @@ import { useStudy, useSweeps } from "../../sweeps/state";
 import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
+import { termsOf } from "../../sweeps/objective";
 import type { StudyRound } from "../../sweeps/studyTypes";
 import ConvergenceChart from "./ConvergenceChart";
 import { ProposeMain } from "./NextRunsView";
@@ -50,6 +51,7 @@ function Rounds() {
   const study = useStudyPanel((s) => s.study);
   const path = useStudyPanel((s) => s.path);
   const p = useStudyPanel((s) => s.loopProgress);
+  const weighted = termsOf(study?.tables[0]?.objective).length > 0;
   const [files, setFiles] = useState<Record<number, { file: string; table: string }>>({});
   const n = study?.history?.length ?? 0;
   useEffect(() => {
@@ -73,7 +75,7 @@ function Rounds() {
       <div className="sw-table-wrap">
         <table className="sw-table lp-rounds">
           <thead><tr><th>{t("nrRound")}</th><th>{t("nrChosen")}</th><th className="num">{t("nrSent")}</th><th className="num">{t("nrBack")}</th>
-            <th className="num">{t("nrFailed")}</th><th className="num">{t("lpBest")}</th><th className="num">{t("lpChange")}</th><th /></tr></thead>
+            <th className="num">{t("nrFailed")}</th><th className="num">{weighted ? t("swScoreOne") : t("lpBest")}</th><th className="num">{t("lpChange")}</th><th /></tr></thead>
           <tbody>{ks.map((k, i) => {
             const h = study.history?.find((x) => x.round === k);
             const pt = p?.points.find((x) => x.round === k);
@@ -83,6 +85,7 @@ function Rounds() {
             const prev = before && !newGoal ? before.best : null;
             const best = pt?.best ?? null;
             const d = prev !== null && best !== null ? best - prev : null;
+            const say = (v: number) => (weighted ? 1 - v : v);          // SM-E18: a weighted goal - the score as Results says it (1 = best)
             const props = h?.proposals ?? [];
             const back = props.filter((x) => x.state === "done" || x.state === "partly done").length;
             const failed = props.filter((x) => x.state === "failed").length;
@@ -95,8 +98,8 @@ function Rounds() {
                 <td className="num">{h ? fmtInt(props.length, lang) : pt ? fmtInt(pt.runs, lang) : "–"}</td>
                 <td className="num">{h ? fmtInt(back, lang) : "–"}</td>
                 <td className={`num${failed ? " sw-error" : ""}`}>{h ? fmtInt(failed, lang) : "–"}</td>
-                <td className="num">{best === null ? "–" : fmtNum(best, lang, 5)}</td>
-                <td className={`num${d !== null && d < 0 ? " lp-better" : ""}`}>{newGoal ? <span className="hint" title={t("nrNewGoalHint")}>{t("nrNewGoal")}</span> : d === null ? "" : d === 0 ? t("lpSame") : fmtNum(d, lang, 3)}</td>
+                <td className="num">{best === null ? "–" : fmtNum(say(best), lang, weighted ? 4 : 5)}</td>
+                <td className={`num${d !== null && d < 0 ? " lp-better" : ""}`}>{newGoal ? <span className="hint" title={t("nrNewGoalHint")}>{t("nrNewGoal")}</span> : d === null ? "" : d === 0 ? t("lpSame") : fmtNum(weighted ? -d : d, lang, 3)}</td>
                 <td><button className="linklike nr-open" disabled={!f} onClick={() => { if (f) void showStudyTable(f.table, k).catch(notifyError); }}>{t("nrOpen")}</button></td>
               </tr>
             );

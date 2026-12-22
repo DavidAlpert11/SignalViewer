@@ -85,6 +85,9 @@ def test_a_limit_left_is_said_with_the_reports_times_and_the_signals_unit(tmp_pa
     assert "70 times outside, first at 120.8 s; worst 1.76 deg above the upper limit at 121.1 s" in out["en"]
     assert "70 חריגות, הראשונה ב-120.8 ש'; החמורה 1.76 מעלות מעל הגבול העליון ב-121.1 ש'" in out["he"]
     assert "120.800" not in out["he"] and "121.100" not in out["he"]
+    # 10: "not settled (1)" is explained once under the table that says it
+    assert "| not settled (1) |" in out["en"] and out["en"].count("*not settled (n): n of the pair's steps had not settled") == 1
+    assert "| לא התייצב (1) |" in out["he"] and out["he"].count("*לא התייצב (n): n מהצעדים של הזוג לא התייצבו") == 1
     # 5: the list under the main table holds the ones NOT shown above
     assert "**The other differences** (" in out["en"] and "All differences" not in out["en"]
     assert "**שאר ההבדלים** (" in out["he"] and "כל ההבדלים" not in out["he"]

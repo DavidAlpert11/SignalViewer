@@ -9,6 +9,7 @@ import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { colLabel, setColumns } from "../../sweeps/view";
 import { blockers } from "../../sweeps/limits";
 import { notify, notifyError } from "../../sweeps/notify";
+import { putInReport } from "../../sweeps/reportPart";
 import { bestIndex, runNear } from "../../sweeps/best";
 import { fmtValue } from "../../sweeps/scales";
 import { moreSamples, runsFromApp } from "../../sweeps/missing";
@@ -117,6 +118,7 @@ export default function BestSet({ study }: { study: Study }) {
         <button className="btn outline" onClick={() => st.setView({ pinned: best, step: "results" })}>{t("swOpenBestSet")}</button>
         <button className="btn outline" data-act="near" title={t("swRunNearHint")} onClick={() => runNear(study)}>{t("swRunNear")}</button>
         <button className="btn outline" data-act="export" title={t("swExportSetRuns")} onClick={() => void exportRuns()}>{t("swExportTable")}</button>
+        <button className="btn outline" data-act="report" title={t("swReportHint")} onClick={() => { void putInReport(); }}>{t("swReportBtn")}</button>
       </div>
     </section>
   );

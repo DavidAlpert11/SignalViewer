@@ -152,7 +152,9 @@ export interface CommonRow { values: Values; feasible: boolean; rank: number | n
   incomplete?: boolean }
 export interface CommonResult {
   study: string; mode: "minworst" | "pareto"; shared: string[];
-  tables: { id: string; name: string; files: string[]; rows: number; objective: string; sense: "min" | "max" }[];
+  tables: { id: string; name: string; files: string[]; rows: number; objective: string; sense: "min" | "max";
+    /** SM-E17: several outputs with weights - the goal in words (svcore/objective.label) */
+    goal?: string }[];
   mapping: { table: string; column: string; name: string; score: number; confirmed: boolean }[];
   rows: CommonRow[]; counts: { values: number; feasible: number }; seconds: number;
 }

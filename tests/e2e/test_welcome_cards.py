@@ -373,7 +373,7 @@ def test_the_chain_end_to_end_its_events_its_fall_then_its_report(pg):
     assert S(pg, "[s.panel, s.ws.tabs.length, s.ws.activeTab === s.ws.tabs[0].id]") == ["data", 4, True]
     pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
     _next(pg, "Open the report")
-    _report_filled(pg, "7 off", "2 different command chain(s)", "ends in the air", "a V-tail mixer")
+    _report_filled(pg, "7 off", "2 different command chains", "ends in the air", "a V-tail mixer")
 
 
 def test_the_bridge_inspection_its_site_played_then_its_report(pg):
