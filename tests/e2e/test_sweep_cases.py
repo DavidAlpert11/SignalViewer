@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
-from test_sweeps_workspace import _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _folds, _to_sweeps  # noqa: E402
 
 
 def _open_case(pg, case, again=False):
@@ -20,6 +20,7 @@ def _open_case(pg, case, again=False):
     pg.locator(f".sw-case-pick[data-case={case}]").click()
     pg.wait_for_selector(f".sw-case[data-case={case}]")
     pg.wait_for_selector(".sw-flow[data-flow=columns]" if case == "options_table" else ".sw-flow[data-flow=next]")
+    _folds(pg)
 
 
 def _run_to_the_end(pg, case, runs_per_round):

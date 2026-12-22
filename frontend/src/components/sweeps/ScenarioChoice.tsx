@@ -12,6 +12,7 @@ import { pickOf, readiness } from "../../sweeps/setup";
 import { usePool } from "../../sweeps/pool";
 import { isChosen, nextPoints, pointsFor, scenarioSettings, setScenarios, toggleChosen, SCENARIO_MODES } from "../../sweeps/scenarioChoice";
 import { onPlaceRequest, takePlace } from "../../sweeps/studyOpen";
+import { openFolds } from "./Fold";
 import { Field } from "./Field";
 
 const MODE_KEY = { all: "scAll", sample: "scSample", chosen: "scChosen" } as const;
@@ -27,7 +28,7 @@ export default function ScenarioChoice({ first }: { first: boolean }) {
   const box = useRef<HTMLElement>(null);
   // Ctrl+K "Scenarios for each proposed point" (commands.ts): brought into view and focused
   useEffect(() => {
-    const go = () => { if (takePlace("scenarios")) window.setTimeout(() => { box.current?.scrollIntoView({ block: "center" }); box.current?.querySelector<HTMLButtonElement>("button.on")?.focus(); }, 50); };
+    const go = () => { if (takePlace("scenarios")) window.setTimeout(() => { openFolds(box.current); box.current?.scrollIntoView({ block: "center" }); box.current?.querySelector<HTMLButtonElement>("button.on")?.focus(); }, 50); };
     go();
     return onPlaceRequest(go);
   }, []);

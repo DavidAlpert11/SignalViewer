@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, save_as  # noqa: E402,F401
+from test_sweeps_workspace import _flow  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -50,7 +51,7 @@ def test_suggest_next_runs_writes_a_round(pg):
     shutil.copytree(os.path.join(ROOT, "examples", "drones"), work)
     pg.evaluate("p => window.__svRequestStudy(p)", os.path.join(work, "drones.svstudy.json"))
     pg.wait_for_selector("[data-shot='study'][data-settled='1']", timeout=60000)
-    pg.locator(".sw-step-btn[data-flow=next]").click()                                 # §7a: running is Next runs
+    _flow(pg, "next")                                 # §7a: running is Next runs
     pg.locator(".sw-run .rc-write").click()
     run_them = pg.locator(".sw-run .rc-send")
     assert run_them.count() == 1 and run_them.is_disabled()                            # drones.svstudy.json has no command

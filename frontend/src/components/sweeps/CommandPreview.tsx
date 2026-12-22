@@ -19,14 +19,14 @@ type Part = Preview["runs"][number]["parts"][number];
 /** the built-in placeholders with words of their own (suPart_<name>) */
 const WORDS = new Set(["param_pairs", "param_count", "results_dir", "results_file", "run_index", "run_id", "seed", "mc_index", "mc_count", "round", "table", "round_dir", "study_dir", "study_cli", "params_file", "params_files", "envelope", "sim_exe"]);
 
-export function CommandPreview() {
+export function CommandPreview({ k }: { k?: number }) {
   const t = useT();
   const path = useStudyPanel((x) => x.path);
   const [at, setAt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState<{ key: string; r: TryRun } | null>(null);
-  const { key, p, error } = useCommands();
-  if (!key) return null;
+  const { key, p, error, hasCmd } = useCommands(true, k);
+  if (!hasCmd) return null;
   const run = p?.runs[Math.min(at, p.runs.length - 1)];
   const copy = async (text: string) => { if (await copyText(text)) notify(t("suCmdCopied")); };
   const tryIt = async () => {

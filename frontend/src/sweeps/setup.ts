@@ -400,6 +400,14 @@ export function setFarmOptions(s: Study, o: { roundTimeout?: number | null; retu
   return { ...s, launcher: l };
 }
 
+/** The owner (2026-12-14: "how does the exe know it must write there?"): the app tells a program where to write only
+ *  through these placeholders - in its command line or its parameters file. False: nothing names the folder. */
+export const resultsTold = (s: Study): boolean => {
+  const L = s.launcher;
+  return !!L?.params_template_file || [...(L?.submit ?? []), L?.params_template ?? "", ...s.tables.map((x) => x.params_template ?? "")]
+    .some((a) => /\{\{\s*(results_dir|results_file|round_dir|out)\s*\}\}/.test(a));
+};
+
 /** A command kept as a list or as one line (the study file allows both), as the field shows it. */
 export const commandText = (v: string[] | string | undefined): string => (typeof v === "string" ? v : joinCommand(v ?? []));
 
