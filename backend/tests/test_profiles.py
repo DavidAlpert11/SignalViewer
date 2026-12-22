@@ -53,7 +53,9 @@ def test_a_chosen_profile_judges_and_its_limits_can_fail(tmp_path):
     assert main(["report", "--auto", COPTER, "--profile", "drone", "--out", str(out)]) == 0
     md = out.read_text(encoding="utf-8")
     top = md.split("## Results")[0]
-    assert "✖ **FAIL**" in top and "the profile Multirotor drone" in top and "VibeZ" in top
+    assert "✖ **FAIL**" in top and "VibeZ" in top
+    # RP-1: findings first - what it was checked against is said with the method, at the end
+    assert "the profile Multirotor drone" not in top and "the profile Multirotor drone" in md.split("## How it was checked")[1]
     assert "| ✔ | \\|roll\\| at most 45 deg" in md and "17.09 deg" in md              # a pass says how close it came
     assert "Not asked of this kind: airspeed" in md
     res = json.loads((tmp_path / "c.results.json").read_text(encoding="utf-8"))
@@ -104,15 +106,17 @@ def test_your_own_profile_changes_a_kinds_limits(tmp_path, monkeypatch):
     monkeypatch.setenv("USERPROFILE", str(home))
     out = tmp_path / "h.md"
     assert main(["report", "--auto", COPTER, "--profile", "heavy-lift", "--out", str(out)]) == 0
-    top = out.read_text(encoding="utf-8").split("## Results")[0]
-    assert "✔ **PASS**" in top and "heavy-lift (Multirotor drone)" in top
+    md = out.read_text(encoding="utf-8")
+    assert "✔ **PASS**" in md.split("## Results")[0] and "heavy-lift (Multirotor drone)" in md.split("## How it was checked")[1]
 
 
 def test_the_ready_report_names_the_profile_the_map_chose():
     scan = {"files": [{"id": "a", "name": "f.bin"}], "pairs": [], "objects": [], "reference": None, "base": None,
             "states": [], "tracks": 0, "checks": 0, "chain": [], "streams": []}
     assert "[[profile ship]]" in autoreport.ready_text("auto", scan, "en", {"profile": "ship"})
-    assert "[[profile]]" in autoreport.ready_text("auto", scan, "en")
+    # RP-1: the profile's paragraph only when one is guessed or chosen ("Profile: none" said nothing about the recording)
+    assert "[[profile" not in autoreport.ready_text("auto", scan, "en")
+    assert "[[profile]]" in autoreport.ready_text("auto", dict(scan, profile="drone"), "en")
 
 
 def test_the_chain_by_the_platform():

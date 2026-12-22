@@ -92,7 +92,8 @@ S: Dict[str, Dict[str, Any]] = {
         "mo_none": "Nothing special found in the open files.",
         "mo": {"phase": "{s} begins", "state": "{name}: {a} → {b}", "takeoff": "Leaves the ground", "landing": "Back on the ground",
                "highest": "Highest", "farthest": "Farthest from the start", "stuck": "{sig} stuck", "saturated": "{sig} at its {edge}",
-               "gap": "No samples", "spike": "{sig} spike", "error": "Largest {m} error"},
+               "gap": "No samples", "spike": "{sig} spike", "error": "Largest {m} error", "burst": "{n} signals spike together"},
+        "mo_burst": "{k} spikes until {b} s: {list}",
         "mo_det": {"stuck": "at {v} for {d} s", "saturated": "{v} for {d} s", "gap": "{d} s without samples", "spike": "{v}", "spikes": "{v} (the largest of {n} spikes, until {b} s)",
                    "highest": "{v} m", "farthest": "{v}", "error": "{v} (command {c})", "takeoff": "{v} m above the start", "landing": ""},
         "edge": {"max": "maximum", "min": "minimum"},
@@ -277,7 +278,9 @@ S: Dict[str, Dict[str, Any]] = {
         "why_not_number": "The column \"{c}\" holds no numbers.",
         "sweep_why_usage": "[[sweep why COLUMN]] or [[sweep why COLUMN > 3]]: name the result column.",
         # 1.50: [[health]] - the automatic check of each file (the Checks panel's findings)
-        "hp_finding": "Finding", "hp_when": "At (s)", "hp_none": "No file is open.",
+        "hp_finding": "Finding", "hp_when": "At (s)", "hp_none": "No file is open.", "hp_run": "Run",
+        "hp_runs": "**{k} of {n} runs** have something outside the app's own bounds ({c} findings); in the others nothing is outside.",
+        "hp_runs_none": "Nothing outside the app's own bounds in the {n} runs ({c} checks looked at).",
         "str_usage": "Write the condition, and after a semicolon the signals to draw: [[stretches {Speed} > 12; MotorTemp]].",
         "str_bad": "The condition {c} cannot be read: {e}",
         "str_missing": "{f} has no {list}: the condition cannot be judged there.",
@@ -537,7 +540,8 @@ S: Dict[str, Dict[str, Any]] = {
         "mo_none": "לא נמצא שום דבר מיוחד בקבצים הפתוחים.",
         "mo": {"phase": "{s} מתחיל", "state": "{name}: \u2066{a} → {b}\u2069", "takeoff": "עוזב את הקרקע", "landing": "חוזר לקרקע",
                "highest": "הגובה הרב ביותר", "farthest": "הכי רחוק מההתחלה", "stuck": "{sig} תקוע", "saturated": "{sig} ב{edge} שלו",
-               "gap": "אין דגימות", "spike": "קפיצה ב-{sig}", "error": "השגיאה הגדולה ביותר של {m}"},
+               "gap": "אין דגימות", "spike": "קפיצה ב-{sig}", "error": "השגיאה הגדולה ביותר של {m}", "burst": "קפיצות ב-{n} סיגנלים יחד"},
+        "mo_burst": "{k} קפיצות עד {b} ש': {list}",
         "mo_det": {"stuck": "על {v} במשך {d} ש'", "saturated": "{v} במשך {d} ש'", "gap": "{d} ש' בלי דגימות", "spike": "{v}", "spikes": "{v} (הגדולה מבין {n} קפיצות, עד {b} ש')",
                    "highest": "{v} מ'", "farthest": "{v}", "error": "{v} (פקודה {c})", "takeoff": "{v} מ' מעל ההתחלה", "landing": ""},
         "edge": {"max": "מקסימום", "min": "מינימום"},
@@ -718,7 +722,9 @@ S: Dict[str, Dict[str, Any]] = {
         "why_no_column": "בטבלה אין עמודה \"{c}\" (העמודות: {known}).",
         "why_not_number": "בעמודה \"{c}\" אין מספרים.",
         "sweep_why_usage": "[[sweep why COLUMN]] או [[sweep why COLUMN > 3]]: כתבו את שם עמודת התוצאה.",
-        "hp_finding": "ממצא", "hp_when": "בזמן (ש')", "hp_none": "אין קובץ פתוח.",
+        "hp_finding": "ממצא", "hp_when": "בזמן (ש')", "hp_none": "אין קובץ פתוח.", "hp_run": "ריצה",
+        "hp_runs": "**ב-{k} מתוך {n} ריצות** יש משהו מחוץ לגבולות של האפליקציה עצמה ({c} ממצאים); באחרות אין חריגה.",
+        "hp_runs_none": "אין חריגה מהגבולות של האפליקציה עצמה ב-{n} הריצות ({c} בדיקות נבדקו).",
         "str_usage": "כתבו את התנאי, ואחרי נקודה-פסיק את הסיגנלים לציור: [[stretches {Speed} > 12; MotorTemp]].",
         "str_bad": "לא ניתן לקרוא את התנאי {c}: {e}",
         "str_missing": "ב-{f} אין {list}: לא ניתן לבדוק בו את התנאי.",
@@ -913,7 +919,7 @@ S: Dict[str, Dict[str, Any]] = {
     },
 }
 KNOWN = {"requirements": "top N, table, failures, plots", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
-         "states": "min Xs, table", "trajectory": "3d, map, table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all", "coverage": "", "quality": "", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table, no quality",
+         "states": "min Xs, table", "trajectory": "3d, map, table", "moments": "top N, quiet, flags", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all, observations", "coverage": "", "quality": "quiet", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet, table", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table, no quality",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
          "chain": "top N, table, recorded, of NAME; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table | response | imu | scenarios]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]",
          "parted": "[[parted A B]]; align start | aligned | auto [SIGNAL] | state SIGNAL, from T0, to T1, event T, signals NAME; NAME, ignore X%, reference A | B, story brief | full | off, top N, table",
@@ -1082,7 +1088,7 @@ def options(part: str, opts: Sequence[str]) -> Dict:
                 out[k] = m.group(2).strip().strip('"')
             continue
         lo = o.lower()
-        if lo == "quiet" and part in ("moments", "health"):
+        if lo == "quiet" and part in ("moments", "health", "quality"):
             out["quiet"] = True                          # the part writes nothing when it has nothing (its heading goes too)
         elif lo in ("table", "table only"):
             out["table"] = True
@@ -1094,6 +1100,10 @@ def options(part: str, opts: Sequence[str]) -> Dict:
             out["3d"] = True                             # RG6: every object of the recording in one 3D scene, the states on it
         elif lo == "recorded" and part == "chain":
             out["recorded"] = True                       # TM: only the stages this recording lets the app judge
+        elif lo == "observations" and part == "verdicts":
+            out["observations"] = True                   # RP-1: only what was seen outside and is not [[health]]'s (a suggested profile's limits)
+        elif lo == "flags" and part == "moments":
+            out["flags"] = True                          # RP-1: only what the recording flags (spikes, stuck, gaps) - not the states' changes
         elif lo == "all" and part == "verdicts":
             out["all"] = True                            # TM3: the app's observations under the declared criteria
         elif lo == "plots" and part == "requirements":

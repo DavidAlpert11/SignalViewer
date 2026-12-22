@@ -43,13 +43,16 @@ def start_job(req: JobRequest):
             return {"opened": opened, "errors": errors}
     elif req.kind == "report":
         rr = ReportRequest(**b)
-        ext = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "tex": ".zip", "texpdf": ".pdf", "deck": ".html", "pptx": ".pptx"}.get(rr.format)
+        # RP-1: + md - the Markdown the command line's `report --format md` writes, from the Report screen's Save as
+        ext = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "tex": ".zip", "texpdf": ".pdf", "deck": ".html", "pptx": ".pptx", "md": ".md"}.get(rr.format)
         if not ext:
             fail(400, "Unknown report format.")
         path = _check_target(rr.path, ext)
 
         if rr.format in ("deck", "pptx") and rr.text is None:
             fail(400, "A presentation is made from a written report: open Report and write or insert one first.")
+        if rr.format == "md" and rr.text is None:
+            fail(400, "Markdown is made from a written report: open Report and write or insert one first.")
 
         def work(job):
             body = rr.model_dump()
@@ -57,7 +60,9 @@ def start_job(req: JobRequest):
             with atomic_path(path) as tmp:     # O3: the old report stays until the new one is complete
                 if rr.text is not None:        # RE1: the report the user wrote
                     from app.reportdoc import build_doc
-                    page = build_doc(store, body, rr.format, tmp, progress=job.report)
+                    # Markdown's pictures go into <name>_files beside the report: named after the file itself, not after
+                    # the temporary one its text is written to
+                    page = build_doc(store, body, rr.format, path if rr.format == "md" else tmp, progress=job.report)
                     if page is not None:
                         _write_text(tmp, page)
                 elif rr.format == "html":

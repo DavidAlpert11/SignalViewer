@@ -658,61 +658,86 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
     for rid in rids:
         rows: List[Tuple] = []           # (t, moment, detail, level[, weight in What to look at])
         ov = st.overview(rid)
-        ph = ov.get("phaseSignal")
-        for s_ in (ov.get("phases") or [])[1:]:
-            rows.append((s_["a"], M["phase"].format(s=s_["label"]), "", "info"))
-        for sid in state_signals(st, [rid]):
-            name = sid.split("/", 1)[1]
-            if name == ph:
-                continue
-            t, y = _sig(st, sid)
-            tl = rp.timeline(t, y, st.labels(sid))
-            if len(tl) > 1 and {round(float(b["a"]), 3) for b in tl[1:]} == {round(float(x["a"]), 3) for x in (ov.get("phases") or [])[1:]}:
-                continue                                 # the same stretches as the phase signal (ModeNum beside Mode): said once
-            for a, b in list(zip(tl, tl[1:]))[:40]:
-                # a change of state is a moment, not a problem (review 2026-11-25: a log's boot messages filled What to
-                # look at, ahead of a saturated motor)
-                rows.append((b["a"], M["state"].format(name=name, a=a["label"], b=b["label"]), "", "info"))
-        tr = _track_of(st, rid)
-        if tr is not None and tr.get("alt") is not None:
-            alt = np.asarray(tr["alt"], dtype=np.float64)
-            t = tr["t"]
-            ok = np.isfinite(alt)
-            if ok.sum() > 10:
-                base = float(alt[ok][0])
-                up = (alt - base > 5.0) & ok
-                runs = [(a, b) for a, b in rp._stretches(up) if t[min(b, len(t) - 1)] - t[a] >= 3.0]
-                if runs:
-                    a0, b0 = runs[0][0], runs[-1][1]
-                    rows.append((float(t[a0]), M["takeoff"], D["takeoff"].format(v="5"), "info"))
-                    if b0 < len(t):
-                        rows.append((float(t[min(b0, len(t) - 1)]), M["landing"], "", "info"))
-            f = rp.path_facts(t, tr["lat"], tr["lon"], tr["alt"])
-            if "tHighest" in f:
-                rows.append((f["tHighest"], M["highest"], D["highest"].format(v=fmt(f["highest"])), "info"))
-            if "tFarthest" in f:
-                rows.append((f["tFarthest"], M["farthest"], D["farthest"].format(v=dist(f["farthest"], p.lang)), "info"))
-        ids = [f"{rid}/{n}" for n in st.get(rid).run.signals]
-        errs = []
-        for q in rp.setpoint_pairs(ids):
-            tk = _tracking(p, q, None)
-            if tk.get("tmax") is not None and (tk.get("max") or 0) > 0:      # followed exactly: no largest error to show
-                ts_, ys_ = _sig(st, q["setpoint"])
-                errs.append((tk["score"], tk["tmax"], rp.bare(q["measured"].split("/", 1)[1]), tk["max"], rp.at(ts_, ys_, tk["tmax"])))
-        for sc, tm, m, mx, c in sorted(errs, reverse=True)[:3]:
-            rows.append((tm, M["error"].format(m=m), D["error"].format(v=fmt(mx), c=fmt(c)), "warn" if sc > 0.1 else "info", 1.0, "trk:%s/%s" % (rid, m)))
+        # RP-1 (`flags`): only what the recording flags - the states' changes are [[states]]'s, the highest and farthest
+        # points [[trajectory]]'s, the largest errors [[tracking]]'s (and none of them is computed again here)
+        if not o.get("flags"):
+            ph = ov.get("phaseSignal")
+            for s_ in (ov.get("phases") or [])[1:]:
+                rows.append((s_["a"], M["phase"].format(s=s_["label"]), "", "info"))
+            for sid in state_signals(st, [rid]):
+                name = sid.split("/", 1)[1]
+                if name == ph:
+                    continue
+                t, y = _sig(st, sid)
+                tl = rp.timeline(t, y, st.labels(sid))
+                if len(tl) > 1 and {round(float(b["a"]), 3) for b in tl[1:]} == {round(float(x["a"]), 3) for x in (ov.get("phases") or [])[1:]}:
+                    continue                                 # the same stretches as the phase signal (ModeNum beside Mode): said once
+                for a, b in list(zip(tl, tl[1:]))[:40]:
+                    # a change of state is a moment, not a problem (review 2026-11-25: a log's boot messages filled What to
+                    # look at, ahead of a saturated motor)
+                    rows.append((b["a"], M["state"].format(name=name, a=a["label"], b=b["label"]), "", "info"))
+            tr = _track_of(st, rid)
+            if tr is not None and tr.get("alt") is not None:
+                alt = np.asarray(tr["alt"], dtype=np.float64)
+                t = tr["t"]
+                ok = np.isfinite(alt)
+                if ok.sum() > 10:
+                    base = float(alt[ok][0])
+                    up = (alt - base > 5.0) & ok
+                    runs = [(a, b) for a, b in rp._stretches(up) if t[min(b, len(t) - 1)] - t[a] >= 3.0]
+                    if runs:
+                        a0, b0 = runs[0][0], runs[-1][1]
+                        rows.append((float(t[a0]), M["takeoff"], D["takeoff"].format(v="5"), "info"))
+                        if b0 < len(t):
+                            rows.append((float(t[min(b0, len(t) - 1)]), M["landing"], "", "info"))
+                f = rp.path_facts(t, tr["lat"], tr["lon"], tr["alt"])
+                if "tHighest" in f:
+                    rows.append((f["tHighest"], M["highest"], D["highest"].format(v=fmt(f["highest"])), "info"))
+                if "tFarthest" in f:
+                    rows.append((f["tFarthest"], M["farthest"], D["farthest"].format(v=dist(f["farthest"], p.lang)), "info"))
+            ids = [f"{rid}/{n}" for n in st.get(rid).run.signals]
+            errs = []
+            for q in rp.setpoint_pairs(ids):
+                tk = _tracking(p, q, None)
+                if tk.get("tmax") is not None and (tk.get("max") or 0) > 0:      # followed exactly: no largest error to show
+                    ts_, ys_ = _sig(st, q["setpoint"])
+                    errs.append((tk["score"], tk["tmax"], rp.bare(q["measured"].split("/", 1)[1]), tk["max"], rp.at(ts_, ys_, tk["tmax"])))
+            for sc, tm, m, mx, c in sorted(errs, reverse=True)[:3]:
+                rows.append((tm, M["error"].format(m=m), D["error"].format(v=fmt(mx), c=fmt(c)), "warn" if sc > 0.1 else "info", 1.0, "trk:%s/%s" % (rid, m)))
         # TM2 (spec ★ A6): the recording's flags count while the vehicle worked - a glitch on the ground before takeoff
         # is not a finding (the window is said in the method)
         from app.validity import active_window
         w = active_window(st, rid)
         flags = [fl for fl in ov.get("flags") or [] if not w or (fl["b"] >= w["t0"] and fl["a"] <= w["t1"])]
-        for fl in _merged_spikes(flags):
+        merged = _merged_spikes(flags)
+        burst: List[dict] = []           # RP-1 (`flags`): signals spiking within SPIKE_GAP of each other are one moment
+
+        def close():
+            if len({f.get("signal", "") for f in burst}) >= 3:
+                sigs = list(dict.fromkeys(rp.bare(f.get("signal", "")) for f in burst))
+                rows.append((burst[0]["a"], M["burst"].format(n=len(sigs)), S_["mo_burst"].format(
+                    k=sum(f["n"] for f in burst), b=secs(max(f["b"] for f in burst)), list=", ".join(sigs[:6]) + (" …" if len(sigs) > 6 else "")), "warn"))
+            else:
+                for f in burst:
+                    one(f)
+            burst.clear()
+
+        def one(fl: dict):
             k = fl["kind"]
             dur = secs(fl["b"] - fl["a"])
             title = M[k].format(sig=fl.get("signal", ""), edge=S_["edge"].get(fl.get("edge", ""), ""))
             det = (D["spikes"].format(v=fmt(fl.get("value")), n=fl["n"], b=secs(fl["b"])) if fl.get("n", 1) > 1 else
                    D[k].format(v=fmt(fl.get("value")), d=dur))
             rows.append((fl["a"], title, det, "warn"))
+
+        for fl in merged:
+            if not o.get("flags") or fl["kind"] != "spike":
+                one(fl)
+                continue
+            if burst and fl["a"] - max(f["b"] for f in burst) > SPIKE_GAP:
+                close()
+            burst.append(fl)
+        close()
         if arg.strip():
             rows = [r for r in rows if arg.strip().lower() in (r[1] + " " + r[2]).lower()]
         if not rows:
@@ -922,6 +947,7 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
         if reg.get("first") is not None:
             line += S_["diff_first"].format(name=reg["firstName"], t=secs(reg["first"]))
             p.hl("warn", 5.0, S_["diff_hl_region"].format(a=secs(reg["a"]), b=secs(reg["b"]), name=reg["firstName"], t=secs(reg["first"])))
+            p.highlights[-1]["diff"] = {"n": len(rows), **lv}     # RP-1: a pair's first page says what changed ([[bottomline]])
         p.say(line)
     p.say(S_["diff_how"])
 
@@ -1751,7 +1777,7 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
     return {"files": [_file_facts(store, r) for r in rids],
             "pairs": [{"setpoint": q["setpoint"].split("/", 1)[1], "measured": q["measured"].split("/", 1)[1],
                        "file": store.get(q["measured"].split("/")[0]).name} for q in pairs],
-            "objects": [{"name": c["name"], "cls": c["cls"], "pos": c["pos"]} for c in objs],
+            "objects": [{"name": c["name"], "cls": c["cls"], "pos": c["pos"], "file": store.get(c["runId"]).name} for c in objs],
             "reference": ref["name"] if ref else None,
             "base": store.get(guess_base(store, rids)).name if rids else None,
             "states": [{"name": s.split("/", 1)[1], "file": store.get(s.split("/")[0]).name} for s in state_signals(store, rids)],
