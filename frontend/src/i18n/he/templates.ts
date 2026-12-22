@@ -90,7 +90,7 @@ export const he: typeof en = {
   tplCondsAdded: "נוספו {n} תנאים (חקירה).",
   tplCondsN: "{n} תנאים",
   tplLeftOut: "לא נכללו (לא קיימים בקבצים האלה): {list}",
-  tplMadeLeft: "{n} סיגנלים שנוצרו לא נכללו (הקלטים שלהם לא קיימים בקבצים האלה): {list}",
+  tplMadeLeft: "סיגנלים שנוצרו ולא נכללו (הקלטים שלהם לא קיימים בקבצים האלה): {list}",
   tplNewTitle: "תבנית חדשה",
   tplEditTitle: "עריכת תבנית",
   tplName: "שם",

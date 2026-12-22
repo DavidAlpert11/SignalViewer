@@ -595,7 +595,7 @@ export default function ComparePanel() {
         </div>
         {/* US-1: the next question after "how different" - in what order - is one link here (the files' message used to
             send a first comparison straight into the Investigate screen) */}
-        {sim && baseline !== "mean" && active.length === 2 && !segment && (
+        {sim && baseline !== "mean" && active.length >= 2 && !segment && (
           <p className="hint cmp-parted"><button className="linklike cmp-parted-link" title={t("cmpPartedHint")}
             onClick={() => { void import("../compareRuns").then((m) => m.openWhereTheyParted([baseline], active.filter((x) => x !== baseline))); }}>{t("cmpPartedLink")}</button></p>
         )}

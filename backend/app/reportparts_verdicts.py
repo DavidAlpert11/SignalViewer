@@ -469,10 +469,8 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > max(len(mine), 1) else ""
         _shown({"id": e["id"], "kind": "failed" if e["normative"] else "observation", "t0": round(e["t0"], 3),
                 "t1": round(e["t1"], 3), "merged": e["merged"], "rows": e["rows"]})
-        # US-1: the event's id (E + 8 hex) is for the results file and the tables' Source column - on the first page it
-        # read as an error code in front of the sentence
-        return "- %s %s%s %s · %s%s%s%s" % (mark, ("%s · " % e["run"]) if len(rids) > 1 else "", span, w["sec"],
-                                            what, nums, more, go(e))
+        return "- %s %s · %s%s %s · %s%s%s%s" % (mark, e["id"], ("%s · " % e["run"]) if len(rids) > 1 else "", span, w["sec"],
+                                               what, nums, more, go(e))
     if evs:             # A3 / A7: the failed criteria as events - one line per moment, its rows merged, the worst numbers
         # (an empty line before the list: the page's Markdown reads a list right under a line as that line's words)
         p.say(w["top_failed"] + "\n\n" + "\n".join(ev_line(e, "✖") for e in evs[:TOP_EVENTS]))

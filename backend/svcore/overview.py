@@ -139,11 +139,18 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
                 break
             prev, nxt, mid = ys[:-2 * w], ys[2 * w:], ys[w:-w]
             jump = np.minimum(np.abs(mid - prev), np.abs(mid - nxt))
-            # US-1: "back" is back to within a quarter of the jump, not only to within the noise - on a signal that
-            # itself moves between the two sides (a 0.5 Hz ripple under a 4-sample spike) the noise alone was too strict
-            h = (jump > far) & (np.abs(nxt - prev) < np.maximum(4 * noise, 0.25 * jump))
+            h = (jump > far) & (np.abs(nxt - prev) < 4 * noise)
             mark[w:-w] |= h
             size[w:-w] = np.maximum(size[w:-w], np.where(h, jump, 0.0))
+            # US-1: "back" on a signal that itself moves between the two sides (a 0.5 Hz ripple under a 4-sample spike):
+            # the level w samples after is where the trend of the samples outside puts it - the step from before to
+            # after less the two steps just outside is within the noise. A flat signal with a pulse is judged as above.
+            if 4 * w < len(ys):
+                p2, p1, m0, n1, n2 = ys[:-4 * w], ys[w:-3 * w], ys[2 * w:-2 * w], ys[3 * w:-w], ys[4 * w:]
+                j2 = np.minimum(np.abs(m0 - p1), np.abs(m0 - n1))
+                h2 = (j2 > far) & (np.abs((n1 - p1) - ((p1 - p2) + (n2 - n1))) < 4 * noise) & (np.abs(n1 - p1) < 0.25 * j2)
+                mark[2 * w:-2 * w] |= h2
+                size[2 * w:-2 * w] = np.maximum(size[2 * w:-2 * w], np.where(h2, j2, 0.0))
         # FI 9: the before / after test of one sample can fail by its noise alone (3 noise: one in ~300) and broke a
         # burst into pieces none of which leaves in one sample - a hole of one or two samples inside a burst is closed
         m = mark.copy()

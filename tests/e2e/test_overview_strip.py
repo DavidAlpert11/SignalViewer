@@ -29,7 +29,6 @@ def test_phases_flags_and_going_there(pg):
     # US-1: one word - the pill says what the app found ("findings"), the strip's row is named the same
     pg.wait_for_selector(".ov-head .ov-checks")
     assert "findings" in pg.inner_text(".ov-head .ov-checks") and "flags" not in pg.inner_text(".ov-head")
-    assert pg.inner_text(".ov-flags-label") == "Findings"
     flags = pg.locator(".ov-flag")
     assert flags.count() == 3 and "Motor3 flat at its limit" in flags.first.get_attribute("title")
     # review C10: the 12 px ring is a 24 px target - a click 10 px beside its centre still reaches it

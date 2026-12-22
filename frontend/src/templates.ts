@@ -685,7 +685,7 @@ export function announceOpened(t: Template, res: ApplyResult, undo = false) {
   st.toast({ kind: "info", ms: res.dropped.length || res.madeLeft?.length ? 12000 : undo ? 5000 : 2500, text: translate(L, "tplOpened", openedCounts(t.name, res, L))
     + (res.dropped.length ? " " + translate(L, "tplLeftOut", { list: few(res.dropped) }) : "")
     // US-1: a made signal that could not be made again is named - it used to vanish from its plot without a word
-    + (res.madeLeft?.length ? " " + translate(L, "tplMadeLeft", { n: res.madeLeft.length, list: few(res.madeLeft) }) : "")
+    + (res.madeLeft?.length ? " " + translate(L, "tplMadeLeft", { list: few(res.madeLeft) }) : "")
     + (res.conditions ? " " + translate(L, "tplCondsAdded", { n: res.conditions }) : "")
     + (res.objects?.length ? " " + addedSummary(res.objects, L) : ""),
     ...(undo ? { action: { label: translate(L, "undo"), run: () => useApp.getState().undo() } } : {}),

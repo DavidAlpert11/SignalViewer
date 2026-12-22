@@ -89,7 +89,7 @@ export const en = {
   tplCondsAdded: "{n} conditions added (Investigate).",
   tplCondsN: "{n} conditions",
   tplLeftOut: "Left out (not in these files): {list}",
-  tplMadeLeft: "{n} made signals left out (their inputs are not in these files): {list}",
+  tplMadeLeft: "Made signals left out (their inputs are not in these files): {list}",
   tplNewTitle: "New template",
   tplEditTitle: "Edit template",
   tplName: "Name",

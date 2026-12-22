@@ -160,8 +160,8 @@ def test_the_since_last_toast_offers_compare_and_the_panel_where_they_parted(pg)
     link.click()
     pg.wait_for_selector(".pv-section")
     _answered(pg)
-    names = S(pg, "[s.parted.settings.a[0], s.parted.settings.b[0]].map(id => s.runs.find(r => r.id === id).name)")
-    assert sorted(names) == ["pump_kt050.csv", "pump_kt055.csv"], names
+    names = S(pg, "[...s.parted.settings.a, ...s.parted.settings.b].map(id => s.runs.find(r => r.id === id).name)")
+    assert {"pump_kt050.csv", "pump_kt055.csv"} <= set(names), names          # (the files of this module's other tests count too)
 
 
 def test_hebrew_and_dark(pg):

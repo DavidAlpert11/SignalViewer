@@ -273,5 +273,6 @@ def test_save_as_template_is_in_the_file_menu_and_made_signals_come_back(pg):
     pg.locator(".tpl-actions .btn.primary").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.length === 3")
     assert [x["sig"] for x in S(pg, "s.ws.tabs[2].plots[0].signals")] == [f"{c}/Speed"]
-    pg.locator(".toast", has_text="1 made signal left out").wait_for()
-    assert "Speed − RPM" in pg.locator(".toast", has_text="made signal left out").inner_text()
+    note = pg.locator(".toast", has_text="Made signals left out")
+    note.wait_for()
+    assert "Speed − RPM" in note.inner_text() and "inputs are not in these files" in note.inner_text()

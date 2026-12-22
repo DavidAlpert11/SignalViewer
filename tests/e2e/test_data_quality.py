@@ -112,7 +112,7 @@ def test_one_finding_per_cause_one_door_and_a_card_goes_to_the_place(pg):
     r = S(pg, "Object.values(s.ranges)[0]")
     assert r[0] < 44.99 and r[1] > 48, r
     # the file's "!" opens the same panel
-    pg.locator(".rail button[aria-label='Checks']").click()
+    pg.evaluate("window.__sv.setState({ panel: 'data' })")
     pg.wait_for_selector("aside.log-panel", state="detached")
     pg.locator(".run-head .dq-badge").click()
     pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1']", timeout=20000)

@@ -97,7 +97,7 @@ def test_a3_a_tx_and_an_rx_column_that_take_turns_are_not_missing_data(tmp_path)
 
 def test_the_new_options_and_every_part_written_alone(tmp_path):
     flags = _doc(tmp_path, "# T\n\n## M\n\n[[moments | flags]]\n", [COPTER], "flags.md")
-    assert "9 signals spike together" in flags and "21 spikes until 141.9 s: ATT.Roll" in flags
+    assert "9 signals spike together" in flags and "21 spikes until 142.3 s: ATT.Roll" in flags
     for gone in ("begins", "Leaves the ground", "Highest", "Largest RATE"):      # the states', the track's, the tracking's
         assert gone not in flags, gone
     assert "LOITER begins" in _doc(tmp_path, "# T\n\n[[moments]]\n", [COPTER], "all.md")
