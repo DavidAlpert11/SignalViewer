@@ -21,10 +21,28 @@ def hexb(v: int) -> str:
     return "0x%02X" % int(v)
 
 
-def defined_streams(store, rids: Sequence[str], defs: Sequence[Dict]) -> List[Tuple[str, str, List[str], Dict]]:
+def type_names(d: Dict, label: str) -> Dict[int, str]:
+    """MSG-1: the names the user gave a direction's message types in step 3 (its structure): type id -> name. A name
+    the app proposed (MSG_20, MSG) says nothing more than the id and is left out."""
+    st = (d.get("structures") or {}).get(label) or {}
+    out: Dict[int, str] = {}
+    if st.get("kind", "binary") != "binary":
+        return out
+    for m in st.get("messages") or []:
+        nm = str(m.get("name") or "")
+        try:
+            mid = int(m.get("id"))
+        except (TypeError, ValueError):
+            continue
+        if nm and not re.fullmatch(r"MSG(_[0-9A-Fa-f]+)?\d*", nm):
+            out.setdefault(mid, nm)
+    return out
+
+
+def defined_streams(store, rids: Sequence[str], defs: Sequence[Dict]) -> List[Tuple[str, str, List[str], Dict, Dict[int, str]]]:
     """The streams the user defined (ws.messageStreams, owner 2026-11-19): only TX, only RX, or both with a direction
-    column (txValue = its code for TX; the other values are RX). (rid, name, ids, params) each."""
-    out: List[Tuple[str, str, List[str], Dict]] = []
+    column (txValue = its code for TX; the other values are RX). (rid, name, ids, params, type names) each."""
+    out: List[Tuple[str, str, List[str], Dict, Dict[int, str]]] = []
     for d in defs or []:
         src = [str(x) for x in d.get("sources") or []]
         if not src or any(x.split("/")[0] not in rids or not _has(store, x) for x in src):
@@ -35,22 +53,23 @@ def defined_streams(store, rids: Sequence[str], defs: Sequence[Dict]) -> List[Tu
         carries = d.get("carries") or "tx"
         dir_ = d.get("dir")
         if carries == "pair" and len(src) == 2:         # two signals: the first TX, the second RX
-            out.append((rid, "%s TX" % src[0].split("/", 1)[1], src[:1], prm))
-            out.append((rid, "%s RX" % src[1].split("/", 1)[1], src[1:], prm))
+            out.append((rid, "%s TX" % src[0].split("/", 1)[1], src[:1], prm, type_names(d, "TX")))
+            out.append((rid, "%s RX" % src[1].split("/", 1)[1], src[1:], prm, type_names(d, "RX")))
         elif carries == "both" and dir_ and _has(store, dir_) and len(src) == 1:
             from svcore import bytestream as bs
             vals = bs.directions(_sig(store, dir_)[1])
             tx = d.get("txValue")
             tx = float(tx) if tx is not None else (vals[0] if vals else 0.0)
-            out.append((rid, "%s TX" % name, src + [dir_], {**prm, "dir": tx}))
+            out.append((rid, "%s TX" % name, src + [dir_], {**prm, "dir": tx}, type_names(d, "TX")))
             if d.get("rxValue") is not None:            # MSG5: the user's value for RX (the column's other values left out)
-                out.append((rid, "%s RX" % name, src + [dir_], {**prm, "dir": float(d["rxValue"])}))
+                out.append((rid, "%s RX" % name, src + [dir_], {**prm, "dir": float(d["rxValue"])}, type_names(d, "RX")))
                 continue
             for v in vals:
                 if abs(v - tx) > 1e-9:
-                    out.append((rid, "%s RX" % name if len(vals) == 2 else "%s RX %g" % (name, v), src + [dir_], {**prm, "dir": v}))
+                    out.append((rid, "%s RX" % name if len(vals) == 2 else "%s RX %g" % (name, v), src + [dir_], {**prm, "dir": v},
+                                type_names(d, "RX") if len(vals) == 2 else {}))
         else:
-            out.append((rid, "%s %s" % (name, "RX" if carries == "rx" else "TX"), src, prm))
+            out.append((rid, "%s %s" % (name, "RX" if carries == "rx" else "TX"), src, prm, type_names(d, "RX" if carries == "rx" else "TX")))
     return out
 
 
@@ -69,9 +88,47 @@ def _text(sigs, prm: Dict) -> Optional[Dict]:
     return P.text_stream(t, raw)
 
 
-def tname(r: Dict, v: int) -> str:
-    """A message type as the report writes it: a text stream's sentence id, a binary one's type byte in hex."""
-    return str(r["names"].get(int(v), v)) if r.get("text") else hexb(v)
+def tname(s_: Dict, v: int, short: bool = False) -> str:
+    """A message type as the report writes it: a text stream's sentence id; a binary one's name from its structure
+    with the type byte ("SETPOINT (0x20)" - MSG-1: the names given in step 3 were ignored), else the byte in hex.
+    `short`: the name alone (a long sequence, a plot's line)."""
+    r = s_["r"]
+    if r.get("text"):
+        return str(r["names"].get(int(v), v))
+    nm = (s_.get("tnames") or {}).get(int(v))
+    return hexb(v) if not nm else nm if short else "%s (%s)" % (nm, hexb(v))
+
+
+_TX = re.compile(r"(^|[^a-z])(tx|send|sent|transmit|out|up|uplink|cmd|command|request|req)([^a-z]|$)", re.I)
+_RX = re.compile(r"(^|[^a-z])(rx|recv|receive|received|in|down|downlink|tlm|telemetry|reply|resp|response)([^a-z]|$)", re.I)
+
+
+def shown(name: str) -> str:
+    """MSG-1: one naming of a direction - a defined stream is "<signal> TX"; when the signal's own name already says
+    it (tx_byte), the report writes the name alone, as it does for the same signal found by itself in another file."""
+    m = re.match(r"^(.*) (TX|RX)$", name)
+    if not m:
+        return name
+    tx, rx = bool(_TX.search(m.group(1))), bool(_RX.search(m.group(1)))
+    return m.group(1) if (tx and not rx and m.group(2) == "TX") or (rx and not tx and m.group(2) == "RX") else name
+
+
+def nw(S_: Dict, key: str, n: int) -> str:
+    """A count with its word in the report's language - the singular when it is one ("1 gap", never "1 gap(s)")."""
+    one, many = S_[key]
+    return (one if int(n) == 1 else many).format(n=int(n))
+
+
+def count_words(S_: Dict, r: Dict) -> str:
+    """MSG-1: one count, one wording - what the Messages panel says: "1830 messages found: 1827 good, 2 bad checksum,
+    1 broken" (svcore/protocol.py counts)."""
+    from svcore.protocol import counts
+    c = counts(r)
+    if not c["bad"] and not c["broken"]:
+        return nw(S_, "msg_cnt_all", c["found"])
+    parts = [nw(S_, "msg_n_good", c["good"])] + ([nw(S_, "msg_n_bad", c["bad"])] if c["bad"] else []) \
+        + ([nw(S_, "msg_n_broken", c["broken"])] if c["broken"] else [])
+    return S_["msg_cnt_found"].format(msgs=nw(S_, "msg_n_msgs", c["found"]), parts=", ".join(parts))
 
 
 def find_streams(store, rids: Sequence[str], defs: Optional[Sequence[Dict]] = None) -> List[Dict]:
@@ -81,11 +138,11 @@ def find_streams(store, rids: Sequence[str], defs: Optional[Sequence[Dict]] = No
     from svcore import bytestream as bs
     out: List[Dict] = []
     mine = defined_streams(store, rids, defs or [])
-    taken = {i for _r, _n, ids, _p in mine for i in ids}
-    for rid, name, ids, prm in mine:
+    taken = {i for _r, _n, ids, _p, _t in mine for i in ids}
+    for rid, name, ids, prm, tn in mine:
         try:
             sigs = [_sig(store, i) for i in ids]
-            out.append({"name": name, "rid": rid, "ids": ids, "params": prm, "r": _text(sigs, prm) or bs.decode(sigs, prm)})
+            out.append({"name": name, "rid": rid, "ids": ids, "params": prm, "tnames": tn, "r": _text(sigs, prm) or bs.decode(sigs, prm)})
         except bs.StreamError as e:
             out.append({"name": name, "rid": rid, "ids": ids, "params": prm, "error": str(e)})
     for rid in rids:
@@ -141,7 +198,7 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
     force = {k: o[k] for k in ("header", "length", "type", "checksum", "stuffing") if k in o}
     streams = find_streams(st, rids, defs)
     for s_ in [x for x in streams if x.get("error")]:
-        p.say("⚠ **%s**: %s" % (s_["name"], s_["error"]))
+        p.say("⚠ **%s**: %s" % (shown(s_["name"]), s_["error"]))
     streams = [x for x in streams if not x.get("error")]
     if force:                                            # forced framing: decode the byte-like signals again with it
         again = []
@@ -165,19 +222,30 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
     hist_dur: List[dict] = []
     totals(p, streams, rids)
     k = 0
+    # the same signal with the same framing in another file (the same channel recorded again): its types are named as
+    # the user named them once
+    named = {(shown(x["name"]), repr(structure(x["r"], S_))): x["tnames"] for x in streams if x.get("tnames") and not x["r"].get("text")}
+    streams = [x if x.get("tnames") or x["r"].get("text") else {**x, "tnames": named.get((shown(x["name"]), repr(structure(x["r"], S_))), {})} for x in streams]
+    packets: Dict[str, str] = {}                         # MSG-1: a packet's make-up is written once per distinct framing
     for s_ in streams:
-        r, name = s_["r"], s_["name"]
+        r, name = s_["r"], shown(s_["name"])
         file = " (%s)" % _name(st, s_["rid"]) if len(rids) > 1 else ""
         cs = r["checksum"]
-        cst = S_["msg_cs"].format(s=cs["scheme"], e=r["errors"]) if cs else S_["msg_nocs"]
-        lost = S_["msg_lost"].format(r=r["resyncs"], o=r["outside"]) if r["resyncs"] or r["outside"] else ""
-        p.say(S_["msg_intro"].format(name=name, file=file, n=r["count"], d=secs(r["duration"]), bytes=r["bytes"], h=r["header"] or r.get("stuffing", "").upper(), cs=cst) + lost)
+        cst = S_["msg_cs"].format(s=cs["scheme"]) if cs else S_["msg_nocs"]
+        lost = S_["msg_lost"].format(o=nw(S_, "msg_n_bytes", r["outside"])) if r["outside"] else ""
+        p.say(S_["msg_intro"].format(name=name, file=file, cnt=count_words(S_, r), d=secs(r["duration"]), bytes=nw(S_, "msg_n_bytes", r["bytes"]),
+                                     h=r["header"] or r.get("stuffing", "").upper(), cs=cst) + lost)
         if r.get("text"):
             p.say(S_["msg_text"].format(s=r["header"]))
         else:
-            p.say(S_["msg_struct"])
-            p.say(table(S_["msg_struct_head"], structure(r, S_)))
-        rows = [[tname(r, x["type"]) if r["typeOffset"] is not None else "—", str(x["count"]), pct(x["share"]),
+            same = repr(structure(r, S_))                 # the framing itself, whatever the types are named
+            if same in packets:
+                p.say(S_["msg_struct_same"].format(name=packets[same]))
+            else:
+                packets[same] = name + file
+                p.say(S_["msg_struct"])
+                p.say(table(S_["msg_struct_head"], structure(r, S_, s_)))
+        rows = [[tname(s_, x["type"]) if r["typeOffset"] is not None else "—", str(x["count"]), pct(x["share"]),
                  ", ".join(str(v) for v in x["lengths"]), fmt(x["rate"]), secs(x["period"]),
                  "—" if x["jitter"] is None else "0" if x["jitter"] < 1e-9 else "%.3g" % (x["jitter"] * 1000),
                  "—" if x.get("duration") is None else "%.3g / %.3g" % (x["duration"] * 1000, x["maxDuration"] * 1000),
@@ -186,24 +254,21 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
         p.say(table(S_["msg_head"], rows))
         od = r["order"]
         if od["period"]:
-            seq = " ".join(tname(r, v) for v in od["sequence"][:24]) + (" …" if len(od["sequence"]) > 24 else "")
+            seq = " ".join(tname(s_, v, True) for v in od["sequence"][:24]) + (" …" if len(od["sequence"]) > 24 else "")
             p.say(S_["msg_order"].format(p=od["period"], seq=seq, f=pct(od["fit"])))
         elif od["transitions"]:
-            p.say(S_["msg_trans"].format(list=", ".join("%s → %s (%d)" % (tname(r, x["from"]), tname(r, x["to"]), x["count"]) for x in od["transitions"][:6])))
-        if r["typeOffset"] is not None and r["count"] > 1:
-            ty = r["messages"]["type"]
-            k_ = min(40, len(ty))
-            p.say(S_["msg_seq"].format(n=k_, t=secs(float(r["messages"]["t"][0])), list=" ".join(tname(r, v) for v in ty[:k_])))
+            p.say(S_["msg_trans"].format(list=", ".join("%s → %s (%d)" % (tname(s_, x["from"], True), tname(s_, x["to"], True), x["count"]) for x in od["transitions"][:6])))
         if r["gaps"]:
             p.say(S_["msg_gaps"].format(list=", ".join(S_["msg_gap"].format(dt=secs(g["dt"]), a=secs(g["from"])) for g in r["gaps"])))
         label = name + file
         if r["errors"]:
-            p.hl("warn", 5 + r["errors"], S_["msg_hl_err"].format(name=label, e=r["errors"], n=r["count"]))
+            p.hl("warn", 5 + r["errors"], S_["msg_hl_err"].format(name=label, errs=nw(S_, "msg_n_errs", r["errors"]), msgs=nw(S_, "msg_n_msgs", r["count"])))
         for g in r["gaps"][:2]:
             p.hl("warn", 3 + g["dt"], S_["msg_hl_gap"].format(name=label, dt=secs(g["dt"]), a=secs(g["from"])))
         if r["resyncs"]:
-            p.hl("info", 1 + r["resyncs"], S_["msg_hl_resync"].format(name=label, r=r["resyncs"]))
-        p.hl("info", 0.5, S_["msg_hl"].format(name=label, n=r["count"], k=len(r["types"]), h=r["header"] or r.get("stuffing", "").upper()))
+            p.hl("info", 1 + r["resyncs"], S_["msg_hl_resync"].format(name=label, broken=nw(S_, "msg_n_brokenf", r["resyncs"])))
+        p.hl("info", 0.5, S_["msg_hl"].format(name=label, msgs=nw(S_, "msg_n_msgs", r["count"] + r["resyncs"]), types=nw(S_, "msg_n_types", len(r["types"])),
+                                              h=r["header"] or r.get("stuffing", "").upper()))
         m = r["messages"]
         t = np.asarray(m["t"], dtype=np.float64)
         if len(t) < 2:
@@ -214,7 +279,7 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
         for x in r["types"][:8]:
             sel = m["type"] == x["type"] if r["typeOffset"] is not None else np.ones(len(t), dtype=bool)
             tt = t[sel]
-            lab = "%s %s" % (name, tname(r, x["type"])) if r["typeOffset"] is not None else name
+            lab = "%s %s" % (name, tname(s_, x["type"], True)) if r["typeOffset"] is not None else name
             cnt, _e = np.histogram(tt, edges)
             rate_lines.append(sig_line(p.series(lab, edges[:-1] + 0.5, cnt.astype(np.float64)), lab, k))
             if len(tt) > 1:
@@ -274,19 +339,22 @@ def totals(p: Part, streams: List[Dict], rids: Sequence[str]):
         r = s_["r"]
         un = max(0, int(r["bytes"]) - int(r.get("inFrames") or r["bytes"])) if not r.get("text") else 0
         lg = max((g["dt"] for g in r["gaps"]), default=0.0)
-        rate = r["count"] / r["duration"] if r.get("duration") else None
-        name = s_["name"] + (" (%s)" % _name(p.store, s_["rid"]) if len(rids) > 1 else "")
-        rows.append([name, str(r["count"]), str(len(r["types"])), str(r["bytes"]), "%d (%s)" % (un, pct(un / r["bytes"] if r["bytes"] else 0.0)),
+        rate = (r["count"] + r["resyncs"]) / r["duration"] if r.get("duration") else None
+        name = shown(s_["name"]) + (" (%s)" % _name(p.store, s_["rid"]) if len(rids) > 1 else "")
+        found = r["count"] + r["resyncs"]               # MSG-1: the one count - the broken ones are messages found too
+        rows.append([name, str(found), str(len(r["types"])), str(r["bytes"]), "%d (%s)" % (un, pct(un / r["bytes"] if r["bytes"] else 0.0)),
                      str(r["errors"]) if r["checksum"] else "—", str(len(r["gaps"])), secs(lg) if lg else "—", fmt(rate) if rate else "—"])
-        tot["n"] += r["count"]
+        tot["n"] += found
         tot["types"] |= {(s_["name"], x["type"]) for x in r["types"]}
         tot["bytes"] += r["bytes"]
         tot["un"] += un
         tot["e"] += r["errors"]
         tot["g"] += len(r["gaps"])
         tot["lg"] = max(tot["lg"], lg)
-    p.say(S_["msg_tot"].format(n=tot["n"], k=len(tot["types"]), s=len(streams), bytes=tot["bytes"], un=tot["un"],
-                               unp=pct(tot["un"] / tot["bytes"] if tot["bytes"] else 0.0), e=tot["e"], g=tot["g"], lg=secs(tot["lg"])))
+    p.say(S_["msg_tot"].format(msgs=nw(S_, "msg_n_msgs", tot["n"]), types=nw(S_, "msg_n_types", len(tot["types"])), streams=nw(S_, "msg_n_streams", len(streams)),
+                               bytes=nw(S_, "msg_n_bytes", tot["bytes"]), un=tot["un"], unp=pct(tot["un"] / tot["bytes"] if tot["bytes"] else 0.0),
+                               errs=nw(S_, "msg_n_errs", tot["e"]), gaps=nw(S_, "msg_n_gaps", tot["g"]),
+                               lg=nw(S_, "msg_tot_lg", tot["g"]).format(lg=secs(tot["lg"])) if tot["g"] else ""))
     if len(rows) > 1:
         rows.append(["**%s**" % S_["msg_tot_all"], str(tot["n"]), str(len(tot["types"])), str(tot["bytes"]),
                      "%d (%s)" % (tot["un"], pct(tot["un"] / tot["bytes"] if tot["bytes"] else 0.0)), str(tot["e"]), str(tot["g"]),
@@ -312,11 +380,12 @@ def links(p: Part, streams: List[Dict], rids: Sequence[str], hist: Optional[List
             continue
         # the side that sends (TX) first
         ss = sorted(ss, key=lambda x: (0 if re.search(r"tx|send|out|up", x["name"], re.I) else 1, x["name"]))
-        a, b = ss[0]["name"], ss[1]["name"]
+        a, b = shown(ss[0]["name"]), shown(ss[1]["name"])
         e = bs.exchange(ss[0]["r"], ss[1]["r"], (a, b), bs.reply_within(ss[0].get("params"), ss[1].get("params")))
+        of = {a: ss[0], b: ss[1]}                        # a direction's stream: its types by their names
         hs = e["handshake"]
         if hs:
-            seq = lambda h: " → ".join("%s %s" % (x["dir"], hexb(x["type"])) for x in h["steps"])
+            seq = lambda h: " → ".join("%s %s" % (x["dir"], tname(of[x["dir"]], x["type"], True)) for x in h["steps"])
             p.say(S_["msg_hs"].format(t=secs(hs[0]["t"]), seq=seq(hs[0])))
             for h in hs[1:]:
                 p.say(S_["msg_hs_again"].format(t=secs(h["t"]), seq=seq(h)))
@@ -329,13 +398,13 @@ def links(p: Part, streams: List[Dict], rids: Sequence[str], hist: Optional[List
         for q in e["pairs"]:
             lt = q["latency"] or {}
             ms = lambda v: "—" if v is None else "%.3g" % (v * 1000)
-            rows.append(["%s %s" % (q["from"], hexb(q["request"])), "%s %s" % (q["to"], hexb(q["reply"])),
+            rows.append(["%s %s" % (q["from"], tname(of[q["from"]], q["request"])), "%s %s" % (q["to"], tname(of[q["to"]], q["reply"])),
                          S_["msg_by_id"].format(j=q["echo"]["request"]) if q["echo"] else S_["msg_by_next"],
                          str(q["requests"]), str(q["replies"]), str(len(q["unanswered"])), str(len(q["retries"])),
                          ms(lt.get("mean")), ms(lt.get("p95")), ms(lt.get("max")), secs(lt.get("tmax")), str(len(q["orphans"]))])
         p.say(table(S_["msg_link_head"], rows))
         for k, q in enumerate(e["pairs"]):
-            req = hexb(q["request"])
+            req = tname(of[q["from"]], q["request"], True)
             if q["unanswered"]:
                 p.say(S_["msg_unans"].format(req=req, n=len(q["unanswered"]), list=_times(q["unanswered"])))
                 p.hl("warn", 4 + len(q["unanswered"]), S_["msg_hl_unans"].format(a=a, b=b, n=len(q["unanswered"]), m=q["requests"] - len(q["retries"]), req=req))
@@ -345,7 +414,7 @@ def links(p: Part, streams: List[Dict], rids: Sequence[str], hist: Optional[List
             lt = q["latency"]
             if lt and q["replies"] >= 5:
                 p.hl("info", 1, S_["msg_hl_lat"].format(a=a, b=b, req=req, mean="%.3g" % (lt["mean"] * 1000), max="%.3g" % (lt["max"] * 1000), t=secs(lt["tmax"])))
-                lab = "%s → %s" % (req, hexb(q["reply"]))
+                lab = "%s → %s" % (req, tname(of[q["to"]], q["reply"], True))
                 if len(rids) > 1:
                     lab = "%s: %s" % (_name(p.store, rid), lab)
                 lines.append(sig_line(p.series(lab + " latency", q["t"], q["lat"]), lab, len(lines)))
@@ -391,7 +460,7 @@ def anomaly_table(p: Part, streams: List[Dict], rids: Sequence[str]):
         return str(v) if first or not files or v == b else "%d (%+d)" % (v, v - b)
     out = []
     for k_, (rid, name, r) in enumerate(rows):
-        out.append([_name(p.store, rid), name, cell(r["total"], base["total"], k_ == 0)]
+        out.append([_name(p.store, rid), " ↔ ".join(shown(x) for x in name.split(" ↔ ")), cell(r["total"], base["total"], k_ == 0)]
                    + [cell(r["byCause"][c], base["byCause"][c], k_ == 0) for c in ("link", "capture", "none")]
                    + [cell(r["counts"][k], base["counts"][k], k_ == 0) for k in kinds])
     p.say(S_["msg_anom_files"].format(n=len({rid for rid, _n, _r in rows}), f=_name(p.store, rows[0][0])) if files else S_["msg_anom"])
@@ -426,9 +495,11 @@ def differences(p: Part, rows: List[Tuple[str, Dict]]):
         p.say("\n".join("- " + ln for ln in lines))
 
 
-def structure(r: Dict, S_: Dict[str, Any]) -> List[List[str]]:
-    """The packet's parts: the fixed header, the length / type bytes, the payload (per type), the checksum."""
+def structure(r: Dict, S_: Dict[str, Any], s_: Optional[Dict] = None) -> List[List[str]]:
+    """The packet's parts: the fixed header, the length / type bytes, the payload (per type), the checksum. `s_`: the
+    stream, for its types' names (without it the type bytes in hex - the framing alone)."""
     from svcore.bytestream import ck_len
+    tn = (lambda v: tname(s_, v)) if s_ else hexb
     F, W = S_["msg_f"], S_["msg_w"]
     rule, toff, cs = r["rule"], r["typeOffset"], r["checksum"]
     k = ck_len(cs["scheme"]) if cs else 0
@@ -442,16 +513,16 @@ def structure(r: Dict, S_: Dict[str, Any]) -> List[List[str]]:
         fields.append((rule["off"], [F["length"], str(rule["off"]) if n2 == 1 else "%d–%d" % (rule["off"], rule["off"] + n2 - 1),
                                      W["length"].format(a=rule["add"]) if n2 == 1 else W["length2"].format(n=n2, o="LSB" if rule.get("endian", "le") == "le" else "MSB", a=rule["add"])]))
     if toff is not None:
-        kinds = ", ".join(hexb(x["type"]) for x in sorted(r["types"], key=lambda x: x["type"]))
+        kinds = ", ".join(tn(x["type"]) for x in sorted(r["types"], key=lambda x: x["type"]))
         fields.append((toff, [F["type"], str(toff), W["type_len" if rule["how"] == "type" else "type"].format(n=len(r["types"]), list=kinds)]))
     fields.sort()
     rows += [f for _o, f in fields]
     start = max([hl - 1] + [o for o, _f in fields]) + 1
     lens = sorted({L for x in r["types"] for L in x["lengths"]})
     if len(lens) == 1:
-        rows.append([F["payload"], "%d–%d" % (start, lens[0] - k - 1), W["payload_fixed"].format(n=lens[0] - k - start)])
+        rows.append([F["payload"], "%d–%d" % (start, lens[0] - k - 1), nw(S_, "msg_n_bytes", lens[0] - k - start)])
     else:
-        per = ", ".join(S_["msg_per"].format(t=hexb(x["type"]) if toff is not None else "?", n=x["lengths"][0] - k - start)
+        per = ", ".join(S_["msg_per"].format(t=tn(x["type"]) if toff is not None else "?", bytes=nw(S_, "msg_n_bytes", x["lengths"][0] - k - start))
                         for x in sorted(r["types"], key=lambda x: x["type"]))
         rows.append([F["payload"], "%d…" % start, W["payload"].format(list=per)])
     if cs:
@@ -460,7 +531,7 @@ def structure(r: Dict, S_: Dict[str, Any]) -> List[List[str]]:
     else:
         rows.append([F["checksum"], "—", W["none"]])
     if rule["how"] == "fixed":
-        rows.append(["", "", W["fixed"].format(n=rule["len"])])
+        rows.append(["", "", W["fixed"].format(bytes=nw(S_, "msg_n_bytes", rule["len"]))])
     return rows
 
 
