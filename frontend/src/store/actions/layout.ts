@@ -547,12 +547,18 @@ export const layoutActions = {
     st.commit((ws) => {
       const tab = activeTab(ws);
       const activeId = tab.plots[tab.active]?.id;
+      const had = new Set(tab.plots.map((p) => p.id));
       // LY2: by row and column (remapGrid), not by order
       const m = remapGrid(tab.plots, Math.max(1, tab.rows), Math.max(1, tab.cols), rows, cols);
       tab.plots = m.plots;
       tab.rows = rows; tab.cols = cols; tab.rowSizes = undefined; tab.colSizes = undefined;
       const a = tab.plots.findIndex((p) => p.id === activeId);
       tab.active = a >= 0 ? a : Math.min(tab.active, tab.plots.length - 1);
+      // US-1: the layout grew while the active plot already holds lines - the first NEW empty plot is where the next
+      // signal goes (it says "click one in the list"); an empty active plot stays the active one
+      const cov = coveredCells(tab);
+      const fresh = tab.plots.findIndex((p, k) => !had.has(p.id) && !cov.has(k) && isEmpty(p));
+      if (fresh >= 0 && tab.plots[tab.active] && !isEmpty(tab.plots[tab.active])) tab.active = fresh;
       return ws;
     });
     if (dropped) {
