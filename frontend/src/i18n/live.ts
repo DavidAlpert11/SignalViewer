@@ -402,4 +402,6 @@ export const en = {
   msgCntAllGood: "{n} messages, all good", msgCntAllGoodOne: "1 message, good", msgCntFound: "{n} found: {parts}", msgCntGood: "{n} good", msgCntGoodOne: "1 good", msgCntBad: "{n} bad checksum", msgCntBadOne: "1 bad checksum", msgCntBroken: "{n} broken", msgCntBrokenOne: "1 broken", msgCntUnknown: "{n} of types not described", msgCntUnknownOne: "1 of a type not described", msgCntWhole: "The whole stream by this structure:",
   msgMakeNone: "No good message is found yet - see what step 2 says",
   msgShapeGaps: "{n} gaps", msgShapeGapsOne: "1 gap", msgShapeMissing: "{n} messages missing", msgShapeMissingOne: "1 message missing", msgCtrMissing: "{n} missing", msgCtrMissingOne: "1 missing", msgCtrRepeated: "{n} repeated", msgCtrRepeatedOne: "1 repeated",
+  msgS1Both: "Both ways - {dir}: TX = {tx}, RX = {rx}", msgS1Change: "change",
+  msgpOffers: "{n} suggestions",
 };

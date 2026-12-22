@@ -399,4 +399,6 @@ export const he: typeof en = {
   msgCntAllGood: "{n} הודעות, כולן תקינות", msgCntAllGoodOne: "הודעה אחת, תקינה", msgCntFound: "נמצאו {n}: {parts}", msgCntGood: "{n} תקינות", msgCntGoodOne: "אחת תקינה", msgCntBad: "{n} עם checksum שגוי", msgCntBadOne: "אחת עם checksum שגוי", msgCntBroken: "{n} שבורות", msgCntBrokenOne: "אחת שבורה", msgCntUnknown: "{n} מסוגים שלא הוגדרו", msgCntUnknownOne: "אחת מסוג שלא הוגדר", msgCntWhole: "כל הזרם לפי המבנה הזה:",
   msgMakeNone: "עוד לא נמצאה הודעה תקינה - ראה מה נאמר בשלב 2",
   msgShapeGaps: "{n} פערים", msgShapeGapsOne: "פער אחד", msgShapeMissing: "{n} הודעות חסרות", msgShapeMissingOne: "הודעה אחת חסרה", msgCtrMissing: "{n} חסרות", msgCtrMissingOne: "אחת חסרה", msgCtrRepeated: "{n} חוזרות", msgCtrRepeatedOne: "אחת חוזרת",
+  msgS1Both: "שני הכיוונים - {dir}: TX = {tx}, RX = {rx}", msgS1Change: "שינוי",
+  msgpOffers: "{n} הצעות",
 };

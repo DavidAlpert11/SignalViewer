@@ -51,12 +51,29 @@ export function streamFor(ids: string[]): MessageStream {
   if (kept) return kept;
   const dir = ids.length === 1 ? directionCandidates(ids[0]).find((s) => DIR_NAME.test(s.name) && !!s.labels && Object.keys(s.labels).length >= 2 && Object.keys(s.labels).length <= 4) : undefined;
   const tx = dir?.labels ? Object.entries(dir.labels).find(([, v]) => /tx|out|send|up/i.test(v))?.[0] ?? Object.keys(dir.labels)[0] : null;
+  // MSG-1: a column of two values - the other one is RX, said as it is ("RX (1)"), not as "Every other value" (that
+  // wording stays for a column of 3-4 values, and for sessions saved that way)
+  const others = dir?.labels ? Object.keys(dir.labels).filter((k) => k !== tx) : [];
+  const rx = others.length === 1 ? Number(others[0]) : undefined;
   const rxName = (id: string) => /(^|[^a-z])rx|recv|receive|down/i.test(bare(id));
   // two signals, one named like TX and one like RX: the two directions of one link (TX first)
   if (ids.length === 2 && rxName(ids[0]) !== rxName(ids[1]))
     return { id: uid(), sources: rxName(ids[0]) ? [ids[1], ids[0]] : ids, carries: "pair" };
   return { id: uid(), sources: ids, carries: dir ? "both" : rxName(ids[0]) ? "rx" : "tx",
-    dir: dir?.id ?? null, txValue: tx === null ? null : Number(tx) };
+    dir: dir?.id ?? null, txValue: tx === null ? null : Number(tx), ...(rx !== undefined ? { rxValue: rx } : {}) };
+}
+
+/** MSG-1: is step 1's answer certain - so the step folds to one line and step 2 starts at the top? A definition kept
+ *  in the session (the user confirmed it); two signals as TX and RX; a direction column whose two texts say TX and
+ *  RX; one signal whose name says its direction. Else (a plain "byte" guessed as TX) the step stays open. */
+export function stepOneCertain(def: MessageStream, kept: boolean): boolean {
+  if (kept || def.carries === "pair") return true;
+  if (def.carries === "both") {
+    const labels = useApp.getState().runs.flatMap((r) => r.signals).find((s) => s.id === def.dir)?.labels ?? {};
+    return def.txValue != null && def.rxValue != null && /tx|out|send|up/i.test(labels[String(def.txValue)] ?? "")
+      && /rx|in|recv|receive|down/i.test(labels[String(def.rxValue)] ?? "");
+  }
+  return def.sources.length === 1 && /(^|[^a-z])(tx|rx)([^a-z]|$)|send|recv|receive|uplink|downlink/i.test(bare(def.sources[0]).replace(/_/g, " "));
 }
 
 /* CH1 (owner, 2026-11-26: "separate TX and RX - an option to define that they are one general channel of request and
@@ -579,16 +596,22 @@ export async function applyDecoding(m: DecodingMatch): Promise<string[]> {
   return made;
 }
 
+/** The key of a decoding template's offer shown as a notice (the Messages panel takes them down when it opens: its
+ *  list shows the same offers). */
+export const DT_OFFER = "dt-offer:";
+
 /** After files open: a file a decoding template fits is said once, with Decode in the toast. */
 export async function offerDecodings(runIds: string[]) {
   if (!runIds.length) return;
   let ms: DecodingMatch[] = [];
   try { ms = (await api.decodingMatch(runIds)).matches; } catch { return; }
   const st = useApp.getState();
+  // MSG-1: the Messages panel shows the same offer as a card in its list - no notice on top of the bytes as well
+  if (st.panel === "messages") return;
   const defined = new Set((st.ws.messageStreams ?? []).map((x) => x.sources.join(",")));
   for (const m of ms.filter((x) => !defined.has(x.sources.join(","))).slice(0, 3)) {
     const file = st.runs.find((r) => r.id === m.run)?.name ?? "";
-    st.toast({ kind: "info", ms: 20000, text: translate(st.lang, "dtOffer" as never, { file, name: m.name }),
+    st.toast({ kind: "info", ms: 20000, key: `${DT_OFFER}${m.key}|${m.run}`, text: translate(st.lang, "dtOffer" as never, { file: ltr(file, st.lang), name: ltr(m.name, st.lang) }),
       action: { label: translate(st.lang, "dtDecode" as never), run: () => { void applyDecoding(m); } } });
   }
 }

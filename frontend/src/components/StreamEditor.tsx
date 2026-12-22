@@ -4,7 +4,7 @@ import { fmtNum, ltr, useT } from "../i18n";
 import { api, type LibraryItem, type MessagesInspect, type MessagesSearch, latest } from "../api";
 import type { MessageStream, Structure } from "../store/model";
 import { countWords, roleWords, timingWords } from "../msgTiming";
-import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecordings, plotMessage, plotTiming, saveToLibrary, streamFor, streamsOf, withFieldNames } from "../messages";
+import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecordings, plotMessage, plotTiming, saveToLibrary, stepOneCertain, streamFor, streamsOf, withFieldNames } from "../messages";
 import StructureEditor, { FrameEditor } from "./StructureEditor";
 import ChannelView from "./ChannelView";
 import ByteView, { type ByteRole } from "./ByteView";
@@ -32,6 +32,8 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
     const d = streamFor(ids);
     return carries && !(useApp.getState().ws.messageStreams ?? []).some((m) => m.id === d.id) ? { ...d, carries, dir: null } : d;
   });
+  // MSG-1: step 1 folds to one line when its answer is certain (kept, or a sure guess) - step 2 starts at the top
+  const [s1Open, setS1Open] = useState(() => !stepOneCertain(def, (useApp.getState().ws.messageStreams ?? []).some((m) => m.id === def.id)));
   const [busy, setBusy] = useState(false);
   const [side, setSide] = useState<string>("");
   const [info, setInfo] = useState<MessagesInspect | null>(null);
@@ -68,6 +70,14 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [both, def.dir]);
   const valName = (x: { v: number; label: string | null }) => x.label ? `${x.label} (${fmtNum(x.v, lang)})` : fmtNum(x.v, lang);
+  const dirName = (v: number | null | undefined) => {
+    if (v == null) return t("msgDlgRxOthers");
+    const x = dirVals?.values.find((y) => y.v === v);
+    return x ? valName(x) : labels[String(v)] ? `${labels[String(v)]} (${fmtNum(v, lang)})` : fmtNum(v, lang);
+  };
+  const s1Line = def.carries === "pair" ? <>TX: <bdi dir="ltr">{bare(def.sources[0])}</bdi> · RX: <bdi dir="ltr">{bare(def.sources[1])}</bdi></>
+    : both && def.dir ? t("msgS1Both", { dir: ltr(dirSig?.name ?? bare(def.dir), lang), tx: ltr(dirName(def.txValue), lang), rx: def.rxValue == null ? dirName(null) : ltr(dirName(def.rxValue), lang) })
+    : t(def.carries === "rx" ? "msgDlgRx" : def.carries === "both" ? "msgDlgBoth" : "msgDlgTx");
   const leftOut = dirVals && def.rxValue != null ? dirVals.values.filter((x) => x.v !== def.txValue && x.v !== def.rxValue).reduce((a, x) => a + x.n, 0) : 0;
   const can = !both || !!def.dir;
   const eff = { ...def, dir: both ? def.dir : null, header: def.header?.trim() || undefined, checksum: def.checksum || undefined, stuffing: def.stuffing || undefined, reply: def.reply || undefined };
@@ -195,6 +205,8 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
       <ol className="msg-steps">
         <li className="msg-step msg-step-1">
           <h4><span className="msg-n">1</span>{t("msgStep1")}</h4>
+          <details className="msg-step1-fold" open={s1Open} onToggle={(e) => setS1Open(e.currentTarget.open)}>
+          <summary><span className="msg-step1-line">{s1Line}</span>{!s1Open && <span className="linklike msg-step1-change">{t("msgS1Change")}</span>}</summary>
           <p className="hint">{t("msgStep1Hint")}</p>
           {def.carries === "pair" && <p className="hint msg-pair-order">TX: <bdi dir="ltr">{bare(def.sources[0])}</bdi> · RX: <bdi dir="ltr">{bare(def.sources[1])}</bdi>{" "}
             <button className="linklike" onClick={() => set({ sources: [def.sources[1], def.sources[0]] })}>{t("msgDlgSwap")}</button></p>}
@@ -231,6 +243,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
               </>}
             </div>
           )}
+          </details>
         </li>
 
         <li className="msg-step msg-step-2">

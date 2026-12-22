@@ -53,3 +53,22 @@ describe("Add a stream: the signals offered (MSG-1)", () => {
     expect(got.map((o) => o.id)).toEqual(["r1/tx_byte", "r4/bytes", "r1/alt"]);        // byte-like names first
   });
 });
+
+describe("step 1's guess (MSG-1)", () => {
+  it("a column of two texts gives TX and RX their real values, and is certain", async () => {
+    const { streamFor, stepOneCertain } = await import("./messages");
+    const { useApp } = await import("./store");
+    const sig = (name: string, labels?: Record<string, string>) => ({ id: `r1/${name}`, name, ...(labels ? { labels } : {}) });
+    useApp.setState({ runs: [{ id: "r1", name: "link.csv", format: "csv", signals: [sig("byte"), sig("dir", { 0: "TX", 1: "RX" }), sig("port", { 0: "a", 1: "b", 2: "c" })] }] as never });
+    const d = streamFor(["r1/byte"]);
+    expect(d).toMatchObject({ carries: "both", dir: "r1/dir", txValue: 0, rxValue: 1 });      // never "Every other value" here
+    expect(stepOneCertain(d, false)).toBe(true);
+    // a plain signal guessed as TX: the step stays open; a name that says the direction, or a kept definition: folded
+    expect(stepOneCertain({ id: "x", sources: ["r1/payload"], carries: "tx" }, false)).toBe(false);
+    expect(stepOneCertain({ id: "x", sources: ["r1/rx_byte"], carries: "rx" }, false)).toBe(true);
+    expect(stepOneCertain({ id: "x", sources: ["r1/payload"], carries: "tx" }, true)).toBe(true);
+    // texts that do not say TX / RX: both ways is guessed, but the user should look
+    useApp.setState({ runs: [{ id: "r1", name: "link.csv", format: "csv", signals: [sig("byte"), sig("dir", { 0: "a", 1: "b" })] }] as never });
+    expect(stepOneCertain(streamFor(["r1/byte"]), false)).toBe(false);
+  });
+});

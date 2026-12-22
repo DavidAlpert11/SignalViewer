@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { actions, useApp } from "../store";
 import { fmtNum, ltr, useT } from "../i18n";
 import { api, type AnomalyKind, type DecodingItem, type DecodingMatch, type LibraryItem, type StreamLink, type StreamRow, latest } from "../api";
-import { applyDecoding, canTemplate, forgetStream, isMessageLog, justMade, keepChannels, messageTypes, saveDecodingTemplate } from "../messages";
+import { DT_OFFER, applyDecoding, canTemplate, forgetStream, isMessageLog, justMade, keepChannels, messageTypes, saveDecodingTemplate } from "../messages";
 import { countWords } from "../msgTiming";
 import { Icon } from "../icons";
 import { confirmAsk, openMenu } from "./Overlays";
@@ -64,6 +64,10 @@ export default function MessagesPanel() {
     return () => { live = false; window.removeEventListener("sv-decodings", both); };
   }, [runIds]);                                // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(loadLib, []);
+  // MSG-1: the offers are cards in this panel's list - the same offers said as notices (made when the files opened)
+  // would lie on top of the bytes: taken down while the panel is open
+  const noticed = useApp((s) => s.toasts.some((x) => x.key?.startsWith(DT_OFFER)));
+  useEffect(() => { if (noticed) useApp.setState((s) => ({ toasts: s.toasts.filter((x) => !x.key?.startsWith(DT_OFFER)) })); }, [noticed]);
   // a signal's right-click: its editor open, at the top of the view
   useEffect(() => {
     if (!focus) return;
@@ -224,21 +228,28 @@ export default function MessagesPanel() {
       {rows === null && !groups.length && <p className="hint">{t("msgpLooking")}</p>}
       {rows !== null && !groups.length && <p className="hint msgp-none">{t("msgpNoStreams")}</p>}
       {!page && addForm}
+      {(() => {
+        const cards = <>
       {fits.filter((m) => !defined.has(m.sources.join(","))).map((m) => (
-        <div key={`${m.key}|${m.run}`} className="card info ch-offer dt-offer" data-template={m.name} data-run={m.run}>
-          <span>{t("dtOffer", { file: ltr(fileName(m.sources[0]), lang), name: ltr(m.name, lang) })}</span>
-          <button className="btn primary sm dt-decode" onClick={() => { void applyDecoding(m); }}>{t("dtDecode")}</button>
-        </div>))}
-      {offers.map((ls) => { const l = ls[0]; return (
-        <div key={l.tx} className="card info ch-offer" data-tx={l.tx} data-rx={l.rx} data-files={ls.length}>
-          <span>{ls.length > 1 ? t("chOfferMany", { tx: nm(l.tx), rx: nm(l.rx), n: ls.length, files: ltr(ls.map((x) => fileName(x.tx)).join(", "), lang) })
-            : files.length > 1 && l.why !== "clock" && l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/")) ? <><bdi dir="ltr">{fileName(l.tx)}</bdi>: </> : ""}
-            {ls.length > 1 ? null : l.why === "clock" ? t("chOfferClock", { tx: nm(l.tx), rx: nm(l.rx), a: ltr(fileName(l.tx), lang), b: ltr(fileName(l.rx), lang), s: (l.shift ?? 0).toFixed(3) })
-            : l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/"))
-            ? t(l.why === "replies" ? "chOfferReplies" : "chOffer", { tx: nm(l.tx), rx: nm(l.rx) })
-            : t("chOfferFiles", { tx: nm(l.tx), rx: nm(l.rx), a: ltr(fileName(l.tx), lang), b: ltr(fileName(l.rx), lang) })}</span>
-          <button className="btn primary sm ch-make" onClick={() => oneChannel(ls)}>{t(ls.length > 1 ? "chMakeMany" : "chMake")}</button>
-        </div>); })}
+          <div key={`${m.key}|${m.run}`} className="card info ch-offer dt-offer" data-template={m.name} data-run={m.run}>
+            <span>{t("dtOffer", { file: ltr(fileName(m.sources[0]), lang), name: ltr(m.name, lang) })}</span>
+            <button className="btn primary sm dt-decode" onClick={() => { void applyDecoding(m); }}>{t("dtDecode")}</button>
+          </div>))}
+        {offers.map((ls) => { const l = ls[0]; return (
+          <div key={l.tx} className="card info ch-offer" data-tx={l.tx} data-rx={l.rx} data-files={ls.length}>
+            <span>{ls.length > 1 ? t("chOfferMany", { tx: nm(l.tx), rx: nm(l.rx), n: ls.length, files: ltr(ls.map((x) => fileName(x.tx)).join(", "), lang) })
+              : files.length > 1 && l.why !== "clock" && l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/")) ? <><bdi dir="ltr">{fileName(l.tx)}</bdi>: </> : ""}
+              {ls.length > 1 ? null : l.why === "clock" ? t("chOfferClock", { tx: nm(l.tx), rx: nm(l.rx), a: ltr(fileName(l.tx), lang), b: ltr(fileName(l.rx), lang), s: (l.shift ?? 0).toFixed(3) })
+              : l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/"))
+              ? t(l.why === "replies" ? "chOfferReplies" : "chOffer", { tx: nm(l.tx), rx: nm(l.rx) })
+              : t("chOfferFiles", { tx: nm(l.tx), rx: nm(l.rx), a: ltr(fileName(l.tx), lang), b: ltr(fileName(l.rx), lang) })}</span>
+            <button className="btn primary sm ch-make" onClick={() => oneChannel(ls)}>{t(ls.length > 1 ? "chMakeMany" : "chMake")}</button>
+          </div>); })}
+        </>;
+        // MSG-1: once a stream is defined the suggestions fold to one line - three cards pushed the streams off the screen
+        const n = fits.filter((m) => !defined.has(m.sources.join(","))).length + offers.length;
+        return n >= 2 && defs?.length ? <details className="msgp-offers"><summary>{t("msgpOffers", { n })}</summary>{cards}</details> : cards;
+      })()}
       {groups.map(([key, rs]) => {
         const ids = key.split(",");
         const on = page ? current?.[0] === key && !formOpen : open.includes(key);

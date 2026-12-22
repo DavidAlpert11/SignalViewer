@@ -111,6 +111,10 @@
 .msg-step h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: var(--fs-m); color: var(--ink-strong); }
 .msg-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--amber); color: var(--amber-ink); font-size: var(--fs-m); font-weight: 700; flex: none; }
 .msg-step > .hint { margin: 0 0 6px; }
+/* MSG-1: step 1 in one line while its answer is certain */
+.msg-step1-fold > summary { cursor: pointer; color: var(--ink); }
+.msg-step1-fold > summary .msg-step1-change { margin-inline-start: var(--sp-2); }
+.msg-step1-fold[open] > summary { color: var(--muted); margin-bottom: var(--sp-1); }
 .msg-pats { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 6px; }
 .msg-pat { cursor: pointer; font-family: "IBM Plex Mono", Consolas, monospace; }
 .msg-pat .msg-pat-n { color: var(--muted); }
@@ -191,3 +195,4 @@
 .msg-msg-head .msg-when input { width: 4.5em; flex: none; }
 .msg-f-more label { white-space: nowrap; }
 .msg-f-count, .msg-f-stride { width: 5em; }
+.msgp-offers > summary { cursor: pointer; padding: var(--sp-1) 0; color: var(--ink); font-size: var(--fs-s); }
