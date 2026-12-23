@@ -55,7 +55,7 @@ run (`submit_mode: "run"`, or on this PC), the command may use:
 |---|---|
 | `{{azimuth}}` - any input column of the run, by its table's own name (parameters, scenarios, design choices) | the run's value: `30` |
 | `{{run_index}}` | the run's number in the study: 1, 2, 3 … - unique in the whole study and kept with the run (a later round continues the count, *Re-run failed* keeps it) |
-| `{{param_pairs}}` - an argument of its own | several arguments: `azimuth 30 distance 1000 wind 5` - the shared parameters in the study's order, then the run's other columns |
+| `{{param_pairs}}` - an argument of its own | several arguments: `azimuth 30 distance 1000 wind 5` - in the order of the columns in *Columns and goal* (without one: the shared parameters in the study's order, then the run's other columns) |
 | `{{param_count}}` | how many pairs `{{param_pairs}}` gives: `3` |
 
 ```json

@@ -1009,6 +1009,13 @@
     "additionalProperties": true
    }
   },
+  "column_order": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "CO-1: the columns in the order the user set them in Columns (the study's own names): {{param_pairs}} sends the inputs in it. A name not listed comes after, in the order of a study without it (parameters, scenarios, the rest); a name with no column is skipped. Optional."
+  },
   "workspace": {
    "type": [
     "object",
