@@ -48,7 +48,6 @@ import { chooseMany, prompt } from "../Overlays";
 import { Stat } from "./Shape";
 import { Field } from "./Field";
 import { SourceCell } from "./CommandPreview";
-import { ColumnsFileButton } from "./ColumnsFile";
 import { TreeEditor } from "./OptionsEditor";
 
 /** an input: its envelope (values to run) is typed here */
@@ -209,7 +208,6 @@ export default function PlanColumns() {
         <div className="sw-toolrow" role="toolbar" aria-label={t("swStepColumns")}>
           <button className="btn outline pl-add" onClick={() => go("new")}><Icon.Plus width={14} height={14} /> {t("plAddColumn")}</button>
           <button className="btn outline pl-paste" onClick={() => { void paste(); }}>{t("plPaste")}…</button>
-          <ColumnsFileButton />
           {/* off by default: only for a program whose values are fields of a file; with one set it stays */}
           {!Object.keys(src).length && <button className={`btn outline pl-files${files ? " on" : ""}`} aria-pressed={files} title={t("suSourcesTip")} onClick={() => setFiles(!files)}>{t("plFiles")}</button>}
           <span className="spacer" />

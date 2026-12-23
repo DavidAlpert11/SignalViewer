@@ -20,6 +20,8 @@
 
 - **Sweeps from the command line and by an AI agent, whole.** `study-new` reads a command line that works, a table or a saved set-up; `study-set` sets columns, goal and limits; `study-preview`, `study-try`, `study-rounds`, `study-setup`, `study-report`, `study-stop` and `study-help` do what the screens do. Every ranking answer says which rounds and runs it was computed on. `open` takes a study to Sweeps and `view` says which one is open.
 
+- **Sweeps, *Save ▾ > Export*** also writes the columns and the goal as a CSV to edit in Excel; *From a template…* takes it back and says which line is wrong when one is. A new command line can be pasted over a study that has rounds: its goal, values and rounds stay, and an input the line lacks is asked about.
+
 ### Fixed
 
 - **Sweeps, *Remove duplicate rows* did nothing** while the source column was added, which is the default.

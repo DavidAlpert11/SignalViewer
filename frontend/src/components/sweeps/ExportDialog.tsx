@@ -16,25 +16,30 @@ import { sendReportToConfluence } from "../../clip";
 import { useEscape } from "../Overlays";
 import { paneImage } from "../../sweeps/paneImage";
 import { writeTable } from "../../sweeps/tableExport";
+import { columnsText } from "../../sweeps/columnsFile";
+import { studyApi } from "../../sweeps/studyApi";
+import { useStudyPanel } from "../../sweeps/studyStore";
 
-type Kind = "table" | "kept" | "answer" | "charts" | "confluence";
-const ORDER: Kind[] = ["table", "kept", "answer", "charts", "confluence"];
+type Kind = "columns" | "table" | "kept" | "answer" | "charts" | "confluence";
+const ORDER: Kind[] = ["table", "kept", "answer", "charts", "columns", "confluence"];
 
-export default function ExportDialog({ study, onClose }: { study: Study; onClose: () => void }) {
+export default function ExportDialog({ study, onClose }: { /** the table shown; none: a study before its first results */ study?: Study; onClose: () => void }) {
   const t = useT();
   useEscape(onClose);
   const charts = () => [...document.querySelectorAll<HTMLElement>(".sw-desk .sw-pane")];
   const hasCharts = charts().length > 0;
-  const can: Record<Kind, boolean> = { table: true, kept: !!study.answer, answer: !!study.answer, charts: hasCharts, confluence: !!study.answer };
-  const [pick, setPick] = useState<Record<Kind, boolean>>({ table: true, kept: false, answer: !!study.answer, charts: false, confluence: false });
+  const whole = useStudyPanel((s) => (s.open && !s.demo ? s.study : null));          // its columns and goal, to edit in Excel
+  const answer = !!study?.answer;
+  const can: Record<Kind, boolean> = { table: !!study, kept: answer, answer, charts: hasCharts && !!study, columns: !!whole, confluence: answer };
+  const [pick, setPick] = useState<Record<Kind, boolean>>({ table: !!study, kept: false, answer, charts: false, columns: !study, confluence: false });
   const [fmt, setFmt] = useState<"csv" | "xlsx">("csv");
   const [busy, setBusy] = useState(false);
   const chosen = ORDER.filter((k) => pick[k] && can[k]);
   const files = chosen.filter((k) => k !== "confluence");
-  const stem = study.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, "_") || "study";
+  const stem = (study?.name ?? whole?.name ?? "").replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, "_") || "study";
   const label: Record<Kind, string> = { table: t("swExpTable"), kept: t("swExpKept"), answer: t("swExpAnswer"), charts: t("swExpCharts", { n: charts().length }),
-    confluence: t("swExpConfluence") };
-  const why: Partial<Record<Kind, string>> = { kept: t("swExpNeedsAnswer"), answer: t("swExpNeedsAnswer"), charts: t("swExpNeedsCharts"), confluence: t("swExpNeedsAnswer") };
+    columns: t("ssColumnsCsv"), confluence: t("swExpConfluence") };
+  const why: Partial<Record<Kind, string>> = { table: t("ssExpNeedsTable"), columns: t("ssColumnsCsvNone"), kept: t("swExpNeedsAnswer"), answer: t("swExpNeedsAnswer"), charts: t("swExpNeedsCharts"), confluence: t("swExpNeedsAnswer") };
 
   const go = async () => {
     if (!chosen.length) return;
@@ -49,15 +54,16 @@ export default function ExportDialog({ study, onClose }: { study: Study; onClose
     const done: string[] = [];
     try {
       const ext = fmt === "xlsx" ? ".xlsx" : ".csv";
-      if (pick.table && can.table) {
+      if (pick.columns && whole) done.push((await studyApi.columnsSave({ path: at(`${stem}_columns.csv`) }, columnsText(whole))).path);
+      if (study && pick.table && can.table) {
         const tb = study.tables.find((x) => x.id === study.tableId) ?? study.tables[0];
         if (tb) { const r = await writeTable(t, study, tb, at(`${stem}_table${ext}`)); if (r) done.push(r.path); }
       }
-      if (pick.kept && can.kept) {
+      if (study && pick.kept && can.kept) {
         const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), { select: runSelection(study) }, at(`${stem}_kept${ext}`));
         done.push(r.path);
       }
-      if (pick.answer && can.answer) {
+      if (study && pick.answer && can.answer) {
         const r = await writeAnswer(study, at(`${stem}_answer.csv`));
         if (r) done.push(r.path);
       }
@@ -72,11 +78,11 @@ export default function ExportDialog({ study, onClose }: { study: Study; onClose
         }
       }
       if (done.length) {
-        useSweeps.getState().journal("export", { path: dir!, n: done.length });
+        if (study) useSweeps.getState().journal("export", { path: dir!, n: done.length });
         notify(t("swExpDone", { n: done.length, dir: dir! }), "info", 12000);
       }
       onClose();
-      if (pick.confluence && can.confluence) {
+      if (study && pick.confluence && can.confluence) {
         const { body, title } = await sweepReportBody(study);
         await sendReportToConfluence(body, title);
       }

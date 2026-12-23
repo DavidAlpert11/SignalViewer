@@ -63,7 +63,7 @@ export const en = {
   ssSaveTpl: "A template", ssSaveTplWhat: "The columns, the goal and how it runs, with no results: start another study from it.",
   ssSaveTplTableWhat: "What each column is, the goal and the plots, with no results: for the next table like this one.",
   ssSaveExport: "Export…", ssSaveExportWhat: "Files for others: the table, the best, the charts.",
-  ssSaveExportNone: "Files for others - once a table of results is open.",
+  ssSaveExportNone: "The columns and the goal, for Excel. The table, the best and the charts: once there are results.",
   ssSavedAt: "Saved at {time} in {name}", ssSavedAs: "Saved in {name}", ssSavedNot: "Not saved in a file yet",
   ssSavedSince: "changed since", ssSavedKept: "Kept for the next start; no file of its own yet",
   // the one set-up, taken into the study in hand
@@ -85,8 +85,19 @@ export const en = {
   ssTake: "Take it", ssTaken: "Taken from {name}: {list}. Ctrl+Z brings yours back.",
   ssDelete: "Delete this template", ssDeleteAsk: "Delete the template {name}?",
   ssErr_unreadable: "{path} could not be read.", ssErr_not_a_setup: "{name} is no template: a study, a template, a columns file or a saved command is.",
-  ssErr_line: "Line {line} of the columns file is not understood ({word}).", ssErr_header: "The columns file has to begin with a header line: name,role,values,file,link",
-  ssErr_extra: "The columns file could not be read.",
+  ssErr_line: "Line {line} of the columns file is not understood ({word}).",
+  ssSetupBad: "a line in it cannot be read",
+  // the sample table beside Open files
+  ssSample: "What a results table looks like",
+  ssSampleParam: "what you change to find the best", ssSampleHold: "what is not yours to choose, such as wind", ssSampleOut: "A result", ssSampleOutput: "what each run measured, usually the last columns",
+  ssSampleNote: "A row for each run. The order of the columns does not matter and the names are yours: what each one is, is guessed and can be changed. A folder with a file per run works too.",
+  // a line pasted over the open study
+  ssAsStudy: "as in the study: {values}", ssAsStudyNone: "as in the study: no values yet",
+  ssLost: "{name} is in the study, and not in this line.", ssLostRounds: "What rounds ran with it stays.",
+  ssLostKeep: "Keep it", ssLostOut: "Take it out of the study",
+  ssOpenLost: "what happens to {name}", ssIntoGo: "Write it into the study", ssIntoDone: "The new line is in the study. The goal and the rounds are as they were; Ctrl+Z brings the old line back.",
+  ssIntoKept: "{names}: still in the study and the line does not send it, so no round goes until it is added to the line.",
+  ssColumnsCsv: "The columns and the goal (CSV, to edit in Excel and take back with From a template…)", ssColumnsCsvNone: "for a study that runs a program", ssExpNeedsTable: "once a table of results is open",
   ssTablesIn: "{n} tables, together in one study. Merge makes one table of them.",
   ssTableFailed: "{name} was not added: {why}",
 };

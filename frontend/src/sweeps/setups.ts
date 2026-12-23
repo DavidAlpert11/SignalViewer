@@ -15,14 +15,17 @@ export type Setup = { name: string; path: string; has: string[]; kind: string; w
 export type Part = SetupParts["has"][number];
 export const PARTS: Part[] = ["columns", "goal", "run"];
 
+/** what can be wrong in a columns file, by the server's code */
+const COLUMN_ERRORS: Record<string, TKey> = { header: "cfErr_header", bad_role: "cfErr_role", column_exists: "cfErr_twice", empty: "cfErr_empty", extra: "cfErr_extra",
+  bad_number: "cfErr_number", sense: "cfErr_sense" };
 /** Why a set-up could not be read, in the page's language. */
 export function setupError(t: TFn, e: Said): string {
   const a = e.args ?? {}, line = Number(a.line ?? 0);
   if (e.code === "unreadable") return t("ssErr_unreadable", { path: String(a.path ?? "") });
   if (e.code === "not_a_setup") return t("ssErr_not_a_setup", { name: `\u2068${String(a.name ?? "")}\u2069` });
-  if (e.code === "header") return t("ssErr_header");
-  if (line) return t("ssErr_line", { line, word: `\u2068${String(a.word ?? "")}\u2069` });
-  return e.code === "extra" ? t("ssErr_extra") : e.text ?? e.code;
+  const w = `\u2068${String(a.word ?? "")}\u2069`, said = COLUMN_ERRORS[e.code];
+  if (said && line) return t(said, { l: String(line), w });
+  return line ? t("ssErr_line", { line, word: w }) : e.text ?? e.code;
 }
 
 /** A new study from any of them: a study template brings its scripts too; a columns file or a command, what it has. */
