@@ -303,10 +303,10 @@ describe("EV2: how each run is started", () => {
 describe("EV3: where the runs write", () => {
   it("a new study writes into the round's own folder and asks before emptying it; a folder replaces the glob", () => {
     let s = newSetupStudy("PID");
-    expect(s.launcher?.results).toEqual({ dir: "{{round_dir}}/results", pattern: "*.csv", clean: "ask", format: "csv_row" });
-    expect(resultsRead(s)).toBe("{{round_dir}}/results/*.csv");
+    expect(s.launcher?.results).toEqual({ dir: "{{study_dir}}/stat/{{study}}/round_{{round}}", pattern: "*.csv", clean: "ask", format: "csv_row" });
+    expect(resultsRead(s)).toBe("{{study_dir}}/stat/{{study}}/round_{{round}}/*.csv");
     s = setResults(s, { pattern: "statistics_*.csv", clean: "always" });
-    expect(resultsRead(s)).toBe("{{round_dir}}/results/statistics_*.csv");
+    expect(resultsRead(s)).toBe("{{study_dir}}/stat/{{study}}/round_{{round}}/statistics_*.csv");
     expect(s.launcher?.results?.clean).toBe("always");
     s = setResults(s, { dir: "" });                                         // no folder: the older results glob
     expect(s.launcher?.results?.dir).toBeUndefined();
