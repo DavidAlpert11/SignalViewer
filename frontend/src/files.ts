@@ -208,7 +208,9 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
       if (rep.noTime) parts.push(translate(lang, "noTimeSamples"));
       if (rep.timePairs) parts.push(translate(lang, "timePairsRead", { n: rep.timePairs }));
       if (rep.sparseColumns) parts.push(translate(lang, "sparseColsRead", { n: rep.sparseColumns }));
-      if (rep.droppedRows) parts.push(translate(lang, "droppedRows", { n: rep.droppedRows }));
+      // RB-1: rows of the wrong length are counted in droppedRows too, and said in their own words
+      if (rep.badRows) parts.push(translate(lang, "badRows", { n: rep.badRows }));
+      if ((rep.droppedRows ?? 0) - (rep.badRows ?? 0) > 0) parts.push(translate(lang, "droppedRows", { n: (rep.droppedRows ?? 0) - (rep.badRows ?? 0) }));
       if (rep.sorted) parts.push(translate(lang, "sortedRows"));
       if (rep.timeUnit) parts.push(translate(lang, "timeUnitRead", { unit: rep.timeUnit }));
       if (rep.clockStart) parts.push(translate(lang, "clockTimeRead", { t: rep.clockStart }));

@@ -107,6 +107,7 @@ export const en = {
   damagedObjects: "{n} damaged parts skipped",
   noTimeSamples: "no time found - sample numbers used",
   droppedRows: "{n} rows without a valid time dropped",
+  badRows: "{n} rows left out - they have more or fewer values than the header",
   sortedRows: "rows sorted by time",
   clockTimeRead: "its time is a clock's: it starts at {t} (beside a file that starts at 0, Time axis… ▸ Offset brings them together)",
   sinceLast: "{name} against {prev}, the last file with the same signals: {what}",

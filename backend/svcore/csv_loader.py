@@ -532,7 +532,12 @@ def _parse_pyarrow(filepath, columns, skip_lines, delimiter, encoding, stats: Op
     if len(delimiter) != 1:
         raise ValueError("needs a single-character delimiter")
     enc = "utf8" if str(encoding).lower().replace("-", "").startswith("utf8") else encoding
-    parse_opts = pa_csv.ParseOptions(delimiter=delimiter, invalid_row_handler=lambda row: "skip")
+    def bad_row(row) -> str:
+        # RB-1: a row with more or fewer values than the header is left out - counted, so the file's note says it
+        if stats is not None:
+            stats["badRows"] = stats.get("badRows", 0) + 1
+        return "skip"
+    parse_opts = pa_csv.ParseOptions(delimiter=delimiter, invalid_row_handler=bad_row)
     total = max(1, os.path.getsize(filepath) if limit is None else limit)
     parts: Dict[str, List[np.ndarray]] = {c: [] for c in columns}
     float_types = {c: pa.float64() for c in columns}
@@ -607,19 +612,26 @@ def _repair_text_bytes(data: bytes, encoding: str) -> bytes:
 
 
 def _parse_pandas_chunked(filepath, columns, skip_lines, delimiter, encoding, limit: Optional[int] = None,
-                          decimal: str = ".") -> Dict[str, np.ndarray]:
-    """Chunked pandas parse: memory stays bounded by one chunk of Python objects."""
+                          decimal: str = ".", stats: Optional[Dict] = None) -> Dict[str, np.ndarray]:
+    """Chunked pandas parse: memory stays bounded by one chunk of Python objects.
+    RB-1: the rows it leaves out (more values than the header) are counted in stats["badRows"] - pandas says each one
+    in a warning ("Skipping line N: ..."), read here instead of printed."""
+    import warnings
     parts: Dict[str, List[np.ndarray]] = {c: [] for c in columns}
     engine = "python" if delimiter == r"\s+" else "c"
     kwargs = dict(sep=delimiter, header=None, names=columns, skiprows=skip_lines,
-                  encoding=encoding, encoding_errors="replace", on_bad_lines="skip", chunksize=CHUNK_ROWS,
+                  encoding=encoding, encoding_errors="replace", on_bad_lines="warn", chunksize=CHUNK_ROWS,
                   engine=engine, index_col=False, decimal=decimal)
     total = max(1, os.path.getsize(filepath) if limit is None else limit)
-    with _open_bounded(filepath, limit) as fh:
+    with _open_bounded(filepath, limit) as fh, warnings.catch_warnings(record=True) as said:
+        warnings.simplefilter("always", pd.errors.ParserWarning)
         for chunk in pd.read_csv(fh, **kwargs):
             for c in columns:
                 parts[c].append(_to_numeric_array(chunk[c], np.float64))
             _progress(fh.tell() / total, "read")
+    bad = sum(str(w.message).count("Skipping line") for w in said if issubclass(w.category, pd.errors.ParserWarning))
+    if bad and stats is not None:
+        stats["badRows"] = bad
     return {c: (np.concatenate(v) if v else np.array([], dtype=np.float64)) for c, v in parts.items()}
 
 
@@ -861,8 +873,9 @@ def load_csv(
                 except Exception as e:
                     log.info(f"Arrow parser not usable for this file ({e}); using pandas")
             if arrays is None:
+                parse_stats.pop("badRows", None)
                 arrays = _parse_pandas_chunked(filepath, source_columns, skip_lines, delimiter, settings.encoding,
-                                               limit=file_size, decimal=decimal)
+                                               limit=file_size, decimal=decimal, stats=parse_stats)
 
             time_array = np.asarray(arrays.pop("Time"), dtype=np.float64)
             time_array, parse_stats["dateJoined"] = _join_date(time_array, columns, time_idx, filepath, settings.encoding, skip_lines, delimiter)
@@ -958,6 +971,9 @@ def load_csv(
                 load_report["segment"] = parse_stats["segment"]
             if parse_stats.get("damagedText"):
                 load_report["damagedText"] = True
+            if parse_stats.get("badRows"):      # RB-1: rows of the wrong length, left out by the parser - not silently
+                load_report["badRows"] = int(parse_stats["badRows"])
+                load_report["droppedRows"] = int(load_report["droppedRows"]) + int(parse_stats["badRows"])
             if need_filter:
                 time_array = time_array[valid]
 
