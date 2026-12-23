@@ -77,7 +77,7 @@ export default function BestSet({ study }: { study: Study }) {
     ? <span className="sw-best-holds">{a.counts.holding.toLocaleString()} {t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span> : null;
   const best = bestIndex(study);
   // sets hold but the ranking has not arrived yet: the card's place kept (nothing below jumps twice)
-  if (best < 0 && a.counts.holding > 0) return <section className="sw-best-card sw-best" aria-busy="true"><div className="sw-best-head"><b>★ {t("sfBest")}</b>{holdsLine}</div></section>;
+  if (best < 0 && a.counts.holding > 0) return <section className="sw-best-card sw-best" aria-busy="true"><div className="sw-best-head"><b>{!noStar(study) && "★ "}{t("sfBest")}</b>{holdsLine}</div></section>;
   if (best < 0) return (
     // R48-J2 / A6: not a dead end - what blocks (*Why the others fail* below says the limits), and what it would take
     <section className="sw-best-card sw-best" data-testid="sw-best-none">

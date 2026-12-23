@@ -23,7 +23,7 @@ import { exportRuns, exportSetTable } from "../../sweeps/setsExport";
 import { useSweeps, wireQuestion, type Study, type StudyTable } from "../../sweeps/state";
 import { resZoom } from "../../sweeps/tableExport";
 import { acrossFilters, filterParts, modeKeep, ownFilters, runsTabAsk, setFilterColumns, setKeep } from "../../sweeps/tabs";
-import { colLabel, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, setColumns, showKeyOf, showMask, shownAxes, tableRows } from "../../sweeps/view";
+import { colLabel, colourOf, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, setColumns, showKeyOf, showMask, shownAxes, tableRows } from "../../sweeps/view";
 import { NO_ZOOM } from "../../sweeps/zoom";
 import AxisMenu from "./AxisMenu";
 import { openUnder, wholeTableItems } from "./exportMenus";
@@ -178,7 +178,7 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
           {runs?.sampled && exact && (runs.kept === undefined || runs.kept > drawnKept) && <p className="hint sw-sampled">{t("swSampled", { n: runs.n.toLocaleString(), of: runs.total.toLocaleString() })}</p>}
           {runs?.density && <p className="hint sw-density">{t("swDensityHint", { of: runs.total.toLocaleString(), n: runs.density.sparse.toLocaleString() })}</p>}
           {axes.length ? (
-            <ParallelPlot sliderLabel={(a, b, k) => t("swAxesOnScreen", { a, b, n: k })} cols={cols} n={n} axes={axes} scaleOf={scale} reversed={v.reversed} colorBy={v.colorBy && cols.has(v.colorBy) ? v.colorBy : null}
+            <ParallelPlot sliderLabel={(a, b, k) => t("swAxesOnScreen", { a, b, n: k })} cols={cols} n={n} axes={axes} scaleOf={scale} reversed={v.reversed} colorBy={cols.has(colourOf(study) ?? "") ? colourOf(study) : null}
               filters={ownFilters(study)} keep={keep} highlight={highlight} star={star} labelOf={(a) => colLabel(t, study, a)} fit={!!v.fitAxes}
               density={runs?.density ?? null} keptTotal={partial && exact ? shown : undefined}
               zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)}

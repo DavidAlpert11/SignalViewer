@@ -261,6 +261,16 @@ def test_a_new_study_beside_another_starts_with_its_round_1(tmp_path):
     assert (up.round, [p.values["x"] for p in up.runs]) == (1, [1, 2])
 
 
+def test_the_progress_of_a_running_round_with_no_goal(tmp_path):
+    """The owner's first round has none: the first runs back while others run made the progress fail, and the page lost the round."""
+    s = study(tmp_path, ONE, winds=False, limits=())
+    s.tables[0].objective.expr = ""
+    ranked: dict = {}
+    loop.tried(s, ranked)
+    assert ranked["computed_on"]["rounds"] == [1] and "counts" not in ranked
+    assert loop.so_far(s, {"round": 1, "done": 1, "sent": 3}, ranked) is None
+
+
 def test_near_never_refines_a_typed_list(tmp_path):
     s = study(tmp_path, ONE, text="40, 60, 80, 100", winds=False)
     assert proposed(s) == [80]

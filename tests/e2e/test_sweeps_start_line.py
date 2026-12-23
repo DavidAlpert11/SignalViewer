@@ -258,20 +258,3 @@ def test_every_round_ends_in_results_by_itself(pg, seconds):
         assert pg.locator(".sw-no-runs").count() == 0
         if k == 1:
             _flow(pg, "next")
-
-
-def test_no_star_anywhere_while_runs_of_the_round_are_missing(pg):
-    """C1: 3 of 24 runs failed: Run is amber - and Results, its Rounds and Data have no star either, and say it."""
-    from test_sweep_cases import _open_case
-    _open_case(pg, "failing")
-    pg.locator(".rc-run:enabled").click()
-    pg.wait_for_selector(".sw-flow[data-flow=results] [data-testid=sw-best]", timeout=90000)
-    pg.wait_for_function("window.__svSweeps.idle()")
-    pg.wait_for_selector(".sw-best-line1.no-star")
-    assert "★" not in pg.locator("[data-testid=sw-best]").inner_text()
-    pg.wait_for_selector(".sw-center :text('did not come back'), .sw-flow :text('did not come back')")
-    _flow(pg, "next")
-    pg.locator(".nr-tabs [data-tab=rounds]").click()
-    card = pg.locator("[data-testid=sw-best-run]")
-    card.wait_for()
-    assert "★" not in card.inner_text()

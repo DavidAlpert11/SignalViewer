@@ -6,13 +6,14 @@
 import { fmtNum, fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
+import { hasLimits } from "../../sweeps/setup";
 import { useSweeps } from "../../sweeps/state";
 import { goFlow } from "../../sweeps/goFlow";
 import { notifyError } from "../../sweeps/notify";
 import type { CommonRow, Values } from "../../sweeps/studyTypes";
 import { putInReport } from "../../sweeps/reportPart";
 
-const setText = (v: Values) => Object.entries(v).map(([k, x]) => `${k} = ${typeof x === "number" ? fmtNum(x, "en", 5) : x}`).join(", ");
+const setText = (v: Values) => Object.entries(v).filter(([, x]) => x !== null).map(([k, x]) => `${k} = ${typeof x === "number" ? fmtNum(x, "en", 5) : x}`).join(", ");
 // the table's answer holds 32-bit floats (Ki 1.44 reads 1.4400000572): equal to six digits
 const same = (a: unknown, b: unknown) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b)) : String(a) === String(b));
 
@@ -76,13 +77,13 @@ export default function BestRun() {
   const weighted = !!tb?.goal;
   const goal = weighted ? t("swScoreOne") : tb?.objective ? `${tb.objective} (${t(tb.sense === "max" ? "brMax" : "brMin")})` : "";
   return (
-    <div className="card sw-best-run" data-testid="sw-best-run" data-holds={holding}>
-      <span className="card-title">{!short && "★ "}{t("brTitle")}</span>
+    <div className={`card sw-best-run${short ? " short" : ""}`} data-testid="sw-best-run" data-holds={holding}>
+      <span className="card-title">{!short && "★ "}{t(short ? "brShort" : hasLimits(study) ? "brTitle" : "sfBest")}</span>
       <p className="sw-best-run-set"><bdi dir="ltr">{setText(best.values)}</bdi></p>
       <p className="card-meta">
         {goal && best.score !== null ? <>{goal} = <b>{fmtNum(weighted ? 1 - best.score : best.score, lang, 4)}</b>{weighted && <> <bdi dir="ltr" className="hint">{tb.goal}</bdi></>} · </> : <>{t("brNoObjective")} · </>}
         {round !== undefined && <>{t("brRound", { k: round })} · </>}
-        {t("brHold", { n: fmtInt(holding, lang), of: fmtInt(of, lang) })}
+        {hasLimits(study) ? t("brHold", { n: fmtInt(holding, lang), of: fmtInt(of, lang) }) : t("swStNoGoal", { of: fmtInt(of, lang) })}
       </p>
       <div className="card-next">
         <button className="btn primary sw-best-run-show" onClick={() => { void showBestInResults(best).catch(notifyError); }}>{t("brShow")}</button>

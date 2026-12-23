@@ -2,6 +2,7 @@
    open (C10), one sentence for the study and the part shown. */
 import { useT } from "../../i18n";
 import { heldOf } from "../../sweeps/coverage";
+import { hasLimits } from "../../sweeps/setup";
 import { useStudy, useSweeps } from "../../sweeps/state";
 import { studyFileName, useStudyPanel } from "../../sweeps/studyStore";
 
@@ -25,7 +26,7 @@ export default function SweepsStatus() {
           <span>{t("swStatusStudy", { name: name || "–" })}</span>
           {st.tables.length > 0 && <span>{t(st.tables.length === 1 ? "swStatusOneTable" : "swStatusTables", { n: st.tables.length })}{s ? "" : ` · ${t("swStatusNoneOpen")}`}</span>}
           {shown && <span>{t("swStatusShown", { part: shown })}</span>}
-          {res && <span>{t("swStatusStudyHold", { n: res.counts.feasible.toLocaleString(), of: res.counts.values.toLocaleString() })}</span>}
+          {res && <span>{hasLimits(st) ? t("swStatusStudyHold", { n: res.counts.feasible.toLocaleString(), of: res.counts.values.toLocaleString() }) : t("swStNoGoal", { of: res.counts.values.toLocaleString() })}</span>}
         </>
       ) : s ? (
         <>

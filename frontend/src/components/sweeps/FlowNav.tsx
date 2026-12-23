@@ -38,10 +38,12 @@ function status(t: TFn, lang: "en" | "he", s: Study | undefined, c: StudyPanelSt
   const cs = c.open ? c.study : null;
   // the demo has its own progress (the lecturer's review 3.11: "no runs yet" after 1,728 runs)
   const rounds = c.loopProgress?.round || c.demoProgress?.round || cs?.history?.length || 0;
+  // a study made of tables that are there (the three drones) has their runs, and no round of its own
+  const there = c.result && !rounds ? c.result.tables.reduce((a, x) => a + x.rows, 0) : 0;
   switch (step) {
     case "data":
       if (s) return t(rec ? "swStRawRec" : "swStRaw", { rows: s.rows.toLocaleString(), cols: s.columns.length });
-      return cs ? (rounds ? t("flAfterRound", { k: fmtInt(rounds, lang) }) : t("flNoRunsShort")) : "";
+      return cs ? (rounds ? t("flAfterRound", { k: fmtInt(rounds, lang) }) : there ? t("flRunsReady", { n: fmtInt(there, lang), t: c.result!.tables.length }) : t("flNoRunsShort")) : "";
     // EV0b: a study with no table open is defined here - its envelope's size once it has one
     // SM-E17: with what is asked of the columns - the goal is set there
     case "columns": {
@@ -54,7 +56,7 @@ function status(t: TFn, lang: "en" | "he", s: Study | undefined, c: StudyPanelSt
       }
       if (!cs) return noTable(t, cs);
       const r = readiness(cs);
-      const space = params(cs).length && !r.missing.includes("range") ? t("flEnvelope", { n: fmtInt(r.fullRuns ?? r.runs, lang) }) : t("flDefined", { n: setupDone(cs, !!c.guess).filter(Boolean).length });
+      const space = params(cs).length && !r.missing.includes("range") ? (r.full && r.fullRuns === null ? t("flSets", { n: fmtInt(r.full.reduce((a, b) => a * b, 1), lang) }) : t("flEnvelope", { n: fmtInt(r.fullRuns ?? r.runs, lang) })) : t("flDefined", { n: setupDone(cs, !!c.guess).filter(Boolean).length });
       return `${space} · ${t(hasGoal(cs) ? "flGoalSet" : "flNoGoalYet")}`;
     }
     case "results":

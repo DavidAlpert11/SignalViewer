@@ -489,7 +489,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
 
     close: (i) => {
       for (const tb of get().studies[i]?.tables ?? []) sweepApi.drop(tb.id).catch(() => { /* already gone */ });
-      set((st) => ({ studies: st.studies.filter((_, j) => j !== i), active: Math.max(0, Math.min(st.active, st.studies.length - 2)) }));
+      set((st) => ({ studies: st.studies.filter((_, j) => j !== i), active: st.active < 0 ? st.active : Math.max(0, Math.min(st.active > i ? st.active - 1 : st.active, st.studies.length - 2)) }));
     },
 
     setRole: (column, role) => {

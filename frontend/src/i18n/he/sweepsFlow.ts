@@ -3,7 +3,7 @@ import type { en } from "../sweepsFlow";
 export const he: typeof en = {
   sfReadAs: "קראתי: {p}, {h}, {o}.",
   sfReadIn1: "עמודה אחת שבוחרים", sfReadIn: "{n} עמודות שבוחרים",
-  sfReadScen1: "תנאי אחד", sfReadScen: "{n} תנאים",
+  sfReadScen1: "אחת שחייבים לעמוד בכל ערכיה", sfReadScen: "{n} שחייבים לעמוד בכל ערכיהן",
   sfReadOut1: "תוצאה אחת", sfReadOut: "{n} תוצאות",
   sfReadFix: "לא נכון? לתקן",
   sfSetGoal: "להגדיר מטרה", sfToResults: "לתוצאות", sfStarTip: "הטוב ביותר עד עכשיו. לחיצה: למה, וכמה זה בטוח, בתוצאות",
