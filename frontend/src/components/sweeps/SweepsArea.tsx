@@ -121,6 +121,7 @@ registerArea("sweeps", {
       { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, run: () => { void saveStudy(t); } },
       { id: "sw-save-template", label: t(common ? "stplSave" : "swSaveTemplate"), group: g, icon: "save" as const, run: () => { void saveTemplate(t); } },
       { id: "sw-templates", label: t(common ? "ssSetupTitle" : "swTemplates"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
+      ...(common && !useStudyPanel.getState().demo ? [{ id: "sw-paste-line", label: `${t("ssRunPaste")}…`, group: g, run: () => useSweeps.setState({ pasteOpen: true }) }] : []),
       ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closeStudy },
         { id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
     ];
@@ -272,7 +273,7 @@ function SweepsDialogs() {
     {templatesOpen && whole && <SetupDialog onClose={() => useSweeps.setState({ templatesOpen: false })} />}
     {pasteOpen && whole && <PasteCommand onClose={() => useSweeps.setState({ pasteOpen: false })} />}
     {templatesOpen && study && !whole && <TemplatesDialog study={study} onClose={() => useSweeps.setState({ templatesOpen: false })} />}
-    {exportOpen && study && <ExportDialog study={study} onClose={() => useSweeps.setState({ exportOpen: false })} />}
+    {exportOpen && (study || whole) && <ExportDialog study={study} onClose={() => useSweeps.setState({ exportOpen: false })} />}
   </>;
 }
 

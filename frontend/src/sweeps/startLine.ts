@@ -22,5 +22,7 @@ export const wireAnswers = (names: string[], answers: Record<string, Answer>): R
   }));
 
 /** What was said about the line so far, kept by the screen above (the box stays the same element while it is read). */
-export interface LineState { fixes: Record<number, Correction>; folder: string; later: boolean; answers: Record<string, Answer> }
+export interface LineState { fixes: Record<number, Correction>; folder: string; later: boolean; answers: Record<string, Answer>;
+  /** an input of the open study the line does not send: out of the study, or kept */
+  lost?: Record<string, "out" | "keep"> }
 export const EMPTY_LINE: LineState = { fixes: {}, folder: "", later: false, answers: {} };

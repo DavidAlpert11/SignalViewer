@@ -123,7 +123,10 @@ def listing(app_dir: str, examples: Sequence[str] = (), lab: str = "") -> List[D
             try:
                 s = load(p)
             except ValueError:
-                continue                                             # not a set-up: not listed
+                # not a set-up: not listed - but a columns file of the user's own with a line wrong is, to be told which
+                if p.lower().endswith(".csv"):
+                    out.append({"name": os.path.splitext(os.path.basename(p))[0], "path": os.path.abspath(p), "has": [], "kind": "columns", "whose": whose})
+                continue
             if s["study"].get("demo") or not s["has"]:
                 continue
             out.append({"name": s["name"], "path": os.path.abspath(p), "has": s["has"], "kind": s["kind"], "whose": whose})
@@ -168,7 +171,7 @@ def read_columns(text: str) -> "tuple[Study, bool]":
             raise bad("sense", i, r["optimize"], f"'{r['optimize']}' is not min or max")
         r["optimize"] = _SENSE[sense]
         if role in _EXTRA:
-            other[role].append(r)
+            other[role].append({**r, "line": str(i), "word": r["role"]})
             continue
         if not r["name"]:
             raise bad("empty", i, role, "a column without a name")
@@ -180,30 +183,34 @@ def read_columns(text: str) -> "tuple[Study, bool]":
             if r["optimize"]:
                 terms.append({"column": r["name"], "direction": r["optimize"], "weight": r["weight"] or 1})
         except se.EditError as e:
-            raise bad(e.code, i, r["name"], str(e)) from None
+            raise bad(e.code, i, str(e.args_.get("role") or e.args_.get("value") or r["name"]), str(e)) from None
         if r["link"]:
             links.setdefault(r["link"], []).append(r["name"])
         found += 1
     if not found:
         raise bad("empty", 1, "", "it has no columns")
-    t = d["tables"][0]
+    t, reading = d["tables"][0], {"line": "0", "word": ""}
     try:
         for g, names in links.items():
             d = se.set_link(d, names, g)
+        reading = (other["condition"] or [reading])[0]
         d = se.set_conditions(d, [r["values"] for r in other["condition"]], on="inputs")
         t = d["tables"][0]
         t["constraints"] = limits + [r["values"] for r in other["requirement"] if r["values"]]
+        reading = (other["objective"] or [reading])[0]
         d = se.set_goal(d, {"expr": other["objective"][0]["values"], "sense": other["objective"][0]["optimize"] or "min"} if other["objective"] and not terms else terms)
         if other["judge"]:
+            reading = other["judge"][0]
             d = se.set_judge(d, other["judge"][0]["values"])
         for k, key in (("choices", "options"), ("monte_carlo", "monte_carlo")):
             if other[k]:
+                reading = other[k][0]
                 v = json.loads(other[k][0]["values"])
                 if not isinstance(v, dict):
                     raise ValueError("not an object")
                 d[key] = v
     except ValueError as e:
-        raise SetupError("extra", f"The columns file: {e}", line=0, word="") from None
+        raise SetupError("extra", f"Line {reading['line']} of the columns file: {e}", line=int(reading["line"]), word=reading["word"]) from None
     return d, any(k in head for k in _GOAL) or any(other[k] for k in ("requirement", "objective", "judge"))
 
 

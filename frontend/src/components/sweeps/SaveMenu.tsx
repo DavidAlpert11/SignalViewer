@@ -63,6 +63,6 @@ function SaveBox({ at, table, whole, onClose }: { at: DOMRect; table: boolean; w
     <div className="popover sa-box" ref={box} role="menu" aria-label={t("ssSave")} style={{ top: at.bottom + 4, left: Math.max(8, Math.min(start, window.innerWidth - w - 8)), width: w }}>
       {row("study", t("ssSaveStudy"), t("ssSaveStudyWhat"), () => { void saveStudy(t); }, false, savedLine(t, lang))}
       {row("template", t("ssSaveTpl"), t(whole ? "ssSaveTplWhat" : "ssSaveTplTableWhat"), () => { void saveTemplate(t); })}
-      {row("export", t("ssSaveExport"), t(table ? "ssSaveExportWhat" : "ssSaveExportNone"), () => useSweeps.setState({ exportOpen: true }), !table)}
+      {row("export", t("ssSaveExport"), t(table ? "ssSaveExportWhat" : "ssSaveExportNone"), () => useSweeps.setState({ exportOpen: true }))}
     </div>, document.body);
 }

@@ -169,3 +169,52 @@ def test_several_tables_in_one_dialog_are_one_study(pg, tmp_path):
     assert pg.locator(".sw-pills .sw-tbl-pill").count() == 1                       # one study, not three
     pg.wait_for_selector(".sw-merge")                                          # ticked: one click makes one table of them
     set_language(pg, "he")
+
+
+def test_a_line_pasted_over_the_open_study_keeps_its_goal_and_rounds(pg):
+    """The study's own inputs stay as they are; one the new line lacks is asked about; one Undo brings all of it back."""
+    folder = _program(pg)
+    path = os.path.join(pg.env["out"], "over.svstudy.json")
+    param = lambda n, v: {"text": v, "values": [float(x) for x in v.split(",")]}                                  # noqa: E731
+    study = {"version": 1, "name": "over", "tables": [{"id": "T1", "name": "", "paths": ["next/round_*/collected_T1.csv"], "roles": {"miss": "output"},
+             "constraints": ["miss <= 30"], "objective": {"expr": "miss", "sense": "min"}, "aggregate": "worst"}],
+             "shared": [{"name": "azimuth"}, {"name": "gain"}], "search": {"params": {"azimuth": param("azimuth", "20, 40"), "gain": param("gain", "1, 2")}, "constraints": []},
+             "column_order": ["azimuth", "gain", "miss"], "next": {"folder": "next/round_{{round}}"},
+             "launcher": {"submit": ["old.exe", "{{azimuth}}", "{{gain}}"], "submit_mode": "run", "results": {"dir": "{{round_dir}}/results", "pattern": "*.csv", "format": "csv_row"}},
+             "history": [{"round": 1, "date": "2026-12-22", "folder": "next/round_1", "proposals": [
+                 {"run_id": "a1", "table": "T1", "values": {"azimuth": 20, "gain": 1}, "state": "done"}]}]}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(study, f)
+    _to_sweeps(pg)
+    pg.evaluate("p => window.__svRequestStudy(p)", path)
+    pg.wait_for_function(f"{STUDY}.study?.history?.length === 1")
+    before = pg.evaluate(f"{STUDY}.study")
+    pg.keyboard.press("Control+k")
+    pg.fill(".palette-input", "Paste a line")
+    pg.keyboard.press("Enter")
+    pg.locator(".ss-paste-dialog .ss-line").fill(f"{sys.executable} {folder}/sim.py -o stat/round_1 -per 7 -perdata 2 azimuth 40 wind 0")
+    pg.wait_for_selector(".ss-lost-row[data-lost=gain]")                          # said, and asked
+    assert "What rounds ran with it stays" in pg.locator(".ss-lost-row").inner_text()
+    assert "20, 40" in pg.locator("[data-as-study=azimuth]").inner_text()         # not "stays 40": the study's own values
+    _row(pg, "wind").locator("[data-kind=stays]").click()
+    assert pg.locator(".ss-go").is_disabled() and "gain" in pg.locator(".ss-open").inner_text()
+    pg.locator("[data-lost-do=out]").click()
+    pg.locator(".ss-go").click()
+    pg.wait_for_selector(".ss-paste-dialog", state="detached")
+    st = pg.evaluate(f"{STUDY}.study")
+    assert "{{param_pairs}}" in st["launcher"]["submit"] and st["search"]["params"]["azimuth"]["values"] == [20, 40]
+    assert "gain" not in st["search"]["params"] and "wind" in st["search"]["params"]
+    assert st["history"] == before["history"] and st["tables"][0]["constraints"] == ["miss <= 30"] and st["tables"][0]["objective"] == before["tables"][0]["objective"]
+    pg.evaluate("document.activeElement?.blur()")
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"{STUDY}.study.launcher.submit[0] === 'old.exe'")
+    assert pg.evaluate(f"{STUDY}.study") == before
+
+
+def test_what_a_results_table_looks_like_is_beside_open_files(pg):
+    _to_sweeps(pg)
+    pg.locator(".sw-way[data-start=have] .ss-sample-open").click()
+    box = pg.locator(".ss-sample")
+    assert box.locator("tbody tr").count() == 4 and "What a results table looks like" in box.inner_text()
+    pg.keyboard.press("Escape")
+    box.wait_for(state="detached")

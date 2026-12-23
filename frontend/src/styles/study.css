@@ -555,3 +555,9 @@
 .su-setup-part.off { opacity: .6; }
 .su-setup-does { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 .su-goes { color: var(--warn); }
+.ss-with-help { display: flex; align-items: center; gap: var(--sp-2); }
+.ss-with-help .sw-start { flex: 1; min-width: 0; }
+.fh-box.ss-sample { max-height: calc(100vh - 80px); overflow: auto; }
+.ss-sample-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-s); font-family: var(--mono); }
+.ss-sample-kinds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ss-lost-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); padding: var(--sp-1_5) var(--sp-2); border-radius: var(--r-s); background: color-mix(in srgb, var(--warn) 9%, transparent); }

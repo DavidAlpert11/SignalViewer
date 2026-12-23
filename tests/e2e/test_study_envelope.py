@@ -34,13 +34,14 @@ print(pid_run.write_row(p["out_dir"], row))
 '''.replace("NEEDLE", repr(NEEDLE))
 
 
-# ink just right of an axis, at its top: only a run whose value is near the top of the axis starts a line there (the
-# tick labels are on the left; every other run's phase margin is at the bottom of the axis the needle stretches)
-INK_RIGHT = """(name) => {
+# the ink beside the top of an axis: the line that reaches it there (the axis is the last one - the columns are in the user's
+# order - so its lines come from the left; below the top's tick label, and every other run's phase margin is at the bottom
+# of the axis the needle stretches)
+INK_LEFT = """(name) => {
   const cv = document.querySelector('.pp canvas'), ax = [...document.querySelectorAll('.pp-axis-name')].find((b) => b.textContent.trim() === name);
   const r = cv.getBoundingClientRect(), a = ax.getBoundingClientRect(), dpr = cv.width / r.width;
   const xa = a.left + a.width / 2 - r.left, ya = a.bottom - r.top;
-  const x0 = Math.round((xa + 6) * dpr), x1 = Math.round((xa + 30) * dpr), y0 = Math.round((ya + 10) * dpr), y1 = Math.round((ya + 45) * dpr);
+  const x0 = Math.round((xa - 14) * dpr), x1 = Math.round((xa - 3) * dpr), y0 = Math.round((ya + 26) * dpr), y1 = Math.round((ya + 48) * dpr);
   const d = cv.getContext('2d').getImageData(x0, y0, x1 - x0, y1 - y0).data;
   let ink = 0;
   for (let i = 3; i < d.length; i += 4) if (d[i] > 40) ink++;
@@ -111,26 +112,26 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     pg.wait_for_function("document.querySelector('.rc-of')?.innerText.includes('14,436')")
     pg.wait_for_selector(".rc-run[data-runs='60']")                                # RN-2: the table holds the 60 runs, in pages
     assert pg.locator(".rt-table tbody tr").count() == 60
+    # E1: files nobody marked are where the results would go (stat/pid) - they are left, the next free name is taken, and it is said
+    stale = os.path.join(folder, "stat", "pid", "round_1")
+    os.makedirs(stale, exist_ok=True)
+    with open(os.path.join(stale, "statistics_99.csv"), "w") as f:
+        f.write(HEADER + "\n9,9,9,0,0,0,0,0,0,old\n")
     _bar_menu(pg, "Study", "Save the study")
     save_as(pg, "pid.svstudy.json", folder)
     pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('pid.svstudy.json')")
     path = pg.evaluate("window.__svStudy.state().path")
     assert pg.evaluate(f"{L}.results.clean") == "ask"                              # a new study asks before emptying
-    stale = os.path.join(folder, "next", "round_1", "results")
-    os.makedirs(stale, exist_ok=True)
-    with open(os.path.join(stale, "statistics_99.csv"), "w") as f:
-        f.write(HEADER + "\n9,9,9,0,0,0,0,0,0,old\n")
+    said = pg.locator(".fo-moved").first
+    said.wait_for()
+    assert "already holds files this study did not write" in said.inner_text() and os.path.join("stat", "pid-2") in said.inner_text()
     pg.locator(".su-send-btn").click()
-    dlg = pg.locator(".dialog.small", has_text="Empty before round 1?")
-    dlg.wait_for()
-    assert "holds 1 file" in dlg.inner_text()
-    dlg.locator(".prompt-choice").select_option("empty")
-    dlg.locator(".btn.primary").click()
     _wait_round(pg, 1)
+    assert pg.locator(".dialog.small").count() == 0                                # nothing to empty: no question
 
     # the program's statistics files merged into the round's table; the round's check and its runs, live
-    files = os.listdir(stale)
-    assert "statistics_99.csv" not in files and len([f for f in files if f.startswith("statistics_")]) == 60
+    files = os.listdir(os.path.join(folder, "stat", "pid-2", "round_1"))
+    assert os.listdir(stale) == ["statistics_99.csv"] and len([f for f in files if f.startswith("statistics_")]) == 60
     rep = json.load(open(os.path.join(folder, "next", "round_1", "round_report.json")))
     assert rep["sent"] == rep["back"] == 60 and rep["failed"] == [] and rep["unmatched"] == 0
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # the first results shown at once, in Results (SR11: a goal)
@@ -178,7 +179,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     pg.wait_for_selector(".pp canvas", timeout=60000)
     pg.wait_for_function("document.querySelector('.pp canvas').dataset.drawing === '0'", timeout=60000)
     assert pg.locator(".sw-plotbar .sw-count").inner_text().startswith("180 of 180")    # every run of the 3 rounds
-    assert pg.evaluate(INK_RIGHT, "phase_margin") > 10, "the needle is not drawn"
+    assert pg.evaluate(INK_LEFT, "phase_margin") > 10, "the needle is not drawn"
     pg.locator(".sw-colour-round").click()
     pg.wait_for_function("Object.values(window.__svSweeps.rawViews()).some((v) => v && v.colorBy === 'round')")
 
