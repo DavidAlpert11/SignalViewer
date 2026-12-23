@@ -112,7 +112,7 @@ nav:
           - The smart-sweep demo: smart-sweep-demo.md
           - "הדגמת מעטפת הריצה החכמה": smart-sweep-demo.he.md
           - One parameter set for many systems: common-gains.md
-          - "סט פרמטרים אחד לכמה מערכות": common-gains.he.md
+          - "אותם פרמטרים לכמה מערכות": common-gains.he.md
   - Features:
       - What works: features.md
       - Name your signals: naming.md
@@ -125,8 +125,8 @@ nav:
       - "API: objects, comparisons, maps": api.md
       - Offline map and 3D: maps-and-3d.md
       - Gallery: gallery.md
-      - "Launcher mode: the study on your farm": launcher.md
-      - "מצב Launcher": launcher.he.md
+      - "Run your program round after round (Sweeps)": launcher.md
+      - "להריץ את התוכנית סבב אחרי סבב": launcher.he.md
   - Quality:
       - Validation: validation.md
       - Performance: performance.md

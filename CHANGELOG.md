@@ -65,6 +65,7 @@
 
 ### Changed
 
+- **The guides for Sweeps are rewritten and much shorter**, in English and Hebrew, from what people ask: which command to write, what can be saved, where the plot and the best are, exporting the next runs, adding a table, runs that did not come back. *Help ▸ How do I…?* and Ctrl+K answer the same questions, also from inside Sweeps.
 - **Command line:** `study-next` proposes the round as the study says, not always near the best; `study-loop --json` and `study-submit --json` print JSON only. `study-loop` asks before it runs your programs; scripts need `--yes`. `study-set --set` refuses unknown fields and wrong values and leaves the file as it was. `sweep` compares several tables; an unknown `--role` is an error, and it exits 0 when sets hold where they were measured.
 
 ## 1.62.0 – 2026-12-23

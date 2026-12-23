@@ -530,10 +530,10 @@ signalviewer-cli report --auto --sweep a.csv --sweep b.csv --out both.html --lan
 
 The example's: [`examples/sweeps/drone_tuning_auto_report.html`](live/sweeps-drone-tuning-auto.html).
 
-## A study run round after round: `study-…`
+## A study run round after round: `study-…` { #study }
 
-A Sweeps study (`.svstudy.json`) runs its rounds without the app - the same envelope, results folder, merge and next
-round as *Next runs* (all of it in [Run the study on your farm](launcher.md)). Every study command is a command of its
+A Sweeps study (`.svstudy.json`) runs its rounds without the app - the same values, results folder and next round as
+the *Run* step (all of it in [Run your program round after round](launcher.md)). Every study command is a command of its
 own, `study-<name>` (and so a tool of the [MCP server](agents.md)); `signalviewer-cli study <name> …` and
 `python -m signalviewer.study <name> …` are the same.
 
@@ -543,7 +543,7 @@ signalviewer-cli study-example one_at_a_time --out try --json             # one 
 signalviewer-cli study-show  try/one_at_a_time.svstudy.json --json        # the space, round 1, the engine, the run, the stop, the best
 signalviewer-cli study-set   try/one_at_a_time.svstudy.json --strategy genetic --stop-rounds 3 --workers 4
 signalviewer-cli study-loop  try/one_at_a_time.svstudy.json --yes --local --timeout 600   # round after round, to the stop
-signalviewer-cli study-pool  drones.svstudy.json --pick first --n 20     # the envelope's count; what round 1 takes
+signalviewer-cli study-pool  drones.svstudy.json --pick first --n 20     # how many the values make; what round 1 takes
 signalviewer-cli study-submit drones.svstudy.json [--yes] [--clean]      # sends the round (--clean: empties its results folder)
 signalviewer-cli study-merge drones.svstudy.json [--round K]             # Merge now: what has come back (a running round too); its check
 signalviewer-cli study-set   drones.svstudy.json --mc 20 --mc-statistic p90 --mc-adaptive 5,100   # Monte Carlo: 20 seeds per set
@@ -560,7 +560,11 @@ signalviewer-cli study-new  more.svstudy.json --from-table results.csv --role wi
 signalviewer-cli study-set  tune.svstudy.json --column azimuth=param:20:5:80 --column wind=hold:0,5,10 --column miss=output --goal miss:min --condition "time <= 25"
 signalviewer-cli study-preview tune.svstudy.json                  # the next round's sets and commands; exit 1: not ready, and why
 signalviewer-cli study-try  tune.svstudy.json --yes --take-outputs miss,time   # one run now; its results taken as outputs
-signalviewer-cli study-rounds tune.svstudy.json --not-counted 1 --out all.csv  # which rounds count; all of them in one CSV
+signalviewer-cli study-rounds tune.svstudy.json --count 1-5,9 --out all.csv    # compute on these rounds (also: all, last 3, "not 3"); every run in one CSV
+signalviewer-cli study-rounds tune.svstudy.json --go-on-without 2              # go on without round 2's runs that did not come back
+signalviewer-cli study-add-table tune.svstudy.json old.csv --as join --dry-run # a table from outside: what would join, nothing changed
+signalviewer-cli study-add-table tune.svstudy.json old.csv --as compare        # beside the rounds, never in the best
+signalviewer-cli study-record tune.svstudy.json --top 2 --record-value "../model/config.xml:record=1" --yes  # the best 2 again, with a recording
 signalviewer-cli study-setup save tune.svstudy.json tuning        # its columns, goal and run; study-new other.svstudy.json --setup tuning
 signalviewer-cli study-report tune.svstudy.json --out report.html
 signalviewer-cli study-stop tune.svstudy.json --now               # a loop of the app or of another terminal
@@ -572,8 +576,23 @@ must ask about (`ask`: is it chosen, or must the result hold in all its values?)
 3=input:gain`. A role is `param` (chosen), `hold` (must hold in all its values), `output`, `assume`, `option`, `mc_seed` or `ignore`.
 A round whose program was killed, or whose PC was switched off, is a stopped round the next time the study is asked about:
 `study-loop` then runs exactly the runs that have no result. A round whose first five runs all fail alike pauses and waits:
-`study-stop STUDY --go-on` lets it go on, `--now` ends it. Every ranking answer (`study-rank`, `study-show`, `study-loop`, `study-rounds`, `study-status`, `study-report`, `sweep` of a study's
-table) has the page's `computed_on` and `warnings`. `study-next` proposes the round as the study says (its strategy).
+`study-stop STUDY --go-on` lets it go on, `--now` ends it.
+
+Every ranking answer (`study-rank`, `study-show`, `study-loop`, `study-rounds`, `study-status`, `study-report`, `sweep` of a study's
+table) has the page's `computed_on` and `warnings`.
+
+`study-add-table` never changes the file it reads. `--as` is required: `join` is for more results of the same program and version
+(counted as older than round 1), `compare` for anything else. A question that is open - a column with another name or unit
+(`--match miss_m=miss`, `--unit miss=same`), an input the file lacks (`--value distance=1500`, or `?`) - is listed with the flags that answer it,
+nothing is changed, exit 2. `--double-rows both|new|old` says what to do with a combination another joined table has with other results. A
+round whose rows did not match its runs: `study-rounds --by-number K` or `--leave-out K`.
+
+`study-record` runs a chosen few combinations again with a recording along the simulation: `--top N`, `--sets A=1,B=2`, `--runs NUMBER`; `--scenarios worst|all|A=1;A=2`.
+It is no round and enters no table. What makes the program record is said once and kept in the study (`--record-value [FILE:]NAME=VALUE` or `--record-words=-record`), and
+`--written-to FOLDER/NAME` when it is not written in the run's own folder. With nothing chosen it lists the recordings there are. More than 20 runs need `--many`
+([more](launcher.md#run-the-interesting-ones-again-with-a-recording)).
+
+`study-next` proposes the round as the study says (its strategy).
 
 `study-set` changes the study as the app does, keeping every other field: the space (`--space "Kd=1:1:15, 18"`,
 `--space wind=0,5,10`), round 1 (`--start-pick all|first|spread|where --start-n N`), the next round's engine

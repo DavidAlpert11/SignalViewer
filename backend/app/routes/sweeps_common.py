@@ -364,7 +364,7 @@ def command_save(req: CommandTemplateReq):
         fail(400, f"The command could not be saved: it is not JSON ({e}).")
     keep = command_template(d.get("launcher") if isinstance(d, dict) else None)
     if not keep["submit"]:
-        fail(400, "There is no command to save: write it in Next runs first.")
+        fail(400, "There is no command to save: write it in Run first.")
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
