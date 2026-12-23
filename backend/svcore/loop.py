@@ -815,6 +815,10 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
         given = manual.get("samples") if isinstance(manual.get("samples"), list) else None
         seeds = manual.get("seeds") if isinstance(manual.get("seeds"), list) else None
         return more_samples_round(s, k, given, seeds)
+    out_of = L.round_choice(s, "left_out")
+    if s.history and not manual and all(r.round in out_of for r in s.history) and s.start_plan() is not None and branches.tree(s) is None:
+        names, grid, extra = start_sets(s)           # B7: every round was left out - nothing to go on from: the start again
+        return round_from_sets(s, max(r.round for r in s.history) + 1, names, grid, "start", extra, save=save, cap=cap)
     if not manual and not strategy and (typed := _typed(s)) is not None:      # D1: what was typed since the last round wins
         k = max((r.round for r in s.history), default=0) + 1
         return round_from_sets(s, k, start_names(s), typed, "pool", {"strategy": "typed"}, save=save, cap=cap)
@@ -1394,6 +1398,17 @@ def clean_preview(s: studies.Study) -> Dict[str, Any]:
             pass
     k = 1 if not s.history else s.history[-1].round + (0 if nothing_back(s) else 1)
     return L.clean_preview(s, k)
+
+
+def choose_unmatched(s: studies.Study, k: int, choice: Optional[str]) -> Dict[str, Any]:
+    """B7: *Count by number* / *Leave out* (launcher.choose_unmatched). Counted, the round gets the progress point it could
+    not have when it came back - the best is said again; and the error it ended with is answered. The round's status."""
+    st = L.choose_unmatched(s, k, choice)
+    ERRORS.pop(_key(s), None)
+    s = studies.load(s.path)
+    if choice == "by_number" and k == s.history[-1].round and all(p["round"] != k for p in points(s)):
+        append_point(s, measure(s))
+    return st
 
 
 def nothing_back(s: studies.Study) -> bool:

@@ -93,7 +93,8 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     pg.wait_for_selector(".su-results-where [data-results=program]:not([disabled])")
     pg.locator(".su-results-where [data-results=program]").click()
     there = os.path.join("bin_xml", "bin", "stat", "round_1")
-    pg.wait_for_function("p => document.querySelector('.fo-resolved > code')?.innerText.endsWith(p)", arg=there)
+    pg.wait_for_function("p => document.querySelector('.fo-resolved > code')?.title.split('\\n')[0].endsWith(p)", arg=there)
+    assert pg.locator(".fo-resolved > code").inner_text() == os.path.join("bin", "stat", "round_1")
     assert os.path.join("stat", "round_1") in pg.locator(".fo-resolved > code").get_attribute("title").splitlines()[1]     # as the command gets it
     assert pg.evaluate("window.__svStudy.state().study.launcher.results.dir") == "{{program_dir}}/stat/round_{{round}}"
     assert pg.locator(".su-results-sub").input_value() == "stat"

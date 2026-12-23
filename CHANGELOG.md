@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Sweeps, the steps: Columns and goal · Run · Data · Results.** A ready table has no Run until you ask for it (*Run more from the app…*) and opens on its data. Every round opens Results when it ends, and its button plans the next one.
+- **Sweeps: one parallel plot, in *Data***, a line per combination or per run, with the table of the same lines under it; the best is thick, with a star. *Results* starts with the best and all its values, then the ranking and why the others do not hold. What you filter in Data no longer changes the ranking.
 - **Sweeps, *Next runs*: the program, the real command of the selected run and the results folder in three rows**; the runs about to be sent always in sight, one tick per set; everything else in *Advanced*. What would make a round fail is said at its field with a button that fixes it, and the run button waits. Values changed since the last round are what the next round runs, and it says so. *Try one run* offers to add the outputs it wrote. *Export the runs* has the full command of each.
 - **Sweeps: a "?" beside the main fields** - what to write, an example made of your own columns and program, the common mistake, *Put it in*.
 - **Sweeps: runs that did not come back are said**, with their number, values and reason; there is no best until all came back or you choose *Go on without them*.
@@ -20,8 +22,13 @@
 
 - **Sweeps from the command line and by an AI agent, whole.** `study-new` reads a command line that works, a table or a saved set-up; `study-set` sets columns, goal and limits; `study-preview`, `study-try`, `study-rounds`, `study-setup`, `study-report`, `study-stop` and `study-help` do what the screens do. Every ranking answer says which rounds and runs it was computed on. `open` takes a study to Sweeps and `view` says which one is open.
 
+- **Sweeps, *Save ▾ > Export*** also writes the columns and the goal as a CSV to edit in Excel; *From a template…* takes it back and says which line is wrong when one is. A new command line can be pasted over a study that has rounds: its goal, values and rounds stay, and an input the line lacks is asked about.
+
+- **Sweeps: when it is not known yet what your program writes**, the app offers one run first, adds the outputs it found, and takes you to choose what is best. A round whose rows do not match its runs asks: *Count by number*, or *Leave out* - then the same sets are offered again as a new round.
+
 ### Fixed
 
+- **Sweeps: a goal set after round 1** on a column nobody had named left "0 hold" and nothing for round 2.
 - **Sweeps, *Remove duplicate rows* did nothing** while the source column was added, which is the default.
 - **Sweeps: the table of all rounds follows your columns.** Its columns are the columns of now, in your order, with each run's number. A renamed column has one name in every round, an added one has the value you gave for the earlier rounds. Renaming a column after a round no longer breaks the next one.
 - **Sweeps: a round is not sent while the study has an error**, also from the command line.

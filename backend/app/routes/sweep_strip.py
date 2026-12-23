@@ -78,22 +78,27 @@ class ShownReq(QuestionReq):
     show: Any = "all"                    # all | {"round": 2} | {"table": "design_A"}
 
 
+def looked_at(tid: str, question: Dict[str, Any], show: Any) -> Any:
+    """(the answer, strip.shown: the rows looked at, per row its set in the answer, whether it is counted)."""
+    if show != "all" and not (isinstance(show, dict) and (isinstance(show.get("round"), int) or show.get("table"))):
+        fail(400, 'show: "all", {"round": 2} or {"table": "design_A"}.')
+    p, a = _answer(tid, question)
+    t = _get(tid)
+    kept = t.get("shown")
+    key = json.dumps(show, sort_keys=True)
+    if not kept or kept[0] is not p or kept[1] != key:         # (a brush asks again and again)
+        try:
+            kept = t["shown"] = (p, key, strips.shown(t["df"], counting_of(t, question), p, a, show))
+        except _ERRORS as e:
+            fail(400, str(e))
+    return a, kept[2]
+
+
 @router.post("/api/sweep/shown")
 def sweep_shown(req: ShownReq):
     """L4, the plot's *Show*: the runs of everything, or of one round or table, counted or not - drawn by the same rule as
     the counted ones. No number changes: `#set` and `#holds` are the counted answer's (-1 / empty: not in it), `#counted`."""
-    if req.show != "all" and not (isinstance(req.show, dict) and (isinstance(req.show.get("round"), int) or req.show.get("table"))):
-        fail(400, 'show: "all", {"round": 2} or {"table": "design_A"}.')
-    p, a = _answer(req.id, req.question)
-    t = _get(req.id)
-    kept = t.get("shown")
-    key = json.dumps(req.show, sort_keys=True)
-    if not kept or kept[0] is not p or kept[1] != key:         # (a brush asks again and again)
-        try:
-            kept = t["shown"] = (p, key, strips.shown(t["df"], counting_of(t, req.question), p, a, req.show))
-        except _ERRORS as e:
-            fail(400, str(e))
-    p2, per_row, on = kept[2]
+    a, (p2, per_row, on) = looked_at(req.id, req.question, req.show)
     names = np.full(p2.n_sets, -1, dtype=np.int64)
     names[p2.set_id] = per_row
     holds = np.append(np.asarray(a["data"]["#holds"], dtype=float), np.nan)[names]

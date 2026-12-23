@@ -266,3 +266,13 @@ def test_near_the_best_goes_down_by_steps_a_person_would_write():
         got = next_sets._refined(S.SearchParam(values=list(np.arange(lo, hi + step / 2, step)), extra={"text": f"{lo}:{step}:{hi}"}))
         assert got.step == pytest.approx(want)
         assert (step / got.step) == pytest.approx(round(step / got.step))
+
+
+def test_a_goal_set_after_round_1_on_a_column_nobody_named(tmp_path):
+    """The program wrote `miss` as whole numbers, guessed a scenario; the goal names it only after round 1."""
+    s = study(tmp_path, [(1, 20, 0, 3, "done"), (1, 40, 0, 1, "done"), (1, 60, 0, 3, "done")], text="20:20:60", winds=False)
+    s.tables[0].roles.pop("miss", None)
+    td = SC.load_tables(s)[0]
+    assert td.roles["miss"] == "output"
+    best = [r for r in SC.rank(s)["rows"] if r["feasible"]][0]
+    assert best["values"]["az"] == 40

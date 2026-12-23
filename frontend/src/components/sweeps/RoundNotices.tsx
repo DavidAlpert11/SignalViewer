@@ -2,11 +2,11 @@
    Results (C1: runs that did not come back - amber, no star, until *Go on without them* is pressed once for the round); a
    round whose rows came back with other inputs than were sent (B7: one example, *Count by number* / *Leave out*); values
    that came back a little different (B4). The numbers are the server's (loop.progress, launcher.status). */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { fmtInt, fmtNum, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
-import { useStudyPanel, editStudy, isUnsaved, lookAtFile, refreshLoop, roundChoice } from "../../sweeps/studyStore";
+import { useStudyPanel, editStudy, isUnsaved, lookAtFile, refreshLoop, roundChoice, saveStudyAs } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notifyError } from "../../sweeps/notify";
 import { termsOf } from "../../sweeps/objective";
@@ -17,41 +17,24 @@ import type { LoopProgress, RoundReport } from "../../sweeps/studyTypes";
 import { saveStudyDialog } from "./StudyPanel";
 import type { TableState } from "./RunTable";
 
-/** The last round's report, read once when it ends or its choice changes (while it runs, the table under it polls). */
-function useLastReport(p: LoopProgress | null): RoundReport | null {
-  const path = useStudyPanel((x) => x.path);
-  const last = useStudyPanel((x) => x.study?.history?.at(-1)?.round ?? 0);
-  const key = path && last && !p?.running ? `${path}|${last}|${p?.points.length ?? 0}|${p?.computed_on?.back ?? ""}|${(p?.warnings ?? []).map((w) => w.code).join()}` : "";
-  const [got, setGot] = useState<{ key: string; r: RoundReport | null }>({ key: "", r: null });
-  useEffect(() => {
-    if (!key) return;
-    let live = true;
-    studyApi.status(path, false).then((st) => { if (live) setGot({ key, r: st.report ?? null }); }).catch(() => { /* no report: nothing to say */ });
-    return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds the path
-  }, [key]);
-  return got.key === key ? got.r : null;
-}
-
-export default function RoundNotices({ table }: { table: TableState }) {
+/** report: the last round's (sweeps/lastReport.ts); unmatched: its rows are not its runs', and nothing was chosen about it yet. */
+export default function RoundNotices({ table, report, unmatched }: { table: TableState; report: RoundReport | null; unmatched: boolean }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useStudyPanel((s) => s.study)!;
   const p = useStudyPanel((s) => s.loopProgress);
-  const report = useLastReport(p);
   const n = study.history?.length ?? 0;
   if (!n && !p?.points.length && !p?.error) return null;
   const miss = p?.running ? undefined : p?.warnings?.find((w) => w.code === "runs_missing");
   const m = p?.running ? undefined : report?.match;
-  const out = roundChoice(study, "left_out").includes(report?.round ?? -1);
   return (
     <>
       <div className="rc-sofar" data-rounds={n}>
-        {miss ? <MissingRuns w={miss} p={p!} table={table} /> : p && <StarLine p={p} />}
+        {miss ? <MissingRuns w={miss} p={p!} table={table} /> : p && <StarLine p={p} rounds={n} />}
         <span className="spacer" />
         <button className="btn ghost sm lp-reset" disabled={!!p?.running} title={t("lpResetHint")} onClick={() => { void loopAct(t, "reset"); }}><Icon.Reset /> {t("lpStartOverBtn")}</button>
       </div>
-      {m?.state === "unmatched" && !out && report && <Unmatched r={report} />}
+      {unmatched && report && <Unmatched r={report} onLeft={() => table.setView("next")} />}
       {m && m.state !== "unmatched" && m.returned && <p className="rl warning rx-returned" role="note" data-n={m.returned.rows}>
         {t("rxReturned", { n: fmtInt(m.returned.rows, lang), run: m.returned.run, col: iso(m.returned.column), sent: iso(m.returned.sent), back: iso(m.returned.back) })}</p>}
       {m?.state === "ok" && m.far > 0 && <p className="rl warning rx-far" role="note" data-n={m.far}>{t("rxFar", { n: fmtInt(m.far, lang) })}{" "}
@@ -71,13 +54,13 @@ function useBest(p: LoopProgress): { value: string; set: string } {
     set: Object.entries(p.best.values).map(([k, v]) => `${k} = ${typeof v === "number" ? Number(v.toPrecision(6)) : v}`).join(", ") };
 }
 
-function StarLine({ p }: { p: LoopProgress }) {
+function StarLine({ p, rounds }: { p: LoopProgress; rounds: number }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const best = useBest(p);
   const on = p.computed_on;
   const back = on && <span className="card-meta rx-back">{t("rxStarBack", { back: fmtInt(on.back, lang), sent: fmtInt(on.sent, lang) })}</span>;
-  if (!p.best) return back ?? <span className="card-meta">{t("rcSoFar", { n: p.points.length, back: p.runs.done })}</span>;
+  if (!p.best) return back ?? <span className="card-meta">{t("rcSoFar", { n: Math.max(rounds, p.points.length), back: p.runs.done })}</span>;
   return (
     <button className="rx-star lp-best" title={t("rxToResults")} onClick={() => goFlow("results")}>
       <span className="rx-star-mark" aria-hidden="true">★</span> {t("rxStar")}: <b><bdi>{best.value}</bdi></b> · <bdi dir="ltr">{best.set}</bdi> {back}<span className="linklike">{t("rxToResults")} {lang === "he" ? "←" : "→"}</span></button>);
@@ -97,8 +80,8 @@ function MissingRuns({ w, p, table }: { w: NonNullable<LoopProgress["warnings"]>
       <button className="btn outline sm rx-go-on" onClick={goOn}>{t("rxGoOn")}</button></p>);
 }
 
-/** B7: the choice is written by the server into the study's file (the round's table is made again with it), then read. */
-function Unmatched({ r }: { r: RoundReport }) {
+/** B7: what to do with a round whose rows have other inputs than were sent. */
+function Unmatched({ r, onLeft }: { r: RoundReport; onLeft: () => void }) {
   const t = useT();
   const path = useStudyPanel((s) => s.path);
   const [busy, setBusy] = useState(false);
@@ -106,7 +89,20 @@ function Unmatched({ r }: { r: RoundReport }) {
   const choose = async (c: "by_number" | "left_out") => {
     if (isUnsaved() && !(await saveStudyDialog(t))) return;
     setBusy(true);
-    try { await studyApi.unmatched(path, r.round, c); await lookAtFile(); await refreshLoop(); } catch (x) { notifyError(x); } finally { setBusy(false); }
+    try {
+      // the choice is an edit of the study here (one Undo), saved; the server then makes the round's table again by it
+      editStudy((s) => {
+        const x = { ...s, [c]: [...new Set([...roundChoice(s, c), r.round])].sort((a, b) => a - b) };
+        const other = c === "by_number" ? "left_out" : "by_number", rest = roundChoice(s, other).filter((k) => k !== r.round);
+        if (rest.length) x[other] = rest; else delete x[other];
+        return x;
+      });
+      if (!(await saveStudyAs(path))) return;
+      await studyApi.unmatched(path, r.round, c);
+      await lookAtFile();
+      await refreshLoop();
+      if (c === "left_out") onLeft();
+    } catch (x) { notifyError(x); } finally { setBusy(false); }
   };
   return (
     <div className="rx-unmatched" role="alert" data-round={r.round}>

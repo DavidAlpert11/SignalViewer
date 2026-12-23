@@ -16,6 +16,7 @@ import { bestNumber, chipKey, chipName, chipState, howText, iso, matchText, stem
 import { stripApi, type Chip, type Doubles, type StripAnswer } from "../../sweeps/stripApi";
 import ConvergenceChart from "./ConvergenceChart";
 import MergeBox from "./MergeBox";
+import TableParts from "./TableParts";
 
 export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswer; study: Study; place: "data" | "results"; onAsk: (a: Asked) => void }) {
   const t = useT();
@@ -75,6 +76,7 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
           </tr>))}</tbody></table></div>}
       {s.kind === "study" && can && all.some((c) => c.as === "join") && <StudyDoubles s={s} study={study} />}
       {s.kind === "tables" && togetherOf(study) && <ReadyTogether study={study} />}
+      {s.kind === "tables" && study.tables.length > 1 && <div><b>{t("tpDtEach")}</b><TableParts study={study} /></div>}
       {s.kind === "tables" && study.tables.length > 1 && <details className="tp-side"><summary>{t("tpDtSide")}</summary><MergeBox study={study} /></details>}
       {s.kind === "study" && p && p.points.length > 0 && <div className="tp-chart"><ConvergenceChart p={p} /></div>}
     </div>

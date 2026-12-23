@@ -19,6 +19,7 @@ import { requestStudy } from "../../sweeps/studyOpen";
 import { CasePanel } from "./CaseChecklist";
 import { EMPTY_LINE, type LineState } from "../../sweeps/startLine";
 import LineRead from "./StartCommand";
+import SampleTable from "./SampleTable";
 import StartBuild from "./StartBuild";
 
 /** `leave`: what the welcome does before something else opens; `fromMenu`: shown over an open study (File ▾ New study…). */
@@ -81,7 +82,7 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
   const templates = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     void helpApi.setups().then(({ setups }) => {
-      const items: MenuItem[] = setups.map((x) => ({ label: x.whose === "example" ? t("stplExample", { n: x.name }) : x.whose === "lab" ? t("stplLab", { n: x.name }) : x.name,
+      const items: MenuItem[] = setups.filter((x) => x.has.length).map((x) => ({ label: x.whose === "example" ? t("stplExample", { n: x.name }) : x.whose === "lab" ? t("stplLab", { n: x.name }) : x.name,
         title: x.path, run: () => { leave(); void startFromSetup(x).catch(notifyError); } }));
       useApp.setState({ menu: { x: r.left, y: r.bottom + 2, items: items.length ? items : [{ label: t("stplNone"), disabled: true, run: () => {} }] } });
     }).catch(notifyError);
@@ -112,8 +113,11 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
         {!reading && <>
           <section className="sw-way" data-start="have">
             <h2 className="eyebrow">{t("nsHave")}</h2>
-            <button className="btn primary sw-start sw-open-any" disabled={busy}
-              onClick={() => { leave(); void openResults(t, fromMenu).catch(notifyError); }}><Icon.Open /> {t("ssHaveOpen")}</button>
+            <span className="ss-with-help">
+              <button className="btn primary sw-start sw-open-any" disabled={busy}
+                onClick={() => { leave(); void openResults(t, fromMenu).catch(notifyError); }}><Icon.Open /> {t("ssHaveOpen")}</button>
+              <SampleTable />
+            </span>
             <p className="hint">{t("ssHaveHint")}</p>
           </section>
           <section className="sw-way" data-start="continue">

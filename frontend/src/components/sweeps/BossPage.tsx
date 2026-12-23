@@ -9,14 +9,15 @@ import { docBody } from "../../reportDoc";
 import { fileBase } from "../../reportReady";
 import { notifyError } from "../../sweeps/notify";
 import { useSweeps, type Study } from "../../sweeps/state";
+import { putInReport } from "../../sweeps/reportPart";
 import { bossFacts, bossQuestion, bossText, type BossFacts } from "../../sweeps/bossText";
 import { openMenu, useEscape } from "../Overlays";
 
-export default function BossPage({ study }: { study: Study }) {
+export default function BossPage({ study, main }: { study: Study; main?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   if (!study.answer) return null;
-  return <><button className="btn outline tp-boss" data-act="boss" title={t("tpBossTip")} onClick={() => setOpen(true)}>{t("tpBoss")}</button>
+  return <><button className={main ? "btn primary sw-main-act tp-boss" : "btn outline tp-boss"} data-act="boss" title={t("tpBossTip")} onClick={() => setOpen(true)}>{t("tpBoss")}</button>
     {open && <BossDialog study={study} onClose={() => setOpen(false)} />}</>;
 }
 
@@ -67,6 +68,7 @@ function BossDialog({ study, onClose }: { study: Study; onClose: () => void }) {
     <div className="scrim tp-boss-scrim" onMouseDown={close}>
       <div className="dialog tp-boss-page" role="dialog" aria-label={t("tpBoss")} data-busy={busy ? "1" : "0"} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("tpBoss")}</h2>
+          <button className="btn ghost sm tp-boss-report" title={t("swReportHint")} onClick={() => { close(); void putInReport(); }}>{t("tpBossReport")}</button>
           <button className="btn outline sm" disabled={!html} onClick={() => frame.current?.contentWindow?.postMessage("sv-print", "*")}>{t("tpBossPrint")}</button>
           <button className="btn primary sm" disabled={!facts} onClick={saveMenu}>{t("tpBossSave")} ▾</button>
           <button className="iconbtn" onClick={close} aria-label={t("close")}>×</button></div>

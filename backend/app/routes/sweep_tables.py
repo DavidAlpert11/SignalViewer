@@ -119,6 +119,8 @@ def sweep_export_rows(req: ExportRowsReq):
     try:
         if path.lower().endswith(".xlsx"):              # TB5: the Export dialog's tables as Excel too
             t["df"].loc[rows].to_excel(path, index=False)
+        elif path.lower().endswith(".parquet"):
+            t["df"].loc[rows].to_parquet(path, index=False)
         else:
             t["df"].loc[rows].to_csv(path, index=False)
     except (OSError, KeyError, ValueError) as e:
@@ -203,7 +205,41 @@ def sweep_variants(req: VariantsReq):
 @router.get("/api/sweep/rows")
 def sweep_rows(id: str, offset: int = 0, limit: int = 100, sort: Optional[str] = None, desc: bool = False):
     """A page of the table as it was read (the first step: the raw results)."""
-    df = _get(id)["df"]
+    return _page(_get(id)["df"], offset, limit, sort, desc)
+
+
+class RowsOfReq(BaseModel):
+    id: str
+    question: Optional[Dict[str, Any]] = None   # None: the table as read (no parameter yet) - `select` has filters only
+    select: Dict[str, Any] = {}                 # the lines the plot keeps: {filters, sets} (svcore/sweep/select.py)
+    show: Optional[Any] = None                  # L4: what the plot looks at, counted or not (as /api/sweep/shown)
+    offset: int = 0
+    limit: int = 100
+    sort: Optional[str] = None
+    desc: bool = False
+
+
+@router.post("/api/sweep/rows")
+def sweep_rows_of(req: RowsOfReq):
+    """The same page, of the lines the plot above it keeps: the runs the question counts that pass its filters."""
+    from svcore.sweep.select import frame_mask, run_mask
+    df = _get(req.id)["df"]
+    filters = req.select.get("filters")
+    if req.question is None:
+        keep = frame_mask(df, filters)
+        return _page(df if keep.all() else df[keep], req.offset, req.limit, req.sort, req.desc)
+    if req.show is not None:
+        from app.routes.sweep_strip import looked_at
+        p = looked_at(req.id, req.question, req.show)[1][0]
+        return _page(df.loc[p.row_id[run_mask(p, filters, None)]], req.offset, req.limit, req.sort, req.desc)
+    p = _prepared(req.id, req.question)
+    m = run_mask(p, filters, req.select.get("sets"))
+    if len(p.df) == len(df) and m.all():
+        return _page(df, req.offset, req.limit, req.sort, req.desc)
+    return _page(df.loc[p.row_id[m]], req.offset, req.limit, req.sort, req.desc)
+
+
+def _page(df: pd.DataFrame, offset: int, limit: int, sort: Optional[str], desc: bool) -> Dict[str, Any]:
     if sort and sort in df.columns:
         df = df.sort_values(sort, ascending=not desc, kind="stable")
     page = df.iloc[max(0, offset): max(0, offset) + max(1, min(1000, limit))]

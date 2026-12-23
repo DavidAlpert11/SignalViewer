@@ -1,5 +1,6 @@
 /* Any two columns as points (a point per set, or per run), coloured like the lines and with the
    same filters: a chart kind of the Charts tab (S05, MF02). */
+import { goFlow } from "../../sweeps/goFlow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRunCharts } from "../../sweeps/runCharts";
 import { useApp } from "../../store";
@@ -100,7 +101,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
     if (fx) st.setFilter(xName, fx);
     if (fy) st.setFilter(yName, fy);
     useApp.getState().toast({ kind: "info", text: t("swPointsKept"), ms: 7000,
-      action: { label: t("swShowLines"), run: () => useSweeps.getState().setView({ center: "lines" }) } });
+      action: { label: t("swShowLines"), run: () => goFlow("data") } });
   };
   useEffect(() => {
     const c = cv.current, xc = cols.get(xName ?? ""), yc = cols.get(yName ?? "");

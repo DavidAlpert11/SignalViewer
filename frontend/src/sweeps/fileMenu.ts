@@ -1,5 +1,6 @@
 /* The Sweeps area's file actions (CC1 / CC2): opening a table, a folder, a saved study; saving the study; and the
    top row's File ▾ built from them. Plain functions - the views that use them are SweepsArea and SweepsTools. */
+import { runMore, runStepOf } from "./goFlow";
 import { pickPath, pickPaths, useApp, type MenuItem } from "../store";
 import { translate, type TFn } from "../i18n";
 import { sweepApi } from "./api";
@@ -180,6 +181,8 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
     { label: t("swRefresh"), run: () => useSweeps.getState().reload() },
     { label: t("swFollow"), checked: !!study.view.follow, run: () => useSweeps.getState().setView({ follow: !study.view.follow }) },
   ] : [];
+  // Q: a ready table has no Run step until it is asked for - the suggested runs and running them from the app, whole
+  const more: MenuItem[] = study && !study.recordings && !runStepOf(st) ? [{ label: t("sfRunMore"), run: runMore }] : [];
   /* Clear (owner, 2026-11-03: as in Recordings) - from the least to everything; each but the last is
      undone with Ctrl+Z, closing the studies with the notice's Undo (they are opened again) */
   const clear: MenuItem[] = [
@@ -212,7 +215,7 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
         } } : undefined });
     } },
   ];
-  return [...open, ...(kept.length ? [SEP, ...kept] : []), ...(file.length ? [SEP, ...file] : []),
+  return [...open, ...(kept.length ? [SEP, ...kept] : []), ...(more.length ? [SEP, ...more] : []), ...(file.length ? [SEP, ...file] : []),
     ...(studies.length || common ? [SEP, { label: t("swClear"), run: () => {}, items: clear }] : [])];
 }
 

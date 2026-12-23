@@ -136,6 +136,7 @@ export const en = {
   tpDtPool: "As one table",
   tpDtPoolTip: "All the rows are one answer: one best over all of them",
   tpDtSide: "Side by side on key columns",
+  tpDtEach: "Each table by itself",
   tpDtRepeated: "These keys repeat in {name}: only the last row of each is taken, {rows} rows are left out.",
   tpWhyTitle: "Runs without a result",
   tpWhyRun: "Run",
@@ -204,6 +205,7 @@ export const en = {
   tpExTop: "The best {n}",
   tpExHolding: "All that hold ({n})",
   tpExRuns: "The best, run by run",
+  tpExRanking: "The ranking, as its table shows it",
   tpExCsv: "CSV",
   tpExExcel: "Excel",
   tpExCopy: "Copy the command of the best",
@@ -240,5 +242,7 @@ export const en = {
   tpBossNone: "None meets every limit.",
   tpBossNotAll: "Not all the runs came back, so this is the best of those that did.",
   tpBossMore: "The details",
+  tpBossReport: "The whole report",
+  tpAsFiltered: "as filtered in Data",
   tpBossBest: "The best: {set}, {goal} {v}",
 };

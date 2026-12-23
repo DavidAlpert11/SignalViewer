@@ -72,4 +72,10 @@ def test_what_was_saved_before_opens(tmp_path):
         ("only the goal", "setup", "mine"), ("My program", "command", "mine"), (ref["name"], "study", "example")]
     with pytest.raises(sf.SetupError) as e:
         sf.read_columns("name,role\nx,nonsense\n")
-    assert (e.value.code, e.value.args_["line"]) == ("bad_role", 2)
+    assert (e.value.code, e.value.args_["line"], e.value.args_["word"]) == ("bad_role", 2, "nonsense")
+    with pytest.raises(sf.SetupError) as e:
+        sf.read_columns("name,role,values\nx,output,\n,choices,{oops\n")
+    assert (e.value.code, e.value.args_["line"], e.value.args_["word"]) == ("extra", 3, "choices")
+    (tmp_path / "column_templates").mkdir()
+    (tmp_path / "column_templates" / "Bad.csv").write_text("name,role\nx,speed\n")                  # listed, to be told what is wrong in it
+    assert [x["has"] for x in sf.listing(str(tmp_path)) if x["name"] == "Bad"] == [[]]

@@ -112,7 +112,9 @@ def test_most_rows_far_the_round_is_not_matched(tmp_path):
     df = _table(s)
     assert set(df["state"]) == {"unmatched"} and len(df) == 4 and sorted(df["azimuth"]) == [0, 40, 60, 90]
     # *Count by number*: the user says so, and it stays so
-    st = L.choose_unmatched(_again(s), 1, "by_number")
+    assert loop.progress(_again(s))["best"] is None
+    st = loop.choose_unmatched(_again(s), 1, "by_number")
+    assert loop.progress(_again(s))["best"]["values"]["azimuth"] == 60          # the star is back, as for a round that came back well
     assert st["counts"]["done"] == 4 and set(_table(s)["state"]) == {"done"} and _best(s) == 60
     assert L.status(_again(s))["counts"]["done"] == 4 and json.load(open(s.path))["by_number"] == [1]
     st = L.choose_unmatched(_again(s), 1, "left_out")
@@ -120,6 +122,8 @@ def test_most_rows_far_the_round_is_not_matched(tmp_path):
     assert json.load(open(s.path))["left_out"] == [1] and "by_number" not in json.load(open(s.path))
     # left out: the next press is a round of its own, not round 1 again
     assert not loop.nothing_back(_again(s))
+    t = loop.round_table(_again(s))
+    assert t["round"] == 2 and t["counts"]["runs"] == 4 and {r["values"]["azimuth"] for r in t["rows"]} == {0, 40, 60, 90}, t["error"]
 
 
 def test_one_far_row_is_kept_and_not_counted(tmp_path):

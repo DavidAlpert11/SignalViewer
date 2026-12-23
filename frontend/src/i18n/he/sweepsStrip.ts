@@ -137,6 +137,7 @@ export const he: typeof en = {
   tpDtPool: "כטבלה אחת",
   tpDtPoolTip: "כל השורות הן תשובה אחת: טוב ביותר אחד מכולן",
   tpDtSide: "זו לצד זו לפי עמודות מפתח",
+  tpDtEach: "כל טבלה לבדה",
   tpDtRepeated: "יש מפתחות שחוזרים ב-{name}: נלקחת רק השורה האחרונה של כל אחד, ו-{rows} שורות נשארות בחוץ.",
   tpWhyTitle: "ריצות בלי תוצאה",
   tpWhyRun: "ריצה",
@@ -205,6 +206,7 @@ export const he: typeof en = {
   tpExTop: "{n} הטובים ביותר",
   tpExHolding: "כל אלה שעומדים ({n})",
   tpExRuns: "הטוב ביותר, ריצה אחר ריצה",
+  tpExRanking: "הדירוג, כמו שהטבלה מציגה",
   tpExCsv: "CSV",
   tpExExcel: "Excel",
   tpExCopy: "להעתיק את הפקודה של הטוב ביותר",
@@ -241,5 +243,7 @@ export const he: typeof en = {
   tpBossNone: "שום צירוף לא עומד בכל הדרישות.",
   tpBossNotAll: "לא כל הריצות חזרו, ולכן זה הטוב מבין אלה שחזרו.",
   tpBossMore: "הפירוט",
+  tpBossReport: "הדוח המלא",
+  tpAsFiltered: "כמו שסונן בנתונים",
   tpBossBest: "הטוב ביותר: {set}, {goal} {v}",
 };

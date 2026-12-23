@@ -1408,7 +1408,7 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
         elif not problems and nw and run_settings(s)["folder"] and not os.path.isabs(args[0]) and not shutil.which(args[0]):
             problems.append(f"There is no program {args[0]} in the program folder {start}.")
         if program is None and nw and placed and args:
-            program = _program_there(args, start) if s.path else {"path": "", "found": None}
+            program = _program_there(args, start) if s.path or program_dir(s) else {"path": "", "found": None}
         num = by_number(s) if not problems else None
         numbers = None
         if num:

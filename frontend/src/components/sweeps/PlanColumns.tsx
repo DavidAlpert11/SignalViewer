@@ -28,7 +28,7 @@ import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
 import { addColumns, addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, headerNames, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
-  setEnvelope, setLink, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, setSource, type PlanRole } from "../../sweeps/setup";
+  knowsOutputs, setEnvelope, setLink, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, setSource, type PlanRole } from "../../sweeps/setup";
 import MonteCarloSection from "./MonteCarloSection";
 import { baseOf } from "../../sweeps/columnRoles";
 import { scaled, shareOf } from "../../sweeps/objective";
@@ -48,7 +48,6 @@ import { chooseMany, prompt } from "../Overlays";
 import { Stat } from "./Shape";
 import { Field } from "./Field";
 import { SourceCell } from "./CommandPreview";
-import { ColumnsFileButton } from "./ColumnsFile";
 import { TreeEditor } from "./OptionsEditor";
 
 /** an input: its envelope (values to run) is typed here */
@@ -209,7 +208,6 @@ export default function PlanColumns() {
         <div className="sw-toolrow" role="toolbar" aria-label={t("swStepColumns")}>
           <button className="btn outline pl-add" onClick={() => go("new")}><Icon.Plus width={14} height={14} /> {t("plAddColumn")}</button>
           <button className="btn outline pl-paste" onClick={() => { void paste(); }}>{t("plPaste")}…</button>
-          <ColumnsFileButton />
           {/* off by default: only for a program whose values are fields of a file; with one set it stays */}
           {!Object.keys(src).length && <button className={`btn outline pl-files${files ? " on" : ""}`} aria-pressed={files} title={t("suSourcesTip")} onClick={() => setFiles(!files)}>{t("plFiles")}</button>}
           <span className="spacer" />
@@ -323,7 +321,10 @@ function PlanGoalLine() {
     : g.expr ? `${g.sense === "max" ? "↑" : "↓"} ${g.expr}` : "";
   return (
     <p className={`pg-now ${say ? "hint" : "sw-warn"}`} data-goal={say ? "1" : "0"} role="status">{say ? <>{t("pgDrives")} <bdi dir="ltr" className="mono">{say}</bdi>
-      {g.terms.some(scaled) && <> <button className="linklike sw-rescale" title={t("swRescaleHint")} onClick={() => editStudy(dropScales)}>{t("swRescale")}</button></>}</> : t("pgNoGoal")}</p>
+      {g.terms.some(scaled) && <> <button className="linklike sw-rescale" title={t("swRescaleHint")} onClick={() => editStudy(dropScales)}>{t("swRescale")}</button></>}</>
+      // D6: what the program writes is not known yet, so there is nothing to choose from: one run shows it
+      : !knowsOutputs(study) && study.launcher?.submit?.length ? <>{t("rxNoOutputs")} <button className="btn outline sm pg-try" onClick={() => { useSweeps.setState({ tryAsked: true }); goFlow("next"); }}>{t("rnTry")}</button></>
+        : t("pgNoGoal")}</p>
   );
 }
 

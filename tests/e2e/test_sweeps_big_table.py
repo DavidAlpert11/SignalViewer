@@ -11,7 +11,6 @@ pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _idle, _open_table, _step, _tab  # noqa: E402
 
-RAW_PLOT = "Parallel plot"
 CAP_SEL = ".settings .set-sweep-lines [role=radio]"
 
 
@@ -55,7 +54,6 @@ def test_all_runs_keep_group_and_export_are_of_the_whole_table(pg, tmp_path):
     want_sets, want_runs = _expected(df, 9.0, 9.5, "urban")
     _cap(pg, "50,000", "A sample")
     _open_table(pg, tmp_path, "big_sweep.csv")
-    _step(pg, "results")
     pg.locator(".sw-show select").select_option("all")
     _tab(pg, "runs")
     pg.wait_for_selector(".sw-what-line[data-mode=runs][title^='A line per run']")
@@ -94,7 +92,7 @@ def test_data_step_counts_the_whole_table_and_the_cap_in_settings(pg, tmp_path):
     df = _big_table(tmp_path)
     _cap(pg, "50,000", "A sample")
     _open_table(pg, tmp_path, "big_sweep.csv")
-    pg.locator("[role=tab]", has_text=RAW_PLOT).first.click()
+    _tab(pg, "runs")
     pg.wait_for_selector(".pp canvas")
     pg.wait_for_selector(".sw-sampled:has-text('Drawing 50,000 of 200,000 runs')")
     assert pg.locator(".sw-plotbar .sw-count").inner_text() == "200,000 of 200,000 lines"
@@ -103,7 +101,7 @@ def test_data_step_counts_the_whole_table_and_the_cap_in_settings(pg, tmp_path):
     b = pg.locator(".pp canvas").bounding_box()
     x = ax["x"] + ax["width"] / 2
     pg.mouse.move(x, b["y"] + 120); pg.mouse.down(); pg.mouse.move(x, b["y"] + 200, steps=5); pg.mouse.up()
-    f = pg.wait_for_function("Object.values(window.__svSweeps.rawViews())[0]?.filters?.error").json_value()
+    f = pg.wait_for_function("window.__svSweeps.filters().error").json_value()
     lo, hi = f["ranges"][0]
     e = df.error.astype(np.float32)
     want = int(((e >= lo) & (e <= hi)).sum())
@@ -120,9 +118,10 @@ def test_html_page_of_the_table_draws_every_row(pg, tmp_path):
     _big_table(tmp_path)
     _cap(pg, "No limit")
     _open_table(pg, tmp_path, "big_sweep.csv")
-    pg.locator("[role=tab]", has_text=RAW_PLOT).first.click()
+    _tab(pg, "runs")
     pg.wait_for_selector(".pp canvas")
-    pg.locator(".sw-nav-row button[aria-label^='Export']").first.click()
+    pg.locator(".sw-plotbar .sw-export-menu").click()
+    pg.locator(".menu.ctx button", has_text="the table with its plot").click()
     save_as(pg, "big_plot.html")
     pg.wait_for_selector(".toast:has-text('big_plot.html')")
     page = pg.context.new_page()
@@ -138,7 +137,6 @@ def test_charts_of_all_runs_count_every_run(pg, tmp_path):
     _big_table(tmp_path)
     _cap(pg, "50,000", "A sample")
     _open_table(pg, tmp_path, "big_sweep.csv")
-    _step(pg, "results")
     pg.locator(".sw-show select").select_option("all")
     _tab(pg, "runs")
     _idle(pg)
@@ -172,7 +170,6 @@ def test_a_filter_remembers_its_tab(pg, tmp_path):
     own = int(((df.error.astype(np.float32) >= lo) & (df.error.astype(np.float32) <= hi)).sum())
     assert own != k_sets * n_sc                                           # each run by its own value: another count
     _open_table(pg, tmp_path, "tabs_sweep.csv")
-    _step(pg, "results")
     pg.locator(".sw-show select").select_option("all")
     _tab(pg, "sets")
     _idle(pg)
@@ -184,7 +181,7 @@ def test_a_filter_remembers_its_tab(pg, tmp_path):
     _idle(pg)
     pg.wait_for_selector(f".sw-plotbar .sw-count[data-exact='1']:has-text('{k_sets * n_sc:,} of {total:,} lines')")
     chip = pg.locator(".sw-across")
-    assert f"{k_sets} sets, all their {k_sets * n_sc:,} runs" in chip.inner_text()
+    assert f"{k_sets} combinations, all their {k_sets * n_sc:,} runs" in chip.inner_text()
     _tab(pg, "sets")
     _idle(pg)
     pg.wait_for_selector(f".sw-plotbar .sw-count:has-text('{k_sets} of {n_sets} lines')")
@@ -202,7 +199,7 @@ def test_a_filter_remembers_its_tab(pg, tmp_path):
     _tab(pg, "sets")
     _idle(pg)
     pg.wait_for_selector(f".sw-plotbar .sw-count[data-exact='1']:has-text('{k2} of {n_sets} lines')")
-    assert f"{k2} sets with a run that passes" in pg.locator(".sw-across").inner_text()
+    assert f"{k2} combinations with a run that passes" in pg.locator(".sw-across").inner_text()
     pg.locator(".sw-across button").click()                              # x: the filters of the other tab go
     pg.wait_for_selector(f".sw-plotbar .sw-count:has-text('{n_sets} of {n_sets} lines')")
     pg.wait_for_selector(".sw-across", state="detached")
@@ -226,7 +223,6 @@ def test_keep_works_on_show_and_the_chip_counts_what_is_on_screen(pg, tmp_path):
     _open_table(pg, tmp_path, "show_sweep.csv")
     _step(pg, "goals")
     _condition(pg, "error", "<=", 18)
-    _step(pg, "results")
     _tab(pg, "sets")
     _idle(pg)
     pg.wait_for_selector(f".sw-plotbar .sw-count:has-text('{int(holds.sum())} of {len(holds)} lines')")    # Show: holds
@@ -247,7 +243,7 @@ def test_keep_works_on_show_and_the_chip_counts_what_is_on_screen(pg, tmp_path):
     _tab(pg, "runs")
     _idle(pg)
     pg.wait_for_selector(f".sw-plotbar .sw-count[data-exact='1']:has-text('{k * n_sc:,} of')")
-    assert f"{k} sets, all their {k * n_sc:,} runs" in pg.locator(".sw-across").inner_text()
+    assert f"{k} combinations, all their {k * n_sc:,} runs" in pg.locator(".sw-across").inner_text()
 
 
 def test_a_big_table_is_answered_through_background_jobs(pg, tmp_path):

@@ -10,7 +10,7 @@ import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { stripApi, type Which } from "../../sweeps/stripApi";
 import { iso, stem } from "../../sweeps/stripText";
-import { openMenu } from "../Overlays";
+import { openUnder, rankingItems } from "./exportMenus";
 
 const TOP = 10;
 const askOf = (study: Study, which: Which, per_run = false) => {
@@ -35,18 +35,17 @@ export default function ExportBest({ study }: { study: Study }) {
   const t = useT();
   const lang = useApp((x) => x.lang);
   const none = !study.answer || bestIndex(study) < 0;
-  if (!study.answer || !study.question.goal) return null;
+  if (!study.answer) return null;
+  const why = none ? t("tpExNone") : undefined;
   const run = (f: () => Promise<void>) => () => { void f().catch(notifyError); };
   const both = (which: Which): MenuItem[] => [{ label: t("tpExCsv"), run: run(() => save(t, study, which, ".csv")) }, { label: t("tpExExcel"), run: run(() => save(t, study, which, ".xlsx")) }];
   const items: MenuItem[] = [
-    { label: t("tpExBest"), run: () => {}, items: both("best") },
-    { label: t("tpExTop", { n: TOP }), run: () => {}, items: both("top") },
-    { label: t("tpExHolding", { n: heldOf(study).toLocaleString(lang === "he" ? "he-IL" : "en-US") }), run: () => {}, items: both("holding") },
-    { label: t("tpExRuns"), run: run(() => save(t, study, "best", ".csv", true)) },
-    { label: t("tpExCopy"), sep: true, run: run(() => copyCommand(t, study)) },
+    { label: t("tpExBest"), disabled: none, why, run: () => {}, items: both("best") },
+    { label: t("tpExTop", { n: TOP }), disabled: none, why, run: () => {}, items: both("top") },
+    { label: t("tpExHolding", { n: heldOf(study).toLocaleString(lang === "he" ? "he-IL" : "en-US") }), disabled: none, why, run: () => {}, items: both("holding") },
+    { label: t("tpExRuns"), disabled: none, why, run: run(() => save(t, study, "best", ".csv", true)) },
+    { label: t("tpExRanking"), run: () => {}, items: rankingItems(t, study, -1, lang) },
+    { label: t("tpExCopy"), sep: true, disabled: none, why, run: run(() => copyCommand(t, study)) },
   ];
-  return <button className="btn outline tp-export" data-act="export-best" disabled={none} title={none ? t("tpExNone") : undefined} onClick={(e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent, items);
-  }}>{t("tpExport")} ▾</button>;
+  return <button className="btn outline tp-export" data-act="export-best" onClick={(e) => openUnder(e, items)}>{t("tpExport")} ▾</button>;
 }

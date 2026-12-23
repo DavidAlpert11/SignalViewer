@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { stripApi, type Answers, type Chip, type StripAnswer } from "./stripApi";
 import { useSweeps, wireQuestion, type Study } from "./state";
+import { useApp } from "../store";
 import { editStudy, useStudyPanel } from "./studyStore";
 import type { Study as StudyFile } from "./studyTypes";
 
@@ -77,3 +78,6 @@ export async function changeTable(c: Chip, what: { as_?: "join" | "compare"; rem
   if (r.study) editStudy(() => r.study!);
   else askAgain(c, onAsk);
 }
+
+/** M1: a table from the open recordings - defined in the Runs matrix (measures, parameters from the file names). */
+export const fromRecordings = (): void => useApp.setState({ area: "recordings", matrixOpen: true, panel: "investigate", matrixFolder: null });

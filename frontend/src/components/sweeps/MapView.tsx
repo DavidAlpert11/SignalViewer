@@ -3,6 +3,8 @@
    over all of them) or a slice through the best set (they stay at its values). A line marks where
    holding begins - between a cell where some set holds and a neighbour where none does. A click on
    a cell keeps its sets on the axes of the lines. Optional marks on top (next runs' suggestions). */
+import { noStar } from "../../sweeps/coverage";
+import { goFlow } from "../../sweeps/goFlow";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../store";
 import { useT, type TFn } from "../../i18n";
@@ -30,7 +32,7 @@ export default function MapsView({ study, marks }: { study: Study; marks?: Mark[
   return (
     <div className="sw-maps">
       <div className="sw-row"><span className="sw-edge-key" /> <span className="hint">{t("swMapEdgeKey")}</span>
-        <span className="hint">★ {t("swMapBestSet")}</span>
+        {!noStar(study) && <span className="hint">★ {t("swMapBestSet")}</span>}
         <span className="sw-add-map" /><StyleMenu study={study} parts={["cmap", "numbers"]} />
         <button className="btn outline" onClick={add}>{t("swAddMap")}</button></div>
       <div className="sw-maps-grid">
@@ -102,7 +104,7 @@ export function MapPanel({ study, spec, marks, onChange, onRemove }: {
       {head}
       {rest === "best" && <p className="hint sw-map-at">{m.fixed ? t("swMapAtBest", { at }) : t("swMapNoBest")}</p>}
       <MapKey t={t} m={m} color={color} goal={goal} cmap={styleOf(study).cmap} />
-      <MapSvg t={t} m={m} color={color} marks={marks} style={styleOf(study)} width={width} onCell={(i, j) => keepCell(t, study, m, i, j)} />
+      <MapSvg t={t} m={noStar(study) ? { ...m, bestAt: null } : m} color={color} marks={marks} style={styleOf(study)} width={width} onCell={(i, j) => keepCell(t, study, m, i, j)} />
     </div>
   );
 }
@@ -132,7 +134,7 @@ function keepCell(t: TFn, study: Study, m: MapAnswer, i: number, j: number) {
   st.setView({ filters });
   const what = Object.entries(want).map(([k, v]) => `${k} = ${fmt(v)}`).join(", ");
   useApp.getState().toast({ kind: "info", text: t("swMapCellKept", { what }), ms: 8000,
-    action: { label: t("swShowLines"), run: () => useSweeps.getState().setView({ center: "lines" }) } });
+    action: { label: t("swShowLines"), run: () => goFlow("data") } });
 }
 
 /** The range of the best goal over the cells (for the colour by the goal). */

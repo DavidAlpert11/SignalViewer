@@ -3,7 +3,7 @@
    the report's text, so it is shown, saved and printed as the report is. */
 import type { TFn } from "../i18n";
 import { bestIndex } from "./best";
-import { leftOutText, missedText, noStar, partOf, scenarioText, setText as params } from "./coverage";
+import { leftOutText, missedText, noStar, partOf, scenarioText, setText as params, withTable } from "./coverage";
 import { activeColumns, activeParams } from "./view";
 import { wireQuestion, type Study } from "./state";
 import { sentenceText, setText, stem, valueText } from "./stripText";
@@ -21,12 +21,6 @@ export async function bossFacts(study: Study): Promise<BossFacts> {
 }
 const cell = (v: unknown): string => String(v ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
 const table = (head: string[], rows: string[][]): string => [head, head.map(() => "---"), ...rows].map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
-
-/** a set's values, and the table it is from (the source column is no input of anybody's) */
-function withTable(v: Record<string, unknown>, src?: string): string {
-  const { [src ?? ""]: from, ...rest } = v;
-  return params(rest) + (from ? ` (${stem(String(from))})` : "");
-}
 
 /** The question as a person asks it. */
 export function bossQuestion(t: TFn, study: Study): string {
@@ -47,7 +41,7 @@ export function bossText(t: TFn, study: Study, f: BossFacts, conclusion: string)
   if (part) {
     out.push(missedText(t, study));
     out.push(table([part.holds.join(" + "), t("tpDtHold"), ...(part.goal ? [part.goal, ""] : [])], part.each.map((x) => [scenarioText(x.at), `${x.holding} / ${x.sets}`,
-      ...(part.goal ? [x.best ? `★ ${valueText(x.best.goal)}` : "–", x.best ? withTable(x.best.params, src) : ""] : [])])));
+      ...(part.goal ? [x.best ? `★ ${valueText(x.best.goal)}` : "–", x.best ? withTable(x.best.params, study) : ""] : [])])));
     if (part.by_table && part.goal) out.push(table([t("tpDtTable"), t("tpDtHold"), part.goal, ""], part.by_table.map((x) => [stem(x.table), `${x.holding} / ${x.sets}`, x.best ? valueText(x.best.goal) : "–",
       x.best ? `${params(x.best.params)} · ${scenarioText(x.best.at ?? {})}` : ""])));
   } else if (f.sure?.best) {

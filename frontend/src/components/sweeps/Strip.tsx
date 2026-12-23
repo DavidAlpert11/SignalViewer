@@ -6,7 +6,7 @@ import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { pickPaths, useApp } from "../../store";
 import { Icon } from "../../icons";
-import { askAgain, canTick, changeTable, count, isLast, useStrip, type Asked } from "../../sweeps/strip";
+import { askAgain, canTick, changeTable, count, fromRecordings, isLast, useStrip, type Asked } from "../../sweeps/strip";
 import { addReady, joinAll, takeOut, togetherOf } from "../../sweeps/readyTables";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
@@ -116,10 +116,9 @@ function AddTable({ study, rounds, onAsk }: { study: Study; rounds: boolean; onA
     if (!paths.length) return;
     if (inStudy) onAsk(paths.map((p) => ({ file: p }))); else await addReady(paths);
   };
-  const recordings = () => useApp.setState({ area: "recordings", matrixOpen: true, panel: "investigate", matrixFolder: null });
   return <button className="btn outline sm tp-add" title={t("tpAddTip")} onClick={(e) => {
     if (!hasRuns) { void file().catch(notifyError); return; }
-    menuAt(e, [{ label: t("tpAddFiles"), run: () => { void file().catch(notifyError); } }, { label: t("tpAddRecordings"), title: t("swFromRecordingsHint"), run: recordings }]);
+    menuAt(e, [{ label: t("tpAddFiles"), run: () => { void file().catch(notifyError); } }, { label: t("tpAddRecordings"), title: t("swFromRecordingsHint"), run: fromRecordings }]);
   }}><Icon.Plus width={13} height={13} /> {t("tpAdd")}</button>;
 }
 

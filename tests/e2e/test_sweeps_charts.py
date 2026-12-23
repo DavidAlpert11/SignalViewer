@@ -116,9 +116,11 @@ def test_principal_components_clusters_as_groups_and_a_som(pg):
     pane.locator("input[aria-label='How many clusters']").fill("3")
     pane.locator(".btn", has_text="Keep the 3 clusters as groups").click()
     pg.wait_for_selector(".toast:has-text('3 groups saved')")
+    _step(pg, "raw")                                                         # the groups are beside the lines
     pg.wait_for_function("document.querySelectorAll('.sw-groups .sw-group:not(.auto)').length === 3")
     n = sum(int(x) for x in pg.locator(".sw-groups .sw-group:not(.auto) .sw-group-n").all_inner_texts())
     assert n == 45
+    _tab(pg, "charts")
     pane.locator("select[aria-label='Clusters by']").select_option("mds")
     pg.wait_for_selector(".sw-pane[data-kind='pca'] figcaption:has-text('Stress')")
     pane.locator("select[aria-label='Chart']").select_option("som")
@@ -126,6 +128,7 @@ def test_principal_components_clusters_as_groups_and_a_som(pg):
     hits = [int(x or 0) for x in pg.locator(".sw-som-node").all_inner_texts()]
     assert sum(hits) == 45
     pg.locator(".sw-som-node:not([disabled])").first.click()
+    _step(pg, "raw")
     pg.wait_for_selector(".sw-groups .sw-group:not(.auto):has-text('Map node')")
 
 

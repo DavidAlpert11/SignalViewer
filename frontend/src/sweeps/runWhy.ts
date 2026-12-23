@@ -1,8 +1,8 @@
 import { useT, type TKey } from "../i18n";
 import type { RoundRun } from "./studyTypes";
 
-/** A name or a value inside a sentence: it must not flip the sentence. */
-export const iso = (v: unknown): string => `\u2068${v ?? ""}\u2069`;
+/** A name or a value inside a sentence: it must not flip the sentence; a number to six digits. */
+export const iso = (v: unknown): string => `\u2068${typeof v === "number" ? Number(v.toPrecision(6)) : v ?? ""}\u2069`;
 
 /** C3: why a run has no result, in the page's language (what the program itself said stays as it said it). */
 export function useRunWhy(): (r: RoundRun) => string {

@@ -48,7 +48,7 @@ export default function SetupDialog({ onClose }: { onClose: () => void }) {
   }, [cur, study]);
   if (!study) return null;
   const fromFile = async () => {
-    const p = await pickPath({ mode: "open", title: t("ssSetupFilePick"), exts: [STUDY_EXT, ".csv", ".json"] });
+    const p = await pickPath({ mode: "open", title: t("ssSetupFilePick"), exts: [STUDY_EXT, ".csv", ".txt", ".json"] });
     if (p) setCur({ name: p.split(/[\\/]/).pop() ?? p, path: p, has: [], kind: p.toLowerCase().endsWith(STUDY_EXT) ? "study" : "", whose: "example" });
   };
   const remove = async () => {
@@ -75,7 +75,7 @@ export default function SetupDialog({ onClose }: { onClose: () => void }) {
               const xs = all?.filter((x) => x.whose === w) ?? [];
               return xs.length > 0 && <div key={w} className="su-setup-group"><span className="eyebrow">{t(w === "mine" ? "ssSetupMine" : w === "lab" ? "ssSetupLab" : "ssSetupExample")}</span>
                 {xs.map((x) => <button key={x.path} role="option" aria-selected={cur?.path === x.path} className={`sw-tpl-item${cur?.path === x.path ? " on" : ""}`} data-setup={x.name} title={x.path}
-                  onClick={() => setCur(x)}><b>{x.name}</b><span className="hint">{x.has.map((p) => t(`ssPart_${p}` as TKey)).join(" · ")}</span></button>)}</div>;
+                  onClick={() => setCur(x)}><b>{x.name}</b><span className="hint">{x.has.length ? x.has.map((p) => t(`ssPart_${p}` as TKey)).join(" · ") : t("ssSetupBad")}</span></button>)}</div>;
             })}
           </div>
           <div className="su-setup-what">

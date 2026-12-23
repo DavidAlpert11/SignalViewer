@@ -43,7 +43,7 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     # SF-1: the merged table is the one worked on at once, its row marked and its name on the tab (it was only shown)
     pg.wait_for_function("document.querySelectorAll('.sw-table-item')[3].classList.contains('used')")
     pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('merged (2 tables)')")
-    pg.wait_for_function("document.querySelector('.sw-step-btn').innerText.includes('6 runs · 5 columns')")
+    pg.wait_for_function("document.querySelector('.sw-step-btn[data-step=raw]').innerText.includes('6 runs · 5 columns')")
     _step(pg, "roles")
     pg.wait_for_selector("select[aria-label='Role of roll [hw.csv]'][data-role='output']")
     # saved and opened again: every table, the merged one in use
@@ -57,6 +57,7 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     pg.locator(".dialog .fs-row", has_text="joined.svsweep").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".sw-steps")
     _step(pg, "raw")
+    pg.locator(".tp-details-btn").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 4")
     assert "used" in pg.locator(".sw-table-item").nth(3).get_attribute("class").split()
 
@@ -71,7 +72,8 @@ def test_source_column_and_closing_tables(pg):
     pg.locator(".sw-source-name").fill("version")
     pg.locator(".sw-merge .btn", has_text="Create merged table").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 4")
-    pg.locator(".sw-center-tabs button", has_text="Table").click()
+    from test_sweeps_flow import _tab
+    _tab(pg, "runs")
     pg.wait_for_selector(".sw-raw th:has-text('version')")
     # closing the table in use: the next steps go on with another
     pg.locator(".sw-table-item").nth(0).locator("button[aria-label^='Remove']").click()
@@ -243,13 +245,13 @@ def test_goal_rows_edited_together_and_the_column_search(pg):
     assert box.input_value() == "overshoot_pct"
 
 
-def test_show_holds_and_the_rerun_list_in_next_runs(pg):
-    """Results: Show (All / Holds / Fail / a group) - the table and the lines alike, Holds first; the
-    re-run list lives in Next runs (its count in the tab), a toast leads there."""
-    from test_sweeps_flow import _tab, _the_goal
+def test_show_holds_and_the_ticked_ones_run_again(pg):
+    """Which combinations are shown (All / Holds / Fail / a group) - Holds first, the table and the lines alike; the ones
+    ticked are counted on a line of their own: Export the runs, or Run them, which adds the Run step with the list."""
+    from test_sweeps_flow import _the_goal
     _fresh(pg)
     _the_goal(pg)
-    _step(pg, "results")
+    _step(pg, "raw")
     sel = pg.locator(".sw-show select")
     pg.wait_for_selector(".sw-sets-table tbody tr")
     assert sel.input_value() == "holds"
@@ -260,20 +262,21 @@ def test_show_holds_and_the_rerun_list_in_next_runs(pg):
     sel.select_option("fail")
     pg.wait_for_function(f"document.querySelector('.sw-plotbar .sw-count').innerText !== {shown_all!r}")
     sel.select_option("holds")
-    assert pg.locator(".areabar .btn", has_text="re-run").count() == 0              # no longer in the top row
-    pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this set again']").check()
-    pg.wait_for_selector(".toast:has-text('Added to Next runs')")
-    pg.locator(".toast button", has_text="Open Next runs").click()
-    pg.wait_for_selector(".sw-rerun li")
+    _step(pg, "results")
+    pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this combination again']").check()
+    line = pg.locator(".sw-ticked")
+    assert "1 ticked to run again" in line.inner_text() and line.locator(".btn", has_text="Export the runs").count() == 1
+    line.locator(".sw-run-ticked").click()
+    pg.wait_for_selector(".sw-flow[data-flow=next] .sw-rerun li")
     assert "1 to run again" in pg.locator(".sw-step-btn[data-flow=next]").inner_text()
     pg.locator(".sw-rerun li button[aria-label^='Remove']").click()
-    pg.wait_for_selector(".sw-rerun .hint:has-text('No set yet')")
+    pg.wait_for_selector(".sw-rerun .hint:has-text('No combination yet')")
 
 
 def test_split_by_a_condition_and_the_best_set_per_value(pg):
     """Split by: a condition's values studied apart - Columns' toggle, the bar above the results
     (All together | each value), the best set per value."""
-    from test_sweeps_flow import _the_goal
+    from test_sweeps_flow import _tab, _the_goal
     _fresh(pg)
     _step(pg, "roles")
     card = pg.locator(".sw-cond-card", has_text="scenario_payload_kg")
@@ -289,22 +292,23 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     bar.locator(".sw-pill").nth(1).click()
     pg.wait_for_function("document.querySelector('.sw-split-bar .sw-pill.on').innerText !== 'All together'")
     pg.wait_for_function(f"+document.querySelector('.sw-answer-n').innerText.split(' ')[0].replace(/,/g, '') >= {together}")
-    bar.locator(".linklike", has_text="Best set per value").click()
+    bar.locator(".linklike", has_text="Best combination per value").click()
     pg.wait_for_function(f"document.querySelectorAll('.sw-split-table tbody tr').length === {len(values)}")
     # a group of each value: the sets that hold for it, a colour each
-    groups_before = pg.locator(".sw-groups .sw-group:not(.auto)").count()
+    groups = "(window.__svSweeps.doc().view.groups || []).length"
+    groups_before = pg.evaluate(groups)
     pg.locator(".sw-split-groups").click()
-    pg.wait_for_function(f"document.querySelectorAll('.sw-groups .sw-group:not(.auto)').length === {groups_before + len(values) - 1}")
+    pg.wait_for_function(f"{groups} === {groups_before + len(values) - 1}")
     # a set chosen for this value: in the re-run list with it
-    pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this set again']").check()
-    pg.wait_for_selector(".toast:has-text('Added to Next runs')")
+    pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this combination again']").check()
+    pg.wait_for_selector(".sw-ticked:has-text('1 ticked')")
     pg.locator(".sw-split-table tbody tr").first.click()
     pg.wait_for_function("document.querySelector('.sw-split-bar .sw-pill.on').innerText === 'All together'")
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    _tab(pg, "next")
     pg.wait_for_selector(".sw-rerun li:has-text('for scenario_payload_kg = ')")
     # the export: its parameters with the combinations of that value only
     pg.locator(".sw-rerun .btn", has_text="Export re-run list").click()
-    pg.locator(".menu.ctx button", has_text="Every combination").click()
+    pg.locator(".menu.ctx button", has_text="Every scenario").click()
     save_as(pg, "split_rerun.csv")
     pg.wait_for_selector(".toast:has-text('split_rerun.csv')")
     import csv

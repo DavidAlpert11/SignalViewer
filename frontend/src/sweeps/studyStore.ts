@@ -12,9 +12,9 @@ import { ownNames, studyTableRoles } from "./tableRoles";
 import { baseFor, mergeStudy, ROUND_CHOICES, same, settingsDiffer, type RoundChoice } from "./studyMerge";
 import { materialize, upgradeQuestion } from "./model";
 import { asObjective, scaled, termsOf } from "./objective";
-import { goalUnder, hasGoal, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults } from "./setup";
+import { goalUnder, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults } from "./setup";
 import { notify, notifyError } from "./notify";
-import { flowAsked, goFlow } from "./goFlow";
+import { flowAsked, goFlow, stepNow } from "./goFlow";
 import { PLAN_PARTS } from "./flow";
 import { useApp } from "../store";
 import { translate, type TFn } from "../i18n";
@@ -421,19 +421,17 @@ export async function followWholeTables(): Promise<void> {
 
 /** a notice with a way on (*Show in Results*): long enough to read and reach, then gone by itself */
 const ROUND_IN_MS = 12000;
-/** SR11 (the owner, 2026-12-15: "when a table is ready, shouldn't Results update and open by itself?"): a later round
- *  came back and the run stopped - a user waiting on the study's own Next runs or Results page sees every round's runs
- *  in Results at once; anywhere else (the study table's Next runs, where the next round is set up, Data, Columns...), or while more rounds are coming, a notice
- *  with *Show in Results* - the screen never changes under someone at work. */
+/** A value being typed: the screen does not change under it. */
+const typing = (): boolean => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "") && !document.activeElement?.matches("[type=checkbox], [type=radio]");
+/** Every round ends in Results by itself (SF, the owner, 2026-12-23; SR11 before it): a round came back and no more are
+ *  coming - who waits on Run or Results sees every round's runs in Results at once. Who went to another step meanwhile,
+ *  or is typing the next round's values, gets a notice with *Show in Results*; so does everyone while more rounds come. */
 async function laterResultsIn(running: boolean, asked: number): Promise<void> {
   const s = get(), n = s.loopProgress?.points.length ?? 0;
-  if (n < 2 || !s.study || !useSweeps.getState().studies.length) return;
+  if (!n || !s.study || !useSweeps.getState().studies.length) return;
   const lang = useApp.getState().lang, one = s.study.tables.length === 1;
   const show = async () => { await showStudyTable(s.study!.tables[0].id); goFlow("results"); };
-  // waiting on the study's own Next runs / Results page (no table's step open): nothing there to lose. On the study
-  // table's Next runs the next round is often set up at once (a range narrowed...) - a notice, not a jump.
-  const part = useSweeps.getState().part;
-  const waiting = part === "run" || part === "results";
+  const waiting = (stepNow() === "next" || stepNow() === "results") && !typing();
   if (!running && one && waiting && flowAsked().n === asked) {         // a step clicked since the round came back wins
     await show();
     notify(translate(lang, "lpRoundInShown", { k: n }));
@@ -443,8 +441,7 @@ async function laterResultsIn(running: boolean, asked: number): Promise<void> {
   }
 }
 
-/** SF1: round 1 sent from Send runs - when it finishes with no table open, its results come in as a regular table in
- *  Data (shown at once when the user is still on Send runs); the usual flow follows from there. */
+/** SF1: round 1 sent from Run - when it finishes with no table open, its table opens, in Results. */
 async function firstResultsIn(): Promise<void> {
   if (useSweeps.getState().studies.length || get().loopProgress?.points.length !== 1) return;
   const r = await studyApi.tables(get().path);
@@ -459,11 +456,9 @@ async function firstResultsIn(): Promise<void> {
     const now = flowAsked();
     // a step clicked while it was read: where that click went stays (not put back to where the round started)
     const back = now.n !== was ? now.part ?? part : part;
-    // on a step with nothing in it yet (the definition, EV0b's empty steps) the round's table stays shown; elsewhere it
-    // is listed in Data, not shown over it
-    if (!PLAN_PARTS.includes(back) && !(first && back === "run")) useSweeps.setState({ part: back });
-    // SR11: shown and the study has a goal - straight to Results (the goal is the study's; Data is one click back)
-    const onResults = useSweeps.getState().part === "table" && !!get().study && hasGoal(get().study as Study);
+    // on Run, or a step with nothing in it yet (EV0b), the round's table is shown; elsewhere the user stays where they are
+    if ((back === "setup" || !PLAN_PARTS.includes(back)) && !(first && back === "run")) useSweeps.setState({ part: back });
+    const onResults = useSweeps.getState().part === "table";
     if (onResults) useSweeps.getState().setView({ step: "results" });
     notify(translate(useApp.getState().lang, onResults ? "suResultsInShown" : "suResultsIn", { n: ft.name || ft.id }));
     return;
@@ -877,8 +872,9 @@ function pollLoop(): void {
         takeFile(study, stamp);
         if (p.points.length !== before) {
           void evaluate();
-          void firstResultsIn().catch(notifyError);
-          void followWholeTables().catch(() => { /* the table stays as shown; Refresh reads it */ })
+          // its first table opens in Results; with another table open already, it comes in as a later round's does
+          if (!useSweeps.getState().studies.length) void firstResultsIn().catch(notifyError);
+          else void followWholeTables().catch(() => { /* the table stays as shown; Refresh reads it */ })
             .then(() => (isDoc(my) ? laterResultsIn(p.running, asked) : undefined)).catch(notifyError);
         }
         if (!p.running && isUnsaved()) void progressOfEdit();

@@ -16,7 +16,7 @@ import { translate } from "../i18n";
 import { useApp } from "../store";
 import { decodeCol } from "./decode";
 import { filterParts, runsTabAsk } from "./tabs";
-import { emptyQuestion, emptyView, materialize, newGoal, upgradeQuestion, type Answer, type Condition, type Filter, type GoalVariant, type LogEntry, type Question, type View } from "./model";
+import { emptyQuestion, emptyView, materialize, newGoal, normCenter, upgradeQuestion, type Answer, type Condition, type Filter, type GoalVariant, type LogEntry, type Question, type View } from "./model";
 import { changes, entry, withEntry, withIteration } from "./journal";
 import { isOwn, putKept, type KeptStudy } from "./keptStudies";
 import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, defaultAxes, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, withNewOptAxes } from "./studyState";
@@ -186,6 +186,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     },
     templatesOpen: false,
     pasteOpen: false,
+    tryAsked: false,
     exportOpen: false,
     leftHidden: getPrefValue<boolean>("sv3.swLeftHidden") === true,
     goalMore: false,
@@ -220,7 +221,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     },
     openRows: async (name, columns, rows) => {
       set({ busy: true, error: "" });
-      try { add(await sweepApi.openRows(name, columns, rows), undefined, { recordings: true }); }
+      try { add(await sweepApi.openRows(name, columns, rows), undefined, { recordings: true, view: { ...emptyView(), mode: "runs" } }); }   // a row is a recording: a line each
       catch (e) { set({ busy: false, error: (e as Error).message }); }
     },
     saved: () => { const s = get().studies[get().active]; return s ? savedOf(s) : null; },
@@ -333,7 +334,6 @@ export const useSweeps = create<SweepsState>((set, get) => {
       });
       get().seeInGoal(cols);
     },
-    dataTab: "table",
     rawViews: {},
     rawAsk: null,
     setRawView: (id, v) => set((st) => ({ rawViews: { ...st.rawViews, [id]: v } })),
@@ -568,7 +568,9 @@ export const useSweeps = create<SweepsState>((set, get) => {
     // asked again only for the runs it does not have yet (the question unchanged, its sets are the same)
     setView: (p) => {
       const s = get().studies[get().active];
-      patchV((v) => ({ ...v, ...p }));
+      // leaving Run (a table's own view of it): the step stays where it was found
+      const run = p.center !== undefined && normCenter(p.center) !== "next" && !!s && normCenter(s.view.center) === "next" ? { runStep: true } : {};
+      patchV((v) => ({ ...v, ...run, ...p }));
       // a click, not typing: asked at once (ask() waits 200 ms for the next key)
       if (p.mode === "runs" && s && !s.answer?.runs) { window.clearTimeout(timer); askPending = false; get().evaluate(); }
     },
@@ -800,9 +802,10 @@ export const sweepsIdle = () => !askPending && !runsPending && !tabPending && !u
     const st = useSweeps.getState(), c = st.studies[st.active]?.answer?.sets.find((x) => x.name === name);
     return c ? { ...c, values: Array.from(c.values) } : null;
   },     // SX3: a part of the question set (the goal...)   // C6: a part of the study shown (the navigator's clicks, C7)
-  rawViews: () => useSweeps.getState().rawViews,       // the Data step's plots: their filters (a drag's exact range)
+  filters: () => useSweeps.getState().studies[useSweeps.getState().active]?.view.filters ?? {},       // a drag's exact range
   // an exact brush on an axis of the plot on screen (a text column's by its labels), as a drag would set it
-  filter: (name: string, f: Filter | { kind: "labels"; labels: string[] }) => {
+  filter: (name: string, f: Filter | { kind: "labels"; labels: string[] } | null) => {
+    if (!f) { useSweeps.getState().setFilter(name, null); return; }
     const s = useSweeps.getState().studies[useSweeps.getState().active];
     const cols = s?.view.mode === "runs" && s.answer?.runs ? s.answer.runs.columns : s?.answer?.sets ?? [];
     const labels = cols.find((c) => c.name === name)?.labels ?? [];

@@ -1,11 +1,11 @@
-/* PLAN 2026-11-16 §7a: the one stepper of every study - 1 Data · 2 Columns and goal · 3 Results · 4 Next runs -
+/* The one stepper of every study - 1 Columns and goal · 2 Run · 3 Data · 4 Results (a ready table: without Run) -
    above a table and above a study file alike (sweeps/flow.ts reads the step from both). Each step says where it
-   stands; a step with nothing to show yet (Columns without a table) says what opens it. It replaced the table's
+   stands, and each can be pressed: one with nothing to show yet says what comes first. It replaced the table's
    four steps (StepNav) and the study file's navigator items (Set up, Together) and its Run column. */
 import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
 import { useApp } from "../../store";
-import { flowGo, flowStep, flowSteps, type FlowAt, type FlowStep } from "../../sweeps/flow";
-import { goFlow } from "../../sweeps/goFlow";
+import { flowStep, flowSteps, type FlowStep } from "../../sweeps/flow";
+import { goFlow, runStepOf } from "../../sweeps/goFlow";
 import { isRecordings, useSweeps, type Study } from "../../sweeps/state";
 import { hasGoal, params, readiness, setupDone } from "../../sweeps/setup";
 import { heldOf } from "../../sweeps/coverage";
@@ -80,13 +80,11 @@ export default function FlowNav() {
   const common = useSweeps((s) => s.common);
   const narrow = useNarrow();
   const hidden = useLeftHidden();
-  const at: FlowAt = { part: useSweeps.getState().part, table: study ? { step: study.view.step, center: study.view.center } : null, common: common.open,
-    systems: common.study?.tables.length ?? 0 };
   // the steps of a table have a side panel to fold (Data's tables list and Next runs' settings are their own)
   const panel = !!study && (cur === "columns" || (cur === "results" && useSweeps.getState().part !== "together"));
   const toggle = () => (narrow ? useSweeps.setState({ narrowOpen: hidden }) : useSweeps.getState().setLeftHidden(!hidden));
   const rec = useSweeps(isRecordings);
-  const steps = flowSteps(rec);
+  const steps = flowSteps(useSweeps(runStepOf));
   const ci = steps.indexOf(cur);
   // UX5.3: the area's page head (shell/PanelFrame.tsx's anatomy): its title where a page has its own, then the steps
   return (
@@ -96,11 +94,9 @@ export default function FlowNav() {
         // SM-E20: its place is kept on a table's steps that have no panel (Data, Next runs) - the steps never shift
         : !!study && <span className="iconbtn sw-panel-slot" aria-hidden="true" />}
       {steps.map((s, i) => {
-        const open = s === cur || !!flowGo(at, s);
         return (
           <button key={s} data-step={s === "data" ? "raw" : s === "columns" ? "roles" : s} data-flow={s}
-            className={`sw-step-btn${s === cur ? " on" : ""}${ci > i ? " done" : ""}`} aria-current={s === cur ? "step" : undefined}
-            disabled={!open} title={open ? undefined : t(common.study?.tables.length ? "flOpenOneHint" : "flNeedsTableHint")} onClick={() => goFlow(s)}>
+            className={`sw-step-btn${s === cur ? " on" : ""}${ci > i ? " done" : ""}`} aria-current={s === cur ? "step" : undefined} onClick={() => goFlow(s)}>
             <span className="sw-step-n">{i + 1}</span>
             <span className="sw-step-txt"><b>{flowTitle(t, s)}</b><span>{status(t, lang, study, common, s, rec)}</span></span>
           </button>
