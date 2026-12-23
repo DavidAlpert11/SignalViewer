@@ -43,9 +43,10 @@ def test_a_decoding_template_decodes_another_file_in_one_click(pg):
     pg.wait_for_selector(".dt-list li:has-text('Ground link')")
     # another file with the same signals: offered on opening, decoded in one click
     open_files(pg, "link_b.csv", clear=False)
-    toast = pg.locator(".toast", has_text="link_b.csv: fits the decoding template Ground link")
-    toast.wait_for(timeout=20000)
     rb = S(pg, "s.runs.find(r => r.name === 'link_b.csv').id")
+    offer = pg.locator(f".dt-offer[data-run='{rb}']")                 # MSG-1: the offer is the panel's card, no toast over it
+    offer.wait_for(timeout=20000)
+    assert "Ground link" in offer.inner_text()
     pg.locator(f".dt-offer[data-run='{rb}'] .dt-decode").click()
     pg.wait_for_function(f"(window.__sv.state().ws.messageStreams || []).some(m => m.sources[0] === '{rb}/tx_byte' && (m.made || []).length === 2)", timeout=30000)
     assert S(pg, "s.runs.filter(r => r.name.endsWith('- messages')).length") >= 2

@@ -344,7 +344,8 @@ def test_dialogs_take_the_keyboard(page, server):
         assert page.evaluate(inside)
     page.keyboard.press("Escape")
     page.wait_for_selector(".scrim", state="detached")
-    # TB1: with no file open the top row has no Clear ▾ - Ctrl+K reaches Clear everything (its confirm is a dialog too)
+    # Ctrl+K reaches Clear everything (its confirm is a dialog too); FD-1: offered once a file is open
+    _open(page, server["data"], ["run_a.csv"])
     page.keyboard.press("Control+k"); page.fill(".palette-input", "Clear everything")
     page.locator(".pal-item[data-cmd=clearall]").click()
     page.wait_for_function(inside)

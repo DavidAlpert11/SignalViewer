@@ -31,7 +31,7 @@ def test_the_automatic_report_answers_first_and_its_map_shows_the_whole_track(br
     top = page.evaluate("document.querySelector('details.sec').getBoundingClientRect().top")
     assert top < 900                                                   # the answer and the sections on the first screen
     titles = page.evaluate("[...document.querySelectorAll('p.ptitle')].map(e => e.textContent)")   # folded: hidden
-    assert not any("GPS.Lat" in t or "GPS.Lng" in t for t in titles) and any("GPS.Alt" in t for t in titles)
+    assert titles and not any("GPS.Lat" in t or "GPS.Lng" in t for t in titles)     # RP-1: no plot per signal; the track is the map's
     # the map: folded shut at load, opened by the reader - every point of the track inside its frame
     page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
     frame_el = page.locator("iframe").first

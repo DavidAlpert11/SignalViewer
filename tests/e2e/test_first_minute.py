@@ -28,7 +28,7 @@ def test_the_automatic_report_is_a_chip_beside_the_views(pg):
     chip = pg.locator(".plot-empty-start [data-testid=chip-auto-report]")
     chip.wait_for()
     chip.click()
-    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[overview]]')", timeout=20000)
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[bottomline]]')", timeout=20000)
 
 
 def test_two_files_name_the_next_step_compare(pg):
