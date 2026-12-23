@@ -235,7 +235,9 @@ def tidy(df: pd.DataFrame):
         filled, good = int(col.notna().sum()), int(num.notna().sum())
         bad = filled - good
         if bad == 0:
-            if blank.any():
+            # nothing in it at all (every run of the round failed): empty numbers, not text - beside another round's
+            # numbers it made the whole column text, and nothing could be ranked any more
+            if blank.any() or not filled:
                 df.isetitem(i, num)
         elif good >= NOT_NUMBER_MIN * filled or (bad == 1 and good >= 4):
             at = int(np.flatnonzero((col.notna() & num.isna()).to_numpy())[0])
@@ -553,6 +555,12 @@ def combine_preview(parts, names, how: str = "concat", keys=None, source: str = 
     for cs in cols:
         seen += [c for c in cs if c not in seen]
     partial = [c for c in seen if c not in every]
+    twice: list = []
+    if how == "join":                         # O5: a key that repeats in a part would give only its last row - said, before it is made
+        for p, n in zip(parts, names):
+            k = [c for c in keys or [] if c in p.columns]
+            d = int(p.duplicated(subset=k).sum()) if k else 0
+            twice += [{"name": str(n), "rows": d}] if d else []
     try:
         rows = int(len(combine(parts, names, how, keys, source, dedupe, doubles)))
         err, facts = "", None
@@ -562,7 +570,7 @@ def combine_preview(parts, names, how: str = "concat", keys=None, source: str = 
             facts = _double_rows(parts, [str(n) for n in names], pd.concat(frames, ignore_index=True, sort=False), "", dedupe, block)[1]
     except SweepError as e:
         rows, err, facts = 0, str(e), None
-    return {"rows": rows, "doubles": facts, "partial": partial, "common": [c for c in seen if c in every], "error": err}
+    return {"rows": rows, "doubles": facts, "repeated": twice, "partial": partial, "common": [c for c in seen if c in every], "error": err}
 
 
 def build(recipe) -> pd.DataFrame:

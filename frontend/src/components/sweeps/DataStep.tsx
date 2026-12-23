@@ -7,15 +7,18 @@ import { useApp } from "../../store";
 import type { TKey } from "../../i18n";
 import { sweepApi } from "../../sweeps/api";
 import { bestIndex } from "../../sweeps/best";
-import { noScenario, partOf } from "../../sweeps/coverage";
-import { hasFilter } from "../../sweeps/filters";
+import { noScenario, noStar, partOf } from "../../sweeps/coverage";
+import { hasFilter, keptMask } from "../../sweeps/filters";
 import { formulaFrom } from "../../sweeps/formulaPreset";
 import { goFlow } from "../../sweeps/goFlow";
 import { maskOfKey, setIds } from "../../sweeps/groups";
 import { notifyError, say } from "../../sweeps/notify";
 import { useRunsOnScreen } from "../../sweeps/runsOnScreen";
 import { filterText, labelOf } from "../../sweeps/scales";
-import { runSelection } from "../../sweeps/selection";
+import { runSelection, wireFilters } from "../../sweeps/selection";
+import { useShown } from "../../sweeps/looking";
+import type { Show } from "../../sweeps/stripApi";
+import type { Col } from "../../sweeps/model";
 import { exportRuns, exportSetTable } from "../../sweeps/setsExport";
 import { useSweeps, wireQuestion, type Study, type StudyTable } from "../../sweeps/state";
 import { resZoom } from "../../sweeps/tableExport";
@@ -56,7 +59,7 @@ function DataHead({ study }: { study: Study }) {
   const t = useT();
   const ownStudy = useSweeps((s) => s.common.open);
   const g = study.question.goals[study.question.active], goal = !!g && (g.optimize.length > 0 || g.conditions.length > 0);
-  const m = study.summary, best = partOf(study) ? -1 : bestIndex(study), cols = setColumns(study), at = cols.get("#goal");
+  const m = study.summary, best = partOf(study) || noStar(study) ? -1 : bestIndex(study), cols = setColumns(study), at = cols.get("#goal");
   const count = (one: TKey, many: TKey, n: number) => t(n === 1 ? one : many, { n });
   return (
     <div className="sw-data-head">
@@ -79,7 +82,9 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
   const st = useSweeps.getState();
   const [menu, setMenu] = useState<{ name: string; at: DOMRect } | null>(null);
   const v = study.view;
-  const { cols, n, index } = useMemo(() => scopedColumns(study), [study]);
+  // L4: the plot may look at what is not counted too (every run of it, a line each) - the numbers stay the answer's
+  const look = useShown(study), looked = v.mode === "runs" ? look.drawn : null;
+  const { cols, n, index } = useMemo(() => (looked ? { cols: looked.cols, n: looked.n, index: null } : scopedColumns(study)), [study, looked]);
   const axes = shownAxes(study);
   const scale = useMemo(() => (name: string) => scaleOf(study, name, cols.get(name)), [study, cols]);
   // the open set drawn thick: its line, or every run of it
@@ -91,6 +96,7 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
   const tabAsk = runsTabAsk(study)?.key ?? "";
   useEffect(() => { if (tabAsk) st.refreshRunsTab(); }, [tabAsk]);   // eslint-disable-line react-hooks/exhaustive-deps
   const keep = useMemo(() => {
+    if (looked) return keptMask(cols, Object.fromEntries(Object.entries(v.filters).filter(([c]) => cols.has(c))), n);
     const m = modeKeep(study, cols, n, index);
     if (showM) for (let i = 0; i < n; i++) if (m[i] && !showM[setOfRow(i)]) m[i] = 0;
     return m;
@@ -98,7 +104,8 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
   }, [cols, v.filters, v.filterTab, n, showM, index, v.mode, study.runsTab, study.answer]);
   const tabPending = v.mode === "sets" && setKeep(study).pending;
   const drawnKept = useMemo(() => { let k = 0; for (let i = 0; i < n; i++) k += keep[i]; return k; }, [keep, n]);
-  const { runs, partial, wantKey } = useRunsOnScreen(study);
+  const { runs: counted, partial: some, wantKey } = useRunsOnScreen(study);
+  const runs = looked ? { ...looked, selKey: wantKey, density: looked.density ?? undefined } : counted, partial = looked ? looked.sampled || !!looked.density : some;
   const exact = (!partial || runs!.selKey === wantKey) && !tabPending;
   const shown = partial && runs!.kept !== undefined ? runs!.kept : drawnKept;
   const total = partial ? runs!.total : n;
@@ -142,30 +149,32 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
   const zoomKey = resZoom(study);
   const zoom = useSweeps((s) => s.zooms[zoomKey]) ?? NO_ZOOM;
   const star = useMemo(() => {
-    const best = partOf(study) ? -1 : bestIndex(study);
+    const best = partOf(study) || noStar(study) ? -1 : bestIndex(study);
     if (best < 0) return null;
     const m = new Uint8Array(n);
     for (let i = 0; i < n; i++) if (setOfRow(i) === best) m[i] = 1;
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [study.answer, v.mode, cols, n, index]);
-  const loading = v.mode === "runs" && !study.answer!.runs;
+  const waits = v.mode === "runs" && !!look.show && !looked;             // what is looked at is on its way: never the counted under its name
+  const loading = waits || v.mode === "runs" && !study.answer!.runs;
   // a line per run clicked: its set opens, and its row is marked in the table
   const pick = (r: number) => {
     const row = v.mode === "runs" ? cols.get("#row")?.values[r] : undefined;
     if (tb && row !== undefined) st.setRawView(tb.id, { ...(useSweeps.getState().rawViews[tb.id] ?? { axes: [], colorBy: null, scales: {}, reversed: {} }), picked: row });
-    st.setView({ pinned: setOfRow(r) });
+    const set = setOfRow(r);
+    st.setView({ pinned: set < 0 ? null : set });                // (a run that is not counted is in no set of the answer)
   };
   return (
     <>
       <PlotToolbar study={study} shown={exact ? shown : null} total={total}
         what={v.mode === "sets" ? t(noScenario(study) ? "swPerSetHintFlat" : "swPerSetHint") : t("swPerRunHint")}
         tools={<ZoomButtons zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)} />}
-        onKeep={() => void narrow("keep")} onExclude={() => void narrow("exclude")} onExport={exportMenu} />
+        looking={!!look.show} onKeep={() => void narrow("keep")} onExclude={() => void narrow("exclude")} onExport={exportMenu} />
       <AcrossChip study={study} shown={exact ? shown : null} />
-      {loading ? <p className="empty-note sw-runs-loading">{study.evalError || t("swRunsLoading")}</p> : (
+      {loading ? <p className="empty-note sw-runs-loading">{look.error || study.evalError || t("swRunsLoading")}</p> : (
         <>
-          {v.mode === "runs" && !study.recordings && study.answer!.counts.rows === study.answer!.counts.sets && <p className="hint">{t("sfRunsSameAsSets")}</p>}
+          {v.mode === "runs" && !looked && !study.recordings && study.answer!.counts.rows === study.answer!.counts.sets && <p className="hint">{t("sfRunsSameAsSets")}</p>}
           {runs?.sampled && exact && (runs.kept === undefined || runs.kept > drawnKept) && <p className="hint sw-sampled">{t("swSampled", { n: runs.n.toLocaleString(), of: runs.total.toLocaleString() })}</p>}
           {runs?.density && <p className="hint sw-density">{t("swDensityHint", { of: runs.total.toLocaleString(), n: runs.density.sparse.toLocaleString() })}</p>}
           {axes.length ? (
@@ -179,7 +188,7 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
           ) : <p className="empty-note">{t("swNoAxes")}</p>}
         </>
       )}
-      {v.mode === "sets" ? <SetsTable study={study} /> : tb && !loading && <RunsTable study={study} tb={tb} />}
+      {v.mode === "sets" ? <SetsTable study={study} /> : tb && !loading && <RunsTable study={study} tb={tb} looked={looked ? { show: look.show!, cols } : undefined} />}
       {menu && menuCol && (
         <AxisMenu col={menuCol} label={colLabel(t, study, menu.name)} at={menu.at} scale={scale(menu.name)} reversed={!!v.reversed[menu.name]}
           filter={ownFilters(study)[menu.name]} colouring={v.colorBy === menu.name}
@@ -195,10 +204,10 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
 }
 
 /** The rows of the lines per run on screen, every column of the table: the server picks them on the whole table. */
-function RunsTable({ study, tb }: { study: Study; tb: StudyTable }) {
-  const select = useMemo(() => runSelection(study), [study]);
+function RunsTable({ study, tb, looked }: { study: Study; tb: StudyTable; looked?: { show: Show; cols: Map<string, Col> } }) {
+  const select = useMemo(() => (looked ? { filters: wireFilters(looked.cols, study.view.filters) } : runSelection(study)), [study, looked]);
   const question = useMemo(() => wireQuestion(study), [study]);
-  return <RawTable key={tb.id} study={study} tb={tb} question={question} select={select} />;
+  return <RawTable key={tb.id} study={study} tb={tb} question={question} select={select} looked={looked?.show} />;
 }
 
 /** FT9: one line above the plot - the filters made in the other tab that apply here, and what they keep (owner,

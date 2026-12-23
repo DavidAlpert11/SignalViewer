@@ -4,7 +4,7 @@
    on it for the panels. The study is the file: editing changes the copy, Save writes the file; the backend
    is asked with the copy as it is now (unsaved edits included), relative paths read against the saved file's
    folder. */
-import { emptyCommon, recipeFiles, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
+import { emptyCommon, recipeFiles, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
 import { isOwn, keptOf, putKept, studyLabel, type KeptStudy } from "./keptStudies";
 import { studyApi } from "./studyApi";
 import { goalToStudy, studyToGoal } from "./studyRoles";
@@ -23,6 +23,8 @@ import { STUDY_EXT, fileKind } from "./studyFile";
 import type { DemoProgress, LauncherSubmitResult, LoopMore, LoopProgress, NextRunsResult, Study, StudyReq, StudyTable } from "./studyTypes";
 import { prune, type OptionNode } from "./options";
 
+import { lookAt } from "./looking";
+
 export type { StudyPanelState };
 
 const get = (): StudyPanelState => useSweeps.getState().common;
@@ -38,6 +40,17 @@ export const useStudyPanel = Object.assign(
 
 /** What the backend is asked with: the panel's copy, read against the saved file's folder. */
 export const reqOf = (s = get()): StudyReq => (s.study ? { study: s.study, study_path: s.path || undefined } : { study_path: s.path });
+
+/** Rule L: the choices of what is counted, as they are here - saved or not - go with every question asked of a table of the
+ *  study, so a tick is in the numbers at once. */
+registerCounts((t) => {
+  const s = get();
+  if (!s.open || s.demo || !s.path || !t.studyTable || !s.study?.history?.length) return null;
+  const c = s.study;
+  return { path: s.path, table: t.studyTable, not_counted: roundChoice(c, "not_counted"), left_out: roundChoice(c, "left_out"),
+    gone_on_without: roundChoice(c, "gone_on_without"), tables_not_counted: c.tables_not_counted ?? [] };
+});
+const countsKey = (s: Study | null): string => JSON.stringify([s?.not_counted, s?.left_out, s?.gone_on_without, s?.tables_not_counted]);
 
 let seq = 0;
 /** A5: which study is open, counted: an answer that comes back for one closed or replaced since is dropped (a new study
@@ -345,13 +358,14 @@ function followStudyEdits(st: ReturnType<typeof useSweeps.getState>, prev: Retur
   if (st.active !== prev.active || st.part !== prev.part) answerStale();
   if (applying || !st.common.study) return;
   const edited = st.common.study !== prev.common.study;
+  const recount = edited && countsKey(st.common.study) !== countsKey(prev.common.study);
   const names = (t: { columns: { name: string }[] }) => t.columns.map((c) => c.name).join("\u0000");
   st.studies.forEach((t, i) => {
     if (!t.studyTable || !taken.has(t.tableId)) return;
     const was = prev.studies.find((x) => x.tableId === t.tableId);
     if (!edited && (!was || was.columns === t.columns || names(was) === names(t))) return;
     if (t.tableId === askedBy) { const spec = st.common.study!.tables.find((x) => x.id === t.studyTable); if (spec) taken.set(t.tableId, { ...taken.get(t.tableId)!, goal: goalKey(st.common.study!, spec) }); return; }
-    if (writeTable(i, t.studyTable)) stale.add(t.tableId);
+    if (writeTable(i, t.studyTable) || recount) stale.add(t.tableId);
   });
   answerStale();
 }
@@ -377,19 +391,23 @@ async function showStudyFile(file: string, table?: string): Promise<void> {
 }
 
 /** EV0f: a system's one table (every round's runs, a `round` column) shown in the Data step - written again from its
- *  files first, so the rounds that came back since are in it. `round`: only that round's runs (the Round filter). */
+ *  files first, so the rounds that came back since are in it. `round`: the plot shows that round's runs (looking only:
+ *  what is computed is the strip's). */
 export async function showStudyTable(table: string, round?: number): Promise<void> {
   const { path } = await studyApi.wholeTable(get().path, table);
   const st = useSweeps.getState();
   const i = st.studies.findIndex((s) => s.path === path);
   if (i >= 0) { useSweeps.setState({ active: i }); await st.reload(); }        // open already: its rows as they are now
   await showStudyFile(path, table);
-  if (round !== undefined) useSweeps.getState().editTable({ rowFilter: `round == ${round}` });
+  if (round === undefined) return;
+  const now = useSweeps.getState();
+  lookAt(now.studies[now.active].tableId, { round });
+  now.setView({ mode: "runs" });
 }
 
 /** EV8: a round came back - a system's one table open in the area follows it (written again from its files, the
  *  shown one read again; one open in another tab says it changed - its banner's Refresh reads it). */
-async function followWholeTables(): Promise<void> {
+export async function followWholeTables(): Promise<void> {
   const s = get();
   if (!s.study || !s.path || !useSweeps.getState().studies.length) return;
   for (const tb of s.study.tables) {
@@ -670,6 +688,63 @@ export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promis
     watch();
     return r.path;
   } finally { saving = false; }
+}
+
+/** N, O: the tables from outside and the choice for double rows are read by the engine from the study's file. They are
+ *  written there at once - they alone: what else was typed stays typed and unsaved - and the study's table is made again. So
+ *  an Undo of an added table takes it out of the file too. */
+const TABLE_KEYS = ["ready_tables", "table_doubles"] as const;
+const tablesKey = (s: Study | null): string => JSON.stringify(TABLE_KEYS.map((k) => s?.[k] ?? null));
+let writing = 0;
+async function writeTables(): Promise<void> {
+  const s = get(), my = doc;
+  if (!s.path || s.demo || !s.study?.history?.length || !s.saved || s.loopProgress?.running) return;
+  const base = JSON.parse(s.saved) as Study;
+  if (tablesKey(base) === tablesKey(s.study)) return;
+  if (saving) { writing = window.setTimeout(() => { void writeTables().catch(notifyError); }, 200); return; }
+  const next: Study = { ...base };
+  for (const k of TABLE_KEYS) { const v = s.study[k]; if (v === undefined) delete next[k]; else (next as unknown as Record<string, unknown>)[k] = v; }
+  saving = true;
+  try {
+    const r = await studyApi.save(s.path, next, { base, prefer: "mine" });
+    if (!isDoc(my)) return;
+    fileStamp = r.stamp ?? "";
+    const file = r.study ?? next, now = get().study;
+    set({ saved: JSON.stringify(file), study: now ? mergeStudy(next, now, file).study : now });
+  } finally { saving = false; }
+  await followWholeTables();
+}
+useSweeps.subscribe((st, prev) => {
+  if (st.common.study === prev.common.study || !st.common.study || tablesKey(st.common.study) === tablesKey(prev.common.study) && st.common.loopProgress === prev.common.loopProgress) return;
+  window.clearTimeout(writing);
+  writing = window.setTimeout(() => { void writeTables().catch(notifyError); }, 30);
+});
+/** What is still being written of them (the strip says *reading* meanwhile). */
+export const tablesPending = (s = get()): boolean => !!s.path && !s.demo && !!s.saved && !!s.study?.history?.length && tablesKey(JSON.parse(s.saved) as Study) !== tablesKey(s.study);
+
+/** B7: *Count by number* / *Leave out* for a round whose rows did not match (null: neither) - written by the server into the
+ *  study's file (the round's table is made again with it), then read. The study must be saved. */
+export async function chooseUnmatched(round: number, choice: "by_number" | "left_out" | null): Promise<void> {
+  const my = doc, path = get().path;
+  await studyApi.unmatched(path, round, choice);
+  const { study, stamp } = await studyApi.open(path);          // written for the user: no "another program changed it"
+  if (!isDoc(my)) return;
+  takeFile(study, stamp);
+  await followWholeTables();
+  await refreshLoop();
+}
+
+/** A round's failed runs sent again, followed to their end here: then the study's table is made again with what came. */
+export async function rerunRound(round: number): Promise<number> {
+  const my = doc, { again } = await studyApi.rerunFailed(get().path, round);
+  void (async () => {
+    do { await new Promise((r) => window.setTimeout(r, 600)); if (!isDoc(my)) return; await refreshLoop(); } while (isDoc(my) && get().loopProgress?.running);
+    if (!isDoc(my)) return;
+    await lookAtFile();
+    await followWholeTables();
+    await refreshLoop();
+  })().catch(notifyError);
+  return again;
 }
 
 /** A round's files opened: what they hold is seen - only rounds written later stay *new*. */

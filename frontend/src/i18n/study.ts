@@ -309,10 +309,10 @@ export const en = {
   plNoValuesYet: "values not typed yet",
   plContinuous: "continuous",
   plCount: "Count",
-  plWiden: "the values in the data - type more to run",
+ 
   plEnvelope: "Values to run",
   plEnvelopeTip: "The values to run: a list (20, 40, 60) or a range with its step (20 to 80 step 10, or 20:10:80), or both. What was understood is shown under the field.",
-  plSeen: "in the data: {list}",
+ 
   plWritten: "written by each run",
   plNotUsed: "not used",
   plEmpty: "No columns yet: type a name above, or paste the header line of a results file.",
@@ -338,9 +338,9 @@ export const en = {
   wlFolderRecs: "Recordings (summed up, a row each)",
   suTitle: "Set-up",
   suName: "The study's name",
-  suNamePh: "e.g. Roll tuning",
+ 
     suRemove: "Remove {name}",
-  suConstraintsPh: "e.g. kp_roll * ki_roll < 0.01",
+ 
   suOpenGoal: "Open Columns and goal",
   suThisPc: "This PC", suFarm: "Farm launcher",
   suWorkers: "At the same time",
@@ -476,7 +476,7 @@ export const en = {
   nvRuns: "runs",
   nvRecordings: "recordings",
   nvRounds: "{n} rounds",
-  rfRound: "Round", rfAll: "All ({n})", rfK: "Round {k}", rfOwn: "a filter of your own", rfColour: "Colour by round",
+  rfColour: "Colour by round",
   nvNew: "new",
   // --- C8: the Run column
   rcTitle: "Run from the app",
@@ -528,7 +528,7 @@ export const en = {
   tkSpread: "Spread", tkSpreadTip: "Sets spread evenly over all the values (the same ones each time).",
   tkWhere: "Where", tkWhereTip: "Only the sets where a condition on the inputs holds.",
   tkAll: "All", tkAllTip: "Every set of the values typed that has not run yet.",
-  tkN: "How many sets", tkWherePh: "Kd > 10 and wind == 5",
+  tkN: "How many sets",
   tkMany: "Over 10,000 runs in one round: take fewer, or be sure your PC (or farm) has the time.",
   tkCapped: "Stopped after {n} sets checked - the condition matched only these.",
   tkContinuous: "{names}: a range with no step (continuous) - only Spread takes from it.",

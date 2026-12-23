@@ -108,7 +108,7 @@ export default function SetsTable({ study, ranking = false }: { study: Study; ra
                   const col = cols.get(c)!, val = col.values[i];
                   // the condition this set fails: its cells marked (worst, margin, passed)
                   const neg = (col.part === "margin" && val < 0) || (col.condition != null && status[i] === "fails" && failing(i).has(col.condition));
-                  const text = c === "#covered" ? `${val} / ${a.counts.combos}` : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 ? "◆ ★" : "◆") : "") : c === "#neighbours" ? (!unjudged && Number.isFinite(val) ? `${Math.round(val * 100)}%` : "–")   /* CC19: no limit - nothing holds, as #holds */ : labelOf(col, val);
+                  const text = c === "#covered" ? `\u2066${val} / ${a.counts.combos}\u2069` : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 ? "◆ ★" : "◆") : "") : c === "#neighbours" ? (!unjudged && Number.isFinite(val) ? `${Math.round(val * 100)}%` : "–")   /* CC19: no limit - nothing holds, as #holds */ : labelOf(col, val);
                   // SC: a set that missed scenarios - its goal is over the ones it ran, said ("3 of 6 scenarios")
                   const part = col.group === "goal" && cov && cov.values[i] < a.counts.combos && Number.isFinite(val)
                     ? t("scOfCombos", { k: cov.values[i], n: a.counts.combos }) : "";

@@ -465,6 +465,28 @@ def save(s: Study, path: Optional[str] = None) -> str:
     return target
 
 
+def portable(d: Dict[str, Any], path: str, was: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The program's folder written from the study's own when it is inside it or beside it (`{{study_dir}}/../bin`): copied
+    together, the copy runs its own program. Only one chosen now - was: the study before, whose folder stays as it says."""
+    def folder(x: Any) -> Any:
+        wd = ((x or {}).get("launcher") or {}).get("workdir")
+        return wd.get("folder") if isinstance(wd, dict) else None
+    f = folder(d)
+    if not path or not isinstance(f, str) or not os.path.isabs(f) or (was is not None and folder(was) == f):
+        return d
+    home = os.path.dirname(os.path.abspath(path))
+    try:
+        rel = os.path.relpath(f, home).replace(os.sep, "/")
+    except ValueError:                                       # another drive
+        return d
+    up = os.path.dirname(home)
+    if rel == ".." or rel.startswith("../../") or up == os.path.dirname(up):       # farther than beside, or the disk's root
+        if rel.startswith(".."):
+            return d
+    new = "{{study_dir}}" if rel == "." else "{{study_dir}}/" + rel
+    return {**d, "launcher": {**d["launcher"], "workdir": {**d["launcher"]["workdir"], "folder": new}}}
+
+
 def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], prefer: Optional[str] = None) -> Dict[str, Any]:
     """The page's save: its copy `mine`, edited from `base` (the file as the page read it), over the file as it is now.
     The file's rounds stay (only the engine writes rounds) and so does each setting changed outside; changed on both
@@ -472,6 +494,7 @@ def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], 
     written as it is (a new file, or another one the user chose to replace)."""
     target = os.path.abspath(path)
     with study_lock.writing(target):
+        mine = portable(mine, target, base)
         s = loads(json.dumps(mine), target)
         try:
             now = read_text(target) if base is not None else None

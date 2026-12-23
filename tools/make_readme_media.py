@@ -230,13 +230,11 @@ def img_25_sweeps_data(b, app):
     ctx, pg = page(b, app)
     sweeps_fresh(pg)
     pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
-    for box in pg.locator(".sw-table-item input[type=checkbox]").all()[:2]:
-        box.check()
+    pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 2")
     pg.locator(".sw-line-per [data-tab=runs]").click()
     pg.wait_for_selector(".pp canvas"); pg.locator(".pp-axis-name", has_text="_source").first.click()
     pg.locator(".sw-axis-menu button", has_text="Colour the lines by this").click(); pg.keyboard.press("Escape")
-    pg.wait_for_selector(".sw-merge-preview"); pg.wait_for_timeout(600)
+    pg.wait_for_timeout(600)
     shot(pg, "25_sweeps_data"); ctx.close()
 
 

@@ -44,10 +44,6 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _step(pg, "raw")
     _add_table(pg, tmp_path, "design_B.csv", 2)
     _add_table(pg, tmp_path, "design_C.csv", 3)
-    for box in pg.locator(".sw-table-item input[type=checkbox]").all():
-        box.check()
-    pg.locator(".sw-merge .btn", has_text="Create merged table").click()
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item')[3]?.classList.contains('used')")
     _idle(pg)
     _step(pg, "roles")
     assert pg.locator("select[aria-label='Role of _source']").get_attribute("data-role") == "option"      # compared, never a scenario
@@ -80,7 +76,8 @@ def test_the_table_worked_on_names_the_report_and_the_reopened_study(pg, tmp_pat
     _close_studies(pg)
     _open_table(pg, tmp_path, "design_A.csv")
     _add_table(pg, tmp_path, "design_B.csv", 2)
-    assert "used" in pg.locator(".sw-table-item").nth(1).get_attribute("class").split()              # the one just added
+    pg.locator(".tp-details-btn").click()
+    pg.locator(".sw-table-item .sw-table-name", has_text="design_B.csv").click()                      # one of them by itself
     pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('design_B.csv')")
     _limits(pg)
     _bar_menu(pg, "Study", "Report…")

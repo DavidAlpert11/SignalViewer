@@ -112,6 +112,7 @@ class Counting:
     tables_not_counted: Set[str] = field(default_factory=set)         # ... the unticked ones, by id
     keys: List[str] = field(default_factory=list)       # ... what a combination is, in the study's names (rule O)
     doubles: Dict[str, Any] = field(default_factory=dict)             # ... and what to do with one that is in two of them
+    programs: Dict[int, Dict[str, Any]] = field(default_factory=dict)      # which program each round ran (launcher.program_identity)
     version: str = ""                                   # what this was read from (an answer's key)
 
     @property
@@ -150,6 +151,7 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
         runs=runs if s.history else None, fill={name(c): v for c, v in table_fill(t).items()},
         only={name(c): v for c, v in table_only(t).items()}, twins=dict(t.rename) if own_names else {},
         **_ready(s, t), tables_not_counted=ready_tables.off(s),
+        programs={r.round: r.extra["program"] for r in s.history if isinstance(r.extra.get("program"), dict) and r.extra["program"].get("sha256")},
         partial_ok=scenarios.settings(s).mode != "all", mc_count=mc.count if mc is not None else None)
 
 
@@ -606,7 +608,26 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         warn.append({"code": "runs_missing", "rounds": list(short), "sent": total("sent", short), "back": total("back", short),
                      "failed": total("failed", short), "not_run": total("not_run", short) + total("unmatched", short)})
     warn += [{"code": "failed_again", **x} for x in again]
+    warn += program_changed(c0, list(on))
     return {"computed_on": out, "warnings": warn}
+
+
+def program_changed(c: Counting, on: Sequence[int]) -> List[Dict[str, Any]]:
+    """One answer over two programs: the counted rounds that ran another file than the last of them did -
+        program_changed    {round, was_round, rounds, fix}: from `round` on it is the program of now, `was_round` the last
+                           before it; `fix` {code: not_count, args: {rounds}}: take the earlier program's out. A round some of
+                           whose runs were sent again with another build is both (round = was_round, no fix)
+    A file copied or touched is the same (by its bytes); a round of before this was kept says nothing."""
+    ran = [k for k in sorted(on) if k in c.programs]
+    if not ran:
+        return []
+    last = c.programs[ran[-1]]["sha256"]
+    other = [k for k in ran if c.programs[k]["sha256"] != last]
+    if other:
+        now = next(k for k in ran if k > other[-1])
+        return [{"code": "program_changed", "round": now, "was_round": other[-1], "rounds": other, "fix": {"code": "not_count", "args": {"rounds": other}}}]
+    mixed = [k for k in ran if c.programs[k].get("mixed")]
+    return [{"code": "program_changed", "round": mixed[-1], "was_round": mixed[-1], "rounds": mixed}] if mixed else []
 
 
 def _ready_said(tables: Sequence[Part]) -> Dict[str, Any]:
@@ -710,6 +731,9 @@ def _said_warnings(answer: Dict[str, Any], at: Any, rounds: Any) -> List[str]:
         elif c == "failed_again":
             out.append(f"{at(w['values'])}: {'failed' if w['state'] == 'failed' else 'did not run'} in round {w['round']}"
                        + (f"; round {w['used']}'s result is used." if w.get("used") else "; the earlier result is used."))
+        elif c == "program_changed":
+            out.append(f"The program changed between round {w['was_round']} and round {w['round']}: the results of {rounds(w['rounds'])} are another program's."
+                       if w["round"] != w["was_round"] else f"The program changed inside round {w['round']}: some of its runs were sent again with another one.")
         elif c == "uncounted_better":
             out.append(f"{'Round ' + str(w['round']) if 'round' in w else w['name']}, which is not counted, holds a better set: {at(w['values'])}.")
     return out

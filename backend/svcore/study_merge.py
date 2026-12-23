@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 ROUND_CHOICES = ("not_counted", "by_number", "left_out", "gone_on_without")
 EDITED = "edited_runs"           # RN-2: the user's changes to the round about to be sent - an edit of the page, not a round
 _NONE: Any = type("Missing", (), {"__repr__": lambda s: "<none>", "__deepcopy__": lambda s, m: s, "__copy__": lambda s: s})()
-KEYED = {"tables": "id", "ready_tables": "id", "shared": "name", "proposals": "run_id"}
+KEYED = {"tables": "id", "ready_tables": "id", "recordings": "id", "shared": "name", "proposals": "run_id"}
 
 
 def _goal(o: Any) -> Any:

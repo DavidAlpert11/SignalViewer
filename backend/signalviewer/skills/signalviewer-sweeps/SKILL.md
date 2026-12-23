@@ -160,6 +160,10 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    Older results in a file: ask the user whether they are of the same program and version, then `study-add-table STUDY
    old.csv --as join --dry-run` (counted with the rounds) or `--as compare` (beside them; also when not sure). Exit 2: it
    lists questions (units, an input the file lacks) with the flags that answer them - ask the user, never guess.
+   To show what happens inside a run: `study-record STUDY --top 2 --record-value "../model/config.xml:record=1" --yes --json`
+   (or `--sets azimuth=60,distance=1800`, `--record-words=-record`): the same runs again with a recording, no round; the answer
+   has each one's `files` and `same_as_before` (false: the program does not repeat itself, or it changed - say so). No file
+   found: ask the user where the program writes it, `--written-to "../logs/flight_{{run_index}}.bin"`.
 7. Keep it: `study-setup save STUDY tuning` (columns, goal, run - no rounds); another study: `study-new
    other.svstudy.json --setup tuning`; part of it into one that is there: `study-setup use STUDY tuning --parts goal`.
    For their boss: `study-report STUDY --out report.html`.

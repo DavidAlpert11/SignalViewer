@@ -102,6 +102,13 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
             at.append(r)
     out: Dict[str, Any] = {"columns": [{"name": c, "group": g} for c, g in head], "rows": lines, "sets": len(sets), "runs": len(at),
                            "commands": "none", "problem": ""}
+    if study is not None and at:
+        from svcore import recorded
+        got = recorded.per_row(*study, p.df.iloc[at]) if recorded.kept(study[0]) else []
+        if any(got):
+            out["columns"].append({"name": "recording", "group": "result"})
+            for v, f in zip(lines, got):
+                v.append(f)
     if study is not None and study[0].launcher.submit and at:
         text, out["problem"] = commands(study[0], study[1], p.df.iloc[at[:COMMANDS]])
         if any(text):
@@ -110,6 +117,22 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
             for v, c in zip(lines, text + [""] * (len(lines) - len(text))):
                 v.append(c)
     return out
+
+
+def about(a: Dict, q: Dict, name: str = "", table_name: str = "") -> List[Tuple[str, str]]:
+    """What the rows are, for a file that goes alone: the study, the goal and its direction, the limits, what it was
+    computed on and what is not as it should be."""
+    import time
+    on = a.get("computed_on") or {}
+    goals = [g for g in (q.get("objectives") or [q.get("goal") or {}]) if g.get("column")]
+    ways = {"min": "smallest is best", "max": "largest is best"}
+    lims = [" ".join(str(c.get(k)) for k in ("column", "op", "value") if c.get(k) is not None) for c in q.get("conditions") or [] if c.get("column")]
+    said = counted.said(a)
+    return [("Study", name or "-"), *([("Table", table_name)] if table_name else []),
+            ("Goal", on.get("goal") or ", ".join(str(g["column"]) for g in goals) or "none"),
+            ("Direction", "; ".join(f"{g['column']}: {ways.get(str(g.get('direction') or 'max'), '')}" for g in goals) or "-"),
+            ("Limits", "; ".join(on.get("limits") or lims) or "none"),
+            ("Computed on", said[0] if said else "-"), *[("Note", x) for x in said[1:]], ("Written", time.strftime("%Y-%m-%d %H:%M"))]
 
 
 def commands(s: studies.Study, t: studies.TableSpec, rows: pd.DataFrame) -> Tuple[List[str], str]:

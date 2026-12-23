@@ -7,6 +7,7 @@ import { sweepApi } from "./api";
 import { recipeFiles, savedOf, useSweeps, type SavedStudy } from "./state";
 import { emptyView, materialize, newGoal } from "./model";
 import { notify, say } from "./notify";
+import { joinAll } from "./readyTables";
 import { TABLE_EXTS, fileKind } from "./studyFile";
 import { chooseNewStudy, closePanel, closeStudy, haveResults, openStudyFile, refreshLoop, useStudyPanel } from "./studyStore";
 import { fromFolder } from "../folderSummary";
@@ -20,7 +21,7 @@ const STUDY_FILE_EXT = ".svstudy.json";
 export async function openTable(title: string) {
   await openTables(await pickPaths({ mode: "open", title, exts: TABLE_EXTS }));
 }
-/** Several tables picked at once are one study's: the first opens, the rest join its strip of tables, ticked for Merge.
+/** Several tables picked at once are one study's: the first opens, the rest join it on the strip.
  *  `study`: the first also fills a study's definition. One that cannot be read is said; the others stay. */
 export async function openTables(paths: string[], study = false): Promise<void> {
   const [first, ...rest] = paths;
@@ -35,10 +36,11 @@ export async function openTables(paths: string[], study = false): Promise<void> 
   }
   const st = useSweeps.getState(), s = st.studies[st.active];
   if (!s || s.tables.length < 2) return;
-  st.setPicked(s.tables.map((x) => x.id));
+  // put together at once, a chip each on the strip (L); tables of other things (no column in common) stay apart
+  if (!(await joinAll().catch(() => false))) st.setPicked(s.tables.map((x) => x.id));
   st.setView({ step: "raw" });
   useSweeps.setState({ part: st.common.open ? "table" : "" });
-  notify(t("ssTablesIn", { n: s.tables.length }));
+  notify(t("ssTablesIn", { n: s.tables.filter((x) => !x.merged).length }));
 }
 export async function openFolder(title: string) {
   const p = await pickPath({ mode: "folder", title });

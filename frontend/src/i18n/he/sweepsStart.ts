@@ -43,11 +43,11 @@ export const he: typeof en = {
   ssReading: "קורא…",
   ssBuildTitle: "לבנות את הפקודה יחד",
   ssBuildProgram: "1. התוכנית",
-  ssBuildProgramPh: "C:\\work\\bin\\Program.exe, או python sim.py",
+ 
   ssBrowse: "עיון…",
   ssPickProgram: "התוכנית שלך",
   ssBuildNames: "2. מה היא מקבלת, שם בכל שורה",
-  ssBuildNamePh: "שם, למשל azimuth",
+ 
   ssBuildStyle: "3. איך היא מקבלת אותם",
   ssStylePairs: "name value name value",
   ssStyleFlags: "--name value",
@@ -92,6 +92,6 @@ export const he: typeof en = {
   ssOpenLost: "מה עושים עם {name}", ssIntoGo: "לכתוב למחקר", ssIntoDone: "השורה החדשה במחקר. המטרה והסבבים כמו שהיו; ‏Ctrl+Z מחזיר את השורה הקודמת.",
   ssIntoKept: "{names}: עדיין במחקר והשורה לא שולחת, ולכן לא יוצא סבב עד שמוסיפים לשורה.",
   ssColumnsCsv: "העמודות והמטרה (CSV, לעריכה באקסל ולהחזרה דרך מתבנית…)", ssColumnsCsvNone: "למחקר שמריץ תוכנית", ssExpNeedsTable: "אחרי שיש טבלת תוצאות פתוחה",
-  ssTablesIn: "{n} טבלאות, יחד במחקר אחד. מיזוג עושה מהן טבלה אחת.",
+  ssTablesIn: "{n} טבלאות, יחד במחקר אחד: מעל הטבלה מסמנים על אילו מהן לחשב.",
   ssTableFailed: "{name} לא נוספה: {why}",
 };

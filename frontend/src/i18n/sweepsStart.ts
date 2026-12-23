@@ -45,11 +45,11 @@ export const en = {
   // Build it with me
   ssBuildTitle: "Build the command with me",
   ssBuildProgram: "1. The program",
-  ssBuildProgramPh: "C:\\work\\bin\\Program.exe, or python sim.py",
+ 
   ssBrowse: "Browse…",
   ssPickProgram: "Your program",
   ssBuildNames: "2. What it gets, a name on each line",
-  ssBuildNamePh: "a name, e.g. azimuth",
+ 
   ssBuildStyle: "3. How it takes them",
   ssStylePairs: "name value name value",
   ssStyleFlags: "--name value",
@@ -98,6 +98,6 @@ export const en = {
   ssOpenLost: "what happens to {name}", ssIntoGo: "Write it into the study", ssIntoDone: "The new line is in the study. The goal and the rounds are as they were; Ctrl+Z brings the old line back.",
   ssIntoKept: "{names}: still in the study and the line does not send it, so no round goes until it is added to the line.",
   ssColumnsCsv: "The columns and the goal (CSV, to edit in Excel and take back with From a template…)", ssColumnsCsvNone: "for a study that runs a program", ssExpNeedsTable: "once a table of results is open",
-  ssTablesIn: "{n} tables, together in one study. Merge makes one table of them.",
+  ssTablesIn: "{n} tables, together in one study: above the table, tick which of them to compute on.",
   ssTableFailed: "{name} was not added: {why}",
 };

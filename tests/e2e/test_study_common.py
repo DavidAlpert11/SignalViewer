@@ -37,7 +37,7 @@ def test_the_card_opens_the_panel_with_the_answer_and_the_runs(pg):
 def test_an_edit_is_undone_and_the_answer_follows(pg):
     _open_card(pg)
     pg.locator(".cp-table-head", has_text="Drone B").click()
-    box = pg.locator(".cp-table.open input[placeholder='wind = 10']")
+    box = pg.locator(".cp-table.open input.cp-drop")
     box.fill("mass = 5")                                                               # the heaviest payload left out
     pg.wait_for_function("document.querySelector('.cp-count').innerText.startsWith('24 of 150')")
     pg.locator(".topbar .area-tools [aria-label='Undo']").click()                                  # C10: the area's one Undo

@@ -63,8 +63,7 @@ def _merged_example(pg):
     _close_studies(pg)
     pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
     pg.wait_for_selector(".sw-steps")
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item')[2].classList.contains('used')")   # C7: the merged one in use
+    pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 2 && window.__svSweeps.doc().tables.length === 3")   # the merged one in use
 
 
 def _fresh(pg):
@@ -232,8 +231,9 @@ def test_data_has_one_plot_with_its_table(pg, tmp_path):
     save_as(pg, "raw.csv")
     pg.wait_for_selector(".toast:has-text('raw.csv')")
     assert len(open(os.path.join(pg.env["out"], "raw.csv")).read().splitlines()) == 811
-    # S2c: Parquet, the table as the study edits it, with its recipe beside it (the tables' list has it too)
-    pg.locator(".sw-nav button[aria-label^='Export the table']").click()
+    # S2c: Parquet, the table as the study edits it, with its recipe beside it 
+    pg.locator(".sw-plotbar .sw-export-menu").click()
+    pg.locator(".menu.ctx button", has_text="the whole table").click()
     save_as(pg, "raw.parquet")
     pg.wait_for_selector(".toast:has-text('raw.parquet')")
     import pandas as pd
@@ -524,6 +524,7 @@ def test_follow_the_file_and_templates(pg, tmp_path):
 
 def test_take_out_a_merged_table_delete_a_goal_and_column_groups(pg):
     _merged_example(pg)
+    pg.locator(".tp-details-btn").click()                                        # each table by itself: the strip's Details
     pg.locator(".sw-table-item").nth(2).locator("button[aria-label^='Remove']").click()   # the merged table out again
     pg.locator(".dialog .btn.primary").click()                                   # it cannot be read again: asked first
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 2")
@@ -701,6 +702,7 @@ def test_the_sets_that_hold_sorted_and_exported(pg):
     pg.wait_for_selector(".sw-sets-table th:has-text('settle_time_s')")
     # export: the sets, as shown
     pg.locator(".sw-best-acts [data-act=export]").click()
+    pg.locator(".menu.ctx button", has_text="The ranking").hover()
     pg.locator(".menu.ctx button", has_text="a row each").click()
     save_as(pg, "holding_sets.csv")
     pg.wait_for_selector(".toast:has-text('combinations written')")
@@ -712,6 +714,7 @@ def test_the_sets_that_hold_sorted_and_exported(pg):
     assert {r[1] for r in got[1:]} == {"1"}                                         # every one holds
     # and their runs
     pg.locator(".sw-best-acts [data-act=export]").click()
+    pg.locator(".menu.ctx button", has_text="The ranking").hover()
     pg.locator(".menu.ctx button", has_text="Their runs").click()
     save_as(pg, "holding_runs.csv")
     pg.wait_for_selector(".toast:has-text('runs written')")
@@ -853,16 +856,10 @@ def test_the_whole_process_in_the_report(pg):
     pg.wait_for_selector(".sw-table th:has-text('worst')")
     # a second iteration: the finer sweep merged in
     _step(pg, "raw")
-    pg.locator(".sw-tables .btn", has_text="Add table").click()
+    pg.locator(".tp-add").click()                                              # joined at once
     goto_folder(pg, ex)
     pg.locator(".dialog .fs-row", has_text="drone_tuning_refine.csv").click(); pg.click(".dialog-foot .btn.primary")
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 2")
-    for box in pg.locator(".sw-table-item input[type=checkbox]").all():
-        box.check()
-    pg.locator(".sw-merge .btn", has_text="Create merged table").click()
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
-    pg.locator(".sw-table-item .sw-table-name").nth(2).click()                 # C7: a click in the navigator works on it
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item')[2].classList.contains('used')")
+    pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 2 && window.__svSweeps.doc().tables.length === 3")
     _step(pg, "report")
     j = pg.locator(".sw-journal").first
     pg.wait_for_function("document.querySelectorAll('.sw-iterations li').length === 2")      # two iterations
@@ -1009,6 +1006,7 @@ def test_the_sets_that_hold_as_an_interactive_plot(pg):
     holding = _holding(pg)
     pg.wait_for_function(f"document.querySelectorAll('.sw-sets-table tbody tr').length === {holding}")   # Show: Holds
     pg.locator(".sw-best-acts [data-act=export]").click()
+    pg.locator(".menu.ctx button", has_text="The ranking").hover()
     pg.locator(".menu.ctx button", has_text="interactive plot").click()
     save_as(pg, "holding_plot.html")
     pg.wait_for_selector(".toast:has-text('holding_plot.html')")

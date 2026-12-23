@@ -132,7 +132,7 @@ def test_results_first_opens_the_results_and_fills_set_up(pg):
     _flow(pg, "columns")                                                        # the table's own Columns now
     pg.wait_for_selector(".sw-flow[data-flow=columns] .sw-roles")
     _flow(pg, "data")
-    pg.locator(".sw-nav [data-nav=table]", has_text="drone_tuning.csv").click()
+    pg.locator(".sw-tbl-pill", has_text="drone_tuning.csv").click()
     pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")                 # its data
 
 
@@ -194,6 +194,10 @@ def test_navigator_lists_the_tables_and_opens_one(pg):
     pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")
     _idle(pg)
     pg.wait_for_selector(".sw-nav [data-nav=table].on")
+    w = pg.evaluate("document.querySelector('.sw-nav').getBoundingClientRect().width")
+    pg.locator(".sw-ws > .resizer").focus()
+    pg.keyboard.press("Shift+ArrowRight")                                        # the side's column: wider
+    pg.wait_for_function(f"document.querySelector('.sw-nav').getBoundingClientRect().width > {w + 30}")
     assert pg.evaluate("window.__svSweeps.doc().path").replace("\\", "/").endswith("next/collected_A.csv")
     roles = {c["name"]: c["role"] for c in pg.evaluate("window.__svSweeps.doc().columns")}
     assert roles["round"] in ("id", "ignore") and roles["run_id"] in ("id", "ignore")
@@ -215,11 +219,8 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     assert pg.locator(".sw-step-btn[data-flow=data]").inner_text().endswith("no runs yet")
     _flow(pg, "data")
     pg.wait_for_selector(".sw-flow[data-flow=data] .sw-no-runs[data-empty=data]")
-    assert pg.locator(".sw-flow[data-flow=data] .sw-nav").count() == 1
-    w = pg.evaluate("document.querySelector('.sw-nav').getBoundingClientRect().width")
-    pg.locator(".sw-ws > .resizer").focus()
-    pg.keyboard.press("Shift+ArrowRight")                                        # the tables' column: wider
-    pg.wait_for_function(f"document.querySelector('.sw-nav').getBoundingClientRect().width > {w + 30}")
+    assert pg.locator(".sw-flow[data-flow=data] .sw-nav").count() == 0            # nothing to group yet: the whole width
+    assert pg.locator(".sw-no-runs .sw-nav-add").count() == 1                     # its first table, from a file
     _flow(pg, "columns")
     pg.wait_for_selector(".pl-cols")                                             # SM-E17: the columns' table holds the goal too
     assert pg.locator(".pg-now[data-goal='0']").count() == 1                     # no goal yet: said under it
@@ -439,7 +440,7 @@ def test_runs_first_round_one_then_round_two(pg):
     assert roles["b"] == "param" and roles["wind"] == "hold" and roles["err"] == "output" and roles["run_id"] == "id"
     pg.wait_for_function("document.querySelector('.sw-step-btn[data-flow=columns]').innerText.includes('2 parameters')")   # its counts follow
     _flow(pg, "data")
-    pg.wait_for_selector(".sw-nav [data-nav=table].on .sw-nav-rounds[data-rounds='1']")   # EV0f: the table shown, its round counted
+    pg.wait_for_selector(".tp-sentence:has-text('Computed on round')")             # the table shown, its round counted
     assert _study(pg, "s.tables[0].objective.expr") == ""
     _flow(pg, "next")
     assert pg.locator(".sw-run .rc-next .rc-goal[data-goal='0'] .rc-to-goal").count() == 1   # the loop asks for its goal, first
@@ -452,14 +453,14 @@ def test_runs_first_round_one_then_round_two(pg):
     pg.locator(".sw-run .lp-next").click()
     pg.wait_for_selector(".sw-flow[data-flow=results] .sw-plan-round:has-text('Plan round 3')", timeout=120000)      # in Results by itself
     _flow(pg, "data")
-    pg.wait_for_selector(".sw-nav [data-nav=table] .sw-nav-rounds[data-rounds='2']", timeout=120000)   # one table, two rounds
+    pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 2", timeout=120000)   # one table, two rounds
     # EV0f: the Rounds tab opens a round's runs - the one table, filtered by Round
     _flow(pg, "next")
     pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
     pg.locator(".nr-tabs .lp-rounds tr[data-round='1'] .nr-open").click()
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-strip .sw-round-filter select[data-round='1']", timeout=30000)
-    pg.locator(".sw-round-filter select").first.select_option("")              # Round: All
-    pg.wait_for_function("!window.__svSweeps.doc().question.rowFilter")
+    pg.wait_for_selector(".sw-flow[data-flow=data] .tp-strip", timeout=30000)   # looking only: what is computed stays both rounds
+    pg.wait_for_function("document.querySelectorAll('.tp-chip[data-counted=\"1\"]').length === 2", timeout=30000)
+    assert not pg.evaluate("window.__svSweeps.doc().question.rowFilter")
     # SF1: Clear ▾ > Everything closes the study as well (asked first); the notice's Undo opens it all again
     pg.locator(".topbar .file-menu-btn").click()                                   # CC2: File ▾ → Clear ▸
     pg.locator(".menu.ctx button", has_text="Clear").first.hover()

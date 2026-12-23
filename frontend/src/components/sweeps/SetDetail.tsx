@@ -13,6 +13,7 @@ import { fmtValue } from "../../sweeps/scales";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { pickPath } from "../../store";
 import { openRecordings } from "../../folderSummary";
+import { Example } from "./Example";
 
 const breaks = (c: Condition, v: unknown) => {
   if (typeof v !== "number" || !Number.isFinite(v)) return true;
@@ -133,10 +134,11 @@ function RecordingsFinder({ place }: { place?: RecordingsPlace }) {
       </div>
       <label className="sw-row">
         <span>{t("swRecPattern")}</span>
-        <input className="input" dir="ltr" value={pattern} placeholder="flight_{run_id}.bin" aria-label={t("swRecPattern")}
+        <input className="input" dir="ltr" value={pattern} aria-label={t("swRecPattern")}
           onChange={(e) => setPattern(e.target.value)}
           onBlur={() => { if (place && pattern !== place.pattern) save({ ...place, pattern }); }}
           onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+        <Example say="recording" text="flight_{run_id}.bin" />
       </label>
       <p className="hint">{t("swRecPatternHint")}</p>
       {place && <button className="btn sm outline" onClick={() => save(undefined)}>{t("swRecForget")}</button>}

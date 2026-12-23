@@ -322,7 +322,7 @@ def cmd_loop(a: argparse.Namespace) -> int:
         from .study_build import answer_of
         s = _load(a.study)
         print(json.dumps({"study": s.path, "round": s.history[-1].round if s.history else 0, "stopped": why[0] if why else "max_rounds", "exit_code": code,
-                          "rounds": loop.points(s), **answer_of(s)}, ensure_ascii=False, default=float))
+                          "rounds": loop.counted_points(s), **answer_of(s)}, ensure_ascii=False, default=float))
     return code
 
 
@@ -340,8 +340,9 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
     halted = lambda s: bool(loop._STOP.get(loop._key(s)))            # noqa: E731 - study-stop, from another program
     while a.max_rounds is None or rounds < a.max_rounds:
         # MS-1: as the app's round does - a weighted goal's scales measured once and kept, the stop target tied to its goal
-        s = loop.keep_target(loop.keep_scales(_load(a.study)))
         try:
+            loop.before_round(_load(a.study))                     # the app's own gate: an error of the study, or no program here, sends nothing
+            s = loop.keep_target(loop.keep_scales(_load(a.study)))
             # EV8: the next round as the study chooses it (next.strategy: pool / near / genetic / external), or --strategy
             # B2: a round ended by Stop now - what did not run is sent again first (as run_round); MC adaptive: while
             # the leaders are not told apart, more samples for them, else the study's strategy (loop.propose_next)
@@ -378,7 +379,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             say("Stopped: asked by study-stop.")
             ended.append("stopped")
             return code
-        why = loop.stop_reason(s, loop.points(s), rounds, t0)
+        why = loop.stop_reason(s, loop.counted_points(s), rounds, t0)
         if why:
             ended.append(why)
             if loop.next_settings(s)["stop"] is not None:
