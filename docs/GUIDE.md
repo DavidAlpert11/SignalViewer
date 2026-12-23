@@ -448,10 +448,10 @@ flight. Nothing is copied; each file keeps its own rate.
 | Double-click, or R | show everything |
 | Backspace | the previous zoom (also the view before a jump: `]` / `[`, a stretch, a note, a typed time) |
 
-With **Link X** on (the default) every plot of the tab shows the same time; **Link Y** does the same
+With **Link time** on (the default) every plot of the tab shows the same time; **Link values** does the same
 for the values.
 
-**Link X ▾ → …and every tab** (off by default, not saved) carries the time window to the tab you switch to: *Attitude · A*
+**Link time ▾ → …and every tab** (off by default, not saved) carries the time window to the tab you switch to: *Attitude · A*
 and *Attitude · B* show the same seconds, the cursors where they were (the cursors are the app's, on every tab).
 
 The **timeline** under the plots maps the whole recording: the active plot's first line is drawn faintly
@@ -1031,15 +1031,15 @@ each with its shortcut.
 The top row's *File ▾* holds what is done with files (and, in Sweeps, with the study); Settings the choices made
 once (language, theme, text size, defaults). The plot bar keeps what you use with the plots: layout, link the time
 axes, zoom, the cursors, and the Inspector's switch at its end; rarer things (the previous zoom, link the value axes, restyle
-the lines) are in its ⋯ menu; clearing is *Clear ▾* in the top row. The Report's head: Write / Both / Preview, one export button, every format in
-*Export ▾*, the report's options in its ⚙. *Create signals* starts with *Made from* - one list. The keyboard shortcuts are in Help and on
+the lines) are in its ⋯ menu; clearing is *Clear ▾* in the top row. The Report's head: Write / Both / Preview, one save control: *Save as HTML*, every other format in
+*PDF, Word… ▾* beside it, the report's options in its ⚙. *Create signals* starts with *Made from* - one list. The keyboard shortcuts are in Help and on
 the ? key, with a filter (type *note* to find N). Help → *Tour* shows the 30-second tour again.
 
 **Finding a thing you have not met yet.** Ctrl+K finds commands by what you want to do, not only by their names, in
 English and Hebrew: *difference*, *average*, *remove line*, *rename file*, *spectrum* - the commands come first,
 then the signals. A command that needs something you have not done yet (two lines selected, a cursor span, two
-recordings) is listed greyed with what it needs; choosing it says so. *Help → How do I…?* lists about thirty tasks
-step by step, each with *Do it* (the same tasks are rows in Ctrl+K), *Help → What's new* the changes of each
+recordings) is listed greyed with what it needs; choosing it says so. *Help ▸ What can it do? · How do I…? · What's new* is one row of three tabs: *How do I…?* lists about thirty tasks
+step by step, each with *Do it* (the same tasks are rows in Ctrl+K), *What's new* the changes of each
 version (it opens by itself once after an update; *Updated to X* links to it), and the user guide (F1) has a search
 box. With two lines or more selected (Ctrl+click the legend chips or the signal list) the plot bar shows
 *N lines selected · A − B · Operations ▾ · ×* - the same operations as the right-click. A menu row that cannot be
@@ -1066,7 +1066,7 @@ ticked together have *Operations ▾* under them. Every row is also a command in
 
 ![Two lines selected: the plot bar shows 2 lines selected · Speed − Throttle · Operations ▾, its menu open](images/74_selection_bar.png)
 
-![Help → How do I…?: about thirty tasks, each with Do it](images/78_how_do_i.png)
+![Help ▸ What can it do? · How do I…? · What's new, the How do I…? tab: about thirty tasks, each with Do it](images/78_how_do_i.png)
 
 ## Updates
 

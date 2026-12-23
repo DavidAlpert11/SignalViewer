@@ -384,7 +384,7 @@ export const en = {
   cap_cli_w: "signalviewer --help; the docs site's Command line page",
   cap_findit: "Find any command by what you want",
   cap_findit_d: "Type what you want to do - in English or Hebrew (\"delete plot\", \"A − B\", \"join files\") - and Ctrl+K finds the command; a greyed one says what it needs. How do I…? answers the common tasks.",
-  cap_findit_w: "Ctrl+K (or Search in the top row); Help ▸ How do I…?",
+  cap_findit_w: "Ctrl+K (or Search in the top row); Help ▸ What can it do? · How do I…? · What's new",
   cap_quickops: "Operations on the signals you select",
   cap_quickops_d: "Ctrl+click two or more chips or rows: A − B, the sum, the mean, the magnitude, RMS, pairs across recordings - one click, one Undo.",
   cap_quickops_w: "Ctrl+click chips ▸ right-click, or Operations ▾ in the stage bar; the list's rows ▸ right-click",

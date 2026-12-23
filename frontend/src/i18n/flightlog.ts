@@ -302,7 +302,7 @@ export const en = {
   chkNoLimitsPlot: "Plot a signal of this file, then set its limits in the Inspector.",
   chkFile: "Checks file",
   chkFileNone: "Requirements: a <name>.checks.json beside the recording (or checks.json in its folder) is judged here.",
-  chkFileNoneHow: "A checks file lists limits and requirements (settle, overshoot, rise, steady-state error, rate, tracking, order) - see Help → Command line. The same file gives the same verdict with signalviewer-cli check.",
+  chkFileNoneHow: "A checks file lists limits and requirements (settle, overshoot, rise, steady-state error, rate, tracking, order) - see Command line in the documentation (docs/command-line.md, the check command). The same file gives the same verdict with signalviewer-cli check.",
   chkFileFrom: "{file} beside the recording - the same checks and verdict as signalviewer-cli check.",
   chkFilePass: "{name}: passed",
   chkFileWaived: "{name}: waived - {why} (listed, not judged)",

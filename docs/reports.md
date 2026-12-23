@@ -82,7 +82,7 @@ run_b.csv follows Speed · A run_a.csv by 0.18 s (r = 0.93) - between 5 and 20 s
 recording, the verdict's sentence and the signals shown with their first change, direction and how likely they matter.
 
 **Saving from anywhere.** Ctrl+K ▸ *Save the report as PDF* (*Word*, *HTML*) opens the report and saves it as its own
-buttons do; Help ▸ *How do I…?* answers "Send what I see as a PDF", "Add the numbers between the cursors to the
+buttons do; *Help ▸ What can it do? · How do I…? · What's new* (its *How do I…?* tab) answers "Send what I see as a PDF", "Add the numbers between the cursors to the
 report", "Make a report for three recordings" and "Put a delay in the report".
 
 

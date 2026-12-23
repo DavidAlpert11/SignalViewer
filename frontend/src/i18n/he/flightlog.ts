@@ -301,7 +301,7 @@ export const he: typeof en = {
   chkNoLimitsPlot: "הציגו סיגנל של הקובץ הזה בגרף, ואז הגדירו לו גבולות במאפיינים.",
   chkFile: "קובץ בדיקות",
   chkFileNone: "דרישות: קובץ \u2066<name>.checks.json\u2069 ליד ההקלטה (או \u2066checks.json\u2069 בתיקייה שלה) נבדק כאן.",
-  chkFileNoneHow: "קובץ בדיקות מפרט גבולות ודרישות (התייצבות, חריגה, זמן עלייה, שגיאה במצב יציב, קצב, מעקב, סדר) - ראו עזרה ← שורת פקודה. אותו קובץ נותן את אותו פסק דין עם signalviewer-cli check.",
+  chkFileNoneHow: "קובץ בדיקות מפרט גבולות ודרישות (התייצבות, חריגה, זמן עלייה, שגיאה במצב יציב, קצב, מעקב, סדר) - ראו שורת הפקודה בתיעוד (docs/command-line.md). אותו קובץ נותן את אותו פסק דין עם signalviewer-cli check.",
   chkFileFrom: "{file} ליד ההקלטה - אותן בדיקות ואותה תוצאה כמו signalviewer-cli check.",
   chkFilePass: "{name}: עבר",
   chkFileWaived: "{name}: בפטור - {why} (רשום, לא נשפט)",

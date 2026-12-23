@@ -31,7 +31,7 @@ Everything is made by code (`backend/svcore/example_data/make_simulation_example
 ## The guide's steps
 
 1. **Open Checks** - the verdict of each file against its requirements, a row per requirement with what was measured.
-2. **Show the second file** - the same judgement on an HDF5 file, whose two groups have their own time axes.
+2. **Show the HDF5 file** - the same judgement on an HDF5 file, whose two groups have their own time axes.
 3. **Open the report** - the written report: `[[requirements]]` (the verdict and a plot of each failure), the step measures and what to do next. Export it as HTML, PDF or Word.
 
 ## Try it on your own data
