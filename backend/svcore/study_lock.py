@@ -275,7 +275,7 @@ def writing(study_path: str) -> Iterator[None]:
                 old = info is not None and time.time() - os.path.getmtime(file) > WRITE_STALE_S
             except OSError:
                 old = False
-            if info and (old or (info.get("pid") != os.getpid() and _dead(file, info))):
+            if info is not None and (old or (info.get("pid") != os.getpid() and _dead(file, info))):
                 _remove_dead(file, info)
             else:
                 time.sleep(0.01)

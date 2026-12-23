@@ -1724,7 +1724,8 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried."""
     pts = points(s)
     last = pts[-1] if pts else None
-    running_now = busy(s) or L.running(s)
+    other = study_lock.runner(s.path) if s.path else None       # E2: the command line (or another window) runs it
+    running_now = busy(s) or L.running(s) or other is not None
     # MS-1: the goal of now against the goal each round was judged by. Changed since the last round: that round's best
     # is another goal's number - not "the best", not "the answer"; the next round judges by the new one
     now = goal_of(s)
