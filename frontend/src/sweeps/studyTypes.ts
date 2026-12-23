@@ -207,7 +207,7 @@ export type LiveState = "pending" | "queued" | "running" | "done" | "failed" | "
 /** EV4: the check of a round (round_<k>/round_report.json) */
 export interface RoundReport {
   round: number; sent: number; back: number; missing: number; running: number; timed_out: number;
-  failed: { run_id: string; code: number | null; timed_out: boolean }[];
+  failed: { run_id: string; code: number | null; timed_out: boolean; reason?: string }[];
   unmatched: number; duplicates: number; outputs_missing: string[]; merge: MergeBy; finished: boolean;
   /** C7: the merge program failed - the round ended without its table */
   merge_error?: string;
@@ -233,7 +233,9 @@ export interface LauncherStatusResult {
   counts: { submitted: number; done: number; failed: number; missing: number };
   runs: { run_id: string; table: string; state: "submitted" | "done" | "failed" | "missing" | "pending"; result: string | null;
     /** EV4: the live table */
-    live?: LiveState; code?: number | null; seconds?: number | null; log?: string | null }[];
+    live?: LiveState; code?: number | null; seconds?: number | null; log?: string | null;
+    /** RB-1: why a run failed when its exit code does not say (its result file is no result, its time limit) - the server's sentence */
+    reason?: string }[];
   duplicates: number; timed_out: boolean; finished: boolean;
   /** EV3: rows in the results folder that match no run (kept in the table, matched = 0) */
   unmatched?: number;

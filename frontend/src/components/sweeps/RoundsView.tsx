@@ -173,7 +173,7 @@ function RoundRuns() {
             const row = (
               <tr key={`${r.table}/${r.run_id}`} data-run={r.run_id} data-state={r.state} data-live={st}>
                 <td className="mono">{r.run_id}</td><td>{r.table}</td>
-                <td className={st === "failed" || st === "timed_out" ? "sw-error" : ""}>{t(`nrState_${st}` as TKey)}{r.code ? ` (${r.code})` : ""}</td>
+                <td className={st === "failed" || st === "timed_out" ? "sw-error" : ""}>{t(`nrState_${st}` as TKey)}{r.code ? ` (${r.code})` : ""}{r.reason ? <span className="nr-reason" dir="auto">: {r.reason}</span> : null}</td>
                 <td className="num">{r.seconds != null ? `${fmtNum(r.seconds, lang, 3)} s` : ""}</td>
                 <td>{r.log && <button className="linklike nr-log" aria-expanded={log?.run === r.run_id} onClick={() => { void showLog(r.run_id); }}>{t("nrShowLog")}</button>}</td>
                 <td className="hint mono"><bdi dir="ltr">{r.result ?? ""}</bdi></td>
