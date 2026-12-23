@@ -1,0 +1,114 @@
+"""SF-2: a pasted command line read into a study - the owner's own line, the other shapes, nothing guessed in silence."""
+import json
+import os
+
+import pytest
+
+from svcore import command_reader as cr
+from svcore import launcher, loop
+from svcore import study as studies
+from svcore import study_edit as se
+
+LINE = "Program.exe -o stat/round_1 -per 7 -perdata 3 azimuth 40 ../model/config.xml:distance 1500 wind 0"
+
+
+def _by(r):
+    return {u["typed"]: (u["meaning"], u["changes"]) for u in r["understood"]}
+
+
+def _bin(tmp_path):
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "Program.exe").write_text("x")
+    (tmp_path / "model").mkdir()
+    (tmp_path / "model" / "config.xml").write_text("<a><distance>30</distance></a>")
+    return str(tmp_path / "bin")
+
+
+def test_the_owners_line(tmp_path):
+    """h2: pasted unchanged - `-per 7` and `-o stat/round_1` do not stay, distance keeps its file, wind is asked for."""
+    b = _bin(tmp_path)
+    r = cr.read(LINE, folder=str(tmp_path))
+    assert r["error"] is None and r["unsure"] == []
+    assert r["program"]["found"] and os.path.samefile(r["program"]["folder"], b)
+    assert r["command_text"] == "Program.exe -o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}"
+    assert [(c["name"], c["value"], c["file"], c["vary"]) for c in r["columns"]] == [
+        ("azimuth", 40, None, "ask"), ("distance", 1500, "../model/config.xml", "ask"), ("wind", 0, None, "ask")]
+    assert _by(r) == {"Program.exe": ("program", "never"), "-o stat/round_1": ("results_folder", "each_round"), "-per 7": ("run_number", "each_run"),
+                      "-perdata 3": ("count", "by_itself"), "azimuth 40": ("input", "by_values"),
+                      "../model/config.xml:distance 1500": ("input", "by_values"), "wind 0": ("input", "by_values")}
+    assert (r["results"]["folder"], r["results"]["pattern"], r["results"]["relative"]) == ("{{program_dir}}/stat/round_{{round}}", "*.csv", True)
+    assert [a["code"] for a in r["ask"]] == ["kinds"]
+
+    d = cr.to_study(r, {"azimuth": {"role": "param", "values": "20,40,60,80"}, "distance": {"role": "param", "values": "1500 ו 2000"},
+                        "wind": {"role": "hold", "values": "0, 5"}}, "mine")
+    assert se.unanswered(d) == []
+    s = studies.loads(json.dumps(d), str(tmp_path / "mine.svstudy.json"))
+    assert launcher.program_dir(s) == os.path.normpath(b)
+    p = loop.command_preview(s)
+    args = p["runs"][0]["args"] if "args" in p["runs"][0] else cr.split(p["runs"][0]["command_text"])[0]
+    assert args[1:] == ["-o", os.path.join("stat", "round_1"), "-per", "1", "-perdata", "3", "azimuth", "20", "../model/config.xml:distance", "1500", "wind", "0"]
+
+
+def test_an_input_not_answered_keeps_its_value_and_is_asked_later(tmp_path):
+    d = cr.to_study(cr.read(LINE))
+    assert se.unanswered(d) == ["azimuth", "distance", "wind"]
+    assert [(c["name"], c["role"], c["text"], c["count"]) for c in se.columns(d)] == [
+        ("azimuth", "param", "40", 1), ("distance", "param", "1500", 1), ("wind", "param", "0", 1)]
+    assert d["launcher"]["results"]["dir"] == "{{round_dir}}/results"               # the program's folder is not known yet: asked
+    assert cr.read(LINE)["ask"][0]["code"] == "program_folder"
+
+
+@pytest.mark.parametrize("line, command, names", [
+    ("./Program --azimuth 40 --distance 1500", "./Program --azimuth {{azimuth}} --distance {{distance}}", ["azimuth", "distance"]),
+    ("sim --max-speed=30 --wind=-5", "sim --max-speed={{max_speed}} --wind={{wind}}", ["max_speed", "wind"]),
+    ("python prog.py kp=0.5 ki=-1", "python prog.py kp={{kp}} ki={{ki}}", ["kp", "ki"]),
+    ("prog.exe -kp 0.5 -out r/result_7.csv -run 7", "prog.exe -kp {{kp}} -out {{results_file}} -run {{run_index}}", ["kp"]),
+    ("prog.exe -params a 1 b 2", "prog.exe -params {{param_pairs}}", ["a", "b"]),
+])
+def test_the_other_shapes(line, command, names):
+    r = cr.read(line)
+    assert (r["command_text"], [c["name"] for c in r["columns"]]) == (command, names)
+
+
+def test_the_run_number_in_the_results_file():
+    r = cr.read("prog.exe -kp 0.5 -out r/result_7.csv -run 7")
+    assert (r["results"]["folder"], r["results"]["pattern"]) == ("{{program_dir}}/r/round_{{round}}", "result_*.csv")
+
+
+def test_quotes_spaces_and_windows_paths():
+    for line in (r'"C:\Program Files\My Sim\Program.exe" -o "C:\my results\round_1" -per 7 -perdata 1 "C:\my model\c.xml:distance" 1500',
+                 r'C:\Program Files\My Sim\Program.exe -o "C:\my results\round_1" -per 7 -perdata 1 "C:\my model\c.xml:distance" 1500'):
+        r = cr.read(line)
+        assert r["program"]["folder"] == r"C:\Program Files\My Sim" and r["command"][0] == "Program.exe"
+        assert r["columns"][0]["file"] == r"C:\my model\c.xml" and r["columns"][0]["name"] == "distance"
+        assert r["results"]["folder"] == "C:/my results/round_{{round}}" and not r["results"]["relative"]
+    r = cr.read(r"C:\work\bin>Program.exe -per 7 -x 3")
+    assert (r["program"]["folder"], r["program"]["how"]) == (r"C:\work\bin", "said")
+    assert cr.read(r"cd C:\work\bin && Program.exe -x 3")["program"]["folder"] == r"C:\work\bin"
+
+
+def test_what_is_not_sure_is_said_and_can_be_corrected():
+    line = "prog.exe 12 fast --mode slow --threads 4 --seed 3 --config a.ini -perdata 3 a 1 b 2 > log.txt"
+    r = cr.read(line)
+    assert [u["code"] for u in r["unsure"]] == ["positional", "positional", "text_value", "how_it_runs", "seed", "file", "count_mismatch", "shell", "no_results_folder"]
+    assert r["command_text"] == "prog.exe 12 fast --mode slow --threads 4 --seed 3 --config a.ini -perdata {{param_count}} {{param_pairs}}"
+    r = cr.read(line, corrections=[{"i": 1, "meaning": "input", "name": "gain"}, {"i": 3, "meaning": "input"}, {"i": 2, "meaning": "nonsense"}])
+    assert r["command_text"].startswith("prog.exe {{gain}} fast --mode {{mode}} --threads 4")
+    assert [c["name"] for c in r["columns"]] == ["gain", "mode", "a", "b"]
+    r = cr.read(LINE, corrections=[{"i": 2, "meaning": "fixed"}])
+    assert "-per 7" in r["command_text"]
+    assert cr.read("prog.exe --round 3 --x 1 --x 2")["unsure"][0]["code"] == "app_name"
+
+
+def test_errors():
+    assert cr.read("  ")["error"]["code"] == "empty"
+    assert cr.read("-o stat -per 7")["error"]["code"] == "no_program"
+    assert cr.read('prog.exe -o "a b')["error"]["code"] == "open_quote"
+
+
+def test_build_it_with_me():
+    b = cr.build("Program.exe", ["azimuth", {"name": "wind", "role": "scenario", "values": "0, 5"}])
+    assert b["command_text"] == "Program.exe -o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}"
+    assert [(c["name"], c["role"], c["text"]) for c in se.columns(b["study"])] == [("azimuth", "param", ""), ("wind", "hold", "0, 5")]
+    assert se.unanswered(b["study"]) == ["azimuth"]
+    assert "--azimuth {{azimuth}} --wind {{wind}}" in cr.build("p.exe", ["azimuth", "wind"], style="flags")["command_text"]
