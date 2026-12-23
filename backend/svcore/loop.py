@@ -18,6 +18,8 @@ import json
 import os
 import threading
 import time
+from contextvars import ContextVar
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -27,7 +29,7 @@ from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
 from svcore import objective as goals
 from svcore import study as studies
-from svcore import branches, next_sets, sweeps_common
+from svcore import branches, next_sets, round_edit, sweeps_common
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -52,13 +54,13 @@ def start_names(s: studies.Study) -> List[str]:
     return [p.name for p in s.shared] or list(s.search.params)
 
 
-def start_round(s: studies.Study) -> Dict[str, Any]:
+def start_round(s: studies.Study, save: bool = True, cap: Optional[int] = None) -> Dict[str, Any]:
     """Round 1 of a study whose tables are still empty: a coarse grid (start.grid values per parameter) x each
     table's scenarios and local values as the study declares them (start.scenarios; older studies: demo.*)."""
     if not s.tables:
         raise L.LauncherError("The study has no table yet: add a system (a table) for the runs to belong to.")
     names, grid, extra = start_sets(s)
-    return round_from_sets(s, 1, names, grid, "start", extra)
+    return round_from_sets(s, 1, names, grid, "start", extra, save=save, cap=cap)
 
 
 def _numbers_to_run(s: studies.Study, names: Sequence[str]) -> None:
@@ -74,7 +76,7 @@ def _numbers_to_run(s: studies.Study, names: Sequence[str]) -> None:
             raise L.LauncherError(str(e)) from None
         if a.values is not None and a.values.dtype == object:
             raise L.LauncherError(f"{n} has values that are not numbers ({', '.join(map(str, a.values[:4]))}), and round 1's start "
-                                  "grid takes numbers only: choose another way under Which runs > Round 1 takes (the first, a "
+                                  "grid takes numbers only: choose another way beside Round 1 takes (the first, a "
                                   "spread, all of it), or correct the values in Columns and goal.")
 
 
@@ -83,7 +85,7 @@ def start_sets(s: studies.Study) -> Any:
     plan = s.start_plan() or studies.Start()
     names = start_names(s)
     if not names:
-        raise L.LauncherError("The study varies no parameter yet: add one (its range) under Set up - What varies.")
+        raise L.LauncherError("The study varies no parameter yet: add one (with its values) in Columns and goal.")
     pick = plan.extra.get("pick") if isinstance(plan.extra.get("pick"), dict) else None
     if pick:                                        # EV1: part of the envelope (first / spread / where / all)
         from svcore import run_pool
@@ -104,13 +106,13 @@ def start_sets(s: studies.Study) -> Any:
 
 
 def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reason: str, extra: Dict[str, Any],
-                    st: Any = None, seeds_of: Optional[List[List[int]]] = None, save: bool = True) -> Dict[str, Any]:
+                    st: Any = None, seeds_of: Optional[List[List[int]]] = None, save: bool = True, cap: Optional[int] = None) -> Dict[str, Any]:
     """A round of the given sets of the parameters: each set in each table, in the table's scenarios as the study's
     `next.scenarios` says (svcore/scenarios.py - every scenario unless chosen or sampled; with Monte Carlo per run,
     each once per seed), written into the study's history (the record says how the round was chosen and how the
     scenarios were met). st: the scenario settings to use, else the study's; seeds_of: each set's own Monte Carlo
-    seeds (an adaptive round: what each leader lacks). save False: in `s` only (the command preview's copy)."""
-    from dataclasses import replace
+    seeds (an adaptive round: what each leader lacks). save False: in `s` only (a preview's copy).
+    cap: only the first so many runs are made (a preview of a huge round; `runs` is still how many there are)."""
     from svcore import montecarlo
     from svcore import scenarios
     rows = [list(x) for x in (sets.to_numpy() if hasattr(sets, "to_numpy") else sets)]
@@ -123,7 +125,8 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
         for i, sd in enumerate(seeds_of):
             by.setdefault(tuple(sd), []).append(i)
         groups = [(idx, replace(st, mc=montecarlo.with_seeds(st.mc, list(sd)))) for sd, idx in by.items()]
-    runs = []
+    runs: List[studies.Proposal] = []
+    total = 0
     for t in s.tables:
         own = {c: o for o, c in t.rename.items()}
         per: List[Any] = [[{}] for _ in rows]
@@ -131,7 +134,10 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
             for idx, stg in groups:
                 for i, combos in zip(idx, scenarios.runs_of(plans[t.id], stg, len(idx), k)):
                     per[i] = combos
+        total += sum(map(len, per))
         for g, combos in zip(rows, per):
+            if cap is not None and len(runs) >= cap:
+                break
             for c in combos:
                 vals = {own.get(n, n): (float(v) if isinstance(v, (int, float, np.number)) else v) for n, v in zip(names, g)}
                 vals.update({own.get(kk, kk): (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and kk != seed_col
@@ -148,28 +154,285 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
     studies.assign_run_indices(s)
     if save:
         studies.save(s)
-    return {"round": k, "candidates": len(rows), "runs": len(runs), "exhausted": False}
+    return {"round": k, "candidates": len(rows), "runs": total, "exhausted": False}
 
 
 PREVIEW_RUNS = 3
 PREVIEW_SETS = 2000                         # a bigger round 1: only its first set is expanded for the preview
 
 
-def command_preview(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
+# ------------------------------------------------------------------ RN-2: the round about to be sent, before it is
+
+@dataclass
+class Upcoming:
+    """The round the next press sends, with nothing written. kind: new (proposed now), again (the last one: nothing of
+    it came back), resend (what Stop now left of the last one), exhausted (nothing left to propose)."""
+    study: studies.Study                    # a copy, the round its last one
+    round: int
+    kind: str
+    runs: List[studies.Proposal]
+    total: int                              # the round's runs; `runs` holds the first BUILD_CAP of them
+    sets: int
+    proposal: str                           # the fingerprint: what the table showed is what is sent
+
+    @property
+    def extra(self) -> Dict[str, Any]:
+        return self.study.history[-1].extra if self.kind != "exhausted" else {}
+
+
+_PROPOSED: Dict[str, Any] = {}              # the last proposals by what they were made of: a page of the table asks again
+_PROPOSED_LOCK = threading.Lock()
+
+
+def _proposed(c: studies.Study, strategy: Optional[str]) -> Dict[str, Any]:
+    """`propose` on a copy, its answer kept for the same study and the same tables."""
+    if strategy == "external":                                       # (its own answer is kept beside the round)
+        return propose(c, save=False, cap=round_edit.BUILD_CAP)
+    d = studies.to_dict(c)
+    d.pop("workspace", None)
+    d.pop("launcher", None)
+    d.get("next", {}).pop(round_edit.KEY, None)
+    files = [(f, os.path.getmtime(f), os.path.getsize(f)) for t in c.tables for f in c.table_files(t)]
+    key = round_edit.key_of({"study": d, "folder": c.folder, "files": files, "own": os.path.exists(os.path.join(c.folder, "my_optimizer.py"))})
+    with _PROPOSED_LOCK:
+        had = _PROPOSED.get(key)
+    if had is None:
+        before = len(c.history)
+        p = propose(c, save=False, cap=round_edit.BUILD_CAP)
+        had = (p, c.history[before] if len(c.history) > before else None)
+        with _PROPOSED_LOCK:
+            while len(_PROPOSED) >= 4:
+                _PROPOSED.pop(next(iter(_PROPOSED)))
+            _PROPOSED[key] = had
+    elif had[1] is not None:
+        c.history.append(had[1])
+    return had[0]
+
+
+def upcoming(s: studies.Study, ask: bool = False) -> Upcoming:
+    """The round run_round would send now. ask: my optimizer is run for it (and its answer kept); without it a round that
+    is the optimizer's and was not asked yet raises NotAsked."""
+    left = _left_of_stopped(s)
+    last = s.history[-1] if s.history else None
+    if last is not None and (left or (nothing_back(s) and not outdated(s))):
+        c = replace(s, history=list(s.history))
+        studies.assign_run_indices(c)
+        runs = [q for q in last.proposals if not left or q.run_id in left]
+        n = len({tuple(sorted(q.values.items(), key=str)) for q in runs})
+        return Upcoming(c, last.round, "resend" if left else "again", runs, len(runs), n, round_edit.fingerprint(last.round, runs, len(runs)))
+    c = replace(_scaled(s), history=list(s.history[:-1] if outdated(s) else s.history))
+    k = max((r.round for r in c.history), default=0) + 1
+    token = _ASK.set("ask" if ask else "kept")
+    try:
+        p = _proposed(c, None if not c.history and _tables_empty(c) else next_settings(c)["strategy"])
+    finally:
+        _ASK.reset(token)
+    if p["exhausted"] or not c.history or c.history[-1].round != k:
+        return Upcoming(c, k, "exhausted", [], 0, 0, "")
+    runs = c.history[-1].proposals
+    return Upcoming(c, k, "new", runs, p["runs"], p["candidates"], round_edit.fingerprint(k, runs, p["runs"]))
+
+
+def _scaled(s: studies.Study) -> studies.Study:
+    """The study with its weighted outputs' scales measured, as keep_scales writes them when a round starts."""
+    if all(all(goals.scale_of(x) for x in goals.terms(t.objective)) for t in s.tables):
+        return s
+    try:
+        found = sweeps_common.scales(s)
+    except sweeps_common.StudyError:
+        return s
+    return replace(s, tables=[replace(t, objective=found[t.id]) if t.id in found else t for t in s.tables])
+
+
+def edited(s: studies.Study, up: Upcoming) -> Optional[List[round_edit.Row]]:
+    """The round's runs with the user's changes; None: no changes, or they were made on another proposal."""
+    if up.kind not in ("new", "again") or up.total > round_edit.EDIT_CAP or not round_edit.fits(s, up.round, up.proposal):
+        return None
+    return round_edit.rows(up.study, up.runs, round_edit.block(s))
+
+
+def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: int = 100, only: str = "", ask: bool = False) -> Dict[str, Any]:
+    """RN-2, the table of Next runs: a page of the round about to be sent (view next: its runs with the user's changes,
+    what is wrong with them) or of the last one sent (view sent: each run's state, as launcher.status reads it, and
+    the round's report). Nothing is written (ask: my optimizer is run, in the round's folder). only: failed."""
+    offset, limit = max(0, offset), max(1, min(500, limit))
+    if view == "sent":
+        return _sent_table(s, offset, limit, only)
+    out: Dict[str, Any] = {"view": "next", "kind": "none", "round": (s.history[-1].round if s.history else 0) + 1, "total": 0, "shown": 0, "offset": 0,
+                           "rows": [], "columns": [], "tables": [], "error": "", "proposal": "", "editable": False, "stale": 0, "problems": [],
+                           "last": 0, "problem_count": 0, "counts": {"runs": 0, "sets": 0, "changed": 0, "added": 0, "off": 0}, "cap": round_edit.EDIT_CAP}
+    if busy(s) or L.running(s):
+        return {**out, "kind": "running", "round": s.history[-1].round if s.history else 1}
+    b = round_edit.block(s)
+    try:
+        up = upcoming(s, ask)
+    except NotAsked:
+        return {**out, "kind": "ask"}
+    except (L.LauncherError, sweeps_common.StudyError, ValueError) as e:
+        return {**out, "error": str(e)}
+    rs = edited(s, up)
+    stale = _changes_of(b) if b and rs is None else 0
+    if up.kind == "exhausted":
+        return {**out, "kind": "exhausted", "round": up.round, "stale": stale}
+    rs = rs if rs is not None else round_edit.rows(up.study, up.runs, None)
+    n = round_edit.counts(rs)
+    bad = [r for r in rs if r.problem]
+    tables = sorted({r.table for r in rs})
+    return {**out, "kind": up.kind, "round": up.round, "proposal": up.proposal, "stale": stale, "offset": offset, "total": up.total + len(rs) - len(up.runs),
+            "shown": len(rs), "last": max((r.n for r in rs if not r.added), default=0), "rows": round_edit.as_json(rs[offset:offset + limit]), "columns": round_edit.columns(up.study, up.runs),
+            "tables": tables if len(tables) > 1 else [], "editable": up.kind != "resend" and up.total <= round_edit.EDIT_CAP,
+            "problems": [{"n": r.n, "at": i, **(r.problem or {})} for i, r in enumerate(rs) if r.problem][:5], "problem_count": len(bad),
+            "counts": {"runs": up.total + n["added"] - n["off"], "sets": up.sets, **n}}
+
+
+def _changes_of(b: Dict[str, Any]) -> int:
+    return len(b.get("set") or {}) + len(b.get("off") or []) + len(b.get("add") or [])
+
+
+def _sent_table(s: studies.Study, offset: int, limit: int, only: str) -> Dict[str, Any]:
+    st = L.status(s, None, collect=False, save=False)
+    r = s.history[-1]
+    c = replace(s, history=list(s.history))
+    studies.assign_run_indices(c)
+    rs = round_edit.rows(c, r.proposals, None)
+    pairs = [(x, y) for x, y in zip(rs, st["runs"]) if only != "failed" or y["state"] in ("failed", "missing")]
+    tables = sorted({x.table for x in rs})
+    return {"view": "sent", "kind": "sent", "round": r.round, "total": len(pairs), "shown": len(pairs), "offset": offset, "all": len(rs),
+            "columns": round_edit.columns(c, r.proposals), "tables": tables if len(tables) > 1 else [],
+            "rows": [{**d, "run": y} for d, (_, y) in zip(round_edit.as_json([x for x, _ in pairs[offset:offset + limit]]), pairs[offset:offset + limit])],
+            "live": busy(s) or L.running(s) or (not st["finished"] and any(q["state"] == "submitted" for q in st["runs"])),
+            "status": {k: v for k, v in st.items() if k != "runs"},
+            "again": sum(1 for y in st["runs"] if y["state"] in ("failed", "missing")), "edited": r.extra.get("edited")}
+
+
+def round_file(s: studies.Study, text: Optional[str] = None) -> Any:
+    """The round about to be sent as a CSV (text None), or a CSV read as the user's changes to it."""
+    try:
+        up = upcoming(s)
+    except NotAsked:
+        raise L.LauncherError("Ask your optimizer for the round first: its runs are not known yet.") from None
+    if up.kind not in ("new", "again"):
+        raise L.LauncherError("There is no new round to list: " + ("the envelope is used up." if up.kind == "exhausted" else
+                              "the round that was stopped goes on first, as it was."))
+    if text is not None:
+        if up.total > round_edit.EDIT_CAP:
+            raise L.LauncherError(f"The round has {up.total} runs; at most {round_edit.EDIT_CAP} can be changed by hand. Take fewer first.")
+        return round_edit.import_csv(up.study, up.round, up.proposal, up.runs, text)
+    if up.total > len(up.runs):                      # a huge round: all of it, for the file
+        c = replace(up.study, history=up.study.history[:-1])
+        propose(c, save=False)
+        up = replace(up, study=c, runs=c.history[-1].proposals)
+    rs = edited(s, up) or round_edit.rows(up.study, up.runs, None)
+    return round_edit.export_csv(rs, [c["name"] for c in round_edit.columns(up.study, up.runs)], len(s.tables) > 1)
+
+
+def write_next(s: studies.Study) -> Dict[str, Any]:
+    """*Only write the files* (W15): the round the table shows, written into the study's history and one file per table
+    into the round's folder, for a launcher of the user's own - nothing runs. The /api/sweeps/next-runs shape."""
+    up = upcoming(s)
+    if up.kind != "new":
+        return next_sets.next_runs(s, write=True)
+    rs = edited(s, up)
+    if rs is None and up.runs and next_settings(s)["strategy"] == "near" and not up.extra.get("branches") and up.runs[0].reason in ("refine", "boundary", "gap"):
+        return next_sets.next_runs(s, write=True)    # its own notes on each set
+    if rs is None:
+        p = propose(s)
+    else:
+        round_edit.refuse(rs)
+        if outdated(s):
+            s = forget_last(s)
+        p = _add_round(s, up.round, rs, {**up.extra, "edited": round_edit.counts(rs)})
+    s = studies.load(s.path)
+    s.next.extra.pop(round_edit.KEY, None)
+    studies.save(s)
+    r = s.history[-1]
+    runs: List[Dict[str, Any]] = [{"run_id": q.run_id, "table": q.table, "round": r.round, "reason": q.reason, "values": q.values} for q in r.proposals]
+    files = next_sets.write_tables(s, r.round, r.folder, runs)
+    names = start_names(s)
+    maps: Dict[Any, Dict[str, str]] = {t.id: t.rename for t in s.tables}
+    seen: Dict[tuple, Dict[str, Any]] = {}
+    for x in runs:
+        v = {maps[x["table"]].get(o, o): y for o, y in dict(x["values"]).items()}
+        v = {n: v.get(n) for n in names}
+        seen.setdefault(tuple(map(str, v.values())), {"values": v, "reason": x["reason"], "note": ""})
+    return {"study": s.name, "round": r.round, "written": True, "folder": r.folder, "files": files, "candidates": list(seen.values()), "runs": runs,
+            "counts": {"candidates": len(seen), "runs": p["runs"], **{w: sum(1 for c in seen.values() if c["reason"] == w) for w in ("refine", "boundary", "gap")}},
+            "pending": 0, "exhausted": False}
+
+
+def _add_round(s: studies.Study, k: int, rs: List[round_edit.Row], extra: Dict[str, Any]) -> Dict[str, Any]:
+    """A round of exactly these runs, written into the study's history (each with the number it was shown with)."""
+    round_edit.refuse(rs)
+    runs = round_edit.proposals(s, k, rs)
+    s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
+                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
+    studies.assign_run_indices(s)
+    studies.save(s)
+    names = start_names(s)
+    return {"round": k, "candidates": len({tuple(str(r.values.get(n)) for n in names) for r in rs if not r.off}), "runs": len(runs),
+            "exhausted": False}
+
+
+def _template_runs(s: studies.Study) -> List[studies.Proposal]:
+    """Runs that show which inputs a run of this study has: the last round's, else round 1's as it would be."""
+    c = replace(s, history=list(s.history))
+    studies.assign_run_indices(c)
+    k = max((r.round for r in s.history), default=0) + 1
+    try:
+        names, sets, _ = start_sets(replace(c, history=[]))
+        round_from_sets(c, k, names, sets[:1], "start", {}, save=False)
+        return c.history[-1].proposals
+    except L.LauncherError:
+        if not c.history:
+            raise
+        top = max(studies.run_index(p) or 0 for r in c.history for p in r.proposals)
+        return [replace(p, extra={"run_index": top + 1 + i}) for i, p in enumerate(c.history[-1].proposals)]
+
+
+def command_preview(s: studies.Study, k: Optional[int] = None, view: Optional[str] = None, n: Optional[int] = None) -> Dict[str, Any]:
     """SM-E3: the whole command of a few real runs, with nothing written, saved or started (launcher.commands_of), and
-    the folders of round k (launcher.folders_of; default: the last round, or round 1)."""
+    the folders of round k (launcher.folders_of; default: the last round, or round 1). view (RN-2): one run of the
+    table - of the round about to be sent (`next`) or of the last one sent (`sent`), by its number (default: the
+    first)."""
     if not s.launcher.submit:                        # SM-E19: no command yet - the folders are known all the same
         return {"round": k or 1, "per_run": True, "runs": [], "problems": [], "unsent": [], "sources": [], "warnings": [],
                 "folders": L.folders_of(s, k)}
     folders = L.folders_of(s, k)
-    s, r, runs = _some_runs(s)
+    s, r, runs = _one_run(s, view, n) if view else _some_runs(s)
     return {**L.commands_of(s, r, runs), "folders": folders}
 
 
-def try_run(s: studies.Study, run_id: str = "") -> Dict[str, Any]:
+def try_run(s: studies.Study, run_id: str = "", view: Optional[str] = None, n: Optional[int] = None) -> Dict[str, Any]:
     """SM-E4: one of the preview's runs started now, apart from every round (launcher.try_run)."""
-    s, r, runs = _some_runs(s)
+    s, r, runs = _one_run(s, view, n) if view else _some_runs(s)
     return L.try_run(s, r, next((p for p in runs if p.run_id == run_id), runs[0]))
+
+
+def _one_run(s: studies.Study, view: str, n: Optional[int]) -> Any:
+    """The study's copy, the round and one run of it, as the table shows it (with the user's changes)."""
+    if view == "sent":
+        c = replace(s, history=list(s.history))
+        studies.assign_run_indices(c)
+        r = L.get_round(c)
+        runs = r.proposals
+    else:
+        try:
+            up = upcoming(s)
+        except NotAsked:
+            raise L.LauncherError("Ask your optimizer for the round first: its runs are not known yet.") from None
+        c, runs = up.study, up.runs
+        rs = edited(s, up)
+        if rs:
+            row = next((x for x in rs if x.n == n), next((x for x in rs if not x.off), rs[0]))
+            if row.problem and row.problem["code"] != "same":
+                raise L.LauncherError(round_edit.said(row))
+            runs, n = round_edit.proposals(c, up.round, rs, everyone=True), row.n
+        if not runs:
+            raise L.LauncherError("There is nothing left to run: every set of the envelope was proposed already.")
+        r = c.history[-1]
+    if not runs:
+        raise L.LauncherError("The round has no run.")
+    return replace(c, history=list(c.history)), r, [replace(next((p for p in runs if studies.run_index(p) == n), runs[0]))]
 
 
 def _some_runs(s: studies.Study) -> Any:
@@ -339,18 +602,23 @@ def next_settings(s: studies.Study) -> Dict[str, Any]:
     return {"strategy": st if st in STRATEGIES else "near", "pick": pick, "external": ext, "stop": stop, "manual": manual}
 
 
-def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None, save: bool = True,
+            cap: Optional[int] = None) -> Dict[str, Any]:
     """The next round: the start (round 1: the start grid or its pick), else as the study says it is chosen (EV5) -
     the next part of the envelope (pool), near the best (the next-sets engine), genetic (EV6), my optimizer (external), a new
-    envelope by hand (manual: {envelope: {param: text}, pick}, or exactly the given sets: {sets: [{param: value}]}).
-    strategy / manual: this round only."""
+    envelope by hand (manual: {envelope: {param: text}, pick}, exactly the given sets: {sets: [{param: value}]}, or
+    exactly the given runs: {runs: [{table, values}]} - scenarios and seeds included).
+    strategy / manual: this round only. save False (RN-2): the round is only in `s` - nothing is written (`upcoming`)."""
+    if manual and isinstance(manual.get("runs"), list):
+        k = max((r.round for r in s.history), default=0) + 1
+        return _add_round(s, k, round_edit.exact_rows(s, manual["runs"], _template_runs(s)), {"strategy": "manual", "given": len(manual["runs"])})
     if not s.history and _tables_empty(s) and not manual:
         if s.start_plan() is None:
             raise L.LauncherError("The tables have no runs yet: give the study a start (Set up - the start grid and the "
                                   "scenarios; in the file: start.grid and start.scenarios) or a first table of runs to begin from.")
         if branches.tree(s) is not None:          # SX3: round 1 of each branch, as one round
-            return _propose_branches(s, "pool", None, 1)
-        return start_round(s)
+            return _propose_branches(s, "pool", None, 1, save, cap)
+        return start_round(s, save, cap)
     if manual and manual.get("missing"):           # SC: run the missing scenarios (every set, or the ones given)
         k = max((r.round for r in s.history), default=0) + 1
         only = manual.get("missing") if isinstance(manual.get("missing"), list) else None
@@ -370,9 +638,13 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
         raise L.LauncherError(f"Choose the next round by '{how}'? One of: {', '.join(STRATEGIES)}.")
     k = max((r.round for r in s.history), default=0) + 1
     if branches.tree(s) is not None:
-        return _propose_branches(s, how, manual, k)
+        return _propose_branches(s, how, manual, k, save, cap)
     if how == "near":
-        r = next_sets.next_runs(s, write=True)
+        r = next_sets.next_runs(s, write=save)
+        if not save and r["runs"]:
+            s.history.append(studies.Round(round=k, folder=r["folder"], extra={"strategy": "near"}, proposals=[studies.Proposal(
+                run_id=x["run_id"], table=x["table"], values=x["values"], reason=x["reason"], state="pending") for x in r["runs"]]))
+            studies.assign_run_indices(s)
         if r["written"]:
             s2 = studies.load(s.path)
             s2.history[-1].extra["strategy"] = "near"
@@ -381,7 +653,7 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
     names, sets, extra = _engine(s, how, manual, k)
     if not len(sets):
         return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
-    return round_from_sets(s, k, names, sets, REASONS[how], extra)
+    return round_from_sets(s, k, names, sets, REASONS[how], extra, save=save, cap=cap)
 
 
 REASONS = {"pool": "pool", "manual": "manual", "external": "external", "genetic": "genetic", "near": "refine"}
@@ -447,7 +719,8 @@ def _given_sets(s: studies.Study, names: List[str], given: List[Any]) -> Any:
     return names, rows, {"strategy": "manual", "sets": len(rows)}
 
 
-def _propose_branches(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int) -> Dict[str, Any]:
+def _propose_branches(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int, save: bool = True,
+                      cap: Optional[int] = None) -> Dict[str, Any]:
     """SX3: every live branch proposes by the same engine on its own view (svcore/branches.py); the round is the union.
     A branch with no runs yet starts as a new study does (the start grid / its pick)."""
     from svcore.sweep.options import path_label
@@ -482,7 +755,7 @@ def _propose_branches(s: studies.Study, how: str, manual: Optional[Dict[str, Any
     extra: Dict[str, Any] = {"strategy": how, "branches": counts}
     if notes:
         extra["branch_notes"] = notes
-    return round_from_sets(s, k, names, rows, REASONS.get(how, how), extra)
+    return round_from_sets(s, k, names, rows, REASONS.get(how, how), extra, save=save, cap=cap)
 
 
 def _branch_empty(b: studies.Study) -> bool:
@@ -532,6 +805,15 @@ def snap(pool: Any, df: Any) -> Any:
     return out
 
 
+class NotAsked(Exception):
+    """RN-2: the next round is my optimizer's, and looking at it does not run a program - it is asked by a press."""
+
+
+# how an outside optimizer is asked: "run" (a round is sent: its kept answer, else run it), "kept" (a look: only the kept
+# answer), "ask" (*Ask my optimizer*: run it and keep the answer - what is shown is what is sent)
+_ASK: ContextVar[str] = ContextVar("ask_optimizer", default="run")
+
+
 def external_sets(s: studies.Study, k: int, names: List[str]) -> Any:
     """My optimizer (EV5, ask / tell): the app writes {{state}} (JSON) and runs the command (no shell, in the round's
     folder); it writes {{out}} - CSV, or JSON (a list of sets or {"sets": [...]}); the sets are snapped to the
@@ -549,11 +831,23 @@ def external_sets(s: studies.Study, k: int, names: List[str]) -> Any:
         cmd = default_optimizer(s.folder)
     want = max(1, int(s.next.batch))
     rdir = os.path.join(s.folder, s.next.folder.replace("{{round}}", str(k)))
-    os.makedirs(rdir, exist_ok=True)
     tag = getattr(s, "_branch_tag", "")              # SX3: each branch its own files
     tag = f"_{tag}" if tag else ""
     state, out = os.path.join(rdir, f"optimizer_state{tag}.json"), os.path.join(rdir, f"optimizer_out{tag}.csv")
-    atomic_write(state, json.dumps(_state(s, k, names, want), indent=1, default=str))
+    told = json.dumps(_state(s, k, names, want), indent=1, default=str)
+    kept, key = os.path.join(rdir, f"optimizer_proposal{tag}.json"), round_edit.key_of({"state": told, "command": cmd, "snap": ex.get("snap", True)})
+    record = {"strategy": "external", "asked": want, "snap": ex.get("snap", True) is not False}
+    if _ASK.get() != "ask":
+        try:
+            had = json.loads(read_text(kept))
+        except (OSError, ValueError):
+            had = {}
+        if had.get("key") == key:                    # asked already for this very state: that answer
+            return pd.DataFrame(had["sets"], columns=names), record
+        if _ASK.get() == "kept":
+            raise NotAsked()
+    os.makedirs(rdir, exist_ok=True)
+    atomic_write(state, told)
     if os.path.exists(out):
         os.remove(out)
     args = ph.render_args(cmd, {"state": state, "out": out, "round_dir": rdir, "study_dir": s.folder, "round": k, "n": want},
@@ -585,7 +879,9 @@ def external_sets(s: studies.Study, k: int, names: List[str]) -> Any:
         df = snap(pool, df)
     df = df.drop_duplicates()
     df = df[pool.holds(df) & pool._fresh(df)].reset_index(drop=True)
-    return df, {"strategy": "external", "asked": want, "snap": ex.get("snap", True) is not False}
+    if _ASK.get() == "ask":
+        atomic_write(kept, json.dumps({"key": key, "sets": [[round_edit.plain(v) for v in x] for x in df.itertuples(index=False)]}))
+    return df, record
 
 
 GOAL_MORE = " ## "            # after it: how the sets are judged (MS-1); a goal recorded before has none
@@ -711,11 +1007,15 @@ def measure(s: studies.Study) -> Dict[str, Any]:
 
 
 def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = None, clean: Optional[bool] = None,
-              strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+              strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None, shown: Optional[str] = None) -> Dict[str, Any]:
     """Propose, hand the runs over (the launcher block: a local pool or your launcher), wait for their results
     in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
-    study says)."""
+    study says). RN-2: the user's changes to this round's runs (`next.edited_runs`) are sent as they are and then
+    dropped; shown: the proposal the page showed - another one now is not sent in its place."""
     s = keep_target(keep_scales(s))                # an output weighted since the last round; the target's goal
+    s, by_hand = (s, None) if manual or strategy else _edited_round(s, shown)
+    if by_hand is not None:
+        return _send(s, by_hand, on_poll, measure_fn, clean)
     if not manual and outdated(s):
         s = forget_last(s)                         # its number again, its runs made of the columns of now
     resend = resend_stopped(s) if not manual or manual.get("adaptive") else None
@@ -735,10 +1035,40 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
         p = propose_next(s, strategy)
     else:
         p = propose(s, strategy, manual)
+    return _send(s, p, on_poll, measure_fn, clean, rerun=resend is not None)     # a resend keeps the round's results (never emptied)
+
+
+def _edited_round(s: studies.Study, shown: Optional[str]) -> Tuple[studies.Study, Optional[Dict[str, Any]]]:
+    """RN-2: the round as the user changed it, written into the study; None when nothing was changed (the round is then
+    proposed as always). A round that failed whole and was changed takes the failed one's place."""
+    if not shown and round_edit.block(s) is None:
+        return s, None
+    try:
+        up = upcoming(s)
+    except NotAsked:
+        return s, None
+    if shown and up.proposal and shown != up.proposal:
+        raise L.LauncherError(f"Round {up.round} was not started: its runs are not the ones the table showed (the study or its "
+                              "results changed since). Look at the table again, then run it.")
+    rs = edited(s, up)
+    if rs is None:
+        return s, None
+    round_edit.refuse(rs)
+    extra = {**up.extra, "edited": round_edit.counts(rs)}
+    if up.kind == "again" or outdated(s):
+        s = forget_last(s)
+    return s, _add_round(s, up.round, rs, extra)
+
+
+def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optional[Measure], clean: Optional[bool],
+          rerun: bool = False) -> Dict[str, Any]:
+    """The round just written into the study: started, waited for, read, its progress point added."""
     if p["exhausted"]:
         return {**p, "code": 3}
     s = studies.load(s.path)
-    L.submit(s, clean=clean, rerun=resend is not None)     # a resend keeps the round's results (never emptied)
+    if s.next.extra.pop(round_edit.KEY, None) is not None:       # the changes were this round's only
+        studies.save(s)
+    L.submit(s, clean=clean, rerun=rerun)
     # C3: the round's own time limit (status.timeout_s; Run settings warns when a wrapper or a farm has none) - without
     # one the round still ends: its wrapper ends (C1), the farm's queue check (C4), Stop now, a failed merge (C7)
     code, st = L.wait(s, timeout=L.round_timeout(s), poll=0.2, on_poll=on_poll)
@@ -807,6 +1137,22 @@ def resend_stopped(s: studies.Study) -> Optional[Dict[str, Any]]:
     """B2: the last round ended by Stop now with runs that did not run to their end (stopped, or no result): continuing
     sends those runs again in the same round (its other results kept - as *Re-run failed*), not a new round over them.
     None when there is nothing to send again. The proposal's shape (`again`)."""
+    left = _left_of_stopped(s)
+    if not left:
+        return None
+    s2 = studies.load(s.path)
+    for q in s2.history[-1].proposals:
+        if q.run_id in left:
+            q.state = "pending"
+    studies.save(s2)
+    last = s.history[-1]
+    return {"round": last.round, "candidates": len({tuple(sorted(q.values.items(), key=str)) for q in last.proposals
+                                                    if q.run_id in left}),
+            "runs": len(left), "exhausted": False, "again": True, "resent": sorted(left)}
+
+
+def _left_of_stopped(s: studies.Study) -> Optional[set]:
+    """The runs Stop now left without a result in the last round (their ids)."""
     if not s.history or not s.path:
         return None
     last = s.history[-1]
@@ -821,16 +1167,7 @@ def resend_stopped(s: studies.Study) -> Optional[Dict[str, Any]]:
     except L.LauncherError:
         return None
     left = {x["run_id"] for x in st["runs"] if x["state"] == "missing" or (x["state"] == "failed" and x.get("code") == L.STOPPED)}
-    if not left:
-        return None
-    s2 = studies.load(s.path)
-    for q in s2.history[-1].proposals:
-        if q.run_id in left:
-            q.state = "pending"
-    studies.save(s2)
-    return {"round": last.round, "candidates": len({tuple(sorted(q.values.items(), key=str)) for q in last.proposals
-                                                    if q.run_id in left}),
-            "runs": len(left), "exhausted": False, "again": True, "resent": sorted(left)}
+    return left or None
 
 
 def clean_preview(s: studies.Study) -> Dict[str, Any]:
@@ -1037,13 +1374,15 @@ def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None,
     while (s.history[-1].round if s.history else 0) - start < limit and not _STOP.get(_key(s)):
         pts = points(s)
         # MC adaptive: while the leaders are not told apart, the next round gives them more samples
-        manual = {"samples": True, "adaptive": True} if samples_due(s, pts) else None
+        # (RN-2: the first round of the press is the one the user changed by hand, when there is one)
+        by_hand = (s.history[-1].round if s.history else 0) == start and round_edit.block(s) is not None
+        manual = {"samples": True, "adaptive": True} if not by_hand and samples_due(s, pts) else None
         if asked and (s.history[-1].round if s.history else 0) > start:
             if L.per_round(s) and clean is None and (pv := clean_preview(s))["files"]:
                 raise L.LauncherError(f"Round {pv['round']} was not started: its results folder "
                                       f"{next(d['path'] for d in pv['dirs'] if d['files'])} holds {pv['files']} files from "
                                       f"before. Press Run round {pv['round']} to say whether to empty it, or empty it always "
-                                      "(Run settings > Folders > Empty before a round).")
+                                      "(The results > Empty before a round).")
         out = run_round(s, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual)
         s = studies.load(s.path)
         if on_round:
@@ -1065,7 +1404,8 @@ def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None,
 
 
 def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = None, measure_fn: Optional[Measure] = None,
-                     clean: Optional[bool] = None, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None) -> None:
+                     clean: Optional[bool] = None, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None,
+                     shown: Optional[str] = None) -> None:
     """The panel's Next round / Run until converged, in a thread; the panel polls progress()."""
     with _LOCK:
         if busy(s):
@@ -1079,7 +1419,7 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
             try:
                 if action == "next":
                     _STOP[_key(st)] = False
-                    out = run_round(st, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual)
+                    out = run_round(st, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual, shown=shown)
                     if out.get("code") == 3:
                         mark(studies.load(s.path), exhausted=True)
                 else:
@@ -1131,6 +1471,7 @@ def start_over(s: studies.Study) -> Dict[str, Any]:
     pairs = L.set_aside(s, [r.round for r in s.history], name) + [(src, os.path.join(old, os.path.basename(src))) for src in moving]
     _move_all(pairs, "Start over")                   # a file open in Excel: all of it back, nothing forgotten
     s.history = []
+    s.next.extra.pop(round_edit.KEY, None)
     studies.save(s)
     reset(s)
     _STOP.pop(_key(s), None)

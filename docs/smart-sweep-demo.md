@@ -59,12 +59,12 @@ opens as that table.
 ## Make it yours
 
 In the demo, *About this study* (in the Data step) → *Copy the demo to a folder…* copies the study and `sim.py`
-into a new folder and opens it as a study, nothing run yet. There, in *Next runs* → *Run settings*:
+into a new folder and opens it as a study, nothing run yet. There, in *Next runs*:
 
-- **The command for one run** – one argument per line, run without a shell, e.g.
+- **The program** and **The command** – one run's, started without a shell, e.g.
   `python` · `{{study_dir}}/my_sim.py` · `{{params_file}}` (`{{study_dir}}` is the study's folder; the command runs in
   the round's folder);
-- **Where it runs** – *This PC* (how many at the same time) or *Farm launcher* (once per round with a list file,
+- **Where it runs** (*Advanced options*) – *This PC* (how many at the same time) or *Farm launcher* (once per round with a list file,
   or once per run);
 - **Results** – where a run's result file appears;
 - each table's **parameters file** – a template with `{{column}}` placeholders.

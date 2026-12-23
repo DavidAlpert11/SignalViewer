@@ -1,30 +1,31 @@
 /* SM-E19 (owner, 2026-12-22: "ready options for the command, so the user need not remember the format"): the helpers of
-   Run settings' command field - ready commands made from the study (its columns, its program word), the placeholders
+   Next runs' command field - ready commands made from the study (its columns, its program word), the placeholders
    by what they mean, put in at the caret, and a command kept as a template of the user's own. Pure: the screen is
    components/sweeps/CommandTools.tsx. Nothing here turns a pasted command into placeholders by itself. */
+import { splitProgram } from "./program";
 import { joinCommand, planColumns, runWhere, setByNumber, setResults, setRun, setRunOptions, splitCommand } from "./setup";
 import type { LauncherBlock, Study } from "./studyTypes";
 
 /** The study's input columns, in Columns' order (what a run is given). */
 export const inputNames = (s: Study): string[] => planColumns(s).filter((c) => c.role === "param" || c.role === "option" || c.role === "hold" || c.role === "assume").map((c) => c.name);
 
-/** The program of the command as it is now (its first word), kept by a ready command; none yet: Program.exe. */
+/** The program of the command as it is now (its words, as a command has them), kept by a ready command; none yet:
+ *  Program.exe. */
 export const programWord = (command: string): string => {
-  const w = splitCommand(command)[0] ?? "";
-  return !w || w.includes("{{") ? "Program.exe" : w;
+  const { program } = splitProgram(splitCommand(command));
+  return !program.length || program[0].includes("study_cli") ? "Program.exe" : joinCommand(program);          // (the examples' own runner)
 };
 
 export type PresetId = "pairs" | "pairs_mc" | "flags" | "params_file" | "python" | "by_number";
 export interface Preset { id: PresetId; command: string; byNumber?: boolean }
 
 const PAIRS = "-per {{run_index}} -perdata {{param_count}} {{param_pairs}}";
-const quoted = (w: string): string => (/\s/.test(w) ? `"${w}"` : w);
 /** A column's name as a placeholder can carry it (no braces). */
 const plain = (n: string): boolean => !/[{}]/.test(n) && n.trim() === n && n !== "";
 
 /** The ready commands for this study, for a program run on this PC: made from its columns and its program word. */
 export function presets(s: Study): Preset[] {
-  const prog = quoted(programWord(joinCommand(s.launcher?.submit ?? [])));
+  const prog = programWord(joinCommand(s.launcher?.submit ?? []));
   const names = inputNames(s);
   const out: Preset[] = [{ id: "pairs", command: `${prog} -o {{results_dir}} ${PAIRS}` }];
   // {{seed}} is a name only a study with Monte Carlo knows

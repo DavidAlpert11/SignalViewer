@@ -116,7 +116,6 @@ def test_rows_move_by_the_keys_and_the_buttons_and_the_command_follows(pg):
     pg.keyboard.press("Control+y")
     _is(pg, ORDER, "wind,distance,azimuth")
     _flow(pg, "next")
-    pg.evaluate("document.querySelector('.rc-how').open = true")
     _field(pg, ".sw-run .su-command", "prog.exe -perdata {{param_count}} {{param_pairs}}")
     pg.wait_for_function("document.querySelector('.sw-run .su-cmd')?.textContent.includes('-perdata 3 wind 0 distance 1000 azimuth 10')")
 

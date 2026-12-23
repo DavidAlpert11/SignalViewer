@@ -1,0 +1,256 @@
+/* RN-2 (the owner, 2026-12-23: "once I define what to run, the app should show a table of the parameters that are about to
+   run in the round, and maybe let the user edit it"): the heart of Next runs - one row per run. Before the round: each
+   value is changed in place, a run unticked, added or copied, the whole written to a CSV and read back; the changes are
+   this round's only (`next.edited_runs`, sweeps/runEdits.ts) - the envelope stays. While it runs and after: the same
+   table says how each run is doing, with its log (EV4). The command of the row selected is under it. */
+import { Fragment, useEffect, useRef, useState } from "react";
+import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
+import { pickPath, useApp } from "../../store";
+import { Icon } from "../../icons";
+import { editStudy, isUnsaved, reqOf, useStudyPanel } from "../../sweeps/studyStore";
+import { studyApi } from "../../sweeps/studyApi";
+import { notify, notifyError } from "../../sweeps/notify";
+import { planColumns } from "../../sweeps/setup";
+import { addRun, cellValue, removeRun, setCell, tick, writeEdits } from "../../sweeps/runEdits";
+import { PAGE, useSentRound, type NextTable, type View } from "../../sweeps/roundTable";
+import type { RoundRow, RoundTable, RowProblem, SentTable } from "../../sweeps/studyTypes";
+import { saveStudyDialog } from "./StudyPanel";
+
+/** What the bar and the table share: which round is shown, its row, its page. */
+export interface TableState {
+  view: View; setView: (v: View) => void; sel: number | null; setSel: (n: number | null) => void; page: number; setPage: (p: number) => void;
+  next: NextTable; sent: { t: SentTable | null; error: string }; only: "" | "failed"; setOnly: (o: "" | "failed") => void; again: () => void;
+}
+
+/** The columns in the order of the Columns step (the server's own order for what it does not name). */
+function useOrder(cols: RoundTable["columns"]): RoundTable["columns"] {
+  const study = useStudyPanel((x) => x.study);
+  const order = study ? planColumns(study).map((c) => c.name) : [];
+  const at = (n: string) => { const i = order.indexOf(n); return i < 0 ? order.length : i; };
+  return cols.map((c, i) => ({ c, i })).sort((a, b) => at(a.c.name) - at(b.c.name) || a.i - b.i).map((x) => x.c);
+}
+
+const cellText = (v: number | string | null | undefined): string => (v === null || v === undefined ? "" : String(v));
+
+export default function RunTable({ s }: { s: TableState }) {
+  const t = useT();
+  const sentRound = useSentRound();
+  const nx = s.next.t;
+  const which = sentRound > 0 ? (
+    <div className="seg rt-view" role="group" aria-label={t("rtWhich")}>
+      <button data-view="sent" className={s.view === "sent" ? "on" : ""} aria-pressed={s.view === "sent"} onClick={() => s.setView("sent")}>{t("rtSent", { k: sentRound })}</button>
+      <button data-view="next" className={s.view === "next" ? "on" : ""} aria-pressed={s.view === "next"} onClick={() => s.setView("next")}>
+        {t(nx?.kind === "again" || nx?.kind === "resend" ? "rtAgain" : "rtNext", { k: nx?.round ?? sentRound + 1 })}</button>
+    </div>) : null;
+  return (
+    <section className="rt" data-view={s.view} data-busy={s.view === "next" && s.next.busy ? "1" : "0"} aria-label={t("rtTitle")}>
+      {s.view === "sent" ? <Sent s={s} which={which} /> : <Next s={s} which={which} />}
+    </section>
+  );
+}
+
+function Pages({ s, shown, total }: { s: TableState; shown: number; total: number }) {
+  const t = useT();
+  const lang = useApp((x) => x.lang);
+  if (total <= PAGE) return null;
+  const last = Math.max(0, Math.ceil(shown / PAGE) - 1);
+  const go = (p: number) => { s.setPage(Math.min(last, Math.max(0, p))); s.setSel(null); };
+  return (
+    <div className="rt-pages">
+      <button className="btn outline sm" disabled={s.page <= 0} onClick={() => go(s.page - 1)}>{t("rtPrev")}</button>
+      <span className="card-meta">{t("rtPage", { a: fmtInt(s.page * PAGE + 1, lang), b: fmtInt(Math.min(shown, (s.page + 1) * PAGE), lang), n: fmtInt(total, lang) })}</span>
+      <button className="btn outline sm rt-next-page" disabled={s.page >= last} onClick={() => go(s.page + 1)}>{t("rtNextPage")}</button>
+      {shown < total && <span className="card-meta">{t("rtFirst", { n: fmtInt(shown, lang) })}</span>}
+    </div>
+  );
+}
+
+/** The round about to be sent, changed in place. */
+function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
+  const t = useT();
+  const lang = useApp((x) => x.lang);
+  const { t: tb, error, ask } = s.next;
+  const [asking, setAsking] = useState(false);
+  const cols = useOrder(tb?.columns ?? []);
+  // a run just added: brought into view once the table has it, ready to type in
+  const added = useRef<number | null>(null);
+  useEffect(() => {
+    if (added.current === null || !tb?.rows.some((r) => r.n === added.current)) return;
+    const input = document.querySelector<HTMLInputElement>(`.rt-table tr[data-n="${added.current}"] .rt-cell input`);
+    added.current = null;
+    input?.scrollIntoView({ block: "nearest" });
+    input?.focus({ preventScroll: true });
+    input?.select();
+  }, [tb]);
+  const why = (p: RowProblem) => t(`rtBad_${p.code}` as TKey, { c: `\u2068${p.column ?? ""}\u2069`, v: `\u2068${p.value ?? ""}\u2069`, n: p.other ?? 0 });
+  const mine = useStudyPanel((x) => x.study?.next?.edited_runs);
+  if (!tb) return <>{which}<p className="empty-note rt-none">{error || t("swReading")}</p></>;
+  // the ticks as the study says them now (the rest of the row follows with the server's answer)
+  const out = new Set(mine && mine.round === tb.round && mine.proposal === tb.proposal ? mine.off ?? [] : []);
+  const askNow = async () => {
+    if ((!useStudyPanel.getState().path || isUnsaved()) && !(await saveStudyDialog(t))) return;
+    setAsking(true);
+    try { await ask(); } catch (e) { notifyError(e); } finally { setAsking(false); }
+  };
+  if (tb.kind === "ask") return (
+    <>{which}<div className="rt-none rt-ask"><p className="card-meta">{t("rtAsk")}</p>
+      <button className="btn outline sm rt-ask-go" disabled={asking} onClick={() => { void askNow(); }}>{t(asking ? "rtAsking" : "rtAskGo")}</button></div></>);
+  if (tb.kind === "running") return <>{which}<p className="empty-note rt-none">{t("rtRunning")}</p></>;
+  if (tb.kind === "exhausted") return <>{which}<p className="empty-note rt-none">{t("rtExhausted")}</p></>;
+  if (tb.kind === "none") return <>{which}<p className="empty-note rt-none"><bdi>{tb.error}</bdi></p></>;
+  const edit = (f: (x: Parameters<typeof setCell>[0]) => Parameters<typeof setCell>[0]) => editStudy(f);
+  const ed = tb.editable, c = tb.counts;
+  const said = [c.changed ? t("rtChanged", { n: c.changed }) : "", c.added ? t("rtAdded", { n: c.added }) : "", c.off ? t("rtOff", { n: c.off }) : ""].filter(Boolean).join(" · ");
+  const add = (from?: RoundRow) => {
+    edit((x) => addRun(x, tb, from));
+    const last = tb.last + (useStudyPanel.getState().study?.next?.edited_runs?.add?.length ?? 1);
+    added.current = last;
+    s.setPage(Math.floor(tb.shown / PAGE));
+    s.setSel(last);
+  };
+  const exportCsv = async () => {
+    const p = await pickPath({ mode: "save", title: t("rtExport"), exts: [".csv"], defaultName: `round_${tb.round}_runs.csv` });
+    if (!p) return;
+    try { const r = await studyApi.roundExport(reqOf(), p); notify(t("swExported", { n: r.rows, path: r.path })); } catch (e) { notifyError(e); }
+  };
+  const importCsv = async () => {
+    const p = await pickPath({ mode: "open", title: t("rtImport"), exts: [".csv", ".txt", ".tsv"] });
+    if (!p) return;
+    try {
+      const { edits } = await studyApi.roundImport(reqOf(), p);
+      editStudy((x) => writeEdits(x, edits));
+      s.setPage(0); s.setSel(null);
+      notify(t("rtImported"));
+    } catch (e) { notifyError(e); }
+  };
+  // Enter goes down the column, as in a spreadsheet
+  const down = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    const td = e.currentTarget.closest("td"), tr = td?.parentElement;
+    const below = tr?.nextElementSibling?.children[[...(tr?.children ?? [])].indexOf(td!)]?.querySelector("input");
+    if (below) { below.focus(); below.select(); } else e.currentTarget.blur();
+  };
+  const off = tb.rows.filter((r) => out.has(r.n)).length;
+  return (
+    <>
+      <div className="rt-head">
+        {which ?? <b className="rt-title">{t("rtTitle")}</b>}{tb.kind === "resend" && <b className="rt-title">{t("rtTitleResend")}</b>}
+        <span className="card-meta rt-said" data-changed={c.changed} data-added={c.added} data-off={c.off}>{said}</span>
+        <span className="spacer" />
+        {ed && <button className="btn outline sm rt-add" onClick={() => add()}><Icon.Plus width={12} height={12} /> {t("rtAdd")}</button>}
+        {tb.kind !== "resend" && <button className="btn outline sm rt-export" onClick={() => { void exportCsv(); }}>{t("rtExport")}</button>}
+        {ed && <button className="btn outline sm rt-import" title={t("rtImportTip")} onClick={() => { void importCsv(); }}>{t("rtImport")}…</button>}
+        {ed && !!said && <button className="btn outline sm rt-back" onClick={() => edit((x) => writeEdits(x, null))}>{t("rtBack")}</button>}
+      </div>
+      {tb.stale > 0 && <p className="card-meta sw-warn-txt rt-stale" role="note">{t("rtStale", { n: tb.stale })}</p>}
+      {!ed && tb.kind !== "resend" && <p className="card-meta rt-big">{t("rtBig", { n: fmtInt(tb.cap, lang) })}</p>}
+      {tb.problem_count > 0 && <p className="card-meta sw-error rt-problems" role="alert" data-n={tb.problem_count}>{tb.problems.slice(0, 3).map((p) => (
+        <button key={p.n} className="linklike" onClick={() => { s.setPage(Math.floor(p.at / PAGE)); s.setSel(p.n); }}>{t("rtRun", { n: p.n })}: {why(p)}</button>))}
+        {tb.problem_count > 3 && <span>{t("rtMoreBad", { n: tb.problem_count - 3 })}</span>}</p>}
+      <div className="sw-table-wrap rt-wrap">
+        <table className="sw-table rt-table">
+          <thead><tr>
+            {ed && <th className="rt-tick"><input type="checkbox" aria-label={t("rtTickAll")} title={t("rtTickAll")} checked={!off} ref={(el) => { if (el) el.indeterminate = off > 0 && off < tb.rows.length; }}
+              onChange={() => edit((x) => tb.rows.reduce((y, r) => (out.has(r.n) === !!off ? tick(y, tb, r.n, !!off) : y), x))} /></th>}
+            <th className="num">#</th>{tb.tables.length > 0 && <th>{t("nrTable")}</th>}
+            {cols.map((x) => <th key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{x.name}</bdi></th>)}
+            <th className="rt-state">{t("nrState")}</th></tr></thead>
+          <tbody>{tb.rows.map((r) => (
+            <tr key={r.n} data-n={r.n} data-off={out.has(r.n) ? "1" : undefined} data-changed={r.changed || r.added ? "1" : undefined} aria-selected={s.sel === r.n}
+              className={`${s.sel === r.n ? "sel" : ""}${out.has(r.n) ? " off" : ""}`} onClick={() => s.setSel(r.n)}>
+              {ed && <td className="rt-tick"><input type="checkbox" checked={!out.has(r.n)} aria-label={t("rtTick", { n: r.n })} onChange={(e) => edit((x) => tick(x, tb, r.n, e.target.checked))} /></td>}
+              <td className="num">{r.n}</td>{tb.tables.length > 0 && <td>{r.table}</td>}
+              {cols.map((x) => {
+                const v = cellText(r.values[x.name]), mine = r.changed?.includes(x.name), bad = !!r.problem && r.problem.column === x.name;
+                if (!ed || !(x.name in r.values)) return <td key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{v || "–"}</bdi></td>;
+                return (
+                  <td key={x.name} data-col={x.name} className={`rt-cell${x.numeric ? " num" : ""}${mine ? " mine" : ""}${bad ? " bad" : ""}`}>
+                    <input key={v} dir="ltr" defaultValue={v} aria-label={t("rtCell", { c: x.name, n: r.n })} title={mine ? t("rtWas", { v: cellText(r.was?.[x.name]) }) : undefined}
+                      onFocus={() => s.setSel(r.n)} onKeyDown={down}
+                      onBlur={(e) => { const text = e.target.value; if (text.trim() !== v) edit((y) => setCell(y, tb, r, x.name, cellValue(text))); }} /></td>);
+              })}
+              <td className="rt-state"><span className={r.problem ? "sw-error" : r.changed || r.added ? "sw-warn-txt" : ""}>
+                {r.problem ? why(r.problem) : r.off ? t("rtStOff") : r.added ? t("rtStAdded") : r.changed ? t("rtStChanged") : t(tb.kind === "resend" ? "rtStResend" : "rtStReady")}</span>
+                {ed && <span className="rt-acts">
+                  <button className="iconbtn sm rt-copy" title={t("rtCopy")} aria-label={`${t("rtCopy")}: ${r.n}`} onClick={(e) => { e.stopPropagation(); add(r); }}><Icon.Copy width={12} height={12} /></button>
+                  {r.added && <button className="iconbtn sm rt-remove" title={t("rtRemove")} aria-label={`${t("rtRemove")}: ${r.n}`}
+                    onClick={(e) => { e.stopPropagation(); edit((x) => removeRun(x, tb, r.n)); s.setSel(null); }}><Icon.X width={12} height={12} /></button>}</span>}</td>
+            </tr>))}</tbody>
+        </table>
+      </div>
+      <Pages s={s} shown={tb.shown} total={tb.total} />
+    </>
+  );
+}
+
+/** EV4: the last round sent - each run's state (waiting / running / done / failed, with the reason, / no results), its time
+ *  and its own log; the round's check (sent, back, failed, rows of no run, duplicates, outputs no row has); *Re-run
+ *  failed* and *Merge again*. Polled while the round runs (read only: nothing written). */
+function Sent({ s, which }: { s: TableState; which: React.ReactNode }) {
+  const t = useT();
+  const lang = useApp((x) => x.lang);
+  const path = useStudyPanel((x) => x.path);
+  const [log, setLog] = useState<{ run: string; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { t: tb, error } = s.sent;
+  const cols = useOrder(tb?.columns ?? []);
+  if (!tb) return <>{which}<p className="empty-note rt-none nr-none">{error || t("swReading")}</p></>;
+  const rep = tb.status.report, live = tb.live;
+  const act = async (what: "rerun" | "merge") => {
+    setBusy(true);
+    try {
+      if (what === "rerun") notify(t("nrRerunSent", { n: (await studyApi.rerunFailed(path)).again }));
+      else { const r = await studyApi.merge(path); notify(t(r.partial ? "nrMergedNow" : "nrMerged", { back: r.back, sent: r.sent })); await studyApi.status(path, true); }
+      s.again();
+    } catch (e) { notifyError(e); } finally { setBusy(false); }
+  };
+  const showLog = async (run: string) => {
+    if (log?.run === run) { setLog(null); return; }
+    try { setLog({ run, text: (await studyApi.runLog(path, run)).text }); } catch (e) { notifyError(e); }
+  };
+  const wide = 4 + (tb.tables.length ? 1 : 0) + cols.length;
+  return (
+    <div className="nr-runs" data-round={tb.round} data-live={live ? "1" : "0"}>
+      <div className="rt-head">
+        {which}
+        {rep ? <p className="card-meta nr-report" role="status">{t("nrReport", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, missing: rep.missing, running: rep.running })}
+          {!!rep.unmatched && <> · {t("nrUnmatched", { n: rep.unmatched })}</>}
+          {!!rep.duplicates && <> · {t("nrDuplicates", { n: rep.duplicates })}</>}
+          {!live && rep.outputs_missing.length > 0 && <> · <span className="sw-error">{t("nrOutputsMissing", { list: rep.outputs_missing.join(", ") })}</span></>}
+          {!!rep.merge_error && <span className="sw-error nr-merge-error"> · {t("nrMergeError")} <bdi dir="ltr">{rep.merge_error}</bdi></span>}
+          {rep.ended && <span className="nr-ended" data-reason={rep.ended.reason}> · {t(`nrEnded_${rep.ended.reason}` as TKey)}</span>}
+          {!!rep.skipped?.rows && <span className="nr-skipped"> · {t("nrSkipped", { n: rep.skipped.rows })} <bdi dir="ltr" className="mono">{rep.skipped.where.map((w) => `${w.file.split(/[\\/]/).pop() ?? w.file}: ${w.lines.join(", ")}`).join("; ")}</bdi></span>}</p>
+          : <p className="card-meta cp-run-states" role="status">{t("cpRunsCount", { k: tb.round, done: tb.status.counts.done, sub: tb.status.counts.submitted, failed: tb.status.counts.failed, missing: tb.status.counts.missing })}</p>}
+        <span className="spacer" />
+        {(tb.again > 0 && tb.all > PAGE || s.only === "failed") && <button className={`btn outline sm rt-only${s.only ? " on" : ""}`} aria-pressed={!!s.only}
+          onClick={() => { s.setOnly(s.only ? "" : "failed"); s.setPage(0); }}>{t("rtOnlyFailed", { n: tb.again })}</button>}
+        {tb.again > 0 && <button className="btn outline sm nr-rerun" disabled={busy || live} onClick={() => { void act("rerun"); }}>{t("nrRerun", { n: tb.again })}</button>}
+        {/* B2: one button - Merge now while the round runs (a snapshot), Merge again once it has ended */}
+        <button className="btn outline sm nr-merge" data-now={live ? "1" : "0"} disabled={busy} title={t(live ? "nrMergeNowTip" : "nrMergeTip")} onClick={() => { void act("merge"); }}>{t(live ? "nrMergeNow" : "nrMergeAgain")}</button>
+      </div>
+      <div className="sw-table-wrap rt-wrap">
+        <table className="sw-table rt-table">
+          <thead><tr><th className="num">#</th>{tb.tables.length > 0 && <th>{t("nrTable")}</th>}
+            {cols.map((x) => <th key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{x.name}</bdi></th>)}
+            <th>{t("nrState")}</th><th className="num">{t("nrTime")}</th><th className="rt-state">{t("rtLogResult")}</th></tr></thead>
+          <tbody>{tb.rows.map((r) => {
+            const run = r.run!, st = run.live ?? run.state, bad = st === "failed" || st === "timed_out" || st === "missing";
+            return (
+              <Fragment key={run.run_id}>
+                <tr data-n={r.n} data-run={run.run_id} data-state={run.state} data-live={st} aria-selected={s.sel === r.n} className={s.sel === r.n ? "sel" : ""} onClick={() => s.setSel(r.n)}>
+                  <td className="num">{r.n}</td>{tb.tables.length > 0 && <td>{r.table}</td>}
+                  {cols.map((x) => <td key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{cellText(r.values[x.name]) || "–"}</bdi></td>)}
+                  <td className={bad ? "sw-error" : st === "done" ? "rt-done" : ""}>{t(`nrState_${st}` as TKey)}{run.code ? ` (${run.code})` : ""}{run.reason ? <span className="nr-reason" dir="auto">: {run.reason}</span> : null}</td>
+                  <td className="num">{run.seconds != null ? <bdi dir="ltr">{fmtNum(run.seconds, lang, 3)} s</bdi> : ""}</td>
+                  <td className="rt-state">{run.log && <button className="linklike nr-log" aria-expanded={log?.run === run.run_id} onClick={() => { void showLog(run.run_id); }}>{t("nrShowLog")}</button>}{" "}
+                    {run.result && <bdi dir="ltr" className="hint mono rt-result" title={run.result}>{run.result.split("/").pop()}</bdi>}</td>
+                </tr>
+                {log?.run === run.run_id && <tr className="nr-log-row"><td colSpan={wide}><pre dir="ltr" className="nr-log-text">{log.text || "-"}</pre></td></tr>}
+              </Fragment>);
+          })}</tbody>
+        </table>
+      </div>
+      <Pages s={s} shown={tb.shown} total={tb.total} />
+    </div>
+  );
+}

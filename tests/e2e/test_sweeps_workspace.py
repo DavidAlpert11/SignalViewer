@@ -75,6 +75,22 @@ def _field(pg, sel, value):
     loc.press("Enter")
 
 
+def _command(pg, whole):
+    """RN-2: the whole command typed - the program goes to its card (cleared first), the rest stays in the command's."""
+    if pg.locator(".sw-run .su-program").input_value():
+        _field(pg, ".sw-run .su-program", "")
+        pg.wait_for_function("document.querySelector('.sw-run .su-program').value === ''")
+    _field(pg, ".sw-run .su-command", whole)
+
+
+def _next_round(pg, view="next"):
+    """RN-2: the table of This round - the round about to be sent, or the last one sent."""
+    pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
+    if pg.locator(f".rt-view [data-view={view}]").count():
+        pg.locator(f".rt-view [data-view={view}]").click()
+    pg.wait_for_selector(f".rt[data-view={view}]")
+
+
 def test_results_first_opens_the_results_and_fills_set_up(pg):
     """1-2: New study -> I have results -> the table -> its results at once; Set up holds the parameters with their
     ranges and the three scenario columns, filled from the table."""
@@ -133,7 +149,7 @@ def test_start_from_nothing_types_the_set_up(pg):
     assert _study(pg, "s.start") == {"grid": {"a": 4, "b": 4}, "scenarios": {"T1": {"wind": [0, 5]}}}
     assert _study(pg, "s.tables[0].objective") == {"expr": "", "sense": "min"}
     _flow(pg, "next")
-    _field(pg, ".sw-run .rc-how .su-command", "python sim.py {{params_file}}")   # how to run: Next runs' Run settings
+    _command(pg, "python sim.py {{params_file}}")                                 # how to run: Next runs' cards
     pg.wait_for_function("document.querySelector('.sw-run .rc-next').dataset.missing === ''")       # round 1 is ready
     assert "16 sets × 2 scenarios = 32 runs" in pg.locator(".sw-run .rc-next").inner_text()
     assert pg.locator(".sw-run .su-send-btn").is_enabled()
@@ -201,6 +217,7 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     assert pg.locator(".sw-nav").count() == 0
     assert pg.locator(".sw-run .rc-how .su-command").count() == 1                 # EV0c: Run settings, in Next runs
     assert pg.locator(".sw-run .rc-next .rc-goal").count() == 1                            # the loop's goal asked for here
+    pg.locator(".nr-tabs [role=tab][data-tab=map]").click()
     pg.wait_for_selector(".nx-round1")
 
 
@@ -331,6 +348,7 @@ def test_results_first_next_runs_saved_and_reopened(pg):
     assert "12 of 45" in pg.locator(".sw-answer").inner_text()
     _tab(pg, "next")
     pg.wait_for_function("window.__svSweeps.doc().view.center === 'next'")       # kept with the table: it opens there again
+    pg.locator(".nr-tabs [role=tab][data-tab=map]").click()                      # RN-2: the suggested sets beside their maps
     side = pg.locator(".sw-next-side")
     for k in side.locator(".sw-kind").all():                                     # only Near the best
         box = k.locator("input")
@@ -396,7 +414,7 @@ def test_runs_first_round_one_then_round_two(pg):
         _plan_col(pg, name, text)
     _plan_col(pg, "wind", "0, 5", role="hold")
     _flow(pg, "next")                                                           # EV0c: how to run and round 1: Next runs
-    _field(pg, ".sw-run .su-command", f"{sys.executable} {{{{study_dir}}}}/sim.py {{{{params_file}}}}")
+    _command(pg, f"{sys.executable} {{{{study_dir}}}}/sim.py {{{{params_file}}}}")
     pg.wait_for_function("document.querySelector('.sw-run .rc-next').dataset.missing === ''")
     pg.locator(".sw-run .su-send-btn").click()                                           # unsaved: Save as first
     save_as(pg, "runs_first.svstudy.json", work)
@@ -423,6 +441,7 @@ def test_runs_first_round_one_then_round_two(pg):
     pg.wait_for_selector(".sw-nav [data-nav=table] .sw-nav-rounds[data-rounds='2']", timeout=120000)   # one table, two rounds
     # EV0f: the Rounds tab opens a round's runs - the one table, filtered by Round
     _flow(pg, "next")
+    pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
     pg.locator(".nr-tabs .lp-rounds tr[data-round='1'] .nr-open").click()
     pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw .sw-round-filter select[data-round='1']", timeout=30000)
     pg.locator(".sw-round-filter select").first.select_option("")              # Round: All
