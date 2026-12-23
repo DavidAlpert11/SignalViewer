@@ -2,8 +2,17 @@
 
 ## Next – unreleased
 
+### Added
+
+- **Sweeps, the command:** type `{` and the field shows what can be put there (by name and by meaning; arrows, Enter, the mouse). With no command yet, the ready ones are in sight with their whole text. *My commands ▾ ▸ Take how another study runs…* takes the command, the program folder and the results folder from another `.svstudy.json`.
+- **Sweeps: *Start over…* is in sight in Next runs** once there are rounds, and a study opened with rounds from before says so with the same button. The columns, the goal and how it runs stay.
+
 ### Fixed
 
+- **Sweeps: after a round 1 that failed whole, other columns were not sent.** The app sent round 1 again with the old columns; it is now made again from the columns of now.
+- **Sweeps, *Start over* lost what was typed since the last save** (new columns); the study is saved first.
+- **Sweeps: a round that failed whole was not known to the page** until the study was opened again, so there was nothing to start over.
+- **Sweeps: an input with no values, or with words, was sent as 0** in round 1's start grid; it is now said.
 - **Sweeps, *Run settings*: "Unexpected error: list index out of range" under the command** (new in 1.62.0). With a program folder set, a study that gives no run yet - no table, or a condition on the inputs that leaves no set - now says why there is no run to show; a command that comes out empty is said too.
 
 ## 1.62.0 – 2026-12-23

@@ -22,6 +22,8 @@ export async function loopAct(t: TFn, a: Act): Promise<void> {
       [{ value: "over", label: t("lpStartOver") }, { value: "progress", label: t("lpForgetProgress") }], "over") : "progress";
     if (v === null) return;
     if (v === "over") {
+      // the study is read again from its file after it: what was typed since is saved first (the columns were lost)
+      if (isUnsaved() && !(await saveStudyDialog(t))) return;
       try { const to = await startOver(); notify(to ? t("lpStartedOverTo", { path: to }) : t("lpStartedOver")); }
       catch (e) { notifyError(e); }
       return;

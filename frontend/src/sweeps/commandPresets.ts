@@ -69,6 +69,28 @@ export function insertItems(s: Study): InsertItem[] {
   ];
 }
 
+/** The placeholder being typed at the caret: from its brace(s) to the caret. null: the caret is not in one. */
+export function completionAt(text: string, caret: number): { from: number; typed: string } | null {
+  const m = /\{\{?([^{}]*)$/.exec(text.slice(0, caret));
+  return m ? { from: m.index, typed: m[1].trim() } : null;
+}
+
+/** The items a typed beginning may mean: by the name first, then by what it means; all of them when nothing is typed. */
+export function matching(items: InsertItem[], typed: string, said: (x: InsertItem) => string): InsertItem[] {
+  const q = typed.toLowerCase();
+  if (!q) return items;
+  const rank = (x: InsertItem) => (x.name.toLowerCase().startsWith(q) ? 0 : x.name.toLowerCase().includes(q) ? 1 : said(x).toLowerCase().includes(q) ? 2 : 3);
+  return items.map((x) => ({ x, r: rank(x) })).filter((y) => y.r < 3).sort((a, b) => a.r - b.r).map((y) => y.x);
+}
+
+/** The placeholder at the caret completed (its closing braces too, those already there not doubled). */
+export function complete(text: string, caret: number, name: string): { text: string; caret: number } {
+  const c = completionAt(text, caret);
+  const from = c ? c.from : caret, after = text.slice(caret).replace(/^\}{1,2}/, "");
+  const piece = `{{${name}}}`;
+  return { text: `${text.slice(0, from)}${piece}${after}`, caret: from + piece.length };
+}
+
 // ------------------------------------------------------------------ a command kept as a template ("My commands")
 
 /** A saved command: a subset of the study's launcher block under its own key names (so taking it is a merge). */
@@ -112,6 +134,19 @@ export function applyCommandTemplate(s: Study, tpl: CommandTemplate): Study {
   if (t.workdir?.folder) x = setRunOptions(x, { folder: t.workdir.folder });
   if (t.results) x = setResults(x, { ...(t.results.dir && !absolute(t.results.dir) ? { dir: t.results.dir } : {}), ...(t.results.pattern ? { pattern: t.results.pattern } : {}), relative: t.results.relative === true });
   return setRun(x, {});
+}
+
+/** How another study runs, to be taken into this one (the owner, 2026-12-23: "import the run's configuration - the
+ *  program, the folders"): its command, program folder and results folder, as full paths where that study's own folder
+ *  was meant - the results never: a folder inside the other study stays relative, inside this one. */
+export function runOfStudy(other: Study, path: string): CommandTemplate {
+  const tpl = commandTemplate(other, true);
+  const home = path.replace(/[\\/][^\\/]*$/, "");
+  const full = (p: string): string => (p.includes("{{study_dir}}") ? p.split("{{study_dir}}").join(home) : absolute(p) || p.includes("{{") ? p : `${home}/${p}`);
+  const l = tpl.launcher;
+  if (l.workdir?.folder) l.workdir = { folder: full(l.workdir.folder) };
+  l.submit = (l.submit ?? []).map((a) => (a.includes("{{study_dir}}") ? full(a) : a));
+  return tpl;
 }
 
 const BUILT_IN = new Set(["param_pairs", "param_count", "results_dir", "results_file", "run_index", "run_id", "seed", "mc_index", "mc_count", "round", "table", "round_dir", "study_dir",

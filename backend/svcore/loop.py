@@ -18,7 +18,7 @@ import json
 import os
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -61,6 +61,23 @@ def start_round(s: studies.Study) -> Dict[str, Any]:
     return round_from_sets(s, 1, names, grid, "start", extra)
 
 
+def _numbers_to_run(s: studies.Study, names: Sequence[str]) -> None:
+    """The start grid is made of numbers: a parameter with no values, or with words, was sent as 0 without a word."""
+    from svcore import run_pool
+    for n in names:
+        p = s.search.params.get(n)
+        if p is None:
+            continue
+        try:
+            a = run_pool.axis_of(n, p)
+        except run_pool.PoolError as e:
+            raise L.LauncherError(str(e)) from None
+        if a.values is not None and a.values.dtype == object:
+            raise L.LauncherError(f"{n} has values that are not numbers ({', '.join(map(str, a.values[:4]))}), and round 1's start "
+                                  "grid takes numbers only: choose another way under Which runs > Round 1 takes (the first, a "
+                                  "spread, all of it), or correct the values in Columns and goal.")
+
+
 def start_sets(s: studies.Study) -> Any:
     """Round 1's sets: (names, sets, the record's extra) - the start grid, or its pick of the envelope (EV1)."""
     plan = s.start_plan() or studies.Start()
@@ -76,6 +93,7 @@ def start_sets(s: studies.Study) -> Any:
             raise L.LauncherError(str(e)) from None
         grid = took["sets"][names].to_numpy()
     else:
+        _numbers_to_run(s, names)
         space = next_sets.Space(s, names, np.zeros((0, len(names))))
         grid = space.grid([plan.count(n) for n in names])
         grid = grid[space.allowed(grid)]
@@ -159,6 +177,8 @@ def _some_runs(s: studies.Study) -> Any:
     would be sent."""
     import copy
     s = copy.deepcopy(s)
+    if not busy(s) and outdated(s):                  # the round is made again from the study of now (run_round)
+        s.history.pop()
     if not s.history or not s.history[-1].proposals:
         names, grid, extra = start_sets(s)
         rows = grid if len(grid) <= PREVIEW_SETS else grid[:1]      # whole: each run's number is the one it will be sent with
@@ -696,6 +716,8 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
     in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
     study says)."""
     s = keep_target(keep_scales(s))                # an output weighted since the last round; the target's goal
+    if not manual and outdated(s):
+        s = forget_last(s)                         # its number again, its runs made of the columns of now
     resend = resend_stopped(s) if not manual or manual.get("adaptive") else None
     again = nothing_back(s) and not manual and resend is None
     if resend is not None:
@@ -833,6 +855,59 @@ def nothing_back(s: studies.Study) -> bool:
         return False
     states = {q.state for q in s.history[-1].proposals}
     return "done" not in states and bool(states & {"failed", "submitted", "missing"})
+
+
+def outdated(s: studies.Study) -> bool:
+    """The last round gave no result, and the study's inputs are not the ones its runs were made of (the owner,
+    2026-12-23: a failed round 1, then other columns - pressing Run sent the old columns again). Such a round is made
+    again from the study of now. The names only: values edited after a failed round are the user's fix of the envelope
+    for the next rounds, and a round of values typed by hand is sent again as it was."""
+    if not nothing_back(s) or L.running(s):          # (not `busy`: the loop's own thread asks before it sends)
+        return False
+    from svcore import montecarlo
+    mc = montecarlo.settings(s)
+    names = set(start_names(s))
+    if not names:
+        return False
+    for t in s.tables:
+        had = {t.rename.get(c, c) for p in s.history[-1].proposals if p.table == t.id for c in p.values}
+        if not had:
+            continue
+        scen = {c for c, r in t.roles.items() if r in ("scenario", "local")} | set((s.start.scenarios if s.start else {}).get(t.id, {}))
+        known = names | scen | ({mc.column} if mc is not None else set())
+        if names - had or had - known:
+            return True
+    return False
+
+
+def _move_all(pairs: Sequence[Tuple[str, str]], what: str) -> None:
+    """Folders and files moved aside, all or none (a file open in Excel holds its folder on Windows)."""
+    done: List[Tuple[str, str]] = []
+    for src, to in pairs:
+        try:
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            os.replace(src, to)
+            done.append((src, to))
+        except OSError as e:
+            for a, b in reversed(done):
+                os.replace(b, a)
+            raise L.LauncherError(f"{what} could not move {src} ({e.strerror or e}): close the program that has a file of it "
+                                  "open, then try again. Nothing was changed.") from None
+
+
+def forget_last(s: studies.Study) -> studies.Study:
+    """The last round taken out of the study, its folders moved aside (old_<date-time>, as Start over): nothing came
+    back from it, and its number is used again."""
+    last = s.history[-1]
+    rdir = L.round_dir(s, last)
+    name = "old_" + datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    pairs = L.set_aside(s, [last.round], name)
+    if os.path.isdir(rdir):
+        pairs = pairs + [(rdir, os.path.join(os.path.dirname(rdir), name, os.path.basename(rdir)))]
+    _move_all(pairs, f"Making round {last.round} again")
+    s.history.pop()
+    studies.save(s)
+    return s
 
 
 def reads(s: studies.Study) -> str:
@@ -1054,17 +1129,7 @@ def start_over(s: studies.Study) -> Dict[str, Any]:
     name = "old_" + datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
     old = os.path.join(base, name) if moving else ""
     pairs = L.set_aside(s, [r.round for r in s.history], name) + [(src, os.path.join(old, os.path.basename(src))) for src in moving]
-    done: List[Tuple[str, str]] = []
-    try:
-        for src, to in pairs:
-            os.makedirs(os.path.dirname(to), exist_ok=True)
-            os.replace(src, to)
-            done.append((src, to))
-    except OSError as e:                             # a file open in Excel: all of it back, nothing forgotten
-        for src, to in reversed(done):
-            os.replace(to, src)
-        raise L.LauncherError(f"Start over could not move {src} ({e.strerror or e}): close the program that has a file of it "
-                              "open, then try again. Nothing was changed.") from None
+    _move_all(pairs, "Start over")                   # a file open in Excel: all of it back, nothing forgotten
     s.history = []
     studies.save(s)
     reset(s)
@@ -1126,7 +1191,12 @@ def changes(s: studies.Study) -> Dict[str, Any]:
     * empty:   an output the goal or a limit reads that some rounds have no value for - {column, rounds, runs};
     * unsent:  inputs the command does not carry (launcher.unsent_inputs)."""
     out: Dict[str, Any] = {"added": [], "removed": [], "empty": [], "unsent": []}
-    if not s.history:
+    if not s.history or not any(q.state == "done" for r in s.history for q in r.proposals):
+        if s.history:                                # no run gave a result: there is no earlier run to ask about
+            try:
+                out["unsent"] = L.unsent_inputs(s)
+            except L.LauncherError:
+                pass
         return out
     try:
         out["unsent"] = L.unsent_inputs(s)
@@ -1220,6 +1290,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
             "error": ERRORS.get(_key(s), ""),
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
+            "outdated": not running_now and outdated(s),             # ... made anew: its columns are not the study's any more
             "runs": live_counts(s),
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
                         # MS-1: judged by the goal of now; the first round of another goal than the round before

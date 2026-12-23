@@ -61,8 +61,18 @@ export async function openStudyFile(path: string, demo = false): Promise<void> {
     const { path: p, study } = await studyApi.open(path);
     set({ path: p, study, saved: JSON.stringify(study), busy: false, seenAt: Date.now() / 1000 });
     if (demo) set({ demoProgress: await studyApi.demoProgress(p) });
-    else { await evaluate(); await refreshLoop(); if (get().loopProgress?.running) pollLoop(); }
+    else { await evaluate(); await refreshLoop(); if (get().loopProgress?.running) pollLoop(); else sayRounds(study); }
   } catch (e) { set({ busy: false, error: (e as Error).message }); }
+}
+
+/** A study opened with rounds in it says so, once, with the way to begin clean - before columns are typed over the
+ *  rounds of another day (the owner, 2026-12-23: found out only when round 1 was sent again). */
+function sayRounds(study: Study): void {
+  const n = study.history?.length ?? 0;
+  if (!n) return;
+  const back = study.history!.reduce((a, r) => a + r.proposals.filter((p) => p.state === "done").length, 0);
+  useApp.getState().toast({ kind: "info", key: "sw-has-rounds", ms: 15000, text: tr("lpHasRounds", { n, back }),
+    action: { label: tr("lpStartOverBtn"), run: () => { void import("./loopAct").then((m) => m.loopAct(tr, "reset")); } } });
 }
 
 /** *New study* (C6): the choice between *I have results* and *Start from nothing*. */
@@ -423,6 +433,7 @@ export async function startOver(): Promise<string> {
   const r = await studyApi.loop(get().path, "start_over");
   const { study } = await studyApi.open(get().path);
   set({ loopProgress: r, study, saved: JSON.stringify(study), past: [], future: [], next: null, submit: null, status: null, error: "" });
+  for (const x of useApp.getState().toasts) if (x.key === "sw-has-rounds") useApp.getState().dismiss(x.id);      // it has none now
   void evaluate();
   return r.started_over?.moved_to ?? "";
 }
@@ -458,6 +469,10 @@ function pollLoop(): void {
         void firstResultsIn().catch(notifyError);
         void followWholeTables().catch(() => { /* the table stays as shown; Refresh reads it */ })
           .then(() => laterResultsIn(p.running, asked)).catch(notifyError);
+      } else if (!p.running && !isUnsaved()) {
+        // a round nothing came back from adds no point: the page did not know it was sent (no round to start over)
+        const { study } = await studyApi.open(get().path);
+        set({ study, saved: JSON.stringify(study) });
       }
       if (p.running) pollLoop();
       else if (p.error) set({ error: p.error });

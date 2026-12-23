@@ -401,6 +401,18 @@
 .fo-clean-say { overflow-wrap: anywhere; }
 .fo-resolved > code { display: block; text-align: left; }
 /* SM-E19: the command's helpers - Start from, Insert, My commands - above its field */
+.su-cmd-field { position: relative; }
+.su-cmd-field .su-area { width: 100%; }
+.su-complete { position: absolute; inset-inline: 0; z-index: 20; margin: 2px 0 0; padding: 4px; list-style: none; max-height: 220px; overflow: auto;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-m); }
+.su-complete li { display: flex; flex-direction: column; gap: 1px; padding: 4px 6px; border-radius: var(--r-s); cursor: pointer; }
+.su-complete li.on, .su-complete li:hover { background: var(--panel-2); }
+.su-ready { display: flex; flex-direction: column; gap: 4px; }
+.su-ready-cmd { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px 8px; text-align: start; cursor: pointer; color: var(--ink);
+  background: none; border: 1px solid var(--line); border-radius: var(--r-m); font: inherit; font-size: var(--fs-s); }
+.su-ready-cmd:hover { border-color: var(--line-strong); background: var(--panel-2); }
+.su-ready-cmd code { text-align: left; overflow-wrap: anywhere; color: var(--muted); }
+.rc-sofar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .su-cmd-tools { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
 
 /* MS-1: what a change in the middle of a study does to the earlier rounds (above the round's buttons) */

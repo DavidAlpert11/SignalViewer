@@ -150,12 +150,28 @@ function RunSettings() {
   );
 }
 
-/** W15 / W17 (C9: the one place a round is written or run by hand), and starting over - the ways to run that are not
+/** The rounds this study already has, with *Start over…* beside them - in sight (the owner, 2026-12-23: a study of the
+ *  day before came back with its failed round, and he did not find how to be rid of it: the button was in a fold). */
+function RoundsSoFar() {
+  const t = useT();
+  const study = useSweeps((s) => s.common.study)!;
+  const p = useSweeps((s) => s.common.loopProgress);
+  const n = study.history?.length ?? 0;
+  if (!n && !p?.points.length && !p?.error) return null;
+  const back = study.history?.reduce((a, r) => a + r.proposals.filter((x) => x.state === "done").length, 0) ?? 0;
+  return (
+    <div className="rc-sofar" data-rounds={n}>
+      <span className="card-meta">{t("rcSoFar", { n, back })}</span>
+      <button className="btn outline sm lp-reset" disabled={!!p?.running} title={t("lpResetHint")} onClick={() => { void loopAct(t, "reset"); }}><Icon.Reset /> {t("lpStartOverBtn")}</button>
+    </div>
+  );
+}
+
+/** W15 / W17 (C9: the one place a round is written or run by hand) - the ways to run that are not
  *  the main button. */
 function OtherWays() {
   const t = useT();
   const study = useSweeps((s) => s.common.study)!;
-  const p = useSweeps((s) => s.common.loopProgress);
   const path = useSweeps((s) => s.common.path);
   const [busy, setBusy] = useState(false);
   const write = async () => {
@@ -197,10 +213,6 @@ function OtherWays() {
         <button className="btn outline sm rc-send" disabled={!hasCmd || !written} onClick={() => { void runThem(); }}>{t("rcRunThem")}</button>
         <span className="card-meta">{hasCmd ? t("rcRunThemHint") : t("rsNoCommand")}</span>
       </div>
-      <div className="rc-other-row">
-        <button className="btn outline sm lp-reset" disabled={!!p?.running || (!p?.points.length && !p?.error && !study.history?.length)} onClick={() => { void loopAct(t, "reset"); }}><Icon.Reset /> {t("lpStartOverBtn")}</button>
-        <span className="card-meta">{t("lpResetHint")}</span>
-      </div>
     </Fold>
   );
 }
@@ -212,6 +224,7 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
   const study = useSweeps((s) => s.common.study)!;
   const status = useSweeps((s) => s.common.status);
   const { k, first, again } = useRound();
+  const outdated = useSweeps((s) => !!s.common.loopProgress?.outdated);
   const r = readiness(study);
   const miss = r.missing;
   const noGoal = !hasGoal(study);
@@ -221,7 +234,8 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
     <section className={`card rc-next${miss.length ? " warn" : " ok"}`} data-missing={miss.join(" ")} data-round={k}>
       <span className="card-title">{miss.length ? t("rcMissingTitle", { k }) : t("rcRoundN", { k })}
         {k === 1 && r.runs > 0 && !miss.length && <> <Round1Count /></>}</span>
-      {again && !miss.length && <span className="card-meta rc-again">{t("rcAgain", { k })}</span>}
+      <RoundsSoFar />
+      {again && !miss.length && <span className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</span>}
       {miss.length > 0 && <p className="card-meta rc-missing">{t("rcMissingList")}{" "}
         {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => t(m === "params" ? "rcMissParams" : "rcMissRange")).join(", ")}</button>}
         {setup.length > 0 && miss.includes("command") && ", "}

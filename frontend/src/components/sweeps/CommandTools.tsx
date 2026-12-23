@@ -4,11 +4,12 @@
    how it runs kept under a name, taken into any study). Each is one edit of the study (one Undo). The logic is
    sweeps/commandPresets.ts. */
 import { useT } from "../../i18n";
-import { useApp, type MenuItem } from "../../store";
-import { applyCommandTemplate, applyPreset, commandTemplate, insertAt, insertItems, presets, unknownNames, type CommandTemplate, type InsertItem, type Preset } from "../../sweeps/commandPresets";
+import { pickPath, useApp, type MenuItem } from "../../store";
+import { applyCommandTemplate, applyPreset, commandTemplate, insertAt, insertItems, presets, runOfStudy, unknownNames, type CommandTemplate, type InsertItem, type Preset } from "../../sweeps/commandPresets";
 import { notify, notifyError } from "../../sweeps/notify";
 import { joinCommand, runWhere, setRun } from "../../sweeps/setup";
 import { studyApi } from "../../sweeps/studyApi";
+import { STUDY_EXT } from "../../sweeps/studyFile";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { choose, confirmAsk, prompt } from "../Overlays";
 
@@ -16,6 +17,28 @@ const field = (): HTMLTextAreaElement | null => document.querySelector<HTMLTextA
 /** The command field focused with this selection - after the edit has redrawn it. */
 const select = (a: number, b: number): void => { window.setTimeout(() => { const el = field(); el?.focus(); el?.setSelectionRange(a, b); }, 40); };
 const now = () => useStudyPanel.getState().study!;
+
+/** A ready command put in the field, the program's word selected: typing replaces it. */
+const takePreset = (p: Preset): void => {
+  editStudy((x) => applyPreset(x, p));
+  select(0, /^("[^"]*"|\S+)/.exec(p.command)?.[0].length ?? 0);
+};
+
+/** No command yet (the owner, 2026-12-23: he had to build it from memory - the ready ones were behind a button he did
+ *  not notice): the ready commands themselves, each with its whole text, one click to take. Once there is a command
+ *  they are under *Start from*. */
+export function ReadyCommands() {
+  const t = useT();
+  const study = useStudyPanel((x) => x.study);
+  if (!study || runWhere(study) !== "pc" || study.launcher?.submit?.length) return null;
+  return (
+    <div className="su-ready" role="group" aria-label={t("suReadyTitle")}>
+      <span className="card-meta">{t("suReadyTitle")}</span>
+      {presets(study).map((p) => <button key={p.id} className="su-ready-cmd" data-preset={p.id} onClick={() => takePreset(p)}>
+        <span>{t(`suPre_${p.id}`)}</span><code dir="ltr">{p.command}</code></button>)}
+    </div>
+  );
+}
 
 /** caret: where the caret was when the command field was left (null: never in it) - where Insert puts its text;
  *  onCaret: where it is after one of these put it somewhere. */
@@ -28,10 +51,9 @@ export function CommandTools({ caret, onCaret }: { caret: () => [number, number]
   const under = (box: DOMRect, items: MenuItem[]) => useApp.setState({ menu: { x: box.left, y: box.bottom + 2, items } });
   const take = (p: Preset) => {
     const had = !!now().launcher?.submit?.length;
-    editStudy((x) => applyPreset(x, p));
+    takePreset(p);
     if (had) notify(t("suPreReplaced"));
     onCaret(null);
-    select(0, /^("[^"]*"|\S+)/.exec(p.command)?.[0].length ?? 0);          // the program's word selected: typing replaces it
   };
   const put = (name: string) => {
     const text = field()?.value ?? joinCommand(now().launcher?.submit ?? []);
@@ -68,7 +90,17 @@ export function CommandTools({ caret, onCaret }: { caret: () => [number, number]
       if (keep === null) return;
       try { await studyApi.commandSave(name, commandTemplate(s, keep === "yes")); notify(t("suTplSaved", { n: name })); } catch (err) { notifyError(err); }
     };
+    const fromStudy = async () => {
+      const p = await pickPath({ mode: "open", title: t("suTplFrom"), exts: [STUDY_EXT] });
+      if (!p) return;
+      try {
+        const r = await studyApi.columnsLoad({ path: p });
+        if (!r.study?.launcher?.submit?.length) { notify(t("suTplFromNone"), "error"); return; }
+        takeSaved(r.study.name || (p.split(/[\\/]/).pop() ?? p), runOfStudy(r.study, r.path).launcher);
+      } catch (err) { notifyError(err); }
+    };
     under(box, [
+      { label: `${t("suTplFrom")}…`, title: t("suTplFromTip"), run: () => { void fromStudy(); } },
       { label: `${t("suTplSave")}…`, run: () => { void save(); }, disabled: !has, why: has ? undefined : t("rsNoCommand") },
       ...(list.length ? [{ label: t("suTplUse"), heading: true, run: () => undefined }] : []),
       ...list.map((x) => ({ label: x.name, title: joinCommand(x.launcher.submit ?? []), run: () => takeSaved(x.name, x.launcher) })),
@@ -80,7 +112,7 @@ export function CommandTools({ caret, onCaret }: { caret: () => [number, number]
   };
   return (
     <div className="su-cmd-tools" role="toolbar" aria-label={t("suBlockCommand")}>
-      {pc && <button className="btn outline sm su-pre" aria-haspopup="menu" title={t("suPreTip")}
+      {pc && !!study.launcher?.submit?.length && <button className="btn outline sm su-pre" aria-haspopup="menu" title={t("suPreTip")}
         onClick={(e) => under(e.currentTarget.getBoundingClientRect(), presets(study).map((p) => ({ label: t(`suPre_${p.id}`), title: p.command, run: () => take(p) })))}>{t("suPre")} ▾</button>}
       <button className="btn outline sm su-ins" aria-haspopup="menu" title={t("suInsTip")} onClick={insert}>{t("suIns")} ▾</button>
       <button className="btn outline sm su-tpl" aria-haspopup="menu" title={t("suTplTip")} onClick={(e) => { void mine(e); }}>{t("suTpl")} ▾</button>

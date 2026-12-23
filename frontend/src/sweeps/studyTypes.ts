@@ -260,6 +260,8 @@ export interface LoopProgress {
   best: { values: Values; score: number } | null;
   /** MS-1: the goal changed since the last round (its best is another goal's number); the round after which it last
    *  changed and that goal in words; a target typed for another goal; what changed in the columns (loop.changes) */
+  /** the last round gave nothing and its columns are not the study's any more: the next press makes it anew */
+  outdated?: boolean;
   goal_changed?: boolean; goal_since?: number | null; goal_was?: string | null;
   target_ignored?: { target: number; goal: string } | null;
   changes?: MidStudy | null;
