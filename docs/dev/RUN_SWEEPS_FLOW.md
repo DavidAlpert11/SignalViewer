@@ -281,3 +281,8 @@ Signed by Yael, tables, truth and the architect, with their texts.
 | *From recordings* | in *+ Table* |
 | Old doors to set-ups (*My commands*, *Load / save*, *Template ▾*) | go only when *From a template* reads all their files; *Columns as CSV* stays in *Save ▾* |
 | Leave out one run by hand; settings that exist only in the file (tolerance, converter, wait for a file) | no control today either: old files still work; the guide names them |
+
+**R. The round is in the folder already, and what the command says is where the app looks (owner, 2026-12-23: "the code does not know which round it is, so maybe `-o {{results_dir}}\round{{round}}`").** `{{results_dir}}` is the whole folder with its round (`stat/round_1`); his line, natural, wrote to `stat/round_1/round1` and every run was "missing" (run).
+1. The app reads the results from the folder the command really names: `{{results_dir}}` and what follows it, `/` or `\\` (`{{results_dir}}\round{{round}}`, `{{results_dir}}/run_{{run_index}}`). When the folder has no round of its own and the command adds one, that is the round's folder; when both have it, it works as written, and one quiet line offers *Take the second round out*.
+2. It is said where one meets it: beside `{{results_dir}}` in the `{{` list, in its "?" and in the pasted line's table: "the results folder of this round, the round is in it already: stat/round_1, then stat/round_2".
+3. The Results line always shows the folder that will really be read.
