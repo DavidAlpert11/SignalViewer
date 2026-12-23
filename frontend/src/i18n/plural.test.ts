@@ -18,8 +18,8 @@ test("UX-3: also after a describing word or two, never across a little word", ()
 
 test("C1: 1 check; Hebrew a count of 1 before a known plural - the singular and 'one'", () => {
   expect(translate("en", "fndNavCheck", { n: 1 })).toBe("Check the navigation (1 check)");
-  expect(translate("he", "fndNavCheck", { n: 1 })).toBe("בדוק את הניווט (בדיקה אחת)");
-  expect(translate("he", "fndNavCheck", { n: 4 })).toBe("בדוק את הניווט (4 בדיקות)");
+  expect(translate("he", "fndNavCheck", { n: 1 })).toBe("בדיקת הניווט (בדיקה אחת)");
+  expect(translate("he", "fndNavCheck", { n: 4 })).toBe("בדיקת הניווט (4 בדיקות)");
   expect(translate("he", "mxOpen", { n: 1 })).toContain("(קובץ אחד)");
 });
 

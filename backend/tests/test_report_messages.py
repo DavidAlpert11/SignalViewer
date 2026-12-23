@@ -16,7 +16,7 @@ def test_the_totals_and_the_histograms():
     lead = md.strip().split("\n\n")[0]
     # every message counted, both directions; the bytes in no message (a broken frame's, outside one) said
     # MSG-1: the one count - a broken frame is a message found too (1829 + 1); real singular and plural
-    assert lead.startswith("**In all: 3822 messages** of 10 types in 2 streams, 55411 bytes - 13 not in any message")
+    assert lead.startswith("**In all: 3,822 messages** of 10 types in 2 streams, 55,411 bytes - 13 not in any message")
     assert "4 checksum errors; 1 gap of 1.51 s." in lead
     assert "| tx_byte | 1830 | 5 | 22969 | 13 (" in md and "| **all** | 3822 | 10 | 55411 |" in md
     hists = [it for it in items if it.get("kind") == "plots" and it["plots"][0]["mode"] == "hist"]
@@ -66,8 +66,8 @@ def test_the_names_given_in_step_3_one_packet_table_per_framing_and_one_count():
     assert "| tx_byte COMMAND (0x10) | rx_byte ACK (0x90) |" in md and "**Unanswered** (COMMAND): 18" in md
     # one naming of a direction: the defined "tx_byte TX" and the next day's "tx_byte" are both tx_byte
     assert "tx_byte TX" not in md and "**tx_byte** (link_tx_rx.csv)" in md and "**tx_byte** (link_tx_rx_day2.csv)" in md
-    assert "**1830 messages found: 1827 good, 2 bad checksum, 1 broken** in" in md
-    assert "**2093 messages found: 2092 good, 1 bad checksum**" in md
+    assert "**1,830 messages found: 1,827 good, 2 bad checksum, 1 broken** in" in md
+    assert "**2,093 messages found: 2,092 good, 1 bad checksum**" in md
     # two framings in four streams: two packet tables, the other two say whose they repeat; the same names there
     assert md.count("**The packet** - what every message") == 2
     assert "**The packet** - the same as in tx_byte (link_tx_rx.csv)." in md and "the same as in rx_byte (link_tx_rx.csv)." in md
@@ -78,6 +78,6 @@ def test_the_names_given_in_step_3_one_packet_table_per_framing_and_one_count():
 
 def test_the_part_in_hebrew_singular_forms():
     md = _defined(Store(), "he")
-    assert "נמצאו 1830 הודעות: 1827 תקינות, 2 עם checksum שגוי, אחת שבורה" in md
+    assert "נמצאו 1,830 הודעות: 1,827 תקינות, 2 עם checksum שגוי, אחת שבורה" in md
     assert "פער אחד של 1.51 ש'" in md and "בית אחד" in md and "| checksum |" in md
     assert "1 מסגרות" not in md and "המסגרת =" not in md

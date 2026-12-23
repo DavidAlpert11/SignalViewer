@@ -151,7 +151,7 @@ def test_report_part_on_the_demo():
     p = Part(st, items, extra, "en")
     messages(p, rids, "", {})
     md = "\n".join(p.md)
-    assert "1830 messages found: 1827 good, 2 bad checksum, 1 broken" in md and "1992 messages found: 1990 good, 2 bad checksum" in md and "AA 55" in md and "EB 90" in md and "crc16ccitt" in md
+    assert "1,830 messages found: 1,827 good, 2 bad checksum, 1 broken" in md and "1,992 messages found: 1,990 good, 2 bad checksum" in md and "AA 55" in md and "EB 90" in md and "crc16ccitt" in md
     assert "0x20" in md and "No messages for" in md
     assert len(items) == 8          # latency, order, rate, interval, checksum errors - one plot each; RG9: 3 histograms
     # the packet's structure (owner, 2026-11-19): the fixed header, the length / type byte, the payload, the checksum

@@ -84,8 +84,8 @@ account, no cloud, no telemetry, no internet.
 - **Work by hand** – *Find ▸* on a line (above a value, rises, changes, missing values), the span between the cursors
   as a spectrum, a histogram, X-Y or step-response numbers, vectors and attitudes (dot, cross, angle between, Euler ↔
   quaternion ↔ matrix, the attitude error through the quaternion), the delay between two signals and the frequency
-  response A → B. Ctrl+K finds what you want to do in English or Hebrew, and *Help ▸ How do I…?* answers about thirty
-  tasks.
+  response A → B. Ctrl+K finds what you want to do in English or Hebrew, and *Help ▸ What can it do? · How do I…? ·
+  What's new* (its *How do I…?* tab) answers about thirty tasks.
 - **Pass / fail you can defend** – requirements (settling, overshoot, rise time, tracking, rate, order of events),
   limits per phase or mode, a golden run with tolerances, data quality: one verdict per file and per run, the same
   checks headless in CI.

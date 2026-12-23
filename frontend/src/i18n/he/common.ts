@@ -124,7 +124,7 @@ export const he: typeof en = {
   dateJoined: "התאריך מעמודת {col} צורף לזמן",
   dateJoinedGuess: "התאריך מעמודת {col} צורף לזמן - נקרא יום-חודש (אין יום מעל 12 שיכריע; לבדיקה: ציר הזמן…)",
   timeRestarts: "{name}: הזמן מתחיל מחדש - {n} הקלטות בקובץ אחד? השורות שלו סודרו יחד לפי הזמן",
-  splitParts: "פתח כ-{n} קבצים",
+  splitParts: "פתיחה כ-{n} קבצים",
   timeUnitRead: "הזמן נקרא כ-{unit} (לפי שם העמודה) והומר לשניות - ציר הזמן… משנה זאת",
   loadedNote: "{name}: {details}",
   seconds: "ש׳",

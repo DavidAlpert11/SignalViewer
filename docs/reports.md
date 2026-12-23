@@ -82,7 +82,7 @@ run_b.csv follows Speed · A run_a.csv by 0.18 s (r = 0.93) - between 5 and 20 s
 recording, the verdict's sentence and the signals shown with their first change, direction and how likely they matter.
 
 **Saving from anywhere.** Ctrl+K ▸ *Save the report as PDF* (*Word*, *HTML*) opens the report and saves it as its own
-buttons do; Help ▸ *How do I…?* answers "Send what I see as a PDF", "Add the numbers between the cursors to the
+buttons do; *Help ▸ What can it do? · How do I…? · What's new* (its *How do I…?* tab) answers "Send what I see as a PDF", "Add the numbers between the cursors to the
 report", "Make a report for three recordings" and "Put a delay in the report".
 
 
@@ -240,7 +240,7 @@ byte (few values, the one that decides the length), and the **checksum** in the 
 match). A message that does not end where the next header starts and fails its checksum is broken: the decoder
 resyncs to the next header and counts it.
 
-`[[messages]]` opens with **the totals** (1.57) - how many messages in all, of how many types, the bytes in no message, the checksum errors, the gaps, per stream and together - then writes, for each stream: its count in the words the Messages panel uses (*1830 messages found: 1827 good, 2 bad
+`[[messages]]` opens with **the totals** (1.57) - how many messages in all, of how many types, the bytes in no message, the checksum errors, the gaps, per stream and together - then writes, for each stream: its count in the words the Messages panel uses (*1,830 messages found: 1,827 good, 2 bad
 checksum, 1 broken*), the checksum;
 **the packet** - a table of what every message is made of: the fixed header, the byte that gives the length, the
 byte that gives the message type (and its kinds), the payload of each kind, and whether there is a checksum (which,

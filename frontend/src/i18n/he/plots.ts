@@ -4,9 +4,9 @@ import type { en } from "../plots";
 export const he: typeof en = {
   // N3: line styles and the defaults for new lines
   lineStyle_solid: "רציף", lineStyle_dash: "מקווקו", lineStyle_dot: "מנוקד", lineStyle_dashdot: "קו-נקודה", lineStyle_longdash: "קו ארוך",
-  setLines: "קווים חדשים", setLinesHint: "העובי והסגנון של כל קו שיתווסף מעכשיו (קווים שכבר מצוירים נשארים כמו שהם - ⋯ של הגרפים ← עיצוב מחדש של כל הקווים נותן להם אותם).",
+  setLines: "קווים חדשים", setLinesHint: "העובי והסגנון של כל קו שיתווסף מעכשיו (קווים שכבר מצוירים נשארים כמו שהם - ⋯ של הגרפים ▸ עיצוב מחדש של כל הקווים נותן להם אותם).",
   setLineWidth: "עובי", setLineStyle: "סגנון",
-  setLinesApply: "עיצוב מחדש של כל הקווים", setLinesApplyHint: "לתת לכל קו בגרפים הפתוחים את העובי והסגנון של הגדרות ← קווים חדשים", setLinesApplied: "{n} קווים עוצבו מחדש.", setLinesNone: "אין קווים לעצב.",
+  setLinesApply: "עיצוב מחדש של כל הקווים", setLinesApplyHint: "לתת לכל קו בגרפים הפתוחים את העובי והסגנון של הגדרות ▸ קווים חדשים", setLinesApplied: "{n} קווים עוצבו מחדש.", setLinesNone: "אין קווים לעצב.",
   // P: commanded / measured pairs in one click
   spPairs: "גרף לכל זוג פקודה / מדידה", spPairsTab: "פקודה / מדידה",
   spPairsNone: "אין זוגות פקודה / מדידה ב{what}: זוג הוא שני שמות שנבדלים במילה כמו des, cmd, sp, target או ref (DesRoll / Roll, roll_sp / roll).",
@@ -16,7 +16,7 @@ export const he: typeof en = {
   plotMoveTo: "העברה אל…",
   hMovePlot: "הזזת הגרף הפעיל למקום של שכנו",
   plotCell: "שורה {r}, עמודה {c}",
-  plotMove_left: "הזז את הגרף שמאלה", plotMove_right: "הזז את הגרף ימינה", plotMove_up: "הזז את הגרף למעלה", plotMove_down: "הזז את הגרף למטה",
+  plotMove_left: "הזזת הגרף שמאלה", plotMove_right: "הזזת הגרף ימינה", plotMove_up: "הזזת הגרף למעלה", plotMove_down: "הזזת הגרף למטה",
   tab: "לשונית",
   plot: "גרף",
   cursor: "סמן",
@@ -201,7 +201,6 @@ export const he: typeof en = {
   chipHint: "לחיצה: מאפיינים · גרירה: שינוי סדר או העברה לגרף אחר (Ctrl: העתקה) · לחיצה ימנית: עוד · Ctrl+לחיצה: בחירת כמה ל-A − B, ממוצע…",
   moveUp: "הזזה למעלה",
   moveDown: "הזזה למטה",
-  duplicateNewPlot: "העתקה לגרף חדש",
   clearPlot: "ניקוי הגרף",
   clearAll: "ניקוי הגרפים של הלשונית הזו",
   copyMatlab: "העתקה כקוד MATLAB", copyMatlabDone: "הועתק: קוד MATLAB שקורא את הסיגנלים האלה לטבלה (CSV ב-readtable; קובץ אחר דרך signalviewer של פייתון)",
@@ -275,7 +274,6 @@ export const he: typeof en = {
   ctxCursorHere: "סמן כאן",
   ctxCursor2Here: "סמן שני כאן",
   ctxNoteHere: "הערה כאן…",
-  ctxShowAll: "הצגת הכל (R)",
   moreViewsBadge: "+{n} תצוגות",
   // M1: the Inspector's Step response (MATLAB's stepinfo)
   siTitle: "תגובת מדרגה",
@@ -296,7 +294,7 @@ export const he: typeof en = {
   siSettling: "זמן התייצבות (±{b} %)",
   siNever: "לא בתוך החלון",
   siSsError: "שגיאת מצב מתמיד",
-  siCopy: "העתק את מספרי תגובת המדרגה",
+  siCopy: "העתקת מספרי תגובת המדרגה",
   // M5: a figure's caption for the report
   plotCaption: "כיתוב לדוח…",
   plotCaptionLabel: "כיתוב (מתחת לאיור בדוח PDF, ‏Word ו-HTML)",
@@ -366,11 +364,9 @@ export const he: typeof en = {
   ly4RemoveN: "הסרת {n} הגרפים האלה",
   ly4ClearN: "ניקוי הסיגנלים של {n} גרפים",
   ly4ShowAllN: "הצגת הכל - {n} הגרפים האלה",
-  ly4MoveNewTabN: "העברת {n} הגרפים האלה ללשונית חדשה",
   ly4MoveTabN: "העברת {n} הגרפים האלה אל",
   ly4StyleN: "עיצוב הקווים של {n} גרפים…",
   ly4LegendN: "מקרא של {n} גרפים",
-  ly4AddReportN: "הוספת {n} הגרפים האלה לדוח",
   ly4SelClear: "ניקוי בחירת הגרפים",
   ly4OneOnly: "לגרף אחד בכל פעם - ניקוי הבחירה (Esc) כדי להשתמש בזה",
   ly4CmdRemoveSel: "הסרת הגרפים הנבחרים ({n})",

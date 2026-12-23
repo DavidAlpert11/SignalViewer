@@ -40,7 +40,7 @@ export const en = {
   samples: "{n} samples",
   allPoints: "Every sample shown",
   loading: "Loading…",
-  loadFailed: "Couldn't open {name}",
+  loadFailed: "Could not open {name}",
   header: "Header row",
   hasHeader: "First rows contain a header",
   skipRows: "Skip rows",

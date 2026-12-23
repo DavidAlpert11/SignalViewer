@@ -40,4 +40,4 @@ def test_skip_link_is_the_first_tab_stop(pg):
     pg.keyboard.press("Enter")
     assert pg.evaluate("document.activeElement.tagName + '.' + document.activeElement.className") == "MAIN.stage"
     pg.evaluate("window.__sv.setState({ lang: 'he' })")
-    pg.wait_for_function("document.querySelector('.skip-link').textContent === 'דלג אל התוכן'")
+    pg.wait_for_function("document.querySelector('.skip-link').textContent === 'דילוג אל התוכן'")

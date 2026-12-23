@@ -115,7 +115,7 @@ def test_the_report_reads_the_port_s_sentences():
     p = Part(st, items, extra, "en")
     messages(p, rids, "", {})
     md = "\n".join(p.md)
-    assert "1002 messages found: 1001 good, 1 bad checksum" in md and "**Text sentences** - each starts with `$`" in md and "checksum NMEA." in md
+    assert "1,002 messages found: 1,001 good, 1 bad checksum" in md and "**Text sentences** - each starts with `$`" in md and "checksum NMEA." in md
     row = next(ln for ln in md.splitlines() if ln.startswith("| GNGGA |"))
     assert "| 300 |" in row and "| 0.2 |" in row
     assert "GPGSV" in md and "PRCVS" in md and items                          # the rate / interval plots

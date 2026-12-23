@@ -114,13 +114,14 @@ def shown(name: str) -> str:
 
 
 def nw(S_: Dict, key: str, n: int) -> str:
-    """A count with its word in the report's language - the singular when it is one ("1 gap", never "1 gap(s)")."""
+    """A count with its word in the report's language - the singular when it is one ("1 gap", never "1 gap(s)"),
+    thousands apart as the Messages panel writes them ("1,830 messages")."""
     one, many = S_[key]
-    return (one if int(n) == 1 else many).format(n=int(n))
+    return (one if int(n) == 1 else many).format(n=f"{int(n):,}")
 
 
 def count_words(S_: Dict, r: Dict) -> str:
-    """MSG-1: one count, one wording - what the Messages panel says: "1830 messages found: 1827 good, 2 bad checksum,
+    """MSG-1: one count, one wording - what the Messages panel says: "1,830 messages found: 1,827 good, 2 bad checksum,
     1 broken" (svcore/protocol.py counts)."""
     from svcore.protocol import counts
     c = counts(r)

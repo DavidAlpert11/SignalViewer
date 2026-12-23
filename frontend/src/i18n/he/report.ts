@@ -3,14 +3,12 @@ import type { en } from "../report";
 
 export const he: typeof en = {
   rdStartAuto: "עדיין לא נכתב דבר. הדוח האוטומטי מסתכל על {name} וכותב מה שהוא מוצא - ההכרעה, מה בולט, ואחר כך כל חלק שיש לו מה לומר. עורכים אותו כמו כל טקסט.",
-  rdStartAutoGo: "הפק את הדוח האוטומטי של {name}",
+  rdStartAutoGo: "הפקת הדוח האוטומטי של {name}",
   rdStartAutoFiles: "{n} הקבצים הפתוחים",
-  rdStartEmpty: "התחל מדף ריק",
-  rdSaveAs: "שמור בשם…",
+  rdStartEmpty: "התחלה מדף ריק",
+  rdSaveAs: "שמירה בשם…",
   rdSaveAsHint: "הדוח כקובץ: עמוד HTML (כל גרף חי, נפתח בכל מקום), PDF, Word, מצגת, Markdown; או שליחה לעמוד Confluence",
-  rdSaveHtmlPage: "עמוד HTML",
   rdSaveMd: "Markdown (‎.md, הגרפים כתמונות לידו)",
-  rdSaveMore: "עוד",
   rdReportLangHint: "השפה שבה הדוח כתוב (החלקים, הכותרות והמספרים שלו) - לא שפת האפליקציה",
   rdSource: "מקור",
   rdOptionsCog: "אפשרויות הדוח: מקור Markdown או LaTeX, ערכת הצבעים, התבניות שלי; ריקון או התחלה מחדש",
