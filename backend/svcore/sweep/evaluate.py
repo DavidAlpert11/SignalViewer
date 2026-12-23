@@ -84,6 +84,7 @@ class Prepared:
     raw: Optional[pd.DataFrame] = field(default=None, repr=False)
     rows: Optional[counted.Rows] = field(default=None, repr=False)
     back: Optional[np.ndarray] = field(default=None, repr=False)
+    sent: Optional[np.ndarray] = None   # per set: the combinations it was sent in, with a result or not (a study's table)
     lacking: Optional[np.ndarray] = field(default=None, repr=False)
     trail: Optional[counted.Trail] = field(default=None, repr=False)      # where each row read went (every table)
     doubles: Dict[str, Any] = field(default_factory=dict, repr=False)      # rule O: the joined tables' double rows
@@ -258,6 +259,10 @@ def _of_study(p: Prepared, cnt: counted.Counting, rows: counted.Rows, q: Dict) -
     """What a study's table adds to the prepared one: the runs with no result, the sets with an empty input, the
     combinations each set has a result in, several rows of one run judged by the worst of them."""
     p.counting, p.rows, p.back = cnt, rows, rows.none == ""
+    if p.mc is not None and not p.mc.silent and cnt.mc_count:         # before the crashed ones go: what was asked of each set
+        p.sent = _distinct_per_set(p.set_id, p.combo_id, p.n_sets, p.n_combos, (np.bincount(p.mc.cell, minlength=p.mc.n_cells) >= cnt.mc_count)[p.mc.cell])
+    else:
+        p.sent = p.covered
     if p.mc is None and len(p.df) and pd.Series(p.set_id * max(p.n_combos, 1) + p.combo_id).duplicated().any():
         p.mc = _mc_cells(p, {"statistic": "worst"})
         p.mc.silent = True
@@ -832,7 +837,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
     add("#rank", rank, "result")
     out = {"columns": meta, "data": cols, "conditions": conds,
            "counts": {"sets": p.n_sets, "holding": int(holds.sum()), "complete": int(complete.sum()),
-                      "combos": p.n_combos, "rows": int(len(p.df))}}
+                      "combos": p.n_combos, "rows": int(len(p.df)), **_not_whole(p, complete)}}
     if by_run is not None:
         out["objectiveScales"] = by_run[1]
     if p.mc is not None and not p.mc.silent:
@@ -890,6 +895,14 @@ def _goal_blank(p: Prepared, q: Dict) -> np.ndarray:
                 v &= n[p.set_id] > 0
             out |= v
     return out
+
+
+def _not_whole(p: Prepared, complete: np.ndarray) -> Dict[str, int]:
+    """Of the sets that are not complete: `missing` - a scenario was never sent (*Run the missing scenarios*); `failed` - all
+    were, and a run gave no result (*Run them again*). A set with both is missing."""
+    lack = ~complete & (p.covered < p.n_combos)
+    sent = p.covered if p.sent is None else p.sent
+    return {"missing": int((lack & (sent < p.n_combos)).sum()), "failed": int((lack & (sent >= p.n_combos)).sum())}
 
 
 def _judgeable(p: Prepared, q: Dict, any_of: bool) -> np.ndarray:
@@ -996,7 +1009,10 @@ def set_rows(p: Prepared, q: Dict, set_index: int) -> Dict:
             why.append({"condition": i, "column": col, "broken": int(bad.sum()), "of": int(len(vals)),
                         "worst": _py(vals[j]), "noResult": not np.isfinite(vals[j]),
                         "where": {h: _py(s[h].iloc[j]) for h in p.holds}})
-    missing = p.n_combos - int(p.covered[set_index])
+    missing = p.n_combos - int((p.covered if p.sent is None else p.sent)[set_index])
+    # sent, and no run of it gave a result: failed, not missing
+    gone = sorted(set(p.combo_id[m].tolist()) - set(p.combo_id[m & p.back].tolist())) if p.back is not None else []
+    failed_list = [{h: _py(p.df[h].iloc[int(np.flatnonzero(p.combo_id == cid)[0])]) for h in p.holds} for cid in gone[:50]]
     # SC: which combinations it misses (the first 50; the count is whole) - the set's "run the missing scenarios"
     missing_list: List[Dict[str, Any]] = []
     if missing and p.holds:
@@ -1011,7 +1027,7 @@ def set_rows(p: Prepared, q: Dict, set_index: int) -> Dict:
     per_run = [None if (x is None or x != x) else str(x) for x in sub[rec_cols[0]].tolist()] if rec_cols else []
     recordings = [x for x in per_run if x]
     return {"params": params, "columns": keep, "holds": p.holds, "runs": runs, "why": why, "missingCombos": missing,
-            "missingList": missing_list, "rows": [int(x) for x in p.row_id[m]], "recordings": recordings, "recordingPerRun": per_run}
+            "missingList": missing_list, "failedCombos": len(gone), "failedList": failed_list, "rows": [int(x) for x in p.row_id[m]], "recordings": recordings, "recordingPerRun": per_run}
 
 
 def run_rows(p: Prepared, holds_per_set: np.ndarray, max_rows: int = 200_000, seed: int = 0,

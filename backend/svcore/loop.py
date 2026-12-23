@@ -355,6 +355,8 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
     from svcore import montecarlo
     from svcore import scenarios
     rows = [list(x) for x in (sets.to_numpy() if hasattr(sets, "to_numpy") else sets)]
+    if seeds_of is None:                                    # a set asked for twice is one (add_round holds for every way)
+        rows = list({studies.same_run(studies.Proposal(values=dict(zip(names, x)))): x for x in reversed(rows)}.values())[::-1]
     st = st if st is not None else scenarios.settings(s)
     seed_col = st.mc.column if st.mc is not None else None        # a seed stays a whole number
     plans = scenarios.plan(s)
@@ -388,9 +390,8 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
         extra["scenarios"] = {"mode": st.mode, "per_point": scenarios.per_point(s, plans)}
     if st.mc is not None:
         extra.setdefault("monte_carlo", {"mode": st.mc.mode, "seeds": len(st.mc.seeds)})
-    s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
-                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
-    studies.assign_run_indices(s)
+    total -= studies.add_round(s, studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
+                                                folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
     if save:
         studies.save(s)
     return {"round": k, "candidates": len(rows), "runs": total, "exhausted": False}
@@ -692,12 +693,11 @@ def _add_round(s: studies.Study, k: int, rs: List[round_edit.Row], extra: Dict[s
     """A round of exactly these runs, written into the study's history (each with the number it was shown with)."""
     round_edit.refuse(rs)
     runs = round_edit.proposals(s, k, rs)
-    s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
-                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
-    studies.assign_run_indices(s)
+    twice = studies.add_round(s, studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
+                                               folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
     studies.save(s)
     names = start_names(s)
-    return {"round": k, "candidates": len({tuple(str(r.values.get(n)) for n in names) for r in rs if not r.off}), "runs": len(runs),
+    return {"round": k, "candidates": len({tuple(str(r.values.get(n)) for n in names) for r in rs if not r.off}), "runs": len(runs) - twice,
             "exhausted": False}
 
 
@@ -806,12 +806,13 @@ def _some_runs(s: studies.Study) -> Any:
     return s, r, pick
 
 
-def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]] = None, again: bool = False) -> Dict[str, Any]:
     """SC: run the missing scenarios - every set that ran some scenarios and not others gets the rest (only: just these
-    sets), one round, reason "missing"."""
+    sets), one round, reason "missing". again: *Run them again* - the runs that were sent and gave no result instead (a
+    crash is not a scenario nobody asked for)."""
     from svcore import scenarios
     try:
-        todo = scenarios.missing_runs(s, only=only)
+        todo = scenarios.failed_runs(s, only=only) if again else scenarios.missing_runs(s, only=only)
     except sweeps_common.StudyError as e:
         raise L.LauncherError(str(e)) from None
     def same(tid: str, vals: Dict[str, Any]) -> Any:
@@ -827,12 +828,11 @@ def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]]
         return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
     raw = {shared: col for t in s.tables for col, shared in t.rename.items()}
     sets = {tuple(str(p.values.get(raw.get(n, n))) for n in start_names(s)) for p in runs}
-    s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
-                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs,
-                                   extra={"strategy": "missing", "runs": len(runs)}))
-    studies.assign_run_indices(s)
+    twice = studies.add_round(s, studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
+                                               folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs,
+                                               extra={"strategy": "again" if again else "missing", "runs": len(runs)}))
     studies.save(s)
-    return {"round": k, "candidates": len(sets), "runs": len(runs), "exhausted": False}
+    return {"round": k, "candidates": len(sets), "runs": len(runs) - twice, "exhausted": False}
 
 
 def _set_key(s: studies.Study, vals: Dict[str, Any]) -> tuple:
@@ -973,6 +973,9 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
         k = max((r.round for r in s.history), default=0) + 1
         only = manual.get("missing") if isinstance(manual.get("missing"), list) else None
         return missing_round(s, k, only)
+    if manual and manual.get("failed"):            # ... or those that failed, again
+        k = max((r.round for r in s.history), default=0) + 1
+        return missing_round(s, k, manual["failed"] if isinstance(manual["failed"], list) else None, again=True)
     if manual and manual.get("samples"):           # MC: more samples for the leaders (or the sets given)
         k = max((r.round for r in s.history), default=0) + 1
         given = manual.get("samples") if isinstance(manual.get("samples"), list) else None
@@ -999,9 +1002,8 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
     if how == "near":
         r = next_sets.next_runs(s, write=save)
         if not save and r["runs"]:
-            s.history.append(studies.Round(round=k, folder=r["folder"], extra={"strategy": "near"}, proposals=[studies.Proposal(
+            studies.add_round(s, studies.Round(round=k, folder=r["folder"], extra={"strategy": "near"}, proposals=[studies.Proposal(
                 run_id=x["run_id"], table=x["table"], values=x["values"], reason=x["reason"], state="pending") for x in r["runs"]]))
-            studies.assign_run_indices(s)
         if r["written"]:
             s2 = studies.load(s.path)
             s2.history[-1].extra["strategy"] = "near"

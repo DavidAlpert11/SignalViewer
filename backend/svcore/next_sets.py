@@ -204,7 +204,9 @@ class Space:
                 axes.append(np.geomspace(p["lo"], p["hi"], n))
             else:
                 axes.append(np.linspace(p["lo"], p["hi"], n))
-        return self.snap(np.array(list(itertools.product(*axes)), float))
+        g = self.snap(np.array(list(itertools.product(*axes)), float))
+        # more points asked than the range has values (5 over 150:10:180): two of them are one value (it ran twice)
+        return g[np.sort(np.unique(g, axis=0, return_index=True)[1])] if len(g) else g
 
 
 # ------------------------------------------------------------------ run ids, expansion
@@ -584,6 +586,7 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
                     vals[_own_name(td, str(c))] = _py(v)
                 runs.append({"run_id": run_id(s.name, k, td.spec.id, vals), "table": td.spec.id, "round": k,
                              "reason": reason, "values": vals})
+    runs = list({r["run_id"]: r for r in reversed(runs)}.values())[::-1]         # (its files and its counts too)
     folder = s.next.folder.replace("{{round}}", str(k))
     out = {
         "study": s.name, "round": k, "written": False, "folder": folder, "files": [],
@@ -703,10 +706,9 @@ def write_round(s: studies.Study, tds: List[TableData], prop: Dict[str, Any]) ->
     proposals in the study's history (pending), the study saved."""
     k = prop["round"]
     files = write_tables(s, k, prop["folder"], prop["runs"])
-    s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"), folder=prop["folder"],
+    studies.add_round(s, studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"), folder=prop["folder"],
                                    proposals=[studies.Proposal(run_id=r["run_id"], table=r["table"], values=r["values"],
                                                                reason=r["reason"], state="pending") for r in prop["runs"]]))
-    studies.assign_run_indices(s)
     if s.path:
         studies.save(s)
     return files

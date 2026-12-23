@@ -207,6 +207,8 @@ export interface LoopMore { strategy?: Strategy;
   shown?: string; manual?: { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] }
   /** SC: run the missing scenarios - of every set that misses some (true), or of these sets */
   | { missing: true | Record<string, number | string | null>[] }
+  /** *Run them again*: the runs that were sent and gave no result - all of them, or of these sets */
+  | { failed: true | Record<string, number | string | null>[] }
   /** MC: more samples for the leading sets only (svcore/loop.more_samples_round) */
   | { samples: true } }
 /** EV5: how the next round is chosen */

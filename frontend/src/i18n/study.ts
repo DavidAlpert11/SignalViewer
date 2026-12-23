@@ -588,7 +588,8 @@ export const en = {
   scMany: "Every scenario is {n} runs per set - for a first look choose some scenarios, or one per set (sampled).",
   scBudget: "Stop after {runs} runs = about {points} sets at {per} runs each.",
   scNeedStudy: "Open a study first (Sweeps ▸ New study or Open study): the scenarios are chosen in its Run.",
-  nrBy_missing: "the missing scenarios",
+  nrBy_missing: "the missing scenarios", nrBy_again: "the failed runs, again",
+  nrBy_start_all: "all the values typed", nrBy_start_first: "the first of the values typed", nrBy_start_spread: "spread over the values typed", nrBy_start_where: "the values typed that meet a condition",
   /* B1 / B2 / B4: why a round ended, Merge now, what the results files skipped */
   nrMergeNow: "Merge now", nrMergeNowTip: "Merge the results that are there now - a snapshot, the round goes on; its own merge still runs once when it ends. Your merge program runs too when the study has one.",
   nrMergedNow: "Merged now: {back} of {sent} runs have results so far.",

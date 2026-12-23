@@ -618,6 +618,10 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     first_bad = frame[~frame["__ok"]].sort_values(["__g", "__cid"], kind="stable").drop_duplicates("__g").set_index("__g")
     present = np.zeros((n_g, n_combo), bool)
     present[frame["__g"].to_numpy()[whole], frame["__cid"].to_numpy()[whole]] = True
+    # what was sent, with a result or not: a crash is `failed`, a scenario nobody sent is `missing`
+    asked = np.zeros((int(every["__s"].max()) + 1, n_combo), int)
+    np.add.at(asked, (every["__s"].to_numpy(), every["__cid"].to_numpy()), 1)
+    sent = asked >= (td.mc_count if full is not None and td.mc_count else 1)
     runs_of = every[~every["__none"].to_numpy(dtype=bool)].groupby("__s")["__row"].agg(lambda x: sorted(int(v) for v in x))
     firsts = frame.drop_duplicates("__s").set_index("__s")
     gfirst = frame.drop_duplicates("__g").set_index("__g")
@@ -635,7 +639,8 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
         bg = int(bg)
         runs = runs_of.loc[sid] if sid in runs_of.index else []
         cover = {"covered": int(n_full[bg]), "combos": int(n_combo),
-                 "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else []}
+                 "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg] & ~sent[int(sid)])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else [],
+                 "failed_in": [combo_rows[i] for i in np.flatnonzero(~present[bg] & sent[int(sid)])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else []}
         if full is not None:                    # MC: the fewest samples in a scenario of it, and its samples kept
             mine = mc_rows.get(bg, np.zeros(0, np.int64))
             cover["samples"] = int(mc_fewest[bg])
@@ -803,7 +808,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
         # SC: a set that misses scenarios in a table it ran - flagged (its numbers are over what it ran)
         rows.append({"values": {c: _py(x) for c, x in zip(S, v)}, "feasible": all(p["status"] == "pass" for p in per),
                      "rank": None, "pareto": False, "score": None, "tables": per,
-                     "incomplete": any(p["status"] != "not_run" and p["covered"] < p["combos"] for p in per)})
+                     "incomplete": any(p["status"] != "not_run" and p["covered"] < p["combos"] and (p["missing"] or not p.get("failed_in")) for p in per)})
     feas = [r for r in rows if r["feasible"]]
     if feas:
         sc = np.array([[p["_rank"] for p in r["tables"]] for r in feas], dtype=float)      # minimised

@@ -125,7 +125,8 @@ export interface WireQuestion {
 /** R48-A3: a column's histogram on the whole table - an output over every run, a parameter over every set */
 interface Dist { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
 interface WireAnswer {
-  counts: { sets: number; holding: number; complete: number; combos: number; rows: number };
+  /** of the sets not complete: missing - a scenario was never sent; failed - all were, and a run gave no result */
+  counts: { sets: number; holding: number; complete: number; combos: number; rows: number; missing?: number; failed?: number };
   conditions: { label: string; column: string; met: number; dropHolds?: number; firstAt?: number | null }[];
   sets: WireCol[];
   dist?: Record<string, Dist>;
@@ -146,6 +147,8 @@ export interface SetDetail {
   missingCombos: number;
   /** SC: the combinations it did not run (the first 50) */
   missingList?: Record<string, string | number | null>[];
+  /** ... and those it was sent in with no result */
+  failedCombos?: number; failedList?: Record<string, string | number | null>[];
   rows: number[];
   recordings: string[];
   /** each run's recording, in the order of `runs` (null: none) */

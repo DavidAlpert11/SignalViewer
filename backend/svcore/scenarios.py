@@ -298,7 +298,7 @@ def missing_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = N
                                       for o in only}
     for td in tds:
         E, S, Lc = td.scenarios, td.shared, td.local
-        sub = td.df
+        sub = pd.concat([td.df, td.none], ignore_index=True, sort=False) if len(td.none) else td.df     # one that crashed was sent
         if seed_col is not None and mc is not None and seed_col in sub.columns:
             # only the study's own seeds are expected of every set (an adaptive round's extra seeds are the leaders')
             E = E + [seed_col]
@@ -326,3 +326,21 @@ def missing_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = N
                 run.update({own.get(n, n): _py(v) for n, v in zip(E, c)})
                 out.append((td.spec.id, run))
     return out
+
+
+def failed_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None,
+                only: Optional[Sequence[Dict[str, Any]]] = None) -> List[Tuple[str, Dict[str, Any]]]:
+    """The runs that were sent and gave no result, nor did their combination in the same scenario at another time: (table,
+    the run's values in the table's own names) - each once. only: just these sets."""
+    from svcore.sweeps_common import load_tables
+    raw = {shared: col for t in s.tables for col, shared in t.rename.items()}
+    out: Dict[Any, Tuple[str, Dict[str, Any]]] = {}
+    for td in load_tables(s, frames):
+        want = None if only is None else {tuple(_key(o.get(c) if o.get(c) is not None else o.get(raw.get(c, c))) for c in td.shared) for o in only}
+        own = {c: o for o, c in td.spec.rename.items()}
+        cols = [c for c in [*td.shared, *td.local, *td.scenarios, *td.mc] if c in td.none.columns]
+        for row in td.none[cols].itertuples(index=False, name=None):
+            if want is None or tuple(_key(v) for v in row[:len(td.shared)]) in want:
+                run = {own.get(c, c): _py(v) for c, v in zip(cols, row) if v == v and v is not None}
+                out.setdefault((td.spec.id, tuple(_key(v) for v in row)), (td.spec.id, run))
+    return list(out.values())
