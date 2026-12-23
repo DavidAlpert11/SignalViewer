@@ -158,11 +158,12 @@ def start_job(req: JobRequest):
     elif req.kind == "sweepAcross":
         # TR9: across a column / the working assumptions - one answer per combination (a big table: seconds each); in
         # the background with progress, and cancelled when the user changes the question meanwhile
-        from app.routes.sweep import _get
+        from app.routes.sweep import _get, counting_of
         from svcore import sweep as _sweep
         from svcore.sweep.transfer import for_page, transfer_spec
         tid, q, spec = str(b.get("id") or ""), b.get("question") or {}, b.get("across") or {}
         t = _get(tid)
+        q = counting_of(t, q)
 
         def work(job):
             try:

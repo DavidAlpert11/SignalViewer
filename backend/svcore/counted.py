@@ -154,7 +154,19 @@ def _ended(s: studies.Study, r: studies.Round) -> bool:
         return False
 
 
-_FOUND: Dict[Tuple[str, str], Tuple[Any, Optional[Counting]]] = {}
+_STUDIES: Dict[str, Tuple[Tuple[int, int], studies.Study]] = {}
+
+
+def _study(path: str) -> Tuple[Tuple[int, int], studies.Study]:
+    """A study file, read once per version of it (an answer asks at every change of a limit)."""
+    st = os.stat(path)
+    stamp = (st.st_mtime_ns, st.st_size)
+    hit = _STUDIES.get(path)
+    if hit is None or hit[0] != stamp:
+        if len(_STUDIES) > 16:
+            _STUDIES.clear()
+        hit = _STUDIES[path] = (stamp, studies.load(path))
+    return hit
 
 
 def study_path_of(table: str) -> Optional[Tuple[str, str]]:
@@ -167,7 +179,7 @@ def study_path_of(table: str) -> Optional[Tuple[str, str]]:
     for d in dict.fromkeys((os.path.dirname(folder), folder)):
         for f in sorted(glob.glob(os.path.join(glob.escape(d), "*" + studies.STUDY_SUFFIX))):
             try:
-                s = studies.load(f)
+                s = _study(f)[1]
             except Exception:       # noqa: BLE001 - another file there that does not open is not this table's
                 continue
             found += [(f, t.id) for t in s.tables if s.history and launcher.whole_path(s, t.id) == table]
@@ -177,7 +189,7 @@ def study_path_of(table: str) -> Optional[Tuple[str, str]]:
         ids = set(pd.read_csv(table, usecols=["run_id"], dtype=str)["run_id"].dropna())
     except (OSError, ValueError):
         return found[0]
-    return max(found, key=lambda x: sum(p.run_id in ids for r in studies.load(x[0]).history for p in r.proposals if p.table == x[1]))
+    return max(found, key=lambda x: sum(p.run_id in ids for r in _study(x[0])[1].history for p in r.proposals if p.table == x[1]))
 
 
 def of_table(path: str, study: Any = None) -> Optional[Counting]:
@@ -194,40 +206,18 @@ def of_table(path: str, study: Any = None) -> Optional[Counting]:
     if spath:
         spath = os.path.abspath(os.path.expanduser(spath))
         try:
-            st = os.stat(spath)
-            s = None
-            key = (spath, tid or os.path.abspath(path or ""))
-            stamp = (st.st_mtime_ns, st.st_size, _records(spath))
-            hit2 = _FOUND.get(key)
-            if hit2 is not None and hit2[0] == stamp:
-                c = hit2[1]
-            else:
-                s = studies.load(spath)
-                t = next((x for x in s.tables if x.id == tid), None) if tid else next(
-                    (x for x in s.tables if os.path.abspath(path) == launcher.whole_path(s, x.id)
-                     or os.path.abspath(path) in {os.path.abspath(f) for f in s.table_files(x)}), None)
-                c = of_study(s, t, own_names=True) if t is not None and s.history else None
-                if c is not None:
-                    c.version = f"{spath}|{stamp}"
-                if len(_FOUND) > 32:
-                    _FOUND.clear()
-                _FOUND[key] = (stamp, c)
+            stamp, s = _study(spath)
+            here = os.path.abspath(path or "")
+            t = next((x for x in s.tables if (x.id == tid if tid else here == launcher.whole_path(s, x.id)
+                                              or here in {os.path.abspath(f) for f in s.table_files(x)})), None)
+            if t is not None and s.history:
+                c = of_study(s, t, own_names=True)
+                c.version = f"{spath}|{t.id}|{stamp}|{_ended(s, s.history[-1])}"
         except Exception:           # noqa: BLE001 - a study that no longer opens: the table's own columns say what they can
             c = None
     if not said:
         return c
     return with_choices(c if c is not None else Counting(), said)
-
-
-def _records(spath: str) -> Tuple[int, int]:
-    """Whether a round has ended is in its record, not in the study file: a new record is a new answer."""
-    n, newest = 0, 0
-    for f in glob.glob(os.path.join(glob.escape(os.path.dirname(spath)), "next", "*", "launcher.json")):
-        try:
-            n, newest = n + 1, max(newest, os.stat(f).st_mtime_ns)
-        except OSError:
-            continue
-    return n, newest
 
 
 def with_choices(c: Counting, said: Dict[str, Any]) -> Counting:
@@ -241,6 +231,16 @@ def with_choices(c: Counting, said: Dict[str, Any]) -> Counting:
 
 
 # ------------------------------------------------------------------ the rows
+
+def of_question(table: pd.DataFrame, q: Dict[str, Any]) -> Optional[Counting]:
+    """How a question's table counts: as the route found it (`counting`, of_table), else by its kept columns alone with
+    what the question says of its rounds (`study`); None: a plain table, left as it is."""
+    c = q.get("counting")
+    if isinstance(c, Counting):
+        return c
+    said = q.get("study")
+    return with_choices(Counting(), said if isinstance(said, dict) else {}) if is_kept(table) else None
+
 
 def as_meant_now(df: pd.DataFrame, c: Counting) -> pd.DataFrame:
     """A table of the Results screen read as the study means it now (sweeps_common.mid_study does it for the loop): a
@@ -274,15 +274,18 @@ def of_runs(df: pd.DataFrame, c: Counting) -> pd.DataFrame:
 class Rows:
     df: pd.DataFrame                                    # the rows that count (the index kept)
     none: np.ndarray                                    # per row of it: "" - a result; else failed | not_run
-    repeated: List[Dict[str, Any]] = field(default_factory=list)     # sets run again with a different result
     again: List[Dict[str, Any]] = field(default_factory=list)        # attempts with no result an earlier result stands for
+    superseded: Optional[Tuple[Any, ...]] = field(default=None, repr=False)
+
+    def repeated(self, judged: Sequence[str]) -> Tuple[int, List[Dict[str, Any]]]:
+        """The sets run again with a different result in a column of `judged` (what the goal and the limits read): how
+        many, and the first of them {values, rounds}."""
+        return (0, []) if self.superseded is None else _differently(*self.superseded, judged)
 
 
-def counted_rows(df: pd.DataFrame, sets: Sequence[str], scenarios: Sequence[str], seed: Optional[str], c: Counting,
-                 judged: Sequence[str] = ()) -> Rows:
+def counted_rows(df: pd.DataFrame, sets: Sequence[str], scenarios: Sequence[str], seed: Optional[str], c: Counting) -> Rows:
     """The rows that count, of rows already read as the study means them (as_meant_now / mid_study) and of its runs
-    (of_runs). sets / scenarios: the columns that name a set and what it must hold across; judged: the columns the goal
-    and the limits read (what makes a repeat *different*)."""
+    (of_runs). sets / scenarios: the columns that name a set and what it must hold across."""
     st = states(df)
     none = np.where(np.isin(st.astype(str), NO_RESULT), st, "")
     if not len(df):
@@ -313,15 +316,15 @@ def counted_rows(df: pd.DataFrame, sets: Sequence[str], scenarios: Sequence[str]
                      for (r, u, s), ii in sorted(by.items())]
     old = res & has[key] & (rounds < newest[key])
     if old.any():
-        out.repeated = _differently(df, key, rounds, newest, res, old, [x for x in dict.fromkeys(judged) if x in df.columns], names)
+        out.superseded = (df, key, rounds, newest, res, old, names)
     return out
 
 
 def _differently(df: pd.DataFrame, key: np.ndarray, rounds: np.ndarray, newest: np.ndarray, res: np.ndarray, old: np.ndarray,
-                 judged: List[str], names: List[str]) -> List[Dict[str, Any]]:
-    cols = [x for x in judged if pd.api.types.is_numeric_dtype(df[x])]
+                 names: List[str], judged: Sequence[str]) -> Tuple[int, List[Dict[str, Any]]]:
+    cols = [x for x in dict.fromkeys(judged) if x in df.columns and pd.api.types.is_numeric_dtype(df[x])]
     if not cols:
-        return []
+        return 0, []
     again = np.zeros(len(newest), bool)
     again[key[old]] = True
     at = np.flatnonzero(res & again[key])
@@ -334,14 +337,11 @@ def _differently(df: pd.DataFrame, key: np.ndarray, rounds: np.ndarray, newest: 
     hit[k[differs]] = True
     rows = np.flatnonzero(hit[key] & res)
     if not len(rows):
-        return []
+        return 0, []
     sid = _ids(df.iloc[rows], names)
-    out = []
-    for s in range(int(sid.max()) + 1):
-        mine = rows[sid == s] if s < SHOWN else rows[:0]
-        out.append({"values": _values(df, int(mine[0]), names), "rounds": sorted({int(x) for x in rounds[mine] if x >= 0})}
-                   if len(mine) else {})
-    return out
+    n = int(sid.max()) + 1
+    return n, [{"values": _values(df, int(rows[sid == s][0]), names), "rounds": sorted({int(x) for x in rounds[rows[sid == s]] if x >= 0})}
+               for s in range(min(n, SHOWN))]
 
 
 def _seed_per_run(df: pd.DataFrame) -> bool:
@@ -397,26 +397,29 @@ def run_counts(raw: pd.DataFrame, c: Counting) -> Dict[int, Dict[str, int]]:
     return out
 
 
-def computed_on(tables: Sequence[Tuple[pd.DataFrame, Rows, Counting]], goal: str, limits: Sequence[str]) -> Dict[str, Any]:
+def computed_on(tables: Sequence[Tuple[pd.DataFrame, Rows, Counting, Sequence[str]]], goal: str, limits: Sequence[str]) -> Dict[str, Any]:
     """E4: what a ranking was computed on - the same block in every answer (page, CLI, MCP) - and its warnings
-    [{code, ...args}]:
-        runs_missing       {rounds, sent, back, failed, not_run}: runs of counted rounds that gave no result, not gone on
-                           without - no star
+    [{code, ...args}]. tables: (every row read, the rows that count, the counting, the columns the goal and limits read).
+        runs_missing       {rounds, sent, back, failed, not_run}: runs of counted rounds that gave no result (nor did
+                           their set in the same scenario before), not gone on without - no star
         round_not_matched  {round, sent}: a counted round none of whose runs could be matched - no star
         failed_again       {round, used, state, runs, values}: no result this time; the result of round `used` counts
     (`uncounted_better` is added by the rankings: they have to rank again for it.)"""
     c0 = tables[0][2] if tables else Counting()
     per: Dict[int, Dict[str, int]] = {}
     runs = differently = 0
+    examples: List[Dict[str, Any]] = []
     again: List[Dict[str, Any]] = []
-    for raw, rows, c in tables:
+    for raw, rows, c, judged in tables:
         for k, n in run_counts(raw, c).items():
             p = per.setdefault(k, dict.fromkeys(n, 0))
             for a, b in n.items():
                 p[a] += b
         done = rows.df.loc[rows.none == ""]
         runs += int(done[["round", "run_id"]].drop_duplicates().shape[0]) if is_kept(done) and done["run_id"].notna().all() else len(done)
-        differently += len(rows.repeated)
+        n_diff, first = rows.repeated(judged)
+        differently += n_diff
+        examples += first
         again += rows.again
     skip = c0.skipped
     on = {k: n for k, n in sorted(per.items()) if k not in skip}
@@ -427,14 +430,50 @@ def computed_on(tables: Sequence[Tuple[pd.DataFrame, Rows, Counting]], goal: str
         "rounds": list(on), "runs": runs, "sent": total("sent"), "back": total("back"), "failed": total("failed"),
         "not_run": total("not_run") + total("unmatched"), "waiting": total("waiting"),
         "not_counted": sorted(k for k in per if k in skip), "repeated_differently": differently,
+        "repeated": examples[:SHOWN],
         "goal": goal, "limits": list(limits)}
     warn: List[Dict[str, Any]] = []
     open_ = {k: n for k, n in on.items() if k not in c0.gone_on_without}
     lost = [k for k, n in open_.items() if n["unmatched"] and not n["back"]]
     warn += [{"code": "round_not_matched", "round": k, "sent": open_[k]["sent"]} for k in lost]
+    for x in again:                    # a run whose set has an earlier result is not one the best waits for
+        n = open_.get(x["round"])
+        if n is not None and x["used"] is not None:
+            open_[x["round"]] = {**n, x["state"]: max(0, n[x["state"]] - x["runs"]), "sent": n["sent"] - x["runs"]}
     short = {k: n for k, n in open_.items() if k not in lost and n["failed"] + n["not_run"] + n["unmatched"]}
     if short:
         warn.append({"code": "runs_missing", "rounds": list(short), "sent": total("sent", short), "back": total("back", short),
                      "failed": total("failed", short), "not_run": total("not_run", short) + total("unmatched", short)})
     warn += [{"code": "failed_again", **x} for x in again]
     return {"computed_on": out, "warnings": warn}
+
+
+def said(answer: Dict[str, Any]) -> List[str]:
+    """`computed_on` and its warnings in English words, a line each (the study's own report, the command line); the page
+    says them in its language from the codes."""
+    on = answer.get("computed_on")
+    if not on:
+        return []
+
+    def rounds(v: Sequence[int]) -> str:
+        return f"round{'s' if len(v) != 1 else ''} {', '.join(map(str, v))}"
+
+    def at(v: Dict[str, Any]) -> str:
+        return ", ".join(f"{k} {x:g}" if isinstance(x, float) else f"{k} {x}" for k, x in v.items())
+    lost = [f"{on[k]} {w}" for k, w in (("failed", "failed"), ("not_run", "never ran")) if on.get(k)]
+    out = [f"Computed on {rounds(on['rounds'])}: {on['back']} of {on['sent']} runs came back"
+           + (f" ({', '.join(lost)})" if lost else "") + "."
+           + (f" Not counted: {rounds(on['not_counted'])}." if on.get("not_counted") else "")
+           + (f" {on['repeated_differently']} sets were run again with a different result: the newest counts." if on.get("repeated_differently") else "")]
+    for w in answer.get("warnings") or []:
+        c = w["code"]
+        if c == "runs_missing":
+            out.append(f"{w['sent'] - w['back']} of the {w['sent']} runs of {rounds(w['rounds'])} are missing: the best is not final.")
+        elif c == "round_not_matched":
+            out.append(f"None of the {w['sent']} runs of round {w['round']} could be matched to its results.")
+        elif c == "failed_again":
+            out.append(f"{at(w['values'])}: {'failed' if w['state'] == 'failed' else 'did not run'} in round {w['round']}"
+                       + (f"; round {w['used']}'s result is used." if w.get("used") else "; the earlier result is used."))
+        elif c == "uncounted_better":
+            out.append(f"Round {w['round']}, which is not counted, holds a better set: {at(w['values'])}.")
+    return out
