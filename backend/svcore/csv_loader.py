@@ -521,6 +521,17 @@ def _header_info(filepath: str, settings: CSVImportSettings, delimiter: str) -> 
 PART_BYTES = 64 * 1024 * 1024
 
 
+def _join_parts(parts: Dict[str, List[np.ndarray]]) -> Dict[str, np.ndarray]:
+    """Each column's parts as one array. PF-1: a column's parts are let go as soon as it is joined - with all of them
+    held until the last column was done, a big file was twice in memory at the end of its read."""
+    out: Dict[str, np.ndarray] = {}
+    for c in list(parts):
+        v = parts.pop(c)
+        out[c] = np.concatenate(v) if v else np.array([], dtype=np.float64)
+        del v
+    return out
+
+
 def _parse_pyarrow(filepath, columns, skip_lines, delimiter, encoding, stats: Optional[Dict] = None,
                    limit: Optional[int] = None) -> Dict[str, np.ndarray]:
     """
@@ -582,7 +593,7 @@ def _parse_pyarrow(filepath, columns, skip_lines, delimiter, encoding, stats: Op
                     parts[name].append(_to_numeric_array(col.to_pandas(), np.float64))
             del table
             _progress(fh.tell() / total, "read")
-    return {c: (np.concatenate(v) if v else np.array([], dtype=np.float64)) for c, v in parts.items()}
+    return _join_parts(parts)
 
 
 def _arrow_part(data: bytes, read_opts, parse_opts, float_types):
@@ -620,7 +631,7 @@ def _parse_pandas_chunked(filepath, columns, skip_lines, delimiter, encoding, li
             for c in columns:
                 parts[c].append(_to_numeric_array(chunk[c], np.float64))
             _progress(fh.tell() / total, "read")
-    return {c: (np.concatenate(v) if v else np.array([], dtype=np.float64)) for c, v in parts.items()}
+    return _join_parts(parts)
 
 
 # =============================================================================
