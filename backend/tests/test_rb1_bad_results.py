@@ -74,7 +74,7 @@ def test_read_small_csvs_names_the_file_and_skips_a_cut_row_beside_whole_ones(tm
     part.write_bytes(b"a,y\n3,4\n5\n")
     junk.write_bytes(b"a,y\n1,2,3,4\n")
     bad = {}
-    df = L.read_small_csvs([str(good), str(part), str(junk)], source=True, bad=bad)
+    df = L.read_small_csvs([str(good), str(part), str(junk)], source=True, bad=bad, cut=True)
     assert sorted(df["a"]) == [1, 3] and list(bad) == [str(junk)] and "not a readable table" in bad[str(junk)]
     assert df.attrs["skipped"]["rows"] == 1 and df.attrs["skipped"]["where"][0]["lines"] == [3]
     with pytest.raises(L.LauncherError, match="j.csv"):

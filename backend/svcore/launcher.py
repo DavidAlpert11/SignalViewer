@@ -1324,7 +1324,7 @@ def _one_line(e: BaseException) -> str:
     return t.replace("Error tokenizing data. C error: ", "").rstrip(".")
 
 
-def read_small_csvs(files: Sequence[str], source: bool = False, bad: Optional[Dict[str, str]] = None) -> pd.DataFrame:
+def read_small_csvs(files: Sequence[str], source: bool = False, bad: Optional[Dict[str, str]] = None, cut: bool = False) -> pd.DataFrame:
     """Many small CSV files (one row each, or several) as one table, fast: the bytes read in parallel (read_bytes), the
     texts joined under their header and parsed once. Files with another header are parsed as their own group.
     source: a `__file` column says which file each row came from (EV3: a row is matched to its run by its file).
@@ -1332,7 +1332,8 @@ def read_small_csvs(files: Sequence[str], source: bool = False, bad: Optional[Di
     no rows; df.attrs["skipped"] = {rows, where: [{file, lines}]} says what was skipped.
     RB-1: `bad` (file -> why) takes the files that are not a readable table - binary data, a line that cannot be parsed,
     every row cut off (fewer values than the header) - and the other files are read; without it such a file raises a
-    LauncherError that names it. A cut-off row beside whole ones is skipped and counted like an empty line."""
+    LauncherError that names it. cut (the runs' own files, not a table merged by the user's program): a row with fewer
+    values than the header is cut off - skipped and counted like an empty line; a file of nothing else is a bad file."""
     import numpy as np
     from svcore.sweep.io import SKIPPED_LINES_SHOWN, SweepError, read_csv_rows, tidy
     raw = read_bytes(files)
@@ -1349,7 +1350,9 @@ def read_small_csvs(files: Sequence[str], source: bool = False, bad: Optional[Di
         try:
             return read_csv_rows(io.StringIO(heads[i] + "\n" + bodies[i]), skip_blank_lines=False)
         except unreadable as e:
-            refuse(i, f"is not a readable table: {_one_line(e)}. Check what the run wrote there, then run it again.")
+            if bad is None:
+                raise LauncherError(f"The result file {files[i]}: {_one_line(e)}") from None
+            bad[files[i]] = f"is not a readable table: {_one_line(e)}. Check what the run wrote there, then run it again."
             return pd.DataFrame()
     heads: Dict[int, str] = {}
     groups: Dict[str, List[int]] = {}
@@ -1369,7 +1372,7 @@ def read_small_csvs(files: Sequence[str], source: bool = False, bad: Optional[Di
         if not body:
             continue                                 # a header only: no rows
         nsep = head.count(",")
-        if nsep and '"' not in rest and body.count(",") != nsep * (body.count("\n") + 1):
+        if cut and nsep and '"' not in rest and body.count(",") != nsep * (body.count("\n") + 1):
             # RB-1: a row with fewer values than the header is cut off (the program stopped while writing): it is not
             # a result. Its line is emptied (skipped and counted below); a file with nothing else is a bad file
             lines = body.split("\n")
@@ -1694,10 +1697,11 @@ def _rows_of(s: studies.Study, rdir: str, files: Sequence[str]) -> pd.DataFrame:
         return pd.DataFrame()
     if s.launcher.results.format == "csv_row" and not s.launcher.results.converter:
         bad: Dict[str, str] = {}
-        df = _plain_names(s, read_small_csvs(files, source=True, bad=bad))
+        own = merge_settings(s)["by"] == "app"       # each file is a run's own (a merged table is the user's program's)
+        df = _plain_names(s, read_small_csvs(files, source=True, bad=bad, cut=own))
         # RB-1: a file whose rows have none of the outputs Columns expects (all there, all empty) is no result either
         outs = [c for t in s.tables for c, role in (t.roles or {}).items() if role == "output" and c in df.columns]
-        if outs and len(df):
+        if own and outs and len(df):
             empty = df[outs].isna().all(axis=1)
             for f in df.loc[empty, "__file"].unique():
                 if bool(empty[df["__file"] == f].all()):
