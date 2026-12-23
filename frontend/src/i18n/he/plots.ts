@@ -389,4 +389,5 @@ export const he: typeof en = {
   anbSameFrom: "הוספת אותו סיגנל מ-",
   anbSameFromMany: "הוספת אותם {n} סיגנלים מ-",
   toTabArrow: "← {name}",
+  plotInfinite: "{n} ערכים אינסופיים אינם מצוירים",
 };
