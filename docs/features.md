@@ -764,7 +764,7 @@ The servo and the process model are one example now, *a simulation against its r
 - A `checks.json` beside the recordings (1.38, CC13) judges each run as *Checks* does: a column per requirement (`req: <name>`, 1 met / 0 not / empty: not judged) and `requirements met` - in Sweeps and in `signalviewer-cli summarize`
 - A `measures.json` beside the recordings (the Runs matrix's *Save measures*: `{"measures": [...], "pattern": "..."}`) is used at once; without one, the folder's first recording opens with the Runs matrix to define the measures on it, and its *Summarize a folder* remembers the folder. The same file runs from the command line: `signalviewer-cli summarize <folder> --measures measures.json`
 - The table opens in Sweeps with a *recording* column: tick rows and *Open n in Recordings* opens them together (Compare-ready); a set's detail opens its runs' recordings
-- A table of recordings reads as one (2026-11-17): steps *Data → Columns → Limits → Results*, counted in recordings - no *Send runs*, no *Next runs*
+- A table of recordings reads as one (2026-11-17): steps *Data · Measures and limits · Results*, counted in recordings - no *Run*
 - The example *a folder of recordings, a row each* (`examples/folder_of_flights`, ten flights of two copters with its `measures.json`): X8-A's vibration grows flight after flight (18 → 67), X8-B's battery drops on its last flight; the demo's line names it and *Show X8-A* puts its six flights on top, ticked
 
 ## Map and 3D { #map }
