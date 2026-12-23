@@ -1,39 +1,55 @@
-/* EV0e (owner, 2026-12-12: "everything about running in Next runs"): the middle of a study's Next runs - three tabs.
-   *Rounds*: one row per round sent (chosen by, sent, back, failed, the best so far), its runs opened in Data (the
-   system's one table, filtered to that round - EV0f), and the
-   convergence chart. *This round's runs*: the last round's runs and their state as the launcher's status reads them
-   (EV4 adds the time, the log and Re-run failed). *Map*: the maps with the suggested sets marked (a table open), or
-   what round 1 will run. */
+/* EV0e (owner, 2026-12-12: "everything about running in Next runs") / RN-2: under the round's bar - three tabs. *This
+   round*: the table of its runs, before it is sent and while it runs, with the command of the row selected (RunTable,
+   CommandPreview). *Rounds*: one row per round sent (chosen by, sent, back, failed, the best so far), its runs opened in
+   Data (the system's one table, filtered to that round - EV0f), and the convergence chart. *Map*: the suggested sets
+   and the maps they are marked on (a table open), or what round 1 will run. */
 import { useEffect, useState } from "react";
 import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { useStudy, useSweeps } from "../../sweeps/state";
 import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
-import { notify, notifyError } from "../../sweeps/notify";
+import { notifyError } from "../../sweeps/notify";
 import { termsOf } from "../../sweeps/objective";
-import type { StudyRound } from "../../sweeps/studyTypes";
+import type { StudyRound, TryRun } from "../../sweeps/studyTypes";
 import ConvergenceChart from "./ConvergenceChart";
-import { ProposeMain } from "./NextRunsView";
+import { ProposeMain, ProposeSide } from "./NextRunsView";
 import { Round1Count } from "./RunPanel";
 import BestRun from "./BestRun";
+import RunTable, { type TableState } from "./RunTable";
+import { CommandPreview } from "./CommandPreview";
 
 type Tab = "rounds" | "runs" | "map";
 
-export default function NextTabs() {
+export default function NextTabs({ k, table, tried }: { k: number; table: TableState; tried: TryRun | null }) {
   const t = useT();
-  const rounds = useStudyPanel((s) => (s.study?.history?.length ?? 0) + (s.loopProgress?.points.length ?? 0));
-  const [tab, setTab] = useState<Tab | null>(null);
-  const on: Tab = tab ?? (rounds ? "rounds" : "map");          // nothing run yet: what round 1 will run
-  const tabs: [Tab, TKey][] = [["rounds", "nrTabRounds"], ["runs", "nrTabRuns"], ["map", "nrTabMap"]];
+  const [on, setTab] = useState<Tab>("runs");
+  const tabs: [Tab, TKey][] = [["runs", "nrTabRuns"], ["rounds", "nrTabRounds"], ["map", "nrTabMap"]];
   return (
     <div className="nr-tabs" data-tab={on}>
-      <BestRun />
       <div className="sw-center-tabs" role="tablist">
-        {tabs.map(([k, key]) => <button key={k} role="tab" data-tab={k} aria-selected={on === k} className={on === k ? "on" : ""} onClick={() => setTab(k)}>{t(key)}</button>)}
+        {tabs.map(([id, key]) => <button key={id} role="tab" data-tab={id} aria-selected={on === id} className={on === id ? "on" : ""} onClick={() => setTab(id)}>{t(key)}</button>)}
       </div>
-      {on === "rounds" ? <Rounds /> : on === "runs" ? <RoundRuns /> : <NextMap />}
+      {on === "rounds" ? <><BestRun /><Rounds /></> : on === "runs" ? <ThisRound k={k} s={table} tried={tried} /> : <NextMap />}
     </div>
+  );
+}
+
+/** The round's table, and the command of its selected row (the first one when none is). */
+function ThisRound({ k, s, tried }: { k: number; s: TableState; tried: TryRun | null }) {
+  const t = useT();
+  const nx = s.next.t, next = s.view === "next";
+  const row = (next ? nx?.rows : s.sent.t?.rows)?.find((r) => r.n === s.sel);
+  const wrong = row?.problem && row.problem.code !== "same";
+  // nothing to show the command of: said in the table above; here only that it follows
+  const none = next && nx && ["none", "exhausted", "ask", "running"].includes(nx.kind);
+  const tag = next ? `${nx?.proposal ?? ""}|${JSON.stringify(row?.values ?? nx?.counts ?? "")}` : `${s.sent.t?.round ?? ""}`;
+  return (
+    <>
+      <RunTable s={s} />
+      <CommandPreview k={k} view={s.view} n={row?.n} off={!!row?.off} tag={tag} tried={tried}
+        say={none ? t("rnCmdNoRun") : wrong ? t("rnCmdBadRow", { n: row!.n }) : undefined} />
+    </>
   );
 }
 
@@ -112,89 +128,13 @@ function Rounds() {
   );
 }
 
-/** EV4: the last round's runs, live - each one's state (queued / running / done / failed / timed out / no results),
- *  its time and its own log; the round's check (sent, back, failed, rows of no run, duplicates, outputs no row has);
- *  *Re-run failed* and *Merge again*. Polled while the round runs (the status read only: nothing written). */
-function RoundRuns() {
-  const t = useT();
-  const lang = useApp((s) => s.lang);
-  const status = useStudyPanel((s) => s.status);
-  const path = useStudyPanel((s) => s.path);
-  const running = useStudyPanel((s) => !!s.loopProgress?.running);
-  const [log, setLog] = useState<{ run: string; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const live = running || (!!status && !status.finished);
-  useEffect(() => {
-    if (!path) return;
-    let gone = false;
-    const tick = async () => {
-      try { const st = await studyApi.status(path, false); if (!gone) useStudyPanel.setState({ status: st }); } catch { /* no round yet */ }
-    };
-    void tick();
-    const id = live ? window.setInterval(() => { void tick(); }, 1500) : 0;
-    return () => { gone = true; window.clearInterval(id); };
-  }, [path, live]);
-  if (!status?.runs.length) return <p className="empty-note nr-none">{t("nrNoStatus")}</p>;
-  const rep = status.report;
-  const again = status.runs.filter((r) => r.state === "failed" || r.state === "missing").length;
-  const act = async (what: "rerun" | "merge") => {
-    setBusy(true);
-    try {
-      if (what === "rerun") notify(t("nrRerunSent", { n: (await studyApi.rerunFailed(path)).again }));
-      else { const r = await studyApi.merge(path); notify(t(r.partial ? "nrMergedNow" : "nrMerged", { back: r.back, sent: r.sent })); }
-      useStudyPanel.setState({ status: await studyApi.status(path, what === "merge") });
-    } catch (e) { notifyError(e); } finally { setBusy(false); }
-  };
-  const showLog = async (run: string) => {
-    if (log?.run === run) { setLog(null); return; }
-    try { setLog({ run, text: (await studyApi.runLog(path, run)).text }); } catch (e) { notifyError(e); }
-  };
-  return (
-    <div className="nr-runs" data-round={status.round} data-live={live ? "1" : "0"}>
-      {rep ? <p className="hint nr-report" role="status">{t("nrReport", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, missing: rep.missing, running: rep.running })}
-        {!!rep.unmatched && <> · {t("nrUnmatched", { n: rep.unmatched })}</>}
-        {!!rep.duplicates && <> · {t("nrDuplicates", { n: rep.duplicates })}</>}
-        {rep.outputs_missing.length > 0 && <> · <span className="sw-error">{t("nrOutputsMissing", { list: rep.outputs_missing.join(", ") })}</span></>}
-        {!!rep.merge_error && <span className="sw-error nr-merge-error"> · {t("nrMergeError")} <bdi dir="ltr">{rep.merge_error}</bdi></span>}
-        {rep.ended && <span className="nr-ended" data-reason={rep.ended.reason}> · {t(`nrEnded_${rep.ended.reason}` as TKey)}</span>}
-        {!!rep.no_result_count && !live && <span className="nr-no-result"> · {t("nrNoResult", { n: rep.no_result_count })} <bdi dir="ltr" className="mono">{(rep.no_result ?? []).join(", ")}{(rep.no_result?.length ?? 0) < rep.no_result_count ? ", …" : ""}</bdi></span>}
-        {!!rep.skipped?.rows && <span className="nr-skipped"> · {t("nrSkipped", { n: rep.skipped.rows })} <bdi dir="ltr" className="mono">{rep.skipped.where.map((w) => `${w.file.split(/[\\/]/).pop() ?? w.file}: ${w.lines.join(", ")}`).join("; ")}</bdi></span>}</p>
-        : <p className="hint cp-run-states" role="status">{t("cpRunsCount", { k: status.round, done: status.counts.done, sub: status.counts.submitted, failed: status.counts.failed, missing: status.counts.missing })}</p>}
-      <div className="card-next">
-        <button className="btn outline sm nr-rerun" disabled={busy || live || !again} onClick={() => { void act("rerun"); }}>{t("nrRerun", { n: again })}</button>
-        {/* B2: one button - Merge now while the round runs (a snapshot), Merge again once it has ended */}
-        <button className="btn outline sm nr-merge" data-now={live ? "1" : "0"} disabled={busy} title={t(live ? "nrMergeNowTip" : "nrMergeTip")} onClick={() => { void act("merge"); }}>{t(live ? "nrMergeNow" : "nrMergeAgain")}</button>
-      </div>
-      <div className="sw-table-wrap">
-        <table className="sw-table">
-          <thead><tr><th>{t("nrRun")}</th><th>{t("nrTable")}</th><th>{t("nrState")}</th><th>{t("nrTime")}</th><th>{t("nrLog")}</th><th>{t("nrResult")}</th></tr></thead>
-          <tbody>{status.runs.flatMap((r) => {
-            const st = r.live ?? r.state;
-            const row = (
-              <tr key={`${r.table}/${r.run_id}`} data-run={r.run_id} data-state={r.state} data-live={st}>
-                <td className="mono">{r.run_id}</td><td>{r.table}</td>
-                <td className={st === "failed" || st === "timed_out" ? "sw-error" : ""}>{t(`nrState_${st}` as TKey)}{r.code ? ` (${r.code})` : ""}{r.reason ? <span className="nr-reason" dir="auto">: {r.reason}</span> : null}</td>
-                <td className="num">{r.seconds != null ? `${fmtNum(r.seconds, lang, 3)} s` : ""}</td>
-                <td>{r.log && <button className="linklike nr-log" aria-expanded={log?.run === r.run_id} onClick={() => { void showLog(r.run_id); }}>{t("nrShowLog")}</button>}</td>
-                <td className="hint mono"><bdi dir="ltr">{r.result ?? ""}</bdi></td>
-              </tr>);
-            return log?.run === r.run_id
-              ? [row, <tr key={`${r.run_id}/log`} className="nr-log-row"><td colSpan={6}><pre dir="ltr" className="nr-log-text">{log.text || "-"}</pre></td></tr>]
-              : [row];
-          })}</tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
 /** The maps with the suggested sets (a table of the study open), or what round 1 will run. */
 function NextMap() {
   const t = useT();
   const table = useStudy();
   const study = useStudyPanel((s) => s.study);
   const err = useSweeps((s) => s.studies[s.active]?.evalError);
-  if (table?.answer) return <ProposeMain study={table} />;
+  if (table?.answer) return <div className="sw-next"><div className="sw-next-side nx-suggest"><ProposeSide study={table} /></div><div className="sw-next-main"><ProposeMain study={table} /></div></div>;
   if (table) return <p className="empty-note">{err || t("swReading")}</p>;
   if (!study) return null;
   if (study.history?.length) return <p className="hint nx-round1">{t("nxRound1Hint")}</p>;

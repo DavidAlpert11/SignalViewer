@@ -104,10 +104,7 @@
 .lp-stop-when > summary .lp-stop-said { color: var(--ink); }
 .lp-stop-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1_5) var(--sp-2); margin: var(--sp-1_5) 0; }
 .lp-stop-fields .su-row { flex-direction: column; align-items: stretch; gap: 2px; font-size: var(--fs-s); }
-.lp-what { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--sp-2); margin: 0; font-size: var(--fs-sm); }
-.lp-what dt { color: var(--muted); }
-.lp-what dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.lp-what code, .dm-io { font-family: var(--mono); font-size: var(--fs-s); }
+.dm-io { font-family: var(--mono); font-size: var(--fs-s); }
 .lp-views { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
 @media (max-width: 1100px) { .lp-views { grid-template-columns: minmax(0, 1fr); } }
 .lp-rounds { font-variant-numeric: tabular-nums; }
@@ -153,10 +150,6 @@
 .su-foot, .su-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3) 0; }
 .su-foot { flex-direction: row; flex-wrap: wrap; align-items: end; }
 /* SM-E3: the full commands of a few runs, under Run settings' command */
-.su-cmds { display: flex; flex-direction: column; gap: var(--sp-1); flex-basis: 100%; min-width: 0; }
-.su-cmds p { margin: 0; }
-.su-cmds code { overflow-wrap: anywhere; user-select: text; }
-.su-cmd { display: block; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-m); text-align: left; color: var(--ink); font-size: var(--fs-s); }
 .su-cmd-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 .su-parts { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
 .su-parts th, .su-parts td { padding: var(--sp-1) 0; border-top: 1px solid var(--line); vertical-align: top; text-align: start; font-weight: normal; }
@@ -231,11 +224,6 @@
 .rc-next, .rc-offer { padding: var(--sp-3); gap: var(--sp-1); }
 .rc-next .card-next, .rc-offer .card-next { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); margin-top: var(--sp-1); }
 /* EV1: what round 1 takes from the envelope */
-.tk { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1); }
-.tk .tk-how { flex-wrap: wrap; }
-.tk .tk-n { width: 7em; }
-.tk .tk-where { width: 100%; }
-.tk .tk-of.warn { color: var(--warn); }
 /* SC: how each proposed point meets the scenarios (ScenarioChoice) */
 .sc-choice { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1_5); padding-top: var(--sp-1_5); border-top: 1px solid var(--line); }
 .sc-choice .seg { flex-wrap: wrap; }
@@ -245,11 +233,8 @@
 .sc-cost { font-weight: 600; }
 .rc-buttons { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
 .sw-run .lp { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: 0; }
-.sw-run .lp-head { flex-wrap: wrap; }
-.sw-run .lp-head h3 { font-size: var(--fs-m); }
 .sw-run .lp-views { grid-template-columns: minmax(0, 1fr); }
 .sw-run .dm-strip { gap: var(--sp-2); }
-.sw-run .su-how { margin: 0; }
 .nx-round1 { padding: var(--sp-3); gap: var(--sp-1); max-width: 640px; }
 /* SF1: Send runs - round 1's card stays in sight at the bottom of the form (the one thing to do next) */
 .su-send { position: sticky; bottom: calc(-1 * var(--sp-4)); z-index: 2; padding: var(--sp-3); box-shadow: var(--shadow-md);
@@ -295,8 +280,6 @@
 .pl-links .pl-link-add { margin-top: var(--sp-1); }
 .pl-name { max-width: 280px; }
 .pl-next { display: flex; justify-content: flex-end; }
-.rc-how > summary { cursor: pointer; }
-.rc-how[open] > summary { margin-bottom: var(--sp-2); }
 
 /* SX8: Try it with an example (Run from the app) and the case's checklist above the step */
 .sw-cases-open.on { border-color: var(--focus); }
@@ -343,35 +326,16 @@
 .sw-try { font-size: var(--fs-s); margin-inline-start: var(--sp-1); white-space: nowrap; }
 .su-row .su-program-folder, .su-row .su-num-file { flex: 1; min-width: 0; text-align: start; }
 .su-row .su-num-flag { width: 8em; text-align: start; }
-.su-more > summary, .su-parts-box > summary, .su-results-more > summary { cursor: pointer; }
-.su-more .su-run-options { padding-top: var(--sp-1_5); }
 .su-cmd-number { display: flex; flex-direction: column; gap: var(--sp-1); }
 .su-cmd-number .card-meta { overflow-wrap: anywhere; }
-.su-results-more[open] { display: flex; flex-direction: column; gap: var(--sp-1_5); }
 .pl-cols .sw-col-name .su-in { min-width: 90px; }
 .pl-cols:has(.pl-file) .pl-envelope { min-width: 150px; }
 
 /* SM-E19 (owner, 2026-12-22): Next runs' side - Run settings first (closed: what really runs; open: where, the command,
    the folders), then the round with ONE main button and two folds */
-.rc-how { padding: var(--sp-3); gap: var(--sp-2); border-color: var(--line-strong); box-shadow: var(--shadow-sm); }
-.rc-how > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); align-items: baseline; cursor: pointer; list-style: none; }
-.rc-how > summary::-webkit-details-marker { display: none; }
-.rc-how > summary .card-title { font-size: var(--fs-l); }
-.rc-how-edit { text-decoration: underline; }
-.rc-how .rs-sum { grid-column: 1 / -1; }
-.rc-how[open] .rs-sum { display: none; }
-.rs-sum code { color: var(--ink); }
 .rs-none { color: var(--muted); font-style: italic; }
-.rs-warn { color: var(--warn); }
-.su-block { display: flex; flex-direction: column; gap: var(--sp-1_5); padding-top: var(--sp-2); border-top: 1px solid var(--line); min-width: 0; }
-.su-block > h4 { margin: 0; font-size: var(--fs-m); color: var(--ink-strong); }
-.sw-run .su-how { padding: 0; }
 .su-in.su-area { resize: vertical; min-height: 4.2em; line-height: 1.35; text-align: left; overflow-wrap: anywhere; font-size: var(--fs-s); }
-.rc-next > .card-title { font-size: var(--fs-l); }
-.rc-next > .card-title .card-meta { font-weight: normal; }
 .rc-missing { margin: 0; }
-.sw-run .rc-next .lp { border: 0; padding: 0; background: none; margin: var(--sp-1) 0; }
-.sw-run .lp-head .rc-run { font-weight: 600; }
 .lp-why { margin: 0; color: var(--warn); }
 .rc-fold { border-top: 1px solid var(--line); padding-top: var(--sp-1_5); }
 .rc-fold > summary { cursor: pointer; }
@@ -380,26 +344,9 @@
 .rc-fold .rc-fold { border-top: 1px solid var(--line); }
 .rc-fold-body > .tk { margin-top: 0; }
 .rc-other-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.rs-sum code { display: block; text-align: left; }
-.rs-sum .hint, .rs-sum .rs-warn { display: block; }
-.lp-choice .su-row .lp-take-n { width: 7em; }
 /* SM-E19: the Folders block of Run settings - a label, its value, one line of what it means */
-.sw-run .su-results.fo { border: 0; padding: 0; gap: var(--sp-2_5, 10px); }
-.fo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); align-items: center; min-width: 0; }
-.fo-row > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
-.fo-row > .fo-label { color: var(--ink); font-weight: 600; font-size: var(--fs-s); }
-.fo-study > .fo-path { grid-column: 1; }
-.fo-study > .fo-copy { grid-column: 2; }
 .fo-path { font-family: var(--mono); font-size: var(--fs-s); overflow-wrap: anywhere; text-align: left; color: var(--ink); }
-.fo-field { display: flex; gap: var(--sp-1_5); align-items: center; }
-.fo-field .su-in { flex: 1; }
-.fo-row .seg { flex-wrap: wrap; justify-self: start; }
-.fo-row .su-row .su-in { flex: 1; min-width: 6em; width: auto; }
-.fo-resolved { font-size: var(--fs-s); overflow-wrap: anywhere; }
-.fo-resolved code { font-family: var(--mono); color: var(--ink-strong); }
-.fo-resolved .fo-arg { display: block; }
 .fo-clean-say { overflow-wrap: anywhere; }
-.fo-resolved > code { display: block; text-align: left; }
 /* SM-E19: the command's helpers - Start from, Insert, My commands - above its field */
 .su-cmd-field { position: relative; }
 .su-cmd-field .su-area { width: 100%; }
@@ -412,7 +359,6 @@
   background: none; border: 1px solid var(--line); border-radius: var(--r-m); font: inherit; font-size: var(--fs-s); }
 .su-ready-cmd:hover { border-color: var(--line-strong); background: var(--panel-2); }
 .su-ready-cmd code { text-align: left; overflow-wrap: anywhere; color: var(--muted); }
-.rc-sofar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .su-cmd-tools { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
 
 /* MS-1: what a change in the middle of a study does to the earlier rounds (above the round's buttons) */
@@ -422,3 +368,108 @@
 .ms-ask { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ms-ask .su-in { width: 14ch; }
 .dm-pt-earlier { fill: var(--muted); }
+
+/* RN-2: Next runs over the whole width - the three cards, the round's bar, the table of its runs and the command of a row */
+.rn > .sw-center { overflow: auto; }
+.rn .sw-run { flex: 1 1 0; min-height: 0; gap: var(--sp-2); }
+.rn .sw-run > * { flex: none; }
+.rn-cards { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 3.4fr); gap: var(--sp-2); }
+@media (max-width: 1000px) { .rn-cards { grid-template-columns: minmax(0, 1fr); } }
+.rn-card { padding: var(--sp-2_5) var(--sp-3); gap: var(--sp-1_5); min-width: 0; }
+.rn-card > p { overflow-wrap: anywhere; }
+.rn-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-2); }
+.rn-field { display: flex; gap: var(--sp-1_5); }
+.rn-field .su-in { flex: 1; min-width: 0; }
+.rn-found.ok { color: var(--ok); }
+.rn-found code, .fo-resolved code { font-family: var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.rn-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1_5) var(--sp-2); }
+.rn-two .su-row { flex-wrap: nowrap; }
+.rn-two .su-row .su-in { flex: 1; }
+.rn-two .su-row:only-child { grid-column: 1 / -1; }
+.rn-results .seg { flex-wrap: wrap; align-self: flex-start; }
+.rn-command .su-in.su-area { min-height: 3.6em; }
+.rc-how > .su-ready { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--sp-1_5); margin-top: var(--sp-2); }
+.rc-how > .su-ready > .card-meta { grid-column: 1 / -1; }
+.rn-adv { margin-top: var(--sp-2); padding: var(--sp-1_5) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); }
+.rn-adv > summary { cursor: pointer; font-weight: 600; color: var(--ink-strong); }
+.rn-adv > summary .card-meta { font-weight: normal; }
+.rn-adv-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--sp-3) var(--sp-5); padding: var(--sp-2) 0 var(--sp-1); }
+.rn-adv-body > section { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1_5); min-width: 0; }
+.rn-adv-body h4 { margin: 0; font-size: var(--fs-m); color: var(--ink-strong); }
+.rn-adv-body .seg { flex-wrap: wrap; align-self: flex-start; }
+.rn-adv-body .sw-try { align-self: flex-start; }
+.su-results-more, .su-ends { display: flex; flex-direction: column; gap: var(--sp-1_5); min-width: 0; }
+.fo-path { font-family: var(--mono); overflow-wrap: anywhere; color: var(--ink); }
+
+.rc-next { padding: var(--sp-2) var(--sp-3); gap: var(--sp-1_5); }
+.sw-run .rc-next .lp { display: flex; flex-direction: column; gap: var(--sp-1_5); border: 0; padding: 0; margin: 0; background: none; }
+.rc-sofar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.rn-bar .rn-round { font-size: var(--fs-l); }
+.rn-go { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
+.rn-go .rc-run { font-weight: 600; min-width: 9em; }
+.tk { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1_5); }
+.tk .tk-n, .rn .lp-take-n { width: 5em; }
+.tk .tk-where { width: 18em; }
+.tk-many, .tk-capped, .tk-cont, .tk-error, .tk-small { margin: 0; }
+.lp-genetic { display: flex; flex-wrap: wrap; gap: var(--sp-1_5) var(--sp-3); }
+.lp-genetic .su-in { width: 6em; }
+.lp-hand { max-width: 720px; }
+.rn-folds { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); padding-top: var(--sp-1_5); border-top: 1px solid var(--line); }
+.rn-folds > details { border: 0; padding: 0; }
+.rn-folds .lp-stop-when > summary { font-weight: 600; color: var(--ink-strong); }
+.rn-folds .lp-stop-when .lp-stop-said { font-weight: normal; font-size: var(--fs-s); color: var(--muted); }
+.rn .su-complete-hint { margin: 0; font-size: var(--fs-s); }
+.rn-folds > details[open] { flex-basis: 100%; }
+.lp-stop-fields { max-width: 720px; }
+
+.rn .nr-tabs { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--sp-2); }
+/* the table takes the height that is left and scrolls in itself, the command stays in sight under it */
+.rn .nr-tabs[data-tab="runs"] { flex: 1 0 400px; min-height: 0; }
+.nr-tabs > .sw-center-tabs { flex: none; }
+.nr-rounds { display: flex; flex-direction: column; gap: var(--sp-3); }
+.nr-rounds .sw-table-wrap { flex: none; min-height: 0; }
+.rt, .rt > .nr-runs { display: flex; flex-direction: column; gap: var(--sp-1_5); flex: 0 1 auto; min-height: 0; }
+.rt { min-height: 150px; }
+.rt > *, .rt > .nr-runs > * { flex: none; }
+.rt-view { align-self: flex-start; }
+.rt-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1_5) var(--sp-2); }
+.rt-title { color: var(--ink-strong); }
+.rt-said { color: var(--warn); }
+.rt-problems { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+.rt .rt-wrap { flex: 0 1 auto; min-height: 90px; overflow: auto; }
+.rt-table { width: 100%; }
+.rt-table th, .rt-table td { white-space: nowrap; vertical-align: middle; padding-block: 3px; }
+.rt-table thead th { position: sticky; top: 0; z-index: 1; background: var(--panel-2); }
+.rt-table tbody tr { cursor: pointer; }
+.rt-table tr.sel > td { background: var(--select-soft); }
+.rt-table tr.off > td { color: var(--muted); }
+.rt-table tr.off input:not([type="checkbox"]) { color: var(--muted); text-decoration: line-through; }
+.rt-table .rt-tick { width: 1%; }
+.rt-table .rt-state { width: 60%; text-align: start; padding-inline-start: var(--sp-4); }
+.rt-table .rt-cell { padding-block: 1px; }
+.rt-cell input { width: 11ch; min-width: 100%; box-sizing: border-box; padding: 2px var(--sp-1); border: 1px solid transparent; border-radius: var(--r-s); background: none;
+  color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
+.rt-cell.num input { text-align: right; }
+[dir="rtl"] .rt-cell.num input { text-align: left; }
+.rt-cell input:hover { border-color: var(--line-strong); }
+.rt-cell input:focus { outline: 2px solid var(--focus); outline-offset: 0; background: var(--raised); }
+.rt-cell.mine input { color: var(--warn); font-weight: 600; }
+.rt-cell.bad input { border-color: var(--danger); }
+.rt-acts { vertical-align: middle; margin-block: -6px; display: inline-flex; gap: var(--sp-1); margin-inline-start: var(--sp-2); opacity: 0; }
+.rt-table tr:hover .rt-acts, .rt-table tr:focus-within .rt-acts, .rt-table tr.sel .rt-acts { opacity: 1; }
+.rt-done { color: var(--ok); }
+.rt-table .nr-reason { white-space: normal; }
+.rt-pages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.rt-none { margin: 0; }
+.rt-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) 0; }
+
+.su-cmds { display: flex; flex-direction: column; gap: var(--sp-1_5); min-width: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel);
+  flex: none; position: sticky; bottom: 0; z-index: 3; max-height: 50vh; overflow: auto; box-shadow: var(--shadow-sm); }
+/* opened, it takes its height in the page - not over the table */
+.su-cmds:has(details[open], .su-tried) { position: static; max-height: none; }
+.nr-tabs:has(.su-cmds details[open], .su-tried) .rt { flex-shrink: 0; max-height: 50vh; }
+.su-cmds p { margin: 0; }
+.su-cmds code { overflow-wrap: anywhere; user-select: text; }
+.su-cmds-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.su-cmd { display: block; padding: var(--sp-2); border-radius: var(--r-m); background: var(--panel-2); text-align: left; color: var(--ink); font-family: var(--mono); font-size: var(--fs-s); }
+.su-cmd.off { color: var(--muted); }

@@ -1,4 +1,4 @@
-/* The command field of Run settings (the owner, 2026-12-23: "if I open a brace, let it show me what I can put there"):
+/* The command field of Next runs (the owner, 2026-12-23: "if I open a brace, let it show me what I can put there"):
    a few wrapping lines of one line of text, as Field's area - and, from the first `{`, the list of what can stand
    there, by its name and by what it means. Arrows and Enter / Tab take one, Esc closes the list, the mouse works too. */
 import { useId, useRef, useState } from "react";
@@ -40,7 +40,7 @@ export function CommandField({ value, onDone, label, ph, onCaret }: { value: str
   };
   return (
     <div className="su-cmd-field">
-      <textarea ref={ref} key={value} rows={3} className="su-in num su-command su-area" defaultValue={value} aria-label={label} placeholder={ph} dir="ltr" spellCheck={false}
+      <textarea ref={ref} key={value} rows={2} className="su-in num su-command su-area" defaultValue={value} aria-label={label} placeholder={ph} dir="ltr" spellCheck={false}
         role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={`${id}-list`} aria-activedescendant={open ? `${id}-${at}` : undefined}
         onInput={look} onClick={look} onKeyDown={key}
         onBlur={(e) => { setTyped(null); onCaret([e.target.selectionStart, e.target.selectionEnd]); const v = e.target.value.replace(/\s*\n\s*/g, " "); if (v !== value) onDone(v); }} />

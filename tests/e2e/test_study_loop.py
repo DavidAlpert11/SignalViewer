@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, open_example  # noqa: E402,F401
-from test_sweeps_workspace import _flow  # noqa: E402
+from test_sweeps_workspace import _flow, _next_round  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEMO = os.path.join(ROOT, "examples", "smart_sweep_demo", "demo.svstudy.json")
@@ -58,9 +58,9 @@ def test_the_inputs_as_text_and_a_wrapper(pg):
     pg.wait_for_function("JSON.stringify(Object.values(window.__svStudy.state().study.start.scenarios)[0].mode) === '[\"calm\",\"gusty\"]'")
     # how to run (SF1: Send runs' part 3): a wrapper on this PC, the example copied beside the study
     _flow(pg, "next")                          # EV0c: Run settings are Next runs'
-    pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")       # closed once a command is set
+    pg.locator(".su-more").evaluate("d => { d.open = true }")
     pg.locator(".sw-run .su-where [data-where='wrapper']").click()
-    assert "sweep_wrapper.py --list {{params_files}}" in pg.locator(".su-command").input_value()
+    assert pg.locator(".su-program").input_value().endswith("sweep_wrapper.py") and "--list {{params_files}}" in pg.locator(".su-command").input_value()
     pg.locator(".su-wrapper-copy").click()
     pg.wait_for_function("document.body.innerText.includes('sweep_wrapper.py is beside the study')")
     assert os.path.isfile(os.path.join(folder, "sweep_wrapper.py"))
@@ -74,19 +74,25 @@ def test_a_copy_of_the_demo_runs_the_loop(pg):
     _flow(pg, "next")                           # §7a: the loop is Next runs
     lp = pg.locator(".lp")
     lp.wait_for()
-    assert "sweep_wrapper.py --list" in pg.locator(".rc-how .lp-what code").first.inner_text()   # the exact command shown (Run settings' summary): the wrapper
+    pg.wait_for_selector(".su-cmds .su-cmd")
+    assert "sweep_wrapper.py --list" in pg.locator(".su-cmds .su-cmd").first.inner_text()        # the exact command shown under the table: the wrapper
     assert os.path.isfile(os.path.join(folder, "sweep_wrapper.py")) and os.path.isfile(os.path.join(folder, "grid.txt"))
     lp.locator(".lp-next").click()
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
                          timeout=180000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)           # the first results shown at once: back to the rounds
+    _flow(pg, "next")
+    pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
+    pg.wait_for_selector(".lp-rounds tbody tr")
     assert pg.locator(".lp-rounds tbody tr").count() == 1
     # EV0e: the round in Next runs' Rounds tab - how it was chosen; the other tabs answer too
     assert pg.locator(".nr-tabs[data-tab=rounds] .lp-rounds tr[data-round='1']").inner_text().split("\t")[1].strip() == "the start grid"
     pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
-    pg.wait_for_selector(".nr-tabs[data-tab=runs] .nr-runs, .nr-tabs[data-tab=runs] .nr-none")
+    pg.wait_for_selector(".nr-tabs[data-tab=runs] .rt")
     pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
     pg.wait_for_selector(".nr-tabs[data-tab=rounds] .lp-rounds")
     pg.locator(".sw-step-btn[data-flow=results]").click()
+    pg.locator(".sw-center-tabs [data-tab=together]").click()
     pg.wait_for_selector("[data-shot='study'][data-settled='1']", timeout=60000)
     assert pg.locator(".cp-rank tbody tr[data-rank='1']").count() == 1           # the round's results ranked
     assert os.path.isdir(os.path.join(folder, "results", "A"))                    # read from where the program wrote them
@@ -109,9 +115,10 @@ def test_round_1_takes_the_first_20_of_the_envelope(pg):
     tk = pg.locator(".sw-run .tk")
     tk.wait_for()
     assert tk.get_attribute("data-how") == "grid"                                  # as before: the start grid
-    tk.locator(".tk-how [data-how=first]").click()
+    tk.locator(".tk-how").select_option("first")
     pg.wait_for_function("window.__svStudy.state().study.start.pick?.how === 'first'")
-    pg.wait_for_function("document.querySelector('.tk-of')?.innerText.startsWith('Round 1: 240 of 111,132 runs')")
+    pg.wait_for_selector(".rc-round1[data-runs='240']")
+    pg.wait_for_function("document.querySelector('.rc-of')?.innerText.includes('111,132')")
     pg.locator(".su-send-btn").click()
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
                          timeout=180000)
@@ -132,7 +139,7 @@ def test_how_each_run_is_started(pg):
     pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
     _flow(pg, "next")
-    pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
+    pg.locator(".su-more").evaluate("d => { d.open = true }")
     pg.locator(".sw-run .su-where [data-where='pc']").click()
     from test_sweeps_workspace import _field
     L = "window.__svStudy.state().study.launcher"
@@ -163,7 +170,6 @@ def test_the_results_folder_emptied_when_asked(pg):
     pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
     _flow(pg, "next")
-    pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
     from test_sweeps_workspace import _field
     R = "window.__svStudy.state().study.launcher.results"
     assert pg.locator(".su-clean").count() == 0                                    # the older glob: nothing to empty
@@ -227,7 +233,7 @@ def test_the_rounds_runs_live_and_re_run_failed(pg):
                          timeout=120000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # the first results shown at once, in Results (SR11: a goal)
     _flow(pg, "next")
-    pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
+    _next_round(pg, "sent")
     runs = pg.locator(".nr-runs")
     pg.wait_for_function("document.querySelectorAll('.nr-runs tr[data-live=done]').length === 3")
     bad = runs.locator("tr[data-live=failed]")
@@ -274,7 +280,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
                          timeout=120000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # SR11: shown in Results (the study has a goal)
     _flow(pg, "next")
-    pg.locator(".lp-strategy [data-strategy=manual]").click()
+    pg.locator(".lp-strategy").select_option("manual")
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'manual'")
     assert "narrow a range" in pg.locator(".lp-choice-hint").inner_text()
     # SX2: the round's envelope is edited here, filled from the space (Columns) - not in a prompt when it is sent
@@ -302,7 +308,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.locator(".rc-space-edit").click()
     pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='a'] .pl-text\")?.value === '1, 2, 3, 4, 5, 6, 7, 8, 9'")
     _flow(pg, "next")
-    pg.locator(".lp-strategy [data-strategy=pool]").click()
+    pg.locator(".lp-strategy").select_option("pool")
     pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
     _field(pg, ".lp-stop-rounds", "1")
     pg.wait_for_function("window.__svStudy.state().study.next.stop?.max_rounds === 1")
@@ -313,7 +319,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     assert pg.locator(".lp").get_attribute("data-points") == "3"
     assert "its rounds are done" in pg.locator(".lp-state").inner_text()
     # EV6: a round bred by the genetic algorithm, its settings in the study's own `next.genetic`
-    pg.locator(".lp-strategy [data-strategy=genetic]").click()
+    pg.locator(".lp-strategy").select_option("genetic")
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'genetic'")
     _field(pg, ".lp-gen-seed", "7")
     pg.wait_for_function("window.__svStudy.state().study.next.genetic?.seed === 7")

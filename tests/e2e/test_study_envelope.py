@@ -14,7 +14,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu  # noqa: E402
-from test_sweeps_workspace import _field, _flow, _idle, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _command, _next_round, _field, _flow, _idle, _to_sweeps  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HEADER = "Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id"
@@ -93,17 +93,20 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
 
     # Next runs: the program, 3 in parallel, the first 20 sets; saved beside the program
     _flow(pg, "next")
-    pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
+    pg.locator(".su-more").evaluate("d => { d.open = true }")
     pg.locator(".sw-run .su-where [data-where='pc']").click()
     pg.locator(".su-more").evaluate("d => { d.open = true }")
     pg.locator(".su-parallel [data-par=many]").click()
     _field(pg, ".su-workers", "3")
-    _field(pg, ".sw-run .rc-how .su-command", f"{sys.executable} {{{{study_dir}}}}/my_program.py {{{{params_file}}}}")
+    _command(pg, f"{sys.executable} {{{{study_dir}}}}/my_program.py {{{{params_file}}}}")
     L = "window.__svStudy.state().study.launcher"
     pg.wait_for_function(f"{L}.local_workers === 3 && {L}.submit.length === 3")
     tk = pg.locator(".sw-run .tk")
-    tk.locator(".tk-how [data-how=first]").click()
-    pg.wait_for_function("document.querySelector('.tk-of')?.innerText.startsWith('Round 1: 60 of 14,436 runs')")
+    tk.locator(".tk-how").select_option("first")
+    pg.wait_for_selector(".rc-round1[data-runs='60']")
+    pg.wait_for_function("document.querySelector('.rc-of')?.innerText.includes('14,436')")
+    pg.wait_for_selector(".rc-run[data-runs='60']")                                # RN-2: the table holds the 60 runs, in pages
+    assert pg.locator(".rt-table tbody tr").count() == 60
     _bar_menu(pg, "Study", "Save the study")
     save_as(pg, "pid.svstudy.json", folder)
     pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('pid.svstudy.json')")
@@ -128,12 +131,12 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     assert rep["sent"] == rep["back"] == 60 and rep["failed"] == [] and rep["unmatched"] == 0
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # the first results shown at once, in Results (SR11: a goal)
     _flow(pg, "next")
-    pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
+    _next_round(pg, "sent")
     pg.wait_for_function("document.querySelectorAll('.nr-runs tr[data-live=done]').length === 60")
     assert "sent 60 · back 60" in pg.locator(".nr-runs .nr-report").inner_text()
 
     # round 2 by the genetic algorithm, and a stop after 3 rounds in all
-    pg.locator(".lp-strategy [data-strategy=genetic]").click()
+    pg.locator(".lp-strategy").select_option("genetic")
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'genetic'")
     pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
     _field(pg, ".lp-stop-rounds", "2")

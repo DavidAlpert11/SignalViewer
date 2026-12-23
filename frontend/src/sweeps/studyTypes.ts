@@ -87,7 +87,9 @@ export interface Study extends Extra {
     /** SX2: a new envelope by hand, edited in Next runs (a parameter not named: as in the space); pick absent: all of it */
     manual?: { envelope?: Record<string, string>; pick?: RoundPick };
     /** SC: how each proposed set meets the scenarios (absent: every scenario for each set) - svcore/scenarios.py */
-    scenarios?: ScenarioSettings };
+    scenarios?: ScenarioSettings;
+    /** RN-2: the round about to be sent, changed by hand (svcore/round_edit.py; for this round and proposal only) */
+    edited_runs?: EditedRuns };
   launcher?: LauncherBlock; demo?: DemoBlock | null; history?: StudyRound[];
   /** C1: round 1 of a study with no runs yet - values per parameter (one count or per parameter) x each table's scenarios */
   start?: StartBlock | null;
@@ -189,7 +191,9 @@ export interface LauncherSubmitResult {
 export type CleanWhen = "ask" | "always" | "never";
 /** EV5: this round only - chosen another way, or a new envelope by hand */
 /** manual: a new envelope by hand ({envelope, pick}), or exactly these sets ({sets}: Next runs' suggestions run as they are) */
-export interface LoopMore { strategy?: Strategy; manual?: { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] }
+export interface LoopMore { strategy?: Strategy;
+  /** RN-2: the proposal the table showed (another one now is refused, not sent in its place) */
+  shown?: string; manual?: { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] }
   /** SC: run the missing scenarios - of every set that misses some (true), or of these sets */
   | { missing: true | Record<string, number | string | null>[] }
   /** MC: more samples for the leading sets only (svcore/loop.more_samples_round) */
@@ -298,12 +302,41 @@ export interface CommandPreview {
   round: number; per_run: boolean; problems: string[]; unsent: string[]; warnings: string[];
   /** SM-E8: each file of launcher.sources as the program finds it; count: how many such fields an XML has (null: not looked) */
   sources: { name: string; file: string; path: string; exists: boolean; count: number | null; value: string | null }[];
+  /** RN-2: what a run starts, as a full path, and whether it is there (null: it cannot be told) */
+  program?: { path: string; found: boolean | null } | null;
   runs: { run_id: string; run_index: number | null; command: string[]; command_text: string; values: Record<string, number | string | boolean | null>; cwd: string; results_dir: string;
     /** what each {{...}} is in this run: used in the command, or offered; column: an input column of the study */
     parts: { name: string; value: string; used: boolean; column: boolean }[];
     /** SM-E11: a run started by its number - the JSON file, its key and the arguments under it */
     numbers?: { file: string; key: string; value: string } | null }[];
 }
+/** RN-2: the user's changes to one round (`next.edited_runs`), by the runs' numbers */
+export interface EditedRuns { round: number; proposal: string; set?: Record<string, Record<string, number | string | null>>; off?: number[];
+  add?: { table?: string; values: Record<string, number | string | null> }[] }
+/** why a run cannot be sent as it is */
+export interface RowProblem { code: "empty" | "number" | "whole" | "same"; column?: string; value?: string; other?: number }
+export type RoundRun = LauncherStatusResult["runs"][number];
+/** a run of the round: its values by the inputs' common names; was: the changed ones as proposed; run (sent): its state */
+export interface RoundRow { n: number; table: string; values: Record<string, number | string | null>; changed?: string[]; was?: Record<string, number | string | null>;
+  added?: boolean; off?: boolean; problem?: RowProblem; run?: RoundRun }
+/** RN-2 POST /api/sweeps/round: a page of the round about to be sent (next) or of the last one (sent) */
+export interface RoundTable {
+  view: "next" | "sent"; round: number;
+  /** new: proposed now; again: the last one, nothing of it came back; resend: what Stop now left of it; ask: my optimizer
+   *  was not asked yet; none: there is no round to show (`error` says why) */
+  kind: "new" | "again" | "resend" | "exhausted" | "ask" | "none" | "running" | "sent";
+  /** total: the round's runs (unticked ones too); shown: how many of them can be paged; last: the last proposed run's number (the added ones follow) */
+  total: number; shown: number; offset: number; last: number;
+  rows: RoundRow[]; columns: { name: string; numeric: boolean; blank: boolean; seed: boolean; tables: string[] }[]; tables: string[];
+  error: string; proposal: string; editable: boolean; cap: number;
+  /** changes in the file that were made on another proposal: not used */
+  stale: number; problems: (RowProblem & { n: number; at: number })[]; problem_count: number;
+  counts: { runs: number; sets: number; changed: number; added: number; off: number };
+}
+export interface SentTable extends Pick<RoundTable, "round" | "total" | "shown" | "offset" | "rows" | "columns" | "tables"> {
+  view: "sent"; kind: "sent"; all: number; live: boolean; again: number; status: Omit<LauncherStatusResult, "runs">;
+  edited?: { changed: number; added: number; off: number } | null }
+
 /** SM-E4: what one tried run did (launcher.try_run) */
 export interface TryRun {
   command_text: string; cwd: string; folder: string; results_dir: string; pattern: string; exit_code: number; timed_out: boolean; limit_s: number;
