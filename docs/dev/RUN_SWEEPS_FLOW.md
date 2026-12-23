@@ -230,3 +230,10 @@ merged areas' backend tests, once. The agents' opinions: at the design (done) an
 4. **Looking is at the plot**, not here: *Show: what is counted / all / round 2 ...* in the plot's bar; it changes no number and says "only round 2 in the plot, the calculation did not change", with *Show all*. Absent on Results.
 5. *Details ▾*, closed: when, how chosen, sent / back / failed, best, what changed; for tables: rows, columns only it has, how they are joined. More than 8 chips: the last ones; an unticked chip and the star's round are never hidden.
 6. A ready table added to a study: not counted until its columns are matched ("not counted: match columns"); then it counts as older than round 1, so a round's result wins over it (A1), and the sentence names it. Unticked tables are kept on the study by table id, beside `not_counted`, which holds only rounds; `study-rounds` and `computed_on` name both.
+
+**M. Many rounds (owner, 2026-12-23: "it will fill the screen and one will have to press one after another ... like MATLAB's 1:1:5,9,10?") - PROPOSED, the agents are asked.**
+1. Up to 6 rounds: chips, as in L. From 7: no chips; one line that never grows: `Rounds in the calculation: [1:5, 9, 10]  of 12   [All] [Last] [Last 5]   Details`.
+2. The field takes `1:5`, `1-5`, `1:1:5`, `1:2:9`, `1,3,7`, `1 to 5`, `1 עד 5`, together with commas; also `all`, and `-3` or `not 3` = all but 3. No question about the step: rounds go one by one. Beside it, while typing: "7 rounds, 154 runs". A round that is not there is said, not ignored.
+3. The same field from the first round in *Details*, whose table has a tick per row: Shift+click ticks a range, the head's tick is all / none. Field and ticks are one state.
+4. The same words in the plot's *Show* and in the CLI: `study-rounds --count 1:5,9,10`. More than 6 tables: the same line, with a searchable list in place of numbers.
+5. The sentence of L3 shortens itself: "Computed on 7 of 12 rounds (1-5, 9, 10)".
