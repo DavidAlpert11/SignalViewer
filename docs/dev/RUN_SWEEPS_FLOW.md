@@ -104,3 +104,94 @@ Both must be simple; the second is how the area began and must not become worse.
 3. **Build** in small merged steps, each green; agents in worktrees, no two on the same files.
 4. **Walk his path** end to end in the app, with an exe-like program in a `bin` folder with an XML, and the ready-table path;
    then the guides (en + he), the guided cases, the whole suites, and only then a release if he asks.
+
+## The plan (2026-12-23, after eight fresh agents) - APPROVED by the owner
+Sketches, the changes to the proposals and the eight questions as he sees them: `docs/dev/sketches/sweeps_4_plan.html`.
+The agents' reports: `docs/dev/reviews/sf/` (exe, tables, architect, architect_controls = every control -> its new place,
+the saved files, merges with their files and tests; truth = the calculation's defects).
+
+**Steps.** A program: 1 Columns and goal, 2 Run, 3 Data, 4 Results. A ready table: the same without Run (*Run more from the
+app...* adds it), opens on Data. Steps are places, not a wizard; every round ends in Results, whose button is *Plan round N*.
+One columns editor in every round. One parallel plot, in Data (*line per set / run*), with groups, filters, rounds, export.
+Results decides: best, ranking, why others fail, Pareto, Decide, report.
+
+**Against the proposals above.** 1: a strip of tables with *All together* (the merge), no drawer. 2: "Data", not "Runs". 3: edit sets,
+no import now. 4: the study template is the one set-up, no new format. 5: known command shapes only, confirmed by the user;
+the test run offers the outputs it wrote. 6: show and count, no remove. 7: first of all. 8: a mark only, no switch; a limit on an input
+also filters the next runs. 9: the kept file plus `counted`, `state`, and *Open its folder*. 10: the number decides, no question
+(0.1 % would ask about his own 90 -> 90.3); most rows far off -> count none and say so.
+
+**For people (owner, 2026-12-23: "how would a human behave").** Three agents played people who see only the screen (`h1`, `h2`, `h3` in the
+reports; tool: screenshots, mouse, keys). Scores today, next step / what to type / trust: 3-2-2, 2-1-1, 3-4-2. Rules for every screen, from their stops:
+1. Values as people say them (`20 to 80`, `20-80`, `20 עד 80`, a list) are understood, or one short question is asked (which step?); never taken silently as one value.
+2. Beside each field, while typing: what was understood (`9 values: 40, 45 ... 80`).
+3. An error is at its field, in the page's language, with a button that fixes it.
+4. What the button says is what runs: changed values and a changed command always reach the next run and a re-run; a small round 1 runs all of it.
+5. No round is sent when it must fail: a fixed run number or output folder in the command (all runs would write one file: "126 sent, 1 back, 0 failed").
+6. No star without "x of y runs came back" and how sure (the neighbours, the margin). Each set measured in one scenario only: the best per scenario, not "0 hold".
+7. A word is explained where it is met. set -> צירוף (with its columns' names), envelope -> values to run, scenario -> "must hold in all"; *start grid* goes (asked: question 8).
+The pasted line is answered by a table: what you wrote / what I understood / what changes each run, each row correctable. *Near the best* makes steps finer than the
+values typed. A ready table's main button is a page for the boss.
+
+**For an AI agent (`ai`).** An agent cannot do the whole path today. The command reader, the values reader, the set-up's parts, column and goal edits, the role guess and the checks
+(`code` + arguments; the page translates) live in `svcore`; page, CLI and MCP call the same functions (this replaces the architect's `setupFile.ts` and `fromCommand.ts`).
+New commands: `study-new`, `study-setup`, `study-try`, `study-preview`, `study-rounds`, `study-report`, `study-stop`, and `study-set --column / --goal / --condition`. Every step ships its command, its
+JSON and its line in the skill. The parity table: `ai.md`.
+
+**Order.** (1) The calculation and keeping the rounds, outside RN-2's files: Undo keeps rounds; **the page never saves over rounds run from outside** (CLI, an agent); one `counted_rows` for the loop,
+Results and the report (newest counted round per set, scenario, seed; rows of no run never counted); failed / missing runs are fails; rows by number; `fill`; roles from one definition;
+show is not count; a folder per study; `_source` as Option; roles by names and data together (a round table: from its study); the right table's name; the automatic report never says all is well when it found no parameter; `study-set --set` refuses unknown keys.
+(2) The shared readers, checks and commands in `svcore`. (3) RN-2 in main, with rules 1 - 6. (4) Steps' order + one columns editor + one plot, a sorted table under it (large, risky; no release inside it).
+(5) Start from a pasted command, one set-up. (6) Rounds table, *Computed on*, tables strip, the page for the boss, export. (7) **The people test again**: the same three tasks with
+fresh agents that see only the screen - all finish with no dead end, 4 of 5 at least in every score; an agent does the path with the skill only; then guides en + he, cases, whole suites, and ten minutes of a real colleague.
+The architect advised NOT to merge the two columns screens now; the exe engineer hit a dead end there in round 3. The plan
+takes the engineer's side for a study that runs (its own editor in every round); a ready table keeps its screen's code, same words.
+
+The tool of the people test is kept in `docs/dev/reviews/sf/people_test/` (its paths point to the scratchpad of the session that made it: change them first).
+
+## The agreed rules (2026-12-23: the owner said yes to the plan and to all eight questions; all eight agents signed these) 
+They win over anything above that says otherwise. Acceptance checks: `docs/dev/reviews/sf/acceptance.md`.
+
+**A. One truth**
+1. *Same set* = every value that was **sent** is equal, an input removed since included. Per set, scenario and seed, over the counted rounds, the newest **result** wins. A crash or a missing file never
+   replaces a result ("failed again in round 3; round 1's result is used"). No result in any counted round -> the set does not hold: *failed*, or *not run* (stopped, never started). An empty goal in a finished run is a result and fails.
+2. Runs that differ only in an input removed since are judged together by the worst case. So are several rows of one run, unless the study uses Monte Carlo: then the rows are samples, judged by its statistic and chance. Sets that differ in an input of now are never merged; the best, the ranking, the runs' table, the report
+   name **every** input, added ones too.
+3. In a study the study file is the one definition of columns, goal and limits. Every edit, Undo and Redo re-answers the open table. The star is the same on Run, Data, Results, the report, the CLI.
+4. A finished round is ticked *in the plot* and *in the calculation* by itself; only the user unticks. *In the plot* changes no number. An uncounted round with a better set is said in Results, with *Count it*.
+   Kept on the study (page and CLI), never inside `history`: `not_counted: [1]` and the choices of B7 and C1, each by its round. *Start over* clears them all; a round sent anew under the same number loses its own.
+5. Everything on screen is of the open study. A new study says *no runs yet* everywhere.
+
+**B. Returned rows**
+1. Only files written since the round was sent. 2. If every row that has inputs exactly equals one run's inputs but the numbers point elsewhere: match by inputs, say so. 3. Otherwise the number decides; an input is *close* within 1 % of the value sent or
+   2 % of that column's span over the study, the larger; text equal but for case. 4. Close: counted, the table keeps the value sent, the other in `<name>_returned`, one notice with the largest difference. 5. Far: kept in the file, not counted.
+   6. A number without inputs: counted, "inputs not checked"; no number: exact inputs only. A row of no run is never counted.
+7. More than half of the rows that carry a number and inputs are far: none of the round is counted, *not matched* (not failed), no star, one example, *Count by number* / *Leave out*. The choice is kept on the study, beside `not_counted`.
+
+**C. Star and failures**
+1. Runs of a counted round failed or did not come back: no star, no green. Amber: "7 of 8 runs did not come back. The best of those that did: ...", *Why?* and *Go on without them*. All back, or *Go on without them* pressed once for that
+   round (kept on the study): the star returns and the count stays beside it. *Run until* never waits for this: a failed run is a fail, the loop goes on, the screen is amber at the end.
+2. How sure: the neighbours and the margin beside the star.
+3. A failed run is shown by its number and values, with the reason.
+4. In a ready table where any set missed a scenario: the sentence "n of m Kp+Ki were not measured at every wind", and one row per wind (best, file, how many hold) with a star in each row. A set that missed a scenario is "measured at 1 of 3 winds", never
+   a fail. A star over all only among sets measured in every scenario; if there are none, no such star. A tab of a table shows its name and
+   count, a best only when all the sets ran in the same scenarios. Wind not used: "in every scenario" and "worst case" never appear; "wind was left out; the best was measured at wind 0" does. A ready table says "300 rows read, 0 without a result", not "came back".
+
+**D. What runs**
+1. What was typed wins: values changed since the last round -> the next round is *the values I typed*, and says "azimuth changed: 50 to 70". The number on the button shows what that means, with *near the best* one choice away. *Near the best* never leaves the typed range.
+2. *Near the best* refines a **range** only; a typed list is never refined; whole numbers stay whole unless the user allows otherwise. New values are said before sending. Nothing left: say it, with *Type finer values*.
+3. The table of runs has one tick per **set**; its scenarios go together; the button's number follows and is what is sent.
+4. No round goes when all its runs would write one file, or its folder is fixed: the button is grey, the line names `-per 7`, a button fixes it.
+5. The start screen: *Continue* waits for each open question ("does wind get chosen, or must it hold in all its values?"). Asked for every input that will vary, in the pasted line or in Columns. An input kept at one value is not asked; the moment it gets a second value the question appears in its row, and no round is sent until it is answered. The app never picks. Program not found: ask there which folder it is run from. *Open tables* is a button of equal size.
+6. A test run, offered before the outputs are known, adds the outputs it wrote.
+
+**E. Files and programs together**
+1. A study's results folder and `next/` are marked with their study. Another study's folder, or files with no mark -> the next free name (`stat/study-2`), said. The app never empties files this study did not write and never preselects emptying. An old study has no mark: it knows its own folder by its recorded rounds, and keeps it.
+2. A save never drops what another program wrote since the file was read: rounds are always kept; a setting changed on one side is kept; on both, the page asks. Outside changes appear by themselves. One runner per study across programs; the second is refused with the reason; a dead program's lock is released.
+3. `study-set --set` checks the whole changed study against the schema first; unknown key, wrong type, a path into a list -> refused, file untouched, the right flag named. `study-loop` needs `--yes`.
+4. Every ranking answer (page, CLI, MCP) carries the same `computed_on` and warning codes. A late server answer never overwrites newer typing; taking one is one Undo.
+5. A `.svsweep` of before with `round == 3` gives its old answer, with a line saying so. A set-up keeps and lists the values last run; loading into a study with rounds first says which columns go.
+
+**F. Words (he).** צירוף = only the chosen values, with the columns' names at first use ("צירוף Kp+Ki"); the scenario by its column ("3 רוחות"), or "מצב" for several. Roles: "בוחרים אותו", "חייב לעמוד בכל הערכים", "תוצאה". Neutral forms, no "הדבק". סט, ענף, מעטפת, רשת ההתחלה go.
+
+**G. Order, step 4 in three merges:** one editor (a study's; it includes *More on the goal*, *New columns*, *Table tools*, marked *Results only* where the next rounds cannot use them; a ready table keeps its code) -> the steps' order -> the one plot.

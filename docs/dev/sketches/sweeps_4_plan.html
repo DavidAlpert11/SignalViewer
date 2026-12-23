@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>תוכנית לאזור Sweeps</title>
+<meta name="claude:search" content="תוכנית לסידור מחדש של אזור Sweeps, אחרי מבחן שימושיות: מסלול אחד למי שמריץ תוכנית ולמי שמתחיל מטבלה מוכנה, סקיצות של המסכים, מה מתקנים בחישוב וסדר הבנייה. Plan with screen sketches, and build order.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&family=IBM+Plex+Mono&display=swap');
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1210);--ink:light-dark(#0b0b10,#eef3f0);--m:light-dark(#55605b,#a3b0aa);--g:light-dark(#00754a,#4fd39b);--band:light-dark(#00754a,#0b3d2a);--soft:light-dark(#eafaf2,#12231c);--card:light-dark(#fff,#151d1a);--line:light-dark(#d5ddd9,#2b3833);--bad:light-dark(#a52a1a,#ff9d8c);--sel:light-dark(#dff3ea,#1b3a2d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Hebrew",Arial,sans-serif;overflow-x:clip}
+.w{max-width:1160px;margin:auto;padding:0 18px}header{background:var(--band);color:#fff;padding:34px 0 38px}h1{font-size:clamp(32px,5vw,48px);line-height:1.08;margin:0 0 10px}header p{max-width:60ch;margin:0 0 22px;font-size:18px}
+.path{display:grid;grid-template-columns:130px 1fr;gap:10px 14px;align-items:center}.path>b{font-size:15px}.fl{display:flex;flex-wrap:wrap;gap:8px}.fl span{background:#fff;color:#0b0b10;border-radius:8px;padding:9px 15px;font-weight:600}.fl .no{background:transparent;color:#fff;border:1px dashed #ffffffa0;font-weight:400}
+h2{font-size:28px;line-height:1.15;margin:46px 0 8px}h3{font-size:19px;margin:28px 0 6px}p{max-width:72ch;margin:6px 0 12px}
+.scr{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:12px 0 22px;overflow:hidden;font-size:14px}
+.st{display:flex;gap:6px;padding:8px;background:var(--soft);flex-wrap:wrap}.st span{padding:5px 13px;border-radius:7px}.st .on{background:var(--ink);color:var(--bg);font-weight:600}
+.in{padding:12px 14px}.r{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:7px 0}.sp{flex:1}.b{border:1px solid var(--line);border-radius:7px;padding:5px 12px;white-space:nowrap}.p{background:var(--ink);color:var(--bg);font-weight:600;border-color:var(--ink)}
+.f{border:1px solid var(--line);border-radius:6px;padding:5px 10px;flex:1;min-width:180px}.m{color:var(--m)}.k{color:var(--g);font-weight:600}.x{color:var(--bad)}code,.c{font-family:"IBM Plex Mono",monospace;direction:ltr;unicode-bidi:isolate;font-size:13px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th{color:var(--m);font-weight:600;text-align:start}th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:start}.off td{color:var(--m)}.new td{background:var(--sel)}
+.chips{display:flex;gap:7px;flex-wrap:wrap}.chips span{border:1px solid var(--line);border-radius:18px;padding:4px 13px}.chips .on{background:var(--sel);border-color:var(--g);font-weight:600}
+svg{display:block;width:100%;height:auto;direction:ltr}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:4px 34px}
+ol.q{padding:0;list-style:none;counter-reset:q}ol.q li{counter-increment:q;display:grid;grid-template-columns:42px 1fr;border-top:1px solid var(--line);padding:14px 0}ol.q li:before{content:counter(q);font-size:28px;line-height:1.1;font-weight:700;color:var(--g)}ol.q b{display:block}ol.q em{font-style:normal;color:var(--g);font-weight:600}
+ul{padding-inline-start:20px;margin:6px 0}li{margin:5px 0}footer{height:50px}
+@media(max-width:600px){.path{grid-template-columns:1fr}table{font-size:13px;min-width:560px}}
+</style></head><body>
+<header><div class="w"><h1>מסלול אחד, ומספר אחד שאפשר לסמוך עליו</h1>
+<p>שמונה סוכנים עברו על Sweeps. שלושה מהם שיחקו אנשים שרואים רק את המסך. קודם מתקנים את החישוב, ואז בונים מסכים שבהם ברור מה לכתוב בכל שדה.</p>
+<div class="path"><b>מריץ תוכנית</b><div class="fl"><span>1 עמודות ומטרה</span><span>2 הרצה</span><span>3 נתונים</span><span>4 תוצאות</span></div>
+<b>טבלה מוכנה</b><div class="fl"><span>1 עמודות ומטרה</span><span>2 נתונים</span><span>3 תוצאות</span><span class="no">הרצה לא מוצגת עד שמבקשים</span></div></div></div></header>
+<main class="w">
+
+<h2>קודם: מה שגוי היום בחישוב</h2>
+<p>את שני הראשונים הרצתי שוב בעצמי. השאר נראו בהרצה של הסוכנים.</p>
+<ul>
+<li><b>שני "הטוב ביותר" באותו מחקר.</b> כשאותו סט רץ בשני סבבים עם תוצאה שונה, מסך ההרצה והדוח לוקחים את הישנה, ו-Results לוקח את הגרועה.</li>
+<li><b>מיזוג טבלאות מאפס את התשובה.</b> בטבלה A עומדים 15 סטים. אחרי מיזוג עם B ו-C עומדים 0, כי שם הקובץ נחשב תרחיש שכל סט חייב לעבור.</li>
+<li><b>סינון לפי סבב משנה את הדירוג.</b> מי שרק רצה להסתכל מקבל "טוב ביותר" אחר.</li>
+<li><b>שני מחקרים באותה תיקייה דורסים זה את זה.</b> השני הציע לרוקן קבצים של הראשון ולא אמר שהם שלו.</li>
+<li><b>המסך מוחק סבב שרץ מבחוץ</b> (שורת פקודה או AI) כשיש בו שינוי שלא נשמר.</li>
+<li><b>דוח אוטומטי על טבלה</b> אומר "הכול תקין" גם כשלא זיהה אף פרמטר.</li>
+<li><b>Undo אחרי סבב מוחק את הסבב מהמחקר.</b></li>
+<li><b>ריצות שנכשלו לא נראות.</b> תרחיש שקרס בכל הריצות פשוט נעלם, והסטים נחשבים עומדים.</li>
+<li><b>עמודה שנוספה אחרי סבב</b> היא פרמטר במסך אחד ופלט במסך אחר.</li>
+<li><b>בטבלה מוכנה</b> כל העמודות עלולות להיחשב פלט, ולמעלה מופיע לפעמים שם של טבלה אחרת.</li>
+</ul>
+
+<h2>מה קרה לאנשים מול המסך</h2>
+<p>כל השלושה סיימו, אחרי 50 עד 65 מבטים במסך. כולם היו נתקעים או מתקשרים לעמית בדרך. הציונים הם מ-1 עד 5, על האפליקציה של היום.</p>
+<div class="scroll"><table><tr><th>מי<th>מה עושים עכשיו<th>מה לכתוב<th>אמון בתוצאה<th>המלכודת הגרועה</tr>
+<tr><td>מהנדסת ותיקה, exe<td>3<td>2<td>2<td>השאירה <span class="c">-per 7</span>. 126 ריצות דרסו קובץ אחד, והמסך אמר "נכשלו 0"</tr>
+<tr><td>מהנדס צעיר וממהר, exe<td>2<td>1<td>1<td>כתב "20 עד 80". התקבל בשקט כערך אחד. אחר כך קיבל כוכב על תשובה שגויה, כש-7 מ-8 ריצות חסרות</tr>
+<tr><td>מהנדסת ניסויים, טבלאות<td>3<td>4<td>2<td>סימנה את הרוח כתרחיש, כמו שהרמז הציע, וקיבלה "0 מתוך 300"</tr></table></div>
+
+<h3>שבעה כללים לכל מסך</h3>
+<ol>
+<li><b>כותבים כמו שמדברים.</b> "20 עד 80", "20-80" ו-"20,40,60" מובנים, או שנשאלת שאלה קצרה: "באיזו קפיצה?".</li>
+<li><b>ליד כל שדה רואים מה הובן,</b> בזמן ההקלדה: "20, 40, 60, 80, ארבעה ערכים".</li>
+<li><b>טעות נאמרת ליד השדה, בעברית, עם כפתור שמתקן.</b> לא מסך אחד אחר כך ולא באנגלית.</li>
+<li><b>מה שכתוב על הכפתור הוא מה שרץ.</b> שינוי בערכים או בפקודה תמיד נכנס להרצה הבאה.</li>
+<li><b>לא מריצים כשברור שזה ייכשל,</b> למשל כשכל הריצות יכתבו לאותו קובץ.</li>
+<li><b>אין כוכב כשחסרות ריצות.</b> כשכולן חזרו כתוב לידו עד כמה התשובה בטוחה.</li>
+<li><b>מילה מקצועית מוסברת במקום שבו פוגשים אותה.</b></li></ol>
+
+<h2>המסכים</h2><p class="m">סקיצות מעודכנות. המספרים מומצאים.</p>
+
+<h3>פתיחה: מדביקים את השורה, והאפליקציה מתרגמת</h3>
+<p>שני מריצי התוכנית אמרו שזה מה שהכי חסר להם, וביקשו לראות מה הובן. כל שורה כאן ניתנת לשינוי לפני שממשיכים.</p>
+<div class="scr"><div class="in"><div class="r"><b>להדביק שורה שעובדת, בדיוק כמו בטרמינל</b><span class="sp"></span><span class="b">יש לי טבלאות מוכנות: לפתוח…</span></div><div class="r"><span class="f c">Program.exe -o stat/round_1 -per 7 -perdata 3 azimuth 40 ../model/config.xml:distance 1500 wind 0</span></div>
+<div class="scroll"><table><tr><th>כתבת<th>הבנתי<th>בכל ריצה</tr>
+<tr><td class="c">-o stat/round_1<td>תיקיית התוצאות<td>תיקייה חדשה לכל סבב</tr>
+<tr><td class="c">-per 7<td>מספר הריצה<td>1, 2, 3…</tr>
+<tr><td class="c">-perdata 3<td>כמה משתנים באים אחריו<td>מתעדכן לבד</tr>
+<tr><td class="c">azimuth 40<td>משתנה<td>ישתנה</tr>
+<tr><td class="c">distance 1500<td>משתנה, נכתב בקובץ <span class="c">config.xml</span><td>ישתנה</tr>
+<tr class="new"><td class="c">wind 0<td>משתנה<td>מי קובע את הערך? <span class="b">בוחרים אותו</span> <span class="b">חייב לעמוד בכל הערכים</span></tr></table></div>
+<div class="r"><span class="k">✓ התוכנית נמצאה בתיקיית bin</span><span class="sp"></span><span class="b">לתקן ידנית</span><span class="b m">נכון, להמשיך</span></div>
+<div class="r m">הכפתור נפתח אחרי שעונים על השאלה של wind. האפליקציה לא מנחשת.</div></div></div>
+
+<h3>עמודות ומטרה: אותו מסך בכל סבב</h3>
+<p>היום, אחרי סבב 1, המסך מתחלף ואין בו איפה להוסיף עמודה. מעכשיו יש עורך אחד. המילים מפרידות בין שני סוגי אילוצים: "ערכים להריץ" קובע רק מה יישלח, ו"לפחות / לכל היותר" קובע מה נחשב טוב.</p>
+<div class="scr"><div class="st"><span class="on">1 עמודות ומטרה</span><span>2 הרצה</span><span>3 נתונים</span><span>4 תוצאות</span></div><div class="in"><div class="r"><span class="sp"></span><span class="b">תבנית ▾</span></div><div class="scroll"><table>
+<tr><th>עמודה<th>מה היא<th>ערכים להריץ<th>לפחות<th>לכל היותר<th>מטרה</tr>
+<tr><td class="c">azimuth<td>בוחרים אותו ▾<td>40 עד 80 בקפיצות של 5 <small class="k">✓ 9 ערכים: 40, 45 … 80</small><td><td><td></tr>
+<tr><td class="c">distance<td>בוחרים אותו ▾<td>1000-2500 <small class="x">באיזו קפיצה?</small> <span class="b">250</span> <span class="b">500</span><td><td><td></tr>
+<tr><td class="c">wind<td>חייב לעמוד בכל הערכים ▾<td>0, 5 <small class="k">✓ 2 ערכים</small><td><td><td></tr>
+<tr><td class="c">miss<td>תוצאה ▾<td class="m">מהתוכנית<td><td>30<td>הכי קטן</tr></table></div>
+<div class="r m">עמודה שנוספה אחרי סבב: "בסבבים 1–2 הערך של gain היה 0.8" <span class="b">כן</span> <span class="b">ערך אחר</span></div><div class="r"><span class="sp"></span><span class="b p">להרצה</span></div></div></div>
+
+<h3>הרצה: תוכנית, פקודה, תוצאות, ורשימת הריצות שיישלחו</h3>
+<p>הבסיס הוא המסך שנבנה בסשן הקודם. בפקודה רואים את הערכים האמיתיים, והסוגריים <span class="c">{{…}}</span> נשארים רק למי שפותח עריכה. ריצת הניסיון מראה מה התוכנית כתבה ומציעה להוסיף את הפלטים. "ליד הטוב ביותר" יוצר ערכים עדינים יותר מאלה שהקלדת. היום הוא נתקע אחרי שכל הערכים רצו.</p>
+<div class="scr"><div class="st"><span>1 עמודות ומטרה</span><span class="on">2 הרצה</span><span>3 נתונים</span><span>4 תוצאות</span></div><div class="in">
+<div class="r">תוכנית <span class="f c">C:\Tools\bin\Program.exe</span><span class="k">✓ נמצאה</span></div>
+<div class="r">ריצה 95 <span class="f c">Program.exe -o stat/wind_study/round_3 -per 95 -perdata 4 azimuth 57 …</span><span class="b">לערוך את הפקודה</span></div>
+<div class="r x">⚠ <span class="c">-per 7</span> זהה בכל הריצות, וכולן ידרסו קובץ אחד. <span class="b">להחליף במספר הריצה</span> <span class="m">(מופיע רק כשזה קורה, ואז כפתור ההרצה אפור)</span></div>
+<div class="r"><b>סבב 3</b><span class="b">ליד הטוב ביותר, בצעדים עדינים יותר ▾</span><span class="m">11 צירופים × 2 רוחות. ערכים חדשים: 57, 1875</span><span class="sp"></span><span class="b">לנסות ריצה אחת</span><span class="b p">להריץ 22 ריצות</span></div>
+<div class="scroll"><table><tr><th><th>ריצות<th>azimuth<th>distance<th>gain<th>wind<th>מצב</tr><tr><td>☑<td>95, 96<td>57<td>1750<td>0.6<td>0, 5<td>מוכן</tr><tr><td>☑<td>97, 98<td>60<td>1875<td>0.6<td>0, 5<td>מוכן</tr></table></div><div class="r m">הסימון הוא לצירוף שלם, וכל הרוחות שלו רצות יחד. אם הערכים בעמודות השתנו, הסבב הבא מריץ אותם. ריצה שנכשלה מופיעה כאן עם הערכים שלה והסיבה: "azimuth out of range". הרצה חוזרת משתמשת בפקודה של עכשיו.</div></div></div>
+
+<h3>נתונים: להסתכל. כאן, ורק כאן, הגרף המקבילי</h3>
+<p>מתחת לגרף יש טבלה ממוינת, כי האנשים הבינו אותה לפני הגרף. צירופים וריצות הם מתג על שניהם. גם הקבוצות, הסינון, הסבבים והייצוא נמצאים כאן. "בגרף" קובע רק מה רואים. "בחישוב" קובע על מה התוצאה מחושבת.</p>
+<div class="scr"><div class="st"><span>1 עמודות ומטרה</span><span>2 הרצה</span><span class="on">3 נתונים</span><span>4 תוצאות</span></div><div class="in">
+<div class="scroll"><table><tr><th>בגרף<th>בחישוב<th>סבב<th>איך נבחר<th>ריצות<th>הטוב ביותר<th>מה השתנה</tr>
+<tr class="off"><td>☐<td>☐<td>1<td>פיזור<td>32, מהן 8 נכשלו<td>17.3<td></tr><tr><td>☑<td>☑<td>2<td>ליד הטוב ביותר<td>22<td>10.7<td></tr><tr><td>☑<td>☑<td>3<td>ליד הטוב ביותר<td>22<td class="k">9.8 ★<td>נוספה gain</tr></table></div>
+<div class="r"><span class="b p">קו לכל צירוף</span><span class="b">קו לכל ריצה</span><span class="b">צבע: עומד בדרישות ▾</span><span class="b">קבוצות ▾</span><span class="sp"></span><span class="m">מוצגות 44 מתוך 76</span><span class="b">ייצוא ▾</span></div>
+<svg viewBox="0 0 1000 190"><g stroke="var(--line)" stroke-width="2"><path d="M80 25V165M290 25V165M500 25V165M710 25V165M920 25V165"/></g><g fill="none" stroke="var(--m)" opacity=".45"><path d="M80 40 290 130 500 60 710 50 920 45M80 150 290 60 500 140 710 70 920 60M80 60 290 90 500 60 710 40 920 90M80 130 290 145 500 100 710 60 920 30"/></g><g fill="none" stroke="var(--g)" stroke-width="2.5"><path d="M80 105 290 95 500 140 710 145 920 125M80 95 290 100 500 100 710 135 920 130M80 112 290 88 500 140 710 150 920 140"/></g><g fill="var(--ink)" font-size="14" text-anchor="middle"><text x="80" y="185">azimuth</text><text x="290" y="185">distance</text><text x="500" y="185">gain</text><text x="710" y="185">miss</text><text x="920" y="185">time</text></g></svg></div></div>
+
+<h3>כמה טבלאות: שורת לשוניות, בלי מגירה</h3>
+<p>בוחרים כמה קבצים בבת אחת. לחיצה על טבלה עובדת עליה. "הכול יחד" הוא המיזוג, עם השוואה בין הטבלאות. עם טבלה אחת השורה לא מופיעה.</p>
+<div class="scr"><div class="in"><div class="chips"><span>design_A · 15 עומדים</span><span>design_B · 12 עומדים</span><span>design_C · 16 עומדים</span><span class="on">הכול יחד · 43 עומדים, כל אחד ברוח שבה נמדד</span></div><div class="r">כל צירוף Kp+Ki נמדד ברוח אחת בלבד. לכן אין "הטוב ביותר" אחד:</div><div class="scroll"><table><tr><th>רוח<th>הטוב ביותר<th>קובץ<th>fuel</tr><tr><td>0<td>★ Kp 2.59, Ki 0.05<td>design_B<td>7.77</tr><tr><td>5<td>★ Kp 2.52, Ki 0.35<td>design_C<td>8.56</tr><tr><td>10<td>★ Kp 2.54, Ki 0.16<td>design_B<td>9.62</tr></table></div><div class="r m">העמודה temperature קיימת רק ב-B. <span class="b">איך למזג ▾</span></div></div></div>
+
+<h3>תוצאות: להחליט. כל סבב נגמר כאן</h3>
+<div class="scr"><div class="st"><span>1 עמודות ומטרה</span><span>2 הרצה</span><span>3 נתונים</span><span class="on">4 תוצאות</span></div><div class="in">
+<div class="r m">חושב על סבבים 2 ו-3. חזרו 44 מתוך 44 ריצות. miss לכל היותר 30, הכי קטן, לפי הרוח הגרועה מבין 0 ו-5. סבב 1 לא נספר.</div>
+<div class="r"><b class="k">★ azimuth 60, distance 1750, gain 0.6 · miss 9.8</b><span class="b">להראות בנתונים</span><span class="sp"></span><span class="b">דף למנהל</span><span class="b p">לתכנן את סבב 4</span></div>
+<div class="r x">כשחסרות ריצות אין כוכב: "7 מתוך 8 ריצות לא חזרו. הטוב ביותר מבין אלה שחזרו: …" <span class="b">למה?</span> <span class="b">להמשיך בלעדיהן</span></div><div class="r"><b>כמה זה בטוח?</b> השכנים קרובים: 10.1 ו-10.4. אפשר לדייק עוד בסבב עם צעדים עדינים יותר.</div>
+<div class="r">דירוג · למה האחרים לא עומדים · הטוב ביותר לכל רוח · פשרות בין מטרות</div></div></div>
+<p>בטבלה מוכנה הכפתור הראשי הוא "דף למנהל". אם כל צירוף נמדד ברוח אחת בלבד, המסך אומר את זה ומראה את הטוב ביותר לכל רוח, במקום "0 עומדים".</p>
+
+<h3>תבנית אחת: עמודות, מטרה והרצה</h3>
+<p>קובץ רגיל שאפשר לשלוח לעמית, במקום שבעה מקומות לשמירה ולטעינה. בטעינה למחקר פתוח מסמנים מה לקחת. כל מה שנשמר עד היום ייפתח מאותה רשימה.</p>
+<div class="scr"><div class="in"><div class="r"><b>לקחת מהתבנית "Program בתיקיית bin":</b> ☑ עמודות ☑ מטרה ☑ הרצה <span class="sp"></span><span class="b p">לטעון</span></div></div></div>
+
+<h2>אותו דבר, גם ל-AI</h2>
+<p>היום סוכן AI לא יכול לעשות את כל המסלול. אין לו פקודה ליצור מחקר, להגדיר מטרה, לשמור תבנית, לנסות ריצה אחת או להפיק דוח על מחקר.</p>
+<ul><li><b>לוגיקה אחת בשרת.</b> הבנת הפקודה, הבנת הערכים, התבנית, הבדיקות וההודעות נכתבות פעם אחת. המסך, שורת הפקודה וה-MCP משתמשים באותן פונקציות.</li>
+<li><b>כל צעד בתוכנית נגמר כשגם AI יכול לעשות אותו,</b> עם פקודה, תשובה מסודרת ושורה ב-skill.</li>
+<li><b>אדם ו-AI על אותו מחקר.</b> היום המסך יכול למחוק סבב שה-AI הריץ. זה נכנס לצעד הראשון.</li></ul>
+
+<h2>מה שינינו בהצעות שבקובץ</h2>
+<div class="scroll"><table><tr><th>בקובץ<th>בתוכנית<th>למה</tr>
+<tr><td>השם "ריצות"<td>"נתונים"<td>"הרצה" ליד "ריצות" מבלבל</tr>
+<tr><td>טבלה מוכנה: הרצה "לא חובה"<td>לא מוצגת בכלל<td>עוד שלב להבין ולדלג עליו</tr>
+<tr><td>מגירת בחירה ומיזוג<td>שורת לשוניות<td>מספיקה, וגם משווה</tr>
+<tr><td>להציג, לספור, להסיר<td>להציג, לספור<td>"לא לספור" מספיק, ובלי להזיז קבצים</tr>
+<tr><td>קלט שחזר שונה: שאלה מעל 0.1%<td>לקבל לפי המספר ולהגיד<td>גם 90 שחזר 90.3 הוא 0.33%, אז הייתה שאלה בכל סבב</tr>
+<tr><td>"לדרג רק בתוך המעטפת"<td>רק סימון על סט שמחוץ לה<td>אפשר להשיג את זה עם "לפחות / לכל היותר"</tr>
+<tr><td>להבין כל פקודה<td>רק צורות מוכרות, ולהראות מה הובן<td>ניחוש שגוי גרוע ממילוי ידני</tr></table></div>
+
+<h2>סדר הבנייה</h2>
+<ol><li><b>החישוב ושמירת הסבבים.</b> כל הרשימה הראשונה. לא תלוי במסך ההרצה, ואפשר להתחיל מיד. במחקרים ישנים עם צירופים חוזרים ייתכן "טוב ביותר" אחר, וזה ייכתב ב-CHANGELOG.</li>
+<li><b>המוח המשותף בשרת:</b> הבנת פקודה מודבקת, הבנת ערכים במילים, בדיקות עם הודעות בשתי השפות, ופקודות ל-AI.</li>
+<li><b>מסך ההרצה</b> מהסשן הקודם נכנס ל-main, ומקבל את האזהרות והכללים.</li>
+<li><b>סדר השלבים, עורך עמודות אחד, וגרף מקבילי אחד.</b> החלק הגדול והמסוכן. לא משחררים גרסה באמצעו.</li>
+<li><b>פתיחה מפקודה ותבנית אחת.</b></li>
+<li><b>טבלת הסבבים, שורת "חושב על", לשוניות הטבלאות, "דף למנהל".</b></li>
+<li><b>מבחן אנשים חוזר.</b> אותן שלוש משימות עם סוכנים חדשים שרואים רק את המסך. היעד: כולם מסיימים בלי להיתקע, ולפחות 4 מ-5 בכל ציון. סוכן AI עושה את אותו מסלול רק עם ה-skill. אחר כך מדריכים וכל הבדיקות, ובסוף עשר דקות של עמית אמיתי שלך.</li></ol>
+
+<h2>אושר</h2><p>בעל המוצר אישר את התוכנית ואת כל שמונה ההמלצות. שמונת הסוכנים העירו, והתיקונים שלהם כבר בסקיצות. הם יחתמו שוב על הגרסה הבנויה, כל אחד לפי בדיקות הקבלה שלו.</p>
+</main><footer></footer></body></html>
