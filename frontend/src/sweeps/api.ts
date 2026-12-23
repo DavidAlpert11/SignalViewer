@@ -91,7 +91,7 @@ export interface SweepOpened {
 import type { WireCol } from "./decode";
 import type { Doubles, Show, StripWarning } from "./stripApi";
 import type { RunSelection, WireFilter } from "./selection";
-import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Conclude, LeftOut, Missed } from "./model";
+import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Chosen, Conclusion, ConclusionAssumption, ConclusionPreferred, LeftOut, Missed } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** The study a table belongs to and its choices of what is counted (backend svcore/counted.of_table). */
@@ -108,6 +108,7 @@ export interface WireQuestion {
   outputAgg: Record<string, SetOp>;
   objectives: Objective[];
   scoreRuns?: boolean;
+  assumed?: Record<string, string | number>;
   exclude: number[];
   robust?: Record<string, Tolerance>;
   rankBy?: "pareto";
@@ -122,6 +123,9 @@ export interface WireQuestion {
    *  for a question that has it) */
   monteCarlo?: { statistic: McStatistic; chance?: number };
 }
+/** A question with what only the conclusion reads (none: the study file's own). */
+export type ConclusionQuestion = WireQuestion & { assume?: string[]; prefer?: Record<string, string | number>; chosen?: Chosen | null };
+export type WhatIf = ({ kind: "assumption" } & ConclusionAssumption) | ({ kind: "preferred" } & ConclusionPreferred);
 /** R48-A3: a column's histogram on the whole table - an output over every run, a parameter over every set */
 interface Dist { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
 interface WireAnswer {
@@ -133,7 +137,7 @@ interface WireAnswer {
   seconds: number;
   newHolds?: Record<string, (string | number)[]>;
   monteCarlo?: McAnswer;
-  missed?: Missed; leftOut?: LeftOut[]; conclude?: Conclude;
+  missed?: Missed; leftOut?: LeftOut[];
   /** C1, A4: what is not as it should be in what was counted (the strip words it) */
   warnings?: StripWarning[];
 }
@@ -290,6 +294,11 @@ export const sweepApi = {
         over: draw.over ?? "density", axes: draw.axes ?? [], ...(draw.colour ? { colour: draw.colour } : {}) }),
   /** `draw` with runs: the cap, the brush (above the cap the sample is of the runs it keeps) and the open set */
   /** `lane`: a newer call in the same lane of the table stops this one on a big table (the answer, the runs to draw) */
+  /** rules T - T3: the whole conclusion of the answer on screen, asked after it (the answer never waits for it) */
+  conclusion: (id: string, question: ConclusionQuestion) => call<Conclusion>("/api/sweep/conclusion", { id, question }),
+  whatIf: (id: string, question: ConclusionQuestion, column: string, value: string | number) => call<WhatIf>("/api/sweep/what-if", { id, question, column, value }),
+  /** the block to keep for a decision (the study's `chosen`, a table's question.chosen) - the page saves it */
+  choose: (id: string, question: ConclusionQuestion, set: Record<string, string | number>, why: string) => call<Chosen>("/api/sweep/choose", { id, question, set, why }),
   evaluate: (id: string, question: WireQuestion, runs: boolean, draw?: { cap: number; select?: RunSelection; pinned?: number | null;
     over?: string; axes?: { column: string; scale: string }[]; colour?: unknown; columns?: string[] }, lane?: "answer" | "runs") =>
     heavy<WireAnswer>("evaluate", { id, question, runs, ...(runs && draw ? { cap: draw.cap, ...(draw.select ? { select: draw.select } : {}),

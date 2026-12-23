@@ -4,7 +4,7 @@
     python docs/dev/reviews/sf/expert/check.py 0.2        # a fifth of the tables
 
 A small part of it is a test: backend/tests/test_sweep_conclude.py. Run it whole when a rule or a threshold changes, and
-write what it gave in expert.md."""
+write what it gave in ../expert.md."""
 import itertools
 import os
 import sys

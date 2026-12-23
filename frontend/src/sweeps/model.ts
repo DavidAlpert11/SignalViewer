@@ -96,6 +96,11 @@ export interface Question {
    *  assumption*) a set is chosen for and that may turn out otherwise; *Across* studies their combinations (missing:
    *  none - Across studies its one column) */
   assume?: string[];
+  /** T3.1: a working assumption's value everything is judged at; T: a value preferred for other reasons; the decision (a
+   *  table opened alone keeps them here, a study in its own file: `assumed`, `prefer`, `chosen`) */
+  assumed?: Record<string, string | number>;
+  prefer?: Record<string, string | number>;
+  chosen?: Chosen;
   /** the active goal's ranking (see GoalVariant) */
   rankBy?: "score" | "pareto";
   /** M3 (optional): where the runs' recordings are when the table has no recording column - a folder and a file
@@ -413,12 +418,41 @@ export interface Answer {
   warnings?: import("./stripApi").StripWarning[];
   /** SF-1 (C4): inputs that vary and are not used, and their values in the best set's runs */
   leftOut?: LeftOut[];
-  /** SF-8: what the answer says in a few sentences (backend/svcore/sweep/conclude.py); worded by i18n cc_<code> */
-  conclude?: Conclude;
 }
 /** One sentence of the server's: its words are i18n/sweepsConclude.ts cc_<code>; `goal` "#score": cc_score. */
 export interface Concluded { code: string; args: Record<string, string | number | string[] | { input: string; side: string; value: number }[]>; text: string }
-export interface Conclude { said: Concluded[]; facts: Concluded[]; split: Concluded | null; silent: string }
+/** What was found one step away from a combination (`all`: the steps there are; `run`: those that were run). */
+export interface Beside { how: "steps" | "nearest" | "none"; hold: number; run: number; all: number; worst: number | null }
+export type Stands = "solid" | "edge" | "single" | "unknown" | "nearest";
+type Values = Record<string, string | number>;
+/** run false: not run there - the line is broken; holds null: there is no limit */
+export interface LinePoint { x: number; run: boolean; goal: number | null; holds: boolean | null }
+export interface ConclusionPlace { n: number; star: boolean; set: number; values: Values; goal: number | null; goals: Record<string, number | null>; holds: boolean | null; rank: number | null;
+  /** null: the best itself; "unknown": not known whether they join */
+  separate: "yes" | "unknown" | null; area: number | null; stands: Stands | null; beside: Beside; said: Concluded | null;
+  /** the combinations one step away that were not run, and how many runs would tell */
+  unrun: Values[]; unrun_runs: number; ends: { input: string; side: "high" | "low"; value: number }[] }
+interface AtValue { run: boolean; goal: number | null; holds: boolean | null; goals: Record<string, number | null> }
+/** One working assumption alone turning out otherwise; `values[].places` in the order of the places. */
+export interface ConclusionAssumption { column: string; assumed: string | number | null; values: { value: string | number; places: AtValue[] }[]; hurts: string | number | null;
+  damage: [number, number]; other: { n: number; goal: number; stands: Stands | null } | null; said: Concluded; other_said: Concluded | null; lines: { n: number; points: LinePoint[] }[] }
+export interface ConclusionPreferred { column: string; value: string | number; values: Values | null; set?: number; goal: number | null; holds: boolean | null; stands: Stands | null; beside?: Beside;
+  stands_said?: Concluded | null; price: number | null; pct: number | null; line: LinePoint[] | null; said: Concluded; cost_said: Concluded | null }
+/** The decision as it is kept: the study file's `chosen`, a table's own `question.chosen`. */
+export interface Chosen { set: Values; why: string; when: string; goal: number | null; best: { set: Values; goal: number | null } | null }
+/** Rules T - T3: the whole conclusion (backend/svcore/sweep/conclusion.py), POST /api/sweep/conclusion. */
+export interface Conclusion {
+  state: "ok" | "luck" | "none_holds" | "missing" | "by_scenario" | "no_goal";
+  judged_on: { judge: string; combos: number; scenarios: { column: string; n: number; values: (string | number)[] | null }[]; assumed: { column: string; value: string | number | null; values: (string | number)[] }[] };
+  best: { set: number; values: Values; goal: number | null; goals: Record<string, number | null>; judged: Concluded } | null;
+  places: ConclusionPlace[]; assumptions: ConclusionAssumption[]; preferred: ConclusionPreferred[]; tried: { n: number; of: number | null };
+  picture: { kind: "one" | "two" | "many"; goals: string[]; input: string | null; lines: Record<string, { n: number; points: LinePoint[] }[]>; title: Concluded[]; limits: { column: string; op: string; value: number }[] } | null;
+  closest: { set: number; values: Values; breaks: { label: string; column: string; value: number; by: number }[]; said: Concluded } | null;
+  chosen: (Chosen & { now: { set: number; goal: number | null; holds: boolean | null; rank: number | null; stands: Stands | null; beside: Beside; said: Concluded | null } | null;
+    beaten_by: { values: Values; goal: number; set: number } | null; said: Concluded }) | null;
+  said: Concluded[]; facts: Concluded[]; split: Concluded | null; silent: string;
+  next: { how: "near"; runs: number } | null;
+}
 export interface LeftOut { column: string; values: number; at: (string | number)[] }
 interface MissedBest { params: Record<string, string | number | null>; goal: number | null; at?: Record<string, string | number | null> }
 export interface Missed {
