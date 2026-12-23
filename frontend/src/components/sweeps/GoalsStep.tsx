@@ -15,7 +15,7 @@ import { blockers, simpleLimit } from "../../sweeps/limits";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
 import RobustEditor from "./RobustEditor";
-import { GoalLine } from "./BestSet";
+import GoalLine from "./GoalLine";
 import { ResultsOnly } from "./ColumnCells";
 import { FieldHelp } from "./FieldHelp";
 import { goalToStudy } from "../../sweeps/studyRoles";

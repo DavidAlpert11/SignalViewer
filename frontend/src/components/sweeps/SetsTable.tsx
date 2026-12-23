@@ -1,32 +1,34 @@
 /* The combinations (sets), best first: rank and holds (kept in view), then the chosen columns - the inputs, the goal,
    each condition's worst case and margin... Under Data's plot it is the table of the lines shown (its filters, Keep /
    Exclude, Show); in Results it is the ranking, which nothing done in Data changes. A click on a header sorts by it
-   (again: the other way, a third time: best first); a click on a row opens the set. A set ticked is one to run again:
-   the line above the rows writes them out or runs them. */
+   (again: the other way, a third time: best first); a click on a row opens the set. It starts with the inputs and what is
+   judged; *Every column* has the rest and the ways to choose them. Sets ticked: the line above the rows runs them with a
+   recording, runs them again or writes them out. */
 import { useMemo, useState } from "react";
 import { inRerun as inRerunNow, rerunCount } from "../../sweeps/split";
 import { useT } from "../../i18n";
 import { OUTPUT_AGGS, type SetOp } from "../../sweeps/model";
 import { labelOf } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { colLabel, noGoal, setColumns, tableColumns, tableOptions, tableRows } from "../../sweeps/view";
+import { colLabel, shortLabel, leanTableColumns, noGoal, setColumns, tableColumns, tableOptions, tableRows } from "../../sweeps/view";
+import { setScreen, useScreen } from "../../sweeps/screen";
 import ColumnPicker from "./ColumnPicker";
 import { ShowSets } from "./DataParts";
-import { openUnder } from "./exportMenus";
-import { rerunItems, runTicked } from "../../sweeps/rerun";
-import { saveStudyDialog } from "./StudyPanel";
+import Ticked from "./Ticked";
 import { category } from "../../sweeps/colors";
 import { failedConditions, groupMask, maskOfKey, setIds, statuses } from "../../sweeps/groups";
 
 const PAGE = 100;
 
-export default function SetsTable({ study, ranking = false }: { study: Study; ranking?: boolean }) {
+export default function SetsTable({ study, ranking = false, title, end }: { study: Study; ranking?: boolean;
+  /** at the start of its line while nothing is ticked, and at its end */ title?: React.ReactNode; end?: React.ReactNode }) {
   const t = useT();
   const { setView } = useSweeps.getState();
   const cols = useMemo(() => setColumns(study), [study]);
   const a = study.answer!;
   const v = study.view;
-  const show = useMemo(() => tableColumns(study), [study]);
+  const every = useScreen(study.tableId).every || !!v.tableColumns?.length;
+  const show = useMemo(() => (every ? tableColumns(study) : leanTableColumns(study)), [study, every]);
   const order = useMemo(() => tableRows(study, ranking), [study, ranking]);
   const [pageWanted, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(order.length / PAGE));
@@ -61,26 +63,26 @@ export default function SetsTable({ study, ranking = false }: { study: Study; ra
   return (
     <div className="sw-sets">
       <div className="sw-sets-bar">
-        {ranking && <ShowSets study={study} />}
-        {/* SX5: how the other outputs show per set - next to the table it changes (the goal: Judge each set by) */}
-        <label className="sw-agg" title={t("swOutputsPerSetHint")}>{t("swOutputsPerSet")}
-          <select value={OUTPUT_AGGS.includes(study.question.outputAgg) ? study.question.outputAgg : "mean"} data-testid="sw-output-agg"
-            onChange={(e) => useSweeps.getState().setQuestion({ outputAgg: e.target.value as SetOp })}>
-            {OUTPUT_AGGS.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>
-        <ColumnPicker options={tableOptions(t, study)} value={show} onChange={(ids) => setView({ tableColumns: ids })}
-          label={t("swColumnsOf", { n: show.length, of: tableOptions(t, study).length })} />
+        {ticked > 0 ? <Ticked study={study} n={ticked} /> : title}
+        {every ? <>
+          {ranking && <ShowSets study={study} />}
+          {/* SX5: how the other outputs show per set - next to the table it changes (the goal: Judge each set by) */}
+          <label className="sw-agg" title={t("swOutputsPerSetHint")}>{t("swOutputsPerSet")}
+            <select value={OUTPUT_AGGS.includes(study.question.outputAgg) ? study.question.outputAgg : "mean"} data-testid="sw-output-agg"
+              onChange={(e) => useSweeps.getState().setQuestion({ outputAgg: e.target.value as SetOp })}>
+              {OUTPUT_AGGS.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>
+          <ColumnPicker options={tableOptions(t, study)} value={show} onChange={(ids) => setView({ tableColumns: ids })}
+            label={t("swColumnsOf", { n: show.length, of: tableOptions(t, study).length })} />
+        </> : !ticked && <button className="linklike sw-every" onClick={() => setScreen(study.tableId, { every: true })}>{t("rvEveryColumn")}</button>}
         {sort && <button className="linklike" onClick={() => setView({ tableSort: null })}>{t("swBestFirst")}</button>}
-        <span className="hint sw-count">{t("swSetsInTable", { n: order.length.toLocaleString() })}</span>
+        {(every || order.length < a.counts.sets) && <span className="hint sw-count">{t("swSetsInTable", { n: order.length.toLocaleString() })}</span>}
         {pages > 1 && <span className="sw-pages">
           <button className="iconbtn" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label={t("swPrevPage")}>‹</button>
           <span className="hint">{t("swPageOf", { a: page + 1, n: pages })}</span>
           <button className="iconbtn" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} aria-label={t("swNextPage")}>›</button>
         </span>}
+        {end && <><span className="fr-gap" />{end}</>}
       </div>
-      {ticked > 0 && <div className="sw-row sw-ticked" role="status"><b>{t("sfTicked", { n: ticked })}</b>
-        <button className="btn outline sm" onClick={(e) => openUnder(e, rerunItems(t))}>{t("sfTickedExport")} ▾</button>
-        {v.rerun.length > 0 && <button className="btn outline sm sw-run-ticked" onClick={() => { void runTicked(t, study, () => saveStudyDialog(t)); }}>{t("sfTickedRun")}</button>}
-        <button className="linklike" onClick={() => setView({ rerun: [], rerunSplit: [] })}>{t("swUntickAll")}</button></div>}
       <div className="sw-table-wrap">
         <table className="sw-table sw-sets-table">
           {/* the re-run box, the rank and holds / fails stay in view while the table scrolls sideways */}
@@ -90,7 +92,7 @@ export default function SetsTable({ study, ranking = false }: { study: Study; ra
             <th className="st st-2 sortable" onClick={() => sortBy("#holds")}>{t("swHoldsCol")}{arrow("#holds")}</th>
             {groups.length > 0 && <th>{t("swGroupsCol")}</th>}
             {show.map((c) => <th key={c} className={`sortable ${c.startsWith("#c") ? "num cond" : c === "#goal" ? "num goal" : cols.get(c)?.kind === "num" ? "num" : ""}`}
-              onClick={() => sortBy(c)}>{colLabel(t, bySet, c)}{arrow(c)}</th>)}
+              onClick={() => sortBy(c)}>{every ? colLabel(t, bySet, c) : shortLabel(t, bySet, c)}{arrow(c)}</th>)}
           </tr></thead>
           <tbody>
             {rows.map((i) => (

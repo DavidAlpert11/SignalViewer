@@ -1,0 +1,25 @@
+/* What Results and Data have open now, by table: looking only - nothing is saved, no Undo step. */
+import { create } from "zustand";
+
+/** The one place under Results' answer: the picture, or what was opened instead of it. */
+export type Panel = "picture" | "list" | "recordings" | "why" | "goals" | "choices" | "split" | "journal" | "record";
+interface Screen {
+  panel: Panel;
+  /** the line whose evidence the picture draws: "assume:payload", "prefer:gain", "asked" (*What if…?*) */
+  line: string;
+  /** the runs to record next, as the ticks or the chosen one said them */
+  record: { sets: Record<string, string | number>[]; many: "worst" | "all" } | null;
+  /** Data: the plot's tools in a row, the groups at the side */
+  tools: boolean; groups: boolean;
+  /** the tables with every column of theirs, and the ways to choose them */
+  every: boolean;
+  /** what was checked: "all" of it, only the rounds (the "strip"), closed; missing: by what there is to say */
+  checked?: "all" | "strip" | "closed";
+  /** *Choose one…* is open */
+  choosing: boolean;
+}
+const FIRST: Screen = { panel: "picture", line: "", record: null, tools: false, groups: false, every: false, choosing: false };
+const useScreens = create<{ at: Record<string, Screen> }>(() => ({ at: {} }));
+
+export const useScreen = (id: string): Screen => useScreens((s) => s.at[id] ?? FIRST);
+export const setScreen = (id: string, p: Partial<Screen>): void => useScreens.setState((s) => ({ at: { ...s.at, [id]: { ...(s.at[id] ?? FIRST), ...p } } }));

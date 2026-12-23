@@ -3,14 +3,14 @@
 export const en = {
   frMore: "More",
   // what was checked: one closed line
-  rvLooked: "Looked for:", rvSmall: "smallest {c}", rvLarge: "largest {c}", rvLimit: "{label}", rvNoGoal: "no goal yet",
+  rvLooked: "Looked for:", rvSmall: "smallest {c}", rvLarge: "largest {c}", rvAtMost: "at most {v}", rvAtLeast: "at least {v}", rvMoreLimits: "{n} more limits", rvNoGoal: "no goal yet",
   rvAllTried: "all {n} combinations tried", rvTried: "{n} of {of} combinations tried", rvTriedN: "{n} combinations tried", rvRead: "{n} rows read",
   rvBackOf: "{n} of {of} runs came back",
   rvCheckedTip: "What was checked: the values, the limits, and what it is computed on",
-  rvYouChose: "You chose", rvEveryOne: "Must hold in every one", rvAssumed: "Assumed", rvAssumedAt: "{c} {v} (also run: {others})", rvAssumedAll: "{c} {list}", rvLimits: "Limits",
+  rvYouChose: "You chose", rvEveryOne: "Must hold in every one", rvAssumed: "Assumed", rvLimits: "Limits",
   rvValues: "{lo} to {hi} ({n} values)", rvComputed: "Computed on", rvGoalWhich: "Goal", rvGoalEdit: "Change the goal…",
   // the answer
-  rvReading: "Reading…", rvWait: "Finding the best…",
+  rvReading: "Reading…", rvWait: "Finding the best…", rvNoAnswer: "No answer yet", rvMissingAny: "Not all the runs came back", rvIsNow: "{c} is {v}.", rvSplitNow: "Only {c} = {v}.", rvSplitAll: "All together",
   rvOver: "Over the limit if {c} is {v}.",
   rvLuckLead: "It may be luck.",
   rvNone: "No combination meets the limits", rvNone1: "No combination meets the limit",
@@ -31,7 +31,7 @@ export const en = {
   rvCharts: "Charts and maps", rvDecide: "Decide, in full", rvTogether: "The systems together", rvJournal: "Journal",
   // the picture
   rvPicture: "The picture of the answer", rvBackToPicture: "Back to the picture",
-  rvAxisWorst: "{c}, at worst", rvAxisJudged: "{c}, {judge}", rvOnly: "{n}, only {c} changes", rvLimitLine: "limit", rvLost: "did not come back", rvOnlyAxis: "only {c} changes",
+  rvAxisWorst: "{c}, at worst", rvAxisJudged: "{c}, {judge}", rvLimitLine: "limit", rvLost: "did not come back", rvAlong: "{c} (along a line only {c} changes)", rvStSolid: "solid: {hold} of {all} beside it hold", rvStSingle: "on a single value: 0 of {all} hold", rvStEdge: "at the edge: {hold} of {run} beside it hold", rvStUnknown: "{run} of {all} beside it were run, {hold} hold",
   rvEach: "Each dot is a combination.", rvDense: "Darker: more combinations. A lone one is a dot.",
   rvTitlePlain: "{goal} by {c}", rvTitleTwo: "{a} against {b}", rvTitleTwoNote: "The line joins those that nothing beats.", rvTitleMany: "A line per goal; left is better",
   rvTitleLuck: "Every {c} gives much the same {goal}", rvTitleNone: "None gets under the limit", rvTitleNoneOver: "None gets over the limit", rvTitleLost: "Nothing is known at {c} {list}",
@@ -59,8 +59,7 @@ export const en = {
   rdSettings: "How it records…", rdFound: "The recordings are in {folder}, named {name}", rdFound1: "Where the others are was not found by this name",
   rdHowTitle: "What makes the program record?", rdHowLead: "Asked once, and kept with the study. It is no column: it changes no result and no count.",
   rdByValue: "A value the program reads", rdByWords: "Words added to the command", rdName: "Name", rdVal: "Value", rdIn: "In the file", rdInTip: "The file the value is written to; empty: sent with the other values",
-  rdWordsEx: "for example: -record", rdNameEx: "for example: record = 1 in ../model/config.xml",
-  rdWhere: "Where is the recording written?", rdOwn: "In the run's own folder", rdElse: "In another folder", rdFolder: "Folder", rdPattern: "File name", rdPatternEx: "for example: ../logs and flight_{number}.bin",
+  rdWhere: "Where is the recording written?", rdOwn: "In the run's own folder", rdElse: "In another folder", rdFolder: "Folder", rdPattern: "File name",
   rdRunNow: "Run {n} with a recording", rdSave: "Keep it", rdCancel: "Cancel", rdMany_ask: "{n} runs with a recording. The files can be large. Run them all?", rdMany_ok: "Run {n}",
   rdNeedsProgram: "This table was opened by itself: only a study that runs your program can record.",
   // why it cannot (recorded.TEXTS)
@@ -80,7 +79,7 @@ export const en = {
   // the page for the boss
   bpBy: "[your name]", bpChose: "We choose {set}", bpNotYet: "No recommendation yet", bpNotYetWhy: "Nothing was chosen. The best so far: {set}.", bpNotYetNone: "Nothing meets the limits yet.",
   bpAllowed: "allowed: {list}", bpTrust: "Why it can be trusted", bpChange: "What would change it", bpNext: "What next",
-  bpBack: "All {n} runs came back.", bpBackSome: "{n} of {of} runs came back.", bpNothingChanges: "Nothing that was tried changes it.", bpUntested: "No assumption was tried at another value.",
+  bpBack: "All {n} runs came back.", bpBackSome: "{n} of {of} runs came back.", bpNothingChanges: "Nothing that was tried changes it.", bpUntested: "No assumption was tried at another value.", bpIf: "If {c} is {v}, {goal} is {then}: over the limit.", bpThen: "Then {set} holds ({v})", bpName: "Your name",
   bpNextRecord: "One run with a recording, to show what happens in it.", bpNextRecorded: "A recording of it is there to watch.", bpNextCloser: "A round near ★: {n} runs.", bpNextChoose: "Choose one, with the reason.", bpNextNone: "Nothing more is planned.",
   bpHow: "How it was done", bpCaption: "Each dot is a combination. Green: within the limits. The line: only {c} changes.", bpCaptionPlain: "Each dot is a combination. Green: within the limits.",
 };

@@ -1,4 +1,4 @@
-/* Rule H6, in Results' first line: the best, the best 10 or all that hold as CSV or Excel - each with its inputs, results,
+/* Rule H6, in Results' first line: the page for the boss, the best, the best 10 or all that hold as CSV or Excel - each with its inputs, results,
    rounds, how many scenarios and the command that runs it - and the command of the best alone. The rows are the server's
    (/api/sweep/best). */
 import { useT, type TFn } from "../../i18n";
@@ -31,7 +31,7 @@ async function copyCommand(t: TFn, study: Study): Promise<void> {
   notify(t("tpExCopied", { cmd: iso(cmd) }), "info", 9000);
 }
 
-export default function ExportBest({ study }: { study: Study }) {
+export default function ExportBest({ study, onBoss }: { study: Study; /** *Page for the boss* */ onBoss: () => void }) {
   const t = useT();
   const lang = useApp((x) => x.lang);
   const none = !study.answer || bestIndex(study) < 0;
@@ -40,6 +40,8 @@ export default function ExportBest({ study }: { study: Study }) {
   const run = (f: () => Promise<void>) => () => { void f().catch(notifyError); };
   const both = (which: Which): MenuItem[] => [{ label: t("tpExCsv"), run: run(() => save(t, study, which, ".csv")) }, { label: t("tpExExcel"), run: run(() => save(t, study, which, ".xlsx")) }];
   const items: MenuItem[] = [
+    { label: t("tpBoss"), title: t("tpBossTip"), cmd: "sw-boss", run: onBoss },
+    { label: "", sep: true, run: () => {} },
     { label: t("tpExBest"), disabled: none, why, run: () => {}, items: both("best") },
     { label: t("tpExTop", { n: TOP }), disabled: none, why, run: () => {}, items: both("top") },
     { label: t("tpExHolding", { n: heldOf(study).toLocaleString(lang === "he" ? "he-IL" : "en-US") }), disabled: none, why, run: () => {}, items: both("holding") },
@@ -48,5 +50,5 @@ export default function ExportBest({ study }: { study: Study }) {
     { label: "", sep: true, run: () => {} },
     { label: t("tpExCopy"), disabled: none, why, run: run(() => copyCommand(t, study)) },
   ];
-  return <button className="btn outline tp-export" data-act="export" onClick={(e) => openUnder(e, items)}>{t("tpExport")} ▾</button>;
+  return <button className="btn outline tp-export" data-act="export" onClick={(e) => openUnder(e, items)}>{t("swExportTable")} ▾</button>;
 }

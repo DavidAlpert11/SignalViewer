@@ -299,7 +299,7 @@ export interface View {
    *  before `show`; read only to open older studies */
   onlyHolding?: boolean;
   /** which sets the results show - the table, the lines and the export alike (owner, 2026-11-02):
-   *  "all", "holds", "fail" or a group's id (missing: holds; an older study's onlyHolding false: all) */
+   *  "all", "holds", "fail" or a group's id (missing: all) */
   show?: string;
   /** Split by: the value of the split condition the results are for (missing / null: all together) */
   splitValue?: string | number | null;
@@ -395,6 +395,8 @@ export interface Density {
 export interface DensityCells { a: number[]; b: number[]; s: number[]; n: number[] }
 
 export interface Answer {
+  /** the question it answers */
+  asked?: Question;
   counts: { sets: number; holding: number; complete: number; combos: number; rows: number };
   conditions: { label: string; column: string; met: number; needed?: number;
     /** R48-A3 (limits together): sets that would hold were this the only limit dropped; the value it would have to

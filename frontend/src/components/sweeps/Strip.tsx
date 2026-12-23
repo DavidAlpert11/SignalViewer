@@ -6,7 +6,7 @@ import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { pickPaths, useApp } from "../../store";
 import { Icon } from "../../icons";
-import { askAgain, canTick, changeTable, count, fromRecordings, isLast, useStrip, type Asked } from "../../sweeps/strip";
+import { askAgain, canTick, changeTable, count, fromRecordings, isLast, type Asked, type useStrip } from "../../sweeps/strip";
 import { addReady, joinAll, takeOut, togetherOf } from "../../sweeps/readyTables";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
@@ -27,9 +27,9 @@ const menuAt = (e: React.MouseEvent, items: Parameters<typeof openMenu>[1]) => {
   openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent, items);
 };
 
-export default function Strip({ study, place }: { study: Study; place: "data" | "results" }) {
+export default function Strip({ study, place, got }: { study: Study; place: "data" | "results"; got: ReturnType<typeof useStrip> }) {
   const t = useT();
-  const { s, busy, error } = useStrip(study);
+  const { s, busy, error } = got;
   const [open, setOpen] = useState(false);
   const [why, setWhy] = useState<number[] | null>(null);
   const [asked, setAsked] = useState<Asked[]>([]);

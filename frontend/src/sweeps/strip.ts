@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { stripApi, type Answers, type Chip, type StripAnswer } from "./stripApi";
 import { useSweeps, wireQuestion, type Study } from "./state";
 import { useApp } from "../store";
-import { editStudy, useStudyPanel } from "./studyStore";
+import { editStudy, roundChoice, useStudyPanel } from "./studyStore";
 import type { Study as StudyFile } from "./studyTypes";
 
 export function useStrip(study: Study): { s: StripAnswer | null; busy: boolean; error: string } {
@@ -61,6 +61,10 @@ export async function count(s: StripAnswer, what: "only" | "all" | "on" | "off",
 }
 /** the last one counted cannot be unticked */
 export const isLast = (s: StripAnswer, c: Chip): boolean => c.counted && countable(s).filter((x) => x.counted).length === 1;
+
+/** C1, *Go on without them*: the runs that did not come back are left as they are - kept on the study, one Undo. */
+export const goOnWithout = (w: { round?: number | null; rounds?: number[] }): void =>
+  editStudy((x) => ({ ...x, gone_on_without: [...new Set([...roundChoice(x, "gone_on_without"), ...(w.rounds ?? (typeof w.round === "number" ? [w.round] : []))])].sort((a, b) => a - b) }));
 
 /** A table from outside to be asked about (N): its file; `id`: one the study has already, with the answers it was taken with. */
 export interface Asked { file: string; id?: string; answers?: Answers }

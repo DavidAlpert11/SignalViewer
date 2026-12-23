@@ -7,8 +7,8 @@ import type { MenuItem } from "../../store";
 import { openUnder } from "./exportMenus";
 import "./frame.css";
 
-/** ok: it holds, a green star; luck: may be chance, a grey one; open: nothing to star yet (none holds, runs missing) */
-export type Mark = "ok" | "luck" | "open" | null;
+/** wait: its place is kept, so that nothing moves when it comes; ok: it holds, a green star; luck: may be chance, a grey one; open: nothing to star yet (none holds, runs missing) */
+export type Mark = "ok" | "luck" | "open" | "wait" | null;
 
 export interface MoreGroup { title?: string; items: (MenuItem | false | null | undefined)[] }
 /** The most lines *More* may have: what does not fit has no place here (T2.11). */
@@ -47,7 +47,7 @@ export default function AnswerFrame({ step, above, mark = null, title, tone, lea
         <div className="fr-say">
           {above}
           <h1 className={`fr-answer${tone ? ` ${tone}` : ""}`} data-mark={mark ?? undefined}>
-            {(mark === "ok" || mark === "luck") && <span className={`fr-star ${mark}`} aria-hidden="true">★</span>}{title}</h1>
+            {(mark === "ok" || mark === "luck" || mark === "wait") && <span className={`fr-star ${mark}`} aria-hidden="true">★</span>}{title}</h1>
           {lead && <p className="fr-lead">{lead}</p>}
           {said.map((x, i) => <div key={i} className="fr-note">{x}</div>)}
         </div>

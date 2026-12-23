@@ -8,10 +8,13 @@
      NextStep                   Run: the proposal (NextRunsView) and running it (RunPanel)
      DataStep                   Data: the one parallel plot and the table of its lines (PlotToolbar, ParallelPlot, AxisMenu,
                                 SetsTable, RawStep); at the side the tables (Navigator), the groups, what is shown now
-     ResultsStep                Results: the best (BestSet), the ranking, the charts (Desk), Decide (AcrossView), Together
-                                (StudyPanel, a study file of several systems); at the side ResultsSide
+     AnswerFrame                the top of a step: what was asked, the answer, its reason, the buttons, *More*
+     ResultsStep                Results: the answer (sweeps/conclusion.ts), the one picture (OnePicture) with the lines that
+                                switch it (AskLines), the good places (PlacesList), the choice (ChooseOne), the recordings
+                                (Recorded); from *More* the charts (Desk), Decide (AcrossView), Together (StudyPanel) and
+                                what ResultsPanels has
+     Checked                    what was checked, one line; opened: the values, the limits, the strip of what is computed
      SetDetail                  one set on the right: why it fails, its runs, its recordings
-     Places                     what other packages fill: the strip, the plot's Show, Export the best, the page to send
    State: sweeps/state.ts. Styles: ./sweeps.css (its own file, to restyle the area alone). */
 import { Words } from "../../i18n";
 import { RECORDING_WORDS } from "../../sweeps/i18n";
@@ -51,7 +54,7 @@ import { useStudySide } from "../../sweeps/studySide";
 import NextStep from "./NextStep";
 import { RolesCenter, RolesSide } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
-import ResultsSide from "./ResultsSide";
+import { useScreen } from "../../sweeps/screen";
 import { StepFoot } from "./StepNav";
 import { TogetherTabs } from "./CenterTabs";
 import SetDetail from "./SetDetail";
@@ -176,17 +179,19 @@ function StudyFlow() {
   const [navW, setNavW] = usePanelWidth("swNav", 260);
   const box = useRef<HTMLDivElement>(null);
   const ofStudy = useStudySide();
+  const groups = useScreen(study?.tableId ?? "").groups;
   const empty = <p className="empty-note sw-flow-empty">{t("flNeedsTableHint")}</p>;
   let body: React.ReactNode;
   if (step === "data") {
-    // the groups and what is shown now on the start side (a study of several systems: its systems too), the data in the middle
+    // the data takes the width (T): the groups and what is shown now beside it only once asked for (*More*), a study of several
+    // systems its systems
     const middle = common && demo && part === "about" ? <div className="cp-panel dm-panel dm-about"><HowItWorks /></div>
       : study && part !== "data" ? <StudyView study={study} /> : <NoRuns step="data" />;
-    const own = !!study && part !== "data" && part !== "about", side = ofStudy || (own && (!!study.answer || study.evaluating));
+    const own = !!study && part !== "data" && part !== "about", side = ofStudy || (own && groups && !!study.answer);
     // (one tree with the side or without it: what is open in the middle stays open when the groups come and go)
     body = (
       <div className="sw-ws" ref={box} style={{ gridTemplateColumns: side ? `${navW}px minmax(0, 1fr)` : "minmax(0, 1fr)" }}>
-        {side && <DataSide>{own && study.answer && <><GroupsPanel study={study} /><NowShown study={study} /></>}</DataSide>}
+        {side && <DataSide>{own && groups && study.answer && <><GroupsPanel study={study} /><NowShown study={study} /></>}</DataSide>}
         {side && <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: navW - 3 }} width={navW} setWidth={setNavW} grow={+1} def={260}
           max={() => Math.min(480, (box.current?.clientWidth ?? window.innerWidth) - MIN_MIDDLE)} />}
         {middle}
@@ -309,9 +314,7 @@ function StudyView({ study }: { study: Study }) {
     const h = window.setInterval(() => useSweeps.getState().checkChanged(), 3000);
     return () => window.clearInterval(h);
   }, [study.tableId, study.path]);
-  // the Data step's side is the navigator (StudyFlow): the tables, the groups, what is shown now
-  const side = step === "raw" ? null : step === "roles" ? <RolesSide study={study} />
-    : <ResultsSide study={study} />;
+  const side = step === "roles" ? <RolesSide study={study} /> : null;            // Results and Data have the whole width (T)
   const noParams = !activeParams(study).length;
   // the side panels: widths dragged (and remembered) as in Recordings, the steps' panel can be hidden
   // the steps' panel: about 220 to 320 px (owner, 2026-11-02)

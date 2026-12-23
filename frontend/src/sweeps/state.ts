@@ -19,7 +19,7 @@ import { filterParts, runsTabAsk } from "./tabs";
 import { emptyQuestion, emptyView, materialize, newGoal, normCenter, upgradeQuestion, type Answer, type Condition, type Filter, type GoalVariant, type LogEntry, type Question, type View } from "./model";
 import { changes, entry, withEntry, withIteration } from "./journal";
 import { isOwn, putKept, type KeptStudy } from "./keptStudies";
-import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, defaultAxes, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, withNewOptAxes } from "./studyState";
+import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, nextAxes } from "./studyState";
 import type { Part, SavedStudy, Study, StudyColumn, SweepsState, TemplateResult } from "./studyState";
 export * from "./studyState";
 
@@ -530,7 +530,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
         }
         return materialize(n);
       });
-      if (p.goal) patchV((v) => (v.axes.includes("#goal") ? v : { ...v, axes: [...v.axes, "#goal"], colorBy: v.colorBy ?? "#holds" }));
+      if (p.goal) patchV((v) => ({ ...v, colorBy: v.colorBy ?? "#holds" }));
     },
     setHoldValues: (column, values) => { patchQ((q) => ({ ...q, holdValues: { ...q.holdValues, [column]: values } })); refreshSummary(); },
     addCondition: (c) => patchG((g) => ({ ...g, conditions: [...g.conditions, c] })),
@@ -671,7 +671,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       const draw = s.view.mode === "runs" ? drawOf(s) : undefined;
       sweepApi.evaluate(s.tableId, wireQuestion(s), s.view.mode === "runs", draw, "answer").then((w) => {
         if (evalSeq.get(s.tableId) !== my) return;
-        const answer: Answer = { counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo, missed: w.missed, leftOut: w.leftOut, warnings: w.warnings,
+        const answer: Answer = { asked: s.question, counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo, missed: w.missed, leftOut: w.leftOut, warnings: w.warnings,
           sets: w.sets.map((c) => decodeCol(c)),
           runs: w.runs && { ...w.runs, columns: w.runs.columns.map((c) => decodeCol(c, "run")), selKey: draw?.key } };
         // the iteration (the tables merged so far) with this answer: how many hold, the best goal
@@ -681,7 +681,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
         onItsTable((x) => ({ ...x, answer, evaluating: false, evalError: "",
           // one value of a split condition is not an iteration of the study
           iterations: x.view.splitValue !== undefined && x.view.splitValue !== null ? x.iterations : withIteration(x.iterations, x, heldOf({ ...x, answer }), answer.counts.sets, best),
-          view: x.view.axes.length ? { ...x.view, axes: withNewOptAxes(x.view.axes, x.answer, answer) } : { ...x.view, axes: defaultAxes(answer) } }));
+          view: { ...x.view, axes: nextAxes(x.view.axes, x.answer, answer, s.question) } }));
       }).catch((e) => {
         if (evalSeq.get(s.tableId) !== my) return;
         onItsTable((x) => ({ ...x, evaluating: false, evalError: (e as Error).message }));

@@ -460,30 +460,36 @@ export const fits = (t: SweepTemplate, cols: { name: string }[]) => {
   return used.length > 0 && used.every((c) => have.has(c.name));
 };
 
-/** The axes a new answer starts with: the parameters, then the outputs - none that tell nothing. */
-/** The optimization's axes (S19): the goal, the rank, the other objectives and the score - drag on
- *  them in the lines to keep the best and see their parameters. */
-const optAxes = (a: Answer) => a.sets.filter((c) => c.name === "#goal" || c.name === "#score" || /^#obj\d+$/.test(c.name)
-  // FT9: whether a set holds, an axis of its own (✓ / ✗) when the goal has conditions
-  || (c.name === "#holds" && a.conditions.length > 0)
-  // the rank is always there, empty with nothing to optimize
-  || (c.name === "#rank" && c.values.some((x) => Number.isFinite(x)))).map((c) => c.name);
-
-export function defaultAxes(a: Answer): string[] {
-  const keep = a.sets.filter((c) => (c.group === "param" || c.group === "output" || c.group === "derived") && !c.constant);
-  // the parameters, then outputs up to 8 axes in all: more is unreadable (add any with Columns),
-  // then the optimization's
-  const params = keep.filter((c) => c.group === "param").map((c) => c.name);
-  const rest = keep.filter((c) => c.group !== "param").map((c) => c.name);
-  return [...[...params, ...rest].slice(0, Math.max(8, params.length + 2)), ...optAxes(a)];
+/** What the goal judges (T3): what is optimized, and each limited column's worst case that is not one of them. */
+function judgedAxes(a: Answer, q: Question): string[] {
+  const own = new Set([q.goal?.column, ...q.objectives.map((o) => o.column)]);
+  const seen = new Set<string>();
+  return a.sets.filter((c) => {
+    if (c.name === "#goal" || c.name === "#score" || /^#obj[1-9]\d*$/.test(c.name)) return true;
+    const col = c.part === "worst" ? q.conditions[c.condition ?? -1]?.column : undefined;
+    if (!col || own.has(col) || seen.has(col) || a.sets.some((x) => x.group === "param" && x.name === col)) return false;
+    seen.add(col);
+    return true;
+  }).map((c) => c.name);
 }
 
-/** The axes with the optimization's columns that have just appeared (a goal or an objective just
- *  set) - not those the user took away while they were there. */
-export function withNewOptAxes(axes: string[], prev: Answer | null, a: Answer): string[] {
-  if (!prev) return axes;
-  const had = new Set(optAxes(prev));
-  const add = optAxes(a).filter((n) => !had.has(n) && !axes.includes(n));
+/** The axes a new answer starts with: the inputs and what the goal judges; with no goal yet the inputs and the outputs, up to
+ *  8 in all (more is unreadable: any can be added with Columns). None that tells nothing. */
+export function defaultAxes(a: Answer, q: Question): string[] {
+  const keep = a.sets.filter((c) => (c.group === "param" || c.group === "output" || c.group === "derived") && !c.constant);
+  const params = keep.filter((c) => c.group === "param").map((c) => c.name), judged = judgedAxes(a, q);
+  if (judged.length) return [...params, ...judged];
+  return [...params, ...keep.filter((c) => c.group !== "param").map((c) => c.name)].slice(0, Math.max(8, params.length + 2));
+}
+
+/** The axes after a new answer: still the first ones (nobody chose any) - this answer's own; else as chosen, with what the
+ *  goal has just begun to judge. */
+export function nextAxes(axes: string[], prev: Answer | null, a: Answer, q: Question): string[] {
+  if (!axes.length) return defaultAxes(a, q);
+  const was = prev?.asked;
+  if (!prev || !was) return axes;
+  if (JSON.stringify(axes) === JSON.stringify(defaultAxes(prev, was))) return defaultAxes(a, q);
+  const had = new Set(judgedAxes(prev, was)), add = judgedAxes(a, q).filter((n) => !had.has(n) && !axes.includes(n));
   return add.length ? [...axes, ...add] : axes;
 }
 
