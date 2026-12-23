@@ -691,7 +691,7 @@ def results_dir(s: studies.Study, table: str, k: Optional[int] = None) -> str:
             vals["program_dir"] = program_dir(s)
             if not vals["program_dir"]:
                 raise LauncherError("The results go into the program folder, and there is no Program folder: "
-                                    "give the program with its folder in Next runs > 1 The program.")
+                                    "give the program with its folder in Run > Program.")
         d = ph.render(R["dir"], vals, "raw", "results.dir")
         return os.path.normpath(d if os.path.isabs(d) else os.path.join(s.folder, d))
     pat = ph.render(s.launcher.results.glob, {"run_id": "*", "table": table}, "raw", "results.glob")
@@ -871,7 +871,7 @@ def run_command(s: studies.Study, vals: Dict[str, Any], lists: Dict[str, List[st
     if cfg["folder"]:
         start = program_dir(s)
         if not os.path.isdir(start):
-            raise LauncherError(f"There is no program folder {start}: check it in Next runs > 1 The program.")
+            raise LauncherError(f"There is no program folder {start}: check it in Run > Program.")
     elif cfg["in_program"]:
         start = program_folder(args)
     if cfg["relative"]:
@@ -1420,7 +1420,7 @@ def numbered(s: studies.Study, cfg: Dict[str, str], args: List[str], start: str,
     """A run's command by its number: (what is started, the JSON file, the run's entry in it - the arguments)."""
     if run_settings(s)["per_run"]:
         raise LauncherError("A run by its number reads its command from one file in the folder the program starts in, so it "
-                            "does not go with a work folder per run: turn one of them off in Next runs > Advanced options.")
+                            "does not go with a work folder per run: turn one of them off in Run > Advanced.")
     f = ph.render(cfg["file"], {"study_dir": s.folder, "round": k}, "raw", "by_number.file")
     n = _program_words(args)
     return [*args[:n], cfg["flag"], str(index)], os.path.normpath(os.path.join(start, f)), command_text(args[n:])
@@ -1611,7 +1611,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                 os.makedirs(d, exist_ok=True)
             except OSError as e:
                 raise LauncherError(f"The results folder {d} cannot be made: {e.strerror or e}. Choose another folder in "
-                                    "Next runs > 3 The results.") from None
+                                    "Run > Results.") from None
     if not L.submit:
         raise LauncherError("The launcher block has no submit command: set it to your launcher's command line, "
                             "e.g. [\"C:/Tools/launcher.exe\", \"--exe\", \"{{sim_exe}}\", \"--list\", \"{{params_files}}\"].")
@@ -3081,7 +3081,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             runs[-1].update(reason=bad_runs[p.run_id], why={"code": "bad_file"})
         elif state == "failed" and code == TIMED_OUT and run_limit:
             runs[-1]["reason"] = (f"ran longer than {run_limit:g} s (the run's time limit) and was stopped. Raise the limit in "
-                                  "Next runs > Advanced options, or see the run's log for where it hung.")
+                                  "Run > Advanced, or see the run's log for where it hung.")
             runs[-1]["why"] = {"code": "time_limit", "limit_s": run_limit}
         if state == "failed" or (state == "done" and (not in_dir or p.run_id in in_rows)):
             p.state = state                      # (a result seen only by its name waits for the merged table)

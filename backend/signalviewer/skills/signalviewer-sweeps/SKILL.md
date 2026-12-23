@@ -81,7 +81,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - Before any round: `signalviewer-cli study-preview STUDY --json` - the sets, the exact commands, the folders, what is
      missing; exit 1: not ready, say why. One run first: `study-try STUDY --yes` (`outputs_found`: the results it wrote
      that the study does not have; `--take-outputs miss,time` adds them).
-   - The space (Columns and goal) and the round (Next runs): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
+   - The space (Columns and goal) and the round (Run): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
      counts them; `signalviewer-cli study-set STUDY --space "Kd=1:1:15, 18" --space wind=0,5,10 --start-pick spread
      --start-n 20` changes them.
    - The next round's engine: `signalviewer-cli study-set STUDY --strategy pool|near|genetic|external|manual`

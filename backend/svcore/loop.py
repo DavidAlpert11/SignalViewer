@@ -929,7 +929,7 @@ def _propose_branches(s: studies.Study, how: str, manual: Optional[Dict[str, Any
     from svcore.sweep.options import path_label
     paths = branches.live(s)
     if not paths:
-        raise L.LauncherError("Every branch of the design choices is stopped: start one again in Next runs (Branches).")
+        raise L.LauncherError("Every branch of the design choices is stopped: start one again in Run > Advanced (Branches of the design choices).")
     per, counts, notes = [], {}, {}
     for path in paths:
         b = branches.view(s, path)
