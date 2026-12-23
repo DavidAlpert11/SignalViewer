@@ -781,6 +781,8 @@ def wants_samples(s: studies.Study, rk: Optional[Dict[str, Any]] = None) -> bool
 
 
 def _tables_empty(s: studies.Study) -> bool:
+    if not s.history and s.path:
+        s = L.claimed(s)[0]                 # E1: what is there may be another study's rounds - this one starts beside them
     return all(not s.table_files(t) for t in s.tables)
 
 
