@@ -261,7 +261,9 @@
 .sw-welcome, .sw-study-wrap { position: relative; }
 /* SM-E20: at the end corner, above the band where a step's Back / Next (and Columns' "Next: run it") sit - a message
    never covers the way on; it goes by itself (the store's timer) or with its x */
-.sw-notices { inset-inline-start: auto; inset-inline-end: 16px; bottom: 68px; max-height: calc(100% - 120px); z-index: 60; }
+.sw-notices { position: absolute; height: auto; inset-inline-end: 16px; bottom: 68px; width: min(400px, calc(100% - 80px));
+  max-height: calc(100% - 120px); z-index: 60; display: flex; flex-direction: column; gap: var(--sp-2); pointer-events: none; }
+.sw-notices > * { pointer-events: auto; }      /* LK-1 made .notices a zero-height line with an inner dock; Sweeps keeps its own box */
 .sw-panel-toggle { flex: none; align-self: center; font-size: var(--fs-l); }
 .sw-panel-slot { flex: none; visibility: hidden; pointer-events: none; }
 [dir="rtl"] .sw-panel-toggle { transform: scaleX(-1); }

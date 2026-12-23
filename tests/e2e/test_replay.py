@@ -42,7 +42,7 @@ def test_delta_chips_and_timeline_window(pg):
     pg.mouse.down(); pg.mouse.move(b["x"] + b["width"] / 2 + 60, b["y"] + b["height"] / 2, steps=6); pg.mouse.up()
     r = S(pg, f"s.ranges[{json.dumps(key)}]")
     assert r[0] > 10.5 and abs((r[1] - r[0]) - 6) < 1e-6, r
-    pg.locator(".plot").first.click(position={"x": 60, "y": 12})
+    pg.locator(".plot").first.focus()               # KB-1: the plot is a focus stop (a click at its head's start opened the type menu)
     pg.keyboard.press("Backspace")
     pg.wait_for_function(f"(() => {{ const r = window.__sv.state().ranges[{json.dumps(key)}]; return r && Math.abs(r[0] - 10) < 1e-6; }})()")
 

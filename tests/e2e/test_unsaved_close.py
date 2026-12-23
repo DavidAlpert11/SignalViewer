@@ -79,7 +79,7 @@ def test_palette_recent_first_groups_keys_and_icons(pg):
     items = pg.locator(".pal-item")
     n = items.count()
     assert n > 10 and pg.locator(".pal-item svg").count() == n           # every row has its icon
-    assert pg.locator(".pal-item[data-cmd='reset'] .pal-keys .kbd").inner_text() == "R"
+    assert pg.locator(".pal-item[data-cmd='reset'] .pal-keys .kbd").inner_text() == "Space · R"
     pg.locator(".pal-item[data-cmd='reset']").click()
     pg.keyboard.press("Control+k")
     pg.wait_for_selector(".pal-head")

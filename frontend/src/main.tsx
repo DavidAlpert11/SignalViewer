@@ -45,6 +45,13 @@ installClosePrompt();                // W10: ask before closing with unsaved wor
 installNarrowFold();                 // REV-S4: a narrow window holds a side panel or the Inspector, not both
 
 // read-only hook for the automated conformance tests (tests/e2e)
+// The Sweeps hooks of the end-to-end tests exist before the Sweeps code is fetched (PF-1 fetches it later): a wait on
+// them then waits instead of throwing. sweeps/state.ts and sweeps/studyStore.ts replace them when they load.
+{
+  const w = window as unknown as { __svSweeps?: unknown; __svStudy?: unknown };
+  w.__svSweeps ??= new Proxy({}, { get: () => () => undefined });
+  w.__svStudy ??= { state: () => ({}) };
+}
 (window as unknown as { __sv: unknown }).__sv = { state: () => useApp.getState(), setState: useApp.setState,   // for the end-to-end tests
   // EX: an example opened by its id, as its menu entry does (tools/view_example.py; an id may not be in the menu yet)
   openExample: async (id: string) => {

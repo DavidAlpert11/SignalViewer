@@ -29,7 +29,9 @@ function useAlignedHeads(ref: RefObject<HTMLDivElement | null>, key: string) {
       for (const heads of rows.values()) {
         const h = Math.max(...heads.map((x) => x.need));
         for (const { head, need } of heads) {
-          const want = heads.length > 1 && need < h ? `${h}px` : "";
+          // one row of chips more is evened out; a head two rows taller is not copied to its neighbours - the room
+          // goes to their curves (FR2, test_plot_room: the first curve starts in the window's first 200 px)
+          const want = heads.length > 1 && need < h && h - need <= 28 ? `${h}px` : "";
           if (head.style.getPropertyValue("--head-h") !== want) { if (want) head.style.setProperty("--head-h", want); else head.style.removeProperty("--head-h"); }
         }
       }

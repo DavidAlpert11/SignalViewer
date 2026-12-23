@@ -192,7 +192,7 @@ def test_every_area_has_its_demo(pg):
     assert titles == ["a pump on a test bench", "a flight log, start to finish", "a model against its flight",
                       "a fault in one of three flights", "a report and its template", "a tuning and its working assumptions"], titles
     assert pg.locator(".examples-group").count() == 0                     # one level: no groups to read
-    assert "Help → Examples" in pg.locator(".examples-more").inner_text()
+    assert "Help ▸ Examples" in pg.locator(".examples-more").inner_text()
     groups = [(h, xs) for h, xs in _examples_menu(pg)]
     assert groups == MENU, groups
     assert sum(len(g[1]) for g in groups) == 22 and len(groups) == 6

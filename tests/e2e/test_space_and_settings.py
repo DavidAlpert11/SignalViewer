@@ -118,7 +118,9 @@ def test_no_key_acts_through_a_dialog_or_a_menu(pg):
     st = pg.evaluate("(() => { const s = window.__sv.state(); return [s.cursor.on, s.cursor.dual, !!s.playing, s.soloPlot] })()")
     assert st == [False, False, False, False], st
     assert pg.evaluate(ZOOMED) and pg.evaluate(LINKED)
-    pg.keyboard.press("Escape")
+    pg.keyboard.press("Escape")                    # LK-1: Settings' search has the focus - the first Esc empties what was typed
+    if pg.evaluate("window.__sv.state().settingsOpen"):
+        pg.keyboard.press("Escape")
     pg.wait_for_function("!window.__sv.state().settingsOpen")
     # a menu: the stage bar's More
     pg.locator(".stage-bar .stage-more").click()
