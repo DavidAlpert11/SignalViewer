@@ -4,11 +4,13 @@
 
 ### Added
 
+- **Columns, typed as in a spreadsheet.** The Columns table ends with an empty row: type a name, Enter, its values, Enter, the next name - no mouse. A row stays where you made it whatever role you give it; Alt+↑ / Alt+↓ (or the arrows at the row's end) move it, and `{{param_pairs}}` sends the inputs in the order you see. Paste lines from Excel into the empty row to add or update many columns at once (name, values, role), with one Undo. A scenario or parameter with no values says so in its row, and Next runs names it.
 - **Sweeps, the command:** type `{` and the field shows what can be put there (by name and by meaning; arrows, Enter, the mouse). With no command yet, the ready ones are in sight with their whole text. *My commands ▾ ▸ Take how another study runs…* takes the command, the program folder and the results folder from another `.svstudy.json`.
 - **Sweeps: *Start over…* is in sight in Next runs** once there are rounds, and a study opened with rounds from before says so with the same button. The columns, the goal and how it runs stay.
 
 ### Fixed
 
+- **Sweeps: values typed as a list (`10, 20, 40`) left round 1 with nothing to run** ("list index out of range" under the command). One scenario with no values made a round drop all its other scenarios.
 - **Sweeps: after a round 1 that failed whole, other columns were not sent.** The app sent round 1 again with the old columns; it is now made again from the columns of now.
 - **Sweeps, *Start over* lost what was typed since the last save** (new columns); the study is saved first.
 - **Sweeps: a round that failed whole was not known to the page** until the study was opened again, so there was nothing to start over.

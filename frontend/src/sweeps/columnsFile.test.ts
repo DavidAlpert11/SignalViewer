@@ -23,8 +23,10 @@ describe("the columns' file", () => {
     const was = load(start(), "name,role,values\nold,parameter,1:3\ngone,output,\n");
     const s = load(structuredClone(was), TEXT);
     expect(planColumns(s).map((c) => [c.name, c.role, c.text])).toEqual([["azimuth", "param", "0:10:180"], ["distance", "param", "500:250:3000"],
-      ["a", "param", "1, 2, 3"], ["b", "param", "4, 5, 6"], ["mode", "option", "fast, slow"], ["wind", "hold", "0, 5"], ["temp", "assume", "20, 40"],
+      ["a", "param", "1, 2, 3"], ["b", "param", "4, 5, 6"], ["wind", "hold", "0, 5"], ["temp", "assume", "20, 40"], ["mode", "option", "fast, slow"],
       ["miss_m", "output", ""], ["note", "ignore", ""]]);
+    expect(s.column_order).toEqual(planColumns(s).map((c) => c.name));          // CO-1: the file's order is the columns'
+    expect(columnsText(s).split("\n").slice(1, 10).map((l) => l.split(",")[0])).toEqual(s.column_order);
     expect(s.launcher?.sources).toEqual({ distance: "../model/config.xml" });
     expect(s.search?.constraints).toEqual(["azimuth + wind < 170"]);
     expect(s.search?.params?.a?.link).toBe("A");

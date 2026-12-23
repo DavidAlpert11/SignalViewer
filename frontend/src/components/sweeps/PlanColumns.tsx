@@ -5,18 +5,25 @@
    file's own `constraints` and `objective`); the tiles *In the envelope* and *Not run yet*; the side holds the goal's
    rarer parts, the linked parameters and the conditions on the inputs. Every edit is the study
    file's own blocks (sweeps/setup.ts) through editStudy - one Undo with the tables. Only what the runs are: how to
-   run them and round 1 are Next runs' (owner, 2026-12-12). */
-import { useState } from "react";
+   run them and round 1 are Next runs' (owner, 2026-12-12).
+   CO-1 (owner, 2026-12-23: "each time I pressed Enter it put the column somewhere and I had to look for it"): the rows
+   are in the user's order (`column_order`); the table ends with an empty row, and a list is typed as in a spreadsheet:
+   name, Enter, values, Enter, name ... A row is keyed by its place, not its name, so a rename or a move does not take
+   the focus away with the old row; where the focus goes after an edit is `go`. */
+import { useLayoutEffect, useRef, useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
-import { notifyError } from "../../sweeps/notify";
+import { notify, notifyError } from "../../sweeps/notify";
+import { isMany, pasteColumns } from "../../sweeps/pasteColumns";
+import { useSweeps } from "../../sweeps/state";
+import { keyOf } from "../../keys";
 import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
-import { addColumns, badLinks, dropColumn, dropScales, headerNames, linkGroups, mcOf, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
+import { addColumns, badLinks, columnNames, dropColumn, dropScales, headerNames, inColumnOrder, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
   setEnvelope, setLink, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanRole, setPlanTerm, setSource, type PlanRole } from "../../sweeps/setup";
 import MonteCarloSection from "./MonteCarloSection";
 import { baseOf } from "../../sweeps/columnRoles";
@@ -34,11 +41,18 @@ import { TreeEditor } from "./OptionsEditor";
 /** an input: its envelope (values to run) is typed here */
 const isInput = (r: PlanRole) => baseOf(r) === "param" || baseOf(r) === "hold";
 
-/** A text field written when it is left; the stored value shown again after an undo (key = the value). */
-function Cell({ value, onDone, label, ph, className }: { value: string; onDone: (v: string) => void; label: string; ph?: string; className?: string }) {
+/** A text field written when it is left; the stored value shown again after an undo (key = the value) or an edit not
+ *  taken (`onDone` says false). `onEnter`: where the focus goes after Enter. */
+function Cell({ value, onDone, onEnter, label, ph, className }: { value: string; onDone: (v: string) => void | boolean; onEnter?: () => void; label: string; ph?: string; className?: string }) {
   return <input key={value} className={`su-in${className ? " " + className : ""}`} defaultValue={value} aria-label={label} placeholder={ph} dir="ltr"
-    onBlur={(e) => { if (e.target.value !== value) onDone(e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />;
+    onBlur={(e) => { if (e.target.value !== value && onDone(e.target.value) === false) e.target.value = value; }}
+    onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); if (!e.ctrlKey && !e.metaKey) onEnter?.(); } }} />;
 }
+
+/** Where the focus goes once the table is drawn: a row's cell (`nth` control of the cell), or the empty row. */
+type Spot = "new" | { row: number; cell: number; nth?: number };
+const NAME = 0, ROLE = 1, VALUES = 2;
+const CONTROLS = "input, select, textarea, button";
 
 export default function PlanColumns() {
   const t = useT();
@@ -46,13 +60,75 @@ export default function PlanColumns() {
   const study = useStudyPanel((x) => x.study);
   const guess = useStudyPanel((x) => x.guess);
   const path = useStudyPanel((x) => x.path);
-  const [adding, setAdding] = useState(false);
+  const table = useRef<HTMLTableElement>(null), next = useRef<Spot | null>(null);
+  const [, redraw] = useState(0);
   const [files, setFiles] = useState(false);              // the File column, for a program whose values are fields of a file
   // EV1: the envelope counted by the server (linked parameters, the conditions, what was proposed) - never listed here
   const { pool, error: poolError } = usePool(study, path);
   const found = useCommands(Object.keys(study?.launcher?.sources ?? {}).length > 0).p?.sources ?? [];
+  useLayoutEffect(() => {
+    const to = next.current, body = table.current?.tBodies[0];
+    next.current = null;
+    if (!to || !body) return;
+    const at = to === "new" ? null : body.rows[to.row]?.matches("[data-col]") ? body.rows[to.row].cells[to.cell] : null;
+    const el = at?.querySelectorAll<HTMLElement>(CONTROLS)[typeof to === "object" ? to.nth ?? 0 : 0] ?? body.querySelector<HTMLElement>(".pl-new");
+    el?.focus();
+    if (el instanceof HTMLInputElement) el.select();
+  });
   if (!study) return null;
-  const cols = planColumns(study), r = readiness(study), mc = mcOf(study);
+  const cols = planColumns(study), r = readiness(study, guess), mc = mcOf(study);
+  const names = columnNames(study);
+  const rows = inColumnOrder(study, [...cols, ...(mc ? [{ name: mc.column, seeds: mc }] : [])]);
+  const go = (to: Spot) => { next.current = to; redraw((n) => n + 1); };
+  /** A name typed in the empty row: a new parameter at the end, or the row that has it already. */
+  const add = (typed: string): string => {
+    const n = typed.trim();
+    if (n && names.includes(n)) notify(t("plNameThere", { n: `\u2068${n}\u2069` }));
+    else if (n) editStudy((x) => setPlanRole(x, n, "param"));
+    return n;
+  };
+  const rename = (from: string, typed: string): boolean => {
+    const to = typed.trim();
+    if (!to || to === from) return false;
+    if (names.includes(to)) { notify(t("plNameThere", { n: `\u2068${to}\u2069` })); return false; }
+    editStudy((x) => renameColumn(x, from, to));
+    return true;
+  };
+  const spotOf = (el: HTMLElement): Exclude<Spot, "new"> | null => {
+    const td = el.closest("td"), tr = td?.closest("tr");
+    return td && tr?.dataset.col !== undefined ? { row: tr.sectionRowIndex, cell: td.cellIndex, nth: Math.max(0, [...td.querySelectorAll(CONTROLS)].indexOf(el)) } : null;
+  };
+  /** The row moved one place; what was being typed in it is written first, and the focus goes with it. */
+  const move = (at: Exclude<Spot, "new">, by: -1 | 1) => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    const now = columnNames(useStudyPanel.getState().study!), to = at.row + by;
+    if (to >= 0 && to < now.length) editStudy((x) => moveColumn(x, now[at.row], by));
+    go({ ...at, row: Math.max(0, Math.min(now.length - 1, to)) });
+  };
+  const onKeys = (e: React.KeyboardEvent<HTMLElement>) => {
+    const el = e.target as HTMLElement, k = keyOf(e.nativeEvent);
+    const at = spotOf(el);
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (k === "ArrowUp" || k === "ArrowDown")) {
+      e.preventDefault();                               // (Alt+Down on a list would open it)
+      if (at) move(at, k === "ArrowUp" ? -1 : 1);
+    } else if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === "z" || k === "y") && el instanceof HTMLInputElement && el.value === el.defaultValue) {
+      // the focus stays in the table after each edit: with nothing typed in the cell, Undo is the study's
+      e.preventDefault();
+      const st = useSweeps.getState();
+      if (k === "y" || e.shiftKey) st.redo(); else st.undo();
+      go(at ?? "new");
+    }
+  };
+  const onPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData("text");
+    if (!isMany(text)) return;
+    e.preventDefault();
+    let got = { taken: 0, bad: [] as number[] };
+    editStudy((x) => { const p = pasteColumns(x, text); got = p; return p.study; });
+    if (got.bad.length) notify(t("plPastedBad", { n: String(got.taken), l: got.bad.join(", ") }), "error", 12000);
+    else notify(t("plPasted", { n: String(got.taken) }));
+    go("new");
+  };
   const src = study.launcher?.sources ?? {}, withFiles = files || Object.keys(src).length > 0;
   const inputs = cols.filter((c) => isInput(c.role)).map((c) => c.name);
   const g = planGoal(study), weights = g.terms.length > 1;
@@ -71,6 +147,8 @@ export default function PlanColumns() {
     : r.fullRuns !== null ? fmtInt(Math.max(0, r.fullRuns - sent), lang) : "–";
   const countOf = (c: { name: string; count: number | null }) => pool?.params.find((x) => x.name === c.name)?.count ?? c.count;
   const seen = Object.fromEntries([...(guess?.params ?? []), ...(guess?.scenarios ?? [])].map((x) => [x.name, x.values]));
+  /** an input with nothing to run: said in its row, and named in Next runs (readiness) */
+  const lacks = (c: { name: string; text: string }) => !c.text && (r.noValues.params.includes(c.name) || r.noValues.scenarios.includes(c.name));
   /** what is asked of the column: an output, or a number we choose */
   const goalCells = (c: { name: string; role: PlanRole }) => {
     const out = c.role === "output", lim = g.limits[c.name] ?? {}, i = g.terms.findIndex((x) => x.column === c.name);
@@ -86,11 +164,11 @@ export default function PlanColumns() {
   };
   const paste = async () => {
     const line = await prompt(t("plPasteTitle"), t("plPasteLabel"), "");
-    const names = line ? headerNames(line) : [];
-    if (!names.length) return;
+    const header = line ? headerNames(line) : [];
+    if (!header.length) return;
     try {
-      const { roles } = await studyApi.fromHeader(names);
-      editStudy((x) => addColumns(x, Object.fromEntries(names.map((n) => [n, ({ param: "param", hold: "hold", output: "output", mc_seed: "mc_seed" } as Record<string, PlanRole>)[roles[n]] ?? "ignore"]))));
+      const { roles } = await studyApi.fromHeader(header);
+      editStudy((x) => addColumns(x, Object.fromEntries(header.map((n) => [n, ({ param: "param", hold: "hold", output: "output", mc_seed: "mc_seed" } as Record<string, PlanRole>)[roles[n]] ?? "ignore"]))));
     } catch (e) { notifyError(e); }
   };
   return (
@@ -98,7 +176,7 @@ export default function PlanColumns() {
       <aside className="side sw-left" aria-label={t("swStepColumns")}><div className="sw-left-body"><PlanSide /></div></aside>
       <main className="sw-center sw-plan-center">
         <div className="sw-toolrow" role="toolbar" aria-label={t("swStepColumns")}>
-          <button className="btn outline pl-add" onClick={() => setAdding(true)}><Icon.Plus width={14} height={14} /> {t("plAddColumn")}</button>
+          <button className="btn outline pl-add" onClick={() => go("new")}><Icon.Plus width={14} height={14} /> {t("plAddColumn")}</button>
           <button className="btn outline pl-paste" onClick={() => { void paste(); }}>{t("plPaste")}…</button>
           <ColumnsFileButton />
           {/* off by default: only for a program whose values are fields of a file; with one set it stays */}
@@ -113,36 +191,53 @@ export default function PlanColumns() {
           <Stat label={t("swCombos")} value={r.combos} />
         </div>
         <div className="sw-table-wrap">
-          <table className="sw-table sw-roles sw-goal-table sw-sticky-first pl-cols">
+          <table ref={table} className="sw-table sw-roles sw-goal-table sw-sticky-first pl-cols" onKeyDown={onKeys}>
             <thead><tr><th>{t("swColumn")}</th>
               <th>{t("swRole")}</th><th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th><th>{t("plCount")}</th><GoalHead weights={weights} />{withFiles && <th title={t("suSourcesTip")}>{t("plFile")}</th>}<th /></tr></thead>
             <tbody>
-              {cols.map((c) => (
-                <tr key={c.name} data-col={c.name} data-role={c.role} className={`${c.role === "ignore" ? "sw-unused" : ""}${g.limits[c.name] || g.terms.some((x) => x.column === c.name) ? " sw-goal-on" : ""}`}>
-                  <td className="sw-col-name"><Cell value={c.name} label={t("swColumn")} onDone={(v) => editStudy((x) => renameColumn(x, c.name, v))} /></td>
+              {rows.map((c, i) => ("seeds" in c ? (
+                /* MC: the seed column is the app's - its values are Monte Carlo's seeds (at the side), never typed here */
+                <tr key="mc" className="pl-mc-row" data-col={c.name} data-role="mc_seed" title={t("mcSeedRowHint")}>
+                  <td className="sw-col-name"><span className="sw-ellipsis">{c.name}</span></td>
+                  <td className="sw-role-cell"><RoleSelect name={c.name} value="mc_seed" where="plan" disabled onChange={() => {}} /></td>
+                  <td className="pl-envelope hint pl-mc-seeds">{t("mcSeedRow", { seeds: "" })}<bdi dir="ltr">{seedsText(c.seeds.seeds)}</bdi></td>
+                  <td className="num pl-count">{fmtInt(c.seeds.count, lang)}</td><td /><td /><td />{weights && <td />}{withFiles && <td />}<td /></tr>
+              ) : (
+                <tr key={i} data-col={c.name} data-role={c.role} className={`${c.role === "ignore" ? "sw-unused" : ""}${g.limits[c.name] || g.terms.some((x) => x.column === c.name) ? " sw-goal-on" : ""}`}>
+                  <td className="sw-col-name"><Cell value={c.name} label={t("swColumn")} onDone={(v) => rename(c.name, v)}
+                    onEnter={() => go({ row: i, cell: isInput(c.role) ? VALUES : NAME })} /></td>
                   <td className="sw-role-cell"><RoleSelect name={c.name} value={c.role} where="plan"
                     onChange={(role) => editStudy((x) => { x = setPlanRole(x, c.name, role); return isInput(role) ? x : setSource(x, c.name, ""); })} /></td>
                   <td className="pl-envelope">{isInput(c.role)
-                    ? <Cell value={c.text} label={t("plEnvelope")} className="pl-text"
+                    ? <><Cell value={c.text} label={t("plEnvelope")} className={`pl-text${lacks(c) ? " warn" : ""}`} onEnter={() => go("new")}
                         ph={seen[c.name] ? t("plSeen", { list: seen[c.name]!.slice(0, 6).join(", ") }) : c.role === "param" ? "1:1:15, 18" : c.role === "option" ? "A, B" : "0, 5, 10"}
                         onDone={(v) => editStudy((x) => setEnvelope(x, c.name, v))} />
+                      {lacks(c) && <span className="sw-warn pl-no-values">{t(baseOf(c.role) === "hold" ? "plNotSent" : "plNoValuesRun")}</span>}</>
                     : <span className="hint">{t(c.role === "output" ? "plWritten" : "plNotUsed")}</span>}</td>
                   <td className="num pl-count">{isInput(c.role) ? (countOf(c) === null ? (c.text ? t("plContinuous") : "–") : fmtInt(countOf(c)!, lang)) : ""}</td>
                   {goalCells(c)}
-                  {withFiles && <td className="pl-file">{isInput(c.role) && <SourceCell name={c.name} all={inputs} found={found} />}</td>}
-                  <td><button className="iconbtn" aria-label={t("suRemove", { name: c.name })} title={t("suRemove", { name: c.name })}
-                    onClick={() => editStudy((x) => dropColumn(x, c.name))}>×</button></td>
+                  {withFiles && <td className="pl-file">{isInput(c.role) && <SourceCell key={c.name} name={c.name} all={inputs} found={found} />}</td>}
+                  <td className="pl-row-tools">
+                    {([-1, 1] as const).map((by) => { const off = by < 0 ? i === 0 : i === rows.length - 1, say = t(by < 0 ? "plMoveUp" : "plMoveDown", { n: c.name });
+                      return <button key={by} className={`iconbtn sm pl-move${by > 0 ? " down" : ""}`} aria-label={say} title={`${say} (Alt+${by < 0 ? "↑" : "↓"})`} aria-disabled={off}
+                        onClick={(e) => { const at = spotOf(e.currentTarget); if (at && !off) move(at, by); }}><Icon.Up width={14} height={14} /></button>; })}
+                    <button className="iconbtn pl-remove" aria-label={t("suRemove", { name: c.name })} title={t("suRemove", { name: c.name })}
+                      onClick={() => editStudy((x) => dropColumn(x, c.name))}>×</button></td>
                 </tr>
-              ))}
-              {/* MC: the seed column is the app's - its values are Monte Carlo's seeds (at the side), never typed here */}
-              {mc && <tr className="pl-mc-row" data-col={mc.column} data-role="mc_seed" title={t("mcSeedRowHint")}>
-                <td className="sw-col-name"><span className="sw-ellipsis">{mc.column}</span></td>
-                <td className="sw-role-cell"><RoleSelect name={mc.column} value="mc_seed" where="plan" disabled onChange={() => {}} /></td>
-                <td className="pl-envelope hint pl-mc-seeds">{t("mcSeedRow", { seeds: "" })}<bdi dir="ltr">{seedsText(mc.seeds)}</bdi></td>
-                <td className="num pl-count">{fmtInt(mc.count, lang)}</td><td /><td /><td />{weights && <td />}{withFiles && <td />}<td /></tr>}
-              {adding && <tr><td colSpan={width}><Cell value="" label={t("swColumn")} ph={t("plNewColumn")} className="pl-new"
-                onDone={(v) => { setAdding(false); const n = v.trim(); if (n) editStudy((x) => setPlanRole(x, n, "param")); }} /></td></tr>}
-              {!cols.length && !adding && <tr><td colSpan={width} className="hint pl-empty">{t("plEmpty")}</td></tr>}
+              )))}
+              <tr key="new" className="pl-new-row"><td className="sw-col-name"><input className="su-in pl-new" aria-label={t("plNewColumn")} placeholder={t("plNewColumn")} dir="ltr"
+                onPaste={onPaste} onBlur={(e) => { add(e.target.value); e.target.value = ""; }}
+                onKeyDown={(e) => {
+                  const box = e.currentTarget;
+                  if (e.key === "Escape") box.value = "";
+                  if (!(e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) || e.ctrlKey || e.metaKey || !box.value.trim()) return;
+                  e.preventDefault();
+                  const n = add(box.value);
+                  box.value = "";
+                  const s = useStudyPanel.getState().study!, row = columnNames(s).indexOf(n), role = planColumns(s).find((c) => c.name === n)?.role;
+                  go({ row, cell: role && isInput(role) ? VALUES : ROLE });
+                }} /></td><td colSpan={width - 1} className="hint pl-new-hint">{t("plNewHint")}</td></tr>
+              {!cols.length && <tr><td colSpan={width} className="hint pl-empty">{t("plEmpty")}</td></tr>}
             </tbody>
           </table>
         </div>

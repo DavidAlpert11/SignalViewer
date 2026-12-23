@@ -71,6 +71,8 @@ export interface Study extends Extra {
   version: 1; name?: string;
   tables: StudyTable[];
   shared?: { name: string; tolerance?: number }[];
+  /** CO-1: the columns' order as the user set it in Columns (names not in it come after); {{param_pairs}} follows it */
+  column_order?: string[];
   combine?: { mode: "auto" | "minworst" | "pareto"; weights?: Record<string, number> };
   search?: { params: Record<string, SearchParam>; constraints?: string[] };
   /** SX3: the design choices (svcore/sweep/options.py; missing: none) - every table of the study that has the columns */

@@ -225,7 +225,7 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
   const status = useSweeps((s) => s.common.status);
   const { k, first, again } = useRound();
   const outdated = useSweeps((s) => !!s.common.loopProgress?.outdated);
-  const r = readiness(study);
+  const r = readiness(study, useSweeps((s) => s.common.guess));
   const miss = r.missing;
   const noGoal = !hasGoal(study);
   const setup = miss.filter((m) => m !== "command");
@@ -237,9 +237,11 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
       <RoundsSoFar />
       {again && !miss.length && <span className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</span>}
       {miss.length > 0 && <p className="card-meta rc-missing">{t("rcMissingList")}{" "}
-        {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => t(m === "params" ? "rcMissParams" : "rcMissRange")).join(", ")}</button>}
+        {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => (m === "params" ? t("rcMissParams") : t("rcMissRange", { list: r.noValues.params.join(", ") }))).join(", ")}</button>}
         {setup.length > 0 && miss.includes("command") && ", "}
         {miss.includes("command") && <button className="linklike rc-to-command" onClick={() => toRunSettings(".su-command")}>{t("rcMissCommand")}</button>}</p>}
+      {r.noValues.scenarios.length > 0 && <p className="card-meta sw-warn rc-no-values">{t("rcNoValues", { list: r.noValues.scenarios.join(", ") })}{" "}
+        <button className="linklike" onClick={() => goFlow("columns")}>{t("rcNoValuesGo")}</button></p>}
       {noGoal && <GoalNeeded first={first} />}
       <LoopSection k={k} first={first} missing={miss.length > 0} />
       {status && (
