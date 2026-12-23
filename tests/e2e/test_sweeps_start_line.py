@@ -70,7 +70,7 @@ def test_a_pasted_line_up_to_the_first_round(pg):
     pg.wait_for_selector(".sw-flow[data-flow=columns]")
     st = pg.evaluate(f"{STUDY}.study")
     assert st["launcher"]["submit"][1:] == ["sim.py", "-o", "{{results_dir}}", "-per", "{{run_index}}", "-perdata", "{{param_count}}", "{{param_pairs}}"]
-    assert os.path.normpath(st["launcher"]["workdir"]["folder"]) == folder and st["search"]["params"]["azimuth"]["values"] == [20, 40, 60, 80]
+    assert os.path.normpath(st["launcher"]["workdir"]["folder"]) == folder and st["search"]["params"]["azimuth"]["text"] == "20:20:80"
     # Save ▾ says what is in each, and when it was last saved
     pg.locator(".sa-open").click()
     assert pg.locator(".sa-row").evaluate_all("els => els.map((e) => e.dataset.save)") == ["study", "template", "export"]
@@ -90,7 +90,7 @@ def test_a_pasted_line_up_to_the_first_round(pg):
     with open(os.path.join(pg.env["out"], "line.svstudy.json"), encoding="utf-8") as f:
         sent = json.load(f)["history"][0]["proposals"]
     assert len(sent) == 8 and {p["state"] for p in sent} == {"done"}, sent
-    assert len(os.listdir(os.path.join(folder, "stat", "round_1"))) == 8                       # each run its own file
+    assert len([f for f in os.listdir(os.path.join(folder, "stat", "round_1")) if f.startswith("result_")]) == 8                       # each run its own file
 
 
 def test_a_row_is_corrected_and_a_windows_line_is_read(pg):
@@ -119,6 +119,7 @@ def test_build_it_with_me_writes_the_line(pg):
     _row(pg, "azimuth").locator(".ss-values").fill("20, 40")
     pg.wait_for_function("document.querySelector('.ss-open')?.innerText.includes('azimuth')")
     _row(pg, "azimuth").locator("[data-kind=param]").click()
+    _row(pg, "wind").locator(".ss-values").fill("0")
     pg.wait_for_function("document.querySelector('.ss-line-out').innerText.includes('sim.py -o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}')")
     pg.wait_for_function("document.querySelector('.ss-run1')?.innerText.includes('-per 1 -perdata')")
     pg.locator(".ss-go").click()

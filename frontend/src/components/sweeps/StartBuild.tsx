@@ -82,7 +82,7 @@ export default function StartBuild({ onDone, onBack }: { onDone: () => void; onB
         <div className="ss-build-out">
           <b>{t("ssBuildLine")}</b>
           {now?.b.refused ? <p className="rl error" role="alert">{now.b.refused.text}</p> : <pre className="ss-line-out" dir="ltr">{now?.b.command_text ?? "…"}</pre>}
-          {now?.run1 && <><b>{t("ssBuildRun1")}</b><pre className="ss-run1" dir="ltr">{now.run1}</pre></>}
+          {named.length > 0 && <><b>{t("ssBuildRun1")}</b>{now?.run1 ? <pre className="ss-run1" dir="ltr">{now.run1}</pre> : <span className="hint">{t("ssBuildRun1Wait")}</span>}</>}
         </div>
       </div>
       <div className="ss-go-row">

@@ -53,6 +53,7 @@ export const he: typeof en = {
   ssStyleFlags: "--name value",
   ssBuildLine: "הפקודה, נכתבת תוך כדי המילוי",
   ssBuildRun1: "ריצה 1",
+  ssBuildRun1Wait: "תופיע כאן אחרי שממלאים את התוכנית ואת הערכים של כל שם.",
   ssBuildRemove: "הסרת {name}",
   ssSave: "שמירה", ssSaveTip: "המחקר, תבנית, או קבצים לאחרים - ומתי נשמר לאחרונה",
   ssSaveStudy: "המחקר", ssSaveStudyWhat: "הכול, כולל הסבבים: ממשיכים איתו מחר.",

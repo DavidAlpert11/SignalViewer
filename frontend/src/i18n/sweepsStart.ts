@@ -55,6 +55,7 @@ export const en = {
   ssStyleFlags: "--name value",
   ssBuildLine: "The command, written as you fill it",
   ssBuildRun1: "Run 1",
+  ssBuildRun1Wait: "Shown here once the program and each name's values are filled.",
   ssBuildRemove: "Remove {name}",
   // Save ▾
   ssSave: "Save", ssSaveTip: "The study, a template, or files for others - and when it was last saved",
