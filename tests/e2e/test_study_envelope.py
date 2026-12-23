@@ -75,6 +75,10 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     for name, text in ENVELOPE.items():
         _field(pg, f".pl-cols tr[data-col='{name}'] .pl-text", text)
         pg.wait_for_function(f"document.querySelector(\".pl-cols tr[data-col='{name}'] .pl-text\").value === {json.dumps(text)}")
+    for name in ENVELOPE:                                                      # D5: a guessed kind is asked about, and no round goes before
+        kind = "hold" if name == "wind" else "param"
+        pg.locator(f".pl-cols tr[data-col='{name}'] [data-kind={kind}]").click()
+        pg.wait_for_selector(f".pl-cols tr[data-col='{name}'] [data-ask=kind]", state="detached")
     pg.locator(".pl-link-add").click()
     dlg = pg.locator(".dialog.small", has_text="move together")
     for n in ("Kp", "Ki"):

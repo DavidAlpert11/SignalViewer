@@ -160,7 +160,7 @@ export default function PlanColumns() {
     : r.fullRuns !== null ? fmtInt(r.fullRuns, lang) : paramNames(study).length ? t("plContinuous") : "–";
   const notRun = pool ? (pool.remaining_runs !== undefined && pool.runs !== null ? about(pool.remaining_runs) : "–")
     : r.fullRuns !== null ? fmtInt(Math.max(0, r.fullRuns - sent), lang) : "–";
-  const countOf = (c: { name: string; count: number | null }) => pool?.params.find((x) => x.name === c.name)?.count ?? c.count;
+  const countOf = (c: { name: string; count: number | null }) => c.count ?? pool?.params.find((x) => x.name === c.name)?.count ?? null;   // (the server answers a moment later)
   const seen = Object.fromEntries([...(guess?.params ?? []), ...(guess?.scenarios ?? [])].map((x) => [x.name, x.values]));
   /** an input with nothing to run: said in its row, and named in Next runs (readiness) */
   const lacks = (c: { name: string; text: string }) => !c.text && (r.noValues.params.includes(c.name) || r.noValues.scenarios.includes(c.name));
