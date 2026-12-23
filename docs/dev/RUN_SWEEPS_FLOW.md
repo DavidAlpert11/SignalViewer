@@ -148,7 +148,7 @@ takes the engineer's side for a study that runs (its own editor in every round);
 
 The tool of the people test is kept in `docs/dev/reviews/sf/people_test/` (its paths point to the scratchpad of the session that made it: change them first).
 
-## The agreed rules (2026-12-23: the owner said yes to the plan and to all eight questions; the agents signed these) 
+## The agreed rules (2026-12-23: the owner said yes to the plan and to all eight questions; all eight agents signed these) 
 They win over anything above that says otherwise. Acceptance checks: `docs/dev/reviews/sf/acceptance.md`.
 
 **A. One truth**
@@ -172,7 +172,8 @@ They win over anything above that says otherwise. Acceptance checks: `docs/dev/r
    round (kept on the study): the star returns and the count stays beside it. *Run until* never waits for this: a failed run is a fail, the loop goes on, the screen is amber at the end.
 2. How sure: the neighbours and the margin beside the star.
 3. A failed run is shown by its number and values, with the reason.
-4. Each set measured in one scenario only (ready tables): the sentence "each Kp+Ki was measured at one wind only", a table with one row per wind (best, file, how many hold) and a star in each row; no star over all. A tab of a table shows its name and
+4. In a ready table where any set missed a scenario: the sentence "n of m Kp+Ki were not measured at every wind", and one row per wind (best, file, how many hold) with a star in each row. A set that missed a scenario is "measured at 1 of 3 winds", never
+   a fail. A star over all only among sets measured in every scenario; if there are none, no such star. A tab of a table shows its name and
    count, a best only when all the sets ran in the same scenarios. Wind not used: "in every scenario" and "worst case" never appear; "wind was left out; the best was measured at wind 0" does. A ready table says "300 rows read, 0 without a result", not "came back".
 
 **D. What runs**
