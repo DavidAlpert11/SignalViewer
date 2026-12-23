@@ -359,7 +359,7 @@ function SeveralGoals({ study }: { study: Study }) {
       <p className="sw-step-intro"><b>{t(g.rankBy === "pareto" ? "swAcSeveralPareto" : "swAcSeveralScore")}</b> <bdi dir="ltr">{list}</bdi></p>
       <p className="hint">{t("swAcSeveralWhy")}</p>
       <div className="sw-row sw-across-bar">
-        <button className="btn primary sm sw-across-to-sets" onClick={() => useSweeps.getState().setView({ center: "lines", mode: "sets" })}>{t("swAcSeveralSets")} →</button>
+        <button className="btn primary sm sw-across-to-sets" onClick={() => useSweeps.getState().setView({ center: "lines" })}>{t("sfRanking")} →</button>
         <button className="btn sm sw-across-to-pareto" onClick={() => showPareto(study)}>{t("swShowPareto")} →</button>
         <button className="linklike sw-across-to-goal" onClick={() => goFlow("columns")}>{t("swAcSeveralOne")}</button>
       </div>

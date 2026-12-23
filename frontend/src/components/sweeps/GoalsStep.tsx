@@ -2,7 +2,8 @@
    on a column is a filter on it (at least / at most; an output in every scenario), what to optimize and how much it
    counts - cells of the column's own row (`useGoalCells`, shown by RolesStep). Beside the table: the goals (Goal 1, 2...
    to try what happens when a limit moves), how a set is judged, and under "More options" the rest (conditions in some
-   scenarios, expressions, robustness). Under it: what blocks, what ranks, the goals side by side. */
+   scenarios, expressions, robustness). Under it: what blocks, what ranks; the goals side by side are Results'. */
+import { goFlow } from "../../sweeps/goFlow";
 import { showPareto } from "../../sweeps/showPareto";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useT, type TFn } from "../../i18n";
@@ -212,7 +213,7 @@ export function GoalUnder({ study }: { study: Study }) {
           <button className="btn sm" onClick={() => showPareto(study)}>{t("swShowPareto")} →</button>
         </div>
       )}
-      {q.goals.length > 1 && <><h3 className="sw-sub">{t("swGoalsCompare")}</h3><GoalsCompare study={study} /></>}
+      {q.goals.length > 1 && <p className="hint"><button className="linklike sw-to-compare" onClick={() => goFlow("results")}>{t("sfGoalsInResults")}</button></p>}
     </div>
   );
 }
@@ -221,7 +222,7 @@ export function GoalUnder({ study }: { study: Study }) {
  *  the first set holds is a button that moves the limit there (one Undo step). */
 const BLOCKERS_SHOWN = 3;
 
-function Blockers({ study }: { study: Study }) {
+export function Blockers({ study }: { study: Study }) {
   const t = useT();
   const a = study.answer, g = study.question.goals[study.question.active];
   if (!a || !g.conditions.length || heldOf(study) > 0 || g.combine === "or") return null;
@@ -259,7 +260,7 @@ function unusedInGoals(study: Study): { goal: number; column: string }[] {
 }
 
 /** The goals side by side. */
-function GoalsCompare({ study }: { study: Study }) {
+export function GoalsCompare({ study }: { study: Study }) {
   const t = useT();
   const st = useSweeps.getState();
   const q = study.question;

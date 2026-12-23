@@ -1,6 +1,6 @@
 """The needle (owner, 2026-11-17: "in analysis it is critical to see every point - a skip can hide the problem";
 CLAUDE.md: no point is ever left out of a picture). One run far out among 200,000 must be drawn - in the pixels -
-in the Sweeps parallel plot above the cap (the Data step and All runs, density: the default). The recordings'
+in the Sweeps parallel plot above the cap (Data: a table with no parameter yet, and a line per run; density: the default). The recordings'
 views (time plot, X-Y, 3D, map track, error traces, envelope) are checked in backend/tests/test_needle.py."""
 import os
 
@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
-from test_sweeps_big_table import RAW_PLOT, _big_table, _cap  # noqa: E402
+from test_sweeps_big_table import _big_table, _cap  # noqa: E402
 from test_sweeps_flow import _idle, _open_table, _step, _tab  # noqa: E402
 
 NEEDLE_ROW, NEEDLE = 123_457, 40.0          # every other run's error is below ~20
@@ -41,21 +41,33 @@ def _drawn(pg):
                          timeout=60000)
 
 
-def test_the_needle_is_drawn_in_the_data_step_and_all_runs(pg, tmp_path):
+def _no_parameter(pg):
+    """The table as it is before any column is chosen: every input an output."""
+    _step(pg, "roles")
+    for c in ("gain", "rate"):
+        pg.locator(f"select[aria-label='Role of {c}']").select_option("output")
+        pg.wait_for_function(f"document.querySelector(\"select[aria-label='Role of {c}'][data-role='output']\")")
+    _step(pg, "raw")
+
+
+def test_the_needle_is_drawn_with_no_parameter_and_a_line_per_run(pg, tmp_path):
     _needle_table(tmp_path)
     _cap(pg, "50,000", "Every run (density)")
     _open_table(pg, tmp_path, "big_sweep.csv")
-    pg.locator("[role=tab]", has_text=RAW_PLOT).first.click()
-    _drawn(pg)
-    assert pg.evaluate(INK) > 20, "the needle is not drawn in the Data step's plot"
-    assert "200,000 of 200,000" in pg.locator(".sw-plotbar .sw-count").inner_text()
-    assert pg.locator(".sw-density").count() == 1                                  # said what the shades are
-    _step(pg, "results")
-    pg.locator(".sw-show select").select_option("all")
     _tab(pg, "runs")
     _idle(pg)
     _drawn(pg)
-    assert pg.evaluate(INK) > 20, "the needle is not drawn in All runs"
+    assert pg.evaluate(INK) > 20, "the needle is not drawn with a line per run"
+    assert "200,000 of 200,000" in pg.locator(".sw-plotbar .sw-count").inner_text()
+    assert pg.locator(".sw-density").count() == 1                                  # said what the shades are
+    _no_parameter(pg)
+    _drawn(pg)
+    assert pg.evaluate(INK) > 20, "the needle is not drawn for a table with no parameter"
+    assert "200,000 of 200,000" in pg.locator(".sw-plotbar .sw-count").inner_text()
+    # the table under the plot has it: sorted, the largest first
+    for _ in range(2):
+        pg.locator(".sw-raw th", has_text="error").click()
+    pg.wait_for_function("document.querySelector('.sw-raw tbody tr td:last-child').innerText === '40'")
 
 
 def test_a_sample_is_a_choice_and_is_said(pg, tmp_path):
@@ -63,6 +75,6 @@ def test_a_sample_is_a_choice_and_is_said(pg, tmp_path):
     _big_table(tmp_path)
     _cap(pg, "50,000", "A sample")
     _open_table(pg, tmp_path, "big_sweep.csv")
-    pg.locator("[role=tab]", has_text=RAW_PLOT).first.click()
+    _tab(pg, "runs")
     pg.wait_for_selector(".sw-sampled:has-text('Drawing 50,000 of 200,000 runs')")
     assert pg.locator(".pp canvas").get_attribute("data-density") == "0"

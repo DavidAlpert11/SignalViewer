@@ -186,7 +186,7 @@ export const en = {
   "how_link-tabs": "Keep the same time window on every tab",
   "how_link-tabs_s": "Link time ▾ in the plot bar ▸ …and every tab: a tab you switch to opens on the same time and cursors.",
   "how_every-scenario": "Run every scenario for each proposed set",
-  "how_every-scenario_s": "Sweeps ▸ Next runs ▸ The next round ▸ Scenarios: Every scenario (the default) - each proposed set runs in all of them, so its worst case and mean are over all; the line under it says the cost (8 sets × 6 scenarios = 48 runs). One per set (sampled) or Chosen ▸ to run fewer.",
+  "how_every-scenario_s": "Sweeps ▸ Run ▸ The next round ▸ Scenarios: Every scenario (the default) - each proposed set runs in all of them, so its worst case and mean are over all; the line under it says the cost (8 sets × 6 scenarios = 48 runs). One per set (sampled) or Chosen ▸ to run fewer.",
   wn_158_1: "Find anything by what you want to do: Ctrl+K understands English and Hebrew words (\"delete plot\", \"מחק גרף\"), Help ▸ What can it do? · How do I…? · What's new (its How do I…? tab) answers common tasks, and a greyed item says what it needs.",
   wn_158_2: "Two lines selected (Ctrl+click their chips): the stage bar shows them with A − B and Operations ▾ - the same as their right-click.",
   wn_158_3: "Remove this plot in a plot's ⋯ menu: the other plots keep their places, and Undo brings it back.",

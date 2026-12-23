@@ -2,11 +2,11 @@
    what to press, what you should see, what to press next, and where your own program goes. Each line's button does
    what it says; a line is ticked when its result is on screen (the rounds run, the stop reached). Shown while the
    case's own study is the one open; closed with its ×. */
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useT, type TKey } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
 import { Icon } from "../../icons";
-import { loopAction, showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
+import { loopAction, useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { useFlowStep, goFlow } from "./FlowNav";
 import { useSweeps } from "../../sweeps/state";
@@ -26,18 +26,6 @@ export default function CaseChecklist() {
   // SM-E20: the tables open in the area that are this case's own (under its folder) - another table open before the
   // case must not stand in for it (its Results were shown as the example's, and the steps ticked)
   const ownAt = useSweeps((s) => (c ? s.studies.findIndex((x) => norm(x.path).startsWith(dir(c.path))) : -1));
-  const others = useSweeps((s) => s.studies.length > 0);
-  const firstTable = useStudyPanel((s) => s.study?.tables[0]?.id ?? "");
-  const back = !!c && !isTableCase(c.id) && path !== "" && norm(path) === norm(c.path) && (p?.points.length ?? 0) > 0 && !p?.running;
-  // round 1 is back and a table of someone else is open: the store shows a study's first results only into an empty
-  // area, so the checklist opens the case's own table (and Results, as SR11 does)
-  const opened = useRef("");                                // the case whose table was opened this way (once per round 1)
-  useEffect(() => {
-    if (!back) { opened.current = ""; return; }                     // the case opened again: round 1 again
-    if (!c || ownAt >= 0 || !others || !firstTable || opened.current === c.path) return;
-    opened.current = c.path;
-    void showStudyTable(firstTable).then(() => goFlow("results")).catch(notifyError);
-  }, [c, back, ownAt, others, firstTable]);
   const found = useSweeps((s) => !!s.studies[s.active]?.question.options);
   // both kept for the case open now (another case, or the same written again, starts unseen and unfolded)
   const [seenAt, setSeenAt] = useState("");

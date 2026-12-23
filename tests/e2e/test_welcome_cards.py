@@ -200,7 +200,7 @@ def test_every_area_has_its_demo(pg):
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
     pg.wait_for_selector(".sw-step-btn[data-step='results']")
     pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc()?.view.step === 'results'")
-    pg.locator(".status", has_text="12 of 45 sets hold").wait_for()                   # the question came with it
+    pg.locator(".status", has_text="12 of 45 combinations hold").wait_for()                   # the question came with it
     pg.wait_for_selector(".demo-guide[data-demo='sweepTable'] .demo-next:has-text('Decide')")
 
 

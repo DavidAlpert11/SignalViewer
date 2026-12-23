@@ -1,6 +1,6 @@
-/* SX6: the best set of an answer and what "Run near it" does - shared by Results' card and the Goal step's line. */
+/* SX6: the best set of an answer, and the ways from it - Data, the next round. */
 import { useSweeps, type Study } from "./state";
-import { setColumns } from "./view";
+import { scopeMask, setColumns, showMask } from "./view";
 import { goFlow } from "./goFlow";
 import { editStudy, useStudyPanel } from "./studyStore";
 import { setNext } from "./setup";
@@ -11,6 +11,14 @@ export function bestIndex(study: Study): number {
   let best = -1;
   if (rank) for (let i = 0; i < rank.length; i++) if (Number.isFinite(rank[i]) && (best < 0 || rank[i] < rank[best])) best = i;
   return best;
+}
+
+/** *Show in Data*: this set's line in front - a line per combination, itself among those shown. */
+export function showInData(study: Study, set: number): void {
+  const st = useSweeps.getState(), show = showMask(study), scope = scopeMask(study);
+  if (scope && !scope[set]) st.restore(true);                       // an Exclude (or a Keep) of before took it off
+  st.setView({ mode: "sets", pinned: set, ...(show && !show[set] ? { show: "all" } : {}) });
+  goFlow("data");
 }
 
 /** Run near it: a study run from the app - its next round chosen near the best; a table alone - Next runs' *Near the

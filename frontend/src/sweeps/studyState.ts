@@ -272,9 +272,8 @@ export interface SweepsState {
   setAcross: (spec: AcrossSpec | null) => void;
   /** several columns' limits and what to optimize at once (the Goal step's bar) */
   setLimits: (cols: string[], p: { atLeast?: number | null; atMost?: number | null; optimize?: "" | "min" | "max" }, outputs: string[]) => void;
-  /** the Data step: Table or Parallel plot - the same for every table (UI only) */
-  dataTab: "table" | "plot";
-  /** each table's parallel plot as it was left (axes, filters, colour, zoom): kept across the tabs */
+  /** the plot of a table with no parameter yet, as it was left (axes, colour), and the run picked in any: UI only. Its
+   *  filters are the view's (view.filters), so a range dragged stays once a column is a parameter */
   rawViews: Record<string, RawView>;
   /** FR5: a table's Data view asked to sort by a column and tick the rows with a value (a demo's button shows its
    *  answer so); taken once by the table (UI only) */
@@ -367,7 +366,7 @@ export const isRecordings = (s: { studies: Study[]; active: number; common: { op
   !!s.studies[s.active]?.recordings && !s.common.open;
 
 export interface RawView {
-  axes: string[]; filters: Record<string, Filter>; colorBy: string | null;
+  axes: string[]; colorBy: string | null;
   scales: Record<string, Scale>; reversed: Record<string, boolean>;
   /** the run picked (a line clicked): marked in the Table too */
   picked?: number | null;
@@ -530,9 +529,16 @@ export function onTable(s: Study, i: number, from?: Record<string, { role: Role;
 export function drawOf(s: Study): DrawSpec {
   const { sweepLines: cap, sweepOver: over } = useApp.getState();
   const select = runSelection(s), pinned = s.view.pinned ?? null, axes = axesSpec(s), colour = colourSpec(s);
-  return { cap, select, pinned, over, axes, colour, key: JSON.stringify([cap, over, select, pinned, axes, colour ?? null]) };
+  // a line per run may have an axis, or its colour, of a column the question does not use (the round, a run's number)
+  const wanted = new Set([...s.view.axes, s.view.colorBy ?? ""]);
+  const columns = s.columns.filter((c) => wanted.has(c.name) && !usedInRuns(s, c)).map((c) => c.name);
+  return { cap, select, pinned, over, axes, colour, columns, key: JSON.stringify([cap, over, select, pinned, axes, colour ?? null, columns]) };
 }
+/** A column every line per run has (the inputs, the scenarios, the results); the others are asked for by name. */
+export const usedInRuns = (s: Study, c: StudyColumn): boolean =>
+  !s.question.removed.includes(c.name) && (c.role === "param" || c.role === "hold" || c.role === "output");
 interface DrawSpec {
+  columns: string[];
   cap: number; select: RunSelection; pinned: number | null; over: "density" | "sample";
   axes: { column: string; scale: string }[]; colour?: { column?: string; sets?: number[]; n: number }; key: string;
 }

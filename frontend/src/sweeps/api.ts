@@ -268,6 +268,9 @@ export const sweepApi = {
   rows: (id: string, offset: number, limit: number, sort?: string, desc?: boolean) =>
     call<{ total: number; offset: number; columns: string[]; rows: (string | number | null)[][]; index: number[] }>(
       `/api/sweep/rows?id=${encodeURIComponent(id)}&offset=${offset}&limit=${limit}${sort ? `&sort=${encodeURIComponent(sort)}&desc=${!!desc}` : ""}`),
+  /** the same page, of the lines the plot above it keeps (`question`: none before a column is a parameter) */
+  rowsOf: (id: string, of: { question?: WireQuestion; select: { filters: Record<string, WireFilter>; sets?: number[] | null } }, offset: number, limit: number, sort?: string, desc?: boolean) =>
+    call<{ total: number; offset: number; columns: string[]; rows: (string | number | null)[][]; index: number[] }>("/api/sweep/rows", { id, ...of, offset, limit, sort: sort ?? null, desc: !!desc }),
   /** the Data step's lines: every run up to `cap`, else a sample of those `filters` keep (+ the picked run) */
   raw: (id: string, draw: { cap: number; filters?: Record<string, WireFilter>; picked?: number | null; over?: string;
     axes?: { column: string; scale: string }[]; colour?: unknown }) =>
@@ -277,10 +280,10 @@ export const sweepApi = {
   /** `draw` with runs: the cap, the brush (above the cap the sample is of the runs it keeps) and the open set */
   /** `lane`: a newer call in the same lane of the table stops this one on a big table (the answer, the runs to draw) */
   evaluate: (id: string, question: WireQuestion, runs: boolean, draw?: { cap: number; select?: RunSelection; pinned?: number | null;
-    over?: string; axes?: { column: string; scale: string }[]; colour?: unknown }, lane?: "answer" | "runs") =>
+    over?: string; axes?: { column: string; scale: string }[]; colour?: unknown; columns?: string[] }, lane?: "answer" | "runs") =>
     heavy<WireAnswer>("evaluate", { id, question, runs, ...(runs && draw ? { cap: draw.cap, ...(draw.select ? { select: draw.select } : {}),
       ...(draw.pinned != null ? { pinned: draw.pinned } : {}), over: draw.over ?? "density", axes: draw.axes ?? [],
-      ...(draw.colour ? { colour: draw.colour } : {}) } : {}) }, lane),
+      ...(draw.colour ? { colour: draw.colour } : {}), ...(draw.columns?.length ? { columns: draw.columns } : {}) } : {}) }, lane),
   set: (id: string, question: WireQuestion, set: number, recordings?: { folder: string; pattern: string }) =>
     call<SetDetail>("/api/sweep/set", { id, question, set, ...(recordings ? { recordings } : {}) }),
   openRows: (name: string, columns: string[], rows: (string | number | null)[][]) => call<SweepOpened>("/api/sweep/open-rows", { name, columns, rows }).then(opened),

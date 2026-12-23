@@ -46,27 +46,31 @@ def _run_to_the_end(pg, case, runs_per_round):
 
 
 def test_a_round_that_comes_back_is_shown_in_results(pg):
-    """SR11 (the owner, 2026-12-15): round 1 of a study with a goal comes back straight in Results; a later round sent
-    from the study table's Next runs (where the next round is set up) says it came back, with *Show in Results*."""
+    """SF: every round ends in Results by itself (SR11 before it), whose main button is Plan round N; who went to
+    another step meanwhile gets a notice with *Show in Results*."""
     _open_case(pg, "one_at_a_time")
     box = pg.locator(".sw-case[data-case=one_at_a_time]")
     box.locator(".cs-send").click()
     pg.wait_for_selector(".sw-case[data-case=one_at_a_time] li[data-step='1'].done", timeout=120000)
-    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)        # not Data: the study has its goal
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)
     pg.wait_for_function("window.__svSweeps.col('Kp') && window.__svSweeps.idle()", timeout=30000)
     n1 = len(pg.evaluate("window.__svSweeps.col('Kp').values"))
-    pg.locator(".sw-step-btn[data-flow=next]").click()
+    came = "k => { const p = window.__svStudy.state().loopProgress; return p && !p.running && p.points.length === k }"
+    pg.locator(".sw-plan-round", has_text="Plan round 2").click()
     pg.wait_for_selector(".sw-flow[data-flow=next]")
     pg.locator(".lp-next").first.click()
-    _answer_clean(pg, "one_at_a_time")
-    pg.wait_for_function("(() => { const p = window.__svStudy.state().loopProgress; return p && !p.running && p.points.length === 2 })()",
-                         timeout=120000)
-    assert pg.locator(".sw-flow[data-flow=next]").count() == 1                  # set up the next round here: no jump
-    # SM-E20: the notice is clear of a step's Back / Next (on Columns, where they are at the foot of the side panel)
+    pg.wait_for_function(came, arg=2, timeout=120000)
+    pg.locator(".sw-flow[data-flow=results] .sw-plan-round", has_text="Plan round 3").wait_for(timeout=30000)
+    pg.wait_for_function("n => (window.__svSweeps.col('Kp')?.values.length ?? 0) > n", arg=n1, timeout=30000)
+    n1 = len(pg.evaluate("window.__svSweeps.col('Kp').values"))
+    # another step chosen while it runs: no jump, a notice
+    pg.locator(".sw-plan-round").click()
+    pg.locator(".lp-next").first.click()
     pg.locator(".sw-step-btn[data-flow=columns]").click()
-    pg.wait_for_selector(".sw-flow[data-flow=columns] .sw-step-foot")
-    toast, foot = pg.locator(".toast").last.bounding_box(), pg.locator(".sw-step-foot").bounding_box()
-    assert toast["y"] + toast["height"] <= foot["y"] or toast["x"] >= foot["x"] + foot["width"], (toast, foot)
+    pg.wait_for_selector(".sw-flow[data-flow=columns] .pl-cols")
+    pg.wait_for_function(came, arg=3, timeout=120000)
+    pg.locator(".toast button", has_text="Show in Results").wait_for(timeout=30000)
+    assert pg.locator(".sw-flow[data-flow=columns]").count() == 1
     pg.locator(".toast button", has_text="Show in Results").click()            # the notice's way there
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)
     pg.wait_for_function("n => (window.__svSweeps.col('Kp')?.values.length ?? 0) > n", arg=n1, timeout=30000)

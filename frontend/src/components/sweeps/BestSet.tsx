@@ -1,18 +1,17 @@
-/* The best set (S10). SX6 (owner, 2026-12-13: "the best set is a result - Results is where it belongs"): the card that
-   opens Results - what holds, the set ranked first, its goal, each limit's margin, and what to do with it (open it,
-   run near it, export its runs); the Goal step keeps one live line (GoalLine) that leads here. Shown once in full. */
-import { useT } from "../../i18n";
-import { pickPath } from "../../store";
-import { sweepApi } from "../../sweeps/api";
+/* The best set (S10). SX6 (owner, 2026-12-13: "the best set is a result - Results is where it belongs"): the first line of
+   Results - the set ranked first with every input, its goal, each limit's margin, and what to do with it (its line in
+   Data, open it, run near it, export, the page to send, the next round); Data and the Columns step keep one line that
+   leads here. Shown once in full. */
+import { fmtInt, useT } from "../../i18n";
+import { useApp } from "../../store";
+import { goFlow, runStepOf } from "../../sweeps/goFlow";
+import { BossPage, ExportBest } from "./Places";
 import { labelOf } from "../../sweeps/scales";
-import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
+import { useSweeps, type Study } from "../../sweeps/state";
 import { colLabel, setColumns } from "../../sweeps/view";
-import { blockers } from "../../sweeps/limits";
-import { notify, notifyError } from "../../sweeps/notify";
-import { putInReport } from "../../sweeps/reportPart";
 import { heldOf, leftOutText, noScenario, partOf } from "../../sweeps/coverage";
 import MissedCard from "./MissedCard";
-import { bestIndex, runNear } from "../../sweeps/best";
+import { bestIndex, runNear, showInData } from "../../sweeps/best";
 import { fmtValue } from "../../sweeps/scales";
 import { moreSamples, runsFromApp } from "../../sweeps/missing";
 import { mcOf } from "../../sweeps/setup";
@@ -64,49 +63,39 @@ export default function BestSet({ study }: { study: Study }) {
   const st = useSweeps.getState();
   const cols = setColumns(study);
   const a = study.answer;
-  if (a && partOf(study)) return <MissedCard study={study} />;
-  if (!a || !cols.get("#rank") || !study.question.goal) return null;
+  if (a && partOf(study)) return <><MissedCard study={study} /><ResultsActs study={study} /></>;
+  if (!a) return null;
   const q = study.question;
+  if (!cols.get("#rank") || !q.goal) return (
+    <section className="sw-best-card sw-best" data-testid="sw-best-no-goal">
+      <span>{t(q.conditions.length ? "sfNoOptimize" : "sfNoGoalYet")}</span>
+      <ResultsActs study={study} />
+    </section>
+  );
   const holdsLine = q.conditions.length
     ? <span className="sw-best-holds">{a.counts.holding.toLocaleString()} {t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span> : null;
   const best = bestIndex(study);
   // sets hold but the ranking has not arrived yet: the card's place kept (nothing below jumps twice)
-  if (best < 0 && a.counts.holding > 0) return <section className="sw-best-card sw-best" aria-busy="true"><div className="sw-best-head"><b>★ {t("swBestSetTitle")}</b>{holdsLine}</div></section>;
-  if (best < 0) {
-    // R48-J2: the count says that none holds - said once; this box is the way out
-    // R48-A6: not a dead end - the limit that blocks most, and the two places that show the way out: the Goal step's
-    // line of what blocks (A3), and Decide's "what it would take"
-    const top = blockers(q.goals[q.active], a)[0];
-    return (
-      <section className="sw-best-card sw-best" data-testid="sw-best-none">
-        <b>★ {t("swBestSetTitle")}</b>
-        {top && <span className="sw-best-block"><bdi dir="ltr">{top.label}</bdi>: {t("swNoneTopBlock", { n: top.drop.toLocaleString() })}</span>}
-        <span className="sw-best-ways">
-          <button className="linklike" data-go="roles" onClick={() => st.setView({ step: "roles" })}>{t("swNoneSeeBlocks")}</button>
-          <button className="linklike" data-go="decide" onClick={() => st.setView({ step: "results", center: "across" })}>{t("swNoneWhatItTakes")}</button>
-        </span>
-      </section>
-    );
-  }
+  if (best < 0 && a.counts.holding > 0) return <section className="sw-best-card sw-best" aria-busy="true"><div className="sw-best-head"><b>★ {t("sfBest")}</b>{holdsLine}</div></section>;
+  if (best < 0) return (
+    // R48-J2 / A6: not a dead end - what blocks (*Why the others fail* below says the limits), and what it would take
+    <section className="sw-best-card sw-best" data-testid="sw-best-none">
+      <b>{t("sfNoneHolds")}</b>
+      <button className="linklike" data-go="decide" onClick={() => st.setView({ step: "results", center: "across" })}>{t("swNoneWhatItTakes")}</button>
+      <ResultsActs study={study} />
+    </section>
+  );
   const show = (name: string) => { const c = cols.get(name); return c ? labelOf(c, c.values[best]) : "–"; };
   const params = a.sets.filter((c) => c.group === "param").map((c) => c.name);
   const extra = ["#robustGoal", "#score"].filter((n) => cols.has(n));
   const margins = a.sets.filter((c) => c.part === "margin");
-  const exportRuns = async () => {
-    const p = await pickPath({ mode: "save", title: t("swExportSetRuns"), exts: [".csv"], defaultName: `${study.name.replace(/\.[^.]+$/, "")}_best_runs.csv` });
-    if (!p) return;
-    try {
-      const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), { sets: [best] }, p);
-      notify(t("swExported", { n: r.rows, path: r.path }));
-      st.journal("export", { path: r.path, n: r.rows });
-    } catch (e) { notifyError(e); }
-  };
+  const runs = runStepOf(st);
   return (
     <section className="sw-best-card sw-best" data-testid="sw-best">
-      <div className="sw-best-head"><b>★ {t("swBestSetTitle")}</b>{holdsLine}</div>
+      {/* the first line: every input of the best set, its result, how many hold (H4) */}
+      <div className="sw-best-head"><b className="sw-best-line1">★ <span className="sw-best-params">{params.map((p) => <span key={p}><bdi dir="ltr">{p} = <b>{show(p)}</b></bdi></span>)}</span></b>{holdsLine}</div>
       <div className="sw-best-goal"><span>{colLabel(t, study, "#goal")}</span><b>{show("#goal")}</b></div>
       {extra.map((n) => <div key={n} className="sw-best-goal"><span>{colLabel(t, study, n)}</span><b>{show(n)}</b></div>)}
-      <div className="sw-best-params">{params.map((p) => <span key={p}>{p} = <b>{show(p)}</b></span>)}</div>
       {leftOutText(t, study).map((x) => <p key={x} className="hint sw-left-out">{x}</p>)}
       {margins.length > 0 && (
         <div className="sw-best-margins" title={t(noScenario(study) ? "swBestMarginsHintFlat" : "swBestMarginsHint")}>
@@ -118,13 +107,31 @@ export default function BestSet({ study }: { study: Study }) {
         </div>
       )}
       {a.monteCarlo && <McVerdict study={study} />}
-      <div className="sw-best-acts">
+      <ResultsActs study={study} best={best}>
+        <button className="btn outline sw-show-in-data" onClick={() => showInData(study, best)}>{t("sfShowInData")}</button>
         <button className="btn outline" onClick={() => st.setView({ pinned: best, step: "results" })}>{t("swOpenBestSet")}</button>
-        <button className="btn outline" data-act="near" title={t("swRunNearHint")} onClick={() => runNear(study)}>{t("swRunNear")}</button>
-        <button className="btn outline" data-act="export" title={t("swExportSetRuns")} onClick={() => void exportRuns()}>{t("swExportTable")}</button>
-        <button className="btn outline" data-act="report" title={t("swReportHint")} onClick={() => { void putInReport(); }}>{t("swReportBtn")}</button>
-      </div>
+        {runs && <button className="btn outline" data-act="near" title={t("swRunNearHint")} onClick={() => runNear(study)}>{t("swRunNear")}</button>}
+      </ResultsActs>
     </section>
+  );
+}
+
+/** What to do with the answer: the best set's own buttons, its export, the page to send - and the one main button: the
+ *  goal while there is none, else the study's next round. */
+function ResultsActs({ study, best = -1, children }: { study: Study; best?: number; children?: React.ReactNode }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const rounds = useStudyPanel((s) => (!s.open ? null : s.demo ? s.demoProgress?.round ?? 0 : s.study?.history?.length ?? 0));
+  const runs = useSweeps(runStepOf);
+  const g = study.question.goals[study.question.active];
+  return (
+    <div className="sw-best-acts">
+      {children}
+      <ExportBest study={study} best={best} />
+      <BossPage study={study} />
+      {!g?.optimize.length && !g?.conditions.length ? <button className="btn primary sw-main-act" onClick={() => goFlow("columns")}>{t("sfSetGoal")}</button>
+        : runs && rounds !== null && <button className="btn primary sw-main-act sw-plan-round" onClick={() => goFlow("next")}>{t("sfPlanRound", { n: fmtInt(rounds + 1, lang) })}</button>}
+    </div>
   );
 }
 

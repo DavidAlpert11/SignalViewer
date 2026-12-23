@@ -323,6 +323,8 @@ export interface View {
   desk?: { layout: 1 | 2 | 4; panes: DeskPane[]; perRow?: 1 | 2 | 4 };
   /** the user's groups of sets (MF00; optional: an old study has the automatic groups only) */
   groups?: import("./groups").Group[];
+  /** *Run more from the app...* was asked for on a ready table: it has a Run step (missing: only while it is shown) */
+  runStep?: boolean;
   /** the group the tools read (an automatic group's name or a user group's id; missing: all) */
   activeGroup?: string;
 }

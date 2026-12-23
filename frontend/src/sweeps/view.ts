@@ -3,7 +3,7 @@
 import { judgeText, noScenario, oneRun } from "./coverage";
 import type { TFn, TKey } from "../i18n";
 import type { Col, DeskPane, Judge, MapSpec, PlotStyle, Role, Scale, View } from "./model";
-import { useSweeps, wireQuestion, type Study, type StudyColumn } from "./state";
+import { usedInRuns, useSweeps, wireQuestion, type Study, type StudyColumn } from "./state";
 import { setKeep } from "./tabs";
 import { FLAG_COLS } from "./colors";
 import { groupColumn, hiddenMask, maskOfKey } from "./groups";
@@ -143,6 +143,9 @@ export function axisChoices(s: Study): string[] {
     if (s.view.hideFlat && meta?.flat) continue;
     out.push(c.name);
   }
+  // a line per run: any other column of the table too (a round, a run's number) - asked of the server once chosen
+  if (s.view.mode === "runs" && s.answer?.runs)
+    for (const c of s.columns) if (!usedInRuns(s, c) && !c.constant && !c.empty && !out.includes(c.name)) out.push(c.name);
   return out;
 }
 
@@ -321,18 +324,19 @@ export function showMask(s: Study): Uint8Array | null {
 }
 
 /** The sets the table shows, in its order: kept by the plot's filters, the keep / exclude steps and
- *  "only those that hold"; sorted by the chosen column, else best first (rank, holds, the goal). */
-export function tableRows(s: Study): number[] {
+ *  "only those that hold"; sorted by the chosen column, else best first (rank, holds, the goal). `ranking`: Results'
+ *  table - what is looked at in Data changes nothing there, only its own Show does. */
+export function tableRows(s: Study, ranking = false): number[] {
   const a = s.answer;
   const cols = setColumns(s);
   const n = a?.sets[0]?.values.length ?? 0;
   if (!a || !n) return [];
-  const kept = setKeep(s).mask;              // FT9: by the tab each filter was made in
-  const scope = scopeMask(s);
+  const kept = ranking ? null : setKeep(s).mask;              // FT9: by the tab each filter was made in
+  const scope = ranking ? null : scopeMask(s);
   const holds = cols.get("#holds")!.values;
   const rows: number[] = [];
   const show = showMask(s);
-  for (let i = 0; i < n; i++) if (kept[i] && (!scope || scope[i]) && (!show || show[i] === 1)) rows.push(i);
+  for (let i = 0; i < n; i++) if ((!kept || kept[i]) && (!scope || scope[i]) && (!show || show[i] === 1)) rows.push(i);
   const sort = s.view.tableSort, sc = sort ? cols.get(sort.column) : undefined;
   if (sort && sc) {
     const v = sc.values, lab = sc.kind === "cat" ? sc.labels ?? [] : null, dir = sort.desc ? -1 : 1;

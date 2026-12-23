@@ -49,7 +49,7 @@ class QuestionReq(BaseModel):
     id: str
     question: Dict[str, Any]
     runs: bool = False                  # also every run (a line per run), not only per set
-    columns: Optional[List[str]] = None  # runs: which columns (default: every used one)
+    columns: Optional[List[str]] = None  # raw: which columns (default: all); runs: more than the used ones (a round, an id)
     # 1.29 - what is drawn: every run up to `cap` (Settings, Most lines to draw; 0 = no cap, None = the default);
     # above it a sample of the runs the brush keeps (`select`: svcore/sweep/select.py), with these always in
     cap: Optional[int] = None
@@ -265,7 +265,8 @@ def drawn_runs(p, holds, req: QuestionReq, names_of: Optional[np.ndarray] = None
     else:
         r = sweep.run_rows(p, holds, cap, keep=keep, must_sets=must)
         idx = r["index"]
-    names = req.columns or (p.params + p.holds + p.outputs)
+    used = p.params + p.holds + p.outputs
+    names = used + [c for c in (req.columns or []) if c not in used]
     cols = [{"name": c, **_encode_part(p.df, c, idx), **_domain_of(p.df, c)} for c in names if c in p.df.columns]
     cols.append({"name": "#set", **sweep.encode(named[p.set_id[idx]].astype(float))})
     cols.append({"name": "#row", **sweep.encode(p.row_id[idx].astype(float))})
