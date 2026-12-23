@@ -424,6 +424,51 @@
      },
      "additionalProperties": true
     },
+    "edited_runs": {
+     "type": "object",
+     "description": "RN-2 (optional): the round about to be sent, changed by hand in Next runs' table (svcore/round_edit.py) - by each run's number ({{run_index}}), the inputs by their common names. Used for this round and this proposal only (else ignored, and the page says so); dropped when a round is sent. The envelope does not change.",
+     "properties": {
+      "round": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "proposal": {
+       "type": "string",
+       "description": "the fingerprint of the proposed runs the changes were made on"
+      },
+      "set": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "object"
+       },
+       "description": "run number -> {input: its value in this round}"
+      },
+      "off": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "description": "the runs unticked: not sent"
+      },
+      "add": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "table": {
+          "type": "string"
+         },
+         "values": {
+          "type": "object"
+         }
+        },
+        "additionalProperties": true
+       },
+       "description": "the runs added, numbered after the proposed ones"
+      }
+     },
+     "additionalProperties": true
+    },
     "scenarios": {
      "type": "object",
      "description": "SC (optional): how each proposed set meets the scenarios, for every way a round is proposed (svcore/scenarios.py). Absent: every scenario combination for each set, as before.",
@@ -995,6 +1040,11 @@
         "type": "string"
        }
       },
+      "additionalProperties": true
+     },
+     "edited": {
+      "type": "object",
+      "description": "RN-2: how many of the round's runs were changed by hand, added or left out",
       "additionalProperties": true
      },
      "envelope": {

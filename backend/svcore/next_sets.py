@@ -619,27 +619,33 @@ def _vertex(x0: float, line_pts: np.ndarray, line_score: np.ndarray, line_ok: np
 
 # ------------------------------------------------------------------ writing a round
 
-def write_round(s: studies.Study, tds: List[TableData], prop: Dict[str, Any]) -> List[str]:
-    """One file per table in the round's folder (the table's own input columns + run_id, reason, round), the
-    proposals in the study's history (pending), the study saved."""
-    k = prop["round"]
-    folder = os.path.join(s.folder, prop["folder"])
-    os.makedirs(folder, exist_ok=True)
+def write_tables(s: studies.Study, k: int, folder: str, runs: List[Dict[str, Any]]) -> List[str]:
+    """A round's runs as one file per table in its folder; the files, relative to the study."""
+    at = os.path.join(s.folder, folder)
+    os.makedirs(at, exist_ok=True)
     files = []
     ext = ".xlsx" if s.next.format == "xlsx" else ".csv"
-    for td in tds:
-        mine = [r for r in prop["runs"] if r["table"] == td.spec.id]
+    for t in s.tables:
+        mine = [r for r in runs if r["table"] == t.id]
         if not mine:
             continue
         df = pd.DataFrame([{**r["values"], "run_id": r["run_id"], "reason": r["reason"], "round": k} for r in mine])
         if s.next.columns:
             df = df[[c for c in s.next.columns if c in df.columns]]
-        path = os.path.join(folder, f"{td.spec.id}{ext}")
+        path = os.path.join(at, f"{t.id}{ext}")
         if ext == ".xlsx":
             df.to_excel(path, index=False)
         else:
             df.to_csv(path, index=False, lineterminator="\n")
         files.append(os.path.relpath(path, s.folder).replace(os.sep, "/"))
+    return files
+
+
+def write_round(s: studies.Study, tds: List[TableData], prop: Dict[str, Any]) -> List[str]:
+    """One file per table in the round's folder (the table's own input columns + run_id, reason, round), the
+    proposals in the study's history (pending), the study saved."""
+    k = prop["round"]
+    files = write_tables(s, k, prop["folder"], prop["runs"])
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"), folder=prop["folder"],
                                    proposals=[studies.Proposal(run_id=r["run_id"], table=r["table"], values=r["values"],
                                                                reason=r["reason"], state="pending") for r in prop["runs"]]))
