@@ -64,43 +64,50 @@ the file.
 **A parameters file per run.** Take a real one (XML or JSON), put `{{Kp}}` in place of each value, save it beside the study and set
 `params_template_file`. The command then gets `{{params_file}}`.
 
-**A program started by its number** (`Program.exe -sweep 7`): write the command as usual, then *Run ▸ Advanced ▸ Start each run by its number*.
+**A program started by its number** (`Program.exe -sweep 7`): write the command as usual, then *Run ▸ More ▸ Advanced ▸ Start each run by its number*.
 Before each round the app writes `permutations/permutations.json` where the program starts, `{"7": "-o ../stat/round_1 -per 7 …"}`, and your program
 reads its own line. `tools/own_exe/program.c` shows how in C.
 
 ## The Run step
 
-Three rows say what really runs, each with a "?" beside it:
+The answer is on top: which round and how many runs, what they are, how long they will take when a run was timed before (*Try one*, or an earlier round), and the
+best so far. Beside it are the one main button, **Run 20 runs**, *Try one* and *More*. *Try one* goes to `next/try_run`, so no round and no result changes.
 
-1. **Program** - typed or *Browse…*. Each run starts in its folder; ✓ *found* says it is there.
-2. **Run 1** - the whole real command of the run selected in the table, with a copy button and *Edit the command*.
-3. **Results** - the folder that will really be read, and which files. *Change*: *Next to the study*, *In the program folder* or *Other…*; the files' names
+Under it is the **Program** - typed or *Browse…*. Each run starts in its folder; ✓ *found* says it is there. **Command and results folder** is open until a round came
+back well, and opens by itself when something in it is wrong. Each part has a "?" beside it:
+
+1. **Run 1** - the whole real command of the run selected in the table, with a copy button and *Edit the command*.
+2. **Results** - the folder that will really be read, and which files. *Change*: *Next to the study*, *In the program folder* or *Other…*; the files' names
    (`*.csv`); and whether the folder is emptied before a round (*Ask* / *Always* / *Never*).
 
-Under them the round's bar: how the round is chosen, how many runs that is, **Try one run** and **Run 20 runs**. *Try one run* goes to
-`next/try_run`, so no round and no result changes. While a round runs there are *Stop after this round* and *Stop now*. What would make the round
-fail is said at its row, and the run button is grey until it is right.
+What would make the round fail is said at its field, and the run button is grey until it is right.
 
-**Advanced** is one line; closed, it says what differs from the usual. In it: *Round after round by itself*, how the rounds after this one are chosen, which scenarios
-each set runs in, *Other ways to run*, where it runs, how each run is started, how the results are read, and where the study file is.
+**While a round runs** one line says how many runs are done, how many run now and when it ends (by the runs that ended), and under it the best so far. *Stop* ends the
+runs that run now and starts no more; *More ▸ Stop after this round* lets the round finish. After a stop - or when the app was closed, or the disk was full - the
+main button is **Go on with the missing 12**: it runs exactly those. When the first five runs fail the same way the round waits for *Go on anyway* or *Stop*, and a
+run that takes far longer than the others is marked.
+
+***More*** holds the rest, one press each: *Run until a stop condition*, *Rounds so far*, *Map and suggested sets*, the runs of the last round, *Show each run*, *Add a
+run*, *Advanced* and *Start over*. **Advanced** has how the rounds after this one are chosen, which scenarios each set runs in, *Other ways to run*, where it runs, how each
+run is started, how the results are read, and where the study file is; its line says what differs from the usual.
 
 ### The runs about to be sent
 
-The table is one row per set, a column per input. A set's runs (every scenario, every seed) go together: one tick for all of them; its arrow opens them
-one by one. The number on the button is what is sent. Before sending you can:
+The table is one row per set, a column per input. From the second round on, a value that did not run yet is bold and the last column says where it lies (*azimuth
+between two that ran*). A set's runs (every scenario, every seed) go together: one tick for all of them; *More ▸ Show each run* gives each its own row. The number on the button is what is sent. Before sending you can:
 
-- type in a cell, untick a set, copy one, or add one with **+ Run**;
+- type in a cell, untick a set, copy one, or add one with *More ▸ Add a run*;
 - **Export the runs** - a CSV with each run's number, its values and the whole command - change it in Excel, and **Import…** it. The columns are found by
   name and the command is made again from the values. A row with no number is a new run; a run that is not in the file is unticked. A wrong line is said
   and nothing changes;
 - go **Back to the proposal**.
 
 The changes are for this round only; *Columns and goal* stays as it is. While the round runs, the same table shows each run's state, time, log and result
-file, and *Round 1 - sent* / *Round 2 - next* move between the two.
+file; *More ▸ The runs of round 1* shows it again later.
 
 ### How the next round is chosen
 
-Round 1 takes all the values, *the first*, a *spread*, *a few of each column's values*, or those *where* a condition holds. From round 2, beside *Round 2*:
+Round 1 takes all the values, *the first*, a *spread*, *a few of each column's values*, or those *where* a condition holds. From round 2, chosen above the table:
 
 | | what it runs | in the study file, `next` |
 |---|---|---|
@@ -118,7 +125,7 @@ Round 1 takes all the values, *the first*, a *spread*, *a few of each column's v
 - **Scenarios:** *Every scenario for each set* (the default), *One per set (sampled)* to spend less, or *Chosen scenarios*. A set that missed some says so ("3 of 6"), and
   *Run the missing scenarios* completes it.
 
-**Round after round by itself.** *Run ▸ Advanced ▸ Run until a stop condition* goes on alone until the first of: a number of rounds or runs, the best improving by less
+**Round after round by itself.** *Run ▸ More ▸ Run until a stop condition* goes on alone until the first of: a number of rounds or runs, the best improving by less
 than so much, the goal reaching a value, or hours. With nothing set it stops when the best is the same for two rounds, 12 rounds at most.
 
 ### Several outputs with weights
@@ -136,7 +143,7 @@ the study file, so rounds can be compared; *Measure the scales again* does it on
   not.
 - **Failed again** in a later round: the earlier result is used, and it says so.
 
-Each run has its own log (`round_<k>/logs/`). *Merge again* reads a round's files again after you fixed some by hand. *Start over…* moves the rounds' folders aside (`old_<date>`): nothing is
+Each run has its own log (`round_<k>/logs/`). *Merge again* reads a round's files again after you fixed some by hand. *Run ▸ More ▸ Start over…* moves the rounds' folders aside (`old_<date>`): nothing is
 deleted, and the columns, the goal and how it runs stay.
 
 ## Changing the goal or the columns in the middle of a study
@@ -181,7 +188,7 @@ Only `name` is required. Roles: `parameter`, `option`, `scenario`, `assumption`,
 
 ## How each run is started on this PC
 
-*Run ▸ Advanced ▸ Each run*:
+*Run ▸ More ▸ Advanced ▸ Each run*:
 
 | | in the study file |
 |---|---|
@@ -205,7 +212,7 @@ a `run_id` column, by a column with the run's number (`per` for a command with `
 
 Emptying deletes only the files of that pattern, only in a folder this study made, and never another study's. Two studies of one program do not mix: a new study gets a folder of its own (`stat/study-2`), and it says so.
 
-**One table from.** *Run ▸ Advanced ▸ One table from*: *the app (every file)*; *the wrapper's file*, one file for the whole round; or *my program*, a command that gets `{{results_dir}}` and writes `{{out}}`. It runs once, when the round has
+**One table from.** *Run ▸ More ▸ Advanced ▸ One table from*: *the app (every file)*; *the wrapper's file*, one file for the whole round; or *my program*, a command that gets `{{results_dir}}` and writes `{{out}}`. It runs once, when the round has
 ended. When it fails the round says what happened, and *Merge again* tries again.
 
 ## Monte Carlo on the command line
@@ -224,7 +231,7 @@ Program.exe -o {{results_dir}} -mc 1 -seed {{seed}} -per {{run_index}} -perdata 
 
 ## A wrapper on this PC
 
-One command gets the whole round and runs your simulation itself. *Run ▸ Advanced ▸ Where it runs ▸ A wrapper on this PC*; *Put the example wrapper beside the study* gives you `sweep_wrapper.py` to copy
+One command gets the whole round and runs your simulation itself. *Run ▸ More ▸ Advanced ▸ Where it runs ▸ A wrapper on this PC*; *Put the example wrapper beside the study* gives you `sweep_wrapper.py` to copy
 (plain Python):
 
 ```json
@@ -238,7 +245,7 @@ the wrapper's exit code was not 0. The same wrapper runs without the app: `pytho
 
 ## On a farm
 
-*Run ▸ Advanced ▸ Where it runs ▸ Farm launcher*. Signal Viewer is never on the compute nodes; it calls your launcher:
+*Run ▸ More ▸ Advanced ▸ Where it runs ▸ Farm launcher*. Signal Viewer is never on the compute nodes; it calls your launcher:
 
 ```json
 "submit": ["C:/Tools/Launcher/launcher.exe", "--exe", "C:/Sim/sim.exe", "--list", "{{params_files}}"],
@@ -255,10 +262,10 @@ the wrapper's exit code was not 0. The same wrapper runs without the app: `pytho
 | *The launcher's command returns*: when the runs are done / at once, the runs queued (`sbatch`) | `submit_returns`: `"done"` / `"queued"` |
 | *A file that marks a failed run* | `status.failed_glob` |
 | *Queue check* - a command that prints the jobs still waiting | `poll: {"command": ["squeue", "-h", "-o", "%j"], "match": "{{run_id}}"}` |
-| *Cancel command for Stop now* | `cancel: ["scancel", "--name", "{{run_id}}"]` |
+| *Cancel command for Stop* | `cancel: ["scancel", "--name", "{{run_id}}"]` |
 | a result is whole when its size has not changed for so many seconds, or when a marker file is there - only in the file | `status.settle_s`, `status.done_glob` |
 
-The results are merged once, when the round has ended. With no time limit and no queue check, a run the farm lost keeps the round open until *Stop now*; Advanced says so.
+The results are merged once, when the round has ended. With no time limit and no queue check, a run the farm lost keeps the round open until *Stop*; Advanced says so.
 
 **Slurm** (not verified on a cluster): `"submit": ["sbatch", "--job-name", "{{run_id}}", "run.sh", "{{params_file}}"]`, `"submit_mode": "run"`, `"submit_returns": "queued"`, with the queue check and the cancel command above.
 **HPC Pack** (not verified): `tools/hpc/run_one.ps1` is one task of a parametric sweep, `tools/hpc/submit_round.ps1` submits a round of them.

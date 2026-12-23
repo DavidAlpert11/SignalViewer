@@ -1,16 +1,17 @@
-/* Owner (2026-11-13): Signal Viewer as the manager of the runs - for any study with a launcher command:
-   propose the next runs, start them (your program on this PC, or your launcher), wait for their results to
-   appear in the results folder, read them, rank, propose again - until it converges. This is the round's bar - what the
-   round takes, then *Try one run* and ONE main button (*Run N runs*: round 1 and every next round are the same call), or
-   the stops while it runs - with the reason in one line while the button is grey, and under it the live strip. *Run until
-   a stop condition* (RunUntil) is in Advanced, beside when it stops. The rounds so far and the convergence chart are the
-   Rounds tab (RoundsView); the backend runs the loop (svcore/loop.py), this polls it. */
+/* Owner (2026-11-13): Signal Viewer as the manager of the runs - propose the next ones, start them, wait for their results,
+   read them, rank, propose again. Here: the answer's buttons - ONE main button (*Run N runs*: round 1 and every next round
+   are the same call; *Go on with the missing N* after a stop), *Try one*, *More*, or *Stop* while it runs (rule T2) -, the
+   line of the round that runs, its pause (rules U4, U6), and why the rounds ended. The backend runs the loop
+   (svcore/loop.py), the store polls it. */
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { hasGoal } from "../../sweeps/setup";
 import { loopAct } from "../../sweeps/loopAct";
+import { nowLine } from "../../sweeps/roundNow";
+import { iso } from "../../sweeps/runWhy";
+import type { RoundNow } from "../../sweeps/studyTypes";
 import LoopAnswer from "./LoopAnswer";
 import MidStudyNotes from "./MidStudyNotes";
 
@@ -32,50 +33,64 @@ export function RunUntil({ stopped }: { stopped: string }) {
   return <button className="btn outline sm lp-run" disabled={!!stopped || noLoop || running} title={stopped || why} onClick={() => { void loopAct(t, "run"); }}><Icon.Reload /> {t("lpRunUntil")}</button>;
 }
 
-/** k: the round the main button runs; first: round 1 of a study from nothing (it needs no goal); stopped: why it cannot
- *  be sent now, in one line ("": it can); missing: what it still lacks is said above already; runs: how many runs the
- *  table holds (null: not known yet); shown: the proposal the table shows; takes: what the round takes, tryOne: *Try one run*;
- *  quietRun: something else is the next thing to do (D6: to try one run, to add what it wrote, to say what is best);
- *  unmatched: the last round does not match its runs - its own card says it, not the error. */
-export default function LoopSection({ k, first, stopped, missing, runs, shown, takes, tryOne, quietRun, unmatched }: { k: number; first: boolean; stopped: string; missing: boolean; runs: number | null;
-  shown?: string; takes: React.ReactNode; tryOne: React.ReactNode; quietRun: boolean; unmatched: boolean }) {
+/** first: round 1 of a study from nothing (it needs no goal); stopped: why the round cannot be sent now ("": it can); runs: how
+ *  many runs the table holds (null: not known yet); left: they are what a stop left of the last round; shown: the proposal the
+ *  table shows; tryOne: *Try one*; quiet: something else is the next thing to do (D6: to try one run, to add what it wrote, to
+ *  say what is best). */
+export function RunButtons({ k, first, stopped, runs, left, shown, tryOne, more, quiet }: { k: number; first: boolean; stopped: string; runs: number | null; left: boolean;
+  shown?: string; tryOne: React.ReactNode; more: React.ReactNode; quiet: boolean }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const p = useStudyPanel((s) => s.loopProgress);
-  const running = !!p?.running;
-  const { noLoop, why: goalWhy } = useGoal();
-  const why = missing ? "" : stopped || (first ? "" : goalWhy ?? "");
-  const state = p?.state ?? "";
+  const { noLoop, why } = useGoal();
+  const n = runs ? fmtInt(runs, lang) : "";
+  return (
+    <div className="rn-go">
+      {p?.running ? <button className="btn outline lp-stop-now" title={t("rvStopTip")} onClick={() => { void loopAct(t, "stop_now"); }}>{t("rvStop")}</button> : <>
+        {/* the classes of the two buttons this one was (Send round 1, Next round): the tests and the guide's links know them */}
+        <button className={`btn ${p?.converged || quiet ? "outline" : "primary"} rc-run lp-next${first ? " su-send-btn" : ""}`} disabled={!!stopped || (!first && noLoop)}
+          data-runs={runs ?? ""} title={stopped || (first ? undefined : why)} onClick={() => { void loopAct(t, "next", shown); }}>
+          {!runs ? t("rcRun", { k }) : left ? (runs === 1 ? t("rvGoOnOne") : t("rvGoOn", { n })) : runs === 1 ? t("rnRunOne") : t("rnRunN", { n })}</button>
+        {tryOne}
+      </>}
+      {more}
+    </div>
+  );
+}
+
+/** U4: "212 of 600 done, 7 running, about 31 hours left (Sunday 14:00)" */
+export function NowLine({ now }: { now: RoundNow }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  return <p className="rn-why lp-now" role="status" data-done={now.done} data-of={now.sent}>{nowLine(t, now, lang)}</p>;
+}
+
+/** U6: the round waits - its first runs all failed the same way. */
+export function Paused({ now, onGoOn, onStop }: { now: RoundNow; onGoOn: () => void; onStop: () => void }) {
+  const t = useT();
+  const x = now.paused!;
+  return (
+    <div className="rl warning lp-paused" role="alert">
+      <b>{t("rvPaused", { n: x.runs })}</b> {t("rxWhy_exit", { exit: x.exit, said: iso(x.said) })}
+      <p><button className="btn outline sm lp-go-anyway" onClick={onGoOn}>{t("rvGoAnyway")}</button>{" "}
+        <button className="btn outline sm lp-pause-stop" onClick={onStop}>{t("rvStop")}</button></p>
+    </div>
+  );
+}
+
+/** Under the answer: why the round cannot run, what a change did to the rounds before, how the loop ended.
+ *  missing: what the round lacks is said above already; unmatched: the last round's own card says it, not the error. */
+export default function LoopSection({ k, stopped, missing, unmatched }: { k: number; stopped: string; missing: boolean; unmatched: boolean }) {
+  const t = useT();
+  const p = useStudyPanel((s) => s.loopProgress);
+  const running = !!p?.running, state = p?.state ?? "";
+  // waiting for the next press says nothing the button does not
+  const said = !!state && state !== "stopped" && state !== "running" && !unmatched;
   return (
     <section className="lp" aria-label={t("rcRoundN", { k })} data-state={state} data-round={p?.round ?? 0} data-points={p?.points.length ?? 0}>
       {p && !running && <MidStudyNotes p={p} />}
-      <div className="lp-head rn-bar">
-        {takes}
-        <span className="spacer" />
-        {/* waiting for the next press says nothing the button does not */}
-        {state && state !== "stopped" && !unmatched && <span className={`lp-state ${state}`}>{t(`lpState_${state}` as never)}</span>}
-        <span className="rn-go">
-          {running ? <>
-            <button className="btn outline lp-stop" title={t("lpStopAfterHint")} onClick={() => { void loopAct(t, "stop"); }}>{t("lpStopAfter")}</button>
-            <button className="btn outline lp-stop-now" title={t("lpStopNowHint")} onClick={() => { void loopAct(t, "stop_now"); }}>{t("lpStopNow")}</button>
-          </> : <>
-            {tryOne}
-            {/* the classes of the two buttons this one was (Send round 1, Next round): the tests and the guide's links know them */}
-            <button className={`btn ${p?.converged || quietRun ? "outline" : "primary"} rc-run lp-next${first ? " su-send-btn" : ""}`} disabled={!!stopped || (!first && noLoop)}
-              data-runs={runs ?? ""} title={why || undefined} onClick={() => { void loopAct(t, "next", shown); }}>
-              {runs ? (runs === 1 ? t("rnRunOne") : t("rnRunN", { n: fmtInt(runs, lang) })) : t("rcRun", { k })}</button>
-          </>}
-        </span>
-      </div>
-      {!running && why && <p className="rl lp-why" data-stopped={stopped ? "1" : undefined}>{stopped ? t("rxFixFirst", { why }) : why}</p>}
-      {p && running && (
-        <div className="dm-strip busy" role="status">
-          <b>{t("dmRound", { k: p.round })}</b>
-          <span>{t("dmRuns", { d: fmtInt(p.runs.done, lang), r: fmtInt(p.runs.running, lang), f: fmtInt(p.runs.failed, lang) })}</span>
-          <span className="dm-workers" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} className={i < Math.min(8, p.runs.running) ? "on" : ""} />)}</span>
-          {!p.converged && <LoopAnswer p={p} />}
-        </div>
-      )}
+      {said && <span className={`lp-state ${state}`}>{t(`lpState_${state}` as never)}</span>}
+      {!running && !missing && stopped && <p className="rl lp-why" data-stopped="1">{t("rxFixFirst", { why: stopped })}</p>}
       {p?.converged && !p.warnings?.some((w) => w.code === "runs_missing") && <LoopAnswer p={p} />}
       {/* SX8: why the loop stopped by an error, said where its buttons are (round 1 included) */}
       {p?.error && !running && !unmatched && <p className="sw-error lp-error" role="alert">{p.error}</p>}

@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
-from test_sweeps_workspace import _folds, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _folds, _run_tab, _to_sweeps  # noqa: E402
 
 
 def _open_case(pg, case, again=False):
@@ -94,7 +94,7 @@ def test_a_case_runs_to_its_end_with_its_defaults(pg, case, runs, workers):
     if case == "one_at_a_time":                                              # SR10: the best set that holds, in one place
         pg.locator(".sw-step-btn[data-flow=next]").click()
         card = pg.locator("[data-testid=sw-best-run]")
-        pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()              # RN-2: the best run so far is with the rounds
+        _run_tab(pg, "rounds")              # RN-2: the best run so far is with the rounds
         card.wait_for(timeout=30000)
         assert int(card.get_attribute("data-holds")) > 0 and "within every limit" in card.inner_text()
         card.locator(".sw-best-run-show").click()

@@ -834,12 +834,12 @@ How to use it: the [user guide](GUIDE.md#13-sweeps-many-runs-and-which-combinati
 
 ### Running
 
-- **Three rows**: the program, the real command of the selected run, the results folder. The command takes `{{results_dir}}` (the round is in it already), `{{run_index}}`, `{{param_pairs}}`, `{{param_count}}` or any column by name; `{` lists them. The results are read from the folder the command really writes to ([how](launcher.md)).
+- **The answer on top**: which round, how many runs, how long, and one button. Under it the program; the real command of the selected run and the results folder open by themselves when something is wrong. The command takes `{{results_dir}}` (the round is in it already), `{{run_index}}`, `{{param_pairs}}`, `{{param_count}}` or any column by name; `{` lists them. The results are read from the folder the command really writes to ([how](launcher.md)).
 - **What would make a round fail is said at its field**, with a button that fixes it: a number or a folder that is the same in every run, a column the command does not send, a program that is not there.
 - **The runs about to be sent**, always in sight: change a value, untick, copy or add a set, *Export the runs* (number, values, whole command) and *Import…*, *Back to the proposal* - for this round only. While it runs, each run's state, time and log.
-- **Try one run** first: what it printed and wrote, and *Add them* takes its results as columns.
+- **Try one** first: what it printed and wrote, and *Add them* takes its results as columns.
 - **The next round**: the next of the values typed, near the best, genetic, my optimizer, or values typed for this round; values changed since the last round are what the next one runs. Every scenario for each set, one per set, or chosen ones, with the cost said before.
-- **Round after round by itself**, until so many rounds or runs, no improvement, a goal value or hours. *Stop after this round*, *Stop now*.
+- **Round after round by itself**, until so many rounds or runs, no improvement, a goal value or hours. *Stop* ends the runs that run now, and *Go on with the missing* runs exactly the rest.
 - **Where it runs**: this PC (one at a time or in parallel, a time limit, retries, a work folder per run), a wrapper that gets the whole round, or a farm's launcher with a queue check and a cancel command. A round always ends, and says why.
 - **Runs that did not come back** are said with their number, values and reason; there is no best until all came back or *Go on without them*. A round whose rows do not match its runs is not counted, with an example, *Count by number* and *Leave out*. A crash never replaces a result.
 - **Monte Carlo**: the same seeds for every set, one run per seed or drawn by your program, judged by the mean, the median, p90 or the worst sample; Results says whether the best is better than the runner-up with 95 % confidence, and *More samples for the leaders* runs only what can still decide it ([more](common-gains.md#monte-carlo)).

@@ -117,3 +117,26 @@ def test_missing_runs_are_said_with_the_progress(tmp_path, goal):
     L.merge(s, 1)
     p = loop.progress(S.load(s.path))
     assert [(w["code"], w["back"], w["sent"]) for w in p["warnings"]] == [("runs_missing", 7, 8)]
+
+
+def test_what_is_new_in_each_row_and_how_the_round_is_chosen(tmp_path):
+    s = _type(_case(tmp_path, "bin_xml"), "azimuth", "90, 100, 110")
+    t = loop.round_table(s)
+    assert t["start"] and t["way"] == "start" and "fresh" not in t["rows"][0]
+    loop.run_round(s)
+    s = _type(S.load(s.path), "azimuth", "80, 90, 95, 100, 110, 120")
+    t = loop.round_table(s)
+    said = {r["values"]["azimuth"]: r["fresh"].get("azimuth") for r in t["rows"]}
+    assert not t["start"] and t["way"] == "typed" and said[80] == "below" and said[95] == "between" and said[120] == "above"
+
+
+def test_a_round_sent_again_counts_its_combinations_not_its_runs(tmp_path):
+    s = _case(tmp_path, "bin_xml")
+    first = loop.round_table(s)["counts"]
+    loop.start_round(s)
+    s = S.load(s.path)
+    for p in s.history[-1].proposals:
+        p.state = "failed"
+    S.save(s, s.path)
+    t = loop.round_table(S.load(s.path))
+    assert t["kind"] == "again" and t["counts"]["sets"] == first["sets"] < t["counts"]["runs"]

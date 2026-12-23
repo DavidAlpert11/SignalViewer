@@ -266,6 +266,7 @@ export interface LauncherStatusResult {
 /** The loop of any study (svcore/loop.py progress()): rounds so far, the runs now, the best, every value tried. */
 /** U4: how long. null fields: not known (a farm: no time per run) */
 export interface Estimate { basis: "test_run" | "rounds" | "this_round"; per_run_s: number | null; at_once: number | null; left_s: number | null; ends_at: number | null }
+export type RoundNow = NonNullable<LoopProgress["now"]>;
 export interface LoopProgress {
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
   state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
@@ -367,7 +368,9 @@ export interface RowProblem { code: "empty" | "number" | "whole" | "same"; colum
 export type RoundRun = LauncherStatusResult["runs"][number];
 /** a run of the round: its values by the inputs' common names; was: the changed ones as proposed; run (sent): its state */
 export interface RoundRow { n: number; table: string; values: Record<string, number | string | null>; changed?: string[]; was?: Record<string, number | string | null>;
-  added?: boolean; off?: boolean; problem?: RowProblem; run?: RoundRun }
+  added?: boolean; off?: boolean; problem?: RowProblem; run?: RoundRun;
+  /** its values no earlier round ran, and where they lie among those that ran ({}: only together are they new) */
+  fresh?: Record<string, "between" | "below" | "above" | "new"> }
 /** RN-2 POST /api/sweeps/round: a page of the round about to be sent (next) or of the last one (sent) */
 export interface RoundTable {
   /** U4: how long the round would take, before the press */
@@ -389,6 +392,10 @@ export interface RoundTable {
   new_values?: Record<string, { values: (number | string)[]; count: number }>;
   /** D3: the runs of each set that has a row on the page */
   set_runs?: number[][];
+  /** the round is (again) the first one: no round before it counts; way: how it is chosen (a strategy, typed, start) */
+  start?: boolean; way?: string;
+  /** kind none: why, in a word the page has its own text for */
+  code?: "none_counted";
 }
 export interface SentTable extends Pick<RoundTable, "round" | "total" | "shown" | "offset" | "rows" | "columns" | "tables"> {
   view: "sent"; kind: "sent"; all: number; live: boolean; again: number; status: Omit<LauncherStatusResult, "runs">;

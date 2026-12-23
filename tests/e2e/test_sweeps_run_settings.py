@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
-from test_sweeps_workspace import _command, _field, _flow, _folds, _new_study, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _command, _field, _flow, _folds, _more, _new_study, _run_tab, _to_sweeps  # noqa: E402
 
 CMD = "document.querySelector('.sw-run .su-command').value"
 SUBMIT = "JSON.stringify(window.__svStudy.state().study.launcher.submit)"
@@ -36,7 +36,7 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     assert "{{" not in said and "program.py -o" in said
     assert os.path.join("bin_xml", "stat", "round_1") in pg.locator(".fo-resolved").inner_text()
     assert side.locator(".rc-run").count() == 1 and side.locator(".btn.primary").count() == 1    # one main button
-    assert not side.locator(".rc-write").is_visible() and side.locator(".lp-reset").count() == 0  # the rest is folded
+    assert not side.locator(".rc-write").is_visible()                              # the rest is behind More
     assert not pg.locator(".su-where").is_visible() and not pg.locator(".lp-run").is_visible()
     # the {{...}} only behind Edit the command; the table is wholly in sight, nothing over it; no example to press by mistake
     assert pg.locator(".su-command, .su-parts, .sw-run .sw-try").count() == 0
@@ -105,6 +105,54 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     pg.wait_for_function(r"/bin_xml[\\/]stat[\\/][^\\/]+[\\/]round_1$/.test(document.querySelector('.fo-resolved > code')?.innerText)")
     pg.keyboard.press("Control+z")                                                # one Undo per choice
     pg.wait_for_function("window.__svStudy.state().study.launcher.results.dir === '{{program_dir}}/stat/round_{{round}}'")
+
+
+def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
+    """T2: after a good round - the answer on top, one black button, at most 10 controls of its own and 70 words (the steps' row
+    and the status line are the page's); each control that left the page is in sight after two presses."""
+    _to_sweeps(pg)
+    pg.locator(".sw-cases-open").click()
+    pg.locator(".sw-case-pick[data-case=bin_xml]").click()
+    pg.wait_for_selector(".rc-run[data-runs='8']:enabled")
+    pg.wait_for_selector(".rn-fold[aria-expanded=true]")                         # before the first round: the real line is in sight
+    pg.locator(".rc-run").click()
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.points.length === 1 && !window.__svStudy.state().loopProgress.running", timeout=90000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.wait_for_selector(".rc-run[data-runs]:enabled")
+    pg.wait_for_selector(".rn-fold[aria-expanded=false]")
+    pg.wait_for_selector(".rt-table td.fresh")                                   # what is new, in the table
+    assert pg.locator(".rn-answer").inner_text().startswith("Round 2: ")
+    pg.wait_for_selector(".rn-program[data-found='1']")
+    pg.mouse.move(700, 880)                                                      # (the program's "?" comes with the pointer)
+    n, words, biggest = pg.evaluate("""() => {
+        const root = document.querySelector('.sw-run'), seen = (e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('tbody, option');
+        const all = [...root.querySelectorAll('button, input, select, textarea, a[href], summary')].filter(seen);
+        const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let words = 0, big = ['', 0];
+        while (walk.nextNode()) { const e = walk.currentNode.parentElement, x = walk.currentNode.textContent.trim(); if (!x || !seen(e)) continue;
+          words += x.split(/\\s+/).length; const s = parseFloat(getComputedStyle(e).fontSize); if (s > big[1]) big = [e.className, s]; }
+        return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }""")
+    assert len(n) <= 10 and words <= 70 and "rn-answer" in biggest, (n, words, biggest)
+    assert pg.locator(".sw-run .btn.primary").count() == 1
+    pg.locator(".rm-more").click()
+    assert 5 <= pg.locator(".menu.ctx button").count() <= 12
+    pg.keyboard.press("Escape")
+    for line, there, away in [("Run until", ".lp-run", ".rc-until .rm-close"), ("Advanced:", ".su-where", None), ("Advanced:", ".rc-write", None), ("Advanced:", ".fo-study", ".rn-adv .rm-close"),
+                              ("Rounds so far", ".lp-rounds", ".rm-to-runs"), ("Map and suggested", ".sw-next, .nx-round1", ".rm-to-runs"), ("The runs of round 1", ".nr-merge", ".rt-view [data-view=next]"),
+                              ("Show each run", ".rt-table tr[data-n]", None)]:
+        _more(pg, line)
+        pg.wait_for_selector(f".sw-run {there}")
+        if away:
+            pg.locator(away).click()
+    _more(pg, "Add a run")
+    pg.wait_for_selector(".rt-said[data-added='1']")
+    pg.keyboard.press("Escape")
+    pg.locator(".rn-fold").click()
+    assert pg.locator(".rn-edit").is_visible() and pg.locator(".rn-results-edit").is_visible()
+    pg.wait_for_selector(".su-cmd, .su-cmd-none")                                # (the run just added has no values yet: it says so)
+    pg.locator(".rn-program .su-program").focus()
+    assert pg.locator(".rn-program .fh-open").is_visible()
+    _run_tab(pg, "runs")
 
 
 def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):

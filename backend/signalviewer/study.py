@@ -543,8 +543,11 @@ def cmd_wrap(a: argparse.Namespace) -> int:
                 return int(main_fn(list(a.args)) or 0)
             return EXIT_OK      # main was replaced while the file ran: it has run, do not run it again
         runpy.run_path(a.script, run_name="__main__")
-    except SystemExit as e:
-        return int(e.code or 0) if isinstance(e.code, int) else 1
+    except SystemExit as e:              # as Python ends: sys.exit() is a success, sys.exit("why") prints why and fails
+        if e.code is not None and not isinstance(e.code, int):
+            print(e.code, file=sys.stderr)
+            return 1
+        return int(e.code or 0)
     finally:
         sys.argv = old
     return EXIT_OK

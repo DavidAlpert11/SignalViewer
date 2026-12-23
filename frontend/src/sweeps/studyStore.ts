@@ -849,7 +849,7 @@ let loopPoll = 0;
  *  round was sent: the file's own watch or an edit asks for the progress too, and a quick round is over by the first
  *  answer - compared with the progress last seen, its results were never brought in. */
 let landed = -1;
-export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "reset", clean?: boolean, more?: LoopMore): Promise<void> {
+export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "go_on" | "reset", clean?: boolean, more?: LoopMore): Promise<void> {
   set({ error: "" });
   const my = doc;
   try {
@@ -915,12 +915,17 @@ function pollLoop(): void {
   const my = doc;
   loopPoll = window.setTimeout(async () => {
     try {
+      const soFar = get().loopProgress?.so_far?.at;
       const p = await studyApi.loopProgress(get().path);
       if (!isDoc(my)) return;
       const before = landed;
       landed = p.running ? p.points.length : -1;
       set({ loopProgress: p });
-      if (p.points.length !== before || !p.running) {
+      // U5: the table was made again with what came so far: the one open here follows it
+      if (p.running && p.points.length === before && p.so_far && p.so_far.at !== soFar) void followWholeTables().catch(() => { /* it stays as shown */ });
+      // (a round just sent is in the file and not here yet: its command, its folder and its runs are asked by the study)
+      const behind = p.round > (get().study?.history?.at(-1)?.round ?? 0);
+      if (p.points.length !== before || !p.running || behind) {
         // a round finished: its results are in the ranking now. What was typed while it ran stays (takeFile); a round
         // nothing came back from adds no point, but it was sent
         const asked = flowAsked().n;

@@ -343,11 +343,14 @@ def now_of(s: Any) -> Optional[Dict[str, Any]]:
     known = any(k in {p.run_id for p in r.proposals} for k in j["runs"]) or bool(L.workers(s))
     open_ = [x for x in st["runs"] if x["state"] == "submitted"]
     going = [x for x in open_ if x["live"] == "running"]
+    # its program ended and no result is there (its state says so at the round's end only): it does not wait any more
+    ended = [x for x in open_ if x["live"] not in ("running", "queued", "submitted", "pending")]
+    open_ = [x for x in open_ if x not in ended]
     took = [t[1] - t[0] for k, t in times(rdir).items() if t[0] and t[1] and j["runs"][k].get("code") == 0]
     mid = statistics.median(took) if len(took) >= SLOW_FROM else None
     slow = [{"run_index": x["run_index"], "run_id": x["run_id"], "seconds": x["seconds"], "median_s": round(mid, 2)}
             for x in going if mid and x["seconds"] and x["seconds"] > SLOW_TIMES * mid]
-    out: Dict[str, Any] = {"round": r.round, "sent": len(st["runs"]), "done": st["counts"]["done"], "failed": st["counts"]["failed"] + st["counts"]["missing"],
+    out: Dict[str, Any] = {"round": r.round, "sent": len(st["runs"]), "done": st["counts"]["done"], "failed": st["counts"]["failed"] + st["counts"]["missing"] + sum(1 for x in ended if (j["runs"].get(x["run_id"]) or {}).get("code")),
                            "running": len(going) if known else len(open_), "waiting": len(open_) - len(going) if known else 0, "known": known,
                            "paused": j["paused"], "slow": slow}
     out["estimate"] = estimate(s, len(open_), going if known else None)

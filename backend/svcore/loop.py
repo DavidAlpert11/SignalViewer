@@ -457,7 +457,9 @@ def upcoming(s: studies.Study, ask: bool = False) -> Upcoming:
         c = replace(s, history=list(s.history))
         studies.assign_run_indices(c)
         runs = [q for q in last.proposals if not left or q.run_id in left]
-        n = len({tuple(sorted(q.values.items(), key=str)) for q in runs})
+        names = start_names(c)                  # a combination is the chosen values: its scenarios are not others of it
+        own = {t.id: {o: n for o, n in t.rename.items()} for t in c.tables}
+        n = len({tuple(str({own.get(q.table, {}).get(x, x): v for x, v in q.values.items()}.get(y)) for y in names) for q in runs})
         return Upcoming(c, last.round, "resend" if left else "again", runs, len(runs), n, round_edit.fingerprint(last.round, runs, len(runs)))
     c = replace(_scaled(s), history=list(s.history[:-1] if outdated(s) else s.history))
     k = max((r.round for r in c.history), default=0) + 1
@@ -500,7 +502,7 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     out: Dict[str, Any] = {"view": "next", "kind": "none", "round": (s.history[-1].round if s.history else 0) + 1, "total": 0, "shown": 0, "offset": 0,
                            "rows": [], "columns": [], "tables": [], "error": "", "proposal": "", "editable": False, "stale": 0, "problems": [],
                            "last": 0, "problem_count": 0, "counts": {"runs": 0, "sets": 0, "changed": 0, "added": 0, "off": 0}, "cap": round_edit.EDIT_CAP,
-                           "typed": None, "new_values": {}, "set_runs": []}
+                           "typed": None, "new_values": {}, "set_runs": [], "start": not s.history or _all_left_out(s), "way": ""}
     if busy(s) or L.running(s):
         return {**out, "kind": "running", "round": s.history[-1].round if s.history else 1}
     b = round_edit.block(s)
@@ -509,7 +511,8 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     except NotAsked:
         return {**out, "kind": "ask"}
     except (L.LauncherError, sweeps_common.StudyError, ValueError) as e:
-        return {**out, "error": str(e)}
+        off = L.round_choice(s, "left_out") | studies.round_choice(s, "not_counted")
+        return {**out, "error": str(e), **({"code": "none_counted"} if s.history and all(r.round in off for r in s.history) else {})}
     rs = edited(s, up)
     stale = _changes_of(b) if b and rs is None else 0
     if up.kind == "exhausted":
@@ -519,12 +522,19 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     bad = [r for r in rs if r.problem]
     tables = sorted({r.table for r in rs})
     return {**out, "kind": up.kind, "round": up.round, "proposal": up.proposal, "stale": stale, "offset": offset, "total": up.total + len(rs) - len(up.runs),
-            "shown": len(rs), "last": max((r.n for r in rs if not r.added), default=0), "rows": round_edit.as_json(rs[offset:offset + limit]), "columns": round_edit.columns(up.study, up.runs),
+            "shown": len(rs), "last": max((r.n for r in rs if not r.added), default=0), "rows": _with_new(s, up, rs[offset:offset + limit]), "columns": round_edit.columns(up.study, up.runs),
             "tables": tables if len(tables) > 1 else [], "editable": up.kind != "resend" and up.total <= round_edit.EDIT_CAP,
             "problems": [{"n": r.n, "at": i, **(r.problem or {})} for i, r in enumerate(rs) if r.problem][:5], "problem_count": len(bad),
             "counts": {"runs": up.total + n["added"] - n["off"], "sets": up.sets, **n}, **_said_of(s, up),
             "estimate": night.estimate(s, up.total + n["added"] - n["off"]),         # U4: before the press
-            "set_runs": _set_runs(up, rs, {id(r) for r in rs[offset:offset + limit]})}
+            "set_runs": _set_runs(up, rs, {id(r) for r in rs[offset:offset + limit]}),
+            "way": "start" if out["start"] else str(up.extra.get("strategy") or "near")}
+
+
+def _all_left_out(s: studies.Study) -> bool:
+    """B7: every round was left out: the next one is the start again."""
+    out = L.round_choice(s, "left_out")
+    return bool(s.history) and all(r.round in out for r in s.history)
 
 
 def _said_of(s: studies.Study, up: Upcoming) -> Dict[str, Any]:
@@ -532,6 +542,15 @@ def _said_of(s: studies.Study, up: Upcoming) -> Dict[str, Any]:
     c = typed_values.offered(s if up.kind == "new" else replace(s, history=s.history[:-1])) if up.kind != "resend" else []
     return {"typed": {"on": up.extra.get("strategy") == "typed", "changed": [x.as_json() for x in c]} if c else None,
             "new_values": typed_values.new_values(up.study, up.runs, start_names(s)) if up.kind == "new" else {}}
+
+
+def _with_new(s: studies.Study, up: Upcoming, page: List[round_edit.Row]) -> List[Dict[str, Any]]:
+    """The page's rows, each with what is new in it (`fresh`) - from the second round on."""
+    got = round_edit.as_json(page)
+    before = [r for r in up.study.history[:-1] if r.round not in L.round_choice(s, "left_out")]
+    if not before or up.kind != "new":
+        return got
+    return [{**d, "fresh": f} for d, f in zip(got, typed_values.what_is_new(s, before, [r.values for r in page], start_names(s)))]
 
 
 def _set_runs(up: Upcoming, rs: List[round_edit.Row], page: set) -> List[List[int]]:
@@ -980,8 +999,7 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
         given = manual.get("samples") if isinstance(manual.get("samples"), list) else None
         seeds = manual.get("seeds") if isinstance(manual.get("seeds"), list) else None
         return more_samples_round(s, k, given, seeds)
-    out_of = L.round_choice(s, "left_out")
-    if s.history and not manual and all(r.round in out_of for r in s.history) and s.start_plan() is not None and branches.tree(s) is None:
+    if s.history and not manual and _all_left_out(s) and s.start_plan() is not None and branches.tree(s) is None:
         names, grid, extra = start_sets(s)           # B7: every round was left out - nothing to go on from: the start again
         return round_from_sets(s, max(r.round for r in s.history) + 1, names, grid, "start", extra, save=save, cap=cap)
     if not manual and not strategy and (typed := _typed(s)) is not None:      # D1: what was typed since the last round wins

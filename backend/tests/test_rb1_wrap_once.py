@@ -43,3 +43,12 @@ def test_main_argv_is_called_once_and_another_main_is_the_script_s(tmp_path):
     (tmp_path / "count.txt").unlink()
     assert study_cli(["wrap", str(q), "z"]) == 0
     assert _lines(tmp_path) == ["__main__ z"]
+
+
+def test_a_script_ends_as_it_ends_by_itself(tmp_path, capsys):
+    """sys.exit() is a success; sys.exit("why") fails and says why (a run's log lost the reason)."""
+    p = tmp_path / "ends.py"
+    p.write_text("import sys\nsys.exit()\n")
+    assert study_cli(["wrap", str(p)]) == 0
+    p.write_text("import sys\nsys.exit('no licence')\n")
+    assert study_cli(["wrap", str(p)]) == 1 and "no licence" in capsys.readouterr().err

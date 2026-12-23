@@ -14,7 +14,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu  # noqa: E402
-from test_sweeps_workspace import _each_run, _command, _next_round, _field, _flow, _idle, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _each_run, _command, _next_round, _field, _flow, _folds, _idle, _run_tab, _to_sweeps  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HEADER = "Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id"
@@ -98,9 +98,9 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
 
     # Next runs: the program, 3 in parallel, the first 20 sets; saved beside the program
     _flow(pg, "next")
-    pg.locator(".su-more").evaluate("d => { d.open = true }")
+    _folds(pg)
     pg.locator(".sw-run .su-where [data-where='pc']").click()
-    pg.locator(".su-more").evaluate("d => { d.open = true }")
+    _folds(pg)
     pg.locator(".su-parallel [data-par=many]").click()
     _field(pg, ".su-workers", "3")
     _command(pg, f"{sys.executable} {{{{study_dir}}}}/my_program.py {{{{params_file}}}}")
@@ -165,7 +165,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     pg.evaluate("p => window.__svRequestStudy(p)", path)
     pg.wait_for_function(f"window.__svStudy.state().path === {json.dumps(path)}")
     _flow(pg, "next")
-    pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
+    _run_tab(pg, "rounds")
     pg.wait_for_function("document.querySelectorAll('.nr-tabs .lp-rounds tr[data-round]').length === 3")
     _flow(pg, "data")
     pg.wait_for_selector(".sw-open-whole, .tp-chip", timeout=60000)

@@ -1,18 +1,22 @@
-/* How a run is started (the owner, 2026-12-23: "the {{...}} come first and the real line last"): three rows in sight - the
-   program, the real line of the selected run with *Edit the command*, where the results go - each with its help and what
-   is wrong with it beside it; everything else is in Advanced, whose closed line says what differs from the usual. Each
-   field is the study file's own launcher block, edited through editStudy - one Undo with the tables. */
+/* How a run is started (the owner, 2026-12-23: "the {{...}} come first and the real line last"): the program in one line, and
+   behind *Command and results folder* the real line of the selected run with *Edit the command*, and where the results go -
+   each with its help and what is wrong with it beside it; everything else is in Advanced (*More*). Each field is the study
+   file's own launcher block, edited through editStudy - one Undo with the tables. */
 import { Field } from "./Field";
 import { ResultsRow, StudyPlace } from "./Folders";
 import { ReadyCommands } from "./CommandTools";
 import { FieldHelp } from "./FieldHelp";
 import { FieldChecks } from "./CommandPreview";
+import { Opened } from "./Opened";
+import { useState } from "react";
 import { useT } from "../../i18n";
+import { useAdvancedSaid } from "../../sweeps/advancedSaid";
+import { useCheck } from "../../sweeps/useHelp";
 import { pickPath } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { useCommands } from "../../sweeps/commands";
-import { programFolder, programText, setProgram } from "../../sweeps/program";
+import { programFolder, programText, restText, setProgram } from "../../sweeps/program";
 import { notify, notifyError } from "../../sweeps/notify";
 import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 import { Example } from "./Example";
@@ -98,28 +102,12 @@ function ByNumber() {
   );
 }
 
-/** What of Advanced options is not as usual, in a few words: said on its closed title. */
-function useSaid(): string[] {
-  const t = useT();
-  const study = useStudyPanel((x) => x.study);
-  const def = defaultWorkers(useStudyPanel((x) => x.loopProgress?.launcher?.default_workers));
-  if (!study) return [];
-  const l = study.launcher ?? {}, where = runWhere(study), pc = where === "pc", w = l.local_workers ?? def;
-  return [where === "wrapper" ? t("suWrapper") : where === "farm" ? t("suFarm") : "",
-    pc && l.local_workers ? (w > 1 ? t("suMoreParallel", { n: String(w) }) : t("suOneAtATime")) : "",
-    pc && l.status?.run_timeout_s ? `${t("suTimeLimit")}: ${l.status.run_timeout_s}` : "",
-    pc && l.on_fail?.retries ? `${t("suOnFail")}: ${l.on_fail.retries}` : "", pc && l.on_fail?.then === "stop" ? t("rnSaidStop") : "",
-    pc && l.workdir?.per_run ? t("suWorkdir") : "", pc && l.by_number ? t("suNum") : "", pc && l.results?.relative ? t("rnSaidRelative") : "",
-    (l.merge?.by ?? "app") !== "app" ? `${t("suMerge")}: ${t(`suMerge_${l.merge!.by!}`)}` : "", !pc && l.status?.timeout_s ? `${t("suRoundLimit")}: ${l.status.timeout_s}` : ""].filter(Boolean);
-}
-
-/** Everything a first run does not need, in one fold under the table. children: what is of the rounds (RunPanel). */
-export function Advanced({ children }: { children?: React.ReactNode }) {
+/** Everything a first run does not need, opened from *More*. children: what is of the rounds (RunPanel). */
+export function Advanced({ children, onClose }: { children?: React.ReactNode; onClose: () => void }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
   const path = useStudyPanel((x) => x.path);
-  const def = defaultWorkers(useStudyPanel((x) => x.loopProgress?.launcher?.default_workers));
-  const said = useSaid();
+  const said = useAdvancedSaid();
   if (!study) return null;
   const where = runWhere(study);
   const copyWrapper = async () => {
@@ -127,8 +115,7 @@ export function Advanced({ children }: { children?: React.ReactNode }) {
     try { notify(t((await studyApi.copyWrapper(path)).existed ? "suWrapperThere" : "suWrapperCopied")); } catch (e) { notifyError(e); }
   };
   return (
-    <details className="su-more rn-adv">
-      <summary>{t("rxAdvanced")}: <span className="card-meta su-more-said">{said.length ? said.join(" · ") : t("rnAdvUsual", { n: def })}</span></summary>
+    <Opened title={t("rvAdvanced", { said })} className="su-more rn-adv" onClose={onClose}>
       <div className="rn-adv-body">
         {children}
         <section aria-label={t("lpWhere")}>
@@ -151,7 +138,7 @@ export function Advanced({ children }: { children?: React.ReactNode }) {
           <h4>{t("foStudy")}</h4><StudyPlace />
         </section>
       </div>
-    </details>
+    </Opened>
   );
 }
 
@@ -238,7 +225,7 @@ function MergeHow() {
 }
 
 /** The program: one field; its folder is where each run starts. The server says whether it is there. */
-function ProgramRow({ k }: { k: number }) {
+function ProgramRow({ k, fold }: { k: number; fold: React.ReactNode }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
   const path = useStudyPanel((x) => x.path);
@@ -251,32 +238,53 @@ function ProgramRow({ k }: { k: number }) {
   };
   const cwd = p?.runs[0]?.cwd ?? "";
   return (
-    <div className="rn-row rn-program" data-found={found === true ? "1" : found === false ? "0" : ""} role="group" aria-label={t("rxProgram")}>
-      <span className="rn-label">{t("rxProgram")} <FieldHelp field="program" /></span>
-      <div className="rn-value"><div className="rn-field">
+    <div className="rn-program" data-found={found === true ? "1" : found === false ? "0" : ""} role="group" aria-label={t("rxProgram")}>
+      <div className="rn-field">
+        <span className="rn-label">{t("rxProgram")}</span>
         <Field num value={text} label={t("rxProgram")} className="su-program" onDone={(v) => editStudy((x) => setProgram(x, v))} />
           {pc ? <Example say="program" text="C:/Tools/bin/Program.exe" /> : <Example say="launcher" text="sbatch" />}
-        {pc && found && <span className="rn-found ok" title={`${t("rnFound")} ${cwd}`}>✓ {t("rxFound")}</span>}</div>
+        {pc && found && <span className="rn-found ok" title={`${t("rnFound")} ${cwd}`}>✓ {t("rxFound")}</span>}
+        <FieldHelp field="program" />
+        <button className="btn outline fo-browse" onClick={() => { void browse(); }}>{t("foBrowse")}</button>
+        <span className="spacer" />{fold}</div>
         {!text && <p className="card-meta">{t("rnProgramHint")}</p>}
         {!!text && !pc && <p className="card-meta">{t(runWhere(study) === "wrapper" ? "lpWrapper" : "lpFarm")}</p>}
         <FieldChecks fields={["program", "program_folder"]} k={k} />
         {/* the checks look for it once the study has a place; until then the command's own answer says it */}
         {!path && pc && found === false && <p className="rl error rn-found" role="note">{t("rnNotFound", { p: `\u2068${p?.program?.path ?? ""}\u2069` })}</p>}
-      </div>
-      <span className="rn-act"><button className="btn outline sm fo-browse" onClick={() => { void browse(); }}>{t("foBrowse")}</button></span>
     </div>
   );
 }
 
-/** How to run (the study's launcher): the three rows. */
-export function RunHow({ k, children }: { k: number; children: React.ReactNode }) {
+/** Whether the real line or the results' folder has something wrong: then they are in sight. */
+function useWrong(k: number): boolean {
   const study = useStudyPanel((x) => x.study);
+  const checks = useCheck(k)?.checks;
+  const { p, error, hasCmd } = useCommands(true, k);
+  if (!study) return false;
+  const f = p?.folders, dir = study.launcher?.results;
+  return !hasCmd || !restText(study) || !resultsTold(study) || !!error || !!f?.error || !!f?.moved?.length || !!p?.unsent.length || !!p?.warnings.length
+    || (!!p?.problems.length && p.program?.found !== false) || !!p?.sources.some((x) => !x.exists || x.count === 0)
+    || (dir?.clean === "always" && !!f?.clean && (f.clean.files > 0 || !f.clean.allowed)) || !!checks?.some((c) => c.level === "error" && IN_FOLD.has(c.where?.field ?? ""));
+}
+const IN_FOLD = new Set(["command", "results_folder", "results_pattern"]);
+
+/** How to run (the study's launcher): the program's line; the command and the results' folder - open until a round came back
+ *  well, and by themselves when something in them is wrong. children: the command of the run selected. */
+export function RunHow({ k, children }: { k: number; children: React.ReactNode }) {
+  const t = useT();
+  const study = useStudyPanel((x) => x.study);
+  const well = useStudyPanel((x) => !!x.loopProgress?.points.length && !x.loopProgress.error && !x.loopProgress.again && !x.loopProgress.warnings?.some((w) => w.code === "runs_missing"));
+  const running = useStudyPanel((x) => !!x.loopProgress?.running);
+  const wrong = useWrong(k) && !running, usual = wrong || (!well && !running);
+  const [mine, setMine] = useState<{ on: boolean; usual: boolean } | null>(null);       // opened or closed by hand - until what is usual changes
+  const open = mine && mine.usual === usual ? mine.on : usual;
   if (!study) return null;
   return (
     <section className="card rc-how">
-      <ProgramRow k={k} />
-      {children}
-      <ResultsRow k={k} />
+      <ProgramRow k={k} fold={<button className="btn ghost rn-fold" aria-expanded={open} data-wrong={wrong ? "1" : undefined} onClick={() => setMine({ on: !open, usual })}>{t("rvFold")} {open ? "▴" : "▾"}</button>} />
+      {open && children}
+      {open && <ResultsRow k={k} />}
       <ReadyCommands />
     </section>
   );

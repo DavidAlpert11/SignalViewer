@@ -8,7 +8,7 @@ import { notify, notifyError } from "./notify";
 import { isUnsaved, loopAction, startOver, useStudyPanel } from "./studyStore";
 import type { StopRules } from "./studyTypes";
 
-type Act = "next" | "run" | "stop" | "stop_now" | "reset";
+type Act = "next" | "run" | "stop" | "stop_now" | "go_on" | "reset";
 
 /** One of the loop's actions, with what it asks first: a place for the study, what Reset means, emptying the folder.
  *  shown (RN-2): the proposal the table shows - what is sent is that one, or nothing. */
