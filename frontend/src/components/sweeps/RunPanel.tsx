@@ -1,9 +1,10 @@
-/* Next runs of a study run from the app. RN-2 (the owner, 2026-12-23: "it was hard to find where each thing goes ... I did
-   not see how the command would look ... show a table of the parameters that are about to run in the round"): over the
-   whole width - 1 The program, 2 The command, 3 The results (RunSettings, with the rest in Advanced options); the
-   round's bar - what it takes, how many runs that is, and ONE main button - with what is missing just above it; and the
-   table of the runs about to be sent with the command of the row selected (RoundsView, RunTable). The demo's controls
-   are here too, and a table opened alone gets its study file here, with *Run from the app*. */
+/* The Run screen of a study run from the app. The owner (2026-12-23) could not find "where each thing goes", nor "how the
+   command would look"; the box of the command hid the runs' table and four folds stood in a row under the button. From the
+   top now: the program / the real line of the run selected in the table, *Edit the command* behind it / where the results
+   go (RunSettings, CommandPreview, Folders); what the rounds so far say, one line each (RoundNotices); the round's bar -
+   how it is chosen, how many sets and runs, *Try one run* and ONE main button -; the runs about to be sent (RunTable);
+   and everything else in Advanced. The demo's controls are here too, and a table opened alone gets its study file
+   here, with *Run from the app*. */
 import LoopAnswer from "./LoopAnswer";
 import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
@@ -12,27 +13,31 @@ import { Icon } from "../../icons";
 import { useSweeps } from "../../sweeps/state";
 import { hasGoal, mcSamples, pickOf, planColumns, readiness, round1Parts, setPick } from "../../sweeps/setup";
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
-import type { RoundPick } from "../../sweeps/studyTypes";
+import type { RoundPick, RoundTable as NextTable } from "../../sweeps/studyTypes";
+import type { Check } from "../../sweeps/helpApi";
 import { demoAction, editStudy, isUnsaved, launcherCommand, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
 import { Field } from "./Field";
-import { Fold } from "./Fold";
+import { FieldHelp, ReadLine } from "./FieldHelp";
 import { toRunField } from "../../sweeps/folds";
-import { RunHow } from "./RunSettings";
+import { Advanced, RunHow } from "./RunSettings";
+import { CommandRow, TryAnswer } from "./CommandPreview";
+import { fixCheck } from "../../sweeps/fixCheck";
+import RoundNotices from "./RoundNotices";
+import { useCheck } from "../../sweeps/useHelp";
+import { saidText } from "../../sweeps/helpText";
 import NextTabs from "./RoundsView";
 import { useNextTable, useSentRound, useSentTable, type View } from "../../sweeps/roundTable";
 import { studyApi } from "../../sweeps/studyApi";
 import type { TryRun } from "../../sweeps/studyTypes";
 import type { TableState } from "./RunTable";
 import { askClean } from "../../sweeps/askClean";
-import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { confirmAsk } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
 import { saveStudyDialog } from "./StudyPanel";
 import ConvergenceChart from "./ConvergenceChart";
-import LoopSection from "./LoopSection";
-import { loopAct } from "../../sweeps/loopAct";
-import NextChoice, { PoolTake, StopWhen, StrategySelect } from "./NextChoice";
+import LoopSection, { RunUntil } from "./LoopSection";
+import NextChoice, { Branches, PoolTake, StopWhen, StrategySelect } from "./NextChoice";
 import ScenarioChoice from "./ScenarioChoice";
 
 let confirmedThisSession = false;                // W17: the launcher command is shown once per session
@@ -84,7 +89,46 @@ function OwnRounds() {
   const outdated = useSweeps((s) => !!s.common.loopProgress?.outdated);
   const table = useTable({ running, again, outdated });
   const [tried, setTried] = useState<TryRun | null>(null);
-  return <><RunHow k={k} /><NextRound table={table} onTried={setTried} /><NextTabs k={k} table={table} tried={tried} /></>;
+  const stop = useStopped(k, table);
+  return (
+    <>
+      <RunHow k={k}><SelectedRun k={k} s={table} /></RunHow>
+      <NextRound table={table} stop={stop} onTried={setTried} />
+      {tried && <TryAnswer r={tried} onClose={() => setTried(null)} />}
+      <NextTabs table={table} />
+      <Advanced><RoundsMore k={k} table={table} stopped={stop.stopped} /></Advanced>
+    </>);
+}
+
+/** The command of the row selected in the table (the first one when none is). */
+function SelectedRun({ k, s }: { k: number; s: TableState }) {
+  const t = useT();
+  const nx = s.next.t, next = s.view === "next";
+  const row = (next ? nx?.rows : s.sent.t?.rows)?.find((r) => r.n === s.sel);
+  const wrong = row?.problem && row.problem.code !== "same";
+  // nothing to show the command of: said in the table; here only that it follows
+  const none = next && nx && ["none", "exhausted", "ask", "running"].includes(nx.kind);
+  const tag = next ? `${nx?.proposal ?? ""}|${JSON.stringify(row?.values ?? nx?.counts ?? "")}` : `${s.sent.t?.round ?? ""}`;
+  return <CommandRow k={k} view={s.view} n={row?.n} off={!!row?.off} tag={tag} say={none ? t("rnCmdNoRun") : wrong ? t("rnCmdBadRow", { n: row!.n }) : undefined} />;
+}
+
+/** D4 / D5: why the round cannot be sent now, "" when it can - what is not given yet (`miss`), an error of the study's
+ *  checks (`elsewhere`: those whose field is not on this screen, said here with their fix), a run that cannot be sent. */
+interface Stop { miss: string[]; stopped: string; quiet: boolean; elsewhere: Check[] }
+const SAID_AS_MISSING = new Set(["no_command", "no_inputs", "no_values"]);
+const HERE = new Set(["command", "program", "program_folder"]);
+function useStopped(k: number, table: TableState): Stop {
+  const t = useT();
+  const study = useSweeps((s) => s.common.study)!;
+  const guess = useSweeps((s) => s.common.guess);
+  const miss = readiness(study, guess).missing;
+  const errors = (useCheck(k)?.checks ?? []).filter((c) => c.level === "error" && !SAID_AS_MISSING.has(c.code));
+  const nx = table.next.t, known = !!nx && !table.next.busy && nx.total > 0;
+  const elsewhere = errors.filter((c) => !HERE.has(c.where?.field ?? ""));
+  const first = elsewhere[0] ?? errors[0];
+  const stopped = miss.length ? t("rcMissingTitle", { k }) : first ? saidText(t, "check", first)
+    : known && (nx.problem_count > 0 || !nx.counts.runs) ? t(nx.problem_count > 0 ? "rnBlocked" : "rtNoneTicked") : "";
+  return { miss, stopped, quiet: miss.length > 0 || elsewhere.length > 0, elsewhere };
 }
 
 /** SM-E4: one run started now, apart from every round - the row selected, else the first. What it did is said under its
@@ -159,25 +203,6 @@ function RunOffer() {
   );
 }
 
-/** The rounds this study already has, with *Start over…* beside them - in sight (the owner, 2026-12-23: a study of the
- *  day before came back with its failed round, and he did not find how to be rid of it: the button was in a fold). */
-function RoundsSoFar() {
-  const t = useT();
-  const study = useSweeps((s) => s.common.study)!;
-  const p = useSweeps((s) => s.common.loopProgress);
-  const n = study.history?.length ?? 0;
-  if (!n && !p?.points.length && !p?.error) return null;
-  const back = study.history?.reduce((a, r) => a + r.proposals.filter((x) => x.state === "done").length, 0) ?? 0;
-  return (
-    <div className="rc-sofar" data-rounds={n}>
-      <span className="card-meta">{t("rcSoFar", { n, back })}</span>
-      {p && !p.running && !p.converged && <LoopAnswer p={p} />}
-      <span className="spacer" />
-      <button className="btn outline sm lp-reset" disabled={!!p?.running} title={t("lpResetHint")} onClick={() => { void loopAct(t, "reset"); }}><Icon.Reset /> {t("lpStartOverBtn")}</button>
-    </div>
-  );
-}
-
 /** W15 / W17 (C9: the one place a round is written or run by hand) - the ways to run that are not
  *  the main button. */
 function OtherWays({ table }: { table: TableState }) {
@@ -216,7 +241,8 @@ function OtherWays({ table }: { table: TableState }) {
     } catch (e) { notifyError(e); }
   };
   return (
-    <Fold className="rc-other" title={t("rcOther")}>
+    <section className="rc-other" aria-label={t("rcOther")}>
+      <h4>{t("rcOther")}</h4>
       <div className="rc-other-row">
         {/* W15: the next runs written to the round's folder, for a launcher of your own - nothing runs */}
         <button className="btn outline sm rc-write" disabled={busy || !study.tables.length} onClick={() => { void write(); }}>{t("rcWrite")}</button>
@@ -226,63 +252,94 @@ function OtherWays({ table }: { table: TableState }) {
         <button className="btn outline sm rc-send" disabled={!hasCmd || !written} onClick={() => { void runThem(); }}>{t("rcRunThem")}</button>
         <span className="card-meta">{hasCmd ? t("rcRunThemHint") : t("rsNoCommand")}</span>
       </div>
-    </Fold>
+    </section>
   );
 }
 
-/** The round the main button runs: what is missing for it (each a link to where it is given) and what an earlier round
- *  left, then the bar, and what else can be set for it, folded. */
-function NextRound({ table, onTried }: { table: TableState; onTried: (r: TryRun | null) => void }) {
+/** The round the main button runs: what the rounds so far say, what is missing for it (each a link to where it is given),
+ *  the bar, and what was typed since the last round. */
+function NextRound({ table, stop, onTried }: { table: TableState; stop: Stop; onTried: (r: TryRun | null) => void }) {
   const t = useT();
-  const lang = useApp((s) => s.lang);
   const study = useSweeps((s) => s.common.study)!;
-  const path = useSweeps((s) => s.common.path);
   const { k, first, again, running } = useRound();
   const outdated = useSweeps((s) => !!s.common.loopProgress?.outdated);
   const r = readiness(study, useSweeps((s) => s.common.guess));
-  const miss = r.missing;
-  const noGoal = !hasGoal(study);
+  const { miss, elsewhere, stopped, quiet } = stop;
   const setup = miss.filter((m) => m !== "command");
-  const strategy = study.next?.strategy ?? "near";
   const nx = table.next.t, c = nx?.counts;
-  const place = useCommands(true, k).p?.one_place;              // D4: said at the command, with its fix
   const known = !!nx && !table.next.busy && nx.total > 0;
-  const { pool } = usePool(study, path);
-  const mode = study.next?.scenarios?.mode ?? "all";
   const resend = nx?.kind === "resend";
-  const takes = running ? <b className="card-title">{t("rcRoundN", { k })}</b> : (
+  const choose = !first && !again && !resend;                  // a round sent again is not chosen anew
+  const typed = choose || outdated ? nx?.typed : null;
+  const takes = running ? <b className="card-title rn-round">{t("rcRoundN", { k })}</b> : (
     <>
-      <span className="card-title rn-round">{t(first && !setup.length ? "rnTakes" : first ? "rcRoundN" : again || resend ? "rcRoundN" : "rnChosenBy", { k: nx?.round || k })}</span>
-      {first ? !setup.length && <TakeFromEnvelope /> : !again && !resend && <><StrategySelect /><PoolTake /></>}
-      {first ? !setup.length && <Round1Count />
-        : !!c?.runs && <span className="card-meta rc-math" data-runs={nx!.total}>{t("rnMath", { sets: fmtInt(c.sets, lang), runs: fmtInt(nx!.total, lang) })}</span>}
-      {!setup.length && !resend && pool?.runs != null && <span className="card-meta rc-of" title={t("rcSpaceHint")}>{t("rnOf", { n: fmtInt(pool.runs, lang) })}</span>}
+      <span className="card-title rn-round">{t("rcRoundN", { k: nx?.round || k })}</span>
+      {first ? !setup.length && <TakeFromEnvelope /> : choose && <><StrategySelect typed={typed} />{!typed?.on && <PoolTake />}</>}
+      {!setup.length && !!c?.runs && <RoundMath nx={nx!} />}
     </>);
   return (
     <section className={`card rc-next${miss.length ? " warn" : ""}`} data-missing={miss.join(" ")} data-round={k}>
-      <RoundsSoFar />
+      <RoundNotices table={table} />
       {again && !miss.length && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
       {miss.length > 0 && <p className="card-meta rc-missing"><b>{t("rcMissingTitle", { k })}</b> · {t("rcMissingList")}{" "}
         {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => (m === "params" ? t("rcMissParams") : t("rcMissRange", { list: r.noValues.params.join(", ") }))).join(", ")}</button>}
         {setup.length > 0 && miss.includes("command") && ", "}
         {miss.includes("command") && <button className="linklike rc-to-command" onClick={() => toRunField(".su-program")}>{t("rcMissCommand")}</button>}</p>}
+      {elsewhere.slice(0, 3).map((x) => <div key={`${x.code}${x.where?.column ?? ""}`} className="rc-check"><ReadLine check={x} onFix={(y, choice) => { void fixCheck(y, choice); }} />
+        <button className="linklike rc-check-go" onClick={() => goFlow("columns")}>{t("rxToColumns")}</button></div>)}
       {r.noValues.scenarios.length > 0 && <p className="card-meta sw-warn rc-no-values">{t("rcNoValues", { list: r.noValues.scenarios.join(", ") })}{" "}
         <button className="linklike" onClick={() => goFlow("columns")}>{t("rcNoValuesGo")}</button></p>}
-      {noGoal && <GoalNeeded first={first} />}
-      <LoopSection k={k} first={first} missing={miss.length > 0 || !!place} runs={nx && nx.total > 0 && !running ? c!.runs : null} blocked={known && (nx.problem_count > 0 || !c!.runs)}
+      {!hasGoal(study) && <GoalNeeded first={first} />}
+      <LoopSection k={k} first={first} stopped={stopped} missing={quiet} runs={nx && nx.total > 0 && !running ? c!.runs : null}
         shown={known ? nx.proposal : undefined} takes={takes} tryOne={<TryOne table={table} missing={miss.length > 0} onTried={onTried} />} />
+      {!running && typed && <TypedSaid typed={typed} />}
       {first && !setup.length && <TakeNotes />}
-      {!first && !running && !again && !resend && <NextChoice />}
-      <div className="rn-folds">
-        <StopWhen />
-        {first && <Fold className="rc-after" title={t("rcAfter")} said={t(`lpBy_${strategy}`)}><div className="su-row">{t("lpChosenBy")} <StrategySelect /><PoolTake /></div><NextChoice /></Fold>}
-        <Fold className="rc-round-more" title={t("rcWhich")} said={t(mode === "sample" ? "scSample" : mode === "chosen" ? "scChosen" : "scAll")}>
-          <ScenarioChoice first={k === 1} />
-          <SpaceSummary />
-        </Fold>
-        <OtherWays table={table} />
-      </div>
+      {choose && !running && !typed?.on && <NextChoice />}
     </section>
+  );
+}
+
+/** "11 sets x 2 values of wind. New values: 57, 1875" - as the table holds it: what is sent. */
+function RoundMath({ nx }: { nx: NextTable }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const study = useSweeps((s) => s.common.study)!;
+  const path = useSweeps((s) => s.common.path);
+  const { pool } = usePool(study, path, pickOf(study));
+  const c = nx.counts, per = c.sets ? nx.total / c.sets : 0, seeds = mcSamples(study, pool?.scenarios), times = per / Math.max(1, seeds);
+  const held = planColumns(study).filter((x) => (x.role === "hold" || x.role === "assume") && nx.columns.some((y) => y.name === x.name)).map((x) => x.name);
+  const whole = Number.isInteger(times) && !c.added && !c.off;                 // runs unticked or added: the button's number says it
+  const said = [c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: fmtInt(c.sets, lang) }),
+    ...(whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: `\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: `\u2068${held.join(", ")}\u2069` })] : []),
+    ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
+  const fresh = Object.entries(nx.new_values ?? {}), many = fresh.length > 1;
+  const list = fresh.map(([n, v]) => `${many ? `${n} ` : ""}${v.values.map((x) => (typeof x === "number" ? Number(x.toPrecision(6)) : x)).join(", ")}${v.count > v.values.length ? ", …" : ""}`).join(" · ");
+  return (
+    <span className="card-meta rc-math" data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}
+      {list && <>. <span className="rc-new-values">{t("rxNewValues", { list: `\u2066${list}\u2069` })}</span></>}</span>);
+}
+
+/** D1: what was typed since the last round, and whether this round runs it. */
+function TypedSaid({ typed }: { typed: NonNullable<NextTable["typed"]> }) {
+  const t = useT();
+  const list = typed.changed.map((c) => t("rxFromTo", { col: `\u2068${c.column}\u2069`, was: `\u2066${c.was}\u2069`, now: `\u2066${c.now}\u2069` })).join(" · ");
+  return <p className="rl rx-typed" role="status" data-on={typed.on ? "1" : "0"}>{t(typed.on ? "rxChanged" : "rxChangedNot", { list })}</p>;
+}
+
+/** Advanced, of the rounds: by themselves until they stop, how the ones after round 1 are chosen, in which scenarios. */
+function RoundsMore({ k, table, stopped }: { k: number; table: TableState; stopped: string }) {
+  const t = useT();
+  const { first } = useRound();
+  const options = useSweeps((s) => !!s.common.study?.options);
+  return (
+    <>
+      <section className="rc-until" aria-label={t("rxStopTitle")}><h4>{t("rxStopTitle")}</h4><RunUntil stopped={stopped} /><StopWhen /></section>
+      {first && <section className="rc-after" aria-label={t("rxAfterTitle")}><h4>{t("rxAfterTitle")}</h4>
+        <div className="su-row"><StrategySelect /><PoolTake /></div><NextChoice all /></section>}
+      {options && <section><Branches /></section>}
+      <section className="rc-round-more" aria-label={t("rcWhich")}><h4>{t("rcWhich")}</h4><ScenarioChoice first={k === 1} /><SpaceSummary /></section>
+      <OtherWays table={table} />
+    </>
   );
 }
 
@@ -306,8 +363,10 @@ function TakeFromEnvelope() {
       <select className="tk-how" value={how} aria-label={t("tkTake")} title={t(HOWS.find((h) => h.how === how)!.tip)} onChange={(e) => choose(e.target.value as RoundPick["how"] | "grid")}>
         {HOWS.map((h) => <option key={h.key} value={h.how}>{t(h.key)}</option>)}</select>
       {how === "where" && <Field num value={pick?.where ?? ""} label={t("tkWhere")} ph={t("tkWherePh")} className="tk-where" onDone={(v) => setTake({ ...pick!, where: v.trim() })} />}
+      {how === "where" && <FieldHelp field="conditions" />}
       {pick && how !== "all" && <Field num value={pick.n ? String(pick.n) : ""} label={t("tkN")} className="tk-n" ph={how === "where" ? "∞" : "20"}
         onDone={(v) => setTake({ ...pick, n: v.trim() && Number.isFinite(+v) ? Math.max(1, Math.round(+v)) : null })} />}
+      {pick && how !== "all" && how !== "where" && <FieldHelp field="round_size" onPut={(v) => setTake({ ...pick, n: Number(v) })} />}
     </span>
   );
 }

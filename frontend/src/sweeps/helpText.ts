@@ -65,7 +65,7 @@ export function fixButtons(t: TFn, c: Check): { label: string; choice?: string }
     case "unlink": return [{ label: t("hxUnlink") }];
     case "paste_command": return [{ label: t("hxPaste") }];
     case "add_columns": return [{ label: t("hxAddColumns", { names: held((a.names as string[]).join(", ")) }) }];
-    case "put_words": return [{ label: t("hxPutWords", { put: held((a.fixes as { put: string }[]).map((f) => f.put).join(" ")) }) }];
+    case "put_words": return [{ label: t((a.fixes as { words: string }[]).some((f) => f.words) ? "hxPutWords" : "hxAddColumns", { [(a.fixes as { words: string }[]).some((f) => f.words) ? "put" : "names"]: held((a.fixes as { put: string }[]).map((f) => f.put).join(" ")) }) }];
     case "choose_folder": return [{ label: t("hxFolder") }];
     case "test_run": return [{ label: t("hxTest") }];
     default: return [];

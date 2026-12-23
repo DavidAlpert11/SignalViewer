@@ -1,29 +1,50 @@
 /* SM-E3 (owner, 2026-12-22: "not only the command with the brackets - the full command of one run, to understand what is
-   sent and to debug" ... "it is not clear what the brackets say ... or even try a single run") / RN-2 (2026-12-23: "after
-   I typed the run command I did not see how it would look"): under the table of the round's runs, always - the command
-   of the row selected as it is started (launcher.commands_of), what each {{...}} became in it, and what a run tried
-   apart from every round did. Something missing or wrong: said here, in words. */
+   sent and to debug" ... "it is not clear what the brackets say ... or even try a single run") / R (2026-12-23: "the {{...}}
+   come first and the real line last"): the real line of the run selected in the table (launcher.commands_of), in sight;
+   the {{...}} it is made from only behind *Edit the command*. What a run tried apart from every round did: TryAnswer. */
+import { useRef, useState } from "react";
 import { useT, type TKey } from "../../i18n";
+import { Icon } from "../../icons";
 import { copyText } from "../../errorReport";
 import { notify } from "../../sweeps/notify";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { useCommands } from "../../sweeps/commands";
-import { toRunField } from "../../sweeps/folds";
-import { setSource, setSources } from "../../sweeps/setup";
+import { restText, setRest, wholeCommand } from "../../sweeps/program";
+import { numberColumns, planColumns, runWhere, setSource, setSources } from "../../sweeps/setup";
+import { editBy, useCheck } from "../../sweeps/useHelp";
+import { fixCheck } from "../../sweeps/fixCheck";
 import type { View } from "../../sweeps/roundTable";
 import { goFlow } from "../../sweeps/goFlow";
 import { Field } from "./Field";
-import type { CommandPreview as Preview, TryRun } from "../../sweeps/studyTypes";
+import { FieldHelp, ReadLine } from "./FieldHelp";
+import { CommandField } from "./CommandField";
+import { CommandTools } from "./CommandTools";
+import type { CommandPreview as Preview, Study, TryRun } from "../../sweeps/studyTypes";
 
 type Part = Preview["runs"][number]["parts"][number];
 /** the built-in placeholders with words of their own (suPart_<name>) */
 const WORDS = new Set(["param_pairs", "param_count", "results_dir", "results_file", "run_index", "run_id", "seed", "mc_index", "mc_count", "round", "table", "round_dir", "study_dir", "study_cli", "params_file", "params_files", "envelope", "sim_exe"]);
 
-/** n: the run's number (undefined: the round's first); off: it is unticked; tag: what the runs were made of (asked again
+/** What the server's checks say about these fields of the Run screen, each at its place with its fix (D4). What is only
+ *  missing yet is said above the round's button, not here in red before a word is typed. */
+const MISSING = new Set(["no_command", "no_inputs", "no_values"]);
+export function FieldChecks({ fields, k }: { fields: string[]; k: number }) {
+  const checks = useCheck(k)?.checks ?? [];
+  return <>{checks.filter((c) => c.level !== "info" && c.where?.field && fields.includes(c.where.field) && !MISSING.has(c.code))
+    .map((c) => <ReadLine key={c.code} check={c} onFix={(x, choice) => { void fixCheck(x, choice); }} />)}</>;
+}
+/** The command's row: the whole command of the run selected in the table, as it is started. *Edit the command* opens the
+ *  line it is made from - the {{...}}, their helpers, and what each became in this run.
+ *  n: the run's number (undefined: the round's first); off: it is unticked; tag: what the runs were made of (asked again
  *  when it changes); say: why there is no run to show. */
-export function CommandPreview({ k, view, n, off, tag, say, tried }: { k: number; view: View; n?: number; off?: boolean; tag: string; say?: string; tried: TryRun | null }) {
+export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: View; n?: number; off?: boolean; tag: string; say?: string }) {
   const t = useT();
+  const study = useStudyPanel((x) => x.study)!;
   const { p, error, hasCmd } = useCommands(!say, k, { view, run: n, tag });
+  const caret = useRef<[number, number] | null>(null);
+  const typed = restText(study), where = runWhere(study);
+  const [wanted, setWanted] = useState(!typed);
+  const editing = wanted || !typed;                    // nothing after the program yet: the field is what is needed
   const run = p?.runs[0];
   const copy = async (text: string) => { if (await copyText(text)) notify(t("suCmdCopied")); };
   const word = (x: Part) => (x.column && x.name !== "seed" ? t("suPart_column", { n: x.name }) : WORDS.has(x.name) ? t(`suPart_${x.name}` as TKey) : "");
@@ -32,33 +53,43 @@ export function CommandPreview({ k, view, n, off, tag, say, tried }: { k: number
       <tr key={x.name} data-part={x.name}><th scope="row"><code dir="ltr">{`{{${x.name}}}`}</code></th>
         <td><code dir="ltr">{x.value}</code><span className="hint">{word(x)}</span></td></tr>))}</tbody></table>);
   const rest = run?.parts.filter((x) => !x.used) ?? [];
-  const title = !hasCmd || !run ? t("rnCmdTitle") : p && !p.per_run ? t("suCmdTitleRound")
-    : t(view === "sent" ? "rnCmdSent" : off ? "rnCmdOff" : "rnCmdRun", { n: String(run.run_index ?? n ?? 1) });
+  const there = hasCmd && !say && !error && run;
+  const label = !there ? t("rxCommand") : p && !p.per_run ? t("rxRoundCommand") : t("rxRun", { n: String(run.run_index ?? n ?? 1) });
   return (
-    <section className="su-cmds" data-runs={p?.runs.length ?? 0} data-run={run?.run_index ?? ""} aria-label={t("rnCmdTitle")}>
-      <div className="su-cmds-head"><b>{title}</b>
-        {run && <button className="btn outline sm su-cmd-copy" onClick={() => { void copy(run.command_text); }}>{t("suCmdCopy")}</button>}</div>
-      {!hasCmd ? <p className="card-meta su-cmd-none">{t("rnCmdNone")} <button className="linklike" onClick={() => toRunField(".su-program")}>{t("rnCmdNoneGo")}</button></p>
-        : say ? <p className="card-meta su-cmd-none">{say}</p>
-          : error ? <p className="card-meta su-cmd-error" role="note"><bdi>{error}</bdi></p>
-            : !run && <p className="card-meta su-cmd-none">{t("swReading")}</p>}
-      {hasCmd && !say && !error && run && p && <>
-        <code className={`su-cmd${off ? " off" : ""}`} dir="ltr">{run.command_text}</code>
-        {run.numbers && <div className="su-cmd-number"><span className="card-meta">{t("suNumIn", { k: run.numbers.key, f: `\u2068${run.numbers.file.startsWith(run.cwd) ? run.numbers.file.slice(run.cwd.length).replace(/^[\\/]/, "") : run.numbers.file}\u2069` })}</span>
-          <code className="su-cmd" dir="ltr">{run.numbers.value}</code></div>}
-        {!!p.unsent.length && <p className="card-meta sw-error su-cmd-unsent" role="note">{t("suCmdUnsent", { list: p.unsent.join(", ") })}</p>}
-        {[...p.problems, ...p.warnings].map((x) => <p key={x} className="card-meta sw-error su-cmd-problem" role="note"><bdi>{x}</bdi></p>)}
-        {p.per_run && !!p.sources.length && !run.parts.some((x) => x.name === "param_pairs" && x.used)
-          && <p className="card-meta sw-error su-sources-nopairs" role="note">{t("suSourcesNoPairs")}</p>}
-        {p.sources.filter(badSource).map((f) => <p key={f.name} className="su-source-bad" role="note"><bdi>{f.name}</bdi>: <SourceSay f={f} /> <button className="linklike" onClick={() => goFlow("columns")}>{t("swStepColumns")} →</button></p>)}
-        <details className="su-parts-box"><summary>{t("suPartsTitle")}</summary>
-          <p className="card-meta">{t("suCmdStart")}: <code dir="ltr">{run.cwd}</code></p>
-          {table(run.parts.filter((x) => x.used))}
-          {!!rest.length && <details className="su-parts-more"><summary>{t("suPartsMore")}</summary>{table(rest)}</details>}
-        </details>
-      </>}
-      {tried && <TryAnswer r={tried} />}
-    </section>
+    <div className="rn-row rn-command su-cmds" data-runs={p?.runs.length ?? 0} data-run={run?.run_index ?? ""} data-view={view} role="group" aria-label={t("rnCmdTitle")}>
+      <span className="rn-label">{label} <FieldHelp field="command" onPut={(v) => { editStudy((x) => wholeCommand(x, v)); setWanted(true); }} />
+        {there && (view === "sent" || off) && <span className="card-meta">{t(view === "sent" ? "rxWasSent" : "rxNotTicked")}</span>}</span>
+      <div className="rn-value">
+        {!hasCmd ? <p className="card-meta su-cmd-none">{t("rnCmdNone")}</p>
+          : say ? <p className="card-meta su-cmd-none">{say}</p>
+            : error ? <p className="card-meta su-cmd-error" role="note"><bdi>{error}</bdi></p>
+              : !run && <p className="card-meta su-cmd-none">{t("swReading")}</p>}
+        {there && p && <>
+          <code className={`su-cmd${off ? " off" : ""}`} dir="ltr" tabIndex={0}>{run.command_text}</code>
+          {run.numbers && <div className="su-cmd-number"><span className="card-meta">{t("suNumIn", { k: run.numbers.key, f: `\u2068${run.numbers.file.startsWith(run.cwd) ? run.numbers.file.slice(run.cwd.length).replace(/^[\\/]/, "") : run.numbers.file}\u2069` })}</span>
+            <code className="su-cmd" dir="ltr">{run.numbers.value}</code></div>}
+          {[...(p.program?.found === false ? [] : p.problems), ...p.warnings].map((x) => <p key={x} className="rl error su-cmd-problem" role="note"><bdi>{x}</bdi></p>)}
+          {p.per_run && !!p.sources.length && !run.parts.some((x) => x.name === "param_pairs" && x.used)
+            && <p className="rl error su-sources-nopairs" role="note">{t("suSourcesNoPairs")}</p>}
+          {p.sources.filter(badSource).map((f) => <p key={f.name} className="su-source-bad" role="note"><bdi>{f.name}</bdi>: <SourceSay f={f} /> <button className="linklike" onClick={() => goFlow("columns")}>{t("swStepColumns")} →</button></p>)}
+        </>}
+        <FieldChecks fields={["command"]} k={k} />
+        {editing && <div className="rn-edit-box">
+          <CommandTools caret={() => caret.current} onCaret={(at) => { caret.current = at; }} />
+          <CommandField onCaret={(at) => { caret.current = at; }} value={typed} label={t("rxCommand")}
+            ph={where === "pc" ? "-o {{results_dir}} {{param_pairs}}" : "--list {{params_files}}"} onDone={(v) => editStudy((x) => setRest(x, v))} />
+          {where === "pc" && study.launcher?.submit?.some((a) => a.includes("{{params_file")) && <p className="card-meta">{t("suRunHint")}</p>}
+          {there && <div className="su-parts-box"><p className="card-meta">{t("rxNames")}</p>
+            {table(run.parts.filter((x) => x.used))}
+            <p className="card-meta">{t("suCmdStart")}: <code dir="ltr">{run.cwd}</code></p>
+            {!!rest.length && <details className="su-parts-more"><summary>{t("suPartsMore")}</summary>{table(rest)}</details>}</div>}
+        </div>}
+      </div>
+      <span className="rn-act">
+        {!!typed && <button className="btn outline sm rn-edit" aria-expanded={editing} onClick={() => setWanted(!editing)}>{t(editing ? "rxEditDone" : "rxEdit")}</button>}
+        {there && <button className="iconbtn sm su-cmd-copy" title={t("suCmdCopy")} aria-label={t("suCmdCopy")} onClick={() => { void copy(run.command_text); }}><Icon.Copy width={13} height={13} /></button>}
+      </span>
+    </div>
   );
 }
 
@@ -94,21 +125,37 @@ export function SourceCell({ name, all, found }: { name: string; all: string[]; 
   );
 }
 
-/** SM-E4: what the tried run did - how it ended, what it printed, and what the app read from its results. */
-function TryAnswer({ r }: { r: TryRun }) {
+/** D6: the columns a tried run wrote that the study does not know: numbers, not the run's own number. */
+function newOutputs(r: TryRun, study: Study): { name: string; value: string }[] {
+  const known = new Set([...planColumns(study).map((c) => c.name.toLowerCase()), ...numberColumns(study), "run", "run_id"]);
+  return r.columns.map((name, i) => ({ name, value: r.sample[0]?.[i] ?? "" })).filter((c) => !known.has(c.name.toLowerCase()) && c.value.trim() !== "" && Number.isFinite(Number(c.value)));
+}
+
+/** SM-E4: what the tried run did - how it ended, the outputs it wrote that the study does not have yet (*Add them*), and,
+ *  folded, what it printed and the rows the app read. */
+export function TryAnswer({ r, onClose }: { r: TryRun; onClose: () => void }) {
   const t = useT();
+  const study = useStudyPanel((x) => x.study);
   const ok = r.exit_code === 0;
   const s = String(r.seconds);
+  const wrote = study && r.rows ? newOutputs(r, study) : [];
+  const add = async () => {
+    if (await editBy(wrote.map((c) => ({ do: "add", name: c.name, role: "output" })))) notify(t("rxAdded", { list: wrote.map((c) => c.name).join(", ") }), "info", 8000);
+  };
   return (
     <div className="su-tried" data-exit={r.exit_code} data-rows={r.rows} role="status">
-      <p className={ok ? "su-tried-ok" : "sw-error"}><b>{ok ? t("suTryOk", { s }) : r.timed_out ? t("suTryTime", { l: String(r.limit_s) }) : r.exit_code === 127 ? t("suTryStart") : t("suTryFail", { c: String(r.exit_code), s })}</b></p>
-      {r.matched ? <p>{t("suTryRead", { f: String(r.matched), r: String(r.rows) })}</p>
-        : <p className="sw-error su-tried-none">{t("suTryNone", { p: `\u2068${r.pattern}\u2069`, d: `\u2068${r.results_dir}\u2069` })}</p>}
+      <div className="su-tried-head"><p className={ok ? "su-tried-ok" : "sw-error"}><b>{ok ? t("suTryOk", { s }) : r.timed_out ? t("suTryTime", { l: String(r.limit_s) }) : r.exit_code === 127 ? t("suTryStart") : t("suTryFail", { c: String(r.exit_code), s })}</b></p>
+        <button className="iconbtn sm su-tried-close" title={t("rxClose")} aria-label={t("rxClose")} onClick={onClose}><Icon.X width={12} height={12} /></button></div>
+      {!!wrote.length && <p className="su-tried-new" data-n={wrote.length}>{t("rxWrote", { list: wrote.map((c) => `\u2068${c.name} ${c.value}\u2069`).join(", ") })}{" "}
+        <button className="btn outline sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}
+      {!r.matched && <p className="sw-error su-tried-none">{t("suTryNone", { p: `\u2068${r.pattern}\u2069`, d: `\u2068${r.results_dir}\u2069` })}</p>}
       {!!r.missing_outputs.length && <p className="sw-error su-tried-noout">{t("suTryNoOut", { list: r.missing_outputs.join(", "), cols: r.columns.join(", ") })}</p>}
-      {!!r.rows && <div className="su-tried-rows" dir="ltr"><table><thead><tr>{r.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-        <tbody>{r.sample.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{v ?? ""}</td>)}</tr>)}</tbody></table></div>}
-      {!!r.files.length && <p>{t("suTryWrote", { list: `\u2068${r.files.join(", ")}\u2069` })}</p>}
-      {r.output ? <><span>{t("suTryOut")}</span><pre dir="ltr">{r.output}</pre></> : <p className="hint">{t("suTryQuiet")}</p>}
+      <details open={!ok || !r.matched}><summary className="card-meta">{r.matched ? t("suTryRead", { f: String(r.matched), r: String(r.rows) }) : t("suTryOut")}</summary>
+        {!!r.rows && <div className="su-tried-rows" dir="ltr"><table><thead><tr>{r.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+          <tbody>{r.sample.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{v ?? ""}</td>)}</tr>)}</tbody></table></div>}
+        {!!r.files.length && <p>{t("suTryWrote", { list: `\u2068${r.files.join(", ")}\u2069` })}</p>}
+        {r.output ? <><span>{t("suTryOut")}</span><pre dir="ltr">{r.output}</pre></> : <p className="hint">{t("suTryQuiet")}</p>}
+      </details>
     </div>
   );
 }

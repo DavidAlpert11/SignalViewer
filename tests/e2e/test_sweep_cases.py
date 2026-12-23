@@ -185,19 +185,19 @@ def test_design_choices_in_a_table_are_recognised(pg):
     pg.wait_for_selector(".sw-case[data-case=options_table] li[data-step='2'].done")
 
 
-def test_each_choice_says_what_it_does_and_opens_its_example(pg):
-    """SX9: a hint and *Try it* beside each way of choosing the next round and each run setting."""
+def test_each_choice_says_what_it_does_and_no_example_takes_the_place_of_the_study(pg):
+    """SX9: a hint beside each way of choosing the next round and each run setting. I2: no *Try it* on the Run screen - an
+    example opened from there took the place of the study; the "?" of a field says what goes in it."""
     _open_case(pg, "one_at_a_time")
-    for by, case in (("genetic", "next_genetic"), ("external", "next_optimizer")):
+    for by in ("genetic", "external"):
         pg.locator(".lp-strategy").select_option(by)
-        pg.wait_for_selector(f".lp-choice[data-strategy={by}] .sw-try[data-try={case}]")
+        pg.wait_for_selector(f".lp-choice[data-strategy={by}] .lp-choice-hint")
     assert pg.locator(".su-parallel button[data-par=one]").get_attribute("title")
-    pg.locator(".lp-choice .sw-try[data-try=next_optimizer]").click()
-    dlg = pg.locator(".dialog").last                                         # the study was changed: asked first
-    dlg.wait_for()
-    dlg.locator(".btn.primary").click()
-    pg.wait_for_selector(".sw-case[data-case=next_optimizer]")
-    pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'external'")
+    assert pg.locator(".sw-run .sw-try").count() == 0
+    pg.locator(".sw-run .fh-open[data-help=workers]").click()
+    pg.wait_for_selector(".fh-box .fh-what")
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".fh-box", state="detached")
 
 
 def test_an_open_study_is_offered_again_after_a_reload(pg):

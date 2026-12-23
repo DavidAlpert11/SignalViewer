@@ -1,8 +1,8 @@
 /* SM-E19 (owner, 2026-12-22: "where do I change the study dir / the results dir; if a path is relative to bin, where
-   is it defined, and will the app clean it") / RN-2 (three cards): where a study's runs write - next to the study / in the
-   program folder / a folder typed -, their files, the folder as the server resolves it for the round, and whether it is
-   emptied before a round, with what exactly would be deleted. Each is the study file's own key (launcher.results), edited
-   through editStudy - one Undo. The study file's own place is said in Advanced options. */
+   is it defined, and will the app clean it"): where a study's runs write. In sight: the folder as the server resolves it for
+   the round, and its files; *Change* opens the choice - next to the study / in the program folder / a folder typed -, the
+   files' names, and whether it is emptied before a round, with what exactly would be deleted. Each is the study file's own
+   key (launcher.results), edited through editStudy - one Undo. The study file's own place is said in Advanced. */
 import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
@@ -12,17 +12,18 @@ import { inFolder, useCommands } from "../../sweeps/commands";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { inProgram, perRound, programSub, resultsChoice, resultsRead, resultsTold, setResults, setResultsChoice, type ResultsChoice } from "../../sweeps/setup";
 import { programFolder } from "../../sweeps/program";
-import { TryIt } from "./CaseChecklist";
 import { Field } from "./Field";
+import { FieldHelp } from "./FieldHelp";
 
 const iso = (s: string): string => `\u2068${s}\u2069`;      // a path inside a sentence: it must not flip the sentence
 
-/** Card 3: The results. */
-export function ResultsCard({ k }: { k: number }) {
+/** Where the results go. */
+export function ResultsRow({ k }: { k: number }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useStudyPanel((x) => x.study);
   const { p } = useCommands(true, k);
+  const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState(false);            // *Other* chosen while the folder is still one of the ready two
   if (!study) return null;
   const L = study.launcher ?? {};
@@ -42,43 +43,50 @@ export function ResultsCard({ k }: { k: number }) {
   const say = clean === "never" ? t("suCleanTip_never") : f?.saved && f.clean ? (f.clean.allowed ? t("foCleanSay", { p: iso(r.pattern || "*.csv"), n: fmtInt(f.clean.files, lang) }) : f.clean.reason)
     : t("foCleanStatic", { p: iso(r.pattern || "*.csv") });
   return (
-    <section className="card rn-card rn-results fo" aria-label={t("rnResults")}>
-      <h4 className="card-title">{t("rnResults")}</h4>
-      <div className="seg su-results-where" role="group" aria-label={t("foResults")} data-choice={choice}>
-        {(["study", "program", "other"] as const).map((c) => <button key={c} data-results={c} className={choice === c ? "on" : ""} aria-pressed={choice === c}
-          disabled={c === "program" && !program} title={c === "program" && !program ? t("foNeedsProgram") : t(`foResultsTip_${c}`)}
-          onClick={() => choose(c)}>{t(`foResults_${c}`)}</button>)}
+    <div className="rn-row rn-results fo" role="group" aria-label={t("rxResults")}>
+      <span className="rn-label">{t("rxResults")} <FieldHelp field="results_folder" onPut={(v) => { setTyped(false); editStudy((x) => setResults(x, { dir: v })); }} /></span>
+      <div className="rn-value">
+        {/* the folder as the server resolves it for the round the button runs - said before anything runs */}
+        {where ? <p className="card-meta fo-resolved" data-round={f?.round}><code dir="ltr"
+          title={f && f.results_arg !== where ? `${where}\n${t("foArg")} ${f.results_arg}` : where}><bdi>{where}</bdi></code> <span dir="ltr">{r.pattern ?? "*.csv"}</span></p>
+          : !f?.error && <p className="card-meta fo-resolved" data-round={k}>{t("foResolvedUnsaved", { k, p: iso(inFolder(r.dir ?? resultsRead(study), "")) })}</p>}
+        {/* E1: the folder is another study's, or holds files nobody marked: left as it is, and said */}
+        {f?.moved?.map((m) => <p key={m.what} className="card-meta fo-moved" role="note" data-what={m.what}>
+          {t(m.by ? "foTakenBy" : "foTakenFiles", { p: iso(m.path), by: iso(m.by), to: iso(m.to) })}</p>)}
+        {!!f?.error && <p className="card-meta sw-error fo-error" role="note"><bdi>{f.error}</bdi></p>}
+        {/* the owner (2026-12-14): "how does the exe know it must write there?" - the app tells it only through these
+            placeholders (its command line or its parameters file); nothing names the folder: said, before round 1 */}
+        {hasCmd && !told && <p className="card-meta su-results-tell sw-error" data-told="0">{t("suResultsNotTold")}</p>}
+        {/* what will be deleted is said whether the choice is open or not */}
+        {!!r.dir && clean !== "never" && !!f?.clean && (f.clean.files > 0 || !f.clean.allowed)
+          && <p className={`card-meta fo-clean-say${f.clean.allowed ? "" : " sw-warn-txt"}`} data-clean={clean}><bdi>{say}</bdi></p>}
+        {open && <div className="rn-results-form">
+          <div className="seg su-results-where" role="group" aria-label={t("foResults")} data-choice={choice}>
+            {(["study", "program", "other"] as const).map((c) => <button key={c} data-results={c} className={choice === c ? "on" : ""} aria-pressed={choice === c}
+              disabled={c === "program" && !program} title={c === "program" && !program ? t("foNeedsProgram") : t(`foResultsTip_${c}`)}
+              onClick={() => choose(c)}>{t(`foResults_${c}`)}</button>)}
+          </div>
+          {(choice !== "study" || !!r.dir) && <div className="rn-two">
+            {choice === "program" && <label className="su-row fo-sub" title={t("foSubTip")}>{t("foSub")}
+              <Field num value={sub.sub} label={t("foSub")} className="su-results-sub" ph="stat"
+                onDone={(v) => editStudy((x) => setResults(x, { dir: inProgram(v, sub.round) }))} /></label>}
+            {choice === "other" && <label className="su-row" title={t("suResultsDirTip")}>{t("suResultsDir")}
+              <Field num value={r.dir ?? ""} label={t("suResultsDir")} className="su-results-dir" ph={resultsRead(study)}
+                onDone={(v) => { setTyped(false); editStudy((x) => setResults(x, { dir: perRound(v) })); }} /></label>}
+            {!!r.dir && <label className="su-row">{t("suResultsFiles")}
+              <Field num value={r.pattern ?? "*.csv"} label={t("suResultsFiles")} className="su-results-pattern"
+                onDone={(v) => editStudy((x) => setResults(x, { pattern: v }))} />
+              <FieldHelp field="results_pattern" onPut={(v) => editStudy((x) => setResults(x, { pattern: v }))} /></label>}
+          </div>}
+          {!!r.dir && <div className="su-row fo-clean" data-files={f?.saved ? f.clean?.files ?? "" : ""} title={say}>{t("suClean")}
+            <div className="seg su-clean" role="group" aria-label={t("suClean")}>
+              {(["ask", "always", "never"] as const).map((c) => <button key={c} data-clean={c} className={clean === c ? "on" : ""}
+                aria-pressed={clean === c} title={t(`suCleanTip_${c}`)} onClick={() => editStudy((x) => setResults(x, { clean: c }))}>{t(`suClean_${c}`)}</button>)}
+            </div></div>}
+        </div>}
       </div>
-      {(choice !== "study" || !!r.dir) && <div className="rn-two">
-        {choice === "program" && <label className="su-row fo-sub" title={t("foSubTip")}>{t("foSub")}
-          <Field num value={sub.sub} label={t("foSub")} className="su-results-sub" ph="stat"
-            onDone={(v) => editStudy((x) => setResults(x, { dir: inProgram(v, sub.round) }))} /></label>}
-        {choice === "other" && <label className="su-row" title={t("suResultsDirTip")}>{t("suResultsDir")}
-          <Field num value={r.dir ?? ""} label={t("suResultsDir")} className="su-results-dir" ph={resultsRead(study)}
-            onDone={(v) => { setTyped(false); editStudy((x) => setResults(x, { dir: perRound(v) })); }} /></label>}
-        {!!r.dir && <label className="su-row">{t("suResultsFiles")}
-          <Field num value={r.pattern ?? "*.csv"} label={t("suResultsFiles")} className="su-results-pattern"
-            onDone={(v) => editStudy((x) => setResults(x, { pattern: v }))} /></label>}
-      </div>}
-      {/* the folder as the server resolves it for the round the button runs - said before anything runs */}
-      {where ? <p className="card-meta fo-resolved" data-round={f?.round}>{t("rsWrites", { k: f?.round ?? k })} <code dir="ltr"
-        title={f && f.results_arg !== where ? `${where}\n${t("foArg")} ${f.results_arg}` : where}><bdi>{where}</bdi></code></p>
-        : !f?.error && <p className="card-meta fo-resolved" data-round={k}>{t("foResolvedUnsaved", { k, p: iso(inFolder(r.dir ?? resultsRead(study), "")) })}</p>}
-      {/* E1: the folder is another study's, or holds files nobody marked: left as it is, and said */}
-      {f?.moved?.map((m) => <p key={m.what} className="card-meta fo-moved" role="note" data-what={m.what}>
-        {t(m.by ? "foTakenBy" : "foTakenFiles", { p: iso(m.path), by: iso(m.by), to: iso(m.to) })}</p>)}
-      {!!f?.error && <p className="card-meta sw-error fo-error" role="note"><bdi>{f.error}</bdi></p>}
-      {/* the owner (2026-12-14): "how does the exe know it must write there?" - the app tells it only through these
-          placeholders (its command line or its parameters file); nothing names the folder: said, before round 1 */}
-      {hasCmd && !told && <p className="card-meta su-results-tell sw-error" data-told="0">{t("suResultsNotTold")}</p>}
-      {!!r.dir && <div className="su-row fo-clean" data-files={f?.saved ? f.clean?.files ?? "" : ""} title={say}>{t("suClean")}
-        <div className="seg su-clean" role="group" aria-label={t("suClean")}>
-          {(["ask", "always", "never"] as const).map((c) => <button key={c} data-clean={c} className={clean === c ? "on" : ""}
-            aria-pressed={clean === c} title={t(`suCleanTip_${c}`)} onClick={() => editStudy((x) => setResults(x, { clean: c }))}>{t(`suClean_${c}`)}</button>)}
-        </div> <TryIt id="clean_ask" /></div>}
-      {!!r.dir && clean !== "never" && !!f?.clean && (f.clean.files > 0 || !f.clean.allowed)
-        && <p className={`card-meta fo-clean-say${f.clean.allowed ? "" : " sw-warn-txt"}`} data-clean={clean}><bdi>{say}</bdi></p>}
-    </section>
+      <span className="rn-act"><button className="btn outline sm rn-results-edit" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "rxEditDone" : "rxChange")}</button></span>
+    </div>
   );
 }
 

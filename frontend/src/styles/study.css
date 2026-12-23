@@ -381,35 +381,38 @@
 .ms-ask .su-in { width: 14ch; }
 .dm-pt-earlier { fill: var(--muted); }
 
-/* RN-2: Next runs over the whole width - the three cards, the round's bar, the table of its runs and the command of a row */
+/* The Run screen: the three rows, what the rounds say, the round's bar, the table of its runs, Advanced */
 .rn > .sw-center { overflow: auto; }
 .rn .sw-run { flex: 1 1 0; min-height: 0; gap: var(--sp-2); }
 .rn .sw-run > * { flex: none; }
-.rn-cards { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 3.4fr); gap: var(--sp-2); }
-@media (max-width: 1000px) { .rn-cards { grid-template-columns: minmax(0, 1fr); } }
-.rn-card { padding: var(--sp-2_5) var(--sp-3); gap: var(--sp-1_5); min-width: 0; }
-.rn-card > p { overflow-wrap: anywhere; }
-.rn-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-2); }
-.rn-field { display: flex; gap: var(--sp-1_5); }
+.rc-how { padding: var(--sp-2) var(--sp-3); gap: 0; }
+.rn-row { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) minmax(7em, max-content); align-items: start; gap: var(--sp-1) var(--sp-2); padding: var(--sp-1) 0; }
+.rn-label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-height: 28px; font-weight: 600; color: var(--ink-strong); }
+.rn-label .card-meta { flex-basis: 100%; font-weight: 400; }
+.rn-value { display: flex; flex-direction: column; justify-content: center; gap: var(--sp-1); min-width: 0; min-height: 28px; }
+.rn-value > p { margin: 0; overflow-wrap: anywhere; }
+.rn-act { display: flex; justify-content: flex-end; align-items: center; gap: var(--sp-1); min-height: 28px; }
+@media (max-width: 760px) { .rn-row { grid-template-columns: minmax(0, 1fr); } .rn-act { justify-content: flex-start; } }
+.rn-field { display: flex; align-items: center; gap: var(--sp-2); }
 .rn-field .su-in { flex: 1; min-width: 0; }
-.rn-found.ok { color: var(--ok); }
-.rn-found code, .fo-resolved code { font-family: var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.rn-found.ok { flex: none; color: var(--ok); font-size: var(--fs-s); }
+.fo-resolved code { font-family: var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.rn-edit-box, .rn-results-form { display: flex; flex-direction: column; gap: var(--sp-1_5); padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-m); background: var(--panel-2); }
 .rn-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1_5) var(--sp-2); }
 .rn-two .su-row { flex-wrap: nowrap; }
 .rn-two .su-row .su-in { flex: 1; }
 .rn-two .su-row:only-child { grid-column: 1 / -1; }
 .rn-results .seg { flex-wrap: wrap; align-self: flex-start; }
 .rn-command .su-in.su-area { min-height: 3.6em; }
-.rc-how > .su-ready { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--sp-1_5); margin-top: var(--sp-2); }
+.rc-how > .su-ready { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--sp-1_5); margin: var(--sp-1) 0 var(--sp-1_5); }
 .rc-how > .su-ready > .card-meta { grid-column: 1 / -1; }
-.rn-adv { margin-top: var(--sp-2); padding: var(--sp-1_5) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); }
+.rn-adv { padding: var(--sp-1_5) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); }
 .rn-adv > summary { cursor: pointer; font-weight: 600; color: var(--ink-strong); }
 .rn-adv > summary .card-meta { font-weight: normal; }
 .rn-adv-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--sp-3) var(--sp-5); padding: var(--sp-2) 0 var(--sp-1); }
 .rn-adv-body > section { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1_5); min-width: 0; }
 .rn-adv-body h4 { margin: 0; font-size: var(--fs-m); color: var(--ink-strong); }
 .rn-adv-body .seg { flex-wrap: wrap; align-self: flex-start; }
-.rn-adv-body .sw-try { align-self: flex-start; }
 .su-results-more, .su-ends { display: flex; flex-direction: column; gap: var(--sp-1_5); min-width: 0; }
 .fo-path { font-family: var(--mono); overflow-wrap: anywhere; color: var(--ink); }
 
@@ -426,17 +429,23 @@
 .lp-genetic { display: flex; flex-wrap: wrap; gap: var(--sp-1_5) var(--sp-3); }
 .lp-genetic .su-in { width: 6em; }
 .lp-hand { max-width: 720px; }
-.rn-folds { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); padding-top: var(--sp-1_5); border-top: 1px solid var(--line); }
-.rn-folds > details { border: 0; padding: 0; }
-.rn-folds .lp-stop-when > summary { font-weight: 600; color: var(--ink-strong); }
-.rn-folds .lp-stop-when .lp-stop-said { font-weight: normal; font-size: var(--fs-s); color: var(--muted); }
 .rn .su-complete-hint { margin: 0; font-size: var(--fs-s); }
-.rn-folds > details[open] { flex-basis: 100%; }
+.lp-stop-when > summary { font-weight: 600; color: var(--ink-strong); }
+.rn-adv .su-row { font-size: var(--fs-s); }
+/* what the rounds so far say, and the checks whose field is in Columns */
+.rx-star { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1); padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.rx-star:hover .linklike { text-decoration: underline; }
+.rx-star-mark { color: var(--amber); }
+.rx-back { margin-inline: var(--sp-1); }
+.rx-missing, .rx-unmatched { padding: var(--sp-1_5) var(--sp-2); border: 1px solid var(--line); border-inline-start: 3px solid var(--warn); border-radius: var(--r-xs); background: var(--warn-soft); color: var(--ink); }
+.rx-unmatched p { margin: 0 0 var(--sp-1); line-height: 1.5; }
+.rc-sofar > .rx-missing { flex: 1; }
+.rc-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 .lp-stop-fields { max-width: 720px; }
 
 .rn .nr-tabs { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--sp-2); }
-/* the table takes the height that is left and scrolls in itself, the command stays in sight under it */
-.rn .nr-tabs[data-tab="runs"] { flex: 1 0 400px; min-height: 0; }
+/* the table takes the height that is left and scrolls in itself */
+.rn .nr-tabs[data-tab="runs"] { flex: 1 0 320px; min-height: 0; }
 .nr-tabs > .sw-center-tabs { flex: none; }
 .nr-rounds { display: flex; flex-direction: column; gap: var(--sp-3); }
 .nr-rounds .sw-table-wrap { flex: none; min-height: 0; }
@@ -475,16 +484,22 @@
 .rt-none { margin: 0; }
 .rt-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) 0; }
 
-.su-cmds { display: flex; flex-direction: column; gap: var(--sp-1_5); min-width: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel);
-  flex: none; position: sticky; bottom: 0; z-index: 3; max-height: 50vh; overflow: auto; box-shadow: var(--shadow-sm); }
-/* opened, it takes its height in the page - not over the table */
-.su-cmds:has(details[open], .su-tried) { position: static; max-height: none; }
-.nr-tabs:has(.su-cmds details[open], .su-tried) .rt { flex-shrink: 0; max-height: 50vh; }
-.su-cmds p { margin: 0; }
 .su-cmds code { overflow-wrap: anywhere; user-select: text; }
-.su-cmds-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.su-cmd { display: block; padding: var(--sp-2); border-radius: var(--r-m); background: var(--panel-2); text-align: left; color: var(--ink); font-family: var(--mono); font-size: var(--fs-s); }
+/* a long line scrolls in itself: the table under it stays in sight */
+.su-cmd { display: block; max-height: 5.6em; overflow: auto; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel-2); text-align: left; color: var(--ink);
+  font-family: var(--mono); font-size: var(--fs-s); line-height: 1.5; }
 .su-cmd.off { color: var(--muted); }
+.su-tried { background: var(--panel); }
+.su-tried p { margin: 0; }
+.su-tried-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+/* D3: a set's row, and its runs one by one under it */
+.rt-table .rt-runs { text-align: start; width: 1%; }
+.rt-table .rt-runs.in-set { padding-inline-start: var(--sp-5); color: var(--muted); }
+.rt-open { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--ink); }
+.rt-open svg { transform: rotate(-90deg); }
+[dir="rtl"] .rt-open svg { transform: rotate(90deg); }
+.rt-open[aria-expanded="true"] svg { transform: none; }
+.rt-each { font-size: var(--fs-s); }
 
 /* I1: the "?" beside a field with its box, and the small line of what was understood / asked / wrong */
 .fh-open { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: none;

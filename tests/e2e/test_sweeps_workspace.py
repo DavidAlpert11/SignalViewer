@@ -42,9 +42,17 @@ def _flow(pg, step):
 
 
 def _folds(pg):
-    """SM-E19: Next runs' folds (Which runs, the rounds after it, Other ways to run) opened - the tests click what they
-    hold. A user opens them by their titles."""
-    pg.evaluate("document.querySelectorAll('.sw-run .rc-next details.rc-fold').forEach(d => { d.open = true })")
+    """The Run screen with all of it open - *Edit the command*, *Change* of the results, Advanced, each run of the table by
+    itself: the tests click what these hold. A user opens them by their names."""
+    for b in (".rn-edit", ".rn-results-edit"):
+        if pg.locator(f".sw-run {b}[aria-expanded=false]").count():
+            pg.locator(f".sw-run {b}").click()
+    pg.evaluate("document.querySelectorAll('.sw-run details.rn-adv, .sw-run .lp-stop-when').forEach(d => { d.open = true })")
+
+
+def _each_run(pg):
+    """The table with a row per run (else a row per set, its scenarios together)."""
+    pg.locator(".rt-each input").check()
 
 
 def _new_study(pg):
@@ -77,6 +85,7 @@ def _field(pg, sel, value):
 
 def _command(pg, whole):
     """RN-2: the whole command typed - the program goes to its card (cleared first), the rest stays in the command's."""
+    _folds(pg)
     if pg.locator(".sw-run .su-program").input_value():
         _field(pg, ".sw-run .su-program", "")
         pg.wait_for_function("document.querySelector('.sw-run .su-program').value === ''")
@@ -151,7 +160,8 @@ def test_start_from_nothing_types_the_set_up(pg):
     _flow(pg, "next")
     _command(pg, "python sim.py {{params_file}}")                                 # how to run: Next runs' cards
     pg.wait_for_function("document.querySelector('.sw-run .rc-next').dataset.missing === ''")       # round 1 is ready
-    assert "16 sets × 2 scenarios = 32 runs" in pg.locator(".sw-run .rc-next").inner_text()
+    pg.wait_for_selector(".sw-run .rc-math")
+    assert pg.locator(".sw-run .rc-math[data-sets='16'][data-runs='32']").inner_text().startswith("16 sets × 2 values")
     assert pg.locator(".sw-run .su-send-btn").is_enabled()
     assert _study(pg, "s.launcher.submit") == ["python", "sim.py", "{{params_file}}"]
     assert pg.locator(".lp-run").is_disabled()                                   # no goal: no loop (round 1 alone runs)

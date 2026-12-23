@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as, set_language  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
-from test_sweeps_workspace import _field, _flow, _new_study, _next_round, _plan_col  # noqa: E402
+from test_sweeps_workspace import _each_run, _field, _flow, _new_study, _next_round, _plan_col  # noqa: E402
 
 EDITS = "window.__svStudy.state().study.next?.edited_runs"
 PROG = '''
@@ -69,7 +69,15 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     # the runs about to be sent, before anything is
     pg.wait_for_selector(".rc-run[data-runs='8']")
     rows = pg.locator(".rt-table tbody tr")
-    assert rows.count() == 8 and pg.locator(".rt-table th bdi").all_inner_texts() == ["azimuth", "wind"]
+    # D3: a row per set, its winds together; one tick for both, and the button says what is left
+    assert rows.count() == 4 and "0, 5" in rows.first.inner_text() and "4 sets × 2 values" in pg.locator(".rc-math").inner_text()
+    rows.first.locator(".rt-tick input").uncheck()
+    pg.wait_for_selector(".rc-run[data-runs='6']")
+    rows.first.locator(".rt-tick input").check()
+    pg.wait_for_selector(".rc-run[data-runs='8']")
+    _each_run(pg)
+    pg.wait_for_function("document.querySelectorAll('.rt-table tbody tr').length === 8")
+    assert pg.locator(".rt-table th bdi").all_inner_texts() == ["azimuth", "wind"]
     assert pg.locator(".rc-run").inner_text() == "Run 8 runs" and not os.path.exists(os.path.join(folder, "next"))
     pg.wait_for_function("document.querySelector('.su-cmds .su-cmd')?.textContent.includes('-per 1 -perdata 2 azimuth 10 wind 0')")
     # a value changed: said, in the count and in the command under the table - and the envelope stays
@@ -77,7 +85,7 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     pg.wait_for_selector(".rt-table tr[data-n='3'][data-changed]")
     pg.wait_for_selector(".rt-said[data-changed='1']")
     pg.wait_for_function("document.querySelector('.su-cmds .su-cmd')?.textContent.includes('-per 3 -perdata 2 azimuth 42 wind 0')")
-    assert "Run 3 is sent like this" in pg.locator(".su-cmds").inner_text()
+    assert "Run 3" in pg.locator(".su-cmds .rn-label").inner_text()
     assert pg.evaluate("window.__svStudy.state().study.search.params.azimuth.text") == "10, 20, 30, 40"
     # one unticked, one copied - the copy is the same run until a value changes, and says so
     pg.locator(".rt-table tr[data-n='4'] .rt-tick input").uncheck()
@@ -94,6 +102,7 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     # kept when the step is left; one Undo per change
     _flow(pg, "columns")
     _flow(pg, "next")
+    _each_run(pg)
     pg.wait_for_selector(".rt-said[data-changed='1'][data-added='1'][data-off='1']")
     pg.evaluate("document.activeElement?.blur()")
     pg.keyboard.press("Control+z")
@@ -113,7 +122,10 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     assert "(3)" in pg.locator("tr[data-n='9']").inner_text() and pg.locator(".nr-runs tr[data-live=done]").count() == 7
     pg.locator("tr[data-n='9'] .nr-log").click()
     pg.locator(".nr-log-text", has_text="cannot open the licence file").wait_for()
-    pg.wait_for_function("document.querySelector('.su-cmds')?.innerText.includes('Run 9 was sent like this')")
+    pg.wait_for_function("document.querySelector('.su-cmds[data-view=sent] .rn-label')?.innerText.includes('Run 9')")
+    # C1 / C3: one run did not come back - said with its number, values and reason; no star until it is gone on without
+    pg.wait_for_selector(".rx-missing[data-n='1']")
+    assert pg.locator(".rx-star").count() == 0 and "cannot open the licence file" in pg.locator("tr[data-n='9'] .nr-reason").inner_text()
     with open(os.path.join(folder, "mine.svstudy.json"), encoding="utf-8") as f:
         d = json.load(f)
     sent = [(p["run_index"], p["values"]["azimuth"], p["values"]["wind"]) for p in d["history"][0]["proposals"]]
@@ -125,13 +137,14 @@ def test_a_csv_out_changed_and_in_again_and_the_changes_of_another_proposal(pg):
     _open_case(pg, "bin_xml")
     _flow(pg, "next")
     pg.wait_for_selector(".rc-run[data-runs='8']")
+    _each_run(pg)
     out = pg.env["out"]
     pg.locator(".rt-export").click()
     save_as(pg, "runs.csv", out)
     path = os.path.join(out, "runs.csv")
     pg.wait_for_function("document.querySelector('.toast')?.innerText.includes('runs.csv')")
     lines = open(path).read().splitlines()
-    assert lines[0].startswith("run,") and len(lines) == 9
+    assert lines[0].startswith("run,") and lines[0].endswith(",command") and len(lines) == 9 and "-per 1 " in lines[1]
     az = lines[0].split(",").index("azimuth")
     row = lines[1].split(",")
     row[az] = "55"
@@ -164,7 +177,7 @@ def test_a_csv_out_changed_and_in_again_and_the_changes_of_another_proposal(pg):
     assert pg.evaluate(f"{EDITS} === undefined")
     # Hebrew: the same table, its columns from right to left
     set_language(pg, "he")
-    pg.wait_for_function("document.querySelector('.rc-run').innerText === 'הרצת 8 ריצות'")
+    pg.wait_for_function("document.querySelector('.rc-run').innerText === 'להריץ 8 ריצות'")
     x = [pg.locator(f".rt-table td[data-col={c}]").first.bounding_box()["x"] for c in ("azimuth", "distance", "wind")]
     assert x[0] > x[1] > x[2]
 

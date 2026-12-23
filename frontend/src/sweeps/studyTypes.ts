@@ -91,7 +91,9 @@ export interface Study extends Extra {
     /** SC: how each proposed set meets the scenarios (absent: every scenario for each set) - svcore/scenarios.py */
     scenarios?: ScenarioSettings;
     /** RN-2: the round about to be sent, changed by hand (svcore/round_edit.py; for this round and proposal only) */
-    edited_runs?: EditedRuns };
+    edited_runs?: EditedRuns;
+    /** D1: the last round's number - the values typed since do not decide the next one, `strategy` does */
+    not_typed?: number };
   launcher?: LauncherBlock; demo?: DemoBlock | null; history?: StudyRound[];
   /** C1: round 1 of a study with no runs yet - values per parameter (one count or per parameter) x each table's scenarios */
   start?: StartBlock | null;
@@ -228,7 +230,10 @@ export interface RoundReport {
   no_result?: string[]; no_result_count?: number;
   /** B4: the empty lines / rows of empty cells the results files had (skipped), by file and line */
   skipped?: SkippedRows;
+  /** B3 - B7: the rows against the inputs their runs were sent */
+  match?: { state: "ok" | "unmatched" | "by_number"; rows: number; far: number; by_inputs: number; unchecked: number; example: MatchRow | null; returned: (MatchRow & { rows: number }) | null };
 }
+export interface MatchRow { run: number; run_id: string; column: string; sent: number | string | null; back: number | string | null }
 export type RoundEndReason = "runs_ended" | "results_in" | "time_limit" | "queue_gone" | "stopped";
 /** B4: what reading a results file skipped */
 export interface SkippedRows { rows: number; where: { file: string; lines: number[] }[] }
@@ -244,7 +249,9 @@ export interface LauncherStatusResult {
     /** EV4: the live table */
     live?: LiveState; code?: number | null; seconds?: number | null; log?: string | null;
     /** RB-1: why a run failed when its exit code does not say (its result file is no result, its time limit) - the server's sentence */
-    reason?: string }[];
+    reason?: string;
+    /** C3: the same as a code */
+    why?: { code: "exit" | "stopped" | "marker" | "no_file" | "not_back" | "far" | "unmatched"; exit?: number; said?: string; column?: string; sent?: number | string | null; back?: number | string | null } }[];
   duplicates: number; timed_out: boolean; finished: boolean;
   /** EV3: rows in the results folder that match no run (kept in the table, matched = 0) */
   unmatched?: number;
@@ -276,6 +283,9 @@ export interface LoopProgress {
   goal_changed?: boolean; goal_since?: number | null; goal_was?: string | null;
   target_ignored?: { target: number; goal: string } | null;
   changes?: MidStudy | null;
+  /** C1: what the best was computed on (svcore/counted.computed_on), and what is not as it should be */
+  computed_on?: { rounds: number[]; sent: number; back: number; failed: number; not_run: number } | null;
+  warnings?: { code: string; rounds?: number[]; round?: number; sent?: number; back?: number; failed?: number; not_run?: number }[];
   tried: { values: Values; round: number; feasible: boolean; state?: RunState }[];
   axes: string[];
   /** default_workers (A4): the pool size used when the study sets no local_workers - null when no default applies */
@@ -345,6 +355,12 @@ export interface RoundTable {
   /** changes in the file that were made on another proposal: not used */
   stale: number; problems: (RowProblem & { n: number; at: number })[]; problem_count: number;
   counts: { runs: number; sets: number; changed: number; added: number; off: number };
+  /** D1: values typed since the last round - on: the round runs them */
+  typed?: { on: boolean; changed: { column: string; was: string; now: string }[] } | null;
+  /** D2: the values of the round no round sent yet: the first ones, and how many */
+  new_values?: Record<string, { values: (number | string)[]; count: number }>;
+  /** D3: the runs of each set that has a row on the page */
+  set_runs?: number[][];
 }
 export interface SentTable extends Pick<RoundTable, "round" | "total" | "shown" | "offset" | "rows" | "columns" | "tables"> {
   view: "sent"; kind: "sent"; all: number; live: boolean; again: number; status: Omit<LauncherStatusResult, "runs">;

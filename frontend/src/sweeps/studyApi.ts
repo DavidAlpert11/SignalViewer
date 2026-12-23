@@ -80,6 +80,8 @@ export const studyApi = {
   /** SM-E4: one run started now, apart from every round (the saved study) */
   tryRun: (study_path: string, view: "next" | "sent", run?: number) => call<TryRun>("/api/sweeps/launcher/try", { study_path, view, ...(run ? { run } : {}) }),
   /** collect false (EV4's live table): read only - nothing written */
+  /** B7: a round whose rows came back with other inputs - counted by the runs' numbers, left out, or neither (saved in the study) */
+  unmatched: (study_path: string, round: number, choice: "by_number" | "left_out" | null) => call<LauncherStatusResult>("/api/sweeps/launcher/unmatched", { study_path, round, choice }),
   status: (study_path: string, collect = true) =>
     call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}${collect ? "" : "&collect=false"}`),
   demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress>("/api/sweeps/demo/step", { study_path, action }),

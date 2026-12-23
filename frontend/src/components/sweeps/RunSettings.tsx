@@ -1,21 +1,20 @@
-/* RN-2 (the owner, 2026-12-23: "it was hard to find, in all the clutter of Run settings, where each thing goes"): how a
-   run is started, as three cards in a row - 1 The program, 2 The command, 3 The results (Folders.tsx) - and everything
-   else in one fold, Advanced options, whose closed line says what differs from the usual. Each field is the study file's
-   own launcher block, edited through editStudy - one Undo with the tables. */
-import { TryIt } from "./CaseChecklist";
+/* How a run is started (the owner, 2026-12-23: "the {{...}} come first and the real line last"): three rows in sight - the
+   program, the real line of the selected run with *Edit the command*, where the results go - each with its help and what
+   is wrong with it beside it; everything else is in Advanced, whose closed line says what differs from the usual. Each
+   field is the study file's own launcher block, edited through editStudy - one Undo with the tables. */
 import { Field } from "./Field";
-import { ResultsCard, StudyPlace } from "./Folders";
-import { CommandTools, ReadyCommands } from "./CommandTools";
-import { CommandField } from "./CommandField";
-import { useRef } from "react";
+import { ResultsRow, StudyPlace } from "./Folders";
+import { ReadyCommands } from "./CommandTools";
+import { FieldHelp } from "./FieldHelp";
+import { FieldChecks } from "./CommandPreview";
 import { useT } from "../../i18n";
 import { pickPath } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { useCommands } from "../../sweeps/commands";
-import { programFolder, programText, restText, setProgram, setRest } from "../../sweeps/program";
+import { programFolder, programText, setProgram } from "../../sweeps/program";
 import { notify, notifyError } from "../../sweeps/notify";
-import { BY_NUMBER, commandText, defaultWorkers, farmKeys, fixOnePlace, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
@@ -41,11 +40,13 @@ function RunOptions() {
       {/* not set: the field shows the default as its placeholder (a 2-core PC's default is one at a time) */}
       {(workers > 1 || !l.local_workers) && <label className="su-row" title={t("suWorkersDefaultHint", { n: def })}>{t("suWorkers")}
         <Field num value={l.local_workers ? String(l.local_workers) : ""} label={t("suWorkers")} className="su-workers" ph={t("suWorkersDefault", { n: def })}
-          onDone={(v) => editStudy((x) => setRun(x, { where: "pc", workers: n(v) === null ? null : Math.max(1, Math.round(n(v)!)) }))} /></label>}
+          onDone={(v) => editStudy((x) => setRun(x, { where: "pc", workers: n(v) === null ? null : Math.max(1, Math.round(n(v)!)) }))} />
+        <FieldHelp field="workers" onPut={(v) => editStudy((x) => setRun(x, { where: "pc", workers: Number(v) }))} /></label>}
       {!l.local_workers && <p className="card-meta su-workers-default" data-n={def}>{t("suWorkersDefaultHint", { n: def })}</p>}
       <label className="su-row" title={t("suTimeLimitTip")}>{t("suTimeLimit")}
         <Field num value={l.status?.run_timeout_s ? String(l.status.run_timeout_s) : ""} label={t("suTimeLimit")} className="su-timeout" ph={t("suNone")}
-          onDone={(v) => editStudy((x) => setRunOptions(x, { timeout: n(v) }))} /></label>
+          onDone={(v) => editStudy((x) => setRunOptions(x, { timeout: n(v) }))} />
+        <FieldHelp field="time_limit" onPut={(v) => editStudy((x) => setRunOptions(x, { timeout: n(v) }))} /></label>
       <label className="su-row">{t("suOnFail")}
         <Field num value={String(of.retries ?? 0)} label={t("suRetries")} className="su-retries"
           onDone={(v) => editStudy((x) => setRunOptions(x, { retries: Math.max(0, Math.round(n(v) ?? 0)) }))} /> {t("suRetriesThen")}</label>
@@ -54,10 +55,10 @@ function RunOptions() {
           aria-pressed={(of.then ?? "continue") === th} title={t(th === "stop" ? "suThenStopTip" : "suThenGoOnTip")}
           onClick={() => editStudy((x) => setRunOptions(x, { then: th }))}>{t(th === "stop" ? "suThenStop" : "suThenGoOn")}</button>)}
       </div>
-      <TryIt id="failing" />
       <label className="su-row" title={t("suProgramFolderTip")}>{t("rnStartsIn")}
         <Field num value={programFolder({ launcher: l } as Parameters<typeof programFolder>[0])} label={t("rnStartsIn")} className="su-program-folder" ph={t("rnStartsInPh")}
-          onDone={(v) => editStudy((x) => setRunOptions(x, { folder: v }))} /></label>
+          onDone={(v) => editStudy((x) => setRunOptions(x, { folder: v }))} />
+        <FieldHelp field="program_folder" /></label>
       {/* the program folder does the same: shown only where a study already says it */}
       {wd.in_program && !wd.per_run && !wd.folder && <label className="su-check" title={t("suInProgramTip")}><input type="checkbox" className="su-in-program" checked
         onChange={() => editStudy((x) => setRunOptions(x, { inProgram: false }))} /> {t("suInProgram")}</label>}
@@ -80,7 +81,7 @@ function ByNumber() {
   return (
     <>
       <label className="su-check" title={t("suNumTip")}><input type="checkbox" className="su-by-number" checked={!!b}
-        onChange={(e) => set({ on: e.target.checked })} /> {t("suNum")} <TryIt id="by_number" /></label>
+        onChange={(e) => set({ on: e.target.checked })} /> {t("suNum")}</label>
       {b && <>
         <label className="su-row">{t("suNumFlag")}
           <Field num value={b.flag ?? BY_NUMBER.flag} label={t("suNumFlag")} className="su-num-flag" onDone={(v) => set({ flag: v })} /></label>
@@ -111,8 +112,8 @@ function useSaid(): string[] {
     (l.merge?.by ?? "app") !== "app" ? `${t("suMerge")}: ${t(`suMerge_${l.merge!.by!}`)}` : "", !pc && l.status?.timeout_s ? `${t("suRoundLimit")}: ${l.status.timeout_s}` : ""].filter(Boolean);
 }
 
-/** Everything of how a run is started that a first run does not need, in one fold. */
-function Advanced() {
+/** Everything a first run does not need, in one fold under the table. children: what is of the rounds (RunPanel). */
+export function Advanced({ children }: { children?: React.ReactNode }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
   const path = useStudyPanel((x) => x.path);
@@ -126,8 +127,9 @@ function Advanced() {
   };
   return (
     <details className="su-more rn-adv">
-      <summary>{t("rnAdvanced")} <span className="card-meta su-more-said">{said.length ? said.join(" · ") : t("rnAdvUsual", { n: def })}</span></summary>
+      <summary>{t("rxAdvanced")}: <span className="card-meta su-more-said">{said.length ? said.join(" · ") : t("rnAdvUsual", { n: def })}</span></summary>
       <div className="rn-adv-body">
+        {children}
         <section aria-label={t("lpWhere")}>
           <h4>{t("lpWhere")}</h4>
           <div className="seg su-where">{(["pc", "wrapper", "farm"] as const).map((w) => <button key={w} data-where={w} className={where === w ? "on" : ""} aria-pressed={where === w}
@@ -137,7 +139,6 @@ function Advanced() {
               editStudy((x) => setRun(x, { where: w }));
               if (gone.length) notify(t("suFarmKeysOff", { keys: gone.join(", ") }), "info", 9000);
             }}>{t(w === "pc" ? "suThisPc" : w === "wrapper" ? "suWrapper" : "suFarm")}</button>)}</div>
-          {where !== "farm" && <TryIt id={where === "wrapper" ? "wrapper" : (study.launcher?.local_workers ?? def) > 1 ? "parallel" : "one_at_a_time"} />}
           {where !== "pc" && <p className="card-meta">{t(where === "wrapper" ? "suWrapperHint" : "suFarmHint")}</p>}
           {where === "wrapper" && <button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button>}
           {where !== "pc" && <RoundEnds farm={where === "farm"} />}
@@ -224,7 +225,7 @@ function MergeHow() {
         <div className="seg su-merge" role="group" aria-label={t("suMerge")}>
           {(["app", "file", "command"] as const).map((b) => <button key={b} data-merge={b} className={by === b ? "on" : ""} aria-pressed={by === b}
             title={t(`suMergeTip_${b}`)} onClick={() => editStudy((x) => setMerge(x, { by: b }))}>{t(`suMerge_${b}`)}</button>)}
-        </div> <TryIt id={by === "file" ? "envelope_json" : "merge_program"} /></div>
+        </div></div>
       {by === "file" && <label className="su-row">{t("suMergeFile")}
         <Field num value={m.file ?? ""} label={t("suMergeFile")} className="su-merge-file" onDone={(v) => editStudy((x) => setMerge(x, { file: v }))} /></label>}
       {by === "command" && <label className="su-wide">{t("suMergeCommand")}
@@ -235,68 +236,46 @@ function MergeHow() {
   );
 }
 
-/** Card 1: the program - one field; its folder is where each run starts. The server says whether it is there. */
-function ProgramCard({ k }: { k: number }) {
+/** The program: one field; its folder is where each run starts. The server says whether it is there. */
+function ProgramRow({ k }: { k: number }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
   const path = useStudyPanel((x) => x.path);
   const { p } = useCommands(true, k);
   const pc = runWhere(study) === "pc", home = path ? p?.folders?.study_dir ?? "" : "";
-  const text = programText(study), found = p?.program?.found;
+  const text = programText(study), found = text ? p?.program?.found : undefined;
   const browse = async () => {
     const file = await pickPath({ mode: "open", title: t("rnProgramPick"), exts: [""] });      // any file: a program has any ending, or none
     if (file) editStudy((x) => setProgram(x, /\s/.test(file) ? `"${file}"` : file, home));
   };
   const cwd = p?.runs[0]?.cwd ?? "";
   return (
-    <section className="card rn-card rn-program" data-found={found === true ? "1" : found === false ? "0" : ""} aria-label={t("rnProgram")}>
-      <h4 className="card-title">{t("rnProgram")}</h4>
-      <div className="rn-field">
-        <Field num value={text} label={t("rnProgram")} className="su-program" ph={pc ? "C:/Tools/bin/Program.exe" : "sbatch"} onDone={(v) => editStudy((x) => setProgram(x, v))} />
-        <button className="btn outline sm fo-browse" onClick={() => { void browse(); }}>{t("foBrowse")}</button>
+    <div className="rn-row rn-program" data-found={found === true ? "1" : found === false ? "0" : ""} role="group" aria-label={t("rxProgram")}>
+      <span className="rn-label">{t("rxProgram")} <FieldHelp field="program" /></span>
+      <div className="rn-value"><div className="rn-field">
+        <Field num value={text} label={t("rxProgram")} className="su-program" ph={pc ? "C:/Tools/bin/Program.exe" : "sbatch"} onDone={(v) => editStudy((x) => setProgram(x, v))} />
+        {pc && found && <span className="rn-found ok" title={`${t("rnFound")} ${cwd}`}>✓ {t("rxFound")}</span>}</div>
+        {!text && <p className="card-meta">{t("rnProgramHint")}</p>}
+        {!!text && !pc && <p className="card-meta">{t(runWhere(study) === "wrapper" ? "lpWrapper" : "lpFarm")}</p>}
+        <FieldChecks fields={["program", "program_folder"]} k={k} />
+        {/* the checks look for it once the study has a place; until then the command's own answer says it */}
+        {!path && pc && found === false && <p className="rl error rn-found" role="note">{t("rnNotFound", { p: `\u2068${p?.program?.path ?? ""}\u2069` })}</p>}
       </div>
-      {!text ? <p className="card-meta">{t("rnProgramHint")}</p>
-        : !pc ? <p className="card-meta">{t(runWhere(study) === "wrapper" ? "lpWrapper" : "lpFarm")}</p>
-          : found === false ? <p className="card-meta sw-error rn-found" role="note">✗ {t("rnNotFound", { p: `\u2068${p?.program?.path ?? ""}\u2069` })}</p>
-            : found ? <p className="card-meta rn-found ok">✓ {t("rnFound")}{" "}<code dir="ltr" title={cwd}><bdi>{cwd}</bdi></code></p>
-              : <p className="card-meta">{t("rnProgramHint")}</p>}
-    </section>
+      <span className="rn-act"><button className="btn outline sm fo-browse" onClick={() => { void browse(); }}>{t("foBrowse")}</button></span>
+    </div>
   );
 }
 
-/** Card 2: the command - what follows the program, with its helpers. */
-function CommandCard({ k }: { k: number }) {
-  const t = useT();
-  const study = useStudyPanel((x) => x.study)!;
-  const place = useCommands(true, k).p?.one_place;
-  const caret = useRef<[number, number] | null>(null);
-  const where = runWhere(study);
-  return (
-    <section className="card rn-card rn-command" aria-label={t("rnCommand")}>
-      <div className="rn-card-head"><h4 className="card-title">{t(where === "pc" ? "rnCommand" : where === "wrapper" ? "rnCommandWrapper" : "rnCommandFarm")}</h4>
-        <CommandTools caret={() => caret.current} onCaret={(at) => { caret.current = at; }} /></div>
-      <CommandField onCaret={(at) => { caret.current = at; }} value={restText(study)} label={t("rnCommand")}
-        ph={where === "pc" ? "-o {{results_dir}} {{param_pairs}}" : "--list {{params_files}}"}
-        onDone={(v) => editStudy((x) => setRest(x, v))} />
-      {/* D4: every run would write to one place: said here with what to write instead; the run button is grey meanwhile */}
-      {place && <p className="card-meta sw-error rn-one-place" role="alert" data-code={place.code}>
-        {t(`opWhy_${place.code}`, { w: `\u2068${place.words}\u2069` })}{" "}
-        <button className="btn outline sm rn-one-place-fix" onClick={() => editStudy((x) => fixOnePlace(x, place.fixes))}>
-          {t("opFix", { p: `\u2068${place.fixes.map((f) => f.put).join(" ")}\u2069` })}</button></p>}
-      {where === "pc" && study.launcher?.submit?.some((a) => a.includes("{{params_file")) && <p className="card-meta">{t("suRunHint")}</p>}
-    </section>
-  );
-}
-
-/** How to run (the study's launcher): the three cards, and the rest folded. */
-export function RunHow({ k }: { k: number }) {
+/** How to run (the study's launcher): the three rows. */
+export function RunHow({ k, children }: { k: number; children: React.ReactNode }) {
   const study = useStudyPanel((x) => x.study);
   if (!study) return null;
   return (
-    <div className="rc-how">
-      <div className="rn-cards"><ProgramCard k={k} /><CommandCard k={k} /><ResultsCard k={k} /></div>
+    <section className="card rc-how">
+      <ProgramRow k={k} />
+      {children}
+      <ResultsRow k={k} />
       <ReadyCommands />
-      <Advanced />
-    </div>
+    </section>
   );
 }

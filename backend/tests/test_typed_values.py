@@ -1,0 +1,108 @@
+"""D1 (the agreed rules): values changed since the last round are what the next one runs, and it says so; the usual way is
+one choice away. And what the Run screen shows of a round: its new values, the runs of each set, its commands in the CSV."""
+import csv
+import io
+import json
+
+import pytest
+
+from svcore import launcher as L
+from svcore import loop
+from svcore import study as S
+from test_launcher_by_number import _case
+from test_round_edit import _edit, _sent, _values, _with
+
+
+def _params(s):
+    return {n: p.extra["text"] for n, p in s.search.params.items()}
+
+
+def _type(s, name, text):
+    return _edit(s, lambda d: d["search"]["params"].__setitem__(name, {"text": text}))
+
+
+@pytest.mark.parametrize("strategy", ["near", "pool", "genetic"])
+def test_changed_values_are_the_next_round(tmp_path, strategy):
+    s = _case(tmp_path, "bin_xml")
+    s = _edit(s, lambda d: d.setdefault("next", {}).update(strategy=strategy))
+    loop.run_round(s)
+    s = S.load(s.path)
+    was = _params(s)
+    assert s.history[0].extra["typed"] == was
+    assert loop.round_table(s)["typed"] is None                                     # nothing was typed: chosen as always
+    s = _type(s, "azimuth", "333, 334")
+    t = loop.round_table(s)
+    assert t["typed"] == {"on": True, "changed": [{"column": "azimuth", "was": was["azimuth"], "now": "333, 334"}]}
+    assert {r["values"]["azimuth"] for r in t["rows"]} == {333, 334} and t["new_values"] == {"azimuth": {"values": [333, 334], "count": 2}}
+    loop.run_round(s, shown=t["proposal"])
+    assert _sent(s, 2) == _values(t["rows"]) and len(_sent(s, 2)) == t["counts"]["runs"]
+    s = S.load(s.path)
+    assert s.history[1].extra["strategy"] == "typed" and loop.round_table(s)["typed"] is None       # once
+
+
+def test_the_usual_way_is_one_choice_away(tmp_path):
+    s = _case(tmp_path, "bin_xml")
+    loop.run_round(s)
+    s = _type(S.load(s.path), "azimuth", "80:5:170")
+    assert loop.round_table(s)["typed"]["on"]
+    s = _edit(s, lambda d: d.setdefault("next", {}).update(not_typed=1))
+    t = loop.round_table(s)
+    assert t["typed"]["on"] is False and t["typed"]["changed"][0]["column"] == "azimuth"
+    loop.run_round(s, shown=t["proposal"])
+    s = S.load(s.path)
+    assert s.history[1].extra["strategy"] == loop.next_settings(s)["strategy"] and "not_typed" not in s.next.extra
+
+
+def test_the_same_values_written_otherwise_and_fewer_values_are_no_new_round_of_mine(tmp_path):
+    s = _type(_case(tmp_path, "bin_xml"), "azimuth", "90:10:110")
+    loop.run_round(s)
+    s = _type(S.load(s.path), "azimuth", "90, 100, 110")
+    assert loop.round_table(s)["typed"] is None
+    assert loop.round_table(_type(s, "azimuth", "90, 100"))["typed"] is None
+
+
+def test_a_round_that_failed_is_made_again_of_the_values_typed_since(tmp_path):
+    s = _case(tmp_path, "bin_xml")
+    good = list(s.launcher.submit)
+    s = _edit(s, lambda d: d["launcher"]["submit"].__setitem__(1, "nothere.py"))
+    with pytest.raises(L.LauncherError):
+        loop.run_round(s)
+
+    def fix(d):
+        d["launcher"]["submit"] = good
+        d["search"]["params"]["azimuth"] = {"text": "121, 122"}
+    s = _edit(s, fix)
+    t = loop.round_table(s)
+    assert t["round"] == 1 and {r["values"]["azimuth"] for r in t["rows"]} <= {121, 122}
+    loop.run_round(s, shown=t["proposal"])
+    assert len(S.load(s.path).history) == 1 and _sent(s, 1) == _values(t["rows"])
+
+
+def test_the_runs_of_a_set_go_together(tmp_path):
+    """D3: each set's runs, by number - also when one of them was changed by hand, or is on another page."""
+    s = _case(tmp_path, "bin_xml")                                                # 4 sets x 2 winds
+    t = loop.round_table(s, limit=3)
+    assert t["set_runs"] == [[1, 2], [3, 4]]
+    s = _with(s, t, set={"1": {"azimuth": 77}}, add=[{"values": {"azimuth": 1, "distance": 2, "wind": 0}}])
+    assert loop.round_table(s)["set_runs"] == [[1, 2], [3, 4], [5, 6], [7, 8], [9]]
+
+
+def test_the_csv_holds_the_whole_command_and_is_read_back(tmp_path):
+    s = _case(tmp_path, "bin_xml")
+    text = loop.round_file(s)
+    rows = list(csv.DictReader(io.StringIO(text)))
+    assert len(rows) == 8 and rows[2]["run"] == "3"
+    assert rows[2]["command"] == loop.command_preview(s, view="next", n=3)["runs"][0]["command_text"]
+    assert set(loop.round_file(s, text)) == {"round", "proposal"}                  # the same runs: no change
+    changed = loop.round_file(s, text.replace(rows[0]["command"], "anything"))
+    assert set(changed) == {"round", "proposal"}
+    json.dumps(changed)
+
+
+def test_missing_runs_are_said_with_the_progress(tmp_path):
+    """C1: the progress carries what the best was computed on."""
+    s = _case(tmp_path, "bin_xml")
+    loop.run_round(s)
+    s = S.load(s.path)
+    p = loop.progress(s)
+    assert p["computed_on"]["back"] == p["computed_on"]["sent"] == 8 and not p["warnings"]

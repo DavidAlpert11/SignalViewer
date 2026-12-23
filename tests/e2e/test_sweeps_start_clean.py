@@ -102,7 +102,10 @@ def test_an_outdated_round_runs_with_the_columns_of_now(pg):
 def test_a_round_that_failed_whole_is_known_to_the_page(pg):
     _open_case(pg, "bin_xml")
     _flow(pg, "next")
-    _command(pg, "python nothere.py {{param_pairs}}")
+    bad = os.path.join(os.path.dirname(pg.evaluate("window.__svStudy.state().path")), "broken.py").replace(os.sep, "/")
+    with open(bad, "w") as f:                                                # (one that is not there is said before the round: D5)
+        f.write("import sys; sys.exit('nothere.py: no licence')")
+    _command(pg, f"python {bad} -o {{{{results_dir}}}} {{{{param_pairs}}}}")
     pg.locator(".sw-run .rc-run").click()
     pg.wait_for_function("window.__svStudy.state().loopProgress?.error && !window.__svStudy.state().loopProgress.running", timeout=60000)
     pg.wait_for_selector(".rc-sofar[data-rounds='1'] .lp-reset")

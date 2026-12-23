@@ -3,7 +3,6 @@
    {{out}}; snapped to the envelope unless said otherwise), or a new envelope by hand (asked when the round is sent,
    kept in the round's record) - and when *Run until a stop condition* stops. Each the study file's own `next` keys,
    edited through editStudy (one Undo). */
-import { TryIt } from "./CaseChecklist";
 import { fmtInt, useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
@@ -13,20 +12,26 @@ import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { GeneticSettings, RoundPick, StopRules, Strategy } from "../../sweeps/studyTypes";
 import { confirmAsk } from "../Overlays";
 import { Field } from "./Field";
+import { FieldHelp } from "./FieldHelp";
 import { stopSaid } from "../../sweeps/loopAct";
 
 const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
-// SX9: each way of choosing the next round, its guided example
-const BY_CASE = { pool: "next_pool", near: "next_near", genetic: "next_genetic", external: "next_optimizer", manual: "next_manual" } as const;
-
-/** What chooses the next round - one list (RN-2: in the round's bar; before round 1 in the fold of the rounds after it). */
-export function StrategySelect() {
+/** What chooses the next round - one list (RN-2: in the round's bar; before round 1 in Advanced). typed (D1): values were
+ *  typed since the last round - *the values I typed* is a choice too, and the one taken unless another is chosen. */
+export function StrategySelect({ typed }: { typed?: { on: boolean } | null }) {
   const t = useT();
   const on: Strategy = useStudyPanel((x) => x.study?.next?.strategy) ?? "near";
+  const choose = (v: string) => editStudy((x) => {
+    const next = { ...(v === "typed" ? x : setNext(x, { strategy: v as Strategy })).next };
+    delete next.not_typed;
+    if (typed && v !== "typed") next.not_typed = x.history?.at(-1)?.round;
+    return { ...x, next };
+  });
   return (
-    <select className="lp-strategy" value={on} aria-label={t("lpChosenBy")} onChange={(e) => editStudy((x) => setNext(x, { strategy: e.target.value as Strategy }))}>
+    <select className="lp-strategy" value={typed?.on ? "typed" : on} aria-label={t("lpChosenBy")} title={typed?.on ? undefined : t(`lpByHint_${on}`)} onChange={(e) => choose(e.target.value)}>
+      {typed && <option value="typed">{t("rxTyped")}</option>}
       {CHOICES.map((c) => <option key={c} value={c}>{t(`lpBy_${c}`)}</option>)}
     </select>
   );
@@ -45,12 +50,14 @@ export function PoolTake() {
           <option value="first">{t("tkFirst")}</option><option value="spread">{t("tkSpread")}</option></select>
         <Field num value={String(pick?.n ?? next.batch ?? 20)} label={t("lpTakeHowMany")} className="lp-take-n"
           onDone={(v) => editStudy((x) => setNext(x, { pick: { how: pick?.how === "spread" ? "spread" : "first", n: Math.max(1, Math.round(num(v) ?? 20)) } }))} /> {t("rnSets")}
+        <FieldHelp field="round_size" onPut={(v) => editStudy((x) => setNext(x, { pick: { how: pick?.how === "spread" ? "spread" : "first", n: Number(v) } }))} />
     </>
   );
 }
 
-/** What the chosen way needs, and what it is. */
-export default function NextChoice() {
+/** What the chosen way needs. Under the bar only what must be filled for it (a list of values, a command, genetic's
+ *  numbers); all: with what the way is and the design choices' branches (Advanced). */
+export default function NextChoice({ all }: { all?: boolean }) {
   const t = useT();
   const next = useStudyPanel((x) => x.study?.next) ?? {};
   const on: Strategy = next.strategy ?? "near";
@@ -60,9 +67,10 @@ export default function NextChoice() {
     <label className="su-row">{t(label)}
       <Field num value={gen[k] != null ? String(gen[k]) : ""} label={t(label)} className={`lp-gen-${k}`} ph={ph}
         onDone={(v) => { const x = num(v); editStudy((s) => setNext(s, { genetic: { [k]: x === null ? null : fix(x) } })); }} /></label>);
+  if (!all && (on === "near" || on === "pool")) return null;
   return (
     <div className="lp-choice" data-strategy={on}>
-      <p className="card-meta lp-choice-hint">{t(`lpByHint_${on}`)} <TryIt id={BY_CASE[on]} /></p>
+      <p className="card-meta lp-choice-hint">{t(`lpByHint_${on}`)}</p>
       {on === "genetic" && <div className="lp-genetic">
         {genField("population", "lpGenPopulation", String(next.batch ?? 20), (x) => Math.max(2, Math.round(x)))}
         {genField("mutation", "lpGenMutation", "0.3", (x) => Math.min(1, Math.max(0, x)))}
@@ -77,7 +85,6 @@ export default function NextChoice() {
         <label className="su-check"><input type="checkbox" className="lp-snap" checked={next.external?.snap !== false}
           onChange={(e) => editStudy((x) => setNext(x, { snap: e.target.checked }))} /> {t("lpSnap")}</label>
       </>}
-      <Branches />
     </div>
   );
 }
@@ -90,7 +97,7 @@ export function StopWhen() {
   const stopField = (k: keyof StopRules, label: TKey, cls: string) => (
     <label className="su-row">{t(label)}
       <Field num value={stop?.[k] != null ? String(stop[k]) : ""} label={t(label)} className={cls} ph={t("suNone")}
-        onDone={(v) => editStudy((x) => setNext(x, { stop: { [k]: num(v) } }))} /></label>);
+        onDone={(v) => editStudy((x) => setNext(x, { stop: { [k]: num(v) } }))} />{k === "target" && <FieldHelp field="stop_target" />}</label>);
   return (
     <details className="lp-stop-when">
       <summary>{t("lpStopWhen")}: <span className="lp-stop-said">{stopSaid(t, stop)}</span></summary>
@@ -159,7 +166,7 @@ function HandEnvelope() {
 
 /** SX3: the branches of the design choices - each one's runs in the last round, stopped / run again by hand, and the
  *  rule that stops a branch that keeps losing (`next.branches`, `next.branch_rule`; svcore/branches.py). */
-function Branches() {
+export function Branches() {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
   if (!study?.options) return null;

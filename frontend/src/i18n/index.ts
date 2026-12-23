@@ -18,6 +18,7 @@ import * as welcome from "./welcome";
 import * as study from "./study";
 // SF-2: what the server's readers and checks say, and the help beside a field
 import * as sweepsHelp from "./sweepsHelp";
+import * as sweepsRun from "./sweepsRun";
 // DS1: the command registry's words, the tips, How do I…? and What's new
 import * as commands from "./commands";
 // FINB: Ctrl+K's keywords and help lines, How do I…? and What's new - a chunk of their own (loadWords)
@@ -28,7 +29,7 @@ export type Lang = "en" | "he";
 /* A2: the texts live by area in i18n/*.ts (each with en and he); here they are merged - the Sweeps
    area's own (sweeps/i18n.ts) first, as before. */
 const base = { ...swEn, ...templates.en, ...flightlog.en, ...investigate.en, ...compare.en, ...mapsAnd3d.en, ...files.en, ...live.en, ...report.en, ...app.en, ...signals.en, ...plots.en, ...common.en,
-  ...welcome.en, ...study.en, ...sweepsHelp.en, ...commands.en };
+  ...welcome.en, ...study.en, ...sweepsHelp.en, ...sweepsRun.en, ...commands.en };
 const en = base as typeof base & typeof commandWords.en;     // the words' keys are known to the type before they load
 export type Dict = typeof en;
 
