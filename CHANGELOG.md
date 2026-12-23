@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+## 1.62.0 – 2026-12-23
+
+**Highlights:** Sweeps in **four steps** - the goal is set where the columns are, with **weights** that drive the next runs; *Next runs* opens on **Run settings** with a *Folders* block, ready commands and one main button; **changing the goal or the columns in the middle of a study** is supported and said. **The keyboard**: Space fits the view (as in MATLAB's SDI), the cursor is C, and every shortcut works on a Hebrew layout. **Reports** open with the findings, and the ready reports are four. A first file reads plainly - what the app notices is *findings*, one count, one click to the place. **Large files** take about their own size in memory. A calmer look, messages in one place, and the app says what happened and what to do when a file, a run or a save goes wrong.
+
 ### Added
 
 - **Sweeps: the goal is set where the columns are - one step, *Columns and goal*.** Each column is a row: its role (one list), its values, *At least*, *At most*, *Optimize* and its *Weight*. The same table before any run and with results open. The steps are now four: Data · Columns and goal · Results · Next runs. A study saved on the old Goal step opens on Columns and goal.
