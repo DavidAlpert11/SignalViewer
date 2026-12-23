@@ -64,7 +64,10 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    --question study.svsweep --column payload_kg --out across.html` - the set chosen for each value tried at the
    others, and a robust choice. `--json` for the numbers.
 7. **Run the runs, round after round** (a study file, `.svstudy.json`). It runs programs: ask the user before
-   `study-loop` / `study-submit` on their own study; the built-in examples run the bundled model only.
+   `study-loop` / `study-submit` on their own study (`--yes` is their yes, not yours; without it nothing runs); the
+   built-in examples run the bundled model only. A study runs in one program at a time: refused with "Not started: ... is
+   running round 5", tell the user and wait (`study-status`) - do not delete the lock file. The user may have the study
+   open in the app: it shows what you change by itself, and both sides' changes are kept.
    - Start from an example: `signalviewer-cli study-example` lists them; `signalviewer-cli study-example NAME
      --out DIR --json` writes one fresh (its study path in `path`).
    - Read it: `signalviewer-cli study-show STUDY --json` - the space, round 1, the next round's engine, the run, the
@@ -92,7 +95,8 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      done); without a farm key a command per run would run as a pool on this PC.
    - The stop: `--stop-rounds N`, `--stop-converge N [--stop-converge-pct P]`, `--stop-target X`, `--stop-runs N`,
      `--stop-hours H`, or `--no-stop`. The judge: `--judge mean`. Design choices: `--options auto|tree.json|none`,
-     `--drop-branch "controller=LQR"`, `--branch-rule 20,3`. Any other field: `--set next.genetic.population=40`.
+     `--drop-branch "controller=LQR"`, `--branch-rule 20,3`. Any other field: `--set next.genetic.population=40` - a field no study has, a wrong kind
+     of value or a path into a list is refused (exit 1, the file unchanged) with the flag to use.
    - Scenarios for each proposed point (every engine): `--scenarios all` (the default: each point in every
      scenario), `--scenarios sample` (one per point, taken in turn - cheaper, each set judged on what it ran),
      `--scenario-values wind=5,10` (only those; implies `chosen`), `--draws 6` (common draws of a continuous
@@ -107,7 +111,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      (`study-show`) x the samples. `study-rank STUDY` says each leader's 95 % interval and whether the best is
      better than the runner-up with 95 % confidence (paired on the same seeds) or cannot be told apart yet;
      `study-next STUDY --samples` makes a round of more samples for the leaders only.
-   - Run until done: `signalviewer-cli study-loop STUDY --local --timeout 600` - round after round to the study's
+   - Run until done: `signalviewer-cli study-loop STUDY --yes --local --timeout 600` - round after round to the study's
      stop (exit 3: nothing left to propose, 4: some runs failed). Then `study-show STUDY --json` for the best.
    - The goal or the columns changed between rounds: the next round still runs. `study-show STUDY --json` says what
      it does to the earlier rounds in `mid_study` (absent: nothing changed) - `goal_changed_after_round` / `goal_was`
@@ -130,7 +134,7 @@ signalviewer-cli sweep examples/sweeps/drone_tuning.csv --goal energy_wh:min --j
 signalviewer-cli why examples/sweeps/drone_tuning.csv --result overshoot_pct --top 3
 signalviewer-cli study-example one_at_a_time --out try_study
 signalviewer-cli study-set try_study/one_at_a_time.svstudy.json --strategy genetic --stop-rounds 2 --workers 4
-signalviewer-cli study-loop try_study/one_at_a_time.svstudy.json --local --timeout 120
+signalviewer-cli study-loop try_study/one_at_a_time.svstudy.json --yes --local --timeout 120
 signalviewer-cli study-show try_study/one_at_a_time.svstudy.json
 ```
 

@@ -1,0 +1,296 @@
+"""E2: one runner per study, across programs - and one writer of its file at a time.
+
+The app and the command line can both have a study open. Two loops on one study send the same round into the same
+folders and lose each other's rounds, so whoever runs holds `.<study file>.running` beside it: a small JSON of who
+(program, process, computer), since when and which round. The second is refused with those words. A lock whose process
+is gone (killed, crashed, a restart) is taken over by the next runner; one of another computer cannot be looked up
+from here, so its refusal names the file to delete.
+
+`writing(path)` is the short one: a save reads the file as it is now, merges and writes - nobody writes in between.
+Plain files made with O_EXCL: works on Windows and on network drives, no dependency.
+"""
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import socket
+import sys
+import threading
+import time
+from contextlib import contextmanager
+from typing import Any, Dict, Iterator, List, Optional
+
+from svcore.atomic import atomic_write, read_text
+
+CODE = "study_busy"                       # the refusal's code (the page says it in the user's language)
+WRITE_WAIT_S = 5.0
+WRITE_STALE_S = 15.0                      # a save takes milliseconds: a write lock this old was left behind
+_HELD: Dict[str, str] = {}                # lock file -> token, held by this process
+_GUARD = threading.Lock()
+_WRITE: Dict[str, Any] = {}               # study path -> this process's own lock (threads)
+_DEPTH = threading.local()
+
+
+class StudyBusy(RuntimeError):
+    """Another program runs this study; `info` as the lock file says it."""
+    code = CODE
+
+    def __init__(self, info: Dict[str, Any]):
+        super().__init__(busy_text(info))
+        self.info = info
+
+
+def busy_text(info: Dict[str, Any]) -> str:
+    who = "the command line" if info.get("by") == "cli" else "another Signal Viewer window"
+    far = info.get("host") not in (None, host())
+    what = f"round {info['round']} of this study" if info.get("round") else "this study"
+    text = (f"Not started: {who} is running {what} (process {info.get('pid')} on {info.get('host')}, since "
+            f"{str(info.get('since') or '').replace('T', ' ')}). Wait for it to end, or stop it there.")
+    return text + (f" If that computer no longer runs it, delete {info.get('file')}." if far else "")
+
+
+def host() -> str:
+    return socket.gethostname()
+
+
+def who() -> str:
+    return "app" if "app.main" in sys.modules else "cli"
+
+
+def lock_file(study_path: str) -> str:
+    d, name = os.path.split(os.path.abspath(study_path))
+    return os.path.join(d, f".{name}.running")
+
+
+def _pid_alive(pid: int) -> bool:
+    if os.name == "nt":
+        import ctypes
+        k32 = ctypes.windll.kernel32                       # type: ignore[attr-defined]
+        h = k32.OpenProcess(0x00100000, False, pid)        # SYNCHRONIZE
+        if not h:
+            return k32.GetLastError() == 5                 # access denied: another user's process, running
+        try:
+            return k32.WaitForSingleObject(h, 0) == 0x102   # WAIT_TIMEOUT: still running
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def _born(pid: int) -> Optional[str]:
+    """When the process started, as the system says it: a process number is given again after a restart. None: not
+    known here (then the number alone decides)."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            k32 = ctypes.windll.kernel32                   # type: ignore[attr-defined]
+            h = k32.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return None
+            try:
+                t = [ctypes.c_ulonglong() for _ in range(4)]
+                return str(t[0].value) if k32.GetProcessTimes(h, *[ctypes.byref(x) for x in t]) else None
+            finally:
+                k32.CloseHandle(h)
+        with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as f:
+            return f.read().rpartition(")")[2].split()[19]
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def _read(file: str) -> Optional[Dict[str, Any]]:
+    try:
+        d = json.loads(read_text(file))
+        return d if isinstance(d, dict) else {}
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return {}                                            # being written this moment, or cut off
+
+
+def _dead(file: str, info: Dict[str, Any]) -> bool:
+    if not info.get("pid"):                                  # no owner written: the writer died in between
+        try:
+            return time.time() - os.path.getmtime(file) > WRITE_STALE_S
+        except OSError:
+            return False
+    if info.get("host") != host():
+        return False
+    pid = int(info["pid"])
+    if pid == os.getpid():
+        return _HELD.get(file) != info.get("token")
+    if not _pid_alive(pid):
+        return True
+    born = _born(pid)
+    return bool(born and info.get("born") and born != info["born"])
+
+
+def _remove_dead(file: str, info: Dict[str, Any]) -> None:
+    """The lock of a runner that is gone, taken away - and only it: two programs may find it at once, and the second
+    must not take the first one's new lock."""
+    aside = f"{file}.{os.getpid()}-{threading.get_ident()}"
+    try:
+        os.rename(file, aside)
+    except OSError:
+        return
+    if (_read(aside) or {}).get("token") != info.get("token") and not os.path.exists(file):
+        try:
+            os.rename(aside, file)
+            return
+        except OSError:
+            pass
+    try:
+        os.unlink(aside)
+    except OSError:
+        pass
+
+
+def _create(file: str, info: Dict[str, Any]) -> bool:
+    try:
+        fd = os.open(file, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(json.dumps(info))
+    return True
+
+
+def runner(study_path: str) -> Optional[Dict[str, Any]]:
+    """Who runs this study in ANOTHER process now (a dead one's lock is not a runner); None: nobody."""
+    file = lock_file(study_path)
+    info = _read(file)
+    if info is None or not info.get("pid") or file in _HELD or _dead(file, info):
+        return None
+    return {k: info.get(k) for k in ("by", "pid", "host", "since", "round")} | {"file": file}
+
+
+def held(study_path: str) -> bool:
+    return lock_file(study_path) in _HELD
+
+
+def acquire(study_path: str, round_: Optional[int] = None) -> str:
+    """Take the study for running; raises StudyBusy when another program has it. Returns what `release` takes."""
+    file = lock_file(study_path)
+    token = f"{os.getpid()}-{time.time_ns()}"
+    info = {"by": who(), "pid": os.getpid(), "host": host(), "born": _born(os.getpid()), "token": token,
+            "since": datetime.datetime.now().isoformat(timespec="seconds"), "round": round_}
+    for _ in range(100):
+        try:
+            if _create(file, info):
+                _HELD[file] = token
+                return file
+        except PermissionError:                              # Windows: the file is being deleted this moment
+            time.sleep(0.05)
+            continue
+        except OSError:
+            return ""                                        # a folder no file can be made in: nothing to guard
+        old = _read(file)
+        if old is None:
+            continue
+        if _dead(file, old):
+            _remove_dead(file, old)
+            continue
+        if not old.get("pid"):
+            time.sleep(0.05)
+            continue
+        raise StudyBusy({**old, "file": file})
+    if os.path.exists(file):
+        raise StudyBusy({**(_read(file) or {}), "file": file})
+    return ""                                                # a folder that cannot be written: the save itself says so
+
+
+def release(file: str) -> None:
+    token = _HELD.pop(file, None)
+    if token and (_read(file) or {}).get("token") == token:
+        for _ in range(5):
+            try:
+                os.unlink(file)
+                return
+            except FileNotFoundError:
+                return
+            except OSError:
+                time.sleep(0.05)
+
+
+@contextmanager
+def running(study_path: str, round_: Optional[int] = None) -> Iterator[None]:
+    """Hold the study while running it. Inside a block of this process that holds it already: nothing more to take."""
+    if not study_path or held(study_path):
+        yield
+        return
+    file = acquire(study_path, round_)
+    try:
+        yield
+    finally:
+        if file:
+            release(file)
+
+
+def say_round(study_path: str, k: int) -> None:
+    """The round being run, for the words of a refusal."""
+    file = lock_file(study_path)
+    token = _HELD.get(file)
+    info = _read(file) if token else None
+    if info and info.get("token") == token and info.get("round") != k:
+        try:
+            atomic_write(file, json.dumps({**info, "round": k}))
+        except OSError:
+            pass
+
+
+@contextmanager
+def writing(study_path: str) -> Iterator[None]:
+    """Read, merge and write the study file with no other writer in between (threads and programs). Waits a few
+    seconds at most: a lock left by a crash never blocks a save."""
+    path = os.path.realpath(study_path)
+    depth: Dict[str, int] = _DEPTH.__dict__.setdefault("d", {})
+    if depth.get(path):
+        yield
+        return
+    with _GUARD:
+        mine = _WRITE.setdefault(path, threading.Lock())
+    d, name = os.path.split(path)
+    file = os.path.join(d, f".{name}.saving")
+    with mine:
+        made = False
+        end = time.time() + WRITE_WAIT_S
+        while time.time() < end:
+            try:
+                made = _create(file, {"pid": os.getpid(), "host": host(), "token": str(time.time_ns())})
+            except PermissionError:
+                if not os.path.exists(file) and not os.access(d, os.W_OK):
+                    break
+            except OSError:
+                break                                        # no such folder / read-only: the save says it
+            if made:
+                break
+            info = _read(file)
+            try:
+                old = info is not None and time.time() - os.path.getmtime(file) > WRITE_STALE_S
+            except OSError:
+                old = False
+            if info is not None and (old or (info.get("pid") != os.getpid() and _dead(file, info))):
+                _remove_dead(file, info)
+            else:
+                time.sleep(0.01)
+        depth[path] = 1
+        try:
+            yield
+        finally:
+            depth.pop(path, None)
+            if made:
+                try:
+                    os.unlink(file)
+                except OSError:
+                    pass
+
+
+def leftovers(folder: str) -> List[str]:
+    """The lock files in a folder (for tests and for a copy of a study)."""
+    return sorted(f for f in os.listdir(folder) if f.startswith(".") and f.endswith((".running", ".saving")))

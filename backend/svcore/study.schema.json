@@ -1,0 +1,1194 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/DavidAlpert11/SignalViewer/docs/dev/study.schema.json",
+ "title": "Signal Viewer study (.svstudy.json), version 1",
+ "description": "One parameter set for many systems (W14), next runs (W15), the launcher (W17), the demo (W18), the start round of any study (C1). Unknown keys are kept on load and written back; missing keys take their defaults (svcore/study.py).",
+ "type": "object",
+ "properties": {
+  "version": {
+   "const": 1
+  },
+  "name": {
+   "type": "string"
+  },
+  "tables": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "paths": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "rename": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "this table's column -> the common name"
+     },
+     "roles": {
+      "type": "object",
+      "additionalProperties": {
+       "enum": [
+        "shared",
+        "scenario",
+        "local",
+        "output",
+        "ignore",
+        "mc_seed"
+       ]
+      }
+     },
+     "drop": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "array"
+      },
+      "description": "scenario column -> values left out"
+     },
+     "constraints": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "objective": {
+      "type": "object",
+      "properties": {
+       "expr": {
+        "type": "string"
+       },
+       "sense": {
+        "enum": [
+         "min",
+         "max"
+        ]
+       },
+       "terms": {
+        "type": "array",
+        "description": "SM-E17: two outputs or more to optimise, each with a weight; expr (sense min) is made from them: the sum of weight x the output scaled between lo (best) and hi (worst). lo / hi: measured once on the runs that meet the limits, then kept",
+        "items": {
+         "type": "object",
+         "properties": {
+          "column": { "type": "string" },
+          "direction": { "enum": ["min", "max"] },
+          "weight": { "type": "number", "minimum": 0 },
+          "lo": { "type": "number" },
+          "hi": { "type": "number" },
+          "expr": { "type": "string", "description": "a formula column's formula, in brackets" }
+         },
+         "required": ["column"],
+         "additionalProperties": true
+        }
+       },
+       "made": {
+        "type": "string",
+        "description": "SM-E17: expr as it was made from terms; when expr is another one it was written by hand, and terms are not read"
+       }
+      },
+      "required": [],
+      "additionalProperties": true
+     },
+     "aggregate": {
+      "enum": [
+       "worst",
+       "mean",
+       "median",
+       "p90",
+       "best"
+      ],
+      "description": "How each set's objective is judged over the scenarios (SX5: the goal's 'Judge each set by'); default worst"
+     },
+     "fill": {
+      "type": "object",
+      "description": "MS-1: an input added in the middle of the study -> the value it had in the runs made before it (absent: those runs' sets are kept out of the best)",
+      "additionalProperties": {
+       "type": [
+        "number",
+        "string"
+       ]
+      }
+     },
+     "only": {
+      "type": "object",
+      "description": "MS-1: an input no longer varied -> of the earlier runs only those made with this value count; a command that still names it gets the value",
+      "additionalProperties": {
+       "type": [
+        "number",
+        "string"
+       ]
+      }
+     },
+     "assume": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "TR9 (optional): the working assumptions - scenario columns of this table (role scenario) the sets are chosen for that may turn out otherwise; they run like any scenario, and Results > Across a column studies their combinations. Missing: none"
+     },
+     "sim_exe": {
+      "type": "string"
+     },
+     "params_template": {
+      "type": "string"
+     },
+     "params_template_file": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "paths"
+    ],
+    "additionalProperties": true
+   }
+  },
+  "shared": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "tolerance": {
+      "type": "number",
+      "minimum": 0
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": true
+   }
+  },
+  "combine": {
+   "type": "object",
+   "properties": {
+    "mode": {
+     "enum": [
+      "auto",
+      "minworst",
+      "pareto"
+     ]
+    },
+    "weights": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "number"
+     }
+    }
+   },
+   "required": [],
+   "additionalProperties": true
+  },
+  "options": {
+   "description": "SX3 (optional): the design choices of the study, for every table that has the columns. Missing: none - one branch, as before.",
+   "$ref": "#/$defs/optionNode"
+  },
+  "search": {
+   "type": "object",
+   "properties": {
+    "params": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "min": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "max": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "step": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "values": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        }
+       },
+       "integer": {
+        "type": "boolean"
+       },
+       "log": {
+        "type": "boolean"
+       },
+       "text": {
+        "type": "string",
+        "description": "EV0c: the values to run as typed (MATLAB-style: 1:1:15, 18); min / max / step / values are read from it"
+       },
+       "link": {
+        "type": "string",
+        "description": "EV0c: a group's name - linked parameters move together (value k of each)"
+       }
+      },
+      "required": [],
+      "additionalProperties": true
+     }
+    },
+    "constraints": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [],
+   "additionalProperties": true
+  },
+  "next": {
+   "type": "object",
+   "properties": {
+    "batch": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "candidate values of S per round; each expands to its runs in every table"
+    },
+    "mix": {
+     "type": "object",
+     "properties": {
+      "refine": {
+       "type": "number"
+      },
+      "boundary": {
+       "type": "number"
+      },
+      "gap": {
+       "type": "number"
+      }
+     },
+     "required": [],
+     "additionalProperties": true
+    },
+    "folder": {
+     "type": "string"
+    },
+    "columns": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "string"
+     }
+    },
+    "format": {
+     "enum": [
+      "csv",
+      "xlsx"
+     ]
+    },
+    "strategy": {
+     "enum": [
+      "pool",
+      "near",
+      "genetic",
+      "external",
+      "manual"
+     ],
+     "description": "EV5: how the next round is chosen (absent: near the best)"
+    },
+    "pick": {
+     "type": "object",
+     "properties": {
+      "how": {
+       "enum": [
+        "all",
+        "first",
+        "spread",
+        "where"
+       ]
+      },
+      "n": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      },
+      "where": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": true,
+     "description": "EV5: what a round chosen by the next part of the envelope takes (absent: first next.batch)"
+    },
+    "external": {
+     "type": "object",
+     "description": "EV5: my optimizer - command (no shell; {{state}} {{out}} {{round_dir}} {{n}}), snap (default true)",
+     "properties": {
+      "command": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "string"
+       }
+      },
+      "snap": {
+       "type": "boolean"
+      }
+     },
+     "additionalProperties": true
+    },
+    "manual": {
+     "type": "object",
+     "description": "SX2: a new envelope by hand, edited in Next runs - envelope {parameter: values as typed} (a parameter not named: as in the space, search.params), pick (absent: all of it). Used when strategy is manual.",
+     "properties": {
+      "envelope": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       }
+      },
+      "pick": {
+       "type": "object",
+       "properties": {
+        "how": {
+         "enum": [
+          "all",
+          "first",
+          "spread",
+          "where"
+         ]
+        },
+        "n": {
+         "type": [
+          "integer",
+          "null"
+         ]
+        },
+        "where": {
+         "type": "string"
+        }
+       },
+       "additionalProperties": true
+      }
+     },
+     "additionalProperties": true
+    },
+    "branches": {
+     "description": "SX3 (optional): the branches of the design choices stopped, by label (controller=LQR): by hand, or by branch_rule (why). Missing: every branch runs.",
+     "type": "object",
+     "additionalProperties": {"type": "object", "properties": {"stopped": {"type": "boolean"}, "why": {"type": "string"}}}
+    },
+    "branch_rule": {
+     "description": "SX3 (optional): a branch is stopped when its best is worse than the best branch's by more than pct % for `rounds` rounds in a row (svcore/branches.py).",
+     "type": "object",
+     "properties": {"pct": {"type": "number", "exclusiveMinimum": 0}, "rounds": {"type": "integer", "minimum": 1}}
+    },
+    "genetic": {
+     "type": "object",
+     "description": "EV6: the genetic algorithm's settings (all optional) - population (default next.batch), mutation (0..1, default 0.3), elite (default 2), seed (default 0)",
+     "properties": {
+      "population": {
+       "type": "integer",
+       "minimum": 2
+      },
+      "mutation": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "elite": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "seed": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": true
+    },
+    "edited_runs": {
+     "type": "object",
+     "description": "RN-2 (optional): the round about to be sent, changed by hand in Next runs' table (svcore/round_edit.py) - by each run's number ({{run_index}}), the inputs by their common names. Used for this round and this proposal only (else ignored, and the page says so); dropped when a round is sent. The envelope does not change.",
+     "properties": {
+      "round": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "proposal": {
+       "type": "string",
+       "description": "the fingerprint of the proposed runs the changes were made on"
+      },
+      "set": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "object"
+       },
+       "description": "run number -> {input: its value in this round}"
+      },
+      "off": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "description": "the runs unticked: not sent"
+      },
+      "add": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "table": {
+          "type": "string"
+         },
+         "values": {
+          "type": "object"
+         }
+        },
+        "additionalProperties": true
+       },
+       "description": "the runs added, numbered after the proposed ones"
+      }
+     },
+     "additionalProperties": true
+    },
+    "scenarios": {
+     "type": "object",
+     "description": "SC (optional): how each proposed set meets the scenarios, for every way a round is proposed (svcore/scenarios.py). Absent: every scenario combination for each set, as before.",
+     "properties": {
+      "mode": {
+       "enum": [
+        "all",
+        "sample",
+        "chosen"
+       ],
+       "description": "all: every scenario combination for each set (default); sample: one combination per set, balanced over the round, deterministic; chosen: every combination of the chosen values"
+      },
+      "chosen": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "array"
+        }
+       },
+       "description": "chosen: table -> scenario column -> the values each set runs (a column not named: all its values)"
+      },
+      "draws": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "a continuous scenario (start.ranges, or a table's numeric scenario column with more than 20 values): joint draws per set, the same for every set and round (common random numbers); default 4"
+      },
+      "seed": {
+       "type": "integer",
+       "description": "the draws' and the sampling's seed (default 0)"
+      }
+     },
+     "additionalProperties": true
+    },
+    "stop": {
+     "type": "object",
+     "description": "EV5: stop when the first holds (absent: the best unchanged for two rounds, 12 rounds at most)",
+     "properties": {
+      "max_rounds": {
+       "type": "number",
+       "minimum": 0
+      },
+      "max_runs": {
+       "type": "number",
+       "minimum": 0
+      },
+      "converge_rounds": {
+       "type": "number",
+       "minimum": 0
+      },
+      "converge_pct": {
+       "type": "number",
+       "minimum": 0
+      },
+      "hours": {
+       "type": "number",
+       "minimum": 0
+      },
+      "target": {
+       "type": "number"
+      },
+      "target_goal": {
+       "type": "string",
+       "description": "MS-1: the goal `target` was typed for (svcore/loop.py goal_of), written by the loop at the next round; a target typed for another goal is not applied"
+      }
+     },
+     "additionalProperties": true
+    }
+   },
+   "required": [],
+   "additionalProperties": true
+  },
+  "launcher": {
+   "type": "object",
+   "properties": {
+    "params_template": {
+     "type": "string"
+    },
+    "params_template_file": {
+     "type": "string"
+    },
+    "params_name": {
+     "type": "string"
+    },
+    "submit": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "The launcher's command line, an argument list (no shell). Per run (submit_mode run / local pool), A1-A3: {{<column>}} (a run's input value), {{run_index}}, {{param_pairs}} (an argument of its own: name value name value ...), {{param_count}}; built-ins win over a column of the same name"
+    },
+    "sources": {"type": "object", "additionalProperties": {"type": "string"}, "description": "SM-E8: column -> the file its value is a field of; {{param_pairs}} sends <file>:<column>. Relative: from the folder the program starts in"},
+    "by_number": {"type": "object", "description": "SM-E11: each run on this PC is started as `<program> <flag> <run number>`; the rest of its command is written, before the round starts, in one JSON file the program reads. Not with workdir.per_run", "properties": {"flag": {"type": "string", "description": "default -sweep"}, "file": {"type": "string", "description": "Relative: from the folder the program starts in; {{round}} and {{study_dir}} allowed. Default permutations/permutations.json"}, "format": {"enum": ["map", "rows"], "description": "map (default): {\"1\": \"-o ...\"}; rows: [[\"1\", \"-o ...\"]]"}}},
+    "pairs_exclude": {"type": "array", "items": {"type": "string"}, "description": "A3: columns left out of {{param_pairs}} and {{param_count}}; with a monte_carlo block its seed column is left out without being named here"},
+    "run_as": {
+     "enum": [
+      "",
+      "program",
+      "wrapper"
+     ],
+     "description": "wrapper: submit (round mode) is a sweep wrapper run on this PC, in the background; program (or missing): the command runs one run, or is a farm's launcher"
+    },
+    "submit_mode": {
+     "enum": [
+      "round",
+      "run"
+     ]
+    },
+    "submit_returns": {"enum": ["done", "queued"], "description": "C2: queued - the submit only queues the runs; its return ends none. done - the round ends when the submit commands return (a farm said explicitly: study-set --run-on farm writes it, so a command per run is not the default pool on this PC)"},
+    "poll": {"type": ["object", "array", "string"], "items": {"type": "string"}, "description": "C4: the queue check (squeue / job list); a run whose match text (default {{run_id}}) left its output with no result is missing", "properties": {"command": {"type": ["array", "string"], "items": {"type": "string"}}, "match": {"type": "string"}, "every_s": {"type": "number", "minimum": 1}}, "additionalProperties": true},
+    "cancel": {"type": ["array", "string"], "items": {"type": "string"}, "description": "C5: run by Stop now for the runs still waiting (scancel / job cancel); per run when it names {{run_id}}"},
+    "sim_exe": {
+     "type": "string"
+    },
+    "results": {
+     "type": "object",
+     "properties": {
+      "glob": {
+       "type": "string"
+      },
+      "format": {
+       "enum": [
+        "csv_row",
+        "csv_series",
+        "json",
+        "loader"
+       ]
+      },
+      "reduce": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       }
+      },
+      "json_keys": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       }
+      },
+      "converter": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "dir": {
+       "type": "string",
+       "description": "EV3: the folder the runs write to ({{round_dir}} {{round}} {{table}} {{study_dir}} {{program_dir}}; relative to the study); set, it replaces glob"
+      },
+      "pattern": {
+       "type": "string",
+       "description": "EV3: the result files in dir (default *.csv); any names, one row or many per file"
+      },
+      "clean": {
+       "enum": [
+        "ask",
+        "always",
+        "never"
+       ],
+       "description": "EV3: empty dir (the files the pattern finds) before a round; absent: never"
+      },
+      "relative": {
+       "type": "boolean",
+       "description": "SM-E9: {{results_dir}} / {{results_file}} in the command relative to the folder the program starts in (this PC); absent: full paths"
+      },
+      "match_tol": {
+       "type": "number",
+       "minimum": 0,
+       "description": "EV3: a row's inputs within this relative tolerance of a run's are its result (default 1e-6)"
+      }
+     },
+     "required": [],
+     "additionalProperties": true
+    },
+    "status": {
+     "type": "object",
+     "properties": {
+      "failed_glob": {
+       "type": "string"
+      },
+      "timeout_s": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "run_timeout_s": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "description": "EV2: a run still going after this many seconds is stopped and counted as failed"
+      },
+      "settle_s": {
+       "type": "number",
+       "minimum": 0,
+       "default": 1,
+       "description": "B1: a result file whose size has not changed this many seconds is fully written (when its run's process is not the app's to watch: a farm, a wrapper)"
+      },
+      "done_glob": {
+       "type": "string",
+       "description": "B1: a file the run writes after its result ({{run_id}}, {{table}}; relative to the study) - when given, a result counts once its marker exists"
+      }
+     },
+     "required": [],
+     "additionalProperties": true
+    },
+    "local_workers": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 1,
+     "description": "Runs at once on this PC (1 = one at a time). A4: not set, a study run per run here (submit_mode run, no wrapper, no submit_returns / poll / cancel) runs cores - 1 (at least 1)"
+    },
+    "on_fail": {
+     "type": "object",
+     "description": "EV2: a failed run tried again `retries` times, then the round goes on or stops",
+     "properties": {
+      "retries": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "then": {
+       "enum": [
+        "continue",
+        "stop"
+       ]
+      }
+     },
+     "additionalProperties": true
+    },
+    "workdir": {
+     "type": "object",
+     "description": "EV2: each run started in its own folder round_<k>/work/<run_id>, kept or deleted after",
+     "properties": {
+      "per_run": {
+       "type": "boolean"
+      },
+      "keep": {
+       "type": "boolean"
+      },
+      "folder": {
+       "type": "string",
+       "description": "SM-E9: the program folder - each run on this PC starts there, the program may be named by its file name alone; relative: to the study; not with per_run"
+      },
+      "in_program": {
+       "type": "boolean",
+       "description": "SM-E1: each run on this PC starts in the folder of its program (one that reads files beside itself); not with per_run"
+      }
+     },
+     "additionalProperties": true
+    },
+    "commands": {
+     "type": "object",
+     "description": "The command each way to run had last (pc: this PC, wrapper, farm) - switching back restores it (owner, 2026-12-14). Optional; submit is the one used.",
+     "properties": {
+      "pc": {"type": "array", "items": {"type": "string"}},
+      "wrapper": {"type": "array", "items": {"type": "string"}},
+      "farm": {"type": "array", "items": {"type": "string"}}
+     },
+     "additionalProperties": true
+    },
+    "merge": {
+     "type": "object",
+     "description": "EV4: who makes the round's table - the app (every file of the results folder), the wrapper's file (file) or the user's program (command: no shell, {{results_dir}} {{out}} {{round_dir}}; its {{out}} is the table)",
+     "properties": {
+      "by": {
+       "enum": [
+        "app",
+        "file",
+        "command"
+       ]
+      },
+      "file": {
+       "type": "string"
+      },
+      "command": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "additionalProperties": true
+    }
+   },
+   "required": [],
+   "additionalProperties": true
+  },
+  "start": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "C1: round 1 of a study that has no runs yet - a start grid (values per parameter) x each table's scenarios. Read before demo.start_grid / demo.scenarios (studies written before it).",
+   "properties": {
+    "grid": {
+     "oneOf": [
+      {
+       "type": "integer",
+       "minimum": 1
+      },
+      {
+       "type": "object",
+       "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+       }
+      }
+     ],
+     "description": "how many values of each parameter's range: one count for all, or parameter -> count"
+    },
+    "scenarios": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "array"
+      }
+     },
+     "description": "table -> scenario / local column -> its values"
+    },
+    "ranges": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      }
+     },
+     "description": "SC (optional): table -> continuous scenario column (no list of values) -> [lo, hi]; each set runs next.scenarios.draws common draws of it"
+    },
+    "pick": {
+     "type": "object",
+     "description": "EV1: what a round takes from the envelope (svcore/run_pool.py): all, the first n, a spread n (Halton, deterministic) or where an expression over the inputs holds",
+     "properties": {
+      "how": {
+       "enum": [
+        "all",
+        "first",
+        "spread",
+        "where"
+       ]
+      },
+      "n": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 1
+      },
+      "where": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": true
+    }
+   },
+   "additionalProperties": true
+  },
+  "demo": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "sleep_ms": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "noise": {
+     "type": "number",
+     "minimum": 0
+    },
+    "seed": {
+     "type": "integer"
+    },
+    "tolerance_pct": {
+     "type": "number",
+     "minimum": 0
+    },
+    "max_rounds": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "reference": {
+     "type": "string"
+    },
+    "start_grid": {
+     "type": "integer",
+     "minimum": 2
+    },
+    "scenarios": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "array"
+      }
+     },
+     "description": "table -> scenario / local column -> its values (the demo has no runs to read them from)"
+    }
+   },
+   "additionalProperties": true
+  },
+  "monte_carlo": {
+   "type": "object",
+   "description": "MC: Monte Carlo - each set judged over random samples (svcore/montecarlo.py). Absent: off, every proposal as before.",
+   "properties": {
+    "enabled": {
+     "type": "boolean",
+     "description": "false: the block kept, Monte Carlo off"
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "samples per set (default 20; 0: off)"
+    },
+    "seeds": {
+     "type": ["string", "array"],
+     "items": {
+      "type": "integer"
+     },
+     "description": "the seeds as typed ('1:20', '3, 7, 11') - default 1..count; a list shorter than count goes on after its last seed"
+    },
+    "mode": {
+     "enum": [
+      "per_run",
+      "inside"
+     ],
+     "description": "per_run (default): one run per sample, the same seeds for every set; inside: one run per set x scenario, the program writes one row per sample ({{seed}}, {{mc_count}})"
+    },
+    "statistic": {
+     "enum": [
+      "mean",
+      "median",
+      "p90",
+      "worst"
+     ],
+     "description": "how a set's samples in one scenario are judged (default mean); then the table's aggregate across the scenarios"
+    },
+    "chance": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1,
+     "description": "a condition holds in a scenario when at least this share of the samples meet it (default: worst 1, p90 0.9, mean / median 0.5)"
+    },
+    "column": {
+     "type": "string",
+     "description": "the seed column's name in the runs (default seed)"
+    },
+    "adaptive": {
+     "type": ["object", "boolean"],
+     "properties": {
+      "enabled": {
+       "type": "boolean",
+       "description": "false: the block kept, more samples for the leaders off"
+      },
+      "top": {
+       "type": "integer",
+       "minimum": 2,
+       "description": "the leading sets that get more samples (default 5)"
+      },
+      "up_to": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "at most this many samples per set (default 100)"
+      },
+      "step": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "seeds added per round (default count)"
+      }
+     },
+     "additionalProperties": true,
+     "description": "while the best and the runner-up cannot be told apart, the next round adds seeds to the leading sets only"
+    }
+   },
+   "additionalProperties": true
+  },
+  "history": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "round": {
+      "type": "integer"
+     },
+     "date": {
+      "type": "string"
+     },
+     "folder": {
+      "type": "string"
+     },
+     "proposals": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "run_id": {
+         "type": "string"
+        },
+        "run_index": {
+         "type": "integer",
+         "minimum": 1,
+         "description": "A2: the run's number in the whole study ({{run_index}}), kept with the run; a study without it gets them in history order"
+        },
+        "table": {
+         "type": "string"
+        },
+        "values": {
+         "type": "object"
+        },
+        "reason": {
+         "enum": [
+          "refine",
+          "boundary",
+          "gap",
+          "start",
+          "pool",
+          "manual",
+          "external",
+          "genetic",
+          "missing",
+          "samples"
+         ]
+        },
+        "state": {
+         "enum": [
+          "pending",
+          "submitted",
+          "done",
+          "failed",
+          "partly done"
+         ]
+        }
+       },
+       "required": [
+        "run_id",
+        "table"
+       ],
+       "additionalProperties": true
+      }
+     },
+     "strategy": {
+      "type": "string",
+      "description": "EV0e / EV1: how the round's sets were chosen (pool | near | genetic | external | manual); missing: the next-sets engine"
+     },
+     "pick": {
+      "type": "object",
+      "description": "EV1: what a round takes from the envelope (svcore/run_pool.py): all, the first n, a spread n (Halton, deterministic) or where an expression over the inputs holds",
+      "properties": {
+       "how": {
+        "enum": [
+         "all",
+         "first",
+         "spread",
+         "where"
+        ]
+       },
+       "n": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "minimum": 1
+       },
+       "where": {
+        "type": "string"
+       }
+      },
+      "additionalProperties": true
+     },
+     "edited": {
+      "type": "object",
+      "description": "RN-2: how many of the round's runs were changed by hand, added or left out",
+      "additionalProperties": true
+     },
+     "envelope": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "EV5: a round's envelope typed by hand"
+     }
+    },
+    "required": [],
+    "additionalProperties": true
+   }
+  },
+  "not_counted": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "description": "The rounds the user took out of the calculation (the ranking, the next runs, the report); their runs may be sent again. The four choices about rounds are kept here, never in `history` (which only the engine writes): Start over clears them, a round sent anew under the same number loses its own (svcore/study.py round_choice). Optional; missing: every finished round counts."
+  },
+  "by_number": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "description": "The rounds whose returned rows are taken by their run number although most of their inputs are far from the values sent (*Count by number*). Optional."
+  },
+  "left_out": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "description": "The rounds whose returned rows did not match the runs and that the user left out (*Leave out*). Optional."
+  },
+  "gone_on_without": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "description": "The rounds with failed or missing runs the user went on without: the best is marked again. Optional."
+  },
+  "column_order": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "CO-1: the columns in the order the user set them in Columns (the study's own names): {{param_pairs}} sends the inputs in it. A name not listed comes after, in the order of a study without it (parameters, scenarios, the rest); a name with no column is skipped. Optional."
+  },
+  "workspace": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "C5: what only the Sweeps area needs - each table as the area shows it (roles as set, the whole question, the view, merged tables' recipes) and the place last shown. Optional; the engine never reads it.",
+   "properties": {
+    "version": {
+     "type": "integer"
+    },
+    "sweeps": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    },
+    "active": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "place": {
+     "type": "object"
+    }
+   },
+   "additionalProperties": true
+  },
+  "template": {
+   "type": "object",
+   "description": "EV7: a study template's own block (~/.signalviewer/study_templates/<name>.svstudy.json) - name, saved, files: the scripts the study runs from its folder ({{study_dir}}/x), written beside a study started from it; never in a study file itself",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "saved": {
+     "type": "string"
+    },
+    "files": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    }
+   },
+   "additionalProperties": true
+  }
+ },
+ "required": [
+  "version",
+  "tables"
+ ],
+ "$defs": {
+  "optionNode": {
+   "description": "SX3: a design choice - an option column; under each of its values the parameters that exist only there and a further option (to any depth). Parameters under no value are shared (svcore/sweep/options.py).",
+   "type": "object",
+   "required": [
+    "column",
+    "values"
+   ],
+   "properties": {
+    "column": {
+     "type": "string"
+    },
+    "values": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "params": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "options": {
+        "$ref": "#/$defs/optionNode"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "additionalProperties": true
+}

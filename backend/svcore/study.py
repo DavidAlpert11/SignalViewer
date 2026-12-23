@@ -16,7 +16,12 @@ saved in the Sweeps panel; the same file drives the panel, the API (``/api/sweep
 * ``demo``    - the smart-sweep demo's reference settings (W18);
 * ``history`` - written by the app: each round's proposals and their state;
 * ``workspace`` - what only the Sweeps area needs (C5): each table as the area shows it (its roles as set, the
-  whole question, the view, merged tables' recipes) and the place last shown. The engine never reads it.
+  whole question, the view, merged tables' recipes) and the place last shown. The engine never reads it;
+* ``not_counted``, ``by_number``, ``left_out``, ``gone_on_without`` - the user's choices about single rounds, lists of
+  round numbers (``round_choice``); outside ``history``, which only the engine writes.
+
+A study read from its file remembers what it read (``base``): ``save`` keeps what another program wrote since
+(``svcore/study_merge.py``), and only one program runs a study at a time (``svcore/study_lock.py``).
 
 Loading is backward compatible: unknown keys are kept (``extra``) and written back; missing keys take their
 defaults. Nothing here computes anything - see ``svcore/sweeps_common.py`` (W14), ``next_sets.py`` (W15, EV0g),
@@ -29,14 +34,16 @@ import glob
 import json
 import os
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Type, TypeVar
+from typing import Any, Dict, List, Optional, Set, Type, TypeVar
 
+from svcore import study_lock, study_merge
 from svcore.atomic import atomic_write, read_text
 
 STUDY_VERSION = 1
 STUDY_SUFFIX = ".svstudy.json"
 ROLES = ("shared", "scenario", "local", "output", "ignore", "mc_seed")     # mc_seed: the Monte Carlo seed (svcore/montecarlo.py)
 REASONS = ("refine", "boundary", "gap", "start")
+ROUND_CHOICES = study_merge.ROUND_CHOICES       # not_counted, by_number, left_out, gone_on_without
 RUN_STATES = ("pending", "submitted", "done", "failed", "partly done")
 
 T = TypeVar("T")
@@ -202,6 +209,7 @@ class Study:
     workspace: Optional[Dict[str, Any]] = None
     extra: Dict[str, Any] = field(default_factory=dict)
     path: str = ""                     # where it was read from (not saved)
+    base: Optional[str] = field(default=None, repr=False, compare=False)   # E2: the file's text as read or last written (not saved)
 
     @property
     def folder(self) -> str:
@@ -236,6 +244,35 @@ class Study:
 
     def pending(self) -> List[Proposal]:
         return [p for r in self.history for p in r.proposals if p.state in ("pending", "submitted")]
+
+
+def round_choice(study: Any, key: str) -> Set[int]:
+    """The rounds (by number) of one of the study's choices about its rounds (ROUND_CHOICES), read safely: `study` a
+    Study or its dict; a choice not made, or a value that is no list of numbers, is the empty set."""
+    d = study if isinstance(study, dict) else getattr(study, "extra", None) or {}
+    v = d.get(key)
+    return {int(k) for k in v if isinstance(k, (int, float)) and not isinstance(k, bool) and k == int(k)} if isinstance(v, list) else set()
+
+
+def set_round_choice(s: Study, key: str, k: int, on: bool) -> None:
+    """One round into (or out of) a choice; an empty list leaves the file."""
+    if key not in ROUND_CHOICES:
+        raise ValueError(f"'{key}' is no choice about a round (one of: {', '.join(ROUND_CHOICES)}).")
+    now = round_choice(s, key)
+    now = now | {k} if on else now - {k}
+    if now:
+        s.extra[key] = sorted(now)
+    else:
+        s.extra.pop(key, None)
+
+
+def forget_choices(s: Study, k: Optional[int] = None) -> None:
+    """The choices about round k (it is sent anew under the same number), or about every round (Start over)."""
+    for key in ROUND_CHOICES:
+        if k is None:
+            s.extra.pop(key, None)
+        elif key in s.extra:
+            set_round_choice(s, key, k, False)
 
 
 def run_index(p: Proposal) -> Optional[int]:
@@ -296,13 +333,16 @@ def _build(tp: Any, v: Any) -> Any:
     return v
 
 
+_NOT_SAVED = ("extra", "path", "base")
+
+
 def from_dict(cls: Type[T], d: Dict[str, Any]) -> T:
     """A dataclass from a dict: known keys typed (nested blocks too), missing keys defaulted, unknown kept in `extra`."""
     hints = _field_types(cls)
     kw: Dict[str, Any] = {}
     extra: Dict[str, Any] = {}
     for k, v in d.items():
-        if k in hints and k not in ("extra", "path"):
+        if k in hints and k not in _NOT_SAVED:
             kw[k] = _build(hints[k], v)
         else:
             extra[k] = v
@@ -321,7 +361,7 @@ def to_dict(obj: Any) -> Any:
     if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
         out: Dict[str, Any] = {}
         for f in dataclasses.fields(obj):
-            if f.name in ("extra", "path") or (f.name in _OMIT_NONE and getattr(obj, f.name) is None):
+            if f.name in _NOT_SAVED or (f.name in _OMIT_NONE and getattr(obj, f.name) is None):
                 continue
             out[f.name] = to_dict(getattr(obj, f.name))
         out.update(getattr(obj, "extra", {}) or {})
@@ -337,7 +377,8 @@ def defaults() -> Study:
     return Study()
 
 
-def loads(text: str, path: str = "") -> Study:
+def parse(text: str, path: str = "") -> Dict[str, Any]:
+    """A study file's text as plain JSON; what is wrong with it is said in words."""
     try:
         d = json.loads(text)
     except json.JSONDecodeError as e:    # RB-1: the file and where, not "Expecting property name enclosed in double quotes"
@@ -346,6 +387,11 @@ def loads(text: str, path: str = "") -> Study:
                          f"({e.msg}). Use an earlier copy of it.") from None
     if not isinstance(d, dict):
         raise ValueError("A study file holds one JSON object.")
+    return d
+
+
+def loads(text: str, path: str = "") -> Study:
+    d = parse(text, path)
     v = d.get("version", STUDY_VERSION)
     if not isinstance(v, int) or v > STUDY_VERSION:
         raise ValueError(f"This study file is version {v}; this Signal Viewer reads version {STUDY_VERSION}. "
@@ -357,18 +403,93 @@ def loads(text: str, path: str = "") -> Study:
 
 
 def load(path: str) -> Study:
-    return loads(read_text(path), os.path.abspath(path))     # read_text: also while a save renames it (Windows)
+    text = read_text(path)                                   # read_text: also while a save renames it (Windows)
+    s = loads(text, os.path.abspath(path))
+    s.base = text
+    return s
 
 
 def dumps(s: Study) -> str:
     return json.dumps(to_dict(s), indent=2, ensure_ascii=False)
 
 
+def _plain(text: str) -> Dict[str, Any]:
+    """A study file's text as `save` would write it (the defaults filled in), to compare with another copy."""
+    return to_dict(loads(text))
+
+
+def _take_outside(s: Study, now: str) -> None:
+    """What another program wrote since `s` was read, taken into `s` (the same object, its rounds and runs too: the
+    engine holds them). A setting changed on both sides: the file's - the user typed it while the engine ran."""
+    merged, _ = study_merge.merge(_plain(s.base or "{}"), to_dict(s), _plain(now), prefer="theirs", rounds="engine")
+    new = from_dict(Study, merged)
+    mine = {r.round: r for r in s.history}
+    rounds: List[Round] = []
+    for r in new.history:
+        old = mine.get(r.round)
+        if old is None:
+            rounds.append(r)
+            continue
+        runs = {p.run_id: p for p in old.proposals}
+        for p in r.proposals:
+            if p.run_id in runs:
+                runs[p.run_id].__dict__.update(p.__dict__)
+        old.proposals[:] = [runs.get(p.run_id, p) for p in r.proposals]
+        old.date, old.folder, old.extra = r.date, r.folder, r.extra
+        rounds.append(old)
+    s.history[:] = rounds
+    for f in dataclasses.fields(Study):
+        if f.name not in ("history", "path", "base"):
+            setattr(s, f.name, getattr(new, f.name))
+
+
 def save(s: Study, path: Optional[str] = None) -> str:
-    """Written whole and then renamed into place (a crash never leaves half a study)."""
+    """Written whole and then renamed into place (a crash never leaves half a study). A study that was read from this
+    file keeps what another program wrote there since (E2): the rounds of both, a setting changed on one side."""
     target = os.path.abspath(path or s.path)
     if not target:
         raise ValueError("No path to save the study to.")
-    atomic_write(target, dumps(s), newline="\n")
-    s.path = target
+    with study_lock.writing(target):
+        if s.base is not None and s.path and os.path.abspath(s.path) == target:
+            try:
+                now = read_text(target)
+                if now != s.base:
+                    _take_outside(s, now)
+            except (OSError, ValueError):
+                pass                                         # gone or damaged meanwhile: written again whole
+        text = dumps(s)
+        atomic_write(target, text, newline="\n")
+    s.path, s.base = target, text
     return target
+
+
+def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], prefer: Optional[str] = None) -> Dict[str, Any]:
+    """The page's save: its copy `mine`, edited from `base` (the file as the page read it), over the file as it is now.
+    The file's rounds stay (only the engine writes rounds) and so does each setting changed outside; changed on both
+    sides and no `prefer` ("mine" / "theirs"): nothing is written and `conflicts` names the keys. No base, or no file:
+    written as it is (a new file, or another one the user chose to replace)."""
+    target = os.path.abspath(path)
+    with study_lock.writing(target):
+        s = loads(json.dumps(mine), target)
+        try:
+            now = read_text(target) if base is not None else None
+            theirs = _plain(now) if now is not None else None
+        except (OSError, ValueError):
+            now = theirs = None
+        if theirs is not None and base is not None:
+            merged, conflicts = study_merge.merge(_plain(json.dumps(base)), to_dict(s), theirs, prefer=prefer or "mine")
+            if conflicts and prefer is None:
+                return {"path": target, "saved": False, "conflicts": conflicts}
+            s = loads(json.dumps(merged), target)
+            s.base = now
+        save(s)
+        return {"path": target, "saved": True, "conflicts": [], "study": to_dict(s)}
+
+
+def stamp(path: str) -> str:
+    """The file's version on the disk (its time and size): another one when anyone wrote it. "" when it is not there."""
+    try:
+        st = os.stat(path)
+        return f"{st.st_mtime_ns}-{st.st_size}"
+    except OSError:
+        return ""

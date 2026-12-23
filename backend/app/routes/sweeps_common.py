@@ -50,6 +50,7 @@ def common(req: StudyReq):
 
 class NextReq(StudyReq):
     as_shown: bool = False                 # RN-2: the round Next runs' table shows (any strategy, the user's changes in it)
+    shown: Optional[str] = None            # the proposal that table showed: another one now is said, not written
 
 
 @router.post("/api/sweeps/next-runs")
@@ -59,8 +60,15 @@ def next_runs(req: NextReq):
     s = study_of(req)
     if req.write and not s.path:
         fail(400, "Save the study first: the round's files are written next to it.")
+    if req.write and req.study is not None and os.path.isfile(s.path):
+        # the round goes into the file: its rounds are the file's, never those of the copy that was sent (E2)
+        saved = study_of(StudyReq(study_path=s.path))
+        s.history, s.base = saved.history, saved.base
     try:
-        return loop.write_next(s) if req.as_shown and req.write else next_sets.next_runs(s, write=req.write)
+        if req.write:
+            with loop.runner(s):           # E2: a round is written by one program at a time
+                return loop.write_next(s, req.shown) if req.as_shown else next_sets.next_runs(s, write=True)
+        return next_sets.next_runs(s)
     except (sweeps_common.StudyError, launcher.LauncherError) as e:
         fail(400, str(e))
 
@@ -104,18 +112,23 @@ class SaveReq(BaseModel):
     path: str
     study: Dict[str, Any]
     template: Optional[str] = None          # EV7: a study started from this template - its files written beside it
+    base: Optional[Dict[str, Any]] = None   # E2: the study as it was read from this file - what others wrote since is kept
+    prefer: Optional[str] = None            # a setting changed on both sides: "mine" | "theirs" (none: asked, nothing written)
 
 
 @router.post("/api/sweeps/study/save")
 def save_study(req: SaveReq):
     """W14: write the panel's study to a .svstudy.json (unknown keys kept); a study started from a template gets the
-    template's files beside it (EV7: never over a file already there)."""
+    template's files beside it (EV7: never over a file already there). With `base`, what another program wrote since is
+    kept (studies.save_edits): the answer holds the study as saved, or `conflicts` - the settings changed on both sides -
+    and nothing written. Without it the file is written as sent."""
     path = req.path if req.path.endswith(studies.STUDY_SUFFIX) else req.path + studies.STUDY_SUFFIX
     try:
-        s = studies.loads(json.dumps(req.study), os.path.abspath(path))
-        out = studies.save(s)
-        written = study_templates.write_companions(req.template, os.path.dirname(out)) if req.template else []
-        return {"path": out, "written": written}
+        if req.prefer not in (None, "mine", "theirs"):
+            fail(400, "prefer: mine or theirs.")
+        out = studies.save_edits(path, req.study, req.base, req.prefer)
+        written = study_templates.write_companions(req.template, os.path.dirname(out["path"])) if req.template and out["saved"] else []
+        return {**out, "written": written, "stamp": studies.stamp(out["path"])}
     except study_templates.TemplateError as e:
         fail(400, str(e))
     except (OSError, ValueError) as e:
@@ -380,8 +393,16 @@ def command_delete(req: CommandTemplateReq):
 @router.post("/api/sweeps/study/open")
 def open_study(req: StudyReq):
     """W14: a saved study as the panel edits it (defaults filled in), with its path."""
+    stamp = studies.stamp(req.study_path) if req.study_path else ""       # before it is read: a write in between is seen
     s = study_of(req)
-    return {"path": s.path, "study": studies.to_dict(s)}
+    return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp}
+
+
+@router.get("/api/sweeps/study/changed")
+def study_changed(study_path: str, stamp: str = ""):
+    """E2: did anyone write the study file since the page read it (`stamp` of open / save)? Polled by the page."""
+    now = studies.stamp(study_path)
+    return {"stamp": now, "changed": bool(now) and now != stamp, "missing": not now}
 
 
 class WrapperReq(BaseModel):

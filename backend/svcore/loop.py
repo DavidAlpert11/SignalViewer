@@ -10,6 +10,8 @@ results in the folder - Signal Viewer is still the one that decides what runs ne
 
 Each finished round adds a point to `loop_progress.json` next to the study (runs done, the best found): the
 panel draws the convergence from it, and a loop can be stopped and started again later from where it was.
+
+One program runs a study at a time (E2, svcore/study_lock.py): the app and the command line refuse each other (`Busy`).
 """
 from __future__ import annotations
 
@@ -18,9 +20,10 @@ import json
 import os
 import threading
 import time
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -29,7 +32,7 @@ from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
 from svcore import objective as goals
 from svcore import study as studies
-from svcore import branches, next_sets, round_edit, sweeps_common
+from svcore import branches, next_sets, round_edit, study_lock, sweeps_common
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -39,7 +42,60 @@ Measure = Callable[[studies.Study], Dict[str, Any]]
 
 
 def _key(s: studies.Study) -> str:
-    return os.path.abspath(s.folder)
+    """The study itself, not its folder: two studies side by side each say only their own rounds (A5)."""
+    return os.path.abspath(s.path or s.folder)
+
+
+class Busy(L.LauncherError):
+    """Another program runs this study. `code` / `info`: for the page and an agent (who, which round, since when)."""
+    code = study_lock.CODE
+
+    def __init__(self, e: study_lock.StudyBusy):
+        super().__init__(str(e))
+        self.info = e.info
+
+
+@contextmanager
+def runner(s: studies.Study) -> Iterator[None]:
+    """This program runs the study (E2); refused while another one does."""
+    try:
+        lock = study_lock.running(s.path)
+        lock.__enter__()
+    except study_lock.StudyBusy as e:
+        raise Busy(e) from None
+    try:
+        yield
+    finally:
+        lock.__exit__(None, None, None)
+
+
+def refuse_other(s: studies.Study) -> None:
+    """Refused while another program runs the study (an act that takes no lock of its own)."""
+    other = study_lock.runner(s.path) if s.path else None
+    if other:
+        raise Busy(study_lock.StudyBusy(other))
+
+
+def send(s: studies.Study, start: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
+    """A round handed over outside the loop (Send, Re-run failed): the study is this program's until the round's runs
+    here have ended."""
+    lock = runner(s)
+    lock.__enter__()
+    try:
+        out = start()
+    except BaseException:
+        lock.__exit__(None, None, None)
+        raise
+
+    def end() -> None:
+        while L.running(s):
+            time.sleep(0.2)
+        lock.__exit__(None, None, None)
+    if L.running(s):
+        threading.Thread(target=end, daemon=True, name="sweep-runner").start()
+    else:
+        end()
+    return out
 
 
 def busy(s: studies.Study) -> bool:
@@ -326,10 +382,24 @@ def round_file(s: studies.Study, text: Optional[str] = None) -> Any:
     return round_edit.export_csv(rs, [c["name"] for c in round_edit.columns(up.study, up.runs)], len(s.tables) > 1)
 
 
-def write_next(s: studies.Study) -> Dict[str, Any]:
+def _as_shown(up: Upcoming, shown: Optional[str], what: str) -> None:
+    """What the table showed is what is sent: another proposal now (the study changed meanwhile, here or by another
+    program) is said, not sent."""
+    if shown and up.proposal and shown != up.proposal:
+        raise L.LauncherError(f"Round {up.round} was not {what}: its runs are not the ones the table showed (the study or its "
+                              "results changed since). Look at the table again, then run it.")
+
+
+def write_next(s: studies.Study, shown: Optional[str] = None) -> Dict[str, Any]:
+    with runner(s):                              # a round is written into the study: one program at a time (E2)
+        return _write_next(s, shown)
+
+
+def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
     """*Only write the files* (W15): the round the table shows, written into the study's history and one file per table
     into the round's folder, for a launcher of the user's own - nothing runs. The /api/sweeps/next-runs shape."""
     up = upcoming(s)
+    _as_shown(up, shown, "written")
     if up.kind != "new":
         return next_sets.next_runs(s, write=True)
     rs = edited(s, up)
@@ -1008,6 +1078,12 @@ def measure(s: studies.Study) -> Dict[str, Any]:
 
 def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = None, clean: Optional[bool] = None,
               strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None, shown: Optional[str] = None) -> Dict[str, Any]:
+    with runner(s):
+        return _run_round(s, on_poll, measure_fn, clean, strategy, manual, shown)
+
+
+def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], clean: Optional[bool],
+               strategy: Optional[str], manual: Optional[Dict[str, Any]], shown: Optional[str]) -> Dict[str, Any]:
     """Propose, hand the runs over (the launcher block: a local pool or your launcher), wait for their results
     in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
     study says). RN-2: the user's changes to this round's runs (`next.edited_runs`) are sent as they are and then
@@ -1028,6 +1104,7 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
         last = s.history[-1]
         for q in last.proposals:
             q.state = "pending"
+        studies.forget_choices(s, last.round)          # sent anew: what was chosen about it was about the old runs
         studies.save(s)
         p = {"round": last.round, "candidates": len({tuple(sorted(q.values.items(), key=str)) for q in last.proposals}),
              "runs": len(last.proposals), "exhausted": False, "again": True}
@@ -1047,9 +1124,7 @@ def _edited_round(s: studies.Study, shown: Optional[str]) -> Tuple[studies.Study
         up = upcoming(s)
     except NotAsked:
         return s, None
-    if shown and up.proposal and shown != up.proposal:
-        raise L.LauncherError(f"Round {up.round} was not started: its runs are not the ones the table showed (the study or its "
-                              "results changed since). Look at the table again, then run it.")
+    _as_shown(up, shown, "started")
     rs = edited(s, up)
     if rs is None:
         return s, None
@@ -1066,6 +1141,7 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
     if p["exhausted"]:
         return {**p, "code": 3}
     s = studies.load(s.path)
+    study_lock.say_round(s.path, s.history[-1].round)
     if s.next.extra.pop(round_edit.KEY, None) is not None:       # the changes were this round's only
         studies.save(s)
     L.submit(s, clean=clean, rerun=rerun)
@@ -1243,6 +1319,7 @@ def forget_last(s: studies.Study) -> studies.Study:
         pairs = pairs + [(rdir, os.path.join(os.path.dirname(rdir), name, os.path.basename(rdir)))]
     _move_all(pairs, f"Making round {last.round} again")
     s.history.pop()
+    studies.forget_choices(s, last.round)
     studies.save(s)
     return s
 
@@ -1256,18 +1333,40 @@ def reads(s: studies.Study) -> str:
 # ------------------------------------------------------------------ the progress file
 
 def progress_path(s: studies.Study) -> str:
-    return os.path.join(s.folder, PROGRESS)
+    """`loop_progress.json` beside the study - unless it is another study's of the same folder (A5: a new study showed
+    the rounds of the one before): then a file of its own, `loop_progress_<study>.json`."""
+    first = os.path.join(s.folder, PROGRESS)
+    if not s.path:
+        return first
+    stem = os.path.basename(s.path)
+    stem = stem[:-len(studies.STUDY_SUFFIX)] if stem.endswith(studies.STUDY_SUFFIX) else stem
+    own = os.path.join(s.folder, f"loop_progress_{stem}.json")
+    if os.path.isfile(own):
+        return own
+    pts = _read_points(first)
+    said = {p.get("study") for p in pts} - {None}
+    if said:
+        me = os.path.basename(s.path)
+        # written by a study whose file is gone: this one renamed
+        return first if me in said or not any(os.path.isfile(os.path.join(s.folder, str(x))) for x in said) else own
+    # a file of before studies were named in it: the study knows its own by its rounds
+    return first if not pts or {p.get("round") for p in pts} <= {r.round for r in s.history} else own
+
+
+def _read_points(path: str) -> List[Dict[str, Any]]:
+    try:
+        d = json.loads(read_text(path))
+    except (OSError, ValueError):
+        return []
+    return [p for p in d if isinstance(p, dict)] if isinstance(d, list) else []
 
 
 def points(s: studies.Study) -> List[Dict[str, Any]]:
-    try:
-        return json.loads(read_text(progress_path(s)))
-    except (OSError, ValueError):
-        return []
+    return _read_points(progress_path(s))
 
 
 def append_point(s: studies.Study, point: Dict[str, Any]) -> None:
-    pts = [p for p in points(s) if p["round"] != point["round"]] + [point]
+    pts = [p for p in points(s) if p["round"] != point["round"]] + [{**point, **({"study": os.path.basename(s.path)} if s.path else {})}]
     atomic_write(progress_path(s), json.dumps(pts))      # whole: the page reads it while the loop writes
 
 
@@ -1356,6 +1455,12 @@ def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: fl
 
 def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None, measure_fn: Optional[Measure] = None,
               clean: Optional[bool] = None, strategy: Optional[str] = None) -> int:
+    with runner(s):
+        return _run_until(s, max_rounds, on_round, measure_fn, clean, strategy)
+
+
+def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measure_fn: Optional[Measure],
+               clean: Optional[bool], strategy: Optional[str]) -> int:
     """Rounds until a stop condition (EV5's `next.stop`, else converged = the best unchanged for two rounds), nothing
     left to propose (3), stopped by hand or the round limit (0); runs that failed (4) or a round that timed out (5) are
     said, and the loop goes on. The last progress point says which condition stopped it (`stop`)."""
@@ -1413,10 +1518,13 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
         if not s.launcher.submit:
             raise L.LauncherError("The study has no launcher command yet: say how one run (or one round) is started "
                                   "- your program, or your launcher - in the panel's Runs section.")
+        lock = runner(s)
+        lock.__enter__()                             # here, not in the thread: the refusal is this call's answer
 
         def job() -> None:
-            st = studies.load(s.path)
+            st = s
             try:
+                st = studies.load(s.path)
                 if action == "next":
                     _STOP[_key(st)] = False
                     out = run_round(st, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual, shown=shown)
@@ -1426,6 +1534,8 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
                     run_until(st, max_rounds, measure_fn=measure_fn, clean=clean, strategy=strategy)
             except Exception as e:      # noqa: BLE001 - shown in the panel, not lost in a thread
                 ERRORS[_key(st)] = str(e)
+            finally:
+                lock.__exit__(None, None, None)
 
         ERRORS.pop(_key(s), None)
         th = threading.Thread(target=job, daemon=True, name="sweep-loop")
@@ -1438,14 +1548,17 @@ ERRORS: Dict[str, str] = {}
 
 def stop(s: studies.Study) -> None:
     """Stop after the round that is running (its runs finish; nothing new is sent)."""
+    refuse_other(s)                                  # another program's loop does not hear this one's stop
     _STOP[_key(s)] = True
 
 
-def reset(s: studies.Study) -> None:
-    """Forget the loop's progress file (the rounds and their results stay where they are) and its last error."""
+def reset(s: studies.Study, path: Optional[str] = None) -> None:
+    """Forget the loop's progress file (the rounds and their results stay where they are) and its last error. path:
+    which file that is, found before the rounds it is known by were forgotten."""
+    refuse_other(s)
     ERRORS.pop(_key(s), None)
     try:
-        os.remove(progress_path(s))
+        os.remove(path or progress_path(s))
     except OSError:
         pass
 
@@ -1458,6 +1571,7 @@ def start_over(s: studies.Study) -> Dict[str, Any]:
     (`stat/old_<date-time>/round_1`). The study's settings (envelope, goal, how to run) stay as they are."""
     if busy(s) or L.running(s):
         raise L.LauncherError("A round is running: stop it (Stop now) and wait for it to end, then start over.")
+    refuse_other(s)
     base = os.path.normpath(os.path.join(s.folder, os.path.dirname(s.next.folder.replace("\\", "/")) or "."))
     dirs = {L.round_dir(s, r) for r in s.history}
     pattern = os.path.basename(s.next.folder.replace("\\", "/")).replace("{{round}}", "*")
@@ -1470,10 +1584,12 @@ def start_over(s: studies.Study) -> Dict[str, Any]:
     old = os.path.join(base, name) if moving else ""
     pairs = L.set_aside(s, [r.round for r in s.history], name) + [(src, os.path.join(old, os.path.basename(src))) for src in moving]
     _move_all(pairs, "Start over")                   # a file open in Excel: all of it back, nothing forgotten
-    s.history = []
+    progress = progress_path(s)
+    s.history.clear()
+    studies.forget_choices(s)
     s.next.extra.pop(round_edit.KEY, None)
     studies.save(s)
-    reset(s)
+    reset(s, progress)
     _STOP.pop(_key(s), None)
     return {"moved_to": old, "moved": len(pairs)}
 
@@ -1482,7 +1598,8 @@ def start_over(s: studies.Study) -> Dict[str, Any]:
 
 def live_counts(s: studies.Study) -> Dict[str, int]:
     states = [p.state for r in s.history for p in r.proposals]
-    running_now = busy(s) or L.running(s)
+    other = study_lock.runner(s.path) if s.path else None       # E2: the command line (or another window) runs it
+    running_now = busy(s) or L.running(s) or other is not None
     live = {"done": states.count("done"), "running": states.count("submitted") + (states.count("pending") if running_now else 0),
             "failed": states.count("failed")}
     if running_now and s.history:
@@ -1607,7 +1724,8 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried."""
     pts = points(s)
     last = pts[-1] if pts else None
-    running_now = busy(s) or L.running(s)
+    other = study_lock.runner(s.path) if s.path else None       # E2: the command line (or another window) runs it
+    running_now = busy(s) or L.running(s) or other is not None
     # MS-1: the goal of now against the goal each round was judged by. Changed since the last round: that round's best
     # is another goal's number - not "the best", not "the answer"; the next round judges by the new one
     now = goal_of(s)
@@ -1626,7 +1744,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     best = None if not last or last["values"] is None or changed else named_values(last["values"], s)
     if best is not None and set(best) != set(start_names(s)):
         best = None
-    return {"study": s.name, "round": s.history[-1].round if s.history else 0, "running": running_now,
+    return {"study": s.name, "round": s.history[-1].round if s.history else 0, "running": running_now, "runner": other,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
             "error": ERRORS.get(_key(s), ""),

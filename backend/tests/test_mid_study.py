@@ -160,14 +160,14 @@ def test_study_loop_keeps_the_scales(tmp_path):
     from svcore import objective as goals
     e = goals.expression(terms)
     edit(path, lambda d: d["tables"][0].__setitem__("objective", {"expr": e, "sense": "min", "terms": terms, "made": e}))
-    assert cli.main(["loop", path, "--max-rounds", "2"]) in (0, 4)
+    assert cli.main(["loop", path, "--yes", "--max-rounds", "2"]) in (0, 4)
     s = S.load(path)
     kept = goals.terms(s.tables[0].objective)
     assert all(goals.scale_of(t) for t in kept)                     # measured once, kept in the file - as the app
     pts = loop.points(s)
     assert len(pts) == 2 and loop.goal_same(pts[0]["goal"], pts[1]["goal"])
     first = [goals.scale_of(t) for t in kept]
-    cli.main(["loop", path, "--max-rounds", "1"])
+    cli.main(["loop", path, "--yes", "--max-rounds", "1"])
     assert [goals.scale_of(t) for t in goals.terms(S.load(path).tables[0].objective)] == first
 
 
