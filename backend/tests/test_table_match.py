@@ -92,7 +92,7 @@ def test_taken_in_changed_and_out(s, tmp_path):
     before, d = open(f).read(), _d(s)
     with pytest.raises(M.MatchError) as e:
         M.apply(d, s.path, f, None, "join")
-    assert e.value.code == "questions" and e.value.answer["questions"]
+    assert e.value.code == "questions" and e.value.checked["questions"]
     ans = {"match": {"Az": "azimuth"}, "unit": {"distance": 1000}}
     new, _said = M.apply(d, s.path, f, ans, "join")
     x = new["ready_tables"][0]
@@ -141,3 +141,12 @@ def test_the_routes(s, tmp_path):
     assert r["study"]["ready_tables"][0]["as"] == "compare"
     assert c.post("/api/sweeps/table/changed", json={"study": r["study"], "study_path": s.path}).json() == {"changed": []}
     assert c.post("/api/sweeps/table/apply", json={**q, "as_": ""}).json()["refused"]["code"] == "bad_as"
+
+
+@pytest.mark.parametrize("answers, said", [({"match": {"nope": "azimuth"}}, "the file has no column nope"), ({"match": {"miss": "nope"}}, "the study has no column nope"),
+                                           ({"unit": {"distance": "maybe"}}, "same, convert, other"), ({"values": {"nope": 1}}, "the study has no column nope"),
+                                           ({"unit": {"distance": 0}}, "a number to multiply by")])
+def test_an_answer_that_fits_nothing_is_said(s, tmp_path, answers, said):
+    with pytest.raises(M.MatchError, match=said) as e:
+        _check(s, _file(tmp_path), **answers)
+    assert e.value.as_dict()["code"] == "bad_answer"

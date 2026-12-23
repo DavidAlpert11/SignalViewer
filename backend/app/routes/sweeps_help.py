@@ -196,7 +196,7 @@ def table_apply(req: TableReq):
         new, said = table_match.apply(d, req.study_path, req.file, req.answers, req.as_, req.name, req.table, req.id)
         return {"study": new, "id": said["id"], "check": said}
     except table_match.MatchError as e:
-        return {"refused": e.as_dict(), "check": e.answer}
+        return {"refused": e.as_dict(), "check": e.checked}
 
 
 @router.post("/api/sweeps/table/changed")

@@ -66,9 +66,9 @@ TEXTS = {
 class MatchError(ValueError):
     """What cannot be done: a code for the page, its arguments, the words for the command line."""
 
-    def __init__(self, code: str, answer: Optional[Dict[str, Any]] = None, **args: Any) -> None:
+    def __init__(self, code: str, checked: Optional[Dict[str, Any]] = None, **args: Any) -> None:
         super().__init__(TEXTS[code].format(**args))
-        self.code, self.args_, self.answer = code, args, answer
+        self.code, self.args_, self.checked = code, args, checked
 
     def as_dict(self) -> Dict[str, Any]:
         return {"code": self.code, "args": self.args_, "text": str(self)}
@@ -343,7 +343,7 @@ def _joins(x: Dict[str, Any], t: studies.TableSpec, s: studies.Study) -> bool:
 
 def _resolved(study: Dict[str, Any], frames: List[Tuple[str, pd.DataFrame]], keys: List[str]) -> Tuple[pd.DataFrame, Dict[str, Any]]:
     from svcore.sweep.doubles import BOTH, resolve
-    b = study.get(DOUBLES) if isinstance(study.get(DOUBLES), dict) else {}
+    b: Dict[str, Any] = {**study[DOUBLES]} if isinstance(study.get(DOUBLES), dict) else {}
     keep = b.get("keep") or BOTH
     df = pd.concat([d.assign(_source=i) for i, d in frames], ignore_index=True, sort=False)
     df, facts = resolve(df, "_source", keys, keep if keep == BOTH or isinstance(keep, list) else BOTH, bool(b.get("equal_once")))
@@ -515,7 +515,7 @@ def apply(study: Dict[str, Any], path: str, file: str = "", answers: Any = None,
           id: str = "") -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """The study with the table in it, and what the check said. as_: join | compare. id: one that is there already - taken
     again with other answers, or the other way (file and answers left out: its own). An open question, or a join that is
-    not allowed, raises MatchError with the check in `answer`; the study given is never touched."""
+    not allowed, raises MatchError with the check in `checked`; the study given is never touched."""
     if as_ not in (JOIN, COMPARE):
         raise MatchError("bad_as")
     d = copy.deepcopy(study)
