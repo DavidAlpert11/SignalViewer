@@ -195,3 +195,12 @@ They win over anything above that says otherwise. Acceptance checks: `docs/dev/r
 **F. Words (he).** צירוף = only the chosen values, with the columns' names at first use ("צירוף Kp+Ki"); the scenario by its column ("3 רוחות"), or "מצב" for several. Roles: "בוחרים אותו", "חייב לעמוד בכל הערכים", "תוצאה". Neutral forms, no "הדבק". סט, ענף, מעטפת, רשת ההתחלה go.
 
 **G. Order, step 4 in three merges:** one editor (a study's; it includes *More on the goal*, *New columns*, *Table tools*, marked *Results only* where the next rounds cannot use them; a ready table keeps its code) -> the steps' order -> the one plot.
+
+**H. Finding it without asking (owner, 2026-12-23: "the most important is the human engineering").** Each of his questions has one answer in one place, in sight without opening a menu's sub-menu:
+1. *What do I type, which command?* Start: paste a line that works -> what I wrote / understood / changes each run. No line at hand: *Build it with me* - the program, then the names; the line is written as they are filled, run 1 beside it.
+2. *What can be saved?* One button *Save ▾* in the area, three lines that say what is in each: **The study** (everything, with the rounds; go on tomorrow) · **A template** (columns, goal, run; no results; start another study) · **Export** (files for others). It says when it was last saved.
+3. *Where is the parallel plot?* Data, nowhere else. The best set is the thick line with the star in it; *Show in Data* from Results brings it forward.
+4. *Where is the best?* The first line of Results, by itself at the end of every round; the same star, one line, on Run and Data, a click leads to Results.
+5. *Can I export the next runs?* On Run, beside the table: *Export the runs* (CSV: run number, values, the full command), edit it in Excel, *Import*.
+6. *Can I export the best?* On Results, beside the star: *Export ▾* - the best set, the best N (10), all that hold; CSV or Excel; each with its inputs, results, rounds, how many scenarios, and the command that runs it; *Copy the command of the best*. This changes "the only Export is in Data": Data exports what the plot shows, Results the best, Run the next runs - each exports what is in front of you.
+The people test gets these six as questions: found in at most two looks, by all three.
