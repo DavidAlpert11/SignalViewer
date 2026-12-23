@@ -1,0 +1,66 @@
+"""Rules T - T3: the page's conclusion, of the open table's answer (svcore/sweep/conclusion.py) - a request of its own, so the
+answer on screen never waits for it."""
+from typing import Any, Dict, Optional, Tuple
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from app.common import fail
+from app.routes.sweep import _answer, _get, _jsonable
+from svcore import counted, sweep
+from svcore.sweep import conclusion as concluding
+
+router = APIRouter()
+NEAR_ROWS = 50_000                           # above it the next round's runs are not counted for the button
+
+
+class ConclusionReq(BaseModel):
+    id: str
+    question: Dict[str, Any]                 # with the page's own `assume`, `assumed`, `prefer`, `chosen` (none: the study file's)
+
+
+def _of(req: ConclusionReq) -> Tuple[Any, Dict[str, Any], Dict[str, Any], Any, Any]:
+    """The answer to the question, and whose it is. What only the conclusion reads is no part of the question."""
+    asked = {k: v for k, v in req.question.items() if k not in ("assume", "prefer", "chosen")}
+    p, a = _answer(req.id, asked)
+    s, t = counted.study_and_table(_get(req.id).get("path") or "", req.question.get("study")) or (None, None)
+    return p, a, req.question, s, t
+
+
+@router.post("/api/sweep/conclusion")
+def sweep_conclusion(req: ConclusionReq):
+    p, a, q, s, t = _of(req)
+    out = concluding.conclusion(p, a, q, s, t)
+    out["next"] = concluding.look_closer(s, out) if s is not None and len(p.df) <= NEAR_ROWS else None
+    return _jsonable(out)
+
+
+class WhatIfReq(ConclusionReq):
+    column: str
+    value: Any
+
+
+@router.post("/api/sweep/what-if")
+def sweep_what_if(req: WhatIfReq):
+    """One column at one value, asked by hand (T2.1): an input as a preferred value, anything else as an assumption."""
+    p, a, q, s, t = _of(req)
+    try:
+        return _jsonable(concluding.what_if(p, a, q, req.column, req.value, s, t))
+    except sweep.QuestionError as e:
+        fail(400, str(e))
+
+
+class ChooseReq(ConclusionReq):
+    set: Dict[str, Any]
+    why: str = ""
+
+
+@router.post("/api/sweep/choose")
+def sweep_choose(req: ChooseReq) -> Optional[Dict[str, Any]]:
+    """The block to keep for a decision (the study's `chosen`, a table's `question.chosen`); nothing is saved here: the page
+    saves its study as every other edit."""
+    p, a, q, s, t = _of(req)
+    try:
+        return _jsonable(concluding.decide(p, a, q, req.set, req.why, s, t))
+    except ValueError as e:
+        fail(400, str(e))

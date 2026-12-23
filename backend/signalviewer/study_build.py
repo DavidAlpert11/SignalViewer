@@ -511,6 +511,48 @@ def cmd_rounds(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_choose(a: argparse.Namespace) -> int:
+    """T: the decision, kept on the study - a combination that was run, and why in the user's words."""
+    from svcore import study as studies
+    from svcore.sweep.conclusion import conclusion, decide
+    from svcore.sweep.evaluate import answer, prepare
+    from svcore.sweep.from_study import question_of_table
+    from .study_agents import change_file
+    s = studies.load(a.study)
+    if a.set.strip().lower() == "none":
+        change_file(a.study, lambda d: {k: v for k, v in d.items() if k != "chosen"})
+        _out(a, {"study": os.path.abspath(a.study), "chosen": None}, ["No combination is chosen now."])
+        return EXIT_OK
+    if len(s.tables) > 1:
+        raise Refused("The study has several systems: a decision is kept for a study of one table.")
+    table, q = question_of_table(s)
+    p = prepare(table, q)
+    ans = answer(p, q)
+    c = conclusion(p, ans, q, s, s.tables[0])
+    what = a.set.strip()
+    if what.lower() == "best" or re.fullmatch(r"[1-3]", what):
+        n = 1 if what.lower() == "best" else int(what)
+        if n > len(c["places"]):
+            raise Refused(f"There is no place {n} to choose: " + (f"the conclusion has {len(c['places'])}." if c["places"] else "nothing holds, or no goal is set."))
+        values = c["places"][n - 1]["values"]
+    else:
+        parts = [x.split("=", 1) for x in what.split(",") if x.strip()]
+        if not parts or any(len(x) != 2 for x in parts):
+            raise Refused("Say which one: best, 2 or 3 (the conclusion's places), or every input's value: gain=2,delay=0.1 (none: takes the decision back).")
+        values = {k.strip(): v.strip() for k, v in parts}
+    try:
+        block = decide(p, ans, q, values, a.why or "", s, s.tables[0])
+    except ValueError as e:
+        raise Refused(str(e)) from None
+    change_file(a.study, lambda d: {**d, "chosen": block})
+    now = conclusion(p, ans, {**q, "chosen": block}, s, s.tables[0])["chosen"]
+    _out(a, {"study": os.path.abspath(a.study), "chosen": now},
+         [f"Chosen: {', '.join(f'{k}={v}' for k, v in block['set'].items())}" + (f" - {block['why']}" if block["why"] else ""),
+          *(["  No reason was written: add --why \"...\" - it heads the report, and says it in six weeks."] if not block["why"] else []),
+          *(["  " + now["now"]["said"]["text"]] if now["now"] and now["now"]["said"] else [])])
+    return EXIT_OK
+
+
 def _whole(s: Any, to: str) -> List[str]:
     """The study's one table of every round (launcher.whole_table: a `round` column), written to a file of the user's."""
     from svcore import launcher
@@ -798,6 +840,10 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
         p.add_argument(flag, action="append", type=int, metavar="ROUND", help=text)
     p.add_argument("--count", action="append", metavar="ROUNDS", help="compute on exactly these rounds: 1-5,9,10 (also: all, last 3, \"not 3\")")
     p.add_argument("--out", help="write every round's runs to this CSV (a `round` column; several tables: a file each)")
+    p = add("choose", cmd_choose, "keep the decision on the study: the combination chosen and why, in the user's own words (never write the reason for them)")
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("set", metavar="SET", help="best, 2 or 3 (the places of study-show's conclusion), or every input's value: gain=2,delay=0.1; none: take it back")
+    p.add_argument("--why", metavar="TEXT", help="the user's reason, one sentence")
     p = add("add-table", cmd_add_table, "a table of results from outside, added to a study: counted with its rounds (join), or beside them (compare); a question that is "
             "open is listed with the flags that answer it, nothing is changed, exit 2")
     p.add_argument("study", help="the .svstudy.json file")

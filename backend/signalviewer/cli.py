@@ -1420,7 +1420,8 @@ def cmd_sweep(a) -> int:
         # a study's kept table: the rows its loop, Next runs and report count (A1)
         from svcore import counted
         paths = a.table if isinstance(a.table, list) else [a.table]
-        c = counted.of_table(paths[0]) if len(paths) == 1 and os.path.isfile(paths[0]) else None
+        own = paths[0] if len(paths) == 1 and os.path.isfile(paths[0]) else ""
+        c = counted.of_table(own) if own else None
         if c is not None:
             q["counting"] = c
         p = sweep.prepare(df, q)
@@ -1437,6 +1438,8 @@ def cmd_sweep(a) -> int:
         if part and by_table and part.get("by_table"):
             for t, m in zip(by_table, part["by_table"]):
                 t["holding_where_run"] = m["holding"]
+        from svcore.sweep.conclusion import conclusion, lines_of
+        told = conclusion(p, ans, q, *((counted.study_and_table(own) if own else None) or (None, None)))
         left = left_out(df, q["roles"], {c["name"]: c["role"] for c in sweep.describe(df)}, p, d)
         groups = _sweep_groups(a, d, list(p.params), list(p.outputs)) if a.group else None
     except Exception as e:
@@ -1459,7 +1462,7 @@ def cmd_sweep(a) -> int:
         out = {"counts": n, "conditions": ans["conditions"], "best": best,
                "goal": goal and {"column": goal.get("column"), "direction": goal.get("direction"),
                                  "judge": goal.get("judge") or "worst"},
-               "derived": [x["name"] for x in q.get("derived") or []], "roles": dict(q["roles"])}
+               "derived": [x["name"] for x in q.get("derived") or []], "roles": dict(q["roles"]), "conclusion": told}
         out.update({k: ans[k] for k in ("computed_on", "warnings") if k in ans})        # E4: as the page says it
         if a.roles_study:
             out["roles_from"] = a.roles_study
@@ -1489,6 +1492,8 @@ def cmd_sweep(a) -> int:
             print(f"  {c['label']}: met by {c['met']}")
         for i, b in enumerate(best, 1):
             print(f"  {i}. " + ", ".join(f"{k}={v}" for k, v in b.items()))
+        for line in lines_of(told):
+            print("  " + line)
         for t in by_table:
             print(f"  {t['table']}: {t['sets']} sets, {t.get('holding_where_run', t['holding'])} hold" + ("; best " + ", ".join(f"{k}={v}" for k, v in t["best"].items()) if t["best"] else ""))
         if tree_ans is not None:

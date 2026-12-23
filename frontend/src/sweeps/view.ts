@@ -285,11 +285,15 @@ export function presetChoices(t: TFn, s: Study, available: string[], keys: Recor
 /** always in the table, kept in view when it scrolls (SetsTable draws them itself) */
 export const TABLE_FIXED = ["#rank", "#holds"];
 const NOT_IN_TABLE = new Set(["#set", "#row", ...TABLE_FIXED]);
+/** with no limit, or when every set holds, the server gives these two no values: they are not columns then */
+const saysNothing = (c: { name: string; values: ArrayLike<number> }) =>
+  (c.name === "#neighbours" || c.name === "#tolerance") && !Array.prototype.some.call(c.values, Number.isFinite);
+const tableCols = (s: Study) => (s.answer?.sets ?? []).filter((c) => !saysNothing(c));
 
 /** The columns a table starts with: the parameters, the goal, each condition's worst case and
  *  margin, the scores there are, and how many combinations ran. */
 function defaultTableColumns(s: Study): string[] {
-  const sets = s.answer?.sets ?? [];
+  const sets = tableCols(s);
   const have = new Set(sets.map((c) => c.name));
   return [...sets.filter((c) => c.group === "param").map((c) => c.name), ...(have.has("#goal") ? ["#goal"] : []),
     ...sets.filter((c) => /^#obj\d+$/.test(c.name)).map((c) => c.name),
@@ -299,14 +303,14 @@ function defaultTableColumns(s: Study): string[] {
 
 /** The table's columns now: the chosen ones that this answer has, else the default. */
 export function tableColumns(s: Study): string[] {
-  const have = new Set((s.answer?.sets ?? []).map((c) => c.name));
+  const have = new Set(tableCols(s).map((c) => c.name));
   const chosen = s.view.tableColumns?.filter((c) => have.has(c) && !NOT_IN_TABLE.has(c));
   return chosen?.length ? chosen : defaultTableColumns(s);
 }
 
 /** Every column the table can show, for the picker. */
 export function tableOptions(t: TFn, s: Study): { id: string; label: string; group: string }[] {
-  return (s.answer?.sets ?? []).filter((c) => !NOT_IN_TABLE.has(c.name))
+  return tableCols(s).filter((c) => !NOT_IN_TABLE.has(c.name))
     .map((c) => ({ id: c.name, label: colLabel(t, s, c.name), group: groupLabel(t, c.group) }));
 }
 

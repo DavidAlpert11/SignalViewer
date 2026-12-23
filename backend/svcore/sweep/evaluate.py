@@ -212,6 +212,11 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     if keep is not None:
         df = df[keep]
         trail.out("values", df)
+    at = assumed_in(df, holds, q, cnt)
+    for c, v in at.items():                               # T3.1: judged at the value the study assumes, not over every one
+        df = df[same_value(df[c], v)]
+    if at:
+        trail.out("values", df)
     seed_col = next((c for c, r in roles.items() if r == "mc_seed" and c in df.columns), None)
     rows = None
     if q.get("show") is not None:                         # L4: looking at what is not counted too - every row of the runs
@@ -240,7 +245,8 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
         p.raw = raw
     p.asked, p.trail, p.doubles = (table, q), trail, double
     p.cut_args = {"where": {"expr": str(q.get("rowFilter") or "")},
-                  "values": {"columns": {c: v for c, v in (q.get("holdValues") or {}).items() if c in holds and v}}}
+                  "values": {"columns": {**{c: v for c, v in (q.get("holdValues") or {}).items() if c in holds and v},
+                                         **{c: [v] for c, v in at.items()}}}}
     for d in derived:
         if d.get("kind") == "set":
             name, op, col = (d.get("name") or "").strip(), d.get("op"), d.get("column")
@@ -252,6 +258,20 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
                 raise QuestionError(f"Unknown operation: {op}")
             p.set_cols[name] = set_aggregate(df[col], set_id, n_sets, op, hold_mask(df, d.get("where")))
     return p
+
+
+def assumed_in(df: pd.DataFrame, holds: List[str], q: Dict, cnt: Optional[counted.Counting]) -> Dict[str, Any]:
+    """T3.1: the working assumptions with a value everything is judged at (`assumed`: the question's, else the study's).
+    One that no run has is not one of them: then every value counts, as with none said. `_every`: none (what-if)."""
+    if q.get("_every"):
+        return {}
+    said = q.get("assumed") if isinstance(q.get("assumed"), dict) else cnt.assumed if cnt is not None else {}
+    return {c: v for c, v in (said or {}).items() if c in holds and v is not None and same_value(df[c], v).any()}
+
+
+def same_value(col: pd.Series, v: Any) -> np.ndarray:
+    from svcore.sweeps_common import same_value as same
+    return same(col, v)
 
 
 def _of_study(p: Prepared, cnt: counted.Counting, rows: counted.Rows, q: Dict) -> None:
@@ -822,7 +842,9 @@ def answer(p: Prepared, q: Dict) -> Dict:
             idx = np.where((rh == 1) & np.isfinite(key))[0]
             order = idx[np.argsort(-key[idx], kind="stable")]
             rank[order] = np.arange(1, len(order) + 1)
-    share, tol = (np.full(p.n_sets, np.nan),) * 2 if grid is None else stability(grid, holds.astype(float))
+    # with no limit, or when every set holds, both only told how far the end of the grid is (a corner looked the safest)
+    judged_all = not conds or bool(holds.all())
+    share, tol = (np.full(p.n_sets, np.nan),) * 2 if grid is None or judged_all else stability(grid, holds.astype(float))
     add("#neighbours", share, "result")
     add("#tolerance", tol, "result")
     add("#partial", partial, "result")

@@ -254,6 +254,13 @@ def round_choice(study: Any, key: str) -> Set[int]:
     return {int(k) for k in v if isinstance(k, (int, float)) and not isinstance(k, bool) and k == int(k)} if isinstance(v, list) else set()
 
 
+def by_column(study: Any, key: str) -> Dict[str, Any]:
+    """T3: a column -> value choice of the study's top level (`assumed`, `prefer`), read safely."""
+    d = study if isinstance(study, dict) else getattr(study, "extra", None) or {}
+    v = d.get(key)
+    return {str(c): x for c, x in v.items() if x is not None and not isinstance(x, (dict, list))} if isinstance(v, dict) else {}
+
+
 def set_round_choice(s: Study, key: str, k: int, on: bool) -> None:
     """One round into (or out of) a choice; an empty list leaves the file."""
     if key not in ROUND_CHOICES:

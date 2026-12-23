@@ -304,7 +304,7 @@ def _columns(d: Study, s: Study) -> None:
             t["rename"] = {**{k: v for k, v in old[t.get("id")].items() if v in names}, **(t.get("rename") or {})}
             if not t["rename"]:
                 t.pop("rename")
-    _swap(d, s, ("shared", "options", "column_order", "monte_carlo", se.UNANSWERED))
+    _swap(d, s, ("shared", "options", "column_order", "monte_carlo", "prefer", "assumed", se.UNANSWERED))
     d["search"] = s.get("search") or {"params": {}, "constraints": []}
     st, theirs = d.get("start") or {}, s.get("start") or {}
     for k in ("scenarios", "ranges"):
