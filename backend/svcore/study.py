@@ -268,6 +268,8 @@ def set_round_choice(s: Study, key: str, k: int, on: bool) -> None:
 
 def forget_choices(s: Study, k: Optional[int] = None) -> None:
     """The choices about round k (it is sent anew under the same number), or about every round (Start over)."""
+    if k is None:
+        s.extra.pop("tables_not_counted", None)              # (the ready tables themselves stay: they are not rounds)
     for key in ROUND_CHOICES:
         if k is None:
             s.extra.pop(key, None)

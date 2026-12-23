@@ -190,7 +190,7 @@ def _prepared(tid: str, q: Dict):
     t = _get(tid)
     q = counting_of(t, q)
     key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("cells"), q.get("rowFilter"),
-                      q.get("counting"), q.get("options"), q.get("monteCarlo")], sort_keys=True, default=str)
+                      q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted")], sort_keys=True, default=str)
     if t.get("prepKey") != key:
         try:
             t["prep"] = sweep.prepare(t["df"], q)
@@ -224,41 +224,56 @@ def sweep_evaluate(req: QuestionReq):
     if "monteCarlo" in a:               # MC: the samples found, the leading sets' intervals, the paired verdict
         out["monteCarlo"] = a["monteCarlo"]
     if req.runs:
-        from svcore.load_common import check_cancelled
-        from svcore.sweep.select import run_mask
-        check_cancelled()                                # the runs to draw: stopped as the answer is
-        cap = _cap(req.cap)
-        sel = req.select or {}
-        above = bool(cap and len(p.df) > cap)
-        # the brush matters only above the cap (below it every run is sent and the page filters them itself)
-        keep = run_mask(p, sel.get("filters"), sel.get("sets")) if above and (req.select is not None or req.over == "density") else None
-        holds = a["data"]["#holds"]
-        must = [req.pinned] if req.pinned is not None else None
-        per_set = {"#set": np.arange(p.n_sets, dtype=float), "#holds": np.asarray(holds, dtype=float)}
-        col = (lambda c: pd.Series(per_set[c][p.set_id]) if c in per_set else p.df[c])
-        dens = None
-        if above and req.over == "density" and keep is not None:
-            codes = None
-            per_set_codes = (req.colour or {}).get("sets")
-            if per_set_codes is not None:                                     # a per-set colour (holds, a group)
-                codes = np.asarray(per_set_codes, dtype=np.int64)[p.set_id]
-            dens, idx = _density(p.df, col, keep, req, codes)
-            if must:
-                idx = np.union1d(idx, np.flatnonzero(np.isin(p.set_id, must))[:5000])
-            r = {"index": idx, "sampled": False, "total": int(len(p.df))}
-        else:
-            r = sweep.run_rows(p, holds, cap, keep=keep, must_sets=must)
-            idx = r["index"]
-        names = req.columns or (p.params + p.holds + p.outputs)
-        cols = [{"name": c, **_encode_part(p.df, c, idx), **_domain_of(p.df, c)} for c in names if c in p.df.columns]
-        cols.append({"name": "#set", **sweep.encode(p.set_id[idx].astype(float))})
-        cols.append({"name": "#row", **sweep.encode(p.row_id[idx].astype(float))})
-        cols.append({"name": "#holds", **sweep.encode(np.asarray(holds)[p.set_id[idx]])})
-        out["runs"] = {"columns": cols, "sampled": r["sampled"], "total": r["total"], "n": int(len(idx)), "cap": cap,
-                       **({"kept": int(keep.sum())} if keep is not None else {}), **({"density": dens} if dens else {})}
+        out["runs"] = drawn_runs(p, a["data"]["#holds"], req)
     out.update(coverage(req.id, req.question))
     out["seconds"] = round(time.perf_counter() - t0, 3)
     return out
+
+
+def drawn_runs(p, holds, req: QuestionReq, names_of: Optional[np.ndarray] = None, counted: Optional[np.ndarray] = None) -> Dict[str, Any]:
+    """The runs to draw (a line per run), by the one rule for every picture: whole up to the cap, above it every run counted
+    per cell and those of sparse cells drawn one by one. holds: per set of p. names_of (L4, rows that are not counted too):
+    per set of p, the set of the answer on screen it is, or -1 - what `#set`, `pinned`, the brush and the colours speak of;
+    counted: per row, whether it is in the calculation (`#counted`)."""
+    from svcore.load_common import check_cancelled
+    from svcore.sweep.select import run_mask
+    check_cancelled()                                # the runs to draw: stopped as the answer is
+    cap = _cap(req.cap)
+    sel = req.select or {}
+    above = bool(cap and len(p.df) > cap)
+    ours = (lambda sets: sets) if names_of is None else (lambda sets: None if sets is None else np.flatnonzero(np.isin(names_of, sets)).tolist())
+    named = np.arange(p.n_sets) if names_of is None else names_of
+    # the brush matters only above the cap (below it every run is sent and the page filters them itself)
+    keep = run_mask(p, sel.get("filters"), ours(sel.get("sets"))) if above and (req.select is not None or req.over == "density") else None
+    must = ours([req.pinned]) if req.pinned is not None else None
+    per_set = {"#set": named.astype(float), "#holds": np.asarray(holds, dtype=float)}
+    col = (lambda c: pd.Series(per_set[c][p.set_id]) if c in per_set else p.df[c])
+    dens = None
+    if above and req.over == "density" and keep is not None:
+        codes = None
+        per_set_codes = (req.colour or {}).get("sets")
+        if per_set_codes is not None:                                     # a per-set colour (holds, a group)
+            n = int((req.colour or {}).get("n") or 1)
+            codes = np.asarray(per_set_codes, dtype=np.int64)[p.set_id] if names_of is None else \
+                np.append(np.asarray(per_set_codes, dtype=np.int64), n)[named][p.set_id]        # (-1, a set of no answer: a series of its own)
+            if names_of is not None:
+                req = req.model_copy(update={"colour": {**(req.colour or {}), "n": n + 1}})
+        dens, idx = _density(p.df, col, keep, req, codes)
+        if must:
+            idx = np.union1d(idx, np.flatnonzero(np.isin(p.set_id, must))[:5000])
+        r = {"index": idx, "sampled": False, "total": int(len(p.df))}
+    else:
+        r = sweep.run_rows(p, holds, cap, keep=keep, must_sets=must)
+        idx = r["index"]
+    names = req.columns or (p.params + p.holds + p.outputs)
+    cols = [{"name": c, **_encode_part(p.df, c, idx), **_domain_of(p.df, c)} for c in names if c in p.df.columns]
+    cols.append({"name": "#set", **sweep.encode(named[p.set_id[idx]].astype(float))})
+    cols.append({"name": "#row", **sweep.encode(p.row_id[idx].astype(float))})
+    cols.append({"name": "#holds", **sweep.encode(np.asarray(holds)[p.set_id[idx]])})
+    if counted is not None:
+        cols.append({"name": "#counted", **sweep.encode(counted[idx].astype(float))})
+    return {"columns": cols, "sampled": r["sampled"], "total": r["total"], "n": int(len(idx)), "cap": cap,
+            **({"kept": int(keep.sum())} if keep is not None else {}), **({"density": dens} if dens else {})}
 
 
 def coverage(tid: str, q: Dict[str, Any]) -> Dict[str, Any]:

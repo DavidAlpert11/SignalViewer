@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
-from svcore import counted
+from svcore import counted, ready_tables
 from svcore import objective as goals
 from svcore import study as studies
 from svcore.sweep.columns import describe
@@ -223,9 +223,9 @@ def _with_round(df: pd.DataFrame, path: str) -> pd.DataFrame:
     return df if k is None else df.assign(round=k)
 
 
-def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, also: Sequence[int] = ()) -> List[TableData]:
+def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, also: Sequence[Any] = ()) -> List[TableData]:
     """Each table of the study, read (or taken from `frames`, by table id), renamed, its roles resolved, and only the
-    rows that count (svcore/counted.py). also: rounds the user took out of the calculation, taken in all the same (is
+    rows that count (svcore/counted.py). also: rounds (and ready tables, by id) the user took out of the calculation, taken in all the same (is
     one of them better?)."""
     if not s.tables:
         raise StudyError("A study needs at least one table (one per system). Add a table.")
@@ -240,6 +240,8 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         if df.empty:
             raise StudyError(f"Table '{t.name or t.id}' has no rows (paths: {', '.join(t.paths) or 'none'}).")
         df = mid_study(df.rename(columns=t.rename), t, s)
+        if s.history:
+            df = ready_tables.with_rows(s, t, df)            # L6: the user's own tables, older than round 1
         branch = getattr(s, "_branch", None)          # SX3: one branch's view of the study (svcore/branches.py)
         if branch:
             keep = np.ones(len(df), bool)
@@ -258,6 +260,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         if s.history or counted.is_kept(df):
             cnt = counted.of_study(s, t)
             cnt.not_counted -= set(also)
+            cnt.tables_not_counted -= set(also)
             df = counted.of_runs(df, cnt)
             if df.empty:
                 raise StudyError(f"Table '{t.name or t.id}' has no run to count: " + (
@@ -742,18 +745,20 @@ def _uncounted_better(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]
         return out
     sign = 1.0 if s.tables[0].objective.sense == "min" else -1.0
     best = next((r for r in now["rows"] if r["feasible"]), None)
-    for k in sorted(counted.round_choice(s, "not_counted") & {r.round for r in s.history}):
+    out_of: List[Tuple[Any, Dict[str, Any]]] = [(k, {"round": k}) for k in sorted(counted.round_choice(s, "not_counted") & {r.round for r in s.history})]
+    out_of += [(x["id"], {"table": x["id"], "name": x["name"]}) for x in now["computed_on"].get("tables_not_counted", []) if x["why"] == "unticked"]
+    for k, what in out_of:
         try:
             top = next((r for r in _rank(s, frames, also=[k])["rows"] if r["feasible"]), None)
         except StudyError:
             continue
         if top is not None and (best is None or sign * top["score"] < sign * best["score"] - 1e-12 * abs(best["score"])):
-            out.append({"code": "uncounted_better", "round": k, "values": top["values"], "score": top["score"],
+            out.append({"code": "uncounted_better", **what, "values": top["values"], "score": top["score"],
                         "best": best["score"] if best is not None else None})
     return out
 
 
-def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[int] = ()) -> Dict[str, Any]:
+def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[Any] = ()) -> Dict[str, Any]:
     t0 = time.perf_counter()
     tds = load_tables(s, frames, also)
     S = tds[0].shared

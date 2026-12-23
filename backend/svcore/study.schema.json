@@ -1073,6 +1073,26 @@
     "additionalProperties": true
    }
   },
+  "ready_tables": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["id", "path"],
+    "properties": {
+     "id": {"type": "string", "description": "Short and stable: `tables_not_counted` names it, and `_source` in the final table."},
+     "name": {"type": "string"},
+     "path": {"type": "string", "description": "The file, relative to the study file."},
+     "table": {"type": "string", "description": "The study table it adds rows to (missing: the first)."},
+     "rename": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Its column -> the study's name."}
+    }
+   },
+   "description": "Tables the user already had, added to a study that runs (svcore/ready_tables.py). Counted once their columns match, as older than round 1. Optional."
+  },
+  "tables_not_counted": {
+   "type": "array",
+   "items": {"type": "string"},
+   "description": "The ids of the ready tables the user took out of the calculation; beside `not_counted`, which holds only rounds. An id that is no table is ignored. Optional."
+  },
   "not_counted": {
    "type": "array",
    "items": {

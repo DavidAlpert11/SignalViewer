@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from app.common import fail
 from svcore import study as studies
-from svcore import launcher, loop, next_sets, run_pool, study_templates, sweeps_common
+from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_templates, sweeps_common
 
 router = APIRouter()
 
@@ -496,6 +496,7 @@ def common_runs(req: RunsReq):
     try:
         t = s.table(req.table)
         df = sweeps_common.read_table_files(s.table_files(t)).rename(columns=t.rename)
+        df = ready_tables.with_rows(s, t, df) if s.history else df            # (as the ranking counted the rows)
     except (KeyError, sweeps_common.StudyError) as e:
         fail(400, str(e))
     rows = [r for r in req.rows if 0 <= r < len(df)][:500]

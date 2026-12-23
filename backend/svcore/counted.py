@@ -26,6 +26,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore import ready_tables
 from svcore import study as studies
 
 NO_RESULT = ("failed", "not_run")                      # a sent run with no result: its set does not hold
@@ -106,6 +107,8 @@ class Counting:
     twins: Dict[str, str] = field(default_factory=dict)  # one column under two names (renamed in the middle)
     partial_ok: bool = False                            # the scenarios are chosen or sampled: what ran is judged
     mc_count: Optional[int] = None                      # the samples a set must have in a scenario
+    ready: List[ready_tables.Ready] = field(default_factory=list)     # L6: the user's own tables added to the study
+    tables_not_counted: Set[str] = field(default_factory=set)         # ... the unticked ones, by id
     version: str = ""                                   # what this was read from (an answer's key)
 
     @property
@@ -113,7 +116,8 @@ class Counting:
         return self.not_counted | self.left_out
 
     def __str__(self) -> str:                           # how a question that carries it is told from another
-        return f"{self.version}|{sorted(self.not_counted)}|{sorted(self.left_out)}|{sorted(self.gone_on_without)}|{self.fill}|{self.only}"
+        return f"{self.version}|{sorted(self.not_counted)}|{sorted(self.left_out)}|{sorted(self.gone_on_without)}|{self.fill}|{self.only}" \
+               f"|{sorted(self.tables_not_counted)}|{[(r.id, r.path, r.rename, r.rows, r.missing) for r in self.ready]}"
 
 
 def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) -> Counting:
@@ -142,6 +146,7 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
         left_out=round_choice(s, "left_out"), gone_on_without=round_choice(s, "gone_on_without"),
         runs=runs if s.history else None, fill={name(c): v for c, v in table_fill(t).items()},
         only={name(c): v for c, v in table_only(t).items()}, twins=dict(t.rename) if own_names else {},
+        ready=ready_tables.of_table(s, t), tables_not_counted=ready_tables.off(s),
         partial_ok=scenarios.settings(s).mode != "all", mc_count=mc.count if mc is not None else None)
 
 
@@ -192,6 +197,25 @@ def study_path_of(table: str) -> Optional[Tuple[str, str]]:
     return max(found, key=lambda x: sum(p.run_id in ids for r in _study(x[0])[1].history for p in r.proposals if p.table == x[1]))
 
 
+def study_and_table(path: str, study: Any = None) -> Optional[Tuple[studies.Study, studies.TableSpec]]:
+    """The study (as its file is) and the table of it that a table opened on the Results screen is; None: no study's."""
+    from svcore import launcher
+    said: Dict[str, Any] = study if isinstance(study, dict) else {}
+    spath, tid = str(said.get("path") or ""), str(said.get("table") or "")
+    if not spath and path:
+        spath, tid = study_path_of(path) or ("", "")
+    if not spath:
+        return None
+    try:
+        s = _study(os.path.abspath(os.path.expanduser(spath)))[1]
+        here = os.path.abspath(path or "")
+        t = next((x for x in s.tables if (x.id == tid if tid else here == launcher.whole_path(s, x.id)
+                                          or here in {os.path.abspath(f) for f in s.table_files(x)})), None)
+    except Exception:           # noqa: BLE001 - a study that no longer opens: the table's own columns say what they can
+        return None
+    return (s, t) if t is not None else None
+
+
 def of_table(path: str, study: Any = None) -> Optional[Counting]:
     """The counting of a table opened on the Results screen: its study's, None when it belongs to none. `study`: the
     question's own block {path, table, not_counted, left_out, gone_on_without, fill, only} - what the page holds and has
@@ -236,6 +260,8 @@ def with_choices(c: Counting, said: Dict[str, Any]) -> Counting:
     from dataclasses import replace
     back = {common: own for own, common in c.twins.items()}
     new: Dict[str, Any] = {k: as_rounds(said[k]) for k in ("not_counted", "left_out", "gone_on_without") if k in said}
+    if "tables_not_counted" in said:
+        new["tables_not_counted"] = ready_tables.off(said)
     for k in ("fill", "only"):
         if isinstance(said.get(k), dict):
             new[k] = {back.get(str(a), str(a)): v for a, v in said[k].items() if v is not None}
@@ -279,6 +305,10 @@ def of_runs(df: pd.DataFrame, c: Counting) -> pd.DataFrame:
     keep = ~np.isin(states(df).astype(str), NO_RUN)
     if c.skipped:
         keep &= ~np.isin(round_numbers(df), sorted(c.skipped))
+    if c.runs is not None and ready_tables.SOURCE in df.columns:          # L6: a ready table unticked, unmatched, or taken away since
+        on = [r.id for r in c.ready if r.matched and r.id not in c.tables_not_counted]
+        src = df[ready_tables.SOURCE]
+        keep &= (src.isna() | src.astype(str).isin(["", *on])).to_numpy() | (round_numbers(df) >= 0)
     return df if keep.all() else df.loc[keep]
 
 
@@ -306,6 +336,15 @@ def counted_rows(df: pd.DataFrame, sets: Sequence[str], scenarios: Sequence[str]
     cols = [x for x in dict.fromkeys([*c.sent, *sets, *scenarios]) if x in df.columns and x != seed]
     if seed and seed in df.columns and (c.per_run if c.per_run is not None else _seed_per_run(df)):
         cols.append(seed)                              # samples drawn inside one run go together with the run
+    if (rounds < 0).any() and (rounds >= 0).any():
+        # older than round 1: a round's result of the same set wins, also where the table cannot say an input the rounds
+        # were given and the study no longer names
+        k = _ids(df, [x for x in dict.fromkeys([*sets, *scenarios]) if x in df.columns])
+        ran = np.zeros(int(k.max()) + 1, bool)
+        ran[k[(rounds >= 0) & (none == "")]] = True
+        old_ = (rounds < 0) & ran[k] & ~df[[x for x in c.sent if x in df.columns and x not in sets and x not in scenarios]].notna().any(axis=1).to_numpy()
+        if old_.any():
+            df, none, rounds = df.loc[~old_], none[~old_], rounds[~old_]
     key = _ids(df, cols)
     n = int(key.max()) + 1
     res = none == ""
@@ -428,6 +467,8 @@ def computed_on(tables: Sequence[Tuple[pd.DataFrame, Rows, Counting, Sequence[st
             for a, b in n.items():
                 p[a] += b
         done = rows.df.loc[rows.none == ""]
+        runs += int((round_numbers(done) < 0).sum()) if c.ready else 0          # a ready table's rows: each a run
+        done = done.loc[round_numbers(done) >= 0] if c.ready else done
         runs += int(done[["round", "run_id"]].drop_duplicates().shape[0]) if is_kept(done) and done["run_id"].notna().all() else len(done)
         n_diff, first = rows.repeated(judged)
         differently += n_diff
@@ -440,8 +481,10 @@ def computed_on(tables: Sequence[Tuple[pd.DataFrame, Rows, Counting, Sequence[st
         return sum(n[what] for n in (on if among is None else among).values())
     out: Dict[str, Any] = {
         "rounds": list(on), "runs": runs, "sent": total("sent"), "back": total("back"), "failed": total("failed"),
-        "not_run": total("not_run") + total("unmatched"), "waiting": total("waiting"),
-        "not_counted": sorted(k for k in per if k in skip), "repeated_differently": differently,
+        "not_run": total("not_run"), "unmatched": total("unmatched"), "waiting": total("waiting"),
+        "not_counted": sorted(k for k in per if k in skip),
+        "per_round": [{"round": k, **n, "counted": k not in skip} for k, n in sorted(per.items())],
+        **_ready_said(tables), "repeated_differently": differently,
         "repeated": examples[:SHOWN],
         "goal": goal, "limits": list(limits)}
     warn: List[Dict[str, Any]] = []
@@ -460,6 +503,35 @@ def computed_on(tables: Sequence[Tuple[pd.DataFrame, Rows, Counting, Sequence[st
     return {"computed_on": out, "warnings": warn}
 
 
+def _ready_said(tables: Sequence[Tuple[pd.DataFrame, Rows, Counting, Sequence[str]]]) -> Dict[str, Any]:
+    """The ready tables beside the rounds: those counted, and those not - unticked, or their columns not matched yet."""
+    on, off = [], []
+    for raw, _rows, c, _judged in tables:
+        there = set(raw[ready_tables.SOURCE].dropna().astype(str)) if ready_tables.SOURCE in raw.columns else set()
+        for r in c.ready:
+            x: Dict[str, Any] = {"id": r.id, "name": r.name, "rows": r.rows}
+            if r.matched and r.id in there and r.id not in c.tables_not_counted:
+                on.append(x)
+            else:                                # not_read: the final table was made before it was added - open it again
+                off.append({**x, "why": "unticked" if r.id in c.tables_not_counted and r.matched else "not_read" if r.matched else "unreadable" if r.problem else "match_columns",
+                            **({"missing": r.missing} if r.missing else {}), **({"problem": r.problem} if r.problem else {})})
+    return {"tables": on, "tables_not_counted": off} if on or off else {}
+
+
+def on_tables(df: pd.DataFrame, source: Optional[str], left: Sequence[str], judged: Sequence[str], goal: str, limits: Sequence[str],
+              name: str = "") -> Dict[str, Any]:
+    """The same block for ready tables alone (one, or several as one by their `source` column): rows read, never "came
+    back"; `no_result`: rows with no value for what the goal and the limits read. left: the tables not counted."""
+    of = df[source].astype(object).where(df[source].notna(), "").astype(str) if source else pd.Series(name, index=df.index)
+    have = [c for c in judged if c in df.columns]
+    empty = df[have].isna().any(axis=1) if have else pd.Series(False, index=df.index)
+    g = pd.DataFrame({"t": of, "e": empty}).groupby("t", sort=False)["e"].agg(["size", "sum"])
+    each = [{"id": str(t), "name": str(t), "rows": int(n), "no_result": int(e)} for t, n, e in g.itertuples()]
+    on, off = [x for x in each if x["id"] not in left], [{**x, "why": "unticked"} for x in each if x["id"] in left]
+    return {"computed_on": {"rounds": [], "not_counted": [], "tables": on, "tables_not_counted": off, "rows": sum(x["rows"] for x in on),
+                            "no_result": sum(x["no_result"] for x in on), "goal": goal, "limits": list(limits)}, "warnings": []}
+
+
 def said(answer: Dict[str, Any]) -> List[str]:
     """`computed_on` and its warnings in English words, a line each (the study's own report, the command line); the page
     says them in its language from the codes."""
@@ -472,11 +544,23 @@ def said(answer: Dict[str, Any]) -> List[str]:
 
     def at(v: Dict[str, Any]) -> str:
         return ", ".join(f"{k} {x:g}" if isinstance(x, float) else f"{k} {x}" for k, x in v.items())
-    lost = [f"{on[k]} {w}" for k, w in (("failed", "failed"), ("not_run", "never ran")) if on.get(k)]
-    out = [f"Computed on {rounds(on['rounds'])}: {on['back']} of {on['sent']} runs came back"
+    names = [x["name"] for x in on.get("tables") or []]
+    away = [x["name"] + (": match its columns" if x["why"] == "match_columns" else "") for x in on.get("tables_not_counted") or []]
+    if not on["rounds"] and "sent" not in on:
+        return [f"Computed on {', '.join(names)}: {on['rows']} rows read, {on['no_result']} without a result."
+                + (f" Not counted: {', '.join(away)}." if away else "")] + _said_warnings(answer, at, rounds)
+    lost = [f"{on[k]} {w}" for k, w in (("failed", "failed"), ("not_run", "never ran"), ("unmatched", "could not be matched"),
+                                        ("waiting", "still running")) if on.get(k)]
+    more = ([rounds(on["not_counted"])] if on.get("not_counted") else []) + away
+    out = [f"Computed on {' and '.join([rounds(on['rounds'])] * bool(on['rounds']) + names)}: {on['back']} of {on['sent']} runs came back"
            + (f" ({', '.join(lost)})" if lost else "") + "."
-           + (f" Not counted: {rounds(on['not_counted'])}." if on.get("not_counted") else "")
+           + (f" Not counted: {', '.join(more)}." if more else "")
            + (f" {on['repeated_differently']} sets were run again with a different result: the newest counts." if on.get("repeated_differently") else "")]
+    return out + _said_warnings(answer, at, rounds)
+
+
+def _said_warnings(answer: Dict[str, Any], at: Any, rounds: Any) -> List[str]:
+    out = []
     for w in answer.get("warnings") or []:
         c = w["code"]
         if c == "runs_missing":
@@ -487,5 +571,5 @@ def said(answer: Dict[str, Any]) -> List[str]:
             out.append(f"{at(w['values'])}: {'failed' if w['state'] == 'failed' else 'did not run'} in round {w['round']}"
                        + (f"; round {w['used']}'s result is used." if w.get("used") else "; the earlier result is used."))
         elif c == "uncounted_better":
-            out.append(f"Round {w['round']}, which is not counted, holds a better set: {at(w['values'])}.")
+            out.append(f"{'Round ' + str(w['round']) if 'round' in w else w['name']}, which is not counted, holds a better set: {at(w['values'])}.")
     return out

@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 ROUND_CHOICES = ("not_counted", "by_number", "left_out", "gone_on_without")
 EDITED = "edited_runs"           # RN-2: the user's changes to the round about to be sent - an edit of the page, not a round
 _NONE: Any = type("Missing", (), {"__repr__": lambda s: "<none>", "__deepcopy__": lambda s, m: s, "__copy__": lambda s: s})()
-KEYED = {"tables": "id", "shared": "name", "proposals": "run_id"}
+KEYED = {"tables": "id", "ready_tables": "id", "shared": "name", "proposals": "run_id"}
 
 
 def _goal(o: Any) -> Any:
@@ -88,6 +88,9 @@ class _Merge:
         if whole is None:
             if path[-1:] == ("column_order",) and isinstance(m, list) and isinstance(t, list):
                 return m + [c for c in t if c not in m]
+            if path == ("tables_not_counted",) and all(v is _NONE or v is None or isinstance(v, list) for v in (b, m, t)):
+                B, X, T = ([] if v is _NONE or v is None else v for v in (b, m, t))       # table by table, as the rounds
+                return [x for x in T if x not in B or x in X] + [x for x in X if x not in B and x not in T]
             key = KEYED.get(path[-1]) if path and (len(path) == 1 or path[-1] == "proposals") else None
             if key:
                 B, M, T = _by(key, b), _by(key, m), _by(key, t)
