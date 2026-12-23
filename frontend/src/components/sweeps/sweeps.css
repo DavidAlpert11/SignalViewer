@@ -860,3 +860,6 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
   .pl-cols .pl-envelope, .pl-cols:has(.pl-file) .pl-envelope { min-width: 120px; }
   .pl-cols .su-source { width: 150px; }
 }
+/* SF-1b: the study that waits - one line over the steps */
+.sw-back { flex: none; display: flex; align-items: center; gap: var(--sp-2); padding: 2px 12px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.sw-back-to { font-weight: 600; }
