@@ -15,13 +15,15 @@ LEVELS = 3                                   # next/round_01/collected_T1.csv: t
 def study_of(path: str) -> Optional[Tuple[str, str]]:
     """(study file, table id) of the study that names this file as one of its tables; None when none does."""
     from svcore import study as studies
+    from svcore.launcher import whole_path
     full = os.path.abspath(path)
     folder = os.path.dirname(full)
     for _ in range(LEVELS):
         for f in sorted(glob.glob(os.path.join(glob.escape(folder), "*" + studies.STUDY_SUFFIX))):
             try:
                 s = studies.load(f)
-                hit = next((t.id for t in s.tables if full in s.table_files(t)), None)
+                # (the final table is beside the rounds' folders, not one of `paths`)
+                hit = next((t.id for t in s.tables if full in s.table_files(t) or s.history and full == whole_path(s, t.id)), None)
             except Exception:                # a study that cannot be read says nothing about this table
                 continue
             if hit is not None:
@@ -43,8 +45,11 @@ def roles_from_study(path: str, df: pd.DataFrame, cols: List[Dict]) -> Optional[
     from svcore.sweeps_common import load_tables
     f, tid = found
     s = studies.load(f)
+    spec = s.table(tid)
+    # rule K: the final table has the study's names already; a round's own file has the program's
+    spec = replace(spec, rename={o: c for o, c in spec.rename.items() if o in df.columns or c not in df.columns})
     try:
-        td = load_tables(replace(s, tables=[s.table(tid)]), {tid: df.copy()})[0]
+        td = load_tables(replace(s, tables=[spec]), {tid: df.copy()})[0]
     except Exception:                        # its columns are not what the study says: the guess stands
         return None
     back = {v: k for k, v in td.spec.rename.items()}

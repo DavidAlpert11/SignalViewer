@@ -9,8 +9,12 @@
 - **Sweeps, the command:** type `{` and the field shows what can be put there (by name and by meaning; arrows, Enter, the mouse). With no command yet, the ready ones are in sight with their whole text. *My commands ▾ ▸ Take how another study runs…* takes the command, the program folder and the results folder from another `.svstudy.json`.
 - **Sweeps: *Start over…* is in sight in Next runs** once there are rounds, and a study opened with rounds from before says so with the same button. The columns, the goal and how it runs stay.
 
+- **Sweeps: *Back to my study*.** Opening an example, a template, another study or a new one no longer replaces the study you are building: it waits whole, unsaved changes included and also with no file yet, and one line brings it back - also after the app was closed.
+
 ### Fixed
 
+- **Sweeps: the table of all rounds follows your columns.** Its columns are the columns of now, in your order, with each run's number. A renamed column has one name in every round, an added one has the value you gave for the earlier rounds. Renaming a column after a round no longer breaks the next one.
+- **Sweeps: a round is not sent while the study has an error**, also from the command line.
 - **Sweeps: one best everywhere.** Next runs, the study's report, Results and the command line now give the same best. When a set ran again its newest result counts; a crash never replaces a result; a set with a run that gave no result, or with an empty goal value, does not hold. **The best shown for an older study may change.**
 - **Sweeps: a result that comes back with slightly different inputs** (90 as 90.3) is counted under its run's number, with the values that were sent. When most rows of a round do not match its runs, none is counted and an example is said. Files left from an earlier round are no longer read as the new round's.
 - **Sweeps: every run that was sent is in the round's table**, the failed ones with their reason.

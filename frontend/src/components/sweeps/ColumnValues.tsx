@@ -3,11 +3,12 @@
    input is (D5), and what a change in the middle of the rounds does to the table of all rounds (K4), with the one
    question an added input has - the value the earlier rounds had. */
 import { useEffect, useReducer, useRef, useState } from "react";
-import { fmtNum, useT } from "../../i18n";
+import { useT } from "../../i18n";
 import { helpApi, type ReadValues } from "../../sweeps/helpApi";
-import { roundsText, typed } from "../../sweeps/midStudy";
+import { saidText } from "../../sweeps/helpText";
+import { inCommand, roundsText, typed } from "../../sweeps/midStudy";
 import { answerKind, isOwnValues, planColumns, setEnvelope, setFill } from "../../sweeps/setup";
-import type { MidStudy, Study } from "../../sweeps/studyTypes";
+import type { MidStudy } from "../../sweeps/studyTypes";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { Field } from "./Field";
@@ -105,17 +106,6 @@ export function KindAsk({ name }: { name: string }) {
   );
 }
 
-/** The value of an input written in the command as it is: `gain 0.8`, `-gain 0.8`, `--gain=0.8`, `../model.xml:gain 0.8`. */
-export function inCommand(submit: string[] | undefined, name: string): string | null {
-  const num = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
-  for (const [i, a] of (submit ?? []).entries()) {
-    const own = a.slice(a.lastIndexOf(":") + 1).replace(/^-+/, ""), next = submit![i + 1] ?? "";
-    if (own === name && num.test(next)) return next;
-    if (own.startsWith(`${name}=`) && num.test(own.slice(name.length + 1))) return own.slice(name.length + 1);
-  }
-  return null;
-}
-
 /** An input added after rounds ran: what was its value in them - the one in its file or in the command is offered. */
 export function AddedAsk({ a, inFile }: { a: MidStudy["added"][number]; inFile: string | null }) {
   const t = useT();
@@ -125,26 +115,22 @@ export function AddedAsk({ a, inFile }: { a: MidStudy["added"][number]; inFile: 
   const fill = (v: string) => { setOther(false); editStudy((s) => setFill(s, a.column, typed(v))); };
   const offers = [...(inFile ? [{ v: inFile, k: "ecAddedFile" as const }] : []), ...(command && command !== inFile ? [{ v: command, k: "ecAddedCommand" as const }] : [])];
   const box = <Field num value={a.fill === null ? "" : String(a.fill)} label={t("ecAddedAsk", { c, r })} className="ec-fill" ph={t("msAddedPh")} onDone={fill} />;
-  if (a.fill !== null) return (
-    <span className="rl pl-added" data-added={a.column} data-fill={String(a.fill)}>{t("ecAddedSet", { c, r, v: typeof a.fill === "number" ? fmtNum(a.fill, "en", 6) : a.fill })} {box}</span>
-  );
+  if (a.fill !== null) return <span className="rl pl-added" data-added={a.column} data-fill={String(a.fill)}>{t("ecAddedAsk", { c, r })} {box}</span>;
   return (
     <span className="rl warning pl-added" data-added={a.column}>{t("ecAddedAsk", { c, r })}{" "}
       {offers.map((o) => <button key={o.k} type="button" className="btn outline sm" data-offer={o.v} onClick={() => fill(o.v)}>{t(o.k, { v: `\u2068${o.v}\u2069` })}</button>)}{" "}
-      {offers.length > 0 && !other ? <button type="button" className="linklike ec-other" onClick={() => setOther(true)}>{t("ecAddedOther")}</button> : box}
-      <span className="hint"> {t("ecAddedEmpty", { c, r })}</span></span>
+      {offers.length > 0 && !other ? <button type="button" className="linklike ec-other" onClick={() => setOther(true)}>{t("ecAddedOther")}</button> : box}</span>
   );
 }
 
-/** K4: what the columns taken out or renamed since the first rounds do to the one table of all rounds, a line each. */
-export function TableChanges({ study, removed }: { study: Study; removed: MidStudy["removed"] }) {
+/** K4: what the columns changed since the last round do to the one table of all rounds, a line each. */
+export function TableChanges() {
   const t = useT();
-  const renamed = study.history?.length ? Object.entries(study.tables[0]?.rename ?? {}) : [];
-  if (!removed.length && !renamed.length) return null;
-  return (
-    <div className="pl-changes" role="note">
-      {removed.map((x) => <p key={x.column} className="hint" data-removed={x.column}>{t("ecRemoved", { c: `\u2068${x.column}\u2069`, r: roundsText(x.rounds) })}</p>)}
-      {renamed.map(([a, b]) => <p key={a} className="hint" data-renamed={a}>{t("ecRenamed", { a: `\u2068${a}\u2069`, b: `\u2068${b}\u2069` })}</p>)}
-    </div>
-  );
+  const list = useStudyPanel((x) => x.loopProgress?.table_changes);
+  if (!list?.length) return null;
+  const said = (x: (typeof list)[number]) => {
+    const k = Array.isArray(x.args.rounds) ? x.args.rounds as number[] : [];
+    return saidText(t, "loop", { ...x, args: { ...x.args, rounds: t(k.length === 1 ? "hxRoundOne" : "hxRoundMany", { r: `\u2066${roundsText(k)}\u2069` }) } });
+  };
+  return <div className="pl-changes" role="note">{list.map((x) => <p key={`${x.code} ${String(x.args.column)}`} className="hint" data-code={x.code} data-column={String(x.args.column)}>{said(x)}</p>)}</div>;
 }

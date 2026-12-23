@@ -34,7 +34,7 @@ import FlowNav, { flowTitle, goFlow, useFlowStep } from "./FlowNav";
 import { useLeftHidden } from "../../sweeps/narrow";
 import { Icon } from "../../icons";
 import { sweepApi } from "../../sweeps/api";
-import { drawOf, lastStudies, useCanRedo, useCanUndo, useSweeps, useStudy, wireQuestion, type Study } from "../../sweeps/state";
+import { drawOf, lastRun, lastStudies, useCanRedo, useCanUndo, useSweeps, useStudy, wireQuestion, type Study } from "../../sweeps/state";
 import { notify, notifyError, say } from "../../sweeps/notify";
 import { activeParams, colLabel, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, showKeyOf, showMask, shownAxes } from "../../sweeps/view";
 import { hasFilter } from "../../sweeps/filters";
@@ -43,6 +43,7 @@ import { filterText } from "../../sweeps/scales";
 import { runSelection } from "../../sweeps/selection";
 import { exportAnswer, putInReport } from "../../sweeps/reportPart";
 import { reopenLastStudies } from "../../sweeps/reopen";
+import BackToStudy from "./BackToStudy";
 import TemplatesDialog from "./TemplatesDialog";
 import ExportDialog from "./ExportDialog";
 import { RawCenter, ZoomButtons } from "./RawStep";
@@ -71,7 +72,7 @@ import PlanColumns from "./PlanColumns";
 import { ownTable } from "../../sweeps/tableRoles";
 import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
-import { chooseNewStudy, closePanel, startFromNothing, startFromTemplate, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { chooseNewStudy, closeStudy, startFromNothing, startFromTemplate, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { onPlaceRequest, onStudyRequest, placeAsked, requestStudy, takePlace, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
@@ -117,7 +118,7 @@ registerArea("sweeps", {
       { id: "sw-redo", label: t("redo"), group: g, icon: "redo" as const, keys: "Ctrl+Y", run: redoStudy },
       ...open,
       { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, run: () => { void saveStudy(t); } },
-      ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closePanel },
+      ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closeStudy },
         { id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
     ];
     if (!study) return both;
@@ -142,11 +143,12 @@ export default function SweepsScreen() {
     let reload = false;
     try { reload = sessionStorage.getItem("sv-sweeps-started") === "1"; sessionStorage.setItem("sv-sweeps-started", "1"); } catch { /* none */ }
     if (reload) void reopenLastStudies();
+    else void lastRun().catch(() => { /* no autosave */ });          // the studies that wait are in sight at once
   }, []);
   // W14 / W18: a study asked for from outside the area (the welcome screen's cards)
   useEffect(() => {
     // the demo opens on Next runs - its Next round and the chart converging (§7a)
-    const take = () => { const r = takeStudy(); if (r) { if (r.demo) useSweeps.setState({ part: "run" }); void openStudyFile(r.path, r.demo); } };
+    const take = () => { const r = takeStudy(); if (r) { if (r.demo) useSweeps.setState({ part: "run" }); void openStudyFile(r.path, r.demo, true); } };
     take();
     return onStudyRequest(take);
   }, []);
@@ -207,6 +209,7 @@ function StudyFlow() {
     <Words.Provider value={study?.recordings && !common ? RECORDING_WORDS : null}>
     <div className="sw-study-wrap sw-flow" data-flow={step}>
       <div className="notices sw-notices"><Toasts /></div>
+      <BackToStudy />
       <FlowNav />
       <DemoGuide area="sweeps" />
       <CaseChecklist />
@@ -347,6 +350,7 @@ function SweepsWelcome() {
   return (
     <div className="sw-welcome" data-part={fromMenu ? "new" : undefined}>
       <div className="notices sw-notices"><Toasts /></div>
+      <BackToStudy />
       <div className="welcome-card sw-welcome-card">
         <h1>{t("wlTitle")}</h1>
         <div className="sw-ways sw-starts">

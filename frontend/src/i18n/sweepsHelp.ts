@@ -144,4 +144,11 @@ export const en = {
   hxPutWords: "Write {put} instead",
   hxFolder: "Choose the folder…",
   hxTest: "Try one run",
+  hx_loop_table_added: "The table gets a column {column}; {rounds} have {value}.",
+  hx_loop_table_added_empty: "The table gets a column {column}; {rounds} have it empty until you say what it was.",
+  hx_loop_table_removed: "The column {column} stays in the table with what {rounds} ran; from round {next} it has what the program reports.",
+  hx_loop_table_renamed: "The column {was} is called {column} in the table, in every round.",
+  hx_loop_table_output: "The table gets a result {column}; {rounds} have it if their files do.",
+  hxRoundOne: "round {r}",
+  hxRoundMany: "rounds {r}",
 };

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { inCommand } from "../components/sweeps/ColumnValues";
-import { newGoal } from "./model";
-import { emptyQuestion } from "./model";
+import { inCommand } from "./midStudy";
+import { emptyQuestion, newGoal, type Question } from "./model";
 import { addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setEnvelope } from "./setup";
 import { goalToStudy, studyToGoal } from "./studyRoles";
 import { alsoWritten, ownTable } from "./tableRoles";
-import type { Question } from "./model";
 
 describe("SF-3: the columns editor", () => {
   it("an input typed by its name is asked about until its kind is said, under any name, and not when it is gone (D5)", () => {

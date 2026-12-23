@@ -144,4 +144,11 @@ export const he: typeof en = {
   hxPutWords: "לכתוב במקומו {put}",
   hxFolder: "בחירת התיקייה…",
   hxTest: "לנסות ריצה אחת",
+  hx_loop_table_added: "לטבלה נוספת עמודה {column}; {rounds} רשום בה {value}.",
+  hx_loop_table_added_empty: "לטבלה נוספת עמודה {column}; {rounds} היא ריקה עד שנדע מה היה הערך.",
+  hx_loop_table_removed: "העמודה {column} נשארת בטבלה עם מה שרץ {rounds}; מסבב {next} יהיה בה מה שהתוכנית מדווחת.",
+  hx_loop_table_renamed: "העמודה {was} נקראת בטבלה {column}, בכל הסבבים.",
+  hx_loop_table_output: "לטבלה נוספת תוצאה {column}; {rounds} היא מופיעה אם הקבצים שלהם מכילים אותה.",
+  hxRoundOne: "בסבב {r}",
+  hxRoundMany: "בסבבים {r}",
 };

@@ -922,7 +922,7 @@ export const swEn = {
   swJournalShow: "Put this line back in the report",
   swExploreNone: "Nothing is left: loosen a condition, a limit or a threshold.",
   // COH-7: the study file's unsaved state in the top row and the close prompt
-  swStudyUnsaved: "The study {name} changed since it was last saved. Its tables are kept for the next start, the study file is not.",
+  swStudyUnsaved: "The study {name} changed since it was last saved. It is kept for the next start, but not in its file.",
   swSaveStudyHint: "Click to save the study",
   // COH-5: the [[sweep]] part's finding for the report's "What to look at"
   swRepHl: "Sweeps - {name}: {h} of {n} parameter sets hold",

@@ -4,7 +4,7 @@ import json
 import os
 import re
 
-from svcore import command_reader, field_help, study_advice, study_edit, values_reader
+from svcore import command_reader, field_help, loop, study_advice, study_edit, values_reader
 
 SRC = os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "src", "i18n")
 
@@ -18,7 +18,7 @@ def test_every_code_has_words_in_the_page():
     en, he = _words("sweepsHelp.ts"), _words("he", "sweepsHelp.ts")
     server = {f"hx_{area}_{code}": text for area, codes in {
         "values": {**values_reader.ERRORS, **values_reader.ASKS}, "command": {**command_reader.UNSURE, **command_reader.ERRORS},
-        "check": study_advice.TEXTS, "edit": study_edit.TEXTS, "changes": command_reader.CHANGES,
+        "check": study_advice.TEXTS, "edit": study_edit.TEXTS, "loop": loop.TABLE_TEXTS, "changes": command_reader.CHANGES,
         "means": {k: v[1] for k, v in command_reader.MEANINGS.items()},
         "help": {k: v[0] for k, v in field_help.WORDS.items()}, "wrong": {k: v[1] for k, v in field_help.WORDS.items()}}.items() for code, text in codes.items()}
     assert {k: en.get(k) for k in server} == {k: v.replace("{{", "{").replace("}}", "}") for k, v in server.items()}

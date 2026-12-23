@@ -156,7 +156,7 @@ def test_one_editor_after_the_rounds_with_the_table_open(pg):
     pg.wait_for_selector(".pl-cols tr[data-col='Kf'] .pl-added[data-fill='0']")
     # an input out: what it does to the table of all rounds, said
     pg.locator(".pl-cols tr[data-col='Kd'] select.sw-role").select_option("ignore")
-    pg.wait_for_selector(".pl-changes [data-removed=Kd]")
+    pg.wait_for_selector(".pl-changes [data-code=table_removed][data-column=Kd]")
     assert [x["name"] for x in pg.evaluate(f"{STUDY}.study.shared")] == ["Kp", "Ki", "Kf"]
     pg.wait_for_function("window.__svSweeps.doc().columns.find((c) => c.name === 'Kd').role === 'ignore'")
     _flow(pg, "data")

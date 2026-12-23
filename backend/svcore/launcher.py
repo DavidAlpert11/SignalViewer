@@ -305,7 +305,9 @@ def run_placeholders(s: studies.Study, r: studies.Round, p: studies.Proposal, rd
     # MS-1: an input no longer varied, fixed at one value (`tables[].only`): the command that still names it gets it
     from svcore.sweeps_common import table_only
     held = {k: v for k, v in (table_only(t) if t else {}).items() if k not in p.values}
-    vals = ph.run_values({**fixed, **{k: v for k, v in {**held, **p.values}.items() if k not in won}, **mc}, p.run_id, p.table, r.round)
+    # K2: a renamed input is given by the program's own name - and by the study's, for a command written after the rename
+    called = {t.rename[c]: v for c, v in p.values.items() if t.rename.get(c, c) not in {**p.values, **held}} if t else {}
+    vals = ph.run_values({**fixed, **{k: v for k, v in {**called, **held, **p.values}.items() if k not in won}, **mc}, p.run_id, p.table, r.round)
     return vals, {"study_cli": study_cli(), "param_pairs": pairs}
 
 
@@ -1339,7 +1341,7 @@ def unsent_inputs(s: studies.Study) -> List[str]:
         carried = used | set(ph.names(text))
         for sh in s.shared:
             n = own.get(sh.name, sh.name)
-            if n in carried or ("param_pairs" in used and n not in skip and sh.name not in skip):
+            if n in carried or sh.name in carried or ("param_pairs" in used and n not in skip and sh.name not in skip):
                 continue
             if sh.name not in out:
                 out.append(sh.name)
@@ -1423,6 +1425,7 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
         if "seed" in used:
             mc = montecarlo.settings(s)
             carried |= {mc.column} if mc is not None else set()
+        carried |= {own for own, common in t.rename.items() if common in carried}
         if per_run and "envelope" not in used:
             unsent += [n for n, v in p.values.items() if v is not None and n not in carried and n not in unsent]
         # what each {{...}} is in this run: those of the command first (in its order), then what else it could use
@@ -1540,6 +1543,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     # `ends` (B1): this round's merge runs when the round has ended (end_round) - a record without it is older
     record: Dict[str, Any] = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None,
                               "ends": 1}
+    record["columns"] = {t.id: {k2: v for k2, v in table_plan(s, t).items() if k2 in ("rename", "outputs")} for t in s.tables}      # K4
     record["before"] = _there_before(s, r, rdir, {p.run_id for v in files.values() for p, _ in v} if rerun else None)
     mark_folders(s, moved)
     if wrapper:
@@ -3337,35 +3341,92 @@ def whole_table(s: studies.Study, tid: str) -> str:
     stats = [_stat(f) for f in files]
     os.makedirs(os.path.dirname(out), exist_ok=True)
     side = _parts_path(out)
-    fill = _fill_of(t)
+    plan = table_plan(s, t)
+    index = {p.run_id: i for r in s.history for p in r.proposals if p.table == tid and (i := studies.run_index(p)) is not None}
     held = _read_parts(side, out)
-    held = held if held and (held.get("fill") or {}) == fill else None       # the value of an earlier round's input changed
+    held = held if held and held.get("plan") == plan else None       # K: a column added, renamed, moved, a value given since
     n = len(held["files"]) if held else 0
     if held and n <= len(files) and held["files"] == [[f, *st] for f, st in zip(files[:n], stats[:n])]:
         # B3: only new files since the last time (the files it holds unchanged: their size and modification time) -
         # their rows appended (the old rows copied as bytes, not read); a new file with a column the table lacks: rebuilt
         if n == len(files):
             return out
-        new = [_round_part(read_any(f), k, fill) for f, k in zip(files[n:], rounds[n:])]
+        new = [_round_part(read_any(f), k, plan, index) for f, k in zip(files[n:], rounds[n:])]
         if all(set(map(str, d.columns)) <= set(held["columns"]) for d in new):
             with atomic_path(out) as tmp:
                 shutil.copyfile(out, tmp)
                 with open(tmp, "a", encoding="utf-8", newline="") as fh:
                     for d in new:
                         d.reindex(columns=held["columns"]).to_csv(fh, header=False, index=False, lineterminator="\n")
-            _write_parts(side, out, files, stats, held["columns"], fill)
+            _write_parts(side, out, files, stats, held["columns"], plan)
             return out
-    parts = [_round_part(read_any(f), k, fill) for f, k in zip(files, rounds)]
-    df = pd.concat(_same_names(parts), ignore_index=True, sort=False)
+    parts = [_round_part(read_any(f), k, plan, index) for f, k in zip(files, rounds)]
+    df = _in_order(pd.concat(_same_names(parts), ignore_index=True, sort=False), plan)
     with atomic_path(out) as tmp:
         df.to_csv(tmp, index=False, lineterminator="\n")
-    _write_parts(side, out, files, stats, [str(c) for c in df.columns], fill)
+    _write_parts(side, out, files, stats, [str(c) for c in df.columns], plan)
     return out
 
 
-def _round_part(df: pd.DataFrame, k: Optional[int], fill: Optional[Dict[str, Any]] = None) -> pd.DataFrame:
-    """One file's rows as the whole table holds them: its round, each row's state (a file of before has none), and the
-    value an input added later had in these runs (`fill`; not in a row of no run: its inputs are its own)."""
+def table_plan(s: studies.Study, t: studies.TableSpec) -> Dict[str, Any]:
+    """Rule K: what the final table's columns are now, by the study's names - `inputs` and `outputs` in the user's order,
+    `gone` (inputs earlier rounds were given and the study no longer names), `rename` (the files' name -> the study's) and
+    `fill` (the value an input added later had before)."""
+    from dataclasses import replace
+
+    from svcore import study_edit
+    from svcore.sweeps_common import table_fill
+    try:
+        cols = study_edit.columns(studies.to_dict(replace(s, tables=[t], history=[])))
+    except (ValueError, KeyError, TypeError, AttributeError):        # a study half written: the names it gives its columns
+        cols = [{"name": n, "role": "output" if r == "output" else "hold", "text": ""} for n, r in t.roles.items()]
+    inputs = [c["name"] for c in cols if c["role"] not in ("output", "ignore")] + [c for c, r in t.roles.items() if r in ("local", "mc_seed")]
+    sent = dict.fromkeys(t.rename.get(c, c) for r in s.history for p in r.proposals if p.table == t.id for c in p.values)
+    return {"inputs": list(dict.fromkeys(inputs)), "outputs": [c["name"] for c in cols if c["role"] == "output"],
+            "gone": [c for c in sent if c not in inputs], "rename": dict(t.rename), "fill": table_fill(t),
+            # an input with values that no round has yet: there, and empty until its value then is given
+            "new": [c["name"] for c in cols if s.history and c["text"] and c["role"] not in ("output", "ignore") and c["name"] not in sent]}
+
+
+def _in_order(df: pd.DataFrame, plan: Dict[str, Any]) -> pd.DataFrame:
+    """K1: round, the run's number, state, the inputs, the outputs, the inputs no longer varied, what else the program
+    wrote, then the app's own - the same after every round. A table of no rounds keeps its own order."""
+    if "state" not in df.columns or "round" not in df.columns:
+        return df
+    for c in plan["new"]:
+        if c not in df.columns:
+            df[c] = pd.Series(index=df.index, dtype=float)
+    own = [c for c in df.columns if str(c).endswith("_returned") and str(c)[:-len("_returned")] in df.columns] \
+        + ["program_run_id", "program_run_index", "program_state", "run_id", "matched"]
+    first = ["round", "run_index", "state", *plan["inputs"], *plan["outputs"], *plan["gone"]]
+    head = [c for c in dict.fromkeys(first) if c in df.columns]
+    tail = [c for c in dict.fromkeys(own) if c in df.columns and c not in head]
+    return df[head + [c for c in df.columns if c not in head and c not in tail] + tail]
+
+
+def _study_names(df: pd.DataFrame, rename: Dict[str, str]) -> pd.DataFrame:
+    """K2: a round's columns by the study's names (`<name>_returned` too); a column there under both names is one."""
+    names = {**{f"{o}_returned": f"{c}_returned" for o, c in rename.items()}, **rename}
+    to = [names.get(str(c), str(c)) for c in df.columns]
+    if to == list(df.columns):
+        return df
+    cols: Dict[str, pd.Series] = {}
+    for i, c in enumerate(to):
+        v = df.iloc[:, i]
+        cols[c] = cols[c].where(cols[c].notna(), v) if c in cols else v
+    return pd.DataFrame(cols, index=df.index)
+
+
+def _round_part(df: pd.DataFrame, k: Optional[int], plan: Dict[str, Any], index: Dict[str, int]) -> pd.DataFrame:
+    """One file's rows as the whole table holds them: the study's names, its round, its runs' numbers (index), each row's
+    state (a file of before has none), and the value an input added later had in these runs (`fill`; not in a row of no
+    run: its inputs are its own)."""
+    df = _study_names(df, plan["rename"])
+    fill = plan["fill"]
+    if index and k is not None and "run_id" in df.columns:
+        if "run_index" in df.columns:                # the program's own count of its runs
+            df = df.rename(columns={"run_index": "program_run_index"})
+        df["run_index"] = df["run_id"].astype(str).map(index).astype("Int64")
     if "round" not in df.columns:
         df["round"] = k if k is not None else pd.NA
     foreign = pd.to_numeric(df["matched"], errors="coerce") == 0 if "matched" in df.columns else pd.Series(False, index=df.index)
@@ -3378,14 +3439,6 @@ def _round_part(df: pd.DataFrame, k: Optional[int], fill: Optional[Dict[str, Any
         else:
             df[c] = df[c].where(df[c].notna() | foreign, v)
     return df
-
-
-def _fill_of(t: studies.TableSpec) -> Dict[str, Any]:
-    """MS-1 `tables[].fill` by the table's own column names: written into the whole table, so Results, and whoever opens
-    the file alone, see the value the loop judges by."""
-    from svcore.sweeps_common import table_fill
-    own = {c: o for o, c in t.rename.items()}
-    return {own.get(c, c): v for c, v in table_fill(t).items()}
 
 
 def _same_names(parts: List[pd.DataFrame]) -> List[pd.DataFrame]:
@@ -3422,8 +3475,8 @@ def _read_parts(side: str, out: str) -> Optional[Dict[str, Any]]:
 
 
 def _write_parts(side: str, out: str, files: Sequence[str], stats: Sequence[List[int]], columns: Sequence[str],
-                 fill: Optional[Dict[str, Any]] = None) -> None:
-    atomic_write(side, json.dumps({"files": [[f, *st] for f, st in zip(files, stats)], "columns": list(columns), "fill": fill or {},
+                 plan: Dict[str, Any]) -> None:
+    atomic_write(side, json.dumps({"files": [[f, *st] for f, st in zip(files, stats)], "columns": list(columns), "plan": plan,
                                    "table": _stat(out)}))
 
 

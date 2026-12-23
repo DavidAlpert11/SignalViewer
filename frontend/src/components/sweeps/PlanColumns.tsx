@@ -190,7 +190,7 @@ export default function PlanColumns() {
   const varied = cols.filter((c) => isInput(c.role) && c.text), counts = varied.map(countOf);
   // "9 azimuth × 2 wind = 18 runs": said only where the product is the whole story (no links, conditions, samples)
   const runsOf = varied.length > 1 && pool && !pool.estimated && counts.every((n) => n !== null) && counts.reduce((a, n) => a! * n!, 1) === pool.runs
-    ? t("ecRunsOf", { parts: varied.map((c, i) => `${fmtInt(counts[i]!, lang)} \u2068${c.name}\u2069`).join(" × "), n: fmtInt(pool.runs, lang) }) : "";
+    ? t("ecRunsOf", { parts: `\u2066${varied.map((c, i) => `${fmtInt(counts[i]!, lang)} ${c.name}`).join(" × ")}\u2069`, n: fmtInt(pool.runs, lang) }) : "";
   const unread = cols.some((c) => c.role === "param" && !isOwnValues(c.text));       // said at its field
   const first = cols.find((c) => isInput(c.role) && !c.text) ?? cols.find((c) => isInput(c.role));
   const paste = async () => {
@@ -279,11 +279,11 @@ export default function PlanColumns() {
             </tbody>
           </table>
         </div>
-        <TableChanges study={study} removed={changes?.removed ?? []} />
+        <TableChanges />
         {poolError && !unread && <p className="sw-warn pl-pool-error" role="alert">{poolError}</p>}
         {own ? <GoalUnder study={own} /> : <PlanGoalLine />}
         <p className="hint pl-hint">{t("plHint")}</p>
-        <div className="card-next pl-next"><button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} →</button></div>
+        <div className="card-next pl-next"><button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button></div>
       </main>
     </div>
   );

@@ -24,4 +24,11 @@ describe("what a column of a study's table is (A3)", () => {
     const s = study({ launcher: undefined, tables: [{ id: "T1", paths: [], roles: { err: "output" }, rename: { kp: "Kp" } }] });
     expect(studyTableRoles(s, s.tables[0], [col("kp", "output"), col("err"), col("wind", "hold"), col("case", "hold", "text")])).toEqual({ kp: "param", err: "output", wind: "hold", case: "hold" });
   });
+
+  it("K: a renamed input is found under the study's name (the final table) and under the program's (a round's file, a table of before)", () => {
+    const s = study({ shared: [{ name: "gain" }], tables: [{ id: "T1", paths: [], roles: { err: "output" }, rename: { Kp: "gain" } }],
+      history: [{ round: 1, date: "", folder: "", proposals: [{ run_id: "a", table: "T1", values: { Kp: 1, Ki: 2 }, reason: "start", state: "done" }] }] });
+    for (const n of ["gain", "Kp"])
+      expect(studyTableRoles(s, s.tables[0], [col("run_index"), col(n, "output"), col("Ki"), col("err")])).toEqual({ run_index: "id", [n]: "param", Ki: "ignore", err: "output" });
+  });
 });

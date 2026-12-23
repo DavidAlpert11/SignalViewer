@@ -278,6 +278,8 @@ export interface LoopProgress {
   goal_changed?: boolean; goal_since?: number | null; goal_was?: string | null;
   target_ignored?: { target: number; goal: string } | null;
   changes?: MidStudy | null;
+  /** K4: what the columns changed since the last round do to the table of all rounds (svcore/loop.py table_changes) */
+  table_changes?: { code: string; args: Record<string, unknown>; text: string }[];
   tried: { values: Values; round: number; feasible: boolean; state?: RunState }[];
   axes: string[];
   /** default_workers (A4): the pool size used when the study sets no local_workers - null when no default applies */

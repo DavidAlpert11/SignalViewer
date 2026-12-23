@@ -24,10 +24,6 @@ export const en = {
   ecAddedFile: "{v} (in its file now)",
   ecAddedCommand: "{v} (in your command)",
   ecAddedOther: "another value",
-  ecAddedEmpty: "The table gets a column {c}; until this is answered it is empty in rounds {r}.",
-  ecAddedSet: "The table gets a column {c}; rounds {r} have {v}.",
-  ecRemoved: "{c} was taken out: its column stays in the table with what rounds {r} ran; later rounds have the value your program reports, else empty.",
-  ecRenamed: "{a} is now called {b}: one column, {b}, in every round.",
   ecResultsOnly: "Results only",
   ecResultsOnlyTip: "Changes what Results shows. The next rounds cannot use it.",
 };

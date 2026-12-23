@@ -602,10 +602,13 @@ export const resultsRead = (s: Study): string => {
 export function autoTemplate(s: Study): string {
   const t = firstTable(s)?.id ?? "";
   const scen = s.start?.scenarios?.[t] ?? {};
+  // MS-1: a renamed column goes to the program by the name it knows (`rename`: the program's -> the study's)
+  const first = Object.fromEntries(Object.entries(firstTable(s)?.rename ?? {}).map(([o, c]) => [c, o]));
+  const own = (n: string) => first[n] ?? n;
   const fields = [`"run_id": "{{run_id}}"`, `"table": "{{table}}"`,
-    ...paramNames(s).map((n) => `"${n}": {{${n}}}`),
-    ...Object.entries(scen).map(([n, vs]) => (vs.every((v) => typeof v === "number") ? `"${n}": {{${n}}}` : `"${n}": "{{${n}}}"`)),
-    ...Object.keys(s.start?.ranges?.[t] ?? {}).filter((n) => !(n in scen)).map((n) => `"${n}": {{${n}}}`),
+    ...paramNames(s).map((n) => `"${own(n)}": {{${own(n)}}}`),
+    ...Object.entries(scen).map(([n, vs]) => (vs.every((v) => typeof v === "number") ? `"${own(n)}": {{${own(n)}}}` : `"${own(n)}": "{{${own(n)}}}"`)),
+    ...Object.keys(s.start?.ranges?.[t] ?? {}).filter((n) => !(n in scen)).map((n) => `"${own(n)}": {{${own(n)}}}`),
     // EV2: the exact file the run writes, and its folder (the launcher renders both from the study's results glob)
     `"out": "{{results_file}}"`, `"out_dir": "{{results_dir}}"`];
   return `{${fields.join(", ")}}\n`;
