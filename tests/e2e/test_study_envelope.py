@@ -168,19 +168,26 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     nav = ".sw-nav [data-nav=table]:has(.sw-nav-rounds[data-rounds='3']), .sw-nav [data-nav=file-table]:has(.sw-nav-rounds[data-rounds='3'])"
     pg.wait_for_selector(nav, timeout=60000)
     pg.locator(nav).first.click()
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw")
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")
     _idle(pg)
     doc = pg.evaluate("window.__svSweeps.doc()")
     assert doc["path"].replace("\\", "/").endswith("next/collected_T1.csv")
     assert "round" in [c["name"] for c in doc["columns"]]
     # the needle: the one run with a phase margin of 5000 is drawn at the top of its axis (every run drawn)
-    pg.locator("[role=tab]", has_text="Parallel plot").first.click()
+    pg.locator(".sw-show select").select_option("all")
+    pg.locator(".sw-line-per [data-tab=runs]").click()
+    _idle(pg)
+    pg.locator(".sw-plotbar .sw-colpick-btn").click()
+    pg.locator(".sw-colpick-pop .linklike", has_text="All columns").click()
+    pg.keyboard.press("Escape")
+    pg.locator(".sw-plotbar .btn", has_text="Fit to width").click()
     pg.wait_for_selector(".pp canvas", timeout=60000)
     pg.wait_for_function("document.querySelector('.pp canvas').dataset.drawing === '0'", timeout=60000)
     assert pg.locator(".sw-plotbar .sw-count").inner_text().startswith("180 of 180")    # every run of the 3 rounds
     assert pg.evaluate(INK_RIGHT, "phase_margin") > 10, "the needle is not drawn"
-    pg.locator(".sw-colour-round").click()
-    pg.wait_for_function("Object.values(window.__svSweeps.rawViews()).some((v) => v && v.colorBy === 'round')")
+    pg.locator(".sw-colour-key").click()
+    pg.locator(".menu.ctx button", has_text="The round").click()
+    pg.wait_for_selector(".sw-colour-key:has-text('round')")                          # the round came with the runs
 
     # its table opened alone, as any table of results
     _bar_menu(pg, "Open", "Open a table")

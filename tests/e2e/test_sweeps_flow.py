@@ -9,9 +9,8 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, menu_item, pg, save_as, open_example  # noqa: E402,F401
 
-# the steps (2026-11-01 redesign; SM-E17: the goal is set in Columns and goal, "goals" names that step here); "clean" is part of the columns, "run" is a tool; "report" = Results with its
-# journal unfolded (TR7: the report itself is the top row's)
-STEP = {"raw": 0, "clean": 1, "roles": 1, "goals": 1, "results": 2, "report": 2}
+# the steps by the names the tests use: "raw" is Data (the one parallel plot), "goals" / "clean" are parts of Columns and
+# goal, "report" is Results with its journal unfolded (TR7: the report itself is the top row's)
 NAV = {"raw": "raw", "clean": "roles", "roles": "roles", "goals": "roles", "results": "results", "report": "results"}
 
 
@@ -76,9 +75,7 @@ def _fresh(pg):
     else:
         _bar_menu(pg, "Study", "Start the study over")
     pg.wait_for_selector(".sw-steps")
-    pg.wait_for_function("document.querySelector('.sw-step-btn.on .sw-step-n').innerText === '1'")
-
-
+    pg.wait_for_function("document.querySelector('.sw-step-btn.on').dataset.step === 'raw'")       # a ready table opens on Data
 
 
 def _sweep_report(pg, name, fmt="HTML"):
@@ -100,7 +97,7 @@ def _sweep_report(pg, name, fmt="HTML"):
 def _step(pg, name):
     """A step (the four of the 2026-11-01 redesign); "report": Results with the side panel's journal unfolded (TR7)."""
     pg.locator(f".sw-step-btn[data-step='{NAV[name]}']").click()
-    pg.wait_for_function(f"document.querySelector('.sw-step-btn.on .sw-step-n').innerText === '{STEP[name] + 1}'")
+    pg.wait_for_function(f"document.querySelector('.sw-step-btn.on').dataset.step === '{NAV[name]}'")
     if name == "report":
         fold = pg.locator("details.sw-journal-fold")
         if not fold.evaluate("e => e.open"):
@@ -109,11 +106,17 @@ def _step(pg, name):
 
 
 def _tab(pg, name):
-    """A results tab: sets, runs, charts, across - or the Next runs step (PLAN 2026-11-16 §7a: a step of its own)."""
+    """What is looked at, wherever it is: Data's lines (sets: per combination, runs: per run), Results' views (ranking,
+    charts, across), the Run step (next) - a ready table's after Run more from the app."""
     if name == "next":
-        pg.locator(".sw-step-btn[data-flow=next]").click()
+        if not pg.locator(".sw-step-btn[data-flow=next]").count():
+            _bar_menu(pg, "Study", "Run more from the app")
+        else:
+            pg.locator(".sw-step-btn[data-flow=next]").click()
+        pg.wait_for_selector(".sw-flow[data-flow=next]")
         return
-    pg.locator(f".sw-center-tabs button[data-tab='{name}']").click()
+    _step(pg, "raw" if name in ("sets", "runs") else "results")
+    pg.locator(f"{'.sw-line-per' if name in ('sets', 'runs') else '.sw-center-tabs'} button[data-tab='{name}']").click()
 
 
 def _more(pg):
@@ -163,9 +166,20 @@ def _holding(pg):
     return int(pg.locator(".sw-answer-n").inner_text().split()[0].replace(",", ""))
 
 
+def _compared(pg):
+    """Results' goals side by side, unfolded."""
+    _step(pg, "results")
+    fold = pg.locator(".sw-compare-fold")
+    fold.wait_for()
+    if not fold.evaluate("e => e.open"):
+        fold.locator("summary").click()
+    pg.wait_for_selector(".sw-variants tbody tr:nth-child(2)")
+
+
 def _variant_holding(pg, i):
-    if not pg.locator(".sw-variants").count():          # one goal: no comparison table, the count
+    if not pg.locator(".sw-goal-tab").nth(1).count():          # one goal: no comparison table, the count
         return _holding(pg)
+    _compared(pg)
     cell = pg.locator(".sw-variants tbody tr").nth(i).locator("td").nth(2)
     pg.wait_for_function("el => !el.innerText.includes('…')", arg=cell.element_handle())
     return int(cell.inner_text().split("/")[0])
@@ -179,25 +193,32 @@ def test_area_switch_keeps_recordings(pg):
     pg.wait_for_selector(".rail", state="visible")
 
 
-def test_raw_results_table_and_plot(pg, tmp_path):
+def test_data_has_one_plot_with_its_table(pg, tmp_path):
+    """SF: Data draws a line per combination or per run with the table of the same lines under it; a ready table opens on
+    it, says how it read the columns, and its main button is Set the goal."""
     _fresh(pg)
-    assert "810 runs" in pg.locator(".sw-step-btn").nth(0).inner_text()
-    assert "Rows 1–100 of 810" in pg.locator(".sw-raw").inner_text()
+    assert "810 runs" in pg.locator(".sw-step-btn[data-step=raw]").inner_text()
+    assert "3 columns that you choose, 3 conditions, 5 results" in pg.locator("[data-testid=sw-read-as]").inner_text()
+    assert pg.locator(".sw-main-act").inner_text() == "Set the goal"
+    assert pg.locator(".pp canvas").count() == 1
+    pg.wait_for_selector(".sw-sets-table tbody tr")
+    _tab(pg, "runs")
+    pg.wait_for_selector(".sw-raw:has-text('Rows 1–100 of 810')")
     pg.locator(".sw-raw .sw-table th", has_text="energy_wh").click()                 # sort
-    pg.locator(".sw-center-tabs button", has_text="Parallel plot").click()
-    pg.wait_for_selector(".pp canvas")
     assert "810 of 810" in pg.locator(".sw-plotbar .sw-count").inner_text()
-    # zoom: the buttons (and the wheel); kept when the tab changes
+    # zoom: the buttons (and the wheel); kept when another step was shown
     pg.locator(".sw-zoom button[aria-label^='Zoom in']").click()
     pg.wait_for_function("document.querySelector('.pp canvas')?.dataset.zoom === '1.25'")
-    pg.locator(".sw-center-tabs button", has_text="Table").click()
-    pg.locator(".sw-center-tabs button", has_text="Parallel plot").click()
+    _step(pg, "results")
+    _step(pg, "raw")
     pg.wait_for_function("document.querySelector('.pp canvas')?.dataset.zoom === '1.25'")
-    # a click on a column's name colours by it
     pg.locator(".pp-axis-name", has_text="energy_wh").click()
-    pg.wait_for_selector(".sw-plotbar .hint:has-text('energy_wh')")
-    # the table to a file: the save dialog at once, HTML first on the plot's tab - the plot as it was
-    pg.locator(".sw-nav button[aria-label^='Export the table']").click()
+    pg.locator(".sw-axis-menu button", has_text="Colour the lines by this").click()
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".sw-colour-key:has-text('energy_wh')")
+    # the table with its plot as a page: as it was
+    pg.locator(".sw-plotbar .sw-export-menu").click()
+    pg.locator(".menu.ctx button", has_text="the table with its plot").click()
     assert pg.locator(".savename select").input_value() == "3"
     save_as(pg, "raw_plot.html")
     pg.wait_for_selector(".toast:has-text('raw_plot.html')")
@@ -205,19 +226,47 @@ def test_raw_results_table_and_plot(pg, tmp_path):
     assert "<canvas" in html and "kp_roll" in html and '"colorBy": "energy_wh"' in html and '"k": 1.25' in html
     pg.locator(".sw-zoom .btn", has_text="Reset zoom").click()
     pg.wait_for_function("document.querySelector('.pp canvas')?.dataset.zoom === '1.00'")
-    pg.locator(".sw-center-tabs button", has_text="Table").click()
-    pg.locator(".sw-nav button[aria-label^='Export the table']").click()
+    pg.locator(".sw-plotbar .sw-export-menu").click()
+    pg.locator(".menu.ctx button", has_text="the whole table").click()
     assert pg.locator(".savename select").input_value() == "0"
     save_as(pg, "raw.csv")
     pg.wait_for_selector(".toast:has-text('raw.csv')")
     assert len(open(os.path.join(pg.env["out"], "raw.csv")).read().splitlines()) == 811
-    # S2c: Parquet, the table as the study edits it, with its recipe beside it
+    # S2c: Parquet, the table as the study edits it, with its recipe beside it (the tables' list has it too)
     pg.locator(".sw-nav button[aria-label^='Export the table']").click()
     save_as(pg, "raw.parquet")
     pg.wait_for_selector(".toast:has-text('raw.parquet')")
     import pandas as pd
     assert len(pd.read_parquet(os.path.join(pg.env["out"], "raw.parquet"))) == 810
     assert os.path.exists(os.path.join(pg.env["out"], "raw.parquet.recipe.json"))
+
+
+def test_results_has_no_plot_and_show_in_data_brings_the_line(pg):
+    """SF: Results is where it is decided - the best with every input, the ranking, why the others fail; the lines are
+    Data's. A range dragged there stays when the lines switch and never changes the ranking; the star's line is thick."""
+    _fresh(pg)
+    _the_goal(pg)
+    _step(pg, "raw")
+    pg.wait_for_function("document.querySelector('.pp canvas')?.dataset.star === '1'")
+    assert "energy_wh 47.86" in pg.locator("[data-testid=sw-star-line]").inner_text()
+    pg.evaluate("window.__svSweeps.filter('kp_roll', {kind: 'ranges', ranges: [[0.24, 0.31]]})")
+    pg.wait_for_selector(".sw-plotbar .btn:has-text('Clear 1 filters')")
+    kept = pg.locator(".sw-sets-table tbody tr").count()
+    _tab(pg, "runs")
+    pg.wait_for_function(f"document.querySelector('.sw-plotbar .sw-count').innerText.startsWith('{kept * 18} of 810')")
+    pg.wait_for_selector(f".sw-raw:has-text('of {kept * 18}')")
+    _step(pg, "results")
+    assert pg.locator(".pp canvas").count() == 0 and pg.locator(".sw-plotbar").count() == 0
+    assert pg.locator(".sw-sets-table tbody tr").count() == 12 > kept
+    card = pg.locator("[data-testid=sw-best]").inner_text()
+    assert all(x in card for x in ("kp_roll = 0.2", "ki_roll = 0.02", "filter_hz = 10", "47.86"))
+    pg.locator("[data-testid=sw-why-others] summary").click()
+    assert "roll_error_deg <= 5" in pg.locator("[data-testid=sw-why-others]").inner_text()
+    pg.evaluate("window.__svSweeps.filter('kp_roll', null)")
+    pg.locator("[data-testid=sw-best] .sw-show-in-data").click()
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-detail")
+    assert pg.locator(".sw-line-per [data-tab=sets]").get_attribute("aria-selected") == "true"
+    pg.wait_for_selector(".sw-sets-table tr.pinned")
 
 
 def test_clean_scenarios_and_parameters(pg):
@@ -231,13 +280,13 @@ def test_clean_scenarios_and_parameters(pg):
         assert radio(c, "hold")
     for c in ("kp_roll", "ki_roll", "filter_hz"):
         assert radio(c, "param")
-    stat = lambda label: pg.locator(".sw-shape .sw-stat", has_text=label).locator(".sw-stat-value").inner_text()
-    assert stat("Parameter sets") == "45" and stat("Combinations to hold in") == "18"
+    stat = lambda label: pg.locator(".sw-shape .sw-stat", has_text=label).first.locator(".sw-stat-value").inner_text()
+    assert stat("Combinations") == "45" and stat("Scenarios to hold in") == "18"
     pg.locator("select[aria-label='Role of ki_roll']").select_option("hold")                                                 # what if ki were a scenario
-    pg.wait_for_function("[...document.querySelectorAll('.sw-shape .sw-stat')].some(e => e.innerText.includes('Combinations') && e.innerText.includes('54'))")
-    assert stat("Parameter sets") == "15"
+    pg.wait_for_function("[...document.querySelectorAll('.sw-shape .sw-stat')].some(e => e.innerText.includes('Scenarios') && e.innerText.includes('54'))")
+    assert stat("Combinations") == "15"
     pg.locator(".sw-toolrow .btn", has_text="Reset to guessed roles").click()
-    pg.wait_for_function("[...document.querySelectorAll('.sw-shape .sw-stat')].some(e => e.innerText.includes('Combinations') && e.innerText.includes('18'))")
+    pg.wait_for_function("[...document.querySelectorAll('.sw-shape .sw-stat')].some(e => e.innerText.includes('Scenarios') && e.innerText.includes('18'))")
 
 
 def test_goals_compared_and_or(pg):
@@ -246,24 +295,24 @@ def test_goals_compared_and_or(pg):
     first = _variant_holding(pg, 0)
     assert 5 <= first <= 20
     pg.locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()        # goal 2: a tighter roll limit
-    pg.wait_for_selector(".sw-variants tbody tr:nth-child(2)")
     _condition(pg, "roll_error_deg", "<=", 4)
+    _compared(pg)
     pg.wait_for_function(f"(() => {{ const c = document.querySelectorAll('.sw-variants tbody tr')[1].querySelectorAll('td')[2].innerText; return !c.includes('…') && +c.split('/')[0] < {first}; }})()")
     # or: either condition is enough - more sets (More options)
+    _step(pg, "goals")
     _more(pg)
     pg.locator(".sw-andor button", has_text="or").first.click()
+    _compared(pg)
     pg.wait_for_function(f"(() => {{ const c = document.querySelectorAll('.sw-variants tbody tr')[1].querySelectorAll('td')[2].innerText; return !c.includes('…') && +c.split('/')[0] > {first}; }})()")
     pg.locator(".sw-variants tbody tr").first.click()                               # goal 1 is the one shown
-    _step(pg, "results")
     pg.wait_for_function(f"+document.querySelector('.sw-answer-n')?.innerText.split(' ')[0] === {first}")
 
 
 def test_results_filter_keep_exclude_export_and_why(pg):
     _fresh(pg)
     _the_goal(pg)
-    _step(pg, "results")
+    _step(pg, "raw")
     pg.wait_for_selector(".sw-table tbody tr")
-    pg.wait_for_selector(".sw-best-card[data-testid=sw-best]")     # SX6: the card above the plot is in place before the drag
     rows = lambda: pg.locator(".sw-table-wrap .sw-table tbody tr").count()
     total = rows()
     b = pg.locator(".pp canvas").bounding_box()
@@ -341,7 +390,7 @@ def test_save_reopen_and_close(pg):
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .fs-row", has_text="drone.svsweep").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function(f"document.querySelectorAll('.sw-pills .sw-tbl-pill').length === {n + 1}")
-    assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == "2"              # where it was saved: Columns and goal
+    assert pg.locator(".sw-step-btn.on").get_attribute("data-step") == "roles"              # where it was saved: Columns and goal
     pg.wait_for_function("document.querySelectorAll('.sw-limit-met').length === 2")
     pg.locator(".sw-pills .sw-tbl-pill.on .x").click()
     pg.wait_for_function(f"document.querySelectorAll('.sw-pills .sw-tbl-pill').length === {n}")
@@ -350,7 +399,7 @@ def test_save_reopen_and_close(pg):
 def test_two_sweeps_merged(pg):
     _merged_example(pg)
     _step(pg, "roles")
-    pg.wait_for_function("+[...document.querySelectorAll('.sw-shape .sw-stat')].find(e => e.innerText.includes('Parameter sets')).querySelector('.sw-stat-value').innerText > 45")
+    pg.wait_for_function("+[...document.querySelectorAll('.sw-shape .sw-stat')].find(e => e.innerText.includes('Combinations')).querySelector('.sw-stat-value').innerText > 45")
 
 
 def test_a_table_with_no_parameter_still_opens(pg, tmp_path):
@@ -359,18 +408,20 @@ def test_a_table_with_no_parameter_still_opens(pg, tmp_path):
     _bar_menu(pg, "Open", "Open a table") if pg.locator(".sw-welcome").count() == 0 else pg.locator(".sw-welcome .sw-open-any").click()
     goto_folder(pg, str(tmp_path))
     pg.locator(".dialog .fs-row", has_text="flat.csv").click(); pg.click(".dialog-foot .btn.primary")
-    pg.wait_for_selector(".sw-raw .sw-table")                                        # the raw results first, always
+    pg.wait_for_selector(".sw-raw .sw-table")                                        # drawn and listed as it is, always
+    pg.wait_for_selector(".pp canvas")
+    assert pg.locator(".sw-line-per [data-tab=sets]").is_disabled()                  # no combination before a parameter
     _step(pg, "results")
     pg.wait_for_selector(".sw-banner:has-text('No column is a parameter')")
     pg.locator(".sw-banner .btn", has_text="Columns").click()
     pg.locator("select[aria-label='Role of a']").select_option("param")
-    pg.wait_for_function("+[...document.querySelectorAll('.sw-shape .sw-stat')].find(e => e.innerText.includes('Parameter sets')).querySelector('.sw-stat-value').innerText === 4")
+    pg.wait_for_function("+[...document.querySelectorAll('.sw-shape .sw-stat')].find(e => e.innerText.includes('Combinations')).querySelector('.sw-stat-value').innerText === 4")
 
 
 def test_one_place_for_each_control(pg):
     _fresh(pg)
     _the_goal(pg)
-    _step(pg, "results")
+    _step(pg, "raw")
     pg.wait_for_selector(".pp-axis-name")
     _idle(pg)                                     # W11: the answer (and its rank axis) in before the axes are read
     names = lambda: [x.strip() for x in pg.locator(".pp-axis-name").all_inner_texts()]
@@ -476,22 +527,24 @@ def test_take_out_a_merged_table_delete_a_goal_and_column_groups(pg):
     pg.locator(".sw-table-item").nth(2).locator("button[aria-label^='Remove']").click()   # the merged table out again
     pg.locator(".dialog .btn.primary").click()                                   # it cannot be read again: asked first
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 2")
-    pg.wait_for_function("document.querySelector('.sw-step-btn').innerText.includes('810 runs')")   # back on the first table
+    pg.wait_for_function("document.querySelector('.sw-step-btn[data-step=raw]').innerText.includes('810 runs')")   # back on the first table
     pg.locator(".sw-table-item .sw-table-name").first.click()
-    # the raw table: only the outputs
+    # the runs' table: only the outputs
+    _tab(pg, "runs")
     pg.locator(".sw-raw .sw-colpick-btn").click()
     pg.locator(".sw-colpick-pop .linklike", has_text="Outputs only").click()
     pg.keyboard.press("Escape")
     heads = [h.strip() for h in pg.locator(".sw-raw thead th").all_inner_texts()]
     assert heads[0].startswith("roll_error_deg") and "kp_roll" not in " ".join(heads)
+    _tab(pg, "sets")
     # a goal deleted from its tab
     _the_goal(pg)
     pg.locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()
     pg.wait_for_function("document.querySelectorAll('.sw-goal-tab').length === 2")
     pg.locator(".sw-goal-tab").nth(1).locator(".sw-tag-x").click()
     pg.wait_for_function("document.querySelectorAll('.sw-goal-tab').length === 1")
-    # results: parameters and the goal only
-    _step(pg, "results")
+    # the lines: parameters and the goal only
+    _step(pg, "raw")
     pg.wait_for_selector(".sw-table th:has-text('worst')")                          # the answer to this goal is in
     pg.locator(".sw-plotbar .sw-colpick-btn").click()
     pg.locator(".sw-colpick-pop .linklike", has_text="Parameters and the goal").click()
@@ -557,7 +610,7 @@ def test_undo_redo_and_the_studies_open_again(pg):
     pg.wait_for_selector(".app")
     _to_sweeps(pg)
     pg.wait_for_selector(".sw-steps")
-    assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == "2"
+    assert pg.locator(".sw-step-btn.on").get_attribute("data-step") == "roles"
     assert pg.locator(".sw-goal-table tr.sw-goal-on").count() == 1
     assert undo.is_disabled()                                        # what was reopened is not a change to undo
 
@@ -574,7 +627,7 @@ def test_many_columns_scroll_pick_and_panels(pg, tmp_path):
                 rows.append(f"{sc},{p},{q}," + ",".join(str(p * q + i * 0.1 + (sc == 'b')) for i in range(40)))
     f.write_text("\n".join(rows) + "\n")
     _open_table(pg, tmp_path, "wide.csv")
-    _step(pg, "results")
+    _step(pg, "raw")
     pg.wait_for_selector(".pp canvas")
     # every column: the plot is wider than the screen and scrolls
     pg.locator(".sw-plotbar .sw-colpick-btn").click()
@@ -605,6 +658,7 @@ def test_many_columns_scroll_pick_and_panels(pg, tmp_path):
     pg.keyboard.press("Escape")
     assert pg.locator(".sw-colpick-pop").count() == 0
     # the steps' panel: dragged wider, then hidden and shown again
+    _step(pg, "results")
     left = pg.locator(".sw-left")
     w0 = left.bounding_box()["width"]
     r = pg.locator(".sw-study > .resizer").first.bounding_box()
@@ -646,10 +700,10 @@ def test_the_sets_that_hold_sorted_and_exported(pg):
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".sw-sets-table th:has-text('settle_time_s')")
     # export: the sets, as shown
-    pg.locator(".sw-sets-bar .btn", has_text="Export").click()
+    pg.locator(".sw-best-acts [data-act=export]").click()
     pg.locator(".menu.ctx button", has_text="a row each").click()
     save_as(pg, "holding_sets.csv")
-    pg.wait_for_selector(".toast:has-text('sets written')")
+    pg.wait_for_selector(".toast:has-text('combinations written')")
     with open(os.path.join(pg.env["out"], "holding_sets.csv"), encoding="utf-8-sig") as f:
         got = list(csv.reader(f))
     assert len(got) - 1 == holding and any(h.startswith("settle_time_s") for h in got[0])
@@ -657,7 +711,7 @@ def test_the_sets_that_hold_sorted_and_exported(pg):
     assert [float(r[k]) for r in got[1:]] == kp                                     # the table's order
     assert {r[1] for r in got[1:]} == {"1"}                                         # every one holds
     # and their runs
-    pg.locator(".sw-sets-bar .btn", has_text="Export").click()
+    pg.locator(".sw-best-acts [data-act=export]").click()
     pg.locator(".menu.ctx button", has_text="Their runs").click()
     save_as(pg, "holding_runs.csv")
     pg.wait_for_selector(".toast:has-text('runs written')")
@@ -844,6 +898,8 @@ def test_a_narrow_window_nothing_overlaps(pg):
             continue                                                        # the last step: Back only
         a, b = boxes[:2]
         assert a["x"] + a["width"] <= b["x"] + 1 or a["y"] + a["height"] <= b["y"] + 1      # side by side, or one under the other
+    _step(pg, "raw")
+    assert pg.evaluate("document.querySelector('.app').scrollWidth") <= 1024
     bar = pg.locator(".sw-plotbar")
     assert bar.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
     pg.set_viewport_size({"width": 1440, "height": 900})
@@ -894,7 +950,7 @@ def test_the_next_runs_map_fills_its_place(pg):
 
 def test_nothing_holds_leads_somewhere(pg):
     """R48-A6: with no set holding, the best set's box is not a dead end - it names the limit that blocks most and leads
-    to the Goal step's line of what blocks, and to Decide's "what it would take"."""
+    to what blocks (Why the others do not hold, open), and to Decide's "what it would take"."""
     _fresh(pg)
     _the_goal(pg)
     _condition(pg, "roll_error_deg", "<=", 1.5)
@@ -903,14 +959,11 @@ def test_nothing_holds_leads_somewhere(pg):
     _step(pg, "results")
     box = pg.locator(".sw-center [data-testid=sw-best-none]")
     box.wait_for()
-    assert "roll_error_deg <= 1.5" in box.inner_text() and "would hold without it" in box.inner_text()
-    # R48-J2: said once - "0 of 45 hold" is the count's; the best set's box does not say it again
-    assert pg.locator(".sw-left").inner_text().lower().count("no set holds") == 0
-    assert "none is ranked" not in box.inner_text()
-    box.locator("button[data-go=roles]").click()
-    pg.wait_for_function("document.querySelector('.sw-step-btn.on')?.dataset.step === 'roles'")
-    pg.locator("[data-testid=sw-blockers]").wait_for()
-    _step(pg, "results")
+    why = pg.locator("[data-testid=sw-why-others]")                  # open by itself: it is the answer
+    assert why.evaluate("e => e.open") and "roll_error_deg <= 1.5" in why.inner_text()
+    why.locator("[data-testid=sw-blockers]").wait_for()
+    # R48-J2: said once - "0 of 45 hold" is the count's
+    assert pg.locator(".sw-left").inner_text().lower().count("no combination holds") == 0
     pg.locator(".sw-center [data-testid=sw-best-none] button[data-go=decide]").click()
     pg.wait_for_function("window.__svSweeps.doc().view.center === 'across'")
     assert pg.locator(".sw-center-tabs [data-tab=across]").get_attribute("aria-selected") == "true"
@@ -939,7 +992,7 @@ def test_the_optimization_in_the_plots(pg):
     _condition(pg, "roll_error_deg", "<=", 5)
     _optimize(pg, "energy_wh", "min")
     _optimize(pg, "settle_time_s", "min")
-    _step(pg, "results")
+    _step(pg, "raw")
     pg.wait_for_selector(".sw-sets-table tbody tr")
     pg.wait_for_function("[...document.querySelectorAll('.pp-axis-name')].some(e => e.innerText.startsWith('score'))")
     names = pg.locator(".pp-axis-name").all_inner_texts()
@@ -955,7 +1008,7 @@ def test_the_sets_that_hold_as_an_interactive_plot(pg):
     pg.wait_for_selector(".sw-table th:has-text('worst')")
     holding = _holding(pg)
     pg.wait_for_function(f"document.querySelectorAll('.sw-sets-table tbody tr').length === {holding}")   # Show: Holds
-    pg.locator(".sw-sets-bar .btn", has_text="Export").click()
+    pg.locator(".sw-best-acts [data-act=export]").click()
     pg.locator(".menu.ctx button", has_text="interactive plot").click()
     save_as(pg, "holding_plot.html")
     pg.wait_for_selector(".toast:has-text('holding_plot.html')")
@@ -968,7 +1021,7 @@ def test_an_axis_taken_off_comes_back(pg):
     the bar - one click brings it back."""
     _fresh(pg)
     _the_goal(pg)
-    _step(pg, "results")
+    _step(pg, "raw")
     pg.wait_for_selector(".pp-axis-name")
     assert "(add / remove)" in pg.locator(".sw-plotbar .sw-colpick-btn").inner_text()
     pg.locator(".pp-axis-name", has_text="ki_roll").click()
@@ -1108,7 +1161,7 @@ def test_the_best_set_while_editing_a_goal(pg):
     _optimize(pg, "energy_wh", "min")
     # SX6: the Goal step keeps one live line - how many hold, the best goal, the way to Results; the card is Results'
     pg.wait_for_selector(".sw-side-step .sw-best-line:has-text('best energy_wh')")
-    assert "parameter sets hold" in pg.locator(".sw-goal-count").inner_text()
+    assert "combinations hold" in pg.locator(".sw-goal-count").inner_text()
     assert pg.locator(".sw-best-card").count() == 0
     _optimize(pg, "roll_error_deg", "min")
     w = lambda i, v: (pg.locator(".sw-goal-table input[aria-label^='Weight of']").nth(i).fill(v),
@@ -1125,30 +1178,37 @@ def test_the_best_set_while_editing_a_goal(pg):
     assert pg.locator(".sw-left .sw-best").count() == 0                      # shown once
     card.locator(".btn", has_text="Open it").click()
     pg.wait_for_selector(".sw-detail")
-    assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == "3"
-    card.locator(".btn[data-act=near]").click()                              # a table alone: Next runs, near the best
+    assert pg.locator(".sw-step-btn.on").get_attribute("data-step") == "results"
+    assert card.locator(".btn[data-act=near]").count() == 0                  # a ready table: only after Run more from the app
+    _tab(pg, "next")
+    _step(pg, "results")
+    card.locator(".btn[data-act=near]").click()                              # a table alone: Run, near the best
     pg.wait_for_selector(".sw-flow[data-flow=next]")
     assert pg.evaluate("window.__svSweeps.doc().view.next.kinds") == ["best"]
 
 
 def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
-    """2026-11-01 redesign: data, columns, goal, results (and Next runs, PLAN 2026-11-16 §7a: a step of its own); the
+    """SF: columns and goal, data, results (Run once it is asked for); the
     goal is one table - a limit on a column is a filter on it (an output in every scenario, a parameter too), emptied
     it is gone; what to optimize beside it; the results: parameter sets, all runs, charts, report; undo beside Keep."""
     _fresh(pg)
-    assert pg.locator(".sw-step-btn").all_inner_texts()[0].startswith("1\nData")
-    assert pg.locator(".sw-step-btn").count() == 4 and pg.locator(".sw-area-btn").count() == 0
+    names = lambda: [x.split("\n")[1] for x in pg.locator(".sw-step-btn").all_inner_texts()]
+    assert names() == ["Columns and goal", "Data", "Results"]
+    _tab(pg, "next")
+    assert names() == ["Columns and goal", "Run", "Data", "Results"] and pg.locator(".sw-kind").count() == 6
+    _step(pg, "raw")
+    assert len(names()) == 4                                      # it stays
     _step(pg, "goals")
     # review C1: no limit yet - not "45 of 45 hold" but every set shown, none judged
     pg.wait_for_selector(".sw-goal-count .sw-no-goal")
     assert "none judged" in pg.locator(".sw-goal-count").inner_text() and _holding(pg) == 45
-    assert pg.locator(".sw-step-btn[data-step='results']").inner_text().endswith("No limits yet · 45 sets")
+    assert pg.locator(".sw-step-btn[data-step='results']").inner_text().endswith("No limits yet · 45 combinations")
     _condition(pg, "kp_roll", "<=", 0.2)                          # a parameter: 3 of its 5 values
     pg.wait_for_function("document.querySelector('.sw-answer-n').innerText.startsWith('27 ')")
     _condition(pg, "roll_error_deg", "<=", 4)
     row = pg.locator(".sw-goal-table tr[data-col='roll_error_deg']")
     pg.wait_for_selector(".sw-goal-table tr[data-col='roll_error_deg'] .sw-limit-met")
-    assert "sets meet it" in row.inner_text()
+    assert "combinations meet it" in row.inner_text()
     n = _holding(pg)
     assert 0 < n < 27
     box = pg.locator("input[aria-label='kp_roll at most']")
@@ -1157,14 +1217,16 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     _optimize(pg, "energy_wh", "min")
     pg.wait_for_selector(".sw-best-line:has-text('best energy_wh')")
     _step(pg, "results")
-    tabs = pg.locator(".sw-center-tabs button").all_inner_texts()
+    assert pg.locator(".sw-center-tabs [role=tab]").all_inner_texts() == ["Ranking", "Charts", "Decide"]   # TR7: no Report (the top row's)
+    _step(pg, "raw")
     # the two kinds of lines say how many they draw (owner, 2026-11-03: the tabs looked the same)
-    assert tabs == ["Parameter sets · 45", "All runs · 810", "Charts", "Decide"]   # TR1: + Across a column; TR7: no Report (the top row's)
+    assert pg.locator(".sw-line-per button").all_inner_texts() == ["One line per combination · 45", "One line per run · 810"]
+    _step(pg, "results")
     assert pg.locator(".sw-plotbar .sw-undo").count() == 0       # SM-E20: one Undo for the area - the top row's
     pg.locator(".topbar button[aria-label='Undo']").click()                   # the last change undone (the optimize choice with it)
-    pg.wait_for_function("!document.querySelector('.sw-best')")
+    pg.wait_for_function("!document.querySelector('[data-testid=sw-best]')")
     pg.locator(".topbar button[aria-label='Redo']").click()
-    pg.wait_for_selector(".sw-best:has-text('kp_roll = ')")
+    pg.wait_for_selector("[data-testid=sw-best]:has-text('kp_roll = ')")
     _tab(pg, "runs")
     pg.wait_for_selector(".sw-what-line[data-mode=runs][title^='A line per run']")
 
@@ -1174,13 +1236,14 @@ def test_all_runs_shows_the_scenarios(pg):
     after the parameters; Parameter sets has none (a set holds over all of them)."""
     open_example(pg, "sweepTable")
     pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc()?.view.step === 'results'")
+    _tab(pg, "sets")
     sets = pg.evaluate("window.__svAxes()")
     assert not any(a.startswith("scenario_") for a in sets), sets
-    pg.locator("[role=tab]", has_text="All runs").first.click()
+    _tab(pg, "runs")
     pg.wait_for_function("window.__svSweeps.idle() && window.__svAxes().includes('scenario_gusts')")
     runs = pg.evaluate("window.__svAxes()")
     assert runs[3:6] == ["scenario_wind_mps", "scenario_payload_kg", "scenario_gusts"], runs
-    pg.locator("[role=tab]", has_text="Parameter sets").first.click()
+    _tab(pg, "sets")
     pg.wait_for_function("!window.__svAxes().includes('scenario_gusts')")
 
 
@@ -1199,8 +1262,7 @@ def test_sweeps_runs_tab_pareto_and_clear(pg):
     pg.locator(".sw-rankby .btn").click()
     pg.wait_for_selector(".sw-pane select >> nth=0")
     assert pg.locator(".sw-pane").first.locator("select").first.input_value() == "pareto"
-    tabs = pg.locator(".sw-center-tabs button").all_inner_texts()
-    assert tabs[0] == "Parameter sets · 45" and tabs[1] == "All runs · 810"
+    assert pg.locator(".sw-line-per button").all_inner_texts() == ["One point per combination · 45", "One point per run · 810"]
     # Clear > everything: closed, the notice's Undo opens it again
     pg.locator(".topbar .file-menu-btn").click()                                   # CC2: File ▾ → Clear ▸
     pg.locator(".menu.ctx button", has_text="Clear").first.hover()
@@ -1215,7 +1277,7 @@ def test_no_limit_in_the_goal_nothing_holds_or_fails(pg):
     """Review 2026-11-25 (C1, round 2): with no limit the results said "none judged" beside "Hold every condition 45 /
     Fail 0", "Show: Holds (45)" and a green ✓ on every row. Now "–" there, every set shown; a limit brings them back."""
     _fresh(pg)
-    _step(pg, "results")
+    _step(pg, "raw")
     pg.wait_for_selector(".sw-groups .sw-group[data-group='holds']")
     assert pg.inner_text(".sw-group[data-group='holds'] .sw-group-n") == "–"
     assert pg.inner_text(".sw-group[data-group='fails'] .sw-group-n") == "–"
@@ -1224,7 +1286,7 @@ def test_no_limit_in_the_goal_nothing_holds_or_fails(pg):
     assert pg.locator(".sw-sets-table td.st-2.ok").count() == 0 and pg.locator(".sw-sets-table td.st-2", has_text="✓").count() == 0
     _step(pg, "goals")
     _condition(pg, "roll_error_deg", "<=", 5)
-    _step(pg, "results")
+    _step(pg, "raw")
     pg.wait_for_function("document.querySelector(\".sw-group[data-group='holds'] .sw-group-n\").innerText !== '–'")
     assert pg.locator(".sw-show select").input_value() == "holds"
     assert pg.locator(".sw-sets-table td.st-2.ok").count() > 0
@@ -1237,7 +1299,7 @@ def test_the_report_has_one_place_and_returns_to_sweeps(pg):
     _fresh(pg)
     _the_goal(pg)
     _step(pg, "results")
-    pg.locator(".sw-center-tabs button[data-tab='sets']").wait_for()
+    pg.locator(".sw-center-tabs button[data-tab='ranking']").wait_for()
     assert pg.locator("[data-tab='report']").count() == 0
     assert pg.locator("details.sw-journal-fold").count() == 1          # the journal moved to Results' side panel
     report = pg.locator(".areas button[data-area=report]")

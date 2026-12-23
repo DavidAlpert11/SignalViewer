@@ -803,7 +803,8 @@ export const sweepsIdle = () => !askPending && !runsPending && !tabPending && !u
   },     // SX3: a part of the question set (the goal...)   // C6: a part of the study shown (the navigator's clicks, C7)
   filters: () => useSweeps.getState().studies[useSweeps.getState().active]?.view.filters ?? {},       // a drag's exact range
   // an exact brush on an axis of the plot on screen (a text column's by its labels), as a drag would set it
-  filter: (name: string, f: Filter | { kind: "labels"; labels: string[] }) => {
+  filter: (name: string, f: Filter | { kind: "labels"; labels: string[] } | null) => {
+    if (!f) { useSweeps.getState().setFilter(name, null); return; }
     const s = useSweeps.getState().studies[useSweeps.getState().active];
     const cols = s?.view.mode === "runs" && s.answer?.runs ? s.answer.runs.columns : s?.answer?.sets ?? [];
     const labels = cols.find((c) => c.name === name)?.labels ?? [];

@@ -36,16 +36,18 @@ def test_old_study_opens_with_automatic_groups_only(pg):
         if pg.locator(".sw-step-btn.on").get_attribute("data-step") == "results":
             break
     _step(pg, "results")
+    held = int(pg.locator(".sw-answer-n").inner_text().split()[0].replace(",", ""))
+    _step(pg, "raw")
     pg.wait_for_selector(".sw-groups .sw-group[data-group='all']")
     assert pg.locator(".sw-groups .sw-group:not(.auto)").count() == 0
     holds = pg.locator(".sw-group[data-group='holds'] .sw-group-n").inner_text()
-    assert int(holds.replace(",", "")) == int(pg.locator(".sw-answer-n").inner_text().split()[0].replace(",", ""))
+    assert int(holds.replace(",", "")) == held
 
 
 def test_brush_to_group_colour_eye_and_table(pg):
     _fresh(pg)
     _the_goal(pg)
-    _step(pg, "results")
+    _step(pg, "raw")
     pg.wait_for_selector(".sw-table tbody tr")
     pg.locator(".sw-show select").select_option("all")                          # every set (Show: Holds first)
     pg.wait_for_function("document.querySelector('.sw-show select').value === 'all'")
@@ -85,7 +87,7 @@ def test_a_group_click_shows_and_its_menu_acts(pg):
     group says why it waits for a brush, and a first-time how-to."""
     _fresh(pg)
     _the_goal(pg)
-    _step(pg, "results")
+    _step(pg, "raw")
     pg.wait_for_selector(".sw-table tbody tr")
     save = pg.locator("[data-testid=sw-grp-save]")
     assert save.is_disabled() and "drag along an axis" in save.get_attribute("title")
@@ -94,7 +96,7 @@ def test_a_group_click_shows_and_its_menu_acts(pg):
     stats = pg.locator("[data-testid=sw-grp-stats]")
     stats.wait_for()
     holds = int(pg.locator(".sw-group[data-group=holds] .sw-group-n").inner_text().replace(",", ""))
-    assert f"{holds} of 45 sets" in stats.inner_text() and "energy_wh" in stats.inner_text()
+    assert f"{holds} of 45 combinations" in stats.inner_text() and "energy_wh" in stats.inner_text()
     pg.locator(".sw-show select").select_option("all")
     pg.wait_for_function(f"document.querySelectorAll('.sw-sets-table tbody tr.in-group').length === Math.min({holds}, document.querySelectorAll('.sw-sets-table tbody tr').length)")
     # compare: the fails against the active group (holds)
@@ -105,6 +107,6 @@ def test_a_group_click_shows_and_its_menu_acts(pg):
     assert "Difference" in cmp.inner_text() and cmp.locator("tbody tr").count() >= 2
     # keep only the holding ones: a Keep step on the whole table
     stats.locator("button[data-act=keep]").click()
-    pg.wait_for_selector(f".sw-hide-box:has-text('kept {holds} parameter sets')")
+    pg.wait_for_selector(f".sw-hide-box:has-text('kept {holds} combinations')")
     pg.locator("[data-testid=sw-grp-howto] .iconbtn").click()
     assert pg.locator("[data-testid=sw-grp-howto]").count() == 0
