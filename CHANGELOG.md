@@ -34,6 +34,7 @@
 
 ### Fixed
 
+- **Sweeps: a round cut off by a crash, a power cut, a full disk or closing the app goes on.** The study was stuck, and *Merge now* could show a wrong best; now the next press runs only the missing runs. Closing the app while runs are going asks: keep running, stop and go on later, or cancel. The PC does not go to sleep while runs are going. A round whose first five runs fail for the same reason pauses and waits for you. A run's log keeps its first and last part only (2 MB).
 - **Sweeps: a round in which every run fails no longer breaks the study** (Results stayed empty for ever; also in 1.62.0). A round is not sent when the program is not on this PC, also from the command line.
 - **Sweeps: the app says when the program changed between rounds**, and offers not to count the earlier ones. Run and Results always show the same best. A study copied together with its program runs its own copy.
 - **Sweeps, what is sent to others:** the best in Excel has a sheet with the study, goal, limits and what it was computed on; the report no longer names folders of your PC.

@@ -35,6 +35,23 @@ export async function saveAll(saveWs: () => Promise<boolean>): Promise<boolean> 
 }
 
 let allowClose = false;
+
+/** U2: a round of runs in this app, before it closes: it goes on without the window (`keep`), is ended and goes on later
+ *  (`stop`), or nothing closes (null). `ending`: the app itself ends (an update) - there is no going on without it. */
+export interface RoundRunning { study: string; name: string; round: number; sent: number; done: number; left: number; ends_at?: number | null }
+export const roundsAsk = { rounds: [] as RoundRunning[], ending: false, answer: null as ((a: "keep" | "stop" | null) => void) | null, listeners: new Set<() => void>() };
+async function askRounds(ending: boolean): Promise<boolean> {
+  if (roundsAsk.answer) return false;                          // asked already
+  let rounds: RoundRunning[] = [];
+  try { rounds = ((await (await fetch("/api/sweeps/rounds-running")).json()) as { rounds?: RoundRunning[] }).rounds ?? []; } catch { /* no server: nothing runs */ }
+  if (!rounds.length) return true;
+  const show = () => { for (const f of roundsAsk.listeners) f(); };
+  const a = await new Promise<"keep" | "stop" | null>((done) => { Object.assign(roundsAsk, { rounds, ending, answer: done }); show(); });
+  if (a === "stop") { try { await fetch("/api/sweeps/rounds-stop", { method: "POST" }); } catch { /* it closes all the same */ } }
+  roundsAsk.answer = null;
+  show();
+  return a !== null;
+}
 /** what the window's close asks for; set by the dialog */
 export const closeAsk = { open: false, listeners: new Set<() => void>(),
   /** UP4: set while askBeforeEnding waits - the prompt's answer goes there instead of closing the window */
@@ -54,8 +71,9 @@ export async function closeNow(): Promise<void> {
 /** UP4: something else than the window's close is about to end the app (an update): the same Save / Don't save /
  *  Cancel prompt first when work is unsaved. Resolves true once the work was saved or let go (nothing asks again on
  *  the close that follows), false on Cancel. */
-export function askBeforeEnding(): Promise<boolean> {
-  if (!isDirty()) { allowClose = true; return Promise.resolve(true); }
+export async function askBeforeEnding(): Promise<boolean> {
+  if (!(await askRounds(true))) return false;
+  if (!isDirty()) { allowClose = true; return true; }
   return new Promise((done) => {
     closeAsk.then = (ok) => { closeAsk.then = null; if (ok) allowClose = true; done(ok); };
     setCloseAsk(true);
@@ -81,10 +99,14 @@ export function installClosePrompt(): void {
     e.preventDefault();
     e.returnValue = "";                                       // the old browsers' way to ask
   });
-  // run.py: true = close now; false = the page asks first (and closes the window itself)
+  // run.py: true = close now; false = the page asks first (and closes the window itself). In a browser tab nothing asks about a
+  // round: it goes on in the server, which ends when the round has ended
   (window as unknown as { __svCloseRequest: () => boolean }).__svCloseRequest = () => {
-    if (allowClose || !isDirty()) return true;
-    setCloseAsk(true);
+    if (allowClose) return true;
+    void askRounds(false).then((ok) => {                        // a round that runs first, then what is unsaved
+      if (!ok) return;
+      if (isDirty()) setCloseAsk(true); else void closeNow();
+    });
     return false;
   };
   // the window keeps its own copy, so a close needs no round trip to the page while nothing is unsaved

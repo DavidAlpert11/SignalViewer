@@ -27,6 +27,9 @@ class StudyReq(BaseModel):
 
 def study_of(req: StudyReq) -> studies.Study:
     """The study a request names: its dict (with the saved file's place for relative paths) or the file."""
+    if req.study_path and os.path.isfile(req.study_path):
+        from svcore import loop
+        loop.settle(req.study_path)            # U1: a round whose runner is gone is stopped, the moment it is asked about
     try:
         if req.study is not None:
             base = req.study_path or (os.path.join(req.folder, "study" + studies.STUDY_SUFFIX) if req.folder else "")
@@ -393,6 +396,9 @@ def command_delete(req: CommandTemplateReq):
 @router.post("/api/sweeps/study/open")
 def open_study(req: StudyReq):
     """W14: a saved study as the panel edits it (defaults filled in), with its path."""
+    if req.study_path:
+        from svcore import loop
+        loop.settle(req.study_path)            # (writes the study: before its stamp is taken)
     stamp = studies.stamp(req.study_path) if req.study_path else ""       # before it is read: a write in between is seen
     s = study_of(req)
     return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp}

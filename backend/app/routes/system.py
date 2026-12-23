@@ -64,9 +64,24 @@ def window_dirty(req: DirtyReq):
     return {"ok": True}
 
 
+def rounds_running() -> bool:
+    """U2: a round of runs runs in this process (asked without loading the study code when no round was ever started)."""
+    import sys
+    loop = sys.modules.get("svcore.loop")
+    return bool(loop is not None and loop.rounds_running())
+
+
+class CloseReq(BaseModel):
+    rounds: str = ""                    # U2, while a round runs: "keep" (it goes on without the window) | "stop" (go on later)
+
+
 @router.post("/api/window/close")
-def window_close():
-    """The user chose Save (done) or Don't save: close the app's window, asking nothing more."""
+def window_close(req: Optional[CloseReq] = None):
+    """The user chose Save (done) or Don't save: close the app's window, asking nothing more. With a round running: what
+    becomes of it - `stop` ends its runs and writes its end first."""
+    if req is not None and req.rounds == "stop" and rounds_running():
+        from svcore import loop
+        loop.stop_all()
     WINDOW_STATE["close_ok"] = True
     for f in CLOSE_WINDOW:
         threading.Thread(target=f, daemon=True).start()
@@ -93,9 +108,19 @@ def window_note():
 
 
 
+ASLEEP = 30.0                   # asked every second: this long since the last time - the computer slept, tabs and all
+
+
 def idle_too_long(seconds: float = IDLE_LIMIT) -> bool:
     last = WATCHDOG["last"]
+    now, looked = time.time(), WATCHDOG.get("looked")
+    WATCHDOG["looked"] = now
     if not WATCHDOG["enabled"] or last is None:
+        return False
+    if looked is not None and now - looked > ASLEEP:
+        WATCHDOG["last"] = last = now       # U3: nobody could ping meanwhile - a new one is waited for
+        return False
+    if rounds_running():                    # U2: a round goes on without a tab, and ends properly first
         return False
     from app.jobs import jobs                       # (local: jobs imports the loaders)
     if any(j.state == "running" for j in list(jobs.jobs.values())):

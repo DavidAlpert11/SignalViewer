@@ -264,15 +264,30 @@ export interface LauncherStatusResult {
 
 // ------------------------------------------------------------------ W18 demo
 /** The loop of any study (svcore/loop.py progress()): rounds so far, the runs now, the best, every value tried. */
+/** U4: how long. null fields: not known (a farm: no time per run) */
+export interface Estimate { basis: "test_run" | "rounds" | "this_round"; per_run_s: number | null; at_once: number | null; left_s: number | null; ends_at: number | null }
 export interface LoopProgress {
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
   state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
+  /** U4: the round that runs now - waiting is not running. known false: a farm's or a wrapper's runs, only `running` is told */
+  now?: { round: number; sent: number; done: number; failed: number; running: number; waiting: number; known: boolean;
+    /** U6: five first failures alike - it waits for *Go on anyway* (loop action go_on) or Stop */
+    paused: { why: "same_failure"; runs: number; said: string; exit: number; at: number } | null;
+    slow: { run_index: number | null; run_id: string; seconds: number; median_s: number }[]; estimate: Estimate | null } | null;
+  /** U5: the best while the round runs - no star */
+  so_far?: { round: number; back: number; sent: number; best: { values: Values; score: number } | null; held: number; of: number; at: number } | null;
+  /** U1: the last round was stopped with runs that never ran - the next press runs exactly those */
+  interrupted?: { round: number; sent: number; back: number; failed: number; left: number; why: "closed" | "disk_full" | "stopped"; at: number | null } | null;
+  /** what one run takes (left_s 0): the last round's, or the test run's */
+  estimate?: Estimate | null;
+  /** U3: the PC slept while a round ran here */
+  slept?: { from: number; to: number } | null;
   /** E2: another program that runs the study now (null: none) */
   runner?: { by: "app" | "cli"; pid: number; host: string; since: string; round: number | null; file: string } | null;
   /** the last round brought nothing back: the next press sends it again (optional: older servers) */
   again?: boolean;
   strategy?: Strategy;
-  runs: { done: number; running: number; failed: number };
+  runs: { done: number; running: number; failed: number; waiting?: number };
   /** goal: what the round was judged by (a best under another goal is not compared with it) */
   points: { round: number; runs: number; best: number | null; gap_pct: number | null; goal?: string | null;
     /** MS-1: judged by the goal of now; the first round of another goal than the round before (absent: older servers) */
@@ -355,6 +370,8 @@ export interface RoundRow { n: number; table: string; values: Record<string, num
   added?: boolean; off?: boolean; problem?: RowProblem; run?: RoundRun }
 /** RN-2 POST /api/sweeps/round: a page of the round about to be sent (next) or of the last one (sent) */
 export interface RoundTable {
+  /** U4: how long the round would take, before the press */
+  estimate?: Estimate | null;
   view: "next" | "sent"; round: number;
   /** new: proposed now; again: the last one, nothing of it came back; resend: what Stop now left of it; ask: my optimizer
    *  was not asked yet; none: there is no round to show (`error` says why) */

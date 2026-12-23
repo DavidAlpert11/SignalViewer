@@ -81,7 +81,7 @@ export const studyApi = {
     call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}${collect ? "" : "&collect=false"}${round ? `&round=${round}` : ""}`),
   demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress>("/api/sweeps/demo/step", { study_path, action }),
   /** EV3 clean: empty the results folder before each round (undefined: as the study says) */
-  loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "reset" | "start_over", clean?: boolean, more?: LoopMore) =>
+  loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "go_on" | "reset" | "start_over", clean?: boolean, more?: LoopMore) =>
     call<LoopProgress & { started_over?: { moved_to: string; moved: number } }>("/api/sweeps/loop", { study_path, action, ...(clean !== undefined ? { clean } : {}), ...(more ?? {}) }),
   /** EV3: what emptying the results folder before the round would delete (nothing is deleted) */
   /** EV4: Merge again / Re-run failed / one run's log */
