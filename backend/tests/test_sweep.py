@@ -46,7 +46,10 @@ def test_example_table_guess_and_summary():
     s = sweep.summary(df, roles)
     assert s["sets"] == 150 and s["combos"] == 18
     assert s["missing"] > 0 and s["complete"] + s["missing"] == 150      # the example drops a few runs
-    assert s["failedRuns"] > 0                                            # and has runs with no outputs
+    # SF-1: a run gave no result when an output the goal or a limit reads is empty - not just any column
+    assert s["failedRuns"] == int(df[s["outputs"]].isna().all(axis=1).sum())
+    need = max(s["outputs"], key=lambda c: df[c].isna().sum())
+    assert sweep.summary(df, roles, [need])["failedRuns"] == int(df[need].isna().sum()) > 0
 
 
 def test_summary_missing_and_duplicates():

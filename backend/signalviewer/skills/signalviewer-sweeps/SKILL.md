@@ -21,7 +21,8 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    ops: max, min, mean, rms, std, range, first, final, at (with `"t"`), argmax, argmin, overshoot, settle. The
    pattern reads the parameters from the file names. A recording with a checks file adds its verdict columns.
 2. **Read the table with no question asked:** `signalviewer-cli report --auto --sweep table.csv --out round.html` - the
-   best set by its worst case, what moves each result, failures, what to try next.
+   best set by its worst case, what moves each result, failures, what to try next. When it says *Nothing here was judged*
+   (no column was recognised as a parameter), name the columns in step 3 - it is not an "all is well".
 3. **Which sets hold:** write the question and ask:
 
    ```json
@@ -37,7 +38,15 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      say which one you used). `--condition "COL OP VALUE @ 80%"`: held in at least 80 % of the combinations.
    - `--derive NAME=FORMULA` - a new column per run (`roll_rad=deg2rad(roll_deg)`, `mean(a, b)`, `hypot(x, y)`,
      `wrap180(yaw)`); the raw column is never changed. `--where FORMULA` keeps only the runs where it holds.
-   - `--role COL=param|hold|output|ignore` when a column was guessed wrong (`hold` = a scenario: every value must hold).
+   - `--role COL=param|hold|output|ignore` when a column was guessed wrong (`hold` = a scenario: every value must hold);
+     the roles used are in `roles` (and `roles_from`: the study that keeps the table, when there is one). A name the
+     table does not have is an error (exit 2).
+   - Several tables: `signalviewer-cli sweep A.csv B.csv C.csv ...` - compared; `by_table` has each one's sets, how many
+     hold and its best (a column `_source` says the table; it is never a scenario).
+   - `not_every_scenario` in the answer: no set (or not every set) ran in every scenario, so `counts.holding` is not
+     the finding. Say `holding` of it (sets that hold where they were measured) and the best at each scenario (`each`);
+     do not name one best over all, nor a "worst case". `left_out`: inputs that vary and are not used, and where the
+     best was measured - say it with the best.
    - Monte Carlo: a column named `seed`, `mc`, `mc_index` or `iteration` is the seed (role `mc_seed`, not a
      scenario): a set's samples in one scenario are judged together first - `--mc-statistic mean|median|p90|worst`
      (default mean; a condition must hold in that share of the samples: worst all, p90 90 %, mean / median half),

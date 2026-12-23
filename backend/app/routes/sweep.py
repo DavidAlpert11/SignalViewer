@@ -246,7 +246,29 @@ def sweep_evaluate(req: QuestionReq):
         cols.append({"name": "#holds", **sweep.encode(np.asarray(holds)[p.set_id[idx]])})
         out["runs"] = {"columns": cols, "sampled": r["sampled"], "total": r["total"], "n": int(len(idx)), "cap": cap,
                        **({"kept": int(keep.sum())} if keep is not None else {}), **({"density": dens} if dens else {})}
+    out.update(coverage(req.id, req.question))
     out["seconds"] = round(time.perf_counter() - t0, 3)
+    return out
+
+
+def coverage(tid: str, q: Dict[str, Any]) -> Dict[str, Any]:
+    """SF-1 (C4): what the answer does not cover, for the page and the report - `missed` (some sets did not run in every
+    scenario: svcore/sweep/missed.py) and `leftOut` (inputs that vary and are not used, and where the best was)."""
+    from svcore.sweep.missed import missed
+    from svcore.sweep.shape import left_out
+    p, a = _answer(tid, q)
+    t = _get(tid)
+    df, roles, out = t["df"], q.get("roles") or {}, {}
+    m = missed(p, q, df.attrs.get("source") or sweep.SOURCE)
+    if m:
+        out["missed"] = m
+    if any(r == "ignore" for r in roles.values()):
+        kept = t.get("guess")
+        if not kept or kept[0] is not df:                  # the columns' own guess: which of the ignored are inputs
+            kept = t["guess"] = (df, {c["name"]: c["role"] for c in sweep.describe(df)})
+        left = left_out(df, roles, kept[1], p, a["data"])
+        if left:
+            out["leftOut"] = left
     return out
 
 

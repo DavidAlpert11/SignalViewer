@@ -1207,6 +1207,48 @@ def cmd_summarize(a) -> int:
 _COND = re.compile(r"^\s*(.+?)\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*(?:@\s*([0-9.]+)\s*%)?\s*$")
 
 
+def read_sweep_tables(paths: list):
+    """SF-1: one results table, or several as one - each row with the table it came from in `_source` (a column to compare,
+    never a scenario: no set runs in every file)."""
+    from svcore import sweep
+    if len(paths) == 1:
+        return sweep.read_any(paths[0])
+    names = [os.path.basename(p.rstrip("/\\")) for p in paths]
+    if len(set(names)) < len(names):                       # the same file name in two folders: told apart by the path
+        names = list(paths)
+    if len(set(names)) < len(names):
+        raise ValueError("The same table is given twice.")
+    return sweep.combine([sweep.read_any(p) for p in paths], names, source=sweep.SOURCE)
+
+
+def sweep_roles(a, df) -> tuple:
+    """The columns' roles and where they came from: the study that keeps the table (found beside it), else the guess."""
+    from svcore import sweep
+    from svcore.sweep.from_study import roles_from_study
+    cols = sweep.describe(df)
+    paths = [a.table] if isinstance(a.table, str) else a.table
+    found = roles_from_study(paths[0], df, cols) if len(paths) == 1 else None
+    if found:
+        return found["roles"], found["study"]
+    return {c["name"]: c["role"] for c in cols}, ""
+
+
+def set_roles(roles: dict, given: list, known: list) -> None:
+    """--role COLUMN=ROLE over the roles: a column or a role that does not exist is an error, never passed over."""
+    from svcore import sweep
+    words = {"scenario": "hold", "parameter": "param", "option": "param"}
+    for r in given or []:
+        if "=" not in r:
+            raise ValueError(f"--role '{r}': write COLUMN=ROLE (param, hold, output, id, ignore, mc_seed)")
+        c, v = (x.strip() for x in r.rsplit("=", 1))
+        if c not in known:
+            raise ValueError(f"--role '{r}': the table has no column '{c}' (its columns: {', '.join(known)})")
+        v = words.get(v, v)
+        if v not in sweep.ROLES:
+            raise ValueError(f"--role '{r}': no role '{v}' (param, hold, output, id, ignore, mc_seed)")
+        roles[c] = v
+
+
 def sweep_question(a, df) -> dict:
     """SX10: the question of `sweep` - a JSON question or a study saved by the app, then the flags on top of it:
     --role, --derive (a new column from a formula, SX4), --goal / --judge (how a set is judged, SX5), --condition,
@@ -1222,14 +1264,15 @@ def sweep_question(a, df) -> dict:
             raise ValueError(f"--derive '{d}': write NAME=FORMULA, e.g. roll_rad=deg2rad(roll_deg)")
         n, e = (x.strip() for x in d.split("=", 1))
         q["derived"] = [x for x in q.get("derived") or [] if x.get("name") != n] + [{"name": n, "kind": "row", "expr": e}]
-    roles = {c["name"]: c["role"] for c in sweep.describe(df)}
-    roles.update(q.get("roles") or {})
-    for r in a.role or []:
-        if "=" not in r:
-            raise ValueError(f"--role '{r}': write COLUMN=ROLE (param, hold, output, id, ignore, mc_seed)")
-        c, v = (x.strip() for x in r.split("=", 1))
-        roles[c] = {"scenario": "hold", "parameter": "param", "option": "param"}.get(v, v)
+    roles, a.roles_study = sweep_roles(a, df)
+    if q.get("roles"):
+        roles.update(q["roles"])
+        a.roles_study = ""
+    set_roles(roles, a.role, [str(c) for c in df.columns] + [x["name"] for x in q.get("derived") or []])
     q["roles"] = roles
+    if "param" not in roles.values() and not a.options:
+        raise ValueError("No column was recognised as a parameter. Name what is chosen with --role COLUMN=param "
+                         f"(the columns: {', '.join(str(c) for c in df.columns)}).")
     if getattr(a, "mc_statistic", None):                 # MC: the samples of a set in one scenario judged together
         q["monteCarlo"] = {**(q.get("monteCarlo") or {}), "statistic": a.mc_statistic}
     if a.goal:
@@ -1313,8 +1356,50 @@ def _py_value(v):
     return None if isinstance(v, float) and v != v else v
 
 
+def _sweep_by_table(df, p, ans) -> list:
+    """Several tables as one: each table's own sets - how many, how many hold, its best."""
+    import numpy as _np
+    from svcore import sweep
+    src = df.attrs.get("source") or sweep.SOURCE
+    d = ans["data"]
+    if src not in p.params:
+        return []
+    of = [str(p.df[src].iloc[r]) for r in p.first_row]
+    rank, holds = _np.asarray(d["#rank"], float), _np.asarray(d["#holds"]) == 1
+    out = []
+    for name in dict.fromkeys(df[src].astype(str)):
+        idx = [i for i, x in enumerate(of) if x == name]
+        ranked = [i for i in idx if _np.isfinite(rank[i])]
+        b = min(ranked, key=lambda i: rank[i]) if ranked else None
+        out.append({"table": name, "sets": len(idx), "holding": int(holds[idx].sum()) if idx else 0,
+                    "best": None if b is None else {**{c: _py_value(d[c][b]) for c in p.params if c != src},
+                                                    **({"goal": float(d["#goal"][b])} if "#goal" in d else {})}})
+    return out
+
+
+def _sweep_count(n: dict, scenarios: bool, limits: bool) -> str:
+    """The count, in words the answer supports: "in all N combinations" only where there are scenarios."""
+    miss = n["sets"] - n["complete"]
+    if not scenarios:
+        return f"{n['holding']} of {n['sets']} parameter sets " + ("hold every limit" if limits else "ran (no limit is set)")
+    return (f"{n['holding']} of {n['sets']} parameter sets hold in all {n['combos']} combinations "
+            f"({miss} miss a combination)")
+
+
+def _sweep_part(m: dict) -> str:
+    """C4: what can be said when sets missed scenarios - each scenario's own count and best."""
+    names, holds = " + ".join(m["params"]), " + ".join(m["holds"])
+    lines = [f"{m['missed']} of {m['sets']} {names} were not measured at every {holds}; {m['holding']} of {m['sets']} hold where they were measured"]
+    for x in m["each"]:
+        at = ", ".join(f"{k} {v}" for k, v in x["at"].items())
+        b = x["best"]
+        lines.append(f"  at {at}: {x['holding']} of {x['sets']} hold" + (
+            f"; best {m['goal']} {b['goal']} (" + ", ".join(f"{k}={v}" for k, v in b["params"].items()) + ")" if b else ""))
+    return "\n".join(lines)
+
+
 def cmd_sweep(a) -> int:
-    """A run envelope's results table against a question: how many parameter sets hold in every
+    """A run envelope's results table (or several, compared) against a question: how many parameter sets hold in every
     must-hold-across combination, the best of them. Exit 0 when at least --min-holding hold, 1 when
     fewer, 2 when the table or the question cannot be read."""
     import json as _json
@@ -1322,7 +1407,7 @@ def cmd_sweep(a) -> int:
     from svcore import sweep
     tree_ans = None
     try:
-        df = sweep.read_any(a.table)
+        df = read_sweep_tables(a.table)
         q = sweep_question(a, df)
         if a.options:
             _sweep_options(a, df, q)
@@ -1332,6 +1417,15 @@ def cmd_sweep(a) -> int:
             from svcore.sweep.options import answer_tree
             tree_ans = answer_tree(df, q, None, a.top)
         d, n = ans["data"], ans["counts"]
+        by_table = _sweep_by_table(df, p, ans)
+        from svcore.sweep.missed import missed
+        from svcore.sweep.shape import left_out
+        # C4: a ready table where not every set ran in every scenario (a study's own table is judged strictly)
+        part = None if a.roles_study else missed(p, q, df.attrs.get("source") or sweep.SOURCE)
+        if part and by_table and part.get("by_table"):
+            for t, m in zip(by_table, part["by_table"]):
+                t["holding_where_run"] = m["holding"]
+        left = left_out(df, q["roles"], {c["name"]: c["role"] for c in sweep.describe(df)}, p, d)
         groups = _sweep_groups(a, d, list(p.params), list(p.outputs)) if a.group else None
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)
@@ -1353,7 +1447,15 @@ def cmd_sweep(a) -> int:
         out = {"counts": n, "conditions": ans["conditions"], "best": best,
                "goal": goal and {"column": goal.get("column"), "direction": goal.get("direction"),
                                  "judge": goal.get("judge") or "worst"},
-               "derived": [x["name"] for x in q.get("derived") or []]}
+               "derived": [x["name"] for x in q.get("derived") or []], "roles": dict(q["roles"])}
+        if a.roles_study:
+            out["roles_from"] = a.roles_study
+        if by_table:
+            out["by_table"] = by_table
+        if left:
+            out["left_out"] = left
+        if part:
+            out["not_every_scenario"] = part
         if tree_ans is not None:
             out["options"] = tree_ans
         if groups is not None:
@@ -1362,19 +1464,27 @@ def cmd_sweep(a) -> int:
             out["export"] = os.path.abspath(a.export)
         print(_json.dumps(out, indent=2, default=str))
     else:
-        print(f"{n['holding']} of {n['sets']} parameter sets hold in all {n['combos']} combinations "
-              f"({n['sets'] - n['complete']} miss a combination)"
-              + (f"; the goal {goal['column']} judged by its {goal.get('judge') or 'worst'} case" if goal.get("column") else ""))
-        for c in ans["conditions"]:
+        if a.roles_study:
+            print(f"The columns' roles are the study's: {a.roles_study}")
+        print((_sweep_part(part) if part and not part["whole"] else _sweep_count(n, bool(p.holds), bool(ans["conditions"])))
+              + (f"; the goal {goal['column']} judged by its {goal.get('judge') or 'worst'} case" if goal.get("column") and p.holds and not (part and not part["whole"]) else ""))
+        if part and part["whole"]:
+            print("  " + _sweep_part(part))
+        for x in left:
+            print(f"  {x['column']} was left out" + (f"; the best was measured at {x['column']} {', '.join(map(str, x['at']))}" if x["at"] else ""))
+        for c in [] if part and not part["whole"] else ans["conditions"]:        # "met by 0" of what no set could meet
             print(f"  {c['label']}: met by {c['met']}")
         for i, b in enumerate(best, 1):
             print(f"  {i}. " + ", ".join(f"{k}={v}" for k, v in b.items()))
+        for t in by_table:
+            print(f"  {t['table']}: {t['sets']} sets, {t.get('holding_where_run', t['holding'])} hold" + ("; best " + ", ".join(f"{k}={v}" for k, v in t["best"].items()) if t["best"] else ""))
         if tree_ans is not None:
             _print_tree(tree_ans["children"], 1)
             print(f"  best branch: {tree_ans['bestLeaf'] or 'none holds'}")
         for g in groups or []:
             print(f"  group {g['name']}: {g['sets']} sets, {g['holding']} hold" + (f"; best {g['best']}" if g["best"] else ""))
-    return 0 if n["holding"] >= a.min_holding else 1
+    held = part["holding"] if part and not part["whole"] else n["holding"]
+    return 0 if held >= a.min_holding else 1
 
 
 def _print_tree(nodes: list, depth: int) -> None:
@@ -1402,7 +1512,7 @@ def cmd_sweep_across(a) -> int:
         if a.question:
             with open(a.question, encoding="utf-8") as f:
                 q = sweep.question_of_study(_json.load(f))
-        roles = {c["name"]: c["role"] for c in sweep.describe(df)}
+        roles, _study = sweep_roles(a, df)
         roles.update(q.get("roles") or {})
         q["roles"] = roles
         spec = dict(q.get("across") or {})
@@ -2004,7 +2114,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--title", help="the report's title"); p.add_argument("--lang", default="en", choices=("en", "he"))
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_why)
     p = sub.add_parser("sweep", help="a run envelope's results table: which parameter sets hold in every scenario (exit code for CI)")
-    p.add_argument("table", help="the results table (CSV, Parquet, Excel) or a folder of them")
+    p.add_argument("table", nargs="+", help="the results table (CSV, Parquet, Excel) or a folder of them; several: compared, "
+                   "the answer of each (by_table) and of all together")
     p.add_argument("--question", help="a JSON question, or a study saved by the app (.svsweep)")
     p.add_argument("--top", type=int, default=5, help="how many of the best sets to list")
     p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer sets hold")

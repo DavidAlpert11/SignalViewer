@@ -64,6 +64,12 @@ def _auto(p: Part, data: Dict[str, Any], o: Dict) -> None:
         p.say("*%s*" % p.S["sweep_gone"].format(e=getattr(e, "detail", None) or e))
         return
     q = tbl.get("question") or {}
+    if data.get("file") and not q.get("roles"):          # SF-1: a table a study keeps takes the study's roles, as in the page
+        from svcore.sweep import describe
+        from svcore.sweep.from_study import roles_from_study
+        found = roles_from_study(str(data["file"]), df, describe(df))
+        if found:
+            q = {**q, "roles": found["roles"]}
     src = os.path.basename(str(data["file"])) if data.get("file") else str(tbl.get("subtitle") or tbl.get("title") or "")
     auto(p, df, roles_of(df, q), not q.get("roles"), o, src)
 
@@ -87,18 +93,26 @@ def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
     q = req.get("question") or {}
     if req.get("notes"):
         p.say(str(req["notes"]))
-    p.say(" ".join(verdict(a, q, L, S_, sweep_report.rows_of(a, req)[:top])))   # R48-C1: the answer in words first, then the counts
-    holding, sets = int(a["counts"]["holding"]), int(a["counts"]["sets"])
+    from app.routes.sweep import coverage
+    cover = coverage(str(req.get("id") or ""), q)
+    m = cover.get("missed") if req.get("ready", True) else None
+    part = m if m and not m["whole"] else None           # C4: no set ran in every scenario - each scenario's best instead
+    first = " ".join(verdict(a, q, L, S_, sweep_report.rows_of(a, req)[:top]) if not part else [_missed_line(part, q, L, S_)])
+    p.say(first + left_out_text(cover.get("leftOut") or [], L, S_))   # R48-C1: the answer in words first, then the counts
+    holding, sets = int((part or a["counts"])["holding"]), int(a["counts"]["sets"])
     if L.get("#hl"):
         p.hl("info" if holding else "fail", 1.0 if not holding else 0.2, L["#hl"].replace("{h}", str(holding)).replace("{n}", str(sets)))
     # RG10 (owner, 2026-12-16: "much simpler"): by the question's shape - plainly the best N (the user sets N) with each
     # one's distance from every limit; several objectives: their Pareto front; design choices: the best of each;
     # working assumptions: what another one would give. The long details after them, folded under one heading.
     h = "#" * min(6, p.level + 1)
-    plain(p, a, q, L, int(o.get("top") or 5), h)
+    if part:
+        missed_tables(p, part, L, h)
+    else:
+        plain(p, a, q, L, int(o.get("top") or 5), h)
     if len(q.get("objectives") or []) >= 2 and "#pareto" in a["data"]:
         pareto(p, a, q, L, h)
-    if q.get("options") and not only_table:
+    if q.get("options") and not only_table and not part:
         options_best(p, req, q, L, h)
     if not only_table and _has_across(req):
         p.say("%s %s" % (h, S_["sv_assume_h"]))
@@ -122,10 +136,54 @@ def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
             p.say("*%s*" % title); continue
         p.say("%s %s\n\n%s" % (hh, title, _picture(title, png)) if title else _picture("", png))
     if inc.get("table", True):
-        head, rows = sweep_report.table(a, req.get("columns") or [], L, top, sweep_report.rows_of(a, req), merge=S_["sv_worst_margin"])
+        head, rows = sweep_report.table(a, req.get("columns") or [], L, top, sweep_report.rows_of(a, req), merge=S_["sv_margin_f" if flat(a) else "sv_worst_margin"])
         p.say("%s %s\n\n%s" % (hh, L.get("#best", ""), table(head, rows)) if rows else "%s %s\n\n*%s*" % (hh, L.get("#best", ""), S_["sweep_no_sets"]))
     if inc.get("provenance", True) and not only_table:
         p.say("%s %s\n\n%s" % (hh, L.get("#provenance", ""), "\n".join("- " + x for x in provenance(str(req.get("id"))))))
+
+
+def flat(a: Dict[str, Any]) -> bool:
+    """No scenario in the question (or only one): nothing holds "in every scenario" and no case is "the worst" of them."""
+    return int(a["counts"]["combos"]) <= 1
+
+
+def left_out_text(left: List[Dict[str, Any]], L: Dict[str, str], S_: Dict[str, Any]) -> str:
+    """C4: the inputs that vary and were not used - said beside the answer, with where the best was measured."""
+    from app.reportparts_base import fmt
+    out = ""
+    for x in left:
+        c = L.get(x["column"], x["column"])
+        at = ", ".join(fmt(v) if isinstance(v, (int, float)) else str(v) for v in x["at"])
+        out += " " + (S_["sv_left_at"].format(c=c, v=at) if at else S_["sv_left"].format(c=c, n=x["values"]))
+    return out
+
+
+def _missed_line(m: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[str, Any]) -> str:
+    names = lambda cs: " + ".join(L.get(c, c) for c in cs)      # noqa: E731
+    return S_["sv_missed" if q.get("conditions") else "sv_missed_nolim"].format(m=m["missed"], n=m["sets"], k=m["holding"], p=names(m["params"]), h=names(m["holds"]))
+
+
+def missed_tables(p: Part, m: Dict[str, Any], L: Dict[str, str], h: str) -> None:
+    """C4: a row per scenario (how many hold there, its best), and per table when several were put together."""
+    from app.reportparts_base import fmt
+    S_ = p.S
+    txt = lambda v: fmt(v) if isinstance(v, (int, float)) else str(v if v is not None else "")      # noqa: E731
+    goal = L.get(m["goal"], m["goal"]) if m.get("goal") else None
+
+    def best(b: Any, params: List[str]) -> List[str]:
+        return (["★ " + txt(b["goal"])] + [txt(b["params"].get(c)) for c in params]) if b else ["—"] + [""] * len(params)
+    params = list(next((x["best"]["params"] for x in m["each"] if x["best"]), {})) if goal else []
+    hold, of, _b = S_["sv_missed_head"]
+    p.say("%s %s" % (h, S_["sv_missed_h"].format(h=" + ".join(L.get(c, c) for c in m["holds"]))))
+    p.say(table([L.get(c, c) for c in m["holds"]] + [hold, of] + ([goal] + [L.get(c, c) for c in params] if goal else []),
+                [[txt(x["at"][c]) for c in m["holds"]] + [str(x["holding"]), str(x["sets"])] + (best(x["best"], params) if goal else []) for x in m["each"]]))
+    if m.get("by_table"):
+        mine = [c for c in params if c in m["params"]]
+        p.say("%s %s" % (h, S_["sv_by_table_h"]))
+        p.say(table([S_["sv_by_table"], hold, of] + ([goal] + [L.get(c, c) for c in mine] + [S_["sv_measured_at"]] if goal else []),
+                    [[t["table"], str(t["holding"]), str(t["sets"])] + ([x.replace("★ ", "") for x in best(t["best"], mine)]
+                     + [", ".join("%s %s" % (L.get(c, c), txt(v)) for c, v in t["best"]["at"].items()) if t["best"] else ""] if goal else [])
+                     for t in m["by_table"]]))
 
 
 def _pct(m: float, lim: Any) -> str:
@@ -151,12 +209,13 @@ def plain(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], n: i
     params = [m["name"] for m in a["columns"] if m["group"] == "param" and not m.get("constant")]
     rank = np.asarray(d.get("#rank", np.full(len(d["#holds"]), np.nan)), dtype=float)
     holds = np.asarray(d["#holds"], dtype=float) > 0
+    said = S_["sv_plain_lead_f" if flat(a) else "sv_plain_lead"]
     if np.isfinite(rank).any():
         order = [int(i) for i in np.argsort(np.where(np.isfinite(rank), rank, np.inf))[:n] if np.isfinite(rank[i])]
-        lead = S_["sv_plain_lead"]
+        lead = said
     elif holds.any():
         order = [int(i) for i in np.where(holds)[0][:n]]
-        lead = S_["sv_plain_lead"]
+        lead = said
     else:                                                 # none holds: the nearest misses, by their worst shortfall
         def short(i: int) -> float:
             tot = 0.0
@@ -271,9 +330,9 @@ def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[st
         return " · ".join("%s %s" % (L.get(k, k), cell(a, k, i, among)) for k in params)
 
     if not conds:
-        return [S_["sv_nolimits"].format(h=h, n=n, c=combos)]
+        return [S_["sv_nolimits_f" if flat(a) else "sv_nolimits"].format(h=h, n=n, c=combos)]
     if h:
-        out = [(S_["sv_hold1"] if h == 1 else S_["sv_hold"]).format(h=h, n=n, c=combos)]
+        out = [S_[("sv_hold1" if h == 1 else "sv_hold") + ("_f" if flat(a) else "")].format(h=h, n=n, c=combos)]
         rank = np.asarray(d["#rank"], dtype=float)
         if "#goal" not in d or not np.isfinite(rank).any():
             return out + [S_["sv_nogoal"]]
@@ -288,14 +347,16 @@ def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[st
                     for m in [g, *many] if m.get("column")]
             out.append(S_["sv_best_score"].format(set=set_text(b), list=" · ".join(each)))
         else:
+            how = S_["sv_judge_runs" if flat(a) else "sv_judge_in"]
+            one = flat(a) and int(c.get("rows") or 0) <= n                # one run a set, no scenario: its value, judged by nothing
             out.append(S_["sv_best"].format(set=set_text(b), goal=g.get("column", ""), v=cell(a, "#goal", b, shown), dir=S_["sv_dir"][g.get("direction", "max")],
-                                            j=S_["sv_judge_in"].get(g.get("judge") or "worst", S_["sv_judge_in"]["worst"])))
+                                            j="" if one else how.get(g.get("judge") or "worst", how["worst"])).replace("  ", " "))
         margins = ["%s: %s" % (_limit(cd["label"]), cell(a, "#c%d.margin" % k, b, shown)) for k, cd in enumerate(conds)
                    if np.isfinite(float(d["#c%d.margin" % k][b])) and not cd["label"].count("∈")]
         if margins:
             out.append(S_["sv_margins"].format(list=" · ".join(margins)))
         return out
-    out = [S_["sv_none"].format(c=combos)]
+    out = [S_["sv_none_f" if flat(a) else "sv_none"].format(c=combos)]
     zero = [_limit(cd["label"]) for cd in conds if not cd["met"]]
     if zero:
         out.append(S_["sv_blocks_all"].format(lim=", ".join(zero)))
