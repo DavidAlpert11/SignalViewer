@@ -10,10 +10,10 @@ import { useT } from "../i18n";
 import { activeTab, useApp, type PanelId } from "../store";
 
 const AnalysisPanel = lazyPreload(() => import("../components/AnalysisPanel"));
-const InvestigatePanel = lazyPreload(() => import("../components/InvestigatePanel"));
-const MessagesPanel = lazyPreload(() => import("../components/MessagesPanel"));
+const InvestigatePanel = lazyPreload(() => import("../components/InvestigatePanel"), true);
+const MessagesPanel = lazyPreload(() => import("../components/MessagesPanel"), true);
 const ComparePanel = lazyPreload(() => import("../components/ComparePanel"));
-const ReportScreen = lazyPreload(() => import("../components/ReportScreen"));   // RE1: the report, in place of the plots
+const ReportScreen = lazyPreload(() => import("../components/ReportScreen"), true);   // RE1: the report, in place of the plots
 const LogPanel = lazyPreload(() => import("../components/LogPanel"));
 
 export const PANEL_VIEW: Record<PanelId, ComponentType> = {

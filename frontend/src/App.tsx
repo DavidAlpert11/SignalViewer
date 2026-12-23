@@ -39,8 +39,8 @@ import {
 } from "./shell/effects";
 // FINB: Ctrl+K (its registry, menus and words) is not needed for the first paint - loaded on idle after the start
 const CommandPalette = lazyPreload(async () => { await loadWords(); return import("./components/CommandPalette"); });
-const SweepsScreen = lazyPreload(() => import("./components/sweeps/SweepsArea"));
-const SweepsStatus = lazyPreload(() => import("./components/sweeps/SweepsStatus"));
+const SweepsScreen = lazyPreload(() => import("./components/sweeps/SweepsArea"), true);
+const SweepsStatus = lazyPreload(() => import("./components/sweeps/SweepsStatus"), true);
 
 /* resizable side panels: components/PanelResizer.tsx */
 const MIN_STAGE = 380;

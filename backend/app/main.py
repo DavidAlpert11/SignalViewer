@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import os
+import re
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
@@ -199,8 +200,24 @@ app.include_router(updates.router)    # UP2
 # STATIC UI
 # =============================================================================
 
+_HASHED = re.compile(r"-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$")
+
+
+class HashedAssets(StaticFiles):
+    """PF-1: the build's files under /assets carry a hash of their content in their name (index-hgfEz95L.js): a name
+    never means other bytes, so the window keeps them for good - no request and no "has it changed?" per file at
+    every start (130 of them). A new build has new names, and the page that lists them (index.html, below) is never
+    kept. A file without a hash in its name is served as before."""
+
+    async def get_response(self, path: str, scope):         # type: ignore[no-untyped-def]
+        res = await super().get_response(path, scope)
+        if res.status_code in (200, 304) and _HASHED.search(path):
+            res.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return res
+
+
 if os.path.isdir(DIST):
-    app.mount("/assets", StaticFiles(directory=os.path.join(DIST, "assets")), name="assets")
+    app.mount("/assets", HashedAssets(directory=os.path.join(DIST, "assets")), name="assets")
 
     @app.get("/{full_path:path}")
     def spa(full_path: str):
@@ -214,4 +231,6 @@ if os.path.isdir(DIST):
         from app import splash
         from app.version import __version__
         with open(os.path.join(DIST, "index.html"), encoding="utf-8") as f:
-            return HTMLResponse(splash.stamp(splash.personalise(f.read(), *splash.look()), __version__))
+            # (never kept by the window: it names the build's files - a new build is seen at the next start)
+            return HTMLResponse(splash.stamp(splash.personalise(f.read(), *splash.look()), __version__),
+                                headers={"Cache-Control": "no-cache"})
