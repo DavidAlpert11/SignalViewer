@@ -1,50 +1,42 @@
-/* The parameter sets, best first: rank and holds (kept in view), then the chosen columns -
-   parameters, the goal, each condition's worst case and margin... The plot's filters and the keep
-   / exclude steps apply; *only those that hold* narrows it further. A click on a header sorts by
-   it (again: the other way, a third time: best first); a click on a row opens the set. What the
-   table shows is what Export writes: the sets, a row each, or all their runs. In Explore (S23) it is
-   given the draft's study (explore.ts draftStudy): the sets left, in the draft's order. */
+/* The combinations (sets), best first: rank and holds (kept in view), then the chosen columns - the inputs, the goal,
+   each condition's worst case and margin... Under Data's plot it is the table of the lines shown (its filters, Keep /
+   Exclude, Show); in Results it is the ranking, which nothing done in Data changes. A click on a header sorts by it
+   (again: the other way, a third time: best first); a click on a row opens the set. A set ticked is one to run again:
+   the line above the rows writes them out or runs them. */
 import { useMemo, useState } from "react";
-import { pickPath, useApp } from "../../store";
-import { addedToNext } from "../../sweeps/notify";
-import { inRerun as inRerunNow } from "../../sweeps/split";
+import { inRerun as inRerunNow, rerunCount } from "../../sweeps/split";
 import { useT } from "../../i18n";
 import { OUTPUT_AGGS, type SetOp } from "../../sweeps/model";
-import { sweepApi } from "../../sweeps/api";
 import { labelOf } from "../../sweeps/scales";
-import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
-import { notify, notifyError } from "../../sweeps/notify";
-import { colLabel, noGoal, setColumns, showKeyOf, tableColumns, tableOptions, tableRows, TABLE_FIXED } from "../../sweeps/view";
-import { openMenu } from "../Overlays";
+import { useSweeps, type Study } from "../../sweeps/state";
+import { colLabel, noGoal, setColumns, tableColumns, tableOptions, tableRows } from "../../sweeps/view";
 import ColumnPicker from "./ColumnPicker";
-import { exportPlot } from "./exportPlot";
-import { say } from "../../sweeps/notify";
+import { ShowSets } from "./DataParts";
+import { openUnder } from "./exportMenus";
+import { rerunItems, runTicked } from "../../sweeps/rerun";
+import { saveStudyDialog } from "./StudyPanel";
 import { category } from "../../sweeps/colors";
 import { failedConditions, groupMask, maskOfKey, setIds, statuses } from "../../sweeps/groups";
 
 const PAGE = 100;
 
-/** `draft`: the study is Explore's draft - the table is what is left, nothing to narrow it by hand */
-export default function SetsTable({ study, draft = false }: { study: Study; draft?: boolean }) {
+export default function SetsTable({ study, ranking = false }: { study: Study; ranking?: boolean }) {
   const t = useT();
-  const lang = useApp((s) => s.lang);
   const { setView } = useSweeps.getState();
   const cols = useMemo(() => setColumns(study), [study]);
   const a = study.answer!;
   const v = study.view;
   const show = useMemo(() => tableColumns(study), [study]);
-  const order = useMemo(() => tableRows(study), [study]);
+  const order = useMemo(() => tableRows(study, ranking), [study, ranking]);
   const [pageWanted, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(order.length / PAGE));
   const page = Math.min(pageWanted, pages - 1);              // fewer rows now (a filter): the last page
   const rows = order.slice(page * PAGE, (page + 1) * PAGE);
   const holds = cols.get("#holds")!.values;
   const unjudged = noGoal(study);
-  const holding = useMemo(() => { let k = 0; for (let i = 0; i < holds.length; i++) k += holds[i] === 1 ? 1 : 0; return k; }, [holds]);
   const sort = v.tableSort && cols.has(v.tableSort.column) ? v.tableSort : null;
   const sortBy = (c: string) => setView({ tableSort: sort?.column !== c ? { column: c, desc: false } : !sort.desc ? { column: c, desc: true } : null });
   const arrow = (c: string) => (sort?.column === c ? (sort.desc ? " ▼" : " ▲") : "");
-  const base = study.name.replace(/\.[^.]+$/, "");
   // MF00: each set's status (stripe), its groups (chips), why it fails (the holds cell's tooltip)
   const ids = useMemo(() => setIds(a), [a]);
   const status = useMemo(() => statuses(a, [], ids), [a, ids]);
@@ -63,46 +55,13 @@ export default function SetsTable({ study, draft = false }: { study: Study; draf
   };
   const failing = (i: number) => new Set(failedConditions(a, i).map((x) => x.condition));
 
-  const exportSets = async () => {
-    const p = await pickPath({ mode: "save", title: t("swExportSets"), exts: [".csv"], defaultName: `${base}_sets.csv` });
-    if (!p) return;
-    const names = [...TABLE_FIXED, ...show];
-    const labels = Object.fromEntries(names.map((c) => [c, colLabel(t, study, c)]));
-    try {
-      const r = await sweepApi.exportSets(study.tableId, wireQuestion(study), order, names, labels, p);
-      notify(t("swExportedSets", { n: r.rows, path: r.path }));
-      useSweeps.getState().journal("export", { path: r.path, n: r.rows });
-    } catch (e) { notifyError(e); }
-  };
-  const exportRuns = async () => {
-    const p = await pickPath({ mode: "save", title: t("swExportSetRuns"), exts: [".csv"], defaultName: `${base}_runs.csv` });
-    if (!p) return;
-    try {
-      const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), { sets: order }, p);
-      notify(t("swExported", { n: r.rows, path: r.path }));
-      useSweeps.getState().journal("export", { path: r.path, n: r.rows });
-    } catch (e) { notifyError(e); }
-  };
-  const exportMenu = (e: React.MouseEvent) => {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent, [
-      { label: t("swExportSetsN", { n: order.length.toLocaleString() }), run: exportSets },
-      { label: t("swExportSetRunsN", { n: (order.length * a.counts.combos).toLocaleString() }), run: exportRuns },
-      { label: t("swExportSetsPlotN", { n: order.length.toLocaleString() }), run: () => say(exportPlot(t, study, lang, order)) },
-    ]);
-  };
-
+  const ticked = rerunCount(study);
+  // the names as they are per set, also while Data draws a line per run
+  const bySet = v.mode === "sets" ? study : { ...study, view: { ...v, mode: "sets" as const } };
   return (
     <div className="sw-sets">
       <div className="sw-sets-bar">
-        {!draft && <label className="sw-show" title={t("swShowHint")}>{t("swShow")}
-          <select value={showKeyOf(study)} onChange={(e) => setView({ show: e.target.value })} aria-label={t("swShow")}>
-            <option value="all">{t("swShowAllSets", { n: a.counts.sets.toLocaleString() })}</option>
-            {/* review C1: with no limit nothing holds or fails - "–", not "Holds (45)" */}
-            <option value="holds" disabled={unjudged}>{t("swShowHolds", { n: unjudged ? "–" : holding.toLocaleString() })}</option>
-            <option value="fail" disabled={unjudged}>{t("swShowFail", { n: unjudged ? "–" : (a.counts.sets - holding).toLocaleString() })}</option>
-            {(v.groups ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </select></label>}
+        {ranking && <ShowSets study={study} />}
         {/* SX5: how the other outputs show per set - next to the table it changes (the goal: Judge each set by) */}
         <label className="sw-agg" title={t("swOutputsPerSetHint")}>{t("swOutputsPerSet")}
           <select value={OUTPUT_AGGS.includes(study.question.outputAgg) ? study.question.outputAgg : "mean"} data-testid="sw-output-agg"
@@ -117,8 +76,11 @@ export default function SetsTable({ study, draft = false }: { study: Study; draf
           <span className="hint">{t("swPageOf", { a: page + 1, n: pages })}</span>
           <button className="iconbtn" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} aria-label={t("swNextPage")}>›</button>
         </span>}
-        <button className="btn outline" disabled={!order.length} onClick={exportMenu} title={t("swExportTableHint")}>{t("swExportTable")} ▾</button>
       </div>
+      {ticked > 0 && <div className="sw-row sw-ticked" role="status"><b>{t("sfTicked", { n: ticked })}</b>
+        <button className="btn outline sm" onClick={(e) => openUnder(e, rerunItems(t))}>{t("sfTickedExport")} ▾</button>
+        {v.rerun.length > 0 && <button className="btn outline sm sw-run-ticked" onClick={() => { void runTicked(t, study, () => saveStudyDialog(t)); }}>{t("sfTickedRun")}</button>}
+        <button className="linklike" onClick={() => setView({ rerun: [], rerunSplit: [] })}>{t("swUntickAll")}</button></div>}
       <div className="sw-table-wrap">
         <table className="sw-table sw-sets-table">
           {/* the re-run box, the rank and holds / fails stay in view while the table scrolls sideways */}
@@ -128,14 +90,14 @@ export default function SetsTable({ study, draft = false }: { study: Study; draf
             <th className="st st-2 sortable" onClick={() => sortBy("#holds")}>{t("swHoldsCol")}{arrow("#holds")}</th>
             {groups.length > 0 && <th>{t("swGroupsCol")}</th>}
             {show.map((c) => <th key={c} className={`sortable ${c.startsWith("#c") ? "num cond" : c === "#goal" ? "num goal" : cols.get(c)?.kind === "num" ? "num" : ""}`}
-              onClick={() => sortBy(c)}>{colLabel(t, study, c)}{arrow(c)}</th>)}
+              onClick={() => sortBy(c)}>{colLabel(t, bySet, c)}{arrow(c)}</th>)}
           </tr></thead>
           <tbody>
             {rows.map((i) => (
               <tr key={i} className={`${v.pinned === i ? "pinned" : ""}${activeM?.[i] ? " in-group" : ""}${holds[i] === 1 && !unjudged ? " holds" : ""} status-${unjudged ? "none" : status[i]}`} data-status={status[i]} onClick={() => setView({ pinned: i })}>
                 <td className="st st-0" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={t("swRerunThis")} checked={inRerunNow(study, i)}
-                    onChange={(e) => { useSweeps.getState().toggleRerun(i); if (e.target.checked) addedToNext(t); }} />
+                    onChange={() => useSweeps.getState().toggleRerun(i)} />
                 </td>
                 <td className="st st-1 num">{labelOf(cols.get("#rank")!, cols.get("#rank")!.values[i])}</td>
                 <td className={`st st-2 ${unjudged ? "muted" : holds[i] === 1 ? "ok" : "bad"}`} title={why(i)}>{status[i] === "virtual" ? "≈" : unjudged ? "–" : holds[i] === 1 ? "✓" : "✗"}</td>
@@ -157,7 +119,7 @@ export default function SetsTable({ study, draft = false }: { study: Study; draf
             ))}
           </tbody>
         </table>
-        {!order.length && <p className="empty-note">{draft ? t("swExploreNone") : v.onlyHolding ? t("swNoneHoldShown") : t("swNoSetsShown")}</p>}
+        {!order.length && <p className="empty-note">{v.onlyHolding ? t("swNoneHoldShown") : t("swNoSetsShown")}</p>}
       </div>
     </div>
   );

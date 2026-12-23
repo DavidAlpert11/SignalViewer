@@ -315,3 +315,25 @@ def test_contours_of_all_runs_are_of_every_run(client):
     text = client.post("/api/sweep/run-charts", json={"id": tid, "question": q, "contour": {"x": "p", "y": "k", "z": "out", "n": 30,
                                                                                               "hold": {"terrain": "sea"}}}).json()
     assert text["contour"]["points"] == int((df.terrain == "sea").sum())
+
+
+def test_the_table_under_the_plot_has_the_plot_s_lines(tmp_path):
+    """SF: a page of rows of the runs the plot keeps, in the order of a column; before any parameter, of the filters only."""
+    import pandas as pd
+    from fastapi.testclient import TestClient
+    from app.main import app
+    c = TestClient(app)
+    df = pd.DataFrame([{"run_id": 10 * p + i, "p": p, "wind": w, "round": 1 + i, "out": p * 10 + w} for p in (1, 2, 3) for i, w in enumerate((0, 5))])
+    df.to_csv(tmp_path / "t.csv", index=False)
+    tid = c.post("/api/sweep/open", json={"path": str(tmp_path / "t.csv")}).json()["id"]
+    q = {"roles": {"p": "param", "wind": "hold", "out": "output", "run_id": "id", "round": "id"}}
+    post = lambda **b: c.post("/api/sweep/rows", json={"id": tid, **b}).json()
+    r = post(question=q, select={"filters": {"wind": {"kind": "values", "values": [5]}}, "sets": [1, 2]}, sort="out", desc=True)
+    assert r["total"] == 2 and r["index"] == [5, 3]
+    assert post(question=q)["total"] == 6
+    assert post(select={"filters": {"out": {"kind": "ranges", "ranges": [[10, 15]]}}})["index"] == [0, 1]
+    # a line per run can have an axis (a colour) of a column the question does not use
+    a = c.post("/api/sweep/evaluate", json={"id": tid, "question": q, "runs": True, "columns": ["round"]}).json()
+    assert [x["name"] for x in a["runs"]["columns"]][:4] == ["p", "wind", "out", "round"]
+    out = c.post("/api/sweep/export-rows", json={"id": tid, "question": q, "select": {"filters": {}, "sets": [0]}, "path": str(tmp_path / "x.parquet")}).json()
+    assert out["rows"] == 2 and len(pd.read_parquet(tmp_path / "x.parquet")) == 2

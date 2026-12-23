@@ -184,7 +184,7 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     { text: "demoSweep2", act: "demoSweepReportAct", go: async () => (await import("./sweeps/reportPart")).putInReport() },
   ], done: "demoSweepDone" },
   sweepAssumptions: { area: "sweeps", steps: [
-    { text: "demoAssume1", act: "demoAssume1Act", go: () => sweepView({ step: "results", center: "lines", mode: "sets" }), sweepsDone: (s) => s.studies[s.active]?.view.center === "lines" },
+    { text: "demoAssume1", act: "demoAssume1Act", go: () => sweepView({ step: "raw", mode: "sets" }), sweepsDone: (s) => s.studies[s.active]?.view.step === "raw" },
     { text: "demoAssume2", act: "demoSweepReportAct", go: async () => { await sweepView({ step: "results", center: "across" }); await (await import("./sweeps/reportPart")).putAcrossInReport(); } },
   ], done: "demoAssumeDone" },
   // FR5: a folder of flights as a table, its worst flight opened as a recording, then a Monte-Carlo folder the same way
@@ -503,7 +503,8 @@ async function worstCopterFirst() {
   const st = useSweeps.getState(), s = st.studies[st.active];
   const tb = s?.tables[s.use];
   if (!s || !tb || !s.columns.some((c) => c.name === "vibration_max")) throw new Error("no vibration column");
-  useSweeps.setState({ dataTab: "table", rawAsk: { table: tb.id, sort: { c: "vibration_max", desc: true }, tick: { col: "vehicle", value: "X8-A" } } });
+  useSweeps.getState().setView({ mode: "runs", show: "all" });
+  useSweeps.setState({ rawAsk: { table: tb.id, sort: { c: "vibration_max", desc: true }, tick: { col: "vehicle", value: "X8-A" } } });
   goFlow("data");
 }
 

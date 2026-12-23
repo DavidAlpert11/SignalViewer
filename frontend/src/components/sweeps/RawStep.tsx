@@ -1,18 +1,17 @@
-/* Step 1 - the data (owner, 2026-11-02). Every table read is a table of its own; merging is a step
-   of its own whose result is a NEW table (the tables merged stay). The middle only shows - the table
-   picked in the list, as a table (page by page, sortable) or as a parallel plot; every action is in
-   the study's navigator (C7, Navigator.tsx): the tables (tick to merge, a click works on one, export,
-   close) and the merge. */
+/* Data's parts that read the table as it is (DataStep.tsx puts them together): the rows page by page, sortable - the lines
+   of the plot above them, a recording's row ticked and opened - and the plot of a table with no parameter yet. And the
+   merge (Navigator.tsx shows it): every table read is a table of its own, merging makes a NEW one. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formulaFrom } from "../../sweeps/formulaPreset";
 import { useApp } from "../../store";
 import { useT, type TFn } from "../../i18n";
 import { Icon } from "../../icons";
 import { emptyColumns, namesShort, sweepApi, type MergeSpec } from "../../sweeps/api";
+import type { WireQuestion } from "../../sweeps/api";
 import { decodeCol } from "../../sweeps/decode";
 import type { Col, Density, Filter } from "../../sweeps/model";
 import { keptMask } from "../../sweeps/filters";
-import { wireFilters } from "../../sweeps/selection";
+import { wireFilters, type WireFilter } from "../../sweeps/selection";
 import { fmtValue, labelOf } from "../../sweeps/scales";
 import { useSweeps, type RawView, type Study, type StudyTable } from "../../sweeps/state";
 import { groupLabel, presetChoices } from "../../sweeps/view";
@@ -25,7 +24,8 @@ import { notify, notifyError } from "../../sweeps/notify";
 import { openRecordings } from "../../folderSummary";
 
 import { defaultAxes, rolesOf } from "../../sweeps/tableExport";
-import RoundFilter from "./RoundFilter";
+import { LinePer } from "./DataParts";
+import { openUnder, wholeTableItems } from "./exportMenus";
 import { roundsOf } from "../../sweeps/rounds";
 
 /** Merge (in the navigator, C7): it answers the tables ticked there. Its result is a new table. */
@@ -88,40 +88,31 @@ export function MergeBox({ study }: { study: Study }) {
   );
 }
 
-export function RawCenter({ study }: { study: Study }) {
-  const t = useT();
-  const tab = useSweeps((s) => s.dataTab);
-  const tb = study.tables[study.shown] ?? study.tables[study.use];
-  if (!tb) return null;
-  return (
-    <>
-      <div className="sw-center-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === "table"} className={tab === "table" ? "on" : ""} onClick={() => useSweeps.setState({ dataTab: "table" })}>{t("swRawTable")}</button>
-        <button role="tab" aria-selected={tab === "plot"} className={tab === "plot" ? "on" : ""} onClick={() => useSweeps.setState({ dataTab: "plot" })}>{t("swRawPlot")}</button>
-      </div>
-      {tab === "table" ? <RawTable key={tb.id} study={study} tb={tb} /> : <RawPlot key={tb.id} study={study} tb={tb} />}
-    </>
-  );
-}
-
 const PAGE = 100;
 /** a recording's file name - its folder is in the cell's tooltip */
 const baseName = (p: string) => p.split(/[\\/]/).pop() || p;
 
-function RawTable({ study, tb }: { study: Study; tb: StudyTable }) {
+/** The rows of the lines the plot keeps: `question` - what the plot is asked (none before a column is a parameter). */
+export function RawTable({ study, tb, question, select }: { study: Study; tb: StudyTable; question?: WireQuestion; select: { filters: Record<string, WireFilter>; sets?: number[] | null } }) {
   const t = useT();
+  const he = useApp((x) => x.lang === "he");
+  const of = JSON.stringify(question ? { question, select } : { select });
   const pickedRun = useSweeps((s) => s.rawViews[tb.id]?.picked ?? null);
   const [picked, setPicked] = useState<string[] | null>(null);          // null: every column
   const emptyCols = useMemo(() => emptyColumns(tb.opened.columns), [tb.opened.columns]);
   const hideEmpty = useSweeps((s) => !!s.emptyHidden[tb.id]);
-  const [page, setPage] = useState(() => (pickedRun !== null ? Math.floor(pickedRun / PAGE) : 0));
+  const whole = !Object.keys(select.filters).length && !select.sets;
+  const [page, setPage] = useState(() => (pickedRun !== null && whole ? Math.floor(pickedRun / PAGE) : 0));
+  // other lines: from their first row again
+  const [shownOf, setShownOf] = useState(of);
+  if (shownOf !== of) { setShownOf(of); setPage(0); }
   const [sort, setSort] = useState<{ c: string; desc: boolean } | null>(null);
   const [data, setData] = useState<{ total: number; columns: string[]; rows: (string | number | null)[][]; index: number[] } | null>(null);
   useEffect(() => {
     let live = true;
-    sweepApi.rows(tb.id, page * PAGE, PAGE, sort?.c, sort?.desc).then((r) => live && setData(r)).catch(() => {});
+    sweepApi.rowsOf(tb.id, JSON.parse(of), page * PAGE, PAGE, sort?.c, sort?.desc).then((r) => live && setData(r)).catch(() => {});
     return () => { live = false; };
-  }, [tb.id, tb.opened.rows, page, sort]);
+  }, [tb.id, tb.opened.rows, page, sort, of]);
   const role = rolesOf(study, tb);
   // FL1: a table with a recording column (a folder summed up): tick rows, open their recordings together
   const [ticked, setTicked] = useState<Map<number, string>>(() => new Map());
@@ -160,12 +151,11 @@ function RawTable({ study, tb }: { study: Study; tb: StudyTable }) {
   return (
     <div className="sw-raw">
       <div className="sw-row">
-        <button className="btn outline" disabled={page === 0} onClick={() => setPage(page - 1)}>←</button>
-        <span className="hint">{t("swRawRows", { a: (page * PAGE + 1).toLocaleString(), b: Math.min(data.total, (page + 1) * PAGE).toLocaleString(), n: data.total.toLocaleString() })}</span>
-        <button className="btn outline" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>→</button>
+        <button className="btn outline" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label={t("swPrevPage")}>{he ? "→" : "←"}</button>
+        <span className="hint">{t("swRawRows", { a: Math.min(data.total, page * PAGE + 1).toLocaleString(), b: Math.min(data.total, (page + 1) * PAGE).toLocaleString(), n: data.total.toLocaleString() })}</span>
+        <button className="btn outline" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} aria-label={t("swNextPage")}>{he ? "←" : "→"}</button>
         <span className="hint">{t("swRawSortHint")}</span>
-        <RoundFilter study={study} />
-        {pickedRun !== null && !data.index.includes(pickedRun) && !sort && (
+        {pickedRun !== null && whole && !data.index.includes(pickedRun) && !sort && (
           <button className="linklike" onClick={() => setPage(Math.floor(pickedRun / PAGE))}>{t("swGoToPicked")}</button>)}
         <ColumnPicker options={rawOptions(t, study, tb, data.columns)} value={shownNames} onChange={setPicked}
           presets={presetChoices(t, study, data.columns, PRESET_KEY, ["params-goal"])} />
@@ -201,19 +191,22 @@ function RawTable({ study, tb }: { study: Study; tb: StudyTable }) {
   );
 }
 
-/** Every run as a line - before roles or goals. A click on a column's name colours by it (its menu:
+/** The plot of a table with no parameter yet: every run as a line. A click on a column's name colours by it (its menu:
  *  right-click); the wheel zooms, a drag pans while zoomed; a click on a line shows that run. What
- *  is left stays when the tab or the table changes (the store's rawViews / zooms). */
-function RawPlot({ study, tb }: { study: Study; tb: StudyTable }) {
+ *  is left stays when the step or the table changes (the store's rawViews / zooms); a range dragged is the view's, so it
+ *  stays once a column is a parameter. */
+export function RawPlot({ study, tb }: { study: Study; tb: StudyTable }) {
   const t = useT();
   const st = useSweeps.getState();
+  const filters = study.view.filters;
   const saved = useSweeps((s) => s.rawViews[tb.id]);
   const zoom = useSweeps((s) => s.zooms[tb.id]) ?? NO_ZOOM;
   const [cols, setCols] = useState<Map<string, Col> | null>(null);
   const [n, setN] = useState(0);
   const [menu, setMenu] = useState<{ name: string; at: DOMRect } | null>(null);
   const [err, setErr] = useState("");
-  const v: RawView = saved ?? { axes: defaultAxes(study, tb), filters: {}, colorBy: null, scales: {}, reversed: {}, picked: null };
+  const v: RawView = saved ?? { axes: defaultAxes(study, tb), colorBy: null, scales: {}, reversed: {}, picked: null };
+  const setFilters = (x: Record<string, Filter>) => st.setView({ filters: x, filterTab: Object.fromEntries(Object.keys(x).map((c) => [c, "runs" as const])) });
   const put = (p: Partial<RawView>) => st.setRawView(tb.id, { ...v, ...p });
   // every run up to the Settings cap; above it a sample of the runs the filters keep, asked again when they or
   // the picked run change (1.29) - the codes of a text column stay the same from one sample to the next
@@ -224,7 +217,7 @@ function RawPlot({ study, tb }: { study: Study; tb: StudyTable }) {
   const rawScale = (a: string) => v.scales[a] ?? tb.opened.columns.find((c) => c.name === a)?.scale ?? "linear";
   const spec = () => {
     const cc = v.colorBy ? cols?.get(v.colorBy) : undefined;
-    return { cap, over, filters: cols ? wireFilters(cols, v.filters) : {}, picked: v.picked ?? null,
+    return { cap, over, filters: cols ? wireFilters(cols, filters) : {}, picked: v.picked ?? null,
       axes: v.axes.map((a) => ({ column: a, scale: rawScale(a) })),
       colour: cc?.kind === "cat" ? { column: v.colorBy!, n: (cc.labels?.length ?? 0) + 1 } : undefined };
   };
@@ -257,37 +250,38 @@ function RawPlot({ study, tb }: { study: Study; tb: StudyTable }) {
     for (let i = 0; i < n; i++) if (rowCol[i] === v.picked) h[i] = 1;
     return h;
   }, [rowCol, v.picked, n]);
-  const drawnKept = useMemo(() => { if (!cols) return 0; const m = keptMask(cols, v.filters, n); let k = 0; for (let i = 0; i < n; i++) k += m[i]; return k; }, [cols, v.filters, n]);
+  const drawnKept = useMemo(() => { if (!cols) return 0; const m = keptMask(cols, filters, n); let k = 0; for (let i = 0; i < n; i++) k += m[i]; return k; }, [cols, filters, n]);
   // the counts are of the whole table: the page's own below the cap, the server's above it
   const exact = !partial || drawn!.key === wantKey;
   const shown = partial ? drawn!.kept : drawnKept, total = partial ? drawn!.total : n;
   if (!cols) return <p className="hint">{err || t("swReading")}</p>;
   const axes = v.axes.filter((a) => cols.has(a));
   const scaleOf = (a: string) => v.scales[a] ?? tb.opened.columns.find((c) => c.name === a)?.scale ?? "linear";
-  const setFilter = (a: string, f: Filter | null) => { const x = { ...v.filters }; if (f) x[a] = f; else delete x[a]; put({ filters: x }); };
+  const setFilter = (a: string, f: Filter | null) => { const x = { ...filters }; if (f) x[a] = f; else delete x[a]; setFilters(x); };
   const pickedAt = v.picked !== null && v.picked !== undefined && highlight ? highlight.indexOf(1) : -1;
   return (
     <>
       <div className="sw-plotbar">
+        <LinePer study={study} />
         <ColumnPicker options={rawOptions(t, study, tb, [...cols.keys()].filter((c) => c !== "#row"))} value={axes} onChange={(a) => put({ axes: a })}
           presets={presetChoices(t, study, [...cols.keys()], PRESET_KEY, ["params-goal"])} />
         <span className="hint">{v.colorBy ? `${t("swColourBy")}: ${v.colorBy}` : t("swRawColourHint")}</span>
-        <RoundFilter study={study} />
         {cols.has("round") && roundsOf(study).length > 1 && v.colorBy !== "round" && (
           <button className="btn outline sm sw-colour-round" onClick={() => put({ colorBy: "round", axes: axes.includes("round") ? axes : [...axes, "round"] })}>{t("rfColour")}</button>)}
         <span className="hint sw-count" data-exact={exact ? "1" : "0"}>{exact ? t("swShown", { n: shown.toLocaleString(), of: total.toLocaleString() }) : "…"}</span>
         {drawn?.sampled && exact && drawn.kept > drawnKept && <span className="hint sw-sampled">{t("swSampled", { n: n.toLocaleString(), of: total.toLocaleString() })}</span>}
         {drawn?.density && <span className="hint sw-density">{t("swDensityHint", { of: total.toLocaleString(), n: drawn.density.sparse.toLocaleString() })}</span>}
-        {Object.keys(v.filters).length > 0 && <button className="btn outline" onClick={() => put({ filters: {} })}>{t("swClearFilters", { n: Object.keys(v.filters).length })}</button>}
+        {Object.keys(filters).length > 0 && <button className="btn outline" onClick={() => setFilters({})}>{t("swClearFilters", { n: Object.keys(filters).length })}</button>}
+        <button className="btn outline sw-export-menu" onClick={(e) => openUnder(e, wholeTableItems(t, study, tb))}>{t("swExportTable")} ▾</button>
         <ZoomButtons zoom={zoom} onZoom={(z) => st.setZoom(tb.id, z)} />
       </div>
       <ParallelPlot sliderLabel={(a, b, k) => t("swAxesOnScreen", { a, b, n: k })} cols={cols} n={n} axes={axes} scaleOf={scaleOf} reversed={v.reversed}
-        colorBy={v.colorBy && cols.has(v.colorBy) ? v.colorBy : null} filters={v.filters} highlight={highlight}
+        colorBy={v.colorBy && cols.has(v.colorBy) ? v.colorBy : null} filters={filters} highlight={highlight}
         density={drawn?.density ?? null} keptTotal={partial && exact ? shown : undefined}
         labelOf={(a) => a} onPick={(r) => put({ picked: rowCol ? rowCol[r] : r })} onFilter={setFilter}
         onAxisClick={(a) => put({ colorBy: v.colorBy === a ? null : a })}
         onAxisMenu={(name, at) => setMenu({ name, at })} zoom={zoom} onZoom={(z) => st.setZoom(tb.id, z)}
-        onMoveAxis={(name, to) => { const a = axes.filter((x) => x !== name); a.splice(to, 0, name); put({ axes: a }); }} height={460} />
+        onMoveAxis={(name, to) => { const a = axes.filter((x) => x !== name); a.splice(to, 0, name); put({ axes: a }); }} />
       {pickedAt >= 0 && (
         <div className="sw-run-values" role="region" aria-label={t("swPickedRun")}>
           <b>{t("swPickedRun")} #{v.picked}</b>
@@ -298,7 +292,7 @@ function RawPlot({ study, tb }: { study: Study; tb: StudyTable }) {
       )}
       {menu && cols.get(menu.name) && (
         <AxisMenu col={cols.get(menu.name)!} label={menu.name} at={menu.at} scale={scaleOf(menu.name)} reversed={!!v.reversed[menu.name]}
-          filter={v.filters[menu.name]} colouring={v.colorBy === menu.name}
+          filter={filters[menu.name]} colouring={v.colorBy === menu.name}
           onScale={(s) => put({ scales: { ...v.scales, [menu.name]: s } })} onReverse={() => put({ reversed: { ...v.reversed, [menu.name]: !v.reversed[menu.name] } })}
           onColour={() => put({ colorBy: v.colorBy === menu.name ? null : menu.name })} onHide={() => { put({ axes: axes.filter((a) => a !== menu.name) }); setMenu(null); }}
           onFilter={(f) => setFilter(menu.name, f)} onClose={() => setMenu(null)}

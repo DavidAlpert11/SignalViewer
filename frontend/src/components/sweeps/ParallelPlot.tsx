@@ -33,6 +33,8 @@ interface ParallelPlotProps {
   keptTotal?: number;
   /** rows drawn on top, thick (the set open on the right; in runs mode all its runs) */
   highlight: Uint8Array | null;
+  /** the best set's rows: thick, in the colour of what holds, with the star on the line */
+  star?: Uint8Array | null;
   labelOf: (name: string) => string;
   onPick: (row: number) => void;
   onFilter: (name: string, f: Filter | null) => void;
@@ -161,6 +163,11 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     if (p.highlight) for (let r = 0; r < p.n; r++) if (p.highlight[r]) out.push(r);
     return out;
   }, [p.highlight, p.n]);
+  const best = useMemo(() => {
+    const out: number[] = [];
+    if (p.star) for (let r = 0; r < p.n; r++) if (p.star[r] && kept[r]) out.push(r);
+    return out;
+  }, [p.star, p.n, kept]);
   // each axis's histogram of the kept lines - once per filter, not per hover
   // a density picture's cells as places on the plot: per pair of neighbouring axes on screen, each cell's y on
   // either axis, its count and colour series - kept and left out apart
@@ -315,6 +322,12 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     const xs = p.axes.map((_, i) => axisX(i));
     const path = (r: number) => { ctx.moveTo(xs[0], ys[0][r]); for (let i = 1; i < xs.length; i++) ctx.lineTo(xs[i], ys[i][r]); };
     if (xs.length > 1) {
+      if (best.length) {
+        ctx.globalAlpha = 1; ctx.lineJoin = "round";
+        for (const [w, c] of [[best.length > 1 ? 5 : 7, halo], [best.length > 1 ? 2.4 : 4, HOLDS]] as const) {
+          ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); for (const r of best) path(r); ctx.stroke();
+        }
+      }
       if (lit.length) {
         ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.strokeStyle = css.getPropertyValue("--focus").trim() || "#6fa8ff"; ctx.beginPath();
         for (const r of lit) path(r);
@@ -356,10 +369,15 @@ export default function ParallelPlot(p: ParallelPlotProps) {
         ctx.fillStyle = "rgba(111,168,255,.25)"; ctx.fillRect(x - 7, Math.min(brush.y0, brush.y1), 14, Math.abs(brush.y1 - brush.y0));
       }
     });
+    if (best.length && xs.length > 1) {                                    // the star on the best line, between the first two axes
+      const x = (xs[0] + xs[1]) / 2, y = (ys[0][best[0]] + ys[1][best[0]]) / 2;
+      ctx.globalAlpha = 1; ctx.font = "18px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+      ctx.lineWidth = 5; ctx.strokeStyle = halo; ctx.strokeText("★", x, y); ctx.fillStyle = HOLDS; ctx.fillText("★", x, y);
+    }
   };
   // what changes often: only the canvas on screen is drawn again (the line layers as they are)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => composite(), [width, height, ys, hists, lit, hover, brush, p.filters, scales, z.k, z.x, z.y, dpr]);
+  useEffect(() => composite(), [width, height, ys, hists, lit, best, hover, brush, p.filters, scales, z.k, z.x, z.y, dpr]);
 
   // ------------------------------------------------------------------- pointer
   // the pointer in the plot's own coordinates (before the zoom)
@@ -438,7 +456,7 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     <div className="pp-scroll" ref={scroller} onScroll={(e) => setScrollX((e.currentTarget as HTMLDivElement).scrollLeft)}>
     <div className="pp" style={{ height, width }}>
       <canvas ref={canvas} className={brush ? "brushing" : pan?.moved ? "panning" : z.k > 1 ? "zoomed" : ""} onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp}
-        onPointerLeave={() => setHover(null)} role="img" data-shown={p.keptTotal ?? keptCount} data-density={p.density ? "1" : "0"} data-zoom={z.k.toFixed(2)} aria-label={p.axes.map(p.labelOf).join(", ")} />
+        onPointerLeave={() => setHover(null)} role="img" data-shown={p.keptTotal ?? keptCount} data-star={best.length} data-density={p.density ? "1" : "0"} data-zoom={z.k.toFixed(2)} aria-label={p.axes.map(p.labelOf).join(", ")} />
       {p.axes.map((a, i) => {
         const dragging = dragAxis?.name === a;
         const moved = dragging && Math.abs(dragAxis!.x - dragAxis!.x0) > 4;

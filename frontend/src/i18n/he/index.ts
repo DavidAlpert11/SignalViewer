@@ -17,7 +17,8 @@ import { he as study } from "./study";
 import { he as sweepsStart } from "./sweepsStart";
 import { he as sweepsHelp } from "./sweepsHelp";
 import { he as sweepsColumns } from "./sweepsColumns";
+import { he as sweepsFlow } from "./sweepsFlow";
 import { he as commands } from "./commands";
 import type { Dict } from "..";
 
-export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...report, ...app, ...signals, ...plots, ...common, ...welcome, ...study, ...sweepsStart, ...sweepsHelp, ...sweepsColumns, ...commands } as Dict;   // + commandWords' (FINB: loaded with i18n loadWords)
+export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...report, ...app, ...signals, ...plots, ...common, ...welcome, ...study, ...sweepsStart, ...sweepsHelp, ...sweepsColumns, ...sweepsFlow, ...commands } as Dict;   // + commandWords' (FINB: loaded with i18n loadWords)

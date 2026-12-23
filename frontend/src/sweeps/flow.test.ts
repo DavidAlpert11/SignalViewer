@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flowGo, flowStep, type FlowAt } from "./flow";
+import { flowGo, flowStep, flowSteps, hasRun, type FlowAt } from "./flow";
 import type { Step } from "./model";
 
 const table = (step: Step) => ({ step, center: "lines" as const });
@@ -36,5 +36,17 @@ describe("one way through a study (PLAN 2026-11-16 §7a)", () => {
     expect(flowGo(t, "next")).toEqual({ part: "table", view: { step: "results", center: "next" } });
     const next = at({ table: { step: "results", center: "next" } });
     expect(flowGo(next, "results")).toEqual({ part: "table", view: { step: "results", center: "lines" } });
+  });
+
+  it("a study: Columns, Run, Data, Results; a ready table has Run only once it was asked for, or saved on it", () => {
+    expect(flowSteps(true)).toEqual(["columns", "next", "data", "results"]);
+    expect(flowSteps(false)).toEqual(["columns", "data", "results"]);
+    const table = { recordings: false, study: false, ready: false, part: "" as const, view: { center: "lines" as const } };
+    expect(hasRun(table)).toBe(false);
+    expect(hasRun({ ...table, view: { center: "lines", runStep: true } })).toBe(true);
+    expect(hasRun({ ...table, view: { center: "next" } })).toBe(true);                // saved on Next runs: opens there
+    expect(hasRun({ ...table, study: true })).toBe(true);
+    expect(hasRun({ ...table, study: true, ready: true })).toBe(false);                 // a definition filled in from a table
+    expect(hasRun({ ...table, study: true, recordings: true })).toBe(false);
   });
 });

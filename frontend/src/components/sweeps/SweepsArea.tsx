@@ -2,18 +2,17 @@
    first, outputs last - and the question asked of it.
 
    This file is layout only. The pieces, each its own file:
-     FlowNav                        the five steps of every study (PLAN 2026-11-16 §7a): data, columns,
-                                    goal, results, next runs - for a table and a study file alike
-     Navigator                      Data: the tables (layers of runs); PlanColumns: a study's definition (Columns)
-     RawStep, RolesStep, GoalsStep  a table's steps, each with its side panel and its middle
-     ResultsSide + CenterTabs       the results' views:
-       PlotToolbar + ParallelPlot + SetsTable   the parameter sets / all runs as lines (+ AxisMenu)
-       Desk         charts made from the columns   (the report is the top row's Report; the journal: JournalFold)
-       StudyPanel   the systems together (a study file of several)
-     NextStep                       Next runs: the proposal (NextRunsView) and running it (RunPanel)
-     SetDetail                      one set on the right: why it fails, its runs, its recordings
+     FlowNav                    the steps of every study: 1 Columns and goal, 2 Run, 3 Data, 4 Results (a ready table:
+                                without Run, until asked for)
+     RolesStep, GoalsStep       Columns and goal of a ready table; PlanColumns: of a study that runs (its definition)
+     NextStep                   Run: the proposal (NextRunsView) and running it (RunPanel)
+     DataStep                   Data: the one parallel plot and the table of its lines (PlotToolbar, ParallelPlot, AxisMenu,
+                                SetsTable, RawStep); at the side the tables (Navigator), the groups, what is shown now
+     ResultsStep                Results: the best (BestSet), the ranking, the charts (Desk), Decide (AcrossView), Together
+                                (StudyPanel, a study file of several systems); at the side ResultsSide
+     SetDetail                  one set on the right: why it fails, its runs, its recordings
+     Places                     what other packages fill: the strip, the plot's Show, Export the best, the page to send
    State: sweeps/state.ts. Styles: ./sweeps.css (its own file, to restyle the area alone). */
-import { formulaFrom } from "../../sweeps/formulaPreset";
 import { Words } from "../../i18n";
 import { RECORDING_WORDS } from "../../sweeps/i18n";
 import DemoGuide from "../DemoGuide";
@@ -21,53 +20,40 @@ import CaseChecklist from "./CaseChecklist";
 import StartScreen from "./StartScreen";
 import PasteCommand from "./PasteCommand";
 import SetupDialog from "./SetupDialog";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import PanelResizer from "../PanelResizer";
 import { usePanelWidth } from "../panelWidth";
-import { pickPath, useApp } from "../../store";
+import { useApp } from "../../store";
 import { translate, useT, type TFn } from "../../i18n";
 import { registerArea } from "../../areaCommands";
 import { keyOf } from "../../keys";
 import { sweepsKey } from "../../sweeps/keys";
 import Toasts from "../Toasts";
 import { normCenter, normStep } from "../../sweeps/model";
-import { FLOW } from "../../sweeps/flow";
+import { stepsNow } from "../../sweeps/goFlow";
 import FlowNav, { flowTitle, goFlow, useFlowStep } from "./FlowNav";
 import { useLeftHidden } from "../../sweeps/narrow";
 import { Icon } from "../../icons";
-import { sweepApi } from "../../sweeps/api";
-import { drawOf, lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, wireQuestion, type Study } from "../../sweeps/state";
-import { notify, notifyError, say } from "../../sweeps/notify";
-import { activeParams, colLabel, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, showKeyOf, showMask, shownAxes } from "../../sweeps/view";
-import { hasFilter } from "../../sweeps/filters";
-import { acrossFilters, filterParts, modeKeep, ownFilters, runsTabAsk, setFilterColumns, setKeep } from "../../sweeps/tabs";
-import { filterText } from "../../sweeps/scales";
-import { runSelection } from "../../sweeps/selection";
+import { lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, type Study } from "../../sweeps/state";
+import { notify, notifyError } from "../../sweeps/notify";
+import { activeParams } from "../../sweeps/view";
 import { exportAnswer, putInReport } from "../../sweeps/reportPart";
 import { reopenLastStudies } from "../../sweeps/reopen";
 import BackToStudy from "./BackToStudy";
 import TemplatesDialog from "./TemplatesDialog";
 import ExportDialog from "./ExportDialog";
-import { RawCenter, ZoomButtons } from "./RawStep";
+import DataCenter from "./DataStep";
+import { NowShown } from "./DataParts";
+import GroupsPanel from "./GroupsPanel";
+import ResultsCenter from "./ResultsStep";
 import Navigator from "./Navigator";
 import NextStep from "./NextStep";
-import { NO_ZOOM } from "../../sweeps/zoom";
 import { RolesCenter, RolesSide } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
-import BestSet from "./BestSet";
-import { maskOfKey, setIds } from "../../sweeps/groups";
 import ResultsSide from "./ResultsSide";
 import { StepFoot } from "./StepNav";
-import { exportPlot } from "./exportPlot";
-import AxisMenu from "./AxisMenu";
-import CenterTabs, { TogetherTabs } from "./CenterTabs";
-import AcrossView from "./AcrossView";
-import SplitBar from "./SplitBar";
-import Desk from "./Desk";
-import ParallelPlot from "./ParallelPlot";
-import PlotToolbar from "./PlotToolbar";
+import { TogetherTabs } from "./CenterTabs";
 import SetDetail from "./SetDetail";
-import SetsTable from "./SetsTable";
 import StudyPanel from "./StudyPanel";
 import { HowItWorks } from "./DemoView";
 import PlanColumns from "./PlanColumns";
@@ -80,7 +66,6 @@ import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
 import { STUDY_EXT, openFolder, openStudy, openStudyPath, openTable, saveStudy } from "../../sweeps/fileMenu";
 import { saveTemplate } from "../../sweeps/setups";
-import { noScenario } from "../../sweeps/coverage";
 import "./sweeps.css";
 
 /** the middle (plot, tables) never narrower than this when a panel is dragged wider */
@@ -131,7 +116,7 @@ registerArea("sweeps", {
         { id: "sw-export-answer", label: t("swExportAnswer"), group: g, run: () => { void exportAnswer(); } }]),
       { id: "sw-export", label: t("swExportMenu"), group: g, run: () => useSweeps.setState({ exportOpen: true }) },
       { id: "sw-start-over", label: t("swStartOver"), group: g, run: st.resetStudy },
-      ...FLOW.map((s, i) => ({ id: `sw-step-${s}`, label: `${i + 1} ${flowTitle(t, s)}`, group: t("swSteps"), run: () => goFlow(s) })),
+      ...stepsNow().map((s, i) => ({ id: `sw-step-${s}`, label: `${i + 1} ${flowTitle(t, s)}`, group: t("swSteps"), run: () => goFlow(s) })),
     ];
   },
 });
@@ -176,7 +161,7 @@ export default function SweepsScreen() {
   return <><SweepsDialogs /><StudyFlow /></>;
 }
 
-/** A study open (a table, a study file, or both): the five steps and the step shown (PLAN 2026-11-16 §7a). */
+/** A study open (a table, a study file, or both): its steps and the one shown (PLAN 2026-11-16 §7a). */
 function StudyFlow() {
   const t = useT();
   const study = useStudy();
@@ -195,7 +180,7 @@ function StudyFlow() {
       : study && part !== "data" ? <StudyView study={study} /> : <NoRuns step="data" />;
     body = (
       <div className="sw-ws" ref={box} style={{ gridTemplateColumns: `${navW}px minmax(0, 1fr)` }}>
-        <Navigator />
+        <Navigator>{study?.answer && part !== "data" && part !== "about" && <><GroupsPanel study={study} /><NowShown study={study} /></>}</Navigator>
         <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: navW - 3 }} width={navW} setWidth={setNavW} grow={+1} def={260}
           max={() => Math.min(480, (box.current?.clientWidth ?? window.innerWidth) - MIN_MIDDLE)} />
         {middle}
@@ -238,8 +223,7 @@ function NoRuns({ step }: { step: "data" | "results" }) {
           void showStudyTable(cs.tables[0].id).then(() => goFlow(step)).catch(notifyError); }}>{t("brOpenAll")}</button>}
         {!rounds && !ready && <button className="btn primary sw-to-columns" onClick={() => goFlow("columns")}>{t("swStepColumns")}</button>}
         <button className={`btn ${!rounds && ready ? "primary" : "outline"} sw-to-next`} onClick={() => goFlow("next")}>{t("swCenterNext")}</button>
-        {step === "results" && rounds > 0 && <button className="btn outline sw-to-data" onClick={() => goFlow("data")}>{t("swStepData")}</button>}
-      </div>
+              </div>
     </div>
   );
 }
@@ -316,7 +300,7 @@ function StudyView({ study }: { study: Study }) {
     const h = window.setInterval(() => useSweeps.getState().checkChanged(), 3000);
     return () => window.clearInterval(h);
   }, [study.tableId, study.path]);
-  // the Data step has no side panel (C7): its tables are the navigator's
+  // the Data step's side is the navigator (StudyFlow): the tables, the groups, what is shown now
   const side = step === "raw" ? null : step === "roles" ? <RolesSide study={study} />
     : <ResultsSide study={study} />;
   const noParams = !activeParams(study).length;
@@ -326,7 +310,7 @@ function StudyView({ study }: { study: Study }) {
   const leftW = Math.max(LEFT_MIN, Math.min(LEFT_MAX, leftW0));
   const [detailW, setDetailW] = usePanelWidth("swDetail", 380);
   const leftHidden = useLeftHidden() || !side;
-  const detail = step === "results" && study.view.pinned !== null && !!study.answer;
+  const detail = step !== "roles" && study.view.pinned !== null && !!study.answer;
   const box = useRef<HTMLDivElement>(null);
   const room = (other: number) => () => (box.current?.clientWidth ?? window.innerWidth) - other - MIN_MIDDLE;
   const cols = [leftHidden ? "" : `${leftW}px`, "minmax(0, 1fr)", detail ? `${detailW}px` : ""].filter(Boolean).join(" ");
@@ -334,7 +318,7 @@ function StudyView({ study }: { study: Study }) {
       <div className="sw-study" ref={box} style={{ gridTemplateColumns: cols }}>
         {!leftHidden && <aside className="side sw-left" aria-label={t("swSteps")}><div className="sw-left-body">{side}</div>
           {/* R48-A2: the step's buttons below the panel, not over it - the panel scrolls wholly above them */}
-          <StepFoot study={study} next={step === "roles" ? t("swGoalSeeResults") : undefined} /></aside>}
+          <StepFoot study={study} /></aside>}
         {!leftHidden && <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: leftW - 3 }} width={leftW} setWidth={setLeftW}
           grow={+1} def={280} max={() => Math.min(LEFT_MAX, room(detail ? detailW : 0)())} />}
         {detail && <PanelResizer label={t("resizePanel")} style={{ insetInlineEnd: detailW - 3 }} width={detailW} setWidth={setDetailW}
@@ -352,183 +336,13 @@ function StudyView({ study }: { study: Study }) {
           )}
           {noParams && step === "results" && (
             <div className="sw-banner" role="status">{t("swChooseParams")}
-              <button className="btn primary" onClick={() => st.setView({ step: "roles" })}>{t("swStepColumns")}</button></div>
+              <button className="btn primary" onClick={() => goFlow("columns")}>{t("swStepColumns")}</button></div>
           )}
-          {step === "raw" && <RawCenter study={study} />}
+          {step === "raw" && <DataCenter study={study} />}
           {step === "roles" && <RolesCenter study={study} />}
-          {step === "results" && <BestSet study={study} />}
           {step === "results" && <ResultsCenter study={study} />}
         </main>
         {detail && <SetDetail study={study} set={study.view.pinned!} />}
       </div>
-  );
-}
-
-/** Step 5 in the middle: the lines (the parallel plot, filtered as in HiPlot) and the sets, and the
- *  other views of the same answer. */
-function ResultsCenter({ study }: { study: Study }) {
-  const t = useT();
-  const lang = useApp((s) => s.lang);
-  const st = useSweeps.getState();
-  const [menu, setMenu] = useState<{ name: string; at: DOMRect } | null>(null);
-  const v = study.view;
-  const { cols, n, index } = useMemo(() => scopedColumns(study), [study]);
-  const axes = shownAxes(study);
-  const scale = useMemo(() => (name: string) => scaleOf(study, name, cols.get(name)), [study, cols]);
-  // the open set drawn thick: its line, or every run of it
-  const setOfRow = (r: number) => (v.mode === "sets" ? (index ? index[r] : r) : (cols.get("#set")?.values[r] ?? -1));
-  // the lines kept: the axes' filters and Show (all, those that hold, a group...) - as the table
-  const showM = useMemo(() => showMask(study), [study]);
-  // FT9: each filter by the tab it was made in (sweeps/tabs.ts) - those made in All runs keep, in Parameter sets, the
-  // sets with a run that passes: the server says which (asked when they change)
-  const tabAsk = runsTabAsk(study)?.key ?? "";
-  useEffect(() => { if (tabAsk) st.refreshRunsTab(); }, [tabAsk]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const keep = useMemo(() => {
-    const m = modeKeep(study, cols, n, index);
-    if (showM) for (let i = 0; i < n; i++) if (m[i] && !showM[setOfRow(i)]) m[i] = 0;
-    return m;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cols, v.filters, v.filterTab, n, showM, index, v.mode, study.runsTab, study.answer]);
-  const tabPending = v.mode === "sets" && setKeep(study).pending;
-  const drawnKept = useMemo(() => { let k = 0; for (let i = 0; i < n; i++) k += keep[i]; return k; }, [keep, n]);
-  // All runs (1.29): every run up to the Settings cap, else a sample of those the brush keeps - asked again when
-  // the brush, the open set or the cap change, once it rests; the count is then the server's, of every run
-  const cap = useApp((s) => s.sweepLines);
-  const over = useApp((s) => s.sweepOver);
-  const runs = v.mode === "runs" ? study.answer?.runs : undefined;
-  const partial = !!(runs?.sampled || runs?.density);               // not every run is a line on the page
-  const wantKey = runs ? drawOf(study).key : "";
-  useEffect(() => {
-    if (!runs || runs.selKey === wantKey || (!partial && runs.cap === cap)) return;
-    const h = window.setTimeout(() => st.refreshRuns(), 250);
-    return () => window.clearTimeout(h);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantKey, runs, cap, over]);
-  const exact = (!partial || runs!.selKey === wantKey) && !tabPending;
-  const shown = partial && runs!.kept !== undefined ? runs!.kept : drawnKept;
-  const total = partial ? runs!.total : n;
-  // the open set drawn thick; else (SX7) the active group's sets - a click on a group shows them
-  // (not when the group is what Show ▾ shows: every line drawn would be thick - no mark at all)
-  const showing = showKeyOf(study);
-  const groupM = useMemo(() => (study.answer && v.activeGroup && v.activeGroup !== "all" && v.activeGroup !== (showing === "fail" ? "fails" : showing)
-    ? maskOfKey(study.answer, v.groups ?? [], v.activeGroup, v.rerun, [], setIds(study.answer)) : null),
-    [study.answer, v.activeGroup, v.groups, v.rerun, showing]);
-  const highlight = useMemo(() => {
-    if ((v.pinned === null && !groupM) || !n) return null;
-    const h = new Uint8Array(n);
-    for (let i = 0; i < n; i++) { const s = setOfRow(i); if (v.pinned !== null ? s === v.pinned : !!groupM![s]) h[i] = 1; }
-    return h;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v.pinned, v.mode, cols, n, index, groupM]);
-  // what is selected now. Parameter sets: the lines every filter keeps (every set is drawn). All runs: the
-  // runs drawn are a sample above the cap, so the server resolves the brush on the whole table (1.29)
-  const shownSets = () => {
-    const sets = new Set<number>();
-    for (let i = 0; i < n; i++) if (keep[i]) sets.add(setOfRow(i));
-    return [...sets];
-  };
-  const narrow = async (kind: "keep" | "exclude") => {
-    const key = scopeKey(study);
-    try {
-      const sets = v.mode === "runs" ? (await sweepApi.select(study.tableId, wireQuestion(study), runSelection(study))).sets : shownSets();
-      st.narrow(kind, sets, key);
-    } catch (e) { notifyError(e); }
-  };
-  const exportShown = async () => {
-    const p = await pickPath({ mode: "save", title: t("swExportShown"), exts: [".csv"], defaultName: study.name.replace(/\.[^.]+$/, "") + "_selected.csv" });
-    if (!p) return;
-    try {
-      const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), v.mode === "runs" ? { select: runSelection(study) } : { sets: shownSets() }, p);
-      notify(t("swExported", { n: r.rows, path: r.path }));
-      useSweeps.getState().journal("export", { path: r.path, n: r.rows });
-    } catch (e) { notifyError(e); }
-  };
-  const menuCol = menu ? cols.get(menu.name) : undefined;
-  const zoomKey = `res:${study.tableId}`;
-  const zoom = useSweeps((s) => s.zooms[zoomKey]) ?? NO_ZOOM;
-  return (
-    <>
-      {study.question.split && study.columns.some((c) => c.name === study.question.split && c.role === "hold") && <SplitBar study={study} />}
-      <CenterTabs study={study} studies={useSweeps.getState().studies.length} />
-      {study.answer && v.center === "charts" && <Desk study={study} />}
-      {study.answer && v.center === "across" && <AcrossView study={study} />}
-      {v.center === "lines" && v.mode === "runs" && study.answer && !study.answer.runs && (
-        // owner, 2026-11-03: "All runs" once showed the sets (the runs were still on their way) - now it says so
-        <p className="empty-note sw-runs-loading">{study.evalError || t("swRunsLoading")}</p>
-      )}
-      {v.center === "lines" && !(v.mode === "runs" && study.answer && !study.answer.runs) && (study.answer ? (
-        <>
-          <PlotToolbar study={study} shown={exact ? shown : null} total={total}
-            what={v.mode === "sets" ? t(study.answer && noScenario(study) ? "swPerSetHintFlat" : "swPerSetHint") : t("swPerRunHint")}
-            tools={<ZoomButtons zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)} />}
-            onKeep={() => void narrow("keep")}
-            onExclude={() => void narrow("exclude")}
-            onExport={exportShown}
-            onExportPlot={() => say(exportPlot(t, study, lang))} />
-          <AcrossChip study={study} shown={exact ? shown : null} />
-          {v.mode === "runs" && study.answer.counts.rows === study.answer.counts.sets && <p className="hint">{t("swRunsSameAsSets")}</p>}
-          {runs?.sampled && exact && (runs.kept === undefined || runs.kept > drawnKept) && <p className="hint sw-sampled">{t("swSampled", { n: runs.n.toLocaleString(), of: runs.total.toLocaleString() })}</p>}
-          {runs?.density && <p className="hint sw-density">{t("swDensityHint", { of: runs.total.toLocaleString(), n: runs.density.sparse.toLocaleString() })}</p>}
-          {axes.length ? (
-            <ParallelPlot sliderLabel={(a, b, n) => t("swAxesOnScreen", { a, b, n })} cols={cols} n={n} axes={axes} scaleOf={scale} reversed={v.reversed} colorBy={v.colorBy && cols.has(v.colorBy) ? v.colorBy : null}
-              filters={ownFilters(study)} keep={keep} highlight={highlight} labelOf={(a) => colLabel(t, study, a)} fit={!!v.fitAxes}
-              density={runs?.density ?? null} keptTotal={partial && exact ? shown : undefined}
-              zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)}
-              onPick={(r) => st.setView({ pinned: setOfRow(r) })}
-              onFilter={(name, f) => st.setFilter(name, f)} onAxisMenu={(name, at) => setMenu({ name, at })}
-              onMoveAxis={(name, to) => st.setAxes(reorderedAxes(study, name, to))} />
-          ) : <p className="empty-note">{t("swNoAxes")}</p>}
-          <SetsTable study={study} />
-        </>
-      ) : <p className="empty-note">{study.evalError || t("swReading")}</p>)}
-      {!study.answer && v.center !== "lines" && <p className="empty-note">{study.evalError || t("swReading")}</p>}
-      {menu && menuCol && (
-        <AxisMenu col={menuCol} label={colLabel(t, study, menu.name)} at={menu.at} scale={scale(menu.name)} reversed={!!v.reversed[menu.name]}
-          filter={ownFilters(study)[menu.name]} colouring={v.colorBy === menu.name}
-          onScale={(s) => st.setScale(menu.name, s)}
-          onReverse={() => st.setView({ reversed: { ...v.reversed, [menu.name]: !v.reversed[menu.name] } })}
-          onColour={() => st.setView({ colorBy: menu.name })}
-          onHide={() => { st.toggleAxis(menu.name, false); setMenu(null); }}
-          onFilter={(f) => st.setFilter(menu.name, f)} onClose={() => setMenu(null)} 
-          onFormula={() => { setMenu(null); formulaFrom(menu.name); }} />
-      )}
-    </>
-  );
-}
-
-/** FT9: one line above the plot - the filters made in the other tab that apply here, and what they keep (owner,
- *  2026-11-17): in All runs, those made in Parameter sets keep sets - every run of them; in Parameter sets, those made
- *  in All runs keep the sets with a run that passes. × clears them. */
-function AcrossChip({ study, shown }: { study: Study; shown: number | null }) {
-  const t = useT();
-  const across = acrossFilters(study);
-  const names = Object.keys(across);
-  const a = study.answer;
-  if (!names.length || !a) return null;
-  const runsMode = study.view.mode === "runs";
-  const cols = runsMode ? setFilterColumns(study) : new Map((a.runs?.columns ?? []).map((c) => [c.name, c]));
-  const what = names.map((c) => `${colLabel(t, study, c)} ${filterText(across[c], cols.get(c) ?? a.sets.find((x) => x.name === c))}`).join("; ");
-  // what is on screen now, with every filter, Show and the keep / exclude steps - the plot's own count (owner, 2026-11-17)
-  let text: string;
-  if (runsMode) {
-    const nSets = a.sets[0]?.values.length ?? 0, m = setKeep(study).mask, scope = scopeMask(study), show = showMask(study);
-    let k = 0;
-    for (let i = 0; i < nSets; i++) if (m[i] && (!scope || scope[i]) && (!show || show[i] === 1)) k++;
-    const own = Object.values(filterParts(study).runs).some(hasFilter);        // runs filtered within those sets too
-    const n = k.toLocaleString(), r = shown === null ? "…" : shown.toLocaleString();
-    text = own ? t("swAcrossSetsSome", { what, n, r }) : shown === null ? t("swAcrossSets", { what, n }) : t("swAcrossSetsRuns", { what, n, r });
-  } else {
-    text = shown === null ? t("swAcrossRunsWait", { what }) : t("swAcrossRuns", { what, n: shown.toLocaleString() });
-  }
-  const clear = () => {
-    const v = study.view, filters = { ...v.filters }, filterTab = { ...v.filterTab };
-    for (const c of names) { delete filters[c]; delete filterTab[c]; }
-    useSweeps.getState().setView({ filters, filterTab });
-  };
-  return (
-    <div className="sw-across" role="status">
-      <span>{text}</span>
-      <button className="iconbtn" aria-label={t("swAcrossClear")} title={t("swAcrossClear")} onClick={clear}>×</button>
-    </div>
   );
 }

@@ -24,7 +24,7 @@ const openIndex = (studies: Study[], file: string) =>
 
 type FileTable = StudyTables["tables"][number];
 
-export default function Navigator() {
+export default function Navigator({ children }: { children?: React.ReactNode }) {
   const t = useT();
   const studies = useSweeps((s) => s.studies);
   const active = useSweeps((s) => s.active);
@@ -77,6 +77,8 @@ export default function Navigator() {
           <AddTable first={!study} />
         </section>
         {study && study.tables.length > 1 && <MergeBox study={study} />}
+        {/* what groups and narrows the lines (Data's plot) */}
+        {children}
       </div>
     </aside>
   );

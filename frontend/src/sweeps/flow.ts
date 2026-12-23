@@ -1,5 +1,6 @@
-/* PLAN_2026-11-16 §7a: one way through every study - 1 Data · 2 Columns and goal · 3 Results · 4 Next runs
-   (SM-E17, owner 2026-12-22: the goal is set where the columns are - it was a step of its own).
+/* One way through every study (SF, owner 2026-12-23): 1 Columns and goal · 2 Run · 3 Data · 4 Results. A ready table has
+   no Run (*Run more from the app...* adds it) and opens on Data. The steps are places, not a wizard: each can be pressed.
+   Their ids are those of before ("next" is Run), as is what a study saves.
    A table's own steps (its saved `view.step` / `view.center`) and the study file's parts (`part`: its problem
    definition, the demo's About, the systems together, the runs) are two ways of saying where the user is; this
    file reads one step out of both and says what a click on a step changes. UI only: nothing here is saved. */
@@ -7,9 +8,15 @@ import { normCenter, normStep, type Center, type Step, type View } from "./model
 import type { Part } from "./state";
 
 export type FlowStep = "data" | "columns" | "results" | "next";
-export const FLOW: FlowStep[] = ["data", "columns", "results", "next"];
-/** FR5: a table of recordings has no runs to send or propose: its steps stop at Results. */
-export const flowSteps = (recordings: boolean): FlowStep[] => (recordings ? FLOW.filter((s) => s !== "next") : FLOW);
+export const FLOW: FlowStep[] = ["columns", "next", "data", "results"];
+export const flowSteps = (run: boolean): FlowStep[] => (run ? FLOW : FLOW.filter((s) => s !== "next"));
+
+/** Is there a Run step: a study that runs from the app has one; a ready table once it was asked for (`runStep`, or a
+ *  view saved on it), also when a study was filled in from it (`ready`); recordings (FR5) have no runs to send. */
+export function hasRun(a: { recordings: boolean; study: boolean; ready: boolean; part: Part; view?: { center: Center; runStep?: boolean } | null }): boolean {
+  if (a.recordings) return false;
+  return (a.study && !a.ready) || a.part === "run" || !!a.view?.runStep || (!!a.view && normCenter(a.view.center) === "next");
+}
 
 /** Where the area stands: the part shown, the active table's step (null: no table open), the study file. */
 export interface FlowAt {
