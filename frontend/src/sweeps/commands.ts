@@ -7,7 +7,7 @@ import { useStudyPanel } from "./studyStore";
 import type { CommandPreview as Preview, Study } from "./studyTypes";
 
 /** What changes the commands (the rest of the study does not). */
-const keyOf = (s: Study): string => JSON.stringify([s.launcher, s.shared, s.search, s.monte_carlo, s.start, s.next?.scenarios, s.next?.folder,
+const keyOf = (s: Study): string => JSON.stringify([s.launcher, s.shared, s.search, s.monte_carlo, s.start, s.next?.scenarios, s.next?.folder, s.column_order,
   s.tables.map((t) => [t.id, t.rename, t.roles, t.params_template]), s.history?.length ?? 0]);
 
 const kept: { id: string; answer: Promise<Preview> }[] = [];        // the same question asked by several parts: one request

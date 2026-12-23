@@ -73,9 +73,11 @@ class Space:
         for k, n in enumerate(self.names):
             p = _typed(n, s.search.params.get(n) or studies.SearchParam())
             col = tried[:, k] if len(tried) else np.array([])
-            lo = p.min if p.min is not None else (float(np.nanmin(col)) if len(col) else 0.0)
-            hi = p.max if p.max is not None else (float(np.nanmax(col)) if len(col) else 1.0)
             vals = np.array(sorted(set(p.values)), float) if p.values else None
+            # a list of values with no bounds is its own range: at 0..1 round 1 of "10, 20" had no set to run (CO-1)
+            seen = vals if vals is not None else col
+            lo = p.min if p.min is not None else (float(np.nanmin(seen)) if len(seen) else 0.0)
+            hi = p.max if p.max is not None else (float(np.nanmax(seen)) if len(seen) else 1.0)
             step = p.step
             if vals is None and not step:
                 u = np.unique(col)

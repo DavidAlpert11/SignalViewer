@@ -18,7 +18,7 @@ compute nodes. It speaks the launcher's language, all of it written in the study
   Portable, ``python -m signalviewer.study`` from the sources).
 * A1-A3 - a command per run (``run`` mode, the local pool) may also name the run's input values by their column
   (``{{azimuth}}``), ``{{run_index}}`` (the run's number in the study, kept for good: a program's ``-per``),
-  ``{{param_pairs}}`` (an argument of its own: ``name value name value ...`` in the study's column order, without
+  ``{{param_pairs}}`` (an argument of its own: ``name value name value ...`` in the study's column order (CO-1), without
   ``launcher.pairs_exclude``) and ``{{param_count}}`` (how many pairs). Built in by ``run_placeholders`` - the one
   place a run's placeholders are made; a built-in wins over a column of the same name (``placeholder_clashes``).
   A value is always exactly one argument; an integral number is written as an integer, any other repr-exact.
@@ -182,7 +182,7 @@ def sources(s: studies.Study) -> Dict[str, str]:
 
 def param_pairs(s: studies.Study, p: studies.Proposal) -> List[str]:
     """A3: `name value name value ...` of the run's input values (the table's own column names) in the study's column
-    order - the shared parameters as the study lists them, then the run's other columns (scenarios, options) as stored.
+    order (`pair_columns`).
     Left out: `pairs_skipped` (by the table's own or the common name) and a parameter off its branch (SX3: no value).
     One with a file of its own (`sources`) goes as `<file>:<name>`."""
     src, out = sources(s), []
@@ -194,12 +194,21 @@ def param_pairs(s: studies.Study, p: studies.Proposal) -> List[str]:
 
 
 def pair_columns(s: studies.Study, p: studies.Proposal) -> List[Tuple[str, str]]:
-    """The columns of a run's {{param_pairs}}, in order: (the table's own name, the common name)."""
+    """The columns of a run's {{param_pairs}}, in order: (the table's own name, the common name). CO-1: the order the
+    user gave the columns (`column_order`, the study's common names) when the study has one, a name it does not list
+    after; else the shared parameters, then the rest as the run holds them."""
     t = next((x for x in s.tables if x.id == p.table), None)
     common = dict(t.rename) if t else {}
     own = {c: o for o, c in common.items()}
     skip = set(pairs_skipped(s))
-    order = dict.fromkeys([own.get(sh.name, sh.name) for sh in s.shared] + list(p.values))
+    order = list(dict.fromkeys([own.get(sh.name, sh.name) for sh in s.shared] + list(p.values)))
+    mine = s.extra.get("column_order")
+    if isinstance(mine, list):
+        at = {str(n): i for i, n in enumerate(mine)}
+
+        def place(n: str) -> int:
+            return at.get(common.get(n, n), len(at))
+        order.sort(key=place)
     return [(n, common.get(n, n)) for n in order
             if n in p.values and p.values[n] is not None and n not in skip and common.get(n, n) not in skip]
 

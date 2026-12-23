@@ -622,13 +622,27 @@ interface Readiness {
   /** the full fine grid (values per parameter from range / step or the list), null when a range has no step */
   full: number[] | null; fullRuns: number | null;
   missing: Missing[];
+  /** CO-1: the columns that lack values, by name: parameters (round 1 waits for them), scenarios (not sent) */
+  noValues: { params: string[]; scenarios: string[] };
 }
 
 /** The values a parameter can take in the envelope (its list, or its range by its step); null: a continuous range. */
 const fineCount = (p: ParamRow): number | null =>
   p.scale === "values" ? p.values.length : p.min !== null && p.max !== null && p.step ? Math.floor((p.max - p.min) / p.step + 1e-9) + 1 : null;
 
-export function readiness(s: Study): Readiness {
+/** CO-1: the scenarios with no values to run, which no run is sent with. One whose values are in the study's results
+ *  is not one of them: the rounds take them from there (svcore/scenarios.plan). `guess`: what the table was seen to
+ *  have, when it was read. */
+function emptyScenarios(s: Study, guess?: Pick<FromTable, "scenarios"> | null): string[] {
+  const t = firstTable(s);
+  const own = Object.fromEntries(Object.entries(t?.rename ?? {}).map(([o, c]) => [c, o]));
+  const ran = new Set((s.history ?? []).flatMap((h) => (h.proposals[0] ? Object.keys(h.proposals[0].values) : [])));
+  const table = !guess && !!t?.paths.some((p) => !/round_/.test(p));          // results not read yet: nothing to say
+  return planColumns(s).filter((c) => baseOf(c.role) === "hold" && !c.text && !table && !ran.has(own[c.name] ?? c.name)
+    && !guess?.scenarios.some((x) => x.name === c.name && x.values?.length)).map((c) => c.name);
+}
+
+export function readiness(s: Study, guess?: Pick<FromTable, "scenarios"> | null): Readiness {
   const ps = params(s);
   const counts = ps.map((p) => p.count);
   const sets = ps.length ? counts.reduce((a, b) => a * b, 1) : 0;
@@ -637,9 +651,11 @@ export function readiness(s: Study): Readiness {
   const full = fine.every((x): x is number => x !== null) && ps.length ? fine : null;
   const missing: Missing[] = [];
   if (!ps.length) missing.push("params");
-  else if (ps.some((p) => p.scale !== "values" && (p.min === null || p.max === null || !(p.max > p.min)))) missing.push("range");
+  const bare = ps.filter((p) => p.scale !== "values" && (p.min === null || p.max === null || !(p.max > p.min))).map((p) => p.name);
+  if (bare.length) missing.push("range");
   if (!s.launcher?.submit?.length) missing.push("command");
-  return { counts, sets, combos, runs: sets * combos, full, fullRuns: full ? full.reduce((a, b) => a * b, 1) * combos : null, missing };
+  return { counts, sets, combos, runs: sets * combos, full, fullRuns: full ? full.reduce((a, b) => a * b, 1) * combos : null, missing,
+    noValues: { params: bare, scenarios: emptyScenarios(s, guess) } };
 }
 
 /** EV1: what round 1 takes from the envelope (`start.pick`); null: today's start grid (`start.grid` values per parameter). */
@@ -697,6 +713,31 @@ function dropFromTree(s: Study, name: string): Study {
   return s;
 }
 
+/** CO-1: rows in the order the user gave the columns (`column_order`); a name it does not list after them, in the
+ *  order given here (a study without it: all of them - parameters, scenarios, the rest). */
+export function inColumnOrder<T extends { name: string }>(s: Study, rows: T[]): T[] {
+  const o = s.column_order;
+  if (!Array.isArray(o)) return rows;
+  const at = new Map(o.map((n, i) => [n, i]));
+  const of = (r: T) => at.get(r.name) ?? o.length;
+  return [...rows].sort((a, b) => of(a) - of(b));
+}
+
+/** The names of Columns' rows as on screen - the Monte Carlo seed's own row too. */
+export function columnNames(s: Study): string[] {
+  const mc = mcOf(s);
+  return inColumnOrder(s, [...planColumns(s), ...(mc ? [{ name: mc.column }] : [])]).map((c) => c.name);
+}
+
+/** CO-1: a column one place up (-1) or down (1). */
+export function moveColumn(s: Study, name: string, by: -1 | 1): Study {
+  const o = columnNames(s), i = o.indexOf(name), j = i + by;
+  if (i < 0 || j < 0 || j >= o.length) return s;
+  [o[i], o[j]] = [o[j], o[i]];
+  s.column_order = o;
+  return s;
+}
+
 export function planColumns(s: Study): PlanColumn[] {
   const opts = new Set(optionColumns(s.options)), assumed = new Set(assumedOf(s));
   const ps: PlanColumn[] = params(s).map((p) => ({ name: p.name, role: opts.has(p.name) ? "option" : "param", text: envelopeText(s, p), count: fineCount(p) }));
@@ -707,7 +748,7 @@ export function planColumns(s: Study): PlanColumn[] {
   // a scenario named by the roles with no values to run yet (I have results: its values are the table's)
   const rest: PlanColumn[] = Object.entries(firstTable(s)?.roles ?? {}).filter(([n, r]) => !seen.has(n) && (r === "output" || r === "ignore" || r === "scenario"))
     .map(([n, r]) => ({ name: n, role: r === "scenario" ? hold(n) : r as PlanRole, text: "", count: null }));
-  return [...ps, ...sc, ...rest];
+  return inColumnOrder(s, [...ps, ...sc, ...rest]);
 }
 
 export const planRole = (s: Study, name: string): PlanRole | null => planColumns(s).find((c) => c.name === name)?.role ?? null;
@@ -753,6 +794,9 @@ function dropRole(s: Study, name: string): Study {
 export function setPlanRole(s: Study, name: string, role: PlanRole): Study {
   const was = planRole(s, name);
   if (was === role || !name.trim()) return s;
+  // CO-1: a new column goes to the end and an old one keeps its place, whatever its role becomes
+  const rows = columnNames(s);
+  s.column_order = rows.includes(name) ? rows : [...rows, name];
   // MC: the seed column is the app's (the seeds are Monte Carlo's, at the side): this column becomes it
   if (role === "mc_seed") return setMonteCarlo(s, { on: true, column: name });
   if (mcOf(s)?.column === name) s = setMonteCarlo(s, { on: false });     // the seed column made something else: Monte Carlo off
@@ -793,7 +837,7 @@ export function addColumns(s: Study, roles: Record<string, PlanRole>): Study {
 /** Linked parameters (`search.params[p].link`, a group's name) move together: value k of one with value k of the others. */
 export function linkGroups(s: Study): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  for (const n of paramNames(s)) { const g = s.search?.params?.[n]?.link; if (g) (out[g] ??= []).push(n); }
+  for (const { name: n } of inColumnOrder(s, paramNames(s).map((name) => ({ name })))) { const g = s.search?.params?.[n]?.link; if (g) (out[g] ??= []).push(n); }
   return out;
 }
 export function setLink(s: Study, names: string[], group: string | null): Study {
@@ -1003,6 +1047,7 @@ export function renameColumn(s: Study, from: string, to: string): Study {
   const start = s.start as (Record<string, unknown> & Study["start"]) | undefined;
   return {
     ...s,
+    ...(s.column_order ? { column_order: s.column_order.map((c) => (c === from ? n : c)) } : {}),
     shared: s.shared?.map((p) => (p.name === from ? { ...p, name: n } : p)),
     search: s.search ? { ...s.search, params: key(s.search.params)!, constraints: s.search.constraints?.map(say) } : s.search,
     start: start ? { ...start, ...(start.grid && typeof start.grid === "object" ? { grid: key(start.grid as Record<string, number>) } : {}),
@@ -1026,6 +1071,7 @@ export function renameColumn(s: Study, from: string, to: string): Study {
 export function dropColumn(s: Study, name: string): Study {
   s = setPlanLimit(setPlanLimit(s, name, ">=", null), name, "<=", null);
   if (planGoal(s).terms.some((t) => t.column === name)) s = setPlanTerm(s, name, { direction: "" });
+  if (s.column_order) s.column_order = s.column_order.filter((c) => c !== name);
   return removeColumn(s, name);
 }
 

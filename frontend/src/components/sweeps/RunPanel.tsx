@@ -238,7 +238,8 @@ function NextRound({ table, onTried }: { table: TableState; onTried: (r: TryRun 
   const path = useSweeps((s) => s.common.path);
   const { k, first, again, running } = useRound();
   const outdated = useSweeps((s) => !!s.common.loopProgress?.outdated);
-  const miss = readiness(study).missing;
+  const r = readiness(study, useSweeps((s) => s.common.guess));
+  const miss = r.missing;
   const noGoal = !hasGoal(study);
   const setup = miss.filter((m) => m !== "command");
   const strategy = study.next?.strategy ?? "near";
@@ -260,9 +261,11 @@ function NextRound({ table, onTried }: { table: TableState; onTried: (r: TryRun 
       <RoundsSoFar />
       {again && !miss.length && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
       {miss.length > 0 && <p className="card-meta rc-missing"><b>{t("rcMissingTitle", { k })}</b> · {t("rcMissingList")}{" "}
-        {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => t(m === "params" ? "rcMissParams" : "rcMissRange")).join(", ")}</button>}
+        {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => (m === "params" ? t("rcMissParams") : t("rcMissRange", { list: r.noValues.params.join(", ") }))).join(", ")}</button>}
         {setup.length > 0 && miss.includes("command") && ", "}
         {miss.includes("command") && <button className="linklike rc-to-command" onClick={() => toRunField(".su-program")}>{t("rcMissCommand")}</button>}</p>}
+      {r.noValues.scenarios.length > 0 && <p className="card-meta sw-warn rc-no-values">{t("rcNoValues", { list: r.noValues.scenarios.join(", ") })}{" "}
+        <button className="linklike" onClick={() => goFlow("columns")}>{t("rcNoValuesGo")}</button></p>}
       {noGoal && <GoalNeeded first={first} />}
       <LoopSection k={k} first={first} missing={miss.length > 0} runs={nx && nx.total > 0 && !running ? c!.runs : null} blocked={known && (nx.problem_count > 0 || !c!.runs)}
         shown={known ? nx.proposal : undefined} takes={takes} tryOne={<TryOne table={table} missing={miss.length > 0} onTried={onTried} />} />

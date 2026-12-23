@@ -157,7 +157,9 @@ def plan(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, tds
     data = {td.spec.id: td for td in tds} if tds is not None else (_data(s, frames) if need else {})
     out: Dict[str, TablePlan] = {}
     for t in s.tables:
-        named = start.scenarios.get(t.id, {}) or {}
+        # CO-1: a column with no values yet is not a scenario to cross - it emptied the product, and with it every
+        # other scenario of the round
+        named = {c: v for c, v in (start.scenarios.get(t.id, {}) or {}).items() if v}
         scen = {c: list(v) for c, v in named.items() if t.roles.get(c) != "local"}
         local = {c: list(v) for c, v in named.items() if t.roles.get(c) == "local"}
         cont = {c: r for c, r in rng.get(t.id, {}).items() if c not in named}
