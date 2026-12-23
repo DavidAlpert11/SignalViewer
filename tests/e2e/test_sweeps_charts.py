@@ -5,6 +5,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import limit  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _fresh, _step, _the_goal, _tab  # noqa: E402
 
@@ -233,8 +234,7 @@ def test_limits_on_the_charts_one_head_and_the_legend(pg):
     assert w_plot >= w_pane - 40, (w_plot, w_pane)                                  # no dead space beside it
     assert hist.locator(".sw-legend [data-series='holds']").count() == 1
     _step(pg, "goals")                                                              # nothing holds now
-    b = pg.locator("input[aria-label='roll_error_deg at most']")
-    b.fill("1.5"); b.press("Enter")
+    limit(pg, "roll_error_deg", "<=", 1.5)
     pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('0 ')")
     _step(pg, "results")
     _tab(pg, "charts")

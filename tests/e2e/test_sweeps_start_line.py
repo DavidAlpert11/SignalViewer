@@ -9,6 +9,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import optimize  # noqa: E402
 from test_features import env, goto_folder, pg, save_as, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _flow, _to_sweeps  # noqa: E402
 
@@ -245,7 +246,7 @@ def test_every_round_ends_in_results_by_itself(pg, seconds):
     pg.locator(".su-tried-add").click(timeout=60000)
     pg.wait_for_function(f"{STUDY}.study.tables[0].roles.miss === 'output'")
     _flow(pg, "columns")
-    pg.locator(".pl-cols tr[data-col=miss] select.pg-opt").select_option("min")
+    optimize(pg, "miss", "min")
     pg.wait_for_function(f"{STUDY}.study.tables[0].objective.expr === 'miss'")
     _flow(pg, "next")
     for k in (1, 2):

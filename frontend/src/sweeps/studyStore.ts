@@ -321,7 +321,7 @@ export async function haveResults(path: string): Promise<void> {
 
 /** What a table of the study has from it now, by the area's tableId: its columns' roles, and the goal's words. */
 const taken = new Map<string, { roles: Record<string, string>; goal: string }>();
-const goalKey = (study: Study, spec: StudyTable): string => JSON.stringify([spec.rename, spec.constraints, spec.objective, spec.aggregate, spec.drop, spec.assume, study.options, mcQuestion(study)]);
+const goalKey = (study: Study, spec: StudyTable): string => JSON.stringify([spec.rename, spec.constraints, spec.objective, spec.aggregate, spec.drop, spec.assume, study.assumed, study.prefer, study.options, mcQuestion(study)]);
 let applying = false;                    // the study is written into its tables: that is no edit of theirs
 const stale = new Set<string>();         // tables changed by the study while another one is shown: answered when shown
 
@@ -363,6 +363,11 @@ function writeTable(index: number, tableId: string): boolean {
     // TR9: the study table's working assumptions, on the columns this table has (none named: the table keeps its own)
     const assume = spec.assume ? spec.assume.filter((c) => have.has(c)) : last ? [] : asked.assume;
     if (assume?.length) question.assume = assume; else delete question.assume;
+    // T3: the value an assumption is judged at, the value preferred - the study's as it is now, saved or not (an empty
+    // `assumed` says that none is, over what the file still has)
+    const mine = (o: Record<string, number | string> | undefined) => Object.fromEntries(Object.entries(o ?? {}).map(([c, v]) => [back[c] ?? c, v] as const).filter(([c]) => have.has(c)));
+    if (study.assumed || last) question.assumed = mine(study.assumed); else delete question.assumed;
+    if (study.prefer) question.prefer = mine(study.prefer); else delete question.prefer;
     remember(t.tableId, question, { constraints: spec.constraints, objective: spec.objective, aggregate: spec.aggregate, drop: spec.drop });
     if (JSON.stringify(question) === JSON.stringify(t.question)) question = t.question;
   }

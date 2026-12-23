@@ -8,6 +8,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import good, part  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu, _close_studies, _fresh, _open_table, _step, _to_sweeps  # noqa: E402
 
@@ -84,26 +85,23 @@ def test_source_column_and_closing_tables(pg):
 def test_condition_cards_runs_and_range(pg):
     _fresh(pg)
     _step(pg, "roles")
+    part(pg, "scenarios")
     card = pg.locator(".sw-cond-card", has_text="scenario_wind_mps")
     card.locator("summary").click()
-    # R48-A1: the five counts are one compact row above the roles table, not five full-width tiles
-    tops = pg.locator(".sw-shape-bar .sw-stat").evaluate_all("es => es.map(e => Math.round(e.getBoundingClientRect().top))")
-    assert len(tops) == 5 and len(set(tops)) == 1, tops
-    assert pg.locator(".sw-shape-bar").evaluate("e => e.getBoundingClientRect().height") < 60
-    total = pg.locator(".sw-shape-bar .sw-stat").first.locator(".sw-stat-value").inner_text()
+    total = pg.locator(".ec-runs").inner_text()                                     # T2: the answer on top
     card.locator(".sw-pill").first.click()                                          # one value out
-    pg.wait_for_function("document.querySelector('.sw-shape-bar .sw-stat').innerText.includes(' of ')")
-    runs = pg.locator(".sw-shape-bar .sw-stat").first.locator(".sw-stat-value").inner_text()
+    pg.wait_for_function("document.querySelector('.ec-runs').innerText.includes(' of ')")
+    runs = pg.locator(".ec-runs").inner_text()
     assert runs.endswith(f"of {total}")
     assert " of " in card.locator("summary").inner_text()
     pg.locator(".topbar button[aria-label='Undo']").click()
-    pg.wait_for_function("!document.querySelector('.sw-shape-bar .sw-stat').innerText.includes(' of ')")
+    pg.wait_for_function("!document.querySelector('.ec-runs').innerText.includes(' of ')")
 
 
 def test_new_column_completion_preview_and_edit(pg):
     _fresh(pg)
     _step(pg, "roles")
-    pg.locator(".sw-fold .btn", has_text="Add").click()
+    part(pg, "new").locator(".btn", has_text="Add").click()
     ed = pg.locator(".sw-derived-editor")
     ed.locator("input").first.fill("energy_x2")
     f = ed.locator("input[role=combobox]")
@@ -130,15 +128,13 @@ def test_template_file_saved_and_loaded_with_its_summary(pg, tmp_path):
     _fresh(pg)
     _step(pg, "roles")
     pg.locator("select[aria-label='Role of ki_roll']").select_option("hold")
-    pg.locator(".sw-toolrow .btn", has_text="Template").click()
-    pg.locator(".sw-menu button", has_text="Save").click()
+    pg.locator(".ec-more").click(); pg.locator(".menu.ctx button", has_text="Template: Save").click()
     save_as(pg, "drone_tpl.json")
     pg.wait_for_selector(".toast:has-text('drone_tpl.json')")
     assert os.path.isfile(os.path.join(pg.env["out"], "drone_tpl.json"))
-    pg.locator(".sw-toolrow .btn", has_text="Reset to guessed roles").click()
+    pg.locator(".ec-more").click(); pg.locator(".menu.ctx button", has_text="Reset to guessed roles").click()
     pg.wait_for_function("document.querySelector(\"select[aria-label='Role of ki_roll'][data-role='param']\") !== null")
-    pg.locator(".sw-toolrow .btn", has_text="Template").click()
-    pg.locator(".sw-menu button", has_text="Load").click()
+    pg.locator(".ec-more").click(); pg.locator(".menu.ctx button", has_text="Template: Load").click()
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .fs-row", has_text="drone_tpl.json").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".toast:has-text('Template applied:'):has-text('columns matched')")
@@ -149,13 +145,14 @@ def test_a_text_column_is_a_scenario(pg):
     """S1: if() with text answers makes a text column - a scenario, with its own card and values."""
     _fresh(pg)
     _step(pg, "roles")
-    pg.locator(".sw-fold .btn", has_text="Add").click()
+    part(pg, "new").locator(".btn", has_text="Add").click()
     ed = pg.locator(".sw-derived-editor")
     ed.locator("input").first.fill("gust")
     ed.locator("input[role=combobox]").fill('if(scenario_wind_mps > 4, "strong", "mild")')
     pg.wait_for_selector(".sw-formula-ok:has-text('a text column')")
     assert ed.locator("[role=radiogroup][aria-label='Use as']").count() == 0      # text: a scenario by itself
     ed.locator(".btn", has_text="Add the column").click()
+    part(pg, "scenarios")
     card = pg.locator(".sw-cond-card", has=pg.locator("summary [title='gust']"))    # not the example's own scenario_gusts
     card.wait_for()
     card.locator("summary").click()
@@ -168,16 +165,15 @@ def test_table_tools_keep_runs_name_unit_drop_unused_and_undo(pg):
     column's shown name and unit, every Not used column dropped - each undone with Undo."""
     _fresh(pg)
     _step(pg, "roles")
-    tools = pg.locator(".sw-table-tools")
-    tools.locator("summary").first.click()
-    lead = pg.locator(".sw-shape-bar .sw-stat").first.locator(".sw-stat-value")
+    tools = part(pg, "tools").locator(".sw-table-tools")
+    lead = pg.locator(".ec-runs")
     total = lead.inner_text()
     f = tools.locator("label", has_text="Keep only the runs where").locator("input")
     f.fill("scenario_wind_mps > 0"); f.press("Enter")
-    pg.wait_for_function("document.querySelector('.sw-shape-bar .sw-stat').innerText.includes(' of ')")
+    pg.wait_for_function("document.querySelector('.ec-runs').innerText.includes(' of ')")
     assert lead.inner_text().endswith(f"of {total}")
     pg.locator(".topbar button[aria-label='Undo']").click()
-    pg.wait_for_function("!document.querySelector('.sw-shape-bar .sw-stat').innerText.includes(' of ')")
+    pg.wait_for_function("!document.querySelector('.ec-runs').innerText.includes(' of ')")
     # a shown name and unit
     tools.locator("select[aria-label='Column']").first.select_option("energy_wh")
     tools.locator("input[aria-label='Shown as']").fill("energy")
@@ -195,7 +191,7 @@ def test_table_tools_keep_runs_name_unit_drop_unused_and_undo(pg):
 
 def test_a_narrow_window_folds_the_side_panel(pg):
     _fresh(pg)
-    _step(pg, "roles")                              # C7: the Data step has no side panel (its tables are in the navigator)
+    _step(pg, "results")                            # T2: Columns has no side panel, as Data (C7)
     pg.set_viewport_size({"width": 820, "height": 700})
     try:
         pg.wait_for_selector(".sw-left", state="detached")
@@ -214,7 +210,7 @@ def test_goal_rows_edited_together_and_the_column_search(pg):
     from test_sweeps_flow import _more
     _fresh(pg)
     _step(pg, "roles")
-    pg.locator(".sw-fold .btn", has_text="Add").click()
+    part(pg, "new").locator(".btn", has_text="Add").click()
     ed = pg.locator(".sw-derived-editor")
     ed.locator("input").first.fill("energy_x2")
     ed.locator("input[role=combobox]").fill("energy_wh * 2")
@@ -231,7 +227,7 @@ def test_goal_rows_edited_together_and_the_column_search(pg):
     pg.locator(".sw-bulk input[aria-label^='At most']").fill("50")
     pg.locator(".sw-bulk .btn", has_text="Apply").click()
     pg.wait_for_function(f"document.querySelectorAll('.sw-goal-table .sw-limit-met').length >= {n}")
-    v = float(pg.locator("input[aria-label='roll_error_deg at most']").input_value())
+    v = float(good(pg, "roll_error_deg").locator("input[aria-label='roll_error_deg at most']").input_value())
     lo, hi = [float(x) for x in pg.locator(".sw-goal-table tr[data-col='roll_error_deg'] td.sw-range-cell").inner_text().replace("–", " ").split()]
     assert abs(v - (lo + hi) / 2) < (hi - lo) * 0.01                                # half of its own range
     # the column search: "roll err" finds roll_error_deg
@@ -279,6 +275,7 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     from test_sweeps_flow import _tab, _the_goal
     _fresh(pg)
     _step(pg, "roles")
+    part(pg, "scenarios")
     card = pg.locator(".sw-cond-card", has_text="scenario_payload_kg")
     card.locator("summary").click()
     card.locator(".sw-split-toggle input").check()

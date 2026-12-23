@@ -29,6 +29,9 @@ import time
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "e2e"))
+from columns_ui import limit, optimize, part      # noqa: E402  - the ways of the Columns screen
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 README_MAP = os.environ.get("SV_README_MAP", "satellite")     # FI 16: the map layer of the README's map pictures
 IMAGES = os.path.join(ROOT, "docs", "images")
@@ -245,13 +248,14 @@ def img_26_sweeps_split(b, app):
     pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
     pg.locator(".sw-step-btn[data-step='roles']").click()
+    part(pg, "scenarios")
     card = pg.locator(".sw-cond-card", has_text="scenario_payload_kg")
     card.locator("summary").click(); card.locator(".sw-split-toggle input").check()
     pg.locator(".sw-step-btn[data-step='roles']").click()
     for col, v in (("roll_error_deg", 5), ("overshoot_pct", 15)):
-        box = pg.locator(f"input[aria-label='{col} at most']"); box.fill(str(v)); box.press("Enter")
+        limit(pg, col, "<=", v)
         pg.locator(f".sw-goal-table tr[data-col='{col}'] .sw-limit-met").first.wait_for()
-    pg.locator("select[aria-label='Optimize energy_wh']").select_option("min")
+    optimize(pg, "energy_wh", "min")
     pg.locator(".sw-step-btn[data-step='results']").click()
     bar = pg.locator(".sw-split-bar"); bar.wait_for()
     bar.locator(".sw-pill").nth(2).click()
@@ -461,10 +465,10 @@ def img_23_sweeps_goal(b, app):
     pg.wait_for_selector(".sw-steps")
     pg.locator(".sw-step-btn[data-step='roles']").click()
     for col, v in (("roll_error_deg", 5), ("overshoot_pct", 15), ("kp_roll", 0.25)):
-        box = pg.locator(f"input[aria-label='{col} at most']"); box.fill(str(v)); box.press("Enter")
+        limit(pg, col, "<=", v)
         pg.locator(f".sw-goal-table tr[data-col='{col}'] .sw-limit-met").first.wait_for()
-    pg.locator("select[aria-label='Optimize energy_wh']").select_option("min")
-    pg.wait_for_selector(".sw-side-step .sw-best-line:has-text('best energy_wh')"); pg.wait_for_timeout(600)
+    optimize(pg, "energy_wh", "min")
+    pg.wait_for_selector(".ec-head .sw-best-line:has-text('best energy_wh')"); pg.wait_for_timeout(600)
     shot(pg, "23_sweeps_goal"); ctx.close()
 
 
@@ -791,8 +795,8 @@ def _pareto(pg):
     pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
     pg.locator(".sw-step-btn[data-step='roles']").click(); pg.wait_for_timeout(500)
-    pg.locator("select[aria-label='Optimize energy_wh']").select_option("min"); pg.wait_for_timeout(700)
-    pg.locator("select[aria-label='Optimize roll_error_deg']").select_option("min"); pg.wait_for_timeout(700)
+    optimize(pg, "energy_wh", "min"); pg.wait_for_timeout(700)
+    optimize(pg, "roll_error_deg", "min"); pg.wait_for_timeout(700)
     pg.locator(".sw-rankby select").select_option("pareto"); pg.wait_for_timeout(900)
 
 

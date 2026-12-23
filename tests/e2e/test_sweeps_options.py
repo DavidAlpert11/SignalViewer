@@ -7,6 +7,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import part  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_flow import _open_table  # noqa: E402
 from test_sweeps_workspace import _flow  # noqa: E402
@@ -33,6 +34,7 @@ def _setup(pg, tmp_path):
     for c in ("controller", "filter_type", "kp", "fa", "fb", "q"):           # the guess may differ: say what they are
         pg.locator(f"select[aria-label='Role of {c}']").select_option("param")
     pg.locator("select[aria-label='Role of wind']").select_option("hold")
+    part(pg, "options")
     pg.wait_for_selector(".sw-opt-found code")                               # SX8: proposed by itself, no click
     assert pg.locator(".sw-opt-found code").inner_text() == "controller: PID {kp, filter_type: A {fa}, B {fb}}, LQR {q}"
     pg.locator(".sw-opt-found button", has_text="Use them").click()

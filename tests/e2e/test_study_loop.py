@@ -108,7 +108,7 @@ def test_round_1_takes_the_first_20_of_the_envelope(pg):
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
     _flow(pg, "columns")
     pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '111,132'")     # 21 x 21 x 21 sets x 12 scenarios
-    assert pg.locator(".pl-not-run").inner_text() == "111,132"
+    assert pg.locator(".pl-not-run").count() == 0                                  # nothing ran yet: said once
     _flow(pg, "next")
     tk = pg.locator(".sw-run .tk")
     tk.wait_for()
