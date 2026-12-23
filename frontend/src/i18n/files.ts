@@ -76,6 +76,7 @@ export const en = {
   openWithOptions: "Show import options before opening",
   timeColumn: "Time column",
   restored: "Restored your last workspace",
+  restoring: "Restoring your last workspace…",
   missingFiles: "{n} of the work's files were not found",
   missingFileOne: "1 of the work's files was not found",
   workOpened: "Opened - its files and layout are back",
