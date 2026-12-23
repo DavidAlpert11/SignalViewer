@@ -19,6 +19,7 @@ import { GoalLine } from "./BestSet";
 import { ResultsOnly } from "./ColumnCells";
 import { FieldHelp } from "./FieldHelp";
 import { goalToStudy } from "../../sweeps/studyRoles";
+import { Example } from "./Example";
 
 export const goalName = (t: TFn, g: GoalVariant, i: number) => (g.name && Number.isNaN(Number(g.name)) ? g.name : t("swGoalN", { n: i + 1 }));
 
@@ -143,7 +144,8 @@ export function GoalMore({ study, own }: { study: Study; own?: boolean }) {
     <details className="sw-more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
     <summary>{t("swGoalMore")}{own && <> <ResultsOnly /></>}</summary>
     <label className="sw-field">{t("swGoalName")}
-      <input value={g.name && Number.isNaN(Number(g.name)) ? g.name : ""} placeholder={goalName(t, g, q.active)} onChange={(e) => st.updateGoal({ name: e.target.value })} />
+      <input value={g.name && Number.isNaN(Number(g.name)) ? g.name : ""} onChange={(e) => st.updateGoal({ name: e.target.value })} />
+      <Example say="goalName" text={goalName(t, g, q.active)} />
     </label>
     <section className="sw-goal-part">
       <h3>{t("swGoalMust")}</h3>

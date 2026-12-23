@@ -43,11 +43,11 @@ export const he: typeof en = {
   ssReading: "קורא…",
   ssBuildTitle: "לבנות את הפקודה יחד",
   ssBuildProgram: "1. התוכנית",
-  ssBuildProgramPh: "C:\\work\\bin\\Program.exe, או python sim.py",
+ 
   ssBrowse: "עיון…",
   ssPickProgram: "התוכנית שלך",
   ssBuildNames: "2. מה היא מקבלת, שם בכל שורה",
-  ssBuildNamePh: "שם, למשל azimuth",
+ 
   ssBuildStyle: "3. איך היא מקבלת אותם",
   ssStylePairs: "name value name value",
   ssStyleFlags: "--name value",

@@ -13,6 +13,7 @@ import { useT } from "../../i18n";
 import { Icon } from "../../icons";
 import type { CellFix } from "../../sweeps/model";
 import { useSweeps, type Study } from "../../sweeps/state";
+import { Example } from "./Example";
 
 /** mark: a study's own table - these tools are the results' alone. */
 export default function TableTools({ study, mark }: { study: Study; mark?: boolean }) {
@@ -79,9 +80,10 @@ export default function TableTools({ study, mark }: { study: Study; mark?: boole
         {q.removed.length > 0 && <button className="btn" onClick={() => st.setRemoved([])}>{t("swBringBack", { n: q.removed.length })}</button>}
       </div>
       <label>{t("swKeepWhere")}
-        <input value={filter} dir="ltr" spellCheck={false} placeholder="crashed == 0" onChange={(e) => setFilter(e.target.value)}
+        <input value={filter} dir="ltr" spellCheck={false} onChange={(e) => setFilter(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") st.editTable({ rowFilter: filter.trim() || undefined }); }}
           onBlur={() => { if ((q.rowFilter ?? "") !== filter.trim()) st.editTable({ rowFilter: filter.trim() || undefined }); }} />
+        <Example say="keep" text="crashed == 0" />
       </label>
       <div className="sw-tt-group">
         <span className="hint">{t("swNameUnit")}</span>

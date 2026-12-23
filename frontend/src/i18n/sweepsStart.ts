@@ -45,11 +45,11 @@ export const en = {
   // Build it with me
   ssBuildTitle: "Build the command with me",
   ssBuildProgram: "1. The program",
-  ssBuildProgramPh: "C:\\work\\bin\\Program.exe, or python sim.py",
+ 
   ssBrowse: "Browse…",
   ssPickProgram: "Your program",
   ssBuildNames: "2. What it gets, a name on each line",
-  ssBuildNamePh: "a name, e.g. azimuth",
+ 
   ssBuildStyle: "3. How it takes them",
   ssStylePairs: "name value name value",
   ssStyleFlags: "--name value",

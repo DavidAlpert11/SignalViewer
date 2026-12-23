@@ -29,6 +29,7 @@ import { Field } from "./Field";
 import { ResultsOnly, RoleSelect } from "./ColumnCells";
 import { GoalHead, GoalMore, GoalTop, GoalUnder } from "./GoalsStep";
 import { useGoalCells } from "./GoalCells";
+import { Example } from "./Example";
 
 /** one value in every run, or empty */
 const tellsNothing = (c: { constant: boolean; empty: boolean }) => c.constant || c.empty;
@@ -136,9 +137,11 @@ function ConditionCard({ study, c }: { study: Study; c: StudyColumn }) {
           )}
           {(full?.numeric ?? c.kind === "number") && (range ? (
             <div className="sw-row sw-range">
-              <input type="number" value={range.lo} onChange={(e) => setRange({ ...range, lo: e.target.value })} aria-label={t("swRangeFrom")} placeholder={c.min !== undefined ? fmtValue(c.min) : ""} />
+              <input type="number" value={range.lo} onChange={(e) => setRange({ ...range, lo: e.target.value })} aria-label={t("swRangeFrom")} />
+              {c.min !== undefined && c.max !== undefined && <Example say="inData" range={[fmtValue(c.min), fmtValue(c.max)]} />}
               <span>–</span>
-              <input type="number" value={range.hi} onChange={(e) => setRange({ ...range, hi: e.target.value })} aria-label={t("swRangeTo")} placeholder={c.max !== undefined ? fmtValue(c.max) : ""} />
+              <input type="number" value={range.hi} onChange={(e) => setRange({ ...range, hi: e.target.value })} aria-label={t("swRangeTo")} />
+              {c.min !== undefined && c.max !== undefined && <Example say="inData" range={[fmtValue(c.min), fmtValue(c.max)]} />}
               <button className="btn outline sm" onClick={() => {
                 const lo = range.lo === "" ? -Infinity : Number(range.lo), hi = range.hi === "" ? Infinity : Number(range.hi);
                 const inside = values.filter((v) => typeof v === "number" && v >= lo && v <= hi);
@@ -262,8 +265,8 @@ export function RolesCenter({ study }: { study: Study }) {
     const n = studyName(c.name), p = plan[n];
     // a column the study does not name yet joins it as a plain input; its design choice / assumption is the table's
     // question, which the study file follows (studyStore.followTableGoals)
-    return <Field num value={p?.text ?? ""} label={t("plEnvelope")} className="pl-text" ph={t("plWiden")}
-      onDone={(v) => editStudy((x) => setEnvelope(planRole(x, n) ? x : setPlanRole(x, n, base), n, v))} />;
+    return <><Field num value={p?.text ?? ""} label={t("plEnvelope")} className="pl-text"
+      onDone={(v) => editStudy((x) => setEnvelope(planRole(x, n) ? x : setPlanRole(x, n, base), n, v))} /><Example say="values" field="values" column={n} /></>;
   };
   const runs = useMemo(() => (sm.rowsAll !== undefined && sm.rowsAll !== sm.rows
     ? t("swNOfM", { n: sm.rows.toLocaleString(), of: sm.rowsAll.toLocaleString() }) : sm.rows), [sm, t]);
