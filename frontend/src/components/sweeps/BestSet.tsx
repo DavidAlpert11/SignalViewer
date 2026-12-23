@@ -9,8 +9,9 @@ import { BossPage, ExportBest } from "./Places";
 import { labelOf } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { colLabel, setColumns } from "../../sweeps/view";
-import { heldOf, leftOutText, noScenario, partOf } from "../../sweeps/coverage";
+import { heldOf, leftOutText, noScenario, noStar, partOf } from "../../sweeps/coverage";
 import MissedCard from "./MissedCard";
+import HowSure from "./HowSure";
 import { bestIndex, runNear, showInData } from "../../sweeps/best";
 import { fmtValue } from "../../sweeps/scales";
 import { moreSamples, runsFromApp } from "../../sweeps/missing";
@@ -93,7 +94,7 @@ export default function BestSet({ study }: { study: Study }) {
   return (
     <section className="sw-best-card sw-best" data-testid="sw-best">
       {/* the first line: every input of the best set, its result, how many hold (H4) */}
-      <div className="sw-best-head"><b className="sw-best-line1">★ <span className="sw-best-params">{params.map((p) => <span key={p}><bdi dir="ltr">{p} = <b>{show(p)}</b></bdi></span>)}</span></b>{holdsLine}</div>
+      <div className="sw-best-head"><b className={`sw-best-line1${noStar(study) ? " no-star" : ""}`}>{!noStar(study) && "★ "}<span className="sw-best-params">{params.map((p) => <span key={p}><bdi dir="ltr">{p} = <b>{show(p)}</b></bdi></span>)}</span></b>{holdsLine}</div>
       <div className="sw-best-goal"><span>{colLabel(t, study, "#goal")}</span><b>{show("#goal")}</b></div>
       {extra.map((n) => <div key={n} className="sw-best-goal"><span>{colLabel(t, study, n)}</span><b>{show(n)}</b></div>)}
       {leftOutText(t, study).map((x) => <p key={x} className="hint sw-left-out">{x}</p>)}
@@ -106,8 +107,9 @@ export default function BestSet({ study }: { study: Study }) {
           })}
         </div>
       )}
+      <HowSure study={study} />
       {a.monteCarlo && <McVerdict study={study} />}
-      <ResultsActs study={study} best={best}>
+      <ResultsActs study={study}>
         <button className="btn outline sw-show-in-data" onClick={() => showInData(study, best)}>{t("sfShowInData")}</button>
         <button className="btn outline" onClick={() => st.setView({ pinned: best, step: "results" })}>{t("swOpenBestSet")}</button>
         {runs && <button className="btn outline" data-act="near" title={t("swRunNearHint")} onClick={() => runNear(study)}>{t("swRunNear")}</button>}
@@ -118,18 +120,18 @@ export default function BestSet({ study }: { study: Study }) {
 
 /** What to do with the answer: the best set's own buttons, its export, the page to send - and the one main button: the
  *  goal while there is none, else the study's next round. */
-function ResultsActs({ study, best = -1, children }: { study: Study; best?: number; children?: React.ReactNode }) {
+function ResultsActs({ study, children }: { study: Study; children?: React.ReactNode }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const rounds = useStudyPanel((s) => (!s.open ? null : s.demo ? s.demoProgress?.round ?? 0 : s.study?.history?.length ?? 0));
   const runs = useSweeps(runStepOf);
-  const g = study.question.goals[study.question.active];
+  const g = study.question.goals[study.question.active], asked = !!g && (g.optimize.length > 0 || g.conditions.length > 0);
   return (
     <div className="sw-best-acts">
       {children}
-      <ExportBest study={study} best={best} />
-      <BossPage study={study} />
-      {!g?.optimize.length && !g?.conditions.length ? <button className="btn primary sw-main-act" onClick={() => goFlow("columns")}>{t("sfSetGoal")}</button>
+      <ExportBest study={study} />
+      <BossPage study={study} main={asked && !(runs && rounds !== null)} />
+      {!asked ? <button className="btn primary sw-main-act" onClick={() => goFlow("columns")}>{t("sfSetGoal")}</button>
         : runs && rounds !== null && <button className="btn primary sw-main-act sw-plan-round" onClick={() => goFlow("next")}>{t("sfPlanRound", { n: fmtInt(rounds + 1, lang) })}</button>}
     </div>
   );

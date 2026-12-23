@@ -190,6 +190,13 @@ def _read(path: str) -> Dict[str, Any]:
         return studies.parse(f.read(), path)
 
 
+def _open(path: str) -> Any:
+    from svcore import loop
+    from svcore import study as studies
+    loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
+    return studies.load(path)
+
+
 def _col_lines(d: Dict[str, Any]) -> List[str]:
     from svcore import study_edit as se
     return [f"  {c['name']}: {'chosen, or must hold in all its values? (say it: --column ' + c['name'] + '=param or =hold)' if c['asked'] else c['role']}"
@@ -403,7 +410,7 @@ def cmd_try(a: argparse.Namespace) -> int:
     from svcore import study_edit as se
     from .study import _agreed
     from .study_agents import change_file
-    s = studies.load(a.study)
+    s = _open(a.study)
     if not a.yes:
         first = (loop.command_preview(s, view="next", n=a.run).get("runs") or [{}])[0]
         import sys
@@ -456,7 +463,7 @@ def answer_lines(ans: Dict[str, Any]) -> List[str]:
 def cmd_rounds(a: argparse.Namespace) -> int:
     from svcore import launcher, loop
     from svcore import study as studies
-    s = studies.load(a.study)
+    s = _open(a.study)
     have = [r.round for r in s.history]
     if a.count or a.count_only:                               # M6: exactly these, as they are typed on the page
         from svcore import rounds_reader
@@ -471,7 +478,7 @@ def cmd_rounds(a: argparse.Namespace) -> int:
     before = answer_of(s) if asked else None
     if asked:
         with loop.runner(s):                                  # not while a round of it runs: its numbers move
-            s = studies.load(a.study)
+            s = _open(a.study)
             for f, (key, on) in CHOICES.items():
                 for k in getattr(a, f) or []:
                     studies.set_round_choice(s, key, k, on)
@@ -481,7 +488,7 @@ def cmd_rounds(a: argparse.Namespace) -> int:
             studies.save(s)
             for k, how in [(k, "by_number") for k in a.by_number or []] + [(k, "left_out") for k in a.leave_out or []]:
                 loop.choose_unmatched(s, k, how)
-                s = studies.load(a.study)
+                s = _open(a.study)
     pts = {p["round"]: p for p in loop.counted_points(s)}
     rows = []
     for r in s.history:
@@ -553,7 +560,15 @@ def _whole(s: Any, to: str) -> List[str]:
     base, ext = os.path.splitext(to)
     for t in s.tables:
         f = to if len(s.tables) == 1 else f"{base}_{t.id}{ext or '.csv'}"
-        shutil.copyfile(launcher.whole_table(s, t.id), f)
+        from svcore import recorded
+        from svcore.sweep.io import read_any
+        whole = launcher.whole_table(s, t.id)
+        shutil.copyfile(whole, f)
+        if recorded.kept(s):                                  # T1: a `recording` column, when a run of it has one
+            df = read_any(whole)
+            more = recorded.add_column(s, t, df)
+            if more is not df:
+                more.to_csv(f, index=False, lineterminator="\n")
         made.append(os.path.abspath(f))
     return made
 
@@ -564,7 +579,7 @@ def cmd_report(a: argparse.Namespace) -> int:
     from svcore import study as studies
     from svcore import sweeps_common
     from svcore.atomic import atomic_write
-    s = studies.load(a.study)
+    s = _open(a.study)
     try:
         r: Optional[Dict[str, Any]] = sweeps_common.rank(s)
     except sweeps_common.StudyError:
@@ -579,7 +594,11 @@ def cmd_report(a: argparse.Namespace) -> int:
 def cmd_stop(a: argparse.Namespace) -> int:
     from svcore import launcher, loop
     from svcore import study as studies
-    s = studies.load(a.study)
+    s = _open(a.study)
+    if a.go_on:
+        ok = loop.go_on_anyway(s)
+        _out(a, {"study": s.path, "went_on": ok}, ["The round goes on." if ok else "No round of this study is paused."])
+        return EXIT_OK if ok else EXIT_ERROR
     who = loop.stop_elsewhere(s, a.now)
     out: Dict[str, Any] = {"study": s.path, "asked": who is not None, "runner": who, "now": bool(a.now)}
     if who:
@@ -690,6 +709,93 @@ def cmd_add_table(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+# ------------------------------------------------------------------ run again with a recording (rule T1)
+
+def _set_of(text: str) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    for x in text.split(","):
+        n, sep, v = x.partition("=")
+        if not sep or not n.strip():
+            raise Refused(f"{text}: write NAME=VALUE,NAME=VALUE (azimuth=60,distance=1800).")
+        try:
+            f = float(v)
+            out[n.strip()] = int(f) if f.is_integer() else f
+        except ValueError:
+            out[n.strip()] = v.strip()
+    return out
+
+
+def _record_flags(a: argparse.Namespace) -> Dict[str, Any]:
+    """`launcher.record` as the flags say it."""
+    new: Dict[str, Any] = {}
+    if a.record_value and a.record_words:
+        raise Refused("Give --record-value or --record-words, not both.")
+    if a.record_value:
+        left, sep, v = a.record_value.rpartition("=")
+        if not sep or not v:
+            raise Refused("--record-value: write [FILE:]NAME=VALUE, e.g. ../model/config.xml:record=1.")
+        f, _, n = left.rpartition(":")
+        new = {**_set_of(f"{n}={v}")}
+        new = {"name": n.strip(), "value": new[n.strip()], **({"file": f} if f else {})}
+    elif a.record_words:
+        from svcore.command_reader import split
+        new = {"words": split(a.record_words)[0]}
+    if a.written_to:
+        folder, _, name = a.written_to.replace("\\", "/").rpartition("/")
+        new.update(folder=folder, pattern=name)
+    return new
+
+
+def cmd_record(a: argparse.Namespace) -> int:
+    from svcore import recorded, sweeps_common
+    from svcore import study as studies
+    from .study import _agreed
+    from .study_agents import change_file
+    how = _record_flags(a)
+    if how:
+        def write(d: Dict[str, Any]) -> Dict[str, Any]:
+            was = (d.get("launcher") or {}).get("record") or {}
+            keep = {k: v for k, v in was.items() if k in ("folder", "pattern") or not {"name", "words"} & set(how)}
+            d.setdefault("launcher", {})["record"] = {**keep, **how}
+            return d
+        change_file(a.study, write)
+    s = studies.load(a.study)
+    sets = [_set_of(x) for x in a.sets or []]
+    if a.top:
+        sets += [r["values"] for r in sweeps_common.rank(s)["rows"] if r["feasible"]][:a.top]
+    runs = [{"run_index": k} for k in a.runs or []]
+    if not sets and not runs:
+        got = recorded.look(s)
+        _out(a, {"study": s.path, "record": recorded.settings(s), "recordings": got}, _recorded_lines(got) or ["No recordings yet: say which with --sets, --top or --runs."])
+        return EXIT_OK
+    which: Any = a.scenarios if a.scenarios in ("worst", "all") else [_set_of(x) for x in a.scenarios.split(";")]
+    todo = recorded.plan(s, sets, which, runs)
+    recorded.refuse(s)
+    import sys
+    words = [f"  {', '.join(f'{k}={v}' for k, v in {**r.values, **r.scenario}.items())}" for r in todo]
+    print("\n".join([f"{len(todo)} runs with a recording:", *words]), file=sys.stderr if a.json else sys.stdout)
+    if not _agreed(a):
+        return EXIT_ERROR
+    got = recorded.run(s, todo, many=a.many)
+    ok = all(x["state"] == "done" and x["files"] for x in got)
+    _out(a, {"study": s.path, "record": recorded.settings(s), "recordings": got}, _recorded_lines(got))
+    return EXIT_OK if ok else EXIT_ERROR
+
+
+def _recorded_lines(got: List[Dict[str, Any]]) -> List[str]:
+    out = []
+    for x in got:
+        name = ", ".join(f"{k}={v}" for k, v in {**x["values"], **x["scenario"]}.items())
+        now = ", ".join(f"{k} {v:g}" for k, v in (x.get("result") or {}).items() if v is not None)
+        was = ", ".join(f"{k} {v:g}" for k, v in (x.get("before") or {}).items() if v is not None)
+        same = "" if x.get("same_as_before") is None else ", as before" if x["same_as_before"] else f", it was {was}: the program does not repeat itself, or it changed"
+        out.append(f"{x['id']}  {name}: " + (x["reason"]["text"] if x["state"] != "done" else (now or "no result") + same))
+        out += [f"    {f['path']}, {f['size'] / 1e6:.3g} MB" + (" (it is gone)" if f.get("gone") else "") for f in x["files"]]
+        if x["state"] == "done" and x.get("reason"):
+            out.append(f"    {x['reason']['text']} Say where with --written-to.")
+    return out
+
+
 def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.Namespace], int]]) -> None:
     def add(name: str, f: Callable[[argparse.Namespace], int], text: str) -> argparse.ArgumentParser:
         commands[name] = _guard(f)
@@ -752,11 +858,24 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--double-rows", choices=("both", "new", "old"), help="a combination that another joined table has with other results: keep both (as usual), this "
                    "table's, or the earlier tables'; with the same results it is counted once, always")
     p.add_argument("--dry-run", action="store_true", help="only say what would join and what both ran; change nothing")
+    p = add("record", cmd_record, "run a chosen few combinations again with a recording along the simulation - not a round, in no table (it runs the user's program: "
+            "--yes to run without asking); with nothing chosen: the recordings there are")
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("--sets", action="append", metavar="A=1,B=2", help="a combination by its inputs (again: several)")
+    p.add_argument("--top", type=int, metavar="N", help="the best N that hold")
+    p.add_argument("--runs", action="append", type=int, metavar="NUMBER", help="a run of the rounds by its number, in its own scenario (again: several)")
+    p.add_argument("--scenarios", default="worst", metavar="worst|all|A=1;A=2", help="which scenarios of each: the worst (as usual), all, or those named")
+    p.add_argument("--record-value", metavar="[FILE:]NAME=VALUE", help="what makes the program record, kept in the study: a value it reads (../model/config.xml:record=1)")
+    p.add_argument("--record-words", metavar="WORDS", help="... or words added to its command (--record-words=-record)")
+    p.add_argument("--written-to", metavar="FOLDER/NAME", help="where it writes the recording, with {{run_index}} in the name (default: the run's own folder)")
+    p.add_argument("--many", action="store_true", help="more than 20 runs are meant")
+    p.add_argument("--yes", action="store_true", help="run the study's command without asking (it runs the user's programs)")
     p = add("report", cmd_report, "a study's report as one HTML page: its set-up, goal, the answer and what it was computed on, the rounds")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--out", required=True, help="the .html file to write")
     p = add("stop", cmd_stop, "ask whoever runs this study (the app, or study-loop in another terminal) to stop after its round, or now")
     p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("--go-on", action="store_true", help="instead: let a round that paused after its first failures go on anyway")
     p.add_argument("--now", action="store_true", help="end the runs that are going; what did not run is sent first next time")
     p = add("help", cmd_help, "what goes in a field of a study, with an example made of its own columns and program, and the common mistake (no field: the list)")
     p.add_argument("field", nargs="?", help="the field (values, scenario_values, role, command...)")

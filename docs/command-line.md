@@ -570,7 +570,9 @@ signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
 `study-new` says how each word of the line was understood (`understood`), what it is not sure of (`unsure`) and which inputs it
 must ask about (`ask`: is it chosen, or must the result hold in all its values?); a row read wrong is corrected with `--correct
 3=input:gain`. A role is `param` (chosen), `hold` (must hold in all its values), `output`, `assume`, `option`, `mc_seed` or `ignore`.
-Every ranking answer (`study-rank`, `study-show`, `study-loop`, `study-rounds`, `study-status`, `study-report`, `sweep` of a study's
+A round whose program was killed, or whose PC was switched off, is a stopped round the next time the study is asked about:
+`study-loop` then runs exactly the runs that have no result. A round whose first five runs all fail alike pauses and waits:
+`study-stop STUDY --go-on` lets it go on, `--now` ends it. Every ranking answer (`study-rank`, `study-show`, `study-loop`, `study-rounds`, `study-status`, `study-report`, `sweep` of a study's
 table) has the page's `computed_on` and `warnings`. `study-next` proposes the round as the study says (its strategy).
 
 `study-set` changes the study as the app does, keeping every other field: the space (`--space "Kd=1:1:15, 18"`,

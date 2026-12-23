@@ -1,0 +1,297 @@
+"""Rule U (docs/dev/RUN_SWEEPS_FLOW.md, docs/dev/reviews/sf/night.md): a night's campaign that is interrupted goes on -
+the runner killed in round 1 and 2, after its last run, a full disk; the times, the best so far, the pause, the logs."""
+import errno
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from svcore import launcher as L
+from svcore import loop
+from svcore import study as S
+from svcore import study_lock
+
+client = TestClient(app)
+BACKEND = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+# one run: `a` seconds are read from a file, so a test says how long each takes; every start is written down
+SIM = r'''
+import json, os, sys, time
+p = json.load(open(sys.argv[1]))
+here = os.path.dirname(os.path.abspath(__file__))
+open(os.path.join(here, "started.txt"), "a").write("%g\n" % p["a"])
+cfg = json.load(open(os.path.join(here, "cfg.json")))
+time.sleep(cfg.get("sleep", {}).get("%g" % p["a"], cfg.get("all", 0)))
+if cfg.get("fail") == "all" or p["a"] in cfg.get("fail", []):
+    print("licence %d denied" % os.getpid()); sys.exit(3)
+if cfg.get("talk"):
+    sys.stdout.write("first line\n" + "x" * 99 + "\n"); sys.stdout.write(("y" * 99 + "\n") * cfg["talk"]); print("last line")
+os.makedirs(os.path.dirname(p["out"]), exist_ok=True)
+open(p["out"], "w").write("a,y,run_id\n%s,%s,%s\n" % (p["a"], abs(p["a"] - 6), p["run_id"]))
+'''
+
+
+def make(tmp, values="1:1:6", workers=2, first=None, **cfg):
+    (tmp / "sim.py").write_text(SIM)
+    say(tmp, **cfg)
+    d = {"version": 1, "name": "night", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"y": "output"},
+                                                    "objective": {"expr": "y", "sense": "min"}}],
+         "shared": [{"name": "a"}], "search": {"params": {"a": {"text": values}}},
+         "start": {"pick": {"how": "first", "n": first} if first else {"how": "all"}},
+         "next": {"strategy": "pool", "pick": {"how": "first", "n": first or 6}},
+         "launcher": {"submit": [sys.executable, "{{study_dir}}/sim.py", "{{params_file}}"], "local_workers": workers,
+                      "params_name": "{{table}}/{{run_id}}.json", "params_template": '{"run_id": "{{run_id}}", "a": {{a}}, "out": "{{results_file}}"}',
+                      "results": {"dir": "{{round_dir}}/results", "pattern": "*.csv"}}}
+    p = str(tmp / "night.svstudy.json")
+    json.dump(d, open(p, "w"))
+    return p
+
+
+def say(tmp, **cfg):
+    (tmp / "cfg.json").write_text(json.dumps(cfg))
+
+
+def started(tmp):
+    f = tmp / "started.txt"
+    got = [float(x) for x in f.read_text().split()] if f.exists() else []
+    f.write_text("")
+    return sorted(got)
+
+
+def runner(p, code="loop.run_round(studies.load(sys.argv[1]))"):
+    return subprocess.Popen([sys.executable, "-c", f"import sys\nfrom svcore import launcher, loop\nfrom svcore import study as studies\n{code}", p],
+                            cwd=BACKEND, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+
+
+def until(f, s=40):
+    end = time.time() + s
+    while time.time() < end:
+        got = f()
+        if got:
+            return got
+        time.sleep(0.05)
+    raise AssertionError("never happened")
+
+
+def kill(proc):
+    os.killpg(proc.pid, signal.SIGKILL)                       # a power cut: the runs go with it
+    proc.wait(20)
+
+
+posix = pytest.mark.skipif(os.name == "nt", reason="kill -9 of a process group")
+
+
+@posix
+@pytest.mark.parametrize("k", [1, 2])
+def test_killed_in_a_round_goes_on_with_exactly_the_missing(tmp_path, k):
+    p = make(tmp_path, "1:1:12", first=6, all=0.1)
+    if k == 2:
+        loop.run_round(S.load(p))
+    lo = 6 * (k - 1)
+    say(tmp_path, sleep={f"{lo + i:g}": 60 for i in (3, 4, 5, 6)})
+    started(tmp_path)
+    proc = runner(p)
+    results = tmp_path / "next" / f"round_{k}" / "results"
+    until(lambda: results.is_dir() and len(list(results.glob("*.csv"))) == 2 and len((tmp_path / "started.txt").read_text().split()) == 4)
+    kill(proc)
+    started(tmp_path)
+
+    st = client.post("/api/sweeps/study/open", json={"study_path": p}).json()["study"]           # the moment it is opened
+    assert sum(r["state"] == "done" for r in st["history"][-1]["proposals"]) == 2
+    pr = client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
+    assert not pr["running"] and pr["interrupted"]["round"] == k and pr["interrupted"]["why"] == "closed"
+    assert (pr["interrupted"]["sent"], pr["interrupted"]["back"], pr["interrupted"]["left"]) == (6, 2, 4)
+    rk = client.post("/api/sweeps/common", json={"study_path": p}).json()
+    assert [w["code"] for w in rk["warnings"]] == ["runs_missing"] and rk["computed_on"]["not_run"] == 4    # no star over them
+
+    say(tmp_path, all=0)
+    out = loop.run_round(S.load(p))
+    assert out["round"] == k and started(tmp_path) == [lo + 3, lo + 4, lo + 5, lo + 6]                      # those, and only those
+    s = S.load(p)
+    assert len(s.history) == k and {q.state for q in s.history[-1].proposals} == {"done"}
+    rk = client.post("/api/sweeps/common", json={"study_path": p}).json()
+    assert rk["warnings"] == [] and next(r for r in rk["rows"] if r["feasible"])["values"] == {"a": 6}
+
+
+@posix
+def test_died_after_the_last_run_and_before_the_rounds_end(tmp_path):
+    p = make(tmp_path)
+    proc = runner(p, "launcher.end_round = launcher._write_record = (lambda f: lambda r, *a: f(r, *a) if not (isinstance(a[0], dict) and a[0].get('finished')) "
+                     "else __import__('os')._exit(9))(launcher._write_record)\nloop.run_round(studies.load(sys.argv[1]))")
+    proc.wait(60)
+    started(tmp_path)
+    assert len(list((tmp_path / "next" / "round_1" / "results").glob("*.csv"))) == 6
+    pr = client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
+    assert not pr["running"] and pr["interrupted"] is None and pr["points"][0]["runs"] == 6 and pr["best"]["values"] == {"a": 6}
+    rec = json.load(open(tmp_path / "next" / "round_1" / "submit.json"))
+    assert rec["ended"]["reason"] == "runs_ended"
+
+
+@posix
+def test_a_file_cut_by_the_power_is_no_result(tmp_path):
+    p = make(tmp_path, sleep={"3": 60, "4": 60})
+    proc = runner(p)
+    results = tmp_path / "next" / "round_1" / "results"
+    until(lambda: results.is_dir() and len(list(results.glob("*.csv"))) == 2 and len((tmp_path / "started.txt").read_text().split()) == 4)
+    kill(proc)
+    q = next(q for q in S.load(p).history[0].proposals if q.values["a"] == 3)
+    (results / f"{q.run_id}.csv").write_text(f"a,y,run_id\n3,3")                                   # half a line of it was on the disk
+    st = L.status(S.load(p))
+    assert st["counts"]["done"] == 2 and st["counts"]["missing"] == 4
+
+
+def test_the_disk_is_full_in_the_middle(tmp_path, monkeypatch):
+    p = make(tmp_path, workers=1)
+    real, full = L.atomic_write, {"on": False}
+
+    def write(path, *a, **kw):
+        if full["on"]:
+            raise OSError(errno.ENOSPC, "No space left on device", path)
+        return real(path, *a, **kw)
+    monkeypatch.setattr(L, "atomic_write", write)
+    monkeypatch.setattr("svcore.study.atomic_write", write)
+    monkeypatch.setattr(loop, "atomic_write", write)
+    loop.start_background(S.load(p), "next")
+    until(lambda: len((tmp_path / "started.txt").read_text().split()) >= 2 if (tmp_path / "started.txt").exists() else False)
+    full["on"] = True
+    until(lambda: not loop.busy(S.load(p)))
+    assert "disk" in loop.ERRORS[loop._key(S.load(p))].lower() and "Errno" not in loop.ERRORS[loop._key(S.load(p))]
+    full["on"] = False                                          # space was made
+    pr = client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
+    assert not pr["running"]
+    assert pr["interrupted"]["left"] >= 3
+    started(tmp_path)
+    loop.run_round(S.load(p))
+    s = S.load(p)
+    assert len(s.history) == 1 and all(q.state == "done" for q in s.history[0].proposals)
+    assert len(started(tmp_path)) == pr["interrupted"]["left"]
+
+
+def test_the_estimate_and_what_runs_and_waits(tmp_path):
+    p = make(tmp_path, workers=2, all=1.0)
+    assert client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()["estimate"] is None        # no basis: nothing said
+    assert client.post("/api/sweeps/launcher/try", json={"study_path": p}).json()["exit_code"] == 0
+    t = client.post("/api/sweeps/round", json={"study_path": p}).json()["estimate"]
+    assert t["basis"] == "test_run" and t["at_once"] == 2 and 2.5 < t["left_s"] <= 6 and t["ends_at"] > time.time()
+    loop.start_background(S.load(p), "next")
+
+    def look():
+        return client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
+    n = until(lambda: (lambda x: x if x["now"] and x["now"]["done"] == 2 and x["now"]["running"] == 2 else None)(look()))["now"]
+    assert (n["sent"], n["waiting"], n["known"], n["paused"], n["slow"]) == (6, 2, True, None, [])
+    n = until(lambda: (lambda x: x if x["now"] and x["now"]["done"] >= 4 else None)(look()))
+    assert n["now"]["estimate"]["basis"] == "this_round" and 0 <= n["now"]["estimate"]["left_s"] <= 3
+    assert n["runs"]["running"] + n["runs"]["waiting"] == 6 - n["now"]["done"]
+    until(lambda: not loop.busy(S.load(p)))
+    assert look()["estimate"]["basis"] == "rounds" and look()["now"] is None
+
+
+def test_the_best_so_far(tmp_path, monkeypatch):
+    monkeypatch.setattr(loop, "SNAPSHOT_S", 0.2)
+    p = make(tmp_path, workers=2, sleep={"5": 6, "6": 6})
+    loop.start_background(S.load(p), "next")
+    pr = until(lambda: (lambda x: x if (x.get("so_far") or {}).get("back") == 4 and x["so_far"]["best"]["values"] == {"a": 4} else None)(
+        client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()))
+    assert pr["running"] and (pr["so_far"]["back"], pr["so_far"]["sent"]) == (4, 6) and pr["computed_on"]["waiting"] == 2
+    assert "so_far" in [w["code"] for w in pr["warnings"]]                         # so no page puts a green star on it
+    until(lambda: not loop.busy(S.load(p)))
+    rk = client.post("/api/sweeps/common", json={"study_path": p}).json()
+    assert rk["warnings"] == [] and next(r for r in rk["rows"] if r["feasible"])["values"] == {"a": 6}
+    assert json.load(open(tmp_path / "next" / "round_1" / "submit.json"))["ended"]["reason"] == "runs_ended"
+
+
+@pytest.mark.parametrize("answer", ["go_on", "stop_now"])
+def test_five_failures_alike_pause_the_round(tmp_path, answer):
+    p = make(tmp_path, "1:1:12", workers=2, fail="all")
+
+    def look():
+        return client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
+    loop.start_background(S.load(p), "next")
+    n = until(lambda: (look()["now"] or {}).get("paused") and look()["now"])
+    time.sleep(1)
+    assert n["paused"]["why"] == "same_failure" and "licence" in n["paused"]["said"] and look()["now"]["paused"]
+    assert len((tmp_path / "started.txt").read_text().split()) <= 6                # the two running then, no more
+    say(tmp_path)
+    r = client.post("/api/sweeps/loop", json={"study_path": p, "action": answer})
+    assert r.status_code == 200, r.text
+    until(lambda: not loop.busy(S.load(p)))
+    done = [q.state for q in S.load(p).history[0].proposals]
+    assert done.count("done") == (12 - len([x for x in done if x == "failed"]) if answer == "go_on" else 0)
+    if answer == "stop_now":
+        assert look()["interrupted"]["left"] >= 6                                    # those that never ran, not the ones that failed
+
+
+def test_a_good_run_first_and_failures_do_not_pause(tmp_path):
+    p = make(tmp_path, "1:1:12", workers=1, fail=[2, 3, 4, 5, 6, 7, 8])
+    loop.run_round(S.load(p))
+    assert sum(q.state == "done" for q in S.load(p).history[0].proposals) == 5
+
+
+def test_a_slow_run_is_marked_not_ended(tmp_path):
+    p = make(tmp_path, "1:1:7", workers=1, all=0.1, sleep={"7": 5})
+    loop.start_background(S.load(p), "next")
+    n = until(lambda: (client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()["now"] or {}).get("slow"))
+    assert n[0]["run_index"] == 7 and n[0]["seconds"] > 5 * n[0]["median_s"]
+    until(lambda: not loop.busy(S.load(p)))
+    assert S.load(p).history[0].proposals[-1].state == "done"
+
+
+def test_a_log_keeps_its_first_and_last_part(tmp_path):
+    p = make(tmp_path, "1:1:1", workers=1, talk=60000)
+    loop.run_round(S.load(p))
+    f = next((tmp_path / "next" / "round_1" / "logs").glob("*.log"))
+    text = f.read_text()
+    assert f.stat().st_size < 2_100_000 and "first line" in text and text.rstrip().endswith("last line") and "bytes left out" in text
+
+
+def test_the_program_awake_and_the_browser_mode(tmp_path, monkeypatch):
+    from app.routes import system
+    from svcore import awake
+    held = []
+    monkeypatch.setattr(awake.Awake, "hold", lambda self: held.append("on") if not held or held[-1] == "off" else None)
+    monkeypatch.setattr(awake.Awake, "let_go", lambda self: held.append("off") if held and held[-1] == "on" else None)
+    monkeypatch.setattr(system, "WATCHDOG", {"enabled": True, "last": time.time() - 9999, "bye": None})
+    p = make(tmp_path, workers=6, all=2.5)
+    loop.start_background(S.load(p), "next")
+    until(lambda: held == ["on"])
+    assert not system.idle_too_long()                                               # a tab closed, a round running: it goes on
+    r = client.get("/api/sweeps/rounds-running").json()["rounds"]
+    assert r[0]["round"] == 1 and r[0]["left"] == 6 and r[0]["study"] == p
+    until(lambda: not loop.busy(S.load(p)))
+    until(lambda: held == ["on", "off"])
+    system.WATCHDOG["last"] = time.time() - 9999                                    # (the asks of this test were a page's)
+    assert system.idle_too_long()                                                   # its end written: now the process ends
+    system.WATCHDOG.update(last=time.time() - 400, looked=time.time() - 330)        # the PC slept, tab open
+    assert not system.idle_too_long() and not system.idle_too_long()
+    assert awake.slept(0, 100) and not awake.slept(0, 1)
+
+
+def test_stop_and_go_on_later_writes_the_rounds_end(tmp_path):
+    p = make(tmp_path, workers=2, sleep={"3": 60, "4": 60})
+    loop.start_background(S.load(p), "next")
+    until(lambda: (client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()["now"] or {}).get("done") == 2)
+    t = time.time()
+    assert client.post("/api/window/close", json={"rounds": "stop"}).status_code == 200 and time.time() - t < 20
+    pr = client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
+    assert not pr["running"] and pr["interrupted"]["why"] == "stopped" and pr["interrupted"]["left"] == 4
+    from app.routes import system
+    system.WINDOW_STATE["close_ok"] = False
+
+
+def test_study_show_says_that_a_round_was_cut_off(tmp_path, monkeypatch):
+    """An agent asks `study-show` first: "1 round(s) done" over a round that was cut off sent it on to conclude."""
+    from signalviewer import study_agents
+    from svcore import loop
+    asked = []
+    monkeypatch.setattr(loop, "settle", lambda path: asked.append(path))
+    monkeypatch.setattr(loop, "interrupted", lambda s: {"round": 1, "sent": 12, "back": 8, "failed": 0, "left": 4, "why": "closed", "at": 1.0})
+    path = tmp_path / "a.svstudy.json"
+    path.write_text(json.dumps({"version": 1, "name": "a", "tables": [{"id": "T1", "paths": []}], "shared": [{"name": "az"}],
+                                "search": {"params": {"az": {"text": "1, 2"}}}}), encoding="utf-8")
+    assert study_agents.show(str(path))["interrupted"]["left"] == 4 and asked == [str(path)]

@@ -48,6 +48,8 @@ export default function BestRun() {
   const result = useStudyPanel((s) => s.result);
   const study = useStudyPanel((s) => s.study);
   const tried = useStudyPanel((s) => s.loopProgress?.tried);
+  // C1: runs of a counted round did not come back - no star until the user goes on without them
+  const short = useStudyPanel((s) => !!s.loopProgress?.warnings?.some((w) => w.code === "runs_missing" || w.code === "round_not_matched"));
   if (!result?.rows.length || !study?.history?.length) return null;
   const best = result.rows.find((r) => r.feasible);
   const holding = result.counts.feasible, of = result.counts.values;
@@ -75,7 +77,7 @@ export default function BestRun() {
   const goal = weighted ? t("swScoreOne") : tb?.objective ? `${tb.objective} (${t(tb.sense === "max" ? "brMax" : "brMin")})` : "";
   return (
     <div className="card sw-best-run" data-testid="sw-best-run" data-holds={holding}>
-      <span className="card-title">★ {t("brTitle")}</span>
+      <span className="card-title">{!short && "★ "}{t("brTitle")}</span>
       <p className="sw-best-run-set"><bdi dir="ltr">{setText(best.values)}</bdi></p>
       <p className="card-meta">
         {goal && best.score !== null ? <>{goal} = <b>{fmtNum(weighted ? 1 - best.score : best.score, lang, 4)}</b>{weighted && <> <bdi dir="ltr" className="hint">{tb.goal}</bdi></>} · </> : <>{t("brNoObjective")} · </>}

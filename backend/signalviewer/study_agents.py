@@ -527,6 +527,7 @@ def show(path: str) -> Dict[str, Any]:
     from svcore.objective import label as goal_label
     from svcore.objective import terms as goal_terms
     from svcore.sweep.options import path_label
+    loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
     s = studies.load(path)
     lch = s.launcher
     ns = loop.next_settings(s)
@@ -560,6 +561,7 @@ def show(path: str) -> Dict[str, Any]:
                    for r in s.history],
         "points": loop.counted_points(s),
         "best": _best(s), "conclusion": _concluded(s),
+        "interrupted": loop.interrupted(s),
     }
     if s.history:
         # MS-1: what changed in the middle of the rounds - the goal (since which round, what it was), a stop target
@@ -604,6 +606,11 @@ def cmd_show(a: argparse.Namespace) -> int:
     r = d["run"]
     print(f"  runs on {r['on']}" + (f", {r['workers']} at once" if r["workers"] else "") + f": {' '.join(r['command'])}")
     print(f"  judged by: {', '.join(f'{k} {v}' for k, v in d['judge'].items())}; {len(d['rounds'])} round(s) done")
+    cut = d.get("interrupted")
+    if cut:
+        why = {"closed": "the app was closed", "disk_full": "the disk was full"}.get(cut["why"], "it was stopped")
+        print(f"  round {cut['round']} is not whole ({why}): {cut['back']} of {cut['sent']} came back; "
+              f"study-loop --yes goes on with the missing {cut['left']}")
     m = d.get("monte_carlo")
     if m:
         print(f"  Monte Carlo: {m['count']} samples per set ({m['mode']}), judged by the {m['statistic']} of a set's samples "

@@ -154,6 +154,7 @@ export function TryAnswer({ r, onClose }: { r: TryRun; onClose: () => void }) {
       {!!wrote.length && <p className="su-tried-new" data-n={wrote.length}>{t("rxWrote", { list: wrote.map((c) => `\u2068${c.name} ${c.value}\u2069`).join(", ") })}{" "}
         <button className="btn primary sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}
       {!wrote.length && added && <p className="su-tried-added">{t("rxAdded", { list: `\u2068${added}\u2069` })}</p>}
+      {r.warnings?.filter((w) => w.code === "program_changed" && w.was_round).map((w) => <p key={w.code} className="rl warning su-tried-program" role="note">{t("tpProgramTry", { was_round: w.was_round! })}</p>)}
       {!r.matched && <p className="sw-error su-tried-none">{t("suTryNone", { p: `\u2068${r.pattern}\u2069`, d: `\u2068${r.results_dir}\u2069` })}</p>}
       {!!r.missing_outputs.length && <p className="sw-error su-tried-noout">{t("suTryNoOut", { list: r.missing_outputs.join(", "), cols: r.columns.join(", ") })}</p>}
       <details open={!ok || !r.matched}><summary className="card-meta">{r.matched ? t("suTryRead", { f: String(r.matched), r: String(r.rows) }) : t("suTryOut")}</summary>

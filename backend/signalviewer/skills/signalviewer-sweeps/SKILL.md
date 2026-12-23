@@ -165,10 +165,18 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    `assumptions[]`, `preferred[]`, `said[]`. `state` is not `ok`: there is no final best yet (`luck`: it may be chance; `missing`:
    runs did not come back; `none_holds`: say `closest`). Never call a place solid unless `stands` is `solid`.
    The decision is the user's: `study-choose STUDY best --why "their reason, in their words"` (or `gain=2,delay=0.1`).
+   To show what happens inside a run: `study-record STUDY --top 2 --record-value "../model/config.xml:record=1" --yes --json`
+   (or `--sets azimuth=60,distance=1800`, `--record-words=-record`): the same runs again with a recording, no round; the answer
+   has each one's `files` and `same_as_before` (false: the program does not repeat itself, or it changed - say so). No file
+   found: ask the user where the program writes it, `--written-to "../logs/flight_{{run_index}}.bin"`.
 7. Keep it: `study-setup save STUDY tuning` (columns, goal, run - no rounds); another study: `study-new
    other.svstudy.json --setup tuning`; part of it into one that is there: `study-setup use STUDY tuning --parts goal`.
    For their boss: `study-report STUDY --out report.html`.
 8. Stop a loop that runs elsewhere (the app, another terminal): `study-stop STUDY` (after its round), `--now` (at once).
+
+9. A night of runs: a round that was cut off (the app or the PC closed) goes on with the missing runs only - the same
+   `study-loop` again. Its first five runs failed alike: it is paused (`study-loop` says so on stderr) - show the user the
+   reason; `study-stop STUDY --go-on` or `--now`.
 
 ## Worked path 2: some tables of results
 

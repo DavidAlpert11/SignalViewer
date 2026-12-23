@@ -13,6 +13,9 @@ export const partOf = (s: Study) => (!s.studyTable && s.answer?.missed && s.answ
 /** How many sets hold, as every screen says it: in every scenario, or - `partOf` - in those each one ran. */
 export const heldOf = (s: Study): number => partOf(s)?.holding ?? s.answer?.counts.holding ?? 0;
 
+/** C1: runs of a counted round did not come back (or none of them matched) and nobody went on without them - no star. */
+export const noStar = (s: Study): boolean => !!s.answer?.warnings?.some((w) => w.code === "runs_missing" || w.code === "round_not_matched");
+
 /** No scenario in the question (or a single one): no "in every scenario", no "worst case". */
 export const noScenario = (s: Study): boolean => (s.answer ? s.answer.counts.combos <= 1 : !s.columns.some((c) => c.role === "hold" && !s.question.removed.includes(c.name)));
 
@@ -36,8 +39,13 @@ export function missedText(t: TFn, s: Study): string {
 }
 
 /** The inputs left out, and where the best was measured: "wind was left out; the best was measured at wind 0". */
-export const leftOutText = (t: TFn, s: Study): string[] => (s.answer?.leftOut ?? []).map((x) =>
+export const leftOutText = (t: TFn, s: Study): string[] => (s.answer?.leftOut ?? []).filter((x) => s.columns.find((c) => c.name === x.column)?.why?.code !== "source").map((x) =>
   (x.at.length ? t("swLeftOutAt", { c: x.column, v: x.at.map(value).join(", ") }) : t("swLeftOut", { c: x.column })));
 
 export const scenarioText = (at: Record<string, unknown>): string => Object.entries(at).map(([k, v]) => `${k} ${value(v)}`).join(", ");
+/** ... and the table it is from, of several put together: the source column is no input of anybody's. */
+export function withTable(p: Record<string, unknown>, s: Study): string {
+  const { [s.columns.find((c) => c.why?.code === "source")?.name ?? ""]: from, ...rest } = p;
+  return setText(rest) + (from ? ` (${String(from).replace(/\.[a-z0-9]{2,8}$/i, "")})` : "");
+}
 export const setText = (p: Record<string, unknown>): string => Object.entries(p).map(([k, v]) => `${k} = ${value(v)}`).join(", ");

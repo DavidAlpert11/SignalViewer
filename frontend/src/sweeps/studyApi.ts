@@ -77,18 +77,19 @@ export const studyApi = {
   /** collect false (EV4's live table): read only - nothing written */
   /** B7: a round whose rows came back with other inputs - counted by the runs' numbers, left out, or neither (saved in the study) */
   unmatched: (study_path: string, round: number, choice: "by_number" | "left_out" | null) => call<LauncherStatusResult>("/api/sweeps/launcher/unmatched", { study_path, round, choice }),
-  status: (study_path: string, collect = true) =>
-    call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}${collect ? "" : "&collect=false"}`),
+  status: (study_path: string, collect = true, round?: number) =>
+    call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}${collect ? "" : "&collect=false"}${round ? `&round=${round}` : ""}`),
   demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress>("/api/sweeps/demo/step", { study_path, action }),
   /** EV3 clean: empty the results folder before each round (undefined: as the study says) */
-  loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "reset" | "start_over", clean?: boolean, more?: LoopMore) =>
+  loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "go_on" | "reset" | "start_over", clean?: boolean, more?: LoopMore) =>
     call<LoopProgress & { started_over?: { moved_to: string; moved: number } }>("/api/sweeps/loop", { study_path, action, ...(clean !== undefined ? { clean } : {}), ...(more ?? {}) }),
   /** EV3: what emptying the results folder before the round would delete (nothing is deleted) */
   /** EV4: Merge again / Re-run failed / one run's log */
-  merge: (study_path: string) => call<RoundReport>("/api/sweeps/launcher/merge", { study_path }),
-  rerunFailed: (study_path: string) => call<LauncherSubmitResult & { again: number }>("/api/sweeps/launcher/rerun-failed", { study_path }),
-  runLog: (study_path: string, run_id: string) =>
-    call<{ path: string; text: string }>(`/api/sweeps/launcher/log?study_path=${encodeURIComponent(study_path)}&run_id=${encodeURIComponent(run_id)}`),
+  /** (`round`: an older one, from the strip's Details; none: the last) */
+  merge: (study_path: string, round?: number) => call<RoundReport>("/api/sweeps/launcher/merge", { study_path, ...(round ? { round } : {}) }),
+  rerunFailed: (study_path: string, round?: number) => call<LauncherSubmitResult & { again: number }>("/api/sweeps/launcher/rerun-failed", { study_path, ...(round ? { round } : {}) }),
+  runLog: (study_path: string, run_id: string, round?: number) =>
+    call<{ path: string; text: string }>(`/api/sweeps/launcher/log?study_path=${encodeURIComponent(study_path)}&run_id=${encodeURIComponent(run_id)}${round ? `&round=${round}` : ""}`),
   cleanPreview: (study_path: string, next: boolean) => call<CleanPreview>("/api/sweeps/launcher/clean-preview", { study_path, next }),
   loopProgress: (study_path: string) => call<LoopProgress>(`/api/sweeps/loop/progress?study_path=${encodeURIComponent(study_path)}`),
   /** MS-1: the progress of the study as it is in the panel now (its unsaved edits) - what a change does to the earlier rounds */

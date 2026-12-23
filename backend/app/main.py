@@ -47,6 +47,7 @@ from app.routes import (
     sweeps_common,
     sweeps_farm,
     sweeps_help,
+    sweeps_record,
     sweeps_report,
     sweeps_templates,
     system,
@@ -188,6 +189,7 @@ app.include_router(sweep_tables.router)    # UX5.5: the open tables' other endpo
 app.include_router(sweeps_common.router)    # W14 / W15
 app.include_router(sweeps_farm.router)      # W17 / W18
 app.include_router(sweeps_help.router)      # SF-2
+app.include_router(sweeps_record.router)    # T1: a chosen few run again with a recording
 app.include_router(sweeps_templates.router)
 app.include_router(sweeps_report.router)
 app.include_router(live.router)

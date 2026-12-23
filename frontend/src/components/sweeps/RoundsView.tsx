@@ -91,7 +91,7 @@ function Rounds() {
             return (
               <tr key={k} data-round={k} data-samples={pt?.samples || h?.strategy === "samples" ? "1" : undefined}
                 className={pt?.samples || h?.strategy === "samples" ? "nr-samples" : undefined}>
-                <td>{k}</td>
+                <td>{k}{pt?.counted === false && <span className="hint nr-not-counted"> · {t("tpNotCounted")}</span>}</td>
                 <td>{t(chosenBy(h, k))}</td>
                 <td className="num">{h ? fmtInt(props.length, lang) : pt ? fmtInt(pt.runs, lang) : "–"}</td>
                 <td className="num">{h ? fmtInt(back, lang) : "–"}</td>

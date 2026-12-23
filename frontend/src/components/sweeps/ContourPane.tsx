@@ -4,6 +4,7 @@
    the conditions' boundary dashed. No point is left out: the grid is the server's from every run of the slice that the
    brush keeps - those on the page (/api/grid), or the whole table when the page has only some of them (M35,
    /api/sweep/run-charts). */
+import { noStar } from "../../sweeps/coverage";
 import { useEffect, useMemo, useState } from "react";
 import { useRunCharts } from "../../sweeps/runCharts";
 import { api, decode, type ContourGrid } from "../../api";
@@ -101,7 +102,7 @@ export function ContourPane({ study, pane, x, y, z, group }: { study: Study; pan
   // the best set starred when it is in the slice
   const marks = useMemo(() => {
     const sets = setColumns(study), bx = sets.get(x), by = sets.get(y);
-    if (hold.best < 0 || !bx || !by || bx.kind === "cat" || by.kind === "cat") return undefined;
+    if (hold.best < 0 || noStar(study) || !bx || !by || bx.kind === "cat" || by.kind === "cat") return undefined;
     const inSlice = !hold.held || hold.held.every((h) => sets.get(h.name)?.values[hold.best] === h.value);
     return inSlice ? [{ x: bx.values[hold.best], y: by.values[hold.best], label: t("swContourBest") }] : undefined;
   }, [study, x, y, hold, t]);

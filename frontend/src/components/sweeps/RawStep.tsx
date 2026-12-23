@@ -1,13 +1,13 @@
 /* Data's parts that read the table as it is (DataStep.tsx puts them together): the rows page by page, sortable - the lines
-   of the plot above them, a recording's row ticked and opened - and the plot of a table with no parameter yet. And the
-   merge (Navigator.tsx shows it): every table read is a table of its own, merging makes a NEW one. */
+   of the plot above them, a recording's row ticked and opened - and the plot of a table with no parameter yet. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formulaFrom } from "../../sweeps/formulaPreset";
 import { useApp } from "../../store";
 import { useT, type TFn } from "../../i18n";
 import { Icon } from "../../icons";
-import { emptyColumns, namesShort, sweepApi, type MergeSpec } from "../../sweeps/api";
+import { emptyColumns, namesShort, sweepApi } from "../../sweeps/api";
 import type { WireQuestion } from "../../sweeps/api";
+import type { Show } from "../../sweeps/stripApi";
 import { decodeCol } from "../../sweeps/decode";
 import type { Col, Density, Filter } from "../../sweeps/model";
 import { keptMask } from "../../sweeps/filters";
@@ -20,7 +20,6 @@ import AxisMenu from "./AxisMenu";
 import ColumnPicker from "./ColumnPicker";
 import ParallelPlot from "./ParallelPlot";
 import { NO_ZOOM, zoomAt } from "../../sweeps/zoom";
-import { notify, notifyError } from "../../sweeps/notify";
 import { openRecordings } from "../../folderSummary";
 
 import { defaultAxes, rolesOf } from "../../sweeps/tableExport";
@@ -28,75 +27,15 @@ import { LinePer } from "./DataParts";
 import { openUnder, wholeTableItems } from "./exportMenus";
 import { roundsOf } from "../../sweeps/rounds";
 
-/** Merge (in the navigator, C7): it answers the tables ticked there. Its result is a new table. */
-export function MergeBox({ study }: { study: Study }) {
-  const t = useT();
-  const parts = study.tables.filter((x) => study.picked.includes(x.id));
-  const [how, setHow] = useState<"concat" | "join">("concat");
-  const [keys, setKeys] = useState<string[]>([]);
-  const [addSource, setAddSource] = useState(true);
-  const [source, setSource] = useState("_source");
-  const [dedupe, setDedupe] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [pv, setPv] = useState<{ rows: number; partial: string[]; common: string[]; error: string } | null>(null);
-  const spec: MergeSpec = { names: parts.map((x) => x.name), how, keys, source: how === "concat" && addSource ? source.trim() : "", dedupe };
-  const key = JSON.stringify([parts.map((x) => x.id), spec]);
-  useEffect(() => {
-    if (parts.length < 2) { setPv(null); return; }
-    let live = true;
-    const h = window.setTimeout(() => sweepApi.combinePreview(parts.map((x) => x.id), spec).then((r) => live && setPv(r)).catch(() => live && setPv(null)), 150);
-    return () => { live = false; window.clearTimeout(h); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  if (parts.length < 2) return <section className="sw-hide-box" aria-label={t("swMergeTitle")}><b>{t("swMergeTitle")}</b><p className="hint">{t("swMergeTickTwo")}</p></section>;
-  const create = async () => {
-    setBusy(true);
-    try { await useSweeps.getState().mergeTables(parts.map((x) => x.id), spec); notify(t("swMergedNew", { n: parts.length })); }
-    catch (e) { notifyError(e); }
-    finally { setBusy(false); }
-  };
-  return (
-    <section className="sw-hide-box sw-merge" aria-label={t("swMergeTitle")}>
-      <b>{t("swMergeTitle")} <span className="hint">({parts.length})</span></b>
-      <label className="sw-row">{t("swMergeHow")}
-        <select value={how} onChange={(e) => setHow(e.target.value as "concat" | "join")} aria-label={t("swMergeHow")}>
-          <option value="concat">{t("swMergeConcat")}</option><option value="join">{t("swMergeJoin")}</option>
-        </select></label>
-      {how === "join" && (
-        <div className="sw-join-keys"><span className="hint">{t("swJoinKeys")}</span>
-          <div className="sw-hold-values">{(pv?.common ?? []).map((c) => {
-            const on = keys.includes(c);
-            return <button key={c} className={`sw-pill${on ? " on" : ""}`} aria-pressed={on} title={c}
-              onClick={() => setKeys(on ? keys.filter((x) => x !== c) : [...keys, c])}>{c}</button>;
-          })}</div></div>
-      )}
-      {how === "concat" && (
-        <label className="acheck" title={t("swAddSourceHint")}>
-          <input type="checkbox" checked={addSource} onChange={(e) => setAddSource(e.target.checked)} /> {t("swAddSource")}
-          {addSource && <input className="sw-source-name" value={source} aria-label={t("swSourceName")} spellCheck={false} dir="ltr"
-            onChange={(e) => setSource(e.target.value)} />}
-        </label>
-      )}
-      <label className="acheck"><input type="checkbox" checked={dedupe} onChange={(e) => setDedupe(e.target.checked)} /> {t("swRemoveDuplicates")}</label>
-      {pv && (pv.error ? <p className="sw-warn">{pv.error}</p> : (
-        <p className="hint sw-merge-preview">{t("swMergePreview", { n: pv.rows.toLocaleString() })}
-          {pv.partial.length > 0 && <> {t("swMergePartial", { list: pv.partial.join(", ") })}</>}</p>
-      ))}
-      <button className="btn primary" disabled={busy || !!pv?.error || (how === "join" && !keys.length) || (how === "concat" && addSource && !source.trim())}
-        onClick={create}>{t("swCreateMerged")}</button>
-    </section>
-  );
-}
-
 const PAGE = 100;
 /** a recording's file name - its folder is in the cell's tooltip */
 const baseName = (p: string) => p.split(/[\\/]/).pop() || p;
 
 /** The rows of the lines the plot keeps: `question` - what the plot is asked (none before a column is a parameter). */
-export function RawTable({ study, tb, question, select }: { study: Study; tb: StudyTable; question?: WireQuestion; select: { filters: Record<string, WireFilter>; sets?: number[] | null } }) {
+export function RawTable({ study, tb, question, select, looked }: { study: Study; tb: StudyTable; question?: WireQuestion; looked?: Show; select: { filters: Record<string, WireFilter>; sets?: number[] | null } }) {
   const t = useT();
   const he = useApp((x) => x.lang === "he");
-  const of = JSON.stringify(question ? { question, select } : { select });
+  const of = JSON.stringify(question ? { question, select, ...(looked ? { show: looked } : {}) } : { select });
   const pickedRun = useSweeps((s) => s.rawViews[tb.id]?.picked ?? null);
   const [picked, setPicked] = useState<string[] | null>(null);          // null: every column
   const emptyCols = useMemo(() => emptyColumns(tb.opened.columns), [tb.opened.columns]);

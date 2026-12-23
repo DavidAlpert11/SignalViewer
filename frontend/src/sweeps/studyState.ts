@@ -7,7 +7,7 @@ import type { Group } from "./groups";
 import type { KeptStudy } from "./keptStudies";
 import { getPrefValue, setPref } from "../prefs";
 import { OUTPUT_AGGS } from "./model";
-import type { MergeSpec, Role, Scale, SweepColumn, SweepOpened, SweepSummary, SweepTemplate, TableRecipe, WireQuestion } from "./api";
+import type { CountsBlock, MergeSpec, Role, Scale, SweepColumn, SweepOpened, SweepSummary, SweepTemplate, TableRecipe, WireQuestion } from "./api";
 import { axesSpec, colourSpec, runSelection, type RunSelection } from "./selection";
 import { useApp } from "../store";
 import type { AcrossSpec, Answer, Condition, Derived, Filter, GoalVariant, Iteration, LogEntry, LogKind, Question, Tolerance, View } from "./model";
@@ -382,6 +382,10 @@ export const remember = (s: Study) =>
   setPref(memoryKey(s.columns), Object.fromEntries(s.columns.filter((c) => c.role !== c.guessRole || c.scale !== c.guessScale)
     .map((c) => [c.name, { role: c.role, scale: c.scale }])));
 
+let countsOf: (s: Study) => CountsBlock | null = () => null;
+/** Rule L: what a table's study counts now (studyStore.ts sets it: it knows the study in hand, saved or not). */
+export function registerCounts(f: typeof countsOf): void { countsOf = f; }
+
 export function wireQuestion(s: Study): WireQuestion {
   const removed = new Set(s.question.removed);
   const roles = Object.fromEntries(s.columns.map((c) => [c.name, removed.has(c.name) ? "ignore" : c.role])) as Record<string, Role>;
@@ -390,6 +394,7 @@ export function wireQuestion(s: Study): WireQuestion {
   const q = s.question;
   // Split by: one value of the split condition - the question for the runs with that value
   const sv = s.view.splitValue;
+  const counts = countsOf(s);
   const split = q.split && roles[q.split] === "hold" && sv !== undefined && sv !== null ? q.split : null;
   const holdValues = split ? { ...q.holdValues, [split]: [sv as string | number] } : q.holdValues;
   return { roles, combine: q.combine, holdValues, goal: q.goal, conditions: q.conditions, derived: q.derived,
@@ -401,6 +406,7 @@ export function wireQuestion(s: Study): WireQuestion {
     ...(q.cells?.length ? { cells: q.cells } : {}), ...(q.rowFilter?.trim() ? { rowFilter: q.rowFilter.trim() } : {}),
     ...(q.objectives.length >= 2 && q.rankBy === "pareto" ? { rankBy: "pareto" as const } : {}),
     ...(q.options ? { options: q.options } : {}), ...(q.assumed && Object.keys(q.assumed).length ? { assumed: q.assumed } : {}),
+    ...(counts ? { study: counts } : {}), ...(q.sourcesNotCounted?.length && !counts ? { sources_not_counted: q.sourcesNotCounted } : {}),
     ...(q.monteCarlo && Object.values(roles).includes("mc_seed") ? { monteCarlo: q.monteCarlo } : {}) };
 }
 

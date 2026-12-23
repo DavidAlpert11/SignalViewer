@@ -18,12 +18,14 @@ import type { TKey } from "../../i18n";
 export const PRESET_KEY: Record<ColumnPreset, TKey> = { all: "swShowAll", "params-outputs": "swShowParamsOutputs", "params-goal": "swShowParamsGoal",
   params: "swShowParams", scenarios: "swShowScenarios", outputs: "swShowOutputs" };
 
-export default function PlotToolbar({ study, shown, total, what, tools, onKeep, onExclude, onExport }:
+export default function PlotToolbar({ study, shown, total, what, tools, looking, onKeep, onExclude, onExport }:
   { study: Study; shown: number | null; total: number;
     /** what a line of the plot is - a "?" with the sentence on hover (it was a line of its own above the plot) */
     what: string;
     /** the plot's own tools at the row's end (its zoom) */
     tools?: React.ReactNode;
+    /** L4: other than what is counted is on the plot - Keep / Exclude and the combinations' Show are about the counted */
+    looking?: boolean;
     onKeep: () => void; onExclude: () => void; onExport: (e: React.MouseEvent) => void }) {
   const t = useT();
   const { setView } = useSweeps.getState();
@@ -38,7 +40,7 @@ export default function PlotToolbar({ study, shown, total, what, tools, onKeep, 
   return (
     <div className="sw-plotbar">
       <LinePer study={study} />
-      <ShowSets study={study} />
+      {!looking && <ShowSets study={study} />}
       <PlotShow study={study} />
       {/* the axes: chosen in one list (type to search, groups as one click); dragged on the plot to reorder */}
       <ColumnPicker options={axisOptions(t, study)} value={axes}
@@ -58,8 +60,8 @@ export default function PlotToolbar({ study, shown, total, what, tools, onKeep, 
       <span className="hint sw-count" data-exact={shown === null ? "0" : "1"}>{shown === null ? "…" : t("swShown", { n: shown.toLocaleString(), of: total.toLocaleString() })}</span>
       {nFilters > 0 && <button className="btn outline" onClick={() => setView({ filters: {}, filterTab: {} })}>{t("swClearFilters", { n: nFilters })}</button>}
       {/* HiPlot's Keep / Exclude / Restore: narrow what is shown to the selection, step by step */}
-      <button className="btn outline" disabled={!narrows || shown === 0} onClick={onKeep} title={t("swKeepHint")}>{t("swKeepSel")}</button>
-      <button className="btn outline" disabled={!narrows || shown === total} onClick={onExclude} title={t("swExcludeHint")}>{t("swExcludeSel")}</button>
+      <button className="btn outline" disabled={!narrows || looking || shown === 0} onClick={onKeep} title={t("swKeepHint")}>{t("swKeepSel")}</button>
+      <button className="btn outline" disabled={!narrows || looking || shown === total} onClick={onExclude} title={t("swExcludeHint")}>{t("swExcludeSel")}</button>
       {scoped > 0 && <>
         <button className="btn outline" onClick={() => useSweeps.getState().restore(false)} title={t("swStepBackHint")}>{t("swStepBack")}</button>
         <button className="btn outline" onClick={() => useSweeps.getState().restore(true)}>{t("swRestore", { n: scoped })}</button>

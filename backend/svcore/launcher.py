@@ -80,7 +80,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
-from svcore import montecarlo
+from svcore import montecarlo, night, study_lock
 from svcore import placeholders as ph
 from svcore.atomic import atomic_path, atomic_write
 from svcore import study as studies
@@ -191,7 +191,8 @@ def param_pairs(s: studies.Study, p: studies.Proposal) -> List[str]:
         f = src.get(own) or src.get(common)
         f = ph.render(f, {"study_dir": s.folder}, "raw", "launcher.sources") + ":" if f else ""
         out += [f + own, ph.arg_text(p.values[own])]
-    return out
+    rec = s.launcher.extra.get("_recording")         # rule T1: a run with a recording (svcore/recorded.py: a copy's, never saved)
+    return out + ([ph.render(str(rec[0]), {"study_dir": s.folder}, "raw", "launcher.record"), ph.arg_text(rec[1])] if rec else [])
 
 
 def pair_columns(s: studies.Study, p: studies.Proposal) -> List[Tuple[str, str]]:
@@ -1161,6 +1162,7 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
     stop = _STOPS.get(rdir)
     plog = run_log(os.path.dirname(log), key)
     os.makedirs(os.path.dirname(plog), exist_ok=True)
+    kept = rdir in night.WATCHES                     # a round's run: its start and end in the round's lines (U1)
     with open(log, "a", encoding="utf-8") as lf, open(plog, "a", encoding="utf-8") as pf:
         if stop is not None and stop.is_set():
             lf.write(f"run {key}: not started (stopped)\n")
@@ -1172,9 +1174,12 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
         times = _TIMES.setdefault(rdir, {})
         times[key] = [time.time(), None]
         try:
-            proc = subprocess.Popen(list(args), cwd=cwd, stdout=pf, stderr=subprocess.STDOUT, shell=False, env=env,
+            proc = subprocess.Popen(list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False, env=env,
                                     start_new_session=tree and os.name != "nt")
         except OSError as e:
+            if kept:
+                night.write(rdir, run=key, t0=times[key][0])
+                night.write(rdir, run=key, t1=time.time(), code=127)
             lf.write(f"could not start: {e}\n")
             pf.write(f"could not start: {e}\n")
             times[key][1] = time.time()
@@ -1182,6 +1187,11 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
         _PROCS.setdefault(rdir, {})[key] = proc
         if tree:
             _TREES.add(proc.pid)
+        if kept:
+            night.write(rdir, run=key, t0=times[key][0], pid=proc.pid, born=study_lock._born(proc.pid))
+        out = open(plog, "r+b")
+        out.seek(0, os.SEEK_END)
+        pumped = night.pump(proc.stdout, out)        # U7: the log's first and last part
         code: Optional[int] = None
         try:
             code = proc.wait(timeout=timeout)
@@ -1189,12 +1199,19 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
             return code
         except subprocess.TimeoutExpired:
             _end(proc)
+            pumped.join(2)
+            pf.seek(0, os.SEEK_END)
             lf.write(f"run {key}: ran longer than {timeout:g} s (its time limit) - stopped, counted as failed\n")
             pf.write(f"ran longer than {timeout:g} s (the run's time limit) - stopped\n")
             code = TIMED_OUT
             return code
         finally:
             times[key][1] = time.time()
+            pumped.join(2)                           # (a process it left behind may hold its output open: not waited for)
+            if not pumped.is_alive():
+                out.close()
+            if kept and code is not None:
+                night.write(rdir, run=key, t1=times[key][1], code=code)
             _PROCS.get(rdir, {}).pop(key, None)
             _TREES.discard(proc.pid)
             if stop is not None and stop.is_set() and proc.returncode not in (0, None):
@@ -1210,6 +1227,9 @@ def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str,
     in its own work folder when asked (deleted after unless kept)."""
     cwd = os.path.join(rdir, "work", key) if cfg["per_run"] else start
     code = 0
+    watch = night.WATCHES.get(rdir)
+    if watch is not None:
+        watch.gate()                                 # U6: the round is paused
     for attempt in range(cfg["retries"] + 1):
         if stop.is_set():
             return STOPPED
@@ -1226,6 +1246,8 @@ def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str,
                 lf.write(f"run {key}: failed (exit {code}) - trying again ({attempt + 1} of {cfg['retries']})\n")
     if cfg["per_run"] and not cfg["keep"]:
         shutil.rmtree(cwd, ignore_errors=True)
+    if watch is not None:
+        code = watch.ended(key, code, _last_said(run_log(rdir, key)) if code not in (0, STOPPED) else "")
     if code not in (0, STOPPED) and cfg["then"] == "stop" and not stop.is_set():
         stop.set()
         with open(log, "a", encoding="utf-8") as lf:
@@ -1654,6 +1676,17 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
 def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra: Optional[Dict[str, Any]] = None,
            dry_run: bool = False, on_done: Optional[Callable[[], None]] = None, clean: Optional[bool] = None,
            rerun: bool = False) -> Dict[str, Any]:
+    """`_submit`, known as being sent until its pool is up (night.settle: a round nobody runs is ended for its runner)."""
+    try:
+        return _submit(s, k, wait, extra, dry_run, on_done, clean, rerun)
+    finally:
+        me = threading.get_ident()
+        for key in [d for d, t in list(night.SENDING.items()) if t == me]:
+            night.SENDING.pop(key, None)
+
+
+def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict[str, Any]], dry_run: bool,
+            on_done: Optional[Callable[[], None]], clean: Optional[bool], rerun: bool) -> Dict[str, Any]:
     """Write the round's parameter files and run the launcher command (or the local pool). The /api shape
     (tests/fixtures/sweeps/launcher_submit.json). dry_run: the files and the exact command, nothing run.
     clean (EV3): empty the results folder first - None: as the study says (`results.clean` always; ask and never:
@@ -1758,8 +1791,17 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         record["run_as"] = "wrapper"              # C1: the round's command ran the runs - its end is theirs
     before = _read_record(rdir) if rerun else {}
     again = {(p.run_id if p else tid) for _a, p, tid in jobs}
+    if nw or wrapper:                             # U1: whose runs they are, and each one's start and end as it goes
+        night.SENDING[os.path.abspath(rdir)] = threading.get_ident()
+        record["here"] = night.here()
+        night.end_leftovers(rdir, again)
+        night.write(rdir, sent=record["started"])
+        record["exit_codes"] = {k2: c for k2, c in (before.get("exit_codes") or {}).items() if k2 not in again}
+        record["times"] = {k2: t for k2, t in (before.get("times") or {}).items() if k2 not in again}
     _TIMES[os.path.abspath(rdir)] = {k2: v for k2, v in (before.get("times") or {}).items() if k2 not in again}
     _STOPS[os.path.abspath(rdir)] = threading.Event()
+    if nw or wrapper:
+        night.WATCHES[os.path.abspath(rdir)] = night.Watch(os.path.abspath(rdir), _STOPS[os.path.abspath(rdir)])
     in_jobs = {id(j[1]) for j in jobs}
     for prop in r.proposals:
         if id(prop) in in_jobs or (mode == "round" and prop.table in files):
@@ -1779,6 +1821,9 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         record["stopped"] = sorted(k2 for k2, c in codes.items() if c == STOPPED)
         record["times"] = {k2: v for k2, v in _TIMES.get(os.path.abspath(rdir), {}).items()}
         record["finished"] = time.time()
+        watch = night.WATCHES.get(os.path.abspath(rdir))
+        if watch is not None and watch.halted:
+            record["halted"] = watch.halted           # the round stopped itself: a full disk
         with _RECORD_LOCK:
             now_rec = _read_record(rdir)
             for kept in ("stopped_at", "ended", "merge_error", "collected_at"):
@@ -1842,6 +1887,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                                 codes[futs[f]] = STOPPED
                             except Exception:                     # noqa: BLE001 - a worker that died: that run failed
                                 codes[futs[f]] = STOPPED if stop.is_set() else 1    # (or Stop now ended it)
+                            night.write(rdir, run=futs[f], t1=time.time(), code=codes[futs[f]])
                     finally:
                         _POOLS.pop(key, None)
             else:
@@ -1852,8 +1898,12 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                     for tf in cf.as_completed(tfuts):
                         try:
                             codes[tfuts[tf]] = tf.result()
-                        except Exception:                         # noqa: BLE001 - logged as a failed run
+                        except Exception as e:                    # noqa: BLE001 - logged as a failed run
                             codes[tfuts[tf]] = 1
+                            if night.is_full(e):                  # its log had no room: not the run's fault
+                                night.WATCHES[key].halted = "disk_full"
+                                stop.set()
+                                codes[tfuts[tf]] = STOPPED
             finish(codes)
 
         th = threading.Thread(target=pool, daemon=True, name=f"study-pool-{r.round}")
@@ -3018,9 +3068,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     r = get_round(s, k)
     rdir = round_dir(s, r)
     key = os.path.abspath(rdir)
-    rec = _read_record(rdir)
+    rec = night.settle(s, r, rdir, _read_record(rdir))             # U1: its runner is gone - the round is stopped
     codes = rec.get("exit_codes") or {}
-    times = {**(rec.get("times") or {}), **_TIMES.get(key, {})}
+    times = {**(rec.get("times") or {}), **(night.times(rdir) if rec and not rec.get("finished") else {}), **_TIMES.get(key, {})}
     timeout = round_timeout(s)
     # past the round's time limit: what has not come back is missing (a farm's submit has returned long before - C3)
     late = bool(timeout and rec.get("started") and time.time() - rec["started"] > timeout)
@@ -3054,6 +3104,8 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
 
     def ready(path: str, rid: Optional[str]) -> bool:
         """B1: the file is fully written - its run's process has ended, its marker is there, or it has settled."""
+        if night.cut_off(rec, rid, path):
+            return False
         if every_ended or (rid is not None and not queued and rid in codes) or (rid is not None and marker(rid, tab_of.get(rid, ""))):
             return True
         if comp["done_glob"] and rid is not None:

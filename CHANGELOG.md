@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Sweeps, *Data* and *Results*: one strip on top says and decides what is computed** - a chip per round or table, a field from seven rounds (`1-5, 9`), and a sentence that names every run left out. *Show* beside the plot only looks and changes no number. A table from outside joins a study or is only compared with it, without opening everything again; double rows are said and chosen.
+- **Sweeps, *Results*: *Export the best*** (the best, the best 10, all that hold; CSV or Excel, each with the command that runs it), how sure the best is, and ***Page for the boss***. The report's table no longer follows filters made in Data's plot.
 - **Sweeps, the steps: Columns and goal · Run · Data · Results.** A ready table has no Run until you ask for it (*Run more from the app…*) and opens on its data. Every round opens Results when it ends, and its button plans the next one.
 - **Sweeps: one parallel plot, in *Data***, a line per combination or per run, with the table of the same lines under it; the best is thick, with a star. *Results* starts with the best and all its values, then the ranking and why the others do not hold. What you filter in Data no longer changes the ranking.
 - **Sweeps, *Next runs*: the program, the real command of the selected run and the results folder in three rows**; the runs about to be sent always in sight, one tick per set; everything else in *Advanced*. What would make a round fail is said at its field with a button that fixes it, and the run button waits. Values changed since the last round are what the next round runs, and it says so. *Try one run* offers to add the outputs it wrote. *Export the runs* has the full command of each.
@@ -28,8 +30,11 @@
 
 - **Sweeps: a field's example no longer disappears when you start to type.** It stands beside the field while the cursor is in it, in words ("20 to 80 step 10"), made of your column's own numbers, and can be put in or copied.
 
+- **Sweeps: chosen combinations can be run again with a recording** along the simulation, apart from the rounds (`study-record`). Say once what makes your program record (a variable such as `../model/config.xml:record=1`, or a word such as `-record`) and where it writes it. The app says whether the result came out as before, and keeps where each recording is.
+
 ### Fixed
 
+- **Sweeps: a round cut off by a crash, a power cut, a full disk or closing the app goes on.** The study was stuck, and *Merge now* could show a wrong best; now the next press runs only the missing runs. Closing the app while runs are going asks: keep running, stop and go on later, or cancel. The PC does not go to sleep while runs are going. A round whose first five runs fail for the same reason pauses and waits for you. A run's log keeps its first and last part only (2 MB).
 - **Sweeps: a round in which every run fails no longer breaks the study** (Results stayed empty for ever; also in 1.62.0). A round is not sent when the program is not on this PC, also from the command line.
 - **Sweeps: the app says when the program changed between rounds**, and offers not to count the earlier ones. Run and Results always show the same best. A study copied together with its program runs its own copy.
 - **Sweeps, what is sent to others:** the best in Excel has a sheet with the study, goal, limits and what it was computed on; the report no longer names folders of your PC.

@@ -51,8 +51,10 @@ COMMANDS: Dict[str, Callable[[argparse.Namespace], int]] = {
 # ------------------------------------------------------------------ L3: rank / next / status
 
 def _load(path: str):
+    from svcore import loop
     from svcore import study as studies
     try:
+        loop.settle(path)                      # U1: a round whose runner is gone is stopped, the moment it is asked about
         return studies.load(path)
     except (OSError, ValueError) as e:
         raise SystemExit(_err(f"The study '{path}' could not be read: {e}"))
@@ -336,7 +338,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
     from svcore import launcher as L
     from svcore import study as studies
     from svcore.sweeps_common import StudyError
-    from svcore import loop, study_lock
+    from svcore import loop, night, study_lock
     import time
     code = EXIT_OK
     rounds = 0
@@ -365,10 +367,20 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             study_lock.say_round(s.path, s.history[-1].round)
             _local(s, a.local)
             L.submit(s, wait=False, clean=a.clean, rerun=bool(prop.get("again")))
-            c, st = L.wait(s, timeout=a.timeout)
-        except (L.LauncherError, StudyError) as e:
+            told: List[int] = []
+
+            def paused(_st: dict) -> None:                 # U6: said once, where someone may look in the morning
+                p = night.read(L.round_dir(s, s.history[-1]))["paused"]
+                if p and not told:
+                    told.append(1)
+                    say(f"Round {s.history[-1].round} is paused: its first {p['runs']} runs all failed alike ({p['said'] or 'exit code ' + str(p['exit'])}). "
+                        "Go on anyway: study-stop STUDY --go-on. Stop: study-stop STUDY --now.")
+            c, st = night.wait(s, timeout=a.timeout, on_poll=paused)
+            if (L._read_record(L.round_dir(s, s.history[-1])).get("halted")) == "disk_full":
+                raise L.LauncherError(night.disk_full(s.folder))
+        except (L.LauncherError, StudyError, OSError) as e:
             ended.append("error")
-            return _err(str(e))
+            return _err(night.disk_said(e, s.folder))
         rounds += 1
         _print_status(st, say)
         if c == EXIT_TIMEOUT:
