@@ -176,13 +176,13 @@ def test_new_menu_closes_and_is_hidden_while_editing(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
     pg.click(".stage-bar .more-tabs"); menu_item(pg, "Open a template")   # U9: the views menu
-    pg.locator(".tpl-side-top .btn.primary").click()
+    pg.locator(".tpl-side-top .btn[aria-haspopup=menu]").click()
     pg.wait_for_selector(".menu.ctx")
     pg.locator(".tpl-lib .dialog-head h2").click()                # a click elsewhere in the dialog closes it
     pg.wait_for_selector(".menu.ctx", state="detached")
-    pg.locator(".tpl-side-top .btn.primary").click(); menu_item(pg, "From the current tab")
+    pg.locator(".tpl-side-top .btn[aria-haspopup=menu]").click(); menu_item(pg, "From the current tab")
     pg.wait_for_selector(".tpl-editor")
-    assert pg.locator(".tpl-side-top .btn.primary").count() == 0  # already making a new template
+    assert pg.locator(".tpl-side-top .btn[aria-haspopup=menu]").count() == 0  # already making a new template
 
 
 def test_delete_template_from_list_and_editor(pg):
