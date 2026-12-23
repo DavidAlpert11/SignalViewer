@@ -62,10 +62,10 @@ def test_a_round_that_comes_back_is_shown_in_results(pg):
     pg.wait_for_function("(() => { const p = window.__svStudy.state().loopProgress; return p && !p.running && p.points.length === 2 })()",
                          timeout=120000)
     assert pg.locator(".sw-flow[data-flow=next]").count() == 1                  # set up the next round here: no jump
-    # SM-E20: the notice is clear of a step's Back / Next (on Columns, where they are at the foot of the side panel)
+    # SM-E20: the notice is clear of the step's way on (G: Columns is the study's own editor, its button is at its end)
     pg.locator(".sw-step-btn[data-flow=columns]").click()
-    pg.wait_for_selector(".sw-flow[data-flow=columns] .sw-step-foot")
-    toast, foot = pg.locator(".toast").last.bounding_box(), pg.locator(".sw-step-foot").bounding_box()
+    pg.wait_for_selector(".sw-flow[data-flow=columns] .pl-to-next")
+    toast, foot = pg.locator(".toast").last.bounding_box(), pg.locator(".pl-to-next").bounding_box()
     assert toast["y"] + toast["height"] <= foot["y"] or toast["x"] >= foot["x"] + foot["width"], (toast, foot)
     pg.locator(".toast button", has_text="Show in Results").click()            # the notice's way there
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)
@@ -194,7 +194,7 @@ def test_each_choice_says_what_it_does_and_no_example_takes_the_place_of_the_stu
         pg.wait_for_selector(f".lp-choice[data-strategy={by}] .lp-choice-hint")
     assert pg.locator(".su-parallel button[data-par=one]").get_attribute("title")
     assert pg.locator(".sw-run .sw-try").count() == 0
-    pg.locator(".sw-run .fh-open[data-help=workers]").click()
+    pg.locator(".sw-run .fh-open[data-help=time_limit]").click()             # (how many at a time is not asked where runs go one by one)
     pg.wait_for_selector(".fh-box .fh-what")
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".fh-box", state="detached")

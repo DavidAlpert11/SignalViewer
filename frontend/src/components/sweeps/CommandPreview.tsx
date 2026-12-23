@@ -34,6 +34,12 @@ export function FieldChecks({ fields, k }: { fields: string[]; k: number }) {
   return <>{checks.filter((c) => c.level !== "info" && c.where?.field && fields.includes(c.where.field) && !MISSING.has(c.code))
     .map((c) => <ReadLine key={c.code} check={c} onFix={(x, choice) => { void fixCheck(x, choice); }} />)}</>;
 }
+function Unsent({ names, k }: { names: string[]; k: number }) {
+  const said = useCheck(k)?.checks.find((c) => c.code === "unsent")?.args?.columns;
+  const rest = names.filter((n) => !Array.isArray(said) || !said.includes(n));
+  return rest.length ? <ReadLine said={{ code: "unsent", args: { columns: rest } }} area="check" /> : null;
+}
+
 /** The command's row: the whole command of the run selected in the table, as it is started. *Edit the command* opens the
  *  line it is made from - the {{...}}, their helpers, and what each became in this run.
  *  n: the run's number (undefined: the round's first); off: it is unticked; tag: what the runs were made of (asked again
@@ -72,6 +78,8 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
           {[...(p.program?.found === false ? [] : p.problems), ...p.warnings].map((x) => <p key={x} className="rl error su-cmd-problem" role="note"><bdi>{x}</bdi></p>)}
           {p.per_run && !!p.sources.length && !run.parts.some((x) => x.name === "param_pairs" && x.used)
             && <p className="rl error su-sources-nopairs" role="note">{t("suSourcesNoPairs")}</p>}
+          {/* a scenario of one value the command leaves out (several: the study's check, with its fix) */}
+          <Unsent k={k} names={p.unsent} />
           {p.sources.filter(badSource).map((f) => <p key={f.name} className="su-source-bad" role="note"><bdi>{f.name}</bdi>: <SourceSay f={f} /> <button className="linklike" onClick={() => goFlow("columns")}>{t("swStepColumns")} →</button></p>)}
         </>}
         <FieldChecks fields={["command"]} k={k} />

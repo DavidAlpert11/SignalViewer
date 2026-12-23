@@ -126,6 +126,21 @@ def test_most_rows_far_the_round_is_not_matched(tmp_path):
     assert t["round"] == 2 and t["counts"]["runs"] == 4 and {r["values"]["azimuth"] for r in t["rows"]} == {0, 40, 60, 90}, t["error"]
 
 
+def test_the_goal_s_column_is_a_result_though_the_study_never_named_it(tmp_path):
+    """The first round run before the outputs were named, then the goal chosen in the table: its column has few values, and
+    was guessed a scenario - no set held, and nothing was left to run after round 1."""
+    s = _study(tmp_path, az="0:10:90")
+    d = json.load(open(s.path))
+    d["tables"][0]["roles"] = {}
+    d["start"]["pick"] = {"how": "first", "n": 6}
+    d["next"]["strategy"] = "near"
+    json.dump(d, open(s.path, "w"))
+    loop.run_round(S.load(s.path))
+    s = _again(s)
+    assert C.load_tables(s)[0].roles["miss"] == "output" and _best(s) == 50
+    assert loop.round_table(s)["counts"]["runs"] > 0
+
+
 def test_one_far_row_is_kept_and_not_counted(tmp_path):
     s = _study(tmp_path, how={"far": {"60.0": 25}})
     st = loop.run_round(s)["status"]

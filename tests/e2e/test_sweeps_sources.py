@@ -40,7 +40,7 @@ def test_a_file_per_variable_the_program_folder_and_a_relative_path(pg, tmp_path
     _field(pg, ".su-source[data-source=wind] .su-source-file", "no.xml")
     pg.screenshot(path="/tmp/src_en.png")
     set_language(pg, "he")
-    pg.wait_for_function("[...document.querySelectorAll('.pl-cols th')].some((x) => x.textContent === 'קובץ')")
+    pg.wait_for_function("[...document.querySelectorAll('.pl-cols th')].some((x) => x.firstChild?.textContent.trim() === 'קובץ')")
     pg.screenshot(path="/tmp/src_he.png")
     _field(pg, ".su-source[data-source=azimuth] .su-source-file", "")
     pg.wait_for_function("!('azimuth' in window.__svStudy.state().study.launcher.sources)")
