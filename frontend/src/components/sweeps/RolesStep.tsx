@@ -26,7 +26,7 @@ import type { Derived } from "../../sweeps/model";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { planColumns, planRole, setEnvelope, setPlanRole } from "../../sweeps/setup";
 import { Field } from "./Field";
-import { RoleSelect } from "./ColumnCells";
+import { ResultsOnly, RoleSelect } from "./ColumnCells";
 import { GoalHead, GoalMore, GoalTop, GoalUnder } from "./GoalsStep";
 import { useGoalCells } from "./GoalCells";
 
@@ -40,8 +40,7 @@ const FEW = 8;
 
 export function RolesSide({ study }: { study: Study }) {
   const t = useT();
-  const q = study.question, sm = study.summary;
-  const holds = [...study.columns.filter((c) => c.role === "hold" && !q.removed.includes(c.name)), ...newHoldColumns(study)];
+  const sm = study.summary;
   const tb = study.tables[study.use];
   return (
     <div className="sw-side-step">
@@ -49,10 +48,7 @@ export function RolesSide({ study }: { study: Study }) {
         p: sm.params.length, o: sm.outputs.length, h: sm.holds.length })}</p>
       {study.summary.duplicates > 0 && <p className="sw-warn">{t("swDuplicates", { n: study.summary.duplicates })}</p>}
       <GoalTop study={study} />
-      <details className="sw-fold" open>
-        <summary><b>{t("swConditions")}</b> <span className="hint">{holds.length}</span></summary>
-        {holds.length ? holds.map((c) => <ConditionCard key={c.name} study={study} c={c} />) : <p className="hint">{t("swNoConditions")}</p>}
-      </details>
+      <Conditions study={study} />
       <OptionsEditor study={study} />
       <MonteCarloSection table={study} />
       <NothingBox study={study} />
@@ -60,6 +56,18 @@ export function RolesSide({ study }: { study: Study }) {
       <GoalMore study={study} />
       <TableTools study={study} />
     </div>
+  );
+}
+
+/** The scenarios of the table, each with the values that count. */
+export function Conditions({ study }: { study: Study }) {
+  const t = useT();
+  const holds = [...study.columns.filter((c) => c.role === "hold" && !study.question.removed.includes(c.name)), ...newHoldColumns(study)];
+  return (
+    <details className="sw-fold" open>
+      <summary><b>{t("swConditions")}</b> <span className="hint">{holds.length}</span></summary>
+      {holds.length ? holds.map((c) => <ConditionCard key={c.name} study={study} c={c} />) : <p className="hint">{t("swNoConditions")}</p>}
+    </details>
   );
 }
 
@@ -145,8 +153,9 @@ function ConditionCard({ study, c }: { study: Study; c: StudyColumn }) {
   );
 }
 
-/** The new columns: a list (change, delete); the form opens only on + Add. */
-function NewColumns({ study }: { study: Study }) {
+/** The new columns: a list (change, delete); the form opens only on + Add. `mark`: a study's own table - a column made
+ *  per set is the results' alone (a formula of each run is in the goal the next rounds go by). */
+export function NewColumns({ study, mark }: { study: Study; mark?: boolean }) {
   const t = useT();
   const st = useSweeps.getState();
   const [form, setForm] = useState<{ i: number; d: Derived } | "new" | null>(null);
@@ -158,6 +167,7 @@ function NewColumns({ study }: { study: Study }) {
         <div key={d.name} className="sw-derived">
           <b className="sw-ellipsis" title={d.name}>ƒ {d.name}</b>
           <span className="hint sw-ellipsis" dir="ltr" title={d.kind === "row" ? d.expr : `${d.op}(${d.column})`}>{d.kind === "row" ? d.expr : `${d.op}(${d.column})`}</span>
+          {mark && d.kind !== "row" && <ResultsOnly />}
           <button className="iconbtn sm" aria-label={t("swEditColumn", { n: d.name })} title={t("swEditColumn", { n: d.name })} onClick={() => setForm({ i, d })}><Icon.Edit width={13} height={13} /></button>
           <button className="iconbtn sm" aria-label={t("swRemove")} title={t("swRemove")} onClick={() => st.removeDerived(i)}><Icon.X width={13} height={13} /></button>
         </div>

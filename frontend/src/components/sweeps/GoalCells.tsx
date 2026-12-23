@@ -79,5 +79,5 @@ export function useGoalCells(study: Study) {
     );
   };
   const bulk = sel.length > 1 && <BulkBar study={study} cols={sel} outputs={outputs.map((c) => c.name)} onClear={() => setSel([])} />;
-  return { mark, name, dist, cells, bulk, chosen: (col: string) => sel.includes(col) };
+  return { mark, name, dist, cells, bulk, weights: g.optimize.length, chosen: (col: string) => sel.includes(col) };
 }

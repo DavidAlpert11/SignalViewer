@@ -9,7 +9,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, pg, goto_folder  # noqa: E402,F401
+from test_features import env, pg, goto_folder, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _field, _flow  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -31,9 +31,14 @@ def _two_rounds(pg, name):
     return path
 
 
+def _shot(pg, name):
+    if os.environ.get("SV_SHOTS"):
+        pg.wait_for_timeout(700)
+        pg.screenshot(path=os.path.join(os.environ["SV_SHOTS"], f"mid_{name}.png"))
+
+
 def _what_varies(pg):
-    pg.locator(".sw-step-btn[data-flow=data]").click()
-    pg.locator(".sw-nav [data-nav=setup]").click()
+    _flow(pg, "columns")
     pg.wait_for_selector(".pl-cols tr[data-col='Kp']")
 
 
@@ -122,20 +127,40 @@ def test_an_input_added_after_rounds_asks_its_value(pg):
     assert tried and all(x["values"]["Kf"] == 0 for x in tried)
 
 
-def test_a_study_input_keeps_its_role_in_the_tables_columns(pg):
-    """C10: Kd made *Not used* in Columns and goal of the study's table - refused with where to change it (it was two
-    counts on one screen)."""
+def test_one_editor_after_the_rounds_with_the_table_open(pg):
+    """SF-3: with the study's table open the Columns step is the study's own editor, as before round 1 (it was another
+    screen, with no + Column, no File and another order): what the program wrote, an input added - its value then asked
+    in its row -, an input out, all in the one definition; no second way to it in Data."""
     _two_rounds(pg, "ms_role")
     pg.locator("button", has_text="Open every round's runs").click()
     pg.wait_for_selector(".sw-raw .sw-table tbody tr")                 # the study's table, open in Data
     _flow(pg, "columns")
-    sel = pg.locator("select[aria-label='Role of Kd']").first
-    sel.wait_for()
-    before = sel.input_value()
-    sel.select_option("ignore")
-    pg.locator(".toast", has_text="Kd is an input the study varies").wait_for()
-    assert pg.locator("select[aria-label='Role of Kd']").first.input_value() == before
-    assert [x["name"] for x in pg.evaluate(f"{STUDY}.study.shared")] == ["Kp", "Ki", "Kd"]
+    pg.wait_for_selector("[data-part=setup] .pl-cols tr[data-col='Kd'][data-role=param]")
+    for sel in (".pl-add", ".pl-new", ".sw-table-tools .ec-results-only", ".sw-blockers, .sw-optimize-now"):
+        assert pg.locator(sel).count() >= 1, sel
+    _shot(pg, "en_after_rounds")
+    # an input added: what it was in the rounds that ran without it, asked in its row; one Undo each
+    _field(pg, ".pl-new", "Kf")
+    _field(pg, ".pl-cols tr[data-col='Kf'] .pl-text", "0 to 2 step 1")
+    pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='Kf'] .pl-text\")?.value === '0:1:2'")
+    ask = pg.locator(".pl-cols tr[data-col='Kf'] .pl-added")
+    ask.wait_for()
+    assert "Rounds 1-2 ran without" in ask.inner_text()
+    pg.locator(".pl-cols tr[data-col='Kf'] [data-kind=param]").click()
+    _shot(pg, "en_added")
+    set_language(pg, "he")
+    _shot(pg, "he_added")
+    set_language(pg, "en")
+    _field(pg, ".pl-cols tr[data-col='Kf'] .ec-fill", "0")
+    pg.wait_for_function(f"({STUDY}.study.tables[0].fill || {{}}).Kf === 0")
+    pg.wait_for_selector(".pl-cols tr[data-col='Kf'] .pl-added[data-fill='0']")
+    # an input out: what it does to the table of all rounds, said
+    pg.locator(".pl-cols tr[data-col='Kd'] select.sw-role").select_option("ignore")
+    pg.wait_for_selector(".pl-changes [data-code=table_removed][data-column=Kd]")
+    assert [x["name"] for x in pg.evaluate(f"{STUDY}.study.shared")] == ["Kp", "Ki", "Kf"]
+    pg.wait_for_function("window.__svSweeps.doc().columns.find((c) => c.name === 'Kd').role === 'ignore'")
+    _flow(pg, "data")
+    assert pg.locator(".sw-nav [data-nav=setup]").count() == 0
 
 
 def test_empty_columns_are_said_and_hidden_in_one_click(pg):

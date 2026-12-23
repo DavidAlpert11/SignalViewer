@@ -15,7 +15,7 @@ const OWN = new Set(["matched", "state", "program_run_id", "program_run_index", 
 const isOwn = (c: string) => OWN.has(c) || c.endsWith("_returned");
 
 /** The study runs its program (its tables are its own rounds), so a column it does not name came from the program. */
-const runs = (s: Study): boolean => !!s.history?.length || !!s.launcher?.submit?.length;
+export const runsHere = (s: Study): boolean => !!s.history?.length || !!s.launcher?.submit?.length;
 
 /** {the study's name: the table's} of the renamed columns. The final table has the study's names (rule K); a round's own
  *  file, and a final table made before, the program's. */
@@ -52,7 +52,7 @@ export function namedRoles(s: Study, spec: StudyTable, columns: string[]): { nam
 export function studyTableRoles(s: Study, spec: StudyTable, columns: Col[]): Record<string, AreaRole> {
   const { named, gone } = namedRoles(s, spec, columns.map((c) => c.name));
   const was = Object.fromEntries(columns.map((c) => [c.name, c.role]));
-  const program = runs(s), numbers = numberColumns(s), saysOutputs = Object.values(spec.roles ?? {}).includes("output");
+  const program = runsHere(s), numbers = numberColumns(s), saysOutputs = Object.values(spec.roles ?? {}).includes("output");
   const rest: Record<string, AreaRole> = {};
   for (const c of columns) {
     if (c.name in named) continue;
@@ -63,4 +63,15 @@ export function studyTableRoles(s: Study, spec: StudyTable, columns: Col[]): Rec
   }
   const all = { ...areaRoles(named, was), ...rest };
   return Object.fromEntries(columns.map((c) => [c.name, all[c.name] ?? c.role]));
+}
+
+/** The table on screen is this study's own (its rounds): its columns, goal and limits are edited in the study's editor
+ *  (PlanColumns), the same before round 1 and after it. A ready table, or a second system's, keeps its own screen. */
+export const ownTable = <T extends { studyTable?: string }>(s: Study | null, t: T | undefined): T | null =>
+  (s && t?.studyTable && t.studyTable === s.tables[0]?.id && runsHere(s) ? t : null);
+
+/** The columns of that table the study does not name: its program wrote them, and nobody said what they are. */
+export function alsoWritten(s: Study, t: { studyTable?: string; columns: Col[]; question: { removed: string[]; derived: { name: string }[] } }, named: string[]): string[] {
+  const rename = s.tables.find((x) => x.id === t.studyTable)?.rename ?? {}, gone = new Set([...named, ...t.question.removed, ...t.question.derived.map((d) => d.name)]);
+  return t.columns.filter((c) => c.role === "output" && !isOwn(c.name) && !gone.has(rename[c.name] ?? c.name)).map((c) => rename[c.name] ?? c.name);
 }

@@ -14,3 +14,14 @@ export function roundsText(rs: number[]): string {
 
 /** A value as typed: a number when it reads as one; null when empty. */
 export const typed = (v: string): number | string | null => (v.trim() === "" ? null : Number.isFinite(Number(v)) ? Number(v) : v.trim());
+
+/** The value of an input written in the command as it is: `gain 0.8`, `-gain 0.8`, `--gain=0.8`, `../model.xml:gain 0.8`. */
+export function inCommand(submit: string[] | undefined, name: string): string | null {
+  const num = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
+  for (const [i, a] of (submit ?? []).entries()) {
+    const own = a.slice(a.lastIndexOf(":") + 1).replace(/^-+/, ""), next = submit![i + 1] ?? "";
+    if (own === name && num.test(next)) return next;
+    if (own.startsWith(`${name}=`) && num.test(own.slice(name.length + 1))) return own.slice(name.length + 1);
+  }
+  return null;
+}

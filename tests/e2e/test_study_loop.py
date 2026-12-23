@@ -42,8 +42,7 @@ def test_the_inputs_as_text_and_a_wrapper(pg):
     os.remove(os.path.join(folder, "sweep_wrapper.py"))
     pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
-    pg.locator(".sw-step-btn[data-flow=data]").click()
-    pg.locator(".sw-nav [data-nav=setup]").click()
+    _flow(pg, "columns")
     from test_sweeps_workspace import _field, _plan_col
     kp = pg.locator(".pl-cols tr[data-col='Kp'] .pl-text")                     # EV0c: the envelope as text, per column
     assert kp.input_value() == "0.5:0.225:5"
@@ -107,8 +106,7 @@ def test_round_1_takes_the_first_20_of_the_envelope(pg):
                     "body: JSON.stringify({study_path: s, folder: f})})).json())", [DEMO, folder])
     pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
-    pg.locator(".sw-step-btn[data-flow=data]").click()
-    pg.locator(".sw-nav [data-nav=setup]").click()
+    _flow(pg, "columns")
     pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '111,132'")     # 21 x 21 x 21 sets x 12 scenarios
     assert pg.locator(".pl-not-run").inner_text() == "111,132"
     _flow(pg, "next")

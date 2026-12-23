@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { inCommand } from "./midStudy";
+import { emptyQuestion, newGoal, type Question } from "./model";
+import { addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setEnvelope } from "./setup";
+import { goalToStudy, studyToGoal } from "./studyRoles";
+import { alsoWritten, ownTable } from "./tableRoles";
+
+describe("SF-3: the columns editor", () => {
+  it("an input typed by its name is asked about until its kind is said, under any name, and not when it is gone (D5)", () => {
+    let s = addInput(addInput(newSetupStudy("x"), "az"), "wind");
+    expect(askedKinds(s)).toEqual(["az", "wind"]);
+    s = answerKind(s, "az", "param");                        // stays a parameter: answered all the same
+    s = renameColumn(s, "wind", "w");
+    expect(askedKinds(s)).toEqual(["w"]);
+    expect(planColumns(answerKind(structuredClone(s), "w", "hold")).find((c) => c.name === "w")?.role).toBe("hold");
+    expect("unanswered" in dropColumn(s, "w")).toBe(false);
+  });
+  it("words that are not the app's own syntax are no values, and round 1 waits for them", () => {
+    expect(["", "20", "1, 2, 8:0.5:10", "50:70", "log 1:100", "range 0:5", "-1:.5:1e1"].map(isOwnValues)).toEqual(Array(7).fill(true));
+    expect(["20-80", "20 to 80", "20 עד 80", "20 m", "20 40"].map(isOwnValues)).toEqual(Array(5).fill(false));
+    const s = setEnvelope(addInput(newSetupStudy("x"), "az"), "az", "20-80");
+    expect(planColumns(s)[0].text).toBe("20-80");
+    expect(readiness(s).noValues.params).toEqual(["az"]);
+  });
+  it("finds the value an input had written in the command", () => {
+    expect([["p.exe", "-gain", "0.8"], ["p.exe", "../m.xml:gain", "0.8"], ["p.exe", "--gain=0.8"], ["p.exe", "gain", "{{gain}}"], ["p.exe", "again", "2"]].map((c) => inCommand(c, "gain"))).toEqual(["0.8", "0.8", "0.8", null, null]);
+  });
+  it("a goal on the table's new columns, and 'any of them', come back from the study as they went in", () => {
+    const q = (g: Partial<ReturnType<typeof newGoal>>): Question => ({ ...emptyQuestion(), derived: [{ name: "both", kind: "row", expr: "a + b" }], goals: [{ ...newGoal("1"), ...g }] });
+    const there = (x: Question) => { const { patch } = goalToStudy(x); return studyToGoal({ constraints: patch.constraints, objective: patch.objective, aggregate: patch.aggregate, drop: patch.drop }, x).question; };
+    const row = there(q({ conditions: [{ column: "both", op: "<=", value: 5, mode: "all" }], optimize: [{ column: "both", direction: "min", weight: 1 }] }));
+    expect(row.goals[0].conditions).toEqual([{ column: "both", op: "<=", value: 5, mode: "all" }]);
+    expect(row.goals[0].optimize[0].column).toBe("both");
+    expect(row.derived).toHaveLength(1);
+    const any = there(q({ combine: "or", conditions: [{ column: "a", op: "<=", value: 5, mode: "all" }, { column: "b", op: ">=", value: 1, mode: "all" }] }));
+    expect([any.goals[0].combine, any.goals[0].conditions.length]).toEqual(["or", 2]);
+  });
+  it("a table is the study's own only for the first system of a study that runs its program; what nobody named is listed", () => {
+    const s = addInput(newSetupStudy("x"), "az"), t = { studyTable: "T1", question: { removed: [], derived: [] },
+      columns: [{ name: "az", kind: "number", role: "param" as const }, { name: "time", kind: "number", role: "output" as const }, { name: "az_returned", kind: "number", role: "output" as const }] };
+    expect(ownTable(s, t)).toBe(null);
+    s.launcher = { ...s.launcher, submit: ["p.exe"] };
+    expect([ownTable(s, t), ownTable(s, { studyTable: "T2" }), ownTable(s, {})]).toEqual([t, null, null]);
+    expect(alsoWritten(s, t, ["az"])).toEqual(["time"]);
+  });
+});

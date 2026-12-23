@@ -176,9 +176,19 @@ export function studyToGoal(t: Pick<StudyTable, "constraints" | "objective" | "a
   const q = base ? upgradeQuestion(structuredClone(base)) : emptyQuestion();
   const unread: string[] = [];
   const conditions: Condition[] = [];
-  for (const c of t.constraints ?? []) {
+  // a new column of the table is written into the study as its formula: read back as that column
+  const formula = new Map(q.derived.flatMap((d): [string, string][] => (d.kind === "row" ? [[d.expr.trim(), d.name]] : [])));
+  const read = (part: string): Condition | null => {
+    const m = /^\((.*)\)\s*(>=|<=|==|!=|>|<)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)$/.exec(part.trim()), name = m && formula.get(m[1].trim());
+    return name ? { column: name, op: m[2] as Condition["op"], value: +m[3], mode: "all" } : parseCondition(part);
+  };
+  // "any of them", as goalToStudy writes it: one constraint, "(a) or (b)"
+  const only = t.constraints?.length === 1 && /^\(.*\) or \(.*\)$/.test(t.constraints[0]) ? t.constraints[0].slice(1, -1).split(") or (").map(read) : [];
+  const any = only.length > 1 && only.every((x) => x !== null);
+  if (any) conditions.push(...only as Condition[]);
+  for (const c of any ? [] : t.constraints ?? []) {
     for (const part of splitAnd(c)) {
-      const cond = parseCondition(part);
+      const cond = read(part);
       if (cond && OPS.includes(cond.op)) conditions.push(cond);
       else unread.push(part);
     }
@@ -191,6 +201,7 @@ export function studyToGoal(t: Pick<StudyTable, "constraints" | "objective" | "a
   for (const x of terms) if (x.expr && !derived.some((d) => d.name === x.column)) derived = [...derived, { name: x.column, kind: "row", expr: x.expr.replace(/^\((.*)\)$/s, "$1") }];
   if (expr && !terms.length) {
     if (IDENT.test(expr)) goalCol = expr;
+    else if (formula.has(expr)) goalCol = formula.get(expr)!;
     else {
       goalCol = "objective";
       derived = [...derived.filter((d) => d.name !== goalCol), { name: goalCol, kind: "row", expr }];
@@ -198,12 +209,15 @@ export function studyToGoal(t: Pick<StudyTable, "constraints" | "objective" | "a
   }
   const g = q.goals[q.active] ?? newGoal("1");
   // the table's own parts of the goal stay (k of n, among values, where ...); the written ones are replaced
-  const own = g.conditions.filter((c) => c.mode !== "all" || c.in || (c.where && Object.keys(c.where).length));
-  const optimize = terms.length ? terms.map(asObjective) : goalCol ? [{ column: goalCol, direction: sense, weight: 1 }, ...g.optimize.slice(1)] : g.optimize.slice(1);
+  const sets = new Set(q.derived.filter((d) => d.kind === "set").map((d) => d.name));
+  const rows = new Set(formula.values());
+  const unsaid = (c: string) => sets.has(c) || (!rows.has(c) && !IDENT.test(c));          // the study has no words for it
+  const own = g.conditions.filter((c) => c.mode !== "all" || c.in || (c.where && Object.keys(c.where).length) || unsaid(c.column));
+  const optimize = terms.length ? terms.map(asObjective) : goalCol ? [{ column: goalCol, direction: sense, weight: 1 }, ...g.optimize.slice(1)] : g.optimize.length && unsaid(g.optimize[0].column) ? g.optimize : g.optimize.slice(1);
   const goals = q.goals.slice();
   // SX5: the study's aggregate is the goal's judge (worst: none written - as before)
   const judge = t.aggregate && t.aggregate !== "worst" ? t.aggregate : undefined;
-  goals[q.active] = { ...g, conditions: [...conditions, ...own], combine: "and", optimize, judge };
+  goals[q.active] = { ...g, conditions: [...conditions, ...own], combine: any ? "or" : "and", optimize, judge };
   if (!judge) delete goals[q.active].judge;
   const holdValues = { ...q.holdValues };
   for (const [c, out] of Object.entries(t.drop ?? {})) {
