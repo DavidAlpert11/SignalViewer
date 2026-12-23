@@ -12,7 +12,7 @@ import { useSweeps, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { TABLE_EXTS } from "../../sweeps/studyFile";
-import { bestNumber, chipKey, chipName, chipState, cutText, iso, lostText, matchText, onWhat, roundsText, setText, stem } from "../../sweeps/stripText";
+import { bestNumber, chipKey, chipName, chipState, cutText, iso, lostText, matchText, onWhat, roundsIn, setText, stem } from "../../sweeps/stripText";
 import type { Chip, Cut, StripAnswer } from "../../sweeps/stripApi";
 import { noStar, partOf } from "../../sweeps/coverage";
 import { openMenu } from "../Overlays";
@@ -145,7 +145,7 @@ function Sentence({ s, study, many, onWhy }: { s: StripAnswer; study: Study; man
         {lost.map((x) => <span key={x}>, {x}</span>)}{lost.length > 0 && failed.length > 0 ? <>: {whyOf(failed)}</> : "."}</span>
         : <span className="tp-read">{t("tpRead", { n: n(on.rows), e: n(on.no_result) })}</span>}{" "}
       {on.not_counted.length === 1 && outFailed.length === 1 ? <span className="tp-out">{t("tpOutFailed", { k: outFailed[0].round, n: n(outFailed[0].failed), sent: n(outFailed[0].sent) })} {whyOf([outFailed[0].round])} </span>
-        : on.not_counted.length > 0 && <span className="tp-out">{t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: `\u2066${roundsText(on.not_counted)}\u2069` })} </span>}
+        : on.not_counted.length > 0 && <span className="tp-out">{t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: roundsIn(on.not_counted) })} </span>}
       {off.length > 0 && <span className="tp-out">{t("tpTablesOut", { list: off.map((x) => iso(stem(x.name)) + (x.why && x.why !== "unticked" ? ` (${t(`tpWhy_${x.why}` as "tpWhy_file")})` : "")).join(", ") })} </span>}
       {on.cut.length > 0 && <span className="tp-calc">{t("tpInCalc", { n: n(on.runs) })}{" "}
         {on.cut.map((c) => <span key={c.code} className="tp-cut" data-cut={c.code}>{cutText(t, c)}

@@ -48,5 +48,5 @@ export default function ExportBest({ study }: { study: Study }) {
     { label: "", sep: true, run: () => {} },
     { label: t("tpExCopy"), disabled: none, why, run: run(() => copyCommand(t, study)) },
   ];
-  return <button className="btn outline tp-export" data-act="export-best" onClick={(e) => openUnder(e, items)}>{t("tpExport")} ▾</button>;
+  return <button className="btn outline tp-export" data-act="export" onClick={(e) => openUnder(e, items)}>{t("tpExport")} ▾</button>;
 }

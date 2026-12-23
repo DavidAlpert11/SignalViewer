@@ -8,6 +8,7 @@ import { wireQuestion, type Study } from "../../sweeps/state";
 
 export default function HowSure({ study }: { study: Study }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
   const [s, setS] = useState<Sure | null>(null);
   const at = study.answer?.sets;
   useEffect(() => {
@@ -21,8 +22,8 @@ export default function HowSure({ study }: { study: Study }) {
   if (!lines.length || !s) return null;
   return (
     <div className="tp-sure"><b>{t("tpSure")}</b> <span>{lines.join(" ")}</span>
-      {!!s.beside?.length && <details><summary>{t("tpSureTable")}</summary>
-        <table className="sw-table"><tbody>{s.beside.map((x, i) => <tr key={i}><td><bdi dir="ltr">{setText(x.values)}</bdi></td><td className="num">{valueText(x.goal)}</td><td className={x.holds ? "" : "sw-dim"}>{t(x.holds ? "tpSureHolds" : "tpSureFails")}</td></tr>)}</tbody></table></details>}
+      {!!s.beside?.length && <details onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}><summary>{t("tpSureTable")}</summary>
+        {open && <table className="sw-table"><tbody>{s.beside.map((x, i) => <tr key={i}><td><bdi dir="ltr">{setText(x.values)}</bdi></td><td className="num">{valueText(x.goal)}</td><td className={x.holds ? "" : "sw-dim"}>{t(x.holds ? "tpSureHolds" : "tpSureFails")}</td></tr>)}</tbody></table>}</details>}
     </div>
   );
 }

@@ -953,5 +953,4 @@ p.tp-boss-frame { padding: 18px; }
 .sw-best-line1 .sw-best-params { display: inline-flex; font-size: inherit; }
 .sw-best-acts { flex: 1 1 auto; justify-content: flex-start; margin-inline-start: 0; }
 .sw-best-line1.no-star { color: var(--ink); }
-.sw-ws.sw-ws-one { display: grid; grid-template-columns: minmax(0, 1fr); }
 .tp-parts { max-width: 420px; }

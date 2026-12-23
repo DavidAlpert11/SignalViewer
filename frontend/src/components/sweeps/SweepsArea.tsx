@@ -182,12 +182,13 @@ function StudyFlow() {
     // the groups and what is shown now on the start side (a study of several systems: its systems too), the data in the middle
     const middle = common && demo && part === "about" ? <div className="cp-panel dm-panel dm-about"><HowItWorks /></div>
       : study && part !== "data" ? <StudyView study={study} /> : <NoRuns step="data" />;
-    const groups = study?.answer && part !== "data" && part !== "about";
-    body = !groups && !ofStudy ? <div className="sw-ws sw-ws-one">{middle}</div> : (
-      <div className="sw-ws" ref={box} style={{ gridTemplateColumns: `${navW}px minmax(0, 1fr)` }}>
-        <DataSide>{groups && study && <><GroupsPanel study={study} /><NowShown study={study} /></>}</DataSide>
-        <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: navW - 3 }} width={navW} setWidth={setNavW} grow={+1} def={260}
-          max={() => Math.min(480, (box.current?.clientWidth ?? window.innerWidth) - MIN_MIDDLE)} />
+    const own = !!study && part !== "data" && part !== "about", side = ofStudy || (own && (!!study.answer || study.evaluating));
+    // (one tree with the side or without it: what is open in the middle stays open when the groups come and go)
+    body = (
+      <div className="sw-ws" ref={box} style={{ gridTemplateColumns: side ? `${navW}px minmax(0, 1fr)` : "minmax(0, 1fr)" }}>
+        {side && <DataSide>{own && study.answer && <><GroupsPanel study={study} /><NowShown study={study} /></>}</DataSide>}
+        {side && <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: navW - 3 }} width={navW} setWidth={setNavW} grow={+1} def={260}
+          max={() => Math.min(480, (box.current?.clientWidth ?? window.innerWidth) - MIN_MIDDLE)} />}
         {middle}
       </div>
     );

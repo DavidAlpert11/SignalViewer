@@ -79,8 +79,12 @@ def test_a_round_is_ticked_and_the_sentence_follows(pg, tmp_path):
     pg.locator(".topbar button[aria-label='Undo']").click()
     pg.wait_for_function(f"{COUNTED} === 'r1,r2,r3'")
     # looking is another thing: the plot shows round 1, the numbers stay
-    pg.locator(".tp-show select").select_option("round:1")
+    assert pg.locator(".tp-show").count() == 0                                   # Results only decides: looking is Data's
+    pg.locator(".tp-details-btn").click()
+    pg.locator(".tp-rounds tr[data-round='1'] .linklike", has_text="Show in the plot").click()
+    pg.wait_for_selector(".sw-flow[data-flow=data] .tp-show[data-show='round:1']")
     pg.wait_for_function("document.querySelector('.tp-show-note')?.innerText.includes('The calculation did not change')")
+    pg.wait_for_selector(".sw-plotbar .sw-count:has-text('3 of 3 lines')")
     assert pg.evaluate(COUNTED) == "r1,r2,r3"
 
 

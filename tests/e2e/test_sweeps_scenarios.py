@@ -99,7 +99,7 @@ def test_a_set_missing_scenarios_is_flagged_and_completed(pg):
     pg.locator(".sw-step-btn[data-flow=results]").click()
     inc = pg.locator(".sw-incomplete")
     inc.wait_for()
-    assert inc.inner_text().startswith("1 set") and "Run the missing scenarios" in inc.inner_text()
+    assert inc.inner_text().startswith("1 combination") and "Run the missing scenarios" in inc.inner_text()
     inc.locator(".sw-run-missing").click()             # every set that misses one: one round
     pg.wait_for_function("window.__svStudy.state().error || window.__svStudy.state().loopProgress?.round >= 1", timeout=30000)
     # SM-B1: the stand-in command writes no result and the round ends when its runs end - the only error allowed here

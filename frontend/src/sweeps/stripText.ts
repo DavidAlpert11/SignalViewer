@@ -19,6 +19,8 @@ export function roundsText(rounds: number[]): string {
   }
   return out.join(", ");
 }
+/** ... in a sentence: read in its own direction, each range as it is written ("סבבים 1, 3": 1 first). */
+export const roundsIn = (rounds: number[]): string => roundsText(rounds).split(", ").map(ltr).join(", ");
 /** A ready table's name as a person says it: no extension. */
 export const stem = (n: string): string => n.replace(/\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5|hdf5)$/i, "");
 export const chipKey = (c: Chip): string => (c.round !== undefined ? `r${c.round}` : `t:${c.table}`);
@@ -48,7 +50,7 @@ export function matchText(t: TFn, s: Said, area: "tpMt" | "tpDb" = "tpMt"): stri
 /** Which rounds and tables the calculation is on: "rounds 2, 3 and design_B" (M7: many - "7 of 12 rounds (1-5, 9, 10)"). */
 export function onWhat(t: TFn, on: ComputedOn, many: boolean): string {
   const n = on.rounds.length, of = n + on.not_counted.length;
-  const rounds = !n ? "" : many && of > n ? t("tpOnMany", { n, of, list: ltr(roundsText(on.rounds)) }) : t(n === 1 ? "tpOnRound" : "tpOnRounds", { list: ltr(roundsText(on.rounds)) });
+  const rounds = !n ? "" : many && of > n ? t("tpOnMany", { n, of, list: roundsIn(on.rounds) }) : t(n === 1 ? "tpOnRound" : "tpOnRounds", { list: roundsIn(on.rounds) });
   const tables = (on.tables ?? []).map((x) => iso(stem(x.name)));
   const all = [...(rounds ? [rounds] : []), ...tables];
   return all.length < 2 ? all[0] ?? "" : t("tpAnd", { a: all.slice(0, -1).join(", "), b: all[all.length - 1] });
@@ -61,7 +63,7 @@ export function sentenceText(t: TFn, on: ComputedOn, many: boolean): string {
   if (on.sent !== undefined) {
     if (on.rounds.length) out.push([t("tpBack", { back: (on.back ?? 0).toLocaleString(), sent: on.sent.toLocaleString() }), ...lostText(t, on)].join(", ") + ".");
   } else out.push(t("tpRead", { n: (on.rows ?? 0).toLocaleString(), e: (on.no_result ?? 0).toLocaleString() }));
-  if (on.not_counted.length) out.push(t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: ltr(roundsText(on.not_counted)) }));
+  if (on.not_counted.length) out.push(t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: roundsIn(on.not_counted) }));
   if (on.tables_not_counted?.length) out.push(t("tpTablesOut", { list: on.tables_not_counted.map((x) => iso(stem(x.name))).join(", ") }));
   if (on.cut.length) out.push(`${t("tpInCalc", { n: on.runs.toLocaleString() })} ${on.cut.map((c) => cutText(t, c)).join("; ")}.`);
   if (on.fixed) out.push(`${t("tpFixed", { n: on.fixed })}.`);

@@ -284,3 +284,16 @@ def test_how_sure_the_best_is(tmp_path):
     (tmp_path / "f.csv").write_text("a,b,miss\n" + "".join(f"{x},{x * 1.7 % 3},{x}\n" for x in range(1, 12)))
     r = post("/api/sweep/sure", id=opened(tmp_path / "f.csv"), question={**q, "conditions": []})
     assert r["how"] == "closest" and len(r["beside"]) == 6 and r["limits"] == []
+
+
+def test_the_table_under_the_plot_has_the_rows_looked_at(tmp_path):
+    """L4: the plot shows round 1, which is not counted - so does the table of the same lines, through its filters too."""
+    s = made(tmp_path)
+    tid = table_of(s)
+    q = {**Q, "study": {"path": s.path, "table": "T1", "not_counted": [1]}}
+    assert post("/api/sweep/rows", id=tid, question=q)["total"] == 2
+    r = post("/api/sweep/rows", id=tid, question=q, show={"round": 1})
+    assert r["total"] == post("/api/sweep/shown", id=tid, question=q, show={"round": 1})["rows"]
+    assert {x[r["columns"].index("round")] for x in r["rows"]} == {1}
+    r = post("/api/sweep/rows", id=tid, question=q, show={"round": 1}, select={"filters": {"az": {"kind": "ranges", "ranges": [[50, 70]]}}})
+    assert [x[r["columns"].index("az")] for x in r["rows"]] == [60]
