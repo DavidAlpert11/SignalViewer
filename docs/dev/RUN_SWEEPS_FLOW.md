@@ -228,12 +228,14 @@ merged areas' backend tests, once. The agents' opinions: at the design (done) an
 2. **The strip decides one thing: what is computed.** The whole chip is one tick; it says *counted* / *not counted* in words too. *Only this* on a chip ticks it alone: plot, numbers and star follow. *Count all* (he: לחשב על כולם) shows only while something is unticked. The last ticked chip cannot be unticked.
 3. The sentence: "Computed on rounds 2, 3 · 44 of 44 runs back. Round 1 is left out (8 of its 32 runs failed: why)." With failures in a counted round: "Computed on rounds 1, 2, 3 · 68 of 76 runs back, 8 failed: why". Back + failed + missing always add up to the number sent, over the counted rounds only. Ready tables: "Computed on design_A, design_B · 600 rows read". An unticked round with a better set is said here, with *Count it*.
 4. **Looking is at the plot**, not here: *Show: what is counted / all / round 2 ...* in the plot's bar; it changes no number and says "only round 2 in the plot, the calculation did not change", with *Show all*. Absent on Results.
-5. *Details ▾*, closed: when, how chosen, sent / back / failed, best, what changed; for tables: rows, columns only it has, how they are joined. More than 8 chips: the last ones; an unticked chip and the star's round are never hidden.
+5. *Details ▾*, closed: when, how chosen, sent / back / failed, best, what changed; for tables: rows, columns only it has, how they are joined. Many: rule M.
 6. A ready table added to a study: not counted until its columns are matched ("not counted: match columns"); then it counts as older than round 1, so a round's result wins over it (A1), and the sentence names it. Unticked tables are kept on the study by table id, beside `not_counted`, which holds only rounds; `study-rounds` and `computed_on` name both.
 
-**M. Many rounds (owner, 2026-12-23: "it will fill the screen and one will have to press one after another ... like MATLAB's 1:1:5,9,10?") - PROPOSED, the agents are asked.**
-1. Up to 6 rounds: chips, as in L. From 7: no chips; one line that never grows: `Rounds in the calculation: [1:5, 9, 10]  of 12   [All] [Last] [Last 5]   Details`.
-2. The field takes `1:5`, `1-5`, `1:1:5`, `1:2:9`, `1,3,7`, `1 to 5`, `1 עד 5`, together with commas; also `all`, and `-3` or `not 3` = all but 3. No question about the step: rounds go one by one. Beside it, while typing: "7 rounds, 154 runs". A round that is not there is said, not ignored.
-3. The same field from the first round in *Details*, whose table has a tick per row: Shift+click ticks a range, the head's tick is all / none. Field and ticks are one state.
-4. The same words in the plot's *Show* and in the CLI: `study-rounds --count 1:5,9,10`. More than 6 tables: the same line, with a searchable list in place of numbers.
-5. The sentence of L3 shortens itself: "Computed on 7 of 12 rounds (1-5, 9, 10)".
+**M. Many rounds (the owner's idea, 2026-12-23: "like MATLAB's 1:1:5,9,10?"; signed by the agents with these texts).**
+1. Up to 6 rounds: chips, as in L. From 7, in the same place, one line that never grows, already filled in: `Which rounds to compute on? [1-5, 9, 10] of 12   [All] [Last] [Last 5]   Details` with "for example 1-5, 9" under it (he: "אילו סבבים לחשב? למשל 1-5, 9"). "of 12" opens *Details* too.
+2. The field always **shows** `1-5, 9, 10`, as the sentence does. It **takes** also `1:5`, `1:1:5`, `1:2:9`, `1 to 5`, `1 עד 5`, `all`, `not 3` / `all but 3` / `בלי 3` / `הכול חוץ מ-3`, also `1-9 not 3`. A bare `-3` is not taken; it asks: *All but round 3* / *Only the last 3*. No question about a step. While typing, beside it: "7 rounds, 154 runs".
+3. Applied on Enter or on leaving the field, one Undo; empty or not understood: nothing changes and it says why; a round that is not there is said.
+4. *Last* and *Last 5* choose once, from the rounds there are now. A new finished round is counted by itself (A4) and added to the field (`1-5, 9, 10, 13`).
+5. *Details*: a tick per row, Shift+click for a range, the head's tick is all / none. Field and ticks are one state: nobody has to type. More than 6 tables: the same list with a search, no field.
+6. The same words in the plot's *Show* and in the CLI: `study-rounds --count 1-5,9,10` means exactly these.
+7. The sentence shortens itself: "Computed on 7 of 12 rounds (1-5, 9, 10)".
