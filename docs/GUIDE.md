@@ -18,7 +18,7 @@ compare. Everything runs on your computer; nothing is sent anywhere.
   One click opens one ready to look at – the quickest way to learn the app.
 - Beside them, **What can it do?** – every ability by task: what it does, where it lives in the app and *Show me*
   (its example). The same from the first row of *Help*, and Ctrl+K finds each ability by its words.
-- Under them: one line into **Sweeps** (many runs as one table – *I have results*, *Run from the app*, and *Continue*
+- Under them: one line into **Sweeps** (many runs – *Run my program*, *I have results*, and *Continue*
   when a study was left there), and [**Name your signals**](naming.md) – how to name what you log so the app finds
   pairs, objects, modes and navigation errors by itself (also in *Help*).
 
@@ -87,8 +87,8 @@ flight. Nothing is copied; each file keeps its own rate.
 
 ## 3. The screen
 
-- **Top:** one row - the work areas as one switch (*Recordings* - your files and plots, *Sweeps* - a run
-  envelope's results table), Ctrl+K, then the area's own: **File ▾** (open files, a session, recent files; save the
+- **Top:** one row - the work areas as one switch (*Recordings* - your files and plots, *Sweeps* - many
+  runs of your program and which combination is best), Ctrl+K, then the area's own: **File ▾** (open files, a session, recent files; save the
   session, *Replace the input files…*, export a recording, the live links), then once files are open **Refresh**,
   **Clear ▾** and *Live*, undo / redo -
   and ⚙ Settings and Help. The language and the theme are chosen in Settings (and Ctrl+K); its field at the top finds any setting by a word.
@@ -768,204 +768,200 @@ channel**; the same channel in the other open files is compared by itself, a row
 Try *Help → Examples → a serial link, from bytes to signals* (its guide ends on the channel: the anomalies by kind, and the second day's recording compared).
 Details: [Messages](messages.md).
 
-## 13. Sweeps: which parameters hold
+## 13. Sweeps: many runs, and which combination is best
 
-**Sweeps** (the top bar, next to *Recordings*) is for the results of a sweep: a table with a
-row per run – the parameters you choose, the scenarios you don't (wind, payload, seed), and the
-outputs. It answers *which parameter sets hold in every scenario, and which of them is best?* Try
-the examples under *Help → Examples → Many runs (Sweeps)*: a drone's roll controller swept over wind, payload and gusts.
+**Sweeps** (the top bar, next to *Recordings*) answers one question: *which values are best, and do they hold in every
+wind, load or temperature I cannot choose?* It runs your program many times and reads the results, or it reads results
+you already have.
 
-Four steps, left to right:
+A few words first. A **combination** is one choice of the values you choose (Kp 2, Ki 1.4). A **scenario** is what is not
+yours to choose (wind 0, 5, 10): the answer must hold in all its values. A **round** is one batch of runs. The **goal** is
+what makes a result good: limits (*At least*, *At most*) and what to make smallest or largest.
 
-1. **Data** – every table you load is listed apart in *Tables in this study*: tick, show (as rows or
-   as lines - the wheel zooms, a click on a line shows that run), export (CSV, or HTML with its
-   parallel plot as you left it) or close. **Merge** makes a new table from the ticked ones - the
-   rows one under the other, or side by side on key columns (join) - with a source column if you
-   want it; the tables merged stay. The tables' column on the left (only in Data; drag its edge to
-   widen it) chooses the table the next steps work on, and *Remove from the study* (×, with Undo) takes
-   one out (see *Studies* below).
-   **A table with empty columns or rows.** A column with no value in any run (a header with nothing under
-   it, stray commas at the end of the lines) is kept, gets no role (*Not used* - in Columns its row reads
-   *empty*) and is said once when the table opens, with *Hide them* (Data shows *Show them* afterwards). A
-   column with no header is named by its place (*column 5*) in CSV, Excel and Parquet alike; rows whose
-   every cell is empty are skipped and counted in a notice. Rows that end with a comma the header does not
-   have are read under their own names; when values stand past the last name the file is refused, with the
-   line - nothing is shifted silently.
-2. **Columns and goal** – one table, a row per column: its **Role** (one list: parameter, option to
-   compare, output, scenario - what you don't choose: wind, payload -, working assumption, Monte Carlo seed,
-   identifier - a run id or a recording -, not used), its values, and what you ask of it: *at least* /
-   *at most* (`roll_error_deg` at most 5 - an output in every scenario, judged by the worst case) and
-   what to optimize (the least `energy_wh`). Optimize two or more (the least energy *and* the least roll
-   error) and a **Weight** column shows, with each one's share in %; under the table choose how the sets
-   are ranked - the weighted score or the Pareto front - and **Show the Pareto front** for the trade-off,
-   the balanced set starred. Ctrl / Shift-click choose several rows and set them together (a value, or a
-   % of each one's range). The count and the best set follow each change; what blocks is said under the
-   table. Above the table: undo, redo, *Reset to guessed roles*, *Template ▾* (save to a JSON file to
-   share, load - it says what matched) and the study's numbers. Beside it: the goals (Goal 1, 2… as tabs,
-   compared under the table), how many sets hold, *Judge each set by*, and folds - each scenario's values
-   (search, *+N more*, a range), new columns made from others (the formula completes names and shows the
-   first run's value) and *More on the goal* (conditions of other forms, robustness). *Split results by
-   this* on a scenario studies its values apart (below).
-3. **Results** – *Show: Holds ▾* (all, those that hold, those that fail, a group) for the table, the
-   lines and the export; the parameter sets and every run as lines (*All runs* adds each scenario as an
-   axis, after the parameters - how the runs spread over every scenario; drag on an axis to keep a range,
-   as in HiPlot; Keep, Exclude, undo; zoom), *Why it fails* for any set, **Charts** (as many as you
-   like, each exported as PNG or HTML, in the report or not) and **Decide**.
-   The side panel's folded **journal** decides what the report tells of the process (the final story or
-   everything, a line hidden, where the analysis starts); *File ▾ → Report…* puts the whole process into the
-   report document as `[[sweep NAME]]` (the table by its name: several tables, and the recordings' plots, in one
-   report) - **Report** in the top row shows it, saved there as HTML, PDF or Word, and
-   pressing it again comes back to Sweeps. Its *Ready reports* add *Sweeps report* (and the
-   *Automatic report* of the recordings has the tuning in it) - templates you keep as your own for the next round (Help → Examples → *a report and its template*). *File ▾ → Clear ▸* empties the charts and lists, the
-   goal, the whole study, or closes every study.
-4. **Next runs** – where to run more (the budget shared equally, in proportion or by hand) and the
-   re-run list you collect; in a study run from the app, the next round (see *Studies* below).
+### Which command do I write?
 
-   **A big table.** The plot draws every run as a line up to *Settings → Sweeps: most lines to draw*
-   (200,000 unless you change it); above that every run is still in the picture - where many runs pass
-   a shade, the rare ones (the outliers) as their own lines - or, if you choose so in Settings, a
-   sample, said under the plot. The count, *Keep*, *Exclude*, a group saved from the brush, *Export
-   shown* and the Charts always use every run.
+One that already works. *Sweeps ▸ Run my program ▸ Paste a line that works*: the line exactly as you type it in the
+terminal, for example
 
-**Split by a scenario.** With *Split results by this* on, say, payload, the results show *All
-together* or one payload at a time: for one value a set must hold in every combination of the other
-scenarios with it (the same goal). *Best set per value* puts them side by side; *A group of each
-value* colours the sets that hold for each. A set added to the re-run list then runs with that
-value only.
+```text
+Program.exe -o stat/round_1 -per 7 -perdata 3 azimuth 40 ../model/config.xml:distance 1500 wind 0
+```
 
-**Decide: three offers, what each costs, the decision needed.** Say the parameters are chosen for one payload, but the
-same tuning will fly with the others. *Results ▸ Decide* opens on the answer: **three offers** side by side - the
-*best result* for the planned case (with its risk in the others), the *compromise* ★ (the best trade between the plan
-and the rest - recommended) and the *safest* (holds in every case, at a price in performance); one card when two are
-the same setting - each with what it gives if the plan is right and what it costs if not; then the *decision needed*,
-the main picture (the trade-off when a setting holds in every case, else *what it would take*: how far each limit must
-move, with *Apply*), *Tune for…* each case and all options at a glance; the engineers' detail folded. It is the same
-view as the saved page and the Report. *The report shows* the decision alone or *with the engineers' appendix*.
-Behind it: choose the column (a scenario) - for each of its values the best set that holds is chosen on that value's
-runs alone, then that set is looked up at every other value. You see, per choice, where it still holds and
-where it fails (with the condition that fails), which condition limits it at each value (the smallest margin,
-as a share of its limit), and how much worse its goal is than each value's own best; *the robust choice* is
-the set that holds at every value with the best worst case. *Choose a set for* picks the values, *Best sets
-per value* follows the best k of each (a flat optimum), and *The report shows* the parts you want. *Save the
-report…* writes a page, PDF, Word, Markdown or the numbers as CSV; *Put in the report* carries it into the
-report document with the rest of the answer. The example *a tuning and its working assumptions* (Help ▸
-Examples ▸ Many runs; its payload column alone is `payload_transfer.csv`) opens on it. From the command line: `signalviewer-cli sweep-across results.csv --question
-study.svsweep --out across.html`.
+A table shows, word by word, what you wrote, what was understood and what happens in every run: the results folder is a
+new one for every round, the run's number another in every run. A wrong row is put right in its list. Then type each
+input's values as you say them (`20 to 100 step 20`, `1500, 2000`) and say what it is:
 
-**A parameter's options: a choice, not a guess.** Often the question is a parameter you hesitate to choose - a
-filter's frequency, a controller type - and you want the best of the other parameters for each option. Choose it
-under *Parameters - compare the options* in the same list: each option is studied on its own runs, and you see the
-best option, **what else changes with it** (kd 0.12 with one, 0.2 with another), each option's best set scenario by
-scenario with its **price** against the best option, the condition that limits it and its margin, the next best sets
-(*Best sets per option*), and where no set holds - the closest one and what it breaks. Nothing is run at the other
-options and there is no robust choice: the option is picked, not guessed. The report has the same part
-(`[[sweep across options]]`). *Split results by this* (a scenario's card in *Columns and goal*) stays the way to look at
-one scenario value at a time.
+- **It is chosen** - you decide it; the best is looked for.
+- **Must hold in all** - a scenario; every combination runs in all its values.
+- **Stays 40** - the same in every run.
 
-**Working assumptions: several columns at once.** When the parameters are chosen for a planned mission - a payload,
-a wind forecast, an air temperature - each of them may turn out otherwise. Mark them *Working assumption* in the
-*Columns and goal* step (they are scenarios too: a set must still hold across the other scenarios, such as gusts), and *Results ▸
-Decide* studies every combination of their values the table has, each as one value (*2 / 6 / 20*): the set chosen for
-one combination, run at all the others. *Combinations* takes every combination or pairs the values **by index** (the
-first of each together, the second...); untick a combination to leave it out (one that cannot happen - greyed: the
-table has no runs for it). *From the most likely to the least* orders each assumption's values (‹ ›): the values and
-combinations are then studied, drawn and listed in that order - the most likely combination first, then those one
-step from it. *The goal at every value* draws what the goal gets at each value or combination: a grey band from
-the worst to the best set that holds there, that value's best, and each chosen set's own goal on it. *Each working
-assumption alone wrong* takes each chosen set and the combinations that differ
-from its own in one assumption only: in how many it still holds and the largest loss there - the assumption that costs
-most when it is wrong is the one to pin down first. The work runs in the background (the bar and *Stop*), so a big
-table does not hold the app. The example *a tuning and its working assumptions* (Help ▸ Examples ▸ Many runs) opens on it; from the
-command line `--column` once per assumption (`--pairing index`, `--drop 3,12,40`, `--order payload_kg=2,1,3`).
+If the program is not found, *Choose the folder…* is there: the folder you type the line in. No line at hand? *Build it
+with me*: the program, then a name on each line, and the command is written as you fill it. *Continue to the columns*
+goes on.
 
-*The price of a value other than planned, scenario by scenario.* Two charts show what a worst case hides. The
-first: the column's values along the bottom, and at each one a violin per chosen set (its colour - the value it
-was chosen for, in the legend) of its goal in each scenario, every run a dot; the short dashed line is the worst
-case of that value's own best set, so the gap to it is what you pay for flying a set chosen for another value
-(a red outline and ✗ where the set breaks a condition there). The second: one chart per condition, the same
-violins of the condition's own value against its limit (the dashed red line) - the runs past it in red with
-their count (*2/6*), and ▲ over the condition that limits the set at that value. Then *each chosen set, run by
-run*: a parallel plot per set - every run at every value through the column, the scenarios, the conditions (the
-limit marked, past it shaded) and the goal, on the same axes for every set; *Colour by* picks the colour (the goal,
-the set's *rank at that value*, or any output or scenario). *The report's words* (below) puts your own words over
-any heading or note of the report; with the rest of these settings they are kept in the study and its template,
-so the next table gets the same report. In the saved page (`.html`) the parallel plots are live: *Colour by*, the
-sets to show, and a drag along any axis keeps only the runs in that range on every plot (a click on the axis
-clears it). *All the sets in one plot* (under *Show*) adds every parameter set's runs, the chosen ones bold, with the
-parameters as the first axes: keep a weight, a scenario or a condition's good side, and see which parameter values
-are left (*n of N parameter sets have a run kept*) - how robust the choice is.
+### The steps
 
-*Put in the report* puts the study into the one report document (*Report*, at the top beside the areas) as your
-own text: its headings and notes are words you edit there like any other, and each chart and table is a live
-`[[sweep across violins]]`, `[[sweep across parallel]]`, ... (also `summary`, `constraints`, `goal`, `matrix`,
-`margins`, `sets`, `values`; `[[sweep across]]` for all of it) made again from the table open in Sweeps. The report of the example is
-in the repository, `examples/sweeps/payload_transfer_report.html`, with how it is made
-(`examples/sweeps/payload_transfer_README.md`).
+| Step | What it is for |
+|---|---|
+| **1 Columns and goal** | a row per column: what it is, the values to run, the limits, what to optimize |
+| **2 Run** | the program, the command, the runs about to be sent |
+| **3 Data** | the one plot, a line per combination or per run, and the table of the same lines |
+| **4 Results** | the best first, the ranking, why the others do not hold |
 
-**One report: the decision first.** *Save the report…* as a page (`.html`) and *Put in the report* make the same
-report - the page is the one the Report writes for the study's text. Its first part, the decision, is live on the page
-for whoever has to choose, and every chart and table follows: the question in one sentence; the recommendation in plain words with one line per case; the *decision
-needed* - accept a named limit broken by so much in a named case, take the setting that works in every case, or
-loosen named limits (*Apply* shows the result at once); **choose between the best** - a chart of every candidate
-setting (the best 3 of each case, the safest, the balanced): across, what it gives up in the planned case; up, the most
-it loses in the others; red, where it breaks a limit; the line joins the settings nothing beats in both, ★ the best
-trade, said in words ("the #4 setting for payload 1 gives up 3.3 % there and loses at most 1.5 % elsewhere, while the
-best for it breaks a limit in 2 other cases"); a click shows that setting below; *Tune for…* each case, with the goal and every limit as
-violins (every run a dot) and the critical limit named; all options at a glance; and, folded, the engineers' detail
-(the limits, each case alone, side by side, the plan, greedy / balanced / safest, loosen the limits, every set, a
-decision record). A loss is always against the best possible in that case, so a case that is hard for every setting
-does not decide alone. *Present* shows it as 10 slides (arrows, space, Esc to end). The page works offline: any change
-on it is answered there, and the first answer is checked against the app's. *Put in the report* brings the same report
-into the Report (the one at the top) as your own text to edit - the decision first (`[[sweep across decision]]`), then
-each part; PDF and Word carry it as words and tables. Example: `examples/sweeps/mission_assumptions_report.html`.
+A table of results you open (*I have results*) has three: *Columns and goal*, *Data* and *Results*, and it opens on its
+data. *Results ▸ Run more from the app…* adds *Run* to it. A table of recordings has *Data*, *Measures and limits* and *Results*.
+
+![Sweeps: a goal set on the columns, the count and the best following each change](images/23_sweeps_goal.png)
+
+**The first round, from the start.** *Next: run it →* opens *Run*. The app does not know yet what your program writes:
+**Try one run** starts one, shows what it printed and wrote, and *Add them* makes its results columns of the study. *Choose
+what is best* goes back to the columns: set *Optimize* or a limit on a result. Then **Run 20 runs** (the button says the
+number). Results opens when the round ends, and its button, *Plan round 2*, goes on.
+
+**Columns, typed as in a spreadsheet.** The table ends with an empty row: a name, Enter, its values, Enter, the next name.
+Lines copied from Excel can be pasted there, all at once. *Alt+↑* / *Alt+↓* move a row; the program gets the inputs in this
+order. A "?" beside a heading says what goes there, with an example made of your own columns, and the common mistake.
+Columns can be added, renamed, removed or changed in any round ([what happens to the earlier
+rounds](launcher.md#changing-the-goal-or-the-columns-in-the-middle-of-a-study)).
+
+### Where is the best?
+
+The first line of **Results**: the star, the chosen values, the goal and how far it is from each limit. *Show in Data*
+brings its line forward in the plot. The same star is on *Run* and on *Data*; a click on it leads to Results.
+
+- **Every scenario counts.** A combination is judged by its worst result over the scenarios (*Judge each combination by* changes it to
+  the mean or another). One that misses a limit in one wind does not hold.
+- *Why the others do not hold* says which limit stops them, and how many more would hold without it.
+- **Two results to optimize or more** get a **Weight** each. The weighted score ranks them and leads the next rounds, and the
+  trade-off is in *Charts*.
+- **No star?** There is no goal yet, nothing holds, or some runs did not come back (below).
+
+<!-- check: strip -->
+
+*How sure* opens beside the best: how many of its neighbours hold too, and how much is left to the closest limit. **Page for the boss** is
+one page to print or save: the question, the answer, how sure it is, the first ten and your conclusion.
+
+### Where is the parallel plot?
+
+In **Data**, nowhere else: *One line per combination* or *One line per run*; the best is the thick line with the star. The
+table under it holds the same lines.
+
+- Drag along an axis to keep a range (Shift adds another), then *Keep* or *Exclude*. A click on a line opens it.
+- *Columns* adds and removes axes. *Colour by* colours by the round, a group or a value. *Save as group* keeps what the filters show, and
+  *Groups* compares them.
+- What you filter here is for looking. It does not change the best or the ranking.
+- Every run is in the picture also in a big table: above *Settings → Sweeps: most lines to draw* (200,000), crowded places become a
+  shade and the rare runs stay lines of their own. Counts and exports always use every run.
+
+![One line per run: a filter on energy, then on the roll error](images/41_sweeps_all_runs.png)
+
+### What can I save, and export?
+
+**Save ▾**, at the end of the steps' row, has three lines and says when it was last saved:
+
+| | What is in it | For |
+|---|---|---|
+| **The study** | everything, with the rounds (`.svstudy.json`; a single table: `.svsweep`) | going on tomorrow |
+| **A template** | the columns, the goal and how it runs, no results | starting another study |
+| **Export…** | files for others: the table, the best, the charts, the report's page | Excel, a colleague |
+
+*From a template…* beside it takes the columns, the goal or how it runs into the study in hand - from a template, another study,
+a columns file or a saved command - and says first what goes, comes and changes. Ctrl+Z brings yours back.
+
+Each step exports what is in front of you:
+
+<!-- check: strip -->
+
+- **The next runs:** *Run ▸ Export the runs* - a CSV with each run's number, values and whole command. Change it in Excel and
+  *Import…* it back.
+- **What the plot shows, or the whole table:** *Data ▸ Export ▾* - CSV, Excel, Parquet, or a page with the plot to play with.
+- **The best:** *Results ▸ Export the best* - the best, the best 10 or all that hold, as CSV or Excel, each with its
+  values, results and command; *Copy the command of the best* is there too.
+
+### What is computed: rounds and tables
+
+<!-- check: strip -->
+
+With two rounds or more (or two tables) a strip stands on top of Data and Results, a chip for each: `Round 2 · 22 runs · best 10.7`.
+The tick on a chip says whether it is **counted**. The plot, the numbers and the star follow, and the sentence under it says it in
+words: "Computed on rounds 2 and 3. 44 of 44 runs came back." *Only this* (in the chip's menu) leaves one; *Count all* takes all back.
+
+- **Many rounds** (7 or more): one field instead of chips, already filled: `1-5, 9, 10`. Type what you want counted; `1:2:9`, `all`,
+  `not 3` and `1-9 not 3` work too. *Last* and *Last 5* choose for you.
+- **Only to look at a round**, use *Show* in the plot's bar. It changes no number.
+- *Details* has a row per round or table: when, sent, came back, failed, the best, what changed; also *Merge now*, *Re-run failed* and the
+  log.
+
+### How do I add a table?
+
+<!-- check: strip -->
+
+*+ Table* on the strip, from a file or from recordings. The study stays open and the file is never changed. In a study with rounds
+a card asks one thing:
+
+- **Join** - more results of the same program and version. Counted with the rounds, as older than round 1.
+- **Only compare** - something else, or you are not sure. It stands apart: its best is shown beside the study's, never in the star.
+- *Open separately* - a study of its own; this one waits.
+
+Columns are matched by name. A unit that looks different (`distance_km` and `distance_m`), an input the file lacks: it asks before
+anything is counted. It also says how many combinations are new, and whether those run in both agree. When the same combination is in two
+files with the same results it is counted once; with other results you choose (*Keep both*, or one table's).
+
+Several tables with no rounds are opened together (pick them all in *Open files or a folder…*). *Details* says how they go together:
+compared with each other, as one table, or side by side on key columns.
+
+### Some runs did not come back
+
+*Run* says so - "3 of 24 runs did not come back" - with the best of those that did, and no star. **Why?** lists each one with its
+number, values and reason. Fix the program and run them again, or press **Go on without them**: the star returns and the count stays
+beside it. When the rows that came back do not match the runs that were sent, none is counted and an example is shown; you choose *Count
+by number* or *Leave out*. A failed run never replaces a result of an earlier round.
+
+### Opening something else does not lose your study
+
+An example, a template, another study or a new one puts yours aside whole, also when it was never saved. *Back to my study* stays in sight
+and is still there after the app was closed. Ctrl+Z undoes any step.
+
+More on running: [Run your program round after round](launcher.md). Several systems that must share the same values:
+[One parameter set for many systems](common-gains.md). From a terminal or an AI agent: [Command line](command-line.md).
+
+### Reading a table that is not perfect
+
+A column with no value in any run is kept, marked *empty* and said once. A column with no header is named by its place (*column 5*). Rows with only
+empty cells are skipped and counted in a notice. When values stand past the last name the file is refused, with the line: nothing is
+shifted silently. What each column is, is guessed from its name and its data; *Not right? Fix it* on Data leads to the columns.
+*What a results table looks like* is the "?" beside *Open files or a folder…*.
+
+In *Columns and goal* of a table: several goals side by side (*+ copy this goal*), new columns made from others, *Design choices* (a
+parameter that exists only with some option, such as a filter's frequency), and *Monte Carlo* ([what it does](common-gains.md#monte-carlo)).
+In *Results ▸ Charts*: contours, maps, scatters, distributions and tables, each exported as a picture or a page.
+
+### Decide: when the case itself is not certain
+
+You tuned for one payload and will fly with others. *Results ▸ Decide* takes a scenario and answers as an offer:
+
+- **the best result** for the planned case, with its risk in the others,
+- **the compromise ★**, the best trade between the plan and the rest,
+- **the safest**, which holds in every case at a price.
+
+Under them: the decision needed, *what it would take* (how far each limit must move, with *Apply*), *Tune for…* each case, all the options at a
+glance, and the engineers' detail folded: which limit stops each choice, its margin, and what it gives up against that case's own best.
+
+- **Several uncertain things at once:** mark them *Working assumption* in *Columns and goal*. Every combination of their values is studied as a
+  case; order the values from the most likely, and leave out what cannot happen. *Each working assumption alone wrong* says which one to pin
+  down first.
+- **A parameter you hesitate over** (a filter's frequency, a controller type): choose it under *Parameters - compare the options*. Each
+  option is shown at its own best, with its price and what else changes with it.
+- *Split results by this* on a scenario (in *Columns and goal*) looks at one of its values at a time.
 
 ![The decision page: the offers (best result, compromise ★, safest), the decision needed and what it would take](images/60_decision_page.png)
 
-Ctrl+Z undoes any step, the study is kept when the app closes, and *File ▾* saves it or makes a
-template for the next table. In CI: `signalviewer-cli sweep results.csv --question study.svsweep`.
+*Save the report…* writes it as a page that answers offline, PDF, Word, Markdown or CSV; *Present* shows it as slides. *Put in the
+report* brings it into the Report (at the top) as text to edit, its charts live. The example *a tuning and its working assumptions* (Help ▸
+Examples ▸ Many runs) opens on it; in CI: `signalviewer-cli sweep-across results.csv --question study.svsweep --out across.html`.
 
-**Studies: many tables, the next runs, the loop.** *File ▾* holds *New study…*, a table, a folder and
-*Open a saved study* (a table's `.svsweep` or a study file, `.svstudy.json`). *New study…* asks how to
-begin:
-
-- **I have results** – load a table of runs; the roles are guessed from its columns and fill the study's
-  set-up (parameters and their ranges, scenarios, outputs), and the answer shows at once.
-- **Start from nothing** – the study's set-up: only what varies (values or ranges, steps, how many values in the
-  first round), the scenarios and how to run (the command for one run on this PC, a wrapper, or your farm's
-  launcher). No outputs and no goal: **Run round 1** runs that grid, and its results – even one row – open
-  as a regular table in Data; Columns and goal (already filled: what varies, the scenarios, every other
-  number an output) and Results follow as for any table. Each next round is aimed by the results.
-  **The columns are typed as in a spreadsheet**: the table ends with an empty row - type a name, *Enter*, its values,
-  *Enter*, the next name. A row stays where you made it, whatever role you give it; *Alt+↑* / *Alt+↓* (or the arrows at
-  the row's end) move it, and `{{param_pairs}}` sends the inputs in the order you see. Lines copied from Excel are
-  pasted into the empty row, all at once: `name<Tab>values`, `name, values` or `name = values`, with a role
-  (`scenario`, `output`…) when it is not a parameter; a name already there is updated. A scenario with no values is
-  marked - it is not sent - and a parameter with none stops the round; *Next runs* names them.
-
-Every study goes through the same four steps: **1 Data · 2 Columns and goal · 3 Results · 4 Next runs**
-(a table of recordings has three: Data · Measures and limits · Results).
-**Data** holds the runs: on the left *Set-up* (*Columns and goal*: what varies, the scenarios, how to run; how many of the
-three are filled) and the study's tables – the layers of runs: each table, the tables merged into it and
-each round the loop has run (new ones marked); a click shows its data. *About this study*
-explains a demo. When the study has two systems (tables) or more, **Results** has a tab *All systems
-together* – the values that hold for all of them. **Next runs** is the one place for the next parameter
-sets: the sets proposed from the results so far (export them to run outside the app) and *Run from the
-app* – three cards (the program, the command, the results), the round's bar, and a table of the runs about to be sent,
-which you can change by hand, with the real command of the selected run under it
-([how](launcher.md#the-runs-about-to-be-sent)). It says what is still missing, **The goal of the loop** (the loop ranks the
-sets, so it needs a goal: a limit or what to optimise in *Columns and goal*; several outputs with weights are one
-score the next rounds go by - [Run from the app](launcher.md#several-outputs-with-weights)), **Run N runs**, *Try one run*, *Only
-write the files* (for a launcher of your own), *Run until a stop condition* and *Stop*, its
-progress and how it converges. *File ▾ → Clear ▸ → Everything* closes the tables and the study file (the notice's Undo
-opens them again).
-Finished rounds come back as new tables in Data. *File ▾* saves the study (undo / redo beside it in the top row), and
-*Report…* puts the study (its set-up, shared answer and rounds) into the report document as `[[sweep]]`. One Ctrl+Z undoes the last change anywhere
-in Sweeps.
-
-The open tables are pills in the top row, beside the area names (a click shows one, its × closes it). A round
-stays marked *new* until you open it. A study table opened from Data *is* that table: change its goal in
-*Columns and goal* and the study's table changes too – the systems together rank with it, and one Ctrl+Z takes
-both back. A single table opened with *I have results* is saved as its own `.svsweep`.
+**The report.** *File ▾ ▸ Report…* puts the whole answer into the report document as `[[sweep NAME]]`: the question, how it was reached, the
+best and the figures. The folded **journal** in Results decides which steps it tells.
 
 ## 14. When something goes wrong
 
@@ -995,7 +991,7 @@ both back. A single table opened with *I have results* is saved as its own `.svs
     | Ctrl+K · Ctrl+O · Ctrl+S | Commands · open files · save the session |
     | Ctrl+PgUp / PgDn | The previous / next tab (Ctrl+Tab too in the app's own window) |
     | Ctrl+Plus / Minus / 0 | The text size, 100 % to 200 % |
-    | Sweeps: 1 – 4 · PgDn / PgUp · Ctrl+Enter · Space | The step · the step's next / previous view · the step's main button (Run round …) · the chart's zoom back to everything |
+    | Sweeps: 1 – 4 · PgDn / PgUp · Ctrl+Enter · Space | The step · the step's next / previous view · the step's main button (Run 20 runs …) · the chart's zoom back to everything |
 
     Space presses a button that the keyboard reached (Tab); no key acts on the plots while a dialog or a menu is open.
 - **A blank window**: an offline computer may have a Microsoft Edge WebView2 too old for the app (it
@@ -1037,20 +1033,18 @@ the files you opened together, look at a log's findings, or judge the run agains
 and off either way). The status bar says when a plot is drawn reduced (lowest and highest per pixel) – hover
 for the numbers.
 
-## One parameter set for many systems, the next runs, the farm, the demo
+## One parameter set for many systems, your program, the demo
 
-*Sweeps → File ▾ → New study…*: a study of one or several sweep tables, saved as a `.svstudy.json`
-(section 13). The values ranked together, why a value fails, the next runs and *Run round N*
-(in Next runs) are explained in
-[One parameter set for many systems](common-gains.md) and [Launcher mode](launcher.md); the smart-sweep
-example in [The smart-sweep demo](smart-sweep-demo.md).
+Several systems that must share the same values: [One parameter set for many systems](common-gains.md). Your own program run
+round after round, on this PC or on a farm: [Run your program round after round](launcher.md). See it converge in a minute:
+[the smart-sweep demo](smart-sweep-demo.md).
 
 ## Closing with unsaved work
 
 When the window closes and your plots changed since the session was last saved, Signal Viewer asks
 *Save / Don't save / Cancel* (in a browser tab the browser asks in its own words). The work is kept for the
 next start either way (autosave); this is about a session file. Undo back to what was saved counts as saved.
-In Sweeps a study file (`.svstudy.json`: more than one table, a Set up, rounds) is not autosaved - its name and
+In Sweeps a study file (`.svstudy.json`: a program that runs, rounds, several tables) is not autosaved - its name and
 the unsaved dot are in the same place in the top row (a click saves it), and closing asks about it too.
 *Settings → Ask before closing with unsaved changes* turns it off.
 
