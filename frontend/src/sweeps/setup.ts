@@ -744,6 +744,9 @@ export function columnNames(s: Study): string[] {
   return inColumnOrder(s, [...planColumns(s), ...(mc ? [{ name: mc.column }] : [])]).map((c) => c.name);
 }
 
+/** Some output of the program is known by its name (D6: else one run is tried to see them). */
+export const knowsOutputs = (s: Study): boolean => planColumns(s).some((c) => c.role === "output");
+
 /** CO-1: a column one place up (-1) or down (1). */
 export function moveColumn(s: Study, name: string, by: -1 | 1): Study {
   const o = columnNames(s), i = o.indexOf(name), j = i + by;

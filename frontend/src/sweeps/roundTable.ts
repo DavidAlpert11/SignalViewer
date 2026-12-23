@@ -11,6 +11,7 @@ export type View = "next" | "sent";
 /** What the round is made of (the rest of the study does not change it). The rounds so far: how many, and what came back. */
 const keyOf = (s: Study): string => JSON.stringify([s.shared, s.search, s.options, s.monte_carlo, s.start, s.next, s.combine, s.demo,
   s.tables.map((t) => [t.id, t.paths, t.rename, t.roles, t.drop, t.constraints, t.objective, t.aggregate, t.fill, t.only]),
+  s.not_counted, s.by_number, s.left_out, s.gone_on_without,
   s.history?.length ?? 0, s.history?.at(-1)?.proposals.map((p) => p.state[0]).join("")]);
 
 /** The last round sent (0: none). A round just started is in the study's file before the page reads it again. */

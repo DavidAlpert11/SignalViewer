@@ -552,7 +552,7 @@ export const he: typeof en = {
   nrBy_external: "האופטימייזר שלי", nrBy_manual: "ערכים שהוקלדו לסבב", nrBy_sets: "הצירופים שנבחרו (מוצעים)",
   nrNone: "עוד לא רץ אף סבב: את סבב 1 מריצים מהכפתור שלמעלה.",
   nrTable: "טבלה", nrState: "מצב", 
-  nrState_submitted: "רצה", nrState_done: "הסתיימה", nrState_failed: "נכשלה", nrState_missing: "אין תוצאות",
+  nrState_submitted: "רצה", nrState_done: "הסתיימה", nrState_failed: "נכשלה", nrState_missing: "אין תוצאות", nrState_unmatched: "לא הותאמה", nrState_far: "לא נספרת",
   nrState_pending: "לא התחילה", nrState_queued: "ממתינה", nrState_running: "רצה", nrState_timed_out: "חרגה מהזמן המרבי",
   nrTime: "זמן", nrShowLog: "היומן שלה",
   nrReport: "סבב {k}: נשלחו {sent} · חזרו {back} · נכשלו {failed} ({timed} חרגו מהזמן) · בלי תוצאות {missing} · רצות {running}",
@@ -601,7 +601,7 @@ export const he: typeof en = {
   srMcTooFew: "מונטה קרלו: מעט מדי דגימות כדי להשוות את הטוב ביותר לשני ({n} משותפות) - הריצו עוד דגימות.",
   rcRound1Mc: "{sets} צירופים × {combos} מצבים × {samples} דגימות = {runs} ריצות",
   rcRoundN: "סבב {k}",
-  rcRun: "הרצת סבב {k}",
+  rcRun: "להריץ את סבב {k}",
   rcMissingList: "חסר:",
   rcWhich: "באילו מצבים כל צירוף רץ",
 

@@ -22,6 +22,8 @@
 
 - **Sweeps, *Save ▾ > Export*** also writes the columns and the goal as a CSV to edit in Excel; *From a template…* takes it back and says which line is wrong when one is. A new command line can be pasted over a study that has rounds: its goal, values and rounds stay, and an input the line lacks is asked about.
 
+- **Sweeps: when it is not known yet what your program writes**, the app offers one run first, adds the outputs it found, and takes you to choose what is best. A round whose rows do not match its runs asks: *Count by number*, or *Leave out* - then the same sets are offered again as a new round.
+
 ### Fixed
 
 - **Sweeps, *Remove duplicate rows* did nothing** while the source column was added, which is the default.

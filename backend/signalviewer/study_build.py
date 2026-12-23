@@ -480,7 +480,7 @@ def cmd_rounds(a: argparse.Namespace) -> int:
                     studies.set_round_choice(s, "not_counted", k, k not in a.count_only)
             studies.save(s)
             for k, how in [(k, "by_number") for k in a.by_number or []] + [(k, "left_out") for k in a.leave_out or []]:
-                launcher.choose_unmatched(s, k, how)
+                loop.choose_unmatched(s, k, how)
                 s = studies.load(a.study)
     pts = {p["round"]: p for p in loop.points(s)}
     rows = []

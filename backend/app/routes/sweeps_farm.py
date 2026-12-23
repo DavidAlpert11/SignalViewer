@@ -208,7 +208,7 @@ def launcher_unmatched(req: UnmatchedReq):
         fail(400, "The choice is kept in the saved study: save it, then send study_path.")
     s = study_of(req)
     try:
-        return launcher.choose_unmatched(s, launcher.get_round(s, req.round).round, req.choice)
+        return loop.choose_unmatched(s, launcher.get_round(s, req.round).round, req.choice)
     except launcher.LauncherError as e:
         refuse(e)
     except (ValueError, OSError) as e:

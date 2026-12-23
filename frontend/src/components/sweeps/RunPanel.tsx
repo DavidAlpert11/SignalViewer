@@ -6,22 +6,23 @@
    and everything else in Advanced. The demo's controls are here too, and a table opened alone gets its study file
    here, with *Run from the app*. */
 import LoopAnswer from "./LoopAnswer";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { useSweeps } from "../../sweeps/state";
-import { hasGoal, mcSamples, pickOf, planColumns, readiness, round1Parts, setPick } from "../../sweeps/setup";
+import { hasGoal, knowsOutputs, mcSamples, pickOf, planColumns, readiness, round1Parts, setPick } from "../../sweeps/setup";
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { RoundPick, RoundTable as NextTable } from "../../sweeps/studyTypes";
 import type { Check } from "../../sweeps/helpApi";
-import { demoAction, editStudy, isUnsaved, launcherCommand, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
+import { demoAction, editStudy, isUnsaved, launcherCommand, roundChoice, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
 import { Field } from "./Field";
 import { FieldHelp, ReadLine } from "./FieldHelp";
 import { toRunField } from "../../sweeps/folds";
 import { Advanced, RunHow } from "./RunSettings";
 import { CommandRow, TryAnswer } from "./CommandPreview";
 import { fixCheck } from "../../sweeps/fixCheck";
+import { useLastReport } from "../../sweeps/lastReport";
 import RoundNotices from "./RoundNotices";
 import { TableChanges } from "./ColumnValues";
 import { useCheck } from "../../sweeps/useHelp";
@@ -127,14 +128,16 @@ function useStopped(k: number, table: TableState): Stop {
   const nx = table.next.t, known = !!nx && !table.next.busy && nx.total > 0;
   const elsewhere = errors.filter((c) => !HERE.has(c.where?.field ?? ""));
   const first = elsewhere[0] ?? errors[0];
+  const none = nx?.kind === "none" && !table.next.busy ? nx.error : "";         // the server cannot make the round: it says why
+  const used = nx?.kind === "exhausted" && !table.next.busy;                   // said in the table, with what to do
   const stopped = miss.length ? t("rcMissingTitle", { k }) : first ? saidText(t, "check", first)
-    : known && (nx.problem_count > 0 || !nx.counts.runs) ? t(nx.problem_count > 0 ? "rnBlocked" : "rtNoneTicked") : "";
-  return { miss, stopped, quiet: miss.length > 0 || elsewhere.length > 0, elsewhere };
+    : known && (nx.problem_count > 0 || !nx.counts.runs) ? t(nx.problem_count > 0 ? "rnBlocked" : "rtNoneTicked") : used ? t("rtExhausted") : none;
+  return { miss, stopped, quiet: miss.length > 0 || elsewhere.length > 0 || ((used || !!none) && table.view === "next"), elsewhere };
 }
 
 /** SM-E4: one run started now, apart from every round - the row selected, else the first. What it did is said under its
  *  command. */
-function TryOne({ table, missing, onTried }: { table: TableState; missing: boolean; onTried: (r: TryRun | null) => void }) {
+function TryOne({ table, missing, main, onTried }: { table: TableState; missing: boolean; main: boolean; onTried: (r: TryRun | null) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const go = async () => {
@@ -144,7 +147,15 @@ function TryOne({ table, missing, onTried }: { table: TableState; missing: boole
     setBusy(true); onTried(null);
     try { onTried(await studyApi.tryRun(path, table.view, table.sel ?? undefined)); } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
-  return <button className="btn outline su-try" disabled={busy || missing} title={t("suTryTip")} onClick={() => { void go(); }}>{t(busy ? "suTryBusy" : "rnTry")}</button>;
+  // asked for from Columns (*Try one run* where there is no goal yet): done here, once
+  const asked = useSweeps((s) => s.tryAsked);
+  useEffect(() => {
+    if (!asked) return;
+    useSweeps.setState({ tryAsked: false });
+    if (!missing) void go();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the request is taken once
+  }, [asked]);
+  return <button className={`btn ${main ? "primary" : "outline"} su-try`} disabled={busy || missing} title={t("suTryTip")} onClick={() => { void go(); }}>{t(busy ? "suTryBusy" : "rnTry")}</button>;
 }
 
 /** SX2: the space as Columns defines it - read only here (each round takes from it; it is edited in Columns). */
@@ -266,6 +277,9 @@ function NextRound({ table, stop, onTried }: { table: TableState; stop: Stop; on
   const outdated = useSweeps((s) => !!s.common.loopProgress?.outdated);
   const r = readiness(study, useSweeps((s) => s.common.guess));
   const { miss, elsewhere, stopped, quiet } = stop;
+  const report = useLastReport(useSweeps((s) => s.common.loopProgress));
+  const unmatched = report?.match?.state === "unmatched" && !roundChoice(study, "left_out").includes(report.round);
+  const tryFirst = first && !running && !miss.length && !hasGoal(study) && !knowsOutputs(study);
   const setup = miss.filter((m) => m !== "command");
   const nx = table.next.t, c = nx?.counts;
   const known = !!nx && !table.next.busy && nx.total > 0;
@@ -280,8 +294,8 @@ function NextRound({ table, stop, onTried }: { table: TableState; stop: Stop; on
     </>);
   return (
     <section className={`card rc-next${miss.length ? " warn" : ""}`} data-missing={miss.join(" ")} data-round={k}>
-      <RoundNotices table={table} />
-      {again && !miss.length && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
+      <RoundNotices table={table} report={report} unmatched={unmatched} />
+      {again && !miss.length && !unmatched && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
       {miss.length > 0 && <p className="card-meta rc-missing"><b>{t("rcMissingTitle", { k })}</b> · {t("rcMissingList")}{" "}
         {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => (m === "params" ? t("rcMissParams") : t("rcMissRange", { list: r.noValues.params.join(", ") }))).join(", ")}</button>}
         {setup.length > 0 && miss.includes("command") && ", "}
@@ -290,9 +304,9 @@ function NextRound({ table, stop, onTried }: { table: TableState; stop: Stop; on
         <button className="linklike rc-check-go" onClick={() => goFlow("columns")}>{t("rxToColumns")}</button></div>)}
       {r.noValues.scenarios.length > 0 && <p className="card-meta sw-warn rc-no-values">{t("rcNoValues", { list: r.noValues.scenarios.join(", ") })}{" "}
         <button className="linklike" onClick={() => goFlow("columns")}>{t("rcNoValuesGo")}</button></p>}
-      {!hasGoal(study) && <GoalNeeded first={first} />}
+      {!hasGoal(study) && <GoalNeeded first={first} outputs={!tryFirst} />}
       <LoopSection k={k} first={first} stopped={stopped} missing={quiet} runs={nx && nx.total > 0 && !running ? c!.runs : null}
-        shown={known ? nx.proposal : undefined} takes={takes} tryOne={<TryOne table={table} missing={miss.length > 0} onTried={onTried} />} />
+        shown={known ? nx.proposal : undefined} takes={takes} tryFirst={tryFirst} unmatched={unmatched} tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />} />
       {!running && typed && <TypedSaid typed={typed} />}
       {!running && <TableChanges />}
       {first && !setup.length && <TakeNotes />}
@@ -396,14 +410,14 @@ function TakeNotes() {
   );
 }
 
-/** SF1 / EV0d: the loop ranks the sets, so it needs a goal - said in the Columns and goal step (the study's, or the
- *  open table's: one goal, C11); here one line of the round's card that points to it while there is none. */
-function GoalNeeded({ first }: { first: boolean }) {
+/** SF1 / EV0d: the loop ranks the sets, so it needs a goal - said in Columns and goal; here one line of the round's card
+ *  while there is none. D6: before the outputs are known there is nothing to say a goal of - one run shows them first. */
+function GoalNeeded({ first, outputs }: { first: boolean; outputs: boolean }) {
   const t = useT();
   return (
-    <section className="rc-goal" data-goal="0">
-      <span className="card-meta">{t(first ? "glNeedFirst" : "glNeed")}</span>{" "}
-      <button className="linklike rc-to-goal" onClick={() => goFlow("columns")}>{t("suOpenGoal")} →</button>
+    <section className="rc-goal" data-goal="0" data-outputs={outputs ? "1" : "0"}>
+      <span className="card-meta">{t(!outputs ? "rxNoOutputs" : first ? "glNeedFirst" : "glNeed")}</span>{" "}
+      {outputs && <button className="linklike rc-to-goal" onClick={() => goFlow("columns")}>{t("suOpenGoal")} →</button>}
     </section>
   );
 }

@@ -232,6 +232,8 @@ export interface SweepsState {
   templatesOpen: boolean;
   /** *Paste a command* over the open study (PasteCommand.tsx) */
   pasteOpen: boolean;
+  /** D6: *Try one run* asked for from Columns - the Run screen does it when it shows */
+  tryAsked: boolean;
   /** TB5: the Export dialog (File ▾ Export…) */
   exportOpen: boolean;
   /** the steps' side panel is hidden (more room for the plot); remembered */

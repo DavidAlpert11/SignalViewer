@@ -28,7 +28,7 @@ import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
 import { addColumns, addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, headerNames, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
-  setEnvelope, setLink, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, setSource, type PlanRole } from "../../sweeps/setup";
+  knowsOutputs, setEnvelope, setLink, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, setSource, type PlanRole } from "../../sweeps/setup";
 import MonteCarloSection from "./MonteCarloSection";
 import { baseOf } from "../../sweeps/columnRoles";
 import { scaled, shareOf } from "../../sweeps/objective";
@@ -321,7 +321,10 @@ function PlanGoalLine() {
     : g.expr ? `${g.sense === "max" ? "↑" : "↓"} ${g.expr}` : "";
   return (
     <p className={`pg-now ${say ? "hint" : "sw-warn"}`} data-goal={say ? "1" : "0"} role="status">{say ? <>{t("pgDrives")} <bdi dir="ltr" className="mono">{say}</bdi>
-      {g.terms.some(scaled) && <> <button className="linklike sw-rescale" title={t("swRescaleHint")} onClick={() => editStudy(dropScales)}>{t("swRescale")}</button></>}</> : t("pgNoGoal")}</p>
+      {g.terms.some(scaled) && <> <button className="linklike sw-rescale" title={t("swRescaleHint")} onClick={() => editStudy(dropScales)}>{t("swRescale")}</button></>}</>
+      // D6: what the program writes is not known yet, so there is nothing to choose from: one run shows it
+      : !knowsOutputs(study) && study.launcher?.submit?.length ? <>{t("rxNoOutputs")} <button className="btn outline sm pg-try" onClick={() => { useSweeps.setState({ tryAsked: true }); goFlow("next"); }}>{t("rnTry")}</button></>
+        : t("pgNoGoal")}</p>
   );
 }
 

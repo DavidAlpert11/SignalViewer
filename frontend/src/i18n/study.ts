@@ -558,7 +558,7 @@ export const en = {
   nrBy_external: "my optimizer", nrBy_manual: "values typed for the round", nrBy_sets: "the sets chosen (suggested)",
   nrNone: "No round has run yet: round 1 is run from the button above.",
   nrTable: "Table", nrState: "State", 
-  nrState_submitted: "running", nrState_done: "done", nrState_failed: "failed", nrState_missing: "no results",
+  nrState_submitted: "running", nrState_done: "done", nrState_failed: "failed", nrState_missing: "no results", nrState_unmatched: "not matched", nrState_far: "not counted",
   nrState_pending: "not started", nrState_queued: "waiting", nrState_running: "running", nrState_timed_out: "over its time limit",
   nrTime: "Time", nrShowLog: "its log",
   nrReport: "Round {k}: sent {sent} · back {back} · failed {failed} ({timed} over their time limit) · no results {missing} · running {running}",
