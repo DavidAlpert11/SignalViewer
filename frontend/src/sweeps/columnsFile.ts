@@ -149,6 +149,7 @@ export function withColumns(s: Study, { rows, goal }: ColumnsFile): Study {
   const tree = rows.find((r) => r.role === "choices"), mc = rows.find((r) => r.role === "monte_carlo");
   if (tree) s.options = JSON.parse(tree.values) as OptionNode;
   if (mc) s.monte_carlo = JSON.parse(mc.values) as Study["monte_carlo"];
+  s.column_order = cols.map((r) => r.name);                  // CO-1: the file's order (columnsText writes it back)
   if (goal && s.tables[0]) s.tables = [{ ...s.tables[0], ...goalOf(rows, terms) }, ...s.tables.slice(1)];
   return s;
 }

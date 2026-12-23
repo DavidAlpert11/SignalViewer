@@ -935,6 +935,12 @@ begin:
   launcher). No outputs and no goal: **Run round 1** runs that grid, and its results – even one row – open
   as a regular table in Data; Columns and goal (already filled: what varies, the scenarios, every other
   number an output) and Results follow as for any table. Each next round is aimed by the results.
+  **The columns are typed as in a spreadsheet**: the table ends with an empty row - type a name, *Enter*, its values,
+  *Enter*, the next name. A row stays where you made it, whatever role you give it; *Alt+↑* / *Alt+↓* (or the arrows at
+  the row's end) move it, and `{{param_pairs}}` sends the inputs in the order you see. Lines copied from Excel are
+  pasted into the empty row, all at once: `name<Tab>values`, `name, values` or `name = values`, with a role
+  (`scenario`, `output`…) when it is not a parameter; a name already there is updated. A scenario with no values is
+  marked - it is not sent - and a parameter with none stops the round; *Next runs* names them.
 
 Every study goes through the same four steps: **1 Data · 2 Columns and goal · 3 Results · 4 Next runs**
 (a table of recordings has three: Data · Measures and limits · Results).
