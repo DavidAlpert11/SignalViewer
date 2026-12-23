@@ -746,11 +746,13 @@ def pareto_mask(scores: np.ndarray) -> np.ndarray:
 
 def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> Dict[str, Any]:
     """The ranked table (the /api/sweeps/common shape, tests/fixtures/sweeps/common.json). With a study's rounds also
-    `computed_on` and `warnings` (svcore/counted.computed_on; `uncounted_better` {round, values, score, best}: a round the
+    `conclude` (svcore/sweep/conclude.py: what the ranking says, in a few sentences), `computed_on` and `warnings` (svcore/counted.computed_on; `uncounted_better` {round, values, score, best}: a round the
     user took out would give a better set)."""
     out = _rank(s, frames)
     if "warnings" in out:
         out["warnings"] += _uncounted_better(s, frames, out)
+    from svcore.sweep.conclude import of_rank
+    out["conclude"] = of_rank(s, out)
     return out
 
 

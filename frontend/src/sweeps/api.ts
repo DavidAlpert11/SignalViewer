@@ -88,7 +88,7 @@ export interface SweepOpened {
 
 import type { WireCol } from "./decode";
 import type { RunSelection, WireFilter } from "./selection";
-import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, LeftOut, Missed } from "./model";
+import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Conclude, LeftOut, Missed } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** What the server is asked: the roles of the columns and the question. */
@@ -124,7 +124,7 @@ interface WireAnswer {
   seconds: number;
   newHolds?: Record<string, (string | number)[]>;
   monteCarlo?: McAnswer;
-  missed?: Missed; leftOut?: LeftOut[];
+  missed?: Missed; leftOut?: LeftOut[]; conclude?: Conclude;
 }
 export interface SetDetail {
   params: Record<string, string | number | null>;

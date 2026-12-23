@@ -822,7 +822,9 @@ def answer(p: Prepared, q: Dict) -> Dict:
             idx = np.where((rh == 1) & np.isfinite(key))[0]
             order = idx[np.argsort(-key[idx], kind="stable")]
             rank[order] = np.arange(1, len(order) + 1)
-    share, tol = (np.full(p.n_sets, np.nan),) * 2 if grid is None else stability(grid, holds.astype(float))
+    # with no limit, or when every set holds, both only told how far the end of the grid is (a corner looked the safest)
+    judged_all = not conds or bool(holds.all())
+    share, tol = (np.full(p.n_sets, np.nan),) * 2 if grid is None or judged_all else stability(grid, holds.astype(float))
     add("#neighbours", share, "result")
     add("#tolerance", tol, "result")
     add("#partial", partial, "result")

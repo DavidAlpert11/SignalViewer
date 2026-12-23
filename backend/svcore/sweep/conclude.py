@@ -1,0 +1,468 @@
+"""What the table says, in at most three sentences (SF-8) - for the Results screen, the automatic report and the command
+line: the same rules, the same words. Each sentence is {code, args, text (English)}; the page translates by the code
+(frontend/src/i18n/sweepsConclude.ts). Rules, thresholds and how often each was wrong on tables of known truth:
+docs/dev/reviews/sf/expert/.
+
+    few, chance                     not yet: too few combinations, or no input shows an effect - said alone
+    edge_high, edge_low, edges      still improving where the values tried end
+    idle, idle_words, idles         an input that hardly changes the goal
+    together                        the best value of one input moves with another
+
+Beside them the facts under the best (`facts`: how much was tried), and for the Data screen the one cut on one input that
+separates what meets the limits from what does not (`split`).
+
+Read on the sets that hold only, so what a broken limit does to the goal is no evidence. gap = the middle set's goal minus
+the best's: what a difference is measured by. A step = two sets next to each other on one input, the others equal. z = how
+much alike sets a step apart are (the rank correlation over the steps, times the root of their number): noise gives |z| < 2.
+Silence says nothing: it is never "all is well" (`silent` says why nothing was looked for).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+import pandas as pd
+from scipy.special import gammaincc
+
+from svcore.sweep.evaluate import Prepared, _py
+from svcore.sweep.grid import Grid
+
+MOST_SETS = 200_000                          # above it nothing is looked for: an answer may not wait for it
+SHOWN = 3
+HARDLY = .05                                 # of the gap: a change that does not count
+REAL = 3.0                                   # z above it: the inputs do something
+KEEPS = .75                                  # at the end of a range: the last step's gain against the one before it
+CHANCE = 1.64                                # z below it (and no input's groups differ): nothing seen
+STEPS, STEPS_LEFT = 30, 60                   # fewer steps than this say nothing about chance (the second: limits took some sets out)
+SPLIT_EACH, SPLIT_PURE = 8, .9               # a cut: at least 8 sets that hold and 8 that do not, 90 % right each way
+
+TEXTS = {
+    "few": "Only {n} combinations for {k} inputs: the best of these, not yet the optimum.",
+    "chance": "No input shows a clear effect on {goal}: this best may be luck. Run it again, and the ones beside it.",
+    "edge_high": "{goal} is still improving at {input} = {value}, the highest tried. If it can go higher, try.",
+    "edge_low": "{goal} is still improving at {input} = {value}, the lowest tried. If it can go lower, try.",
+    "edges": "{goal} is still improving where the values tried end: {at}. If they can go further, try.",
+    "idle": "{input} hardly changes {goal} (at most {most}) between {lo} and {hi}: keep one value and save runs.",
+    "idle_words": "{input} hardly changes {goal} (at most {most}) in any of its values: keep one and save runs.",
+    "idles": "{inputs} hardly change {goal} (each at most {most}): keep one value of each and save runs.",
+    "together": "The best {a} depends on {b}: {a1} at {b} = {b1}, {a2} at {b} = {b2}. Change them together.",
+    "score": "the score",
+    "tried": "{n} of {of} possible combinations were tried.",
+    "tried_more": "{n} of {of} possible combinations were tried, and {more} outside the values to run.",
+    "combinations": "{n} combinations were tried.",
+    "beside": "{n} of the {of} combinations one step from the best were run.",
+    "all_hold": "All {n} hold: the limits rule nothing out.",
+    "split_low": "{input} separates them: up to {value}, {yes} of {of} hold; above it, {yes2} of {of2}.",
+    "split_high": "{input} separates them: from {value}, {yes} of {of} hold; below it, {yes2} of {of2}.",
+    "no_split": "No single input separates those that hold from those that do not.",
+}
+
+
+@dataclass
+class Space:
+    """The combinations a study has to run, and each input's values (none: a range with no step)."""
+    sets: Optional[int]
+    inside: int                              # of the sets tried, those that are among them
+    values: Dict[str, List[float]]
+
+
+def show(v: Any) -> str:
+    return f"{v:.4g}" if isinstance(v, (float, np.floating)) else f"{v:,}" if isinstance(v, int) and not isinstance(v, bool) else str(v)
+
+
+def said(code: str, **args: Any) -> Dict[str, Any]:
+    a = {k: _py(v) for k, v in args.items()}
+    if "ends" in a:
+        a["at"] = ", ".join(f"{e['input']} = {show(e['value'])}" for e in a["ends"])
+    return {"code": code, "args": a, "text": worded(code, a, TEXTS)}
+
+
+def worded(code: str, args: Dict[str, Any], texts: Dict[str, str], key: str = "") -> str:
+    """The sentence in a language's words (`key`: what their names begin with)."""
+    words = {k: texts[key + "score"] if k == "goal" and v == "#score" else ", ".join(map(str, v)) if isinstance(v, list) else show(v)
+             for k, v in args.items()}
+    text = texts[key + code].format(**words)
+    return text[:1].upper() + text[1:] if args.get("goal") == "#score" else text
+
+
+# ------------------------------------------------------------------ the sentences
+
+class _Lines:
+    """The sets along each input, the others equal: in order, and where each line starts."""
+
+    def __init__(self, g: Grid):
+        dims = [max(1, len(lv)) for lv in g.levels]
+        self.g, self.fits = g, float(np.prod([float(d) for d in dims])) < 2 ** 62
+        self.kept: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
+        if self.fits:
+            self.stride = np.cumprod([1] + dims[::-1], dtype=np.int64)[::-1][1:]
+            self.code = g.idx @ self.stride
+
+    def along(self, j: int) -> Tuple[np.ndarray, np.ndarray]:
+        """(the sets line after line, each line by the input's values; the number of each one's line)"""
+        if j not in self.kept:
+            rest = self.code - self.g.idx[:, j] * self.stride[j]
+            order = np.lexsort((self.g.idx[:, j], rest))
+            r = rest[order]
+            self.kept[j] = order, np.concatenate([[0], np.cumsum(r[1:] != r[:-1])]) if len(r) else np.zeros(0, np.int64)
+        return self.kept[j]
+
+    def steps(self, ok: np.ndarray) -> np.ndarray:
+        """Every step on a number between two sets of `ok`: (set, set)."""
+        out = [np.zeros((0, 2), np.int64)]
+        for j, num in enumerate(self.g.numeric):
+            if num and len(self.g.levels[j]) > 1:
+                order, line = self.along(j)
+                e = np.column_stack([order[:-1], order[1:]])[line[1:] == line[:-1]]
+                out.append(e[ok[e].all(axis=1)])
+        return np.concatenate(out)
+
+
+def _alike(steps: np.ndarray, v: np.ndarray, ok: np.ndarray) -> float:
+    r = np.full(len(v), np.nan)
+    r[ok] = pd.Series(v[ok]).rank().to_numpy()
+    sd = float(np.nanstd(r))
+    if not sd or not len(steps):
+        return 0.0
+    r = (r - np.nanmean(r)) / sd
+    return float(np.mean(r[steps[:, 0]] * r[steps[:, 1]]) * np.sqrt(len(steps)))
+
+
+def _groups_differ(g: Grid, v: np.ndarray, ok: np.ndarray) -> bool:
+    """Some input's values give different results (Kruskal-Wallis, p x the inputs < 0.05) - a choice of words has no steps."""
+    k = len(g.levels)
+    for j in range(k):
+        n = np.bincount(g.idx[ok, j], minlength=len(g.levels[j]))
+        use = ok & (n[g.idx[:, j]] >= 3)
+        m = int((n >= 3).sum())
+        if m < 2:
+            continue
+        s = pd.Series(v[use])
+        r, N = s.rank().to_numpy(), int(use.sum())
+        of = np.bincount(g.idx[use, j], minlength=len(n))
+        total = np.bincount(g.idx[use, j], weights=r, minlength=len(n))
+        ties = 1 - float((s.value_counts() ** 3 - s.value_counts()).sum()) / (float(N) ** 3 - N)
+        if ties <= 0:
+            continue
+        h = (12.0 / (N * (N + 1.0)) * float((total[of > 0] ** 2 / of[of > 0]).sum()) - 3 * (N + 1.0)) / ties
+        if gammaincc((m - 1) / 2, max(h, 0) / 2) * k < .05:
+            return True
+    return False
+
+
+def read(values: pd.DataFrame, goal_min: np.ndarray, holds: np.ndarray, goal: str = "", many: bool = False,
+         unnamed: Sequence[str] = (), grid: Optional[Grid] = None) -> List[Dict[str, Any]]:
+    """The sentences. values: the inputs, a row per set tried; goal_min: the goal, smaller is better (nan: none); holds;
+    many: Monte Carlo samples (its own verdict says what is luck); unnamed: columns that are no input (which table)."""
+    g = grid if grid is not None else Grid(None, values.reset_index(drop=True))
+    v = np.where(np.asarray(holds, bool), np.asarray(goal_min, float), np.nan)
+    ok = np.isfinite(v)
+    vary = [j for j, c in enumerate(g.params) if len(g.levels[j]) > 1]
+    inputs = [j for j in vary if g.params[j] not in unnamed]
+    n, k = len(v), len(inputs)
+    if not ok.any() or not k:
+        return []
+    dims = float(np.prod([float(len(g.levels[j])) for j in inputs]))
+    if n < 2 * k + 2 and (any(g.numeric[j] for j in inputs) or n < dims):          # (every one of a few choices tried is all there is)
+        return [said("few", n=n, k=k)]
+    lines = _Lines(g)
+    if not lines.fits:
+        return []
+    b = int(np.nanargmin(v))
+    steps = lines.steps(ok)
+    z = _alike(steps, v, ok) if len(steps) >= STEPS else None
+    if z is not None and abs(z) < CHANCE and not many and len(steps) >= (STEPS if ok.all() else STEPS_LEFT) and np.ptp(v[ok]) > 0 and not _groups_differ(g, v, ok):
+        return [said("chance", goal=goal)]
+    gap = float(np.median(v[ok]) - v[b])
+    if z is None or z <= REAL or gap <= 0:
+        return []
+    out: List[Dict[str, Any]] = []
+    ends = [e for e in (_end(g, lines, j, v, ok, b, gap) for j in inputs) if e]
+    if len(ends) == 1:
+        out.append(said("edge_high" if ends[0]["side"] == "high" else "edge_low", goal=goal, input=ends[0]["input"], value=ends[0]["value"]))
+    elif ends:
+        out.append(said("edges", goal=goal, ends=ends))
+    idle = [(j, m) for j in inputs for m in [_most(g, lines, j, v, ok, holds, b)] if m is not None and m <= HARDLY * gap]
+    if len(idle) == 1:
+        j, most = idle[0]
+        lv = g.levels[j]
+        out.append(said("idle", input=g.params[j], goal=goal, most=most, lo=lv[0], hi=lv[-1]) if g.numeric[j]
+                   else said("idle_words", input=g.params[j], goal=goal, most=most))
+    elif idle:
+        out.append(said("idles", inputs=[g.params[j] for j, _ in idle], goal=goal, most=max(m for _, m in idle)))
+    both = _together(g, inputs, steps, v, ok, b, gap)
+    if both:
+        out.append(said("together", **both))
+    return out[:SHOWN]
+
+
+def _end(g: Grid, lines: _Lines, j: int, v: np.ndarray, ok: np.ndarray, b: int, gap: float) -> Optional[Dict[str, Any]]:
+    """The best at the end of an input's values, and still improving there: on its own line (by something, and not about to
+    turn: the last step gains most of what the one before it did), and on the lines beside it."""
+    last = len(g.levels[j]) - 1
+    at = int(g.idx[b, j])
+    if not g.numeric[j] or last < 2 or at not in (0, last):
+        return None
+    order, line = lines.along(j)
+    if at == last:
+        order, line = order[::-1], line[::-1]
+    i = np.flatnonzero((g.idx[order[:-2], j] == at) & (line[:-2] == line[2:]))
+    three = np.column_stack([order[i], order[i + 1], order[i + 2]])                # from the end inwards
+    three = three[ok[three].all(axis=1)]
+    mine = three[three[:, 0] == b]
+    if not len(mine) or len(three) < 3:
+        return None
+    s1, s2 = np.diff(v[mine[0]])
+    if not (s1 > HARDLY * gap and s2 > 0 and s1 > KEEPS * s2):
+        return None
+    better = np.diff(v[three], axis=1) > 0
+    if better.mean() < .8 or (better.sum() - better.size / 2) / np.sqrt(better.size / 4) < 2:
+        return None
+    return {"input": g.params[j], "side": "high" if at else "low", "value": _py(g.levels[j][at])}
+
+
+def _most(g: Grid, lines: _Lines, j: int, v: np.ndarray, ok: np.ndarray, holds: np.ndarray, b: int) -> Optional[float]:
+    """The most the goal changes along an input anywhere; None: not measured enough, or it decides what holds."""
+    order, line = lines.along(j)
+    h = np.asarray(holds, bool)[order]
+    first = np.concatenate([[True], line[1:] != line[:-1]])
+    at = np.flatnonzero(first)
+    size = np.diff(np.append(at, len(order)))
+    some = np.add.reduceat(h.astype(int), at)
+    if ((some > 0) & (some < size)).any():
+        return None
+    use = np.add.reduceat(ok[order].astype(int), at) >= 2
+    inside = ok[order] & use[line]
+    if use.sum() < 5 or inside.sum() < .8 * ok.sum() or not inside[np.flatnonzero(order == b)[0]] \
+            or len(np.unique(g.idx[order[inside], j])) < len(g.levels[j]):
+        return None
+    y = v[order]
+    hi = np.maximum.reduceat(np.where(ok[order], y, -np.inf), at)[use]
+    lo = np.minimum.reduceat(np.where(ok[order], y, np.inf), at)[use]
+    return float((hi - lo).max())
+
+
+def _together(g: Grid, inputs: List[int], steps: np.ndarray, v: np.ndarray, ok: np.ndarray, b: int, gap: float) -> Optional[Dict[str, Any]]:
+    """What is left after each input's own effect is much and is no noise, and at the best the value to take of one input
+    moves steadily with another - by two values at least, and the wrong one costs."""
+    if len(inputs) < 2 or sum(len(g.levels[j]) - 1 for j in inputs) + 1 > ok.sum() / 2:
+        return None
+    left = np.where(ok, v - v[ok].mean(), 0.0)
+    for _ in range(20):                                   # each input's own effect taken out, again until nothing moves (gaps in the grid)
+        moved = 0.0
+        for j in inputs:
+            n = np.bincount(g.idx[ok, j], minlength=len(g.levels[j]))
+            m = np.bincount(g.idx[ok, j], weights=left[ok], minlength=len(n)) / np.maximum(n, 1)
+            left[ok] -= m[g.idx[ok, j]]
+            moved = max(moved, float(np.abs(m).max()))
+        if moved < 1e-6 * gap:
+            break
+    if left[ok].var() < .2 * v[ok].var() or _alike(steps, left, ok) <= REAL:
+        return None
+    found: Optional[Tuple[float, Dict[str, Any]]] = None
+    able = [j for j in inputs if g.numeric[j] and 4 <= len(g.levels[j]) <= 500]
+    for i in able:
+        for j in able:
+            if i == j:
+                continue
+            same = np.delete(g.idx, [i, j], axis=1)
+            at = np.flatnonzero(ok & (same == same[b]).all(axis=1))
+            m = np.full((len(g.levels[j]), len(g.levels[i])), np.nan)
+            m[g.idx[at, j], g.idx[at, i]] = v[at]
+            rows = np.flatnonzero(np.isfinite(m).all(axis=1))
+            if len(rows) < 4:
+                continue
+            best = m[rows].argmin(axis=1)
+            if abs(int(best[-1]) - int(best[0])) < 2 or abs(float(pd.Series(best).corr(pd.Series(rows), method="spearman"))) < .8:
+                continue
+            lo, hi = m[rows[0]], m[rows[-1]]
+            cost = float(min(lo[best[-1]] - lo[best[0]], hi[best[0]] - hi[best[-1]]))
+            if cost > 4 * HARDLY * gap and (found is None or cost > found[0]):
+                found = cost, {"a": g.params[i], "b": g.params[j], "a1": g.levels[i][best[0]], "b1": g.levels[j][rows[0]],
+                               "a2": g.levels[i][best[-1]], "b2": g.levels[j][rows[-1]]}
+    return found[1] if found else None
+
+
+# ------------------------------------------------------------------ what separates those that hold
+
+def split(g: Grid, holds: np.ndarray, unnamed: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
+    """The one cut on one input with nine in ten of the sets right each way. None separates: said too - but not when some
+    values of one input do (a middle range, a choice), and nothing at all with few sets on a side."""
+    h = np.asarray(holds, bool)
+    yes, no = int(h.sum()), int((~h).sum())
+    if min(yes, no) < SPLIT_EACH:
+        return None
+
+    def pure(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+        """a of those that hold and b of the others are on the side that should hold: the worst of the four shares."""
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.nan_to_num(np.min([a / yes, (no - b) / no, a / (a + b), (no - b) / (no - b + yes - a)], axis=0))
+    best: Optional[Tuple[float, Dict[str, Any]]] = None
+    by_values = False
+    for j, c in enumerate(g.params):
+        m = len(g.levels[j])
+        if m < 2 or c in unnamed:
+            continue
+        code = g.idx[:, j]
+        p, q = np.bincount(code[h], minlength=m), np.bincount(code[~h], minlength=m)
+        if m > 20 and g.numeric[j]:                       # many values: in ten parts, or each value would be its own reason
+            part = np.minimum(np.cumsum(p + q) * 10 // (len(h) + 1), 9)
+            pp, qq = np.bincount(part, weights=p), np.bincount(part, weights=q)
+        else:
+            pp, qq = p.astype(float), q.astype(float)
+        take = pp > qq
+        by_values |= bool(pure(np.array([pp[take].sum()]), np.array([qq[take].sum()]))[0] >= SPLIT_PURE)
+        if not g.numeric[j]:
+            continue
+        a, b = np.cumsum(p)[:-1], np.cumsum(q)[:-1]       # up to each value
+        for side, s in (("low", pure(a, b)), ("high", pure(yes - a, no - b))):
+            i = int(np.argmax(s))
+            if s[i] >= SPLIT_PURE and (best is None or s[i] > best[0]):
+                low, low_yes = int(a[i] + b[i]), int(a[i])
+                here, there = (low_yes, low), (yes - low_yes, len(h) - low)
+                if side == "high":
+                    here, there = there, here
+                best = float(s[i]), said(f"split_{side}", input=c, value=g.levels[j][i if side == "low" else i + 1], yes=here[0], of=here[1],
+                                         yes2=there[0], of2=there[1])
+    return best[1] if best else None if by_values else said("no_split")
+
+
+# ------------------------------------------------------------------ the facts under the best
+
+def facts(g: Grid, tried: np.ndarray, holds: np.ndarray, limits: bool, best: Optional[int], space: Optional[Space]) -> List[Dict[str, Any]]:
+    n = int(tried.sum())
+    out: List[Dict[str, Any]] = []
+    if space is not None and space.sets and space.inside:
+        out.append(said("tried", n=space.inside, of=space.sets) if space.inside >= n else
+                   said("tried_more", n=space.inside, of=space.sets, more=n - space.inside))
+    elif n:
+        out.append(said("combinations", n=n))
+    if best is not None:
+        got = of = 0
+        steps = False                                     # inputs drawn from a range have nothing one step away
+        for j, c in enumerate(g.params):
+            if not g.numeric[j]:
+                continue
+            lv = g.levels[j].astype(float)
+            all_ = np.unique(np.concatenate([lv, np.asarray((space.values.get(c) if space else None) or [], float)]))
+            at = int(np.searchsorted(all_, lv[g.idx[best, j]]))
+            for k in (at - 1, at + 1):
+                if not 0 <= k < len(all_):
+                    continue
+                of += 1
+                i = int(np.searchsorted(lv, all_[k]))
+                if i < len(lv) and lv[i] == all_[k]:
+                    nb = g.idx[best].copy()
+                    nb[j] = i
+                    t = g.at.get(tuple(nb.tolist()))
+                    got += t is not None and bool(tried[t])
+            steps |= bool(space and space.values.get(c)) or len(lv) <= max(12, len(g.idx) // 2)
+        if of and (got or steps):
+            out.append(said("beside", n=got, of=of))
+    if limits and n >= SPLIT_EACH and holds[tried].all():
+        out.append(said("all_hold", n=n))
+    return out
+
+
+def space_of(study: Any, values: pd.DataFrame) -> Optional[Space]:
+    """The study's values to run, against the sets tried. None: no list of them, or its names are not the table's."""
+    from svcore import run_pool
+    try:
+        pool = run_pool.of_study(study)
+        if any(c not in values.columns for c in pool.names):
+            return None
+        raw = pool.raw
+        pool.taken = {tuple(run_pool._k(_py(x)) for x in r) for r in values[pool.names].drop_duplicates().itertuples(index=False, name=None)}
+        sets = pool.count()["sets"] if raw is not None and (not pool.constraints or raw <= MOST_SETS) else None
+        # an input that is no longer of the list (one more column in the table) makes several sets of one: not counted against it
+        inside = pool.taken_inside() if sets and len(pool.taken) == len(values) else 0
+    except Exception:                        # noqa: BLE001 - a study half set up has no list yet: the count alone is said
+        return None
+    lists = {a.name: [float(x) for x in a.values] for a in pool.axes
+             if a.values is not None and all(isinstance(x, (int, float, np.number)) and not isinstance(x, bool) for x in a.values)}
+    return Space(sets, inside, lists)
+
+
+# ------------------------------------------------------------------ an answer read
+
+def _silent(why: str, facts_: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    return {"said": [], "facts": facts_ or [], "split": None, "silent": why}
+
+
+def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = None) -> Dict[str, Any]:
+    """{said: at most three sentences, facts, split, silent: why nothing was looked for ("" - it was)} of an answer
+    (svcore/sweep/evaluate.py), on what it counts."""
+    from svcore.sweep.evaluate import grid_of, source_of
+    d = a["data"]
+    if p.n_sets > MOST_SETS:
+        return _silent("too_many")
+    holds, covered = d["#holds"] == 1, np.asarray(d["#covered"]) > 0
+    own = p.params
+    if q.get("options") or p.df[own].iloc[p.first_row].isna().any(axis=None):
+        return _silent("options")                         # a set of one design choice is no neighbour of another's
+    src = source_of(p.asked[0] if p.asked else p.df)
+    unnamed = [src] if src else []
+    g = grid_of(p)
+    rank = d["#rank"]
+    best = int(np.nanargmin(rank)) if np.isfinite(rank).any() else None
+    limits = bool(q.get("conditions"))
+    values = pd.DataFrame({c: d[c] for c in own})
+    f = facts(g, covered, holds, limits, best, space_of(study, values[covered]) if study is not None else None)
+    if any(w["code"] in ("runs_missing", "round_not_matched") for w in a.get("warnings") or []):
+        return _silent("runs_missing", [x for x in f if x["code"] != "all_hold"])
+    if (np.asarray(d["#covered"]) < p.n_combos).any():
+        return _silent("scenarios_missing", [x for x in f if x["code"] != "all_hold"])
+    out = {"said": [], "facts": f, "split": split(g, holds, unnamed) if limits else None, "silent": ""}
+    objs = q.get("objectives") or []
+    many = len(objs) >= 2 and "#score" in d
+    if best is None:
+        return {**out, "silent": "none_hold" if limits and not holds.any() else "no_goal"}
+    if q.get("rankBy") == "pareto" and len(objs) >= 2:
+        return {**out, "silent": "pareto"}
+    if q.get("robust"):                                   # ranked by the worst around each set: its own rule
+        return {**out, "silent": "robust"}
+    goal = q.get("goal") or {}
+    y = -np.asarray(d["#score"], float) if many else np.asarray(d["#goal"], float) * (1 if goal.get("direction", "max") == "min" else -1)
+    out["said"] = read(values, y, holds, "#score" if many else str(goal.get("column")), p.mc is not None and not p.mc.silent, unnamed, g)
+    return out
+
+
+def of_rank(study: Any, r: Dict[str, Any]) -> Dict[str, Any]:
+    """The same of a study's ranking (svcore/sweeps_common.rank): its rows as sets, their score as the goal."""
+    rows = r["rows"]
+    values = pd.DataFrame([x["values"] for x in rows], columns=r["shared"])
+    if not len(rows) or len(rows) > MOST_SETS or not r["shared"]:
+        return _silent("too_many" if rows else "no_goal")
+    if r.get("options") or values.isna().any(axis=None) or any(t["local"] for x in rows for t in x["tables"]):
+        return _silent("options")
+    g = Grid(None, values)
+    holds = np.array([bool(x["feasible"]) for x in rows])
+    tried = np.array([any(t["covered"] for t in x["tables"]) for x in rows])
+    best = next((i for i, x in enumerate(rows) if x["rank"] == 1), None)
+    limits = any(t.constraints for t in study.tables)
+    f = facts(g, tried, holds, limits, best, space_of(study, values[tried]))
+    if any(w["code"] in ("runs_missing", "round_not_matched") for w in r.get("warnings") or []):
+        return _silent("runs_missing", [x for x in f if x["code"] != "all_hold"])
+    if r["incomplete"] or any(t["status"] == "not_run" for x in rows for t in x["tables"]):
+        return _silent("scenarios_missing", [x for x in f if x["code"] != "all_hold"])
+    out = {"said": [], "facts": f, "split": split(g, holds) if limits else None, "silent": ""}
+    obj = study.tables[0].objective
+    if best is None or not obj.expr.strip():
+        return {**out, "silent": "none_hold" if best is None else "no_goal"}
+    if r["mode"] == "pareto":
+        return {**out, "silent": "pareto"}
+    from svcore.objective import scale_of, terms
+    y = np.array([np.nan if x["score"] is None else x["score"] for x in rows], float) * (1 if obj.sense == "min" else -1)
+    name, ts = obj.expr.strip(), terms(obj)
+    if ts:                                                # a weighted score; of one output: said in that output's own units
+        scale = scale_of(ts[0]) if len(ts) == 1 else None
+        name = str(ts[0]["column"]) if scale else "#score"
+        y = y * (scale[1] - scale[0]) if scale else y
+    out["said"] = read(values, y, holds, name, bool(r.get("monteCarlo")), (), g)
+    return out
+
+
+def lines_of(c: Dict[str, Any]) -> List[str]:
+    """For the command line: what is said, then the facts, then the split."""
+    return [x["text"] for x in [*c["said"], *c["facts"], *([c["split"]] if c["split"] else [])]]

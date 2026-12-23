@@ -505,6 +505,7 @@ def _best(s) -> Optional[Dict[str, Any]]:
         out["compare"] = r["monteCarlo"].get("compare")
     if r.get("computed_on"):                         # E4: what the star stands on, as the page says it
         out["computed_on"], out["warnings"] = r["computed_on"], r.get("warnings") or []
+    out["conclude"] = r["conclude"]
     return out
 
 
@@ -615,6 +616,9 @@ def cmd_show(a: argparse.Namespace) -> int:
         if m and "compare" in b:
             from svcore.montecarlo import verdict_text
             print(f"    {verdict_text(b['compare'], m['statistic'])}")
+    from svcore.sweep.conclude import lines_of
+    for line in lines_of(b["conclude"]) if b else []:
+        print("  " + line)
     for x in (d.get("options") or {}).get("branches", []):
         bb = x["best"] or {}
         print(f"  branch {x['branch']}{' (stopped)' if x['stopped'] else ''}: "

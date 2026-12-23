@@ -226,6 +226,7 @@ def sweep_evaluate(req: QuestionReq):
     if req.runs:
         out["runs"] = drawn_runs(p, a["data"]["#holds"], req)
     out.update(coverage(req.id, req.question))
+    out["conclude"] = concluded(req.id, req.question, p, a)
     out["seconds"] = round(time.perf_counter() - t0, 3)
     return out
 
@@ -275,6 +276,19 @@ def drawn_runs(p, holds, req: QuestionReq, names_of: Optional[np.ndarray] = None
         cols.append({"name": "#counted", **sweep.encode(counted[idx].astype(float))})
     return {"columns": cols, "sampled": r["sampled"], "total": r["total"], "n": int(len(idx)), "cap": cap,
             **({"kept": int(keep.sum())} if keep is not None else {}), **({"density": dens} if dens else {})}
+
+
+def concluded(tid: str, q: Dict[str, Any], p, a) -> Dict[str, Any]:
+    """SF-8: what the answer says in a few sentences (svcore/sweep/conclude.py), worked out once per answer - and again
+    when the study's values to run changed."""
+    from svcore import counted
+    from svcore.sweep.conclude import conclude
+    hit = counted.study_and_table(_get(tid).get("path") or "", q.get("study"))
+    s = hit[0] if hit else None
+    kept = a.get("_conclude")
+    if kept is None or kept[0] is not s:
+        kept = a["_conclude"] = (s, conclude(p, a, q, s))
+    return kept[1]
 
 
 def coverage(tid: str, q: Dict[str, Any]) -> Dict[str, Any]:
