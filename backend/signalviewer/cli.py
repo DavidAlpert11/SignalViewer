@@ -1411,6 +1411,12 @@ def cmd_sweep(a) -> int:
         q = sweep_question(a, df)
         if a.options:
             _sweep_options(a, df, q)
+        # a study's kept table: the rows its loop, Next runs and report count (A1)
+        from svcore import counted
+        paths = a.table if isinstance(a.table, list) else [a.table]
+        c = counted.of_table(paths[0]) if len(paths) == 1 and os.path.isfile(paths[0]) else None
+        if c is not None:
+            q["counting"] = c
         p = sweep.prepare(df, q)
         ans = sweep.answer(p, q)
         if a.options:

@@ -50,6 +50,8 @@ def missed(p: Prepared, q: Dict, source: str = "") -> Optional[Dict[str, Any]]:
     limit in each scenario they ran. `source`: the column that says which table a run came from."""
     if not p.holds or not p.n_sets or bool((p.covered == p.n_combos).all()) or "mc_seed" in (q.get("roles") or {}).values():
         return None
+    if p.counting is not None:               # a study's own table is judged strictly (A1)
+        return None
     ok = _rows_ok(p, q)
     if ok is None:
         return None

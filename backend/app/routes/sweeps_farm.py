@@ -209,7 +209,9 @@ def launcher_unmatched(req: UnmatchedReq):
     s = study_of(req)
     try:
         return launcher.choose_unmatched(s, launcher.get_round(s, req.round).round, req.choice)
-    except (launcher.LauncherError, ValueError, OSError) as e:
+    except launcher.LauncherError as e:
+        refuse(e)
+    except (ValueError, OSError) as e:
         fail(409, str(e))
 
 

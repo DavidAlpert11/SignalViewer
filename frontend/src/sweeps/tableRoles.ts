@@ -11,7 +11,7 @@ import type { Role as StudyRole, Study, StudyTable } from "./studyTypes";
 interface Col { name: string; kind: string; role: AreaRole }
 
 /** the columns the app writes into a round's table beside the inputs and the results */
-const OWN = new Set(["matched", "state", "program_run_id"]);
+const OWN = new Set(["matched", "state", "program_run_id", "program_state"]);
 const isOwn = (c: string) => OWN.has(c) || c.endsWith("_returned");
 
 /** The study runs its program (its tables are its own rounds), so a column it does not name came from the program. */

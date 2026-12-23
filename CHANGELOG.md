@@ -11,12 +11,28 @@
 
 ### Fixed
 
+- **Sweeps: one best everywhere.** Next runs, the study's report, Results and the command line now give the same best. When a set ran again its newest result counts; a crash never replaces a result; a set with a run that gave no result, or with an empty goal value, does not hold. **The best shown for an older study may change.**
+- **Sweeps: a result that comes back with slightly different inputs** (90 as 90.3) is counted under its run's number, with the values that were sent. When most rows of a round do not match its runs, none is counted and an example is said. Files left from an earlier round are no longer read as the new round's.
+- **Sweeps: every run that was sent is in the round's table**, the failed ones with their reason.
+- **Sweeps: two studies that use one program no longer mix.** A new study keeps its results in a folder of its own; older studies keep theirs; *Empty* is never chosen for you.
+- **Sweeps: a command that sends every run to one file** (a fixed `-per 7`) is stopped before the round, with a button that fixes it.
+- **Sweeps: Undo never takes a round away**, what you type while a round runs stays, and an open results table follows the study's columns, goal and limits at once.
+- **Sweeps: a study changed by the command line or an agent while it is open in the app keeps both sides' changes**; the app shows the other's by itself and asks only about a setting changed on both. One program runs a study at a time.
+- **Sweeps: a new study no longer shows the progress and tables of the one before.**
+- **Sweeps, ready tables: "0 hold" when each set was measured in only some scenarios.** The answer is now by what was measured: how many hold, the best at each scenario and in each table. Merged tables are compared, and their file name is no longer a condition.
+- **Sweeps: columns' roles are guessed from names and data together**, and each guess says why. The merged or added table is the one you work on, by its own name in the tab and the report. When a condition is not used, the page and the report say so.
+- **The automatic report says when it could not judge a table**, and what to do (it said all was well).
+- *Near the best* never leaves the range you typed, never refines a typed list and keeps whole numbers whole. A limit on an input (azimuth >= 80) also stops new runs that could not meet it.
 - **Sweeps: values typed as a list (`10, 20, 40`) left round 1 with nothing to run** ("list index out of range" under the command). One scenario with no values made a round drop all its other scenarios.
 - **Sweeps: after a round 1 that failed whole, other columns were not sent.** The app sent round 1 again with the old columns; it is now made again from the columns of now.
 - **Sweeps, *Start over* lost what was typed since the last save** (new columns); the study is saved first.
 - **Sweeps: a round that failed whole was not known to the page** until the study was opened again, so there was nothing to start over.
 - **Sweeps: an input with no values, or with words, was sent as 0** in round 1's start grid; it is now said.
 - **Sweeps, *Run settings*: "Unexpected error: list index out of range" under the command** (new in 1.62.0). With a program folder set, a study that gives no run yet - no table, or a condition on the inputs that leaves no set - now says why there is no run to show; a command that comes out empty is said too.
+
+### Changed
+
+- **Command line:** `study-loop` asks before it runs your programs; scripts need `--yes`. `study-set --set` refuses unknown fields and wrong values and leaves the file as it was. `sweep` compares several tables; an unknown `--role` is an error, and it exits 0 when sets hold where they were measured.
 
 ## 1.62.0 – 2026-12-23
 

@@ -3289,7 +3289,8 @@ def _own_columns(df: pd.DataFrame, echo: set, mine: Optional[pd.Series]) -> pd.D
             own &= txt != mine.reset_index(drop=True).astype(str)
         if own.any():
             out["program_run_id"] = rid.where(own)
-    return out
+    # the kept table's `state` says how the run went: a program's own column of that name must not be read as it
+    return out.rename(columns={"state": "program_state"})
 
 
 _ROUND_DIR = re.compile(r"(?:^|[\\/])round_(\d+)(?:[\\/]|$)")

@@ -31,7 +31,7 @@ from svcore import study as studies
 NO_RESULT = ("failed", "not_run")                      # a sent run with no result: its set does not hold
 NO_RUN = ("unmatched", "far", "foreign")               # never counted
 STATES = ("done", *NO_RESULT, *NO_RUN)
-KEPT = ("run_id", "round", "state", "matched", "program_run_id")      # the kept table's own columns: never a role
+KEPT = ("run_id", "round", "state", "matched", "program_run_id", "program_state")      # the kept table's own columns: never a role
 OLDEST = -1                                             # the "round" of a row of no round (the table a study began from)
 SHOWN = 5
 

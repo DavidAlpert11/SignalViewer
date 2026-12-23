@@ -197,6 +197,7 @@ function Sent({ s, which }: { s: TableState; which: React.ReactNode }) {
   if (!tb) return <>{which}<p className="empty-note rt-none nr-none">{error || t("swReading")}</p></>;
   const rep = tb.status.report, live = tb.live;
   const act = async (what: "rerun" | "merge") => {
+    if (what === "rerun" && isUnsaved() && !(await saveStudyDialog(t))) return;     // the server sends the saved command: the one on screen
     setBusy(true);
     try {
       if (what === "rerun") notify(t("nrRerunSent", { n: (await studyApi.rerunFailed(path)).again }));
