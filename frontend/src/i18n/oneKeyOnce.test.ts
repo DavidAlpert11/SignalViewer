@@ -13,6 +13,7 @@ import * as plots from "./plots";
 import * as common from "./common";
 import * as welcome from "./welcome";
 import * as study from "./study";
+import * as sweepsHelp from "./sweepsHelp";
 import * as commands from "./commands";
 import * as commandWords from "./commandWords";
 
@@ -21,7 +22,7 @@ import * as commandWords from "./commandWords";
 const AREAS: Record<string, Record<string, string>> = {
   sweeps: swEn, templates: templates.en, flightlog: flightlog.en, investigate: investigate.en, compare: compare.en,
   mapsAnd3d: mapsAnd3d.en, files: files.en, live: live.en, app: app.en, signals: signals.en, plots: plots.en,
-  common: common.en, welcome: welcome.en, study: study.en, commands: commands.en, commandWords: commandWords.en,
+  common: common.en, welcome: welcome.en, study: study.en, sweepsHelp: sweepsHelp.en, commands: commands.en, commandWords: commandWords.en,
 };
 
 describe("i18n keys", () => {
