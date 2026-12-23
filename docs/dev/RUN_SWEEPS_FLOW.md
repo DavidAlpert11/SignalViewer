@@ -104,8 +104,8 @@ Both must be simple; the second is how the area began and must not become worse.
 4. **Walk his path** end to end in the app, with an exe-like program in a `bin` folder with an XML, and the ready-table path;
    then the guides (en + he), the guided cases, the whole suites, and only then a release if he asks.
 
-## The plan (2026-12-23, after four fresh agents) - WAITING FOR THE OWNER'S YES, no code before it
-Sketches, the changes to the proposals and the seven questions as he sees them: `docs/dev/sketches/sweeps_4_plan.html`.
+## The plan (2026-12-23, after eight fresh agents) - WAITING FOR THE OWNER'S YES, no code before it
+Sketches, the changes to the proposals and the eight questions as he sees them: `docs/dev/sketches/sweeps_4_plan.html`.
 The agents' reports: `docs/dev/reviews/sf/` (exe, tables, architect, architect_controls = every control -> its new place,
 the saved files, merges with their files and tests; truth = the calculation's defects).
 
@@ -120,10 +120,30 @@ the test run offers the outputs it wrote. 6: show and count, no remove. 7: first
 also filters the next runs. 9: the kept file plus `counted`, `state`, and *Open its folder*. 10: the number decides, no question
 (0.1 % would ask about his own 90 -> 90.3); most rows far off -> count none and say so.
 
-**Order.** (1) The calculation, outside RN-2's files: Undo keeps rounds; one `counted_rows` for the loop, Results and the report (newest
-counted round per set, scenario, seed; rows of no run never counted); failed / missing runs are fails; rows by number; `fill`; roles from one
-definition; show is not count; a folder per study; `_source` as Option; roles guessed by names; the right table's name.
-(2) RN-2 in main. (3) Steps' order + one columns editor + one plot (large, risky; no release inside it). (4) One set-up, fill from a command, outputs from
-the test run. (5) Rounds table, *Computed on*, tables strip, export. (6) Walk both paths, guides en + he, cases, whole suites.
+**For people (owner, 2026-12-23: "how would a human behave").** Three agents played people who see only the screen (`h1`, `h2`, `h3` in the
+reports; tool: screenshots, mouse, keys). Scores today, next step / what to type / trust: 3-2-2, 2-1-1, 3-4-2. Rules for every screen, from their stops:
+1. Values as people say them (`20 to 80`, `20-80`, `20 עד 80`, a list) are understood, or one short question is asked (which step?); never taken silently as one value.
+2. Beside each field, while typing: what was understood (`9 values: 40, 45 ... 80`).
+3. An error is at its field, in the page's language, with a button that fixes it.
+4. What the button says is what runs: changed values and a changed command always reach the next run and a re-run; a small round 1 runs all of it.
+5. No round is sent when it must fail: a fixed run number or output folder in the command (all runs would write one file: "126 sent, 1 back, 0 failed").
+6. No star without "x of y runs came back" and how sure (the neighbours, the margin). Each set measured in one scenario only: the best per scenario, not "0 hold".
+7. A word is explained where it is met. set -> צירוף (with its columns' names), envelope -> values to run, scenario -> "must hold in all"; *start grid* goes (asked: question 8).
+The pasted line is answered by a table: what you wrote / what I understood / what changes each run, each row correctable. *Near the best* makes steps finer than the
+values typed. A ready table's main button is a page for the boss.
+
+**For an AI agent (`ai`).** An agent cannot do the whole path today. The command reader, the values reader, the set-up's parts, column and goal edits, the role guess and the checks
+(`code` + arguments; the page translates) live in `svcore`; page, CLI and MCP call the same functions (this replaces the architect's `setupFile.ts` and `fromCommand.ts`).
+New commands: `study-new`, `study-setup`, `study-try`, `study-preview`, `study-rounds`, `study-report`, `study-stop`, and `study-set --column / --goal / --condition`. Every step ships its command, its
+JSON and its line in the skill. The parity table: `ai.md`.
+
+**Order.** (1) The calculation and keeping the rounds, outside RN-2's files: Undo keeps rounds; **the page never saves over rounds run from outside** (CLI, an agent); one `counted_rows` for the loop,
+Results and the report (newest counted round per set, scenario, seed; rows of no run never counted); failed / missing runs are fails; rows by number; `fill`; roles from one definition;
+show is not count; a folder per study; `_source` as Option; roles by names and data together (a round table: from its study); the right table's name; the automatic report never says all is well when it found no parameter; `study-set --set` refuses unknown keys.
+(2) The shared readers, checks and commands in `svcore`. (3) RN-2 in main, with rules 1 - 6. (4) Steps' order + one columns editor + one plot, a sorted table under it (large, risky; no release inside it).
+(5) Start from a pasted command, one set-up. (6) Rounds table, *Computed on*, tables strip, the page for the boss, export. (7) **The people test again**: the same three tasks with
+fresh agents that see only the screen - all finish with no dead end, 4 of 5 at least in every score; an agent does the path with the skill only; then guides en + he, cases, whole suites, and ten minutes of a real colleague.
 The architect advised NOT to merge the two columns screens now; the exe engineer hit a dead end there in round 3. The plan
 takes the engineer's side for a study that runs (its own editor in every round); a ready table keeps its screen's code, same words.
+
+The tool of the people test is kept in `docs/dev/reviews/sf/people_test/` (its paths point to the scratchpad of the session that made it: change them first).

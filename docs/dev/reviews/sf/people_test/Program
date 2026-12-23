@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Like the owner's exe. Run from bin/:  ./Program -o stat/round_1 -per 7 -perdata 3 azimuth 40 ../model/config.xml:distance 1500 wind 0
+Writes <o>/result_<per>.csv, one row: per, inputs as the program knows them, miss, time, energy.
+PROGRAM_ROUND=1 -> writes azimuth slightly rounded (90 -> 90.3); PROGRAM_CASE=1 -> writes 'Azimuth'; azimuth > 170 fails."""
+import csv, math, os, sys
+a = sys.argv[1:]
+out, per, pairs, i = ".", "0", {}, 0
+while i < len(a):
+    if a[i] == "-o": out = a[i+1]; i += 2
+    elif a[i] == "-per": per = a[i+1]; i += 2
+    elif a[i] == "-perdata":
+        n = int(a[i+1]); i += 2
+        for _ in range(n): pairs[a[i]] = float(a[i+1]); i += 2
+    else: sys.exit("unknown argument " + a[i])
+g = lambda k, d: next((v for n, v in pairs.items() if n.split(":")[-1] == k), d)
+az, dist, wind = g("azimuth", 0), g("distance", 1500), g("wind", 0)
+if az > 170: sys.exit("azimuth out of range")
+az_out = az + 0.3 if os.environ.get("PROGRAM_ROUND") else az
+miss = abs(az - 62) * .8 + abs(dist - 1800) / 60 + abs(wind) * 1.5 + 2 * math.sin(az / 9)
+row = {"per": per, ("Azimuth" if os.environ.get("PROGRAM_CASE") else "azimuth"): az_out, "distance": dist, "wind": wind,
+       "miss": round(miss, 3), "time": round(dist / 90 + wind * .3, 3), "energy": round(dist * .02 + az * .1, 3)}
+os.makedirs(out, exist_ok=True)
+with open(os.path.join(out, f"result_{per}.csv"), "w", newline="") as f:
+    w = csv.DictWriter(f, row); w.writeheader(); w.writerow(row)
+print("miss", miss)
