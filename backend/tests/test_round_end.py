@@ -110,7 +110,7 @@ def test_a_queued_farm_is_merged_once_after_its_results_came_back(tmp_path):
     rep = st["report"]
     assert rep["ended"]["reason"] == "time_limit" and not rep["partial"] and rep["no_result_count"] == 1
     df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
-    assert sorted(df["a"]) == [1, 2, 4]
+    assert sorted(df["a"][df["state"] == "done"]) == [1, 2, 4]
     for _ in range(3):                                                    # idempotent: looked at again, not merged again
         L.status(S.load(s.path))
     assert _merges(tmp_path) == 1
@@ -207,7 +207,7 @@ def test_a_round_stopped_halfway_then_merged(tmp_path):
     assert rep["ended"]["reason"] == "stopped" and rep["partial"] and sorted(rep["no_result"]) == late
     assert rep["back"] == 2 and rep["missing"] + len(rep["failed"]) == 2
     df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
-    assert sorted(df["a"]) == [1, 2]
+    assert sorted(df["a"][df["state"] == "done"]) == [1, 2] and set(df["state"][df["a"] > 2]) == {"not_run"}
 
 
 # ------------------------------------------------------------------ B3: every row of a run, matched without a row step
@@ -253,7 +253,7 @@ def test_one_row_per_run_is_as_before_and_a_second_file_is_a_duplicate(tmp_path)
     st = L.status(s)
     assert st["duplicates"] == 1
     df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
-    assert list(df.columns) == ["y", "a", "run_id", "round"] and list(df["y"]) == [10, 20]
+    assert list(df.columns) == ["y", "a", "run_id", "round", "state"] and list(df["y"]) == [10, 20]
 
 
 def test_the_whole_table_grows_by_the_new_round_only(tmp_path, monkeypatch):

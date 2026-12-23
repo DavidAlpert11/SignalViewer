@@ -305,7 +305,7 @@ def test_a_new_command_alone_keeps_the_default_pool(tmp_path, capsys, monkeypatc
 def test_a_farm_done_runs_one_after_another_and_ends_when_they_return(tmp_path):
     """submit_returns "done" is today's farm: no pool, each submit command run in turn, the round's record finished
     when submit returns (before any poll)."""
-    s = _study(tmp_path, [sys.executable, "-c", "import time; time.sleep(0.05)"], submit_returns="done", local_workers=None)
+    s = _study(tmp_path, [sys.executable, "-c", "import time; time.sleep(0.05)", "{{run_index}}"], submit_returns="done", local_workers=None)
     out = L.submit(s)
     assert out["workers"] is None and out["mode"] == "run" and out["exit_code"] == 0
     rec = json.load(open(os.path.join(L.round_dir(s, s.history[0]), "submit.json")))
