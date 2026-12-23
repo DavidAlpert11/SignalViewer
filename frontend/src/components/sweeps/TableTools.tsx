@@ -6,7 +6,6 @@
    Export (the Data step's table menu) writes the table as edited. */
 import { useState } from "react";
 import DerivedEditor from "./DerivedEditor";
-import { ResultsOnly } from "./ColumnCells";
 import { chooseMany } from "../Overlays";
 import { OF_SEVERAL, TRANSFORMS, ofSeveral, takePreset, transform, type FormulaPreset } from "../../sweeps/formulaPreset";
 import { useT } from "../../i18n";
@@ -15,8 +14,7 @@ import type { CellFix } from "../../sweeps/model";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { Example } from "./Example";
 
-/** mark: a study's own table - these tools are the results' alone. */
-export default function TableTools({ study, mark }: { study: Study; mark?: boolean }) {
+export default function TableTools({ study }: { study: Study }) {
   const t = useT();
   const st = useSweeps.getState();
   const q = study.question;
@@ -58,7 +56,7 @@ export default function TableTools({ study, mark }: { study: Study; mark?: boole
   };
   return (
     <details className="sw-fold sw-table-tools" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary><b>{t("swTableTools")}</b> <span className="hint">{n || ""}</span>{mark && <> <ResultsOnly /></>}</summary>
+      <summary><b>{t("swTableTools")}</b> <span className="hint">{n || ""}</span></summary>
       <p className="hint">{t("swTableToolsHint")}</p>
       <div className="sw-tt-group sw-tt-formula">
         <b>{t("swNewFromFormula")}</b>

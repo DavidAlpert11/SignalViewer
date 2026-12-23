@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { inCommand } from "./midStudy";
 import { emptyQuestion, newGoal, type Question } from "./model";
-import { addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setEnvelope } from "./setup";
+import { addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setAssumedValue, setEnvelope, setPlanRole, setPrefer } from "./setup";
+import type { TFn } from "../i18n";
+import { en as words } from "../i18n/sweepsColumns";
+import { goalWords, goodWords } from "./goodWords";
+import { pasteColumns } from "./pasteColumns";
 import { goalToStudy, studyToGoal } from "./studyRoles";
 import { alsoWritten, ownTable } from "./tableRoles";
 
@@ -42,5 +46,28 @@ describe("SF-3: the columns editor", () => {
     s.launcher = { ...s.launcher, submit: ["p.exe"] };
     expect([ownTable(s, t), ownTable(s, { studyTable: "T2" }), ownTable(s, {})]).toEqual([t, null, null]);
     expect(alsoWritten(s, t, ["az"])).toEqual(["time"]);
+  });
+});
+
+describe("T2: the lean Columns screen", () => {
+  const t = ((k: string, v?: Record<string, string | number>) => Object.entries(v ?? {}).reduce((s, [a, b]) => s.replace(`{${a}}`, String(b)), (words as Record<string, string>)[k] ?? k)) as TFn;
+  const bare = (s: string) => s.replace(/[\u2066-\u2069]/g, "");
+  it("says what is asked of a column, and the whole goal, in words", () => {
+    expect([goodWords(t, { limits: {} }), goodWords(t, { limits: { "<=": 30 }, direction: "min" }), goodWords(t, { limits: { ">=": 1, "<=": 3 } }), goodWords(t, { limits: {}, direction: "max", share: 0.75 })])
+      .toEqual(["", "at most 30, as small as possible", "1 to 3", "as large as possible (75%)"]);
+    expect(bare(goalWords(t, { miss: { "<=": 30 } }, [{ column: "miss", direction: "min", weight: 1 }], ["overshoot < 4"]))).toBe("miss at most 30, as small as possible; overshoot < 4");
+    expect(bare(goalWords(t, {}, [], [], "a + b", "max"))).toBe("a + b as large as possible");
+  });
+  it("the value assumed and the value rather taken follow their column, and go with its kind", () => {
+    let s = setEnvelope(setPlanRole(newSetupStudy("x"), "m", "assume"), "m", "80, 100, 120");
+    s = setPrefer(setEnvelope(setPlanRole(s, "g", "param"), "g", "0.6, 1"), "g", 1);
+    s = renameColumn(renameColumn(setAssumedValue(s, "m", 100), "m", "mass"), "g", "gain");
+    expect([s.assumed, s.prefer]).toEqual([{ mass: 100 }, { gain: 1 }]);
+    s = dropColumn(setPlanRole(s, "mass", "param"), "gain");
+    expect(["assumed" in s, "prefer" in s]).toEqual([false, false]);
+  });
+  it("a pasted line may name the file", () => {
+    const { study } = pasteColumns(newSetupStudy("x"), "gain\t0.6, 1\tparameter\t../model/config.xml");
+    expect([planColumns(study)[0].text, study.launcher?.sources]).toEqual(["0.6, 1", { gain: "../model/config.xml" }]);
   });
 });

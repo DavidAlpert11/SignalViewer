@@ -1,6 +1,8 @@
 """SX4 (owner, 2026-12-13: "changes of values by a formula: deg -> rad, sin, cos, the mean of colA and colB"): Table
 tools opens with *New column from a formula* - a column and a one-click transform fill the one editor; the mean of
 several columns too; a column's axis menu leads to the same editor. *Correct one cell* is last, folded."""
+import re
+
 import pytest
 
 pytest.importorskip("playwright.sync_api")
@@ -9,10 +11,10 @@ from test_sweeps_flow import _fresh, _idle, _step  # noqa: E402
 
 
 def _tools(pg):
-    tools = pg.locator(".sw-table-tools")
-    if not tools.evaluate("e => e.open"):
-        tools.locator("summary").first.click()
-    return tools
+    if not pg.locator(".ec-part[data-part=tools]").count():
+        pg.locator(".ec-more").click()
+        pg.locator(".menu.ctx button", has_text=re.compile("Table tools|כלי טבלה")).click()
+    return pg.locator(".sw-table-tools")
 
 
 def test_a_transform_and_the_mean_of_several(pg):
@@ -30,7 +32,7 @@ def test_a_transform_and_the_mean_of_several(pg):
     assert ed.locator("input[role=combobox]").input_value() == "deg2rad(roll_error_deg)"
     pg.wait_for_selector(".sw-derived-editor .sw-formula-ok")
     ed.locator(".sw-derived-save").click()
-    pg.wait_for_selector(".sw-derived b[title='roll_error_deg_rad']")
+    pg.wait_for_selector(".sw-goal-table tr[data-col='roll_error_deg_rad']")
     # the mean of two columns: picked, the formula filled in
     tools.locator(".sw-pill[data-several=mean]").click()
     dlg = pg.locator(".dialog")
@@ -40,13 +42,13 @@ def test_a_transform_and_the_mean_of_several(pg):
     assert tools.locator(".sw-derived-editor input[role=combobox]").input_value() == "mean(roll_error_deg, overshoot_pct)"
     pg.wait_for_selector(".sw-derived-editor .sw-formula-ok")
     tools.locator(".sw-derived-save").click()
-    pg.wait_for_selector(".sw-derived b[title='mean_roll_error_deg_overshoot_pct']")
+    pg.wait_for_selector(".sw-goal-table tr[data-col='mean_roll_error_deg_overshoot_pct']")
     _idle(pg)
 
 
 def test_from_a_columns_axis_menu(pg):
     _fresh(pg)
-    _step(pg, "results")
+    _step(pg, "raw")                                            # the lines are Data's
     pg.wait_for_selector(".pp-axis-name")
     _idle(pg)
     pg.locator(".pp-axis-name").nth(1).click()

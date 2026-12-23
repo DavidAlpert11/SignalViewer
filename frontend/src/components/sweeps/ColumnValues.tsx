@@ -50,8 +50,8 @@ const draftKey = (name: string): string => `${useStudyPanel.getState().path}|${u
 
 /** The values to run of one input. A text in the app's own syntax is written as it is; other words are read by the
  *  server and written in it, one Undo step; a question is asked under the field, never taken as one value. `words`: text
- *  values are values here. onDone: written after a choice (the caller puts the focus back). */
-export function ValuesCell({ name, value, words, held, label, seen, choices, warn, onEnter, onDone }: { name: string; value: string; words: boolean; held: boolean; label: string; seen?: string; choices: boolean; warn: boolean; onEnter: () => void; onDone: () => void }) {
+ *  values are values here. none: said while there are no values. onDone: written after a choice (the caller puts the focus back). */
+export function ValuesCell({ name, value, words, held, label, seen, choices, none, onEnter, onDone }: { name: string; value: string; words: boolean; held: boolean; label: string; seen?: string; choices: boolean; none: string; onEnter: () => void; onDone: () => void }) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const turn = useRef(0);                                  // a later typing, or a choice, makes an earlier answer late
@@ -86,13 +86,15 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, war
   const put = (x: string) => { turn.current++; if (x === value) { drafts.delete(draftKey(name)); setLive(null); redraw(); } else write(x); onDone(); };
   return (
     <>
-      <input key={shown} ref={input} className={`su-in pl-text${warn ? " warn" : ""}`} defaultValue={shown} aria-label={label} dir="ltr"
+      <input key={shown} ref={input} className={`su-in pl-text${none ? " warn" : ""}`} defaultValue={shown} aria-label={label} dir="ltr"
         onChange={(e) => { turn.current++; setLive(e.target.value); }}
         onBlur={(e) => { if (live !== null) commit(e.target.value); }}
         onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); if (!e.ctrlKey && !e.metaKey) onEnter(); } }} />
       {seen ? <Example say="seen" text={seen} /> : choices ? <Example say="option" text="A, B" /> : <Example say={held ? "scenario" : "values"} field="values" column={name} />}
       {/* a choice is pressed with the caret still in the field: leaving it would write the text the choice replaces */}
       {!!text.trim() && reading && <span className="pl-read" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}><ReadLine reading={reading} onPut={put} /></span>}
+      {/* (while something is typed, what was understood is said - not that there is nothing) */}
+      {none && !text.trim() && <span className="sw-warn pl-no-values">{none}</span>}
       {draft !== null && value && <span className="sw-warn pl-not-taken">{t("ecNotTaken", { v: `\u2068${value}\u2069` })}</span>}
     </>
   );
@@ -102,9 +104,18 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, war
 export function KindAsk({ name }: { name: string }) {
   const t = useT();
   return (
-    <span className="rl warning pl-kind" role="group" data-ask="kind">{t("ecKindAsk", { c: `\u2068${name}\u2069` })}{" "}
+    <span className="rl warning ec-kind" role="group" data-ask="kind">{t("ecKindAsk")}{" "}
       {(["param", "hold"] as const).map((r) => <button key={r} type="button" className="btn outline sm" data-kind={r}
         onClick={() => editStudy((s) => answerKind(s, name, r))}>{t(r === "param" ? "ecKindParam" : "ecKindHold")}</button>)}</span>
+  );
+}
+
+/** T2.10: a working assumption with several values - which of them is assumed. */
+export function AssumeAsk({ values, onPick }: { values: (number | string)[]; onPick: (v: number | string) => void }) {
+  const t = useT();
+  return (
+    <span className="rl warning ec-kind" role="group" data-ask="assumed">{t("ecAssumeAsk")}{" "}
+      {values.slice(0, 6).map((v) => <button key={String(v)} type="button" className="btn outline sm" data-assumed={String(v)} onClick={() => onPick(v)}>{String(v)}</button>)}{" "}<span className="hint">{t("ecAssumeShort")}</span></span>
   );
 }
 

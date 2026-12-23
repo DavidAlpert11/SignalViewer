@@ -8,19 +8,21 @@
 
    A line that cannot be read is said by its number; the rest is taken. Pure functions. */
 import { baseOf } from "./columnRoles";
-import { mcOf, parseValues, planRole, readSeeds, setAsked, setEnvelope, setMonteCarlo, setPlanRole, type PlanRole } from "./setup";
+import { mcOf, parseValues, planRole, readSeeds, setAsked, setEnvelope, setMonteCarlo, setPlanRole, setSource, type PlanRole } from "./setup";
 import type { Study } from "./studyTypes";
 
-interface PastedRow { line: number; name: string; values: string; role: PlanRole | null }
+interface PastedRow { line: number; name: string; values: string; role: PlanRole | null; file: string }
+/** a cell that names the file the variable is a field of */
+const FILE = /\.(?:xml|json|ini|ya?ml|cfg|conf|toml|txt)$/i;
 
 /** The words of the role list in both languages (typed in, not shown: pasteColumns.test.ts holds them to the list's
  *  own), and the short ones of a columns file. */
 export const ROLE_WORDS: Record<string, PlanRole> = {
-  parameter: "param", param: "param", "פרמטר": "param", "בוחרים אותו": "param",
+  parameter: "param", param: "param", "פרמטר": "param", "בוחרים אותו": "param", "you choose it": "param",
   "option (compare)": "option", option: "option", "אפשרות (השוואה)": "option", "אפשרות": "option",
-  output: "output", "פלט": "output", "תוצאה": "output",
-  scenario: "hold", "תרחיש": "hold", "חייב לעמוד בכל הערכים": "hold",
-  "working assumption": "assume", assumption: "assume", "הנחת עבודה": "assume",
+  output: "output", "פלט": "output", "תוצאה": "output", "a result": "output", result: "output",
+  scenario: "hold", "תרחיש": "hold", "חייב לעמוד בכל הערכים": "hold", "must hold in every value": "hold",
+  "working assumption": "assume", assumption: "assume", "הנחת עבודה": "assume", "assumed, may turn out otherwise": "assume", "הנחה, אולי יהיה אחרת": "assume",
   "monte carlo seed": "mc_seed", seed: "mc_seed", "זרע מונטה קרלו": "mc_seed",
   "not used": "ignore", ignore: "ignore", "לא בשימוש": "ignore",
 };
@@ -44,7 +46,8 @@ export function parsePaste(text: string): { rows: PastedRow[]; bad: number[] } {
     const cells = (tab ? rest.split("\t") : rest.replace(/"/g, "").split(/[,;]/)).map(bare).filter(Boolean);
     const k = tab ? cells.findIndex((c) => roleOf(c)) : roleOf(cells[0] ?? "") ? 0 : roleOf(cells[cells.length - 1] ?? "") ? cells.length - 1 : -1;
     const role = k >= 0 ? roleOf(cells[k]) : null;
-    rows.push({ line: i + 1, name, role, values: cells.filter((_, j) => j !== k).join(", ") });
+    const f = cells.findIndex((c) => FILE.test(c));
+    rows.push({ line: i + 1, name, role, file: f >= 0 ? cells[f] : "", values: cells.filter((_, j) => j !== k && j !== f).join(", ") });
   });
   return { rows, bad };
 }
@@ -60,7 +63,7 @@ const numbers = (text: string): boolean => {
 export function pasteColumns(s: Study, text: string): { study: Study; taken: number; bad: number[] } {
   const { rows, bad } = parsePaste(text);
   let taken = 0;
-  for (const { line, name, values, role: said } of rows) {
+  for (const { line, name, values, role: said, file } of rows) {
     const role = said ?? (mcOf(s)?.column === name ? "mc_seed" : planRole(s, name) ?? "param"), base = baseOf(role);
     if (values && ((role === "param" && !numbers(values)) || (role === "mc_seed" && !readSeeds(values)?.length)
       || (!said && (base === "output" || base === "ignore")))) { bad.push(line); continue; }        // an output has no values to run
@@ -70,6 +73,7 @@ export function pasteColumns(s: Study, text: string): { study: Study; taken: num
       s = setPlanRole(s, name, role);
       if (said || fresh) s = setAsked(s, name, !said);          // D5: a new input with no role on its line is asked about
       if (values && (base === "param" || base === "hold")) s = setEnvelope(s, name, values);
+      if (file && (base === "param" || base === "hold")) s = setSource(s, name, file);
     }
     taken++;
   }

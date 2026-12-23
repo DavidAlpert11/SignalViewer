@@ -40,6 +40,8 @@ UNREACHABLE = """() => {
 def _check_steps(pg, path):
     out = {}
     for step in STEPS:
+        if not pg.locator(f".sw-step-btn[data-flow={step}]").count():        # a ready table has no Run until it is asked for
+            continue
         pg.locator(f".sw-step-btn[data-flow={step}]").click()
         pg.wait_for_selector(f".sw-flow[data-flow={step}]")
         pg.wait_for_timeout(600)
@@ -62,7 +64,7 @@ def test_run_from_the_app_every_step_reachable(pg, lang):
     pg.locator(".sw-step-btn[data-flow=columns]").click()
     pg.wait_for_selector(".pl-cols")
     # the Goal table: its last column (what to optimise) is wholly in the window, beside the side panel
-    box = pg.locator(".pl-cols tr[data-col='energy'] select.pg-opt").bounding_box()
+    box = pg.locator(".pl-cols tr[data-col='energy'] .gw-open").bounding_box()
     assert box and box["x"] >= 0 and box["x"] + box["width"] <= 1280
     # ... and seen without scrolling the table sideways (the 720 px cap cut its last columns)
     assert pg.evaluate("(() => { const w = document.querySelector('.pl-cols').closest('.sw-table-wrap'); return w.scrollWidth <= w.clientWidth + 1; })()")

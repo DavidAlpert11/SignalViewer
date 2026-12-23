@@ -3,10 +3,12 @@ to set the rest"): the Columns table typed as a spreadsheet - the rows stay wher
 pasted from Excel; the command of Next runs goes in their order; a column with no values says so."""
 import json
 import os
+import re
 
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import limit, optimize, part, row_menu  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _field, _flow, _study, _to_sweeps  # noqa: E402
 
@@ -67,8 +69,8 @@ def test_a_list_is_typed_with_the_keyboard_and_each_row_stays_in_its_place(pg):
     pg.keyboard.press("Tab")
     _is(pg, FOCUS, "height values")
     pg.keyboard.type("1:1:3")
-    pg.keyboard.press("Tab")                                                   # its at least (a parameter has one)
-    _is(pg, FOCUS, "height INPUT/4")
+    pg.keyboard.press("Tab")                                                   # its row's menu (a limit on an input is there)
+    _is(pg, FOCUS, "height BUTTON/5")
     _is(pg, "document.querySelector('.pl-cols tr[data-col=height] .pl-count').innerText", "3")
     # a rename keeps the row and the way of the Tab; a name there already is not taken twice
     pg.locator(".pl-cols tr[data-col=height] .sw-col-name input").focus()
@@ -108,9 +110,9 @@ def test_rows_move_by_the_keys_and_the_buttons_and_the_command_follows(pg):
     _is(pg, FOCUS, "wind SELECT/1")
     pg.keyboard.press("Alt+ArrowUp")                                          # the first: stays
     _is(pg, FOCUS, "wind SELECT/1")
-    pg.locator(".pl-cols tr[data-col=azimuth] [aria-label='Move azimuth down']").click()
+    row_menu(pg, "azimuth", "Move down")
     _is(pg, ORDER, "wind,distance,azimuth")
-    _is(pg, FOCUS, "azimuth BUTTON/7")
+    _is(pg, FOCUS, "azimuth BUTTON/5")
     pg.keyboard.press("Control+z")
     _is(pg, ORDER, "wind,azimuth,distance")
     pg.keyboard.press("Control+y")
@@ -202,10 +204,53 @@ def test_values_are_read_as_people_say_them_and_the_kind_is_asked(pg):
     pg.locator(".pl-cols tr[data-col=wind] [data-put='0:5:10']").click()
     pg.wait_for_function("window.__svStudy.state().study.start.scenarios.T1.wind.length === 3")
     pg.locator(".pl-cols tr[data-col=distance] [data-kind=param]").click()
-    pg.wait_for_function("document.querySelector('.pl-runs-of')?.innerText.includes('= 54 runs')")
+    pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '54' && document.querySelector('.pl-runs-of').innerText.includes('9 azimuth × 3 wind × 2 distance')")
     for lang in ("en", "he"):
         set_language(pg, lang)
         _shot(pg, f"{lang}_1440_kinds")
     set_language(pg, "en")
     pg.locator(".pl-cols thead [data-help=values]").click()
     pg.locator(".fh-box .fh-example").wait_for()
+
+
+def test_the_lean_screen_good_when_what_it_is_and_more(pg):
+    """T2 / T3 (owner, 2026-12-23: the leaner screens): the answer on top with its reason; *Good when* is one cell opened by a
+    press; the value assumed and the value rather taken are said in *What it is*; a part in use is one line on the page and
+    everything rarer at most two presses away; no English line on the Hebrew screen, and not "no values" beside a value."""
+    _nothing(pg)
+    _paste(pg, "azimuth\t20:20:140\tparameter\nwind\t\tscenario\ngain\t0.6, 1, 1.4\tparameter\t../model/config.xml\npayload\t80, 100, 120\tassumption\nmiss\t\toutput\ntime\t\toutput")
+    pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '63'")
+    assert pg.locator(".pl-file[data-source=gain]").inner_text().replace("\u2066", "").replace("\u2069", "") == "in config.xml"
+    assert pg.locator(".sw-plan aside").count() == 0 and pg.locator(".sw-plan .btn.primary").count() == 1
+    # while it is typed: what was understood, not that there is nothing
+    pg.locator(".pl-cols tr[data-col=wind] .pl-no-values").wait_for()
+    pg.locator(".pl-cols tr[data-col=wind] .pl-text").fill("1")
+    pg.locator(".pl-cols tr[data-col=wind] .rl[data-count='1']").wait_for()
+    assert pg.locator(".pl-cols tr[data-col=wind] .pl-no-values").count() == 0
+    # the assumption asked, the preference from the row's menu
+    pg.locator(".pl-cols tr[data-col=payload] [data-assumed='100']").click()
+    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=payload] .sw-role').selectedOptions[0].text === 'assumed 100, may turn out otherwise'")
+    assert _study(pg, "s.assumed") == {"payload": 100}
+    row_menu(pg, "gain", "rather take")
+    pg.locator(".dialog.small select").select_option("1")
+    pg.locator(".dialog.small .btn.primary").click()
+    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=gain] .sw-role').selectedOptions[0].text === 'you choose it, rather 1'")
+    assert _study(pg, "s.prefer") == {"gain": 1}
+    # good when: empty, a limit, a goal, in words - and the whole goal on top
+    miss = pg.locator(".pl-cols tr[data-col=miss] .gw-open")
+    assert miss.inner_text() == "+ limit or goal"
+    limit(pg, "miss", "<=", 30)
+    optimize(pg, "miss", "min")
+    pg.locator(".ec-answer").click()
+    _is(pg, "document.querySelector('.pl-cols tr[data-col=miss] .gw-open').innerText", "at most 30, as small as possible")
+    assert "miss at most 30, as small as possible." in re.sub("[\u2066-\u2069]", "", pg.locator(".pg-now").inner_text())
+    # a part, two presses away; in use: one line
+    part(pg, "conditions").locator(".pl-cond-text").fill("azimuth * gain < 100")
+    pg.locator(".ec-part-close").click()
+    pg.locator(".ec-used[data-part=conditions]", has_text="azimuth * gain < 100").wait_for()
+    # an input with nothing to run: said in its row and on top, in the page's language only
+    _field(pg, ".pl-cols tr[data-col=azimuth] .pl-text", "")
+    set_language(pg, "he")
+    pg.wait_for_timeout(600)
+    assert "values to run yet" not in pg.locator(".sw-plan").inner_text()
+    set_language(pg, "en")

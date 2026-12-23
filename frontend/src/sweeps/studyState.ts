@@ -52,6 +52,8 @@ export const emptyCommon = (): StudyPanelState => ({ open: false, demo: false, p
  *  2026-11-16 §7a, flow.ts); "" = as before (the table, or the panel). */
 export type Part = "" | "new" | "setup" | "table" | "together" | "about" | "run"   // about: a demo study's explanation (C9)
   | "data" | "results";   // EV0b: a study file's step with no table open (flow.ts PLAN_PARTS)
+/** Columns' rarer parts, each a line of its *More* menu. */
+export type ColumnsPart = "goal" | "goals" | "links" | "conditions" | "options" | "mc" | "scenarios" | "new" | "tools" | "name";
 
 /** One Undo for the whole area (C4): which part each step was made in, oldest first - `"setup"` (the study
  *  file) or `"t:" + tableId` (a table's question, roles, view). Undo takes the newest and undoes it there. */
@@ -240,6 +242,10 @@ export interface SweepsState {
   leftHidden: boolean;
   /** the goal's "More options" open (for this session) */
   goalMore: boolean;
+  /** the part of Columns open on its page (*More*: linked, Monte Carlo, Table tools...), and the column whose *Good when*
+   *  is being set */
+  columnsPart: ColumnsPart | null;
+  goodOpen: string | null;
   setLeftHidden: (hidden: boolean) => void;
   /** MS-1: a table's empty columns (no value in any run) are hidden in Data - by table id; this session only */
   emptyHidden: Record<string, boolean>;
@@ -405,7 +411,7 @@ export function wireQuestion(s: Study): WireQuestion {
     ...(q.robust && Object.keys(q.robust).length ? { robust: q.robust } : {}),
     ...(q.cells?.length ? { cells: q.cells } : {}), ...(q.rowFilter?.trim() ? { rowFilter: q.rowFilter.trim() } : {}),
     ...(q.objectives.length >= 2 && q.rankBy === "pareto" ? { rankBy: "pareto" as const } : {}),
-    ...(q.options ? { options: q.options } : {}), ...(q.assumed && Object.keys(q.assumed).length ? { assumed: q.assumed } : {}),
+    ...(q.options ? { options: q.options } : {}), ...(q.assumed ? { assumed: q.assumed } : {}),
     ...(counts ? { study: counts } : {}), ...(q.sourcesNotCounted?.length && !counts ? { sources_not_counted: q.sourcesNotCounted } : {}),
     ...(q.monteCarlo && Object.values(roles).includes("mc_seed") ? { monteCarlo: q.monteCarlo } : {}) };
 }
