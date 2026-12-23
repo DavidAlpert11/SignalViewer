@@ -239,3 +239,13 @@ merged areas' backend tests, once. The agents' opinions: at the design (done) an
 5. *Details*: a tick per row, Shift+click for a range, the head's tick is all / none. Field and ticks are one state: nobody has to type. More than 6 tables: the same list with a search, no field.
 6. The same words in the plot's *Show* and in the CLI: `study-rounds --count 1-5,9,10` means exactly these.
 7. The sentence shortens itself: "Computed on 7 of 12 rounds (1-5, 9, 10)".
+
+**N. A table from outside, in the middle of a study (owner, 2026-12-23: "will he have to open everything again?") - PROPOSED, the agents are asked.**
+1. *+ Table* on the strip (Data, Results), or a file dropped there. The study stays as it is; the file is never changed. One card opens in place: "old_runs.csv · 120 rows. What is it?" with three choices, the likely one marked by how its columns fit; nothing is computed until one is pressed:
+   a. **More runs of the same program - join them.** Counted with the rounds (as older than round 1: a round's result wins), and the next rounds learn from them.
+   b. **Something to compare with** (another design, a measurement). A chip of its own, the same goal and limits, its own best beside the study's ("best of rounds 9.8 · best of design_B 11.2"); never in the star, never in what the next rounds learn.
+   c. **Another matter.** Opens as its own work; this study waits (*Back to my study*).
+2. For a and b, the columns side by side: study's column / file's column (matched by name, case and unit endings ignored) / the ranges of both. Asked only where needed: an input the file lacks ("gain is not in the file: which value did it have?"), a name that fits none, ranges that look like other units ("distance 1.5-2.5 in the file, 1500-2500 here: km?" -> x 1000). Extra columns are listed as not used.
+3. One line says the result before pressing: "120 rows join: 96 new combinations, 24 were run in the rounds already (the rounds' results stay)".
+4. Changing one's mind: on the chip's menu *Join / Only compare / Take out*; each one Undo. The chip says which it is ("joined", "to compare").
+5. The kept table and the exports have a `source` column (round N / the file's name). CLI: `study-add-table STUDY FILE --as join|compare --match a=b --value gain=0.8`.
