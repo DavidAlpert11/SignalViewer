@@ -5,6 +5,7 @@ import base64
 import json
 import logging
 import os
+import re
 import threading
 import weakref
 from contextvars import ContextVar
@@ -99,6 +100,61 @@ def y_reference(y: np.ndarray) -> float:
 
 def fail(status: int, message: str) -> NoReturn:
     raise HTTPException(status_code=status, detail=message)
+
+
+_TMP_NAME = re.compile(r"^\.(.+)\.\d+-\d+\.tmp(\.[^.]*)?$")      # svcore/atomic.py's temporary name of a target
+
+
+def write_error_text(exc: OSError) -> Optional[str]:
+    """RB-1: a failed save in an engineer's words - which file, why, what to do - instead of "Unexpected error:
+    [Errno 28] ... '/x/.out.7340-1401.tmp.csv' ... report it". The file named is the one asked for (the hidden
+    temporary file the writing goes through is an implementation detail). None: not an error of writing somewhere
+    (the general handler answers)."""
+    import errno
+    no = exc.errno
+    path = str(exc.filename or "")
+    d, name = os.path.split(path)
+    m = _TMP_NAME.match(name)
+    if m:
+        name = m.group(1) + (m.group(2) or "")
+        path = os.path.join(d, name)
+    where = path or "the file"
+    folder = d or "the folder"
+    if no in (errno.EACCES, errno.EPERM, errno.EROFS):
+        return (f"Could not write {where}: the folder {folder} cannot be written to (no permission, or it is read-only). "
+                "Choose another folder.")
+    if no in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
+        return f"Could not write {where}: the disk is full - nothing was changed. Free space, or choose another folder."
+    if no == errno.ENAMETOOLONG:
+        return (f"Could not write {name[:60]}{'...' if len(name) > 60 else ''}: the file name is too long for this disk "
+                f"({len(name)} characters; the limit is usually 255). Use a shorter name.")
+    return None
+
+
+SESSION_VERSION = 3              # the newest session file this app writes and knows
+TEMPLATE_VERSION = 2
+
+
+def read_json_file(path: str, what: str) -> Any:
+    """RB-1: a JSON file of the app's (a session, a template) read, or a ValueError in the user's words - "The file
+    <name> is not a valid <what>: <where>" - instead of the parser's ("Unterminated string starting at: line 1 column
+    4149 (char 4148)")."""
+    name = os.path.basename(path)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"The file {name} is not a valid {what}: it is cut off or damaged at line {e.lineno}, column {e.colno} "
+                         f"({e.msg}). Use an earlier copy of it.") from None
+    except UnicodeDecodeError:
+        raise ValueError(f"The file {name} is not a valid {what}: it is not text (JSON). Choose the file Signal Viewer saved.") from None
+
+
+def newer_than(doc: Any, reads: int) -> Optional[Dict[str, int]]:
+    """RB-1: {version, reads} when a file says it was made by a newer version than this app knows (the page says so
+    once: what this version does not know is left out); None otherwise."""
+    v = doc.get("version") if isinstance(doc, dict) else None
+    return {"version": v, "reads": reads} if isinstance(v, int) and not isinstance(v, bool) and v > reads else None
 
 
 def reveal_folder(folder: str) -> None:

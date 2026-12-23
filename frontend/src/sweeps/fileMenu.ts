@@ -44,13 +44,41 @@ export async function openResults(t: TFn, study = false): Promise<void> {
   await (study ? haveResults(k.folder) : useSweeps.getState().open(k.folder));
 }
 
+/** RB-1: a .svsweep read - damaged JSON says the file and where (not "Unterminated string in JSON at position 1635"),
+ *  a shape that is no study is "not a study" (not "i.columns.map is not a function"), a newer version opens with one
+ *  notice. */
+async function readSaved(p: string): Promise<SavedStudy> {
+  const text = (await sweepApi.loadText(p)).text;
+  const [{ useApp }, { translate }, { sayNewerFile }] = await Promise.all([import("../store"), import("../i18n"), import("../files")]);
+  const lang = useApp.getState().lang;
+  let doc: unknown;
+  try { doc = JSON.parse(text); }
+  catch (e) { throw new Error(translate(lang, "fileNotValid", { name: p.split(/[\\/]/).pop() ?? p, what: translate(lang, "fileWhatStudy"), where: jsonWhere(text, e) })); }
+  const d = doc as SavedStudy & { version?: unknown };
+  if (!d || typeof d !== "object" || Array.isArray(d) || (d.columns !== undefined && !Array.isArray(d.columns))) return { kind: "" } as unknown as SavedStudy;
+  if (typeof d.version === "number" && d.version > SWEEP_FILE_VERSION) sayNewerFile({ version: d.version, reads: SWEEP_FILE_VERSION });
+  return d;
+}
+/** the newest .svsweep this app writes and knows */
+export const SWEEP_FILE_VERSION = 1;
+/** Where a JSON text stops being JSON: "line 107, column 8" from the parser's position (or its own words). */
+export function jsonWhere(text: string, e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  const lc = /line (\d+) column (\d+)/.exec(msg);
+  if (lc) return `line ${lc[1]}, column ${lc[2]}`;
+  const at = /position (\d+)/.exec(msg);
+  if (!at) return text.trim() ? msg : "the file is empty";
+  const before = text.slice(0, Number(at[1]));
+  return `line ${before.split("\n").length}, column ${before.length - before.lastIndexOf("\n")}`;
+}
+
 /** C10: one *Open a saved study* for either kind - a table's `.svsweep` or a study file (`.svstudy.json`). */
 export async function openStudy(title: string): Promise<string> {
   const p = await pickPath({ mode: "open", title, exts: [STUDY_EXT, STUDY_FILE_EXT, ".json"] });
   if (!p) return "";
   try {
     if (!p.endsWith(STUDY_EXT)) { await openStudyFile(p); return ""; }
-    const doc = JSON.parse((await sweepApi.loadText(p)).text) as SavedStudy;
+    const doc = await readSaved(p);
     if (doc.kind !== "signalviewer-sweep") return "not a study";
     // a study saved with its tables needs no `path` (its first table may be a merged one); tables named
     // relative to the file (a copied or shipped study) are found beside it, as the welcome card does
@@ -71,7 +99,7 @@ function resolveIn(doc: SavedStudy, dir: string): SavedStudy {
 
 /** Open a .svsweep (a table and its question) by its path - the welcome screen's sweep card. */
 export async function openStudyPath(p: string): Promise<void> {
-  const doc = JSON.parse((await sweepApi.loadText(p)).text) as SavedStudy;
+  const doc = await readSaved(p);
   if (doc.kind !== "signalviewer-sweep") throw new Error("not a study");
   const r = resolveIn(doc, p.replace(/[\\/][^\\/]*$/, ""));
   await useSweeps.getState().open(r.path, r);

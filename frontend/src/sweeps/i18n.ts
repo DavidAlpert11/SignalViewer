@@ -1085,6 +1085,8 @@ export const swEn = {
   swEmptyHide: "Hide them", swEmptyShow: "Show them", swEmptyHidden: "{n} empty columns are hidden in Data.",
   swIsEmpty: "empty - no value in any run",
   swRowsSkippedIn: "{file}",
+  swNotNumbers: "{n} cells of column {column} are not numbers (first: '{first}', row {row}) - read as empty.",
+  swNotNumbersMore: "And {n} more columns.",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

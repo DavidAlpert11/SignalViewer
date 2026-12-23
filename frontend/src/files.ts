@@ -208,7 +208,9 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
       if (rep.noTime) parts.push(translate(lang, "noTimeSamples"));
       if (rep.timePairs) parts.push(translate(lang, "timePairsRead", { n: rep.timePairs }));
       if (rep.sparseColumns) parts.push(translate(lang, "sparseColsRead", { n: rep.sparseColumns }));
-      if (rep.droppedRows) parts.push(translate(lang, "droppedRows", { n: rep.droppedRows }));
+      // RB-1: rows of the wrong length are counted in droppedRows too, and said in their own words
+      if (rep.badRows) parts.push(translate(lang, "badRows", { n: rep.badRows }));
+      if ((rep.droppedRows ?? 0) - (rep.badRows ?? 0) > 0) parts.push(translate(lang, "droppedRows", { n: (rep.droppedRows ?? 0) - (rep.badRows ?? 0) }));
       if (rep.sorted) parts.push(translate(lang, "sortedRows"));
       if (rep.timeUnit) parts.push(translate(lang, "timeUnitRead", { unit: rep.timeUnit }));
       if (rep.clockStart) parts.push(translate(lang, "clockTimeRead", { t: rep.clockStart }));
@@ -627,6 +629,13 @@ export async function confirmReplaceWork(): Promise<boolean> {
   return confirmAsk(translate(st.lang, "openOverUnsavedTitle"), translate(st.lang, "openOverUnsaved"), translate(st.lang, "openOverUnsavedOk"), true);
 }
 
+/** RB-1: one notice when a file was made by a newer Signal Viewer - it opens, without what this version does not know. */
+export function sayNewerFile(newer?: { version: number; reads: number } | null) {
+  if (!newer) return;
+  const st = useApp.getState();
+  st.toast({ kind: "info", key: "newer-file", ms: 15000, text: translate(st.lang, "newerFile", { n: newer.version, m: newer.reads }) });
+}
+
 /** Open a session: the one at `given` (T54: a .svsession opened from outside), else one chosen in the dialog. */
 export async function openSession(given?: string) {
   const L = useApp.getState().lang;
@@ -637,6 +646,7 @@ export async function openSession(given?: string) {
     await applyState(r.state, { announce: false });
     useApp.setState({ sessionPath: path });
     useApp.getState().toast({ kind: "info", text: translate(L, r.converted ? "sessionConverted" : "sessionOpened") });
+    sayNewerFile(r.newer);
   } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
 }
 

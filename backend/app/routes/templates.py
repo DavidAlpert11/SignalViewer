@@ -158,7 +158,7 @@ def template_import(req: TemplatePath):
     if not os.path.isfile(req.path):
         fail(404, "File not found.")
     try:
-        return {"templates": prefs.import_templates(req.path)}
+        return {"templates": prefs.import_templates(req.path), **prefs.import_newer(req.path)}
     except (ValueError, OSError, json.JSONDecodeError) as e:
         fail(400, f"Could not import: {e}")
 

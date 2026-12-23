@@ -338,7 +338,12 @@ def defaults() -> Study:
 
 
 def loads(text: str, path: str = "") -> Study:
-    d = json.loads(text)
+    try:
+        d = json.loads(text)
+    except json.JSONDecodeError as e:    # RB-1: the file and where, not "Expecting property name enclosed in double quotes"
+        name = os.path.basename(path) if path else "study"
+        raise ValueError(f"The file {name} is not a valid study: it is cut off or damaged at line {e.lineno}, column {e.colno} "
+                         f"({e.msg}). Use an earlier copy of it.") from None
     if not isinstance(d, dict):
         raise ValueError("A study file holds one JSON object.")
     v = d.get("version", STUDY_VERSION)

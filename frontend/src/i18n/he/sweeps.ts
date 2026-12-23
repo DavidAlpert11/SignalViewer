@@ -1080,4 +1080,6 @@ export const swHe: typeof swEn = {
   swEmptyHide: "להסתיר אותן", swEmptyShow: "להציג אותן", swEmptyHidden: "{n} עמודות ריקות מוסתרות בנתונים.",
   swIsEmpty: "ריקה - אין ערך באף ריצה",
   swRowsSkippedIn: "{file}",
+  swNotNumbers: "{n} תאים בעמודה {column} אינם מספרים (הראשון: '{first}', שורה {row}) - נקראו כריקים.",
+  swNotNumbersMore: "ועוד {n} עמודות.",
 };

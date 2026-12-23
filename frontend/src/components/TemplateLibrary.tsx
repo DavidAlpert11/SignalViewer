@@ -130,6 +130,7 @@ export default function TemplateLibrary() {
         const r = await api.importTemplates(path);
         await reload(r.templates[0]?.id);
         useApp.getState().toast({ kind: "info", text: t("tplImported", { n: r.templates.length }) });
+        if (r.newer) useApp.getState().toast({ kind: "info", key: "newer-file", ms: 15000, text: t("newerFile", { n: r.newer.version, m: r.newer.reads }) });
       } catch (err) { useApp.getState().toast({ kind: "error", text: String((err as Error).message) }); }
     } },
   ]);

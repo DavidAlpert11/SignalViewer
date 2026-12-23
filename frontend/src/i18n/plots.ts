@@ -385,4 +385,5 @@ export const en = {
   anbSameFrom: "Add the same signal from",
   anbSameFromMany: "Add the same {n} signals from",
   toTabArrow: "→ {name}",                          // a tab to move a plot to (WC: points to the name in RTL)
+  plotInfinite: "{n} infinite values are not drawn",   // RB-1: +/-inf left out of the lines and of the value axis
 };

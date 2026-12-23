@@ -1,6 +1,7 @@
 """Browser-mode watchdog: stop the server when no tab has been open for a while."""
 
 import threading
+import os
 import time
 
 from typing import Any, Callable, Dict, List, Optional
@@ -34,11 +35,16 @@ WINDOW_NOTE = {"browserReason": "", "mode": ""}   # mode: window / app-window / 
 
 
 
+# RB-1: this server's start, told to the page with every ping. A page that stays open while the server is started
+# again holds files the new server does not: its plots were blank for good - now it offers to read them again
+SERVER_START = f"{os.getpid()}-{time.time_ns()}"
+
+
 @router.post("/api/ping")
 def ping():
     WATCHDOG["last"] = time.time()
     WATCHDOG["bye"] = None
-    return {"ok": True}
+    return {"ok": True, "start": SERVER_START}       # RB-1: a page that outlived a restart sees another id
 
 
 

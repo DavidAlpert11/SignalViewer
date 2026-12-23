@@ -144,8 +144,11 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False) -> pd.
         # MS-1: as a CSV - the rows whose every cell is empty skipped (and said), a cell of spaces empty, a column
         # with no header named by its place
         df, dropped = tidy(pd.read_parquet(path) if ext in (".parquet", ".pq") else pd.read_excel(path))
+        notes = df.attrs.get("not_numbers")
         df = unique_names(name_columns(df))
         df.attrs["skipped"] = _skipped_lines(path, dropped)
+        if notes:
+            df.attrs["not_numbers"] = notes
         if df.shape[0] == 0 and not empty_ok and len(dropped):
             raise SweepError("The table has column names but every row is empty. Add one row per run and open it again.")
         return df
@@ -168,10 +171,14 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False) -> pd.
     if df.shape[1] == 0:
         raise SweepError("The file is empty: it has no header line and no rows. Put the column names on the first line and one row per run, then open it again.")
     df, dropped = tidy(df)
+    notes = df.attrs.get("not_numbers")
     df.attrs["skipped"] = _skipped_lines(path, dropped)
     if df.shape[0] == 0 and not empty_ok:
         raise SweepError("The table has a header line but no rows. Add one row per run and open it again.")
     df = unique_names(name_columns(df))
+    df.attrs["skipped"] = df.attrs.get("skipped") or _skipped_lines(path, dropped)
+    if notes:
+        df.attrs["not_numbers"] = notes
     if big:
         # the Parquet copy is for the next time: written beside the work, not before the table opens (owner,
         # 2026-12-06: an 800 MB file took long - the copy was a third of it); the table is read only, never changed
@@ -198,14 +205,22 @@ def _read_csv_loose(path: str) -> pd.DataFrame:
     return read_csv_rows(path, sep=delim, decimal="," if detect_decimal_comma(path, delim) else ".", skip_blank_lines=True)
 
 
+NOT_NUMBER_MIN = 0.9          # RB-1: a text column whose filled cells are numbers at least this much is a number column
+
+
 def tidy(df: pd.DataFrame):
     """B4: a cell of only spaces is empty (NaN); a text column whose every filled cell is then a number becomes
     numbers; the rows whose every cell is empty are dropped. Column by column, no Python step per row.
+    RB-1: a column that is numbers except for a few cells ("ERR", "-", "n/a" in an output) stays a number column -
+    those cells are empty, and df.attrs["not_numbers"] = [{column, n, first, row}] says so (row: the first such data
+    row, 1-based, as read). One text cell used to make the whole column text, and so a Scenario.
     Returns (table, the positions of the dropped rows in the table as read)."""
+    notes = list(df.attrs.get("not_numbers") or [])
     for i in range(df.shape[1]):                     # by position: a name may appear twice
         col = df.iloc[:, i]
         if isinstance(col.dtype, pd.CategoricalDtype):
-            if not any(isinstance(x, str) and not x.strip() for x in col.cat.categories):
+            cats = col.cat.categories
+            if not any(isinstance(x, str) and not x.strip() for x in cats) and not pd.to_numeric(pd.Series(cats), errors="coerce").notna().any():
                 continue
             col = col.astype(object)
         elif not (col.dtype == object or pd.api.types.is_string_dtype(col.dtype)):
@@ -214,15 +229,26 @@ def tidy(df: pd.DataFrame):
             blank = col.str.strip().eq("").fillna(False).astype(bool)
         except (AttributeError, TypeError):            # not text after all (mixed objects)
             continue
-        if not blank.any():
-            continue
-        col = col.mask(blank)
+        if blank.any():
+            col = col.mask(blank)
         num = pd.to_numeric(col, errors="coerce")
-        df.isetitem(i, num if int(num.notna().sum()) == int(col.notna().sum()) else col)
+        filled, good = int(col.notna().sum()), int(num.notna().sum())
+        bad = filled - good
+        if bad == 0:
+            if blank.any():
+                df.isetitem(i, num)
+        elif good >= NOT_NUMBER_MIN * filled or (bad == 1 and good >= 4):
+            at = int(np.flatnonzero((col.notna() & num.isna()).to_numpy())[0])
+            notes.append({"column": str(df.columns[i]), "n": bad, "first": str(col.iloc[at])[:40], "row": at + 1})
+            df.isetitem(i, num)
+        elif blank.any():
+            df.isetitem(i, col)
     empty = df.isna().all(axis=1).to_numpy() if df.shape[1] else np.zeros(len(df), dtype=bool)
     dropped = np.flatnonzero(empty)
     if len(dropped):
         df = df[~empty].reset_index(drop=True)
+    if notes:
+        df.attrs["not_numbers"] = notes
     return df, dropped
 
 
@@ -314,6 +340,7 @@ def read_folder(folder: str) -> pd.DataFrame:
     out = pd.concat(parts, ignore_index=True, sort=False)
     if out.empty:
         raise SweepError("The folder's table files have a header line but no rows. Add one row per run and open it again.")
+    out, _ = tidy(out)                  # RB-1: one file's "ERR" in a column of numbers - the column stays numbers
     out.attrs["skipped"] = skipped_merge([p.attrs.get("skipped") for p in parts])
     return out
 

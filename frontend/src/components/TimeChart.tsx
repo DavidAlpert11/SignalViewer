@@ -14,6 +14,7 @@ import { drawCondsOn, drawLogMarksOn, drawStatesOn, laneCss, laneRows, type Stat
 import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom } from "./chartUtil";
 import { PRESENTER_LINE, shownScale } from "../presenter";
 import { denseShapes } from "./denseLine";
+import { countInfinite, lonePoints, padFlat, type Cell } from "./lonePoints";
 import { laneInPlot, laneName } from "../stripRows";
 
 interface Props {
@@ -71,6 +72,7 @@ const DRAW_IN_MAX = 400_000;
 export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: Props) {
   countRender("TimeChart");
   const theme = useApp((s) => s.theme);
+  const lang = useApp((s) => s.lang);
   const scale = useApp(shownScale);
   const presenter = useApp((s) => s.presenter);       // RL-I: thicker lines (the plot is rebuilt: scale changes too)
   const runs = useApp((s) => s.runs);
@@ -219,7 +221,9 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     if (sp.size) ok.sort((a, b) => (sp.has(a.ps.sig) ? 1 : 0) - (sp.has(b.ps.sig) ? 1 : 0));
     const pv = preview?.lines.filter((l) => l.x.length) ?? [];
     if (!ok.length && !pv.length) return null;           // an empty plot still shows a preview
+    let infinite = 0;                                    // RB-1: +/-inf is not drawn nor scaled to; the plot says how many
     const tables = ok.map(({ ps, s }) => {
+      infinite += countInfinite(s.y);
       const y: (number | null)[] = new Array(s.n);
       for (let i = 0; i < s.n; i++) {
         const v = s.y[i];
@@ -236,7 +240,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     const data = joinTables(tables);                     // P3: uPlot.join's result, 2x faster for many signals
     // dense: about a point per pixel or more (decimated min/max) - drawn by the fast path (densePaths below)
     const dense = ok.map(({ s }) => s.decimated || s.n >= widthBucket * 0.75);
-    return { data, sigs, dense, previewLabels: pv.map((l) => l.label) };
+    return { data, sigs, dense, infinite, previewLabels: pv.map((l) => l.label) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [series, styleKey, preview, widthBucket, theme, highlight, runsKey]);
   const alignedRef = useRef(aligned);
@@ -492,7 +496,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       scales: {
         // the time window is read when drawing (the plot is no longer rebuilt for each new window)
         x: { time: false, auto: () => !rangeRef.current,
-          range: (_u, mn, mx): uPlot.Range.MinMax => (rangeRef.current ? [rangeRef.current[0], rangeRef.current[1]] : [mn, mx]) },
+          range: (_u, mn, mx): uPlot.Range.MinMax => (rangeRef.current ? [rangeRef.current[0], rangeRef.current[1]] : padFlat(mn, mx)) },
         y: {
           // a value zoom or fixed limits keep the axis still while the time window changes
           auto: () => !yZoomRef.current && !yFixed,
@@ -540,7 +544,10 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
           scale: onRight(s) ? "y2" : "y",
           width: lineWidth(aligned, k),
           spanGaps: false,
-          points: { show: false },
+          // RB-1: a sample with a gap on both sides (a one-row file, one value in a dropout) has no line - a marker
+          points: { show: false, size: Math.max(5, lineWidth(aligned, k) * 2 + 3), fill: s.color, stroke: s.color,
+            filter: (u: uPlot, si: number) => { const [i0, i1] = u.series[0].idxs ?? [0, u.data[0].length - 1];
+              const lone = lonePoints(u.data[si] as ArrayLike<Cell>, i0, i1); return lone.length ? lone : null; } },
           show: !s.state,                       // a state signal is drawn as a lane (no line)
           // states and text values hold until the next change: draw them as steps
           ...(s.state || labelsOf(runsRef.current, s.sig) ? { paths: uPlot.paths.stepped!({ align: 1 }) } : {}),
@@ -946,6 +953,12 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   });
   return (
     <div className="plot-canvas" ref={wrapRef}>
+      {aligned && aligned.infinite > 0 && (
+        <div data-testid="plot-infinite" dir="auto" style={{ position: "absolute", insetInlineEnd: 8, bottom: 2, zIndex: 2, pointerEvents: "none",
+          color: "var(--faint)", fontSize: "var(--fs-s)" }}>
+          {translate(lang, "plotInfinite", { n: aligned.infinite })}
+        </div>
+      )}
     </div>
   );
 }
