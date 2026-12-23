@@ -85,7 +85,7 @@ def test_a_copy_of_the_demo_runs_the_loop(pg):
     pg.wait_for_selector(".lp-rounds tbody tr")
     assert pg.locator(".lp-rounds tbody tr").count() == 1
     # EV0e: the round in Next runs' Rounds tab - how it was chosen; the other tabs answer too
-    assert pg.locator(".nr-tabs[data-tab=rounds] .lp-rounds tr[data-round='1']").inner_text().split("\t")[1].strip() == "the start grid"
+    assert pg.locator(".nr-tabs[data-tab=rounds] .lp-rounds tr[data-round='1']").inner_text().split("\t")[1].strip() == "a few of each column's values"
     pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
     pg.wait_for_selector(".nr-tabs[data-tab=runs] .rt")
     pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
@@ -115,8 +115,8 @@ def test_round_1_takes_the_first_20_of_the_envelope(pg):
     assert tk.get_attribute("data-how") == "grid"                                  # as before: the start grid
     tk.locator(".tk-how").select_option("first")
     pg.wait_for_function("window.__svStudy.state().study.start.pick?.how === 'first'")
-    pg.wait_for_selector(".rc-round1[data-runs='240']")
-    pg.wait_for_function("document.querySelector('.rc-of')?.innerText.includes('111,132')")
+    pg.wait_for_selector(".rc-math[data-runs='240']")
+    pg.wait_for_function("document.querySelector('.rc-space-runs')?.innerText.includes('111,132')")
     pg.locator(".su-send-btn").click()
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
                          timeout=180000)

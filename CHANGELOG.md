@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Sweeps, *Next runs*: the program, the real command of the selected run and the results folder in three rows**; the runs about to be sent always in sight, one tick per set; everything else in *Advanced*. What would make a round fail is said at its field with a button that fixes it, and the run button waits. Values changed since the last round are what the next round runs, and it says so. *Try one run* offers to add the outputs it wrote. *Export the runs* has the full command of each.
+- **Sweeps: a "?" beside the main fields** - what to write, an example made of your own columns and program, the common mistake, *Put it in*.
+- **Sweeps: runs that did not come back are said**, with their number, values and reason; there is no best until all came back or you choose *Go on without them*.
 - **Sweeps, *Columns and goal*: one screen in every round of a study.** Add a column, its file, its values, limits and goal after round 3 exactly as before round 1. Values are read as you say them (`20 to 80 step 5`, `20-80`); what was understood is shown while you type, and a missing step is asked, never taken as one value. An input with several values asks whether you choose it or the answer must hold in all of them; one added between rounds asks what it was before. The screen says how many runs the values make and what a change does to the table of all rounds.
 - **Sweeps: a table of older results in a study with rounds** (`study-add-table`): counted with the rounds or only compared; its columns, units and the runs both have are checked first.
 - **Sweeps' start screen: *Run my program*.** Paste a line that works and see what was understood and what changes in every run; correct any row, type the values as you say them (`20 to 80 step 10`), and go on - or *Build it with me*, field by field. Several tables picked in one dialog open as one study, ready to merge.

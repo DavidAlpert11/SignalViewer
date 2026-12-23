@@ -9,17 +9,19 @@ import type { Study } from "./studyTypes";
 
 const WAIT = 250;
 
-/** ask(value) a moment after the last change; null until the answer to this very value is here. */
-export function useLate<V, A>(key: string, value: V, ask: (v: V) => Promise<A>, on = true): A | null {
-  const [got, setGot] = useState<{ key: string; a: A } | null>(null);
+/** ask(value) a moment after the last change; null until the answer to this very value is here. of: what the
+ *  value is of - the last answer about the same thing stays shown while a newer one is on its way (a whole study's checks:
+ *  they would blink at every key). */
+export function useLate<V, A>(key: string, value: V, ask: (v: V) => Promise<A>, on = true, of = key): A | null {
+  const [got, setGot] = useState<{ of: string; a: A } | null>(null);
   useEffect(() => {
     if (!on) return;
     let live = true;
-    const timer = window.setTimeout(() => { ask(value).then((a) => { if (live) setGot({ key, a }); }).catch(() => { /* the field stays as it is; the save says it */ }); }, WAIT);
+    const timer = window.setTimeout(() => { ask(value).then((a) => { if (live) setGot({ of, a }); }).catch(() => { /* the field stays as it is; the save says it */ }); }, WAIT);
     return () => { live = false; window.clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key stands for the value and the question
   }, [key, on]);
-  return on && got?.key === key ? got.a : null;
+  return on && got?.of === of ? got.a : null;
 }
 /** What was understood of the values being typed (words: the column takes text too). */
 export const useReadValues = (text: string, words = false): ReadValues | null =>
@@ -36,12 +38,12 @@ function checkOnce(id: string, study: Study, path: string): Promise<Checked> {
 }
 /** Asked anew the next time (a file or a folder changed, not the study). */
 export const forgetChecks = (): void => { asked.length = 0; };
-/** What the open study still needs before a round; null while the answer to the study as it is now is on its way.
+/** What the open study still needs before a round; null until the first answer about it.
  *  tag: what else the answer depends on. */
 export function useCheck(tag: string | number = ""): Checked | null {
   const study = useStudyPanel((x) => x.study), path = useStudyPanel((x) => x.path);
   const id = study ? `${path}|${tag}|${JSON.stringify(study)}` : "";
-  return useLate(id, study, (s) => checkOnce(id, s!, path), !!study);
+  return useLate(id, study, (s) => checkOnce(id, s!, path), !!study, path);
 }
 
 /** Take a check's fix. False: it is not an edit (a folder to choose, a command to paste, a test run) - the screen's own. */

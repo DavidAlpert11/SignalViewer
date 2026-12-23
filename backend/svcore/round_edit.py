@@ -25,7 +25,7 @@ from svcore import study as studies
 KEY = "edited_runs"
 EDIT_CAP = 2000                      # a bigger round is shown and sent as proposed, not edited run by run
 BUILD_CAP = 20000                    # the runs of a round listed for the table; a bigger one: its first runs
-TABLE, RUN = "table", "run"          # the CSV's own columns, beside the inputs
+TABLE, RUN, COMMAND = "table", "run", "command"          # the CSV's own columns, beside the inputs
 
 
 @dataclass
@@ -221,14 +221,17 @@ def exact_rows(s: studies.Study, given: Sequence[Any], template: Sequence[studie
 
 # ------------------------------------------------------------------ the table as a file
 
-def export_csv(rs: Sequence[Row], cols: Sequence[str], tables: bool) -> str:
-    """The runs that will be sent: their number, (the table,) the inputs. Read again by `import_csv`."""
+def export_csv(rs: Sequence[Row], cols: Sequence[str], tables: bool, commands: Optional[Dict[int, str]] = None) -> str:
+    """The runs that will be sent: their number, (the table,) the inputs, the whole command of each (H5: to run or check by
+    hand). Read again by `import_csv`, the command not."""
     out = io.StringIO()
     w = csv.writer(out, lineterminator="\n")
-    w.writerow([RUN, *([TABLE] if tables else []), *cols])
+    say = commands if commands and COMMAND not in cols else None
+    w.writerow([RUN, *([TABLE] if tables else []), *cols, *([COMMAND] if say else [])])
     for r in rs:
         if not r.off:
-            w.writerow([r.n, *([r.table] if tables else []), *("" if r.values.get(c) is None else _text(r.values[c]) for c in cols)])
+            w.writerow([r.n, *([r.table] if tables else []), *("" if r.values.get(c) is None else _text(r.values[c]) for c in cols),
+                        *([say.get(r.n, "")] if say else [])])
     return out.getvalue()
 
 
@@ -267,7 +270,8 @@ def import_csv(s: studies.Study, k: int, proposal: str, runs: Sequence[studies.P
     # the file's own columns, unless an input has that name
     is_run = [i for i, n in enumerate(use) if n.lower() == RUN and n not in want]
     is_table = [i for i, n in enumerate(use) if n.lower() == TABLE and n not in want]
-    unknown = [n for i, n in enumerate(use) if n not in want and i not in is_run + is_table]
+    is_said = [i for i, n in enumerate(use) if n.lower() == COMMAND and n not in want]      # (made from the values: not read)
+    unknown = [n for i, n in enumerate(use) if n not in want and i not in is_run + is_table + is_said]
     if unknown:
         raise LauncherError(f"Line {at}: {', '.join(x or '(an empty name)' for x in unknown)} is no input of this study. "
                             f"Its inputs: {', '.join(want)}.")

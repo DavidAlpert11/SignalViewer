@@ -5,7 +5,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
-from test_sweeps_workspace import _command, _field, _flow  # noqa: E402
+from test_sweeps_workspace import _each_run, _command, _field, _flow  # noqa: E402
 
 CODE = ".su-cmds .su-cmd"
 
@@ -17,16 +17,16 @@ def test_run_settings_show_the_full_command_of_real_runs(pg):
     pg.wait_for_selector(".su-cmds[data-run='1']")
     first = pg.locator(CODE).first.inner_text()
     assert "{{" not in first and "-seed 1 -per 1 -perdata 3 azimuth " in first and " distance " in first
-    assert pg.locator(".su-cmd-unsent, .su-cmd-problem, .su-cmd-error").count() == 0
+    assert pg.locator(".sw-run .rl.error, .su-cmd-error").count() == 0
     pg.locator(".su-cmds").scroll_into_view_if_needed()
     # a plain folder name: a sub-folder per round, seen in the command at once
     _field(pg, ".su-results-dir", "stat2")
     pg.wait_for_function("window.__svStudy.state().study.launcher.results.dir === 'stat2/round_{{round}}'")
     pg.wait_for_function("/stat2.round_1 -mc/.test(document.querySelector('.su-cmds .su-cmd').textContent)")
     # what each {{...}} became, and the other runs
-    pg.locator(".su-parts-box > summary").click()
     assert pg.locator(".su-parts tr[data-part=param_count] td code").first.inner_text() == "3"
     assert "how many name / value pairs" in pg.locator(".su-parts tr[data-part=param_count]").inner_text()
+    _each_run(pg)
     pg.locator(".rt-table tr[data-n='2'] .rt-state").click()                       # the row selected: its command
     pg.wait_for_function("document.querySelector('.su-cmds .su-cmd').textContent.includes('-seed 2 -per 2 ')")
     # one run tried: it ends, its row is read, and no round is made
@@ -34,23 +34,23 @@ def test_run_settings_show_the_full_command_of_real_runs(pg):
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()
     pg.wait_for_selector(".su-tried[data-exit='0'][data-rows='1']", timeout=60000)
+    pg.locator(".su-tried summary").click()
     assert "miss_m" in pg.locator(".su-tried-rows").inner_text()
     assert pg.evaluate("(window.__svStudy.state().study.history ?? []).length") == 0
     pg.screenshot(path="/tmp/cmd_en.png")
     # an input left out of the command is said; so is a program that is not there
     _command(pg, "/no/such/bin/Program.exe -o {{results_dir}} -seed {{seed}} -az {{azimuth}} -d {{distance}}")
-    pg.wait_for_selector(".su-cmd-unsent")
-    assert "wind" in pg.locator(".su-cmd-unsent").inner_text()
-    assert "no program folder /no/such/bin" in pg.locator(".su-cmd-problem").inner_text()
-    assert "Not found: \u2068/no/such/bin/Program.exe" in pg.locator(".rn-program[data-found='0'] .rn-found").inner_text()
+    pg.wait_for_selector(".rn-command .rl[data-code=unsent]")
+    assert "wind" in pg.locator(".rn-command .rl[data-code=unsent]").inner_text() and pg.locator(".rc-run").is_disabled()
+    pg.wait_for_selector(".rn-program[data-found='0'] .rl[data-code=program_not_found]")
+    assert "/no/such/bin/Program.exe" in pg.locator(".rn-program .rl.error").inner_text()
     # by its number: the short command, and what the program will read for it
-    pg.locator(".su-more > summary").click()
     pg.locator(".su-by-number").check()
     pg.wait_for_function("window.__svStudy.state().study.launcher.by_number?.flag === '-sweep'")
     _command(pg, "python own_program.py -o {{results_dir}} -seed {{seed}} -az {{azimuth}} -d {{distance}}")
     pg.wait_for_function("document.querySelector('.su-cmds .su-cmd').textContent.endsWith(' own_program.py -sweep 2')")
     assert "permutations.json" in pg.locator(".su-cmd-number").inner_text() and "-seed 2 -az " in pg.locator(".su-cmd-number .su-cmd").inner_text()
     set_language(pg, "he")
-    pg.wait_for_function("document.querySelector('.su-cmd-unsent')?.textContent.includes('{{param_pairs}}')")
+    pg.wait_for_function("document.querySelector('.rn-command .rl[data-code=unsent]')?.textContent.includes('{{param_pairs}}')")
     pg.locator(".su-cmds").scroll_into_view_if_needed()
     pg.screenshot(path="/tmp/cmd_he.png")

@@ -209,7 +209,7 @@ def test_a_csv_out_and_in_again(tmp_path):
     req = {"study": json.loads(open(s.path).read()), "study_path": s.path, "path": out}
     assert client.post("/api/sweeps/round/export", json=req).json()["rows"] == 8
     lines = open(out).read().splitlines()
-    assert lines[0].split(",")[0] == "run" and set(lines[0].split(",")[1:]) == {"azimuth", "distance", "wind"}
+    assert lines[0].split(",")[0] == "run" and set(lines[0].split(",")[1:]) == {"azimuth", "distance", "wind", "command"}
     again = client.post("/api/sweeps/round/import", json=req).json()["edits"]
     assert again == {"round": 1, "proposal": t["proposal"]}                       # nothing changed: no change
     az = lines[0].split(",").index("azimuth")

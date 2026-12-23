@@ -21,7 +21,6 @@ def test_a_file_per_variable_the_program_folder_and_a_relative_path(pg, tmp_path
     _flow(pg, "next")
     pg.wait_for_selector(".su-cmds[data-run='1']")
     folder = str(tmp_path / "bin").replace(os.sep, "/")
-    pg.locator(".su-more > summary").click()                           # Advanced options: where each run starts
     _field(pg, ".su-program-folder", folder)
     pg.wait_for_function(f"window.__svStudy.state().study.launcher.workdir?.folder === {json.dumps(folder)}")
     pg.locator(".su-send-path [data-path=relative]").click()

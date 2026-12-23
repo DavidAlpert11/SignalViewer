@@ -1,6 +1,5 @@
 /* EV0e (owner, 2026-12-12: "everything about running in Next runs") / RN-2: under the round's bar - three tabs. *This
-   round*: the table of its runs, before it is sent and while it runs, with the command of the row selected (RunTable,
-   CommandPreview). *Rounds*: one row per round sent (chosen by, sent, back, failed, the best so far), its runs opened in
+   round*: the table of its runs, before it is sent and while it runs (RunTable; the command of the row selected is above, RunPanel). *Rounds*: one row per round sent (chosen by, sent, back, failed, the best so far), its runs opened in
    Data (the system's one table, filtered to that round - EV0f), and the convergence chart. *Map*: the suggested sets
    and the maps they are marked on (a table open), or what round 1 will run. */
 import { useEffect, useState } from "react";
@@ -11,17 +10,16 @@ import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notifyError } from "../../sweeps/notify";
 import { termsOf } from "../../sweeps/objective";
-import type { StudyRound, TryRun } from "../../sweeps/studyTypes";
+import type { StudyRound } from "../../sweeps/studyTypes";
 import ConvergenceChart from "./ConvergenceChart";
 import { ProposeMain, ProposeSide } from "./NextRunsView";
 import { Round1Count } from "./RunPanel";
 import BestRun from "./BestRun";
 import RunTable, { type TableState } from "./RunTable";
-import { CommandPreview } from "./CommandPreview";
 
 type Tab = "rounds" | "runs" | "map";
 
-export default function NextTabs({ k, table, tried }: { k: number; table: TableState; tried: TryRun | null }) {
+export default function NextTabs({ table }: { table: TableState }) {
   const t = useT();
   const [on, setTab] = useState<Tab>("runs");
   const tabs: [Tab, TKey][] = [["runs", "nrTabRuns"], ["rounds", "nrTabRounds"], ["map", "nrTabMap"]];
@@ -30,26 +28,8 @@ export default function NextTabs({ k, table, tried }: { k: number; table: TableS
       <div className="sw-center-tabs" role="tablist">
         {tabs.map(([id, key]) => <button key={id} role="tab" data-tab={id} aria-selected={on === id} className={on === id ? "on" : ""} onClick={() => setTab(id)}>{t(key)}</button>)}
       </div>
-      {on === "rounds" ? <><BestRun /><Rounds /></> : on === "runs" ? <ThisRound k={k} s={table} tried={tried} /> : <NextMap />}
+      {on === "rounds" ? <><BestRun /><Rounds /></> : on === "runs" ? <RunTable s={table} /> : <NextMap />}
     </div>
-  );
-}
-
-/** The round's table, and the command of its selected row (the first one when none is). */
-function ThisRound({ k, s, tried }: { k: number; s: TableState; tried: TryRun | null }) {
-  const t = useT();
-  const nx = s.next.t, next = s.view === "next";
-  const row = (next ? nx?.rows : s.sent.t?.rows)?.find((r) => r.n === s.sel);
-  const wrong = row?.problem && row.problem.code !== "same";
-  // nothing to show the command of: said in the table above; here only that it follows
-  const none = next && nx && ["none", "exhausted", "ask", "running"].includes(nx.kind);
-  const tag = next ? `${nx?.proposal ?? ""}|${JSON.stringify(row?.values ?? nx?.counts ?? "")}` : `${s.sent.t?.round ?? ""}`;
-  return (
-    <>
-      <RunTable s={s} />
-      <CommandPreview k={k} view={s.view} n={row?.n} off={!!row?.off} tag={tag} tried={tried}
-        say={none ? t("rnCmdNoRun") : wrong ? t("rnCmdBadRow", { n: row!.n }) : undefined} />
-    </>
   );
 }
 
@@ -57,6 +37,7 @@ function ThisRound({ k, s, tried }: { k: number; s: TableState; tried: TryRun | 
 function chosenBy(h: StudyRound | undefined, k: number): TKey {
   const s = typeof h?.strategy === "string" ? h.strategy : "";
   if (s === "manual" && typeof h?.sets === "number") return "nrBy_sets";          // the suggested sets, run as they were
+  if (s === "typed") return "rxTyped";
   if (s === "pool" || s === "manual" || s === "genetic" || s === "external" || s === "near" || s === "missing" || s === "samples") return `nrBy_${s}` as TKey;
   return k === 1 ? "nrBy_start" : "nrBy_near";
 }

@@ -14,7 +14,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu  # noqa: E402
-from test_sweeps_workspace import _command, _next_round, _field, _flow, _idle, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _each_run, _command, _next_round, _field, _flow, _idle, _to_sweeps  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HEADER = "Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id"
@@ -107,9 +107,11 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     pg.wait_for_function(f"{L}.local_workers === 3 && {L}.submit.length === 3")
     tk = pg.locator(".sw-run .tk")
     tk.locator(".tk-how").select_option("first")
-    pg.wait_for_selector(".rc-round1[data-runs='60']")
-    pg.wait_for_function("document.querySelector('.rc-of')?.innerText.includes('14,436')")
+    pg.wait_for_selector(".rc-math[data-runs='60']")
+    pg.wait_for_function("document.querySelector('.rc-space-runs')?.innerText.includes('14,436')")
     pg.wait_for_selector(".rc-run[data-runs='60']")                                # RN-2: the table holds the 60 runs, in pages
+    assert pg.locator(".rt-table tbody tr").count() == 20                          # a row per set, its winds together
+    _each_run(pg)
     assert pg.locator(".rt-table tbody tr").count() == 60
     _bar_menu(pg, "Study", "Save the study")
     save_as(pg, "pid.svstudy.json", folder)

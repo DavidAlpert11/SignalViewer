@@ -302,6 +302,10 @@
       "xlsx"
      ]
     },
+    "not_typed": {
+     "type": "integer",
+     "description": "D1: the last round's number - the values typed since do not decide the next round, the strategy does"
+    },
     "strategy": {
      "enum": [
       "pool",
@@ -1067,6 +1071,13 @@
        "type": "string"
       },
       "description": "EV5: a round's envelope typed by hand"
+     },
+     "typed": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "D1: each parameter's values as typed when the round was sent; other ones now: the next round is the values I typed"
      }
     },
     "required": [],

@@ -104,7 +104,7 @@ Design choices and Monte Carlo are written as lines of their own by the app. A f
 one, or one written for the columns alone) leaves the study's goal as it is. A study file (`.svstudy.json`) can be loaded
 too: its columns are taken, nothing else.
 
-**A run by its number.** *Next runs ▸ Advanced options ▸ Start each run by its number* (`"by_number": {"flag": "-sweep"}`)
+**A run by its number.** *Next runs ▸ Advanced ▸ Start each run by its number* (`"by_number": {"flag": "-sweep"}`)
 starts each run as `Program.exe -sweep 7` only. The command is written as usual; before the round starts, all that
 follows the program in it goes to `permutations/permutations.json`, in the folder the program starts in:
 
@@ -176,7 +176,7 @@ then runs the envelope's next part (40 runs) - the study's stop. `study rank` an
 
 ### When a farm's round ends
 
-In *Next runs ▸ Advanced options ▸ When the round ends* (a farm, or a wrapper: its time limit), each a key of the study file:
+In *Next runs ▸ Advanced ▸ When the round ends* (a farm, or a wrapper: its time limit), each a key of the study file:
 
 | | in the study file |
 |---|---|
@@ -216,39 +216,46 @@ waiting - once per run when it names `{{run_id}}`, else once per table - and the
 *no results*.
 
 Without a time limit and without a queue check, a run the farm loses with no failure marker keeps the round open until
-*Stop now*: *Advanced options* says so under the time limit. The app sets no limit of its own - a farm's round may rightly
+*Stop now*: *Advanced* says so under the time limit. The app sets no limit of its own - a farm's round may rightly
 take days - so set one longer than a round takes.
 
 ### How each run is started on this PC
 
-*Next runs* begins with three cards in a row - what really runs:
+*Next runs* begins with three rows - what really runs. A **?** beside each says what goes there, with an example made of
+your own columns and program, the common mistake, and *Put it in*:
 
-1. **The program** - your exe or script, typed or chosen with **Browse…** (a path with spaces needs no quotes). Each run
-   starts in the folder it is in, and the card says whether the program was found there. The study file keeps the file's
+1. **Program** - your exe or script, typed or chosen with **Browse…** (a path with spaces needs no quotes). Each run
+   starts in the folder it is in, and the row says whether the program was found there. The study file keeps the file's
    name in the command and the folder as `workdir.folder`; a folder under the study's is kept as `{{study_dir}}/bin`.
-2. **The command** - what follows the program. A whole command typed or pasted in either card is split by itself.
-3. **The results** - where they go, their files, and whether the folder is emptied before a round (the next section).
+2. **Run 95** - the whole real line of the run selected in the table under it, with *Copy*. **Edit the command** opens the
+   line it is made from, with its `{{...}}`, and what each became in this run. A whole command typed there is split by
+   itself; *Paste a line that works* reads one with its values and asks what changes from run to run.
+3. **Results** - the folder this round writes to and the files read from it; *Change* opens where they go, the files'
+   names, and whether the folder is emptied before a round (the next section).
 
-**Advanced options**, one line under the cards, holds the rest: where it runs (this PC / a wrapper / a farm), the parallel
-runs, limits and retries, how the results are read, a run by its number, and where the study file is. Closed, it says
+What would make the round fail is said at its row with a button that puts it right - a number or a folder that is the same
+in every run (all would write over one file), a column the command does not send, a program that is not there - and the
+run button is grey, with the reason, until it is right.
+
+**Advanced**, one line under the table, holds the rest: *Run until a stop condition* and when it stops, how the rounds after
+the first are chosen, in which scenarios each set runs, where it runs (this PC / a wrapper / a farm), the parallel
+runs, limits and retries, how the results are read, a run by its number, other ways to run, and where the study file is. Closed, it says
 what differs from the usual.
 
-Three buttons beside the command save remembering the format:
+Three buttons above the command's field save remembering the format:
 
 - **Start from ▾** - a ready command for your program, made from this study's columns: *Names and values after a count*
   (`Program.exe -o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}`), the same *with a Monte
   Carlo seed* (a study with Monte Carlo), *One flag per variable* (`--azimuth {{azimuth}} --distance {{distance}} ...`),
   *A parameters file*, *A Python script*, *Each run by its number*. It replaces the command (Ctrl+Z brings yours back)
-  and keeps your program. While there is no command yet, the ready ones are listed under the cards.
+  and keeps your program. While there is no command yet, the ready ones are listed under the rows.
 - **Insert ▾** - a placeholder by what it means (*The results folder of this round*, *All the inputs: name value ...*,
   *The run's number*, *One input ▸ The value of azimuth* ...), put in where the caret is.
-- **My commands ▾** - *Save this command…* keeps the command and how it runs under a name (in
-  `~/.signalviewer/command_templates/<name>.json`): its words with their placeholders, this PC / wrapper / farm, by
-  number, the results folder (when it is not a full path), its files and its path form, and the program folder if you
-  say so. Choosing a saved command takes those into the study (one Undo). It never keeps or changes whether the results
-  folder is emptied, the number of parallel runs, time limits, retries or the files of the variables.
+- **From another study…** - the saved set-ups and other studies' files: tick *how it runs* alone to take its command, its
+  program folder and its results folder (one Undo). A set-up of your own is saved with *Save ▾ ▸ A template*. The commands
+  saved before under *My commands* are in the same list.
 
-*Advanced options* (this PC), each a key of the study file:
+*Advanced* (this PC), each a key of the study file:
 
 | | in the study file |
 |---|---|
@@ -260,25 +267,31 @@ Three buttons beside the command save remembering the format:
 | *Results folder in the command* (under *Reading the results*): full path / relative - how `{{results_dir}}` is written, from the folder the program starts in; the results are in the same place either way (`C:/Tools/bin/stat` as the results folder gives `-o stat/round_1`) | `results.relative: true` |
 | *Start in the program's own folder* (a program in a `bin` folder that reads files beside itself) - the command gives its full path; off: the round's folder | `workdir: {"in_program": true}` |
 
-(*Start in the program's own folder* shows only in a study that has it - the program's card does the same.)
+(*Start in the program's own folder* shows only in a study that has it - the program's row does the same.)
 
 ### The runs about to be sent
 
-The heart of *Next runs* is the table under the round's bar: one row per run of the round about to be sent, a column per
-input. It is made for every way a round is chosen, and nothing is written, saved or started by looking at it. Under it
-is always the **full command of the selected run** (the first one when none is), with *Copy*, and what each `{{...}}`
-became in it. It says which inputs the command does not send, and when the program is not there.
+The heart of *Next runs* is the table under the round's bar: one row per set of the round about to be sent, a column per
+input. A set's runs - every scenario, table and seed - go together: one tick for all of them, and the button's number is what
+is sent. The arrow of a row opens its runs one by one; *Show each run* opens all. It is made for every way a round is
+chosen, and nothing is written, saved or started by looking at it. The **full command of the selected run** (the first one
+when none is) is above it.
+
+The bar above it says how the round is chosen, how many sets and runs that is, and the values no round ran yet. **Values you
+changed in Columns since the last round are what the next one runs** (*the values I typed*, with what was changed);
+another way is one choice away. A round nothing came back from is made again of the values of now.
 
 Before the round is sent you can change it:
 
-- type in a cell to change a value; Enter goes down the column;
-- untick a run to leave it out, copy one, or add one with **+ Run**;
-- **Export CSV**, change it in a spreadsheet, and **Import CSV…**. The columns are found by name. With a `run` column a row
+- type in a cell to change a value - in a set's row, of all its runs; Enter goes down the column;
+- untick a set, or a run of it, to leave it out, copy one, or add one with **+ Run**;
+- **Export the runs** (a CSV: the run's number, its values, the whole command), change it in a spreadsheet, and **Import…**.
+  The columns are found by name; the command is not read back, it is made from the values. With a `run` column a row
   changes that run, a row with no number is a new run, and the runs the file does not hold are unticked. A file with no `run`
   column goes by its order. An unknown or missing column is said, with its line, and nothing changes;
 - **Back to the proposal** takes all the changes away; Ctrl+Z takes the last one.
 
-The changes are this round's only: the envelope stays as it is, and the next rounds learn from the results as from any
+The changes are this round's only: the values in Columns stay as they are, and the next rounds learn from the results as from any
 others. They are saved in the study file (`next.edited_runs`) until the round is sent. If the proposal changes under them
 (another way to choose, new results), they are not used, and the table says so. An empty cell, a word where the other runs
 have a number, or the same run twice is said in its row, and the round does not start until it is corrected. A round of
@@ -290,8 +303,14 @@ kept (`round_<k>/optimizer_proposal.json`), and that is what is sent.
 While the round runs, and after it, the same table shows how each run is doing: waiting, running, done, failed (with the
 reason), its time, its log and its result file. The two buttons above it go between the last round sent and the next one.
 
+What the rounds say is one line above the bar: the best so far with its star, which leads to *Results*. When runs of a round
+did not come back there is no star: the line says how many, with *Why?* (the failed runs, each with its number, values and
+reason) and *Go on without them*. A round whose rows came back with other inputs than were sent is not counted: the line
+shows an example, and you choose *Count by number* or *Leave out*. Values that came back a little different are counted, and the
+table keeps the value sent.
+
 *Try one run* starts only the selected run and shows how it ended, what the program printed and the rows read
-from its results; it goes to `next/try_run` (emptied before each try), so no round and no result changes. The app makes
+from its results, and offers the outputs it wrote that the study does not have (*Add them*); it goes to `next/try_run` (emptied before each try), so no round and no result changes. The app makes
 the results folder when it is missing; a program needs only to write into it.
 
 *Stop now* (beside *Stop after this round*) ends the runs going now; the rest of the round is not started.
