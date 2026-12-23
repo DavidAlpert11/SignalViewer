@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Sweeps, *Columns and goal*: one screen in every round of a study.** Add a column, its file, its values, limits and goal after round 3 exactly as before round 1. Values are read as you say them (`20 to 80 step 5`, `20-80`); what was understood is shown while you type, and a missing step is asked, never taken as one value. An input with several values asks whether you choose it or the answer must hold in all of them; one added between rounds asks what it was before. The screen says how many runs the values make and what a change does to the table of all rounds.
+- **Sweeps: a table of older results in a study with rounds** (`study-add-table`): counted with the rounds or only compared; its columns, units and the runs both have are checked first.
 - **Sweeps' start screen: *Run my program*.** Paste a line that works and see what was understood and what changes in every run; correct any row, type the values as you say them (`20 to 80 step 10`), and go on - or *Build it with me*, field by field. Several tables picked in one dialog open as one study, ready to merge.
 - **Sweeps: *Save ▾* and *From a template…*.** The study, a template (columns, goal and run in one), or files for others, each saying what is in it. Loading takes the columns, the goal or how it runs - from a template, another study, a columns file or a saved command - and says first what goes, comes and changes. One Undo.
 - **Sweeps, Next runs laid out anew.** Three cards say what runs: *1 The program* (one field with Browse; each run starts in its folder, and the card says whether it was found), *2 The command*, *3 The results*. Everything else is in one fold, *Advanced options*, which says what differs from the usual. Under the round's bar is a table of **the runs about to be sent**: change a value, untick, copy or add a run, export it to CSV and read it back, or go back to the proposal. The changes are for this round only; the envelope stays. The real command of the selected run is always under the table. While the round runs, the same table shows each run's state, time and log. *Only write the files* now writes exactly the runs shown.
@@ -17,6 +19,7 @@
 
 ### Fixed
 
+- **Sweeps, *Remove duplicate rows* did nothing** while the source column was added, which is the default.
 - **Sweeps: the table of all rounds follows your columns.** Its columns are the columns of now, in your order, with each run's number. A renamed column has one name in every round, an added one has the value you gave for the earlier rounds. Renaming a column after a round no longer breaks the next one.
 - **Sweeps: a round is not sent while the study has an error**, also from the command line.
 - **Sweeps: one best everywhere.** Next runs, the study's report, Results and the command line now give the same best. When a set ran again its newest result counts; a crash never replaces a result; a set with a run that gave no result, or with an empty goal value, does not hold. **The best shown for an older study may change.**
