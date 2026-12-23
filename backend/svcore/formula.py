@@ -411,6 +411,11 @@ def parse_rows(expr: str) -> ast.Expression:
     return tree
 
 
+def row_names(expr: str) -> List[str]:
+    """The names a row expression uses, in order (MS-1: "no value for noise") - here, so that one module reads the tree."""
+    return [x.id for x in ast.walk(parse_rows(expr)) if isinstance(x, ast.Name)]
+
+
 def split_and(expr: str) -> List[str]:
     """A row condition split at its top-level `and` (each part reported on its own), checked by the whitelist."""
     body = parse_rows(expr).body

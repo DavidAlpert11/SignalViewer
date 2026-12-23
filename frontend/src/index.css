@@ -251,10 +251,10 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .tabs::-webkit-scrollbar { display: none; }
 /* LK-1: a sideways scroller with no scrollbar fades at the edge where something is cut (edgeFade.ts sets data-clip) -
    a tab cut mid-word ("Attitud") no longer reads as a short name */
-[data-clip="l"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
-[data-clip="r"] { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
-[data-clip="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+[data-clip="l"] { -webkit-mask-image: linear-gradient(to right, transparent, black 28px); mask-image: linear-gradient(to right, transparent, black 28px); }
+[data-clip="r"] { -webkit-mask-image: linear-gradient(to left, transparent, black 28px); mask-image: linear-gradient(to left, transparent, black 28px); }
+[data-clip="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent); }
 .tabs-all { display: inline-flex; align-items: center; gap: var(--sp-0_5); width: auto; padding: 0 6px; flex: none; }
 /* U9: "+" (a new tab) and "▾" (the views menu: new, from a template, the tabs templates left out -
    their number on it) */
@@ -734,7 +734,7 @@ table.vals .sw { display: inline-block; width: 8px; height: 8px; border-radius: 
 /* -------------------------------- overlays -------------------------------- */
 /* PF-1: a reloaded window putting its last work back - nothing is clicked under it until the work is there */
 .restore-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); cursor: progress; }
-.restore-veil span { padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font-size: var(--fs-m); }
+.restore-veil span { padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--panel); color: var(--ink); font-size: var(--fs-m); }
 .scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: start center; padding-top: 12vh; z-index: 50; }
 .dialog { width: min(640px, 92vw); max-height: 76vh; display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); overflow: hidden; }   /* D12: dialogs sit highest */
 .dialog-head { display: flex; align-items: center; gap: var(--sp-2); padding: 12px 14px 12px 18px; border-bottom: 1px solid var(--line); }
@@ -1346,3 +1346,8 @@ select:disabled { opacity: .55; cursor: default; }
 .upg-pending-row .upg-pending-buttons { display: flex; gap: var(--sp-2); }
 /* a section opened from a link (the version in the top row: Updates) is not hidden under the sticky filter */
 .settings-body [data-sec] { scroll-margin-top: 110px; }
+/* components restyled for one place stay here (test_design_tokens A3): the Report's joined Save control (RP-1),
+   the links inside a mid-study note (MS-1) */
+.rd-saveas > .btn:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
+.rd-saveas > .btn:last-child { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; }
+.rc-goal .linklike, .rc-missing .linklike { font-size: inherit; }

@@ -382,7 +382,6 @@
 .rc-other-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .rs-sum code { display: block; text-align: left; }
 .rs-sum .hint, .rs-sum .rs-warn { display: block; }
-.rc-goal .linklike, .rc-missing .linklike { font-size: inherit; }
 .lp-choice .su-row .lp-take-n { width: 7em; }
 /* SM-E19: the Folders block of Run settings - a label, its value, one line of what it means */
 .sw-run .su-results.fo { border: 0; padding: 0; gap: var(--sp-2_5, 10px); }

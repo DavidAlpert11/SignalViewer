@@ -33,6 +33,7 @@ import pandas as pd
 from svcore import objective as goals
 from svcore import study as studies
 from svcore.sweep.columns import describe
+from svcore import formula
 from svcore.formula import FormulaError, margin_of, parse_rows, split_and
 from svcore.sweep.derived import DerivedError, row_formula
 from svcore.sweep.io import read_any
@@ -334,9 +335,8 @@ NO_INPUT = -3                 # ... of a run that has no value for an input of t
 
 def columns_in(expr: str, df: pd.DataFrame) -> List[str]:
     """The table's columns an expression names (for a reason: "no value for noise")."""
-    import ast
     try:
-        names = [x.id for x in ast.walk(parse_rows(expr)) if isinstance(x, ast.Name)]
+        names = formula.row_names(expr)
     except FormulaError:
         return []
     return [c for c in dict.fromkeys(names) if c in df.columns]
