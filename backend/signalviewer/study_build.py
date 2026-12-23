@@ -559,6 +559,80 @@ def cmd_help(a: argparse.Namespace) -> int:
 
 # ------------------------------------------------------------------ the parser
 
+# ------------------------------------------------------------------ a table from outside (rule N)
+
+EXIT_ASK = 2
+
+
+def _table_answers(a: argparse.Namespace) -> Dict[str, Dict[str, Any]]:
+    out: Dict[str, Dict[str, Any]] = {"match": {}, "unit": {}, "values": {}}
+    for flag, items, key in (("--match", a.match, "match"), ("--unit", a.unit, "unit"), ("--value", a.value, "values")):
+        for item in items or []:
+            n, sep, v = item.partition("=")
+            n, v = n.strip(), v.strip()
+            if not sep or not n or (not v and key != "match"):
+                raise Refused(f"{flag} {item}: write " + {"match": "FILE_COLUMN=STUDY_COLUMN (nothing after =: none of them).", "unit": "COLUMN=same, convert, other or a number.",
+                                                          "values": "COLUMN=VALUE, or COLUMN=? when it is not known."}[key])
+            if key == "unit" and v not in ("same", "convert", "other"):
+                try:
+                    out[key][n] = float(v)
+                except ValueError:
+                    raise Refused(f"--unit {item}: write same, convert, other, or the number to multiply the file's values by.") from None
+            else:
+                out[key][n] = None if key == "values" and v == "?" else v
+    return out
+
+
+def _flags_of(q: Dict[str, Any]) -> List[str]:
+    """The flags that answer a question, one per choice."""
+    out = []
+    for c in q["choices"]:
+        for key, said in c["answer"].items():
+            for n, v in said.items():
+                out.append({"match": f"--match {n}={v}", "unit": f"--unit {n}={v}", "values": f"--value {n}={'?' if v is None else 'VALUE'}"}[key]
+                           + (f" (x {c['args']['scale']:g}" + (f" + {c['args']['offset']:g})" if c["args"]["offset"] else ")") if c["code"] == "convert" else ""))
+    return out
+
+
+def _table_lines(c: Dict[str, Any]) -> List[str]:
+    lines = [f"{c['name']}: {c['rows']} rows"]
+    lines += [f"  {x['name']}: " + (f"the file's {x['file_column']}" + (f" x {x['convert']['scale']:g}" if x.get("convert") else "") if x["file_column"] else
+                                    f"{x['value']} (given)" if x["how"] == "value" else "not known" if x["how"] == "not_known" else "not in the file") for x in c["columns"]]
+    if c["only_in_file"]:
+        lines.append(f"  only in the file: {', '.join(c['only_in_file'])}")
+    lines += [f"  {q['text']}\n    " + " | ".join(q["flags"]) for q in c["questions"]]
+    lines += [x["text"] for x in [c["line"], (c["compare"] or {}).get("said"), *c["notes"]] if x]
+    return lines + [f"Cannot join: {x['text']}" for x in c["join"]["why"] if x["code"] != "questions"]
+
+
+def cmd_add_table(a: argparse.Namespace) -> int:
+    from svcore import table_match
+    from .study_agents import change_file
+    path, file = os.path.abspath(a.study), os.path.abspath(a.file)
+    answers = _table_answers(a)
+    check = table_match.check(_read(path), path, file, answers, a.table or "")
+    for q in check["questions"]:
+        q["flags"] = _flags_of(q)
+    if check["questions"]:
+        _out(a, {"study": path, "added": False, **check}, [*_table_lines(check), "Nothing was changed: answer with the flags above."])
+        return EXIT_ASK
+    if a.as_ == table_match.JOIN and check["ask"] and not check["join"]["allowed"]:
+        _out(a, {"study": path, "added": False, **check}, [*_table_lines(check), "Nothing was changed. To set it beside the rounds: --as compare."])
+        return EXIT_ERROR
+    if a.dry_run:
+        _out(a, {"study": path, "added": False, **check}, [*_table_lines(check), "Nothing was changed (--dry-run)."])
+        return EXIT_OK
+    did: Dict[str, Any] = {}
+
+    def add(d: Dict[str, Any]) -> Dict[str, Any]:
+        new, said = table_match.apply(d, path, file, answers, a.as_, a.name or "", a.table or "")
+        did.update(said)
+        return new
+    change_file(path, add)
+    _out(a, {"study": path, "added": True, **did}, [*_table_lines(did), f"Added as {did['id']}: " + ("counted with the rounds, as older than round 1." if a.as_ == table_match.JOIN else "to compare, never counted.")])
+    return EXIT_OK
+
+
 def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.Namespace], int]]) -> None:
     def add(name: str, f: Callable[[argparse.Namespace], int], text: str) -> argparse.ArgumentParser:
         commands[name] = _guard(f)
@@ -602,6 +676,18 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
                        ("--leave-out", "a round whose rows did not match: leave it out"), ("--go-on-without", "go on without this round's failed or missing runs")):
         p.add_argument(flag, action="append", type=int, metavar="ROUND", help=text)
     p.add_argument("--out", help="write every round's runs to this CSV (a `round` column; several tables: a file each)")
+    p = add("add-table", cmd_add_table, "a table of results from outside, added to a study: counted with its rounds (join), or beside them (compare); a question that is "
+            "open is listed with the flags that answer it, nothing is changed, exit 2")
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("file", help="the table (CSV, Excel, Parquet): only read, never changed")
+    p.add_argument("--as", dest="as_", choices=("join", "compare"), required=True, help="join: more results of the same program and version, counted as older than round 1; "
+                   "compare: something else, or not sure - never in the best. Ask the user which")
+    p.add_argument("--match", action="append", metavar="FILE_COLUMN=COLUMN", help="a column of the file is this one of the study (nothing after =: none of them)")
+    p.add_argument("--unit", action="append", metavar="COLUMN=ANSWER", help="a column whose units may differ: same, convert, other (not the same column), or the number to multiply by")
+    p.add_argument("--value", action="append", metavar="COLUMN=VALUE", help="an input the file lacks: its value in all its runs, or ? - not known (then only compare)")
+    p.add_argument("--table", help="which of the study's tables it belongs to (default: the first)")
+    p.add_argument("--name", help="what it is called (default: the file's name)")
+    p.add_argument("--dry-run", action="store_true", help="only say what would join and what both ran; change nothing")
     p = add("report", cmd_report, "a study's report as one HTML page: its set-up, goal, the answer and what it was computed on, the rounds")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--out", required=True, help="the .html file to write")
