@@ -136,7 +136,7 @@ def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
             p.say("*%s*" % title); continue
         p.say("%s %s\n\n%s" % (hh, title, _picture(title, png)) if title else _picture("", png))
     if inc.get("table", True):
-        head, rows = sweep_report.table(a, req.get("columns") or [], L, top, sweep_report.rows_of(a, req), merge=S_["sv_margin_f" if flat(a) else "sv_worst_margin"])
+        head, rows = sweep_report.table(a, req.get("columns") or [], L, top, sweep_report.rows_of(a, req), merge=S_["sv_margin_f" if flat(a) or a["counts"]["rows"] <= a["counts"]["sets"] else "sv_worst_margin"])
         p.say("%s %s\n\n%s" % (hh, L.get("#best", ""), table(head, rows)) if rows else "%s %s\n\n*%s*" % (hh, L.get("#best", ""), S_["sweep_no_sets"]))
     if inc.get("provenance", True) and not only_table:
         p.say("%s %s\n\n%s" % (hh, L.get("#provenance", ""), "\n".join("- " + x for x in provenance(str(req.get("id"))))))

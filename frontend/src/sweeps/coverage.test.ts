@@ -45,7 +45,7 @@ describe("a ready table where no set ran in every scenario (C4)", () => {
   it("with no scenario there is no worst case, and what was left out is said", () => {
     const s = study({ answer: answer(1, { leftOut: [{ column: "wind", values: 3, at: [0] }] }) as never });
     expect(judgeText(t as never, s, "worst")).toBe("");
-    expect(judgeText(t as never, study({ answer: answer(3) as never }), "worst")).toBe("worst case");
+    expect(judgeText(t as never, study({ answer: { ...answer(3), counts: { sets: 4, holding: 1, complete: 4, combos: 3, rows: 12 } } as never }), "worst")).toBe("worst case");
     expect(leftOutText(t as never, s)).toEqual(["wind was left out; the best was measured at wind 0."]);
   });
 });

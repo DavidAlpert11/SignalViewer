@@ -258,7 +258,8 @@ def coverage(tid: str, q: Dict[str, Any]) -> Dict[str, Any]:
     from svcore.sweep.shape import left_out
     p, a = _answer(tid, q)
     t = _get(tid)
-    df, roles, out = t["df"], q.get("roles") or {}, {}
+    df, roles = t["df"], q.get("roles") or {}
+    out: Dict[str, Any] = {}
     m = missed(p, q, df.attrs.get("source") or sweep.SOURCE)
     if m:
         out["missed"] = m

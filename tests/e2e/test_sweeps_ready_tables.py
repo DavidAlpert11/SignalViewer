@@ -10,7 +10,8 @@ from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_data_columns import _add_table  # noqa: E402
 from test_sweeps_flow import _bar_menu, _close_studies, _idle, _open_table, _step, _sweep_report, _to_sweeps  # noqa: E402
 
-LIMITS = "{ conditions: [{column:'overshoot',op:'<=',value:10,mode:'all'}], goal: {column:'fuel',direction:'min'} }"
+LIMIT = "[{column:'overshoot',op:'<=',value:10,mode:'all'}]"
+LIMITS = "{ conditions: %s, goals: [{name:'',combine:'and',conditions:%s,optimize:[]}], goal: {column:'fuel',direction:'min'} }" % (LIMIT, LIMIT)
 
 
 def _write(folder):
@@ -29,7 +30,6 @@ def _write(folder):
 
 def _limits(pg):
     pg.evaluate(f"window.__svSweeps.ask({LIMITS})")
-    pg.evaluate("""() => { const st = window.__svSweeps.doc(); return st.question.goals.length }""")
     _idle(pg)
 
 

@@ -1,6 +1,6 @@
 /* What the plot and the table show for a study: the columns of the current mode, their names on
    screen, their scales, and which axes can be added. Pure functions of the study. */
-import { judgeText, noScenario } from "./coverage";
+import { judgeText, noScenario, oneRun } from "./coverage";
 import type { TFn, TKey } from "../i18n";
 import type { Col, DeskPane, Judge, MapSpec, PlotStyle, Role, Scale, View } from "./model";
 import { useSweeps, wireQuestion, type Study, type StudyColumn } from "./state";
@@ -114,7 +114,7 @@ export function colLabel(t: TFn, s: Study, name: string): string {
     const g = s.question.goal;
     return g ? t("swRobustGoalCol", { c: g.column }) : t("swRobustGoalCol", { c: "" });
   }
-  if (c?.group === "condition" && c.label) return `${c.label} · ${t(c.part === "worst" ? (noScenario(s) ? "swValueWord" : "swWorst") : c.part === "margin" ? "swMargin" : "swPassed")}`;
+  if (c?.group === "condition" && c.label) return `${c.label} · ${t(c.part === "worst" ? (noScenario(s) || oneRun(s) ? "swValueWord" : "swWorst") : c.part === "margin" ? "swMargin" : "swPassed")}`;
   const shown = (s.question.labels?.[name] || name) + (s.question.units?.[name] ? ` [${s.question.units[name]}]` : "");
   if (c?.group === "output" && c.agg && s.view.mode === "sets") return `${shown} · ${c.agg}`;
   return shown;

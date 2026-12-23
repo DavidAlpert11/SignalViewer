@@ -17,12 +17,12 @@ export const heldOf = (s: Study): number => partOf(s)?.holding ?? s.answer?.coun
 export const noScenario = (s: Study): boolean => (s.answer ? s.answer.counts.combos <= 1 : !s.columns.some((c) => c.role === "hold" && !s.question.removed.includes(c.name)));
 
 /** Each set is one run: its value is its value, not judged over anything. */
-const oneRun = (s: Study): boolean => !!s.answer && s.answer.counts.rows <= s.answer.counts.sets;
+export const oneRun = (s: Study): boolean => !!s.answer && s.answer.counts.rows <= s.answer.counts.sets;
 
 /** By what the goal judges a set, in words - "" when there is nothing to judge over. */
 export function judgeText(t: TFn, s: Study, j: Judge | undefined): string {
-  if (!noScenario(s)) return t(`swJudgeIn_${j ?? "worst"}` as TKey);
-  return oneRun(s) ? "" : t(`swJudgeRuns_${j ?? "worst"}` as TKey);
+  if (oneRun(s)) return "";
+  return t(`${noScenario(s) ? "swJudgeRuns" : "swJudgeIn"}_${j ?? "worst"}` as TKey);
 }
 
 const value = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
