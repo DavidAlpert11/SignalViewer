@@ -15,6 +15,9 @@ import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
 import RobustEditor from "./RobustEditor";
 import { GoalLine } from "./BestSet";
+import { ResultsOnly } from "./ColumnCells";
+import { FieldHelp } from "./FieldHelp";
+import { goalToStudy } from "../../sweeps/studyRoles";
 
 export const goalName = (t: TFn, g: GoalVariant, i: number) => (g.name && Number.isNaN(Number(g.name)) ? g.name : t("swGoalN", { n: i + 1 }));
 
@@ -92,8 +95,9 @@ export function McStatSelect({ value, onChange }: { value: McStatistic; onChange
   );
 }
 
-/** Beside the table: which goal, how many sets hold, how a set is judged. */
-export function GoalTop({ study }: { study: Study }) {
+/** Beside the table: which goal, how many sets hold, how a set is judged (`own`: in a study's own editor that is asked
+ *  with the study's goal). */
+export function GoalTop({ study, own }: { study: Study; own?: boolean }) {
   const t = useT();
   const st = useSweeps.getState();
   const q = study.question;
@@ -115,14 +119,15 @@ export function GoalTop({ study }: { study: Study }) {
       </div>
       {/* SX6: the answer in one live line; the best set itself is Results' */}
       <GoalLine study={study} />
-      {mc && <McStatSelect value={q.monteCarlo?.statistic ?? "mean"} onChange={(s) => st.setQuestion({ monteCarlo: { statistic: s } })} />}
-      {g.optimize.length > 0 && <JudgeSelect study={study} mc={mc} />}
+      {mc && !own && <McStatSelect value={q.monteCarlo?.statistic ?? "mean"} onChange={(s) => st.setQuestion({ monteCarlo: { statistic: s } })} />}
+      {!own && g.optimize.length > 0 && <JudgeSelect study={study} mc={mc} />}
     </section>
   );
 }
 
-/** The goal's rarer parts: its name, conditions of other forms, robustness. */
-export function GoalMore({ study }: { study: Study }) {
+/** The goal's rarer parts: its name, conditions of other forms, robustness. `own`: in a study's own editor - only what
+ *  the study has no words for (a condition in some scenarios), so all of it is the results' alone. */
+export function GoalMore({ study, own }: { study: Study; own?: boolean }) {
   const t = useT();
   const st = useSweeps.getState();
   const q = study.question;
@@ -130,19 +135,20 @@ export function GoalMore({ study }: { study: Study }) {
   const removed = new Set(q.removed);
   const outputs = [...study.columns.filter((c) => c.role === "output" && !removed.has(c.name)).map((c) => c.name), ...q.derived.map((d) => d.name)];
   const a = study.answer;
+  const inStudy = new Set(own ? goalToStudy(q).written : []);
   const more = useSweeps((x) => x.goalMore);
   const setMore = (v: boolean) => useSweeps.setState({ goalMore: v });
   return (
     <details className="sw-more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
-    <summary>{t("swGoalMore")}</summary>
+    <summary>{t("swGoalMore")}{own && <> <ResultsOnly /></>}</summary>
     <label className="sw-field">{t("swGoalName")}
       <input value={g.name && Number.isNaN(Number(g.name)) ? g.name : ""} placeholder={goalName(t, g, q.active)} onChange={(e) => st.updateGoal({ name: e.target.value })} />
     </label>
     <section className="sw-goal-part">
       <h3>{t("swGoalMust")}</h3>
-      {g.conditions.map((c, i) => (
+      {g.conditions.map((c, i) => (inStudy.has(i) ? null :
         <div key={i}>
-          {i > 0 && (
+          {i > 0 && !own && (
             <div className="sw-seg sw-andor" role="radiogroup" aria-label={t("swCombine")}>
               <button className={g.combine === "and" ? "on" : ""} onClick={() => st.updateGoal({ combine: "and" })}>{t("swAnd")}</button>
               <button className={g.combine === "or" ? "on" : ""} onClick={() => st.updateGoal({ combine: "or" })}>{t("swOr")}</button>
@@ -152,7 +158,7 @@ export function GoalMore({ study }: { study: Study }) {
         </div>
       ))}
       <button className="btn outline sw-add-btn" disabled={!outputs.length}
-        onClick={() => st.addCondition({ column: outputs[0], op: "<=", value: 0, mode: "all" })}>{t("swAddCondition")}</button>
+        onClick={() => st.addCondition({ column: outputs[0], op: "<=", value: 0, ...(own ? { mode: "share", pct: 90 } : { mode: "all" }) })}>{t("swAddCondition")}</button>
     </section>
     <RobustEditor study={study} />
     <button className="linklike sw-danger" onClick={() => st.removeGoal(q.active)}>{q.goals.length > 1 ? t("swGoalDelete") : t("swGoalClear")}</button>
@@ -160,16 +166,18 @@ export function GoalMore({ study }: { study: Study }) {
   );
 }
 
-/** The goal's column headers - the same in the definition before any run. */
-export function GoalHead({ weights }: { weights: boolean }) {
+/** The goal's column headers - the same in the definition before any run. help: the column the "?" speaks of. */
+export function GoalHead({ weights, help }: { weights: boolean; help?: string }) {
   const t = useT();
   const study = useSweeps((s) => s.studies[s.active]);
+  const ask = (field: string) => help !== undefined && <> <FieldHelp field={field} column={help || undefined} /></>;
   const hint = t(study && noScenario(study) ? "swGoalTableHintFlat" : "swGoalTableHint");
   return (
     <>
-      <th className="sw-th-goal" title={hint}>{t("swLimitMin")}</th><th className="sw-th-goal" title={hint}>{t("swLimitMax")}</th>
-      <th className="sw-th-goal" title={t("swOptimizeMoreHint")}>{t("swGoalOptimize")}</th>
-      {weights && <th className="sw-th-goal" title={t("swWeightHint")}>{t("swWeight")}</th>}
+      <th className="sw-th-goal" title={hint}>{t("swLimitMin")}{ask("at_least")}<small className="ec-under">{t("ecUnderLimits")}</small></th>
+      <th className="sw-th-goal" title={hint}>{t("swLimitMax")}{ask("at_most")}<small className="ec-under">{t("ecUnderLimits")}</small></th>
+      <th className="sw-th-goal" title={t("swOptimizeMoreHint")}>{t("swGoalOptimize")}{ask("optimize")}</th>
+      {weights && <th className="sw-th-goal" title={t("swWeightHint")}>{t("swWeight")}{ask("weight")}</th>}
     </>
   );
 }

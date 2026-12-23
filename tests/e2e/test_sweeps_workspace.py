@@ -67,6 +67,9 @@ def _plan_col(pg, name, text, role="param"):
         pg.wait_for_selector(f"{row}[data-role={role}]")
     _field(pg, f"{row} .pl-text", text)
     pg.wait_for_function(f"document.querySelector({json.dumps(row + ' .pl-text')}).value === {json.dumps(text)}")
+    if role == "param" and pg.locator(f"{row} [data-kind=param]").count():       # D5: several values - its kind is asked
+        pg.locator(f"{row} [data-kind=param]").click()
+        pg.wait_for_selector(f"{row} [data-ask=kind]", state="detached")
 
 
 def _field(pg, sel, value):

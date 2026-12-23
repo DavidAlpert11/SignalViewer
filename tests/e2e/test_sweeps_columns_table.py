@@ -162,3 +162,50 @@ def test_a_column_with_no_values_says_so(pg):
         pg.wait_for_selector(f".pl-cols tr[data-col={name}] .pl-no-values", state="detached")
     _flow(pg, "next")
     assert pg.locator(".rc-no-values").count() == 0
+
+
+def test_values_are_read_as_people_say_them_and_the_kind_is_asked(pg):
+    """SF-3 (owner, 2026-12-23): "20-80" was one value without a word. What was understood stands under the field while
+    typing; a range with no step is a question with its choices; units are an error with what to put in; each taken in one
+    Undo. An input with several values asks whether it is chosen (D5)."""
+    _nothing(pg)
+    _type(pg, ("azimuth", "40"), ("wind", "0"), ("distance", "1000"))
+    az = ".pl-cols tr[data-col=azimuth]"
+    assert pg.locator("[data-ask=kind]").count() == 0                          # one value: nothing to ask
+    pg.locator(f"{az} .pl-text").fill("40 to 80 step 5")                       # still typing: said already
+    pg.locator(f"{az} .rl[data-count='9']").wait_for()
+    pg.keyboard.press("Enter")
+    _is(pg, f"document.querySelector('{az} .pl-text').value", "40:5:80")
+    pg.locator(f"{az} [data-ask=kind]").wait_for()
+    assert _study(pg, "s.unanswered") == ["azimuth", "wind", "distance"]
+    pg.locator(f"{az} [data-kind=param]").click()
+    pg.wait_for_selector(f"{az} [data-ask=kind]", state="detached")
+    di = ".pl-cols tr[data-col=distance]"
+    pg.locator(f"{di} .pl-text").fill("1000-2500")
+    pg.locator(f"{di} [data-code=which_step] .rl-fix").first.wait_for()
+    assert _study(pg, "s.search.params.distance.text") == "1000"               # not taken as anything yet
+    _shot(pg, "en_1440_step")
+    pg.locator(f"{di} [data-put='1000:500:2500']").click()
+    _is(pg, "window.__svStudy.state().study.search.params.distance.text", "1000:500:2500")
+    pg.keyboard.press("Control+z")                                            # one Undo: the value before
+    _is(pg, "window.__svStudy.state().study.search.params.distance.text", "1000")
+    _field(pg, f"{di} .pl-text", "1000 m, 2000 m")                             # left as it is: kept, and an error
+    pg.locator(f"{di} [data-code=units] .rl-fix").click()
+    _is(pg, "window.__svStudy.state().study.search.params.distance.text", "1000, 2000")
+    _field(pg, ".pl-cols tr[data-col=wind] .pl-text", "0, 5")
+    pg.locator(".pl-cols tr[data-col=wind] [data-kind=hold]").click()
+    pg.wait_for_selector(".pl-cols tr[data-col=wind][data-role=hold]")
+    assert _study(pg, "s.start.scenarios.T1.wind") == [0, 5]
+    _field(pg, ".pl-cols tr[data-col=wind] .pl-text", "0-10")                  # a scenario: never one text value
+    pg.locator(".pl-cols tr[data-col=wind] .pl-not-taken").wait_for()
+    assert _study(pg, "s.start.scenarios.T1.wind") == [0, 5]
+    pg.locator(".pl-cols tr[data-col=wind] [data-put='0:5:10']").click()
+    pg.wait_for_function("window.__svStudy.state().study.start.scenarios.T1.wind.length === 3")
+    pg.locator(".pl-cols tr[data-col=distance] [data-kind=param]").click()
+    pg.wait_for_function("document.querySelector('.pl-runs-of')?.innerText.includes('= 54 runs')")
+    for lang in ("en", "he"):
+        set_language(pg, lang)
+        _shot(pg, f"{lang}_1440_kinds")
+    set_language(pg, "en")
+    pg.locator(".pl-cols thead [data-help=values]").click()
+    pg.locator(".fh-box .fh-example").wait_for()

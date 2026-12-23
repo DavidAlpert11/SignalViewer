@@ -661,7 +661,9 @@ export function readiness(s: Study, guess?: Pick<FromTable, "scenarios"> | null)
   const full = fine.every((x): x is number => x !== null) && ps.length ? fine : null;
   const missing: Missing[] = [];
   if (!ps.length) missing.push("params");
-  const bare = ps.filter((p) => p.scale !== "values" && (p.min === null || p.max === null || !(p.max > p.min))).map((p) => p.name);
+  // text that is no number yet ("20-80": in which step?) is no value either - but a design choice's values are words
+  const words = new Set(optionColumns(s.options));
+  const bare = ps.filter((p) => (p.scale !== "values" ? p.min === null || p.max === null || !(p.max > p.min) : !p.values.length && !words.has(p.name))).map((p) => p.name);
   if (bare.length) missing.push("range");
   if (!s.launcher?.submit?.length) missing.push("command");
   return { counts, sets, combos, runs: sets * combos, full, fullRuns: full ? full.reduce((a, b) => a * b, 1) * combos : null, missing,
@@ -829,18 +831,40 @@ export function setPlanRole(s: Study, name: string, role: PlanRole): Study {
 
 export function removeColumn(s: Study, name: string): Study {
   const was = planRole(s, name);
+  s = setAsked(s, name, false);
   if (s.launcher?.sources?.[name]) s = setSource(s, name, "");
   if (was === "param" || was === "option") return removeParam(dropFromTree(s, name), name);
   if (was === "hold" || was === "assume") return removeScenario(setAssumed(s, name, false), name);
   return withTemplate(dropRole(s, name));
 }
 
+/** D5: the inputs whose kind was not said yet - chosen, or must the answer hold in all their values? The app never picks:
+ *  such an input is kept as a parameter and asked about in its row once it has more than one value. */
+export const askedKinds = (s: Study): string[] => (Array.isArray(s.unanswered) ? s.unanswered : []);
+export function setAsked(s: Study, name: string, on: boolean): Study {
+  const left = askedKinds(s).filter((x) => x !== name);
+  if (on) left.push(name);
+  if (left.length) s.unanswered = left; else delete s.unanswered;
+  return s;
+}
+/** What a column is, said by the user: the question about it is answered, also when it stays what it was. */
+export const answerKind = (s: Study, name: string, role: PlanRole): Study => setAsked(setPlanRole(s, name, role), name, false);
+/** A new input typed by its name alone: its kind is still to be asked. */
+export const addInput = (s: Study, name: string): Study => setAsked(setPlanRole(s, name, "param"), name, true);
+
+/** The values of a column in the app's own syntax: numbers, `a:b`, `a:step:b`, lists of them, `log a:b`, `range a:b`.
+ *  Anything else is read by the server (helpApi.readValues), which understands it or asks. */
+const NUMBER = String.raw`[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?`;
+const PIECE = `${NUMBER}(?:\\s*:\\s*${NUMBER}){0,2}`;
+const OWN_VALUES = new RegExp(`^(?:(?:log|range)\\s+${NUMBER}\\s*:\\s*${NUMBER}|${PIECE}(?:\\s*[,;]\\s*${PIECE})*)$`, "i");
+export const isOwnValues = (text: string): boolean => !text.trim() || OWN_VALUES.test(text.trim());
+
 /** *Paste a header line*: "a,b;c<TAB>d" -> the names, in order, once each. */
 export const headerNames = (line: string): string[] => [...new Set(line.split(/[,;\t]/).map((x) => x.trim().replace(/^"(.*)"$/, "$1")).filter(Boolean))];
 
 /** The pasted columns added with their guessed roles; columns there already keep theirs. */
 export function addColumns(s: Study, roles: Record<string, PlanRole>): Study {
-  for (const [n, r] of Object.entries(roles)) if (planRole(s, n) === null) s = setPlanRole(s, n, r);
+  for (const [n, r] of Object.entries(roles)) if (planRole(s, n) === null) s = setAsked(setPlanRole(s, n, r), n, r === "param" || r === "hold");   // a guess: asked
   return s;
 }
 
@@ -1057,6 +1081,7 @@ export function renameColumn(s: Study, from: string, to: string): Study {
   const start = s.start as (Record<string, unknown> & Study["start"]) | undefined;
   return {
     ...s,
+    ...(s.unanswered ? { unanswered: s.unanswered.map((c) => (c === from ? n : c)) } : {}),
     ...(s.column_order ? { column_order: s.column_order.map((c) => (c === from ? n : c)) } : {}),
     shared: s.shared?.map((p) => (p.name === from ? { ...p, name: n } : p)),
     search: s.search ? { ...s.search, params: key(s.search.params)!, constraints: s.search.constraints?.map(say) } : s.search,

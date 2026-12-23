@@ -68,6 +68,7 @@ import SetsTable from "./SetsTable";
 import StudyPanel from "./StudyPanel";
 import { HowItWorks } from "./DemoView";
 import PlanColumns from "./PlanColumns";
+import { ownTable } from "../../sweeps/tableRoles";
 import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
 import { chooseNewStudy, closePanel, startFromNothing, startFromTemplate, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
@@ -179,6 +180,7 @@ function StudyFlow() {
   const part = useSweeps((s) => s.part);
   const common = useStudyPanel((s) => s.open);
   const demo = useStudyPanel((s) => s.demo);
+  const cs = useStudyPanel((s) => (s.demo ? null : s.study));
   const [navW, setNavW] = usePanelWidth("swNav", 260);
   const box = useRef<HTMLDivElement>(null);
   const empty = <p className="empty-note sw-flow-empty">{t("flNeedsTableHint")}</p>;
@@ -196,7 +198,7 @@ function StudyFlow() {
       </div>
     );
   } else if (step === "next") body = <NextStep />;
-  else if (step === "columns" && common && (part === "setup" || !study)) body = <PlanColumns />;
+  else if (step === "columns" && common && (part === "setup" || !study || ownTable(cs, study))) body = <PlanColumns />;
   else if (step === "results" && (part === "together" || part === "results" || !study)) {
     body = common && (part === "together" || (useStudyPanel.getState().study?.tables.length ?? 0) > 1) ? <div className="sw-together"><TogetherTabs /><StudyPanel /></div>
       : common ? <NoRuns step="results" /> : empty;

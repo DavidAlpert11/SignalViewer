@@ -860,3 +860,15 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
   .pl-cols .pl-envelope, .pl-cols:has(.pl-file) .pl-envelope { min-width: 120px; }
   .pl-cols .su-source { width: 150px; }
 }
+
+/* SF-3: the columns editor of a study - what was understood under the values, the questions in a row */
+.ec-under { display: block; font-weight: 400; color: var(--muted); font-size: var(--fs-s); white-space: normal; }
+.pl-cols .pl-envelope { min-width: 190px; white-space: normal; }
+.pl-envelope .rl, .pl-envelope .pl-no-values, .pl-envelope .pl-not-taken, .pl-envelope .pl-limit-says { display: block; margin: 2px 0 0; max-width: 46ch; font-size: var(--fs-s); }
+.pl-envelope .rl .btn.sm { margin: 2px 0 0; margin-inline-end: 4px; }
+.pl-envelope .ec-fill { width: 7em; }
+.pl-runs-of { align-self: center; padding-inline: 6px; }
+.pl-also td { padding-top: 12px; }
+.pl-changes p { margin: 4px 0 0; }
+.ec-results-only { font-size: var(--fs-s); color: var(--muted); font-weight: 400; }
+.sw-role option.sw-role-say { color: var(--muted); }

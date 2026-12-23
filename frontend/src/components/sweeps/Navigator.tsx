@@ -15,6 +15,7 @@ import { TABLE_EXTS } from "../../sweeps/studyFile";
 import { notifyError } from "../../sweeps/notify";
 import { confirmAsk } from "../Overlays";
 import { MergeBox } from "./RawStep";
+import { ownTable } from "../../sweeps/tableRoles";
 import { exportTable } from "../../sweeps/tableExport";
 
 /** the open table read from this file (a tab's own file, or one of its tables'), or -1 */
@@ -52,7 +53,8 @@ export default function Navigator() {
     <aside className="side sw-nav" aria-label={t("nvTitle")}>
       <div className="sw-nav-tree">
         {/* FR5: recordings are not sent anywhere - a table of them has no Send runs */}
-        {(common.open || (study && !study.recordings)) && <>
+        {/* a study's own editor is the Columns step, before any round and after it: no second way to it here */}
+        {study && !study.recordings && (common.demo || !ownTable(common.study, study)) && <>
           <div className="sw-nav-sec"><span className="eyebrow">{t("suTitle")}</span>
             {done && <span className={`sw-nav-done${done.every(Boolean) ? " ok" : ""}`}>✓ {done.filter(Boolean).length}/3</span>}</div>
           <button className={`sw-nav-item${part === "setup" ? " on" : ""}`} data-nav="setup" aria-current={part === "setup" ? "true" : undefined}
