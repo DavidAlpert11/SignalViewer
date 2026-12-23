@@ -190,6 +190,13 @@ def _read(path: str) -> Dict[str, Any]:
         return studies.parse(f.read(), path)
 
 
+def _open(path: str) -> Any:
+    from svcore import loop
+    from svcore import study as studies
+    loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
+    return studies.load(path)
+
+
 def _col_lines(d: Dict[str, Any]) -> List[str]:
     from svcore import study_edit as se
     return [f"  {c['name']}: {'chosen, or must hold in all its values? (say it: --column ' + c['name'] + '=param or =hold)' if c['asked'] else c['role']}"
@@ -403,7 +410,7 @@ def cmd_try(a: argparse.Namespace) -> int:
     from svcore import study_edit as se
     from .study import _agreed
     from .study_agents import change_file
-    s = studies.load(a.study)
+    s = _open(a.study)
     if not a.yes:
         first = (loop.command_preview(s, view="next", n=a.run).get("runs") or [{}])[0]
         import sys
@@ -456,7 +463,7 @@ def answer_lines(ans: Dict[str, Any]) -> List[str]:
 def cmd_rounds(a: argparse.Namespace) -> int:
     from svcore import launcher, loop
     from svcore import study as studies
-    s = studies.load(a.study)
+    s = _open(a.study)
     have = [r.round for r in s.history]
     if a.count or a.count_only:                               # M6: exactly these, as they are typed on the page
         from svcore import rounds_reader
@@ -471,7 +478,7 @@ def cmd_rounds(a: argparse.Namespace) -> int:
     before = answer_of(s) if asked else None
     if asked:
         with loop.runner(s):                                  # not while a round of it runs: its numbers move
-            s = studies.load(a.study)
+            s = _open(a.study)
             for f, (key, on) in CHOICES.items():
                 for k in getattr(a, f) or []:
                     studies.set_round_choice(s, key, k, on)
@@ -481,7 +488,7 @@ def cmd_rounds(a: argparse.Namespace) -> int:
             studies.save(s)
             for k, how in [(k, "by_number") for k in a.by_number or []] + [(k, "left_out") for k in a.leave_out or []]:
                 loop.choose_unmatched(s, k, how)
-                s = studies.load(a.study)
+                s = _open(a.study)
     pts = {p["round"]: p for p in loop.counted_points(s)}
     rows = []
     for r in s.history:
@@ -572,7 +579,7 @@ def cmd_report(a: argparse.Namespace) -> int:
     from svcore import study as studies
     from svcore import sweeps_common
     from svcore.atomic import atomic_write
-    s = studies.load(a.study)
+    s = _open(a.study)
     try:
         r: Optional[Dict[str, Any]] = sweeps_common.rank(s)
     except sweeps_common.StudyError:
@@ -587,7 +594,11 @@ def cmd_report(a: argparse.Namespace) -> int:
 def cmd_stop(a: argparse.Namespace) -> int:
     from svcore import launcher, loop
     from svcore import study as studies
-    s = studies.load(a.study)
+    s = _open(a.study)
+    if a.go_on:
+        ok = loop.go_on_anyway(s)
+        _out(a, {"study": s.path, "went_on": ok}, ["The round goes on." if ok else "No round of this study is paused."])
+        return EXIT_OK if ok else EXIT_ERROR
     who = loop.stop_elsewhere(s, a.now)
     out: Dict[str, Any] = {"study": s.path, "asked": who is not None, "runner": who, "now": bool(a.now)}
     if who:
@@ -864,6 +875,7 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--out", required=True, help="the .html file to write")
     p = add("stop", cmd_stop, "ask whoever runs this study (the app, or study-loop in another terminal) to stop after its round, or now")
     p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("--go-on", action="store_true", help="instead: let a round that paused after its first failures go on anyway")
     p.add_argument("--now", action="store_true", help="end the runs that are going; what did not run is sent first next time")
     p = add("help", cmd_help, "what goes in a field of a study, with an example made of its own columns and program, and the common mistake (no field: the list)")
     p.add_argument("field", nargs="?", help="the field (values, scenario_values, role, command...)")

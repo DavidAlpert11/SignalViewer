@@ -611,6 +611,8 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
     if short:
         warn.append({"code": "runs_missing", "rounds": list(short), "sent": total("sent", short), "back": total("back", short),
                      "failed": total("failed", short), "not_run": total("not_run", short) + total("unmatched", short)})
+    if out["waiting"] and out["back"]:              # U5: a round runs - the best is so far, and has no star
+        warn.append({"code": "so_far", "back": out["back"], "sent": out["sent"], "waiting": out["waiting"]})
     warn += [{"code": "failed_again", **x} for x in again]
     warn += program_changed(c0, list(on))
     return {"computed_on": out, "warnings": warn}
@@ -730,6 +732,8 @@ def _said_warnings(answer: Dict[str, Any], at: Any, rounds: Any) -> List[str]:
             out.append(w["text"] + " It is not counted.")
         elif c == "runs_missing":
             out.append(f"{w['sent'] - w['back']} of the {w['sent']} runs of {rounds(w['rounds'])} are missing: the best is not final.")
+        elif c == "so_far":
+            out.append(f"So far: {w['back']} of {w['sent']} runs came back, {w['waiting']} are still to come.")
         elif c == "round_not_matched":
             out.append(f"None of the {w['sent']} runs of round {w['round']} could be matched to its results.")
         elif c == "failed_again":

@@ -171,7 +171,7 @@ def _ask_before_close(window, app_system):
     the window closes at once. NEEDS A MANUAL CHECK on each GUI backend (not run in the tests)."""
     def on_closing():
         st = app_system.WINDOW_STATE
-        if st["close_ok"] or not st["dirty"]:
+        if st["close_ok"] or not (st["dirty"] or app_system.rounds_running()):
             return True
         # not from inside the closing event (a JS call there can block the GUI thread): a moment later
         threading.Thread(target=lambda: window.evaluate_js("window.__svCloseRequest && window.__svCloseRequest()"),
@@ -320,6 +320,7 @@ def main():
             except TypeError:   # older pywebview without the icon argument
                 webview.start(boot, window, **kw)
             if "server" in served:
+                _finish_rounds()
                 served["server"].should_exit = True
             return
         except Exception as e:   # no usable native window: use the browser instead
@@ -369,7 +370,7 @@ def main():
     try:
         while th.is_alive():
             th.join(1.0)
-            never_opened = app_main.WATCHDOG["last"] is None and time.time() - started > 120
+            never_opened = app_main.WATCHDOG["last"] is None and time.time() - started > 120 and not app_system.rounds_running()
             if (app_main.idle_too_long() or never_opened) and not server.should_exit:
                 print("No open browser tab - stopping.", flush=True)
                 server.should_exit = True
@@ -378,6 +379,18 @@ def main():
                 server.should_exit = True
     except KeyboardInterrupt:
         server.should_exit = True
+
+
+def _finish_rounds():
+    """U2 *Keep running*: the window is closed, and what runs goes on here to its proper end - then the process ends. Not found
+    meanwhile as the running app: files opened from outside start a new one."""
+    from app import push
+    from app.routes import system as app_system
+    if app_system.rounds_running():
+        push.remove_push_file()
+        print("The window is closed; a round of runs goes on, and Signal Viewer ends with it.", flush=True)
+    while app_system.rounds_running():
+        time.sleep(1.0)
 
 
 def _serve(args, paths, leading):
