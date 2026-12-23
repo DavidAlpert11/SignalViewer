@@ -247,14 +247,16 @@ def _template(d: Study) -> Study:
     if not isinstance(lch, dict) or not (lch.get("template_auto") is True or not (lch.get("params_template") or lch.get("params_template_file"))):
         return d
     scen, rng = _starts(d, "scenarios"), _starts(d, "ranges")
+    own = {c: o for o, c in (_table(d).get("rename") or {}).items()}          # a renamed column: the program knows its first name
     fields = ['"run_id": "{{run_id}}"', '"table": "{{table}}"']
     for r in columns(d):
         n = r["name"]
         if r["role"] in ("param", "option") or (n in rng and n not in scen):
-            fields.append(f'"{n}": {{{{{n}}}}}')
+            fields.append(f'"{own.get(n, n)}": {{{{{own.get(n, n)}}}}}')
         elif n in scen:
             num = all(isinstance(v, (int, float)) for v in scen[n])
-            fields.append(f'"{n}": {{{{{n}}}}}' if num else f'"{n}": "{{{{{n}}}}}"')
+            p = own.get(n, n)
+            fields.append(f'"{p}": {{{{{p}}}}}' if num else f'"{p}": "{{{{{p}}}}}"')
     fields += ['"out": "{{results_file}}"', '"out_dir": "{{results_dir}}"']
     lch.update(params_template="{" + ", ".join(fields) + "}\n", template_auto=True)
     return d

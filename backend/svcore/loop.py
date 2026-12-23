@@ -395,10 +395,35 @@ def write_next(s: studies.Study, shown: Optional[str] = None) -> Dict[str, Any]:
         return _write_next(s, shown)
 
 
+class NotReady(L.LauncherError):
+    """The study still has an error of study_advice.check. `code`, `info` {checks}: for the page and an agent."""
+    code = "not_ready"
+
+    def __init__(self, checks: List[Dict[str, Any]]) -> None:
+        super().__init__("The round was not sent. " + " ".join(x["text"] for x in checks))
+        self.info = {"checks": checks}
+
+
+def refuse_errors(s: studies.Study, sets_given: bool = False, runs: bool = True) -> None:
+    """What Columns and Run say as an error stops the round here too, whoever asked for it. sets_given: the sets come with
+    the question - the columns' own values are not what runs. runs: the app starts the program (else its command is not
+    looked at: only the files are written, or a test measures)."""
+    from svcore import study_advice
+    if s.demo is not None or not s.tables:
+        return
+    d = studies.to_dict(replace(s, history=[replace(r, proposals=r.proposals[:1]) for r in s.history[-1:]]))
+    bad = [x for x in study_advice.check(d, s.path) if x["level"] == "error"
+           and (runs or x["where"].get("field") not in ("command", "program_folder"))
+           and not (sets_given and x["code"] in ("no_values", "which_step", "links", "values"))]
+    if bad:
+        raise NotReady(bad)
+
+
 def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
     """*Only write the files* (W15): the round the table shows, written into the study's history and one file per table
     into the round's folder, for a launcher of the user's own - nothing runs. The /api/sweeps/next-runs shape."""
     s = L.ready_to_send(s)
+    refuse_errors(s, runs=False)
     up = upcoming(s)
     _as_shown(up, shown, "written")
     if up.kind != "new":
@@ -1091,6 +1116,7 @@ def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], cl
     study says). RN-2: the user's changes to this round's runs (`next.edited_runs`) are sent as they are and then
     dropped; shown: the proposal the page showed - another one now is not sent in its place."""
     s = L.ready_to_send(s)                         # D4 / E1: each run its own place, the study its own folders
+    refuse_errors(s, sets_given=bool(manual and manual.get("sets")), runs=measure_fn is None)
     s = keep_target(keep_scales(s))                # an output weighted since the last round; the target's goal
     s, by_hand = (s, None) if manual or strategy else _edited_round(s, shown)
     if by_hand is not None:
@@ -1713,6 +1739,78 @@ def changes(s: studies.Study) -> Dict[str, Any]:
     return out
 
 
+TABLE_TEXTS = {
+    "table_added": "The table gets a column {column}; {rounds} have {value}.",
+    "table_added_empty": "The table gets a column {column}; {rounds} have it empty until you say what it was.",
+    "table_removed": "The column {column} stays in the table with what {rounds} ran; from round {next} it has what the program reports.",
+    "table_renamed": "The column {was} is called {column} in the table, in every round.",
+    "table_output": "The table gets a result {column}; {rounds} have it if their files do.",
+}
+
+
+def table_changes(s: studies.Study) -> List[Dict[str, Any]]:
+    """K4: what the columns changed since the last round do to the final table, before the next one is sent:
+    [{code, args, text}] (TABLE_TEXTS); `rounds` in the arguments is the list of their numbers. [] - nothing changes."""
+    out: List[Dict[str, Any]] = []
+    if not s.history or not any(p.state == "done" for r in s.history for p in r.proposals):
+        return out
+    last = s.history[-1]
+    every = [r.round for r in s.history]
+
+    def say(code: str, **args: Any) -> None:
+        if not any(x["code"] == code and x["args"].get("column") == args.get("column") for x in out):
+            shown = {**args, "rounds": _rounds_said(args.get("rounds") or [])}
+            out.append({"code": code, "args": args, "text": TABLE_TEXTS[code].format(**shown)})
+    record = L._read_record(L.round_dir(s, last)).get("columns") or {}
+    for t in s.tables:
+        plan = L.table_plan(s, t)
+        own = {c: o for o, c in t.rename.items()}
+        had = {c for p in last.proposals if p.table == t.id for c in p.values}
+        if not had:
+            continue
+        given = {r.round: [p.values for p in r.proposals if p.table == t.id] for r in s.history}
+        ever = {c for vs in given.values() for v in vs for c in v}
+        for c in plan["inputs"]:
+            o = own.get(c, c)
+            if o not in had and (o in ever or c in plan["new"]):
+                lack = [k for k, vs in given.items() if any(o not in v for v in vs)]
+                v = plan["fill"].get(c)
+                say("table_added_empty" if v is None else "table_added", column=c, rounds=lack, **({} if v is None else {"value": v}))
+        for o in sorted(had):
+            c = t.rename.get(o, o)
+            if c not in plan["inputs"]:
+                say("table_removed", column=c, rounds=[k for k, vs in given.items() if any(o in v for v in vs)], next=last.round + 1)
+        was = record.get(t.id)                       # (a round of before this was kept: its names are not known)
+        if was:
+            for o in dict.fromkeys([*was["rename"], *t.rename]):
+                a, b = was["rename"].get(o, o), t.rename.get(o, o)
+                if a != b:
+                    say("table_renamed", was=a, column=b)
+            told = {own_ for c in was["outputs"] for own_ in [next((o for o, x in was["rename"].items() if x == c), c)]}
+            for c in plan["outputs"]:
+                if own.get(c, c) not in told:
+                    say("table_output", column=c, rounds=every)
+    return out
+
+
+def _rounds_said(ks: Sequence[int]) -> str:
+    """`round 1`, `rounds 1-3`, `rounds 1, 3-4`."""
+    parts: List[List[int]] = []
+    for k in sorted(ks):
+        if parts and k == parts[-1][-1] + 1:
+            parts[-1].append(k)
+        else:
+            parts.append([k])
+    return ("round " if len(ks) == 1 else "rounds ") + ", ".join(str(p[0]) if len(p) == 1 else f"{p[0]}-{p[-1]}" for p in parts)
+
+
+def _table_changes_or_none(s: studies.Study) -> List[Dict[str, Any]]:
+    try:
+        return table_changes(s)
+    except Exception:   # noqa: BLE001 - as _changes_or_none
+        return []
+
+
 def _changes_or_none(s: studies.Study) -> Optional[Dict[str, Any]]:
     try:
         return changes(s)
@@ -1762,6 +1860,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "target_ignored": None if target_was is None else {"target": (next_settings(s)["stop"] or {}).get("target"), "goal": target_was},
             # (not while a round runs: the page shows it between rounds, and the poll stays light)
             "changes": None if running_now else _changes_or_none(s),
+            "table_changes": [] if running_now else _table_changes_or_none(s),
             "tried": tried(s), "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,
                          "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": reads(s),

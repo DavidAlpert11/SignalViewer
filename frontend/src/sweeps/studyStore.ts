@@ -7,7 +7,7 @@
 import { emptyCommon, recipeFiles, registerSetupHistory, SETUP_KEY, useSweeps, type StudyPanelState } from "./state";
 import { studyApi } from "./studyApi";
 import { goalToStudy, studyToGoal } from "./studyRoles";
-import { studyTableRoles } from "./tableRoles";
+import { ownNames, studyTableRoles } from "./tableRoles";
 import { baseFor, mergeStudy, ROUND_CHOICES, settingsDiffer, type RoundChoice } from "./studyMerge";
 import { materialize, upgradeQuestion } from "./model";
 import { asObjective, scaled, termsOf } from "./objective";
@@ -187,7 +187,7 @@ function writeTable(index: number, tableId: string): boolean {
   taken.set(t.tableId, { roles, goal: said });
   let question = t.question;
   if (last?.goal !== said) {
-    const back = Object.fromEntries(Object.entries(spec.rename ?? {}).map(([own, common]) => [common, own]));
+    const back = ownNames(spec, t.columns.map((c) => c.name));
     const values = Object.fromEntries(t.columns.filter((c) => c.values?.length).map((c) => [c.name, c.values!]));
     const { question: asked } = studyToGoal(goalUnder(spec, back), t.question, values);     // MS-1: under the table's own names
     // SX3: the study's design choices, on the columns this table has (a table alone keeps its own)

@@ -64,7 +64,8 @@ def test_set_the_space_round_run_and_judge(tmp_path, capsys):
     assert d["next"]["genetic"] == {"population": 12}
     with open(path, encoding="utf-8") as f:
         raw = json.load(f)
-    assert raw["search"]["params"]["Kd"]["values"] == [2.0, 4.0, 6.0, 8.0, 10.0]
+    kd = raw["search"]["params"]["Kd"]                                         # as the page writes a range (study_edit.set_values)
+    assert (kd["text"], kd["min"], kd["max"], kd["step"]) == ("2:2:10", 2, 10, 2) and "values" not in kd
     assert raw["launcher"]["params_template"]                                  # every other key kept
     _json(capsys, ["study-set", path, "--no-stop", "--set", "next.genetic=null", "--json"])
     d = _json(capsys, ["study-show", path, "--json"])

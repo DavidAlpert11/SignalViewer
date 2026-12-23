@@ -31,7 +31,7 @@ from svcore import study as studies
 NO_RESULT = ("failed", "not_run")                      # a sent run with no result: its set does not hold
 NO_RUN = ("unmatched", "far", "foreign")               # never counted
 STATES = ("done", *NO_RESULT, *NO_RUN)
-KEPT = ("run_id", "round", "state", "matched", "program_run_id", "program_state")      # the kept table's own columns: never a role
+KEPT = ("run_id", "round", "state", "matched", "program_run_id", "program_state", "run_index", "program_run_index")      # the kept table's own columns: never a role
 OLDEST = -1                                             # the "round" of a row of no round (the table a study began from)
 SHOWN = 5
 
@@ -220,6 +220,18 @@ def of_table(path: str, study: Any = None) -> Optional[Counting]:
     return with_choices(c if c is not None else Counting(), said)
 
 
+def as_named(c: Counting, columns: Sequence[Any]) -> Counting:
+    """The counting by the names this table has: the final table names a renamed column as the study does (rule K), a
+    round's own file - and a final table of before - as the program does."""
+    from dataclasses import replace
+    have = set(map(str, columns))
+    to = {own: common for own, common in c.twins.items() if common in have and own not in have}
+    if not to:
+        return c
+    return replace(c, sent=[to.get(x, x) for x in c.sent], fill={to.get(x, x): v for x, v in c.fill.items()},
+                   only={to.get(x, x): v for x, v in c.only.items()}, twins={o: n for o, n in c.twins.items() if o not in to})
+
+
 def with_choices(c: Counting, said: Dict[str, Any]) -> Counting:
     from dataclasses import replace
     back = {common: own for own, common in c.twins.items()}
@@ -237,7 +249,7 @@ def of_question(table: pd.DataFrame, q: Dict[str, Any]) -> Optional[Counting]:
     what the question says of its rounds (`study`); None: a plain table, left as it is."""
     c = q.get("counting")
     if isinstance(c, Counting):
-        return c
+        return as_named(c, table.columns)
     said = q.get("study")
     return with_choices(Counting(), said if isinstance(said, dict) else {}) if is_kept(table) else None
 
