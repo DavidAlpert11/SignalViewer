@@ -232,7 +232,14 @@ export function usePushEvents(restored: React.MutableRefObject<boolean>) {
           const paths = e.paths ?? [];
           const sessions = paths.filter((p) => /\.svsession$/i.test(p));
           for (const p of sessions) await openSession(p);
-          const files = paths.filter((p) => !sessions.includes(p));
+          // a study or a saved sweep (`signalviewer-cli open x.svstudy.json`) opens in Sweeps, not as a recording
+          const studies = paths.filter((p) => /\.(svstudy\.json|svsweep)$/i.test(p));
+          if (studies.length) {
+            useApp.setState({ area: "sweeps" });
+            const { openStudyPath } = await import("../sweeps/fileMenu");
+            for (const p of studies) await openStudyPath(p);
+          }
+          const files = paths.filter((p) => !sessions.includes(p) && !studies.includes(p));
           if (files.length) await openPaths(files);
         }
         const pushed = r.events.filter((e) => e.kind !== "open");

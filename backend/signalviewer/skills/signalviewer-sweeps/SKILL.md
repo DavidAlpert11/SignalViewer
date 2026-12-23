@@ -68,10 +68,19 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    built-in examples run the bundled model only. A study runs in one program at a time: refused with "Not started: ... is
    running round 5", tell the user and wait (`study-status`) - do not delete the lock file. The user may have the study
    open in the app: it shows what you change by itself, and both sides' changes are kept.
+   - **The user has a command line that works** - the whole path is *Worked path 1* below. **They have tables** - *Worked path 2*.
    - Start from an example: `signalviewer-cli study-example` lists them; `signalviewer-cli study-example NAME
      --out DIR --json` writes one fresh (its study path in `path`).
    - Read it: `signalviewer-cli study-show STUDY --json` - the space, round 1, the next round's engine, the run, the
      stop, the judge, the design choices and each branch's best, the rounds done, the best set.
+   - Columns, goal and limits: `signalviewer-cli study-set STUDY --column miss=output --goal miss:min --condition "time <= 25"`
+     (`--column azimuth=param:20:5:80`, `--column wind=hold:0,5,10`, `--rename A=B`, `--remove A`, `--file A=config.xml`,
+     `--link A,B`, `--only-where "distance > azimuth * 10"`; several goals with weights: `--goal miss:min:3 --goal time:min`).
+     The answer has `checks` (each a `code`, a `level` and its words), `ready` and `counts`. `study-help FIELD --study STUDY
+     --column C` says what goes in a field, with an example of the study's own.
+   - Before any round: `signalviewer-cli study-preview STUDY --json` - the sets, the exact commands, the folders, what is
+     missing; exit 1: not ready, say why. One run first: `study-try STUDY --yes` (`outputs_found`: the results it wrote
+     that the study does not have; `--take-outputs miss,time` adds them).
    - The space (Columns and goal) and the round (Next runs): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
      counts them; `signalviewer-cli study-set STUDY --space "Kd=1:1:15, 18" --space wind=0,5,10 --start-pick spread
      --start-n 20` changes them.
@@ -126,6 +135,41 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      come back so far: `signalviewer-cli study-merge STUDY --json` - `partial: true` while it runs, `no_result` names
      the runs without a result, `skipped` the empty lines or rows a results file had.
 
+## Worked path 1: a command line that works
+
+The user pastes `Program.exe -o stat/round_1 -per 7 -perdata 3 azimuth 40 ../model/config.xml:distance 1500 wind 0`,
+run from `C:/Tools/bin`.
+
+```bash
+signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-command "Program.exe -o stat/round_1 -per 7 -perdata 3 azimuth 40 ../model/config.xml:distance 1500 wind 0" --json
+```
+
+1. Read `understood` to the user in a line (what is the run's number, the results folder, the inputs) and ask what
+   `unsure` and `ask` say. **Always ask of each input that will vary: is it chosen (`param`), or must the result hold in
+   all its values (`hold`)?** Never decide it yourself. A row read wrong: `--correct 3=fixed`.
+2. Their answers: `study-set STUDY --column azimuth=param:20:5:80 --column wind=hold:0,5,10 --json`.
+3. `study-preview STUDY --json`: say how many runs that is and show the first command. Ask before running anything.
+4. `study-try STUDY --yes --json`: one run. Offer `outputs_found`; then `--take-outputs miss,time`.
+5. `study-set STUDY --goal miss:min --condition "time <= 25"`, then `study-loop STUDY --yes --max-rounds 1 --json`.
+   Later rounds: the same command again (exit 3: nothing left in the values typed - offer finer ones).
+6. The answer (`study-loop`, `study-show`, `study-rank`, `study-rounds`): the best with `computed_on` and `warnings`.
+   **`runs_missing` or `round_not_matched`: there is no final best** - say "x of y runs came back", then the best so far.
+   A round that should not count: `study-rounds STUDY --not-counted 1` (`--count 1` back); failures the user accepts:
+   `--go-on-without 2`; every round in one file: `study-rounds STUDY --out all.csv`.
+7. Keep it: `study-setup save STUDY tuning` (columns, goal, run - no rounds); another study: `study-new
+   other.svstudy.json --setup tuning`; part of it into one that is there: `study-setup use STUDY tuning --parts goal`.
+   For their boss: `study-report STUDY --out report.html`.
+8. Stop a loop that runs elsewhere (the app, another terminal): `study-stop STUDY` (after its round), `--now` (at once).
+
+## Worked path 2: some tables of results
+
+1. `signalviewer-cli sweep A.csv B.csv C.csv --goal fuel:min --condition "overshoot <= 15" --json` - `roles` is how
+   each column was read: say it to the user, and correct with `--role wind=hold`. `by_table`: each one's best.
+2. `not_every_scenario` or `left_out` in the answer: say it with the best (step 3 above).
+3. To run more from one of them: `study-new more.svstudy.json --from-table A.csv --role wind=hold --role fuel=output --json`
+   (`guessed` says why each column was read so), then the command: `study-set more.svstudy.json --command "..."`, and
+   go on from 3 of path 1.
+
 ## Try it
 
 ```bash
@@ -136,6 +180,9 @@ signalviewer-cli study-example one_at_a_time --out try_study
 signalviewer-cli study-set try_study/one_at_a_time.svstudy.json --strategy genetic --stop-rounds 2 --workers 4
 signalviewer-cli study-loop try_study/one_at_a_time.svstudy.json --yes --local --timeout 120
 signalviewer-cli study-show try_study/one_at_a_time.svstudy.json
+signalviewer-cli study-rounds try_study/one_at_a_time.svstudy.json --out try_study/all.csv
+signalviewer-cli study-report try_study/one_at_a_time.svstudy.json --out try_study/report.html
+signalviewer-cli study-help values --study try_study/one_at_a_time.svstudy.json --column Kp
 ```
 
 ## Tell the user

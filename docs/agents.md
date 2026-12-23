@@ -150,6 +150,13 @@ signalviewer-cli study-show try/one_at_a_time.svstudy.json --json        # the s
 signalviewer-cli sweep results.csv --goal err:min --judge mean --options auto --json   # a table: judged, per design choice
 ```
 
+The agent can also start from the user's own command line: `study-new --from-command` reads it and says what to ask,
+`study-set --column / --goal / --condition` fills the study, `study-preview` shows what would run, `study-try` runs one, and
+`study-rounds`, `study-setup` and `study-report` do what the screens do (the skill has the whole path). `study-loop`, `study-submit`
+and `study-try` run the user's programs and need `yes`: the user's, not the agent's. A loop started as a tool holds the MCP server until
+it ends; ask for `max_rounds` 1 at a time, or stop it with `study-stop` from a terminal. `open` takes a study (`.svstudy.json`) or a
+saved sweep to the Sweeps area, and `view` says which study is open there, its step, its rounds and whether it has changes not saved.
+
 `study-set` covers the space and round 1, every next-round engine (the envelope's next part, near the best, genetic,
 my optimizer, a new envelope by hand), how the runs start (one at a time, in parallel, a wrapper for the round), the
 merge, the stop conditions, how a set is judged and the design choices (stop a branch by hand or by a rule). `sweep`
