@@ -66,7 +66,7 @@ export interface DemoBlock extends Extra { sleep_ms?: number; noise?: number; se
 export interface StudyProposal extends Extra { run_id: string; table: string; values: Values; reason: Reason; state: RunState }
 /** EV1: what a round takes from the envelope (svcore/run_pool.py) */
 export interface RoundPick { how: "all" | "first" | "spread" | "where"; n?: number | null; where?: string }
-export interface StudyRound extends Extra { round: number; date: string; folder: string; proposals: StudyProposal[]; strategy?: string; pick?: RoundPick }
+export interface StudyRound extends Extra { round: number; date: string; folder: string; proposals: StudyProposal[]; strategy?: string; typed?: Record<string, string>; pick?: RoundPick }
 export interface Study extends Extra {
   version: 1; name?: string;
   tables: StudyTable[];
@@ -94,8 +94,8 @@ export interface Study extends Extra {
     scenarios?: ScenarioSettings;
     /** RN-2: the round about to be sent, changed by hand (svcore/round_edit.py; for this round and proposal only) */
     edited_runs?: EditedRuns;
-    /** D1: the last round's number - the values typed since do not decide the next one, `strategy` does */
-    not_typed?: number };
+    /** D1: another way chosen after that round, with these values typed - `strategy` decides the next round, not they */
+    not_typed?: { round: number; values: Record<string, string> } };
   launcher?: LauncherBlock; demo?: DemoBlock | null; history?: StudyRound[];
   /** C1: round 1 of a study with no runs yet - values per parameter (one count or per parameter) x each table's scenarios */
   start?: StartBlock | null;

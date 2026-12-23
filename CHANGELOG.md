@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- **Sweeps:** a way of choosing the next round picked after changing values holds; a scenario the command does not send is said before the round, with a button that adds it; a wrapper that writes to a folder of its own is not moved to another; the first save says why it is asked and offers the program's place and name.
 - **Sweeps: a goal set after round 1** on a column nobody had named left "0 hold" and nothing for round 2.
 - **Sweeps, *Remove duplicate rows* did nothing** while the source column was added, which is the default.
 - **Sweeps: the table of all rounds follows your columns.** Its columns are the columns of now, in your order, with each run's number. A renamed column has one name in every round, an added one has the value you gave for the earlier rounds. Renaming a column after a round no longer breaks the next one.

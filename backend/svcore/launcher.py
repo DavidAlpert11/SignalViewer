@@ -468,9 +468,11 @@ def _recorded(s: studies.Study) -> bool:
 
 
 def results_told(s: studies.Study) -> bool:
-    """The program is told where to write (a placeholder names the folder) - else the app cannot move it."""
+    """The program is told where to write (a placeholder names the folder) - else the app cannot move it. A wrapper is
+    told by its runs' parameters files as any program: one whose template has the folder typed in it (the smart sweep
+    demo) went on writing there, and a whole round came back as missing."""
     L = s.launcher
-    if L.run_as == "wrapper" or L.params_template_file or any(t.params_template_file for t in s.tables):
+    if L.params_template_file or any(t.params_template_file for t in s.tables):
         return True
     text = " ".join([*(L.submit or []), L.params_template or "", *(t.params_template or "" for t in s.tables)])
     return bool({"results_dir", "results_file", "envelope"} & set(ph.names(text)))
@@ -1345,7 +1347,23 @@ def unsent_inputs(s: studies.Study) -> List[str]:
                 continue
             if sh.name not in out:
                 out.append(sh.name)
+        # a scenario with several values: not sent, its runs are one run said several times
+        for c in _scenarios_of(s, t):
+            n = own.get(c, c)
+            if not (n in carried or c in carried or ("param_pairs" in used and n not in skip and c not in skip)) and c not in out:
+                out.append(c)
     return out
+
+
+def _scenarios_of(s: studies.Study, t: studies.TableSpec) -> List[str]:
+    """The scenarios a round gives the table more than one value of (the Monte Carlo seed is not one)."""
+    st = s.start
+    if st is None:
+        return []
+    mc = montecarlo.settings(s)
+    r = st.extra.get("ranges")
+    wide = (r.get(t.id) or {}) if isinstance(r, dict) else {}
+    return [c for c in [*(c for c, v in (st.scenarios.get(t.id) or {}).items() if len(v) > 1), *wide] if mc is None or c != mc.column]
 
 
 def _program_there(args: Sequence[str], start: str) -> Dict[str, Any]:

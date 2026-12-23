@@ -149,3 +149,19 @@ def test_the_api_says_the_code_and_takes_the_choice(tmp_path):
     assert r.status_code == 200 and r.json()["counts"]["done"] == 4
     r = c.post("/api/sweeps/launcher/unmatched", json={"study_path": s.path, "round": 1, "choice": "sometimes"})
     assert r.status_code == 409 and "left_out" in r.json()["detail"]
+
+
+def test_a_wrapper_whose_runs_have_the_folder_typed_in_them_is_not_moved(tmp_path):
+    """The smart sweep demo with its results folder named: each run's parameters file says {{study_dir}}/results/A - the app
+    cannot move it (it did, and all 768 runs came back missing). A file of others there: never emptied, and said."""
+    import shutil
+    here = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "examples", "smart_sweep_demo")
+    shutil.copytree(here, tmp_path / "x")
+    p = tmp_path / "x" / "demo.svstudy.json"
+    d = json.loads(p.read_text(encoding="utf-8"))
+    d["launcher"]["results"].update(dir="results/{{table}}", pattern="*.csv", clean="ask")
+    p.write_text(json.dumps(d), encoding="utf-8")
+    (tmp_path / "x" / "results" / "A").mkdir(parents=True)
+    (tmp_path / "x" / "results" / "A" / "theirs.csv").write_text("x")
+    f = L.folders_of(S.load(str(p)), 1)
+    assert f["moved"] == [] and f["results_dir"].endswith(os.path.join("results", "A")) and not f["clean"]["allowed"]

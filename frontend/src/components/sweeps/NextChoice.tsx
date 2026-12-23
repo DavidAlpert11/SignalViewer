@@ -26,7 +26,10 @@ export function StrategySelect({ typed }: { typed?: { on: boolean } | null }) {
   const choose = (v: string) => editStudy((x) => {
     const next = { ...(v === "typed" ? x : setNext(x, { strategy: v as Strategy })).next };
     delete next.not_typed;
-    if (typed && v !== "typed") next.not_typed = x.history?.at(-1)?.round;
+    const last = x.history?.at(-1), values = Object.fromEntries(Object.entries(x.search?.params ?? {}).map(([n, p]) => [n, p.text ?? ""]));
+    // chosen after values were typed: the choice holds (values typed after it win again). Known here too when the table
+    // has not said yet that they changed
+    if (v !== "typed" && last && (typed || (last.typed && Object.keys(values).some((n) => n in last.typed! && last.typed![n] !== values[n])))) next.not_typed = { round: last.round, values };
     return { ...x, next };
   });
   return (

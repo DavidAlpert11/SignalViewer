@@ -110,7 +110,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
   // the ticks as the study says them now (the rest of the row follows with the server's answer)
   const out = new Set(mine && mine.round === tb.round && mine.proposal === tb.proposal ? mine.off ?? [] : []);
   const askNow = async () => {
-    if ((!useStudyPanel.getState().path || isUnsaved()) && !(await saveStudyDialog(t))) return;
+    if ((!useStudyPanel.getState().path || isUnsaved()) && !(await saveStudyDialog(t, "run"))) return;
     setAsking(true);
     try { await ask(); } catch (e) { notifyError(e); } finally { setAsking(false); }
   };

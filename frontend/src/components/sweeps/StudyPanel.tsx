@@ -17,6 +17,7 @@ import { conflictWords } from "../../sweeps/studyMerge";
 import type { CommonRow, Role, Study, StudyTable } from "../../sweeps/studyTypes";
 import SpaceView, { type SpacePoint } from "./SpaceView";
 import DemoView from "./DemoView";
+import { studyPlace } from "../../sweeps/program";
 
 const ROLES: Role[] = ["shared", "scenario", "local", "output", "ignore"];
 const STUDY_EXT = ".svstudy.json";
@@ -26,11 +27,14 @@ const say = (text: string, kind: "info" | "error" = "info") => useApp.getState()
 const fmtVals = (v: Record<string, number | string> | null | undefined, lang: "en" | "he") =>
   v ? Object.entries(v).map(([k, x]) => `${k} = ${typeof x === "number" ? fmtNum(x, lang) : x}`).join(", ") : "";
 
-export async function saveStudyDialog(t: TFn, as = false): Promise<boolean> {
+/** Save the study; it has no file yet (or `as`: true, another file): asked where. "run": asked by a run that needs it. */
+export async function saveStudyDialog(t: TFn, as: boolean | "run" = false): Promise<boolean> {
   const st = useStudyPanel.getState();
   let path = st.path;
-  if (as || !path || st.demo) {
-    const p = await pickPath({ mode: "save", title: t("cpSaveTitle"), exts: [STUDY_EXT], defaultName: (st.study?.name || "study") + STUDY_EXT });
+  if (as === true || !path || st.demo) {
+    // no file yet: beside the program's folder (project/ for project/bin), by the program's name - and at a run, why now
+    const at = st.study && !path ? studyPlace(st.study) : null;
+    const p = await pickPath({ mode: "save", title: t(as === "run" ? "rxSaveFirst" : "cpSaveTitle"), exts: [STUDY_EXT], defaultName: (st.study?.name || at?.name || "study") + STUDY_EXT, startIn: at?.folder });
     if (!p) return false;
     path = p;
   }

@@ -12,17 +12,18 @@ import { useStudyPanel } from "../../sweeps/studyStore";
 export function FieldHelp({ field, column, onPut }: { field: string; column?: string; onPut?: (put: string) => void }) {
   const t = useT();
   const [at, setAt] = useState<DOMRect | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button type="button" className={`fh-open${at ? " on" : ""}`} data-help={field} aria-label={`${t("hxOpen")} ${column ?? ""}`.trim()} title={t("hxOpen")} aria-expanded={!!at}
+      <button ref={btn} type="button" className={`fh-open${at ? " on" : ""}`} data-help={field} aria-label={`${t("hxOpen")} ${column ?? ""}`.trim()} title={t("hxOpen")} aria-expanded={!!at}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAt(at ? null : e.currentTarget.getBoundingClientRect()); }}>?</button>
-      {at && <HelpBox field={field} column={column ?? ""} at={at} onPut={onPut} onClose={() => setAt(null)} />}
+      {at && <HelpBox field={field} column={column ?? ""} at={at} of={btn} onPut={onPut} onClose={() => setAt(null)} />}
     </>
   );
 }
 
-function HelpBox({ field, column, at, onPut, onClose }: { field: string; column: string; at: DOMRect; onPut?: (put: string) => void; onClose: () => void }) {
+function HelpBox({ field, column, at, of, onPut, onClose }: { field: string; column: string; at: DOMRect; of: React.RefObject<HTMLButtonElement | null>; onPut?: (put: string) => void; onClose: () => void }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const [a, setA] = useState<FieldHelpAnswer | null>(null);
@@ -34,10 +35,12 @@ function HelpBox({ field, column, at, onPut, onClose }: { field: string; column:
   }, [field, column]);
   useEffect(() => {
     const off = (e: Event) => { if (!box.current?.contains(e.target as Node)) onClose(); };
+    // closed when its field scrolls away from it - not by any scroll (the end of the one that brought the field into view)
+    const gone = () => { const b = of.current?.getBoundingClientRect(); if (!b || Math.abs(b.top - at.top) > 8 || Math.abs(b.left - at.left) > 8) onClose(); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
-    window.addEventListener("mousedown", off); window.addEventListener("keydown", esc, true); window.addEventListener("scroll", off, true);
-    return () => { window.removeEventListener("mousedown", off); window.removeEventListener("keydown", esc, true); window.removeEventListener("scroll", off, true); };
-  }, [onClose]);
+    window.addEventListener("mousedown", off); window.addEventListener("keydown", esc, true); window.addEventListener("scroll", gone, true);
+    return () => { window.removeEventListener("mousedown", off); window.removeEventListener("keydown", esc, true); window.removeEventListener("scroll", gone, true); };
+  }, [onClose, at, of]);
   const w = 340, up = at.bottom > window.innerHeight - 260;
   const left = Math.max(8, Math.min(at.left + at.width / 2 - w / 2, window.innerWidth - w - 8));
   const said = a && helpText(t, a);

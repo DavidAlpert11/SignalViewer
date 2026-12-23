@@ -73,5 +73,6 @@ export const en = {
   rxNoOutputs: "What your program writes is not known yet: try one run to see it, then choose what is best.",
   rxSetGoal: "Choose what is best",
   rxBeside: "{p}, beside the study once it is saved",
-  rxAdded: "Added as results: {list}. Now choose which is best smallest or largest, or a limit.",
+  rxAdded: "Added as results: {list}.",
+  rxSaveFirst: "Before the first run the study is saved: its rounds are kept beside it",
 };
