@@ -108,6 +108,10 @@ def test_the_whole_path(place, capsys):
     r = said(capsys, "study-loop", q, "--yes", "--max-rounds", "1")
     assert r["computed_on"]["back"] == 4 and r["best"]["values"]["azimuth"] == 30
     assert len(studies.load(p).history) == 3                   # the first one is as it was
+    # the page's *From a template*: the same program, from any place
+    path = next(x["path"] for x in said(capsys, "study-setup", "list")["setups"] if x["name"] == "tuning")
+    d = client.post("/api/sweeps/study/templates/start", json={"path": path}).json()["study"]
+    assert client.post("/api/sweeps/check", json={"study": d, "study_path": str(place / "far" / "away" / "x.svstudy.json")}).json()["ready"]
 
 
 def test_columns_and_goal(place, capsys):

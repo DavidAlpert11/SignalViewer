@@ -1071,6 +1071,10 @@
        "additionalProperties": true
       }
      },
+     "sent": {
+      "type": "boolean",
+      "description": "U1: proposed to be run at once (not only written): one cut off before its first run started goes on, and is not passed over"
+     },
      "strategy": {
       "type": "string",
       "description": "EV0e / EV1: how the round's sets were chosen (pool | near | genetic | external | manual); missing: the next-sets engine"

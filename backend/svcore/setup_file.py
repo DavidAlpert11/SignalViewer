@@ -46,7 +46,7 @@ class SetupError(ValueError):
 
 def load(path: str) -> Dict[str, Any]:
     """A set-up's file, whatever kind it is -> {study, has: [parts], kind: setup | study | columns | command, name, home}.
-    home: the folder {{study_dir}} meant in it ("" when its files come with it)."""
+    home: the folder {{study_dir}} meant in it ("" for a saved set-up: its files come with it, and the rest is full paths)."""
     name = os.path.basename(path)
     try:
         if os.path.getsize(path) > 50 * CSV_MAX:
@@ -78,7 +78,7 @@ def load(path: str) -> Dict[str, Any]:
     tpl: Dict[str, Any] = d["template"] if isinstance(d.get("template"), dict) else {}
     base = name[:-len(studies.STUDY_SUFFIX)] if name.endswith(studies.STUDY_SUFFIX) else os.path.splitext(name)[0]
     return {"study": d, "has": has(d), "kind": "setup" if tpl else "study", "name": str(tpl.get("name") or d.get("name") or base),
-            "home": "" if tpl.get("files") else os.path.dirname(os.path.abspath(path))}
+            "home": "" if tpl else os.path.dirname(os.path.abspath(path))}
 
 
 def has(d: Study) -> List[str]:

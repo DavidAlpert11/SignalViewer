@@ -35,6 +35,7 @@
 
 ### Fixed
 
+- **Sweeps:** a round cut off before its first run started goes on; it is no longer passed over. A study made from a saved set-up finds its program wherever the new study is saved.
 - **Sweeps: a scenario value added after some rounds is said.** The star stayed on the scenarios that had run, with no word; now the next rounds complete the best combinations first, and no best is named while another may still be better. A failed run is no longer called a missing scenario; failed runs are told by their reason, also when all of them are at one value, and a loop left alone tries them once more.
 - **Sweeps: a round never holds the same run twice.**
 - **Sweeps: every round ends in Results by itself, however quick the program is**, and a study with rounds opens with its table. An answer missed while a round runs no longer leaves the page on "running". A new study saved beside another one starts with its own round 1. *Near the best* goes to finer steps for a range typed as `20 to 100 step 20`. With no limits set nothing is said to "hold": lines are coloured by the goal.
