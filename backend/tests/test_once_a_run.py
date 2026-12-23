@@ -41,6 +41,10 @@ def _ranged(tmp_path):
 
 def test_a_grid_of_more_points_than_values_is_the_values(tmp_path):
     s = _ranged(tmp_path)
+    p = s.search.params["azimuth"]                   # typed one by one: near the best does not go between them (D2)
+    p.extra["text"], p.values = "150, 160, 170, 180", [150, 160, 170, 180]
+    p.min = p.max = p.step = None
+    S.save(s)
     r = next_sets.next_runs(s)
     sets = [tuple(c["values"].values()) for c in r["candidates"]]
     assert len(sets) == len(set(sets)) == 8 and r["counts"]["runs"] == len(r["runs"]) == len({x["run_id"] for x in r["runs"]}) == 8
