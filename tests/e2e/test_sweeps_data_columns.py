@@ -9,12 +9,12 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
-from test_sweeps_flow import _holding, _panel  # noqa: E402
+from test_sweeps_flow import _add_ready, _holding, _panel, _ranking  # noqa: E402
 from test_sweeps_flow import _bar_menu, _close_studies, _fresh, _open_table, _step, _to_sweeps  # noqa: E402
 
 
 def _add_table(pg, folder, name, n):
-    pg.locator(".tp-add").click()                                              # on the strip: read and joined at once, a chip each
+    _add_ready(pg)                                              # on the strip: read and joined at once, a chip each
     goto_folder(pg, str(folder))
     pg.locator(".dialog .fs-row", has_text=name).click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function(f"document.querySelectorAll('.tp-chip').length === {n}", timeout=20000)
@@ -255,7 +255,9 @@ def test_show_holds_and_the_ticked_ones_run_again(pg):
     _step(pg, "raw")
     sel = pg.locator(".sw-show select")
     pg.wait_for_selector(".sw-sets-table tbody tr")
-    assert sel.input_value() == "holds"
+    assert sel.input_value() == "all"                                            # T3: those that fail are drawn too, dashed
+    sel.select_option("holds")
+    pg.wait_for_function("!document.querySelector('.sw-sets-table tbody tr:not(.holds)')")
     holds = pg.locator(".sw-sets-table tbody tr").count()
     sel.select_option("all")
     pg.wait_for_function(f"document.querySelectorAll('.sw-sets-table tbody tr').length > {holds}")
@@ -302,8 +304,11 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     pg.locator(".sw-split-groups").click()
     pg.wait_for_function(f"{groups} === {groups_before + len(values) - 1}")
     # a set chosen for this value: in the re-run list with it
+    pg.locator(".fr-back").click()
+    _ranking(pg)
     pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this combination again']").check()
     pg.wait_for_selector(".sw-ticked:has-text('1 ticked')")
+    _panel(pg, "scenario_payload_kg by itself")
     pg.locator(".sw-split-table tbody tr").first.click()
     pg.wait_for_function("document.querySelector('.sw-split-bar .sw-pill.on').innerText === 'All together'")
     _tab(pg, "next")

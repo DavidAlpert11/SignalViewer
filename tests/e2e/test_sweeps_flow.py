@@ -109,6 +109,10 @@ def _step(pg, name):
 
 def _panel(pg, item):
     """T: what is not Results' answer itself is in its *More* - two presses."""
+    pg.wait_for_selector(".fr-answer")
+    _idle(pg)
+    if pg.locator(".rv-body").count():
+        pg.wait_for_selector(".rv-body[data-busy='0']")
     pg.locator(".fr-acts [data-act=more]").click()
     pg.locator(".menu.ctx button", has_text=item).first.click()
 
@@ -141,6 +145,16 @@ def _tools(pg, what="sw-tools", shows=".sw-plotbar"):
         pg.wait_for_selector(shows)
     if what == "sw-tools" and pg.locator(".sw-every").count():
         pg.locator(".sw-every").click()
+
+
+def _add_ready(pg):
+    """A table from outside: Data's More > + Table... asks for the file at once."""
+    if not pg.locator(".sw-flow[data-flow=data]").count():
+        pg.locator(".sw-step-btn[data-flow=data]").click()
+    pg.wait_for_selector(".fr-answer")
+    _idle(pg)
+    pg.locator(".fr-acts [data-act=more]").click()
+    pg.locator(".menu.ctx [data-cmd=sw-table]").click()
 
 
 def _groups(pg):
@@ -251,7 +265,7 @@ def test_data_has_one_plot_with_its_table(pg, tmp_path):
     it, says how it read the columns, and its main button is Set the goal."""
     _fresh(pg)
     assert "810 runs" in pg.locator("footer.status").inner_text()
-    assert "3 columns that you choose, 3 conditions, 5 results" in pg.locator("[data-testid=sw-read-as]").inner_text()
+    assert "3 columns that you choose, 3 that must hold in all their values, 5 results" in pg.locator("[data-testid=sw-read-as]").inner_text()
     assert pg.locator(".sw-main-act").inner_text() == "Set the goal"
     assert pg.locator(".pp canvas").count() == 1
     pg.wait_for_selector(".sw-sets-table tbody tr")

@@ -8,7 +8,8 @@ import { heldOf, leftOutText, missedText, noScenario, partOf } from "../../sweep
 import { goFlow } from "../../sweeps/goFlow";
 import { runMissing } from "../../sweeps/missing";
 import { setScreen, useScreen } from "../../sweeps/screen";
-import { useSweeps, type Study } from "../../sweeps/state";
+import { assumptionsOf, useSweeps, type Study } from "../../sweeps/state";
+import { togetherOf } from "../../sweeps/readyTables";
 import type { useStrip } from "../../sweeps/strip";
 import type { StripAnswer } from "../../sweeps/stripApi";
 import { activeColumns, setColumns } from "../../sweeps/view";
@@ -43,9 +44,11 @@ export default function Checked({ study, c, strip, place }: { study: Study; c: C
   const chosen = useScreen(study.tableId).checked;
   // (runs that did not come back are Results' own answer: said there once, with *Why?*)
   // all of it counted and back, and one table: nothing to see until it is asked for
-  const assumed = new Set(c?.judged_on.assumed.map((x) => x.column) ?? []);      // (an assumption's other values are no cut of anybody's)
+  const assumed = new Set([...assumptionsOf(study), ...(c?.judged_on.assumed.map((x) => x.column) ?? [])]);      // (an assumption's other values are no cut of anybody's)
   const cuts = s?.computed_on.cut.filter((x) => !(x.code === "values" && Object.keys(x.columns ?? {}).every((k) => assumed.has(k)))) ?? [];
-  const quiet = !s || (s.all_counted && !s.warnings.some((w) => !(place === "results" && w.code === "runs_missing")) && s.chips.length + (s.one ? 1 : 0) < (s.kind === "tables" ? 2 : Infinity) && !cuts.length && !s.computed_on.fixed && !(place === "data" && s.computed_on.sent && (s.computed_on.back ?? 0) < s.computed_on.sent));
+  // one of several tables is worked on by itself: the way back to all of them is in sight
+  const alone = s?.kind === "tables" && study.tables.filter((x) => !x.merged).length > 1 && !togetherOf(study);
+  const quiet = !alone && (!s || (s.all_counted && !s.warnings.some((w) => !(place === "results" && w.code === "runs_missing")) && s.chips.length + (s.one ? 1 : 0) < (s.kind === "tables" ? 2 : Infinity) && !cuts.length && !s.computed_on.fixed && !(place === "data" && s.computed_on.sent && (s.computed_on.back ?? 0) < s.computed_on.sent)));
   const open = chosen ?? (quiet ? "closed" : "strip"), all = open === "all";
   const line = a ? `${t("rvLooked")} ${lookedFor(t, study)} · ${tried(t, lang, study, c, s)}` : t("rvRead", { n: fmtInt(study.rows, lang) });
   return (

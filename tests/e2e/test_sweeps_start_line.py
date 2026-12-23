@@ -73,7 +73,7 @@ def test_a_pasted_line_up_to_the_first_round(pg):
     assert os.path.normpath(st["launcher"]["workdir"]["folder"]) == folder and st["search"]["params"]["azimuth"]["text"] == "20:20:80"
     # Save ▾ says what is in each, and when it was last saved
     pg.locator(".sa-open").click()
-    assert pg.locator(".sa-row").evaluate_all("els => els.map((e) => e.dataset.save)") == ["study", "template", "export"]
+    assert pg.locator(".sa-row").evaluate_all("els => els.map((e) => e.dataset.save)") == ["study", "template", "export", "from"]
     assert "Not saved" in pg.locator(".sa-row[data-save=study]").inner_text()
     pg.locator(".sa-row[data-save=study]").click()
     save_as(pg, "line.svstudy.json", pg.env["out"])
