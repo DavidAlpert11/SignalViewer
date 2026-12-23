@@ -22,6 +22,12 @@ export async function bossFacts(study: Study): Promise<BossFacts> {
 const cell = (v: unknown): string => String(v ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
 const table = (head: string[], rows: string[][]): string => [head, head.map(() => "---"), ...rows].map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
 
+/** a set's values, and the table it is from (the source column is no input of anybody's) */
+function withTable(v: Record<string, unknown>, src?: string): string {
+  const { [src ?? ""]: from, ...rest } = v;
+  return params(rest) + (from ? ` (${stem(String(from))})` : "");
+}
+
 /** The question as a person asks it. */
 export function bossQuestion(t: TFn, study: Study): string {
   const src = togetherOf(study)?.source;
@@ -41,7 +47,7 @@ export function bossText(t: TFn, study: Study, f: BossFacts, conclusion: string)
   if (part) {
     out.push(missedText(t, study));
     out.push(table([part.holds.join(" + "), t("tpDtHold"), ...(part.goal ? [part.goal, ""] : [])], part.each.map((x) => [scenarioText(x.at), `${x.holding} / ${x.sets}`,
-      ...(part.goal ? [x.best ? `★ ${valueText(x.best.goal)}` : "–", x.best ? params(x.best.params) : ""] : [])])));
+      ...(part.goal ? [x.best ? `★ ${valueText(x.best.goal)}` : "–", x.best ? withTable(x.best.params, src) : ""] : [])])));
     if (part.by_table && part.goal) out.push(table([t("tpDtTable"), t("tpDtHold"), part.goal, ""], part.by_table.map((x) => [stem(x.table), `${x.holding} / ${x.sets}`, x.best ? valueText(x.best.goal) : "–",
       x.best ? `${params(x.best.params)} · ${scenarioText(x.best.at ?? {})}` : ""])));
   } else if (f.sure?.best) {
@@ -54,7 +60,7 @@ export function bossText(t: TFn, study: Study, f: BossFacts, conclusion: string)
     out.push(`**${t("tpSure")}:** ${sureLines(t, f.sure).join(" ")}`);
   } else out.push(t("tpBossNone"));
   if (f.best?.rows.length) {
-    const own: Record<string, string> = { rank: "#", rounds: t("tpDtRound"), scenarios: t("tpBesideAt"), score: t("swScoreOne"), _source: t("tpDtTable") };
+    const own: Record<string, string> = { rank: "#", rounds: t("tpDtRound"), scenarios: t("tpBossRan"), score: t("swScoreOne"), _source: t("tpDtTable") };
     const at = f.best.columns.map((c, i) => ({ ...c, i })).filter((c) => c.group !== "command");
     out.push(`## ${t("tpBossTen", { n: f.best.rows.length })}`);
     out.push(table(at.map((c) => (c.group === "input" || c.group === "output" ? c.name : own[c.name] ?? c.name)), f.best.rows.map((r) => at.map((c) => {

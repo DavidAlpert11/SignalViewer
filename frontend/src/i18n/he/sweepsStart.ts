@@ -83,6 +83,6 @@ export const he: typeof en = {
   ssErr_unreadable: "אי אפשר לקרוא את {path}.", ssErr_not_a_setup: "{name} אינו תבנית: מתאימים מחקר, תבנית, קובץ עמודות או פקודה שמורה.",
   ssErr_line: "שורה {line} בקובץ העמודות לא מובנת ({word}).", ssErr_header: "קובץ העמודות צריך להתחיל בשורת כותרת: name,role,values,file,link",
   ssErr_extra: "אי אפשר לקרוא את קובץ העמודות.",
-  ssTablesIn: "{n} טבלאות, יחד במחקר אחד. מיזוג עושה מהן טבלה אחת.",
+  ssTablesIn: "{n} טבלאות, יחד במחקר אחד: מעל הטבלה מסמנים על אילו מהן לחשב.",
   ssTableFailed: "{name} לא נוספה: {why}",
 };

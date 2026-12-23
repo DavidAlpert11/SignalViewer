@@ -45,7 +45,10 @@ async function remake(parts: StudyTable[], change: Partial<MergeSpec> = {}): Pro
 export async function joinAll(): Promise<boolean> {
   const s = current();
   const parts = s?.tables.filter((x) => !x.merged) ?? [];
-  if (parts.length < 2) return false;
+  if (!s || parts.length < 2) return false;
+  // put together before, and one of them worked on since: back to it
+  const at = s.tables.findIndex((x) => { const m = recipeOf(x); return !!m && m.how === "concat" && !!m.source && parts.every((y) => m.names.includes(y.name)); });
+  if (at >= 0) { useSweeps.getState().useTable(at); useSweeps.getState().setShown(at); return true; }
   const have = parts.map((x) => new Set(x.opened.columns.map((c) => c.name)));
   if (!parts[0].opened.columns.some((c) => have.every((h) => h.has(c.name)))) return false;
   await remake(parts);

@@ -39,7 +39,7 @@ export async function openTables(paths: string[], study = false): Promise<void> 
   if (!(await joinAll().catch(() => false))) st.setPicked(s.tables.map((x) => x.id));
   st.setView({ step: "raw" });
   useSweeps.setState({ part: st.common.open ? "table" : "" });
-  notify(t("ssTablesIn", { n: s.tables.length }));
+  notify(t("ssTablesIn", { n: s.tables.filter((x) => !x.merged).length }));
 }
 export async function openFolder(title: string) {
   const p = await pickPath({ mode: "folder", title });

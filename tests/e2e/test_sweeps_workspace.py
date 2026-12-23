@@ -456,9 +456,8 @@ def test_runs_first_round_one_then_round_two(pg):
     _flow(pg, "next")
     pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
     pg.locator(".nr-tabs .lp-rounds tr[data-round='1'] .nr-open").click()
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw .sw-round-filter select[data-round='1']", timeout=30000)
-    pg.locator(".sw-round-filter select").first.select_option("")              # Round: All
-    pg.wait_for_function("!window.__svSweeps.doc().question.rowFilter")
+    pg.wait_for_selector(".sw-flow[data-flow=data] .tp-strip", timeout=30000)   # looking only: what is computed stays both rounds
+    assert pg.locator(".tp-chip[data-counted='1']").count() == 2 and not pg.evaluate("window.__svSweeps.doc().question.rowFilter")
     # SF1: Clear ▾ > Everything closes the study as well (asked first); the notice's Undo opens it all again
     pg.locator(".topbar .file-menu-btn").click()                                   # CC2: File ▾ → Clear ▸
     pg.locator(".menu.ctx button", has_text="Clear").first.hover()

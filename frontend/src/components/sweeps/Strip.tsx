@@ -7,12 +7,12 @@ import { fmtInt, useT } from "../../i18n";
 import { pickPaths, useApp } from "../../store";
 import { Icon } from "../../icons";
 import { askAgain, canTick, changeTable, count, isLast, useStrip, type Asked } from "../../sweeps/strip";
-import { addReady, takeOut } from "../../sweeps/readyTables";
+import { addReady, joinAll, takeOut, togetherOf } from "../../sweeps/readyTables";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { TABLE_EXTS } from "../../sweeps/studyFile";
-import { bestNumber, chipKey, chipName, chipState, cutText, iso, matchText, onWhat, roundsText, setText, stem } from "../../sweeps/stripText";
+import { bestNumber, chipKey, chipName, chipState, cutText, iso, lostText, matchText, onWhat, roundsText, setText, stem } from "../../sweeps/stripText";
 import type { Chip, Cut, StripAnswer } from "../../sweeps/stripApi";
 import { noStar, partOf } from "../../sweeps/coverage";
 import { openMenu } from "../Overlays";
@@ -47,6 +47,8 @@ export default function Strip({ study, place }: { study: Study; place: "data" | 
         {manyTables && <button className="btn outline sm tp-many" onClick={() => setOpen(true)}>{t("tpManyTables", { n: s.chips.filter((c) => c.counted).length, of: s.chips.length })}</button>}
         {chips.map((c) => <StripChip key={chipKey(c)} s={s} c={c} study={study} onAsk={(a) => setAsked([a])} />)}
         {!field && !s.all_counted && canTick(study, s) && <button className="btn outline sm tp-all" onClick={() => { void count(s, "all").catch(notifyError); }}>{t("tpAll")}</button>}
+        {/* one of several tables is worked on by itself: the way back to all of them */}
+        {s.kind === "tables" && !togetherOf(study) && study.tables.filter((x) => !x.merged).length > 1 && <button className="btn outline sm tp-all" onClick={() => { void joinAll().catch(notifyError); }}>{t("tpAll")}</button>}
         <AddTable study={study} rounds={s.kind === "study"} onAsk={setAsked} />
       </div>
       <div className="tp-said">
@@ -71,7 +73,7 @@ function StripChip({ s, c, study, onAsk }: { s: StripAnswer; c: Chip; study: Stu
   // C4: no set ran in every scenario - how many hold where they ran is the answer's own count per table
   const part = partOf(study)?.by_table?.find((x) => x.table === c.table);
   const holding = part?.holding ?? c.holding, limits = study.question.conditions.length > 0;
-  const said = [c.round !== undefined ? t("tpRuns", { n: fmtInt(c.runs, lang) }) : limits && c.as === undefined ? t("tpHold", { n: fmtInt(holding, lang) }) : t("tpRows", { n: fmtInt(c.runs, lang) }),
+  const said = [c.round !== undefined ? t("tpRuns", { n: fmtInt(c.runs, lang) }) : limits && c.as === undefined && (part || !c.part) ? t("tpHold", { n: fmtInt(holding, lang) }) : t("tpRows", { n: fmtInt(c.runs, lang) }),
     c.star && c.best && !noStar(study) ? `★ ${bestNumber(c.best)}` : c.best && !c.part ? t("tpBest", { v: bestNumber(c.best) }) : ""].filter(Boolean);
   const click = () => {
     if (c.why === "match_columns") { askAgain(c, onAsk); return; }
@@ -129,8 +131,7 @@ function Sentence({ s, study, many, onWhy }: { s: StripAnswer; study: Study; man
   const st = useSweeps.getState();
   const failed = (on.per_round ?? []).filter((r) => r.counted && r.failed + r.not_run + r.unmatched).map((r) => r.round);
   const outFailed = (on.per_round ?? []).filter((r) => !r.counted && r.failed);
-  const lost: [string, number | undefined][] = [["tpFailed", on.failed], ["tpNotRun", on.not_run], ["tpUnmatched", on.unmatched], ["tpWaiting", on.waiting]];
-  const shown = lost.filter(([, v]) => v);
+  const lost = lostText(t, on);
   const whyOf = (rounds: number[]) => (useStudyPanel.getState().path ? <button className="linklike tp-why" onClick={() => onWhy(rounds)}>{t("tpWhyBtn")}</button> : null);
   const off = on.tables_not_counted ?? [];
   const undo: Partial<Record<Cut["code"], (c: Cut) => void>> = {
@@ -141,7 +142,7 @@ function Sentence({ s, study, many, onWhy }: { s: StripAnswer; study: Study; man
     <p className="tp-sentence" data-runs={on.runs}>
       <span>{t("tpOn", { what: onWhat(t, on, many) })}</span>{" "}
       {on.sent !== undefined ? on.rounds.length > 0 && <span className="tp-back">{t("tpBack", { back: n(on.back), sent: n(on.sent) })}
-        {shown.map(([k, v]) => <span key={k}>, {t(k as "tpFailed", { n: n(v) })}</span>)}{shown.length > 0 && failed.length > 0 ? <>: {whyOf(failed)}</> : "."}</span>
+        {lost.map((x) => <span key={x}>, {x}</span>)}{lost.length > 0 && failed.length > 0 ? <>: {whyOf(failed)}</> : "."}</span>
         : <span className="tp-read">{t("tpRead", { n: n(on.rows), e: n(on.no_result) })}</span>}{" "}
       {on.not_counted.length === 1 && outFailed.length === 1 ? <span className="tp-out">{t("tpOutFailed", { k: outFailed[0].round, n: n(outFailed[0].failed), sent: n(outFailed[0].sent) })} {whyOf([outFailed[0].round])} </span>
         : on.not_counted.length > 0 && <span className="tp-out">{t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: `\u2066${roundsText(on.not_counted)}\u2069` })} </span>}

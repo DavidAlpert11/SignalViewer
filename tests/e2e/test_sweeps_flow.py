@@ -799,13 +799,9 @@ def test_the_whole_process_in_the_report(pg):
     pg.wait_for_selector(".sw-table th:has-text('worst')")
     # a second iteration: the finer sweep merged in
     _step(pg, "raw")
-    pg.locator(".sw-tables .btn", has_text="Add table").click()
+    pg.locator(".tp-add").click()                                              # joined at once
     goto_folder(pg, ex)
     pg.locator(".dialog .fs-row", has_text="drone_tuning_refine.csv").click(); pg.click(".dialog-foot .btn.primary")
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 2")
-    for box in pg.locator(".sw-table-item input[type=checkbox]").all():
-        box.check()
-    pg.locator(".sw-merge .btn", has_text="Create merged table").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
     pg.locator(".sw-table-item .sw-table-name").nth(2).click()                 # C7: a click in the navigator works on it
     pg.wait_for_function("document.querySelectorAll('.sw-table-item')[2].classList.contains('used')")

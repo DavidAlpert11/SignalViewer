@@ -68,6 +68,6 @@ export function sentenceText(t: TFn, on: ComputedOn, many: boolean): string {
   return out.join(" ");
 }
 export const lostText = (t: TFn, on: ComputedOn): string[] => ([["failed", "tpFailed"], ["not_run", "tpNotRun"], ["unmatched", "tpUnmatched"], ["waiting", "tpWaiting"]] as const)
-  .filter(([k]) => on[k]).map(([k, key]) => t(key, { n: on[k]!.toLocaleString() }));
+  .filter(([k]) => on[k]).map(([k, key]) => (on[k] === 1 ? t(`${key}1`) : t(key, { n: on[k]!.toLocaleString() })));
 /** How a round's sets were chosen (its record; none: near the best). */
 export const howText = (t: TFn, how?: string): string => (how === "typed" ? t("rxTyped") : has(`nrBy_${how || "near"}`) ? t(`nrBy_${how || "near"}` as TKey) : how ?? "");

@@ -39,7 +39,7 @@ export function missedText(t: TFn, s: Study): string {
 }
 
 /** The inputs left out, and where the best was measured: "wind was left out; the best was measured at wind 0". */
-export const leftOutText = (t: TFn, s: Study): string[] => (s.answer?.leftOut ?? []).map((x) =>
+export const leftOutText = (t: TFn, s: Study): string[] => (s.answer?.leftOut ?? []).filter((x) => s.columns.find((c) => c.name === x.column)?.why?.code !== "source").map((x) =>
   (x.at.length ? t("swLeftOutAt", { c: x.column, v: x.at.map(value).join(", ") }) : t("swLeftOut", { c: x.column })));
 
 export const scenarioText = (at: Record<string, unknown>): string => Object.entries(at).map(([k, v]) => `${k} ${value(v)}`).join(", ");

@@ -87,6 +87,6 @@ export const en = {
   ssErr_unreadable: "{path} could not be read.", ssErr_not_a_setup: "{name} is no template: a study, a template, a columns file or a saved command is.",
   ssErr_line: "Line {line} of the columns file is not understood ({word}).", ssErr_header: "The columns file has to begin with a header line: name,role,values,file,link",
   ssErr_extra: "The columns file could not be read.",
-  ssTablesIn: "{n} tables, together in one study. Merge makes one table of them.",
+  ssTablesIn: "{n} tables, together in one study: above the table, tick which of them to compute on.",
   ssTableFailed: "{name} was not added: {why}",
 };

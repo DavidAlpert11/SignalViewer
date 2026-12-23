@@ -70,7 +70,7 @@ const PLURALS: Record<string, string> = { files: "file", plots: "plot", runs: "r
   recordings: "recording", requirements: "requirement", streams: "stream", messages: "message", samples: "sample",
   stretches: "stretch", changes: "change", times: "time", steps: "step", rows: "row", columns: "column", conditions: "condition", pairs: "pair", objects: "object",
   values: "value", parts: "part", bytes: "byte", flags: "flag", events: "event", stamps: "stamp", gaps: "gap", points: "point", frames: "frame", lines: "line", checks: "check", rounds: "round",
-  scenarios: "scenario", parameters: "parameter", outputs: "output", inputs: "input" };
+  combinations: "combination", scenarios: "scenario", parameters: "parameter", outputs: "output", inputs: "input" };
 
 /* Hebrew: "1 קבצים" reads wrong - a count of 1 before a known plural becomes the singular and "one" after it */
 const HE_ONE: Record<string, string> = { "סבבים": "סבב אחד", "סיגנלים": "סיגנל אחד", "סטים": "סט אחד", "קבצים": "קובץ אחד", "ריצות": "ריצה אחת",
