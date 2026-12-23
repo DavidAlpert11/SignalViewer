@@ -13,7 +13,7 @@ is ranked on its own).
 
 ## The question, in a study file
 
-A study (`<name>.svstudy.json`) is built in the app - what varies and the goal in *Columns and goal*, how to run in *Next runs ▸ Run settings* - and saved with *File ▾ →
+A study (`<name>.svstudy.json`) is built in the app - what varies and the goal in *Columns and goal*, how to run in *Next runs* - and saved with *File ▾ →
 Save*; *Open a saved study* opens it again, and the same file is read by the command line.
 
 | A column is… | Meaning | Example |
