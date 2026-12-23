@@ -75,6 +75,22 @@ def new_study(name: str = "") -> Study:
     }
 
 
+def from_table(df: Any, path: str, name: str = "", roles: Optional[Dict[str, str]] = None) -> Tuple[Study, List[Dict[str, Any]]]:
+    """A study of a table of results that is there: its columns by the one role guess (svcore/sweep/columns.guess - page,
+    command line and study alike), and per column {name, role, why: {code, args}}. roles: those said by the user."""
+    from svcore.sweep.columns import describe
+    from svcore.sweeps_common import setup_from_table
+    said = {n: ("recording" if r == "recording" else "id" if r == "id" else role_of(r)) for n, r in (roles or {}).items()}
+    g = setup_from_table(df, said)
+    d = new_study(name)
+    d.pop("start")
+    d["tables"][0].update(paths=[path], roles=g["roles"], name=name)
+    d["shared"] = g["shared"]
+    d["search"] = {"params": g["search"]["params"], "constraints": []}
+    return _template(d), [{"name": c["name"], "role": said.get(c["name"], c["role"]),
+                           "why": {"code": "said", "args": {}} if c["name"] in said else c.get("why")} for c in describe(df)]
+
+
 def role_of(word: Any) -> str:
     r = ROLE_WORDS.get(str(word or "").strip().lower())
     if r is None:
@@ -742,9 +758,12 @@ def apply(d: Study, edits: Sequence[Dict[str, Any]]) -> Study:
     return out
 
 
+_OURS = ("launcher.template_auto", UNANSWERED)            # written by the app, not in the schema (yet)
+
+
 def _still_a_study(before: Study, after: Study) -> None:
     """The whole changed study against the schema, as study-set does (E3): an edit never writes a file that breaks."""
     from svcore import study_check
-    bad = study_check.problems_of_change(before, after)
+    bad = [p for p in study_check.problems_of_change(before, after) if not p[0].startswith(_OURS)]
     if bad:
         raise EditError("bad_args", do="edit", why="; ".join(f"{at} {what}" for at, what in bad[:3]))

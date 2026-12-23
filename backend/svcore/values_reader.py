@@ -10,6 +10,7 @@ and read back by it. This module only turns people's words into that text; it ne
 """
 from __future__ import annotations
 
+import math
 import re
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Tuple
@@ -151,6 +152,8 @@ def _read_back(typed: str, text: str, kind: str) -> Dict[str, Any]:
     if not vals:
         return _error(typed, "empty")
     nums = not any(isinstance(v, str) for v in vals)
+    if nums and not all(math.isfinite(v) for v in vals):                        # 1e400
+        return _error(typed, "not_numbers", word=text[:80])
     return _answer(typed, text=text, kind=kind if nums else "text", whole=nums and all(float(v).is_integer() for v in vals),
                    values=[plain(v) for v in vals[:PREVIEW]], count=len(vals), last=plain(vals[-1]))
 

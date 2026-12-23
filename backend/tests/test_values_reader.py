@@ -61,7 +61,7 @@ def test_offered_steps_are_round():
 @pytest.mark.parametrize("typed, code, fix", [
     ("20 m, 40 m", "units", "20, 40"), ("20m", "units", "20"), ("0 to 90 step 10 deg", "units", "0:10:90"), ("20 מעלות", "units", "20"),
     ("80:5:20", "step_wrong_way", "80:-5:20"), ("0:0.0000001:10", "too_many", None), ("fast", "not_numbers", None), ("", "empty", None),
-    ("20 to", "not_understood", None), ("nan", "not_numbers", None),
+    ("20 to", "not_understood", None), ("nan", "not_numbers", None), ("1e400", "not_numbers", None),
 ])
 def test_errors_have_a_code_and_a_fix(typed, code, fix):
     r = read(typed)

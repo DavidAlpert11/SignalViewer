@@ -357,7 +357,7 @@ def read(text: str, folder: str = "", corrections: Sequence[Dict[str, Any]] = ()
     words, bad = _words(line)
     if bad:
         return failed("open_quote", part=bad)
-    if not words or (_FLAG.fullmatch(words[0]) and not re.search(r"/.*/|\.\w+$", words[0])) or _NUM.fullmatch(words[0]) or \
+    if not words or not re.search(r"\w", words[0]) or (_FLAG.fullmatch(words[0]) and not re.search(r"/.*/|\.\w+$", words[0])) or _NUM.fullmatch(words[0]) or \
             (_HOLES.match(words[0]) and not re.match(r"\{\{\s*(study_cli|study_dir|sim_exe)", words[0])):
         return failed("no_program")
     n = _program_words(words)
@@ -404,7 +404,8 @@ def read(text: str, folder: str = "", corrections: Sequence[Dict[str, Any]] = ()
         else:
             cmd += r.words()
 
-    understood = [{"i": 0, "typed": join(program), "meaning": "program", "args": {"program": cmd[prog_i]}, "changes": "never", "can": [], "put": join(cmd[:n])}]
+    understood: List[Dict[str, Any]] = [{"i": 0, "typed": join(program), "meaning": "program", "args": {"program": cmd[prog_i]}, "changes": "never",
+                                         "can": [], "put": join(cmd[:n])}]
     unsure: List[Dict[str, Any]] = []
     for i, r in enumerate(rows, 1):
         typed = join(r.typed)
