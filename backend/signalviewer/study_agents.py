@@ -120,43 +120,26 @@ def _pick(how: Optional[str], n: Optional[int], where: Optional[str]) -> Optiona
 
 
 def _space(d: Dict[str, Any], name: str, text: str) -> str:
-    """A column's values in the space (Columns): a parameter's envelope as typed, or a scenario's values."""
-    from svcore import run_pool
-    from svcore import study as studies
-    params = (d.setdefault("search", {}).setdefault("params", {}))
-    shared = [str(x.get("name")) for x in d.get("shared") or [] if isinstance(x, dict)]
-    tables = d.get("tables") or []
-    roles = (tables[0].get("roles") or {}) if tables else {}
-    scen = ((d.get("start") or {}).get("scenarios") or {})
+    """A column's values in the space (Columns), read and written as the page does it (study_edit.set_values)."""
+    from svcore import run_pool, study_edit
     from svcore.sweep.options import tree_columns
-    opts, owned = tree_columns(d.get("options")) if isinstance(d.get("options"), dict) else (set(), set())
-    if name in params or name in shared or name in opts or name in owned:
-        old = params.get(name) if isinstance(params.get(name), dict) else {}
-        p: Dict[str, Any] = {k: v for k, v in old.items() if k not in ("min", "max", "step", "values", "text")}
-        if text:
-            ax = run_pool.axis_of(name, studies.SearchParam(extra={"text": text}))   # read as the pool reads it
-            p["text"] = text
-            if ax.values is not None:
-                try:
-                    nums = [float(v) for v in ax.values]
-                except (TypeError, ValueError):
-                    nums = []                            # text values: the typed envelope alone
-                if nums:
-                    p.update(values=nums, min=min(nums), max=max(nums))
-            elif ax.lo is not None and ax.hi is not None:
-                p.update(min=float(ax.lo), max=float(ax.hi))
-        params[name] = p
-        if name not in shared:
-            d.setdefault("shared", []).append({"name": name})
-        return "param"
-    tid = next((t for t, cols in scen.items() if isinstance(cols, dict) and name in cols), None)
-    if tid is None and roles.get(name) in ("scenario", "hold") and tables:
-        tid = tables[0].get("id") or "T1"
+    row = next((c for c in study_edit.columns(d) if c["name"] == name), None) if d.get("tables") else None
+    owned = set().union(*tree_columns(d["options"])) if isinstance(d.get("options"), dict) else set()
+    if row is None and name in owned:                # a choice, or its own parameter, named only in the tree so far
+        d.setdefault("search", {}).setdefault("params", {})[name] = {}
+        d.setdefault("shared", []).append({"name": name})
+        row = {"role": "param"}
+    if row is not None and row["role"] not in ("output", "ignore"):
+        new = study_edit.set_values(d, name, text)
+        d.clear()
+        d.update(new)
+        return "scenario" if row["role"] in ("hold", "assume") else "param"
+    scen = ((d.get("start") or {}).get("scenarios") or {})
+    tid = next((t for t, cols in scen.items() if isinstance(cols, dict) and name in cols), None)       # another table's
     if tid is None:
-        known = sorted(set(params) | set(shared) | {c for cols in scen.values() if isinstance(cols, dict) for c in cols})
+        known = sorted({c["name"] for c in study_edit.columns(d) if c["role"] not in ("output", "ignore")} if d.get("tables") else set())
         raise ValueError(f"'{name}' is neither a parameter nor a scenario of the study (they are: {', '.join(known)}).")
-    vals = [int(v) if isinstance(v, float) and v.is_integer() else v for v in run_pool.parse_values(text)]
-    d.setdefault("start", {}).setdefault("scenarios", {}).setdefault(tid, {})[name] = list(vals)
+    scen[tid][name] = [int(v) if isinstance(v, float) and v.is_integer() else v for v in run_pool.parse_values(text)]
     return "scenario"
 
 
