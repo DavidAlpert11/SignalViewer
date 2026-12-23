@@ -92,9 +92,16 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
     inside = lambda a, b: a > t0 + 0.05 * dur and b < t1 - 0.05 * dur        # noqa: E731 - not the run's ends (ground, idle)
     # stuck: exactly the same value for max(2 s, 5% of the run), not at its limits (that is "saturated")
     same = np.r_[False, np.diff(y) == 0] & ok
+    # US-1: a stretch with no samples is a gap (gaps()), not a held value - the same value on both sides of it does
+    # not join into one stretch, and the time without samples is not counted
+    dt = np.diff(t)
+    pos = dt[dt > 0]
+    hole = np.r_[False, dt > max(20 * float(np.median(pos)), 0.5)] if len(pos) else np.zeros(len(t), dtype=bool)
+    same &= ~hole
     for a, b in _runs(same):
         a0 = max(0, a - 1)
-        ta, tb = float(t[a0]), float(t[min(b, len(t) - 1)])
+        # it holds until the sample that differs - or until its last sample before a hole
+        ta, tb = float(t[a0]), float(t[b if b < len(t) and not hole[b] else b - 1])
         v = y[a0]
         # TM2 (spec ★ A5): rounding noise around zero (-2.1e-14) is a computed value at rest - a vertical speed in level
         # flight - not a frozen sensor; an exact value (0.0 included) a sensor holds still is
@@ -135,6 +142,15 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
             h = (jump > far) & (np.abs(nxt - prev) < 4 * noise)
             mark[w:-w] |= h
             size[w:-w] = np.maximum(size[w:-w], np.where(h, jump, 0.0))
+            # US-1: "back" on a signal that itself moves between the two sides (a 0.5 Hz ripple under a 4-sample spike):
+            # the level w samples after is where the trend of the samples outside puts it - the step from before to
+            # after less the two steps just outside is within the noise. A flat signal with a pulse is judged as above.
+            if 4 * w < len(ys):
+                p2, p1, m0, n1, n2 = ys[:-4 * w], ys[w:-3 * w], ys[2 * w:-2 * w], ys[3 * w:-w], ys[4 * w:]
+                j2 = np.minimum(np.abs(m0 - p1), np.abs(m0 - n1))
+                h2 = (j2 > far) & (np.abs((n1 - p1) - ((p1 - p2) + (n2 - n1))) < 4 * noise) & (np.abs(n1 - p1) < 0.25 * j2)
+                mark[2 * w:-2 * w] |= h2
+                size[2 * w:-2 * w] = np.maximum(size[2 * w:-2 * w], np.where(h2, j2, 0.0))
         # FI 9: the before / after test of one sample can fail by its noise alone (3 noise: one in ~300) and broke a
         # burst into pieces none of which leaves in one sample - a hole of one or two samples inside a burst is closed
         m = mark.copy()

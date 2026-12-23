@@ -5,7 +5,7 @@ import { tabHasContent, useApp } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { fits as templateFits, tx } from "../templates";
-import { openTemplates, saveAsTemplate } from "../templateMenu";
+import { openTemplates } from "../templateMenu";
 import { openSuggested, openTemplateNow } from "../smartStart";
 
 /** The few templates that fit the open files best (the same matching as everywhere), worked out after the
@@ -108,14 +108,11 @@ export default function TemplateStrip() {
         <Icon.Layout />
         <h3><button className="linklike tpl-strip-fold" aria-expanded={unfold} title={t("tplStripHint")}
           onClick={() => setUnfold(!unfold)}>{unfold ? "▾" : lang === "he" ? "◂" : "▸"} {t("tplStripTitle")} <span className="muted">({picks.length})</span></button></h3>
-        {/* 26.U3: folded, the strip is one line - the library is in the views menu (+ ▾), "save" in a tab's
-            right-click, and both here again when unfolded */}
+        {/* 26.U3: folded, the strip is one line - the library is in the tabs' menu (+ ▾) and here again when
+            unfolded. US-1: saving a template is in File ▾ (it was looked for there), not a second button here */}
         {unfold && <button className="linkbtn" onClick={() => openTemplates()}>{t("tplAll")}</button>}
       </div>
       {unfold && <TemplateChips picks={picks} />}
-      {unfold && <button className="btn outline tpl-strip-save" onClick={saveAsTemplate}>
-        <Icon.Save /> {t("tplSaveView")}
-      </button>}
     </div>
   );
 }

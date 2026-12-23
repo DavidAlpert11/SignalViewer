@@ -26,7 +26,9 @@ def test_phases_flags_and_going_there(pg):
     open_files(pg, "heavy_payload.csv")
     pg.wait_for_selector(".ov-strip .ov-phase")
     assert pg.locator(".ov-row .ov-phase").all_inner_texts() == ["TAKEOFF", "AUTO", "LOITER", "LAND"]
-    assert "3 flags" in pg.inner_text(".ov-head")
+    # US-1: one word - the pill says what the app found ("findings"), the strip's row is named the same
+    pg.wait_for_selector(".ov-head .ov-checks")
+    assert "findings" in pg.inner_text(".ov-head .ov-checks") and "flags" not in pg.inner_text(".ov-head")
     flags = pg.locator(".ov-flag")
     assert flags.count() == 3 and "Motor3 flat at its limit" in flags.first.get_attribute("title")
     # review C10: the 12 px ring is a 24 px target - a click 10 px beside its centre still reaches it
@@ -41,7 +43,8 @@ def test_phases_flags_and_going_there(pg):
 def test_quiet_run_hide_and_show(pg):
     open_files(pg, "light_payload.csv")
     pg.wait_for_selector(".ov-strip .ov-phase")
-    assert "0 flags" in pg.inner_text(".ov-head") and pg.locator(".ov-flag").count() == 0
+    pg.wait_for_selector(".ov-head .ov-sum")
+    assert pg.locator(".ov-flag").count() == 0
     pg.click(".ov-hide")
     pg.wait_for_selector(".ov-show")
     assert pg.locator(".ov-strip").count() == 0

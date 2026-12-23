@@ -34,6 +34,9 @@ type Kind = "one" | "two" | "many" | "fx" | "frame" | "vector" | "ins" | "py";  
 const PAIR_OPS = new Set(["sub", "add", "mul", "div", "absdiff"]);
 const KIND_LABEL = { one: "kindOne", two: "kindTwo", many: "kindMany", fx: "formula", frame: "kindFrame", vector: "ancKindVector", ins: "kindIns", py: "kindOne" } as const;
 const KIND_DESC = { one: "kindOneDesc", two: "kindTwoDesc", many: "kindManyDesc", fx: "kindFxDesc", frame: "kindFrameDesc", vector: "ancKindVectorDesc", ins: "kindInsDesc", py: "kindPyDesc" } as const;
+// US-1: the hint folded into the option - "One signal (derivative, filter…)": the list is "Made from", and "One signal"
+// alone read as the result
+const KIND_EX = { one: "kindOneEx", two: "kindTwoEx", many: "kindManyEx", fx: "kindFxEx", py: "kindPyEx" } as const;
 const UNARY: [string, TKey][] = [
   ["derivative", "opDerivative"], ["integral", "opIntegral"], ["abs", "opAbs"], ["negate", "opNegate"],
   ["normalize", "opNormalize"], ["affine", "opAffine"], ["smooth", "opSmooth"], ["rms", "opRms"], ["lowpass", "opLowpass"], ["highpass", "opHighpass"],
@@ -491,14 +494,15 @@ export default function AnalysisPanel() {
           <label className="afield kind-field"><span>{t("createWhat")}</span>
             <select className="kind-select" value={kind} onChange={(e) => switchKind(e.target.value as Kind)} title={t(KIND_DESC[kind])}>
               {(["one", "two", "many", "fx", "py"] as Kind[]).map((k) => (
-                <option key={k} value={k} title={t(KIND_DESC[k])}>{k === "py" ? "Python" : t(KIND_LABEL[k])}</option>))}
+                <option key={k} value={k} title={t(KIND_DESC[k])}>{k === "py" ? "Python" : t(KIND_LABEL[k])} ({t(KIND_EX[k as keyof typeof KIND_EX])})</option>))}
               {/* the three navigation kinds as one group at the end: a pump's file reads five plain rows first */}
               <optgroup label={t("kindNavGroup")}>
                 {(["frame", "vector", "ins"] as Kind[]).map((k) => <option key={k} value={k} title={t(KIND_DESC[k])}>{t(KIND_LABEL[k])}</option>)}
               </optgroup>
             </select></label>
-          {/* RW-1.5: the chosen kind's line under the list - inside the select it was cut at the panel's width */}
-          <p className="hint kind-desc">{t(KIND_DESC[kind])}</p>
+          {/* RW-1.5: a navigation kind's line under the list (inside the select it was cut at the panel's width); US-1: the
+              five plain kinds say theirs in the option itself, short enough to fit */}
+          {!(kind in KIND_EX) && <p className="hint kind-desc">{t(KIND_DESC[kind])}</p>}
 
           {editing && <p className="hint mrf-editing">{t("mrfEditing", { name: editing.name })}{" "}
             <button className="linklike" onClick={() => setEditing(null)}>{t("cancel")}</button></p>}

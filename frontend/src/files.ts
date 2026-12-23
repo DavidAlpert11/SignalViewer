@@ -276,14 +276,9 @@ async function sinceLast(id: string, name: string, path: string, told: Set<strin
   ].join(", ");
   st.toast({
     kind: "info", key: `since|${id}`, ms: 20000, text: translate(lang, "sinceLast", { name, prev: prev.name, what }),
-    // IV9: what did this change do - where the two runs parted (the earlier file the reference); Compare beside it
-    action: prev.exists ? { label: translate(lang, "sinceParted"), run: async () => {
-      const before = useApp.getState().runs.find((r) => r.path === prev.path)?.id;
-      const ids = before ? [before] : await openPaths([prev.path], undefined, { noStart: true });
-      const was = ids?.[0] ?? useApp.getState().runs.find((r) => r.path === prev.path)?.id;
-      if (was) (await import("./compareRuns")).openWhereTheyParted([was], [id]);
-    } } : undefined,
-    action2: prev.exists ? { label: translate(lang, "sinceCompare"), run: async () => {
+    // US-1: one button - Compare (the panel answers "how different" at once; *Where they parted*, a whole Investigate
+    // screen, was a wall for a first comparison - it is one link away in the Compare panel, under the list's head)
+    action: prev.exists ? { label: translate(lang, "sinceCompare"), run: async () => {
       await openPaths([prev.path], undefined, { noStart: true });
       useApp.setState({ panel: "compare" });
     } } : undefined,
@@ -601,7 +596,9 @@ export async function saveSession(): Promise<boolean> {
     const r = await api.saveSession(path, currentState());
     useApp.getState().markSaved();                        // W10: nothing unsaved now
     useApp.setState({ sessionPath: r.path });             // UR6: the top row names the work
-    useApp.getState().toast({ kind: "info", text: translate(L, "savedTo", { path: r.path }) });
+    // US-1: the next step said once it is saved - a session opens THESE files; the same view on others is a template
+    useApp.getState().toast({ kind: "info", text: translate(L, "sessionSaved", { path: r.path }),
+      action: { label: translate(L, "tplMenuSave"), run: () => useApp.setState({ templatesOpen: true, templatesNew: "tab" }) } });
     return true;
   } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
   return false;

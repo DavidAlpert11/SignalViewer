@@ -340,7 +340,14 @@ export interface TplPlot { title: string; mode?: string; xSignal?: string | null
   histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
   legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number };
   /** LY4: the plot's span in the grid; `cover`: a cell under another plot's span (kept so the cells stay in place) */
-  rowSpan?: number; colSpan?: number; cover?: boolean }
+  rowSpan?: number; colSpan?: number; cover?: boolean;
+  /** US-1: the plot's lines of MADE signals (the template's `made` recipes, by name) and where each stood among the
+   *  lines - drawn when the recipe could be made again on the files the template is opened on */
+  made?: (Omit<TplSignal, "slot"> & { at?: number })[] }
+/** US-1: a made (derived) signal a template's plots show, as a recipe: the operation, its parameters and its inputs by
+ *  NAME on a file slot (or another recipe of the template, `made`) - made again on the files the template opens on */
+export interface TplMade { name: string; op: string; params?: Record<string, unknown>; unit?: string;
+  sources: { name: string; slot?: string; made?: boolean }[] }
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
 export interface TplObject { name: string; kind: string; color?: string; roles: Partial<Record<TplObjectRole, { name: string; slot?: string }>>;
@@ -382,6 +389,8 @@ export interface Template {
   /** U1: the tabs (by name, over the included templates too) opened without asking; absent = all */
   defaultTabs?: string[];
   conditions?: TplCondition[];       // the investigation's conditions: added (by name) when the template opens
+  /** US-1: the made signals its plots show, as recipes in the order they are made (optional: older templates have none) */
+  made?: TplMade[];
   /** FI 15: the session's message streams by signal names, each on a slot - decoded (and their recordings made) when
    *  the template opens on files that have those signals */
   decodings?: (DecodingTemplate & { slot?: string })[];
@@ -875,8 +884,9 @@ export const api = {
   templateFits: (templates: Template[]) => call<{ fits: Record<string, number | null> }>("/api/templates/fit", { templates }),
   bindTemplate: (template: Template, all: Template[], prefer?: string | null) =>
     call<{ bind: Record<string, string>; slots: { id: string; names: number; counts: Record<string, number> }[] }>("/api/templates/bind", { template, all, prefer: prefer ?? null }),
-  resolveTemplate: (template: Template, all: Template[], bind: Record<string, string>, chosen: number[] | null, extraTabs: TplTab[]) =>
-    call<{ tabs: ResolvedTab[]; dropped: string[]; missing: string[] }>("/api/templates/resolve", { template, all, bind, chosen, extraTabs }),
+  resolveTemplate: (template: Template, all: Template[], bind: Record<string, string>, chosen: number[] | null, extraTabs: TplTab[],
+    made: Record<string, string> = {}) =>
+    call<{ tabs: ResolvedTab[]; dropped: string[]; missing: string[] }>("/api/templates/resolve", { template, all, bind, chosen, extraTabs, made }),
   setTemplateFolder: (path: string | null) => call<TemplateFolderInfo & { copied: number }>("/api/templates/folder", { path }),
   saveTemplate: (template: Template, replace = true) => call<{ template: Template }>("/api/templates", { template, replace }),
   deleteTemplate: (id: string) => call<{ ok: boolean }>(`/api/templates/${encodeURIComponent(id)}`, undefined, "DELETE"),

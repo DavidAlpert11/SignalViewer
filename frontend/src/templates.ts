@@ -1,6 +1,7 @@
 import { setpointPairs } from "./desired";
 import { preloadMap } from "./mapPreload";
-import { api, type RunInfo, type Template, type TplObject, type TplObjectRole, type TplPlot, type TplSlot, type TplTab } from "./api";
+import { api, type RunInfo, type Template, type TplMade, type TplObject, type TplObjectRole, type TplPlot, type TplSlot, type TplTab } from "./api";
+import { findDerived } from "./peers";
 import { activeTab, colorAllocator, colorLines, coveredCells, fileLabel, fileMark, keepsColour, newPlotSignal, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type PlotSignal, type Tab } from "./store";
 import { translate } from "./i18n";
 import { detectObjects, type Candidate } from "./objectDetect";
@@ -87,15 +88,23 @@ export function suggestTabName(tab: Tab, index: number, lang = useApp.getState()
 }
 
 /** Tabs of the workspace -> a template. Each file used becomes a slot (one file: a single slot
- *  "File"), so the template can later be given other files of the same kind. Formula signals
- *  belong to the session and are left out. */
+ *  "File"), so the template can later be given other files of the same kind. US-1: a made signal on a plot goes as
+ *  its recipe (`made`: the operation and its inputs by name), made again where the template opens; one without a
+ *  recipe (a Python signal, an input from a file the template does not use) is left out and counted (`skipped`). */
 export function templateFromTabs(tabs: Tab[], name: string): { template: Template; skipped: number; slotRuns: Record<string, string> } {
   const st = useApp.getState();
   const used: string[] = [];
   let skipped = 0;
-  const note = (sig: string) => { const r = runOf(sig); if (r !== "derived" && !used.includes(r)) used.push(r); };
+  const drv = st.runs.find((r) => r.format === "derived");
+  const recipeOf = (id: string) => { const d = drv?.signals.find((x) => x.id === id); return d?.op && d.sources?.length ? d : null; };
+  // the files a made signal reads are files the template uses (its inputs' slots)
+  const note = (sig: string, depth = 0): void => {
+    const r = runOf(sig);
+    if (r !== "derived") { if (!used.includes(r)) used.push(r); return; }
+    if (depth < 20) recipeOf(sig)?.sources!.forEach((x) => note(x, depth + 1));
+  };
   tabs.forEach((t) => t.plots.forEach((p) => {
-    p.signals.forEach((s) => note(s.sig)); if (p.xSignal) note(p.xSignal);
+    p.signals.forEach((s) => note(s.sig)); if (p.xSignal && runOf(p.xSignal) !== "derived") note(p.xSignal);
     (p.objects ?? []).forEach((o) => OBJ_ROLES.forEach((k) => { if (o[k]) note(o[k]!); }));
   }));
   tabs.forEach((t) => (t.sharedStates ?? []).forEach(note));
@@ -111,6 +120,27 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
   });
   if (!slots.length) slots.push({ id: "main", name: "@tplSlotFile" });
   const keep = (sig: string) => { if (runOf(sig) === "derived") { skipped++; return false; } return true; };
+  // US-1: the made signals on the plots as recipes, an input before the signal made from it
+  const made: TplMade[] = [];
+  const recipe = (id: string, depth = 0): string | null => {
+    const d = recipeOf(id);
+    if (!d || depth > 20) return null;
+    if (made.some((m) => m.name === d.name)) return d.name;
+    const sources: TplMade["sources"] = [];
+    for (const x of d.sources!) {
+      if (runOf(x) === "derived") { const n = recipe(x, depth + 1); if (!n) return null; sources.push({ name: n, made: true }); }
+      else sources.push({ name: nameOf(x), slot: slotOf.get(runOf(x)) });
+    }
+    made.push({ name: d.name, op: d.op!, ...(d.params && Object.keys(d.params).length ? { params: d.params } : {}), ...(d.unit ? { unit: d.unit } : {}), sources });
+    return d.name;
+  };
+  const madeLines = (p: Plot): NonNullable<TplPlot["made"]> => p.signals.flatMap((s, at) => {
+    if (runOf(s.sig) !== "derived") return [];
+    const name = recipe(s.sig);
+    if (!name) { skipped++; return []; }
+    return [{ name, at, color: s.color, width: s.width, scale: s.scale, offset: s.offset, state: s.state, tOffset: s.tOffset, label: s.label,
+      ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) }];
+  });
   const tplTabs: TplTab[] = tabs.map((tab, k) => ({
     name: suggestTabName(tab, st.ws.tabs.indexOf(tab) >= 0 ? st.ws.tabs.indexOf(tab) : k, st.lang), rows: tab.rows, cols: tab.cols, rowSizes: tab.rowSizes, colSizes: tab.colSizes,
     linkX: tab.linkX, linkY: tab.linkY,
@@ -126,7 +156,8 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
       ...ownSettings(p),
       ...(p.fftOrders && keep(p.fftOrders.sig) ? { fftOrders: { name: nameOf(p.fftOrders.sig), slot: slotOf.get(runOf(p.fftOrders.sig)), unit: p.fftOrders.unit,
         ...(p.fftOrders.blades ? { blades: p.fftOrders.blades } : {}) } } : {}),
-      signals: p.signals.filter((s) => keep(s.sig)).map((s) => ({ name: nameOf(s.sig), slot: slotOf.get(runOf(s.sig)), color: s.color,
+      ...((ml) => (ml.length ? { made: ml } : {}))(madeLines(p)),
+      signals: p.signals.filter((s) => runOf(s.sig) !== "derived").map((s) => ({ name: nameOf(s.sig), slot: slotOf.get(runOf(s.sig)), color: s.color,
         width: s.width, scale: s.scale, offset: s.offset, state: s.state, tOffset: s.tOffset, label: s.label,
         ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
       ...(p.objects?.length ? { objects: p.objects.map((o): TplObject => ({
@@ -155,7 +186,7 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
     .map((s) => ({ name: nameOf(s), slot: slotOf.get(runOf(s)) })) })).filter((g) => g.signals.length);
   // D14: the run-at-a-glance numbers and the pinned searches - a template is a profile
   return { template: { version: 2, id: "", name, slots, tabs: tplTabs, ...(conds.length ? { conditions: conds } : {}), ...(places.length ? { places } : {}),
-    ...(groups.length ? { groups } : {}),
+    ...(groups.length ? { groups } : {}), ...(made.length ? { made } : {}),
     ...(decodings.length ? { decodings } : {}), ...profileOf(st.ws), ...(st.ws.report?.doc?.text.trim() ? { report: { v: 1 as const, text: st.ws.report.doc.text,
       ...(Object.keys(usedAssets(st.ws.report.doc.text, st.ws.report.assets)).length ? { assets: usedAssets(st.ws.report.doc.text, st.ws.report.assets) } : {}),
       ...(st.ws.report.brand ? { brand: st.ws.report.brand } : {}) } } : {}) }, skipped, slotRuns };
@@ -380,6 +411,8 @@ function compareTabs(runs: RunInfo[], slot: string, lang: "en" | "he"): TplTab[]
 
 /* --------------------------------------------------------------- open a template */
 interface ApplyResult { tabs: number; plots: number; dropped: string[]; missing: string[]; conditions: number;
+  /** US-1: the template's made signals that could not be made again on these files (an input is not there) */
+  madeLeft?: string[];
   /** N5: the objects the objects generator added (for the toast's list and its *Why?*) */
   objects?: Candidate[] }
 
@@ -440,6 +473,9 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
         suffix: on.recordings.length > 1 ? ` · ${recordingTag(recs.find((x) => x.id === id))}` : "" }))
       : [{ bind: { ...bind, ...slotsTo(ALL) }, files: on.recordings, suffix: "" }];
   const found: Candidate[] = [];
+  // US-1: the made signals of the template (and of the templates it includes), made again for each pass's files
+  const recipes = [t, ...(t.includes ?? []).map((id) => all.find((x) => x.id === id))].flatMap((x) => x?.made ?? []);
+  const madeLeft = new Set<string>();
   const done: { pass: Pass; rbind: Record<string, string>; r: Awaited<ReturnType<typeof api.resolveTemplate>> }[] = [];
   for (const pass of passes) {
     const pb = pass.bind;
@@ -468,10 +504,13 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     }
     // UR18: a map among the tabs - its code is fetched now, while the server resolves the names, not once it is drawn
     if (extraTabs.some((x) => x.plots.some((p) => p.mode === "geo")) || e.tabs.some((x) => x.plots.some((p) => p.mode === "geo"))) preloadMap();
-    done.push({ pass, rbind, r: await api.resolveTemplate(t, all, rbind, chosen ?? null, extraTabs) });
+    const mk = opts.rest ? { ids: {}, left: [] } : await makeAgain(recipes, rbind, pass.files, e.slots[0]?.id ?? "main");
+    mk.left.forEach((n) => madeLeft.add(n));
+    done.push({ pass, rbind, r: await api.resolveTemplate(t, all, rbind, chosen ?? null, extraTabs, mk.ids) });
   }
   const res: ApplyResult = { tabs: 0, plots: 0, dropped: Array.from(new Set(done.flatMap((d) => d.r.dropped))),
-    missing: Array.from(new Set(done.flatMap((d) => d.r.missing))), conditions: 0, ...(found.length ? { objects: found } : {}) };
+    missing: Array.from(new Set(done.flatMap((d) => d.r.missing))), conditions: 0, ...(found.length ? { objects: found } : {}),
+    ...(madeLeft.size ? { madeLeft: [...madeLeft] } : {}) };
   let firstNew: string | null = null;
   st.commit((ws) => {
     const objColor = colorAllocator(ws);   // map objects are outside the lines' colour rule (contracts §2)
@@ -598,6 +637,39 @@ export async function openMoreTabs(m: MoreTabs, names: string[]): Promise<ApplyR
   }
 }
 
+/** US-1: a template's made signals made again for the files of one pass: each input by its name in the file bound to
+ *  its slot (or the signal just made from another recipe); one that is there already (the same operation on the same
+ *  inputs) is used as it is. `ids`: recipe name -> signal id; `left`: the recipes an input of which is not there - also
+ *  every recipe when a slot takes "every file that fits" (which file's input would it be?). */
+async function makeAgain(recipes: TplMade[], bind: Record<string, string>, files: string[] | null, first: string): Promise<{ ids: Record<string, string>; left: string[] }> {
+  const ids: Record<string, string> = {}, left: string[] = [];
+  if (!recipes.length) return { ids, left };
+  for (const m of recipes) {
+    if (m.name in ids || left.includes(m.name)) continue;
+    const src: string[] = [];
+    for (const x of m.sources) {
+      if (x.made) { if (ids[x.name]) src.push(ids[x.name]); else break; continue; }
+      const rid = files?.length === 1 ? files[0] : bind[x.slot ?? first];
+      const run = rid && rid !== ALL && !(files && files.length > 1) ? useApp.getState().runs.find((r) => r.id === rid) : undefined;
+      if (!run?.signals.some((s) => s.name === x.name)) break;
+      src.push(`${run.id}/${x.name}`);
+    }
+    if (src.length !== m.sources.length) { left.push(m.name); continue; }
+    const runs = useApp.getState().runs;
+    const have = findDerived(runs, m.op, m.params, src);
+    if (have) { ids[m.name] = have; continue; }
+    try {
+      // the same name when it is free; beside one made from another file's signals, the file's name says which
+      const taken = runs.find((r) => r.format === "derived")?.signals.some((s) => s.name === m.name);
+      const file = runs.find((r) => r.id === runOf(src.find((s) => runOf(s) !== "derived") ?? ""))?.name;
+      const r = await api.createDerived(m.op, src, m.params ?? {}, taken && file ? `${m.name} (${file})` : m.name, m.unit);
+      useApp.setState({ runs: r.runs });
+      ids[m.name] = r.id;
+    } catch { left.push(m.name); }
+  }
+  return { ids, left };
+}
+
 /** "2 tabs", "1 plot" in the message after a template opened (plural or not). */
 export function openedCounts(name: string, res: { tabs: number; plots: number }, L = useApp.getState().lang) {
   return { name: tx(name, L), tabs: res.tabs === 1 ? translate(L, "tplTabsOne") : translate(L, "tplTabsN", { n: res.tabs }),
@@ -609,8 +681,11 @@ export function announceOpened(t: Template, res: ApplyResult, undo = false) {
   const st = useApp.getState();
   const L = st.lang;
   if (!res.tabs) { st.toast({ kind: "error", text: translate(L, "tplNothing2", { names: res.missing.slice(0, 5).join(", ") }), ms: 12000 }); return; }
-  st.toast({ kind: "info", ms: res.dropped.length ? 12000 : undo ? 5000 : 2500, text: translate(L, "tplOpened", openedCounts(t.name, res, L))
-    + (res.dropped.length ? " " + translate(L, "tplLeftOut", { list: res.dropped.slice(0, 4).join(", ") + (res.dropped.length > 4 ? "…" : "") }) : "")
+  const few = (xs: string[]) => xs.slice(0, 4).join(", ") + (xs.length > 4 ? "…" : "");
+  st.toast({ kind: "info", ms: res.dropped.length || res.madeLeft?.length ? 12000 : undo ? 5000 : 2500, text: translate(L, "tplOpened", openedCounts(t.name, res, L))
+    + (res.dropped.length ? " " + translate(L, "tplLeftOut", { list: few(res.dropped) }) : "")
+    // US-1: a made signal that could not be made again is named - it used to vanish from its plot without a word
+    + (res.madeLeft?.length ? " " + translate(L, "tplMadeLeft", { list: few(res.madeLeft) }) : "")
     + (res.conditions ? " " + translate(L, "tplCondsAdded", { n: res.conditions }) : "")
     + (res.objects?.length ? " " + addedSummary(res.objects, L) : ""),
     ...(undo ? { action: { label: translate(L, "undo"), run: () => useApp.getState().undo() } } : {}),

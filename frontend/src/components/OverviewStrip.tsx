@@ -9,6 +9,7 @@ import { openMenu } from "./Overlays";
 import { intersect, saveCondition, union } from "../conditions";
 import { inkOn, stateColor } from "../values";
 import { glanceLabel } from "../templates";
+import { gapsSaid, qualityCauses, settleCursors, userPair } from "../quality";
 import { packSegs, segIndexAt, type Seg } from "../stripSegs";
 import { useSize } from "./chartUtil";
 import { SIGNAL_MIME } from "./PlotView";
@@ -22,6 +23,7 @@ const SEL_COLOR = "#E5534B";
  *  null until every part has answered. */
 function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean): { bad: number; warn: number; checked: boolean } | null {
   const tabs = useApp((s) => s.ws.tabs);
+  const lang = useApp((s) => s.lang);
   const q = useApp((s) => (runId ? s.quality[runId] : undefined));
   const dataVersion = useApp((s) => s.dataVersion);
   const items = useMemo(() => {
@@ -64,7 +66,8 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
   const rules = h ? h.findings.filter((f) => f.code === "rule") : [];
   const ruleBad = rules.filter((f) => f.level === "error").length;
   return { bad: Object.values(lim).filter((x) => !x.pass).length + ruleBad + cf.bad,
-    warn: q.signals.filter((x) => x.issues.length).length + (h ? h.errors + h.warnings - rules.filter((f) => f.level !== "ok").length : 0)
+    // US-1: a cause is one finding, whatever the number of signals that share it (as the Checks panel's cards)
+    warn: qualityCauses(q, lang).length + (h ? h.errors + h.warnings - rules.filter((f) => f.level !== "ok").length : 0)
       + (healthFailed && isLog ? 1 : 0),
     checked: items.length > 0 || rules.length > 0 || cf.bad + cf.ok + cf.ne > 0 };
 }
@@ -142,8 +145,6 @@ export default function OverviewStrip() {
   }, []);
   const hidden = useApp((s) => s.ovHidden ?? !!getPrefValue<boolean>("overviewOff"));
   const setHidden = (v: boolean) => { setPref("overviewOff", v); useApp.setState({ ovHidden: v }); };
-  const [hintSeen, setHintSeen] = useState(!!getPrefValue<boolean>("ovHintSeen"));
-  const used = () => { if (!hintSeen) { setPref("ovHintSeen", true); setHintSeen(true); } };
   const hiddenRecs = useApp((s) => s.hiddenRecs);          // LY4: a hidden recording is not the strip's either
   const files = runs.filter((r) => r.format !== "derived" && !isHiddenRec(runs, hiddenRecs, r.id));
   const tab = activeTab(ws);
@@ -170,11 +171,19 @@ export default function OverviewStrip() {
   // OR-N1 / OR-D6: counted even with the strip folded away - the Checks button's mark (shell/panels Rail) reads them
   const checks = useCheckCounts(rid, !!run?.log, false);
   const nFlags = ov?.flags.length ?? 0;
+  // US-1: findings = what the app found by itself, counted once - data quality by cause, the log's own check, the
+  // automatic flags (a gap flag that a data-quality cause already says is that finding, not a second one)
+  const quality = useApp((s) => (rid ? s.quality[rid] : undefined));
+  const nFound = useMemo(() => {
+    if (!checks) return 0;
+    return checks.warn + nFlags - gapsSaid(qualityCauses(quality, lang), ov?.flags, run?.timeOffset ?? 0).size;
+  }, [checks, nFlags, quality, ov, lang, run?.timeOffset]);
   useEffect(() => {
-    const mark = checks && (checks.bad || checks.warn) ? { bad: checks.bad, warn: checks.warn } : null;
+    // the rail's mark, the pill and the panel's verdict say one number
+    const mark = checks && (checks.bad || nFound) ? { bad: checks.bad, warn: nFound } : null;
     const was = useApp.getState().checksMark;
     if ((was?.bad ?? 0) !== (mark?.bad ?? 0) || (was?.warn ?? 0) !== (mark?.warn ?? 0)) useApp.setState({ checksMark: mark });
-  }, [checks]);
+  }, [checks, nFound]);
   useEffect(() => () => useApp.setState({ checksMark: null }), []);
   const stateNames = rows.filter((r): r is { kind: "state"; name: string } => r.kind === "state").map((r) => r.name);
 
@@ -220,17 +229,8 @@ export default function OverviewStrip() {
     }
     return out;
   }, [ov, rowsW]);
-  // RV7 (review §4.2): the how-to line is taught once - shown on the first file with something to click, then only
-  // in the tooltip (it stays for this view; the next file or start no longer shows it)
-  const hintShown = !hintSeen && !demoUp && (clusters.length > 0 || rows.length > 0);
-  useEffect(() => { if (hintShown && !getPrefValue<boolean>("ovHintSeen")) setPref("ovHintSeen", true); }, [hintShown]);
-  // UR15: the line is read once - it goes after 15 s too (it stood for the whole first session), then the tooltip
-  useEffect(() => {
-    if (!hintShown) return;
-    const id = window.setTimeout(() => setHintSeen(true), 15000);
-    return () => window.clearTimeout(id);
-  }, [hintShown]);
-
+  // US-1: the how-to line (click / Ctrl+click / double-click on a row's stretches) is the head's tooltip only - in
+  // the stage bar it explained clicks on something a first file does not have
   // the selection's stretches: "or" within a row, "and" across rows
   const computeIv = (picks: Record<string, string[]>): [number, number][] => {
     let acc: [number, number][] | null = null;
@@ -292,7 +292,6 @@ export default function OverviewStrip() {
     const id = e.dataTransfer.getData(SIGNAL_MIME);
     if (!id) return;
     e.preventDefault();
-    used();
     void addStateRows("overview", droppedIds(id));
   };
   const rowMenu = (e: React.MouseEvent, i: number) => {
@@ -313,13 +312,16 @@ export default function OverviewStrip() {
   const width = (a: number, b: number) => `${Math.max(0.2, ((Math.min(b, ov!.end) - Math.max(a, ov!.start)) / span) * 100)}%`;
   const view = plot ? ranges[rangeKey(tab, plot)] : null;
   const flagText = (f: RunOverview["flags"][0]) => flagWords(t, lang, f);
-  const go = (a: number, b: number) => {
+  const go = (a: number, b: number, keepPair = false) => {
     const pad = Math.max((b - a) * 0.5, 1);
+    // US-1: a finding's marker zooms to its place; two cursors the user put (around something else) stay there
+    const keep = keepPair ? userPair() : null;
     actions.showSpan(a - pad, b + pad);
     useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
+    if (keepPair) settleCursors(keep);
   };
   cbs.current = {
-    pick: (k, label, add) => { const r = rows.find((x) => keyOf(x) === k); if (r) { used(); pick(r, label, add); } },
+    pick: (k, label, add) => { const r = rows.find((x) => keyOf(x) === k); if (r) { pick(r, label, add); } },
     go,
   };
   const bad = (k: string) => k === "saturated" || k === "gap";
@@ -395,7 +397,7 @@ export default function OverviewStrip() {
       {!flagsOver && curMarks}
       {clusters.map((c, i) => (
         <button key={i} className={`ov-flag${c.items.some((f) => bad(f.kind)) ? " bad" : ""}${c.items.length > 9 ? " wide" : ""}`} style={{ left: pct(c.a) }}
-          title={`${t("ovFlagPrefix")}\n${c.items.map(flagText).join("\n")}`} aria-label={c.items.map(flagText).join("; ")} onClick={() => { used(); go(c.a, c.b); }}>
+          title={`${t("ovFlagPrefix")}\n${c.items.map(flagText).join("\n")}`} aria-label={c.items.map(flagText).join("; ")} onClick={() => go(c.a, c.b, true)}>
           {c.items.length > 1 ? c.items.length : ""}
         </button>
       ))}
@@ -405,7 +407,7 @@ export default function OverviewStrip() {
   return (
     <div className={`ov-strip${demoUp ? " with-demo" : ""}`} role="region" aria-label={t("ovTitle")} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       {/* FR2: while a demo's line is up it is the row above the track - the run at a glance comes back when it goes */}
-      {!demoUp && <div className="ov-head" title={hintSeen ? t("ovPickHint") : undefined}>
+      {!demoUp && <div className="ov-head" title={clusters.length > 0 || rows.length > 0 ? t("ovPickHint") : undefined}>
         {files.length > 1 ? (
           <select className="ov-file" value={rid} onChange={(e) => { setChosen(e.target.value); useApp.setState({ stripSel: null }); }} aria-label={t("ovFile")} title={t("ovFileWhich")}>
             {files.map((f) => <option key={f.id} value={f.id}>{fileLabel(runs, f.id)}</option>)}
@@ -438,14 +440,17 @@ export default function OverviewStrip() {
           </span>
         )}
         {/* review R2 (round 2): the same parts as the Checks panel's verdict - the automatic flags counted too */}
-        {checks && (checks.bad > 0 || checks.warn > 0 || nFlags > 0) && (
-          <button className={`chipbtn ov-checks ${checks.bad ? "bad" : "warn"}`} data-bad={checks.bad} data-warn={checks.warn} data-flags={nFlags}
+        {/* US-1: with nothing declared the pill is what was found ("2 findings"); "Checks:" only once something of the
+            user's was judged - "no limits set" on a first file read as a fault */}
+        {checks && (checks.bad > 0 || nFound > 0) && (() => {
+          const found = nFound ? [nFound === 1 ? t("findingsOne") : t("findingsN", { n: nFound })] : [];
+          return (
+          <button className={`chipbtn ov-checks ${checks.bad ? "bad" : "warn"}`} data-bad={checks.bad} data-warn={checks.warn} data-flags={nFlags} data-found={nFound}
             title={t("ovChecksHint")} onClick={() => useApp.setState({ panel: "log", checksRun: rid ?? null })}>
-            {t("ovChecksLine", { list: [checks.bad ? t("chkBad", { n: checks.bad }) : t(checks.checked ? "ovNoneFailed" : "chkNotJudged"),
-              ...(checks.warn ? [t("chkWarn", { n: checks.warn })] : []),
-              ...(nFlags ? [t(nFlags === 1 ? "chkFlagsOne" : "chkFlags", { n: nFlags })] : [])].join(" · ") })}</button>
-        )}
-        {hintShown && <span className="ov-hint muted">{t("ovPickHint")}</span>}
+            {checks.bad || checks.checked
+              ? t("ovChecksLine", { list: [checks.bad ? t("chkBad", { n: checks.bad }) : t("ovNoneFailed"), ...found].join(" · ") })
+              : found[0]}</button>);
+        })()}
         <button className="iconbtn sm ov-add" aria-label={t("ovAdd")} title={t("ovAdd")} onClick={addMenu}>+</button>
         <button className="iconbtn sm ov-hide" aria-label={t("ovHide")} title={t("ovHide")} onClick={() => setHidden(true)}>×</button>
       </div>}

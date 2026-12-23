@@ -88,6 +88,23 @@ export function setFindingStatus(id: string, status: FindingStatus | "") {
 export const nameValues = (p: Record<string, unknown>) => Object.entries(p).filter(([, v]) => v !== undefined && v !== null && v !== "")
   .map(([k, v]) => `${k}=${typeof v === "object" ? (Array.isArray(v) ? v.join(" ") : JSON.stringify(v)) : String(v)}`).join(", ");
 
+/** US-1: a made signal's parameters as the report prints them - only those its operation reads. The Create panel
+ *  sends its whole form with every operation (a subtraction carried cutoff=10, gain=1, expr=x * 8, f1=1, rad=false…),
+ *  and the backend adds its defaults (hold, nan, sampling): neither says how THIS signal was made. An operation not
+ *  listed here keeps everything. */
+const FORM = ["seconds", "cutoff", "alignment", "gain", "bias", "expr", "shift", "f1", "f2", "rad"];
+const READS: Record<string, string[]> = {
+  derivative: [], integral: [], abs: [], negate: [], normalize: [], affine: ["gain", "bias"], smooth: ["seconds"], rms: ["seconds"],
+  lowpass: ["cutoff"], highpass: ["cutoff"], exprx: ["expr"], expr: ["expr"],
+  add: ["alignment"], sub: ["alignment"], mul: ["alignment"], div: ["alignment"], absdiff: ["alignment"],
+  sum: ["alignment"], mean: ["alignment"], min: ["alignment"], max: ["alignment"], norm: ["alignment"], rmsof: ["alignment"],
+};
+const DEFAULTS: Record<string, unknown> = { hold: true, nan: "propagate", sampling: "time", alignment: "linear" };
+export function recipeParams(op: string | undefined, p: Record<string, unknown>): Record<string, unknown> {
+  const reads = op ? READS[op] : undefined;
+  return Object.fromEntries(Object.entries(p).filter(([k, v]) => DEFAULTS[k] !== v && (!reads || !FORM.includes(k) || reads.includes(k))));
+}
+
 const when = (t: number, t2?: number) => (t2 !== undefined ? `${t.toPrecision(6)} – ${t2.toPrecision(6)} s` : `${t.toPrecision(6)} s`);
 const ORDER: Record<string, number> = { open: 0, fault: 1, explained: 2 };
 
@@ -130,7 +147,7 @@ export async function investigationSections(lang: "en" | "he") {
   for (const c of conds.filter((x) => !x.combine)) {
     items.push(`${c.name}: ${c.text}${c.exit ? `; ${t("condExit")} ${c.exit}` : ""}${c.minDur ? `; ≥ ${c.minDur} s` : ""}${c.mergeGap ? `; ${t("condMergeGap")} ${c.mergeGap}` : ""}`);
   }
-  for (const s of st.runs.find((r) => r.format === "derived")?.signals ?? []) items.push(`${s.name} = ${s.op ?? ""}(${(s.sources ?? []).join(", ")}) ${s.params ? nameValues(s.params) : ""}`.trim());
+  for (const s of st.runs.find((r) => r.format === "derived")?.signals ?? []) items.push(`${s.name} = ${s.op ?? ""}(${(s.sources ?? []).join(", ")}) ${s.params ? nameValues(recipeParams(s.op, s.params)) : ""}`.trim());
   for (const f of files) for (const s of f.signals) if (s.transform) items.push(`ƒ ${s.name}: ${nameValues(s.transform as unknown as Record<string, unknown>)}`);
   if (version) items.push(`Signal Viewer ${version}`);
   if (items.length) out.push({ title: t("rReproduce"), items });

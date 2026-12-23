@@ -151,3 +151,16 @@ describe("IV7b: the report part by tag, the call, What changed's named signals",
     expect(partedSnapshot(sum, base, []).events).toBeUndefined();          // an answer with no account: none kept
   });
 });
+
+// US-1: "How to reproduce" printed the Create panel's whole form for one subtraction
+describe("a made signal's parameters in the report", () => {
+  it("only those its operation reads; the backend's defaults are not said", async () => {
+    const { nameValues, recipeParams } = await import("./investigation");
+    const form = { seconds: 1, cutoff: 10, alignment: "linear", gain: 1, bias: 0, expr: "x * 8", shift: 0.1, f1: 1, f2: 10, rad: false, hold: true };
+    expect(nameValues(recipeParams("sub", form))).toBe("");
+    expect(nameValues(recipeParams("lowpass", { ...form, sampling: "time" }))).toBe("cutoff=10");
+    expect(nameValues(recipeParams("affine", form))).toBe("gain=1, bias=0");
+    expect(nameValues(recipeParams("sub", { ...form, alignment: "previous", group: "g" }))).toBe("alignment=previous, group=g");
+    expect(nameValues(recipeParams("somethingNew", { cutoff: 3 }))).toBe("cutoff=3");
+  });
+});

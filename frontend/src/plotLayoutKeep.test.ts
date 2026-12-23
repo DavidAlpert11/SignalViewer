@@ -176,6 +176,21 @@ test("LY2 empty plots without a cell just go (no toast); the active plot keeps b
   expect(useApp.getState().toasts).toHaveLength(0);
 });
 
+test("US-1 the layout grows under a plot with lines: the first new empty plot becomes the active one; an empty active plot stays", () => {
+  grid(1, 1, ["A"]);
+  actions.setLayout(2, 1);
+  expect(names()).toEqual(["A", ""]);
+  expect(tab().active).toBe(1);
+  actions.setLayout(1, 1);
+  expect(tab().active).toBe(0);
+  grid(1, 1, ["a"]);
+  actions.setLayout(2, 2);
+  expect(tab().active).toBe(0);
+  grid(3, 1, ["A", "B", "C"]);
+  actions.setLayout(3, 2);
+  expect(tab().active).toBe(1);
+});
+
 test("LY2 remapGrid from 1 x 1 grows as before (the first plot stays first)", () => {
   const a = lined("A");
   const m = remapGrid([a], 1, 1, 2, 2);

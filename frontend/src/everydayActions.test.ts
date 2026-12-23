@@ -291,3 +291,23 @@ test("LY4.10 remove three selected plots / clear two - one Undo each; move sever
   useApp.getState().undo();
   expect(useApp.getState().ws.tabs.length).toBe(1);
 });
+
+test("US-1: a filter of a line on the right axis goes on the right axis with it; a derivative (another size) does not", async () => {
+  const { actions, activeTab, useApp } = await import("./store");
+  const { reset, run, sig } = await import("./test/fixtures");
+  const drv = run("derived", [], { format: "derived", signals: [
+    sig("derived", "lowpass(Pressure)", { op: "lowpass", sources: ["a/Pressure"], params: { cutoff: 10 } }),
+    sig("derived", "derivative(Pressure)", { op: "derivative", sources: ["a/Pressure"] }),
+    sig("derived", "lowpass(Speed)", { op: "lowpass", sources: ["a/Speed"] }),
+  ] });
+  reset([run("a", ["Speed", "Pressure"]), drv]);
+  useApp.getState().commit((ws) => {
+    ws.tabs[0].plots[0].signals = [{ sig: "a/Speed", color: "#000000", width: 1, scale: 1, offset: 0 }, { sig: "a/Pressure", color: "#111111", width: 1, scale: 1, offset: 0, axis: "right" }];
+    return ws;
+  });
+  actions.addSignal("derived/lowpass(Pressure)");
+  actions.addSignal("derived/derivative(Pressure)");
+  actions.addSignals(["derived/lowpass(Speed)"]);
+  const axes = Object.fromEntries(activeTab(useApp.getState().ws).plots[0].signals.map((s) => [s.sig, s.axis ?? "left"]));
+  expect(axes).toMatchObject({ "derived/lowpass(Pressure)": "right", "derived/derivative(Pressure)": "left", "derived/lowpass(Speed)": "left" });
+});

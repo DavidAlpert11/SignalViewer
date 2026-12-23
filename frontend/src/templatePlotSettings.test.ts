@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 import { actions, useApp } from "./store";
 import { templateFromTabs } from "./templates";
-import { reset, run } from "./test/fixtures";
+import { reset, run, sig } from "./test/fixtures";
 
 test("a plot's bins, bands, spectrogram top, limits, legend and order marks go into the template", () => {
   reset([run("a", ["vib", "rpm [rpm]", "egt"])]);
@@ -30,4 +30,27 @@ test("REV B1: the groups of signals go into the template by name on their slot, 
   expect(t.groups).toEqual([{ name: "Engine", signals: [{ name: "egt", slot: "main" }, { name: "rpm [rpm]", slot: "main" }] }]);
   useApp.getState().commit((ws) => { ws.sigGroups = []; return ws; });
   expect(templateFromTabs(useApp.getState().ws.tabs, "T").template).not.toHaveProperty("groups");
+});
+
+test("US-1: a made signal on a plot goes into the template as a recipe (inputs by name), with its place and look", () => {
+  const drv = run("derived", [], { format: "derived", signals: [
+    sig("derived", "Temp − Pressure", { op: "sub", sources: ["a/Temp", "a/Pressure"], params: { hold: true } }),
+    sig("derived", "smooth diff", { op: "lowpass", sources: ["derived/Temp − Pressure"], params: { cutoff: 10 } }),
+    sig("derived", "py", {}),                                                   // no recipe (a Python signal)
+  ] });
+  reset([run("a", ["Temp", "Pressure", "Speed"]), drv]);
+  const line = (s: string, extra = {}) => ({ sig: s, color: "#000000", width: 1, scale: 1, offset: 0, ...extra });
+  actions.updatePlot(useApp.getState().ws.tabs[0].plots[0].id, { signals: [line("derived/smooth diff", { axis: "right" as const }), line("a/Speed"), line("derived/py")] });
+  const { template: t, skipped } = templateFromTabs(useApp.getState().ws.tabs, "T");
+  expect(skipped).toBe(1);
+  expect(t.made).toEqual([
+    { name: "Temp − Pressure", op: "sub", params: { hold: true }, sources: [{ name: "Temp", slot: "main" }, { name: "Pressure", slot: "main" }] },
+    { name: "smooth diff", op: "lowpass", params: { cutoff: 10 }, sources: [{ name: "Temp − Pressure", made: true }] },
+  ]);
+  expect(t.tabs[0].plots[0].signals.map((s) => s.name)).toEqual(["Speed"]);
+  expect(t.tabs[0].plots[0].made).toMatchObject([{ name: "smooth diff", at: 0, axis: "right" }]);
+  expect(t.slots).toHaveLength(1);
+  // a template whose only lines are made signals still has its file's slot (the inputs' file)
+  actions.updatePlot(useApp.getState().ws.tabs[0].plots[0].id, { signals: [line("derived/Temp − Pressure")] });
+  expect(templateFromTabs(useApp.getState().ws.tabs, "T").template.slots[0]).toMatchObject({ id: "main", file: "a.csv" });
 });

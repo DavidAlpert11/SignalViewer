@@ -195,8 +195,9 @@ flight. Nothing is copied; each file keeps its own rate.
 - **Runs matrix** (button under the conditions): every open run against every condition, with
   what tells the runs apart (a payload, a gain, the number in the file name). The odd run is marked; a
   click opens it at the stretch. *Open a folder of runs…* brings in a whole folder of runs (a Monte-Carlo set, say).
-- **The run at a glance**: the strip above the plots - flags (a frozen or saturated signal, a gap, a
-  glitch) and rows of state signals or conditions (**+** adds them; click a row's name to replace,
+- **The run at a glance**: the strip above the plots - *Findings* (what the app found in the data by itself: a
+  frozen or saturated signal, a gap, a glitch; a click on a mark zooms to it, and two cursors you placed stay where
+  they are) and rows of state signals or conditions (**+** adds them; click a row's name to replace,
   move or remove it). Click a stretch to pick it, Ctrl or Shift+click to add one (same row: *or*, another
   row: *and*); **Save as a condition** keeps the selection. Double-click zooms; × hides the strip.
 - **Several state rows at once** - in this strip and in the tab's states strip (*+ state*): tick several in the
@@ -493,17 +494,20 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
   finding, a condition, a signal outside its limits, a note; the status bar says which. *Checks › Events*
   (for a flight log) lists them all.
 - **! beside a file's name** (and on some of its signals): its data has something to know - values
-  missing, time with no data, repeated or backwards time stamps, a rate that changes. Click it (or
-  right-click the file → **Data quality…**) for each signal's details.
+  missing, time with no data, repeated or backwards time stamps, a rate that changes. The file's **!** opens
+  *Checks* on that file, where every finding is one card (a hole in the rows is one finding, whatever the
+  number of columns) and a click on a card goes to the place; a signal's **!** goes there directly (the plots
+  zoom to it, the signal joins the active plot). Right-click the file → **Data quality…** for the table of
+  every signal.
 - **≈ on a legend chip** (and a word in *Create signals*' list): the signal rests on an assumption -
   values read between another signal's samples, a filter run stretch by stretch, missing values left
   out or bridged; hover it for exactly what. The status bar says **● Online map** whenever map tiles
   are being downloaded.
-- **Judging a run against a golden run**: in Compare, with the golden file as *Compare against* and a
+- **Judging a run against a reference run**: in Compare, with the reference file as *Compare against* and a
   tolerance, the **verdict** says per file ✓ or ✗ and how many signals are outside; **Show the worst
   failure** opens that signal's difference over time, **Report…** makes a tab of the failing signals and
-  a report that starts with the verdict. Tick **★ Golden run**: the next recording you open with its
-  signals is offered *Judge it against …* on the start card - the golden run, its tolerances and the
+  a report that starts with the verdict. Tick **★ Reference run**: the next recording you open with its
+  signals is offered *Judge it against …* on the start card - the reference run, its tolerances and the
   verdict in one click.
 - Runs recorded with a time shift: right-click a file → **Align time with another file**.
 - **The work you did on one file, for another:** right-click the file you worked on → **Copy the work
@@ -606,9 +610,11 @@ in the Inspector's **ƒ Changes and made signals** section.
 - **Save session** (*File ▾ → Save session*, Ctrl+S; opening one: *File ▾ → Open session…*, Ctrl+Shift+O) keeps everything – files, tabs, plots, zoom, notes. The app keeps your
   last work too: it starts empty (quicker) and the start page offers **Continue where you left off** - one click opens
   it again (also *File ▾* and Ctrl+K: *Open the last work*; Sweeps offers its last studies the same way).
-- **Templates**: save a tab or a whole set of tabs as a template (a tab's right-click ▸ *Save as template…*, the
-  file panel's *Templates*, or *New ▾* in the library), and open it later on other files with the same signals (the
-  **▾** beside the tabs ▸ *Open a template or collection…*, or the chips the empty plot offers).
+- **Templates**: a *session* is these files and this work; a *template* is the same view for other files. Save a tab
+  or a whole set of tabs as a template (**File ▾ ▸ Save as template…**, a tab's right-click, or *New ▾* in the
+  library), and open it later on other files with the same signals (the **▾** beside the tabs ▸ *Open a template or
+  collection…*, or the chips the empty plot offers). Signals you made (a difference, a filter) go with the template
+  as recipes and are made again from the other file's signals; one whose input is not there is named in the message.
 - **On which recordings? How?** With two or more recordings open, the automations ask one question, the same
   everywhere - templates, *Quick look*, *Position on the map*, the effort and spectrum views (*Actuator effort and
   saturation*, *Frequency content*) and the commanded / measured pairs: **On which recordings?** *This one*, *The
@@ -654,9 +660,10 @@ in the Inspector's **ƒ Changes and made signals** section.
 
 **Checks** (the left rail) works with every recording, not only flight logs. Its tabs:
 
-- **Checks** – one verdict first, then tinted cards (green / yellow / red edge): the requirements kept with the
-  file (its checks file), your limits, the data quality (gaps, repeated or backwards time, missing values) and what
-  the app found by itself - for a flight log its health check; for **any** file the numbers that are not numbers,
+- **Checks** – one verdict first, then tinted cards (green / yellow / red edge). Two words: **checks** are what you
+  declared - the requirements kept with the file (its checks file) and your limits; **findings** are what the app
+  found by itself, never a failure - the data quality (gaps, repeated or backwards time, missing values; one card
+  per cause, with the signals that share it), a frozen or saturated signal, a spike, and - for a flight log its health check; for **any** file the numbers that are not numbers,
   a signal that oscillates, and each commanded / measured pair (`Pos_cmd` / `Pos`, `DesRoll` / `Roll`): how far it
   stays from its command, how its steps overshoot and settle. The line under them names the profiles that looked.
   A card's signals plot with one click. Last, **Thresholds of the automatic checks**: what these findings are judged
@@ -695,8 +702,8 @@ file does not have is said, not hidden. Pin one from the Inspector (the ☆ besi
 template bring them: a template is also a **profile** - its at-a-glance numbers (the maximum, minimum,
 mean, first or last value of a signal over the whole run), its instruments and its pinned searches for the
 signal list (☆ beside the search box). The built-in ArduPilot, MAVLink and PX4 templates bring theirs; a
-template you save keeps yours, so a test bench or a simulation gets its own. A *Checks: n failed · m to
-look at* chip opens Checks on that run.
+template you save keeps yours, so a test bench or a simulation gets its own. A chip - *2 findings* while nothing of yours
+was judged, *Checks: n failed · m findings* once a limit or a checks file exists - opens Checks on that run.
 
 **A test bench, pass / fail in CI.** *A pump on a test bench* (Help → Examples → First look; `examples/bench`) is a
 run recorded as Parquet - phases as a state, units, a 0.2 s pressure spike, a 2 s gap and a motor
@@ -714,7 +721,7 @@ ArduPilot and PX4 logs open with ready views (an ArduPilot log first on *Flight*
 flight mode, beside altitude, roll and vibration on one time axis; attitude, rates, vibration, battery, GPS, and
 the flight modes as coloured lanes; a setpoint such as DesRoll is drawn dashed beside its measured
 value) and a **health check** that points at what is worth a look - its findings wait beside the
-timeline (*3 to look at*) and are ◆ marks on it; a click plots the signals behind one. *Checks* lists
+timeline (*3 findings*) and are ◆ marks on it; a click plots the signals behind one. *Checks* lists
 the log's events, parameters and hardware too. On the map, an object's *Track colour* can follow the
 flight mode (or a value such as the altitude), with a key, and *Arrows along the path* can show the
 log's estimated wind.
@@ -994,7 +1001,7 @@ Open a file and the empty plot offers the views that fit it – *Quick look* (ev
 *Command and response*, *Actuator effort and saturation*, *Frequency content*, *Many runs as an envelope* (three or
 more files) – and the templates that match its signals (the flight logs' under *Flight logs*); click one, or click signals in the list. Once something is plotted the
 suggestions move to the file panel's *Templates*. The start card says what to do next: compare
-the files you opened together, look at a log's findings, or judge the run against a golden one.
+the files you opened together, look at a log's findings, or judge the run against a reference one.
 *Settings → Click places the cursor* makes the first click on a plot put the cursor there (Space turns it on
 and off either way). The status bar says when a plot is drawn reduced (lowest and highest per pixel) – hover
 for the numbers.
@@ -1025,7 +1032,7 @@ The top row's *File ▾* holds what is done with files (and, in Sweeps, with the
 once (language, theme, text size, defaults). The plot bar keeps what you use with the plots: layout, link the time
 axes, zoom, the cursors, and the Inspector's switch at its end; rarer things (the previous zoom, link the value axes, restyle
 the lines) are in its ⋯ menu; clearing is *Clear ▾* in the top row. The Report's head: Write / Both / Preview, one export button, every format in
-*Export ▾*, the report's options in its ⚙. *Create signals* starts with *What to make* - one list. The keyboard shortcuts are in Help and on
+*Export ▾*, the report's options in its ⚙. *Create signals* starts with *Made from* - one list. The keyboard shortcuts are in Help and on
 the ? key, with a filter (type *note* to find N). Help → *Tour* shows the 30-second tour again.
 
 **Finding a thing you have not met yet.** Ctrl+K finds commands by what you want to do, not only by their names, in

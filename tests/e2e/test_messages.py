@@ -10,7 +10,7 @@ import shutil
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
-from test_features import S, env, live_settings, menu_item, open_files, pg, save_as, sig, template_strip  # noqa: E402,F401
+from test_features import S, env, live_settings, menu_item, open_files, pg, save_as, sig, save_as_template, template_strip  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
 DEMO = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "serial_link")
@@ -821,7 +821,7 @@ def test_a_template_beside_the_file_and_a_layout_template_carry_the_decoding(pg)
     pg.locator(".toast", has_text="link_tx_rx.csv").locator("button", has_text="Decode").click()
     pg.wait_for_function("(window.__sv.state().ws.messageStreams || []).some(d => (d.made || []).length === 2)", timeout=60000)
     sig(pg, "tx_byte").click()
-    template_strip(pg); pg.locator(".tpl-strip-save").click()
+    save_as_template(pg)
     pg.wait_for_selector(".tpl-editor")
     pg.locator(".tpl-editor input").first.fill("Link layout")
     pg.locator(".tpl-editor .btn.primary").click()

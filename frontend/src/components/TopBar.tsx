@@ -20,7 +20,7 @@ import { insteadItem } from "../instead";
 import { EXAMPLE_LABEL, openExample } from "./Welcome";
 import { EXAMPLE_TASKS } from "../exampleTasks";
 import { startTour } from "./Tour";
-import { openTemplates } from "../templateMenu";
+import { openTemplates, saveAsTemplate } from "../templateMenu";
 import { forgetMore, moreUsable, openMoreTabs, tx } from "../templates";
 // FINB: the updates code is loaded when one of these is used (and after the first render by App), not at start
 const upd = () => import("../updates");
@@ -220,6 +220,9 @@ function RecordingsTools() {
       { cmd: "retarget-current", label: t("replaceInputFiles"), disabled: !hasRuns, why: t("capNeedsFile"), run: () => { void startRetarget(); } },
       SEP,
       { cmd: "savesession", label: t("saveSession"), keys: "Ctrl+S", run: saveSession },
+      // US-1: "save my layout for another file" was looked for here - a session is these files and this work, a
+      // template the same view for other files (its one visible place; Ctrl+K and a tab's right-click reach it too)
+      { cmd: "tplSave", label: t("tplMenuSaveFile"), disabled: !hasRuns, why: t("capNeedsFile"), run: saveAsTemplate },
       // E1: a part of a recording as a new file - a file action, beside Save
       { cmd: "exportrec", label: t("xrMenu"), disabled: !hasRuns, run: () => useApp.setState({ exportRecOpen: true }) },
       SEP,

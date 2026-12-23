@@ -40,12 +40,13 @@ function offerRightAxis(plotId: string, sig: string) {
   if (!ps || ps.state || ps.axis === "right") return;
   const rightUsed = plot.signals.some((s) => s.axis === "right");
   const toRight = { label: translate(st.lang, "toRightAxis"), words: { key: "toRightAxis" as const }, run: () => plotActions.updateSignal(plotId, sig, { axis: "right" }) };
+  const ownPlot = { label: translate(st.lang, "toOwnPlot"), words: { key: "toOwnPlot" as const }, run: () => plotActions.splitPlot(plotId, sig, "bottom", plotId) };
   const others = new Set(plot.signals.filter((s) => s.sig !== sig && !s.state).map(unit));
   if (!rightUsed && u && others.size === 1 && !others.has(null) && !others.has(u)) {
     if (offeredRight.has(`${plotId}|${u}`)) return;
     offeredRight.add(`${plotId}|${u}`);
     st.toast({ kind: "info", key: `flat|${plotId}`, text: translate(st.lang, "rightAxisOffer", { unit: u, other: [...others][0] ?? "" }),
-      words: { key: "rightAxisOffer", vars: { unit: u, other: [...others][0] ?? "" } }, action: toRight,
+      words: { key: "rightAxisOffer", vars: { unit: u, other: [...others][0] ?? "" } }, action: toRight, action2: ownPlot,
       ms: OFFER_MS, plots: true });
     return;
   }
@@ -70,12 +71,11 @@ async function offerRightAxisByRange(plotId: string, sig: string, toRight: NonNu
   const flat = flatOnSharedAxis(range(ps), now.filter((s) => s !== ps).map(range));
   if (!flat) return;
   offeredRight.add(`${plotId}|~${sig}`);
-  // three sizes do not fit two axes: the other way out is a plot of its own, right below - the only
-  // one offered when the right axis is taken
+  // US-1: both ways out, always - the right axis (also when it has lines: the new one may be of their size) and a
+  // plot of its own, right below (three sizes do not fit two axes)
   const ownPlot = { label: translate(st.lang, "toOwnPlot"), words: { key: "toOwnPlot" as const }, run: () => plotActions.splitPlot(plotId, sig, "bottom", plotId) };
-  const rightUsed = plot.signals.some((s) => s.axis === "right");
   const words: ToastWords = { key: flat === "added" ? "rightAxisOfferSmall" : "rightAxisOfferLarge", vars: { name: ps.label || signalName(st.runs, sig, false) } };
-  st.toast({ kind: "info", key: `flat|${plotId}`, ms: OFFER_MS, plots: true, ...(rightUsed ? { action: ownPlot } : { action: toRight, action2: ownPlot }),
+  st.toast({ kind: "info", key: `flat|${plotId}`, ms: OFFER_MS, plots: true, action: toRight, action2: ownPlot,
     words, text: translate(st.lang, words.key, words.vars) });
 }
 
@@ -94,6 +94,20 @@ function isDifferenceOf(sig: string, plot: Plot): boolean {
     && info.sources.every((x) => plot.signals.some((p) => p.sig === x)) && !plot.signals.some((p) => p.axis === "right");
 }
 
+/** US-1: a signal made from ONE line of this plot that is on the right axis, and of its size - a filter, a smoothing,
+ *  its absolute value (or any operation that keeps the unit, where the file has units) - goes on the right axis with
+ *  it: on the left it was a flat line at 0 beside lines a hundred times larger. */
+const KEEPS_SIZE = new Set(["lowpass", "smooth", "abs", "negate", "rms"]);
+function sourceOnRightAxis(sig: string, plot: Plot): boolean {
+  const runs = useApp.getState().runs;
+  const info = runs.find((r) => r.id === "derived")?.signals.find((x) => x.id === sig);
+  if (!info?.op || info.sources?.length !== 1 || (plot.mode && plot.mode !== "time")) return false;
+  const src = plot.signals.find((p) => p.sig === info.sources![0]);
+  if (!src || src.axis !== "right" || src.state) return false;
+  const u = plotSignalUnit(runs, { ...src, sig }), us = plotSignalUnit(runs, src);
+  return KEEPS_SIZE.has(info.op) ? !u || !us || u === us : !!u && u === us;
+}
+
 export const plotActions = {
   addSignal(sig: string, plotId?: string) {
     const { commit } = useApp.getState();
@@ -104,7 +118,7 @@ export const plotActions = {
       if (!plot || plot.signals.some((s) => s.sig === sig)) return ws;
       if ((plot.mode === "xy" || plot.mode === "geo") && !plot.xSignal) { plot.xSignal = sig; return ws; }
       plot.signals.push(newPlotSignal(sig, ws));
-      if (isDifferenceOf(sig, plot)) plot.signals[plot.signals.length - 1].axis = "right";
+      if (isDifferenceOf(sig, plot) || sourceOnRightAxis(sig, plot)) plot.signals[plot.signals.length - 1].axis = "right";
       recolor(ws, plot);
       target = plot.id;
       if (plotId) tab.active = tab.plots.findIndex((p) => p.id === plotId);
@@ -185,7 +199,7 @@ export const plotActions = {
       const tab = activeTab(ws);
       const plot = plotId ? tab.plots.find((p) => p.id === plotId) : tab.plots[tab.active];
       if (!plot) return ws;
-      for (const id of ids) if (!plot.signals.some((s) => s.sig === id)) plot.signals.push(newPlotSignal(id, ws));
+      for (const id of ids) if (!plot.signals.some((s) => s.sig === id)) plot.signals.push({ ...newPlotSignal(id, ws), ...(sourceOnRightAxis(id, plot) ? { axis: "right" as const } : {}) });
       recolor(ws, plot);
       return ws;
     });

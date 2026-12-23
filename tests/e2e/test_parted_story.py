@@ -145,21 +145,23 @@ def test_an_identical_pair_has_no_account(pg):
     assert pg.get_attribute(".pv-look", "data-same") == "1" and "the same" in pg.inner_text(".pv-look")
 
 
-def test_the_since_last_toast_offers_where_they_parted(pg):
-    """OR-N4: a file with the same signals as one opened before - *Where they parted* answers what the change did,
-    Compare beside it; the earlier file is the reference (A)."""
+def test_the_since_last_toast_offers_compare_and_the_panel_where_they_parted(pg):
+    """OR-N4: a file with the same signals as one opened before is said, with Compare. US-1: one button - *Where they
+    parted* (a whole Investigate screen) is one link away in the Compare panel, not a second button of the message."""
     open_files(pg, "pump_kt050.csv")
     pg.wait_for_function("fetch('/api/runs/' + window.__sv.state().runs[0].id + '/history').then(r => r.ok)")
     open_files(pg, "pump_kt055.csv", clear=False)
     toast = pg.locator(".toast", has_text="the last file with the same signals")     # (the files of this module's other tests count too)
     toast.wait_for(timeout=20000)
-    assert toast.locator("button", has_text="Compare").count() == 1
-    toast.locator("button", has_text="Where they parted").click()
+    assert toast.locator("button", has_text="Where they parted").count() == 0
+    toast.locator("button", has_text="Compare").click()
+    link = pg.locator(".cmp-panel .cmp-parted-link")
+    link.wait_for(timeout=30000)
+    link.click()
     pg.wait_for_selector(".pv-section")
     _answered(pg)
-    a = S(pg, "s.parted.settings.a[0]")
-    prev = S(pg, f"s.runs.find(r => r.id === '{a}').name")
-    assert prev != "pump_kt055.csv" and S(pg, f"s.runs.find(r => r.id === s.parted.settings.b[0]).name") == "pump_kt055.csv"   # the earlier one is A
+    names = S(pg, "[...s.parted.settings.a, ...s.parted.settings.b].map(id => s.runs.find(r => r.id === id).name)")
+    assert {"pump_kt050.csv", "pump_kt055.csv"} <= set(names), names          # (the files of this module's other tests count too)
 
 
 def test_hebrew_and_dark(pg):

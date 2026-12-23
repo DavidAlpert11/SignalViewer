@@ -30,7 +30,7 @@ def test_golden_run_proposed_judged_and_reported(pg):
     pg.wait_for_selector(".diff-chart", timeout=20000)
     # mark the baseline as a golden run (with this tolerance)
     pg.locator(".golden-mark input").check()
-    pg.wait_for_function("(window.__sv.state().toasts || []).some(t => t.text.includes('golden run'))")
+    pg.wait_for_function("(window.__sv.state().toasts || []).some(t => t.text.includes('reference run'))")
     # Report…: a tab of the failing signals, the report (RE1: the report screen) with the verdict
     verdict.locator("button", has_text="Report…").click()
     pg.wait_for_selector(".rd .rd-text")
