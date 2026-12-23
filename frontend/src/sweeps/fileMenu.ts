@@ -1,7 +1,7 @@
 /* The Sweeps area's file actions (CC1 / CC2): opening a table, a folder, a saved study; saving the study; and the
    top row's File ▾ built from them. Plain functions - the views that use them are SweepsArea and SweepsTools. */
-import { pickPath, useApp, type MenuItem } from "../store";
-import type { TFn } from "../i18n";
+import { pickPath, pickPaths, useApp, type MenuItem } from "../store";
+import { translate, type TFn } from "../i18n";
 import { sweepApi } from "./api";
 import { recipeFiles, savedOf, useSweeps, type SavedStudy } from "./state";
 import { emptyView, materialize, newGoal } from "./model";
@@ -18,8 +18,27 @@ export const STUDY_EXT = ".svsweep";
 const STUDY_FILE_EXT = ".svstudy.json";
 
 export async function openTable(title: string) {
-  const p = await pickPath({ mode: "open", title, exts: TABLE_EXTS });
-  if (p) await useSweeps.getState().open(p);
+  await openTables(await pickPaths({ mode: "open", title, exts: TABLE_EXTS }));
+}
+/** Several tables picked at once are one study's: the first opens, the rest join its strip of tables, ticked for Merge.
+ *  `study`: the first also fills a study's definition. One that cannot be read is said; the others stay. */
+export async function openTables(paths: string[], study = false): Promise<void> {
+  const [first, ...rest] = paths;
+  if (!first) return;
+  const before = useSweeps.getState().studies.length;
+  await (study ? haveResults(first) : useSweeps.getState().open(first));
+  if (!rest.length || useSweeps.getState().studies.length === before) return;           // the first was not opened: said already
+  const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);
+  for (const p of rest) {
+    try { await useSweeps.getState().addTable(p); }
+    catch (e) { notify(t("ssTableFailed", { name: `\u2068${p.split(/[\\/]/).pop()}\u2069`, why: (e as Error).message }), "error", 12000); }
+  }
+  const st = useSweeps.getState(), s = st.studies[st.active];
+  if (!s || s.tables.length < 2) return;
+  st.setPicked(s.tables.map((x) => x.id));
+  st.setView({ step: "raw" });
+  useSweeps.setState({ part: st.common.open ? "table" : "" });
+  notify(t("ssTablesIn", { n: s.tables.length }));
 }
 export async function openFolder(title: string) {
   const p = await pickPath({ mode: "folder", title });
@@ -29,7 +48,9 @@ export async function openFolder(title: string) {
  *  folder of recordings (summed up, a row each), told apart by the backend; asked only when it cannot tell.
  *  `study`: the table also fills a study's definition (File ▾ New study…, as the old New study page did). */
 export async function openResults(t: TFn, study = false): Promise<void> {
-  const p = await pickPath({ mode: "open", title: t("wlOpenAny"), exts: TABLE_EXTS, folderToo: true });
+  const picked = await pickPaths({ mode: "open", title: t("ssHaveOpen"), exts: TABLE_EXTS, folderToo: true });
+  if (picked.length > 1) { await openTables(picked, study); return; }
+  const p = picked[0];
   if (!p) return;
   const k = await sweepApi.folderKind(p);
   const name = k.folder.split(/[\\/]/).filter(Boolean).pop() ?? k.folder;
@@ -143,27 +164,11 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
     { label: t("swFromFolder"), run: () => { void fromFolder(); } },
     { label: t("swOpenStudy"), run: () => say(openStudy(t("swOpenStudy")).then((m) => { if (m) throw new Error(m); })) },
   ];
-  // what is kept of the study: the study itself, a template, a report - COH-5: one Report…, into the report document
+  // what is kept of the study: the study itself, a report (a template: Save ▾ in the area's bar) - COH-5: one Report…, into the report document
   // ([[sweep]]: a study file's answer while one is open, else the table's)
   const studyReport: MenuItem = { label: t("swReportMenu"), run: () => { void putInReport(); } };
-  // EV7: the study file (a study run from the app) as a study template - not the table's template below
-  const studyTemplate: MenuItem[] = common && useStudyPanel.getState().study?.launcher ? [{ label: t("stplSave"), run: async () => {
-    const name = (await prompt(t("stplSave"), t("stplName"), useStudyPanel.getState().study?.name ?? ""))?.trim();
-    if (!name) return;
-    const mine = await studyApi.templates().then((r) => r.templates.filter((x) => x.kind === "mine")).catch(() => []);
-    if (mine.some((x) => x.name === name) && !(await confirmAsk(t("swTplReplace"), t("swTplReplaceAsk", { n: name })))) return;
-    say(saveStudyTemplate(name).then(() => t("stplSaved", { n: name })));
-  } }] : [];
-  const kept: MenuItem[] = !study ? (common ? [{ label: t("swSaveStudy"), run: () => saveStudy(t) }, ...studyTemplate, studyReport] : []) : [
+  const kept: MenuItem[] = !study ? (common ? [{ label: t("swSaveStudy"), run: () => saveStudy(t) }, studyReport] : []) : [
     { label: t("swSaveStudy"), run: () => saveStudy(t) },
-    ...studyTemplate,
-    { label: t("swSaveTemplate"), run: async () => {
-      const name = (await prompt(t("swSaveTemplate"), t("swTemplateName"), study.name.replace(/\.[^.]+$/, "")))?.trim();
-      if (!name) return;
-      if (st.templates.some((x) => x.name === name) && !(await confirmAsk(t("swTplReplace"), t("swTplReplaceAsk", { n: name })))) return;
-      say(st.saveTemplate(name).then(() => t("swTemplateSaved", { n: name })));
-    } },
-    { label: t("swTemplatesMenu"), run: () => useSweeps.setState({ templatesOpen: true }) },
     common ? studyReport : { ...studyReport, disabled: !study.answer },
     ...(common ? [] : [{ label: t("swExportAnswer"), disabled: !study.answer, run: () => { void exportAnswer(); } }]),
     // TB5: several exports at once - the table, the runs kept, the answer, the charts, Confluence - into one folder

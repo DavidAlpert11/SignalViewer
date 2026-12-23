@@ -38,6 +38,8 @@ export interface StudyPanelState {
   seenAt?: number | null;
   /** EV7: started from this study template (its path) and not saved yet - its files go beside the study on Save */
   fromTemplate?: string;
+  /** when it was last saved from here (Save ▾ says it) */
+  savedAt?: number;
 }
 export const emptyCommon = (): StudyPanelState => ({ open: false, demo: false, path: "", study: null, saved: "", past: [], future: [], result: null,
   next: null, submit: null, status: null, demoProgress: null, loopProgress: null, pinned: null, busy: false, error: "", guess: null, seenAt: null });
@@ -221,6 +223,8 @@ export interface SweepsState {
   open: (path: string, saved?: SavedStudy) => Promise<void>;
   /** the templates dialog is open */
   templatesOpen: boolean;
+  /** *Paste a command* over the open study (PasteCommand.tsx) */
+  pasteOpen: boolean;
   /** TB5: the Export dialog (File ▾ Export…) */
   exportOpen: boolean;
   /** the steps' side panel is hidden (more room for the plot); remembered */

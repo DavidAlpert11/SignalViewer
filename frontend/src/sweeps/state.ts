@@ -182,6 +182,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       catch (e) { set({ busy: false, error: (e as Error).message }); notifyError(e); }   // seen wherever the user is, not only on the welcome card
     },
     templatesOpen: false,
+    pasteOpen: false,
     exportOpen: false,
     leftHidden: getPrefValue<boolean>("sv3.swLeftHidden") === true,
     goalMore: false,
