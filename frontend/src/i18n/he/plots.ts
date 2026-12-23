@@ -16,7 +16,7 @@ export const he: typeof en = {
   plotMoveTo: "העברה אל…",
   hMovePlot: "הזזת הגרף הפעיל למקום של שכנו",
   plotCell: "שורה {r}, עמודה {c}",
-  plotMove_left: "הזז את הגרף שמאלה", plotMove_right: "הזז את הגרף ימינה", plotMove_up: "הזז את הגרף למעלה", plotMove_down: "הזז את הגרף למטה",
+  plotMove_left: "הזזת הגרף שמאלה", plotMove_right: "הזזת הגרף ימינה", plotMove_up: "הזזת הגרף למעלה", plotMove_down: "הזזת הגרף למטה",
   tab: "לשונית",
   plot: "גרף",
   cursor: "סמן",
@@ -296,7 +296,7 @@ export const he: typeof en = {
   siSettling: "זמן התייצבות (±{b} %)",
   siNever: "לא בתוך החלון",
   siSsError: "שגיאת מצב מתמיד",
-  siCopy: "העתק את מספרי תגובת המדרגה",
+  siCopy: "העתקת מספרי תגובת המדרגה",
   // M5: a figure's caption for the report
   plotCaption: "כיתוב לדוח…",
   plotCaptionLabel: "כיתוב (מתחת לאיור בדוח PDF, ‏Word ו-HTML)",

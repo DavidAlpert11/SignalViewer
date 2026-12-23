@@ -178,7 +178,7 @@ export const he: typeof en = {
   damagedParams: "{n} פרמטרים פגומים הושמטו",
   damagedTexts: "{n} הודעות יומן פגומות הושמטו",
   compareNeedsTwo: "פתחו לפחות שני קבצים עם אותם סיגנלים כדי להשוות ריצות.",
-  compareOpenAnother: "פתח קובץ נוסף…",
+  compareOpenAnother: "פתיחת קובץ נוסף…",
   compareInsideHint: "או השוו בתוך הקובץ הזה: סיגנלים שמודדים אותו דבר (שני פתרונות ניווט, היחידות האינרציאליות, רצוי ומצוי).",
   runsToCompare: "ריצות",
   baseline: "השוואה מול",
