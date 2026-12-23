@@ -34,6 +34,8 @@ async function remake(parts: StudyTable[], change: Partial<MergeSpec> = {}): Pro
   const names = parts.map((x) => x.name);
   const keep = was?.doubles?.keep ?? "apart";
   const doubles = change.doubles ?? { keys: keysOf(s, source), keep: Array.isArray(keep) && keep.some((k) => !names.includes(k)) ? "both" as const : keep };
+  // the design choice of the tables is of those there are now: made again with the new table (state.ts comparedBySource)
+  if (was && s.question.options?.column === source && was.names.join("\n") !== names.join("\n")) useSweeps.getState().setQuestion({ options: removeOption(s.question.options, source) });
   await useSweeps.getState().mergeTables(parts.map((x) => x.id), { names, how: "concat", keys: [], source, dedupe: was?.dedupe ?? false, ...change, doubles });
   const now = current();
   const left = now?.question.sourcesNotCounted?.filter((x) => names.includes(x));
