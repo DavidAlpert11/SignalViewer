@@ -40,7 +40,7 @@ def _whole(path: Tuple[str, ...]) -> Optional[Callable[[Any], Any]]:
         return _goal
     if path == ("next", "stop"):
         return _stop
-    if path in (("options",), ("workspace",), ("next", EDITED), ("start", "pick"), ("next", "pick")) or (len(path) == 3 and path[:2] == ("search", "params")):
+    if path in (("options",), ("table_doubles",), ("workspace",), ("next", EDITED), ("start", "pick"), ("next", "pick")) or (len(path) == 3 and path[:2] == ("search", "params")):
         return lambda v: v
     return None
 

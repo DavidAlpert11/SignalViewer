@@ -102,7 +102,8 @@ export interface Study extends Extra {
   /** the user's choices about rounds (their numbers), beside `history`, which only the engine writes: out of the
    *  calculation, taken by their run numbers, returned rows left out, gone on without the failed runs */
   not_counted?: number[]; by_number?: number[]; left_out?: number[]; gone_on_without?: number[];
-  ready_tables?: { id: string; name?: string; path: string; table?: string; rename?: Record<string, string> }[]; tables_not_counted?: string[];
+  ready_tables?: { id: string; name?: string; path: string; table?: string; as?: "join" | "compare"; rename?: Record<string, string> }[]; tables_not_counted?: string[];
+  table_doubles?: { keep?: "both" | string[]; equal_once?: boolean };
 }
 /** MC: the study's `monte_carlo` block as the file holds it (every key optional; svcore/montecarlo.from_block reads it) */
 export interface MonteCarloBlock extends Extra {

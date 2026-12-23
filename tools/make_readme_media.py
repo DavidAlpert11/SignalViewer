@@ -229,7 +229,7 @@ def img_25_sweeps_data(b, app):
     the merge box and Continue with in the side panel, the merged table's parallel plot."""
     ctx, pg = page(b, app)
     sweeps_fresh(pg)
-    pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
+    pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
     for box in pg.locator(".sw-table-item input[type=checkbox]").all()[:2]:
         box.check()
@@ -243,7 +243,7 @@ def img_26_sweeps_split(b, app):
     """Sweeps / Results split by payload: one value of the condition, the best set per value."""
     ctx, pg = page(b, app)
     sweeps_fresh(pg)
-    pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
+    pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
     pg.locator(".sw-step-btn[data-step='roles']").click()
     card = pg.locator(".sw-cond-card", has_text="scenario_payload_kg")
@@ -458,7 +458,7 @@ def img_23_sweeps_goal(b, app):
     kp_roll at most 0.25, the least energy) - the count and the best set beside it."""
     ctx, pg = page(b, app)
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
-    pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
+    pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
     pg.locator(".sw-step-btn[data-step='roles']").click()
     for col, v in (("roll_error_deg", 5), ("overshoot_pct", 15), ("kp_roll", 0.25)):
@@ -789,7 +789,7 @@ def img_45_sweeps_filter(b, app):
 
 def _pareto(pg):
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
-    pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
+    pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
     pg.locator(".sw-step-btn[data-step='roles']").click(); pg.wait_for_timeout(500)
     pg.locator("select[aria-label='Optimize energy_wh']").select_option("min"); pg.wait_for_timeout(700)
@@ -1289,7 +1289,7 @@ def img_70_sweeps_case(b, app):
     steps (two lines ticked), the best set in Results."""
     ctx, pg = page(b, app)
     sweeps_fresh(pg)
-    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
+    pg.locator(".sw-cases-open").click()
     pg.locator(".sw-case-pick[data-case=one_at_a_time]").click()
     pg.wait_for_selector(".sw-case[data-case=one_at_a_time] .cs-send")
     pg.locator(".cs-send").click()

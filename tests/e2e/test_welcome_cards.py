@@ -107,7 +107,7 @@ def test_the_gallery_by_area(pg):
 
 
 def test_the_three_ways_into_sweeps(pg):
-    """SX11: Run from the app starts a study from nothing in Sweeps (its Columns); I have results opens the picker
+    """SX11: Run my program opens Sweeps' start screen (H1); I have results opens the picker
     there. FD-1: one line of links under the examples (and under them Name your signals); Continue is offered only
     when Sweeps has a study to continue."""
     pg.wait_for_selector(".sweeps-path")
@@ -121,8 +121,7 @@ def test_the_three_ways_into_sweeps(pg):
     assert pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)")[:4] == ["featured", "all", "signals", "flight"]
     pg.click(".sweeps-path[data-path='run']")
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
-    pg.wait_for_selector(".sw-study-wrap, .sw-flow")
-    assert pg.locator(".sw-welcome").count() == 0
+    pg.wait_for_selector(".sw-welcome .ss-line")                       # H1: where a line that works is pasted
     pg.evaluate("window.__sv.setState({ area: 'recordings' })")
     pg.click(".sweeps-path[data-path='have']")
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")

@@ -128,6 +128,8 @@ class TableData:
     raw: pd.DataFrame = field(default_factory=pd.DataFrame)      # every row read, whatever it is
     rows: Optional[counted.Rows] = None
     counting: Optional[counted.Counting] = None          # None: a table that is not a study's rounds
+    trail: Optional[counted.Trail] = None                # where each row of raw went
+    doubles: Dict[str, Any] = field(default_factory=dict)            # rule O: the joined tables' double rows
 
 
 def read_table_files(files: Sequence[str], each: Optional[Callable[[pd.DataFrame, str], pd.DataFrame]] = None) -> pd.DataFrame:
@@ -256,12 +258,18 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
                                  + " / ".join(f"{c}={v}" for c, v in branch) + " yet.")
         # SF-1: a study's rounds - only the rows of its runs, in the rounds that count
         cnt: Optional[counted.Counting] = None
+        trail: Optional[counted.Trail] = None
+        double: Dict[str, Any] = {}
         raw = df
         if s.history or counted.is_kept(df):
             cnt = counted.of_study(s, t)
             cnt.not_counted -= set(also)
             cnt.tables_not_counted -= set(also)
             df = counted.of_runs(df, cnt)
+            trail = counted.Trail(raw)
+            trail.out("-", df)                               # (a round or a table not counted, a row of no run)
+            df, double = counted.settle(df, cnt)
+            trail.out("double", df)
             if df.empty:
                 raise StudyError(f"Table '{t.name or t.id}' has no run to count: " + (
                     f"every round with runs is out of the calculation ({', '.join(map(str, sorted(cnt.skipped)))}) - "
@@ -281,7 +289,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         if seed is not None:                    # ONE seed: the study's own; another guessed one is the sample's number
             roles = {c: ("ignore" if r == "mc_seed" and c not in said else r) for c, r in roles.items()}
             roles[seed] = "mc_seed"
-        out.append(TableData(t, files, df, roles, raw=raw, counting=cnt))
+        out.append(TableData(t, files, df, roles, raw=raw, counting=cnt, trail=trail, doubles=double))
     shared = [p.name for p in s.shared] or (list(s.search.params) if len(out) == 1 else [])
     if not shared and len(out) == 1:       # one system (C1): what varies must be said - its scenarios are inputs too
         raise StudyError("Say which columns are the parameters (Set up - What varies): with one table every input "
@@ -360,6 +368,12 @@ def _count(td: TableData) -> None:
         seed = td.mc[0] if td.mc else None
         sets = [*td.shared, *td.local]
         td.rows = counted.counted_rows(td.df, sets, td.scenarios, seed, c)
+        if td.trail is not None:
+            counted.newest(td.trail, td.rows.df)
+            left = np.zeros(len(td.rows.df), bool)
+            for x, vals in td.spec.drop.items():             # (scenario values the study leaves out)
+                left |= td.rows.df[x].isin(vals).to_numpy() if x in td.rows.df.columns else False
+            td.trail.out("values", td.rows.df.loc[~left])
         lost = td.rows.none != ""
         td.gone = [x for x in c.sent if x in td.df.columns and x not in sets and x not in td.scenarios and x not in td.mc]
         td.none = td.rows.df.loc[lost].assign(__state=td.rows.none[lost]).reset_index(drop=True)
@@ -832,7 +846,8 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
 
 
 def _computed_on(tds: List[TableData]) -> Dict[str, Any]:
-    kept = [(td.raw, td.rows, td.counting, judged_columns(td.spec, td.raw)) for td in tds if td.rows is not None and td.counting is not None]
+    kept = [counted.Part(td.raw, td.rows, td.counting, judged_columns(td.spec, td.raw), td.trail, td.doubles, {"values": {"left": td.spec.drop}})
+            for td in tds if td.rows is not None and td.counting is not None and td.trail is not None]
     if not kept:
         return {}
     name = [("" if len(tds) == 1 else f"{td.spec.name or td.spec.id}: ") for td in tds]

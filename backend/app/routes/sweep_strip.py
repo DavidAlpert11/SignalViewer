@@ -36,7 +36,7 @@ def sweep_strip(req: StripReq):
     q = counting_of(t, req.question)
     c = q.get("counting")
     key = json.dumps([{k: v for k, v in q.items() if k not in ("counting", "study", "sources_not_counted")},
-                      None if c is None else [c.version, c.fill, c.only, sorted(c.left_out), [[r.id, r.rename, r.rows] for r in c.ready]]],
+                      None if c is None else [c.version, c.fill, c.only, sorted(c.left_out), [[r.id, r.entry, r.rows, r.why] for r in c.ready]]],
                      sort_keys=True, default=str)
     kept = t.get("chips")
     if not kept or kept[0] is not t["df"] or kept[1] != key:
@@ -46,10 +46,15 @@ def sweep_strip(req: StripReq):
             fail(400, str(e))
     found = counted.study_and_table(t.get("path") or "", q.get("study")) if p.counting is not None else None
     details = None
-    if found is not None:
+    compared: Dict[str, Dict[str, Any]] = {}
+    if found is not None and c is not None:
         from svcore import loop
+        try:
+            compared = {r.id: strips.beside(*found, r, p, q) for r in c.ready if r.compare and not r.changed}
+        except (*_ERRORS, OSError) as e:
+            fail(400, str(e))
         details = strips.rounds_said(*(found[0], found[1].id), loop.points(found[0]))
-    return _jsonable(strips.strip(t["df"], p, a, q, kept[2], req.name or os.path.basename(t.get("path") or ""), details))
+    return _jsonable(strips.strip(t["df"], p, a, q, kept[2], req.name or os.path.basename(t.get("path") or ""), details, compared))
 
 
 class CountReq(BaseModel):

@@ -3330,7 +3330,7 @@ def whole_table(s: studies.Study, tid: str) -> str:
         raise LauncherError(f"Table '{t.name or tid}' has no files yet (paths: {', '.join(t.paths) or 'none'}). Run a round first.")
     rounds = [round_of_path(f) for f in files]
     from svcore import ready_tables
-    ready = {r.path: r for r in ready_tables.of_table(s, t) if r.matched and r.path not in files} if any(k is not None for k in rounds) else {}
+    ready = {r.path: r for r in ready_tables.of_table(s, t) if r.joins and r.path not in files} if any(k is not None for k in rounds) else {}
     files, rounds = [*ready, *files], [*[None] * len(ready), *rounds]             # L6: older than round 1
     if len(files) == 1 and rounds[0] is None:
         return os.path.abspath(files[0])
@@ -3346,7 +3346,7 @@ def whole_table(s: studies.Study, tid: str) -> str:
     side = _parts_path(out)
     plan = table_plan(s, t)
     if ready:
-        plan["ready"] = [[r.id, r.path, r.rename] for r in ready.values()]
+        plan["ready"] = [r.entry for r in ready.values()]
     index = {p.run_id: i for r in s.history for p in r.proposals if p.table == tid and (i := studies.run_index(p)) is not None}
     held = _read_parts(side, out)
     held = held if held and held.get("plan") == plan else None       # K: a column added, renamed, moved, a value given since
@@ -3367,7 +3367,7 @@ def whole_table(s: studies.Study, tid: str) -> str:
             return out
     own = [_round_part(read_any(f), k, plan, index) for f, k in zip(files, rounds) if f not in ready]
     known = [*plan["inputs"], *plan["outputs"], *(str(c) for d in own for c in d.columns)]
-    parts = [ready_tables.rows_of(ready[f], known) for f in files if f in ready] + own
+    parts = [ready_tables.rows_of(ready[f], s.folder, known, known) for f in files if f in ready] + own
     df = _in_order(pd.concat(_same_names(parts), ignore_index=True, sort=False), plan)
     with atomic_path(out) as tmp:
         df.to_csv(tmp, index=False, lineterminator="\n")

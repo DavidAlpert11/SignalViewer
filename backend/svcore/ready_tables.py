@@ -1,25 +1,26 @@
-"""L6: a table the user already had, added to a study that runs. The study keeps it beside its rounds:
+"""L6, N, O: a table the user already had, added to a study that runs - what the counting has to know of it. How it is matched
+and taken in is svcore/table_match.py (`ready_tables` in the study: `as` join or compare, names, units, values); here:
 
-    "ready_tables": [{"id": "design_A", "name": "design_A", "path": "design_A.csv", "table": "T1", "rename": {"KP": "Kp"}}]
-    "tables_not_counted": ["design_A"]
-
-`table`: the study table it adds rows to (missing: the first); `rename`: its column -> the study's name (the same name in
-other letters is matched by itself). It counts once it has every input of the study and what the goal and the limits read,
-as older than round 1: a round's result of the same set wins over it (A1). Until then it is *not counted: match columns*.
-Its rows are in the final table (`next/collected_<table>.csv`) with no round and its id in `_source`; only the columns the
-study has - the rest are its own, said in Details."""
+* a joined table counts once it has every input of the study and what the goal and the limits read, as older than round 1:
+  a round's result of the same set wins over it (A1). Unticked (`tables_not_counted`, by id), its columns not matched, or
+  its file another one now or gone: it is not counted, and the sentence says why;
+* one to compare is never counted, nor seen by the next rounds;
+* its rows are in the final table (`next/collected_<table>.csv`) with no round and its id in `_source`; only the columns
+  the study has - the rest are its own, said in Details."""
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set
 
 import pandas as pd
 
 from svcore import study as studies
+from svcore import table_match
 
 KEY, OFF, SOURCE = "ready_tables", "tables_not_counted", "_source"
-_READ: Dict[str, Tuple[Tuple[int, int], pd.DataFrame]] = {}
+_READ: Dict[str, pd.DataFrame] = {}
 
 
 @dataclass
@@ -27,15 +28,22 @@ class Ready:
     id: str
     name: str
     path: str
-    rename: Dict[str, str] = field(default_factory=dict)       # as used: what the user mapped, then equal but for case
+    entry: Dict[str, Any] = field(repr=False)
+    compare: bool = False                                       # only beside the study: never counted
     rows: int = 0
     missing: List[str] = field(default_factory=list)            # the study's columns it lacks: not counted until matched
     only: List[str] = field(default_factory=list)               # the columns only it has
-    problem: str = ""                                           # it cannot be read
+    changed: Optional[Dict[str, Any]] = None                    # {code, args, text}: its file is another one now, gone, or cannot be read
 
     @property
-    def matched(self) -> bool:
-        return not self.missing and not self.problem
+    def joins(self) -> bool:
+        """It may count (ticked or not)."""
+        return not (self.compare or self.missing or self.changed)
+
+    @property
+    def why(self) -> str:
+        """Why it does not count, whatever is ticked: compare | match_columns | file_changed | file_gone | file; "": it may."""
+        return "compare" if self.compare else self.changed["code"] if self.changed else "match_columns" if self.missing else ""
 
 
 def off(s: Any) -> Set[str]:
@@ -53,80 +61,55 @@ def said(s: studies.Study, tid: str) -> List[Dict[str, Any]]:
         if isinstance(v, list) else []
 
 
-def _read(path: str) -> pd.DataFrame:
-    from svcore.sweep.io import read_any
-    st = os.stat(path)
-    stamp = (st.st_mtime_ns, st.st_size)
-    hit = _READ.get(path)
-    if hit is None or hit[0] != stamp:
-        while len(_READ) >= 6:
-            _READ.pop(next(iter(_READ)))
-        hit = _READ[path] = (stamp, read_any(path))
-    return hit[1]
-
-
-def needed(s: studies.Study, t: studies.TableSpec) -> Tuple[List[str], List[str]]:
-    """(what a table must have to count: the inputs, and the columns the goal and the limits read; what else the study
-    knows), by the study's names."""
-    from svcore import formula, montecarlo
-    from svcore.sweeps_common import said_inputs
-    mc = montecarlo.settings(s)
-    inputs = said_inputs(s, t) - ({mc.column} if mc is not None else set())
-    reads: Dict[str, None] = {}
-    known = {*t.roles, *t.rename.values()}
-    for e in [t.objective.expr, *t.constraints]:
-        try:
-            reads.update(dict.fromkeys(formula.row_names(e) if e else []))
-        except formula.FormulaError:
-            continue
-    must = [*sorted(inputs), *(c for c in reads if c not in inputs)]
-    return must, sorted(known - set(must))
-
-
 def of_table(s: studies.Study, t: studies.TableSpec) -> List[Ready]:
-    """The ready tables of one of the study's tables, and whether each one's columns match."""
+    """The tables added to one of the study's tables: whether each one counts, and why not."""
     entries = said(s, t.id)
     if not entries:
         return []
-    must, more = needed(s, t)
-    low: Dict[str, str] = {}
-    for c in [*must, *more]:
-        low.setdefault(c.lower(), c)
+    needs = table_match._needs(s, t)
+    must = [c for c, n in needs.items() if n["kind"] != "output" or n["read_by"]]
     out = []
     for e in entries:
-        path = str(e["path"])
-        r = Ready(str(e["id"]), str(e.get("name") or e["id"]), os.path.abspath(path if os.path.isabs(path) else os.path.join(s.folder, path)))
+        r = Ready(str(e["id"]), str(e.get("name") or e["id"]), table_match.full_path(str(e["path"]), s.folder), e, compare=e.get("as") == table_match.COMPARE)
+        r.changed = table_match.changed(e, s.folder)
         try:
-            df = _read(r.path)
-        except (OSError, ValueError) as x:
-            r.problem = str(x)
-            out.append(r)
-            continue
-        have = [str(c) for c in df.columns]
-        mapped = {a: b for a, b in (e.get("rename") or {}).items() if a in have and isinstance(b, str)} if isinstance(e.get("rename"), dict) else {}
-        taken = set(mapped.values()) | set(have)
-        mapped.update({c: low[c.lower()] for c in have if c not in mapped and c.lower() in low and low[c.lower()] not in taken})
-        now = {mapped.get(c, c) for c in have}
-        r.rename, r.rows = mapped, len(df)
-        r.missing = [c for c in must if c not in now]
-        r.only = [c for c in have if mapped.get(c, c) not in low.values()]
+            df = rows_of(r, s.folder, list(needs))
+        except (ValueError, OSError) as x:                       # (table_match.MatchError is one)
+            r.changed = r.changed or {"code": "file", "args": {"id": r.id, "name": r.name, "path": r.path}, "text": str(x)}
+        else:
+            r.rows = len(df)
+            r.missing = [c for c in must if c not in df.columns]
+            r.only = [str(c) for c in df.columns if c not in needs and c not in (SOURCE, "round", "state")]
         out.append(r)
     return out
 
 
-def rows_of(r: Ready, columns: Optional[List[str]] = None) -> pd.DataFrame:
-    """Its rows by the study's names: no run, no round, its id in `_source`. columns: only these (what the study has)."""
-    df = _read(r.path).rename(columns=r.rename)
-    df = df[[c for c in df.columns if c not in ("run_id", "round", "state", "matched", SOURCE) and (columns is None or c in columns)]].copy()
-    df["round"], df["state"], df[SOURCE] = pd.NA, "done", r.id
-    return df
+def rows_of(r: Ready, folder: str, names: Sequence[str], columns: Optional[Sequence[str]] = None) -> pd.DataFrame:
+    """Its rows as the study means them (table_match.rows: names, units, values; a name that differs by case alone is the
+    study's), with no run and no round, its id in `_source`. columns: only these (what the study has). Read once per
+    version of the file: an answer asks at every change of a limit."""
+    st = os.stat(r.path)
+    key = f"{r.path}|{st.st_mtime_ns}|{st.st_size}|{json.dumps(r.entry, sort_keys=True, default=str)}|{list(names)}"
+    df = _READ.get(key)
+    if df is None:
+        df = table_match.rows(r.entry, folder)
+        low = {c.lower(): c for c in names if c not in df.columns}
+        df = df.rename(columns={c: low.pop(str(c).lower()) for c in df.columns if c not in names and str(c).lower() in low and c not in (r.entry.get("unlike") or [])})
+        while len(_READ) >= 6:
+            _READ.pop(next(iter(_READ)))
+        _READ[key] = df
+    out = df if columns is None else df[[c for c in df.columns if c in columns]]
+    return out.assign(**{"round": pd.NA, "state": "done", SOURCE: r.id})
 
 
 def with_rows(s: studies.Study, t: studies.TableSpec, df: pd.DataFrame) -> pd.DataFrame:
-    """A study table's rows (by the study's names) with its ready tables' after them - when they are not in it already."""
+    """A study table's rows (by the study's names) with those of the tables joined to it after them, each row of each table:
+    which of them count is counted.of_runs / counted.settle - when they are not in it already."""
     if SOURCE in df.columns and df[SOURCE].notna().any():
         return df
-    extra = [rows_of(r, [str(c) for c in df.columns] + needed(s, t)[0]) for r in of_table(s, t) if r.matched]
+    ready = [r for r in of_table(s, t) if r.joins]
+    names = list(table_match._needs(s, t)) if ready else []
+    extra = [rows_of(r, s.folder, names, [str(c) for c in df.columns] + names) for r in ready]
     return pd.concat([df, *extra], ignore_index=True, sort=False) if extra else df
 
 
@@ -137,7 +120,7 @@ def choose(s: Any, do: str, round_: Optional[int] = None, table: Optional[str] =
     d = s if isinstance(s, dict) else studies.to_dict(s)
     left = studies.round_choice(d, "left_out")
     rounds = [r["round"] for r in d.get("history") or [] if isinstance(r, dict) and r.get("round") is not None and r["round"] not in left]
-    tables = [x["id"] for x in d.get(KEY) or [] if isinstance(x, dict) and x.get("id")]
+    tables = [x["id"] for x in table_match.entries(d) if x.get("as", table_match.JOIN) == table_match.JOIN]        # (one to compare has no tick)
     no, off_ = studies.round_choice(d, "not_counted") & set(rounds), off(d) & set(tables)
     if do != "all" and (round_ is None) == (table is None):
         raise ValueError("Say which round or which table.")

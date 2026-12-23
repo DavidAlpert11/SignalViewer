@@ -85,6 +85,9 @@ class Prepared:
     rows: Optional[counted.Rows] = field(default=None, repr=False)
     back: Optional[np.ndarray] = field(default=None, repr=False)
     lacking: Optional[np.ndarray] = field(default=None, repr=False)
+    trail: Optional[counted.Trail] = field(default=None, repr=False)      # where each row read went (every table)
+    doubles: Dict[str, Any] = field(default_factory=dict, repr=False)      # rule O: the joined tables' double rows
+    cut_args: Dict[str, Dict[str, Any]] = field(default_factory=dict, repr=False)
     asked: Optional[Tuple[pd.DataFrame, Dict]] = field(default=None, repr=False)      # (the table as read, its question)
     mc: Optional["MonteCarlo"] = None   # MC: the samples' cells (a set in one combination); None: every row a run
 
@@ -162,6 +165,7 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     df = with_cells(table, q.get("cells"))
     cnt = counted.of_question(table, q)
     raw = df
+    double: Dict[str, Any] = {}
     if cnt is not None:                                   # a study's table: its runs, of the rounds that count
         raw = counted.as_meant_now(df, cnt)
         df = counted.of_runs(raw, cnt)
@@ -172,9 +176,15 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
         df = df[~df[src].astype(str).isin([str(x) for x in q["sources_not_counted"]])]
         if not len(df):
             raise QuestionError("Every table is left out: count at least one.")
+    trail = counted.Trail(raw)
+    trail.out("-", df)
+    if cnt is not None and q.get("show") is None:
+        df, double = counted.settle(df, cnt)
+        trail.out("double", df)
     excluded = q.get("exclude") or []
     if excluded:                                          # runs left out by the user (suspicious ones)
         df = df[~df.index.isin(excluded)]
+        trail.out("excluded", df)
     # the per-run new columns (before the kept values: a new column may be a scenario, S1); rank() and
     # pct() rank over the runs not left out
     derived = q.get("derived") or []
@@ -196,10 +206,12 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
         outputs = outputs + [n for n in new_cols if n not in outputs and n not in new_holds]
     check_cancelled()
     df = _row_filter(df, q.get("rowFilter"))
+    trail.out("where", df)
     hold_values = {n: _values(df[n]) for n in new_holds}
     keep = hold_mask(df, {c: v for c, v in (q.get("holdValues") or {}).items() if c in holds and v})
     if keep is not None:
         df = df[keep]
+        trail.out("values", df)
     seed_col = next((c for c, r in roles.items() if r == "mc_seed" and c in df.columns), None)
     rows = None
     if q.get("show") is not None:                         # L4: looking at what is not counted too - every row of the runs
@@ -207,6 +219,7 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     if cnt is not None:
         rows = counted.counted_rows(df, params, [c for c in holds if c not in new_holds], seed_col, cnt)
         df = rows.df
+        counted.newest(trail, df)
     row_id = df.index.to_numpy()
     df = df.reset_index(drop=True)
     check_cancelled()
@@ -225,7 +238,9 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     if cnt is not None and rows is not None:
         _of_study(p, cnt, rows, q)
         p.raw = raw
-    p.asked = (table, q)
+    p.asked, p.trail, p.doubles = (table, q), trail, double
+    p.cut_args = {"where": {"expr": str(q.get("rowFilter") or "")},
+                  "values": {"columns": {c: v for c, v in (q.get("holdValues") or {}).items() if c in holds and v}}}
     for d in derived:
         if d.get("kind") == "set":
             name, op, col = (d.get("name") or "").strip(), d.get("op"), d.get("column")
@@ -825,14 +840,26 @@ def answer(p: Prepared, q: Dict) -> Dict:
         out["monteCarlo"] = mc_answer(p, rank, goal, score is not None and len(objs) >= 2)
     if p.counting is not None and p.rows is not None and p.raw is not None:
         judged_cols = [str(c) for c in _judged_columns(q)]
-        said = counted.computed_on([(p.raw, p.rows, p.counting, judged_cols)], _goal_said(q), [c["label"] for c in conds])
+        said = counted.computed_on([counted.Part(p.raw, p.rows, p.counting, judged_cols, p.trail or counted.Trail(p.raw), p.doubles, p.cut_args)],
+                                   _goal_said(q), [c["label"] for c in conds])
+        if q.get("cells"):
+            said["computed_on"]["fixed"] = len(q["cells"])
         out = {**out, **said}
         out["warnings"] = said["warnings"] + _uncounted_better(p, q, out)
     elif q.get("sources_not_counted") and p.asked is not None:
-        out = {**out, **counted.on_tables(p.asked[0], source_of(p.asked[0]), [str(x) for x in q["sources_not_counted"]],
-                                          [str(c) for c in _judged_columns(q)], _goal_said(q), [c["label"] for c in conds])}
+        out = {**out, **said_of_tables(p, q, [c["label"] for c in conds])}
         out["warnings"] = _uncounted_better(p, q, out)
     return out
+
+
+def said_of_tables(p: Prepared, q: Dict, limits: List[str], name: str = "") -> Dict:
+    """What an answer on ready tables was computed on (counted.on_tables)."""
+    trail = p.trail or counted.Trail(p.df)
+    said = counted.on_tables(trail, source_of(trail.raw), [str(x) for x in q.get("sources_not_counted") or []],
+                             [str(c) for c in _judged_columns(q)], _goal_said(q), limits, name, p.cut_args)
+    if q.get("cells"):
+        said["computed_on"]["fixed"] = len(q["cells"])
+    return said
 
 
 def _judged_columns(q: Dict) -> List[str]:

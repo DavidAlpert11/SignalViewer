@@ -341,7 +341,7 @@ def test_a_study_from_a_template_saved_with_its_program_then_kept_as_a_template(
     from test_features import save_as
     from test_sweeps_flow import _bar_menu
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
-    pg.locator(".sw-way[data-start=nothing] .sw-from-template").click()
+    pg.locator(".sw-from-template").click()
     pg.locator(".menu.ctx button", has_text="PID in wind: an exe per run (example)").click()
     pg.wait_for_function("window.__svStudy.state().study?.next?.strategy === 'genetic' && !!window.__svStudy.state().fromTemplate")
     assert pg.evaluate("window.__svStudy.state().path") == ""                       # a new study: no file yet

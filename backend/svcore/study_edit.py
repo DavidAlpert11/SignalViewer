@@ -655,6 +655,9 @@ def rename_column(d: Study, old: str, new: str) -> Study:
     def say(x: Any) -> Any:
         return rename_words(x, old, new) if isinstance(x, str) else x
 
+    def say_name(x: Any) -> Any:
+        return new if x == old else x
+
     def tell(x: Any) -> Any:
         return hole.sub(lambda _: "{{" + new + "}}", x) if isinstance(x, str) and not kept else x
     for p in d.get("shared") or []:
@@ -701,6 +704,15 @@ def rename_column(d: Study, old: str, new: str) -> Study:
             t["rename"] = names
         else:
             t.pop("rename", None)
+    for x in d.get("ready_tables") or []:            # rule N: an added table keeps its own names, matched to the new one
+        if isinstance(x, dict):
+            x["rename"] = {f: say_name(c) for f, c in (x.get("rename") or {}).items()}
+            for k in ("convert", "values"):
+                if k in x:
+                    x[k] = key(x[k])
+            said = x.get("answers")
+            if isinstance(said, dict):
+                x["answers"] = {k: {f: say_name(c) for f, c in v.items()} if k == "match" else key(v) for k, v in said.items()}
     if isinstance(d.get("options"), dict):
         d["options"] = _tree(d["options"], lambda c: new if c == old else c)
     lch = d.get("launcher") or {}

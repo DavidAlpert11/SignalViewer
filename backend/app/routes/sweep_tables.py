@@ -284,7 +284,8 @@ class CombineReq(BaseModel):
     how: str = "concat"                  # concat (rows added) | join (on key columns)
     keys: List[str] = []
     source: str = ""                     # a column with each row's table name ("" = none)
-    dedupe: bool = False
+    dedupe: bool = False                 # equal rows counted once (the source column apart)
+    doubles: Optional[Dict[str, Any]] = None   # rule O: {keys, keep: "both" | [names] | "apart"} - a combination in two of the tables
     name: str = ""
     preview: bool = False                # only what it would give: rows, columns some tables lack
 
@@ -298,14 +299,14 @@ def sweep_combine(req: CombineReq):
     ts = [_get(i) for i in req.ids]
     parts = [t["df"] for t in ts]
     if req.preview:
-        return sweep.combine_preview(parts, req.names, req.how, req.keys, req.source, req.dedupe)
+        return sweep.combine_preview(parts, req.names, req.how, req.keys, req.source, req.dedupe, req.doubles)
     t0 = time.perf_counter()
     try:
-        df = sweep.combine(parts, req.names, req.how, req.keys, req.source, req.dedupe)
+        df = sweep.combine(parts, req.names, req.how, req.keys, req.source, req.dedupe, req.doubles)
     except sweep.SweepError as e:
         fail(400, str(e))
     recipe = {"merge": {"parts": [_recipe(t) for t in ts], "names": req.names, "how": req.how, "keys": req.keys,
-                        "source": req.source, "dedupe": req.dedupe}}
+                        "source": req.source, "dedupe": req.dedupe, **({"doubles": req.doubles} if req.doubles is not None else {})}}
     return _register(df, "", req.name or f"merged ({len(ts)} tables)", t0, recipe)
 
 

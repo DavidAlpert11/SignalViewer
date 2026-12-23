@@ -70,9 +70,9 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
     head = [("rank", "result")] + [(c, "input") for c in own] + ([(c, "scenario") for c in p.holds] if per_run else []) + [(c, "output") for c in judged] \
         + ([("score", "result")] if score is not None else [])
     if p.counting is not None:
-        head += [("round" if per_run else "rounds", "result")] + ([("table", "result")] if src else [])
+        head += [("round" if per_run else "rounds", "result")] + ([("_source", "source")] if src else [])
     elif src:
-        head += [("table", "result")]
+        head += [("_source", "source")]
     head += [] if per_run else [("scenarios", "result")]
     lines: List[List[Any]] = []
     at: List[int] = []

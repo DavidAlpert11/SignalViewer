@@ -13,16 +13,18 @@
      NextStep                       Next runs: the proposal (NextRunsView) and running it (RunPanel)
      SetDetail                      one set on the right: why it fails, its runs, its recordings
    State: sweeps/state.ts. Styles: ./sweeps.css (its own file, to restyle the area alone). */
-import { openExample } from "../Welcome";
 import { formulaFrom } from "../../sweeps/formulaPreset";
 import { Words } from "../../i18n";
 import { RECORDING_WORDS } from "../../sweeps/i18n";
 import DemoGuide from "../DemoGuide";
-import CaseChecklist, { CaseChooser, CasePanel } from "./CaseChecklist";
+import CaseChecklist from "./CaseChecklist";
+import StartScreen from "./StartScreen";
+import PasteCommand from "./PasteCommand";
+import SetupDialog from "./SetupDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PanelResizer from "../PanelResizer";
 import { usePanelWidth } from "../panelWidth";
-import { pickPath, useApp, type MenuItem } from "../../store";
+import { pickPath, useApp } from "../../store";
 import { translate, useT, type TFn } from "../../i18n";
 import { registerArea } from "../../areaCommands";
 import { keyOf } from "../../keys";
@@ -34,7 +36,7 @@ import FlowNav, { flowTitle, goFlow, useFlowStep } from "./FlowNav";
 import { useLeftHidden } from "../../sweeps/narrow";
 import { Icon } from "../../icons";
 import { sweepApi } from "../../sweeps/api";
-import { drawOf, lastRun, lastStudies, useCanRedo, useCanUndo, useSweeps, useStudy, wireQuestion, type Study } from "../../sweeps/state";
+import { drawOf, lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, wireQuestion, type Study } from "../../sweeps/state";
 import { notify, notifyError, say } from "../../sweeps/notify";
 import { activeParams, colLabel, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, showKeyOf, showMask, shownAxes } from "../../sweeps/view";
 import { hasFilter } from "../../sweeps/filters";
@@ -71,13 +73,12 @@ import { HowItWorks } from "./DemoView";
 import PlanColumns from "./PlanColumns";
 import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
-import { chooseNewStudy, closeStudy, startFromNothing, startFromTemplate, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { studyApi } from "../../sweeps/studyApi";
-import { onPlaceRequest, onStudyRequest, placeAsked, requestStudy, takePlace, takeStudy } from "../../sweeps/studyOpen";
+import { chooseNewStudy, closeStudy, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { onPlaceRequest, onStudyRequest, placeAsked, takePlace, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
-import { api } from "../../api";
-import { STUDY_EXT, openFolder, openResults, openStudy, openStudyPath, openTable, saveStudy } from "../../sweeps/fileMenu";
+import { STUDY_EXT, openFolder, openStudy, openStudyPath, openTable, saveStudy } from "../../sweeps/fileMenu";
+import { saveTemplate } from "../../sweeps/setups";
 import { noScenario } from "../../sweeps/coverage";
 import "./sweeps.css";
 
@@ -117,6 +118,8 @@ registerArea("sweeps", {
       { id: "sw-redo", label: t("redo"), group: g, icon: "redo" as const, keys: "Ctrl+Y", run: redoStudy },
       ...open,
       { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, run: () => { void saveStudy(t); } },
+      { id: "sw-save-template", label: t(common ? "stplSave" : "swSaveTemplate"), group: g, icon: "save" as const, run: () => { void saveTemplate(t); } },
+      { id: "sw-templates", label: t(common ? "ssSetupTitle" : "swTemplates"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
       ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closeStudy },
         { id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
     ];
@@ -125,7 +128,6 @@ registerArea("sweeps", {
       ...both,
       ...(common ? [] : [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } },
         { id: "sw-export-answer", label: t("swExportAnswer"), group: g, run: () => { void exportAnswer(); } }]),
-      { id: "sw-templates", label: t("swTemplates"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
       { id: "sw-export", label: t("swExportMenu"), group: g, run: () => useSweeps.setState({ exportOpen: true }) },
       { id: "sw-start-over", label: t("swStartOver"), group: g, run: st.resetStudy },
       ...FLOW.map((s, i) => ({ id: `sw-step-${s}`, label: `${i + 1} ${flowTitle(t, s)}`, group: t("swSteps"), run: () => goFlow(s) })),
@@ -261,147 +263,33 @@ function SweepsDialogs() {
   useEffect(() => { useSweeps.getState().loadTemplates(); }, []);
   const templatesOpen = useSweeps((s) => s.templatesOpen);
   const exportOpen = useSweeps((s) => s.exportOpen);
+  const pasteOpen = useSweeps((s) => s.pasteOpen);
+  const whole = useStudyPanel((s) => s.open && !!s.study && !s.demo);
   return <>
-    {templatesOpen && study && <TemplatesDialog study={study} onClose={() => useSweeps.setState({ templatesOpen: false })} />}
+    {/* a study run from the app takes a set-up by its parts; a table opened alone, its own kind of templates */}
+    {templatesOpen && whole && <SetupDialog onClose={() => useSweeps.setState({ templatesOpen: false })} />}
+    {pasteOpen && whole && <PasteCommand onClose={() => useSweeps.setState({ pasteOpen: false })} />}
+    {templatesOpen && study && !whole && <TemplatesDialog study={study} onClose={() => useSweeps.setState({ templatesOpen: false })} />}
     {exportOpen && study && <ExportDialog study={study} onClose={() => useSweeps.setState({ exportOpen: false })} />}
   </>;
 }
 
-/* a few rows of the example table, to show what a results table looks like */
-const SAMPLE: { name: string; role: "hold" | "param" | "output" | "ignore" }[] = [
-  { name: "scenario_wind_mps", role: "hold" }, { name: "kp_roll", role: "param" }, { name: "scenario_gusts", role: "hold" },
-  { name: "filter_hz", role: "param" }, { name: "roll_error_deg", role: "output" }, { name: "overshoot_pct", role: "output" }, { name: "energy_wh", role: "output" },
-];
-const SAMPLE_ROWS = [
-  ["0", "0.10", "none", "20", "1.81", "4.1", "26.3"],
-  ["5", "0.20", "mild", "20", "2.62", "6.9", "30.4"],
-  ["10", "0.20", "strong", "40", "4.75", "9.8", "35.2"],
-  ["10", "0.30", "strong", "10", "3.10", "21.6", "38.0"],
-];
-
 function SweepsWelcome() {
   const t = useT();
-  // EV0a (owner, 2026-12-12): three ways in, side by side - Continue · I have results · Run from the app. File ▾ New
-  // study… shows this screen over an open study (part "new": a Back, and a table opened fills the study's definition).
+  // EV0a / H1: the three ways in (StartScreen.tsx). File ▾ New study… shows this screen over an open study (part "new": a
+  // Back, and a table opened fills the study's definition).
   const fromMenu = useSweeps((s) => s.part === "new");
-  const [demoPath, setDemoPath] = useState("");
-  const [gainsPath, setGainsPath] = useState("");
-  const [envelopePath, setEnvelopePath] = useState("");
-  const [folderEx, setFolderEx] = useState<Parameters<typeof openExample>[0] | null>(null);
-  const [cases, setCases] = useState(false);          // SX8: the guided examples' panel under the three columns
-  useEffect(() => {
-    api.examples().then((xs) => {
-      setFolderEx(xs.find((e) => e.id === "folderOfFlights") ?? null);
-      const last = (id: string) => { const x = xs.find((e) => e.id === id); return x ? x.paths[x.paths.length - 1] : ""; };
-      // the three drones' study is among the smart-sweep example's files (its guide's last step)
-      setDemoPath(last("smartSweepDemo")); setEnvelopePath(last("runEnvelope")); setGainsPath(xs.find((e) => e.id === "smartSweepDemo")?.paths.find((p) => /drones\.svstudy\.json$/.test(p)) ?? "");
-    }).catch(() => {});
-  }, []);
   const busy = useSweeps((s) => s.busy);
   const error = useSweeps((s) => s.error);
   const restoring = useSweeps((s) => s.restoring);
-  const [last, setLast] = useState<string[]>([]);
-  useEffect(() => { void lastStudies().then(setLast); }, []);
   const leave = () => { if (fromMenu) useSweeps.setState({ part: "" }); };
-  const hasLast = last.length > 0 && !restoring, openSaved = "sw-open-saved";
-  const saved = () => { leave(); void openStudy(t("swOpenStudy")).then((m) => m && notify(m, "error")); };
-  const example = async () => { leave(); const { path } = await sweepApi.example(); await useSweeps.getState().open(path); };
-  // the example's second sweep - finer where the first looked good - as a second table, both
-  // merged into a third one, and the steps after Data on it
-  const merged = async () => {
-    leave();
-    const { path, refine } = await sweepApi.example();
-    await useSweeps.getState().open(path);
-    const st = useSweeps.getState();
-    await st.addTable(refine);
-    const s = useSweeps.getState().studies[useSweeps.getState().active];
-    await st.mergeTables(s.tables.map((x) => x.id), { names: s.tables.map((x) => x.name), how: "concat", keys: [], source: "_source", dedupe: false });
-    notify(t("swMergedNew", { n: 2 }));
-  };
-  // one Examples ▾ per column: the app's menu
-  const menu = (e: React.MouseEvent, items: MenuItem[]) => {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    useApp.setState({ menu: { x: r.left, y: r.bottom + 2, items } });
-  };
-  const resultEx: MenuItem[] = [
-    { label: t("swTryExample"), run: () => { void example().catch(notifyError); } },
-    { label: t("swTryMerged"), run: () => { void merged().catch(notifyError); } },
-    ...(gainsPath ? [{ label: t("swTryGains"), run: () => { leave(); requestStudy(gainsPath); } }] : []),
-    ...(folderEx ? [{ label: t("swTryFolder"), run: () => { leave(); openExample(folderEx); } }] : []),
-  ];
-  // EV7: *From a template ▾* - the examples' studies, then the user's own (asked when the menu opens: one saved a
-  // moment ago is in it)
-  const templates = (e: React.MouseEvent) => {
-    const at = e.currentTarget as HTMLElement;
-    void studyApi.templates().then(({ templates: ts }) => {
-      const items: MenuItem[] = ts.map((x) => ({ label: x.kind === "example" ? t("stplExample", { n: x.name }) : x.kind === "lab" ? t("stplLab", { n: x.name }) : x.name,
-        run: () => { leave(); void startFromTemplate(x.path).catch(notifyError); } }));
-      const r = at.getBoundingClientRect();
-      useApp.setState({ menu: { x: r.left, y: r.bottom + 2, items: items.length ? items : [{ label: t("stplNone"), disabled: true, run: () => {} }] } });
-    }).catch(notifyError);
-  };
-  const runEx: MenuItem[] = [
-    ...(demoPath ? [{ label: t("swTryDemo"), run: () => { leave(); requestStudy(demoPath, true); } }] : []),
-    // EV7: from its own copy (it writes its rounds beside the study) - the same as Help ▸ Examples
-    ...(envelopePath ? [{ label: t("swTryEnvelope"), run: () => { leave(); void api.prepareExample("runEnvelope").then((x) => requestStudy(x.paths[x.paths.length - 1])).catch(notifyError); } }] : []),
-  ];
   return (
     <div className="sw-welcome" data-part={fromMenu ? "new" : undefined}>
       <div className="notices sw-notices"><Toasts /></div>
       <BackToStudy />
       <div className="welcome-card sw-welcome-card">
         <h1>{t("wlTitle")}</h1>
-        <div className="sw-ways sw-starts">
-          <section className="sw-way" data-start="continue">
-            <h2 className="eyebrow">{t("wlContinue")}</h2>
-            {/* the last studies when there are, else a saved one: one main button in each column, as the other two */}
-            {hasLast ? (
-              <button className="btn primary sw-start last-work-open" disabled={busy} title={last.join("\n")}
-                onClick={() => { setLast([]); leave(); void reopenLastStudies(); }}>
-                <Icon.Open /> {t("swLastOpen")}
-              </button>
-            ) : <button className={`btn primary sw-start ${openSaved}`} disabled={busy} onClick={saved}><Icon.Open /> {t("swOpenStudy")}…</button>}
-            <p className="hint sw-last-names">{hasLast ? `${last.slice(0, 3).join(", ")}${last.length > 3 ? ", …" : ""}` : t("wlNoLast")}</p>
-            {hasLast && <div className="sw-welcome-actions">
-              <button className={`btn outline sm ${openSaved}`} disabled={busy} onClick={saved}>{t("swOpenStudy")}…</button>
-            </div>}
-          </section>
-          <section className="sw-way" data-start="have">
-            <h2 className="eyebrow">{t("nsHave")}</h2>
-            <button className="btn primary sw-start sw-open-any" disabled={busy}
-              onClick={() => { const study = fromMenu; leave(); void openResults(t, study).catch(notifyError); }}><Icon.Open /> {t("wlOpenAny")}</button>
-            <p className="hint">{t("wlHaveHint")}</p>
-            <div className="sw-welcome-actions">
-              <button className="btn outline sm sw-examples" disabled={busy || !resultEx.length} onClick={(e) => menu(e, resultEx)}>{t("wlExamples")} ▾</button>
-            </div>
-            <details className="sw-sample" aria-label={t("swSampleTitle")}>
-              <summary>{t("swSampleTitle")}</summary>
-              <div className="sw-sample-wrap">
-                <table className="sw-table">
-                  <thead><tr>{SAMPLE.map((c) => <th key={c.name} className={`sw-th-${c.role}`}>{c.name}</th>)}</tr></thead>
-                  <tbody>{SAMPLE_ROWS.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={SAMPLE[j].role === "ignore" ? "sw-dim" : ""}>{v}</td>)}</tr>)}
-                    <tr><td colSpan={SAMPLE.length} className="hint">…</td></tr></tbody>
-                </table>
-              </div>
-              <div className="sw-sample-legend">
-                <span className="sw-th-param">■ {t("swRoleParam")}</span><span className="hint">{t("swWhatWeChoose")}</span>
-                <span className="sw-th-hold">■ {t("swRoleHold")}</span><span className="hint">{t("swWhatWeDont")}</span>
-                <span className="sw-th-output">■ {t("swRoleOutput")}</span><span className="hint">{t("swSampleOutputs")}</span>
-              </div>
-              <p className="hint">{t("swSampleNote")}</p>
-            </details>
-          </section>
-          <section className="sw-way" data-start="nothing">
-            <h2 className="eyebrow">{t("wlRun")}</h2>
-            <button className="btn primary sw-start sw-start-nothing" disabled={busy} onClick={() => { leave(); startFromNothing(); }}>{t("nsNothing")}</button>
-            <p className="hint">{t("swStartNothingHint")}</p>
-            <div className="sw-welcome-actions">
-              <button className="btn outline sm sw-from-template" disabled={busy} onClick={templates}>{t("stplFrom")} ▾</button>
-              <CaseChooser open={cases} toggle={() => setCases(!cases)} />
-            </div>
-          </section>
-        </div>
-        {cases && <CasePanel before={leave} close={() => setCases(false)} more={runEx} />}
+        <StartScreen leave={leave} fromMenu={fromMenu} />
         {fromMenu && <button className="btn ghost ns-back" onClick={leave}>{t("nsCancel")}</button>}
         {busy && <p className="hint">{restoring ? t("swReopening") : t("swReading")}</p>}
         {error && <p className="sw-error" role="alert">{error}</p>}

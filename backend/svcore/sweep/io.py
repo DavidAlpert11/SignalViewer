@@ -466,14 +466,17 @@ def merge(base: pd.DataFrame, more: pd.DataFrame, keys, prefer: str = "new", bas
     return out, int(len(out) - len(base)), replaced
 
 
-def combine(parts, names, how: str = "concat", keys=None, source: str = "", dedupe: bool = False) -> pd.DataFrame:
+def combine(parts, names, how: str = "concat", keys=None, source: str = "", dedupe: bool = False, doubles=None) -> pd.DataFrame:
     """Several result tables as ONE new table (the owner's Data step, 2026-11-02): the parts stay as
     they are. `how`:
       concat - the rows of every part; a column missing in a part is empty (NaN) there.
       join   - one row per value of `keys` (an outer join): the parts' other columns side by side; a
                column in two parts gets the part's name after it (`roll [b.csv]`).
     `source`: a column with the part's name on each row (concat only; "" = none). `dedupe`: rows that
-    are the same in every column are kept once."""
+    are the same in every column - the source apart - are kept once. `doubles` (rule O, concat only): {"keys": the chosen
+    values and the scenarios, "keep": "both" | [names, the first wins] | "apart"} - a combination that is in two parts is
+    counted once when its results are the same, else as `keep` says (svcore/sweep/doubles.py); `dedupe` is then about the
+    equal rows inside one part. Without it (a recipe of before): every row of every part."""
     if len(parts) < 2:
         raise SweepError("Choose at least two tables to merge.")
     names = [str(n) for n in names]
@@ -505,8 +508,12 @@ def combine(parts, names, how: str = "concat", keys=None, source: str = "", dedu
                 q[source] = n
             frames.append(q)
         out = pd.concat(frames, ignore_index=True, sort=False)
+        if doubles is not None:
+            out = _double_rows(parts, names, out, source, dedupe, doubles)[0].reset_index(drop=True)
+            dedupe = False
     if dedupe:
-        out = out.drop_duplicates(ignore_index=True)
+        cols = [c for c in out.columns if how == "join" or c != source]
+        out = out.drop_duplicates(subset=cols, ignore_index=True)
     if out.empty:
         raise SweepError("The merged table is empty.")
     if source and how != "join":
@@ -514,8 +521,32 @@ def combine(parts, names, how: str = "concat", keys=None, source: str = "", dedu
     return out
 
 
-def combine_preview(parts, names, how: str = "concat", keys=None, source: str = "", dedupe: bool = False):
-    """What a merge would give, before it is made: its rows and the columns some parts lack."""
+def _double_rows(parts, names, out: pd.DataFrame, source: str, dedupe: bool, doubles):
+    """(the parts' rows with the double ones counted as said, what to say of them): `out` is the parts one after another."""
+    from svcore.sweep.doubles import BOTH, keys_of, resolve
+    if not isinstance(doubles, dict):
+        raise SweepError("doubles: send {keys, keep}.")
+    keep = doubles.get("keep") or BOTH
+    unknown = [k for k in ([] if isinstance(keep, str) else keep) if k not in names]
+    if unknown or isinstance(keep, str) and keep not in ("both", "apart"):
+        raise SweepError(f"Keep which rows? both, or the tables by name ({', '.join(names)}) - not {unknown[0] if unknown else keep}.")
+    col = "__part"
+    d = out.assign(**{col: np.repeat(np.arange(len(parts)), [len(p) for p in parts])})      # two files of one name are two
+    label = [n if names.count(n) == 1 else f"{n} ({i + 1})" for i, n in enumerate(names)]
+    d[col] = d[col].map(dict(enumerate(label)))
+    keys = [k for k in doubles.get("keys") or [] if k != source] or keys_of(out, source)
+    order = keep if isinstance(keep, str) else [x for k in keep for n, x in zip(names, label) if n == k]
+    if source:
+        d = d.drop(columns=source)
+    d, facts = resolve(d, col, keys, order, dedupe)
+    if source:
+        d[source] = out.loc[d.index, source]
+    return d.drop(columns=col)[list(out.columns)], {**facts, "keys": keys}
+
+
+def combine_preview(parts, names, how: str = "concat", keys=None, source: str = "", dedupe: bool = False, doubles=None):
+    """What a merge would give, before it is made: its rows and the columns some parts lack; `doubles`: the combinations
+    that are in more than one part, in words (None: no input of theirs is the same column). Asked for or not."""
     cols = [list(p.columns) for p in parts]
     every = set(cols[0]).intersection(*cols[1:]) if cols else set()
     seen = []
@@ -523,22 +554,26 @@ def combine_preview(parts, names, how: str = "concat", keys=None, source: str = 
         seen += [c for c in cs if c not in seen]
     partial = [c for c in seen if c not in every]
     try:
-        rows = int(len(combine(parts, names, how, keys, source, dedupe)))
-        err = ""
+        rows = int(len(combine(parts, names, how, keys, source, dedupe, doubles)))
+        err, facts = "", None
+        if how != "join":
+            block = doubles or {}
+            frames = [p.drop(columns=source) if source in p.columns else p for p in parts]
+            facts = _double_rows(parts, [str(n) for n in names], pd.concat(frames, ignore_index=True, sort=False), "", dedupe, block)[1]
     except SweepError as e:
-        rows, err = 0, str(e)
-    return {"rows": rows, "partial": partial, "common": [c for c in seen if c in every], "error": err}
+        rows, err, facts = 0, str(e), None
+    return {"rows": rows, "doubles": facts, "partial": partial, "common": [c for c in seen if c in every], "error": err}
 
 
 def build(recipe) -> pd.DataFrame:
     """A table from its recipe - how it was made - to read it again: {"path"} (with the old in-place
     merges, {"merged": [...]}) or {"merge": {"parts": [recipe...], "names", "how", "keys", "source",
-    "dedupe"}}."""
+    "dedupe", "doubles"?}}."""
     if "merge" in recipe:
         m = recipe["merge"]
         parts = [build(p) for p in m["parts"]]
         return combine(parts, m.get("names") or [str(i + 1) for i in range(len(parts))], m.get("how", "concat"),
-                       m.get("keys"), m.get("source", ""), bool(m.get("dedupe")))
+                       m.get("keys"), m.get("source", ""), bool(m.get("dedupe")), m.get("doubles"))
     if not recipe.get("path"):
         raise SweepError("This table did not come from a file.")
     df = read_any(recipe["path"])

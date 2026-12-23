@@ -53,6 +53,7 @@ def table_of(s):
 
 
 def adds_up(on):
+    assert on["back"] + sum(t["rows"] for t in on.get("tables", [])) == on["runs"] + sum(c["n"] for c in on["cut"])
     assert on["sent"] == on["back"] + on["failed"] + on["not_run"] + on["unmatched"] + on["waiting"]
     for r in on["per_round"]:
         assert r["sent"] == sum(r[k] for k in ("back", "failed", "not_run", "unmatched", "waiting"))
@@ -116,6 +117,8 @@ def test_a_ready_table_counts_once_it_matches_and_is_older_than_round_1(tmp_path
     assert r["computed_on"] == rk["computed_on"] and [x["id"] for x in r["computed_on"]["tables"]] == ["mine"]
     c = next(x for x in r["chips"] if x.get("table") == "mine")
     assert c["star"] and c["counted"] and c["only"] == ["mood"] and c["runs"] == 3
+    adds_up(r["computed_on"])
+    assert {x["code"]: x["n"] for x in r["computed_on"]["cut"]} == {"older": 2, "again": 1}          # 60 and 40 ran in the rounds too
     whole = pd.read_csv(launcher.whole_path(s, "T1"))
     assert "mood" not in whole.columns and whole["_source"].tolist()[:3] == ["mine"] * 3 and whole["round"].isna().sum() == 3
     # unticked, on the study by its id: said, with the better set it holds
@@ -127,6 +130,69 @@ def test_a_ready_table_counts_once_it_matches_and_is_older_than_round_1(tmp_path
     assert (w["table"], w["values"]["az"], w["score"]) == ("mine", 20, 3.0)
     S.forget_choices(s)
     assert "tables_not_counted" not in s.extra and "ready_tables" in s.extra
+
+
+def test_every_cut_is_in_the_sentence(tmp_path):
+    """L3: *Keep runs where*, runs left out by hand and values typed over cut the calculation too - and it still adds up."""
+    s = made(tmp_path, [*ROWS, (2, 90, 0, 30.0, "done")])
+    tid = table_of(s)
+    az = pd.read_csv(launcher.whole_path(s, "T1"))["az"]
+    q = {**Q, "rowFilter": "az < 85", "exclude": [int(az[az == 40].index[0])], "cells": [{"row": int(az[az == 80].index[0]), "column": "miss", "value": 8}]}
+    r = post("/api/sweep/strip", id=tid, question=q)
+    on = r["computed_on"]
+    adds_up(on)
+    assert [(x["code"], x["n"]) for x in on["cut"]] == [("again", 1), ("excluded", 1), ("where", 1)] and on["cut"][2]["expr"] == "az < 85"
+    assert on["fixed"] == 1 and on["runs"] == 2 and "In the calculation: 2" in r["said"][0]
+    df = pd.DataFrame({"az": [1, 1, 2, 2], "wind": [0, 5, 0, 5], "miss": [1.0, 3.0, 2.0, 9.0]})
+    df.to_csv(tmp_path / "t.csv", index=False)
+    on = post("/api/sweep/strip", id=opened(tmp_path / "t.csv"), question={**Q, "roles": ROLES, "holdValues": {"wind": [0]}})["computed_on"]
+    assert on["rows"] == 4 == on["runs"] + sum(x["n"] for x in on["cut"]) and on["cut"] == [{"code": "values", "n": 2, "columns": {"wind": [0]}}]
+
+
+def test_a_table_to_compare_is_never_counted(tmp_path):
+    more = ready(tmp_path, {"az": [20, 40], "miss": [0.5, 3.0]})
+    more["ready_tables"][0]["as"] = "compare"
+    s = made(tmp_path, **more)
+    r = post("/api/sweep/strip", id=table_of(s), question=Q)
+    rk = SC.rank(s)
+    assert rk["rows"][0]["values"]["az"] == 80 and r["computed_on"] == rk["computed_on"] and r["all_counted"]
+    assert r["computed_on"]["tables_compared"] == [{"id": "mine", "name": "mine", "rows": 2}] and "tables" not in r["computed_on"]
+    c = next(x for x in r["chips"] if x.get("table") == "mine")
+    assert not c["counted"] and not c["can_count"] and not c["star"] and c["best"]["goal"] == 0.5 and c["beside"]["best"]["goal"] == 9.0
+    assert "_source" not in pd.read_csv(launcher.whole_path(s, "T1")).columns
+    with open(s.path) as f:
+        assert "no table" in post("/api/sweeps/study/count", 400, study=json.load(f), do="only", table="mine")["detail"]
+
+
+def test_double_rows_are_settled_among_the_ticked_tables(tmp_path):
+    pd.DataFrame({"az": [20, 30], "miss": [3.0, 5.0]}).to_csv(tmp_path / "a.csv", index=False)
+    pd.DataFrame({"az": [20, 30], "miss": [3.0, 1.0]}).to_csv(tmp_path / "b.csv", index=False)
+    two = {"ready_tables": [{"id": x, "path": f"{x}.csv"} for x in "ab"]}
+
+    def ask(**more):
+        s = made(tmp_path, **two, **more)
+        r = post("/api/sweep/strip", id=table_of(s), question=Q)
+        rk = SC.rank(s)
+        assert r["computed_on"] == rk["computed_on"]
+        adds_up(r["computed_on"])
+        return rk["rows"][0], r["computed_on"]
+    best, on = ask()                                             # 30: both kept, judged by the worst
+    assert (best["values"]["az"], on["doubles"]["same"], on["doubles"]["other"]) == (20, 1, 1)
+    assert {"code": "double", "n": 1} in on["cut"]
+    best, on = ask(table_doubles={"keep": ["b", "a"]})
+    assert (best["values"]["az"], best["score"]) == (30, 1.0)
+    best, on = ask(table_doubles={"keep": ["b", "a"]}, tables_not_counted=["b"])       # what they shared stays a's
+    assert (best["values"]["az"], best["score"]) == (20, 3.0) and "doubles" not in on
+
+
+def test_a_file_that_changed_is_left_out_and_said(tmp_path):
+    more = ready(tmp_path, {"az": [20], "miss": [0.5]})
+    more["ready_tables"][0]["file"] = {"size": 1, "mtime": 1.0, "sha1": "0"}
+    s = made(tmp_path, **more)
+    r = post("/api/sweep/strip", id=table_of(s), question=Q)
+    assert SC.rank(s)["rows"][0]["values"]["az"] == 80 and r["computed_on"]["tables_not_counted"][0]["why"] == "file_changed"
+    w = r["warnings"][0]
+    assert (w["code"], w["table"]) == ("file_changed", "mine") and "changed since" in " ".join(r["said"])
 
 
 def test_ready_tables_as_one_and_one_left_out(tmp_path):

@@ -11,9 +11,11 @@ import pandas as pd
 
 from svcore import counted, ready_tables
 from svcore import study as studies
-from svcore.sweep.evaluate import Prepared, QuestionError, _goal_said, _judged_columns, _py, answer, prepare, source_of
+from svcore.sweep.derived import DerivedError
+from svcore.sweep.evaluate import Prepared, QuestionError, _judged_columns, _py, answer, prepare, said_of_tables, source_of
 
 CHIP = "#chip"
+SCENARIOS = 30                               # ... of a compared table told one by one
 SHOW = 8                                     # more chips than this: the last ones, with the unticked ones and the star's
 
 
@@ -105,12 +107,53 @@ def rounds_said(s: studies.Study, tid: str, points: List[Dict[str, Any]]) -> Dic
     return out
 
 
+def beside(s: studies.Study, t: studies.TableSpec, r: ready_tables.Ready, p: Prepared, q: Dict) -> Dict[str, Any]:
+    """N1, a table only compared: its best beside the study's, on the scenarios both have - with other scenarios on one side,
+    a row per scenario too. {sets, holding, best, beside: {scenarios, of, best (the study's there), each: [{at, best, study}]},
+    not_checked: the limits' columns it lacks}. No number of the study depends on it."""
+    from svcore import table_match
+    df = ready_tables.rows_of(r, s.folder, list(table_match._needs(s, t)))
+    lack = [c for c in _judged_columns(q) if c not in df.columns]
+    goal = (q.get("goal") or {}).get("column")
+    q2 = {k: v for k, v in q.items() if k in ("goal", "combine", "objectives", "outputAgg")}
+    q2.update({"_also": True, "roles": {c: x for c, x in (q.get("roles") or {}).items() if c in df.columns and c in p.df.columns},
+               "conditions": [c for c in q.get("conditions") or [] if c.get("column") not in lack]})
+    out: Dict[str, Any] = {"sets": 0, "holding": 0, "best": None, "beside": None, "not_checked": [c for c in lack if c != goal]}
+    if goal in lack or any(o.get("column") in lack for o in q.get("objectives") or []) or not {"param"} <= set(q2["roles"].values()):
+        return out
+    ours = p.df if p.back is None else p.df.loc[p.back]
+    holds = [c for c in p.holds if c in df.columns]
+
+    def best(d: pd.DataFrame) -> Tuple[int, int, Optional[Dict[str, Any]]]:
+        if not len(d):
+            return 0, 0, None
+        try:
+            p2 = prepare(d.reset_index(drop=True).drop(columns=["round", "run_id"], errors="ignore"), q2)
+            a = answer(p2, q2)["data"]
+        except (QuestionError, DerivedError):
+            return 0, 0, None
+        i = int(np.nanargmin(a["#rank"])) if np.isfinite(a["#rank"]).any() else None
+        return p2.n_sets, int((a["#holds"] == 1).sum()), None if i is None else {"values": {c: _py(a[c][i]) for c in p2.params}, "goal": _py(a["#goal"][i])}
+
+    def at(d: pd.DataFrame) -> pd.Series:
+        return pd.Series(list(zip(*(d[c].map(lambda v: _py(v)) for c in holds))) if holds and len(d) else [()] * len(d), index=d.index, dtype=object)
+    a, b = at(df), at(ours)
+    mine, theirs = list(dict.fromkeys(a)), list(dict.fromkeys(b))
+    both = [x for x in theirs if x in set(mine)]
+    out["sets"], out["holding"], out["best"] = best(df.loc[a.isin(both)])
+    out["beside"] = {"scenarios": len(both), "of": len(set(mine) | set(theirs)), "best": best(ours.loc[b.isin(both)])[2]}
+    if len(both) < len(set(mine) | set(theirs)):
+        out["beside"]["each"] = [{"at": dict(zip(holds, x)), "best": best(df.loc[a == x])[2], "study": best(ours.loc[b == x])[2]}
+                                 for x in [*theirs, *(y for y in mine if y not in set(theirs))][:SCENARIOS]]
+    return out
+
+
 def _goal_text(g: Any) -> str:
     return g if isinstance(g, str) else "; ".join(str(x) for x in g.values()) if isinstance(g, dict) else "; ".join(map(str, g)) if isinstance(g, list) else ""
 
 
 def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Dict[str, Any]], name: str = "",
-          details: Optional[Dict[int, Dict[str, Any]]] = None) -> Dict[str, Any]:
+          details: Optional[Dict[int, Dict[str, Any]]] = None, compared: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
     """The strip's answer. p, a: the question's own answer (what is ticked); each: `_each`, which no tick changes."""
     cnt = p.counting
     star = star_of(p, a, cnt)
@@ -123,8 +166,11 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
         on = {"computed_on": a["computed_on"], "warnings": a["warnings"]}
         for r in cnt.ready:
             off = next((x for x in on["computed_on"].get("tables_not_counted", []) if x["id"] == r.id), None)
-            chip(f"t:{r.id}", {"table": r.id, "name": r.name, "runs": r.rows, "counted": off is None, "can_count": r.matched,
-                               **({"why": off["why"]} if off else {}), "missing": r.missing, "only": r.only, "joined": "rows"})
+            why = r.why or (off["why"] if off else "")
+            chip(f"t:{r.id}", {"table": r.id, "name": r.name, "as": "compare" if r.compare else "join", "runs": r.rows, "counted": not why,
+                               "can_count": r.joins, **({"why": why} if why else {}), "missing": r.missing, "only": r.only})
+            if r.compare:
+                chips[-1].update((compared or {}).get(r.id) or {})
         for x in on["computed_on"]["per_round"]:
             k = x["round"]
             chip(f"r{k}", {"round": k, "runs": x["sent"], **{w: x[w] for w in ("back", "failed", "not_run", "unmatched", "waiting")},
@@ -133,7 +179,7 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
         kind = "study"
     else:
         src, left = source_of(table), [str(x) for x in q.get("sources_not_counted") or []]
-        on = counted.on_tables(table, src, left, [str(c) for c in _judged_columns(q)], _goal_said(q), [c["label"] for c in a["conditions"]], name)
+        on = said_of_tables(p, q, [c["label"] for c in a["conditions"]], name)
         on["warnings"] = a.get("warnings", [])
         kind = "tables"
         if src is not None:
@@ -142,14 +188,14 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
             for x in [*on["computed_on"]["tables"], *on["computed_on"]["tables_not_counted"]]:
                 rest = set().union(*(v for n, v in some.items() if n != x["id"])) if len(some) > 1 else some[x["id"]]
                 chip(f"t:{x['id']}", {"table": x["id"], "name": x["name"], "runs": x["rows"], "no_result": x["no_result"], "counted": x["id"] not in left,
-                                      "can_count": True, "missing": [], "only": sorted(some[x["id"]] - rest), "joined": "rows"})
+                                      "can_count": True, "missing": [], "only": sorted(some[x["id"]] - rest)})
             order = list(some)
             chips.sort(key=lambda c: order.index(c["table"]))
     many = len(chips)
     for i, c in enumerate(chips):                          # 8 at most in sight; an unticked one and the star's always
         c["hidden"] = many > SHOW and i < many - SHOW and c["counted"] and not c["star"]
     return {"kind": kind, "chips": chips if many > 1 else [], "one": chips[0] if many == 1 else None,
-            "many": sum("round" in c for c in chips) > counted.MANY, "all_counted": all(c["counted"] or not c["can_count"] for c in chips), **on, "said": counted.said(on)}
+            "many": len(chips) > counted.MANY, "all_counted": all(c["counted"] or not c["can_count"] for c in chips), **on, "said": counted.said(on)}
 
 
 def shown(table: pd.DataFrame, q: Dict, p: Prepared, a: Dict, show: Any) -> Tuple[Prepared, np.ndarray, np.ndarray]:

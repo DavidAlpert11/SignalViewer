@@ -1073,21 +1073,6 @@
     "additionalProperties": true
    }
   },
-  "ready_tables": {
-   "type": "array",
-   "items": {
-    "type": "object",
-    "required": ["id", "path"],
-    "properties": {
-     "id": {"type": "string", "description": "Short and stable: `tables_not_counted` names it, and `_source` in the final table."},
-     "name": {"type": "string"},
-     "path": {"type": "string", "description": "The file, relative to the study file."},
-     "table": {"type": "string", "description": "The study table it adds rows to (missing: the first)."},
-     "rename": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Its column -> the study's name."}
-    }
-   },
-   "description": "Tables the user already had, added to a study that runs (svcore/ready_tables.py). Counted once their columns match, as older than round 1. Optional."
-  },
   "tables_not_counted": {
    "type": "array",
    "items": {"type": "string"},
@@ -1124,6 +1109,35 @@
     "minimum": 1
    },
    "description": "The rounds with failed or missing runs the user went on without: the best is marked again. Optional."
+  },
+  "ready_tables": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["id", "path"],
+    "properties": {
+     "id": {"type": "string", "description": "Short and stable: `tables_not_counted` names it, and `_source` in the final table."},
+     "name": {"type": "string"},
+     "path": {"type": "string", "description": "The file, relative to the study file."},
+     "table": {"type": "string", "description": "The study table it adds rows to (missing: the first)."},
+     "rename": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Its column -> the study's name."},
+     "as": {"enum": ["join", "compare"], "description": "join: counted with the rounds, as older than round 1; compare: stands apart, never in the best nor in what the next rounds learn (missing: join)."},
+     "convert": {"type": "object", "additionalProperties": {"type": "object", "properties": {"scale": {"type": "number"}, "offset": {"type": "number"}}}, "description": "The study's name -> its unit = the file's value x scale + offset."},
+     "values": {"type": "object", "additionalProperties": {"type": ["number", "string"]}, "description": "An input the file lacks -> its value in all of its runs."},
+     "unlike": {"type": "array", "items": {"type": "string"}, "description": "Columns of the file the user said are not the study's of a like name."},
+     "answers": {"type": "object", "description": "What the user answered when it was added (svcore/table_match.py), to check it again."},
+     "file": {"type": "object", "properties": {"size": {"type": "integer"}, "mtime": {"type": "number"}, "sha1": {"type": "string"}}, "description": "The file as it was when added: one that changed since is said."}
+    }
+   },
+   "description": "Tables the user already had, added to a study that runs (svcore/table_match.py). Optional."
+  },
+  "table_doubles": {
+   "type": "object",
+   "properties": {
+    "keep": {"type": ["string", "array"], "items": {"type": "string"}, "description": "both (missing), or ids of `ready_tables` in the order they win."},
+    "equal_once": {"type": "boolean", "description": "Rows equal inside one table are counted once (missing: they are repeats)."}
+   },
+   "description": "Rule O: a combination that is in two joined tables with other results. With the same results it is counted once, always. Optional."
   },
   "unanswered": {
    "type": "array",
