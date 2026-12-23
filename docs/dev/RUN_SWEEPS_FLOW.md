@@ -295,3 +295,58 @@ Signed by Yael, tables, truth and the architect, with their texts.
 5. Limits (at least / at most, the target) get no example: a suggested number looks like a recommendation. They show the column's range, "1.9 to 26", when it is known.
 6. Inside a field stay only words of what goes there when it has no label ("a new column's name", "search").
 7. Every field of Sweeps (36 places) now; the other 93 of the app after it, by the same component.
+
+**T. Results follow the way he really concludes (owner, 2026-12-23, in his own words, translated: the most important need of all).** "At the end I try to describe what the run was: the parameters, the scenarios, what I checked, the constraints and what I tried to find. Then: did I manage to find a few good sets, is it robust or singular on a single value. Does a
+working assumption that changes hurt significantly - then another is better. Sometimes there is a parameter one hesitates about in general: is it worth it at all, because for other reasons, not of performance, a certain value is preferred; but if together with the other parameters it gives a good enough result, then maybe it is worth it. And at the end a decision is made. Sometimes the same run is
+run again with a recording along the simulation itself, to show and illustrate what happens in it." The mocks he approved: `sketches/results/` (the editor's; approved 2026-12-23: "yes, build by the sketches, but let the agents agree too").
+The page asks and answers these, in this order, the first answer biggest, each one line until opened (DRAFT, the agents are asked):
+| His question | The page | Exists today |
+|---|---|---|
+| What did I check, and look for? | one closed line: "2 inputs, 2 winds, miss at most 30, smallest miss: 12 of 209 tried"; opened: the values, the scenarios, the limits, the rounds | all of it, in four places |
+| Did I find a few good ones? | the best, and up to two others that are good **and different** (not its neighbours) | ranking; "different" is new |
+| Solid, or standing on one value? | for each: solid / at the edge / a single point, by what its neighbours gave, or "its neighbours were not run" + *Run them* | `sure.py`, `conclude.py` |
+| An assumption turns out otherwise? | the assumption that hurts most, how much, and which of the good ones suffers less | `transfer.py` (TR9), buried in *Decide* |
+| A value I prefer for other reasons? | "Keep gain at 1: the best then is ..., it costs 0.8 (8 %), still within the limit" | `transfer.py` (TR21 options), buried in *Decide* |
+| The decision | *I choose this one* + one sentence why; it heads the page for the boss and the study says it six weeks later | new, one field |
+| Show what happens in it | *Run it again with a recording*: the same command with what makes the program record (kept in the set-up), opened in Recordings | recordings of a set open today; the run is new |
+Nothing is asked that was not declared: no assumption or hesitation marked -> no line, only a quiet *What if ...?* that lets one pick a column.
+
+**T1. Run it again with a recording (owner, 2026-12-23: "it varies a lot; today only by the xml file, but I can add a variable to the run, `xml:record 1`").**
+1. One field in the set-up (Run > Advanced; asked at the first press of *Run it again with a recording*): what makes the program record. Two forms: a variable like the others, with its file (`record` = `1` in `../model/config.xml`: sent among the pairs, so `{{param_count}}` counts it), or words added to the command (`-record`).
+   It is no column: never in Columns, in the count of runs, in the table of all rounds, in what a set is.
+2. **One, or a chosen few (owner, 2026-12-23: "choose a collection of runs that I want with a recording, run only them and keep their recordings").** Tick combinations in the ranking or in Data's table -> "3 ticked: *Run them with a recording* · *Run them* · *Export the runs*"; which scenarios: the worst of each (default), all, or chosen; the number is on the button ("Run 3 with a recording"). Never a whole round by mistake: above 20 it asks.
+   Each run gets a folder of its own (`stat/<study>/recorded_1/run_3`), never in a round's, so its files are known to be its own whatever their names are.
+3. **Nothing opens by itself (owner: "maybe it is better by hand": files are large).** After it a short list stays with the study: combination, scenario, result, its files with their sizes, *Open*; tick several -> *Open together*. Files of the kinds the app opens come first. None found in the run's folder: "the program wrote no recording here" with *Choose the file* / *Choose the folder* by hand, and what was chosen is offered for the others by the same pattern.
+   **Where the recordings are is written down (owner, 2026-12-23: "there must be a reference to where the recordings are, so that they know where to look").** Beside *what makes it record*: *The recording is written to* - by default the run's own folder; else a folder and a name with the run's number, as in the command: `../logs/flight_{{run_index}}.bin`. The mechanism is
+   the one that is there (`question.recordings`: folder + pattern, `find_recordings`), kept on the study and in the template. After the first run it says what it found: "flight_3.bin, 84 MB"; found nothing -> *Choose the file*, and the pattern is made from it. Each recorded run keeps its file in the study, relative to it, and in a `recording` column of the exported table, so a colleague or a script finds it too.
+4. The result is compared with the first run of the same combination: "miss 9.8, as before", or "miss 11.2, it was 9.8: the program does not repeat itself, or it changed".
+5. It opens in Recordings under the combination's name; *Back to the study* is in sight. The recordings stay in the list when the study is opened again; one that was deleted says so.
+
+**T2. The editor's second mocks (`sketches/results/v2/`: results, cases, pictures, boss, columns, run; `#he,dark,<state>`) and what they add to rule T (his texts; the agents are asked).**
+1. The lines are the picture's switch: *If payload is 120?*, *Keep gain at 1?* draw their evidence in the one picture; pressing again returns. *All N* and *Recordings* open in the same place.
+2. *Different* = in separate areas: no path of single steps between them on which every set holds. One area: "66 hold around it", no second. No limit, or no steps: nothing is said.
+3. Always the count: "solid: 6 of 6 beside it hold", "on a single value: 0 of 5"; some not run: "3 of 5 were run".
+4. A preferred value is answered with the best **solid** set that has it; none -> that is said.
+5. One black button by state: runs missing: none; may be luck: *Run it and those beside it again*; nothing holds: *Run between them*; else *Choose one…*; after it *Run it again with a recording*. Rows ticked: the black one moves to their bar.
+6. The app never writes the why; the field starts empty.
+7. What was checked is one closed line above the star, and holds the rounds (L) while all are counted and back; it opens by itself when one is not counted, failed or missing.
+8. A grey star means only "may be luck". Nothing holds, or runs missing: an open circle, no star.
+9. One picture, by the number of goals: one: the goal along the input that moves the best most; two: one against the other; three or more: a line per goal, left is better; 20,000 sets: the same with density, lone sets as dots.
+10. A column says in *What it is*: "assumed 100, may turn out otherwise" (working assumption), "you choose it, rather 1" (new optional field). Several assumptions: the worst one, "2 more" inside it.
+11. The budget (controls / words without table rows, 1440x900): Columns 18 / 160, Run 16 / 110, Data 14 / 130, Results 12 / 120 (+2 / +20 after a decision); one black button; the answer is the largest text. A test holds it, and that every moved control is reached in two presses; *More* has at most 12 lines.
+
+**T3. What the agents changed in the mocks (they win over T, T2 and the pictures; all seven who answered read the page right in 5 seconds).**
+1. **What a value was judged on is always said**: "miss 11.6, the worst of 2 winds, with payload 100. Over the limit if payload is 120." (he: "miss הוא 11.6 ברוח הגרועה, בהנחה ש-payload הוא 100"). "Worst case" alone is never said while an assumption has other values.
+2. "Solid" with its number: "solid: all 6 one step away hold, the worst of them gives 18". Inputs with no steps: never "solid"; "the 5 nearest: 4 hold", dots with no line.
+3. No "dip" and "needle". Title of the picture: "★ stays good when azimuth is a little off; 2 is good only at 120" (he: "★ טוב גם בערכים הסמוכים; 2 טוב רק בנקודה אחת").
+4. The line has one meaning always: only this input moves, the others as in that combination. Labelled at its end: "★, only azimuth changes", "2, only azimuth changes"; broken where a run is missing. Never "the best at each value".
+5. The list: "1 solid place, 1 on a single value" - not "2 good places". "Separate" = no path of steps that hold joins them; combinations between not run: "not known whether they join".
+6. An assumption's line never steers to a place that stands on one value: "2 gives 14.3, but nothing beside it holds".
+7. **Beside the black *Choose one…*, a visible white *Look closer around ★ (12 runs)*** (opens Run on near the best) - in a study that runs. Going on and stopping are both in sight.
+8. **A ready table has no button that runs**: black is *Choose one…*, after it *Page for the boss*. Combinations measured in one scenario only: C4's table (a row per wind) in the place of the big star, points coloured by wind; the tables' chips (L) in sight with two or more tables.
+9. **Columns must look changeable**: *What it is*, *Values to run*, *Good when* always have a field's thin frame; an empty *Good when* of a result says "+ limit or goal" (he: "+ גבול או מטרה").
+10. The same conclusion for an agent: `study-show`, `study-rank`, `sweep` (CLI, MCP) carry `conclusion` {state: ok / luck / none_holds / missing, best, places[] {inputs, goal, beside {hold, run, all, worst}, solid}, assumptions[], preferred[] {column, value, goal, holds, solid}, next, chosen {set, why}}: the page's own function. `study-choose SET --why "..."` (empty why is said); `study-record SETS --yes` answers recordings[] {file, size, same}.
+11. *Choose one…* takes any row of *All N*, or the best shown by a line (gain 1), not only ★ and 2. The heading is then the chosen one; when new results beat it, that is said.
+12. The ways that must stay: Results' *More*: Compare (goals, split by, design choices), Charts, Decide, Together, the journal. Columns' *More*: Table tools, New columns, Monte Carlo, linked, conditions, From a template; a row's menu: file, move, remove, scenario values that count. Data's *More*: groups, Keep / Exclude, colour, columns, *+ Table*. **Nothing moves out of sight before its new way works.**
+13. Order: the conclusion (server, CLI) · Results' head and list · picture, assumption and preference lines · *More* · Columns · Run · Data · the page for the boss · recordings · the budget test.
+Signed by all eight with these texts (2026-12-23).

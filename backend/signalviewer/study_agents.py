@@ -458,7 +458,7 @@ def change_file(path: str, f: Callable[[Dict[str, Any]], Dict[str, Any]]) -> Dic
     with study_lock.writing(os.path.abspath(path)):
         with open(path, encoding="utf-8") as fh:
             before = studies.parse(fh.read(), path)
-        d = f(copy.deepcopy(before))
+        d = studies.portable(f(copy.deepcopy(before)), path, before)
         if d != before:
             _refuse_unfit(before, d)
             text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
@@ -549,7 +549,7 @@ def show(path: str) -> Dict[str, Any]:
         "rounds": [{"round": r.round, "runs": len(r.proposals), "strategy": r.extra.get("strategy"),
                     "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}}}
                    for r in s.history],
-        "points": loop.points(s),
+        "points": loop.counted_points(s),
         "best": _best(s),
     }
     if s.history:

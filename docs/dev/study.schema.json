@@ -993,6 +993,17 @@
      "folder": {
       "type": "string"
      },
+     "program": {
+      "type": "object",
+      "properties": {
+       "name": {"type": "string"},
+       "size": {"type": "integer"},
+       "mtime": {"type": "number"},
+       "sha256": {"type": "string"},
+       "mixed": {"type": "boolean", "description": "Some of its runs were sent again with another file."}
+      },
+      "description": "The program file the round ran (for `python x.py` the script), no folder: a round of another one is said. Optional."
+     },
      "proposals": {
       "type": "array",
       "items": {

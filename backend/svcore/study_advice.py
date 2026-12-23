@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 from typing import Any, Dict, List, Optional
 
 from svcore import launcher, montecarlo, run_pool, values_reader
@@ -35,6 +34,7 @@ TEXTS = {
     "fixed_folder": "Every round would write to the same folder: {words} is typed as it is.",
     "same_command": "Every run would get the same command: nothing in it differs between them.",
     "no_program_folder": "The results go into the program's folder, and it is not known which: say where the program is run from.",
+    "program_folder_gone": "There is no folder {folder} on this PC: say in which folder the program is.",
     "program_not_found": "There is no {program}: say which folder it is run from.",
     "condition": "The condition '{expr}' cannot be read: {why}",
     "condition_names": "The condition '{expr}' uses {names}, which is no input of the study.",
@@ -158,13 +158,14 @@ def _command(s: studies.Study, study: Dict[str, Any], names: Any, path: str, say
     where = launcher.program_dir(s)
     if "{{program_dir}}" in launcher.results_settings(s)["dir"].replace(" ", "") and not where:
         say("no_program_folder", "error", {"field": "program_folder"}, {"code": "choose_folder", "args": {}})
-    elif path and launcher.workers(s):                       # run on this PC: is the program there?
-        prog = submit[launcher._program_words(submit) - 1]
-        is_file = os.sep in prog or "/" in prog or prog.lower().endswith((".exe", ".py", ".bat", ".cmd", ".sh"))
-        full = os.path.join(where, prog)                       # (a full path stays itself)
-        found = any(os.path.isfile(full + x) for x in ("", ".exe")) if where or os.path.isabs(prog) else shutil.which(prog)
-        if is_file and "{{" not in prog and not found:
-            say("program_not_found", "error", {"field": "program_folder"}, {"code": "choose_folder", "args": {}}, program=os.path.normpath(full))
+        return
+    p = launcher.program_file(s) if path else None
+    if p and p["found"] is False:
+        fix = {"code": "choose_folder", "args": {}}
+        if p["folder_gone"] and not os.path.dirname(submit[0]):
+            say("program_folder_gone", "error", {"field": "program_folder"}, fix, folder=p["folder_gone"], program=p["path"])
+        else:
+            say("program_not_found", "error", {"field": "program_folder"}, fix, program=p["path"])
 
 
 def _goal(study: Dict[str, Any], cols: List[Dict[str, Any]], say: Any) -> None:
