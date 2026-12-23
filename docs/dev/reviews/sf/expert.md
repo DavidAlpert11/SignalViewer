@@ -43,3 +43,10 @@ A clear optimum and "all fail narrowly" ("the first holds at 81.3") are already 
 - Not checked: limits that cut the grid into pieces; rounds packed near the best. The prototype takes 8 s on 30 000 sets: use `Grid.steps()`, or stay silent above 5000.
 
 About 90 lines. If only one is built: 1; next 2.
+
+**As built (SF-8; `svcore/sweep/conclude.py`, `conclusion.py`; `expert/check.py` is the full check)**
+- Read on the sets that hold only. *End of the range*: the last step gains more than 0.75 (was 0.5) of the one before. *Luck* with limits that took sets out: 60 steps, not 30.
+- Noise, 4400 tables: nothing but *may be luck* (87-92 % where there are 30 steps). Smooth functions, 5400 tables, a third of them out by a limit in half: end of range wrong 1 of 406 without noise (5 of 289 with a limit),
+  24 of 466 with noise (25 of 360 with a limit); together 8 of 746; *may be luck* said wrongly in 17 tables. *Does not matter* is never said with noise.
+- The one cut that separates (Data): 8 sets on each side at least, 9 of 10 right each way. Never found in 9000 tables where which sets hold was a draw.
+- Solid, edge, single value, separate places: held against a plain count in `tests/test_sweep_conclusion.py`, with 0, 15 and 40 % of the runs missing.

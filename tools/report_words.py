@@ -25,6 +25,7 @@ REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "r
           "rpFlightOne", "rpFlightJoined", "rpFlightSpan", "rpFlightSecs", "rpFlightMins", "rpHTrajectory", "rpTitleFlights", "rpHScenarios", "rpHTracksTogether", "rpHSignalsDiffer", "rpHTrack", "rpHStates", "rpChainChecked",
           "rpChainMethod", "rpChainFidelity", "rpChainIdentify", "rpHMarked", "rpMarkedHint", "rpIntroSweeps",
           "rpIntroCombined", "rpHSweeps")
+CONCLUDE = re.compile(r'\b(cc_[a-z_]+):\s*"((?:[^"\\]|\\.)*)"')       # what a Sweeps table says (svcore/sweep/conclude.py)
 STAGE = re.compile(r'\b(gncStage_[a-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
 HEAD = '''"""The page's strings the server also says (1.50) - the automatic check's findings for [[health]] (`h_<code>_<level>`,
 frontend/src/i18n/flightlog.ts) and the automatic report's title and headings (live.ts) for the command line's
@@ -53,6 +54,7 @@ def words(lang: str) -> dict:
     # the chain's stages (files.ts) - the chain report's headings
     for m in STAGE.finditer(_read(*sub, "files.ts")):
         out[m.group(1)] = json.loads('"' + m.group(2) + '"')
+    out.update({m.group(1): json.loads('"' + m.group(2) + '"') for m in CONCLUDE.finditer(_read(*sub, "sweepsConclude.ts"))})
     # each threshold's name, as Settings ▸ Events found by themselves says it (a report says which thresholds judged)
     for m in LABEL.finditer(_read(*sub, "app.ts")):
         if not m.group(1).endswith("Hint"):

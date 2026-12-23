@@ -53,7 +53,8 @@ def test_the_numbers_of_a_known_table():
     best = s["best"][0]
     assert best["values"]["kp"] == 0.3 and best["failRate"] == 0 and best["runs"] == 4 and best["scenarios"] == 2
     assert best["worst"]["track_error_deg"] == pytest.approx(4.0, abs=0.2)          # the worst case over the scenarios
-    assert {"kind": "edge", "param": "kp", "side": "hi", "value": 0.3} in a["next"]
+    # SF-8: nine sets are too few to say more than that the best is at an end (a chance best is there 41 % of the time)
+    assert "kp" in a["at_end"] and a["said"] == [] and a["next"] == []
 
 
 def test_directions_failures_and_what_has_no_result():
@@ -94,7 +95,7 @@ def test_the_part_answers_first(tmp_path):
     assert md.index("**The answer:** the best set by its worst case: kp 0.3 · filt") < md.index("## The table")
     assert "one point to check - crashed: 2 of 36 runs" in md and "At a glance:** Runs **36** · Parameter sets **9** · Scenarios **2**" in md
     assert "| track_error_deg | kp 100 %" in md and "| settle_time_s | wind 100 %" in md
-    assert "## What moves each result" in md and "## The sets that hold up" in md and "**kp**: the best set has the largest value tried (0.3)" in md
+    assert "## What moves each result" in md and "## The sets that hold up" in md and "Nothing stands out in these runs." in md
     assert "*From gains.csv.*" in md                     # which table: a report may hold several
     assert "data:image/png;base64," in md and not [it for it in items if it.get("kind") == "error"]
     # under a section of its own: its headings one level down; [[sweep]] with no goal set reads the table the same way

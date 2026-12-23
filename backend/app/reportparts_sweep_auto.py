@@ -8,6 +8,7 @@ import numpy as np
 
 from app.reportparts_base import PALETTE, Part, fmt, table
 
+NOT_YET = ("few", "chance")
 W: Dict[str, Dict[str, Any]] = {
     "en": {
         "src": "*From {src}.*", "lead": "**{rows} runs: {sets} × {scen}.**", "lead_flat": "**{rows} runs, {sets}.**",
@@ -40,10 +41,7 @@ W: Dict[str, Dict[str, Any]] = {
         "sets_fail": "Failed",
         "pareto": "{p} of the {n} sets are on the front: none of the others beats one of them on every result - the choice between them is a trade-off.",
         "never_n": "{k} of the {n} sets never failed in any scenario.",
-        "edge_hi": "**{p}**: the best set has the largest value tried ({v}) - try beyond it.",
-        "edge_lo": "**{p}**: the best set has the smallest value tried ({v}) - try below it.",
-        "gaps": "{m} of the {f} combinations of the inputs were never run - Sweeps ▸ Next runs proposes where to fill in.",
-        "inter": "**{c}**: {p} of its spread is not explained by one input alone - the inputs act together: look at pairs (Sweeps ▸ Map).",
+        "gaps": "{m} of the {f} combinations of the inputs were never run - Sweeps ▸ Run proposes where to fill in.",
         "next_none": "Nothing stands out: the best set is inside the ranges tried and the grid is complete.",
         "no_dir": "No result's direction is known from its name (an error, a time, an energy - smaller is better): set a goal in Sweeps to rank the sets.",
         "none": "*The table has no parameter column and no result column to read.*",
@@ -64,6 +62,7 @@ W: Dict[str, Dict[str, Any]] = {
                       "Sweeps ▸ Columns and goal and make the report again; on the command line, `--goal COLUMN:min` (or `:max`).",
         "cannot_dir_hl": "the sets were not ranked: no result's name says whether smaller or larger is better",
         "sampled": "The inputs were sampled over their ranges, not run as a grid of values.",
+        "next_none_end": "Nothing stands out in these runs.",
         "next_none_s": "Nothing stands out: the best set is inside the ranges tried.",
         "next_ask": "First say what the columns are (above): what to try next follows from it.",
         "part_none": "None of the {n} sets ({p}) ran at every value of {h}, so there is no one best set over all of them. The best at each, by {c}:",
@@ -103,10 +102,7 @@ W: Dict[str, Dict[str, Any]] = {
         "sets_fail": "נכשל",
         "pareto": "{p} מתוך {n} הסטים על החזית: אף אחד מהאחרים לא עדיף על אחד מהם בכל התוצאות - הבחירה ביניהם היא פשרה.",
         "never_n": "{k} מתוך {n} הסטים לא נכשלו באף תרחיש.",
-        "edge_hi": "**{p}**: לסט הטוב ביותר יש הערך הגדול ביותר שנוסה ({v}) - כדאי לנסות מעבר לו.",
-        "edge_lo": "**{p}**: לסט הטוב ביותר יש הערך הקטן ביותר שנוסה ({v}) - כדאי לנסות מתחתיו.",
-        "gaps": "{m} מתוך {f} הצירופים של הקלטים לא הורצו מעולם - Sweeps ▸ הריצות הבאות מציע איפה להשלים.",
-        "inter": "**{c}**: {p} מהפיזור שלה לא מוסבר על ידי קלט אחד לבדו - הקלטים פועלים יחד: כדאי להסתכל על זוגות (Sweeps ▸ מפה).",
+        "gaps": "{m} מתוך {f} הצירופים של הקלטים לא הורצו מעולם - מעטפות ריצה ▸ הרצה מציע איפה להשלים.",
         "next_none": "שום דבר לא בולט: הסט הטוב ביותר בתוך הטווחים שנוסו והרשת שלמה.",
         "no_dir": "לאף תוצאה אין כיוון שידוע מהשם שלה (שגיאה, זמן, אנרגיה - קטן יותר עדיף): הגדירו מטרה ב-Sweeps כדי לדרג את הסטים.",
         "none": "*בטבלה אין עמודת פרמטר ואין עמודת תוצאה לקרוא.*",
@@ -125,6 +121,7 @@ W: Dict[str, Dict[str, Any]] = {
                       "ומפיקים את הדוח מחדש; בשורת הפקודה, `--goal COLUMN:min` (או `:max`).",
         "cannot_dir_hl": "הצירופים לא דורגו: השם של אף תוצאה לא אומר אם קטן או גדול עדיף",
         "sampled": "הקלטים נדגמו על פני הטווחים שלהם, ולא הורצו כרשת של ערכים.",
+        "next_none_end": "שום דבר לא בולט בריצות האלה.",
         "next_none_s": "שום דבר לא בולט: הצירוף הטוב ביותר בתוך הטווחים שנוסו.",
         "next_ask": "קודם אומרים מה העמודות (למעלה): מה לנסות עכשיו נגזר מזה.",
         "part_none": "אף אחד מ-{n} הצירופים של {p} לא נבדק בכל הערכים של {h}, ולכן אין צירוף אחד שהוא הטוב ביותר בכולם. הטוב ביותר בכל ערך, לפי {c}:",
@@ -151,7 +148,9 @@ def _v(v: Any) -> str:
 
 
 def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = "") -> None:
+    from app.report_words import WORDS
     from svcore.sweep.auto import analyse
+    from svcore.sweep.conclude import worded
     lang = p.lang if p.lang in W else "en"
     w = W[lang]
     a = analyse(df, roles)
@@ -160,6 +159,7 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
         return
     sets = a["sets"]
     fails = a["failures"]
+    told = [(x, worded(x["code"], x["args"], WORDS[lang], "cc_")) for x in a["said"]]
     h = "#" * min(6, max(2, p.level + 1)) + " "        # its sections one level under where it sits (a report of tables: ##)
     # ---- the answer first
     if src:                                             # which table: a report may hold several
@@ -201,6 +201,9 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
             fail = w["never"].format(f=f0) if b["failRate"] == 0 else w["fails"].format(f=f0, p=_pct(b["failRate"]))
         name = " · ".join("%s %s" % (k, _v(v)) for k, v in b["values"].items())
         p.say(w["best" if sets["scenarios"] else "best_flat"].format(set=name, worst=worst or "—", fail=fail))
+        for x, t in told:                               # not yet the answer: said with it, not among the tips
+            if x["code"] in NOT_YET:
+                p.say(t)
         first = next(iter(b["worst"].items()), None)
         p.hl("info", 0.6, w["answer_flat" if flat else "answer"].format(set=name, worst=bound(first[0]).format(
             c=first[0], v=fmt(first[1])) if first else "—"), key="sweep:best")
@@ -307,18 +310,14 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
     p.say(h + w["h_next"])
     tips: List[str] = []
     for n_ in a["next"]:
-        if n_["kind"] == "edge":
-            tips.append(w["edge_hi" if n_["side"] == "hi" else "edge_lo"].format(p=n_["param"], v=_v(n_["value"])))
-        elif n_["kind"] == "gaps":
+        if n_["kind"] == "gaps":
             tips.append(w["gaps"].format(m=n_["missing"], f=n_["full"]))
-    for c, d in drv.items():
-        if d["together"] >= 0.25:
-            tips.append(w["inter"].format(c=c, p=_pct(d["together"])))
+    tips = [t for x, t in told if x["code"] not in NOT_YET] + tips
     if first_cannot:                                     # nothing was judged: nothing "stands out" or not
         tips = [w["next_ask"]]
     elif sets and not sets["whole"]:
         tips.insert(0, w["part_next"].format(h=names_h))
-    p.say("\n".join("- " + t for t in tips) if tips else w["next_none_s" if a["sampled"] else "next_none"])
+    p.say("\n".join("- " + t for t in tips) if tips else w["next_none_end" if a["at_end"] or told else "next_none_s" if a["sampled"] else "next_none"])
 
 
 def _style_axes(ax) -> None:

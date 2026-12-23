@@ -190,7 +190,7 @@ def _prepared(tid: str, q: Dict):
     t = _get(tid)
     q = counting_of(t, q)
     key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("cells"), q.get("rowFilter"),
-                      q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted")], sort_keys=True, default=str)
+                      q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted"), q.get("assumed")], sort_keys=True, default=str)
     if t.get("prepKey") != key:
         try:
             t["prep"] = sweep.prepare(t["df"], q)

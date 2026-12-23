@@ -508,6 +508,16 @@ def _best(s) -> Optional[Dict[str, Any]]:
     return out
 
 
+def _concluded(s: Any) -> Optional[Dict[str, Any]]:
+    """The page's conclusion of the rounds; None: no results to read yet."""
+    from svcore.sweep.from_study import conclusion_of_study
+    from svcore.sweeps_common import StudyError
+    try:
+        return conclusion_of_study(s)
+    except (StudyError, OSError, ValueError):
+        return None
+
+
 def show(path: str) -> Dict[str, Any]:
     """The study as an agent reads it: the space, round 1, the next round, the run, the stop, the judge, the option tree
     and its branches (each one's best), the rounds done, the loop's points and the best set."""
@@ -550,7 +560,7 @@ def show(path: str) -> Dict[str, Any]:
                     "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}}}
                    for r in s.history],
         "points": loop.counted_points(s),
-        "best": _best(s),
+        "best": _best(s), "conclusion": _concluded(s),
         "interrupted": loop.interrupted(s),
     }
     if s.history:
@@ -622,6 +632,9 @@ def cmd_show(a: argparse.Namespace) -> int:
         if m and "compare" in b:
             from svcore.montecarlo import verdict_text
             print(f"    {verdict_text(b['compare'], m['statistic'])}")
+    from svcore.sweep.conclusion import lines_of
+    for line in lines_of(d["conclusion"]) if d["conclusion"] else []:
+        print("  " + line)
     for x in (d.get("options") or {}).get("branches", []):
         bb = x["best"] or {}
         print(f"  branch {x['branch']}{' (stopped)' if x['stopped'] else ''}: "

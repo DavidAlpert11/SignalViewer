@@ -81,7 +81,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - Before any round: `signalviewer-cli study-preview STUDY --json` - the sets, the exact commands, the folders, what is
      missing; exit 1: not ready, say why. One run first: `study-try STUDY --yes` (`outputs_found`: the results it wrote
      that the study does not have; `--take-outputs miss,time` adds them).
-   - The space (Columns and goal) and the round (Next runs): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
+   - The space (Columns and goal) and the round (Run): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
      counts them; `signalviewer-cli study-set STUDY --space "Kd=1:1:15, 18" --space wind=0,5,10 --start-pick spread
      --start-n 20` changes them.
    - The next round's engine: `signalviewer-cli study-set STUDY --strategy pool|near|genetic|external|manual`
@@ -160,6 +160,11 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    Older results in a file: ask the user whether they are of the same program and version, then `study-add-table STUDY
    old.csv --as join --dry-run` (counted with the rounds) or `--as compare` (beside them; also when not sure). Exit 2: it
    lists questions (units, an input the file lacks) with the flags that answer them - ask the user, never guess.
+   **What it means: `conclusion`** in `study-show`, `study-rank` and `sweep` (`--json`) - the page's own. Say its sentences
+   (`text`) in this order: `best.judged` (what it was judged on), `places[].said` (solid, or on a single value), then
+   `assumptions[]`, `preferred[]`, `said[]`. `state` is not `ok`: there is no final best yet (`luck`: it may be chance; `missing`:
+   runs did not come back; `none_holds`: say `closest`). Never call a place solid unless `stands` is `solid`.
+   The decision is the user's: `study-choose STUDY best --why "their reason, in their words"` (or `gain=2,delay=0.1`).
    To show what happens inside a run: `study-record STUDY --top 2 --record-value "../model/config.xml:record=1" --yes --json`
    (or `--sets azimuth=60,distance=1800`, `--record-words=-record`): the same runs again with a recording, no round; the answer
    has each one's `files` and `same_as_before` (false: the program does not repeat itself, or it changed - say so). No file

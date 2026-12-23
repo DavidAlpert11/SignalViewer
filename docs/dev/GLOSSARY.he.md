@@ -20,6 +20,9 @@ uses most (`grep -rho "<word>" frontend/src/i18n/he | wc -l`) and add it here.
 | tab (of plots) | לשונית, לשוניות (feminine: הלשונית הזו, לשונית חדשה) | טאב, טאבים | The Tab character (a separator): "תו Tab". `test_a_tab_is_lashonit` checks the UI, the backend, the examples, the docs and the README. |
 | tolerance | טולרנס | | |
 | run | ריצה, ריצות | | "הרצה" for the act of running (ההרצות הבאות - the runs to make next, in Sweeps). |
+| combination (Sweeps: a value for every input that is chosen; "set" in the code) | צירוף, צירופים | סט, סטים | The Sweeps screens; older reports still say סט. |
+| solid (a combination whose neighbours hold too) | יציב | רובסטי | On one value only: "על ערך בודד"; not known: "לא ידוע אם הוא יציב". |
+| one step away (the next value of one input) | במרחק צעד אחד | | |
 | state (a signal of discrete values) | מצב | | |
 
 The check: `backend/tests/test_hebrew_glossary.py` fails on a word of the "Not" column (and on "אות" for a data

@@ -674,6 +674,12 @@ def rename_column(d: Study, old: str, new: str) -> Study:
     for k in ("scenarios", "ranges"):
         if isinstance(st.get(k), dict):
             st[k] = {t: key(v) for t, v in st[k].items()}
+    for k in ("prefer", "assumed"):
+        if isinstance(d.get(k), dict):
+            d[k] = key(d[k])
+    if isinstance(d.get("chosen"), dict):
+        d["chosen"] = {**d["chosen"], "set": key(d["chosen"].get("set") or {}),
+                       **({"best": {**d["chosen"]["best"], "set": key(d["chosen"]["best"].get("set") or {})}} if isinstance(d["chosen"].get("best"), dict) else {})}
     for t in d.get("tables") or []:
         for k in ("roles", "drop") + (("fill", "only") if kept else ()):
             if k in t:
