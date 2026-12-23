@@ -11,6 +11,8 @@
 
 - **Sweeps: *Back to my study*.** Opening an example, a template, another study or a new one no longer replaces the study you are building: it waits whole, unsaved changes included and also with no file yet, and one line brings it back - also after the app was closed.
 
+- **Sweeps from the command line and by an AI agent, whole.** `study-new` reads a command line that works, a table or a saved set-up; `study-set` sets columns, goal and limits; `study-preview`, `study-try`, `study-rounds`, `study-setup`, `study-report`, `study-stop` and `study-help` do what the screens do. Every ranking answer says which rounds and runs it was computed on. `open` takes a study to Sweeps and `view` says which one is open.
+
 ### Fixed
 
 - **Sweeps: the table of all rounds follows your columns.** Its columns are the columns of now, in your order, with each run's number. A renamed column has one name in every round, an added one has the value you gave for the earlier rounds. Renaming a column after a round no longer breaks the next one.
@@ -26,7 +28,7 @@
 - **Sweeps, ready tables: "0 hold" when each set was measured in only some scenarios.** The answer is now by what was measured: how many hold, the best at each scenario and in each table. Merged tables are compared, and their file name is no longer a condition.
 - **Sweeps: columns' roles are guessed from names and data together**, and each guess says why. The merged or added table is the one you work on, by its own name in the tab and the report. When a condition is not used, the page and the report say so.
 - **The automatic report says when it could not judge a table**, and what to do (it said all was well).
-- *Near the best* never leaves the range you typed, never refines a typed list and keeps whole numbers whole. A limit on an input (azimuth >= 80) also stops new runs that could not meet it.
+- *Near the best* never leaves the range you typed, never refines a typed list, keeps whole numbers whole and goes down by round steps (500 to 50: 1750, 1800 - not 1748). A limit on an input (azimuth >= 80) also stops new runs that could not meet it.
 - **Sweeps: values typed as a list (`10, 20, 40`) left round 1 with nothing to run** ("list index out of range" under the command). One scenario with no values made a round drop all its other scenarios.
 - **Sweeps: after a round 1 that failed whole, other columns were not sent.** The app sent round 1 again with the old columns; it is now made again from the columns of now.
 - **Sweeps, *Start over* lost what was typed since the last save** (new columns); the study is saved first.
@@ -36,7 +38,7 @@
 
 ### Changed
 
-- **Command line:** `study-loop` asks before it runs your programs; scripts need `--yes`. `study-set --set` refuses unknown fields and wrong values and leaves the file as it was. `sweep` compares several tables; an unknown `--role` is an error, and it exits 0 when sets hold where they were measured.
+- **Command line:** `study-next` proposes the round as the study says, not always near the best; `study-loop --json` and `study-submit --json` print JSON only. `study-loop` asks before it runs your programs; scripts need `--yes`. `study-set --set` refuses unknown fields and wrong values and leaves the file as it was. `sweep` compares several tables; an unknown `--role` is an error, and it exits 0 when sets hold where they were measured.
 
 ## 1.62.0 – 2026-12-23
 

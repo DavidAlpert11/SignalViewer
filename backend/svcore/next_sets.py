@@ -64,7 +64,8 @@ def _typed(name: str, p: studies.SearchParam) -> studies.SearchParam:
     return studies.SearchParam(min=min(vals), max=max(vals), values=vals, extra=p.extra) if vals else p
 
 
-REFINE = 8          # near the best goes down to this part of a typed range's step
+REFINE = (8, 10, 5, 4, 2)   # near the best goes down to about an eighth of a typed range's step - the first part that keeps
+#                             the typed values themselves on the grid and reads as a person would write it (500 -> 50, not 62)
 
 
 def _refined(p: studies.SearchParam) -> studies.SearchParam:
@@ -77,7 +78,7 @@ def _refined(p: studies.SearchParam) -> studies.SearchParam:
     v = np.sort(np.asarray(p.values, float))
     step = float(np.min(np.diff(v)))
     whole = bool((v == np.round(v)).all()) and not p.extra.get("fractions")
-    fine = max(1.0, float(np.floor(step / REFINE))) if whole else step / REFINE
+    fine = next((step / d for d in REFINE if float(step / d).is_integer()), 1.0) if whole else step / 10
     return studies.SearchParam(min=float(v[0]), max=float(v[-1]), step=fine, integer=whole, extra=p.extra)
 
 
