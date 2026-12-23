@@ -46,7 +46,8 @@ import DataCenter from "./DataStep";
 import { NowShown } from "./DataParts";
 import GroupsPanel from "./GroupsPanel";
 import ResultsCenter from "./ResultsStep";
-import Navigator from "./Navigator";
+import DataSide from "./DataSide";
+import { useStudySide } from "../../sweeps/studySide";
 import NextStep from "./NextStep";
 import { RolesCenter, RolesSide } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
@@ -64,6 +65,7 @@ import { chooseNewStudy, closeStudy, openStudyFile, redoStudy, showStudyTable, u
 import { onPlaceRequest, onStudyRequest, placeAsked, takePlace, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
+import { fromRecordings } from "../../sweeps/strip";
 import { STUDY_EXT, openFolder, openStudy, openStudyPath, openTable, saveStudy } from "../../sweeps/fileMenu";
 import { saveTemplate } from "../../sweeps/setups";
 import "./sweeps.css";
@@ -173,17 +175,20 @@ function StudyFlow() {
   const cs = useStudyPanel((s) => (s.demo ? null : s.study));
   const [navW, setNavW] = usePanelWidth("swNav", 260);
   const box = useRef<HTMLDivElement>(null);
+  const ofStudy = useStudySide();
   const empty = <p className="empty-note sw-flow-empty">{t("flNeedsTableHint")}</p>;
   let body: React.ReactNode;
   if (step === "data") {
-    // the problem: its tables (layers of runs) on the start side, the table's data (or what to do first) in the middle
+    // the groups and what is shown now on the start side (a study of several systems: its systems too), the data in the middle
     const middle = common && demo && part === "about" ? <div className="cp-panel dm-panel dm-about"><HowItWorks /></div>
       : study && part !== "data" ? <StudyView study={study} /> : <NoRuns step="data" />;
+    const own = !!study && part !== "data" && part !== "about", side = ofStudy || (own && (!!study.answer || study.evaluating));
+    // (one tree with the side or without it: what is open in the middle stays open when the groups come and go)
     body = (
-      <div className="sw-ws" ref={box} style={{ gridTemplateColumns: `${navW}px minmax(0, 1fr)` }}>
-        <Navigator>{study?.answer && part !== "data" && part !== "about" && <><GroupsPanel study={study} /><NowShown study={study} /></>}</Navigator>
-        <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: navW - 3 }} width={navW} setWidth={setNavW} grow={+1} def={260}
-          max={() => Math.min(480, (box.current?.clientWidth ?? window.innerWidth) - MIN_MIDDLE)} />
+      <div className="sw-ws" ref={box} style={{ gridTemplateColumns: side ? `${navW}px minmax(0, 1fr)` : "minmax(0, 1fr)" }}>
+        {side && <DataSide>{own && study.answer && <><GroupsPanel study={study} /><NowShown study={study} /></>}</DataSide>}
+        {side && <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: navW - 3 }} width={navW} setWidth={setNavW} grow={+1} def={260}
+          max={() => Math.min(480, (box.current?.clientWidth ?? window.innerWidth) - MIN_MIDDLE)} />}
         {middle}
       </div>
     );
@@ -214,6 +219,7 @@ function NoRuns({ step }: { step: "data" | "results" }) {
   const cs = useStudyPanel((s) => s.study);
   const rounds = cs?.history?.length ?? 0;
   const ready = cs ? readiness(cs).missing.length === 0 : false;
+  const hasRuns = useApp((s) => s.runs.length > 0);
   return (
     <div className="empty-state sw-no-runs" data-empty={step}>
       {step === "results" && rounds > 0 && <BestRun />}
@@ -224,7 +230,9 @@ function NoRuns({ step }: { step: "data" | "results" }) {
           void showStudyTable(cs.tables[0].id).then(() => goFlow(step)).catch(notifyError); }}>{t("brOpenAll")}</button>}
         {!rounds && !ready && <button className="btn primary sw-to-columns" onClick={() => goFlow("columns")}>{t("swStepColumns")}</button>}
         <button className={`btn ${!rounds && ready ? "primary" : "outline"} sw-to-next`} onClick={() => goFlow("next")}>{t("swCenterNext")}</button>
-              </div>
+        {step === "data" && !rounds && <button className="btn ghost sw-nav-add" onClick={() => openTable(t("swAddTable"))}>{t("swAddTable")}</button>}
+        {step === "data" && !rounds && hasRuns && <button className="btn ghost sw-nav-recordings" onClick={fromRecordings} title={t("swFromRecordingsHint")}>{t("swFromRecordings")}</button>}
+      </div>
     </div>
   );
 }

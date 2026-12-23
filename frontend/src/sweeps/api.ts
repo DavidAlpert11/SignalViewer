@@ -75,7 +75,9 @@ export type TableRecipe =
   | { path: string; merged?: { path: string; keys?: string[]; prefer?: string }[] }
   | { merge: MergeSpec & { parts: TableRecipe[] } };
 /** A merge of the Data step: rows added (concat) or side by side on key columns (join). */
-export interface MergeSpec { names: string[]; how: "concat" | "join"; keys: string[]; source: string; dedupe: boolean }
+export interface MergeSpec { names: string[]; how: "concat" | "join"; keys: string[]; source: string; dedupe: boolean;
+  /** rule O: a combination that is in two of the tables - both, one table's (the first named wins), or compared (apart) */
+  doubles?: { keys: string[]; keep: "both" | "apart" | string[] } }
 export interface SweepOpened {
   id: string; path: string; name: string; rows: number; columns: SweepColumn[];
   head: (number | string | null)[][]; summary: SweepSummary; seconds: number;
@@ -87,9 +89,13 @@ export interface SweepOpened {
 }
 
 import type { WireCol } from "./decode";
+import type { Doubles, Show, StripWarning } from "./stripApi";
 import type { RunSelection, WireFilter } from "./selection";
 import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, LeftOut, Missed } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
+
+/** The study a table belongs to and its choices of what is counted (backend svcore/counted.of_table). */
+export interface CountsBlock { path: string; table: string; not_counted: number[]; left_out: number[]; gone_on_without: number[]; tables_not_counted: string[] }
 
 /** What the server is asked: the roles of the columns and the question. */
 export interface WireQuestion {
@@ -107,6 +113,9 @@ export interface WireQuestion {
   rankBy?: "pareto";
   cells?: CellFix[];
   rowFilter?: string;
+  /** rule L: what is counted, as the page has it now (its unsaved ticks too) - a study's rounds and tables, or ready tables */
+  study?: CountsBlock;
+  sources_not_counted?: string[];
   /** SX3: the design choices (read by /api/sweep/options; the rest of the server ignores it) */
   options?: OptionNode;
   /** MC: how a set's samples are judged - sent only with a column of role mc_seed (the server turns Monte Carlo on
@@ -125,6 +134,8 @@ interface WireAnswer {
   newHolds?: Record<string, (string | number)[]>;
   monteCarlo?: McAnswer;
   missed?: Missed; leftOut?: LeftOut[];
+  /** C1, A4: what is not as it should be in what was counted (the strip words it) */
+  warnings?: StripWarning[];
 }
 export interface SetDetail {
   params: Record<string, string | number | null>;
@@ -250,7 +261,7 @@ export const sweepApi = {
       .then((r) => { noteRows(id, r.rowsAll ?? r.rows); return r; }),
   combine: (ids: string[], spec: MergeSpec, name: string) => call<SweepOpened>("/api/sweep/combine", { ids, ...spec, name }).then(opened),
   combinePreview: (ids: string[], spec: MergeSpec) =>
-    call<{ rows: number; partial: string[]; common: string[]; error: string }>("/api/sweep/combine", { ids, ...spec, preview: true }),
+    call<{ rows: number; partial: string[]; common: string[]; error: string; doubles: Doubles | null; repeated?: { name: string; rows: number }[] }>("/api/sweep/combine", { ids, ...spec, preview: true }),
   build: (recipe: TableRecipe, name: string) => call<SweepOpened>("/api/sweep/build", { recipe, name }).then(opened),
   drop: (id: string) => call<{ ok: boolean }>("/api/sweep/drop", { path: id }),
   values: (id: string, column: string) => call<{ values: [string | number, number][]; total: number; numeric: boolean }>("/api/sweep/values", { id, column }),
@@ -269,7 +280,7 @@ export const sweepApi = {
     call<{ total: number; offset: number; columns: string[]; rows: (string | number | null)[][]; index: number[] }>(
       `/api/sweep/rows?id=${encodeURIComponent(id)}&offset=${offset}&limit=${limit}${sort ? `&sort=${encodeURIComponent(sort)}&desc=${!!desc}` : ""}`),
   /** the same page, of the lines the plot above it keeps (`question`: none before a column is a parameter) */
-  rowsOf: (id: string, of: { question?: WireQuestion; select: { filters: Record<string, WireFilter>; sets?: number[] | null } }, offset: number, limit: number, sort?: string, desc?: boolean) =>
+  rowsOf: (id: string, of: { question?: WireQuestion; show?: Show; select: { filters: Record<string, WireFilter>; sets?: number[] | null } }, offset: number, limit: number, sort?: string, desc?: boolean) =>
     call<{ total: number; offset: number; columns: string[]; rows: (string | number | null)[][]; index: number[] }>("/api/sweep/rows", { id, ...of, offset, limit, sort: sort ?? null, desc: !!desc }),
   /** the Data step's lines: every run up to `cap`, else a sample of those `filters` keep (+ the picked run) */
   raw: (id: string, draw: { cap: number; filters?: Record<string, WireFilter>; picked?: number | null; over?: string;

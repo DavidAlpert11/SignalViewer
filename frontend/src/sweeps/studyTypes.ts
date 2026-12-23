@@ -277,6 +277,8 @@ export interface LoopProgress {
   points: { round: number; runs: number; best: number | null; gap_pct: number | null; goal?: string | null;
     /** MS-1: judged by the goal of now; the first round of another goal than the round before (absent: older servers) */
     current?: boolean; new_goal?: boolean;
+    /** false: the round is not in the calculation */
+    counted?: boolean;
     /** MC: a round of more samples for the leaders only; the leaders not told apart yet; the paired verdict */
     samples?: boolean; mc_open?: boolean; mc_verdict?: "better" | "cannot_tell" | "too_few" | null }[];
   best: { values: Values; score: number } | null;
@@ -379,4 +381,6 @@ export interface SentTable extends Pick<RoundTable, "round" | "total" | "shown" 
 export interface TryRun {
   command_text: string; cwd: string; folder: string; results_dir: string; pattern: string; exit_code: number; timed_out: boolean; limit_s: number;
   seconds: number; output: string; files: string[]; matched: number; rows: number; columns: string[]; sample: (string | null)[][]; missing_outputs: string[];
+  /** program_changed with no round of its own: another build than the last round's */
+  warnings?: { code: string; was_round?: number }[];
 }

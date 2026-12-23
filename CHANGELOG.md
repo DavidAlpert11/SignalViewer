@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Sweeps, *Data* and *Results*: one strip on top says and decides what is computed** - a chip per round or table, a field from seven rounds (`1-5, 9`), and a sentence that names every run left out. *Show* beside the plot only looks and changes no number. A table from outside joins a study or is only compared with it, without opening everything again; double rows are said and chosen.
+- **Sweeps, *Results*: *Export the best*** (the best, the best 10, all that hold; CSV or Excel, each with the command that runs it), how sure the best is, and ***Page for the boss***. The report's table no longer follows filters made in Data's plot.
 - **Sweeps, the steps: Columns and goal · Run · Data · Results.** A ready table has no Run until you ask for it (*Run more from the app…*) and opens on its data. Every round opens Results when it ends, and its button plans the next one.
 - **Sweeps: one parallel plot, in *Data***, a line per combination or per run, with the table of the same lines under it; the best is thick, with a star. *Results* starts with the best and all its values, then the ranking and why the others do not hold. What you filter in Data no longer changes the ranking.
 - **Sweeps, *Next runs*: the program, the real command of the selected run and the results folder in three rows**; the runs about to be sent always in sight, one tick per set; everything else in *Advanced*. What would make a round fail is said at its field with a button that fixes it, and the run button waits. Values changed since the last round are what the next round runs, and it says so. *Try one run* offers to add the outputs it wrote. *Export the runs* has the full command of each.

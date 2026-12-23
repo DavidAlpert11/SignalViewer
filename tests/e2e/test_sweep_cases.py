@@ -121,7 +121,7 @@ def test_a_case_shows_its_own_table_when_another_is_open(pg):
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)
     pg.wait_for_function("window.__svSweeps.col('Kp') && window.__svSweeps.idle()", timeout=30000)   # the case's table is the shown one
     pg.locator(".sw-step-btn[data-flow=data]").click()                       # the earlier table chosen again by hand ...
-    pg.locator(".sw-nav-table[data-nav=table]").first.click()
+    pg.locator(".sw-tbl-pill").first.click()
     pg.wait_for_function("!window.__svSweeps.col('Kp')")
     box.locator(".cs-results").click()                                       # ... Open Results is still the case's
     pg.wait_for_selector(".sw-flow[data-flow=results]")

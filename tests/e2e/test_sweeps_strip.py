@@ -1,0 +1,174 @@
+"""Rules L - O, the strip on top of Data and Results: a round ticked, *Only this*, the field from seven rounds, the sentence, a
+table from outside only compared; ready tables join at once; the best exported and the page for the boss."""
+import json
+import os
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
+from test_sweeps_flow import _bar_menu, _close_studies, _idle, _open_table, _optimize, _step, _to_sweeps  # noqa: E402
+
+COUNTED = "Array.from(document.querySelectorAll('.tp-chip')).filter((e) => e.dataset.counted === '1').map((e) => e.dataset.chip).join()"
+
+
+def _study(folder, rounds, not_counted=()):
+    """A study whose rounds ran already (run 1 of the last round failed)."""
+    hist, n = [], 0
+    for k in range(1, rounds + 1):
+        at, runs, rows = f"next/round_{k}", [], []
+        (folder / at).mkdir(parents=True)
+        for i, az in enumerate((40 + k, 50 + k, 60 + k)):
+            n += 1
+            bad = k == rounds and i == 0
+            runs.append({"run_id": f"r{n}", "run_index": n, "table": "T1", "values": {"azimuth": az}, "reason": "start", "state": "failed" if bad else "done"})
+            rows.append(f"{'' if bad else abs(az - 53) + 1},{az},r{n},{k},{'failed' if bad else 'done'}\n")
+        (folder / at / "collected_T1.csv").write_text("miss,azimuth,run_id,round,state\n" + "".join(rows))
+        (folder / at / "submit.json").write_text(json.dumps({"ended": {"reason": "runs_ended"}}))
+        hist.append({"round": k, "date": f"2026-12-{k:02d}T10:00:00", "folder": at, "proposals": runs})
+    d = {"version": 1, "name": "strip", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "constraints": ["miss < 9"], "roles": {"miss": "output"},
+                                                    "objective": {"expr": "miss", "sense": "min"}}],
+         "shared": [{"name": "azimuth"}], "search": {"params": {"azimuth": {"text": "40:10:60"}}}, "launcher": {"mode": "run", "submit": ["sim", "--az", "{{azimuth}}"], "results": "res"},
+         "history": hist, "next": {"batch": 3}, **({"not_counted": list(not_counted)} if not_counted else {})}
+    (folder / "strip.svstudy.json").write_text(json.dumps(d))
+    (folder / "old_runs.csv").write_text("azimuth_deg,miss\n53,0.5\n41,13\n")
+
+
+def _open(pg, folder):
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _bar_menu(pg, "Open", "Open a saved study")
+    goto_folder(pg, str(folder))
+    pg.locator(".dialog .fs-row", has_text="strip.svstudy.json").click(); pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("(p) => window.__svStudy.state().study && window.__svStudy.state().path.includes(p)", arg=folder.name)
+    pg.locator(".sw-step-btn[data-flow=results]").click()
+    pg.locator(".sw-open-whole").click()
+    pg.wait_for_selector(".tp-strip[data-kind=study] .tp-sentence")
+    _said(pg)
+
+
+def _said(pg):
+    pg.wait_for_function("document.querySelector('.tp-strip')?.dataset.busy === '0'", timeout=20000)
+    _idle(pg)
+    return "".join(c for c in pg.locator(".tp-sentence").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+
+
+def test_a_round_is_ticked_and_the_sentence_follows(pg, tmp_path):
+    folder = tmp_path / "three"; folder.mkdir()
+    _study(folder, 3, [2])
+    _open(pg, folder)
+    assert pg.evaluate(COUNTED) == "r1,r3"
+    assert "Computed on rounds 1, 3. 5 of 6 runs came back, 1 failed" in _said(pg) and "Round 2 is not counted." in _said(pg)
+    # C1: amber and no star until the user goes on without the run that failed; why is one click
+    pg.wait_for_selector(".tp-warn[data-warn=runs_missing]")
+    assert pg.locator(".tp-chips").inner_text().count("★") == 0
+    pg.locator(".tp-warn .tp-why").click()
+    pg.wait_for_selector(".tp-why-runs tbody tr:has-text('azimuth = 43')")
+    assert pg.locator(".tp-why-runs tbody tr").count() == 1
+    pg.locator(".tp-go-on").click()
+    pg.wait_for_selector(".tp-chip[data-star='1']:has-text('★')")
+    # a tick, one Undo; the last one counted stays
+    pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
+    pg.wait_for_function(f"{COUNTED} === 'r1,r2,r3'")
+    pg.locator(".tp-chip[data-chip=r2] .tp-only").click()
+    pg.wait_for_function(f"{COUNTED} === 'r2'")
+    assert _said(pg).startswith("Computed on round 2. 3 of 3 runs came back. Rounds 1, 3 are not counted.")
+    pg.locator(".tp-chip[data-chip=r2] .tp-tick").click(force=True)              # (it is greyed: the press does nothing)
+    _idle(pg)
+    assert pg.evaluate(COUNTED) == "r2"
+    pg.locator(".topbar button[aria-label='Undo']").click()
+    pg.wait_for_function(f"{COUNTED} === 'r1,r2,r3'")
+    # looking is another thing: the plot shows round 1, the numbers stay
+    assert pg.locator(".tp-show").count() == 0                                   # Results only decides: looking is Data's
+    pg.locator(".tp-details-btn").click()
+    pg.locator(".tp-rounds tr[data-round='1'] .linklike", has_text="Show in the plot").click()
+    pg.wait_for_selector(".sw-flow[data-flow=data] .tp-show[data-show='round:1']")
+    pg.wait_for_function("document.querySelector('.tp-show-note')?.innerText.includes('The calculation did not change')")
+    pg.wait_for_selector(".sw-plotbar .sw-count:has-text('3 of 3 lines')")
+    assert pg.evaluate(COUNTED) == "r1,r2,r3"
+
+
+def test_a_table_from_outside_is_only_compared(pg, tmp_path):
+    folder = tmp_path / "outside"; folder.mkdir()
+    _study(folder, 2)
+    _open(pg, folder)
+    pg.locator(".tp-add").click()
+    goto_folder(pg, str(folder))
+    pg.locator(".dialog .fs-row", has_text="old_runs.csv").click(); pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".tp-card .tp-q[data-column=azimuth]")
+    assert pg.locator(".tp-card .tp-join").is_disabled() and pg.locator(".tp-card .tp-compare").is_disabled()
+    pg.locator(".tp-card [data-answer=same]").click()
+    pg.wait_for_selector(".tp-line:has-text('2 rows join: 1 new')")
+    pg.locator(".tp-card .tp-compare").click()
+    chip = ".tp-chip[data-chip='t:old_runs']"
+    pg.wait_for_selector(f"{chip}:has-text('to compare')", timeout=20000)
+    pg.wait_for_selector(".tp-beside:has-text('its best')")
+    assert "old_runs" not in _said(pg)                                          # never in the calculation
+    # joined instead: counted, and in the study's file at once; Undo takes it back
+    pg.locator(f"{chip} .tp-menu").click()
+    pg.locator(".menu.ctx button", has_text="Join").click()
+    pg.wait_for_selector(f"{chip}[data-counted='1'][data-star='1']", timeout=20000)
+    assert "Computed on rounds 1, 2 and old_runs." in _said(pg)
+    pg.locator(".topbar button[aria-label='Undo']").click()
+    pg.wait_for_selector(f"{chip}:has-text('to compare')", timeout=20000)
+    with open(folder / "strip.svstudy.json", encoding="utf-8") as f:
+        assert [x["as"] for x in json.load(f)["ready_tables"]] == ["compare"]
+
+
+def test_many_rounds_are_one_field(pg, tmp_path):
+    folder = tmp_path / "many"; folder.mkdir()
+    _study(folder, 9, [6, 7])
+    _open(pg, folder)
+    box = pg.locator(".tp-field input")
+    assert box.input_value() == "1-5, 8, 9" and pg.locator(".tp-chip").count() == 0
+    assert "Computed on 7 of 9 rounds (1-5, 8, 9)." in _said(pg)
+    box.fill("1:2:9")
+    pg.wait_for_selector(".tp-field-said:has-text('5 rounds, 15 runs')")
+    box.press("Enter")
+    pg.wait_for_selector(".tp-field[data-rounds='1, 3, 5, 7, 9']")
+    box.fill("4-20"); box.press("Enter")
+    pg.wait_for_selector(".tp-field-said .sw-error:has-text('10')")
+    assert pg.locator(".tp-field").get_attribute("data-rounds") == "1, 3, 5, 7, 9"
+    box.press("Escape")
+    # the ticks of Details are the same state: Shift+click a range
+    pg.locator(".tp-of").click()
+    ticks = pg.locator(".tp-rounds tbody input")
+    ticks.nth(1).click()
+    pg.wait_for_selector(".tp-field[data-rounds='1-3, 5, 7, 9']")
+    ticks.nth(5).click(modifiers=["Shift"])
+    pg.wait_for_selector(".tp-field[data-rounds='1-7, 9']")
+
+
+def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
+    for k, x in (("A", 8), ("B", 7)):
+        (tmp_path / f"design_{k}.csv").write_bytes(("Kp,fuel,over\n" + "".join(f"{i},{abs(i - 4) + x},{i * 7 % 5 + i / 9:.3f}\n" for i in range(1, 7))).encode())
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "design_A.csv")
+    pg.locator(".tp-add").click()
+    goto_folder(pg, str(tmp_path))
+    pg.locator(".dialog .fs-row", has_text="design_B.csv").click(); pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 2", timeout=20000)
+    assert "Computed on design_A.csv" not in _said(pg) and "Computed on design_A and design_B. 12 rows read, 0 without a result." in _said(pg)
+    _step(pg, "roles")
+    _optimize(pg, "fuel", "min")
+    _step(pg, "results")
+    pg.wait_for_selector(".tp-chip[data-chip='t:design_B.csv'][data-star='1']")
+    pg.locator(".tp-chip[data-chip='t:design_A.csv'] .tp-only").click()
+    pg.wait_for_function(f"{COUNTED} === 't:design_A.csv'")
+    pg.wait_for_selector(".tp-warn[data-warn=uncounted_better] .tp-count-it")
+    pg.locator(".tp-count-it").click()
+    pg.wait_for_function(f"{COUNTED} === 't:design_A.csv,t:design_B.csv'")
+    _said(pg)
+    pg.locator(".tp-export").click()
+    pg.locator(".menu.ctx button", has_text="The best 10").hover()
+    pg.locator(".menu.ctx button", has_text="CSV").last.click()
+    save_as(pg, "best10.csv", str(tmp_path))
+    pg.wait_for_selector(".toast:has-text('best10.csv')")
+    assert (tmp_path / "best10.csv").read_text(encoding="utf-8-sig").splitlines()[0].startswith("rank,Kp,fuel")
+    pg.locator(".tp-boss").click()
+    pg.locator(".tp-boss-mine textarea").fill("Take B.")
+    page = pg.frame_locator("iframe.tp-boss-frame")
+    page.locator("h1:has-text('Which Kp give the smallest fuel?')").wait_for(timeout=30000)
+    page.locator("text=Take B.").first.wait_for(timeout=30000)
+    assert "Computed on design_A and design_B." in "".join(c for c in page.locator("body").inner_text() if c not in "\u2066\u2067\u2068\u2069")

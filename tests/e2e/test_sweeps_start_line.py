@@ -165,9 +165,9 @@ def test_several_tables_in_one_dialog_are_one_study(pg, tmp_path):
     for k, mod in (("A", []), ("B", ["Control"]), ("C", ["Control"])):
         pg.locator(".dialog .fs-row", has_text=f"design_{k}.csv").click(modifiers=mod)
     pg.click(".dialog-foot .btn.primary")
-    pg.wait_for_function("window.__svSweeps.doc()?.tables?.length === 3")
+    pg.wait_for_function("window.__svSweeps.doc()?.tables?.length === 4")
     assert pg.locator(".sw-pills .sw-tbl-pill").count() == 1                       # one study, not three
-    pg.wait_for_selector(".sw-merge")                                          # ticked: one click makes one table of them
+    pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 3")  # put together, a chip each
     set_language(pg, "he")
 
 

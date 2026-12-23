@@ -20,7 +20,7 @@ export default function ConvergenceChart({ p }: { p: LoopProgress & Partial<Pick
   const cut = earlier.length ? earlier[earlier.length - 1].runs : null;
   const lastRuns = pts.length ? pts[pts.length - 1].runs : earlier.length ? earlier[earlier.length - 1].runs : 100;
   const full = p.full_grid?.runs ?? null;
-  const lx0 = Math.log10(Math.max(10, Math.min(earlier[0]?.runs ?? pts[0]?.runs ?? 100, pts[0]?.runs ?? 100, full ?? lastRuns) / 2)), lx1 = Math.log10((full ?? lastRuns) * 1.4);
+  const lx0 = Math.log10(Math.max(1, Math.min(earlier[0]?.runs ?? pts[0]?.runs ?? 100, pts[0]?.runs ?? 100, full ?? lastRuns) / 2)), lx1 = Math.log10((full ?? lastRuns) * 1.4);
   const ys = [...pts.map((x) => x.best), ...(p.optimum ? [p.optimum.score] : [])];
   const y0 = Math.min(...ys), y1 = Math.max(...ys), pad = (y1 - y0) * 0.1 || Math.abs(y0) * 0.05 || 1;
   const sx = (v: number) => PAD.l + (Math.log10(Math.max(v, 1)) - lx0) / (lx1 - lx0) * (W - PAD.l - PAD.r);

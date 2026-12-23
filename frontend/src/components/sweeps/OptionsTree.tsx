@@ -1,6 +1,7 @@
 /* SX3: the design choices in Results - the tree answered by the server branch by branch (svcore/sweep/options.py):
    each node its best set, the goal, the limiting margin, the price against its best sibling, "no set holds" with the
    closest set; folded to any level. Shown when the question has design choices. */
+import { noScenario } from "../../sweeps/coverage";
 import { useEffect, useState } from "react";
 import { useT, type TFn } from "../../i18n";
 import { sweepApi } from "../../sweeps/api";
@@ -37,7 +38,7 @@ export default function OptionsTree({ study }: { study: Study }) {
   return (
     <details className="sw-fold sw-opt-tree" open data-testid="sw-options-tree">
       <summary><b>{t("swOptionsTree")}</b></summary>
-      <p className="hint">{t("swOptionsTreeLead")}</p>
+      <p className="hint">{t(noScenario(study) ? "swOptionsTreeLeadFlat" : "swOptionsTreeLead")}</p>
       {!q.goal ? <p className="hint">{t("swOptionsNoGoal")}</p>
         : r?.key === key && r.err ? <p className="sw-error">{r.err}</p>
         : !a ? <p className="hint">{t("swReading")}</p> : (
@@ -51,7 +52,7 @@ export default function OptionsTree({ study }: { study: Study }) {
             )}
             <p className="hint"><bdi dir="ltr">{a.goal.column}</bdi> ({a.goal.direction})</p>
             <ul className="sw-opt-nodes" role="tree">{a.children.map((n) => <Node key={n.label} t={t} n={n} depth={1} fold={fold} siblings={a.children} />)}</ul>
-            <p className="hint sw-opt-note">{t("swOptionsSplitNote")}</p>
+            {!noScenario(study) && <p className="hint sw-opt-note">{t("swOptionsSplitNote")}</p>}
           </>
         )}
     </details>

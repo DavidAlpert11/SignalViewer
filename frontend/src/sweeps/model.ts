@@ -81,6 +81,8 @@ export interface Question {
   units?: Record<string, string>;
   rowFilter?: string;
   cells?: CellFix[];
+  /** rule L: of several ready tables put together, those not counted (by the name in the source column) */
+  sourcesNotCounted?: string[];
   /** robust to these parameters (S06, optional): the sets within each one's tolerance must hold
    *  too, and the goal is their worst case - for every goal of the study */
   robust?: Record<string, Tolerance>;
@@ -308,6 +310,8 @@ export interface View {
   maps?: MapSpec[];
   /** the point plots on screen (missing: one, of scatterX / scatterY) */
   scatters?: { x: string; y: string }[];
+  /** *Page for the boss*: my conclusion, as typed there */
+  conclusion?: string;
   /** next runs' choices and answer */
   next?: NextRuns;
   /** the report's journal: the final story (default) or everything (S20) */
@@ -405,6 +409,8 @@ export interface Answer {
   monteCarlo?: McAnswer;
   /** SF-1 (C4): some sets did not run in every scenario - what was measured (svcore/sweep/missed.py) */
   missed?: Missed;
+  /** C1, A4: what is not as it should be in what was counted (svcore/counted.computed_on) */
+  warnings?: import("./stripApi").StripWarning[];
   /** SF-1 (C4): inputs that vary and are not used, and their values in the best set's runs */
   leftOut?: LeftOut[];
 }

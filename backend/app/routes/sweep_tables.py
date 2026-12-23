@@ -216,6 +216,7 @@ class RowsOfReq(BaseModel):
     id: str
     question: Optional[Dict[str, Any]] = None   # None: the table as read (no parameter yet) - `select` has filters only
     select: Dict[str, Any] = {}                 # the lines the plot keeps: {filters, sets} (svcore/sweep/select.py)
+    show: Optional[Any] = None                  # L4: what the plot looks at, counted or not (as /api/sweep/shown)
     offset: int = 0
     limit: int = 100
     sort: Optional[str] = None
@@ -231,6 +232,10 @@ def sweep_rows_of(req: RowsOfReq):
     if req.question is None:
         keep = frame_mask(df, filters)
         return _page(df if keep.all() else df[keep], req.offset, req.limit, req.sort, req.desc)
+    if req.show is not None:
+        from app.routes.sweep_strip import looked_at
+        p = looked_at(req.id, req.question, req.show)[1][0]
+        return _page(df.loc[p.row_id[run_mask(p, filters, None)]], req.offset, req.limit, req.sort, req.desc)
     p = _prepared(req.id, req.question)
     m = run_mask(p, filters, req.select.get("sets"))
     if len(p.df) == len(df) and m.all():

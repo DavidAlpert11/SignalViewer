@@ -473,7 +473,7 @@ export const he: typeof en = {
   nvRuns: "ריצות",
   nvRecordings: "הקלטות",
   nvRounds: "{n} סבבים",
-  rfRound: "סבב", rfAll: "הכול ({n})", rfK: "סבב {k}", rfOwn: "סינון משלכם", rfColour: "צבע לפי סבב",
+  rfColour: "צבע לפי סבב",
   nvNew: "חדש",
   // --- C8: the Run column
   rcTitle: "הרצה מתוך האפליקציה",

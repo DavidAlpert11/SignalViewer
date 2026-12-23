@@ -1,0 +1,75 @@
+/* The words of the strip (rules L - O): what the server says as codes, in the page's language. Pure. */
+import { dictionaries, type TFn, type TKey } from "../i18n";
+import { fmtValue } from "./scales";
+import type { Said } from "./helpApi";
+import type { Chip, ChipBest, ComputedOn, Cut } from "./stripApi";
+
+/** A name, a value or a list inside a sentence: it keeps its own order in a Hebrew line. */
+export const iso = (v: unknown): string => `\u2068${v ?? ""}\u2069`;
+const ltr = (v: string): string => `\u2066${v}\u2069`;
+
+/** The one way rounds are shown, as the server says them (rounds_reader.said): `1-5, 9, 10`. */
+export function roundsText(rounds: number[]): string {
+  const ks = [...new Set(rounds)].sort((a, b) => a - b), out: string[] = [];
+  for (let i = 0; i < ks.length;) {
+    let j = i;
+    while (ks[j + 1] === ks[j] + 1) j++;
+    if (j - i > 1) out.push(`${ks[i]}-${ks[j]}`); else for (let k = i; k <= j; k++) out.push(String(ks[k]));
+    i = j + 1;
+  }
+  return out.join(", ");
+}
+/** ... in a sentence: read in its own direction, each range as it is written ("סבבים 1, 3": 1 first). */
+export const roundsIn = (rounds: number[]): string => roundsText(rounds).split(", ").map(ltr).join(", ");
+/** A ready table's name as a person says it: no extension. */
+export const stem = (n: string): string => n.replace(/\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5|hdf5)$/i, "");
+export const chipKey = (c: Chip): string => (c.round !== undefined ? `r${c.round}` : `t:${c.table}`);
+export const chipName = (t: TFn, c: Chip): string => (c.round !== undefined ? t("tpRound", { k: c.round }) : stem(c.name ?? c.table ?? ""));
+
+export const valueText = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
+export const setText = (v: Record<string, unknown>): string => ltr(Object.entries(v).map(([k, x]) => `${k} = ${valueText(x)}`).join(", "));
+/** the number a best is known by: the weighted score where there is one */
+export const bestNumber = (b: ChipBest | null | undefined): string => (!b ? "–" : ltr(valueText(b.score ?? b.goal)));
+
+/** Why a chip is not in the calculation ("" - it is). */
+export function chipState(t: TFn, c: Chip): string {
+  if (c.why === "compare" || c.as === "compare") return t("tpToCompare");
+  if (c.why === "left_out") return t("tpLeftOut");
+  if (c.why && c.why !== "unticked") return t(`tpWhy_${c.why}` as TKey);
+  return c.counted ? "" : t(c.table !== undefined ? "tpWhy_unticked" : "tpNotCounted");
+}
+
+const has = (key: string): key is TKey => key in dictionaries.en;
+/** What the table's check or the double rows say. A code with no words here: the server's English, never nothing. */
+export function matchText(t: TFn, s: Said, area: "tpMt" | "tpDb" = "tpMt"): string {
+  const key = `${area}_${s.code}`;
+  if (!has(key)) return s.text ?? s.code;
+  return t(key, Object.fromEntries(Object.entries(s.args ?? {}).map(([k, v]) => [k, typeof v === "number" ? (Number.isInteger(v) ? v : valueText(v)) : iso(k === "name" ? stem(String(v ?? "")) : Array.isArray(v) ? v.join(", ") : v)])));
+}
+
+/** Which rounds and tables the calculation is on: "rounds 2, 3 and design_B" (M7: many - "7 of 12 rounds (1-5, 9, 10)"). */
+export function onWhat(t: TFn, on: ComputedOn, many: boolean): string {
+  const n = on.rounds.length, of = n + on.not_counted.length;
+  const rounds = !n ? "" : many && of > n ? t("tpOnMany", { n, of, list: roundsIn(on.rounds) }) : t(n === 1 ? "tpOnRound" : "tpOnRounds", { list: roundsIn(on.rounds) });
+  const tables = (on.tables ?? []).map((x) => iso(stem(x.name)));
+  const all = [...(rounds ? [rounds] : []), ...tables];
+  return all.length < 2 ? all[0] ?? "" : t("tpAnd", { a: all.slice(0, -1).join(", "), b: all[all.length - 1] });
+}
+export const cutText = (t: TFn, c: Cut): string => t(`tpCut_${c.code}` as TKey, { n: c.n.toLocaleString(), expr: ltr(c.expr ?? ""), names: iso(Object.keys(c.columns ?? c.left ?? {}).join(", ")) });
+
+/** How the calculation came to its rows, whole: the sentence of the strip as plain text (the page for the boss). */
+export function sentenceText(t: TFn, on: ComputedOn, many: boolean): string {
+  const out = [t("tpOn", { what: onWhat(t, on, many) })];
+  if (on.sent !== undefined) {
+    if (on.rounds.length) out.push([t("tpBack", { back: (on.back ?? 0).toLocaleString(), sent: on.sent.toLocaleString() }), ...lostText(t, on)].join(", ") + ".");
+  } else out.push(t("tpRead", { n: (on.rows ?? 0).toLocaleString(), e: (on.no_result ?? 0).toLocaleString() }));
+  if (on.not_counted.length) out.push(t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: roundsIn(on.not_counted) }));
+  if (on.tables_not_counted?.length) out.push(t("tpTablesOut", { list: on.tables_not_counted.map((x) => iso(stem(x.name))).join(", ") }));
+  if (on.cut.length) out.push(`${t("tpInCalc", { n: on.runs.toLocaleString() })} ${on.cut.map((c) => cutText(t, c)).join("; ")}.`);
+  if (on.fixed) out.push(`${t("tpFixed", { n: on.fixed })}.`);
+  return out.join(" ");
+}
+export const lostText = (t: TFn, on: ComputedOn): string[] => ([["failed", "tpFailed"], ["not_run", "tpNotRun"], ["unmatched", "tpUnmatched"], ["waiting", "tpWaiting"]] as const)
+  .filter(([k]) => on[k]).map(([k, key]) => (on[k] === 1 ? t(`${key}1`) : t(key, { n: on[k]!.toLocaleString() })));
+/** How a round's sets were chosen (its record; none: near the best). */
+export const howText = (t: TFn, how?: string): string => (how === "typed" ? t("rxTyped") : has(`nrBy_${how || "near"}`) ? t(`nrBy_${how || "near"}` as TKey) : how ?? "");

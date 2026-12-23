@@ -168,9 +168,10 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
     pg.wait_for_function("document.querySelectorAll('.nr-tabs .lp-rounds tr[data-round]').length === 3")
     _flow(pg, "data")
-    nav = ".sw-nav [data-nav=table]:has(.sw-nav-rounds[data-rounds='3']), .sw-nav [data-nav=file-table]:has(.sw-nav-rounds[data-rounds='3'])"
-    pg.wait_for_selector(nav, timeout=60000)
-    pg.locator(nav).first.click()
+    pg.wait_for_selector(".sw-open-whole, .tp-chip", timeout=60000)
+    if pg.locator(".sw-open-whole").count():
+        pg.locator(".sw-open-whole").click()
+    pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 3", timeout=60000)
     pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")
     _idle(pg)
     doc = pg.evaluate("window.__svSweeps.doc()")
@@ -187,7 +188,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     pg.wait_for_selector(".pp canvas", timeout=60000)
     pg.wait_for_function("document.querySelector('.pp canvas').dataset.drawing === '0'", timeout=60000)
     assert pg.locator(".sw-plotbar .sw-count").inner_text().startswith("180 of 180")    # every run of the 3 rounds
-    assert pg.evaluate(INK_RIGHT, "phase_margin") > 10, "the needle is not drawn"
+    assert pg.evaluate(INK_LEFT, "phase_margin") > 10, "the needle is not drawn"
     pg.locator(".sw-colour-key").click()
     pg.locator(".menu.ctx button", has_text="The round").click()
     pg.wait_for_selector(".sw-colour-key:has-text('round')")                          # the round came with the runs

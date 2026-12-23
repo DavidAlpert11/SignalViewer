@@ -1,7 +1,7 @@
 /* C4: Results of a ready table where no parameter set ran in every scenario - a line per scenario (how many hold there,
    its best) and per table when several were put together. No star over all: nothing was measured everywhere. */
 import { useT } from "../../i18n";
-import { missedText, partOf, scenarioText, setText } from "../../sweeps/coverage";
+import { missedText, partOf, scenarioText, setText, withTable } from "../../sweeps/coverage";
 import { fmtValue } from "../../sweeps/scales";
 import type { Study } from "../../sweeps/state";
 
@@ -21,7 +21,7 @@ export default function MissedCard({ study }: { study: Study }) {
           <tr key={scenarioText(x.at)} data-at={Object.values(x.at).join(",")}>
             <td><bdi dir="ltr">{scenarioText(x.at)}</bdi></td><td>{count(x)}</td>
             {m.goal && <td className="num">{x.best && "★ "}<b>{goal(x.best?.goal)}</b></td>}
-            {m.goal && <td><bdi dir="ltr">{x.best ? setText(x.best.params) : t("swMissedNone")}</bdi></td>}
+            {m.goal && <td><bdi dir="ltr">{x.best ? withTable(x.best.params, study) : t("swMissedNone")}</bdi></td>}
           </tr>))}</tbody>
       </table>
       {m.by_table && (

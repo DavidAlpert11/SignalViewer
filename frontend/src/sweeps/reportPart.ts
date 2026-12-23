@@ -59,13 +59,13 @@ function processLines(t: TFn, s: Study): string[] {
   if (s.question.exclude.length) out.push(t("swLeftOutN", { n: s.question.exclude.length }));
   const cols = setColumns(s);
   if (v.scope.key === scopeKey(s))
-    v.scope.steps.forEach((st, i) => out.push(t(st.kind === "keep" ? "swRepKept" : "swRepExcluded", { i: i + 1, n: st.sets.length })));
+    v.scope.steps.forEach((st, i) => out.push(`${t(st.kind === "keep" ? "swRepKept" : "swRepExcluded", { i: i + 1, n: st.sets.length })} (${t("tpAsFiltered")})`));
   const runs = filterParts(s).runs, runCols = new Map((s.answer?.runs?.columns ?? []).map((c) => [c.name, c]));
   for (const [name, f] of Object.entries(v.filters)) {
     if (!hasFilter(f)) continue;
     // FT9: a filter made in All runs keeps runs (its sets: those with a run that passes)
     const per = name in runs;
-    out.push(t(per ? "swRepFilterRuns" : "swRepFilter", { c: colLabel(t, s, name), what: filterText(f, (per ? runCols : cols).get(name) ?? cols.get(name)) }));
+    out.push(t(per ? "swRepFilterRuns" : "swRepFilter", { c: colLabel(t, s, name), what: filterText(f, (per ? runCols : cols).get(name) ?? cols.get(name)) }) + ` (${t("tpAsFiltered")})`);
   }
   const k = showKeyOf(s);
   if (k !== "all") out.push(t("swRepShown", { what: k === "holds" ? t("swShowHoldsWord") : k === "fail" ? t("swShowFailWord") : (v.groups ?? []).find((g) => g.id === k)?.name ?? k }));
@@ -148,14 +148,15 @@ function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
     ...(split && split.key === splitKey(study) && split.lang === lang ? [split.section] : []),
   ];
   const map = mapAxes(study);
-  const rows = tableRows(study);         // what the table shows: also after "show only the sets that hold"
+  // the ranking, as Results' table: what is only filtered in Data's plot changes no table (its picture says it is filtered)
+  const rows = tableRows(study, true), filtered = shown.length < n;
   return {
-    id: study.tableId, question: wireQuestion(study), title: study.name, subtitle: study.sources.join(" + "), sections, labels: reportLabels(t, study),
+    id: study.tableId, question: wireQuestion(study), title: study.name, subtitle: study.sources.join(" + "), sections, labels: { ...reportLabels(t, study), ...(filtered ? { "#plot": `${t("swCenterLines")} (${t("tpAsFiltered")})` } : {}) },
     ready: !study.studyTable,
     summary: [[t("swRuns"), a.counts.rows], [t("swSets"), a.counts.sets], ...(noScenario(study) ? [] : [[t("swCombos"), a.counts.combos]]),
       [t("swRepHolding"), `${heldOf(study)} / ${a.counts.sets}`], ...(noScenario(study) ? [] : [[t("swMissing"), a.counts.sets - a.counts.complete]]), [t("swRepShownNow"), rows.length]],
     // the table as on screen (S04): its columns, its sets in its order (only those that hold, sorted)
-    columns: ["#rank", ...tableColumns(study), "#holds"], rows, axes: shownAxes(study), shown: shown.length < n ? shown : null, top: 25,
+    columns: ["#rank", ...tableColumns(study), "#holds"], rows, axes: shownAxes(study), shown: filtered ? shown : null, top: 25,
     include: { plot: true, map: figs.maps.length > 0, points: figs.scatters.length > 0, contour: figs.contours.length > 0, table: true, provenance: true, iterations: true },
     scatters: figs.scatters, contours: figs.contours, style: study.view.style ?? null, colorBy: study.view.colorBy && setCols.has(study.view.colorBy) ? study.view.colorBy : null,
     iterations: study.iterations.length > 1 ? study.iterations : null, mapX: map.x ?? null, mapY: map.y ?? null, maps: figs.maps,
@@ -319,7 +320,7 @@ export async function exportAnswer(): Promise<void> {
 /** The answer's CSV at `p` - File ▾ and the Export dialog (TB5). */
 export async function writeAnswer(s: Study, p: string): Promise<{ path: string }> {
   const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);
-  const r = await sweepApi.report(s.tableId, wireQuestion(s), { format: "csv", path: p, lang: useApp.getState().lang, labels: reportLabels(t, s), rows: tableRows(s) });
+  const r = await sweepApi.report(s.tableId, wireQuestion(s), { format: "csv", path: p, lang: useApp.getState().lang, labels: reportLabels(t, s), rows: tableRows(s, true) });
   useSweeps.getState().journal("export", { path: r.path });
   return r;
 }
