@@ -2349,7 +2349,7 @@ def test_template_library_collections_and_quick_look(pg):
     pg.locator(".tpl-editor input").first.fill("Speed set")
     pg.locator(".tpl-editor .btn.primary").click()
     pg.wait_for_selector(".tpl-details h3:has-text('Speed set')")
-    pg.locator(".tpl-side-top .btn.primary").click(); menu_item(pg, "A collection of templates")
+    pg.locator(".tpl-side-top .btn[aria-haspopup=menu]").click(); menu_item(pg, "A collection of templates")
     pg.locator(".tpl-editor input").first.fill("All my views")
     inc = pg.locator(".tpl-editor select[aria-label='Include a template']")
     inc.select_option(label="Speed set"); inc.select_option(label="Compare open files")

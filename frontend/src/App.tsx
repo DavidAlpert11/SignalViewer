@@ -134,7 +134,7 @@ export default function App() {
               <Suspense fallback={place === "stage" ? <div className="rd" /> : <aside className="side" />}><View /></Suspense>
             </PlaceContext.Provider>
             {/* the Report (RE1), or a workspace on the whole stage (rail.ts isFull): the notices over it */}
-            {place === "stage" && area === "recordings" && <div className="notices"><Toasts /></div>}
+            {place === "stage" && area === "recordings" && <div className="notices"><div className="notices-in"><Toasts /></div></div>}
           </div>
         ) : <div style={{ gridColumn: 2, gridRow: 1 }} />}
         {place === "stage" ? null : <main className="stage" style={{ gridColumn: 3, gridRow: 1 }}>
@@ -150,7 +150,7 @@ export default function App() {
           {/* one place for every notice - the start card and the messages - above the timeline,
               instead of a card over the plots and messages over the timeline's controls */}
           {/* UR18: kept mounted under Sweeps - its messages are then Sweeps' own (shown once) */}
-          {area === "recordings" && <div className="notices"><StartCard /><Toasts /></div>}
+          {area === "recordings" && <div className="notices"><div className="notices-in"><StartCard /><Toasts /></div></div>}
           {runs.length > 0 && <Timeline />}
         </main>}
         {inspectorOpen ? <div className="panel-slot" style={{ gridColumn: 4, gridRow: 1 }}><Inspector /></div> : <div style={{ gridColumn: 4, gridRow: 1 }} />}

@@ -35,7 +35,7 @@ def test_top_bar_templates_menu(pg):
     # RW-1.2: no Templates ▾ in the top bar (it only saved; a user looked there to open) - a new collection is the
     # library's New ▾, saving a tab its right-click, and Ctrl+K has both
     assert pg.locator(".area-tools [aria-label='Templates']").count() == 0
-    pg.locator(".tpl-lib .btn.primary", has_text="New").click()
+    pg.locator(".tpl-lib .tpl-side-top .btn", has_text="New").click()
     menu_item(pg, "A collection of templates")
     pg.wait_for_selector(".tpl-editor select[aria-label='Include a template']")
 
@@ -176,13 +176,13 @@ def test_new_menu_closes_and_is_hidden_while_editing(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
     pg.click(".stage-bar .more-tabs"); menu_item(pg, "Open a template")   # U9: the views menu
-    pg.locator(".tpl-side-top .btn.primary").click()
+    pg.locator(".tpl-side-top .btn[aria-haspopup=menu]").click()
     pg.wait_for_selector(".menu.ctx")
     pg.locator(".tpl-lib .dialog-head h2").click()                # a click elsewhere in the dialog closes it
     pg.wait_for_selector(".menu.ctx", state="detached")
-    pg.locator(".tpl-side-top .btn.primary").click(); menu_item(pg, "From the current tab")
+    pg.locator(".tpl-side-top .btn[aria-haspopup=menu]").click(); menu_item(pg, "From the current tab")
     pg.wait_for_selector(".tpl-editor")
-    assert pg.locator(".tpl-side-top .btn.primary").count() == 0  # already making a new template
+    assert pg.locator(".tpl-side-top .btn[aria-haspopup=menu]").count() == 0  # already making a new template
 
 
 def test_delete_template_from_list_and_editor(pg):

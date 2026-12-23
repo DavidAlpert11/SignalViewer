@@ -69,7 +69,7 @@
   box-shadow: var(--shadow); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: var(--sp-2); }
 .start-head { display: flex; align-items: center; gap: var(--sp-1_5); }
 .start-head h3 { flex: 1; margin: 0; font-size: var(--fs-ml); color: var(--ink-strong); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.start-head .iconbtn { height: 24px; min-width: 24px; padding: 0; }
+.start-head .iconbtn { height: var(--ctl-h-sm); min-width: var(--ctl-h-sm); padding: 0; }
 .start-tpl p { margin: 0 0 6px; }
 .start-health h4 { margin: 2px 0 4px; font-size: var(--fs-m); color: var(--muted); }
 .start-health .health-list { margin: 0 0 6px; }
@@ -90,9 +90,9 @@
 .pick-top { display: flex; align-items: center; gap: var(--sp-1_5); }
 .pick-btns { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
 .pick-hint { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
-.pick-actions .btn.pick-clear { margin-inline-start: auto; height: 26px; padding-inline: 8px; gap: var(--sp-1); font-size: var(--fs-sm); }
+.pick-actions .btn.pick-clear { margin-inline-start: auto; height: var(--ctl-h-sm); padding-inline: 8px; gap: var(--sp-1); font-size: var(--fs-sm); }
 .grp-pick { flex: none; margin: 0 2px; }
-.msp-top .btn.msp-clear { height: 22px; padding-inline: 6px; gap: var(--sp-1); font-size: var(--fs-s); margin-inline-start: auto; }
+.msp-top .btn.msp-clear { height: var(--ctl-h-sm); padding-inline: 6px; gap: var(--sp-1); font-size: var(--fs-s); margin-inline-start: auto; }
 .msp-stale { margin: 0 0 6px; font-size: var(--fs-s); }
 .tf-chips { max-height: 84px; overflow-y: auto; margin-bottom: 12px; }
 /* T22: per signal in the file list - its unit (never cut off), its rate, a small picture */
@@ -170,9 +170,12 @@
 /* T18: Settings */
 .dialog.settings { width: min(560px, 94vw); }
 .settings-body { display: flex; flex-direction: column; gap: var(--sp-1); padding: 8px 20px 18px; }
-.set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
-.set-row > span:first-child { display: flex; flex-direction: column; }
-.set-row small { color: var(--muted); font-size: .85em; margin-top: 2px; max-width: 260px; }
+/* LK-1: a row is its name with the explanation under it (up to 46 characters a line - it was a 260 px column beside
+   empty space) and the control at the end, level with the name */
+.set-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); }
+.set-row > span:first-child { display: flex; flex-direction: column; justify-content: center; min-height: var(--ctl-h); flex: 1 1 auto; min-width: 0; }
+.set-row > :not(:first-child) { flex: 0 1 auto; max-width: 62%; }
+.set-row small { color: var(--muted); font-size: var(--fs-s); margin-top: 2px; max-width: 46ch; }
 .set-storage { display: flex; flex-direction: column; gap: var(--sp-2); border-top: 1px solid var(--line); padding-top: 12px; }
 .set-row.sub { padding-inline-start: 12px; }
 
@@ -452,10 +455,10 @@
 
 /* U2: the health check's findings docked beside the timeline, and their marks on it */
 .findings-dock { display: inline-flex; align-items: center; flex: none; border: 1px solid var(--line-strong); border-radius: var(--r-round); background: var(--raised); }
-.findings-btn { display: inline-flex; align-items: center; gap: var(--sp-1_5); height: 24px; padding: 0 4px 0 6px; border: 0; background: none;
+.findings-btn { display: inline-flex; align-items: center; gap: var(--sp-1_5); height: var(--ctl-h-sm); padding: 0 4px 0 6px; border: 0; background: none;
   color: var(--ink); font: inherit; font-size: var(--fs-s); cursor: pointer; white-space: nowrap; }
 .findings-btn .hicon { width: 16px; height: 16px; font-size: var(--fs-3xs); line-height: 16px; }
-.findings-dock .iconbtn.sm { height: 22px; min-width: 22px; padding: 0; color: var(--muted); }
+.findings-dock .iconbtn.sm { color: var(--muted); }
 .tl-finding { position: absolute; bottom: -1px; width: 9px; height: 9px; margin-left: -4.5px; padding: 0; border: 1px solid var(--panel);
   transform: rotate(45deg); cursor: pointer; background: var(--amber); z-index: 1; }
 .tl-finding.error { background: var(--danger); }
@@ -567,7 +570,7 @@
 /* 1.26: one bar for the map in 2D and in 3D (MapBar.tsx) - the 3D view's look on both */
 .map-bar.geo-bar { position: absolute; right: 8px; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; z-index: 2;
   padding: 5px 8px; border-radius: var(--r-l); background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-s); justify-content: flex-end; }
-.map-bar select { max-width: 130px; background: var(--overlay-control-bg); color: var(--overlay-control-ink); border: 0; border-radius: var(--r-s); padding: 1px 4px; }
+.map-bar select { max-width: 130px; height: var(--ctl-h-sm); background-color: var(--overlay-control-bg); color: var(--overlay-control-ink); border: 0; border-radius: var(--r-s); }
 .map-bar .map-zoom { display: inline-flex; gap: 2px; }
 .map-bar .map-zoom button, .map-bar .geo-up, .map-bar .geo-back, .map-bar .rel-toggle { border: 1px solid rgba(255,255,255,.35); background: transparent; color: inherit;
   padding: 1px 7px; min-width: 24px; height: 24px; font: inherit; border-radius: var(--r-m); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }

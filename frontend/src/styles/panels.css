@@ -241,8 +241,7 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 .messages .msgp-addform select { width: 100%; }
 .messages .msgp-addform-foot { display: flex; align-items: center; gap: var(--sp-2); }
 /* a page's index column reads like the Report's library: small upper-case section heads, rows that do not break */
-.page-index .alist-head { font: var(--eyebrow); letter-spacing: var(--eyebrow-spacing); text-transform: uppercase; color: var(--muted);
-  border-top: 0; padding-top: 0; margin: 12px 0 4px; }
+.page-index .alist-head { border-top: 0; padding-top: 0; margin: 12px 0 4px; }   /* the eyebrow itself: index.css (.side / .page-index .alist-head) */
 .page-index .msgp-sec + .msgp-sec { border-top: 1px solid var(--line); padding-top: 4px; }
 .page-index .tag { white-space: nowrap; }
 .page-index .msgp-name { flex-wrap: wrap; row-gap: 2px; }

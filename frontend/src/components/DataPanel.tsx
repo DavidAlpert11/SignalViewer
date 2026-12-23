@@ -856,7 +856,7 @@ export default function DataPanel() {
       {(linkRuns || linkEdits) && runs.filter((r) => r.format !== "derived").length > 1 && (
         <p className="link-note">{[linkRuns && t("linkOnNote"), linkEdits && t("linkEditsOnNote")].filter(Boolean).join(" ")}{" "}
           {/* IV4: which files the links act on - the list to tick */}
-          <button className="linkbtn link-set-btn" onClick={chooseLinkSet}>{t("lsFiles", { which: ws.linkSet
+          <button className="linkbtn link-set-btn caret" onClick={chooseLinkSet}>{t("lsFiles", { which: ws.linkSet
             ? t("lsSome", { n: linkedRecordings(runs, ws).length, m: listRecordings(runs).length }) : t("lsEvery") })}</button></p>
       )}
       {q.trim() !== "" && (() => {
@@ -963,11 +963,11 @@ export default function DataPanel() {
             <span className="btn-split">
               <button className="btn primary" onClick={() => { actions.addSignals(picked); useApp.setState({ listSelUsed: true }); }} title={t("plotSelectedHint")}>{t("plotSelected")}</button>
               <button className="btn primary pick-more" aria-label={t("plotSelectedMore")} title={t("plotSelectedMore")}
-                onClick={(e) => plotMenu(e, picked)} disabled={picked.length < 2}>▾</button>
+                onClick={(e) => plotMenu(e, picked)} disabled={picked.length < 2}><span className="caret-mark" aria-hidden="true" /></button>
             </span>
             {/* DS2: the selection's operations (A − B, mean...) - the same items as the right-click of a selected row */}
-            {picked.length > 1 && <button className="btn outline pick-ops" aria-haspopup="menu" title={t("selOpsHint")}
-              onClick={(e) => openMenu(e, quickOpItems(picked).filter((x, i, a) => !(x.sep && i === a.length - 1)))}>{t("selOps")} ▾</button>}
+            {picked.length > 1 && <button className="btn outline pick-ops caret" aria-haspopup="menu" title={t("selOpsHint")}
+              onClick={(e) => openMenu(e, quickOpItems(picked).filter((x, i, a) => !(x.sep && i === a.length - 1)))}>{t("selOps")}</button>}
             <button className="btn outline" onClick={() => useApp.setState({ transformTargets: picked })} title={t("resultEditHint")}>{t("editSelected")}</button>
             <button className="btn outline" onClick={() => useApp.setState({ analysisSeed: picked, panel: "analysis" })} title={t("resultNewHint")}>{t("newFromSelected")}</button>
           </div>

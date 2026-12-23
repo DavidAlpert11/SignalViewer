@@ -272,7 +272,7 @@ export default function OverviewStrip() {
   }, [shownLanes]);
 
   if (!files.length) return null;
-  if (hidden) return <button className="ov-show linklike" onClick={() => setHidden(false)}>▸ {t("ovShow")}</button>;
+  if (hidden) return <button className="ov-show linklike fold" aria-expanded={false} onClick={() => setHidden(false)}>{t("ovShow")}</button>;
 
   const setRows = (next: StripRow[]) => useApp.getState().commit((w) => { w.overviewRows = next; return w; });
   // what can be a row: the run's state signals (texts first, then a few whole numbers) and the named conditions

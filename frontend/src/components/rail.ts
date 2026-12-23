@@ -47,14 +47,22 @@ export const RAIL: PanelDef[] = [
     full: false },
 ];
 
-export const panelDef = (id: PanelId): PanelDef => RAIL.find((r) => r.id === id)!;
+/** The side panel shown for an id nobody knows (LK-1: an id from a newer version, a plugin, a typo in a state file) -
+ *  the plots' own tools, never an empty window. */
+const FALLBACK = RAIL[0];
+
+/** Is this one of the panels of this version? State holds a PanelId, yet it can come from outside the types. */
+export const knownPanel = (id: unknown): id is PanelId => RAIL.some((r) => r.id === id);
+
+export const panelDef = (id: PanelId): PanelDef => RAIL.find((r) => r.id === id) ?? FALLBACK;
 
 /** Can this panel take the whole stage (the ⤢ in its head)? */
-export const canFill = (id: PanelId): boolean => panelDef(id).place === "side" && panelDef(id).full !== undefined;
+export const canFill = (id: PanelId): boolean => knownPanel(id) && panelDef(id).place === "side" && panelDef(id).full !== undefined;
 
 /** Is the panel on the whole stage now: always for a stage panel; else the choice this session (the plots came back
  *  beside it), else the one the user made with its ⤢ (remembered), else its default. */
 export function isFull(id: PanelId, s: FullState): boolean {
+  if (!knownPanel(id)) return false;
   const d = panelDef(id);
   if (d.place === "stage") return true;
   if (d.full === undefined) return false;
@@ -67,7 +75,7 @@ export function isFull(id: PanelId, s: FullState): boolean {
  *  Inspector is the plots' properties (their cursor values, statistics, notes): it is not shown beside a page
  *  (UX5.1) and comes back with the plots. Checks needs an open file, as usePanelPlace says. */
 export function pageOnScreen(s: FullState & Pick<AppState, "panel" | "area" | "runs">): boolean {
-  if (s.area !== "recordings" || !s.panel) return false;
+  if (s.area !== "recordings" || !knownPanel(s.panel)) return false;
   if (s.panel === "log" && !s.runs.length) return false;
   return isFull(s.panel, s);
 }
@@ -100,5 +108,5 @@ export function showPlotsBeside() {
  *  side panel collapsed, so the welcome is centred (the rail stays) */
 export function shownPanel(s: { panel: PanelId | null; panelChosen: boolean }, hasFiles: boolean): PanelId | null {
   if (!hasFiles && (s.panel === "log" || !s.panelChosen)) return null;
-  return s.panel;
+  return knownPanel(s.panel) ? s.panel : null;      // LK-1: an unknown id is no panel (it blanked the window)
 }

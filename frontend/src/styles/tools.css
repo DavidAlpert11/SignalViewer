@@ -11,7 +11,6 @@
 .popover h3 { margin: 0; font-size: var(--fs-base); color: var(--ink-strong); }
 .popover .hint { margin: 0; }
 .popover label { display: flex; flex-direction: column; gap: var(--sp-1); color: var(--muted); font-size: var(--fs-m); }
-.popover select { height: 28px; }
 .popover label > select, .popover label > input { color: var(--ink); }   /* D9: the value is what was chosen, not a muted hint (the label is muted) */
 .live-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--line-strong); }
 .live-dot.on { background: var(--ok); box-shadow: 0 0 0 3px rgba(63, 185, 80, .25); animation: live-pulse 1.4s ease-in-out infinite; }
@@ -122,7 +121,13 @@ input.fx-input { width: 100%; }
 .htext { color: var(--ink); font-size: var(--fs-m); }
 .hrow.ok .htext { color: var(--muted); }
 .hlinks { display: flex; flex-wrap: wrap; gap: 2px 6px; margin-top: 2px; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
-.pchange.plot { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+/* LK-1: a finding's times (amber: a time, a click goes there) on the first line, what to do with it on the next -
+   in the text's ink, underlined (they were one ragged run of amber words) */
+.hlinks::after { content: ""; flex-basis: 100%; order: 1; }
+.hlinks > .pchange.plot, .hlinks > .pchange.issue, .hlinks > .pchange.aside, .hlinks > [data-testid="aside-back"] { order: 2; color: var(--ink);
+  text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
+.hlinks > .pchange.plot { font-weight: 500; }
+.hlinks > .at:has(+ [data-testid="aside-back"]) { order: 2; }
 .sync-dialog { width: min(640px, 94vw); }
 .sync-files { display: flex; flex-direction: column; gap: var(--sp-2); }
 .sync-files .lbl { color: var(--muted); margin-inline-end: 6px; }
@@ -193,6 +198,7 @@ input.fx-input { width: 100%; }
 .tpl-tabs .badge.tpl-default { font-size: var(--fs-2xs); }
 .tpl-default-tabs label { display: flex; gap: var(--sp-2); align-items: center; padding: 2px 0; }
 .tpl-actions { display: flex; gap: var(--sp-2); margin-top: 18px; flex-wrap: wrap; }
+.tpl-actions > .btn.primary { order: 1; margin-inline-start: auto; }   /* LK-1: the main action last, at the end - as in a dialog's foot */
 /* review R8: the main action stays in sight on a short screen (the tab list scrolls under it) */
 .tpl-main .tpl-actions { position: sticky; bottom: -14px; z-index: 1; padding: 10px 0 14px; margin-bottom: -14px; background: var(--raised); border-top: 1px solid var(--line); }
 .tpl-edit-tab { display: flex; gap: var(--sp-1_5); align-items: center; padding: 3px 0; }

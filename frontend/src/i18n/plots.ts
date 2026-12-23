@@ -233,7 +233,7 @@ export const en = {
   linkEditsOnNote: "Operations are linked: a change or a new signal is made on the same signal of every file.",
   linkedMade: "Also made for {n} more files (Link operations)",
   // IV4: the link set - the files the links act on
-  lsFiles: "Files: {which} ▾",
+  lsFiles: "Files: {which}",
   lsEvery: "every file",
   lsSome: "{n} of {m}",
   lsTitle: "Linked files",

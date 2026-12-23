@@ -631,7 +631,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                     e.preventDefault(); e.stopPropagation();
                     const r = e.currentTarget.getBoundingClientRect();
                     useApp.setState({ menu: { x: r.left, y: r.bottom + 2, items: lineMenuItems(plot.id, s.sig) } });
-                  }}>▾</span>
+                  }}><span className="caret-mark" aria-hidden="true" /></span>
                 <span className="rm" role="button" aria-label={t("removeSigNamed", { name: shownName })} title={t("removeSigNamed", { name: shownName })}
                   // US-1: in a plot that is not the active one the press makes it active and the chips are drawn anew
                   // under the pointer, so the click never arrived - the press itself removes there

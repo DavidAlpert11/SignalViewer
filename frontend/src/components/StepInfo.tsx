@@ -65,8 +65,8 @@ export default function StepInfo({ ps, region, startOpen = false }: { ps: PlotSi
 
   return (
     <div className="step-info" ref={box}>
-      <button className={`linklike si-toggle${open ? " on" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)} title={t("siHint")}>
-        {open ? "▾" : "▸"} {t("siTitle")}</button>
+      <button className={`linklike si-toggle fold${open ? " on" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)} title={t("siHint")}>
+        {t("siTitle")}</button>
       {open && <>
         <div className="si-opts">
           <label className="afield"><span>{t("siBand")}</span>

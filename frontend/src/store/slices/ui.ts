@@ -289,6 +289,12 @@ export interface UiSlice {
   dismiss: (id: string) => void;
 }
 
+/** A message that offers a next step for the plots on screen (`plots`, with a button that is not an Undo of the
+ *  workspace): one at a time. What a file's opening offers (open it in parts, join these files) and every Undo stay
+ *  until their time is up, whatever comes after them. */
+export const isOffer = (t: Pick<Toast, "kind" | "action" | "undoesWs" | "plots">): boolean =>
+  t.kind === "info" && !!t.plots && !!t.action && !t.undoesWs;
+
 export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppState>["getState"]): UiSlice => ({
   theme: window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark",
   lang: (navigator.language || "").startsWith("he") ? "he" : "en",
@@ -449,8 +455,10 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   set: (p) => set(p),
   toast: (t) => {
     const id = uid("m");
-    // the same message again replaces the old one instead of stacking up
-    set({ toasts: [...get().toasts.filter((x) => x.text !== t.text && !(t.key && x.key === t.key)), { ...t, id }] });
+    // the same message again replaces the old one instead of stacking up; LK-1: so does an offer about the plots an
+    // earlier one (a line added to one plot, then to another: two "to the right axis?" stood over the plots at once)
+    const offer = isOffer(t);
+    set({ toasts: [...get().toasts.filter((x) => x.text !== t.text && !(t.key && x.key === t.key) && !(offer && isOffer(x))), { ...t, id }] });
     window.setTimeout(() => get().dismiss(id), t.ms ?? (t.kind === "error" ? 9000 : 4000));
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),

@@ -58,7 +58,6 @@ export default function FoundBar() {
   const { run, finds } = found;
   const objects = finds.find((f) => f.id === "objects");
   const chips = finds.filter((f) => f.id !== "objects" && !(f.id === "truthnav" && offerNode));
-  const lang = useApp.getState().lang;
   const open = unfold ?? chips.length <= FOLD_OVER;
   const go = (f: Find) => { markFound(run.id, f.id); void runFind(f.id, run); };
   const cands = objects ? detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c)) : [];
@@ -98,9 +97,9 @@ export default function FoundBar() {
         )}
         {offerNode}
         {(chips.length > FOLD_OVER || (unfold !== null && chips.length > 0)) && (
-          <button className="linklike found-fold" aria-expanded={open} title={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })}
+          <button className="linklike found-fold caret" aria-expanded={open} title={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })}
             aria-label={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })} onClick={() => setUnfold(!open)}>
-            <span className="found-count">{chips.length}</span> {open ? "▾" : lang === "he" ? "◂" : "▸"}</button>
+            <span className="found-count">{chips.length}</span></button>
         )}
         {open && chips.map((f) => (
           <button key={f.id} className={`chipbtn found-chip found-${f.id}`} onClick={() => go(f)} title={`${t(`${FIND_LABEL[f.id]}Hint` as Parameters<typeof t>[0])}\n${f.why.slice(0, 6).join("\n")}`}>

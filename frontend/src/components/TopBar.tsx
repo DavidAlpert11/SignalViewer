@@ -1,3 +1,4 @@
+import { useEdgeFade } from "./edgeFade";
 import { clearMenuItems } from "../clearing";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { refreshAll, toggleLive } from "../live";
@@ -303,6 +304,7 @@ export function PlotTabs() {
   useEffect(() => {
     strip.current?.querySelector<HTMLElement>(".tab.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [ws.activeTab, ws.tabs.length]);
+  useEdgeFade(strip, `${ws.tabs.length}|${ws.activeTab}|${editing}`);      // LK-1: a tab cut at the strip's edge fades out there
   const onStripWheel = (e: React.WheelEvent) => {
     const el = strip.current;
     if (!el || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;      // a horizontal wheel / touchpad scrolls by itself

@@ -87,9 +87,9 @@ export default function CaseList() {
     <section className="cs-list" aria-label={t("csList")}>
       <div className="cond-head">
         <h3 className="eyebrow">{t("csList")}</h3>
-        <button className="btn outline sm cs-mine" title={t("csMineHint")}
+        <button className="btn outline sm cs-mine caret" title={t("csMineHint")}
           onClick={(e) => { const x = e.clientX, y = e.clientY; e.stopPropagation();
-            void templatesMenu().then((items) => useApp.setState({ menu: { x, y, items } })); }}>{t("csMine")} ▾</button>
+            void templatesMenu().then((items) => useApp.setState({ menu: { x, y, items } })); }}>{t("csMine")}</button>
       </div>
       {cases.length > 0 && (
         <div className="cs-tools">
@@ -141,7 +141,7 @@ function CaseRow({ c, open, unfolded, toggle }: { c: Case; open: boolean; unfold
   return (
     <li className={`cs-row${open ? " open" : ""}${kind ? "" : " unknown"}`} data-id={c.id} data-kind={c.kind} data-status={c.status ?? "open"}>
       <div className="cs-line">
-        <button className="iconbtn sm cs-fold" aria-expanded={unfolded} title={t("csExpand")} aria-label={t("csExpand")} onClick={toggle}>{unfolded ? "▾" : "▸"}</button>
+        <button className="iconbtn sm cs-fold fold" aria-expanded={unfolded} title={t("csExpand")} aria-label={t("csExpand")} onClick={toggle} />
         <button className="linklike cs-name" title={t("csOpenHint")} onClick={() => openCase(c.id)}><bdi>{c.name}</bdi></button>
         <select className="cs-status" value={c.status ?? "open"} aria-label={t("csStatus")} title={t("csStatus")}
           onChange={(e) => editCase(c.id, { status: e.target.value as CaseStatus })}>

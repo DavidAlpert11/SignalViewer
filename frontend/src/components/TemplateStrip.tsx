@@ -99,15 +99,14 @@ export default function TemplateStrip() {
   const hasPlots = useApp((s) => s.ws.tabs.some(tabHasContent));
   // U7: once something is plotted the suggestions fold away (a click on the title shows them)
   const [unfold, setUnfold] = useState(false);
-  const lang = useApp((s) => s.lang);
   const picks = useTemplatePicks();
   if (!runs.some((r) => r.format !== "derived") || !hasPlots) return null;
   return (
     <div className="tpl-strip" role="group" aria-label={t("tplStripTitle")}>
       <div className="tpl-strip-head">
         <Icon.Layout />
-        <h3><button className="linklike tpl-strip-fold" aria-expanded={unfold} title={t("tplStripHint")}
-          onClick={() => setUnfold(!unfold)}>{unfold ? "▾" : lang === "he" ? "◂" : "▸"} {t("tplStripTitle")} <span className="muted">({picks.length})</span></button></h3>
+        <h3><button className="linklike tpl-strip-fold fold" aria-expanded={unfold} title={t("tplStripHint")}
+          onClick={() => setUnfold(!unfold)}>{t("tplStripTitle")} <span className="muted">({picks.length})</span></button></h3>
         {/* 26.U3: folded, the strip is one line - the library is in the tabs' menu (+ ▾) and here again when
             unfolded. US-1: saving a template is in File ▾ (it was looked for there), not a second button here */}
         {unfold && <button className="linkbtn" onClick={() => openTemplates()}>{t("tplAll")}</button>}

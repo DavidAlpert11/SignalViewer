@@ -1,3 +1,4 @@
+import { useEdgeFade } from "./edgeFade";
 import { AUTO_DEFAULTS, AUTO_GROUPS, AUTO_ROWS, VEHICLE_KINDS, withVehicle, type AutoSettings, type VehicleKind } from "../autoSettings";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { saveConfluenceMacro } from "../clip";
@@ -195,6 +196,8 @@ export default function SettingsDialog() {
     // (after the filter's rows are back)
     requestAnimationFrame(() => { const h = body.current && headsOf(body.current)[i]; if (h) showAt(h); });
   };
+  const secs = useRef<HTMLElement>(null);
+  useEdgeFade(secs, heads.length);
   const seg = <V extends string | number>(value: V, opts: [V, string][], set: (v: V) => void, label: string) => (
     <span className="seg" role="radiogroup" aria-label={label}>
       {opts.map(([v, l]) => <button key={String(v)} role="radio" aria-checked={value === v} className={value === v ? "on" : ""} onClick={() => set(v)}>{l}</button>)}
@@ -204,12 +207,15 @@ export default function SettingsDialog() {
     <div className="scrim" onMouseDown={close}>
       <div className="dialog settings" role="dialog" aria-label={t("settings")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("settings")}</h2>
-          <button className="iconbtn" autoFocus onClick={close} aria-label={t("close")}><Icon.X /></button></div>
+          <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
         <div className="dialog-body settings-body" ref={body}>
           <div className="set-filter">
-            <input type="search" className="set-filter-q" value={q} placeholder={t("setFilter")} aria-label={t("setFilter")}
-              onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && q) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setQ(""); } }} />
-            <nav className="set-sections" aria-label={t("setSections")}>
+            {/* LK-1: the search is where the dialog opens (the close button opened with a focus box around it) */}
+            <label className="filter dialog-filter"><Icon.Search />
+              <input type="search" className="set-filter-q" autoFocus value={q} placeholder={t("setFilter")} aria-label={t("setFilter")}
+                onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && q) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setQ(""); } }} /></label>
+            <nav className="set-sections" aria-label={t("setSections")} ref={secs}
+              onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += document.documentElement.dir === "rtl" ? -e.deltaY : e.deltaY; }}>
               {heads.map((h, i) => <button key={h} className="chip-s set-section" onClick={() => jump(i)}>{h}</button>)}
             </nav>
             {q.trim() && <p className="hint set-filter-none">{t("setFilterNone")}</p>}

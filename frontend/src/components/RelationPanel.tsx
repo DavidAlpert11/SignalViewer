@@ -87,8 +87,8 @@ export default function RelationPanel({ plot, objects, tracks }: { plot: Plot; o
   return (
     <div className="rel-panel" role="region" aria-label={t("relPanel")} onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <div className="rel-head">
-        <button className="iconbtn sm rel-fold" aria-expanded={!folded} aria-label={t(folded ? "relUnfold" : "relFold")} title={t(folded ? "relUnfold" : "relFold")}
-          onClick={() => actions.updatePlot(plot.id, { relFolded: !folded || undefined })}>{folded ? "▸" : "▾"}</button>
+        <button className="iconbtn sm rel-fold fold" aria-expanded={!folded} aria-label={t(folded ? "relUnfold" : "relFold")} title={t(folded ? "relUnfold" : "relFold")}
+          onClick={() => actions.updatePlot(plot.id, { relFolded: !folded || undefined })} />
         <RelationPicker plot={plot} objects={objects} />
         {off && <span className="rel-off">{P.hidden ? `${P.name}: ${t("relObjHidden")}` : `${S?.name}: ${t("relObjHidden")}`}</span>}
         <button className="iconbtn sm rel-hide" aria-label={t("relHide")} title={t("relHide")} onClick={() => actions.updatePlot(plot.id, { relHidden: true })}>×</button>

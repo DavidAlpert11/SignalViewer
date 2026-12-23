@@ -86,9 +86,9 @@ export default function InvestigatePanel() {
       <button className="btn outline sm cond-new" onClick={() => useApp.setState({ condEdit: { id: "new" } })} disabled={!files.length}>
         <Icon.Plus /> {t("condNew")}
       </button>
-      <button className="btn outline sm cond-mine" data-testid="cond-mine" title={t("myCondHint")}
+      <button className="btn outline sm cond-mine caret" data-testid="cond-mine" title={t("myCondHint")}
         onClick={(e) => { const x = e.clientX, y = e.clientY; e.stopPropagation();
-          void myConditionsMenu().then((items) => useApp.setState({ menu: { x, y, items } })); }}>{t("myCond")} ▾</button>
+          void myConditionsMenu().then((items) => useApp.setState({ menu: { x, y, items } })); }}>{t("myCond")}</button>
     </div>
     {!files.length && <p className="empty-state">{t("condNoFiles")}</p>}
     {edit?.id === "new" && <CondEditor key="new" />}
@@ -186,7 +186,7 @@ function CondEditor({ cond, before }: { cond?: Condition; before?: number }) {
       <label className="afield"><span>{t("condWhen")}</span></label>
       <ExprInput value={text} onChange={setText} vars={[]} signals={signals} ariaLabel={t("condWhen")} placeholder='{Speed} > 12 and Mode == "AUTO"'
         invalid={!!preview?.err} onSubmit={save} />
-      <button className="linklike cond-more-toggle" onClick={() => setMore(!more)}>{more ? "▾" : "▸"} {t("condMore")}</button>
+      <button className="linklike cond-more-toggle fold" aria-expanded={more} onClick={() => setMore(!more)}>{t("condMore")}</button>
       {more && <>
         <label className="afield"><span>{t("condExit")}</span></label>
         <ExprInput value={exit} onChange={setExit} vars={[]} signals={signals} ariaLabel={t("condExit")} placeholder="{RPM} < 1900" />
@@ -244,7 +244,7 @@ function OccSection({ cond }: { cond: Condition }) {
   });
   const head = (k: "a" | "d" | "v", label: string) => (
     <th><button className="linklike" onClick={() => setSort({ k, up: sort.k === k ? !sort.up : k === "a" })}>
-      {label}{sort.k === k ? (sort.up ? " ▴" : " ▾") : ""}</button></th>
+      {label}{sort.k === k && <span className={`caret-mark${sort.up ? " up" : ""}`} aria-hidden="true" />}</button></th>
   );
   const go = (r: { a: number; b: number }) => {
     const pad = Math.max((r.b - r.a) * 0.5, 0.5);
@@ -345,7 +345,7 @@ function Journal() {
   const inReport = steps.filter((j) => j.include).length;
   return (
     <section className="occ-section journal">
-      <button className="linklike jr-toggle" onClick={() => setOpen(!open)}><h3>{open ? "▾" : "▸"} {t("jTitle", { n: steps.length })}</h3></button>
+      <button className="linklike jr-toggle" aria-expanded={open} onClick={() => setOpen(!open)}><h3 className="fold" aria-expanded={open}>{t("jTitle", { n: steps.length })}</h3></button>
       {open && <>
         <p className="hint">{t("jHint")}</p>
         <div className="jr-tools">
@@ -364,9 +364,9 @@ function Journal() {
                 <input type="checkbox" checked={on === items.length} aria-label={t("jGroupAll")} title={t("jGroupAll")}
                   ref={(el) => { if (el) el.indeterminate = on > 0 && on < items.length; }}
                   onChange={(e) => put(items.map((j) => j.id), e.target.checked)} />
-                <button className="linklike jr-gtoggle" aria-expanded={isOpen}
+                <button className="linklike jr-gtoggle fold" aria-expanded={isOpen}
                   onClick={() => setClosed((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]))}>
-                  {isOpen ? "▾" : "▸"} {t(`jk_${k}` as TKey)} <span className="muted">({items.length})</span>
+                  {t(`jk_${k}` as TKey)} <span className="muted">({items.length})</span>
                 </button>
                 <button className="iconbtn sm jr-gremove" aria-label={t("jGroupRemove")} title={t("jGroupRemove")} onClick={() => drop(items.map((j) => j.id))}><Icon.X /></button>
               </div>

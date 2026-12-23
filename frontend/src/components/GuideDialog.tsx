@@ -134,8 +134,9 @@ export default function GuideDialog() {
     <div className="scrim" onMouseDown={close}>
       <div className={`dialog guide guide-${pageId}`} role="dialog" aria-label={t(page.title)} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t(page.title)}</h2>
-          <input className="guide-search" type="search" autoFocus value={q} placeholder={t("guideSearch")} aria-label={t("guideSearch")}
-            onChange={(e) => setQ(e.target.value)} />
+          <label className="filter dialog-filter"><Icon.Search />
+            <input className="guide-search" type="search" autoFocus value={q} placeholder={t("guideSearch")} aria-label={t("guideSearch")}
+              onChange={(e) => setQ(e.target.value)} /></label>
           <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
         <div className="dialog-body guide-body">{md === null ? null : (() => {
           const found = searchGuide(md, q);

@@ -24,8 +24,9 @@ export default function Help() {
       <div className="dialog help" role="dialog" aria-label={t("shortcuts")} onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
         <div className="dialog-head"><h2>{t("shortcuts")}</h2>
-          <input className="help-filter" type="search" autoFocus value={q} placeholder={t("keysFilter")} aria-label={t("keysFilter")}
-            onChange={(e) => setQ(e.target.value)} />
+          <label className="filter dialog-filter"><Icon.Search />
+            <input className="help-filter" type="search" autoFocus value={q} placeholder={t("keysFilter")} aria-label={t("keysFilter")}
+              onChange={(e) => setQ(e.target.value)} /></label>
           <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
         <div className="dialog-body help-body">
           <table className="keys"><tbody>
