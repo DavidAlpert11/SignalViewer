@@ -1,0 +1,278 @@
+"""Rule V (docs/dev/RUN_SWEEPS_FLOW.md): a round that is not whole. Runs that never ran go on by themselves (rule U); here:
+
+* never sent - a scenario value added after some rounds: every combination that ran without it is judged on less than was
+  asked. `never_sent` is the warning, the same in every ranking; `todo` the combinations worth completing, in the order of
+  what they gave so far; `completing` the runs the next round adds (`next.complete` {round, on: false}: not this time);
+* failed - `failures` says what a person needs of a round's failed runs: how many, the program's own reason, whether they are
+  all the runs of one value, whether they failed for the same reason before. Never sent again by themselves, but once in a loop
+  nobody watches (`once_more`)."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+
+from svcore import launcher as L
+from svcore import study as studies
+
+KEY = "complete"
+FIRST = 10                                   # combinations completed in one round, the best so far first
+
+
+# ------------------------------------------------------------------ never sent
+
+def never_sent(values: Dict[str, List[Any]], incomplete: int, completed: int, ahead: int, open_: int, best: bool, proves: bool) -> Optional[Dict[str, Any]]:
+    """The warning of a ranking. values: {scenario column: the values never sent}; incomplete / completed: combinations;
+    ahead: how many of the incomplete are better, on what they ran, than the best of the completed (none completed: that hold
+    so far); open_: how many hold so far. A scenario more can only make a worst case worse, so with none ahead the best is
+    the best (`star`). Judged by a mean or a share that proves nothing: no star before all are completed."""
+    if not incomplete:
+        return None
+    left = ahead if proves else open_
+    return {"code": "never_sent", "values": values, "combinations": incomplete, "completed": completed, "of": incomplete + completed,
+            "ahead": left, "next": min(FIRST, left), "proves": proves, "star": best and left == 0}
+
+
+def no_star(warnings: Optional[Sequence[Dict[str, Any]]]) -> bool:
+    """Whether a best may not be called the best yet - for every place that shows one."""
+    return any(w["code"] in ("runs_missing", "round_not_matched") or (w["code"] == "never_sent" and not w["star"]) for w in warnings or [])
+
+
+def lacking_values(levels: Dict[str, List[Any]], missing: Sequence[Dict[str, Any]]) -> Dict[str, List[Any]]:
+    """{column: values} that say the missing scenarios: the columns of which only some values are missing (wind 10 - not
+    `payload 100, 120` beside it); all of them when no column alone says it."""
+    out = {c: [v for v in vs if any(_same(m.get(c), v) for m in missing)] for c, vs in levels.items()}
+    some = {c: v for c, v in out.items() if v and len(v) < len(levels[c])}
+    return some or {c: v for c, v in out.items() if v}
+
+
+def _same(a: Any, b: Any) -> bool:
+    from svcore.scenarios import _key
+    return _key(a) == _key(b)
+
+
+def todo(s: studies.Study, all_: bool = False) -> List[Dict[str, Any]]:
+    """The combinations to complete, the best so far first: those that could still be the best, FIRST at most."""
+    from svcore import branches, sweeps_common
+    if not s.history or branches.tree(s) is not None:
+        return []
+    try:
+        r = sweeps_common.rank(s)
+    except sweeps_common.StudyError:
+        return []
+    w = next((x for x in r.get("warnings") or [] if x["code"] == "never_sent"), None)
+    if w is None:
+        return []
+    rows = sorted((x for x in r["rows"] if x.get("so_far") is not None), key=lambda x: x["so_far_rank"])
+    return [x["values"] for x in rows[:None if all_ else w["next"]]]
+
+
+def is_on(s: studies.Study) -> bool:
+    """Ticked as usual; unticked for the round after this one (`next.complete`)."""
+    v = s.next.extra.get(KEY)
+    if isinstance(v, dict):
+        return bool(v.get("on", True)) or v.get("round") != (s.history[-1].round if s.history else 0)
+    return v is not False
+
+
+def completing(s: studies.Study) -> List[Tuple[str, Dict[str, Any]]]:
+    """(table, a run's values) of what completes `todo`."""
+    from svcore import scenarios
+    sets = todo(s)
+    if not sets:
+        return []
+    runs = scenarios.missing_runs(s, only=sets)
+    names = list(sets[0])
+    own = {t.id: {c: o for o, c in t.rename.items()} for t in s.tables}
+    at = {tuple(scenarios._key(x[n]) for n in names): i for i, x in enumerate(sets)}
+    return sorted(runs, key=lambda x: at.get(tuple(scenarios._key(x[1].get(own[x[0]].get(n, n))) for n in names), len(at)))
+
+
+def offered(s: studies.Study, up: Any = None) -> Optional[Dict[str, Any]]:
+    """The line above the table of the next round: {kind: never_sent, n, runs, ticked, round, values, left, numbers}: n
+    combinations, `runs` runs of them; `round`: the last one that ran them short; `left`: how many more after these;
+    `numbers`: the runs of the shown round that are these."""
+    from svcore import sweeps_common
+    runs = completing(s)
+    if not runs:
+        return None
+    w = next(x for x in sweeps_common.rank(s)["warnings"] if x["code"] == "never_sent")
+    sets = todo(s)
+    want = {json.dumps(v, sort_keys=True, default=str) for v in sets}
+    names = list(sets[0])
+    rounds = [r.round for r in s.history for p in r.proposals
+              if json.dumps({n: _own(s, p, n) for n in names}, sort_keys=True, default=str) in want]
+    ticked = is_on(s)
+    mine = {studies.same_run(studies.Proposal(table=t, values=v)) for t, v in runs}
+    return {"kind": "never_sent", "n": len(sets), "runs": len(runs), "ticked": ticked, "round": max(rounds, default=s.history[-1].round),
+            "values": w["values"], "left": max(0, w["ahead"] - len(sets)),
+            "numbers": [studies.run_index(p) for p in up.runs if studies.same_run(p) in mine] if up is not None and ticked else []}
+
+
+def _own(s: studies.Study, p: studies.Proposal, name: str) -> Any:
+    t = next((x for x in s.tables if x.id == p.table), None)
+    own = {c: o for o, c in t.rename.items()} if t else {}
+    return p.values.get(own.get(name, name))
+
+
+# ------------------------------------------------------------------ failed
+
+def _reason(x: Dict[str, Any]) -> str:
+    return str((x.get("why") or {}).get("said") or x.get("reason") or "").strip()
+
+
+def _alike(x: Dict[str, Any]) -> str:
+    """Two failures are one reason when they say the same but for the numbers in it."""
+    why = x.get("why") or {}
+    return f"{why.get('code')}|{re.sub(r'[-+]?[0-9]+(?:[.][0-9]+)?', '#', _reason(x))[:200]}"
+
+
+def _stamp(s: studies.Study) -> Dict[str, Any]:
+    """Which program and command a run failed with: another one now, and what failed twice is offered again."""
+    ran = L.program_identity(s) or {}
+    return {"program": ran.get("sha256"), "command": hashlib.sha1(json.dumps(s.launcher.submit, default=str).encode("utf-8")).hexdigest()[:12]}
+
+
+def remember(s: studies.Study, r: studies.Round, st: Dict[str, Any], to: Optional[Sequence[studies.Proposal]] = None) -> None:
+    """Before failed runs are sent again: why each failed, kept with the run (`failed_before`) - told after, when it fails for
+    the same reason. to: the new runs of another round."""
+    why = {x["run_id"]: _alike(x) for x in st["runs"] if x["state"] in ("failed", "missing")}
+    by = {studies.same_run(p): why[p.run_id] for p in r.proposals if p.run_id in why}
+    stamp = _stamp(s)
+    for p in to if to is not None else r.proposals:
+        said = by.get(studies.same_run(p))
+        if said is not None:
+            p.extra["failed_before"] = {"why": said, **stamp}
+
+
+def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """The last round's failed runs, for its one line: {round, n, sent, reason, reasons: [{reason, n}], at: {column, value, n,
+    reason, fix} - every run at one value failed and no other did -, outside: the same reason on different values (a licence, the
+    disk: not the values), twice: {n, reason, combinations} - failed for the same reason again -, offer: how many *Run them
+    again* sends (a run that failed twice alike is not offered)}. None: none failed."""
+    if not s.history:
+        return None
+    r = s.history[-1]
+    if not any(p.state in ("failed", "submitted") for p in r.proposals):
+        return None
+    if st is None:
+        try:
+            st = L.status(s, r.round, collect=False, save=False)
+        except (L.LauncherError, OSError, ValueError):
+            return None
+    if not st["finished"]:
+        return None
+    of = {p.run_id: p for p in r.proposals}
+    bad = [x for x in st["runs"] if x["state"] in ("failed", "missing") and x["live"] not in ("far", "unmatched")
+           and (x.get("why") or {}).get("code") != "stopped" and x["run_id"] in of]
+    if not bad:
+        return None
+    by: Dict[str, List[Dict[str, Any]]] = {}
+    for x in bad:
+        by.setdefault(_alike(x), []).append(x)
+    groups = sorted(by.values(), key=len, reverse=True)
+    stamp = _stamp(s)
+    again = [x for x in bad if (was := of[x["run_id"]].extra.get("failed_before")) and was.get("why") == _alike(x)
+             and was.get("program") == stamp["program"] and was.get("command") == stamp["command"]]
+    lost = [of[x["run_id"]] for x in bad]
+    good = [p for p in r.proposals if p.run_id not in {x["run_id"] for x in bad}]
+    at = _at_one_value(s, r, lost, good)
+    if at is not None:
+        at["reason"] = _reason(groups[0][0])
+    vary = {c for p in lost for c, v in p.values.items() if not _same(v, lost[0].values.get(c))}
+    out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": _reason(groups[0][0]),
+                           "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at,
+                           "outside": at is None and len(groups) == 1 and len(bad) > 1 and bool(vary), "twice": None, "offer": len(bad) - len(again)}
+    if again:
+        out["twice"] = {"n": len(again), "reason": _reason(again[0]), "combinations": [_common(s, of[x["run_id"]]) for x in again[:50]]}
+    return out
+
+
+def _common(s: studies.Study, p: studies.Proposal) -> Dict[str, Any]:
+    t = next((x for x in s.tables if x.id == p.table), None)
+    return {(t.rename.get(c, c) if t else c): v for c, v in p.values.items()}
+
+
+def _at_one_value(s: studies.Study, r: studies.Round, lost: List[studies.Proposal], good: List[studies.Proposal]) -> Optional[Dict[str, Any]]:
+    from svcore.loop import start_names
+    if len(lost) < 2 or not good:
+        return None
+    bad, ok = [_common(s, p) for p in lost], [_common(s, p) for p in good]
+    for c in start_names(s):
+        v = bad[0].get(c)
+        if v is not None and all(_same(x.get(c), v) for x in bad) and not any(_same(x.get(c), v) for x in ok):
+            text = without(s, c, v)
+            fix = {"code": "leave_out", "args": {"column": c, "value": v}, "edits": [{"do": "values", "name": c, "values": text}],
+                   "gone_on_without": r.round} if text is not None else None
+            return {"column": c, "value": v, "n": len(bad), "fix": fix}
+    return None
+
+
+def without(s: studies.Study, column: str, value: Any) -> Optional[str]:
+    """The values typed of a column less one: a range that ends there is a step shorter, else the list of the rest. None: a
+    range with no step, or nothing would be left."""
+    from svcore import run_pool, typed_values, values_reader
+    text = typed_values.texts(s).get(column, "")
+    try:
+        ax = run_pool.axis_of(column, studies.SearchParam(extra={"text": text}))
+    except (run_pool.PoolError, ValueError):
+        return None
+    if ax.values is None:
+        return None
+    have = [x.item() if hasattr(x, "item") else x for x in ax.values]
+    rest = [x for x in have if not _same(x, value)]
+    if not rest or len(rest) == len(have):
+        return None
+    say = lambda x: values_reader.number_text(x) if isinstance(x, (int, float)) else str(x)      # noqa: E731
+    m = re.fullmatch(r"([^:,;]+):([^:,;]+):([^:,;]+)", text)
+    if m and len(rest) > 1 and (_same(have[0], value) or _same(have[-1], value)):
+        return f"{say(rest[0])}:{m[2].strip()}:{say(rest[-1])}"
+    return ", ".join(say(x) for x in rest)
+
+
+def once_more(s: studies.Study, st: Dict[str, Any]) -> bool:
+    """V6, a loop nobody watches: whether the round's failed runs are to be sent once more, now that it has ended - when the
+    study does not itself retry a run (`on_fail.retries`: not both), nobody stopped it, and this round was not tried so yet. The
+    study in memory is then marked; launcher.rerun_failed sends them."""
+    if not s.history or not L.workers(s) or L.run_settings(s)["retries"] or s.launcher.run_as == "wrapper":
+        return False
+    r = s.history[-1]
+    rec = L._read_record(L.round_dir(s, r))
+    if r.extra.get("tried_again") or rec.get("stopped_at") or rec.get("halted") or not st["finished"] or st.get("round_state") == "unmatched":
+        return False
+    if not any(x["state"] in ("failed", "missing") and x["live"] not in ("far", "unmatched") for x in st["runs"]):
+        return False
+    r.extra["tried_again"] = True
+    return True
+
+
+# ------------------------------------------------------------------ in words (the command line, the study's report)
+
+def said(w: Dict[str, Any]) -> str:
+    """The warning in English."""
+    what = "; ".join(f"{c} {', '.join(_text(v) for v in vs)}" for c, vs in w["values"].items())
+    if not w["completed"]:
+        return f"No combination was run at {what} yet ({w['combinations']} to complete): there is no best."
+    return f"{w['completed']} of {w['of']} combinations were run at {what}" + (
+        ": none of the others is better on what it did run." if w["star"] else
+        f": the best of those only - {w['ahead']} of the others {'were better on what they did run' if w['proves'] else 'may still be better'}.")
+
+
+def _text(v: Any) -> str:
+    return f"{v:g}" if isinstance(v, (int, float)) and not isinstance(v, bool) else str(v)
+
+
+def failed_said(f: Dict[str, Any]) -> List[str]:
+    out = []
+    if f["at"]:
+        out.append(f"All {f['at']['n']} runs at {f['at']['column']} {_text(f['at']['value'])} failed: {f['at']['reason']}")
+    else:
+        out.append(f"{f['n']} of {f['sent']} runs of round {f['round']} failed: {f['reason']}"
+                   + (" The same on different values: look outside them (a licence, the disk, a file)." if f["outside"] else ""))
+    if f["twice"]:
+        out.append(f"Failed twice: {f['twice']['reason']} ({f['twice']['n']} runs)")
+    return out
+
+

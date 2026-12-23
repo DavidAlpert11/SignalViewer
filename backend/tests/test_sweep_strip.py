@@ -65,14 +65,15 @@ def test_a_chip_per_round_and_a_sentence_that_adds_up(tmp_path):
     tid = table_of(s)
     r = post("/api/sweep/strip", id=tid, question=Q)
     one, two = r["chips"]
-    assert (one["round"], one["runs"], one["failed"], one["best"]["goal"], one["star"]) == (1, 3, 1, 2.0, False)
+    assert (one["round"], one["runs"], one["failed"], one["best"]["goal"], one["star"]) == (1, 3, 1, 15.0, False)
+    assert one["own_best"]["goal"] == 2 and one["why_not"]["args"]["round"] == 2          # a chip's best is one that counts
     assert (two["round"], two["runs"], two["best"]["values"]["az"], two["star"]) == (2, 2, 80, True)      # 60 ran again: 22 counts
     assert r["all_counted"] and two["how"] == "" and one["how"] == "start"
     adds_up(r["computed_on"])
-    # round 2 unticked: the numbers follow, what each chip gives by itself does not change; round 1's crash stays its own
+    # round 2 unticked: the numbers follow - round 1's 2.0 counts again; round 1's crash stays its own
     q = {**Q, "study": {"path": s.path, "table": "T1", "not_counted": [2]}}
     b = post("/api/sweep/strip", id=tid, question=q)
-    assert [c["star"] for c in b["chips"]] == [True, False] and [c["best"] for c in b["chips"]] == [c["best"] for c in r["chips"]]
+    assert [c["star"] for c in b["chips"]] == [True, False] and [c["best"]["goal"] for c in b["chips"]] == [2, 9]
     assert not b["all_counted"] and (b["computed_on"]["sent"], b["computed_on"]["back"], b["computed_on"]["failed"]) == (3, 2, 1)
     adds_up(b["computed_on"])
     assert "Not counted: round 2." in b["said"][0]

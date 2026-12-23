@@ -38,6 +38,9 @@ function chosenBy(h: StudyRound | undefined, k: number): TKey {
   const s = typeof h?.strategy === "string" ? h.strategy : "";
   if (s === "manual" && typeof h?.sets === "number") return "nrBy_sets";          // the suggested sets, run as they were
   if (s === "typed") return "rxTyped";
+  // the start's own pick (*All* ...) is not the next of the values typed (svcore/sweep/strip.py how_chosen)
+  if (s === "pool" && h?.pick && h.proposals[0]?.reason === "start") return `nrBy_start_${h.pick.how ?? "first"}` as TKey;
+  if (s === "again") return "nrBy_again";
   if (s === "pool" || s === "manual" || s === "genetic" || s === "external" || s === "near" || s === "missing" || s === "samples") return `nrBy_${s}` as TKey;
   return k === 1 ? "nrBy_start" : "nrBy_near";
 }

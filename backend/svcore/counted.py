@@ -114,6 +114,7 @@ class Counting:
     keys: List[str] = field(default_factory=list)       # ... what a combination is, in the study's names (rule O)
     doubles: Dict[str, Any] = field(default_factory=dict)             # ... and what to do with one that is in two of them
     programs: Dict[int, Dict[str, Any]] = field(default_factory=dict)      # which program each round ran (launcher.program_identity)
+    asked: List[Dict[str, Any]] = field(default_factory=list)              # rule V: the scenario combinations asked of every set now
     version: str = ""                                   # what this was read from (an answer's key)
 
     @property
@@ -146,6 +147,8 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
             st = p.state if p.state in ("done", "failed") else "done" if p.state == "partly done" else "not_run" if over else "waiting"
             runs.append(Run(r.round, p.run_id, st))
     mc = montecarlo.settings(s)
+    start = s.start_plan()
+    declared = [c for v in (start.scenarios if start else {}).values() for c in v]
     return Counting(
         sent=list(sent), per_run=mc.per_run if mc is not None else None, not_counted=round_choice(s, "not_counted"),
         left_out=round_choice(s, "left_out"), gone_on_without=round_choice(s, "gone_on_without"),
@@ -154,6 +157,7 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
         assumed={name(c): v for c, v in studies.by_column(s, "assumed").items()},
         **_ready(s, t), tables_not_counted=ready_tables.off(s),
         programs={r.round: r.extra["program"] for r in s.history if isinstance(r.extra.get("program"), dict) and r.extra["program"].get("sha256")},
+        asked=[{name(c): v for c, v in x.items()} for x in scenarios.declared(s, t, declared)],
         partial_ok=scenarios.settings(s).mode != "all", mc_count=mc.count if mc is not None else None)
 
 
@@ -267,7 +271,7 @@ def as_named(c: Counting, columns: Sequence[Any]) -> Counting:
     to = {own: common for own, common in c.twins.items() if common in have and own not in have}
     if not to:
         return c
-    return replace(c, sent=[to.get(x, x) for x in c.sent], assumed={to.get(x, x): v for x, v in c.assumed.items()}, fill={to.get(x, x): v for x, v in c.fill.items()},
+    return replace(c, sent=[to.get(x, x) for x in c.sent], asked=[{to.get(a, a): v for a, v in x.items()} for x in c.asked], assumed={to.get(x, x): v for x, v in c.assumed.items()}, fill={to.get(x, x): v for x, v in c.fill.items()},
                    only={to.get(x, x): v for x, v in c.only.items()}, twins={o: n for o, n in c.twins.items() if o not in to})
 
 
@@ -739,6 +743,9 @@ def _said_warnings(answer: Dict[str, Any], at: Any, rounds: Any) -> List[str]:
         elif c == "failed_again":
             out.append(f"{at(w['values'])}: {'failed' if w['state'] == 'failed' else 'did not run'} in round {w['round']}"
                        + (f"; round {w['used']}'s result is used." if w.get("used") else "; the earlier result is used."))
+        elif c == "never_sent":
+            from svcore import whole
+            out.append(whole.said(w))
         elif c == "program_changed":
             out.append(f"The program changed between round {w['was_round']} and round {w['round']}: the results of {rounds(w['rounds'])} are another program's."
                        if w["round"] != w["was_round"] else f"The program changed inside round {w['round']}: some of its runs were sent again with another one.")

@@ -1,6 +1,6 @@
 /* Results' side: which goal is answered (switch between them here too), how many hold and what was not measured, the
    design choices, and the journal (folded). */
-import { runMissing } from "../../sweeps/missing";
+import { lacking, runMissing, runsFromApp } from "../../sweeps/missing";
 import { saveStudyDialog } from "./StudyPanel";
 import { useT } from "../../i18n";
 import { useSweeps, type Study } from "../../sweeps/state";
@@ -32,7 +32,10 @@ export default function ResultsSide({ study }: { study: Study }) {
             {part ? <div className="hint sw-missed-line">{missedText(t, study)}</div>
               : !noScenario(study) && <div className="hint">{t("swCombosEach", { n: a.counts.combos })}</div>}
             {leftOutText(t, study).map((x) => <div key={x} className="hint sw-left-out">{x}</div>)}
-            {!part && a.counts.complete < a.counts.sets && <div className="hint sw-incomplete">{t("swIncomplete", { n: (a.counts.sets - a.counts.complete).toLocaleString() })}
+            {!part && !!a.counts.failed && <div className="hint sw-failed-sets">{t("swFailedSets", { n: a.counts.failed.toLocaleString() })}
+              {runsFromApp() && <>{" "}<button className="linklike sw-run-again" title={t("swRunAgainHint")}
+                onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), null, true); }}>{t("swRunAgain")}</button></>}</div>}
+            {!part && lacking(a.counts) > 0 && <div className="hint sw-incomplete">{t("swIncomplete", { n: lacking(a.counts).toLocaleString() })}
               {" "}<button className="linklike sw-run-missing" title={t("scRunMissingHint")}
                 onClick={() => { void runMissing(study, t, () => saveStudyDialog(t)); }}>{t("scRunMissing")}</button></div>}
           </>
