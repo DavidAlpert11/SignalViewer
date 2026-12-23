@@ -87,6 +87,13 @@ def test_quotes_spaces_and_windows_paths():
     assert cr.read(r"cd C:\work\bin && Program.exe -x 3")["program"]["folder"] == r"C:\work\bin"
 
 
+def test_an_interpreter_by_its_full_path_runs_the_script_after_it(tmp_path):
+    (tmp_path / "sim.py").write_text("")
+    r = cr.read("/usr/bin/python3 sim.py -o stat/round_1 -per 7 a 4", "", [{"program_folder": str(tmp_path)}])
+    assert r["program"]["words"] == ["/usr/bin/python3", "sim.py"] and r["program"]["found"]
+    assert cr.read("/opt/my tools/prog.sh -per 7 a 4")["program"]["name"] == "prog.sh"           # a space in its path still needs no quotes
+
+
 def test_what_is_not_sure_is_said_and_can_be_corrected():
     line = "prog.exe 12 fast --mode slow --threads 4 --seed 3 --config a.ini -perdata 3 a 1 b 2 > log.txt"
     r = cr.read(line)

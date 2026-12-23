@@ -12,6 +12,7 @@ import { heldOf } from "../../sweeps/coverage";
 import { rerunCount } from "../../sweeps/split";
 import { useLeftHidden, useNarrow } from "../../sweeps/narrow";
 import type { StudyPanelState } from "../../sweeps/studyStore";
+import SaveMenu from "./SaveMenu";
 
 
 const TITLE: Record<FlowStep, TKey> = { data: "swStepData", columns: "swStepColumns", results: "swStepResults", next: "swCenterNext" };
@@ -105,6 +106,7 @@ export default function FlowNav() {
           </button>
         );
       })}
+      <SaveMenu />
     </nav>
   );
 }

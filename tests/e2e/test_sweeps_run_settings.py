@@ -21,7 +21,7 @@ def _menu(pg, button, text):
 
 def test_a_ready_command_a_placeholder_a_saved_command_and_the_folders(pg):
     _to_sweeps(pg)                                                                # the example, as a user meets it: no fold opened
-    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
+    pg.locator(".sw-cases-open").click()
     pg.locator(".sw-case-pick[data-case=bin_xml]").click()
     pg.wait_for_selector(".sw-flow[data-flow=next] .sw-run .rc-next")
     side = pg.locator(".sw-run")
@@ -99,7 +99,7 @@ def test_a_ready_command_a_placeholder_a_saved_command_and_the_folders(pg):
 
 def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
     _new_study(pg)
-    pg.locator(".sw-way[data-start=nothing] .sw-start-go, .sw-way[data-start=nothing] button").first.click()
+    pg.locator(".sw-start-nothing").click()
     _flow(pg, "next")
     pg.wait_for_selector(".sw-run .rc-next[data-missing~=command]")
     assert pg.locator(".rc-how .sw-error").count() == 0                           # nothing is red before a word is typed

@@ -1,0 +1,108 @@
+/* H1 / D5 (owner, 2026-12-23: "what do I type, which command?"): a line that works, pasted as it is typed in a terminal,
+   answered by a table - you wrote / I understood / in every run - each row correctable; the reading is the server's
+   (svcore/command_reader.py). *Continue* waits for what is open and says what; it makes the study, or writes how the
+   open one runs (`into`: one Undo). */
+import { useState } from "react";
+import { pickPath } from "../../store";
+import { useT, type TFn, type TKey } from "../../i18n";
+import { helpApi, type Correction, type ReadCommand, type Understood } from "../../sweeps/helpApi";
+import { saidText } from "../../sweeps/helpText";
+import { useLate } from "../../sweeps/useHelp";
+import { editStudy, startFromStudy } from "../../sweeps/studyStore";
+import { notifyError } from "../../sweeps/notify";
+import type { Study } from "../../sweeps/studyTypes";
+import { ReadLine } from "./FieldHelp";
+import { InputAnswer, OpenLine } from "./StartInputs";
+import { openOf, wireAnswers, type Answer, type LineState } from "../../sweeps/startLine";
+
+const corrections = (s: LineState): Correction[] => [...Object.values(s.fixes), ...(s.folder ? [{ program_folder: s.folder }] : [])];
+
+export default function LineRead({ text, state, setState, into, onDone }: { text: string; state: LineState; setState: (s: LineState) => void; into?: Study; onDone: () => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false), [refused, setRefused] = useState("");
+  const [shown, setShown] = useState<ReadCommand | null>(null);
+  const fixes = corrections(state);
+  const got = useLate(JSON.stringify([text, fixes]), text, (v) => helpApi.readCommand({ text: v, corrections: fixes }));
+  if (got && got !== shown) setShown(got);
+  const r = got ?? shown;                      // the last answer stays on screen until the next one is here
+  if (!r) return <p className="hint">{t("ssReading")}</p>;
+  if (r.error) return <ReadLine said={r.error} />;
+  const { answers } = state, names = r.columns.map((c) => c.name);
+  const say = (name: string, a: Answer) => setState({ ...state, answers: { ...answers, [name]: a } });
+  const openNames = names.filter((n) => openOf(n, answers[n], true));
+  const lost = !r.program.found && !state.later;
+  const open = [...openNames.map((n) => t(openOf(n, answers[n], true) === "kind" ? "ssOpenKind" : "ssOpenValues", { name: `\u2068${n}\u2069` })), ...(lost ? [t("ssOpenFolder")] : [])];
+  const chooseFolder = async () => {
+    const p = await pickPath({ mode: "folder", title: t("ssChooseFolder"), ...(state.folder ? { startIn: state.folder } : {}) });
+    if (p) setState({ ...state, folder: p, later: false });
+  };
+  const go = async () => {
+    setBusy(true); setRefused("");
+    try {
+      const made = await helpApi.readCommand({ text, corrections: fixes, answers: wireAnswers(names, answers), ...(into ? { study: into } : {}) });
+      if (made.refused || made.error || !made.study) { setRefused(made.refused ? saidText(t, "edit", made.refused) : made.error ? saidText(t, "command", made.error) : ""); return; }
+      if (into) editStudy(() => made.study!); else startFromStudy(made.study);
+      onDone();
+    } catch (e) { notifyError(e); } finally { setBusy(false); }
+  };
+  const unsureOf = (i: number) => r.unsure.filter((u) => u.i === i);
+  const whole = r.unsure.filter((u) => u.i === null || !r.understood.some((x) => x.i === u.i));
+  return (
+    <div className="ss-read" data-ready={open.length ? undefined : "1"}>
+      <table className="ss-table">
+        <thead><tr><th>{t("ssColWrote")}</th><th>{t("ssColUnder")}</th><th>{t("ssColRuns")}</th></tr></thead>
+        <tbody>
+          {r.understood.map((u) => {
+            const col = u.meaning === "input" ? r.columns.find((c) => c.i === u.i) : undefined, odd = unsureOf(u.i);
+            const asks = !!col && !!openOf(col.name, answers[col.name], true);
+            return (
+              <tr key={u.i} data-i={u.i} data-means={u.meaning} className={odd.length ? "unsure" : asks ? "asks" : undefined}>
+                <td><code dir="ltr">{u.typed}</code></td>
+                <td>
+                  <Means t={t} u={u} onFix={(c) => setState({ ...state, fixes: { ...state.fixes, [u.i]: { ...state.fixes[u.i], i: u.i, ...c } } })} />
+                  {odd.map((s) => <ReadLine key={s.code} said={s} />)}
+                </td>
+                <td>{col ? <InputAnswer name={col.name} value={String(col.value ?? "")} answer={answers[col.name]} onAnswer={(a) => say(col.name, a)} now={asks} />
+                  : t(`hx_changes_${u.changes}` as TKey)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {whole.map((s) => <ReadLine key={s.code} said={s} />)}
+      <div className="ss-where" data-found={r.program.found ? "1" : "0"}>
+        {r.program.found ? <span className="ss-found">✓ {r.program.path ? t("ssFound", { path: `\u2066${r.program.path}\u2069` }) : t("ssFoundName", { program: `\u2066${r.program.name}\u2069` })}</span>
+          : state.later ? <span className="hint">{t("ssNotHereSaid")}</span>
+            : <span className="ss-lost">{r.program.folder ? t("ssNotThere", { program: `\u2066${r.program.name}\u2069`, folder: r.program.folder })
+              : t("hx_command_program_folder", { program: `\u2066${r.program.name}\u2069` })}</span>}
+        {!r.program.found && <button type="button" className="btn outline sm ss-folder" onClick={() => { void chooseFolder(); }}>{t("ssChooseFolder")}</button>}
+        {lost && <button type="button" className="linklike ss-later" onClick={() => setState({ ...state, later: true })}>{t("ssNotHere")}</button>}
+      </div>
+      {refused && <p className="rl error" role="alert">{refused}</p>}
+      <div className="ss-go-row">
+        <button type="button" className="btn primary ss-go" disabled={busy || !got || open.length > 0} onClick={() => { void go(); }}>{t("ssContinue")}</button>
+        <OpenLine open={open} />
+        {openNames.length > 1 && <button type="button" className="linklike ss-keep-rest" onClick={() => setState({ ...state, answers: { ...answers,
+          ...Object.fromEntries(openNames.filter((n) => !answers[n]?.values?.trim()).map((n) => [n, { kind: "stays" as const }])) } })}>{t("ssKeepRest")}</button>}
+      </div>
+    </div>
+  );
+}
+
+/** What a row was understood as: a list to correct it where it can be something else, and a name for an input that has none. */
+function Means({ t, u, onFix }: { t: TFn; u: Understood; onFix: (c: Correction) => void }) {
+  const name = String(u.args?.name ?? ""), file = String(u.args?.file ?? "");
+  const words = file ? t("ssInFile", { file: `\u2066${file}\u2069` }) : u.meaning === "input" ? t("ssPick_input") : t(`hx_means_${u.meaning}` as TKey, { name });
+  if (u.can.length < 2) return <>{words}</>;
+  const bare = u.meaning === "input" && !u.typed.includes(name);          // a number that stood alone: it has no name yet
+  return (
+    <span className="ss-means">
+      <select value={u.meaning} aria-label={t("ssMeansFor", { typed: u.typed })} onChange={(e) => onFix({ meaning: e.target.value })}>
+        {[...new Set([u.meaning, ...u.can])].map((m) => <option key={m} value={m}>{t(`ssPick_${m}` as TKey)}</option>)}
+      </select>
+      {(bare || /^input_\d+$/.test(name)) && <input key={name} className="su-in ss-name" dir="ltr" defaultValue={/^input_\d+$/.test(name) ? "" : name} placeholder={name} aria-label={t("ssNameOf")}
+        onBlur={(e) => { const n = e.target.value.trim(); if (n && n !== name) onFix({ meaning: "input", name: n }); }}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />}
+    </span>
+  );
+}

@@ -498,13 +498,13 @@ def test_three_equal_starts_each_one_click(pg, tmp_path):
     pg.wait_for_selector(".sw-welcome .sw-start")
     boxes = pg.eval_on_selector_all(".sw-welcome .sw-start", "els => els.map((e) => Math.round(e.getBoundingClientRect().height))")
     assert len(boxes) == 3 and len(set(boxes)) == 1, boxes                                    # three equal buttons
-    pg.locator(".sw-way[data-start=have] .sw-examples").click()                 # the examples arrive with the list of examples
+    pg.locator(".sw-examples").click()                 # the examples arrive with the list of examples
     for label in ("Try an example", "two sweeps, merged", "three drones", "ten flights"):
         pg.wait_for_selector(f".menu.ctx button:has-text('{label}')")
     pg.keyboard.press("Escape")
-    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()            # SX8: one place for every example of running
+    pg.locator(".sw-cases-open").click()            # SX8: one place for every example of running
     pg.wait_for_selector(".sw-cases .sw-case-more:has-text('Watch it converge')")
-    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
+    pg.locator(".sw-cases-open").click()
     pg.locator(".sw-way[data-start=continue] .sw-start").click()                 # one click: the saved study's dialog
     pg.wait_for_selector(".dialog .crumbs"); pg.keyboard.press("Escape")
     pg.wait_for_selector(".dialog", state="detached")
