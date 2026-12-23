@@ -390,7 +390,7 @@ def test_an_input_removed_in_the_middle(tmp_path):
     eight = whole[whole["Kd"] == 8]
     rk = SC.rank(s)
     assert rk["counts"]["values"] == len(eight[["Kp", "Ki"]].drop_duplicates())
-    assert sorted(i for r in rk["rows"] for i in r["tables"][0]["runs"]) == list(range(len(eight)))
+    assert sorted(i for r in rk["rows"] for i in r["tables"][0]["runs"]) == list(eight.index)      # the rows of the files, as /api/sweeps/common/runs reads them
     assert run_pool.summary(s)["remaining"] == 9 - rk["counts"]["values"]
     s = rounds(path, 1)                                              # the command still names {{Kd}}: it gets 8
     params = [json.load(open(os.path.join(L.round_dir(s, s.history[-1]), "T1", p.run_id + ".json"))) for p in s.history[-1].proposals]

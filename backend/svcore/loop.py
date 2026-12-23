@@ -851,7 +851,7 @@ def _state(s: studies.Study, k: int, names: List[str], want: int) -> Dict[str, A
         "envelope": {n: (s.search.params[n].extra.get("text") if n in s.search.params else "") or "" for n in names},
         "params": [{"name": a.name, **({"values": [x if isinstance(x, str) else float(x) for x in a.values]} if a.values is not None
                                        else {"min": a.lo, "max": a.hi, "log": a.log})} for a in pool.axes],
-        "conditions": list(s.search.constraints),
+        "conditions": list(pool.constraints),
         "goal": [{"table": t.id, "objective": {"expr": t.objective.expr, "sense": t.objective.sense}, "constraints": list(t.constraints)}
                  for t in s.tables],
         "runs": [{"values": r["values"], "holds": bool(r["feasible"]), "score": r["score"],
@@ -1666,8 +1666,6 @@ def changes(s: studies.Study) -> Dict[str, Any]:
         tds = {}
     names = start_names(s)
     numbers = set(L.index_columns(s))
-    from svcore import montecarlo
-    mc = montecarlo.settings(s)
     for t in s.tables:
         own = {c: o for o, c in t.rename.items()}
         common = dict(t.rename)
@@ -1688,11 +1686,7 @@ def changes(s: studies.Study) -> Dict[str, Any]:
                 c = common.get(c, c)
                 seen.setdefault(c, {})[v] = None
                 where.setdefault(c, set()).add(k)
-        # still an input: as the study says it (never the guess - a column taken out is guessed a scenario or an output)
-        said = set(names) | {c for c, r in t.roles.items() if r in ("shared", "scenario", "local", "mc_seed")} \
-            | set((s.start.scenarios if s.start else {}).get(t.id, {})) | set((s.demo.scenarios if s.demo else {}).get(t.id, {})) \
-            | set(((s.start.extra.get("ranges") or {}) if s.start else {}).get(t.id, {})) \
-            | ({mc.column} if mc is not None else set())
+        said = set(names) | sweeps_common.said_inputs(s, t)
         for c, vals in seen.items():
             if c in said or c.lower() in numbers or len(vals) < 2:
                 continue

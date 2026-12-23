@@ -365,6 +365,7 @@ def of_study(s: studies.Study, texts: Optional[Dict[str, str]] = None) -> Pool:
     """The study's envelope as a pool. texts (EV5, a round's envelope by hand): a parameter's values typed anew for
     this round (its link kept); the others as the study has them."""
     from svcore.loop import start_names
+    from svcore.sweeps_common import input_limits
     names = start_names(s)
     if not names:
         raise PoolError("The study varies no parameter yet: add one in Columns (its values to run).")
@@ -396,7 +397,7 @@ def of_study(s: studies.Study, texts: Optional[Dict[str, str]] = None) -> Pool:
         if None in counts and len(d) > 1:
             raise PoolError(f"{', '.join(axes[j].name for j in d)}: a continuous range cannot be linked - give it a step.")
         radix.append(next(iter(counts)))
-    pool = Pool(names, axes, digits, radix, list(s.search.constraints), scenario_combos(s))
+    pool = Pool(names, axes, digits, radix, [*s.search.constraints, *input_limits(s, names)], scenario_combos(s))
     pool.taken = taken_sets(s, names)
     return pool
 
