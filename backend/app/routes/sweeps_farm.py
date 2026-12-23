@@ -1,8 +1,8 @@
 """W17 / W18: hand a study's runs to the user's launcher application, and the smart-sweep demo.
 The shapes are the W0 contract (tests/fixtures/sweeps/)."""
-from typing import Optional
+from typing import NoReturn, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.common import fail
@@ -11,6 +11,13 @@ from svcore import demo, launcher, loop, sweeps_common
 from svcore import study as studies
 
 router = APIRouter()
+
+
+def refuse(e: launcher.LauncherError) -> NoReturn:
+    """409 with what happened; `X-Sweeps-Code` names the kind (study_busy: another program runs the study - who and
+    which round is `runner` of /api/sweeps/loop/progress)."""
+    code = getattr(e, "code", None)
+    raise HTTPException(status_code=409, detail=str(e), headers={"X-Sweeps-Code": code} if code else None)
 
 
 class SubmitReq(StudyReq):
@@ -37,9 +44,9 @@ def launcher_submit(req: SubmitReq):
             out = launcher.submit(s, req.round, dry_run=True)
             out["needs_confirm"] = not req.dry_run
             return out
-        return launcher.submit(s, req.round, wait=False, clean=req.clean)
+        return loop.send(s, lambda: launcher.submit(s, req.round, wait=False, clean=req.clean))
     except launcher.LauncherError as e:
-        fail(409, str(e))
+        refuse(e)
 
 
 class CommandsReq(StudyReq):
@@ -124,9 +131,9 @@ def launcher_rerun_failed(req: RoundReq):
         fail(400, "The launcher runs only a saved study: save it, then send study_path.")
     s = study_of(req)
     try:
-        return launcher.rerun_failed(s, req.round)
+        return loop.send(s, lambda: launcher.rerun_failed(s, req.round))
     except launcher.LauncherError as e:
-        fail(409, str(e))
+        refuse(e)
 
 
 @router.get("/api/sweeps/launcher/log")
@@ -237,7 +244,7 @@ def loop_step(req: LoopReq):
         else:
             fail(400, f"Unknown loop action '{req.action}' (next, run, stop, stop_now, reset, start_over).")
     except launcher.LauncherError as e:
-        fail(409, str(e))
+        refuse(e)
     return loop.progress(studies.load(s.path))
 
 
