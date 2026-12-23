@@ -208,7 +208,7 @@ def interrupted(s: studies.Study) -> Optional[Dict[str, Any]]:
     rec = L._read_record(L.round_dir(s, r))
     states = [q.state for q in r.proposals]
     return {"round": r.round, "sent": len(states), "back": states.count("done"), "failed": sum(q.state == "failed" and q.run_id not in left for q in r.proposals),
-            "left": len(left), "why": (rec.get("interrupted") or {}).get("why") or rec.get("halted") or "stopped",
+            "left": len(left), "why": (rec.get("interrupted") or {}).get("why") or rec.get("halted") or ("stopped" if rec else "closed"),
             "at": (rec.get("interrupted") or {}).get("at") or rec.get("stopped_at")}
 
 
@@ -389,7 +389,7 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
     if st.mc is not None:
         extra.setdefault("monte_carlo", {"mode": st.mc.mode, "seeds": len(st.mc.seeds)})
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
-                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
+                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra={**extra, **studies.sent_mark()}))
     studies.assign_run_indices(s)
     if save:
         studies.save(s)
@@ -693,7 +693,7 @@ def _add_round(s: studies.Study, k: int, rs: List[round_edit.Row], extra: Dict[s
     round_edit.refuse(rs)
     runs = round_edit.proposals(s, k, rs)
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
-                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
+                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra={**extra, **studies.sent_mark()}))
     studies.assign_run_indices(s)
     studies.save(s)
     names = start_names(s)
@@ -829,7 +829,7 @@ def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]]
     sets = {tuple(str(p.values.get(raw.get(n, n))) for n in start_names(s)) for p in runs}
     s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
                                    folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs,
-                                   extra={"strategy": "missing", "runs": len(runs)}))
+                                   extra={"strategy": "missing", "runs": len(runs), **studies.sent_mark()}))
     studies.assign_run_indices(s)
     studies.save(s)
     return {"round": k, "candidates": len(sets), "runs": len(runs), "exhausted": False}
@@ -1376,8 +1376,18 @@ def measure(s: studies.Study) -> Dict[str, Any]:
 
 def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = None, clean: Optional[bool] = None,
               strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None, shown: Optional[str] = None) -> Dict[str, Any]:
-    with runner(s):
+    with runner(s), to_send():
         return _run_round(s, on_poll, measure_fn, clean, strategy, manual, shown)
+
+
+@contextmanager
+def to_send() -> Iterator[None]:
+    """What is proposed inside is run at once."""
+    token = studies.TO_SEND.set(True)
+    try:
+        yield
+    finally:
+        studies.TO_SEND.reset(token)
 
 
 def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], clean: Optional[bool],
@@ -1412,7 +1422,7 @@ def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], cl
         p = propose_next(s, strategy)
     else:
         p = propose(s, strategy, manual)
-    return _send(s, p, on_poll, measure_fn, clean, rerun=resend is not None)     # a resend keeps the round's results (never emptied)
+    return _send(s, p, on_poll, measure_fn, clean, rerun=resend is not None and resend["again"])     # a resend keeps the round's results (never emptied)
 
 
 def _edited_round(s: studies.Study, shown: Optional[str]) -> Tuple[studies.Study, Optional[Dict[str, Any]]]:
@@ -1531,7 +1541,13 @@ def resend_stopped(s: studies.Study) -> Optional[Dict[str, Any]]:
     last = s.history[-1]
     return {"round": last.round, "candidates": len({tuple(sorted(q.values.items(), key=str)) for q in last.proposals
                                                     if q.run_id in left}),
-            "runs": len(left), "exhausted": False, "again": True, "resent": sorted(left)}
+            "runs": len(left), "exhausted": False, "resent": sorted(left),
+            "again": bool(L._read_record(L.round_dir(s, last)))}         # False: none of it ever ran - sent as a new round is
+
+
+def busy_elsewhere(s: studies.Study) -> bool:
+    """Another program runs the study: its round may have no record yet."""
+    return bool(s.path) and study_lock.runner(s.path) is not None
 
 
 def _left_of_stopped(s: studies.Study) -> Optional[set]:
@@ -1543,7 +1559,10 @@ def _left_of_stopped(s: studies.Study) -> Optional[set]:
         rdir = L.round_dir(s, last)
         if L.running(s, last.round):
             return None
-        ended = (L._read_record(rdir).get("ended") or {}).get("reason")
+        rec = L._read_record(rdir)
+        if not rec and last.extra.get("sent") and not busy_elsewhere(s) and all(q.state in ("pending", "submitted") for q in last.proposals):
+            return {q.run_id for q in last.proposals} or None        # cut off before its first run started
+        ended = (rec.get("ended") or {}).get("reason")
         if ended != "stopped":
             return None
         st = L.status(s, last.round, collect=False, save=False)

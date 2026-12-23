@@ -146,31 +146,74 @@ def test_a_file_cut_by_the_power_is_no_result(tmp_path):
     assert st["counts"]["done"] == 2 and st["counts"]["missing"] == 4
 
 
-def test_the_disk_is_full_in_the_middle(tmp_path, monkeypatch):
-    p = make(tmp_path, workers=1)
+def _disk(monkeypatch):
+    """A disk that fills up when told: every file the app writes whole fails as the system says it."""
     real, full = L.atomic_write, {"on": False}
 
     def write(path, *a, **kw):
         if full["on"]:
             raise OSError(errno.ENOSPC, "No space left on device", path)
         return real(path, *a, **kw)
-    monkeypatch.setattr(L, "atomic_write", write)
-    monkeypatch.setattr("svcore.study.atomic_write", write)
-    monkeypatch.setattr(loop, "atomic_write", write)
-    loop.start_background(S.load(p), "next")
-    until(lambda: len((tmp_path / "started.txt").read_text().split()) >= 2 if (tmp_path / "started.txt").exists() else False)
-    full["on"] = True
-    until(lambda: not loop.busy(S.load(p)))
-    assert "disk" in loop.ERRORS[loop._key(S.load(p))].lower() and "Errno" not in loop.ERRORS[loop._key(S.load(p))]
-    full["on"] = False                                          # space was made
+    for m in (L, S, loop):
+        monkeypatch.setattr(m, "atomic_write", write)
+    return full
+
+
+def _goes_on(tmp_path, p, ran):
+    """Space was made: the page is told what is missing, and the next press runs that - every run once in all."""
     pr = client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
-    assert not pr["running"]
-    assert pr["interrupted"]["left"] >= 3
+    assert not pr["running"] and (pr["interrupted"] or {"left": 0})["left"] == 6 - len(ran), pr["interrupted"]
     started(tmp_path)
+    say(tmp_path)
     loop.run_round(S.load(p))
     s = S.load(p)
-    assert len(s.history) == 1 and all(q.state == "done" for q in s.history[0].proposals)
-    assert len(started(tmp_path)) == pr["interrupted"]["left"]
+    assert all(q.state == "done" for q in s.history[0].proposals) and len(s.history) == 1
+    if len(ran) < 6:
+        assert started(tmp_path) == [a for a in (1, 2, 3, 4, 5, 6) if a not in ran]
+
+
+def test_the_disk_is_full_in_the_middle(tmp_path, monkeypatch):
+    full = _disk(monkeypatch)
+    p = make(tmp_path, workers=1, sleep={"3": 60})
+    loop.start_background(S.load(p), "next")
+    until(lambda: (tmp_path / "started.txt").exists() and len((tmp_path / "started.txt").read_text().split()) == 3)
+    full["on"] = True                                           # the third run is going
+    until(lambda: not loop.busy(S.load(p)))
+    said = loop.ERRORS[loop._key(S.load(p))]
+    assert "disk" in said.lower() and "Errno" not in said
+    assert not loop.rounds_running()                            # no pool goes on behind a loop that has stopped
+    full["on"] = False
+    _goes_on(tmp_path, p, [1, 2])
+
+
+@pytest.mark.parametrize("at", [1, 4, 6])
+def test_the_disk_is_full_while_runs_end_one_after_the_other(tmp_path, monkeypatch, at):
+    """No time to notice it: runs of no length end while it is full, the last one too. What came back counts, no more, no less."""
+    full = _disk(monkeypatch)
+    p = make(tmp_path, workers=2)
+    loop.start_background(S.load(p), "next")
+    results = tmp_path / "next" / "round_1" / "results"
+    until(lambda: results.is_dir() and len(list(results.glob("*.csv"))) >= at)
+    full["on"] = True
+    until(lambda: not loop.busy(S.load(p)))
+    until(lambda: not loop.rounds_running())
+    full["on"] = False
+    _goes_on(tmp_path, p, [float(f.read_text().splitlines()[1].split(",")[0]) for f in results.glob("*.csv")])
+
+
+def test_the_disk_is_full_just_as_a_round_is_sent(tmp_path, monkeypatch):
+    """The round is in the study, and not one run of it was started: it was passed over for a round 2 in silence."""
+    p = make(tmp_path, "1:1:12", first=6)
+    real = L.write_params
+
+    def no_room(*a, **kw):
+        raise OSError(errno.ENOSPC, "No space left on device", p)
+    monkeypatch.setattr(L, "write_params", no_room)
+    loop.start_background(S.load(p), "next")
+    until(lambda: not loop.busy(S.load(p)))
+    monkeypatch.setattr(L, "write_params", real)
+    assert len(S.load(p).history) == 1
+    _goes_on(tmp_path, p, [])
 
 
 def test_the_estimate_and_what_runs_and_waits(tmp_path):

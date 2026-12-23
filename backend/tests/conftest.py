@@ -1,3 +1,4 @@
+import pytest
 """Test setup: Starlette's TestClient sends 'Host: testserver'. The real server accepts only
 loopback names (see LocalOnlyMiddleware), so the tests add that one name on purpose."""
 import os
@@ -26,3 +27,12 @@ os.environ["USERPROFILE"] = _home       # Windows: expanduser reads USERPROFILE
 for _d in (("AppData", "Roaming"), ("AppData", "Local")):
     os.makedirs(os.path.join(_home, *_d), exist_ok=True)
 os.environ.setdefault("SV_CACHE_DIR", os.path.join(_home, ".signalviewer", "cache"))
+
+
+@pytest.fixture(autouse=True)
+def _no_pause_after_equal_failures(request, monkeypatch):
+    """Rule U6: a round whose first five runs fail alike waits for an answer - in a test that runs such a round in its own
+    thread nobody is there to give one, and it would wait for ever. test_night.py tests the pause itself."""
+    from svcore import night
+    if request.module.__name__.rpartition(".")[2] != "test_night":
+        monkeypatch.setattr(night, "SAME_FAILURES", 10**9)

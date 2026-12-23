@@ -33,6 +33,7 @@ import dataclasses
 import glob
 import json
 import os
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set, Type, TypeVar
 
@@ -271,6 +272,15 @@ def set_round_choice(s: Study, key: str, k: int, on: bool) -> None:
         s.extra[key] = sorted(now)
     else:
         s.extra.pop(key, None)
+
+
+# U1: a round proposed to be run at once is written with the mark `sent`: one that was cut off before its first run started (the
+# disk full, the power gone) is known from one that *Only write the files* left for the user, and is not passed over
+TO_SEND: "ContextVar[bool]" = ContextVar("to_send", default=False)
+
+
+def sent_mark() -> Dict[str, Any]:
+    return {"sent": True} if TO_SEND.get() else {}
 
 
 def forget_choices(s: Study, k: Optional[int] = None) -> None:

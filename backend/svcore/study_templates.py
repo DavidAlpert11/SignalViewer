@@ -55,6 +55,32 @@ def companions(d: Dict[str, Any], folder: str) -> Dict[str, str]:
     return out
 
 
+def found_from_anywhere(d: Dict[str, Any], folder: str, files: Dict[str, str]) -> Dict[str, Any]:
+    """The study as it can be used from another place than `folder`, where it is: the program's folder (kept relative to the
+    study) and what its command names beside the study are full paths - but the companion `files`, which go along."""
+    lch = d.get("launcher")
+    if not isinstance(lch, dict) or not folder:
+        return d
+
+    def full(rel: str) -> str:
+        return os.path.normpath(os.path.join(folder, rel)).replace("\\", "/")
+
+    def one(m: "re.Match[str]") -> str:
+        rel = m.group(1).replace("\\", "/")
+        return m.group(0) if rel in files or not os.path.exists(os.path.join(folder, rel)) else full(rel)
+
+    def fix(v: Any) -> Any:
+        if isinstance(v, str):
+            return _REF.sub(one, v)
+        return [fix(x) for x in v] if isinstance(v, list) else {k: fix(x) for k, x in v.items()} if isinstance(v, dict) else v
+    # (never the results folder: that is a folder of the new study)
+    lch = {k: v if k == "results" else fix(v) for k, v in lch.items()}
+    at = lch["workdir"].get("folder") if isinstance(lch.get("workdir"), dict) else None
+    if isinstance(at, str) and at and "{{" not in at and not re.match(r"[A-Za-z]:|[\\/]", at):
+        lch["workdir"] = {**lch["workdir"], "folder": full(at)}
+    return {**d, "launcher": lch}
+
+
 def _name_ok(name: str) -> str:
     name = (name or "").strip()
     if not name or re.search(r'[\\/:*?"<>|]', name) or name.startswith("."):
@@ -65,9 +91,9 @@ def _name_ok(name: str) -> str:
 def save(folder: str, name: str, study: Dict[str, Any], study_folder: Optional[str] = None) -> str:
     """The study as a template named `name` in `folder` (replaced when it exists); its companion files kept inside."""
     name = _name_ok(name)
-    d = _strip(study)
-    d["template"] = {"name": name, "saved": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
-                     "files": companions(study, study_folder) if study_folder else {}}
+    files = companions(study, study_folder) if study_folder else {}
+    d = found_from_anywhere(_strip(study), os.path.abspath(study_folder) if study_folder else "", files)
+    d["template"] = {"name": name, "saved": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "files": files}
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, name + studies.STUDY_SUFFIX)
     atomic_write(path, json.dumps(d, indent=2, ensure_ascii=False) + "\n")
@@ -106,6 +132,8 @@ def start(path: str) -> Dict[str, Any]:
         raise TemplateError(f"The template {path} could not be read ({e}): save it again, or delete it.") from None
     tpl = d.get("template") if isinstance(d.get("template"), dict) else None
     files = tpl.get("files") if tpl and isinstance(tpl.get("files"), dict) else companions(d, os.path.dirname(path))
+    if tpl is None:                                      # a study used as one (an example, the lab's): found from where it is
+        d = found_from_anywhere(d, os.path.dirname(os.path.abspath(path)), files)
     study = studies.to_dict(studies.loads(json.dumps(_strip(d)), ""))
     return {"study": _strip(study), "files": {str(k): str(v) for k, v in files.items()}}
 
