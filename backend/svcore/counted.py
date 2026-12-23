@@ -108,6 +108,7 @@ class Counting:
     twins: Dict[str, str] = field(default_factory=dict)  # one column under two names (renamed in the middle)
     partial_ok: bool = False                            # the scenarios are chosen or sampled: what ran is judged
     mc_count: Optional[int] = None                      # the samples a set must have in a scenario
+    assumed: Dict[str, Any] = field(default_factory=dict)              # T3: a working assumption -> the value everything is judged at
     ready: List[ready_tables.Ready] = field(default_factory=list)     # L6: the user's own tables added to the study
     tables_not_counted: Set[str] = field(default_factory=set)         # ... the unticked ones, by id
     keys: List[str] = field(default_factory=list)       # ... what a combination is, in the study's names (rule O)
@@ -120,7 +121,7 @@ class Counting:
         return self.not_counted | self.left_out
 
     def __str__(self) -> str:                           # how a question that carries it is told from another
-        return f"{self.version}|{sorted(self.not_counted)}|{sorted(self.left_out)}|{sorted(self.gone_on_without)}|{self.fill}|{self.only}" \
+        return f"{self.version}|{sorted(self.not_counted)}|{sorted(self.left_out)}|{sorted(self.gone_on_without)}|{self.fill}|{self.only}|{self.assumed}" \
                f"|{sorted(self.tables_not_counted)}|{[(r.id, r.entry, r.rows, r.missing, r.changed) for r in self.ready]}|{self.doubles}"
 
 
@@ -150,6 +151,7 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
         left_out=round_choice(s, "left_out"), gone_on_without=round_choice(s, "gone_on_without"),
         runs=runs if s.history else None, fill={name(c): v for c, v in table_fill(t).items()},
         only={name(c): v for c, v in table_only(t).items()}, twins=dict(t.rename) if own_names else {},
+        assumed={name(c): v for c, v in studies.by_column(s, "assumed").items()},
         **_ready(s, t), tables_not_counted=ready_tables.off(s),
         programs={r.round: r.extra["program"] for r in s.history if isinstance(r.extra.get("program"), dict) and r.extra["program"].get("sha256")},
         partial_ok=scenarios.settings(s).mode != "all", mc_count=mc.count if mc is not None else None)
@@ -265,7 +267,7 @@ def as_named(c: Counting, columns: Sequence[Any]) -> Counting:
     to = {own: common for own, common in c.twins.items() if common in have and own not in have}
     if not to:
         return c
-    return replace(c, sent=[to.get(x, x) for x in c.sent], fill={to.get(x, x): v for x, v in c.fill.items()},
+    return replace(c, sent=[to.get(x, x) for x in c.sent], assumed={to.get(x, x): v for x, v in c.assumed.items()}, fill={to.get(x, x): v for x, v in c.fill.items()},
                    only={to.get(x, x): v for x, v in c.only.items()}, twins={o: n for o, n in c.twins.items() if o not in to})
 
 
@@ -273,6 +275,8 @@ def with_choices(c: Counting, said: Dict[str, Any]) -> Counting:
     from dataclasses import replace
     back = {common: own for own, common in c.twins.items()}
     new: Dict[str, Any] = {k: as_rounds(said[k]) for k in ("not_counted", "left_out", "gone_on_without") if k in said}
+    if isinstance(said.get("assumed"), dict):
+        new["assumed"] = {back.get(str(a), str(a)): v for a, v in said["assumed"].items() if v is not None}
     if "tables_not_counted" in said:
         new["tables_not_counted"] = ready_tables.off(said)
     for k in ("fill", "only"):

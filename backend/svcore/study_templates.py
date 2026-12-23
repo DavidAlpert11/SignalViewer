@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional
 from svcore import study as studies
 from svcore.atomic import atomic_write
 
-DROP = ("history", "workspace", "view", "demo", "template", "ready_tables", "tables_not_counted", "table_doubles",
+DROP = ("history", "workspace", "view", "demo", "template", "ready_tables", "tables_not_counted", "table_doubles", "chosen",
         *studies.ROUND_CHOICES)     # a choice about a round goes with the rounds
 MAX_FILE = 1_000_000
 _REF = re.compile(r"\{\{study_dir\}\}[/\\]([^\s\"'{}<>|]+)")

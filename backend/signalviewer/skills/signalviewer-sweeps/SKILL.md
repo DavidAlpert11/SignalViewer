@@ -160,6 +160,11 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    Older results in a file: ask the user whether they are of the same program and version, then `study-add-table STUDY
    old.csv --as join --dry-run` (counted with the rounds) or `--as compare` (beside them; also when not sure). Exit 2: it
    lists questions (units, an input the file lacks) with the flags that answer them - ask the user, never guess.
+   **What it means: `conclusion`** in `study-show`, `study-rank` and `sweep` (`--json`) - the page's own. Say its sentences
+   (`text`) in this order: `best.judged` (what it was judged on), `places[].said` (solid, or on a single value), then
+   `assumptions[]`, `preferred[]`, `said[]`. `state` is not `ok`: there is no final best yet (`luck`: it may be chance; `missing`:
+   runs did not come back; `none_holds`: say `closest`). Never call a place solid unless `stands` is `solid`.
+   The decision is the user's: `study-choose STUDY best --why "their reason, in their words"` (or `gain=2,delay=0.1`).
 7. Keep it: `study-setup save STUDY tuning` (columns, goal, run - no rounds); another study: `study-new
    other.svstudy.json --setup tuning`; part of it into one that is there: `study-setup use STUDY tuning --parts goal`.
    For their boss: `study-report STUDY --out report.html`.

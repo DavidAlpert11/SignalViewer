@@ -14,7 +14,7 @@ import pytest
 
 from svcore import study as studies
 from svcore import sweep
-from svcore.sweep import auto, conclude
+from svcore.sweep import auto, conclude, conclusion
 from svcore.sweep.grid import Grid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -82,13 +82,13 @@ def test_an_answer_with_its_limits_and_what_was_missed():
     df = d.assign(miss=g, temp=40 + d["gain"] / 20)
     lim = {"column": "temp", "op": "<="}
     p, a, q = ask(df, ["gain", "delay"], [{**lim, "value": 80}])
-    c = conclude.conclude(p, a, q)
-    assert [x["code"] for x in c["facts"]] == ["combinations", "beside", "all_hold"] and c["facts"][1]["args"] == {"n": 4, "of": 4}
+    c = conclusion.conclusion(p, a, q)
+    assert [x["code"] for x in c["facts"]] == ["combinations", "all_hold"] and c["places"][0]["beside"]["run"] == 4
     assert c["split"] is None and np.isnan(a["data"]["#tolerance"]).all() and np.isnan(a["data"]["#neighbours"]).all()
     p, a, q = ask(df, ["gain", "delay"], [{**lim, "value": 43}])
-    assert conclude.conclude(p, a, q)["split"]["args"]["value"] == 60 and np.isfinite(a["data"]["#tolerance"]).any()
+    assert conclusion.conclusion(p, a, q)["split"]["args"]["value"] == 60 and np.isfinite(a["data"]["#tolerance"]).any()
     p, a, q = ask(df, ["gain", "delay"], [{**lim, "value": 1}])
-    assert conclude.conclude(p, a, q)["silent"] == "none_hold"
+    assert conclusion.conclusion(p, a, q)["silent"] == "none_hold"
     p, a, q = ask(df, ["gain", "delay"])                      # no limit: the corner looked the safest
     assert np.isnan(a["data"]["#tolerance"]).all()
     # a set that missed a scenario: nothing is said
@@ -97,7 +97,7 @@ def test_an_answer_with_its_limits_and_what_was_missed():
     ask2 = {"roles": {"gain": "param", "delay": "param", "wind": "hold", "miss": "output"}, "goal": {"column": "miss", "direction": "min"}}
     for t, want in ((two, ("", ["edge_high"])), (two.iloc[:-1], ("scenarios_missing", []))):
         p = sweep.prepare(t, ask2)
-        c = conclude.conclude(p, sweep.answer(p, ask2), ask2)
+        c = conclusion.conclusion(p, sweep.answer(p, ask2), ask2)
         assert (c["silent"], [x["code"] for x in c["said"]]) == want
 
 
@@ -120,31 +120,33 @@ def _study(tmp_path, d, g, states=None):
 def test_a_study_says_the_same_on_the_page_the_command_line_and_its_ranking(tmp_path):
     from fastapi.testclient import TestClient
     from app.main import app
-    from svcore.sweeps_common import rank
+    from svcore.sweep.from_study import conclusion_of_study
     path, kept = _study(tmp_path, *check.edge())
-    r = rank(studies.load(path))["conclude"]
+    r = conclusion_of_study(studies.load(path))
     assert [x["code"] for x in r["said"]] == ["edge_high"]
     assert r["facts"][0] == {"code": "tried", "args": {"n": 63, "of": 80}, "text": "63 of 80 possible combinations were tried."}
-    assert r["facts"][1]["args"] == {"n": 3, "of": 4}         # gain 100 is to be run, and was not
+    b = r["places"][0]
+    assert (b["beside"]["run"], b["beside"]["all"], b["unrun"]) == (3, 4, [{"gain": 100, "delay": 4}])      # gain 100 is to be run, and was not
     c = TestClient(app)
     t = c.post("/api/sweep/open", json={"path": kept}).json()
     q = {"roles": {"gain": "param", "delay": "param", "miss": "output", "run_id": "id", "round": "id", "state": "ignore"},
          "goal": {"column": "miss", "direction": "min"}, "study": {"path": path, "table": "T1"}}
-    page = c.post("/api/sweep/evaluate", json={"id": t["id"], "question": q}).json()["conclude"]
+    page = c.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
+    assert page.pop("next") is None                           # (this study sends nothing)
     assert page == json.loads(json.dumps(r))
     out = subprocess.run([sys.executable, "-m", "signalviewer.cli", "sweep", kept, "--goal", "miss:min", "--json"],
                          cwd=os.path.join(ROOT, "backend"), capture_output=True, text=True, encoding="utf-8")
-    assert json.loads(out.stdout)["conclude"] == page
+    assert json.loads(out.stdout)["conclusion"] == page
     from signalviewer.study_agents import show
-    assert show(path)["best"]["conclude"] == r
+    assert show(path)["conclusion"] == r
 
 
 def test_runs_that_did_not_come_back_silence_it(tmp_path):
-    from svcore.sweeps_common import rank
+    from svcore.sweep.from_study import conclusion_of_study
     d, g = check.edge()
     g = np.where(np.arange(len(g)) == 5, np.nan, g)
-    r = rank(studies.load(_study(tmp_path, d, g, ["failed" if i == 5 else "done" for i in range(len(d))])[0]))["conclude"]
-    assert r["silent"] == "runs_missing" and r["said"] == [] and r["split"] is None and r["facts"][0]["args"]["n"] == 62
+    r = conclusion_of_study(studies.load(_study(tmp_path, d, g, ["failed" if i == 5 else "done" for i in range(len(d))])[0]))
+    assert r["state"] == "missing" and r["silent"] == "runs_missing" and r["said"] == [] and r["split"] is None and r["facts"][0]["args"]["n"] == 62
 
 
 def test_the_automatic_report_says_no_more_than_that():

@@ -1438,9 +1438,8 @@ def cmd_sweep(a) -> int:
         if part and by_table and part.get("by_table"):
             for t, m in zip(by_table, part["by_table"]):
                 t["holding_where_run"] = m["holding"]
-        from svcore.sweep.conclude import conclude, lines_of
-        st = counted.study_and_table(own) if own else None
-        told = conclude(p, ans, q, st[0] if st else None)
+        from svcore.sweep.conclusion import conclusion, lines_of
+        told = conclusion(p, ans, q, *((counted.study_and_table(own) if own else None) or (None, None)))
         left = left_out(df, q["roles"], {c["name"]: c["role"] for c in sweep.describe(df)}, p, d)
         groups = _sweep_groups(a, d, list(p.params), list(p.outputs)) if a.group else None
     except Exception as e:
@@ -1463,7 +1462,7 @@ def cmd_sweep(a) -> int:
         out = {"counts": n, "conditions": ans["conditions"], "best": best,
                "goal": goal and {"column": goal.get("column"), "direction": goal.get("direction"),
                                  "judge": goal.get("judge") or "worst"},
-               "derived": [x["name"] for x in q.get("derived") or []], "roles": dict(q["roles"]), "conclude": told}
+               "derived": [x["name"] for x in q.get("derived") or []], "roles": dict(q["roles"]), "conclusion": told}
         out.update({k: ans[k] for k in ("computed_on", "warnings") if k in ans})        # E4: as the page says it
         if a.roles_study:
             out["roles_from"] = a.roles_study

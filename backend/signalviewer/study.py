@@ -74,6 +74,8 @@ def cmd_rank(a: argparse.Namespace) -> int:
         r = rank(s)
     except StudyError as e:
         return _err(str(e))
+    from svcore.sweep.from_study import conclusion_of_study
+    r["conclusion"] = conclusion_of_study(s, r)           # the page's own (svcore/sweep/conclusion.py)
     if a.csv:
         to_csv_rows(r).to_csv(a.csv, index=False, encoding="utf-8-sig")
     if a.json:
@@ -91,8 +93,8 @@ def cmd_rank(a: argparse.Namespace) -> int:
         iv = row.get("mc") or {}
         ci = f"  [95 %: {iv['ci_low']:.4g} .. {iv['ci_high']:.4g}, {iv['n']} samples]" if iv.get("ci_low") is not None else ""
         print(f"  {row['rank']:>3}{'*' if row['pareto'] and r['mode'] == 'pareto' else ' '} {_fmt_values(row['values'])}  ->  {per}{ci}")
-    from svcore.sweep.conclude import lines_of
-    for line in lines_of(r["conclude"]):
+    from svcore.sweep.conclusion import lines_of
+    for line in lines_of(r["conclusion"]):
         print("  " + line)
     mc = r.get("monteCarlo")
     if mc is not None:                                # MC: the best against the runner-up, paired on the same seeds

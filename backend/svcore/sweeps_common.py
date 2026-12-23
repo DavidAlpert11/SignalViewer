@@ -24,7 +24,7 @@ import os
 import difflib
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -317,6 +317,11 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         td.scenarios = [c for c in td.df.columns if td.roles.get(c) == "scenario"]
         td.local = [c for c in td.df.columns if td.roles.get(c) == "local"]
         td.mc = [c for c in td.df.columns if td.roles.get(c) == "mc_seed" and c not in shared]
+        # T3.1: a working assumption with a value it is judged at: its other values are left out of this ranking alone
+        for c, v in studies.by_column(s, "assumed").items():
+            if c in td.scenarios and same_value(td.df[c], v).any():
+                others = pd.unique(td.df[c][~same_value(td.df[c], v)].dropna()).tolist()
+                td.spec = replace(td.spec, drop={**td.spec.drop, c: list(dict.fromkeys([*td.spec.drop.get(c, []), *others]))})
         # MC: the study's block, else a seed column alone (a table opened with one) is judged by the default
         td.mc_st = mc if mc is not None else (montecarlo.Settings(column=td.mc[0]) if td.mc else None)
         td.mc_count = mc.count if mc is not None else None      # a table judged alone: no count known, none missing
@@ -746,13 +751,11 @@ def pareto_mask(scores: np.ndarray) -> np.ndarray:
 
 def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> Dict[str, Any]:
     """The ranked table (the /api/sweeps/common shape, tests/fixtures/sweeps/common.json). With a study's rounds also
-    `conclude` (svcore/sweep/conclude.py: what the ranking says, in a few sentences), `computed_on` and `warnings` (svcore/counted.computed_on; `uncounted_better` {round, values, score, best}: a round the
+    `computed_on` and `warnings` (svcore/counted.computed_on; `uncounted_better` {round, values, score, best}: a round the
     user took out would give a better set)."""
     out = _rank(s, frames)
     if "warnings" in out:
         out["warnings"] += _uncounted_better(s, frames, out)
-    from svcore.sweep.conclude import of_rank
-    out["conclude"] = of_rank(s, out)
     return out
 
 

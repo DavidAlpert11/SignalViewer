@@ -1107,6 +1107,29 @@
     "additionalProperties": true
    }
   },
+  "prefer": {
+   "type": "object",
+   "additionalProperties": {"type": ["number", "string", "boolean"]},
+   "description": "T: an input that is chosen -> the value preferred for reasons other than the results. Results say the best solid combination that has it and what it costs. It limits nothing. Optional."
+  },
+  "assumed": {
+   "type": "object",
+   "additionalProperties": {"type": ["number", "string", "boolean"]},
+   "description": "T3.1: a working assumption (one of the table's `assume`) -> the value everything is judged at: the ranking, the best, the next runs. Its other values are run all the same and only say what happens if it turns out otherwise. Missing, or a value no run has: a combination must hold in every value, as any scenario. Optional."
+  },
+  "chosen": {
+   "type": "object",
+   "properties": {
+    "set": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean", "null"]}, "description": "The combination: every input that is chosen -> its value."},
+    "why": {"type": "string", "description": "In the user's own words; empty: none was written (the app never writes it)."},
+    "when": {"type": "string"},
+    "goal": {"type": ["number", "null"], "description": "What it gave when it was chosen."},
+    "best": {"type": ["object", "null"], "description": "The best of that day, {set, goal}: a better one that was known then is no news."}
+   },
+   "required": ["set"],
+   "additionalProperties": true,
+   "description": "T: the decision (study-choose, or Choose one in Results). A table opened alone keeps its own in its .svsweep (question.chosen). Optional."
+  },
   "tables_not_counted": {
    "type": "array",
    "items": {"type": "string"},
