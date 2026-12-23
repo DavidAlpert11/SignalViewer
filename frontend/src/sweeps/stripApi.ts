@@ -13,6 +13,8 @@ export interface ChipBest { values: Values; goal: number | null; score?: number 
 export interface Chip {
   round?: number; table?: string; name?: string; as?: "join" | "compare";
   runs: number; sets: number; holding: number; best: ChipBest | null; star: boolean; counted: boolean; can_count: boolean;
+  /** its best by itself, when another round's newer result of the same combination counts instead */
+  own_best?: ChipBest | null; why_not?: { code: string; args: { round: number; goal: number | null; own: number | null } } | null;
   /** why it is not counted (a table), or left_out (a round) */
   why?: "unticked" | "match_columns" | "file_changed" | "file_gone" | "file" | "compare" | "not_read" | "left_out";
   missing?: string[]; only?: string[]; part?: boolean; no_result?: number;

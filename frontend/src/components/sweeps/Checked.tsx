@@ -6,7 +6,7 @@ import { useApp } from "../../store";
 import { val, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, leftOutText, missedText, noScenario, partOf } from "../../sweeps/coverage";
 import { goFlow } from "../../sweeps/goFlow";
-import { runMissing } from "../../sweeps/missing";
+import { lacking, runMissing, runsFromApp } from "../../sweeps/missing";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { assumptionsOf, useSweeps, type Study } from "../../sweeps/state";
 import { togetherOf } from "../../sweeps/readyTables";
@@ -62,7 +62,9 @@ export default function Checked({ study, c, strip, place }: { study: Study; c: C
             : <span className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</span>}
           {partOf(study) ? <span className="hint sw-missed-line">{missedText(t, study)}</span> : !noScenario(study) && <span className="hint">{t("swCombosEach", { n: a.counts.combos })}</span>}
           {leftOutText(t, study).map((x) => <span key={x} className="hint sw-left-out">{x}</span>)}
-          {!partOf(study) && a.counts.complete < a.counts.sets && <span className="hint sw-incomplete">{t("swIncomplete", { n: (a.counts.sets - a.counts.complete).toLocaleString() })}{" "}
+          {!partOf(study) && !!a.counts.failed && <span className="hint sw-failed-sets">{t("swFailedSets", { n: a.counts.failed.toLocaleString() })}
+            {runsFromApp() && <>{" "}<button className="linklike sw-run-again" title={t("swRunAgainHint")} onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), null, true); }}>{t("swRunAgain")}</button></>}</span>}
+          {!partOf(study) && lacking(a.counts) > 0 && <span className="hint sw-incomplete">{t("swIncomplete", { n: lacking(a.counts).toLocaleString() })}{" "}
             <button className="linklike sw-run-missing" title={t("scRunMissingHint")} onClick={() => { void runMissing(study, t, () => saveStudyDialog(t)); }}>{t("scRunMissing")}</button></span>}
           {study.question.goals.length > 1 && <label>{t("rvGoalWhich")} <select className="sw-goal-pick" value={study.question.active} onChange={(e) => st.setActiveGoal(Number(e.target.value))}>
             {study.question.goals.map((g, i) => <option key={i} value={i}>{goalName(t, g, i)}</option>)}</select></label>}

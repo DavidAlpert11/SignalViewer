@@ -20,6 +20,7 @@ import { showPareto } from "../../sweeps/showPareto";
 import { rerunCount } from "../../sweeps/split";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { canTick, goOnWithout, useStrip } from "../../sweeps/strip";
+import type { NeverSent } from "../../sweeps/studyTypes";
 import { isUnsaved, loopAction, rerunRound, useStudyPanel } from "../../sweeps/studyStore";
 import AcrossView from "./AcrossView";
 import AnswerFrame, { type Mark, type MoreGroup } from "./AnswerFrame";
@@ -77,6 +78,13 @@ export default function ResultsCenter({ study }: { study: Study }) {
     await loopAction("next", clean ?? undefined, { manual: { sets } });
     if (!useStudyPanel.getState().error) { notify(t("rvAgainSent", { n: sets.length })); goFlow("next"); }
   });
+  const complete = go(async () => {
+    if ((isUnsaved() || !useStudyPanel.getState().path) && !(await saveStudyDialog(t))) return;
+    const clean = await askClean(t, true);
+    if (clean === null) return;
+    await loopAction("next", clean ?? undefined, { manual: { complete: true } });
+    if (!useStudyPanel.getState().error) goFlow("next");
+  });
   const pick = (primary: boolean) => <ChooseOne study={study} c={c} primary={primary && black} line={view.k === "prefer" ? view.p.values as SetValues | null : null} />;
   const closer = runs && c?.next && c.next.runs > 0 && <button className="btn outline" data-act="closer" title={t("rvCloserTip")} onClick={() => runNear(study)}>{t("rvCloserN", { n: fmtInt(c.next.runs, lang) })}</button>;
   const limit = (on: boolean) => <button className={cls(on)} data-act="limit" onClick={() => goFlow("columns")}>{t("rvChangeLimit")}</button>;
@@ -85,6 +93,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
     {state === "missing" ? <>
       {lost && strip.s && canTick(study, strip.s) && <button className="btn outline tp-go-on" onClick={() => goOnWithout(lost)}>{t("tpGoOn")}</button>}
       {runs && lostN > 0 && <button className="btn outline" data-act="run-lost" onClick={runAgain}>{lostN === 1 ? t("rvRunMissing1") : t("rvRunMissing", { n: fmtInt(lostN, lang) })}</button>}</>
+      : state === "unproven" ? <>{runs && (neverSent(study)?.next ?? 0) > 0 && <button className={cls(true)} data-act="complete" onClick={complete}>{t("rvComplete", { n: fmtInt(neverSent(study)!.next, lang) })}</button>}{pick(!runs)}</>
       : state === "no_goal" ? <button className={cls(true)} data-act="goal" onClick={() => goFlow("columns")}>{t("sfSetGoal")}</button>
       : state === "none_holds" ? <>{runs && <button className={cls(true)} data-act="between" onClick={() => runNear(study)}>{t("rvBetween")}</button>}{limit(!runs)}</>
       : chosen ? <>{runs ? <button className={cls(true)} data-act="record" onClick={record(chosen.set as SetValues)}>{t("rvRecordAgain")}</button>
@@ -150,7 +159,8 @@ export default function ResultsCenter({ study }: { study: Study }) {
   );
 }
 
-type State = Conclusion["state"] | "wait";
+type State = Conclusion["state"] | "wait" | "unproven";
+const neverSent = (s: Study) => s.answer?.warnings?.find((w): w is typeof w & NeverSent => w.code === "never_sent" && !(w as { star?: boolean }).star);
 interface Head { state: State; mark: Mark; tone?: "warn"; title: React.ReactNode; lead?: React.ReactNode; notes: React.ReactNode[] }
 
 /** The answer and its reason, by the conclusion's state. While the conclusion is on its way: the best by the ranking. */
@@ -166,14 +176,20 @@ function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip
     const i = bestIndex(s);
     return { state: "wait", mark: i < 0 ? null : "wait", title: i < 0 ? t("rvWait") : set(Object.fromEntries(a.sets.filter((x) => x.group === "param").map((x) => [x.name, labelOf(x, x.values[i])]))), lead: error || "\u00a0", notes: ["\u00a0"] };
   }
-  const place = c.places[0], notes = c.said.map((x) => said(t, x));
+  const place = c.places[0], notes = c.said.map((x) => said(t, x)), never = neverSent(s);
+  // V4: a scenario value nobody sent to a combination that may be better - no star, and what completes it
+  if (never && c.state !== "none_holds") {
+    const at = setSaid(Object.fromEntries(Object.entries(never.values).map(([k, v]) => [k, v.map(val).join(", ")]))), v = { completed: n(never.completed), of: n(never.of), values: at };
+    if (!never.completed || !c.best) return { state: "unproven", mark: null, tone: "warn", title: t("rvNeverNone", v), notes };
+    return { state: "unproven", mark: "circle", title: set(c.best.values), lead: said(t, c.best.judged), notes: [t(never.proves ? "rvNeverBest" : "rvNeverSome", v), ...notes] };
+  }
   if (c.state === "missing") {
     const w = strip?.warnings.find((x) => x.code === "runs_missing"), on = strip?.computed_on, sent = on?.sent ?? w?.sent ?? 0, lost = w ? (w.sent ?? 0) - (w.back ?? 0) : sent - (on?.back ?? sent);
     return { state: "missing", mark: "open", tone: "warn", title: lost === 1 ? t("rvMissing1", { of: n(sent) }) : lost > 0 ? t("rvMissing", { n: n(lost), of: n(sent) }) : t("rvMissingAny"),
       lead: c.best ? t("rvMissingBest", { v: val(c.best.goal), set: setSaid(c.best.values) }) : t("rvMissingNoBest"), notes };
   }
   if (c.state === "none_holds") return { state: "none_holds", mark: null, title: t(q.conditions.length === 1 ? "rvNone1" : "rvNone"), lead: c.closest ? said(t, c.closest.said) : undefined, notes };
-  if (!c.best || !place) return { state: c.state, mark: null, title: t("rvWait"), notes };
+  if (!c.best || !place) return { state: c.state, mark: null, title: t("rvMissingAny"), notes };
   const over = c.assumptions.find((x) => x.damage[0] > 0 && x.hurts !== null), judged = said(t, c.best.judged);
   if (c.state === "luck") return { state: "luck", mark: "luck", title: set(c.best.values), lead: judged, notes };
   // T3.11: the heading is the chosen one, once it is

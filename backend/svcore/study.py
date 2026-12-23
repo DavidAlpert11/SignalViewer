@@ -290,6 +290,39 @@ def run_index(p: Proposal) -> Optional[int]:
     return i if isinstance(i, int) and not isinstance(i, bool) and i >= 1 else None
 
 
+def same_run(p: Proposal) -> Any:
+    """What makes two runs of a round one: the table and every value sent - set, scenario, seed - numbers as numbers."""
+    def canon(v: Any) -> Any:
+        try:
+            return repr(round(float(v), 9) + 0.0) if not isinstance(v, bool) else repr(v)
+        except (TypeError, ValueError):
+            return repr(v)
+    return p.table, tuple(sorted((str(c), canon(v)) for c, v in p.values.items()))
+
+
+def once(r: Round) -> int:
+    """Each run of a round once, the first of them (its number, its place) with the furthest state; returns how many went."""
+    had: Dict[Any, Proposal] = {}
+    order = ("done", "failed", "submitted", "pending")
+    for p in r.proposals:
+        first = had.setdefault(same_run(p), p)
+        if first is not p and p.state in order and (first.state not in order or order.index(p.state) < order.index(first.state)):
+            first.state = p.state
+    n = len(r.proposals) - len(had)
+    if n:
+        r.proposals = list(had.values())
+    return n
+
+
+def add_round(s: Study, r: Round) -> int:
+    """The one way a round comes into the history, whoever chose its runs: one combination, scenario and seed is in it once,
+    and every run has its number. Returns how many were there twice."""
+    n = once(r)
+    s.history.append(r)
+    assign_run_indices(s)
+    return n
+
+
 def assign_run_indices(s: Study) -> int:
     """A2: every run of the study gets `run_index` - an integer from 1, unique in the study, kept with the run (in its
     `extra`, never in its values: they make its run_id and its table row). A run keeps its number for good (a rerun,
@@ -408,6 +441,9 @@ def loads(text: str, path: str = "") -> Study:
     s = from_dict(Study, d)
     s.version = STUDY_VERSION
     s.path = path
+    for r in s.history:                              # sent twice before add_round: counted once everywhere
+        if len({p.run_id for p in r.proposals}) < len(r.proposals):
+            once(r)
     return s
 
 

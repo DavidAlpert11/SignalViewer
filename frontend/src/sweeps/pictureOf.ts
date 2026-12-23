@@ -5,6 +5,7 @@ import type { TFn } from "../i18n";
 import { judgeSaid, said, val, type Conclusion } from "./conclusion";
 import type { Col, ConclusionAssumption, ConclusionPreferred, LinePoint } from "./model";
 import { xTicks, type Dots, type Limit, type Line, type Mark, type Picture, type PictureXY } from "./picture";
+import { unproven } from "./coverage";
 import { labelOf } from "./scales";
 import type { Study } from "./state";
 import { setColumns } from "./view";
@@ -26,7 +27,7 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
   const cols = setColumns(s), y = cols.get("#goal"), goal = s.question.goal?.column ?? "";
   if (!y || !goal) return null;
   const judge = judgeSaid(t, c), label = goal === "#score" ? t("cc_score") : goal, yText = judge ? t("rvAxisJudged", { c: label, judge }) : label;
-  const ok = holdsOf(s, cols), limits = limitsOf(s, goal), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = none || c.state === "missing";
+  const ok = holdsOf(s, cols), limits = limitsOf(s, goal), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = none || c.state === "missing" || unproven(s.answer?.warnings);
   const dots = (x: Col, of: Col): Dots => ({ x: x.values, y: of.values, ok });
   const star = (x: number, v: number, small = false): Mark => ({ kind: small ? "small" : open ? "open" : "star", x, y: v, text: val(v), grey });
 

@@ -19,26 +19,31 @@ export function incompleteSets(study: Study): number[] {
   return out;
 }
 
+/** How many sets miss a scenario nobody sent (an answer of before did not tell them from the failed ones). */
+export const lacking = (c: { sets: number; complete: number; missing?: number }): number => c.missing ?? c.sets - c.complete;
+
 /** Whether the missing runs go to the study's loop (it runs from the app) or into a run list. */
 export const runsFromApp = (): boolean => {
   const p = useStudyPanel.getState();
   return p.open && !p.demo && !!p.study?.launcher?.submit?.length;
 };
 
-/** one: a single set - its index and its exact parameter values (the set's detail has them from the server); none:
+/** failed: the runs that crashed, again (a study's only) - else the scenarios never sent.
+ *  one: a single set - its index and its exact parameter values (the set's detail has them from the server); none:
  *  every set that misses a combination. */
 export async function runMissing(study: Study, t: TFn, saveFirst: () => Promise<boolean>,
-  one: { index: number; params: Record<string, number | string | null> } | null = null): Promise<void> {
+  one: { index: number; params: Record<string, number | string | null> } | null = null, failed = false): Promise<void> {
   const which = one ? [one.index] : incompleteSets(study);
   if (!which.length) return;
+  const n = one ? 1 : (failed ? study.answer?.counts.failed : study.answer?.counts.missing) ?? which.length;
   if (runsFromApp()) {
     if (isUnsaved() || !useStudyPanel.getState().path) { if (!(await saveFirst())) return; }
     let clean: boolean | null | undefined;
     try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
     if (clean === null) return;
     try {
-      await loopAction("next", clean ?? undefined, { manual: { missing: one ? [one.params] : true } });
-      if (!useStudyPanel.getState().error) notify(t("scMissingSent", { n: which.length }));
+      await loopAction("next", clean ?? undefined, { manual: failed ? { failed: one ? [one.params] : true } : { missing: one ? [one.params] : true } });
+      if (!useStudyPanel.getState().error) notify(t(failed ? "swRunAgainSent" : "scMissingSent", { n }));
     } catch (e) { notifyError(e); }
     return;
   }

@@ -12,7 +12,7 @@ export const he: typeof en = {
   rvOver: "מעל הגבול אם {c} יהיה {v}.",
   rvNone: "אף צירוף לא עומד בגבולות", rvNone1: "אף צירוף לא עומד בגבול",
   rvMissing: "{n} מתוך {of} ריצות לא חזרו", rvMissing1: "ריצה אחת מתוך {of} לא חזרה", rvMissingBest: "הטוב מבין אלה שחזרו: {v} ב-{set}.", rvMissingNoBest: "מבין אלה שחזרו אף אחד לא עומד.",
-  rvByScenario: "כל צירוף הורץ ב-{h} אחד בלבד", rvByScenarioSome: "אף צירוף לא הורץ בכל {h}",
+  rvNeverNone: "אף צירוף עוד לא רץ ב-{values}: עדיין אין הטוב ביותר.", rvNeverBest: "הטוב מבין {completed} שנבדקו בכולם.", rvNeverSome: "{completed} מתוך {of} הושלמו.", rvComplete: "להשלים עוד {n}", rvByScenario: "כל צירוף הורץ ב-{h} אחד בלבד", rvByScenarioSome: "אף צירוף לא הורץ בכל {h}",
   rvBestEach: "{c} הכי קטן לכל {h}", rvBestEachMax: "{c} הכי גדול לכל {h}", rvHoldOf: "{k} מתוך {n} עומדים", rvCombos: "{n} צירופים", rvByScenarioLead: "הטוב ביותר לכל {h} בנפרד; אין אחד לכולם.",
   rvNoGoalHold: "{n} מתוך {of} צירופים עומדים בגבולות", rvNoGoalLead: "עוד לא נאמר מי מהם טוב יותר: צריך מטרה.",
   rvChosen: "נבחר:", rvChosenNoWhy: "לא נכתבה סיבה", rvEdit: "עריכה", rvTakeBack: "ביטול הבחירה",

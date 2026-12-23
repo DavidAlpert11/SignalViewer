@@ -50,7 +50,7 @@ def _each(table: pd.DataFrame, q: Dict, cnt: Optional[counted.Counting]) -> Dict
     t = table.assign(**{CHIP: of_row(table, src, cnt is not None)})
     q2 = {**{k: v for k, v in q.items() if k not in ("robust", "study", "sources_not_counted")}, "roles": {**roles, CHIP: "param"}, "_also": True}
     if cnt is not None:
-        q2["counting"] = replace(cnt, not_counted=set(), tables_not_counted=set())
+        q2["counting"] = replace(cnt, not_counted=set(), tables_not_counted=set(), asked=[])
     p = prepare(t, q2)
     if not p.n_sets:
         return {}
@@ -73,6 +73,36 @@ def _each(table: pd.DataFrame, q: Dict, cnt: Optional[counted.Counting]) -> Dict
     return out
 
 
+def _counts_as(p: Prepared, a: Dict, cnt: Optional[counted.Counting], chips: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """A counted chip's best is the best of what counts of it - a person reads 13.1 on a chip beside a star of 13.18 as a
+    mistake. Its best by itself (`own_best`) is kept with why it is not: {code: run_again, args: {round, goal, own}} - a newer
+    round ran that combination too, and its result counts (A1, A3)."""
+    if cnt is None or not len(p.df):
+        return chips
+    d, rank = a["data"], a["data"]["#rank"]
+    of, rounds = of_row(p.df, _source(p.df, cnt), True), counted.round_numbers(p.df)
+    out = {}
+    for key, e in chips.items():
+        own = e.get("best")
+        sets = np.unique(p.set_id[of == key])
+        out[key] = e
+        if own is None or not len(sets):
+            continue
+        at = np.flatnonzero(np.logical_and.reduce([[_py(v) == own["values"].get(c) for v in d[c]] for c in p.params])) if p.params else np.zeros(0, int)
+        if len(at) and at[0] in sets:
+            continue                                 # it counts (or a tie of it does)
+        r = np.where(np.isfinite(rank[sets]), rank[sets], np.nan)
+        i = int(sets[np.nanargmin(r)]) if np.isfinite(r).any() else None
+        best = None if i is None else {"values": {c: _py(d[c][i]) for c in p.params}, "goal": _py(d["#goal"][i]) if "#goal" in d else None,
+                                       **({"score": _py(d["#score"][i])} if "#score" in d else {})}
+        why = None
+        if len(at):
+            j = int(at[0])
+            why = {"code": "run_again", "args": {"round": int(rounds[p.set_id == j].max()), "goal": _py(d["#goal"][j]) if "#goal" in d else None, "own": own["goal"]}}
+        out[key] = {**e, "best": best, "own_best": own, **({"why_not": why} if why else {})}
+    return out
+
+
 def star_of(p: Prepared, a: Dict, cnt: Optional[counted.Counting]) -> Optional[str]:
     """The chip the best is in: the newest of its runs."""
     rank = a["data"]["#rank"]
@@ -82,6 +112,17 @@ def star_of(p: Prepared, a: Dict, cnt: Optional[counted.Counting]) -> Optional[s
     if cnt is None:
         return str(of_row(df, _source(df, cnt), False)[0])
     return str(of_row(df, _source(df, cnt), True)[int(np.argmax(counted.round_numbers(df)))])
+
+
+def how_chosen(r: studies.Round) -> str:
+    """How a round's sets were chosen, as a code of the page's words: the start's own pick (`start_all`, `start_first`,
+    `start_spread`, `start_where`) is not *the next of the values typed*; `sets`: exactly the ones the user chose."""
+    how, pick = str(r.extra.get("strategy") or ""), r.extra.get("pick")
+    if how == "pool" and isinstance(pick, dict) and r.proposals and r.proposals[0].reason == "start":
+        return f"start_{pick.get('how') or 'first'}"
+    if how == "manual" and isinstance(r.extra.get("sets"), int):
+        return "sets"
+    return how or ("start" if r.round == 1 else "")
 
 
 def rounds_said(s: studies.Study, tid: str, points: List[Dict[str, Any]]) -> Dict[int, Dict[str, Any]]:
@@ -101,7 +142,7 @@ def rounds_said(s: studies.Study, tid: str, points: List[Dict[str, Any]]) -> Dic
             changed = {k: v for k, v in changed.items() if v}
             if g and last and g != last:
                 changed["goal"] = {"was": last, "now": g}
-        out[r.round] = {"when": r.date, "how": str(r.extra.get("strategy") or ("start" if r.round == 1 else "")), "changed": changed or None,
+        out[r.round] = {"when": r.date, "how": how_chosen(r), "changed": changed or None,
                         "edited": r.extra.get("edited")}
         before, last = now or before, g or last
     return out
@@ -157,11 +198,13 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
     """The strip's answer. p, a: the question's own answer (what is ticked); each: `_each`, which no tick changes."""
     cnt = p.counting
     star = star_of(p, a, cnt)
+    each = _counts_as(p, a, cnt, each)
     chips: List[Dict[str, Any]] = []
 
     def chip(key: str, head: Dict[str, Any]) -> None:
         e = each.get(key) or {}
-        chips.append({**head, "sets": e.get("sets", 0), "holding": e.get("holding", 0), "best": e.get("best"), "part": bool(e.get("part")), "star": key == star})
+        chips.append({**head, "sets": e.get("sets", 0), "holding": e.get("holding", 0), "best": e.get("best"), "part": bool(e.get("part")), "star": key == star,
+                      **{k: e[k] for k in ("own_best", "why_not") if k in e}})
     if cnt is not None:
         on = {"computed_on": a["computed_on"], "warnings": a["warnings"]}
         for r in cnt.ready:

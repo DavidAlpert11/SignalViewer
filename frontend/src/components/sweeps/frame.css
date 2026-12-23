@@ -138,3 +138,4 @@
 .pl-each h2:not(:first-child) { padding-top: 12px; border-top: 1px solid var(--line); }
 .rd-field input { height: 28px; width: 100%; } .rd-field { width: 240px; } .rd-field:has(.rd-value) { width: 90px; } .rd-field .rd-value { width: 100% !important; }
 .rd-setup h2:not(:first-child) { margin-top: 10px; }
+.fr-star.open { color: var(--ink-strong); }

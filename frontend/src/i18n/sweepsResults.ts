@@ -14,7 +14,7 @@ export const en = {
   rvOver: "Over the limit if {c} is {v}.",
   rvNone: "No combination meets the limits", rvNone1: "No combination meets the limit",
   rvMissing: "{n} of {of} runs did not come back", rvMissing1: "1 of {of} runs did not come back", rvMissingBest: "The best of those that did: {v} at {set}.", rvMissingNoBest: "Of those that did, none holds.",
-  rvByScenario: "Each combination was run at one {h} only", rvByScenarioSome: "No combination was run at every {h}",
+  rvNeverNone: "No combination was run at {values} yet: there is no best.", rvNeverBest: "Best of the {completed} checked on all of them.", rvNeverSome: "{completed} of {of} were completed.", rvComplete: "Complete {n} more", rvByScenario: "Each combination was run at one {h} only", rvByScenarioSome: "No combination was run at every {h}",
   rvBestEach: "The smallest {c} at each {h}", rvBestEachMax: "The largest {c} at each {h}", rvHoldOf: "{k} of {n} hold", rvCombos: "{n} combinations", rvByScenarioLead: "A best for each {h}; none over all of them.",
   rvNoGoalHold: "{n} of {of} combinations meet the limits", rvNoGoalLead: "Nothing says which of them is best: set a goal.",
   rvChosen: "Chosen:", rvChosenNoWhy: "no reason was written", rvEdit: "Edit", rvTakeBack: "Take the choice back",

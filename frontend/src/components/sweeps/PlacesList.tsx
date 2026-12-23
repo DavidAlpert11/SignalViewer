@@ -1,6 +1,7 @@
 /* Beside the picture: the good places (T3.5) - each its values, its goal and whether it stands on more than one value -, or the
    first few while there is no best to stand on; and the way to all of them. */
 import { fmtInt, useT } from "../../i18n";
+import { noStar } from "../../sweeps/coverage";
 import { useApp } from "../../store";
 import { placesSaid, standsSaid, val, type Conclusion } from "../../sweeps/conclusion";
 import { labelOf } from "../../sweeps/scales";
@@ -28,7 +29,7 @@ export default function PlacesList({ study, c }: { study: Study; c: Conclusion |
         <thead><tr><th />{wide ? <th /> : params.map((p) => <th key={p.name}><bdi dir="ltr">{p.name}</bdi></th>)}{goal && <th><bdi dir="ltr">{study.question.goal?.column === "#score" ? t("cc_score") : study.question.goal?.column}</bdi></th>}</tr></thead>
         {rows.map((i, k) => (
           <tbody key={i} data-place={k + 1} onClick={() => open(i)}>
-            <tr className={k === 0 && c?.state === "ok" ? "best" : ""}><td>{k === 0 && c?.state === "ok" ? "★" : k + 1}</td>{cells(i)}{goal && <td className="num">{val(goal.values[i])}</td>}</tr>
+            <tr className={k === 0 && c?.state === "ok" && !noStar(study) ? "best" : ""}><td>{k === 0 && c?.state === "ok" && !noStar(study) ? "★" : k + 1}</td>{cells(i)}{goal && <td className="num">{val(goal.values[i])}</td>}</tr>
             {places && <tr className="pl-say"><td /><td colSpan={span}>{standsSaid(t, places[k])}</td></tr>}
           </tbody>
         ))}

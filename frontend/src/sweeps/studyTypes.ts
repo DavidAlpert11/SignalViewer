@@ -207,6 +207,10 @@ export interface LoopMore { strategy?: Strategy;
   shown?: string; manual?: { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] }
   /** SC: run the missing scenarios - of every set that misses some (true), or of these sets */
   | { missing: true | Record<string, number | string | null>[] }
+  /** *Run them again*: the runs that were sent and gave no result - all of them, or of these sets */
+  | { failed: true | Record<string, number | string | null>[] }
+  /** V4 *Complete 3 more*: only the runs that complete combinations a scenario value added since was not sent for */
+  | { complete: true }
   /** MC: more samples for the leading sets only (svcore/loop.more_samples_round) */
   | { samples: true } }
 /** EV5: how the next round is chosen */
@@ -308,12 +312,25 @@ export interface LoopProgress {
   table_changes?: { code: string; args: { rounds?: number[] } & Record<string, unknown>; text: string }[];
   /** C1: what the best was computed on (svcore/counted.computed_on), and what is not as it should be */
   computed_on?: { rounds: number[]; sent: number; back: number; failed: number; not_run: number } | null;
-  warnings?: { code: string; rounds?: number[]; round?: number; sent?: number; back?: number; failed?: number; not_run?: number }[];
+  warnings?: ({ code: string; rounds?: number[]; round?: number; sent?: number; back?: number; failed?: number; not_run?: number } & Partial<Omit<NeverSent, "code">>)[];
+  /** V2, V5: the last round's failed runs, for its one line (svcore/whole.failures); null: none */
+  failed_round?: FailedRound | null;
   tried: { values: Values; round: number; feasible: boolean; state?: RunState }[];
   axes: string[];
   /** default_workers (A4): the pool size used when the study sets no local_workers - null when no default applies */
   launcher: { command: string[]; mode: "run" | "round"; local_workers: number | null; run_as?: string | null; results: string; default_workers?: number | null };
 }
+/** V4: combinations that miss a scenario value added since (svcore/whole.never_sent) - ahead: how many of them may still be better;
+ *  next: how many the next press completes; star: the best may be called the best all the same */
+export interface NeverSent { code: "never_sent"; values: Record<string, (number | string)[]>; combinations: number; completed: number; of: number; ahead: number; next: number; proves: boolean; star: boolean }
+/** V3: the line above the table of the next round: n combinations, their runs, and which runs of the shown round they are */
+export interface Completing { kind: "never_sent"; n: number; runs: number; ticked: boolean; round: number; values: Record<string, (number | string)[]>; left: number; numbers: number[] }
+/** V2, V5: at - every run at one value failed and no other did; outside - one reason on different values; twice - failed for the
+ *  same reason again; offer - how many *Run them again* sends */
+export interface FailedRound { round: number; n: number; sent: number; reason: string; reasons: { reason: string; n: number }[];
+  at: { column: string; value: number | string; n: number; reason: string;
+    fix: { code: "leave_out"; args: { column: string; value: number | string }; edits: Record<string, unknown>[]; gone_on_without: number } | null } | null;
+  outside: boolean; twice: { n: number; reason: string; combinations: Values[] } | null; offer: number }
 /** MS-1: what changed in the columns since the earlier rounds (svcore/loop.py changes()). */
 export interface MidStudy {
   added: { column: string; rounds: number[]; fill: number | string | null }[];
@@ -383,6 +400,8 @@ export interface RoundTable {
   /** changes in the file that were made on another proposal: not used */
   stale: number; problems: (RowProblem & { n: number; at: number })[]; problem_count: number;
   counts: { runs: number; sets: number; changed: number; added: number; off: number };
+  /** V3: the runs that complete combinations; null: nothing to complete */
+  complete?: Completing | null;
   /** D1: values typed since the last round - on: the round runs them */
   typed?: { on: boolean; changed: { column: string; was: string; now: string }[] } | null;
   /** D2: the values of the round no round sent yet: the first ones, and how many */
