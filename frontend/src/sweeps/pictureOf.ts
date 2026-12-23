@@ -4,7 +4,7 @@
 import type { TFn } from "../i18n";
 import { judgeSaid, said, val, type Conclusion, type WhatIf } from "./conclusion";
 import type { Col, ConclusionAssumption, ConclusionPreferred, LinePoint } from "./model";
-import { xTicks, type Dots, type Limit, type Line, type Mark, type Picture, type PictureXY } from "./picture";
+import { EACH_DOT, xTicks, type Dots, type Limit, type Line, type Mark, type Picture, type PictureXY } from "./picture";
 import { unproven } from "./coverage";
 import { labelOf } from "./scales";
 import type { Study } from "./state";
@@ -92,7 +92,7 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
     : c.state === "luck" ? t("rvTitleLuck", { c: x.name, goal: label }) : none && limits.length ? t(limits[0].op.startsWith("<") ? "rvTitleNone" : "rvTitleNoneOver")
     : c.state === "missing" && lost.length ? t("rvTitleLost", { c: x.name, list: lost.map((v) => labelOf(x, v)).join(", ") })
     : c.picture?.title.length ? c.picture.title.map((q) => said(t, q)).join("; ") : t("rvTitlePlain", { goal: label, c: x.name });
-  return { title, note: "", picture, ...(lines.length ? { input: x.name } : {}) };
+  return { title, note: x.values.length > EACH_DOT ? t("rvDense") : "", picture, ...(lines.some((l) => l.pts.filter((q) => q.y !== null).length > 1) ? { input: x.name } : {}) };
 }
 
 /** Each combination ran in one scenario only (T3.8): the runs, a colour for each scenario. */

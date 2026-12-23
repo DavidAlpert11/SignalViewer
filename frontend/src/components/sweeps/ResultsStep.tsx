@@ -18,6 +18,7 @@ import { useRunsOnScreen } from "../../sweeps/runsOnScreen";
 import { labelOf } from "../../sweeps/scales";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { showPareto } from "../../sweeps/showPareto";
+import { tableOf } from "../../sweeps/readyTables";
 import { rerunCount } from "../../sweeps/split";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { canTick, goOnWithout, useStrip } from "../../sweeps/strip";
@@ -168,7 +169,7 @@ interface Head { state: State; mark: Mark; tone?: "warn"; title: React.ReactNode
 /** The answer and its reason, by the conclusion's state. While the conclusion is on its way: the best by the ranking. */
 function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip: ReturnType<typeof useStrip>["s"], error: string): Head {
   const a = s.answer!, q = s.question, n = (v: number) => fmtInt(v, lang);
-  const set = (v: Record<string, unknown>) => <bdi>{setSaid(v)}</bdi>;
+  const set = (v: Record<string, unknown>, at?: number) => <><bdi>{setSaid(v)}</bdi>{at !== undefined && tableOf(s, at) && <span className="fr-from"> <bdi>{tableOf(s, at)}</bdi></span>}</>;
   if (partOf(s)) {
     const m = partOf(s)!, h = m.holds.join(" + ");
     return { state: "by_scenario", mark: null, title: t(m.each.reduce((k, x) => k + x.sets, 0) === m.sets ? "rvByScenario" : "rvByScenarioSome", { h }), lead: t("rvByScenarioLead", { h }), notes: [<span key="t" className="sw-missed-line">{missedText(t, s, true)}</span>] };
@@ -183,7 +184,7 @@ function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip
   if (never && c.state !== "none_holds") {
     const at = setSaid(Object.fromEntries(Object.entries(never.values).map(([k, v]) => [k, v.map(val).join(", ")]))), v = { completed: n(never.completed), of: n(never.of), values: at };
     if (!never.completed || !c.best) return { state: "unproven", mark: null, tone: "warn", title: t("rvNeverNone", v), notes };
-    return { state: "unproven", mark: "circle", title: set(c.best.values), lead: said(t, c.best.judged), notes: [t(never.proves ? "rvNeverBest" : "rvNeverSome", v), ...notes] };
+    return { state: "unproven", mark: "circle", title: set(c.best.values, c.best.set), lead: said(t, c.best.judged), notes: [t(never.proves ? "rvNeverBest" : "rvNeverSome", v), ...notes] };
   }
   if (c.state === "missing") {
     const w = strip?.warnings.find((x) => x.code === "runs_missing"), on = strip?.computed_on, sent = on?.sent ?? w?.sent ?? 0, lost = w ? (w.sent ?? 0) - (w.back ?? 0) : sent - (on?.back ?? sent);
@@ -193,11 +194,11 @@ function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip
   if (c.state === "none_holds") return { state: "none_holds", mark: null, title: t(q.conditions.length === 1 ? "rvNone1" : "rvNone"), lead: c.closest ? said(t, c.closest.said) : undefined, notes };
   if (!c.best || !place) return { state: c.state, mark: null, title: t("rvMissingAny"), notes };
   const over = c.assumptions.find((x) => x.damage[0] > 0 && x.hurts !== null), judged = said(t, c.best.judged);
-  if (c.state === "luck") return { state: "luck", mark: "luck", title: set(c.best.values), lead: judged, notes };
+  if (c.state === "luck") return { state: "luck", mark: "luck", title: set(c.best.values, c.best.set), lead: judged, notes };
   // T3.11: the heading is the chosen one, once it is
   const d = c.chosen;
-  if (d?.now && d.now.set !== c.best.set) return { state: "ok", mark: d.now.holds === false ? null : "ok", title: set(d.set), lead: d.now.goal !== null ? t("rvIsNow", { c: `\u2068${q.goal.column}\u2069`, v: val(d.now.goal) }) : undefined, notes: [said(t, d.now.said), ...notes] };
-  return { state: c.state, mark: "ok", title: set(c.best.values), lead: judged,
+  if (d?.now && d.now.set !== c.best.set) return { state: "ok", mark: d.now.holds === false ? null : "ok", title: set(d.set, d.now.set), lead: d.now.goal !== null ? t("rvIsNow", { c: `\u2068${q.goal.column}\u2069`, v: val(d.now.goal) }) : undefined, notes: [said(t, d.now.said), ...notes] };
+  return { state: c.state, mark: "ok", title: set(c.best.values, c.best.set), lead: judged,
     notes: [[said(t, place.said), over ? t("rvOver", { c: over.column, v: val(over.hurts) }) : ""].filter(Boolean).join(" "), ...notes] };
 }
 

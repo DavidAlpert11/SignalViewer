@@ -7,7 +7,7 @@ import { judgeSaid, said, setSaid, val, type Conclusion, type SetValues } from "
 import { missedText, partOf, scenarioText, withTable } from "./coverage";
 import { drawPicture, type Draw } from "./picture";
 import { pictureOf } from "./pictureOf";
-import { togetherOf } from "./readyTables";
+import { tableOf, togetherOf } from "./readyTables";
 import { recordingsOf } from "./record";
 import { wireQuestion, type Study } from "./state";
 import { stripApi, type BestTable, type StripAnswer } from "./stripApi";
@@ -52,6 +52,7 @@ const same = (a: SetValues, b: SetValues): boolean => Object.keys(b).every((k) =
 export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion | null, f: BossFacts, o: { name: string; mine: string; file: StudyFile | null; when?: Date }): BossParts {
   const a = study.answer!, part = partOf(study), on = f.strip.computed_on, goal = study.question.goal?.column ?? "", label = goal === "#score" ? t("cc_score") : goal;
   const d = c?.chosen ?? null, best = c?.best ?? null, n = (v: number) => v.toLocaleString(lang === "he" ? "he-IL" : "en-US"), limits = a.conditions.map((x) => `\u2066${x.label}\u2069`).join(", ");
+  const from = d?.now ? tableOf(study, d.now.set) : best ? tableOf(study, best.set) : "", of = (v: SetValues) => setSaid(v) + (from ? ` (\u2068${from}\u2069)` : "");
   const at = d ? d.now : null, set = (d?.set ?? best?.values ?? null) as SetValues | null, value = d ? at?.goal ?? d.goal : best?.goal ?? null, holds = d ? at?.holds ?? null : c?.places[0]?.holds ?? null;
   const k = set && c ? c.places.findIndex((p) => same(p.values as SetValues, set)) : -1, judge = c ? judgeSaid(t, c) : "";
   const back = on.sent === undefined ? t("rvRead", { n: n(on.rows ?? a.counts.rows) }) + "." : (on.back ?? 0) === on.sent ? t("bpBack", { n: n(on.sent) }) : t("bpBackSome", { n: n(on.back ?? 0), of: n(on.sent) });
@@ -77,8 +78,8 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
   return {
     by: [study.studyTable ? o.file?.name || stem(study.name) : stem(study.name), (o.when ?? new Date()).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "long", year: "numeric" }), o.name.trim() || t("bpBy")].map((x) => `\u2068${x}\u2069`).join(" · "),
     question: bossQuestion(t, study), decided: !!d, mine: o.mine.trim(),
-    title: d ? t("bpChose", { set: setSaid(d.set) }) : t("bpNotYet"),
-    lead: d ? d.why : part ? missedText(t, study) : best ? t("bpNotYetWhy", { set: setSaid(best.values) }) : t(a.conditions.length ? "bpNotYetNone" : "sfNoGoalYet"),
+    title: d ? t("bpChose", { set: of(d.set as SetValues) }) : t("bpNotYet"),
+    lead: d ? d.why : part ? missedText(t, study) : best ? t("bpNotYetWhy", { set: of(best.values as SetValues) }) : t(a.conditions.length ? "bpNotYetNone" : "sfNoGoalYet"),
     number: value !== null && value !== undefined && goal && !part ? { text: val(value), what: judge ? t("rvAxisJudged", { c: `\u2068${label}\u2069`, judge }) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: limits }) : "", ok: holds } : null,
     sections: [
       { title: t("bpTrust"), text: [back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(c?.said ?? []).map((x) => said(t, x))].filter(Boolean) },
@@ -86,7 +87,7 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
       { title: t("bpNext"), text: next.length ? next : [t("bpNextNone")] },
     ],
     svg: p ? (s) => drawPicture(p.picture, { ...s, ink: (x) => INK[x] ?? x, words: { limit: t("rvLimitLine"), lost: t("rvLost") } }) : null,
-    caption: p?.picture.kind === "xy" ? (input && study.question.objectives.length < 2 ? t("bpCaption", { c: input }) : t("bpCaptionPlain")) : "",
+    caption: p?.picture.kind === "xy" ? (input && study.question.objectives.length < 2 ? t("bpCaption", { c: input }) : t(a.conditions.length ? "bpCaptionPlain" : "rvEach")) : "",
     each: part ? { head: [part.holds.join(" + "), t("tpDtHold"), ...(part.goal ? [part.goal, ""] : [])], rows: part.each.map((x) => [scenarioText(x.at), `${x.holding} / ${x.sets}`, ...(part.goal ? [x.best ? `★ ${valueText(x.best.goal)}` : "–", x.best ? withTable(x.best.params, study) : ""] : [])]) } : null,
     how: {
       text: [sentenceText(t, on, f.strip.many), ...values, ...(hold.length ? [t("tpBossIn", { names: `\u2068${hold.join(", ")}\u2069` })] : []), ...(limits ? [t("tpBossLimits", { list: limits })] : []), ...(cmd >= 0 && f.best?.rows[0]?.[cmd] ? [`\u2066${f.best.rows[0][cmd]}\u2069`] : [])],

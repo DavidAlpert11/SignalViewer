@@ -139,3 +139,4 @@
 .rd-field input { height: 28px; width: 100%; } .rd-field { width: 240px; } .rd-field:has(.rd-value) { width: 90px; } .rd-field .rd-value { width: 100% !important; }
 .rd-setup h2:not(:first-child) { margin-top: 10px; }
 .fr-star.open { color: var(--ink-strong); }
+.fr-from { font-size: var(--fs-xl); font-weight: 400; color: var(--muted); margin-inline-start: 6px; }

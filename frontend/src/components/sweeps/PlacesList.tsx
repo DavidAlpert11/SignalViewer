@@ -4,6 +4,7 @@ import { fmtInt, useT } from "../../i18n";
 import { noStar } from "../../sweeps/coverage";
 import { useApp } from "../../store";
 import { placesSaid, standsSaid, val, type Conclusion } from "../../sweeps/conclusion";
+import { tableOf, togetherOf } from "../../sweeps/readyTables";
 import { labelOf } from "../../sweeps/scales";
 import { setScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
@@ -14,19 +15,20 @@ const FEW = 5, WIDE = 4;               // rows of "the first few"; more inputs t
 export default function PlacesList({ study, c }: { study: Study; c: Conclusion | null }) {
   const t = useT(), lang = useApp((x) => x.lang);
   const cols = setColumns(study), a = study.answer!, goal = cols.get("#goal");
+  const src = togetherOf(study)?.source;
   const params = a.sets.filter((x) => x.group === "param"), wide = params.length > WIDE;
   // places say something only where a limit judges them; else the first few
   const places = (c?.state === "ok" || c?.state === "luck") && c.places.some((p) => p.stands) && c.state === "ok" ? c.places : null;
   const rows = places ? places.map((p) => p.set) : tableRows({ ...study, view: { ...study.view, show: "all", tableSort: null } }, true).slice(0, FEW);
   const open = (i: number) => useSweeps.getState().setView({ pinned: i });
-  const cells = (i: number) => (wide ? <td><bdi dir="ltr">{params.map((p) => `${p.name} ${labelOf(p, p.values[i])}`).join(", ")}</bdi></td> : params.map((p) => <td key={p.name} className="num">{labelOf(p, p.values[i])}</td>));
+  const cells = (i: number) => (wide ? <td><bdi dir="ltr">{params.map((p) => `${p.name} ${labelOf(p, p.values[i])}`).join(", ")}</bdi></td> : params.map((p) => <td key={p.name} className="num">{p.name === src ? tableOf(study, i) : labelOf(p, p.values[i])}</td>));
   const span = (wide ? 1 : params.length) + (goal ? 1 : 0), one = places?.[0];
   const title = places ? placesSaid(t, places) : t(c?.state === "none_holds" ? "rvClosest" : "rvFirst", { n: fmtInt(rows.length, lang) });
   return (
     <div className="fr-card pl-card" data-testid="sw-places">
       <h2>{title}</h2>
       <table className="pl-table">
-        <thead><tr><th />{wide ? <th /> : params.map((p) => <th key={p.name}><bdi dir="ltr">{p.name}</bdi></th>)}{goal && <th><bdi dir="ltr">{study.question.goal?.column === "#score" ? t("cc_score") : study.question.goal?.column}</bdi></th>}</tr></thead>
+        <thead><tr><th />{wide ? <th /> : params.map((p) => <th key={p.name}><bdi dir="ltr">{p.name === src ? t("tpDtTable") : p.name}</bdi></th>)}{goal && <th><bdi dir="ltr">{study.question.goal?.column === "#score" ? t("cc_score") : study.question.goal?.column}</bdi></th>}</tr></thead>
         {rows.map((i, k) => (
           <tbody key={i} data-place={k + 1} onClick={() => open(i)}>
             <tr className={k === 0 && c?.state === "ok" && !noStar(study) ? "best" : ""}><td>{k === 0 && c?.state === "ok" && !noStar(study) ? "★" : k + 1}</td>{cells(i)}{goal && <td className="num">{val(goal.values[i])}</td>}</tr>

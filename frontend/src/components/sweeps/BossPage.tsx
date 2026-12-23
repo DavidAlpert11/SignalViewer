@@ -34,14 +34,17 @@ export default function BossPage({ study, onClose }: { study: Study; onClose: ()
   useEffect(() => { bossFacts(study).then(setFacts).catch((e) => { notifyError(e); onClose(); }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const ready = !!facts && (!!c || (!busy && !!error) || !study.question.goal);
   const parts = useMemo(() => (ready && facts ? bossParts(t, lang, study, c, facts, { name, mine, file }) : null), [ready, facts, t, lang, study, c, name, mine, file]);
-  const html = useMemo(() => (parts ? bossHtml(parts, lang, t("bpHow")) : ""), [parts, lang, t]);
+  const made = useMemo(() => (parts ? bossHtml(parts, lang, t("bpHow")) : ""), [parts, lang, t]);
+  // the page on screen is drawn again when the typing rests, not at every key
+  const [html, setHtml] = useState("");
+  useEffect(() => { const h = window.setTimeout(() => setHtml(made), html ? 350 : 0); return () => window.clearTimeout(h); }, [made]);   // eslint-disable-line react-hooks/exhaustive-deps
   const save = async (format: "html" | "pdf" | "docx") => {
     if (!parts) return;
     const ext = `.${format}`;
     const path = await pickPath({ mode: "save", title: t("tpBoss"), exts: [ext], defaultName: (fileBase(parts.title.replace(/[\u2066-\u2069?]/g, "")) || "sweep") + ext });
     if (!path) return;
     let r: { path: string } | null;
-    if (format === "html") r = await sweepApi.saveText(path, html);
+    if (format === "html") r = await sweepApi.saveText(path, made);
     else {
       const png = parts.svg ? await pngOf(parts.svg({ w: W, h: H }), W, H) : "";
       const { body } = await docBody(format, "", bossMarkdown(parts, png, t("bpHow")));
@@ -58,7 +61,7 @@ export default function BossPage({ study, onClose }: { study: Study; onClose: ()
   };
   return (
     <div className="scrim tp-boss-scrim" onMouseDown={close}>
-      <div className="dialog tp-boss-page" role="dialog" aria-label={t("tpBoss")} data-busy={html ? "0" : "1"} onMouseDown={(e) => e.stopPropagation()}>
+      <div className="dialog tp-boss-page" role="dialog" aria-label={t("tpBoss")} data-busy={html && html === made ? "0" : "1"} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("tpBoss")}</h2>
           <button className="btn ghost sm tp-boss-report" title={t("swReportHint")} onClick={() => { close(); void putInReport(); }}>{t("tpBossReport")}</button>
           <button className="btn outline sm" disabled={!html} onClick={() => frame.current?.contentWindow?.postMessage("sv-print", "*")}>{t("tpBossPrint")}</button>

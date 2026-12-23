@@ -58,7 +58,8 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     pg.locator(".dialog .fs-row", has_text="joined.svsweep").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".sw-steps")
     _step(pg, "raw")
-    pg.locator(".tp-details-btn").click()
+    if pg.locator(".tp-details-btn").get_attribute("aria-expanded") == "false":      # (Details are as they were left)
+        pg.locator(".tp-details-btn").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 4")
     assert "used" in pg.locator(".sw-table-item").nth(3).get_attribute("class").split()
 
@@ -268,10 +269,11 @@ def test_show_holds_and_the_ticked_ones_run_again(pg):
     _step(pg, "results")
     pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this combination again']").check()
     line = pg.locator(".sw-ticked")
-    assert "1 ticked to run again" in line.inner_text() and line.locator(".btn", has_text="Export the runs").count() == 1
-    line.locator(".sw-run-ticked").click()
+    assert "1 ticked" in line.inner_text() and line.locator(".btn", has_text="Export the runs").count() == 1
+    assert line.locator(".sw-run-ticked").count() == 0                             # T3.8: a ready table has no button that runs
+    _tab(pg, "next")                                                               # Run more from the app: the ticked wait there
     pg.wait_for_selector(".sw-flow[data-flow=next] .sw-rerun li")
-    assert "1 to run again" in pg.locator(".sw-step-btn[data-flow=next]").inner_text()
+    assert "(1)" in pg.locator(".sw-rerun h3").inner_text()
     pg.locator(".sw-rerun li button[aria-label^='Remove']").click()
     pg.wait_for_selector(".sw-rerun .hint:has-text('No combination yet')")
 
@@ -309,6 +311,8 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this combination again']").check()
     pg.wait_for_selector(".sw-ticked:has-text('1 ticked')")
     _panel(pg, "scenario_payload_kg by itself")
+    if not pg.locator(".sw-split-table").count():
+        pg.locator(".sw-split-bar .linklike", has_text="Best combination per value").click()
     pg.locator(".sw-split-table tbody tr").first.click()
     pg.wait_for_function("document.querySelector('.sw-split-bar .sw-pill.on').innerText === 'All together'")
     _tab(pg, "next")

@@ -23,5 +23,8 @@ interface Screen {
 const FIRST: Screen = { panel: "picture", line: "", record: null, tools: false, groups: false, every: false, choosing: false };
 const useScreens = create<{ at: Record<string, Screen> }>(() => ({ at: {} }));
 
+/** The strip's *Details*, as they were left - also when the table under them is another (one taken out). */
+export const useStripDetails = create<{ open: boolean }>(() => ({ open: false }));
+
 export const useScreen = (id: string): Screen => useScreens((s) => s.at[id] ?? FIRST);
 export const setScreen = (id: string, p: Partial<Screen>): void => useScreens.setState((s) => ({ at: { ...s.at, [id]: { ...(s.at[id] ?? FIRST), ...p } } }));

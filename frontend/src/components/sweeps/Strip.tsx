@@ -8,12 +8,12 @@ import { pickPaths, useApp } from "../../store";
 import { Icon } from "../../icons";
 import { askAgain, canTick, changeTable, count, fromRecordings, isLast, type Asked, type useStrip } from "../../sweeps/strip";
 import { addReady, joinAll, takeOut, togetherOf } from "../../sweeps/readyTables";
-import { useSweeps, type Study } from "../../sweeps/state";
+import { assumptionsOf, useSweeps, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { TABLE_EXTS } from "../../sweeps/studyFile";
 import { bestNumber, chipKey, chipName, chipState, cutText, iso, lostText, matchText, onWhat, roundsIn, setText, stem } from "../../sweeps/stripText";
-import { setScreen, useScreen } from "../../sweeps/screen";
+import { setScreen, useScreen, useStripDetails } from "../../sweeps/screen";
 import type { Chip, Cut, StripAnswer } from "../../sweeps/stripApi";
 import { noStar, partOf } from "../../sweeps/coverage";
 import { openMenu } from "../Overlays";
@@ -31,7 +31,7 @@ const menuAt = (e: React.MouseEvent, items: Parameters<typeof openMenu>[1]) => {
 export default function Strip({ study, place, got }: { study: Study; place: "data" | "results"; got: ReturnType<typeof useStrip> }) {
   const t = useT();
   const { s, busy, error } = got;
-  const [open, setOpen] = useState(false);
+  const open = useStripDetails((x) => x.open), setOpen = (v: boolean) => useStripDetails.setState({ open: v });
   const [why, setWhy] = useState<number[] | null>(null);
   const [asked, setAsked] = useState<Asked[]>([]);
   if (!s) return <section className="tp-strip" data-place={place} data-busy={busy ? "1" : "0"} aria-label={t("tpLabel")}>{!busy && error && <span className="hint">{error}</span>}
@@ -141,7 +141,7 @@ function Sentence({ s, study, many, onWhy }: { s: StripAnswer; study: Study; man
   const outFailed = (on.per_round ?? []).filter((r) => !r.counted && r.failed);
   const lost = lostText(t, on);
   const whyOf = (rounds: number[]) => (useStudyPanel.getState().path ? <button className="linklike tp-why" onClick={() => onWhy(rounds)}>{t("tpWhyBtn")}</button> : null);
-  const off = on.tables_not_counted ?? [];
+  const off = on.tables_not_counted ?? [], assumed = new Set(assumptionsOf(study));
   const undo: Partial<Record<Cut["code"], (c: Cut) => void>> = {
     excluded: () => st.setQuestion({ exclude: [] }), where: () => st.editTable({ rowFilter: undefined }),
     values: (c) => { st.setQuestion({ holdValues: { ...study.question.holdValues, ...Object.fromEntries(Object.keys(c.columns ?? {}).map((k) => [k, []])) } }); st.refreshSummary(); },
@@ -157,7 +157,8 @@ function Sentence({ s, study, many, onWhy }: { s: StripAnswer; study: Study; man
       {off.length > 0 && <span className="tp-out">{t("tpTablesOut", { list: off.map((x) => iso(stem(x.name)) + (x.why && x.why !== "unticked" ? ` (${t(`tpWhy_${x.why}` as "tpWhy_file")})` : "")).join(", ") })} </span>}
       {on.cut.length > 0 && <span className="tp-calc">{t("tpInCalc", { n: n(on.runs) })}{" "}
         {on.cut.map((c) => <span key={c.code} className="tp-cut" data-cut={c.code}>{cutText(t, c)}
-          {undo[c.code] && <button className="iconbtn sm tp-x" aria-label={t("tpUndoCut")} title={t("tpUndoCut")} onClick={() => undo[c.code]!(c)}>×</button>}</span>)}. </span>}
+          {/* an assumption's other values are left out by what it is: nothing to take back here */}
+          {undo[c.code] && !(c.code === "values" && Object.keys(c.columns ?? {}).every((k) => assumed.has(k))) && <button className="iconbtn sm tp-x" aria-label={t("tpUndoCut")} title={t("tpUndoCut")} onClick={() => undo[c.code]!(c)}>×</button>}</span>)}. </span>}
       {!!on.fixed && <span className="tp-cut" data-cut="fixed">{t("tpFixed", { n: n(on.fixed) })}
         <button className="iconbtn sm tp-x" aria-label={t("tpUndoFixed")} title={t("tpUndoFixed")} onClick={() => st.editTable({ cells: undefined })}>×</button></span>}
       {on.doubles?.said.filter((x) => !x.code.startsWith("double_inside")).map((x) => <span key={x.code} className="tp-doubles">{matchText(t, x, "tpDb")} </span>)}

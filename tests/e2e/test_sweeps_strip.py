@@ -171,6 +171,7 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     pg.locator(".fr-acts [data-act=export]").click()
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     pg.locator(".tp-boss-mine textarea").fill("Take B.")
+    pg.wait_for_selector(".tp-boss-page[data-busy='0']")
     page = pg.frame_locator("iframe.tp-boss-frame")
     page.locator("h1:has-text('No recommendation yet')").wait_for(timeout=30000)
     page.locator("text=Take B.").first.wait_for(timeout=30000)
