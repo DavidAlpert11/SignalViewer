@@ -1344,6 +1344,10 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     num = by_number(s)
     if num and any(running(s, x.round) for x in s.history):
         raise LauncherError("A round is running, and its runs read their commands from the same file: try a run when it ends.")
+    ran = program_identity(s)
+    before = next((x for x in reversed(s.history) if isinstance(x.extra.get("program"), dict)), None)
+    changed = {"code": "program_changed", "round": None, "was_round": before.round} \
+        if ran and before and before.extra["program"].get("sha256") != ran["sha256"] else None
     r = studies.Round(round=r.round, date=r.date, folder=TRY_FOLDER, proposals=[p], extra={})
     s.history = [r]
     p.state = "pending"
@@ -1381,6 +1385,7 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     wrote = sorted(f for f in wrote if f not in ours and not f.startswith(("logs/", "params_files_"))
                    and os.path.join(rdir, *f.split("/")) not in {os.path.normpath(a) for a in run["command"]})
     return {"command_text": run["command_text"], "cwd": run["cwd"], "folder": rdir, "results_dir": out_dir, "pattern": pattern,
+            "program": ran, "warnings": [changed] if changed else [],       # another build than the last round's
             "exit_code": code, "timed_out": code == TIMED_OUT, "limit_s": limit, "seconds": round(took, 2),
             "output": "\n".join(_tail(run_log(rdir, "try"), 40).splitlines()[1:]), "files": wrote[:20], "matched": len(files),
             "rows": len(df), "columns": [str(c) for c in df.columns],
@@ -1503,6 +1508,67 @@ def _program_there(args: Sequence[str], start: str) -> Dict[str, Any]:
     return {"path": on_path or full, "found": bool(on_path)}
 
 
+def program_file(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """The file a run starts, found before anything is sent - the program, the script given to python, or the interpreter
+    when that is what is missing: {path, found (None: it cannot be told), folder_gone: the program folder is not there}.
+    None: there is no command, or a run's own values are in the program's name."""
+    known = {"study_dir": s.folder, "program_dir": program_dir(s), "sim_exe": _sim_exe(s, s.tables[0]) if s.tables else ""}
+    words: List[str] = []
+    for a in submit_args(s):
+        ours = set(ph.names(a)) <= {*known, "study_cli"}
+        words += ph.render_args([a], known, {"study_cli": study_cli()}) if ours else [a]
+    n = _program_words(words)
+    if not words or any(ph.names(a) for a in words[:n]):
+        return None
+    here = bool(workers(s)) or s.launcher.run_as == "wrapper"
+    if not here and not os.path.isabs(words[0]):
+        return None                                  # a farm's own command, found by its shell
+    folder = program_dir(s)
+    if here and folder and not os.path.isdir(folder):
+        return {"path": os.path.normpath(os.path.join(folder, words[min(n, len(words)) - 1])), "found": False, "folder_gone": folder}
+    if here and not folder and not s.path and not os.path.isabs(words[min(n, len(words)) - 1]):
+        return None                                  # a study with no file yet: no folder to look from
+    start = folder if here and folder else _round_path(s, None)[1]
+    got = _program_there(words, start)
+    if n > 1 and got["found"] is not False and not (os.path.isfile(words[0]) or shutil.which(words[0])):
+        got = {"path": words[0], "found": False}
+    return {**got, "folder_gone": ""}
+
+
+class NoProgram(LauncherError):
+    """The program is not on this PC (a study copied from another one, a build deleted). `code`, `info` {path}."""
+    code = "program_not_found"
+
+    def __init__(self, path: str) -> None:
+        super().__init__(f"Nothing was sent: there is no {path} on this PC. Say in which folder the program is (Run > The program).")
+        self.info = {"path": path}
+
+
+_HASHED: Dict[Tuple[str, int, int], str] = {}
+
+
+def program_identity(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """Which program a round ran: its file's {name, size, mtime, sha256}. None: it cannot be told or read. No folder is kept:
+    the study is sent to others."""
+    import hashlib
+    try:
+        p = program_file(s)
+        if not p or not p["found"]:
+            return None
+        path = p["path"] if os.path.isfile(p["path"]) else p["path"] + ".exe"
+        st = os.stat(path)
+        key = (path, int(st.st_size), int(st.st_mtime_ns))
+        if key not in _HASHED:
+            h = hashlib.sha256()
+            with open(path, "rb") as f:
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    h.update(block)
+            _HASHED[key] = h.hexdigest()
+        return {"name": os.path.basename(path), "size": key[1], "mtime": float(st.st_mtime), "sha256": _HASHED[key]}
+    except (OSError, ValueError):
+        return None
+
+
 def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Proposal]) -> Dict[str, Any]:
     """SM-E3: what would be started for these runs - each one's full command, its values, and what looks wrong before
     anything runs (`problems`: the program is not there; `unsent`: inputs the command and its parameters file do not
@@ -1594,6 +1660,8 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     not emptied - the page asks and sends the answer). rerun (EV4): the round's failed runs sent again - the
     others' exit codes and times kept."""
     refuse_one_place(s)
+    if not dry_run and (gone := program_file(s)) and gone["found"] is False:
+        raise NoProgram(gone["path"])                # before a folder is made: not a tree of another PC's folders here
     r = get_round(s, k)
     now, moved = claimed(s)                          # (the round's own folder is settled: its results may still move)
     if any(m["what"] == "results" for m in moved) or now.launcher is not s.launcher:
@@ -1697,6 +1765,10 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         if id(prop) in in_jobs or (mode == "round" and prop.table in files):
             prop.state = "submitted"
     _write_record(rdir, record)
+    ran, had = program_identity(s), r.extra.get("program")
+    if ran is not None:                              # the runs sent again may be another build's than the ones kept
+        other = rerun and isinstance(had, dict) and had.get("sha256") != ran["sha256"]
+        r.extra["program"] = {**ran, **({"mixed": True} if other or rerun and isinstance(had, dict) and had.get("mixed") else {})}
     if s.path:
         studies.save(s)
 

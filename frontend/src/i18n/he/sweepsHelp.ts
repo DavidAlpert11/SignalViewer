@@ -54,6 +54,7 @@ export const he: typeof en = {
   hx_check_fixed_folder: "{words} כתוב כמו שהוא, וכל הסבבים יכתבו לאותה תיקייה.",
   hx_check_same_command: "כל הריצות יקבלו אותה פקודה: שום דבר בה לא משתנה ביניהן.",
   hx_check_no_program_folder: "התוצאות נכתבות לתיקיית התוכנית, ולא ידוע איזו היא: צריך לומר מאיפה מריצים את התוכנית.",
+  hx_check_program_folder_gone: "אין במחשב הזה תיקייה {folder}: אמרו באיזו תיקייה התוכנית.",
   hx_check_program_not_found: "אין {program}: צריך לומר מאיזו תיקייה מריצים אותה.",
   hx_check_condition: "אי אפשר לקרוא את התנאי '{expr}': {why}",
   hx_check_condition_names: "בתנאי '{expr}' מופיע {names}, שאינו קלט של המחקר.",

@@ -78,7 +78,8 @@ def sweep_report(req: ReportReq):
 
 def provenance(tid: str) -> List[str]:
     """Where the answer comes from (S08): each table read - its size, time and SHA-256, so the same
-    file can be found again - and the app's version."""
+    file can be known again; its name alone, the report goes to others (a folder says who and where) - and the app's
+    version."""
     import hashlib
     from app.version import __version__
     t = _TABLES.get(tid) or {}
@@ -88,16 +89,16 @@ def provenance(tid: str) -> List[str]:
         try:
             if os.path.isdir(path):
                 n = len([f for f in os.listdir(path) if f.lower().endswith(sweep.io.TABLE_EXTS)])
-                out.append(f"{path} - a folder of {n} tables")
+                out.append(f"{os.path.basename(path.rstrip('/' + os.sep))} - a folder of {n} tables")
                 continue
             h = hashlib.sha256()
             with open(path, "rb") as f:
                 for chunk in iter(lambda: f.read(1 << 20), b""):
                     h.update(chunk)
             st = os.stat(path)
-            out.append(f"{path} - {st.st_size:,} bytes, {time.strftime('%Y-%m-%d %H:%M', time.localtime(st.st_mtime))}, SHA-256 {h.hexdigest()}")
+            out.append(f"{os.path.basename(path.rstrip('/' + os.sep))} - {st.st_size:,} bytes, {time.strftime('%Y-%m-%d %H:%M', time.localtime(st.st_mtime))}, SHA-256 {h.hexdigest()}")
         except OSError as e:
-            out.append(f"{path} - could not be read now: {e.strerror or e}")
+            out.append(f"{os.path.basename(path.rstrip('/' + os.sep))} - could not be read now: {e.strerror or e}")
     out.append(f"Signal Viewer {__version__}")
     return out
 
