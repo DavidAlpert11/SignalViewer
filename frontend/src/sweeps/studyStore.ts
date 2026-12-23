@@ -8,13 +8,8 @@ import { emptyCommon, recipeFiles, registerInHand, registerSetupHistory, savedHe
 import { isOwn, keptOf, putKept, studyLabel, type KeptStudy } from "./keptStudies";
 import { studyApi } from "./studyApi";
 import { goalToStudy, studyToGoal } from "./studyRoles";
-<<<<<<< HEAD
-import { studyTableRoles } from "./tableRoles";
-import { baseFor, mergeStudy, ROUND_CHOICES, same, settingsDiffer, type RoundChoice } from "./studyMerge";
-=======
 import { ownNames, studyTableRoles } from "./tableRoles";
-import { baseFor, mergeStudy, ROUND_CHOICES, settingsDiffer, type RoundChoice } from "./studyMerge";
->>>>>>> sf3-k
+import { baseFor, mergeStudy, ROUND_CHOICES, same, settingsDiffer, type RoundChoice } from "./studyMerge";
 import { materialize, upgradeQuestion } from "./model";
 import { asObjective, scaled, termsOf } from "./objective";
 import { goalUnder, hasGoal, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults } from "./setup";

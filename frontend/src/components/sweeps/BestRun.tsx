@@ -27,7 +27,7 @@ async function showBestInResults(row: CommonRow): Promise<void> {
   while (Date.now() < end) {                          // the table's answer comes from the server
     const st = useSweeps.getState(), s = st.studies[st.active], a = s?.answer;
     if (a) {
-      const cols = Object.keys(row.values).map((n) => a.sets.find((c) => c.name === (own[n] ?? n)));
+      const cols = Object.keys(row.values).map((n) => a.sets.find((c) => c.name === n) ?? a.sets.find((c) => c.name === own[n]));
       const n = a.sets[0]?.values.length ?? 0;
       let at = -1;
       for (let i = 0; i < n && at < 0; i++) {
