@@ -4,12 +4,16 @@
 
 ### Added
 
+- **Sweeps' start screen: *Run my program*.** Paste a line that works and see what was understood and what changes in every run; correct any row, type the values as you say them (`20 to 80 step 10`), and go on - or *Build it with me*, field by field. Several tables picked in one dialog open as one study, ready to merge.
+- **Sweeps: *Save ▾* and *From a template…*.** The study, a template (columns, goal and run in one), or files for others, each saying what is in it. Loading takes the columns, the goal or how it runs - from a template, another study, a columns file or a saved command - and says first what goes, comes and changes. One Undo.
 - **Sweeps, Next runs laid out anew.** Three cards say what runs: *1 The program* (one field with Browse; each run starts in its folder, and the card says whether it was found), *2 The command*, *3 The results*. Everything else is in one fold, *Advanced options*, which says what differs from the usual. Under the round's bar is a table of **the runs about to be sent**: change a value, untick, copy or add a run, export it to CSV and read it back, or go back to the proposal. The changes are for this round only; the envelope stays. The real command of the selected run is always under the table. While the round runs, the same table shows each run's state, time and log. *Only write the files* now writes exactly the runs shown.
 - **Columns, typed as in a spreadsheet.** The Columns table ends with an empty row: type a name, Enter, its values, Enter, the next name - no mouse. A row stays where you made it whatever role you give it; Alt+↑ / Alt+↓ (or the arrows at the row's end) move it, and `{{param_pairs}}` sends the inputs in the order you see. Paste lines from Excel into the empty row to add or update many columns at once (name, values, role), with one Undo. A scenario or parameter with no values says so in its row, and Next runs names it.
 - **Sweeps, the command:** type `{` and the field shows what can be put there (by name and by meaning; arrows, Enter, the mouse). With no command yet, the ready ones are in sight with their whole text. *My commands ▾ ▸ Take how another study runs…* takes the command, the program folder and the results folder from another `.svstudy.json`.
 - **Sweeps: *Start over…* is in sight in Next runs** once there are rounds, and a study opened with rounds from before says so with the same button. The columns, the goal and how it runs stay.
 
 - **Sweeps: *Back to my study*.** Opening an example, a template, another study or a new one no longer replaces the study you are building: it waits whole, unsaved changes included and also with no file yet, and one line brings it back - also after the app was closed.
+
+- **Sweeps from the command line and by an AI agent, whole.** `study-new` reads a command line that works, a table or a saved set-up; `study-set` sets columns, goal and limits; `study-preview`, `study-try`, `study-rounds`, `study-setup`, `study-report`, `study-stop` and `study-help` do what the screens do. Every ranking answer says which rounds and runs it was computed on. `open` takes a study to Sweeps and `view` says which one is open.
 
 ### Fixed
 
@@ -26,7 +30,7 @@
 - **Sweeps, ready tables: "0 hold" when each set was measured in only some scenarios.** The answer is now by what was measured: how many hold, the best at each scenario and in each table. Merged tables are compared, and their file name is no longer a condition.
 - **Sweeps: columns' roles are guessed from names and data together**, and each guess says why. The merged or added table is the one you work on, by its own name in the tab and the report. When a condition is not used, the page and the report say so.
 - **The automatic report says when it could not judge a table**, and what to do (it said all was well).
-- *Near the best* never leaves the range you typed, never refines a typed list and keeps whole numbers whole. A limit on an input (azimuth >= 80) also stops new runs that could not meet it.
+- *Near the best* never leaves the range you typed, never refines a typed list, keeps whole numbers whole and goes down by round steps (500 to 50: 1750, 1800 - not 1748). A limit on an input (azimuth >= 80) also stops new runs that could not meet it.
 - **Sweeps: values typed as a list (`10, 20, 40`) left round 1 with nothing to run** ("list index out of range" under the command). One scenario with no values made a round drop all its other scenarios.
 - **Sweeps: after a round 1 that failed whole, other columns were not sent.** The app sent round 1 again with the old columns; it is now made again from the columns of now.
 - **Sweeps, *Start over* lost what was typed since the last save** (new columns); the study is saved first.
@@ -36,7 +40,7 @@
 
 ### Changed
 
-- **Command line:** `study-loop` asks before it runs your programs; scripts need `--yes`. `study-set --set` refuses unknown fields and wrong values and leaves the file as it was. `sweep` compares several tables; an unknown `--role` is an error, and it exits 0 when sets hold where they were measured.
+- **Command line:** `study-next` proposes the round as the study says, not always near the best; `study-loop --json` and `study-submit --json` print JSON only. `study-loop` asks before it runs your programs; scripts need `--yes`. `study-set --set` refuses unknown fields and wrong values and leaves the file as it was. `sweep` compares several tables; an unknown `--role` is an error, and it exits 0 when sets hold where they were measured.
 
 ## 1.62.0 – 2026-12-23
 

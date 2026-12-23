@@ -228,5 +228,56 @@ merged areas' backend tests, once. The agents' opinions: at the design (done) an
 2. **The strip decides one thing: what is computed.** The whole chip is one tick; it says *counted* / *not counted* in words too. *Only this* on a chip ticks it alone: plot, numbers and star follow. *Count all* (he: לחשב על כולם) shows only while something is unticked. The last ticked chip cannot be unticked.
 3. The sentence: "Computed on rounds 2, 3 · 44 of 44 runs back. Round 1 is left out (8 of its 32 runs failed: why)." With failures in a counted round: "Computed on rounds 1, 2, 3 · 68 of 76 runs back, 8 failed: why". Back + failed + missing always add up to the number sent, over the counted rounds only. Ready tables: "Computed on design_A, design_B · 600 rows read". An unticked round with a better set is said here, with *Count it*.
 4. **Looking is at the plot**, not here: *Show: what is counted / all / round 2 ...* in the plot's bar; it changes no number and says "only round 2 in the plot, the calculation did not change", with *Show all*. Absent on Results.
-5. *Details ▾*, closed: when, how chosen, sent / back / failed, best, what changed; for tables: rows, columns only it has, how they are joined. More than 8 chips: the last ones; an unticked chip and the star's round are never hidden.
+5. *Details ▾*, closed: when, how chosen, sent / back / failed, best, what changed; for tables: rows, columns only it has, how they are joined. Many: rule M.
 6. A ready table added to a study: not counted until its columns are matched ("not counted: match columns"); then it counts as older than round 1, so a round's result wins over it (A1), and the sentence names it. Unticked tables are kept on the study by table id, beside `not_counted`, which holds only rounds; `study-rounds` and `computed_on` name both.
+
+**M. Many rounds (the owner's idea, 2026-12-23: "like MATLAB's 1:1:5,9,10?"; signed by the agents with these texts).**
+1. Up to 6 rounds: chips, as in L. From 7, in the same place, one line that never grows, already filled in: `Which rounds to compute on? [1-5, 9, 10] of 12   [All] [Last] [Last 5]   Details` with "for example 1-5, 9" under it (he: "אילו סבבים לחשב? למשל 1-5, 9"). "of 12" opens *Details* too.
+2. The field always **shows** `1-5, 9, 10`, as the sentence does. It **takes** also `1:5`, `1:1:5`, `1:2:9`, `1 to 5`, `1 עד 5`, `all`, `not 3` / `all but 3` / `בלי 3` / `הכול חוץ מ-3`, also `1-9 not 3`. A bare `-3` is not taken; it asks: *All but round 3* / *Only the last 3*. No question about a step. While typing, beside it: "7 rounds, 154 runs".
+3. Applied on Enter or on leaving the field, one Undo; empty or not understood: nothing changes and it says why; a round that is not there is said.
+4. *Last* and *Last 5* choose once, from the rounds there are now. A new finished round is counted by itself (A4) and added to the field (`1-5, 9, 10, 13`).
+5. *Details*: a tick per row, Shift+click for a range, the head's tick is all / none. Field and ticks are one state: nobody has to type. More than 6 tables: the same list with a search, no field.
+6. The same words in the plot's *Show* and in the CLI: `study-rounds --count 1-5,9,10` means exactly these.
+7. The sentence shortens itself: "Computed on 7 of 12 rounds (1-5, 9, 10)".
+
+**N. A table from outside, in the middle of a study (owner, 2026-12-23: "will he have to open everything again?" - "this already existed in the app"; written from the agents' texts).** No. The study stays as it is and the file is never changed.
+0. **Built on what is there, nothing twice:** *Add table*, *Merge* (rows one under the other / side by side on key columns, the source column, the runs both tables ran, take it out again: `/api/sweep/combine`, `/merge`, `/build`, `/unmerge`). They move from the left column to the strip; side by side on keys stays, under *Details*. New is only: in a study with rounds, the added table can be counted with them, and the checks below.
+1. Ready tables only: no question; the table joins the strip as a chip (L). In a study with rounds, one card in place: "old_runs.csv · 120 rows":
+   **Join** - "More results of the same thing. Only if it is the same program and version; not sure? only compare." Counted with the rounds as older than round 1; the next rounds learn from them.
+   **Only compare** - "Something else." No tick (L2): it stands apart, *Compared with: design_B*, its best beside the study's only over the scenarios both have, otherwise a row per scenario; never in the star, never in what the next rounds learn.
+   A small link: *Open separately* (this study waits). Nothing is marked at first and nothing is computed until one is pressed.
+2. Columns are matched by name, case ignored. Different unit endings (`distance_km` / `distance_m`), inputs and results alike, always ask, even when the ranges fit: *convert x 1000* / *same unit* / *not the same column*; ranges that look like other units ask too. An input or scenario the file lacks: a value, or *I don't know* -> only compare. A goal or limit column it lacks: *Join* is grey and names it; *Only compare* says "limit on overshoot not checked", without a best when the goal is missing.
+3. Before pressing: "120 rows join: 96 new combinations, 24 were run in the rounds too". Those run in both are compared: "miss differs in 20 of 24, by up to 12 %: another version, or other fixed settings?" - then *Only compare* is marked. None in common: "cannot check that it is the same program".
+4. The chip says *joined* / *to compare*; its menu changes it or takes it out; each one Undo. The file changed or gone later: the study says so, its numbers never change silently.
+5. The kept table and the exports have a `source` column. CLI: `study-add-table STUDY FILE --as join|compare --match a=b --value gain=0.8`; `--as` is required, an open question exits 2, changes nothing and lists the questions with their flags; `--dry-run` gives the line of 3.
+
+**O. Double rows (owner, 2026-12-23: "there was also a choice of what to do with double rows").** There were two, both broken today: *Remove duplicate rows* does nothing while *Add source column* is on, which is the default (the file's name makes every row different; seen: 4 rows of 4 kept); "When both tables ran the same run: keep the added table's / keep this table's / keep both" is still in the server (`merge(prefer)`) and in the strings, but no control shows it any more.
+1. Said by itself when tables meet, one line on the strip, in *Details* in full; nothing when there are none: "24 combinations are in both files: 15 with the same results, 9 with others". *The same combination* = the same chosen values **and** the same scenarios, also when a scenario is not used: different winds are never called double.
+2. **The same results** in two files: counted once, always, and said; no question. Compared on the inputs and outputs both files have, leaving out the source, run numbers, dates and file names (a Monte Carlo sample with another seed is never a double); the fuller row stays, a column only one file has is kept.
+3. **Other results**: one choice, *Keep both* (the default: judged as the goal says, by the worst unless it says otherwise) / *Keep design_A's* / *Keep design_B's*; three tables: *Keep both* or the order of the tables. One Undo; the files do not change. (No *newest file's*: a mailed or copied file carries another date.)
+4. While the tables are compared (the source is an option, C4 / L) both are there, each under its own table: only the sentence, no choice.
+5. **Inside one file every row counts**, and it is said: "5 rows appear twice in design_A: counted as repeats"; *Count equal rows once* is a choice. Repeats are samples (Monte Carlo, a repeated measurement): when a combination repeats inside one file, nothing of it is dropped when files meet either. The same before joining side by side on keys: a repeated key is said, never silently cut to its last row.
+6. In a study, a round's result wins over a joined table (N, A1); this choice is then only among joined tables.
+Signed by Yael, tables, truth and the architect, with their texts.
+
+**P. Nothing vanishes (owner, 2026-12-23).** `docs/dev/reviews/sf/architect_controls.md` is the list; `docs/dev/reviews/sf/vanished.py [before] [after]` prints every string the screens used before and no longer use. Run at each merge of a screen; every line is a rename, a decision written here, or a mistake to fix. Checked 2026-12-23, `173a75a` -> the start screen: 42, all renames but one: **"What a results table looks like"** (the sample table) - back beside *Open tables* as its "?". Missing from the architect's list: the double-rows checkbox's fault, *keep new / old / both*. At the end the list is walked row by row in the built app (step 7).
+
+**Q. A place for each thing the plan had not named (the architect's second pass, `reviews/sf/nothing_lost.md`; the manager's decisions, same capabilities as today).**
+| What | Its place |
+|---|---|
+| *Count by number*, *Leave out*, *Go on without them*, *not counted* | on the page before any release: the round's card on Run, the strip on Data and Results |
+| Filters that also cut the calculation (*keep runs where*, scenario values left out, values fixed by hand, single runs left out) | named in the strip's sentence, each with a × |
+| *Take a table out again* (no control reaches it today) | the chip's menu (N4) |
+| Suggested runs of a ready table (six kinds, budget, export), ticked sets to run again, *only the missing* | whole, behind *Run more from the app...*; under the ranking: "3 ticked: *Export the runs* / *Run them*" |
+| The maps, with the marks of suggested runs | Results > Charts |
+| Rows that are recordings: tick, *Open recordings*; a set's recordings | the sorted table under the plot, and the open set; only when a column names recordings |
+| A whole table as CSV, Excel, Parquet, HTML with the plot | Data's *Export ▾*: all four |
+| Keep / Exclude and *back*, groups and their operations | move with the plot, whole |
+| A table with no parameter yet | the one plot and its table draw it, as Data does today |
+| Split by, design choices compared, journal, goals compared | Results, folded, as today |
+| Best against runs; an older round's *Merge now*, *Re-run failed*, log | *Details* of the strip, per round |
+| Several systems together | Results > *Together*, as today; systems are never chips |
+| Read again, follow the file | File ▾; the table's *Start over* is renamed *Reset this table's settings* |
+| *From recordings* | in *+ Table* |
+| Old doors to set-ups (*My commands*, *Load / save*, *Template ▾*) | go only when *From a template* reads all their files; *Columns as CSV* stays in *Save ▾* |
+| Leave out one run by hand; settings that exist only in the file (tolerance, converter, wait for a file) | no control today either: old files still work; the guide names them |

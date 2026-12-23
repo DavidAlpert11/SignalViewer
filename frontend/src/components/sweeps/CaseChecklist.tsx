@@ -133,13 +133,7 @@ function Tech({ text }: { text: string }) {
 const norm = (x: string) => x.replace(/\\/g, "/").toLowerCase();
 const dir = (x: string) => norm(x).replace(/\/[^/]*$/, "/");
 
-/** SX8: *Try it with an example* in Run from the app - the button in the column, and the cases by group in a panel
- *  under the three columns (each a click that opens it fresh). */
-export function CaseChooser({ open, toggle }: { open: boolean; toggle: () => void }) {
-  const t = useT();
-  return <button className={`btn outline sm sw-cases-open${open ? " on" : ""}`} aria-expanded={open} aria-controls="sw-cases" onClick={toggle}>{t("csTry")} {open ? "▴" : "▾"}</button>;
-}
-
+/** SX8: the programs that run, by group - under the start screen's three ways (each a click that opens it fresh). */
 export function CasePanel({ before, close, more = [] }: { before?: () => void; close: () => void;
   /** the area's other run-from-the-app examples (the smart sweep demo, the PID envelope study): one place for all */
   more?: MenuItem[] }) {

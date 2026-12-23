@@ -122,7 +122,8 @@ def _tidy(text: str) -> Tuple[str, str]:
 def _words(text: str) -> Tuple[List[str], Optional[str]]:
     """The words; a program's path with spaces needs no quotes: it ends where its .exe / .py ends."""
     m = re.match(r"((?:\S*?(?:python|py)[\d.]*(?:\.exe)?\s+(?=[^-]))?)([^\"'{}]*?[\\/][^\"'{}]*?\.(?:exe|bat|cmd|com|py|sh))(?=\s|$)", text, re.I)
-    if m and " " in m[2] and not re.search(r"\s-", m[2]):
+    # (not `/usr/bin/python3 sim.py`: an interpreter by its full path, then its script)
+    if m and " " in m[2] and not re.search(r"\s-", m[2]) and not re.match(r"\S*?(?:python|py)[\d.]*(?:\.exe)?\s", m[2], re.I):
         rest, bad = split(text[m.end():])
         return [*m[1].split(), m[2], *rest], bad
     return split(text)

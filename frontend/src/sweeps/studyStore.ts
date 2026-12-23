@@ -253,6 +253,12 @@ export function startFromNothing(): void {
   useSweeps.setState({ part: "setup" });
 }
 
+/** A study made elsewhere (a pasted line read, *Build it with me*), not saved yet: its columns and goal come next. */
+export function startFromStudy(study: Study, fromTemplate?: string): void {
+  begin({ study, saved: "", ...(fromTemplate ? { fromTemplate } : {}) });
+  useSweeps.setState({ part: "setup" });
+}
+
 /** EV7 *From a template*: a new study (no file yet) from a study template - its Columns, Goal, how it runs and how
  *  the next round is chosen; the scripts it runs are written beside it when it is saved. */
 export async function startFromTemplate(path: string): Promise<void> {
@@ -664,7 +670,7 @@ export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promis
     // typed while it was written: still typed, and unsaved
     const step = (x: Study) => (base ? mergeStudy(sent, x, file).study : x);
     set({ path: r.path, study: mergeStudy(sent, now.study ?? sent, file).study, saved: JSON.stringify(file), past: now.past.map(step), future: now.future.map(step),
-      seenAt: now.seenAt ?? Date.now() / 1000, fromTemplate: undefined });
+      seenAt: now.seenAt ?? Date.now() / 1000, fromTemplate: undefined, savedAt: Date.now() });
     if (r.study && settingsDiffer(sent, now.study ?? sent)) void evaluate();
     watch();
     return r.path;
