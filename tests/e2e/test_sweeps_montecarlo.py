@@ -32,7 +32,7 @@ def mc_csv(folder, name, gap):
 def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     pg.set_viewport_size({"width": 1500, "height": 900})
     _to_sweeps(pg)
-    pg.locator(".sw-way[data-start=nothing] .sw-start-nothing").click()
+    pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
     pg.locator(".pl-paste").click()
     dlg = pg.locator(".dialog.small", has_text="header line")

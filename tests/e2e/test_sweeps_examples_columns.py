@@ -29,7 +29,7 @@ def _a_sweep(pg):
 def _welcome_example(pg, column, label):
     _to_sweeps(pg)
     pg.wait_for_selector(".sw-welcome")
-    pg.locator(f".sw-way[data-start={column}] .sw-examples").click()
+    pg.locator(f".sw-examples").click()
     pg.locator(".menu.ctx button", has_text=label).click()
 
 
@@ -45,7 +45,7 @@ def test_the_run_from_the_app_examples_are_sweeps(pg, label):
     """Run from the app ▸ the smart-sweep demo, and the envelope run round after round (a study file each)."""
     _to_sweeps(pg)
     pg.wait_for_selector(".sw-welcome")
-    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
+    pg.locator(".sw-cases-open").click()
     pg.locator(".sw-cases .sw-case-more", has_text=label).click()
     _a_sweep(pg)
 

@@ -438,6 +438,10 @@ export function fitLayout(tab: Tab) {
 export function pickPath(req: Omit<PickerRequest, "resolve">): Promise<string | null> {
   return new Promise((resolve) => useApp.setState({ picker: { ...req, resolve } }));
 }
+/** One dialog, several files: their paths ([]: cancelled). */
+export async function pickPaths(req: Omit<PickerRequest, "resolve" | "many">): Promise<string[]> {
+  return (await pickPath({ ...req, many: true }))?.split("\n") ?? [];
+}
 
 /** Compare's Similarity tab: marked by its kind, or (made before the mark) named so in either language. */
 export function isSimilarityTab(tab: Tab): boolean {

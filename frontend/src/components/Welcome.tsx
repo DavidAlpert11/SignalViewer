@@ -147,8 +147,8 @@ async function startSweeps(path: SweepsPath, t: ReturnType<typeof useT>): Promis
       useApp.setState({ startOpen: false, area: "sweeps" });
       await (await import("../sweeps/fileMenu")).openResults(t);
     } else {
-      const { startFromNothing } = await import("../sweeps/studyStore");
-      startFromNothing();
+      // the start screen, where a line that works is pasted - over a study that is open too
+      (await import("../sweeps/studyStore")).chooseNewStudy();
       useApp.setState({ startOpen: false, area: "sweeps" });
     }
   } catch (e) { notifyErr(e); }
@@ -199,7 +199,7 @@ export default function Welcome() {
   const paths = ([
     { id: "continue", title: "wlContinue", hint: "whContinueHint" },
     { id: "have", title: "nsHave", hint: "whHaveHint" },
-    { id: "run", title: "wlRun", hint: "whRunHint" },
+    { id: "run", title: "ssRunTitle", hint: "whRunHint" },
   ] satisfies { id: SweepsPath; title: TKey; hint: TKey }[]).filter((p) => p.id !== "continue" || sweepsLeft);
   return (
     <div className="welcome welcome-top">

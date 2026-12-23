@@ -1,0 +1,70 @@
+/* H2 / E5: the one set-up - a template (the columns, the goal, how it runs) saved, started from, or taken into the study
+   in hand part by part. What was saved before is in the same list: a columns file, a saved command
+   (svcore/setup_file.py; /api/sweeps/setups). */
+import { useApp } from "../store";
+import { translate, type TFn, type TKey } from "../i18n";
+import { confirmAsk, prompt } from "../components/Overlays";
+import { helpApi, type Said, type SetupParts } from "./helpApi";
+import { newSetupStudy } from "./setup";
+import { notify, notifyError } from "./notify";
+import { useSweeps } from "./state";
+import { studyApi } from "./studyApi";
+import { editStudy, saveStudyTemplate, startFromStudy, startFromTemplate, useStudyPanel } from "./studyStore";
+
+export type Setup = { name: string; path: string; has: string[]; kind: string; whose: "mine" | "lab" | "example" };
+export type Part = SetupParts["has"][number];
+export const PARTS: Part[] = ["columns", "goal", "run"];
+
+/** Why a set-up could not be read, in the page's language. */
+export function setupError(t: TFn, e: Said): string {
+  const a = e.args ?? {}, line = Number(a.line ?? 0);
+  if (e.code === "unreadable") return t("ssErr_unreadable", { path: String(a.path ?? "") });
+  if (e.code === "not_a_setup") return t("ssErr_not_a_setup", { name: `\u2068${String(a.name ?? "")}\u2069` });
+  if (e.code === "header") return t("ssErr_header");
+  if (line) return t("ssErr_line", { line, word: `\u2068${String(a.word ?? "")}\u2069` });
+  return e.code === "extra" ? t("ssErr_extra") : e.text ?? e.code;
+}
+
+/** A new study from any of them: a study template brings its scripts too; a columns file or a command, what it has. */
+export async function startFromSetup(s: Setup): Promise<void> {
+  if (s.kind === "setup" || s.kind === "study") { await startFromTemplate(s.path); return; }
+  const r = await helpApi.setupTake({ study: newSetupStudy(""), path: s.path, parts: s.has });
+  if (r.error) throw new Error(setupError((k, v) => translate(useApp.getState().lang, k, v), r.error));
+  startFromStudy(r.study);
+}
+
+/** The ticked parts of a set-up in place of the study's own: one Undo, nothing saved. The scripts of a template that says
+ *  how to run are written beside the study when it is saved. */
+export async function takeSetup(t: TFn, s: Setup, parts: Part[]): Promise<boolean> {
+  const study = useStudyPanel.getState().study;
+  if (!study) return false;
+  const r = await helpApi.setupTake({ study, path: s.path, parts });
+  if (r.error) { notify(setupError(t, r.error), "error", 12000); return false; }
+  if (useStudyPanel.getState().study !== study) return false;                 // edited meanwhile: what was shown is not so any more
+  editStudy(() => r.study);
+  if (parts.includes("run") && s.kind === "setup") useStudyPanel.setState({ fromTemplate: s.path });
+  notify(t("ssTaken", { name: `\u2068${s.name}\u2069`, list: parts.map((p) => t(`ssPart_${p}` as TKey)).join(", ") }), "info", 9000);
+  return true;
+}
+
+/** Save ▾ A template: of the study run from the app, else of the table's roles, goal and plots. */
+export async function saveTemplate(t: TFn): Promise<void> {
+  const st = useSweeps.getState(), table = st.studies[st.active], common = st.common;
+  const whole = common.open && !!common.study && !common.demo;
+  if (!whole && !table) return;
+  const name = (await prompt(t(whole ? "stplSave" : "swSaveTemplate"), t(whole ? "stplName" : "swTemplateName"), whole ? common.study!.name ?? "" : table.name.replace(/\.[^.]+$/, "")))?.trim();
+  if (!name) return;
+  try {
+    const there = whole ? await studyApi.templates().then((r) => r.templates.some((x) => x.kind === "mine" && x.name === name)).catch(() => false) : st.templates.some((x) => x.name === name);
+    if (there && !(await confirmAsk(t("swTplReplace"), t("swTplReplaceAsk", { n: name })))) return;
+    if (whole) await saveStudyTemplate(name); else await st.saveTemplate(name);
+    notify(t(whole ? "stplSaved" : "swTemplateSaved", { n: name }));
+  } catch (e) { notifyError(e); }
+}
+
+/** One of the user's own deleted, whatever kind it is. */
+export async function deleteSetup(s: Setup): Promise<void> {
+  if (s.kind === "columns") await studyApi.columnsDelete(s.name);
+  else if (s.kind === "command") await studyApi.commandDelete(s.name);
+  else await studyApi.deleteTemplate(s.path);
+}

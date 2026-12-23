@@ -31,10 +31,10 @@ def test_sweeps_welcome_has_one_way_in(pg):
     _to_sweeps(pg)
     pg.wait_for_selector(".sw-welcome")
     labels = pg.locator(".sw-welcome .btn").all_inner_texts()
-    # EV0a: three columns - Continue (a saved study, nothing saved yet), I have results (one Open for a file or a folder),
-    # Run from the app; a folder of tables or of recordings is recognised, not a button of its own
-    assert [x.strip().lower() for x in pg.locator(".sw-welcome .sw-way h2").all_inner_texts()] == ["continue", "i have results", "run from the app"]
-    assert [x.strip() for x in pg.locator(".sw-welcome .sw-start").all_inner_texts()] == ["Open a saved study…", "Open a file or a folder…", "Start from nothing"]
+    # H1: three ways of equal weight - Run my program (a line pasted), I have results (one dialog for files or a folder),
+    # Go on or from a template; a folder of tables or of recordings is recognised, not a button of its own
+    assert [x.strip().lower() for x in pg.locator(".sw-welcome .sw-way h2").all_inner_texts()] == ["run my program", "i have results", "go on, or from a template"]
+    assert [x.strip() for x in pg.locator(".sw-welcome .sw-start").all_inner_texts()] == ["Paste a line that works", "Open files or a folder…", "Open a saved study…"]
     assert not any("folder of" in x.lower() for x in labels)
     pg.locator(".topbar .file-menu-btn").click()
     pg.wait_for_selector(".menu.ctx button:has-text('Open a folder of tables')")
