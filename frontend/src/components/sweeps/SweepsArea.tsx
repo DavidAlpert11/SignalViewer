@@ -36,7 +36,7 @@ import FlowNav, { flowTitle, goFlow, useFlowStep } from "./FlowNav";
 import { useLeftHidden } from "../../sweeps/narrow";
 import { Icon } from "../../icons";
 import { sweepApi } from "../../sweeps/api";
-import { drawOf, useCanRedo, useCanUndo, useSweeps, useStudy, wireQuestion, type Study } from "../../sweeps/state";
+import { drawOf, lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, wireQuestion, type Study } from "../../sweeps/state";
 import { notify, notifyError, say } from "../../sweeps/notify";
 import { activeParams, colLabel, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, showKeyOf, showMask, shownAxes } from "../../sweeps/view";
 import { hasFilter } from "../../sweeps/filters";
@@ -45,6 +45,7 @@ import { filterText } from "../../sweeps/scales";
 import { runSelection } from "../../sweeps/selection";
 import { exportAnswer, putInReport } from "../../sweeps/reportPart";
 import { reopenLastStudies } from "../../sweeps/reopen";
+import BackToStudy from "./BackToStudy";
 import TemplatesDialog from "./TemplatesDialog";
 import ExportDialog from "./ExportDialog";
 import { RawCenter, ZoomButtons } from "./RawStep";
@@ -72,7 +73,7 @@ import { HowItWorks } from "./DemoView";
 import PlanColumns from "./PlanColumns";
 import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
-import { chooseNewStudy, closePanel, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { chooseNewStudy, closeStudy, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { onPlaceRequest, onStudyRequest, placeAsked, takePlace, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
@@ -119,7 +120,7 @@ registerArea("sweeps", {
       { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, run: () => { void saveStudy(t); } },
       { id: "sw-save-template", label: t(common ? "stplSave" : "swSaveTemplate"), group: g, icon: "save" as const, run: () => { void saveTemplate(t); } },
       { id: "sw-templates", label: t(common ? "ssSetupTitle" : "swTemplates"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
-      ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closePanel },
+      ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closeStudy },
         { id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
     ];
     if (!study) return both;
@@ -143,11 +144,12 @@ export default function SweepsScreen() {
     let reload = false;
     try { reload = sessionStorage.getItem("sv-sweeps-started") === "1"; sessionStorage.setItem("sv-sweeps-started", "1"); } catch { /* none */ }
     if (reload) void reopenLastStudies();
+    else void lastRun().catch(() => { /* no autosave */ });          // the studies that wait are in sight at once
   }, []);
   // W14 / W18: a study asked for from outside the area (the welcome screen's cards)
   useEffect(() => {
     // the demo opens on Next runs - its Next round and the chart converging (§7a)
-    const take = () => { const r = takeStudy(); if (r) { if (r.demo) useSweeps.setState({ part: "run" }); void openStudyFile(r.path, r.demo); } };
+    const take = () => { const r = takeStudy(); if (r) { if (r.demo) useSweeps.setState({ part: "run" }); void openStudyFile(r.path, r.demo, true); } };
     take();
     return onStudyRequest(take);
   }, []);
@@ -207,6 +209,7 @@ function StudyFlow() {
     <Words.Provider value={study?.recordings && !common ? RECORDING_WORDS : null}>
     <div className="sw-study-wrap sw-flow" data-flow={step}>
       <div className="notices sw-notices"><Toasts /></div>
+      <BackToStudy />
       <FlowNav />
       <DemoGuide area="sweeps" />
       <CaseChecklist />
@@ -283,6 +286,7 @@ function SweepsWelcome() {
   return (
     <div className="sw-welcome" data-part={fromMenu ? "new" : undefined}>
       <div className="notices sw-notices"><Toasts /></div>
+      <BackToStudy />
       <div className="welcome-card sw-welcome-card">
         <h1>{t("wlTitle")}</h1>
         <StartScreen leave={leave} fromMenu={fromMenu} />

@@ -42,7 +42,7 @@ export async function takeSetup(t: TFn, s: Setup, parts: Part[]): Promise<boolea
   if (r.error) { notify(setupError(t, r.error), "error", 12000); return false; }
   if (useStudyPanel.getState().study !== study) return false;                 // edited meanwhile: what was shown is not so any more
   editStudy(() => r.study);
-  if (parts.includes("run") && s.kind === "setup" && s.whose !== "example") useStudyPanel.setState({ fromTemplate: s.path });
+  if (parts.includes("run") && s.kind === "setup") useStudyPanel.setState({ fromTemplate: s.path });
   notify(t("ssTaken", { name: `\u2068${s.name}\u2069`, list: parts.map((p) => t(`ssPart_${p}` as TKey)).join(", ") }), "info", 9000);
   return true;
 }

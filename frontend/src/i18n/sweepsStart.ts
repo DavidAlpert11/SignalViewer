@@ -4,7 +4,7 @@ export const en = {
   ssRunTitle: "Run my program",
   ssRunPaste: "Paste a line that works",
   ssRunLabel: "The line, exactly as you type it in the terminal",
-  ssRunHint: "I say what I understood, and what changes in every run.",
+  ssRunHint: "You see what was understood, and what changes in every run.",
   ssRunPh: "Program.exe -o results -per 7 azimuth 40",
   ssRunBuild: "Build it with me",
   ssRunEmpty: "Start with an empty table",
@@ -16,7 +16,6 @@ export const en = {
   ssExReady: "ready tables",
   ssExRun: "programs that run",
   ssBack: "Back to the three ways",
-  ssClear: "Clear",
   // the table under the pasted line
   ssColWrote: "You wrote", ssColUnder: "I understood", ssColRuns: "In every run",
   ssMeansFor: "What {typed} is",
@@ -77,7 +76,6 @@ export const en = {
   ssSetupLimits: "limits: {list}", ssSetupBest: "best: {list}", ssMin: "smallest {name}", ssMax: "largest {name}", ssSetupNoGoal: "no goal set",
   ssSetupNoCommand: "no command",
   ssGo: "Go from the study: {list}", ssCome: "New: {list}", ssChange: "Change: {list}", ssSame: "The columns stay the same.",
-  
   ssRounds: "The study has {n} rounds. They stay, with every value they ran; the next rounds run without: {list}.",
   ssRoundsKept: "The study has {n} rounds. They stay as they are.",
   ssLeft: "Not taken: {list}.",

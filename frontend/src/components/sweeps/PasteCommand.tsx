@@ -5,7 +5,8 @@ import { useT } from "../../i18n";
 import { Icon } from "../../icons";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { useEscape } from "../Overlays";
-import LineRead, { EMPTY_LINE } from "./StartCommand";
+import { EMPTY_LINE } from "../../sweeps/startLine";
+import LineRead from "./StartCommand";
 
 export default function PasteCommand({ onClose }: { onClose: () => void }) {
   const t = useT();

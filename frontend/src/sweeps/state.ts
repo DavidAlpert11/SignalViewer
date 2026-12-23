@@ -18,7 +18,8 @@ import { decodeCol } from "./decode";
 import { filterParts, runsTabAsk } from "./tabs";
 import { emptyQuestion, emptyView, materialize, newGoal, upgradeQuestion, type Answer, type Condition, type Filter, type GoalVariant, type LogEntry, type Question, type View } from "./model";
 import { changes, entry, withEntry, withIteration } from "./journal";
-import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, defaultAxes, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedOf, setupHistory, snapOf, tableKey, wireQuestion, withNewOptAxes } from "./studyState";
+import { isOwn, putKept, type KeptStudy } from "./keptStudies";
+import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, defaultAxes, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, withNewOptAxes } from "./studyState";
 import type { Part, SavedStudy, Study, StudyColumn, SweepsState, TemplateResult } from "./studyState";
 export * from "./studyState";
 
@@ -126,6 +127,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       // is not a step of the analysis: Where it comes from names the tables)
       log: saved?.log ?? [], iterations: saved?.iterations ?? [],
       ...(saved?.name ? { savedAs: saved.name } : {}),
+      ...(saved?.studyTable ? { studyTable: saved.studyTable } : {}),
       tables: [{ id: r.id, name: r.name, recipe: r.recipe ?? (r.path ? { path: r.path } : {}), opened: r, merged: !!r.recipe && "merge" in r.recipe }],
       use: 0, shown: 0, picked: [], ...extra };
     // the table always opens; with no parameter column yet, the columns come first - say which they are
@@ -168,6 +170,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
   return {
     studies: [],
     common: emptyCommon(),
+    kept: [],
     part: "",
     undoOrder: [],
     redoOrder: [],
@@ -199,15 +202,16 @@ export const useSweeps = create<SweepsState>((set, get) => {
       const failed: { name: string; why: string }[] = [];
       set({ restoring: true, busy: true });
       try {
-        const { state, damaged } = await sweepApi.autosave();
+        const { doc, damaged } = await lastRun();
         if (damaged) failed.push({ name: damaged, why: "damaged" });
-        const doc = state as AutosaveDoc | null;
         for (const s of doc?.studies ?? []) {
           try { await openOne(s.path, s); }
           catch (e) { failed.push({ name: s.path, why: (e as Error).message }); set({ busy: false }); }
         }
         if (doc && get().studies.length) set({ active: Math.max(0, Math.min(doc.active ?? 0, get().studies.length - 1)) });
-        if (doc?.studyFile) (await import("./studyOpen")).requestStudy(doc.studyFile);
+        // SF-1b: the study in hand as it was, what was typed and not saved included - with no file too
+        if (doc?.draft) await (await import("./studyStore")).bringBack({ ...doc.draft, studies: [] }, true);
+        else if (doc?.studyFile) void (await import("./studyStore")).openStudyFile(doc.studyFile);
       } catch { /* no autosave: start empty */ }
       // the studies opened again are not changes to undo
       set((st) => ({ restoring: false, busy: false, studies: st.studies.map((x) => ({ ...x, history: emptyHistory() })) }));
@@ -719,7 +723,30 @@ export const useSweeps = create<SweepsState>((set, get) => {
    from a file (rows pasted from Recordings) cannot be opened again and is left out. */
 /** studyFile (RL, the student's review: Sweeps forgot an open study on reload): the study file open beside the tables
  *  (optional - older autosaves have none) */
-interface AutosaveDoc { version: 1; active: number; studies: SavedStudy[]; studyFile?: string }
+interface AutosaveDoc { version: 1; active: number; studies: SavedStudy[]; studyFile?: string;
+  /** SF-1b: the study in hand (its tables are `studies`), and those that wait */
+  draft?: KeptStudy; kept?: KeptStudy[] }
+/** The study in hand as the autosave keeps it (studyStore.ts sets it: it knows what is unsaved). */
+let inHand: () => KeptStudy | null = () => null;
+export function registerInHand(f: typeof inHand): void { inHand = f; }
+
+/** What the last run left, read once and before anything is written over it: the studies that waited wait again. */
+let last: Promise<{ doc: AutosaveDoc | null; damaged?: string }> | null = null;
+export function lastRun(): Promise<{ doc: AutosaveDoc | null; damaged?: string }> {
+  last ??= sweepApi.autosave().then(({ state, damaged }) => {
+    const doc = state as AutosaveDoc | null;
+    if (doc?.kept?.length) useSweeps.setState((st) => ({ kept: [...st.kept, ...doc.kept!.filter((k) => !st.kept.some((x) => x.id === k.id))] }));
+    return { doc, damaged };
+  }).catch((e) => { last = null; throw e; });
+  return last;
+}
+/** Something else is opened without going on with the last work: a study of it that was not saved waits with the others. */
+async function lastGivesWay(): Promise<void> {
+  const { doc } = await lastRun();
+  if (!doc?.draft?.unsaved || doc.draft.example) return;
+  const d = doc.draft, k = { ...d, id: `last-${Date.now()}`, studies: doc.studies.filter((s) => isOwn(d.study, s)) };
+  useSweeps.setState((st) => ({ kept: putKept(st.kept, k).kept }));
+}
 let restoreStarted = false;
 let restored = false;
 let savePending = false;
@@ -727,23 +754,26 @@ let lastSaved = "";
 let saveTimer = 0;
 useSweeps.subscribe((st, prev) => {
   const file = (x: typeof st) => (x.common.open && !x.common.demo ? x.common.path : "");
-  if (st.studies === prev.studies && st.active === prev.active && file(st) === file(prev)) return;
+  if (st.studies === prev.studies && st.active === prev.active && file(st) === file(prev) && st.kept === prev.kept
+    && st.common.study === prev.common.study && st.common.saved === prev.common.saved && st.part === prev.part) return;
   // 1.40: the area starts empty - a study opened by other means is this start's work, and the last one gives way
-  if (!restored && !restoreStarted && (st.studies.length || file(st))) restored = true;
+  if (!restored && !restoreStarted && (st.studies.length || st.common.study || file(st))) { restored = true; givesWay = lastGivesWay().catch(() => { /* no autosave */ }); }
   if (!restored) return;
   window.clearTimeout(saveTimer);
   savePending = true;
-  saveTimer = window.setTimeout(() => {
-    const now = useSweeps.getState();
+  saveTimer = window.setTimeout(async () => {
+    await givesWay;                      // never over a study of the last run that was not taken in yet
+    const now = useSweeps.getState(), draft = inHand();
     const kept = now.studies.filter((s) => s.path || s.tables.some((x) => recipeFiles(x.recipe).length));
-    const doc: AutosaveDoc = { version: 1, active: Math.max(0, kept.indexOf(now.studies[now.active])), studies: kept.map(savedOf),
-      ...(file(now) ? { studyFile: file(now) } : {}) };
+    const doc: AutosaveDoc = { version: 1, active: Math.max(0, kept.indexOf(now.studies[now.active])), studies: kept.map(savedHere),
+      ...(file(now) ? { studyFile: file(now) } : {}), ...(draft ? { draft } : {}), ...(now.kept.length ? { kept: now.kept } : {}) };
     const text = JSON.stringify(doc);
     if (text === lastSaved) { savePending = false; return; }
     lastSaved = text;
     sweepApi.autosaveSave(doc).catch(() => { lastSaved = ""; }).finally(() => { savePending = false; });
-  }, 800);
+  }, st.kept === prev.kept ? 800 : 0);      // one put aside is on the disk at once
 });
+let givesWay: Promise<void> = Promise.resolve();
 
 /** 1.40 (owner, 2026-11-29: "a completely empty start, with a way to load the last work"): the studies of the last
  *  run, by name, without opening them - the area's start page offers them. A reload of the window (this tab already
@@ -751,9 +781,8 @@ useSweeps.subscribe((st, prev) => {
 export async function lastStudies(): Promise<string[]> {
   if (restoreStarted || restored) return [];
   try {
-    const { state } = await sweepApi.autosave();
-    const doc = state as AutosaveDoc | null;
-    return [...(doc?.studyFile ? [doc.studyFile] : []), ...(doc?.studies ?? []).map((s) => s.path)].map((p) => p.split(/[\\/]/).pop() || p);
+    const { doc } = await lastRun();
+    return [...(doc?.studyFile ? [doc.studyFile] : doc?.draft ? [doc.draft.name || translate(useApp.getState().lang, "wsUntitled")] : []), ...(doc?.studies ?? []).map((s) => s.path)].map((p) => p.split(/[\\/]/).pop() || p);
   } catch { return []; }
 }
 

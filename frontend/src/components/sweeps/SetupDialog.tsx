@@ -58,7 +58,7 @@ export default function SetupDialog({ onClose }: { onClose: () => void }) {
   const take = async () => {
     if (!cur) return;
     setBusy(true);
-    try { if (await takeSetup(t, { ...cur, name: cur.name || parts!.name }, on)) { onClose(); if (!on.includes("columns") && on.includes("run")) goFlow("next"); else goFlow("columns"); } }
+    try { if (await takeSetup(t, { ...cur, kind: parts!.kind, name: cur.name || parts!.name }, on)) { onClose(); if (!on.includes("columns") && on.includes("run")) goFlow("next"); else goFlow("columns"); } }
     catch (e) { notifyError(e); } finally { setBusy(false); }
   };
   const columns = parts && on.includes("columns") ? parts : null;

@@ -1,9 +1,9 @@
 /* Sweeps -> Common parameters: the study of several tables, the next runs, the launcher, the loop and the
    smart-sweep demo - English and Hebrew. */
 export const en = {
-  stplFrom: "From a template", stplExample: "{n} (example)", stplLab: "{n} (lab)", stplNone: "No study template yet: File ▾ ▸ Save the study as a template…",
+  stplExample: "{n} (example)", stplLab: "{n} (lab)", stplNone: "No template yet: in an open study, Save ▾, then A template",
   stplSave: "Save the study as a template…", stplName: "The study template's name (its columns, goal, how it runs - not its rounds)",
-  stplSaved: "Saved as the study template \"{n}\": Sweeps ▸ Run from the app ▸ From a template.",
+  stplSaved: "Saved as the study template \"{n}\": File ▾ New study ▸ From a template, or From a template… in an open study.",
   // SX8: the guided examples of Run from the app (sweeps/cases.ts) and their checklist (CaseChecklist.tsx)
   csTry: "Try it with an example",
   csTryHint: "A small PID model built into the app: pick a case, press its buttons and see it work - then put your own program in its place.",
@@ -103,9 +103,6 @@ export const en = {
   csUntil_one_at_a_time: "Press Run until a stop condition: the next parts of the envelope, round after round, until the study's stop (here 2 more rounds).",
   csUntil_parallel: "Press Run until a stop condition: the next parts of the envelope, round after round, until the study's stop (here 2 more rounds).",
   csTryIt: "Try it",
-  csTryLeaveTitle: "Open the example?",
-  csTryLeave: "Your study has changes not saved. Open the example \"{name}\" instead (your study stays as it was last saved)?",
-  csTryLeaveOk: "Open the example",
   suOneAtATimeTip: "Your program is started once per run, each after the last.",
   suParallelTip: "Several of your programs run at once on this PC (one core each).",
   suThenGoOnTip: "A failed run is counted and its log kept; the round and the loop go on.",
@@ -291,7 +288,6 @@ export const en = {
   // --- C6: New study, Send runs (SF1)
   nsTitle: "New study",
   nsHave: "I have results",
-  nsNothing: "Start from nothing",
   nsCancel: "Back",
   // --- EV0c: Columns holds the definition (PlanColumns)
   plAddColumn: "Column",
@@ -334,14 +330,10 @@ export const en = {
   plLinkCounts: "Their numbers of values differ: they cannot move together. Give each as many values.",
   plConditions: "Conditions on the inputs",
   plConditionsHint: "A set that breaks one is never run, e.g. Kp * Ki < 3 (one per line).",
-  // --- EV0a: the welcome - Continue · I have results · Run from the app
+  // --- EV0a: the welcome (its three ways: sweepsStart.ts)
   wlTitle: "Many runs: analyse them, or run them",
   wlContinue: "Continue",
   wlNoLast: "A study saved before, of either kind.",
-  wlRun: "Run from the app",
-  wlOpenAny: "Open a file or a folder…",
-  wlHaveHint: "A table of runs, a folder with a file per run, or a folder of recordings - recognised by itself.",
-  wlExamples: "Examples",
   wlFolderNone: "{folder} holds no table and no recording. Pick a table file, a folder with a file per run, or a folder of recordings.",
   wlFolderWhich: "What is in this folder?",
   wlFolderAsk: "{folder} holds {tables} table files and {recordings} recordings. Open it as:",
@@ -517,6 +509,17 @@ export const en = {
   lpRunner: "Not started: {who} is running this study on {host}, since {since}. Its results appear here; wait for it, or stop it there.",
   lpRunnerCli: "the command line",
   lpRunnerApp: "another Signal Viewer window",
+  kpBack: "Back to my study:",
+  kpUntitled: "a study with no name",
+  kpBackTip: "It waits as you left it, with what was not saved - also after the app is closed",
+  kpMore: "{n} more wait",
+  kpForget: "Take off the list",
+  kpForgetTitle: "Take the study off the list?",
+  kpForgetText: "{name} has changes that are in no file. They are deleted with it.",
+  kpForgetOk: "Take it off",
+  kpDropped: "Up to 5 studies wait here. {name} left the list, and its changes are in no file.",
+  kpDroppedSave: "Save it…",
+  kpNoFile: "The file {path} could not be read ({why}). The study is here, without the rounds that were in the file - save it again.",
   lpHasRounds: "This study has rounds from before: {n}, with {back} results. New columns are added to them - or start clean.",
   rcAgain: "Round {k} brought nothing back - fix what its runs' log says, then run it again",
   tkSmall: "The start grid takes a few values of each parameter; the whole envelope is only {total} runs.",

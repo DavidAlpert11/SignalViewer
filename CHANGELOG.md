@@ -9,6 +9,8 @@
 - **Sweeps, the command:** type `{` and the field shows what can be put there (by name and by meaning; arrows, Enter, the mouse). With no command yet, the ready ones are in sight with their whole text. *My commands ▾ ▸ Take how another study runs…* takes the command, the program folder and the results folder from another `.svstudy.json`.
 - **Sweeps: *Start over…* is in sight in Next runs** once there are rounds, and a study opened with rounds from before says so with the same button. The columns, the goal and how it runs stay.
 
+- **Sweeps: *Back to my study*.** Opening an example, a template, another study or a new one no longer replaces the study you are building: it waits whole, unsaved changes included and also with no file yet, and one line brings it back - also after the app was closed.
+
 ### Fixed
 
 - **Sweeps: one best everywhere.** Next runs, the study's report, Results and the command line now give the same best. When a set ran again its newest result counts; a crash never replaces a result; a set with a run that gave no result, or with an empty goal value, does not hold. **The best shown for an older study may change.**

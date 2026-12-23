@@ -7,10 +7,9 @@ import { recipeFiles, savedOf, useSweeps, type SavedStudy } from "./state";
 import { emptyView, materialize, newGoal } from "./model";
 import { notify, say } from "./notify";
 import { TABLE_EXTS, fileKind } from "./studyFile";
-import { chooseNewStudy, closePanel, haveResults, openStudyFile, refreshLoop, saveStudyTemplate, useStudyPanel } from "./studyStore";
-import { studyApi } from "./studyApi";
+import { chooseNewStudy, closePanel, closeStudy, haveResults, openStudyFile, refreshLoop, useStudyPanel } from "./studyStore";
 import { fromFolder } from "../folderSummary";
-import { choose, confirmAsk, prompt } from "../components/Overlays";
+import { choose, confirmAsk } from "../components/Overlays";
 import { saveStudyDialog } from "../components/sweeps/StudyPanel";
 import { exportAnswer, putInReport } from "./reportPart";
 
@@ -192,7 +191,7 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
       { label: t("swStartOver"), run: () => st.resetStudy() },
       SEP,
     ] : []),
-    ...(common ? [{ label: t("cpClose"), run: closePanel }, SEP] : []),
+    ...(common ? [{ label: t("cpClose"), run: closeStudy }, SEP] : []),
     // SF1 (owner): everything = the study file too (asked first; the notice's one Undo opens it all again)
     { label: t("swClearAll", { n: studies.length + (common ? 1 : 0) }), danger: true, disabled: !studies.length && !common, run: async () => {
       if (!(await confirmAsk(t("swClearAllTitle"), t("swClearAllAsk"), t("swClearAllOk"), true))) return;

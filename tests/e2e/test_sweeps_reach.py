@@ -72,7 +72,7 @@ def test_run_from_the_app_every_step_reachable(pg, lang):
 def test_start_from_nothing_every_step_reachable(pg):
     pg.set_viewport_size({"width": 1280, "height": 800})
     _to_sweeps(pg)
-    pg.locator(".sw-way[data-start=nothing] .sw-start-nothing").click()
+    pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
     _check_steps(pg, "start from nothing")
 

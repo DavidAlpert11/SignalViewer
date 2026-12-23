@@ -9,7 +9,8 @@ import { studyApi } from "../../sweeps/studyApi";
 import { startFromStudy } from "../../sweeps/studyStore";
 import { useLate } from "../../sweeps/useHelp";
 import { notifyError } from "../../sweeps/notify";
-import { InputAnswer, OpenLine, openOf, wireAnswers, type Answer } from "./StartInputs";
+import { openOf, wireAnswers, type Answer } from "../../sweeps/startLine";
+import { InputAnswer, OpenLine } from "./StartInputs";
 
 const PROGRAM_EXTS = [".exe", ".bat", ".cmd", ".py", ".sh", ".jar", ".m", ""];
 

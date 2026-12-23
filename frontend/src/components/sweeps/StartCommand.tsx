@@ -12,11 +12,8 @@ import { editStudy, startFromStudy } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import type { Study } from "../../sweeps/studyTypes";
 import { ReadLine } from "./FieldHelp";
-import { InputAnswer, OpenLine, openOf, wireAnswers, type Answer } from "./StartInputs";
-
-/** What was said about the line so far, kept by the screen above (the box stays the same element while it is read). */
-export interface LineState { fixes: Record<number, Correction>; folder: string; later: boolean; answers: Record<string, Answer> }
-export const EMPTY_LINE: LineState = { fixes: {}, folder: "", later: false, answers: {} };
+import { InputAnswer, OpenLine } from "./StartInputs";
+import { openOf, wireAnswers, type Answer, type LineState } from "../../sweeps/startLine";
 
 const corrections = (s: LineState): Correction[] => [...Object.values(s.fixes), ...(s.folder ? [{ program_folder: s.folder }] : [])];
 

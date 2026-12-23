@@ -1,0 +1,170 @@
+"""SF step 5 (h1 1, h2 1; the owner, 2026-12-23: "what do I type, which command?"): a line that works pasted as it is typed
+in a terminal, answered by a table, to the first round - no {{ }} typed, 8 runs sent, 8 back. And: a template taken into the
+study by its parts, several tables in one dialog."""
+import json
+import os
+import shutil
+import sys
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from test_features import env, goto_folder, pg, save_as, set_language  # noqa: E402,F401
+from test_sweeps_workspace import _flow, _to_sweeps  # noqa: E402
+
+STUDY = "window.__svStudy.state()"
+# writes one file by its own number, as a program of the user's does; its folder is where it is started from
+PROG = '''import os, sys
+a = sys.argv; out = a[a.index("-o") + 1]; n = a[a.index("-per") + 1]; k = int(a[a.index("-perdata") + 1])
+kv = a[a.index("-perdata") + 2:]; assert len(kv) == 2 * k; v = dict(zip(kv[::2], kv[1::2]))
+os.makedirs(out, exist_ok=True)
+miss = abs(float(v["azimuth"]) - 60) / 4 + abs(float(v["distance"]) - 2000) / 100 + float(v["wind"])
+open(os.path.join(out, "result_" + n + ".csv"), "w").write("azimuth,distance,wind,miss\\n%s,%s,%s,%g\\n" % (v["azimuth"], v["distance"], v["wind"], miss))
+'''
+LINE = " sim.py -o stat/round_1 -per 7 -perdata 3 azimuth 40 distance 1500 wind 0"
+
+
+def _program(pg):
+    folder = os.path.join(pg.env["out"], "bin")
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
+    with open(os.path.join(folder, "sim.py"), "w") as f:
+        f.write(PROG)
+    return folder
+
+
+def _row(pg, name):
+    return pg.locator(f".ss-input[data-input={name}]")
+
+
+def test_a_pasted_line_up_to_the_first_round(pg):
+    folder = _program(pg)
+    _to_sweeps(pg)
+    assert pg.locator(".sw-starts .sw-start").count() == 3
+    pg.locator(".ss-line").fill(sys.executable + LINE)
+    pg.wait_for_selector(".ss-table tr[data-means=run_number]")
+    assert pg.locator(".ss-table tbody tr").evaluate_all("els => els.map((e) => e.dataset.means)") == \
+        ["program", "results_folder", "run_number", "count", "input", "input", "input"]
+    assert "another in every run" in pg.locator(".ss-table tr[data-means=run_number]").inner_text()
+    # what is open is said, and nothing is guessed: the three inputs and where the program is
+    go, still = pg.locator(".ss-go"), pg.locator(".ss-open")
+    assert go.is_disabled() and all(x in still.inner_text() for x in ("azimuth", "distance", "wind", "folder"))
+    pg.locator(".ss-folder").click()
+    goto_folder(pg, folder)
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".ss-where[data-found='1']")
+    # as people say it: a range with no step is asked about, beside the box
+    _row(pg, "azimuth").locator(".ss-values").fill("20-80")
+    pg.wait_for_selector(".ss-input[data-input=azimuth] .rl.warning .rl-fix")
+    _row(pg, "azimuth").locator(".ss-values").fill("20 עד 80 בקפיצות של 20")
+    pg.wait_for_selector(".ss-input[data-input=azimuth] .rl[data-count='4']")
+    _row(pg, "azimuth").locator("[data-kind=param]").click()
+    _row(pg, "distance").locator(".ss-values").fill("1500 ו 2000")
+    pg.wait_for_selector(".ss-input[data-input=distance] .rl[data-count='2']")
+    _row(pg, "distance").locator("[data-kind=param]").click()
+    assert go.is_disabled() and "wind" in still.inner_text() and "azimuth" not in still.inner_text()
+    _row(pg, "wind").locator("[data-kind=stays]").click()
+    pg.wait_for_selector(".ss-go:enabled")
+    go.click()
+    # Columns and goal: the inputs with their values, no {{ }} typed by anyone
+    pg.wait_for_selector(".sw-flow[data-flow=columns]")
+    st = pg.evaluate(f"{STUDY}.study")
+    assert st["launcher"]["submit"][1:] == ["sim.py", "-o", "{{results_dir}}", "-per", "{{run_index}}", "-perdata", "{{param_count}}", "{{param_pairs}}"]
+    assert os.path.normpath(st["launcher"]["workdir"]["folder"]) == folder and st["search"]["params"]["azimuth"]["values"] == [20, 40, 60, 80]
+    # Save ▾ says what is in each, and when it was last saved
+    pg.locator(".sa-open").click()
+    assert pg.locator(".sa-row").evaluate_all("els => els.map((e) => e.dataset.save)") == ["study", "template", "export"]
+    assert "Not saved" in pg.locator(".sa-row[data-save=study]").inner_text()
+    pg.locator(".sa-row[data-save=study]").click()
+    save_as(pg, "line.svstudy.json", pg.env["out"])
+    pg.wait_for_function(f"({STUDY}.path || '').endsWith('line.svstudy.json')")
+    pg.locator(".sa-open").click()
+    pg.wait_for_selector(".sa-when:has-text('Saved at')")
+    pg.keyboard.press("Escape")
+    _flow(pg, "next")
+    pg.wait_for_selector(".rc-run[data-runs='8']:enabled")
+    pg.locator(".rc-run").click()
+    if pg.locator(".dialog.small .btn.primary").count():
+        pg.locator(".dialog.small .btn.primary").click()
+    pg.wait_for_function(f"{STUDY}.loopProgress?.points.length === 1 && !{STUDY}.loopProgress.running", timeout=90000)
+    with open(os.path.join(pg.env["out"], "line.svstudy.json"), encoding="utf-8") as f:
+        sent = json.load(f)["history"][0]["proposals"]
+    assert len(sent) == 8 and {p["state"] for p in sent} == {"done"}, sent
+    assert len(os.listdir(os.path.join(folder, "stat", "round_1"))) == 8                       # each run its own file
+
+
+def test_a_row_is_corrected_and_a_windows_line_is_read(pg):
+    _to_sweeps(pg)
+    pg.locator(".ss-line").fill(r"C:\work\bin>Program.exe --out res --speed 40 --id 3 fast")
+    pg.wait_for_selector(".ss-table tr.unsure")                                # `fast` stands alone: marked, kept as it is
+    row = pg.locator(".ss-table tr", has_text="--id 3")
+    assert row.get_attribute("data-means") == "run_number"
+    row.locator("select").select_option("input")
+    pg.wait_for_selector(".ss-input[data-input=id]")
+    pg.locator(".ss-later").click()                                           # the program is on another machine
+    pg.locator(".ss-keep-rest").click()
+    pg.wait_for_selector(".ss-go:enabled")
+    pg.locator(".ss-back").click()
+    assert pg.locator(".sw-starts .sw-start").count() == 3
+
+
+def test_build_it_with_me_writes_the_line(pg):
+    folder = _program(pg)
+    _to_sweeps(pg)
+    pg.locator(".ss-build-open").click()
+    pg.locator(".ss-program").fill(f"{sys.executable} {folder}/sim.py")
+    pg.locator(".ss-build-row .ss-name").first.fill("azimuth")
+    pg.locator(".ss-build-row .ss-name").first.press("Enter")
+    pg.keyboard.type("wind")
+    _row(pg, "azimuth").locator(".ss-values").fill("20, 40")
+    pg.wait_for_function("document.querySelector('.ss-open')?.innerText.includes('azimuth')")
+    _row(pg, "azimuth").locator("[data-kind=param]").click()
+    pg.wait_for_function("document.querySelector('.ss-line-out').innerText.includes('sim.py -o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}')")
+    pg.wait_for_function("document.querySelector('.ss-run1')?.innerText.includes('-per 1 -perdata')")
+    pg.locator(".ss-go").click()
+    pg.wait_for_selector(".pl-cols tr[data-col=wind]")
+
+
+def test_a_template_is_taken_by_its_parts_and_undone(pg):
+    folder = _program(pg)
+    _to_sweeps(pg)
+    pg.locator(".ss-line").fill(f"{sys.executable} {folder}/sim.py -o stat -per 7 -perdata 1 azimuth 40")
+    pg.locator(".ss-input[data-input=azimuth] [data-kind=stays]").click()
+    pg.locator(".ss-go").click()
+    pg.wait_for_selector(".pl-cols tr[data-col=azimuth]")
+    pg.locator(".sa-open").click()
+    pg.locator(".sa-row[data-save=template]").click()
+    pg.locator(".dialog.small input").fill("Mine")
+    pg.locator(".dialog.small .btn.primary").click()
+    pg.wait_for_selector(".toast:has-text('Mine')")
+    pg.evaluate("window.__svStudy.edit((s) => ({ ...s, shared: [{ name: 'gain' }], column_order: ['gain'], search: { params: { gain: { text: '1, 2', values: [1, 2] } }, constraints: [] } }))")
+    pg.wait_for_selector(".pl-cols tr[data-col=gain]")
+    before = pg.evaluate(f"{STUDY}.study")
+    pg.locator(".sa-from").click()
+    pg.locator(".sw-tpl-item[data-setup=Mine]").click()
+    does = pg.locator(".su-setup-does")
+    pg.wait_for_selector(".su-goes")
+    assert "gain" in pg.locator(".su-goes").inner_text() and "azimuth" in does.inner_text()       # what goes, what comes
+    pg.locator(".su-setup-part[data-part=run] input").uncheck()
+    pg.locator(".su-setup-take").click()
+    pg.wait_for_selector(".pl-cols tr[data-col=azimuth]")
+    assert pg.locator(".pl-cols tr[data-col=gain]").count() == 0
+    pg.evaluate("document.activeElement?.blur()")
+    pg.keyboard.press("Control+z")
+    pg.wait_for_selector(".pl-cols tr[data-col=gain]")
+    assert pg.evaluate(f"{STUDY}.study") == before
+
+
+def test_several_tables_in_one_dialog_are_one_study(pg, tmp_path):
+    for k in "ABC":
+        (tmp_path / f"design_{k}.csv").write_bytes(f"Kp,wind,fuel\n1,0,{8 if k == 'A' else 7}\n2,0,9\n".encode())
+    _to_sweeps(pg)
+    pg.locator(".sw-open-any").click()
+    goto_folder(pg, str(tmp_path))
+    for k, mod in (("A", []), ("B", ["Control"]), ("C", ["Control"])):
+        pg.locator(".dialog .fs-row", has_text=f"design_{k}.csv").click(modifiers=mod)
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("window.__svSweeps.doc()?.tables?.length === 3")
+    assert pg.locator(".sw-pills .sw-tbl-pill").count() == 1                       # one study, not three
+    pg.wait_for_selector(".sw-merge")                                          # ticked: one click makes one table of them
+    set_language(pg, "he")

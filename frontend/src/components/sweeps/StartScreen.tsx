@@ -17,7 +17,8 @@ import { startFromSetup } from "../../sweeps/setups";
 import { startFromNothing } from "../../sweeps/studyStore";
 import { requestStudy } from "../../sweeps/studyOpen";
 import { CasePanel } from "./CaseChecklist";
-import LineRead, { EMPTY_LINE, type LineState } from "./StartCommand";
+import { EMPTY_LINE, type LineState } from "../../sweeps/startLine";
+import LineRead from "./StartCommand";
 import StartBuild from "./StartBuild";
 
 /** `leave`: what the welcome does before something else opens; `fromMenu`: shown over an open study (File ▾ New study…). */

@@ -40,6 +40,8 @@ export interface SweepCase { id: CaseId; path: string; program: string; source: 
 export async function openCase(id: CaseId): Promise<void> {
   const r = await api.sweepCase(id);
   useApp.setState({ sweepCase: null, demoGuide: null });
+  // SF-1b: the study in hand waits, whole - *Back to my study* stays in sight
+  (await import("./studyStore")).putAside();
   if (isTableCase(id)) {
     const [{ useSweeps }, { openStudyPath }] = await Promise.all([import("./state"), import("./fileMenu")]);
     await openStudyPath(r.path);                      // its .svsweep: the table and its question (no tree yet)

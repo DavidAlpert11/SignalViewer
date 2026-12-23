@@ -4,27 +4,9 @@
 import { useEffect } from "react";
 import { useT, type TFn } from "../../i18n";
 import type { ReadValues } from "../../sweeps/helpApi";
+import type { Answer, Kind } from "../../sweeps/startLine";
 import { useReadValues } from "../../sweeps/useHelp";
 import { ReadLine } from "./FieldHelp";
-
-export type Kind = "param" | "hold" | "stays";
-/** what was said about an input; `count`: how many values were understood (null: not yet, or not understood) */
-export interface Answer { kind?: Kind; values?: string; count?: number | null }
-
-/** What of an input is still open: its kind, or values that are typed and not understood ("" when nothing is). */
-export function openOf(name: string, a: Answer | undefined, stays: boolean): "" | "kind" | "values" {
-  if (a?.kind === "stays") return "";
-  if (a?.values?.trim() && !a.count) return "values";
-  // a value typed once more, or nothing typed yet: only one that will vary is asked about - in *Build it* (stays: false)
-  return a?.kind || (!stays && (a?.count ?? 0) < 2) ? "" : name ? "kind" : "";
-}
-
-/** The answers as the server takes them. */
-export const wireAnswers = (names: string[], answers: Record<string, Answer>): Record<string, { role?: string; values?: string }> =>
-  Object.fromEntries(names.map((n) => {
-    const a = answers[n];
-    return [n, !a || a.kind === "stays" ? {} : { ...(a.kind ? { role: a.kind } : {}), ...(a.values?.trim() ? { values: a.values.trim() } : {}) }];
-  }));
 
 export function InputAnswer({ name, value, answer, onAnswer, now }: { name: string; answer?: Answer; onAnswer: (a: Answer) => void;
   /** the value it has in the line; none in *Build it with me*, where nothing can stay */
@@ -40,7 +22,7 @@ export function InputAnswer({ name, value, answer, onAnswer, now }: { name: stri
   return (
     <div className="ss-input" data-input={name} data-open={now ? "1" : undefined}>
       <div className="ss-input-row">
-        <input className="su-in ss-values" dir="ltr" value={typed} placeholder={value ?? t("ssValuesPh")} aria-label={t("ssValuesFor", { name })} title={t("ssValuesPh")}
+        <input className="su-in ss-values" dir="auto" value={typed} placeholder={value ?? t("ssValuesPh")} aria-label={t("ssValuesFor", { name })} title={t("ssValuesPh")}
           onChange={(e) => onAnswer({ ...answer, values: e.target.value, count: null, kind: answer?.kind === "stays" ? undefined : answer?.kind })} />
         <span className="seg" role="group" aria-label={t("ssKindFor", { name })}>
           {kinds.map(([k, label]) => <button key={k} type="button" className={`btn sm${answer?.kind === k ? " on" : ""}`} data-kind={k} aria-pressed={answer?.kind === k}

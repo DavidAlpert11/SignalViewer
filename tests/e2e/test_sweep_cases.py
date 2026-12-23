@@ -17,7 +17,7 @@ def _open_case(pg, case, again=False):
         pg.locator(".menu.ctx button", has_text="New study").click()
     else:
         _to_sweeps(pg)
-    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
+    pg.locator(".sw-cases-open").click()
     pg.locator(f".sw-case-pick[data-case={case}]").click()
     pg.wait_for_selector(f".sw-case[data-case={case}]")
     pg.wait_for_selector(".sw-flow[data-flow=columns]" if case == "options_table" else ".sw-flow[data-flow=next] .sw-run")
@@ -104,7 +104,7 @@ def test_a_case_shows_its_own_table_when_another_is_open(pg):
     """SM-E20: a table of the user's open in Sweeps, then a guided example: round 1's results are the example's own
     table (shown, with Results) - not the earlier table with the checklist ticked over it."""
     _to_sweeps(pg)
-    pg.locator(".sw-way[data-start=have] .sw-examples").click()
+    pg.locator(".sw-examples").click()
     pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
     pg.wait_for_function("window.__svSweeps.idle()", timeout=30000)
@@ -193,11 +193,9 @@ def test_each_choice_says_what_it_does_and_opens_its_example(pg):
         pg.wait_for_selector(f".lp-choice[data-strategy={by}] .sw-try[data-try={case}]")
     assert pg.locator(".su-parallel button[data-par=one]").get_attribute("title")
     pg.locator(".lp-choice .sw-try[data-try=next_optimizer]").click()
-    dlg = pg.locator(".dialog").last                                         # the study was changed: asked first
-    dlg.wait_for()
-    dlg.locator(".btn.primary").click()
     pg.wait_for_selector(".sw-case[data-case=next_optimizer]")
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'external'")
+    assert pg.locator(".sw-back-to", has_text="one_at_a_time").count() == 1   # SF-1b: the changed one waits, no question
 
 
 def test_an_open_study_is_offered_again_after_a_reload(pg):
