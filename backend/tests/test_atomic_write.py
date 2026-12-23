@@ -65,8 +65,8 @@ def test_session_save_that_fails_keeps_the_old_session(tmp_path, monkeypatch):
             f.write('{"format": "signalviewer-session", "ver')     # cut by a crash / a full disk
             raise OSError(28, "No space left on device")
     monkeypatch.setattr(session, "json", HalfJson())
-    with pytest.raises(OSError):
-        client.post("/api/session/save", json={"path": str(p), "state": {"a": 2}})
+    r = client.post("/api/session/save", json={"path": str(p), "state": {"a": 2}})
+    assert r.status_code == 409 and "disk is full" in r.json()["detail"]      # RB-1: said in words, not a 500
     assert p.read_text() == before and json.loads(before)["a"] == 1
     assert _leftovers(tmp_path) == []
 
@@ -96,8 +96,8 @@ def test_template_export_that_fails_keeps_the_old_file(tmp_path, monkeypatch):
             raise OSError(28, "No space left on device")
     monkeypatch.setattr(templates, "json", HalfJson())
     try:
-        with pytest.raises(OSError):
-            client.post("/api/templates/export", json={"path": str(p), "ids": [t["id"]]})
+        r = client.post("/api/templates/export", json={"path": str(p), "ids": [t["id"]]})
+        assert r.status_code == 409 and "disk is full" in r.json()["detail"]      # RB-1
         assert p.read_text() == '{"kept": true}'
     finally:
         prefs.delete_template(t["id"])

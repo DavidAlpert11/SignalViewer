@@ -9,7 +9,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app import prefs
-from app.common import AUTOSAVE, atomic_open, fail, log, read_autosave, write_autosave
+from app.common import AUTOSAVE, SESSION_VERSION, atomic_open, fail, log, newer_than, read_autosave, read_json_file, write_autosave
 from app.routes.export import _check_target
 from app.store import store
 from svcore.palette import TRACE_COLORS
@@ -28,7 +28,7 @@ class SessionSave(BaseModel):
 @router.post("/api/session/save")
 def session_save(req: SessionSave):
     path = _check_target(req.path, ".svsession")
-    doc = {"format": "signalviewer-session", "version": 3, "saved": __import__("datetime").datetime.now().isoformat(), **req.state}
+    doc = {"format": "signalviewer-session", "version": SESSION_VERSION, "saved": __import__("datetime").datetime.now().isoformat(), **req.state}
     with_relative_paths(doc, path)
     with atomic_open(path) as f:          # O3: a failed save keeps the session that was there
         json.dump(doc, f, indent=1, ensure_ascii=False)
@@ -47,13 +47,17 @@ def session_load(req: SessionLoad):
     if not os.path.isfile(req.path):
         fail(404, "File not found.")
     try:
-        with open(req.path, "r", encoding="utf-8") as f:
-            doc = json.load(f)
-    except Exception:
-        fail(400, "This file is not a Signal Viewer session.")
+        doc = read_json_file(req.path, "session")
+    except ValueError as e:              # RB-1: where it is damaged, not the parser's words
+        fail(400, str(e))
+    except OSError as e:
+        fail(400, f"The file {os.path.basename(req.path)} could not be read: {e.strerror or e}.")
+    if not isinstance(doc, dict):        # a JSON list / number: answered 500 "'list' object has no attribute 'get'"
+        fail(400, f"The file {os.path.basename(req.path)} is not a valid session: it holds no session (another program's JSON?).")
     prefs.add_recent(req.path, "session")
     if doc.get("format") == "signalviewer-session":
-        return {"state": find_beside(doc, req.path), "converted": False}
+        newer = newer_than(doc, SESSION_VERSION)     # RB-1: opened, and the page says what that means
+        return {"state": find_beside(doc, req.path), "converted": False, **({"newer": newer} if newer else {})}
     if "run_paths" in doc and ("view_state" in doc or "signal_settings" in doc):
         return {"state": find_beside(convert_v2_session(doc), req.path), "converted": True}
     fail(400, "This file is not a Signal Viewer session.")

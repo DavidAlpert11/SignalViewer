@@ -131,6 +131,32 @@ def write_error_text(exc: OSError) -> Optional[str]:
     return None
 
 
+SESSION_VERSION = 3              # the newest session file this app writes and knows
+TEMPLATE_VERSION = 2
+
+
+def read_json_file(path: str, what: str) -> Any:
+    """RB-1: a JSON file of the app's (a session, a template) read, or a ValueError in the user's words - "The file
+    <name> is not a valid <what>: <where>" - instead of the parser's ("Unterminated string starting at: line 1 column
+    4149 (char 4148)")."""
+    name = os.path.basename(path)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"The file {name} is not a valid {what}: it is cut off or damaged at line {e.lineno}, column {e.colno} "
+                         f"({e.msg}). Use an earlier copy of it.") from None
+    except UnicodeDecodeError:
+        raise ValueError(f"The file {name} is not a valid {what}: it is not text (JSON). Choose the file Signal Viewer saved.") from None
+
+
+def newer_than(doc: Any, reads: int) -> Optional[Dict[str, int]]:
+    """RB-1: {version, reads} when a file says it was made by a newer version than this app knows (the page says so
+    once: what this version does not know is left out); None otherwise."""
+    v = doc.get("version") if isinstance(doc, dict) else None
+    return {"version": v, "reads": reads} if isinstance(v, int) and not isinstance(v, bool) and v > reads else None
+
+
 def reveal_folder(folder: str) -> None:
     """Open a folder in the system's file manager (Explorer, Finder, the desktop's own); 400 when it cannot."""
     import subprocess

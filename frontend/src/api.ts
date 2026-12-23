@@ -434,6 +434,19 @@ export function latest<T>(slot: string, run: () => Promise<T>): Promise<T> {
   return p.catch((e) => (isAborted(e) ? NEVER : Promise.reject(e)));
 }
 
+/** RB-1: the server's `detail` as a sentence. A request the server could not read (422) answers a LIST of
+ *  {loc, msg}: shown as "[object Object]" - here "state.ws: field required; ...". */
+export function detailText(detail: unknown): string | undefined {
+  if (detail === undefined || detail === null) return undefined;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((d) => (d && typeof d === "object"
+      ? [((d as { loc?: unknown[] }).loc ?? []).filter((x) => x !== "body").join("."), String((d as { msg?: unknown }).msg ?? "")].filter(Boolean).join(": ")
+      : String(d))).join("; ");
+  }
+  return typeof detail === "object" ? JSON.stringify(detail) : String(detail);
+}
+
 async function send(url: string, body: unknown, method: string, signal?: AbortSignal): Promise<Response> {
   const slot = nextSlot;
   nextSlot = null;
@@ -466,7 +479,7 @@ async function sendNow(url: string, body: unknown, method: string, signal?: Abor
   }
   if (!res.ok) {
     let msg = res.statusText;
-    try { msg = (await res.json()).detail ?? msg; } catch { /* keep status text */ }
+    try { msg = detailText((await res.json()).detail) ?? msg; } catch { /* keep status text */ }
     throw new Error(msg);
   }
   return res;
@@ -486,6 +499,9 @@ export function meshQuery(m: import("./store").PlaceModel, lat: number, lon: num
   if (alt !== undefined) q.set("alt", String(alt));
   return q.toString();
 }
+
+/** RB-1: a file made by a newer Signal Viewer than this one knows (its version, the newest this app reads) */
+export interface NewerFile { version: number; reads: number }
 
 export async function call<T>(url: string, body?: unknown, method = body === undefined ? "GET" : "POST", signal?: AbortSignal): Promise<T> {
   return (await send(url, body, method, signal)).json() as Promise<T>;
@@ -895,7 +911,7 @@ export const api = {
     call<{ path: string; reports: number; parts: number }>("/api/report/library/export", { path, reports, parts }),
   importReportLibrary: (path: string) =>
     call<{ reports: { name: string; text: string; at: number }[]; parts: { name: string; text: string; at: number }[] }>("/api/report/library/import", { path }),
-  importTemplates: (path: string) => call<{ templates: Template[] }>("/api/templates/import", { path, ids: [] }),
+  importTemplates: (path: string) => call<{ templates: Template[]; newer?: NewerFile }>("/api/templates/import", { path, ids: [] }),
   exportTemplates: (ids: string[], path: string) => call<{ path: string }>("/api/templates/export", { path, ids }),
   revealTemplates: () => call<{ folder: string }>("/api/templates/reveal", {}),
   setTransforms: (signals: string[], transform: SignalTransform | null) =>
@@ -937,7 +953,7 @@ export const api = {
   saveImage: (path: string, dataUrl: string) => call<{ path: string }>("/api/save/image", { path, data: dataUrl }),
   saveText: (path: string, content: string, ext = ".csv", bom = true) => call<{ path: string }>("/api/save/text", { path, content, ext, bom }),
   saveSession: (path: string, state: unknown) => call<{ path: string }>("/api/session/save", { path, state }),
-  loadSession: (path: string) => call<{ state: any; converted: boolean }>("/api/session/load", { path }),
+  loadSession: (path: string) => call<{ state: any; converted: boolean; newer?: NewerFile }>("/api/session/load", { path }),
   getAutosave: () => call<{ state: any; damaged?: string }>("/api/autosave"),
   errorSegments: (a: string, b: string, state: string | null, alignment: string, wrap?: 360 | "2pi") => call<{
     total: ErrStat; rows: (ErrStat & { t0: number; t1: number; value: number; label: string | null; occurrence: number })[] }>("/api/error-segments", { a, b, state, alignment, ...(wrap ? { wrap: String(wrap) } : {}) }),

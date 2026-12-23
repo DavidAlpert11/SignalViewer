@@ -280,8 +280,11 @@ def _slug(name: str) -> str:
 
 def template_v2(t: Dict[str, Any], tid: Optional[str] = None) -> Dict[str, Any]:
     """Any template (a version-1 single tab, or version 2) as version 2."""
-    if t.get("version") == 2:
-        out = dict(t)
+    v = t.get("version")
+    if v == 2 or (isinstance(v, int) and not isinstance(v, bool) and v > 2 and isinstance(t.get("tabs"), list)):
+        # RB-1: a template of a newer version is read as far as this version knows it (it was taken for version 1:
+        # "A tab of the template has no plots list"); import says it was made by a newer Signal Viewer
+        out = {**t, "version": 2}
     else:                                                 # version 1: one tab, one file
         tab = {k: v for k, v in t.items() if k in ("rows", "cols", "rowSizes", "colSizes", "linkX", "linkY", "lanes", "plots")}
         tab["name"] = t.get("name") or "Tab"
@@ -425,12 +428,21 @@ def import_templates(path: str) -> List[Dict[str, Any]]:
     """A .json file with one template or a list of them (as exported) -> saved as new templates."""
     if os.path.getsize(path) > TEMPLATE_MAX * 20:
         raise ValueError("The file is too large to be a template.")
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    from app.common import read_json_file
+    data = read_json_file(path, "template")
     items = data if isinstance(data, list) else data.get("templates") if isinstance(data, dict) and "templates" in data else [data]
     if not isinstance(items, list) or not items or not all(isinstance(t, dict) for t in items):
         raise ValueError("This file does not hold Signal Viewer templates.")
     return [save_template({**t, "id": None}, replace=False) for t in items]
+
+
+def import_newer(path: str) -> Dict[str, Any]:
+    """RB-1: {"newer": {version, reads}} when a template of the file was made by a newer version (else {})."""
+    from app.common import TEMPLATE_VERSION, newer_than, read_json_file
+    data = read_json_file(path, "template")
+    items = data if isinstance(data, list) else data.get("templates") if isinstance(data, dict) and "templates" in data else [data]
+    found = [n for n in (newer_than(t, TEMPLATE_VERSION) for t in items or []) if n]
+    return {"newer": max(found, key=lambda n: n["version"])} if found else {}
 
 
 # ------------------------------------------------- import settings per folder

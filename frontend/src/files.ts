@@ -615,6 +615,13 @@ export async function confirmReplaceWork(): Promise<boolean> {
   return confirmAsk(translate(st.lang, "openOverUnsavedTitle"), translate(st.lang, "openOverUnsaved"), translate(st.lang, "openOverUnsavedOk"), true);
 }
 
+/** RB-1: one notice when a file was made by a newer Signal Viewer - it opens, without what this version does not know. */
+export function sayNewerFile(newer?: { version: number; reads: number } | null) {
+  if (!newer) return;
+  const st = useApp.getState();
+  st.toast({ kind: "info", key: "newer-file", ms: 15000, text: translate(st.lang, "newerFile", { n: newer.version, m: newer.reads }) });
+}
+
 /** Open a session: the one at `given` (T54: a .svsession opened from outside), else one chosen in the dialog. */
 export async function openSession(given?: string) {
   const L = useApp.getState().lang;
@@ -625,6 +632,7 @@ export async function openSession(given?: string) {
     await applyState(r.state, { announce: false });
     useApp.setState({ sessionPath: path });
     useApp.getState().toast({ kind: "info", text: translate(L, r.converted ? "sessionConverted" : "sessionOpened") });
+    sayNewerFile(r.newer);
   } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
 }
 
