@@ -212,3 +212,6 @@ The people test gets these six as questions: found in at most two looks, by all 
 3. Opening an example, another study or a new one never loses the one in hand: it is kept as it is, unsaved edits included and also with no file yet, and one line stays in sight: *Back to my study*. No question is needed then.
 4. Checks: half-built study without a file -> open an example, run it, *Back to my study*: every column, value and command is there, and after closing the app too. The people test: stopped at a field, the person finds what to write without leaving the screen.
 Built with step 3 (help) - point 3 first, right after SF-1, because work is lost today.
+
+**J. Pace (owner, 2026-12-23: "only the minimum of checks that is needed, and a thorough one at the end").** While building: the new test of the rule and the one or two files right beside the change; no e2e, no repeated runs, type checks once at the end. After a merge: build, type checks and the
+merged areas' backend tests, once. The agents' opinions: at the design (done) and once on the finished app, by their acceptance checks - not after each fix. The end: whole backend, Vitest, whole e2e, the people test, the AI path. Work that shares no file runs at the same time.
