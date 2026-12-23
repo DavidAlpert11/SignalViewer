@@ -75,7 +75,7 @@ export const he: typeof en = {
   need_linemade: "סיגנל שנוצר (יצירת סיגנלים) נבחר",
   need_threerecplot: "גרף שמציג שלוש הקלטות או יותר",
   need_map: "מפה או תצוגת תלת-ממד עם עצמים בלשונית הזו",
-  need_cursor: "הסמן פעיל (רווח)",
+  need_cursor: "הסמן פעיל (C)",
   // FINB: the Help menu's rows (TopBar, at start) - the other cmd_ labels are in commandWords.ts
   cmd_howto: "איך עושים…?", cmd_whatsnew: "מה חדש",
 };

@@ -31,7 +31,7 @@ def _settings_file_when(pg, ok, timeout=10.0):
 def test_settings_kept_and_one_time_format(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
-    pg.keyboard.press("Space")                                   # the cursor on
+    pg.keyboard.press("c")                                   # the cursor on
     pg.wait_for_function("window.__sv.state().cursor.t1 !== null")
     t1 = S(pg, "s.cursor.t1")
     clock = pg.locator(".tl-clock").inner_text()

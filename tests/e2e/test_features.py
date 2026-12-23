@@ -832,7 +832,7 @@ def test_T63_clear_menu_scopes(pg):
 def test_C01_C02_C03_cursor(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
-    pg.keyboard.press("Space")
+    pg.keyboard.press("c")
     pg.locator(".ctime input").first.fill("10"); pg.keyboard.press("Enter")
     assert S(pg, "s.cursor.t1") == 10
     pg.keyboard.press("d")
@@ -844,7 +844,7 @@ def test_C01_C02_C03_cursor(pg):
 def test_C04_cursor_play(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
-    pg.keyboard.press("Space")
+    pg.keyboard.press("c")
     t0 = S(pg, "s.cursor.t1")
     pg.keyboard.press("p"); pg.wait_for_function(f"window.__sv.state().cursor.t1 > {t0}"); pg.keyboard.press("p")
     assert S(pg, "s.cursor.t1") > t0
@@ -1560,7 +1560,7 @@ def test_units_from_names(pg):
     _csv(p, ["Time", "Speed [km/h]", "imu[1]"], [t, t * 10, t])
     open_files(pg, "units.csv")
     sig(pg, "Speed").click()                         # T22: the row shows the name, the unit on its own
-    pg.keyboard.press("Space")
+    pg.keyboard.press("c")
     pg.wait_for_selector(".chip:has-text('Speed') .val")
     # the unit once (owner, 2026-11-03): the name says [km/h], so the value does not repeat it
     chip = pg.locator(".chip:has-text('Speed')").first.inner_text()
@@ -1640,7 +1640,7 @@ def test_regression_fft_plot_survives_signal_swap(pg):
 def test_values_on_plot_toggle(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
-    pg.keyboard.press("Space")
+    pg.keyboard.press("c")
     box = pg.locator(".inspector input[type=checkbox]").first
     box.check()
     assert box.is_checked() and S(pg, "s.valuesOnPlot") is True
@@ -1663,7 +1663,7 @@ def test_regression_second_cursor_visible_after_play_and_zoom(pg):
     """Cursor 2 was placed after cursor 1 without checking the shown range (off-screen after Play)."""
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
-    pg.keyboard.press("Space")
+    pg.keyboard.press("c")
     pg.locator(".ctime input").first.fill("29.9"); pg.keyboard.press("Enter")     # cursor 1 at the very end
     pg.keyboard.press("d")
     t1, t2 = S(pg, "s.cursor.t1"), S(pg, "s.cursor.t2")
@@ -2029,7 +2029,7 @@ def test_arrow_keys_jump_between_samples_without_interpolation(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
     pg.wait_for_selector(".plot .u-over")
-    pg.keyboard.press("Space")
+    pg.keyboard.press("c")
     pg.evaluate("window.__sv.state().set({cursor: {...window.__sv.state().cursor, t1: 10.004}})")   # between samples
     pg.keyboard.press("ArrowRight")
     pg.wait_for_function("Math.abs(window.__sv.state().cursor.t1 - 10.01) < 1e-9")
@@ -2051,7 +2051,7 @@ def test_arrow_keys_move_the_cursor_that_was_clicked_last(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
     pg.wait_for_selector(".plot .u-over")
-    pg.keyboard.press("Space"); pg.keyboard.press("d")
+    pg.keyboard.press("c"); pg.keyboard.press("d")
     pg.wait_for_function("window.__sv.state().cursor.dual")
     pg.evaluate("window.__sv.state().set({cursor: {...window.__sv.state().cursor, t1: 5, t2: 8, active: 2}})")
     pg.keyboard.press("ArrowRight")
@@ -2070,7 +2070,7 @@ def test_map_plot_draws_track_on_world_outline(pg):
     pg.wait_for_function("""(() => { const c = document.querySelector('.plot .geo canvas');
         const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
         for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 1000 })()""")
-    pg.keyboard.press("Space")                                               # cursor marker needs cursor values
+    pg.keyboard.press("c")                                               # cursor marker needs cursor values
     pg.wait_for_function("Object.keys(window.__sv.state().cvals).length >= 2")
 
 
@@ -2375,13 +2375,13 @@ def test_inspector_starts_closed_and_respects_the_user(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
     assert pg.locator(".inspector").count() == 0
-    pg.keyboard.press("Space")
+    pg.keyboard.press("c")
     pg.wait_for_selector(".inspector")
-    pg.keyboard.press("Space")
+    pg.keyboard.press("c")
     pg.click(".stage-bar .insp-toggle")                               # the user closes it on purpose (CC1: in the stage bar)
     assert pg.locator(".inspector").count() == 0
     on = S(pg, "s.cursor.on")
-    pg.keyboard.press("Space")
+    pg.keyboard.press("c")
     pg.wait_for_function(f"window.__sv.state().cursor.on === {'false' if on else 'true'}")   # the key was handled
     assert pg.locator(".inspector").count() == 0                  # their choice wins
     pg.locator(".plot .chip").first.click()

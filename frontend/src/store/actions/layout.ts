@@ -575,6 +575,14 @@ export const layoutActions = {
     // selection is not an undoable edit
     useApp.setState({ ws: { ...st.ws, tabs: st.ws.tabs.map((t) => (t.id === tab.id ? { ...t, active: index } : t)) } });
   },
+  /** KB-1 (PgDn / PgUp): the next / previous plot of the tab, around the ends (a selection, not an Undo step). */
+  stepActivePlot(dir: 1 | -1) {
+    const st = useApp.getState();
+    const tab = activeTab(st.ws), n = tab.plots.length;
+    if (n < 2) return;
+    const active = (tab.active + dir + n) % n;
+    useApp.setState({ ws: { ...st.ws, tabs: st.ws.tabs.map((t) => (t.id === tab.id ? { ...t, active } : t)) } });
+  },
   /** M5: the caption under the plot in reports ("" removes it) */
   setPlotCaption(plotId: string, caption: string) {
     useApp.getState().commit((ws) => {

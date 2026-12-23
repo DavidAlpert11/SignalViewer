@@ -236,7 +236,9 @@ export const en = {
   setAddNewAsk: "Ask",
   setAddNewAlways: "Always",
   setClickCursor: "Click places the cursor",
-  setClickCursorHint: "On: the first click on a plot puts the cursor there (Space still turns it on and off)",
+  setClickCursorHint: "On: the first click on a plot puts the cursor there (C still turns it on and off)",
+  setSpace: "Space does", setSpaceHint: "Fit the view, as in MATLAB's Simulation Data Inspector (R does it too), or the cursor on / off, as before 1.62 (C does it too)",
+  setSpaceFit: "Fit the view", setSpaceCursor: "Cursor on / off",
   setClickCursorOn: "On",
   setClickCursorOff: "Off",
   // W13.5: empty states - one sentence and one action

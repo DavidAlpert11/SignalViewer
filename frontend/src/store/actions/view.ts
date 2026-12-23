@@ -1,7 +1,8 @@
 /* Looking at the data: zoom and its history, cursors, time, playback. UI state (not undoable). */
 import { api, type RunInfo } from "../../api";
 import { revealInspector } from "../inspector";
-import { activeTab, onTimeAxis, rangeKey, recordingExtent } from "../selectors";
+import { fitOf } from "../../keys";
+import { activeTab, onTimeAxis, rangeKey, recordingExtent, yRangeKey } from "../selectors";
 import type { Tab } from "../model";
 import { useApp } from "../state";
 import type { Range, ZoomStep } from "../types";
@@ -235,6 +236,49 @@ export const viewActions = {
     delete ys[`${tab.id}:y`];
     tab.plots.forEach((p) => { delete ys[p.id]; });
     useApp.setState({ ranges: next, yRanges: ys });
+  },
+  /** KB-1: the active time plot's keys. Its shown time window (the zoom, else what the plot drew, else the whole
+   *  recording), or null when the active plot is not on the time axis. */
+  activeWindow(): { xKey: string; yKey: string; win: [number, number]; xlim: Range } | null {
+    const st = useApp.getState();
+    const tab = activeTab(st.ws), plot = tab.plots[tab.active];
+    if (!plot || !onTimeAxis(plot)) return null;
+    const xKey = rangeKey(tab, plot);
+    const win = st.ranges[xKey] ?? st.xViews[plot.id] ?? plot.xlim ?? recordingExtent(st.runs);
+    return win ? { xKey, yKey: yRangeKey(tab, plot), win: [win[0], win[1]], xlim: plot.xlim ?? null } : null;
+  },
+  /** + / -: zoom the time axis by `f` (< 1 = in) about the cursor when it is on and in view, else about the middle. */
+  zoomTimeBy(f: number) {
+    const a = viewActions.activeWindow();
+    if (!a) return;
+    const [lo, hi] = a.win, c = useApp.getState().cursor;
+    const at = c.on && c.t1 !== null && c.t1 > lo && c.t1 < hi ? c.t1 : (lo + hi) / 2;
+    viewActions.setRange(a.xKey, [at - (at - lo) * f, at + (hi - at) * f]);
+  },
+  /** Ctrl+← / →: move the time window by a share of its width (one zoom step each: Backspace goes back). */
+  panTimeBy(share: number) {
+    const a = viewActions.activeWindow();
+    if (!a) return;
+    const d = (a.win[1] - a.win[0]) * share;
+    viewActions.setRange(a.xKey, [a.win[0] + d, a.win[1] + d]);
+  },
+  /** T: all of the time axis again (or the plot's own limits), the values axis as it is. */
+  fitTime() {
+    const a = viewActions.activeWindow();
+    if (a) viewActions.setView(a.xKey, a.xlim, a.yKey, undefined);
+  },
+  /** Y: the values axis automatic again (it fits what the time window shows), the time window as it is. */
+  fitValues() {
+    const a = viewActions.activeWindow();
+    if (a) viewActions.setView(a.xKey, undefined, a.yKey, null);
+  },
+  /** KB-1 (Space, R): fit the view - the tab's time plots show everything again, and an active plot that keeps a
+   *  camera of its own (the map, 3D) fits everything too. */
+  fitView() {
+    const st = useApp.getState();
+    const tab = activeTab(st.ws), plot = tab.plots[tab.active];
+    viewActions.resetZoom();
+    if (plot) fitOf(plot.id)?.();
   },
   /** LY4 (audit): *Show all* for one plot (its right-click) - its X and Y back to everything (or its own limits); a plot
    *  whose X is linked to the tab's (one window for all) resets them together, as R does. R / the Reset button: resetZoom. */

@@ -460,7 +460,8 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 
 ## 6. Measure
 
-- **Space** turns the cursor on; click to place it; ← → step sample by sample.
+- **C** turns the cursor on; click to place it; ← → step sample by sample. (**Space** fits the view, as in
+  MATLAB's Simulation Data Inspector; *Settings → Space does* gives Space back to the cursor.)
 - **D** adds a second cursor: each line's chip shows how much it changed between the two (**Δ**,
   cursor 2 − cursor 1), and the Inspector shows the difference and the statistics between them (min,
   max, mean, RMS, std, peak-to-peak - of the active plot or, with *All plots*, of every plot, each under its title),
@@ -966,7 +967,29 @@ both back. A single table opened with *I have results* is saved as its own `.svs
   your browser - paste them there.
 - **Help → Updates → Newer versions (Releases page)…** opens the project's Releases page in your browser and says the version
   you have (the app itself never checks the internet).
-- **Help → Keyboard shortcuts** (?) lists every key and mouse gesture.
+- **Help → Keyboard shortcuts** (?) lists every key and mouse gesture. The ones used most, on any keyboard
+  layout (a Hebrew layout presses the same keys):
+
+    | Key | What it does |
+    |---|---|
+    | Space · R | Fit the view: all the data again (the map and 3D: everything in view). *Settings → Space does* can give Space back to the cursor |
+    | Y · T | Fit the values axis only · the time axis only |
+    | + / − | Zoom the time axis in / out, around the cursor or the middle |
+    | Ctrl+← → | Move the time window earlier / later |
+    | Backspace | The previous zoom |
+    | C · D | The cursor on / off · two cursors |
+    | ← → (Shift: ×10) | The cursor to the next / previous recorded sample |
+    | P · Home / End | Play / pause · the start / end of the recording |
+    | N · ] / [ | A note at the cursor · the next / previous event |
+    | 1 – 9 · PgDn / PgUp | Select a plot by number · the next / previous plot |
+    | M · L | One plot at a time · link the time axes |
+    | Ctrl+B · I | Show / hide the Data panel · the Inspector |
+    | Ctrl+K · Ctrl+O · Ctrl+S | Commands · open files · save the session |
+    | Ctrl+PgUp / PgDn | The previous / next tab (Ctrl+Tab too in the app's own window) |
+    | Ctrl+Plus / Minus / 0 | The text size, 100 % to 200 % |
+    | Sweeps: 1 – 4 · PgDn / PgUp · Ctrl+Enter · Space | The step · the step's next / previous view · the step's main button (Run round …) · the chart's zoom back to everything |
+
+    Space presses a button that the keyboard reached (Tab); no key acts on the plots while a dialog or a menu is open.
 - **A blank window**: an offline computer may have a Microsoft Edge WebView2 too old for the app (it
   needs version 87 or newer). The app then opens in a newer Edge or Chrome as a window of its own, or
   says what to install. A white or black window on a virtual machine / remote desktop / old graphics
@@ -1002,7 +1025,7 @@ Open a file and the empty plot offers the views that fit it – *Quick look* (ev
 more files) – and the templates that match its signals (the flight logs' under *Flight logs*); click one, or click signals in the list. Once something is plotted the
 suggestions move to the file panel's *Templates*. The start card says what to do next: compare
 the files you opened together, look at a log's findings, or judge the run against a reference one.
-*Settings → Click places the cursor* makes the first click on a plot put the cursor there (Space turns it on
+*Settings → Click places the cursor* makes the first click on a plot put the cursor there (C turns it on
 and off either way). The status bar says when a plot is drawn reduced (lowest and highest per pixel) – hover
 for the numbers.
 

@@ -641,6 +641,11 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             );
             };
   const title = plot.title || t("plotTitle", { n: index + 1 });
+  // KB-1: PgDn / PgUp / 1-9 move the active plot - the keyboard's focus goes with it when it was on a plot
+  useEffect(() => {
+    const at = document.activeElement;
+    if (active && at instanceof HTMLElement && at !== sectionRef.current && at.classList.contains("plot")) sectionRef.current?.focus({ preventScroll: true });
+  }, [active]);
   // FR1: a plot with one line says its name once - in the chip; a title that only repeats it (or the bare
   // "Plot n") is left out. A title the user gave stays. Rename from the plot's menu while it is hidden.
   const lone = plot.signals.length === 1 && legendAt === "top" ? plot.signals[0] : null;
@@ -654,6 +659,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   return (
     <section
       ref={sectionRef}
+      // KB-1: the active plot is a focus stop, so the keys have a home (Tab reaches it; a click on any plot takes it)
+      tabIndex={active ? 0 : -1} {...{ "aria-description": t("plotKeysDesc", { n: index + 1, of: tab.plots.length }) }}
       data-plot={plot.id} data-merge-hint={moveOver === "merge" ? t("plotMergeDrop") : moveOver === "copy" ? t("plotCopyDrop") : undefined}
       className={`plot${active ? " active" : ""}${plotSel.includes(plot.id) ? " multi-sel" : ""}${dragOver ? " dragover" : ""}${moveOver ? " move-target" : ""}${moveOver === "merge" || moveOver === "copy" ? " merge-target" : ""}${dragOver === "right" || dragOver === "bottom" ? ` split-${dragOver}` : ""}`}
       onDragOver={(e) => {

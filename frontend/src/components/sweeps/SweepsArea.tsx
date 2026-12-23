@@ -25,6 +25,8 @@ import { usePanelWidth } from "../panelWidth";
 import { pickPath, useApp, type MenuItem } from "../../store";
 import { translate, useT, type TFn } from "../../i18n";
 import { registerArea } from "../../areaCommands";
+import { keyOf } from "../../keys";
+import { sweepsKey } from "../../sweeps/keys";
 import Toasts from "../Toasts";
 import { normCenter, normStep } from "../../sweeps/model";
 import { FLOW } from "../../sweeps/flow";
@@ -86,8 +88,9 @@ const tNow: TFn = (k, v) => translate(useApp.getState().lang, k, v);
 registerArea("sweeps", {
   onKey: (e) => {
     const st = useSweeps.getState();
+    if (sweepsKey(e)) return true;          // KB-1: the steps, the step's tabs, its main button (sweeps/keys.ts)
     if (!(e.ctrlKey || e.metaKey)) return false;
-    const k = e.key.toLowerCase();
+    const k = keyOf(e);
     const undo = k === "z" && !e.shiftKey, redo = k === "y" || (k === "z" && e.shiftKey);
     // one Undo for the area (C4): the newest step, in a table or in the study file
     if (!st.studies[st.active] && !useStudyPanel.getState().open) return false;

@@ -53,7 +53,7 @@ export const en = {
   need_selvec: "the signals of a vector, quaternion or rotation matrix selected (3 / 4 / 9, their names x, y, z… or defined once)",
   need_linechanged: "a changed signal (ƒ on its chip) selected", need_linemade: "a made signal (Create signals) selected",
   need_threerecplot: "a plot that shows three or more recordings", need_map: "a map or 3D view with objects on this tab",
-  need_cursor: "the cursor on (Space)",
+  need_cursor: "the cursor on (C)",
   // FINB: the Help menu's rows (TopBar, at start) - the other cmd_ labels are in commandWords.ts
   cmd_howto: "How do I…?", cmd_whatsnew: "What's new",
 };

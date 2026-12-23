@@ -123,6 +123,7 @@ export default function StageBar() {
   const [picker, setPicker] = useState(false);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const solo = useApp((s) => s.soloPlot) && tab.plots.length > 1;
+  const spaceFits = useApp((s) => s.spaceDoes) === "fit";          // KB-1: the tooltips name the key Space has now
   const spanCells = gridCells(tab).cells.length;        // LY4: plots that span cells - the grid holds fewer plots
   const linkTabs = useApp((s) => s.linkXTabs);
 
@@ -146,7 +147,7 @@ export default function StageBar() {
       </span>
       <span className="sep" />
       {/* review 2026-11-16: a word, not "X" (it read like a close button) */}
-      <button className="btn link-x" aria-pressed={tab.linkX} onClick={actions.toggleLinkX} title={t("linkX")}><Icon.Link /><span>{t("linkXShort")}</span></button>
+      <button className="btn link-x" aria-pressed={tab.linkX} onClick={actions.toggleLinkX} title={`${t("linkX")} (L)`}><Icon.Link /><span>{t("linkXShort")}</span></button>
       {/* ANB F10: Link X ▾ - also every tab: a tab switched to opens on the same time window */}
       <button className="iconbtn link-x-more" aria-haspopup="menu" aria-pressed={linkTabs || undefined} aria-label={t("anbLinkXMenu")} title={t("anbLinkXMenu")}
         onClick={(e) => openMenu(e, [
@@ -156,10 +157,10 @@ export default function StageBar() {
       {/* W16: linking the value axes is rare - in the More menu (and the palette); shown here while it is on */}
       {tab.linkY && <button className="btn" aria-pressed onClick={actions.toggleLinkY} title={t("linkY")}><Icon.Link /><span className="hide-narrow">{t("linkYShort")}</span></button>}
       <span className="sep" />
-      <button className="btn" onClick={actions.resetZoom} title={`${t("resetZoom")} (R)`}><Icon.Reset /><span className="hide-narrow">{t("resetZoom")}</span></button>
+      <button className="btn" onClick={actions.resetZoom} title={`${t("resetZoom")} (${spaceFits ? "Space · R" : "R"})`}><Icon.Reset /><span className="hide-narrow">{t("resetZoom")}</span></button>
       {/* T49 item 10: the cursors next to the zoom (they are used together), icon + name, key in the tooltip */}
       <span className="sep" />
-      <button className="btn cursor-btn" aria-pressed={cursor.on} onClick={actions.toggleCursor} title={`${t("cursor")} (Space)`}><Icon.Cursor /><span className="hide-narrow">{t("cursor")}</span></button>
+      <button className="btn cursor-btn" aria-pressed={cursor.on} onClick={actions.toggleCursor} title={`${t("cursor")} (${spaceFits ? "C" : "C · Space"})`}><Icon.Cursor /><span className="hide-narrow">{t("cursor")}</span></button>
       <button className="btn cursor-btn" aria-pressed={cursor.on && cursor.dual} onClick={actions.toggleDual} title={`${t("dualCursor")} (D)`}><Icon.Dual /><span className="hide-narrow">{t("dualCursor")}</span></button>
       {/* U7: the rare things about the plots in one labelled menu. RW-1.11: one place each - "Clear this tab's plots" is
           the first row of the top bar's Clear ▾ (it was here too); the previous zoom is here, not also in every plot's ⋯ ▸ View */}

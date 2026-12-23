@@ -58,6 +58,13 @@ const QUICK_MIN = 40, QUICK_N = 6;
 
 /** Smart search: substrings, letters in order, or one typo (see fuzzy.ts). */
 const match = (name: string, q: string) => fuzzyMatch(name, q);
+/** KB-1: a row that folds on a click folds on Enter / Space too - while the row itself shows the keyboard's focus
+ *  (a row a click left the focus on keeps Space for the plots, as a clicked button does). */
+const foldKey = (e: React.KeyboardEvent<HTMLElement>) => {
+  if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ") || !e.currentTarget.matches(":focus-visible")) return;
+  e.preventDefault();
+  e.currentTarget.click();
+};
 
 function Highlight({ text, q }: { text: string; q: string }) {
   const tok = q.trim().split(/\s+/)[0];
@@ -567,6 +574,8 @@ export default function DataPanel() {
       return (
         <div className={`run-head${row.closed ? " closed" : ""}${row.depth ? " rg-part" : ""}${fileSelected ? " file-picked" : ""}${recHidden ? " rec-hidden" : ""}`}
           style={row.depth ? { paddingInlineStart: 8 + row.depth * 14 } : undefined}
+          // KB-1: the file's row folds from the keyboard too (Enter / Space while it shows the focus)
+          role="button" tabIndex={0} aria-expanded={!row.closed} onKeyDown={foldKey}
           onClick={(e) => {
             // MR6: Ctrl / Shift + click selects files (several: right-click - These are one recording)
             if (run.format !== "derived" && (e.ctrlKey || e.metaKey || e.shiftKey)) { pickFile(run.id, e.shiftKey); return; }
@@ -664,7 +673,7 @@ export default function DataPanel() {
     }
     if (row.kind === "uroot") {
       return (
-        <div className={`run-head ugroups-head${row.closed ? " closed" : ""}`} onClick={() => (searching
+        <div className={`run-head ugroups-head${row.closed ? " closed" : ""}`} role="button" tabIndex={0} aria-expanded={!row.closed} onKeyDown={foldKey} onClick={() => (searching
           ? setSClosed({ ...sClosed, "u:": !sClosed["u:"] }) : setClosed({ ...closed, "u:": !closed["u:"] }))}
           title={t("ugHint")}>
           <Icon.Chevron className="chev" />

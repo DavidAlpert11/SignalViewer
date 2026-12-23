@@ -448,7 +448,7 @@ One kind of recording among the others - with its own ready views, its health ch
 
 ### Cursor
 
-- Space on/off
+- C on/off (Space fits the view; *Settings → Space does* gives Space back to the cursor)
 - Click / drag
 - Two cursors with ΔT, Δ and Δ/ΔT; their times are written under the plot, in the time axis' margin - never on the curves
 - A plot's head is one row while it fits: title, type, legend; a plot with one line shows its name once (in its chip; *Rename the plot…* in its menu); the active plot has a ring; the time axis shows its unit after its last number
@@ -1017,11 +1017,17 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 | Ctrl+S / Ctrl+Shift+O | Save / open session |
 | Ctrl+Z / Ctrl+Y | Undo / Redo |
 | Ctrl+PageUp / Ctrl+PageDown | Previous / next tab |
-| Space | Cursor on/off |
+| Space / R | Fit the view (reset zoom, to the axis limits if set; the map and 3D: everything in view). Settings can give Space back to the cursor |
+| C | Cursor on/off |
+| Y / T | Fit the values axis only / the time axis only |
+| + / − | Zoom the time axis around the cursor or the middle |
+| Ctrl+← / → | Move the time window |
+| PgDn / PgUp | Next / previous plot |
+| L | Link the time axes |
+| Ctrl+B / I | The Data panel / the Inspector |
 | D | Two cursors |
 | ← → (Shift = ×10) | Move the cursor from one recorded sample to the next (no interpolation; only the mouse interpolates) |
 | 1–9 | Select plot |
-| R | Reset zoom (to the axis limits, if set) |
 | N | Note at the cursor |
 | F5 / Ctrl+R | Refresh all files |
 | Backspace | Previous zoom |

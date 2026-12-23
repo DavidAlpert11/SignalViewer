@@ -127,6 +127,7 @@ export default function SettingsDialog() {
   const timeFormat = useApp((s) => s.timeFormat);
   const askBeforeClose = useApp((s) => s.askBeforeClose);
   const clickPlacesCursor = useApp((s) => s.clickPlacesCursor);
+  const spaceDoes = useApp((s) => s.spaceDoes);
   const addNewFiles = useApp((s) => s.addNewFiles);
   const lineWidth = useApp((s) => s.lineWidth);
   const lineStyle = useApp((s) => s.lineStyle);
@@ -226,7 +227,7 @@ export default function SettingsDialog() {
           <div className="set-row"><span>{t("theme")}</span>
             {seg(theme, [["light", t("light")], ["dark", t("dark")]], (v) => useApp.setState({ theme: v }), t("theme"))}</div>
           <div className="set-row"><span>{t("hTextSize")}</span>
-            {seg(uiScale, [[1, "100%"], [1.12, "112%"], [1.25, "125%"]], (v) => useApp.setState({ uiScale: v }), t("hTextSize"))}</div>
+            {seg(uiScale, [[1, "100%"], [1.12, "112%"], [1.25, "125%"], [1.5, "150%"], [2, "200%"]], (v) => useApp.setState({ uiScale: v }), t("hTextSize"))}</div>
           {/* RL-I: the presenter view - also Ctrl+K (presenter.ts) */}
           <div className="set-row set-presenter"><span>{t("setPresenter")}<small>{t("setPresenterHint")}</small></span>
             {seg(presenter ? "on" : "off", [["off", t("setPresenterOff")], ["on", t("setPresenterOn")]], (v) => togglePresenter(v === "on"), t("setPresenter"))}</div>
@@ -248,6 +249,8 @@ export default function SettingsDialog() {
             {seg(timeFormat, [["seconds", t("setTimeSeconds")], ["clock", t("setTimeClock")]], (v) => useApp.setState({ timeFormat: v }), t("setTime"))}</div>
                     <div className="set-row"><span>{t("setClickCursor")}<small>{t("setClickCursorHint")}</small></span>
             {seg(clickPlacesCursor ? "on" : "off", [["on", t("setClickCursorOn")], ["off", t("setClickCursorOff")]], (v) => useApp.setState({ clickPlacesCursor: v === "on" }), t("setClickCursor"))}</div>
+          <div className="set-row set-space"><span>{t("setSpace")}<small>{t("setSpaceHint")}</small></span>
+            {seg(spaceDoes, [["fit", t("setSpaceFit")], ["cursor", t("setSpaceCursor")]], (v) => useApp.setState({ spaceDoes: v }), t("setSpace"))}</div>
           <h3 className="set-group-title">{t("setGrpWork")}</h3>
           <div className="set-row set-add-new"><span>{t("setAddNew")}<small>{t("setAddNewHint")}</small></span>
             {seg(addNewFiles ? "always" : "ask", [["ask", t("setAddNewAsk")], ["always", t("setAddNewAlways")]], (v) => useApp.setState({ addNewFiles: v === "always" }), t("setAddNew"))}</div>

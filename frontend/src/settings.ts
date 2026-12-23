@@ -11,14 +11,14 @@ const KEYS = [
   "clickPlacesCursor", "addNewFiles",
   "askBeforeClose", "bandInCard", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
   "diffTop", "diffSmall", "reportBrand", "reportOrg", "reportAuthor", "reportFooter", "autoEvents",
-  "presenter",
+  "presenter", "spaceDoes",
 ] as const;
 type Key = (typeof KEYS)[number];
 
 const VALID: Record<Key, (v: unknown) => boolean> = {
   theme: (v) => v === "light" || v === "dark",
   lang: (v) => v === "en" || v === "he",
-  uiScale: (v) => v === 1 || v === 1.12 || v === 1.25,
+  uiScale: (v) => v === 1 || v === 1.12 || v === 1.25 || v === 1.5 || v === 2,
   timeFormat: (v) => v === "seconds" || v === "clock",
   liveAutoStop: (v) => v === null || typeof v === "number",
   liveNewFiles: (v) => v === "ask" || v === "auto" || v === "ignore",
@@ -45,6 +45,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   reportFooter: (v) => typeof v === "string" && v.length <= 200,
   autoEvents: validAuto,
   presenter: (v) => typeof v === "boolean",
+  spaceDoes: (v) => v === "fit" || v === "cursor",
 };
 
 /** True when the user has chosen this setting (a session file then leaves it alone). */

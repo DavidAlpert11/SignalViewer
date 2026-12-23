@@ -5,6 +5,7 @@
    button goes back. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { activeTab, pickPath, rangeKey, useApp, type ReportMeta } from "../store";
+import { keyOf } from "../keys";
 import { translate, useT } from "../i18n";
 import { api, type TexStatus } from "../api";
 import { runJob } from "../files";
@@ -396,7 +397,7 @@ export default function ReportScreen() {
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const el = e.currentTarget, a = el.selectionStart ?? 0, b = el.selectionEnd ?? a;
     selRef.current = { a, b };
-    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    const mod = e.ctrlKey || e.metaKey, k = keyOf(e);          // KB-1: the chords by the key, whatever the layout types (Hebrew text is written here)
     const cur = { text: el.value, a, b };
     if (mod && !e.altKey && (k === "z" || k === "y")) {                // RE4: the editor's undo, not the browser's letter by letter
       e.preventDefault();
@@ -404,7 +405,7 @@ export default function ReportScreen() {
       if (r) { hist.current = r[0]; show(r[1], true); }
       return;
     }
-    if (mod && !e.shiftKey && !e.altKey && (e.key === "/" || e.code === "Slash")) { e.preventDefault(); show(toggleComment(el.value, a, b, latex)); return; }
+    if (mod && !e.shiftKey && !e.altKey && (k === "/" || e.code === "Slash")) { e.preventDefault(); show(toggleComment(el.value, a, b, latex)); return; }
     if (mod && e.shiftKey && !e.altKey && k === "d") { e.preventDefault(); show(duplicateLines(el.value, a, b)); return; }
     if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
@@ -415,9 +416,9 @@ export default function ReportScreen() {
     if (e.key === "Tab" && !mod && !e.altKey && (e.shiftKey || (a !== b && el.value.slice(a, b).includes("\n")))) {
       e.preventDefault(); show(indentLines(el.value, a, b, e.shiftKey)); return;
     }
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "v") plainPaste.current = true;
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "b" || e.key === "i")) {
-      e.preventDefault(); put("", latex ? (e.key === "b" ? ["\\textbf{", "}"] : ["\\emph{", "}"]) : e.key === "b" ? ["**", "**"] : ["*", "*"]);
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && k === "v") plainPaste.current = true;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (k === "b" || k === "i")) {
+      e.preventDefault(); put("", latex ? (k === "b" ? ["\\textbf{", "}"] : ["\\emph{", "}"]) : k === "b" ? ["**", "**"] : ["*", "*"]);
     } else if (e.key === "Tab" && suggestions?.list.length && !e.shiftKey) {
       e.preventDefault(); accept(suggestions.list[0]);
     }

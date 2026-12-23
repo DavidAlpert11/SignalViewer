@@ -3,6 +3,7 @@ import { actions, activeTab, useApp, type MenuItem } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { menuRows } from "../menuRows";
+import { focusBefore, giveFocusBack, keyboardFocused } from "../keys";
 
 /** Escape closes a dialog wherever the keyboard focus is (not only inside the dialog). */
 // Esc closes only the LAST opened of the open dialogs: a dialog opened from another one (ƒ beside a
@@ -42,7 +43,7 @@ const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disa
  *  for all the dialogs, mounted once in App, so a new dialog gets it without doing anything. */
 export function ModalFocus() {
   useEffect(() => {
-    const stack: { dlg: HTMLElement; before: HTMLElement | null }[] = [];
+    const stack: { dlg: HTMLElement; before: ReturnType<typeof focusBefore> }[] = [];
     const top = () => {
       const all = Array.from(document.querySelectorAll<HTMLElement>(".scrim > .dialog"));
       return all.find((d) => d.closest(".scrim-top")) ?? all[all.length - 1] ?? null;
@@ -50,12 +51,17 @@ export function ModalFocus() {
     const sync = () => {
       while (stack.length && !document.contains(stack[stack.length - 1].dlg)) {      // closed: focus back
         const { before } = stack.pop()!;
-        const now = top();
-        if (before && document.contains(before) && (!now || now.contains(before))) before.focus({ preventScroll: true });
+        // after this key's own work is over (the Enter that closed the dialog must not also press what gets the
+        // focus), and only when nothing else took the focus meanwhile
+        window.setTimeout(() => { const now = top(); if (before && (!now || now.contains(before.el))) giveFocusBack(before); }, 0);
       }
       const d = top();
       if (!d || stack.some((x) => x.dlg === d)) return;
-      stack.push({ dlg: d, before: document.activeElement as HTMLElement | null });
+      // KB-1: what had the focus before the dialog (its autoFocus field has it by now), to give it back on closing;
+      // and every dialog says it is modal (the page behind is not the screen reader's while it is open)
+      stack.push({ dlg: d, before: focusBefore(d) });
+      if (!d.hasAttribute("role")) d.setAttribute("role", "dialog");
+      if (!d.hasAttribute("aria-modal")) d.setAttribute("aria-modal", "true");
       if (!d.contains(document.activeElement)) {             // an autoFocus field inside keeps its focus
         if (!d.hasAttribute("tabindex")) d.setAttribute("tabindex", "-1");
         d.focus({ preventScroll: true });
@@ -107,6 +113,9 @@ export function ContextMenu() {
   }, [sub]);
   useEffect(() => {
     if (!menu) return;
+    // KB-1: the focus goes back to what opened the menu when it closes with nothing else taking it (Esc, a click away)
+    const at = document.activeElement as HTMLElement | null;
+    const opener = at && at !== document.body ? { el: at, kb: keyboardFocused(at) } : null;
     const close = () => useApp.setState({ menu: null });
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     // capture phase: dialogs stop mousedown from bubbling, so a menu opened inside a dialog
@@ -121,7 +130,10 @@ export function ContextMenu() {
     setPos({ x: Math.min(menu.x, window.innerWidth - w - 8), y: Math.min(menu.y, window.innerHeight - h - 8) });
     // FI 14: the keyboard in the menu at once - its first item focused, the arrows move from there
     el?.querySelector<HTMLElement>(ITEM)?.focus({ preventScroll: true });
-    return () => { window.removeEventListener("mousedown", outside, true); window.removeEventListener("keydown", onKey); window.removeEventListener("blur", close); };
+    return () => {
+      window.removeEventListener("mousedown", outside, true); window.removeEventListener("keydown", onKey); window.removeEventListener("blur", close);
+      window.setTimeout(() => giveFocusBack(opener), 0);          // (after the Enter that chose an item: it must not press the opener)
+    };
   }, [menu]);
   // a submenu opened from its item (Enter, the arrow, a click): its first item takes the keyboard
   useEffect(() => {

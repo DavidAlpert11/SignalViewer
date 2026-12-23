@@ -20,6 +20,7 @@ import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places
 import { fmtCoord, fmtHud } from "../mapDefaults";
 import { fmtNum, useT } from "../i18n";
 import { indexSpan } from "./chartUtil";
+import { keyOf, registerFit } from "../keys";
 import { pairOf, relation, type At } from "../relation";
 import RelationPanel from "./RelationPanel";
 import MapBar from "./MapBar";
@@ -1166,9 +1167,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   /** The view's keys while it has the focus (the 2D map's, plus turning): arrows - On the object: look around
    *  it (← left, ↑ up), Free: move over the ground; + / − zoom; F the camera on the object / Free; 0 Fit
    *  everything; Q / Shift+Q the next / previous primary, X swaps them. Shift+arrows still step the cursor. */
+  // the app's Space / R reach this view's own "fit everything" when it is the active plot (keys.ts)
+  const fitRef = useRef<() => void>(() => {});
+  useEffect(() => registerFit(plot.id, () => fitRef.current()), [plot.id]);
   const onKey = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const w = widgetRef.current, k = e.key, kl = k.toLowerCase(), cur = pairOf(plot);
+    const w = widgetRef.current, k = keyOf(e), kl = k, cur = pairOf(plot);          // KB-1: the same keys on a Hebrew layout
     const arrow = !e.shiftKey && (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown");
     if (arrow && w && cz) {
       const c = w.camera;
@@ -1188,7 +1192,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       updateRef.current();
     } else if (k === "+" || k === "=") zoom3d(1);
     else if (k === "-" || k === "_") zoom3d(-1);
-    else if (k === "0") fitFree();
+    else if (k === "0" || (k === " " && useApp.getState().spaceDoes === "fit")) fitFree();          // Space fits, as on a time plot
     else if (kl === "f" && objects.length) actions.setMapCamera(plot.id, plot.followObject ? null : (objects.some((o) => o.id === cur.primary) ? cur.primary : objects[0].id));
     else if (kl === "q" && objects.length > 1) {
       const i = objects.findIndex((o) => o.id === cur.primary);
@@ -1335,6 +1339,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   const reFit = () => { scene3.current.fitted = false; setTracks((x) => ({ ...x })); };
   /** Fit everything (the bar's button, a double-click): the camera Free again, every track in view */
   const fitFree = () => { if (plot.followObject) actions.setMapCamera(plot.id, null); reFit(); };
+  fitRef.current = fitFree;
   /** + / − of the map bar: towards / away from what the camera is on (the followed object, else the ground) */
   const zoom3d = (dir: 1 | -1) => {
     const w = widgetRef.current, cz0 = cz;

@@ -782,3 +782,18 @@ button.dq-sig { cursor: pointer; font-family: inherit; line-height: 1.5; }
 .card-title .chk-go { color: inherit; font-weight: inherit; text-align: start; text-decoration-color: var(--line-strong); }
 .card-title .chk-go:hover { text-decoration-color: currentColor; }
 .checks .chk-who { color: var(--muted); }
+
+/* KB-1 (review B8, B11): the small controls get a 24 px target without changing their look - the hit area grows,
+   not the glyph (as CC10 did for the chip's × and the tab's close); the chip's menu glyph on the active plot's
+   chips is no longer dimmed below 3:1 */
+.chip .chip-more, .lrow .chip-more, table.vals.stats .stats-goto, .iconbtn.sm:not(.ml-remove) { position: relative; }
+.chip .chip-more::after, .lrow .chip-more::after { content: ""; position: absolute; inset: -4px; }
+table.vals.stats .stats-goto::after { content: ""; position: absolute; inset: -4px -9px; }
+.iconbtn.sm::after { content: ""; position: absolute; inset: -1px; }
+.plot.active .chip .chip-more, .plot.active .lrow .chip-more { opacity: .6; color: var(--ink); }          /* faint still, 3:1 at least */
+.plot .chip:hover .chip-more, .plot .chip:focus-within .chip-more, .plot .chip.sel .chip-more,
+.plot .lrow:hover .chip-more, .plot .lrow:focus-within .chip-more, .plot .lrow.sel .chip-more { opacity: 1; color: var(--muted); }
+.chip .chip-more:hover, .chip .chip-more:focus-visible, .lrow .chip-more:hover, .lrow .chip-more:focus-visible { color: var(--ink); }
+/* the active plot is a focus stop (Tab reaches it): its ring inside the card, so the grid's gaps do not clip it */
+.plot:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.run-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }

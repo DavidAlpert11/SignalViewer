@@ -61,7 +61,7 @@ def test_click_places_the_cursor_only_when_the_setting_is_on(pg):
     pg.wait_for_function("window.__sv.state().clickPlacesCursor === true")
     over.click(position={"x": 120, "y": 40})
     pg.wait_for_function("window.__sv.state().cursor.on && window.__sv.state().cursor.t1 !== null")
-    pg.keyboard.press("Space")                                                      # Space still toggles it
+    pg.keyboard.press("c")                                                      # C still toggles it
     pg.wait_for_function("!window.__sv.state().cursor.on")
 
 

@@ -23,7 +23,7 @@ export const he: typeof en = {
   noteEdit: "עריכת הערה",
   noteAt: "ב־{t} שניות",
   noteFromTo: "מ־{a} עד {b} שניות",
-  noteNeedsCursor: "הפעילו את הסמן (רווח) ושימו אותו במקום שבו ההערה צריכה להיות.",
+  noteNeedsCursor: "הפעילו את הסמן (C) ושימו אותו במקום שבו ההערה צריכה להיות.",
   rFindings: "ממצאים",
   rWhen: "מתי",
   rWhat: "מה",

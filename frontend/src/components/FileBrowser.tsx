@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getPref, setPref } from "../prefs";
 import { api, type FsEntry, type FsPlaces } from "../api";
 import { useApp } from "../store";
+import { keyOf } from "../keys";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
@@ -283,7 +284,7 @@ export default function FileBrowser() {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
     if (editKey(e)) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && !picker) {      // F21: every file shown
+    if ((e.ctrlKey || e.metaKey) && keyOf(e) === "a" && !picker) {      // F21: every file shown
       e.preventDefault(); setPicked(shown.filter((x) => !x.dir).map((x) => x.path)); return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
