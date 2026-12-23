@@ -310,3 +310,11 @@ The page asks and answers these, in this order, the first answer biggest, each o
 | The decision | *I choose this one* + one sentence why; it heads the page for the boss and the study says it six weeks later | new, one field |
 | Show what happens in it | *Run it again with a recording*: the same command with what makes the program record (kept in the set-up), opened in Recordings | recordings of a set open today; the run is new |
 Nothing is asked that was not declared: no assumption or hesitation marked -> no line, only a quiet *What if ...?* that lets one pick a column.
+
+**T1. Run it again with a recording (owner, 2026-12-23: "it varies a lot; today only by the xml file, but I can add a variable to the run, `xml:record 1`").**
+1. One field in the set-up (Run > Advanced; asked at the first press of *Run it again with a recording*): what makes the program record. Two forms: a variable like the others, with its file (`record` = `1` in `../model/config.xml`: sent among the pairs, so `{{param_count}}` counts it), or words added to the command (`-record`).
+   It is no column: never in Columns, in the count of runs, in the table of all rounds, in what a set is.
+2. The chosen combination is run again in its scenarios (all, or the one ticked; the worst by default), in a folder of its own (`stat/<study>/recorded_1`), never in a round's.
+3. Which file is the recording is not asked: after the run the app lists the new files of the kinds it opens, in the results folder and beside the program; one is opened by itself, several are offered. What was chosen is kept as the pattern.
+4. The result is compared with the first run of the same combination: "miss 9.8, as before", or "miss 11.2, it was 9.8: the program does not repeat itself, or it changed".
+5. It opens in Recordings under the combination's name; *Back to the study* is in sight. Other good ones recorded too open beside it, to compare.
