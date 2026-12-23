@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { inCommand } from "./midStudy";
-import { emptyQuestion, newGoal, type Question } from "./model";
+import { emptyQuestion, newGoal, type GoalVariant, type Question } from "./model";
 import { addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setAssumedValue, setEnvelope, setPlanRole, setPrefer } from "./setup";
 import type { TFn } from "../i18n";
 import { en as words } from "../i18n/sweepsColumns";
-import { goalWords, goodWords } from "./goodWords";
+import { byColumn, goalSaid, goalWords, goodWords } from "./goodWords";
 import { pasteColumns } from "./pasteColumns";
 import { goalToStudy, studyToGoal } from "./studyRoles";
 import { alsoWritten, ownTable } from "./tableRoles";
@@ -55,8 +55,12 @@ describe("T2: the lean Columns screen", () => {
   it("says what is asked of a column, and the whole goal, in words", () => {
     expect([goodWords(t, { limits: {} }), goodWords(t, { limits: { "<=": 30 }, direction: "min" }), goodWords(t, { limits: { ">=": 1, "<=": 3 } }), goodWords(t, { limits: {}, direction: "max", share: 0.75 })])
       .toEqual(["", "at most 30, as small as possible", "1 to 3", "as large as possible (75%)"]);
-    expect(bare(goalWords(t, { miss: { "<=": 30 } }, [{ column: "miss", direction: "min", weight: 1 }], ["overshoot < 4"]))).toBe("miss at most 30, as small as possible; overshoot < 4");
-    expect(bare(goalWords(t, {}, [], [], "a + b", "max"))).toBe("a + b as large as possible");
+    expect(bare(goalWords(t, { miss: { "<=": 30 } }, [{ column: "miss", direction: "min", weight: 1 }], byColumn(t, ["overshoot < 4"], ["miss", "overshoot"]).also))).toBe("miss at most 30, as small as possible; overshoot below 4");
+    const by = byColumn(t, ["o < 4", "9 >= o", "o * 2 < 7", "a + o < 5", "z < 1"], ["o", "a"]);
+    expect([by.also.o.map((x) => [x.i, bare(x.words)]), by.rest]).toEqual([[[0, "below 4"], [1, "at most 9"], [2, "o * 2 < 7"]], ["a + o < 5", "z < 1"]]);
+    const g: GoalVariant = { ...newGoal("1"), conditions: [{ column: "o", op: "<", value: 4, mode: "all" }, { column: "o", op: "<=", value: 9, mode: "share", pct: 90 }] };
+    expect(bare(goalSaid(t, g))).toBe("o below 4, at most 9 in some of the scenarios");
+    expect(bare(goalWords(t, {}, [], {}, [], "a + b", "max"))).toBe("a + b as large as possible");
   });
   it("the value assumed and the value rather taken follow their column, and go with its kind", () => {
     let s = setEnvelope(setPlanRole(newSetupStudy("x"), "m", "assume"), "m", "80, 100, 120");

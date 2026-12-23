@@ -290,7 +290,6 @@ export const en = {
   nsHave: "I have results",
   nsCancel: "Back",
   // --- EV0c: Columns holds the definition (PlanColumns)
-  plAddColumn: "Column",
   plNewColumn: "the new column's name",
   plNewHint: "Name, Enter, values, Enter, the next name. Or paste lines from Excel here: name, values, role.",
   plNameThere: "There is already a column named {n}.",
@@ -517,7 +516,6 @@ export const en = {
   kpDropped: "Up to 5 studies wait here. {name} left the list, and its changes are in no file.",
   kpDroppedSave: "Save it…",
   kpNoFile: "The file {path} could not be read ({why}). The study is here, without the rounds that were in the file - save it again.",
-  lpHasRounds: "This study has rounds from before: {n}, with {back} results. New columns are added to them - or start clean.",
   rcAgain: "Round {k} brought nothing back - fix what its runs' log says, then run it again",
   tkSmall: "This round takes a few of the values; all of them are only {total} runs.",
   tkTakeAll: "Run all of it",

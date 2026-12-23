@@ -993,9 +993,11 @@ p.tp-boss-frame { padding: 18px; }
 .gw-box label { display: inline-flex; align-items: baseline; gap: var(--sp-1); }
 .gw-cell .sw-limit-met { display: block; margin-top: var(--sp-0_5); }
 .pl-row-tools { width: 36px; }
-.ec-page .sw-table-wrap > .pl-add { display: inline-block; margin: var(--sp-2) var(--sp-3) var(--sp-3); }
 .sw-best-line1.no-star { color: var(--ink); }
 .tp-parts { max-width: 420px; }
 .ec-page .pl-envelope .rl { max-width: none; }
 .ec-page .pl-envelope .rl .btn.sm, .ec-page .sw-range-cell .rl .btn.sm { border-color: var(--line-strong); }
 .sw-center.ec-page > *, .ec-page .sw-plan-center > * { flex: none; }
+.pl-new-row:not(:focus-within) .pl-new-hint { color: transparent; }
+.gw-also { display: inline-flex; align-items: center; gap: var(--sp-0_5); }
+[dir=rtl] .pl-cols .pl-new:placeholder-shown { direction: rtl; }

@@ -83,4 +83,10 @@ export const en = {
   ecNotMeasured: "{n} not measured",
   ecRunsFailed: "{n} runs failed",
   ecNoInput: "Say which columns you choose: that is what is compared.",
+  ecGoodBelow: "below {v}",
+  ecGoodAbove: "above {v}",
+  ecGoodIs: "exactly {v}",
+  ecGoodNot: "not {v}",
+  ecGoodSome: "in some of the scenarios",
+  ecNewRow: "+ new column",
 };
