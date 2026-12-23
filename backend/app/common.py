@@ -5,6 +5,7 @@ import base64
 import json
 import logging
 import os
+import re
 import threading
 import weakref
 from contextvars import ContextVar
@@ -99,6 +100,35 @@ def y_reference(y: np.ndarray) -> float:
 
 def fail(status: int, message: str) -> NoReturn:
     raise HTTPException(status_code=status, detail=message)
+
+
+_TMP_NAME = re.compile(r"^\.(.+)\.\d+-\d+\.tmp(\.[^.]*)?$")      # svcore/atomic.py's temporary name of a target
+
+
+def write_error_text(exc: OSError) -> Optional[str]:
+    """RB-1: a failed save in an engineer's words - which file, why, what to do - instead of "Unexpected error:
+    [Errno 28] ... '/x/.out.7340-1401.tmp.csv' ... report it". The file named is the one asked for (the hidden
+    temporary file the writing goes through is an implementation detail). None: not an error of writing somewhere
+    (the general handler answers)."""
+    import errno
+    no = exc.errno
+    path = str(exc.filename or "")
+    d, name = os.path.split(path)
+    m = _TMP_NAME.match(name)
+    if m:
+        name = m.group(1) + (m.group(2) or "")
+        path = os.path.join(d, name)
+    where = path or "the file"
+    folder = d or "the folder"
+    if no in (errno.EACCES, errno.EPERM, errno.EROFS):
+        return (f"Could not write {where}: the folder {folder} cannot be written to (no permission, or it is read-only). "
+                "Choose another folder.")
+    if no in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
+        return f"Could not write {where}: the disk is full - nothing was changed. Free space, or choose another folder."
+    if no == errno.ENAMETOOLONG:
+        return (f"Could not write {name[:60]}{'...' if len(name) > 60 else ''}: the file name is too long for this disk "
+                f"({len(name)} characters; the limit is usually 255). Use a shorter name.")
+    return None
 
 
 def reveal_folder(folder: str) -> None:

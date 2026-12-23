@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.common import CURRENT_HTTP
+from app.common import CURRENT_HTTP, write_error_text
 from app import crashlog
 from app import storage  # noqa: F401  (the CSV cache must know which entries open files read)
 from app import userreaders
@@ -160,6 +160,16 @@ async def _unexpected_error(request: Request, exc: Exception):
     return SafeJSONResponse({"detail": f"Unexpected error: {exc or exc.__class__.__name__}. "
                                        "Help > Copy error details has what is needed to report it."},
                             status_code=500)
+
+
+@app.exception_handler(OSError)
+async def _write_error(request: Request, exc: OSError):
+    # RB-1: every failed save (a session, an export, a report, the autosave) answers the same way
+    text = write_error_text(exc)
+    if text is None:
+        return await _unexpected_error(request, exc)
+    log.warning("could not write in %s %s: %s", request.method, request.url.path, exc)
+    return SafeJSONResponse({"detail": text}, status_code=409)
 
 
 # =============================================================================

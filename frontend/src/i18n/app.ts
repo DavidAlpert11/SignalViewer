@@ -115,6 +115,7 @@ export const en = {
   setOfflineOff: "Off",
   setFilter: "Find a setting…", setSections: "Sections", setFilterNone: "No setting has these words.",
   setKept: "Kept on this computer between starts. Opening a session does not change them.",
+  autosaveFailed: "The work is not being autosaved: {reason}",   // RB-1 (the reason is the server's sentence: which file, why, what to do)
   serverGone: "Signal Viewer's local server is not answering - it has stopped. Close this page and start Signal Viewer again; the last work is restored.",
   browserFallback: "Opened in the browser because the app's own window could not start: {reason}. The log (Help > Copy error details) has the details.",
   menuGuide: "User guide",

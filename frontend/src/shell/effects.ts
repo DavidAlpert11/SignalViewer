@@ -16,6 +16,7 @@ import { actions, activeTab, rangeKey, recordingExtent, useApp } from "../store"
 import { detectSameFlight } from "../sync";
 import { shownScale } from "../presenter";
 import { isOnlineBase, useMapBase } from "../mapBase";
+import { autosaveFailed, autosaveKept } from "./autosaveNotice";
 
 /** LM-1: the server fetches finer ground heights (Terrain Tiles) only while the background drawn is an online
     layer - told here, at the start and on every change; the offline map sends nothing. */
@@ -113,7 +114,7 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
     if (!restored.current) return;
     // started empty: nothing is written over the last work until there is work of this start (files open)
     if (useApp.getState().lastWork && !runs.length) return;
-    const h = window.setTimeout(() => { api.putAutosave({ ...currentState(), sessionPath, unsaved }).catch(() => {}); }, 800);
+    const h = window.setTimeout(() => { api.putAutosave({ ...currentState(), sessionPath, unsaved }).then(autosaveKept, autosaveFailed); }, 800);
     return () => window.clearTimeout(h);
   }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, geoBase, geoBorders, sessionPath, unsaved]);
   // the zoom and the cursors are in the autosave too (its `view`): followed without rendering the app again on each
@@ -126,7 +127,7 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
       h = window.setTimeout(() => {
         const st = useApp.getState();
         if (!restored.current || st.playing || (st.lastWork && !st.runs.length)) return;
-        api.putAutosave({ ...currentState(), sessionPath: st.sessionPath, unsaved: st.wsRev !== st.savedRev }).catch(() => {});
+        api.putAutosave({ ...currentState(), sessionPath: st.sessionPath, unsaved: st.wsRev !== st.savedRev }).then(autosaveKept, autosaveFailed);
       }, 1500);
     });
     return () => { un(); window.clearTimeout(h); };

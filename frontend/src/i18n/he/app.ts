@@ -116,6 +116,7 @@ export const he: typeof en = {
   setOfflineOff: "כבוי",
   setFilter: "חיפוש הגדרה…", setSections: "חלקים", setFilterNone: "אין הגדרה עם המילים האלה.",
   setKept: "נשמר במחשב הזה בין הפעלות. פתיחת סשן לא משנה אותן.",
+  autosaveFailed: "העבודה אינה נשמרת אוטומטית: {reason}",
   serverGone: "השרת המקומי של Signal Viewer לא עונה – הוא נעצר. סגרו את הדף והפעילו את Signal Viewer מחדש; העבודה האחרונה תשוחזר.",
   browserFallback: "נפתח בדפדפן כי החלון של האפליקציה לא הצליח לעלות: {reason}. הפרטים ביומן (עזרה > העתקת פרטי שגיאה).",
   menuGuide: "מדריך למשתמש",
