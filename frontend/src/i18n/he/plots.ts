@@ -4,9 +4,9 @@ import type { en } from "../plots";
 export const he: typeof en = {
   // N3: line styles and the defaults for new lines
   lineStyle_solid: "רציף", lineStyle_dash: "מקווקו", lineStyle_dot: "מנוקד", lineStyle_dashdot: "קו-נקודה", lineStyle_longdash: "קו ארוך",
-  setLines: "קווים חדשים", setLinesHint: "העובי והסגנון של כל קו שיתווסף מעכשיו (קווים שכבר מצוירים נשארים כמו שהם - ⋯ של הגרפים ← עיצוב מחדש של כל הקווים נותן להם אותם).",
+  setLines: "קווים חדשים", setLinesHint: "העובי והסגנון של כל קו שיתווסף מעכשיו (קווים שכבר מצוירים נשארים כמו שהם - ⋯ של הגרפים ▸ עיצוב מחדש של כל הקווים נותן להם אותם).",
   setLineWidth: "עובי", setLineStyle: "סגנון",
-  setLinesApply: "עיצוב מחדש של כל הקווים", setLinesApplyHint: "לתת לכל קו בגרפים הפתוחים את העובי והסגנון של הגדרות ← קווים חדשים", setLinesApplied: "{n} קווים עוצבו מחדש.", setLinesNone: "אין קווים לעצב.",
+  setLinesApply: "עיצוב מחדש של כל הקווים", setLinesApplyHint: "לתת לכל קו בגרפים הפתוחים את העובי והסגנון של הגדרות ▸ קווים חדשים", setLinesApplied: "{n} קווים עוצבו מחדש.", setLinesNone: "אין קווים לעצב.",
   // P: commanded / measured pairs in one click
   spPairs: "גרף לכל זוג פקודה / מדידה", spPairsTab: "פקודה / מדידה",
   spPairsNone: "אין זוגות פקודה / מדידה ב{what}: זוג הוא שני שמות שנבדלים במילה כמו des, cmd, sp, target או ref (DesRoll / Roll, roll_sp / roll).",

@@ -538,7 +538,7 @@ def test_the_serial_link_goes_from_bytes_to_its_report(pg):
     pg.locator(".ch-compare-t tr[data-file='link_tx_rx_day2.csv']").wait_for(timeout=60000)    # the next day beside it
     pg.wait_for_selector(".demo-guide[data-step='4'] .demo-next")
     _next(pg, "Open the report")
-    _report_filled(pg, "fixed AA 55", "fixed EB 90", "requests and replies", "1830 messages found: 1827 good")   # MSG-1: one count, the broken one in it
+    _report_filled(pg, "fixed AA 55", "fixed EB 90", "requests and replies", "1,830 messages found: 1,827 good")   # MSG-1: one count, the broken one in it
 
 
 def test_the_can_bus_fault_is_shown_between_two_cursors(pg):

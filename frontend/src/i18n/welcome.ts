@@ -38,7 +38,7 @@ export const en = {
   exTaskBytes: "Bytes, messages and buses",
   exTaskReports: "Reports",
   exTaskManyRuns: "Many runs (Sweeps)",
-  examplesMore: "Every example, by what it shows, is also in Help → Examples.",
+  examplesMore: "Every example, by what it shows, is also in Help ▸ Examples.",
   // SX11: the welcome - the three ways into Sweeps, the gallery by area, the recent list
   whSweepsTitle: "Many runs - the Sweeps area",
   whContinueHint: "Open the studies you worked on last, or a saved one.",
@@ -286,7 +286,7 @@ export const en = {
   capShowMe: "Show me",
   capOpen: "Open",
   capNeedsFile: "Open a file first - this works on the open files",
-  capNone: "Nothing matches. Try other words, or Help → User guide.",
+  capNone: "Nothing matches. Try other words, or Help ▸ User guide.",
   capWhere: "Where",
   capPalette: "What it can do",
   capMenu: "What can it do?",

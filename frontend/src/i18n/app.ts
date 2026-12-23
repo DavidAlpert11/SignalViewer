@@ -116,7 +116,7 @@ export const en = {
   setFilter: "Find a setting…", setSections: "Sections", setFilterNone: "No setting has these words.",
   setKept: "Kept on this computer between starts. Opening a session does not change them.",
   serverGone: "Signal Viewer's local server is not answering - it has stopped. Close this page and start Signal Viewer again; the last work is restored.",
-  browserFallback: "Opened in the browser because the app's own window could not start: {reason}. The log (Help > Copy error details) has the details.",
+  browserFallback: "Opened in the browser because the app's own window could not start: {reason}. The log (Help ▸ Copy error details) has the details.",
   menuGuide: "User guide",
   // FD-1: Help is short - one row for the dialog of three tabs, one for what is about updates
   helpLearn: "What can it do? · How do I…? · What's new",
@@ -141,7 +141,7 @@ export const en = {
   unsavedTitle: "Save the changes to this work?",
   unsavedText: "Your plots and views changed since the session was last saved. They are kept for the next start (autosave), but not in a session file.",
   unsavedSave: "Save…",
-  openOverUnsaved: "Opening a session replaces the work on screen, and its changes since the last save are not in a session file. Save them first (File > Save session) if you want to keep them.",
+  openOverUnsaved: "Opening a session replaces the work on screen, and its changes since the last save are not in a session file. Save them first (File ▸ Save session) if you want to keep them.",
   openOverUnsavedTitle: "Open this session and drop the unsaved changes?",
   openOverUnsavedOk: "Open anyway",
   unsavedDiscard: "Don't save",

@@ -289,7 +289,7 @@ export const en = {
   chkLimits: "Limits",
   chkHealth: "Health check",
   chkHealthAny: "Found by the app",
-  healthNoteAny: "Any file: numbers that are not numbers, oscillations, commanded / measured pairs and their steps. Your own rules: a JSON file in the profiles folder (Help → User guide, Checks).",
+  healthNoteAny: "Any file: numbers that are not numbers, oscillations, commanded / measured pairs and their steps. Your own rules: a JSON file in the profiles folder (Help ▸ User guide, Checks).",
   chkProfiles: "Profiles: {list}",
   prof_flightlog: "flight log",
   prof_any: "any data",

@@ -3,9 +3,9 @@
 export const en = {
   // N3: line styles and the defaults for new lines
   lineStyle_solid: "Solid", lineStyle_dash: "Dashed", lineStyle_dot: "Dotted", lineStyle_dashdot: "Dash-dot", lineStyle_longdash: "Long dash",
-  setLines: "New lines", setLinesHint: "The width and style of every line added from now on (lines already drawn keep theirs - the plots' ⋯ → Restyle all lines gives it to them).",
+  setLines: "New lines", setLinesHint: "The width and style of every line added from now on (lines already drawn keep theirs - the plots' ⋯ ▸ Restyle all lines gives it to them).",
   setLineWidth: "Width", setLineStyle: "Style",
-  setLinesApply: "Restyle all lines", setLinesApplyHint: "Give every line of the open plots the width and style of Settings → New lines", setLinesApplied: "{n} lines restyled.", setLinesNone: "No lines to restyle.",
+  setLinesApply: "Restyle all lines", setLinesApplyHint: "Give every line of the open plots the width and style of Settings ▸ New lines", setLinesApplied: "{n} lines restyled.", setLinesNone: "No lines to restyle.",
   // P: commanded / measured pairs in one click
   spPairs: "Plot the commanded / measured pairs", spPairsTab: "Commanded / measured",
   spPairsNone: "No commanded / measured pairs in {what}: a pair is two names that differ by a word such as des, cmd, sp, target or ref (DesRoll / Roll, roll_sp / roll).",

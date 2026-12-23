@@ -39,7 +39,7 @@ export const he: typeof en = {
   exTaskBytes: "בתים, הודעות ואפיקים",
   exTaskReports: "דוחות",
   exTaskManyRuns: "הרבה ריצות (מעטפות ריצה)",
-  examplesMore: "כל הדוגמאות, לפי מה שהן מראות, נמצאות גם בעזרה ← דוגמאות.",
+  examplesMore: "כל הדוגמאות, לפי מה שהן מראות, נמצאות גם בעזרה ▸ דוגמאות.",
   // SX11: the welcome - the three ways into Sweeps, the gallery by area, the recent list
   whSweepsTitle: "הרבה ריצות - אזור מעטפות ריצה",
   whContinueHint: "לפתוח את המחקרים מהפעם הקודמת, או מחקר שמור.",
@@ -278,7 +278,7 @@ export const he: typeof en = {
   capShowMe: "הדגמה",
   capOpen: "פתיחה",
   capNeedsFile: "קודם פתחו קובץ - זה עובד על הקבצים הפתוחים",
-  capNone: "אין התאמה. נסו מילים אחרות, או עזרה ← מדריך למשתמש.",
+  capNone: "אין התאמה. נסו מילים אחרות, או עזרה ▸ מדריך למשתמש.",
   capWhere: "איפה",
   capPalette: "מה אפשר לעשות",
   capMenu: "מה אפשר לעשות כאן?",
