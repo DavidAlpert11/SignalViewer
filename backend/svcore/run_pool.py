@@ -175,9 +175,36 @@ class Pool:
         else:
             df = self.values_of(self.digits_of(self._spread_idx(100_000)))
             sets, est = int(round(raw * float(self.holds(df).mean()))), True
-        taken = len(self.taken)
+        taken = self.taken_inside()
         return {"sets": sets, "runs": sets * self.combos, "remaining": max(0, sets - taken),
                 "remaining_runs": max(0, sets - taken) * self.combos, "estimated": est, "raw": raw}
+
+    def taken_inside(self) -> int:
+        """MS-1: the sets already proposed that are in the envelope of now. A set run before the envelope was narrowed
+        (or moved) is not one of its sets: counted as taken, "not run yet" came out too small."""
+        if not self.taken:
+            return 0
+        df = pd.DataFrame(list(self.taken), columns=self.names)
+        ok = np.ones(len(df), bool)
+        for axes in self.digits:
+            at: Optional[np.ndarray] = None            # a linked group: the same position in each of its lists
+            for j in axes:
+                a = self.axes[j]
+                col = df[a.name]
+                if a.values is None:
+                    x = pd.to_numeric(col, errors="coerce").to_numpy(dtype=float)
+                    ok &= (x >= min(a.lo, a.hi) - 1e-12) & (x <= max(a.lo, a.hi) + 1e-12)
+                    continue
+                where = {_k(v.item() if hasattr(v, "item") else v): i for i, v in enumerate(a.values)}
+                pos = np.array([where.get(_k(v), -1) for v in col], dtype=np.int64)
+                ok &= pos >= 0
+                if at is not None:
+                    ok &= pos == at
+                at = pos
+        if self.constraints and ok.any():
+            inside = df[ok]
+            ok[np.flatnonzero(ok)] = self.holds(inside)
+        return int(ok.sum())
 
     # -------------------------------------------------------------- picking
     def _spread_idx(self, n: int, skip: int = 0) -> np.ndarray:
@@ -303,13 +330,21 @@ def axis_of(name: str, p: studies.SearchParam) -> Axis:
 
 def taken_sets(s: studies.Study, names: Sequence[str]) -> Set[Tuple]:
     """Every set proposed in any round (the table's own names mapped back to the shared ones)."""
+    from svcore.sweeps_common import table_fill, table_only
     out: Set[Tuple] = set()
     own = {t.id: {c: o for o, c in t.rename.items()} for t in s.tables}
+    # MS-1: a run made before an input was added has the value the study gives it (`fill`); one made with another
+    # value of an input no longer varied (`only`) is not a set of the study
+    fill = {t.id: table_fill(t) for t in s.tables}
+    only = {t.id: table_only(t) for t in s.tables}
     for r in s.history:
         for p in r.proposals:
             m = own.get(p.table, {})
+            if any(p.values.get(m.get(c, c)) is not None and _k(p.values[m.get(c, c)]) != _k(v) for c, v in only.get(p.table, {}).items()):
+                continue
+            f = fill.get(p.table, {})
             try:
-                key = tuple(_k(p.values[m.get(n, n)]) for n in names)
+                key = tuple(_k(p.values[m.get(n, n)] if m.get(n, n) in p.values else f[n]) for n in names)
             except KeyError:
                 continue
             out.add(key)

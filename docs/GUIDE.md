@@ -776,6 +776,13 @@ Four steps, left to right:
    want it; the tables merged stay. The tables' column on the left (only in Data; drag its edge to
    widen it) chooses the table the next steps work on, and *Remove from the study* (×, with Undo) takes
    one out (see *Studies* below).
+   **A table with empty columns or rows.** A column with no value in any run (a header with nothing under
+   it, stray commas at the end of the lines) is kept, gets no role (*Not used* - in Columns its row reads
+   *empty*) and is said once when the table opens, with *Hide them* (Data shows *Show them* afterwards). A
+   column with no header is named by its place (*column 5*) in CSV, Excel and Parquet alike; rows whose
+   every cell is empty are skipped and counted in a notice. Rows that end with a comma the header does not
+   have are read under their own names; when values stand past the last name the file is refused, with the
+   line - nothing is shifted silently.
 2. **Columns and goal** – one table, a row per column: its **Role** (one list: parameter, option to
    compare, output, scenario - what you don't choose: wind, payload -, working assumption, Monte Carlo seed,
    identifier - a run id or a recording -, not used), its values, and what you ask of it: *at least* /

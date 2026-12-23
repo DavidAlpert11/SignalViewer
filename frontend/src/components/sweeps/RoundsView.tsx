@@ -81,7 +81,8 @@ function Rounds() {
             const pt = p?.points.find((x) => x.round === k);
             const before = i ? p?.points.find((x) => x.round === ks[i - 1]) : undefined;
             // the goal changed between the two rounds: their bests measure different things - no change, a mark
-            const newGoal = !!(before && pt && before.goal && pt.goal && before.goal !== pt.goal);
+            // (MS-1: the server says it - a goal string written before it grew, or a renamed column, is the same goal)
+            const newGoal = pt?.new_goal ?? !!(before && pt && before.goal && pt.goal && before.goal !== pt.goal);
             const prev = before && !newGoal ? before.best : null;
             const best = pt?.best ?? null;
             const d = prev !== null && best !== null ? best - prev : null;

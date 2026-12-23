@@ -9,7 +9,7 @@ import { studyApi } from "./studyApi";
 import { areaRoles, goalToStudy, studyToGoal } from "./studyRoles";
 import { materialize, upgradeQuestion } from "./model";
 import { asObjective, scaled, termsOf } from "./objective";
-import { hasGoal, mcOf, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults, numberColumns } from "./setup";
+import { goalUnder, hasGoal, mcOf, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults, numberColumns } from "./setup";
 import { notify, notifyError } from "./notify";
 import { flowAsked, goFlow } from "./goFlow";
 import { PLAN_PARTS } from "./flow";
@@ -119,7 +119,7 @@ export function applyStudyTable(index: number, tableId: string): void {
   const mc = get().study ? mcOf(get().study!) : null;
   if (mc && t.columns.some((c) => c.name === mc.column)) roles[mc.column] = "mc_seed";
   const values = Object.fromEntries(t.columns.filter((c) => c.values?.length).map((c) => [c.name, c.values!]));
-  const { question: asked } = studyToGoal(spec, t.question, values);
+  const { question: asked } = studyToGoal(goalUnder(spec, back), t.question, values);     // MS-1: under the table's own names
   // SX3: the study's design choices, on the columns this table has (a table alone keeps its own)
   const have = new Set(t.columns.map((c) => c.name));
   const options = get().study?.options ? prune(get().study?.options, (c) => have.has(c)) : asked.options;
@@ -243,8 +243,10 @@ function followTableGoals(st: ReturnType<typeof useSweeps.getState>, prev: Retur
     const values = Object.fromEntries(t.columns.filter((c) => c.values?.length).map((c) => [c.name, c.values!]));
     const read = asRead.get(t.tableId);
     // back to the goal as it was read (an Undo): the study table's own words again, not a rewrite of them
+    // MS-1: the table says its own column names, the study the common ones (`rename`)
+    const names = study.tables.find((x) => x.id === t.studyTable)?.rename ?? {};
     const patch = read && read.question === JSON.stringify(t.question) ? read.goal
-      : Object.fromEntries(Object.entries(goalToStudy(t.question, values).patch).filter(([, v]) => v !== undefined));
+      : goalUnder(Object.fromEntries(Object.entries(goalToStudy(t.question, values).patch).filter(([, v]) => v !== undefined)) as Partial<StudyTable>, names);
     // TR9: a working assumption chosen in the table's Columns is the study table's too (the field goes when none is left)
     const assume = JSON.stringify(was.question.assume ?? []) !== JSON.stringify(t.question.assume ?? []) ? t.question.assume ?? [] : null;
     tables = tables.map((x) => {
@@ -264,6 +266,7 @@ function followTableGoals(st: ReturnType<typeof useSweeps.getState>, prev: Retur
   if (judging) next = setMonteCarlo(structuredClone(next), judging);
   set({ study: next });
   void evaluate();
+  void progressOfEdit();          // MS-1: the goal changed in the middle of the rounds - Next runs says so at once
 }
 useSweeps.subscribe(followTableGoals);
 
@@ -312,6 +315,7 @@ export function editStudy(f: (s: Study) => Study): void {
   useSweeps.setState((st) => ({ common: { ...st.common, study: next, past: [...st.common.past.slice(-(SETUP_DEPTH - 1)), study], future: [] },
     undoOrder: [...st.undoOrder, SETUP_KEY], redoOrder: [] }));
   void evaluate();
+  void progressOfEdit();
 }
 /** The study file's own step back / again - the area's Undo / Redo call them in their order (state.ts). */
 function undoSetup(): boolean {
@@ -319,6 +323,7 @@ function undoSetup(): boolean {
   if (!s.past.length || !s.study) return false;
   set({ study: s.past[s.past.length - 1], past: s.past.slice(0, -1), future: [s.study, ...s.future] });
   void evaluate();
+  void progressOfEdit();
   return true;
 }
 function redoSetup(): boolean {
@@ -326,6 +331,7 @@ function redoSetup(): boolean {
   if (!s.future.length || !s.study) return false;
   set({ study: s.future[0], future: s.future.slice(1), past: [...s.past, s.study] });
   void evaluate();
+  void progressOfEdit();
   return true;
 }
 registerSetupHistory({ undo: undoSetup, redo: redoSetup });
@@ -423,6 +429,19 @@ export async function startOver(): Promise<string> {
 export async function refreshLoop(): Promise<void> {
   if (!get().path || get().demo) return;
   try { set({ loopProgress: await studyApi.loopProgress(get().path) }); } catch { /* a study never run: nothing to show */ }
+}
+/** MS-1: the study was edited (or an edit undone) while it has rounds - the loop's progress for the study as it is
+ *  now, unsaved: the goal changed, a column added or renamed... is said on Next runs at once. Not while a round runs
+ *  (the poll reads the saved file); the last answer asked for wins. */
+let progressAsk = 0;
+async function progressOfEdit(): Promise<void> {
+  const s = get();
+  if (!s.path || s.demo || !s.study || !s.study.history?.length || s.loopProgress?.running) return;
+  const mine = ++progressAsk;
+  try {
+    const p = await studyApi.loopProgressNow(s.path, s.study);
+    if (mine === progressAsk && !get().loopProgress?.running && get().path === s.path) set({ loopProgress: p });
+  } catch { /* the study cannot be read as it is: Together says why */ }
 }
 function pollLoop(): void {
   window.clearTimeout(loopPoll);

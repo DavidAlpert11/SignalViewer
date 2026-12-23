@@ -21,6 +21,10 @@ export interface StudyTable extends Extra {
   /** TR9: the working assumptions - scenario columns the sets are chosen for that may turn out otherwise (the opened
    *  table's question `assume` follows it; missing: none) */
   assume?: string[];
+  /** MS-1: an input added in the middle of the study - the value it had in the runs made before it */
+  fill?: Record<string, number | string>;
+  /** MS-1: an input no longer varied - of the earlier runs, only those made with this value count */
+  only?: Record<string, number | string>;
 }
 export interface SearchParam extends Extra { min?: number | null; max?: number | null; step?: number | null; values?: number[] | null; integer?: boolean; log?: boolean;
   /** EV0c: the envelope as typed (`1:1:15, 18`); `link`: a group's name - linked parameters move together */
@@ -142,7 +146,8 @@ export interface PoolSummary {
 export interface TableResult {
   table: string; status: "pass" | "fail" | "not_run"; score: number | null;
   local: Values | null; worst: Values | null;
-  failed: { scenario: Values | null; constraint: string; by: number | null } | null;
+  /** MS-1: no_value - the output a run has no value for (goal: the goal's); before - the input added after the run */
+  failed: { scenario: Values | null; constraint: string; by: number | null; no_value?: string; goal?: boolean; before?: string } | null;
   runs: number[];                         // row indices in that table (to open the runs)
   /** SC: the scenario combinations it ran of the table's, and the ones it misses (the first 50) */
   covered?: number; combos?: number; missing?: Values[];
@@ -193,7 +198,9 @@ export interface LoopMore { strategy?: Strategy; manual?: { envelope: Record<str
 export interface GeneticSettings { population?: number; mutation?: number; elite?: number; seed?: number }
 export type Strategy = "pool" | "near" | "genetic" | "external" | "manual";
 /** EV5: the loop stops when the first holds */
-export interface StopRules { max_rounds?: number; max_runs?: number; converge_rounds?: number; converge_pct?: number; target?: number; hours?: number }
+export interface StopRules { max_rounds?: number; max_runs?: number; converge_rounds?: number; converge_pct?: number; target?: number; hours?: number;
+  /** MS-1: the goal `target` was typed for (written by the loop at the next round; dropped when the number changes) */
+  target_goal?: string }
 export type MergeBy = "app" | "file" | "command";
 /** EV4: a run as the live table shows it */
 export type LiveState = "pending" | "queued" | "running" | "done" | "failed" | "timed_out" | "missing" | "submitted";
@@ -244,13 +251,27 @@ export interface LoopProgress {
   runs: { done: number; running: number; failed: number };
   /** goal: what the round was judged by (a best under another goal is not compared with it) */
   points: { round: number; runs: number; best: number | null; gap_pct: number | null; goal?: string | null;
+    /** MS-1: judged by the goal of now; the first round of another goal than the round before (absent: older servers) */
+    current?: boolean; new_goal?: boolean;
     /** MC: a round of more samples for the leaders only; the leaders not told apart yet; the paired verdict */
     samples?: boolean; mc_open?: boolean; mc_verdict?: "better" | "cannot_tell" | "too_few" | null }[];
   best: { values: Values; score: number } | null;
+  /** MS-1: the goal changed since the last round (its best is another goal's number); the round after which it last
+   *  changed and that goal in words; a target typed for another goal; what changed in the columns (loop.changes) */
+  goal_changed?: boolean; goal_since?: number | null; goal_was?: string | null;
+  target_ignored?: { target: number; goal: string } | null;
+  changes?: MidStudy | null;
   tried: { values: Values; round: number; feasible: boolean; state?: RunState }[];
   axes: string[];
   /** default_workers (A4): the pool size used when the study sets no local_workers - null when no default applies */
   launcher: { command: string[]; mode: "run" | "round"; local_workers: number | null; run_as?: string | null; results: string; default_workers?: number | null };
+}
+/** MS-1: what changed in the columns since the earlier rounds (svcore/loop.py changes()). */
+export interface MidStudy {
+  added: { column: string; rounds: number[]; fill: number | string | null }[];
+  removed: { column: string; rounds: number[]; values: (number | string)[]; only: number | string | null }[];
+  empty: { column: string; rounds: number[]; runs: number }[];
+  unsent: string[];
 }
 /** The demo: the loop's progress plus the full grid's reference. */
 export interface DemoProgress extends LoopProgress {

@@ -403,3 +403,11 @@
 .fo-resolved > code { display: block; text-align: left; }
 /* SM-E19: the command's helpers - Start from, Insert, My commands - above its field */
 .su-cmd-tools { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
+
+/* MS-1: what a change in the middle of a study does to the earlier rounds (above the round's buttons) */
+.ms-notes { display: flex; flex-direction: column; gap: 6px; margin: var(--sp-1) 0; padding: 8px 10px; border: 1px solid var(--line); border-inline-start: 3px solid var(--warn); border-radius: var(--r-xs); background: var(--panel-2); }
+.ms-note { margin: 0; line-height: 1.45; }
+.ms-note .hint { display: inline; }
+.ms-ask { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ms-ask .su-in { width: 14ch; }
+.dm-pt-earlier { fill: var(--muted); }

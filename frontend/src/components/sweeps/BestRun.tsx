@@ -62,8 +62,10 @@ export default function BestRun() {
       <div className="card sw-best-run none" data-testid="sw-best-run" data-holds="0">
         <span className="card-title">{t("brNoneTitle")}</span>
         <p className="card-meta">{t("brNone", { n: fmtInt(of, lang) })}</p>
-        {f && <p className="hint">{t("brClosest")} <bdi dir="ltr">{setText(near.values)}</bdi> · {t("brFails", {
-          c: f.constraint, by: f.by === null ? "" : fmtNum(Math.abs(f.by), lang, 4) })}{where}</p>}
+        {/* MS-1: sets that have no value (made before an input existed, an output not written) are not "close": the reason */}
+        {f && (f.before || f.no_value) ? <p className="hint sw-best-why">{f.before ? t("cpBefore", { c: f.before }) : t("cpNoValue", { c: f.no_value! })}</p>
+          : f && <p className="hint">{t("brClosest")} <bdi dir="ltr">{setText(near.values)}</bdi> · {t("brFails", {
+            c: f.constraint, by: f.by === null ? "" : fmtNum(Math.abs(f.by), lang, 4) })}{where}</p>}
       </div>
     );
   }

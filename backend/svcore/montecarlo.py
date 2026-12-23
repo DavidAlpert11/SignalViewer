@@ -422,7 +422,7 @@ def frame_samples(frame: pd.DataFrame, keys: List[str], seed_col: str, statistic
     first_bad = np.full(len(out), -1)
     first_bad[bad_idx.index.to_numpy(dtype=int)] = bad_idx.to_numpy(dtype=int)
     has_bad = (~ok) & (first_bad >= 0)
-    for c in ("__first", "__by"):
+    for c in [c for c in ("__first", "__by", "__empty", "__label") if c in out.columns]:
         v = out[c].to_numpy(copy=True)
         v[has_bad] = f[c].to_numpy()[first_bad[has_bad]]
         out[c] = v

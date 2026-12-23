@@ -100,6 +100,14 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      `study-next STUDY --samples` makes a round of more samples for the leaders only.
    - Run until done: `signalviewer-cli study-loop STUDY --local --timeout 600` - round after round to the study's
      stop (exit 3: nothing left to propose, 4: some runs failed). Then `study-show STUDY --json` for the best.
+   - The goal or the columns changed between rounds: the next round still runs. `study-show STUDY --json` says what
+     it does to the earlier rounds in `mid_study` (absent: nothing changed) - `goal_changed_after_round` / `goal_was`
+     (earlier rounds are ranked again by the new goal; the stop's convergence counts from there), `target_ignored`
+     (set it again: `study-set STUDY --stop-target X`), `added` (an input the earlier runs were not given: their
+     sets are out of the best until the study file says the value they had, `tables[].fill: {"Kf": 0}`), `removed`
+     (`tables[].only: {"Kd": 8}` keeps the earlier runs of one value), `empty` (an output with no value in some
+     rounds: such a run never meets a limit on it and is not ranked by it), `unsent` (inputs the command does not
+     carry - fix the command before a round). Tell the user; do not edit `fill` / `only` without asking.
    - A round on a farm (results come back over hours): the study merges it once, when it has ended - its report's
      `ended.reason` says why (`results_in`, `time_limit`, `queue_gone`, `stopped`, `runs_ended`). To see what has
      come back so far: `signalviewer-cli study-merge STUDY --json` - `partial: true` while it runs, `no_result` names

@@ -21,6 +21,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
+import pandas as pd
 
 from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
@@ -563,11 +564,93 @@ def external_sets(s: studies.Study, k: int, names: List[str]) -> Any:
     return df, {"strategy": "external", "asked": want, "snap": ex.get("snap", True) is not False}
 
 
+GOAL_MORE = " ## "            # after it: how the sets are judged (MS-1); a goal recorded before has none
+
+
 def goal_of(s: studies.Study) -> str:
     """The goal a round was judged by, as one string (each table's objective and limits): a best found under another
-    goal is not compared with it (the owner, 2026-12-14: the goal changed between rounds)."""
-    return "; ".join(f"{t.id}: {t.objective.sense} {t.objective.expr.replace(' ', '')} | {', '.join(c.replace(' ', '') for c in t.constraints)}"
+    goal is not compared with it (the owner, 2026-12-14: the goal changed between rounds). MS-1: after GOAL_MORE, how a
+    set is judged - over its scenarios (aggregate), the scenario values left out, a weighted goal's outputs and shares,
+    Monte Carlo's statistic and chance, how the tables combine. Compare two with `goal_same`, never with ==."""
+    base = "; ".join(f"{t.id}: {t.objective.sense} {t.objective.expr.replace(' ', '')} | {', '.join(c.replace(' ', '') for c in t.constraints)}"
                      for t in s.tables)
+    more = []
+    for t in s.tables:
+        drop = {str(c): sorted(map(str, v)) for c, v in sorted(t.drop.items(), key=lambda x: str(x[0])) if v}
+        ts = goals.terms(t.objective)
+        more.append(f"{t.id}: over={t.aggregate or 'worst'}"
+                    + (f" without={json.dumps(drop, sort_keys=True)}" if drop else "")
+                    + (f" weights={json.dumps([list(x) for x in goals.same(t.objective)])}" if ts else ""))
+    from svcore import montecarlo
+    mc = montecarlo.settings(s)
+    if mc is not None:
+        more.append(f"mc={mc.statistic}@{mc.chance:g}")
+    if len(s.tables) > 1:
+        w = {k: v for k, v in sorted(s.combine.weights.items()) if v != 1}
+        more.append(f"combine={sweeps_common.combine_mode(s)}" + (f" {json.dumps(w)}" if w else ""))
+    return base + GOAL_MORE + "; ".join(more)
+
+
+def _own_names(goal: str, s: Optional[studies.Study]) -> str:
+    """A goal string with each renamed column under the table's own name (`rename`: own -> the study's name): a column
+    renamed in the middle of a study (energy -> E, MS-1) is the same goal."""
+    if s is None:
+        return goal
+    import re
+    for t in s.tables:
+        for own, name in t.rename.items():
+            if name and name != own:
+                goal = re.sub(rf"(?<![\w.]){re.escape(name)}(?![\w.])", lambda _m, o=own: o, goal)   # type: ignore[misc]
+    return goal
+
+
+def goal_same(a: Optional[str], b: Optional[str], s: Optional[studies.Study] = None) -> bool:
+    """Two recorded goals are one goal. A point written before goals were kept has none: the same. One written before
+    MS-1 says only the objective and the limits (no GOAL_MORE part): compared by those - it is not "another goal"
+    because the string grew."""
+    if a is None or b is None or a == b:
+        return True
+    a, b = _own_names(a, s), _own_names(b, s)
+    (a0, am, a1), (b0, bm, b1) = a.partition(GOAL_MORE), b.partition(GOAL_MORE)
+    return a0 == b0 and (not am or not bm or a1 == b1)
+
+
+def goal_words(goal: Optional[str], s: Optional[studies.Study] = None) -> str:
+    """A recorded goal for a reader: the objective and the limits (`min energy | overshoot<4`), the table's id only
+    when the study has several."""
+    base = (goal or "").partition(GOAL_MORE)[0]
+    if s is not None and len(s.tables) == 1 and base.startswith(f"{s.tables[0].id}: "):
+        base = base[len(s.tables[0].id) + 2:]
+    return base.strip().rstrip("|").strip()
+
+
+def keep_target(s: studies.Study) -> studies.Study:
+    """MS-1: the stop rule *The goal reaches* belongs to the goal it was typed for: `next.stop.target_goal`, written
+    once - at the first round after the number was typed (the page drops it when the number changes). A number typed
+    for `min energy` must not stop a loop that now maximises phase_margin."""
+    rules = next_settings(s)["stop"]
+    if not s.path or rules is None or not _is_number(rules.get("target")) or rules.get("target_goal"):
+        return s
+    s = studies.load(s.path)
+    s.next.extra["stop"] = {**s.next.extra["stop"], "target_goal": goal_of(s)}
+    studies.save(s)
+    return s
+
+
+def _is_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def target_of(s: studies.Study) -> Tuple[Optional[float], Optional[str]]:
+    """(the target that applies to the goal of now, the goal an ignored target was typed for - in words)."""
+    rules = next_settings(s)["stop"] or {}
+    tgt = rules.get("target")
+    if not isinstance(tgt, (int, float)) or isinstance(tgt, bool):
+        return None, None
+    was = rules.get("target_goal")
+    if isinstance(was, str) and was and not goal_same(was, goal_of(s), s):
+        return None, goal_words(was, s)
+    return float(tgt), None
 
 
 def measure(s: studies.Study) -> Dict[str, Any]:
@@ -608,7 +691,7 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
     """Propose, hand the runs over (the launcher block: a local pool or your launcher), wait for their results
     in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
     study says)."""
-    s = keep_scales(s)                             # an output weighted since the last round
+    s = keep_target(keep_scales(s))                # an output weighted since the last round; the target's goal
     resend = resend_stopped(s) if not manual or manual.get("adaptive") else None
     again = nothing_back(s) and not manual and resend is None
     if resend is not None:
@@ -779,33 +862,43 @@ def mark(s: studies.Study, **flags: Any) -> None:
         atomic_write(progress_path(s), json.dumps(pts))
 
 
-def same_goal(pts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def same_goal(pts: List[Dict[str, Any]], s: Optional[studies.Study] = None) -> List[Dict[str, Any]]:
     """The last points judged by the last point's goal: a change of the goal starts the comparison again (points written
-    before goals were kept have none - they count as the same goal)."""
+    before goals were kept have none - they count as the same goal; `goal_same`). s: the study, for a column renamed
+    since."""
     if not pts:
         return pts
     g = pts[-1].get("goal")
     i = len(pts)
-    while i > 0 and pts[i - 1].get("goal") in (g, None):
+    while i > 0 and goal_same(pts[i - 1].get("goal"), g, s):
         i -= 1
     return pts[i:]
 
 
-def judged_points(pts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def judged_points(pts: List[Dict[str, Any]], s: Optional[studies.Study] = None) -> List[Dict[str, Any]]:
     """The points convergence reads: the last goal's (same_goal), without MC's rounds of more samples only - and none
     while the leaders are still being told apart by more samples (mc_open)."""
     if pts and pts[-1].get("mc_open"):
         return []
-    return [p for p in same_goal(pts) if not p.get("samples")]
+    return [p for p in same_goal(pts, s) if not p.get("samples")]
 
 
-def converged(pts: List[Dict[str, Any]]) -> bool:
+def converged(pts: List[Dict[str, Any]], s: Optional[studies.Study] = None) -> bool:
     """The best unchanged for two rounds after it was found (the proposer's own rule: no reference)."""
-    pts = judged_points(pts)
+    pts = judged_points(pts, s)
     if len(pts) < 3:
         return False
-    a, b, c = pts[-3:]
-    return a["values"] is not None and a["values"] == b["values"] == c["values"]
+    a, b, c = (named_values(p.get("values"), s) for p in pts[-3:])
+    return a is not None and a == b == c
+
+
+def named_values(values: Optional[Dict[str, Any]], s: Optional[studies.Study]) -> Optional[Dict[str, Any]]:
+    """A point's best set under the study's names of now: a column renamed since (the table's `rename`, MS-1) is the
+    same parameter - else the best "changed" at the rename."""
+    if values is None or s is None:
+        return values
+    names = {own: name for t in s.tables for own, name in t.rename.items()}
+    return {names.get(k, k): v for k, v in values.items()}
 
 
 STOP_STATES = ("converged", "target", "max_rounds", "max_runs", "exhausted", "time", "stopped")
@@ -818,7 +911,7 @@ def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: fl
     unchanged for two rounds)."""
     rules = next_settings(s)["stop"]
     if rules is None:
-        return "converged" if converged(pts) else None
+        return "converged" if converged(pts, s) else None
     num = lambda k: float(rules[k]) if isinstance(rules.get(k), (int, float)) and not isinstance(rules.get(k), bool) and rules[k] > 0 else None   # noqa: E731
     last = pts[-1] if pts else None
     mr, mx, hrs = num("max_rounds"), num("max_runs"), num("hours")
@@ -826,19 +919,19 @@ def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: fl
         return "max_rounds"
     if mx and last and last["runs"] >= mx:
         return "max_runs"
-    tgt = rules.get("target")
-    if isinstance(tgt, (int, float)) and not isinstance(tgt, bool) and last and last["best"] is not None:
+    tgt = target_of(s)[0]              # MS-1: None when it was typed for another goal (the page says so)
+    if tgt is not None and last and last["best"] is not None and goal_same(last.get("goal"), goal_of(s), s):
         sense = s.tables[0].objective.sense if s.tables else "min"
         if (last["best"] <= tgt) if sense != "max" else (last["best"] >= tgt):
             return "target"
     n = int(num("converge_rounds") or 0)
-    pts = judged_points(pts)
+    pts = judged_points(pts, s)
     if n and len(pts) > n:
         a, b = pts[-1 - n]["best"], pts[-1]["best"]
         pct = num("converge_pct") or 0.0
         if a is not None and b is not None:
             gain = abs(b - a) / max(abs(a), 1e-300) * 100.0
-            if (gain <= pct) if pct else (pts[-1 - n]["values"] == pts[-1]["values"]):
+            if (gain <= pct) if pct else (named_values(pts[-1 - n]["values"], s) == named_values(pts[-1]["values"], s)):
                 return "converged"
     if hrs and time.time() - t0 >= hrs * 3600:
         return "time"
@@ -1006,7 +1099,8 @@ def tried(s: studies.Study) -> List[Dict[str, Any]]:
         for p in r.proposals:
             t = next((x for x in s.tables if x.id == p.table), None)
             own = {c: o for o, c in (t.rename.items() if t else [])}
-            v = {n: p.values.get(own.get(n, n)) for n in names}
+            fill = sweeps_common.table_fill(t) if t else {}          # MS-1: an input added since - its value then
+            v = {n: p.values.get(own.get(n, n), fill.get(n)) for n in names}
             key = tuple(sorted(v.items()))
             if key in seen:
                 continue
@@ -1015,22 +1109,125 @@ def tried(s: studies.Study) -> List[Dict[str, Any]]:
     return out
 
 
+CHANGE_VALUES = 20                 # the values of a removed input listed (for the choice of the one to keep)
+
+
+def changes(s: studies.Study) -> Dict[str, Any]:
+    """MS-1: what changed in the columns since the earlier rounds, for Next runs to say (and to ask the one thing
+    each needs) - never a silent mix:
+    * added:   an input the study varies that earlier rounds' runs were not given - {column, rounds, fill}: `fill`
+               (tables[].fill) is the value those runs had; without it their sets are kept out of the best;
+    * removed: an input earlier rounds varied that the study no longer names as one - {column, rounds, values, only}:
+               runs that differ only in it now count as one set; `only` (tables[].only) keeps the runs of one value;
+    * empty:   an output the goal or a limit reads that some rounds have no value for - {column, rounds, runs};
+    * unsent:  inputs the command does not carry (launcher.unsent_inputs)."""
+    out: Dict[str, Any] = {"added": [], "removed": [], "empty": [], "unsent": []}
+    if not s.history:
+        return out
+    try:
+        out["unsent"] = L.unsent_inputs(s)
+    except L.LauncherError:
+        pass
+    try:
+        tds = {td.spec.id: td for td in sweeps_common.load_tables(s)}
+    except (sweeps_common.StudyError, OSError, ValueError):
+        tds = {}
+    names = start_names(s)
+    numbers = set(L.index_columns(s))
+    from svcore import montecarlo
+    mc = montecarlo.settings(s)
+    for t in s.tables:
+        own = {c: o for o, c in t.rename.items()}
+        common = dict(t.rename)
+        fill, only = sweeps_common.table_fill(t), sweeps_common.table_only(t)
+        mine = [(r.round, p) for r in s.history for p in r.proposals if p.table == t.id]
+        late = set(sweeps_common.late_inputs(s, t, names))
+        for n in names:
+            lack = sorted({k for k, p in mine if own.get(n, n) not in p.values}) if n in late else []
+            if lack and not any(x["column"] == n for x in out["added"]):
+                out["added"].append({"column": n, "rounds": lack, "fill": fill.get(n)})
+        td = tds.get(t.id)
+        if td is None:
+            continue
+        seen: Dict[str, Dict[Any, None]] = {}
+        where: Dict[str, set] = {}
+        for k, p in mine:
+            for c, v in p.values.items():
+                c = common.get(c, c)
+                seen.setdefault(c, {})[v] = None
+                where.setdefault(c, set()).add(k)
+        # still an input: as the study says it (never the guess - a column taken out is guessed a scenario or an output)
+        said = set(names) | {c for c, r in t.roles.items() if r in ("shared", "scenario", "local", "mc_seed")} \
+            | set((s.start.scenarios if s.start else {}).get(t.id, {})) | set((s.demo.scenarios if s.demo else {}).get(t.id, {})) \
+            | set(((s.start.extra.get("ranges") or {}) if s.start else {}).get(t.id, {})) \
+            | ({mc.column} if mc is not None else set())
+        for c, vals in seen.items():
+            if c in said or c.lower() in numbers or len(vals) < 2:
+                continue
+            if not any(x["column"] == c for x in out["removed"]):
+                out["removed"].append({"column": c, "rounds": sorted(where[c]), "values": list(vals)[:CHANGE_VALUES],
+                                       "only": only.get(c)})
+        if "round" in td.df.columns:
+            exprs = [t.objective.expr, *t.constraints]
+            for c in dict.fromkeys(c for e in exprs if e for c in sweeps_common.columns_in(e, td.df)):
+                if td.roles.get(c) in ("shared", "scenario", "local"):
+                    continue
+                blank = td.df[c].isna()
+                if not blank.any():
+                    continue
+                per = blank.groupby(td.df["round"]).all()
+                rounds = sorted(int(k) for k, v in per.items() if v and pd.notna(k))
+                out["empty"].append({"column": c, "rounds": rounds, "runs": int(blank.sum())})
+    return out
+
+
+def _changes_or_none(s: studies.Study) -> Optional[Dict[str, Any]]:
+    try:
+        return changes(s)
+    except Exception:   # noqa: BLE001 - a note beside the round's button: never the reason the progress is not shown
+        return None
+
+
 def progress(s: studies.Study) -> Dict[str, Any]:
     """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried."""
     pts = points(s)
     last = pts[-1] if pts else None
     running_now = busy(s) or L.running(s)
+    # MS-1: the goal of now against the goal each round was judged by. Changed since the last round: that round's best
+    # is another goal's number - not "the best", not "the answer"; the next round judges by the new one
+    now = goal_of(s)
+    current = [goal_same(p.get("goal"), now, s) for p in pts]
+    changed = bool(pts) and not current[-1]
+    first = next((i for i in range(len(pts)) if all(current[i:])), len(pts))     # the first point of the goal of now
+    since = pts[first - 1]["round"] if first > 0 and pts else None               # the goal changed after this round
     said = last.get("stop") if last and last.get("stop") in STOP_STATES else None     # EV5: which condition stopped it
+    if changed and said in ("converged", "target"):
+        said = None
+    done = converged(pts, s) and not changed
     reason = ("running" if running_now else said if said else "exhausted" if last and last.get("exhausted")
-              else "converged" if converged(pts) else "error" if _key(s) in ERRORS else "stopped" if pts else "")
+              else "converged" if done else "error" if _key(s) in ERRORS else "stopped" if pts else "")
+    target_was = target_of(s)[1]
+    # the columns varied changed since the last round's best was found: that set is not a set of the study now
+    best = None if not last or last["values"] is None or changed else named_values(last["values"], s)
+    if best is not None and set(best) != set(start_names(s)):
+        best = None
     return {"study": s.name, "round": s.history[-1].round if s.history else 0, "running": running_now,
-            "converged": reason == "converged" or (said is None and converged(pts)), "exhausted": bool(last and last.get("exhausted")), "state": reason,
+            "converged": (reason == "converged" or (said is None and done)) and not changed,
+            "exhausted": bool(last and last.get("exhausted")), "state": reason,
             "error": ERRORS.get(_key(s), ""),
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "runs": live_counts(s),
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
-                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict") if k in p})} for p in pts],   # MC: said per round
-            "best": None if not last or last["values"] is None else {"values": last["values"], "score": last["best"]},
+                        # MS-1: judged by the goal of now; the first round of another goal than the round before
+                        "current": current[i], "new_goal": i > 0 and not goal_same(pts[i - 1].get("goal"), p.get("goal"), s),
+                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
+            "best": None if best is None or last is None else {"values": best, "score": last["best"]},
+            "goal_changed": changed, "goal_since": since,
+            "goal_was": goal_words(pts[first - 1].get("goal"), s) if since is not None else None,
+            # the stop rule's target typed for another goal: not applied until it is typed again (or taken over)
+            "target_ignored": None if target_was is None else {"target": (next_settings(s)["stop"] or {}).get("target"), "goal": target_was},
+            # (not while a round runs: the page shows it between rounds, and the poll stays light)
+            "changes": None if running_now else _changes_or_none(s),
             "tried": tried(s), "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,
                          "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": reads(s),

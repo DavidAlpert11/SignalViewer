@@ -33,7 +33,7 @@ import pandas as pd
 from svcore import objective as goals
 from svcore import study as studies
 from svcore.sweep.columns import describe
-from svcore.formula import FormulaError, margin_of, split_and
+from svcore.formula import FormulaError, margin_of, parse_rows, split_and
 from svcore.sweep.derived import DerivedError, row_formula
 from svcore.sweep.io import read_any
 
@@ -118,6 +118,7 @@ class TableData:
     mc: List[str] = field(default_factory=list)          # MC: the Monte Carlo seed column(s) (role mc_seed)
     mc_st: Optional[Any] = None                          # MC: how the samples are judged (montecarlo.Settings); None: off
     mc_count: Optional[int] = None                       # MC: the samples each set x scenario must have (the block's count)
+    late: List[str] = field(default_factory=list)        # MS-1: inputs added after rounds were run (late_inputs)
 
 
 def read_table_files(files: Sequence[str]) -> pd.DataFrame:
@@ -130,6 +131,68 @@ def read_table_files(files: Sequence[str]) -> pd.DataFrame:
     if not parts:
         return pd.DataFrame()
     return pd.concat(parts, ignore_index=True, sort=False) if len(parts) > 1 else parts[0].reset_index(drop=True)
+
+
+def late_inputs(s: studies.Study, t: studies.TableSpec, names: Sequence[str]) -> List[str]:
+    """MS-1: the inputs of the study that some earlier round's runs of this table were not given - added in the middle.
+    Not a parameter of a design choice (SX3: off its branch it has no value by design)."""
+    from svcore import branches
+    from svcore.sweep.options import tree_columns
+    tree = branches.tree(s)
+    owned: set = set().union(*tree_columns(tree)) if tree is not None else set()
+    own = {c: o for o, c in t.rename.items()}
+    mine = [p for r in s.history for p in r.proposals if p.table == t.id]
+    return [c for c in names if c not in owned and any(own.get(c, c) not in p.values for p in mine)]
+
+
+def table_fill(t: studies.TableSpec) -> Dict[str, Any]:
+    """MS-1 `tables[].fill`: {column: value} - the value an input had in the runs made before it was a column (added in
+    the middle of a study: "the earlier runs were made with Kf = 0")."""
+    f = t.extra.get("fill")
+    return {str(c): v for c, v in f.items() if v is not None and not isinstance(v, (dict, list))} if isinstance(f, dict) else {}
+
+
+def table_only(t: studies.TableSpec) -> Dict[str, Any]:
+    """MS-1 `tables[].only`: {column: value} - of the earlier runs, only those made with this value of an input that
+    is no longer varied count (the others differ from them in nothing the study still names)."""
+    f = t.extra.get("only")
+    return {str(c): v for c, v in f.items() if v is not None and not isinstance(v, (dict, list))} if isinstance(f, dict) else {}
+
+
+def same_value(col: pd.Series, v: Any) -> np.ndarray:
+    """Rows of a column equal to a value as the study file says it (a number against numbers, else as text)."""
+    if pd.api.types.is_numeric_dtype(col) and not isinstance(v, bool):
+        try:
+            return np.isclose(col.to_numpy(dtype=float), float(v), rtol=1e-9, atol=1e-12)
+        except (TypeError, ValueError):
+            return np.zeros(len(col), bool)
+    return (col.astype(str) == str(v)).to_numpy()
+
+
+def mid_study(df: pd.DataFrame, t: studies.TableSpec, s: studies.Study) -> pd.DataFrame:
+    """MS-1: a table whose columns changed in the middle of a study, read as the study means it now.
+    * a column under two names (renamed in the study while the files keep the program's name, and a later round
+      wrote the new name too): one column, each row's value from whichever has it;
+    * `only`: the earlier runs made with another value of an input no longer varied are left out;
+    * `fill`: an input added later has, in the runs made before it, the value the study file says;
+    * an input of the study the table has no column for, in a study with rounds: an empty column (its sets are
+      judged "made before <input> existed", sweeps_common.answer_table) - not "the table has no column"."""
+    if df.columns.duplicated().any():
+        cols: Dict[str, pd.Series] = {}
+        for i, c in enumerate(df.columns):
+            v = df.iloc[:, i]
+            cols[c] = cols[c].where(cols[c].notna(), v) if c in cols else v
+        df = pd.DataFrame(cols)
+    for c, v in table_only(t).items():
+        if c in df.columns:
+            df = df.loc[df[c].isna().to_numpy() | same_value(df[c], v)].reset_index(drop=True)
+    fill = table_fill(t)
+    for c, v in fill.items():
+        df[c] = df[c].where(df[c].notna(), v) if c in df.columns else v
+    for c in late_inputs(s, t, [p.name for p in s.shared]):
+        if c not in df.columns:
+            df[c] = np.nan
+    return df
 
 
 def guessed_roles(df: pd.DataFrame, seeds: bool = True) -> Dict[str, str]:
@@ -157,7 +220,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         df = frames[t.id] if frames is not None and t.id in frames else read_table_files(files)
         if df.empty:
             raise StudyError(f"Table '{t.name or t.id}' has no rows (paths: {', '.join(t.paths) or 'none'}).")
-        df = df.rename(columns=t.rename)
+        df = mid_study(df.rename(columns=t.rename), t, s)
         branch = getattr(s, "_branch", None)          # SX3: one branch's view of the study (svcore/branches.py)
         if branch:
             keep = np.ones(len(df), bool)
@@ -203,6 +266,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         for c in shared:
             td.roles[c] = "shared"
         td.shared = shared
+        td.late = [c for c in late_inputs(s, td.spec, shared) if c in td.df.columns]
         td.scenarios = [c for c in td.df.columns if td.roles.get(c) == "scenario"]
         td.local = [c for c in td.df.columns if td.roles.get(c) == "local"]
         td.mc = [c for c in td.df.columns if td.roles.get(c) == "mc_seed" and c not in shared]
@@ -239,6 +303,7 @@ class _Checked:
     first: np.ndarray         # index of the first broken part (-1 none)
     by: np.ndarray            # by how much that part is broken (nan unknown)
     parts: List[str]
+    empty: np.ndarray         # the first broken part is broken because a value it reads is empty (MS-1)
 
 
 def check(df: pd.DataFrame, constraints: Sequence[str]) -> _Checked:
@@ -247,15 +312,40 @@ def check(df: pd.DataFrame, constraints: Sequence[str]) -> _Checked:
     ok = np.ones(n, bool)
     first = np.full(n, -1)
     by = np.full(n, np.nan)
+    empty = np.zeros(n, bool)
     for k, p in enumerate(parts):
-        holds = _eval(df, p, "Constraint") != 0
+        v = np.asarray(_eval(df, p, "Constraint"), dtype=float)
+        # MS-1: an empty value does not meet a limit (NaN != 0 is true: a run with no `noise` passed `noise < 1`) -
+        # the same answer as the table's own Results (sweep/evaluate.py: "an empty output fails")
+        holds = np.isfinite(v) & (v != 0)
         broken = ~holds & ok
         first[broken] = k
+        empty[broken & np.isnan(v)] = True
         m = _margin_expr(p)
         if m is not None and broken.any():
             by[broken] = _eval(df.loc[broken], m, "Constraint")
         ok &= holds
-    return _Checked(ok, first, by, parts)
+    return _Checked(ok, first, by, parts, empty)
+
+
+NO_GOAL = -2                  # _Checked.first of a run that meets the limits and has no value for the goal
+NO_INPUT = -3                 # ... of a run that has no value for an input of the study (made before it was added)
+
+
+def columns_in(expr: str, df: pd.DataFrame) -> List[str]:
+    """The table's columns an expression names (for a reason: "no value for noise")."""
+    import ast
+    try:
+        names = [x.id for x in ast.walk(parse_rows(expr)) if isinstance(x, ast.Name)]
+    except FormulaError:
+        return []
+    return [c for c in dict.fromkeys(names) if c in df.columns]
+
+
+def no_value(expr: str, df: pd.DataFrame, row: Any) -> str:
+    """Which of an expression's columns are empty in one run (label `row`): "noise", else the expression itself."""
+    lack = [c for c in columns_in(expr, df) if pd.isna(df.at[row, c])]
+    return ", ".join(lack) or expr
 
 
 # ------------------------------------------------------------------ the answer per table
@@ -302,7 +392,16 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     # the owner (2026-12-14): a goal of limits only ("find the sets that hold") is a goal - every set that holds
     # scores the same; the sets that fail are ordered by how many of their runs fail, as always
     j = sign * _eval(sub, obj, "Objective") if obj else np.zeros(len(sub))   # always minimised from here on
+    # MS-1: a run with no value for the goal cannot be ranked - it does not hold (it was "feasible" with a score of
+    # NaN, above real values), and says why
+    blank = chk.ok & np.isnan(np.asarray(j, dtype=float))
+    chk = _Checked(chk.ok & ~blank, np.where(blank, NO_GOAL, chk.first), chk.by, chk.parts, chk.empty | blank)
     S, L, E = td.shared, td.local, td.scenarios
+    # MS-1: a run with no value for an input of the study (made before the input was added, no `fill` given) is not
+    # a set of it: kept, never the best - "Kf = null" was shown as the best set
+    early = sub[td.late].isna().any(axis=1).to_numpy() if td.late else np.zeros(len(sub), bool)
+    if early.any():
+        chk = _Checked(chk.ok & ~early, np.where(early, NO_INPUT, chk.first), chk.by, chk.parts, chk.empty | early)
     keys = _key(sub, S, tol)
     scen = sub[E] if E else pd.DataFrame(index=sub.index)
     # every active scenario combination of the table
@@ -324,6 +423,8 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     frame["__row"] = np.flatnonzero(active)
     frame["__first"] = chk.first
     frame["__by"] = chk.by
+    frame["__empty"] = chk.empty
+    frame["__label"] = sub.index.to_numpy()
     lcols = ["__L_" + c for c in L]
     gcols = list(S) + lcols
     mc = td.mc_st
@@ -415,6 +516,13 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
                 k = int(r["__first"])
                 failed = {"scenario": combo_rows[int(r["__cid"])], "constraint": chk.parts[k] if 0 <= k < len(chk.parts) else "",
                           "by": None if not np.isfinite(r["__by"]) else round(float(r["__by"]), 6)}
+                if k == NO_INPUT:                           # MS-1: the reason in words, and what is empty for the page
+                    what = ", ".join(c for c in td.late if pd.isna(sub.at[r["__label"], c]))
+                    failed = {**failed, "constraint": f"made before {what} existed", "by": None, "before": what}
+                elif bool(r.get("__empty", False)):
+                    what = no_value(obj if k == NO_GOAL else str(failed["constraint"]), sub, r["__label"])
+                    failed = {**failed, "constraint": f"no value for {what}", "by": None, "no_value": what,
+                              "goal": k == NO_GOAL}
             else:
                 miss = int(np.flatnonzero(~present[bg])[0])
                 failed = {"scenario": combo_rows[miss], "constraint": "not run", "by": None}

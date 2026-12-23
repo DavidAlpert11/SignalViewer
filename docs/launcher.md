@@ -391,7 +391,30 @@ unchanged. Example: *Try it with an example ▸ A program in a bin folder, some 
 
 **Renaming and deleting a column.** A column renamed in *Columns and goal* is renamed everywhere in the study: its
 values, file, link, the conditions, the goal and the command's `{{name}}`. Deleting a column takes its own limits and its
-part of the goal with it.
+part of the goal with it. In a study that already has runs see the next section.
+
+### Changing the goal or the columns in the middle of a study
+
+The next round always goes on. What happens to the rounds already run is said above the round's button
+(*Next runs*), with the one thing each case needs from you:
+
+| You change | The earlier rounds | The next round |
+|---|---|---|
+| **The goal**: what is optimized, a limit, the weights, *Judge each set by*, the scenarios ticked, the Monte Carlo statistic | Kept, and ranked again by the new goal: *The best set* is recomputed at once. The round box no longer shows the old goal's best, the Rounds table marks the first round of the new goal *another goal*, and the convergence chart draws only the new goal's rounds (the earlier ones are faint marks before a line *the goal changed here*). | Chosen by the new goal; "the best no longer improves" starts counting again. |
+| The stop rule ***The goal reaches*** | The number belongs to the goal it was typed for (`next.stop.target_goal`). After the goal changed it is not applied, and the note says so. | Type a new number, or *use it for this goal*. |
+| **A column's name** (study with runs) | Follow: the name changes in the study only. The files and your program keep theirs - the table's `rename` (`{"Kp": "P"}`) says which of its columns the study's name is, and the command keeps `{{Kp}}`. Nothing is run again, the goal is the same goal. | Sends the same names to your program as before. |
+| **A new input** | Have no value for it. Type *Earlier runs were made with Kf =* (the value your program used; `tables[].fill`) and they are sets of the study again. Without it their sets are kept, never the best (reason: *made before Kf existed*). | Varies it. When neither the command nor its parameters file names it, a red line says so before a round is spent. |
+| **An input removed** | Runs that differ only in it would be one set - the note says so and asks which of them to keep: *all*, or only those with one value (`tables[].only`: the others are left out, and a command that still names `{{Kd}}` gets that value). | No longer varies it. |
+| **An input's values** (wider, narrower, moved) | Kept; a best outside the new envelope is still the best (it was run). | *Not run yet* counts the sets of the envelope of now. |
+| **An output** that starts or stops being written | A run with no value for an output does not meet a limit on it and is not ranked by a goal on it (reason: *no value for noise*) - the same answer as Results. The note names the rounds that have no value. | - |
+
+A role changed in *Columns and goal* of the study's table is the study's for an input it varies: change it in *What
+varies, how to run* (the page says so) - the table and the study never count different sets.
+
+In the file: `tables[].fill`, `tables[].only` and `next.stop.target_goal` are optional; older study files open
+unchanged, and a round recorded before this (its goal kept as the objective and the limits only) is not "another goal".
+From the command line `study loop` does the same: a weighted goal's scales are measured once and kept in the file, as
+in the app.
 
 ### One table from the round, and its check
 

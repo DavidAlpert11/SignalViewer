@@ -176,6 +176,8 @@ export const useSweeps = create<SweepsState>((set, get) => {
     goalMore: false,
     narrowOpen: false,
     setLeftHidden: (hidden) => { setPref("sv3.swLeftHidden", hidden); set({ leftHidden: hidden }); },
+    emptyHidden: {},
+    setEmptyHidden: (tableId, hidden) => set({ emptyHidden: { ...get().emptyHidden, [tableId]: hidden } }),
     restoring: false,
     reopenLast: async () => {
       // TR8: studies already opened this start (by hand, an example) are this start's work - the area mounted again
