@@ -26,6 +26,8 @@
 
 - **Sweeps: when it is not known yet what your program writes**, the app offers one run first, adds the outputs it found, and takes you to choose what is best. A round whose rows do not match its runs asks: *Count by number*, or *Leave out* - then the same sets are offered again as a new round.
 
+- **Sweeps: a field's example no longer disappears when you start to type.** It stands beside the field while the cursor is in it, in words ("20 to 80 step 10"), made of your column's own numbers, and can be put in or copied.
+
 ### Fixed
 
 - **Sweeps: results are read from the folder your command really writes to**, also when it adds to `{{results_dir}}` (`{{results_dir}}\\round{{round}}`, a folder for each run); every such run was reported as missing. The app says that `{{results_dir}}` has the round in it already, and offers to take a second one out.

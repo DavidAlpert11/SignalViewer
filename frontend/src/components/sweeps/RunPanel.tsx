@@ -42,6 +42,7 @@ import ConvergenceChart from "./ConvergenceChart";
 import LoopSection, { RunUntil } from "./LoopSection";
 import NextChoice, { Branches, PoolTake, StopWhen, StrategySelect } from "./NextChoice";
 import ScenarioChoice from "./ScenarioChoice";
+import { Example } from "./Example";
 
 let confirmedThisSession = false;                // W17: the launcher command is shown once per session
 /** The round the main button runs, and whether it is round 1 of a study from nothing. */
@@ -382,10 +383,12 @@ function TakeFromEnvelope() {
     <span className="tk" data-how={how}>
       <select className="tk-how" value={how} aria-label={t("tkTake")} title={t(HOWS.find((h) => h.how === how)!.tip)} onChange={(e) => choose(e.target.value as RoundPick["how"] | "grid")}>
         {HOWS.map((h) => <option key={h.key} value={h.how}>{t(h.key)}</option>)}</select>
-      {how === "where" && <Field num value={pick?.where ?? ""} label={t("tkWhere")} ph={t("tkWherePh")} className="tk-where" onDone={(v) => setTake({ ...pick!, where: v.trim() })} />}
+      {how === "where" && <Field num value={pick?.where ?? ""} label={t("tkWhere")} className="tk-where" onDone={(v) => setTake({ ...pick!, where: v.trim() })} />}
+      {how === "where" && <Example say="where" field="conditions" />}
       {how === "where" && <FieldHelp field="conditions" />}
-      {pick && how !== "all" && <Field num value={pick.n ? String(pick.n) : ""} label={t("tkN")} className="tk-n" ph={how === "where" ? "∞" : "20"}
+      {pick && how !== "all" && <Field num value={pick.n ? String(pick.n) : ""} label={t("tkN")} className="tk-n" ph={how === "where" ? "∞" : undefined}
         onDone={(v) => setTake({ ...pick, n: v.trim() && Number.isFinite(+v) ? Math.max(1, Math.round(+v)) : null })} />}
+      {pick && how !== "all" && how !== "where" && <Example say="howMany" text="20" />}
       {pick && how !== "all" && how !== "where" && <FieldHelp field="round_size" onPut={(v) => setTake({ ...pick, n: Number(v) })} />}
     </span>
   );

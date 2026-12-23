@@ -21,6 +21,7 @@ import { EMPTY_LINE, type LineState } from "../../sweeps/startLine";
 import LineRead from "./StartCommand";
 import SampleTable from "./SampleTable";
 import StartBuild from "./StartBuild";
+import { Example } from "./Example";
 
 /** `leave`: what the welcome does before something else opens; `fromMenu`: shown over an open study (File ▾ New study…). */
 export default function StartScreen({ leave, fromMenu }: { leave: () => void; fromMenu: boolean }) {
@@ -97,8 +98,9 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
         <section className="sw-way" data-start="program">
           <h2 className="eyebrow">{t("ssRunTitle")}</h2>
           {!reading && <button className="btn primary sw-start ss-paste" disabled={busy} onClick={() => { void paste(); }}>{t("ssRunPaste")}</button>}
-          <textarea ref={box} className="su-in ss-line" dir="ltr" rows={reading ? 1 : 2} value={text} spellCheck={false} placeholder={t("ssRunPh")} aria-label={t("ssRunLabel")} title={t("ssRunLabel")}
+          <textarea ref={box} className="su-in ss-line" dir="ltr" rows={reading ? 1 : 2} value={text} spellCheck={false} aria-label={t("ssRunLabel")} title={t("ssRunLabel")}
             onChange={(e) => typed(e.target.value)} />
+          <Example say="line" text={t("ssRunPh")} always />
           {reading ? <>
             <button type="button" className="btn ghost sm ss-back" onClick={() => { setText(""); setLine(EMPTY_LINE); }}>{t("ssBack")}</button>
             <LineRead text={text} state={line} setState={setLine} onDone={() => {}} />

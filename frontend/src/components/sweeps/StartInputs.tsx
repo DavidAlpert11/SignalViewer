@@ -1,18 +1,21 @@
 /* D5: an input's row on the start screen - its values to run (as people say them, understood beside the box) and who
    sets it: *It is chosen* / *Must hold in all* / it stays as it is. The app never picks; what is open is said by the
    way on. Used under a pasted line (StartCommand) and in *Build it with me* (StartBuild). */
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useT, type TFn } from "../../i18n";
 import type { ReadValues } from "../../sweeps/helpApi";
+import { oneInput } from "../../sweeps/example";
 import type { Answer, Kind } from "../../sweeps/startLine";
 import { useReadValues } from "../../sweeps/useHelp";
 import { ReadLine } from "./FieldHelp";
+import { Example } from "./Example";
 
 export function InputAnswer({ name, value, answer, onAnswer, now }: { name: string; answer?: Answer; onAnswer: (a: Answer) => void;
   /** the value it has in the line; none in *Build it with me*, where nothing can stay */
   value?: string; now?: boolean }) {
   const t = useT();
   const typed = answer?.values ?? "";
+  const own = useMemo(() => oneInput(name, value), [name, value]);             // the example is made of the line's own value
   const reading = useReadValues(typed, answer?.kind === "hold");           // (a scenario's values can be words)
   useEffect(() => {
     if (reading && reading.typed.trim() === typed.trim() && (answer?.count ?? null) !== countOf(reading)) onAnswer({ ...answer, count: countOf(reading) });
@@ -22,8 +25,9 @@ export function InputAnswer({ name, value, answer, onAnswer, now }: { name: stri
   return (
     <div className="ss-input" data-input={name} data-open={now ? "1" : undefined}>
       <div className="ss-input-row">
-        <input className="su-in ss-values" dir="auto" value={typed} placeholder={value ?? t("ssValuesPh")} aria-label={t("ssValuesFor", { name })} title={t("ssValuesPh")}
+        <input className="su-in ss-values" dir="auto" value={typed} placeholder={t("plEnvelope")} aria-label={t("ssValuesFor", { name })} title={t("ssValuesPh")}
           onChange={(e) => onAnswer({ ...answer, values: e.target.value, count: null, kind: answer?.kind === "stays" ? undefined : answer?.kind })} />
+        <Example say="values" field="values" column={name} study={own} />
         <span className="seg" role="group" aria-label={t("ssKindFor", { name })}>
           {kinds.map(([k, label]) => <button key={k} type="button" className={`btn sm${answer?.kind === k ? " on" : ""}`} data-kind={k} aria-pressed={answer?.kind === k}
             onClick={() => onAnswer(k === "stays" ? { kind: k } : { ...answer, kind: k })}>{label}</button>)}

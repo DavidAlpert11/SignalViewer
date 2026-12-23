@@ -10,6 +10,7 @@ import { SET_OPS, type Derived, type SetOp } from "../../sweeps/model";
 import { fmtValue } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { groupLabel } from "../../sweeps/view";
+import { Example } from "./Example";
 
 /** the formula's functions (svcore/sweep/derived.py `_FUN`), each with its line of help */
 const FUNCS: { name: string; key: TKey }[] = [
@@ -75,6 +76,9 @@ export default function DerivedEditor({ study, edit, preset, onDone }: { study: 
     return [...cols, ...fns].slice(0, MAX_SUGG);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [word, study.columns, named.join("\u241f"), t]);
+  // the example of the formula, of this table's own numbers
+  const nums = study.columns.filter((c) => c.kind === "number" && (c.role === "output" || c.role === "param") && IDENT.test(c.name)).map((c) => c.name);
+  const ownFormula = nums.length > 1 ? `${nums[nums.length - 1]} / ${nums[0]}` : "range_m / payload_kg";
   const take = (s: Sugg) => {
     if (!word) return;
     const start = word.start;
@@ -120,13 +124,13 @@ export default function DerivedEditor({ study, edit, preset, onDone }: { study: 
         <button role="radio" aria-checked={kind === "row"} className={kind === "row" ? "on" : ""} onClick={() => setKind("row")}>{t("swNewPerRun")}</button>
         <button role="radio" aria-checked={kind === "set"} className={kind === "set" ? "on" : ""} onClick={() => setKind("set")}>{t("swNewPerSet")}</button>
       </div>
-      <label>{t("swNewName")}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "row" ? "range_per_kg" : "range_hot_min"} /></label>
+      <label>{t("swNewName")}<input value={name} onChange={(e) => setName(e.target.value)} /><Example say="newName" text={kind === "row" ? "range_per_kg" : "range_hot_min"} /></label>
       {clash && <p className="sw-warn">{t("swNameTaken", { n: nm })}</p>}
       {kind === "row" ? (
         <>
           <label>{t("swFormula")}
             <span className="sw-complete">
-              <input ref={input} value={expr} placeholder="range_m / payload_kg" spellCheck={false} dir="ltr" autoComplete="off"
+              <input ref={input} value={expr} spellCheck={false} dir="ltr" autoComplete="off"
                 role="combobox" aria-expanded={open && suggs.length > 0} aria-autocomplete="list"
                 onChange={(e) => { setExpr(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); setOpen(true); setAt(0); }}
                 onSelect={(e) => setCaret((e.target as HTMLInputElement).selectionStart ?? 0)}
@@ -138,6 +142,7 @@ export default function DerivedEditor({ study, edit, preset, onDone }: { study: 
                   else if (e.key === "Tab" || e.key === "Enter") { e.preventDefault(); take(suggs[at]); }
                   else if (e.key === "Escape") { e.stopPropagation(); setOpen(false); }
                 }} />
+              <Example say="formula" text={ownFormula} />
               {open && suggs.length > 0 && (
                 <ul className="sw-complete-list" role="listbox">
                   {suggs.map((s, i) => (

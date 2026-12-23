@@ -22,6 +22,7 @@ import { FieldHelp, ReadLine } from "./FieldHelp";
 import { CommandField } from "./CommandField";
 import { CommandTools } from "./CommandTools";
 import type { CommandPreview as Preview, TryRun } from "../../sweeps/studyTypes";
+import { Example } from "./Example";
 
 type Part = Preview["runs"][number]["parts"][number];
 /** the built-in placeholders with words of their own (suPart_<name>) */
@@ -87,7 +88,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
         {editing && <div className="rn-edit-box">
           <CommandTools caret={() => caret.current} onCaret={(at) => { caret.current = at; }} />
           <CommandField onCaret={(at) => { caret.current = at; }} value={typed} label={t("rxCommand")}
-            ph={where === "pc" ? "-o {{results_dir}} {{param_pairs}}" : "--list {{params_files}}"} onDone={(v) => editStudy((x) => setRest(x, v))} />
+            ex={where === "pc" ? "-o {{results_dir}} {{param_pairs}}" : "--list {{params_files}}"} onDone={(v) => editStudy((x) => setRest(x, v))} />
           {where === "pc" && study.launcher?.submit?.some((a) => a.includes("{{params_file")) && <p className="card-meta">{t("suRunHint")}</p>}
           {there && <div className="su-parts-box"><p className="card-meta">{t("rxNames")}</p>
             {table(run.parts.filter((x) => x.used))}
@@ -127,7 +128,8 @@ export function SourceCell({ name, all, found }: { name: string; all: string[]; 
   const file = src[name] ?? "";
   return (
     <div className="su-source" data-source={name}>
-      <Field num value={file} label={t("suSourceOf", { n: name })} className="su-source-file" ph="../model/config.xml" onDone={(v) => editStudy((x) => setSource(x, name, v))} />
+      <Field num value={file} label={t("suSourceOf", { n: name })} className="su-source-file" onDone={(v) => editStudy((x) => setSource(x, name, v))} />
+      <Example say="file" field="file" column={name} />
       {f && <SourceSay f={f} />}
       {file && !all.every((c) => src[c] === file) && <button className="linklike su-source-all" title={t("suSourceAllTip")}
         onClick={() => editStudy((x) => setSources(x, all, file))}>{t("suSourceAll")}</button>}

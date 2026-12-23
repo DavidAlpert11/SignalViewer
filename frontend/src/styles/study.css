@@ -576,3 +576,11 @@
 .ss-sample-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-s); font-family: var(--mono); }
 .ss-sample-kinds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .ss-lost-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); padding: var(--sp-1_5) var(--sp-2); border-radius: var(--r-s); background: color-mix(in srgb, var(--warn) 9%, transparent); }
+
+/* Rule S: a field's example beside it - floating by the field that has the cursor, or a line under the one field of a screen */
+.ex-box { position: fixed; z-index: 1000; max-width: min(460px, calc(100vw - 16px)); width: max-content; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-m);
+  background: var(--raised); box-shadow: var(--shadow-md); color: var(--ink); font-size: var(--fs-s); font-weight: 400; line-height: 1.6; text-align: start; white-space: normal; outline: 0; user-select: text; }
+.sw-way .ex-line, .ex-line { margin: 0; font-size: var(--fs-s); line-height: 1.7; color: var(--ink); user-select: text; }
+.ex-say { color: var(--muted); }
+.ex-line .ex-text, .ex-box .ex-text { display: inline; margin: 0; font-size: var(--fs-s); font-family: var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; padding: 1px var(--sp-1); border-radius: var(--r-s); background: var(--panel-2); color: var(--ink); }
+.ex-btn { margin-inline-start: var(--sp-1); }

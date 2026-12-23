@@ -309,10 +309,10 @@ export const he: typeof en = {
   plNoValuesYet: "עוד לא הוקלדו ערכים",
   plContinuous: "רציף",
   plCount: "כמות",
-  plWiden: "הערכים שבנתונים - הקלידו עוד כדי להריץ",
+ 
   plEnvelope: "ערכים להריץ",
   plEnvelopeTip: "הערכים להריץ: רשימה (20, 40, 60) או טווח עם צעד (20 עד 80 בקפיצות של 10, או 20:10:80), או שניהם. מתחת לשדה כתוב מה הובן.",
-  plSeen: "בנתונים: {list}",
+ 
   plWritten: "נכתב בכל ריצה",
   plNotUsed: "לא בשימוש",
   plEmpty: "אין עדיין עמודות: הקלידו שם למעלה, או הדביקו את שורת הכותרות של קובץ תוצאות.",
@@ -337,9 +337,9 @@ export const he: typeof en = {
   wlFolderRecs: "הקלטות (מסוכמות, שורה לכל אחת)",
   suTitle: "הגדרת המחקר",
   suName: "שם המחקר",
-  suNamePh: "למשל כיוונון גלגול",
+ 
     suRemove: "הסרת {name}",
-  suConstraintsPh: "למשל kp_roll * ki_roll < 0.01",
+ 
   suOpenGoal: "לעמודות ומטרה",
   suThisPc: "המחשב הזה", suFarm: "משגר החווה",
   suWorkers: "במקביל",
@@ -525,7 +525,7 @@ export const he: typeof en = {
   tkSpread: "פיזור", tkSpreadTip: "צירופים מפוזרים באופן אחיד על כל הערכים (אותם צירופים בכל פעם).",
   tkWhere: "לפי תנאי", tkWhereTip: "רק הצירופים שבהם תנאי על הקלטים מתקיים.",
   tkAll: "הכול", tkAllTip: "כל צירוף של הערכים שהוקלדו שעוד לא רץ.",
-  tkN: "כמה צירופים", tkWherePh: "Kd > 10 and wind == 5",
+  tkN: "כמה צירופים",
   tkMany: "יותר מ-10,000 ריצות בסבב אחד: קחו פחות, או ודאו שלמחשב (או לחווה) יש את הזמן.",
   tkCapped: "נעצר אחרי שנבדקו {n} צירופים - התנאי התאים רק לאלה.",
   tkContinuous: "{names}: טווח בלי צעד (רציף) - רק פיזור לוקח ממנו.",

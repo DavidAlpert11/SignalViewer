@@ -13,6 +13,7 @@ import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { Field } from "./Field";
 import { ReadLine } from "./FieldHelp";
+import { Example } from "./Example";
 
 const READ_MS = 250;
 /** what the server read already, by the text and whether words are values here: every row asks when the screen opens */
@@ -50,7 +51,7 @@ const draftKey = (name: string): string => `${useStudyPanel.getState().path}|${u
 /** The values to run of one input. A text in the app's own syntax is written as it is; other words are read by the
  *  server and written in it, one Undo step; a question is asked under the field, never taken as one value. `words`: text
  *  values are values here. onDone: written after a choice (the caller puts the focus back). */
-export function ValuesCell({ name, value, words, held, label, ph, warn, onEnter, onDone }: { name: string; value: string; words: boolean; held: boolean; label: string; ph: string; warn: boolean; onEnter: () => void; onDone: () => void }) {
+export function ValuesCell({ name, value, words, held, label, seen, choices, warn, onEnter, onDone }: { name: string; value: string; words: boolean; held: boolean; label: string; seen?: string; choices: boolean; warn: boolean; onEnter: () => void; onDone: () => void }) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const turn = useRef(0);                                  // a later typing, or a choice, makes an earlier answer late
@@ -85,10 +86,11 @@ export function ValuesCell({ name, value, words, held, label, ph, warn, onEnter,
   const put = (x: string) => { turn.current++; if (x === value) { drafts.delete(draftKey(name)); setLive(null); redraw(); } else write(x); onDone(); };
   return (
     <>
-      <input key={shown} ref={input} className={`su-in pl-text${warn ? " warn" : ""}`} defaultValue={shown} aria-label={label} placeholder={ph} dir="ltr"
+      <input key={shown} ref={input} className={`su-in pl-text${warn ? " warn" : ""}`} defaultValue={shown} aria-label={label} dir="ltr"
         onChange={(e) => { turn.current++; setLive(e.target.value); }}
         onBlur={(e) => { if (live !== null) commit(e.target.value); }}
         onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); if (!e.ctrlKey && !e.metaKey) onEnter(); } }} />
+      {seen ? <Example say="seen" text={seen} /> : choices ? <Example say="option" text="A, B" /> : <Example say={held ? "scenario" : "values"} field="values" column={name} />}
       {/* a choice is pressed with the caret still in the field: leaving it would write the text the choice replaces */}
       {!!text.trim() && reading && <span className="pl-read" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}><ReadLine reading={reading} onPut={put} /></span>}
       {draft !== null && value && <span className="sw-warn pl-not-taken">{t("ecNotTaken", { v: `\u2068${value}\u2069` })}</span>}

@@ -11,6 +11,7 @@ import { useLate } from "../../sweeps/useHelp";
 import { notifyError } from "../../sweeps/notify";
 import { openOf, wireAnswers, type Answer } from "../../sweeps/startLine";
 import { InputAnswer, OpenLine } from "./StartInputs";
+import { Example } from "./Example";
 
 const PROGRAM_EXTS = [".exe", ".bat", ".cmd", ".py", ".sh", ".jar", ".m", ""];
 
@@ -60,13 +61,15 @@ export default function StartBuild({ onDone, onBack }: { onDone: () => void; onB
       <div className="ss-build-cols">
         <div className="ss-build-form">
           <label className="ss-field"><b>{t("ssBuildProgram")}</b>
-            <span className="ss-input-row"><input autoFocus className="su-in ss-program" dir="ltr" value={program} placeholder={t("ssBuildProgramPh")} onChange={(e) => setProgram(e.target.value)} />
+            <span className="ss-input-row"><input autoFocus className="su-in ss-program" dir="ltr" value={program} onChange={(e) => setProgram(e.target.value)} />
+              <Example say="program" text={"C:\\work\\bin\\Program.exe"} />
               <button type="button" className="btn outline sm ss-browse" onClick={() => { void browse(); }}>{t("ssBrowse")}</button></span></label>
           <div className="ss-field" ref={list}><b>{t("ssBuildNames")}</b>
             {rows.map((x, i) => (
               <div key={x.id} className="ss-build-row">
-                <input className="su-in ss-name" dir="ltr" value={x.name} placeholder={i ? "" : t("ssBuildNamePh")} aria-label={t("ssNameOf")} onChange={(e) => set(x.id, { name: e.target.value })}
+                <input className="su-in ss-name" dir="ltr" value={x.name} aria-label={t("ssNameOf")} onChange={(e) => set(x.id, { name: e.target.value })}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); list.current?.querySelectorAll<HTMLInputElement>(".ss-name")[i + 1]?.focus(); } }} />
+                <Example say="column" text={["azimuth", "distance", "wind"][i] ?? "gain"} />
                 {x.name.trim() && <InputAnswer name={x.name.trim()} answer={x.answer} onAnswer={(a) => set(x.id, { answer: a })} now={openOf(x.name, x.answer, false) === "kind"} />}
                 {x.name.trim() && <button type="button" className="iconbtn sm" aria-label={t("ssBuildRemove", { name: x.name })} title={t("ssBuildRemove", { name: x.name })}
                   onClick={() => setRows((xs) => xs.filter((y) => y.id !== x.id))}><Icon.X width={12} height={12} /></button>}
