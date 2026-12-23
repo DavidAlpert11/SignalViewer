@@ -31,6 +31,7 @@ TEXTS = {
     "unknown_names": "The command asks for {names}, and there is no such column.",
     "unsent": "The command does not send {columns}: the program would never know their values.",
     "one_file": "Every run would write the same file: {words} is the same in all of them.",
+    "round_twice": "The round is in the folder twice: {words} adds it to a results folder that has it already. It works as it is.",
     "fixed_folder": "Every round would write to the same folder: {words} is typed as it is.",
     "same_command": "Every run would get the same command: nothing in it differs between them.",
     "no_program_folder": "The results go into the program's folder, and it is not known which: say where the program is run from.",
@@ -149,6 +150,9 @@ def _command(s: studies.Study, study: Dict[str, Any], names: Any, path: str, say
     if place:
         fix = {"code": "put_words", "args": {"fixes": [{k: f[k] for k in ("at", "arg", "words", "put")} for f in place["fixes"]]}}
         say(place["code"], "error", here, fix, words=place["words"], put=place["put"])
+    twice = launcher.round_twice(s)
+    if twice:
+        say("round_twice", "info", here, {"code": "put_words", "args": {"fixes": [{**twice, "put": twice["arg"]}]}}, words=twice["words"], put=twice["arg"])
     if unsent and not (place and place["code"] == "same_command"):
         say("unsent", "error", here, {"code": "put_words", "args": {"fixes": [{"at": len(submit), "arg": "{{param_pairs}}", "words": "", "put": "{{param_pairs}}"}]}}, columns=unsent)
     where = launcher.program_dir(s)
