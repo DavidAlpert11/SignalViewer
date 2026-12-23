@@ -21,11 +21,39 @@ const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+
 // SX9: each way of choosing the next round, its guided example
 const BY_CASE = { pool: "next_pool", near: "next_near", genetic: "next_genetic", external: "next_optimizer", manual: "next_manual" } as const;
 
+/** What chooses the next round - one list (RN-2: in the round's bar; before round 1 in the fold of the rounds after it). */
+export function StrategySelect() {
+  const t = useT();
+  const on: Strategy = useStudyPanel((x) => x.study?.next?.strategy) ?? "near";
+  return (
+    <select className="lp-strategy" value={on} aria-label={t("lpChosenBy")} onChange={(e) => editStudy((x) => setNext(x, { strategy: e.target.value as Strategy }))}>
+      {CHOICES.map((c) => <option key={c} value={c}>{t(`lpBy_${c}`)}</option>)}
+    </select>
+  );
+}
+
+/** How much of the envelope's next part a round takes. */
+export function PoolTake() {
+  const t = useT();
+  const next = useStudyPanel((x) => x.study?.next) ?? {};
+  const pick = next.pick ?? null;
+  if (next.strategy !== "pool") return null;
+  return (
+    <>
+      <select className="lp-take-how" value={pick?.how === "spread" ? "spread" : "first"} aria-label={t("lpTake")}
+          onChange={(e) => editStudy((x) => setNext(x, { pick: { how: e.target.value as "first" | "spread", n: pick?.n ?? next.batch ?? 20 } }))}>
+          <option value="first">{t("tkFirst")}</option><option value="spread">{t("tkSpread")}</option></select>
+        <Field num value={String(pick?.n ?? next.batch ?? 20)} label={t("lpTakeHowMany")} className="lp-take-n"
+          onDone={(v) => editStudy((x) => setNext(x, { pick: { how: pick?.how === "spread" ? "spread" : "first", n: Math.max(1, Math.round(num(v) ?? 20)) } }))} /> {t("rnSets")}
+    </>
+  );
+}
+
+/** What the chosen way needs, and what it is. */
 export default function NextChoice() {
   const t = useT();
   const next = useStudyPanel((x) => x.study?.next) ?? {};
   const on: Strategy = next.strategy ?? "near";
-  const pick = next.pick ?? null;
   const gen = next.genetic ?? {};
   // EV6: empty = the default (shown as the placeholder); whole numbers, a share of 0..1 for the mutation
   const genField = (k: keyof GeneticSettings, label: TKey, ph: string, fix: (v: number) => number) => (
@@ -34,19 +62,7 @@ export default function NextChoice() {
         onDone={(v) => { const x = num(v); editStudy((s) => setNext(s, { genetic: { [k]: x === null ? null : fix(x) } })); }} /></label>);
   return (
     <div className="lp-choice" data-strategy={on}>
-      <div className="su-row">{t("lpChosenBy")}
-        <div className="seg lp-strategy" role="group" aria-label={t("lpChosenBy")}>
-          {CHOICES.map((c) => <button key={c} data-strategy={c} className={on === c ? "on" : ""} aria-pressed={on === c}
-            onClick={() => editStudy((x) => setNext(x, { strategy: c }))}>{t(`lpBy_${c}`)}</button>)}
-        </div></div>
       <p className="card-meta lp-choice-hint">{t(`lpByHint_${on}`)} <TryIt id={BY_CASE[on]} /></p>
-      {on === "pool" && <div className="su-row">{t("lpTake")}
-        <Field num value={String(pick?.n ?? next.batch ?? 20)} label={t("lpTake")} className="lp-take-n"
-          onDone={(v) => editStudy((x) => setNext(x, { pick: { how: pick?.how === "spread" ? "spread" : "first", n: Math.max(1, Math.round(num(v) ?? 20)) } }))} />
-        <div className="seg lp-take-how" role="group" aria-label={t("lpTake")}>
-          {(["first", "spread"] as const).map((h) => <button key={h} data-how={h} className={(pick?.how ?? "first") === h ? "on" : ""}
-            aria-pressed={(pick?.how ?? "first") === h} onClick={() => editStudy((x) => setNext(x, { pick: { how: h, n: pick?.n ?? next.batch ?? 20 } }))}>{t(h === "first" ? "tkFirst" : "tkSpread")}</button>)}
-        </div></div>}
       {on === "genetic" && <div className="lp-genetic">
         {genField("population", "lpGenPopulation", String(next.batch ?? 20), (x) => Math.max(2, Math.round(x)))}
         {genField("mutation", "lpGenMutation", "0.3", (x) => Math.min(1, Math.max(0, x)))}

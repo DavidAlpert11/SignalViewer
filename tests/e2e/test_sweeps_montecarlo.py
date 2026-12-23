@@ -94,7 +94,7 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
 
     # D4: Run settings - this PC, no number typed: the default as the field's placeholder; a number overrides it
     _flow(pg, "next")
-    pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
+    pg.locator(".su-more").evaluate("d => { d.open = true }")
     pg.locator(".sw-run .su-where [data-where='pc']").click()
     pg.locator(".su-more").evaluate("d => { d.open = true }")
     pg.wait_for_selector(".su-workers")
@@ -105,6 +105,7 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     pg.wait_for_function(f"{STUDY}.launcher.local_workers === 3")
     _field(pg, ".su-workers", "")
     pg.wait_for_function(f"!('local_workers' in {STUDY}.launcher)")
+    pg.locator(".su-more").evaluate("d => { d.open = true }")
     pg.locator(".sw-run .su-where [data-where='farm']").click()
     pg.wait_for_function(f"{STUDY}.launcher.submit_returns === 'done'")
 

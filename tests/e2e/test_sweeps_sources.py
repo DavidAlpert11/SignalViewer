@@ -19,12 +19,11 @@ def test_a_file_per_variable_the_program_folder_and_a_relative_path(pg, tmp_path
     pg.set_viewport_size({"width": 1500, "height": 1000})
     _open_case(pg, "own_format")
     _flow(pg, "next")
-    pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
-    pg.wait_for_selector(".su-cmds[data-runs='3']")
+    pg.wait_for_selector(".su-cmds[data-run='1']")
     folder = str(tmp_path / "bin").replace(os.sep, "/")
+    pg.locator(".su-more > summary").click()                           # Advanced options: where each run starts
     _field(pg, ".su-program-folder", folder)
     pg.wait_for_function(f"window.__svStudy.state().study.launcher.workdir?.folder === {json.dumps(folder)}")
-    pg.locator(".su-results-more > summary").click()
     pg.locator(".su-send-path [data-path=relative]").click()
     pg.wait_for_function(f"/-o [.][.].*stat.round_1 /.test({CMD})")
     _flow(pg, "columns")                                               # where the variable is defined
@@ -46,11 +45,10 @@ def test_a_file_per_variable_the_program_folder_and_a_relative_path(pg, tmp_path
     pg.screenshot(path="/tmp/src_he.png")
     _field(pg, ".su-source[data-source=azimuth] .su-source-file", "")
     pg.wait_for_function("!('azimuth' in window.__svStudy.state().study.launcher.sources)")
-    # Run settings: the command has it, and only what is wrong is said there
+    # Next runs: the command has it, and only what is wrong is said there
     _flow(pg, "next")
-    pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
-    pg.wait_for_selector(".su-cmds[data-runs='3']")
+    pg.wait_for_selector(".su-cmds[data-run='1']")
     pg.wait_for_function(f"{CMD}.includes(' cfg/scen.xml:distance ')")
     pg.wait_for_selector(".su-source-bad")
     assert pg.locator(".su-source-bad").count() == 1 and "no.xml" in pg.locator(".su-source-bad").inner_text()
-    pg.locator(".su-how").screenshot(path="/tmp/src_he2.png")
+    pg.locator(".rc-how").screenshot(path="/tmp/src_he2.png")

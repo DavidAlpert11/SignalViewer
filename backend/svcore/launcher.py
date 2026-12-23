@@ -304,7 +304,7 @@ FARM_KEYS = ("submit_returns", "poll", "cancel")     # a study that names one ru
 def default_workers(s: studies.Study) -> Optional[int]:
     """A4: the pool size a study gets when it runs per run on this PC (`submit_mode: "run"`, not a wrapper, no farm
     keys) and sets no `local_workers` - so a round never goes one run at a time by accident; None otherwise (it set
-    its own, or the runs are not started here one per run). Shown in Run settings (loop.progress `launcher`)."""
+    its own, or the runs are not started here one per run). Shown in Next runs (loop.progress `launcher`)."""
     L = s.launcher
     if L.local_workers or L.submit_mode != "run" or L.run_as == "wrapper" or any(L.extra.get(k) for k in FARM_KEYS):
         return None
@@ -356,8 +356,8 @@ def results_dir(s: studies.Study, table: str, k: Optional[int] = None) -> str:
         if "program_dir" in ph.names(R["dir"]):
             vals["program_dir"] = program_dir(s)
             if not vals["program_dir"]:
-                raise LauncherError("The results go into the program folder, and it is not given: Run settings > Folders > "
-                                    "Program folder.")
+                raise LauncherError("The results go into the program folder, and there is no Program folder: "
+                                    "give the program with its folder in Next runs > 1 The program.")
         d = ph.render(R["dir"], vals, "raw", "results.dir")
         return os.path.normpath(d if os.path.isabs(d) else os.path.join(s.folder, d))
     pat = ph.render(s.launcher.results.glob, {"run_id": "*", "table": table}, "raw", "results.glob")
@@ -422,7 +422,7 @@ def run_command(s: studies.Study, vals: Dict[str, Any], lists: Dict[str, List[st
     if cfg["folder"]:
         start = program_dir(s)
         if not os.path.isdir(start):
-            raise LauncherError(f"There is no program folder {start}: check it in Run settings > Program folder.")
+            raise LauncherError(f"There is no program folder {start}: check it in Next runs > 1 The program.")
     elif cfg["in_program"]:
         start = program_folder(args)
     if cfg["relative"]:
@@ -448,7 +448,7 @@ def program_folder(args: Sequence[str]) -> str:
     n = _program_words(args)
     prog = args[n - 1] if n <= len(args) else ""
     if not os.path.isabs(prog) or not os.path.isfile(prog):
-        raise LauncherError(f"Run settings say the program starts in its own folder, but there is no file {prog or '(none)'}. "
+        raise LauncherError(f"The study says the program starts in its own folder, but there is no file {prog or '(none)'}. "
                             "Give the command the program's full path, e.g. \"C:/Tools/bin/Program.exe\" "
                             "(or {{study_dir}}/bin/Program.exe).")
     return os.path.dirname(os.path.abspath(prog))
@@ -870,7 +870,7 @@ def running(s: studies.Study, k: Optional[int] = None) -> bool:
     return bool(th and th.is_alive())
 
 
-# SM-E4: the placeholders worth offering beside the ones a command uses (Run settings' table of what each is)
+# SM-E4: the placeholders worth offering beside the ones a command uses (Next runs' table of what each is)
 PARTS_OFFERED = ("param_pairs", "param_count", "results_dir", "results_file", "run_index", "run_id", "seed", "mc_index",
                  "mc_count", "round", "table", "round_dir", "study_dir")
 TRY_FOLDER = "next/try_run"                 # the app's own: emptied before each try
@@ -964,7 +964,7 @@ def numbered(s: studies.Study, cfg: Dict[str, str], args: List[str], start: str,
     """A run's command by its number: (what is started, the JSON file, the run's entry in it - the arguments)."""
     if run_settings(s)["per_run"]:
         raise LauncherError("A run by its number reads its command from one file in the folder the program starts in, so it "
-                            "does not go with a work folder per run: turn one of them off in Run settings.")
+                            "does not go with a work folder per run: turn one of them off in Next runs > Advanced options.")
     f = ph.render(cfg["file"], {"study_dir": s.folder, "round": k}, "raw", "by_number.file")
     n = _program_words(args)
     return [*args[:n], cfg["flag"], str(index)], os.path.normpath(os.path.join(start, f)), command_text(args[n:])
@@ -1016,6 +1016,21 @@ def unsent_inputs(s: studies.Study) -> List[str]:
     return out
 
 
+def _program_there(args: Sequence[str], start: str) -> Dict[str, Any]:
+    """RN-2: what a run's command starts - its program, or the script given to python - as a full path, and whether it
+    is there (None: it cannot be told, e.g. a python module)."""
+    n = _program_words(args)
+    own = list(args[:len(study_cli())]) == study_cli()
+    if not own and any(a in ("-m", "-c") for a in args[1:n]) or n > len(args):
+        return {"path": command_text(args[:n]), "found": None}
+    prog = args[n - 1]
+    full = os.path.normpath(os.path.join(start, prog))
+    if os.path.isfile(full) or (os.name == "nt" and os.path.isfile(full + ".exe")):
+        return {"path": full, "found": True}
+    on_path = shutil.which(prog) if n == 1 and not re.search(r"[\\/]", prog) else None
+    return {"path": on_path or full, "found": bool(on_path)}
+
+
 def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Proposal]) -> Dict[str, Any]:
     """SM-E3: what would be started for these runs - each one's full command, its values, and what looks wrong before
     anything runs (`problems`: the program is not there; `unsent`: inputs the command and its parameters file do not
@@ -1031,6 +1046,7 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
     problems: List[str] = []
     unsent: List[str] = []
     placed = True                                    # the folder the runs start in is known
+    program: Optional[Dict[str, Any]] = None         # RN-2: the program as it would be started, and whether it is there
     for p in runs if per_run else runs[:1]:
         t = next(x for x in s.tables if x.id == p.table)
         vals, lists = run_placeholders(s, r, p, rdir)
@@ -1048,6 +1064,8 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
                 problems.append(str(e))
                 placed = False
                 args = ph.render_args(L.submit, full, lists)
+                if args and run_settings(s)["folder"] and not os.path.isdir(program_dir(s)):
+                    program = {"path": os.path.normpath(os.path.join(program_dir(s), args[min(len(args), _program_words(args)) - 1])), "found": False}
         else:
             args = ph.render_args(L.submit, {**_base_values(s, rdir, r.round, t.id), "sim_exe": _sim_exe(s, t), "params_files": lf},
                                   {"study_cli": study_cli()})
@@ -1057,6 +1075,8 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
             problems.append(f"There is no program {args[0]}: check the path in the command.")
         elif not problems and nw and run_settings(s)["folder"] and not os.path.isabs(args[0]) and not shutil.which(args[0]):
             problems.append(f"There is no program {args[0]} in the program folder {start}.")
+        if program is None and nw and placed and args:
+            program = _program_there(args, start) if s.path else {"path": "", "found": None}
         num = by_number(s) if not problems else None
         numbers = None
         if num:
@@ -1065,6 +1085,8 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
                 numbers = {"file": nfile, "key": str(vals["run_index"]), "value": entry}
             except LauncherError as e:
                 problems.append(str(e))
+        if program and program["found"] is False and not problems:
+            problems.append(f"There is no program {program['path']}: check it, or choose it with Browse.")
         carried = set(used) | set(ph.names(text))
         if "param_pairs" in used:
             carried |= {own for own, _c in pair_columns(s, p)}
@@ -1084,7 +1106,7 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
         out.append({"run_id": p.run_id, "run_index": vals["run_index"], "command": args, "command_text": command_text(args),
                     "values": dict(p.values), "cwd": start, "results_dir": results_dir(s, p.table, r.round), "parts": parts,
                     "numbers": numbers})
-    return {"round": r.round, "per_run": per_run, "runs": out, "problems": list(dict.fromkeys(problems)), "unsent": unsent,
+    return {"round": r.round, "per_run": per_run, "runs": out, "problems": list(dict.fromkeys(problems)), "unsent": unsent, "program": program,
             "sources": source_checks(s, out[0]["cwd"]) if nw and placed and out else [],
             "warnings": placeholder_clashes(s, list(runs))}
 
@@ -1108,7 +1130,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
                 os.makedirs(d, exist_ok=True)
             except OSError as e:
                 raise LauncherError(f"The results folder {d} cannot be made: {e.strerror or e}. Choose another folder in "
-                                    "Run settings > Where the runs write.") from None
+                                    "Next runs > 3 The results.") from None
     if not L.submit:
         raise LauncherError("The launcher block has no submit command: set it to your launcher's command line, "
                             "e.g. [\"C:/Tools/launcher.exe\", \"--exe\", \"{{sim_exe}}\", \"--list\", \"{{params_files}}\"].")
@@ -2278,7 +2300,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             runs[-1]["reason"] = bad_runs[p.run_id]
         elif state == "failed" and code == TIMED_OUT and run_limit:
             runs[-1]["reason"] = (f"ran longer than {run_limit:g} s (the run's time limit) and was stopped. Raise the limit in "
-                                  "Run settings, or see the run's log for where it hung.")
+                                  "Next runs > Advanced options, or see the run's log for where it hung.")
         if state == "failed" or (state == "done" and (not in_dir or p.run_id in in_rows)):
             p.state = state                      # (a result seen only by its name waits for the merged table)
         if state == "done" and not in_dir and res:

@@ -18,7 +18,8 @@ describe("Start from", () => {
   it("keeps the program of the command there is", () => {
     expect(programWord("")).toBe("Program.exe");
     expect(programWord("{{study_cli}} wrap x.py")).toBe("Program.exe");
-    expect(programWord('"C:/My Tools/sim.exe" -x 1')).toBe("C:/My Tools/sim.exe");
+    expect(programWord('"C:/My Tools/sim.exe" -x 1')).toBe('"C:/My Tools/sim.exe"');
+    expect(programWord("python sim.py -x 1")).toBe("python sim.py");
     const p = presets(study('"C:/My Tools/sim.exe" -x 1'));
     expect(p[0]).toEqual({ id: "pairs", command: `"C:/My Tools/sim.exe" ${PAIRS}` });
   });

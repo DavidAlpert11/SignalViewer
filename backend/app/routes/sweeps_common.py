@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from app.common import fail
 from svcore import study as studies
-from svcore import next_sets, run_pool, study_templates, sweeps_common
+from svcore import launcher, loop, next_sets, run_pool, study_templates, sweeps_common
 
 router = APIRouter()
 
@@ -48,16 +48,20 @@ def common(req: StudyReq):
         fail(400, str(e))
 
 
+class NextReq(StudyReq):
+    as_shown: bool = False                 # RN-2: the round Next runs' table shows (any strategy, the user's changes in it)
+
+
 @router.post("/api/sweeps/next-runs")
-def next_runs(req: StudyReq):
+def next_runs(req: NextReq):
     """W15: the next batch of candidate values of S, expanded to their runs; `write` also writes the round's
     files and the history into the saved study (as `study next`)."""
     s = study_of(req)
     if req.write and not s.path:
         fail(400, "Save the study first: the round's files are written next to it.")
     try:
-        return next_sets.next_runs(s, write=req.write)
-    except sweeps_common.StudyError as e:
+        return loop.write_next(s) if req.as_shown and req.write else next_sets.next_runs(s, write=req.write)
+    except (sweeps_common.StudyError, launcher.LauncherError) as e:
         fail(400, str(e))
 
 
@@ -344,7 +348,7 @@ def command_save(req: CommandTemplateReq):
         fail(400, f"The command could not be saved: it is not JSON ({e}).")
     keep = command_template(d.get("launcher") if isinstance(d, dict) else None)
     if not keep["submit"]:
-        fail(400, "There is no command to save: write it in Run settings first.")
+        fail(400, "There is no command to save: write it in Next runs first.")
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
