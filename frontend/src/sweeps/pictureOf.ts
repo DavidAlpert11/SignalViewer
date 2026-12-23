@@ -67,7 +67,7 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
     ?? s.answer!.sets.find((x) => x.group === "param")?.name;
   const x = input ? cols.get(input) : undefined;
   if (!x) return null;
-  const drawn = c.picture?.lines[x.name] ?? [], pts = (p: LinePoint[]) => p.map((q) => ({ x: q.x, y: q.run ? q.goal : null }));
+  const drawn = grey ? [] : c.picture?.lines[x.name] ?? []        /* it may be chance: no line to follow */, pts = (p: LinePoint[]) => p.map((q) => ({ x: q.x, y: q.run ? q.goal : null }));
   const lines: Line[] = drawn.filter((l) => (view.k === "main" && !alone) || l.n === 1).map((l) => ({ star: l.n === 1, plain: open, ...(alone ? {} : { label: name(l.n) }), pts: pts(l.points) }));
   const setAt = (i: number) => x.values[i];
   const marks: Mark[] = c.places.filter((p) => (view.k === "main" && !alone) || p.n === 1).map((p) => (p.n === 1 ? star(setAt(p.set), y.values[p.set]) : { kind: "num", n: String(p.n), x: setAt(p.set), y: y.values[p.set], text: val(y.values[p.set]) }));

@@ -5,7 +5,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
-from test_sweeps_flow import _bar_menu, _fresh, _step, _the_goal, _tab  # noqa: E402
+from test_sweeps_flow import _bar_menu, _fresh, _step, _the_goal, _tab, _groups, _holding  # noqa: E402
 
 
 def _rows(pg):
@@ -16,7 +16,7 @@ def _brush(pg):
     b = pg.locator(".pp canvas").bounding_box()
     x = b["x"] + 56
     pg.mouse.move(x, b["y"] + 50); pg.mouse.down(); pg.mouse.move(x, b["y"] + 150, steps=5); pg.mouse.up()
-    pg.wait_for_selector(".sw-plotbar .btn:has-text('Clear 1 filters')")
+    pg.wait_for_selector(".sw-pickbar .sw-clear")
 
 
 def test_old_study_opens_with_automatic_groups_only(pg):
@@ -36,8 +36,9 @@ def test_old_study_opens_with_automatic_groups_only(pg):
         if pg.locator(".sw-step-btn.on").get_attribute("data-step") == "results":
             break
     _step(pg, "results")
-    held = int(pg.locator(".sw-answer-n").inner_text().split()[0].replace(",", ""))
+    held = _holding(pg)
     _step(pg, "raw")
+    _groups(pg)
     pg.wait_for_selector(".sw-groups .sw-group[data-group='all']")
     assert pg.locator(".sw-groups .sw-group:not(.auto)").count() == 0
     holds = pg.locator(".sw-group[data-group='holds'] .sw-group-n").inner_text()
@@ -48,6 +49,7 @@ def test_brush_to_group_colour_eye_and_table(pg):
     _fresh(pg)
     _the_goal(pg)
     _step(pg, "raw")
+    _groups(pg)
     pg.wait_for_selector(".sw-table tbody tr")
     pg.locator(".sw-show select").select_option("all")                          # every set (Show: Holds first)
     pg.wait_for_function("document.querySelector('.sw-show select').value === 'all'")
@@ -88,6 +90,7 @@ def test_a_group_click_shows_and_its_menu_acts(pg):
     _fresh(pg)
     _the_goal(pg)
     _step(pg, "raw")
+    _groups(pg)
     pg.wait_for_selector(".sw-table tbody tr")
     save = pg.locator("[data-testid=sw-grp-save]")
     assert save.is_disabled() and "drag along an axis" in save.get_attribute("title")

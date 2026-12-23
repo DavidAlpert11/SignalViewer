@@ -25,7 +25,7 @@ def _kept(pg, kind, name, text):
 
 
 def _from(pg, setup=None, file=None):
-    pg.locator(".sa-from").click()
+    pg.locator(".sa-open").click(); pg.locator(".sa-row[data-save=from]").click()
     if setup:
         pg.locator(f".sw-tpl-item[data-setup='{setup}']").first.click()
         return

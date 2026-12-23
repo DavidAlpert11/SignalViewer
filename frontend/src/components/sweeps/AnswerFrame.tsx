@@ -26,9 +26,10 @@ export function MoreButton({ groups, label, className = "" }: { groups: () => Mo
   return <button className={`btn outline fr-more ${className}`} data-act="more" aria-haspopup="menu" onClick={(e) => openUnder(e, moreItems(groups()))}>{label ?? t("frMore")} ▾</button>;
 }
 
-export default function AnswerFrame({ step, above, mark = null, title, tone, lead, notes = [], acts, more, children }: {
+export default function AnswerFrame({ step, testId, above, mark = null, title, tone, lead, notes = [], acts, more, children }: {
   /** the step's own class and test hook */
   step: string;
+  testId?: string;
   above?: ReactNode;
   mark?: Mark;
   title: ReactNode;
@@ -44,7 +45,7 @@ export default function AnswerFrame({ step, above, mark = null, title, tone, lea
   return (
     <div className={`fr fr-${step}`} data-frame={step}>
       <header className="fr-head">
-        <div className="fr-say">
+        <div className="fr-say" data-testid={testId}>
           {above}
           <h1 className={`fr-answer${tone ? ` ${tone}` : ""}`} data-mark={mark ?? undefined}>
             {(mark === "ok" || mark === "luck" || mark === "wait") && <span className={`fr-star ${mark}`} aria-hidden="true">★</span>}{title}</h1>

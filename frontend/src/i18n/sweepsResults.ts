@@ -1,7 +1,7 @@
 /* Results, Data, the recordings and the page for the boss as the owner approved them (rules T - T3). The server's own sentences
    are in sweepsConclude.ts (cc_...); the strip's in sweepsStrip.ts (tp...). */
 export const en = {
-  frMore: "More",
+  frMore: "More", frRounds: "{k} rounds",
   // what was checked: one closed line
   rvLooked: "Looked for:", rvSmall: "smallest {c}", rvLarge: "largest {c}", rvAtMost: "at most {v}", rvAtLeast: "at least {v}", rvMoreLimits: "{n} more limits", rvNoGoal: "no goal yet",
   rvAllTried: "all {n} combinations tried", rvTried: "{n} of {of} combinations tried", rvTriedN: "{n} combinations tried", rvRead: "{n} rows read",
@@ -12,11 +12,10 @@ export const en = {
   // the answer
   rvReading: "Reading…", rvWait: "Finding the best…", rvNoAnswer: "No answer yet", rvMissingAny: "Not all the runs came back", rvIsNow: "{c} is {v}.", rvSplitNow: "Only {c} = {v}.", rvSplitAll: "All together",
   rvOver: "Over the limit if {c} is {v}.",
-  rvLuckLead: "It may be luck.",
   rvNone: "No combination meets the limits", rvNone1: "No combination meets the limit",
   rvMissing: "{n} of {of} runs did not come back", rvMissing1: "1 of {of} runs did not come back", rvMissingBest: "The best of those that did: {v} at {set}.", rvMissingNoBest: "Of those that did, none holds.",
   rvByScenario: "Each combination was run at one {h} only", rvByScenarioSome: "No combination was run at every {h}",
-  rvByScenarioLead: "A best for each {h}; none over all of them.",
+  rvBestEach: "The smallest {c} at each {h}", rvBestEachMax: "The largest {c} at each {h}", rvHoldOf: "{k} of {n} hold", rvCombos: "{n} combinations", rvByScenarioLead: "A best for each {h}; none over all of them.",
   rvNoGoalHold: "{n} of {of} combinations meet the limits", rvNoGoalLead: "Nothing says which of them is best: set a goal.",
   rvChosen: "Chosen:", rvChosenNoWhy: "no reason was written", rvEdit: "Edit", rvTakeBack: "Take the choice back",
   rvIsBetter: "Show the best now",

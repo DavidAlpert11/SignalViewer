@@ -36,9 +36,10 @@ export const recordApi = {
 /** Why it cannot, or what went wrong, in the page's language. */
 export function whyText(t: TFn, w: Why | null | undefined): string {
   if (!w) return "";
-  const key = `rec_${w.code}`;
-  if (!(key in dictionaries.en)) return String(w.said ?? "") || w.text;
+  const key = [`rec_${w.code}`, `hx_check_${w.code}`].find((x) => x in dictionaries.en);
+  if (!key) return String(w.said ?? "") || w.text;
   const a = { ...w, ...(w.args ?? {}) } as Record<string, unknown>;
+  if (typeof a.path === "string") a.program ??= a.path.split(/[\\/]/).pop();
   return t(key as TKey, Object.fromEntries(Object.entries(a).filter(([, v]) => typeof v === "string" || typeof v === "number").map(([k, v]) => [k, typeof v === "number" ? val(v) : `\u2068${v}\u2069`])));
 }
 
@@ -47,7 +48,8 @@ export const recordHow = (s: StudyFile | null): RecordHow | null => {
   return r && (r.name || r.words?.length) ? r : null;
 };
 export const setRecordHow = (r: RecordHow): void => editStudy((s) => { s.launcher = { ...(s.launcher ?? {}), record: r } as StudyFile["launcher"]; return s; });
-export const recordingsOf = (s: StudyFile | null): Recorded[] => (Array.isArray(s?.recordings) ? (s.recordings as Recorded[]) : []);
+const NO_RECORDINGS: Recorded[] = [];                       // one and the same: a store selector returns it
+export const recordingsOf = (s: StudyFile | null): Recorded[] => (Array.isArray(s?.recordings) ? (s.recordings as Recorded[]) : NO_RECORDINGS);
 
 /** The study's recordings as the disk has them, followed while some are being made. `on`: someone looks at them. */
 export function useRecordings(on: boolean, again: number): Status | null {

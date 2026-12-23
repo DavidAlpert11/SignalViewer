@@ -38,6 +38,7 @@ import PlacesList from "./PlacesList";
 import { ScenarioPicture } from "./ScenarioPicture";
 import SetsTable from "./SetsTable";
 import { saveStudyDialog } from "./StudyPanel";
+import WhyRuns from "./WhyRuns";
 import { ChoicesPanel, GoalsPanel, JournalPanel, SplitPanel, WhyPanel } from "./ResultsPanels";
 
 export default function ResultsCenter({ study }: { study: Study }) {
@@ -47,7 +48,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const strip = useStrip(study), { c, busy, error } = useConclusion(study);
   const { panel, line } = useScreen(study.tableId);
   const [asked, setAsked] = useState<WhatIf | null>(null);
-  const [boss, setBoss] = useState(false);
+  const [boss, setBoss] = useState(false), [whyOpen, setWhy] = useState(false);
   useEffect(() => { setAsked(null); }, [a?.sets]);           // (its combinations are numbers of one answer)
   const center = normCenter(study.view.center), whole = center === "charts" || center === "across";
   const view = viewOf(c, line, asked);
@@ -115,9 +116,10 @@ export default function ResultsCenter({ study }: { study: Study }) {
   ];
 
   const leftOut = leftOutText(t, study);
+  const why = state === "missing" && lost && (whyOpen ? <WhyRuns rounds={lost.rounds ?? []} onClose={() => setWhy(false)} /> : <button className="linklike tp-why" onClick={() => setWhy(true)}>{t("tpWhyBtn")}</button>);
   return (
-    <AnswerFrame step="results" above={checked} mark={head.mark} tone={head.tone} title={head.title} lead={head.lead} acts={acts} more={more}
-      notes={[...head.notes, ...leftOut.map((x) => <span key={x} className="sw-left-out">{x}</span>),
+    <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && state !== "missing" ? "sw-best" : undefined} above={checked} mark={head.mark} tone={head.tone} title={head.title} lead={head.lead} acts={acts} more={more}
+      notes={[why, ...head.notes, ...leftOut.map((x) => <span key={x} className="sw-left-out">{x}</span>),
         split && study.view.splitValue !== null && study.view.splitValue !== undefined && <span key="split" role="status">{t("rvSplitNow", { c: q.split!, v: val(study.view.splitValue) })} <button className="linklike" onClick={() => st.setView({ splitValue: null })}>{t("rvSplitAll")}</button></span>,
         chosen && <Decision key="chosen" t={t} study={study} c={c!} />]}>
       <div className="rv-body" data-state={state} data-panel={whole ? center : panel} data-busy={busy || study.evaluating ? 1 : 0}>
@@ -136,10 +138,9 @@ export default function ResultsCenter({ study }: { study: Study }) {
                     : <p className="empty-note">{c || error ? t(q.goal ? "swNoAxes" : "sfNoOptimize") : t("rvWait")}</p>}
                 </section>}
               <aside className="fr-side">
-                {state === "by_scenario" || (!c && !error) ? null : <PlacesList study={study} c={c} />}
+                {state === "by_scenario" ? <MissedCard study={study} /> : !c && !error ? null : <PlacesList study={study} c={c} />}
                 {a.monteCarlo && <div className="fr-card"><McVerdict study={study} /></div>}
                 <AskLines study={study} c={c} asked={asked} setAsked={setAsked} />
-                {state === "by_scenario" && <button className="linklike pl-all" data-act="all" onClick={to("list")}>{t("rvAll", { n: fmtInt(a.counts.sets, lang) })}</button>}
               </aside>
             </div>
           )}
@@ -158,7 +159,7 @@ function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip
   const set = (v: Record<string, unknown>) => <bdi>{setSaid(v)}</bdi>;
   if (partOf(s)) {
     const m = partOf(s)!, h = m.holds.join(" + ");
-    return { state: "by_scenario", mark: null, title: t(m.each.reduce((k, x) => k + x.sets, 0) === m.sets ? "rvByScenario" : "rvByScenarioSome", { h }), lead: t("rvByScenarioLead", { h }), notes: [<MissedCard key="m" study={s} />, <span key="t" className="sw-missed-line">{missedText(t, s)}</span>] };
+    return { state: "by_scenario", mark: null, title: t(m.each.reduce((k, x) => k + x.sets, 0) === m.sets ? "rvByScenario" : "rvByScenarioSome", { h }), lead: t("rvByScenarioLead", { h }), notes: [<span key="t" className="sw-missed-line">{missedText(t, s, true)}</span>] };
   }
   if (!q.goal) return { state: "no_goal", mark: null, title: q.conditions.length ? t("rvNoGoalHold", { n: n(a.counts.holding), of: n(a.counts.sets) }) : t("sfNoGoalYet"), lead: q.conditions.length ? t("rvNoGoalLead") : undefined, notes: [] };
   if (!c) {
@@ -167,14 +168,14 @@ function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip
   }
   const place = c.places[0], notes = c.said.map((x) => said(t, x));
   if (c.state === "missing") {
-    const w = strip?.warnings.find((x) => x.code === "runs_missing"), sent = w?.sent ?? 0, lost = sent - (w?.back ?? 0);
+    const w = strip?.warnings.find((x) => x.code === "runs_missing"), on = strip?.computed_on, sent = on?.sent ?? w?.sent ?? 0, lost = w ? (w.sent ?? 0) - (w.back ?? 0) : sent - (on?.back ?? sent);
     return { state: "missing", mark: "open", tone: "warn", title: lost === 1 ? t("rvMissing1", { of: n(sent) }) : lost > 0 ? t("rvMissing", { n: n(lost), of: n(sent) }) : t("rvMissingAny"),
       lead: c.best ? t("rvMissingBest", { v: val(c.best.goal), set: setSaid(c.best.values) }) : t("rvMissingNoBest"), notes };
   }
   if (c.state === "none_holds") return { state: "none_holds", mark: null, title: t(q.conditions.length === 1 ? "rvNone1" : "rvNone"), lead: c.closest ? said(t, c.closest.said) : undefined, notes };
   if (!c.best || !place) return { state: c.state, mark: null, title: t("rvWait"), notes };
   const over = c.assumptions.find((x) => x.damage[0] > 0 && x.hurts !== null), judged = said(t, c.best.judged);
-  if (c.state === "luck") return { state: "luck", mark: "luck", title: set(c.best.values), lead: `${judged} ${t("rvLuckLead")}`, notes };
+  if (c.state === "luck") return { state: "luck", mark: "luck", title: set(c.best.values), lead: judged, notes };
   // T3.11: the heading is the chosen one, once it is
   const d = c.chosen;
   if (d?.now && d.now.set !== c.best.set) return { state: "ok", mark: d.now.holds === false ? null : "ok", title: set(d.set), lead: d.now.goal !== null ? t("rvIsNow", { c: `\u2068${q.goal.column}\u2069`, v: val(d.now.goal) }) : undefined, notes: [said(t, d.now.said), ...notes] };

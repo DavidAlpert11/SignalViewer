@@ -356,7 +356,9 @@ export default function ParallelPlot(p: ParallelPlotProps) {
       }
       ctx.strokeStyle = muted; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, PAD_TOP); ctx.lineTo(x, PAD_TOP + plotH); ctx.stroke();
       ctx.fillStyle = muted; ctx.font = "11px 'IBM Plex Sans', system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      const at = (p.limits?.[a] ?? []).map((v) => sc.norm(v));
       for (const tk of sc.ticks) {
+        if (at.some((q) => Math.abs(q - tk.t) * plotH < 12)) continue;             // the limit's own number is there
         const ty = PAD_TOP + (1 - tk.t) * plotH, label = tk.label.length > 12 ? tk.label.slice(0, 11) + "…" : tk.label;
         ctx.fillRect(x - 3, ty, 3, 1);
         // a halo in the panel's colour: a line passing behind does not cross the value out (owner, 2026-12-07)
@@ -368,10 +370,10 @@ export default function ParallelPlot(p: ParallelPlotProps) {
       for (const v of p.limits?.[a] ?? []) {
         const q = sc.norm(v);
         if (!(q >= 0 && q <= 1)) continue;
-        const ty = PAD_TOP + (1 - q) * plotH, text = `${p.limitLabel ?? ""} ${fmtValue(v)}`, end = i === p.axes.length - 1;
+        const ty = PAD_TOP + (1 - q) * plotH, text = `${p.limitLabel ?? ""} ${fmtValue(v)}`;
         ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, ty); ctx.lineTo(x + 12, ty); ctx.stroke();
-        ctx.textAlign = end ? "right" : "left"; ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeStyle = halo;
-        ctx.strokeText(text, end ? x - 40 : x + 16, ty); ctx.fillStyle = ink; ctx.fillText(text, end ? x - 40 : x + 16, ty); ctx.fillStyle = muted;
+        ctx.textAlign = "right"; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = halo;
+        ctx.strokeText(text, x - 11, ty); ctx.fillStyle = ink; ctx.fillText(text, x - 11, ty); ctx.fillStyle = muted;
         ctx.textAlign = "center";
       }
       const f = p.filters[a];

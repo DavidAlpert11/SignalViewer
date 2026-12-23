@@ -9,7 +9,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, save_as  # noqa: E402,F401
-from test_sweeps_flow import _idle, _open_table, _step, _tab  # noqa: E402
+from test_sweeps_flow import _groups, _idle, _open_table, _step, _tab  # noqa: E402
 
 CAP_SEL = ".settings .set-sweep-lines [role=radio]"
 
@@ -54,19 +54,18 @@ def test_all_runs_keep_group_and_export_are_of_the_whole_table(pg, tmp_path):
     want_sets, want_runs = _expected(df, 9.0, 9.5, "urban")
     _cap(pg, "50,000", "A sample")
     _open_table(pg, tmp_path, "big_sweep.csv")
-    pg.locator(".sw-show select").select_option("all")
     _tab(pg, "runs")
     pg.wait_for_selector(".sw-what-line[data-mode=runs][title^='A line per run']")
     _idle(pg)
     pg.wait_for_selector(".sw-sampled:has-text('Drawing 50,000 of 200,000 runs')")       # the cap: a sample drawn
     pg.evaluate("window.__svSweeps.filter('error', {kind: 'ranges', ranges: [[9.0, 9.5]]})")
     pg.evaluate("window.__svSweeps.filter('scenario_terrain', {kind: 'labels', labels: ['urban']})")
-    pg.wait_for_selector(".sw-plotbar .btn:has-text('Clear 2 filters')")
+    pg.wait_for_selector(".sw-pickbar .sw-clear")
     # the count is of the whole table; the filter is narrow - every run it keeps is drawn: no sample said
     pg.wait_for_selector(f".sw-plotbar .sw-count:has-text('{want_runs:,} of 200,000')")
     pg.wait_for_selector(".sw-sampled", state="detached")
     # Export shown: every matching run of the table, not of the runs drawn
-    pg.locator(".sw-plotbar .sw-export-menu").click()
+    pg.locator(".fr-acts .sw-export-menu").click()
     pg.locator(".menu.ctx button", has_text="Export shown").click()
     save_as(pg, "shown_big.csv")
     pg.wait_for_selector(".toast:has-text('runs written')")
@@ -74,6 +73,7 @@ def test_all_runs_keep_group_and_export_are_of_the_whole_table(pg, tmp_path):
     assert len(rows) == want_runs > 500                 # about 4 times what a 50,000-run sample holds
     assert {r["scenario_terrain"] for r in rows} == {"urban"}
     # Save as group (a run's own column: the sets with such runs, frozen)
+    _groups(pg)
     pg.locator(".sw-groups .btn", has_text="Save as group").click()
     g = pg.locator(".sw-groups .sw-group:not(.auto)").first
     g.wait_for()
@@ -81,9 +81,9 @@ def test_all_runs_keep_group_and_export_are_of_the_whole_table(pg, tmp_path):
     # Keep: exactly the sets with a matching run
     pg.evaluate("window.__svSweeps.filter('error', {kind: 'ranges', ranges: [[9.0, 9.5]]})")
     pg.evaluate("window.__svSweeps.filter('scenario_terrain', {kind: 'labels', labels: ['urban']})")
-    pg.wait_for_selector(".sw-plotbar .btn:has-text('Clear 2 filters')")
-    pg.locator(".sw-plotbar .btn", has_text="Keep").click()
-    pg.wait_for_selector(".sw-plotbar .btn:has-text('Restore all (1)')")
+    pg.wait_for_selector(".sw-pickbar .sw-clear")
+    pg.locator(".sw-pickbar .btn", has_text="Keep").click()
+    pg.wait_for_selector(".sw-pickbar .btn:has-text('Restore all (1)')")
     kept = pg.evaluate("window.__svSweeps.doc().view.scope.steps[0].sets")
     assert sorted(kept) == want_sets
 
@@ -120,7 +120,7 @@ def test_html_page_of_the_table_draws_every_row(pg, tmp_path):
     _open_table(pg, tmp_path, "big_sweep.csv")
     _tab(pg, "runs")
     pg.wait_for_selector(".pp canvas")
-    pg.locator(".sw-plotbar .sw-export-menu").click()
+    pg.locator(".fr-acts .sw-export-menu").click()
     pg.locator(".menu.ctx button", has_text="the table with its plot").click()
     save_as(pg, "big_plot.html")
     pg.wait_for_selector(".toast:has-text('big_plot.html')")
@@ -137,7 +137,7 @@ def test_charts_of_all_runs_count_every_run(pg, tmp_path):
     _big_table(tmp_path)
     _cap(pg, "50,000", "A sample")
     _open_table(pg, tmp_path, "big_sweep.csv")
-    pg.locator(".sw-show select").select_option("all")
+    _step(pg, "raw")
     _tab(pg, "runs")
     _idle(pg)
     for over in ("A sample", "Every run (density)"):
@@ -170,7 +170,7 @@ def test_a_filter_remembers_its_tab(pg, tmp_path):
     own = int(((df.error.astype(np.float32) >= lo) & (df.error.astype(np.float32) <= hi)).sum())
     assert own != k_sets * n_sc                                           # each run by its own value: another count
     _open_table(pg, tmp_path, "tabs_sweep.csv")
-    pg.locator(".sw-show select").select_option("all")
+    _step(pg, "raw")
     _tab(pg, "sets")
     _idle(pg)
     pg.evaluate(f"window.__svSweeps.filter('error', {{kind: 'ranges', ranges: [[{lo}, {hi}]]}})")
@@ -186,7 +186,7 @@ def test_a_filter_remembers_its_tab(pg, tmp_path):
     _idle(pg)
     pg.wait_for_selector(f".sw-plotbar .sw-count:has-text('{k_sets} of {n_sets} lines')")
     # a filter made in All runs: in Parameter sets, the sets with at least one run that passes
-    pg.locator(".sw-plotbar .btn", has_text="Clear 1 filters").click()
+    pg.locator(".sw-pickbar .sw-clear").click()
     _tab(pg, "runs")
     _idle(pg)
     lo2, hi2 = 14.0, 99.0
@@ -225,11 +225,12 @@ def test_keep_works_on_show_and_the_chip_counts_what_is_on_screen(pg, tmp_path):
     _condition(pg, "error", "<=", 18)
     _tab(pg, "sets")
     _idle(pg)
+    pg.locator(".sw-show select").select_option("holds")
     pg.wait_for_selector(f".sw-plotbar .sw-count:has-text('{int(holds.sum())} of {len(holds)} lines')")    # Show: holds
-    keep = pg.locator(".sw-plotbar .btn", has_text="Keep")
+    keep = pg.locator(".sw-pickbar .btn", has_text="Keep")
     assert keep.is_enabled()                                              # no filter: Keep acts on what Show shows
     keep.click()
-    pg.wait_for_selector(".sw-plotbar .btn:has-text('Restore')")
+    pg.wait_for_selector(".sw-pickbar .btn:has-text('Restore')")
     pg.locator(".sw-show select").select_option("all")
     _idle(pg)
     pg.wait_for_selector(f".sw-plotbar .sw-count:has-text('{int(holds.sum())} of')")              # the step keeps them

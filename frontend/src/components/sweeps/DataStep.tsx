@@ -53,7 +53,7 @@ export default function DataCenter({ study }: { study: Study }) {
       !!a && { label: t(tools ? "dvHideTools" : "dvTools"), cmd: "sw-tools", run: set({ tools: !tools }) },
       !!a && { label: t(groups ? "dvHideGroups" : "dvGroups"), cmd: "sw-groups", run: set({ groups: !groups }) }] },
     { title: t("dvRest"), items: [
-      { label: t("dvTable"), cmd: "sw-table", run: set({ checked: "strip" }) },
+      { label: t("dvTable"), cmd: "sw-table", run: set({ checked: "strip", add: true }) },
       !study.recordings && !stepsNow().includes("next") && { label: t("sfRunMore"), title: t("sfRunMoreTip"), run: runMore }] },
   ];
   const acts = <>
@@ -212,7 +212,7 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
   return (
     <>
       {/* (a round only looked at, or a line per run chosen elsewhere: the row that says so is in sight) */}
-      {(tools || !!look.show) && <PlotToolbar study={study} looking={!!look.show}
+      {(tools || !!look.show) && <PlotToolbar study={study} shown={exact ? shown : null} total={total} looking={!!look.show}
         what={v.mode === "sets" ? t(noScenario(study) ? "swPerSetHintFlat" : "swPerSetHint") : t("swPerRunHint")}
         tools={<ZoomButtons zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)} />} />}
       <AcrossChip study={study} shown={exact ? shown : null} />

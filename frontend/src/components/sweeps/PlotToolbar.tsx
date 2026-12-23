@@ -37,7 +37,7 @@ export function PickBar({ study, shown, total, looking, onKeep, onExclude, end }
   return (
     <div className="sw-pickbar fr-bar" data-picked={narrows ? 1 : 0}>
       {/* null: All runs above the cap while the count of the brush now is on its way (1.29) */}
-      <span className={`sw-count${narrows ? " on" : " hint"}`} data-exact={shown === null ? "0" : "1"} data-shown={shown ?? ""} data-total={total}>
+      <span className={`sw-picked${narrows ? " on" : " hint"}`} data-exact={shown === null ? "0" : "1"} data-shown={shown ?? ""} data-total={total}>
         {shown === null ? "…" : narrows ? t("dvPicked", { n: shown.toLocaleString(), of: total.toLocaleString() }) : scoped ? t("dvKept", { n: shown.toLocaleString(), of: (study.answer?.counts.sets ?? total).toLocaleString() }) : t("dvDrag")}</span>
       {narrows && !looking && <>
         <button className="btn primary sw-keep" disabled={shown === 0} onClick={onKeep} title={t("swKeepHint")}>{t("dvKeep")}</button>
@@ -54,8 +54,8 @@ export function PickBar({ study, shown, total, looking, onKeep, onExclude, end }
 }
 
 /** The plot's tools in a row, opened from *More*: what a line is and which, the columns, the colour, the zoom. */
-export default function PlotToolbar({ study, what, tools, looking }:
-  { study: Study;
+export default function PlotToolbar({ study, what, tools, looking, shown, total }:
+  { study: Study; shown: number | null; total: number;
     /** what a line of the plot is - a "?" with the sentence on hover (it was a line of its own above the plot) */
     what: string;
     /** the plot's own tools at the row's end (its zoom) */
@@ -85,6 +85,7 @@ export default function PlotToolbar({ study, what, tools, looking }:
       <button className={`btn outline${v.fitAxes ? " on" : ""}`} aria-pressed={!!v.fitAxes} onClick={() => setView({ fitAxes: !v.fitAxes })}
         title={t("swFitAxesHint")}>{t("swFitAxes")}</button>
       <ColourKey study={study} />
+      <span className="hint sw-count" data-exact={shown === null ? "0" : "1"}>{shown === null ? "…" : t("swShown", { n: shown.toLocaleString(), of: total.toLocaleString() })}</span>
       <span className="hint sw-what-line" data-mode={v.mode} title={what} aria-label={what} tabIndex={0}>?</span>
       {tools}
       <button className="iconbtn sm sw-tools-close" aria-label={t("dvHideTools")} title={t("dvHideTools")} onClick={() => setScreen(study.tableId, { tools: false })}>×</button>

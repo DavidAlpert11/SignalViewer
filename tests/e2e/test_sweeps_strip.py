@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
-from test_sweeps_flow import _bar_menu, _close_studies, _idle, _open_table, _optimize, _step, _to_sweeps  # noqa: E402
+from test_sweeps_flow import _bar_menu, _checked, _close_studies, _idle, _open_table, _optimize, _step, _to_sweeps  # noqa: E402
 
 COUNTED = "Array.from(document.querySelectorAll('.tp-chip')).filter((e) => e.dataset.counted === '1').map((e) => e.dataset.chip).join()"
 
@@ -43,6 +43,7 @@ def _open(pg, folder):
     pg.wait_for_function("(p) => window.__svStudy.state().study && window.__svStudy.state().path.includes(p)", arg=folder.name)
     pg.locator(".sw-step-btn[data-flow=results]").click()
     pg.locator(".sw-open-whole").click()
+    _checked(pg)                                                                 # T2.7: a closed line while all is counted and back
     pg.wait_for_selector(".tp-strip[data-kind=study] .tp-sentence")
     _said(pg)
 
@@ -60,9 +61,9 @@ def test_a_round_is_ticked_and_the_sentence_follows(pg, tmp_path):
     assert pg.evaluate(COUNTED) == "r1,r3"
     assert "Computed on rounds 1, 3. 5 of 6 runs came back, 1 failed" in _said(pg) and "Round 2 is not counted." in _said(pg)
     # C1: amber and no star until the user goes on without the run that failed; why is one click
-    pg.wait_for_selector(".tp-warn[data-warn=runs_missing]")
+    pg.wait_for_selector(".rv-body[data-state=missing]")                          # Results' own answer (T2.5), its two ways beside it
     assert pg.locator(".tp-chips").inner_text().count("★") == 0
-    pg.locator(".tp-warn .tp-why").click()
+    pg.locator(".fr-note .tp-why").click()
     pg.wait_for_selector(".tp-why-runs tbody tr:has-text('azimuth = 43')")
     assert pg.locator(".tp-why-runs tbody tr").count() == 1
     pg.locator(".tp-go-on").click()
@@ -145,7 +146,8 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     _to_sweeps(pg)
     _close_studies(pg)
     _open_table(pg, tmp_path, "design_A.csv")
-    pg.locator(".tp-add").click()
+    pg.locator(".fr-acts [data-act=more]").click()
+    pg.locator(".menu.ctx [data-cmd=sw-table]").click()                          # Data's More: the file is asked at once
     goto_folder(pg, str(tmp_path))
     pg.locator(".dialog .fs-row", has_text="design_B.csv").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 2", timeout=20000)
@@ -160,15 +162,18 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     pg.locator(".tp-count-it").click()
     pg.wait_for_function(f"{COUNTED} === 't:design_A.csv,t:design_B.csv'")
     _said(pg)
-    pg.locator(".tp-export").click()
+    pg.locator(".fr-acts [data-act=export]").click()
     pg.locator(".menu.ctx button", has_text="The best 10").hover()
     pg.locator(".menu.ctx button", has_text="CSV").last.click()
     save_as(pg, "best10.csv", str(tmp_path))
     pg.wait_for_selector(".toast:has-text('best10.csv')")
     assert (tmp_path / "best10.csv").read_text(encoding="utf-8-sig").splitlines()[0].startswith("rank,Kp,fuel")
-    pg.locator(".tp-boss").click()
+    pg.locator(".fr-acts [data-act=export]").click()
+    pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     pg.locator(".tp-boss-mine textarea").fill("Take B.")
     page = pg.frame_locator("iframe.tp-boss-frame")
-    page.locator("h1:has-text('Which Kp give the smallest fuel?')").wait_for(timeout=30000)
+    page.locator("h1:has-text('No recommendation yet')").wait_for(timeout=30000)
     page.locator("text=Take B.").first.wait_for(timeout=30000)
+    page.locator("summary").click()
+    page.locator("details p", has_text="give the smallest").first.wait_for()
     assert "Computed on design_A and design_B." in "".join(c for c in page.locator("body").inner_text() if c not in "\u2066\u2067\u2068\u2069")

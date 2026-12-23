@@ -141,7 +141,7 @@ def test_a_template_is_taken_by_its_parts_and_undone(pg):
     pg.evaluate("window.__svStudy.edit((s) => ({ ...s, shared: [{ name: 'gain' }], column_order: ['gain'], search: { params: { gain: { text: '1, 2', values: [1, 2] } }, constraints: [] } }))")
     pg.wait_for_selector(".pl-cols tr[data-col=gain]")
     before = pg.evaluate(f"{STUDY}.study")
-    pg.locator(".sa-from").click()
+    pg.locator(".sa-open").click(); pg.locator(".sa-row[data-save=from]").click()
     pg.locator(".sw-tpl-item[data-setup=Mine]").click()
     does = pg.locator(".su-setup-does")
     pg.wait_for_selector(".su-goes")

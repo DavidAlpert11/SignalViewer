@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
+from test_sweeps_flow import _holding, _panel  # noqa: E402
 from test_sweeps_flow import _bar_menu, _close_studies, _fresh, _open_table, _step, _to_sweeps  # noqa: E402
 
 
@@ -43,7 +44,7 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     # SF-1: the merged table is the one worked on at once, its row marked and its name on the tab (it was only shown)
     pg.wait_for_function("document.querySelectorAll('.sw-table-item')[3].classList.contains('used')")
     pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('merged (2 tables)')")
-    pg.wait_for_function("document.querySelector('.sw-step-btn[data-step=raw]').innerText.includes('6 runs · 5 columns')")
+    pg.wait_for_function("document.querySelector('footer.status').innerText.includes('6 runs · 5 columns')")
     _step(pg, "roles")
     pg.wait_for_selector("select[aria-label='Role of roll [hw.csv]'][data-role='output']")
     # saved and opened again: every table, the merged one in use
@@ -284,9 +285,10 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     card.locator(".sw-split-toggle input").check()
     _the_goal(pg)
     _step(pg, "results")
+    together = _holding(pg)
+    _panel(pg, "scenario_payload_kg by itself")
     bar = pg.locator(".sw-split-bar")
     bar.wait_for()
-    together = int(pg.locator(".sw-answer-n").inner_text().split()[0].replace(",", ""))
     values = bar.locator(".sw-pill").all_inner_texts()
     assert values[0] == "All together" and len(values) >= 3
     bar.locator(".sw-pill").nth(1).click()

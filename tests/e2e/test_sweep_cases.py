@@ -8,6 +8,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
+from test_sweeps_flow import _panel  # noqa: E402
 from test_sweeps_workspace import _folds, _to_sweeps  # noqa: E402
 
 
@@ -168,7 +169,7 @@ def test_every_case_runs_to_its_end(pg, case):
         assert len(set(x.values())) == 1, x
         # Decide, for a goal of two outputs with weights: what the goal is and the way to its ranking - no dead end
         pg.locator(".sw-step-btn[data-flow=results]").click()
-        pg.locator("[data-tab=across]").click()
+        _panel(pg, "Decide, in full")
         note = pg.locator("[data-testid=across-several]")
         note.wait_for()
         assert "weighted score" in note.inner_text() and "miss_m ×3" in note.inner_text()

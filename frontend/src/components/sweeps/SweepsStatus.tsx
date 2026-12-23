@@ -19,7 +19,7 @@ export default function SweepsStatus() {
     <footer className="status" role="status">
       {table && <span>{table.savedAs && table.savedAs !== table.name.replace(/\.[^.]+$/, "") ? `${table.savedAs} · ` : ""}<bdi dir="ltr">{table.name}</bdi></span>}
       {table && <span>{t(table.recordings ? "swStRawRec" : "swStRaw", { rows: fmtInt(table.rows, lang), cols: fmtInt(table.columns.length, lang) })}</span>}
-      {rounds > 0 && <span>{t("flRounds", { k: fmtInt(rounds, lang) })}</span>}
+      {rounds > 0 && <span>{t(rounds === 1 ? "flRounds" : "frRounds", { k: fmtInt(rounds, lang) })}</span>}
       {st && !table && !rounds && <span>{t("flNoRunsShort")}</span>}
       {(st?.tables.length ?? 0) > 1 && <span>{t("swStatusTables", { n: st!.tables.length })}</span>}
       {(st?.tables.length ?? 0) > 1 && res && <span>{t("swStatusStudyHold", { n: fmtInt(res.counts.feasible, lang), of: fmtInt(res.counts.values, lang) })}</span>}

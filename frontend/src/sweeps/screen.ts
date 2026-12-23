@@ -15,6 +15,8 @@ interface Screen {
   every: boolean;
   /** what was checked: "all" of it, only the rounds (the "strip"), closed; missing: by what there is to say */
   checked?: "all" | "strip" | "closed";
+  /** *+ Table…* was pressed in *More*: the strip opens and asks for the file at once */
+  add?: boolean;
   /** *Choose one…* is open */
   choosing: boolean;
 }

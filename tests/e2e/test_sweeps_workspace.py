@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, open_example  # noqa: E402,F401
+from test_sweeps_flow import _panel  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EXAMPLES = os.path.join(ROOT, "examples", "sweeps")
@@ -501,7 +502,7 @@ def test_a_table_goal_edited_in_the_area_reaches_the_study(pg):
     pg.wait_for_function(f"JSON.stringify(window.__svStudy.state().study.tables.find((t) => t.id === 'B').constraints) === {json.dumps(json.dumps(before, separators=(',', ':')))}")
     pg.wait_for_function(f"window.__svStudy.state().result && !window.__svStudy.state().busy && window.__svStudy.state().result.counts.feasible === {feasible}")
     _flow(pg, "results")                                                         # the systems together: a tab of Results
-    pg.locator(".sw-center-tabs [data-tab=together]").click()
+    _panel(pg, "The systems together")
     pg.wait_for_selector("[data-shot='study']")
 
 

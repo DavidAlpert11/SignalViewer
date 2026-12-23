@@ -2,7 +2,7 @@
    of a study that runs, or per ready table: the whole chip is one tick. From 7 rounds a field (StripField). Under them the
    sentence, every cut of the calculation in it (with a x where it can be taken back), what is not as it should be, and
    *Details*. Looking at what is not counted is the plot's (PlotShow.tsx). The server says it all (/api/sweep/strip). */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { pickPaths, useApp } from "../../store";
 import { Icon } from "../../icons";
@@ -13,6 +13,7 @@ import { useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { TABLE_EXTS } from "../../sweeps/studyFile";
 import { bestNumber, chipKey, chipName, chipState, cutText, iso, lostText, matchText, onWhat, roundsIn, setText, stem } from "../../sweeps/stripText";
+import { setScreen, useScreen } from "../../sweeps/screen";
 import type { Chip, Cut, StripAnswer } from "../../sweeps/stripApi";
 import { noStar, partOf } from "../../sweeps/coverage";
 import { openMenu } from "../Overlays";
@@ -55,7 +56,7 @@ export default function Strip({ study, place, got }: { study: Study; place: "dat
         <Sentence s={s} study={study} many={field || s.many} onWhy={setWhy} />
         <button className="btn outline sm tp-details-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{t("tpDetails")} {open ? "▴" : "▾"}</button>
       </div>
-      <StripWarnings s={s} study={study} onWhy={setWhy} />
+      <StripWarnings s={place === "results" ? { ...s, warnings: s.warnings.filter((w) => w.code !== "runs_missing") } : s} study={study} onWhy={setWhy} />
       {s.chips.concat(s.one ?? []).filter((c) => c.as === "compare" && c.why === "compare").map((c) => <Beside key={chipKey(c)} c={c} />)}
       {why && <WhyRuns rounds={why} onClose={() => setWhy(null)} />}
       {asked.length > 0 && <StripTable key={asked[0].file + (asked[0].id ?? "")} asked={asked[0]} more={asked.length - 1} study={study} onDone={() => setAsked(asked.slice(1))} />}
@@ -111,12 +112,19 @@ function AddTable({ study, rounds, onAsk }: { study: Study; rounds: boolean; onA
   const t = useT();
   const hasRuns = useApp((x) => x.runs.length > 0);
   const inStudy = useStudyPanel((x) => x.open && !x.demo && !!x.path && !!x.study?.history?.length) && !!study.studyTable;
-  if (rounds && !inStudy) return null;                       // a study's table opened alone: nothing to add it to
   const file = async () => {
     const paths = await pickPaths({ mode: "open", title: t("tpAddFiles"), exts: TABLE_EXTS });
     if (!paths.length) return;
     if (inStudy) onAsk(paths.map((p) => ({ file: p }))); else await addReady(paths);
   };
+  const asked = useScreen(study.tableId).add;
+  useEffect(() => {
+    if (!asked) return;
+    setScreen(study.tableId, { add: false });
+    void file().catch(notifyError);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per press
+  }, [asked]);
+  if (rounds && !inStudy) return null;                       // a study's table opened alone: nothing to add it to
   return <button className="btn outline sm tp-add" title={t("tpAddTip")} onClick={(e) => {
     if (!hasRuns) { void file().catch(notifyError); return; }
     menuAt(e, [{ label: t("tpAddFiles"), run: () => { void file().catch(notifyError); } }, { label: t("tpAddRecordings"), title: t("swFromRecordingsHint"), run: fromRecordings }]);

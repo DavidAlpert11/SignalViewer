@@ -163,7 +163,7 @@ function drawXY(p: PictureXY, d: Draw): string {
     // two close together: the upper one's value above it, the lower one's under it
     const other = p.marks.find((q) => q !== m && q.text && Math.abs(s.x(q.x) - x) < 34 * k && Math.abs(s.y(q.y) - y) < 44 * k);
     let ty = other && s.y(other.y) > y ? y - 15 * k : y + 29 * k;
-    if (ty > s.bottom - 2 || taken.some((q) => Math.abs(q.x - x) < 34 * k && Math.abs(q.y - ty) < 13 * k)) ty = y - 17 * k;
+    if (ty > s.bottom - 2 || p.limits.some((c) => Math.abs(s.y(c.value) - (ty - 4 * k)) < 11 * k) || taken.some((q) => Math.abs(q.x - x) < 34 * k && Math.abs(q.y - ty) < 13 * k)) ty = y - 17 * k;
     taken.push({ x, y: ty });
     text(x, ty, m.text, { anchor: "middle", ink: "ink-strong", bold: true, halo: true, big: true });
   }

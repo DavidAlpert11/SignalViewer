@@ -7,6 +7,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as, open_example  # noqa: E402,F401
+from test_sweeps_flow import _panel  # noqa: E402
 from test_report_doc import preview_has  # noqa: E402
 
 
@@ -33,8 +34,7 @@ def test_the_study_opens_on_the_decision(pg):
     trade-off as the main picture; nothing else of the engineers' detail on the tab."""
     _open(pg)
     v = pg.locator("[data-testid=across]")
-    tab = pg.locator("[role=tab][data-tab=across]")
-    assert tab.get_attribute("aria-selected") == "true" and tab.inner_text().strip() == "Decide"
+    pg.wait_for_selector(".rv-body[data-panel=across]")
     cards = pg.evaluate(f"[...{D}.querySelectorAll('#props .prop')].map(p => [p.dataset.kind, p.querySelector('.kicker').textContent, p.querySelector('.pset').textContent])")
     assert cards == [["greedy", "Best result", "kp 1 · kd 0.1 · filter_hz 20"], ["compromise", "Compromise = Safest", "kp 1.2 · kd 0.15 · filter_hz 40"]]
     # R48-B3: one colour meaning - the recommended one holds everywhere: green, with the accent badge; the other breaks: red
@@ -127,7 +127,7 @@ def test_the_same_report_for_the_next_table_by_a_template(pg, tmp_path):
     a = pg.evaluate("window.__svSweeps.doc().question.across")
     assert a["texts"]["en"]["summary"] == "In short"
     if pg.evaluate("window.__svSweeps.doc().view.center") != "across":
-        pg.locator("[role=tab][data-tab=across]").click()
+        _panel(pg, "Decide, in full")
     pg.wait_for_function(f"{D}?.querySelector('#props .prop.rec .pset')?.textContent === 'kp 1.2 · kd 0.15 · filter_hz 40'", timeout=60000)
 
 
@@ -137,7 +137,7 @@ def test_a_parameter_is_compared_as_options(pg):
     set, its price against the best option, what else changes with it; the parts that speak of a wrong guess are gone."""
     open_example(pg, "sweepTable")
     pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc()?.view.step === 'results'")
-    pg.locator("[role=tab][data-tab=across]").click()
+    _panel(pg, "Decide, in full")
     v = pg.locator("[data-testid=across]")
     sel = v.locator("select[aria-label='Column']")
     assert sel.locator("optgroup[label='Parameters - compare the options'] option").all_inner_texts() == ["kp_roll", "ki_roll", "filter_hz"]
@@ -163,7 +163,7 @@ def test_a_plain_sweep_opens_on_its_own_answer(pg):
     limit, the runners-up and what each gives up; the column chooser stays, below, as the next step."""
     open_example(pg, "sweepTable")
     pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc()?.view.step === 'results'")
-    pg.locator("[role=tab][data-tab=across]").click()
+    _panel(pg, "Decide, in full")
     pg.wait_for_function(f"{D}?.querySelector('#props .prop.rec .pset')?.textContent === 'kp_roll 0.2 · ki_roll 0.02 · filter_hz 10'", timeout=60000)
     props = pg.evaluate(f"{D}.querySelector('#props').textContent")
     assert "47.86" in props and "overshoot_pct <= 15: worst 12.71 · 15.3% margin" in props
@@ -180,7 +180,7 @@ def test_no_set_holds_the_showing_line_says_what_breaks(pg):
     set holds every limit" - it now follows the cards' rule and names the limit the shown set breaks."""
     open_example(pg, "sweepTable")
     pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc()?.view.step === 'results'")
-    pg.locator("[role=tab][data-tab=across]").click()
+    _panel(pg, "Decide, in full")
     pg.wait_for_function(f"{D}?.querySelector('#props .prop.rec .pset')", timeout=60000)
     pg.evaluate(f"""(() => {{ const d = {D}; d.querySelector('#engD').open = true;
       const i = [...d.querySelectorAll('#dConds input[data-act=lim]')].find(x => x.getAttribute('aria-label').endsWith('roll_error_deg'));
