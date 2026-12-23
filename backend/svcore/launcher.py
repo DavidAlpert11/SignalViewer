@@ -48,7 +48,8 @@ compute nodes. It speaks the launcher's language, all of it written in the study
   says so), ``launcher.on_fail`` ``{retries, then: continue | stop}``, ``launcher.workdir`` ``{per_run, keep}`` (each
   run in its own folder ``round_<k>/work/<run_id>`` - for programs that write beside themselves - kept or deleted).
   The local pool runs an external command as a process of its own from threads (``stop_now`` ends them; what has
-  not started never starts); the study command line itself keeps its process pool. Placeholders ``{{results_file}}``
+  not started never starts); the study command line itself keeps its process pool - unless a run has a time limit
+  (RB-1): then it too is a process per run, ended at the limit. Placeholders ``{{results_file}}``
   (the exact file a run must write: the results glob of the run), ``{{results_dir}}`` and ``{{envelope}}`` (the
   round's ``envelope.json``: the envelope as typed, the scenarios, the links, the pick and every run with its
   parameters file and results file - for a wrapper that gets the whole round, ``sweep_wrapper.py --envelope``).
@@ -722,7 +723,8 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
             return code
         except subprocess.TimeoutExpired:
             _end(proc)
-            lf.write(f"run {key}: stopped after its time limit of {timeout:g} s - counted as failed\n")
+            lf.write(f"run {key}: ran longer than {timeout:g} s (its time limit) - stopped, counted as failed\n")
+            pf.write(f"ran longer than {timeout:g} s (the run's time limit) - stopped\n")
             code = TIMED_OUT
             return code
         finally:
@@ -747,7 +749,10 @@ def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str,
             return STOPPED
         if cfg["per_run"]:
             os.makedirs(cwd, exist_ok=True)
-        code = _run_process(args, cwd, log, rdir, key, cfg["timeout"])
+        # RB-1: the study's own command line (`{{study_cli}} wrap script.py`) as a process of its own when a run has a
+        # time limit - with the script's own children, so the limit ends all of it
+        cli = _is_cli(args)
+        code = _run_process(args, cwd, log, rdir, key, cfg["timeout"], env=_cli_env() if cli else None, tree=cli)
         if code == 0 or stop.is_set():
             break
         if attempt < cfg["retries"]:
@@ -1225,8 +1230,10 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         def pool() -> None:
             codes: Dict[str, int] = {}
             stop = _STOPS[key]
-            if all(_is_cli(a) for a, _p, _t in jobs):
-                # the study's own command line (the demo's simulator): in a process pool, as before
+            if all(_is_cli(a) for a, _p, _t in jobs) and cfg["timeout"] is None:
+                # the study's own command line (the demo's simulator): in a process pool, as before. RB-1: not when
+                # a run has a time limit (run_timeout_s) - a pool's worker cannot be ended alone, so the limit had no
+                # effect on `{{study_cli}} wrap` runs and a hung run held the round for ever; those go the way below
                 ctx = multiprocessing.get_context("spawn")       # the same on every OS; safe from a server thread
                 with cf.ProcessPoolExecutor(max_workers=nw, mp_context=ctx) as ex:
                     _POOLS[key] = ex                              # Stop now ends its workers (the runs in them)
@@ -1311,29 +1318,48 @@ def read_bytes(files: Sequence[str]) -> List[Optional[bytes]]:
     return slots
 
 
-def read_small_csvs(files: Sequence[str], source: bool = False) -> pd.DataFrame:
+def _one_line(e: BaseException) -> str:
+    """An error's text on one line, without pandas' "C error:" prefix and a final full stop."""
+    t = " ".join(str(e).split())
+    return t.replace("Error tokenizing data. C error: ", "").rstrip(".")
+
+
+def read_small_csvs(files: Sequence[str], source: bool = False, bad: Optional[Dict[str, str]] = None) -> pd.DataFrame:
     """Many small CSV files (one row each, or several) as one table, fast: the bytes read in parallel (read_bytes), the
     texts joined under their header and parsed once. Files with another header are parsed as their own group.
     source: a `__file` column says which file each row came from (EV3: a row is matched to its run by its file).
     B4: empty lines, lines of spaces and rows of empty cells skipped, a cell of spaces empty, a header with no rows =
-    no rows; df.attrs["skipped"] = {rows, where: [{file, lines}]} says what was skipped."""
+    no rows; df.attrs["skipped"] = {rows, where: [{file, lines}]} says what was skipped.
+    RB-1: `bad` (file -> why) takes the files that are not a readable table - binary data, a line that cannot be parsed,
+    every row cut off (fewer values than the header) - and the other files are read; without it such a file raises a
+    LauncherError that names it. A cut-off row beside whole ones is skipped and counted like an empty line."""
     import numpy as np
     from svcore.sweep.io import SKIPPED_LINES_SHOWN, SweepError, read_csv_rows, tidy
     raw = read_bytes(files)
+    unreadable = (SweepError, pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeError)
+
+    def refuse(i: int, why: str) -> None:
+        if bad is None:
+            raise LauncherError(f"The result file {files[i]} {why}") from None
+        bad[files[i]] = why
 
     def parse(i: int) -> pd.DataFrame:
         # MS-1: a row that ends with a comma keeps its values under their names (read_csv_rows); values past the last
         # name are refused, with the file
         try:
             return read_csv_rows(io.StringIO(heads[i] + "\n" + bodies[i]), skip_blank_lines=False)
-        except SweepError as e:
-            raise LauncherError(f"The result file {files[i]}: {e}") from None
+        except unreadable as e:
+            refuse(i, f"is not a readable table: {_one_line(e)}. Check what the run wrote there, then run it again.")
+            return pd.DataFrame()
     heads: Dict[int, str] = {}
     groups: Dict[str, List[int]] = {}
     bodies: List[str] = [""] * len(files)
     lead = np.zeros(len(files), dtype=np.int64)      # lines before the header (empty lines at the top)
     for i, b in enumerate(raw):                      # a step per file, not per row
         if b is None:
+            continue
+        if b"\x00" in b:
+            refuse(i, "is not a text table (it holds binary data). Check what the run wrote there, then run it again.")
             continue
         text = b.decode("utf-8-sig", errors="replace")
         rest = text.lstrip()
@@ -1342,6 +1368,22 @@ def read_small_csvs(files: Sequence[str], source: bool = False) -> pd.DataFrame:
         body = body.rstrip()                         # a file's trailing newlines (and spaces) are not rows
         if not body:
             continue                                 # a header only: no rows
+        nsep = head.count(",")
+        if nsep and '"' not in rest and body.count(",") != nsep * (body.count("\n") + 1):
+            # RB-1: a row with fewer values than the header is cut off (the program stopped while writing): it is not
+            # a result. Its line is emptied (skipped and counted below); a file with nothing else is a bad file
+            lines = body.split("\n")
+            short = [(n, ln.count(",") + 1) for n, ln in enumerate(lines) if ln.strip() and ln.count(",") < nsep]
+            if short:
+                for n, _k in short:
+                    lines[n] = ""
+                if not any(ln.strip() for ln in lines):
+                    refuse_cut = (f"is cut off: line {short[0][0] + 2 + int(lead[i])} has {short[0][1]} of {nsep + 1} values - the program "
+                                  "stopped while writing? Run it again.")
+                    if bad is not None:
+                        bad[files[i]] = refuse_cut
+                        continue
+                body = "\n".join(lines)
         bodies[i] = body + "\n"
         heads[i] = head.strip()
         groups.setdefault(head.strip(), []).append(i)
@@ -1353,7 +1395,7 @@ def read_small_csvs(files: Sequence[str], source: bool = False) -> pd.DataFrame:
         # every line a row (empty ones too): a row's file and line follow from the counts, no step per row
         try:
             df = read_csv_rows(io.StringIO(h + "\n" + "".join(bodies[i] for i in idx)), skip_blank_lines=False)
-        except SweepError:
+        except unreadable:
             df = pd.DataFrame()                      # file by file below: the message names the file
         if len(df) == int(counts.sum()):
             first = np.repeat(np.cumsum(counts) - counts, counts)
@@ -1651,7 +1693,22 @@ def _rows_of(s: studies.Study, rdir: str, files: Sequence[str]) -> pd.DataFrame:
     if not files:
         return pd.DataFrame()
     if s.launcher.results.format == "csv_row" and not s.launcher.results.converter:
-        return _plain_names(s, read_small_csvs(files, source=True))
+        bad: Dict[str, str] = {}
+        df = _plain_names(s, read_small_csvs(files, source=True, bad=bad))
+        # RB-1: a file whose rows have none of the outputs Columns expects (all there, all empty) is no result either
+        outs = [c for t in s.tables for c, role in (t.roles or {}).items() if role == "output" and c in df.columns]
+        if outs and len(df):
+            empty = df[outs].isna().all(axis=1)
+            for f in df.loc[empty, "__file"].unique():
+                if bool(empty[df["__file"] == f].all()):
+                    bad[str(f)] = (f"has no output value ({', '.join(outs[:4])}{'...' if len(outs) > 4 else ''} are empty) - the program "
+                                   "stopped before writing them? See the run's log, then run it again.")
+            if any(f in bad for f in df["__file"].unique()):
+                keep, at = df[~df["__file"].isin(list(bad))].reset_index(drop=True), df.attrs
+                df = keep
+                df.attrs.update(at)
+        df.attrs["bad"] = bad
+        return df
     recs = []
     for f in files:
         try:
@@ -1741,12 +1798,15 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
     by_dir = _by_results_dir(s, r)
     got, lost, notes = [], {}, []
     dup = by_number = 0
+    bad_runs: Dict[str, str] = {}                # run_id (or the file, when it is no run's) -> why its file is no result
     for d, props in by_dir.items():
         files = _sources(s, r.round, d, list(dict.fromkeys(q.table for q in props)))
         owner = _name_owner(s, r, props, files)
         if ready is not None and merge_settings(s)["by"] == "app":     # a merged table is whole when it is read
             files = [f for f in files if ready(f, owner.get(f))]
         df = _rows_of(s, rdir, files)
+        for f, why in (df.attrs.get("bad") or {}).items():       # RB-1: a file that is not a result fails ITS run
+            bad_runs[owner.get(f) or _index_owner(props, [f], d).get(f) or f] = f"{os.path.basename(f)} {why}"
         if df.empty:
             continue
         notes.append(df.attrs.get("skipped"))
@@ -1774,7 +1834,7 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
     rows = pd.concat(got, ignore_index=True, sort=False) if got else pd.DataFrame(columns=["__run", "__file"])
     one = rows.drop_duplicates("__run", keep="last") if len(rows) else rows      # a file per run now (_newest_file)
     src = dict(zip(one["__run"], one["__file"])) if "__file" in one.columns else {}
-    return rows, {k2: str(v) for k2, v in src.items()}, lost, dup, {**skipped_merge(notes), "by_number": by_number}
+    return rows, {k2: str(v) for k2, v in src.items()}, lost, dup, {**skipped_merge(notes), "by_number": by_number, "bad": bad_runs}
 
 
 def _kv(v: Any) -> Any:
@@ -1925,7 +1985,8 @@ def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], colu
     it runs). B2: `partial` - merged before the round ended (*Merge now*: a snapshot), or stopped by Stop now with runs
     that gave no result; `no_result` the runs without a result. B4: `skipped` - the empty lines / rows of empty cells the reading skipped, by file and line."""
     runs = st["runs"]
-    failed = [{"run_id": x["run_id"], "code": x.get("code"), "timed_out": x.get("live") == "timed_out"}
+    failed = [{"run_id": x["run_id"], "code": x.get("code"), "timed_out": x.get("live") == "timed_out",
+               **({"reason": x["reason"]} if x.get("reason") else {})}
               for x in runs if x["state"] == "failed"]
     expected = sorted({c for t in s.tables for c, role in (t.roles or {}).items() if role == "output"})
     none = [x["run_id"] for x in runs if x["state"] != "done"]
@@ -2121,9 +2182,11 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     dup = 0
     skipped: Dict[str, Any] = {"rows": 0, "where": []}
     by_number = 0
+    bad_runs: Dict[str, str] = {}                # RB-1: run_id -> why its result file is no result (the run failed)
     if in_dir:                                   # EV3: the results folder, each row given to its run
         rows, src, lost, dup, skipped = _dir_results(s, r, rdir, ready)
         by_number = int(skipped.pop("by_number", 0))
+        bad_runs = dict(skipped.pop("bad", None) or {})
     in_rows = set(rows["__run"].unique()) if len(rows) else set()
     # B1: the user's merge program (or the wrapper's file) has not made the round's table yet - a run's result is seen
     # in the results folder by its name (that tells when the round has ended; its rows come from the merged table)
@@ -2158,6 +2221,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                         hits_of.setdefault(name[i:i + n], []).append(f)
                     break
     runs = []
+    run_limit = run_settings(s)["timeout"]
     files_of: Dict[str, List[Tuple[studies.Proposal, str]]] = {}
     pending_by_values: List[studies.Proposal] = []
     for p in r.proposals:
@@ -2166,7 +2230,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             s.launcher.status.failed_glob, {"run_id": p.run_id, "table": p.table}, "raw", "status.failed_glob")))
         # a run's exit code - its own (run mode), else its table's command's (round mode: one command per table)
         code = codes.get(p.run_id, codes.get(p.table) if rec.get("mode") == "round" else None)
-        if hits or p.run_id in raw:
+        if p.run_id in bad_runs and p.run_id not in in_rows:
+            state, res = "failed", None
+        elif hits or p.run_id in raw:
             if len(hits_of.get(p.run_id, [])) > 1:
                 dup += len(hits_of[p.run_id]) - 1
             state, res = "done", (sorted(hits, key=_newest)[-1] if hits else None)
@@ -2191,6 +2257,11 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                      "live": _live(state, code, tm), "code": code,
                      "seconds": round((tm[1] or time.time()) - tm[0], 2) if tm and tm[0] else None,
                      "log": os.path.relpath(plog, s.folder).replace(os.sep, "/") if os.path.isfile(plog) else None})
+        if p.run_id in bad_runs and state == "failed":
+            runs[-1]["reason"] = bad_runs[p.run_id]
+        elif state == "failed" and code == TIMED_OUT and run_limit:
+            runs[-1]["reason"] = (f"ran longer than {run_limit:g} s (the run's time limit) and was stopped. Raise the limit in "
+                                  "Run settings, or see the run's log for where it hung.")
         if state == "failed" or (state == "done" and (not in_dir or p.run_id in in_rows)):
             p.state = state                      # (a result seen only by its name waits for the merged table)
         if state == "done" and not in_dir and res:
@@ -2216,6 +2287,11 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         for tid, items in files_of.items():
             owner = {f: p.run_id for p, f in items}
             df = _rows_of(s, rdir, list(owner))
+            for f, why in (df.attrs.get("bad") or {}).items():       # RB-1: seen by its name, but not a result
+                q = next(p for p, g in items if g == f)
+                q.state = "failed"
+                entry = next(x for x in runs if x["run_id"] == q.run_id)
+                entry.update(state="failed", live="failed", result=None, reason=f"{os.path.basename(f)} {why}")
             if not df.empty:
                 df["__run"] = df["__file"].map(owner)
                 rows = pd.concat([rows, df], ignore_index=True, sort=False)

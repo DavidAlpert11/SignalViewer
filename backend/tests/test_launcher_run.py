@@ -84,7 +84,7 @@ def test_a_time_limit_per_run_stops_it_and_says_so(tmp_path):
     rec = json.load(open(os.path.join(L.round_dir(s, s.history[-1]), "submit.json")))
     assert len(rec["timed_out"]) == 1 and st["counts"]["failed"] == 1
     log = open(os.path.join(L.round_dir(s, s.history[-1]), "submit.log")).read()
-    assert "stopped after its time limit of 1.5 s" in log
+    assert "ran longer than 1.5 s (its time limit)" in log
 
 
 def test_retries_then_go_on_or_stop_the_round(tmp_path):
