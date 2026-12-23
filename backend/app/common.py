@@ -125,7 +125,10 @@ def write_error_text(exc: OSError) -> Optional[str]:
                 "Choose another folder.")
     if no in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
         return f"Could not write {where}: the disk is full - nothing was changed. Free space, or choose another folder."
-    if no == errno.ENAMETOOLONG:
+    # Windows has no ENAMETOOLONG for this: a name over the limit comes back as "invalid argument" or "not found"
+    # (winerror 206 / 123 / 3) - told apart by the name's own length
+    long_win = os.name == "nt" and len(name) > 255 and (getattr(exc, "winerror", None) in (206, 123, 3) or no in (errno.EINVAL, errno.ENOENT))
+    if no == errno.ENAMETOOLONG or long_win:
         return (f"Could not write {name[:60]}{'...' if len(name) > 60 else ''}: the file name is too long for this disk "
                 f"({len(name)} characters; the limit is usually 255). Use a shorter name.")
     return None

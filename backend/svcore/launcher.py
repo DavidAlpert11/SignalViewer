@@ -904,7 +904,7 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
                         env=_cli_env() if _is_cli(run["command"]) else None, tree=True)
     took = time.time() - t0
     if nums and was is not None:
-        atomic_write(nums["file"], was.decode("utf-8", errors="replace"))
+        atomic_write(nums["file"], was)            # the bytes as they were (text mode doubled Windows' line ends)
     files = _pattern_files(out_dir, pattern)
     df = _plain_names(s, read_small_csvs(files)) if files else pd.DataFrame()
     t = next(x for x in s.tables if x.id == p.table)
