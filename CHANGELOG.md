@@ -34,6 +34,7 @@
 
 ### Fixed
 
+- **Sweeps: a round cut off by a crash, a power cut, a full disk or closing the app goes on.** The study was stuck, and *Merge now* could show a wrong best; now the next press runs only the missing runs. Closing the app while runs are going asks: keep running, stop and go on later, or cancel. The PC does not go to sleep while runs are going. A round whose first five runs fail for the same reason pauses and waits for you. A run's log keeps its first and last part only (2 MB).
 - **Sweeps: a round in which every run fails no longer breaks the study** (Results stayed empty for ever; also in 1.62.0). A round is not sent when the program is not on this PC, also from the command line.
 - **Sweeps: the app says when the program changed between rounds**, and offers not to count the earlier ones. Run and Results always show the same best. A study copied together with its program runs its own copy.
 - **Sweeps, what is sent to others:** the best in Excel has a sheet with the study, goal, limits and what it was computed on; the report no longer names folders of your PC.
@@ -64,6 +65,7 @@
 
 ### Changed
 
+- **The guides for Sweeps are rewritten and much shorter**, in English and Hebrew, from what people ask: which command to write, what can be saved, where the plot and the best are, exporting the next runs, adding a table, runs that did not come back. *Help ▸ How do I…?* and Ctrl+K answer the same questions, also from inside Sweeps.
 - **Command line:** `study-next` proposes the round as the study says, not always near the best; `study-loop --json` and `study-submit --json` print JSON only. `study-loop` asks before it runs your programs; scripts need `--yes`. `study-set --set` refuses unknown fields and wrong values and leaves the file as it was. `sweep` compares several tables; an unknown `--role` is an error, and it exits 0 when sets hold where they were measured.
 
 ## 1.62.0 – 2026-12-23

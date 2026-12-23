@@ -81,7 +81,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - Before any round: `signalviewer-cli study-preview STUDY --json` - the sets, the exact commands, the folders, what is
      missing; exit 1: not ready, say why. One run first: `study-try STUDY --yes` (`outputs_found`: the results it wrote
      that the study does not have; `--take-outputs miss,time` adds them).
-   - The space (Columns and goal) and the round (Next runs): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
+   - The space (Columns and goal) and the round (Run): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
      counts them; `signalviewer-cli study-set STUDY --space "Kd=1:1:15, 18" --space wind=0,5,10 --start-pick spread
      --start-n 20` changes them.
    - The next round's engine: `signalviewer-cli study-set STUDY --strategy pool|near|genetic|external|manual`
@@ -168,6 +168,10 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    other.svstudy.json --setup tuning`; part of it into one that is there: `study-setup use STUDY tuning --parts goal`.
    For their boss: `study-report STUDY --out report.html`.
 8. Stop a loop that runs elsewhere (the app, another terminal): `study-stop STUDY` (after its round), `--now` (at once).
+
+9. A night of runs: a round that was cut off (the app or the PC closed) goes on with the missing runs only - the same
+   `study-loop` again. Its first five runs failed alike: it is paused (`study-loop` says so on stderr) - show the user the
+   reason; `study-stop STUDY --go-on` or `--now`.
 
 ## Worked path 2: some tables of results
 

@@ -23,6 +23,7 @@ import Toasts from "./components/Toasts";
 import Jobs from "./components/Jobs";
 import { AxisDialog, ContextMenu, ModalFocus, PromptDialog } from "./components/Overlays";
 import UnsavedDialog from "./components/UnsavedDialog";
+import RoundsCloseDialog from "./components/RoundsCloseDialog";
 import Tour from "./components/Tour";
 import TabChoiceDialog from "./components/TabChoice";
 import Welcome from "./components/Welcome";
@@ -169,6 +170,7 @@ export default function App() {
       <ModalFocus />
       <PromptDialog />
       <UnsavedDialog />
+      <RoundsCloseDialog />
       <Tour />
       <TabChoiceDialog />
       <AxisDialog />

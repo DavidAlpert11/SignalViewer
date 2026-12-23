@@ -14,7 +14,7 @@ import { tieredSort } from "../fuzzy";
 import { areaCommands, type AreaCommand } from "../areaCommands";
 import { getPrefValue, setPref } from "../prefs";
 import { CAPABILITIES, capKey } from "../capabilities";
-import { HOW_TOS, howKey } from "../howTo";
+import { HOW_TOS, howKey, type HowTo } from "../howTo";
 import { COMMANDS, context, entryOf, kwText, rankEntries, type Entry, type SubCmd } from "../commands";
 import { listRecordings } from "../recordings";
 import { derivedLabel } from "../derivedLabel";
@@ -81,9 +81,13 @@ export default function CommandPalette() {
     const cl = (x: string) => `${t("clearMenu")}: ${lang === "en" ? x.charAt(0).toLowerCase() + x.slice(1) : x}`;
     // another area: its own commands, and what is the same everywhere (areaCommands.ts)
     const area = st().area;
+    const howRow = (h: HowTo) => row(`how-${h.id}`, t(howKey(h)), t("cmdGHow"), () => useApp.setState({ capsOpen: t(howKey(h)), capsTab: "how" }),
+      { late: true, help: t(howKey(h, true)), more: `${t("cmdGHow")} ${t(howKey(h, true))}` });
     if (area !== "recordings")
       return [...areaCommands(area).map((c) => row(c.id, c.label, c.group, c.run, { keys: c.keys, icon: c.icon ? AREA_ICON[c.icon] : <Icon.Analysis /> })),
-        ...COMMANDS.filter((c) => c.everywhere).map(reg).filter((c): c is Cmd => !!c)];
+        ...COMMANDS.filter((c) => c.everywhere).map(reg).filter((c): c is Cmd => !!c),
+        // the questions about Sweeps are asked in Sweeps (H): found there too, not only from Recordings
+        ...(area === "sweeps" ? HOW_TOS.filter((h) => h.cmd === "area-sweeps" || h.cmd === "sw-scenarios").map(howRow) : [])];
     const tab = activeTab(st().ws), act = tab?.plots[tab.active ?? 0];
     const base: Cmd[] = [
       ...COMMANDS.map(reg).filter((c): c is Cmd => !!c),
@@ -132,8 +136,7 @@ export default function CommandPalette() {
       ...CAPABILITIES.map((c) => row(`cap-${c.id}`, `${t(capKey(c))} - ${t(capKey(c, "_w"))}`, t("capPalette"),
         () => useApp.setState({ capsOpen: t(capKey(c)), capsTab: "abilities" }), { late: true })),
       // DS1: How do I…? - each task a row (after the commands that match as well): the dialog's tab at that task
-      ...HOW_TOS.map((h) => row(`how-${h.id}`, t(howKey(h)), t("cmdGHow"), () => useApp.setState({ capsOpen: t(howKey(h)), capsTab: "how" }),
-        { late: true, help: t(howKey(h, true)), more: `${t("cmdGHow")} ${t(howKey(h, true))}` })),
+      ...HOW_TOS.map(howRow),
       // F22: every tab is reachable by name, however many there are
       ...st().ws.tabs.map((tb, i) => row(`goto-${tb.id}`, t("goToTab", { name: tb.name || `${t("tab")} ${i + 1}` }), t("tab"), () => actions.switchTab(tb.id), { icon: <Icon.Layout /> })),
       st().mavlink?.running

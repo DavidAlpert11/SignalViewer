@@ -309,8 +309,10 @@ def loop_step(req: LoopReq):
         elif req.action == "stop":
             loop.stop(s)
         elif req.action == "stop_now":                 # EV2: the running processes ended, the rest never started
-            loop.stop(s)
-            launcher.stop_now(s)
+            loop.stop(s, now=True)
+        elif req.action == "go_on":                    # U6: a round that paused after its first failures
+            if not loop.go_on_anyway(s):
+                fail(409, "No round of this study is paused.")
         elif req.action == "reset":
             if loop.busy(s):
                 fail(409, "A round is running: stop the loop and wait for the round to finish first.")
@@ -323,10 +325,23 @@ def loop_step(req: LoopReq):
                           "them open (Excel, an editor, a running run) and try again.")
             return {**loop.progress(studies.load(s.path)), "started_over": moved}
         else:
-            fail(400, f"Unknown loop action '{req.action}' (next, run, stop, stop_now, reset, start_over).")
+            fail(400, f"Unknown loop action '{req.action}' (next, run, stop, stop_now, go_on, reset, start_over).")
     except launcher.LauncherError as e:
         refuse(e)
     return loop.progress(studies.load(s.path))
+
+
+@router.post("/api/sweeps/rounds-stop")
+def rounds_stop():
+    """U2 *Stop, go on later*: every round this app runs is ended now, its end written; the next press runs what is missing."""
+    loop.stop_all()
+    return {"rounds": loop.running_here()}
+
+
+@router.get("/api/sweeps/rounds-running")
+def rounds_running():
+    """U2: the rounds this app runs now, for the question before it closes."""
+    return {"rounds": loop.running_here()}
 
 
 @router.get("/api/sweeps/loop/progress")

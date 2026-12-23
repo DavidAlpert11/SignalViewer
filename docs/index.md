@@ -75,9 +75,9 @@ in CI, with JUnit XML.
 
 ### Parameters that hold everywhere
 
-**Sweeps** reads a table of results, a folder of recordings, or just the parameters and their ranges. Filter on
-any axis and the count and the table follow; it finds the sets that hold in every scenario, and can run your
-simulation round after round until the best stops changing.
+**Sweeps** runs your program from the command line that already works, round after round until the best stops
+changing, or reads a table of results or a folder of recordings. It finds the combinations that hold in every scenario;
+filter on any axis and the count and the table follow.
 
 [:octicons-arrow-right-24: The smart-sweep demo](smart-sweep-demo.md)
 
