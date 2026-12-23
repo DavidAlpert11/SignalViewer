@@ -1,4 +1,4 @@
-"""A merge program of your own (Signal Viewer: Next runs - Run settings - Merge: my program).
+"""A merge program of your own (Signal Viewer: Next runs - Advanced options - One table from: my program).
 
     python merge_example.py {{results_dir}} {{out}}
 

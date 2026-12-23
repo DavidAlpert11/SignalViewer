@@ -74,7 +74,7 @@ def test_the_goal_changed_between_rounds_is_said(pg):
     box, the chart draws the new goal's rounds only; the next round goes on."""
     path = _two_rounds(pg, "ms_goal")
     _flow(pg, "next")
-    assert pg.locator(".ms-notes").count() == 0 and pg.locator(".lp .lp-best").count() == 1
+    assert pg.locator(".ms-notes").count() == 0 and pg.locator(".rc-next .lp-best").count() == 1
     with open(path, encoding="utf-8") as f:
         d = json.load(f)
     d["tables"][0]["objective"] = {"expr": "phase_margin", "sense": "max"}
@@ -88,12 +88,12 @@ def test_the_goal_changed_between_rounds_is_said(pg):
     text = note.inner_text()
     assert "The goal changed after round 2: earlier rounds are kept and ranked again by the new goal" in text
     assert "min energy" in text
-    assert pg.locator(".lp .lp-best").count() == 0 and pg.locator(".lp .lp-answer").count() == 0     # not the old goal's best
+    assert pg.locator(".rc-next .lp-best").count() == 0 and pg.locator(".rc-next .lp-answer").count() == 0     # not the old goal's best
     _run_round(pg, 3)
     assert pg.locator(".ms-notes .ms-goal").count() == 1               # still said: rounds 1-2 were another goal's
-    assert pg.locator(".lp .lp-best").count() == 1
+    assert pg.locator(".rc-next .lp-best").count() == 1
     # Rounds: "another goal" on round 3, and the chart's line is round 3 alone
-    pg.locator(".sw-run [role=tab]", has_text="Rounds").first.click() if pg.locator(".lp-rounds").count() == 0 else None
+    pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
     pg.wait_for_selector(".lp-rounds tr[data-round='3']")
     assert "another goal" in pg.locator(".lp-rounds tr[data-round='3']").inner_text()
     chart = pg.locator(".dm-chart").first

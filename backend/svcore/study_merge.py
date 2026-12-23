@@ -17,6 +17,7 @@ import copy
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 ROUND_CHOICES = ("not_counted", "by_number", "left_out", "gone_on_without")
+EDITED = "edited_runs"           # RN-2: the user's changes to the round about to be sent - an edit of the page, not a round
 _NONE: Any = type("Missing", (), {"__repr__": lambda s: "<none>", "__deepcopy__": lambda s, m: s, "__copy__": lambda s: s})()
 KEYED = {"tables": "id", "shared": "name", "proposals": "run_id"}
 
@@ -39,7 +40,7 @@ def _whole(path: Tuple[str, ...]) -> Optional[Callable[[Any], Any]]:
         return _goal
     if path == ("next", "stop"):
         return _stop
-    if path in (("options",), ("workspace",), ("start", "pick"), ("next", "pick")) or (len(path) == 3 and path[:2] == ("search", "params")):
+    if path in (("options",), ("workspace",), ("next", EDITED), ("start", "pick"), ("next", "pick")) or (len(path) == 3 and path[:2] == ("search", "params")):
         return lambda v: v
     return None
 
@@ -96,6 +97,8 @@ class _Merge:
             if isinstance(m, dict) and isinstance(t, dict):
                 b = b if isinstance(b, dict) else {}
                 return self.keys(b, m, t, path, list(t) + [k for k in m if k not in t])
+        if path == ("next", EDITED) and (t is _NONE or t is None):
+            return t                                            # its round was sent meanwhile: the changes were that round's only
         if path != ("workspace",):                              # the page's own view of the study: nothing to ask
             self.conflicts.append(".".join(map(str, path)))
         return m if self.prefer == "mine" else t

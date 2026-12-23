@@ -3,7 +3,7 @@
 import { call } from "../api";
 import type { FromTable } from "./setup";
 import type { CommandTemplate } from "./commandPresets";
-import type { CleanPreview, CommandPreview, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
+import type { CleanPreview, CommandPreview, EditedRuns, RoundTable, SentTable, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
 export interface StudyTables {
@@ -41,7 +41,7 @@ export const studyApi = {
   columnsSave: (at: { path: string } | { name: string }, text: string) => call<ColumnTemplates & { path: string }>("/api/sweeps/columns/save", { ...at, text }),
   columnsLoad: (at: { path: string } | { name: string }) => call<{ path: string; text: string | null; study: Study | null }>("/api/sweeps/columns/load", at),
   columnsDelete: (name: string) => call<ColumnTemplates>("/api/sweeps/columns/delete", { name }),
-  /** SM-E19: Run settings' saved commands (commandPresets.ts) - by name, in the app's folder */
+  /** SM-E19: Next runs' saved commands (commandPresets.ts) - by name, in the app's folder */
   commandTemplates: () => call<SavedCommands>("/api/sweeps/commands/templates"),
   commandSave: (name: string, tpl: CommandTemplate) => call<SavedCommands & { path: string }>("/api/sweeps/commands/save", { name, text: JSON.stringify(tpl) }),
   commandLoad: (name: string) => call<SavedCommands["templates"][number]>("/api/sweeps/commands/load", { name }),
@@ -57,15 +57,22 @@ export const studyApi = {
   /** C10: one report of the study (HTML) - its words sent in the user's language */
   report: (req: StudyReq, path: string, labels: Record<string, string>, lang: string) =>
     call<{ path: string; values: number }>("/api/sweeps/study/report", { ...req, path, labels, lang }),
-  nextRuns: (req: StudyReq) => call<NextRunsResult>("/api/sweeps/next-runs", req),
+  nextRuns: (req: StudyReq & { as_shown?: boolean }) => call<NextRunsResult>("/api/sweeps/next-runs", req),
+  /** RN-2: a page of the round about to be sent (the study as it is now, with the user's changes); ask: my optimizer is
+   *  run for it - else nothing is written or started */
+  round: (req: StudyReq, page: { offset: number; limit: number }, ask = false) => call<RoundTable>("/api/sweeps/round", { ...req, ...page, ...(ask ? { ask } : {}) }),
+  /** the last round sent: a page of its runs with their states (failed: only those that failed or gave nothing) */
+  roundSent: (study_path: string, page: { offset: number; limit: number }, only: "" | "failed") => call<SentTable>("/api/sweeps/round", { study_path, view: "sent", ...page, only }),
+  roundExport: (req: StudyReq, path: string) => call<{ path: string; rows: number }>("/api/sweeps/round/export", { ...req, path }),
+  roundImport: (req: StudyReq, path: string) => call<{ edits: EditedRuns }>("/api/sweeps/round/import", { ...req, path }),
   /** EV1: the envelope's counts, and what a round would take from it */
   pool: (req: StudyReq, pick?: RoundPick | null, preview = 0) => call<PoolSummary>("/api/sweeps/pool", { ...req, pick: pick ?? null, preview }),
   submit: (study_path: string, confirmed: boolean, clean?: boolean) =>
     call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed, ...(clean !== undefined ? { clean } : {}) }),
   /** SM-E3: the whole command of a few real runs (the study as it is now; nothing written or started) */
-  commands: (req: StudyReq & { round?: number }) => call<CommandPreview>("/api/sweeps/launcher/commands", req),
+  commands: (req: StudyReq & { round?: number; view?: "next" | "sent"; run?: number }) => call<CommandPreview>("/api/sweeps/launcher/commands", req),
   /** SM-E4: one run started now, apart from every round (the saved study) */
-  tryRun: (study_path: string, run_id: string) => call<TryRun>("/api/sweeps/launcher/try", { study_path, run_id }),
+  tryRun: (study_path: string, view: "next" | "sent", run?: number) => call<TryRun>("/api/sweeps/launcher/try", { study_path, view, ...(run ? { run } : {}) }),
   /** collect false (EV4's live table): read only - nothing written */
   status: (study_path: string, collect = true) =>
     call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}${collect ? "" : "&collect=false"}`),

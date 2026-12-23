@@ -27,7 +27,7 @@ export default function ScenarioChoice({ first }: { first: boolean }) {
   const { pool } = usePool(study, path, pick);
   const box = useRef<HTMLElement>(null);
   // Ctrl+K "Scenarios for each proposed point" (commands.ts): brought into view and focused - once it is on screen (it
-  // waits for the server's count, and since SM-E19 it is inside the fold *Which runs*, opened for it)
+  // waits for the server's count, and since SM-E19 it is inside a fold of the round, opened for it)
   const asked = useRef(false);
   const show = () => {
     if (!asked.current || !box.current) return;

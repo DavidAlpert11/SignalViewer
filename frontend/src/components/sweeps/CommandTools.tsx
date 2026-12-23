@@ -1,5 +1,5 @@
 /* SM-E19 (owner, 2026-12-22: "ready options for the command, so the user need not remember the format"): the three
-   helpers above Run settings' command field - *Start from* (ready commands made from this study's columns and its
+   helpers above Next runs' command field - *Start from* (ready commands made from this study's columns and its
    program word), *Insert* (a placeholder by what it means, put in at the caret) and *My commands* (the command and
    how it runs kept under a name, taken into any study). Each is one edit of the study (one Undo). The logic is
    sweeps/commandPresets.ts. */
@@ -7,7 +7,8 @@ import { useT } from "../../i18n";
 import { pickPath, useApp, type MenuItem } from "../../store";
 import { applyCommandTemplate, applyPreset, commandTemplate, insertAt, insertItems, presets, runOfStudy, unknownNames, type CommandTemplate, type InsertItem, type Preset } from "../../sweeps/commandPresets";
 import { notify, notifyError } from "../../sweeps/notify";
-import { joinCommand, runWhere, setRun } from "../../sweeps/setup";
+import { joinCommand, runWhere } from "../../sweeps/setup";
+import { restText, setRest, splitProgram } from "../../sweeps/program";
 import { studyApi } from "../../sweeps/studyApi";
 import { STUDY_EXT } from "../../sweeps/studyFile";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
@@ -16,12 +17,15 @@ import { choose, confirmAsk, prompt } from "../Overlays";
 const field = (): HTMLTextAreaElement | null => document.querySelector<HTMLTextAreaElement>(".sw-run .su-command");
 /** The command field focused with this selection - after the edit has redrawn it. */
 const select = (a: number, b: number): void => { window.setTimeout(() => { const el = field(); el?.focus(); el?.setSelectionRange(a, b); }, 40); };
+/** The program's field focused, its text selected: typing replaces it. */
+const selectProgram = (): void => { window.setTimeout(() => { const el = document.querySelector<HTMLInputElement>(".sw-run .su-program"); el?.focus(); el?.select(); }, 40); };
 const now = () => useStudyPanel.getState().study!;
 
-/** A ready command put in the field, the program's word selected: typing replaces it. */
+/** A ready command taken, around the program there is; none yet: its name is what is left to give. */
 const takePreset = (p: Preset): void => {
+  const had = !!splitProgram(now().launcher?.submit ?? []).program.length;
   editStudy((x) => applyPreset(x, p));
-  select(0, /^("[^"]*"|\S+)/.exec(p.command)?.[0].length ?? 0);
+  if (!had) selectProgram();
 };
 
 /** No command yet (the owner, 2026-12-23: he had to build it from memory - the ready ones were behind a button he did
@@ -30,7 +34,7 @@ const takePreset = (p: Preset): void => {
 export function ReadyCommands() {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
-  if (!study || runWhere(study) !== "pc" || study.launcher?.submit?.length) return null;
+  if (!study || runWhere(study) !== "pc" || restText(study) || study.history?.length) return null;
   return (
     <div className="su-ready" role="group" aria-label={t("suReadyTitle")}>
       <span className="card-meta">{t("suReadyTitle")}</span>
@@ -56,9 +60,9 @@ export function CommandTools({ caret, onCaret }: { caret: () => [number, number]
     onCaret(null);
   };
   const put = (name: string) => {
-    const text = field()?.value ?? joinCommand(now().launcher?.submit ?? []);
+    const text = field()?.value ?? restText(now());
     const r = insertAt(text, `{{${name}}}`, caret()?.[0] ?? null, caret()?.[1] ?? null);
-    editStudy((x) => setRun(x, { command: r.text }));
+    editStudy((x) => setRest(x, r.text));
     onCaret([r.caret, r.caret]);
     select(r.caret, r.caret);
   };
