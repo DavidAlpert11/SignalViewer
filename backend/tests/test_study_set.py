@@ -52,6 +52,11 @@ def test_a_right_change_is_made_and_unknown_fields_stay(path):
     assert d["next"]["genetic"]["population"] == 40 and d["next"]["batch"] == 4 and d["my_note"] == "kept"
 
 
+def test_a_flag_that_changes_one_number_is_written(path, capsys):
+    assert main(["study-set", path, "--batch", "9"]) == 0
+    assert json.load(open(path, encoding="utf-8"))["next"]["batch"] == 9 and "9 sets" in capsys.readouterr().out
+
+
 def test_every_flag_writes_a_study_that_fits(path):
     for args in (["--strategy", "genetic"], ["--stop-rounds", "3"], ["--run-on", "pc", "--workers", "2"], ["--run-on", "wrapper", "--command", "a.exe {{params_files}}"],
                  ["--run-on", "farm"], ["--mc", "5", "--mc-adaptive", "3,40"], ["--space", "Kp=1:1:4"], ["--start-pick", "spread", "--start-n", "4"],

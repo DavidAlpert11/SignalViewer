@@ -49,6 +49,7 @@ const isDoc = (d: number): boolean => d === doc;
 function begin(p: Partial<StudyPanelState>, keep = ""): number {
   doc++; seq++; progressAsk++;
   for (const x of [loopPoll, polling, demoPoll, watching]) window.clearTimeout(x);
+  watching = 0;
   const s = get(), again = !!p.path && p.path === s.path;
   if (!again) for (;;) {
     const i = useSweeps.getState().studies.findIndex((t) => t.studyTable && t.tableId !== keep);
@@ -657,6 +658,7 @@ export async function startOver(): Promise<string> {
 export async function refreshLoop(): Promise<void> {
   if (!get().path || get().demo) return;
   const my = doc;
+  if (!watching && get().study && fileStamp) watch();         // a study put back (Clear all's Undo): its file is followed again
   try { const p = await studyApi.loopProgress(get().path); if (isDoc(my)) set({ loopProgress: p }); } catch { /* a study never run: nothing to show */ }
 }
 /** MS-1: the study was edited (or an edit undone) while it has rounds - the loop's progress for the study as it is
@@ -705,11 +707,12 @@ function pollLoop(): void {
 export function closePanel(): void {
   doc++; seq++;
   for (const x of [loopPoll, polling, demoPoll, watching]) window.clearTimeout(x);
+  watching = 0;
   set({ ...EMPTY });
 }
 
 // W14: what the e2e tests wait on
-(window as unknown as { __svStudy: unknown }).__svStudy = { state: () => get() };
+(window as unknown as { __svStudy: unknown }).__svStudy = { state: () => get(), edit: editStudy };
 
 /* COH-7: the study file is the Sweeps area's own unsaved work - the tables are autosaved (state.ts), the study file
    is not. It counts while it needs a file of its own (opened from one, or more than one table / a Set up): the top

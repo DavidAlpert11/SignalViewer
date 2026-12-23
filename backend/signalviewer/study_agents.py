@@ -311,6 +311,7 @@ def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
         said.append(f"the envelope's next part takes {np_}")
     if a.batch:
         nx["batch"] = int(a.batch)
+        said.append(f"a round proposes {a.batch} sets")
     said += _scenarios(d, nx, a)
     said += _monte_carlo(d, a)
     for item in a.hand or []:
@@ -470,7 +471,7 @@ def cmd_set(a: argparse.Namespace) -> int:
             before = copy.deepcopy(d)
             _options.path = os.path.abspath(a.study)        # type: ignore[attr-defined]
             said = apply(d, a)
-            if said and d != before:
+            if d != before:
                 _refuse_unfit(before, d)
                 text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
                 studies.loads(text, os.path.abspath(a.study))    # still a study the app and the loop read
