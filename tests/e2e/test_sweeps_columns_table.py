@@ -30,7 +30,7 @@ def _is(pg, expr, value):
 
 def _type(pg, *lines):
     """The keyboard only, from the empty row: name, Enter, values, Enter."""
-    pg.locator(".pl-add").click()
+    pg.locator(".pl-new").click()
     _is(pg, FOCUS, "new")
     for name, values in lines:
         pg.keyboard.type(name)
@@ -225,8 +225,10 @@ def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     # while it is typed: what was understood, not that there is nothing
     pg.locator(".pl-cols tr[data-col=wind] .pl-no-values").wait_for()
     pg.locator(".pl-cols tr[data-col=wind] .pl-text").fill("1")
-    pg.locator(".pl-cols tr[data-col=wind] .rl[data-count='1']").wait_for()
-    assert pg.locator(".pl-cols tr[data-col=wind] .pl-no-values").count() == 0
+    pg.wait_for_selector(".pl-cols tr[data-col=wind] .pl-no-values", state="detached")
+    pg.wait_for_timeout(600)
+    assert pg.locator(".pl-cols tr[data-col=wind] .rl").count() == 0                    # "1" says itself; a range is read back
+    pg.locator(".pl-cols tr[data-col=azimuth] .rl[data-count='7']").wait_for()
     # the assumption asked, the preference from the row's menu
     pg.locator(".pl-cols tr[data-col=payload] [data-assumed='100']").click()
     pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=payload] .sw-role').selectedOptions[0].text === 'assumed 100, may turn out otherwise'")

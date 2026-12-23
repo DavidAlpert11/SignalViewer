@@ -6,6 +6,7 @@ import { useT } from "../../i18n";
 import { simpleLimit } from "../../sweeps/limits";
 import { shareOf } from "../../sweeps/objective";
 import { useSweeps, type Study } from "../../sweeps/state";
+import { conditionsByColumn } from "../../sweeps/goodWords";
 import { GoodCell } from "./ColumnCells";
 import { BulkBar } from "./BulkBar";
 import DistSpark from "./DistSpark";
@@ -52,7 +53,7 @@ export function useGoalCells(study: Study) {
   };
   const met = (col: string, op: ">=" | "<=") => { const i = idx(col, op); return i >= 0 ? a?.conditions[i]?.met : undefined; };
   /** the row's marks: a limit or an objective on it, chosen */
-  const mark = (col: string) => `${idx(col, ">=") >= 0 || idx(col, "<=") >= 0 || opt(col) ? " sw-goal-on" : ""}${sel.includes(col) ? " sw-sel" : ""}`;
+  const mark = (col: string) => `${idx(col, ">=") >= 0 || idx(col, "<=") >= 0 || opt(col) || g.conditions.some((c) => c.column === col) ? " sw-goal-on" : ""}${sel.includes(col) ? " sw-sel" : ""}`;
   /** the name's cell: chosen by a click; "new" on a new column until it is used here */
   const name = (col: string, more?: ReactNode) => {
     const on = order.includes(col);
@@ -68,10 +69,10 @@ export function useGoalCells(study: Study) {
   const good = (col: string) => {
     if (!order.includes(col)) return null;
     const o = opt(col), lim = (op: ">=" | "<=") => { const i = idx(col, op); return i >= 0 ? { [op]: g.conditions[i].value } : {}; };
-    const weights = g.optimize.map((x) => x.weight);
+    const weights = g.optimize.map((x) => x.weight), also = conditionsByColumn(t, g).also[col];
     return <GoodCell col={col} input={!outputs.some((c) => c.name === col)} weights={weights} met={(op) => met(col, op)}
-      ask={{ limits: { ...lim(">="), ...lim("<=") }, ...(o ? { direction: o.direction, weight: o.weight, share: shareOf(weights, g.optimize.indexOf(o)) } : {}) }}
-      onLimit={(op, text) => setLimit(col, op, text)} onDirection={(d) => setOpt(col, d)}
+      ask={{ limits: { ...lim(">="), ...lim("<=") }, also, ...(o ? { direction: o.direction, weight: o.weight, share: shareOf(weights, g.optimize.indexOf(o)) } : {}) }}
+      onDrop={(i) => st.removeCondition(i)} onLimit={(op, text) => setLimit(col, op, text)} onDirection={(d) => setOpt(col, d)}
       onWeight={(w) => st.updateGoal({ optimize: g.optimize.map((x) => (x.column === col ? { ...x, weight: w } : x)) })} />;
   };
   const bulk = sel.length > 1 && <BulkBar study={study} cols={sel} outputs={outputs.map((c) => c.name)} onClear={() => setSel([])} />;

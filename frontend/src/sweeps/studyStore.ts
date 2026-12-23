@@ -188,7 +188,7 @@ function begin(p: Partial<StudyPanelState>, { keep = "", aside = true, close = t
   if (at >= 0) useSweeps.setState({ active: at });
   // A5: a table opened alone stays open and is not this study's: none is shown until the study has one
   else if (close && !again) { shownBefore = useSweeps.getState().studies[useSweeps.getState().active]?.tableId ?? shownBefore; useSweeps.setState({ active: -1 }); }
-  useApp.getState().toasts.filter((x) => x.key === "sw-has-rounds" || x.key === "sv-round-in").forEach((x) => useApp.getState().dismiss(x.id));
+  useApp.getState().toasts.filter((x) => x.key === "sv-round-in").forEach((x) => useApp.getState().dismiss(x.id));
   useSweeps.setState((st) => ({ common: { ...EMPTY, open: true, ...p }, undoOrder: st.undoOrder.filter((k) => k !== SETUP_KEY), redoOrder: st.redoOrder.filter((k) => k !== SETUP_KEY) }));
   return doc;
 }
@@ -233,7 +233,7 @@ export async function openStudyFile(path: string, demo = false, example = false)
     if (!isDoc(my)) return;
     await showItsRuns(my);
     if (!isDoc(my)) return;
-    if (get().loopProgress?.running) pollLoop(); else sayRounds(study);
+    if (get().loopProgress?.running) pollLoop();
   } catch (e) { if (isDoc(my)) set({ busy: false, error: (e as Error).message }); }
 }
 
@@ -268,16 +268,6 @@ async function adoptTables(): Promise<void> {
     const st = useSweeps.getState(), own = st.studies.map((t, i) => ({ t, i })).filter((x) => x.t.studyTable);
     if (st.active < 0 && own.length) { useSweeps.setState({ active: (own.find((x) => x.t.tableId === shownBefore) ?? own[0]).i }); useSweeps.getState().evaluate(); }
   } catch { /* its tables cannot be listed: they stay tables opened alone */ }
-}
-
-/** A study opened with rounds in it says so, once, with the way to begin clean - before columns are typed over the
- *  rounds of another day (the owner, 2026-12-23: found out only when round 1 was sent again). */
-function sayRounds(study: Study): void {
-  const n = study.history?.length ?? 0;
-  if (!n) return;
-  const back = study.history!.reduce((a, r) => a + r.proposals.filter((p) => p.state === "done").length, 0);
-  useApp.getState().toast({ kind: "info", key: "sw-has-rounds", ms: 15000, text: tr("lpHasRounds", { n, back }),
-    action: { label: tr("lpStartOverBtn"), run: () => { void import("./loopAct").then((m) => m.loopAct(tr, "reset")); } } });
 }
 
 /** *New study* (C6): the choice between *I have results* and *Start from nothing*. */
@@ -889,7 +879,6 @@ export async function startOver(): Promise<string> {
   if (!isDoc(my)) return r.started_over?.moved_to ?? "";
   takeFile(study, stamp);
   set({ loopProgress: r, next: null, submit: null, status: null, error: "" });
-  for (const x of useApp.getState().toasts) if (x.key === "sw-has-rounds") useApp.getState().dismiss(x.id);      // it has none now
   void evaluate();
   return r.started_over?.moved_to ?? "";
 }

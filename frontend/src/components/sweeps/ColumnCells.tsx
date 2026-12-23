@@ -68,8 +68,8 @@ export function WeightBox({ col, weight, share, onSet }: { col: string; weight: 
 
 /** *Good when*: what is asked of a column, in words; a press opens its fields in the row - at least, at most, smallest or
  *  largest, the weight. An input has the limits only (from its row's menu): it judges, it does not change what runs. */
-export function GoodCell({ col, ask, input, weights, met, onLimit, onDirection, onWeight }: { col: string; ask: Asked; input?: boolean; weights?: number[]; met: (op: ">=" | "<=") => number | undefined;
-  onLimit: (op: ">=" | "<=", text: string) => void; onDirection: (d: "" | "min" | "max") => void; onWeight: (w: number) => void }) {
+export function GoodCell({ col, ask, input, weights, met, onLimit, onDirection, onWeight, onDrop }: { col: string; ask: Asked; input?: boolean; weights?: number[]; met: (op: ">=" | "<=") => number | undefined;
+  onLimit: (op: ">=" | "<=", text: string) => void; onDirection: (d: "" | "min" | "max") => void; onWeight: (w: number) => void; onDrop: (i: number) => void }) {
   const t = useT();
   const open = useSweeps((x) => x.goodOpen === col), box = useRef<HTMLDivElement>(null);
   const words = goodWords(t, ask);
@@ -97,6 +97,8 @@ export function GoodCell({ col, ask, input, weights, met, onLimit, onDirection, 
       {([">=", "<="] as const).map((op) => <label key={op}>{t(op === ">=" ? "swLimitMin" : "swLimitMax")} <LimitBox col={col} op={op} value={ask.limits[op] ?? null} met={met(op)} className="pg-limit" onSet={(v) => onLimit(op, v)} /></label>)}
       {!input && <OptimizeSelect col={col} value={ask.direction ?? ""} onChange={onDirection} />}
       {!input && i && <label>{t("swWeight")} <WeightBox col={col} weight={ask.weight!} share={ask.share ?? 0} onSet={onWeight} /></label>}
+      {/* what these fields cannot hold ("below 4"): said here all the same; it is written under More on the goal */}
+      {ask.also?.map((x) => <span key={x.i} className="gw-also">{x.words} <button type="button" className="iconbtn sm" aria-label={t("swRemove")} title={t("swRemove")} onClick={() => onDrop(x.i)}>×</button></span>)}
     </div>
   );
 }
