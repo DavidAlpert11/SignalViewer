@@ -398,6 +398,7 @@ def write_next(s: studies.Study, shown: Optional[str] = None) -> Dict[str, Any]:
 def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
     """*Only write the files* (W15): the round the table shows, written into the study's history and one file per table
     into the round's folder, for a launcher of the user's own - nothing runs. The /api/sweeps/next-runs shape."""
+    s = L.ready_to_send(s)
     up = upcoming(s)
     _as_shown(up, shown, "written")
     if up.kind != "new":
@@ -468,6 +469,7 @@ def command_preview(s: studies.Study, k: Optional[int] = None, view: Optional[st
         return {"round": k or 1, "per_run": True, "runs": [], "problems": [], "unsent": [], "sources": [], "warnings": [],
                 "folders": L.folders_of(s, k)}
     folders = L.folders_of(s, k)
+    s = L.claimed(s)[0]                              # E1: the command as the round would be sent
     s, r, runs = _one_run(s, view, n) if view else _some_runs(s)
     return {**L.commands_of(s, r, runs), "folders": folders}
 
@@ -1088,6 +1090,7 @@ def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], cl
     in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
     study says). RN-2: the user's changes to this round's runs (`next.edited_runs`) are sent as they are and then
     dropped; shown: the proposal the page showed - another one now is not sent in its place."""
+    s = L.ready_to_send(s)                         # D4 / E1: each run its own place, the study its own folders
     s = keep_target(keep_scales(s))                # an output weighted since the last round; the target's goal
     s, by_hand = (s, None) if manual or strategy else _edited_round(s, shown)
     if by_hand is not None:
@@ -1153,6 +1156,7 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
     if said and not _STOP.get(_key(s)):
         # C7: the merge program failed - every later round would too; the loop stops and says why
         raise L.LauncherError(f"Round {st['round']}: {said}")
+    L.refuse_unmatched(st)                         # B7: it came back, and not one row could be trusted to its run
     if not st["counts"]["done"] and not _STOP.get(_key(s)):        # stopped by hand: no error, the round says it
         rdir = L.round_dir(s, s.history[-1])
         rep = st.get("report") or {}
@@ -1266,6 +1270,8 @@ def nothing_back(s: studies.Study) -> bool:
     """The last round was sent and no run of it gave a result (its runs failed, or never came back)."""
     if not s.history or not s.history[-1].proposals:
         return False
+    if s.history[-1].round in L.round_choice(s, "left_out"):
+        return False                                 # B7: the user left it out - the next round is a new one
     states = {q.state for q in s.history[-1].proposals}
     return "done" not in states and bool(states & {"failed", "submitted", "missing"})
 

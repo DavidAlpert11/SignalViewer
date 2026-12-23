@@ -303,8 +303,14 @@ export interface DemoProgress extends LoopProgress {
 export interface RunFolders {
   round: number; saved: boolean; study_dir: string; program_dir: string; start: string; results_dir: string; results_arg: string; pattern: string; error: string;
   clean: { files: number; allowed: boolean; reason: string } | null;
+  /** E1: a folder that is another study's (by: its name) or holds files nobody marked - this study takes `to` instead */
+  moved?: { code: "folder_taken"; what: "rounds" | "results"; path: string; by: string; to: string }[];
 }
+/** D4: every run (or every round) would write to one place - the round is refused; fixes: what to write where */
+export interface OnePlace { code: "one_file" | "fixed_folder" | "same_command"; words: string; put: string; message: string;
+  fixes: { code: OnePlace["code"]; at: number; arg: string; words: string; put: string }[] }
 export interface CommandPreview {
+  one_place?: OnePlace | null;
   folders?: RunFolders;
   round: number; per_run: boolean; problems: string[]; unsent: string[]; warnings: string[];
   /** SM-E8: each file of launcher.sources as the program finds it; count: how many such fields an XML has (null: not looked) */

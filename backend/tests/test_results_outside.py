@@ -46,15 +46,18 @@ def test_in_the_program_folder_relative_to_it(s, tmp_path):
 
 
 def test_files_of_someone_else_are_never_deleted(s, tmp_path):
+    """E1: files nobody marked, or another study's, are left where they are: this study takes the next free folder."""
     _dir(tmp_path).mkdir(parents=True)
     (_dir(tmp_path) / "stat_9.csv").write_text("mine\n1\n")
     pv = loop.clean_preview(s)
-    assert pv["files"] == 1 and not pv["dirs"][0]["allowed"] and "not made by this study" in pv["dirs"][0]["reason"]
+    own = _dir(tmp_path).parent / L.study_slug(s) / "round_1"
+    assert pv["files"] == 0 and pv["dirs"][0]["path"] == str(own)
     (_dir(tmp_path) / "round_1_runs.json").write_text(json.dumps({"round_dir": str(tmp_path / "other" / "round_1")}))
-    assert not loop.clean_preview(s)["dirs"][0]["allowed"]                     # another study's
-    with pytest.raises(L.LauncherError, match="not made by this study"):
-        loop.run_round(s, clean=True)
-    assert (_dir(tmp_path) / "stat_9.csv").exists()
+    assert L.claimed(s)[1][0]["code"] == "folder_taken"                        # another study's
+    # asked for that very folder: never emptied
+    assert "not made by this study" in L._clean_refused(s, str(_dir(tmp_path)), str(tmp_path / "ex" / "next" / "round_1"))
+    loop.run_round(s, clean=True)
+    assert (_dir(tmp_path) / "stat_9.csv").exists() and len(list(own.glob("stat_*.csv"))) == 8
 
 
 def test_start_over_takes_the_results_with_it(s, tmp_path):
@@ -83,11 +86,13 @@ def test_start_over_changes_nothing_when_a_folder_cannot_be_moved(s, tmp_path, m
 
 
 def test_until_a_stop_never_reads_a_later_rounds_old_files(s, tmp_path):
-    _dir(tmp_path, 2).mkdir(parents=True)
-    (_dir(tmp_path, 2) / "stat_1.csv").write_text("per,miss_m,flight_s\n9,0,0\n")
-    with pytest.raises(L.LauncherError, match="Round 2 was not started"):
+    loop.run_round(s)                                # (the folder is this study's; something else wrote round_3 in it)
+    s = S.load(s.path)
+    _dir(tmp_path, 3).mkdir(parents=True)
+    (_dir(tmp_path, 3) / "stat_1.csv").write_text("per,miss_m,flight_s\n9,0,0\n")
+    with pytest.raises(L.LauncherError, match="Round 3 was not started"):
         loop.run_until(s)
-    assert len(S.load(s.path).history) == 1
+    assert len(S.load(s.path).history) == 2
 
 
 def test_one_folder_for_every_round_is_emptied_before_each(s, tmp_path):
@@ -98,7 +103,8 @@ def test_one_folder_for_every_round_is_emptied_before_each(s, tmp_path):
     (tmp_path / "ex" / "all").mkdir()
     (tmp_path / "ex" / "all" / "stat_1.csv").write_text("old\n1\n")
     loop.run_until(S.load(s.path), clean=True)
-    assert len(list((tmp_path / "ex" / "all").glob("stat_*.csv"))) == 8        # the last round's files only
+    own = tmp_path / "ex" / "all" / L.study_slug(s)                             # E1: the file there is not this study's
+    assert len(list(own.glob("stat_*.csv"))) == 8 and (tmp_path / "ex" / "all" / "stat_1.csv").exists()   # the last round's only
 
 
 def test_the_round_sent_again_is_the_one_asked_about(s, tmp_path):

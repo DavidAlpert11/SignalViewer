@@ -17,6 +17,6 @@ export async function askClean(t: TFn, next: boolean): Promise<boolean | null | 
   if (bad) return (await confirmAsk(t("suCleanTitle", { k: pv.round }), bad.reason, t("suCleanKeepRun"))) ? false : null;
   const d = pv.dirs.find((x) => x.files) ?? pv.dirs[0];
   const v = await choose(t("suCleanTitle", { k: pv.round }), t("suCleanText", { path: d.path, n: pv.files, pattern: pv.pattern, k: pv.round }),
-    [{ value: "empty", label: t("suCleanYes") }, { value: "keep", label: t("suCleanNo") }], "empty");
+    [{ value: "empty", label: t("suCleanYes") }, { value: "keep", label: t("suCleanNo") }], "keep");      // E1: emptying is never chosen for the user
   return v === null ? null : v === "empty";
 }

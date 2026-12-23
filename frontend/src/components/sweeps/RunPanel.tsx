@@ -24,6 +24,7 @@ import { studyApi } from "../../sweeps/studyApi";
 import type { TryRun } from "../../sweeps/studyTypes";
 import type { TableState } from "./RunTable";
 import { askClean } from "../../sweeps/askClean";
+import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { confirmAsk } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
@@ -244,6 +245,7 @@ function NextRound({ table, onTried }: { table: TableState; onTried: (r: TryRun 
   const setup = miss.filter((m) => m !== "command");
   const strategy = study.next?.strategy ?? "near";
   const nx = table.next.t, c = nx?.counts;
+  const place = useCommands(true, k).p?.one_place;              // D4: said at the command, with its fix
   const known = !!nx && !table.next.busy && nx.total > 0;
   const { pool } = usePool(study, path);
   const mode = study.next?.scenarios?.mode ?? "all";
@@ -267,7 +269,7 @@ function NextRound({ table, onTried }: { table: TableState; onTried: (r: TryRun 
       {r.noValues.scenarios.length > 0 && <p className="card-meta sw-warn rc-no-values">{t("rcNoValues", { list: r.noValues.scenarios.join(", ") })}{" "}
         <button className="linklike" onClick={() => goFlow("columns")}>{t("rcNoValuesGo")}</button></p>}
       {noGoal && <GoalNeeded first={first} />}
-      <LoopSection k={k} first={first} missing={miss.length > 0} runs={nx && nx.total > 0 && !running ? c!.runs : null} blocked={known && (nx.problem_count > 0 || !c!.runs)}
+      <LoopSection k={k} first={first} missing={miss.length > 0 || !!place} runs={nx && nx.total > 0 && !running ? c!.runs : null} blocked={known && (nx.problem_count > 0 || !c!.runs)}
         shown={known ? nx.proposal : undefined} takes={takes} tryOne={<TryOne table={table} missing={miss.length > 0} onTried={onTried} />} />
       {first && !setup.length && <TakeNotes />}
       {!first && !running && !again && !resend && <NextChoice />}

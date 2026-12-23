@@ -195,6 +195,24 @@ def launcher_rerun_failed(req: RoundReq):
         refuse(e)
 
 
+class UnmatchedReq(StudyReq):
+    round: Optional[int] = None
+    choice: Optional[str] = None           # "by_number" | "left_out" | null (neither)
+
+
+@router.post("/api/sweeps/launcher/unmatched")
+def launcher_unmatched(req: UnmatchedReq):
+    """B7: *Count by number* / *Leave out* for a round whose rows came back with other inputs than its runs were sent -
+    kept in the SAVED study. The round's status, counted anew."""
+    if req.study is not None:
+        fail(400, "The choice is kept in the saved study: save it, then send study_path.")
+    s = study_of(req)
+    try:
+        return launcher.choose_unmatched(s, launcher.get_round(s, req.round).round, req.choice)
+    except (launcher.LauncherError, ValueError, OSError) as e:
+        fail(409, str(e))
+
+
 @router.get("/api/sweeps/launcher/log")
 def launcher_log(study_path: str, run_id: str, round: Optional[int] = None):
     """EV4: the end of one run's own log (its program's output) - the live table's *log*."""

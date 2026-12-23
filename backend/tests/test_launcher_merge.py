@@ -76,7 +76,7 @@ def test_the_app_merges_and_the_report_says_what_came_back(tmp_path):
     assert rep["outputs_missing"] == ["energy"] and rep["merge"] == "app"
     assert "licence file" in open(os.path.join(_rdir(s), "submit.log")).read()               # the end of its log, too
     df = pd.read_csv(os.path.join(_rdir(s), "collected_T1.csv"))
-    assert sorted(df["a"]) == [1, 2] and set(df["round"]) == {1}
+    assert list(df["a"]) == [1, 2, 3, 4] and list(df["state"]) == ["done", "done", "failed", "failed"] and set(df["round"]) == {1}
 
 
 def test_re_run_failed_keeps_the_rest(tmp_path):
