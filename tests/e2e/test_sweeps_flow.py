@@ -73,7 +73,7 @@ def _fresh(pg):
     if pg.locator(".sw-welcome").count():
         pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     else:
-        _bar_menu(pg, "Study", "Start the study over")
+        _bar_menu(pg, "Study", "Reset this table's settings")
     pg.wait_for_selector(".sw-steps")
     pg.wait_for_function("document.querySelector('.sw-step-btn.on').dataset.step === 'raw'")       # a ready table opens on Data
 
@@ -824,7 +824,7 @@ def test_templates_dialog_save_replace_export_import_apply(pg):
     pg.wait_for_selector(".sw-tpl-item:has-text('drone tpl (2)')")
     # applied to the study after starting over: the goal comes back
     pg.keyboard.press("Escape")
-    _bar_menu(pg, "Study", "Start the study over")
+    _bar_menu(pg, "Study", "Reset this table's settings")
     _step(pg, "goals")
     pg.wait_for_function("document.querySelectorAll('.sw-goal-table tr.sw-goal-on').length === 0")
     _bar_menu(pg, "Study", "Templates…")
