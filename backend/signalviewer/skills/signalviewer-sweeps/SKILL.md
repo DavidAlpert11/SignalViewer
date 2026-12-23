@@ -154,7 +154,8 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    Later rounds: the same command again (exit 3: nothing left in the values typed - offer finer ones).
 6. The answer (`study-loop`, `study-show`, `study-rank`, `study-rounds`): the best with `computed_on` and `warnings`.
    **`runs_missing` or `round_not_matched`: there is no final best** - say "x of y runs came back", then the best so far.
-   A round that should not count: `study-rounds STUDY --not-counted 1` (`--count 1` back); failures the user accepts:
+   A round that should not count: `study-rounds STUDY --not-counted 1`; exactly these: `--count 1-5,9` (`--count all`:
+   every round again); failures the user accepts:
    `--go-on-without 2`; every round in one file: `study-rounds STUDY --out all.csv`.
    Older results in a file: ask the user whether they are of the same program and version, then `study-add-table STUDY
    old.csv --as join --dry-run` (counted with the rounds) or `--as compare` (beside them; also when not sure). Exit 2: it

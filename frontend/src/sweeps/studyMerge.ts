@@ -11,7 +11,7 @@ export type RoundChoice = (typeof ROUND_CHOICES)[number];
 
 type Dict = Record<string, unknown>;
 type Path = string[];
-const KEYED: Record<string, string> = { tables: "id", shared: "name" };
+const KEYED: Record<string, string> = { tables: "id", ready_tables: "id", shared: "name" };
 const isDict = (v: unknown): v is Dict => !!v && typeof v === "object" && !Array.isArray(v);
 const none = (v: unknown): boolean => v === undefined || v === null;
 
@@ -34,7 +34,7 @@ function whole(p: Path): ((v: unknown) => unknown) | null {
   const at = p.join("\u0000");
   if (p.length === 3 && p[0] === "tables" && p[2] === "objective") return goal;
   if (at === "next\u0000stop") return stop;
-  if (["options", "workspace", "next\u0000edited_runs", "start\u0000pick", "next\u0000pick"].includes(at) || (p.length === 3 && p[0] === "search" && p[1] === "params")) return (v) => v;
+  if (["options", "table_doubles", "workspace", "next\u0000edited_runs", "start\u0000pick", "next\u0000pick"].includes(at) || (p.length === 3 && p[0] === "search" && p[1] === "params")) return (v) => v;
   return null;
 }
 
@@ -64,6 +64,10 @@ class Merge {
     if (!w) {
       const last = p[p.length - 1];
       if (last === "column_order" && Array.isArray(m) && Array.isArray(t)) return [...m, ...t.filter((c) => !m.includes(c))];
+      if (p.length === 1 && last === "tables_not_counted" && [b, m, t].every((v) => none(v) || Array.isArray(v))) {      // table by table, as the rounds
+        const [B, X, T] = [b, m, t].map((v) => (v ?? []) as unknown[]);
+        return [...T.filter((x) => !B.includes(x) || X.includes(x)), ...X.filter((x) => !B.includes(x) && !T.includes(x))];
+      }
       const key = p.length === 1 ? KEYED[last] : undefined;
       const [B, M, T] = key ? [by(key, b), by(key, m), by(key, t)] : [null, null, null];
       if (B && M && T) { const o = order(Object.keys(B), Object.keys(M), Object.keys(T)), out = this.keys(B, M, T, p, o); return o.filter((k) => k in out).map((k) => out[k]); }

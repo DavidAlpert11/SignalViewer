@@ -85,6 +85,9 @@ class Prepared:
     rows: Optional[counted.Rows] = field(default=None, repr=False)
     back: Optional[np.ndarray] = field(default=None, repr=False)
     lacking: Optional[np.ndarray] = field(default=None, repr=False)
+    trail: Optional[counted.Trail] = field(default=None, repr=False)      # where each row read went (every table)
+    doubles: Dict[str, Any] = field(default_factory=dict, repr=False)      # rule O: the joined tables' double rows
+    cut_args: Dict[str, Dict[str, Any]] = field(default_factory=dict, repr=False)
     asked: Optional[Tuple[pd.DataFrame, Dict]] = field(default=None, repr=False)      # (the table as read, its question)
     mc: Optional["MonteCarlo"] = None   # MC: the samples' cells (a set in one combination); None: every row a run
 
@@ -145,6 +148,13 @@ def _distinct_per_set(set_id: np.ndarray, combo_id: np.ndarray, n_sets: int, n_c
     return np.bincount(pairs // (n_combos + 1), minlength=n_sets)
 
 
+def source_of(df: pd.DataFrame) -> Optional[str]:
+    """The column that says which table a row came from (several ready tables as one); None: one table."""
+    from svcore.sweep.columns import SOURCE
+    c = df.attrs.get("source") or SOURCE
+    return c if c in df.columns else None
+
+
 def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     roles: Dict[str, str] = q.get("roles") or {}
     params = [c for c in table.columns if roles.get(c) == "param"]
@@ -155,12 +165,26 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     df = with_cells(table, q.get("cells"))
     cnt = counted.of_question(table, q)
     raw = df
+    double: Dict[str, Any] = {}
     if cnt is not None:                                   # a study's table: its runs, of the rounds that count
         raw = counted.as_meant_now(df, cnt)
         df = counted.of_runs(raw, cnt)
+    elif q.get("sources_not_counted"):                    # L: ready tables as one - those the user took out of the calculation
+        src = source_of(df)
+        if src is None:
+            raise QuestionError("This table is one table: there is none to leave out.")
+        df = df[~df[src].astype(str).isin([str(x) for x in q["sources_not_counted"]])]
+        if not len(df):
+            raise QuestionError("Every table is left out: count at least one.")
+    trail = counted.Trail(raw)
+    trail.out("-", df)
+    if cnt is not None and q.get("show") is None:
+        df, double = counted.settle(df, cnt)
+        trail.out("double", df)
     excluded = q.get("exclude") or []
     if excluded:                                          # runs left out by the user (suspicious ones)
         df = df[~df.index.isin(excluded)]
+        trail.out("excluded", df)
     # the per-run new columns (before the kept values: a new column may be a scenario, S1); rank() and
     # pct() rank over the runs not left out
     derived = q.get("derived") or []
@@ -182,15 +206,20 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
         outputs = outputs + [n for n in new_cols if n not in outputs and n not in new_holds]
     check_cancelled()
     df = _row_filter(df, q.get("rowFilter"))
+    trail.out("where", df)
     hold_values = {n: _values(df[n]) for n in new_holds}
     keep = hold_mask(df, {c: v for c, v in (q.get("holdValues") or {}).items() if c in holds and v})
     if keep is not None:
         df = df[keep]
+        trail.out("values", df)
     seed_col = next((c for c, r in roles.items() if r == "mc_seed" and c in df.columns), None)
     rows = None
+    if q.get("show") is not None:                         # L4: looking at what is not counted too - every row of the runs
+        cnt = None
     if cnt is not None:
         rows = counted.counted_rows(df, params, [c for c in holds if c not in new_holds], seed_col, cnt)
         df = rows.df
+        counted.newest(trail, df)
     row_id = df.index.to_numpy()
     df = df.reset_index(drop=True)
     check_cancelled()
@@ -208,7 +237,10 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
         p.mc = _mc_cells(p, mcq if isinstance(mcq, dict) else {}, seed_col, gone)
     if cnt is not None and rows is not None:
         _of_study(p, cnt, rows, q)
-        p.raw, p.asked = raw, (table, q)
+        p.raw = raw
+    p.asked, p.trail, p.doubles = (table, q), trail, double
+    p.cut_args = {"where": {"expr": str(q.get("rowFilter") or "")},
+                  "values": {"columns": {c: v for c, v in (q.get("holdValues") or {}).items() if c in holds and v}}}
     for d in derived:
         if d.get("kind") == "set":
             name, op, col = (d.get("name") or "").strip(), d.get("op"), d.get("column")
@@ -768,9 +800,10 @@ def answer(p: Prepared, q: Dict) -> Dict:
         rank = np.full(p.n_sets, np.nan)
         rank[order] = np.arange(1, len(order) + 1)
     check_cancelled()
-    grid = grid_of(p)
+    aside = bool(q.get("_also")) and not q.get("robust")        # a question asked beside the user's: its best only (no neighbours)
+    grid = None if aside else grid_of(p)
     robust = {c: t for c, t in (q.get("robust") or {}).items() if c in p.params}
-    if robust:
+    if robust and grid is not None:
         # robust to some parameters (S06): a set holds robustly when every set within their
         # tolerance holds too; then only those are ranked - by the goal's worst case within the
         # tolerance, or by the score when there are several objectives
@@ -789,7 +822,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
             idx = np.where((rh == 1) & np.isfinite(key))[0]
             order = idx[np.argsort(-key[idx], kind="stable")]
             rank[order] = np.arange(1, len(order) + 1)
-    share, tol = stability(grid, holds.astype(float))
+    share, tol = (np.full(p.n_sets, np.nan),) * 2 if grid is None else stability(grid, holds.astype(float))
     add("#neighbours", share, "result")
     add("#tolerance", tol, "result")
     add("#partial", partial, "result")
@@ -807,10 +840,26 @@ def answer(p: Prepared, q: Dict) -> Dict:
         out["monteCarlo"] = mc_answer(p, rank, goal, score is not None and len(objs) >= 2)
     if p.counting is not None and p.rows is not None and p.raw is not None:
         judged_cols = [str(c) for c in _judged_columns(q)]
-        said = counted.computed_on([(p.raw, p.rows, p.counting, judged_cols)], _goal_said(q), [c["label"] for c in conds])
+        said = counted.computed_on([counted.Part(p.raw, p.rows, p.counting, judged_cols, p.trail or counted.Trail(p.raw), p.doubles, p.cut_args)],
+                                   _goal_said(q), [c["label"] for c in conds])
+        if q.get("cells"):
+            said["computed_on"]["fixed"] = len(q["cells"])
         out = {**out, **said}
         out["warnings"] = said["warnings"] + _uncounted_better(p, q, out)
+    elif q.get("sources_not_counted") and p.asked is not None:
+        out = {**out, **said_of_tables(p, q, [c["label"] for c in conds])}
+        out["warnings"] = _uncounted_better(p, q, out)
     return out
+
+
+def said_of_tables(p: Prepared, q: Dict, limits: List[str], name: str = "") -> Dict:
+    """What an answer on ready tables was computed on (counted.on_tables)."""
+    trail = p.trail or counted.Trail(p.df)
+    said = counted.on_tables(trail, source_of(trail.raw), [str(x) for x in q.get("sources_not_counted") or []],
+                             [str(c) for c in _judged_columns(q)], _goal_said(q), limits, name, p.cut_args)
+    if q.get("cells"):
+        said["computed_on"]["fixed"] = len(q["cells"])
+    return said
 
 
 def _judged_columns(q: Dict) -> List[str]:
@@ -873,12 +922,12 @@ def _run_meets(p: Prepared, c: Dict) -> Optional[np.ndarray]:
 
 
 def _uncounted_better(p: Prepared, q: Dict, now: Dict) -> List[Dict]:
-    """A4: each round the user took out of the calculation that would bring a better best, were it counted too."""
+    """A4: each round (or table) the user took out of the calculation that would bring a better best, were it counted too."""
     from dataclasses import replace
     out: List[Dict] = []
     objs = q.get("objectives") or []
     from svcore import objective as goals
-    if p.asked is None or p.counting is None or q.get("_also") or not (q.get("goal") or {}).get("column") or q.get("robust") \
+    if p.asked is None or q.get("_also") or not (q.get("goal") or {}).get("column") or q.get("robust") \
             or (len(objs) >= 2 and not (q.get("scoreRuns") and all(goals.scale_of(o) for o in objs))):
         return out
     table, was = p.asked
@@ -890,10 +939,15 @@ def _uncounted_better(p: Prepared, q: Dict, now: Dict) -> List[Dict]:
         return int(np.nanargmin(r)) if np.isfinite(r).any() else None
     b0 = best(now["data"])
     v0 = float(now["data"][name][b0]) if b0 is not None else None
-    known = set(now["computed_on"]["not_counted"])
-    for k in sorted(p.counting.not_counted & known):
-        q2 = {**was, **{x: y for x, y in q.items() if x not in ("counting", "study")}, "_also": True,
-              "counting": replace(p.counting, not_counted=p.counting.not_counted - {k})}
+    cnt, on = p.counting, now["computed_on"]
+    out_of: List[Tuple[Any, Dict]] = [(k, {"round": k}) for k in sorted(cnt.not_counted & set(on["not_counted"]))] if cnt is not None else []
+    out_of += [(x["id"], {"table": x["id"], "name": x["name"]}) for x in on.get("tables_not_counted", []) if x["why"] == "unticked"]
+    for k, what in out_of:
+        q2 = {**was, **{x: y for x, y in q.items() if x not in ("counting", "study", "sources_not_counted")}, "_also": True}
+        if cnt is not None:
+            q2["counting"] = replace(cnt, not_counted=cnt.not_counted - {k}, tables_not_counted=cnt.tables_not_counted - {k})
+        else:
+            q2["sources_not_counted"] = [x for x in q["sources_not_counted"] if str(x) != k]
         p2 = prepare(table, q2)
         d = answer(p2, q2)["data"] if p2.n_sets else {"#rank": np.zeros(0)}
         b = best(d)
@@ -901,7 +955,7 @@ def _uncounted_better(p: Prepared, q: Dict, now: Dict) -> List[Dict]:
             continue
         v = float(d[name][b])
         if v0 is None or (v - v0 if up else v0 - v) > 1e-12 * abs(v0):
-            out.append({"code": "uncounted_better", "round": k, "values": {c: _py(d[c][b]) for c in p2.params}, "score": v, "best": v0})
+            out.append({"code": "uncounted_better", **what, "values": {c: _py(d[c][b]) for c in p2.params}, "score": v, "best": v0})
     return out
 
 

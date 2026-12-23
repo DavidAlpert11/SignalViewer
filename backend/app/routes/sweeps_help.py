@@ -3,13 +3,13 @@ saved set-up taken in parts, a study edited. The page sends text or its study as
 back (each with a code it translates by); the command line calls the same functions of svcore. Nothing here runs a
 program or writes a file. What cannot be understood is an answer (`error` / `refused`), not a failed request."""
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.common import fail
-from svcore import command_reader, field_help, setup_file, study_advice, study_edit, table_match, values_reader
+from svcore import command_reader, field_help, rounds_reader, setup_file, study_advice, study_edit, table_match, values_reader
 
 router = APIRouter()
 TEXT_MAX = 100_000
@@ -26,6 +26,25 @@ def read_values(req: ValuesReq):
     if len(req.text) > TEXT_MAX:
         fail(400, "That is too long to be the values of one column.")
     return values_reader.read(req.text, req.words)
+
+
+class RoundReq(BaseModel):
+    round: int
+    runs: int = 0
+
+
+class RoundsReq(BaseModel):
+    text: str = ""
+    rounds: List[Union[int, RoundReq]] = []          # the rounds there are (their numbers, or with their runs)
+
+
+@router.post("/api/sweeps/read-rounds")
+def read_rounds(req: RoundsReq):
+    """Rule M: which rounds were typed, as `1-5, 9, 10` with how many rounds and runs that is - or a question, or an error."""
+    if len(req.text) > TEXT_MAX:
+        fail(400, "That is too long to be a list of rounds.")
+    whole = {r.round: r.runs for r in req.rounds if isinstance(r, RoundReq)}
+    return rounds_reader.read(req.text, whole if len(whole) == len(req.rounds) else [r.round if isinstance(r, RoundReq) else r for r in req.rounds])
 
 
 class CommandReq(BaseModel):

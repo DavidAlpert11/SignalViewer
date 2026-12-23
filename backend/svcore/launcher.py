@@ -3329,6 +3329,9 @@ def whole_table(s: studies.Study, tid: str) -> str:
     if not files:
         raise LauncherError(f"Table '{t.name or tid}' has no files yet (paths: {', '.join(t.paths) or 'none'}). Run a round first.")
     rounds = [round_of_path(f) for f in files]
+    from svcore import ready_tables
+    ready = {r.path: r for r in ready_tables.of_table(s, t) if r.joins and r.path not in files} if any(k is not None for k in rounds) else {}
+    files, rounds = [*ready, *files], [*[None] * len(ready), *rounds]             # L6: older than round 1
     if len(files) == 1 and rounds[0] is None:
         return os.path.abspath(files[0])
     if all(k is None for k in rounds):
@@ -3342,6 +3345,8 @@ def whole_table(s: studies.Study, tid: str) -> str:
     os.makedirs(os.path.dirname(out), exist_ok=True)
     side = _parts_path(out)
     plan = table_plan(s, t)
+    if ready:
+        plan["ready"] = [r.entry for r in ready.values()]
     index = {p.run_id: i for r in s.history for p in r.proposals if p.table == tid and (i := studies.run_index(p)) is not None}
     held = _read_parts(side, out)
     held = held if held and held.get("plan") == plan else None       # K: a column added, renamed, moved, a value given since
@@ -3360,7 +3365,9 @@ def whole_table(s: studies.Study, tid: str) -> str:
                         d.reindex(columns=held["columns"]).to_csv(fh, header=False, index=False, lineterminator="\n")
             _write_parts(side, out, files, stats, held["columns"], plan)
             return out
-    parts = [_round_part(read_any(f), k, plan, index) for f, k in zip(files, rounds)]
+    own = [_round_part(read_any(f), k, plan, index) for f, k in zip(files, rounds) if f not in ready]
+    known = [*plan["inputs"], *plan["outputs"], *(str(c) for d in own for c in d.columns)]
+    parts = [ready_tables.rows_of(ready[f], s.folder, known, known) for f in files if f in ready] + own
     df = _in_order(pd.concat(_same_names(parts), ignore_index=True, sort=False), plan)
     with atomic_path(out) as tmp:
         df.to_csv(tmp, index=False, lineterminator="\n")
@@ -3397,7 +3404,7 @@ def _in_order(df: pd.DataFrame, plan: Dict[str, Any]) -> pd.DataFrame:
         if c not in df.columns:
             df[c] = pd.Series(index=df.index, dtype=float)
     own = [c for c in df.columns if str(c).endswith("_returned") and str(c)[:-len("_returned")] in df.columns] \
-        + ["program_run_id", "program_run_index", "program_state", "run_id", "matched"]
+        + ["program_run_id", "program_run_index", "program_state", "run_id", "matched", "_source"]
     first = ["round", "run_index", "state", *plan["inputs"], *plan["outputs"], *plan["gone"]]
     head = [c for c in dict.fromkeys(first) if c in df.columns]
     tail = [c for c in dict.fromkeys(own) if c in df.columns and c not in head]

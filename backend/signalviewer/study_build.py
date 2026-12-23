@@ -458,6 +458,12 @@ def cmd_rounds(a: argparse.Namespace) -> int:
     from svcore import study as studies
     s = studies.load(a.study)
     have = [r.round for r in s.history]
+    if a.count or a.count_only:                               # M6: exactly these, as they are typed on the page
+        from svcore import rounds_reader
+        got = rounds_reader.read(", ".join([*(a.count or []), *map(str, a.count_only or [])]), have)
+        if got["rounds"] is None:
+            raise Refused(got["error"]["text"] if got["error"] else got["ask"]["text"] + " Write: " + " / ".join(c["text"] for c in got["ask"]["choices"]))
+        a.count, a.count_only = None, got["rounds"]
     asked = [k for f in ("not_counted", "count", "count_only", "by_number", "leave_out", "go_on_without") for k in getattr(a, f) or []]
     unknown = [k for k in asked if k not in have]
     if unknown:
@@ -680,10 +686,11 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--take-outputs", metavar="A,B", help="add these columns it wrote as the study's results (all: every new one)")
     p = add("rounds", cmd_rounds, "a study's rounds: what came back, which count, the best; change which count; all of them in one CSV")
     p.add_argument("study", help="the .svstudy.json file")
-    for flag, text in (("--not-counted", "take this round out of the calculation (its results stay)"), ("--count", "count it again"),
-                       ("--count-only", "count only this round (again: these)"), ("--by-number", "a round whose rows did not match: take them by the runs' numbers"),
+    for flag, text in (("--not-counted", "take this round out of the calculation (its results stay)"), 
+                       ("--count-only", "the same as --count"), ("--by-number", "a round whose rows did not match: take them by the runs' numbers"),
                        ("--leave-out", "a round whose rows did not match: leave it out"), ("--go-on-without", "go on without this round's failed or missing runs")):
         p.add_argument(flag, action="append", type=int, metavar="ROUND", help=text)
+    p.add_argument("--count", action="append", metavar="ROUNDS", help="compute on exactly these rounds: 1-5,9,10 (also: all, last 3, \"not 3\")")
     p.add_argument("--out", help="write every round's runs to this CSV (a `round` column; several tables: a file each)")
     p = add("add-table", cmd_add_table, "a table of results from outside, added to a study: counted with its rounds (join), or beside them (compare); a question that is "
             "open is listed with the flags that answer it, nothing is changed, exit 2")

@@ -1084,6 +1084,11 @@
     "additionalProperties": true
    }
   },
+  "tables_not_counted": {
+   "type": "array",
+   "items": {"type": "string"},
+   "description": "The ids of the ready tables the user took out of the calculation; beside `not_counted`, which holds only rounds. An id that is no table is ignored. Optional."
+  },
   "not_counted": {
    "type": "array",
    "items": {
