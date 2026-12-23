@@ -149,7 +149,7 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
     for i, c in enumerate(chips):                          # 8 at most in sight; an unticked one and the star's always
         c["hidden"] = many > SHOW and i < many - SHOW and c["counted"] and not c["star"]
     return {"kind": kind, "chips": chips if many > 1 else [], "one": chips[0] if many == 1 else None,
-            "all_counted": all(c["counted"] or not c["can_count"] for c in chips), **on, "said": counted.said(on)}
+            "many": sum("round" in c for c in chips) > counted.MANY, "all_counted": all(c["counted"] or not c["can_count"] for c in chips), **on, "said": counted.said(on)}
 
 
 def shown(table: pd.DataFrame, q: Dict, p: Prepared, a: Dict, show: Any) -> Tuple[Prepared, np.ndarray, np.ndarray]:

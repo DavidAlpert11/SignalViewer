@@ -788,7 +788,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
     aside = bool(q.get("_also")) and not q.get("robust")        # a question asked beside the user's: its best only (no neighbours)
     grid = None if aside else grid_of(p)
     robust = {c: t for c, t in (q.get("robust") or {}).items() if c in p.params}
-    if robust:
+    if robust and grid is not None:
         # robust to some parameters (S06): a set holds robustly when every set within their
         # tolerance holds too; then only those are ranked - by the goal's worst case within the
         # tolerance, or by the score when there are several objectives

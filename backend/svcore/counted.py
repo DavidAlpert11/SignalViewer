@@ -35,6 +35,7 @@ STATES = ("done", *NO_RESULT, *NO_RUN)
 KEPT = ("run_id", "round", "state", "matched", "program_run_id", "program_state", "run_index", "program_run_index")      # the kept table's own columns: never a role
 OLDEST = -1                                             # the "round" of a row of no round (the table a study began from)
 SHOWN = 5
+MANY = 6                                                # M1: more rounds than this: a line, not chips
 
 
 def is_kept(df: pd.DataFrame) -> bool:
@@ -535,12 +536,13 @@ def on_tables(df: pd.DataFrame, source: Optional[str], left: Sequence[str], judg
 def said(answer: Dict[str, Any]) -> List[str]:
     """`computed_on` and its warnings in English words, a line each (the study's own report, the command line); the page
     says them in its language from the codes."""
+    from svcore import rounds_reader
     on = answer.get("computed_on")
     if not on:
         return []
 
     def rounds(v: Sequence[int]) -> str:
-        return f"round{'s' if len(v) != 1 else ''} {', '.join(map(str, v))}"
+        return f"round{'s' if len(v) != 1 else ''} {rounds_reader.said(v)}"
 
     def at(v: Dict[str, Any]) -> str:
         return ", ".join(f"{k} {x:g}" if isinstance(x, float) else f"{k} {x}" for k, x in v.items())
@@ -552,7 +554,9 @@ def said(answer: Dict[str, Any]) -> List[str]:
     lost = [f"{on[k]} {w}" for k, w in (("failed", "failed"), ("not_run", "never ran"), ("unmatched", "could not be matched"),
                                         ("waiting", "still running")) if on.get(k)]
     more = ([rounds(on["not_counted"])] if on.get("not_counted") else []) + away
-    out = [f"Computed on {' and '.join([rounds(on['rounds'])] * bool(on['rounds']) + names)}: {on['back']} of {on['sent']} runs came back"
+    n, of = len(on["rounds"]), len(on["rounds"]) + len(on["not_counted"])
+    which = f"{n} of {of} rounds ({rounds_reader.said(on['rounds'])})" if of > MANY and n else rounds(on["rounds"])         # M7
+    out = [f"Computed on {' and '.join([which] * bool(on['rounds']) + names)}: {on['back']} of {on['sent']} runs came back"
            + (f" ({', '.join(lost)})" if lost else "") + "."
            + (f" Not counted: {', '.join(more)}." if more else "")
            + (f" {on['repeated_differently']} sets were run again with a different result: the newest counts." if on.get("repeated_differently") else "")]

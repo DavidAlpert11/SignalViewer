@@ -89,13 +89,15 @@ def test_the_whole_path(place, capsys):
     assert "round" in open(out, encoding="utf-8-sig").readline().split(",") and studies.load(p).extra["not_counted"] == [1]
     r = said(capsys, "study-rounds", p, "--count-only", "1")
     assert [x["counted"] for x in r["rounds"]] == [True, False, False]
-    r = said(capsys, "study-rounds", p, "--count", "2", "--count", "3")
+    r = said(capsys, "study-rounds", p, "--count", "2-3")                  # M6: exactly these
+    assert [x["counted"] for x in r["rounds"]] == [False, True, True]
+    r = said(capsys, "study-rounds", p, "--count", "all")
     assert r["computed_on"] == page["computed_on"]
     assert main(["study-rounds", p, "--not-counted", "9"]) == 1 and "no round 9" in capsys.readouterr().err
 
     html = str(place / "r.html")
     assert said(capsys, "study-report", p, "--out", html)["computed_on"] == page["computed_on"]
-    assert "Computed on rounds 1, 2, 3" in open(html, encoding="utf-8").read()
+    assert "Computed on rounds 1-3" in open(html, encoding="utf-8").read()
 
     # the set-up, and a second study from it
     assert said(capsys, "study-setup", "save", p, "tuning")["has"] == ["columns", "goal", "run"]

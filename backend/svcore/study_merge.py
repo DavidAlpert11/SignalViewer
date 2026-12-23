@@ -89,8 +89,8 @@ class _Merge:
             if path[-1:] == ("column_order",) and isinstance(m, list) and isinstance(t, list):
                 return m + [c for c in t if c not in m]
             if path == ("tables_not_counted",) and all(v is _NONE or v is None or isinstance(v, list) for v in (b, m, t)):
-                B, X, T = ([] if v is _NONE or v is None else v for v in (b, m, t))       # table by table, as the rounds
-                return [x for x in T if x not in B or x in X] + [x for x in X if x not in B and x not in T]
+                had, my, their = [[] if v is _NONE or v is None else list(v) for v in (b, m, t)]       # table by table, as the rounds
+                return [x for x in their if x not in had or x in my] + [x for x in my if x not in had and x not in their]
             key = KEYED.get(path[-1]) if path and (len(path) == 1 or path[-1] == "proposals") else None
             if key:
                 B, M, T = _by(key, b), _by(key, m), _by(key, t)
