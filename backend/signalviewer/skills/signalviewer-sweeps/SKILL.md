@@ -156,6 +156,9 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    **`runs_missing` or `round_not_matched`: there is no final best** - say "x of y runs came back", then the best so far.
    A round that should not count: `study-rounds STUDY --not-counted 1` (`--count 1` back); failures the user accepts:
    `--go-on-without 2`; every round in one file: `study-rounds STUDY --out all.csv`.
+   Older results in a file: ask the user whether they are of the same program and version, then `study-add-table STUDY
+   old.csv --as join --dry-run` (counted with the rounds) or `--as compare` (beside them; also when not sure). Exit 2: it
+   lists questions (units, an input the file lacks) with the flags that answer them - ask the user, never guess.
 7. Keep it: `study-setup save STUDY tuning` (columns, goal, run - no rounds); another study: `study-new
    other.svstudy.json --setup tuning`; part of it into one that is there: `study-setup use STUDY tuning --parts goal`.
    For their boss: `study-report STUDY --out report.html`.

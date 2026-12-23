@@ -2,13 +2,14 @@
 saved set-up taken in parts, a study edited. The page sends text or its study as it is now and gets a study and messages
 back (each with a code it translates by); the command line calls the same functions of svcore. Nothing here runs a
 program or writes a file. What cannot be understood is an answer (`error` / `refused`), not a failed request."""
+import os
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.common import fail
-from svcore import command_reader, field_help, setup_file, study_advice, study_edit, values_reader
+from svcore import command_reader, field_help, setup_file, study_advice, study_edit, table_match, values_reader
 
 router = APIRouter()
 TEXT_MAX = 100_000
@@ -160,3 +161,64 @@ def edit(req: EditReq):
     except study_edit.EditError as e:
         refused = e.as_dict()
     return {"study": d, "columns": study_edit.columns(d), "refused": refused, **_checked(d, req.study_path)}
+
+
+class TableReq(BaseModel):
+    study: Optional[Dict[str, Any]] = None
+    study_path: str = ""
+    file: str = ""                          # the table from outside (a full path, or from the study's folder)
+    table: str = ""                         # the study's table it belongs to (default: the first)
+    answers: Optional[Dict[str, Dict[str, Any]]] = None    # {match: {file column: study column | ""}, unit: {column: same | convert | other | number}, values: {column: value | null}}
+    as_: str = ""                           # apply: join | compare
+    name: str = ""
+    id: str = ""                            # apply, remove: one the study has already
+    remove: bool = False
+
+
+@router.post("/api/sweeps/table/check")
+def table_check(req: TableReq):
+    """N2, N3: a table from outside against the study: its columns, what to ask, whether it may join, what both ran."""
+    d = _study(req.study)
+    try:
+        return table_match.check(d, req.study_path, req.file, req.answers, req.table)
+    except table_match.MatchError as e:
+        return {"refused": e.as_dict()}
+
+
+@router.post("/api/sweeps/table/apply")
+def table_apply(req: TableReq):
+    """The study with the table in it (`as_`: join | compare), changed (`id`) or taken out (`id`, `remove`). Nothing is saved:
+    one Undo of the page. `refused`: why not, with the check it was refused by."""
+    d = _study(req.study)
+    try:
+        if req.remove:
+            return {"study": table_match.remove(d, req.id), "id": req.id}
+        new, said = table_match.apply(d, req.study_path, req.file, req.answers, req.as_, req.name, req.table, req.id)
+        return {"study": new, "id": said["id"], "check": said}
+    except table_match.MatchError as e:
+        return {"refused": e.as_dict(), "check": e.checked}
+
+
+@router.post("/api/sweeps/table/changed")
+def table_changed(req: CheckReq):
+    """N4: the added tables whose file changed since, or is gone: [{code, args: {id, name, path}, text}]."""
+    folder = os.path.dirname(os.path.abspath(req.study_path)) if req.study_path else ""
+    return {"changed": [x for e in table_match.entries(_study(req.study)) if (x := table_match.changed(e, folder))]}
+
+
+class DoublesReq(CheckReq):
+    table: str = ""
+    without: List[str] = []                 # the joined tables not counted now
+    keep: Optional[Any] = None              # a choice made: "both" | [ids, the first wins]
+    equal_once: Optional[bool] = None
+
+
+@router.post("/api/sweeps/table/doubles")
+def table_doubles(req: DoublesReq):
+    """Rule O: the combinations that are in two of a study's joined tables, in words, with the choice there is; `keep` /
+    `equal_once`: the study with the choice made (nothing is saved: one Undo of the page)."""
+    try:
+        d = table_match.keep(_study(req.study), req.keep, req.equal_once)
+        return {"study": d, "doubles": table_match.joined(d, req.study_path, req.table, req.without)[1] or None}
+    except table_match.MatchError as e:
+        return {"refused": e.as_dict()}
