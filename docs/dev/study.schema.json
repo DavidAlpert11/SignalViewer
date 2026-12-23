@@ -302,6 +302,11 @@
       "xlsx"
      ]
     },
+    "complete": {
+     "type": ["object", "boolean"],
+     "properties": {"round": {"type": "integer"}, "on": {"type": "boolean"}},
+     "description": "Rule V: whether the round after `round` also completes combinations that were never sent a scenario value added since (missing: it does; the best so far first, ten at a time). false: never by itself."
+    },
     "not_typed": {
      "type": "object",
      "properties": {

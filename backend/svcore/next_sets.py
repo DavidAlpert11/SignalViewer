@@ -522,7 +522,7 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
     in `next.folder`, the proposals appended to the study's history, the study saved (as `study next`)."""
     tds = load_tables(s, frames)
     S = tds[0].shared
-    ranking = rank(s, frames)
+    ranking = rank(s, frames, asked=False)               # (rule V: a scenario added since is completed beside this round)
     k = round_no if round_no is not None else (max((r.round for r in s.history), default=0) + 1)
     rows = ranking["rows"]
     pts = np.array([[np.nan if r["values"][c] is None else float(r["values"][c]) for c in S] for r in rows], float) \

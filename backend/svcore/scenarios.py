@@ -283,6 +283,36 @@ def _num(v: str) -> Any:
 
 # ------------------------------------------------------------------ what a point misses
 
+def declared(s: studies.Study, t: studies.TableSpec, columns: Sequence[Any]) -> List[Dict[str, Any]]:
+    """Rule V: every combination of the scenario values the study asks of a set in this table now - a value added after round 1
+    is one of them before any run met it. Only the columns the table has; [] when a set is not asked to run them all (chosen,
+    sampled or continuous scenarios), or nothing was run."""
+    plan_ = s.start_plan()
+    if not s.history or plan_ is None or settings(s).mode != "all" or ranges(s).get(t.id):
+        return []
+    have = set(map(str, columns))
+    cols = {c: [_py(v) for v in vs if _key(v) not in {_key(x) for x in t.drop.get(c, [])}]
+            for c, vs in (plan_.scenarios.get(t.id) or {}).items() if vs and t.roles.get(c) != "local" and c in have}
+    n = 1
+    for vs in cols.values():
+        n *= len(vs)
+    if not cols or not n or n > MOST_DECLARED:
+        return []
+    return [dict(zip(cols, x)) for x in itertools.product(*cols.values())]
+
+
+MOST_DECLARED = 20_000
+
+
+def unseen(asked: Sequence[Dict[str, Any]], met: pd.DataFrame) -> List[Dict[str, Any]]:
+    """Those of the declared combinations that no row met (`met`: the scenario columns of the rows)."""
+    if not asked:
+        return []
+    cols = list(asked[0])
+    had = {tuple(_key(v) for v in r) for r in met[cols].drop_duplicates().itertuples(index=False, name=None)}
+    return [x for x in asked if tuple(_key(x[c]) for c in cols) not in had]
+
+
 def missing_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None,
                  only: Optional[Sequence[Dict[str, Any]]] = None) -> List[Tuple[str, Dict[str, Any]]]:
     """Run the missing scenarios: per table, for each set (and local choice) it ran, the scenario combinations other
@@ -313,6 +343,8 @@ def missing_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = N
         scen = [c for c in E if c != seed_col]
         combos = [tuple(r) + x for r in (sub[scen].drop_duplicates().itertuples(index=False, name=None) if scen else [()])
                   for x in seeds]
+        more = unseen(td.asked, sub) if set(scen) == set(td.asked[0] if td.asked else ()) else []
+        combos += [tuple(x[c] for c in scen) + y for x in more for y in seeds]
         own = {c: o for o, c in td.spec.rename.items()}
         for key, g in sub.groupby(S + Lc, sort=False, dropna=False):
             key = key if isinstance(key, tuple) else (key,)

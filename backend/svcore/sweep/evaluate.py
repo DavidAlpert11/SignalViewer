@@ -84,6 +84,7 @@ class Prepared:
     raw: Optional[pd.DataFrame] = field(default=None, repr=False)
     rows: Optional[counted.Rows] = field(default=None, repr=False)
     back: Optional[np.ndarray] = field(default=None, repr=False)
+    unseen: List[Dict[str, Any]] = field(default_factory=list)      # rule V: scenario combinations asked for that no run met (counted in n_combos)
     sent: Optional[np.ndarray] = None   # per set: the combinations it was sent in, with a result or not (a study's table)
     lacking: Optional[np.ndarray] = field(default=None, repr=False)
     trail: Optional[counted.Trail] = field(default=None, repr=False)      # where each row read went (every table)
@@ -279,6 +280,7 @@ def _of_study(p: Prepared, cnt: counted.Counting, rows: counted.Rows, q: Dict) -
     """What a study's table adds to the prepared one: the runs with no result, the sets with an empty input, the
     combinations each set has a result in, several rows of one run judged by the worst of them."""
     p.counting, p.rows, p.back = cnt, rows, rows.none == ""
+    _add_asked(p, cnt, q)
     if p.mc is not None and not p.mc.silent and cnt.mc_count:         # before the crashed ones go: what was asked of each set
         p.sent = _distinct_per_set(p.set_id, p.combo_id, p.n_sets, p.n_combos, (np.bincount(p.mc.cell, minlength=p.mc.n_cells) >= cnt.mc_count)[p.mc.cell])
     else:
@@ -299,6 +301,51 @@ def _of_study(p: Prepared, cnt: counted.Counting, rows: counted.Rows, q: Dict) -
         if c not in owned:
             empty |= pd.isna(p.df[c]).to_numpy()[p.first_row]
     p.lacking = empty
+
+
+def _add_asked(p: Prepared, cnt: counted.Counting, q: Dict) -> None:
+    """Rule V: a scenario value the study asks for and nobody was sent yet is a combination every set misses - within what
+    the question looks at (the scenario values it keeps; not with a filter over the runs, which may leave it out itself)."""
+    from svcore import scenarios
+    if not cnt.asked or cnt.partial_ok or q.get("rowFilter") or not set(cnt.asked[0]) <= set(p.holds):
+        return
+    kept = {c: {scenarios._key(v) for v in vs} for c, vs in (q.get("holdValues") or {}).items() if vs}
+    asked = [x for x in cnt.asked if all(scenarios._key(v) in kept[c] for c, v in x.items() if c in kept)]
+    p.unseen = scenarios.unseen(asked, p.df)
+    p.n_combos += len(p.unseen)
+
+
+def _never_sent(p: Prepared, q: Dict, by: List[Dict], g: Optional[np.ndarray], maximize: bool, score: Optional[np.ndarray], rank: np.ndarray, judge: str) -> Optional[Dict]:
+    """Rule V for this answer - as sweeps_common._never_sent says it for the study's own ranking."""
+    from svcore import whole
+    if p.counting is None or p.counting.partial_ok or not p.holds:
+        return None
+    pairs = np.unique(p.set_id.astype(np.int64) * p.n_combos + p.combo_id)
+    had = np.bincount(pairs // p.n_combos, minlength=p.n_sets)
+    short = had < p.n_combos
+    if not short.any():
+        return None
+    ok = short & _judgeable(p, q, False)
+    for r in by:
+        ok &= r["so_far"] if "so_far" in r else r["ok"]
+    key = None
+    if score is not None and len(q.get("objectives") or []) >= 2:
+        sc = run_score(p, [{**o, "judge": o.get("judge") or judge} for o in q["objectives"]], ok | np.isfinite(rank)) if q.get("scoreRuns") else None
+        key = -sc[0] if sc is not None else None
+    elif g is not None:
+        key = -g if maximize else g
+    ok &= np.isfinite(key) if key is not None else True
+    best = int(np.nanargmin(rank)) if np.isfinite(rank).any() else None
+    top = None if key is None or best is None else float(key[best])
+    ahead = int(ok.sum()) if key is None or top is None else int((ok & (key < top - 1e-12 * abs(top))).sum())
+    n = len(p.unseen)
+    firsts = np.unique(p.combo_id, return_index=True)[1]
+    lack = np.flatnonzero(np.bincount((pairs % p.n_combos)[short[pairs // p.n_combos]], minlength=p.n_combos - n) < int(short.sum()))
+    gone = [{h: _py(p.df[h].iloc[firsts[c]]) for h in p.holds} for c in lack[:5000]] + list(p.unseen)
+    levels = {h: list({str(v): v for v in [*(_py(x) for x in p.df[h].drop_duplicates().tolist()), *(x[h] for x in p.unseen if h in x)]}.values()) for h in p.holds}
+    simple = all((c.get("mode") or "all") in ("all", "only") for c in q.get("conditions") or [])
+    proves = judge == "worst" and simple and (q.get("combine") or "and") != "or" and not (key is None and g is not None)
+    return whole.never_sent(whole.lacking_values(levels, gone), int(short.sum()), int((~short).sum()), ahead, int(ok.sum()), best is not None, proves)
 
 
 def _enough(p: Prepared, covered: np.ndarray, expected: int) -> np.ndarray:
@@ -663,6 +710,7 @@ def _condition(p: Prepared, c: Dict) -> Dict:
         expected = int(len(np.unique(cid)))
         covered = _distinct_per_set(set_of, combo_of, p.n_sets, p.n_combos, scope if ran is None else scope & ran)
     reach: Optional[np.ndarray] = None
+    so_far = np.ones(p.n_sets, bool)                 # atLeast / share: a scenario more may still make up for it
     if mode in ("atLeast", "share"):
         # SX5 "share": at least pct % of the combinations a set must run (rounded up: 90 % of 3 is 3)
         k = (int(math.ceil(float(c.get("pct") or 100) / 100.0 * p.n_combos - 1e-9)) if mode == "share"
@@ -670,7 +718,8 @@ def _condition(p: Prepared, c: Dict) -> Dict:
         ok = passed >= k
         needed = np.full(p.n_sets, float(k))
     else:
-        ok = _enough(p, covered, expected) & (passed == rows) & (rows > 0)
+        so_far = (passed == rows) & (rows > 0)
+        ok = _enough(p, covered, expected) & so_far
         needed = np.full(p.n_sets, float(expected))
         # R48-A3: the sets this limit alone could let through at some value - every run there, each with a result
         finite = np.bincount(sid, weights=np.isfinite(v).astype(float), minlength=p.n_sets)
@@ -688,7 +737,7 @@ def _condition(p: Prepared, c: Dict) -> Dict:
         margin = limit - worst
     else:
         margin = np.full(p.n_sets, np.nan)
-    return {"ok": ok, "worst": worst, "margin": margin, "passed": passed, "needed": needed, "reach": reach}
+    return {"ok": ok, "worst": worst, "margin": margin, "passed": passed, "needed": needed, "reach": reach, "so_far": so_far}
 
 
 def _blockers(conds: List[Dict], results: List[Dict], qconds: List[Dict], complete: np.ndarray) -> None:
@@ -872,7 +921,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
         if q.get("cells"):
             said["computed_on"]["fixed"] = len(q["cells"])
         out = {**out, **said}
-        out["warnings"] = said["warnings"] + _uncounted_better(p, q, out)
+        never = _never_sent(p, q, results, g, maximize, score, rank, str((goal or {}).get("judge") or "worst"))
+        out["warnings"] = said["warnings"] + ([never] if never else []) + _uncounted_better(p, q, out)
     elif q.get("sources_not_counted") and p.asked is not None:
         out = {**out, **said_of_tables(p, q, [c["label"] for c in conds])}
         out["warnings"] = _uncounted_better(p, q, out)
@@ -1043,8 +1093,7 @@ def set_rows(p: Prepared, q: Dict, set_index: int) -> Dict:
         for cid, r in enumerate(firsts):
             if cid not in ran:
                 missing_list.append({h: _py(p.df[h].iloc[r]) for h in p.holds})
-                if len(missing_list) >= 50:
-                    break
+        missing_list = (missing_list + [dict(x) for x in p.unseen])[:50]
     rec_cols = [c for c, r in (q.get("roles") or {}).items() if r == "recording" and c in sub.columns]
     per_run = [None if (x is None or x != x) else str(x) for x in sub[rec_cols[0]].tolist()] if rec_cols else []
     recordings = [x for x in per_run if x]

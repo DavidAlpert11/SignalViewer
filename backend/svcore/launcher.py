@@ -2969,8 +2969,13 @@ def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) 
         raise LauncherError(f"Round {r.round} has no failed run to send again.")
     if running(s, r.round):
         raise LauncherError(f"Round {r.round} is still running: wait for it to end (or Stop now) first.")
+    tried = r.extra.get("tried_again")
     s = studies.load(s.path) if s.path else s
     r = get_round(s, r.round)
+    if tried:
+        r.extra["tried_again"] = tried
+    from svcore import whole
+    whole.remember(s, r, st)                         # V5: why each failed, to know the same reason again
     for p in r.proposals:
         if p.run_id in again:
             p.state = "pending"

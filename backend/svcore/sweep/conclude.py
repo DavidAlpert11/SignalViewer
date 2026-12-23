@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import gammaincc
 
+from svcore.whole import no_star
 from svcore.sweep.evaluate import Prepared, _py
 from svcore.sweep.grid import Grid
 
@@ -442,7 +443,7 @@ def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[
     limits = bool(q.get("conditions"))
     values = pd.DataFrame({c: d[c] for c in own})
     f = facts(covered, holds, limits, space)
-    if any(w["code"] in ("runs_missing", "round_not_matched") for w in a.get("warnings") or []):
+    if no_star(a.get("warnings")):
         return _silent("runs_missing", [x for x in f if x["code"] != "all_hold"])
     if (np.asarray(d["#covered"]) < p.n_combos).any():
         return _silent("scenarios_missing", [x for x in f if x["code"] != "all_hold"])
@@ -475,7 +476,7 @@ def of_rank(study: Any, r: Dict[str, Any]) -> Dict[str, Any]:
     best = next((i for i, x in enumerate(rows) if x["rank"] == 1), None)
     limits = any(t.constraints for t in study.tables)
     f = facts(tried, holds, limits, space_of(study, values[tried]))
-    if any(w["code"] in ("runs_missing", "round_not_matched") for w in r.get("warnings") or []):
+    if no_star(r.get("warnings")):
         return _silent("runs_missing", [x for x in f if x["code"] != "all_hold"])
     if r["incomplete"] or any(t["status"] == "not_run" for x in rows for t in x["tables"]):
         return _silent("scenarios_missing", [x for x in f if x["code"] != "all_hold"])

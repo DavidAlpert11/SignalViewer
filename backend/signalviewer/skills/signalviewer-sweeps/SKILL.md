@@ -165,6 +165,8 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    `assumptions[]`, `preferred[]`, `said[]`. `state` is not `ok`: there is no final best yet (`luck`: it may be chance; `missing`:
    runs did not come back; `none_holds`: say `closest`). Never call a place solid unless `stands` is `solid`.
    The decision is the user's: `study-choose STUDY best --why "their reason, in their words"` (or `gain=2,delay=0.1`).
+   `never_sent` in the warnings: a scenario value was added after some rounds. While its `star` is false there is no best to
+   name; the next rounds complete the best so far by themselves, `study-next STUDY --complete` only them.
    To show what happens inside a run: `study-record STUDY --top 2 --record-value "../model/config.xml:record=1" --yes --json`
    (or `--sets azimuth=60,distance=1800`, `--record-words=-record`): the same runs again with a recording, no round; the answer
    has each one's `files` and `same_as_before` (false: the program does not repeat itself, or it changed - say so). No file

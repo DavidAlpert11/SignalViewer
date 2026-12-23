@@ -50,7 +50,7 @@ def _each(table: pd.DataFrame, q: Dict, cnt: Optional[counted.Counting]) -> Dict
     t = table.assign(**{CHIP: of_row(table, src, cnt is not None)})
     q2 = {**{k: v for k, v in q.items() if k not in ("robust", "study", "sources_not_counted")}, "roles": {**roles, CHIP: "param"}, "_also": True}
     if cnt is not None:
-        q2["counting"] = replace(cnt, not_counted=set(), tables_not_counted=set())
+        q2["counting"] = replace(cnt, not_counted=set(), tables_not_counted=set(), asked=[])
     p = prepare(t, q2)
     if not p.n_sets:
         return {}
