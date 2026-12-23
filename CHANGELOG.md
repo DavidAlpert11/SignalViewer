@@ -28,6 +28,8 @@
 
 - **Sweeps: a field's example no longer disappears when you start to type.** It stands beside the field while the cursor is in it, in words ("20 to 80 step 10"), made of your column's own numbers, and can be put in or copied.
 
+- **Sweeps: chosen combinations can be run again with a recording** along the simulation, apart from the rounds (`study-record`). Say once what makes your program record (a variable such as `../model/config.xml:record=1`, or a word such as `-record`) and where it writes it. The app says whether the result came out as before, and keeps where each recording is.
+
 ### Fixed
 
 - **Sweeps: a round in which every run fails no longer breaks the study** (Results stayed empty for ever; also in 1.62.0). A round is not sent when the program is not on this PC, also from the command line.

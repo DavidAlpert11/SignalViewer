@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from app.common import SWEEP_AUTOSAVE, atomic_path, atomic_write, fail, read_autosave, write_autosave
 from app.routes.sweep import (_answer, _cap, _density, _domain_of, _drawn, _encode_part, _get, OpenReq, _prepared,
                               QuestionReq, _recipe, _register, _stat, _TABLES)
-from svcore import sweep
+from svcore import counted, recorded, sweep
 
 router = APIRouter()
 
@@ -116,13 +116,17 @@ def sweep_export_rows(req: ExportRowsReq):
         keep = set(req.sets or [])
         rows = sorted(int(r) for r in p.row_id[np.isin(p.set_id, list(keep))])
     path = os.path.abspath(os.path.expanduser(req.path))
+    found = counted.study_and_table(t.get("path") or "", req.question.get("study"))
     try:
+        out = t["df"].loc[rows]
+        if found:                                        # T1: where each run's recording is
+            out = recorded.add_column(*found, out)
         if path.lower().endswith(".xlsx"):              # TB5: the Export dialog's tables as Excel too
-            t["df"].loc[rows].to_excel(path, index=False)
+            out.to_excel(path, index=False)
         elif path.lower().endswith(".parquet"):
-            t["df"].loc[rows].to_parquet(path, index=False)
+            out.to_parquet(path, index=False)
         else:
-            t["df"].loc[rows].to_csv(path, index=False)
+            out.to_csv(path, index=False)
     except (OSError, KeyError, ValueError) as e:
         fail(400, f"Could not write {path}: {e}")
     return {"path": path, "rows": len(rows)}

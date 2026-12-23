@@ -560,6 +560,18 @@
   "launcher": {
    "type": "object",
    "properties": {
+    "record": {
+     "type": "object",
+     "properties": {
+      "name": {"type": "string", "description": "A value the program reads that makes it record, sent among the pairs."},
+      "value": {"type": ["number", "string", "boolean"]},
+      "file": {"type": "string", "description": "The file it is a field of (as launcher.sources)."},
+      "words": {"type": ["array", "string"], "items": {"type": "string"}, "description": "Or words added to the command (-record)."},
+      "folder": {"type": "string", "description": "Where the recording is written, from where the program starts (missing: the run's own folder)."},
+      "pattern": {"type": "string", "description": "Its name there, with {{run_index}} (missing: any file of the run's own folder)."}
+     },
+     "description": "T1: what makes the program record, and where. Optional."
+    },
     "template_auto": {
      "type": "boolean",
      "description": "The parameters' template is generated and follows the columns; false: the user wrote it"
@@ -1172,6 +1184,32 @@
     "equal_once": {"type": "boolean", "description": "Rows equal inside one table are counted once (missing: they are repeats)."}
    },
    "description": "Rule O: a combination that is in two joined tables with other results. With the same results it is counted once, always. Optional."
+  },
+  "recordings": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["id"],
+    "properties": {
+     "id": {"type": "string", "description": "recorded_<n>'s number / the run's number."},
+     "run": {"type": "integer"},
+     "folder": {"type": "string", "description": "The run's own folder, from the study file."},
+     "table": {"type": "string"},
+     "values": {"type": "object"},
+     "scenario": {"type": "object"},
+     "of": {"type": ["object", "null"], "description": "The counted run it repeats: {round, run_id}; null: never run before."},
+     "before": {"type": "object", "description": "What that run gave, by judged column."},
+     "result": {"type": "object"},
+     "same_as_before": {"type": ["boolean", "null"]},
+     "state": {"enum": ["done", "failed", "stopped"]},
+     "exit": {"type": ["integer", "null"]},
+     "reason": {"type": ["object", "null"]},
+     "files": {"type": "array", "items": {"type": "object", "properties": {"path": {"type": "string", "description": "From the study file."}, "size": {"type": "integer"},
+               "kind": {"type": "string"}, "opens": {"type": "boolean", "description": "A kind the app opens."}}}},
+     "when": {"type": "string"}
+    }
+   },
+   "description": "T1: combinations run again with a recording (svcore/recorded.py) - no rounds, in no table. Optional."
   },
   "unanswered": {
    "type": "array",
