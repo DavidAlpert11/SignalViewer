@@ -1,0 +1,33 @@
+/* The top of the four steps, and the cards under it (AnswerFrame.tsx). Real sizes: 24 the answer, 15 its reason, 13 text, 11
+   notes; one start edge; one black button; green only for "holds" and the star. */
+.fr { display: flex; flex-direction: column; gap: 14px; flex: 1 0 auto; min-height: 0; padding: 6px 12px 12px; }
+.fr-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.fr-say { min-width: 0; flex: 1 1 auto; }
+.fr-answer { font-size: var(--fs-readout); line-height: 1.25; font-weight: 600; color: var(--ink-strong); margin: 0; overflow-wrap: anywhere; }
+.fr-answer.warn { color: var(--warn); }
+.fr-star { margin-inline-end: 8px; }
+.fr-star.ok { color: var(--ok); }
+.fr-star.luck { color: var(--muted); }
+.fr-lead { font-size: var(--fs-xl); line-height: 1.45; color: var(--ink); margin: 6px 0 0; }
+.fr-note { color: var(--muted); margin: 4px 0 0; }
+.fr-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex: 0 1 auto; max-width: 60%; }
+.fr-acts .btn { white-space: nowrap; }
+.fr-small { font-size: var(--fs-s); color: var(--muted); }
+
+.fr-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); min-width: 0; padding: 14px 20px; }
+.fr-card h2 { font-size: var(--fs-base); font-weight: 600; color: var(--ink-strong); margin: 0; }
+.fr-two { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 14px; flex: 1 1 auto; min-height: 420px; align-items: stretch; }
+.fr-two > .fr-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 28px; }
+.fr-gap { flex: 1; }
+@media (max-width: 1099px) { .fr-two { grid-template-columns: minmax(0, 1fr); } .fr-head { flex-direction: column; } .fr-acts { max-width: none; justify-content: flex-start; } }
+
+/* the steps: one slim line, a number and a name */
+.sw-steps.page-head { height: 40px; padding: 0 12px 0 14px; gap: 18px; align-items: stretch; flex: none; }
+[dir="rtl"] .sw-steps.page-head { padding: 0 14px 0 12px; }
+.sw-steps .sw-step-btn { flex: none; min-width: 0; height: 40px; padding: 2px 2px 0; gap: 8px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--muted); }
+.sw-steps .sw-step-btn:hover { color: var(--ink-strong); }
+.sw-steps .sw-step-btn.on { color: var(--ink-strong); font-weight: 600; border-bottom-color: var(--ink-strong); box-shadow: none; }
+.sw-steps .sw-step-btn .sw-step-n { all: unset; font-size: var(--fs-s); font-weight: 400; font-variant-numeric: tabular-nums; }
+.sw-steps .sa-tools { margin-inline-start: auto; align-self: center; }
+.sw-steps .sw-panel-toggle { align-self: center; }

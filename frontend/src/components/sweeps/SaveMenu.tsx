@@ -1,5 +1,5 @@
 /* H2 (owner, 2026-12-23: "what can be saved?"): one *Save ▾* at the end of the area's bar - the study, a template, files
-   for others, each saying what is in it, and when the study was last saved. Beside it *From a template…*: the one place
+   for others, each saying what is in it, and when the study was last saved. Its last line, *From a template…*: the one place
    a set-up is taken into the study in hand (SetupDialog; for a table opened alone, its templates). */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -31,7 +31,6 @@ export default function SaveMenu() {
     <span className="sa-tools">
       <button className="btn outline sm sa-open" aria-haspopup="menu" aria-expanded={!!at} title={t("ssSaveTip")} onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => setAt(at ? null : e.currentTarget.getBoundingClientRect())}>{t("ssSave")} ▾</button>
-      <button className="btn ghost sm sa-from" title={t("ssSetupTip")} onClick={() => useSweeps.setState({ templatesOpen: true })}>{t("ssSetup")}</button>
       {at && <SaveBox at={at} table={table} whole={common.open} onClose={() => setAt(null)} />}
     </span>
   );
@@ -64,5 +63,7 @@ function SaveBox({ at, table, whole, onClose }: { at: DOMRect; table: boolean; w
       {row("study", t("ssSaveStudy"), t("ssSaveStudyWhat"), () => { void saveStudy(t); }, false, savedLine(t, lang))}
       {row("template", t("ssSaveTpl"), t(whole ? "ssSaveTplWhat" : "ssSaveTplTableWhat"), () => { void saveTemplate(t); })}
       {row("export", t("ssSaveExport"), t(table ? "ssSaveExportWhat" : "ssSaveExportNone"), () => useSweeps.setState({ exportOpen: true }))}
+      <div className="menu-sep" />
+      {row("from", t("ssSetup"), t("ssSetupTip"), () => useSweeps.setState({ templatesOpen: true }))}
     </div>, document.body);
 }

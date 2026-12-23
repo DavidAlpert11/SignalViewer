@@ -1,42 +1,29 @@
-/* The status line under the Sweeps area: the table on screen, its size and the answer's count; with a study file
-   open (C10), one sentence for the study and the part shown. */
-import { useT } from "../../i18n";
-import { heldOf } from "../../sweeps/coverage";
+/* The status line under the Sweeps area: each fact once (rule T) - the table on screen and its size, the rounds behind it,
+   and in a study of several systems how many combinations hold in all of them. The study's name is the top row's, the
+   answer's count is Results'. */
+import { fmtInt, useT } from "../../i18n";
+import { useApp } from "../../store";
 import { useStudy, useSweeps } from "../../sweeps/state";
-import { studyFileName, useStudyPanel } from "../../sweeps/studyStore";
+import { useStudyPanel } from "../../sweeps/studyStore";
 
 export default function SweepsStatus() {
   const t = useT();
+  const lang = useApp((x) => x.lang);
   const s = useStudy();
-  // review R10: with Common parameters open the line spoke of the (absent) single table
-  const st = useStudyPanel((x) => (x.open ? x.study : null));
-  const res = useStudyPanel((x) => x.result);
   const part = useSweeps((x) => x.part);
-  const demo = useStudyPanel((x) => x.demo);
-  // the study's name, else its file's (the student's review: "Study: –" with hw3 named in the top bar)
-  const name = useStudyPanel((x) => (x.open && x.study ? x.study.name || studyFileName(x) : ""));
-  const shown = part === "setup" ? t("swStepColumns") : part === "about" ? t("nvAbout") : part === "run" ? t("swCenterNext") : part === "together" || part === "" ? (demo ? t("dmTitle") : t("nvTogether"))
-    : part === "table" && s ? s.name : "";
+  const st = useStudyPanel((x) => (x.open ? x.study : null)), res = useStudyPanel((x) => x.result);
+  const rounds = useStudyPanel((x) => (x.open ? x.loopProgress?.round || x.demoProgress?.round || x.study?.history?.length || 0 : 0));
+  const table = s && part !== "together" ? s : null;
+  if (!st && !s) return <footer className="status" role="status"><span>{t("swStatusNone")}</span></footer>;
   return (
     <footer className="status" role="status">
-      {st ? (
-        <>
-          {/* FR6: "1 table", and whether one of them is open (it said "1 tables" with none open) */}
-          <span>{t("swStatusStudy", { name: name || "–" })}</span>
-          {st.tables.length > 0 && <span>{t(st.tables.length === 1 ? "swStatusOneTable" : "swStatusTables", { n: st.tables.length })}{s ? "" : ` · ${t("swStatusNoneOpen")}`}</span>}
-          {shown && <span>{t("swStatusShown", { part: shown })}</span>}
-          {res && <span>{t("swStatusStudyHold", { n: res.counts.feasible.toLocaleString(), of: res.counts.values.toLocaleString() })}</span>}
-        </>
-      ) : s ? (
-        <>
-          <span>{s.savedAs && s.savedAs !== s.name.replace(/\.[^.]+$/, "") ? `${s.savedAs} · ` : ""}{s.name}</span>
-          <span>{t(s.recordings ? "swStatusRecordings" : "swStatusRows", { n: s.rows.toLocaleString() })}</span>
-          {s.recordings ? s.answer && s.question.conditions.length > 0 && <span>{t("swStatusRecHold", { n: heldOf(s).toLocaleString(), of: s.answer.counts.sets.toLocaleString() })}</span>
-            : s.answer && !s.question.conditions.length ? <span>{t("swStNoGoal", { of: s.answer.counts.sets.toLocaleString() })}</span>
-            : s.answer && <span>{t("swStatusAnswer", { n: heldOf(s).toLocaleString(), of: s.answer.counts.sets.toLocaleString(), s: s.answer.seconds.toFixed(2) })}</span>}
-          {s.evaluating && <span>{t("swReading")}</span>}
-        </>
-      ) : <span>{t("swStatusNone")}</span>}
+      {table && <span>{table.savedAs && table.savedAs !== table.name.replace(/\.[^.]+$/, "") ? `${table.savedAs} · ` : ""}<bdi dir="ltr">{table.name}</bdi></span>}
+      {table && <span>{t(table.recordings ? "swStRawRec" : "swStRaw", { rows: fmtInt(table.rows, lang), cols: fmtInt(table.columns.length, lang) })}</span>}
+      {rounds > 0 && <span>{t("flRounds", { k: fmtInt(rounds, lang) })}</span>}
+      {st && !table && !rounds && <span>{t("flNoRunsShort")}</span>}
+      {(st?.tables.length ?? 0) > 1 && <span>{t("swStatusTables", { n: st!.tables.length })}</span>}
+      {(st?.tables.length ?? 0) > 1 && res && <span>{t("swStatusStudyHold", { n: fmtInt(res.counts.feasible, lang), of: fmtInt(res.counts.values, lang) })}</span>}
+      {s?.evaluating && <span>{t("swReading")}</span>}
     </footer>
   );
 }

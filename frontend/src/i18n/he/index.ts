@@ -22,7 +22,8 @@ import { he as sweepsStrip } from "./sweepsStrip";
 import { he as sweepsExample } from "./sweepsExample";
 import { he as sweepsFlow } from "./sweepsFlow";
 import { he as sweepsConclude } from "./sweepsConclude";
+import { he as sweepsResults } from "./sweepsResults";
 import { he as commands } from "./commands";
 import type { Dict } from "..";
 
-export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...report, ...app, ...signals, ...plots, ...common, ...welcome, ...study, ...sweepsStart, ...sweepsHelp, ...sweepsColumns, ...sweepsRun, ...sweepsExample, ...sweepsFlow, ...sweepsConclude, ...sweepsStrip, ...commands } as Dict;   // + commandWords' (FINB: loaded with i18n loadWords)
+export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...report, ...app, ...signals, ...plots, ...common, ...welcome, ...study, ...sweepsStart, ...sweepsHelp, ...sweepsColumns, ...sweepsRun, ...sweepsExample, ...sweepsFlow, ...sweepsConclude, ...sweepsResults, ...sweepsStrip, ...commands } as Dict;   // + commandWords' (FINB: loaded with i18n loadWords)
