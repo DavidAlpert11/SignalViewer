@@ -222,3 +222,10 @@ merged areas' backend tests, once. The agents' opinions: at the design (done) an
 3. Inputs are the values the app **sent**; the program's own differ -> `<name>_returned` (B4).
 4. Before the round, one line says what the change does to the table: "The table gets a column gain; rounds 1-2 have 0.8". Each round's own files stay as they were written, never rewritten.
 5. Checks: add, remove, rename, reorder between rounds 1 to 4 -> one row per run, no column twice, no name of before, the best found in every round.
+
+**L. One strip on top: which data (owner, 2026-12-23: "maybe the area on top, where one chooses a table and merges, is also where he sees and chooses which rounds to keep").** Replaces the separate rounds table above the plot, the tables' strip and the *Computed on* line: one place, the same on Data and Results.
+1. A study that runs: a chip per round (`Round 2 · 22 runs · best 10.7`); ready tables: a chip per table (`design_B · 12 hold`). First of all *All together*. Never shown with one table or one round.
+2. The chip's **tick** = in the calculation (A4: `not_counted`; for a table: left out of the merge). A click on its **name** = only this in the plot, a second click brings all back; no number changes, and the plot says "22 of 76 runs in sight". On Results there is no plot: the tick only.
+3. Beside the chips the sentence of what is computed: "Computed on rounds 2, 3 · 44 of 44 runs back". An unticked round with a better set is said here, with *Count it*.
+4. *Details ▾* opens the table under the strip: when, how chosen, sent / back / failed, best, what changed; for tables: rows, columns only it has, how they are joined (one under the other / by a key); *only the last*, *all*. Closed by default. More than 8 chips: the last ones, the rest in Details.
+5. Adding a table (*+ Table*) is at the strip's end; a study that runs can add a ready table too (rounds and tables are both chips).
