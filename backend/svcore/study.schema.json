@@ -1126,6 +1126,14 @@
    },
    "description": "Tables the user already had, added to a study that runs (svcore/table_match.py). Optional."
   },
+  "table_doubles": {
+   "type": "object",
+   "properties": {
+    "keep": {"type": ["string", "array"], "items": {"type": "string"}, "description": "both (missing), or ids of `ready_tables` in the order they win."},
+    "equal_once": {"type": "boolean", "description": "Rows equal inside one table are counted once (missing: they are repeats)."}
+   },
+   "description": "Rule O: a combination that is in two joined tables with other results. With the same results it is counted once, always. Optional."
+  },
   "unanswered": {
    "type": "array",
    "items": {

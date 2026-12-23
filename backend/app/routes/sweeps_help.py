@@ -204,3 +204,21 @@ def table_changed(req: CheckReq):
     """N4: the added tables whose file changed since, or is gone: [{code, args: {id, name, path}, text}]."""
     folder = os.path.dirname(os.path.abspath(req.study_path)) if req.study_path else ""
     return {"changed": [x for e in table_match.entries(_study(req.study)) if (x := table_match.changed(e, folder))]}
+
+
+class DoublesReq(CheckReq):
+    table: str = ""
+    without: List[str] = []                 # the joined tables not counted now
+    keep: Optional[Any] = None              # a choice made: "both" | [ids, the first wins]
+    equal_once: Optional[bool] = None
+
+
+@router.post("/api/sweeps/table/doubles")
+def table_doubles(req: DoublesReq):
+    """Rule O: the combinations that are in two of a study's joined tables, in words, with the choice there is; `keep` /
+    `equal_once`: the study with the choice made (nothing is saved: one Undo of the page)."""
+    try:
+        d = table_match.keep(_study(req.study), req.keep, req.equal_once)
+        return {"study": d, "doubles": table_match.joined(d, req.study_path, req.table, req.without)[1] or None}
+    except table_match.MatchError as e:
+        return {"refused": e.as_dict()}

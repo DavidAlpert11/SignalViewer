@@ -601,7 +601,11 @@ def _table_lines(c: Dict[str, Any]) -> List[str]:
     if c["only_in_file"]:
         lines.append(f"  only in the file: {', '.join(c['only_in_file'])}")
     lines += [f"  {q['text']}\n    " + " | ".join(q["flags"]) for q in c["questions"]]
+    d = c["doubles"] or {}
     lines += [x["text"] for x in [c["line"], (c["compare"] or {}).get("said"), *c["notes"]] if x]
+    lines += ["With the tables joined before: " + x["text"] for x in d.get("said") or []]
+    if d.get("choices"):
+        lines.append("  other results: both are kept; --double-rows new keeps this table's, old those of the ones before")
     return lines + [f"Cannot join: {x['text']}" for x in c["join"]["why"] if x["code"] != "questions"]
 
 
@@ -619,6 +623,8 @@ def cmd_add_table(a: argparse.Namespace) -> int:
     if a.as_ == table_match.JOIN and check["ask"] and not check["join"]["allowed"]:
         _out(a, {"study": path, "added": False, **check}, [*_table_lines(check), "Nothing was changed. To set it beside the rounds: --as compare."])
         return EXIT_ERROR
+    if a.double_rows and a.as_ != table_match.JOIN:
+        raise Refused("--double-rows is about tables counted together: use it with --as join.")
     if a.dry_run:
         _out(a, {"study": path, "added": False, **check}, [*_table_lines(check), "Nothing was changed (--dry-run)."])
         return EXIT_OK
@@ -627,6 +633,9 @@ def cmd_add_table(a: argparse.Namespace) -> int:
     def add(d: Dict[str, Any]) -> Dict[str, Any]:
         new, said = table_match.apply(d, path, file, answers, a.as_, a.name or "", a.table or "")
         did.update(said)
+        if a.double_rows:
+            before = [x["id"] for x in table_match.entries(new) if x["id"] != said["id"] and x.get("as", "join") == "join"]
+            new = table_match.keep(new, {"both": "both", "new": [said["id"], *before], "old": [*before, said["id"]]}[a.double_rows])
         return new
     change_file(path, add)
     _out(a, {"study": path, "added": True, **did}, [*_table_lines(did), f"Added as {did['id']}: " + ("counted with the rounds, as older than round 1." if a.as_ == table_match.JOIN else "to compare, never counted.")])
@@ -687,6 +696,8 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--value", action="append", metavar="COLUMN=VALUE", help="an input the file lacks: its value in all its runs, or ? - not known (then only compare)")
     p.add_argument("--table", help="which of the study's tables it belongs to (default: the first)")
     p.add_argument("--name", help="what it is called (default: the file's name)")
+    p.add_argument("--double-rows", choices=("both", "new", "old"), help="a combination that another joined table has with other results: keep both (as usual), this "
+                   "table's, or the earlier tables'; with the same results it is counted once, always")
     p.add_argument("--dry-run", action="store_true", help="only say what would join and what both ran; change nothing")
     p = add("report", cmd_report, "a study's report as one HTML page: its set-up, goal, the answer and what it was computed on, the rounds")
     p.add_argument("study", help="the .svstudy.json file")

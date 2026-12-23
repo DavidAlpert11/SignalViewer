@@ -33,7 +33,7 @@ def test_concat_fills_missing_columns_with_nan_and_names_the_source():
     dd = sweep.combine([_a(), _a()], ["a", "b"], dedupe=True)
     assert len(dd) == 3                                       # the same rows twice: once
     kept = sweep.combine([_a(), _a()], ["a", "b"], source="from", dedupe=True)
-    assert len(kept) == 6                                     # the source column makes them differ
+    assert len(kept) == 3 and set(kept["from"]) == {"a"}      # the source column alone does not make a row another one
 
 
 def test_join_on_keys_side_by_side():

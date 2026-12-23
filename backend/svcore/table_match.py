@@ -5,6 +5,7 @@ the study's, what must be asked asked, and what both ran compared, before anythi
     apply(...)                        -> the study with the table in `ready_tables` (join | compare), its answers kept
     rows(entry, folder)               -> the table's rows as the study means them (names, units, values)
     changed(entry, folder)            -> the file is another one now, or gone
+    joined(study, path)               -> all the joined tables' rows as one, the double ones counted once or as chosen (rule O)
 
 `answers`: {"match": {file column: study column, or "" - none of them}, "unit": {study column: "same" | "convert" | "other" |
 a number to multiply by}, "values": {study column: value, or null - not known}}. What the user has not answered is a question
@@ -27,6 +28,7 @@ from svcore import units
 
 KEY = "ready_tables"
 JOIN, COMPARE = "join", "compare"
+DOUBLES = "table_doubles"        # rule O, the study's choice for its joined tables: {keep: "both" | [ids, the first wins], equal_once}
 OWN = ("run_id", "round", "run_index", "state", "matched", "program_run_id", "program_run_index", "program_state", "_source")
 MANY = 10.0                     # one column's largest value is more than this many times the other's: other units?
 NEAR = 1.6                      # ... and a known conversion within this factor of it is offered
@@ -55,6 +57,7 @@ TEXTS = {
     "own_table": "{file} is one of this study's own files.",
     "bad_answer": "{answer} is no answer here: {why}",
     "no_table": "The study has no added table '{id}'.",
+    "bad_keep": "Keep which rows? both, or the joined tables ({known}) - not {keep}.",
     "bad_as": "Say join (count it with the rounds) or compare.",
     "file": "{file} could not be read: {why}",
 }
@@ -318,12 +321,67 @@ def check(study: Dict[str, Any], path: str, file: str, answers: Any = None, tabl
     compare = _both(s, _as_meant(raw, entry), ran, keys, [c for c, n in needs.items() if n["kind"] == "output"]) if not ran.empty and not questions else None
     out = {"file": full, "name": os.path.splitext(os.path.basename(full))[0], "rows": len(raw), "ask": bool(s.history), "columns": columns,
            "only_in_file": free, "questions": questions, "join": {"allowed": not why, "why": why}, "compare": compare, "notes": notes,
-           "line": None, "marked": None, "entry": entry}
+           "line": None, "marked": None, "doubles": None, "entry": entry}
+    if not questions and not why:                             # O6: among the joined tables only - a round's result wins over them all
+        others = [x for x in entries(study) if _joins(x, t, s) and full_path(str(x["path"]), s.folder) != full]
+        frames = [(str(x["id"]), rows(x, s.folder)) for x in others if changed(x, s.folder) is None]
+        if frames:
+            out["doubles"] = _resolved(study, [*frames, (NEW, _as_meant(raw, entry))], keys)[1]
     if not questions:
         out["line"] = _say("rows_join", rows=len(raw), new=compare["new"], common=compare["common"]) if compare and not why else _say("rows_compare", rows=len(raw))
     if why and not questions or compare and compare["said"]["code"] == "differs":
         out["marked"] = COMPARE
     return out
+
+
+NEW = "new"                      # the table being looked at, beside the ids of those that are in
+
+
+def _joins(x: Dict[str, Any], t: studies.TableSpec, s: studies.Study) -> bool:
+    return x.get("as", JOIN) == JOIN and str(x.get("table") or s.tables[0].id) == t.id
+
+
+def _resolved(study: Dict[str, Any], frames: List[Tuple[str, pd.DataFrame]], keys: List[str]) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    from svcore.sweep.doubles import BOTH, resolve
+    b = study.get(DOUBLES) if isinstance(study.get(DOUBLES), dict) else {}
+    keep = b.get("keep") or BOTH
+    df = pd.concat([d.assign(_source=i) for i, d in frames], ignore_index=True, sort=False)
+    df, facts = resolve(df, "_source", keys, keep if keep == BOTH or isinstance(keep, list) else BOTH, bool(b.get("equal_once")))
+    return df.reset_index(drop=True), facts
+
+
+def joined(study: Dict[str, Any], path: str, table: str = "", without: Sequence[str] = ()) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    """The rows of the study's joined tables, by its names, each with its table's id in `_source`: what is in two of them
+    with the same results once, with others as the study says (`table_doubles`) - and what there is to say of it
+    (doubles.resolve). without: the unticked ones - left out BEFORE, so that what they shared with another stays the
+    other's. A table whose file changed or is gone is not among them (`changed` says it)."""
+    s = studies.loads(json.dumps(study), os.path.abspath(path) if path else "")
+    t = _table(s, table)
+    use = [x for x in entries(study) if _joins(x, t, s) and x["id"] not in without and changed(x, s.folder) is None]
+    if not use:
+        return pd.DataFrame(), {}
+    keys = [c for c, n in _needs(s, t).items() if n["kind"] != "output"]
+    return _resolved(study, [(str(x["id"]), rows(x, s.folder)) for x in use], keys)
+
+
+def keep(study: Dict[str, Any], which: Any = None, equal_once: Optional[bool] = None) -> Dict[str, Any]:
+    """The study with the choice for rows that are in two joined tables. which: "both", or ids in the order they win."""
+    d = copy.deepcopy(study)
+    b = dict(d[DOUBLES]) if isinstance(d.get(DOUBLES), dict) else {}
+    if which is not None:
+        ids = [str(x["id"]) for x in entries(d) if x.get("as", JOIN) == JOIN]
+        bad = [which] if isinstance(which, str) and which != "both" else [x for x in ([] if isinstance(which, str) else which) if x not in ids]
+        if bad:
+            raise MatchError("bad_keep", keep=str(bad[0]), known=", ".join(ids) or "none")
+        b["keep"] = which if isinstance(which, str) else list(dict.fromkeys(which))
+    if equal_once is not None:
+        b["equal_once"] = bool(equal_once)
+    b = {k: v for k, v in b.items() if v not in ("both", [], False)}         # as usual: nothing written
+    if b:
+        d[DOUBLES] = b
+    else:
+        d.pop(DOUBLES, None)
+    return d
 
 
 def _not_own(s: studies.Study, full: str) -> None:
@@ -497,6 +555,9 @@ def remove(study: Dict[str, Any], id: str) -> Dict[str, Any]:
             d[key] = now
         else:
             d.pop(key, None)
+    b = d.get(DOUBLES)
+    if isinstance(b, dict) and isinstance(b.get("keep"), list):
+        d = keep({**d, DOUBLES: {**b, "keep": []}}, [x for x in b["keep"] if x != id])
     return d
 
 
