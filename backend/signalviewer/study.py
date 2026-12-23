@@ -407,6 +407,22 @@ def _takes_argv(fn: Callable) -> bool:
     return len(ps) == 1 and ps[0].kind in (ps[0].POSITIONAL_ONLY, ps[0].POSITIONAL_OR_KEYWORD)
 
 
+def _has_main_argv(path: str) -> bool:
+    """Does the file define, at its top level, main(argv) - one positional argument? Read from its text (ast), so the
+    question does not run the script. A file that cannot be parsed runs as __main__ and gives Python's own error."""
+    import ast
+    try:
+        with open(path, "rb") as f:
+            tree = ast.parse(f.read(), filename=path)
+    except (OSError, SyntaxError, ValueError):
+        return False
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "main":
+            ar = node.args
+            return len(ar.posonlyargs) + len(ar.args) == 1 and not ar.kwonlyargs and not ar.vararg and not ar.kwarg
+    return False
+
+
 def cmd_wrap(a: argparse.Namespace) -> int:
     """A Python script run here (a sweep wrapper, a run, an optimizer, a merge - no Python of the user's needed): its
     main(argv) when it has one, else the script as __main__."""
@@ -415,17 +431,21 @@ def cmd_wrap(a: argparse.Namespace) -> int:
     import runpy
     if not os.path.isfile(a.script):
         return _err(f"The wrapper {a.script} was not found: check the path in the study's run command.")
-    spec = importlib.util.spec_from_file_location("sv_sweep_wrapper", a.script)
-    if spec is None or spec.loader is None:
-        return _err(f"The wrapper {a.script} could not be loaded (a .py file is expected).")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    main_fn = getattr(mod, "main", None)
-    if callable(main_fn) and _takes_argv(main_fn):
-        return int(main_fn(list(a.args)) or 0)
+    # RB-1: the file is read, not run, to see whether it has main(argv) - importing it to look ran a plain script (no
+    # main, no __main__ guard) once on import and again as __main__: a simulation twice per run, the first with our argv
     old = sys.argv
+    sys.argv = [a.script, *a.args]
     try:
-        sys.argv = [a.script, *a.args]
+        if _has_main_argv(a.script):
+            spec = importlib.util.spec_from_file_location("sv_sweep_wrapper", a.script)
+            if spec is None or spec.loader is None:
+                return _err(f"The wrapper {a.script} could not be loaded (a .py file is expected).")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            main_fn = getattr(mod, "main", None)
+            if callable(main_fn) and _takes_argv(main_fn):
+                return int(main_fn(list(a.args)) or 0)
+            return EXIT_OK      # main was replaced while the file ran: it has run, do not run it again
         runpy.run_path(a.script, run_name="__main__")
     except SystemExit as e:
         return int(e.code or 0) if isinstance(e.code, int) else 1
