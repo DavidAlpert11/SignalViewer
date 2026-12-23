@@ -139,6 +139,18 @@ def _next(a: argparse.Namespace) -> int:
             print(f"Round {m['round']}: more samples for the best {m['candidates']} sets -> {m['runs']} runs "
                   "(pending; study submit runs them).")
         return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
+    if getattr(a, "complete", False):                # rule V: only what completes combinations a scenario value added since was not sent for
+        from svcore import launcher
+        try:
+            m = loop.propose(s, manual={"complete": True})
+        except (StudyError, launcher.LauncherError) as e:
+            return _err(str(e))
+        if a.json:
+            print(json.dumps(m, ensure_ascii=False, default=float))
+        else:
+            print("Nothing to complete: no combination that misses a scenario can be better than the best." if m["exhausted"] else
+                  f"Round {m['round']}: {m['candidates']} combinations completed -> {m['runs']} runs (pending; study submit runs them).")
+        return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
     if getattr(a, "missing", False):                  # SC: the scenarios the sets that ran some of them miss
         from svcore import launcher
         try:
@@ -357,7 +369,9 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             if prop is not None:
                 say(f"Round {prop['round']} was stopped: its {prop['runs']} runs that did not run are sent again.")
             else:
-                prop = loop.propose_next(s, a.strategy)
+                prop = loop.propose(s, manual={"complete": True}) if a.complete and not rounds else None
+                if prop is None or prop["exhausted"]:
+                    prop = loop.propose_next(s, a.strategy)
             if prop["exhausted"] or not prop["runs"]:
                 say("Nothing left to propose at the smallest step: type finer or wider values (study-set --column NAME=param:START:STEP:END), "
                     "or choose another way (study-set --strategy).")
@@ -376,6 +390,11 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
                     say(f"Round {s.history[-1].round} is paused: its first {p['runs']} runs all failed alike ({p['said'] or 'exit code ' + str(p['exit'])}). "
                         "Go on anyway: study-stop STUDY --go-on. Stop: study-stop STUDY --now.")
             c, st = night.wait(s, timeout=a.timeout, on_poll=paused)
+            if a.max_rounds != 1 and not halted(s):         # V6: nobody is there to press *Run them again*
+                more = loop.try_once_more(_load(a.study), st, a.timeout, paused)
+                if more is not None:
+                    c, st = more
+                    say("Its failed runs were tried once more.")
             if (L._read_record(L.round_dir(s, s.history[-1])).get("halted")) == "disk_full":
                 raise L.LauncherError(night.disk_full(s.folder))
         except (L.LauncherError, StudyError, OSError) as e:
@@ -383,6 +402,9 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             return _err(night.disk_said(e, s.folder))
         rounds += 1
         _print_status(st, say)
+        from svcore import whole
+        for line in whole.failed_said(f) if (f := whole.failures(_load(a.study), st)) else []:
+            say("  " + line)
         if c == EXIT_TIMEOUT:
             ended.append("timeout")
             return EXIT_TIMEOUT
@@ -623,6 +645,8 @@ def add_commands(sub, prefix: str = "") -> None:
         if name == "next":
             p.add_argument("--missing", action="store_true", help="instead: a round of the scenarios the sets that ran "
                            "some scenarios miss (each set completed in every scenario combination of its table)")
+            p.add_argument("--complete", action="store_true", help="instead: only the runs that complete combinations which were never "
+                           "sent a scenario value added since, the best so far first, ten at a time (a round as usual has them beside its own)")
             p.add_argument("--samples", action="store_true", help="instead: Monte Carlo - a round of more samples (the "
                            "next seeds) for the leading sets only, to tell the best from the runner-up")
         if name in ("submit", "wait", "merge"):
@@ -634,6 +658,8 @@ def add_commands(sub, prefix: str = "") -> None:
         if name in ("loop", "demo"):
             p.add_argument("--max-rounds", type=int, help="stop after this many rounds")
         if name == "loop":
+            p.add_argument("--complete", action="store_true", help="first a round of only the runs that complete combinations which were "
+                           "never sent a scenario value added since")
             p.add_argument("--local", action="store_true", help="run on this PC (local_workers), not the launcher")
             p.add_argument("--strategy", choices=["pool", "near", "genetic", "external", "manual"],
                            help="how the next rounds are chosen (default: the study's next.strategy; none: near the best)")

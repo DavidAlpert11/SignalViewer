@@ -128,6 +128,7 @@ class TableData:
     raw: pd.DataFrame = field(default_factory=pd.DataFrame)      # every row read, whatever it is
     rows: Optional[counted.Rows] = None
     counting: Optional[counted.Counting] = None          # None: a table that is not a study's rounds
+    asked: List[Dict[str, Any]] = field(default_factory=list)            # rule V: the scenario combinations the study asks for now
     trail: Optional[counted.Trail] = None                # where each row of raw went
     doubles: Dict[str, Any] = field(default_factory=dict)            # rule O: the joined tables' double rows
 
@@ -315,6 +316,9 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         if td.counting is not None:            # a set with an empty input is no set, however it came to be empty
             td.late += [c for c in shared if c not in td.late and c not in _branch_columns(s) and td.df[c].isna().any()]
         td.scenarios = [c for c in td.df.columns if td.roles.get(c) == "scenario"]
+        if td.counting is not None:
+            from svcore.scenarios import declared
+            td.asked = [x for x in declared(s, td.spec, td.scenarios) if len(x)]
         td.local = [c for c in td.df.columns if td.roles.get(c) == "local"]
         td.mc = [c for c in td.df.columns if td.roles.get(c) == "mc_seed" and c not in shared]
         # T3.1: a working assumption with a value it is judged at: its other values are left out of this ranking alone
@@ -548,6 +552,11 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     else:
         combos = pd.DataFrame(index=[0])
         cid = np.zeros(len(sub), int)
+    more = []
+    if td.asked and E and not partial_ok:                # rule V: a scenario value nobody was sent yet is asked of every set
+        from svcore.scenarios import unseen
+        more = unseen(td.asked, sub)
+        combos = pd.concat([combos, pd.DataFrame(more).reindex(columns=E)], ignore_index=True) if more else combos
     n_combo = len(combos)
     frame = keys.reset_index(drop=True)
     for c in L:
@@ -623,6 +632,10 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     first_bad = frame[~frame["__ok"]].sort_values(["__g", "__cid"], kind="stable").drop_duplicates("__g").set_index("__g")
     present = np.zeros((n_g, n_combo), bool)
     present[frame["__g"].to_numpy()[whole], frame["__cid"].to_numpy()[whole]] = True
+    # what was sent, with a result or not: a crash is `failed`, a scenario nobody sent is `missing`
+    asked = np.zeros((int(every["__s"].max()) + 1, n_combo), int)
+    np.add.at(asked, (every["__s"].to_numpy(), every["__cid"].to_numpy()), 1)
+    sent = asked >= (td.mc_count if full is not None and td.mc_count else 1)
     runs_of = every[~every["__none"].to_numpy(dtype=bool)].groupby("__s")["__row"].agg(lambda x: sorted(int(v) for v in x))
     firsts = frame.drop_duplicates("__s").set_index("__s")
     gfirst = frame.drop_duplicates("__g").set_index("__g")
@@ -640,7 +653,13 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
         bg = int(bg)
         runs = runs_of.loc[sid] if sid in runs_of.index else []
         cover = {"covered": int(n_full[bg]), "combos": int(n_combo),
-                 "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else []}
+                 "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg] & ~sent[int(sid)])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else [],
+                 "failed_in": [combo_rows[i] for i in np.flatnonzero(~present[bg] & sent[int(sid)])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else []}
+        never = np.flatnonzero(asked[int(sid)] == 0) if E else np.zeros(0, int)
+        if len(never):                          # rule V: judged so far on the scenarios it was sent in
+            cover["never"] = [combo_rows[i] for i in never[:MISSING_LISTED]]
+            if n[bg] and n_ok[bg] == n[bg] and np.isfinite(score[bg]):
+                cover["so_far"] = float(sign * score[bg])
         if full is not None:                    # MC: the fewest samples in a scenario of it, and its samples kept
             mine = mc_rows.get(bg, np.zeros(0, np.int64))
             cover["samples"] = int(mc_fewest[bg])
@@ -749,11 +768,12 @@ def pareto_mask(scores: np.ndarray) -> np.ndarray:
     return keep
 
 
-def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> Dict[str, Any]:
+def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, asked: bool = True) -> Dict[str, Any]:
     """The ranked table (the /api/sweeps/common shape, tests/fixtures/sweeps/common.json). With a study's rounds also
     `computed_on` and `warnings` (svcore/counted.computed_on; `uncounted_better` {round, values, score, best}: a round the
-    user took out would give a better set)."""
-    out = _rank(s, frames)
+    user took out would give a better set). asked False: judged by the scenarios that were run, as if no value had been added
+    since (what near the best goes by while they are completed)."""
+    out = _rank(s, frames, asked=asked)
     if "warnings" in out:
         out["warnings"] += _uncounted_better(s, frames, out)
     return out
@@ -780,9 +800,42 @@ def _uncounted_better(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]
     return out
 
 
-def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[Any] = ()) -> Dict[str, Any]:
+def _never_sent(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any]], mode: str) -> Optional[Dict[str, Any]]:
+    """Rule V: the warning of the combinations that miss a scenario nobody sent, and on their rows `so_far` (the score on
+    what they ran, where they hold so far) with its order."""
+    from svcore import whole
+    short = [r for r in rows if any(p.get("never") for p in r["tables"])]
+    if not short:
+        return None
+    sense = 1.0 if tds[0].spec.objective.sense == "min" else -1.0
+    proves = mode == "minworst" and all(td.spec.aggregate == "worst" for td in tds)
+    held: List[Tuple[float, Dict[str, Any]]] = []
+    for r in short:
+        got = [float(p["so_far"] if p.get("so_far") is not None else p["score"] or 0.0) for p in r["tables"] if p.get("so_far") is not None or p["status"] == "pass"]
+        if len(got) == len(r["tables"]):
+            key = max(sense * x for x in got)            # (several systems: the worst of them, as they are ranked)
+            r["so_far"] = float(sense * key)
+            held.append((key, r))
+    for i, (_k, r) in enumerate(sorted(held, key=lambda x: x[0])):
+        r["so_far_rank"] = i
+    best = next((r for r in rows if r["rank"] == 1), None)
+    top = sense * best["score"] if best is not None and best["score"] is not None else None
+    ahead = sum(1 for k, _r in held if top is None or k < top - 1e-12 * abs(top))
+    levels: Dict[str, List[Any]] = {}
+    for td in tds:
+        for c in td.scenarios:
+            seen = [_py(v) for v in td.df[c].drop_duplicates().tolist()] + [x[c] for x in td.asked if c in x]
+            levels[c] = list({str(v if not isinstance(v, (int, float)) else float(v)): v for v in [*levels.get(c, []), *seen]}.values())
+    never = [x for r in short for p in r["tables"] for x in p.get("never") or []]
+    return whole.never_sent(whole.lacking_values(levels, never), len(short), len(rows) - len(short), ahead, len(held), best is not None, proves)
+
+
+def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[Any] = (), asked: bool = True) -> Dict[str, Any]:
     t0 = time.perf_counter()
     tds = load_tables(s, frames, also)
+    if not asked:
+        for td in tds:
+            td.asked = []
     S = tds[0].shared
     tol = {p.name: float(p.tolerance or 0) for p in s.shared}
     from svcore import scenarios
@@ -808,7 +861,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
         # SC: a set that misses scenarios in a table it ran - flagged (its numbers are over what it ran)
         rows.append({"values": {c: _py(x) for c, x in zip(S, v)}, "feasible": all(p["status"] == "pass" for p in per),
                      "rank": None, "pareto": False, "score": None, "tables": per,
-                     "incomplete": any(p["status"] != "not_run" and p["covered"] < p["combos"] for p in per)})
+                     "incomplete": any(p["status"] != "not_run" and p["covered"] < p["combos"] and (p["missing"] or not p.get("failed_in")) for p in per)})
     feas = [r for r in rows if r["feasible"]]
     if feas:
         sc = np.array([[p["_rank"] for p in r["tables"]] for r in feas], dtype=float)      # minimised
@@ -838,6 +891,10 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
     rows = [rows[i] for i in order]
     mc_out = _monte_carlo(s, tds, rows, [samples[i] for i in order], mode) if not also else None
     mapping = [{"table": t.id, "column": c, "name": n, "score": 1.0, "confirmed": True} for t in s.tables for c, n in t.rename.items()]
+    on = computed_on(tds)
+    never = _never_sent(s, tds, rows, mode) if not partial_ok else None
+    if never is not None and "warnings" in on:
+        on["warnings"].append(never)
     return {
         "study": s.name, "mode": mode, "shared": S,
         "tables": [{"id": td.spec.id, "name": td.spec.name or td.spec.id, "files": td.files, "rows": int(len(td.df)),
@@ -849,7 +906,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
         "incomplete": sum(1 for r in rows if r["incomplete"]), "scenarioMode": scenarios.settings(s).mode,
         "seconds": round(time.perf_counter() - t0, 4),
         **({"monteCarlo": mc_out} if mc_out is not None else {}),
-        **computed_on(tds),
+        **on,
     }
 
 

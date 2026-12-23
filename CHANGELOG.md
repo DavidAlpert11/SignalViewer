@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Sweeps, *Run*, much leaner:** which round, how many runs and the best so far on top, one button, and the table with what is new in each run; everything else is behind *More* or opens by itself when something is wrong. While a round runs one line says how many are done, how many run now and when it ends. After a stop, a closed app or a full disk *Go on with the missing N* runs exactly those.
 - **Sweeps says what the results mean** (command line and agents now: `sweep`, `study-rank`, `study-show`; the page follows): the good places and whether each is solid or stands on one value, what happens if an assumption turns out otherwise, what a preferred value costs, and when the best may be luck. `study-choose` keeps the decision and its reason, and says when new results beat it.
 - **Sweeps, *Data* and *Results*: one strip on top says and decides what is computed** - a chip per round or table, a field from seven rounds (`1-5, 9`), and a sentence that names every run left out. *Show* beside the plot only looks and changes no number. A table from outside joins a study or is only compared with it, without opening everything again; double rows are said and chosen.
 - **Sweeps, *Results*: *Export the best*** (the best, the best 10, all that hold; CSV or Excel, each with the command that runs it), how sure the best is, and ***Page for the boss***. The report's table no longer follows filters made in Data's plot.
@@ -35,6 +36,9 @@
 
 ### Fixed
 
+- A Python script run by the app keeps the reason given to `sys.exit("…")`, and `sys.exit()` counts as success.
+- **Sweeps: a scenario value added after some rounds is said.** The star stayed on the scenarios that had run, with no word; now the next rounds complete the best combinations first, and no best is named while another may still be better. A failed run is no longer called a missing scenario; failed runs are told by their reason, also when all of them are at one value, and a loop left alone tries them once more.
+- **Sweeps: a round never holds the same run twice.**
 - **Sweeps: every round ends in Results by itself, however quick the program is**, and a study with rounds opens with its table. An answer missed while a round runs no longer leaves the page on "running". A new study saved beside another one starts with its own round 1. *Near the best* goes to finer steps for a range typed as `20 to 100 step 20`. With no limits set nothing is said to "hold": lines are coloured by the goal.
 - **The automatic report no longer says that inputs act together, or to try beyond the range, when it is only noise.** *Tolerance* and *neighbours hold* show only when a limit rules something out.
 - **Sweeps: a round cut off by a crash, a power cut, a full disk or closing the app goes on.** The study was stuck, and *Merge now* could show a wrong best; now the next press runs only the missing runs. Closing the app while runs are going asks: keep running, stop and go on later, or cancel. The PC does not go to sleep while runs are going. A round whose first five runs fail for the same reason pauses and waits for you. A run's log keeps its first and last part only (2 MB).

@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore.whole import no_star
 from svcore.sweep import conclude as told
 from svcore.sweep.conclude import Space, exact, said, show
 from svcore.sweep.evaluate import Prepared, _py, answer, grid_of, prepare, same_value, source_of
@@ -533,7 +534,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
                            "judged_on": _judged_on(r, x.at, x.every), "tried": {"n": int((np.asarray(a["data"]["#covered"]) > 0).sum()),
                                                                                "of": x.space.sets if x.space else None}}
     out["chosen"] = _chosen(r, best, x.decision)
-    missing = any(w["code"] in ("runs_missing", "round_not_matched") for w in a.get("warnings") or [])
+    missing = no_star(a.get("warnings"))
     out["state"] = "missing" if missing else "by_scenario" if best is None and (p.covered < p.n_combos).any() and r.goal else \
         "no_goal" if not r.goal else "none_holds" if best is None else "luck" if any(s["code"] == "chance" for s in out["said"]) else "ok"
     if best is None or not r.goal:

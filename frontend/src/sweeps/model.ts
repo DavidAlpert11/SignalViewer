@@ -395,7 +395,7 @@ export interface Density {
 export interface DensityCells { a: number[]; b: number[]; s: number[]; n: number[] }
 
 export interface Answer {
-  counts: { sets: number; holding: number; complete: number; combos: number; rows: number };
+  counts: { sets: number; holding: number; complete: number; combos: number; rows: number; missing?: number; failed?: number };
   conditions: { label: string; column: string; met: number; needed?: number;
     /** R48-A3 (limits together): sets that would hold were this the only limit dropped; the value it would have to
      *  move to for the first of them to hold (null: none would, or not a plain comparison) */

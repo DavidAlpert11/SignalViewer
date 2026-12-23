@@ -1,6 +1,6 @@
 /* One parameter set, on the right: its parameters, why it fails (which condition, in which
    combination, by how much), and every run of it - the cells that break a condition marked. */
-import { runMissing } from "../../sweeps/missing";
+import { runMissing, runsFromApp } from "../../sweeps/missing";
 import { saveStudyDialog } from "./StudyPanel";
 import { useEffect, useState } from "react";
 import { showInData } from "../../sweeps/best";
@@ -63,6 +63,11 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
               + (d.missingList.length < d.missingCombos ? " …" : "") })}</p>}
             <button className="btn outline sm sw-run-missing-one" title={t("scRunMissingHint")}
               onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }); }}>{t("scRunMissing")}</button>
+          </div>}
+          {!!d.failedCombos && <div className="sw-warn sw-set-failed" data-failed={d.failedCombos}>
+            <p>{t("swFailedCombos", { n: d.failedCombos, list: (d.failedList ?? []).map((m) => Object.entries(m).map(([k, v]) => `${k}=${v ?? "–"}`).join(", ")).join(" · ") })}</p>
+            {runsFromApp() && <button className="btn outline sm sw-run-again-one" title={t("swRunAgainHint")}
+              onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }, true); }}>{t("swRunAgain")}</button>}
           </div>}
           <div className="sw-row hint">
             {share !== undefined && Number.isFinite(share) && <span title={t("swNeighboursHint")}>{t("swNeighboursHold", { p: Math.round(share * 100) })}</span>}
