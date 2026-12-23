@@ -111,7 +111,7 @@ def test_quick_view(page, server):
     assert page.locator(".plot .chip").count() == 0
     page.locator(".sig", has_text="Speed").click()
     page.wait_for_selector(".plot .chip")
-    page.keyboard.press("Space")
+    page.keyboard.press("c")
     # T2: the value, not the place kept for it ("—" until the server's answer arrives)
     page.wait_for_function("/\\d/.test(document.querySelector('.plot .chip .val')?.textContent || '')")
     assert float(page.locator(".plot .chip .val").first.inner_text().replace(",", "")) > 0

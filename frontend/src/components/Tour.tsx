@@ -58,7 +58,7 @@ export default function Tour() {
   return (
     <>
       <div className="tour-ring" aria-hidden="true" style={{ top: box.top - 4, left: box.left - 4, width: box.width + 8, height: box.height + 8 }} />
-      <section className={`tour-card ${below ? "below" : "above"}`} role="dialog" aria-label={t(s.title)} style={style} data-step={step}>
+      <section className={`tour-card ${below ? "below" : "above"}`} role="dialog" aria-modal="false" aria-label={t(s.title)} style={style} data-step={step}>
         <h3>{t(s.title)}</h3>
         <p>{t(s.text)}</p>
         <div className="tour-foot">

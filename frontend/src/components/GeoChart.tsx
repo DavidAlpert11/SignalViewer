@@ -32,6 +32,7 @@ import { getPrefValue, setPref } from "../prefs";
 import type { Country } from "../worldCountries";
 import { ATTRIB, borderRings, countryShown, fitView, getTile, HINT_PREF, latOf, loadCountries, loadPlaces, lonOf, mapInk, mx, my, normLon, OFFLINE_MAXZ, offlineSrc, onTile, OVERLAY, placeShown, reducedMotion, strokeBorders, tileState, type Place, type Track, type View } from "./geoMap";
 import { dpr, indexSpan, ink, PLOT_THEME, uiScale, useSize, wheelZoom } from "./chartUtil";
+import { keyOf, registerFit } from "../keys";
 import { lineFactor, shownScale } from "../presenter";
 
 interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; emptyText: string; notDegrees: string }
@@ -964,10 +965,14 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
     const id = plot.followObject ? null : (plot.primaryObject && objects.some((o) => o.id === plot.primaryObject) ? plot.primaryObject : objects[0]?.id ?? null);
     actions.setMapCamera(plot.id, id);
   };
+  // the app's Space / R reach this view's own "fit everything" when it is the active plot (keys.ts)
+  const fitRef = useRef(fitFree);
+  fitRef.current = fitFree;
+  useEffect(() => registerFit(plot.id, () => fitRef.current()), [plot.id]);
   const onKey = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const step = 120;
-    const k = e.key;
+    const k = keyOf(e);                    // KB-1: the same keys on a Hebrew layout
     const done = () => { e.preventDefault(); e.stopPropagation(); markHintSeen(); };
     if (!e.shiftKey && (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown")) {
       stopAnim();
@@ -975,10 +980,11 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
       done();
     } else if (k === "+" || k === "=") { zoomBy(1); done(); }
     else if (k === "-" || k === "_") { zoomBy(-1); done(); }
-    else if (k === "0") { fitFree(); done(); }
-    else if (k.toLowerCase() === "f" && objects.length) { toggleFollow(); done(); }
-    else if (k.toLowerCase() === "q" && objects.length > 1) { cyclePrimary(e.shiftKey ? -1 : 1); done(); }
-    else if (k.toLowerCase() === "x" && objects.length > 1) { const c = pairOf(plot); if (c.secondary) actions.setObjectPair(plot.id, c.secondary, c.primary); done(); }
+    // Space fits, as on a time plot (unless Settings gave Space to the cursor: then it goes on to the app's key)
+    else if (k === "0" || (k === " " && useApp.getState().spaceDoes === "fit")) { fitFree(); done(); }
+    else if (k === "f" && objects.length) { toggleFollow(); done(); }
+    else if (k === "q" && objects.length > 1) { cyclePrimary(e.shiftKey ? -1 : 1); done(); }
+    else if (k === "x" && objects.length > 1) { const c = pairOf(plot); if (c.secondary) actions.setObjectPair(plot.id, c.secondary, c.primary); done(); }
   };
 
   /* the one-line hint, until the map is first moved or the hint closed (remembered) */

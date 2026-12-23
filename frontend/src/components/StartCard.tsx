@@ -37,7 +37,7 @@ export default function StartCard() {
     await judgeAgainst(card.runId, g);
   };
   return (
-    <section className="start-card" role="dialog" aria-label={t("startTitle")}>
+    <section className="start-card" role="dialog" aria-modal="false" aria-label={t("startTitle")}>
       <div className="start-head">
         <h3>{t("startTitle")} <span className="muted">{card.files ? t("startFiles", { n: card.files }) : fileLabel(runs, card.runId)}</span></h3>
         <button className="iconbtn" onClick={close} aria-label={t("close")} title={t("close")}><Icon.X /></button>

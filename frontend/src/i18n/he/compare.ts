@@ -83,7 +83,7 @@ export const he: typeof en = {
   syncThisShort: "הקובץ הזה",
   syncSameNames: "אותו שם בשני הקבצים.",
   syncCursorHint: "סגרו את החלון, שימו את סמן 1 על רגע בקובץ הייחוס ואת סמן 2 (Shift+קליק) על אותו רגע בקובץ הזה, ואז השתמשו בזה – או קליק ימני על הקובץ ← הזזה כך ש־T2 ייפול על T1.",
-  syncCursorNeed: "הפעילו קודם את שני הסמנים (רווח, ואז D או Shift+קליק).",
+  syncCursorNeed: "הפעילו קודם את שני הסמנים (C, ואז D או Shift+קליק).",
   syncCursorApply: "הזזה כך ש־T2 ייפול על T1",
   syncCursorMenu: "הזזת הקובץ כך ש־T2 ייפול על T1 ({s} ש׳)",
   mean: "ממוצע",

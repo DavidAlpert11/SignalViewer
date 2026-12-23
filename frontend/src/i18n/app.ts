@@ -22,7 +22,7 @@ export const en = {
   noteEdit: "Edit note",
   noteAt: "At {t} s",
   noteFromTo: "From {a} to {b} s",
-  noteNeedsCursor: "Turn the cursor on (Space) and put it where the note belongs.",
+  noteNeedsCursor: "Turn the cursor on (C) and put it where the note belongs.",
   rFindings: "Findings",
   rWhen: "When",
   rWhat: "What",

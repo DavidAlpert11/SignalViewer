@@ -316,9 +316,9 @@ export const COMMANDS: Command[] = [
   // TB6: the active plot as a histogram / as contours (its signals stay; the plot's type menu is the other way)
   { id: "mode-hist", labelKey: "palPlotHist", group: "plot", icon: "Analysis", needs: "plot", run: (c) => plotType(c, "hist") },
   { id: "mode-contour", labelKey: "palPlotContour", group: "plot", icon: "Analysis", needs: "plot", run: (c) => plotType(c, "contour") },
-  { id: "reset", labelKey: "resetZoom", group: "plot", icon: "Reset", keys: "R", run: () => actions.resetZoom() },
+  { id: "reset", labelKey: "resetZoom", group: "plot", icon: "Reset", keys: "Space · R", run: () => actions.fitView() },
   { id: "zoomback", labelKey: "zoomBack", group: "plot", icon: "Undo", keys: "Backspace", run: () => actions.zoomBack() },
-  { id: "link", labelKey: "linkX", group: "plot", icon: "Link", run: () => actions.toggleLinkX() },
+  { id: "link", labelKey: "linkX", group: "plot", icon: "Link", keys: "L", run: () => actions.toggleLinkX() },
   { id: "link-tabs", labelKey: "anbLinkXTabs", group: "plot", icon: "Link", run: () => actions.toggleLinkXTabs() },
   // ANA F12: a time typed in its list (or straight away in Ctrl+K) offers "Go to t = …"
   { id: "goto-time", labelKey: "anaGoToTime", group: "cursor", icon: "Cursor", time: true, sub: () => [], run: () => {} },
@@ -338,7 +338,7 @@ export const COMMANDS: Command[] = [
   { id: "span-similar", labelKey: "cmd_span-similar", group: "cursor", needs: "span",
     run: (c) => { if (c.plot) void findSimilar(c.plot.id); } },
   { id: "span-changed", labelKey: "cmd_span-changed", group: "cursor", needs: "span", run: (c) => openWhatChanged(c.span!) },
-  { id: "cursor", labelKey: "cursor", group: "cursor", icon: "Cursor", keys: "Space", run: () => actions.toggleCursor() },
+  { id: "cursor", labelKey: "cursor", group: "cursor", icon: "Cursor", keys: "C", run: () => actions.toggleCursor() },
   { id: "dual", labelKey: "dualCursor", group: "cursor", icon: "Dual", keys: "D", run: () => actions.toggleDual() },
   /* ---------------------------------------------------------------- tabs */
   { id: "tab", labelKey: "addTab", group: "tab", icon: "Plus", run: () => actions.addTab() },
@@ -385,7 +385,7 @@ export const COMMANDS: Command[] = [
   { id: "sw-scenarios", labelKey: "cmd_sw-scenarios", group: "areaSweeps", everywhere: true, run: () => requestPlace("scenarios") },
   { id: "guide", labelKey: "menuGuide", group: "hHelp", icon: "Keyboard", keys: "F1", everywhere: true, run: set({ guideOpen: true }) },
   { id: "help", labelKey: "shortcuts", group: "hHelp", icon: "Keyboard", keys: "?", everywhere: true, run: set({ helpOpen: true }) },
-  ...([1, 1.12, 1.25] as const).map((v, i): Command => ({ id: `text${i + 1}`, labelKey: "hTextSize", group: "hHelp", icon: "Globe", everywhere: true,
+  ...([1, 1.12, 1.25, 1.5, 2] as const).map((v, i): Command => ({ id: `text${i + 1}`, labelKey: "hTextSize", group: "hHelp", icon: "Globe", everywhere: true,
     label: (tr) => `${tr("hTextSize")}: ${Math.round(v * 100)}%`, run: set({ uiScale: v }) })),
   { id: "presenter", labelKey: "palPresenterOn", group: "hHelp", icon: "Globe", everywhere: true,
     label: (tr) => tr(st().presenter ? "palPresenterOff" : "palPresenterOn"), run: () => togglePresenter() },
@@ -397,7 +397,7 @@ export const COMMANDS: Command[] = [
   { id: "tips-again", labelKey: "cmd_tips-again", group: "hHelp", everywhere: true, run: () => resetHints() },
   { id: "undo", labelKey: "undo", group: "undo", icon: "Undo", keys: "Ctrl+Z", run: () => st().undo() },
   { id: "redo", labelKey: "redo", group: "undo", icon: "Redo", keys: "Ctrl+Y", run: () => st().redo() },
-  { id: "inspector", labelKey: "inspector", group: "plot", icon: "Inspector", run: () => setInspectorByUser(!st().inspectorOpen) },
+  { id: "inspector", labelKey: "inspector", group: "plot", icon: "Inspector", keys: "I", run: () => setInspectorByUser(!st().inspectorOpen) },
   { id: "theme", labelKey: "theme", group: "theme", icon: "Sun", everywhere: true, label: (tr) => `${tr("theme")}: ${st().theme === "dark" ? tr("light") : tr("dark")}`,
     run: () => useApp.setState({ theme: st().theme === "dark" ? "light" : "dark" }) },
   { id: "lang", labelKey: "language", group: "theme", icon: "Globe", everywhere: true, label: (tr) => `${tr("setLanguage")}: ${tr("language")}`, run: () => useApp.setState({ lang: st().lang === "he" ? "en" : "he" }) },

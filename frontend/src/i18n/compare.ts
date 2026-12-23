@@ -82,7 +82,7 @@ export const en = {
   syncThisShort: "this file",
   syncSameNames: "Same name in both files.",
   syncCursorHint: "Close this window, put cursor 1 on a moment in the reference and cursor 2 (Shift+click) on the same moment in this file, then use this – or right-click the file → Shift so T2 falls on T1.",
-  syncCursorNeed: "Turn on both cursors first (Space, then D or Shift+click).",
+  syncCursorNeed: "Turn on both cursors first (C, then D or Shift+click).",
   syncCursorApply: "Shift so T2 falls on T1",
   syncCursorMenu: "Shift this file so T2 falls on T1 ({s} s)",
   mean: "Mean",

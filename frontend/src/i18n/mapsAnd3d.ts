@@ -136,7 +136,7 @@ export const en = {
   relFrameHint_track: "Along-track / cross-track (+ right) / up, along the reference's heading",
   // N6: moving the map
   mapControls: "Map controls",
-  hMapKeys: "On a map that has the focus (click it): move it · zoom · follow an object · fit everything",
+  hMapKeys: "On a map that has the focus (click it): move it · zoom · follow an object · fit everything (0, or Space)",
   mapZoomIn: "Zoom in", mapZoomOut: "Zoom out", mapFitAll: "Fit everything",
   mapMore: "Map tools: profile, relation, data, events, measure, time",
   mapTools: "Tools",
@@ -290,7 +290,7 @@ export const en = {
   videoUnlock: "Line up…",
   videoUnlockHint: "Line the video up with the data: the video and the cursor move separately until you press Lock here.",
   videoLiningUp: "Lining up: put the video on a moment you can also see in the data (take-off, a step…), put the cursor on the same moment in a plot, then press Lock here.",
-  videoNeedsCursor: "First put the cursor on the same moment in a plot (Space, or click a plot).",
+  videoNeedsCursor: "First put the cursor on the same moment in a plot (C, or click a plot).",
   videoSynced: "Video lined up: offset {s} s.",
   videoOffset: "Offset",
   videoOffsetHint: "data time = video time + offset (seconds)",

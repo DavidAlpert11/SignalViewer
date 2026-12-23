@@ -4,7 +4,7 @@ import { useEscape } from "./Overlays";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { copyErrorDetails } from "../errorReport";
-import { KEY_ROWS, MOUSE_ROWS } from "../shortcutRows";
+import { keyRows, MOUSE_ROWS } from "../shortcutRows";
 
 export default function Help() {
   const t = useT();
@@ -17,7 +17,7 @@ export default function Help() {
   // DS1: a filter over the keys and what they do ("cursor", "Ctrl", "zoom")
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const keep = (...parts: string[]) => { const s = parts.join(" ").toLowerCase(); return words.every((w) => s.includes(w)); };
-  const keys = KEY_ROWS.filter(([k, l]) => keep(k, t(l)));
+  const keys = keyRows(!!(window as { pywebview?: unknown }).pywebview).filter(([k, l]) => keep(k, t(l)));
   const mouse = MOUSE_ROWS.filter(([a, b]) => keep(t(a), t(b)));
   return (
     <div className="scrim" onMouseDown={close}>
@@ -29,7 +29,7 @@ export default function Help() {
           <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
         <div className="dialog-body help-body">
           <table className="keys"><tbody>
-            {keys.map(([k, l]) => <tr key={k}><td><span className="kbd">{k}</span></td><td>{t(l)}</td></tr>)}
+            {keys.map(([k, l]) => <tr key={k + l}><td><span className="kbd">{k}</span></td><td>{t(l)}</td></tr>)}
           </tbody></table>
           <table className="keys"><tbody>
             {mouse.map(([a, b]) => <tr key={a}><td className="mouse">{t(a)}</td><td>{t(b)}</td></tr>)}

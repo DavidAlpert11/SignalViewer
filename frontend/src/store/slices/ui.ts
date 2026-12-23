@@ -181,7 +181,9 @@ export interface UiSlice {
   promptDialog: { title: string; label: string; value: string; multiline?: boolean; many?: boolean; resolve: (v: string | null) => void;
     /** CP6: a choice instead of a text (value: the option chosen); note: a line under it */
     options?: { value: string; label: string; off?: string }[]; note?: string } | null;
-  uiScale: 1 | 1.12 | 1.25;
+  uiScale: 1 | 1.12 | 1.25 | 1.5 | 2;
+  /** KB-1: what Space does on a plot - fit the view (as MATLAB's SDI; the default) or the cursor on / off, as before 1.62 (Settings) */
+  spaceDoes: "fit" | "cursor";
   /** RL-I: the presenter view (presenter.ts) - larger text and thicker plot lines, one switch */
   presenter: boolean;
   helpOpen: boolean;
@@ -390,6 +392,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   eventAt: null,
   promptDialog: null,
   uiScale: 1,
+  spaceDoes: "fit",
   presenter: false,
   helpOpen: false,
   guideOpen: false,
