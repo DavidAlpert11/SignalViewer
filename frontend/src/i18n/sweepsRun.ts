@@ -67,5 +67,10 @@ export const en = {
   rxAddThemTip: "Each becomes a result column of the study, to optimise or to limit",
   rxAdded: "Added as results: {list}. What is a good result is said in Columns and goal.",
   rtNoneTicked: "No run is ticked: tick at least one.",
+  rxRound: "round {list}",
+  rxRounds: "rounds {list}",
+  rxFromSetup: "From another study…",
+  rxFromSetupTip: "The saved set-ups and other studies: tick what to take - how it runs, its columns, its goal",
+  rxPasteLine: "Paste a line that works",
   rxClose: "Close",
 };

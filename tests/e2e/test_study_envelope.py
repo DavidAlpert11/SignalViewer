@@ -62,7 +62,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
 
     # welcome ▸ Start from nothing ▸ Columns: the program's header line pasted, each column's role guessed
     _to_sweeps(pg)
-    pg.locator(".sw-way[data-start=nothing] .sw-start-nothing").click()
+    pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
     pg.locator(".pl-paste").click()
     dlg = pg.locator(".dialog.small", has_text="header line")

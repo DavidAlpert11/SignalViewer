@@ -283,6 +283,8 @@ export interface LoopProgress {
   goal_changed?: boolean; goal_since?: number | null; goal_was?: string | null;
   target_ignored?: { target: number; goal: string } | null;
   changes?: MidStudy | null;
+  /** K4: what the columns changed since the last round do to the final table (loop.table_changes) */
+  table_changes?: { code: string; args: { rounds?: number[] } & Record<string, unknown>; text: string }[];
   /** C1: what the best was computed on (svcore/counted.computed_on), and what is not as it should be */
   computed_on?: { rounds: number[]; sent: number; back: number; failed: number; not_run: number } | null;
   warnings?: { code: string; rounds?: number[]; round?: number; sent?: number; back?: number; failed?: number; not_run?: number }[];

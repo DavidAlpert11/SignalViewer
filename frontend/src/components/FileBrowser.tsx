@@ -44,6 +44,7 @@ export default function FileBrowser() {
   const open = dataOpen || !!picker;
   const saving = picker?.mode === "save";
   const folderMode = picker?.mode === "folder";
+  const many = !picker || !!picker.many;                 // several files at once
   const [path, setPath] = useState<string>("");          // the folder listed
   const [typed, setTyped] = useState<string>("");        // what is in the path box (may be partial)
   const [sugg, setSugg] = useState<{ name: string; path: string; dir: boolean }[]>([]);
@@ -188,7 +189,7 @@ export default function FileBrowser() {
         // a name typed with another of the allowed extensions (x.parquet while CSV is chosen) is kept as typed
         if (ext && ![ext, ...(picker.exts ?? [])].some((e) => full.toLowerCase().endsWith(e.toLowerCase()))) full += ext;
         close(full);
-      } else if (paths[0]) close(paths[0]);
+      } else if (paths[0]) close(picker.many ? paths.join("\n") : paths[0]);
       return;
     }
     if (!paths.length) return;
@@ -201,13 +202,13 @@ export default function FileBrowser() {
   const clickFile = (e: FsEntry, ev: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
     if (saving) { setName(e.name); return; }
     const files = shown.filter((x) => !x.dir).map((x) => x.path);
-    if (ev.shiftKey && !picker && anchor.current && files.includes(anchor.current)) {
+    if (ev.shiftKey && many && anchor.current && files.includes(anchor.current)) {
       const [a, b] = [files.indexOf(anchor.current), files.indexOf(e.path)].sort((x, y) => x - y);
       setPicked(files.slice(a, b + 1));
       return;
     }
     anchor.current = e.path;
-    setPicked((cur) => ((ev.ctrlKey || ev.metaKey) && !picker ? (cur.includes(e.path) ? cur.filter((x) => x !== e.path) : [...cur, e.path]) : [e.path]));
+    setPicked((cur) => ((ev.ctrlKey || ev.metaKey) && many ? (cur.includes(e.path) ? cur.filter((x) => x !== e.path) : [...cur, e.path]) : [e.path]));
   };
   const dirOf = dirOfPath;
   // §7b: make, rename, delete - each lists the folder again and says what happened (or why not) above the list
@@ -284,7 +285,7 @@ export default function FileBrowser() {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
     if (editKey(e)) return;
-    if ((e.ctrlKey || e.metaKey) && keyOf(e) === "a" && !picker) {      // F21: every file shown
+    if ((e.ctrlKey || e.metaKey) && keyOf(e) === "a" && many) {      // F21: every file shown
       e.preventDefault(); setPicked(shown.filter((x) => !x.dir).map((x) => x.path)); return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;

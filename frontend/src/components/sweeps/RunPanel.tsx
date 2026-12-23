@@ -25,6 +25,7 @@ import { fixCheck } from "../../sweeps/fixCheck";
 import RoundNotices from "./RoundNotices";
 import { useCheck } from "../../sweeps/useHelp";
 import { saidText } from "../../sweeps/helpText";
+import { roundsText } from "../../sweeps/midStudy";
 import NextTabs from "./RoundsView";
 import { useNextTable, useSentRound, useSentTable, type View } from "../../sweeps/roundTable";
 import { studyApi } from "../../sweeps/studyApi";
@@ -293,6 +294,7 @@ function NextRound({ table, stop, onTried }: { table: TableState; stop: Stop; on
       <LoopSection k={k} first={first} stopped={stopped} missing={quiet} runs={nx && nx.total > 0 && !running ? c!.runs : null}
         shown={known ? nx.proposal : undefined} takes={takes} tryOne={<TryOne table={table} missing={miss.length > 0} onTried={onTried} />} />
       {!running && typed && <TypedSaid typed={typed} />}
+      {!running && <TableSaid />}
       {first && !setup.length && <TakeNotes />}
       {choose && !running && !typed?.on && <NextChoice />}
     </section>
@@ -324,6 +326,15 @@ function TypedSaid({ typed }: { typed: NonNullable<NextTable["typed"]> }) {
   const t = useT();
   const list = typed.changed.map((c) => t("rxFromTo", { col: `\u2068${c.column}\u2069`, was: `\u2066${c.was}\u2069`, now: `\u2066${c.now}\u2069` })).join(" · ");
   return <p className="rl rx-typed" role="status" data-on={typed.on ? "1" : "0"}>{t(typed.on ? "rxChanged" : "rxChangedNot", { list })}</p>;
+}
+
+/** K4: what the columns changed since the last round do to the final table - before the round is sent. */
+function TableSaid() {
+  const t = useT();
+  const list = useSweeps((s) => s.common.loopProgress?.table_changes) ?? [];
+  const rounds = (ks: number[] | undefined) => (!ks?.length ? "" : t(ks.length === 1 ? "rxRound" : "rxRounds", { list: roundsText(ks) }));
+  if (!list.length) return null;
+  return <p className="rl rx-table" role="status" data-n={list.length}>{list.map((x) => saidText(t, "table", { ...x, args: { ...x.args, rounds: rounds(x.args.rounds) } })).join(" ")}</p>;
 }
 
 /** Advanced, of the rounds: by themselves until they stop, how the ones after round 1 are chosen, in which scenarios. */

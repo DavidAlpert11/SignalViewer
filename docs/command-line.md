@@ -551,6 +551,28 @@ signalviewer-cli study-next  drones.svstudy.json --samples              # a roun
 signalviewer-cli study-wrap  pid_run.py params.json                      # any Python script with the app's own Python
 ```
 
+From nothing to a study, and what is around the rounds (each is an MCP tool too; `--json` answers one JSON document):
+
+```bash
+signalviewer-cli study-new  tune.svstudy.json --in C:/Tools/bin --from-command "Program.exe -o stat/round_1 -per 7 -perdata 2 azimuth 40 wind 0"
+signalviewer-cli study-new  tune.svstudy.json --program Program.exe --names azimuth,wind     # no line at hand: it is written
+signalviewer-cli study-new  more.svstudy.json --from-table results.csv --role wind=hold      # a table that is there
+signalviewer-cli study-set  tune.svstudy.json --column azimuth=param:20:5:80 --column wind=hold:0,5,10 --column miss=output --goal miss:min --condition "time <= 25"
+signalviewer-cli study-preview tune.svstudy.json                  # the next round's sets and commands; exit 1: not ready, and why
+signalviewer-cli study-try  tune.svstudy.json --yes --take-outputs miss,time   # one run now; its results taken as outputs
+signalviewer-cli study-rounds tune.svstudy.json --not-counted 1 --out all.csv  # which rounds count; all of them in one CSV
+signalviewer-cli study-setup save tune.svstudy.json tuning        # its columns, goal and run; study-new other.svstudy.json --setup tuning
+signalviewer-cli study-report tune.svstudy.json --out report.html
+signalviewer-cli study-stop tune.svstudy.json --now               # a loop of the app or of another terminal
+signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
+```
+
+`study-new` says how each word of the line was understood (`understood`), what it is not sure of (`unsure`) and which inputs it
+must ask about (`ask`: is it chosen, or must the result hold in all its values?); a row read wrong is corrected with `--correct
+3=input:gain`. A role is `param` (chosen), `hold` (must hold in all its values), `output`, `assume`, `option`, `mc_seed` or `ignore`.
+Every ranking answer (`study-rank`, `study-show`, `study-loop`, `study-rounds`, `study-status`, `study-report`, `sweep` of a study's
+table) has the page's `computed_on` and `warnings`. `study-next` proposes the round as the study says (its strategy).
+
 `study-set` changes the study as the app does, keeping every other field: the space (`--space "Kd=1:1:15, 18"`,
 `--space wind=0,5,10`), round 1 (`--start-pick all|first|spread|where --start-n N`), the next round's engine
 (`--strategy pool|near|genetic|external|manual`, with `--pick` / `--n`, `--hand NAME=VALUES --hand-pick`,

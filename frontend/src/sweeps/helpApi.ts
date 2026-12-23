@@ -41,8 +41,8 @@ export const helpApi = {
   readValues: (text: string, words = false) => call<ReadValues>("/api/sweeps/read-values", { text, words }),
   readCommand: (r: { text: string; folder?: string; corrections?: Correction[]; answers?: Record<string, { role?: string; values?: string }>; study?: Study; name?: string }) =>
     call<ReadCommand>("/api/sweeps/read-command", r),
-  buildCommand: (r: { program: string; names: string[]; folder?: string; style?: "pairs" | "flags" }) =>
-    call<{ study: Study; command: string[]; command_text: string }>("/api/sweeps/read-command", r),
+  buildCommand: (r: { program: string; names: { name: string; role?: string; values?: string }[]; folder?: string; style?: "pairs" | "flags" }) =>
+    call<{ study: Study; command: string[]; command_text: string; refused?: Said }>("/api/sweeps/read-command", r),
   check: (study: Study, study_path?: string) => call<Checked>("/api/sweeps/check", { study, study_path }),
   fieldHelp: (study: Study | null, field: string, column = "") => call<FieldHelpAnswer>("/api/sweeps/field-help", { study, field, column }),
   setups: () => call<{ setups: { name: string; path: string; has: string[]; kind: string; whose: "mine" | "lab" | "example" }[] }>("/api/sweeps/setups"),

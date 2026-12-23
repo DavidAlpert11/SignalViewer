@@ -8,6 +8,7 @@ import { Icon } from "../../icons";
 import { copyText } from "../../errorReport";
 import { notify } from "../../sweeps/notify";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { useSweeps } from "../../sweeps/state";
 import { useCommands } from "../../sweeps/commands";
 import { restText, setRest, wholeCommand } from "../../sweeps/program";
 import { numberColumns, planColumns, runWhere, setSource, setSources } from "../../sweeps/setup";
@@ -60,7 +61,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
       <span className="rn-label">{label} <FieldHelp field="command" onPut={(v) => { editStudy((x) => wholeCommand(x, v)); setWanted(true); }} />
         {there && (view === "sent" || off) && <span className="card-meta">{t(view === "sent" ? "rxWasSent" : "rxNotTicked")}</span>}</span>
       <div className="rn-value">
-        {!hasCmd ? <p className="card-meta su-cmd-none">{t("rnCmdNone")}</p>
+        {!hasCmd ? <p className="card-meta su-cmd-none">{t("rnCmdNone")} <button className="btn outline sm su-paste" onClick={() => useSweeps.setState({ pasteOpen: true })}>{t("rxPasteLine")}</button></p>
           : say ? <p className="card-meta su-cmd-none">{say}</p>
             : error ? <p className="card-meta su-cmd-error" role="note"><bdi>{error}</bdi></p>
               : !run && <p className="card-meta su-cmd-none">{t("swReading")}</p>}

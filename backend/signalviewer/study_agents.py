@@ -54,8 +54,8 @@ def _value(text: str) -> Any:
 
 
 # where a field has a flag of its own: named when --set is refused there (the longest prefix wins)
-FLAGS = {"tables": "--judge for how a set is judged; for the goal and the limits give the whole list, --set tables=[...]",
-         "shared": "--space NAME=VALUES", "search": "--space NAME=VALUES",
+FLAGS = {"tables": "--column, --rename, --goal, --condition or --judge",
+         "shared": "--column NAME=ROLE:VALUES", "search": "--column NAME=ROLE:VALUES, --only-where",
          "start.pick": "--start-pick, --start-n, --start-where", "start.scenarios": "--space NAME=VALUES",
          "start.ranges": "--scenario-range COLUMN=LO:HI", "next.strategy": "--strategy", "next.pick": "--pick, --n, --where",
          "next.batch": "--batch", "next.manual": "--hand, --hand-pick", "next.scenarios": "--scenarios, --scenario-values, --draws",
@@ -120,43 +120,26 @@ def _pick(how: Optional[str], n: Optional[int], where: Optional[str]) -> Optiona
 
 
 def _space(d: Dict[str, Any], name: str, text: str) -> str:
-    """A column's values in the space (Columns): a parameter's envelope as typed, or a scenario's values."""
-    from svcore import run_pool
-    from svcore import study as studies
-    params = (d.setdefault("search", {}).setdefault("params", {}))
-    shared = [str(x.get("name")) for x in d.get("shared") or [] if isinstance(x, dict)]
-    tables = d.get("tables") or []
-    roles = (tables[0].get("roles") or {}) if tables else {}
-    scen = ((d.get("start") or {}).get("scenarios") or {})
+    """A column's values in the space (Columns), read and written as the page does it (study_edit.set_values)."""
+    from svcore import run_pool, study_edit
     from svcore.sweep.options import tree_columns
-    opts, owned = tree_columns(d.get("options")) if isinstance(d.get("options"), dict) else (set(), set())
-    if name in params or name in shared or name in opts or name in owned:
-        old = params.get(name) if isinstance(params.get(name), dict) else {}
-        p: Dict[str, Any] = {k: v for k, v in old.items() if k not in ("min", "max", "step", "values", "text")}
-        if text:
-            ax = run_pool.axis_of(name, studies.SearchParam(extra={"text": text}))   # read as the pool reads it
-            p["text"] = text
-            if ax.values is not None:
-                try:
-                    nums = [float(v) for v in ax.values]
-                except (TypeError, ValueError):
-                    nums = []                            # text values: the typed envelope alone
-                if nums:
-                    p.update(values=nums, min=min(nums), max=max(nums))
-            elif ax.lo is not None and ax.hi is not None:
-                p.update(min=float(ax.lo), max=float(ax.hi))
-        params[name] = p
-        if name not in shared:
-            d.setdefault("shared", []).append({"name": name})
-        return "param"
-    tid = next((t for t, cols in scen.items() if isinstance(cols, dict) and name in cols), None)
-    if tid is None and roles.get(name) in ("scenario", "hold") and tables:
-        tid = tables[0].get("id") or "T1"
+    row = next((c for c in study_edit.columns(d) if c["name"] == name), None) if d.get("tables") else None
+    owned = set().union(*tree_columns(d["options"])) if isinstance(d.get("options"), dict) else set()
+    if row is None and name in owned:                # a choice, or its own parameter, named only in the tree so far
+        d.setdefault("search", {}).setdefault("params", {})[name] = {}
+        d.setdefault("shared", []).append({"name": name})
+        row = {"role": "param"}
+    if row is not None and row["role"] not in ("output", "ignore"):
+        new = study_edit.set_values(d, name, text)
+        d.clear()
+        d.update(new)
+        return "scenario" if row["role"] in ("hold", "assume") else "param"
+    scen = ((d.get("start") or {}).get("scenarios") or {})
+    tid = next((t for t, cols in scen.items() if isinstance(cols, dict) and name in cols), None)       # another table's
     if tid is None:
-        known = sorted(set(params) | set(shared) | {c for cols in scen.values() if isinstance(cols, dict) for c in cols})
+        known = sorted({c["name"] for c in study_edit.columns(d) if c["role"] not in ("output", "ignore")} if d.get("tables") else set())
         raise ValueError(f"'{name}' is neither a parameter nor a scenario of the study (they are: {', '.join(known)}).")
-    vals = [int(v) if isinstance(v, float) and v.is_integer() else v for v in run_pool.parse_values(text)]
-    d.setdefault("start", {}).setdefault("scenarios", {}).setdefault(tid, {})[name] = list(vals)
+    scen[tid][name] = [int(v) if isinstance(v, float) and v.is_integer() else v for v in run_pool.parse_values(text)]
     return "scenario"
 
 
@@ -288,6 +271,14 @@ def _monte_carlo(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
 def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
     """The study (as in the file) changed as the flags say; returns what was changed, in words."""
     said: List[str] = []
+    from svcore import study_edit
+    from .study_build import edits_of
+    edits, words = edits_of(a, d)               # the columns and the goal, by the functions the page's editor calls
+    if edits:
+        new = study_edit.apply(d, edits)
+        d.clear()
+        d.update(new)
+        said += words
     if a.options is not None:                   # first: an option column and its own parameters are in the space
         said.append(_options(d, a.options))
     for item in a.space or []:
@@ -458,30 +449,41 @@ def _refuse_unfit(before: Dict[str, Any], after: Dict[str, Any]) -> None:
         raise ValueError(" ".join(said) + (f" (and {len(bad) - 5} more)" if len(bad) > 5 else ""))
 
 
-def cmd_set(a: argparse.Namespace) -> int:
+def change_file(path: str, f: Callable[[Dict[str, Any]], Dict[str, Any]]) -> Dict[str, Any]:
+    """A study file changed by `f` (its dict -> the changed one), checked whole, written; E2: with no other save in between
+    (the app may have the study open). What cannot be done raises, and the file stays byte for byte."""
     from svcore import study as studies
     from svcore import study_lock
     from svcore.atomic import atomic_write
+    with study_lock.writing(os.path.abspath(path)):
+        with open(path, encoding="utf-8") as fh:
+            before = studies.parse(fh.read(), path)
+        d = f(copy.deepcopy(before))
+        if d != before:
+            _refuse_unfit(before, d)
+            text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
+            studies.loads(text, os.path.abspath(path))    # still a study the app and the loop read
+            atomic_write(path, text)
+    return d
+
+
+def cmd_set(a: argparse.Namespace) -> int:
+    said: List[str] = []
+
+    def change(d: Dict[str, Any]) -> Dict[str, Any]:
+        said.extend(apply(d, a))
+        return d
+    _options.path = os.path.abspath(a.study)                # type: ignore[attr-defined]
     try:
-        # E2: read, changed and written with no other save in between (the app may have the study open)
-        with study_lock.writing(os.path.abspath(a.study)):
-            with open(a.study, encoding="utf-8") as f:
-                was = f.read()
-            d = studies.parse(was, a.study)
-            before = copy.deepcopy(d)
-            _options.path = os.path.abspath(a.study)        # type: ignore[attr-defined]
-            said = apply(d, a)
-            if d != before:
-                _refuse_unfit(before, d)
-                text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
-                studies.loads(text, os.path.abspath(a.study))    # still a study the app and the loop read
-                atomic_write(a.study, text)
+        d = change_file(a.study, change)
     except (OSError, ValueError, KeyError) as e:
         return _err(f"The study '{a.study}' was not changed: {e}")
     except Exception as e:                               # a table that cannot be read for --options auto
         return _err(f"The study '{a.study}' was not changed: {e}")
     if a.json:
-        print(json.dumps({"study": os.path.abspath(a.study), "changed": said, "show": show(a.study)}, ensure_ascii=False, default=float))
+        from .study_build import state_of
+        print(json.dumps({"study": os.path.abspath(a.study), "changed": said, **state_of(d, os.path.abspath(a.study)), "show": show(a.study)},
+                         ensure_ascii=False, default=float))
     else:
         print("\n".join(said) if said else "Nothing to change: give a flag (study set --help).")
     return EXIT_OK
@@ -496,11 +498,13 @@ def _best(s) -> Optional[Dict[str, Any]]:
     except (StudyError, OSError, ValueError):
         return None
     b = next((x for x in r["rows"] if x["feasible"]), None)
-    out = {"values": b["values"], "score": b["score"], "held": r["counts"]["feasible"], "of": r["counts"]["values"]} if b else \
+    out: Dict[str, Any] = {"values": b["values"], "score": b["score"], "held": r["counts"]["feasible"], "of": r["counts"]["values"]} if b else \
         {"values": None, "score": None, "held": 0, "of": r["counts"]["values"]}
     if r.get("monteCarlo") is not None:              # MC: the best's interval and the best against the runner-up
         out["interval"] = (b or {}).get("mc")
         out["compare"] = r["monteCarlo"].get("compare")
+    if r.get("computed_on"):                         # E4: what the star stands on, as the page says it
+        out["computed_on"], out["warnings"] = r["computed_on"], r.get("warnings") or []
     return out
 
 
@@ -600,6 +604,9 @@ def cmd_show(a: argparse.Namespace) -> int:
     for k, v in (d.get("mid_study") or {}).items():
         print(f"  changed in the middle - {k.replace('_', ' ')}: {v}")
     b = d["best"]
+    from svcore import counted
+    for line in counted.said(b or {}):
+        print("  " + line)
     if b and b["values"]:
         print(f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {b['held']} of {b['of']} hold)")
         iv = b.get("interval")
@@ -640,6 +647,8 @@ def add_agent_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
                        description="Every flag is optional; what is not given is not changed.")
     p.set_defaults(fn=cmd_set)
     p.add_argument("study", help="the .svstudy.json file")
+    from .study_build import add_build_commands, add_column_flags
+    add_column_flags(p)
     p.add_argument("--space", action="append", metavar="NAME=VALUES", help="a column's values in the space (Columns): "
                    "a parameter's envelope as typed (Kd=\"1:1:15, 18\", Ki=0.5:2 continuous) or a scenario's values (wind=0,5,10)")
     p.add_argument("--start-pick", choices=PICKS, help="what round 1 takes from the space")
@@ -703,6 +712,7 @@ def add_agent_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--set", action="append", metavar="PATH=JSON", help="any field by its path in the file "
                    "(next.genetic.population=40; null takes it away)")
     p.add_argument("--json", action="store_true", help="print JSON: what changed and the study as study show reads it")
+    add_build_commands(sub, prefix, commands)
     p = sub.add_parser(prefix + "show", help="a study as one JSON document: the space, round 1, the next round, the run, "
                        "the stop, the judge, the design choices and each branch's best, the rounds and the best set")
     p.set_defaults(fn=cmd_show)

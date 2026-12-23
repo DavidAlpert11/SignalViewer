@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inputNames } from "./commandPresets";
-import { addColumns, columnNames, dropColumn, moveColumn, newSetupStudy, planColumns, readiness, renameColumn, setEnvelope, setMonteCarlo, setPlanRole, type PlanRole } from "./setup";
+import { addColumns, autoTemplate, columnNames, dropColumn, moveColumn, newSetupStudy, planColumns, readiness, renameColumn, setEnvelope, setMonteCarlo, setPlanRole, type PlanRole } from "./setup";
 import type { Study } from "./studyTypes";
 
 const put = (s: Study, name: string, role: PlanRole, text = "") => { s = setPlanRole(s, name, "param"); s = setPlanRole(s, name, role); return text ? setEnvelope(s, name, text) : s; };
@@ -61,5 +61,11 @@ describe("CO-1: a column with no values is named", () => {
     const ran = { ...s, history: [{ round: 1, date: "", folder: "", proposals: [{ run_id: "a", table: "T1", values: { az: 1, gust: 3 }, reason: "start", state: "done" }] }] } as Study;
     expect(readiness(ran).noValues.scenarios).toEqual([]);
     expect(readiness({ ...s, tables: [{ ...s.tables[0], paths: ["runs.csv"] }] }).noValues.scenarios).toEqual([]);
+  });
+
+  it("K: the parameters file gives a renamed input by the name the program knows", () => {
+    const s = { ...three(), tables: three().tables.map((x) => ({ ...x, rename: { azimuth: "az" } })) };
+    expect(autoTemplate(s)).toContain(`"azimuth": {{azimuth}}`);
+    expect(autoTemplate(s)).not.toContain("{{az}}");
   });
 });

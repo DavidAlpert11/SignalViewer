@@ -4,11 +4,12 @@
    on it for the panels. The study is the file: editing changes the copy, Save writes the file; the backend
    is asked with the copy as it is now (unsaved edits included), relative paths read against the saved file's
    folder. */
-import { emptyCommon, recipeFiles, registerSetupHistory, SETUP_KEY, useSweeps, type StudyPanelState } from "./state";
+import { emptyCommon, recipeFiles, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
+import { isOwn, keptOf, putKept, studyLabel, type KeptStudy } from "./keptStudies";
 import { studyApi } from "./studyApi";
 import { goalToStudy, studyToGoal } from "./studyRoles";
-import { studyTableRoles } from "./tableRoles";
-import { baseFor, mergeStudy, ROUND_CHOICES, settingsDiffer, type RoundChoice } from "./studyMerge";
+import { ownNames, studyTableRoles } from "./tableRoles";
+import { baseFor, mergeStudy, ROUND_CHOICES, same, settingsDiffer, type RoundChoice } from "./studyMerge";
 import { materialize, upgradeQuestion } from "./model";
 import { asObjective, scaled, termsOf } from "./objective";
 import { goalUnder, hasGoal, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults } from "./setup";
@@ -44,15 +45,127 @@ let seq = 0;
 let doc = 0;
 const isDoc = (d: number): boolean => d === doc;
 
-/** Another study takes the place of the open one: nothing of that one stays - its timers, its progress, its answer, its
- *  steps of Undo and the tables that were opened as its own (`keep`: a table that stays, by its tableId). */
-function begin(p: Partial<StudyPanelState>, keep = ""): number {
+/** SF-1b: the study in hand as it is put aside, or as the autosave keeps it; null when there is none (a demo's rounds are
+ *  in its own folder) or nothing was typed in it. */
+function handOf(keep = ""): KeptStudy | null {
+  const s = get(), st = useSweeps.getState();
+  if (!s.study || s.demo) return null;
+  const own = st.studies.filter((t) => t.tableId !== keep && isOwn(s.study!, t)), unsaved = isUnsaved(s);
+  if (!s.path && !own.length && same(s.study, newSetupStudy(""))) return null;
+  // the rounds of a study with a file are the file's: read again on the way back
+  const bare = (x: Study): Study => { if (!s.path) return x; const { history: _h, ...rest } = x; void _h; return rest as Study; };
+  const at = before && (before.always || st.part === "new" || st.part === "") ? before : { part: st.part, tableId: st.studies[st.active]?.tableId ?? "" };
+  return { id: "", name: studyLabel(s.study, s.path), path: s.path, study: bare(s.study), unsaved,
+    ...(s.path && unsaved && s.saved ? { saved: JSON.stringify(bare(JSON.parse(s.saved) as Study)) } : {}),
+    ...(s.fromTemplate ? { fromTemplate: s.fromTemplate } : {}), ...(s.example ? { example: s.example } : {}),
+    studies: own.map(savedHere), active: Math.max(0, own.findIndex((t) => t.tableId === at.tableId)), part: at.part };
+}
+registerInHand(() => { const k = handOf(); return k && { ...k, studies: [] }; });     // its tables are the autosave's own list
+
+/** where the user was in the study before the screen went to choose or read another one */
+let before: { part: Part; tableId: string; always: boolean } | null = null;
+const markPlace = (always: boolean) => { const st = useSweeps.getState(); if (st.part !== "new") before = { part: st.part, tableId: st.studies[st.active]?.tableId ?? "", always }; };
+
+let keptN = 0;
+/** The study in hand waits (rule I.3): it is never lost, asked about or half kept. An example only when it was changed. */
+function keepInHand(keep = ""): void {
+  const k = handOf(keep), s = get();
+  before = null;
+  if (!k || (s.example && !isUnsaved(s) && (s.study?.history?.length ?? 0) === s.example.rounds)) return;
+  const { kept, dropped } = putKept(useSweeps.getState().kept, { ...k, id: `${Date.now()}-${++keptN}` });
+  useSweeps.setState({ kept });
+  dropped.forEach(sayDropped);
+}
+/** One waiting study too many: the oldest left the list, unsaved - said, with the way to keep it as a file. */
+function sayDropped(k: KeptStudy): void {
+  useApp.getState().toast({ kind: "error", key: `sw-dropped-${k.id}`, ms: 10 * 60000, text: tr("kpDropped", { name: k.name || tr("wsUntitled") }),
+    action: { label: tr("kpDroppedSave"), run: async () => {
+      const { pickPath } = await import("../store");
+      const p = await pickPath({ mode: "save", title: tr("cpSaveTitle"), exts: [STUDY_EXT], defaultName: (k.name || "study") + STUDY_EXT });
+      if (p) await studyApi.save(p, k.study, { template: k.fromTemplate }).then(() => notify(tr("savedTo" as never, { path: p })), notifyError);
+      else sayDropped(k);
+    } } });
+}
+
+/** The study in hand put aside and its place left empty - before something opens that is no study file. */
+export function putAside(): void {
+  if (!get().open) return;
+  keepInHand();
+  const own = get().study;
+  closePanel();
+  for (;;) {
+    const i = useSweeps.getState().studies.findIndex((t) => t.studyTable || (own && isOwn(own, t)));
+    if (i < 0) break;
+    useSweeps.getState().close(i);
+  }
+}
+/** File ▾ *Close the study*: one with changes not saved waits, as when another takes its place. */
+export function closeStudy(): void {
+  if (isUnsaved()) keepInHand();
+  closePanel();
+}
+/** *Back to my study*: what is in hand now waits (an example: only when it was changed), and that one is as it was left. */
+export async function backTo(id: string): Promise<void> {
+  const k = useSweeps.getState().kept.find((x) => x.id === id);
+  if (!k) return;
+  useSweeps.setState((st) => ({ kept: st.kept.filter((x) => x.id !== id) }));
+  keepInHand();
+  useApp.setState({ sweepCase: null, demoGuide: null });
+  await bringBack(k);
+}
+export const forgetKept = (id: string): void => useSweeps.setState((st) => ({ kept: st.kept.filter((x) => x.id !== id) }));
+
+/** A study that waited (or the last run's), as it was: what was typed is typed and unsaved still; what its file got
+ *  meanwhile (a round that went on, another program) is taken in. `reopening`: its tables are open already. */
+export async function bringBack(k: KeptStudy, reopening = false): Promise<void> {
+  const about = { ...(k.fromTemplate ? { fromTemplate: k.fromTemplate } : {}), ...(k.example ? { example: k.example } : {}) };
+  const my = begin(k.path ? { path: k.path, busy: true, ...about } : { study: k.study, saved: "", ...about }, { aside: false, close: !reopening });
+  if (k.path) {
+    try {
+      const { path, study, stamp } = await studyApi.open(k.path);
+      if (!isDoc(my)) return;
+      set({ path, study: k.study, saved: k.saved ?? JSON.stringify(k.study), busy: false, seenAt: Date.now() / 1000 });
+      takeFile(study, stamp);
+      watch();
+    } catch (e) {
+      if (!isDoc(my)) return;
+      // its file is gone or cannot be read: what is kept is here, to be saved again
+      set({ path: "", study: k.study, saved: "", busy: false });
+      notify(tr("kpNoFile", { path: k.path, why: (e as Error).message }), "error");
+    }
+  }
+  for (const x of k.studies) {
+    const st = useSweeps.getState(), open = st.studies.findIndex((t) => !!x.path && t.path === x.path);
+    if (open < 0) await st.open(x.path, x);
+    else useSweeps.setState({ studies: st.studies.map((t, i) => (i === open ? { ...t, studyTable: x.studyTable } : t)) });
+    if (!isDoc(my)) return;
+  }
+  // each table goes on from what the study said when it was left: a role set on it by hand stays
+  useSweeps.getState().studies.forEach((t, i) => {
+    const spec = k.study.tables.find((x) => x.id === t.studyTable);
+    if (!t.studyTable || !spec) return;
+    taken.set(t.tableId, { roles: studyTableRoles(k.study, spec, t.columns), goal: goalKey(k.study, spec) });
+    if (writeTable(i, t.studyTable)) stale.add(t.tableId);
+  });
+  const shown = k.studies[k.active], at = shown ? useSweeps.getState().studies.findIndex((t) => t.path === shown.path && t.studyTable === shown.studyTable) : -1;
+  if (at >= 0) useSweeps.setState({ active: at });
+  if (!reopening || k.unsaved) useSweeps.setState({ part: k.part === "new" ? "" : k.part });
+  answerStale();
+  void evaluate();
+  void refreshLoop().then(() => { if (isDoc(my) && get().loopProgress?.running) pollLoop(); });
+}
+
+/** Another study takes the place of the open one, which is put aside whole: nothing of it stays here - its timers, its
+ *  progress, its answer, its steps of Undo and its own tables (`keep`: a table that stays, by its tableId). */
+function begin(p: Partial<StudyPanelState>, { keep = "", aside = true, close = true }: { keep?: string; aside?: boolean; close?: boolean } = {}): number {
+  const was = get(), again = !!p.path && p.path === was.path;
+  if (aside && (!again || isUnsaved(was))) keepInHand(keep);
+  fileStamp = "";
   doc++; seq++; progressAsk++;
   for (const x of [loopPoll, polling, demoPoll, watching]) window.clearTimeout(x);
   watching = 0;
-  const s = get(), again = !!p.path && p.path === s.path;
-  if (!again) for (;;) {
-    const i = useSweeps.getState().studies.findIndex((t) => t.studyTable && t.tableId !== keep);
+  if (!again && close) for (;;) {
+    const i = useSweeps.getState().studies.findIndex((t) => t.tableId !== keep && (t.studyTable || (was.study && isOwn(was.study, t))));
     if (i < 0) break;
     useSweeps.getState().close(i);
   }
@@ -81,13 +194,17 @@ async function evaluate(): Promise<void> {
   } catch (e) { if (my === seq) set({ busy: false, error: (e as Error).message, result: null }); }
 }
 
-export async function openStudyFile(path: string, demo = false): Promise<void> {
+/** `example`: opened from the app's own examples - it is put aside only when it was changed. */
+export async function openStudyFile(path: string, demo = false, example = false): Promise<void> {
+  const waits = demo ? undefined : keptOf(useSweeps.getState().kept, path);
+  if (waits && example) forgetKept(waits.id);                       // an example is written fresh: its round 1 again
+  else if (waits && path !== get().path) { await backTo(waits.id); return; }     // it waits here with what was typed in it
   const my = begin({ demo, path, busy: true });
   try {
     const { path: p, study, stamp } = await studyApi.open(path);
     if (!isDoc(my)) return;
     fileStamp = stamp ?? "";
-    set({ path: p, study, saved: JSON.stringify(study), busy: false, seenAt: Date.now() / 1000 });
+    set({ path: p, study, saved: JSON.stringify(study), busy: false, seenAt: Date.now() / 1000, ...(example ? { example: { rounds: study.history?.length ?? 0 } } : {}) });
     if (demo) {
       const progress = await studyApi.demoProgress(p);
       if (isDoc(my)) set({ demoProgress: progress });
@@ -128,11 +245,17 @@ function sayRounds(study: Study): void {
 }
 
 /** *New study* (C6): the choice between *I have results* and *Start from nothing*. */
-export function chooseNewStudy(): void { useSweeps.setState({ part: "new" }); }
+export function chooseNewStudy(): void { markPlace(false); useSweeps.setState({ part: "new" }); }
 
 /** *Start from nothing*: a study of one system, typed in Set up. */
 export function startFromNothing(): void {
   begin({ study: newSetupStudy(""), saved: "" });
+  useSweeps.setState({ part: "setup" });
+}
+
+/** A study made elsewhere (a pasted line read, *Build it with me*), not saved yet: its columns and goal come next. */
+export function startFromStudy(study: Study, fromTemplate?: string): void {
+  begin({ study, saved: "", ...(fromTemplate ? { fromTemplate } : {}) });
   useSweeps.setState({ part: "setup" });
 }
 
@@ -153,8 +276,11 @@ export async function saveStudyTemplate(name: string): Promise<string> {
 
 /** *I have results*: the table opens (its results at once) and the study's Set up is filled from its columns. */
 export async function haveResults(path: string): Promise<void> {
-  await useSweeps.getState().open(path);
-  if (await setupFromOpenTable()) useSweeps.setState({ part: "table" });
+  markPlace(true);                                   // opening the table moves the screen: the study waits where it was
+  try {
+    await useSweeps.getState().open(path);
+    if (await setupFromOpenTable()) useSweeps.setState({ part: "table" });
+  } finally { before = null; }
 }
 
 /** What a table of the study has from it now, by the area's tableId: its columns' roles, and the goal's words. */
@@ -187,7 +313,7 @@ function writeTable(index: number, tableId: string): boolean {
   taken.set(t.tableId, { roles, goal: said });
   let question = t.question;
   if (last?.goal !== said) {
-    const back = Object.fromEntries(Object.entries(spec.rename ?? {}).map(([own, common]) => [common, own]));
+    const back = ownNames(spec, t.columns.map((c) => c.name));
     const values = Object.fromEntries(t.columns.filter((c) => c.values?.length).map((c) => [c.name, c.values!]));
     const { question: asked } = studyToGoal(goalUnder(spec, back), t.question, values);     // MS-1: under the table's own names
     // SX3: the study's design choices, on the columns this table has (a table alone keeps its own)
@@ -410,7 +536,7 @@ export async function setupFromOpenTable(): Promise<boolean> {
   const guess = await studyApi.fromTable(t.tableId, roles);
   const { patch } = goalToStudy(upgradeQuestion(t.question));
   const name = t.name.replace(/\.[^.]+$/, "");
-  begin({ study: setupFromResults(guess, t.path, name, patch), saved: "", guess }, t.tableId);
+  begin({ study: setupFromResults(guess, t.path, name, patch), saved: "", guess }, { keep: t.tableId });
   return true;
 }
 
@@ -544,7 +670,7 @@ export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promis
     // typed while it was written: still typed, and unsaved
     const step = (x: Study) => (base ? mergeStudy(sent, x, file).study : x);
     set({ path: r.path, study: mergeStudy(sent, now.study ?? sent, file).study, saved: JSON.stringify(file), past: now.past.map(step), future: now.future.map(step),
-      seenAt: now.seenAt ?? Date.now() / 1000, fromTemplate: undefined });
+      seenAt: now.seenAt ?? Date.now() / 1000, fromTemplate: undefined, savedAt: Date.now() });
     if (r.study && settingsDiffer(sent, now.study ?? sent)) void evaluate();
     watch();
     return r.path;

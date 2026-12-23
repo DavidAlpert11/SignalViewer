@@ -79,6 +79,9 @@ def cmd_rank(a: argparse.Namespace) -> int:
     if a.json:
         print(json.dumps(r, ensure_ascii=False, default=float))
         return EXIT_OK
+    from svcore import counted
+    for line in counted.said(r):
+        print(line)
     print(f"{s.name or a.study}: {r['counts']['feasible']} of {r['counts']['values']} values hold in every table "
           f"({'the worst table minimised' if r['mode'] == 'minworst' else 'Pareto front over the tables'}), {r['seconds']:.2f} s")
     for row in r["rows"][:10]:
@@ -113,10 +116,10 @@ def cmd_next(a: argparse.Namespace) -> int:
 
 def _next(a: argparse.Namespace) -> int:
     from svcore.sweeps_common import StudyError
-    from svcore.next_sets import next_runs
+    from svcore import loop
     s = _load(a.study)
     if getattr(a, "samples", False):                  # MC: more samples (the next seeds) for the leading sets only
-        from svcore import launcher, loop
+        from svcore import launcher
         try:
             m = loop.propose(s, manual={"samples": True})
         except (StudyError, launcher.LauncherError) as e:
@@ -130,7 +133,7 @@ def _next(a: argparse.Namespace) -> int:
                   "(pending; study submit runs them).")
         return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
     if getattr(a, "missing", False):                  # SC: the scenarios the sets that ran some of them miss
-        from svcore import launcher, loop
+        from svcore import launcher
         try:
             m = loop.propose(s, manual={"missing": True})
         except (StudyError, launcher.LauncherError) as e:
@@ -144,8 +147,10 @@ def _next(a: argparse.Namespace) -> int:
                   "(pending; study submit runs them).")
         return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
     try:
-        r = next_runs(s, write=True)
-    except StudyError as e:
+        r = loop.write_next(s)                       # as the study chooses it (next.strategy), with the page's changes to it
+    except loop.NotAsked:
+        return _err("This study's next round is chosen by your optimizer, a program: study-loop --max-rounds 1 asks it and runs the round.")
+    except (StudyError, ValueError) as e:
         return _err(str(e))
     if a.json:
         print(json.dumps(r, ensure_ascii=False, default=float))
@@ -202,8 +207,9 @@ def cmd_status(a: argparse.Namespace) -> int:
         studies.save(s)
     best = next((x for x in r["rows"] if x["feasible"]), None)
     last = s.history[-1].round if s.history else 0
-    out = {"study": s.name, "rounds": last, "proposals": counts, "values": r["counts"]["values"],
-           "feasible": r["counts"]["feasible"], "best": best and {"values": best["values"], "score": best["score"]}}
+    out: Dict[str, object] = {"study": s.name, "rounds": last, "proposals": counts, "values": r["counts"]["values"],
+           "feasible": r["counts"]["feasible"], "best": best and {"values": best["values"], "score": best["score"]},
+           **{str(k): r[k] for k in ("computed_on", "warnings") if k in r}}
     if a.json:
         print(json.dumps(out, ensure_ascii=False, default=float))
         return EXIT_OK
@@ -225,19 +231,28 @@ def cmd_submit(a: argparse.Namespace) -> int:
     s = _load(a.study)
     try:
         dry = L.submit(s, a.round, dry_run=True)
-        print(f"Round {dry['round']}: {dry['submitted']} runs; the launcher command ({dry['mode']} mode, in {dry['cwd']}):")
-        print("  " + dry["command_text"])
+        say = _say(a)
+        say(f"Round {dry['round']}: {dry['submitted']} runs; the launcher command ({dry['mode']} mode, in {dry['cwd']}):")
+        say("  " + dry["command_text"])
         for w in dry.get("warnings") or []:
-            print("  Note: " + w)
+            say("  Note: " + w)
         if not _agreed(a):
             return EXIT_ERROR
         s = studies_load(a.study)
-        with _runner(a.study):
-            r = L.submit(s, a.round, wait=False, clean=a.clean)
+        from svcore import loop
+        r = loop.send(s, lambda: L.submit(s, a.round, wait=False, clean=a.clean))
     except L.LauncherError as e:
         return _err(str(e))
+    if a.json:
+        print(json.dumps(r, ensure_ascii=False, default=str))
+        return EXIT_OK if r["exit_code"] in (0, None) else EXIT_FAILED
     print(f"Submitted; log: {r['log']}" + ("" if r["exit_code"] in (0, None) else f" - the launcher exited with {r['exit_code']}"))
     return EXIT_OK if r["exit_code"] in (0, None) else EXIT_FAILED
+
+
+def _say(a: argparse.Namespace) -> Callable[[str], None]:
+    """Progress in words: on stderr with --json, so stdout is the JSON answer alone."""
+    return lambda text: print(text, file=sys.stderr if a.json else sys.stdout, flush=True)
 
 
 def _agreed(a: argparse.Namespace) -> bool:
@@ -259,10 +274,10 @@ def studies_load(path: str):
     return _load(path)
 
 
-def _print_status(st: dict) -> None:
+def _print_status(st: dict, say: Callable[[str], None] = print) -> None:
     c = st["counts"]
-    print(f"Round {st['round']}: done {c['done']}, failed {c['failed']}, running {c['submitted']}, missing {c['missing']}"
-          + (f" ({st['duplicates']} duplicate results counted once)" if st["duplicates"] else ""), flush=True)
+    say(f"Round {st['round']}: done {c['done']}, failed {c['failed']}, running {c['submitted']}, missing {c['missing']}"
+          + (f" ({st['duplicates']} duplicate results counted once)" if st["duplicates"] else ""))
 
 
 def cmd_wait(a: argparse.Namespace) -> int:
@@ -298,12 +313,21 @@ def cmd_loop(a: argparse.Namespace) -> int:
             return EXIT_ERROR
     try:
         with _runner(a.study):
-            return _loop(a)
+            why: List[str] = []
+            code = _loop(a, why)
     except LauncherError as e:
         return _err(str(e))
+    if a.json and why != ["error"]:
+        from svcore import loop
+        from .study_build import answer_of
+        s = _load(a.study)
+        print(json.dumps({"study": s.path, "round": s.history[-1].round if s.history else 0, "stopped": why[0] if why else "max_rounds", "exit_code": code,
+                          "rounds": loop.points(s), **answer_of(s)}, ensure_ascii=False, default=float))
+    return code
 
 
-def _loop(a: argparse.Namespace) -> int:
+def _loop(a: argparse.Namespace, ended: List[str]) -> int:
+    """The rounds; `ended` gets why they stopped (empty: --max-rounds)."""
     from svcore import launcher as L
     from svcore import study as studies
     from svcore.sweeps_common import StudyError
@@ -312,6 +336,8 @@ def _loop(a: argparse.Namespace) -> int:
     code = EXIT_OK
     rounds = 0
     t0 = time.time()
+    say = _say(a)
+    halted = lambda s: bool(loop._STOP.get(loop._key(s)))            # noqa: E731 - study-stop, from another program
     while a.max_rounds is None or rounds < a.max_rounds:
         # MS-1: as the app's round does - a weighted goal's scales measured once and kept, the stop target tied to its goal
         s = loop.keep_target(loop.keep_scales(_load(a.study)))
@@ -321,11 +347,13 @@ def _loop(a: argparse.Namespace) -> int:
             # the leaders are not told apart, more samples for them, else the study's strategy (loop.propose_next)
             prop = loop.resend_stopped(s)
             if prop is not None:
-                print(f"Round {prop['round']} was stopped: its {prop['runs']} runs that did not run are sent again.")
+                say(f"Round {prop['round']} was stopped: its {prop['runs']} runs that did not run are sent again.")
             else:
                 prop = loop.propose_next(s, a.strategy)
             if prop["exhausted"] or not prop["runs"]:
-                print("Nothing left to propose at the smallest step.")
+                say("Nothing left to propose at the smallest step: type finer or wider values (study-set --column NAME=param:START:STEP:END), "
+                    "or choose another way (study-set --strategy).")
+                ended.append("exhausted")
                 return EXIT_EXHAUSTED
             s = studies.load(a.study)
             study_lock.say_round(s.path, s.history[-1].round)
@@ -333,21 +361,29 @@ def _loop(a: argparse.Namespace) -> int:
             L.submit(s, wait=False, clean=a.clean, rerun=bool(prop.get("again")))
             c, st = L.wait(s, timeout=a.timeout)
         except (L.LauncherError, StudyError) as e:
+            ended.append("error")
             return _err(str(e))
         rounds += 1
-        _print_status(st)
+        _print_status(st, say)
         if c == EXIT_TIMEOUT:
+            ended.append("timeout")
             return EXIT_TIMEOUT
         code = c if c == EXIT_FAILED else code
         # SX8: the round's point (the app's Rounds read it) and the study's own stop condition (next.stop; without
         # one: the best unchanged for two rounds) - --max-rounds only caps it
         s = loop.keep_scales(_load(a.study))
         loop.append_point(s, loop.measure(s))
+        if halted(s):
+            loop.mark(s, stop="stopped")
+            say("Stopped: asked by study-stop.")
+            ended.append("stopped")
+            return code
         why = loop.stop_reason(s, loop.points(s), rounds, t0)
         if why:
+            ended.append(why)
             if loop.next_settings(s)["stop"] is not None:
                 loop.mark(s, stop=why)
-            print(f"Stopped: {STOP_WORDS.get(why, why)}.")
+            say(f"Stopped: {STOP_WORDS.get(why, why)}.")
             return code
     return code
 

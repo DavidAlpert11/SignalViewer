@@ -1,10 +1,10 @@
 /* SM-E19 (owner, 2026-12-22: "ready options for the command, so the user need not remember the format"): the helpers of
    Next runs' command field - ready commands made from the study (its columns, its program word), the placeholders
-   by what they mean, put in at the caret, and a command kept as a template of the user's own. Pure: the screen is
+   by what they mean, put in at the caret. Pure: the screen is
    components/sweeps/CommandTools.tsx. Nothing here turns a pasted command into placeholders by itself. */
 import { splitProgram } from "./program";
-import { joinCommand, planColumns, runWhere, setByNumber, setResults, setRun, setRunOptions, splitCommand } from "./setup";
-import type { LauncherBlock, Study } from "./studyTypes";
+import { joinCommand, planColumns, runWhere, setByNumber, setRun, splitCommand } from "./setup";
+import type { Study } from "./studyTypes";
 
 /** The study's input columns, in Columns' order (what a run is given). */
 export const inputNames = (s: Study): string[] => planColumns(s).filter((c) => c.role === "param" || c.role === "option" || c.role === "hold" || c.role === "assume").map((c) => c.name);
@@ -90,72 +90,4 @@ export function complete(text: string, caret: number, name: string): { text: str
   const from = c ? c.from : caret, after = text.slice(caret).replace(/^\}{1,2}/, "");
   const piece = `{{${name}}}`;
   return { text: `${text.slice(0, from)}${piece}${after}`, caret: from + piece.length };
-}
-
-// ------------------------------------------------------------------ a command kept as a template ("My commands")
-
-/** A saved command: a subset of the study's launcher block under its own key names (so taking it is a merge). */
-export interface CommandTemplate { version: 1; launcher: Pick<LauncherBlock, "submit" | "submit_mode" | "run_as" | "submit_returns" | "poll" | "cancel" | "by_number"> & {
-  pairs_exclude?: string[] | string; workdir?: { folder: string }; results?: { dir?: string; pattern?: string; relative?: true } } }
-
-const WAY_KEYS = ["run_as", "submit_returns", "poll", "cancel", "by_number", "pairs_exclude"] as const;
-const absolute = (p: string): boolean => /^([A-Za-z]:[\\/]|[\\/])/.test(p.trim());
-const empty = (v: unknown): boolean => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v as object).length);
-
-/** What of a study's launcher a saved command keeps: the command's words with their placeholders, the way of running,
- *  by number, what the pairs leave out, the results folder (never a full path), its files and its path form - and the
- *  program folder only when asked. Never: whether the folder is emptied, the workers, limits and retries, the files of
- *  the variables, anything of this study's rounds. */
-export function commandTemplate(s: Study, keepFolder = false): CommandTemplate {
-  const l = (s.launcher ?? {}) as LauncherBlock & Record<string, unknown>;
-  const out: Record<string, unknown> = { submit: [...(l.submit ?? [])], submit_mode: l.submit_mode ?? "run" };
-  for (const k of WAY_KEYS) if (!empty(l[k])) out[k] = structuredClone(l[k]);
-  const folder = l.workdir?.per_run ? "" : l.workdir?.folder?.trim() ?? "";
-  if (keepFolder && folder) out.workdir = { folder };
-  const r = l.results ?? {}, keep: { dir?: string; pattern?: string; relative?: true } = {};
-  if (r.dir?.trim() && !absolute(r.dir)) keep.dir = r.dir.trim();
-  if (r.dir?.trim() && r.pattern) keep.pattern = r.pattern;
-  if (r.relative) keep.relative = true;
-  if (Object.keys(keep).length) out.results = keep;
-  return { version: 1, launcher: out as CommandTemplate["launcher"] };
-}
-
-/** A saved command taken into a study: its keys replace the study's (the way of running whole - a key the template does
- *  not have is taken away), the results folder and the program folder only when it has them. Whether the folder is
- *  emptied, the workers and the rest of the study stay as they are. */
-export function applyCommandTemplate(s: Study, tpl: CommandTemplate): Study {
-  const t = (tpl.launcher ?? {}) as CommandTemplate["launcher"] & Record<string, unknown>;
-  const l = { ...(s.launcher ?? {}) } as LauncherBlock & Record<string, unknown>;
-  l.submit = [...(t.submit ?? [])];
-  l.submit_mode = t.submit_mode === "round" ? "round" : "run";
-  for (const k of WAY_KEYS) { if (empty(t[k])) delete l[k]; else (l as Record<string, unknown>)[k] = structuredClone(t[k]); }
-  const here = l.run_as !== "wrapper" && l.submit_mode === "run" && !["submit_returns", "poll", "cancel"].some((k) => !empty(l[k]));
-  if (!here) l.local_workers = null;                          // a wrapper's or a farm's: no pool of this PC
-  let x: Study = { ...s, launcher: l };
-  if (t.workdir?.folder) x = setRunOptions(x, { folder: t.workdir.folder });
-  if (t.results) x = setResults(x, { ...(t.results.dir && !absolute(t.results.dir) ? { dir: t.results.dir } : {}), ...(t.results.pattern ? { pattern: t.results.pattern } : {}), relative: t.results.relative === true });
-  return setRun(x, {});
-}
-
-/** How another study runs, to be taken into this one (the owner, 2026-12-23: "import the run's configuration - the
- *  program, the folders"): its command, program folder and results folder, as full paths where that study's own folder
- *  was meant - the results never: a folder inside the other study stays relative, inside this one. */
-export function runOfStudy(other: Study, path: string): CommandTemplate {
-  const tpl = commandTemplate(other, true);
-  const home = path.replace(/[\\/][^\\/]*$/, "");
-  const full = (p: string): string => (p.includes("{{study_dir}}") ? p.split("{{study_dir}}").join(home) : absolute(p) || p.includes("{{") ? p : `${home}/${p}`);
-  const l = tpl.launcher;
-  if (l.workdir?.folder) l.workdir = { folder: full(l.workdir.folder) };
-  l.submit = (l.submit ?? []).map((a) => (a.includes("{{study_dir}}") ? full(a) : a));
-  return tpl;
-}
-
-const BUILT_IN = new Set(["param_pairs", "param_count", "results_dir", "results_file", "run_index", "run_id", "seed", "mc_index", "mc_count", "round", "table", "round_dir", "study_dir",
-  "study_cli", "params_file", "params_files", "envelope", "sim_exe"]);
-/** The {{names}} of a command this study has no column for (a saved command made for other columns). */
-export function unknownNames(s: Study, submit: string[]): string[] {
-  const known = new Set(planColumns(s).map((c) => c.name));
-  const out: string[] = [];
-  for (const a of submit) for (const m of a.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)) if (!BUILT_IN.has(m[1]) && !known.has(m[1]) && !out.includes(m[1])) out.push(m[1]);
-  return out;
 }

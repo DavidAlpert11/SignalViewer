@@ -1,8 +1,8 @@
 /* SM-E19: the helpers of Run settings' command field - ready commands made from the study, a placeholder put in at the
-   caret, a command kept as a template (what it keeps, what it never keeps, what taking it changes). */
+   caret. */
 import { describe, expect, it } from "vitest";
-import { applyCommandTemplate, applyPreset, commandTemplate, inputNames, insertAt, insertItems, presets, programWord, unknownNames } from "./commandPresets";
-import { newSetupStudy, runWhere, setParam, setResults, setRun, setRunOptions, setScenario } from "./setup";
+import { applyPreset, inputNames, insertAt, insertItems, presets, programWord } from "./commandPresets";
+import { newSetupStudy, runWhere, setParam, setRun, setScenario } from "./setup";
 import type { Study } from "./studyTypes";
 
 function study(command = ""): Study {
@@ -64,46 +64,5 @@ describe("Insert", () => {
     const wrapper = names(setRun(study("p.exe"), { where: "wrapper" }));
     expect(wrapper).toEqual(expect.arrayContaining(["params_files", "envelope", "results_dir"]));
     expect(wrapper).not.toContain("param_pairs");
-  });
-});
-
-describe("My commands", () => {
-  const full = (): Study => {
-    let s = study(`Program.exe ${PAIRS}`);
-    s = setRunOptions(s, { folder: "C:/Tools/bin", timeout: 60, retries: 2 });
-    s = setResults(s, { dir: "{{program_dir}}/stat/round_{{round}}", pattern: "stat_*.csv", clean: "always", relative: true });
-    s = setRun(s, { where: "pc", workers: 7 });
-    s.launcher = { ...s.launcher, sources: { distance: "../model/config.xml" }, by_number: { flag: "-sweep" }, pairs_exclude: ["seed"] };
-    return s;
-  };
-  it("keeps the command, how it runs and where the results go - never emptying, workers, limits, the variables' files", () => {
-    const t = commandTemplate(full());
-    expect(t).toEqual({ version: 1, launcher: { submit: ["Program.exe", ...PAIRS.split(" ")], submit_mode: "run", by_number: { flag: "-sweep" }, pairs_exclude: ["seed"],
-      results: { dir: "{{program_dir}}/stat/round_{{round}}", pattern: "stat_*.csv", relative: true } } });
-    expect(commandTemplate(full(), true).launcher.workdir).toEqual({ folder: "C:/Tools/bin" });
-    for (const d of ["C:\\out\\stat", "/abs/stat", "\\\\server\\x"]) expect(commandTemplate(setResults(full(), { dir: d })).launcher.results).toEqual({ pattern: "stat_*.csv", relative: true });
-    expect(JSON.stringify(commandTemplate(full(), true))).not.toMatch(/clean|local_workers|sources|on_fail|run_timeout|commands|params_template/);
-  });
-  it("taken into another study: its keys, and nothing of that study's emptying or workers changes", () => {
-    let other = study("old.exe {{params_file}}");
-    other = setRun(setResults(other, { clean: "never" }), { where: "pc", workers: 3 });
-    const got = applyCommandTemplate(other, commandTemplate(full(), true));
-    expect(got.launcher?.submit?.[0]).toBe("Program.exe");
-    expect(got.launcher?.results).toMatchObject({ dir: "{{program_dir}}/stat/round_{{round}}", pattern: "stat_*.csv", relative: true, clean: "never" });
-    expect(got.launcher?.local_workers).toBe(3);
-    expect(got.launcher?.workdir).toEqual({ folder: "C:/Tools/bin" });
-    expect(got.launcher?.by_number).toEqual({ flag: "-sweep" });
-    expect(got.launcher?.sources).toBeUndefined();
-    // a template without by number / relative takes them away; without a program folder the study keeps its own
-    const plain = applyCommandTemplate(got, { version: 1, launcher: { submit: ["p.exe", "{{azimuth}}", "{{speed}}"], submit_mode: "run", results: { dir: "out/round_{{round}}" } } });
-    expect(plain.launcher?.by_number).toBeUndefined();
-    expect(plain.launcher?.results?.relative).toBeUndefined();
-    expect(plain.launcher?.results?.clean).toBe("never");
-    expect(plain.launcher?.workdir).toEqual({ folder: "C:/Tools/bin" });
-    expect(unknownNames(plain, plain.launcher!.submit!)).toEqual(["speed"]);
-    // a wrapper's command makes the study a wrapper's
-    const w = applyCommandTemplate(got, { version: 1, launcher: { submit: ["python", "w.py", "--list", "{{params_files}}"], submit_mode: "round", run_as: "wrapper" } });
-    expect(runWhere(w)).toBe("wrapper");
-    expect(w.launcher?.results?.clean).toBe("never");
   });
 });

@@ -1,6 +1,6 @@
 """SM-E19 (owner, 2026-12-22) / RN-2: the Run screen's three rows - the program, the real line, the results; the folder
-resolved by the server, and the command's helpers: a ready command, a placeholder put in at the caret, a command kept as
-a template and taken back."""
+resolved by the server, and the command's helpers: a ready command, a placeholder put in at the caret, the way to a
+saved set-up."""
 import json
 import os
 
@@ -19,9 +19,9 @@ def _menu(pg, button, text):
     pg.locator(".menu.ctx button", has_text=text).first.click()
 
 
-def test_a_ready_command_a_placeholder_a_saved_command_and_the_folders(pg):
+def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     _to_sweeps(pg)                                                                # the example, as a user meets it: no fold opened
-    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
+    pg.locator(".sw-cases-open").click()
     pg.locator(".sw-case-pick[data-case=bin_xml]").click()
     pg.wait_for_selector(".sw-flow[data-flow=next] .sw-run .rc-next")
     side = pg.locator(".sw-run")
@@ -78,24 +78,11 @@ def test_a_ready_command_a_placeholder_a_saved_command_and_the_folders(pg):
     assert pg.locator(".menu.ctx button", has_text="{{program_dir}}").count() == 0     # not a name a command knows
     pg.locator(".menu.ctx button", has_text="The value of wind").click()
     pg.wait_for_function(f"{CMD}.startsWith('{{{{run_index}}}} {{{{wind}}}} -o')")
-    mine = pg.evaluate(SUBMIT)
-    # My commands: kept under a name - never with the emptying, the workers or the variables' files
-    _menu(pg, ".su-tpl", "Save this command")
-    pg.locator(".dialog input").fill("Bin program")
-    pg.locator(".dialog .btn.primary").click()
-    pg.wait_for_function("fetch('/api/sweeps/commands/templates').then((r) => r.json()).then((r) => r.templates.length === 1)")
-    t = pg.evaluate("fetch('/api/sweeps/commands/templates').then((r) => r.json())")
-    with open(os.path.join(t["folder"], "Bin program.json"), encoding="utf-8") as f:
-        kept = json.load(f)["launcher"]
-    assert json.dumps(kept["submit"], separators=(",", ":")) == mine and "workdir" not in kept
-    assert kept["results"] == {"dir": "stat/round_{{round}}", "pattern": "stat_*.csv", "relative": True}
-    assert not {"local_workers", "sources", "commands", "status"} & set(kept)
-    _command(pg, "other.exe")
-    pg.wait_for_function(f"{SUBMIT} === '[\"other.exe\"]'")
-    clean = pg.evaluate("window.__svStudy.state().study.launcher.results.clean")
-    _menu(pg, ".su-tpl", "Bin program")
-    pg.wait_for_function(f"{SUBMIT} === {json.dumps(mine)}")
-    assert pg.evaluate("window.__svStudy.state().study.launcher.results.clean") == clean
+    # how another study runs: the saved set-ups, a line of the tools away
+    pg.locator(".su-cmd-tools .su-from-setup").click()
+    pg.wait_for_selector(".su-setup .su-setup-list")
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".su-setup", state="detached")
     assert "{{program_dir}}" not in pg.evaluate(CMD)
     # the folders: the study file, and the results folder as the server resolves it - next to the study, in the program folder
     assert pg.locator(".fo-study .fo-path").inner_text().endswith("bin_xml.svstudy.json")
@@ -121,7 +108,7 @@ def test_a_ready_command_a_placeholder_a_saved_command_and_the_folders(pg):
 
 def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
     _new_study(pg)
-    pg.locator(".sw-way[data-start=nothing] .sw-start-go, .sw-way[data-start=nothing] button").first.click()
+    pg.locator(".sw-start-nothing").click()
     _flow(pg, "next")
     pg.wait_for_selector(".sw-run .rc-next[data-missing~=command]")
     assert pg.locator(".rc-how .sw-error").count() == 0                           # nothing is red before a word is typed

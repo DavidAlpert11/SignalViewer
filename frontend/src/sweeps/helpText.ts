@@ -5,8 +5,8 @@ import { dictionaries, type TFn, type TKey } from "../i18n";
 import { useApp } from "../store";
 import type { Check, FieldHelpAnswer, ReadValues, Said } from "./helpApi";
 
-/** who said it: the values reader, the command reader, the study's checks, an edit refused */
-export type Area = "values" | "command" | "check" | "edit";
+/** who said it: the values reader, the command reader, the study's checks, an edit refused, what a change does to the final table */
+export type Area = "values" | "command" | "check" | "edit" | "table";
 
 /** Names, numbers and paths inside a Hebrew line keep their own order ("40, 45 ... 80", "../model"). */
 const held = (s: string): string => (useApp.getState().lang === "he" && /[^\w\s]|\s/.test(s) && !/[\u0590-\u05ff\u2066-\u2069]/.test(s) ? `\u2066${s}\u2069` : s);

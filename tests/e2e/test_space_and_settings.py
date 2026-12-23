@@ -197,7 +197,7 @@ def test_sweeps_steps_from_the_keyboard(pg):
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
     pg.wait_for_selector(".sw-welcome, .sw-study-wrap")
     if pg.locator(".sw-welcome").count():
-        pg.locator(".sw-way[data-start=have] .sw-examples").click()
+        pg.locator(".sw-examples").click()
         pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
     pg.wait_for_selector(".sw-flow")
     flow = "document.querySelector('.sw-flow').dataset.flow"

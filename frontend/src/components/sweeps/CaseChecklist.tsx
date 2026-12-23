@@ -6,8 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useT, type TKey } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
 import { Icon } from "../../icons";
-import { isUnsaved, loopAction, showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
-import { confirmAsk } from "../Overlays";
+import { loopAction, showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { useFlowStep, goFlow } from "./FlowNav";
 import { useSweeps } from "../../sweeps/state";
@@ -134,13 +133,7 @@ function Tech({ text }: { text: string }) {
 const norm = (x: string) => x.replace(/\\/g, "/").toLowerCase();
 const dir = (x: string) => norm(x).replace(/\/[^/]*$/, "/");
 
-/** SX8: *Try it with an example* in Run from the app - the button in the column, and the cases by group in a panel
- *  under the three columns (each a click that opens it fresh). */
-export function CaseChooser({ open, toggle }: { open: boolean; toggle: () => void }) {
-  const t = useT();
-  return <button className={`btn outline sm sw-cases-open${open ? " on" : ""}`} aria-expanded={open} aria-controls="sw-cases" onClick={toggle}>{t("csTry")} {open ? "▴" : "▾"}</button>;
-}
-
+/** SX8: the programs that run, by group - under the start screen's three ways (each a click that opens it fresh). */
 export function CasePanel({ before, close, more = [] }: { before?: () => void; close: () => void;
   /** the area's other run-from-the-app examples (the smart sweep demo, the PID envelope study): one place for all */
   more?: MenuItem[] }) {
@@ -176,12 +169,11 @@ export function CasePanel({ before, close, more = [] }: { before?: () => void; c
 }
 
 /** SX9: *Try it* beside a choice of Next runs / Run settings - the guided example of that choice (sweeps/cases.ts),
- *  opened fresh; an unsaved study of yours is asked about first. */
+ *  opened fresh; the study in hand waits (*Back to my study*). */
 export function TryIt({ id }: { id: CaseId }) {
   const t = useT();
   const he = useApp((s) => s.lang === "he");
   const go = async () => {
-    if (isUnsaved() && !(await confirmAsk(t("csTryLeaveTitle"), t("csTryLeave", { name: t(`csT_${id}` as TKey) }), t("csTryLeaveOk")))) return;
     try { await openCase(id); } catch (e) { notifyError(e); }
   };
   return <button className="linklike sw-try" data-try={id} title={t(`csD_${id}` as TKey)} onClick={() => { void go(); }}>{t("csTryIt")} {he ? "◂" : "▸"}</button>;

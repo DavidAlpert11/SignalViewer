@@ -17,7 +17,7 @@ def _open_case(pg, case, again=False):
         pg.locator(".menu.ctx button", has_text="New study").click()
     else:
         _to_sweeps(pg)
-    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
+    pg.locator(".sw-cases-open").click()
     pg.locator(f".sw-case-pick[data-case={case}]").click()
     pg.wait_for_selector(f".sw-case[data-case={case}]")
     pg.wait_for_selector(".sw-flow[data-flow=columns]" if case == "options_table" else ".sw-flow[data-flow=next] .sw-run")
@@ -104,7 +104,7 @@ def test_a_case_shows_its_own_table_when_another_is_open(pg):
     """SM-E20: a table of the user's open in Sweeps, then a guided example: round 1's results are the example's own
     table (shown, with Results) - not the earlier table with the checklist ticked over it."""
     _to_sweeps(pg)
-    pg.locator(".sw-way[data-start=have] .sw-examples").click()
+    pg.locator(".sw-examples").click()
     pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
     pg.wait_for_function("window.__svSweeps.idle()", timeout=30000)

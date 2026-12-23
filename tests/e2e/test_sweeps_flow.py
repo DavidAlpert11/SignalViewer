@@ -33,7 +33,15 @@ def _to_sweeps(pg):
 
 def _bar_menu(pg, button, item):
     """CC2: the area's Open / Study / Clear menus are one File ▾ in the top row (`button` names the old menu, kept
-    for reading the tests); the study's resets are in its Clear ▸."""
+    for reading the tests); the study's resets are in its Clear ▸. H2: the templates are in the area's bar (Save ▾, and
+    From a template… beside it)."""
+    if item == "Templates…":
+        pg.locator(".sa-from").click()
+        return
+    if "as a template" in item:
+        pg.locator(".sa-open").click()
+        pg.locator(".sa-row[data-save=template]").click()
+        return
     pg.locator(".topbar .file-menu-btn").click()
     pg.locator(".menu.ctx button").first.wait_for()
     if pg.locator(".menu.ctx > button", has_text=item).count() == 0:
@@ -54,7 +62,7 @@ def _merged_example(pg):
     """The example's two sweeps, each a table, merged into a third one the next steps work on."""
     _to_sweeps(pg)
     _close_studies(pg)
-    pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
+    pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
     pg.wait_for_selector(".sw-steps")
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
     pg.wait_for_function("document.querySelectorAll('.sw-table-item')[2].classList.contains('used')")   # C7: the merged one in use
@@ -64,7 +72,7 @@ def _fresh(pg):
     """The example, from the start: its first step, no goals, the guessed roles."""
     _to_sweeps(pg)
     if pg.locator(".sw-welcome").count():
-        pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
+        pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     else:
         _bar_menu(pg, "Study", "Start the study over")
     pg.wait_for_selector(".sw-steps")
@@ -1179,7 +1187,7 @@ def test_all_runs_shows_the_scenarios(pg):
 # FR12: from the owner's notes of 2026-11-03 (1.20; the file was test_owner_notes_1_20.py)
 def test_sweeps_runs_tab_pareto_and_clear(pg):
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
-    pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
+    pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
     pg.locator(".sw-step-btn[data-step='roles']").click()
     pg.locator("select[aria-label='Optimize energy_wh']").select_option("min")
