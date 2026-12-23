@@ -295,3 +295,18 @@ Signed by Yael, tables, truth and the architect, with their texts.
 5. Limits (at least / at most, the target) get no example: a suggested number looks like a recommendation. They show the column's range, "1.9 to 26", when it is known.
 6. Inside a field stay only words of what goes there when it has no label ("a new column's name", "search").
 7. Every field of Sweeps (36 places) now; the other 93 of the app after it, by the same component.
+
+**T. Results follow the way he really concludes (owner, 2026-12-23, in his own words, translated: the most important need of all).** "At the end I try to describe what the run was: the parameters, the scenarios, what I checked, the constraints and what I tried to find. Then: did I manage to find a few good sets, is it robust or singular on a single value. Does a
+working assumption that changes hurt significantly - then another is better. Sometimes there is a parameter one hesitates about in general: is it worth it at all, because for other reasons, not of performance, a certain value is preferred; but if together with the other parameters it gives a good enough result, then maybe it is worth it. And at the end a decision is made. Sometimes the same run is
+run again with a recording along the simulation itself, to show and illustrate what happens in it." The mocks he approved: `sketches/results/` (the editor's; approved 2026-12-23: "yes, build by the sketches, but let the agents agree too").
+The page asks and answers these, in this order, the first answer biggest, each one line until opened (DRAFT, the agents are asked):
+| His question | The page | Exists today |
+|---|---|---|
+| What did I check, and look for? | one closed line: "2 inputs, 2 winds, miss at most 30, smallest miss: 12 of 209 tried"; opened: the values, the scenarios, the limits, the rounds | all of it, in four places |
+| Did I find a few good ones? | the best, and up to two others that are good **and different** (not its neighbours) | ranking; "different" is new |
+| Solid, or standing on one value? | for each: solid / at the edge / a single point, by what its neighbours gave, or "its neighbours were not run" + *Run them* | `sure.py`, `conclude.py` |
+| An assumption turns out otherwise? | the assumption that hurts most, how much, and which of the good ones suffers less | `transfer.py` (TR9), buried in *Decide* |
+| A value I prefer for other reasons? | "Keep gain at 1: the best then is ..., it costs 0.8 (8 %), still within the limit" | `transfer.py` (TR21 options), buried in *Decide* |
+| The decision | *I choose this one* + one sentence why; it heads the page for the boss and the study says it six weeks later | new, one field |
+| Show what happens in it | *Run it again with a recording*: the same command with what makes the program record (kept in the set-up), opened in Recordings | recordings of a set open today; the run is new |
+Nothing is asked that was not declared: no assumption or hesitation marked -> no line, only a quiet *What if ...?* that lets one pick a column.
