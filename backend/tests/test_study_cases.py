@@ -31,8 +31,8 @@ def test_a_case_runs_to_its_stop_from_the_command_line(tmp_path, case, capsys):
     assert s.launcher.submit[0] == "{{study_cli}}"                  # the app's own Python, never the user's
     ok = 4 if case == "failing" else 0                                # failed runs said by the exit code; the loop goes on
     clean = ["--clean"] if case == "clean_ask" else []               # the question answered "empty it", as in the app
-    assert study_cli(["loop", r["path"], "--local", "--max-rounds", "1", *clean]) in (0, ok)     # round 1 (Send round 1)
-    assert study_cli(["loop", r["path"], "--local", *clean]) in (0, ok)                          # then until the study's stop
+    assert study_cli(["loop", r["path"], "--yes", "--local", "--max-rounds", "1", *clean]) in (0, ok)     # round 1 (Send round 1)
+    assert study_cli(["loop", r["path"], "--yes", "--local", *clean]) in (0, ok)                          # then until the study's stop
     assert "Stopped: " in capsys.readouterr().out
     pts = loop.points(studies.load(r["path"]))
     assert len(pts) >= 2 and [p["round"] for p in pts] == list(range(1, len(pts) + 1))
@@ -50,7 +50,7 @@ def test_example_lists_and_refuses():
 def test_my_optimizer_without_a_command_runs_the_example_one(tmp_path):
     out = tmp_path / "opt"
     r = study_cases.make("one_at_a_time", SRC, str(out))
-    assert study_cli(["loop", r["path"], "--local", "--max-rounds", "1"]) == 0
+    assert study_cli(["loop", r["path"], "--yes", "--local", "--max-rounds", "1"]) == 0
     s = studies.load(r["path"])
     s.next.extra["strategy"] = "external"
     s.next.extra.pop("external", None)
@@ -94,7 +94,7 @@ def test_every_engine_with_every_run_mode(tmp_path, engine, mode):
     if engine == "manual":
         s.next.extra["manual"] = {"envelope": {"Kp": "2", "Kd": "12:1:15"}, "pick": {"how": "spread", "n": 6}}
     studies.save(s)
-    assert study_cli(["loop", r["path"], "--local", "--max-rounds", "2"]) == 0
+    assert study_cli(["loop", r["path"], "--yes", "--local", "--max-rounds", "2"]) == 0
     s = studies.load(r["path"])
     assert [h.round for h in s.history] == [1, 2]
     assert s.history[1].extra.get("strategy") == engine or s.history[1].reason in ("refine", engine)

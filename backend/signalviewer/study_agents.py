@@ -53,8 +53,46 @@ def _value(text: str) -> Any:
         return text
 
 
+# where a field has a flag of its own: named when --set is refused there (the longest prefix wins)
+FLAGS = {"tables": "--judge for how a set is judged; for the goal and the limits give the whole list, --set tables=[...]",
+         "shared": "--space NAME=VALUES", "search": "--space NAME=VALUES",
+         "start.pick": "--start-pick, --start-n, --start-where", "start.scenarios": "--space NAME=VALUES",
+         "start.ranges": "--scenario-range COLUMN=LO:HI", "next.strategy": "--strategy", "next.pick": "--pick, --n, --where",
+         "next.batch": "--batch", "next.manual": "--hand, --hand-pick", "next.scenarios": "--scenarios, --scenario-values, --draws",
+         "next.stop": "--stop-rounds, --stop-runs, --stop-converge, --stop-target, --stop-hours, --no-stop",
+         "next.external": "--optimizer", "next.branches": "--drop-branch, --keep-branch", "next.branch_rule": "--branch-rule",
+         "monte_carlo": "--mc, --mc-seeds, --mc-mode, --mc-statistic, --mc-adaptive", "options": "--options",
+         "launcher.submit": "--command", "launcher.local_workers": "--workers", "launcher.run_as": "--run-on", "launcher.submit_mode": "--run-on",
+         "launcher.results": "--results-dir, --pattern, --clean", "launcher.merge": "--merge-by, --merge-file, --merge-command"}
+
+
+def _flag_for(dotted: str, near: str = "") -> str:
+    """The flag that changes a field, for a refusal; "" when it has none."""
+    for path in (near, dotted):
+        keys = path.split(".")
+        for n in range(len(keys), 0, -1):
+            f = FLAGS.get(".".join(keys[:n]))
+            if f:
+                return f" Use {f}."
+    return ""
+
+
 def _set_path(d: Dict[str, Any], dotted: str, value: Any) -> None:
     from svcore.study_cases import _set
+    at: Any = d
+    keys = dotted.split(".")
+    if not all(keys):
+        raise ValueError(f"--set {dotted}: write a field by its path, e.g. next.genetic.population=40.")
+    if keys[0] == "history":
+        raise ValueError(f"--set {dotted}: the rounds are written by the app and study-loop only, never by hand.")
+    for i, k in enumerate(keys):
+        if isinstance(at, dict) and at.get(k) is None:
+            break
+        if not isinstance(at, dict):
+            here = ".".join(keys[:i])
+            raise ValueError(f"--set {dotted}: {here} is {'a list' if isinstance(at, list) else 'a value'}, not an object - a "
+                             f"path cannot go into it." + (_flag_for(dotted) or f" Give the whole of it: --set {here}=..."))
+        at = at[k]
     if value is None:                                   # null takes the key away
         keys = dotted.split(".")
         node: Dict[str, Any] = d
@@ -405,21 +443,42 @@ def _options(d: Dict[str, Any], how: str) -> str:
     return "design choices: " + "; ".join(path_label(p) for p in leaves(tree))
 
 
+def _refuse_unfit(before: Dict[str, Any], after: Dict[str, Any]) -> None:
+    """E3: the whole changed study against the schema - nothing is written when the change brought something that does
+    not fit (a typo in a path, a text where a number goes)."""
+    import re
+    from svcore.study_check import problems_of_change
+    bad = problems_of_change(before, after)
+    if bad:
+        said = []
+        for where, what in bad[:5]:
+            near = re.search(r"did you mean ([\w.]+)\?", what)
+            said.append(f"{where} {what}.{_flag_for(where, near.group(1) if near else '')}")
+        raise ValueError(" ".join(said) + (f" (and {len(bad) - 5} more)" if len(bad) > 5 else ""))
+
+
 def cmd_set(a: argparse.Namespace) -> int:
     from svcore import study as studies
+    from svcore import study_lock
     from svcore.atomic import atomic_write
     try:
-        with open(a.study, encoding="utf-8") as f:
-            d = json.load(f)
-        _options.path = os.path.abspath(a.study)        # type: ignore[attr-defined]
-        said = apply(d, a)
-        text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
-        studies.loads(text, os.path.abspath(a.study))    # still a study the app and the loop read
+        # E2: read, changed and written with no other save in between (the app may have the study open)
+        with study_lock.writing(os.path.abspath(a.study)):
+            with open(a.study, encoding="utf-8") as f:
+                was = f.read()
+            d = studies.parse(was, a.study)
+            before = copy.deepcopy(d)
+            _options.path = os.path.abspath(a.study)        # type: ignore[attr-defined]
+            said = apply(d, a)
+            if said and d != before:
+                _refuse_unfit(before, d)
+                text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
+                studies.loads(text, os.path.abspath(a.study))    # still a study the app and the loop read
+                atomic_write(a.study, text)
     except (OSError, ValueError, KeyError) as e:
         return _err(f"The study '{a.study}' was not changed: {e}")
     except Exception as e:                               # a table that cannot be read for --options auto
         return _err(f"The study '{a.study}' was not changed: {e}")
-    atomic_write(a.study, text)
     if a.json:
         print(json.dumps({"study": os.path.abspath(a.study), "changed": said, "show": show(a.study)}, ensure_ascii=False, default=float))
     else:

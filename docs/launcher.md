@@ -508,7 +508,7 @@ program of yours, the results folder emptied first - asked, a run that fails on 
 and design choices (a PID / LQR tree with a filter under PID, run from the app; the same as a finished table with empty
 cells, recognised in *Columns and goal* by itself). Beside each choice in *Next runs*, **Try it ▸** opens its
 case. From the command line: `signalviewer-cli study-example` lists them, `study-example <case> --out <folder>` writes
-one, `study loop <its study> --local` runs it to its stop.
+one, `study loop <its study> --yes --local` runs it to its stop.
 
 *File ▾ ▸ Save the study as a template…* keeps a study run from the app - its columns, goal (weights included), how it runs and how the
 next round is chosen, without its rounds - in `~/.signalviewer/study_templates`, with the scripts it runs from its folder
@@ -569,7 +569,7 @@ python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # 
 python -m signalviewer.study submit drones.svstudy.json [--yes] [--clean]   # shows the command; asks unless --yes
 python -m signalviewer.study merge  drones.svstudy.json [--round K]          # the round's results merged now; its check
 python -m signalviewer.study wait   drones.svstudy.json             # 0 all done, 4 some failed, 5 timed out
-python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local] [--strategy genetic]   # as next.strategy
+python -m signalviewer.study loop   drones.svstudy.json --yes --max-rounds 5 [--local] [--strategy genetic]   # as next.strategy
 python -m signalviewer.study wrap   pid_run.py params.json            # any Python script with the app's own Python
 ```
 

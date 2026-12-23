@@ -203,7 +203,7 @@ def test_the_drone_example_converges_through_the_mock_launcher_with_study_loop(t
     d["history"] = []                                              # the loop proposes from round 1
     json.dump(d, open(path, "w"))
     shutil.rmtree(tmp_path / "next")
-    assert study_cli(["loop", path, "--max-rounds", "4"]) == 0
+    assert study_cli(["loop", path, "--yes", "--max-rounds", "4"]) == 0
     opt, at = _fine_optimum()
     best = next(x for x in C.rank(S.load(path))["rows"] if x["feasible"])
     assert best["score"] == pytest.approx(opt, rel=1e-6), (best, at)

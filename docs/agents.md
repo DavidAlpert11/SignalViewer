@@ -145,7 +145,7 @@ round is chosen, run it round after round and read the best set - and the same o
 ```bash
 signalviewer-cli study-example one_at_a_time --out try --json           # a guided example, fresh (its study in "path")
 signalviewer-cli study-set try/one_at_a_time.svstudy.json --strategy genetic --stop-rounds 3 --workers 4
-signalviewer-cli study-loop try/one_at_a_time.svstudy.json --local       # round after round, to the study's stop
+signalviewer-cli study-loop try/one_at_a_time.svstudy.json --yes --local # round after round, to the study's stop
 signalviewer-cli study-show try/one_at_a_time.svstudy.json --json        # the space, the round, the run, the best (per branch)
 signalviewer-cli sweep results.csv --goal err:min --judge mean --options auto --json   # a table: judged, per design choice
 ```

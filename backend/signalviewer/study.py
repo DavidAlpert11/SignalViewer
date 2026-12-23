@@ -7,7 +7,7 @@
     python -m signalviewer.study submit drones.svstudy.json [--round K] [--yes] [--clean | --no-clean]
     python -m signalviewer.study wait   drones.svstudy.json [--round K] [--timeout S]
     python -m signalviewer.study merge  drones.svstudy.json [--round K]          # merge the round's results now; its report
-    python -m signalviewer.study loop   drones.svstudy.json [--max-rounds N] [--local] [--strategy genetic] [--clean | --no-clean]
+    python -m signalviewer.study loop   drones.svstudy.json [--yes] [--max-rounds N] [--local] [--strategy genetic] [--clean | --no-clean]
     python -m signalviewer.study demo   examples/smart_sweep_demo/demo.svstudy.json [--max-rounds N]
     python -m signalviewer.study demo-sim params.json                          # one run of the demo simulator
     python -m signalviewer.study wrap   sweep_wrapper.py --list params_files.txt [...]   # any Python script, here
@@ -96,7 +96,22 @@ def cmd_rank(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _runner(path: str):
+    """E2: this command runs (or writes a round of) the study - refused while the app or another command does."""
+    from svcore import loop
+    return loop.runner(_load(path))
+
+
 def cmd_next(a: argparse.Namespace) -> int:
+    from svcore.launcher import LauncherError
+    try:
+        with _runner(a.study):
+            return _next(a)
+    except LauncherError as e:
+        return _err(str(e))
+
+
+def _next(a: argparse.Namespace) -> int:
     from svcore.sweeps_common import StudyError
     from svcore.next_sets import next_runs
     s = _load(a.study)
@@ -214,20 +229,30 @@ def cmd_submit(a: argparse.Namespace) -> int:
         print("  " + dry["command_text"])
         for w in dry.get("warnings") or []:
             print("  Note: " + w)
-        if not a.yes:
-            if not sys.stdin.isatty():
-                return _err("Not run: add --yes to run the command without asking (it comes from the study file).")
-            try:
-                answer = input("Run it? [y/N] ")
-            except EOFError:                 # no one to answer (Windows' NUL reads as a terminal)
-                answer = ""
-            if answer.strip().lower() not in ("y", "yes"):
-                return _err("Not run: add --yes to run the command without asking (it comes from the study file).")
-        r = L.submit(studies_load(a.study), a.round, wait=False, clean=a.clean)
+        if not _agreed(a):
+            return EXIT_ERROR
+        s = studies_load(a.study)
+        with _runner(a.study):
+            r = L.submit(s, a.round, wait=False, clean=a.clean)
     except L.LauncherError as e:
         return _err(str(e))
     print(f"Submitted; log: {r['log']}" + ("" if r["exit_code"] in (0, None) else f" - the launcher exited with {r['exit_code']}"))
     return EXIT_OK if r["exit_code"] in (0, None) else EXIT_FAILED
+
+
+def _agreed(a: argparse.Namespace) -> bool:
+    """The user's yes to running the study file's command: --yes, or asked in a terminal."""
+    if not a.yes:
+        answer = ""
+        if sys.stdin.isatty():
+            try:
+                answer = input("Run it? [y/N] ")
+            except EOFError:                 # no one to answer (Windows' NUL reads as a terminal)
+                answer = ""
+        if answer.strip().lower() not in ("y", "yes"):
+            _err("Not run: add --yes to run the command without asking (it comes from the study file).")
+            return False
+    return True
 
 
 def studies_load(path: str):
@@ -263,10 +288,26 @@ def _local(s, on: bool) -> None:
 
 
 def cmd_loop(a: argparse.Namespace) -> int:
+    from svcore.launcher import LauncherError
+    if not a.yes:                            # E3: as study submit - it runs the programs the study file names
+        s = _load(a.study)
+        print("study loop runs this command, round after round, until the study's stop"
+              + (f" (at most {a.max_rounds} rounds)" if a.max_rounds else "") + f", in {s.folder}:\n  "
+              + (" ".join(s.launcher.submit) or "(the study has no command yet)"), file=sys.stderr if a.json else sys.stdout)
+        if not _agreed(a):
+            return EXIT_ERROR
+    try:
+        with _runner(a.study):
+            return _loop(a)
+    except LauncherError as e:
+        return _err(str(e))
+
+
+def _loop(a: argparse.Namespace) -> int:
     from svcore import launcher as L
     from svcore import study as studies
     from svcore.sweeps_common import StudyError
-    from svcore import loop
+    from svcore import loop, study_lock
     import time
     code = EXIT_OK
     rounds = 0
@@ -287,6 +328,7 @@ def cmd_loop(a: argparse.Namespace) -> int:
                 print("Nothing left to propose at the smallest step.")
                 return EXIT_EXHAUSTED
             s = studies.load(a.study)
+            study_lock.say_round(s.path, s.history[-1].round)
             _local(s, a.local)
             L.submit(s, wait=False, clean=a.clean, rerun=bool(prop.get("again")))
             c, st = L.wait(s, timeout=a.timeout)
@@ -391,7 +433,7 @@ def cmd_example(a: argparse.Namespace) -> int:
         if r["kind"] == "table":
             print(f"The table: {r['path']}\nOpen it in Signal Viewer: Sweeps > I have results > Open a file or a folder…")
         else:
-            print(f"The study: {r['path']}\nRun it: signalviewer-cli study loop \"{r['path']}\" --local --max-rounds 1, "
+            print(f"The study: {r['path']}\nRun it: signalviewer-cli study loop \"{r['path']}\" --yes --local --max-rounds 1, "
                   "then again without --max-rounds (until its stop)")
     return EXIT_OK
 
@@ -496,7 +538,8 @@ HELPS = {
     "status": "a study's rounds, its proposals' states and the best value so far",
     "submit": "send a round to the study's launcher command (it runs the user's programs: --yes to run without asking)",
     "wait": "wait for a round's results to come back (exit 4: some failed, 5: timed out)",
-    "loop": "run the study round after round until its stop condition (next.stop) - headless run until done",
+    "loop": "run the study round after round until its stop condition (next.stop) - headless run until done (it runs the "
+            "user's programs: --yes to run without asking)",
     "demo": "the smart-sweep demo study round after round, with the gap to the full-grid optimum",
     "merge": "merge a round's results now (the merge program too) and its check: sent, back, failed, missing - a round "
              "still running too (a snapshot: partial, the runs without a result listed)",
@@ -527,8 +570,8 @@ def add_commands(sub, prefix: str = "") -> None:
                            "next seeds) for the leading sets only, to tell the best from the runner-up")
         if name in ("submit", "wait", "merge"):
             p.add_argument("--round", type=int, help="the round (default: the last)")
-        if name == "submit":
-            p.add_argument("--yes", action="store_true", help="run the launcher command without asking")
+        if name in ("submit", "loop"):
+            p.add_argument("--yes", action="store_true", help="run the study's command without asking (it runs the user's programs)")
         if name in ("wait", "loop"):
             p.add_argument("--timeout", type=float, help="seconds per round (default: the study's status.timeout_s)")
         if name in ("loop", "demo"):

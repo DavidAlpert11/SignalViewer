@@ -377,7 +377,8 @@ def defaults() -> Study:
     return Study()
 
 
-def loads(text: str, path: str = "") -> Study:
+def parse(text: str, path: str = "") -> Dict[str, Any]:
+    """A study file's text as plain JSON; what is wrong with it is said in words."""
     try:
         d = json.loads(text)
     except json.JSONDecodeError as e:    # RB-1: the file and where, not "Expecting property name enclosed in double quotes"
@@ -386,6 +387,11 @@ def loads(text: str, path: str = "") -> Study:
                          f"({e.msg}). Use an earlier copy of it.") from None
     if not isinstance(d, dict):
         raise ValueError("A study file holds one JSON object.")
+    return d
+
+
+def loads(text: str, path: str = "") -> Study:
+    d = parse(text, path)
     v = d.get("version", STUDY_VERSION)
     if not isinstance(v, int) or v > STUDY_VERSION:
         raise ValueError(f"This study file is version {v}; this Signal Viewer reads version {STUDY_VERSION}. "
