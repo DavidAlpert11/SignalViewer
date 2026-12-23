@@ -17,6 +17,7 @@ import { detectSameFlight } from "../sync";
 import { shownScale } from "../presenter";
 import { isOnlineBase, useMapBase } from "../mapBase";
 import { autosaveFailed, autosaveKept } from "./autosaveNotice";
+import { serverSeen } from "./serverRestart";
 
 /** LM-1: the server fetches finer ground heights (Terrain Tiles) only while the background drawn is an online
     layer - told here, at the start and on every change; the offline map sends nothing. */
@@ -57,7 +58,7 @@ export function useConditions() {
 /** tell the local server a tab is open (in browser mode it stops when none is) */
 export function useServerPing() {
   useEffect(() => {
-    const ping = () => { fetch("/api/ping", { method: "POST" }).catch(() => {}); };
+    const ping = () => { fetch("/api/ping", { method: "POST" }).then((r) => r.json()).then((r: { start?: string }) => serverSeen(r.start)).catch(() => {}); };
     ping();
     const h = window.setInterval(ping, 5000);
     // the tab is going away: the server (browser mode) may stop soon. Without this it had to judge
