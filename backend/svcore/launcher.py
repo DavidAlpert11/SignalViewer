@@ -452,7 +452,7 @@ def _recorded(s: studies.Study) -> bool:
     for r in s.history:
         dirs = [round_dir(s, r)]
         try:
-            dirs += [results_dir(s, t.id, r.round) for t in s.tables]
+            dirs += [read_dir(s, t.id, r.round) for t in s.tables]
         except (LauncherError, ValueError):
             pass
         for f in [os.path.join(dirs[0], ENVELOPE_JSON), *(os.path.join(d, f"round_{r.round}_runs.json") for d in dict.fromkeys(dirs[1:]))]:
@@ -468,9 +468,11 @@ def _recorded(s: studies.Study) -> bool:
 
 
 def results_told(s: studies.Study) -> bool:
-    """The program is told where to write (a placeholder names the folder) - else the app cannot move it."""
+    """The program is told where to write (a placeholder names the folder) - else the app cannot move it. A wrapper is
+    told by its runs' parameters files as any program: one whose template has the folder typed in it (the smart sweep
+    demo) went on writing there, and a whole round came back as missing."""
     L = s.launcher
-    if L.run_as == "wrapper" or L.params_template_file or any(t.params_template_file for t in s.tables):
+    if L.params_template_file or any(t.params_template_file for t in s.tables):
         return True
     text = " ".join([*(L.submit or []), L.params_template or "", *(t.params_template or "" for t in s.tables)])
     return bool({"results_dir", "results_file", "envelope"} & set(ph.names(text)))
@@ -520,7 +522,8 @@ def claimed(s: studies.Study) -> Tuple[studies.Study, List[Dict[str, Any]]]:
     if not at["results"] or not results_told(s):
         return s, said
     base, own = _base_of(d)
-    whose, by = _whose(s, at["results"], own, pattern)
+    whole = _results_own(s)                          # (what the command adds is in the folder too)
+    whose, by = _whose(s, at["results"], whole, pattern)
     new = d
     if whose in ("other", "unmarked"):
         vals = {"study_dir": s.folder, "study": slug, "program_dir": program_dir(s)}
@@ -529,7 +532,7 @@ def claimed(s: studies.Study) -> Tuple[studies.Study, List[Dict[str, Any]]]:
             x = ph.render(b, vals, "raw", "results.dir")
             return os.path.normpath(x if os.path.isabs(x) else os.path.join(s.folder, x))
         base = PLACED.sub(lambda m: slug if m.group(0)[2:-2].strip() == "study" else m.group(0), base)
-        b = free(full, own, base)
+        b = free(full, whole, base)
         new = f"{b}/{own}" if own else b
         said.append({"code": "folder_taken", "what": "results", "path": at["results"], "by": by, "to": full(b)})
     # the study's name in its folder is settled when a round is sent: renamed later, it keeps its folder
@@ -547,7 +550,7 @@ def mark_folders(s: studies.Study, moved: Sequence[Dict[str, Any]] = ()) -> None
         return
     R = results_settings(s)
     for what, base in _bases(s).items():
-        own = _base_of(s.next.folder if what == "rounds" else R["dir"])[1]
+        own = _base_of(s.next.folder)[1] if what == "rounds" else _results_own(s)
         if not base or _whose(s, base, own, R["pattern"])[0] not in ("free", "mine"):
             continue
         said = next((m for m in moved if m["what"] == what), None) or _read_mark(base).get("instead_of")
@@ -702,6 +705,121 @@ def results_dir(s: studies.Study, table: str, k: Optional[int] = None) -> str:
     return os.path.normpath("/".join(keep) or s.folder)
 
 
+_TOLD = re.compile(r"\{\{\s*results_dir\s*\}\}")
+NOT_RESULTS = {"log", "logs", "logdir", "logfile", "logfolder"}       # an option whose folder is not the results'
+
+
+@dataclass
+class Added:
+    """Rule R: what the command adds to {{results_dir}} - `-o {{results_dir}}\\round{{round}}`: the program writes there."""
+    fixed: List[str]                                 # its folders that are one for a round: the results are read there
+    run: List[str]                                   # then those of one run (`run_{{run_index}}`): read inside each
+    typed: str                                       # the word as it is typed
+    at: int                                          # its place in the command
+
+    @property
+    def has_round(self) -> bool:
+        return any("round" in ph.names(x) for x in [*self.fixed, *self.run])
+
+
+def submit_args(s: studies.Study) -> List[str]:
+    """The study's command; a `\\` after {{results_dir}} is this system's separator (his line, typed on Windows)."""
+    args = list(s.launcher.submit or [])
+    if os.sep == "\\":
+        return args
+    return [a[:m.end()] + a[m.end():].replace("\\", "/") if (m := _TOLD.search(a)) and a[m.end():m.end() + 1] in ("\\", "/") else a for a in args]
+
+
+def added(s: studies.Study) -> Optional[Added]:
+    """What the command adds after {{results_dir}}, None when it adds nothing: {{results_dir}} as it is anywhere, a file's
+    name after it (`{{results_dir}}/out_{{run_index}}.csv`), or the exact file told ({{results_file}})."""
+    R = results_settings(s)
+    if not R["dir"] or s.launcher.run_as == "wrapper":
+        return None
+    args = list(s.launcher.submit or [])
+    used = {n for a in args for n in ph.names(a)}
+    if "results_dir" not in used or "results_file" in used:
+        return None
+    uses: List[Tuple[bool, Optional[Added]]] = []    # (the option says it is the output, what it adds)
+    for i, a in enumerate(args):
+        m = _TOLD.search(a)
+        if not m:
+            continue
+        flag = re.fullmatch(r"[-/]{0,2}([A-Za-z][\w\-]*)[=:]?", a[:m.start()] or (args[i - 1] if i else ""))
+        name = re.sub(r"[_\-]", "", flag[1].lower()) if flag else ""
+        if name in NOT_RESULTS:
+            continue
+        uses.append((name in OUT_OPTS, _added(a[m.end():], R["pattern"], a, i)))
+    said = [x for out, x in uses if out] or ([] if used & {"params_file", "params_files", "envelope"} else [x for _o, x in uses])
+    return said[0] if said and all(x is not None and (x.fixed, x.run) == (said[0].fixed, said[0].run) for x in said if said[0]) else None
+
+
+def _added(rest: str, pattern: str, typed: str, at: int) -> Optional[Added]:
+    if rest[:1] not in ("/", "\\"):
+        return None
+    parts = [x for x in rest.replace("\\", "/").split("/") if x not in ("", ".")]
+    if not parts or ".." in parts:
+        return None
+    name, files = PLACED.sub("0", parts[-1]), os.path.basename(pattern.replace("\\", "/"))
+    stem = os.path.splitext(files)[0]
+    if re.search(r"\.[A-Za-z]\w{0,5}$", name) or (stem.strip("*.") and (fnmatch.fnmatch(name, files) or fnmatch.fnmatch(name, stem))):
+        parts.pop()                                  # a file's name, or how it begins
+    n = next((i for i, x in enumerate(parts) if set(ph.names(x)) - SAME - {"round"}), len(parts))
+    return Added(parts[:n], parts[n:], typed, at) if parts else None
+
+
+def read_dir(s: studies.Study, table: str, k: Optional[int] = None) -> str:
+    """Where the round's results are read from: {{results_dir}} and the folders the command adds to it (rule R)."""
+    d, x = results_dir(s, table, k), added(s)
+    if x is None or not x.fixed:
+        return d
+    k, rdir = _round_path(s, k)
+    vals = {"round": k, "table": table, "round_dir": rdir, "study_dir": s.folder, "study": study_slug(s), "program_dir": program_dir(s)}
+    return os.path.normpath(os.path.join(d, *(ph.render(p, vals, "raw", "launcher.submit") for p in x.fixed)))
+
+
+def _result_files(s: studies.Study, d: str) -> List[str]:
+    """The files of a round's results folder (`read_dir`): those its pattern finds there, in the folder of each run when
+    the command names one, and beside it when what the command adds was the beginning of the files' names."""
+    pattern = results_settings(s)["pattern"]
+    out, x = _pattern_files(d, pattern), added(s)
+    if x is None:
+        return out
+    if x.run:
+        out += _pattern_files(os.path.join(d, *(PLACED.sub("*", p) for p in x.run)), pattern)
+    else:
+        head, first = os.path.split(d)
+        for f in _pattern_files(head, pattern):
+            name = os.path.basename(f)
+            # (`round1` is not the beginning of round 12's `round12_7.csv`)
+            if os.path.dirname(f) == head and name.startswith(first) and not (first[-1:].isdigit() and name[len(first):][:1].isdigit()):
+                out.append(f)
+    return sorted(dict.fromkeys(out))
+
+
+def _in_results(f: str, d: str) -> str:
+    """A result file's name as its run is read from it: its path in the folder; beside it, what follows the folder's name."""
+    rel = os.path.relpath(f, d)
+    return os.path.basename(f)[len(os.path.basename(d)):] if rel.startswith("..") else rel
+
+
+def _results_own(s: studies.Study) -> str:
+    """The part of the results folder's path that is a round's (or a run's) own, the command's additions with it."""
+    own, x = _base_of(results_settings(s)["dir"])[1], added(s)
+    return "/".join([*([own] if own else []), *(x.fixed + x.run if x else [])])
+
+
+def round_twice(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """The results folder has its round and the command adds one: it works as written; `arg`: the word without it."""
+    x = added(s)
+    if x is None or not x.has_round or not {"round", "round_dir"} & set(ph.names(results_settings(s)["dir"])):
+        return None
+    m = _TOLD.search(x.typed)
+    assert m is not None
+    rest = "".join(p for p in re.findall(r"[\\/][^\\/]*", x.typed[m.end():]) if "round" not in ph.names(p))
+    return {"at": x.at, "arg": x.typed[:m.end()] + rest, "words": x.typed}
+
+
 def results_file(s: studies.Study, table: str, run_id: str, k: Optional[int] = None) -> str:
     """The exact file a run must write (EV2's {{results_file}}): in EV3's folder, the pattern with its wildcard made
     the run's id (`statistics_*.csv` -> `statistics_<run_id>.csv`); else its results glob with the wildcard made `.csv`."""
@@ -745,7 +863,7 @@ def run_command(s: studies.Study, vals: Dict[str, Any], lists: Dict[str, List[st
     program may then be given by its file name alone), the program's own (`in_program`), else the round's. With
     `results.relative` the results folder goes to the program relative to that folder (`-o stat/round_1`): the same
     place, so the results are read as always."""
-    args = ph.render_args(s.launcher.submit, vals, lists)
+    args = ph.render_args(submit_args(s), vals, lists)
     if not args:
         raise LauncherError("The command is empty: start it with your program, e.g. Program.exe -o {{results_dir}}.")
     cfg = run_settings(s)
@@ -764,7 +882,7 @@ def run_command(s: studies.Study, vals: Dict[str, Any], lists: Dict[str, List[st
             raise LauncherError(f"The results folder {vals['results_dir']} is on another drive than {run_in}, where the "
                                 "program starts, so it has no relative path: send the full path, or choose a results "
                                 "folder on that drive.") from None
-        args = ph.render_args(s.launcher.submit, {**vals, **rel}, lists)
+        args = ph.render_args(submit_args(s), {**vals, **rel}, lists)
     if cfg["folder"] and not os.path.isabs(args[0]):
         # Windows looks for a program by the app's folder, not by the one the run starts in: its full path
         there = next((f for f in (os.path.join(start, args[0] + x) for x in ("", ".exe")) if os.path.isfile(f)), None)
@@ -822,6 +940,7 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
     rdir = round_dir(s, r)
     studies.assign_run_indices(s)                    # a study written before A2: its runs numbered now (saved by submit)
     out: Dict[str, List[Tuple[studies.Proposal, str]]] = {}
+    more = added(s)
     for t in s.tables:
         mine = [p for p in r.proposals if p.table == t.id and p.state in ("pending", "failed", "submitted")]
         if not mine:
@@ -841,6 +960,11 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
                 try:
                     os.makedirs(os.path.dirname(rf), exist_ok=True)
                 except OSError:                      # a file of that name there (a launcher's own naming): left to it
+                    pass
+            if more is not None and more.run:        # rule R: `{{results_dir}}/run_{{run_index}}` - many programs do not make it
+                try:
+                    os.makedirs(os.path.join(read_dir(s, t.id, r.round), *(ph.render(x, vals, "raw", "launcher.submit") for x in more.run)), exist_ok=True)
+                except OSError:                      # a file of that name: the program's own way
                     pass
             if not fmt:
                 paths.append((p, ""))
@@ -907,7 +1031,7 @@ def keep_round_file(s: studies.Study, r: studies.Round, commands: Dict[str, str]
         for run in env["runs"]:
             if run["run_id"] in commands:
                 run["command"] = commands[run["run_id"]]
-        for d in {results_dir(s, t.id, r.round) for t in s.tables}:
+        for d in {read_dir(s, t.id, r.round) for t in s.tables}:
             atomic_write(os.path.join(d, name), json.dumps(env, indent=1, default=str))
     except OSError as e:                             # a copy: the round runs without it
         _note(rdir, f"{name} could not be written beside the results: {e}")
@@ -1220,6 +1344,10 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     num = by_number(s)
     if num and any(running(s, x.round) for x in s.history):
         raise LauncherError("A round is running, and its runs read their commands from the same file: try a run when it ends.")
+    ran = program_identity(s)
+    before = next((x for x in reversed(s.history) if isinstance(x.extra.get("program"), dict)), None)
+    changed = {"code": "program_changed", "round": None, "was_round": before.round} \
+        if ran and before and before.extra["program"].get("sha256") != ran["sha256"] else None
     r = studies.Round(round=r.round, date=r.date, folder=TRY_FOLDER, proposals=[p], extra={})
     s.history = [r]
     p.state = "pending"
@@ -1227,7 +1355,7 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     shutil.rmtree(rdir, ignore_errors=True)
     pattern = results_settings(s)["pattern"]
     L.results.extra["dir"], L.results.extra["pattern"] = "{{round_dir}}/results", pattern
-    out_dir = results_dir(s, p.table, r.round)
+    out_dir = read_dir(s, p.table, r.round)
     os.makedirs(out_dir, exist_ok=True)
     write_params(s, r)
     cmd = commands_of(s, r, [p])
@@ -1241,14 +1369,14 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
             with open(nums["file"], "rb") as f:
                 was = f.read()
         write_numbers({nums["file"]: {nums["key"]: nums["value"]}}, num["format"])
-    old = {f: _stat(f) for f in _pattern_files(out_dir, pattern)}      # (a file of an earlier try that could not be deleted)
+    old = {f: _stat(f) for f in _result_files(s, out_dir)}      # (a file of an earlier try that could not be deleted)
     t0 = time.time()
     code = _run_process(run["command"], run["cwd"], os.path.join(rdir, "submit.log"), os.path.abspath(rdir), "try", limit,
                         env=_cli_env() if _is_cli(run["command"]) else None, tree=True)
     took = time.time() - t0
     if nums and was is not None:
         atomic_write(nums["file"], was)            # the bytes as they were (text mode doubled Windows' line ends)
-    files = [f for f in _pattern_files(out_dir, pattern) if old.get(f) != _stat(f)]
+    files = [f for f in _result_files(s, out_dir) if old.get(f) != _stat(f)]
     df = _plain_names(s, read_small_csvs(files)) if files else pd.DataFrame()
     t = next(x for x in s.tables if x.id == p.table)
     outputs = [c for c, role in t.roles.items() if role == "output"]
@@ -1257,6 +1385,7 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     wrote = sorted(f for f in wrote if f not in ours and not f.startswith(("logs/", "params_files_"))
                    and os.path.join(rdir, *f.split("/")) not in {os.path.normpath(a) for a in run["command"]})
     return {"command_text": run["command_text"], "cwd": run["cwd"], "folder": rdir, "results_dir": out_dir, "pattern": pattern,
+            "program": ran, "warnings": [changed] if changed else [],       # another build than the last round's
             "exit_code": code, "timed_out": code == TIMED_OUT, "limit_s": limit, "seconds": round(took, 2),
             "output": "\n".join(_tail(run_log(rdir, "try"), 40).splitlines()[1:]), "files": wrote[:20], "matched": len(files),
             "rows": len(df), "columns": [str(c) for c in df.columns],
@@ -1345,7 +1474,23 @@ def unsent_inputs(s: studies.Study) -> List[str]:
                 continue
             if sh.name not in out:
                 out.append(sh.name)
+        # a scenario with several values: not sent, its runs are one run said several times
+        for c in _scenarios_of(s, t):
+            n = own.get(c, c)
+            if not (n in carried or c in carried or ("param_pairs" in used and n not in skip and c not in skip)) and c not in out:
+                out.append(c)
     return out
+
+
+def _scenarios_of(s: studies.Study, t: studies.TableSpec) -> List[str]:
+    """The scenarios a round gives the table more than one value of (the Monte Carlo seed is not one)."""
+    st = s.start
+    if st is None:
+        return []
+    mc = montecarlo.settings(s)
+    r = st.extra.get("ranges")
+    wide = (r.get(t.id) or {}) if isinstance(r, dict) else {}
+    return [c for c in [*(c for c, v in (st.scenarios.get(t.id) or {}).items() if len(v) > 1), *wide] if mc is None or c != mc.column]
 
 
 def _program_there(args: Sequence[str], start: str) -> Dict[str, Any]:
@@ -1361,6 +1506,67 @@ def _program_there(args: Sequence[str], start: str) -> Dict[str, Any]:
         return {"path": full, "found": True}
     on_path = shutil.which(prog) if n == 1 and not re.search(r"[\\/]", prog) else None
     return {"path": on_path or full, "found": bool(on_path)}
+
+
+def program_file(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """The file a run starts, found before anything is sent - the program, the script given to python, or the interpreter
+    when that is what is missing: {path, found (None: it cannot be told), folder_gone: the program folder is not there}.
+    None: there is no command, or a run's own values are in the program's name."""
+    known = {"study_dir": s.folder, "program_dir": program_dir(s), "sim_exe": _sim_exe(s, s.tables[0]) if s.tables else ""}
+    words: List[str] = []
+    for a in submit_args(s):
+        ours = set(ph.names(a)) <= {*known, "study_cli"}
+        words += ph.render_args([a], known, {"study_cli": study_cli()}) if ours else [a]
+    n = _program_words(words)
+    if not words or any(ph.names(a) for a in words[:n]):
+        return None
+    here = bool(workers(s)) or s.launcher.run_as == "wrapper"
+    if not here and not os.path.isabs(words[0]):
+        return None                                  # a farm's own command, found by its shell
+    folder = program_dir(s)
+    if here and folder and not os.path.isdir(folder):
+        return {"path": os.path.normpath(os.path.join(folder, words[min(n, len(words)) - 1])), "found": False, "folder_gone": folder}
+    if here and not folder and not s.path and not os.path.isabs(words[min(n, len(words)) - 1]):
+        return None                                  # a study with no file yet: no folder to look from
+    start = folder if here and folder else _round_path(s, None)[1]
+    got = _program_there(words, start)
+    if n > 1 and got["found"] is not False and not (os.path.isfile(words[0]) or shutil.which(words[0])):
+        got = {"path": words[0], "found": False}
+    return {**got, "folder_gone": ""}
+
+
+class NoProgram(LauncherError):
+    """The program is not on this PC (a study copied from another one, a build deleted). `code`, `info` {path}."""
+    code = "program_not_found"
+
+    def __init__(self, path: str) -> None:
+        super().__init__(f"Nothing was sent: there is no {path} on this PC. Say in which folder the program is (Run > The program).")
+        self.info = {"path": path}
+
+
+_HASHED: Dict[Tuple[str, int, int], str] = {}
+
+
+def program_identity(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """Which program a round ran: its file's {name, size, mtime, sha256}. None: it cannot be told or read. No folder is kept:
+    the study is sent to others."""
+    import hashlib
+    try:
+        p = program_file(s)
+        if not p or not p["found"]:
+            return None
+        path = p["path"] if os.path.isfile(p["path"]) else p["path"] + ".exe"
+        st = os.stat(path)
+        key = (path, int(st.st_size), int(st.st_mtime_ns))
+        if key not in _HASHED:
+            h = hashlib.sha256()
+            with open(path, "rb") as f:
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    h.update(block)
+            _HASHED[key] = h.hexdigest()
+        return {"name": os.path.basename(path), "size": key[1], "mtime": float(st.st_mtime), "sha256": _HASHED[key]}
+    except (OSError, ValueError):
+        return None
 
 
 def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Proposal]) -> Dict[str, Any]:
@@ -1391,15 +1597,15 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
         if per_run:
             full = {**vals, "params_files": lf, "params_file": pf}
             try:
-                args, start = run_command(s, full, lists, rdir) if nw else (ph.render_args(L.submit, full, lists), rdir)
+                args, start = run_command(s, full, lists, rdir) if nw else (ph.render_args(submit_args(s), full, lists), rdir)
             except LauncherError as e:
                 problems.append(str(e))
                 placed = False
-                args = ph.render_args(L.submit, full, lists)
+                args = ph.render_args(submit_args(s), full, lists)
                 if args and run_settings(s)["folder"] and not os.path.isdir(program_dir(s)):
                     program = {"path": os.path.normpath(os.path.join(program_dir(s), args[min(len(args), _program_words(args)) - 1])), "found": False}
         else:
-            args = ph.render_args(L.submit, {**_base_values(s, rdir, r.round, t.id), "sim_exe": _sim_exe(s, t), "params_files": lf},
+            args = ph.render_args(submit_args(s), {**_base_values(s, rdir, r.round, t.id), "sim_exe": _sim_exe(s, t), "params_files": lf},
                                   {"study_cli": study_cli()})
         if not args:                                     # e.g. {{param_pairs}} alone, and no input is sent in it
             problems.append("The command is empty: start it with your program, e.g. Program.exe -o {{results_dir}}.")
@@ -1437,7 +1643,7 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
                               + (list(p.values) + [n for n in PARTS_OFFERED if n in known] if per_run else []))
         parts = [{"name": n, "value": ph.arg_text(known[n]), "used": n in used, "column": n in p.values} for n in order]
         out.append({"run_id": p.run_id, "run_index": vals["run_index"], "command": args, "command_text": command_text(args),
-                    "values": dict(p.values), "cwd": start, "results_dir": results_dir(s, p.table, r.round), "parts": parts,
+                    "values": dict(p.values), "cwd": start, "results_dir": read_dir(s, p.table, r.round), "parts": parts,
                     "numbers": numbers})
     return {"round": r.round, "per_run": per_run, "runs": out, "problems": list(dict.fromkeys(problems)), "unsent": unsent, "program": program,
             "one_place": one_place(s),               # D4: why the round would be refused, and what to write instead
@@ -1454,6 +1660,8 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     not emptied - the page asks and sends the answer). rerun (EV4): the round's failed runs sent again - the
     others' exit codes and times kept."""
     refuse_one_place(s)
+    if not dry_run and (gone := program_file(s)) and gone["found"] is False:
+        raise NoProgram(gone["path"])                # before a folder is made: not a tree of another PC's folders here
     r = get_round(s, k)
     now, moved = claimed(s)                          # (the round's own folder is settled: its results may still move)
     if any(m["what"] == "results" for m in moved) or now.launcher is not s.launcher:
@@ -1466,7 +1674,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     L = s.launcher
     if results_settings(s)["dir"]:                   # SM-E2: there before the first run - many programs do not make it
         for t in s.tables:
-            d = results_dir(s, t.id, r.round)
+            d = read_dir(s, t.id, r.round)
             try:
                 os.makedirs(d, exist_ok=True)
             except OSError as e:
@@ -1493,13 +1701,13 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
             lf = os.path.join(rdir, f"params_files_{t.id}.txt")
             if mode == "round":
                 base = {**_base_values(s, rdir, r.round, t.id, extra), "sim_exe": _sim_exe(s, t), "params_files": lf}
-                jobs.append((ph.render_args(L.submit, base, {"study_cli": study_cli()}), None, t.id))
+                jobs.append((ph.render_args(submit_args(s), base, {"study_cli": study_cli()}), None, t.id))
                 starts.append(rdir)
             else:
                 for p, path in files[t.id]:
                     vals, lists = run_placeholders(s, r, p, rdir, extra)
                     full = {**vals, "params_files": lf, "params_file": path}
-                    args, start = run_command(s, full, lists, rdir) if nw else (ph.render_args(L.submit, full, lists), rdir)
+                    args, start = run_command(s, full, lists, rdir) if nw else (ph.render_args(submit_args(s), full, lists), rdir)
                     said[p.run_id] = command_text(args)
                     if num:
                         args, nfile, entry = numbered(s, num, args, start, vals["run_index"], r.round)
@@ -1520,7 +1728,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     warnings = placeholder_clashes(s, [p for v in files.values() for p, _ in v])
     out = {"study": s.name, "round": r.round, "mode": mode, "command": shown, "command_text": command_text(shown),
            "cwd": (starts[0] if starts and starts[0] != rdir else os.path.relpath(rdir, s.folder)).replace(os.sep, "/"),
-           "results_dir": results_dir(s, jobs[0][2], r.round).replace(os.sep, "/") if jobs else "",
+           "results_dir": read_dir(s, jobs[0][2], r.round).replace(os.sep, "/") if jobs else "",
            "params_files": [os.path.relpath(pth, rdir).replace(os.sep, "/") for v in files.values() for _, pth in v if pth],
            "submitted": sum(len(v) for v in files.values()), "log": os.path.relpath(log, s.folder).replace(os.sep, "/"),
            "exit_code": None, "needs_confirm": False, "workers": nw, "workers_default": default_workers(s) is not None,
@@ -1557,6 +1765,10 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         if id(prop) in in_jobs or (mode == "round" and prop.table in files):
             prop.state = "submitted"
     _write_record(rdir, record)
+    ran, had = program_identity(s), r.extra.get("program")
+    if ran is not None:                              # the runs sent again may be another build's than the ones kept
+        other = rerun and isinstance(had, dict) and had.get("sha256") != ran["sha256"]
+        r.extra["program"] = {**ran, **({"mixed": True} if other or rerun and isinstance(had, dict) and had.get("mixed") else {})}
     if s.path:
         studies.save(s)
 
@@ -1873,7 +2085,8 @@ def _inside(path: str, folder: str) -> bool:
 
 def per_round(s: studies.Study) -> bool:
     """Each round's results go to a folder of its own."""
-    return any(n in ("round", "round_dir") for n in ph.names(results_settings(s)["dir"]))
+    x = added(s)
+    return any(n in ("round", "round_dir") for n in ph.names(results_settings(s)["dir"])) or (x is not None and any("round" in ph.names(p) for p in x.fixed))
 
 
 def _made_here(s: studies.Study, d: str) -> bool:
@@ -1898,9 +2111,11 @@ def set_aside(s: studies.Study, rounds: Sequence[int], name: str) -> List[Tuple[
     out: Dict[str, str] = {}
     for k in rounds:
         for t in s.tables:
-            d, rdir = results_dir(s, t.id, k), _round_path(s, k)[1]
+            read, rdir = read_dir(s, t.id, k), _round_path(s, k)[1]
+            # (all of the round's own folder, when {{results_dir}} is one)
+            d = results_dir(s, t.id, k) if {"round", "round_dir"} & set(ph.names(results_settings(s)["dir"])) else read
             if os.path.isdir(d) and not _inside(d, rdir) and not _inside(rdir, d) and not _inside(s.folder, d) \
-                    and (_inside(d, s.folder) or _made_here(s, d)):
+                    and (_inside(d, s.folder) or _made_here(s, read)):
                 out[d] = os.path.join(os.path.dirname(d), name, os.path.basename(d))
     return sorted(out.items())
 
@@ -1911,7 +2126,7 @@ def _clean_refused(s: studies.Study, d: str, rdir: str) -> str:
     study's folder, one holding the study file, or one holding the round's own files."""
     base = _bases(s)["results"]
     if base:
-        whose, by = _whose(s, base, _base_of(results_settings(s)["dir"])[1], results_settings(s)["pattern"])
+        whose, by = _whose(s, base, _results_own(s), results_settings(s)["pattern"])
         if whose == "other":
             return (f"The results folder {d} holds the files of another study ({by or 'its mark names another file'}), so it is never "
                     "emptied: choose another folder.")
@@ -1922,7 +2137,7 @@ def _clean_refused(s: studies.Study, d: str, rdir: str) -> str:
         return (f"The results folder {d} is not inside the study's folder ({s.folder}), so it is never emptied. Choose "
                 f"a folder inside it (e.g. {{{{round_dir}}}}/results), one per round (add /round_{{{{round}}}}), or set "
                 "*Empty it before the round* to Never.")
-    if not _inside(d, s.folder) and _pattern_files(d, results_settings(s)["pattern"]) and not _made_here(s, d):
+    if not _inside(d, s.folder) and _result_files(s, d) and not _made_here(s, d):
         return (f"The results folder {d} holds files, and it was not made by this study (it has no round_<k>_runs.json of "
                 "its rounds), so it is never emptied: move them away, or choose another folder.")
     if s.path and _inside(s.path, d):
@@ -1946,9 +2161,9 @@ def clean_preview(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
     R = results_settings(s)
     dirs = []
     if R["dir"]:
-        for d in sorted({results_dir(s, t.id, k) for t in s.tables}):
+        for d in sorted({read_dir(s, t.id, k) for t in s.tables}):
             why = _clean_refused(s, d, rdir)
-            dirs.append({"path": d, "files": len(_pattern_files(d, R["pattern"])), "allowed": not why, "reason": why})
+            dirs.append({"path": d, "files": len(_result_files(s, d)), "allowed": not why, "reason": why})
     return {"round": k, "clean": R["clean"], "pattern": R["pattern"], "dirs": dirs, "files": sum(x["files"] for x in dirs)}
 
 
@@ -1963,12 +2178,13 @@ def folders_of(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
     k, rdir = _round_path(s, k)
     R, cfg = results_settings(s), run_settings(s)
     out: Dict[str, Any] = {"round": k, "saved": bool(s.path), "study_dir": s.folder, "program_dir": "", "start": "", "results_dir": "",
-                           "results_arg": "", "pattern": R["pattern"] if R["dir"] else "", "error": "", "clean": None, "moved": moved}
+                           "results_arg": "", "pattern": R["pattern"] if R["dir"] else "", "error": "", "clean": None, "moved": moved,
+                           "added": x.typed if (x := added(s)) else "", "run_folder": "/".join(x.run) if x else ""}      # rule R
     try:
         pc = bool(workers(s))
         out["program_dir"] = program_dir(s) if pc else ""
         out["start"] = out["program_dir"] or ("" if pc and cfg["in_program"] else rdir)
-        d = results_dir(s, s.tables[0].id if s.tables else "", k)
+        d = read_dir(s, s.tables[0].id if s.tables else "", k)
         out["results_dir"] = out["results_arg"] = d
         if pc and cfg["relative"] and out["start"] and not cfg["per_run"]:
             try:
@@ -1978,7 +2194,7 @@ def folders_of(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
                                 "it has no relative path: send the full path, or choose a results folder on that drive.")
         if R["dir"]:
             why = _clean_refused(s, d, rdir)
-            out["clean"] = {"files": len(_pattern_files(d, R["pattern"])), "allowed": not why, "reason": why}
+            out["clean"] = {"files": len(_result_files(s, d)), "allowed": not why, "reason": why}
     except (LauncherError, ValueError) as e:
         out["error"] = str(e)
     return out
@@ -1989,12 +2205,13 @@ def empty_results(s: studies.Study, k: Optional[int] = None) -> int:
     when a folder may not be emptied, or a file stays (open in Excel): the round would read it as its own. Returns how
     many files were deleted."""
     pv = clean_preview(s, k)
+    now = claimed(s)[0]
     bad = next((x for x in pv["dirs"] if not x["allowed"]), None)
     if bad:
         raise LauncherError(bad["reason"])
     n = 0
     for x in pv["dirs"]:
-        for f in _pattern_files(x["path"], pv["pattern"]):
+        for f in _result_files(now, x["path"]):
             try:
                 os.remove(f)
                 n += 1
@@ -2012,14 +2229,16 @@ def _name_owner(s: studies.Study, r: studies.Round, props: List[studies.Proposal
     if R["dir"]:                         # the folder once per table, not once per run
         dirs = {tb: results_dir(s, tb, r.round) for tb in {p.table for p in props}}
         by_path = {_fkey(_file_in(dirs[p.table], R["pattern"], p.run_id)): p.run_id for p in props}
+        reads = [read_dir(s, tb, r.round) for tb in dirs] if added(s) else []
     else:
         by_path = {_fkey(results_file(s, p.table, p.run_id, r.round)): p.run_id for p in props}
+        reads = []
     lens = sorted({len(i) for i in ids})
     out: Dict[str, str] = {}
     for f in files:
         rid = by_path.get(_fkey(f))
         if rid is None:
-            name = os.path.basename(f)
+            name = min((_in_results(f, d) for d in reads), key=len, default="") or os.path.basename(f)       # (a run's folder too)
             rid = next((name[i:i + n] for n in lens for i in range(len(name) - n + 1) if name[i:i + n] in ids), None)
         if rid is not None:
             out[f] = rid
@@ -2040,7 +2259,7 @@ def _index_owner(props: List[studies.Proposal], files: Sequence[str], d: str) ->
         return {}
     out: Dict[str, str] = {}
     for f in files:
-        hit = {by_index[n] for n in map(int, _DIGITS.findall(os.path.relpath(f, d))) if n in by_index}
+        hit = {by_index[n] for n in map(int, _DIGITS.findall(_in_results(f, d))) if n in by_index}
         if len(hit) == 1:
             out[f] = hit.pop()
     return out
@@ -2578,7 +2797,7 @@ def ph_split(text: str) -> List[str]:
 
 def _merge_values(s: studies.Study, k: int, table: str) -> Dict[str, Any]:
     k, rdir = _round_path(s, k)
-    return {"round_dir": rdir, "round": k, "table": table, "study_dir": s.folder, "results_dir": results_dir(s, table, k),
+    return {"round_dir": rdir, "round": k, "table": table, "study_dir": s.folder, "results_dir": read_dir(s, table, k),
             "out": os.path.join(rdir, f"merged_{table}.csv")}
 
 
@@ -2621,7 +2840,7 @@ def _sources(s: studies.Study, k: int, d: str, tables: Sequence[str]) -> List[st
     """The files a results folder's rows are read from: the folder's files (the app) or the one merged file."""
     m = merge_settings(s)
     if m["by"] == "app":
-        return [f for f in _pattern_files(d, results_settings(s)["pattern"]) if not f.endswith(".tmp")]
+        return [f for f in _result_files(s, d) if not f.endswith(".tmp")]
     return [f for f in dict.fromkeys(merged_file(s, k, t) for t in tables) if os.path.isfile(f)]
 
 
@@ -2864,7 +3083,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     if in_dir and mby != "app" and not ended:
         for d, props in _by_results_dir(s, r).items():
             # only this round's files: a results folder every round shares holds the earlier rounds' too
-            files = [f for f in _pattern_files(d, results_settings(s)["pattern"]) if not f.endswith(".tmp")
+            files = [f for f in _result_files(s, d) if not f.endswith(".tmp")
                      and (fresh(f) if "before" in rec else _mtime(f) >= float(rec.get("started") or 0))]
             owner = _name_owner(s, r, props, files)
             owner.update({f: rid for f, rid in _index_owner(props, files, d).items() if f not in owner})
@@ -3135,7 +3354,7 @@ def _there_before(s: studies.Study, r: studies.Round, rdir: str, again: Optional
         for d, props in _by_results_dir(s, r).items():
             files += _sources(s, r.round, d, list(dict.fromkeys(q.table for q in props)))
             if merge_settings(s)["by"] != "app":     # its table is read from the merged file, its end seen in the folder
-                files += _pattern_files(d, results_settings(s)["pattern"])
+                files += _result_files(s, d)
         if again is not None and files:
             src = _dir_results(s, r, rdir, None, _fresh(s, _read_record(rdir))).src
             keep = {_fkey(f) for rid, f in src.items() if rid not in again}
@@ -3174,7 +3393,7 @@ def _newest(f: str) -> Tuple[float, str]:
 
 def _by_results_dir(s: studies.Study, r: studies.Round) -> Dict[str, List[studies.Proposal]]:
     """The round's runs by the results folder they write to (the folder found once per table)."""
-    dirs = {tb: results_dir(s, tb, r.round) for tb in dict.fromkeys(q.table for q in r.proposals)}
+    dirs = {tb: read_dir(s, tb, r.round) for tb in dict.fromkeys(q.table for q in r.proposals)}
     out: Dict[str, List[studies.Proposal]] = {}
     for q in r.proposals:
         out.setdefault(dirs[q.table], []).append(q)

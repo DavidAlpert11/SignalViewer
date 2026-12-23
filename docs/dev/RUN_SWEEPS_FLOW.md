@@ -207,7 +207,7 @@ The people test gets these six as questions: found in at most two looks, by all 
 
 **I. Help where one types; an example never takes the place of my work (owner, 2026-12-23).** Seen: with an unsaved study of one column, the Run screen has six *Try it* links; each opens an example *instead of* the study. It asks first, but says
 "your study stays as last saved" also when it was never saved - then nothing stays.
-1. Every field has its help in place: a grey example in the empty field, and a "?" that opens beside it, without leaving the screen: what goes here in one sentence, one example **made of my own columns and program**, the common mistake, *Put it in* (one Undo).
+1. Every field has its help in place: its example (rule S: never inside the field), and a "?" that opens beside it, without leaving the screen: what goes here in one sentence, one example **made of my own columns and program**, the common mistake, *Put it in* (one Undo).
 2. The *Try it* links leave the Columns and Run screens. Examples are on the start screen and in Help only.
 3. Opening an example, another study or a new one never loses the one in hand: it is kept as it is, unsaved edits included and also with no file yet, and one line stays in sight: *Back to my study*. No question is needed then.
 4. Checks: half-built study without a file -> open an example, run it, *Back to my study*: every column, value and command is there, and after closing the app too. The people test: stopped at a field, the person finds what to write without leaving the screen.
@@ -281,3 +281,41 @@ Signed by Yael, tables, truth and the architect, with their texts.
 | *From recordings* | in *+ Table* |
 | Old doors to set-ups (*My commands*, *Load / save*, *Template ▾*) | go only when *From a template* reads all their files; *Columns as CSV* stays in *Save ▾* |
 | Leave out one run by hand; settings that exist only in the file (tolerance, converter, wait for a file) | no control today either: old files still work; the guide names them |
+
+**R. The round is in the folder already, and what the command says is where the app looks (owner, 2026-12-23: "the code does not know which round it is, so maybe `-o {{results_dir}}\round{{round}}`").** `{{results_dir}}` is the whole folder with its round (`stat/round_1`); his line, natural, wrote to `stat/round_1/round1` and every run was "missing" (run).
+1. The app reads the results from the folder the command really names: `{{results_dir}}` and what follows it, `/` or `\\` (`{{results_dir}}\round{{round}}`, `{{results_dir}}/run_{{run_index}}`). When the folder has no round of its own and the command adds one, that is the round's folder; when both have it, it works as written, and one quiet line offers *Take the second round out*.
+2. It is said where one meets it: beside `{{results_dir}}` in the `{{` list, in its "?" and in the pasted line's table: "the results folder of this round, the round is in it already: stat/round_1, then stat/round_2".
+3. The Results line always shows the folder that will really be read.
+
+**S. The example does not disappear (owner, trying it, 2026-12-23: "the moment one starts to type even something small it all disappears ... and it cannot be copied"; with the texts of Dana, Noam, Yael and exe).** This was the manager's mistake in rule I1 (a grey example *in* the empty field).
+1. No example inside a field. It stands under the field that has the cursor, small, in words a person says, since the field reads them: "for example: 20 to 100 step 20, or 20, 40, 60" (he: "למשל: 20 עד 100 בקפיצות של 20, או 20, 40, 60"; Noam: `20:20:100` told me nothing; the short form is in the "?"), and stays while typing, until the cursor leaves. The start screen's pasted line, the one field there, has it always. Elsewhere the "?" holds it.
+2. Its text can be selected. One button at a time: *Put it in* while the field is empty, *Copy* once something is typed. Pressing it does not take the cursor away.
+3. In a table it floats under the cell: no row moves, no next cell is covered while one types down a column with Enter. What was understood stands beside it, not instead of it.
+4. The example is made of my own columns and program where possible (field_help).
+5. Limits (at least / at most, the target) get no example: a suggested number looks like a recommendation. They show the column's range, "1.9 to 26", when it is known.
+6. Inside a field stay only words of what goes there when it has no label ("a new column's name", "search").
+7. Every field of Sweeps (36 places) now; the other 93 of the app after it, by the same component.
+
+**T. Results follow the way he really concludes (owner, 2026-12-23, in his own words, translated: the most important need of all).** "At the end I try to describe what the run was: the parameters, the scenarios, what I checked, the constraints and what I tried to find. Then: did I manage to find a few good sets, is it robust or singular on a single value. Does a
+working assumption that changes hurt significantly - then another is better. Sometimes there is a parameter one hesitates about in general: is it worth it at all, because for other reasons, not of performance, a certain value is preferred; but if together with the other parameters it gives a good enough result, then maybe it is worth it. And at the end a decision is made. Sometimes the same run is
+run again with a recording along the simulation itself, to show and illustrate what happens in it." The mocks he approved: `sketches/results/` (the editor's; approved 2026-12-23: "yes, build by the sketches, but let the agents agree too").
+The page asks and answers these, in this order, the first answer biggest, each one line until opened (DRAFT, the agents are asked):
+| His question | The page | Exists today |
+|---|---|---|
+| What did I check, and look for? | one closed line: "2 inputs, 2 winds, miss at most 30, smallest miss: 12 of 209 tried"; opened: the values, the scenarios, the limits, the rounds | all of it, in four places |
+| Did I find a few good ones? | the best, and up to two others that are good **and different** (not its neighbours) | ranking; "different" is new |
+| Solid, or standing on one value? | for each: solid / at the edge / a single point, by what its neighbours gave, or "its neighbours were not run" + *Run them* | `sure.py`, `conclude.py` |
+| An assumption turns out otherwise? | the assumption that hurts most, how much, and which of the good ones suffers less | `transfer.py` (TR9), buried in *Decide* |
+| A value I prefer for other reasons? | "Keep gain at 1: the best then is ..., it costs 0.8 (8 %), still within the limit" | `transfer.py` (TR21 options), buried in *Decide* |
+| The decision | *I choose this one* + one sentence why; it heads the page for the boss and the study says it six weeks later | new, one field |
+| Show what happens in it | *Run it again with a recording*: the same command with what makes the program record (kept in the set-up), opened in Recordings | recordings of a set open today; the run is new |
+Nothing is asked that was not declared: no assumption or hesitation marked -> no line, only a quiet *What if ...?* that lets one pick a column.
+
+**T1. Run it again with a recording (owner, 2026-12-23: "it varies a lot; today only by the xml file, but I can add a variable to the run, `xml:record 1`").**
+1. One field in the set-up (Run > Advanced; asked at the first press of *Run it again with a recording*): what makes the program record. Two forms: a variable like the others, with its file (`record` = `1` in `../model/config.xml`: sent among the pairs, so `{{param_count}}` counts it), or words added to the command (`-record`).
+   It is no column: never in Columns, in the count of runs, in the table of all rounds, in what a set is.
+2. **One, or a chosen few (owner, 2026-12-23: "choose a collection of runs that I want with a recording, run only them and keep their recordings").** Tick combinations in the ranking or in Data's table -> "3 ticked: *Run them with a recording* · *Run them* · *Export the runs*"; which scenarios: the worst of each (default), all, or chosen; the number is on the button ("Run 3 with a recording"). Never a whole round by mistake: above 20 it asks.
+   Each run gets a folder of its own (`stat/<study>/recorded_1/run_3`), never in a round's, so its files are known to be its own whatever their names are.
+3. **Nothing opens by itself (owner: "maybe it is better by hand": files are large).** After it a short list stays with the study: combination, scenario, result, its files with their sizes, *Open*; tick several -> *Open together*. Files of the kinds the app opens come first. None found in the run's folder: "the program wrote no recording here" with *Choose the file* / *Choose the folder* by hand, and what was chosen is offered for the others by the same pattern.
+4. The result is compared with the first run of the same combination: "miss 9.8, as before", or "miss 11.2, it was 9.8: the program does not repeat itself, or it changed".
+5. It opens in Recordings under the combination's name; *Back to the study* is in sight. The recordings stay in the list when the study is opened again; one that was deleted says so.

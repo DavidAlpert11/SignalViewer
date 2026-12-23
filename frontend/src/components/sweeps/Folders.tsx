@@ -14,6 +14,7 @@ import { inProgram, perRound, programSub, resultsChoice, resultsRead, resultsTol
 import { programFolder } from "../../sweeps/program";
 import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
+import { Example } from "./Example";
 
 const iso = (s: string): string => `\u2068${s}\u2069`;      // a path inside a sentence: it must not flip the sentence
 
@@ -75,8 +76,8 @@ export function ResultsRow({ k }: { k: number }) {
           </div>
           {(choice !== "study" || !!r.dir) && <div className="rn-two">
             {choice === "program" && <label className="su-row fo-sub" title={t("foSubTip")}>{t("foSub")}
-              <Field num value={sub.sub} label={t("foSub")} className="su-results-sub" ph="stat"
-                onDone={(v) => editStudy((x) => setResults(x, { dir: inProgram(v, sub.round) }))} /></label>}
+              <Field num value={sub.sub} label={t("foSub")} className="su-results-sub"
+                onDone={(v) => editStudy((x) => setResults(x, { dir: inProgram(v, sub.round) }))} /><Example say="folder" text="stat" /></label>}
             {choice === "other" && <label className="su-row" title={t("suResultsDirTip")}>{t("suResultsDir")}
               <Field num value={r.dir ?? ""} label={t("suResultsDir")} className="su-results-dir" ph={resultsRead(study)}
                 onDone={(v) => { setTyped(false); editStudy((x) => setResults(x, { dir: perRound(v) })); }} /></label>}

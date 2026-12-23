@@ -267,7 +267,7 @@ def cmd_new(a: argparse.Namespace) -> int:
         lines = [f"Taken from {s['name']}: {', '.join(got['taken'])}." + (f" Not taken: {', '.join(map(str, got['not_taken']))}." if got["not_taken"] else "")]
     else:
         d = se.new_study(name)
-    d = {**d, "name": d.get("name") or name}
+    d = studies.portable({**d, "name": d.get("name") or name}, path)
     text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
     studies.loads(text, path)
     os.makedirs(here, exist_ok=True)
@@ -482,7 +482,7 @@ def cmd_rounds(a: argparse.Namespace) -> int:
             for k, how in [(k, "by_number") for k in a.by_number or []] + [(k, "left_out") for k in a.leave_out or []]:
                 loop.choose_unmatched(s, k, how)
                 s = studies.load(a.study)
-    pts = {p["round"]: p for p in loop.points(s)}
+    pts = {p["round"]: p for p in loop.counted_points(s)}
     rows = []
     for r in s.history:
         states = [p.state for p in r.proposals]

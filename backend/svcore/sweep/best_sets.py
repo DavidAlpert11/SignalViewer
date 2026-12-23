@@ -112,6 +112,22 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
     return out
 
 
+def about(a: Dict, q: Dict, name: str = "", table_name: str = "") -> List[Tuple[str, str]]:
+    """What the rows are, for a file that goes alone: the study, the goal and its direction, the limits, what it was
+    computed on and what is not as it should be."""
+    import time
+    on = a.get("computed_on") or {}
+    goals = [g for g in (q.get("objectives") or [q.get("goal") or {}]) if g.get("column")]
+    ways = {"min": "smallest is best", "max": "largest is best"}
+    lims = [" ".join(str(c.get(k)) for k in ("column", "op", "value") if c.get(k) is not None) for c in q.get("conditions") or [] if c.get("column")]
+    said = counted.said(a)
+    return [("Study", name or "-"), *([("Table", table_name)] if table_name else []),
+            ("Goal", on.get("goal") or ", ".join(str(g["column"]) for g in goals) or "none"),
+            ("Direction", "; ".join(f"{g['column']}: {ways.get(str(g.get('direction') or 'max'), '')}" for g in goals) or "-"),
+            ("Limits", "; ".join(on.get("limits") or lims) or "none"),
+            ("Computed on", said[0] if said else "-"), *[("Note", x) for x in said[1:]], ("Written", time.strftime("%Y-%m-%d %H:%M"))]
+
+
 def commands(s: studies.Study, t: studies.TableSpec, rows: pd.DataFrame) -> Tuple[List[str], str]:
     """The study's command for each of these rows: the run's own (its number, its folders) where the study sent it, else
     as a run of the next round (a ready table's set). (texts, what is wrong before anything runs). Nothing is written."""

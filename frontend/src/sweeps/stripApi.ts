@@ -32,7 +32,7 @@ export interface ComputedOn {
   tables?: SaidTable[]; tables_not_counted?: SaidTable[]; tables_compared?: SaidTable[]; doubles?: Doubles;
   rows?: number; no_result?: number;
 }
-export interface StripWarning { code: string; round?: number; rounds?: number[]; used?: number | null; state?: string; runs?: number; sent?: number; back?: number; failed?: number; not_run?: number;
+export interface StripWarning { code: string; round?: number | null; was_round?: number; fix?: { code: string; args: { rounds: number[] } }; rounds?: number[]; used?: number | null; state?: string; runs?: number; sent?: number; back?: number; failed?: number; not_run?: number;
   table?: string; name?: string; path?: string; values?: Values; score?: number; best?: number | null; text?: string }
 export interface StripAnswer { kind: "study" | "tables"; many: boolean; all_counted: boolean; one: Chip | null; chips: Chip[]; computed_on: ComputedOn; warnings: StripWarning[]; said: string[] }
 

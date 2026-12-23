@@ -1,7 +1,8 @@
 """D1 (the agreed rules): what was typed wins. The values typed in Columns are kept with each round that is sent
 (`history[].typed`: {parameter: its values as typed}); when they were changed since the last round, the next one runs
 *the values I typed* - the sets that have a new value and were not run - whatever chooses the rounds otherwise. The user
-may keep the usual way for that round (`next.not_typed`: the last round's number). A round of before has no `typed`:
+may choose another way for that round (`next.not_typed`: {round: the last one's number, values: what was typed then} -
+values typed after the choice win again). A round of before has no `typed`:
 nothing is known to have changed. Only additive: a study without these keys goes on as it did."""
 from __future__ import annotations
 
@@ -102,17 +103,27 @@ def _ends(v: np.ndarray) -> Tuple[float, float]:
 
 
 def offered(s: studies.Study) -> List[Changed]:
-    """What was changed, when it brings values to run - the way *the values I typed* can be chosen at all."""
+    """What was changed, when it brings values to run - *the values I typed* is then a way to choose the next round."""
     from svcore import branches
-    from svcore.loop import next_settings
-    if not s.history or next_settings(s)["strategy"] not in WAYS or branches.tree(s) is not None:
+    if not s.history or branches.tree(s) is not None:
         return []
     c = changed(s)
     return c if any(x.new is None or x.new for x in c) else []
 
 
+def raw(s: studies.Study) -> Dict[str, str]:
+    """The texts as the study file has them (what the page writes beside a choice)."""
+    return {n: str(p.extra.get("text") or "") for n, p in s.search.params.items()}
+
+
 def declined(s: studies.Study) -> bool:
-    return s.next.extra.get(DECLINED) == s.history[-1].round if s.history else False
+    """The user chose another way since the values were typed. A round by hand and my optimizer are given the values
+    themselves: chosen, they are that round."""
+    from svcore.loop import next_settings
+    if next_settings(s)["strategy"] not in WAYS:
+        return True
+    d = s.next.extra.get(DECLINED)
+    return isinstance(d, dict) and bool(s.history) and d.get("round") == s.history[-1].round and d.get("values") == raw(s)
 
 
 def sets(s: studies.Study, names: Sequence[str]) -> Any:

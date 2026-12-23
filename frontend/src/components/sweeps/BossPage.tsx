@@ -72,7 +72,7 @@ function BossDialog({ study, onClose }: { study: Study; onClose: () => void }) {
           <button className="btn outline sm" disabled={!html} onClick={() => frame.current?.contentWindow?.postMessage("sv-print", "*")}>{t("tpBossPrint")}</button>
           <button className="btn primary sm" disabled={!facts} onClick={saveMenu}>{t("tpBossSave")} ▾</button>
           <button className="iconbtn" onClick={close} aria-label={t("close")}>×</button></div>
-        <label className="tp-boss-mine"><b>{t("tpBossMine")}</b><textarea rows={2} value={mine} placeholder={t("tpBossPh")} onChange={(e) => setMine(e.target.value)} /></label>
+        <label className="tp-boss-mine"><b>{t("tpBossMine")}</b><textarea rows={2} value={mine} onChange={(e) => setMine(e.target.value)} /><span className="hint">{t("tpBossPh")}</span></label>
         {html ? <iframe ref={frame} className="tp-boss-frame" title={t("tpBoss")} sandbox="allow-scripts allow-modals" srcDoc={html.replace("</body>", `${PRINT}</body>`)} /> : <p className="hint tp-boss-frame">{t("tpBossMaking")}</p>}
       </div>
     </div>

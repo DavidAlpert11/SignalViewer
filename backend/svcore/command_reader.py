@@ -45,7 +45,7 @@ _HOLES = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 MEANINGS: Dict[str, Tuple[str, str]] = {
     "program": ("never", "the program"),
     "run_number": ("each_run", "the run's number"),
-    "results_folder": ("each_round", "the results folder"),
+    "results_folder": ("each_round", "the results folder of this round, the round is in it already: stat/round_1, then stat/round_2"),
     "results_file": ("each_run", "the run's result file"),
     "input": ("by_values", "the input {name}"),
     "count": ("by_itself", "how many inputs follow"),
@@ -159,6 +159,8 @@ class _Row:
         self.pair = False                          # one of the pairs {{param_pairs}} sends
 
     def words(self) -> List[str]:
+        if self.meaning == "results_folder" and "results_dir" in ph.names(self.value):
+            return self.typed                      # what is added after it stays: the app reads the results there
         put = {"run_number": "{{run_index}}", "results_folder": "{{results_dir}}", "results_file": "{{results_file}}", "count": "{{param_count}}",
                "input": "{{" + self.name + "}}"}.get(self.meaning)
         if put is None:
@@ -192,6 +194,10 @@ def _flagged(typed: List[str], flag: str, eq: str, name: str, value: str) -> _Ro
     row = _Row(typed, "input", flag, eq, value, re.sub(r"[.\-]", "_", name), can=["input", "fixed"])
     if _HOLES.search(value):
         row.meaning, row.can = "app", []
+        # rule R: the app's own folder pasted back, with or without more after it - and one that says only the round
+        if f in OUT_FLAGS and not _FILE.search(_HOLES.sub("", value)):
+            if re.match(r"\{\{\s*results_dir\s*\}\}(?:[\\/]|$)", value) or set(ph.names(value)) == {"round"}:
+                row.meaning = "results_folder"
     elif f in NUMBER_FLAGS and _INT.fullmatch(value):
         row.meaning, row.can = "run_number", ["run_number", "input", "fixed"]
     elif f in OUT_FLAGS and not _NUM.fullmatch(value):
@@ -318,7 +324,7 @@ def _find(program: Sequence[str], sources: Sequence[str], said: str, folder: str
 def _results(row: Optional[_Row], number: str, cwd: str) -> Dict[str, Any]:
     """The study's results folder from the one typed (`stat/round_1` -> a folder per round of the same name) and the
     files' pattern, from what is there now when it can be seen."""
-    if row is None:
+    if row is None or "results_dir" in ph.names(row.value):
         return {"typed": "", "folder": se.RESULTS["dir"], "pattern": "*.csv", "relative": False, "said": False}
     v = row.value.replace("\\", "/").rstrip("/") or "."
     name, d = "", v
@@ -330,10 +336,11 @@ def _results(row: Optional[_Row], number: str, cwd: str) -> Dict[str, Any]:
             name = f"{stem}_*{ext}"
     base = re.sub(r"^\./", "", d)
     m = re.fullmatch(r"(.*?)(round|sweep|batch|set)?([_\-]?)(\d+)", base, re.I)
-    per = f"{m[1]}{m[2] or ''}{m[3]}{{{{round}}}}" if m and (m[2] or m[3] or m[1].endswith("/")) else f"{base}/round_{{{{round}}}}" if base not in ("", ".") \
+    per = base if "{{" in base else f"{m[1]}{m[2] or ''}{m[3]}{{{{round}}}}" if m and (m[2] or m[3] or m[1].endswith("/")) else f"{base}/round_{{{{round}}}}" if base not in ("", ".") \
         else "results/round_{{round}}"
     if not name:
         there = os.path.join(cwd, d) if cwd and not _abs(d) else d
+        there = ph.render(there, {"round": "*"}, "raw", "-o") if "{{" in there else there
         files = [os.path.basename(f) for f in sorted(glob.glob(os.path.join(glob.escape(there), "*.*")))[:200]]
         hit = next((f for f in files if number and re.search(rf"(?<!\d){re.escape(number)}(?!\d)", f)), files[0] if len(files) == 1 else None)
         name = (re.sub(r"\d+", "*", hit, count=1) if hit and re.search(r"\d", hit) else "*" + os.path.splitext(hit)[1] if hit else "") or "*.csv"

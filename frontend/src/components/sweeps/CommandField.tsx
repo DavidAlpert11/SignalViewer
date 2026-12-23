@@ -5,8 +5,9 @@ import { useId, useRef, useState } from "react";
 import { useT, type TKey } from "../../i18n";
 import { complete, completionAt, insertItems, matching, type InsertItem } from "../../sweeps/commandPresets";
 import { useStudyPanel } from "../../sweeps/studyStore";
+import { Example } from "./Example";
 
-export function CommandField({ value, onDone, label, ph, onCaret }: { value: string; onDone: (v: string) => void; label: string; ph: string; onCaret: (at: [number, number]) => void }) {
+export function CommandField({ value, onDone, label, ex, onCaret }: { value: string; onDone: (v: string) => void; label: string; ex: string; onCaret: (at: [number, number]) => void }) {
   const t = useT();
   const id = useId();
   const study = useStudyPanel((x) => x.study);
@@ -40,10 +41,11 @@ export function CommandField({ value, onDone, label, ph, onCaret }: { value: str
   };
   return (
     <div className="su-cmd-field">
-      <textarea ref={ref} key={value} rows={2} className="su-in num su-command su-area" defaultValue={value} aria-label={label} placeholder={ph} dir="ltr" spellCheck={false}
+      <textarea ref={ref} key={value} rows={2} className="su-in num su-command su-area" defaultValue={value} aria-label={label} dir="ltr" spellCheck={false}
         role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={`${id}-list`} aria-activedescendant={open ? `${id}-${at}` : undefined}
         onInput={look} onClick={look} onKeyDown={key}
         onBlur={(e) => { setTyped(null); onCaret([e.target.selectionStart, e.target.selectionEnd]); const v = e.target.value.replace(/\s*\n\s*/g, " "); if (v !== value) onDone(v); }} />
+      <Example say="command" text={ex} />
       {open && <ul className="su-complete" id={`${id}-list`} role="listbox" aria-label={t("suIns")}>
         {items.map((x, i) => <li key={x.name} id={`${id}-${i}`} role="option" aria-selected={i === at} data-name={x.name} className={i === at ? "on" : ""}
           ref={(el) => { if (el && i === at) el.scrollIntoView({ block: "nearest" }); }}

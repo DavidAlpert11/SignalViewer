@@ -4,12 +4,12 @@
 import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
-import { canTick, changeTable, count } from "../../sweeps/strip";
+import { canTick, changeTable, count, countThese } from "../../sweeps/strip";
 import type { Study } from "../../sweeps/state";
 import { bestIndex } from "../../sweeps/best";
 import { chooseUnmatched, editStudy, isUnsaved, roundChoice } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
-import { bestNumber, iso, setText, stem, valueText } from "../../sweeps/stripText";
+import { bestNumber, iso, roundsIn, setText, stem, valueText } from "../../sweeps/stripText";
 import type { StripAnswer, StripWarning } from "../../sweeps/stripApi";
 import { saveStudyDialog } from "./StudyPanel";
 
@@ -22,7 +22,7 @@ export default function StripWarnings({ s, study, onWhy }: { s: StripAnswer; stu
   const can = canTick(study, s), n = (v?: number) => fmtInt(v ?? 0, lang);
   const again = s.warnings.filter((w) => w.code === "failed_again" && w.used);
   const act = (f: () => Promise<unknown>) => () => { setBusy(true); void f().catch(notifyError).finally(() => setBusy(false)); };
-  const goOn = (w: StripWarning) => editStudy((x) => ({ ...x, gone_on_without: [...new Set([...roundChoice(x, "gone_on_without"), ...(w.rounds ?? (w.round !== undefined ? [w.round] : []))])].sort((a, b) => a - b) }));
+  const goOn = (w: StripWarning) => editStudy((x) => ({ ...x, gone_on_without: [...new Set([...roundChoice(x, "gone_on_without"), ...(w.rounds ?? (typeof w.round === "number" ? [w.round] : []))])].sort((a, b) => a - b) }));
   const unmatched = (k: number, c: "by_number" | "left_out") => act(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; await chooseUnmatched(k, c); });
   const best = () => {
     const i = bestIndex(study), col = (c: string) => study.answer?.sets.find((x) => x.name === c);
@@ -41,10 +41,16 @@ export default function StripWarnings({ s, study, onWhy }: { s: StripAnswer; stu
         <p key={`${w.code}${w.round}`} className="tp-warn" data-warn={w.code} role="alert"><b>{t("tpNoMatch", { k: w.round!, n: n(w.sent) })}</b>{" "}
           {can && <><button className="btn outline sm tp-by-number" disabled={busy} title={t("rxByNumberTip")} onClick={unmatched(w.round!, "by_number")}>{t("rxByNumber")}</button>{" "}
             <button className="btn outline sm tp-leave-out" disabled={busy} title={t("rxLeaveOutTip")} onClick={unmatched(w.round!, "left_out")}>{t("rxLeaveOut")}</button></>}</p>);
+      if (w.code === "program_changed") {
+        const other = new Set(w.fix?.code === "not_count" ? w.fix.args.rounds : []);
+        return <p key={w.code} className="tp-warn" data-warn={w.code} role="status">
+          {w.round === w.was_round ? t("tpProgramMixed", { round: w.round! }) : t((w.rounds ?? []).length === 1 ? "tpProgram1" : "tpProgram", { was_round: w.was_round!, round: w.round!, rounds: roundsIn(w.rounds ?? []) })}{" "}
+          {can && other.size > 0 && <button className="btn outline sm tp-program-out" onClick={() => { countThese(s, (c) => c.counted && !(c.round !== undefined && other.has(c.round))); }}>{t(other.size === 1 ? "tpProgramOut1" : "tpProgramOut")}</button>}</p>;
+      }
       if (w.code === "uncounted_better") {
-        const c = s.chips.find((x) => (w.round !== undefined ? x.round === w.round : x.table === w.table));
+        const c = s.chips.find((x) => (typeof w.round === "number" ? x.round === w.round : x.table === w.table));
         return <p key={`${w.code}${w.round ?? w.table}`} className="tp-warn" data-warn={w.code} role="status">
-          {t("tpBetter", { name: w.round !== undefined ? t("tpRound", { k: w.round }) : iso(stem(w.name ?? w.table ?? "")), best: `${bestNumber({ values: {}, goal: w.score ?? null })} (${setText(w.values ?? {})})` })}{" "}
+          {t("tpBetter", { name: typeof w.round === "number" ? t("tpRound", { k: w.round }) : iso(stem(w.name ?? w.table ?? "")), best: `${bestNumber({ values: {}, goal: w.score ?? null })} (${setText(w.values ?? {})})` })}{" "}
           {can && c && <button className="btn outline sm tp-count-it" onClick={() => { void count(s, "on", c).catch(notifyError); }}>{t("tpCountIt")}</button>}</p>;
       }
       if (w.code === "file_changed" || w.code === "file_gone" || w.code === "file") {

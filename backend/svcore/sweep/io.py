@@ -235,7 +235,9 @@ def tidy(df: pd.DataFrame):
         filled, good = int(col.notna().sum()), int(num.notna().sum())
         bad = filled - good
         if bad == 0:
-            if blank.any():
+            # nothing in it at all (every run of the round failed): empty numbers, not text - beside another round's
+            # numbers it made the whole column text, and nothing could be ranked any more
+            if blank.any() or not filled:
                 df.isetitem(i, num)
         elif good >= NOT_NUMBER_MIN * filled or (bad == 1 and good >= 4):
             at = int(np.flatnonzero((col.notna() & num.isna()).to_numpy())[0])

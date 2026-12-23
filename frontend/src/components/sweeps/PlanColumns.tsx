@@ -49,14 +49,15 @@ import { Stat } from "./Shape";
 import { Field } from "./Field";
 import { SourceCell } from "./CommandPreview";
 import { TreeEditor } from "./OptionsEditor";
+import { Example } from "./Example";
 
 /** an input: its envelope (values to run) is typed here */
 const isInput = (r: PlanRole) => baseOf(r) === "param" || baseOf(r) === "hold";
 
 /** A text field written when it is left; the stored value shown again after an undo (key = the value) or an edit not
  *  taken (`onDone` says false). `onEnter`: where the focus goes after Enter. */
-function Cell({ value, onDone, onEnter, label, ph, className }: { value: string; onDone: (v: string) => void | boolean; onEnter?: () => void; label: string; ph?: string; className?: string }) {
-  return <input key={value} className={`su-in${className ? " " + className : ""}`} defaultValue={value} aria-label={label} placeholder={ph} dir="ltr"
+function Cell({ value, onDone, onEnter, label, className }: { value: string; onDone: (v: string) => void | boolean; onEnter?: () => void; label: string; className?: string }) {
+  return <input key={value} className={`su-in${className ? " " + className : ""}`} defaultValue={value} aria-label={label} dir="ltr"
     onBlur={(e) => { if (e.target.value !== value && onDone(e.target.value) === false) e.target.value = value; }}
     onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); if (!e.ctrlKey && !e.metaKey) onEnter?.(); } }} />;
 }
@@ -211,7 +212,8 @@ export default function PlanColumns() {
           {/* off by default: only for a program whose values are fields of a file; with one set it stays */}
           {!Object.keys(src).length && <button className={`btn outline pl-files${files ? " on" : ""}`} aria-pressed={files} title={t("suSourcesTip")} onClick={() => setFiles(!files)}>{t("plFiles")}</button>}
           <span className="spacer" />
-          <Field value={study.name ?? ""} label={t("suName")} ph={t("suNamePh")} className="su-name pl-name" onDone={(v) => editStudy((x) => ({ ...x, name: v }))} />
+          <Field value={study.name ?? ""} label={t("suName")} ph={t("suName")} className="su-name pl-name" onDone={(v) => editStudy((x) => ({ ...x, name: v }))} />
+          <Example say="studyName" text={t("exStudyName")} />
         </div>
         <div className="sw-shape sw-shape-bar">
           <Stat label={t("plInEnvelope")} value={<span className="pl-in-envelope">{inEnvelope}</span>} />
@@ -243,7 +245,7 @@ export default function PlanColumns() {
                   <td className="pl-envelope">{isInput(c.role)
                     ? <><ValuesCell name={c.name} value={c.text} words={c.role !== "param" || asked.has(c.name)} held={baseOf(c.role) === "hold"} label={t("plEnvelope")} warn={lacks(c)}
                         onEnter={() => go("new")} onDone={() => go({ row: i, cell: VALUES })}
-                        ph={seen[c.name] ? t("plSeen", { list: seen[c.name]!.slice(0, 6).join(", ") }) : c.role === "param" ? "20:10:80" : c.role === "option" ? "A, B" : "0, 5, 10"} />
+                        choices={c.role === "option"} seen={seen[c.name]?.slice(0, 6).join(", ")} />
                       {lacks(c) && <span className="sw-warn pl-no-values">{t(baseOf(c.role) === "hold" ? "plNotSent" : "plNoValuesRun")}</span>}
                       {asks(c) && <KindAsk name={c.name} />}
                       {c.role === "param" && g.limits[c.name] && <span className="hint pl-limit-says">{t("ecLimitOnInput", { c: `\u2068${c.name}\u2069` })}</span>}
@@ -333,6 +335,7 @@ function PlanGoalSide({ own }: { own: Table | null }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
   const g = planGoal(study), mc = mcOf(study);
+  const results = planColumns(study).filter((c) => c.role === "output").map((c) => c.name);
   const expr = g.terms.length ? "" : g.expr;              // an expression written by hand, not a column
   return (
     <details className="sw-fold pg-more" open={g.other.length > 0 || !!expr || !!mc}>
@@ -345,12 +348,14 @@ function PlanGoalSide({ own }: { own: Table | null }) {
         </select></label>
       <label className="sw-field">{t("pgOther")}
         <textarea key={g.other.join("\n")} className="su-in pg-other" dir="ltr" rows={3} spellCheck={false} defaultValue={g.other.join("\n")}
-          aria-label={t("pgOther")} placeholder="overshoot < 5"
+          aria-label={t("pgOther")}
           onBlur={(e) => { const v = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean); if (v.join("\n") !== g.other.join("\n")) editStudy((x) => setPlanOther(x, v)); }} />
+        <Example say="otherGoal" text={`${results[0] ?? "overshoot"} < ${results[1] ?? "rise_time"}`} />
       </label>
       <p className="hint">{t("pgOtherHint")}</p>
       <label className="sw-field">{t("pgExpr")}
-        <Cell value={expr} className="pg-expr" label={t("pgExpr")} ph="energy + 10 * overshoot" onDone={(v) => editStudy((x) => setPlanObjective(x, v, g.sense))} />
+        <Cell value={expr} className="pg-expr" label={t("pgExpr")} onDone={(v) => editStudy((x) => setPlanObjective(x, v, g.sense))} />
+        <Example say="formula" text={`${results[0] ?? "energy"} + 10 * ${results[1] ?? "overshoot"}`} />
       </label>
       {expr && <div className="seg">{(["min", "max"] as const).map((d) => <button key={d} className={g.sense === d ? "on" : ""} aria-pressed={g.sense === d}
         onClick={() => editStudy((x) => setPlanObjective(x, expr, d))}>{t(d === "min" ? "swMinimize" : "swMaximize")}</button>)}</div>}
@@ -401,12 +406,13 @@ function PlanSide({ own }: { own: Table | null }) {
         <summary><b>{t("plConditions")}</b> <span className="hint">{(study.search?.constraints ?? []).length}</span></summary>
         <p className="hint">{t("plConditionsHint")}</p>
         <textarea key={(study.search?.constraints ?? []).join("\n")} className="su-in pl-cond-text" dir="ltr" rows={3} spellCheck={false}
-          aria-label={t("plConditions")} placeholder={t("suConstraintsPh")} defaultValue={(study.search?.constraints ?? []).join("\n")}
+          aria-label={t("plConditions")} defaultValue={(study.search?.constraints ?? []).join("\n")}
           onBlur={(e) => {
             const v = e.target.value.split(/[\n;]/).map((c) => c.trim()).filter(Boolean);
             if (v.join("\n") !== (study.search?.constraints ?? []).join("\n"))
               editStudy((x) => ({ ...x, search: { params: x.search?.params ?? {}, ...x.search, constraints: v } }));
           }} />
+        <Example say="conditions" field="conditions" />
       </details>
       {own && <><NewColumns study={own} mark /><TableTools study={own} mark /></>}
     </div>

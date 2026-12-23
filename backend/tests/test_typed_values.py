@@ -47,9 +47,11 @@ def test_the_usual_way_is_one_choice_away(tmp_path):
     loop.run_round(s)
     s = _type(S.load(s.path), "azimuth", "80:5:170")
     assert loop.round_table(s)["typed"]["on"]
-    s = _edit(s, lambda d: d.setdefault("next", {}).update(not_typed=1))
+    s = _edit(s, lambda d: d.setdefault("next", {}).update(not_typed={"round": 1, "values": {n: p["text"] for n, p in d["search"]["params"].items()}}))
     t = loop.round_table(s)
     assert t["typed"]["on"] is False and t["typed"]["changed"][0]["column"] == "azimuth"
+    assert loop.round_table(_type(s, "azimuth", "80:5:175"))["typed"]["on"]          # typed after the choice: it wins again
+    s = _type(s, "azimuth", "80:5:170")
     loop.run_round(s, shown=t["proposal"])
     s = S.load(s.path)
     assert s.history[1].extra["strategy"] == loop.next_settings(s)["strategy"] and "not_typed" not in s.next.extra

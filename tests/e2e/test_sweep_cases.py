@@ -198,7 +198,7 @@ def test_each_choice_says_what_it_does_and_no_example_takes_the_place_of_the_stu
         pg.wait_for_selector(f".lp-choice[data-strategy={by}] .lp-choice-hint")
     assert pg.locator(".su-parallel button[data-par=one]").get_attribute("title")
     assert pg.locator(".sw-run .sw-try").count() == 0
-    pg.locator(".sw-run .fh-open[data-help=workers]").click()
+    pg.locator(".sw-run .fh-open[data-help=time_limit]").click()             # (how many at a time is not asked where runs go one by one)
     pg.wait_for_selector(".fh-box .fh-what")
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".fh-box", state="detached")

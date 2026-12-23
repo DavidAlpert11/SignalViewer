@@ -14,7 +14,7 @@ type Act = "next" | "run" | "stop" | "stop_now" | "reset";
  *  shown (RN-2): the proposal the table shows - what is sent is that one, or nothing. */
 export async function loopAct(t: TFn, a: Act, shown?: string): Promise<void> {
   const { study, path } = useStudyPanel.getState();
-  if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t))) return; }
+  if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t, "run"))) return; }
   // the owner (2026-12-14): "to run anew I had to delete the whole folder" - Reset asks: round 1 again (the rounds'
   // folders moved aside, kept), or only the progress chart forgotten (the rounds stay; the next round goes on)
   if (a === "reset") {

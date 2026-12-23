@@ -55,7 +55,8 @@ export default function StripField({ s, rounds, study, onDetails }: { s: StripAn
         {read?.error ? <span className="sw-error">{t(`tpRd_${read.error.code}` as TKey, args(read.error.args))}{read.error.fix && read.error.code !== "empty" && <> <button className="linklike" onMouseDown={(e) => e.preventDefault()} onClick={() => type(read.error!.fix!)}>{t("tpRdPut", { text: iso(read.error.fix) })}</button></>}</span>
           : read?.ask ? <span>{t("tpRd_minus", args(read.ask.args))} {read.ask.choices.map((c) => <button key={c.code} className="btn outline sm" data-ask={c.code} onMouseDown={(e) => e.preventDefault()}
             onClick={() => { void ask(c.text).then((r) => r?.rounds && put(r.rounds)); }}>{t(`tpRd_${c.code}` as TKey, args(read.ask!.args))}</button>)}</span>
-            : read?.rounds ? <span className="hint">{t("tpFieldSeen", { n: read.count ?? 0, runs: fmtInt(read.runs ?? 0, lang) })}</span> : <span className="hint">{t("tpFieldEx")}</span>}
+            : read?.rounds ? <span className="hint">{t("tpFieldSeen", { n: read.count ?? 0, runs: fmtInt(read.runs ?? 0, lang) })}</span> : null}{" "}
+        <span className="hint tp-field-ex">{t("tpFieldEx")}</span>
       </span>
     </span>
   );

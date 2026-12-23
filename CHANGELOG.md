@@ -26,8 +26,15 @@
 
 - **Sweeps: when it is not known yet what your program writes**, the app offers one run first, adds the outputs it found, and takes you to choose what is best. A round whose rows do not match its runs asks: *Count by number*, or *Leave out* - then the same sets are offered again as a new round.
 
+- **Sweeps: a field's example no longer disappears when you start to type.** It stands beside the field while the cursor is in it, in words ("20 to 80 step 10"), made of your column's own numbers, and can be put in or copied.
+
 ### Fixed
 
+- **Sweeps: a round in which every run fails no longer breaks the study** (Results stayed empty for ever; also in 1.62.0). A round is not sent when the program is not on this PC, also from the command line.
+- **Sweeps: the app says when the program changed between rounds**, and offers not to count the earlier ones. Run and Results always show the same best. A study copied together with its program runs its own copy.
+- **Sweeps, what is sent to others:** the best in Excel has a sheet with the study, goal, limits and what it was computed on; the report no longer names folders of your PC.
+- **Sweeps: results are read from the folder your command really writes to**, also when it adds to `{{results_dir}}` (`{{results_dir}}\\round{{round}}`, a folder for each run); every such run was reported as missing. The app says that `{{results_dir}}` has the round in it already, and offers to take a second one out.
+- **Sweeps:** a way of choosing the next round picked after changing values holds; a scenario the command does not send is said before the round, with a button that adds it; a wrapper that writes to a folder of its own is not moved to another; the first save says why it is asked and offers the program's place and name.
 - **Sweeps: a goal set after round 1** on a column nobody had named left "0 hold" and nothing for round 2.
 - **Sweeps, *Remove duplicate rows* did nothing** while the source column was added, which is the default.
 - **Sweeps: the table of all rounds follows your columns.** Its columns are the columns of now, in your order, with each run's number. A renamed column has one name in every round, an added one has the value you gave for the earlier rounds. Renaming a column after a round no longer breaks the next one.

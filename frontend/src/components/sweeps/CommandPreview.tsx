@@ -11,7 +11,8 @@ import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { useSweeps } from "../../sweeps/state";
 import { useCommands } from "../../sweeps/commands";
 import { restText, setRest, wholeCommand } from "../../sweeps/program";
-import { numberColumns, planColumns, runWhere, setSource, setSources } from "../../sweeps/setup";
+import { runWhere, setSource, setSources } from "../../sweeps/setup";
+import { newOutputs } from "../../sweeps/tried";
 import { editBy, useCheck } from "../../sweeps/useHelp";
 import { fixCheck } from "../../sweeps/fixCheck";
 import type { View } from "../../sweeps/roundTable";
@@ -20,7 +21,8 @@ import { Field } from "./Field";
 import { FieldHelp, ReadLine } from "./FieldHelp";
 import { CommandField } from "./CommandField";
 import { CommandTools } from "./CommandTools";
-import type { CommandPreview as Preview, Study, TryRun } from "../../sweeps/studyTypes";
+import type { CommandPreview as Preview, TryRun } from "../../sweeps/studyTypes";
+import { Example } from "./Example";
 
 type Part = Preview["runs"][number]["parts"][number];
 /** the built-in placeholders with words of their own (suPart_<name>) */
@@ -34,6 +36,12 @@ export function FieldChecks({ fields, k }: { fields: string[]; k: number }) {
   return <>{checks.filter((c) => c.level !== "info" && c.where?.field && fields.includes(c.where.field) && !MISSING.has(c.code))
     .map((c) => <ReadLine key={c.code} check={c} onFix={(x, choice) => { void fixCheck(x, choice); }} />)}</>;
 }
+function Unsent({ names, k }: { names: string[]; k: number }) {
+  const said = useCheck(k)?.checks.find((c) => c.code === "unsent")?.args?.columns;
+  const rest = names.filter((n) => !Array.isArray(said) || !said.includes(n));
+  return rest.length ? <ReadLine said={{ code: "unsent", args: { columns: rest } }} area="check" /> : null;
+}
+
 /** The command's row: the whole command of the run selected in the table, as it is started. *Edit the command* opens the
  *  line it is made from - the {{...}}, their helpers, and what each became in this run.
  *  n: the run's number (undefined: the round's first); off: it is unticked; tag: what the runs were made of (asked again
@@ -72,13 +80,15 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
           {[...(p.program?.found === false ? [] : p.problems), ...p.warnings].map((x) => <p key={x} className="rl error su-cmd-problem" role="note"><bdi>{x}</bdi></p>)}
           {p.per_run && !!p.sources.length && !run.parts.some((x) => x.name === "param_pairs" && x.used)
             && <p className="rl error su-sources-nopairs" role="note">{t("suSourcesNoPairs")}</p>}
+          {/* a scenario of one value the command leaves out (several: the study's check, with its fix) */}
+          <Unsent k={k} names={p.unsent} />
           {p.sources.filter(badSource).map((f) => <p key={f.name} className="su-source-bad" role="note"><bdi>{f.name}</bdi>: <SourceSay f={f} /> <button className="linklike" onClick={() => goFlow("columns")}>{t("swStepColumns")} →</button></p>)}
         </>}
         <FieldChecks fields={["command"]} k={k} />
         {editing && <div className="rn-edit-box">
           <CommandTools caret={() => caret.current} onCaret={(at) => { caret.current = at; }} />
           <CommandField onCaret={(at) => { caret.current = at; }} value={typed} label={t("rxCommand")}
-            ph={where === "pc" ? "-o {{results_dir}} {{param_pairs}}" : "--list {{params_files}}"} onDone={(v) => editStudy((x) => setRest(x, v))} />
+            ex={where === "pc" ? "-o {{results_dir}} {{param_pairs}}" : "--list {{params_files}}"} onDone={(v) => editStudy((x) => setRest(x, v))} />
           {where === "pc" && study.launcher?.submit?.some((a) => a.includes("{{params_file")) && <p className="card-meta">{t("suRunHint")}</p>}
           {there && <div className="su-parts-box"><p className="card-meta">{t("rxNames")}</p>
             {table(run.parts.filter((x) => x.used))}
@@ -118,18 +128,13 @@ export function SourceCell({ name, all, found }: { name: string; all: string[]; 
   const file = src[name] ?? "";
   return (
     <div className="su-source" data-source={name}>
-      <Field num value={file} label={t("suSourceOf", { n: name })} className="su-source-file" ph="../model/config.xml" onDone={(v) => editStudy((x) => setSource(x, name, v))} />
+      <Field num value={file} label={t("suSourceOf", { n: name })} className="su-source-file" onDone={(v) => editStudy((x) => setSource(x, name, v))} />
+      <Example say="file" field="file" column={name} />
       {f && <SourceSay f={f} />}
       {file && !all.every((c) => src[c] === file) && <button className="linklike su-source-all" title={t("suSourceAllTip")}
         onClick={() => editStudy((x) => setSources(x, all, file))}>{t("suSourceAll")}</button>}
     </div>
   );
-}
-
-/** D6: the columns a tried run wrote that the study does not know: numbers, not the run's own number. */
-function newOutputs(r: TryRun, study: Study): { name: string; value: string }[] {
-  const known = new Set([...planColumns(study).map((c) => c.name.toLowerCase()), ...numberColumns(study), "run", "run_id"]);
-  return r.columns.map((name, i) => ({ name, value: r.sample[0]?.[i] ?? "" })).filter((c) => !known.has(c.name.toLowerCase()) && c.value.trim() !== "" && Number.isFinite(Number(c.value)));
 }
 
 /** SM-E4: what the tried run did - how it ended, the outputs it wrote that the study does not have yet (*Add them*), and,
@@ -147,9 +152,9 @@ export function TryAnswer({ r, onClose }: { r: TryRun; onClose: () => void }) {
       <div className="su-tried-head"><p className={ok ? "su-tried-ok" : "sw-error"}><b>{ok ? t("suTryOk", { s }) : r.timed_out ? t("suTryTime", { l: String(r.limit_s) }) : r.exit_code === 127 ? t("suTryStart") : t("suTryFail", { c: String(r.exit_code), s })}</b></p>
         <button className="iconbtn sm su-tried-close" title={t("rxClose")} aria-label={t("rxClose")} onClick={onClose}><Icon.X width={12} height={12} /></button></div>
       {!!wrote.length && <p className="su-tried-new" data-n={wrote.length}>{t("rxWrote", { list: wrote.map((c) => `\u2068${c.name} ${c.value}\u2069`).join(", ") })}{" "}
-        <button className="btn outline sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}
-      {!wrote.length && added && <p className="su-tried-added">{t("rxAdded", { list: `\u2068${added}\u2069` })}{" "}
-        <button className="btn outline sm su-tried-goal" onClick={() => goFlow("columns")}>{t("rxSetGoal")}</button></p>}
+        <button className="btn primary sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}
+      {!wrote.length && added && <p className="su-tried-added">{t("rxAdded", { list: `\u2068${added}\u2069` })}</p>}
+      {r.warnings?.filter((w) => w.code === "program_changed" && w.was_round).map((w) => <p key={w.code} className="rl warning su-tried-program" role="note">{t("tpProgramTry", { was_round: w.was_round! })}</p>)}
       {!r.matched && <p className="sw-error su-tried-none">{t("suTryNone", { p: `\u2068${r.pattern}\u2069`, d: `\u2068${r.results_dir}\u2069` })}</p>}
       {!!r.missing_outputs.length && <p className="sw-error su-tried-noout">{t("suTryNoOut", { list: r.missing_outputs.join(", "), cols: r.columns.join(", ") })}</p>}
       <details open={!ok || !r.matched}><summary className="card-meta">{r.matched ? t("suTryRead", { f: String(r.matched), r: String(r.rows) }) : t("suTryOut")}</summary>

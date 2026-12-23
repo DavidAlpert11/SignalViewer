@@ -53,7 +53,7 @@ def sweep_strip(req: StripReq):
             compared = {r.id: strips.beside(*found, r, p, q) for r in c.ready if r.compare and not r.changed}
         except (*_ERRORS, OSError) as e:
             fail(400, str(e))
-        details = strips.rounds_said(*(found[0], found[1].id), loop.points(found[0]))
+        details = strips.rounds_said(*(found[0], found[1].id), loop.counted_points(found[0]))
     return _jsonable(strips.strip(t["df"], p, a, q, kept[2], req.name or os.path.basename(t.get("path") or ""), details, compared))
 
 
@@ -140,6 +140,7 @@ def _best(req: BestReq) -> Dict[str, Any]:
         spec = next((x for x in s.tables if x.id == tid), None)
         found = (s, spec) if spec is not None else None
     got = best_sets.table(p, a, req.question, req.which, req.n, req.per_run, found)
+    got["about"] = best_sets.about(a, req.question, found[0].name or os.path.basename(found[0].path) if found else "", os.path.basename(t.get("path") or ""))
     if not got["rows"]:
         fail(400, "No set holds, so there is no best to take: loosen a limit, or look at what fails.")
     return got
@@ -169,7 +170,10 @@ def sweep_best_export(req: BestExportReq):
     try:
         with atomic_path(path) as tmp:
             if ext == ".xlsx":
-                pd.DataFrame(got["rows"], columns=names).to_excel(tmp, index=False, engine="openpyxl")
+                with pd.ExcelWriter(tmp, engine="openpyxl") as x:
+                    pd.DataFrame(got["rows"], columns=names).to_excel(x, index=False, sheet_name="Best")
+                    pd.DataFrame(got["about"], columns=["What", "Value"]).to_excel(x, index=False, sheet_name="About")
+                    x.sheets["About"].column_dimensions["A"].width, x.sheets["About"].column_dimensions["B"].width = 16, 100
             else:
                 with open(tmp, "w", newline="", encoding="utf-8-sig") as f:
                     w = csv.writer(f)

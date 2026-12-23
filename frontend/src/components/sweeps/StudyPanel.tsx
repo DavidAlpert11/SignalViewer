@@ -17,6 +17,8 @@ import { conflictWords } from "../../sweeps/studyMerge";
 import type { CommonRow, Role, Study, StudyTable } from "../../sweeps/studyTypes";
 import SpaceView, { type SpacePoint } from "./SpaceView";
 import DemoView from "./DemoView";
+import { studyPlace } from "../../sweeps/program";
+import { Example } from "./Example";
 
 const ROLES: Role[] = ["shared", "scenario", "local", "output", "ignore"];
 const STUDY_EXT = ".svstudy.json";
@@ -26,11 +28,14 @@ const say = (text: string, kind: "info" | "error" = "info") => useApp.getState()
 const fmtVals = (v: Record<string, number | string> | null | undefined, lang: "en" | "he") =>
   v ? Object.entries(v).map(([k, x]) => `${k} = ${typeof x === "number" ? fmtNum(x, lang) : x}`).join(", ") : "";
 
-export async function saveStudyDialog(t: TFn, as = false): Promise<boolean> {
+/** Save the study; it has no file yet (or `as`: true, another file): asked where. "run": asked by a run that needs it. */
+export async function saveStudyDialog(t: TFn, as: boolean | "run" = false): Promise<boolean> {
   const st = useStudyPanel.getState();
   let path = st.path;
-  if (as || !path || st.demo) {
-    const p = await pickPath({ mode: "save", title: t("cpSaveTitle"), exts: [STUDY_EXT], defaultName: (st.study?.name || "study") + STUDY_EXT });
+  if (as === true || !path || st.demo) {
+    // no file yet: beside the program's folder (project/ for project/bin), by the program's name - and at a run, why now
+    const at = st.study && !path ? studyPlace(st.study) : null;
+    const p = await pickPath({ mode: "save", title: t(as === "run" ? "rxSaveFirst" : "cpSaveTitle"), exts: [STUDY_EXT], defaultName: (st.study?.name || at?.name || "study") + STUDY_EXT, startIn: at?.folder });
     if (!p) return false;
     path = p;
   }
@@ -152,7 +157,7 @@ function StudyEditor({ study }: { study: Study }) {
                     </select></div>
                 ))}</details>}
               <label className="afield"><span>{t("cpDrop")}</span>
-                <input dir="ltr" placeholder="wind = 10" value={Object.entries(tb.drop ?? {}).map(([k, v]) => `${k} = ${v.join(", ")}`).join("; ")}
+                <input dir="ltr" className="cp-drop" value={Object.entries(tb.drop ?? {}).map(([k, v]) => `${k} = ${v.join(", ")}`).join("; ")}
                   onChange={(e) => edit(tb.id, (x) => {
                     const d: Record<string, (number | string)[]> = {};
                     for (const part of e.target.value.split(";")) {
@@ -160,10 +165,10 @@ function StudyEditor({ study }: { study: Study }) {
                       if (k?.trim() && v?.trim()) d[k.trim()] = v.split(",").map((y) => y.trim()).filter(Boolean).map((y) => (Number.isFinite(Number(y)) ? Number(y) : y));
                     }
                     x.drop = d;
-                  })} /></label>
+                  })} /><Example say="leaveOut" text="wind = 10" /></label>
               <label className="afield"><span>{t("lpTemplate")}</span>
-                <textarea dir="ltr" rows={3} className="lp-tpl" placeholder={'{"run_id": "{{run_id}}", "Kp": {{Kp}}, "out": "{{study_dir}}/results/{{table}}/{{run_id}}.csv"}'}
-                  value={tb.params_template ?? ""} onChange={(e) => edit(tb.id, (x) => { x.params_template = e.target.value; })} /></label>
+                <textarea dir="ltr" rows={3} className="lp-tpl"
+                  value={tb.params_template ?? ""} onChange={(e) => edit(tb.id, (x) => { x.params_template = e.target.value; })} /><Example say="template" text={'{"run_id": "{{run_id}}", "Kp": {{Kp}}, "out": "{{study_dir}}/results/{{table}}/{{run_id}}.csv"}'} /></label>
               <button className="linkbtn danger" onClick={() => editStudy((s) => ({ ...s, tables: s.tables.filter((x) => x.id !== tb.id) }))}>{t("cpRemoveTable")}</button>
             </div>}
           </section>
@@ -191,16 +196,16 @@ function StudyEditor({ study }: { study: Study }) {
         );
       })}
       <label className="afield"><span>{t("cpSearchConstraints")}</span>
-        <input dir="ltr" placeholder="Kp * Ki < 3" value={(study.search?.constraints ?? []).join("; ")}
-          onChange={(e) => editStudy((s) => { s.search = { params: s.search?.params ?? {}, constraints: e.target.value.split(";").map((v) => v.trim()).filter(Boolean) }; return s; })} /></label>
+        <input dir="ltr" value={(study.search?.constraints ?? []).join("; ")}
+          onChange={(e) => editStudy((s) => { s.search = { params: s.search?.params ?? {}, constraints: e.target.value.split(";").map((v) => v.trim()).filter(Boolean) }; return s; })} /><Example say="where" field="conditions" /></label>
       <div className="cp-row"><span>{t("cpCombine")}</span>
         <select value={study.combine?.mode ?? "auto"} onChange={(e) => editStudy((s) => ({ ...s, combine: { ...(s.combine ?? {}), mode: e.target.value as "auto" } }))}>
           {(["auto", "minworst", "pareto"] as const).map((m) => <option key={m} value={m}>{t(`cpCombine_${m}`)}</option>)}</select></div>
       <h3>{t("lpHowRuns")}</h3>
       <p className="hint">{t("lpHowRunsHint")}</p>
       <label className="afield"><span>{t("lpCommand")}</span>
-        <textarea dir="ltr" rows={3} className="lp-cmd" placeholder={"python\n{{study_dir}}/my_sim.py\n{{params_file}}"} value={(study.launcher?.submit ?? []).join("\n")}
-          onChange={(e) => editStudy((s) => ({ ...s, launcher: { ...(s.launcher ?? {}), submit: e.target.value.split("\n").map((v) => v.trim()).filter(Boolean) } }))} /></label>
+        <textarea dir="ltr" rows={3} className="lp-cmd" value={(study.launcher?.submit ?? []).join("\n")}
+          onChange={(e) => editStudy((s) => ({ ...s, launcher: { ...(s.launcher ?? {}), submit: e.target.value.split("\n").map((v) => v.trim()).filter(Boolean) } }))} /><Example say="commandLines" text={"python\n{{study_dir}}/my_sim.py\n{{params_file}}"} /></label>
       <div className="cp-row"><span>{t("lpWhere")}</span>
         <select value={runWhere(study)} onChange={(e) => editStudy((s) => setRun(s, { where: e.target.value as RunWhere }))}>
           <option value="pc">{t("lpWhereLocal")}</option><option value="wrapper">{t("suWrapper")}</option><option value="farm">{t("lpWhereFarm")}</option></select>
@@ -212,8 +217,8 @@ function StudyEditor({ study }: { study: Study }) {
           <option value="round">{t("lpModeRound")}</option><option value="run">{t("lpModeRun")}</option></select></div>}
       {study.launcher?.results?.dir ? <div className="cp-row"><span>{t("lpResults")}</span><code dir="ltr">{resultsRead(study)}</code></div>
         : <label className="afield"><span>{t("lpResults")}</span>
-        <input dir="ltr" placeholder="results/{{table}}/{{run_id}}*" value={study.launcher?.results?.glob ?? ""}
-          onChange={(e) => editStudy((s) => ({ ...s, launcher: { ...(s.launcher ?? {}), results: { ...(s.launcher?.results ?? {}), glob: e.target.value } } }))} /></label>}
+        <input dir="ltr" value={study.launcher?.results?.glob ?? ""}
+          onChange={(e) => editStudy((s) => ({ ...s, launcher: { ...(s.launcher ?? {}), results: { ...(s.launcher?.results ?? {}), glob: e.target.value } } }))} /><Example say="files" text="results/{{table}}/{{run_id}}*" /></label>}
       <div className="cp-row"><span>{t("cpBatch")}</span>
         <input type="number" min={1} max={500} value={study.next?.batch ?? 20}
           onChange={(e) => editStudy((s) => ({ ...s, next: { ...(s.next ?? {}), batch: Math.max(1, Math.round(Number(e.target.value) || 20)) } }))} /></div>

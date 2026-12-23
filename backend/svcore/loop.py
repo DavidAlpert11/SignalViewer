@@ -473,6 +473,14 @@ class NotReady(L.LauncherError):
         self.info = {"checks": checks}
 
 
+def before_round(s: studies.Study, sets_given: bool = False, runs: bool = True) -> studies.Study:
+    """The one gate of every round, the page's and study-loop's: refused while the study has an error, and only then its
+    folders are taken and marked (D4 / E1: each run its own place, the study its own folders)."""
+    L.refuse_one_place(s)
+    refuse_errors(s, sets_given, runs)
+    return L.ready_to_send(s)
+
+
 def refuse_errors(s: studies.Study, sets_given: bool = False, runs: bool = True) -> None:
     """What Columns and Run say as an error stops the round here too, whoever asked for it. sets_given: the sets come with
     the question - the columns' own values are not what runs. runs: the app starts the program (else its command is not
@@ -491,8 +499,7 @@ def refuse_errors(s: studies.Study, sets_given: bool = False, runs: bool = True)
 def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
     """*Only write the files* (W15): the round the table shows, written into the study's history and one file per table
     into the round's folder, for a launcher of the user's own - nothing runs. The /api/sweeps/next-runs shape."""
-    s = L.ready_to_send(s)
-    refuse_errors(s, runs=False)
+    s = before_round(s, runs=False)
     up = upcoming(s)
     _as_shown(up, shown, "written")
     if up.kind != "new":
@@ -1221,8 +1228,7 @@ def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], cl
     in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
     study says). RN-2: the user's changes to this round's runs (`next.edited_runs`) are sent as they are and then
     dropped; shown: the proposal the page showed - another one now is not sent in its place."""
-    s = L.ready_to_send(s)                         # D4 / E1: each run its own place, the study its own folders
-    refuse_errors(s, sets_given=bool(manual and manual.get("sets")), runs=measure_fn is None)
+    s = before_round(s, sets_given=bool(manual and manual.get("sets")), runs=measure_fn is None)
     s = keep_target(keep_scales(s))                # an output weighted since the last round; the target's goal
     s, by_hand = (s, None) if manual or strategy else _edited_round(s, shown)
     if by_hand is not None:
@@ -1328,7 +1334,7 @@ def keep_scales(s: studies.Study) -> studies.Study:
 def samples_due(s: studies.Study, pts: Optional[List[Dict[str, Any]]] = None) -> bool:
     """MC adaptive: the next round gives the leaders more samples - as the last round's point says when it is that
     round's point, else judged now (a round run without its point: stopped, then merged by hand)."""
-    pts = points(s) if pts is None else pts
+    pts = counted_points(s) if pts is None else pts
     last = s.history[-1].round if s.history else 0
     if pts and pts[-1].get("round") == last:
         return bool(pts[-1].get("mc_open"))
@@ -1513,7 +1519,50 @@ def _read_points(path: str) -> List[Dict[str, Any]]:
 
 
 def points(s: studies.Study) -> List[Dict[str, Any]]:
+    """The points as each round wrote them (append_point, mark). What is shown or decided by: counted_points."""
     return _read_points(progress_path(s))
+
+
+_COUNTED: Dict[str, Tuple[Any, Dict[int, Tuple[Optional[float], Optional[Dict[str, Any]]]]]] = {}
+
+
+def counted_points(s: studies.Study) -> List[Dict[str, Any]]:
+    """A3: the points with the best after each round as the one ranking has it now - a round the user took out since
+    (`not_counted`, `left_out`) gives no best, neither in its own point (`counted` false) nor in the later ones. A point
+    of another goal stays as it was judged."""
+    pts = points(s)
+    out_ = studies.round_choice(s, "not_counted") | studies.round_choice(s, "left_out")
+    skip = out_ & {p.get("round") for p in pts}
+    if not skip:
+        return pts
+    now = goal_of(s)
+    key = (sorted(out_), now, [_stamp(f) for t in s.tables for f in s.table_files(t)], studies.stamp(s.path) if s.path else len(pts))
+    held = _COUNTED.get(_key(s))
+    best = held[1] if held is not None and held[0] == key else {}
+    _COUNTED[_key(s)] = (key, best)
+    rounds = [r.round for r in s.history]
+    res = []
+    for p in pts:
+        k = p["round"]
+        if k >= min(skip) and goal_same(p.get("goal"), now, s):
+            if k not in best:
+                then = replace(s, extra={**s.extra, "not_counted": sorted(out_ | {x for x in rounds if x > k})})
+                try:
+                    top = next((x for x in sweeps_common._rank(then, None)["rows"] if x["feasible"]), None)
+                except (sweeps_common.StudyError, OSError, ValueError):
+                    top = None
+                best[k] = (None, None) if top is None else (None if top["score"] is None else float(top["score"]), top["values"])
+            p = {**p, "best": best[k][0], "values": best[k][1]}
+        res.append({**p, "counted": False} if k in skip else p)
+    return res
+
+
+def _stamp(f: str) -> Any:
+    try:
+        st = os.stat(f)
+        return [f, st.st_mtime_ns, st.st_size]
+    except OSError:
+        return [f]
 
 
 def append_point(s: studies.Study, point: Dict[str, Any]) -> None:
@@ -1628,7 +1677,7 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
     # round's rows - SM-E19)
     asked = L.results_settings(s)["dir"] and L.results_settings(s)["clean"] == "ask"
     while (s.history[-1].round if s.history else 0) - start < limit and not _STOP.get(_key(s)):
-        pts = points(s)
+        pts = counted_points(s)
         # MC adaptive: while the leaders are not told apart, the next round gives them more samples
         # (RN-2: the first round of the press is the one the user changed by hand, when there is one)
         by_hand = (s.history[-1].round if s.history else 0) == start and round_edit.block(s) is not None
@@ -1647,9 +1696,9 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
             mark(s, exhausted=True, stop="exhausted")
             return 3
         code = out["code"] if out["code"] in (4, 5) else code
-        branches.apply_rule(s, points(s), s.tables[0].objective.sense if s.tables else "min")     # SX3: drop a branch
+        branches.apply_rule(s, counted_points(s), s.tables[0].objective.sense if s.tables else "min")     # SX3: drop a branch
         s = studies.load(s.path)
-        why = stop_reason(s, points(s), (s.history[-1].round if s.history else 0) - start, t0)
+        why = stop_reason(s, counted_points(s), (s.history[-1].round if s.history else 0) - start, t0)
         if why:
             if rules is not None:
                 mark(s, stop=why)
@@ -1947,7 +1996,7 @@ def _changes_or_none(s: studies.Study) -> Optional[Dict[str, Any]]:
 
 def progress(s: studies.Study) -> Dict[str, Any]:
     """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried."""
-    pts = points(s)
+    pts = counted_points(s)
     last = pts[-1] if pts else None
     other = study_lock.runner(s.path) if s.path else None       # E2: the command line (or another window) runs it
     running_now = busy(s) or L.running(s) or other is not None
@@ -1970,6 +2019,12 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     best = None if not last or last["values"] is None or changed else named_values(last["values"], s)
     if best is not None and set(best) != set(start_names(s)):
         best = None
+    tried_ = tried(s, ranked)
+    # one star: the ranking's own, as Results has it (a round taken out, a table joined since the last round)
+    top = next((x for x in ranked.get("rows") or [] if x["feasible"]), None)
+    score = last["best"] if last else None
+    if best is not None and "rows" in ranked:
+        best, score = (top["values"], top["score"]) if top is not None else (None, None)
     return {"study": s.name, "round": s.history[-1].round if s.history else 0, "running": running_now, "runner": other,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
@@ -1980,8 +2035,8 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
                         # MS-1: judged by the goal of now; the first round of another goal than the round before
                         "current": current[i], "new_goal": i > 0 and not goal_same(pts[i - 1].get("goal"), p.get("goal"), s),
-                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
-            "best": None if best is None or last is None else {"values": best, "score": last["best"]},
+                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict", "counted") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
+            "best": None if best is None or last is None else {"values": best, "score": score},
             "goal_changed": changed, "goal_since": since,
             "goal_was": goal_words(pts[first - 1].get("goal"), s) if since is not None else None,
             # the stop rule's target typed for another goal: not applied until it is typed again (or taken over)
@@ -1989,7 +2044,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             # (not while a round runs: the page shows it between rounds, and the poll stays light)
             "changes": None if running_now else _changes_or_none(s),
             "table_changes": [] if running_now else _table_changes_or_none(s),
-            "tried": tried(s, ranked), "warnings": ranked.get("warnings", []), "computed_on": ranked.get("computed_on"),     # C1: what the best was computed on
+            "tried": tried_, "warnings": ranked.get("warnings", []), "computed_on": ranked.get("computed_on"),     # C1: what the best was computed on
             "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,
                          "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": reads(s),

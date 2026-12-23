@@ -15,6 +15,7 @@ import { useCommands } from "../../sweeps/commands";
 import { programFolder, programText, setProgram } from "../../sweeps/program";
 import { notify, notifyError } from "../../sweeps/notify";
 import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { Example } from "./Example";
 
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
@@ -179,14 +180,14 @@ function RoundEnds({ farm }: { farm: boolean }) {
               title={t(`suReturnsTip_${r}`)} onClick={() => set({ returns: r })}>{t(`suReturns_${r}`)}</button>)}
           </div></div>
         <label className="su-row" title={t("suFailedGlobTip")}>{t("suFailedGlob")}
-          <Field num value={l.status?.failed_glob ?? ""} label={t("suFailedGlob")} className="su-failed-glob" ph="results/{{table}}/{{run_id}}.failed"
-            onDone={(v) => set({ failedGlob: v })} /></label>
+          <Field num value={l.status?.failed_glob ?? ""} label={t("suFailedGlob")} className="su-failed-glob"
+            onDone={(v) => set({ failedGlob: v })} /><Example say="files" text="results/{{table}}/{{run_id}}.failed" /></label>
         <label className="su-wide" title={t("suPollTip")}>{t("suPoll")}
-          <Field num value={pollText} label={t("suPoll")} className="su-poll" ph="squeue -h -o %j" onDone={(v) => set({ poll: v })} /></label>
+          <Field num value={pollText} label={t("suPoll")} className="su-poll" onDone={(v) => set({ poll: v })} /><Example say="queue" text="squeue -h -o %j" /></label>
         {!!pollText && <label className="su-row">{t("suPollMatch")}
-          <Field num value={poll.match ?? ""} label={t("suPollMatch")} className="su-poll-match" ph="{{run_id}}" onDone={(v) => set({ pollMatch: v })} /></label>}
+          <Field num value={poll.match ?? ""} label={t("suPollMatch")} className="su-poll-match" onDone={(v) => set({ pollMatch: v })} /><Example say="match" text="{{run_id}}" /></label>}
         <label className="su-wide" title={t("suCancelTip")}>{t("suCancel")}
-          <Field num value={commandText(l.cancel)} label={t("suCancel")} className="su-cancel" ph="scancel --name {{run_id}}" onDone={(v) => set({ cancel: v })} /></label>
+          <Field num value={commandText(l.cancel)} label={t("suCancel")} className="su-cancel" onDone={(v) => set({ cancel: v })} /><Example say="cancel" text="scancel --name {{run_id}}" /></label>
         <p className="card-meta">{t("suFarmEndsHint")}</p>
       </>}
     </fieldset>
@@ -253,7 +254,8 @@ function ProgramRow({ k }: { k: number }) {
     <div className="rn-row rn-program" data-found={found === true ? "1" : found === false ? "0" : ""} role="group" aria-label={t("rxProgram")}>
       <span className="rn-label">{t("rxProgram")} <FieldHelp field="program" /></span>
       <div className="rn-value"><div className="rn-field">
-        <Field num value={text} label={t("rxProgram")} className="su-program" ph={pc ? "C:/Tools/bin/Program.exe" : "sbatch"} onDone={(v) => editStudy((x) => setProgram(x, v))} />
+        <Field num value={text} label={t("rxProgram")} className="su-program" onDone={(v) => editStudy((x) => setProgram(x, v))} />
+          {pc ? <Example say="program" text="C:/Tools/bin/Program.exe" /> : <Example say="launcher" text="sbatch" />}
         {pc && found && <span className="rn-found ok" title={`${t("rnFound")} ${cwd}`}>✓ {t("rxFound")}</span>}</div>
         {!text && <p className="card-meta">{t("rnProgramHint")}</p>}
         {!!text && !pc && <p className="card-meta">{t(runWhere(study) === "wrapper" ? "lpWrapper" : "lpFarm")}</p>}

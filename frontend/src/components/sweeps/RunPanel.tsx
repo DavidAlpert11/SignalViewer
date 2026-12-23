@@ -26,6 +26,7 @@ import { useLastReport } from "../../sweeps/lastReport";
 import RoundNotices from "./RoundNotices";
 import { TableChanges } from "./ColumnValues";
 import { useCheck } from "../../sweeps/useHelp";
+import { newOutputs } from "../../sweeps/tried";
 import { saidText } from "../../sweeps/helpText";
 import NextTabs from "./RoundsView";
 import { useNextTable, useSentRound, useSentTable, type View } from "../../sweeps/roundTable";
@@ -41,6 +42,7 @@ import ConvergenceChart from "./ConvergenceChart";
 import LoopSection, { RunUntil } from "./LoopSection";
 import NextChoice, { Branches, PoolTake, StopWhen, StrategySelect } from "./NextChoice";
 import ScenarioChoice from "./ScenarioChoice";
+import { Example } from "./Example";
 
 let confirmedThisSession = false;                // W17: the launcher command is shown once per session
 /** The round the main button runs, and whether it is round 1 of a study from nothing. */
@@ -95,7 +97,7 @@ function OwnRounds() {
   return (
     <>
       <RunHow k={k}><SelectedRun k={k} s={table} /></RunHow>
-      <NextRound table={table} stop={stop} onTried={setTried} />
+      <NextRound table={table} stop={stop} tried={tried} onTried={setTried} />
       {tried && <TryAnswer r={tried} onClose={() => setTried(null)} />}
       <NextTabs table={table} />
       <Advanced><RoundsMore k={k} table={table} stopped={stop.stopped} /></Advanced>
@@ -141,7 +143,7 @@ function TryOne({ table, missing, main, onTried }: { table: TableState; missing:
   const t = useT();
   const [busy, setBusy] = useState(false);
   const go = async () => {
-    if (isUnsaved() || !useSweeps.getState().common.path) { if (!(await saveStudyDialog(t))) return; }
+    if (isUnsaved() || !useSweeps.getState().common.path) { if (!(await saveStudyDialog(t, "run"))) return; }
     const path = useSweeps.getState().common.path;
     if (!path) return;
     setBusy(true); onTried(null);
@@ -223,7 +225,7 @@ function OtherWays({ table }: { table: TableState }) {
   const path = useSweeps((s) => s.common.path);
   const [busy, setBusy] = useState(false);
   const write = async () => {
-    if (!path || isUnsaved()) { if (!(await saveStudyDialog(t))) { notify(t("cpSaveFirst"), "error"); return; } }
+    if (!path || isUnsaved()) { if (!(await saveStudyDialog(t, "run"))) { notify(t("cpSaveFirst"), "error"); return; } }
     setBusy(true);
     try {
       const n = await suggestNext(table.next.busy ? undefined : table.next.t?.proposal);          // the round the table shows, or nothing
@@ -235,7 +237,7 @@ function OtherWays({ table }: { table: TableState }) {
   const hasCmd = !!study.launcher?.submit?.length;
   const written = !!study.history?.some((h) => h.proposals.some((x) => x.state === "pending"));
   const runThem = async () => {
-    if (!path || isUnsaved()) { if (!(await saveStudyDialog(t))) return; }
+    if (!path || isUnsaved()) { if (!(await saveStudyDialog(t, "run"))) return; }
     try {
       const cmd = await launcherCommand();
       // A1: what the app noticed in the command (a column named like a built-in placeholder), above the command - asked
@@ -270,7 +272,7 @@ function OtherWays({ table }: { table: TableState }) {
 
 /** The round the main button runs: what the rounds so far say, what is missing for it (each a link to where it is given),
  *  the bar, and what was typed since the last round. */
-function NextRound({ table, stop, onTried }: { table: TableState; stop: Stop; onTried: (r: TryRun | null) => void }) {
+function NextRound({ table, stop, tried, onTried }: { table: TableState; stop: Stop; tried: TryRun | null; onTried: (r: TryRun | null) => void }) {
   const t = useT();
   const study = useSweeps((s) => s.common.study)!;
   const { k, first, again, running } = useRound();
@@ -279,7 +281,10 @@ function NextRound({ table, stop, onTried }: { table: TableState; stop: Stop; on
   const { miss, elsewhere, stopped, quiet } = stop;
   const report = useLastReport(useSweeps((s) => s.common.loopProgress));
   const unmatched = report?.match?.state === "unmatched" && !roundChoice(study, "left_out").includes(report.round);
-  const tryFirst = first && !running && !miss.length && !hasGoal(study) && !knowsOutputs(study);
+  // one black button at a time, the next thing to do: try one run -> add what it wrote -> say what is best -> run
+  const goal = hasGoal(study), outputsKnown = knowsOutputs(study), toAdd = !!tried?.rows && newOutputs(tried, study).length > 0;
+  const tryFirst = first && !running && !miss.length && !goal && !outputsKnown && !toAdd;
+  const goalFirst = !running && !miss.length && !goal && outputsKnown && !toAdd;
   const setup = miss.filter((m) => m !== "command");
   const nx = table.next.t, c = nx?.counts;
   const known = !!nx && !table.next.busy && nx.total > 0;
@@ -304,9 +309,9 @@ function NextRound({ table, stop, onTried }: { table: TableState; stop: Stop; on
         <button className="linklike rc-check-go" onClick={() => goFlow("columns")}>{t("rxToColumns")}</button></div>)}
       {r.noValues.scenarios.length > 0 && <p className="card-meta sw-warn rc-no-values">{t("rcNoValues", { list: r.noValues.scenarios.join(", ") })}{" "}
         <button className="linklike" onClick={() => goFlow("columns")}>{t("rcNoValuesGo")}</button></p>}
-      {!hasGoal(study) && <GoalNeeded first={first} outputs={!tryFirst} />}
+      {!goal && !toAdd && <GoalNeeded first={first} outputs={!tryFirst} main={goalFirst} />}
       <LoopSection k={k} first={first} stopped={stopped} missing={quiet} runs={nx && nx.total > 0 && !running ? c!.runs : null}
-        shown={known ? nx.proposal : undefined} takes={takes} tryFirst={tryFirst} unmatched={unmatched} tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />} />
+        shown={known ? nx.proposal : undefined} takes={takes} quietRun={tryFirst || goalFirst || toAdd} unmatched={unmatched} tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />} />
       {!running && typed && <TypedSaid typed={typed} />}
       {!running && <TableChanges />}
       {first && !setup.length && <TakeNotes />}
@@ -378,10 +383,12 @@ function TakeFromEnvelope() {
     <span className="tk" data-how={how}>
       <select className="tk-how" value={how} aria-label={t("tkTake")} title={t(HOWS.find((h) => h.how === how)!.tip)} onChange={(e) => choose(e.target.value as RoundPick["how"] | "grid")}>
         {HOWS.map((h) => <option key={h.key} value={h.how}>{t(h.key)}</option>)}</select>
-      {how === "where" && <Field num value={pick?.where ?? ""} label={t("tkWhere")} ph={t("tkWherePh")} className="tk-where" onDone={(v) => setTake({ ...pick!, where: v.trim() })} />}
+      {how === "where" && <Field num value={pick?.where ?? ""} label={t("tkWhere")} className="tk-where" onDone={(v) => setTake({ ...pick!, where: v.trim() })} />}
+      {how === "where" && <Example say="where" field="conditions" />}
       {how === "where" && <FieldHelp field="conditions" />}
-      {pick && how !== "all" && <Field num value={pick.n ? String(pick.n) : ""} label={t("tkN")} className="tk-n" ph={how === "where" ? "∞" : "20"}
+      {pick && how !== "all" && <Field num value={pick.n ? String(pick.n) : ""} label={t("tkN")} className="tk-n" ph={how === "where" ? "∞" : undefined}
         onDone={(v) => setTake({ ...pick, n: v.trim() && Number.isFinite(+v) ? Math.max(1, Math.round(+v)) : null })} />}
+      {pick && how !== "all" && how !== "where" && <Example say="howMany" text="20" />}
       {pick && how !== "all" && how !== "where" && <FieldHelp field="round_size" onPut={(v) => setTake({ ...pick, n: Number(v) })} />}
     </span>
   );
@@ -412,12 +419,13 @@ function TakeNotes() {
 
 /** SF1 / EV0d: the loop ranks the sets, so it needs a goal - said in Columns and goal; here one line of the round's card
  *  while there is none. D6: before the outputs are known there is nothing to say a goal of - one run shows them first. */
-function GoalNeeded({ first, outputs }: { first: boolean; outputs: boolean }) {
+function GoalNeeded({ first, outputs, main }: { first: boolean; outputs: boolean; main: boolean }) {
   const t = useT();
   return (
     <section className="rc-goal" data-goal="0" data-outputs={outputs ? "1" : "0"}>
       <span className="card-meta">{t(!outputs ? "rxNoOutputs" : first ? "glNeedFirst" : "glNeed")}</span>{" "}
-      {outputs && <button className="linklike rc-to-goal" onClick={() => goFlow("columns")}>{t("suOpenGoal")} →</button>}
+      {outputs && (main ? <button className="btn primary sm rc-to-goal" onClick={() => goFlow("columns")}>{t("rxSetGoal")}</button>
+        : <button className="linklike rc-to-goal" onClick={() => goFlow("columns")}>{t("suOpenGoal")} →</button>)}
     </section>
   );
 }

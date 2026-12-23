@@ -303,8 +303,20 @@
      ]
     },
     "not_typed": {
-     "type": "integer",
-     "description": "D1: the last round's number - the values typed since do not decide the next round, the strategy does"
+     "type": "object",
+     "properties": {
+      "round": {
+       "type": "integer"
+      },
+      "values": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       }
+      }
+     },
+     "additionalProperties": true,
+     "description": "D1: another way was chosen after round `round` with these values typed (search.params texts): the strategy decides the next round, not the values typed since; values typed after it do again"
     },
     "strategy": {
      "enum": [
@@ -980,6 +992,17 @@
      },
      "folder": {
       "type": "string"
+     },
+     "program": {
+      "type": "object",
+      "properties": {
+       "name": {"type": "string"},
+       "size": {"type": "integer"},
+       "mtime": {"type": "number"},
+       "sha256": {"type": "string"},
+       "mixed": {"type": "boolean", "description": "Some of its runs were sent again with another file."}
+      },
+      "description": "The program file the round ran (for `python x.py` the script), no folder: a round of another one is said. Optional."
      },
      "proposals": {
       "type": "array",

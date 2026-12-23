@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { programText, readProgram, restText, setProgram, setRest, splitProgram } from "./program";
+import { programText, readProgram, restText, setProgram, setRest, splitProgram, studyPlace } from "./program";
 import { newSetupStudy, setRun, setRunOptions } from "./setup";
 import type { Study } from "./studyTypes";
 
@@ -62,5 +62,16 @@ describe("the command split into its program and the rest (RN-2)", () => {
     const y = setProgram(per, "C:/T/Q.exe");
     expect(y.launcher?.submit?.[0]).toBe("C:/T/Q.exe");
     expect(y.launcher?.workdir?.per_run).toBe(true);
+  });
+});
+
+describe("where a study is first saved", () => {
+  const of = (submit: string[], folder?: string) => studyPlace({ version: 1, tables: [], launcher: { submit, submit_mode: "run", ...(folder ? { workdir: { folder } } : {}) } } as never);
+  it("beside its program's folder, by the program's name", () => {
+    expect(of(["Program", "-o", "x"], "/w/project/bin")).toEqual({ name: "Program", folder: "/w/project" });
+    expect(of(["Program.exe"], "C:\\Tools\\MySim\\bin")).toEqual({ name: "Program", folder: "C:\\Tools\\MySim" });
+    expect(of(["Program.exe"], "C:\\bin")).toEqual({ name: "Program", folder: "C:\\bin" });
+    expect(of(["python", "sim.py"], "/w/p/src")).toEqual({ name: "sim", folder: "/w/p" });
+    expect(of(["{{study_cli}}", "wrap", "{{study_dir}}/a.py"]).name).toBeUndefined();
   });
 });
