@@ -218,3 +218,43 @@ def test_what_a_results_table_looks_like_is_beside_open_files(pg):
     assert box.locator("tbody tr").count() == 4 and "What a results table looks like" in box.inner_text()
     pg.keyboard.press("Escape")
     box.wait_for(state="detached")
+
+
+SLOW = "import time; time.sleep(%s)\n"
+VIEW = "window.__svSweeps.doc()?.view.step"
+
+
+@pytest.mark.parametrize("seconds", [0, 2])
+def test_every_round_ends_in_results_by_itself(pg, seconds):
+    """The owner's own path: a pasted line, one run tried, its outputs added, the goal, the round - and Results is there with
+    the table open, whatever the program takes; a later round too. Quick: the round is over before the page asked once."""
+    folder = _program(pg)
+    with open(os.path.join(folder, "sim.py"), "w") as f:
+        f.write(SLOW % seconds + PROG)
+    _to_sweeps(pg)
+    pg.locator(".ss-line").fill(f"{sys.executable} {folder}/sim.py -o stat/round_1 -per 7 -perdata 3 azimuth 40 distance 1500 wind 0")
+    for name, values, kind in (("azimuth", "20 to 100 step 20", "param"), ("distance", "1500, 2000", "param"), ("wind", "0, 5", "hold")):
+        _row(pg, name).locator(".ss-values").fill(values)
+        _row(pg, name).locator(f"[data-kind={kind}]").click()
+    pg.wait_for_selector(".ss-go:enabled")
+    pg.locator(".ss-go").click()
+    pg.wait_for_selector(".pl-cols tr[data-col=wind]")
+    _flow(pg, "next")
+    pg.locator(".su-try").click()                                              # not saved yet: asked where, then tried
+    save_as(pg, f"path{seconds}.svstudy.json", pg.env["out"])
+    pg.locator(".su-tried-add").click(timeout=60000)
+    pg.wait_for_function(f"{STUDY}.study.tables[0].roles.miss === 'output'")
+    _flow(pg, "columns")
+    pg.locator(".pl-cols tr[data-col=miss] select.pg-opt").select_option("min")
+    pg.wait_for_function(f"{STUDY}.study.tables[0].objective.expr === 'miss'")
+    _flow(pg, "next")
+    for k in (1, 2):
+        pg.locator(".rc-run:enabled").click()
+        if pg.locator(".dialog.small .btn.primary").count():
+            pg.locator(".dialog.small .btn.primary").click()
+        pg.wait_for_function(f"{STUDY}.loopProgress?.points.length === {k} && !{STUDY}.loopProgress.running", timeout=120000)
+        pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=15000)
+        pg.wait_for_function(f"{VIEW} === 'results'", timeout=15000)               # the table is open, not "No table open"
+        assert pg.locator(".sw-no-runs").count() == 0
+        if k == 1:
+            _flow(pg, "next")

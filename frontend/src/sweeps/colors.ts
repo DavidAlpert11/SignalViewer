@@ -40,6 +40,8 @@ const PALETTE = ["#6fa8ff", "#c79bf2", "#4cc38a", "#ef6b73", "#5fd0d6", "#f2a93b
 export const category = (i: number) => (Number.isFinite(i) ? PALETTE[((i % PALETTE.length) + PALETTE.length) % PALETTE.length] : "rgb(128,128,128)");
 
 export const HOLDS = "#2f9e68";   // B7: what holds is the ok green (readable on both themes), not the cursor's amber
+/** a line with no colour of its own: nothing is said about it */
+export const PLAIN = "#6f8fb3";
 export const FAILS = "#7f8b9a";
 
 /** Columns that are yes / no (1 / 0): coloured as holds / the others, shown as two categories. */

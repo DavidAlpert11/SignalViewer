@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from svcore import counted, loop, next_sets, run_pool
+from svcore import counted, launcher, loop, next_sets, run_pool, study_edit
 from svcore import study as S
 from svcore import sweeps_common as SC
 from svcore.sweep.evaluate import answer, prepare
@@ -236,6 +236,39 @@ def test_near_refines_a_range_in_whole_numbers_inside_it(tmp_path):
     typed = {"text": "0:5:20", "fractions": True}
     assert next_sets._refined(S.SearchParam(values=[0, 5, 10, 15, 20], extra=typed)).step == 0.5
     assert loop.start_sets(study(tmp_path, ONE, text="40:20:100", winds=False))[1].ravel().tolist() == [40, 80, 100]     # round 1: what was typed
+
+
+def test_near_refines_the_range_as_the_screen_writes_it(tmp_path):
+    """The screen and the readers keep a range as its bounds and step beside the text (`20 to 100 step 20`), not as values:
+    near the best said "nothing is left" when all of them were run."""
+    rows = [(1, v, 0, abs(v - 60) + 2.0, "done") for v in (20, 40, 60, 80, 100)]
+    s = study(tmp_path, rows, winds=False)
+    d = study_edit.set_values(S.to_dict(s), "az", "20 to 100 step 20")
+    assert d["search"]["params"]["az"]["step"] == 20 and not d["search"]["params"]["az"].get("values")
+    r = client.post("/api/sweeps/round", json={"study": d, "study_path": s.path}).json()
+    got = [x["values"]["az"] for x in r["rows"]]
+    assert r["kind"] == "new" and got and all(20 <= v <= 100 and v == round(v) for v in got) and any(v % 20 for v in got)
+
+
+def test_a_new_study_beside_another_starts_with_its_round_1(tmp_path):
+    """E1 / A5: its folder is the other study's, whose results were read as its own - "no goal yet" instead of round 1."""
+    study(tmp_path, ONE, winds=False)
+    os.replace(tmp_path / "next" / "collected_T1.csv", tmp_path / "next" / "round_1" / "collected_T1.csv")
+    (tmp_path / "next" / launcher.MARK).write_text(json.dumps({"study": "../t.svstudy.json", "path": str(tmp_path / "t.svstudy.json"), "name": "t"}))
+    d = study_edit.set_values(study_edit.add_column(study_edit.new_study("b"), "x", "param", "1, 2"), "x", "1, 2")
+    (tmp_path / "b.svstudy.json").write_text(json.dumps(d))
+    up = loop.upcoming(S.load(str(tmp_path / "b.svstudy.json")))
+    assert (up.round, [p.values["x"] for p in up.runs]) == (1, [1, 2])
+
+
+def test_the_progress_of_a_running_round_with_no_goal(tmp_path):
+    """The owner's first round has none: the first runs back while others run made the progress fail, and the page lost the round."""
+    s = study(tmp_path, ONE, winds=False, limits=())
+    s.tables[0].objective.expr = ""
+    ranked: dict = {}
+    loop.tried(s, ranked)
+    assert ranked["computed_on"]["rounds"] == [1] and "counts" not in ranked
+    assert loop.so_far(s, {"round": 1, "done": 1, "sent": 3}, ranked) is None
 
 
 def test_near_never_refines_a_typed_list(tmp_path):

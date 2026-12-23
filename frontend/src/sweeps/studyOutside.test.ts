@@ -162,6 +162,35 @@ describe("the open table of a study follows it (A3)", () => {
   });
 });
 
+describe("a round that is over before the page asked (rule G)", () => {
+  for (const rounds of [1, 3]) it(`its results are brought in, whoever saw its progress first (${rounds})`, async () => {
+    server.file = study({ history: [] });
+    await S.openStudyFile("/x/new.svstudy.json");
+    const over = { points: Array.from({ length: rounds }, (_, i) => ({ round: i + 1 })), running: false, runner: null };
+    server.answers["/api/sweeps/loop"] = async () => {
+      server.answers["/api/sweeps/loop/progress"] = () => over;
+      await S.refreshLoop();                                       // the file's own watch, an edit...
+      return over;
+    };
+    await S.loopAction("next");
+    server.asked = [];
+    await vi.waitFor(() => expect(server.asked).toContain("/api/sweeps/study/tables"), { timeout: 3000 });
+  });
+});
+
+describe("an answer missed while a round runs", () => {
+  it("is asked for again: the round's end is seen", async () => {
+    server.file = study({ history: [] });
+    await S.openStudyFile("/x/new.svstudy.json");
+    server.answers["/api/sweeps/loop"] = () => ({ points: [], running: true, runner: null });
+    let n = 0;
+    server.answers["/api/sweeps/loop/progress"] = () => { if (!n++) throw new Error("away"); return { points: [{ round: 1 }], running: false, runner: null }; };
+    await S.loopAction("next");
+    await vi.waitFor(() => expect(now().loopProgress?.running).toBe(false), { timeout: 4000 });
+    expect(now().error).toBe("");
+  });
+});
+
 describe("another study shows nothing of the one before (A5)", () => {
   it("its tables, progress and late answers are gone; a table opened alone stays", async () => {
     useSweeps.setState({ studies: [table("A"), table("B")] });

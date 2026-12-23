@@ -17,14 +17,14 @@ import { Icon } from "../../icons";
 import { openMenu } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
 import { useT, type TFn, type TKey } from "../../i18n";
-import { category, FAILS, FLAG_COLS, HOLDS } from "../../sweeps/colors";
+import { category, FAILS, FLAG_COLS, HOLDS, PLAIN } from "../../sweeps/colors";
 import { hasFilter } from "../../sweeps/filters";
 import { ownFilters } from "../../sweeps/tabs";
 import type { Col, DeskPane, Filter, PaneKind } from "../../sweeps/model";
 import { fmtValue, labelOf, niceTicks } from "../../sweeps/scales";
 import { boxStats, histogram, pearson, spearman } from "../../sweeps/stats";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { axisChoices, colLabel, mapSpec, reorderedAxes, scaleOf, shownAxes } from "../../sweeps/view";
+import { axisChoices, colLabel, colourOf, mapSpec, reorderedAxes, scaleOf, shownAxes } from "../../sweeps/view";
 import { MapPanel } from "./MapView";
 import ParallelPlot from "./ParallelPlot";
 import { ShapePane } from "./ShapePane";
@@ -100,7 +100,7 @@ function seriesOf(cols: Map<string, Col>, colorBy: string | null, t: TFn): { cod
     return { code: (r) => (Number.isFinite(c.values[r]) ? c.values[r] : labels.length), names: [...labels, t("swNoGroup")],
       colours: [...labels.map((_, i) => category(i)), FAILS] };
   }
-  return { code: () => 0, names: [""], colours: [HOLDS] };
+  return { code: () => 0, names: [""], colours: [PLAIN] };
 }
 
 export default function Desk({ study }: { study: Study }) {
@@ -309,7 +309,7 @@ function Histogram({ study, column, group }: { study: Study; column: string; gro
   const t = useT();
   const { cols, n, kept, inGroup } = useRows(study, group);
   const c = cols.get(column);
-  const ser = seriesOf(cols, study.view.colorBy, t);
+  const ser = seriesOf(cols, colourOf(study), t);
   const [drag, setDrag] = useState<[number, number] | null>(null);
   // not every run on the page (All runs above the cap): the counts of every run, from the server (FT6)
   const srv = useRunCharts(study, group, { hist: { column, bins: BINS } });
@@ -381,7 +381,7 @@ function BoxPlot({ study, column, group }: { study: Study; column: string; group
   const t = useT();
   const { cols, n, kept } = useRows(study, group);
   const c = cols.get(column);
-  const ser = seriesOf(cols, study.view.colorBy, t);
+  const ser = seriesOf(cols, colourOf(study), t);
   const srv = useRunCharts(study, group, { box: { column } });            // every run, when the page has only some (FT6)
   if (!c || c.kind !== "num") return <p className="empty-note">{t("swPaneNeedsNumber")}</p>;
   if (srv.partial && !srv.data?.box) return <p className="empty-note">{t("swReading")}</p>;
@@ -430,7 +430,7 @@ const corrFill = (r: number) => (Number.isFinite(r) ? (r >= 0 ? `rgba(199,155,24
 function Matrix({ study, columns, corr, group }: { study: Study; columns: string[]; corr: "pearson" | "spearman"; group?: string }) {
   const t = useT();
   const { cols, n, kept } = useRows(study, group);
-  const ser = seriesOf(cols, study.view.colorBy, t);
+  const ser = seriesOf(cols, colourOf(study), t);
   const cs = columns.map((c) => cols.get(c)).filter((c): c is Col => !!c);
   const k = cs.length;
   // not every run on the page (All runs above the cap): the numbers and each cell's points of every run (FT6)
@@ -565,7 +565,7 @@ function LinesPane({ study, group }: { study: Study; group?: string }) {
   const runs = v.mode === "runs" ? study.answer?.runs : undefined;
   if (group && group !== "all" && (runs?.sampled || runs?.density)) return <p className="empty-note">{t("swPaneGroupAboveCap")}</p>;
   return (
-    <ParallelPlot cols={cols} n={n} axes={axes} scaleOf={scale} reversed={v.reversed} colorBy={v.colorBy && cols.has(v.colorBy) ? v.colorBy : null}
+    <ParallelPlot cols={cols} n={n} axes={axes} scaleOf={scale} reversed={v.reversed} colorBy={cols.has(colourOf(study) ?? "") ? colourOf(study) : null}
       filters={ownFilters(study)} keep={kept} highlight={null} labelOf={(a) => colLabel(t, study, a)} height={280}
       density={runs?.density ?? null} keptTotal={runs?.density || runs?.sampled ? runs.kept : undefined}
       onPick={(r) => st.setView({ pinned: setOf(r) })} onFilter={(name, f) => st.setFilter(name, f)} onAxisMenu={() => {}}

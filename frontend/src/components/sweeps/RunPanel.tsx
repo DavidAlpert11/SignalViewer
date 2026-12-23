@@ -331,7 +331,7 @@ function RoundMath({ nx }: { nx: NextTable }) {
   const held = planColumns(study).filter((x) => (x.role === "hold" || x.role === "assume") && nx.columns.some((y) => y.name === x.name)).map((x) => x.name);
   const whole = Number.isInteger(times) && !c.added && !c.off;                 // runs unticked or added: the button's number says it
   const said = [c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: fmtInt(c.sets, lang) }),
-    ...(whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: `\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: `\u2068${held.join(", ")}\u2069` })] : []),
+    ...(whole && times > 1 && nx.tables.length > 1 ? [t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: `\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: `\u2068${held.join(", ")}\u2069` })] : []),
     ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
   const fresh = Object.entries(nx.new_values ?? {}), many = fresh.length > 1;
   const list = fresh.map(([n, v]) => `${many ? `${n} ` : ""}${v.values.map((x) => (typeof x === "number" ? Number(x.toPrecision(6)) : x)).join(", ")}${v.count > v.values.length ? ", …" : ""}`).join(" · ");

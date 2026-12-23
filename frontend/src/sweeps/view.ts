@@ -318,6 +318,8 @@ export function tableOptions(t: TFn, s: Study): { id: string; label: string; gro
 const showKey = (v: View): string => v.show ?? (v.onlyHolding === false ? "all" : "holds");
 /** Is the active goal without any limit: nothing judged, so no set "holds" or "fails" (review C1) */
 export const noGoal = (s: Study): boolean => !s.question.conditions.length;
+/** What colours the lines and points: with no limit nothing holds or fails, so the goal does (none yet: one plain colour). */
+export const colourOf = (s: Study): string | null => (s.view.colorBy !== "#holds" || !noGoal(s) ? s.view.colorBy : s.question.goal ? "#goal" : null);
 /** showKey for a study: with no limit in the goal "holds" / "fail" mean nothing - every set is shown */
 export const showKeyOf = (s: Study): string => { const k = showKey(s.view); return noGoal(s) && (k === "holds" || k === "fail") ? "all" : k; };
 /** The sets shown, as a mask over the answer's sets (null: every one). */

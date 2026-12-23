@@ -934,6 +934,8 @@ def wants_samples(s: studies.Study, rk: Optional[Dict[str, Any]] = None) -> bool
 
 
 def _tables_empty(s: studies.Study) -> bool:
+    if not s.history and s.path:
+        s = L.claimed(s)[0]                 # E1: what is there may be another study's rounds - this one starts beside them
     return all(not s.table_files(t) for t in s.tables)
 
 
@@ -1963,7 +1965,7 @@ def so_far(s: studies.Study, now: Dict[str, Any], ranked: Dict[str, Any]) -> Opt
     """U5: the best while the round runs: {round, back, sent, best, held, of, at} - no star: some of it is still to come. None:
     nothing of this round is in the ranking yet."""
     on = ranked.get("computed_on") or {}
-    if now["round"] not in (on.get("rounds") or []):
+    if now["round"] not in (on.get("rounds") or []) or "counts" not in ranked:          # (no goal yet: nothing is ranked)
         return None
     top = next((x for x in ranked.get("rows") or [] if x["feasible"]), None)
     try:
@@ -2229,7 +2231,8 @@ def progress(s: studies.Study) -> Dict[str, Any]:
                         # MS-1: judged by the goal of now; the first round of another goal than the round before
                         "current": current[i], "new_goal": i > 0 and not goal_same(pts[i - 1].get("goal"), p.get("goal"), s),
                         **({k: p[k] for k in ("samples", "mc_open", "mc_verdict", "counted") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
-            "best": None if best is None or last is None else {"values": best, "score": score},
+            # (SX3: the best has no value of another branch's parameters)
+            "best": None if best is None or last is None else {"values": {k: v for k, v in best.items() if v is not None}, "score": score},
             "goal_changed": changed, "goal_since": since,
             "goal_was": goal_words(pts[first - 1].get("goal"), s) if since is not None else None,
             # the stop rule's target typed for another goal: not applied until it is typed again (or taken over)

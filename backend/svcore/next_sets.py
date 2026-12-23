@@ -73,9 +73,14 @@ def _refined(p: studies.SearchParam) -> studies.SearchParam:
     its last. Whole numbers stay whole, unless the user allows fractions (`fractions` on the parameter). A typed list
     (`10, 20, 40`), a linked parameter and values the study file lists are taken as they are: never refined."""
     text = str(p.extra.get("text") or "").strip()
-    if p.values is None or p.extra.get("link") or "," in text or ";" in text or text.count(":") != 2 or len(p.values) < 2:
+    if p.extra.get("link") or "," in text or ";" in text or text.count(":") != 2:
         return p
-    v = np.sort(np.asarray(p.values, float))
+    given = p.values
+    if given is None and p.step and p.min is not None and p.max is not None and not p.log:     # as the screen writes a range: its bounds and step
+        given = [p.min + i * p.step for i in range(int((p.max - p.min) / p.step + 1e-9) + 1)]
+    if given is None or len(given) < 2:
+        return p
+    v = np.sort(np.asarray(given, float))
     step = float(np.min(np.diff(v)))
     whole = bool((v == np.round(v)).all()) and not p.extra.get("fractions")
     fine = next((step / d for d in REFINE if float(step / d).is_integer()), 1.0) if whole else step / 10
