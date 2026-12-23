@@ -413,7 +413,12 @@ export interface Answer {
   warnings?: import("./stripApi").StripWarning[];
   /** SF-1 (C4): inputs that vary and are not used, and their values in the best set's runs */
   leftOut?: LeftOut[];
+  /** SF-8: what the answer says in a few sentences (backend/svcore/sweep/conclude.py); worded by i18n cc_<code> */
+  conclude?: Conclude;
 }
+/** One sentence of the server's: its words are i18n/sweepsConclude.ts cc_<code>; `goal` "#score": cc_score. */
+export interface Concluded { code: string; args: Record<string, string | number | string[] | { input: string; side: string; value: number }[]>; text: string }
+export interface Conclude { said: Concluded[]; facts: Concluded[]; split: Concluded | null; silent: string }
 export interface LeftOut { column: string; values: number; at: (string | number)[] }
 interface MissedBest { params: Record<string, string | number | null>; goal: number | null; at?: Record<string, string | number | null> }
 export interface Missed {

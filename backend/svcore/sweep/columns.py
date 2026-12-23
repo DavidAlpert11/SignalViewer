@@ -111,7 +111,8 @@ def _launched(names: set) -> bool:
 
 
 def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
-          moves_with: Optional[Callable[[str, str], float]] = None) -> List[Dict]:
+          moves_with: Optional[Callable[[str, str], float]] = None,
+          crossed: Optional[Callable[[List[str], str], bool]] = None) -> List[Dict]:
     """SF-1: the ONE guess of the columns' roles - the page, the command line and a study made from a table - from the
     names and the data together, each with its reason: {role, why: {code, args}} (the page says it by the code).
 
@@ -120,6 +121,8 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
     results repeat too: the outputs begin at the first name that reads as a result, with inputs before it. A name alone
     never makes a column a parameter against its data: `moves_with` (the rank correlation of two columns) finds a
     many-valued column that follows a parameter - a result with an unknown name.
+    `crossed`: every value of a column was run with every combination of those before it, equally often - only an input
+    is (a `delay` of 7 values over a full grid was taken for a result by its name).
     seeds=False: the guess before Monte Carlo (a seed column is a scenario) - a study saved before it keeps its ranking."""
     names = {c["name"] for c in cols}
     app = _launched(names)
@@ -175,7 +178,7 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
             if _sure_result(c):
                 hit = not any(not _sure_result(x) and (_IN_NAME.search(x["name"]) or (_HOLD_NAME.search(x["name"]) and _grid_like(x, rows))) for x in later)
             elif _OUT_MAYBE.search(c["name"]):
-                hit = measured(i) or all(_sure_result(x) or _OUT_MAYBE.search(x["name"]) or _counting(x, rows) for x in later)
+                hit = measured(i) or not (crossed is not None and crossed([cols[j]["name"] for j in plain[:k]], c["name"])) and all(_sure_result(x) or _OUT_MAYBE.search(x["name"]) or _counting(x, rows) for x in later)
             else:
                 hit = False
             if hit:
@@ -270,6 +273,14 @@ def _rank_corr(df: pd.DataFrame) -> Callable[[str, str], float]:
     return f
 
 
+def _crossed(df: pd.DataFrame) -> Callable[[List[str], str], bool]:
+    def f(before: List[str], name: str) -> bool:
+        n = df.groupby([*before, name], observed=True, dropna=False).size()
+        return len(n) >= 6 and bool((n == n.iloc[0]).all()) and df[name].nunique(dropna=False) >= 2 \
+            and len(n) == df[name].nunique(dropna=False) * len(df[before].drop_duplicates())
+    return f
+
+
 def describe(df: pd.DataFrame, seeds: bool = True, source: str = "") -> List[Dict]:
     """Every column described, with its guessed role, the reason (`why`) and scale. `source`: the name a merge gave its
     column of tables, when it is not `_source`."""
@@ -282,7 +293,7 @@ def describe(df: pd.DataFrame, seeds: bool = True, source: str = "") -> List[Dic
             cols = list(ex.map(lambda c: describe_column(df[c], rows), df.columns))
     else:
         cols = [describe_column(df[c], rows) for c in df.columns]
-    for c, g in zip(cols, guess(cols, rows, seeds, source or df.attrs.get("source") or SOURCE, _rank_corr(df))):
+    for c, g in zip(cols, guess(cols, rows, seeds, source or df.attrs.get("source") or SOURCE, _rank_corr(df), _crossed(df))):
         c["role"], c["why"] = g["role"], g["why"]
         c["scale"] = guess_scale(c)
     return cols

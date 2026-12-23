@@ -91,6 +91,9 @@ def cmd_rank(a: argparse.Namespace) -> int:
         iv = row.get("mc") or {}
         ci = f"  [95 %: {iv['ci_low']:.4g} .. {iv['ci_high']:.4g}, {iv['n']} samples]" if iv.get("ci_low") is not None else ""
         print(f"  {row['rank']:>3}{'*' if row['pareto'] and r['mode'] == 'pareto' else ' '} {_fmt_values(row['values'])}  ->  {per}{ci}")
+    from svcore.sweep.conclude import lines_of
+    for line in lines_of(r["conclude"]):
+        print("  " + line)
     mc = r.get("monteCarlo")
     if mc is not None:                                # MC: the best against the runner-up, paired on the same seeds
         from svcore.montecarlo import samples_text, verdict_text

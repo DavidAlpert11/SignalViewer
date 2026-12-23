@@ -91,7 +91,7 @@ export interface SweepOpened {
 import type { WireCol } from "./decode";
 import type { Doubles, Show, StripWarning } from "./stripApi";
 import type { RunSelection, WireFilter } from "./selection";
-import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, LeftOut, Missed } from "./model";
+import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Conclude, LeftOut, Missed } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** The study a table belongs to and its choices of what is counted (backend svcore/counted.of_table). */
@@ -133,7 +133,7 @@ interface WireAnswer {
   seconds: number;
   newHolds?: Record<string, (string | number)[]>;
   monteCarlo?: McAnswer;
-  missed?: Missed; leftOut?: LeftOut[];
+  missed?: Missed; leftOut?: LeftOut[]; conclude?: Conclude;
   /** C1, A4: what is not as it should be in what was counted (the strip words it) */
   warnings?: StripWarning[];
 }
