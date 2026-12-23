@@ -75,6 +75,9 @@ export interface Study extends Extra {
   column_order?: string[];
   /** D5: inputs whose kind (chosen, or must hold in all its values) was not said yet */
   unanswered?: string[];
+  /** T3: a working assumption -> the value everything is judged at; an input -> its value preferred for other reasons */
+  assumed?: Record<string, number | string>;
+  prefer?: Record<string, number | string>;
   combine?: { mode: "auto" | "minworst" | "pareto"; weights?: Record<string, number> };
   search?: { params: Record<string, SearchParam>; constraints?: string[] };
   /** SX3: the design choices (svcore/sweep/options.py; missing: none) - every table of the study that has the columns */

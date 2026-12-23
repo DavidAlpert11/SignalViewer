@@ -8,6 +8,7 @@ import re
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import limit, optimize  # noqa: E402
 from test_features import env, goto_folder, pg, open_example  # noqa: E402,F401
 from test_sweeps_flow import _panel  # noqa: E402
 
@@ -255,9 +256,9 @@ def test_goal_before_any_run(pg):
     pg.wait_for_selector(".sw-flow[data-flow=columns] .pg-now[data-goal='0']")
     assert pg.locator(".pl-cols tr[data-col='k'] .pl-text").input_value() == "1:1:3"        # an input: its envelope
     assert pg.locator(".pl-cols tr[data-col='err'] .pl-envelope").inner_text() == "written by each run"
-    _field(pg, ".pl-cols tr[data-col='err'] input[aria-label='err at most']", "0.5")
+    limit(pg, "err", "<=", 0.5)
     pg.wait_for_function("window.__svStudy.state().study.tables[0].constraints.join() === 'err <= 0.5'")
-    pg.locator(".pl-cols tr[data-col='err'] select.pg-opt").select_option("min")
+    optimize(pg, "err", "min")
     pg.wait_for_selector(".pg-now[data-goal='1']")
     assert _study(pg, "s.tables[0].objective") == {"expr": "err", "sense": "min"}
     _flow(pg, "next")

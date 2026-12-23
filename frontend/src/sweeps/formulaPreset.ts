@@ -37,5 +37,6 @@ export function ofSeveral(op: (typeof OF_SEVERAL)[number], cols: string[]): Form
 export async function formulaFrom(column: string): Promise<void> {
   const { useSweeps } = await import("./state");
   leavePreset({ name: `${base(column)}_new`, expr: ref(column) });
+  useSweeps.setState({ columnsPart: "tools" });
   useSweeps.getState().setView({ step: "roles" });
 }

@@ -570,7 +570,7 @@ export const en = {
   nrMerged: "Merged again: {back} of {sent} runs have results.",
   pgOther: "Other conditions",
   pgMore: "More on the goal", pgDrives: "Every round after the first goes by:",
-  pgNoGoal: "No goal yet: set at least / at most on an output, or what to optimise - the rounds after the first go by it.",
+  pgNoGoal: "No goal yet: press \"+ limit or goal\" beside a result.",
   pgOtherHint: "Anything else that must hold, one per line (e.g. overshoot < 5 or settling_time * 2 <= energy).",
   pgExpr: "Optimise an expression",
   pgExprHint: "Instead of one column: an expression of the outputs, e.g. energy + 10 * overshoot.",

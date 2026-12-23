@@ -5,7 +5,6 @@ import { useT, type TFn, type TKey } from "../../i18n";
 import { flowStep, flowSteps, type FlowStep } from "../../sweeps/flow";
 import { goFlow, runStepOf } from "../../sweeps/goFlow";
 import { useSweeps } from "../../sweeps/state";
-import { useLeftHidden, useNarrow } from "../../sweeps/narrow";
 import SaveMenu from "./SaveMenu";
 import "./frame.css";
 
@@ -26,18 +25,10 @@ export function useFlowStep(): FlowStep {
 export default function FlowNav() {
   const t = useT();
   const cur = useFlowStep();
-  const study = useSweeps((s) => s.studies[s.active]);
-  const narrow = useNarrow();
-  const hidden = useLeftHidden();
-  // the columns of a table have a side panel to fold (Results and Data have none)
-  const panel = !!study && cur === "columns";
-  const toggle = () => (narrow ? useSweeps.setState({ narrowOpen: hidden }) : useSweeps.getState().setLeftHidden(!hidden));
   const steps = flowSteps(useSweeps(runStepOf));
   // UX5.3: the area's page head (shell/PanelFrame.tsx's anatomy): its title where a page has its own, then the steps
   return (
     <nav className="sw-steps page-head" aria-label={t("swSteps")}>
-      {panel ? <button className="iconbtn sw-panel-toggle" aria-pressed={!hidden} onClick={toggle}
-        title={t(hidden ? "swShowPanel" : "swHidePanel")} aria-label={t(hidden ? "swShowPanel" : "swHidePanel")}>{hidden ? "›" : "‹"}</button> : null}
       {steps.map((s, i) => (
         <button key={s} data-step={s === "data" ? "raw" : s === "columns" ? "roles" : s} data-flow={s}
           className={`sw-step-btn${s === cur ? " on" : ""}`} aria-current={s === cur ? "step" : undefined} onClick={() => goFlow(s)}>

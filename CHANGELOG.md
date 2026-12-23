@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Sweeps, *Columns and goal*, much leaner:** how many runs and why, and what counts as good, in words on top; one cell says when a result is good; everything rarer is under *More* or the row's menu, and what is in use is said in one line. Say which value of an assumption you count on ("assumed 100, may turn out otherwise") and which value of an input you would rather take ("you choose it, rather 1").
 - **Sweeps says what the results mean** (command line and agents now: `sweep`, `study-rank`, `study-show`; the page follows): the good places and whether each is solid or stands on one value, what happens if an assumption turns out otherwise, what a preferred value costs, and when the best may be luck. `study-choose` keeps the decision and its reason, and says when new results beat it.
 - **Sweeps, *Data* and *Results*: one strip on top says and decides what is computed** - a chip per round or table, a field from seven rounds (`1-5, 9`), and a sentence that names every run left out. *Show* beside the plot only looks and changes no number. A table from outside joins a study or is only compared with it, without opening everything again; double rows are said and chosen.
 - **Sweeps, *Results*: *Export the best*** (the best, the best 10, all that hold; CSV or Excel, each with the command that runs it), how sure the best is, and ***Page for the boss***. The report's table no longer follows filters made in Data's plot.
@@ -35,6 +36,7 @@
 
 ### Fixed
 
+- **Sweeps:** a round cut off before its first run started goes on; it is no longer passed over. A study made from a saved set-up finds its program wherever the new study is saved.
 - **Sweeps: a scenario value added after some rounds is said.** The star stayed on the scenarios that had run, with no word; now the next rounds complete the best combinations first, and no best is named while another may still be better. A failed run is no longer called a missing scenario; failed runs are told by their reason, also when all of them are at one value, and a loop left alone tries them once more.
 - **Sweeps: a round never holds the same run twice.**
 - **Sweeps: every round ends in Results by itself, however quick the program is**, and a study with rounds opens with its table. An answer missed while a round runs no longer leaves the page on "running". A new study saved beside another one starts with its own round 1. *Near the best* goes to finer steps for a range typed as `20 to 100 step 20`. With no limits set nothing is said to "hold": lines are coloured by the goal.

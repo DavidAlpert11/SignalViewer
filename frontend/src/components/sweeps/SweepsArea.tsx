@@ -35,7 +35,6 @@ import Toasts from "../Toasts";
 import { normCenter, normStep } from "../../sweeps/model";
 import { stepsNow } from "../../sweeps/goFlow";
 import FlowNav, { flowTitle, goFlow, useFlowStep } from "./FlowNav";
-import { useLeftHidden } from "../../sweeps/narrow";
 import { Icon } from "../../icons";
 import { lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, type Study } from "../../sweeps/state";
 import { notify, notifyError } from "../../sweeps/notify";
@@ -52,10 +51,9 @@ import ResultsCenter from "./ResultsStep";
 import DataSide from "./DataSide";
 import { useStudySide } from "../../sweeps/studySide";
 import NextStep from "./NextStep";
-import { RolesCenter, RolesSide } from "./RolesStep";
+import { RolesCenter } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
 import { useScreen } from "../../sweeps/screen";
-import { StepFoot } from "./StepNav";
 import { TogetherTabs } from "./CenterTabs";
 import SetDetail from "./SetDetail";
 import StudyPanel from "./StudyPanel";
@@ -75,7 +73,6 @@ import "./sweeps.css";
 
 /** the middle (plot, tables) never narrower than this when a panel is dragged wider */
 const MIN_MIDDLE = 380;
-const LEFT_MIN = 220, LEFT_MAX = 320;
 
 /* The area's keys and its commands in Ctrl+K (areaCommands.ts): registered when this code loads. */
 const tNow: TFn = (k, v) => translate(useApp.getState().lang, k, v);
@@ -318,28 +315,17 @@ function StudyView({ study }: { study: Study }) {
     const h = window.setInterval(() => useSweeps.getState().checkChanged(), 3000);
     return () => window.clearInterval(h);
   }, [study.tableId, study.path]);
-  const side = step === "roles" ? <RolesSide study={study} /> : null;            // Results and Data have the whole width (T)
   const noParams = !activeParams(study).length;
-  // the side panels: widths dragged (and remembered) as in Recordings, the steps' panel can be hidden
-  // the steps' panel: about 220 to 320 px (owner, 2026-11-02)
-  const [leftW0, setLeftW] = usePanelWidth("swLeft", 280);
-  const leftW = Math.max(LEFT_MIN, Math.min(LEFT_MAX, leftW0));
+  // every step has the whole width (T): only the set that is open stands beside it, its width dragged and remembered
   const [detailW, setDetailW] = usePanelWidth("swDetail", 380);
-  const leftHidden = useLeftHidden() || !side;
   const detail = step !== "roles" && study.view.pinned !== null && !!study.answer;
   const box = useRef<HTMLDivElement>(null);
-  const room = (other: number) => () => (box.current?.clientWidth ?? window.innerWidth) - other - MIN_MIDDLE;
-  const cols = [leftHidden ? "" : `${leftW}px`, "minmax(0, 1fr)", detail ? `${detailW}px` : ""].filter(Boolean).join(" ");
+  const cols = `minmax(0, 1fr)${detail ? ` ${detailW}px` : ""}`;
   return (
       <div className="sw-study" ref={box} style={{ gridTemplateColumns: cols }}>
-        {!leftHidden && <aside className="side sw-left" aria-label={t("swSteps")}><div className="sw-left-body">{side}</div>
-          {/* R48-A2: the step's buttons below the panel, not over it - the panel scrolls wholly above them */}
-          <StepFoot study={study} /></aside>}
-        {!leftHidden && <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: leftW - 3 }} width={leftW} setWidth={setLeftW}
-          grow={+1} def={280} max={() => Math.min(LEFT_MAX, room(detail ? detailW : 0)())} />}
         {detail && <PanelResizer label={t("resizePanel")} style={{ insetInlineEnd: detailW - 3 }} width={detailW} setWidth={setDetailW}
-          grow={-1} def={380} max={room(leftHidden ? 0 : leftW)} />}
-        <main className="sw-center">
+          grow={-1} def={380} max={() => (box.current?.clientWidth ?? window.innerWidth) - MIN_MIDDLE} />}
+        <main className={`sw-center${step === "roles" ? " ec-page" : ""}`}>
           {study.changed && (
             <div className="sw-banner" role="status">{t("swFileChanged")}
               <button className="btn primary" onClick={() => st.reload()}>{t("swRefresh")}</button>

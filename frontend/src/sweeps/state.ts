@@ -9,7 +9,7 @@ import { heldOf } from "./coverage";
 import { PLAN_PARTS } from "./flow";
 import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Group } from "./groups";
 import { create } from "zustand";
-import { getPrefValue, setPref } from "../prefs";
+import { getPrefValue } from "../prefs";
 import { sweepApi, type Role, type Scale, type SweepOpened } from "./api";
 import { notifyError } from "./notify";
 import { translate } from "../i18n";
@@ -188,10 +188,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     pasteOpen: false,
     tryAsked: false,
     exportOpen: false,
-    leftHidden: getPrefValue<boolean>("sv3.swLeftHidden") === true,
-    goalMore: false,
-    narrowOpen: false,
-    setLeftHidden: (hidden) => { setPref("sv3.swLeftHidden", hidden); set({ leftHidden: hidden }); },
+    goalMore: false, columnsPart: null, goodOpen: null,
     emptyHidden: {},
     setEmptyHidden: (tableId, hidden) => set({ emptyHidden: { ...get().emptyHidden, [tableId]: hidden } }),
     restoring: false,

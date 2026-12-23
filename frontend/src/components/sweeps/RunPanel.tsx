@@ -174,7 +174,7 @@ function SpaceSummary() {
   return (
     <div className="rc-space" aria-label={t("rcSpace")} title={t("rcSpaceHint")}>
       <span className="su-row"><b>{t("rcSpace")}</b>{runs !== null && runs !== undefined && <span className="card-meta rc-space-runs">{t("rcSpaceRuns", { runs: fmtInt(runs, lang) })}</span>}
-        <button className="linklike rc-space-edit" onClick={() => useSweeps.setState({ part: "setup", narrowOpen: false })}>{t("rcSpaceEdit")} →</button></span>
+        <button className="linklike rc-space-edit" onClick={() => useSweeps.setState({ part: "setup" })}>{t("rcSpaceEdit")} →</button></span>
       <ul className="rc-space-list">
         {cols.map((c) => <li key={c.name} data-col={c.name} className={c.role === "hold" ? "hold" : ""}><bdi dir="ltr"><b>{c.name}</b>: <code>{c.text}</code></bdi></li>)}
       </ul>

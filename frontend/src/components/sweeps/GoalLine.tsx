@@ -7,7 +7,7 @@ import { useSweeps, type Study } from "../../sweeps/state";
 import { setColumns } from "../../sweeps/view";
 
 /** The Goal step's live answer, one line: how many hold, the best goal, and the way to Results (SX6). */
-export default function GoalLine({ study }: { study: Study }) {
+export default function GoalLine({ study, link = true }: { study: Study; link?: boolean }) {
   const t = useT();
   const a = study.answer, q = study.question;
   if (!a) return null;
@@ -19,7 +19,7 @@ export default function GoalLine({ study }: { study: Study }) {
         ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span></span>
         : <span className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</span>}
       {best >= 0 && g && q.goal && <span className="sw-best-val"> · {t("swBestIs", { c: q.goal.column })} <b>{labelOf(g, g.values[best])}</b></span>}
-      {" "}<button className="linklike" data-go="results" onClick={() => useSweeps.getState().setView({ step: "results" })}>{t("swToResults")}</button>
+      {link && <>{" "}<button className="linklike" data-go="results" onClick={() => useSweeps.getState().setView({ step: "results" })}>{t("swToResults")}</button></>}
     </div>
   );
 }

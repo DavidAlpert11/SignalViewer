@@ -5,17 +5,15 @@
    The middle: a tool row (undo / redo; the guessed roles back; Template ▾), the shape of the study as one row of
    numbers, the table of columns - what each is, and what is asked of it (GoalsStep's cells). The side panel: the goal
    now, then folding parts - each condition's values, the new columns, the goal's rarer options. */
-import { useEffect, useMemo, useState } from "react";
-import { pickPath } from "../../store";
+import { useEffect, useState } from "react";
+import { pickPath, useApp, type MenuItem } from "../../store";
 import { useT, type TFn, type TKey } from "../../i18n";
 import { Icon } from "../../icons";
 import { sweepApi, type Role } from "../../sweeps/api";
 import { assumptionsOf, useSweeps, type Study, type StudyColumn } from "../../sweeps/state";
 import { templateSummary } from "../../sweeps/templates";
 import { newHoldColumns } from "../../sweeps/view";
-import { Stat } from "./Shape";
 import DerivedEditor from "./DerivedEditor";
-import TableTools from "./TableTools";
 import OptionsEditor from "./OptionsEditor";
 import MonteCarloSection from "./MonteCarloSection";
 import { optionColumns, removeOption } from "../../sweeps/options";
@@ -27,7 +25,14 @@ import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { planColumns, planRole, setEnvelope, setPlanRole } from "../../sweeps/setup";
 import { Field } from "./Field";
 import { ResultsOnly, RoleSelect } from "./ColumnCells";
-import { GoalHead, GoalMore, GoalTop, GoalUnder } from "./GoalsStep";
+import { AssumeAsk } from "./ColumnValues";
+import { GoalPart, GoalWarnings } from "./GoalsStep";
+import GoalLine from "./GoalLine";
+import { PageHead, PartCard, RowMenu } from "./ColumnsPage";
+import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
+import { goalSaid } from "../../sweeps/goodWords";
+import { goalsPart, tableParts } from "./columnParts";
+import { flowTitle, goFlow } from "./FlowNav";
 import { useGoalCells } from "./GoalCells";
 import { Example } from "./Example";
 
@@ -38,27 +43,6 @@ const tellsNothing = (c: { constant: boolean; empty: boolean }) => c.constant ||
 const choiceOf = (r: Role): RoleChoice => (r === "id" || r === "recording" ? "ident" : r);
 /** a condition with more values than this gets a search and "+N more" */
 const FEW = 8;
-
-export function RolesSide({ study }: { study: Study }) {
-  const t = useT();
-  const sm = study.summary;
-  const tb = study.tables[study.use];
-  return (
-    <div className="sw-side-step">
-      <p className="sw-step-intro">{t("swColumnsLead", { name: tb?.name ?? study.name, runs: (sm.rowsAll ?? sm.rows).toLocaleString(), cols: study.columns.length,
-        p: sm.params.length, o: sm.outputs.length, h: sm.holds.length })}</p>
-      {study.summary.duplicates > 0 && <p className="sw-warn">{t("swDuplicates", { n: study.summary.duplicates })}</p>}
-      <GoalTop study={study} />
-      <Conditions study={study} />
-      <OptionsEditor study={study} />
-      <MonteCarloSection table={study} />
-      <NothingBox study={study} />
-      <NewColumns study={study} />
-      <GoalMore study={study} />
-      <TableTools study={study} />
-    </div>
-  );
-}
 
 /** The scenarios of the table, each with the values that count. */
 export function Conditions({ study }: { study: Study }) {
@@ -226,7 +210,7 @@ export function RolesCenter({ study }: { study: Study }) {
   const cols = study.columns;
   const check = new Set(study.toCheck ?? []);
   const sm = study.summary;
-  const [tplOpen, setTplOpen] = useState(false);
+  const lang = useApp((x) => x.lang);
   // a column taken out in the old "clean" step shows as not used; any other role brings it back
   const roleOf = (c: StudyColumn): Role => (removed.has(c.name) ? "ignore" : c.role);
   const assumed = new Set(assumptionsOf(study));
@@ -252,7 +236,6 @@ export function RolesCenter({ study }: { study: Study }) {
     st.setRole(c.name, role);
   };
   const goal = useGoalCells(study);
-  const weights = study.question.objectives.length > 1;
   const changed = cols.some((c) => c.role !== c.guessRole);
   // EV0c: with the study file open, the inputs' envelope beside the values in the data - widening it asks for more runs
   const cs = useStudyPanel((x) => (x.open && !x.demo ? x.study : null));
@@ -268,44 +251,58 @@ export function RolesCenter({ study }: { study: Study }) {
     return <><Field num value={p?.text ?? ""} label={t("plEnvelope")} className="pl-text"
       onDone={(v) => editStudy((x) => setEnvelope(planRole(x, n) ? x : setPlanRole(x, n, base), n, v))} /><Example say="values" field="values" column={n} /></>;
   };
-  const runs = useMemo(() => (sm.rowsAll !== undefined && sm.rowsAll !== sm.rows
-    ? t("swNOfM", { n: sm.rows.toLocaleString(), of: sm.rowsAll.toLocaleString() }) : sm.rows), [sm, t]);
+  const all = sm.rowsAll ?? sm.rows, q = study.question, g = q.goals[q.active], ps = sm.params.join(" + ");
+  const values = (c: StudyColumn) => c.values ?? [];
+  const mcCol = cols.find((c) => c.role === "mc_seed" && !removed.has(c.name));
+  const parts: PagePart[] = [
+    { id: "goal", group: "goal", title: t("pgMore"), used: g.judge && g.judge !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${g.judge}`) }) : q.robust && Object.keys(q.robust).length ? t("ecUseGoal") : "", body: () => <GoalPart study={study} /> },
+    goalsPart(t, study),
+    { id: "options", group: "inputs", title: t("swOptions"), used: tree ? t("ecUseOptions", { v: `\u2068${optionColumns(tree).join(", ")}\u2069` }) : "", body: () => <OptionsEditor study={study} /> },
+    { id: "mc", group: "inputs", title: t("mcTitle"), used: mcCol ? `${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
+    ...tableParts(t, study),
+  ];
+  const kindSaid = (c: StudyColumn, ch: RoleChoice) => { const v = q.assumed?.[c.name], p = q.prefer?.[c.name];
+    return ch === "assume" && v !== undefined ? t("ecAssumed", { v }) : ch === "param" && p !== undefined ? t("ecRather", { v: p }) : undefined; };
+  const assumeAt = (n: string, v: number | string | null) => { const next = { ...(q.assumed ?? {}) }; if (v === null) delete next[n]; else next[n] = v; st.setQuestion({ assumed: next }); };
+  const menuOf = (c: StudyColumn, ch: RoleChoice): (MenuItem | false)[] => {
+    const vals = values(c);
+    const assume = async () => { const v = await askValue(t("ecAssumeAsk"), t("ecAssumeWhy"), t("ecNone"), vals, q.assumed?.[c.name]); if (v !== undefined) assumeAt(c.name, v); };
+    const prefer = async () => { const v = await askValue(`${c.name}: ${t("ecRowPrefer")}`, t("ecPreferWhy"), t("ecNone"), vals, q.prefer?.[c.name]); if (v === undefined) return;
+      const next = { ...(q.prefer ?? {}) };
+      if (v === null) delete next[c.name]; else next[c.name] = v;
+      st.setQuestion({ prefer: Object.keys(next).length ? next : undefined }); };
+    return [goal.limitable(c.name) && { label: t("ecRowLimit"), run: () => useSweeps.setState({ goodOpen: c.name }) },
+      ch === "assume" && vals.length > 1 && { label: t("ecRowAssume"), run: () => { void assume(); } },
+      ch === "param" && vals.length > 1 && { label: t("ecRowPrefer"), run: () => { void prefer(); } },
+      baseOf(ch) === "hold" && { label: t("ecRowValues"), run: () => openPart("scenarios") }];
+  };
   return (
     <>
-      <div className="sw-toolrow" role="toolbar" aria-label={t("swStepColumns")}>
-        {/* SM-E20: Undo / Redo are the top row's (Ctrl+Z / Ctrl+Y) - one pair for the area */}
-        <span className="spacer" />
-        <button className="btn outline" disabled={!changed} onClick={st.resetRoles}>{t("swResetGuessed")}</button>
-        <span className="sw-menu-wrap">
-          <button className="btn outline" aria-expanded={tplOpen} onClick={() => setTplOpen(!tplOpen)}>{t("swTemplate")} ▾</button>
-          {tplOpen && (
-            <span className="sw-menu" role="menu" onMouseLeave={() => setTplOpen(false)}>
-              <button role="menuitem" onClick={() => { setTplOpen(false); saveTemplateFile(t, study); }}>{t("swSaveTemplateFile")}</button>
-              <button role="menuitem" onClick={() => { setTplOpen(false); loadTemplateFile(t); }}>{t("swLoadTemplate")}</button>
-            </span>
-          )}
-        </span>
-      </div>
-      <div className="sw-shape sw-shape-bar">
-        <Stat label={t("swRuns")} value={runs} />
-        <Stat label={t("swSets")} value={sm.sets} />
-        <Stat label={t("swCombos")} value={sm.combos} />
-        <Stat label={t("swMissing")} value={sm.missing} warn={sm.missing > 0} />
-        <Stat label={t("swFailed")} value={sm.failedRuns} warn={sm.failedRuns > 0} />
-      </div>
+      <PageHead answer={<><span className="ec-runs" data-n={sm.rows}>{sm.rowsAll !== undefined && sm.rowsAll !== sm.rows ? t("swNOfM", { n: sm.rows.toLocaleString(), of: all.toLocaleString() }) : sm.rows.toLocaleString()}</span> {t(sm.rows === 1 ? "ecAnsRun" : "ecAnsRuns")}</>}
+        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sm.sets.toLocaleString(), p: `\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {t("ecEachIn", { n: sm.combos.toLocaleString() })}</>}
+          {sm.missing > 0 && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{sm.failedRuns > 0 && <span className="sw-warn-txt"> · {t("ecRunsFailed", { n: sm.failedRuns.toLocaleString() })}</span>}</>}
+        good={<>{goalSaid(t, g) && <p className="pg-now ec-good" data-goal="1" role="status">{t("ecGoodSay", { g: goalSaid(t, g) })}</p>}<GoalLine study={study} link={false} /></>}
+        primary={<button className="btn primary ec-next" onClick={() => goFlow("results")}>{flowTitle(t, "results")} {lang === "he" ? "←" : "→"}</button>} parts={parts}
+        more={[...(changed ? [{ group: "table" as const, item: { label: t("swResetGuessed"), run: st.resetRoles } }] : []),
+          { group: "table", item: { label: `${t("swTemplate")}: ${t("swSaveTemplateFile")}`, run: () => { void saveTemplateFile(t, study); } } },
+          { group: "table", item: { label: `${t("swTemplate")}: ${t("swLoadTemplate")}`, run: () => { void loadTemplateFile(t); } } }]} />
+      {sm.duplicates > 0 && <p className="sw-warn">{t("swDuplicates", { n: sm.duplicates })}</p>}
       {(sm.onlyIn ?? []).length > 0 && <p className="hint sw-only-in">{sm.onlyIn!.map((x) => t("swOnlyInTables", { c: x.column, list: x.tables.join(", ") })).join(" · ")}</p>}
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}
+      <NothingBox study={study} />
+      <GoalWarnings study={study} />
+      <PartCard parts={parts} />
       {goal.bulk}
       <div className="sw-table-wrap">
         <table className="sw-table sw-roles sw-goal-table sw-sticky-first">
-          <thead><tr><th>{t("swColumn")}</th><th>{t("swRole")}</th><th>{t("swValuesShort")}</th>{plan && <th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th>}<GoalHead weights={weights} /></tr></thead>
+          <thead><tr><th>{t("swColumn")}</th><th>{t("swRole")}</th><th>{t("swValuesShort")}</th>{plan && <th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th>}<th className="num">{t("plCount")}</th><th title={t("swOptimizeMoreHint")}>{t("ecGood")}</th><th /></tr></thead>
           <tbody>{cols.map((c) => {
             const role = roleOf(c), ch: RoleChoice = assumed.has(c.name) ? "assume" : optCols.has(c.name) && role === "param" ? "option" : choiceOf(role);
             return (
               <tr key={c.name} data-col={c.name} data-role={ch} aria-selected={goal.chosen(c.name)}
                 className={`${role === "ignore" ? "sw-unused" : ""}${check.has(c.name) ? " sw-to-check" : ""}${goal.mark(c.name)}`}>
                 {goal.name(c.name, c.role !== c.guessRole && <span className="sw-changed"> · {t("swYourChoice")}</span>)}
-                <td className="sw-role-cell" title={c.role === c.guessRole && c.why ? t("swWhyRole", { why: t(`swWhy_${c.why.code}` as TKey, c.why.args) }) : undefined}><RoleSelect name={c.name} value={ch} where="table" onChange={(r) => choose(c, r)} />
+                <td className="sw-role-cell" title={c.role === c.guessRole && c.why ? t("swWhyRole", { why: t(`swWhy_${c.why.code}` as TKey, c.why.args) }) : undefined}><RoleSelect name={c.name} value={ch} where="table" said={kindSaid(c, ch)} onChange={(r) => choose(c, r)} />
                   {ch === "ident" && (
                     <select className="sw-ident-kind" value={role} aria-label={t("swIdentKind")} onChange={(e) => st.setRole(c.name, e.target.value as Role)}>
                       <option value="id">{t("swRoleId")}</option><option value="recording">{t("swRoleRecording")}</option>
@@ -314,9 +311,11 @@ export function RolesCenter({ study }: { study: Study }) {
                 <td className="hint sw-range-cell" title={c.kind === "number" ? t("swKindNumber") : t("swKindText")}>{goal.dist(c.name)}
                   <span>{c.values && c.values.length <= 6 ? c.values.join(", ")
                     : c.min !== undefined && c.max !== undefined ? `${fmtValue(c.min)} – ${fmtValue(c.max)}` : t("swDistinct", { n: c.distinct })}</span>
-                  {tellsNothing(c) ? <span className="sw-warn-txt"> · {t(c.distinct === 0 ? "swIsEmpty" : "swTellsNothing")}</span> : null}</td>
+                  {tellsNothing(c) ? <span className="sw-warn-txt"> · {t(c.distinct === 0 ? "swIsEmpty" : "swTellsNothing")}</span> : null}
+                  {ch === "assume" && values(c).length > 1 && q.assumed?.[c.name] === undefined && <AssumeAsk values={values(c)} onPick={(v) => assumeAt(c.name, v)} />}</td>
                 {plan && <td className="pl-envelope" data-col={c.name}>{envelope(c, ch)}</td>}
-                {goal.cells(c.name)}
+                <td className="num pl-count">{baseOf(ch) === "param" || baseOf(ch) === "hold" ? c.distinct.toLocaleString() : ""}</td>
+                <td className="gw-cell">{goal.good(c.name)}</td><td className="pl-row-tools"><RowMenu name={c.name} items={menuOf(c, ch)} /></td>
               </tr>
             );
           })}
@@ -324,11 +323,10 @@ export function RolesCenter({ study }: { study: Study }) {
           {study.question.derived.map((d) => (
             <tr key={`ƒ${d.name}`} data-col={d.name} data-role="derived" aria-selected={goal.chosen(d.name)} className={goal.mark(d.name).trim()}>
               {goal.name(d.name)}<td className="hint">ƒ {t("swNewColumn")}</td><td className="hint sw-range-cell">{goal.dist(d.name)}</td>
-              {plan && <td />}{goal.cells(d.name)}</tr>
+              {plan && <td />}<td /><td className="gw-cell">{goal.good(d.name)}</td><td /></tr>
           ))}</tbody>
         </table>
       </div>
-      <GoalUnder study={study} />
     </>
   );
 }
