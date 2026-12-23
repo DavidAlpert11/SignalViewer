@@ -165,6 +165,10 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    For their boss: `study-report STUDY --out report.html`.
 8. Stop a loop that runs elsewhere (the app, another terminal): `study-stop STUDY` (after its round), `--now` (at once).
 
+9. A night of runs: a round that was cut off (the app or the PC closed) goes on with the missing runs only - the same
+   `study-loop` again. Its first five runs failed alike: it is paused (`study-loop` says so on stderr) - show the user the
+   reason; `study-stop STUDY --go-on` or `--now`.
+
 ## Worked path 2: some tables of results
 
 1. `signalviewer-cli sweep A.csv B.csv C.csv --goal fuel:min --condition "overshoot <= 15" --json` - `roles` is how

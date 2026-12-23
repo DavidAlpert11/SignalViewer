@@ -253,24 +253,32 @@ def _stop_file(study_path: str) -> str:
     return os.path.join(d, f".{name}.stop")
 
 
-def ask_stop(study_path: str, now: bool = False) -> Optional[Dict[str, Any]]:
-    """Ask the program that runs this study to stop - after the round, or `now`; it looks for the request itself
+def ask_stop(study_path: str, now: bool = False, go_on: bool = False) -> Optional[Dict[str, Any]]:
+    """Ask the program that runs this study to stop - after the round, or `now` - or to go on with a round that paused; it looks for the request itself
     (loop.runner). Who was asked; None: no other program runs it. The request names the run it is for, so one that came
     too late never stops the next."""
     info = runner(study_path)
     if info is None:
         return None
     token = (_read(lock_file(study_path)) or {}).get("token")
-    atomic_write(_stop_file(study_path), json.dumps({"token": token, "now": now}))
+    atomic_write(_stop_file(study_path), json.dumps({"token": token, "now": now, **({"go_on": True} if go_on else {})}))
     return info
 
 
 def stop_asked(study_path: str) -> Optional[str]:
-    """In the program that runs the study: was it asked to stop? "after" (this round) | "now" | None."""
+    """In the program that runs the study: was it asked to stop? "after" (this round) | "now" | "go_on" | None."""
     d = _read(_stop_file(study_path))
     if not d or d.get("token") != _HELD.get(lock_file(study_path)):
         return None
-    return "now" if d.get("now") else "after"
+    return "go_on" if d.get("go_on") else "now" if d.get("now") else "after"
+
+
+def answered(study_path: str) -> None:
+    """The request was heard and done (go on): the next one is a new one."""
+    try:
+        os.unlink(_stop_file(study_path))
+    except OSError:
+        pass
 
 
 @contextmanager
